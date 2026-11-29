@@ -1,0 +1,76 @@
+req_id	scope	decision	reason	plan_part	plan_old	plan_new	beads_changed
+B3D-LEAD-15c-1	plan+beads	"F1 of DRAFT_LEAD-15.md, as ruled.
+- From M0, BD-301's `xtask gen verbs` writes the committed FMT-VERBPLACE-1 `fforest-cli/src/verbs/placement.toml`. It holds one [[verb]] per row: dispatch, discovery and robot-docs at or below the ceiling, and locked-name above it.
+- BD-301 builds dispatch, help and robot-docs data only from that file.
+- BD-302 keeps its M1 work: the locked-name table and the 322/323 rows. It reads the table only from the file's locked-name rows, which cover every row above the ceiling of the active allowlist.
+- Under the M0 ceiling, a name above the ceiling is an unknown verb (110). 322 starts with BD-302. The same holds for §31.9's at-ceiling row that has no adapter yet, which is locked-name: 110 at M0, 322 from BD-302.
+- Amends B3D-WP-00-05 (""BD-302's generator (WP-09) writes the file"") and B3D-WP-09-11 (""BD-302 extends the same command to write FMT-VERBPLACE-1"")."	§31.9 requires the file once `fforest-cli/src/verbs/` exists, and BD-301 creates that directory at M0 (B3D-LEAD-15a). With BD-302 (M1) as the writer, xtask check-allowlist would refuse 523 for all of M0. BD-004, the format's owner, is already a BD-301 ancestor, and one writer keeps one manifest (B3D-WP-09-11).	P5A.md	FMT-VERBPLACE-1 (BD-004; written by BD-302's generator and	FMT-VERBPLACE-1 (BD-004; written by BD-301's `xtask gen verbs` and	BD-301: writes FMT-VERBPLACE-1 (lead_patches done_when); BD-302: reads only its locked-name rows (lead_patches done_when); BD-004: no text change
+B3D-LEAD-15c-2	bead-only	"F2, as ruled, read as B3D-WP-15a-56 and B3D-WP-11b-30 read it: the bead that registers a verb row writes its `fforest_cli::handlers::<cluster>::…` adapter.
+- Every registering bead below BD-301 writes its own adapters; there are 51 on the live tree, plus BD-821 under -9. B3D-WP-09-10 gave six of them to BD-329, and they now write their own: BD-070, BD-108, BD-117 and BD-289 (M0), and BD-285 and BD-770 (M1).
+- BD-301 writes the adapters for the rows of its three registering ancestors:
+  - BD-049 (units);
+  - BD-051 (claim);
+  - BD-018 (the seven substrate rows).
+- BD-329 writes no adapters.
+- Amends B3D-WP-09-10's second rule, under which BD-329 wrote the WP-00, WP-02, WP-03 and WP-08 rows' adapters."	BD-329 is M1, so under -09-10 the M0 bin had no handlers. After BD-301 moved to M0, every registering bead outside BD-301's ancestry descends from it (checked on the live tree, once -9 is applied), so each can compile against the generated dispatch table. BD-301's ancestors cannot, so BD-301 writes their adapters. The ruling named BD-049 and BD-051. BD-018 is the third registering ancestor, and the same rule covers it; BD-301's help goldens already run five substrate verbs. The lead may move BD-018's adapters elsewhere.				BD-301: adapters for the BD-018, BD-049 and BD-051 rows; BD-329: none; BD-070, BD-108, BD-117, BD-285, BD-289, BD-770: their own adapters (ROUTE; no text change)
+B3D-LEAD-15c-3	plan+beads	"F3, as ruled, following the B3D-LEAD-02 precedent.
+- Under the M0 ceiling, the bin's stdout is only the leaf's P-8 payload or the P-8 S0 Refusal (BD-040).
+- FMT-ENV-1 envelopes start at M1 with BD-303. From then on, the adapters wrap the same bytes.
+- The rule covers generated parse errors (110), world errors (110/308) and BD-108's IngestLeafResult line.
+- INV-ENV-4 gains the M0 line.
+- Amends four entries, at M0 only: B3D-WP-09-09 (""a FMT-ENV-1 110 refusal""), B3D-WP-08-58 (""BD-301 wraps the bytes in FMT-ENV-1 (BD-303)""), B3D-WP-03-40 (""wraps the result in FMT-ENV-1"") and B3D-WP-09-10 (an adapter ""returns an Envelope or a Refusal""; at M0 it returns the P-8 bytes or the P-8 Refusal)."	BD-303 is M1, and BD-301 cannot depend on it without pulling it to M0. BD-108's done_when already wraps in FMT-ENV-1 at M0 without reaching BD-303. Its done_when is 1,584 characters, so the change goes through ROUTE, not a patch.	P2.md	- **INV-ENV-4.** `--json`/`--ndjson`/non-TTY stdout emits `FMT-ENV-1` only (no ANSI); diagnostics go to stderr.	"- **INV-ENV-4.** `--json`/`--ndjson`/non-TTY stdout emits `FMT-ENV-1` only (no ANSI); diagnostics go to stderr.
+  Under the M0 ceiling (before BD-303) stdout carries only the leaf's P-8 payload or the P-8 S0 Refusal (BD-040)."	BD-301: M0 output is P-8 (ROUTE); BD-108: P-8 IngestLeafResult line at M0, FMT-ENV-1 wrap from M1 (ROUTE; done_when over 800, not patched); BD-303: wraps adapter output from M1 (no text change)
+B3D-LEAD-15c-4	plan+beads	"F4, as ruled.
+- Under the M0 ceiling, BD-301 generates:
+  - the globals --json, --ndjson, --color and --world;
+  - --view on read and explain rows;
+  - --dry-run where dry_run allows it.
+- BD-301 generates these only from the M1 ceiling:
+  - --budget-bytes, --fields, --limit, --cursor and --count, which need BD-303's Page, Cursor and clipping (B3D-WP-09-03);
+  - --wait, --async and --progress, which need BD-810's job contract (B3D-WP-09-78);
+  - the batch flag --summary-only, which works within --budget-bytes.
+- At M0 an ungenerated flag is 110, and a paginated M0 row returns its whole list.
+- §29.8 gains one sentence.
+- Amends B3D-WP-09-25 and -09-03 by ceiling, and agrees with -09-78."	Generating flags with no implementation behind them would make M0 rows accept flags they cannot honour. --view stays because §7.6's `claim show --view card|full` is an M0 row. --progress and --summary-only follow the same rule, as the async and budget flags they depend on. That extension is this draft's reading, not the ruling's text.	P4.md	"  next-page `next_actions`.
+  Re-authorize on resume;"	"  next-page `next_actions`. Under the M0 ceiling BD-301 generates only `--view`; the rest wait for BD-303 (M1).
+  Re-authorize on resume;"	BD-301: generates flags by ceiling (ROUTE)
+B3D-LEAD-15c-5	plan+beads	"N1 and N2, as ruled: each is split by milestone ceiling, with no new bead.
+- N1, the help footer.
+  - Under the M0 ceiling, the generated --help footer names only M0 verbs. It drops the `fforest capabilities --json` line (BD-307) and the `fforest robot-docs` line (BD-308), and keeps --json and the exits.
+  - From the M1 ceiling, it is §29.5's four lines.
+  - BD-301's help goldens are kept per ceiling.
+- N2, the unbound-world fix.
+  - Under the M0 ceiling, the unbound-world 110 has fix_cmd null and a fix_hint that names `--world <id>`, because `world list` (BD-307) is not built.
+  - From M1, the fix_cmd is `fforest world list` (B3D-WP-09-22).
+  - At M0 the bin accepts any well-formed §28.4 id from --world, FFOREST_WORLD or the FFOREST_SESSION file, and passes it to the leaf, whose G-WORLD check applies. This is the N2 recommendation in DRAFT_LEAD-15.md.
+- Amends -09-22 at M0."	"Both outputs named M1 verbs that the M0 bin cannot run; there they give 110, because 322 starts with BD-302. Under the ruling, M0 names only M0 verbs, so the footer drops the two lines. N1 had proposed a ""(from M1)"" suffix, which would still name them."	P4.md	  lines with 4-line AGENT/AUTOMATION footer (`--json`, `capabilities --json`, `robot-docs`, exits).	"  lines with 4-line AGENT/AUTOMATION footer (`--json`, `capabilities --json`, `robot-docs`, exits). Under the M0
+  ceiling the footer names only M0 verbs, so it drops the `capabilities --json` and `robot-docs` lines."	BD-301: footer and world fix by ceiling, M0 world-id acceptance (ROUTE)
+B3D-LEAD-15c-6	bead-only	"As ruled.
+- These `fforest data` CLI steps move into BD-108's tests, and run through the generated bin on the source beads' fixtures:
+  - BD-097: data quarantine;
+  - BD-100: data corpus audit --check-evalid and data resolver list;
+  - BD-105: data mirror of primary documents;
+  - BD-107: data corpus build and corpus audit.
+- Their requirements, library-level steps and fixtures stay in the source beads.
+- BD-106 depends+ BD-108. Its e2e step 4 (`data license-check` through fforest-ingest) then runs against the registered leaf, and its ""verb missing"" tolerance goes."	BD-097, BD-100, BD-105 and BD-107 are BD-108 ancestors, so they cannot wait for its leaves without a cycle. BD-106 is not a BD-108 ancestor (checked on the live tree), so BD-106 → BD-108 is acyclic and stays inside WP-03. BD-106 then reaches BD-301 through BD-108. No milestone changes: all are M0.				BD-106: depends+ BD-108 (lead_patches depends+); BD-097, BD-100, BD-105, BD-107: CLI steps moved to BD-108 (ROUTE; no text change); BD-108: runs them (ROUTE)
+B3D-LEAD-15c-7	plan+beads	"As ruled. This amends B3D-WP-02b-27 and closes DRAFT_LEAD-15.md undecided item 3 with option (a).
+- The verb is `fforest ledger act commit --cell C --body <file> --sig <hex>`.
+- --cell is required: a new [[verb.arg]] with grant_flag false and no id_kind.
+  - It names a registered LedgerCell. Anything else refuses 110, which is already in the row's refusals, so the exits are unchanged.
+  - CELL-GYM is excluded, because only fforest-sealer writes it (ADR-LEDGER-01).
+- The record is appended to that cell. The examples and the next_action gain --cell ({cell}).
+- §12.4's paragraph and row and §12.6's line change to match.
+- BD-070's done_when names the argument and stays at 793 characters. To make room, its verb list is respelled with | (the same ten rows).
+- For B3D-WP-08-59, a close's HumanAct is committed with --cell CELL-FCST, inside the witnessed CELL-FCST batch."	B3D-WP-08-59 needs the act in a named cell, and the directed argv had none. A required argument keeps the cell explicit for every consumer.	P2.md	"signer. `ledger act commit` takes the same body and the 64-byte signature as hex, checks both through
+`fforest_ledger::humanact::verify` and appends the HumanAct record; any failed check refuses 247 and appends
+nothing."	"signer. `ledger act commit` takes the target cell, the same body and the 64-byte signature as hex, checks them
+through `fforest_ledger::humanact::verify` and appends the HumanAct record to that cell; any failed check refuses
+247 and appends nothing. `--cell` must name a registered `LedgerCell` other than `CELL-GYM` (sealer only), else 110."	BD-070: required --cell (lead_patches done_when, two patches); BD-063: no text change
+B3D-LEAD-15c-8	bead-only	"Part of F2 in DRAFT_LEAD-15.md, which the lead accepted: rows that a descendant backs.
+- BD-070 registers `ledger replay` and `ledger bundle verify`, but BD-067 and BD-840 build those rows' library functions, and both descend from BD-070.
+- So BD-067 writes the `ledger replay` adapter, and BD-840 writes the `ledger bundle verify` adapter. Both descend from BD-301.
+- BD-070 writes the adapters for the eight rows whose functions it owns."	"Read literally, ""the registering bead writes its adapter"" needs BD-067 and BD-840 as ancestors of BD-070, but both depend on BD-070, so that is a cycle. B3D-WP-15a-56 solved the same case by making the kernels land first. Here the backing beads land last, so they carry the adapter, as F2 named them."				BD-067, BD-840: write the replay and bundle verify adapters (ROUTE); BD-070: adapters for its own eight rows (ROUTE)
+B3D-LEAD-15c-9	bead-only	"The B3D-LEAD-15a rule, applied to a bead created after LEAD-15's check.
+- BD-821 (WP-14, M0; batch WP-14) registers the M0 rows `substrate card show`, `card explain`, `card verify` and `ask list`. It requires them ""callable with --json"", so its tests run the bin.
+- BD-821 depends+ BD-301. Under -2 it writes its own four adapters."	On the live tree, BD-821 is neither an ancestor nor a descendant of BD-301, and it is not a BD-329 ancestor. So no bead could write its adapters, and its CLI steps had no bin. The edge is acyclic and goes cross-WP to an interface bead. No milestone changes.				BD-821: depends+ BD-301 (lead_patches depends+); writes its adapters (ROUTE)
+B3D-LEAD-15c-10	answered	Package-level mutual dependence between WP-09 and WP-02, WP-03, WP-04 and WP-08 is accepted. The bead graph stays acyclic, and the packages meet only at BD-301 (§41.2).	Lead ruling on DRAFT_LEAD-15.md undecided item 4.				

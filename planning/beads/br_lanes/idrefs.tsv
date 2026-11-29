@@ -1,0 +1,117 @@
+bead	wp	names_descendant	kind	context
+BD-018	WP-00	BD-300	forward-note	 SiblingMove rows and P-8 probe digest. [BD-300] validates the frozen sch
+BD-028	WP-00	BD-449	producer?	ssert no silent repair. Material TSV is [BD-449] and canonical JSON is BD
+BD-028	WP-00	BD-058	producer?	ial TSV is BD-449 and canonical JSON is [BD-058].
+BD-030	WP-01	BD-051	forward-note	10 preserves only matching world/scope; [BD-051] covers 114 for mismatch.
+BD-034	WP-01	BD-046	producer?	ing, while an unmapped mix refuses 113 ([BD-046]).
+BD-040	WP-01	BD-391	forward-note	orld mismatch or implicit Real) for M0; [BD-391] consumes the same row.
+BD-052	WP-01	BD-303	forward-note	isclaimer, IDs and allowlisted phrases. [BD-303] checks S0 provenance; BD
+BD-052	WP-01	BD-315	forward-note	d phrases. BD-303 checks S0 provenance; [BD-315] owns the claim ceiling r
+BD-067	WP-02	BD-082	forward-note	g the first diverging kernel and class. [BD-082] exercises sealed in-serv
+BD-068	WP-02	BD-840	forward-note	 the committed head fails verification. [BD-840] runs the offline verifie
+BD-070	WP-02	BD-067	forward-note	ing JSON, with NDJSON logs. Descendants [BD-067] and BD-840 back the repl
+BD-070	WP-02	BD-840	forward-note	ith NDJSON logs. Descendants BD-067 and [BD-840] back the replay and bund
+BD-081	WP-02	BD-237	forward-note	627 spend no index, α, slots or budget. [BD-237] re-runs them on the full
+BD-083	WP-02	BD-309	forward-note	e labelled `unsealed`; unit tests pass; [BD-309] exposes it through the g
+BD-086	WP-02	BD-252	other	ead unchanged. Full-sealer controls are [BD-252].
+BD-090	WP-03	BD-108	forward-note	tier/notice and empty gaps for no data. [BD-108] owns the §33.7 fold gold
+BD-090	WP-03	BD-303	forward-note	. BD-108 owns the §33.7 fold golden and [BD-303] the envelope integration
+BD-108	WP-03	BD-880	forward-note	ithout a witness (ingest has no ledger; [BD-880]'s main import witnesses 
+BD-108	WP-03	BD-431	forward-note	d with T3 (253), null/empty on no data. [BD-431] exercises lineage at M2.
+BD-113	WP-03	BD-905	other	s KILL-SUB-FSQL, which closes only when [BD-905] passes. Fixture fsql_sco
+BD-115	WP-03	BD-110	forward-note	t gate held. Keep protected T3 custody; [BD-110] verifies separately.
+BD-116	WP-03	BD-277	consumer	 freeze those bytes and are consumed by [BD-277], whose codec must reprod
+BD-139	WP-04	BD-348	other	04; a missing pass gives the KILL-GEO-1 [BD-348] disposition.
+BD-143	WP-04	BD-348	other	OJ]. Unpassed at month 9 contributes to [BD-348]’s KILL-GEO-1 oracle-only
+BD-144	WP-04	BD-348	other	0⁻⁶. Unpassed at month 9 contributes to [BD-348]’s KILL-GEO-1 oracle-only
+BD-145	WP-04	BD-348	other	.8). Unpassed at month 9 contributes to [BD-348]’s KILL-GEO-1 oracle-only
+BD-157	WP-05	BD-886	forward-note	Log kernel overruns for KILL-GROW-COST; [BD-886] evaluates its M1 trigger
+BD-166	WP-05	BD-158	forward-note	35°C: Ra=16.56589, PET=6.68477 mm/day). [BD-158] checks parity.
+BD-167	WP-05	BD-158	other	dition totals/post-stratified SEs match [BD-158]. Reads S0 `FiaPairCorpus
+BD-172	WP-05	BD-846	forward-note	ll pairs for M-FVS-SN) for SKILL-01 and [BD-846], excludes all HOLDOUT-01
+BD-179	WP-05	BD-166	consumer	and volume edition (NSVB Sept 2023) for [BD-166]; cross-edition refuses 2
+BD-190	WP-06	BD-370	producer?	as the App. I lines §17.11/§26.10 cite ([BD-370] owns 170–177). Test ever
+BD-190	WP-06	BD-211	producer?	; P4's 308 CostPlus-outside-Sim path is [BD-211]'s M2 test.
+BD-191	WP-06	BD-211	consumer	 Unadmitted later forms stay held until [BD-211] (169 for missing require
+BD-193	WP-06	BD-212	producer?	nal, Unbookable; M2 ready_at enters via [BD-212]) and FreightCard round-t
+BD-197	WP-06	BD-351	producer?	e stranded lot). M1 has no row checker ([BD-351], M2), so every plan retu
+BD-197	WP-06	BD-354	other	tified and tight-but-feasible cases are [BD-354]'s. `fforest mill outlet 
+BD-198	WP-06	BD-236	forward-note	establishment and land value give zero. [BD-236] checks the gym handoff. 
+BD-199	WP-06	BD-200	producer?	ress --layer 1 log NDJSON. PartialEq is [BD-200]'s.
+BD-200	WP-06	BD-208	forward-note	-179, point elasticity 104 (INV-MKT-4). [BD-208] owns MinCostWelfare.
+BD-205	WP-06	BD-185	producer?	 record digest cited by GATE-REG-KA-01 ([BD-185]) and GATE-GYM-KA-01 (BD-
+BD-205	WP-06	BD-343	producer?	-REG-KA-01 (BD-185) and GATE-GYM-KA-01 ([BD-343]). The ledger record also
+BD-209	WP-06	BD-205	forward-note	ses 178. ReservationSchedule golden and [BD-205] record cite the receipt.
+BD-210	WP-06	BD-208	producer?	 network path can use the admitted pin ([BD-208]). Pin §31.5 M2–M4 edges,
+BD-211	WP-06	BD-522	producer?	tracts.sh runs compare; M4 covenants in [BD-522].
+BD-216	WP-06	BD-217	forward-note	and outlet shocks remain available, and [BD-217]–BD-219 close Verdict::No
+BD-216	WP-06	BD-219	other	let shocks remain available, and BD-217–[BD-219] close Verdict::NotApplic
+BD-219	WP-06	BD-499	other	nditional on OPEN-WOOD-1, tracked under [BD-499]): after GATE-WOOD-05, sc
+BD-226	WP-06	BD-348	producer?	 every bead it depends on. The M2 exit ([BD-348]) depends on this bead. T
+BD-229	WP-06	BD-210	other	bead it depends on. The post-exit beads [BD-210]…BD-227 are not dependenc
+BD-229	WP-06	BD-227	other	 depends on. The post-exit beads BD-210…[BD-227] are not dependencies: BD
+BD-229	WP-06	BD-226	forward-note	ads BD-210…BD-227 are not dependencies: [BD-226] closes the M2 work for t
+BD-229	WP-06	BD-216	other	ork for the M2 exit, and the D-12 chain [BD-216]…BD-219 and KILL-WOOD-1 (
+BD-229	WP-06	BD-219	other	 the M2 exit, and the D-12 chain BD-216…[BD-219] and KILL-WOOD-1 (BD-227,
+BD-229	WP-06	BD-227	producer?	12 chain BD-216…BD-219 and KILL-WOOD-1 ([BD-227], M3) are post-exit by de
+BD-235	WP-07	BD-882	forward-note	EALED-CLASS-1 with §10.6 Ratio strings; [BD-882] applies them from `from`
+BD-247	WP-07	BD-262	forward-note	ness, workloads and KILL-GYM-7 on fail. [BD-262] re-runs FS-1. No real pr
+BD-252	WP-07	BD-269	consumer	ILL-GYM-SEAL. WP-10 consumes it through [BD-269].
+BD-253	WP-07	BD-262	producer?	d α extremes. Record cost and re-run at [BD-262].
+BD-258	WP-07	BD-338	consumer	ure and scorer digests and pass them to [BD-338]; no gate campaign is cou
+BD-260	WP-07	BD-293	forward-note	3 and a sealed uniform J in 13–24. Hand [BD-293] the plan digest and, per
+BD-261	WP-07	BD-294	consumer	ull worlds of 24 blocks each, handed to [BD-294] for the single GATE-CAL-
+BD-275	WP-08	BD-293	consumer	eal-lane latency stays HYPOTHESIS until [BD-293] records GATE-CAL-01.
+BD-288	WP-08	BD-436	other	aims; the M2 gate run itself is WP-13's [BD-436].
+BD-292	WP-08	BD-260	consumer	§10.9 and §27.20: before [BD-260] draws a world, freeze th
+BD-316	WP-09	BD-529	consumer	fest before testing; hand its digest to [BD-529] for CLI/MCP holdout and 
+BD-320	WP-09	BD-497	producer?	elivery/; the M3 MCP arm is recorded by [BD-497].
+BD-329	WP-09	BD-346	forward-note	eceipt replay with 0 unscripted inputs. [BD-346] owns M1 CLI, BD-496 M3 r
+BD-329	WP-09	BD-496	other	 unscripted inputs. BD-346 owns M1 CLI, [BD-496] M3 rerun and BD-497 M3 p
+BD-329	WP-09	BD-497	forward-note	BD-346 owns M1 CLI, BD-496 M3 rerun and [BD-497] M3 parity. Generate help
+BD-369	WP-11	BD-389	forward-note	d; all WP-11a unit and e2e tests green. [BD-389] depends on this bead. Fi
+BD-374	WP-11	BD-377	forward-note	ilable. Ungated worker use refuses 176. [BD-377] owns M3 GATE-MILL-02 and
+BD-379	WP-11	BD-389	forward-note	` passes over every bead it depends on. [BD-389] depends on this bead. M3
+BD-379	WP-11	BD-499	other	ILL-2 are not dependencies; the M3 exit [BD-499] depends on them.
+BD-400	WP-12	BD-900	forward-note	s HumanRoot-signed CELL-EFFECT records; [BD-900] applies them at release.
+BD-402	WP-12	BD-489	consumer	er/dispatch documents (prerequisite for [BD-489]’s M3 award) and FFOREST-
+BD-407	WP-12	BD-541	consumer	 corpus assembled from real Sim DTOs is [BD-541] (after M2). Gate remains
+BD-431	WP-13	BD-439	consumer	ineage registers. Record both paths for [BD-439], without changing qualif
+BD-449	WP-14	BD-460	producer?	n spatial-key 538 fixtures are owned by [BD-460]. No pack-v9 feature is r
+BD-478	WP-15	BD-482	consumer	der.sh` (without waiting on descendants [BD-482]/BD-494 for GATE-CARB-01 
+BD-478	WP-15	BD-494	consumer	 (without waiting on descendants BD-482/[BD-494] for GATE-CARB-01 or KILL
+BD-479	WP-15	BD-483	forward-note	D_upper=C, 903 at pilot SD=C, N_min=50; [BD-483]). Counterfactual is NotC
+BD-502	WP-16	BD-503	forward-note	at M4+. Exposes UA-FA-9 lookup surface; [BD-503] owns exit translation an
+BD-502	WP-16	BD-504	forward-note	rface; BD-503 owns exit translation and [BD-504] slot phases; e2e/fa_pin.
+BD-560	WP-08	BD-296	other	nd strict first-publication matching to [BD-296]; BD-186 wraps this API.
+BD-560	WP-08	BD-186	forward-note	t first-publication matching to BD-296; [BD-186] wraps this API.
+BD-580	WP-11	BD-804	producer?	smission land at M3 with their kernels ([BD-804]).
+BD-600	WP-18	BD-220	producer?	lice cards reuse the §26 decision card ([BD-220]) with its ADR-CHARTER-01
+BD-626	WP-00	BD-540	producer?	e export (BD-007) and its WP-02 intake ([BD-540]) pass. Manual scheduling
+BD-691	WP-20	BD-895	forward-note	ives 0 admissible burns in that window. [BD-895] owns the §21.5 fuel stra
+BD-732	WP-07	BD-231	consumer	cted price. Publish one manifest before [BD-231]/233/238/239/730. The cap
+BD-733	WP-01	BD-270	forward-note	issing data has its own classification. [BD-270] validates the persisted 
+BD-780	WP-05	BD-188	producer?	re the M2 L-07 knowledge-gradient lift ([BD-188]) lands in fforest-belief
+BD-781	WP-05	BD-348	consumer	heck-contracts pass before the M2 exit ([BD-348]).
+BD-800	WP-11	BD-380	producer?	ore the M2 event set and damage kernel ([BD-380]) lands; K1 hazard reads 
+BD-801	WP-11	BD-382	producer?	ass before the M2 requirement registry ([BD-382]) lands; the S0 PlanLineS
+BD-803	WP-11	BD-485	producer?	 at M3 with its sovereign-token kernel ([BD-485]).
+BD-804	WP-15	BD-474	other	hese rows depend on this bead (contrast [BD-474]; insurance and transmiss
+BD-804	WP-15	BD-475	other	rast BD-474; insurance and transmission [BD-475]). CLI help, robot-docs a
+BD-805	WP-15	BD-487	other	depend on this bead (import and dialect [BD-487], reconcile BD-488, contr
+BD-805	WP-15	BD-488	other	d (import and dialect BD-487, reconcile [BD-488], contractor and workorde
+BD-805	WP-15	BD-489	other	oncile BD-488, contractor and workorder [BD-489]). Contractor verify need
+BD-806	WP-16	BD-511	other	ws depend on it (depletion and schedule [BD-511], value-change BD-514, br
+BD-806	WP-16	BD-514	other	etion and schedule BD-511, value-change [BD-514], bridge BD-515, qoe BD-5
+BD-806	WP-16	BD-515	other	ule BD-511, value-change BD-514, bridge [BD-515], qoe BD-516, eliminate B
+BD-806	WP-16	BD-516	other	value-change BD-514, bridge BD-515, qoe [BD-516], eliminate BD-512, slot 
+BD-806	WP-16	BD-512	other	4, bridge BD-515, qoe BD-516, eliminate [BD-512], slot BD-504, fa-pin BD-
+BD-806	WP-16	BD-504	other	515, qoe BD-516, eliminate BD-512, slot [BD-504], fa-pin BD-502, tax-rule
+BD-806	WP-16	BD-502	other	, eliminate BD-512, slot BD-504, fa-pin [BD-502], tax-rule BD-509). Slot 
+BD-806	WP-16	BD-509	other	2, slot BD-504, fa-pin BD-502, tax-rule [BD-509]). Slot commit is an effe
+BD-846	WP-05	BD-173	consumer	rated, with a calibration record; feeds [BD-173].
+BD-880	WP-08	BD-281	forward-note	the receipt digest as Snapshot.witness. [BD-281] and BD-422 consume this 
+BD-880	WP-08	BD-422	forward-note	 digest as Snapshot.witness. BD-281 and [BD-422] consume this import.
+BD-882	WP-07	BD-260	consumer	ot's realized target with the world for [BD-260]'s coverage indicators.
+BD-885	WP-05	BD-184	forward-note	es they own) pass (`r9_P3A_checks.py`). [BD-184] copies these flips.
+BD-907	WP-06	BD-214	forward-note	pted Assertion; raw export refuses 264. [BD-214] cites these snapshot dig

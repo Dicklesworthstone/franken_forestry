@@ -1,0 +1,178 @@
+# aud01_c007_matdb_census.txt 2026-11-28T02:54:10Z frankensim@f2cc89fb85 (committed tree via git ls-tree / git show)
+## seed-v1 bundle dirs
+     873
+## species packs *-fpl-gtr282 / *-fpl-gtr190 minus osb/plywood/waterborne/wood-emc
+total 35 gtr282 33 gtr190 2
+## term census over bundle dir names + all seed-v1 tsv content (case-insens. file matches)
+  /soil/: bundles-with-tsv-match=0 dirname-match=0
+  /fuel.?model|fuelbed|rothermel/: bundles-with-tsv-match=0 dirname-match=0
+  /allometr/: bundles-with-tsv-match=0 dirname-match=0
+  /char.?rate|charring|char.?depth/: bundles-with-tsv-match=0 dirname-match=0
+  /biomass/: bundles-with-tsv-match=0 dirname-match=0
+  /bark/: bundles-with-tsv-match=1 dirname-match=1
+  /sapwood/: bundles-with-tsv-match=0 dirname-match=0
+  /lignin/: bundles-with-tsv-match=0 dirname-match=0
+  /duff|litter/: bundles-with-tsv-match=0 dirname-match=0
+## bark matches (detail)
+f2cc89fb85:data/matdb/seed-v1/stick-hickory-shagbark-fpl-gtr282/manifest.tsv
+f2cc89fb85:data/matdb/seed-v1/stick-hickory-shagbark-fpl-gtr282/properties.tsv
+## soil matches (detail)
+## scalar property names (col 4) across the 35 species packs, unique
+  33 young_modulus_longitudinal
+  33 volumetric_shrinkage_green_to_ovendry
+  33 tangential_shrinkage_green_to_ovendry
+  33 specific_gravity
+  33 radial_shrinkage_green_to_ovendry
+  33 modulus_of_elasticity_bending
+  33 fiber_saturation_moisture_content
+  33 density
+  29 nu_lt
+  29 glt_over_el
+  29 et_over_el
+  28 thermal_conductivity_transverse
+  28 nu_tr
+  28 nu_rt
+  28 nu_lr
+  28 glr_over_el
+  28 er_over_el
+  22 grt_over_el
+  16 nu_tl
+  16 nu_rl
+  10 side_hardness
+   9 compression_perpendicular_proportional_limit
+   8 shear_parallel_maximum
+   8 compression_parallel_maximum
+   8 bending_mor
+   6 tension_perpendicular_maximum
+   4 moisture_law_intersection_moisture_content
+   4 moisture_law_green_bending_modulus
+   2 work_to_maximum_load
+   2 specific_gravity_green_basis
+   2 shear_parallel_max
+   2 modulus_of_rupture
+   2 compression_parallel_max
+   2 bending_modulus_of_elasticity
+   1 young_modulus
+   1 side_hardness_shellbark
+   1 side_hardness_pignut
+   1 side_hardness_mockernut
+   1 poisson_ratio_transverse_plane
+   1 poisson_ratio
+## per-pack strength set (MOE, MOR, CPa, CPe, SHR, HRD) and MOR moisture validity at f2cc89fb85
+ash-white-fpl-gtr282                     MOE=1 MOR=0 CPa=0 CPe=0 SHR=0 HRD=0 - MORvalidMC=[]
+baldcypress-fpl-gtr282                   MOE=1 MOR=0 CPa=0 CPe=0 SHR=0 HRD=0 - MORvalidMC=[]
+balsa-fpl-gtr282                         MOE=1 MOR=0 CPa=0 CPe=0 SHR=0 HRD=0 - MORvalidMC=[]
+basswood-american-fpl-gtr282             MOE=1 MOR=0 CPa=0 CPe=0 SHR=0 HRD=0 - MORvalidMC=[]
+birch-yellow-fpl-gtr282                  MOE=1 MOR=0 CPa=0 CPe=0 SHR=0 HRD=0 - MORvalidMC=[]
+cedar-northern-white-fpl-gtr282          MOE=1 MOR=1 CPa=1 CPe=1 SHR=1 HRD=1 FULL MORvalidMC=[12-12 ]
+cedar-western-red-fpl-gtr282             MOE=1 MOR=0 CPa=0 CPe=0 SHR=0 HRD=0 - MORvalidMC=[]
+cherry-black-fpl-gtr282                  MOE=1 MOR=0 CPa=0 CPe=0 SHR=0 HRD=0 - MORvalidMC=[]
+cottonwood-eastern-fpl-gtr282            MOE=1 MOR=0 CPa=0 CPe=0 SHR=0 HRD=0 - MORvalidMC=[]
+douglas-fir-coast-fpl-gtr282             MOE=1 MOR=0 CPa=0 CPe=0 SHR=0 HRD=0 - MORvalidMC=[]
+fir-subalpine-fpl-gtr282                 MOE=1 MOR=1 CPa=1 CPe=1 SHR=1 HRD=1 FULL MORvalidMC=[12-12 ]
+hemlock-western-fpl-gtr282               MOE=1 MOR=0 CPa=0 CPe=0 SHR=0 HRD=0 - MORvalidMC=[]
+larch-western-fpl-gtr282                 MOE=1 MOR=0 CPa=0 CPe=0 SHR=0 HRD=0 - MORvalidMC=[]
+mahogany-african-fpl-gtr282              MOE=1 MOR=0 CPa=0 CPe=0 SHR=0 HRD=0 - MORvalidMC=[]
+mahogany-honduras-fpl-gtr282             MOE=1 MOR=0 CPa=0 CPe=0 SHR=0 HRD=0 - MORvalidMC=[]
+maple-red-fpl-gtr282                     MOE=1 MOR=0 CPa=0 CPe=0 SHR=0 HRD=0 - MORvalidMC=[]
+maple-sugar-fpl-gtr282                   MOE=1 MOR=0 CPa=0 CPe=0 SHR=0 HRD=0 - MORvalidMC=[]
+oak-northern-red-fpl-gtr282              MOE=1 MOR=1 CPa=1 CPe=1 SHR=1 HRD=1 FULL MORvalidMC=[12-12 ]
+oak-white-fpl-gtr282                     MOE=1 MOR=1 CPa=1 CPe=1 SHR=1 HRD=1 FULL MORvalidMC=[12-12 ]
+pine-loblolly-fpl-gtr282                 MOE=1 MOR=1 CPa=1 CPe=1 SHR=1 HRD=1 FULL MORvalidMC=[12-12 ]
+pine-longleaf-fpl-gtr282                 MOE=1 MOR=1 CPa=1 CPe=1 SHR=1 HRD=1 FULL MORvalidMC=[12-12 ]
+pine-ponderosa-fpl-gtr282                MOE=1 MOR=1 CPa=1 CPe=1 SHR=1 HRD=1 FULL MORvalidMC=[12-12 ]
+pine-slash-fpl-gtr282                    MOE=1 MOR=1 CPa=1 CPe=1 SHR=1 HRD=0 - MORvalidMC=[12-12 ]
+pine-sugar-fpl-gtr282                    MOE=1 MOR=0 CPa=0 CPe=0 SHR=0 HRD=0 - MORvalidMC=[]
+redwood-old-growth-fpl-gtr282            MOE=1 MOR=0 CPa=0 CPe=0 SHR=0 HRD=0 - MORvalidMC=[]
+rosewood-brazilian-fpl-gtr282            MOE=1 MOR=0 CPa=0 CPe=0 SHR=0 HRD=0 - MORvalidMC=[]
+rosewood-indian-fpl-gtr282               MOE=1 MOR=0 CPa=0 CPe=0 SHR=0 HRD=0 - MORvalidMC=[]
+sapele-fpl-gtr190                        MOE=1 MOR=1 CPa=1 CPe=0 SHR=1 HRD=1 - MORvalidMC=[12-12 ]
+spruce-engelmann-fpl-gtr282              MOE=1 MOR=0 CPa=0 CPe=0 SHR=0 HRD=0 - MORvalidMC=[]
+spruce-sitka-fpl-gtr282                  MOE=1 MOR=0 CPa=0 CPe=0 SHR=0 HRD=0 - MORvalidMC=[]
+stick-hickory-shagbark-fpl-gtr282        MOE=1 MOR=0 CPa=0 CPe=1 SHR=0 HRD=1 - MORvalidMC=[]
+sweetgum-fpl-gtr282                      MOE=1 MOR=0 CPa=0 CPe=0 SHR=0 HRD=0 - MORvalidMC=[]
+teak-fpl-gtr190                          MOE=1 MOR=1 CPa=1 CPe=0 SHR=1 HRD=1 - MORvalidMC=[12-12 ]
+walnut-black-fpl-gtr282                  MOE=1 MOR=0 CPa=0 CPe=0 SHR=0 HRD=0 - MORvalidMC=[]
+yellow-poplar-fpl-gtr282                 MOE=1 MOR=0 CPa=0 CPe=0 SHR=0 HRD=0 - MORvalidMC=[]
+## MOR packs at E-commit 6638c9d303 (case file)
+  cedar-northern-white-fpl-gtr282
+  fir-subalpine-fpl-gtr282
+  oak-northern-red-fpl-gtr282
+  oak-white-fpl-gtr282
+  pine-loblolly-fpl-gtr282
+  pine-longleaf-fpl-gtr282
+  pine-ponderosa-fpl-gtr282
+  pine-slash-fpl-gtr282
+  sapele-fpl-gtr190
+  teak-fpl-gtr190
+count=10
+## green-basis MOR? any MOR validity with MC != 12
+       0
+## capability-maturity.json at f2cc89fb85 and HEAD
+fatal: ambiguous argument 'f2cc89fb85apability-maturity.json': unknown revision or path not in the working tree.
+Use '--' to separate paths from revisions, like this:
+'git <command> [<revision>...] -- [<file>...]'
+Traceback (most recent call last):
+  File "<string>", line 3, in <module>
+    d=json.load(sys.stdin); caps=d["capabilities"]
+  File "/opt/homebrew/Cellar/python@3.15/3.15.0/Frameworks/Python.framework/Versions/3.15/lib/python3.15/json/__init__.py", line 306, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook,
+        array_hook=array_hook, **kw)
+  File "/opt/homebrew/Cellar/python@3.15/3.15.0/Frameworks/Python.framework/Versions/3.15/lib/python3.15/json/__init__.py", line 371, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.0/Frameworks/Python.framework/Versions/3.15/lib/python3.15/json/decoder.py", line 358, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.0/Frameworks/Python.framework/Versions/3.15/lib/python3.15/json/decoder.py", line 376, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+fatal: ambiguous argument '/usr/bin/HEADapability-maturity.json': unknown revision or path not in the working tree.
+Use '--' to separate paths from revisions, like this:
+'git <command> [<revision>...] -- [<file>...]'
+Traceback (most recent call last):
+  File "<string>", line 3, in <module>
+    d=json.load(sys.stdin); caps=d["capabilities"]
+  File "/opt/homebrew/Cellar/python@3.15/3.15.0/Frameworks/Python.framework/Versions/3.15/lib/python3.15/json/__init__.py", line 306, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook,
+        array_hook=array_hook, **kw)
+  File "/opt/homebrew/Cellar/python@3.15/3.15.0/Frameworks/Python.framework/Versions/3.15/lib/python3.15/json/__init__.py", line 371, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.0/Frameworks/Python.framework/Versions/3.15/lib/python3.15/json/decoder.py", line 358, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.0/Frameworks/Python.framework/Versions/3.15/lib/python3.15/json/decoder.py", line 376, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+## capability-maturity.json at f2cc89fb85 and HEAD (rerun; earlier attempt hit a zsh modifier bug)
+f2cc89fb85 n= 27 levels= {'L2': 17, 'L1': 10}
+  wood/moisture/matdb/fs-material mentions: ['coupled.multiphysics', 'instruments.clarinet-reed', 'instruments.struck-bars', 'cli.cooling-cht', 'cli.electrothermal']
+HEAD n= 27 levels= {'L2': 17, 'L1': 10}
+  wood/moisture/matdb/fs-material mentions: ['coupled.multiphysics', 'instruments.clarinet-reed', 'instruments.struck-bars', 'cli.cooling-cht', 'cli.electrothermal']
+instruments.clarinet-reed L2
+   ... {"id": "instruments.clarinet-reed", "title": "Reed-woodwind acoustic rendering (clarinet / single-reed bore)", "level": "L2", "owner": "jemanuel", "last_re
+instruments.struck-bars L2
+   ... de-2 before/after grades in data/instruments/grades/bars/bar-s1-after.json (Db5 mf tuned -1 cent, 43.0 dB vs 30.6 dB before). Not L3 or L4: wood and mallet material loss remain declared scenarios pending measured coupons."}
+## fs-material wood_moisture.rs pub items at f2cc89fb85
+64:pub fn equilibrium_moisture_content(
+119:pub struct WoodMoistureLaw {
+142:    pub fn from_card(card: &MaterialCard, moisture_content: f64) -> Result<Self, MaterialError> {
+196:    pub fn modulus_factor(&self) -> f64 {
+208:    pub fn density_factor(&self) -> f64 {
+225:pub struct WoodMoistureSource<'a> {
+248:pub struct ResolvedWoodMoisture {
+261:pub struct WoodMoistureState {
+281:    pub fn from_card(
+471:    pub fn at_moisture_content(
+549:pub fn moisture_adjusted_property(
+## fs-atmo canopy refusal (E321) at f2cc89fb85
+49:pub const MAX_Z0_M: f64 = 1.0;
+108:        if !(MIN_Z0_M..=MAX_Z0_M).contains(&self.scenario_effective_z0_m) {
+112:                    "z0 {} m outside [{MIN_Z0_M}, {MAX_Z0_M}]",

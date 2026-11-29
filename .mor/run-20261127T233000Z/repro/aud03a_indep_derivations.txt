@@ -1,0 +1,124 @@
+AUD03a independent re-derivations (auditor-written code, no code shared with p02_power.py / p01_identify.py) — written 2026-11-28T02:57:39Z
+
+== A. python3 -I indep_power.py
+== A. fixed-n ==
+z_0.95=1.6449 z_0.80=0.8416 sum=2.4865 sum^2=6.183
+  delta=0.1: n=618.3 -> ceil 619
+  delta=0.2: n=154.6 -> ceil 155
+  delta=0.3: n=68.7 -> ceil 69
+  delta=0.35: n=50.5 -> ceil 51
+  delta=0.5: n=24.7 -> ceil 25
+  n=12: MDE=0.718
+  n=20: MDE=0.556
+  n=24: MDE=0.508
+  n=30: MDE=0.454
+  n=50: MDE=0.352
+  n=200: MDE=0.176
+  n=400: MDE=0.124
+  n=480: MDE=0.113
+  n=950: MDE=0.081
+
+== B. anytime-valid normal-mixture e-process, n for 80% power (first-crossing quantile; seed 20261128) ==
+  delta=0.2 tau=0.2 two-sided mixture, S>0 (P02 form)   : n80=317 fixed-n=155 ratio=2.05
+  delta=0.2 tau=0.2 one-sided half-normal mixture       : n80=268 fixed-n=155 ratio=1.73
+  delta=0.3 tau=0.3 two-sided mixture, S>0 (P02 form)   : n80=146 fixed-n=69 ratio=2.12
+  delta=0.3 tau=0.3 one-sided half-normal mixture       : n80=122 fixed-n=69 ratio=1.77
+  delta=0.5 tau=0.5 two-sided mixture, S>0 (P02 form)   : n80=53 fixed-n=25 ratio=2.12
+  delta=0.5 tau=0.5 one-sided half-normal mixture       : n80=45 fixed-n=25 ratio=1.80
+  delta=0.3 anytime-valid at alpha_5=1.67e-03: n80=253 (fixed-n at alpha_i 159; vs fixed-n at alpha 69: x3.67)
+  delta=0.3 anytime-valid at alpha_10=4.55e-04: n80=289 (fixed-n at alpha_i 193; vs fixed-n at alpha 69: x4.19)
+
+== C. alpha_i = alpha/[i(i+1)] fixed-n inflation ==
+  i=1: alpha_i=2.500e-02 z=1.960 inflation x1.270; delta 0.3 -> n=88
+  i=2: alpha_i=8.333e-03 z=2.394 inflation x1.693; delta 0.3 -> n=117
+  i=5: alpha_i=1.667e-03 z=2.935 inflation x2.307; delta 0.3 -> n=159
+  i=10: alpha_i=4.545e-04 z=3.317 inflation x2.798; delta 0.3 -> n=193
+  i=20: alpha_i=1.190e-04 z=3.675 inflation x3.299; delta 0.3 -> n=227
+  i=50: alpha_i=1.961e-05 z=4.112 inflation x3.969; delta 0.3 -> n=273
+
+== D. exact binomial coverage alarm (misses ~ Bin(n, 1-coverage)) ==
+  nominal 0.8 true 0.58 n=12: reject if misses>=6 (size 0.019) power=0.389
+  nominal 0.8 true 0.58 n=24: reject if misses>=9 (size 0.036) power=0.741
+  nominal 0.8 true 0.58 n=36: reject if misses>=12 (size 0.042) power=0.890
+  nominal 0.8 true 0.58 n=50: reject if misses>=16 (size 0.031) power=0.944
+  nominal 0.8 true 0.7 n=12: reject if misses>=6 (size 0.019) power=0.118
+  nominal 0.8 true 0.7 n=24: reject if misses>=9 (size 0.036) power=0.275
+  nominal 0.8 true 0.7 n=36: reject if misses>=12 (size 0.042) power=0.391
+  nominal 0.8 true 0.7 n=50: reject if misses>=16 (size 0.031) power=0.431
+
+== E. Poisson rate ratio 2, one-sided alpha 0.05, power 0.80 ==
+  variance-stabilised: mu0=9.01
+  exact one-sample Poisson test: smallest mu0 (0.1 grid) with power>=0.8: mu0=9.1 (reject if events>=15, power 0.805); unit-years at 1%/yr = 910
+  power stays >= 0.8 for all mu0 > 10.1 (unit-years at 1%/yr > 1,010)
+
+== F. Brier delta by numerical integration (binormal, Bayes posterior) ==
+  p0=0.05 AUC=0.65: delta=0.0475 n80=2745
+  p0=0.1 AUC=0.75: delta=0.1064 n80=546
+  p0=0.2 AUC=0.85: delta=0.2594 n80=92
+
+== G. equal-weight k-panel window ==
+  sigma=0.05 k=10: surprise SD=0.0158 new-panel SE=0.1581 5% shift -> 0.0050; signal/noise per resolution = 0.32
+  sigma=0.05 k=5: surprise SD=0.0224 new-panel SE=0.1118 5% shift -> 0.0100; signal/noise per resolution = 0.45
+
+== H. Kish design effect deff = 1 + (m-1) rho, FIA plot lane, Georgia measured n ~ 950 forested plots/INVYR ==
+  county clusters (159 GA counties, m~6): rho=0.0: deff=1.0 n_eff=950 MDE=0.081 | rho=0.01: deff=1.0 n_eff=905 MDE=0.083 | rho=0.05: deff=1.2 n_eff=761 MDE=0.090 | rho=0.2: deff=2.0 n_eff=476 MDE=0.114
+  survey-unit clusters (6 GA units, m~158): rho=0.0: deff=1.0 n_eff=950 MDE=0.081 | rho=0.01: deff=2.6 n_eff=369 MDE=0.129 | rho=0.05: deff=8.9 n_eff=107 MDE=0.240 | rho=0.2: deff=32.5 n_eff=29 MDE=0.460
+  whole state-year common shock (m=950): rho=0.0: deff=1.0 n_eff=950 MDE=0.081 | rho=0.01: deff=10.5 n_eff=91 MDE=0.261 | rho=0.05: deff=48.5 n_eff=20 MDE=0.562 | rho=0.2: deff=190.8 n_eff=5 MDE=1.114
+  P02 deff=2 at n=950 -> n_eff=475, MDE=0.114; anytime-valid (x2.1 n) MDE=0.165
+
+== I. TTPT / LDAF periods resolved by month 6/12/24 under observed lag bounds (R = 1 Jan; strict) ==
+  TTPT bimonthly: 6 mo: 1-2, 12 mo: 4-5, 24 mo: 10-11
+  LDAF quarterly: 6 mo: 0-1, 12 mo: 2-3, 24 mo: 6-7
+  TTPT 10 periods x 5 products rho=0.0: n_eff=50.0 MDE fixed=0.35 MDE anytime(x2.1)=0.51
+  TTPT 10 periods x 5 products rho=0.5: n_eff=16.7 MDE fixed=0.61 MDE anytime(x2.1)=0.88
+  TTPT 10 periods x 5 products rho=0.8: n_eff=11.9 MDE fixed=0.72 MDE anytime(x2.1)=1.04
+  LDAF 6 periods x 5 products rho=0.0: n_eff=30.0 MDE fixed=0.45 MDE anytime(x2.1)=0.66
+  LDAF 6 periods x 5 products rho=0.5: n_eff=10.0 MDE fixed=0.79 MDE anytime(x2.1)=1.14
+  LDAF 6 periods x 5 products rho=0.8: n_eff=7.1 MDE fixed=0.93 MDE anytime(x2.1)=1.35
+
+== J. P01 replicate counts ==
+  paired sd $116.1/ac, margin $0.5/ac/yr = $10/ac PV at r=0.05: (2.8 sd/d)^2=1,057; TOST (z_.95+z_.90)=1,154
+  paired sd $482.7/ac, margin $0.5/ac/yr = $10/ac PV at r=0.05: (2.8 sd/d)^2=18,267; TOST (z_.95+z_.90)=19,954
+  paired sd 84.2 gain 21.6: n=119.1
+  paired sd 74.0 gain 32.4: n=40.9
+  paired sd 210.9 gain 55.6: n=112.8
+  paired sd 181.6 gain 88.1: n=33.3
+  paired sd 150.9 gain 112.6: n=14.1
+
+== B. coverage alarm power by effective n (exact binomial, one-sided alpha 0.05; misses ~ Bin(n, 1-coverage))
+n_eff=7: power(80%->58%)=0.329 (reject if misses>=4); power(80%->70%)=0.126
+n_eff=10: power(80%->58%)=0.418 (reject if misses>=5); power(80%->70%)=0.150
+n_eff=12: power(80%->58%)=0.389 (reject if misses>=6); power(80%->70%)=0.118
+n_eff=17: power(80%->58%)=0.618 (reject if misses>=7); power(80%->70%)=0.225
+n_eff=20: power(80%->58%)=0.654 (reject if misses>=8); power(80%->70%)=0.228
+n_eff=24: power(80%->58%)=0.741 (reject if misses>=9); power(80%->70%)=0.275
+n_eff=26: power(80%->58%)=0.711 (reject if misses>=10); power(80%->70%)=0.230
+n_eff=28: power(80%->58%)=0.806 (reject if misses>=10); power(80%->70%)=0.318
+n_eff=30: power(80%->58%)=0.780 (reject if misses>=11); power(80%->70%)=0.270
+n_eff=32: power(80%->58%)=0.854 (reject if misses>=11); power(80%->70%)=0.356
+n_eff=34: power(80%->58%)=0.833 (reject if misses>=12); power(80%->70%)=0.307
+n_eff=36: power(80%->58%)=0.890 (reject if misses>=12); power(80%->70%)=0.391
+n_eff=50: power(80%->58%)=0.944 (reject if misses>=16); power(80%->70%)=0.431
+smallest n with power>=0.8 sustained for the next 10 n: 34
+TTPT 10 periods x 5 cells rho=0.0: n_eff=50.0; power(80->58, floor n)=0.94
+TTPT 10 periods x 5 cells rho=0.1: n_eff=35.7; power(80->58, floor n)=0.86
+TTPT 10 periods x 5 cells rho=0.2: n_eff=27.8; power(80->58, floor n)=0.76
+TTPT 10 periods x 5 cells rho=0.27: n_eff=24.0; power(80->58, floor n)=0.74
+TTPT 10 periods x 5 cells rho=0.5: n_eff=16.7; power(80->58, floor n)=0.54
+TTPT 10 periods x 5 cells rho=0.8: n_eff=11.9; power(80->58, floor n)=0.29
+LDAF 6 quarters x 5 cells rho=0.0: n_eff=30.0; power(80->58, floor n)=0.78
+LDAF 6 quarters x 5 cells rho=0.1: n_eff=21.4; power(80->58, floor n)=0.72
+LDAF 6 quarters x 5 cells rho=0.2: n_eff=16.7; power(80->58, floor n)=0.54
+LDAF 6 quarters x 5 cells rho=0.27: n_eff=14.4; power(80->58, floor n)=0.58
+LDAF 6 quarters x 5 cells rho=0.5: n_eff=10.0; power(80->58, floor n)=0.42
+LDAF 6 quarters x 5 cells rho=0.8: n_eff=7.1; power(80->58, floor n)=0.33
+
+== C. python3 -I indep_unitroot.py (C038; 20,000 draws per cell, seed 20261128)
+T=25: RW size at -2.86 = 0.064; size-corrected 5% critical value = -2.98; naive half-life on RW: median 3.7 yr, 5th pct 1.0 yr
+   true half-life 10: P(reject) at -2.86 = 0.081; size-corrected = 0.065
+   true half-life  4: P(reject) at -2.86 = 0.129; size-corrected = 0.104
+   true half-life  2: P(reject) at -2.86 = 0.255; size-corrected = 0.209
+T=40: RW size at -2.86 = 0.060; size-corrected 5% critical value = -2.96; naive half-life on RW: median 6.1 yr, 5th pct 1.7 yr
+   true half-life 10: P(reject) at -2.86 = 0.088; size-corrected = 0.073
+   true half-life  4: P(reject) at -2.86 = 0.198; size-corrected = 0.163
+   true half-life  2: P(reject) at -2.86 = 0.500; size-corrected = 0.441

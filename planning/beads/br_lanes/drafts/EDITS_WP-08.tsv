@@ -1,0 +1,86 @@
+req_id	part	old	new
+B3D-WP-08-01	P2.md	pub enum RegistrationRule { Strict, Availability }	"// Homes by module (§31.5; all K4 `fforest-verify` unless noted): `scores` AuctionStatus, StatusSet, PriceNorm,
+// ScoringRule, Span, SlotWeights, RaceEstimand; `monitors` PairwiseRace, DriftMonitor, RankAudit, BlockPair,
+// MonitorKind, NullBasis, NullContract, Monitor, UpdateUnit, ResolutionOrder, SlotState, with the L-04 lifted
+// types in `monitors::eproc`; `forecast` RegistrationRule, ResolutionKind, CorrectionTag, ForecastRecord,
+// Resolution, UpdateDesign, SettlementReceipt and the block after its comment below. S1 `forecast_registry` holds
+// commit paths, guards, ledger reads and the §10.7 Boot* reader, and projects score inputs into K4.
+pub enum RegistrationRule { Strict, Availability }"
+B3D-WP-08-02	P2.md	GATE-FCST-01 | Three lane families	GATE-FCST-01 | Discipline: three lane families
+B3D-WP-08-02	P2.md	GATE-FCST-02 | 100% strict	GATE-FCST-02 | Discipline: 100% strict
+B3D-WP-08-02	P2.md	GATE-CAL-01 | 500 worlds	GATE-CAL-01 | KnownAnswer: 500 worlds
+B3D-WP-08-02	P2.md	GATE-CAL-02 | 2,000 null worlds	GATE-CAL-02 | KnownAnswer: 2,000 null worlds
+B3D-WP-08-02	P01_lead.md	GATE-LIVE-01 | Per-lane prospective roster	GATE-LIVE-01 | Reconciliation: per-lane prospective roster
+B3D-WP-08-02	P6_lead.md	GATE-ORACLE-01 | no oracle	GATE-ORACLE-01 | Discipline: no oracle
+B3D-WP-08-06	P2.md	"pub struct BettingEProcess { m: f64, log_w: f64, n: u64, sx: f64, sx2: f64, aggr: f64 } // L-04 (aggr = 0.5)
+pub struct PairwiseRace { proc: BettingEProcess, span: Span }   // one-sided m = ½
+pub struct MondrianConformal { min_n: usize, buckets: BTreeMap<String, Vec<f64>> } // L-04; n < 19 @95% → 213"	"// Lifted L-04 types keep their origin names and bytes in `monitors::eproc` (LossSpan above, BettingEProcess, and
+// MondrianConformal in `eproc::hardening`); the lifted `eproc::PairwiseRace` and `eproc::hardening::DriftMonitor`
+// stay unused, and the PairwiseRace and DriftMonitor below are forestry `monitors` types.
+pub struct BettingEProcess { null_mean: f64, log_wealth: f64, n: u64, sum: f64, sum_sq: f64,
+    aggressiveness: f64 }                                       // L-04 (aggressiveness = 0.5)
+pub struct PairwiseRace { proc: BettingEProcess, span: Span }   // one-sided m = ½
+pub struct MondrianConformal { buckets: BTreeMap<String, Vec<f64>>,
+    pub min_calibration: usize }                               // L-04; n < 19 @95% → 213"
+B3D-WP-08-07	P5A.md	exclude `lib.rs:506–842` inline `#[cfg(test)]` (imports dev-deps `fs_rand`, `fs_obs`) |	"exclude `lib.rs:506–842` inline `#[cfg(test)]` (imports dev-deps `fs_rand`, `fs_obs`); keep `lib.rs:27–28` `#[cfg(feature = ""conformal-hardening"")] pub mod hardening;` byte for byte, with `fforest-verify` listing the Cargo feature `conformal-hardening = []` in `default` (a Cargo feature, not a P-5 `#![feature]`) |"
+B3D-WP-08-20	P2.md	    pub lane: LaneId }   // witness receipt and gate eligibility are separate ledger records, joined at read time	"    pub lane: LaneId, pub status_p: Option<Vec<(AuctionStatus, Ratio)>> }
+    // status_p: AuctionOutcome only (else null), one Ratio per frozen StatusSet member in declaration order,
+    // summing to 1 (else 239); `dist` is then the AwardPriced normalized-price law. Witness receipt and gate
+    // eligibility are separate ledger records, joined at read time"
+B3D-WP-08-44	P2.md	    pub conditional: Option<ClaimId> /* AwardPriced price */, pub kind: ResolutionKind }	    pub conditional: Option<ClaimId> /* AwardPriced price */, pub kind: ResolutionKind } // FMT-RESOLVE-1, version 1
+B3D-WP-08-44	P2.md	FMT-FCST-2 | Forecast adds registered procedure segmentation and preserves execution principal | §10.6	"FMT-FCST-2 | Forecast adds registered procedure segmentation and preserves execution principal | §10.6
+FMT-RESOLVE-1 | P-8 resolution: question, pinned snapshot, outcome and conditional claims, First/Restated/Void | §10.6"
+B3D-WP-08-51	P2.md	pub struct MonitorKey { pub segment: SegmentKey, pub monitor: MonitorKind, pub epoch: u32 }	"pub struct MonitorKey { pub segment: SegmentKey, pub monitor: MonitorKind, pub epoch: u32 }
+pub enum TestRegime { AnytimeValid, FixedN }                     // G-FCST-5: one per study (230)
+pub enum MetricStatistic { Coverage { level: Ratio }, NormalizedWidth,
+    SubgroupCoverage { level: Ratio, subgroup: String } }       // metric = derive_key `FMT-CALCERT-1/metric`
+pub struct LanePower { pub delta: Ratio, pub sd_d: Ratio, pub rho_upper: Ratio, pub missing: Ratio,
+    pub refused: Ratio, pub rate_per_year: Ratio, pub n_req: u32 } // OPEN-FCST-2 values, frozen with the study
+pub struct StudyRecord { // FMT-STUDY-1 v1; StudyId = derive_key `FMT-STUDY-1` over P-8 {calendar, roster}
+    pub version: u16, pub lane: LaneId, pub calendar: Vec<ForestTime>, pub roster: Vec<(ForestTime, QuestionId)>,
+    pub design: UpdateDesign, pub estimand: MeasurandId, pub support: Support, pub family: FamilyKind,
+    pub region: RegionId, pub horizon: Days, pub resolver: ResolverId, pub vintage: OutcomeVintageRule,
+    pub scoring: ScoringRule, pub domain: Option<Interval<f64>>, pub regime: TestRegime,
+    pub clusters: Vec<(String, u32)>, pub hindcast_weight: Ratio,
+    pub tolerances: Vec<(MetricStatistic, IntervalEnds)>, pub power: Option<LanePower> }
+    // one Human-committed record per StudyId (else 223); power None keeps the study descriptive (226)"
+B3D-WP-08-51	P2.md	FMT-SETTLE-2 | P-8 settlement keyed to registered forecasting procedure | §10.6	"FMT-SETTLE-2 | P-8 settlement keyed to registered forecasting procedure | §10.6
+FMT-STUDY-1 | P-8 frozen study: cut calendar, roster, design, domain, regime, tolerances and lane power | §10.6"
+B3D-WP-08-53	P5B.md	persisting the FMT-SETTLE-1	persisting the FMT-SETTLE-2
+B3D-WP-08-60	P2.md	pub struct InvestigationCase { pub id: CaseId, pub key: MonitorKey, pub state: InvestigationState,	"// FMT-INVCASE-1 v1 body per transition: P-8 {version, prev, case}; CaseId = derive_key over the alarmed MonitorKey
+pub struct InvestigationCase { pub id: CaseId, pub key: MonitorKey, pub state: InvestigationState,"
+B3D-WP-08-60	P2.md	FMT-NULL-1 | P-8 frozen monitor null, filtration, admissible update and validity review | §10.6	"FMT-NULL-1 | P-8 frozen monitor null, filtration, admissible update and validity review | §10.6
+FMT-INVCASE-1 | P-8 investigation case after each transition, linked to its predecessor record | §10.6"
+B3D-WP-08-78	P2.md	"    pub slot: Digest32 /* keyed BLAKE3 of PLOT.CN */, pub statecd: u8, pub prev_invyr: u16, pub prev_cycle: u8,
+    pub prev_subcycle: u8 }"	"    pub slot: Digest32 /* keyed BLAKE3 of PLOT.CN */, pub statecd: u8, pub prev_invyr: u16, pub prev_cycle: u8,
+    pub prev_subcycle: u8 }
+pub struct FiaRotationPin { pub statecd: u8, pub target_y: u16, // S0 data_contract: OPEN-FCST-5 FMT-SNAP-1 blob
+    pub prev: (u16, u8, u8), pub target: (u8, u8), pub field_day_lo: ForestTime, pub frame: SnapshotId,
+    pub evidence: Vec<DocRef> }
+pub struct FiaSlotOutcome { pub slot: Digest32, pub status: Option<u8>, // S0 data_contract: outcome FMT-SNAP-1 row
+    pub measured: Option<ForestTime>, pub ambiguous: bool, pub duplicate: bool }"
+B3D-WP-08-82	P2.md	  pub enum CalTarget { MortalityVolume, Stumpage } // Mortality scores the first; the others, the second	"  pub enum CalTarget { MortalityVolume, Stumpage } // Mortality scores the first; the others, the second
+  pub enum CalArm { LayeredStack { top: u8 /* L0..=top */ },
+      SingleGlobalPosterior { eta: Ratio, h0: Ratio, l3: bool, l5: bool, central: Ratio } }
+  pub struct CalThresholds { pub s_lo: u32, pub s_hi: u32, pub foil_max: u32, pub null_alarm_max: u32,
+      pub sharpness_max: Ratio }
+  pub struct CalBudget { pub worlds: u32, pub arm_equivalents: u32, pub core_s_per: Ratio, pub quote_core_h: Ratio }
+  pub struct CalRunPlan { // FMT-CALPLAN-1 v1; digest derive_key `FMT-CALPLAN-1` over P-8, one FMT-CAS-1 object
+      pub version: u16, pub landbase: LandbaseId, pub family: FamilyDigest, pub members: Digest32,
+      pub worlds_per_challenge: u32, pub slots: u32, pub onset: u32, pub hidden: (u32, u32),
+      pub legs: Vec<(CalChallenge, CalTarget)>, pub stack: CalArm, pub foil: CalArm, pub scoring: ScoringRule,
+      pub update: UpdateDesign, pub null_worlds: u32, pub null_blocks: u32, pub suite: Vec<Digest32>,
+      pub thresholds: CalThresholds, pub budget: CalBudget }
+  pub struct CalWorldRow { pub world: WorldId, pub challenge: Option<CalChallenge>, pub j: Option<u32>,
+      pub stack: Vec<(f64, f64, bool)>, pub foil: Vec<(f64, f64, bool)>, pub realized: Vec<f64>, pub pit: Vec<f64>,
+      pub true_width: Vec<f64>, pub missing: Vec<bool>, pub first_alarm: Vec<(MonitorKind, Option<u32>)> }
+  pub enum CalCampaignKind { Challenge, Null }
+  pub struct CalCampaignResult { pub plan: Digest32, pub kind: CalCampaignKind, pub transcript: Digest32,
+      pub rows: Vec<CalWorldRow>, pub stated: Vec<(String, u64)> } // FMT-CALPLAN-1/result; retained for KILL-CAL-1"
+B3D-WP-08-82	P2.md	FMT-CALCERT-1 | Prospective positive adequacy certificate with scope, method and confidence region | §10.8	"FMT-CALCERT-1 | Prospective positive adequacy certificate with scope, method and confidence region | §10.8
+FMT-CALPLAN-1 | GATE-CAL run plan (legs, arms, nulls, thresholds, budget) and per-world campaign results | §10.9"
+B3D-WP-08-94	P5A.md	for oracle validation. K reads scoped fixture bytes. Runtime wraps K3 solver caps (§16.3); T runs HiGHS.	"for oracle validation. K reads scoped fixture bytes. Runtime wraps K3 solver caps (§16.3); T runs HiGHS.
+T library code in `fforest-verify::{testpit,gates}` never depends on S1, because `fforest-ledger` depends on
+`fforest-verify`'s K4 modules and Cargo forbids package cycles: it takes S0 types and P-8 record or CAS bytes from
+its caller. A check that must link S1 is a `crates/fforest-verify/tests/*.rs` integration target with
+`fforest-ledger` or `fforest-runtime` as a dev-dependency, which `xtask check-layers` classifies as T."

@@ -1,0 +1,3 @@
+bead	req_id	change
+BD-041	B3D-WP-02a-29	build S0 kernelctl::draw_key(replicate, identity) = first 12 B of derive_key(FFOREST-PHILOX-1/draw) over replicate 12 B || identity 12 B, kernel from identity; golden; same identity in two replicates gives different keys
+BD-073	B3D-WP-02a-29	keep K_n derivation; move draw-key composition, golden and tests to BD-041's S0 draw_key; lift open-b3

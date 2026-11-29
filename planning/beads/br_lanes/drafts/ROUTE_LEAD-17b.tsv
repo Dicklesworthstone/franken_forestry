@@ -1,0 +1,2 @@
+bead	req_id	change
+BD-846	B3D-LEAD-13b	replace 'keyed BLAKE3' (two places: the id/lineage bullet and the LEAD DECISION B3D-WP-05a-41 line) with the LEAD-13b form: L-01 BLAKE3 has no keyed mode; id and lineage are derive_key over K_id/K_lineage (each derive_key of the one ingest secret) ‖ length-prefixed CNs

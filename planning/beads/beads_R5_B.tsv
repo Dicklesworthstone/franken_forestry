@@ -1,0 +1,2 @@
+id	wp	title	depends	done_when
+BD-560	WP-08	§10.9 protected FIA due-slot registration API	BD-277,BD-282	Freeze the nonempty PLOT_STATUS_CD=1 predecessor roster from the pinned annual frame and rotation. Resolve ambiguity as Pending. Register candidate and reference with strict rule on the same witness; publish only counts and digest. The fixture rejects wrong state/rotation, empty roster and late witness. Offer stable slot keys and strict first-publication matching to BD-296; BD-186 wraps this API.

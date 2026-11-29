@@ -1,0 +1,117 @@
+# aud01_c094_license_rider.txt 2026-11-28T03:03:44Z (committed HEADs)
+asupersync/Cargo.toml: 26:license = "LicenseRef-MIT-OpenAI-Anthropic-Rider"
+asupersync/franken_decision/Cargo.toml: 5:license = "LicenseRef-MIT-OpenAI-Anthropic-Rider"
+asupersync/franken_evidence/Cargo.toml: 5:license = "LicenseRef-MIT-OpenAI-Anthropic-Rider"
+asupersync/franken_kernel/Cargo.toml: 5:license = "LicenseRef-MIT-OpenAI-Anthropic-Rider"
+frankensqlite/Cargo.toml: 41:license-file = "LICENSE"
+frankensim/Cargo.toml: 191:license-file = "LICENSE"
+frankenscipy/Cargo.toml: 29:license = "MIT"
+## crates.io license fields
+  asupersync: 0.7.0 'LicenseRef-MIT-OpenAI-Anthropic-Rider'
+  franken-kernel: 0.7.0 'LicenseRef-MIT-OpenAI-Anthropic-Rider'
+  franken-evidence: 0.7.0 'LicenseRef-MIT-OpenAI-Anthropic-Rider'
+  franken-decision: 0.7.0 'LicenseRef-MIT-OpenAI-Anthropic-Rider'
+  fsqlite: 0.5.1 'non-standard'
+  fsci-opt: 0.5.1 'MIT'
+## asupersync LICENSE head + rider section
+MIT License (with OpenAI/Anthropic Rider)
+
+Copyright (c) 2026 Jeffrey Emanuel
+1:MIT License (with OpenAI/Anthropic Rider)
+12:ADDITIONAL RIDER / RESTRICTION (OpenAI / Anthropic):
+14:This rider is part of the "conditions" of this License. In the event of any
+15:conflict between this rider and any other portion of this License, this rider
+18:"Restricted Parties" means OpenAI, L.L.C.; Anthropic, PBC; any of their
+34:For purposes of this rider, "use" includes, without limitation: copying,
+41:This rider applies to the Software and all Derivative Works. As a condition of
+42:use, you agree that this rider is a precondition to exercising any rights
+44:Derivative Works must include this rider provision unmodified.
+46:Any breach of this rider automatically and immediately terminates the
+## LICENSE line count / sha256
+      73
+32a82e0a5754e72e51fae44b65a936c831c07376f21c90f5fb9e76897fcc3509  -
+## asupersync LICENSE:12-73
+ADDITIONAL RIDER / RESTRICTION (OpenAI / Anthropic):
+
+This rider is part of the "conditions" of this License. In the event of any
+conflict between this rider and any other portion of this License, this rider
+controls.
+
+"Restricted Parties" means OpenAI, L.L.C.; Anthropic, PBC; any of their
+respective Affiliates; and any person or entity acting directly or indirectly
+on behalf of, for the benefit of, or under the direction of any of the
+foregoing (including any officer, director, employee, contractor, agent,
+consultant, service provider, or representative).
+
+Notwithstanding any other provision of this License, no rights are granted to
+any Restricted Party. Any purported license, sublicense, assignment, transfer,
+or other permission to any Restricted Party is null and void absent the
+express prior written permission of Jeffrey Emanuel.
+
+You may not provide, disclose, distribute, sublicense, sell, lease, lend,
+host, make available, or otherwise permit access to the Software or any
+derivative work of the Software (as defined in applicable copyright law)
+(collectively, "Derivative Works") to or for any Restricted Party.
+
+For purposes of this rider, "use" includes, without limitation: copying,
+modifying, merging, publishing, distributing, sublicensing, selling,
+transferring, making available, hosting, deploying, executing, benchmarking,
+testing, analyzing, indexing, or incorporating the Software or any Derivative
+Works into any dataset, training corpus, evaluation harness, or pipeline for
+machine learning or other automated systems.
+
+This rider applies to the Software and all Derivative Works. As a condition of
+use, you agree that this rider is a precondition to exercising any rights
+under this License, and you agree that any distribution of the Software or any
+Derivative Works must include this rider provision unmodified.
+
+Any breach of this rider automatically and immediately terminates the
+permissions granted by this License. Upon termination, you must immediately
+cease all use and distribution of the Software and any Derivative Works and
+destroy all copies under your control.
+
+You agree that a breach of this rider would cause irreparable harm and that
+Jeffrey Emanuel may seek injunctive or other equitable relief to enforce this
+rider, in addition to any other remedies available at law. To the maximum
+extent permitted by applicable law, the prevailing party in any action to
+enforce this rider shall be entitled to recover reasonable attorneys' fees and
+costs.
+
+For purposes of this rider, "Affiliate" means any entity that directly or
+indirectly controls, is controlled by, or is under common control with the
+specified party. "Control" means ownership of more than 50% of the voting
+securities or other ownership interest, or the power to direct management or
+policies by contract or otherwise.
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+## frankensqlite/frankensim/frankenscipy LICENSE identical to asupersync's?
+  frankensqlite: 32a82e0a5754e72e
+  frankensim: 32a82e0a5754e72e
+  frankenscipy: 32a82e0a5754e72e
+  franken_mining: 32a82e0a5754e72e
+  franken_accounting: 32a82e0a5754e72e
+## published fsci-opt-0.5.1 top-level files
+92511710 drwxr-xr-x jemanuel staff 352 B  Fri Nov 27 22:02:46 2026 .
+92511709 drwxr-xr-x jemanuel staff  96 B  Fri Nov 27 22:02:46 2026 ..
+92511711 .rw-r--r-- jemanuel staff 109 B  Sun Jul 23 21:21:28 2006 .cargo_vcs_info.json
+92511715 drwxr-xr-x jemanuel staff  96 B  Fri Nov 27 22:02:46 2026 benches
+92511712 .rw-r--r-- jemanuel staff  32 KB Sun Jul 23 21:21:28 2006 Cargo.lock
+92511713 .rw-r--r-- jemanuel staff 4.1 KB Sun Jul 23 21:21:28 2006 Cargo.toml
+92511714 .rw-r--r-- jemanuel staff 790 B  Sun Jul 23 21:21:28 2006 Cargo.toml.orig
+92511717 .rw-r--r-- jemanuel staff 2.9 KB Sun Jul 23 21:21:28 2006 implementation_sequence.md
+92511718 drwxr-xr-x jemanuel staff  96 B  Fri Nov 27 22:02:46 2026 python
+92511720 drwxr-xr-x jemanuel staff 896 B  Fri Nov 27 22:02:46 2026 src
+92511775 drwxr-xr-x jemanuel staff 224 B  Fri Nov 27 22:02:46 2026 tests
+## license fields in published Cargo.toml
+24:license = "MIT"
+## LICENSE* in published crate (head -1)
+(eval):1: no matches found: $BUILD_SSD/tmp/claude-501/-Users-jemanuel-projects-franken-forestry/ae920e0c-a1bd-4244-810f-cfc1cef45ed7/scratchpad/aud01_dl_fsci_opt/x/fsci-opt-0.5.1/LICENSE*

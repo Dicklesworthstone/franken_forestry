@@ -1,0 +1,6 @@
+req_id	part	old	new
+B3D-WP-20-10	P01_lead.md	"```toml
+[[capability]]
+id = ""decision.card"""	"```toml
+[[capability]]                           # registries/capabilities.toml row
+id = ""decision.card"""

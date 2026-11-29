@@ -1,0 +1,18 @@
+# aud01_c027_fa_units.txt 2026-11-28T03:02:11Z
+## units.toml @ 86f817fa: [[unit]] rows=13
+0 USD currency 1 EUR currency 2 GBP currency 3 JPY currency 4 CHF currency 5 CAD currency 6 AUD currency 7 KWD currency 8 BTC commodity 9 ETH commodity 10 SHARE share 11 HOUR time 12 EACH count 
+## units.toml @ 47a8b993: [[unit]] rows=13
+0 USD currency 1 EUR currency 2 GBP currency 3 JPY currency 4 CHF currency 5 CAD currency 6 AUD currency 7 KWD currency 8 BTC commodity 9 ETH commodity 10 SHARE share 11 HOUR time 12 EACH count 
+## MAX_CLOSE_RUN_TASKS
+86f817fa:crates/fa-model/src/limits.rs:105:pub const MAX_CLOSE_RUN_TASKS: usize = 16;
+## consolidation unrealized profit text
+86f817fa:crates/fa/src/consolidation.rs:206:            "every intercompany balance and charge needs its counterparty's side in the same unit: post the missing side under the counterparty's legal_enti
+## domain pack grep in FA plan
+0
+## physical-unit terms anywhere in units registry @HEAD
+0
+## 'unrealized' / 'across books' in fa crates and README @86f817fa
+86f817fa:README.md:2396:(`fa book create --base-unit <its unit>`); consolidation across books is not
+86f817fa:README.md:2900:legal entities (plan §12.3); consolidation across books, with translation and
+86f817fa:crates/fa-journal/src/genesis.rs:102:                "keep legal entity `{entity_code}` in its own book (fa book create --name <name> --base-unit {unit} --entity {entity_code}:<name>:{unit}), or declare its func
+86f817fa:crates/fa-journal/src/genesis.rs:313:                    "legal entity `{}` has functional_unit {} != book base_unit {}; one functional currency per book (plan §0.4 decision 1): keep `{}` in its own book (fa boo

@@ -1,0 +1,55 @@
+# aud01_c001_frankensim.txt  auditor AUD01  2026-11-28T02:34:10Z
+## git -C frankensim rev-parse f2cc89fb85
+f2cc89fb856c8a187c5ff93f786ab399ffb9fa87
+f2cc89fb856c8a187c5ff93f786ab399ffb9fa87 2026-11-27 19:48:42 -0500 fix(kitchen-lab): section-diffed worker config updates, fallback resets, and suspended WebAudio guard
+## git -C frankensim show f2cc89fb85:rust-toolchain.toml
+# FrankenSim tracks nightly: edition 2024 plus nightly features used in narrow,
+# documented places (const-generic dimension arithmetic in fs-qty; portable-SIMD
+# experiments behind `experimental-portable-simd` in fs-simd). Everything else is
+# written to compile on stable so a future de-nightlying is a small diff, not a
+# rewrite. See docs/CONVENTIONS.md "Toolchain".
+# PINNED (bead go7a): a floating "nightly" resolves differently on CI
+# runners than on local/rch workers with cached toolchains, so clippy
+# lint sets drift (measured: chunks_exact->as_chunks lint failures on
+# CI that no local lane could reproduce). Bump this pin DELIBERATELY,
+# like a dependency: its own commit, announced in the tracker, full
+# gate run after. nightly-2026-07-06 == rustc 1.99.0-nightly
+# (3659db0d3 2026-07-05), the toolchain every local agent already had
+# active when the pin landed - zero cache invalidation at pin time.
+[toolchain]
+channel = "nightly-2026-07-06"
+components = ["rustfmt", "clippy"]
+## git -C frankensim show f2cc89fb85:Cargo.lock | grep -n -A3 'name = "asupersync"'
+117:name = "asupersync"
+118-version = "0.6.2"
+119-dependencies = [
+120- "aes-gcm",
+## sed -n 110,175p of Cargo.lock at f2cc89fb85
+version = "0.7.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d3fb67a6e08acf24fdeccbac2cb6ac4305825bd1f117462e0e6f2f193345ad56"
+
+[[package]]
+name = "asupersync"
+version = "0.6.2"
+dependencies = [
+ "aes-gcm",
+ "asupersync-macros",
+ "base64",
+...
+ "web-sys",
+ "windows-sys",
+ "xattr",
+ "zeroize",
+]
+
+[[package]]
+name = "asupersync-macros"
+version = "0.6.0"
+dependencies = [
+ "proc-macro2",
+## same at current HEAD 93cb0d8678
+15:channel = "nightly-2026-07-06"
+117:name = "asupersync"
+118-version = "0.6.2"
+119-dependencies = [

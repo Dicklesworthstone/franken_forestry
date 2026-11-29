@@ -1,0 +1,642 @@
+req_id	scope	decision	reason	plan_part	plan_old	plan_new	beads_changed
+B3D-WP-08-01	plan+beads	"Lane option (a), with three corrections, and a home comment at the top of the §10.6 fence (edit below). Homes, all K4 fforest-verify unless noted:
+- `scores` (BD-273): AuctionStatus, StatusSet, PriceNorm, ScoringRule, Span, SlotWeights, RaceEstimand.
+- `monitors` (BD-274 unless noted): PairwiseRace (the forestry race), BlockPair, MonitorKind, NullBasis, NullContract (FMT-NULL-1), Monitor, UpdateUnit, ResolutionOrder, SlotState; DriftMonitor and RankAudit (FMT-RANKAUDIT-1) are BD-650's.
+- `monitors::eproc` (BD-443, the L-04 lift): LossSpan, BettingEProcess and MondrianConformal keep their origin bytes (B3D-WP-08-06). The lane put LossSpan in `scores`; it is lifted, so `scores` imports it.
+- `forecast`: RegistrationRule and ForecastRecord (BD-277), ResolutionKind and Resolution (BD-281), SettlementReceipt (BD-285), CorrectionTag, SegmentKey and ForecasterIdentity (BD-065, B3D-WP-02a-08), and the block after the `// fforest-verify::forecast (K)` comment. UpdateDesign also lives here and BD-277 builds it, because BD-277's FMT-STUDY-1 record (B3D-WP-08-51) needs it and BD-274 is downstream of BD-277.
+- S1 `fforest-ledger::forecast_registry` holds only commit paths, guards, ledger reads and the §10.7 Boot* reader. It projects score inputs into K4 and stores no persisted type of its own.
+MonitorKey stays in `forecast` (below the comment), built by BD-274, which owns it in its draft."	P-4 puts persisted formats in S0/K (plan_now:10167) and §31.5 lists only `-verify::{scores,monitors,forecast}` in K4 (plan_now:10512). K4 never reads S1, and the registrar projects inputs into K4 (plan_now:1555-1557). The §10.6 heading names both crates (plan_now:1480), but only the block after plan_now:1530 has a home, so the earlier block needs one. The comment is written so that check_ownership does not read it as a home comment, which keeps every type's current layer reading. UpdateDesign moves to `forecast` because BD-650 → BD-277 and BD-274 → BD-650 make BD-274 too late for the study record.	P2.md	pub enum RegistrationRule { Strict, Availability }	"// Homes by module (§31.5; all K4 `fforest-verify` unless noted): `scores` AuctionStatus, StatusSet, PriceNorm,
+// ScoringRule, Span, SlotWeights, RaceEstimand; `monitors` PairwiseRace, DriftMonitor, RankAudit, BlockPair,
+// MonitorKind, NullBasis, NullContract, Monitor, UpdateUnit, ResolutionOrder, SlotState, with the L-04 lifted
+// types in `monitors::eproc`; `forecast` RegistrationRule, ResolutionKind, CorrectionTag, ForecastRecord,
+// Resolution, UpdateDesign, SettlementReceipt and the block after its comment below. S1 `forecast_registry` holds
+// commit paths, guards, ledger reads and the §10.7 Boot* reader, and projects score inputs into K4.
+pub enum RegistrationRule { Strict, Availability }"	BD-273: builds AuctionStatus, StatusSet, PriceNorm, ScoringRule, Span, SlotWeights and RaceEstimand in K4 fforest-verify::scores and imports LossSpan from monitors::eproc; BD-274: builds PairwiseRace (forestry), BlockPair, MonitorKind, NullBasis, NullContract, Monitor, UpdateUnit, ResolutionOrder and SlotState in fforest-verify::monitors and MonitorKey in fforest-verify::forecast; UpdateDesign comes from BD-277; BD-650: builds DriftMonitor and RankAudit in fforest-verify::monitors; BD-277: builds RegistrationRule, ForecastRecord and UpdateDesign in fforest-verify::forecast; forecast_registry (S1) holds only commit paths, guards and reads; BD-281: builds ResolutionKind and Resolution in fforest-verify::forecast; BD-285: builds SettlementReceipt in fforest-verify::forecast; BD-283: builds CalibrationCertificate and CalibrationMetric in fforest-verify::forecast; BD-276: builds ProbeRef, Correction, InvestigationCase, InvestigationState and CaseDisposition in fforest-verify::forecast; BD-292: builds CalChallenge and CalTarget (and the B3D-WP-08-82 plan types) in fforest-verify::forecast; BD-289: the Boot* reader types stay in S1 forecast_registry; BD-560: FiaSlot stays S0 fforest-core::data_contract; adding it updates fforest-core's CONTRACT.md api-listing; BD-880: imports into S1 forecast_registry storage; no persisted type of its own; BD-278: guards live in S1 forecast_registry; BD-284: guards live in S1 forecast_registry; BD-286: reads K4 types; no persisted type of its own
+B3D-WP-08-02	plan+beads	"Primary ClaimTypes go on the register lines, in the B3D-WP-02b-11 form (edits below):
+- GATE-FCST-01: Discipline.
+- GATE-FCST-02: Discipline. Its publication addendum carries Reconciliation measurements, but no second claim type.
+- GATE-CAL-01 and GATE-CAL-02: KnownAnswer. They are synthetic, since sealed worlds are planted truth.
+- GATE-LIVE-01: Reconciliation. A synthetic record for it refuses 259.
+- GATE-ORACLE-01: Discipline.
+With claim, owner and threshold now stated, BD-007 seeds these six rows at commit 1 (B3D-LEAD-09 (4)). Each run bead adds its run slot before its first run.
+Run scope strings (naming convention, B3D-LEAD-09 (3)):
+- GATE-ORACLE-01 `repo`, the whole checked tree at the record's commit, both closures. This is B3D-WP-00-13's convention for whole-tree scans, not the lane's `main+ingest`.
+- GATE-FCST-01 `ttpt+ppi+auction`.
+- GATE-FCST-02 `<STATECD>:<Y>`, one slot per state (B3D-WP-08-73).
+- GATE-CAL-01 and GATE-CAL-02 `sim:analog-sabinepine-01`.
+- GATE-LIVE-01's slots are registered by its run beads BD-436 and BD-437 (WP-13).
+argv is not a GateDef field. It is recorded only in each gate record (B3D-LEAD-09 (4), B3D-WP-00-12).
+Recorded commands:
+- Testpit-hosted checks: `xtask gate record <GATE> --bead <BD> -- cargo test --locked -p fforest-verify --release --features t-layer --test <gate_test>`, as an integration target (B3D-WP-08-94).
+- Sealer-run gates: the registered campaign command.
+
+Companion edits. Apply them with the primary edit; each old occurs once in the live part, and all are also in EDITS_WP-08.tsv:
+(1) P2.md: old «GATE-FCST-02 | 100% strict» → new «GATE-FCST-02 | Discipline: 100% strict»
+(2) P2.md: old «GATE-CAL-01 | 500 worlds» → new «GATE-CAL-01 | KnownAnswer: 500 worlds»
+(3) P2.md: old «GATE-CAL-02 | 2,000 null worlds» → new «GATE-CAL-02 | KnownAnswer: 2,000 null worlds»
+(4) P01_lead.md: old «GATE-LIVE-01 | Per-lane prospective roster» → new «GATE-LIVE-01 | Reconciliation: per-lane prospective roster»
+(5) P6_lead.md: old «GATE-ORACLE-01 | no oracle» → new «GATE-ORACLE-01 | Discipline: no oracle»"	§35.1 requires one primary ClaimType per gate (plan_now:11838). The table defines Known answer as recovering seeded truth (plan_now:11831), Reconciliation as registered forecasts agreeing with reality (plan_now:11833) and Discipline as process checks (plan_now:11835). Synthetic Reconciliation refuses 259 (plan_now:12115). The register line already carries the claim for GATE-ANCHOR-01, GATE-LEDGER-01 and GATE-SEAL-01. B3D-LEAD-09 removes argv from GateDef and lets lane scope strings stand.	P2.md	GATE-FCST-01 | Three lane families	GATE-FCST-01 | Discipline: three lane families	BD-007: seeds the GATE-FCST-01, GATE-FCST-02, GATE-CAL-01, GATE-CAL-02, GATE-LIVE-01 and GATE-ORACLE-01 rows (claim from the register line, owner §10.9 or §35.2, threshold from the register) at commit 1; BD-272: adds run (M0, repo) before its first record; claim Discipline; BD-291: adds run (M0, ttpt+ppi+auction) before its first record; claim Discipline; BD-296: adds one run (M1, <STATECD>:<Y>) per state before the first record; claim Discipline; BD-293: adds run (M1, sim:analog-sabinepine-01); claim KnownAnswer, synthetic true; BD-294: adds run (M1, sim:analog-sabinepine-01); claim KnownAnswer, synthetic true; BD-288: GATE-LIVE-01 is Reconciliation; a synthetic record refuses 259; BD-436: registers GATE-LIVE-01's M2 run slot before its run (Reconciliation); BD-437: registers GATE-LIVE-01's M4 run slot before its run (Reconciliation); BD-299: checks the six rows' claims against the register lines
+B3D-WP-08-03	bead-only	"Lane option (a), with the step names and argv pinned. Each owning bead registers one named `xtask ci` step. The step takes its bead's place in the B3D-WP-00-22 order, and BD-021 runs it with no other change:
+- BD-283 registers `wp08-power-kat` = `cargo test --locked -p fforest-verify --release -- power_kat`. Its power known-answer tests are named `power_kat_*` and are not t-layer.
+- BD-287 registers `wp08-planted-exploits` = `cargo test --locked -p fforest-verify --release --features t-layer --test planted_exploit`. This is the integration target `crates/fforest-verify/tests/planted_exploit.rs`, with fforest-ledger as a dev-dependency (B3D-WP-08-94).
+The evidence is each step's FMT-CIRECEIPT-1 NDJSON step line at the exit commit: step name, argv, exit 0 and a null refusal code. BD-299 reads those two lines and does not parse test output. This is the same pattern as B3D-WP-00-23 (a)."	B3D-WP-00-22 runs registered checks in ascending bead order before `cargo test --locked`, and B3D-WP-00-23 lets a later bead register its own step. The default `cargo test` step cannot run t-layer code, which is off by default (plan_now:10519). A step line per suite is checkable from the receipt alone (BD-021).				BD-283: registers ci step `wp08-power-kat` (`cargo test --locked -p fforest-verify --release -- power_kat`) with tests named power_kat_*; BD-287: registers ci step `wp08-planted-exploits` (`cargo test --locked -p fforest-verify --release --features t-layer --test planted_exploit`); runner is tests/planted_exploit.rs; BD-299: reads the two FMT-CIRECEIPT-1 step lines (exit 0) at the exit commit; BD-021: runs the two registered WP-08 steps at their bead positions (B3D-WP-00-22); no other change
+B3D-WP-08-04	bead-only	"The GATE-LIVE-01 report schema is frozen in code, not in a gates.toml field. FMT-GATE-1 has no field for a key list, and B3D-LEAD-09 leaves the row to its run bead.
+- BD-288 commits `crates/fforest-verify/tests/fixtures/live01/keys.json`. It is the P-8 array of the per-lane measurement result names, in this order: lane, roster_count, unit_count, due, resolved, missing, missingness, n_resolved, n_eff, rho_hat, rho_upper_95, n_req, power, mde, crossings, admission. This covers §10.9's list and BD-436's and BD-437's fields.
+- BD-288 also commits a golden of the K4 `LiveReport` type's P-8 form, whose fields are those keys.
+- The producing command is the gate record's own `command` field.
+- BD-299 checks that the golden passes at the exit commit.
+- BD-436 and BD-437 emit exactly these `results` names per lane. A changed key set changes the golden and needs a new bead."	§10.9 lists the GATE-LIVE-01 content (plan_now:1866-1867), and the measurement document's `results` rows are `[name, value, met]` (plan_now:12122). GateDef has no slot for a key list (plan_now:12058-12060). Under B3D-LEAD-09 (4), BD-436 registers its own row before the M2 run. A code-level golden freezes the schema at M1 with no format amendment.				BD-288: commits live01/keys.json and the LiveReport P-8 golden with the 16 per-lane keys; BD-299: checks the LiveReport golden passes; BD-436: emits exactly the frozen per-lane result names; BD-437: emits exactly the frozen per-lane result names
+B3D-WP-08-05	bead-only	Lane option (a), written as an exact list (patch below). BD-299's `xtask check-close-reasons` runs over the closes of the 28 WP-08 beads that BD-299 reaches: BD-270 to BD-292, BD-560, BD-650, BD-735, BD-770 and BD-880. BD-293, BD-294, BD-295 and BD-296 are checked at their own closes under the close rule, and BD-349 depends on all four.	BD-293, BD-294 and BD-295 depend on BD-299 through BD-269, BD-260 and BD-261, and BD-296 is outside BD-299's closure (computed on beads.tsv). Every close already satisfies §0.4 through check-close-reasons (plan_now:12360), and BD-349 depends on BD-292 to BD-296 (plan_now:13177).				BD-299: check-close-reasons runs over the 28 listed closes
+B3D-WP-08-06	plan+beads	"Lane option (a), with the plan edited to the origin names (edit below). The lift stays byte-identical to fs-eproc.
+- `monitors::eproc::BettingEProcess { null_mean, log_wealth, n, sum, sum_sq, aggressiveness }`, with aggressiveness 0.5.
+- `monitors::eproc::hardening::MondrianConformal { buckets: BTreeMap<String, Vec<f64>>, pub min_calibration: usize }`, refusing 213 below min_calibration.
+- `monitors::eproc::LossSpan`.
+These are the origin names (fs-eproc lib.rs:60–71, hardening.rs:30–35).
+- The forestry `PairwiseRace { proc, span: Span }` is `fforest-verify::monitors::PairwiseRace`. It wraps `eproc::BettingEProcess::new(1/2)` and BD-274 builds it.
+- The forestry `DriftMonitor` is `monitors::DriftMonitor`, the ADR-FCST-08 rank certifier that BD-650 builds.
+- The lifted `eproc::PairwiseRace { proc, loss_span }` and `eproc::hardening::DriftMonitor`, the frozen-reference rule that ADR-FCST-08 rejects, stay as lifted bytes. No forestry code calls them.
+- BD-443 adds no rename transform."	L-04 allows only the three listed fs_math::det rewrites, and a changed byte refuses 519 (plan_now:10603, 10570). The origin type uses null_mean, log_wealth, sum, sum_sq and aggressiveness (fs-eproc lib.rs:60–71, read-only). The origin DriftMonitor is the midrank rule that ADR-FCST-08 rejects (plan_now:1595), so the §10.6 DriftMonitor can only be a forestry type. A rename transform would edit lifted bytes for cosmetic names.	P2.md	"pub struct BettingEProcess { m: f64, log_w: f64, n: u64, sx: f64, sx2: f64, aggr: f64 } // L-04 (aggr = 0.5)
+pub struct PairwiseRace { proc: BettingEProcess, span: Span }   // one-sided m = ½
+pub struct MondrianConformal { min_n: usize, buckets: BTreeMap<String, Vec<f64>> } // L-04; n < 19 @95% → 213"	"// Lifted L-04 types keep their origin names and bytes in `monitors::eproc` (LossSpan above, BettingEProcess, and
+// MondrianConformal in `eproc::hardening`); the lifted `eproc::PairwiseRace` and `eproc::hardening::DriftMonitor`
+// stay unused, and the PairwiseRace and DriftMonitor below are forestry `monitors` types.
+pub struct BettingEProcess { null_mean: f64, log_wealth: f64, n: u64, sum: f64, sum_sq: f64,
+    aggressiveness: f64 }                                       // L-04 (aggressiveness = 0.5)
+pub struct PairwiseRace { proc: BettingEProcess, span: Span }   // one-sided m = ½
+pub struct MondrianConformal { buckets: BTreeMap<String, Vec<f64>>,
+    pub min_calibration: usize }                               // L-04; n < 19 @95% → 213"	BD-274: builds monitors::PairwiseRace { proc, span } over eproc::BettingEProcess::new(1/2); uses origin names null_mean, log_wealth, sum, sum_sq, aggressiveness and MondrianConformal { buckets, min_calibration }; never calls eproc::PairwiseRace or eproc::hardening::DriftMonitor; BD-275: uses the origin BettingEProcess names; BD-650: builds monitors::DriftMonitor (ADR-FCST-08); the lifted hardening::DriftMonitor stays unused; BD-443: lifts with no rename transform; the target keeps origin names
+B3D-WP-08-07	plan+beads	"Lane option (a), with one correction (edit below).
+- The lifted `lib.rs:27–28` `#[cfg(feature = ""conformal-hardening"")] pub mod hardening;` stays byte for byte.
+- `fforest-verify`'s Cargo.toml declares `conformal-hardening = []` and lists it in `default`, so `monitors::eproc::hardening` always compiles in the default build.
+- The hardening tests the origin gates with `required-features` are not lifted. L-04 lifts only the three source files.
+- Correction: BD-012's `check-features` covers P-5 `#![feature]` attributes (517), not Cargo features, so it needs no allowlist. The Cargo feature belongs to fforest-verify's manifest, which BD-443 edits when it lands L-04.
+- The L-04 golden runs under default features."	The origin gates hardening behind `conformal-hardening = []` (fs-eproc Cargo.toml:21–23, lib.rs:27–28, read-only), and L-04 allows only the det rewrites (plan_now:10603). P-5 bans `#![feature]` and 517 is FeatureGateInForestry (plan_now:10168). The plan already uses Cargo features in fforest-verify (`t-layer`, plan_now:10519). Option (c) would make the §10.6 Conformal monitor unavailable by default.	P5A.md	exclude `lib.rs:506–842` inline `#[cfg(test)]` (imports dev-deps `fs_rand`, `fs_obs`) |	"exclude `lib.rs:506–842` inline `#[cfg(test)]` (imports dev-deps `fs_rand`, `fs_obs`); keep `lib.rs:27–28` `#[cfg(feature = ""conformal-hardening"")] pub mod hardening;` byte for byte, with `fforest-verify` listing the Cargo feature `conformal-hardening = []` in `default` (a Cargo feature, not a P-5 `#![feature]`) |"	BD-443: declares conformal-hardening = [] in fforest-verify's default features and keeps lib.rs:27–28; golden runs under default features; BD-274: Conformal monitor uses monitors::eproc::hardening under default features; BD-650: reads hardening under default features
+B3D-WP-08-08	bead-only	"Lane option (a), with the module named and the upstream intake kept.
+The §36.1 persisted types live in S0 `fforest-core::assurance`. Builders:
+- BD-270: ClaimType, GateRun, GateDef, Verdict, GateMeasurementRecord and GateAddendum, with their FMT-GATEREC-1 and FMT-GATEADD-1 P-8 codecs and the FMT-GATE-1 row decoder.
+- BD-271: §35.2 OracleCaptureRecord.
+- BD-735: §35.5 AdversarialCase.
+Milestone, GateRecordId and OracleId stay BD-030's. EvidenceOutcome and KillAssessment stay BD-733's.
+Each adding bead updates fforest-core's CONTRACT.md api-listing.
+T `fforest-verify::{gates,testpit}` keeps only the checks: 240 and 259 revalidation, closure, capture verification and adversarial search.
+BD-540, upstream in WP-02, keeps validating on P-8 values and derive-key domains, as its done_when says. It needs no typed struct.
+xtask keeps its standalone writer (BD-007). BD-270 adds a golden showing the S0 codec decodes xtask's export bytes unchanged.
+BD-270's title is patched to the S0 home."	P-4 puts persisted formats in S0/K (plan_now:10167). §36.1 has intake validate 'via S0/S1' (plan_now:12112), and S1 cannot import T (524). The §10.6 K4 modules hold forecasting types, not gate records (plan_now:10512). BD-540 is an ancestor of BD-270, so it cannot depend on BD-270's types. Its P-8 and derive-key check already stands on its own.				BD-270: builds the §36.1 types and codecs in S0 fforest-core::assurance (title patched); T gates keeps the checks; golden decodes xtask exports unchanged; updates fforest-core CONTRACT.md api-listing; BD-271: builds OracleCaptureRecord in S0 fforest-core::assurance; BD-735: builds AdversarialCase in S0 fforest-core::assurance
+B3D-WP-08-09	bead-only	"Lane option (a), with no format amendment.
+(1) A new assurance run is the first run of a (gate, milestone, scope) whose ClaimType is KnownAnswer, Parity, RobustValue or Security, at M1 or later. M0 GATE-SEAL-01 keeps the transcript witness (B3D-WP-02b-10).
+(2) Its measurement document carries two `results` rows:
+- `[""advcase_domain"", <FMT-ADVCASE-1 domain digest hex>, met]`;
+- `[""advcase_witness"", <sorted case keys, or a reviewed-proof digest>, met]`.
+met is false when the witness is missing or an admissible counterexample failed. The recorder's verdict rule then cannot yield Pass, and BD-270's revalidation refuses 240 for a Pass record that lacks either row.
+(3) A gate whose α is spent in a study ledger has `alpha` null in its FMT-GATE-1 row and a `[""study"", <StudyId hex>, true]` result. These are GATE-FCST-03 and GATE-LIVE-01 (§36.2).
+(4) An independent witness is an FMT-ADVCASE-1 case that BD-735 captured candidate-free, or a proof reviewed under B3D-WP-08-19's reviewer rule."	§36.1 binds §35.5's domain and witness for new assurance runs, with 240 on a gap (plan_now:12093-12095). Results rows are `[name, value, met]` (plan_now:12122), and FMT-GATE-1 has no study field (plan_now:12080-12085). §36.2 gives VALUE and forecast studies their own α ledgers (plan_now:12161). B3D-WP-02b-10 starts the FMT-ADVCASE-1 binding at BD-735.				BD-270: checks advcase_domain and advcase_witness results on new assurance runs (240 on a Pass without them) and the study result on study-ledger gates; BD-735: supplies case keys and domain digests for advcase_* results; BD-252: its M1 assurance run writes advcase_domain and advcase_witness results
+B3D-WP-08-10	bead-only	"Lane option (a), with storage on the existing export and intake path.
+- The prior study digest is read from the prior record's measurement document (`[""study"", hex, true]`, B3D-WP-08-09).
+- `checked_at` is an AnchoredTime whose lo is after the prior import record's ledger `recorded.hi`.
+- `approved_by` is a Principal::Human other than the author of the prior record's CELL-EVID import. It counts only through a VerifiedHumanAct. Until a HumanAct verifier exists (B3D-WP-08-59) an addendum is not imported, so it fails closed.
+- No new spend means new_evidence names no `alpha_run`, no new run index and no new sealed draw, and cites only the prior record's study. Otherwise it refuses 240.
+- Storage: BD-270's T library builds the P-8 GateAddendum bytes without S1 (B3D-WP-08-94). It exports them append-only to `docs/delivery/gates/<GATE>/addenda/<digest>.json`. BD-540 imports them as one CELL-EVID record of the Custom kind GateAddendum, whose number is listed in fforest-ledger's CONTRACT.md, after checking the prior record and the FMT-GATEADD-1 context."	FMT-GATEADD-1 requires the prior record, the same study, definition and scope, authenticated later availability and a reviewer, with no re-spend (240) (plan_now:12097-12101). FMT-GATEREC-1 stays unchanged. Gate records already go through export and then BD-540's CELL-EVID Custom import (plan_now:12104-12113, B3D-WP-02b-14), so addenda reuse that path.				BD-270: builds the GateAddendum P-8 writer and its checks (prior, study, checked_at, approver, no new spend; 240) and the addenda export path; BD-540: imports FMT-GATEADD-1 exports as CELL-EVID Custom kind GateAddendum (number in fforest-ledger CONTRACT.md) after checking prior and context; BD-296: writes its addendum through this path; BD-349: reads addenda as qualifications of the prior record, never as a second test
+B3D-WP-08-11	bead-only	"Definitions:
+- A kill has fired when the record's `dispositions` entry for that KillId addresses a KillAssessment whose outcome is ConfirmedHarmful.
+- A fallback is verified when the kill row's fallback bead is closed with a passing gate= or output= reason under check-close-reasons. For a fallback with no bead, the KillAssessment's `disposition` must address the accepted decision entry.
+- A dependent claim is every G-CEIL-1 Requires scope and every §40 milestone exit predicate that names the gate.
+The closure projection keeps a run open unless it is Pass, predeclared NotApplicable with evidence, or Fail with a fired kill and a verified fallback."	§36.1's closure rule and the ConfirmedHarmful consequence ('Stop or remove the affected path; retain the evidence and fallback') are at plan_now:12116-12118 and 12143. A fallback is verified only once its bead passes (plan_now:12117). Only pinned types and close reasons are used, so closure stays monotone.				BD-270: closure projection uses these definitions; BD-330: M0 freeze closure uses the same rule; BD-349: M1 exit closure uses the same rule; BD-315: G-CEIL-1 Requires scopes are dependent claims of the named gate
+B3D-WP-08-12	bead-only	"Lane option (a).
+- `support` is derive_key(""FMT-GATEREC-1/support"") over the P-8 of BD-733's classify input, `BandEvidence { interval: [lo, hi], band: [lo, hi], controls_usable: bool, mechanism_valid: bool, data_available: bool }`, with bounds as Ratio strings.
+- The band defaults to B3D-WP-01b-25's closed ±1/20 unless `material_band` addresses a frozen band.
+BD-270 checks:
+- the kill is among the gate's `arms` in its gates.toml row;
+- outcome == BD-733's classify(support);
+- closure binds the same assessment digests."	KillAssessment.support is a digest with no schema (plan_now:12064-12066). Without one, BD-270's 'tight versus wide interval classifies differently' cannot be re-derived from record bytes. The `<FMT>/<part>` context follows B3D-WP-02a-02, and the band follows B3D-WP-01b-25.				BD-733: names its classify input BandEvidence { interval, band, controls_usable, mechanism_valid, data_available } with Ratio bounds; BD-270: checks arms membership, outcome == classify(support) and closure binding
+B3D-WP-08-13	bead-only	"No new refusal code. A capture testpit rejects as missing, self-oracle, malformed, unlisted or an unreviewed regeneration exits 8 with no FFOREST code, as §35.2 states. testpit returns `CaptureError::{Missing, SelfOracle, Malformed, Unlisted, UnreviewedRegeneration}`, and GATE-ORACLE-01 records one `results` count per class.
+- Self-oracle: Tool.row is not an FF-ORA row with posture Oracle; or Published.source is not a registries/sources.toml row (B3D-WP-03-01); or the capture's command runs a workspace target.
+- Malformed: a Tool capture without tool_sha256, or a Published capture with one.
+- Unpinned: a Tool capture whose tool_sha256 or version differs from its FF-ORA row refuses 526, exit 6.
+- Digest mismatch: refuses 218.
+- Repro scripts: values derived by planning/repro scripts are literal test constants marked `// DERIVATION planning/repro/<script>`. They are never stored as fixture files, so they need no capture."	§35.2 gives these rejections exit 8 only and codes 218 and 526 for the others (plan_now:11859-11862). B3D-WP-00-15 keeps 'exit 8 with no FFOREST code' for check failures. Per-class counts keep GATE-ORACLE-01 unambiguous without a code. CPython is not an FF-ORA row (plan_now:10147), so repro output cannot be an oracle capture.				BD-271: CaptureError classes exit 8 with no code; Tool without tool_sha256 and Published with one are Malformed; repro values are DERIVATION constants, not fixtures; BD-272: records per-class rejection counts in results; BD-153: its FVS captures follow the Tool rule (526 on pin mismatch)
+B3D-WP-08-14	bead-only	"Lane option (a), with `<FMT>/<part>` contexts.
+- Each fixture root holds a P-8 `MANIFEST.json`, listing entries {id, capture (the digest of the fixture's capture.json), inputs, outputs, seeds, harness, supersedes} with absent fields null.
+- Fixture id = derive_key(""FMT-ORACLE-1"") over the capture record's P-8 bytes.
+- `inputs` = derive_key(""FMT-ORACLE-1/inputs"") and `outputs` = derive_key(""FMT-ORACLE-1/outputs""), each over the P-8 array of [relative path, SHA-256 hex] pairs sorted by path.
+- `crates/fforest-verify/tests/fixtures/roots.json` lists every root in the main and ingest workspaces. testpit enumerates fixtures only from that list.
+- Captures are canonical JSON only, which B3D-WP-01b-14 already requires of BD-053 and BD-038.
+Producer layouts stand: BD-153's fvs_sn/ (accepted B3D-WP-05a-21, whose contexts these match), BD-053's sidecar and BD-143's oracle/ are each one root."	§35.2 makes each fixture content-addressed with a canonical-JSON record next to it, and testpit lists fixtures (plan_now:11842-11860). B3D-WP-02a-02 gives sub-objects `<FMT>/<part>` contexts. One roots list gives GATE-ORACLE-01 a single enumeration.				BD-271: MANIFEST.json per root, roots.json, fixture id and inputs/outputs digest contexts; BD-272: counts fixtures from roots.json; BD-053: its capture root is listed in roots.json; BD-143: its oracle/ root is listed in roots.json; BD-145: its fixtures follow MANIFEST.json; BD-153: fvs_sn/ is one root with MANIFEST.json and these contexts; BD-038: its capture is canonical JSON (B3D-WP-01b-14); BD-113: its fixtures follow MANIFEST.json
+B3D-WP-08-15	bead-only	"Lane option (a), placed under B3D-WP-08-94.
+- `seeds.json` is the P-8 `{seed_root: <16-byte PhiloxKey hex>, replicates: [u32, …]}`, listed in the capture's inputs.
+- A seeded known-answer replay is a fforest-verify integration target that dev-depends on fforest-runtime and calls `run_replicates` (INV-CX-2).
+- To replay is to run the fixture's MANIFEST `harness` on the captured inputs and compare to the captured outputs, exactly or within the producer's declared tolerance in MANIFEST. A mismatch refuses 218. An oracle tool never runs in testpit.
+- e2e/testpit.sh replays BD-053's sqlite3 calendar capture through fforest-core::time (B3D-WP-01b-14)."	BD-271 requires recorded seed lists and replay (plan_now:13090). INV-CX-2 derives replicate keys in runtime (plan_now:10278), which T library code may not link (B3D-WP-08-94). §35.2's replay verifies the candidate against captured bytes (plan_now:11859-11860).				BD-271: seeds.json format, integration-target replay through run_replicates, harness replay with 218, e2e replays BD-053's capture; BD-735: its seeded generator uses seeds.json
+B3D-WP-08-16	bead-only	"Lane option (a) (patch below).
+- 'No fforest-verify edge' means that no production target enables fforest-verify's `t-layer` feature or imports `fforest_verify::{testpit,gates}`. K4 scores, monitors and forecast are allowed.
+- Production graph: the normal and build edges of every non-T lib and bin target, per closure (main, ingest).
+- CI graph: every target, including dev-dependencies and xtask.
+- An oracle package is recognized by accepted B3D-WP-05a-22's rule: every FF-ORA tool name lowercased, plus any package sourced from the FVS repository.
+- A fixture generator is any package under `lab/` (B3D-WP-05a-21).
+- The scan is the integration target `crates/fforest-verify/tests/gate_oracle_01.rs` (t-layer). It runs `cargo metadata --locked --format-version 1` through std::process::Command, which T may do (§31.5: 'T runs HiGHS').
+- A finding fails the run with the offending package in `results`. There is no new code. The planted fixture-generator dependency must fail."	§31.5 requires a production edge to K4 scorers (plan_now:10521-10522), so 'no fforest-verify edge' can only mean T code (plan_now:10519). §35.2 bars oracles from production and CI graphs (plan_now:11844-11845).				BD-272: scan definition, graphs, oracle and generator recognition, host tests/gate_oracle_01.rs (patch); BD-005: classifies fforest-verify integration targets as T (B3D-WP-08-94)
+B3D-WP-08-17	bead-only	"Lane option (a), with no edge.
+- BD-735 captures all five cases candidate-free. It cross-checks KA-ADV-TIED against BD-650, KA-ADV-STALE against BD-062 and BD-651, and KA-ADV-MOISTURE against BD-049 and BD-032.
+- BD-730 (WP-07) cross-checks KA-PROMO-RARE, and BD-185 (WP-05) cross-checks KA-ADV-INTERIOR, each against BD-735's frozen case bytes. Both already descend from BD-735 through BD-299.
+- BD-735 reports those two cells as `producer cross-check pending` in matrix.json until the producers record theirs."	§35.5 has named traces cross-check the producer's oracle (plan_now:11903-11911). An edge from BD-735 to BD-730, BD-184 or BD-269 cycles through BD-299, and BD-732 and BD-885 are non-interface beads, so the cross-check runs where the producer's code is reachable.				BD-735: captures all five; cross-checks TIED, STALE and MOISTURE; marks PROMO-RARE and INTERIOR pending; BD-730: cross-checks KA-PROMO-RARE against BD-735's frozen case; BD-185: cross-checks KA-ADV-INTERIOR against BD-735's frozen case
+B3D-WP-08-18	bead-only	"Lane option (a), with `<FMT>/<part>` contexts.
+- `key` is the §35.5 regression name (KA-ADV-TIED, …) or `KA-ADV-<slug>`.
+- `input`, `minimized`, `expected` and `verdict` are derive_key(""FMT-ADVCASE-1/blob"") over the raw file bytes. `domain` and `generator` are derive_key(""FMT-ADVCASE-1/domain"") and (""FMT-ADVCASE-1/generator"") over their P-8 documents. The case id is derive_key(""FMT-ADVCASE-1"") over case.json.
+- `failure_mode` is one of §35.5's nine stress dimensions: discrete atoms and ties, shared calibration shocks, rare liabilities, heavy tails, event order, storage and resource extremes, disconnected support, rounding ties, metadata loss.
+- `assumptions` are the reviewer's frozen predicate names.
+- The verdict file is P-8 `{outcome: ""Pass""|""Counterexample""|""InvalidMechanism"", observed}`.
+- Storage: `crates/fforest-verify/tests/fixtures/adv/<key>/{case.json, input.bin, minimized.bin, expected.json, domain.json, generator.json, proof.md}`.
+- `matrix.json` is P-8 cells `[{assumption, failure_mode, status: ""Covered""|""Untested""|""Infeasible"", cases, rationale}]`."	FMT-ADVCASE-1 gives the fields and the whole-record context only (plan_now:11898-11903). §35.5 lists the stress dimensions and the cell tracking (plan_now:11890-11893, 11903-11904). BD-270's 240 check and BD-647's coverage report need fixed digest meanings.				BD-735: case layout, contexts, vocabulary and matrix.json; BD-270: reads advcase digests for B3D-WP-08-09 results; BD-647: reads matrix.json
+B3D-WP-08-19	bead-only	"Lane option (a).
+- `testpit::adversarial::search` may import only std and S0 `fforest_core::{canonical, lift::hash, lift::philox, sha256}`. A unit test enforces this by parsing the module's `use` paths.
+- Candidate execution happens only in `testpit::adversarial::replay`.
+- The reviewer is a Principal::Human whose PersonId is not the assignee or closer of any producer bead of the case in `.beads/issues.jsonl`. BD-735's test checks this, and a case that fails it cannot be an independent witness (B3D-WP-08-09)."	§35.5 requires a reviewer outside the implementation and an execution artifact independent of the candidate (plan_now:11889-11896). An import lint and a bead-tracker check make both mechanical inside xtask ci.				BD-735: search/replay split, import-lint test, reviewer independence check; BD-647: reads the reviewer field
+B3D-WP-08-20	plan+beads	"This is a variant of lane option (a) that leaves §7.4's frozen `Representation` unchanged (edit below).
+- ForecastRecord gains `status_p: Option<Vec<(AuctionStatus, Ratio)>>`.
+- `status_p` is required exactly when `scoring` is AuctionOutcome, and null otherwise. It holds one Ratio per frozen StatusSet member in declaration order, and the Ratios sum to exactly 1.
+- `dist` is then the conditional normalized-price law given AwardPriced: a Closed DistSpec over price ÷ PriceNorm. The BCTS upset-rate baseline uses Dirac at 1.
+- A missing or extra status, a sum other than 1, or status_p on another rule refuses 239.
+- BD-277 builds the field and its codec. BD-273 receives the projection `Predictive::Auction { status_p, price }`.
+- BD-116's FMT-BOOTCHAIN-1 writer emits the field, so its goldens and BD-277's codec agree."	AuctionOutcome scores Brier over the frozen StatusSet plus w·1{AwardPriced}·CRPS of normalized price (plan_now:1560-1564). §7.4's Representation has no categorical probability law, and Category is 'never a probability'. Changing Representation would reopen frozen WP-01 claim formats (BD-059). A ForecastRecord field keeps the proper sum checkable at registration. Splitting into per-status forecasts (b) loses the sum-to-one constraint.	P2.md	    pub lane: LaneId }   // witness receipt and gate eligibility are separate ledger records, joined at read time	"    pub lane: LaneId, pub status_p: Option<Vec<(AuctionStatus, Ratio)>> }
+    // status_p: AuctionOutcome only (else null), one Ratio per frozen StatusSet member in declaration order,
+    // summing to 1 (else 239); `dist` is then the AwardPriced normalized-price law. Witness receipt and gate
+    // eligibility are separate ledger records, joined at read time"	BD-277: ForecastRecord.status_p field, codec and 239 checks; BD-273: scores Predictive::Auction { status_p, price }; BD-289: registers auction lots with status_p and a normalized-price dist; BD-116: its stdlib writer emits status_p (null off-auction) so goldens match BD-277
+B3D-WP-08-21	bead-only	"Lane option (a), with Quantiles narrowed.
+- Supported (law, rule) pairs:
+  - CRPS, PIT and coverage in closed form through L-02 det for Normal, LogNormal, Uniform, Dirac and Bernoulli;
+  - exact empirical CRPS for Ensemble and discrete laws;
+  - the interval score for Representation::Interval, and for Quantiles only at a level whose two quantiles are listed exactly (no interpolation);
+  - Brier for Bernoulli and the auction status law.
+- Gamma, Beta and StudentT, and Quantiles under CRPS or PIT, refuse 239 at registration until a special-function lift is pinned (B3D-WP-08-35).
+- PIT histograms use 10 equal bins.
+- LogDiagnostic applies only to Bernoulli and discrete laws, as −ln max(q_y, 1/100)."	L-02 lifts exp, ln, erf, erfc, sqrt and pow but no incomplete gamma or beta and no inverse normal (plan_now:10601). The log-score KAT floors a probability (plan_now:1558-1559). The M0 lanes stay scorable: TTPT and PPI Normal or LogNormal, auction Bernoulli plus Dirac price, persistence Dirac.				BD-273: the supported pairs, 10 PIT bins and LogDiagnostic scope; BD-277: refuses 239 for unsupported laws at registration; BD-275: uses 10-bin PIT; BD-285: projects only supported pairs
+B3D-WP-08-22	bead-only	"Lane option (a).
+- Missing, Void and Redacted all contribute 0 to both BlockPair arms, as in the race.
+- A unit with zero due slots is not a valid UpdateUnit, and freezing refuses it with 218.
+- A unit with due slots but none resolved advances BlockPair at x_up = x_down = 0 and Race at x = 0.
+- Cusum uses ū_b and m_b over resolved slots only and skips a unit with none. It is diagnostic."	The race rule gives missing, void and redacted ratio −1 (plan_now:1644), and BlockPair gives missing 0 in both arms (plan_now:1650). Worst-value imputation cannot increase a one-sided factor (ADR-FCST-04). Due slots stay in the roster (INV-FCST-3, plan_now:1722), and Cusum is diagnostic (plan_now:1657).				BD-274: BlockPair, Race and Cusum unit rules; BD-275: SequentialPit BlockPairs use the same rule; BD-285: refuses an empty UpdateUnit at freezing (218)
+B3D-WP-08-23	bead-only	"Lane option (a)'s intent, placed in the study record.
+- The value domain is `StudyRecord.domain: Option<Interval<f64>>` in FMT-STUDY-1 (B3D-WP-08-51), frozen before outcomes.
+- The race NullContract's `order_and_scope` digest addresses that study record, so the domain is bound into FMT-NULL-1.
+- BD-285 projects it to K4 as `width: Option<f64>`.
+- An unbounded domain (None) cannot use range normalization or PerSlot spans. Such a study registers a Constant span covering every d, or the first breach refuses 231."	The PerSlot span and range normalization use a 'registered domain before outcomes' (plan_now:1557, 1641-1642), and FMT-NULL-1 binds the span (plan_now:1645-1646). One frozen study record keeps competing forecasters from choosing their own domains (lane (b)), and avoids physical bounds that would make the race powerless (lane (c)).				BD-277: StudyRecord.domain field; BD-285: projects width from the study record; 231 on breach; BD-273: range-normalized CRPS reads width; BD-274: race NullContract.order_and_scope addresses the study record
+B3D-WP-08-24	bead-only	"Lane option (a). Monitor state is never persisted.
+- BD-285 refolds every committed unit of the epoch through Monitor::advance in ordinal order and checks each recomputed value against the receipt's `monitors` entry. A mismatch refuses 219.
+- BD-276's rearm starts the new epoch's fold at wealth 1 on later units."	FMT-SETTLE-2 already makes identical replay return the same digest and divergent replay 219 (plan_now:1633-1634). A state format the plan does not name would need its own versioned id (H.2, plan_now:14386-14387). Studies have 24–40 units.				BD-274: Monitor::advance is a pure fold; no state format; BD-285: refold-and-compare on resume (219); BD-276: rearm starts a fresh fold at epoch + 1
+B3D-WP-08-25	bead-only	"Lane option (a).
+- Distance: Euclidean, on features standardized by the training mean and SD. Zero-SD features are dropped, and registered weights multiply the standardized coordinates.
+- The mean pairwise distance runs over all unordered training pairs.
+- Each training row's CV DI is its minimum distance to rows in other folds, divided by the same mean.
+- Q75 and the IQR use the type-7 (linear) quantile.
+- Registered spatial block ids are sorted by digest and assigned to folds round-robin, which is also the plan's non-spatial rule.
+- A breach is di > threshold.
+- The AoA training document is the P-8 `{folds, threshold, train, weights}`. `Monitor::Aoa.train` and the AoaId are derive_key(""FMT-NULL-1/aoa"") over it, because it is part of the Aoa monitor's frozen contract."	§10.6 gives the DI construction and the 212 refusal but no metric or quantile rule (plan_now:1577-1580). The definition is deterministic with sqrt from L-02, and G-AOA stays fail-closed (B3D-WP-01b-08).				BD-274: AoA computation details and AoaId context
+B3D-WP-08-26	bead-only	"Lane option (a).
+- The exchangeable strata list and `min_calibration` are frozen in the Conformal monitor's FMT-NULL-1 `moment_or_exchangeability` document.
+- `min_calibration` defaults to the smallest n with ⌈(n+1)(1−α)⌉ ≤ n, which is 19 at α = 1/20.
+- A valid drift alarm is a certifying BD-650 crossing (verified RankAudits under a non-Diagnostic contract) for the same SegmentKey in the current epoch, and it refuses 237.
+- A diagnostic alarm is displayed only."	§10.6 gives 213 at n < 19 and 237 for unregistered strata or a valid drift alarm (plan_now:1583-1584). FMT-NULL-1 already binds the study, epochs and rank audits, and an unauditable path stays diagnostic (plan_now:1599-1603). That gives 'valid' INV-FCST-7's meaning (plan_now:1728-1729).				BD-274: strata and min_calibration from the FMT-NULL-1 document; 237 only for certifying same-segment drift; BD-283: certificate suspension reads the same validity rule; BD-650: exposes certifying crossings per SegmentKey and epoch
+B3D-WP-08-27	bead-only	"Lane option (a).
+Monitor-minted CalibrationEvidence kinds:
+- QuietMonitor, when a certifying monitor reaches the study's final unit without an alarm;
+- DriftAlarm, for a certifying drift or calibration alarm;
+- Crossing with `baseline: Some(ForecastId)`, for a certifying race crossing.
+ProspectiveReceipt and WithinToleranceCert stay with BD-283, and Hindcast goes to BD-284 (B3D-WP-08-50).
+Fields:
+- `record` is the FMT-SETTLE-2 receipt digest of the deciding unit;
+- `segment` is derive_key(""FMT-FCST-2/segment"") over the SegmentKey P-8;
+- `scope` is the NullContract's FMT-NULL-1 digest;
+- `split` and `certificate` are None.
+K4 verifies by replaying the driver-projected units and matching the committed receipt digest. Diagnostic paths mint nothing."	B3D-WP-01a-49 names BD-274 as the monitor minter, and INV-FCST-7 derives NoDetectedDrift and SkillDemonstrated from valid monitors and crossings (plan_now:1728-1730). Minting only at the final unit stops a mid-study quiet claim. Contexts follow B3D-WP-02a-02.				BD-274: mints QuietMonitor, DriftAlarm and Crossing evidence with these fields; BD-283: keeps ProspectiveReceipt and WithinToleranceCert; BD-286: consumes the evidence for colour
+B3D-WP-08-28	bead-only	"Lane option (a)'s layout, under its own context.
+- seed and tile are the first 12 bytes, little-endian, of derive_key(""FFOREST-PHILOX-1/fixture"") over a P-8 array: `[study hex, segment digest hex, epoch, ordinal, ""drift-rank""]` for BD-650, or `[question hex, ""seqpit-v""]` for BD-275. kernel is 0.
+- Word j is the low 64 bits (out[0] | out[1] << 32) of draw j under §12.4's Philox draw rule.
+- The uniform V is (k + 0.5)/2^32 from out[0], as in cross-lane B3D-WP-06a-11 (a).
+- Every rank draw consumes at least one word, including a tie range of length 1."	§12.4 defines Philox derivation contexts for identity, replicate and draw keys (plan_now:2190-2200). A `/fixture` suffix keeps fixture streams apart from the identity-tuple context, following the `/draw` precedent (B3D-WP-02a-29). Consuming a word at k = 1 keeps random_material non-empty for replay (plan_now:1637-1640).				BD-650: fixture Philox stream layout and word rule; BD-275: fixture V from the seqpit-v stream
+B3D-WP-08-29	bead-only	"Lane option (a).
+- `RankAudit.monitor` = derive_key(""FMT-RANKAUDIT-1/monitor"") over the drift monitor's MonitorKey P-8 (segment, monitor = Drift, epoch). BD-650 takes it as an input digest, and BD-285's settlement computes it.
+- `random_material` is the FMT-CAS-1 root of a CAS blob holding the consumed words as concatenated 8-byte little-endian u64, for live and fixture draws alike."	FMT-RANKAUDIT-1 binds each rank update to its settlement and monitor epoch and to protected CAS material (plan_now:1635-1640). MonitorKey carries segment and epoch (plan_now:1536). Raw u64le bytes avoid P-8's 2^53 number limit.				BD-650: monitor digest input and random_material blob layout; BD-285: computes the monitor digest at settlement
+B3D-WP-08-30	bead-only	Lane option (a): 400 Philox-seeded streams × 64 draws per family (zero, binary, rounded, count, mixed) at α = 1/100, passing iff alarms ≤ 10 per family. The Rust counts are also committed as a replay golden.	BD-650 must test whole-stream rates (plan_now:1597-1598). Ville bounds each stream's alarm probability by 0.01, so a correct monitor exceeds 10 of 400 with probability about 0.0027 per family. The design mirrors r6_P2_checks.py.				BD-650: 400 × 64 per family, α = 1/100, ≤ 10 alarms, plus a replay golden
+B3D-WP-08-31	bead-only	"Lane option (a), with the bands set here.
+- The e2e runs `python3 -I planning/repro/cal_gates.py` and asserts the printed lines as a DERIVATION check.
+- A Rust port of the same generator on Philox must meet these bands:
+  - null alarms ≤ 10 of 4,000;
+  - median delays within ±3 blocks of 49, 28 and 65;
+  - the CUSUM 1% threshold within [6.0, 6.5]."	§10.6 quotes cal_gates.py's numbers (plan_now:1657-1659). They come from CPython's RNG, which a Philox port cannot reproduce bit for bit, so the bands let the Rust monitor answer for the same operating characteristics.				BD-275: DERIVATION check plus Philox port bands
+B3D-WP-08-32	bead-only	"Lane option (a). The reserved constant `PUBLIC_TENANT = TenantId(""public"")` sits beside the FMT-FCST-2 codec in fforest-verify::forecast, with a golden over its bytes. Every public-resolver registration and every bootstrap import uses `WorldKind::Real { tenant: PUBLIC_TENANT }`."	`world` is inside ForecastId bytes (plan_now:1507), and bootstrap records are 'always Real' (plan_now:1692). TenantId is a Slug string (B3D-WP-01a-05). A constant keeps ForecastIds stable across hosts.				"BD-277: PUBLIC_TENANT constant and golden; BD-289: bootstrap imports use Real { tenant: ""public"" }"
+B3D-WP-08-33	bead-only	"Lane option (a), with no new code.
+- `valid` is the question's `target`.
+- The registrar sets `window` to the target, and `forecast register` takes no window flag.
+- A supplied body whose `window` differs from its question's target is a semantically invalid record and refuses 218 at decode (B3D-WP-03-20). That covers a FMT-BOOTCHAIN-1 import line or a library call."	INV-FCST-1's strict rule needs valid.lo (plan_now:1719-1720), and the question is what resolves (plan_now:1766-1767). A separate window would let an author move the strict cutoff, which ADR-FCST-02 rules out. B3D-WP-03-20 makes semantic invalidity a 218 decode failure.				BD-277: window = target; 218 on mismatch; BD-278: strict cutoff uses target.lo; BD-281: resolves against target
+B3D-WP-08-34	bead-only	"Lane option (a).
+- Idempotency is by body bytes (ForecastId). An identical body returns the existing ids and appends nothing.
+- A different body under the same (study, question, procedure) commits as a new forecast, stored and listed, but it is never the scored candidate. The candidate stays the first per key.
+- The study is resolved at registration from the committed FMT-STUDY-1 records whose roster lists the question (B3D-WP-08-51). A forecast binds to each such study. A question in no study is registered and scored in none."	BD-277 requires both idempotency and 'a changed view is a new forecast' (INV-FCST-2, plan_now:1721). StudyId hashes the frozen roster (plan_now:1606), which keeps study membership out of author control.				BD-277: idempotency by ForecastId; study resolved from FMT-STUDY-1 rosters; BD-283: candidate = first per key; BD-285: scores the first per key; BD-289: imports bind to the lane's study
+B3D-WP-08-35	bead-only	"Lane option (a), extended for auctions. Admitted as a registered `dist`:
+- `Closed`, when every parameter is finite, every scale or shape parameter is > 0, Uniform has lo < hi and Bernoulli has 0 ≤ p ≤ 1;
+- `Dirac`, only when its `basis` is a CAS digest present in main;
+- `Ensemble`, `Interval` and `Quantiles`, only for the rules BD-273 scores (B3D-WP-08-21).
+Everything else refuses 239:
+- Projected, Category and Refused;
+- Gamma, Beta and StudentT;
+- AuctionOutcome without a valid `status_p` (B3D-WP-08-20)."	239 asks for a proper predictive law that a proper score can use (plan_now:1566-1569, 1752). Tying admission to BD-273's scorers keeps every registration scorable. Category is 'never a probability'.				BD-277: exact 239 predicate; BD-273: publishes its supported set; BD-279: persistence Dirac carries a CAS basis
+B3D-WP-08-36	bead-only	"Lane option (a), fitted to the plan's `LegacyAuthorSegment(Digest32)`.
+- The v1 `segment` P-8 form is the SegmentKey object with `author: Principal` in place of `procedure`. Its keys, in P-8 order, are author, correction, estimand, family, horizon, lane and region.
+- BD-277's v1 decoder yields `LegacyAuthorSegment(derive_key(""FMT-FCST-1/segment"") over those bytes)`.
+- The exact principal stays readable from the record's `author`, and `forecast_id_v1` is derive_key(""FMT-FCST-1"") over the whole body."	v1 'differs only in its author-based segment' (plan_now:1616-1617), and §10.6 decodes it as a Digest32 newtype that no pooled join accepts (plan_now:1533, B3D-WP-02a-26).				BD-277: v1 segment form, decoder and golden; BD-280: rejects LegacyAuthorSegment in pooling (229); BD-285: v1 receipt decoding uses the same segment form
+B3D-WP-08-37	bead-only	"Lane option (a).
+- A record is a baseline exactly when its author is `Principal::Baseline { id }` or `Principal::Reference { .. }`. Such records need no baseline of their own.
+- BaselineId values are `persistence` and `seasonal-naive`. The CLI token `seasonal` maps to `seasonal-naive`.
+- Seasonal-naive is a Dirac at the value one season earlier, with the period from the study's calendar cadence, and the carry rule and source in `basis`.
+- A same-info_set baseline on a different question or scoring rule cannot pair and refuses 224."	INV-FCST-4 and the 224 hint (plan_now:1724, 1749-1750). The persistence rule is a frozen-basis Dirac (plan_now:1567-1568), and Principal has Baseline and Reference variants (plan_now:2152-2153).				BD-279: baseline recognition, ids, seasonal-naive law, 224 for non-pairable; BD-289: M0 lanes register persistence or seasonal-naive baselines
+B3D-WP-08-38	bead-only	Lane option (a). An availability result is worded 'nowcast' when valid.lo ≤ the witnessed recorded.hi, and 'projection' when valid.lo > recorded.hi. Strict results are 'foresight'.	ADR-FCST-02 says the outcome 'may predate registration but was unpublished' (plan_now:1382-1387). The valid interval against the witnessed bound tells present from future using data already in the record.				BD-278: wording rule and snapshot test; BD-285: receipts carry the wording class; BD-286: renders the wording
+B3D-WP-08-39	bead-only	"Lane option (a), inside the FMT-FORECASTER-1 family.
+- `ForecasterIdentity.pooling_rule` = derive_key(""FMT-FORECASTER-1/pooling-rule"") over the P-8 `{executions: principal patterns, slots: StudyId or QuestionId set, null: NullContract digest}`, stored in CAS.
+- A ForecasterIdentity is registered once in CELL-FCST, as a Custom kind ForecasterRegistration whose number is listed in fforest-ledger's CONTRACT.md, before its first forecast.
+- Each batch carries a P-8 execution manifest `{session, forecaster: FMT-FORECASTER-1 id, info_set}` under derive_key(""FMT-FORECASTER-1/execution"").
+- A non-admitted execution or a manifest mismatch refuses 229."	FMT-FORECASTER-1 binds the pooling rule and verifies the execution manifest before scoring (plan_now:1611-1614). 229 covers incompatible procedure segments (plan_now:1750). The contexts follow B3D-WP-02a-02, and the Custom number follows B3D-WP-02b-14.				BD-280: pooling-rule document, execution manifest and 229; BD-065: FMT-FORECASTER-1 sub-contexts /pooling-rule and /execution; BD-283: eligibility requires a verified manifest; BD-285: verifies the manifest before scoring
+B3D-WP-08-40	bead-only	Lane option (b). A registration batch's FMT-WITNESS-1 `manifest` is B3D-WP-02a-13's plain-head manifest, the FMT-ANCHOR-1 digest of the committed head. The head binds each info_set through the committed record bodies, and BD-282's verifier walks head → records → bodies → info_set. No new derive-key context is needed.	INV-FCST-6 needs the head and info_set bound (plan_now:1726). Main holds the ledger, so one manifest rule serves plain heads and batches (B3D-WP-02a-13). Option (a) would add a second verifier rule.				BD-282: walks head → records → info_set
+B3D-WP-08-41	bead-only	"Lane option (a).
+- The mirror principal is `Principal::Human { person, role: RoleId(""fforest-mirror"") }`. `person` is the human who runs the job as the fforest-mirror OS account (B3D-WP-03-48).
+- BD-880 refuses 330 unless the role is `fforest-mirror`.
+- A `source` with no registries/resolvers.toml row refuses 258.
+- A staged Snapshot whose `witness` is not null refuses 218."	§12.4's Principal has no service variant (plan_now:2150-2153). B3D-WP-03-48 makes the role an OS account run by a human. 258 covers resolutions without a pinned snapshot, and the SnapshotId is defined over witness-null bytes (plan_now:2147-2149).				BD-880: role check 330, unregistered source 258, non-null staged witness 218; BD-108: snapshot leaf writes mirror = Human { role: fforest-mirror }
+B3D-WP-08-42	bead-only	"Lane option (a), with a mechanical form of the third leg.
+- BD-282 adds the input-cut leg: every snapshot named by the batch's info_sets has a SnapshotImport record at a lower CELL-FCST seq than the batch.
+- It also adds the outcome leg: a batch whose info_set names a snapshot that resolves any question of its own study at or after the forecast's cut is gate-ineligible (225).
+- BD-287 plants that exploit, expecting 225.
+- Replay-world batches are always gate-ineligible (225)."	INV-FCST-6 has three legs (plan_now:1726-1727), and BD-282's done_when covers one. Ledger order is checkable in main, and a snapshot that resolves the study's own questions is the readable form of 'fitted on evaluation outcomes'. Replay has no independent registration witness (ADR-FCST-07).				BD-282: input-cut and outcome legs; Replay ineligible (225); BD-287: plants the evaluation-outcome info_set exploit (225)
+B3D-WP-08-43	bead-only	"Lane option (a). Add `BD-278 depends+ BD-880`, same WP and both M0. It is acyclic: BD-880 depends on BD-277 and BD-068 and does not reach BD-278.
+- BD-278 owns `first_publication(question)`: the earliest SnapshotImport in CELL-FCST of `question.source` whose release covers `question.target`, by the resolver row's vintage rule.
+- Registration refuses 222 when that snapshot has published.lo ≤ the registration's recorded.hi.
+- BD-281 reuses the function. The scoring-time check stays as a second line for later imports."	G-FCST-1 refuses registration at or after first publication (plan_now:1743). Main knows a publication only from an imported snapshot (BD-880, plan_now:11643-11645). A trait without the edge would hide the same dependency.				BD-278: depends+ BD-880; owns first_publication and the 222 check; BD-281: reuses first_publication
+B3D-WP-08-44	plan+beads	"Lane option (b): the Resolution record gets its own format id, FMT-RESOLVE-1 (edits below). Lane (a)'s rules are kept.
+- Body: the P-8 object of §10.6 `Resolution` (keys conditional, kind, outcome, question, snapshot), stored as the CAS body of a RecordKind::Resolution record in CELL-FCST. ResolutionId is derive_key(""FMT-RESOLVE-1"") over those bytes.
+- Restated(k): k = 1, 2, … numbers the distinct later sha256 values of the same (source, release), ordered by published.lo and then by raw SnapshotId.
+- FinalRevisionAtHorizon { lag_days } selects the latest snapshot of that release whose published.hi ≤ First.published.lo + lag_days × 86,400,000,000 µs. If there is none, it selects First.
+- Each restatement commits its Restated(k) record and returns 270 (exit 6), with stale_refs [scored → restated] and fforest-mirror in requires_input. This is BD-108's reading.
+- A Resolution's availability stays First's published bounds, so the scored vintage moves neither cutoff.
+- BD-281's title names the format (patch).
+
+Companion edits. Apply them with the primary edit; each old occurs once in the live part, and all are also in EDITS_WP-08.tsv:
+(1) P2.md: old «FMT-FCST-2 | Forecast adds registered procedure segmentation and preserves execution principal | §10.6» → new «FMT-FCST-2 | Forecast adds registered procedure segmentation and preserves execution principal | §10.6
+FMT-RESOLVE-1 | P-8 resolution: question, pinned snapshot, outcome and conditional claims, First/Restated/Void | §10.6»"	H.2 requires every format stored in the ledger or CAS to be versioned (plan_now:14386-14387), and §12.4 has RecordKind::Resolution but no format for its body (plan_now:2125, 1509-1510). §33.9 says a changed hash for the same release 'is Restated, 270, and preserves the first score' (plan_now:11642), and INV-FCST-1 keeps the scored vintage from moving either cutoff (plan_now:1719-1720). The lag rule follows the resolvers.toml FinalRevisionAtHorizon row (plan_now:11196).	P2.md	    pub conditional: Option<ClaimId> /* AwardPriced price */, pub kind: ResolutionKind }	    pub conditional: Option<ClaimId> /* AwardPriced price */, pub kind: ResolutionKind } // FMT-RESOLVE-1, version 1	BD-281: builds the FMT-RESOLVE-1 codec and golden (title patched), Restated(k) numbering, the FinalRevisionAtHorizon selection, and 270 on each committed restatement with availability held at First; BD-285: reads Resolution records through the FMT-RESOLVE-1 codec; BD-108: its resolver leaf's 270 reading is unchanged; restatements are committed
+B3D-WP-08-45	bead-only	"Lane option (a). BD-281's S1 resolver builds the outcome claims.
+- It maps question → (question.source's resolvers.toml row, the release covering question.target under that row's vintage rule) → the row keyed by question.series.
+- It calls BD-096's admits_measured, which refuses 256 on a non-observation input. It then commits a ClaimCommit to CELL-CLAIM through the fforest-ledger leaf path (B3D-WP-01a-55), before the Resolution record in the same transaction.
+- The AwardPriced price is the `conditional` claim.
+- A Void resolution carries a Category status claim (Withdrawn), or a claim in the NotObservable state. It never carries a numeric 0.
+- WP-03 ingest mints no per-row claims."	Resolution names outcome and conditional ClaimIds (plan_now:1509-1510), and inputs come only from mirrored snapshots (plan_now:1669). B3D-WP-01a-55 admits fforest-ledger leaf caps above Assertion. BD-096 and BD-119 are already ancestors of BD-281 (checked on beads.tsv), so no edge is added. Minting at resolve time keeps the 256 check on the path BD-287 attacks.				BD-281: builds and commits outcome and conditional claims; Void carries a status or NotObservable claim, never 0
+B3D-WP-08-46	plan+beads	"The lane-design values live in the FMT-STUDY-1 `StudyRecord` (B3D-WP-08-51), not in a separate LaneDesign record. That row's edit carries the schema.
+- `StudyRecord.power: Option<LanePower>`, with `LanePower { delta, sd_d, rho_upper, missing, refused, rate_per_year, n_req }` as Ratio fields and n_req as u32. The span is the study's ScoringRule span, and m_b is its UpdateDesign.
+- Only a Principal::Human may commit a study whose power is Some. That human is the OPEN-FCST-2 owner, the §10 owner. The study is frozen before its first prospective resolution, and n_req is computed by BD-283 from the archive (GATE-FCST-03).
+- power None keeps the study descriptive: every skill claim or gate use refuses 226.
+- The 226 Refusal (BD-283) carries `what` = ""raw n=<n> < n_req=<n_req>; n_eff=<x> (diagnostic)"" and `fix_hint` = ""projected <date>"".
+  - date = last committed cut + (n_req − n) × 365.25 d ÷ rate_per_year (the registered rate).
+  - It reads ""projected unknown"" when rate_per_year is 0.
+OWNER ACTION (OPEN-FCST-2): the §10 owner supplies δ prior and SD[d] per lane. Until then no study has power, which is the plan's default (no skill claim)."	GATE-FCST-03 freezes n_req at registration from δ, the span, the design and the archive ρ bound (plan_now:1795-1800). OPEN-FCST-2 assigns δ and SD[d] to the §10 owner, with 'no skill claim' as the default (plan_now:1877-1878). The 226 hint shows count, n_req and the projected date (plan_now:1753-1754). Freezing the values with the study keeps them a ledger fact before outcomes, with no second record family. The registered rate is used because an observed rate would change after freezing.				BD-277: builds LanePower inside StudyRecord (B3D-WP-08-51); power Some requires a Human principal; BD-283: computes n_req from the archive; 226 with the pinned what/fix_hint and projected date; BD-288: reads power from the study record; BD-770: `forecast lanes` reports design, raw n, n_req and date from the study record
+B3D-WP-08-47	bead-only	"Lane option (a). There is no eligibility record. `gate_eligible` is computed at read time from:
+- the registration;
+- the witness receipt (225);
+- the segment (229);
+- INV-FCST-1;
+- the study's admission (226, B3D-WP-08-46).
+The 'separate ledger records' in ForecastRecord's comment are the witness and study records. No caller can write eligibility."	Agents may not 'set eligibility' (plan_now:1773-1774). BD-277's compile-fail doctest and BD-282's 'read-time join, never a stored flag' already require a computed value. A stored flag could drift from its inputs and would need a fenced writer.				BD-277: gate_eligible stays computed; no record kind; BD-282: eligibility is a read-time join; BD-283: admission input is the study record
+B3D-WP-08-48	bead-only	"Lane option (a), with the segment digest in the FMT-FCST-2 family.
+- Only Issued certificates are committed. Each is a CELL-FCST record of the Custom kind CalibrationCertificate (number listed in fforest-ledger's CONTRACT.md), and its body is the FMT-CALCERT-1 P-8. Pending and NotWithinTolerance outcomes are recomputed, not stored.
+- expires_at = period.end + (horizon.end − horizon.start).
+- CalibRecordId = the FMT-LEDGER-1 record digest of the record that holds the receipt or certificate.
+- CalCertScope = derive_key(""FMT-CALCERT-1/scope"") over the P-8 {horizon, metrics (metric digests ascending), population, segment}. BD-052 matches on this digest (B3D-WP-01b-12).
+- CalibrationEvidence.segment = derive_key(""FMT-FCST-2/segment"") over the SegmentKey P-8, as in B3D-WP-08-27. This replaces the lane's ""SegmentKey"" type-name context.
+- Suspension (an in-scope alarm or open case) is computed at read time."	FMT-CALCERT-1 fixes the bytes but not the cell, kind, expiry or scope digest (plan_now:1537-1540, 1733-1739). INV-FCST-7 suspends on an alarm or open case (plan_now:1731-1732). B3D-WP-02a-02 makes contexts '<FMT>/<part>', so SegmentKey's digest sits under FMT-FCST-2. A scope digest without the instance fields lets a renewal keep matching colour and authority.				BD-283: Custom kind CalibrationCertificate, expires_at, CalibRecordId, CalCertScope and segment digests; BD-286: reads suspension at read time; BD-045: CalibrationEvidence.record is the CalibRecordId above; BD-052: within_tolerance matches CalCertScope digests (B3D-WP-01b-12)
+B3D-WP-08-49	bead-only	"No registry. This overrides lane (a)'s registries/calmetrics.toml.
+- Metrics are the typed K4 enum `MetricStatistic { Coverage { level }, NormalizedWidth, SubgroupCoverage { level, subgroup } }`. The enum is in B3D-WP-08-51's edit, and the study freezes them with their acceptable ends in `StudyRecord.tolerances`.
+- CalibrationMetric.metric = derive_key(""FMT-CALCERT-1/metric"") over the MetricStatistic P-8.
+- Scaling to [0,1]:
+  - Coverage and SubgroupCoverage are indicator means.
+  - NormalizedWidth is interval width ÷ the width of `StudyRecord.domain`. NormalizedWidth needs a bounded domain; without one, the study refuses 239 at commit.
+- 'Wholly inside' means region ⊆ acceptable, with closed ends inclusive.
+- The five §10.8 fixtures use Coverage at 4/5, NormalizedWidth and one SubgroupCoverage."	INV-FCST-7 needs subgroup and sharpness metrics (plan_now:1730-1731), and CalibrationMetric carries only a digest (plan_now:1541). A new H.1 registry would need its own schema, owner and FMT row. A typed enum frozen in the study gives the same fixed meanings and cross-study comparability.				BD-283: MetricStatistic semantics, metric digest, scaling and closed-ends rule; BD-277: StudyRecord.tolerances field (B3D-WP-08-51)
+B3D-WP-08-50	bead-only	"Lane option (a).
+(1) A result is a hindcast if its world is Replay, or if it fails INV-FCST-1 (receipt at.hi ≥ outcome available.lo). Either one offered as prospective refuses 228.
+(2) VintageSplitId = derive_key(""FMT-STUDY-1/vintage-split"") over the P-8 {test: TimeInterval, train_cut: ForestTime, vintages: ascending SnapshotIds}.
+(3) TestRegime { AnytimeValid, FixedN } is `StudyRecord.regime` (B3D-WP-08-51), frozen with the study.
+(4) A fixed-n certificate over an anytime study's repeated looks refuses 230, unless the study allocates α across its looks or uses an anytime region.
+(5) BD-284 mints Hindcast CalibrationEvidence in fforest-ledger. This adds BD-284 to B3D-WP-01a-49's list of minters, within its permitted crates."	G-FCST-4 and G-FCST-5 name the refusals (plan_now:1746-1747), and INV-FCST-1 defines prospective standing (plan_now:1719-1720). ADR-FCST-04's peeking ban covers certificates. B3D-WP-02a-02 gives the split digest an FMT-STUDY-1 context.				BD-284: hindcast predicate, 228, mints Hindcast evidence; BD-283: 230 on unallocated repeated fixed-n looks; BD-277: StudyRecord.regime
+B3D-WP-08-51	plan+beads	"Lane option (a), with a new format id FMT-STUDY-1 (edits below).
+- StudyId = derive_key(""FMT-STUDY-1"") over the P-8 {calendar: [cuts ascending], roster: [[cut, QuestionId] ordered by cut, then raw QuestionId]}.
+- The study definition is a K4 `StudyRecord`. It is committed as a CELL-FCST record of the Custom kind StudyRegistration (number listed in fforest-ledger's CONTRACT.md), and its digest is derive_key(""FMT-STUDY-1/record"") over its P-8. It carries the lane, the UpdateDesign, the ForecastRecord design fields (estimand, support, family, region, horizon, resolver, vintage, scoring), domain, regime, the per-cluster due counts (`clusters`), hindcast_weight, tolerances and power.
+- Each NullContract's `order_and_scope` addresses the study record digest. The study does not list its nulls, so there is no digest cycle.
+- There is one record per StudyId; a different body under an existing StudyId refuses 223.
+- Only a Principal::Human commits a study (B3D-WP-08-46); an agent gets 330.
+- The roster is frozen at commit. A question announced later belongs to the next study.
+Cut rules: a slot's place is its resolving snapshot's availability published.lo.
+- QuarterMerge: the UTC quarter.
+- SubQuarterSlice: consecutive m_b sales in snapshot order, with a tail shorter than m_b as its own unit.
+- FixedEpisodePeriods: the cut is each frozen §27.20 period end.
+BD-277 builds study_id(), the record and its codec at M0, and BD-285 consumes them. BD-277's title names the format (patch).
+
+Companion edits. Apply them with the primary edit; each old occurs once in the live part, and all are also in EDITS_WP-08.tsv:
+(1) P2.md: old «FMT-SETTLE-2 | P-8 settlement keyed to registered forecasting procedure | §10.6» → new «FMT-SETTLE-2 | P-8 settlement keyed to registered forecasting procedure | §10.6
+FMT-STUDY-1 | P-8 frozen study: cut calendar, roster, design, domain, regime, tolerances and lane power | §10.6»"	§10.6 says StudyId hashes the frozen roster, its order and the cut calendar, and that snapshots count by availability lo (plan_now:1606-1610). Registration binds to a study at M0 (plan_now:1772-1773). H.2 requires a versioned format for a ledger document (plan_now:14386-14387). BD-285 already reaches BD-277, so M0 ownership adds no edge, and cutting by availability matches 'conclusively available by the cut'.	P2.md	pub struct MonitorKey { pub segment: SegmentKey, pub monitor: MonitorKind, pub epoch: u32 }	"pub struct MonitorKey { pub segment: SegmentKey, pub monitor: MonitorKind, pub epoch: u32 }
+pub enum TestRegime { AnytimeValid, FixedN }                     // G-FCST-5: one per study (230)
+pub enum MetricStatistic { Coverage { level: Ratio }, NormalizedWidth,
+    SubgroupCoverage { level: Ratio, subgroup: String } }       // metric = derive_key `FMT-CALCERT-1/metric`
+pub struct LanePower { pub delta: Ratio, pub sd_d: Ratio, pub rho_upper: Ratio, pub missing: Ratio,
+    pub refused: Ratio, pub rate_per_year: Ratio, pub n_req: u32 } // OPEN-FCST-2 values, frozen with the study
+pub struct StudyRecord { // FMT-STUDY-1 v1; StudyId = derive_key `FMT-STUDY-1` over P-8 {calendar, roster}
+    pub version: u16, pub lane: LaneId, pub calendar: Vec<ForestTime>, pub roster: Vec<(ForestTime, QuestionId)>,
+    pub design: UpdateDesign, pub estimand: MeasurandId, pub support: Support, pub family: FamilyKind,
+    pub region: RegionId, pub horizon: Days, pub resolver: ResolverId, pub vintage: OutcomeVintageRule,
+    pub scoring: ScoringRule, pub domain: Option<Interval<f64>>, pub regime: TestRegime,
+    pub clusters: Vec<(String, u32)>, pub hindcast_weight: Ratio,
+    pub tolerances: Vec<(MetricStatistic, IntervalEnds)>, pub power: Option<LanePower> }
+    // one Human-committed record per StudyId (else 223); power None keeps the study descriptive (226)"	BD-277: builds TestRegime, MetricStatistic, LanePower, StudyRecord, study_id() and the FMT-STUDY-1 codec and goldens (title patched); Custom kind StudyRegistration; 223 on a second body; 330 for an agent; BD-285: consumes the study record, its cut rules and cluster denominators; BD-284: reads regime and the vintage-split context; BD-296: its GATE-FCST-02 study is a StudyRecord over the frozen FIA roster; BD-274: NullContract.order_and_scope addresses the study record digest; BD-289: the M0 lane studies are committed before the bootstrap import
+B3D-WP-08-52	bead-only	"Lane option (a).
+- A slot is {""forecast"": <hex>, ""kind"": ""resolved""|""missing""|""void""|""redacted"", ""resolution"": <hex>}. The resolution key appears only when kind is resolved.
+- monitors = [[<MonitorKey P-8 object>, <log e as a P-8 f64>], …], sorted by the key's P-8 bytes. The value is log e.
+- unit = {cut, ordinal, snapshots}.
+- f64 fields use the P-8 shortest form.
+- A duplicate monitor key refuses 218 on encode and on decode.
+- v1 differs only in its segment (the author form, B3D-WP-08-36 and B3D-WP-02a-26) and in its context FMT-SETTLE-1."	FMT-SETTLE-2 names keys, kinds, ordering and contexts but not the slot keys or the monitor value (plan_now:1625-1634). log e stays finite where e would overflow f64. 218 is the existing non-canonical-bytes code. The plan's Vec<(MonitorKey, f64)> shape stays (plan_now:1518).				BD-285: slot keys, monitors shape (log e), unit form, 218 on duplicate keys, v1 decoding
+B3D-WP-08-53	plan+beads	Lane option (a). The campaign path writes FMT-SETTLE-2 through BD-285's writer, and FMT-SETTLE-1 is decode-only. The §33.9 driver sentence is edited to match (edit below), and BD-432's done_when is patched.	§10.6 makes FMT-SETTLE-2 the version-2 writer and keeps v1 for decoding (plan_now:1515, 1625-1634). §41.3 allows one scorer, 'never a second one' (plan_now:12719). INV-FCST-5 pooling needs v2's procedure segment (plan_now:1725).	P5B.md	persisting the FMT-SETTLE-1	persisting the FMT-SETTLE-2	BD-432: writes FMT-SETTLE-2 through BD-285's writer; FMT-SETTLE-1 decode-only; BD-285: the only settlement writer
+B3D-WP-08-54	bead-only	"This is a variant of lane option (b), with no U-layer module in WP-08.
+- The M1 `forecast score --lane <l>` leaf is BD-285's S1 library function `forecast_registry::verbs::score` (B3D-WP-08-58) plus its verbs.toml row. WP-09's dispatcher exposes it (BD-329 generates its help and CLI).
+- fforest-cli::forecast_settle stays BD-432's (M2) and calls the same function.
+Row values:
+- kind commit; action_class """" (a ledger write, not an effect, B3D-WP-00-20); worlds [""sim"",""replay"",""shadow"",""real""];
+- latency_class async_job, default_timeout_s 600;
+- idempotency ""once per (study, lane, segment, ordinal); identical replay returns the digest"";
+- dry_run required, confirm_digest_required true;
+- exits [0, 3, 6, 8]; refusals [219, 226, 229, 231, 238, 256, 258, 270];
+- id_discovery ""fforest forecast lanes"".
+Any principal may run it, because its inputs are mirrored snapshots only. BD-285's own tests run under fforest-verify and fforest-ledger; fforest-cli tests arrive with BD-432."	§10.9 gives BD-285 the score row (plan_now:1765-1766), §10.7 names the U driver as P5B's (plan_now:1678-1681), and BD-432 is M2 (WP-13). WP-09 generates every surface from the registry (plan_now:9650). A WP-08 module in fforest-cli would need an edge into WP-09's U layer. The verb takes no agent outcome, so limiting principals adds nothing to the §10.9 role rule.				BD-285: score is an S1 library function plus its verbs row with these values; no fforest-cli code; BD-432: forecast_settle (M2) calls BD-285's function; BD-329: generates help and CLI for the score row (already in its done_when)
+B3D-WP-08-55	bead-only	"No GymWeights format. This overrides lane (a).
+- BD-293 recomputes w_j ∝ w_j⁰·exp(−Σ_b S_j,b) from committed FMT-SETTLE-2 receipts (range-normalized scores) whenever it needs them, and cites the receipt digests in its gate record inputs.
+- The hindcast discovery factor is the study's `hindcast_weight` (B3D-WP-08-51). It defaults to 1/1, is frozen with the family's study, applies only to the discovery weight, and never enters the exclusion e-process.
+- BD-286 builds the ADR-FCST-06 e-process over generic inputs: per informative slot, `x: Option<bool>` (None = Indeterminate, factor 1), plus `causal_identified: bool`. A false causal_identified blocks pruning a structural mechanism.
+- WP-06 maps its §19.13 SignOutcome and CausalEventDesign onto these inputs. No type moves; the lane's re-export would be a K2 → K4 back edge.
+- The refusal for a multinomial factor with E_{p₀}[f] > 1 is left to cross-lane B3D-WP-06a-39."	§10.7 step 3 defines the weights from scores (plan_now:1682-1684), so they are recomputable and need no format (H.2, plan_now:14386). ADR-FCST-06 allows a hindcast to lower discovery weight only (plan_now:1422-1423). BD-286 does not reach BD-206 (checked on beads.tsv), so it cannot import WP-06 types.				BD-286: generic ADR-FCST-06 inputs; no §19.13 import; BD-293: recomputes gym weights from receipts; cites receipt digests; BD-206: maps §19.13 sign types onto BD-286's generic inputs; BD-277: StudyRecord.hindcast_weight
+B3D-WP-08-56	bead-only	"Lane option (a).
+- The query is `authority_evidence(scope: ActionScope { segment: SegmentKey, population: Digest32, horizon: TimeInterval }) -> Vec<CalibrationEvidence>`.
+- It returns WithinToleranceCert evidence from active, unexpired and unsuspended certificates whose CalCertScope equals the scope's derived digest (B3D-WP-08-48). The match is exact; there is no subset matching at M1.
+- A leaf colours `Validated { regime, dataset }` with regime = the ValidityBox over the certificate's population and horizon, and dataset = the certificate's FMT-CALCERT-1 digest."	§10.7 steps 4 and 5 allow WithinTolerance only for the certificate's scope (plan_now:1685-1686), and Color::Validated carries a ValidityBox and a dataset digest (plan_now:984). B3D-WP-01a-50 orders colour, and exact matching is the narrowest reading of NL-4.				BD-286: authority_evidence signature and exact-scope match; BD-050: Validated regime and dataset from the certificate
+B3D-WP-08-57	bead-only	"Lane option (a).
+- Skill text exists only as a `SkillSentence` value, which `render_skill` builds from a committed crossing. Every output surface takes SkillSentence for its skill fields, and render refuses 226 when the crossing does not support the sentence.
+- A fforest-verify integration target, `tests/skill_wording.rs` (t-layer), lints registered output text (verbs.toml examples and report templates). It rejects the words ""beats"", ""outperforms"", ""skill"" and ""better than baseline"" outside SkillSentence.
+- BD-286 registers it as the `xtask ci` step `wp08-skill-wording` (B3D-WP-00-23)."	§10.7 scopes real-world skill wording to one sentence and refuses unsupported claims with 226 (plan_now:1713-1715). A single typed renderer plus a lint over registered templates is testable. A runtime phrase scan over all text would flag descriptive labels.				BD-286: SkillSentence type, render_skill, the skill_wording lint and its ci step
+B3D-WP-08-58	bead-only	"Lane option (a).
+- Each forecast leaf is one `pub fn` in S1 `fforest-ledger::forecast_registry::verbs`. It takes typed arguments plus the calling Principal and returns canonical P-8 JSON bytes (fforest_core::canonical, no serde), or a typed Refusal.
+- WP-09's dispatcher (BD-301) wraps the bytes in FMT-ENV-1 (BD-303) and maps refusals to exits. BD-329 generates the help.
+- WP-08 has no edge to WP-09."	§10.9 requires each leaf to be a JSON-returning library function (plan_now:1765-1770). K4 cannot read the ledger (plan_now:10512), and ADR-SURF-01 leaves envelopes and exits to the generated surface (plan_now:9650). One ledger-reading path keeps the leaves testable inside WP-08.				BD-289: M0 leaves are forecast_registry::verbs functions; BD-285: score is a forecast_registry::verbs function; BD-770: M1 leaves are forecast_registry::verbs functions; BD-276: investigate functions call its automaton; BD-301: dispatches the forecast leaves to these functions; BD-303: wraps their bytes in FMT-ENV-1
+B3D-WP-08-59	bead-only	"Lane option (a). The close fails closed until a verifier exists.
+- `forecast investigate close` consumes only a VerifiedHumanAct (B3D-WP-01a-49) whose signer is a Principal::Human.
+- HumanAct.subject = derive_key(""FMT-INVCASE-1/close"") over the P-8 {case: CaseId, disposition: CaseDisposition}, and act = ""forecast investigate close"".
+- The CELL-FCST batch that holds the HumanAct and the Investigation(Closed) record must be covered by a verified FMT-WITNESS-1 receipt before the case reads Closed. That receipt is GitReceive (B3D-WP-02a-13) outside Sim, and HarnessVirtual in Sim.
+- Until a HumanAct verifier exists, every close refuses 330 (exit 7) and the case stays Open.
+- The verifier owner (BD-065 or a new WP-02 bead) and its M1 primitive are for the lead, as B3D-WP-01a-49 left them."	§12.4: 'Only successful signature and scope verification supplies attestation' (plan_now:2185-2187). OPEN-AUTH-1 is still open (plan_now:9614). An unverified close would defeat 330. Dropping the M1 close would weaken BD-276.				BD-276: close consumes VerifiedHumanAct only; subject and act binding; witnessed batch; fail-closed 330 until a verifier exists; BD-770: close leaf returns 330 until verification exists; BD-065: candidate verifier owner (lead to route)
+B3D-WP-08-60	plan+beads	"Lane option (b), with a new format id FMT-INVCASE-1 (edits below).
+- CaseId = derive_key(""FMT-INVCASE-1/case"") over the P-8 of the alarmed MonitorKey. There is one case per alarmed key, so a rearmed epoch gets a new id and re-opening recomputes the same id.
+- Each transition commits one RecordKind::Investigation record in CELL-FCST. Its CAS body is the P-8 {version: 1, prev: <previous Investigation record digest or null>, case: <InvestigationCase after the transition>}, and its digest is derive_key(""FMT-INVCASE-1"") over that body.
+- The current case is the latest record, so reading it needs no fold.
+- Rearmed links forward through the new MonitorKey (epoch + 1), whose case cites the old case's last record as prev.
+- BD-276's title names the format (patch).
+
+Companion edits. Apply them with the primary edit; each old occurs once in the live part, and all are also in EDITS_WP-08.tsv:
+(1) P2.md: old «FMT-NULL-1 | P-8 frozen monitor null, filtration, admissible update and validity review | §10.6» → new «FMT-NULL-1 | P-8 frozen monitor null, filtration, admissible update and validity review | §10.6
+FMT-INVCASE-1 | P-8 investigation case after each transition, linked to its predecessor record | §10.6»"	§10.6 logs transitions as RecordKind::Investigation, one case per alarmed MonitorKey (plan_now:1660-1661), but gives no format. H.2 requires one (plan_now:14386-14387). The case struct is already the plan's schema (plan_now:1547-1549), so a snapshot per transition needs no new delta type. Cases have a few transitions, so the repeated probe list is small.	P2.md	pub struct InvestigationCase { pub id: CaseId, pub key: MonitorKey, pub state: InvestigationState,	"// FMT-INVCASE-1 v1 body per transition: P-8 {version, prev, case}; CaseId = derive_key over the alarmed MonitorKey
+pub struct InvestigationCase { pub id: CaseId, pub key: MonitorKey, pub state: InvestigationState,"	BD-276: FMT-INVCASE-1 codec, CaseId derivation, per-transition snapshot records and goldens (title patched); BD-770: show reads the latest record
+B3D-WP-08-61	bead-only	"Lane option (a), with 110.
+(1) Armed is implicit from the monitor's registration. It is first logged together with Alarmed.
+(2) BD-276 exposes `scan_alarms(receipt) -> Vec<new Alarmed case>` and its commit. BD-286 calls it after each FMT-SETTLE-2 settlement; it already depends on BD-276 and BD-285.
+(3) Only monitors whose NullContract basis is not Diagnostic open cases. A Diagnostic crossing is logged on its path only.
+(4) Illegal transitions refuse 110 (exit 2), with the current state in fix_hint. These are: close from Alarmed, a probe on a Closed case, a second close, an early rearm, and open on a key with no alarm.
+(5) Calibration aliases get one case per alarmed MonitorKey of the owner gate's run, never one per alias id. There is one FixedEpisodePeriods settlement per frozen Sim period (§36.1 aliases)."	FMT-NULL-1: Diagnostic 'supplies no eligibility or guarantee' (plan_now:1600), so it must not suspend certificates under INV-FCST-7. §36.1: aliases 'carry no independent run' (plan_now:12085). 110 is the existing usage refusal, so no new code is spent.				BD-276: scan_alarms, implicit Armed, Diagnostic exclusion, 110 on illegal transitions, alias rule; BD-286: calls scan_alarms after each settlement; BD-770: leaves surface 110 with the current state
+B3D-WP-08-62	bead-only	"Lane option (a).
+- catch_all is bound at open from the segment's registered catch-all claim. If there is none it is None, and HypothesisAdded then refuses 490.
+- BD-276 computes the debit as (h₀ − h_min)/2. A supplied debit that differs refuses 490.
+- Supersession goes through BD-050 derive (Exact transform, with the old claim as a Value input) and then BD-045 assess.
+- The added MemberId must exist in the claim's family registry, or the close refuses 490.
+- DataDefect commits Supersede records only. Replacement claims are new claims made by their owners.
+- A Correction is a Claim whose value addresses the P-8 Correction {target, model_or_offset, basis} in CAS.
+- Corrected forecasts register as new forecasts with segment.correction = Corrected { correction }, and BD-280 keeps them a separate segment."	§10.6 fixes the arithmetic and the KATs (3/20 → 1/10, 3/20 → 1/8, 6/100 refuses) and the 490 refusals (plan_now:1662-1666). Computing the debit makes those KATs checks rather than trusted inputs. INV-FCST-2 forbids editing a registered forecast (plan_now:1721).				BD-276: catch_all binding, computed debit, supersession path, MemberId check, DataDefect and Correction carriage; BD-280: Corrected segment kept separate; BD-050: derive path used as is; BD-045: assess path used as is
+B3D-WP-08-63	bead-only	"Lane option (a). The underpowered_skill_claim case (226) and the eval-outcome info_set case (225) are already added by B3D-WP-08-42's BD-287 patch.
+- Corpus: `crates/fforest-verify/tests/fixtures/exploits/<key>/`. Each case has a P-8 case file, an expected code and a legal control case.
+- The root is listed in roots.json as `kind: ""planted""` (B3D-WP-08-14). Its MANIFEST.json entries carry SHA-256s with capture null. testpit's Missing-capture check (B3D-WP-08-13) applies only to `kind: ""oracle""` roots, so planted negatives need no FMT-ORACLE-1 capture.
+- The runner is `tests/planted_exploit.rs`, with fforest-ledger as a dev-dependency (B3D-WP-08-94)."	BD-287 states the range 221–232 without 227 (plan_now:13106), and the added cases make every code in it observed. Capture records describe external oracle runs (plan_now:11842-11850), which planted negatives are not.				BD-287: corpus layout, planted root, controls, integration runner; BD-271: roots.json kind oracle|planted; Missing applies to oracle roots
+B3D-WP-08-64	bead-only	"Lane option (a).
+- A slot is due when its forecast is registered and unresolved and target.end ≤ now.
+- Its `expected_available` interval is [target.end + expected_lag_days.0 d, target.end + expected_lag_days.1 d], from the stream's resolvers.toml row. Auctions measure from the lot or issue date (§33.9).
+- The interval is labelled expected_available and never written to any `available` field.
+- A slot is overdue when now is past the interval's upper bound."	§8.5: lags schedule work and never fill `available` (plan_now:1178). ResolverSourceSpec carries expected_lag_days (plan_now:11247). BD-285 reports overdue and missing slots for frozen cohorts.				BD-289: forecast due computes due, expected_available and overdue
+B3D-WP-08-65	bead-only	"Lane option (a), with the entry point placed outside xtask.
+- The owner runs the import through `crates/fforest-ledger/examples/bootchain_import.rs` as a Principal::Human. It calls `forecast_registry::bootchain::import`. xtask imports no forestry crate (L-08).
+- Each chain batch is one CELL-FCST transaction. It commits a Witness record whose CAS body is the BootReceipt line bytes, and one Registration per forecast. A Registration's body binds (ForecastId, line digest, seq, batch, covering receipt line digest).
+- ForecastId is the FMT-FCST-2 derivation over the reconstructed record: world Real { tenant: PUBLIC_TENANT } (B3D-WP-08-32), with baselines as ForecastIds.
+- BD-282 reads eligibility time from the bound BootReceipt. The import time never counts (ADR-FCST-07).
+- Lines with no covering receipt are skipped until a later import.
+- Each import binds to the lane's StudyRecord, which the owner commits first (B3D-WP-08-51)."	FMT-BOOTCHAIN-1 keeps the original registration and witness bounds (plan_now:1688-1702), and §10.7 boot types are S1 (plan_now:1704-1711). L-08 makes xtask import no forestry crate (plan_now:10600). Converting BootReceipts into FMT-WITNESS-1 receipts would invent fields no anchor witnessed.				BD-289: owner-run example entry, transaction and body layout, skip rule, study binding; BD-282: reads at from the bound BootReceipt
+B3D-WP-08-66	plan+beads	"Same as B3D-WP-08-51: the per-lane design is the FMT-STUDY-1 StudyRecord, and that row's edit carries the schema.
+- `forecast register` keeps its four plan flags.
+- It resolves the study from the question: the question's source and series go to its resolvers.toml lane, and the open study for that lane is the one whose roster lists the question.
+- It fills estimand, support, resolver, vintage, window (= the question's target, B3D-WP-08-33), scoring, the segment fields and the lane from the study. A question in no open study refuses 221 with fix_hint naming `fforest forecast lanes`.
+- BD-289's owner commits the M0 TTPT, PPI and auction studies.
+- Powered M1 studies are new StudyRecords with power (B3D-WP-08-46).
+- `forecast lanes` reports from the study records."	§10.9 gives register four flags (plan_now:1760), while a ForecastRecord needs the design fields (plan_now:1503-1508). A ledger study frozen before outcomes cannot be edited after registration, unlike a repo file, and §10.9's 221 fix tells an agent where to register (plan_now:1753).				BD-277: register fills fields from the study; 221 for a question in no open study; BD-283: powered studies; BD-289: owner commits the three M0 lane studies; BD-770: forecast lanes reads study records
+B3D-WP-08-67	bead-only	"Lane option (a), with the choice left to the owners.
+- Capture: WP-03 ingest (BD-115 for WA DNR, BD-104 for BCTS) archives each agency's pre-sale packages as FMT-SNAP-1 snapshots. It emits a P-8 classification manifest per package: a package qualifies iff its pdftotext output (FF-ORA row) holds a volume table by species or grade, matched against a registered header-pattern list. An unparsable package is non-qualifying and listed with its reason; an ambiguous one is flagged for owner review.
+- 'Last 100' are the most recent packages by sale or auction date at or before the M0-end cut, with ties broken by id. With fewer than 100, all are used, and the kill fires below 50 qualifying.
+- The audit is a T checker in `fforest-verify::gates::kill_fcst2` over the manifests' bytes (B3D-WP-08-94).
+- EvidenceOutcome: adequate → ConfirmedUseful; fired → ConfirmedHarmful; archive unavailable → BlockedByData, with the fallback applied.
+- A switch opens a new study for later registrations only (INV-FCST-2). The decision-entry container follows cross-lane B3D-WP-06b-01.
+OWNER ACTION (OPEN-FCST-3 owners, §33/§19): choose 'condition on appraisal' or 'close lane' as a Human act. With no act by the M0-end cut, the KILL-FCST-2 fallback applies."	KILL-FCST-2 and OPEN-FCST-3 give the rule and the default (plan_now:1871-1872, 1879-1880). The mirror owns agent-unwritable capture (plan_now:1669), and BD-290 already reaches BD-115, BD-104 and BD-119 (checked on beads.tsv). ConfirmedHarmful means 'Stop or remove the affected path; retain the evidence and fallback' (plan_now:12143).				BD-290: kill_fcst2 checker, last-100 rule, outcome mapping, owner act or default; BD-115: archives WA DNR pre-sale packages as FMT-SNAP-1 with classification manifests; BD-104: archives BCTS pre-sale packages as FMT-SNAP-1 with classification manifests; BD-330: reads the KILL-FCST-2 outcome
+B3D-WP-08-68	bead-only	"Lane option (a), in the B3D-WP-00-20 conventions.
+Kinds and worlds:
+- kind commit: register, resolve, investigate open, investigate close.
+- kind read: due, ledger, lanes, monitor show, investigate show.
+- worlds [""sim"",""replay"",""shadow"",""real""] for every leaf; action_class """" for every leaf.
+- Schema ids: forecast.<leaf>.in.v1 and forecast.<leaf>.out.v1.
+Latency, paging and idempotency:
+- Reads are fast_sync with a 10 s timeout; commits are bounded_sync with 30 s.
+- Pagination is true for due, ledger and monitor show.
+- Idempotency: register ""study+question+procedure"", open ""monitor_key"", close ""case"", resolve ""forecast+snapshot"".
+Dry run and confirmation:
+- dry_run is available, with confirm_digest_required true, for close and resolve.
+- register has dry_run available and confirm false.
+MCP and CLI forms:
+- MCP splits into forecast.read and forecast.act (§29.4).
+- CaseId is 64 hex characters, and MonitorKey is P-8 JSON.
+- Probes are added with `forecast investigate open --case <id> --probe <P-8 ProbeRef>`, and --disposition takes a P-8 CaseDisposition.
+- monitor show takes --lane, --monitor and --epoch.
+BD-300 validates the rows."	§29.4 lists the row fields (plan_now:9693-9715), and B3D-WP-00-20 fixed the value family. The idempotency keys come from the plan: registration 'idempotent by study, question and procedure', open idempotent, one case per alarmed MonitorKey (plan_now:1660-1661, 1772).				BD-289: M0 rows with these values; BD-770: M1 rows with these values; BD-300: validates the rows
+B3D-WP-08-69	bead-only	"Lane option (b), placed at the WP-09 exit.
+- BD-770 ships the rows and library functions. Its tests and e2e cover the functions.
+- The generated-help goldens for the WP-08 forecast rows (BD-289's M0 rows, BD-285's score and BD-770's M1 rows) belong to BD-329, the WP-09 exit. BD-329 already reaches BD-770 through BD-299 and already generates help for the score leaf.
+- BD-301 cannot own them, because it does not reach BD-770.
+- There is no new edge. Patches below."	ADR-SURF-01 has one registry generate every surface (plan_now:9650), so BD-770 cannot render help itself. BD-770 → BD-301 is a cross-WP non-exit edge, and BD-301 does not reach BD-770 (checked on beads.tsv). BD-329's done_when already generates help for WP-08's score leaf.				BD-770: drops the generated-help goldens from its own close (moved to BD-329); BD-329: generated-help goldens for all WP-08 forecast rows
+B3D-WP-08-70	bead-only	"Lane option (a).
+(1) Families are fixed sets of resolvers.toml stream ids, recorded in the GATE-FCST-01 measurement document:
+- TTPT: the stream ids starting `tx.ttpt.`.
+- PPI: the WPU0811 row's stream id.
+- Auction: `wa.dnr.auction` and `bc.bcts.auction`.
+- FIA: stream ids matching `*.fia.*`.
+(2) TTPT, PPI and auction are each required. FIA never substitutes.
+(3) The auction family needs at least one counting registration on each of the two streams.
+(4) A family counts when it has at least one Real registration with a same-transaction baseline whose FMT-WITNESS-1 at.hi is at or before the cutoff.
+(5) cutoff = program start instant + 42 days (the end of week 6). BD-289 uses the same cutoff.
+OWNER ACTION: pin the program start instant (UTC) in the M0 ADR. Until it is pinned, GATE-FCST-01 records Pending."	§10.9 names the three families, with FIA optional (plan_now:1775-1777), and §40.8 names both auction streams from week 2 (plan_now:12581). Stream ids follow FMT-RESOLVER-1 (plan_now:11241, 11661). Witness time is the only admissible clock (ADR-FCST-07). Substituting FIA would weaken the predicate.				BD-291: family map, both-stream rule, counting rule, cutoff; BD-289: uses the same cutoff for its week-6 registrations
+B3D-WP-08-71	bead-only	"Lane option (a).
+- The M0 cut is the GATE-FCST-01 run's committed ledger head time.
+- In scope: registered Real targets whose Snapshot.published.lo ≤ cut − 7 d.
+- A target is on time iff a Resolution from a pinned (non-258) snapshot has ledger recorded.hi ≤ published.lo + 7 d.
+- The same record carries `results` rows sla.in_scope, sla.on_time, sla.late, sla.unresolved and sla.fetch_failures_268, plus [""sla.blocking"", false, true].
+- The verdict rule ignores sla.* rows."	§40.2 audits the resolver SLA as part of GATE-FCST-01 (plan_now:12422), and §10.9 makes it logged and non-blocking (plan_now:1777-1778). published.lo and ledger recorded time are the conservative bounds FMT-SNAP-1 and LedgerRecord already carry.				BD-291: SLA scope, timing, results rows and non-blocking rule
+B3D-WP-08-72	bead-only	"Lane option (a).
+- If the M0 GATE-ANCHOR-01 record is absent, Pending or Indeterminate, GATE-FCST-01 records Pending. If it is Fail, GATE-FCST-01 records Fail.
+- A later GATE-ANCHOR-01 Pass needs a new GATE-FCST-01 run (run + 1), never an addendum."	§36.1 keeps a run open on Pending and Indeterminate. FMT-GATEADD-1 bars an addendum for 'an expanded scope or new statistical experiment' (plan_now:12100), and a re-measured registration set is a new run.				BD-291: ANCHOR propagation; a new run after a later ANCHOR Pass
+B3D-WP-08-73	bead-only	"Lane option (a), without the pooled measurement.
+- There is one GateRun per state, with scope ""<STATECD>:<Y>"":
+  - GA ""13:<Y>"" always;
+  - AL ""1:<Y>"", SC ""45:<Y>"" and VA ""51:<Y>"" only when that state's frozen roster has ≥ 300 rows at freeze.
+- Each run has its own record and addendum.
+- Pooled-state analysis belongs to a separately registered study (INV-FCST-5), not to this audit."	§10.9 qualifies states by ≥ 300 annual strict plots (plan_now:1779), and §10.5 counts FIA strict plots per state (plan_now:1453). The M1 gate is a registration audit, so a pooled measurement would be an unregistered analysis.				BD-296: one run per qualifying state; scope strings; no pooled measurement
+B3D-WP-08-74	bead-only	"No new edge. This overrides lane (a)'s BD-296 → BD-186.
+- The M1 candidate is the M-FIA growth forecast that BD-186 registers through BD-560's protected API, as BD-186's done_when already states.
+- The GATE-FCST-02 study (B3D-WP-08-51) names that candidate's procedure segment before the freeze, and the gate needs 100% roster coverage for that segment.
+- Other segments are reported per segment and never pooled (INV-FCST-5).
+- If no registration of the named segment exists at the run, the audit records Pending.
+- BD-349, the M1 exit, already depends on both BD-186 and BD-296."	§10.9 requires 100% roster coverage by BD-560 registrations (plan_now:1786-1787). An empty candidate set leaves the audit Pending (plan_now:1793-1794). A non-exit cross-WP edge breaks the one-edge rule, and the M1 exit already orders BD-186 (checked on beads.tsv).				BD-296: named candidate segment; 100% coverage for it; Pending without registrations; BD-186: registers the M-FIA candidate through BD-560 (as its done_when states)
+B3D-WP-08-75	bead-only	"Lane option (a), with approval through B3D-WP-08-10.
+- y = 1 iff status 1 (forest).
+- rate = R/N: strict-resolved slots ÷ frozen roster rows.
+- d = Brier(reference) − Brier(candidate). The interval is [m_lo, m_hi], from setting unresolved differences to −3/4 and then +3/4. excludes_zero iff m_lo > 0 or m_hi < 0. There is no sampling interval.
+- The addendum's verdict repeats the prior record's verdict, and excludes_zero is a measurement.
+- assessment is the digest of a P-8 EvidenceOutcome: InsufficientEvidence unless the interval excludes zero; then ConfirmedUseful for m_lo > 0, or ConfirmedHarmful for m_hi < 0, within the measured scope.
+- approved_by is a VerifiedHumanAct by the §10 owner (B3D-WP-08-10). It stays fail-closed until a verifier exists.
+OWNER ACTION: name the §10 owner's PersonId for addendum approval."	FMT-GATEADD-1 says 'Preserve the initial verdict' (plan_now:12099), and §10.9 gives the ∓3/4 bounds (plan_now:1790-1792). A sampling interval would be a new experiment needing fresh allocation (plan_now:12100).				BD-296: event, rate, interval and sign convention, addendum fields
+B3D-WP-08-76	bead-only	"Narrowing plus a follow-on note. NEEDS THE LEAD: no bead is created here.
+- BD-296 closes at M1 on two things: the registration-audit run and record, and an addendum writer tested on a fixture first publication (patch below).
+- The live addendum at target Y's first publication, 6.8–14.4 months after the inventory year, is a follow-on split of BD-296. It should be labelled split-b3, depend on BD-296 and on the WP-13 FIA cohort bead BD-426, and run at that publication's milestone.
+- The lane's (a) split is the recommendation. Until the lead creates it, the live addendum has no owning bead, and the lead should treat that as an open gap, not as dropped scope."	GA FIA evaluations publish 6.8–14.4 months after the inventory year, after M1 (plan_now:2935), and BD-349 needs BD-296 at M1 (plan_now:13177). A split keeps the live addendum with the bead that wrote the prior record and with BD-285's single scorer (plan_now:12719). Creating beads is the lead's step.				BD-296: narrowed to the M1 audit and fixture-tested addendum writer; live addendum is a lead follow-on split; BD-426: named as the follow-on split's dependency (lead)
+B3D-WP-08-77	bead-only	"Lane option (a)'s key discipline. The hash uses the lifted derive-key construction, because L-01 has no keyed mode.
+- The ingest secret is one 32-byte program secret, generated once by the mirror operator from OS entropy. It is stored only in the ingest closure's secret store: never in CAS, the ledger or an envelope.
+- The slot key is K_slot = derive_key(""FFOREST-INGEST-KEY-1/fia-slot"") over that secret, as one of B3D-WP-05a-41's per-use keys.
+- slot = derive_key(""FFOREST-FIASLOT-1"") over K_slot ‖ PLOT.CN, where PLOT.CN is the FIADB text column in UTF-8, unpadded. This is BLAKE3 keyed by the ingest-held secret.
+- The secret is never rotated while any registered FIA study is open.
+- Roster rows are sorted ascending by raw slot bytes (FiaSlot's derived Ord).
+- B3D-WP-05a-41's FiaPairRow ids use the same secret, each with its own derived key."	fs-blake3 implements plain hashing and derive_key, and marks general-purpose keyed hashing no-claim (origin lib.rs:16-22, read-only). L-01 lifts it byte for byte (plan_now:10599), so the lane's keyed_hash does not exist. A secret-prefixed BLAKE3 input under a fixed context is keyed by the secret and has no length extension. A stable key keeps slots matchable from freeze to first publication.				BD-296: ingest computes slots with this construction; stable key across the study; BD-560: rows sorted by slot bytes; BD-166: FiaPairRow ids use the same ingest secret with their own derived keys (B3D-WP-05a-41)
+B3D-WP-08-78	plan+beads	"This is a variant of lane option (a), with typed S0 rows (edit below). All three items are FMT-SNAP-1 snapshots committed by the fforest-mirror role (B3D-WP-08-41), and their blobs are P-8 arrays of S0 data_contract rows that BD-560 builds.
+(1) Rotation:
+- Before the freeze, the data lead commits a snapshot whose blob is one `FiaRotationPin` {statecd, target_y, prev: (invyr, cycle, subcycle), target: (cycle, subcycle), field_day_lo, frame, evidence}.
+- Its release is ""<frame release>/rotation/<Y>"", and it is witnessed before the roster freeze.
+(2) Roster:
+- source and vintage are the frame's; release is ""<frame release>/roster/<Y>""; published is the frame snapshot's published bounds.
+- sha256 is over the P-8 array of sorted FiaSlot rows, held as one CAS blob.
+- fetched is the freeze time; terms_sha256 is the frame's; witness is null when staged.
+(3) Outcomes:
+- At first publication, ingest emits a snapshot with release ""<frame release>/outcome/<Y>"". Its blob is a P-8 array of `FiaSlotOutcome` {slot, status, measured, ambiguous, duplicate}, sorted by slot.
+- Missing rotation evidence leaves the audit Pending."	§10.9 already makes the roster a FMT-SNAP-1 snapshot of sorted FiaSlot rows on the INV-SUB-1 resolver crossing (plan_now:1783-1784). A new crossing would need its own row and FMT id (522). OPEN-FCST-5's evidence and missing-evidence default are at plan_now:1793-1794. Typed S0 rows give the derived blobs fenced schemas inside the existing FMT-SNAP-1 family.	P2.md	"    pub slot: Digest32 /* keyed BLAKE3 of PLOT.CN */, pub statecd: u8, pub prev_invyr: u16, pub prev_cycle: u8,
+    pub prev_subcycle: u8 }"	"    pub slot: Digest32 /* keyed BLAKE3 of PLOT.CN */, pub statecd: u8, pub prev_invyr: u16, pub prev_cycle: u8,
+    pub prev_subcycle: u8 }
+pub struct FiaRotationPin { pub statecd: u8, pub target_y: u16, // S0 data_contract: OPEN-FCST-5 FMT-SNAP-1 blob
+    pub prev: (u16, u8, u8), pub target: (u8, u8), pub field_day_lo: ForestTime, pub frame: SnapshotId,
+    pub evidence: Vec<DocRef> }
+pub struct FiaSlotOutcome { pub slot: Digest32, pub status: Option<u8>, // S0 data_contract: outcome FMT-SNAP-1 row
+    pub measured: Option<ForestTime>, pub ambiguous: bool, pub duplicate: bool }"	BD-560: builds FiaRotationPin and FiaSlotOutcome in S0 data_contract (CONTRACT.md api-listing updated) with goldens; BD-296: commits rotation, roster and outcome snapshots; Pending without rotation evidence; BD-880: imports the three snapshot kinds like any FMT-SNAP-1
+B3D-WP-08-79	bead-only	"Lane option (a), with 110 in place of a new code.
+- question = {source: the FIA frame SourceId, series: ""fia.slot.<slot hex>"", target: [field_day_lo, start of year Y + 1 UTC)}.
+- estimand is a registered next-measurement forest-status MeasurandId; resolver is the FIA plot resolver row; window = target (B3D-WP-08-33); lane is ""<statecd>.fia.plot_status"".
+- segment comes from the candidate's ForecasterIdentity. The reference author is a Principal::Reference naming the p = 1/2 reference.
+- The aggregate receipt is {roster: SnapshotId, roster_rows, candidates, references, witness: Digest32, refused: {code: count}}. It publishes counts and digests only.
+- A pin whose state or rotation disagrees with the pinned frame refuses 258 (exit 6).
+- A slot outside the frozen roster refuses 110 (exit 2) as an unknown id, with the roster SnapshotId in fix_hint."	The slot hex keeps PLOT.CN out of main while QuestionIds stay stable (plan_now:1542-1544, 1783-1784). 258 means an unpinned or conflicting snapshot (plan_now:1752-1753). 110 already answers 'wrong id' (BD-329's 110/2), so no code is spent.				BD-560: question and record fields, receipt, 258 and 110; BD-186: registers its candidate through this API
+B3D-WP-08-80	bead-only	"Lane option (a), with the harness placed as an integration target (B3D-WP-08-94).
+- The pure K4 function `fforest_verify::forecast::live_report` runs over projected per-lane inputs and returns the LiveReport (B3D-WP-08-04).
+- The harness is `crates/fforest-verify/tests/gate_live_01.rs`, with fforest-ledger as a dev-dependency. It is run as `xtask gate record GATE-LIVE-01 --bead <BD> -- cargo test --locked -p fforest-verify --release --features t-layer --test gate_live_01`.
+- The report shows rho_upper_95 (the archive bound frozen in the study's power) and rho_hat (live, same F-pivot form on settled quarters, diagnostic).
+- The MDE uses n_resolved (raw settled), with n_eff shown separately as a diagnostic."	K4 cannot read the ledger (plan_now:10512), and T library code cannot link S1 (B3D-WP-08-94). Raw settled n is the admission basis (plan_now:1797-1800), and ADR-FCST-05 rejects row counts as n (plan_now:1405-1410), so n_eff stays beside it.				BD-288: live_report function and gate_live_01 integration harness; BD-436: runs the harness at M2; BD-437: runs the harness at M4
+B3D-WP-08-81	bead-only	"Lane option (a).
+- Claims are every committed claim whose assessment carries SkillDemonstrated or a WithinTolerance-derived flag for a real lane, and every rendered SkillSentence in a report (B3D-WP-08-57).
+- A claim is flagged as beyond power iff its lane fails BD-283 admission at the claim's as-of (raw settled n < n_req, 226), or its NullContract basis is Diagnostic.
+- Estimand overreach is reported as a separate measurement. Descriptive wording is never flagged."	G-FCST-3 joins 'no valid registered block design or power' under 226 (plan_now:1745). Scope overreach is a different failure, and counting it here would blur the 0-overclaims count (plan_now:1867).				BD-288: claim set and beyond-power predicate; overreach as its own measurement
+B3D-WP-08-82	plan+beads	"Lane option (a), with typed arms and a new format id FMT-CALPLAN-1 (edits below).
+- `CalRunPlan` is a K4 type beside CalChallenge and CalTarget. Its plan digest is derive_key(""FMT-CALPLAN-1"") over its P-8, and the bytes are one FMT-CAS-1 object.
+- Values:
+  - worlds_per_challenge 500, slots 24, onset 13, hidden (13, 24);
+  - legs [(Mortality { 2/1 }, MortalityVolume), (HaulShock { 5/4 }, Stumpage), (MillClosure, Stumpage)], in declaration order;
+  - stack LayeredStack { top: 5 }; foil SingleGlobalPosterior { eta 1/1, h0 0/1, l3 false, l5 false, central 4/5 };
+  - scoring Interval { level 4/5 }, update FixedEpisodePeriods;
+  - null_worlds 2000, null_blocks 24, suite = FMT-NULL-1 digests (B3D-WP-08-84);
+  - thresholds {375, 425, 349, 83, 1/10};
+  - budget {worlds 3500, arm_equivalents 10, core_s_per 43/10, quote_core_h 1505/36}.
+- The world source is the M1 wedge Landbase with its CorrectlySpecified family as an S0 FamilyDigest; the scope is `sim:analog-sabinepine-01` (B3D-WP-08-02).
+- The realized total is a GATE-CAL-01/02 measurement.
+- An unstarted campaign leaves both records Pending, with R fixed.
+- BD-292's title names the format (patch).
+OWNER ACTION (money): decide whether the 41.8 core-h campaign is affordable when BD-260 and BD-261 start. The lane gave this to the lead; it is a spending call.
+
+Companion edits. Apply them with the primary edit; each old occurs once in the live part, and all are also in EDITS_WP-08.tsv:
+(1) P2.md: old «FMT-CALCERT-1 | Prospective positive adequacy certificate with scope, method and confidence region | §10.8» → new «FMT-CALCERT-1 | Prospective positive adequacy certificate with scope, method and confidence region | §10.8
+FMT-CALPLAN-1 | GATE-CAL run plan (legs, arms, nulls, thresholds, budget) and per-world campaign results | §10.9»"	BD-292 must freeze the plan as P-8 in CAS, and a changed field must change its digest (plan_now:1834-1835). ADR-LEDGER-02 uses per-format derive_key domains. Typed arm fields let BD-881 show the foil differs from any variant with η < 1, h₀ > 0 or L3/L5 enabled (plan_now:1849-1851). The cost and the unaffordable rule are at plan_now:1858-1860. FMT-GATE-1 rows are strings and cannot hold arms.	P2.md	  pub enum CalTarget { MortalityVolume, Stumpage } // Mortality scores the first; the others, the second	"  pub enum CalTarget { MortalityVolume, Stumpage } // Mortality scores the first; the others, the second
+  pub enum CalArm { LayeredStack { top: u8 /* L0..=top */ },
+      SingleGlobalPosterior { eta: Ratio, h0: Ratio, l3: bool, l5: bool, central: Ratio } }
+  pub struct CalThresholds { pub s_lo: u32, pub s_hi: u32, pub foil_max: u32, pub null_alarm_max: u32,
+      pub sharpness_max: Ratio }
+  pub struct CalBudget { pub worlds: u32, pub arm_equivalents: u32, pub core_s_per: Ratio, pub quote_core_h: Ratio }
+  pub struct CalRunPlan { // FMT-CALPLAN-1 v1; digest derive_key `FMT-CALPLAN-1` over P-8, one FMT-CAS-1 object
+      pub version: u16, pub landbase: LandbaseId, pub family: FamilyDigest, pub members: Digest32,
+      pub worlds_per_challenge: u32, pub slots: u32, pub onset: u32, pub hidden: (u32, u32),
+      pub legs: Vec<(CalChallenge, CalTarget)>, pub stack: CalArm, pub foil: CalArm, pub scoring: ScoringRule,
+      pub update: UpdateDesign, pub null_worlds: u32, pub null_blocks: u32, pub suite: Vec<Digest32>,
+      pub thresholds: CalThresholds, pub budget: CalBudget }
+  pub struct CalWorldRow { pub world: WorldId, pub challenge: Option<CalChallenge>, pub j: Option<u32>,
+      pub stack: Vec<(f64, f64, bool)>, pub foil: Vec<(f64, f64, bool)>, pub realized: Vec<f64>, pub pit: Vec<f64>,
+      pub true_width: Vec<f64>, pub missing: Vec<bool>, pub first_alarm: Vec<(MonitorKind, Option<u32>)> }
+  pub enum CalCampaignKind { Challenge, Null }
+  pub struct CalCampaignResult { pub plan: Digest32, pub kind: CalCampaignKind, pub transcript: Digest32,
+      pub rows: Vec<CalWorldRow>, pub stated: Vec<(String, u64)> } // FMT-CALPLAN-1/result; retained for KILL-CAL-1"	BD-292: builds CalArm, CalThresholds, CalBudget, CalRunPlan and the FMT-CALPLAN-1 codec and golden (title patched); freezes the plan before BD-260 draws; BD-293: reads the plan digest and thresholds; BD-294: reads the plan digest and thresholds; BD-260: draws only under a frozen plan digest; BD-261: draws only under a frozen plan digest; BD-881: shows its foil matches CalArm::SingleGlobalPosterior in the frozen plan; BD-882: applies the plan's legs
+B3D-WP-08-83	plan+beads	"Lane option (a). The hand-off types `CalWorldRow`, `CalCampaignKind` and `CalCampaignResult` are in B3D-WP-08-82's edit, under context ""FMT-CALPLAN-1/result"", and BD-292 builds them.
+- BD-260 and BD-261 write one CalCampaignResult to CAS after the sealer closes. J is revealed only at close.
+- BD-293 and BD-294 recompute every count, monitor path and width ratio from the rows. They refuse 218 when stated totals or flags disagree.
+- The object is retained, and its digest enters the gate record's inputs, so BD-295 replays the same null worlds."	§10.9's exactness argument needs one revealed J and one indicator per independent world (plan_now:1851-1857), which totals cannot show. KILL-CAL-1 replays GATE-CAL-02's 2,000 null worlds (plan_now:1873-1875). BD-292 is upstream of both producers and consumers (checked on beads.tsv), so no edge is added.				BD-292: builds the hand-off types and the /result codec; BD-260: writes the challenge CalCampaignResult; BD-261: writes the null CalCampaignResult; BD-293: recomputes from rows; 218 on disagreement; BD-294: recomputes from rows; 218 on disagreement; BD-295: replays from the retained null result
+B3D-WP-08-84	bead-only	"Lane option (a).
+- The calibration suite is three α = 0.01 rules, all on the stack:
+  - Coverage { level 4/5 }, alarming at 100;
+  - SequentialPit, with loc and disp at 2/α = 200;
+  - two-sided Cusum with k = 0.5 and h = 6.25.
+- In a null world, the roster is the stack's one-period-ahead 80% interval forecasts of both CalTargets per block (m_b = 2).
+- Sharpness = the mean, over every stack interval in every null world and block, of (width ÷ true predictive central-80% width), minus 1.
+- Latency = u − 12, where u is the first unit ≥ 13 at which any suite monitor alarms. Otherwise it is 'none through 24'."	The three α = 0.01 rules sum to the 3% at which P(pass) = 0.998 is quoted (plan_now:1656-1659, 1863-1864), and Cusum's generator rate is 'screened by GATE-CAL-02' (plan_now:1657-1658). The two targets have different units, so only a mean of ratios is unit-free.				BD-292: suite FMT-NULL-1 digests in the plan; BD-293: latency rule; BD-294: suite, null roster, sharpness definition; BD-295: same suite; BD-261: emits both targets per block
+B3D-WP-08-85	bead-only	"Lane option (a), with no j ≥ 2 bound pinned in advance.
+GATE-CAL-01:
+- threshold ""per CalChallenge 375 <= S <= 425 and S′ <= 349 at R = 500; all three""; alpha null;
+- operating_curve [[""stack 0.80, foil 0.65, independent legs"",""957/1000""], [""stack 0.80, foil 0.62"",""987/1000""], [""stack 0.80, foil 0.66"",""112/125""], [""stack 0.80, foil 0.70"",""27/250""], [""union bound, foil 0.65"",""239/250""], [""stack 0.70, per challenge"",""77/10000""]];
+- n 1500, n_eff null.
+GATE-CAL-02:
+- threshold ""<= 83 of 2,000 alarmed and sharpness < 1/10""; alpha ""1/20"";
+- operating_curve [[""alarm rate 3%"",""499/500""], [""alarm rate 3.5%"",""947/1000""], [""alarm rate 5%"",""21/500""]];
+- n 2000, n_eff null.
+Both gates:
+- synthetic true.
+- Pass or Fail follows the rule. Pending applies to a missing forecast, an incomplete world set or an unrun campaign.
+- A duplicate or surplus world refuses 218.
+- A re-run restates its threshold and both pass probabilities before it runs (§36.2). GATE-CAL-02 run 2 uses 80, and run 3 uses 76."	FMT-GATE-1 ratios are reduced decimal fractions (plan_now:12082). App. D.4 estimates no design effect (plan_now:13825). §36.2's table gives GATE-CAL-02's run cutoffs (plan_now:12169-12173), and §10.9 makes a missing forecast Pending (plan_now:1833). GATE-CAL-01 states no α, so none is invented.				BD-293: GATE-CAL-01 row values, Pending and 218 rules; BD-294: GATE-CAL-02 row values, Pending and 218 rules
+B3D-WP-08-86	bead-only	"Lane option (a).
+- The chosen lanes are every lane with a StudyRecord in CELL-FCST at the drill whose §10.4 use includes a monitor or a gate: BD-289's TTPT, WPU0811 PPI and BCTS/WA DNR, plus FIA if registered by M1.
+- For each of the same 2,000 world seeds, BD-261's sealer regenerates correctly specified forecast and outcome pairs at the lane's shape. The shape is the lane's first 24 frozen UpdateUnits, its per-block roster sizes and its registration-time missingness pattern.
+- BD-295 runs the B3D-WP-08-84 suite on those pairs.
+- EvidenceOutcome:
+  - ConfirmedHarmful for a fired lane's current support;
+  - ConfirmedUseful for a quiet lane within the replayed design;
+  - BlockedByData for a lane without a frozen calendar or missingness record;
+  - InvalidMechanism for a replay digest mismatch.
+- When a lane fires, its Coverage and SequentialPit paths publish as Diagnostic and open no InvestigationCase. Cusum alone covers fast shifts. This lasts until a new registration by the §10 owner, with its own proof and allocation, passes a fresh drill.
+- The decision-entry container follows cross-lane B3D-WP-06b-01."	Lane rosters exceed any null-world block, so re-blocking cannot fill a TTPT or auction calendar. Regenerating from the same seeds keeps GATE-CAL-02's null set. §10.6 requires 'a new proof and allocation' for roster or update-rule changes (plan_now:1603), and §36.1's ConfirmedHarmful action fits the named fallback (plan_now:12143).				BD-295: lane choice, lane-shaped replay, outcomes, Diagnostic fallback; BD-261: regenerates lane-shaped null pairs from the same seeds; BD-349: reads the KILL-CAL-1 outcome
+B3D-WP-08-94	plan+beads	"Lane option (a), written into §31.5 (edit below).
+- T library code in `fforest-verify::{testpit,gates}` never depends on S1: it takes S0 types and P-8 record or CAS bytes from its caller.
+- A check that must link S1 is a `crates/fforest-verify/tests/*.rs` integration target with fforest-ledger or fforest-runtime as a dev-dependency. Cargo permits that cycle, as for BD-074 under B3D-WP-02a-29. BD-005 classifies these targets as T (patch below).
+- These checks use this form: BD-287's planted_exploit, BD-272's gate_oracle_01, BD-288's gate_live_01, BD-271's seeded replay and BD-286's skill_wording.
+- Option (b) is rejected because xtask imports no forestry crate (L-08). Option (c) is rejected because it would spend OPEN-SCOPE-1's twelfth slot."	fforest-ledger depends on fforest-verify's K4 modules (plan_now:10512-10513), so a T → S1 normal dependency in the same package is a Cargo cycle, even if it is optional. §31.5 lets T depend on everything (plan_now:10519) without saying how. L-08 makes xtask standalone (plan_now:10600), and main uses 11/12 slots (plan_now:10500).	P5A.md	for oracle validation. K reads scoped fixture bytes. Runtime wraps K3 solver caps (§16.3); T runs HiGHS.	"for oracle validation. K reads scoped fixture bytes. Runtime wraps K3 solver caps (§16.3); T runs HiGHS.
+T library code in `fforest-verify::{testpit,gates}` never depends on S1, because `fforest-ledger` depends on
+`fforest-verify`'s K4 modules and Cargo forbids package cycles: it takes S0 types and P-8 record or CAS bytes from
+its caller. A check that must link S1 is a `crates/fforest-verify/tests/*.rs` integration target with
+`fforest-ledger` or `fforest-runtime` as a dev-dependency, which `xtask check-layers` classifies as T."	BD-005: classifies fforest-verify tests/*.rs integration targets as T; their S1 dev-dependencies are allowed, a normal or build edge from fforest-verify to S1 returns 524; BD-270: T gates library takes S0 types and P-8 bytes; no fforest-ledger import; BD-287: runner is tests/planted_exploit.rs with fforest-ledger as a dev-dependency; BD-271: seeded replay is an integration target; BD-272: scan host is tests/gate_oracle_01.rs; BD-288: harness is tests/gate_live_01.rs

@@ -1,0 +1,12 @@
+id	field	old	new	reason
+BD-452	title	Card, surface and ask verb rows and `substrate card contribute --prepare` (INV-UA-1)	M1 `substrate card contribute --prepare` verb row (INV-UA-1)	B3D B3D-WP-14-06
+BD-452	done_when	§32.12 generated card/surface/ask verbs are callable with registered roles.	§32.12's M1 card contribute row (role prepare) is registered and callable; the M0 card/ask and M2 surface rows are not this bead's.	B3D B3D-WP-14-06
+BD-452	depends+		BD-329	B3D B3D-WP-14-06
+BD-349	depends+		BD-452	B3D B3D-WP-14-06
+BD-450	depends+		BD-451	B3D B3D-WP-14-16
+BD-456	depends+		BD-781	B3D B3D-WP-14-44
+BD-457	depends+		BD-781	B3D B3D-WP-14-44
+BD-458	depends+		BD-781	B3D B3D-WP-14-44
+BD-459	depends+		BD-781	B3D B3D-WP-14-44
+BD-462	depends+		BD-781	B3D B3D-WP-14-44
+BD-468	depends+		BD-781	B3D B3D-WP-14-44

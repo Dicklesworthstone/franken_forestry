@@ -1,0 +1,55 @@
+bead	req_id	change
+BD-670	B3D-WP-17-01	RegionTaxonCrosswalk K1 const table (12 rows, ISO 3166-2 regions), crosswalk digest, Fs2Admission, 716 lookup
+BD-670	B3D-WP-17-02	builds the BC DTO and FMT-BCCORPUS-1 codec in fforest-core::data_contract at M3 (additive S0, CONTRACT.md)
+BD-670	B3D-WP-17-03	BcPlotPairCond, BcEpochEntry, BcHoldoutManifest, BcStockingRecord and widened BC row/tree types
+BD-670	B3D-WP-17-10	documents the bark_basis, age_ref and uphill_leaning_rule vocabularies
+BD-671	B3D-WP-17-10	ConversionCard per species BC-DBH-1.3M → FIA-DIA-4.5FT (Curve), method ids, Assumed coefficients, 109
+BD-672	B3D-WP-17-05	OR/WA split (max_invyr over OR and WA), coastal filter FVS_VARIANT PN/WC [U], FORTYPCD 201/301, no STDORGCD filter
+BD-672	B3D-WP-17-10	writes FIA-DIA-4.5FT@FIADB-9.3 method ids and the protocol vocabularies
+BD-673	B3D-WP-17-01	maps BC species codes to SpeciesCode through a filed BC-code→SPCD table; unmapped plots excluded and counted
+BD-673	B3D-WP-17-02	writes the corpus through the S0 FMT-BCCORPUS-1 codec and owns the corpus goldens
+BD-673	B3D-WP-17-03	fills the new BC fields, ids and lineage keys, RESULTS BcStockingRecords and the BcHoldoutManifest
+BD-673	B3D-WP-17-04	adds sources.toml rows bcgov.psp, bcgov.bec, bcgov.results (OGL-BC T2); capture is a Data Lead action; hold if absent
+BD-673	B3D-WP-17-05	BC split T_cut = max meas_year − 5; D over the BEC-variant polygon's Daymet cells
+BD-673	B3D-WP-17-15	emits the SensitivityOnly hold receipt used as bc applicability_evidence
+BD-674	B3D-WP-17-01	exports Fs2Admission for M-FVS-PN and M-FVS-WC on US-OR, US-WA
+BD-674	B3D-WP-17-06	CompoundSurvivalLinearIncrements with τ = Δt/B, B read from source and recorded in the provenance header
+BD-674	B3D-WP-17-07	owns lab/fvs-pnwc build.sh, generate.sh, design.toml (40-stand rule); FF-ORA-FVS-PN/WC rows; fvs_pnwc fixtures
+BD-674	B3D-WP-17-08	clean-room western volume member from a named federal publication; TCuFt on PN/WC's definition
+BD-674	B3D-WP-17-09	validity_from_support over BD-672's OR/WA cut, one species group per SPCD; depends+ BD-672
+BD-675	B3D-WP-17-01	exports Fs2Admission for M-ORG on US-OR, US-WA only when Cleared
+BD-675	B3D-WP-17-06	PartialCycleLaw τ = Δt/B for OC/OP
+BD-675	B3D-WP-17-07	owns lab/fvs-orgn after Cleared; FF-ORA-FVS-OC/OP rows; fvs_orgn fixtures
+BD-675	B3D-WP-17-09	same ceiling rule over BD-672 when Cleared; depends+ BD-672
+BD-675	B3D-WP-17-15	emits the clearance hold receipt used as morg applicability_evidence
+BD-675	B3D-WP-17-17	M-ORG is FVS-embedded OC/OP at 5315d09e; ORGANON sbom row read or added; three-part clearance test
+BD-676	B3D-WP-17-01	exports Fs2Admission for M-FIA-West on US-OR, US-WA
+BD-676	B3D-WP-17-05	M-FIA form fitted per SPCD, all species in BA/PBAL/RELHT, county folds
+BD-676	B3D-WP-17-11	fits the SPCD 263 Poisson ingrowth sub-model
+BD-676	B3D-WP-17-16	title patch; declares IndependentCensoring with the stated assumption string
+BD-676	B3D-WP-17-18	rounding, meas_sd (filed before fit) and D_0* range rule
+BD-677	B3D-WP-17-01	exports Fs2Admission for M-FIA-BC on CA-BC unless held
+BD-677	B3D-WP-17-03	fits on the widened BC DTO (censoring, protocol, covariates)
+BD-677	B3D-WP-17-05	per-SPCD fits, 5 folds blocked by BEC variant, BEC-variant CR1 clusters
+BD-677	B3D-WP-17-11	fits the SPCD 263 Poisson ingrowth sub-model
+BD-677	B3D-WP-17-18	rounding, meas_sd and D_0* range rule in cm; depends+ BD-674 for bark ratios
+BD-678	B3D-WP-17-01	uses the 716 admission lookup
+BD-678	B3D-WP-17-11	DF Survival rows Assumed; SPCD 263 ingrowth from M-FIA sub-models; RESULTS Derived check; uneven-aged regimes keep 700
+BD-679	B3D-WP-17-12	two Thin cards by box, Herbicide and FertilizeNP mapping, Assumed cards, bundle param_cov and cross_invariants
+BD-680	B3D-WP-17-13	Assumed FS-2 wind-card rows, named root-disease agents, foliar modifier, DegradeRule fixtures; no BD-475 edge
+BD-681	B3D-WP-17-06	fixtures at TIMEINT 5 for 10 cycles
+BD-681	B3D-WP-17-07	reads fvs_pnwc/fvs_orgn fixtures and MANIFEST; files design digest; two 716 controls
+BD-681	B3D-WP-17-08	TCuFt tolerance on the clean-room member plus per-cycle TCuFt ratio
+BD-681	B3D-WP-17-15	registers slots (M3, pnwc) and (M3, morg) with the OPEN-GROW-13 predicate
+BD-682	B3D-WP-17-05	per-region target, epochs, null cells, ICC and n_eff
+BD-682	B3D-WP-17-08	OR/WA and BC volume targets; bc held if the BC publication is not mirrored
+BD-682	B3D-WP-17-15	registers slots (M3, orwa) and (M3, bc) with the OPEN-GROW-6 predicate
+BD-682	B3D-WP-17-19	verdict on coverage; skill bounds required; single-member rule; BC comparison NotApplicable; depends+ BD-675
+BD-683	B3D-WP-17-01	uses the 716 admission lookup
+BD-683	B3D-WP-17-15	"posture receipt lists held slots as held_gates ""<GATE>/<scope>"""
+BD-689	B3D-WP-17-15	closure decision entry with one EvidenceOutcome per slot
+BD-689	B3D-WP-17-19	files skill status separately from the coverage verdict
+BD-169	B3D-WP-17-18	WP-05: same rounding, meas_sd and D_0* range rule for M-FIA (check against WP-05)
+BD-543	B3D-WP-17-04	WP-15: reuses bcgov.bec and bcgov.results keys; adds a row only if absent (check against WP-15)
+BD-544	B3D-WP-17-01	"WP-15: Fs2BenchConfig.crosswalk by derive_key(""RegionTaxonCrosswalk"") rule (check against WP-15)"
+BD-544	B3D-WP-17-15	"WP-15: reads held_gates ""<GATE>/<scope>""; receipts per slot (see DRAFT_WP-17.md coupling)"

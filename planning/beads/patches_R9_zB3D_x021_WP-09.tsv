@@ -1,0 +1,12 @@
+id	field	old	new	reason
+BD-301	title	clap tree	command tree	B3D B3D-WP-09-09
+BD-301	done_when	fforest-cli::verbs generated at build time from registries/verbs.toml;	`xtask gen verbs` writes the committed fforest-cli::verbs::generated sources (a std-only argv parser and help; no clap crate) from registries/verbs.toml, and the build compiles them;	B3D B3D-WP-09-09, B3D-WP-09-11
+BD-320	done_when	Generated clap tree	Generated command tree	B3D B3D-WP-09-09
+BD-304	done_when	--evidence <ref>	--evidence {ref}	B3D B3D-WP-09-24
+BD-321	done_when	≥50 frozen typo/alias/id/prefix/variable probes all return 110, ≥90% reach intended verb, no silent failures.	≥50 frozen probes (≥10 each typo/alias/id/prefix/variable): typo, id and prefix return 110, an alias runs the canonical verb with its stderr hint, a variable warns with its nearest match; ≥90% reach intended verb, no silent failures.	B3D B3D-WP-09-17
+BD-246	done_when	Add the M1 S0 subset to fforest-core::authz additively (OccurrenceId, MandateId, ConformanceCert, HumanAuthorityToken, SimAuthority, TypedIntent, EffectQuoteRef, PreparedEffect/FMT-EFFECT-1, ReleaseAuthority, Release, EpisodeRelease, EffectState, SendOutcome, EffectStateView), reusing BD-813 and BD-030 types with no byte change;	Add the M1 S0 subset to fforest-core::authz additively (ConformanceCert, HumanAuthorityToken, SimAuthority, TypedIntent, EffectQuoteRef, PreparedEffect/FMT-EFFECT-1, ReleaseAuthority, Release, EpisodeRelease), reusing BD-303's envelope subset and BD-813 and BD-030 types with no byte change;	B3D B3D-WP-09-04
+BD-303	done_when	keeping FMT-ENV-1 key order.	keeping FMT-ENV-1 key order. It adds §28.6's M1 envelope subset to S0 authz and §29.5/§29.8's Data payloads.	B3D B3D-WP-09-04, B3D-WP-09-60
+BD-006	done_when	fix_cmd template, docs, alt_exits	fix_cmd template, what, fix_hint, alternatives, docs, alt_exits	B3D B3D-WP-09-12
+BD-300	done_when	commit binds confirm digest.	every execute row and every row with confirm_digest_required true binds a --confirm arg.	B3D B3D-WP-09-07
+BD-018	done_when	Freeze the FMT-VERBS-1 wire schema	Freeze the FMT-VERBS-1 wire schema (with the optional runs_as and [[verb.arg]] id_kind keys and root clusters, B3D-WP-09)	B3D B3D-WP-09-05, B3D-WP-09-06, B3D-WP-09-26
+BD-311	depends+		BD-310	B3D B3D-WP-09-02

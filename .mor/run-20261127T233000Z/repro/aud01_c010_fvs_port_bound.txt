@@ -1,0 +1,51 @@
+# aud01_c010_fvs_port_bound.txt 2026-11-28T02:58:14Z
+## sn top-level by extension:  {'.f': 353787} counts {'.f': 27}
+## base top-level by extension:  {'.f': 948492, '.c': 2599, '.f90': 6296} counts {'.f': 197, '.c': 1, '.f90': 2}
+## sn/common files: 2 bytes 2185
+## tests/FVSsn: [('makefile', 1044), ('sn.key', 13024), ('snTablesTest.sql', 817), ('snout.txt.save', 388), ('snt01.key', 4548), ('snt01.sum.save', 8675), ('snt01.tre', 2001)]
+## .github/workflows: {'message': 'Not Found', 'documentation_url': 'https://docs.github.com/rest/repos/contents#get-repository-content', 'status': '404'}
+## bin/: ['CMakeLists.txt', 'FVSak_sourceList.txt', 'FVSbc_sourceList.txt', 'FVSbm_sourceList.txt', 'FVSca_sourceList.txt', 'FVSci_sourceList.txt', 'FVScr_sourceList.txt', 'FVScs_sourceList.txt', 'FVSec_sourceList.txt', 'FVSem_sourceList.txt', 'FVSie_sourceList.txt', 'FVSkt_sourceList.txt', 'FVSls_sourceList.txt', 'FVSnc_sourceList.txt', 'FVSne_sourceList.txt', 'FVSoc_sourceList.txt', 'FVSon_sourceList.txt', 'FVSop_sourceList.txt', 'FVSpn_sourceList.txt', 'FVSsn_sourceList.txt', 'FVSso_sourceList.txt', 'FVStt_sourceList.txt', 'FVSut_sourceList.txt', 'FVSwc_sourceList.txt', 'FVSws_sourceList.txt', 'makefile']
+## tree truncated: False entries: 3406
+## FVSsn_sourceList entries: 658 sample: ['../fiavbc/nvbeqdef.f', '../fiavbc/nvb_region_check.f', '../sn/common/ESPARM.F77', '../sn/common/PRGPRM.F77']
+## total bytes of listed SN sources: 13122173
+   by ext: {'.f': 3742071, '.f77': 189051, '.c': 8495323, '.f90': 6296, '.h': 689432}
+   by top dir: {'dbsqlite': 9076467, 'fire': 1351744, 'base': 887764, 'vbase': 569740, 'sn': 333424, 'common': 139553, 'econ': 139112, 'pg': 123676, 'ls': 106576, 'strp': 104145, 'vdbsqlite': 90752, 'vls': 53201, 'vvolume': 48393, 'vstrp': 43066, 'ie': 24757}
+## unresolved entries: 146 ['../volume/NVEL/beqinfo.inc', '../volume/NVEL/beqrefinfo.inc', '../volume/NVEL/bioeqcoef.inc', '../volume/NVEL/bioeqinfo.inc', '../volume/NVEL/dist_ecoprov.inc']
+## .github files: ['.github/CODEOWNERS']
+## ci/ files: ['ci/bfvol.f', 'ci/blkdat.f', 'ci/bratio.f', 'ci/ccfcal.f', 'ci/common/ESPARM.F77', 'ci/common/PRGPRM.F77', 'ci/cratet.f', 'ci/crown.f', 'ci/cubrds.f', 'ci/dgdriv.f']
+## tests/FVSsn/makefile
+
+all : snt01 snt02 sndb
+
+snt01 : 
+	@echo Test snt01, basic functionality 
+	../../bin/FVSsn --keywordfile=snt01.key 
+	grep -v "\-999" snt01.sum      > snt01.tmp
+	grep -v "\-999" snt01.sum.save > snt01.tmp.save
+	-diff -w snt01.tmp snt01.tmp.save
+	rm snt01.tmp snt01.tmp.save
+	@echo Test snt01 ended
+	
+snt02 : 
+	@echo Test snt02, stop/restart, output should match snt01
+	../../bin/FVSsn --keywordfile=snt01.key --stoppoint=2,2020,snt.stop
+	../../bin/FVSsn --restart=snt.stop
+	grep -v "\-999" snt01.sum      > snt01.tmp
+	grep -v "\-999" snt01.sum.save > snt01.tmp.save
+	-diff -w snt01.tmp snt01.tmp.save
+	rm snt01.tmp snt01.tmp.save
+	@echo Test snt02 ended
+		 
+sndb : 
+	@echo sn variant database read and write, tests a lot of tables
+	rm -f snout.db
+	../../bin/FVSsn --keywordfile=sn.key  
+	sqlite3 snout.db < snTablesTest.sql > snout.txt
+	diff -w snout.txt snout.txt.save
+
+clean : 
+	rm -rfv sn.out sn.sng snout.db snout.db.sum snout.txt
+	rm -rfv snt.stop snt01.out snt01.sng snt01.sum snt01.trl FVS_Data.db FVSOut.db## submodule (commit-type) entries: [('volume/NVEL', '38548071d5aa652bb90c7f111f86b427f798a1c9')]
+## unresolved after case-folding: 146 Counter({'volume': 146})
+## resolved Fortran incl. .inc (case-folded): 3937418
+## C/.h outside dbsqlite: 444805

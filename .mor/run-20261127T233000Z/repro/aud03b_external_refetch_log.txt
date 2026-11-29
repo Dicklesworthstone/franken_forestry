@@ -1,0 +1,36 @@
+# AUD03b external re-fetch log, 2026-11-28T02:53:35Z
+## FVS Southern Variant Overview
+URL: https://www.fs.usda.gov/fmsc/ftp/fvs/docs/overviews/FVSsn_Overview.pdf (curl, fetched this session)
+sha256: a1332f1ca81c7cdd2981dec9f78c76f42114d5cc6b0e8fa23afef4e8d6ba705e
+Title:           Southern (SN) Variant Overview
+CreationDate:    Mon Mar 30 09:52:29 2026 EDT
+ModDate:         Mon Apr  6 16:45:33 2026 EDT
+Pages:           91
+text extracted with pdftotext -layout; line numbers below refer to that text
+  pdf-text:80: Projection Cycle Length                  5 years
+  pdf-text:1725: {4.7.1.1} ln(DDS ) = b1 + (b2 * ln(DBH)) + (b3 * DBH^2) + (b4 * ln(CR)) + (b5 * RELHT) + (b6 * SI) +
+  pdf-text:1726: (b7 * BA) + (b8 * PBAL) + (b9 * SLOPE) + (b10* cos(ASP) * SLOPE) + (b11 *
+  pdf-text:1810: LP       0.222214   1.163040   -0.000863   0.028483   0.006935     0.005018
+  pdf-text:1916: LP         -0.003408        -0.004184       -0.759347         0.185360          -0.072842
+  pdf-text:2364: LP          0.245669
+  pdf-text:2387: LP       998.0   999.0          RA       19.2     36.0
+  pdf-text:1769: were lacking in the very large size classes. Since this could lead to overestimation of diameter
+  pdf-text:2566: LP            5.5876999        -0.0053480             RA          5.1676998   -0.0077681
+  pdf-text:2537: level for density dependent mortality (default is 55% of maximum SDI), while stand level
+  pdf-text:639: LP1                            131/125                          40      125
+  pdf-text:762: level metric that can be set using the BAMAX or SETSITE keywords. If not set by the user, a
+  pdf-text:764: density index can be set for each species using the SDIMAX or SETSITE keywords. If not set by
+MORTMULT/HTGMULT/FIXMORT in overview text: 0 matches
+## open-fvs (USDAForestService/ForestVegetationSimulator) at 5315d09e24c56b403341e6ced7c5335d50b5e80f via gh api
+sn_sitset.f sha256 48e4858e4785c7e0ae4a724cf870fc25091a88d48f2c86201a3c8356d0a497f6
+sn_dgf.f sha256 24d072ea1784106c14dbca9cf9792b1bdaaceda2e589bd99121810ee1168c778
+157:C  BOUND INPUT SITE INDEX HERE
+160:      IF (SITEAR(ISISP) .LE. SIMIN(ISISP)) THEN
+165:      IF (SITEAR(ISISP) .GE. SIMAX(ISISP)) THEN
+320:        IF ( SITEAR(I) .EQ. 0. ) THEN
+176:C  SET COEF FOR MANAGED KEYWORD
+179:      IF (MANAGD .GT. 0) KPLANT= 1
+270:      IF(BA .LE. 0.) BA= 25.
+296:     &   + PNTBL(ISPC) * PBAL
+307:        D8= PNTBL(ISPC) * PBAL
+LP (species index 13) DATA values parsed from sn_dgf.f: LDBH 1.16304, DBH2 -0.000863, ISIO 0.005018, PLTB -0.003408, PNTBL -0.004184, PLANT 0.245669 (python3 -I regex parse, this session)

@@ -1,0 +1,3 @@
+id	field	old	new	reason
+BD-013	done_when	an fsqlite, nix or Ed25519 crate path outside its FMT-STACK-1 row's `confined_to` (FF-SQL-00, FF-NIX-00, FF-ED25519-00), also refuses 516.	a confined crate path outside its FMT-STACK-1 row's `confined_to` (FF-SQL-00, FF-NIX-00, FF-ED25519-00, FF-SCI-00, FF-NX-00; planted fnx_algorithms outside fforest-woodflow and fforest-market::market::clearing), also refuses 516.	B3D B3D-WP-06a-114
+BD-216	done_when	and BD-217–BD-219 close Verdict::NotApplicable citing BD-216's GateRecordId as applicability_evidence	and BD-218 and BD-219 close Verdict::NotApplicable citing BD-216's GateRecordId as applicability_evidence, BD-217 closing output= on a NotApplicable decision entry citing it,	B3D B3D-WP-06b-100

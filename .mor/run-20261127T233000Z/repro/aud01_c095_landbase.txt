@@ -1,0 +1,47 @@
+# aud01_c095_landbase.txt 2026-11-28T03:05:11Z
+## python3 -I planning/brenner/deliverables/scripts/b1_landbase_fermi.py (run from scratchpad cwd; script sha256 b8ed02b9b3042612)
+FS-1 area = 404.7 km^2
+  cells at 30 m = 449,651
+  cells at 10 m = 4,046,856
+stands (ASSUMED 40 ac mean) = 2,500; square side = 402.3 m
+
+Centre-in rasterization error (exact coverage fractions have zero geometric error):
+  40-ac stand, 30 m cells: mean |err| =  0.58%  p95 =  1.75%
+  40-ac stand, 10 m cells: mean |err| =  0.10%  p95 =  0.32%
+  40-ac stand,  5 m cells: mean |err| =  0.03%  p95 =  0.12%
+  SMZ strip 2x15.24 m x 1 km, 30 m cells: mean |err| =   3.19%  p95 =  11.42%
+  SMZ strip 2x15.24 m x 1 km, 10 m cells: mean |err| =   0.48%  p95 =   1.38%
+  SMZ strip 2x15.24 m x 1 km,  5 m cells: mean |err| =   0.15%  p95 =   0.43%
+
+Lidar at QL2 floor: 809,371,284 points = 24.3 GB uncompressed; 405x mining's per-import cap
+
+## python3 -I scratchpad/aud01_tools/landbase_check.py (auditor recomputation + perimeter model)
+== C095 arithmetic as stated (5.75 rows/cell at both resolutions)
+  FS-1      10 m: cells=4,046,856 rows=23.3M  16B=0.372 GB, 20B=0.465 GB, 24B=0.558 GB
+  FS-1      30 m: cells=449,651 rows=2.6M  16B=0.041 GB, 20B=0.052 GB, 24B=0.062 GB
+  4M ac     10 m: cells=161,874,257 rows=930.8M  16B=14.892 GB, 20B=18.616 GB, 24B=22.339 GB
+  4M ac     30 m: cells=17,986,029 rows=103.4M  16B=1.655 GB, 20B=2.068 GB, 24B=2.482 GB
+  10.4M ac  10 m: cells=420,873,068 rows=2,420.0M  16B=38.720 GB, 20B=48.400 GB, 24B=58.080 GB
+  10.4M ac  30 m: cells=46,763,674 rows=268.9M  16B=4.302 GB, 20B=5.378 GB, 24B=6.453 GB
+
+== Perimeter-scaled rows per cell (1 + boundary-cell fraction, per layer)
+  10 m  stands (40 ac squares)                       rows/cell = 1.063
+  10 m  parcels (640 ac squares)                     rows/cell = 1.016
+  10 m  SMZ strips (30.48 m wide, 1 km per 160 ac)   rows/cell = 1.039
+  10 m  soils (25 ac map units)                      rows/cell = 1.080
+  10 m  admin/management (2,000 ac)                  rows/cell = 1.009
+  10 m  TOTAL rows/cell over 5 layers = 5.207
+  30 m  stands (40 ac squares)                       rows/cell = 1.190
+  30 m  parcels (640 ac squares)                     rows/cell = 1.047
+  30 m  SMZ strips (30.48 m wide, 1 km per 160 ac)   rows/cell = 1.118
+  30 m  soils (25 ac map units)                      rows/cell = 1.240
+  30 m  admin/management (2,000 ac)                  rows/cell = 1.027
+  30 m  TOTAL rows/cell over 5 layers = 5.622
+
+rows ratio 10 m / 30 m = 9 x 5.207 / 5.622 = 8.34x (claim: about 9x)
+     100,000 ac 10 m: rows=21.1M  at 20 B = 0.42 GB
+     100,000 ac 30 m: rows=2.5M  at 20 B = 0.05 GB
+  10,400,000 ac 10 m: rows=2,191.7M  at 20 B = 43.83 GB
+  10,400,000 ac 30 m: rows=262.9M  at 20 B = 5.26 GB
+MC check 40-ac square, 10 m: crossed cells = 198.0 vs model 204.9
+MC check 40-ac square, 30 m: crossed cells = 65.4 vs model 68.3

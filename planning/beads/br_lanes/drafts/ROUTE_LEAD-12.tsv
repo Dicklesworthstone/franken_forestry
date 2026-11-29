@@ -1,0 +1,5 @@
+bead	req_id	change
+BD-187	B3D-LEAD-12	plan §14.8 sentence now matches 05b-19 (restate curve, keep thresholds); cite the edited line
+BD-172	B3D-LEAD-12	Unknown previous-visit stdage_y: no age-class fallback; excluded from age-stratified steps; fit-receipt exclusion reason stdage_unknown; test it
+BD-180	B3D-LEAD-12	Trigger::Observed.at is ForestTime (µs since 1970-01-01 UTC)
+BD-186	B3D-LEAD-12	the four async_job rows: default_timeout_s 30 (= --wait 30s)

@@ -1,0 +1,23 @@
+bead	req_id	change
+BD-030	B3D-WP-01a-62	"footprint types with construction tests only, no golden files; IdGrammar per row (Key for ColumnRef, JobId, ContractorId, ReservationId, ScaleTicketRef; Slug for TenantId, KernelId, MemberId; Hex/Uint by storage), TOML ""hex""|""key""|""slug""|""uint"", loader refuses 218 on a grammar-storage mismatch [done_when text: PATCHES_WP-01a-F.tsv]"
+BD-058	B3D-WP-01a-62	freeze and round-trip two FootprintRef P-8 goldens (ExactFaces, ConservativeEnvelope) in the §10.6 forms [done_when text: PATCHES_WP-01a-F.tsv]
+BD-030	B3D-WP-01a-63	"shasum capture: FF-ORA Tool row, tool_sha256 of the resolved shasum, version = shasum --version + Digest::SHA version; inputs k = 0…9,999 of k bytes, byte j = (k + 31·j) mod 256; capture.ndjson {""k"",""sha256""} lines from shasum only; the test compares all 10⁴"
+BD-040	B3D-WP-01a-64	InputNeed::Arg { name, kind: Option<IdPrefix> }; each {x} follows a [[verb.arg]] flag (else check-refusals exit 8), name = that flag, kind None for every template need; argv keeps {x} verbatim; 221/224 fixture: four needs --question/--dist/--rule/--baseline, kind None
+BD-304	B3D-WP-01a-64	requires_input Arg needs from {x} render with kind null; fix_cmd argv keeps the literal {x} token after its flag (B3D-WP-01a-64)
+BD-032	B3D-WP-01a-65	add kg C [[unit]] (Carbon, si 1/1); tC si 1000/1; tCO2e Carbon with no si (ExactQty only, 109 on Qty entry); commit all three and test them in the committed registry
+BD-033	B3D-WP-01a-65	commit tc-to-tco2e (tC → tCO2e, factor 11/3, rule_edition required); tC + tCO2e combine refuses 109
+BD-033	B3D-WP-01a-66	RoundingRecord.input: RoundingInput { F64Bits(u64), Exact(ExactQty), Fraction(Vec<u8>) } replaces input_bits; from_f64 → F64Bits, round_to → Exact; tests per variant
+BD-039	B3D-WP-01a-66	from_exact/post/rebase_fx records carry Exact(unrounded value); a BD-653 rational carries Fraction(§8.4 canonical fraction bytes); test per source
+BD-039	B3D-WP-01a-67	settlement_at != fx.date refuses 116 naming both instants; fix asks for an FxClaim of the same pair and rate type dated at settlement_at; test one day apart
+BD-039	B3D-WP-01a-68	scale lookup miss refuses 107 naming unit.code and unit.version; tests for Money and for each FxClaim pair unit
+BD-039	B3D-WP-01a-69	duplicate LegId returns PostingError::DuplicateLegId { leg }, no refusal code, nothing posted
+BD-044	B3D-WP-01a-70	TransformCap gets private enclosure_certified (assertion false, leaf as given, derive from certified_enclosure); Claim::new copies it into a private Claim field after evidence (accessor, no setter); FMT-CLAIM-2 u8 in declaration order; goldens updated; replaces the ProvenanceNode placement
+BD-045	B3D-WP-01a-70	leaf Verified requires claim.enclosure_certified() (read from the stored claim, not ProvenanceNode)
+BD-050	B3D-WP-01a-70	derive mints its cap with enclosure_certified = Transform.certified_enclosure.is_some()
+BD-045	B3D-WP-01a-71	kind→flag mapping (Crossing/WithinToleranceCert/Hindcast None cases give no flag; DriftAlarm suspends same-scope WithinTolerance and Validated); StateFacts { rows, applicable, expires, landbase, source_revised, conflicted, straddles }, no Default; Redacted also from Label tier Mnpi; tests per kind, per state and precedence
+BD-055	B3D-WP-01a-71	survey-expiry case builds StateFacts with expires ≤ as_of: new assessment Stale, ClaimId and earlier assessment unchanged
+BD-046	B3D-WP-01a-72	TransportResult { transport, population }; admitted iff both digests match; absent or mismatched refuses 104 naming both digests; three tests
+BD-043	B3D-WP-01a-73	Unknown atom answer refuses 102 naming unit and LandbaseId; Is(false) returns CheckOk::ReEstimate { from, to } carrying nothing; Unknown proof keeps 119
+BD-056	B3D-WP-01a-73	boundary-amendment fixtures: false proof expects CheckOk::ReEstimate; unknown coverage expects 102
+BD-047	B3D-WP-01a-74	A4 occupancy = PartialIdentification [0, 1] in unit 1, no level; posterior_repeats(joint: &[JointLawRow]) keyed by group; JointLaw { PerfectDependence, Independent }; correlated group with no row refuses 122; fixtures 3/8 and 9/34
+BD-367	B3D-WP-01a-74	supplies JointLawRow values from §21's registered joint laws at M2; none before, so correlated groups refuse 122

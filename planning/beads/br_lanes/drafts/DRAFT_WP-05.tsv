@@ -1,0 +1,735 @@
+req_id	scope	decision	reason	plan_part	plan_old	plan_new	beads_changed
+B3D-WP-05a-01	plan+beads	"BD-700 builds the §14.4 S0 FIA DTO block in fforest-core::data_contract. BD-700 is the WP-01 S0 data_contract DTO bead under the BD-059 freeze. The block is SpeciesCode, StateCode, FiaPairCorpus, FiaPairRow, FiaPairCond, FiaSiteTree, FiaEpochEntry, FiaHoldoutManifest, FiaSnapshotRef, EvalType, FiaPairTree, FiaTreeStatus, CensoringRecord, CauseProtocol, StemMeasurementProtocol and DbhProtocol. BD-700 also builds its P-8 JSON encoder and decoder, which are the S0 golden reader, and the derive_key(""FMT-FIAPAIR-1"") digest of a FiaPairCorpus and of a FiaHoldoutManifest. The constructors check the §14.4 field rules, such as prev_dbh None iff Ingrowth.
+- BcPlotPairCorpus, BcPlotPairRow and BcPlotPairTree stay with BD-670 (WP-17), whose title already names BcPlotPairCorpus.
+- BD-166 stays the FMT-FIAPAIR-1 owner. It writes FiaPairCorpus and FiaHoldoutManifest from fforest-ingest through BD-700's codec and owns the goldens.
+- BD-150 (WorldTreeSlab.species, StandMeta.dbh_protocol), BD-151 (DataLineage::Fia StateCode), BD-167 and BD-169 import the types from data_contract and build none of them.
+- No edge changes. BD-150, BD-151, BD-167 and BD-169 reach BD-700 through BD-059, and BD-166 reaches it through BD-119 → … → BD-059 (checked). The held edge BD-166 → BD-150 is not needed.
+- FiaPairRow.eco_unit uses EcoUnitCode. BD-700 reaches it only if BD-030 builds it, which is B3D-WP-04-02's recommended option (check against WP-04).
+- Fields that B3D-WP-05a-41/-42 add to this block are BD-700's too."	§14.4 homes the block in S0 fforest-core::data_contract with an S0 golden reader (plan:3163-3165). BD-150 needs SpeciesCode and DbhProtocol at M0 (plan:3012, plan:3026), but no bead builds them. BD-700 already builds other parts' S0 data_contract DTOs with P-8 goldens (§20, §22.6, §26.8; plan bead row BD-700). It reaches every input type: QtyValue (BD-032), P-8 (BD-058), Fips, Known and Ratio (BD-030), Interval (BD-031). B3D-LEAD-01 already tagged Fips S0 for these DTOs. BD-030 cannot build the block, because QtyValue and P-8 come after it in bead order.	P3A.md	// S0 FIA DTO (fforest-core::data_contract; §14.1 ingest-only writer; private dedup/lineage stay in ingest)	"// S0 FIA DTO (fforest-core::data_contract, built by BD-700 before the BD-059 freeze; §14.1 ingest-only writer;
+// private dedup/lineage stay in ingest)"	BD-700 (WP-01): title and done_when add the §14.4 S0 FIA DTO block and its P-8 codec; BD-166: writes through BD-700's S0 codec and owns the FMT-FIAPAIR-1 goldens (no new edge); BD-150, BD-151, BD-167, BD-169: import the block from data_contract; BD-670 (WP-17): keeps BcPlotPair* and imports SpeciesCode, DbhProtocol and FiaTreeStatus from data_contract
+B3D-WP-05a-02	bead-only	"The types are built as follows:
+- BD-150 builds TreatmentKind in fforest-growth::cards, because StandMeta.history and TreatmentHistory need it at the crate skeleton.
+- BD-151 builds the rest of the §14.4 cards block in fforest-growth::cards as plain data types with construction checks only, and no reader or behaviour. The types are ClimateClassSet, RegimeClassSet, GrowthValidity, ReleaseSupport, ResponseTarget, InteractionRule, ResponseCard and ResponseForm.
+- BD-152 builds the card-corpus reader that returns them, plus the taper, defect, allometry, site-index, survival and log-rule card types.
+- BD-171 builds the response-card semantics (application, interactions, WoodQualityShift) and the response_card_* tests.
+- BD-159 round-trips ResponseCard, ResponseTarget, InteractionRule and WoodQualityShift in FMT-BELIEF-1 on BD-151's types. BD-169 reads GrowthValidity from BD-151."	The plan homes the block in fforest-growth::cards, as the types its reader returns (plan:2757-2758, plan:3045). Each consumer reaches its builder through existing edges: BD-151 → BD-150, BD-159 → BD-151, BD-171 → BD-152 → BD-151, and BD-169 → BD-167 → BD-155 → BD-152. BD-781 moves the whole module at M2 either way (plan bead row BD-781).				BD-150: builds TreatmentKind in cards; BD-151: builds the other eight cards-block types as data; BD-152: reader plus taper/defect/allometry/site-index/survival/log-rule card types; BD-171: response semantics only; BD-159, BD-169: import from BD-151
+B3D-WP-05a-03	plan+beads	"A bare `Qty` in the §14.4 and §15.4 code is §8.4 `QtyValue`. Each field has a fixed unit, checked at construction and decode, and a wrong unit refuses 218 as a malformed record. The units are:
+- DBH fields in inches: FiaPairTree.prev_dbh and .dbh, FiaSiteTree.dbh, GrowthEstimatorKind meas_sd and rounding, GrowthEstimand::NormalizedTruncated.floor (a diameter increment).
+- Height and site-index fields in feet: FiaPairTree.prev_ht and .ht, FiaSiteTree.ht, FiaPairCond.si_ft.
+- FiaPairTree.tpa in trees/ac, and FiaPairTree.condition_ba in ft²/ac.
+- water_mm_y in mm/yr.
+- In metres: SpatialResidualSpec.range_m and DbhProtocol::ExceptionalHeight.height_m.
+- Evidence::ScaleTicket.green_tons in short tons with the Green mass basis.
+- Doses (TreatmentHistory, Evidence::Treatment, ResponseCard, ElicitationRecord) in the unit that the TreatmentKind's ResponseCard declares. A dose in another unit refuses 109.
+Other WPs' fields in these blocks (BcPlotPairTree, Fs2ParitySpec, SiteCapitalState) take the unit their field name states (ht_m m, max_dbh_in in, soil_water_mm mm, litter_cwd_t_ac short ton/ac). Their owning beads pin the rest. Typed `Qty<D, B>` stays for kernel arithmetic (B3D-WP-01a-25)."	§8.4 defines only typed `Qty<D, B, R>` (plan:1023), whose D and B have no default, so a bare `Qty` does not name a type. §8.4 also reserves `QtyValue` for cards and imports (plan:952). These DTOs persist through FMT-BELIEF-1, FMT-FIAPAIR-1 and FMT-ELICIT-1 (plan:3100, plan:3164, plan:3948), and WP-06 (ScaleTicket) and WP-17 (BcPlotPairTree) read them. A wrong unit is a schema violation, so it refuses 218 like other decode checks (B3D-WP-01a-10, B3D-WP-01a-40). A dose in another unit is a conversion it refuses rather than makes, which is 109 (B3D-WP-01a-21).	P3A.md	// fforest-growth::state (ADR-GROW-12). 10 buffers per world; 27 B per record.	"// fforest-growth::state (ADR-GROW-12). 10 buffers per world; 27 B per record.
+// A bare `Qty` in the §14.4 and §15.4 blocks is §8.4 `QtyValue` with a fixed unit per field, checked at decode
+// (218): DBH in, heights and SI ft, tpa trees/ac, BA ft2/ac, water_mm_y mm/yr, `_m` fields m, green_tons short
+// tons Green, and a dose in the unit its TreatmentKind's ResponseCard declares (109 otherwise)."	BD-150: TreatmentHistory dose as QtyValue; BD-151, BD-171: ResponseCard.dose unit rule (109); BD-159: FMT-BELIEF-1 decodes check the units (218); BD-160: SpatialResidualSpec.range_m in m; BD-161: ScaleTicket green_tons and Treatment dose; BD-166: FMT-FIAPAIR-1 writer emits the fixed units; BD-167: GrowthEstimatorKind and GrowthEstimand units; BD-700 (WP-01): the S0 FIA DTO constructors check the units; BD-180: ElicitationRecord.dose follows BD-171's rule
+B3D-WP-05a-04	bead-only	"fforest-growth::inventory (K1) never imports fforest-ledger.
+- BD-159 builds the FMT-BELIEF-1 Evidence event body and a pure `EvidenceLog` value with push and supersede only: no edit, remove or replace API.
+- The S1 caller appends each event to CELL-EVID as one RecordKind::Custom(n) record. That caller is the testpit harness at M0, and the BD-186 inventory verbs at M1. BD-159 picks n and lists it, never reused and with author_required false, in the inventory module's CONTRACT.md (fforest-belief's after BD-780). This follows B3D-WP-02b-14's rule (check against WP-02).
+- BD-159 meets ""evidence events are append-only in the ledger"" at M0 with a T-layer integration test in fforest-verify::testpit, which may import S1. The test appends the events through BD-062 and shows that no edit or delete path exists, that a correction is a Supersede, and that EvidenceCut.events changes only by append.
+- The existing br edge BD-159 → BD-062 (a named WP-02 interface bead) stays.
+- BD-161 and BD-164 read events through EvidenceCut only."	K1 may import only K0 and S0, and kernels never read the ledger (plan:10356-10372). ADR-GROW-01 still makes the append-only evidence ledger the authority (plan:2844-2846). RecordKind::Custom is the cell owner's to number (plan:2071), and BD-062 is the interface bead for cell appends (beads/README.md).				BD-159: EvidenceLog (push/supersede only), Custom record number in the inventory CONTRACT.md, and the testpit append test through BD-062 (edge already in br); BD-161, BD-164: read through EvidenceCut; BD-186: its inventory verbs are the M1 S1 appender
+B3D-WP-05a-05	bead-only	"The lane's (a). fit_no_io is a named rule of `xtask check-caps` (BD-013), scoped to the module fforest_growth::fit. BD-150 adds the rule to check-caps' rule table.
+- It bans std::{fs,net,env,io,process}, std::path::{Path,PathBuf} in pub signatures, and any fforest-ingest import.
+- It applies to all targets, tests included, except private #[cfg(test)] fixture reads (INV-CX-1's exception).
+- It reports 516/8 per path, through check-caps' resolved-path machinery (aliases, re-exports, qualified paths).
+- BD-150 and BD-167 meet ""Lint fit_no_io green"" by a clean check-caps run, with one planted violation per banned path."	"""fit performs no I/O and reads compiled corpora only"" (plan:2903-2906) is stricter than INV-CX-1, whose check-caps already resolves paths in all targets and reports 516/8 (plan:10146-10153, plan bead row BD-013). A second scanner would duplicate it."				BD-150: registers the fit_no_io check-caps rule; BD-167: fit_no_io green under it
+B3D-WP-05a-06	bead-only	"The slab digest is BLAKE3 derive_key(""WorldTreeSlab"") over the slab's v1 bytes. Those bytes follow the §12 binary rule (B3D-WP-02a-01):
+- u16le version 1, then the u32le list count;
+- per list, in canonical (r, j, stand) order: u32le r, u8 j, the StandId text as u32le length plus UTF-8, the u32le live record count;
+- then each column of that list's live records in declaration order: rec_id u32le, species u16le, origin u16le, dbh_in, ht_ft and tpa as f32 IEEE-754 LE bits, cr_pct u8, defect u16le, damage u32le.
+f32 follows the rule's f64 handling: NaN and ±∞ refuse 218 and −0 encodes as +0. list_offsets, vacant slots and capacity are not encoded, so INV-GROW-17 holds by construction.
+- A StandSliceRef is the same digest over the one-list encoding of that slice.
+- The StandMeta digest is derive_key(""StandMeta"") over its P-8 JSON v1.
+- These bytes are the WorldTreeSlab v1 codec. BD-150 ships the encoder, a decoder that rebuilds the slab with no slack, and the frozen v1 golden that BET-GROW-6 replays. Unknown versions and short or trailing bytes refuse 218."	INV-GROW-1, INV-GROW-17, regen_digest_bitwise and BD-155's unchanged-digest test need one digest (plan:3317-3321, 3368-3369, plan bead rows BD-150, BD-155). BET-GROW-6 replays a frozen v1 slab golden (plan:3732-3738). The §12 binary rule and type-name contexts (B3D-WP-01a-18) are accepted register decisions.				BD-150: WorldTreeSlab v1 codec, slab/slice and StandMeta digests, v1 golden; BD-155: staged refusal leaves this digest unchanged; BD-181: terminal_state uses the slice and StandMeta digests
+B3D-WP-05a-07	bead-only	"Slab representation, with the 10 buffers and 27 B/record unchanged:
+- A vacant slot has rec_id = u32::MAX and tpa = 0 and sits only after its slice's live records. The live count is the index of the first vacant slot. Slack per slice is a construction parameter (default max(1, ⌊live/8⌋)) and is never hashed (B3D-WP-05a-06).
+- rec_id = (year − 1900)·2¹⁶ + i, where year is the calendar year the record enters its (r, j, stand) list and i is its 0-based index in that year's batch. Initial lists enter at the EvidenceCut year. A staged batch is sorted by (origin tag, cohort year, species, dbh_in bits) before indexing. Ids are never reused, because a list takes at most one batch per year (one step per period). The largest id is 0x3FFFFFFF < u32::MAX, and a batch holds up to 65,536 records.
+- PackedOrigin: tag in bits 15–14 (0 Planted, 1 Natural, 2 Ingrowth; 3 refuses 218 at decode), bits 13–0 = calendar year − 1900 (1900–18283)."	ADR-GROW-12 fixes 10 buffers and 27 B/record (plan:2984-2994), and rec_id keys counter-RNG streams and canonical order (plan:3010-3027). A stateless id needs no field the plan lacks and keeps surviving records' streams stable across rebuilds (A/numbers.py).				BD-150: vacant-slot sentinel, rec_id rule, PackedOrigin bits; BD-155: staged planting and ingrowth batches take ids by this rule; BD-157: bytes/record counts vacant slots as slack
+B3D-WP-05a-09	bead-only	"BD-454 is the only writer of the UA-FSIM-13 row (FMT-ASK-1), expanded from the §34.4 table.
+- BD-160 neither writes nor advances the row and needs no edge to BD-454.
+- BD-160's ""file"" becomes a citation: the 715 refusal's fix text and fforest-growth's CONTRACT.md name UA-FSIM-13 as the upstream ask.
+- BD-160 keeps the 10-axis cap until the L-06 extension is admitted.
+- xtask check-registries (BD-454) already verifies the row's target, anchor, fallback and needed-by.
+BD-160's done_when is reworded."	One author per registry row: BD-454 expands UA-FSIM-1…13 one-to-one (plan:13082, plan:11583). BD-160 has no path to BD-454 (checked), and BD-454 is neither an exit nor an interface bead, so a consumer check would need a cross-WP edge that the cap does not require.				BD-160: done_when cites BD-454's row instead of filing it
+B3D-WP-05a-10	bead-only	"Growth cards are one P-8 JSON v1 file per card at `cards/growth/<kind>/<cardref hex>.json`.
+- Record: `GrowthCard { kind: GrowthCardKind, form: CardForm (§8.4), validity: GrowthValidity, source: SourceRef, evidence: EvidenceClass, body }`.
+- GrowthCardKind is {Taper, Defect, Allometry, SiteIndex, Survival, Response, LogRule, ProductClass}. ProductClass comes from B3D-WP-05a-31.
+- Each kind has its own body. Response is a ResponseCard. LogRule is a RuleEditionId resolved through FMT-UNITS-1. Survival also carries planting-stock values (B3D-WP-05a-30).
+- CardRef = derive_key(""GrowthCard"") over the file's canonical P-8 bytes. The reader refuses 218 when the file name differs from that digest or the bytes are not canonical.
+- BD-152's reader takes bytes, not paths. BD-167 and BD-169 write fitted cards in this format, and BD-171 writes response cards in it."	AxisMember.card and StemProfileRef.taper/.defect hold CardRef digests (plan:3045-3061, 3071). P-8 (BD-058) keeps the reader pure, and the type-name context follows B3D-WP-01a-18. No other format covers growth cards (plan:10608-10612).				BD-152: GrowthCard format, kinds and reader; BD-155: reads survival and product-class cards; BD-167, BD-169: write fitted cards; BD-171: response cards as kind Response
+B3D-WP-05a-11	bead-only	"The lane's (a).
+- Stand age = the calendar year of StandMeta.at − the earliest cohort year among the list's live Planted or Natural records. Ingrowth is excluded.
+- A list with no Planted or Natural record has no age and counts as out of box on age_y (INV-GROW-4).
+- GrowthValidity.sdi_max is App. D.11 Reineke SDI = TPA·(QMD/10)^1.605, both where ceilings are fitted and where the box is checked.
+- The additive Σ tpa·(d/10)^1.605 stays inside the FIA max-density member only.
+- BD-164's 5-year age classes use the same age."	No state field carries age, and PackedOrigin holds cohort years (plan:3010-3029). App. D.11 says validity boxes cap Reineke SDI (plan:13683-13687). One form for fit and check keeps one box (plan:3776-3778).				BD-151: box check reads this age and Reineke SDI; BD-154: ceilings fitted in Reineke SDI; BD-164: age classes from this age; BD-171: response-card age_y uses it
+B3D-WP-05a-12	plan+beads	"FMT-BELIEF-1 is P-8 canonical JSON v1 (BD-058) with named keys and enum tags.
+- Each id is derive_key(<its type name>) over the P-8 bytes of its record with the id field left out: GrowthFamilyId over GrowthFamily, SpecHash over BeliefSpec, EvidenceCutId over EvidenceCut, RealizationSetId over RealizationSet (spec and draws). CoherenceBundle.id uses ""CoherenceBundle"".
+- EvidenceCut.events is plain BLAKE3 of the concatenated, ascending, duplicate-free 32-byte FMT-LEDGER-1/record digests (B3D-WP-02a-02) of the growth CELL-EVID records available at as_of.
+- Noncanonical bytes and unknown keys refuse 218.
+- Edit: the inventory caption names the encoding and the id rule."	The plan names the records and preimages but no encoding or context (plan:3078-3083, 3098-3101, 3237). §14.4's sibling formats (FMT-FIAPAIR-1, FMT-BCCORPUS-1, FMT-MEAS-1, FMT-ELICIT-1) are P-8, and ResponseCard is also a P-8 card body (B3D-WP-05a-10). Ids take type-name contexts as RegimeId does (B3D-WP-01a-18), and §15/§16/§19/§21 join on them (plan:3099).	P3A.md	// RollForward and Evidence events; tree lists and stand and yield tables are cached projections.	"// RollForward and Evidence events as P-8 JSON v1; tree lists and stand and yield tables are cached projections.
+// GrowthFamilyId, SpecHash, EvidenceCutId, RealizationSetId and CoherenceBundle.id are derive_key(type name)
+// over the P-8 bytes of their record without its id field."	BD-159: P-8 FMT-BELIEF-1 codec, ids, EvidenceCut.events; BD-151: GrowthFamilyId and CoherenceBundle.id; BD-160: RealizationSetId; BD-164: RollForward in P-8
+B3D-WP-05a-13	plan+beads	"The lane's (a). ResponseCard gains `stand_level: Option<StandLevelResponse { metric: StandResponseMetric, band: Interval }>` (edit below). It is Some iff a stand-level model fitted the card.
+- Metric per form: DdsMultiplierPath → BaIncrementRatio; HtMultiplierPath and SiteIndexShift → TopHeightRatio; SurvivalShift → SurvivingTpaRatio; MaxDensityShift → SdiMaxRatio. WoodQualityShift takes None. Any other pairing refuses 218 as a malformed card.
+- Admission, in BD-152's `disaggregation_reproduces_stand_response`, draws 64 lists inside the card's GrowthValidity on keyed Philox under its CardRef.
+- It steps each list over duration_y years, treated and untreated on the same list, with the M-FVS-SN members, or with ref_model for ResidualOverReference.
+- It computes the metric as treated ÷ untreated. Any value outside band refuses 710."	INV-GROW-6 needs a stand-level origin and a stated stand value (plan:3333-3334), and 710 fires at admission (plan:3419-3420). ResponseCard.band is a multiplier band (plan:3055-3058). 64 is W (A/numbers.py).	P3A.md	    pub evidence: EvidenceClass } // FS-10 causal estimand, interactions & multi-output quality covariance	"    pub evidence: EvidenceClass, // FS-10 causal estimand, interactions & multi-output quality covariance
+    pub stand_level: Option<StandLevelResponse> } // INV-GROW-6: Some iff fitted by a stand-level model
+pub struct StandLevelResponse { pub metric: StandResponseMetric, pub band: Interval } // treated ÷ untreated
+pub enum StandResponseMetric { BaIncrementRatio, TopHeightRatio, SurvivingTpaRatio, SdiMaxRatio }"	BD-151: StandLevelResponse and StandResponseMetric data types; BD-152: admission property test (710); BD-171: response cards fill stand_level
+B3D-WP-05a-14	plan+beads	"Same as B3D-WP-05b-01 (a); the one plan edit (`pub enum Score { Crps, Mae }` after PairedBound) is under that row in EDITS_WP-05.tsv. The lane's (a), the same as B3D-WP-05b-01's (a): `pub enum Score { Crps, Mae }` names one SkillTest's metric.
+- FamilyUpdate.skill carries two entries per candidate, one per Score, so one candidate has four one-sided bounds (2 scores × vs_null and vs_inflated_single).
+- BD-172 fills them and BD-159 round-trips them.
+- The definition belongs next to SkillTest, which the main drafter's span edits, so the edit is left to it (NOTES)."	SkillTest names Score, which is undefined (plan:3155-3157). ADR-GROW-09 and SKILL-01 take the max of four p values (plan:2936-2940, 3670-3674). Only (a) fits PairedBound's shape.				BD-159: round-trips Score; BD-172: two SkillTest entries per candidate
+B3D-WP-05a-15	plan+beads	"The lane's (b). BeliefSpec gains a hashed `scope: BeliefScope` with `enum BeliefScope { World, SingleStand(StandId), BoundaryConvergence(Vec<StandId>) }` (edit below; the stands are sorted and non-empty).
+The legal (scope, w_world, r_stand) are:
+- World: (64, 1);
+- SingleStand: (64, 1) or (64, 8);
+- BoundaryConvergence: (128, 1) for the W check or (64, 8) for the R_s check (B3D-WP-05a-17).
+Any other combination refuses the new FFOREST-REF-718 BeliefScaleUnsupported (exit 3), at construction and at FMT-BELIEF-1 decode. 718 is registered by the main drafter's combined edit (NOTES). `r_stand_8_single_stand_only` tests that World with r_stand 8 refuses 718.
+Main drafter at merge: FFOREST-REF-718 is registered in the combined §14.6 code edit (EDITS_WP-05.tsv, under B3D-WP-05a-41), and BD-159's title names it."	ADR-GROW-03 runs R_s = 8 in single-stand studies and in action-boundary convergence checks (plan:2870-2877), but BeliefSpec cannot tell them apart (plan:3106-3109). Hashing the scope keeps an R_s = 8 set from passing as a world. None of 700–716 fits.	P3A.md	    pub r_stand: u8, // 1 at world scale; 8 only in single-stand studies	    pub scope: BeliefScope, pub r_stand: u8, // World 64/1; SingleStand 64/1|8; BoundaryConvergence 128/1, 64/8	BD-159: scope field and the 718 check; BD-160: draw plan reads scope; BD-159: title names FFOREST-REF-718
+B3D-WP-05a-16	bead-only	"The lane's (a). Every key is the B3D-WP-01a-16 identity tuple, with the 32-byte realization space = SpecHash (which covers seed_root) and no link.
+- One QMC coordinate per listed axis. The d-th axis of qmc_axes takes Sobol dimension d + 1 at point index r (0-based, point 0 included).
+- Owen scrambling uses one key per axis: (SpecHash, r = 0, ""growth.qmc"", axis text, ""owen"").
+- An unlisted axis takes u = (x + 1/2)·2⁻³², where x is the first u32 of (SpecHash, r, ""growth.member"", axis text, """").
+- u picks the first member, in ascending MemberId byte order, whose cumulative Weight exceeds u. The comparison is exact rational.
+- The selected member's parameter vector is drawn from PriorSetRef's registered DistSpec on (SpecHash, r, ""growth.param"", MemberId text, """").
+- ObsBiasDraw fields are drawn on (SpecHash, r, ""growth.bias"", ""cruiser"" | ""scale_mc"" | ""lidar"", """").
+- Axis text is the §14.4 FluxAxis spelling, with Response(k) as ""Response(<TreatmentKind>)""."	ADR-GROW-03 counts ≤ 10 quasi-random axes, and the rest are keyed Philox (plan:2870-2876, 10453-10457). ADR-DET-02 keys every draw by identity (plan:2060-2064), and §12.4 fixes the key derivation (plan:2123-2128).				BD-160: draw law, QMC dimension map and identity keys
+B3D-WP-05a-17	bead-only	"Spatial residual law, the lane's (a) form:
+- residual_s = stand_sd·(√rho·z_c + √(1 − rho)·z_s), where z_c is drawn on (SpecHash, r, ""growth.spatial"", ""common"", """") and z_s on (…, ""stand"", stand id).
+- It is drawn once per (r, stand). The DiameterGrowth owner multiplies every period's DDS by exp(residual_s − stand_sd²/2), a mean-one factor (0.99704·e^residual at 0.077), before m and a (B3D-WP-05a-37).
+- range_m is reserved and must equal 0 m, else 218, until a distance-decay law is admitted.
+- At ρ = 0.05 the law reproduces FS-09: ownership SD 1.728% and common-mode share 89.3%. At ρ = 0 it gives 0.154% and 99.9%.
+Convergence at action boundaries:
+- For each RegimeContrast an action choice reads, the ADR-GROW-04 verdict (certified or Indeterminate, and the sign) must agree between the World set and the BoundaryConvergence specs on its stands, at (128, 1) and at (64, 8) (B3D-WP-05a-15).
+- Otherwise the contrast is Indeterminate and the record names which of W or R_s failed."	FS-09's numbers are this equicorrelation law (plan:2828-2831; A/fs09.py), which needs no stand coordinates. The flip margin is in k, λ or a units, not contrast units, so the check compares verdicts instead (plan:2877-2878, 3137-3145).				BD-160: residual law, range_m = 0, convergence fixtures; BD-154: applies the factor in the DDS chain; BD-163: non-converged contrast is Indeterminate
+B3D-WP-05a-18	plan+beads	"The lane's (a). BeliefSpec gains a hashed `coherence: CoherenceMode` (edit below).
+- Every WorldDraw in its RealizationSet carries that mode, and BD-160 refuses 218 when a draw differs.
+- An AdversarialIncoherent spec is a stress spec only. BD-163 never certifies a contrast or a calibrated level from it.
+- The mode then sits in SpecHash, as BD-160's done_when requires."	BD-160 must hash CoherenceMode in spec_hash (plan:12710), but BeliefSpec has no such field (plan:3104-3109). ADR-GROW-02 confines incoherent mixtures to tagged stress worlds (plan:2864-2866).	P3A.md	    pub qmc_axes: Vec<FluxAxis> } // <= 10, priority order; other axes on keyed Philox	"    pub qmc_axes: Vec<FluxAxis>, // <= 10, priority order; other axes on keyed Philox
+    pub coherence: CoherenceMode } // FS-09: every WorldDraw of its RealizationSet carries this mode"	BD-159: coherence field round-trips; BD-160: draws carry the spec mode; BD-163: AdversarialIncoherent spec never certified
+B3D-WP-05a-20	bead-only	"The lane's (a).
+- The recipe is `lab/fvs-sn/build.sh`, outside every Cargo workspace. It builds only the SN variant from the FVS repository's own build files at the full source_rev, inside a pinned OCI image.
+- recipe_sha256 is SHA-256 of build.sh. image_sha256 is SHA-256 of the saved OCI image archive (`docker save` or `podman save` tarball), stored outside the repo with only its digest in the receipt. binary_sha256 is SHA-256 of the SN executable.
+- The script names the base OS and the Fortran and C compiler versions.
+- OracleCaptureRecord.platform is ""<os>-<arch>/<compiler> <version>"", e.g. ""linux-x86_64/gfortran <v>"".
+OWNER ACTION (growth maintainer): name the base image and compiler versions in build.sh before the first build."	FMT-ORALIC-1 gives four digest keys but no byte sources (plan:13953-13980), and FVS runs only as a pinned subprocess with no binary export (plan:10949-10951, App. F.1).				BD-153: build recipe, image digest, platform string
+B3D-WP-05a-21	bead-only	"The lane's (a).
+- Generator: `lab/fvs-sn/generate.sh` (bash, outside the workspace, a human-run lab job). It runs the pinned binary on each keyword file.
+- Writer: BD-153 adds `xtask oracle capture --tool FF-ORA-FVS --inputs <dir> --outputs <dir> --command <s> --bead BD-153`, which uses xtask's standalone P-8 and L-01 code.
+- Layout: `crates/fforest-verify/tests/fixtures/fvs_sn/<fixture>/{input/,output/,capture.json}`, listed in `crates/fforest-verify/tests/fixtures/fvs_sn/MANIFEST.json` (fixture ids and capture digests).
+- inputs and outputs are derive_key(""FMT-ORACLE-1/inputs"") and derive_key(""FMT-ORACLE-1/outputs"") over the P-8 array of [relative path, SHA-256 hex] pairs, sorted by path. This is the B3D-WP-02a-02 sub-context style.
+- BD-271 recomputes both at intake (218)."	The generator stays outside every Cargo graph (plan:2763-2765, 11622-11643), and one pinned standalone P-8 codec writes the capture bytes. Per-file SHA-256 lists let testpit recheck outputs (plan bead row BD-271).				BD-153: generator, xtask capture writer, fixture layout, digests, MANIFEST.json; BD-155, BD-156: read fixtures through the layout and MANIFEST
+B3D-WP-05a-22	bead-only	"The lane's (a) on the WP-05 side.
+- The row id is FF-ORA-FVS (OracleId::Tool.row).
+- BD-010 writes it as a candidate: version 2027.1.1, binary digest absent (B3D-WP-00-16, CHECK).
+- In the same change, BD-153 records binary_sha256 in fvs-linux-build.toml and amends the FF-ORA-FVS row by drift record.
+- The xtask capture writer refuses 526/6 before writing when the binary's SHA-256 differs from the row. BD-271 refuses 526 again at intake (B3D-WP-03-44, CHECK).
+- The Oracle-package rule for check-allowlist (every FF-ORA tool name lowercased, plus any package sourced from the FVS repository; 523) is WP-00's (CHECK)."	"§30.6 admits FF-ORA rows ""per fixture"", and 526's fix is ""amend the row by drift record"" (plan:10029, 10208). Two 526 checks make ""wrong binary refuses 526/6"" testable without running FVS in CI (plan:12703)."				BD-153: digest recording, drift amendment, writer-side 526; BD-156: capture matches the row
+B3D-WP-05a-23	bead-only	"Cycle count. Every ORACLE-01 fixture is projected 10 cycles.
+- The snt01 runs 0–2 fixture is the pinned snt01.key with NOTRIPLE, random error off and responses off. On every run that projects fewer than 10 five-year cycles, the generator adds a NUMCYCLE 10 record; it never shortens a run.
+- The generator records each fixture's cycle count. A fixture with fewer than 10 cycles is a generation error, not a parity result, so ""over 10 cycles on every fixture"" holds and cannot fail by construction.
+Annual law. The same stands run 10 one-year cycles. ""SN accepts a 1-year cycle"" means FVS exits 0 and its summary output reports a 1-year length for every cycle. Otherwise the generator records the refusal (exit status and output digest), and BD-156 runs the five-annual-steps-against-one-5-year-step fallback.
+The 50 synthetic stands, for stand i = 0..49:
+- eco unit i mod 11 (each of the 11 DGCONS units appears 4 or 5 times);
+- slope [0, 100, 300, 500]‰ by i mod 4, and aspect [0, 90, 180, 270]° by ⌊i/4⌋ mod 4;
+- SI [60, 70, 80] ft by i mod 3, and planting density [600, 700, 800] trees/ac by ⌊i/3⌋ mod 3;
+- every stand holds a small-tree cohort with records below 3 in DBH and below 5 in, the two sn/regent.f:6-12 thresholds.
+The ceiling fixture is a planted stand whose initial list already holds a record above the member's DBH ceiling. It carries a heavy thin whose (pre − post) BA/PBAL cell lies outside ReleaseSupport, so every stand-year is out of box.
+Design file. The remaining values go in lab/fvs-sn/design.toml: stand ages, record counts, the keyed-Philox tree-list draws with their recorded seed, the rotation and thin schedule of the ceiling fixture, and the FVS keyword records for ""random error off"" and ""responses off"", which the growth maintainer names from the FVS keyword guide at 5315d09e. The lead signs the file and it is committed before the first generation. Its digest enters the FMT-ORACLE-1 capture and the ORACLE-01 record."	"ORACLE-01 fixes the fixture families and the ""over 10 cycles"" tolerance but no design (plan:3532-3541). BD-156's done_when applies it to every fixture (plan:12706). Extending a short run keeps that true without weakening the tolerance, and freezing the design before generation keeps the fixtures from being regenerated from the candidate (plan:12703, §35.2)."				BD-153: generator applies the cycle rule, the design.toml pins and the accept criterion, and records cycle counts and the design digest; BD-156: checks 10 cycles on every fixture and files the design digest
+B3D-WP-05a-24	bead-only	"BD-154 computes M-FVS-SN's GrowthValidity with a pure `families::mfvssn::validity_from_support(&FiaPairCorpus) -> GrowthValidity` over BD-166's training file:
+- nearest-rank p99, per species group, of live-tree DBH, condition BA and Reineke SDI (B3D-WP-05a-11);
+- release cells, floored to 1 ft²/ac, from pairs whose TRTCD1–3 include 10 (cutting). Pre is the previous-visit live BA and PBAL of each surviving tree. Post removes trees whose status is Removed. Both use ADR-GROW-11's effective values.
+The growth maintainer vets the thinning pairs and signs the frozen card (OPEN-GROW-17). Edge BD-154 → BD-166.
+BD-153 cannot wait for the card, because BD-154 → BD-153 (B3D-WP-05a-25). Instead:
+- Edge BD-153 → BD-166.
+- lab/fvs-sn/design.toml (B3D-WP-05a-23) records the training file's digest, its largest live-tree DBH and its largest (pre − post) condition BA.
+- The ceiling fixture's large record and its thin exceed both, so it is out of box against any p99 card from that file.
+BD-156 checks the 100% out-of-box share against the frozen card."	ADR-GROW-11 sets ceilings from the member's fitting support (plan:2968-2973), and OPEN-GROW-17 is M0 (plan:3775-3778). The checked edges add no cycle and keep every bead M0 (reach.py).				BD-154: validity_from_support, frozen card, depends+ BD-166; BD-153: depends+ BD-166, design.toml maxima; BD-156: checks the ceiling fixture against the frozen card
+B3D-WP-05a-25	bead-only	"The lane's (a). The ""pinned FVS-SN vectors"" are per-record FVS-SN outputs (DG, HTG, CR change, bark ratio, mortality rate, SDImax).
+- BD-153 captures them from single-cycle runs with FMT-ORACLE-1 records.
+- The design covers every SN species present in snt01, plus loblolly at 5 DBH × 3 CR × 3 BA levels. Its levels go in lab/fvs-sn/design.toml.
+- Per-value tolerance is the larger of half a unit in the last printed digit of the captured FVS field and relative 1e-5 (about 84 f32 ulps; f32 REAL against f64 lift::det). The capture records each field's printed decimals.
+- The ""pinned §14.3 fixture"" is the r4_p3a_checks.py release and C17 KATs plus these vectors.
+- Edge BD-154 → BD-153."	"""(5315d09e)"" pins tool output, which §35.2 makes an Oracle fixture (plan:12704, 11622-11627). FVS prints rounded fields, so a pure 1e-5 tolerance could fail on rounding alone (A/numbers.py). No cycle (reach.py)."				BD-154: depends+ BD-153, vector tests and tolerance; BD-153: single-cycle vector captures
+B3D-WP-05a-26	bead-only	"The lane's (a), using state the plan defines:
+- FORTYPE comes from the live list, recomputed each step by the lifted FVS-SN forest-type routine at 5315d09e.
+- PLANT = 1 iff the stand's TreatmentHistory has a PlantingDensity entry or any live record's PackedOrigin tag is Planted. This is one stand-level dummy.
+- SI is SiteDraw.site_index_ft (B3D-WP-05a-66) at the member's declared FVS-SN site species and base age. The site-index card converts between base ages. The member never resolves claims, and an Unknown value refuses 700.
+- SDImax is the M-FVS-SN/MaxDensity member's FVS-SN species default (sn/morts.f:12-15, 334), shifted only by a MaxDensityShift card.
+- All of these enter only through harness-built StandMeta, WorldDraw and cards. Growth exposes no agent-facing setter, so 621 territory stays closed at M0."	The form reads FORTYPE, ECOUNIT and PLANT (plan:2961-2973), and FACT X-B2-6 is one plantation dummy. Site index, PLANT and SDImax are harness-owned (plan:2972-2973, 8393).				BD-154: FORTYPE, PLANT, SI and SDImax inputs
+B3D-WP-05a-27	bead-only	"M-FVS-SN registers four members: 'M-FVS-SN/DiameterGrowth', '/HeightGrowth', '/BackgroundMortality' and '/MaxDensity'. There is no Ingrowth member at M0 (B3D-WP-05a-30).
+- Crown-ratio change and bark ratio are shared lifted functions that the diameter and height members call. They are not axes.
+- p_mort is FVS-SN's combined rate (sn/morts.f:504). The BackgroundMortality member computes it, reading sdi_max from the selected MaxDensity member.
+- neutralize(BackgroundMortality) sets p_mort = 0, so all mortality is off.
+- neutralize(MaxDensity) sets sdi_max = ∞, which zeroes only the density-dependent part.
+- mortality_scale k acts on the combined p_mort, applied by the BackgroundMortality member alone (BD-885's flip_hooks_owned_axes_only)."	INV-GROW-10 and the k hook use one p_mort symbol (plan:3345-3352, 3086-3090). X-B2-5's k* = 0.452 is on total FVS-SN mortality (plan:2826-2827), so k on the combined rate keeps k* meaningful.				BD-154: four members and the mortality split; BD-155: no M-FVS-SN Ingrowth member; BD-885: k applied by the BackgroundMortality member on the combined rate
+B3D-WP-05a-28	bead-only	"The lane's (a).
+- Every Rust file under fforest_growth::families::mfvssn starts with: '//! Provenance: FVS <path>:<a-b>[, …] @ <full source_rev> (US public domain; OPEN-GROW-13 decision <evidence_sha256>); translated, not copied; changes: <list>'.
+- Every file under ::r8_profile starts with '//! Provenance: clean room from Clark et al. 1991, GTR SE-282 [U]; no NVEL code'.
+- There is no lifts.toml row, because these are translations, not file-copy lifts.
+- BD-170's note is `crates/fforest-growth/src/families/three_pg_lite/PROVENANCE.md`. It lists the sources used, states ""no r3PG code read or copied"", names the author, and is cited from the module header.
+- A unit test in each module asserts its header line."	App. F.1 requires provenance headers on lifted M-FVS-SN equations (plan:13949). FMT-LIFT-1's origin-blob check cannot match a translation (plan:10419-10421).				BD-154, BD-155: provenance headers and header tests; BD-170: PROVENANCE.md and header test
+B3D-WP-05a-29	bead-only	"The lane's (a), with the volume basis taken from FVS-SN itself.
+- BD-155 mirrors GTR SE-282 through the data lane (`fforest data mirror`, T1 US federal) and records its SHA-256.
+- The member implements the publication's R8 segmented-profile equations and coefficient tables for the fixture species.
+- It produces TCuFt on FVS-SN's summary-output definition: stump height, top and bark basis are read from the FVS-SN source at 5315d09e and recorded in the module header.
+- Volume is a `state` projection function, not a FluxAxis member.
+- ORACLE-01 applies its 0.5% TCuFt tolerance to the clean-room member and also reports the per-cycle TCuFt ratio, so a volume-only gap is visible."	ORACLE-01 runs on the clean-room member until NVEL clears (plan:2955-2958, 3768-3770), and FVS-SN's volumes come from NVEL (plan:3532-3535). Matching FVS-SN's own definitions keeps the TCuFt comparison like-for-like.				BD-155: GTR SE-282 mirror, R8 member, TCuFt definition; BD-156: separate TCuFt ratio report
+B3D-WP-05a-30	bead-only	"The lane's (b). There is no Ingrowth member at M0.
+- ingrowth_natural_* tests only the 5-year boundary, neutralization and staged-rebuild mechanics, on a #[cfg(test)] card.
+- M-FIA's Poisson ingrowth (BD-169) is the first Ingrowth member, at M1.
+Planted cohorts:
+- A planting event stages one record per planted species.
+- tpa = planted trees/ac (the event dose) × the survival card's first-year survival.
+- Initial DBH, height and crown ratio come from the same card's planting-stock fields. The card is keyed by species group and site-prep class.
+- The survival card applies once, at age 1. Later mortality belongs to the BackgroundMortality member.
+- No values are hard-coded. Sim uses Assumed cards until the growth maintainer files sourced ones."	BD-155's M0 tests exercise mechanics (plan bead row BD-155), and M-FIA ingrowth is M1 (plan:12719). Card-held stock values avoid inventing seedling sizes (plan:2787-2791).				BD-155: cohort staging and mechanics-only ingrowth tests; BD-152: survival card planting-stock fields
+B3D-WP-05a-31	bead-only	"The lane's (a). Each ProductVec entry is cubic feet per acre on the TCuFt basis (B3D-WP-05a-29), on the stand's area basis.
+- A ProductClass card (B3D-WP-05a-10) gives each class a DBH minimum and a top diameter. Panelwood and Pelletwood are 0 unless the card names them.
+- A record goes to the highest class whose DBH minimum it meets. Its stem volume up to that class's top, through the taper card, books there, the next section to the next lower class, and the rest to Biomass.
+- reclass_in and reclass_out carry the volume that moves between classes when a record crosses a threshold within the step. Σ reclass_in = Σ reclass_out."	INV-GROW-2 and ADR-GROW-08 need a per-product split (plan:3322-3323, 2930-2935). Card thresholds keep growth free of K2 imports (plan:2741-2746).				BD-155: product split and reclass terms; BD-152: ProductClass card kind; BD-150: ProductVec unit; BD-164: roll-forward on these classes
+B3D-WP-05a-32	bead-only	"(1) 5-year boundaries are the calendar years y with y mod 5 = 0. The rule is stateless, the same for every stand, and stable across EvidenceCuts.
+(2) GrowthModel::step is unchanged. BD-155 adds a pure `regen::interior_events(&TreatmentHistory, &[Period]) -> Vec<(ForestTime, TreatmentKind)>` that lists events applied at a later boundary than their date. BD-163 fires PartialCycleSensitive iff it is non-empty for either arm.
+(3) The growth claim's ProvenanceNode.transform is derive_key(""GrowthTransform"") over a P-8 `GrowthTransform { order: ""ResponseBeforeMortality"", law: ""CompoundSurvivalLinearIncrements"", members: sorted MemberIds }`. The INV-GROW-11 test reads it back."	ADR-GROW-07 declares 5-year boundaries and interior-event flags (plan:2908-2923), and INV-GROW-11 records the order on claims (plan:3356). A pure accessor flags events without changing the step signature (plan:3381-3395).				BD-155: boundary rule, interior_events, GrowthTransform; BD-163: detector from interior_events
+B3D-WP-05a-33	bead-only	"The lane's (a).
+- The harness is an #[ignore] fforest-verify::testpit test `gate_grow_oracle_01`. It first verifies every capture through BD-271, then steps M-FVS-SN.
+- Command: `xtask gate record GATE-GROW-ORACLE-01 -- cargo test -p fforest-verify --release --features t-layer -- --ignored gate_grow_oracle_01`.
+- The box is disabled only through `ValidityMode::ParityDisabled`, which only a #[cfg(any(test, feature = ""t-layer""))] entry point accepts.
+- Records match by import position: rec_id = (year − 1900)·2¹⁶ + i, where i is the record's index in the FVS tree input (B3D-WP-05a-07). Under NOTRIPLE, FVS never splits a record.
+- The record has n = stand-cycles compared (record-cycles in measurements), n_eff = null and synthetic = true."	testpit already verifies captures with 218/8 (plan bead row BD-271), and t-layer is the T feature (plan:10370). The command follows RECOVER-01's form (plan:3565).				BD-156: testpit harness, command and record fields; BD-154: ParityDisabled entry point under cfg
+B3D-WP-05a-34	bead-only	"The lane's (a).
+(1) A failure is a Fail verdict on a registered ORACLE-01 run. The second run needs a fix bead (§36.2), and KILL-GROW-LIFT fires on the second Fail. BET-GROW-1's ""after 2 cycles"" means those two runs.
+(2) ""No admitted M0 lift"" means no Pass ORACLE-01 record by the BD-330 freeze.
+(3) BET-GROW-1 is logged as `docs/adr/BET-GROW-1.md`, citing the gate record id. The record's dispositions carry the KILL-GROW-LIFT KillAssessment digest.
+(4) Not fired: outcome ConfirmedUseful on Pass, support = the measurements digest, disposition = the decision entry digest, reentry null."	The kill, the BET and BD-259's applicability test all read this record (plan:3693-3695, 3713-3714, plan bead row BD-259). §36.2 requires a fix bead before a repeat (plan:11920-11923).				BD-156: counting rule, BET-GROW-1 entry, KillAssessment; BD-330: records that disposition; BD-259: reads it
+B3D-WP-05a-35	bead-only	"The lane's (a). The lead names one provisioned host as the reference host in `docs/adr/REFERENCE-HOST.md`, with CPU model, 36 physical cores, SMT state, memory, OS, toolchain, governor and HostId.
+- COST-01a, COST-01b, BD-886 and GATE-GYM-COST-01 bind that HostId in their gate scope strings.
+OWNER ACTION (lead): file the entry before BD-157's run."	A Performance claim without a named host is not comparable across M0, M1 and M2 (plan:3576-3583, 11615). The frozen gates.toml scope needs it (B3D-WP-00-13).				BD-157, BD-178: bind the HostId; BD-886 (WP-06): re-times on that host
+B3D-WP-05a-36	bead-only	"The lane's (a), except that the owner values are not fixed here.
+(1) The DP port is `families::bench_dp` in fforest-growth (no K2 import; Philox via lift::philox). Timing is an #[ignore] testpit test `gate_grow_cost_01a`, recorded by `xtask gate record GATE-GROW-COST-01a -- cargo test -p fforest-verify --release --features t-layer -- --ignored gate_grow_cost_01a`. The slice runs through fforest-runtime regions, one task per world.
+(2) The workload is M-FVS-SN members on a synthetic FS-1 world of 2,500 stands × 200 records at R_s = 1 and H = 30, from a recorded test PhiloxKey.
+(3) 5 timed runs follow 1 warm-up. The median is reported and every run is kept in measurements.
+(4) bytes/record = (Σ column capacity × element size + list_offsets capacity × 4) / live records. Slack and second-buffer high-water come from slab counters.
+(5) The 5 classes and 2 arms are named in the gates.toml scope row before the run.
+(6) c_rec is also timed with a test-only std-math build of the same kernel, and both are recorded.
+(7) Each t_table cell's stand is planted loblolly from a recorded Philox key, with tpa set so that SDI = relative SDI × the member's SDImax. A price state scales the DP's product values by its multiplier. The stem set is generated from a recorded Philox key, and the record lists its digest for BD-886.
+OWNER ACTION (growth maintainer): file the DP product values and stem count, the X-B2-1 script defaults, in the scope row."	INV-CX-1 allows clocks only in testpit and xtask, and spawn only in runtime (plan:10146-10153). S = 2,500, R = 200 and H = 30 are §14.4's (plan:3297-3301). The script defaults are not in the plan text, so the owner files them.				BD-157: harness, workload, statistic, byte counters, cell generator and stem-set digest
+B3D-WP-05a-37	bead-only	"The lane's (a). BD-151's step driver composes the selected members in a fixed order.
+- The Climate member returns m. It is 1.0 when no Climate member is selected, when the stationary member is selected (B3D-WP-05a-39), or under neutralize(Climate).
+- The DiameterGrowth owner then returns DDS' = a·(m·(f·DDS)), multiplied in that order for bitwise replay. f is the spatial factor of B3D-WP-05a-17.
+- a is applied exactly once, by the DiameterGrowth owner. The Climate member never applies a.
+- neutralize(Climate) leaves a in force.
+- climate_flip_hook tests DDS' = a·m·DDS at m ≠ 1."	BD-885 requires each member to apply k and a only on axes it owns, and M-FVS-SN applies a·DDS (plan:12743, 12704). m is a DDS multiplier (plan:3259-3262).				BD-151: step-driver composition order; BD-154: DiameterGrowth applies a to m·DDS; BD-170: returns m only; BD-885: one application of a
+B3D-WP-05a-38	bead-only	"The plan already gives the behaviour.
+- f_T = 0 for T outside [T_min, T_max], the card's registered temperature parameters. The §14.4 formula is negative or undefined there, and ""clamp"" means clamping f_T at 0.
+- No other temperature clamp is added. The member's GrowthValidity has a ClimateClassSet, not a temperature interval. A climate draw outside it is handled by INV-GROW-4 and G-VBOX like any member: it is counted out of box, and refuses OutsideValidity unless the box is disabled.
+- An f_T·f_θ fit denominator of 0 refuses 700.
+BD-170's done_when is reworded to say this."	"§14.4 states ""zero outside the temperature range"" (plan:3259-3261), and that is the only temperature support the plan registers. GrowthValidity carries class sets for climate (plan:3049-3050), so the lane's clamp of T to a support bound would add behaviour the plan does not state."				BD-170: done_when reworded (f_T = 0 outside [T_min, T_max]); test f_T at T_min − 1 and T_max + 1 is exactly 0
+B3D-WP-05a-39	bead-only	"(1) T is each year's mean daily air temperature (°C), and r_θ is that year's relative available soil water in [0, 1]. The member reads them from a growth-internal `ClimateYear { t_mean_c: f32, r_theta: f32 }` slice, one per year of the period.
+- The step driver resolves the slice from EnvPeriod.climate by digest (218 on mismatch).
+- Until §21 supplies draws, the only resolver is a stationary fixture that returns the calibration-period values.
+(2) (f_T·f_θ)_fit = f_T(T_fit)·f_θ(r_fit) at the calibration-period means stored in the card. It is invalid when not finite or 0, and then refuses 700 (B3D-WP-05a-38).
+(3) Parameters stay unset, giving m = 1, until the growth maintainer files an Assumed card with a source. Tests use #[cfg(test)] values.
+(4) Until then, the Assumed card copies M-FVS-SN's frozen box with climate = its ClimateClassSet.
+(5) DataLineage::None and EvidenceClass Assumed.
+(6) BD-170 also registers a stationary Climate member, 'Climate/stationary', with m ≡ 1, FormLineage FvsLift { variant: SN } and DataLineage::None."	"FS-1 lists ""Climate: stationary vs 3-PG-lite"" as two members (plan:3257), and ADR-GROW-04 needs ≥ 2 members on an axis. The main drafter's 05a-38 refuses a 0 denominator, so no 1e-9 floor is added."				BD-170: climate inputs, denominator rule, Assumed card, stationary member
+B3D-WP-05a-40	bead-only	"FiaPairRow.water_mm_y and FiaEpochEntry.water_mm_y are the §14.8 weather-epoch index D of that pair, in mm/yr (B3D-WP-05a-03). BD-166 computes the value as follows:
+- Years: the calendar years prev_meas_year+1 through meas_year, inclusive.
+- Each year: county annual P − PET by §14.8's Hargreaves rule over Daymet 365-day years (Dec 31 omitted in leap years). Each 1 km Daymet cell is weighted by the fraction of its area inside the county polygon. The polygons come from the Census TIGER/Line county file, with the vintage pinned in BD-166's fact receipt.
+- φ is the latitude of each cell centre.
+- The value is the mean over those years. If any year lies outside the pinned Daymet mirror (1980–2024), the value is Known::Unknown(OutsideMirror).
+BD-169 uses this value as its water_mm_y term. BD-173 splits HOLDOUT-01 on the manifest values."	"§14.8 defines D for HOLDOUT-01 as the mean over remeasurement calendar years of county annual P − PET, area-weighted over county cells (plan:3657-3666). water_mm_y is the only weather field on both DTOs (plan:3170, plan:3176-3177), so one definition serves both M-FIA and HOLDOUT-01. Growth between visits accrues after the previous measurement. ""Pairs past mirrored years carry D unknown"" (plan:3666)."				BD-166: computes D as above; BD-169: water_mm_y term in mm/yr; BD-173: splits on the manifest D
+B3D-WP-05a-41	plan+beads	"Lane option (a), as follows:
+- FiaPairRow and FiaEpochEntry gain `lineage: Digest32`.
+- id and lineage are keyed BLAKE3 under keys that fforest-ingest holds and main never sees, as for FiaSlot. Each uses its own key, derived from the ingest secret. id covers (state, PLT_CN, PREV_PLT_CN), and lineage covers the root PLT_CN of the plot's PREV_PLT_CN chain.
+- New code FFOREST-REF-717 HoldoutLineageInTraining (exit 3). It refuses a fit, an M-FIA training cut or the FIA-pair likelihood when the training corpus's lineage set meets the FiaHoldoutManifest's. It also refuses registering a candidate whose training lineage does (B3D-WP-05a-52).
+- BD-167 raises 717, and BD-169 and BD-846 call its check. BD-166 tests the exclusion in ingest, and BD-158's ""zero held-out lineage in training"" plant counts lineage matches.
+- BD-700 builds the new fields (B3D-WP-05a-01).
+Edits: the two §14.4 structs below, plus the combined §14.6 code edit (heading, bullet, register header and register row)."	"BD-167 must ""reject held-out lineage on either visit"" and BD-169 needs ""no HOLDOUT-01 pair in training"" (plan bead rows BD-167 and BD-169), but the DTO has no lineage field. An unkeyed id could be recomputed from public FIADB, which would make it a source key in disguise. FiaSlot's keyed BLAKE3 with the key held by ingest is the precedent (plan:1505). 619 is a §27.18 gym-fixture code, so the lineage check gets its own code. The DTO is read by WP-17 (BD-670's M-FIA-West corpus)."	P3A.md	"pub struct FiaPairRow { pub id: Digest32, pub county: Fips, pub prev_meas_year: u16, pub meas_year: u16,
+    pub remper_y: Ratio, pub water_mm_y: Known<Qty>, pub site: Known<CardRef>, pub eco_unit: Known<EcoUnitCode>,
+    pub conds: Vec<FiaPairCond>, pub stems: Vec<FiaPairTree> } // eco_unit: PLOT ECOSUBCD (ECOMAP07)"	"pub struct FiaPairRow { pub id: Digest32, pub lineage: Digest32, pub county: Fips, pub prev_meas_year: u16,
+    pub meas_year: u16, pub remper_y: Ratio, pub water_mm_y: Known<Qty>, pub site: Known<CardRef>,
+    pub eco_unit: Known<EcoUnitCode>, pub conds: Vec<FiaPairCond>, pub stems: Vec<FiaPairTree> }
+    // eco_unit: PLOT ECOSUBCD (ECOMAP07); id and lineage are keyed BLAKE3 under ingest-held keys (as FiaSlot):
+    // id over (state, PLT_CN, PREV_PLT_CN), lineage over the root PLT_CN of the PREV_PLT_CN chain"	BD-700: builds the lineage fields; BD-166: forms keyed id and lineage, tests the exclusion; BD-167: raises FFOREST-REF-717 (title patch); BD-169, BD-846: call the 717 check; BD-158: lineage plant counts matches
+B3D-WP-05a-42	plan+beads	"Lane option (a), as follows:
+- FiaPairCorpus and FiaHoldoutManifest gain `volume_edition: String` and `snapshots: Vec<FiaSnapshotRef>`.
+- FiaSnapshotRef is { state, source: SourceId, release, content_sha256 }, one per BD-099 state capture, sorted by state. snapshot_sha256 is the SHA-256 of the list's P-8 bytes.
+- The EVALID lists become Vec<(StateCode, EvalType, u32)>, with `enum EvalType { ExpCurr, ExpGrow, ExpMort, ExpRemv }`.
+- manifest_digest is derive_key(""FMT-FIAPAIR-1"") over the manifest's P-8 bytes with manifest_digest omitted, and FiaPairCorpus.holdout equals it.
+- FiaPairRow.site is Known::Unknown(NoEvidence) until a site-index card corpus exists (B3D-WP-05a-10), and SI is carried in FiaPairCond.si_ft.
+- BD-700 builds the new types and fields. BD-166 fills them. BD-158 binds edition and types in its record. BD-167 refuses 258 when one fit joins corpora or cards with different volume_edition."	BD-166's golden must bind the POP_EVAL, volume edition and the four EVALID types (plan bead row BD-166), and 258 must catch an incompatible edition join on FiaPairCorpus (plan:11203). Main may not read POP_EVAL (INV-SUB-1), so the edition and types must be on the DTO. A self-referential digest needs a stated omission rule. SourceId is a §12.4 S0 id.	P3A.md	"pub struct FiaPairCorpus { pub snapshot_sha256: Sha256, pub as_of: ForestTime, pub evalids: Vec<(StateCode, u32)>,
+    pub holdout: Digest32, pub pairs: Vec<FiaPairRow> } // holdout hashes FiaHoldoutManifest below"	"pub struct FiaPairCorpus { pub snapshot_sha256: Sha256, pub snapshots: Vec<FiaSnapshotRef>, pub as_of: ForestTime,
+    pub volume_edition: String, pub evalids: Vec<(StateCode, EvalType, u32)>,
+    pub holdout: Digest32, pub pairs: Vec<FiaPairRow> } // holdout = FiaHoldoutManifest.manifest_digest below
+pub struct FiaSnapshotRef { pub state: StateCode, pub source: SourceId, pub release: String,
+    pub content_sha256: Sha256 }
+pub enum EvalType { ExpCurr, ExpGrow, ExpMort, ExpRemv } // one EVALID per (state, type); snapshots sorted by
+    // state, one BD-099 capture each; snapshot_sha256 = SHA-256 of their P-8 bytes"	BD-700: builds FiaSnapshotRef, EvalType and the new fields; BD-166: fills edition, types and snapshots, site = Unknown(NoEvidence); BD-158: binds them; BD-167: 258 on mixed volume_edition
+B3D-WP-05a-43	bead-only	"Lane option (a), as follows:
+- BD-166 writes the FIADB-to-DTO mapping as a versioned table in its dialect notes. The table covers FiaTreeStatus, CensoringRecord, at_risk_y, CauseProtocol, DbhProtocol from DIAHTCD/HTDMP, microplot saplings, the ingrowth threshold, and tpa as TPA_UNADJ by plot basis. Column meanings are sourced from the FIADB v9.3 User Guide.
+- The table is verified by a fact receipt on the Week-1 snapshot, in the B3D-WP-05b-11 format.
+- status_edition is the FIADB version string of the snapshot.
+- at_risk_y is [REMPER, REMPER] for a survivor, [t, t] for an event timed at t, and [0, REMPER] for an untimed removal or a missing status."	"The mapping is data-dialect work, which belongs to the compiler. A fact receipt keeps every column meaning sourced. Option (c) would make BD-166's ""1 y vs 5 y exposure"" test vacuous."				BD-166: mapping table, fact receipt, status_edition, at_risk_y bounds; BD-167: reads them in FS-05 tests
+B3D-WP-05a-44	bead-only	"Lane option (a), as follows:
+- BD-167 builds the population-parity estimator as a pure function in fforest-growth::fit. Its input is an in-memory type that is never persisted: estimation units (AREA_USED), strata (P1POINTCNT, P2POINTCNT, with the ADJ_FACTOR terms applied) and per-plot y_hi by attribute. It returns T_g, V_g, the totals and SE.
+- BD-158 wires fforest-ingest (V may import asupersync-free K0–K1) to build y_hi from FIADB and call the function. The gate test runs in the ingest workspace.
+- Only totals, SEs and digests leave ingest, so there is no new INV-SUB-1 crossing. BD-167's roster KAT (A = 100, T = 50, V = 3,125) tests the same function."	"§31.5 lets V ingest import K0–K1 and S0 (plan:10370). One implementation of the arithmetic serves BD-167's ""match BD-158"" and the gate. Raw FIADB stays in ingest (""No locations or source keys leave ingest""). BD-158 depends on both BD-166 and BD-167, so there is no cycle."				BD-167: pure estimator over an in-memory input; BD-158: ingest builds y_hi and calls it; gate test in the ingest workspace
+B3D-WP-05a-45	bead-only	"Lane option (a), changed on one point (unavailability):
+- BD-158 adds a registries/sources.toml row for the FIADB-API (EVALIDator) under the FMT-DATASRC-1 tier rules.
+- BD-158 adds a lab-runner capture script outside every Cargo graph (GATE-ORACLE-01). The script stores the 16 request JSONs (fullreport parameters, EVALID per attribute, STDORGCD = 1 and FORTYPCD = 161 on the component's condition visit), their responses, and the API attribute-list response. These are stored as FMT-ORACLE-1 OracleId::Published fixtures in testpit.
+- At capture, the script checks each of snum 3, 208, 220 and 244 against the attribute list and fails on a mismatch.
+- If the endpoint is unavailable, no fixture is written and the affected cells stay Pending in the gate record, with the HTTP status logged (""masked/unavailable stays Pending""). No refusal code is used."	§35.2 prescribes a published-source capture in a separate lab runner, with an FMT-ORACLE-1 record (plan:11622-11640). Checking the snum labels at capture closes the [U] before the run. The lane's 268 is a scheduled-resolver code (plan:11212), and the gate already names Pending for an unavailable oracle (plan:3613).				BD-158: sources.toml row, lab capture script, snum check at capture, Pending on unavailability
+B3D-WP-05a-46	bead-only	"Lane option (a), as follows:
+- D_0* is integrated by Gauss–Legendre with 48 nodes over [o_0 − 6σ, o_0 + 6σ] ∩ the declared range, under a flat prior. In the gate the range is [5, 16] in.
+- ζ is integrated by Gauss–Hermite with 32 nodes, with σ_ζ estimated.
+- The optimiser is Newton–Raphson with analytic score and Hessian through lift::det, started at OLS on the observed endpoints. It stops when max |score| ≤ 1e-9, or after 100 iterations.
+- A fit that has not converged returns no card and a FitReceipt with converged = false (B3D-WP-05a-48). In RECOVER-01 that replicate counts as not recovered.
+- CR1 = G/(G−1) on county-summed scores.
+- Mortality is on observed D_0, and HurdleCensoredEiv's π is a scalar.
+- Probe 3 normalises on the latent side: an endpoint measured at 5.5 ft is scored against the taper-card diameter at 5.5 ft, under HeightChangeRule::ExplicitCovariate."	Fixed nodes and a fixed iteration rule keep the fit BitwisePortable and the W statistics replayable. G/(G−1) is the plain CR1 factor: with N = 6,000 and K = 4, (N−1)/(N−K) is 1.0005. Latent-side scoring keeps the rounding interval exact (plan:2766-2784). Recording non-convergence on the receipt needs no new code.				BD-167: quadrature, optimiser, CR1, π, normalisation; BD-168: non-converged replicate is not recovered; BD-169: same fit rules
+B3D-WP-05a-47	bead-only	"Lane option (b), as follows:
+- Production fit takes a `ProductionEstimator` subset type, { LatentEndpointEiv, HurdleCensoredEiv }. NormalizedTruncatedLik stays outside the subset until a bead builds it.
+- The PositiveOnlyFoil kernel is compiled only under cfg(any(test, feature = ""t-layer"")). The t-layer feature of fforest-growth is enabled only through fforest-verify's t-layer feature, which is off by default. So the §14.8 RECOVER-01 command, an #[ignore] test in fforest-growth, reaches the kernel, and no release closure contains it.
+- A card decoder accepts a GrowthFitContract only if its estimator converts to ProductionEstimator and includes_nonpositive = true. Any other contract is a malformed card (218), so no new code is needed."	INV-GROW-18 forbids production foil fits (plan:3370-3374), and §14.8 runs the foil in the fforest-growth gate test (plan:3557-3561). A type-level split cannot be bypassed at run time. The release-closure checks already exclude t-layer (§31.5, plan:10372).				BD-167: ProductionEstimator, cfg-gated foil kernel, card decoder rule; BD-168: probe 1 runs the foil under cfg(test); BD-169: production subset only
+B3D-WP-05a-48	plan+beads	"Lane option (a), as follows:
+- BD-167 builds a K1 `FitReceipt` in fforest-growth::fit with these fields: GrowthFitContract, DataLineage, FormSpecHash, stem, pair and county counts, the CV NLL path digest, the parameter vector digest, the CR1 covariance digest, an optional recovery-report digest, DeterminismClass and converged.
+- The receipt is P-8 encoded and hashed with derive_key(""FMT-FITREC-1""), a new format id.
+- fit returns the receipt in memory with the card. The caller persists it in CAS: BD-186's fit verb at M1, the gate test at M0.
+- A fitted card cites its receipt by digest, and the receipt is the card's calibration record.
+Edits: the §14.4 type after GrowthFitContract, and the FMT-FITREC-1 row in the P3A register."	"fit ""emits cards with calibration records"" and BD-169 needs a ""Card with calibration record and fit receipt"" (plan:2756-2757, plan bead row BD-169), but §14.4 types neither. CalibrationCertificate is K4 fforest-verify, which K1 may not import (§31.5). A persisted record needs a format id, because gate records and cards cite it (App. H.2)."	P3A.md	    pub estimator: GrowthEstimatorKind, pub includes_nonpositive: bool, pub height_change_rule: HeightChangeRule }	"    pub estimator: GrowthEstimatorKind, pub includes_nonpositive: bool, pub height_change_rule: HeightChangeRule }
+pub struct FitReceipt { pub contract: GrowthFitContract, pub lineage: DataLineage, pub form: FormSpecHash,
+    pub stems: u32, pub pairs: u32, pub counties: u32, pub cv_nll_path: Digest32, pub params: Digest32,
+    pub cr1_cov: Digest32, pub recovery: Option<Digest32>, pub determinism: DeterminismClass, pub converged: bool }
+    // FMT-FITREC-1 (BD-167): P-8, derive_key(""FMT-FITREC-1""); returned with the card, persisted by the caller"	BD-167: builds FitReceipt and FMT-FITREC-1 (title patch); BD-168: cites the receipt digest in its record; BD-169: card cites its receipt; BD-186: persists receipts in CAS
+B3D-WP-05a-49	plan+beads	"Lane option (c), adopting (a)'s rule as one shared rule in §12.4 for every gate DGP that names a SeedRoot domain string or a numeric seed:
+- The seed root's `seed` and `tile` are the first 12 bytes of BLAKE3 derive_key(""FFOREST-SEEDROOT-1"") over the domain's UTF-8 bytes. `kernel` comes from the DGP kernel's KernelRow.
+- A probe or case appends ""/<name>"", as in ""GATE-GROW-RECOVER-01/v1/fs04-zero"". A numeric seed s becomes the domain ""<gate id>/<s>"".
+- Replicate keys follow INV-CX-2 (B3D-WP-02a-19).
+- In replicate n, a named stream draws through the §12.4 identity key with RealizationSpaceId = the 32 derived bytes, r = n, family ""dgp"", member = the stream name, an empty entity and no link. Draw i is the stream's i-th value in roster order.
+- A uniform is built from the draw's first two words; a normal is Φ⁻¹(u) through lift::det.
+- BD-041 builds the derivation and pins the derived bytes for ""GATE-GROW-RECOVER-01/v1"". BD-168 takes covariates from replicate 0 of stream ""covariates"", and noise from streams ""u_c"", ""eta"", ""e0"", ""e1"", ""mort_c"" and ""mort"".
+- BD-174 (SKILL-01, seed 20261128), BD-183 (REG-SEARCH-01, seed 20261128) and BD-385 (WP-11 RISK-ABS-01) use the same rule."	"RECOVER-01 and RISK-ABS-01 both use ""Philox SeedRoot domain"" strings (plan:3546, P3C §21.9), and SKILL-01 and REG-SEARCH-01 use a numeric seed. None of these is defined in bytes. B3D-WP-01a-16 and B3D-WP-02a-19 fix the identity-tuple and replicate keys but not the root, so one rule beside them serves every gate."	P2.md	collisions negligible below 2³² streams.	"collisions negligible below 2³² streams. A gate DGP's `SeedRoot` domain string D (§14.8, §21.9) names the
+seed root whose `seed` and `tile` are the first 12 bytes of BLAKE3 derive_key(""FFOREST-SEEDROOT-1"") over
+D's UTF-8 bytes, with `kernel` from the DGP kernel's KernelRow; a probe or case appends ""/<name>"" to D, and a
+numeric seed s is D = ""<gate id>/<s>"". Replicate keys follow INV-CX-2. A named stream (such as `covariates`)
+in replicate n draws through the identity key above with `RealizationSpaceId` = the 32 derived bytes, r = n,
+family ""dgp"", member = the stream name, empty entity and no link; draw i is its i-th value in roster order,
+with uniform u = (⌊(w₁·2³² + w₀)/2¹¹⌋ + 0.5)/2⁵³ from its first two words and a normal Φ⁻¹(u) through
+`lift::det`. BD-041 pins the derived bytes for ""GATE-GROW-RECOVER-01/v1""."	BD-041 (WP-01): domain-string seed root and golden (done_when patch); BD-168, BD-174, BD-183: use the rule; BD-385 (WP-11): uses the rule (check against WP-11)
+B3D-WP-05a-50	bead-only	"Lane option (a), as follows:
+- All covariates are previous-visit values.
+- RELHT = HT over the mean height of the 40 largest-DBH trees per acre on the condition.
+- PBAL = condition_ba of trees with larger DBH. BA = condition_ba.
+- SI = si_ft at SICOND's base age.
+- Slope is a fraction (slope_pct/100) and aspect is in radians. The aspect terms are 0 when slope is 0 or Unknown.
+- Eco unit is one term made of ECOSUBCD subsection dummies (B3D-WP-05a-53). The reference level is the most frequent training level. Levels with fewer than 30 training stems are pooled into the reference, and Unknown is its own level.
+- DDS is inside-bark through BD-154's bark equations (B3D-WP-05a-58). water_mm_y is in mm/yr (B3D-WP-05a-40).
+- Selection runs on stems whose candidate terms are all Known, under the rules above, so that every path model scores the same stems. Excluded stems are counted in the FitReceipt."	"""M-FIA starts from FVS-SN covariates"" and ""fixed bark equations"" point to the FVS-SN definitions and to inside-bark DDS (plan:2785-2793, plan:2784). A rare-level pooling rule keeps the county folds well posed. A common stem set keeps the CV comparisons paired."				BD-169: term definitions, coding and the common stem set; BD-154: bark ratios used by the fit
+B3D-WP-05a-51	bead-only	"Lane option (a), with an unkeyed hash for the folds:
+- Folds: counties are sorted by derive_key(""FFOREST-MFIA-FOLD-1"") over the Fips bytes and assigned to folds in rotation (i mod 5). Fips is public, so no ingest key is needed.
+- NLL is per stem, averaged over held-out stems.
+- SE = the SD of per-county mean NLL differences from the minimum model, divided by √C.
+- The path starts from the intercept and runs until every candidate term is in. The one-SE rule then chooses the model.
+- Wykoff is fitted by nonlinear least squares on ln(h − 4.5) with equal weights."	A hash gives a fixed, balanced and replayable assignment without a seed. Paired per-county differences match the county-cluster SE in the rule (plan:2785-2787). A full path makes the one-SE choice well defined. Main has no ingest key, so a keyed hash could not run in fit.				BD-169: fold rule, NLL unit, SE, full forward path, Wykoff criterion
+B3D-WP-05a-52	bead-only	"Lane option (a), as follows:
+- FormSpecHash = derive_key(""FormSpecHash"") over the P-8 form spec: sub-model, link, offset, selected terms in order, and coding.
+- PopEvalHash = derive_key(""FMT-FIAPAIR-1"") over the 32 snapshot_sha256 bytes (B3D-WP-05a-42).
+- evalids_hash covers the sorted (StateCode, EvalType, EVALID) triples.
+- ModelCandidateId = derive_key(""ModelCandidateId"") over (FormSpecHash, FitReceipt digest, inflation digest), using the FMT-FITREC-1 receipt (B3D-WP-05a-48). BD-169 uses the inflation digest of the P-8 value None, and BD-172 re-forms the id once k_m is frozen.
+- ""Blocks shared lineage"" means the id covers the training lineage-set digest, and registering a candidate whose lineage set meets the frozen manifest refuses FFOREST-REF-717 (B3D-WP-05a-41)."	Every hash needs stated bytes and a context to replay. The inflation step is BD-172's, so BD-169 needs a defined placeholder. Tying the id to lineage makes holdout leakage visible at registration.				BD-169: FormSpecHash, PopEvalHash, evalids_hash, ModelCandidateId with None inflation; BD-172: re-forms the id with k_m
+B3D-WP-05a-53	bead-only	"WP-05 side only:
+- FiaPairRow.eco_unit holds the ECOMAP07 MAP_UNIT_SYMBOL from PLOT.ECOSUBCD, as its §14.4 comment says.
+- M-FIA codes subsections directly (B3D-WP-05a-50).
+- M-FVS-SN gets its 11-unit DGCONS key from the OPEN-LB-6 crosswalk when it reads a pair. A missing row is Unknown(NoCrosswalkRow), and M-FVS-SN refuses 700 there (BD-179 item 2), counted under B3D-WP-05b-21.
+- The type name is WP-04's and WP-03's to settle, so this row makes no plan edit:
+  - This lane prefers option (a): EcoUnitCode stays the ECOMAP07 symbol, and §13.4's checked FVS-SN key gets its own name.
+  - If B3D-WP-04-03 instead makes EcoUnitCode the FVS-SN key, the FiaPairRow field takes the raw-symbol type that WP-04 names.
+  - Listed under check against WP-04 (B3D-WP-04-02, -03) and WP-03 (§33.4, BD-090).
+Scope is bead-only, because only WP-05 beads read the field's content. The EcoUnitCode contradiction itself is resolved by WP-04's B3D-WP-04-03."	§13.4 (plan:2437) and §33.4 (plan:11030) define EcoUnitCode differently, and the §14.4 field comment says ECOSUBCD (ECOMAP07) (plan:3170-3172). B3D-WP-04-03 recommends the opposite reading and is undecided, with no WP-04 draft. The WP-05 beads need only the field's content, which the §14.4 comment already fixes.				BD-166: writes the ECOMAP07 symbol; BD-169: subsection coding; BD-846: crosswalks to the FVS-SN key for M-FVS-SN (Unknown → 700, counted)
+B3D-WP-05a-54	bead-only	"Lane option (a), with (c)'s receipt, as follows:
+- An EVALID's publication date is the RecordTime of the first mirrored snapshot that contains it. If no earlier snapshot exists, the date falls back to END_INVYR year-end plus 14.4 months (§10.4's upper lag).
+- T_cut is the calendar year of train_as_of.
+- max_invyr is the maximum END_INVYR over the four states in the pinned snapshot.
+- BD-166 records the dates it used, with their source (snapshot or fallback), in its fact receipt (B3D-WP-05b-11 format)."	Only mirrored evidence shows what was public when. The fallback is conservative. T_cut equal to the training year keeps holdout measurements after the training cut (plan:3587-3592).				BD-166: publication dates and receipt; BD-169: training cut by those dates; BD-173: T_cut and max_invyr; BD-158: binds them
+B3D-WP-05a-55	bead-only	"Lane option (a), as follows:
+- site_index, BA and DBH use the 1st–99th training percentiles, so dbh_in_max is the 99th percentile.
+- age_y comes from FiaPairCond.stdage_y (COND STDAGE, B3D-WP-05b-02) where it is recorded; otherwise it is Unknown.
+- sdi_max comes from BD-179's fact (1).
+- The release bins are the observed (pre − post BA, PBAL) cells of training pairs with trtcd 10.
+- The RegimeClassSet marks every untreated class as ""FIA observed mixture""."	Percentile boxes do not stretch for single outliers, and G-VBOX refuses outside them (700). The release bins follow ReleaseSupport's definition. The FACT that FIA fits are conditional on the observed management mixture must be visible on the card.				BD-169: GrowthValidity box from the training cut
+B3D-WP-05a-56	bead-only	"Lane: option (a) for IndependentCensoring and (b) for the other two estimands.
+Under IndependentCensoring, with S(t) = exp(−exp(xβ)·t):
+- a death with IntervalDetected contributes S(lo) − S(hi);
+- a TimedRemoval contributes S(removal_y);
+- an UntimedRemoval contributes S at the interval midpoint;
+- an Uncensored survivor contributes S(at_risk_y);
+- MissingStatus is excluded and counted.
+At M0–M1 the production fit accepts only IndependentCensoring, by the same subset-type rule as B3D-WP-05a-47. CompetingRiskHarvest and SensitivityBand stay unconstructible until a bead specifies their estimators, so no code is needed."	The IndependentCensoring contributions follow directly from the cloglog/exponential form and make the FS-05 tests concrete (plan:2776-2784). The other two estimands need statistical design that the plan does not give.				BD-167: censoring contributions and production mortality subset; BD-169: IndependentCensoring only
+B3D-WP-05a-57	bead-only	"Lane option (a), as follows:
+- M-FIA trains on HOLDOUT-01's population: conditions with STDORGCD = 1 and FORTYPCD = 161 at the previous visit.
+- Stems of every species on those conditions count in BA, PBAL and RELHT.
+- Growth, mortality and ingrowth are fitted on loblolly (SPCD 131) stems only.
+- BD-173 applies the same previous-visit filter to the holdout panel."	This matches the gate that evaluates M-FIA (plan:3587-3589). Option (b) would change the pinned 12-term list. A previous-visit filter keeps in the mortality roster the stems that are cut or die during the interval.				BD-169: training population and fitted species; BD-173: same filter on the holdout panel
+B3D-WP-05a-58	plan+beads	"Lane option (a), as follows:
+- M-FIA is fitted under its own stepping law, ADR-GROW-07: DIB = D_0*·bark ratio, DG_5 = √(DIB² + DDS_5*) − DIB, and D_1* = D_0* + τ·DG_5/bark ratio with τ = remper_y/5, through BD-154's fixed bark ratios.
+- BD-167's endpoint machinery takes the endpoint law as a parameter.
+- RECOVER-01 keeps its DGP law for the gate only.
+Edit: one §14.1 sentence."	"A member must reproduce its fitted endpoints when stepped. ADR-GROW-07 is the declared stepping law (plan:2908-2921), and ""fixed bark equations"" (plan:2784) already points to inside-bark DDS. RECOVER-01 still tests the estimator on its own aligned law (plan:3549-3552)."	P3A.md	Require positive `REMPER`, fixed bark equations, county-cluster SE and 5 county folds.	"Require positive `REMPER`, fixed bark equations, county-cluster SE and 5 county folds. A real-data
+    member's latent endpoint law is its own stepping law (M-FIA: ADR-GROW-07's inside-bark τ·DG_5, τ = `remper_y`/5,
+    through the fixed bark ratios), so it reproduces its fitted endpoints; RECOVER-01's DGP keeps its own law."	BD-167: pluggable endpoint law; BD-169: fits under ADR-GROW-07 with τ = remper_y/5; BD-154: bark ratios
+B3D-WP-05a-60	bead-only	"The lane's (a). In each `[[measurement]]` row of registries/measurements.toml:
+- `id` is a string.
+- `design` is the variant name. A Cruise row adds exactly one of `prism_baf` or `plot_ac` (float), plus `points` (int).
+- operator_params are `[[measurement.param]]` tables {key, value (decimal string → ExactQty mantissa and scale), unit (MeasUnit spelling)}, sorted by key and unique.
+- Cost is `cost_mantissa` (decimal integer string), `cost_unit` and `cost_unit_version` (FaUnitRef), and `cost_basis` (64-hex MoneyBasisId).
+- `lead_days`, `confounds_with` (sorted row ids) and the optional `separating_measurement` follow.
+- Rows are sorted by id bytes. Unknown keys or unsorted rows refuse 218, naming the line.
+Evidence bodies:
+- The tally is a P-8 JSON array of points in cruise order. Each point is an array of trees sorted by (species, dbh_in, ht_ft): {species: SPCD, dbh_in: decimal string, ht_ft?: decimal string, age_at_dbh_y?: int, for site trees}.
+- The stem file is a P-8 JSON array of {stem: int, species, dbh_in, length_ft, logs: [{length_ft, small_end_in}]}.
+- TallyRef and the HarvesterStems ContentHash are plain BLAKE3 of the canonical bytes (B3D-WP-02b-14's blob rule)."	The §30.6 subset allows dotted arrays-of-tables but no inline tables (plan:10037), and the row digest depends on exact bytes (plan:3264-3266, 3120-3123).				BD-161: row spelling, tally and stem-file schemas, digests
+B3D-WP-05a-61	plan+beads	"BD-161 ships six M0 rows: cruise-prism, cruise-plot (keys nb_shape, dbh_sd_in, ht_log_sd), scale-ticket (tons_sd), harvester-stems (dbh_sd_in, length_sd_ft, vol_log_sd), treemap-prior and treatment-record (no keys).
+- The last two need Design variants. Design gains TreeMapPrior and TreatmentRecord (edit below). Those rows carry cost 0 and lead_days 0, and VOI never offers them.
+- Values are Assumed (Sim-only). nb_shape = 4 (the §14.4 KAT) and dbh_sd_in = 0.15 (§14.8's σ_meas) come from the plan. The growth maintainer files the other values, costs and lead days before BD-162's run. A missing value gives 714 to VOI and assimilation (B3D-WP-05a-67).
+- NB counts are classed by true DBH, with a tallied DBH drawn per counted tree.
+- Every simulated tallied tree carries a height, with median-unbiased error ht·exp(N(0, ht_log_sd²)). log_lik drops the height term when a tally omits a height.
+- The stem likelihood is per lot: ln(cruise/stem volume) = β_c + ε′, with ε′ ~ N(0, vol_log_sd²). Per-stem DBH and length errors N(0, dbh_sd_in²) and N(0, length_sd_ft²) update taper and defect.
+- GATE-GROW-VOI-01's `scale-check` stays a separate VOI fixture row."	BD-161 needs one digest-checked operator per evidence type, TreeMap and treatment record included (plan bead row BD-161), but Design has no variant for them (plan:3033). The plan pins only the KAT and σ_meas (plan:3275-3283, plan bead row BD-167; A/numbers.py).	P3A.md	pub enum Design { Cruise { prism_baf: Option<f32>, plot_ac: Option<f32>, points: u16 }, Lidar, Scale, Stems }	"pub enum Design { Cruise { prism_baf: Option<f32>, plot_ac: Option<f32>, points: u16 }, Lidar, Scale, Stems,
+    TreeMapPrior, TreatmentRecord } // these two are never purchased: cost 0, VOI never offers them"	BD-161: six rows, Design variants, likelihood rules; BD-162: SBC-01 uses these rows after the owner fills them
+B3D-WP-05a-62	bead-only	"The lane's (a).
+- ObsLawSpec.id = derive_key(""FMT-MEAS-1"") over the P-8 JSON v1 of the full MeasurementRow.
+- params = derive_key(""FMT-MEAS-1"") over the P-8 array of that row's operator_params. An object and an array never share bytes.
+- stress is the exact §27.4 ObservationStress spelling, or None for an unstressed row.
+- An unresolvable or mismatching digest, or an unknown stress string, refuses 218 DigestMismatch (exit 8) naming the row."	"""digest-checked"" and the §27.4 law pair need a defined preimage (plan:3120, 8176-8184). K1 cannot import the K4 enum, so the spelling is the vocabulary (plan:8004-8006)."				BD-161: ObsLawSpec preimages and 218; BD-162: matched and mismatched specs by these digests
+B3D-WP-05a-63	bead-only	"Each mode is a separately frozen FMT-MEAS-1 stress row whose ObsLawSpec.stress names it. Its operator_params extend the base row's:
+- AdditiveBias `bias_add`, in the measured quantity's unit, added to every observation.
+- MissingNotAtRandom `visit_logit_intercept`, `visit_logit_slope`: P(visit) = logistic(a + b·true point BA). Unvisited points are missing, never zero.
+- ClusteredObserver `observer_sd`, `crews`: stands are assigned to crews by a keyed uniform, and each crew adds an N(0, observer_sd²) relative DBH bias shared across its stands.
+- HeavyTail `t_nu`: the DBH error is Student-t at scale σ_d.
+- Censoring `dbh_min_in` (trees below it are not tallied) and `tons_cap` (tickets are top-coded).
+- TreatmentDependent `bias_treated_add`, in the measured quantity's unit, on treated-arm observations only. KA-OBS-LAW is bias_treated_add = +1.
+- WrongSpatialSupport `support_factor` k: an observation averages a footprint k times the declared plot.
+Values are fixture rows flagged Sim-only."	ADR-GROW-05 and §27.6 require these modes as frozen laws (plan:8180-8184). KA-OBS-LAW's (0, +1) on zero outcomes needs additive, not relative, bias (plan:8185-8188).				BD-161: stress laws and rows; BD-162: mismatch fixtures use them
+B3D-WP-05a-64	bead-only	"R_s = 1: each r regenerates the list from the tally.
+- Expansion is F/(b·points) for a prism and 1/(a·points) for a plot.
+- Latent DBH = (tallied − σ_d·z)/(1 + β_d(r)). z is drawn on (SpecHash, r, ""growth.assimilate"", ""latent-dbh"", stand) in point and tree order, and a non-positive result is redrawn at the next counter.
+- Untallied heights come from BD-152's allometry card.
+- The 64 shared world draws are never reweighted. Reported ESS = 64.
+R_s = 8:
+- Weights are normalized over the 8 v within each r, and ESS = 1/Σw² per r.
+- When ESS < 4, systematic resampling uses one uniform u from (…, ""resample"", stand), at points (u + i)/8.
+- Jitter is multiplicative lognormal on dbh_in and ht_ft with the operator's own σ (σ_d/dbh, ht_log_sd), drawn on (…, ""jitter"", stand).
+SpecHash already covers the cut. BD-162's SBC-01 measures whether R_s = 1 regeneration is calibrated."	r1_regenerates_from_tally and r8_reweight_resample need a defined law (plan:3266-3268, 3105-3110). Drawing the latent DBH carries σ_d into the posterior that SBC-01 tests (plan:3570-3574). R_s/2 = 4 (A/numbers.py).				BD-161: regeneration, weighting, resampling and jitter laws; BD-162: SBC-01 runs on them
+B3D-WP-05a-65	bead-only	"The lane's (a) on the WP-05 side. The TreeMap prior uses TreeMap 2023's imputed plot tree lists through TM_ID.
+BD-161's operator reads a decoded `TreeMapStandPrior`:
+- stand and vintage;
+- mix: sorted (tm_id u32, area_cm2 u32);
+- lists: per tm_id, (SpeciesCode, 1-in class, tpa f32).
+The caller passes it, and Evidence::TreeMapPrior.cells checks its digest (218).
+- FIA linkage stays at county support or coarser, and no PLT_CN reaches K1.
+- The prior over initial lists is the area-weighted mixture. Each r (each v at R_s = 8) draws one tm_id on (SpecHash, r, ""growth.treemap"", ""tm"", stand), with DBH at the class midpoint and heights from the allometry card.
+- Cruise evidence then regenerates or reweights it (B3D-WP-05a-64). TreeMap is a prior, not a likelihood term.
+- The class is Transferred. Holes are NotObservable atoms left out of the mix. A single-pixel stand claim refuses 255.
+- At M0, BD-161 tests on a fixture aggregate. The ingest producer is WP-03's (CHECK).
+Main drafter at merge: TreeMapStandPrior crosses ingest → main (INV-SUB-1), so it is an S0 fforest-core::data_contract DTO. BD-700 builds it with its P-8 codec, like the FIA block (B3D-WP-05a-01), and BD-161 decodes it. The WP-03 ingest producer reaches it through BD-059."	TreeMap is valid only in aggregate (E255; plan:2853), and PLT_CN joins stay in ingest (plan:10917-10920). No bead carries the aggregate to K1 (plan:12678).				BD-161: TreeMap-prior operator over TreeMapStandPrior, fixture-tested; BD-700: builds TreeMapStandPrior and its P-8 codec (done_when patch)
+B3D-WP-05a-66	plan+beads	"The site-index claim comes from the BeliefSpec priors (PriorSetRef), in this order:
+- BD-152's site-index card applied to the cruise's site trees (age_at_dbh_y, B3D-WP-05a-60);
+- else a Transferred claim from the dominant-area SSURGO forprod component, compiled by ingest (CHECK WP-03);
+- else Unknown. Sim worlds declare an Assumed value per stand.
+SiteDraw gains `site_index_ft: Known<f32>`, the value drawn on (SpecHash, r, ""growth.site"", ""site_index"", stand) at the claim's base age. Unknown stays Unknown.
+AxisMember gains `reads_site_index: bool, reads_eco_unit: bool` (companion edit).
+- A member that reads an Unknown input refuses 700. Members that do not read it run.
+- M-FVS-SN reads both, and M-FIA reads site index only.
+- eco_unit_unknown_refused_or_skipped tests both paths."	"StandSite has no site index and site index refuses blending (plan:2477-2483, 3287), and ADR-GROW-11 runs ""only members that do not read it"" (plan:2963-2967). OPEN-LB-6 already has M-FVS-SN refuse 700 and M-FIA run (plan:2720-2723)."	P3A.md	pub struct SiteDraw { pub site_index: ClaimRef, pub slope_permille: u16, // from Landbase StandSite	"pub struct SiteDraw { pub site_index: ClaimRef, // BeliefSpec priors: site trees, SSURGO forprod or Unknown
+    pub site_index_ft: Known<f32>, // drawn on r at the claim's base age; Unknown if the claim is
+    pub slope_permille: u16, // from Landbase StandSite"	BD-150: SiteDraw.site_index_ft; BD-151: reads_* flags on AxisMember; BD-152: site-index card on site trees; BD-160: draws site_index_ft; BD-161: flags drive eco_unit_unknown_refused_or_skipped
+B3D-WP-05a-67	plan+beads	"The lane's (a). Assimilation reuses FFOREST-REF-714 (exit 3; same fix) for Evidence whose type has no registered operator or no FMT-MEAS-1 row. At M0 these are LidarAba, FiaPair, OwnerPsp and Disturbance.
+- The 714 bullet gains that sentence (edit below).
+- BD-161's done_when gains the test `assimilate_unregistered_evidence_refused`."	"714's fix, ""choose a registered measurement, or register its error model and cost"", is the same (plan:3425-3427). 142 is a regime-trigger code (plan:4005-4006)."	P3A.md	  or register its error model and cost (requires_input: growth maintainer).	"  or register its error model and cost (requires_input: growth maintainer). Assimilation raises it for `Evidence`
+  whose type has no registered operator or no FMT-MEAS-1 row."	BD-161: done_when adds the 714 assimilation test
+B3D-WP-05a-68	bead-only	"Add the edge BD-161 → BD-171.
+- BD-171 then sits under BD-162 → BD-330 and is M0 by ancestry (checked: no cycle). Its own ancestors, BD-152 and BD-119 (br edge), are M0.
+- The lead relabels BD-171's br milestone label from m1 to m0.
+- BD-161's treatment-record operator applies cards through BD-171, and refuses 143 when no card applies. BD-162's zero-effect treatment uses a BD-171 card.
+- BET-REG-1 and OPEN-GROW-1 close at M0 inside BD-171.
+- BD-163 and BD-181 (M1) keep their edges to BD-171."	BET-REG-1 is due at the end of M0 (plan:4067), OPEN-GROW-1 is M0 (plan:3741), and BD-330 closes every open M0 item (plan:12921). BD-161 and BD-162 are M0 and need card application (plan:3273-3274, plan:3570-3574). Milestones come from ancestry of the §40.1 closers, so the edge is the relabel. check_ancestry.py over the patched beads adds no candidate.				BD-161 depends+ BD-171 (applies cards through it); BD-171: now M0 (br label m1 → m0); BD-162: zero-effect treatment uses a BD-171 card
+B3D-WP-05a-69	bead-only	"At M0 the scale-ticket operator predicts a ticket from the model's own removal. Growth imports nothing from WP-06.
+- Volume = the harvest step's StepWitness.removals[ticket.product], merchantable ft³/ac under BD-155's NVEL R8 or clean-room R8 profile (B3D-WP-05a-83), × the stand's Landbase acres.
+- Tons ~ N(volume × green density × (1 + β_mc), σ_t²). Green density comes from the §8 MC/SG card and σ_t from the ticket's FMT-MEAS-1 row.
+- A ScaleTicket Evidence event measures exactly one stand: the stand whose EvidenceLog it is filed in. Evidence::ScaleTicket gains no stand field.
+- A lot that mixes stands is never stand evidence. From M1 the WP-06 custody caller (LotLineage.tickets, BD-194) files a ticket under a stand only when the lot's lineage traces to that one stand. Mixed lots stay per-lot reconciliation input to BD-176, which takes the lot's stand list from the caller.
+- The plan's 'bucked logs' are the removals ProductVec at M0. If WP-06 later supplies bucked per-product volumes, the caller passes them in the same ft³/ac unit."	The ticket carries only its ref, product, tons and moisture basis (plan:3115-3116), and an operator scores one StandView (plan:3126), so its stand is the event's stand. BD-161 is M0 while BD-192 and BD-194 are M1 (plan:12753, 12755), and BD-176 → BD-229 would close a cycle (reach.py).				BD-161: M0 scale-ticket operator on StepWitness removals × Landbase acres, one stand per ticket event; BD-176: per-lot reconciliation takes the lot's stand list from the caller, no WP-06 import or edge
+B3D-WP-05a-70	bead-only	"The GATE-GROW-SBC-01 fixture, frozen as P-8 JSON before the run with its digest in the record:
+- Population: planted loblolly inside the M-FVS-SN GrowthValidity box, age U[5,25] y, TPA U[300,700] and SI U[55,85] ft (RECOVER-01's SI range). A draw outside the box is redrawn from the same stream. One declared prior generates both the truth and the analyst's prior particles.
+- Each of the 1,000 stands is an independent prior draw, with its own member selection, parameters and ObsBiasDraw (β_d, β_mc).
+- Observation: one cruise per stand, BAF-10 prism, 10 points.
+- The 10 quantities: TPA, BA ft²/ac, QMD in, top height ft, merchantable ft³/ac, green tons/ac, SDI, TPA ≥ 6 in DBH, β_d and β_mc. The design has no separating measurement for β_d and β_mc, so their posterior must stay at the prior. Their rank test checks that assimilation does not move them.
+- Seed: SeedRoot domain 'GATE-GROW-SBC-01/v1' under B3D-WP-05a-49. Each mismatch fixture appends '/<fixture>'."	SBC-01 needs these frozen before the run (plan:3570-3575, 12712). The ranges and seed pattern follow RECOVER-01 (plan:3542-3547). Truth and prior from one generator is what makes the ranks uniform.				BD-162: SBC-01 population, design, 10 quantities and seed domain frozen in the fixture
+B3D-WP-05a-71	bead-only	"- Each SBC stand runs a single-stand study: BeliefSpec w_world 64 and r_stand 8, which gives 512 weighted particles after assimilation.
+- The 64 posterior draws are a systematic resample of the 512 particles by joint weight. The one offset u ~ U[0,1) comes from the stand's keyed Philox stream '/sbc-resample'.
+- Rank of the truth t among the draws d: #{d < t} + ⌊v·(#{d = t} + 1)⌋, with v ~ U[0,1) from '/sbc-tie'.
+- Ranks run 0..64 (65 values). Bin = ⌊rank/5⌋, so there are 13 bins.
+- The χ²₁₂ critical value at α = 0.01/10 is 32.909. The expected count per bin is 1,000/13 = 76.92."	ADR-GROW-03 runs R_s = 8 in single-stand studies (plan:2870-2872, 3267), and TPA classes need a tie rule. B/sbc.py recomputes the critical value. It shows randomized ties stay uniform (χ² 7.4) while strict-less ranks reject.				BD-162: single-stand 64×8 study, systematic 64-draw resample, randomized tie rank, 13 bins, χ²₁₂ critical 32.909
+B3D-WP-05a-72	bead-only	"- Exposed: in each deliberate-mismatch fixture, at least one of the 10 quantities rejects at α = 0.01/10. In the treatment-dependent-measurement zero-effect fixture, the treated-minus-control effect quantity must be one that rejects. A fixture that is not exposed fails the gate.
+- 'Never appears as a treatment benefit' at M0: for the zero-effect fixture, the record files the effect estimate as a miscalibration finding. The gate harness emits no supported treatment-benefit claim, as KA-OBS-LAW requires.
+- The M1 half is a BD-163 unit test, not a second GateRun. `phantom_gain_not_certified` runs the same zero-effect fixture through RegimeContrast certification and must return certified = false."	SBC-01 is an M0 exit gate, while certification (BD-163) is M1 (plan:3570-3575, 12713). KA-OBS-LAW gives the expected challenge on the no-effect toy (plan:8183-8186). A unit test needs no new gates.toml or §40 row.				BD-162: exposure and M0 no-benefit criteria; BD-163: unit test phantom_gain_not_certified on the SBC-01 zero-effect fixture [done_when: PATCHES_WP-05.tsv]
+B3D-WP-05a-73	plan+beads	"RuleId and ElicitationRecord get these homes:
+- RuleId is an S0 fforest-core::ids String newtype. BD-030 builds it with a no-prefix registries/ids.toml row, as CardId was built under B3D-WP-01a-05.
+- ElicitationRecord lives in fforest-growth::cards (K0; it moves to fforest-cards at M2). BD-171, the FMT-ELICIT-1 owner, builds it.
+- BD-151's FormLineage::Elicited { protocol: RuleId } imports RuleId through BD-150 → BD-059.
+- BD-180 imports RuleId, as its done_when already says (""Use S0 RuleId""), and builds neither type.
+- BD-781 moves ElicitationRecord with the cards module.
+The two §15.4 definitions stay where they are, with their homes tagged (edit below)."	"RuleId's own comment calls it an ""S0 key"" (plan:3947), and BD-180's row says ""Use S0 RuleId"" (plan:12730). The block header, though, puts both types in K2 fforest-market::regime (plan:3892), which K1 families (plan:3066) and K0 cards cannot import (plan:10356-10360). App. H.1 makes BD-171 the owner of the protocol registry (plan:14116), and card types import only S0 and K0 (plan bead row BD-781)."	P3A.md	"// [[protocol]]: id, method, min_experts, quantiles; P-8 JSON hashed with derive_key(""FMT-ELICIT-1""))
+pub struct ElicitationRecord { pub protocol: RuleId, pub elicitor: Principal, pub at: ForestTime, // FMT-ELICIT-1"	"// [[protocol]]: id, method, min_experts, quantiles; P-8 JSON hashed with derive_key(""FMT-ELICIT-1""))
+// RuleId is S0 fforest-core::ids (BD-030); ElicitationRecord is K0 fforest-growth::cards (BD-171); both imported.
+pub struct ElicitationRecord { pub protocol: RuleId, pub elicitor: Principal, pub at: ForestTime, // K0 FMT-ELICIT-1"	BD-030 (WP-01): add RuleId as a String id with a no-prefix ids.toml row; BD-171: builds ElicitationRecord in fforest-growth::cards; BD-151, BD-180: import RuleId from fforest-core::ids; BD-781: moves ElicitationRecord with cards
+B3D-WP-05a-74	bead-only	"- The card lookup takes the caller's S0 WorldKind (BD-030).
+- In Sim, an Assumed card applies, and its dependent contrasts are Indeterminate (ADR-REG-04).
+- In Replay, Shadow or Real, an Assumed card or an Assertion draft is not applicable. If no Elicited, sourced or trial-calibrated card applies, the treatment refuses 143, whose fix names Human elicitation.
+- Test `assumed_card_sim_only`: the same treatment compiles in Sim and refuses 143 in Shadow."	Cards start Assumed in Sim (plan:834, 3857-3858), WorldKind is S0 (plan:982), and 143's fix already names the elicitation path (plan:4007-4008).				BD-171: world-aware card lookup and test assumed_card_sim_only; BD-181: compiles with the caller's WorldKind, 143 outside Sim for Assumed-only treatments
+B3D-WP-05a-75	bead-only	"- At M0, registries/elicitation_protocols.toml holds one [[protocol]] row: id 'fs1-response-v1', method 'individual-interval-hull', min_experts 3 (u8) and quantiles ['0.05', '0.95'] (decimal strings). That method is the whole M0 vocabulary, and any other value refuses 218 at load.
+- derive_key('FMT-ELICIT-1') hashes the P-8 JSON of a protocol row, as plan:3948 says. An ElicitationRecord hashes under derive_key('FMT-ELICIT-1/record'), the '<FMT>/<part>' form of B3D-WP-02a-02.
+- A record matches a card iff the treatment is equal and the dose matches under the B3D-WP-05a-03 rule. age_y is years since treatment, the unit of the card's path points.
+- Experts are distinct Principal::Human persons (by PersonId), at least min_experts of them. The elicitor is a Human and is not one of the experts. Any Agent principal leaves the card a quarantined Assertion (143, `agent_elicited_card_refused`).
+- ResponseCard.band = [min lo, max hi] over the experts' intervals, in the record's relative-response units. The card's evidence becomes Elicited and its form lineage Elicited { protocol }."	The format names the fields but no values (plan:3947-3951). Only humans write records (plan:9628), and App. H sets band = the hull (plan:14181). Only BD-171 reads the registry.				BD-171: M0 protocol row, FMT-ELICIT-1 and FMT-ELICIT-1/record digests, record-to-card match, distinct Human experts, band = hull
+B3D-WP-05a-76	bead-only	"BD-171 applies cards by these rules:
+- Stand type is as in B3D-WP-05b-14: the stand's §26.5 class key must be in the card's GrowthValidity.regimes, and the stand's state must be inside the box at the treatment date.
+- Dose follows the B3D-WP-05a-03 rule. It must be equal in the card's declared unit, a dose in another unit refuses 109, and None matches only None.
+- Paths (u16 years since treatment, f32 multiplier) interpolate linearly between points. The first point's value holds before it and the last point's value after it, and the multiplier is the identity 1.0 from t = duration_y on.
+- TotalEffect: for t < duration_y, the member steps each residual tree with the competition covariates (BA, PBAL) of the untreated counterfactual stand, then applies the multiplier. The endogenous release is therefore neutralized.
+- ResidualOverReference { ref_model }: the multiplier applies to ref_model's own post-treatment step, and only when the stepping member is ref_model.
+- A TotalEffect card on a member that cannot take the counterfactual covariates is not applicable. With no other card, the treatment refuses 143.
+- Foil (B/cards.py): a ×1.3 endogenous release with a ×1.3 TotalEffect card gives 1.3, never 1.69. A ×1.1 ResidualOverReference card over ref_model's ×1.3 gives 1.43."	ResponseTarget exists so that thinning release never double-counts BA/PBAL (plan:3851-3853, 3053), and the paths are keyed by years since treatment (plan:3059). The dose rule reuses B3D-WP-05a-03.				BD-171: stand-type, dose, path, TotalEffect and ResidualOverReference application rules and the thinning foil; BD-181: thinning release through ResidualOverReference as specified
+B3D-WP-05a-77	bead-only	"When several applicable cards act on one ResponseForm target:
+- JointCalibrated { combo } applies only to exactly that set of treatments. Any other set falls back to UnidentifiedBand.
+- AdditiveBand: multipliers combine as 1 + Σ(m_i − 1) and shifts as Σ s_i. The band is the Minkowski sum of the relative bands.
+- UnidentifiedBand: the band is the hull of {additive, multiplicative, each single card}, and dependent contrasts are Indeterminate.
+- Cards are never combined as a bare product.
+- A repeat of the same treatment within duration_y of an active application adds no response (saturation). A repeat after duration_y starts a new path.
+- A stand whose climate class is outside the FertilizeNP card's ClimateClassSet (water stress) has no applicable card and refuses 143.
+- KATs (B/cards.py): A ×1.2 and B ×1.1 give AdditiveBand 1.3 and UnidentifiedBand [1.1, 1.32]. JointCalibrated {A, B} ×1.25 applies only to {A, B}, and a held-out {A, B, C} uses UnidentifiedBand. Bands [1.1, 1.3] and [1.05, 1.15] give the additive band [1.15, 1.45]."	ADR-REG-04 forbids silently multiplying independent cards and cites non-multiplicative Haywood interactions (plan:3853-3856). BD-171's four test families need these rules (plan:12721).				BD-171: JointCalibrated, AdditiveBand and UnidentifiedBand arithmetic, saturation, water-stress 143 and their KATs
+B3D-WP-05a-78	bead-only	"- The fixtures are B3-designed, with exact hand-computed expected values, under crates/fforest-growth/tests/fixtures/cards/. Each fixture card carries EvidenceClass::Assumed and a SourceRef to its fixture file. None enters the production card corpus or registries/.
+- Values: the thinning foil and ResidualOverReference values of B3D-WP-05a-76, and the combination, saturation and water-stress cases of B3D-WP-05a-77.
+- Economic loss: untreated Sawlog 100 and Pulpwood 50 ft³. The treatment raises volume 10% to 165 while its WoodQualityShift lowers the sawlog share from 2/3 to 2/5 (Sawlog 66, Pulpwood 99). Under a test-only ContrastEvaluator at 3 and 1 per ft³, value falls from 350 to 297 while volume rises (B/cards.py).
+- The economic test is a fforest-growth integration test under tests/, so no price type enters the crate (INV-GROW-16)."	The done_when names the fixtures but no numbers (plan:12721), and INV-GROW-16 bars prices from growth types (plan:3365-3368). An integration-test evaluator keeps the cards module free of prices.				BD-171: Assumed-labelled B3 fixtures with exact expected values, economic-loss integration test 350 → 297
+B3D-WP-05a-79	bead-only	"- The plan already names the owner. OPEN-GROW-1 belongs to the Growth maintainer and is due at M0 with BET-REG-1.
+- By month 3 the maintainer supplies a source table with treatment, SourceRef, the mirror digest from BD-102's Week-1 manifest, validity box and held-out flag. BD-171 validates it and files it with the BET-REG-1 outcome.
+- A source counts iff it is citable and public, reports a quantitative effect with uncertainty (an interval or an SE), and states its validity box. BET-REG-1 passes with at least 3 of the 5 FS-1 treatments sourced and at least 2 USFS RDA loblolly datasets flagged held out.
+- Which RDA trials are mirrored is WP-03's to name (B3D-WP-03-13).
+- BD-171 does not compile trial tables. A DataLineage::Trial corpus is needed only when a card is upgraded to trial-calibrated against the held-out stratum. That is a §33 ingest task handed to WP-03."	OPEN-GROW-1 assigns FS-1 response sources to the Growth maintainer at M0 (plan:3741-3742), and BD-102 already mirrors '≥2 loblolly RDA trials' (plan:11279). The bet is sourcing by a named owner, not code (plan:4067-4072).				BD-171: validates and files the maintainer's source table, applies the counting rule; no trial compilation
+B3D-WP-05a-80	bead-only	"- Every growth f64 → ExactQty conversion uses HalfEven at scale 6 in the cell's unit, through ExactQty::from_f64, which returns a RoundingRecord (B3D-WP-01a-27).
+- Sites: 'growth.rollforward' covers every RollForward term, including the ft³/ac × acres product. 'growth.contrast.oob' covers RegimeContrast.out_of_box_value. ContrastFlip has its own site (B3D-WP-05b-17).
+- There is no site registry at M0 (B3D-WP-01a-27). The ids follow the registries/ids.toml RoundingSiteId grammar. Each RoundingRecord is stored with the persisted RollForward row (FMT-BELIEF-1) or with the contrast.
+- Headroom: mantissas up to 10¹⁵ at scale 6 (10⁹ ft³) sit far inside checked i128, so 111 does not fire on growth totals (B/quant.py)."	§8.4 requires one logged Rounding per conversion with no default (plan:1083-1085), and HalfEven is the posting rule (plan:1085-1086). B3D-WP-01a-27 says how the log is returned.				BD-163: out_of_box_value at growth.contrast.oob; BD-164: RollForward terms at growth.rollforward (HalfEven, scale 6) with RoundingRecords; BD-165: generator mantissas at that scale
+B3D-WP-05a-81	bead-only	"The model's flows close exactly on the model's own stocks. Bookings are compared with the model and never adjusted.
+- Each StepWitness term is quantized once at 'growth.rollforward'. The period's opening is the previous period's exact closing.
+- Model target T = Q(witness.closing) − Q(witness.opening) + Q(witness.removals) + Q(witness.reclass_out) − Q(witness.reclass_in). T is the exact net change that the model's growth and mortality must explain.
+- Spread T − Σ m_i over the model flows (accretion and background mortality) in proportion to |m_i|. Floor each at the scale, then give the leftover units by largest fractional remainder, ties by RollForward field order. This is §8.4's posting allocation.
+- This runs only after INV-GROW-2 has passed (701), so the spread is at most 10⁻⁶ of the largest term. A step that fails 701 never reaches it.
+- Booked terms are never adjusted: harvest (HarvestBooking, B3D-WP-05a-82), remeasure, and damage mortality and degrade from §21 Disturbance events. The identity sets the booked terms against the modelled ones, so a missing, unbooked or duplicated booking leaves a nonzero residual and refuses 711."	INV-GROW-2 accepts a 10⁻⁶ relative f64 residual (plan:3322-3323), while INV-GROW-13 needs exactness (plan:3359-3360). B/quant.py shows a conservation-clean step with f32 storage leaves 249 units at scale 6 after independent quantization, so a remainder of one unit per term cannot close it.				BD-164: quantize once, close model flows on the witness by proportional spread and largest remainder after 701, never adjust bookings; BD-165: 711 plants act on bookings only
+B3D-WP-05a-82	plan+beads	"BD-164 defines a K1 booking DTO in fforest-growth::inventory: HarvestBooking { cell: AgeProductCell, at: ForestTime, quantity: ExactQty, source: Digest32, supersedes: Option<Digest32> }.
+- RollForward.harvest = the sum of the cell's live bookings in the period. A booking that names supersedes replaces that booking. Bookings are never deduplicated, so a repeated booking counts twice and refuses 711.
+- At M1, callers (the gym harness, tests, BD-165) build bookings from realized harvest events, with source = the event digest.
+- At M3, BD-488 (WP-15) maps each DepletionEpoch to bookings. Footprint maps to stands, the measured product split maps to cells, source = the epoch digest, and supersedes carries over. No new edge: BD-488 reaches BD-164 through BD-189.
+- K1 never imports the K2 fforest-field DepletionEpoch.
+- Edit: the RollForward lines in §14.4."	§31.5 lets K1 import only K0 and S0 (plan:10360). DepletionEpoch is M2 fforest-field (plan:6890-6894), and its producer BD-488 already reaches BD-164 (reach.py), so the realized-cut type must be K1. The plan's '§24 DepletionEpoch' field comment is a layer error (plan:3161).	P3A.md	"pub struct RollForward { pub cell: AgeProductCell, pub period: Period, pub opening: ExactQty,
+    pub growth: ExactQty, pub mortality: ExactQty, pub harvest: ExactQty,   // §24 DepletionEpoch"	"pub struct HarvestBooking { pub cell: AgeProductCell, pub at: ForestTime, pub quantity: ExactQty, // realized cut
+    pub source: Digest32, pub supersedes: Option<Digest32> } // source: harvest event; DepletionEpoch maps in at M3
+pub struct RollForward { pub cell: AgeProductCell, pub period: Period, pub opening: ExactQty,
+    pub growth: ExactQty, pub mortality: ExactQty, pub harvest: ExactQty,   // Σ live HarvestBooking in the period"	BD-164: builds HarvestBooking and sums live bookings into RollForward.harvest; BD-165: harvest plants act on bookings; BD-488 (WP-15): maps DepletionEpoch into HarvestBooking at M3, no new edge
+B3D-WP-05a-83	bead-only	"- StepWitness ProductVec entries are merchantable volume in ft³/ac by ProductClass, under the record's product spec (BD-155 R8 profile), as FVS and NVEL report them.
+- scalar(): Cubic = Σ entries. ProductEnvelope uses Cubic. GreenTons and BiomassCarbonStock apply registered §8 conversion cards that the caller passes in, and growth types in no factor.
+- RollForward cells are extensive. Each is ft³ per stand = ft³/ac × the stand's acres, an ExactQty the caller passes from Landbase Coverage, quantized once at 'growth.rollforward' (B3D-WP-05a-80). The ExactQty unit field carries ft³.
+- Per-acre views of RollForward rows use Additivity::Intensive { weight: WeightKind::Area }, the area-weighted rule of ADR-GROW-08."	ADR-GROW-08 makes extensive quantities add exactly and gives intensive ones an area-weighted rule (plan:2930-2931), and INV-GROW-10 already maps ProductEnvelope to Cubic (plan:3346). §25 reads stand totals by volume (plan:7146), and an ExactQty carries its own unit, so no other WP's text changes.				BD-150: ProductVec is ft³/ac by ProductClass; BD-163: scalar() per PhysicalCurrency through caller-passed conversion cards; BD-164: extensive ft³-per-stand cells from caller acres, area-weighted per-acre views
+B3D-WP-05a-84	bead-only	"Both readings hold:
+- When every flow (accretion, mortality, removals, reclass_in, reclass_out) is exactly 0.0, closing must equal opening exactly, with residual 0.0 and no tolerance. All terms zero passes at residual 0.
+- Otherwise |closing − opening − net flows| ÷ the largest absolute stock or flow must be ≤ 10⁻⁶.
+- Either failure refuses 701 before commit. KAT: opening 1000, zero flows and closing 1000·(1 + 10⁻⁹) refuses 701."	This satisfies both INV-GROW-2 (plan:3322-3323) and BD-164's '(701; exact zero for all-zero flows)' (plan:12714). With no flows nothing can explain a stock change, so any drift is a kernel defect.				BD-150: StepWitness.residual_rel is exact 0 when all flows are zero; BD-164: INV-GROW-2 test with the zero-flow KAT
+B3D-WP-05a-85	bead-only	"- age_class = min(⌊age_y / 5⌋, 255), where age_y is the stand's age at the period's start. The age source is B3D-WP-05a-11.
+- All of a period's flows and its closing are booked in that cell.
+- When the class changes at a period start, that period books two rows per product. The old cell has opening = its last closing, reclass_out = that stock, closing 0 and no other flow. The new cell has opening = its own last closing (0 if new), reclass_in = the moved stock, the period's flows and its closing. The move nets to zero per stand × product.
+- No flow is split across classes."	age_class is a u8 of 5-year classes (plan:3159), and ADR-GROW-08 already carries reclassification (plan:2928-2929). One class per period keeps chaining exact with no fractional rounding allocation.				BD-164: age-class index at period start, two-row class move by reclass_out/in; BD-165: generator includes class moves
+B3D-WP-05a-86	bead-only	"BD-163 defines the K1 arm interface in fforest-growth::inventory:
+- trait ContrastArm { fn regime(&self) -> RegimeId; fn run(&self, ctl: &KernelCtl, model: &dyn GrowthModel, view: &mut StandView, draw: &WorldDraw, ov: &StepOverride, env: &[EnvPeriod]) -> Result<ArmRun, StepRefusal>; }
+- ArmRun { witnesses: Vec<StepWitness>, in_box: Vec<bool>, partial_cycle: Vec<bool>, envelope: ProductEnvelopeRef }. in_box and partial_cycle hold one entry per stand-year.
+- regime_contrast(ctl, &ContrastRequest) builds the RegimeContrast. The request holds both arms, the RealizationSetId and draws, the currency, an optional evaluator and the H_cal input (B3D-WP-05a-89).
+- Growth re-steps both arms per draw for the full run, the 14 neutralized runs and the rule-4 points. BD-885 reuses the arms for flips.
+- BD-184 implements ContrastArm for BD-181's compiled regime. It already reaches BD-163 and BD-181, so no edge is added. BD-163's tests use fixture arms."	K1 may not import K2 regime (plan:10360), and certification and flux stay in growth (plan:3146-3152, 3343-3348). BD-181 does not reach BD-163, while BD-184 reaches both (reach.py).				BD-163: ContrastArm, ArmRun, ContrastRequest and regime_contrast; BD-184: implements ContrastArm for compiled regimes; BD-885: re-steps through ContrastArm
+B3D-WP-05a-87	bead-only	"- The reference sign is the sign of the paired sum Σ_r Δ(r) over valid draws. A zero sum gives sign_mass 0 and Indeterminate.
+- sign_mass = #{valid r with Δ(r) strictly of the reference sign} ÷ W, the original roster. Excluded draws and draws with Δ(r) = 0 count against it.
+- Draws are equally weighted. A belief with per-draw weights is first resampled to an equally weighted set (systematic, keyed Philox, as in B3D-WP-05a-71), and both arms use the same resampled r.
+- Rule (1) compares the exact Ratio with 4/5. The f32 field stores that Ratio.
+- In an Evaluated currency, Δ(r) and its sign come from the evaluator (B3D-WP-05a-91)."	INV-GROW-4 reports excluded mass against the original roster (plan:3325-3326), and rule (1) exists so that a bare majority cannot pass (plan:2880, 2890).				BD-163: sign_mass rule with roster denominator, equal weights and exact 4/5 comparison
+B3D-WP-05a-88	bead-only	"- Rule (2) counts distinct MemberIds that valid draws select on the axis. A member with weight that no draw selects does not count.
+- Form lineages are distinct by enum variant only, with the payload ignored. So FvsLift{SN} and FvsLift{PN} are one lineage, and two FiaRefitForm specs are one lineage.
+- Data sources are equal iff their DataLineage values are equal, payload included. That is the 'one shared source' test of G-LINEAGE."	'One member cannot disagree with itself' (plan:2889): variants of one model share forms and calibration, so the variant-level reading is the conservative one (plan:3068, 3375-3378).				BD-163: member count over selected members, variant-level form lineage, payload-level data-source equality
+B3D-WP-05a-89	bead-only	"- h_cal_y and its evidence are inputs of the contrast request. The caller takes them from the latest passing GATE-GROW-HOLDOUT-01 record for the family's mechanism axes.
+- Until such a record exists, h_cal_y = 0, and every horizon carries NotCalibratable { HorizonBeyondRecord }.
+- Inside H_cal the flag is HindcastOnly { split }, where split is the VintageSplitId digest of that record's epoch_split.json. HOLDOUT-01 is a time-split hindcast, and NL-12 keeps the prospective flags for prospective evidence.
+- Beyond H_cal the flag is NotCalibratable { HorizonBeyondRecord }, with h_cal_y set."	G-HCAL never presents an uncalibrated horizon as calibrated (plan:3379-3380). NL-12 gives hindcast scores HindcastOnly (plan:806), and HOLDOUT-01 splits past FIA data at train_as_of (plan:3587-3592).				BD-163: H_cal from the request, NotCalibratable{HorizonBeyondRecord} at h_cal_y = 0 and beyond, HindcastOnly{split} inside; BD-186: passes the latest HOLDOUT-01 record
+B3D-WP-05a-90	bead-only	"- out_of_box_value = the sum, over draws with any out-of-box stand-year in either arm (excluded draws included), of the paired physical ΔY accrued in those stand-years. Each period's ΔY is attributed to the stand-year that produced it, and each draw weighs 1/W, as in sign_mass.
+- Currency: the contrast's PhysicalCurrency, or canonical Cubic for an Evaluated contrast. It is quantized at 'growth.contrast.oob' (B3D-WP-05a-80).
+- It renders Indeterminate and never enters qualification. Valued callers price the same stand-years through their evaluator."	G-VBOX reports exactly the value that qualification excludes (plan:3381-3382), and INV-GROW-4 already drops out-of-box draws, so counting valid draws only would always give 0 (plan:3325-3326). The field is physical (plan:3150-3151).				BD-163: out_of_box_value formula over out-of-box stand-years including excluded draws
+B3D-WP-05a-91	plan+beads	"- In an Evaluated currency, sign_mass, rule (4) and by_r use the valued per-draw difference V_b(r) − V_a(r). Flux, mechanism axes and out_of_box_value stay physical Cubic.
+- ContrastEvaluator<V> gains four methods that growth calls on opaque V values. sub(b, a) and add(x, y) return Result<V, Refusal> and keep Money's unit and basis checks. signum(v) returns i8 and digest(v) returns Digest32.
+- The §20 builder of ContrastEvaluator<Money> in fforest-market::value implements them on its own evaluator type, so growth names no price type (INV-GROW-16).
+- Edit: the trait in §14.4."	The cash comparison is the decision and is valued through ContrastEvaluator<Money> (plan:3840, 5648), so its sign must be certified in V without growth naming Money (plan:2995-3004, 3129-3131). Methods on the caller's evaluator avoid a K1 impl for an S0 type.	P3A.md	    fn eval(&self, r: RealizationIdx, witnesses: &[StepWitness], envelope: &ProductEnvelopeRef) -> V;	"    fn eval(&self, r: RealizationIdx, witnesses: &[StepWitness], envelope: &ProductEnvelopeRef) -> V;
+    fn sub(&self, b: &V, a: &V) -> Result<V, Refusal>; fn add(&self, x: &V, y: &V) -> Result<V, Refusal>;
+    fn signum(&self, v: &V) -> i8; fn digest(&self, v: &V) -> Digest32; // checked V ops: sign_mass, rule (4), by_r"	BD-163: certifies Evaluated contrasts on V through sub/add/signum/digest, flux and out_of_box_value physical; BD-184: passes the §20 evaluator through; §20 ContrastEvaluator<Money> builder (WP-06): implements the four methods
+B3D-WP-05a-92	bead-only	"- by_r = BLAKE3 derive_key('FMT-BELIEF-1/contrast-by-r') over the P-8 JSON object {valid: [[r, value], …] in ascending r, excluded: [r, …] in ascending r}. value is Δ_full(r) as a P-8 number (RFC 8785, exact round trip) for a physical contrast, or the hex digest of V_b − V_a (ContrastEvaluator.digest) for an Evaluated one.
+- RegimeContrastRef = BLAKE3 derive_key('FMT-BELIEF-1/contrast') over the P-8 JSON of the whole RegimeContrast. That covers every field, including currency with its EvaluatorId, by_r, flags, findings and flips.
+- The contexts use B3D-WP-02a-02's '<FMT>/<part>' form, and no new format id is added."	ADR-GROW-13 puts the evaluator digest in the contrast hash (plan:3001-3004). B3D-WP-02a-02 sets the sub-context form, and P-8 encodes f64 by exact round trip (plan:12572). Only WP-05 beads read these digests.				BD-163: by_r and RegimeContrastRef preimages and contexts; BD-184: RegimeComparison.contrast holds that RegimeContrastRef
+B3D-WP-05a-93	bead-only	"BD-163 emits these findings, which BD-242 consumes unchanged:
+- MortalityCapture: metric = Σ over α ∈ {BackgroundMortality, MaxDensity} of mean_r(Δ_full − Δ_{−α}), ÷ mean_r Δ_full. It is computed only when mean_r Δ_full > 0 and is quantized to a Ratio at denominator 10_000. Threshold 3/5, fires iff metric > 3/5, blocking false.
+- TreatmentResponseSensitive: metric 1/1 if any rule-4 point is zero or has the opposite sign to the centre, else 0/1. Threshold 1/1, fires iff metric = 1/1, blocking false.
+- PartialCycleSensitive: metric = the share of evaluated (draw, stand-year) cells in either arm whose step used a partial_cycle() law (ArmRun.partial_cycle). Threshold 0, fires iff metric > 0, blocking false.
+- ValidityEdge's 'member sign disagreement' means two valid draws whose Δ(r) are nonzero with opposite signs and whose AxisSelections differ on a mechanism axis.
+- FormLineageMonoculture and DataLineageMonoculture stay as §14.5 states."	All six findings must be emitted (plan:12713), but §14.5 pins only some (plan:3383-3397). The metrics use quantities the contrast already computes, and none of the unpinned detectors may block certification silently.				BD-163: MortalityCapture, TreatmentResponseSensitive and PartialCycleSensitive metrics and thresholds, ValidityEdge sign-disagreement rule
+B3D-WP-05a-94	bead-only	"- A RegimeContrast over a set with any CoherenceMode::AdversarialIncoherent draw returns certified = false and calibration Uncalibrated, with every finding and flip computed. It is not refused, so stress worlds stay runnable.
+- Test `adversarial_incoherent_never_certified`: a contrast that certifies on a coherent set returns certified = false when one draw is AdversarialIncoherent."	ADR-GROW-02 runs incoherent mixtures as tagged stress worlds that are never calibrated beliefs (plan:2862-2866), and 703 means unpaired draws, which these are not (plan:3407).				BD-163: AdversarialIncoherent sets return certified = false, test adversarial_incoherent_never_certified
+B3D-WP-05a-95	bead-only	"BD-163's 'FS-09 spatial correlation' is the test `fs09_ownership_common_mode`:
+- 2,500 synthetic stands, paired on r. Each stand's paired contrast is Δ_s(r) = μ + e_{s,r}, with e_{s,r} = 0.077·(√ρ·z_r + √(1−ρ)·z_{s,r}), the equicorrelated case of SpatialResidualSpec. Both arms also carry a world-level 5% common-mode bias c_r (SD 0.05).
+- An arm's ownership mean has stand-residual SD 0.154% at ρ = 0 and 1.728% at ρ = 0.05. The common mode is then 99.9% and 89.3% of its variance (B/fs09.py).
+- Pooled over 100 seeds × W = 64, each sample SD lies within 4 SE (3.5% relative) of its value.
+- In the paired ownership contrast, c_r cancels exactly (bitwise zero), so the contrast's SD is the stand-residual part alone."	This turns X-B2-5's FS-09 derivation (plan:2828-2831) into a property of the contrast, whose ownership totals join on r (plan:2870-2878). B/fs09.py recomputes all four values and the SE.				BD-163: test fs09_ownership_common_mode with the X-B2-5 values and a 4-SE tolerance
+B3D-WP-05a-96	bead-only	"- Drain is the realized harvest. Mortality is reported in its own column, and growth is gross accretion (RollForward.growth).
+- Each (age class, product, period) row reports the pair (growth, drain), plus an exact Ratio growth/drain only when drain > 0 (else None). No type offers a ratio across rows.
+- The normalized age-class capacity is the class's opening stock ÷ 5 y, the class width. BD-186's `inventory drain` reports drain beside it."	Keeping mortality apart preserves the liquidation signal that IW-03 targets (plan:2932-2934). A per-row ratio is not 'one ratio', and the drain verb needs the capacity defined (plan:3466).				BD-164: drain_by_age_product rows with per-row Ratio only when drain > 0; BD-186: inventory drain against opening stock ÷ 5 y
+B3D-WP-05a-97	bead-only	"- A commit is the persisting of a period's RollForward rows.
+- remeasure = the closing under the new EvidenceCut − the closing under the prior cut at the same time. It is booked once, in the period where an Evidence event changes the cut.
+- reclass_in/out cover the witness's product reclass, age-class moves (B3D-WP-05a-85) and damage degrade between products (INV-RISK-5 salvageable parts). Each is booked on both cells, so it nets to zero per stand.
+- An area change is not reclassification. A period's cells use one Landbase version. A Landbase amendment closes the stand's cells under the old version at a period start and reopens them under the new one, and §25 (BD-514) books the difference as acquisition, disposition or transfer."	This gives every RollForward term a source (plan:3160-3162) and keeps reclassification conservative within a stand. A remeasure without a source would be the residual plug that ADR-GROW-08 rejects (plan:2931-2932).				BD-164: commit, remeasure, reclassification and area-change rules
+B3D-WP-05a-98	bead-only	"- The identity is computed and checked per world. For belief worlds that means per draw r: the caller keys rows as Vec<(RealizationIdx, RollForward)>. In the gym and in real operations it means the single truth or realized world.
+- A summary across draws is a projection, never a RollForward.
+- The RollForward type is unchanged."	The identity is linear and holds exactly in each world (plan:3160-3162), while a mean of rounded per-draw values would need its own allocation. ROLL-01 checks the identity on each world (plan:3632-3634).				BD-164: per-draw rows keyed by RealizationIdx, summaries as projections; BD-165: ROLL-01 checks each world
+B3D-WP-05a-99	bead-only	"The GATE-GROW-ROLL-01 generator, frozen as P-8 JSON before the run:
+- Seed: SeedRoot domain 'GATE-GROW-ROLL-01/v1' (B3D-WP-05a-49). World i has 1-8 stands, age classes U{0..40}, all six products, and 1-4 chained periods of U{1..5} years.
+- Flow mantissas are uniform up to 10¹⁵ at scale 6. Half the worlds have product reclass, and the worlds also include age-class moves, signed remeasure, and harvest bookings with occasional supersedes.
+- P1: a realized cut of 250 ft³ from one Sawlog cell with its booking removed, giving a residual of 250.
+- P2: a damage event kills 80 ft³ in a Sawlog cell. 50 is lost as Sawlog mortality and 30 is salvageable and reclassified to Pulpwood. With the Sawlog mortality and Pulpwood reclass_in bookings removed, the residuals are 50 and 30.
+- P3: one realized-cut booking of 250 (same source digest, no supersedes) presented twice, giving a residual of 250.
+- Each plant returns 711 (3/3), and every unplanted world closes exactly (B/quant.py)."	This follows RECOVER-01's seed-domain pattern (plan:3546), and each plant matches one item of 711's fix text: harvest, mortality, reclassification (plan:3421-3422). The definitions are frozen before the run (plan:3632-3634).				BD-165: ROLL-01 generator, seed domain and the three planted failures
+B3D-WP-05b-01	plan+beads	"Lane option (a): `pub enum Score { Crps, Mae }`, with one SkillTest per (candidate, axis, Score). The four p-values of SKILL-01 therefore span two SkillTests, each holding vs_null and vs_inflated_single.
+The enum is K1 in fforest-growth, next to SkillTest. Edit: one §14.4 line."	§14.4 names Score but never defines it (plan:3156), which is a plan error. Each gate criterion is stated per score (plan:3670-3674), so one SkillTest per score keeps the paired records and verdicts separate and canonical.	P3A.md	pub struct PairedBound { pub mean_reduction: f64, pub lower_95_holm: f64 }	"pub struct PairedBound { pub mean_reduction: f64, pub lower_95_holm: f64 }
+pub enum Score { Crps, Mae } // one SkillTest per (candidate, axis, score)"	BD-172: builds Score and one SkillTest per score; BD-174, BD-175: read per-score SkillTests
+B3D-WP-05b-02	plan+beads	"Lane option (a), as follows:
+- FiaPairCond gains `stdage_y: Known<u16>` and `siteclcd: Known<u8>`. These are COND STDAGE and SITECLCD at the previous visit, Unknown(Unrecorded) when absent. BD-700 builds them and BD-166 fills them.
+- Null cells are 5-year age classes × SITECLCD × STDORGCD.
+- The null's predictive law is N(cell mean, (k·cell residual SD)²), with k bisected to 80% training coverage, as for the members.
+- An empty cell falls back to the age × site class cell pooled over origin, then to the age class alone. Fallbacks are counted.
+Edit: the FiaPairCond line."	"The null is the ""age × site class × origin mean"" (plan:3687-3688, plan bead row BD-172), but FiaPairCond carries origin only, so its cells cannot be keyed from pair data. A Dirac null would make CRPS degenerate against any spread candidate. The DTO is read by WP-17 (BD-670)."	P3A.md	    pub si_ft: Known<Qty>, pub fortypcd: u16, pub stdorgcd: u8, pub trtcd: [u8; 3], // COND CONDPROP_UNADJ, TRTCD1-3	"    pub si_ft: Known<Qty>, pub stdage_y: Known<u16>, pub siteclcd: Known<u8>, pub fortypcd: u16, pub stdorgcd: u8,
+    pub trtcd: [u8; 3], // COND CONDPROP_UNADJ, STDAGE and SITECLCD (previous visit), TRTCD1-3"	BD-700: builds the two fields; BD-166: fills them; BD-172: null cells, predictive law, fallback; BD-174, BD-175: use the null
+B3D-WP-05b-03	bead-only	"Lane option (a): BD-172 builds pure K1 CRPS and MAE in fforest-growth for Normal and Normal-mixture predictive laws, using the closed forms.
+- KATs cover both forms.
+- A parity fixture copies, as bytes, the App. D.7 KAT values that BD-273 also uses for the Dirac/discrete case. There is no Cargo edge to K4."	K1 may not import K4 fforest-verify::scores (§31.5; 524). Shared KAT bytes give one numeric reference without moving K4 code.				BD-172: K1 CRPS/MAE with KATs and the App. D.7 parity fixture
+B3D-WP-05b-04	bead-only	"Lane option (a), as follows:
+- The ""decision log"" is a docs/adr/OPEN-GROW-12.md entry, which is the plan's decision-entry home (as for BD-002 and BD-080). Its digest goes into the SKILL-01 and NULL-01 record inputs.
+- Pilot = training-cut pairs with meas_year ≤ 2014.
+- σ = the SD of relative per-county reductions, 1 − score_cand,c/score_null,c, recorded for both MAE and CRPS.
+- NULL-01 uses the relative MAE form."	"OPEN-GROW-12 is the pilot σ of county-cluster MAE/CRPS reduction (plan:3766). The relative form matches NULL-01's ""10% MAE reduction"". A digested entry is reviewable before the run."				BD-172: pilot computation and ADR entry; BD-174, BD-175: bind its digest
+B3D-WP-05b-05	bead-only	"Lane option (a), as follows:
+- The single member is the registered untreated candidate with the lowest training score: CRPS for SKILL-01, MAE for NULL-01. Ties break by ModelCandidateId.
+- The training score is out-of-fold for a fitted member (M-FIA) and over all training pairs for an unfitted one (M-FVS-SN), the same split as BD-172's k_m.
+- The member is frozen before holdout, and the choice is recorded in the record inputs."	A stated, pre-registered rule that runs before holdout keeps the comparison honest and reproducible (plan:3620-3621, plan:3671).				BD-172: selection rule; BD-174, BD-175: record the frozen choice
+B3D-WP-05b-06	bead-only	"Lane option (a):
+- Cases (b) and (c) reuse case (a)'s 38 counties × 10 pairs shape.
+- Seeds follow B3D-WP-05a-49: case (a) is ""GATE-GROW-SKILL-01/20261128"", and (b) and (c) append ""/planted-b"" and ""/planted-c"".
+- In case (b), the two biased members carry relative 5-year growth biases of +20% and −25%, with equal predictive variance.
+- In case (c), the inflated copy has k = 2 on its predictive SD.
+- Case (b) keeps 100 replicates unless OPEN-GROW-12 re-sizes them."	One fixture shape keeps the planted answers comparable and cheap. The values come from case (a) (plan:3676-3683), so each case has a clear expected verdict.				BD-174: planted cases (b) and (c) values and seeds
+B3D-WP-05b-07	bead-only	"Lane option (a), as follows:
+- T_cut = the calendar year of train_as_of (B3D-WP-05a-54).
+- epoch_split.json is P-8 JSON with {train_as_of, T_cut, evalids, manifest_digest, median_D, pilot_icc, n_eff_required}.
+- The ICC estimator is one-way ANOVA: ρ = (MSB − MSW)/(MSB + (n₀ − 1)MSW), with n₀ = (N − Σn_c²/N)/(C − 1).
+- A stratum or pooled panel short of n_eff gives Verdict::Indeterminate, never Pass.
+- The horizon is each pair's remper_y."	These are the standard choices, and they keep the gate from passing silently on an underpowered panel. Indeterminate is a §35.1 Verdict (P6 §35.1).				BD-173: T_cut, epoch_split.json fields, ICC estimator, Indeterminate rule, horizon
+B3D-WP-05b-08	bead-only	"Lane option (a): BD-177 builds a testpit world from the M1 family, ObservationLawPair and planted ObsBiasDraw.
+- Truth is committed through the fforest-sealer socket (BD-080, BD-081; BD-177 reaches both).
+- Seeds follow B3D-WP-05a-49, with the domain ""GATE-GROW-RECON-01/v1/probe<k>-case<i>""."	The §27 sealed worlds descend from BD-189 and so from BD-177, which would make a cycle. A testpit world keeps RECON-01 inside the M1 WP-05 exit while the sealer still holds truth away from the analyst.				BD-177: testpit world, sealer commit, per-case seeds
+B3D-WP-05b-09	plan+beads	"Lane option (a) for the scope clause. BD-176's test `staged_matches_joint_full_rank` checks that sequential linear-Gaussian updates over the same unit set equal the joint posterior to 1e-9 relative.
+The mill link is removed from the M1 verb. §14.4 models no mill hop, and mill reconciliation is §24.3's (BD-488, WP-15, M3). The verb therefore takes `--chain cruise,scale`, and `mill` is an unknown link value.
+Edit: the reconcile verb line in §14.7."	"""Compare the staged posterior under matching scope"" has no definition in the plan body, and the verb names a link that no M1 bead models (plan:3462; §17 refuses 166 for hop reconciliation). Correcting the verb fixes a plan error without weakening anything, because §24.3 owns the mill hop."	P3A.md	`--units <id>... --chain cruise,scale,mill` → joint bias estimates,	"`--units <id>... --chain cruise,scale` → joint bias estimates
+  (the mill hop reconciles in §24.3 at M3),"	BD-176: done_when patch (staged test); BD-186: registers the verb with cruise,scale
+B3D-WP-05b-10	bead-only	"Lane option (a), adapted:
+- BD-178 generates a synthetic workload with BD-157's convention: in-box planted-loblolly tree lists inside the M-FVS-SN box, recorded as synthetic.
+- The single-stand study uses 64 × 8 = 512 lists × 30 y. The actor rollout uses 2,500 stands × 200 records per list (X-B2-3).
+- The seed root is the domain ""GATE-GROW-COST-01b/v1"" (B3D-WP-05a-49).
+- BD-139's FS-1 Landbase is not needed at M1."	The workload is available at M1, shares the COST-01a cost model (plan:471, plan:953) and is deterministic. BD-157 builds a bucking DP, not a stand generator, so BD-178 builds the generator itself.				BD-178: synthetic 2,500 × 200 workload and seed
+B3D-WP-05b-11	bead-only	"Lane option (a), using the existing format. A FIADB fact receipt is an FMT-ORACLE-1 OracleCaptureRecord with these fields:
+- oracle = Published { source: the FIADB source id };
+- version = the query tool's version and SHA-256, as B3D-WP-03-14 (accepted) logs them for the sqlite3 CLI, or BD-113's FF-ORA pin once it exists;
+- inputs = the digest of the snapshot captures;
+- command = the query text;
+- outputs = the digest of the P-8 result rows, which include the row counts.
+The receipt is stored with its result under docs/delivery/fia_facts/.
+SDI uses TPA_UNADJ of live trees (STATUSCD = 1) in the plan's Σtpa·(d/10)^1.605 resolver.
+B3D-WP-05a-43 and -54 use the same format."	The plan gives no fact-receipt format (plan bead row BD-179). The §35.2 capture record already binds source, version, inputs, outputs and command, so no new format is needed.				BD-179: receipt as OracleCaptureRecord; SDI tree filter; BD-166: same format for its receipts
+B3D-WP-05b-12	plan+beads	"BD-181 builds `ExecutableBaseline { LawfulHold(RegimeId), MinimumComplianceAction(RegimeId) }` and `AnalyticalComparator { InfeasibleHold { regime, barred_by: Vec<RequirementId> }, CustomNonExecutable { regime, reason } }` in fforest-market::regime::slate at M1, exactly as §16.4 writes them. They serve its `lawful_outside_option_or_mandatory_action_present` and `illegal_hold_barred_from_executable_slate` tests.
+- BD-350 (WP-11, M2) imports both and does not redefine them. It reaches BD-181 through BD-189.
+- BD-351 and BD-352 import them as before.
+- BD-180 is unchanged."	§16.4's home is fforest-market::regime::{slate, rows} at M0–M1, moving to fforest-schedule at M2 (plan:4209). Building the two enums at M1 therefore matches the plan's own home. BD-350 → BD-189 → BD-181 already exists, so the reverse edge would cycle (plan:12948). The tests are BD-181's (plan bead row BD-181; ADR-REG-05 plan:3866-3870).	P3A.md	pub enum ExecutableBaseline { LawfulHold(RegimeId), MinimumComplianceAction(RegimeId) } // A13, FS-14B	"pub enum ExecutableBaseline { LawfulHold(RegimeId), MinimumComplianceAction(RegimeId) } // A13, FS-14B; BD-181 builds
+// this enum and AnalyticalComparator at M1 (regime::slate); BD-350 imports both"	BD-181: builds ExecutableBaseline and AnalyticalComparator in regime::slate; BD-350 (WP-11): imports both, does not redefine; BD-351, BD-352 (WP-11): unchanged imports
+B3D-WP-05b-13	bead-only	"- Until BD-382's FMT-REQSET-1 registry exists at M2, the only known editions are BD-180's synthetic Sim editions. They sit in a frozen P-8 JSON table in fforest-market::regime (RuleEditionId, rule-text digest, EvidenceClass Assumed) that is digest-checked on load.
+- In Sim, a RegimeSpec may cite a synthetic edition, and its legality outputs are Assumed. Any other id refuses 146. Outside Sim a synthetic id also refuses 146, so Replay and Shadow regimes need a registered edition, which exists only from M2.
+- GATE-REG-LEGAL-01's 60 specs cite synthetic editions whose rule-text digests are their hand-authored rule texts.
+- KILL-REG-LEGAL's frozen reviewed library is docs/delivery/gates/GATE-REG-LEGAL-01/library/: the reviewed RegimeSpecs as P-8 JSON plus a SHA-256 manifest filed with the gate record. A killed family runs only specs whose digest is in that manifest."	146's own fix names a declared synthetic edition in Sim (plan:4013-4014). FMT-REQSET-1 is M2 (plan:6692-6694), and gate files live under docs/delivery/gates/ (plan:3599).				BD-180: synthetic Sim edition table, 146 for any other id and for synthetic ids outside Sim; BD-182: specs cite synthetic editions, reviewed library and manifest under the gate directory
+B3D-WP-05b-14	bead-only	"- A stand type is the §26.5 StandClassRule.class_key string (forest × site × age × condition), compared by exact string equality. In Sim, before a §26 plan exists, the caller supplies each stand's key.
+- A card covers a stand type t iff t is in its GrowthValidity.regimes RegimeClassSet. It applies to a stand iff the stand also lies inside the box intervals at the treatment date.
+- 143 fires when no card for the treatment covers both, which is the 'stand type or box' of its text.
+- `regime treatments --stand-type <t>` lists the cards whose regimes contain t. `--class <c>` takes the same key, and CONTRAST-01's 100 stand types are 100 class keys (B3D-WP-05b-19)."	§26.5's class key is the plan's only defined stand class (plan:7593, 7703), and StandClassRule maps it to a regime, which is what RegimeClassSet names (plan:3046, 3050). All readers of the term are WP-05 beads (plan:3852, 4007, 4032, 3649).				BD-171: card coverage by class key in GrowthValidity.regimes plus the box; BD-181: 143 on no covering card; BD-182: 143 family uses it; BD-186: --stand-type and --class take a class key; BD-187: stand types are class keys
+B3D-WP-05b-15	plan+beads	"- `forest regime search` is added to §29.7's async_job list. It takes --wait <s> (default 30 non-TTY) and --async, and past the wait it exits 0 with job.accepted.
+- Its FMT-VERBS-1 row has latency_class async_job (B3D-WP-05b-18).
+- Edit: the §29.7 Jobs bullet, rewrapped."	§15.7 already gives the verb '§29 async job flags' (plan:4026-4027), but §29.7's list omits it (plan:9698-9700). About 119 core-s per stand is 3.97 times the 30 s default wait (B/async.py).	P4.md	"  `forest inventory voi`, `schedule propose`, `decision voi`, `mill kiln run`, `risk eventset build`,
+  `risk generator fit` and `carbon render` take `--wait <s>` (default 30 non-TTY) and `--async`. Past wait they
+  exit 0 with `job.accepted`, `JobView` and `job status` next action."	"  `forest inventory voi`, `forest regime search`, `schedule propose`, `decision voi`, `mill kiln run`,
+  `risk eventset build`, `risk generator fit` and `carbon render` take `--wait <s>` (default 30 non-TTY) and
+  `--async`. Past wait they exit 0 with `job.accepted`, `JobView` and `job status` next action."	BD-186: regime search row is async_job with --wait/--async; BD-183: runs search as a job
+B3D-WP-05b-16	bead-only	"- The xtask check is BD-005's check-layers over resolved module paths. registries/layers.toml has module rows for fforest-market::regime (K2) and fforest-market::value (K4), ordered regime < schedule < value, so a regime import of value refuses 524 (exit 8).
+- regime reaches cash only through the caller-passed ContrastEvaluator<Money> (ADR-GROW-13) and §20's outputs. It holds no discount factor or LEV function.
+- BD-184 adds a planted fixture: a regime module that imports fforest-market::value fails check-layers with 524.
+- There is no token scan, and no ban on §19 types, because regime's PriceBand trigger reads §19 observations."	§31.5 makes value K4 above regime (plan:10363), and BD-005 already pins regime < schedule < value (plan:12510). The PriceBand trigger takes §19 series (plan:3918-3919).				BD-184: no-LEV check is check-layers with the planted regime → value import (524)
+B3D-WP-05b-17	bead-only	"- BD-885 bisects in exact Ratio. The stored margin is ExactQty at scale 14, rounded TowardZero, which is toward x0, so a margin is never overstated. Its site is 'growth.contrast.flip'.
+- The ceiling |edge − x0| is exact (9/10, 9, 1/2, 1 and 1/2 are all decimals), so it is stored at scale 14 with no rounding.
+- unit: the existing registries/units.toml Dimensionless '1' row, since k, a and λ are dimensionless.
+- source: one constant DocRef::ReferenceOnly carrying the SHA-256 of the pinned plan document, a locator to its §14.4 flip-grid text and that document's licence tier.
+- BD-184 copies these into FlipMargin unchanged."	B/flip_scale.py gives the 40-halving resolution as 7.6e-14 to 4.6e-12 across the grids, so scale 14 keeps every bisection end (plan:3137-3141). A Dimensionless unit already exists (plan:1027, 10633).				BD-885: margins at scale 14 TowardZero, exact ceilings, Dimensionless unit, constant §14.4 DocRef; BD-184: copies them into FlipMargin
+B3D-WP-05b-18	bead-only	"BD-186 registers the 21 'forest' rows in registries/verbs.toml, following B3D-WP-01b-05. Milestones are as §14.7 and §15.7 state, with inventory voi at M2.
+- kind 'read', fast_sync, 10 s: inventory show, inventory rollforward, inventory drain, growth family show and regime treatments. regime explain takes kind 'explain' with the same values.
+- kind 'read', bounded_sync, 120 s: growth project, growth contrast, growth validity, regime compare, regime flip and inventory reconcile.
+- kind 'commit', bounded_sync, 120 s, dry_run 'available', idempotency 'principal+inputs' (principal plus the digest of the canonical inputs): inventory cut, inventory assimilate, regime check and regime compile, which persist cuts, receipts and column digests, and growth forecast register.
+- async_job (--wait default 30, --async): growth fit and growth skill test take kind 'commit', and inventory voi and regime search take kind 'read'. All four use 'principal+inputs'.
+- Every other field: idempotency '' and dry_run 'n/a' unless set above, confirm_digest_required false, action_class '', batch_stdin false, and pagination only for growth family show.
+- worlds: inventory and growth rows take all four worlds, and G-WORLD 114 checks each one. Regime rows take sim, replay and shadow (§15.7 May).
+- refusals: the §14.6 and §15.6 codes each verb's guards raise, plus 114. exits: 0 and 2 plus those codes' spine §S10 exits (3 for domain-law refusals, 8 for 701, 6 for a superseded cut).
+- Schemas: 'forest.<noun…>.<action>.input' and '.output', e.g. 'forest.regime.search.input'."	This derives each value from what §14.7 and §15.7 state per verb (plan:3437-3470, 4016-4042) and from the job list (plan:9696-9700, B3D-WP-05b-15), using the row pattern the lead accepted for B3D-WP-01b-05.				BD-186: FMT-VERBS-1 values for the 21 forest rows
+B3D-WP-05b-19	bead-only	"The GATE-GROW-CONTRAST-01 design is frozen in its record before any certification verdict is read.
+- Candidates: synthetic planted-loblolly stand types inside the M-FVS-SN box (SBC-01's ranges), drawn under SeedRoot domain 'GATE-GROW-CONTRAST-01/v1' (B3D-WP-05a-49). Each gets a class key (B3D-WP-05b-14). No sealed world is needed, so there is no edge to BD-269.
+- The 5 regime contrasts, each against the type's incumbent regime: add a commercial thin, add fertilize N+P, add herbicide release, extend the rotation by 5 y, and replant with genetics at the next regeneration. Each added action sits at its first date inside its card's box within the 30-y horizon, and the currency is Cubic.
+- Dominant mechanism: the FluxDecomposition group with the largest summed share, ties in this order: accretion (DiameterGrowth, HeightGrowth, Ingrowth), mortality (BackgroundMortality, MaxDensity), response (the 8 Response(k)) and climate (Climate).
+- Fill: in draw order, each candidate goes to the first unfilled (contrast, mechanism) stratum among its five, 5 types per stratum. A stratum still unfilled after 10,000 candidates is named in the record, and its missing types count as not certified.
+- Pilot: 4 strata × 5 types drawn under '/pilot' before the 100. ρ̂ is the one-way ANOVA ICC of the 0/1 certified outcome, (MSB − MSW)/(MSB + 4·MSW), floored at 0.
+- If ρ̂ > 0.3, the record first restates the operating curve at ρ̂ by exact convolution, logs it as a decision entry, and keeps PASS ≥ 0.88 and KILL < 0.75. Adding types per stratum cannot restore the ρ = 0.3 operating point (B/contrast01.py).
+- B/contrast01.py reproduces P(Pass|.90) = .802/.769/.731 and P(Kill|.70) = .837/.794/.740 at ρ = 0/.1/.3."	A stated selection and estimator keep the plan's operating curve meaningful (plan:3649-3656, 12737). The 14 FluxAxis values split 3/2/8/1 into the gate's four mechanisms (plan:3063-3064, 3343-3348).				BD-187: candidate population and seed, 5 contrasts, mechanism grouping, fill rule, pilot ICC estimator and restatement rule
+B3D-WP-05b-20	bead-only	"- The L-07 golden corpus has 1,000 Gaussian menus drawn under SeedRoot domain 'GATE-LIFT-01/L-07/v1' (B3D-WP-05a-49). Each menu has U{2..8} actions, means N(0, 1) and SDs U[0.1, 2.0], in the origin function's own input types.
+- The corpus is frozen as P-8 JSON, and its digest is recorded in the GATE-LIFT-01 row. Origin and target outputs must be bitwise equal on every menu (BET-B1-4).
+- The 'registered local acquisition fallback' is BET-B1-4's: the L-07 row in lifts.toml becomes an analogue row with its own known answers, frozen before use."	L-07's parity is '10³ Gaussian menus equal' (plan:10454), and BET-B1-4's fallback makes a failed row an analogue with its own known answers (plan:10516-10517). A seeded corpus reproduces across re-pins (plan:10515).				BD-188: seeded 1,000-menu corpus with digest in GATE-LIFT-01, bitwise parity, BET-B1-4 analogue fallback
+B3D-WP-05b-21	bead-only	"Lane option (a): the family likelihood scores every member on the common support only, that is, pairs that every scored member can score.
+- The dropped count is reported per member and reason; Unknown eco unit is the M-FVS-SN reason.
+- BD-173 reports the same count for HOLDOUT-01."	Sums of log-likelihoods over different pair sets bias the weights (plan:3399-3401). The common support keeps the comparison paired.				BD-846: common-support scoring and counts; BD-173: reports the count
+B3D-WP-05b-22	plan+beads	"Writers into a moved module land after the move, as BD-188 → BD-780 already does. This needs three new named interface beads in planning/beads/README.md (the lead adds them, per §41.2):
+- BD-780: the fforest-belief M2 unlock. WP-06's M2 VOI engine and portfolio write into the moved inventory module.
+- BD-781: the fforest-cards M2 unlock. WP-14's M2 drafts and parity table read the moved §32.5 card reader.
+- BD-221: the §14.7 VoiEstimate engine. The M2 L-07 lift BD-188 checks parity on its VoiProblem and VoiEstimate.
+Four edges are added, all acyclic and all M2, so no milestone moves (checked):
+- BD-221 → BD-780;
+- BD-455 → BD-781;
+- BD-906 → BD-781;
+- BD-188 → BD-221.
+The lane's fifth edge, BD-887 → BD-780, is dropped because BD-887 → BD-221 → BD-780 already orders it. BD-449 (M0) writes the §32.5 reader before BD-781 moves it, since BD-781 reaches BD-449 already."	"Cross-WP edges may target only exit or named interface beads (plan §41.2, P7 item 1). A new interface is the lead's README row (P7 §41.2: ""a new interface bead is added to planning/beads/README.md by the lead""). BD-190 is the precedent: a crate root that another WP's bead fills. BD-780's done_when already orders the L-07 lift after the move (plan bead row BD-780). The WP-06 M1 exit BD-229 lacks the M2 VOI engine that BD-188 needs (plan:12738)."				BD-221 (WP-06) depends+ BD-780 (lands in fforest-belief); BD-887 (WP-06): lands in fforest-belief (no edge); BD-455, BD-906 (WP-14) depends+ BD-781 (read the moved reader); BD-188 depends+ BD-221 (parity on VoiProblem/VoiEstimate); BD-780, BD-781, BD-221: README interface rows (lead)

@@ -1,0 +1,86 @@
+bead	req_id	change
+BD-332	B3D-WP-10-01	test home crates/fforest-cli/tests/wedge_*.rs (U, main closure); T-linking checks stay crates/fforest-verify/tests/*.rs with --features t-layer; other records are §36.1 decision entries
+BD-333	B3D-WP-10-01	test home crates/fforest-cli/tests/wedge_*.rs (U, main closure); T-linking checks stay crates/fforest-verify/tests/*.rs with --features t-layer; other records are §36.1 decision entries
+BD-334	B3D-WP-10-01	test home crates/fforest-cli/tests/wedge_*.rs (U, main closure); T-linking checks stay crates/fforest-verify/tests/*.rs with --features t-layer; other records are §36.1 decision entries
+BD-337	B3D-WP-10-01	test home crates/fforest-cli/tests/wedge_*.rs (U, main closure); T-linking checks stay crates/fforest-verify/tests/*.rs with --features t-layer; other records are §36.1 decision entries
+BD-342	B3D-WP-10-01	test home crates/fforest-cli/tests/wedge_*.rs (U, main closure); T-linking checks stay crates/fforest-verify/tests/*.rs with --features t-layer; other records are §36.1 decision entries
+BD-336	B3D-WP-10-01	test home crates/fforest-cli/tests/bench_pnw_bc.rs
+BD-345	B3D-WP-10-01	script e2e/wedge_forecasts.sh; records as §36.1 decision entries
+BD-347	B3D-WP-10-01	script e2e/wedge_closed_loop.sh; records as §36.1 decision entries
+BD-338	B3D-WP-10-01	wedge slate rows in registries/baselines.toml (FMT-BASELINE-1)
+BD-341	B3D-WP-10-01	wedge task row in registries/tasks.toml (FMT-TASK-1)
+BD-341	B3D-WP-10-02	task fs1-thin, Scale::MicroBasket, DecisionTier::Stand, TaskEquivKey lineage roots as decided, own α ledger, first request i = 1; fixture qual:admin runs fforest gym campaign open
+BD-339	B3D-WP-10-02	discover runs use --task fs1-thin
+BD-342	B3D-WP-10-02	pinned task id fs1-thin; request at i = 1
+BD-346	B3D-WP-10-02	JT-M1-WEDGE pins task id fs1-thin
+BD-347	B3D-WP-10-02	pinned task id fs1-thin
+BD-330	B3D-WP-10-03	KILL-DATA-02 is not an M0 checkpoint: cite BD-119's drill record in the closure entry; no KillAssessment, no closer evaluation
+BD-349	B3D-WP-10-04	closure = one §36.1 decision entry docs/delivery/decisions/<date>-<m>-close.json (inputs: gate closure stdout, GateRecordIds, KillAssessments, ADRs, decision entries, allowlist.toml); every listed run closed; close output= on its copy with command xtask gate closure --milestone <M>
+BD-348	B3D-WP-10-04	closure = one §36.1 decision entry docs/delivery/decisions/<date>-<m>-close.json (inputs: gate closure stdout, GateRecordIds, KillAssessments, ADRs, decision entries, allowlist.toml); every listed run closed; close output= on its copy with command xtask gate closure --milestone <M>
+BD-499	B3D-WP-10-04	closure = one §36.1 decision entry docs/delivery/decisions/<date>-<m>-close.json (inputs: gate closure stdout, GateRecordIds, KillAssessments, ADRs, decision entries, allowlist.toml); every listed run closed; close output= on its copy with command xtask gate closure --milestone <M>
+BD-529	B3D-WP-10-04	closure = one §36.1 decision entry docs/delivery/decisions/<date>-<m>-close.json (inputs: gate closure stdout, GateRecordIds, KillAssessments, ADRs, decision entries, allowlist.toml); every listed run closed; close output= on its copy with command xtask gate closure --milestone <M>
+BD-330	B3D-WP-10-04	closure = one §36.1 decision entry (B3D-WP-10-04); binds allowlist.toml with M0 and M1 rows final; close output= on its copy
+BD-340	B3D-WP-10-05	match record = §36.1 decision entry {verdict Match|Drift, cited GateRecordId, build identity, items}; build = BD-342's passing FMT-CIRECEIPT-1 receipt (commit, tree, lock, xtask, fforest and fforest-sealer SHA-256 per target); Drift → §36.2 re-run
+BD-343	B3D-WP-10-05	match record = §36.1 decision entry {verdict Match|Drift, cited GateRecordId, build identity, items}; build = BD-342's passing FMT-CIRECEIPT-1 receipt (commit, tree, lock, xtask, fforest and fforest-sealer SHA-256 per target); Drift → §36.2 re-run
+BD-344	B3D-WP-10-05	match record = §36.1 decision entry {verdict Match|Drift, cited GateRecordId, build identity, items}; build = BD-342's passing FMT-CIRECEIPT-1 receipt (commit, tree, lock, xtask, fforest and fforest-sealer SHA-256 per target); Drift → §36.2 re-run
+BD-342	B3D-WP-10-05	records the CI receipt and the registries/hosts.toml HostId it runs on
+BD-349	B3D-WP-10-05	binds the BD-340, BD-343 and BD-344 match entries
+BD-347	B3D-WP-10-06	Landbase-load and belief-seed steps use BD-141's and BD-186's registered verbs (now ancestors)
+BD-346	B3D-WP-10-06	JT-M1-WEDGE's forest regime compare comes from BD-186 (now an ancestor)
+BD-078	B3D-WP-10-07	registered GATE-LEDGER-01 row has M0 and M1 run slots, registered before the first run
+BD-088	B3D-WP-10-07	also runs and records GATE-LEDGER-01's registered M1 slot (same battery, no α); dispositions carry KILL-LEDGER-1
+BD-111	B3D-WP-10-07	writes the M1 KILL-DATA-03 KillAssessment: support = CAS root of {DATATOMB journal head, lines since the M0 freeze, last ci GATE-DATA-01 results}; ConfirmedUseful if none appended, else ConfirmedHarmful
+BD-349	B3D-WP-10-07	binds BD-088's GATE-LEDGER-01 M1 record and BD-111's KILL-DATA-03 assessment
+BD-330	B3D-WP-10-08	drafts docs/adr/M0-close.md (next milestone's crates, closure, kind, waves; cites GATE-SCOPE-01 record and WipAlarm), fills the next [[allow]] row's approval_path/approval_sha256, moves active after owner ratification
+BD-349	B3D-WP-10-08	drafts docs/adr/M1-close.md (next milestone's crates, closure, kind, waves; cites GATE-SCOPE-01 record and WipAlarm), fills the next [[allow]] row's approval_path/approval_sha256, moves active after owner ratification
+BD-348	B3D-WP-10-08	drafts docs/adr/M2-close.md (next milestone's crates, closure, kind, waves; cites GATE-SCOPE-01 record and WipAlarm), fills the next [[allow]] row's approval_path/approval_sha256, moves active after owner ratification
+BD-499	B3D-WP-10-08	drafts docs/adr/M3-close.md (next milestone's crates, closure, kind, waves; cites GATE-SCOPE-01 record and WipAlarm), fills the next [[allow]] row's approval_path/approval_sha256, moves active after owner ratification
+BD-435	B3D-WP-10-09	writes the §36.1 unarmed KILL-DATA-02 KillAssessment (support = CAS root of kill_data_02_support, inputs and GateRecordId; BlockedByData if fired, else ConfirmedUseful); still closes gate=
+BD-348	B3D-WP-10-09	binds BD-435's KILL-DATA-02 assessment
+BD-347	B3D-WP-10-10	pre-close steps in a sibling planted-ordinal fixture campaign; wedge campaign: exact retry and post-close --details only; monotonic ms per step, getrusage RUSAGE_CHILDREN peak RSS in bytes, run totals
+BD-337	B3D-WP-10-20	family key analog-sabinepine-01; roster and inapplicable reasons as B3D-WP-10-20; one probe (B3D-WP-07a-30); one SealedClass (OPEN-GYM-8); inapplicable list as a decision entry
+BD-341	B3D-WP-10-20	TaskContract.conditions: CorrectlySpecified, Misspecified by id, probe, sealed class
+BD-344	B3D-WP-10-20	plant reachability judged on the B3D-WP-10-20 roster
+BD-337	B3D-WP-10-21	family_commitments_verify_at_close runs on a scratch planted fixture campaign (own sealed class, seed root, ordinal); never closes the wedge campaign
+BD-342	B3D-WP-10-21	its sibling campaign's planted ordinal differs from BD-337's and BD-347's
+BD-347	B3D-WP-10-21	its sibling campaign's planted ordinal differs from BD-337's and BD-342's
+BD-337	B3D-WP-10-22	truth-blind trace = P-8 analyst read manifest; truth-law digest absent; truth-swap with fixed observations leaves manifest and result digests identical
+BD-338	B3D-WP-10-23	registers BASE-01 run slot (KnownAnswer, scope wedge, alpha 1/20); pre-run design decision entry (σ, predicates, perturbations, witnesses, n by the power register, g 14.747 / 3.68675, floor 80)
+BD-258	B3D-WP-10-23	provides BL-5's two neighbour policies (ReservationSchedule thresholds ± one GridSpec bin)
+BD-338	B3D-WP-10-24	NC-1 regret leg harness-only on separable PriceTaker CorrectlySpecified wedge worlds (UB ≤ 3.68675 $/ac PV); 617 unchanged for BL-7 comparators; coupled worlds → unsupported, wording closed
+BD-339	B3D-WP-10-25	fixture researcher principal authors e2e/wedge/thin_v3.pol (BA-triggered thin, price-reservation final harvest, actor channels only); discover --seeds 64 with budget from BD-241's cost table; results as a discovery-labelled decision entry
+BD-341	B3D-WP-10-26	J = applicable BL-2…BL-6 superiority tests + one BL-2 NI test per non-CorrectlySpecified condition; endpoint pv-per-ac; BoundedMean with witnesses; g 14.747; BL-4 continuation; {30,40} ±3, h_max 43; 5%; minimax; min_effect/ni_margin from the owner
+BD-338	B3D-WP-10-26	frozen slate marks which BL-2…BL-6 apply to fs1-thin
+BD-240	B3D-WP-10-27	quote lifetime constant 24 h (expires_at = issue + 86,400,000,000 µs) from the fforest-runtime clock; injected clock in tests; listed in fforest-gym CONTRACT.md; expired → 627, never extended
+BD-341	B3D-WP-10-27	verifies quote expiry against the 24 h constant
+BD-342	B3D-WP-10-27	confirms within 24 h of the quote or re-quotes
+BD-342	B3D-WP-10-28	moved-head 627 planted in a sibling planted-ordinal fixture campaign; wedge flow quotes and confirms once at i = 1
+BD-344	B3D-WP-10-29	BET-GYM-2: denominator = all PX-07 planted campaigns in BD-253 and BD-344; ≥ 90% refused; outcome in docs/adr/BET-GYM-2.md, listed in record inputs
+BD-344	B3D-WP-10-30	reuse BD-253 outcomes for mechanism rows with identical input_sha256 and task-free defeats; re-run statistical rows and wedge-state defeats (PX-07/08/09/12/20) on planted wedge tasks; missing → §36.2 re-run
+BD-292	B3D-WP-10-37	GATE-CAL world = pinned MVC-0 Landbase (all Stand units; CalRunPlan.landbase = its LandbaseId), the wedge AnalogMillUniverse bound in the manifest's analog_mill_universe (B3D-WP-10-51), 24 annual GrowthCalendar periods from the first year boundary at or after horizon_start, onset = start of period 13; freezing also writes a §36.1 decision entry {plan digest, LandbaseId, manifest digest, analog_mill_universe digest}; new ancestor BD-149
+BD-260	B3D-WP-10-37	challenge worlds use BD-292's stands, mill universe and 24 annual periods; refuse 218 before any draw if the pinned manifest's analog_mill_universe differs from BD-292's decision entry
+BD-261	B3D-WP-10-37	null worlds use the same stands, mill universe and 24 annual periods (blocks = periods); refuse 218 before any draw on a universe mismatch
+BD-882	B3D-WP-10-37	sawtimber nodes = the wedge universe's Sawlog nodes; HaulShock scales the universe's RouteClaim HaulArc costs; slots are the 24 annual GrowthCalendar periods
+BD-331	B3D-WP-10-40	reads BD-179's effective-release and volume-edition receipts (new ancestor); predicate in its own text, no BD-166 edge
+BD-331	B3D-WP-10-41	cluster = (STATECD, COUNTYCD) current visit with ≥ 1 valid pair; pair once per (state, PLT_CN, PREV_PLT_CN) with current STDORGCD=1/FORTYPCD=161, REMPER > 0, MEASYEAR 2015–2025, pinned TX EXPGROW; TX statewide with East TX and W. LA subtotals
+BD-331	B3D-WP-10-42	TTPT leg passes iff not suspended and ≤ 50% Redacted in at least one of the two issues; share = Redacted ÷ all qty cells of the registered dialect's product × region rows
+BD-112	B3D-WP-10-42	KILL-DATA-01 TTPT share = Redacted ÷ (Emitted + Redacted + NotObservable) qty cells of the registered dialect's product × region rows
+BD-434	B3D-WP-10-42	the prospective KILL-DATA-01 alert uses the same share definition
+BD-331	B3D-WP-10-43	registers GATE-WEDGE-01 row (Reconciliation, owner §2, arms KILL-DATA-01, one M0 run scope wedge, no alpha, empty curve); wedge scope document in measurements; BET-5 → docs/adr/BET-5.md
+BD-332	B3D-WP-10-43	cites the GATE-WEDGE-01 GateRecordId and its wedge scope document
+BD-335	B3D-WP-10-43	cites the GATE-WEDGE-01 GateRecordId and its wedge scope document
+BD-330	B3D-WP-10-43	binds the GATE-WEDGE-01 record and docs/adr/BET-5.md
+BD-332	B3D-WP-10-44	wedge_excludes_carbon_hbu_fa_cable: cable harvest → 606 (UnsupportedAction), carbon/HBU/FA policies fail check (612), off-contract request → 611, M3/M4 verbs → usage error; excluded classes listed in the world-spec decision entry
+BD-332	B3D-WP-10-45	LandbaseId enters seeds via ClusterKey (no new derivation); WorldSpec.landbase ≠ pinned MVC-0 root → 218/8 naming the field; absent or unpromoted → 267/8; checked before any wedge draw
+BD-332	B3D-WP-10-46	Σ area_gis over Stand units with Σ bound inside [10,000, 25,000] ac inclusive; Unknown fails; AOI county FIPS ⊆ frozen GATE-WEDGE-01 counties or fallback; stand count and SourceInputs in the decision entry
+BD-333	B3D-WP-10-47	a fired KILL-FF-GROWTH switches to the new WP-05 fallback family, reached through BD-189
+BD-175	B3D-WP-10-47	the KILL-FF-GROWTH decision entry cites the fallback bead's family digest
+BD-333	B3D-WP-10-48	wedge growth binding = §36.1 decision entry (SKILL-01, panel, NULL-01, epoch_split.json, GrowthFamilyId; per-axis choice, null disposition, kills); LIMBO labelled Estimated with one retry
+BD-334	B3D-WP-10-48	cites BD-333's binding entry digest
+BD-334	B3D-WP-10-49	"qmc_axes as B3D-WP-10-49; as_of = horizon_start; seed_root from FFOREST-SEEDROOT-1 over ""Analog-SabinePine-01/belief/v1""; RealizationSet record plus decision entry; G-VBOX over the no-action continuation to h_max 43"
+BD-335	B3D-WP-10-50	hold out the last two expected TTPT issues; per product check 6 levels and 3 log changes at central level 1 − 0.10/k; Redacted/Pending unscored; none scored → BlockedByData; record with the AdmissionRecord
+BD-131	B3D-WP-10-51	the post-promotion corpus build --tier mvc0 also compiles the wedge AnalogMillUniverse (as_of = horizon_start) and binds analog_mill_universe in the pinned manifest
+BD-335	B3D-WP-10-51	reads the universe by the manifest digest; products Sawlog/ChipNSaw/Pulpwood per node; three forms on bookable routes; prices from the admitted member; conversion cards cite GATE-CARD-01a
+BD-336	B3D-WP-10-52	MarketObservation rows (purpose Monitor) via BD-104's dialects, synthetic provenance, stream ids synthetic.wa_dnr.sale / synthetic.bc.appraisal; anchor = FMT-ANCHOR-1 after staging; replay manifest lists no FMT-LB-1/FMT-BELIEF-1/GrowthFamily digest; home bench_pnw_bc.rs
+BD-345	B3D-WP-10-53	single admitted member as Quantiles {.05,.10,.25,.50,.75,.90,.95}; tokens pine_saw/pine_cns/pine_pulp; release = first period starting after registration; pine_cns/pine_pulp wait on owner resolver rows, else BlockedByData entry
+BD-345	B3D-WP-10-54	Uncalibrated while planning n_eff (m = registered products, ρ = 0.8 until ρ̂) < 34; LDAF pine sawtimber per area, native units, carry-forward baseline, purpose ValidationOnly, 181 on calibration

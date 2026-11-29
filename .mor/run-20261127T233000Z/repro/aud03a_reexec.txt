@@ -1,0 +1,66 @@
+AUD03a re-executions — run 20261127T233000Z — auditor aud03a-fresh-agent — written 2026-11-28T02:57:24Z
+Host: 36 cores; Python 3.15.0. Scripts copied to a scratch dir and run there with python3 -I; the run's repro/ files were not modified.
+
+== 1. P02: python3 -I p02_power.py (scratch copy; script sha256 below)
+f052fb7a37157a1262738622c51f7035ebb0d0f5bcb888ba7dfbc09c860756c5  ~/projects/franken_forestry/.mor/run-20261127T233000Z/repro/p02_power.py
+python3 -I p02_power_copy.py  5.74s user 0.06s system 84% cpu 6.860 total
+sha256 of rerun output vs saved p02_power_final.out:
+67a5fec6cf8bf3b70cc7c5567b92c9dcdf5ccd47a0cfa342f925049a0f6a2669  $BUILD_SSD/tmp/claude-501/-Users-jemanuel-projects-franken-forestry/ae920e0c-a1bd-4244-810f-cfc1cef45ed7/scratchpad/aud03a/p02_rerun.out
+67a5fec6cf8bf3b70cc7c5567b92c9dcdf5ccd47a0cfa342f925049a0f6a2669  ~/projects/franken_forestry/.mor/run-20261127T233000Z/repro/p02_power_final.out
+RESULT: byte-identical
+Note: p02_power_final.out section numbers (1-11) differ from raw P02 prose numbering (§1-§9): k-panel = .out §6 / prose §9; catastrophe = .out §10 / prose §8; alpha spending = .out §9 / prose §6. C054 and C061 cite the prose numbering against the .out file.
+
+== 2. P01: identify / table / levers (python3 -I, scratch copies)
+2026-11-28T02:37:02Z
+21:37  up 5 days, 12:20, 38 users, load averages: 471.37 389.98 292.92
+p01_identify: byte-identical to repro/p01_identify.out.txt
+p01_table: byte-identical to repro/p01_table.out.txt
+p01_levers: byte-identical to repro/p01_levers.out.txt
+
+== 3. P01 compute (numpy), three runs at load 471-551, then one more run interleaved with the C kernel
+2026-11-28T02:37:05Z
+21:37  up 5 days, 12:20, 38 users, load averages: 471.37 389.98 292.92
+distance-independent:   200,000 trees,  2,000 stands ->   208.7 ns/tree-year
+distance-independent: 1,000,000 trees, 10,000 stands ->   263.1 ns/tree-year
+distance-independent: 2,000,000 trees, 20,000 stands ->   405.2 ns/tree-year
+distance-dependent neighbour CI (k=12, single thread):   200,000 trees ->  2163.8 ns/tree-year (+DI update)
+distance-dependent neighbour CI (k=12, single thread): 1,000,000 trees ->  3098.8 ns/tree-year (+DI update)
+2026-11-28T02:37:15Z
+21:37  up 5 days, 12:21, 38 users, load averages: 537.09 408.25 301.12
+distance-independent:   200,000 trees,  2,000 stands ->   173.1 ns/tree-year
+distance-independent: 1,000,000 trees, 10,000 stands ->   250.3 ns/tree-year
+distance-independent: 2,000,000 trees, 20,000 stands ->   372.2 ns/tree-year
+distance-dependent neighbour CI (k=12, single thread):   200,000 trees ->  2289.1 ns/tree-year (+DI update)
+distance-dependent neighbour CI (k=12, single thread): 1,000,000 trees ->  3174.6 ns/tree-year (+DI update)
+2026-11-28T02:37:24Z
+21:37  up 5 days, 12:21, 38 users, load averages: 551.49 413.37 303.55
+distance-independent:   200,000 trees,  2,000 stands ->   187.1 ns/tree-year
+distance-independent: 1,000,000 trees, 10,000 stands ->   274.0 ns/tree-year
+distance-independent: 2,000,000 trees, 20,000 stands ->   405.0 ns/tree-year
+distance-dependent neighbour CI (k=12, single thread):   200,000 trees ->  2337.8 ns/tree-year (+DI update)
+distance-dependent neighbour CI (k=12, single thread): 1,000,000 trees ->  3326.5 ns/tree-year (+DI update)
+
+== 4. Same-host compiled analogue (C, clang -O2, single thread; source di_kernel.c in aud03a_scripts.txt). rch daemon unreachable (RCH-E500 at 2026-11-28T02:4xZ), so no Rust/rch run.
+2026-11-28T02:50:29Z
+21:50  up 5 days, 12:34, 38 users, load averages: 407.23 316.47 285.24
+C -O2 distance-independent:    200000 trees,   2000 stands ->   132.6 ns/tree-year (median of 3: 132.6 140.1 116.3)
+C -O2 distance-independent:   1000000 trees,  10000 stands ->   248.5 ns/tree-year (median of 3: 185.2 248.5 259.1)
+C -O2 distance-independent:   2000000 trees,  20000 stands ->   229.7 ns/tree-year (median of 3: 229.7 332.0 220.8)
+21:50  up 5 days, 12:34, 38 users, load averages: 433.61 325.27 288.74
+distance-independent:   200,000 trees,  2,000 stands ->   400.5 ns/tree-year
+distance-independent: 1,000,000 trees, 10,000 stands ->   449.3 ns/tree-year
+distance-independent: 2,000,000 trees, 20,000 stands ->   471.0 ns/tree-year
+distance-dependent neighbour CI (k=12, single thread):   200,000 trees ->  2307.6 ns/tree-year (+DI update)
+distance-dependent neighbour CI (k=12, single thread): 1,000,000 trees ->  4620.8 ns/tree-year (+DI update)
+21:50  up 5 days, 12:34, 38 users, load averages: 413.33 326.05 289.65
+C -O2 distance-independent:    200000 trees,   2000 stands ->   150.9 ns/tree-year (median of 3: 119.9 311.6 150.9)
+C -O2 distance-independent:   1000000 trees,  10000 stands ->   227.2 ns/tree-year (median of 3: 221.2 295.5 227.2)
+C -O2 distance-independent:   2000000 trees,  20000 stands ->   271.0 ns/tree-year (median of 3: 337.2 271.0 248.7)
+21:51  up 5 days, 12:34, 38 users, load averages: 405.98 327.34 290.54
+-- incremental insertion re-sort after year 0 (near-sorted order maintained), 3 simulated years:
+2026-11-28T02:51:16Z
+21:51  up 5 days, 12:35, 38 users, load averages: 402.07 330.27 292.22
+C -O2 DI, incremental insertion re-sort:    200000 trees,   2000 stands ->    56.7 ns/tree-year (median of 3: 60.2 54.6 56.7)
+C -O2 DI, incremental insertion re-sort:   1000000 trees,  10000 stands ->    86.0 ns/tree-year (median of 3: 78.7 95.3 86.0)
+C -O2 DI, incremental insertion re-sort:   2000000 trees,  20000 stands ->    87.3 ns/tree-year (median of 3: 84.2 87.3 87.6)
+21:51  up 5 days, 12:35, 38 users, load averages: 402.07 330.27 292.22

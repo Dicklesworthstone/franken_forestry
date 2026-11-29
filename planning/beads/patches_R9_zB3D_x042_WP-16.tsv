@@ -1,0 +1,30 @@
+id	field	old	new	reason
+BD-502	depends-	BD-806		B3D B3D-WP-16-05
+BD-504	depends-	BD-806		B3D B3D-WP-16-05
+BD-509	depends-	BD-806		B3D B3D-WP-16-05
+BD-511	depends-	BD-806		B3D B3D-WP-16-05
+BD-512	depends-	BD-806		B3D B3D-WP-16-05
+BD-514	depends-	BD-806		B3D B3D-WP-16-05
+BD-515	depends-	BD-806		B3D B3D-WP-16-05
+BD-516	depends-	BD-806		B3D B3D-WP-16-05
+BD-806	depends+		BD-502	B3D B3D-WP-16-05
+BD-806	depends+		BD-504	B3D B3D-WP-16-05
+BD-806	depends+		BD-509	B3D B3D-WP-16-05
+BD-806	depends+		BD-511	B3D B3D-WP-16-05
+BD-806	depends+		BD-512	B3D B3D-WP-16-05
+BD-806	depends+		BD-514	B3D B3D-WP-16-05
+BD-806	depends+		BD-515	B3D B3D-WP-16-05
+BD-806	depends+		BD-516	B3D B3D-WP-16-05
+BD-524	depends+		BD-806	B3D B3D-WP-16-05
+BD-806	done_when	Register the nine §25.6 rows fforest acct depletion, schedule, value-change, bridge, qoe, eliminate, slot, fa-pin and tax-rule (schedule 194, qoe --entity --period --rules-version --basis emitting one S0 QoeCheckReport, slot list|show|prepare|reconcile|commit, fa-pin show, tax-rule list) in registries/verbs.toml with FMT-VERBS-1 id_discovery and refusal codes 129, 501, 502, 503, 505, 506, 509, 511 and 512 on BD-501's types; kernels running these rows depend on it (depletion and schedule BD-511, value-change BD-514, bridge BD-515, qoe BD-516, eliminate BD-512, slot BD-504, fa-pin BD-502, tax-rule BD-509). Slot commit is an effect needing a §28 release for Real books; envelopes carry fa_pin, slot_state, cause.fa_exit and cause.fa_ref; CLI help, robot-docs and MCP parity pass.	Register the 14 §25.6 rows fforest acct depletion, schedule, value-change, bridge, qoe, eliminate, entity, slot, fa-pin and tax-rule (depletion show, schedule 194, qoe --entity --period --rules-version --basis, entity list, slot list|show|prepare|reconcile|commit, fa-pin show, tax-rule list) in registries/verbs.toml per B3D-WP-16-05/-28, after the kernels that run them (depletion, schedule, QTP ids BD-511; value-change BD-514; bridge BD-515; qoe BD-516; eliminate, entities BD-512; slot BD-504; fa-pin BD-502; tax-rule BD-509). Write their CLI adapters and the kernels' CLI/MCP e2e steps (B3D-WP-09-10), add FMT-ENV-1 Data::Acct (FA cause keys untrusted) and complete App. I rows 129 and 501–514. Slot commit Real needs a §28 release; CLI help, robot-docs and MCP parity pass.	B3D B3D-WP-16-05
+BD-515	done_when	`acct bridge --period P --rules-version E --basis B` emits	the acct bridge library entry (period, rules version, basis; CLI by BD-806) emits	B3D B3D-WP-16-05
+BD-516	done_when	`fforest acct qoe --entity N --period P --rules-version E --basis B` emits	the acct qoe library entry (CLI by BD-806) emits	B3D B3D-WP-16-05
+BD-500	done_when	fails on any package named `fa` or `fa-*`	fails on any package named `fa` or `fa-*` after lowercasing and mapping `_` to `-` (planted fa_core and FA-core refuse 563 too)	B3D B3D-WP-16-02
+BD-508	done_when	(Supported|Partial|Absent; reconcile-feed != absence proof)	(reconcile-feed != absence proof)	B3D B3D-WP-16-48
+BD-508	done_when	Two failed pins or no admitted pin by M4 invoke KILL-FA-BRIDGE: prove BD-506 signed outbox/Workpaper and keep native cases Pending, Unknown held and Real closed.	Each record carries KILL-FA-BRIDGE's assessment (fired by two failed pins or none admitted by M4: Fail/529, ff-fa-00:none): prove BD-506's outbox/Workpaper, Unknown held, Real closed. A Pass writes FF-FA-00 admission.	B3D B3D-WP-16-48
+BD-527	done_when	§40.6 and §37 consolidated M4 checked-at decision bundle records KILL-FIELD-1: no contracted tenant field data leaves the twin synthetic and §25 cut estimates ModelledUncalibrated. Record KILL-FA-BRIDGE on two failed FF-FA-00 pins or no admitted pin by M4, including the phase-specific §34.3 case 12 and UA-FA-9 lookup evidence; unresolved 506 stays held with signed outbox/Workpaper fallback. Also record KILL-VAL-1 (<5 matched transactions in 3 yr → OPEN-VAL-1 income corridors), KILL-FCST-1 (listed as assessed in BD-437's GATE-LIVE-01 M4 record, with no second assessment) and KILL-AUTH-MANDATE (no class promotes in 12 months).	§40.6/§37 M4 checked-at bundle: one P-8 manifest of (kill, assessment digest). It writes §36.1 unarmed KillAssessments and decision entries for KILL-FIELD-1 (no contracted tenant field data: the twin stays synthetic and §25 cut estimates ModelledUncalibrated), KILL-VAL-1 (<5 matched transactions in 3 yr → OPEN-VAL-1 income corridors), KILL-AUTH-MANDATE (no class promotes in 12 months), KILL-DATA-02 (BD-437's GATE-DATA-04 re-check) and KILL-DATA-03 (tombstones since the M3 head), and files docs/adr/BET-DATA-2.md. It lists KILL-FA-BRIDGE as assessed in BD-508's GATE-FA-01 record (two failed pins or no admitted pin by M4; 506 held, outbox/Workpaper fallback) and KILL-FCST-1 (listed as assessed in BD-437's GATE-LIVE-01 M4 record, with no second assessment).	B3D B3D-WP-16-48
+BD-527	title	KILL-FCST-1, KILL-AUTH-MANDATE	KILL-FCST-1, KILL-AUTH-MANDATE, KILL-DATA-02, KILL-DATA-03	B3D B3D-WP-16-29
+BD-529	done_when	positive UA-FA-9 lookup, authorized Adjusting)	UA-FA-9 lookup and Adjusting where Supported)	B3D B3D-WP-16-19
+BD-529	done_when	Publish BD-437 GATE-LIVE-01, GATE-MKT-01 cadence/eligibility report and BD-527 §37 checked-at kills (incl. KILL-FIELD-1).	Publish BD-437 GATE-LIVE-01, GATE-MKT-01 cadence/eligibility report, BD-527's §37 bundle (KILL-DATA-02/03, BET-DATA-2) and one row per M4-due OPEN item.	B3D B3D-WP-16-29
+BD-529	done_when	Use the BD-316 sealed §29.12 JT-M4-FS3 CLI/MCP holdout and release reruns; verify	Run BD-316's sealed JT-M4-FS3 CLI/MCP set as a registered M4 GATE-AGENT-01 release rerun; verify	B3D B3D-WP-16-31
+BD-529	done_when	Real execution remains post-M4 under INV-AUTH-16; all six no-claim flags stay false.	Real execution stays post-M4 (INV-AUTH-16); six no-claim flags stay false.	B3D B3D-WP-16-31

@@ -1,0 +1,1063 @@
+AUD03a auditor-written script sources (for reproduction) — written 2026-11-28T02:57:41Z
+
+################ indep_power.py  sha256 9df34e0bb94d2297b85d9905f13bf5dbbbc4df246b275f29d4140413082cc29e
+"""AUD03a independent re-derivation of P02/P01 power and sample-size numbers (stdlib only; auditor-written,
+no code shared with p02_power.py). Run: python3 -I indep_power.py
+Sections:
+ A fixed-n n = ((z_a + z_b)/delta)^2 and MDE
+ B anytime-valid normal-mixture e-process: first-crossing simulation (different seed and estimator than P02),
+   two-sided mixture with S>0 (P02's construction) and a one-sided half-normal mixture; with alpha_i thresholds
+ C alpha_i = alpha/[i(i+1)] inflation (closed form)
+ D exact binomial coverage alarm
+ E Poisson rate-ratio 2: variance-stabilised approximation vs exact conditional/one-sample test
+ F Brier delta by numerical integration (binormal equal-variance signal, Bayes-calibrated forecaster)
+ G equal-weight k-panel moving-window arithmetic
+ H Kish design effect sensitivity for the FIA plot lane (measured GA counts)
+ I TTPT/LDAF periods resolved under the observed lag bounds; n_eff; MDE
+ J P01 paths: n = (2.8 sd/delta)^2 and an equivalence (TOST) variant
+"""
+import math
+import random
+from statistics import NormalDist
+
+N = NormalDist()
+A, P = 0.05, 0.80
+za, zb = N.inv_cdf(1 - A), N.inv_cdf(P)
+Z = za + zb
+
+print("== A. fixed-n ==")
+print(f"z_0.95={za:.4f} z_0.80={zb:.4f} sum={Z:.4f} sum^2={Z * Z:.3f}")
+for d in (0.1, 0.2, 0.3, 0.35, 0.5):
+    print(f"  delta={d}: n={Z * Z / d / d:.1f} -> ceil {math.ceil(Z * Z / d / d)}")
+for n in (12, 20, 24, 30, 50, 200, 400, 480, 950):
+    print(f"  n={n}: MDE={Z / math.sqrt(n):.3f}")
+
+
+def first_cross_times(delta, tau, nmax, reps, thr_log, seed, one_sided=False):
+    rng = random.Random(seed)
+    out = []
+    t2 = tau * tau
+    for _ in range(reps):
+        s = 0.0
+        hit = None
+        for n in range(1, nmax + 1):
+            s += rng.gauss(delta, 1.0)
+            v = 1.0 + n * t2
+            if one_sided:
+                # half-normal prior on theta>0: M = 2/sqrt(v) exp(t2 s^2/(2v)) Phi(tau s/sqrt(v))
+                x = tau * s / math.sqrt(v)
+                if x < -8:
+                    continue
+                logm = math.log(2) - 0.5 * math.log(v) + t2 * s * s / (2 * v) + math.log(max(N.cdf(x), 1e-300))
+                if logm >= thr_log:
+                    hit = n
+                    break
+            else:
+                logm = -0.5 * math.log(v) + t2 * s * s / (2 * v)
+                if s > 0 and logm >= thr_log:
+                    hit = n
+                    break
+        out.append(hit if hit is not None else nmax + 1)
+    return out
+
+
+def n80(times, target=P):
+    ts = sorted(times)
+    k = math.ceil(target * len(ts)) - 1
+    return ts[k]
+
+
+print("\n== B. anytime-valid normal-mixture e-process, n for 80% power (first-crossing quantile; seed 20261128) ==")
+for delta, nmax, reps in ((0.2, 900, 3000), (0.3, 450, 3000), (0.5, 200, 3000)):
+    fixed = math.ceil(Z * Z / delta / delta)
+    for label, one in (("two-sided mixture, S>0 (P02 form)", False), ("one-sided half-normal mixture", True)):
+        t = first_cross_times(delta, delta, nmax, reps, math.log(1 / A), 20261128, one_sided=one)
+        m = n80(t)
+        print(f"  delta={delta} tau={delta} {label:<36}: n80={m} fixed-n={fixed} ratio={m / fixed:.2f}")
+# combined with alpha spending at i = 5 and 10 (threshold 1/alpha_i), delta = 0.3, P02 form
+for i in (5, 10):
+    ai = A / (i * (i + 1))
+    t = first_cross_times(0.3, 0.3, 900, 2000, math.log(1 / ai), 77, one_sided=False)
+    fixed_i = math.ceil(((N.inv_cdf(1 - ai) + zb) / 0.3) ** 2)
+    print(f"  delta=0.3 anytime-valid at alpha_{i}={ai:.2e}: n80={n80(t)} (fixed-n at alpha_i {fixed_i}; "
+          f"vs fixed-n at alpha 69: x{n80(t) / 69:.2f})")
+
+print("\n== C. alpha_i = alpha/[i(i+1)] fixed-n inflation ==")
+for i in (1, 2, 5, 10, 20, 50):
+    ai = A / (i * (i + 1))
+    f = ((N.inv_cdf(1 - ai) + zb) / Z) ** 2
+    print(f"  i={i}: alpha_i={ai:.3e} z={N.inv_cdf(1 - ai):.3f} inflation x{f:.3f}; delta 0.3 -> n={math.ceil(f * Z * Z / 0.09)}")
+
+
+def binom_sf(n, k, p):
+    return sum(math.comb(n, j) * p ** j * (1 - p) ** (n - j) for j in range(k, n + 1))
+
+
+print("\n== D. exact binomial coverage alarm (misses ~ Bin(n, 1-coverage)) ==")
+for nom, tru in ((0.8, 0.58), (0.8, 0.7)):
+    for n in (12, 24, 36, 50):
+        c = next(k for k in range(n + 1) if binom_sf(n, k, 1 - nom) <= A)
+        print(f"  nominal {nom} true {tru} n={n}: reject if misses>={c} (size {binom_sf(n, c, 1 - nom):.3f}) "
+              f"power={binom_sf(n, c, 1 - tru):.3f}")
+
+
+def pois_sf(k, mu):
+    # P(X >= k)
+    s, term = 0.0, math.exp(-mu)
+    for j in range(k):
+        s += term
+        term *= mu / (j + 1)
+    return 1 - s
+
+
+print("\n== E. Poisson rate ratio 2, one-sided alpha 0.05, power 0.80 ==")
+mu0_vst = (Z / (2 * (math.sqrt(2) - 1))) ** 2
+print(f"  variance-stabilised: mu0={mu0_vst:.2f}")
+best = None
+for k10 in range(10, 400):
+    mu0 = k10 / 10
+    c = next(k for k in range(1000) if pois_sf(k, mu0) <= A)
+    pw = pois_sf(c, 2 * mu0)
+    if pw >= P and best is None:
+        best = (mu0, c, pw)
+print(f"  exact one-sample Poisson test: smallest mu0 (0.1 grid) with power>=0.8: mu0={best[0]} "
+      f"(reject if events>={best[1]}, power {best[2]:.3f}); unit-years at 1%/yr = {best[0] / 0.01:,.0f}")
+# exact power is not monotone in mu0 (discreteness): report the first mu0 beyond which power stays >= 0.8
+last_bad = max(k10 / 10 for k10 in range(10, 400)
+               if pois_sf(next(k for k in range(1000) if pois_sf(k, k10 / 10) <= A), 2 * k10 / 10) < P)
+print(f"  power stays >= 0.8 for all mu0 > {last_bad} (unit-years at 1%/yr > {last_bad / 0.01:,.0f})")
+
+print("\n== F. Brier delta by numerical integration (binormal, Bayes posterior) ==")
+
+
+def brier_delta(p0, auc, steps=20000, lo=-9.0, hi=12.0):
+    mu = math.sqrt(2) * N.inv_cdf(auc)
+    h = (hi - lo) / steps
+    m1 = m2 = 0.0
+    for j in range(steps + 1):
+        z = lo + j * h
+        w = h * (0.5 if j in (0, steps) else 1.0)
+        lr = math.exp(mu * z - mu * mu / 2)
+        p = p0 * lr / (p0 * lr + 1 - p0)
+        f0 = math.exp(-z * z / 2) / math.sqrt(2 * math.pi)
+        f1 = math.exp(-(z - mu) ** 2 / 2) / math.sqrt(2 * math.pi)
+        for y, dens, py in ((1, f1, p0), (0, f0, 1 - p0)):
+            d = (p0 - y) ** 2 - (p - y) ** 2
+            m1 += w * py * dens * d
+            m2 += w * py * dens * d * d
+    sd = math.sqrt(m2 - m1 * m1)
+    return m1 / sd
+
+
+for p0, auc in ((0.05, 0.65), (0.1, 0.75), (0.2, 0.85)):
+    d = brier_delta(p0, auc)
+    print(f"  p0={p0} AUC={auc}: delta={d:.4f} n80={math.ceil(Z * Z / d / d)}")
+
+print("\n== G. equal-weight k-panel window ==")
+for s, k in ((0.05, 10), (0.05, 5)):
+    print(f"  sigma={s} k={k}: surprise SD={s / math.sqrt(k):.4f} new-panel SE={s * math.sqrt(k):.4f} 5% shift -> {0.05 / k:.4f}"
+          f"; signal/noise per resolution = {(0.05 / k) / (s / math.sqrt(k)):.2f}")
+
+print("\n== H. Kish design effect deff = 1 + (m-1) rho, FIA plot lane, Georgia measured n ~ 950 forested plots/INVYR ==")
+n = 950
+for label, m in (("county clusters (159 GA counties, m~6)", 950 / 159), ("survey-unit clusters (6 GA units, m~158)", 950 / 6),
+                 ("whole state-year common shock (m=950)", 950)):
+    row = []
+    for rho in (0.0, 0.01, 0.05, 0.2):
+        deff = 1 + (m - 1) * rho
+        ne = n / deff
+        row.append(f"rho={rho}: deff={deff:.1f} n_eff={ne:.0f} MDE={Z / math.sqrt(ne):.3f}")
+    print(f"  {label}: " + " | ".join(row))
+print(f"  P02 deff=2 at n=950 -> n_eff=475, MDE={Z / math.sqrt(475):.3f}; anytime-valid (x2.1 n) MDE={Z / math.sqrt(475 / 2.1):.3f}")
+
+print("\n== I. TTPT / LDAF periods resolved by month 6/12/24 under observed lag bounds (R = 1 Jan; strict) ==")
+
+
+def periods(period_len, lag_lo_days, lag_hi_days, horizon):
+    sure = maybe = 0
+    end = period_len
+    while end <= horizon:
+        lo = end + lag_lo_days / 30.44
+        hi = end + lag_hi_days / 30.44
+        if hi <= horizon:
+            sure += 1
+        elif lo <= horizon:
+            maybe += 1
+        end += period_len
+    return sure, sure + maybe
+
+
+for name, L, lo, hi in (("TTPT bimonthly", 2, 27, 88), ("LDAF quarterly", 3, 58, 150)):
+    print(f"  {name}: " + ", ".join(f"{h} mo: {'-'.join(map(str, periods(L, lo, hi, h)))}" for h in (6, 12, 24)))
+for name, per, m in (("TTPT", 10, 5), ("LDAF", 6, 5)):
+    for rho in (0.0, 0.5, 0.8):
+        ne = per * m / (1 + (m - 1) * rho)
+        print(f"  {name} {per} periods x {m} products rho={rho}: n_eff={ne:.1f} MDE fixed={Z / math.sqrt(ne):.2f} "
+              f"MDE anytime(x2.1)={Z / math.sqrt(ne / 2.1):.2f}")
+
+print("\n== J. P01 replicate counts ==")
+for sd in (116.1, 482.7):
+    for eps_yr in (0.5,):
+        eps = eps_yr / 0.05
+        n28 = (2.8 * sd / eps) ** 2
+        ntost = ((za + N.inv_cdf(0.9)) * sd / eps) ** 2
+        print(f"  paired sd ${sd}/ac, margin ${eps_yr}/ac/yr = ${eps:.0f}/ac PV at r=0.05: (2.8 sd/d)^2={n28:,.0f}; "
+              f"TOST (z_.95+z_.90)={ntost:,.0f}")
+for sd, gain in ((84.2, 21.6), (74.0, 32.4), (210.9, 55.6), (181.6, 88.1), (150.9, 112.6)):
+    print(f"  paired sd {sd} gain {gain}: n={(2.8 * sd / gain) ** 2:.1f}")
+
+################ indep_unitroot.py  sha256 eb624d0f33c130e25d49ac82268600f295a6d0ee1bbe0219a7f664956c934bbc
+"""AUD03a independent check of C038 (auditor-written; vectorised; different seed and estimator path than p01_identify.py).
+DF regression with constant on annual log-price AR(1) series, sigma = 0.15, stationary start for OU (burn-in 200).
+Reports: empirical 5% DF critical value under a random walk at T (size correction), P(reject) at the asymptotic -2.86
+and at the size-corrected value, and the median / 5th percentile of the naive AR(1) half-life fitted to a random walk.
+Run: python3 -I indep_unitroot.py"""
+import math
+import numpy as np
+
+rng = np.random.default_rng(20261128)
+R = 20000
+
+
+def sims(T, hl, burn=200, sigma=0.15):
+    phi = 1.0 if hl is None else math.exp(-math.log(2) / hl)
+    e = rng.standard_normal((R, T + burn)) * sigma
+    y = np.zeros((R, T + burn))
+    for t in range(1, T + burn):
+        y[:, t] = phi * y[:, t - 1] + e[:, t]
+    return y[:, burn:]
+
+
+def df_t(y):
+    x = y[:, :-1]
+    dy = np.diff(y, axis=1)
+    n = dy.shape[1]
+    xm = x.mean(axis=1, keepdims=True)
+    dm = dy.mean(axis=1, keepdims=True)
+    sxx = ((x - xm) ** 2).sum(axis=1)
+    b = ((x - xm) * (dy - dm)).sum(axis=1) / sxx
+    a = dm[:, 0] - b * xm[:, 0]
+    res = dy - a[:, None] - b[:, None] * x
+    s2 = (res ** 2).sum(axis=1) / (n - 2)
+    return b / np.sqrt(s2 / sxx), 1 + b
+
+
+for T in (25, 40):
+    t_rw, ph_rw = df_t(sims(T, None))
+    crit = np.percentile(t_rw, 5)
+    hl = np.where((ph_rw > 0) & (ph_rw < 1), -math.log(2) / np.log(np.clip(ph_rw, 1e-12, 1 - 1e-12)), np.inf)
+    print(f"T={T}: RW size at -2.86 = {np.mean(t_rw < -2.86):.3f}; size-corrected 5% critical value = {crit:.2f}; "
+          f"naive half-life on RW: median {np.median(hl):.1f} yr, 5th pct {np.percentile(hl, 5):.1f} yr")
+    for h in (10, 4, 2):
+        t, _ = df_t(sims(T, h))
+        print(f"   true half-life {h:>2}: P(reject) at -2.86 = {np.mean(t < -2.86):.3f}; size-corrected = {np.mean(t < crit):.3f}")
+
+################ parse_pop_eval.py  sha256 1ef1f3101fadf6db4ba751d09ac1cc1178fecaf0e956d83547773cffbc42cfb7
+"""AUD03a independent parser for FIADB {ST}_POP_EVAL.csv (stdlib only). Usage: python3 -I parse_pop_eval.py FILE [FILE...]
+Reports, per state: evaluation-year rows (END_INVYR >= 2010), current-area window, GRM window, CREATED_DATE lag after
+31 Dec of END_INVYR, and MODIFIED_DATE groups. Written by the auditor; does not reuse p02_power.py code."""
+import csv
+import datetime as dt
+import re
+import statistics
+import sys
+from collections import defaultdict
+
+
+def parse(path):
+    with open(path, newline="", encoding="utf-8-sig") as f:
+        rows = list(csv.DictReader(f))
+    return rows
+
+
+def months_after_year_end(created, year):
+    d = dt.datetime.strptime(created[:10], "%Y-%m-%d").date()
+    days = (d - dt.date(int(year), 12, 31)).days
+    return days, days / (365.25 / 12)
+
+
+def report(path):
+    rows = parse(path)
+    st = rows[0]["LOCATION_NM"] if rows else "?"
+    print(f"\n######## {path.split('/')[-1]}  rows={len(rows)}  state={st}")
+    by_end = defaultdict(list)
+    for r in rows:
+        try:
+            by_end[int(r["END_INVYR"])].append(r)
+        except ValueError:
+            pass
+    lags = []
+    print("END_INVYR | earliest CREATED_DATE | lag days | lag months | current-area window | GRM descr | ESTN_METHOD set")
+    for y in sorted(by_end):
+        if y < 2010:
+            continue
+        rs = by_end[y]
+        created = min(r["CREATED_DATE"] for r in rs if r["CREATED_DATE"])
+        days, mo = months_after_year_end(created, y)
+        lags.append((y, days, mo))
+        cur = [r for r in rs if "CURRENT AREA" in r["EVAL_DESCR"]]
+        win = ""
+        if cur:
+            r = cur[0]
+            win = f"{r['START_INVYR']}-{r['END_INVYR']} ({int(r['END_INVYR']) - int(r['START_INVYR']) + 1} yr) [{r['EVAL_DESCR']}]"
+        grm = [r["EVAL_DESCR"] for r in rs if "GROWTH" in r["EVAL_DESCR"]]
+        est = sorted({r["ESTN_METHOD"] for r in rs})
+        print(f"{y} | {created} | {days} | {mo:.1f} | {win} | {grm[0] if grm else '-'} | {est}")
+    if lags:
+        mos = [m for _, _, m in lags]
+        print(f"n={len(mos)} min={min(mos):.1f} median={statistics.median(mos):.1f} max={max(mos):.1f} months; "
+              f"<=12.0 mo: {sum(1 for m in mos if m <= 12.0)}/{len(mos)}")
+        recent = [m for y, _, m in lags if y >= 2014]
+        if recent:
+            print(f"  INVYR>=2014 only: n={len(recent)} median={statistics.median(recent):.1f} min={min(recent):.1f} max={max(recent):.1f}")
+    # MODIFIED_DATE groups
+    mod = defaultdict(list)
+    for r in rows:
+        mod[r["MODIFIED_DATE"][:10]].append(r)
+    print("MODIFIED_DATE groups (date: count, END_INVYR range, kinds):")
+    for d in sorted(mod):
+        rs = mod[d]
+        ys = sorted(int(r["END_INVYR"]) for r in rs if r["END_INVYR"].isdigit())
+        kinds = defaultdict(int)
+        for r in rs:
+            k = re.sub(r"^.*?: (\d{4}-\d{4}: |\d{4}-\d{4} to \d{4}-\d{4}: |)", "", r["EVAL_DESCR"])
+            kinds[k[:40]] += 1
+        print(f"  {d}: {len(rs)} rows, END_INVYR {ys[0] if ys else '-'}-{ys[-1] if ys else '-'}; {dict(kinds)}")
+    return lags
+
+
+if __name__ == "__main__":
+    allm = {}
+    for p in sys.argv[1:]:
+        allm[p.split('/')[-1]] = report(p)
+    print("\n######## cross-state summary (INVYR >= 2014)")
+    for k, lags in allm.items():
+        mos = [m for y, _, m in lags if y >= 2014]
+        if mos:
+            print(f"{k:<22} n={len(mos):<3} median={statistics.median(mos):5.1f} min={min(mos):5.1f} max={max(mos):5.1f} "
+                  f"<=12mo {sum(1 for m in mos if m <= 12.0)}/{len(mos)}  latest END_INVYR={max(y for y, _, _ in lags)}")
+
+################ count_ga_plot.py  sha256 c0ba0a7e246379615568feb1a6e53308a1dd7bf83434c90f6ad745560b35ee27
+"""AUD03a: count FIADB PLOT rows by INVYR from a {ST}_PLOT.zip without extracting (stdlib only).
+Usage: python3 -I count_ga_plot.py PATH_TO_ZIP
+Reports per INVYR: all rows, PLOT_STATUS_CD (1 = sampled, at least one accessible forest condition; 2 = sampled,
+no forest; 3 = nonsampled), rows with PREV_PLT_CN (remeasured), median REMPER, and the MEASYEAR spread."""
+import csv
+import io
+import statistics
+import sys
+import zipfile
+from collections import Counter, defaultdict
+
+path = sys.argv[1]
+z = zipfile.ZipFile(path)
+name = [n for n in z.namelist() if n.upper().endswith("_PLOT.CSV")][0]
+rows_by = defaultdict(list)
+with z.open(name) as fb:
+    rd = csv.DictReader(io.TextIOWrapper(fb, encoding="utf-8-sig", newline=""))
+    cols = rd.fieldnames
+    for r in rd:
+        rows_by[r["INVYR"]].append(r)
+print("columns present:", [c for c in ("INVYR", "PLOT_STATUS_CD", "PREV_PLT_CN", "REMPER", "MEASYEAR", "CYCLE",
+                                         "SUBCYCLE", "KINDCD", "DESIGNCD", "SRV_CN", "QA_STATUS") if c in cols])
+print("INVYR | rows | status1(forest) | status2 | status3 | remeasured(PREV_PLT_CN) | forest&remeasured | "
+      "median REMPER (forest&remeas) | MEASYEAR counts | CYCLE.SUBCYCLE | QA_STATUS")
+tot_forest = {}
+for y in sorted(rows_by, key=lambda s: int(s) if s.isdigit() else 0):
+    if not y.isdigit() or int(y) < 2000:
+        continue
+    rs = rows_by[y]
+    st = Counter(r["PLOT_STATUS_CD"] for r in rs)
+    rem = [r for r in rs if r.get("PREV_PLT_CN")]
+    fr = [r for r in rem if r["PLOT_STATUS_CD"] == "1"]
+    rp = [float(r["REMPER"]) for r in fr if r.get("REMPER")]
+    my = Counter(r.get("MEASYEAR", "") for r in rs)
+    cyc = Counter(f"{r.get('CYCLE', '')}.{r.get('SUBCYCLE', '')}" for r in rs)
+    qa = Counter(r.get("QA_STATUS", "") for r in rs)
+    tot_forest[int(y)] = st.get("1", 0)
+    print(f"{y} | {len(rs)} | {st.get('1', 0)} | {st.get('2', 0)} | {st.get('3', 0)} | {len(rem)} | {len(fr)} | "
+          f"{statistics.median(rp) if rp else '-'} | {dict(sorted(my.items()))} | {dict(cyc)} | {dict(qa)}")
+recent = [tot_forest[y] for y in range(2016, 2026) if y in tot_forest]
+print(f"forested (status 1) plots per INVYR 2016-2025: min {min(recent)} max {max(recent)} "
+      f"mean {sum(recent) / len(recent):.0f} total {sum(recent)}")
+
+################ strict_rule_timing.py  sha256 f7693b2bb816daebbe1c118bb19b3b4f914e0ff3c18c3424a41bd042bb339151
+"""AUD03a: plot-level timing of FIA resolution under the strict register-before-resolve rule (stdlib only).
+Usage: python3 -I strict_rule_timing.py POP_EVAL_DIR PLOT_ZIP [PLOT_ZIP ...]
+For each state: per evaluation END_INVYR, the CREATED_DATE of the first evaluation row, plot measurement dates
+(MEASYEAR/MEASMON/MEASDAY) for plots with INVYR = END_INVYR, and the lag from the last and median measurement to
+CREATED_DATE. Then, for a registry opened at R = 1 January of year Y, the number of sampled-forest plots
+(PLOT_STATUS_CD = 1) measured on or after R whose INVYR evaluation was created by R + 12 and R + 24 months.
+Assumes the first public appearance of a plot is the evaluation whose END_INVYR equals its INVYR, and that
+CREATED_DATE approximates first availability (a lower bound)."""
+import csv
+import datetime as dt
+import io
+import os
+import statistics
+import sys
+import zipfile
+from collections import defaultdict
+
+
+def created_by_end(pop_path):
+    out = {}
+    with open(pop_path, newline="", encoding="utf-8-sig") as f:
+        for r in csv.DictReader(f):
+            if r["END_INVYR"].isdigit() and r["CREATED_DATE"]:
+                y = int(r["END_INVYR"])
+                d = dt.date.fromisoformat(r["CREATED_DATE"][:10])
+                out[y] = min(out.get(y, d), d)
+    return out
+
+
+def plots(zip_path):
+    z = zipfile.ZipFile(zip_path)
+    n = [x for x in z.namelist() if x.upper().endswith("_PLOT.CSV")][0]
+    out = []
+    with z.open(n) as fb:
+        for r in csv.DictReader(io.TextIOWrapper(fb, encoding="utf-8-sig", newline="")):
+            try:
+                inv = int(r["INVYR"]); my = int(r["MEASYEAR"]); mm = int(r["MEASMON"] or 6)
+                md = int(r["MEASDAY"] or 15)
+                d = dt.date(my, mm, min(md, 28))
+            except (ValueError, KeyError):
+                continue
+            out.append((inv, d, r["PLOT_STATUS_CD"]))
+    return out
+
+
+def add_months(d, m):
+    y, mo = divmod(d.month - 1 + m, 12)
+    return dt.date(d.year + y, mo + 1, 1)
+
+
+def main():
+    pop_dir = sys.argv[1]
+    for zp in sys.argv[2:]:
+        st = os.path.basename(zp).split("_")[0]
+        cr = created_by_end(os.path.join(pop_dir, f"{st}_POP_EVAL.csv"))
+        ps = plots(zp)
+        by_inv = defaultdict(list)
+        for inv, d, s in ps:
+            by_inv[inv].append((d, s))
+        print(f"\n######## {st}")
+        print("END_INVYR | created | plots(INVYR) | first meas | median meas | last meas | share meas in INVYR+1 | "
+              "created - last meas (mo) | created - median meas (mo)")
+        for y in range(2014, 2027):
+            if y not in by_inv or y not in cr:
+                continue
+            ds = sorted(d for d, _ in by_inv[y])
+            med = ds[len(ds) // 2]
+            nxt = sum(1 for d in ds if d.year == y + 1) / len(ds)
+            print(f"{y} | {cr[y]} | {len(ds)} | {ds[0]} | {med} | {ds[-1]} | {nxt:.2f} | "
+                  f"{(cr[y] - ds[-1]).days / 30.44:.1f} | {(cr[y] - med).days / 30.44:.1f}")
+        print("strict rule, R = 1 Jan Y: forested plots measured >= R and published (INVYR eval created) by R+12 / R+24 mo")
+        for Y in range(2015, 2025):
+            R = dt.date(Y, 1, 1)
+            r12, r24 = add_months(R, 12), add_months(R, 24)
+            elig = [(inv, d) for inv, d, s in ps if s == "1" and d >= R and inv in cr]
+            n12 = sum(1 for inv, d in elig if cr[inv] <= r12)
+            n24 = sum(1 for inv, d in elig if cr[inv] <= r24)
+            invs24 = sorted({inv for inv, d in elig if cr[inv] <= r24})
+            print(f"  R={R}: by R+12 {n12:5d}; by R+24 {n24:5d}  (INVYRs resolved by R+24: {invs24})")
+
+
+if __name__ == "__main__":
+    main()
+
+################ di_kernel.c  sha256 f3f0d147f7a66a855f54b024cd56c4c24cadf4f3f6b1dc424ecc7c17c83ee92e
+/* AUD03a: compiled (C, -O2, single thread) analogue of p01_compute.py di_update, for a same-host ratio check.
+ * Same per-tree arithmetic: stand basal area, basal area in larger trees (sort by stand, -dbh each year),
+ * diameter growth exp(), height growth exp(), crown ratio clip, logistic mortality with one uniform draw.
+ * Usage: ./di_kernel N_TREES N_STANDS YEARS  -> prints ns per tree-year (median of 3 runs). */
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+
+static uint64_t s = 88172645463325252ULL;
+static inline double urand(void) { s ^= s << 13; s ^= s >> 7; s ^= s << 17; return (s >> 11) * (1.0 / 9007199254740992.0); }
+
+static double *g_dbh; static int *g_stand;
+static int cmp(const void *a, const void *b) {
+    int i = *(const int *)a, j = *(const int *)b;
+    if (g_stand[i] != g_stand[j]) return g_stand[i] - g_stand[j];
+    return (g_dbh[i] > g_dbh[j]) ? -1 : (g_dbh[i] < g_dbh[j]);
+}
+static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + 1e-9 * t.tv_nsec; }
+
+int main(int argc, char **argv) {
+    int n = atoi(argv[1]), ns = atoi(argv[2]), years = atoi(argv[3]);
+    double *dbh = malloc(n * sizeof(double)), *ht = malloc(n * sizeof(double)), *cr = malloc(n * sizeof(double));
+    double *ba = malloc(n * sizeof(double)), *bal = malloc(n * sizeof(double));
+    double *bas = calloc(ns, sizeof(double)), *si = malloc(ns * sizeof(double));
+    int *stand = malloc(n * sizeof(int)), *ord = malloc(n * sizeof(int));
+    unsigned char *alive = malloc(n);
+    double times[3];
+    for (int rep = 0; rep < 3; rep++) {
+        for (int i = 0; i < n; i++) { stand[i] = (int)(urand() * ns); dbh[i] = 1 + 13 * urand(); ht[i] = 10 + 80 * urand(); cr[i] = 0.2 + 0.4 * urand(); }
+        for (int k = 0; k < ns; k++) si[k] = 55 + 35 * urand();
+        double t0 = now(); long dead = 0;
+        for (int y = 0; y < years; y++) {
+            for (int k = 0; k < ns; k++) bas[k] = 0;
+            for (int i = 0; i < n; i++) { ba[i] = 0.005454 * dbh[i] * dbh[i]; bas[stand[i]] += ba[i]; ord[i] = i; }
+            g_dbh = dbh; g_stand = stand; qsort(ord, n, sizeof(int), cmp);
+            double cum = 0; int cur = -1;
+            for (int r = 0; r < n; r++) { int i = ord[r]; if (stand[i] != cur) { cur = stand[i]; cum = 0; } bal[i] = cum; cum += ba[i]; }
+            for (int i = 0; i < n; i++) {
+                double BA = bas[stand[i]], S = si[stand[i]];
+                double ddg = exp(-1.2 + 0.45 * log(dbh[i]) + 0.9 * cr[i] - 0.004 * BA - 0.01 * bal[i] + 0.01 * S);
+                dbh[i] += 0.1 * ddg;
+                ht[i] += 0.6 * exp(-0.02 * ht[i]) * (S / 70.0);
+                double c = cr[i] - 0.002 * (BA / 100.0) + 0.001; cr[i] = c < 0.1 ? 0.1 : (c > 0.9 ? 0.9 : c);
+                double pm = 1.0 / (1.0 + exp(4.0 + 1.5 * dbh[i] * cr[i] - 0.02 * bal[i]));
+                alive[i] = urand() > pm; dead += !alive[i];
+            }
+        }
+        times[rep] = (now() - t0) / ((double)n * years) * 1e9;
+        if (dead < 0) printf("x");
+    }
+    double a = times[0], b = times[1], c = times[2], med = a > b ? (b > c ? b : (a > c ? c : a)) : (a > c ? a : (b > c ? c : b));
+    printf("C -O2 distance-independent: %9d trees, %6d stands -> %7.1f ns/tree-year (median of 3: %.1f %.1f %.1f)\n", n, ns, med, a, b, c);
+    return 0;
+}
+
+################ di_kernel_incr.c = di_kernel.c with the per-year qsort replaced by an insertion re-sort after year 0 (sed transform); sha256 ee811666c5ac0040da05964fc2c9b9f2b9405041b41fcefa9829ed4774db18e1
+Build: xcrun clang -O2 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -o di_kernel di_kernel.c -lm
+
+################ build_records.py  sha256 8955fe0f193f104c315e2cad35245d7cb705cb41642e91e85f9be601d1fc0bac  (writes audit/AUD03a.jsonl.next; validated and moved to AUD03a.jsonl, sha256 f23c9f4d...5574)
+"""AUD03a: build the 25 audit records (CLAIM_SCHEMA section 9) and write AUD03a.jsonl.next. Run: python3 -I build_records.py"""
+import json
+
+RUN = "20261127T233000Z"
+BASE = "~/projects/franken_forestry"
+OUT = BASE + "/.mor/run-20261127T233000Z/audit/AUD03a.jsonl.next"
+TS = "2026-11-28T03:10:00Z"
+AUDITOR = "aud03a-fresh-agent"
+
+claims = {}
+with open(BASE + "/MOR_CLAIMS.jsonl", encoding="utf-8") as f:
+    for line in f:
+        if line.strip():
+            r = json.loads(line)
+            claims[r["claim_id"]] = r
+
+FIA = "repro/aud03a_fia.txt"
+WEB = "repro/aud03a_web_checks.txt"
+IND = "repro/aud03a_indep_derivations.txt"
+REX = "repro/aud03a_reexec.txt"
+SCR = "repro/aud03a_scripts.txt"
+P02RERUN = "python3 -I p02_power.py (scratch copy): output byte-identical to repro/p02_power_final.out (" + REX + " part 1)."
+
+R = []
+
+
+def rec(cid, outcome, corrected, evidence, execution, analysis, alt, indep, unc, impact):
+    R.append({
+        "run_id": RUN, "audit_id": "AUD03a-" + cid, "claim_id": cid, "auditor": AUDITOR, "outcome": outcome,
+        "corrected_statement": corrected, "evidence_inspected": evidence, "execution_performed": execution,
+        "resolution_analysis": analysis, "alternative_or_defeater_check": alt, "independence_assessment": indep,
+        "remaining_uncertainty": unc, "decision_impact": impact, "audit_timestamp_utc": TS,
+    })
+
+
+rec("C014", "PARTIALLY_SUPPORTED",
+    "Within a 24-36-month program, multi-decade management quality (rotation value/LEV, 30-year yield, long-run mortality trajectories, "
+    "catastrophe frequency, carbon additionality) can only be claimed (a) model-relative, against sealed synthetic truth, or (b) as hindcasts on "
+    "historical records. Hindcasts cannot satisfy register-before-resolve (INV-008) and must be a separately labelled, weaker class with leakage "
+    "disclosed. Component rates over one remeasurement interval do resolve prospectively inside the window. FIA periodic growth, mortality and "
+    "removals on remeasured plots are one such lane: FIADB CYCLE/SUBCYCLE shows 5 subcycles in GA, SC and VA, 7 in AL and TN, and 10 in West "
+    "Texas. Georgia evaluations are created 0.6-4.0 months after the last plot of an INVYR is measured. Strict-rule registration on 1 January "
+    "resolved 304-1,660 forested plots per state by R+24 in GA, AL, SC and VA in every year 2015-2024. Short-cadence series also resolve: TTPT "
+    "bimonthly (first release 46-72 days after period end; prior periods are revised), LDAF quarterly (revised), and annual disturbance products "
+    "(NBAC 4-6 months after year end; MTBS whole fire years 21-33 months). PPI monthly and AD/CVD review cadences were not re-checked.",
+    ["E027", "E028", "E252", "E254", "E263", "E266", "E269", "E287", "E289", "E307", "E308", "E309", FIA + " parts 3 and 5", WEB,
+     "raw/P02-SB-long-horizon-calibration.md RESOLUTION-LANE TABLE"],
+    P02RERUN + " Downloaded GA, AL, SC, TN, TX and VA _PLOT.zip and 10 more Southern _POP_EVAL.csv from apps.fs.usda.gov/fia/datamart/CSV/ "
+    "(2026-11-28T02:38-02:40Z) into new empty directories and parsed them with auditor-written python3 -I scripts (CYCLE/SUBCYCLE, REMPER, "
+    "measurement date versus INVYR, strict-rule plot timing). Re-fetched the TTPT, LDAF, MTBS and NBAC primary pages and PDFs with a generic user agent.",
+    "The boundary logic is sound. A hindcast's outcome predates registration by construction, and rotation value and additionality are "
+    "counterfactual (C064). FIADB fields, not design documents, confirm P00's panel fractions in operation; Georgia's median REMPER is "
+    "4.9-6.1 years. The claim's own countermodel ('FIADB publishes within months of measurement') is met for Georgia: each INVYR evaluation was "
+    "created 0.6-4.0 months after its last plot measurement, and the field season runs from about June of INVYR to November of INVYR+1. This does "
+    "not reverse the boundary for multi-decade quantities. It does take interval growth and mortality on remeasured plots out of the 'long-horizon "
+    "only' list, so grouping 'mortality' with 30-year yield overstates what cannot be resolved. The cadence premises were verified at source, "
+    "except PPI and AD/CVD.",
+    "Large-N hindcasts (MTBS, NBAC, HURDAT2, FIA history) remain non-prospective. FIA POP_EVAL rows (C055) and TTPT/LDAF values are revised after "
+    "release (TTPT footnote 4; LDAF Q1-2026 pine sawtimber -28%), so prospective lanes also need first-publication snapshots. The interval lane "
+    "certifies projection over 5-7 years, not 30-year yield.",
+    ["p02-ga-pop-eval-csv (re-parsed)", "aud03a-fiadb-multistate-plot-and-pop-eval (new download, auditor parser)",
+     "aud03a-primary-source-recheck (TTPT, LDAF, MTBS, NBAC)", "p02-power-sim (re-executed; same path as P02)", "r6-digest (not re-checked)"],
+    "FIA design documents were not fetched, so the panel fractions come from FIADB fields. CREATED_DATE is treated as a lower bound on public "
+    "availability; the actual DataMart posting date of each evaluation is unknown. PPI and AD/CVD cadences were not checked. The 2026 FIA "
+    "restructuring risk (E269) cannot yet be observed.",
+    "Keep the no-claim boundary for multi-decade quantities. List FIA interval growth, mortality and removals as a prospective component lane "
+    "(C057) rather than as long-horizon-only. Every lane resolves against first-publication snapshots (C056).")
+
+rec("C038", "VERIFIED",
+    "Stumpage mean reversion cannot be identified from 25-40 years of annual price history. At the asymptotic 5% Dickey-Fuller value (-2.86), "
+    "with 25 years the test rejects a random walk about 8%, 12-13% and 25-26% of the time at true half-lives of 10, 4 and 2 years (40 years: "
+    "8-9%, 19-20%, 50-51%). Size-corrected power is lower: 6.5%, 10% and 21% at 25 years, because -2.86 over-rejects a true random walk "
+    "(6.0-6.4%). A naive AR(1) fit to a true random walk gives a median half-life of 3.7 years at 25 years (6.1 at 40; 5th percentiles 1.0 and "
+    "1.7). Calibrating a price model by naive fit therefore builds in spurious mean reversion and pays agents timing gains that a random-walk "
+    "world would not (up to about $5.6/ac/yr, C037).",
+    ["E263", "E289", "E276", "E304", "repro/p01_identify.py", "repro/p01_identify.out.txt", REX + " part 2", IND + " part C",
+     WEB + " (TTPT listing; LDAF 'VOLUME 73')"],
+    "python3 -I p01_identify.py (scratch copy): byte-identical to repro/p01_identify.out.txt. Auditor-written vectorised re-implementation "
+    "(indep_unitroot.py, 20,000 draws per cell, seed 20261128, burn-in 200) of the DF t-test with constant and of the naive AR(1) half-life.",
+    "Every figure reproduces within Monte Carlo error in an independent implementation. At T=25, rejection at -2.86 is 8.1/12.9/25.5% (claim "
+    "8/12/26); at T=40 it is 8.8/19.8/50.0% (claim 8/19/51). The median naive half-life on a random walk is 3.7 and 6.1 years, with 5th "
+    "percentiles 1.0 and 1.7, exactly as claimed. The author's caveat that the asymptotic critical value makes power optimistic is confirmed: "
+    "the empirical 5% critical values are -2.98 (T=25) and -2.96 (T=40). The span premise fits TTPT's bimonthly series, listed back to 1999. "
+    "The C037 dollar figure is AUD03b's to audit; AUD03b recorded C037 as VERIFIED.",
+    "A panel unit-root test across products or regions could raise power, but TTPT's 5 products x 2 regions share one market and are strongly "
+    "correlated (C059). Possible defeater: the LDAF quarterly report is numbered VOLUME 73 (2026), so a 70-year LDAF series may exist in print. "
+    "At T of about 70, power rises materially. If the back issues are free and digitized, testing them is the cheapest defeater check. Not checked.",
+    ["p01-identify-sim (re-executed)", "aud03a-indep-unitroot-sim (auditor code; different seed and estimator path)"],
+    "sigma is fixed at 15%. The DF test uses a constant only, with no trend and no lag augmentation. Whether free LDAF back issues exist was not checked.",
+    "Do not calibrate world price processes by naive AR(1) fit. Declare the price process as a world-family assumption (random walk and "
+    "mean-reverting families), and check LDAF's long archive before treating identification as impossible.")
+
+rec("C045", "VERIFIED",
+    "In a numpy micro-benchmark on the shared 36-core host at load average 325/262/184, an FVS-like distance-independent tree update cost "
+    "170-380 ns per tree-year, and a k = 12 neighbour competition index added 2.3-3.0 microseconds per tree-year. An audit re-run at load 400-551 "
+    "gave 173-471 ns and 2.2-4.6 microseconds. Per-tree distance-independent cost rises with tree count (about 170 ns at 2x10^5 trees, about "
+    "400 ns at 2x10^6), so these are contended upper-side numpy timings, not a scaling constant.",
+    ["E008", "E305", "repro/p01_compute.py", "repro/p01_compute.out.txt", REX + " part 3"],
+    "python3 -I p01_compute.py (scratch copy): three runs at load 471-551, plus one run interleaved with the C kernel at load about 400, on the same host.",
+    "The observation reproduces within about 10% at the low end and inside the claim's own +/-3x contention band at the high end. The recorded "
+    "load (raw P01 line 55) matches the claim.",
+    "A less loaded host would give lower numbers. The Rust micro-benchmark under rch could not be run: rch status returned RCH-E500 (daemon timeout).",
+    ["p01-compute-bench (re-executed, same host)"],
+    "There is no uncontended or Rust timing, and the numpy cost depends on array size (cache effects).",
+    "Use these figures as an upper-side anchor only. C046 must carry the size dependence.")
+
+rec("C046", "PARTIALLY_SUPPORTED",
+    "FS-1 compute by representation (forecast; estimand: core-hours per policy evaluation at 9,000 episodes). Individual-tree state is "
+    "2.5-5x10^7 trees (7.5x10^8-1.5x10^9 tree-years per 30-year replicate). At numpy timings, an episode costs 127-570 core-s for "
+    "distance-independent trees and 1,850-5,070 core-s for distance-dependent trees, i.e. 320-1,400 and 4,600-12,700 core-h per policy "
+    "evaluation. Tree records cost 0.1-4.6 core-s per episode (0.3-11 core-h) and strata 0.015-1.5 core-s. A same-host compiled analogue "
+    "(C -O2, single thread) of the same distance-independent kernel ran at 117-337 ns per tree-year with a full re-sort each year and at "
+    "57-87 ns with an incremental re-sort, 1.5-8x below numpy. That moves the distance-independent tier to roughly 100-1,400 core-h, which is "
+    "inside the claim's own 'Rust 2-10x' branch and short of its 10x reversal. Memory is 1.2-4.8 GB per individual-tree world "
+    "(48-96 B x 2.5-5x10^7 trees), not 2.4-4.8 GB.",
+    ["E008", "E305", "E306", "repro/p01_table.py", "repro/p01_table.out.txt line 44", REX + " parts 2-4", SCR + " (di_kernel.c)"],
+    "python3 -I p01_table.py (byte-identical) and p01_compute.py (re-run). Auditor-written C kernel di_kernel.c mirrors p01_compute.py di_update: "
+    "stand BA; BAL by sort within stand; diameter, height, crown and mortality updates; one uniform draw. Built with xcrun clang -O2 and run at "
+    "2x10^5, 10^6 and 2x10^6 trees, plus a variant that re-sorts by insertion after year 0. No Rust/rch run was possible (rch status RCH-E500).",
+    "All the multiplications reproduce. The memory line in p01_table.out.txt uses 5x10^7 trees only, so the low end of the stated tree range "
+    "(2.5x10^7) gives 1.2 GB. The registered resolution (a Rust kernel under rch) was not possible. The C proxy, run under load 400+, measured "
+    "per-tree DI cost 1.5-3x below numpy with a per-year qsort and 3-8x below with incremental sorting, so the 10x reversal threshold is not "
+    "reached. The distance-dependent tier was not benchmarked in compiled code. The claim's note that a yearly kd-tree rebuild overstates cost "
+    "for static positions stands, untested.",
+    "Uncontended hardware with SIMD or multithreaded Rust could exceed 10x for DI. Per-tree cost rises with n in both numpy and C (cache), so "
+    "extrapolating from 2x10^6 to 5x10^7 trees may understate cost.",
+    ["p01-compute-bench (re-executed)", "p01-table-arith (re-executed)", "aud03a-c-kernel-same-host (auditor code)"],
+    "There is no Rust kernel, no uncontended host and no compiled distance-dependent benchmark. Per-acre state sizes remain [A].",
+    "The PU-2 representation choice is unchanged. Tree records stay at minutes to hours; individual-tree DI is order 10^2-10^3 core-h per policy "
+    "evaluation, and distance-dependent is 10^3-10^4. Run the Rust/rch benchmark once the daemon is healthy, before committing to individual trees.")
+
+rec("C047", "VERIFIED",
+    "Replicate needs depend on the lever scored. In the P01 model, price-independent levers on common random numbers have near-zero paired "
+    "variance (about 1-10 paths per world). Price-reactive levers need 14-385 paths for 80% power (paired 14-120, unpaired 23-385). Showing "
+    "that timing gains are null within +/-$0.5/ac/yr ($10/ac PV at r = 0.05) needs about 1,060-18,300 paths by (2.8 sd/delta)^2, or "
+    "1,150-20,000 by a TOST equivalence test (paired SD $116-483/ac). At 20 worlds x 5 policies that is about 1.1x10^5-1.8x10^6 episodes. At the "
+    "upper path count (1.8x10^6 episodes) the cost is 51-2,300 core-h with tree records and 6.5x10^4-2.6x10^6 core-h with individual trees "
+    "(infeasible). At the lower path count it is 3-140 and 3.7x10^3-1.5x10^5 core-h.",
+    ["E303", "E306", "repro/p01_levers.out.txt section 3", "repro/p01_table.out.txt", REX + " part 2", IND + " part A section J"],
+    "python3 -I p01_levers.py and p01_table.py (scratch copies): byte-identical outputs. Independent stdlib recomputation of n = (2.8 sd/delta)^2 "
+    "for each section-3 row, plus a TOST variant.",
+    "Paired n of 14.1, 33.3, 40.9, 112.8 and 119.1 and unpaired n of 23-385 reproduce from the printed SDs and gains. The equivalence n of 1,057 "
+    "and 18,267 reproduce; TOST with z0.95+z0.90 gives 1,154 and 19,954, about 9% more. The '1-10 paths' figure is the author's judgment from "
+    "deterministic sections 1, 2 and 4 under CRN, not a computed n. The claim's single figure of '2x10^6 episodes' and its cost ranges hold at "
+    "the upper path count only.",
+    "Estate-level runs with spread age classes would lower the paired SD; the claim's own reversal condition is an SD more than 3x lower. Not run.",
+    ["p01-levers-sim (re-executed)", "p01-table-arith (re-executed)", "aud03a-indep-power (auditor arithmetic on P01 outputs; not an independent model)"],
+    "The single-acre SD stands in for the estate SD, and all figures are internal to the model.",
+    "Price-reactive levers are cheap to score with tree records. Certifying 'no timing edge' is feasible only with tree records or strata. The "
+    "PU-3 unit of work should be paired CRN campaigns.")
+
+rec("C050", "VERIFIED",
+    "Is compute the binding constraint on honest scoring, or is it the number of independently calibrated world families (growth response, "
+    "price process, carbon protocol, land price) that the accessible evidence can support for silviculture targeting, merchandising/destination, "
+    "sale format, carbon and capital allocation? Compute binds only for individual-tree state on equivalence-style tests (C047: 10^3-10^6 core-h). "
+    "With tree records it does not (C046: 0.3-11 core-h per policy evaluation), so the question is live for the tree-record tier.",
+    ["E249", "E250", "E251", "repro/p01_table.out.txt", REX + " part 2"],
+    "python3 -I p01_table.py re-run (byte-identical) to confirm the compute side. E249-E251 rows read in MOR_CASE.md (R6 source rankings); the underlying R6 file was not re-read.",
+    "The question is well posed: it has a decision-level answer and a countable resolving step. It is pivotal: it decides between kernel speed and "
+    "calibration lanes (PU-2 versus PU-3). Case evidence does not answer it: no record counts the world families that can be calibrated. This "
+    "audit's C038 result (price-process mean reversion cannot be identified from 25-40 annual observations) is one data point on the "
+    "world-family side.",
+    "If tree records are inadequate for some levers (bucking and merchandising need stems), compute comes back in for those levers only.",
+    ["p01-table-arith (re-executed)"],
+    "The world-family count was not attempted.",
+    "Answer this before putting effort into kernel speed: count the world families that can be calibrated from E249-E251 and the verified lanes.")
+
+rec("C051", "PARTIALLY_SUPPORTED",
+    "Georgia FIA evaluations (FIADB POP_EVAL, END_INVYR 2014-2025, n = 12) were created 6.8-14.4 months after 31 December of their END_INVYR "
+    "(median 12.8; 2024: 11.1; 2025: 6.8; the excluded 2010-2013 evaluations: 0.6-5.8). They were created only 0.6-4.0 months after the last "
+    "plot measurement of that INVYR, because an INVYR's field season runs from about June of INVYR to November of INVYR+1 (8-66% of each "
+    "INVYR's plots have MEASYEAR = INVYR+1). The lag from 31 December is therefore not a publication lag after data collection.",
+    ["E252", "E269", "E307", "repro/dl_fia/GA_POP_EVAL.csv", FIA + " parts 0, 1, 3 and 5"],
+    "shasum -a 256 repro/dl_fia/GA_POP_EVAL.csv = f949456d...f094 (matches). Auditor-written parse_pop_eval.py (python3 -I) re-computed the "
+    "lags. A fresh GA_PLOT.zip (sha256 5bcbea5d...f2f4, Last-Modified 2026-11-25) was parsed for plot measurement dates by INVYR (strict_rule_timing.py).",
+    "The 2014-2025 lag values match the claim exactly: 8.0, 6.9, 13.4, 13.8, 14.4, 12.9, 13.5, 11.7, 13.4, 12.7, 11.1 and 6.8 months, median "
+    "12.8. The definition assumes INVYR is a calendar measurement year. GA_PLOT shows it is not, so read as publication delay the figure "
+    "overstates the time from measurement to creation by 6-14 months.",
+    "CREATED_DATE may precede public posting (DataMart refresh). True availability lags would then be longer, but that applies under both definitions.",
+    ["p02-ga-pop-eval-csv (re-parsed)", "aud03a-fiadb-ga-plot (new download, auditor parser)"],
+    "The public availability date of each evaluation is unknown (CREATED_DATE is a database timestamp). The pattern is for one state.",
+    "C052 and C057 should use timing based on measurement dates, not CREATED_DATE minus 31 December.")
+
+rec("C052", "REJECTED",
+    "Under strict register-before-resolve with R = 1 January, a plot counts if it is measured after R and its INVYR evaluation is published "
+    "inside the window. Each INVYR's field season runs into INVYR+1, and Georgia evaluations are created 0.6-4.0 months after the last plot "
+    "measurement. Georgia therefore resolved 374-1,660 forested plots by R+24 in every year 2015-2024 (by R+12: none in 7 of 10 years, at most "
+    "519). By R+24, AL resolved 304-1,065, SC 311-759 and VA 414-1,253 in every year; TX resolved 7-912 (under 100 in 3 of 10 years) and TN "
+    "0-716 (none in 3 of 10 years). Measured the claim's own way (CREATED_DATE minus 31 Dec of END_INVYR, INVYR >= 2014), median lags are "
+    "AL -1.7, NC 2.6, AR 4.2, SC 6.8, MS 8.5, VA 12.9, LA 17.7, FL 24.0, TN 28.9 and TX 29.4 months, so five states meet the claim's "
+    "registered reversal condition (median of at most 9 months). The strict rule is feasible inside 24 months for most Southern states, with "
+    "yields that vary by state. For Georgia the availability-time rule still resolves at R+7-14 months.",
+    ["E027", "E030", "E252", "E269", "E307", FIA + " parts 0, 2 and 5", SCR + " (strict_rule_timing.py, parse_pop_eval.py)"],
+    "Downloaded the AL, AR, FL, LA, MS, NC, SC, TN, TX and VA _POP_EVAL.csv files and the GA, AL, SC, TN, TX and VA _PLOT.zip files from "
+    "apps.fs.usda.gov/fia/datamart/CSV/ (2026-11-28T02:38-02:40Z; sha256 values in " + FIA + " part 0) into new empty directories. Ran the "
+    "auditor-written parse_pop_eval.py and strict_rule_timing.py with python3 -I.",
+    "Two defeaters. (1) The premise INVYR = calendar year is false: 8-66% of Georgia's plots in each INVYR are measured in INVYR+1, and Alabama "
+    "INVYRs start in the previous calendar year (hence negative lags). The arithmetic that the first measurement year resolves only after "
+    "R+19-26 months misplaces measurement dates. Plot-level counts under the strict rule are hundreds per state by R+24. (2) The claim's own "
+    "reversal test (at least 5 other states, measured the same way, with a median of at most 9 months) is met by AL, AR, NC, SC and MS.",
+    "Strict-rule plots measured after R come from the late part of a field season and may not be a random spatial sample (crew routing). TN and "
+    "TX are slow and lumpy, so the trap is real for those states, and at R+12 for most states. CREATED_DATE may precede public availability.",
+    ["aud03a-fiadb-multistate-plot-and-pop-eval (new download, auditor parser)", "p02-ga-pop-eval-csv (re-parsed)"],
+    "The public posting date relative to CREATED_DATE, the spatial representativeness of late-season plots, and the effect of the 2026 "
+    "restructuring (E269) are all unknown.",
+    "The FIA growth lane does not need to give up the strict rule. Register each plot before its measurement date and resolve on first "
+    "publication. Report yields per state, and do not use TN or TX alone as a single-state gate.")
+
+rec("C053", "VERIFIED",
+    "Georgia's published FIA evaluations use widening moving windows. The 2025 GRM evaluation spans time-1 2011-2020 to time-2 2016-2025. The "
+    "current-area window grew from 5 years (the 2014-2019 evaluations) to 10 years (2025: 2016-2025), through 6, 7, 8, 8 and 9 years for "
+    "2020-2024. ESTN_METHOD is post-stratification throughout. The same widening (6 to 9 years, with the start pinned at 2005) ran in the "
+    "2010-2013 evaluations and reset to 5 years in 2014. GA_PLOT shows the widening is carried by a small set of delayed plot locations: 53 "
+    "locations last measured in 2016-2020 (51 of them in 2020) that have not been revisited. About 1,330 plots per INVYR are measured on a stable "
+    "5-subcycle cycle (C067).",
+    ["E254", "E307", "repro/dl_fia/GA_POP_EVAL.csv", FIA + " parts 1, 3 and 4"],
+    "Re-parsed GA_POP_EVAL.csv with the auditor parser (python3 -I). Counted GA_PLOT.zip by INVYR and computed the latest-INVYR histogram per plot location.",
+    "Every quoted row exists with the stated window, and ESTN_METHOD is Post-Stratification for all of them. This audit adds the 2010-2013 precedent and the mechanism.",
+    "NONE_IDENTIFIED",
+    ["p02-ga-pop-eval-csv (re-parsed)", "aud03a-fiadb-ga-plot (new download, auditor parser)"],
+    "Why the 53 locations are delayed (access denial, hazard, a 2020 backlog) is unknown.",
+    "Georgia's estimates rest on about 5 panels, not 10, which matters for C054.")
+
+rec("C054", "PARTIALLY_SUPPORTED",
+    "Because a published state estimate averages a k-panel moving window, a forecaster who knows the published panels faces a resolution "
+    "surprise of about sigma/sqrt(k), and a true 5% change in the newly measured panel moves the published estimate by about 5%/k. For Georgia "
+    "the effective k is about 5: the cycle has a stable 5 subcycles, and the nominal 10-year window adds only 53 delayed plots. At sigma = 5% "
+    "the surprise SD is therefore about 2.2% and the footprint 1.0% (signal-to-noise per resolution about 0.45), not the 1.6% and 0.5% of "
+    "k = 10. A persistence-plus-panel-arithmetic baseline is hard to beat at either k, and state GRM totals are a calibration and monitoring "
+    "target, not a skill gate.",
+    ["E254", "E307", "E308", "repro/p02_power_final.out section 6 (prose section 9)", IND + " part A section G", FIA + " parts 3 and 4"],
+    P02RERUN + " Independent k-panel arithmetic (auditor code). GA_PLOT CYCLE/SUBCYCLE and delayed-location counts.",
+    "The arithmetic is exact: at k=10, surprise 1.58%, new-panel SE 15.8% and footprint 0.5%; at k=5, 2.24%, 11.2% and 1.0%. The conclusion "
+    "holds at both k, but the k=10 headline does not describe Georgia's design. The claim's 'power section 9' is the raw prose numbering; in "
+    "p02_power_final.out it is section 6.",
+    "Post-stratified estimators weight plots by stratum, not by panel, so the equal-weight model is an approximation. The EVALIDator sampling "
+    "error, the claim's cheapest check, was not retrieved.",
+    ["p02-power-sim (re-executed; same path as P02)", "aud03a-indep-power (auditor arithmetic)", "aud03a-fiadb-ga-plot"],
+    "sigma was not measured (swept over 3-10%), and the equal-weight approximation was not checked against EVALIDator.",
+    "Keep state totals out of skill gates and use the plot-level lane (C057).")
+
+rec("C055", "PARTIALLY_SUPPORTED",
+    "Georgia POP_EVAL rows were re-modified after creation in several batches. On 2023-11-03, 25 rows: the CURRENT AREA and CURRENT VOLUME "
+    "evaluations for END_INVYR 1997-2021, with no GRM rows. On 2023-08-11, the 10 GRM evaluations for END_INVYR 2004-2013. On 2025-02-12, 55 "
+    "rows: 10 GRM evaluations for END_INVYR 2014-2023, CURRENT AREA for 2022-2023, 27 ALL AREA, 15 INVASIVE and 1 DWM. Older evaluations "
+    "carry 2013-05-16. Of the 110 rows with END_INVYR <= 2023, only 3 have a MODIFIED_DATE on the same day as their CREATED_DATE. Previously "
+    "published rows are therefore routinely re-modified; whether estimates changed is unknown.",
+    ["E307", "repro/dl_fia/GA_POP_EVAL.csv", FIA + " parts 1 and 6"],
+    "python3 -I parse of MODIFIED_DATE grouped by date and by EVAL_DESCR type.",
+    "The two dates the claim names exist. But 'evaluations from 1997-2021 carry 2023-11-03' is true only of the current area and volume "
+    "evaluation types; the GRM evaluations for 2004-2013 were modified on 2023-08-11. Revisions are broader than stated.",
+    "A metadata-only modification (for example to description or flag fields) is not ruled out.",
+    ["p02-ga-pop-eval-csv (re-parsed)"],
+    "The BATCHES step that compares an archived estimate with the current one for a pre-2023 EVALID was not done: no archived snapshot was available to this auditor.",
+    "Supports C056. The cause is still unknown.")
+
+rec("C056", "VERIFIED",
+    "A forecast registry must resolve every real-world target against a hashed snapshot taken at first publication, and record later revisions "
+    "as separate events. Any hindcast lane must use locally archived vintages. This applies to FIA, whose POP_EVAL rows are routinely "
+    "re-modified (C055; cause unknown), and equally to the Southern price lanes, where revisions of published values are documented. TTPT's "
+    "footnote 4 reads 'Prices listed for previous periods may differ from previously published values because additional data were received', "
+    "and TTPT has re-posted issues (Sep-Oct 2025 'Updated'; May-Jun 2026 re-uploaded on 2026-11-05). LDAF's Q1-2026 state pine sawtimber was "
+    "$62.48/MBF in the Q1 report and $44.96 in the 'Previous Quarter' column of the Q2 report (-28%).",
+    ["E027", "E030", "E307", "E309", "E318", FIA + " part 6", WEB + " (TTPT footnote 4 and media API; LDAF Q1/Q2 2026)"],
+    "Re-parsed MODIFIED_DATE (python3 -I). Fetched the TTPT issue PDF and media listing and the LDAF Q1 and Q2 2026 PDFs (pdftotext -layout).",
+    "The supporting claim C055 holds in substance: rows are re-modified after release, more broadly than C055 states. The acceptance test "
+    "(reproduce the first-published estimate for a pinned EVALID from the archived snapshot hash) is concrete. The rule is better justified "
+    "for TTPT and LDAF, where value revisions are observed directly, than for FIA, where the changes may be metadata-only. As the claim's "
+    "alternative check says, it remains a cheap guard either way.",
+    "If the FIA modifications are metadata-only, the rule costs storage only.",
+    ["p02-ga-pop-eval-csv (re-parsed)", "aud03a-primary-source-recheck (TTPT, LDAF)"],
+    "The cause of the FIA modifications is unknown, and LDAF's first-release dates are unknown (only '_updated' PDFs are visible).",
+    "Make the first-publication snapshot plus revision events a registry invariant for every lane, not only FIA.")
+
+rec("C057", "PARTIALLY_SUPPORTED",
+    "FIA plot-remeasurement lane: register per-plot periodic annual net growth, mortality and removals for every plot due for remeasurement, "
+    "before the plot's measurement date (strict rule) or before publication (availability rule), and resolve from the first publication of that "
+    "INVYR (hashed snapshot). Georgia measures about 1,330 plots per INVYR, about 960 of them forested (894-1,007 for 2016-2025); all are "
+    "remeasurements, with median REMPER 4.9-6.1 years. AL and VA have about 600 forested plots per INVYR, SC about 480 and TN about 350. The "
+    "design effect is unknown. At deff 2, Georgia's n_eff is about 475 per INVYR (MDE 0.11 fixed-n, 0.165 anytime-valid). A state-year common "
+    "shock (weather, a market-driven harvest pulse) with intra-class correlation 0.01-0.05 gives deff 10-50 and n_eff 20-90 per state-year, so "
+    "delta < 0.2 needs pooled multi-state panels. Under the strict rule with R = 1 January, 374-1,660 Georgia forested plots resolve by R+24 "
+    "(none by R+12 in 7 of 10 years): timing binds at M12, and the correlation structure, not the plot count, binds the MDE at M24. The lane "
+    "certifies interval projection skill on unpublished remeasurements, not foresight and not 30-year yield. The promotion threshold (at least "
+    "100 forested plots per year) is met in GA, AL, SC, VA, TX and TN.",
+    ["E252", "E253", "E254", "E278", "E307", "E308", FIA + " parts 3 and 5", IND + " part A section H"],
+    "Ran the prototype step: counted GA, AL, SC, TN, TX and VA _PLOT.zip by INVYR and PLOT_STATUS_CD with the auditor parser (python3 -I). "
+    "Computed a Kish design-effect sensitivity (auditor code). " + P02RERUN,
+    "The plot-count premise [U] was low by about 1.2-2.4x for Georgia (400-800 claimed, about 960 forested measured). The deff of about 2 is "
+    "unsupported and decisive. With 6 survey units (m about 158) and rho 0.05, deff is 8.9 (n_eff 107); a whole-state common shock with rho "
+    "0.01 gives n_eff 91. 'Timing, not n, binds' is wrong once C052 is corrected, because strict-rule plots resolve within 24 months in most "
+    "Southern states.",
+    "Coordinates are fuzzed or swapped (E253), which degrades covariates but not outcomes. The ban on lidar/NAIP matching stays (E278).",
+    ["aud03a-fiadb-multistate-plot-and-pop-eval (new download)", "p02-ga-pop-eval-csv (re-parsed)", "p02-power-sim (re-executed)", "r6-digest (not re-checked)"],
+    "The intra-class correlation of plot-level forecast errors has not been measured. Late-season plots may be a selected subset. CREATED_DATE "
+    "may differ from public availability.",
+    "Promote the lane, but do not assume deff 2: its gate must estimate rho from first-resolution residuals and pool states.")
+
+rec("C058", "VERIFIED",
+    "TTPT publishes bimonthly East Texas volume-weighted average stumpage from up to 60 cooperators. On 2026-11-28 the Jul-Aug 2026 issue was "
+    "posted (datePublished 2026-10-20) and Sep-Oct was not. Over the last seven issues the measured first-release lag is 46-72 days (median 50), "
+    "inside the claim's bound of 27-88 days. Each issue reports 5 products (pine sawtimber, pine pulpwood, pine chip-n-saw, hardwood mixed "
+    "sawtimber, hardwood pulpwood) for Northeast and Southeast Texas plus statewide, with 4-83 sales per average and '**' where there were "
+    "fewer than three sales; earlier periods are revised. LDAF publishes quarterly Louisiana stumpage from bid and negotiated sales (excluding "
+    "inter- and intra-company sales and long-term contracts) for 5 areas x 8 products. Q2 2026 was visible, as an 'updated' PDF created "
+    "2026-11-09, and Q3 was not, so the first-release lag is between 58 and 150 days.",
+    ["E263", "E289", "E309", WEB + " (TTPT, LDAF)"],
+    "curl with a generic user agent: the TTPT listing page, the Jul-Aug 2026 item page (JSON-LD datePublished), the WP media API and "
+    "TTPT-2025-May-June.pdf; the LDAF forestry-reports page and the Q1 and Q2 2026 PDFs (pdftotext -layout, pdfinfo, HTTP headers).",
+    "Every stated fact is confirmed at the primary source. The previously [U] product list and per-average counts are now observed.",
+    "The first release of LDAF Q2 may have preceded the 2026-11-09 'updated' file; the bound holds either way.",
+    ["aud03a-primary-source-recheck (TTPT, LDAF)", "p02-resolution-lane-web-checks (prior pass)"],
+    "LDAF first-release dates are unknown (only updated PDFs are visible), and only one TTPT issue PDF was opened.",
+    "The cadence inputs to C059 and C099 are confirmed. Add revision handling (C056).")
+
+rec("C059", "VERIFIED",
+    "Within 24 months under the strict rule, Southern stumpage series yield 10-11 TTPT periods and 6-7 LDAF quarters. That is an n_eff of about "
+    "12-55 for TTPT (5 products) and about 7-35 for LDAF at cross-product correlation rho of 0.8 to 0, with a minimum detectable standardized "
+    "skill margin delta of about 0.35-0.93 fixed-n (0.51-1.35 anytime-valid). A coverage alarm for gross miscalibration (nominal 80%, true 58%) "
+    "has power 0.74 at n_eff 24 (rho about 0.27). It reaches a sustained 0.8 only at n_eff of at least 34 (TTPT with rho at most about 0.1), "
+    "and falls to 0.3-0.55 at rho 0.5-0.8. Moderate miscalibration (true 70%) cannot be detected (power at most 0.43 at n_eff 50). The series "
+    "support descriptive coverage monitors with an alarm that may fire. They cannot certify modest skill over persistence.",
+    ["E263", "E289", "E028", "E308", "repro/p02_power_final.out sections 1-5", IND + " part A sections A, B, D, I and part B", WEB + " (TTPT PDF)"],
+    P02RERUN + " Independent derivations (auditor code): fixed-n, e-process first crossing, exact binomial, period counts under the observed "
+    "lag bounds. Opened the TTPT May-June 2025 PDF.",
+    "Every number reproduces: MDE 0.72, 0.56 and 0.35 at n of 12, 20 and 50, and power 0.741 at n=24 (reject at 9 or more misses). The "
+    "countermodel fails at the source. TTPT has 5 products x 2 regions, at most 10 region cells; hardwood sawtimber is often suppressed and the "
+    "regional cells share one market. That is short of the 15 weakly correlated cells the countermodel requires. This wording settles the "
+    "BATCHES section 4 flag on C059 versus C099.",
+    "Pooling TTPT with LDAF and other states raises n_eff but mixes unit bases and redaction. It does not reach the 155 needed for delta 0.2 by M24.",
+    ["p02-power-sim (re-executed)", "aud03a-indep-power (auditor code)", "aud03a-primary-source-recheck (TTPT PDF)"],
+    "rho has not been measured, and only one TTPT PDF was inspected.",
+    "Treat Southern price lanes as monitors.")
+
+rec("C060", "VERIFIED",
+    "Whole-year disturbance outcomes resolve slowly and coarsely. MTBS releases quarterly (early February, May, August and November). Its "
+    "data-availability page says 'the MTBS team is mapping fires from 2023, 2024 and 2025 fire season ... planning to have 2023 and 2024 fires "
+    "completed by the end of FY2026', so a whole fire year completes about 21-33 months after it ends. The page was unchanged after FY2026 ended "
+    "on 2026-09-30, so completion is unconfirmed. LANDFIRE annual disturbance for year Y arrived on 30 September of Y+1, about 21 months after "
+    "R (not re-checked here). NBAC publishes fire year Y 4-6 months after year end (2022: 2023-06-30; 2023: 2024-05-30; 2024: 2025-05-06; "
+    "2025: 2026-05-13, posted 2026-05-22), about 16-18 months after a 1 January registration. Each annual product gives about one outcome per region-year.",
+    ["E287", "E266", "E309", WEB + " (MTBS, NBAC)"],
+    "Fetched mtbs.gov/data-availability and the listings at cwfis.cfs.nrcan.gc.ca/downloads/nbac/ and /archive/ with a generic user agent.",
+    "The MTBS statement is confirmed; the claim's quotation paraphrases the page's wording. The [P] NBAC point is now confirmed by four dated "
+    "releases, and the reversal condition is not met.",
+    "Per-fire MTBS severity can still be forecast once a perimeter is known (O(10^2) fires per year), but the non-random mapping order has not been examined.",
+    ["aud03a-primary-source-recheck (MTBS, NBAC)", "p02-resolution-lane-web-checks (prior pass)"],
+    "The LANDFIRE date was not re-checked, and the MTBS page may be stale.",
+    "Disturbance products are calibration monitors giving one outcome per region-year. NBAC fits inside 24 months.")
+
+rec("C061", "VERIFIED",
+    "Catastrophe frequency cannot be resolved prospectively in program time. Distinguishing a rate ratio of 2 (one-sided alpha 0.05, power 0.8) "
+    "needs about 9 expected events under H0: 9.01 by variance stabilization, 9.1 by the exact Poisson test, and power stays at or above 0.8 only "
+    "above 10.1. That is about 900-1,010 independent unit-years for a 1%/yr event (4,500-5,050 for 0.2%/yr). Hurricanes and fire seasons hit "
+    "many units at once, so far fewer than the roughly 450-505 independent units needed over 2 years are observed. Catastrophe frequency and "
+    "severity tails must remain ModelledUncalibrated or Transferred with a UU term, and pooled pixel burn probabilities test the mean rate, not "
+    "the tail. (The source section is p02_power_final.out section 10, not section 8.)",
+    ["E216", "E266", "E020", "E023", "E308", "repro/p02_power_final.out section 10", IND + " part A section E"],
+    P02RERUN + " Independent variance-stabilized and exact one-sample Poisson power scans (auditor code).",
+    "The arithmetic is verified; discreteness makes the exact requirement slightly higher. No countermodel was found: no in-window design has "
+    "hundreds of independent exposure units with low cross-unit correlation.",
+    "Hindcast calibration on MTBS, NBAC and HURDAT2 is not prospective (C014).",
+    ["p02-power-sim (re-executed)", "aud03a-indep-power (auditor code)"],
+    "Cross-unit correlation has not been measured, but higher correlation would only strengthen the claim.",
+    "Keep catastrophe tails out of real-world gates.")
+
+rec("C062", "PARTIALLY_SUPPORTED",
+    "Sale-level public timber auctions are the highest-n fast price lane: register each sale's winning bid, together with P(no sale), before "
+    "auction close, using the published appraisal or upset price. Verified volumes: BCTS issued 133 licences in April-December 2025 (3.23 M m3; "
+    "median 20,559 m3, range 321-102,264) and recorded 10 no-bid sales, about 190 scored resolutions per year. Its 'annually sells up to 13 "
+    "million cubic metres' is a web capacity statement; in FY2024-25 BCTS actually auctioned 4.62 M m3 (target 7.50). WA DNR sold 99 of 100 "
+    "board and regional sales in FY2026 (403,744 MBF offered), plus separate log-sort sales. BLM O&C and Idaho IDL counts are unverified. That "
+    "makes about 290 verified resolutions per year and a 12-month MDE of about 0.15 fixed-n (0.21 anytime-valid), if sales are independent "
+    "after conditioning on appraisal; delta 0.10 needs about 620. Competition is thin (30% of BCTS licences had a single bidder), and clustering "
+    "by business area and quarter will cut n_eff. Scope: public timber in BC, the PNW and the Inland West; the lane says nothing about Southern "
+    "private stumpage.",
+    ["E264", "E263", "E276", "E243", "E309", WEB + " (BCTS page; BCTS FY2024-25 APPR Appendix 1; BCTS FY2026 Q3 report; WA DNR FY2026 results)", IND + " part A section A"],
+    "Fetched the BCTS page, the FY2024-25 Annual Public Performance Report, the FY2026 Q3 Volume Auctioned & Licence Issued report and the WA "
+    "DNR timber auction results PDFs with a generic user agent. Tallied rows with python3 -I over the pdftotext output.",
+    "The prototype step is done. BCTS alone passes the retirement threshold (at least 100 licences a year with recoverable bids). The claimed "
+    "300-600 per year is reached, at its low end, only with BCTS plus WA DNR, and the 13 M m3 premise overstates actual volume about 2.8x. "
+    "P02's licence examples (TA2438, 7,978 m3; TA1510, 29,218 m3) are rows of the Q3 table.",
+    "Thin competition and bidding anchored on appraisal may keep winning bids close to appraisal: low variance and an easy baseline, so little "
+    "headroom for skill. Untested.",
+    ["aud03a-primary-source-recheck (BCTS, WA DNR)", "p02-power-sim (re-executed)", "r6-digest (not re-checked)"],
+    "BLM and IDL counts are unknown. Whether an appraisal or upset price is published before close for every BCTS licence was not checked. "
+    "Correlation within business areas has not been measured.",
+    "Keep the auction lane as the powered price lane, sized at about 290 resolutions per year until BLM and IDL are counted. Plan its gates at "
+    "delta of about 0.15-0.2 (anytime-valid) by M24, not 0.10.")
+
+rec("C063", "VERIFIED",
+    "Mill-event and annual severance lanes cannot certify skill within 24 months. For a calibrated forecaster against climatology the Brier "
+    "delta is about 0.05-0.26 (base rates 5-20%, AUC 0.65-0.85), which needs about 92-2,860 binary questions; numerical integration gives "
+    "2,745 at the low end against P02's Monte Carlo 2,862. Mill events number O(10^1) per year [U] and cluster on common market shocks, and "
+    "LDAF annual severance gives one year of parish-by-species cells. Both lanes are monitors, and mill-event questions need registered "
+    "definitions (announced versus implemented, curtailment versus permanent closure, resolution source).",
+    ["E192", "E262", "E274", "E308", "repro/p02_power_final.out section 7", IND + " part A section F"],
+    P02RERUN + " Independent Brier-delta numerical integration (binormal equal-variance signal, Bayes-calibrated posterior; auditor code).",
+    "The Brier deltas (0.0475, 0.1064, 0.2594) reproduce, with n of 92-2,745 analytically against 92-2,862 by Monte Carlo. The countermodel is "
+    "not met: E262 records no canonical free registry of mill events (EPA FRS 'Closed mills linger').",
+    "A paid or curated registry with at least 100 well-defined events a year would reverse the claim, but it falls outside the free-data scope.",
+    ["p02-power-sim (re-executed)", "aud03a-indep-power (auditor code)"],
+    "The mill-event count is [U], and the format of LDAF's annual severance report was not re-checked.",
+    "Use these lanes as monitors only.")
+
+rec("C064", "VERIFIED", claims["C064"]["statement"],
+    ["E186", "E282"],
+    "None (definitional).",
+    "Both estimands require an unrealized policy path on the same unit, and no in-scope design observes one. No countermodel exists within the "
+    "exclusions (no action on real lands).",
+    "Matched-comparison and hindcast designs estimate these quantities under identification assumptions; they do not observe them.",
+    ["p02-definitional-argument"],
+    "None material.",
+    "LEV and additionality stay model-conditional.")
+
+rec("C065", "VERIFIED",
+    claims["C065"]["statement"] + " Component calibration in the real-world lane comes from the FIA plot lane (prospective under the strict "
+    "rule in most Southern states, C052 as corrected), the public-auction lane (about 290 verified resolutions per year, C062) and disturbance "
+    "monitors. Every lane resolves against first-publication snapshots (C056).",
+    ["E020", "E022", "E027", "E043", "E088", "E093", FIA + " part 5", WEB],
+    "No separate execution; this relies on the supports audited in this batch.",
+    "Supports: C064 and C059 are verified; C060 is verified; C014 is partially supported, and its boundary holds for multi-decade quantities; "
+    "C057 is partially supported, stronger than claimed on n and timing and weaker on deff; C062 is partially supported, with a smaller n. "
+    "None of these corrections undermines the wording rule or the architecture, and the FIA corrections strengthen the component-calibration "
+    "leg. The acceptance test (claim templates carry estimand, lane, baseline, window and world-family fields; the renderer refuses unscoped "
+    "wording) is concrete and checkable.",
+    "A hindcast lane on archived vintages can provide multi-decade evidence only as a separately labelled, weaker class.",
+    ["p02-power-sim (re-executed)", "aud03a-fiadb-multistate-plot-and-pop-eval", "aud03a-primary-source-recheck"],
+    "Loss items 1-2 are lead-constructed and unratified (C024). The availability of sealed synthetic truth (E043, E088, E093) was not re-checked.",
+    "Adopt the claim-template fields and the renderer's refusal of unscoped wording.")
+
+rec("C066", "PARTIALLY_SUPPORTED",
+    "Each registered forecast row should carry: estimand id; spatial and temporal support; resolution source and snapshot rule (first "
+    "publication, hashed, with later revisions recorded as events, which TTPT and LDAF need as much as FIA); expected availability window; rule "
+    "flag (strict or availability-time); the baseline forecast, registered in the same transaction with the same information set; scoring "
+    "rule; cluster id; and gate eligibility. A gate may use a lane only if the lane's n_eff at the gate date reaches the n that the gate's "
+    "actual sequential procedure requires for the declared delta. The anytime-valid normal-mixture e-process needs about 2.1x fixed-n in "
+    "P02's two-sided form (about 1.75x one-sided). Alpha spending at alpha_i = alpha/[i(i+1)] inflates fixed-n by 1.27x (i=1), 2.31x (i=5), "
+    "2.80x (i=10) and 3.97x (i=50). Combined, they give about 3.7x at i=5 and 4.2x at i=10 (delta 0.3), less than the product of the two. By "
+    "that test the public-auction lane (about 290 verified resolutions per year) and the FIA plot lane pooled across states can carry gates at "
+    "delta of about 0.15-0.2 within 24 months. A single-state FIA gate depends on the unmeasured design effect: Georgia's n_eff per state-year "
+    "ranges from about 20 (rho 0.05 state-wide) to 475 (deff 2). Stumpage series and disturbance products carry calibration and coverage monitors.",
+    ["E027", "E028", "E070", "E087", "E088", "E089", "E308", "repro/p02_power_final.out sections 1-3 and 9", IND + " part A sections B, C and H",
+     WEB + " (TTPT footnote 4; LDAF revision; B5 scripts)"],
+    P02RERUN + " Auditor first-crossing simulation of the normal-mixture e-process (two-sided, and one-sided half-normal mixture), also at "
+    "alpha_i thresholds. Closed-form alpha_i inflation.",
+    "The alpha_i inflations match exactly (1.270, 2.307, 2.798, 3.969), and the e-process ratio of 2.05-2.12 reproduces P02's 2.07-2.28. The "
+    "inference cites sections 1-6, but alpha spending is section 9 of p02_power_final.out. Multiplying 2.1x by 1.3-4x overstates the "
+    "requirement by up to about 30%. The lane conclusion depends on C057's design effect and on C062's verified count. The script in the "
+    "acceptance test does not exist yet: b5_wedge_econ_and_corpus_probe.py:157-183 counts release epochs and raw rows from a calendar without "
+    "correlation adjustment.",
+    "If no lane is powered, the fallback is descriptive-only reporting (C100).",
+    ["p02-power-sim (re-executed)", "aud03a-indep-power (auditor code)"],
+    "rho per lane has not been measured, and BLM and IDL counts are unknown.",
+    "Compute the gate's required n from the actual combined procedure, not the product of the inflations. Add a snapshot-and-revision field "
+    "for every lane. Estimate rho from the first resolutions before enabling any gate.")
+
+rec("C067", "VERIFIED",
+    "Answered by AUD03a: only a small set of plots was delayed. GA_PLOT (DataMart, Last-Modified 2026-11-25) shows about 1,326-1,350 plots per "
+    "INVYR for 2016-2024 (1,275 so far for 2025), about 960 of them forested and all remeasurements, with median REMPER 4.9-6.1 years. The "
+    "cycle is a stable 5 subcycles (CYCLE.SUBCYCLE 11.1-11.5 for 2015-2019, 12.1-12.5 for 2020-2024, 13.1 for 2025). The widening "
+    "current-area window is carried by 53 plot locations last measured in 2016-2020 (51 of them in 2020) that have not been revisited. "
+    "Per-year plot resolutions are not halved, and remeasurement intervals are not lengthening. The same widening occurred in 2010-2013 and "
+    "reset in 2014.",
+    ["E252", "E269", "E307", FIA + " parts 3 and 4"],
+    "Downloaded GA_PLOT.zip (sha256 5bcbea5d...f2f4) into a new empty directory. Counted rows by INVYR, PLOT_STATUS_CD, CYCLE.SUBCYCLE and "
+    "REMPER, and computed each plot location's latest INVYR (python3 -I, auditor parser).",
+    "The question was well posed and pivotal (it set C057's per-year n), and case evidence did not answer it. Its cheapest step answers it "
+    "decisively: only a small set of plots was delayed.",
+    "The 53 delayed plots could differ systematically from the rest (access denial, hazard), a small selection effect. The 2025 count (1,275) may still grow.",
+    ["aud03a-fiadb-ga-plot (new download, auditor parser)"],
+    "Why the 53 locations were not revisited is unknown, and EVALIDator plot counts were not cross-checked.",
+    "C057's per-year n stands at about 960 forested Georgia plots; it is not halved.")
+
+rec("C099", "PARTIALLY_SUPPORTED",
+    "No powered skill claim for Southern stumpage prices is possible inside 24 months, and no powered calibration claim either unless "
+    "cross-cell correlation is below about 0.1. TTPT and LDAF reach about 12-55 and 7-35 effective resolutions by month 24 (rho 0.8 to 0), "
+    "whereas delta 0.2 needs 155 fixed-n (about 270-325 anytime-valid) and even delta 0.35 needs 51. A coverage alarm for gross miscalibration "
+    "(nominal 80%, true 58%) reaches power 0.8 only at an n_eff of about 34 or more; its power is 0.74 at n_eff 24 and 0.3-0.55 at rho 0.5-0.8. "
+    "Coverage monitors on these series are therefore alarms that may fire, not powered calibration claims. No B5 script computes a "
+    "correlation-adjusted n_eff from the stream calendar. b5_gate_arithmetic.py:116 uses a fixed grid [6, 12, 18, 24, 35, 50, 100, 200, 500]. "
+    "b5_wedge_econ_and_corpus_probe.py:157-183 counts release epochs and raw rows from a calendar without correlation adjustment, using TTPT 3 "
+    "pine products and BCTS about 15 licences per quarter, against about 44 issued per quarter observed.",
+    ["E263", "E289", "E308", IND, WEB + " (B5 scripts section; TTPT PDF)",
+     "planning/brenner/deliverables/scripts/b5_gate_arithmetic.py:116 (sha256 a994fca0...6463)",
+     "planning/brenner/deliverables/scripts/b5_wedge_econ_and_corpus_probe.py:157-183 (sha256 861e9fad...7c01)"],
+    "Read both B5 scripts (untracked working-tree files; hashes recorded). " + P02RERUN + " Exact binomial power scan over n_eff 7-50 and rho 0-0.8 (auditor code).",
+    "The numbers are P02's, and this auditor re-derived them independently. Scope settled per the BATCHES section 4 flag. The 'no powered "
+    "calibration' half holds unless rho is about 0.1 or lower, which the shared two-month market shock makes implausible, and C059's power of "
+    "0.74 at n=24 is below the 0.8 convention. The two claims now share one wording. The script premise holds for correlation-adjusted n_eff, "
+    "but a calendar-based raw count does exist.",
+    "Pooling other Southern states' series would raise n_eff, but no free pooled series was identified; the paid series are E276.",
+    ["p02-power-sim (shared with C059; not a second path)", "aud03a-indep-power (auditor code)", "adj-x4-recheck (script lines re-read by this auditor)"],
+    "rho has not been measured.",
+    "Southern price lanes are descriptive. B5 should compute a correlation-adjusted n_eff from the calendar, and should correct its BCTS rate.")
+
+rec("C100", "PARTIALLY_SUPPORTED",
+    "Use TTPT as the primary calibration anchor for Southern stumpage, resolving each period against its first-published issue and recording "
+    "TTPT's own revisions (footnote 4) as events. Treat Louisiana LDAF as a validation stream with Redacted cells, its own unit basis and an "
+    "outcome_vintage_rule. Its pine-product cells were suppressed 6/15 (40%) in Q1 2026 and 8/15 (53%) in Q2 2026, and its Q1-2026 state pine "
+    "sawtimber was revised from $62.48 to $44.96/MBF (-28%; chip-n-saw -31%), all verified at source. Report calibration per domain, with "
+    "release epochs as clusters. In the M12-M24 honesty loop, report descriptive scores and e-process paths for Southern prices, not powered "
+    "calibration claims. Take powered real-world resolution from high-count streams: sale-level auction bids (verified at about 190 "
+    "resolutions per year for BCTS and about 100 for WA DNR) and FIA remeasured plots registered as panels (the strict rule is feasible; C052 "
+    "as corrected). Annual disturbance products (LCMS, LANDFIRE, NBAC) give about one outcome per region-year and are monitors, not powered "
+    "lanes. Re-key pre-mortem PM-6 ('Southern clock never powers'). Under the verified calendar only 6-8 Southern release epochs exist at M12, "
+    "even with registration at M0, and about 4-7 with registration at M3 (the B5 calendar probe's lag-free count is 7). The trigger 'fewer than "
+    "10 Southern epochs at M12' therefore fires by construction. Key PM-6 instead to slippage against the calendar, for example a TTPT issue "
+    "more than 88 days late or fewer than 5 epochs at M12.",
+    ["E263", "E289", "E318", "E309", WEB + " (LDAF Q1/Q2 2026; TTPT; BCTS; WA DNR; B5 scripts)", IND + " part A section I"],
+    "Fetched and parsed the LDAF Q1 and Q2 2026 'updated' PDFs and counted the pine cells. Opened a TTPT issue PDF. Tallied the BCTS and WA DNR "
+    "results. Counted periods under the observed lag bounds (auditor code).",
+    "The [U] LDAF figures (E318) are verified at the primary source. Supports: C099 is partially supported, and its settled scope is "
+    "consistent with the descriptive-only ruling; C057 is partially supported; C062 is partially supported, with a count of about 290 a year; "
+    "C058 is verified; C060 is verified, and it states that annual products give one outcome per region-year, which contradicts calling "
+    "LCMS/LANDFIRE powered. The PM-6 trigger is predetermined by the calendar, so it carries no information.",
+    "Alternatives: pool TTPT and LDAF as joint anchors, or choose a PNW/BC wedge, where the auction lanes give powered price resolution (C025, C062).",
+    ["aud03a-primary-source-recheck (LDAF, TTPT, BCTS, WA DNR)", "adj-x4-recheck", "p02-power-sim (re-executed)"],
+    "Only '_updated' LDAF PDFs are visible, so the -28% may compare a revised Q1 figure with a later revision rather than with the first "
+    "release. BLM and IDL counts are unknown.",
+    "Adopt the recommendation with three changes: give TTPT a vintage rule too, treat LCMS/LANDFIRE as monitors, and re-key PM-6.")
+
+with open(BASE + "/.mor/run-20261127T233000Z/audit/AUD03a.CLAIMS.txt", encoding="utf-8") as f:
+    want = [t for line in f if not line.startswith("#") for t in line.split()]
+got = [r["claim_id"] for r in R]
+assert got == want, (got, want)
+assert len(set(r["audit_id"] for r in R)) == len(R) == 25
+allowed = {"VERIFIED", "PARTIALLY_SUPPORTED", "HYPOTHESIS", "REJECTED", "DUPLICATE", "NON_MATERIAL", "SUPERSEDED"}
+assert all(r["outcome"] in allowed for r in R)
+with open(OUT, "x", encoding="utf-8") as f:
+    for r in R:
+        f.write(json.dumps(r, ensure_ascii=False) + "\n")
+print("wrote", OUT, len(R))

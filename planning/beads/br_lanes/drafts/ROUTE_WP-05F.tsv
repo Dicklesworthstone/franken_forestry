@@ -1,0 +1,33 @@
+bead	req_id	change
+BD-150	B3D-WP-05a-100	SiteDraw gains `fvs_sn_eco_unit: Known<FvsSnEcoUnit>` after eco_unit (§14.4 edit); key only, filled by its callers
+BD-154	B3D-WP-05a-100	reads the OPEN-LB-6 key from SiteDraw.fvs_sn_eco_unit (700 on Unknown); no handle, no edge; DGCONS tests set it per eco unit; replaces the 04-03/-33 channel flag
+BD-161	B3D-WP-05a-100	fills SiteDraw.fvs_sn_eco_unit from LandbaseView::fvs_sn_eco_unit (key only, Unknown stays Unknown); stand_meta_site_reads_stand_site checks it
+BD-846	B3D-WP-05a-100	fills SiteDraw.fvs_sn_eco_unit per pair from EcoCrosswalk::fvs_sn(&pair.eco_unit) before stepping M-FVS-SN; this is its 04-33 lookup call
+BD-156	B3D-WP-05a-100	the parity harness sets SiteDraw.fvs_sn_eco_unit from each fixture's FVS-SN eco-unit input
+BD-151	B3D-WP-05a-101	rule 8 is LEAD DECISION B3D-WP-05a-101: a KernelRow for every kernel a certified step calls (one per GrowthModel impl), simd and parallel_reduction false, 100 ns/record-year for member step kernels
+BD-154	B3D-WP-05a-101	its KernelRow cites B3D-WP-05a-101, not 05a-13 (one row for its GrowthModel impl); drop the citation flag
+BD-157	B3D-WP-05a-101	cites B3D-WP-05a-101 for the kernels.toml unit cost; reports measured c_rec against the 100 ns row value and never rewrites it; drop the citation flag
+BD-152	B3D-WP-05a-102	admit_stand_level(card, card_ref, ratios) is decided, not a B3 reading; the property test keeps #[cfg(test)] members; production admission is BD-161's; drop the reachability flag
+BD-161	B3D-WP-05a-102	runs INV-GROW-6 admission before a stand_level response card first applies: 64 lists per B3D-WP-05a-13, treated and untreated through BD-151's driver, ratios to admit_stand_level; a 710 card stays stand-level only (test stand_level_card_admitted_before_use)
+BD-152	B3D-WP-05a-103	709 tests card.source against the fvs_sn MANIFEST.json id, capture and outputs digests (oracle_sources); SiteIndexBody { species, base_age_y: u16 }; AllometryBody { species } with form Curve (dbh_in, ht_ft); duplicate species per kind refuses 218; Taper and Defect bodies wait on B3D-WP-05a-104
+BD-163	B3D-WP-05a-105	depends+ BD-162 (PATCHES_WP-05F.tsv): phantom_gain_not_certified now reaches BD-162's fixture and BD-161's operators; drop the gap flag
+BD-163	B3D-WP-05a-106	PartialCycleSensitive metric = share of evaluated (draw, stand-year) cells in either arm that used a partial_cycle() law or lie in a period with a regen::interior_events entry; fires iff > 0; drop the 05a-32/-93 flag
+BD-163	B3D-WP-05a-107	RegimeContrast.convergence: Option<Vec<ConvergenceAxis>> (§14.4 edit): None if unchecked, Some([]) if both checks agree, else the failing axes, with certified = false
+BD-160	B3D-WP-05a-107	boundary_convergence_fixture expects convergence = Some([Rs]) for the (64, 8) case and Some([W]) for (128, 1)
+BD-162	B3D-WP-05a-108	no text change: SBC-01 measures the R_s = 8 path (B3D-WP-05a-71), and 05a-64's last sentence now says so; drop the flag
+BD-151	B3D-WP-05a-109	climate_multiplier, step_with_dds and DdsChain are now §14.4 plan text; climate_multiplier returns Option<Result<f64, Refusal>>; drop the B3-reading mark
+BD-170	B3D-WP-05a-109	climate_multiplier returns Some(Ok(m)), or Some(Err(r)) with a 218 or 700 Refusal, as §14.4 now states
+BD-154	B3D-WP-05a-110	AxisMember.validity = envelope over groups (max DBH and SDI, BA hull); per-group ceilings frozen in the signed card; step refuses 700 when a record exceeds its group's DBH ceiling or stand BA/SDI is outside any present group's; drop the packing flag
+BD-155	B3D-WP-05a-111	"PlantingSpec { species: Vec<(SpeciesCode, QtyValue)>, site_prep: String } is decided: site_prep = SitePrepKind name of the latest site prep at or before planting, ""None"" if none; one dose per species; drop the flag"
+BD-152	B3D-WP-05a-111	SurvivalRow.site_prep is a §15.4 SitePrepKind variant name; any other string refuses 218
+BD-155	B3D-WP-05a-112	the product split takes volume to each class top from the R8 segmented-profile equations it implements (05a-29); the taper card's CardRef goes in StemProfileRef.taper; drop the flag
+BD-156	B3D-WP-05a-113	fired KillAssessment: outcome from the deciding ORACLE-01 record (Fail → ConfirmedHarmful, Pending or none → BlockedByData, Indeterminate → InsufficientEvidence); support = CAS root of the (GateRecordId, verdict) list; value fields null; reentry = root of 'fresh ORACLE-01 Pass under a fix bead'
+BD-156	B3D-WP-05a-114	run scope `fvs_sn` is its frozen scope under B3D-WP-02b-11, not a B3 note; drop the flag
+BD-157	B3D-WP-05a-115	bytes/record = (live records × Σ element sizes + (lists + 1) × 4) / live records; slack = vacant slots × Σ element sizes, published with the second-buffer high-water; drop the flag
+BD-169	B3D-WP-05a-116	"ModelCandidateId's fourth input is derive_key(""FMT-FIAPAIR-1/lineage-set"") over the sorted distinct training pair lineages; decided, not a B3 reading"
+BD-172	B3D-WP-05a-116	re-forms ModelCandidateId over the four inputs, lineage-set digest included
+BD-170	B3D-WP-05a-117	the Climate member holds the ClimateYear resolver and resolves inside climate_multiplier; a mismatch returns a 218 Refusal; decided, not a B3 reading
+BD-171	B3D-WP-05a-118	BET-REG-1's record is a B3D-WP-04-17 decision-log entry (decided); inputs = sorted source-capture digests; no FMT-GATEREC-1 disposition
+BD-153	B3D-WP-05a-119	Unlisted is BD-271's class: a file under fvs_sn/ that no MANIFEST.json entry names; the test plants such a file; replace the B3 reading
+BD-166	B3D-LEAD-13	"answers the 08-77 flag: id = derive_key(""FFOREST-FIAPAIR-1/id"") and lineage = derive_key(""FFOREST-FIAPAIR-1/lineage"") under K_id and K_lineage from ""FFOREST-INGEST-KEY-1/fia-pair-id"" and ""/fia-pair-lineage""; replace the flag with the LEAD-13 line"
+BD-180	B3D-WP-05b-23	registers the closed QuantityId list ba_ft2_ac (ft²/ac), tpa (trees/ac), qmd_in (in), sdi_reineke (trees/ac), source CruisePlot only; other ids or sources refuse 142 (test observed_quantity_vocabulary_closed)

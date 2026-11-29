@@ -1,0 +1,58 @@
+req_id	part	old	new
+B3D-WP-17-14	P7_lead.md	"- GATE-SLICE-01 (v2, FS-2).
+"	"- GATE-SLICE-01 (v2, FS-2).
+- GATE-GROW-FS2-ORACLE-01 and GATE-GROW-FS2-HOLDOUT-01 (§14.8; WP-17). A scope held under OPEN-GROW-13 or
+  OPEN-GROW-6 closes only as a predeclared `Verdict::NotApplicable` with evidence (§36.1).
+"
+B3D-WP-17-01	P3A.md	"pub struct RegionTaxonCrosswalk { pub region: String, pub fia_spcd: u16, pub fvs_code: String, pub bc_code: String }
+"	"pub struct RegionTaxonCrosswalk { pub region: String, pub fia_spcd: u16, pub fvs_code: String, pub bc_code: String }
+    // K1 const table (BD-670): one row per (region, SPCD 202/263/098/351); region ""US-OR"", ""US-WA"" or
+    // ""CA-BC"" (ISO 3166-2); Fs2BenchConfig.crosswalk = derive_key(""RegionTaxonCrosswalk"") over the rows'
+    // P-8 JSON sorted by (region, fia_spcd)
+pub struct Fs2Admission { pub member: MemberId, pub regions: Vec<String> } // one per member bead; a held
+    // member registers none; 716 unless an admitted member's regions hold the stand's region for its SPCD row
+"
+B3D-WP-17-15	P3A.md	"pub enum Fs2BiologyPosture { QualifiedRegional, SensitivityOnly { held_gates: Vec<String> } }
+"	"pub enum Fs2BiologyPosture { QualifiedRegional, SensitivityOnly { held_gates: Vec<String> } } // ""<GATE>/<scope>""
+"
+B3D-WP-17-02	P3A.md	"pub struct BcPlotPairCorpus { pub snapshot_sha256: Sha256, pub as_of: ForestTime, pub licence_tier: String,
+"	"// S0 BC DTO (fforest-core::data_contract): an additive S0 extension built by BD-670 at M3, after the BD-059
+// freeze (as B3D-WP-07a-51); this S0 FMT-BCCORPUS-1 codec is the golden reader, BD-673 (ingest) the writer
+pub struct BcPlotPairCorpus { pub snapshot_sha256: Sha256, pub as_of: ForestTime, pub licence_tier: String,
+"
+B3D-WP-17-03	P3A.md	"pub struct BcPlotPairCorpus { pub snapshot_sha256: Sha256, pub as_of: ForestTime, pub licence_tier: String,
+    pub holdout: Digest32, pub rows: Vec<BcPlotPairRow> } // FMT-BCCORPUS-1 (P-8 JSON, derive_key(""FMT-BCCORPUS-1""))
+pub struct BcPlotPairRow { pub id: Digest32, pub bec_zone: String, pub remper_y: Ratio,
+    pub stems: Vec<BcPlotPairTree> }
+pub struct BcPlotPairTree { pub species: SpeciesCode, pub dbh_protocol: DbhProtocol, pub prev_dbh: Qty,
+    pub dbh: Known<Qty>, pub ht_m: Known<Qty>, pub tpa: Qty, pub status: FiaTreeStatus }
+"	"pub struct BcPlotPairCorpus { pub snapshot_sha256: Sha256, pub as_of: ForestTime, pub licence_tier: String,
+    pub holdout: Digest32, pub rows: Vec<BcPlotPairRow>, pub results: Vec<BcStockingRecord> }
+    // FMT-BCCORPUS-1 (P-8 JSON, derive_key(""FMT-BCCORPUS-1"")); holdout = BcHoldoutManifest.manifest_digest
+pub struct BcPlotPairRow { pub id: Digest32, pub lineage: Digest32, pub prev_meas_year: u16, pub meas_year: u16,
+    pub remper_y: Ratio, pub bec_zone: String, pub bec_unit: Known<String>, pub cluster: String,
+    pub water_mm_y: Known<Qty>, pub conds: Vec<BcPlotPairCond>, pub stems: Vec<BcPlotPairTree> }
+    // bec_unit = zone/subzone/variant; cluster = BEC variant (CV fold and CR1 cluster, B3D-WP-17-05)
+pub struct BcPlotPairCond { pub cond_id: u8, pub condprop: Ratio, pub slope_pct: Known<u16>,
+    pub aspect_deg: Known<u16>, pub si_m: Known<Qty>, pub stdage_y: Known<u16>, pub origin: Known<String> }
+    // previous visit; si_m = SI50 (m, breast-height age 50); origin ""natural"" | ""planted""
+pub struct BcPlotPairTree { pub species: SpeciesCode, pub cond_id: u8, pub prev_dbh: Option<Qty>,
+    pub dbh: Known<Qty>, pub prev_ht_m: Known<Qty>, pub ht_m: Known<Qty>, pub prev_cr_pct: Known<u8>,
+    pub tpa: Qty, pub status: FiaTreeStatus, pub at_risk_y: Interval<Ratio>, pub censoring: CensoringRecord,
+    pub cause: CauseProtocol, pub meas_protocol: StemMeasurementProtocol } // tpa in stems/ha, never converted
+pub struct BcEpochEntry { pub id: Digest32, pub lineage: Digest32, pub cluster: String, pub prev_meas_year: u16,
+    pub meas_year: u16, pub water_mm_y: Known<Qty> } // weather and pair years only; zero realized outcomes
+pub struct BcHoldoutManifest { pub snapshot_sha256: Sha256, pub train_as_of: ForestTime,
+    pub entries: Vec<BcEpochEntry>, pub manifest_digest: Digest32 } // pre-outcome slice for FS2-HOLDOUT-01;
+    // manifest_digest = derive_key(""FMT-BCCORPUS-1"") over the P-8 bytes with manifest_digest omitted
+pub struct BcStockingRecord { pub opening: Digest32, pub survey_year: u16, pub bec_unit: Known<String>,
+    pub species: SpeciesCode, pub well_spaced_sph: Known<Qty>, pub free_growing: Known<bool> } // RESULTS
+"
+B3D-WP-17-03	P3A.md	// FIA prev_dbh None iff Ingrowth; BC: none	// prev_dbh None iff Ingrowth (FIA and BC)
+B3D-WP-17-03	P3A.md	FMT-BCCORPUS-1 | `BcPlotPairCorpus` OGL-BC 1.3 m plot-pair corpus (P-8 `derive_key`, unpooled from FIA) | 14.4	FMT-BCCORPUS-1 | `BcPlotPairCorpus`, `BcHoldoutManifest`: OGL-BC 1.3 m plot pairs (P-8 `derive_key`, unpooled) | 14.4
+B3D-WP-17-18	P3A.md	"    scaling). Require positive `REMPER`, fixed bark equations, county-cluster SE and 5 county folds. A real-data
+"	"    scaling). Require positive `REMPER`, fixed bark equations, county-cluster SE and 5 county folds. In a real-data
+    fit, `rounding` is the source protocol's recording resolution (FIA `DIA`: 0.1 in), `meas_sd` comes from a
+    published remeasurement-QA source filed before the first fit and carried in its `FitReceipt`, and the
+    declared D_0* range is the training cut's previous-visit live-DBH [min, max] per species. A real-data
+"

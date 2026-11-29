@@ -1,0 +1,5 @@
+req_id	part	old	new
+B3D-LEAD-05	P4.md	"A refused call replies with status 1 and the P-8 FMT-ENV-1 bytes of its §11.4
+refusal in the same framing."	"A refused call replies with status 1 and the P-8 JSON of the S0 `Refusal` (BD-040) in the
+same framing; main wraps it into the §11.4 agent envelope."
+B3D-LEAD-05	P4.md	    Finalized { index: u32, core: Digest32 /* BLAKE3(ReceiptCore) */ },	"    Finalized { index: u32, core: Digest32 /* derive_key(""FMT-RECEIPT-1/core"") of ReceiptCore */ },"

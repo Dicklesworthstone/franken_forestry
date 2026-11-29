@@ -1,0 +1,22 @@
+id	field	old	new	reason
+BD-008	depends+		BD-004	B3D B3D-WP-00-36
+BD-007	title	§0.4 Gate registry FMT-GATE-1 (`registries/gates.toml`) and gate-record writer (`xtask gate record`)	§0.4 Gate registry FMT-GATE-1 (`registries/gates.toml`), host registry `registries/hosts.toml` and gate-record writer (`xtask gate record`)	B3D B3D-WP-00-37
+BD-021	title	§31.10 `xtask ci` entry run by dsr on every candidate revision from commit 1 (ADR-SCOPE-05)	§31.10 `xtask ci` entry run by dsr on every candidate revision from commit 1, with its FMT-CIRECEIPT-1 receipt (ADR-SCOPE-05)	B3D B3D-WP-00-37
+BD-016	title	§30.5 INV-SUB-1 crossings and §30.6 P-4 sibling types (FFOREST-REF-522, 520, 563)	§30.5 INV-SUB-1 crossings (FMT-CROSS-1, `registries/crossings.toml`) and §30.6 P-4 sibling types (FFOREST-REF-522, 520, 563)	B3D B3D-WP-00-38
+BD-627	title	§41.2 schedule model: `xtask schedule` (review A09)	§41.2 schedule model: `xtask schedule` and owner-set `registries/schedule.toml` (review A09)	B3D B3D-WP-00-39
+BD-005	title	§31.5 Layer table and `xtask check-layers` (FFOREST-REF-524)	§31.5 Layer table, `xtask check-layers` (FFOREST-REF-524) and its FMT-LAYERGRAPH-1 graph	B3D B3D-WP-00-40
+BD-005	done_when	every allowed fixture and the clean graph report 0 violations.	every allowed fixture and the clean graph report 0 violations. `--graph <path>` writes the resolved FMT-LAYERGRAPH-1 graph (B3D-WP-00-30).	B3D B3D-WP-00-40
+BD-019	title	§30.6 P-6 drift record writer	§30.6 P-6 FMT-DRIFT-1 drift record writer	B3D B3D-WP-00-41
+BD-004	title	§31.8 Milestone allowlists (FMT-ALLOW-1) and `xtask check-allowlist` (FFOREST-REF-523)	§31.8 Milestone allowlists (FMT-ALLOW-1), the FMT-VERBPLACE-1 placement manifest and `xtask check-allowlist` (FFOREST-REF-523)	B3D B3D-WP-00-42
+BD-041	title	`CancelProbe` and §12.4 determinism classes	`CancelProbe`, §12.4 determinism classes and the FMT-MILLKEY-1 `MillRankKey`	B3D B3D-WP-03-07
+BD-041	done_when	match a pinned golden.	match a pinned golden. It also builds the S0 `MillRankKey` (FMT-MILLKEY-1, §27.7: a PhiloxKey rank key and sealed CellId haul cells) in fforest-core::data_contract with construction tests; BD-080 writes it and freezes its P-8 golden (B3D-WP-03-07).	B3D B3D-WP-03-07
+BD-080	depends+		BD-059	B3D B3D-WP-03-07
+BD-080	done_when	the §27.7 layout and separation probe close using the L5 output digest and argv.	the §27.7 layout and separation probe close using the L5 output digest and argv. It writes the P-8 `MillRankKey` (FMT-MILLKEY-1, §27.7) for §33.8 step 5 to a file owned by `fforest-mirror` with mode 0400 (a read as any other account fails) and freezes that P-8 golden (B3D-WP-03-07).	B3D B3D-WP-03-07
+BD-105	depends+		BD-080	B3D B3D-WP-03-07
+BD-105	done_when	Malformed/unknown FMT-MILLEVT-1 keys give 272/8 with line/key.	Malformed/unknown FMT-MILLEVT-1 keys give 272/8 with line/key. Step 5 decodes the FMT-MILLKEY-1 file (`MillRankKey`, against BD-080's golden) and its keyed selection runs only as `fforest-mirror` (effective uid; any other account refuses 330 with no output); main receives neither the key nor the private crosswalk (B3D-WP-03-07).	B3D B3D-WP-03-07
+BD-112	done_when	refuses later reads of them 275,	refuses later reads of them 275 SourceRevoked,	B3D B3D-WP-03-65
+BD-117	done_when	opening a withdrawn digest refuses 275.	opening a withdrawn digest refuses 275 SourceRevoked.	B3D B3D-WP-03-65
+BD-093	done_when	refuse 276 (LicenceJoinError::ConflictingObligation, B3D-WP-01a-04).	refuse 276 ConflictingSourceObligation (LicenceJoinError::ConflictingObligation { source_id }, B3D-WP-01a-04).	B3D B3D-WP-03-65
+BD-113	title	fsqlite reads of the mirrored FIADB and one GeoPackage, run and record (M0)	fsqlite reads of the mirrored FIADB and one GeoPackage, framed as FMT-FSQL02-1, run and record (M0)	B3D B3D-WP-03-67
+BD-117	title	§30.5 M0 mirror-role `fforest data exchange promote` and `withdraw`	§30.5 M0 mirror-role `fforest data exchange promote` and `withdraw` (FMT-DATATOMB-1 journal)	B3D B3D-WP-03-68
+BD-090	title	(FMT-DATASRC-1, FMT-CORPUS-1) in fforest-core	(FMT-DATASRC-1, FMT-CORPUS-1, FMT-COVMASK-1) in fforest-core	B3D B3D-WP-03-69

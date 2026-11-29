@@ -1,0 +1,19 @@
+id	field	old	new	reason
+BD-476	done_when	Lower-layer callers link only core DTOs with no M3 carbon dependency.	Lower-layer callers link only core DTOs with no M3 carbon dependency. Unlock fforest-carbon in registries/allowlist.toml and registries/layers.toml (K2 market/ops, M3) and instantiate fforest-carbon/CONTRACT.md with all nine §31.6 headings; xtask check-allowlist, check-layers and check-contracts pass.	R7 P3AC LD7-1: crate.contract fforest-carbon (unlock bead names CONTRACT.md and the §31.5 row)
+BD-580	title	§21.8 fforest risk * verb registration in registries/verbs.toml	§21.8 M2 fforest risk eventset, generator, absence, placement, vintage and cvar rows; registries/verbs.toml entries	R7 P3AC LD7-2: verb.early risk contrast/insurance/transmission (M3 kernels BD-474, BD-475)
+BD-580	done_when	Register every §21.8 fforest risk * row (eventset, generator, contrast, absence, placement, vintage, cvar, insurance, transmission) in registries/verbs.toml	Register the M2 §21.8 rows fforest risk eventset, generator, absence, placement, vintage and cvar in registries/verbs.toml	R7 P3AC LD7-2: M2 rows only; the M3 rows move to BD-804
+BD-580	done_when	MCP parity pass.	MCP parity pass. Contrast, insurance and transmission land at M3 with their kernels (BD-804).	R7 P3AC LD7-2: names the M3 registration bead
+BD-364	done_when	cap without lower witness 149.	cap without lower witness 149. Register the six §16.7 rows fforest schedule propose, check, certify, explain, diff and yield in registries/verbs.toml with FMT-VERBS-1 id_discovery and refusal codes 148, 149, 151 and 155; CLI help, robot-docs and MCP parity pass.	R7 P3AC LD7-2: verb.unregistered-family schedule * (kernels BD-350 to BD-363 are M2; §16.7 tags now M2)
+BD-485	done_when	The fixture exercises consultation without a real tenant.	The fixture exercises consultation without a real tenant. Register the §23.6 row fforest obligations consult (record add --sovereign <token>) in registries/verbs.toml with refusal codes 410 and 266; CLI help, robot-docs and MCP parity pass.	R7 P3AC LD7-2: obligations consult registers with its M3 kernel
+BD-161	title	observation operators and assimilation	observation operators, registries/measurements.toml (FMT-MEAS-1) and assimilation	R7 P3AC registry.owner registries/measurements.toml
+BD-481	title	compatibility matrix	registries/rights_compat.toml (FMT-RIGHTSCOMPAT-1) compatibility matrix	R7 P3AC registry.owner registries/rights_compat.toml
+BD-489	title	(ADR-FIELD-05; FFOREST-REF-414)	(ADR-FIELD-05; FMT-CONTRACTOR-1; FFOREST-REF-414)	R7 P3AC registry.owner FMT-CONTRACTOR-1
+BD-504	title	`fforest1:` slot keys	`fforest1:` slot keys (FMT-FAKEY-1)	R7 P3AC registry.owner FMT-FAKEY-1
+BD-501	title	(FMT-TAXRULE-1, FMT-FAINTENT-1)	(FMT-TAXRULE-1, FMT-FAINTENT-1, FMT-CASHBRIDGE-1)	R7 P3AC registry.owner FMT-CASHBRIDGE-1 (BD-501 round-trips the CashBridge goldens)
+BD-188	depends+	-	BD-780	R7 P3AC LD7-1: the L-07 lift lands in fforest-belief after its unlock
+BD-348	depends+	-	BD-781	R7 P3AC LD7-1: fforest-cards unlock closes at M2
+BD-380	depends+	-	BD-800	R7 P3AC LD7-1: first fforest-hazard kernel after its unlock
+BD-382	depends+	-	BD-801	R7 P3AC LD7-1: first fforest-obligations kernel after its unlock
+BD-389	depends+	-	BD-803	R7 P3AC LD7-2: WP-11 exit includes the M2 obligations verb rows (and BD-802)
+BD-499	depends+	-	BD-804,BD-805	R7 P3AC LD7-2: M3 exit includes the M3 risk and field verb rows
+BD-529	depends+	-	BD-806	R7 P3AC LD7-2: M4 exit includes the acct verb rows

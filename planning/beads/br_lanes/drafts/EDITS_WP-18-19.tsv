@@ -1,0 +1,52 @@
+req_id	part	old	new
+B3D-WP-18-01	P7_lead.md	GATE-SLICE-01 | owner decision slice: exact KA card	GATE-SLICE-01 | KnownAnswer: owner decision slice: exact KA card
+B3D-WP-18-02	P7_lead.md	- The `DecisionCard` contract and the `experimental/` workspace (WP-18); the partner register and the	- The `Track` label and the research-output rules (WP-18, BD-600; ADR-TRACK-01); the partner register and the
+B3D-WP-18-03	P7_lead.md	"    A research output is never gate evidence for a qualified scope or an authority input; GATE-SLICE-01 is itself a
+    research gate."	"    A research output is never gate evidence for a qualified scope (gate intake refuses 240) or an authority input
+    (a §28 release refuses 316); GATE-SLICE-01 is itself a research gate."
+B3D-WP-19-06	P7_lead.md	set true whose eligibility kind is not in the row's `granted` list. OPEN-PARTNER-1 (owner, M0): which partner and	"set true on a ratified row whose eligibility kind is not in its `granted` list. An unratified row has `granted = []`
+and may set `real_*` flags to show what it seeks. `ratified = true` needs the owner's §36.1 entry (the first row's
+is docs/adr/OPEN-PARTNER-1.md) citing the row id, terms digest and `granted` list, else exit 8 naming `ratified`.
+OPEN-PARTNER-1 (owner, M0): which partner and"
+B3D-WP-18-10	P5A.md	(ingest; §33.7 data leaves); M2 `fforest-authd`, `fforest-mcp` (mcp)	"(ingest; §33.7 data leaves);
+M1 `fforest-slice` (experimental; research binary, ADR-TRACK-01); M2 `fforest-authd`, `fforest-mcp` (mcp)"
+B3D-WP-19-04	P5A.md	S0 eligibility DTOs feed K0 verification, S1 effects/authd and the WP-19 intake projection (§28.4).	"S0 eligibility DTOs feed K0 verification, S1 effects/authd and the WP-19 intake projection, an S1 read guard over
+CELL-EFFECT that calls K0 verification (§28.4)."
+B3D-WP-19-01	P3A.md	- **Claim mapping (B2 §6.7).** On Stand × Instant	"- **Protocol cards (DESIGN; WP-19, BD-622).** `registries/measurement_protocols.toml` (FMT-MEASCARD-1; §30.6
+  TOML `[[card]]` rows; `derive_key(""FMT-MEASCARD-1"")`) holds one card per partner or field protocol. A card's
+  error model, cost and turnaround are its FMT-MEAS-1 row's design and operator_params, cost and lead_days; the
+  card adds only its source and use rights. A partner card's tier and labels equal its live partner row (§40.8).
+
+```toml
+# registries/measurement_protocols.toml (FMT-MEASCARD-1): one [[card]] per protocol
+[[card]]
+id = ""card-a""              # unique
+kind = ""scale_ticket""      # cruise_design | plot_remeasurement | scale_ticket | moisture_test | scanner_feed
+measurement = ""…""          # a registries/measurements.toml row id (FMT-MEAS-1)
+source = ""public""          # ""public"", ""owner"" or a registries/partners.toml id
+licence_tier = ""T2""        # §33.4 LicenceTierKey
+uses = [""Ingest"", ""Fit""]   # §33.4 AllowedUse spellings
+labels = [""Internal""]      # LabelTier spellings (§28.11)
+```
+
+- **Claim mapping (B2 §6.7).** On Stand × Instant"
+B3D-WP-19-01	P3A.md	FMT-MEAS-1 | `registries/measurements.toml` observation-operator error models and costs (P-8 `derive_key`) | 14.4	"FMT-MEAS-1 | `registries/measurements.toml` observation-operator error models and costs (P-8 `derive_key`) | 14.4
+FMT-MEASCARD-1 | `registries/measurement_protocols.toml` WP-19 protocol cards (rights over FMT-MEAS-1 rows) | 14.4"
+B3D-WP-19-01	PH_appendixH_lead.md	| §14.4 | observation operators; VOI |	"| §14.4 | observation operators; VOI |
+| `registries/measurement_protocols.toml` (FMT-MEASCARD-1) | WP-19 protocol cards: kind, FMT-MEAS-1 row, source, licence tier, uses, labels (BD-622) | §14.4 | `xtask check-measurement-protocols`; program C menu (BD-638) |"
+B3D-WP-19-03	P4.md	319. A missing RealAction grant or closed deployment refuses 325. The exact trial envelope separately binds	"319, as does a use world outside the signed terms' permitted worlds (zero bytes read). A RealSourceData decision's
+world is the data's explicit Real { tenant }, whose TenantId is the partner's registries/partners.toml id; its uses
+run only in Replay or in that tenant's Shadow. A missing RealAction grant or closed deployment refuses 325. The
+exact trial envelope separately binds"
+B3D-WP-19-07	P3C.md	    pub interference_model: Digest32, pub adherence_tracked: bool, pub voe_net: Money }	"    pub interference_model: Digest32, pub adherence_tracked: bool, pub voe_net: Money }
+// TrialDesignRecord (FMT-TRIALDESIGN-1; WP-19, BD-624; fforest-field::trial): the pre-outcome trial registration,
+// written once to CAS and cited by one decision entry. Its digest is the RealAction TrialIntent and BD-692's
+// TrialDesignSpec.id.
+pub struct TrialDesignRecord { design: String /* paired|cluster_rct|staggered|factorial */, treatment: TreatmentKind,
+    comparator: Digest32, outcome: MeasurandId, population: Digest32, horizon: TimeInterval, assignment: Assignment,
+    interference: Interference, estimator: Digest32, identification: Identification,
+    stopping: Digest32 /* stop clock and conditions */, loss_budget: Money /* hard; live reservations count */,
+    reversibility: Reversibility, action_class: ActionClassId, operator_approvals: Vec<Principal>,
+    registered_at: AnchoredTime }"
+B3D-WP-19-07	P3C.md	FMT-DEPLETION-1 | Persisted `DepletionEpoch` (`CELL-EVID`; Registration, then Supersede) P-8 JSON | §24.4	"FMT-DEPLETION-1 | Persisted `DepletionEpoch` (`CELL-EVID`; Registration, then Supersede) P-8 JSON | §24.4
+FMT-TRIALDESIGN-1 | `TrialDesignRecord` P-8 JSON in CAS; its digest is the RealAction TrialIntent | §24.4"

@@ -1,0 +1,14 @@
+id	field	old	new	reason
+BD-330	depends+		BD-301	B3D B3D-LEAD-15a: the M0 freeze reaches the generated fforest bin
+BD-067	depends+		BD-301	B3D B3D-LEAD-15a: its M0 tests run the generated fforest bin
+BD-070	depends+		BD-301	B3D B3D-LEAD-15a: its M0 tests run the generated fforest bin
+BD-082	depends+		BD-301	B3D B3D-LEAD-15a: its M0 tests run the generated fforest bin
+BD-108	depends+		BD-301	B3D B3D-LEAD-15a: its M0 tests run the generated fforest bin
+BD-110	depends+		BD-301	B3D B3D-LEAD-15a: its M0 tests run the generated fforest bin
+BD-131	depends+		BD-301	B3D B3D-LEAD-15a: its M0 tests run the generated fforest bin
+BD-289	depends+		BD-301	B3D B3D-LEAD-15a: its M0 tests run the generated fforest bin
+BD-840	depends+		BD-301	B3D B3D-LEAD-15a: its M0 tests run the generated fforest bin
+BD-301	done_when	unit tests and golden tests of generated help for 5 verbs pass.	unit tests and golden tests of generated help for 5 verbs pass. `e2e/verbs_generator.sh` runs every registered M0 row's examples through the `fforest` bin, each exiting in its row's exits, with BD-049's `units cards` fix_cmd argv and BD-051's unbound-world and implicit-Real steps on their fixtures (B3D-LEAD-15a).	B3D B3D-LEAD-15a: the M0 e2e runs every registered M0 row; BD-049/BD-051 CLI assertions re-homed here
+BD-346	depends+		BD-141	B3D B3D-LEAD-15b: JT-M1-WEDGE loads the wedge Landbase (BD-141)
+BD-070	done_when	`ledger replay` and `ledger bundle verify`, with refusals	`ledger replay`, `ledger bundle verify`, `ledger act digest` and `ledger act commit`, with refusals	B3D B3D-WP-02b-27: the HumanAct digest and commit rows
+BD-070	done_when	others refuse 330). `e2e/ledger.sh` runs head, verify, anchor, cas and cert show, each	others refuse 330); act commit verifies through BD-063 (247; Real 325). `e2e/ledger.sh` runs head, verify, anchor, cas, cert show and act digest/commit through the `fforest` bin, each	B3D B3D-WP-02b-27, B3D-LEAD-15a: act commit verifies through BD-063; e2e runs the generated bin

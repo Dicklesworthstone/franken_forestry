@@ -1,0 +1,111 @@
+# aud01_c096_c097_c104_brenner_text.txt 2026-11-28T03:05:29Z
+## X2 E-01 (lines)
+19:2. **B1's 10 m `Landbase` contradicts its own exact-coverage amendment and explodes at FS-3 (`E-01`).** B1 chose `cell_m = 10` (`4.05M` cells for FS-1) solely to curb binary centre-in SMZ error (`11.42%` at 30 m), then amended `H-B1-F` to exact integer `area_cm2` coverage — which has **zero geometric error at any cell size**. Keeping `cell_m = 10` pays a **9× RAM/storage tax** (`~370–560 MB` for FS-1; **`~38–58 GB`** for Weyerhaeuser-scale FS-3 `10.4M ac`) while omitting grid `(row, col)`, elevation, slope, aspect, and directional edge bearings that B4 and B6 need.
+54:### E-01 — `H-B1-F` (Coordinate-Free 10 m Landbase): Self-Contradiction, FS-3 Memory Explosion, and Missing Terrain/Directionality — **attack succeeds (AMEND `H-B1-F`)**
+115:   - *B4 (`B4:242-244, 586`):* Requires connected-opening checks across pre-horizon openings and FS-2 slope/yarding constraints on original spatial supports → add `pre_horizon_opening_year` and per-stand terrain/yarding attributes to `Landbase` (E-01).
+116:   - *B6 (`B6:380-395, 615-619`):* Requires terrain-matched footprint placement, upslope fire-spread contrast, directional windthrow edge bearings (E-01), AND asks FrankenSim upstream for **`fuel particle constants`** (`B6:619`), whereas B1 put fuels downstream (`B1:550`). Adjudicate cleanly: fuel particle constants (heat content, SAV ratio, moisture of extinction) are physical properties, while Scott & Burgan 40 fuel-bed *models* stay downstream until FrankenSim owns a fire-spread law. Also align B1's killed `fs-atmo` lift with B6's downstream `"fs-atmo pattern"` (`B6:381`).
+133:| **H-B1-F** (`bb-q3m`) | SURVIVE (amended) | **AMEND** | 10 m default contradicts exact `area_cm2` zero-error property and hits `38–58 GB` at FS-3 (`E-01`); structs omit elevation/slope/aspect/row-col/edge-bearing/opening-history needed by B4 & B6. | Set default Landbase cell grid to **30 m** (native TreeMap/LANDFIRE) with exact polygon-level stand/SMZ coverage (sparse 10 m DEM sub-tiles only where slope demands); add terrain, grid topology, edge bearings, and pre-horizon opening years. |
+### E-01 — `H-B1-F` (Coordinate-Free 10 m Landbase): Self-Contradiction, FS-3 Memory Explosion, and Missing Terrain/Directionality — **attack succeeds (AMEND `H-B1-F`)**
+
+1. **Internal contradiction between `cell_m = 10` and exact coverage (`† Theory-Kill`):** B1 motivates `cell_m = 10` (`B1:231, 488`) using `b1_landbase_fermi.py`'s binary centre-in rasterization error (30 m SMZ p95 = `11.42%` vs 10 m = `1.38%`). B1 then amends `H-B1-F` (`INV-LB-1`, `B1:320, 494, 507`) to store **exact polygon-vs-cell coverage areas (`area_cm2: u32`)** — which B1 itself notes *"have zero geometric error by construction"* (`B1:235`). Once exact coverage is stored, **30 m cells have identical zero geometric area error to 10 m cells**, AND 30 m matches every native public raster i
+2. **FS-1 / FS-3 memory & storage explosion (`⊞ Scale-Check`, DERIVATION):**
+   - `Coverage { cell: CellId, unit: UnitRef, area_cm2: u32 }` is at least `16–24 B` in Rust (`u32`/`u64` CellId + tagged `UnitRef` enum + `u32` area + alignment).
+   - Across `UnitRef`'s 5 layers (`Stand`, `Parcel`, `Smz`, `Soil`, `Road`), assuming a conservative `1.15` rows/cell/layer for boundary splits (`~5.75` rows/cell):
+     - **FS-1 (`100k ac` = `4,046,856` 10 m cells):** `23.3M` rows = **`372–558 MB`** static table before dynamic stand/cell state or ensembles.
+     - **FS-3 Rayonier (`4M ac` = `40×` FS-1, E204):** `931M` rows = **`14.9–22.3 GB`**.
+     - **FS-3 Weyerhaeuser (`10.4M ac` = `104×` FS-1, E204):** `2.42B` rows = **`38.7–58.1 GB`** just for static `Coverage` rows!
+   - Switching the default cell grid to **30 m** (or polygon-native stand/SMZ intersections with 30 m raster alignment, reserving 10 m/5 m strictly for sparse local DEM/SMZ overlays) cuts cell counts and `Coverage` memory by **9×** (`4.3–6.5 GB` even at 10.4M acres, and `41–62 MB` at FS-1) with **zero loss of area exactness**.
+3. **Missing spatial geometry attributes needed by B4 and B6 (`B1:484-504` vs `B4:586`, `B6:219, 380-395`):** B1's `Landbase` structs carry `grade_permille` only on `NetworkEdge` (`:502`) and carry **zero elevation, slope, aspect, grid `(row, col)` indices, or stand-edge cardinal bearings** on cells, stands, or `Adjacency`. Consequently:
+   - B6 cannot evaluate upslope Rothermel fire spread, directional windthrow (when an agent clearcuts an upwind stand and exposes the leeward stand edge!), or terrain-class-matched MTBS/HURDAT2 footprint placement without reaching outside `Landbase`.
+   - B4 cannot evaluate FS-2 steep-ground yarding direction/slope-distance or connected opening-area components (`B4:242-244`) unless `Landbase` also carries pre-horizon opening history and stand-level terrain/yarding-system classes.
+4. **What survives:** Compiling raw GIS formats (GeoTIFF/shapefile/GeoPackage/CRS) offline into a sealed, CRS-free topology artifact (`H-B1-F`) **survives** — amended to (i) **30 m default cell grid** + exact polygon-level stand/SMZ areas (optional sparse 10 m DEM sub-tile where slope requires), and (ii) explicit `elevation_m`, `slope_permille`, `aspect_deg`, `(row, col)` cell topology, `edge_bearing_deg` on `Adjacency`, and `pre_horizon_opening_year` fields.
+
+## B1 Landbase struct fields (grep)
+88:- *Falsifier.* An M0–M1 inner-loop computation needs a Cx-bearing or nightly-2026-07-06 crate; the main graph cannot avoid two asupersync ids; or worker round-trips exceed the budget.
+270:- *C1 — does any M0–M1 kernel computation need a Cx-bearing or 07-06-nightly crate?*
+326:- fs-matdb is "the L1 data layer every physics claim inherits its weakest load-bearing material datum through" (E167). Growth and allometry are biological correlations that D6 caps at Estimated or
+485:pub struct LandbaseId(pub Digest32);                // BLAKE3 of the sealed artifact
+486:pub struct LandbaseManifest {                       // the only place CRS/coordinates appear
+494:pub struct Coverage { pub cell: CellId, pub unit: UnitRef, pub area_cm2: u32 }  // Exact class
+503:pub struct LandbaseAmendment { pub base: LandbaseId, pub ops: Vec<AmendOp>, pub result: LandbaseId }  // compiled in ingest closure
+507:- **INV-LB-1.** For every cell, Σ `area_cm2` over each partitioning layer equals the cell area minus declared no-data. This is integer arithmetic with largest-remainder rounding at ingest, checked
+604:| GATE-GEO-01 | coverage conservation | 200 random stands and 50 SMZ strips with analytic areas: Σ exact coverage equals analytic area to 1 cm² per (cell, unit) rounding; INV-LB-1 holds on every t
+694:- **Landbase types:** `LandbaseId`, `LandbaseManifest{crs, cell_m=10, tile_cells, inputs, producer, tolerances}`, `Coverage{cell, unit, area_cm2}`, `UnitRef`, `SpatialSupport{Cell, Stand, Parcel, 
+695:- **Landbase invariants:** INV-LB-1 exact per-cell area conservation; INV-LB-2 legal and GIS area are separate claims; INV-LB-3 units are whole-stand or candidate unions, corner contact counts, a 
+## ADJ X2 H-B1-F ruling
+28:minimal GeoTIFF/COG reader); H-B1-E UPHOLD; H-B1-F AMEND (30 m + terrain, above); H-B1-G UPHOLD; H-B1-H AMEND (soil
+## B1:484-504 Landbase structs
+```rust
+pub struct LandbaseId(pub Digest32);                // BLAKE3 of the sealed artifact
+pub struct LandbaseManifest {                       // the only place CRS/coordinates appear
+    pub crs: CrsCode,                               // registered code (e.g. EPSG:5070, EPSG:3005)
+    pub cell_m: u16,                                // default 10 (TARGET: 10 m; 30 m sources mapped by coverage)
+    pub tile_cells: u32,                            // 1,000 x 1,000 cells = 10 km tiles
+    pub inputs: Vec<InputRecord>,                   // source URL, sha256, licence, vintage, producer
+    pub producer: Producer,                         // FforestGeo{version} | ExternalOracle{tool,version} -> Transferred
+    pub tolerances: GeoTolerances,                  // arc segmentation, snapping, distortion bound
+}
+pub struct Coverage { pub cell: CellId, pub unit: UnitRef, pub area_cm2: u32 }  // Exact class
+pub enum UnitRef { Stand(StandId), Parcel(ParcelId), Smz(SmzId), Soil(SoilComponentId), Road(EdgeId) }
+pub enum SpatialSupport {                           // carried by every Claim (E018 support)
+    Cell(CellId), Stand(StandId), Parcel(ParcelId), Tile(TileId),
+    FuzzedPoint { nominal: CellId, radius_m: u32, swap_probability_ppm: u32 },   // FIA (E253)
+    County(Fips), Region(RegionId),
+}
+pub struct Adjacency { pub a: UnitRef, pub b: UnitRef, pub shared_edge_mm: u64, pub corner_contact: bool, pub gap_mm: u64 }
+pub struct NetworkEdge { pub id: EdgeId, pub from: NodeId, pub to: NodeId, pub length_mm: u64, pub class: RoadClass, pub grade_permille: i16, pub season: SeasonMask }
+pub struct LandbaseAmendment { pub base: LandbaseId, pub ops: Vec<AmendOp>, pub result: LandbaseId }  // compiled in ingest closure
+```
+## B1 terrain/slope/bearing mentions in struct block
+0
+## ADJ X4 ruling 7 / 8 lines
+133:## X4 (cc_3, Claude) on B5 — wedge, data, pre-mortem
+161:   Transferred), with `fforest-geo` maturing in the ingest closure; MVC-0 drops lidar/CHM (moves to MVC-1) and uses
+162:   a synthetic cruise observation model.
+## ADJ SCOPE ruling
+31:analogue; note qmc 10-dim cap); SCOPE AMEND (see below); prefix `fforest-` UPHOLD.
+33:SCOPE ruling (B1 SCOPE-1 vs X2/B5): the WIP cap and milestone allowlist are complementary. Adopted:
+34:**milestone-locked crate and verb allowlists** (B5 GATE-FF-WEDGE-LOCK) as the control; a WIP cap of **≤ 12 open
+36:fforest-core is allowed if it keeps the M0 list ≤ 12). LOC ceilings are reported, never a control.
+## B5 GATE-FF-WEDGE-LOCK
+144:   - **Amendment A1 (Adopted):** In M0–M6, the PNW/BC bench is **strictly tabular and non-spatial** (<1,000 LOC total): (i) a PDF/table parser for monthly WA DNR trust timber-sale auction results (and quarterly BCTS results) feeding the prospective auction-price clock, and (ii) a pure-Rust encoder of the 2026 BC Interior Appraisal Manual haul/phase cost equations. **Zero** PNW/BC rasters, VRI 
+150:   - **Amendment A4 (Adopted):** Replace nominal LOC ceilings with three mechanical, zero-ceremony gates: (i) **`GATE-FF-WEDGE-LOCK`** (CI fails if any Cargo workspace member outside the active milestone's allowlist exists before prior milestone gate records PASS); (ii) **`GATE-FF-SURFACE-LOCK`** (every CLI/MCP verb must belong to `registries/verbs.toml` with `verb.milestone <= active_mileston
+178:- **Explicitly Out of Scope in M0–M6 (mechanically locked by `GATE-FF-WEDGE-LOCK`):** Carbon projects/registries, HBU land sales, `franken_accounting` posting bridge, steep cable/tethered logging, BC VRI/RESULTS/OCAP spatial worlds, internal kiln/sawmill-scanner twins, and multi-region REIT consolidation.
+180:**Milestone-Locked Crate Allowlist (no per-crate LOC ceilings per `BUDGET-AMEND-017:31`; enforced by `GATE-FF-WEDGE-LOCK` and `GATE-FF-SURFACE-LOCK`):**
+318:| **GATE-FF-WEDGE-LOCK** | Architecture | 0 crates outside active milestone allowlist; 0 verbs in `verbs.toml` with `milestone > active`; `asupersync 0.7.0` present as 1 package ID in tracked `Cargo.lock` (`INT-AS-001a/b`). | Exact deterministic CI check (0% false pass; blocks E052/E057/E065 drift). | Commit 1 / every PR |
+## BUDGET-AMEND-017 in X2 / mining
+20:3. **`SCOPE-1` (≤ 8 open crates) mathematically deadlocks M0, and `SCOPE-3` ignores the owner's LOC waiver (`E-02`).** B1's own Phase-A table has 14 crates, and under E013's 7-part "Implemented" rule (CLI + LabRuntime + measured gate PASS) none of the 9–12 mutually dependent M0 spine crates can c
+72:2. **Ignored primary evidence on LOC ceilings (`FACT`):** `SCOPE-3` (`B1:477`) retains per-crate LOC ceilings with *"require an amendment record at 100%"*. B1 cited `BUDGET-AMEND-001` via E064, missing `franken_mining/docs/delivery/BUDGET-AMEND-017-fmine-cli.md:30-31`, which records the owner's v
+119:4. **B5's Wedge & Scope Lock vs B1's `SCOPE-1` / `ingest/` / `ExternalOracle`:** B1's `ExternalOracle` landbase lane (`B1:529`, `KILL-B1-GEO`) meshes cleanly with B5's `KILL-FF-M0`, but B1's `SCOPE-1` (8-crate cap) and `SCOPE-3` (LOC amendment records) conflict with B5's Milestone-Locked Allowli
+docs/delivery/BUDGET-AMEND-017-fmine-cli.md
+## mining BUDGET-AMEND-017-fmine-cli.md:24-36 @1ea859e7
+- Includes exact finite capacity-option comparisons in the same routing worksheet (bd-wykr).
+- Includes quoted packages of jointly binding capacity increases in the same worksheet (bd-oysh).
+- Includes exact two-sided limits on named constituents in the ore-routing worksheet (bd-h6g6).
+- Includes exclusive circuit modes and discounted changeovers in the ore-routing horizon (bd-vslr).
+- Includes hard recovered-metal commitments and feasibility-restoring capacity quotes (bd-o3xt).
+- Includes the source-bound acQuire desurvey command, explicit random/systematic survey errors and direct CSV/XLSX command controls (BD-188, plan §12.2), under the standing owner waiver below.
+- Includes source-bound domain compositing and CRM batch scoring with native command controls (BD-166, BD-167, BD-188, BD-282), under the same standing owner waiver.
+- **Gate served:** The measured `check-amend` in `GATE-LAYERS-00` reads this approval as the scoped allowance. The registry uses the plan's 1,192,000-line aggregate.
+- **Approval:** approved by project owner via standing waiver, 2026-11-25
+- **Authorization:** The owner wrote, "yeah that's fine, I don't care at all about LoC budgets, they are dumb".
+## ADJ lines 155-163 (X4 ruling 7 context)
+3. Add **PM-6 "Southern clock never powers"** (signal: < 10 Southern epochs at M12; countermeasure: per-domain
+   reporting, FIA panel registration, auction-bid streams).
+4. One confirmation protocol (B3), worlds per condition stated; B5's 80-pair floor is a minimum.
+5. Baseline slate is B3's B0–B7 (incl. reservation-price DP and B4's certified schedule), not Null-Stand + Faustmann.
+6. Exact-DP known-answer tier is an **M1 gate** (GATE-GYM-KA-01).
+7. Geometry off the M0 gate: Landbase via the oracle lane by Month 2 (external GIS preprocessing, marked
+   Transferred), with `fforest-geo` maturing in the ingest closure; MVC-0 drops lidar/CHM (moves to MVC-1) and uses
+   a synthetic cruise observation model.
+8. "FVS-SN" as a truth family becomes `FVS-SN-Surrogate@digest` (an action-responsive surrogate fitted offline to
+## ADJ lines 33-37 (SCOPE)
+SCOPE ruling (B1 SCOPE-1 vs X2/B5): the WIP cap and milestone allowlist are complementary. Adopted:
+**milestone-locked crate and verb allowlists** (B5 GATE-FF-WEDGE-LOCK) as the control; a WIP cap of **≤ 12 open
+crates in M0** and ≤ 8 thereafter as a smell alarm; small Phase-A leaf crates consolidated (units+time into
+fforest-core is allowed if it keeps the M0 list ≤ 12). LOC ceilings are reported, never a control.
+
+## B1 '19.3k' line
+36:7. **Scope control by WIP, not LOC.** Mining wrote about 19.3k non-blank lines a day and still has M0 open. At most 8 crates may be open (existing but not Implemented) at once. xtask and the CLI have budget rows, and the CLI is generated from `registries/verbs.toml`.
+197:- First commit 2026-10-29 (E051), so ≈ 560,639 / 29 days ≈ **19.3k lines/day**.
+255:- *(ii) Scope.* 42 crates and ~560k lines in 29 days, M0 open (E058). Phase-A `fmine-reserves`/`fmine-oracles` are absent while 9 phase-B/C crates exist (E057). 17 BUDGET-AMEND files exist, and an owner direction stands "against blocking useful changes on LoC budgets" (E064). LOC was not the bin

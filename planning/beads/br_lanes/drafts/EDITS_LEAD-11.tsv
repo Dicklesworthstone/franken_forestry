@@ -1,0 +1,15 @@
+req_id	part	old	new
+B3D-WP-00-43	P5A.md	"os = ""…""          # string: a mismatch with the machine refuses 240 (B3D-WP-00-12)"	"os = ""…""          # std::env::consts::OS, e.g. ""linux"", ""macos""; a mismatch refuses 240 (B3D-WP-00-12)"
+B3D-WP-00-43	P5A.md	"arch = ""…""        # string: a mismatch with the machine refuses 240 (B3D-WP-00-12)"	"arch = ""…""        # std::env::consts::ARCH, e.g. ""x86_64"", ""aarch64""; a mismatch refuses 240"
+B3D-WP-00-44	P5A.md	// GateMeasurementRecord (§36.1); a closure's start and end are UTC timestamps whose spelling is open.	// GateMeasurementRecord (§36.1); a closure's start and end are RFC 3339 UTC to the second with `Z`.
+B3D-WP-00-45	P7_lead.md	# rework_q = <p>         # probability that a technical edge's consumer takes one more duration draw	"# rework_q = ""<n>/<d>""  # reduced ratio string; probability a technical edge's consumer takes one more draw"
+B3D-WP-03-72	P4.md	"estimate, 1 commit, 2 receipt, 3 status) and a reply with a u8 status (0 result, 1 refusal); commit's result is
+"	"estimate, 1 commit, 2 receipt, 3 status, 4 mill_key: FMT-MILLKEY-1 bytes for an `fforest-mirror` peer only,
+else 330) and a reply with a u8 status (0 result, 1 refusal); commit's result is
+"
+B3D-WP-03-73	P5B.md	    pub checks: Vec<String> /* the passed G-XCHG checks, in order */ }	"    pub checks: Vec<String> /* passed G-XCHG checks in order: regular_file, digest, listed_format, ancestry,
+                               terms, authority, parse */ }"
+B3D-WP-03-74	P5B.md	| `seq` | the line's sequence number in `mirror/tombstones.ndjson`, FMT-DATATOMB-1's append-only P-8 NDJSON journal |	| `seq` | the line's sequence number in `mirror/tombstones.ndjson`, FMT-DATATOMB-1's append-only P-8 NDJSON journal; the first line is 1 |
+B3D-WP-03-74	P5B.md	| `target` | a source id, or a format id plus digest |	"| `target` | `{""Source"":""<source id>""}` or `{""Entry"":{""format_id"":""<id>"",""digest"":""<hex>""}}` (P-8 externally tagged) |"
+B3D-WP-03-74	P5B.md	| `cause` | the KILL-DATA-03 trigger: excluded terms or a protected linkage |	"| `cause` | `""ExcludedTerms""` or `""ProtectedLinkage""`, the KILL-DATA-03 trigger |"
+B3D-WP-03-74	P5B.md	| `at` | when the line was appended |	| `at` | when the line was appended, RFC 3339 UTC to the second with `Z` |

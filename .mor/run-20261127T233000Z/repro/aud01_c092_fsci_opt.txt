@@ -1,0 +1,120 @@
+# aud01_c092_fsci_opt.txt 2026-11-28T03:02:31Z
+## v0.5.1 -> 3056a0dbf 2026-11-22 21:03:20 -0500
+## grep -c mip_dual_bound lib.rs v0.5.1 / HEAD f2545c6b0
+0
+8
+## 66d59a2ee
+66d59a2ee 2026-11-23 21:31:06 -0500 feat(opt): expose global MILP bounds and configurable optimality gaps
+tags containing:
+(end tags)
+## is 66d59a2ee ancestor of HEAD?
+yes
+## crates.io fsci-opt max_version
+0.5.1 [('0.5.1', '2026-11-23'), ('0.4.0', '2026-10-14'), ('0.3.0', '2026-10-04')]
+## linprog.rs:200-220 @v0.5.1
+/// bound of `-inf` or a lower bound above the upper one is a result with `status == 2`, as in
+/// SciPy (HiGHS's "Model error" for the first two).
+///
+/// # Errors
+/// [`OptError::InvalidArgument`] for an empty `c`, mismatched dimensions or a non-positive
+/// tolerance; [`OptError::NonFiniteInput`] for a non-finite entry in `c`, `A_ub`, `b_ub`,
+/// `A_eq` or `b_eq` (SciPy raises `ValueError` for all of these); [`OptError::InvalidBounds`]
+/// for a NaN bound (SciPy silently reads NaN as `None`; `None` is the explicit spelling here).
+pub fn linprog(
+    c: &[f64],
+    a_ub: &[Vec<f64>],
+    b_ub: &[f64],
+    a_eq: &[Vec<f64>],
+    b_eq: &[f64],
+    bounds: &[(Option<f64>, Option<f64>)],
+    options: LinprogOptions,
+) -> Result<LinprogResult, OptError> {
+    validate_problem(c, a_ub, b_ub, a_eq, b_eq)?;
+    validate_options(&options)?;
+    let n = c.len();
+    let (lb, ub) = parse_bounds(n, bounds)?;
+## linprog.rs:765-785 @v0.5.1
+        simplex.recompute_primal();
+        Some(simplex)
+    }
+
+    fn basis_matrix(lp: &Lp, basis: &[usize]) -> Vec<f64> {
+        let m = lp.m;
+        let mut mat = vec![0.0; m * m];
+        let mut col = vec![0.0; m];
+        for (k, &j) in basis.iter().enumerate() {
+            col.iter_mut().for_each(|v| *v = 0.0);
+            lp.axpy_col(j, 1.0, &mut col);
+            for i in 0..m {
+                mat[i * m + k] = col[i];
+            }
+        }
+        mat
+    }
+
+    fn refactor(&mut self) -> bool {
+        match DenseLu::factor(Self::basis_matrix(self.lp, &self.basis), self.lp.m) {
+            Some(lu) => {
+## milp at lib.rs (v0.5.1)
+1356:pub fn milp(problem: MilpProblem<'_>, options: MilpOptions) -> Result<MilpResult, OptError> {
+## sparse types in fsci-opt v0.5.1 linprog signatures?
+## crates.io fsci-opt 0.5.1 created_at
+2026-11-23T02:21:35.846971Z checksum 45832c16c5ff4f8683d148eb173c6e50ca61a47ffdf8e883638308eb03b5a38f
+## .crate sha256 45832c16c5ff4f8683d148eb173c6e50ca61a47ffdf8e883638308eb03b5a38f
+## published lib.rs mip_dual_bound count: 0
+## .cargo_vcs_info.json
+{
+  "git": {
+    "sha1": "3056a0dbf7649af593e1787547837eae1bd00edd"
+  },
+  "path_in_vcs": "crates/fsci-opt"
+}
+## published linprog signature
+208:pub fn linprog(
+209-    c: &[f64],
+210-    a_ub: &[Vec<f64>],
+211-    b_ub: &[f64],
+## published milp line
+1356:pub fn milp(problem: MilpProblem<'_>, options: MilpOptions) -> Result<MilpResult, OptError> {
+## warm-start mentions in published fsci-opt 0.5.1 src
+$BUILD_SSD/tmp/claude-501/-Users-jemanuel-projects-franken-forestry/ae920e0c-a1bd-4244-810f-cfc1cef45ed7/scratchpad/aud01_dl_fsci_opt/x/fsci-opt-0.5.1/src/minimize.rs:693:            // magn
+$BUILD_SSD/tmp/claude-501/-Users-jemanuel-projects-franken-forestry/ae920e0c-a1bd-4244-810f-cfc1cef45ed7/scratchpad/aud01_dl_fsci_opt/x/fsci-opt-0.5.1/src/bin/perf_root_many_scipy.rs:346:   
+$BUILD_SSD/tmp/claude-501/-Users-jemanuel-projects-franken-forestry/ae920e0c-a1bd-4244-810f-cfc1cef45ed7/scratchpad/aud01_dl_fsci_opt/x/fsci-opt-0.5.1/src/bin/perf_curve_fit_many_scipy.rs:30
+$BUILD_SSD/tmp/claude-501/-Users-jemanuel-projects-franken-forestry/ae920e0c-a1bd-4244-810f-cfc1cef45ed7/scratchpad/aud01_dl_fsci_opt/x/fsci-opt-0.5.1/src/bin/perf_curve_fit_many_scipy.rs:11
+$BUILD_SSD/tmp/claude-501/-Users-jemanuel-projects-franken-forestry/ae920e0c-a1bd-4244-810f-cfc1cef45ed7/scratchpad/aud01_dl_fsci_opt/x/fsci-opt-0.5.1/src/bin/perf_curve_fit_many_scipy.rs:11
+$BUILD_SSD/tmp/claude-501/-Users-jemanuel-projects-franken-forestry/ae920e0c-a1bd-4244-810f-cfc1cef45ed7/scratchpad/aud01_dl_fsci_opt/x/fsci-opt-0.5.1/src/lib.rs:2811:        // warm-started
+$BUILD_SSD/tmp/claude-501/-Users-jemanuel-projects-franken-forestry/ae920e0c-a1bd-4244-810f-cfc1cef45ed7/scratchpad/aud01_dl_fsci_opt/x/fsci-opt-0.5.1/src/lib.rs:6022:/// Particle Swarm Opti
+$BUILD_SSD/tmp/claude-501/-Users-jemanuel-projects-franken-forestry/ae920e0c-a1bd-4244-810f-cfc1cef45ed7/scratchpad/aud01_dl_fsci_opt/x/fsci-opt-0.5.1/src/lib.rs:6024:/// Minimizes f(x) over
+## milp node solve: calls to linprog inside milp region
+1495:         let lp = linprog(
+## published lib.rs 1488-1505 (milp node LP call)
+                    mip_node_count: node_count,
+                    nit: total_nit,
+                },
+            });
+        }
+
+        node_count += 1;
+        let lp = linprog(
+            c,
+            a_ub,
+            b_ub,
+            a_eq,
+            b_eq,
+            &bounds_to_options(&node_bounds),
+            LinprogOptions {
+                maxiter: options.lp_maxiter,
+                ..LinprogOptions::default()
+            },
+## lib.rs:2805-2815 (warm-started mention context)
+            };
+        }
+
+        // Check convergence. Feasibility alone is not optimality: a feasible x0 with a small
+        // `max_inner` used to be reported as the solution on the first pass, far from the optimum
+        // (frankenscipy-szq1n.7). A feasible point whose subproblem did not converge is
+        // warm-started into another outer pass instead.
+        if max_violation < 1e-6 && inner_converged {
+            let fval = f(&x);
+            return Ok(OptimizeResult {
+                x,

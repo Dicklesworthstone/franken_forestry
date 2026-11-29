@@ -1,0 +1,546 @@
+req_id	scope	decision	reason	plan_part	plan_old	plan_new	beads_changed
+B3D-WP-06a-01	bead-only	"Lane option (a), with per-type contexts in the B3D-WP-02a-02 form.
+- FMT-OFFER-1, FMT-LOT-1 and FMT-MKTOBS-1 are §10.6 P-8 JSON v1: named fields, external enum tags, Ratio and Money as strings, and a top-level `""version"": 1`.
+- Each member record's digest is derive_key(""<FMT id>/<TypeName>"") over its P-8 bytes, for example `FMT-OFFER-1/SaleContract`, `FMT-OFFER-1/QuoteBook`, `FMT-LOT-1/Lot` and `FMT-MKTOBS-1/MarketEvent`. That digest is the record's own Digest32 field where it has one (SaleContract.digest, QuoteBook.digest, OfferId, DegradeRuleRef). Ids that §12.4 defines elsewhere (LotId, ContractId) keep their §12.4 rule.
+- The contexts name the format, never a crate path, so BD-210's pre/post-move digests are equal by construction.
+- BD-191, BD-193, BD-194 and BD-196 each ship one golden per member type they build. BD-197 ships FixedOutletPrice's (B3D-WP-06a-09) and BD-200 ResponseFamily's."	§12.4's ADR-LEDGER-02 needs a per-format domain (plan_now:2136-2141), and P-8 JSON v1 under the format id is the pattern of FMT-DISCOUNT-1 and FMT-CALCERT-1 (plan_now:1088, 1564). B3D-WP-02a-02 fixes the `<FMT>/<part>` form for digests inside one format. Several member types here carry their own digest, so per-type contexts keep them apart.				BD-191: FMT-OFFER-1 P-8 JSON v1 with per-type contexts; goldens for SaleContract, QuoteBook-free M1 members; BD-193: FreightCard golden under FMT-OFFER-1/FreightCard; BD-194: FMT-LOT-1 P-8 JSON v1; Lot, CustodyEvent and DegradeRule goldens under FMT-LOT-1/<TypeName>; BD-196: FMT-MKTOBS-1 P-8 JSON v1; per-type goldens under FMT-MKTOBS-1/<TypeName>; BD-197: FixedOutletPrice golden under FMT-OFFER-1/FixedOutletPrice; BD-200: ResponseFamily golden under FMT-MKTOBS-1/ResponseFamily; BD-204: fixture digests use the same per-type contexts; BD-210: pre/post-move digest equality follows from crate-free contexts
+B3D-WP-06a-02	plan+beads	"Lane option (a). FMT-LOT-1 is one format id whose members' codecs live in their owning modules:
+- contracts encodes RecognitionEvent, InvoiceEvent, TaxDisposalEvent and SettlementEvent;
+- woodflow encodes Lot, CustodyEvent, DispatchReservation and ReconciliationRecord.
+Membership follows App. H.2 (the four cash events are members). The §17.9 Persisted line is edited to say so (edit below). contracts never imports woodflow, so each module round-trips its own members, and BD-210 compares both halves."	H.2 lists Invoice/Tax/Settlement under FMT-LOT-1 (plan_now:15021) while §17.9's Persisted line lists only RecognitionEvent (plan_now:5106-5107). The events are declared in contracts and the lot types in woodflow (plan_now:5109-5110, 5187), and K2 order forbids contracts → woodflow (plan_now:4848-4850).	P3B.md	"`CustodyEvent`, `DispatchReservation`, `ReconciliationRecord`, `RecognitionEvent` (FMT-LOT-1).
+```rust"	"`CustodyEvent`, `DispatchReservation`, `ReconciliationRecord`, `RecognitionEvent`, `InvoiceEvent`,
+`TaxDisposalEvent`, `SettlementEvent` (FMT-LOT-1; contracts encodes the four events, woodflow the rest).
+```rust"	BD-191: contracts encodes the four FMT-LOT-1 cash events (RecognitionEvent, InvoiceEvent, TaxDisposalEvent, SettlementEvent) with goldens; BD-194: woodflow encodes Lot, CustodyEvent, DispatchReservation and ReconciliationRecord under FMT-LOT-1; BD-210: digest equality covers both FMT-LOT-1 halves across the move
+B3D-WP-06a-03	plan+beads	Lane option (a). The regime module is an M1 deliverable inside the M0–M1 allowlist window. BD-190 creates the empty module at M1 and BD-180 fills it at M1. §15.4's label changes from (M0) to (M0–M1) (edit below), matching §16.4's `regime::{slate, rows} (M0-M1)`.	§15.4 says (M0) (plan_now:4267) while §16.4 says M0-M1 (plan_now:4582). BD-180 is M1, and BD-001 already makes fforest-market an M0 workspace member, so only the label disagrees.	P3A.md	// fforest-market::regime (M0). Consumes	// fforest-market::regime (M0–M1). Consumes	BD-190: the regime module stub is part of the M1 skeleton; BD-180: fills fforest-market::regime at M1 (unchanged milestone)
+B3D-WP-06a-04	bead-only	"Lane option (a), plus the two codes this batch adds to WP-06 tests.
+BD-190's reused-code test covers exactly: 101, 102, 104, 105, 107, 108, 115, 117, 147, 148, 210, 214, 224, 248, 251, 259, 270, 308, 313, 322, 327, 512 and 609.
+- 248 is P2's new InvalidEFactor (B3D-WP-06a-39), which BD-206's fixture expects.
+- 609 CallerTerminalValue is the §27.18 code BD-202 raises (B3D-WP-06a-16).
+- 123, 124 and 511 are excluded: §20 and §25 cite them as owned elsewhere, and no WP-06 bead raises them.
+For each code the test checks the canonical exit, that fforest-market defines no local duplicate, and that GATE-REG-01 registry_rows_resolve finds the row BD-006 seeded."	BD-190's done_when asks for every reused §17–§26 code but lists none. The lane's scan of §17, §19, §20 and §26 and the WP-06 done_whens gives this set (plan_now:5284-5299, 5915-5924, 6267-6276, 8195-8207). Codes a bead never raises add no test value.				BD-190: reused-code test list: 101, 102, 104, 105, 107, 108, 115, 117, 147, 148, 210, 214, 224, 248, 251, 259, 270, 308, 313, 322, 327, 512, 609
+B3D-WP-06a-05	bead-only	"The FMT-VERBS-1 rows follow the accepted row pattern of B3D-WP-01b-05, B3D-WP-05b-18 and B3D-WP-04-54, not the lane's own defaults. Each owner registers its own leaves (B3D-WP-03-12).
+Common to all rows:
+- action_class """", idempotency """", dry_run n/a and confirm_digest_required false. Every verb here reads and persists nothing.
+- pagination_supported false.
+- batch_stdin_supported false, except `woodflow buck`, which is true for `--from-stdin`.
+- worlds [""sim"", ""replay""] for M1 rows and [""sim"", ""replay"", ""shadow""] for M2 rows; Real refuses 308.
+- Schemas: `<cluster>.<noun…>.<action>.input` and `.output`, for example `woodflow.contract.compare.input`.
+- refusals: the codes each verb's guards raise, as its owner bead's done_when names them, plus 308. exits: 0 and 2 plus those codes' spine §S10 exits.
+- [verb.mcp] profile and cluster equal the verb's cluster: woodflow has 7 rows, market 4 and value 6, so no cluster is over the cap of 7.
+Per verb (kind read throughout):
+- fast_sync, 10 s: `mill outlet show` (BD-197), `market trade show` (BD-196), `market basket show` (BD-199) and `market observe` (BD-201).
+- bounded_sync, 120 s: `woodflow contract compare` (BD-191), `woodflow buck` (BD-192), `woodflow check` (BD-193, extended by BD-197), `market stress` (BD-199), `value lev` (BD-202), `value dcf` and `value compare` (BD-203), and the M2 rows `woodflow road appraise` and `woodflow reconcile` (BD-212).
+- `woodflow check`'s receipt is the FMT-ENV-1 response. Nothing is committed at M1."	"BD-300 rejects rows without these fields (plan_now:10160-10205). The accepted precedents fix """" idempotency and the fast_sync 10 s / bounded_sync 120 s classes for reads, and the `<cluster>.<noun>.<action>.input` schema names. §17.12, §19.12 and §20.11 fix names and milestones (plan_now:5301-5313, 5930-5937, 6278-6286)."				BD-191: contract compare row: read, bounded_sync 120 s, worlds sim/replay, common values; BD-192: buck row: read, bounded_sync 120 s, batch_stdin_supported true; BD-193: check row: read, bounded_sync 120 s; receipt is the envelope; BD-196: trade show row: read, fast_sync 10 s; BD-197: mill outlet show row: read, fast_sync 10 s; extends the check row's refusals with 162; BD-199: basket show row fast_sync 10 s; stress row bounded_sync 120 s; BD-201: observe row: read, fast_sync 10 s; BD-202: value lev row: read, bounded_sync 120 s; BD-203: value dcf and value compare rows: read, bounded_sync 120 s; BD-212: road appraise and reconcile rows (M2): read, bounded_sync 120 s, worlds sim/replay/shadow
+B3D-WP-06a-06	plan+beads	"Lane option (c): follow B3D-WP-02b-11 as re-ruled by B3D-LEAD-09 (4). Primary ClaimTypes go on the P3B register lines (edits below):
+- GATE-WOOD-01: KnownAnswer.
+- GATE-VAL-01: KnownAnswer.
+- GATE-MKT-03: KnownAnswer, because its verdict comes from seeded mechanism fixtures (B3D-WP-06a-38). The month-6 live run is a measurement of the same record.
+With claim, owner and threshold now stated, BD-007 seeds the three rows at commit 1. arms are [] for GATE-WOOD-01 and GATE-VAL-01, and [""KILL-MKT-1""] for GATE-MKT-03. None has alpha, and operating_curve is empty, because these are deterministic batteries (§36.2).
+Each run bead adds its run slot before its first run. All are M1, with these scope strings:
+- BD-204: `fforest-market::woodflow+contracts`;
+- BD-205: `fforest-market::value`;
+- BD-206: `fforest-market::market`.
+argv is recorded only in the gate record (B3D-WP-08-02).
+
+Companion edits. Apply them with the primary edit; each old occurs once in the live part, and all are also in EDITS_WP-06.tsv:
+(1) P3B.md: old «GATE-VAL-01 | M1 value known answers» → new «GATE-VAL-01 | KnownAnswer: M1 value known answers»
+(2) P3B.md: old «GATE-MKT-03 | M1 observable forecast» → new «GATE-MKT-03 | KnownAnswer: M1 observable forecast»"	§35.1 wants one primary ClaimType per gate (plan_now:12389-12401). B3D-LEAD-09 (4) lets BD-007 seed only rows whose claim the plan states. Deterministic known-answer batteries spend no α (plan_now:12738-12741).	P3B.md	GATE-WOOD-01 | M1 woodflow known answers	GATE-WOOD-01 | KnownAnswer: M1 woodflow known answers	BD-007: seeds GATE-WOOD-01, GATE-VAL-01 and GATE-MKT-03 rows (KnownAnswer; arms as stated; no alpha); BD-204: adds run (M1, fforest-market::woodflow+contracts) before the first record; BD-205: adds run (M1, fforest-market::value) before the first record; BD-206: adds run (M1, fforest-market::market) before the first record
+B3D-WP-06a-07	bead-only	Lane option (a). At M1, a price effect or power parameter anywhere outside `ResponseModel::OwnImpact` refuses 183 MarketPowerUnsupported. This covers a CurveClearing curve tagged as market power, a BasisBridge or DemandDriverCard term named as power, or a request for a power claim. A world-authored OwnImpact stress family is the only admitted path. BD-196's positive test builds each of these and expects 183, and an OwnImpact family passes. No identification type is added until a CausalEventDesign-backed claim type exists.	ADR-MKT-07 admits power only as an OwnImpact stress family without independent identification (plan_now:5807-5809). §19.15 claims no market power (plan_now:5970-5972).				BD-196: 183 positive tests: any power outside ResponseModel::OwnImpact refuses; OwnImpact passes
+B3D-WP-06a-08	plan+beads	"Lane option (b), reduced. The market owns a small channel card in §19.9 (edit below):
+- `ChannelKind { Direct, Wholesale, Dealer, BigBox, Component, Broker }`;
+- `ChannelCard { kind, segment, lead_time: DurationDist, inventory_days: Option<u16>, credit_days: u16, rebate: Option<ClaimRef> }`.
+BD-196 builds and round-trips it. Bullwhip stays an order-up-to world condition that WP-07 world authoring parameterises from ChannelCards. No M1 kernel consumes it."	§19.1 makes the market the owner of demand/channel cards (plan_now:5685), and §19.5 names the channels and their lead time, inventory, credit and rebates (plan_now:5741-5743). Lane (a) would move ownership to the gym, and a K4 type cannot be imported by K2 consumers later.	P3B.md	"pub struct DemandDriverCard { segment: Segment, denominator: Denominator, path: ScenarioPathRef,
+    substitution: Vec<SubstitutionCurve> }
+"	"pub struct DemandDriverCard { segment: Segment, denominator: Denominator, path: ScenarioPathRef,
+    substitution: Vec<SubstitutionCurve> }
+pub enum ChannelKind { Direct, Wholesale, Dealer, BigBox, Component, Broker } // §19.5
+pub struct ChannelCard { kind: ChannelKind, segment: Segment, lead_time: DurationDist,
+    inventory_days: Option<u16>, credit_days: u16, rebate: Option<ClaimRef> } // bullwhip: a world condition
+"	BD-196: ChannelKind and ChannelCard types with goldens (Added by B3: no done_when change; BD-196 is at 791 chars)
+B3D-WP-06a-09	plan+beads	"Lane option (a). K2 module order is `market < contracts < woodflow`.
+- `QtyBand` and `FixedOutletPrice` move from the contracts block to the market block of §17.9. FixedOutletPrice stays an FMT-OFFER-1 member, and its codec lives in market (the B3D-WP-06a-02 rule).
+- contracts imports market (ProductSpec, QtyBand) and never the reverse. woodflow imports both.
+- BD-190's layers.toml rows carry `[[edge]]` contracts → market, woodflow → market and woodflow → contracts (B3D-WP-06a-26).
+Edits below: §17 intro, §17.9 contracts comment and both type lines, and the §31.5 K2 row.
+
+Companion edits. Apply them with the primary edit; each old occurs once in the live part, and all are also in EDITS_WP-06.tsv:
+(1) P3B.md: old «// fforest-market::contracts: stays in fforest-market at M2 (§31.4); K2 order market < woodflow, so contracts
+// never imports woodflow and names lots by S0 LotId. FMT-OFFER-1 lives here. Amounts: ExactQty/Money; Id/Ref: §12.4.» → new «// fforest-market::contracts: stays in fforest-market at M2 (§31.4); K2 order market < contracts < woodflow, so
+// contracts never imports woodflow and names lots by S0 LotId. FMT-OFFER-1 lives here, except FixedOutletPrice
+// (market, below). Amounts: ExactQty/Money; Id/Ref: §12.4.»
+(2) P3B.md: old «pub enum Bearer { Owner, Buyer, Contractor, Shared(FormulaRef) }
+pub struct QtyBand { lo: ExactQty, hi: ExactQty, per: MeasurandId }  // lo ≤ hi; §26 PlanLine, P4 headroom
+» → new «pub enum Bearer { Owner, Buyer, Contractor, Shared(FormulaRef) }
+»
+(3) P3B.md: old «    reopener: Option<TriggerRef>, surcharges: Vec<Surcharge>, deductions: Vec<QualityDeduction> }
+pub struct FixedOutletPrice { outlet: MarketNodeId, product: ProductSpec, price: Money, per: MeasurandId,
+    money: MoneyBasis, feed_band: QtyBand, shocks: Vec<MarketEventRef>, source: ClaimRef }
+» → new «    reopener: Option<TriggerRef>, surcharges: Vec<Surcharge>, deductions: Vec<QualityDeduction> }
+»
+(4) P3B.md: old «// read these, so neither fforest-market::regime nor fforest-mill imports fforest-woodflow.
+» → new «// read these, so neither fforest-market::regime nor fforest-mill imports fforest-woodflow.
+pub struct QtyBand { lo: ExactQty, hi: ExactQty, per: MeasurandId }  // lo ≤ hi; §26 PlanLine, P4 headroom
+pub struct FixedOutletPrice { outlet: MarketNodeId, product: ProductSpec, price: Money, per: MeasurandId,
+    money: MoneyBasis, feed_band: QtyBand, shocks: Vec<MarketEventRef>, source: ClaimRef } // FMT-OFFER-1
+»
+(5) P5A.md: old «(`market < woodflow`: `woodflow` imports `fforest-market::{market,contracts}`, never the reverse,» → new «(`market < contracts < woodflow`: `woodflow` imports `fforest-market::{market,contracts}` and `contracts` imports `market`, never the reverse,»"	Pre-M2 `market::MillOutlet` holds `OutletPricing::Fixed(Vec<FixedOutletPrice>)` and `FeedDemand.band: QtyBand` (plan_now:5537-5550), while contracts uses market's ProductSpec (plan_now:5126). That is a cycle, and layers.toml can declare only one order (plan_now:11040-11042). BD-370 re-exports MillOutlet from market unchanged (plan_now:13782).	P3B.md	"`fforest-woodflow` M2; `contracts` stays in `fforest-market`, §31.4; K2 order `market < woodflow`: woodflow
+imports market, never the reverse; spine §S9; admission §17.7)."	"`fforest-woodflow` M2; `contracts` stays in `fforest-market`, §31.4; K2 order `market < contracts < woodflow`:
+each imports only earlier modules, never the reverse; spine §S9; admission §17.7)."	BD-190: skeleton declares market < contracts < woodflow; contracts imports market only; BD-191: QtyBand comes from market; contracts imports market; BD-197: builds FixedOutletPrice in fforest-market::market (FMT-OFFER-1 codec there); BD-210: check-layers also finds no market -> contracts edge
+B3D-WP-06a-10	plan+beads	"Lane option (b). A new M1 DTO in woodflow (edit below):
+`PlanCut { unit: UnitId, landing: NodeRef, product: ProductSpec, period: Interval<ForestTime>, qty: ExactQty, per: MeasurandId }`.
+- `woodflow check --plan <digest>` names a CAS object: the P-8 list of PlanCuts sorted by (unit, product, period.lo). Its digest is derive_key(""FMT-LOT-1/PlanCut"") over those bytes.
+- The period is declared per cut. The §17.7 KA uses one 30-day period.
+- `landing` places the §17.7 stranded lots (one per landing, product and period).
+At M2 a PlanCertificate's columns can be expanded into PlanCuts through BD-192's bucked distributions, with the same object and digest."	§17.7 reads cut volume per (UnitId, ProductSpec, period) and places stranded lots at a landing (plan_now:5007-5020), but no M1 type carries volumes. PlanCertificate is M2 (BD-350).	P3B.md	"    pub radius: Option<Qty>, pub disposition: RouteDisposition }   // woodflow check routes[]
+"	"    pub radius: Option<Qty>, pub disposition: RouteDisposition }   // woodflow check routes[]
+pub struct PlanCut { unit: UnitId, landing: NodeRef, product: ProductSpec, period: Interval<ForestTime>,
+    qty: ExactQty, per: MeasurandId } // woodflow check --plan: P-8 list in CAS, sorted by (unit, product, period)
+"	BD-193: PlanCut type; --plan reads the CAS PlanCut list (derive_key FMT-LOT-1/PlanCut); BD-197: fixed-price check fills headroom from PlanCut rows; stranded lots at PlanCut.landing
+B3D-WP-06a-11	bead-only	"Lane option (a)'s uniform, with an inverse normal built from lifted functions only.
+- Step s of a path uses Philox draw s (counter = step index) under §12.4's draw rule.
+- u = (k + 0.5)/2^32 from out[0], as B3D-WP-08-28 already relies on.
+- ε = Φ⁻¹(u), computed BitwisePortable in two stages:
+  - a start value from Acklam's rational approximation, with coefficients pinned in the source, using only IEEE + − × ÷, det::sqrt and det::ln;
+  - two Newton steps x ← x − (½·det::erfc(−x/√2) − u)·√(2π)·det::exp(x²/2).
+- RegimeShift's switch uniform comes from out[1] of the same draw by the same rule.
+- One draw per step, and no rejection loops.
+BD-198 pins a golden of 1,000 (u, ε) pairs on x86_64-linux and aarch64-darwin."	§12.4 pins the Philox layout and det transcendentals (plan_now:2166-2170, 2262-2268). L-02 lifts exp, ln, erf, erfc, sqrt and pow but no inverse normal and no cos (B3D-WP-08-21), so neither a lifted Φ⁻¹ nor Box-Muller is available.				BD-198: Normal draws: u=(k+0.5)/2^32 from out[0]; Acklam start + 2 Newton steps on det::erfc; RegimeShift switch from out[1]; (u, ε) golden on both ISAs
+B3D-WP-06a-12	bead-only	"Lane option (a)'s values, with the quadrature kept local to BD-198.
+- The OU MC moment test uses n = 20,000 paths from a fixed Philox fixture key and requires |Δmean| ≤ $0.20 against the analytic mean. The fixed key makes it bitwise reproducible.
+- KA-12 gains use the registered 281-node Simpson rule z = −7 + 0.05k (k = 0…280) and the 4,001-point log-price grid over ±8·s·√60 with linear-interpolation taps (p4_r3_arith.py). BD-198 holds them as a test-local fixture with the same parameters.
+- BD-732 freezes the gym's copy. BD-236 (WP-07, which reaches BD-198 through BD-229) checks byte equality of the two as part of the gym handoff BD-198 already names."	The repro values are the ones the plan derives (plan_now:6010-6012, 13573; B3D-WP-07 KA-12 rows). BD-198 cannot depend on BD-732, which is a non-interface WP-07 bead.				BD-198: MC test n=20,000, |Δmean| ≤ $0.20, fixed fixture key; test-local 281-node/4,001-point KA-12 quadrature; BD-236: checks BD-198's KA-12 quadrature bytes equal BD-732's frozen copy
+B3D-WP-06a-13	plan+beads	Lane option (a). At M1, shares are weighted by ReceiptObservation.qty and labelled `share_basis: receipts` in the envelope: a throughput share, never a capacity claim. Verified practical capacity weights shares only when every reachable node of that product and unit has an admitted RatedCapacityEnvelope. The mill_universe_2county known answers are receipt-share HHIs. §19.3 is edited to say so (edit below).	"§33.8 nodes carry capacity None unless verified (plan_now:5701-5702), and receipts never set capacity ceilings (plan_now:5704-5707). The known answers are computed on perturbed receipts (plan_now:5715-5717). The text said ""over reachable capacity"" only."	P3B.md	"  (`capacity_basis: practical` M0–M1, `economic` M2). On the promoted, perturbed `mill_universe_2county` digest pulp
+"	"  (`capacity_basis: practical` M0–M1, `economic` M2), or over receipts labelled `share_basis: receipts` (a
+  throughput share, not a capacity claim) unless every reachable node has a verified envelope. On the promoted,
+  perturbed `mill_universe_2county` digest pulp
+"	BD-199: HHI on receipt shares labelled share_basis: receipts unless every reachable node has a verified envelope
+B3D-WP-06a-14	bead-only	"Lane option (a). Under `market stress --layer 2`:
+- `mill-closure:<node>` removes that node's demand entry from each CurveClearing family.
+- `residue-loss:<node>` removes the node's demand entry only in families whose product class is a residue class.
+- OwnImpact families are unchanged.
+- A family left with no demand curve returns `NoTrade { band: (0, S(0)) }`.
+- A family with more than one supply or demand curve is a MinCostWelfare family. At M1 it is reported as held (`clearing: MinCostWelfare`, M2, BD-208) with exit 0, never cleared with PartialEq.
+The §19.3 'lower D by 4' case is a known-answer fixture, not a stress event."	M1 PartialEq scans exactly one supply and one demand curve (plan_now:5721-5727), and MinCostWelfare is M2 (plan_now:5728-5732). MarketEvent names the node (plan_now:5851-5855).				BD-200: stress --layer 2 event mapping: closure/residue removes demand entries; 0 demand NoTrade(0, S(0)); >1 curve held as MinCostWelfare (M2); BD-208: clears the held multi-curve families at M2
+B3D-WP-06a-15	bead-only	Lane option (a). TTPT uses `ReportingPeriod::Release`: one release is one two-month period, with min_reports from §10.4. The WA DNR and BCTS auction lanes use `Purpose::Monitor` in the market. Their §10.4 skill-gate use stays in §10's lane table, and `market observe --stream wadnr|bcts` displays it from there. No enum variant is added.	§10.4 owns lane roles (plan_now:5732-5739), and Release already means a publisher's reporting period (plan_now:5871).				BD-201: TTPT ReportingPeriod::Release; auction lanes Purpose::Monitor, skill-gate role shown from §10.4
+B3D-WP-06a-16	bead-only	"Lane option (a). `confirmation_needs_registered_continuation` refuses as follows:
+- 190 PartialValueAsTotal (exit 3) when the confirmation request names no registered continuation: no TabulatedContinuation for a separable stand, and no registered feasible rollout for a coupled state;
+- 609 CallerTerminalValue (exit 3, §27.18) when the caller supplies a terminal value in place of the registered one.
+BD-202 tests both, and B3D-WP-06a-04 adds 609 to BD-190's reused-code list."	§20.3 hands the harness mark to §27.9 (plan_now:6014), and §27.18 owns caller-supplied terminal values (609, plan_now:15390). 190's meaning, finite cash shown as total (plan_now:6275), is exactly the missing-continuation case.				BD-202: confirmation_needs_registered_continuation: 190 when none registered; 609 when caller-supplied
+B3D-WP-06a-17	bead-only	"This combines lane options (a) and (c). At M1, `value dcf --plan <digest>` names a CAS object: the P-8 list of §20.8 CashflowLines, sorted by (date, line id). Its digest is derive_key(""FMT-CAPPROG-1/plan-cash"") over those bytes (B3D-WP-02a-02 form).
+- BD-203 commits the FS-1 PAC and hybrid tables as fixtures of this form, built by pricing §15 CashEvents at §19 fixed prices.
+- The object differs from woodflow's `--plan` PlanCut list (B3D-WP-06a-10). Each verb's input_schema names its own object.
+- At M2 the same object can be produced from a PlanCertificate through the §20.3 pricing bridge."	No M1 type carries a plan's dated cash: PlanCertificate is M2 and CashEvents are unpriced (plan_now:4619, 6027). CashflowLine already exists in FMT-CAPPROG-1 (plan_now:15025), so the smallest fix is a list of them.				BD-203: value dcf --plan reads a CAS CashflowLine list (FMT-CAPPROG-1/plan-cash); FS-1 PAC/hybrid fixtures in that form
+B3D-WP-06a-18	bead-only	"Lane option (a), made exact. The base is the opinion's central value: every axis at its weighted median member on the shared ScenarioIndex. Each tornado bar sets one factor to the member at its weighted type-1 10th percentile and then the one at its 90th, with all other axes at base. The factors are rate, growth family, schedule, prices and capex.
+- A discrete axis (growth family, schedule) is ordered by the value each member gives with the others at base, ties by MemberId.
+- All bars use the same index draws, so they are common-draw.
+- The bars, sorted by swing, go in ValueOpinion.tornado as P-8 under derive_key(""FMT-CAPPROG-1/tornado"")."	§20.3 requires a common-draw ScenarioIndex tornado over these five factors (plan_now:6040-6041), and ValueOpinion carries `tornado: TornadoRef` (plan_now:6170). Quantiles on the shared index stay consistent with the index's own weights.				BD-203: tornado: weighted 10th/90th-percentile members per factor, others at median base, common draws
+B3D-WP-06a-20	bead-only	"Lane option (a). The 12 cash-state fixtures are {Executed, Measuring, Defaulted, Settled/Closed} × {LumpSumStanding, PayAsCut, Delivered}. Each fixture checks every party's §17.3 row (owner, buyer, contractor or supplier, mill), and Cutting is asserted inside each path.
+Two of the 12 carry the named cases:
+- Delivered × Settled/Closed is the $100k net-0 vs net-60 sale at 5% Act/365: equal accrual, cash PV $100,000.00 vs $99,201.18;
+- LumpSumStanding × Executed is the prepaid retained-interest sale, with no double count at cut.
+BD-204's 12 contract instances are these 12 fixtures."	§17.3's table has five state rows, and Cutting moves no cash for lump-sum (plan_now:4885-4891). The net-0/net-60 known answer is §17.3's (plan_now:4893-4896).				BD-191: 12 cash fixtures = 4 cash-moving states × 3 forms; net-0/60 is Delivered×Settled, prepaid RI is Lump×Executed; BD-204: its 12 contract instances are BD-191's 12 fixtures
+B3D-WP-06a-21	bead-only	"Lane option (a). At M1 the later-form types (Auction, Negotiated, LongTermSupply, CostPlusProposed) round-trip.
+- `woodflow contract compare --forms auction,…` lists each later form as `held` with no cash and a next_action naming M2 and BD-211, and exits 0.
+- Any transition past Draft for a later form refuses 169, naming the form as not admitted until M2.
+- CostPlus keeps its own 308/169 path (BD-211)."	BD-191 holds later forms until BD-211 with 169 for missing required lines (plan_now:13566), and the forms are §17.3 rows (plan_now:4869-4876). A compare that lists alternatives should not fail because some are unadmitted.				BD-191: later forms listed held (exit 0); past-Draft transition refuses 169; BD-211: admits the later forms at M2
+B3D-WP-06a-22	bead-only	"Lane option (a), as an ASSUMED Sim default for the state machine:
+- all three suspensions freeze cutting;
+- only ReliefPending also freezes fee accrual, as §17.3 says;
+- Weather and ForceMajeure leave the period clock and accrual running;
+- no suspension consumes an extension.
+A SaleContract whose signed remedies state other tolling terms applies them instead (§17.3: 'apply only the signed remedy'). BD-191's e2e logs all three."	§17.3 pins only ReliefPending (plan_now:4897-4901). Real contracts' tolling is a term, so it is owner data; see Owner action.				BD-191: suspension semantics: all freeze cutting; ReliefPending also freezes fees; no extension used; signed remedies override (ASSUMED Sim default)
+B3D-WP-06a-23	plan+beads	"Lane option (a), with these types in the §17.9 woodflow block (edit below):
+- CutStation and StemInput;
+- MatrixCell and PriceMatrix;
+- BuckQuota;
+- PatternArc and BuckPattern;
+- BuckResult, which holds the lower bound, upper bound, gap, quota duals and per-lot regret.
+Formats:
+- `--stems <file>` and `--from-stdin` are P-8 JSON v1 arrays of StemInput.
+- `--matrix` names a PriceMatrix by derive_key(""FMT-OFFER-1/PriceMatrix"").
+- StemInput.id and BuckPattern digests use FMT-LOT-1/StemInput and FMT-LOT-1/BuckPattern, which are LotLineage.stem and LotLineage.pattern.
+BD-207 produces StemInput from WP-05 tree lists, and BD-204 publishes fixture digests in these forms. BD-886 times c_buck on this DP."	§17.4 defines the recursion but types none of its inputs (plan_now:4928-4950). LotLineage already carries stem and pattern digests (plan_now:5211-5212), and four beads share these inputs.	P3B.md	"pub struct CapacityLedgerId(pub Digest32);   pub struct RoadCandidateId(pub Digest32); // M2; M4 wraps in §20
+"	"pub struct CapacityLedgerId(pub Digest32);   pub struct RoadCandidateId(pub Digest32); // M2; M4 wraps in §20
+// Bucking I/O (§17.4): --stems/--from-stdin are P-8 arrays of StemInput; --matrix names a PriceMatrix digest.
+pub struct CutStation { height_mm: u32, sed_mm: u16, swept_mm: u16, defect_boundary: bool } // Floor to mm
+pub struct StemInput { id: Digest32, species: SpeciesId, draw: u32, weight: Ratio /* tpa × stand acres */,
+    stations: Vec<CutStation> }                       // id: LotLineage.stem
+pub struct MatrixCell { product: ProductSpec, len_mm: u32, min_sed_mm: u16, price: Money, haul: Money,
+    penalty: Money }                                  // netback = price − haul − penalty per PriceMatrix.per
+pub struct PriceMatrix { outlet: MarketNodeId, per: MeasurandId, stump_mm: u32, trim_mm: u32, kerf_mm: u32,
+    step_mm: u32, cells: Vec<MatrixCell> }
+pub struct BuckQuota { outlet: MarketNodeId, product: ProductSpec, cap: ExactQty, per: MeasurandId }
+pub struct PatternArc { from: u32, to: u32, dest: Option<(MarketNodeId, u32)> /* matrix cell; None = waste */,
+    qty: ExactQty, value: Money }                     // qty includes StemInput.weight
+pub struct BuckPattern { stem: Digest32, arcs: Vec<PatternArc>, value: Money } // digest: LotLineage.pattern
+pub struct BuckResult { patterns: Vec<BuckPattern>, lower: Money, upper: Money, gap: Ratio,
+    duals: Vec<(u32 /* BuckQuota index */, Money)>, regret: Vec<(LotId, Money)> }
+"	BD-192: builds CutStation, StemInput, MatrixCell, PriceMatrix, BuckQuota, PatternArc, BuckPattern and BuckResult; P-8 stem files; PriceMatrix digest FMT-OFFER-1/PriceMatrix; BD-207: adapter emits StemInput arrays; BD-204: fixture digests in these forms; BD-886: times c_buck on BD-192's DP over StemInput
+B3D-WP-06a-24	plan+beads	"Lane option (a), with a new NetbackInputs type (edit below). `woodflow check` takes one NetbackInputs per (MarketNodeId, ProductSpec, season): mill $/t, stumpage, logging (from BD-195's card), handling, margin ($0/t default, OPEN-WOOD-2) and the FreightCard.
+Freight legs are classed by each HaulLeg's `per` basis, not by kind:
+- legs per t·mi sum to the divisor, with Backhaul entering as a credit;
+- legs per t are subtracted in the numerator.
+radius = (mill − stumpage − logging − handling − margin − Σ per-t legs) ÷ Σ per-t·mi legs. A negative numerator admits no economic route. A FreightCard whose per-t·mi legs sum to ≤ 0 for a product and season fails construction (218 on decode).
+BD-193 tests with caller-supplied mill $/t, and BD-197 later fills mill $/t from FixedOutletPrice."	§17.6 divides netback by positive freight $/t·mi (plan_now:4984-4986) and prices six leg kinds separately (plan_now:4991). BD-197, which builds FixedOutletPrice, depends on BD-193, so BD-193 cannot read it.	P3B.md	pub enum RouteDisposition { Bookable,	"pub struct NetbackInputs { node: MarketNodeId, product: ProductSpec, season: SeasonMask, per: MeasurandId,
+    mill: Money, stumpage: Money, logging: Money, handling: Money, margin: Money, freight: FreightCard }
+    // radius = (mill − stumpage − logging − handling − margin − per-t legs) ÷ per-t·mi legs (§17.6)
+pub enum RouteDisposition { Bookable,"	BD-193: NetbackInputs per (node, product, season); legs classed by per basis; ≤0 freight divisor fails construction; BD-197: fills NetbackInputs.mill from FixedOutletPrice
+B3D-WP-06a-25	bead-only	"Lane option (b). The Southern cost prior is a set of fforest-claim Claims, one per §17.5 formula input per system class: own $/SMH, R&M $/SMH, fuel gal/SMH, diesel $/gal, crew-h/SMH, wage $/h, fringe and the t/PMH curve.
+- Each claim cites its mirrored snapshot (DOE BT23, USFS SRS, BLS QCEW/OEWS, EIA Gulf Coast diesel).
+- Each is labelled ModelledUncalibrated with a ±25% `UuTerm::RefClass` band on RefClassId `southern-logging-cost`, a registries/refclass.toml row that BD-195 adds.
+- A system's $/t is a derived claim over those inputs. CostPriorRef is that derived claim's ClaimRef digest.
+- BD-214 cites it as 'the prior digest'.
+No new FMT id is needed."	§17.5 makes the prior ModelledUncalibrated with a RefClass band (plan_now:4954-4957). fforest-claim already carries sources, labels and UU terms, and WP-06 reaches it through BD-059.				BD-195: cost prior as Claims with snapshot sources; CostPriorRef = derived $/t ClaimRef; refclass row southern-logging-cost; BD-193: logging $/t read through CostPriorRef; BD-214: cites the derived claim's ClaimRef as the prior digest
+B3D-WP-06a-26	bead-only	"Lane option (a). BD-190 writes these registries/layers.toml rows for its modules:
+- `[[module]]` fforest-market::market, ::contracts, ::regime and ::woodflow at K2;
+- ::value at K4;
+- ::regime::slate and ::regime::rows at K3;
+- `[[edge]]` contracts → market, woodflow → market and woodflow → contracts (B3D-WP-06a-09).
+BD-210 replaces the woodflow and value rows with the fforest-woodflow and fforest-value crate rows at M2, keeping aliases for the old paths, and BD-365 does the same for slate/rows."	§31.5 puts fforest-value 'from market::value' in K4 and fforest-schedule 'from market::regime::{slate,rows}' in K3, and says K3 never imports K4 value (plan_now:10999-11005). The modules therefore keep their target layers before the move. Longest-prefix rows resolve module paths (plan_now:11031-11033).				BD-190: writes the module and edge rows listed; BD-210: swaps woodflow/value rows for crate rows with aliases at M2; BD-365: swaps slate/rows rows for fforest-schedule with aliases at M2
+B3D-WP-06a-27	plan+beads	"Lane option (a).
+- BD-195 defines `ContractorCondition` in the §17.9 woodflow block (edit below), with variants Exit { contractor, from }, EquipmentLead(DurationDist), LabourShortage { factor, from }, SeasonalDowntime(SeasonMask) and PaymentTermStress { net_days_add }.
+- §27.4's MisspecKind gains `Contractor(ContractorCondition)` (companion edit). The K4 gym imports the K2 type, which §31.5 allows.
+- BD-235 (WP-07, which reaches BD-229) instantiates it in WorldSpec generation, and FMT-TRUTHFAM-1 tags it like the other variants.
+
+Companion edits. Apply them with the primary edit; each old occurs once in the live part, and all are also in EDITS_WP-06.tsv:
+(1) P4.md: old «    MortalityHazard { scale: Ratio, from: ForestTime }, HaulCost { factor: Ratio, from: ForestTime } } // §10.9» → new «    MortalityHazard { scale: Ratio, from: ForestTime }, HaulCost { factor: Ratio, from: ForestTime }, // §10.9
+    Contractor(ContractorCondition /* §17.9 */) }»"	§17.5 names these B3 conditions (plan_now:4965-4968), but MisspecKind has only HaulCost for woodflow (plan_now:8391-8395). BD-235 depends on BD-229.	P3B.md	"    solvency: Solvency, commitments: Vec<ReservationId> }
+"	"    solvency: Solvency, commitments: Vec<ReservationId> }
+pub enum ContractorCondition { Exit { contractor: ContractorId, from: ForestTime }, EquipmentLead(DurationDist),
+    LabourShortage { factor: Ratio, from: ForestTime }, SeasonalDowntime(SeasonMask),
+    PaymentTermStress { net_days_add: u16 } } // §17.5 world conditions; §27.4 MisspecKind::Contractor
+"	BD-195: defines ContractorCondition (Added by B3: done_when's 'exposed to world specs' is this type); BD-235: MisspecKind::Contractor instantiated in WorldSpec generation; FMT-TRUTHFAM-1 tag
+B3D-WP-06a-28	bead-only	Lane option (a). At M1 a ContractorCard's world carries a booking table: a P-8 list of (ReservationId, window: Interval<ForestTime>, crew_hours: ExactQty). A commitment whose window overlaps the requested window removes its crew-hours from availability, and an id missing from the table makes the crew unavailable for the whole request (fail closed). `booked_crew_unavailable_not_cheaper` uses this table. At M2 the §28 Reservation records replace it, with the same rule.	ContractorCard.commitments holds ids only (plan_now:5233-5234), and the §28 Reservation is M2 fforest-effects (plan_now:5020-5023). A booked crew must be unavailable, not cheaper (plan_now:4965-4967).				BD-195: M1 world booking table (ReservationId, window, crew_hours); unknown id fails closed
+B3D-WP-06a-29	bead-only	"Same as B3D-WP-04-28 and B3D-WP-07a-13: §11.4's types stay unchanged.
+- In refusals.toml, every §17.11, §19.11, §20.10 and §26.10 row whose cell names a role instead of a command has a null fix_cmd. Its role text is the fix_hint that the owning kernel puts in the runtime Refusal.
+- Where the plan names the verb the role runs, for example 178's qual:admin, the kernel also sets requires_input = [InputNeed::Role { role, verb }].
+BD-190 writes the null fix_cmds, and the owning beads build the runtime fields."	requires_input and fix_hint are runtime Refusal fields (plan_now:2000-2004), and RefusalRow has none (plan_now:2034-2039). The accepted precedents put roles in InputNeed::Role and prose in fix_hint.				BD-190: role-only rows get fix_cmd null; BD-196: 183 fix_hint 'researcher: supply independent identification'; BD-201: 178 requires_input Role qual:admin where the task verb is named
+B3D-WP-06a-30	bead-only	"Lane option (a). A DegradeRule is a P-8 JSON v1 record, and DegradeRuleRef = derive_key(""FMT-LOT-1/DegradeRule"") over it (B3D-WP-06a-01). The ASSUMED Sim-only Southern-pine salvage rows (warm Apr–Oct 14/30/90 d at 1.5%/d, cool Nov–Mar 45/90/180 d at 0.5%/d) are committed fixtures in fforest-market with their digests. World specs cite rules by DegradeRuleRef. No registry file is added."	§17.6 gives the default rows as ASSUMED and Sim only (plan_now:4992-4998). A digest-addressed record under the lot format needs no H.1 row.				BD-194: DegradeRule P-8 records, DegradeRuleRef under FMT-LOT-1/DegradeRule; salvage defaults as fixtures; BD-197: stranded-lot clocks cite the fixture DegradeRuleRef
+B3D-WP-06a-31	bead-only	"Lane option (a).
+- Every lo and hi bound of the 64-bin enclosure is computed in BitwisePortable f64 through L-02 det, then widened outward by next_down or next_up applied k times.
+- k is the lift's documented maximum ulp error per call, summed over the calls on that path. Where no bound is documented, the lift counts as 4 ulps.
+- CDF masses and truncated moments carry the same widening.
+- The bare value is the exact KA-1a rational from BD-202, converted outward to an f64 interval. The rounded −366.47 is not used.
+A cut or hold certificate holds only under these bounds, and the receipt records k per path."	'Certify cut if cut_lo ≥ wait_hi' is a proof only if the bounds are rigorous (plan_now:6003-6004). The transcendentals rule out exact rationals.				BD-209: outward-widened f64 bounds with recorded ulp budget; exact BD-202 bare
+B3D-WP-06a-32	bead-only	Lane option (a). For RegimeShift and Seasonal, which have no proved envelope, the kernel returns a ReservationSchedule with every cell in `unresolved`, the reason 'no proved envelope', and exit 0. It never certifies and never falls back to sampling.	§20.3 requires a proved envelope before certifying other processes (plan_now:6003). Unresolved is already a result type (plan_now:6160-6162), so a refusal would hide a legitimate answer.				BD-209: no envelope → all cells unresolved, reason 'no proved envelope', exit 0
+B3D-WP-06a-33	bead-only	"This is a variant of lane option (a) that needs no new FMT id.
+The timing record is a P-8 JSON v1 object in CAS with these fields:
+- schedule: the ReservationSchedule;
+- kat: the exact one-step KAT rationals as num/den strings;
+- unresolved: the unresolved cells;
+- grid: the GridSpec;
+- process: the PriceProcess digest;
+- kernel: the kernel row id;
+- class: the determinism class;
+- ulp: the ulp budgets of B3D-WP-06a-31.
+Its digest is derive_key(""FMT-CAPPROG-1/timing"") (B3D-WP-02a-02 form). BD-209's golden and BD-205's gate record both cite this digest, BD-205 in `inputs`."	ReservationSchedule is a §20.8 value type (plan_now:6160), and FMT-CAPPROG-1 is §20.8's format (plan_now:15025). A sub-context avoids a new H.2 row.				BD-209: timing record P-8 in CAS under FMT-CAPPROG-1/timing; golden cites it; BD-205: gate record inputs list the timing record digest
+B3D-WP-06a-34	bead-only	Lane option (a). ReservationSchedule.bands holds only the certified-act price bands (cut, sell or convert, per TimingAction) for each StateKey. Hold is the in-grid complement of bands ∪ unresolved. The golden checks that bands, hold and unresolved partition the grid.	unresolved is listed separately (plan_now:6160-6162), so one tagged list is enough. Act bands are what a decision cites.				BD-209: bands = certified-act only; partition check in golden
+B3D-WP-06a-35	bead-only	"Lane option (a). GATE-VAL-01's 12 planted fixtures:
+- 147 ×4: `value lev` KA-1a, `value lev` KA-1b, `value dcf` FS-1 PAC and the one-step timing KAT, each without the carry flag;
+- 115 ×2: FS-1 PAC and FS-1 hybrid, each with one nominal line among real cash;
+- 117 ×2: FS-1 PAC real cash discounted at 7.1% nominal, and KA-1a real cash at 7.1%;
+- 185 ×4: continuation added twice; a terminal mark on in-horizon cash; continuation after an HBU fee sale (INV-VAL-1); continuation on the extinguished stream after a compatible partial sale."	§20.12 gives the codes and '4 fixtures each' (plan_now:6289-6290). 115 is mixed money basis and 117 is a discount basis differing from flows (plan_now:6025-6026).				BD-205: the 12 planted fixtures as listed
+B3D-WP-06a-36	bead-only	"Lane option (a). GATE-WOOD-01's sets map to B4-CHECK families as follows:
+- set 1, stems, is family 3;
+- set 2, contracts, is family 4;
+- set 3, custody chains, is family 5.
+BD-204 publishes them as the gate record's `inputs` plus `tests/fixtures/gate_wood_01/index.json`, with rows (family, instance, digest).
+BD-192's 'GATE-WOOD-01 family 1' and BD-194's 'family 3' are renamed to 'set 1' and 'set 3', so the two numberings do not collide. The patches are text-neutral."	§16.8 says §17 covers families 3–5 (plan_now:4772), and the §17.13 order is stems, contracts, custody (plan_now:5316-5318). BD-192 and BD-194 use set numbers that read as family numbers.				BD-204: publishes index.json (family, instance, digest): stems=3, contracts=4, custody=5; BD-192: 'GATE-WOOD-01 family 1' reads 'set 1' (B4-CHECK family 3); BD-194: 'GATE-WOOD-01 family 3' reads 'set 3' (B4-CHECK family 5)
+B3D-WP-06a-37	bead-only	"Lane option (a). Each negative perturbs one positive instance:
+- 105, four per set: one PriceMatrix cell on another MeasurandId (stems), one contract line in another MoneyBasis (contracts), and one split on another MeasurandId (custody);
+- 169: each of the 12 contracts with one required term removed;
+- 165: each of the 12 custody chains with one residual added.
+Each negative is a `controls` entry of the one record."	§17.13 gives 12 of each code (plan_now:5316-5318). The recorder protocol makes planted negatives controls of one record (plan_now:12683-12688).				BD-204: negatives: 105 ×4 per set, 169 per contract, 165 per chain, as controls
+B3D-WP-06a-38	bead-only	"This overrides lane option (a). '0 informative = NotRun, insufficient = Pending' in §19.13 are per-family exclusion statuses that the mechanism reports in AmbiguityUpdate.consistency. They are not gate verdicts:
+- `not_run`: a family with zero informative slots;
+- `pending`: 0 < n < n_min, where n_min = ceil(ln(K/0.05)/ln(1+λ/2)), which is 5 at K = 1 and 8 at K = 5 for λ = 1.8;
+- otherwise `excluded` if E ≥ K/0.05 under a supported CausalEventDesign, else `retained`.
+GATE-MKT-03 is a KnownAnswer battery (B3D-WP-06a-06). Its verdict is the recorder's Pass/Fail over the mechanism fixtures, which include a not_run and a pending case. The month-6 live TTPT run is a measurement in the same record.
+The KILL-MKT-1 KillAssessment outcome is:
+- ConfirmedHarmful if every registered observable or identified family is excluded (the kill fires);
+- BlockedByData if every family is not_run;
+- InsufficientEvidence if any family is pending;
+- otherwise ConfirmedUseful.
+No Verdict variant is added."	§36.1 has no NotRun verdict, and Pending keeps a required run open (plan_now:12624, 12679-12681). Read as gate verdicts, scarce data would block M1. n_min is the fewest contradictions that can cross K/0.05 at factor 1+λ/2 = 1.9, and it matches the plan's 4→13.03 and 5→24.76 at K = 1 and 7→89.39 and 8→169.84 at K = 5 (plan_now:5945-5946).				BD-206: per-family statuses not_run/pending/excluded/retained (n_min rule); verdict from fixtures; KILL-MKT-1 outcome mapping as listed
+B3D-WP-06a-39	plan+beads	"Lane option (a). There is a new P2 code FFOREST-REF-248 InvalidEFactor (exit 3, §10.8), raised by BD-286's ADR-FCST-06 e-process constructor whenever a factor's null expectation E_{p₀}[f] exceeds 1. The 0.6×1 + 0.4×1.9 = 1.36 skipped-small-moves design is the planted case. Every gate using the constructor inherits the code.
+Edits below:
+- the guard row G-FCST-6 in §10.8's table;
+- the G-FCST-6 register line;
+- the 248 register line, inside P2's 201–249 sub-block;
+- ADR-GUARD-02's live range 210–247 becomes 210–248;
+- ADR-FCST-06's 1.36 example cites G-FCST-6 and 248, so neither id is uncited (check_xrefs).
+BD-286 cites 248 and completes its refusals.toml fields (B3D-WP-01a-13): retryable false, retry_after_s null, docs robot-docs#FFOREST-REF-248, and fix_cmd null with the fix_hint 'register a conditional or multinomial null'. BD-206's fixture expects 248.
+
+Companion edits. Apply them with the primary edit; each old occurs once in the live part, and all are also in EDITS_WP-06.tsv:
+(1) P2.md: old «G-FCST-5 | Anytime-valid and fixed-n mixed in one study | §10.8
+» → new «G-FCST-5 | Anytime-valid and fixed-n mixed in one study | §10.8
+G-FCST-6 | E-factor null expectation above 1 refused (248) | §10.8
+»
+(2) P2.md: old «FFOREST-REF-247 | HumanActUnverified: signature, Human signer key, world or validity window fails verification (exit 7) | §12.4
+» → new «FFOREST-REF-247 | HumanActUnverified: signature, Human signer key, world or validity window fails verification (exit 7) | §12.4
+FFOREST-REF-248 | InvalidEFactor: e-factor whose null expectation exceeds 1 (exit 3) | §10.8
+»
+(3) P2.md: old «(live: 101–111, 113–122, 210–247,» → new «(live: 101–111, 113–122, 210–248,»
+(4) P2.md: old «  materially contradicting on `0.4` gives `E[factor] = 0.6×1 + 0.4×1.9 = 1.36 > 1` (`r6_P3B_checks.py`). A valid
+  observable e-factor still cannot prune a causal structural mechanism when observed outcomes are confounded
+» → new «  materially contradicting on `0.4` gives `E[factor] = 0.6×1 + 0.4×1.9 = 1.36 > 1` (`r6_P3B_checks.py`), which
+  G-FCST-6 refuses (248 InvalidEFactor). A valid observable e-factor still cannot prune a causal structural
+  mechanism when observed outcomes are confounded
+»"	ADR-FCST-06 calls the skipped design invalid (plan_now:1411-1420), and BD-206 and BD-286 both say it is refused, but no §10.8 code names it (plan_now:1774-1787). B3D-WP-08-55 left this code to this row. 248 is free in the P2 sub-block (plan_now:15433-15437).	P2.md	"| G-FCST-5 | One study mixes anytime-valid and fixed-n inference | 230 MixedTestRegime |
+"	"| G-FCST-5 | One study mixes anytime-valid and fixed-n inference | 230 MixedTestRegime |
+| G-FCST-6 | An e-factor's null expectation `E_{p₀}[f]` exceeds 1 (e.g. skipped small moves) | 248 InvalidEFactor |
+"	BD-286: constructor refuses 248 InvalidEFactor when E_p0[f] > 1; completes 248's refusals.toml fields; BD-206: skip fixture expects 248; BD-006: seeds the 248 row from the new register line
+B3D-WP-06a-40	bead-only	Lane option (a). Each WorldTreeSlab record is bucked once per (record, draw). StemInput.weight = tpa × stand acres (B3D-WP-06a-23) multiplies every PatternArc.qty, and so every quota sum, lot quantity and total. Records are never expanded into individual stems. Per-stem values stay available as weight-1 patterns.	tpa is an expansion factor (plan_now:3335-3350), and bucking identical stems repeatedly adds cost without changing results.				BD-192: weights PatternArc.qty by StemInput.weight; BD-207: sets weight = tpa × acres per record and draw; BD-197: lot quantities from weighted patterns
+B3D-WP-06a-41	bead-only	"Lane option (a), using B3D-WP-06a-23's PriceMatrix fields.
+- Stations sit at stump_mm + k·step_mm, up to the first height where the taper diameter falls below the smallest min_sed_mm in the matrix.
+- Each log consumes trim_mm, and each cut kerf_mm.
+- Taper f32 diameters convert to mm by Floor, in f64.
+- A defect boundary from the defect card adds a station at its height, also Floor to mm.
+The values belong to each mill's price card, so no global config exists."	§17.4's vertices are feasible cuts at discrete heights (plan_now:4929-4931). Spacing and allowances are mill merchandising rules.				BD-207: station generation from PriceMatrix stump/trim/kerf/step; Floor to mm; defect stations; BD-192: reads stations as generated
+B3D-WP-06a-42	bead-only	"Lane option (a). If the stand-year lies outside the growth member's validity box, the whole buck refuses 210 with edge `domain.growth`. If only some records are out of box (for example dbh above dbh_in_max), it refuses 210 naming each record, its edge and the out-of-box share. There is never a partial buck.
+§14.5's G-VBOX accounting applies to RegimeContrast value in growth, not to woodflow's consumption of a tree list."	BD-207 already refuses 210 (plan_now:13582), and woodflow may not extrapolate (P2 210). G-VBOX governs contrast value (plan_now:3744-3745).				BD-207: out-of-box stand-year or record refuses 210 naming records and share; no partial buck
+B3D-WP-06a-43	plan+beads	Same edit as B3D-WP-06a-44. 'NB-1' is a planning-round label for FF-NX-00's scope note. The row is rewritten without it: fnx-algorithms is allowed in fforest-market only in module `fforest-market::market::clearing` (MinCostWelfare, M2), and its parenthetical, zero traded flow when every bid is below every ask, is BD-208's acceptance fixture. BD-210's `cargo xtask scope` check enforces the 'Confined to' paths, and BD-208's done_when reads FF-NX-00 for NB-1 (text-neutral patch).	NB-1 is defined nowhere (plan_now:10627), and the scope check reads the allowlist's 'Confined to' column (plan_now:10618-10626).				BD-208: MinCostWelfare lives in fforest-market::market::clearing; FF-NX-00 (not NB-1) scopes the import; BD-210: scope check confines fnx-algorithms to fforest-market::market::clearing and fforest-woodflow
+B3D-WP-06a-44	plan+beads	This is lane option (b), overriding (a). The FF-NX-00 row is edited to name the post-move paths (edit below): `fforest-woodflow` (dispatch, post-GATE-WOOD-05) and `fforest-market::market::clearing` (MinCostWelfare, M2). NB-1 is dropped (B3D-WP-06a-43). No alias row is needed, because dispatch never runs before the M2 move.	The row is admitted at M2 by the same unlock that moves woodflow (plan_now:10627; BD-210). Dispatch is post-GATE-WOOD-05 (plan_now:5002-5006), so the old path has no fnx caller.	P5A.md	NB-1 scoped to MinCostWelfare (zero traded flow when every bid < every ask; bypass carries untraded supply) | `fforest-market::woodflow` (dispatch); `::market` MinCostWelfare (M2) | M2 |	scoped to MinCostWelfare (zero traded flow when every bid < every ask; bypass carries untraded supply) | `fforest-woodflow` (dispatch, post-GATE-WOOD-05); `fforest-market::market::clearing` (MinCostWelfare) | M2 |	BD-210: FF-NX-00 admitted against fforest-woodflow and fforest-market::market::clearing; BD-217: dispatch imports fnx-algorithms only inside fforest-woodflow
+B3D-WP-06a-45	plan+beads	"This is lane option (a) without the addendum. §16.4 governs: the quota adapter projects each committed Quota of every form. §17.3's sentence is aligned (edit below).
+- BD-350 (WP-11), which builds `quota_adapter`, projects the M1 forms' quotas (LumpSumStanding, PayAsCut, Delivered), so WP-11's M2 certified schedule carries them.
+- BD-211 extends the adapter to Negotiated and LongTermSupply after BD-389, with its existing unit tests.
+No FMT-GATEADD-1 addendum is used. A new form's rows are a new scope, which needs a registered run and not an addendum, and BD-351's checker is generic over SharedRow kinds."	§16.4 says 'each committed SaleContract Quota' (plan_now:4661-4663). BD-350 already names the adapter projection (plan_now:13762). FMT-GATEADD-1 forbids expanded scope (plan_now:12660-12664).	P3B.md	"  K3 `fforest-schedule::quota_adapter` (§16.4; §31.5 K3 → K2, never K2 → K3) projects each committed negotiated or
+  long-term `Quota` into one `SharedRow::ContractQuota` + `QuotaBinding` (`RowId`), preserving outlet, `ProductSpec`,
+"	"  K3 `fforest-schedule::quota_adapter` (§16.4; §31.5 K3 → K2, never K2 → K3) projects each committed `Quota` of
+  every form (negotiated and long-term once BD-211 admits them) into one `SharedRow::ContractQuota` +
+  `QuotaBinding` (`RowId`), preserving outlet, `ProductSpec`,
+"	BD-350: quota_adapter projects committed LumpSumStanding/PayAsCut/Delivered quotas at M2; BD-211: extends the adapter to Negotiated/LongTermSupply quotas; no gate addendum
+B3D-WP-06a-46	bead-only	"Lane option (a), as uncalibrated world conditions labelled ASSUMED:
+- CommonValueAffiliated, CapacityConstrained and AdversarialBuyer bid b = R + (1 − shading_share)·(v − R), clipped to [R, v].
+- CapacityConstrained bidders leave once their capacity binds.
+- AdversarialBuyer draws shading_share from the world's adversarial bound.
+- NegativeControlZeroShade bids R, which reproduces (1 − F(R)²)·R = $19.20.
+- participation_cost and default_prob apply as §17.3's shared participation model."	§17.3 pins only PrivateValueEquilibrium and keeps every family uncalibrated (plan_now:4902-4908). The repro revenue fixes the negative control.				BD-211: bid rule b = R + (1−shading_share)(v−R) for the three families; capacity exit; adversarial draw; zero shade bids R
+B3D-WP-06a-47	bead-only	"Lane option (a).
+- ResourceId = derive_key(""FMT-OFFER-1/quota-resource"") over the P-8 array [ContractId hex, quota index].
+- ProductClass = the Quota's `product.class` (a ProductSpec field).
+- Committed means a ContractState of Executed, Cutting, Suspended(_) or Measuring.
+BD-350 and BD-211 share the rule."	ProductSpec carries `class: ProductClass` (plan_now:5841-5843). §16.4's ContractQuota needs a resource and a class (plan_now:4600-4601). A Draft or Offered contract is not committed, and a Settled, Defaulted or Closed one no longer binds.				BD-211: ResourceId, ProductClass and committed-state rule as listed; BD-350: same rule for the M1 forms
+B3D-WP-06a-48	bead-only	"Lane option (a).
+- Each arm takes, for each unlocked unit, the best §15 RegimeColumn feasible from that arm's first reachable date: the highest expected §20 DCF value on the shared ScenarioIndex, ties by RegimeId. Non-unlocked §16 schedules stay fixed.
+- Completion is a dated input on the candidate record, the P-8 JSON {segment, from, to, completion, approvals: [[obligation, approved_at]]}. RoadCandidateId = derive_key(""RoadCandidateId"") over it, the B3D-WP-01a-18 rule.
+- ready_at = max(completion, last approval).
+- RoadCostCard.permit_lead parameterises Sim worlds that generate approval dates."	§17.5 re-evaluates unlocked units over the horizon with others fixed, and dates capacity at the later of completion and last approval (plan_now:4969-4978). RoadCostCard has no build duration (plan_now:5238-5239).				BD-212: per-arm best feasible RegimeColumn; candidate record with dated completion/approvals; ready_at = max
+B3D-WP-06b-01	plan+beads	"Generalises B3D-WP-04-17, B3D-WP-05b-04, B3D-WP-04-86 and B3D-WP-02a-16 into one §36.1 rule (edit below). This overrides the lane's (b) for kills; its (a) docs/adr entry is kept for bets and OPEN items.
+- A kill that no registered run arms at a §37 checked-at milestone gets no gates.toml row. The unarmed kills are KILL-WOOD-2 (M2, BD-214), KILL-WOOD-1 (M3, BD-227), the M1 KILL-GROW-COST check (BD-886), KILL-FCST-2 (M0, BD-290), KILL-CAL-1 (M1, BD-295) and KILL-SUB-CLOSURES (M2, BD-348 from BD-071).
+- Its bead writes one P-8 KillAssessment (§36.1 fields) under derive_key(""FMT-GATEREC-1/kill-assessment""), exported append-only as docs/delivery/kills/<KILL>/<digest>.json.
+  - `support` is the FMT-CAS-1 root of a P-8 evidence object holding the run's measurement document and its input digests (as in B3D-WP-02a-16).
+  - `disposition` is the root of the decision entry.
+  - `material_band`, `additional_evidence_cost` and `research_option_value` are null unless the kill's rule names them (as in B3D-WP-04-86).
+- A decision entry is the B3D-WP-04-17 form: one P-8 JSON file, written once, at docs/delivery/decisions/<YYYY-MM-DD>-<slug>.json, with id, date, bead, subject, inputs (sorted digests), outcome, author (Principal) and supersedes.
+- An OPEN item's choice or a bet's outcome is docs/adr/<ID>.md (B3D-WP-05b-04; BET-GROW-1's form), citing every digest. A gate run that needs it lists its path in `inputs`, so the recorder hashes it.
+  - BD-216 files docs/adr/OPEN-WOOD-1.md before the GATE-WOOD-05 run.
+  - BD-225 files docs/adr/BET-DEC-1.md after the GATE-DEC-01 run, citing its GateRecordId and the gain-CI measurement. KILL-DEC-1 is armed by GATE-DEC-01, so its assessment rides in that record's `dispositions`.
+- Close reasons: a bead whose deliverable is the entry (BD-214, BD-227, BD-886, BD-290, BD-295) closes `output=` per B3D-WP-00-15, naming a copy of the entry's bytes in docs/delivery/artifacts/, with command= the evaluating argv. The entry path and its SHA-256 (B3D-WP-04-17) may follow as text. Gate beads (BD-216, BD-225) close `gate=`.
+- Closers bind the assessments as they bind armed kills: BD-330 binds KILL-FCST-2; BD-349 binds KILL-GROW-COST (M1) and KILL-CAL-1; BD-348 binds KILL-WOOD-2 and the BET-DEC-1 entry; BD-499 binds KILL-WOOD-1. BD-270 revalidates the exported assessments.
+- B3D-WP-08-67 and B3D-WP-08-86, which wait on this row, use this container."	§36.1 defines KillAssessment only as a record disposition (plan_now:12696-12701). It exports gate evidence append-only under docs/delivery/gates/ (plan_now:12668-12674), and closes a run only on Pass, NotApplicable with evidence, or Fail with a fired kill (plan_now:12678-12681). §37 lists the unarmed kills (plan_now:12758-12759, 12764, 12771-12772, 12800). A per-kill gates.toml row (the lane's (b)) would add gate ids that §36 lacks, and the two-way gates.toml/§36 check reports those (B3D-WP-00-14, B3D-LEAD-09). B3D-WP-02a-16 already ruled KILL-SUB-CLOSURES 'no gate arm', and the lane asks for both to be decided together. BET-DEC-1 has no record form (plan_now:8246-8248).	P6_lead.md	"imported. `xtask gate closure --milestone <M>` lists each registered run of M as closed or open by the rule above.
+"	"imported. `xtask gate closure --milestone <M>` lists each registered run of M as closed or open by the rule above.
+
+**Unarmed kills and decision entries.** A kill that no registered run arms at a §37 checked-at milestone
+(KILL-WOOD-1, KILL-WOOD-2, KILL-FCST-2, KILL-CAL-1, KILL-SUB-CLOSURES and the M1 KILL-GROW-COST check) gets no
+gates.toml row. Its bead writes one P-8 `KillAssessment` under `derive_key(""FMT-GATEREC-1/kill-assessment"")`,
+exported append-only as `docs/delivery/kills/<KILL>/<digest>.json`: `support` is the FMT-CAS-1 root of a P-8
+evidence object holding the run's measurement document and input digests, and `disposition` is the root of the
+decision entry. A decision entry is one P-8 JSON file, written once, at
+`docs/delivery/decisions/<YYYY-MM-DD>-<slug>.json` (id, date, bead, subject, inputs as sorted digests, outcome,
+author `Principal`, supersedes). An OPEN item's choice or a bet's outcome is `docs/adr/<ID>.md` instead, citing
+every digest; a gate run that needs it lists it in `inputs`. A bead whose deliverable is the entry closes `output=`
+on a copy of its bytes in `docs/delivery/artifacts/` (§0.4). The milestone closer binds the assessment as it binds
+an armed kill's disposition.
+"	BD-214: KILL-WOOD-2: writes the §36.1 unarmed-kill KillAssessment (docs/delivery/kills/KILL-WOOD-2/) and its decision entry (docs/delivery/decisions/), with support = the CAS root of the bridge evidence object (prior, OPEN-WOOD-2 entry and snapshot digests); closes output= on the entry; BD-216: files docs/adr/OPEN-WOOD-1.md before the run and lists it in the GATE-WOOD-05 record inputs; closes gate=; BD-225: files docs/adr/BET-DEC-1.md after the run, citing the GATE-DEC-01 GateRecordId and the gain-CI measurement; KILL-DEC-1's assessment rides in the record's dispositions; BD-226: checks the KILL-WOOD-2 entry through BD-214's output= close reason and the BET-DEC-1 entry through docs/adr/BET-DEC-1.md; BD-227: KILL-WOOD-1: writes the §36.1 unarmed-kill KillAssessment and decision entry; support = the CAS root of the held-out run's evidence object; closes output= on the entry; BD-886: KILL-GROW-COST (M1): writes the §36.1 unarmed-kill KillAssessment and decision entry (terms, HostId, build, digests); closes output= on the entry; BD-290: KILL-FCST-2 (WP-08): its decision entry and KillAssessment take the §36.1 unarmed-kill form (B3D-WP-08-67's container); BD-295: KILL-CAL-1 (WP-08): its decision entry and KillAssessment take the §36.1 unarmed-kill form (B3D-WP-08-86's container); BD-270: revalidates exported unarmed-kill KillAssessments under docs/delivery/kills/ (support and disposition roots resolve) like gate-record dispositions; BD-330: binds BD-290's KILL-FCST-2 KillAssessment in the M0 closure; BD-349: binds BD-886's KILL-GROW-COST (M1) and BD-295's KILL-CAL-1 KillAssessments; BD-348: binds BD-214's KILL-WOOD-2 KillAssessment, the BET-DEC-1 entry and BD-071's KILL-SUB-CLOSURES assessment in the §36.1 unarmed-kill form; BD-499: binds BD-227's KILL-WOOD-1 KillAssessment
+B3D-WP-06b-02	bead-only	"The lane's (b), with (a) as the decided technical content. BD-195's OPEN-WOOD-2 decision entry pins every term below before BD-214's run, and BD-214 cites its digest.
+- S_p is the arithmetic mean of the TTPT statewide (Texas) stumpage issues for product p whose survey period lies in the issuer's fiscal year, from the pinned §19 TTPT stream. A fiscal year with no such issue does not qualify.
+- Each 10-K product label maps to one ProductClass through a table in the OPEN-WOOD-2 entry. An unmapped row is dropped, never imputed, and the entry lists it.
+- The prior for product p is the BT23 LoggingSystemCard $/t of the logging system the entry declares for p, at §17.5's rate and productivity inputs. It is pooled with the same delivered-ton weights w_p.
+- H = [Σ w_p·H_p(d_lo), Σ w_p·H_p(d_hi)] / Σ w_p. Here H_p is product p's §17.6 FreightCard haul at the endpoints of the band the entry declares. With one FreightCard this is [haul(d_lo), haul(d_hi)], as in bridge_ka.
+- A qualifying filing-year is one issuer × fiscal year, so WY 2020 and RYN 2020 count as 2.
+- The ±25% band is closed. KILL-WOOD-2 fires iff the whole C_top interval lies strictly outside [0.75·prior, 1.25·prior], as r9_P3BC_checks.py fires() computes.
+- EvidenceOutcome:
+  - fired → ConfirmedHarmful;
+  - held → ConfirmedUseful;
+  - under 2 qualifying filing-years → InsufficientEvidence (unfired, shortfall recorded);
+  - capture unavailable → BlockedByData.
+The product-map rows, each product's logging system and the fallback's wider band are left to the owner (DRAFT_WP-06.md, Owner action)."	§17.5 gives the bridge formula but not these operational terms (plan_now:4958-4965). The OPEN-WOOD-2 entry already declares the distance band (plan_now:5352; BD-195 plan_now:13570). r9_P3BC_checks.py's fires() tests 'all of the interval outside' with strict inequalities. The fallback is an elicited prior (plan_now:5345-5346), which is an owner input.				BD-195: the OPEN-WOOD-2 entry also pins, before BD-214's run, the 10-K label → ProductClass map, each product's logging system, the FreightCard per product and the fallback band (B3D-WP-06b-02); BD-214: bridge terms per B3D-WP-06b-02: S_p over the fiscal year's TTPT statewide issues; per-product prior from the declared system; H weighted over per-product FreightCards; issuer × fiscal-year counting; closed band (strict outside fires); EvidenceOutcome mapping; cites the OPEN-WOOD-2 entry digest
+B3D-WP-06b-03	bead-only	"The lane's (a), corrected on two points.
+- Cost view: ValueOpinion.cost stays None through M2, because the plan pins no cost method. BD-213 tests that no verb fills it. A replacement-cost corridor needs a later plan edit.
+- operating_yield = WealthAttribution.operating_cash / V0.
+- appreciation = (biological_growth + price_land_reval) / V0. This overrides the lane, which used price_land_reval only. A mark change includes growth (the income/appreciation split of timberland indices), and WealthAttribution still shows the two terms apart.
+- In both, V0 is the opening mark that `source` names. Both are exact Ratios with no IRR term, so §20.6's forbidden subtraction cannot occur.
+- The four unnumbered KAs (flat-price, capital call, partial sale, multi-root) are added to r6_P3B_checks.py before BD-213 starts. Their numbers come from the value lead (DRAFT_WP-06.md, open items).
+- Comps follow §20.3, which already settles the list (second correction):
+  - date, exposure, tenure, mix, access, easements and terms are recorded as Comp evidence claims;
+  - $ adjustments apply only to MerchInventory (at §19 prices), BundledAssets, WorkingCapital and Financing, each through its (CompAttr, ClaimRef) entry, which carries unit_val_k;
+  - Access and Easements entries evidence the §22.5 rights match and adjust nothing, so a rights difference leaves the comp unmatched (188 if used as a point mark).
+  BD-213's done_when is aligned (patch).
+- return_lanes_not_mixed: any sum, mean or comparison of ReturnDecompositions whose MarkSource variants differ refuses FFOREST-REF-105 BasisMismatch, naming both sources. No lane bridge exists at M2."	ValueOpinion has `cost: Option<CorridorRef>`, with no method anywhere (plan_now:6168-6171). §20.6 defines WealthAttribution and forbids appreciation by subtraction (plan_now:6105-6111). r6_P3B_checks.py's EC-20 KA is wealth +35 − 22 on a 100 opening value. §20.3 records ten attributes but adjusts only inventory, bundled assets, WC and financing (plan_now:6029-6032). ADR-VAL-07 keeps cash separate from revaluation (plan_now:6135-6140).				BD-213: cost None through M2 (tested); operating_yield = operating_cash/V0 and appreciation = (biological_growth + price_land_reval)/V0 in exact Ratios; the value lead's four KAs in r6_P3B_checks.py before start; §20.3 comp attributes (four adjusted, the rest recorded); lane mixing refuses 105
+B3D-WP-06b-04	bead-only	"There is no contradiction: the three numbers are three readings of one quantity. This overrides the lane, which read $119.66 as a typo.
+- App. D.9's $119.68 is the continuous closed form σφ(0) = 300/√(2π) = 119.6827.
+- §27.12's 119.7 is the same value rounded to one decimal.
+- BD-221's $119.66 is the exact EVPI of the 1,024-point midpoint-quantile prior that §14.7 caches (64 worlds × 16 jitters). p3a_r3_integration.py §4 computes it.
+BD-221's KA-6 test asserts two things:
+- the engine's 4,096-draw interval, mean ± 2.576·SE, covers $119.66, its own estimand on the cached particles;
+- the discretisation gap |119.66 − 119.68| ≤ $0.03 is reported against App. D.9.
+A seeded golden is not added, because the 2.576·SE coverage is the plan's rule. BD-221's done_when ('KA-6 $119.66/ac (2.576 SE)') already reads this way, and is left at 795 characters; the route records the reading. GATE-DEC-02 (BD-223) cites the same reading."	App. D.9 states σφ(0) (plan_now:14473-14474) and §27.12 rounds it (plan_now:8969). BD-221 caches values on 1,024 particles (plan_now:13596), and §14.7 samples particles from the weighted prior with ±2.576·SE looks (plan_now:3861-3870). p3a_r3_integration.py checks 'continuous EVPI' 119.68 and '1,024-point EVPI' 119.66, both to 0.005.				BD-221: KA-6: 4,096-draw ±2.576·SE interval covers the 1,024-point prior's $119.66; reports the gap to the closed form $119.68; BD-223: any KA-6 use reads $119.66 as the 1,024-point estimand and $119.68 as the closed form
+B3D-WP-06b-05	bead-only	"The lane's (a), extended to PlanCertificate.
+- An anchored field is a parent reference that the artifact's digest covers.
+- A mutation supersedes one such parent. Exactly one scored request uses the artifact that anchors the superseded parent, and it must refuse 192.
+- Deeper descendants are also checked stale but are not counted, so the denominator stays 20.
+The fields:
+- PlanOfRecord: policy, a per-line card, a per-line certificate, a tolerance stream and supersedes (§26.3).
+- DecisionCard: its certificate, pricing (the fixed-price anchor), ScenarioIndex and slate (§26.3), plus one more anchor that the decision lead names. A QuoteBook-mode card refuses 162 before GATE-WOOD-05, so QuoteBook cannot be a scored mutation at M2.
+- PlanCertificate: policy, problem, landbase, belief and editions. These are its §16.4 anchored parents other than quotes and reservations, which are empty before GATE-WOOD-05.
+- PolicyArtifact: five fields that the decision lead names.
+The unmutated graph replays byte-identically. BD-224 freezes the 20 (artifact, field) pairs as a P-8 manifest whose digest goes in the GATE-DEC-03 run scope string before the first run (B3D-LEAD-09)."	§26.3 names DecisionCard and PlanOfRecord parents, and gives PlanCertificate only quotes/reservations, which are empty before GATE-WOOD-05 (plan_now:7932-7936). PlanCertificate's anchors are its typed digest fields (plan_now:4619-4620). 162 refuses an unadmitted feed as an offer (plan_now:5292). The gate counts 20/20 (plan_now:8240-8241). Run beads freeze scope before the first run (B3D-LEAD-09).				BD-224: anchored field = parent reference covered by the digest; one scored 192 request per mutation; named fields per B3D-WP-06b-05; the 20-pair P-8 manifest frozen in the run scope before the run
+B3D-WP-06b-06	bead-only	"Split. The comparators and statistics are decided here. The instances are the decision lead's, frozen before month 9.
+Comparators:
+- exact = the optimum by exhaustive enumeration on each Sim instance. Instances are sized so that enumeration is exact.
+- checked hold value = the objective of the best certified hold-or-defer PlanCertificate on the same instance.
+- A false infeasible is 'infeasible' reported where enumeration finds a feasible plan.
+- A false feasibility is 'feasible' reported where enumeration or independent physical replay finds the plan infeasible.
+Worlds: held-out FS-1 Sim worlds drawn by the BD-269 sealer from a recorded seed that no development run used.
+BET-DEC-1's gain CI: a paired 95% percentile bootstrap (10,000 resamples, recorded Philox key) of the mean per-configuration gain of the two-tier contingent policy over the best certified fixed plan, on the pre-registered stress conditions. The bet is falsified iff GATE-DEC-01 passes and that interval covers zero.
+BD-225 freezes a P-8 manifest before month 9 and puts its digest in the GATE-DEC-01 run scope string. It holds the 36 configurations, the 4 disruption patterns (at least one compound closure), the stress conditions and the seed. The instance content is left to the decision lead (DRAFT_WP-06.md, open items)."	GATE-DEC-01 states the pass rule and counts, not the instances (plan_now:8229-8234). BET-DEC-1 names the CI and stress conditions without defining them (plan_now:8246-8248). The run occupies months 9–12 (BD-225 plan_now:13600), so the manifest must be frozen first (lesson L8; B3D-LEAD-09).				BD-225: exact = enumeration; checked hold = best certified hold/defer certificate; false infeasible/feasibility against enumeration or physical replay; BD-269-sealed held-out FS-1 Sim worlds; BET-DEC-1 paired 95% bootstrap CI; P-8 instance manifest frozen in the run scope before month 9
+B3D-WP-06b-07	bead-only	"The lane's (a), without its separate equivalence band.
+- The fixed sort table is BD-192's `woodflow buck --compare greedy` merchandiser, with its ProductSpec thresholds and price state frozen by digest before the run. ADR-WOOD-02 rejects that path as the production default.
+- DP and the table price each stem on the same netbacks.
+- Worlds: every FS-1-like held-out sealed world BD-269 provides at the M3 run, with their stem sets. The count is recorded.
+- Statistic: the ton-weighted mean of (DP − table) gross $/t over worlds, with a paired 95% bootstrap interval over worlds (recorded Philox key).
+- Rule:
+  - upper bound < $1/t → fires: ConfirmedHarmful, fallback to the sort table with DP as oracle;
+  - lower bound ≥ $1/t → ConfirmedUseful;
+  - otherwise → InsufficientEvidence, with DP kept.
+  Noise therefore never switches production.
+- $1/t is itself the material band, so no second band is frozen.
+BD-227 freezes the table digest, world set, key and rule in its decision-entry inputs before the run (B3D-WP-06b-01)."	KILL-WOOD-1 states the $1/t threshold and the fallback, but not the table, statistic or uncertainty rule (plan_now:5342-5344). ADR-WOOD-02 rejects greedy and static sort tables as the default (plan_now:5068-5070). `--compare greedy` is a registered flag (plan_now:5305). BD-227 already depends on BD-192 and BD-269.				BD-227: sort table = frozen `--compare greedy` path; all BD-269 held-out FS-1-like worlds; ton-weighted mean (DP − table) $/t with a paired 95% bootstrap; fires iff upper < $1/t; useful iff lower ≥ $1/t; else InsufficientEvidence; frozen before the run
+B3D-WP-06b-08	bead-only	"The lane's (a). The fixture quantities are labelled ASSUMED engineering placeholders. BD-218 freezes the fixture in the GATE-WOOD-04 run scope before the run (B3D-LEAD-09).
+- The 4 crash points mirror GATE-EFFECT-01's claim/handoff/remote-accept/local-ack:
+  - before the Reservation CAS;
+  - after the CAS, before the lease write;
+  - after the lease write, before the ack;
+  - after the ack.
+- The 6 orders are the 3! arrival orders of the intents.
+- Ledgers L1 and L2 hold 100 t each, and each intent asks 70 t on every ledger it touches, so any two intents oversubscribe a shared ledger.
+  - Intents 1 and 2 touch both ledgers in opposite request order ('2 opposite order').
+  - Intent 3 touches L1 only.
+- Oracles:
+  - double booking: committed tons above capacity on a ledger, or an intent holding one ledger without the other;
+  - deadlock: a schedule that does not finish within its step bound;
+  - idempotent replay: after restart, every request is re-sent with its original key, and the Reservation set, winner and occurrence ids equal those of the crash-free run of the same order."	GATE-WOOD-04 gives 6×4 = 24 schedules and the three outcomes only (plan_now:5325-5327). GATE-EFFECT-01 crashes around claim, handoff, remote accept and local ack (plan_now:10020). §17.7 commits through one §28 Reservation CAS over shared ledgers in canonical order (plan_now:5020).				BD-218: GATE-WOOD-04 fixture: crash points before CAS / after CAS / after lease write / after ack; 3! orders; two 100 t ledgers, 70 t per touched ledger, intents 1–2 on both in opposite order, intent 3 on L1; replay re-sends original keys; ASSUMED quantities frozen in the run scope
+B3D-WP-06b-09	bead-only	"The lane's (a).
+- Baseline: the first prospective window's persistence baseline is the accepted total of the last window of the tenant's retrospective AdmissionWindowCorpus (BD-216). It is recorded as a retrospective baseline, so the first registration does not refuse 224. Later windows use the last resolved prospective window.
+- The corpus stays strictly separated from the holdout, and only its last total is read.
+- Uninspected holdout:
+  - BD-216 commits the 24 prospective window ids in the GATE-WOOD-05 record before the first window.lo, as a salted digest (the §28.16 construction, as GATE-REVIEW-01 uses);
+  - BD-219 reveals and verifies the salt and ids before scoring;
+  - window outcomes are captured by the mirror role (agent-unwritable) and are not read before scoring.
+- Resolver: the tenant's scale-ticket resolvers.toml row is the one docs/adr/OPEN-WOOD-1.md names (B3D-WP-06b-01). BD-217 registers forecasts citing that row."	§17.7 sets baselines to a persistence record, with none → 224 (plan_now:5035-5036). GATE-WOOD-03 scores 24 uninspected windows separated from the corpus (plan_now:5322-5331). §28.16's salted commitment is a commit-reveal (plan_now:10040-10043).				BD-216: commits the 24 prospective window ids (salted, §28.16) in the GATE-WOOD-05 record before the first window.lo; OPEN-WOOD-1 entry names the tenant's scale-ticket resolver row; BD-217: first-window persistence baseline = last corpus window's accepted total (retrospective baseline), so no 224; resolver row from the OPEN-WOOD-1 entry; BD-219: reveals and verifies the committed window ids and salt before scoring
+B3D-WP-06b-10	bead-only	"The lane's (a), as §17.13 and §40.5 already read.
+(1) BD-216's M2 GATE-WOOD-05 record:
+- With no tenant identified, the record is a predeclared Verdict::NotApplicable. The run's applicability is 'OPEN-WOOD-1 tenant identified', and applicability_evidence is the blob digest of docs/adr/OPEN-WOOD-1.md.
+- With a tenant whose corpus fails, the record is Verdict::Fail, and the fail-closed disposition applies (fixed prices and shocks only).
+Either record closes BD-216, because GATE-WOOD-05 is a conditional gate with §36 milestone '—', not a §40 exit gate. BD-217–BD-219 then close NotApplicable citing BD-216's GateRecordId.
+(2) A tenant admitted later is a new GATE-WOOD-05 scope, registered and run by new beads with fresh GATE-WOOD-04/03 beads. A closed bead is never re-opened. This is a new scope, not a §36.2 re-run, so no α is spent."	§17.13 closes GATE-WOOD-04/03 NotApplicable citing BD-216 without GATE-WOOD-05 (plan_now:5332). §40.5 marks the three as conditional, not M3 exit gates, and shows milestone '—' (plan_now:13092-13094). The §36 rows carry '—' (plan_now:12534-12536). §36.1's closure rule binds required runs only (plan_now:12678-12681).				BD-216: verdict rule: NotApplicable with the OPEN-WOOD-1 entry as applicability_evidence when no tenant; Fail with the fail-closed disposition when a tenant's corpus fails; either closes the bead; a later tenant is a new scope by new beads; BD-219: a later tenant admission never re-opens this bead (new scope, new beads)
+B3D-WP-06b-11	bead-only	"Spellings follow B3D-WP-00-16's registry enum rule. This overrides the lane's inline table, which §30.6 refuses as 527.
+- `formula` is the subtable [kpi.formula], with `kind`:
+  - ""Ratio"" with `num` and `den`;
+  - ""Sum"" with `terms` (string array);
+  - ""Claim"" with `claim` (ClaimRef text).
+- MetricRef stays the plan's opaque String key. BD-583 checks that it is nonempty and unique within a formula; M4 (BD-515) resolves it.
+- `per` and `basis` are the subtables [kpi.per] (MeasurandId's kind, method and bases) and [kpi.basis] (MoneyBasis's level, tax and financing).
+- `excludes` is an ascending, duplicate-free u8 array within 1..=9; anything else refuses 218 (B3D-WP-03-20).
+- `rules_version` is optional at load, as in KpiDef.
+  - A row that sets it must name a [[rule_edition]] of kind Kpi (else 218).
+  - At evaluation for a period, it refuses 512 when no edition of that id and kind has effective_start ≤ civil_end(period) ≤ effective_end, or when the caller requires rules (CashBridge, QoE, FFO/AFFO) and the row has none.
+  - A rule-free row evaluated without rules is valid. This is the done_when's 'missing rules_version → 512'.
+- At M1 the file ships the schema plus labelled fixture rows: one [[kpi]] per formula kind and one [[rule_edition]] per KpiRuleKind. The launch rows are left to the owners (DRAFT_WP-06.md, Owner action)."	The §26.8 prose lists keys but not spellings (plan_now:8165-8170), and KpiDef makes rules_version optional (plan_now:8150-8152). §30.6 refuses inline tables (527, plan_now:10833). B3D-WP-00-16 fixes registry enum and struct spelling. 512 is 'missing basis or invalid as-of version' (plan_now:15344).				BD-583: spellings per B3D-WP-06b-11 ([kpi.formula] kind/num/den/terms/claim, [kpi.per], [kpi.basis], excludes 1..=9 else 218); rules_version optional at load, 512 only at evaluation as ruled; M1 fixture rows only; BD-229: FMT-KPI-1 golden uses the B3D-WP-06b-11 fixture rows
+B3D-WP-06b-12	plan+beads	"The lane's (a), with the type change made in §17.9 (edit below).
+- IntendedUseSpec gains:
+  - retention: Option<ExactQty> (a minimum, assay zone per the edition);
+  - penetration: Option<String>;
+  - acceptance: Option<String>;
+  - supersedes: Option<RuleEditionId>.
+- [[product_spec]] keys mirror the Rust field names in snake_case. Struct fields are subtables per B3D-WP-00-16: [product_spec.material], [product_spec.sku] and [product_spec.sku.use_spec]. An absent Option is an absent key.
+- Supersession: a use_spec whose `supersedes` names an older edition makes every FixedOutletPrice, SaleContract, OutletOffer and price matrix whose ProductSpec cites that edition stale. Using one refuses P2 214 StaleBasis, where 164 was retired.
+- Double sale: qualification returns every matching row. A sale assigns the volume to one DP arc (§17.4) and one custody Lot (BD-194), so a second sale of the same volume refuses 165 CustodyNotConserved. P4 313 applies only to reservations, from M2.
+- The launch rows are left to the owner (DRAFT_WP-06.md, Owner action). M1 ships fixture rows labelled Assumed."	§17.4 requires treatment retention/penetration/use category, acceptance and supersession (plan_now:4924-4928), but IntendedUseSpec has only treatment_use_cat (plan_now:5838-5839). 164 retired to 214 StaleBasis (plan_now:15179). INV-WOOD-2 allows one ledger per capacity (plan_now:5269), and 165 is custody conservation (plan_now:5294). B3D-WP-00-16 sets registry spelling.	P3B.md	    treatment_use_cat: Option<String>, certification: Vec<RuleEditionId>, scale_rule: MeasurandId }	"    treatment_use_cat: Option<String>, retention: Option<ExactQty> /* minimum, assay zone per edition */,
+    penetration: Option<String>, acceptance: Option<String>, supersedes: Option<RuleEditionId> /* stales: 214 */,
+    certification: Vec<RuleEditionId>, scale_rule: MeasurandId }"	BD-703: products.toml keys mirror field names with B3D-WP-00-16 subtables; IntendedUseSpec retention/penetration/acceptance/supersedes; supersession stales citing cards (214); multi-qualification with single sale (165); M1 fixture rows labelled Assumed; BD-196: using a FixedOutletPrice or SaleContract whose ProductSpec cites a superseded IntendedUseSpec edition refuses 214
+B3D-WP-06b-13	bead-only	"The lane's (b) for the fixtures, with (a) as the decided algorithm shape.
+DispatchAdmissionPredicate is computed from the dispatch problem's cards:
+- linear_separable: every cost is per-load linear, with no fixed charge, setup or volume break.
+- shared_resources_coupled: some truck, loader or mill slot serves more than one load in the window, or a return leg ends after the next slot starts.
+- queue_spillback_risk: in some window the declared arrivals at a resource exceed its service capacity.
+- degrade_in_queue: some DegradeRule applies at a queue stage for a product in the problem.
+LinearFlowDispatch is admitted iff linear_separable holds and the other three are false.
+- TimeExpandedFlow: an integer time-expanded network on a 15-minute grid over the window (ASSUMED step), solved by the same pinned fnx network_simplex_int (i64). Queue degrade goes in omitted_constraints.
+- ResourceConstrainedSchedule: exact branch-and-bound over (load, resource, start slot) with a declared node cap. Above the cap the result is Indeterminate and claims no feasibility; there is no new solver dependency.
+- ChokepointDes: a deterministic event queue ordered by (time, resource id, load id), FIFO, with service and travel times from the cards.
+- Physical replay: an independent simulator that shares no scheduling code re-executes the schedule against every constraint (exclusivity, return legs, queue capacity, degrade, road and window). Each violation is listed as ""<constraint>:<resource>:<time>"", and feasible iff there are none.
+The six coupled fixtures are written with their expected outcomes before code."	§17.7 names the escalation modes and receipts but no algorithm (plan_now:5055-5059, 5250-5254). BD-217 already pins fnx-algorithms =0.4.1 network_simplex_int for the separable path (plan_now:13592). BD-701 depends only on BD-210, so a MILP admission (BD-542) would add a cross-WP edge.				BD-701: predicate bools per B3D-WP-06b-13; TimeExpandedFlow on a 15-min ASSUMED grid via network_simplex_int; branch-and-bound RCS with node cap (else Indeterminate); FIFO (time, resource, load) DES; independent replay listing violations; six fixtures with expected outcomes before code; BD-217: the quote path calls BD-701's predicate and escalation as ruled in B3D-WP-06b-13
+B3D-WP-06b-14	bead-only	"The lane's (a) for items 1–3.
+(1) The stem set is the one BD-157's record lists by digest (B3D-WP-05a-36 (7)).
+(2) The host is the REFERENCE-HOST.md HostId (B3D-WP-05a-35). If BD-886 cannot run on that host, both BD-157's terms and BD-886 are re-timed on one host.
+(3) t_buck = S·R·1.5·(H/30)·c_buck, using §14.4's [U] rate of 1.5 buckings per record per 30 y and the measured c_buck. The entry carries the [U] label.
+(4) No fallback bead is added now. If the M1 entry records fired, the lead adds a WP-05 bead for diameter-class compression (H-B2-C) on confirmation worlds, and BD-262 (GATE-GYM-COST-01) gains it. Until that bead passes, the fallback is unverified (B3D-WP-08-11), and the assessment's disposition addresses the entry.
+The entry takes the §36.1 unarmed-kill form (B3D-WP-06b-01)."	§14.4 derives t_buck from the [U] rate (plan_now:3663-3664). KILL-GROW-COST names its M1 trigger and fallback (plan_now:4068-4073). B3D-WP-05a-35 and -36 already bind the host and stem set for BD-886. §36.1 verifies a bead-built fallback only once that bead passes (plan_now:12678-12681).				BD-886: stem-set digest from BD-157's record; REFERENCE-HOST HostId (else re-time both on one host); t_buck from the [U] rate with measured c_buck, [U] carried into the entry; on fire, the lead adds the H-B2-C fallback bead
+B3D-WP-06b-15	bead-only	"The lane's (b), defaulting to (a). The data lead confirms or replaces each default in the BD-907 manifest before capture.
+(1) The us.sec.10k.south row:
+- region_domain ""us.south"", cluster_unit ""issuer_fiscal_year"", unit_basis ""USD/green_short_ton"", cadence Annual;
+- expected_lag_days = [1, 90] as the first row edition, from the 10-K filing deadlines, labelled [U]. After capture, a new row edition replaces it with the measured [min, max] of acceptance − fiscal-year end;
+- prior_rho absent, because there is no P2 §10.4 lane. This overrides the lane's 0.
+(2) The FMT-DIALECT-1 row sec.10k.south.v1 has columns issuer, fiscal_year, accession, table, product, sale_basis, usd_per_t and tons.
+- The units are the registered USD per green short ton and green short ton ids.
+- sale_basis is ""Delivered"" or ""Stumpage"".
+- The absence tokens are """", ""-"" and ""—"".
+(3) Match rule: exact decimal-string equality after removing '$', ',' and surrounding spaces, with a parenthesised value read as negative. The comparison is against the table cell text of the accession's primary 10-K document, not its exhibits. A match becomes a facts-only Claim; anything else stays an unadopted Assertion.
+(4) A combined parent/OP filing is captured under the parent registrant's CIK only. Before 2026-01-30, each issuer's own 10-K is captured.
+(5) The release stays the accession (B3D-WP-03-46 (3)). The restatement key is (CIK, fiscal-year period, form family 10-K).
+- A 10-K/A is snapshotted under its own accession.
+- The transcription treats it as a revision of that key: it keeps the first snapshot's Claims and logs 270 for each restated fact."	BD-907 needs the row before capture but measures the lag after it (plan_now:13610). §33.8 REIT-MACRO-CHECK binds CIK, accession and period (plan_now:12073). ResolverSourceSpec types the fields, and prior_rho is optional (plan_now:11783-11793). B3D-WP-03-46 makes the release the publisher's label and notes that BD-907 passes the accession. 270 is the revision conflict (plan_now:11970).				BD-907: resolver row defaults per B3D-WP-06b-15 (us.south, issuer_fiscal_year, USD/green_short_ton, lag [1,90] [U] then measured, no prior_rho); dialect sec.10k.south.v1; exact-string match on the primary document; parent CIK for combined filings; 10-K/A restates facts by (CIK, period, 10-K) with 270; data lead confirms in the manifest before capture
+B3D-WP-06b-16	bead-only	"The lane's (a) for items 1–3 and 5. Item 4 is left open.
+(1) salted_commitment uses the §28.16 construction for every plan: P-8 [salt, unsalted plan-body digest].
+- The salt is 32 bytes from the OS CSPRNG, drawn by the verb driver and never by kernel code.
+- It is held with the plan in protected custody and revealed only to the plan's ratifiers and reviewers.
+(2) recipients are covered by the digest, so adding or removing one is a new version with `supersedes`.
+(3) A trigger key is PlanTrigger.source's stream.
+- `plan check` requires it to be a registered resolvers.toml stream_id or a §10 monitor, and requires PlanTrigger.id to be unique within the plan.
+- An unregistered or duplicate key refuses 218, naming the trigger.
+(5) `plan packet` is a P-8 summary in this order: digest, version, period, blockers, line ids with windows and tolerances, envelopes.
+- It is truncated with counts and an authorized detail reference, as §26.4's summary rule does.
+- `--max-bytes` never exceeds 4,096 B.
+(4) The PolicyArtifact → OperatingPlan compile behind `plan draft --from-policy` is undecided. Until the decision lead specifies it, draft emits no line it cannot derive, and every tolerance is unset so that `plan check` refuses 197."	§28.16 defines the salted commitment only for review fixtures (plan_now:10040-10043). PlanOfRecord carries recipients and salted_commitment (plan_now:8099-8100). PlanTrigger.id is a free String (plan_now:8093). `plan packet` is capped at 4,096 B (plan_now:8218). BD-404 (WP-12) depends on BD-222 (plan_now:13830).				BD-222: salted_commitment per §28.16 with a driver-drawn CSPRNG salt in custody; recipients in the digest; registered, unique trigger keys (218 otherwise); packet order and truncation per B3D-WP-06b-16; draft leaves tolerances unset (197) until the compile rule exists
+B3D-WP-06b-17	bead-only	"The lane's (b), defaulting to (a), with one change.
+The scale-check row:
+- operator_params = [], because Design::Scale has no parameters and one certified test load is one design unit. This overrides the lane's test_load_t, which has no value in the plan.
+- lead_days = 0, as P6 is a zero-lead fixture.
+- confounds_with = [] and separating_measurement absent.
+- cost $6 per test load, which is per design unit.
+Re-cruise stays a testpit fixture row only.
+VoiPortfolio:
+(i) A menu of more than 8 rows, or a row naming a stand outside the VoiProblem, refuses 110 UsageError. A budget below every row cost is valid: only S₁ = ∅ is feasible, so the verdict is DoNotBuy.
+(ii) The outer roster is keyed by Philox (problem, portfolio digest, i). Inner stage-2 draws are keyed by (problem, portfolio digest, i, S₂ index, k).
+(iii) Ties go to the larger value, then to the lexicographically smaller row-index set, as r9_P3A_checks.py does.
+(iv) Verdicts:
+- Buy iff the best policy has a nonempty S₁ whose paired lead over ∅ resolves at 2.576·SE;
+- DoNotBuy iff ∅ is best and resolved;
+- BreakEven per §14.7's ±0.05c rule on the best nonempty policy;
+- otherwise Indeterminate{SignUnresolved}."	MeasurementRow requires these fields (plan_now:3459-3461). Design::Scale carries no parameters (plan_now:3360). The §14.8 P6 fixture prices the scale check at $6 (plan_now:4018). §14.7 keys the single-measurement draw by (problem, measurement, i) and defines BreakEven (plan_now:3863-3871). VoiPortfolio has ≤ 8 rows (plan_now:3852).				BD-887: scale-check row: operator_params [], lead_days 0, no confounds/separator, $6 per test load; >8 rows or out-of-problem stand → 110; unaffordable menu → ∅/DoNotBuy; roster/inner Philox keys per B3D-WP-06b-17; repro tie-break; verdict mapping
+B3D-WP-06b-18	bead-only	"The lane's (a).
+- BD-203 declares the §20.8 return and comp types at M1, as data types in fforest-market::value: ReturnDecomposition, WealthAttribution, IrrConvention, MarkSource, Comp, CompAttr and CompSet.
+- An M1 ValueOpinion carries returns built from the exact DCF:
+  - WealthAttribution.operating_cash and price_land_reval as attributed, with every other term zero and total_wealth_change their sum;
+  - irr None and irr_convention None;
+  - year1_cash_yield, operating_yield and appreciation per B3D-WP-06b-03;
+  - source = Model(the DCF ClaimRef);
+  - comps None and cost None.
+- The label stays PartialValue(""returns: operating cash and revaluation only"").
+- BD-213 adds IRR conventions, comps and `value decompose` at M2 behind the same wire, so BD-229's M1 golden is not reformatted."	ValueOpinion requires `returns` (plan_now:6168-6171), and its types sit with it in fforest-market::value (plan_now:6193-6203). BD-203 builds ValueOpinion at M1 (plan_now:13578), and BD-213 is M2 (plan_now:13588).				BD-203: declares ReturnDecomposition, WealthAttribution, IrrConvention, MarkSource, Comp, CompAttr and CompSet (data types); M1 returns from the exact DCF (operating_cash, price_land_reval; others zero; irr None; source Model); label PartialValue; BD-213: adds IRR conventions, comps and the decompose verb behind BD-203's declared types; no wire change; BD-229: M1 golden includes BD-203's ValueOpinion with its M1 ReturnDecomposition
+B3D-WP-06b-19	bead-only	"The lane's (a).
+- BD-220 declares the §14.7 wire types VoiEstimate, VoiVerdict and VoiWhy in fforest-growth::inventory (→ fforest-belief at M2), as data only with the §14.7 fields verbatim. It reuses any embedded type its ancestors already declare.
+- BD-221 implements the engine that fills them and declares nothing new.
+- BD-220's FMT-DECCARD-1 golden includes NextExperiment::Selected(VoiEstimate) and NoPositiveVoi{best_checked: Some(..)} cases, with a non-empty `voi`."	DecisionCard embeds Vec<VoiEstimate> and NextExperiment (plan_now:8053-8064). The types are §14.7's (plan_now:3847-3851). BD-221 depends on BD-220 (plan_now:13596). B3D-WP-07a-83 moved the card, inspect and voi verb rows to BD-221; type declaration stays with BD-220. WP-06 beads already build in fforest-growth::inventory (BD-221, BD-887).				BD-220: declares VoiEstimate/VoiVerdict/VoiWhy (§14.7 data types) in fforest-growth::inventory; golden covers Selected(VoiEstimate) and NoPositiveVoi{best_checked: Some}; BD-221: fills BD-220's VOI types; declares none

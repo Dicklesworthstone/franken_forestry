@@ -1,0 +1,29 @@
+## f2cc89fb85 Cargo.toml fsqlite/asupersync workspace deps
+201:asupersync = { path = "../asupersync" }
+238:# FrankenSim workspace crates and asupersync remain at Cargo's default opt-level
+240:[profile.dev.package.fsqlite]
+243:[profile.dev.package.fsqlite-ast]
+246:[profile.dev.package.fsqlite-btree]
+249:[profile.dev.package.fsqlite-core]
+252:[profile.dev.package.fsqlite-error]
+255:[profile.dev.package.fsqlite-ext-fts5]
+258:[profile.dev.package.fsqlite-ext-icu]
+261:[profile.dev.package.fsqlite-ext-json]
+264:[profile.dev.package.fsqlite-ext-misc]
+267:[profile.dev.package.fsqlite-ext-rtree]
+270:[profile.dev.package.fsqlite-func]
+273:[profile.dev.package.fsqlite-mvcc]
+276:[profile.dev.package.fsqlite-observability]
+279:[profile.dev.package.fsqlite-pager]
+282:[profile.dev.package.fsqlite-parser]
+285:[profile.dev.package.fsqlite-planner]
+288:[profile.dev.package.fsqlite-types]
+291:[profile.dev.package.fsqlite-vdbe]
+294:[profile.dev.package.fsqlite-vfs]
+297:[profile.dev.package.fsqlite-wal]
+## working-tree Cargo.toml diff vs HEAD (fsqlite/asupersync lines only)
+## Cargo.toml changed between f2cc89fb85 and HEAD?
+## committed lock fsqlite source line check
+name = "fsqlite"
+version = "0.5.0"
+dependencies = [

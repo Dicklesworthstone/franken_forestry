@@ -1,0 +1,40 @@
+# aud01_c009_fvs_github.txt 2026-11-28T02:57:29Z
+## license.txt sha256 ccc0c1df23ac4b0b1af9807459b67b72476c1c1a6d39a16203c2dbc723371567 bytes=    1264
+May 20, 2022
+
+Materials produced by employees of the United States Federal Government as part
+of their official duties  are not entitled to domestic copyright protection
+under United States law and are therefore in the U.S. public domain. The Forest
+Vegetation Simulator is free and open-source software. It is released without
+any conditions upon its use, and is available to everyone without restriction.
+
+The software is provided "as is" without warranty of any kind, either expressed
+or implied, including, but not limited to, the implied warranties of
+merchantability and fitness for a particular purpose. In no event shall the
+author be held liable for any damages arising from the use of this software.
+
+The software package may include certain open source components that are subject
+to open source licenses, in which case, the embedded open source software is
+owned by a third party. The open source software is not subject to the terms and
+conditions of this license. Instead, each item of open source software is
+licensed under its applicable license terms. Nothing in this license limits your
+rights under, nor grants you rights that supersede, the terms and conditions of
+any applicable license terms for the open source software.
+## repo: default_branch None license None pushed_at None
+## languages {'Fortran': 23613200, 'C': 9243644, 'C++': 57940, 'Makefile': 54806, 'R': 15146, 'Python': 14266, 'CMake': 10474, 'Shell': 6932, 'Batchfile': 3987}
+## top-level dirs: ['.github', 'acd', 'ak', 'archive', 'base', 'bin', 'bm', 'ca', 'canada', 'changeNotes', 'ci', 'clim', 'common', 'covr', 'cr', 'cs', 'dbs', 'dbsqlite', 'dfb', 'dftm', 'ec', 'econ', 'em', 'estb', 'fiavbc', 'fire', 'ie', 'kt', 'lpmpb', 'ls', 'metric', 'mistoe', 'nc', 'ne', 'oc', 'op', 'organon', 'pg', 'pn', 'rd', 'sn', 'so', 'strp', 'tests', 'tt', 'ut', 'vbase', 'vcovr', 'vdbs', 'vdbsqlite', 'vestb', 'vie', 'vls', 'volume', 'vorganon', 'vso', 'vstrp', 'vvolume', 'vwc', 'vws', 'wc', 'working', 'wpbr', 'ws', 'wsbwe', 'wwpb']
+## sn: files=27 bytes=353787 dirs=['common']
+## base: files=200 bytes=957387 dirs=['baseDocument']
+## tests subdirs: 28 ['APImemTables', 'APIviaR', 'AllCycleActivities', 'FVSak', 'FVSbc', 'FVSbm', 'FVSca', 'FVSci', 'FVScr', 'FVScs', 'FVSec', 'FVSem', 'FVSie', 'FVSkt', 'FVSls', 'FVSnc', 'FVSne', 'FVSoc', 'FVSon', 'FVSop', 'FVSpn', 'FVSsn', 'FVSso', 'FVStt', 'FVSut', 'FVSwc', 'FVSws', 'testSetFromFMSC']
+## tags: ['archive/trunkV2468', 'archive/trunk_Pre20180510', 'archive/PyFVS', 'archive/ForestVegetationSimulator.jl', 'archive/FVSmodel', 'archive/FOFEM', 'archive/FMSCdev', 'archive/FFErestructure', 'archive/ESSAdev', 'archive/DBSOutput']
+## releases: [('2027.1.1', '2026-11-21T19:05:11Z'), ('2027.1.0', '2026-10-28T17:56:24Z'), ('FS2026.3', '2026-09-10T14:49:00Z'), ('FS2026.2', '2026-06-26T14:14:11Z'), ('FS2026.1', '2026-04-06T18:50:22Z')]
+## main commit: 5315d09e24c56b403341e6ced7c5335d50b5e80f 2026-11-21T19:00:12Z
+## repo endpoint keys/message: Not Found None None
+## release 2027.1.1 2026-11-21T19:05:11Z prerelease= False assets: []
+   body excerpt: Incorporates pull requests: | #92  | #95  | #96  |  | Closes issues: | #91  |  | Also cleans up issue where placement of the database input and / or inventory year keywords in the keyword file could impact FFE report output.
+## release 2027.1.0 2026-10-28T17:56:24Z prerelease= False assets: []
+   body excerpt: Incorporates Pull Requests:  | https://github.com/USDAForestService/ForestVegetationSimulator/pull/40 [Contributor: hrushikeshm-g] | https://github.com/USDAForestService/ForestVegetationSimulator/pull/75 [Contributor: d-diaz] | https://github.com/USDAForestService/ForestVegetationSimulator/pull/76 [Con
+## release FS2026.3 2026-09-10T14:49:00Z prerelease= False assets: []
+   body excerpt: * Filter added to STDINFO keyword logic on field 1 | * Changes to automated Git based version and revision identifier |  |  | Full release notice will be posed soon
+## license.txt at release-commit 5315d09e (X7 ruling 9)
+ccc0c1df23ac4b0b1af9807459b67b72476c1c1a6d39a16203c2dbc723371567  -

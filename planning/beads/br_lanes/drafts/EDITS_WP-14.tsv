@@ -1,0 +1,11 @@
+req_id	part	old	new
+B3D-WP-14-11	P5A.md	GATE-CARD-01a | M0 offline card checks | §32.13	GATE-CARD-01a | KnownAnswer: M0 offline card checks | §32.13
+B3D-WP-14-11	P5A.md	GATE-CARD-01b | M2 parity with FrankenSim | §32.13	GATE-CARD-01b | Parity: M2 card claims and law points equal FrankenSim | §32.13
+B3D-WP-14-11	P5A.md	GATE-WORKER-01 | reproducible worker surfaces | §32.13	GATE-WORKER-01 | Discipline: reproducible worker surfaces | §32.13
+B3D-WP-14-11	P5A.md	GATE-FSIM-01 | simbridge admission | §32.13	GATE-FSIM-01 | Discipline: simbridge admission | §32.13
+B3D-WP-14-01	P5A.md	"path = ""fs-eproc/src/lib.rs""      # string: origin path at rev"	"path = ""crates/fs-eproc/src/lib.rs""  # string: repository-root origin path at rev"
+B3D-WP-14-07	P5A.md	"target = ""fforest-claim::claim""   # string: crate::module path"	"target = ""fforest-claim::claim""   # string: current crate::module path (a crate once moved); ""none"" if unbuilt"
+B3D-WP-14-08	P5A.md	blob id, BLAKE3, rows used) for the never-edited cache `corpus/fsim-seed-v1/<rev>/`.	"blob id, BLAKE3, rows used; P-8 JSON v1 `cardpin.json`, BLAKE3 context `FMT-CARDPIN-1`) in the never-edited
+  cache `corpus/fsim-seed-v1/<rev>/`."
+B3D-WP-14-38	P2.md	    Dimensionless } // covers P5A §32.5 seed-v1 matdb properties and axes	"    Time, HeatFlux, Diffusivity, SpecificEnergy, MolarEnergy, InvTime, Speed,
+    Dimensionless } // covers P5A §32.5 seed-v1 matdb properties and axes, §32.4 P5a/P5b and §32.8 units"

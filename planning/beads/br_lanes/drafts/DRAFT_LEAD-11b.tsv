@@ -1,0 +1,2 @@
+req_id	scope	decision	reason	plan_part	plan_old	plan_new	beads_changed
+B3D-LEAD-11b	plan+beads	Respell B3D-WP-03-74's cause row without code spans (same values: the P-8 strings ExcludedTerms and ProtectedLinkage).	check_types read the backticked values as undefined type names.	P5B.md			none

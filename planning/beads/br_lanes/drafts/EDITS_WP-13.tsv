@@ -1,0 +1,23 @@
+req_id	part	old	new
+B3D-WP-13-45	P3B.md	| §33.9 defaults, unweighted |	| OPEN-FCST-3's 5 products, unweighted |
+B3D-WP-13-45	P3B.md	Default: §33.9 unweighted | 19.14	Default: OPEN-FCST-3's 5 products, unweighted | 19.14
+B3D-WP-13-02	P5B.md	BD-420 consumes the rows at M2.	"BD-420 writes the M2 lane rows from
+recorded owner values (an incomplete stream gets no row) and consumes them; BD-296 writes the M1 AL, SC and VA FIA
+rows for the states it runs."
+B3D-WP-13-08	P5B.md	"observation bounds, blob SHA-256,
+retrieval and terms in the promoted FMT-SNAP-1 bundle;"	"observation bounds (the Time cells
+of the blob's EmittedRows; the Snapshot has no such field), blob SHA-256, retrieval and terms in the promoted
+FMT-SNAP-1 bundle;"
+B3D-WP-13-03	P5B.md	"Earliest independently evidenced publisher issue is First; a later fetch after a missed issue stays
+missing unless the original issue is independently recovered."	"Earliest independently evidenced publisher issue is First: its `published.lo` is the later of the
+period close (auctions: the auction day) and the `RecordTime.lo` of the last fforest-mirror attempt that reached the
+publisher without finding the issue, its `published.hi` is the first capture's `RecordTime.hi`, and a date the
+publisher states sets neither bound. A later fetch after a missed issue stays missing unless the original issue is
+independently recovered: a mirrored archive copy timestamped no later than the slot's `expected_available` upper bound
+with the late fetch's SHA-256."
+B3D-WP-13-07	P5B.md	GATE-DATA-04 | Supply-side resolution gate:	GATE-DATA-04 | Discipline: supply-side resolution gate:
+B3D-WP-13-02	PH_appendixH_lead.md	| stream contracts (BD-108) |	| stream contracts (BD-108 M0 rows; BD-296 M1 FIA rows; BD-420 M2 rows) |
+B3D-WP-13-11	P7_lead.md	- GATE-LIVE-01 and GATE-SEAL-01, fresh scope records (LIVE carries the M4 supply re-check, §33.10).	"- GATE-LIVE-01 and GATE-SEAL-01, fresh scope records (LIVE carries the M4 supply re-check, §33.10, and the one M4
+  KILL-FCST-1 assessment; GATE-MKT-02 and the §37 bundle add none)."
+B3D-WP-13-50	P7_lead.md	The annual disturbance lanes (MTBS, NBAC, IDS) start their clocks at M2 with BD-430, not in month 0.	"The annual disturbance lanes (LANDFIRE Dist, NBAC, MTBS) start their clocks at M2 with BD-430, not in month 0; the IDS
+extent `us.ids.extent` is a coverage mask, not a lane (an unflown cell read as 0 refuses 254)."

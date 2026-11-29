@@ -1,0 +1,7 @@
+AUD03b RW optimal-stopping check (toy-3 single-stand model)
+  sd 0.20 hl 3.0: window [22,36]: optimal price-contingent value 632.05 vs fixed R* 631.78 on the same grid (closed form 633.53) -> max timing alpha +0.043%
+  sd 0.20 hl 3.0: window [12,60]: optimal price-contingent value 632.07 vs fixed R* 631.78 on the same grid (closed form 633.53) -> max timing alpha +0.046%
+  sd 0.30 hl 1.5: window [22,36]: optimal price-contingent value 631.00 vs fixed R* 627.02 on the same grid (closed form 633.53) -> max timing alpha +0.635%
+  sd 0.30 hl 1.5: window [12,60]: optimal price-contingent value 633.61 vs fixed R* 627.02 on the same grid (closed form 633.53) -> max timing alpha +1.051%
+  sd 0.10 hl 6.0: window [22,36]: optimal price-contingent value 633.30 vs fixed R* 633.30 on the same grid (closed form 633.53) -> max timing alpha +0.000%
+  sd 0.10 hl 6.0: window [12,60]: optimal price-contingent value 633.30 vs fixed R* 633.30 on the same grid (closed form 633.53) -> max timing alpha +0.000%

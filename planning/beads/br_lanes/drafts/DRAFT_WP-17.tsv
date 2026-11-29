@@ -1,0 +1,255 @@
+req_id	scope	decision	reason	plan_part	plan_old	plan_new	beads_changed
+B3D-WP-17-01	plan+beads	"Crosswalk rows:
+- RegionTaxonCrosswalk is a K1 const table in fforest-growth (BD-670), one row per (region, SPCD) for SPCD 202, 263, 098 and 351: 12 rows.
+- region is the ISO 3166-2 code ""US-OR"", ""US-WA"" or ""CA-BC"".
+- fvs_code is the FVS species code of the SPCD at 5315d09e, shared by PN, WC, OC and OP, so there is no row per variant. bc_code is the BC Field Manual species code.
+- The growth maintainer reads both codes from source before BD-670 freezes the table. The candidate spellings DF/WH/SS/RA and FDC/HW/SS/DR stay [U] until read. If the pn/, wc/ and organon/ tables disagree for one SPCD, the maintainer files a B3 request instead of picking one.
+- Fs2BenchConfig.crosswalk = derive_key(""RegionTaxonCrosswalk"") over the P-8 JSON of the rows sorted by (region, fia_spcd).
+Admission:
+- New `Fs2Admission { member: MemberId, regions: Vec<String> }`. Each member bead exports one const:
+  - BD-674: M-FVS-PN and M-FVS-WC on US-OR and US-WA;
+  - BD-675: M-ORG on US-OR and US-WA, only when Cleared (B3D-WP-17-17);
+  - BD-676: M-FIA-West on US-OR and US-WA;
+  - BD-677: M-FIA-BC on CA-BC, unless held.
+- A held member registers none.
+- A step, fit or fixture refuses 716 when no admitted member's regions contain the stand's region for a crosswalk row of the record's SPCD. Accepting a SpeciesCode never admits a member.
+Edit: P3A §14.4, comment lines under RegionTaxonCrosswalk and the Fs2Admission line."	§14.4 pins the type but no rows, digest or lookup (plan:3209, 3216). 716 needs a member-to-region link that neither AxisMember nor the crosswalk carries (plan:3070, 3430-3432). A K1 const keeps the lookup I/O-free, and the digest follows the derive_key(type name) rule of B3D-WP-05a-12.	P3A.md	"pub struct RegionTaxonCrosswalk { pub region: String, pub fia_spcd: u16, pub fvs_code: String, pub bc_code: String }
+"	"pub struct RegionTaxonCrosswalk { pub region: String, pub fia_spcd: u16, pub fvs_code: String, pub bc_code: String }
+    // K1 const table (BD-670): one row per (region, SPCD 202/263/098/351); region ""US-OR"", ""US-WA"" or
+    // ""CA-BC"" (ISO 3166-2); Fs2BenchConfig.crosswalk = derive_key(""RegionTaxonCrosswalk"") over the rows'
+    // P-8 JSON sorted by (region, fia_spcd)
+pub struct Fs2Admission { pub member: MemberId, pub regions: Vec<String> } // one per member bead; a held
+    // member registers none; 716 unless an admitted member's regions hold the stand's region for its SPCD row
+"	BD-670: const table, digest, Fs2Admission, 716 lookup and its test; BD-674, BD-675, BD-676, BD-677: export their Fs2Admission; BD-673: maps BC species codes through the CA-BC rows; BD-678, BD-683: use the lookup; BD-544 (WP-15): computes Fs2BenchConfig.crosswalk by this rule (check against WP-15)
+B3D-WP-17-02	plan+beads	"This is an additive S0 extension after the freeze, as B3D-WP-07a-51 allowed for authz.
+- BD-670 adds the BC DTO types of B3D-WP-17-03 and the FMT-BCCORPUS-1 P-8 encoder and decoder to `fforest-core::data_contract`, at M3.
+- BD-670 updates fforest-core's CONTRACT.md API listing additively. No FS-1 byte changes, and the frozen goldens stay as they are.
+- This S0 codec is the golden reader of the INV-SUB-1 crossing.
+- BD-673 writes the corpus from fforest-ingest through it and owns the corpus goldens. No other bead writes it.
+Edit: P3A §14.4, a two-line comment above BcPlotPairCorpus."	The FIA split puts the codec in S0 (BD-700) and the writer in ingest (BD-166), with the S0 reader as golden reader (plan:3163-3166). The BC types sit in the S0 block (plan:3193-3199), and INV-SUB-1 lists the BC crossing (plan:9999). BD-670 already depends on BD-059.	P3A.md	"pub struct BcPlotPairCorpus { pub snapshot_sha256: Sha256, pub as_of: ForestTime, pub licence_tier: String,
+"	"// S0 BC DTO (fforest-core::data_contract): an additive S0 extension built by BD-670 at M3, after the BD-059
+// freeze (as B3D-WP-07a-51); this S0 FMT-BCCORPUS-1 codec is the golden reader, BD-673 (ingest) the writer
+pub struct BcPlotPairCorpus { pub snapshot_sha256: Sha256, pub as_of: ForestTime, pub licence_tier: String,
+"	BD-670: builds the BC DTO and the FMT-BCCORPUS-1 codec in fforest-core::data_contract, CONTRACT.md additive; BD-673: writes through the S0 codec and owns the corpus goldens
+B3D-WP-17-03	plan+beads	"The BC DTO mirrors the FIA DTO. FMT-BCCORPUS-1 v1 is fixed before BD-673's first golden, so no v2 is needed. Edits: P3A §14.4 BC DTO, the FiaTreeStatus comment and the H.2 row.
+- BcPlotPairCorpus gains `results: Vec<BcStockingRecord>`. holdout = BcHoldoutManifest.manifest_digest.
+- BcPlotPairRow gains lineage, prev_meas_year, meas_year, bec_unit (zone/subzone/variant, Known), cluster (the BEC variant), water_mm_y (P − PET, B3D-WP-17-05) and conds.
+  - id = derive_key(""FMT-BCCORPUS-1/id"") over the BC plot id ‖ previous visit year ‖ current visit year.
+  - lineage = derive_key(""FMT-BCCORPUS-1/lineage"") over the BC plot id.
+  - BC plot ids are public under OGL-BC, so no ingest-held key is used.
+- New BcPlotPairCond holds the previous-visit cond_id, condprop, slope_pct, aspect_deg, si_m (SI50 in m), stdage_y and origin (""natural"" | ""planted""). Absent fields are Unknown.
+- BcPlotPairTree:
+  - gains cond_id, prev_ht_m, prev_cr_pct, at_risk_y, censoring, cause and meas_protocol;
+  - prev_dbh becomes Option<Qty>, None iff Ingrowth;
+  - dbh_protocol moves into meas_protocol.dbh_protocol, as in FiaPairTree;
+  - tpa holds stems/ha, never converted.
+- New BcEpochEntry (id, lineage, cluster, pair years, water_mm_y; zero outcomes) and BcHoldoutManifest (snapshot_sha256, train_as_of, entries, manifest_digest), mirroring the FIA ones.
+- New BcStockingRecord { opening, survey_year, bec_unit, species, well_spaced_sph, free_growing } for RESULTS surveys.
+- BD-673 maps each BC species code to SpeciesCode (FIA SPCD) through a table it files from the BC Field Manual and FIADB species lists, signed by the growth maintainer. A plot holding a stem whose code has no SPCD is excluded and counted, never guessed.
+- The max-density fallback 'by type' keys on the plot's previous-visit leading species by BA, a Derived key, so no stored type field is added.
+- Clusters for SEs and n_eff are BEC variants (B3D-WP-17-05)."	The pinned BC DTO lacks the pair years, lineage, censoring, protocol and covariates that FS-05, the M-FIA form and FS2-HOLDOUT-01 read (plan:2781, 3193-3197, 3727-3731). The FIA DTO already shows the shape (plan:3170-3186).	P3A.md	"pub struct BcPlotPairCorpus { pub snapshot_sha256: Sha256, pub as_of: ForestTime, pub licence_tier: String,
+    pub holdout: Digest32, pub rows: Vec<BcPlotPairRow> } // FMT-BCCORPUS-1 (P-8 JSON, derive_key(""FMT-BCCORPUS-1""))
+pub struct BcPlotPairRow { pub id: Digest32, pub bec_zone: String, pub remper_y: Ratio,
+    pub stems: Vec<BcPlotPairTree> }
+pub struct BcPlotPairTree { pub species: SpeciesCode, pub dbh_protocol: DbhProtocol, pub prev_dbh: Qty,
+    pub dbh: Known<Qty>, pub ht_m: Known<Qty>, pub tpa: Qty, pub status: FiaTreeStatus }
+"	"pub struct BcPlotPairCorpus { pub snapshot_sha256: Sha256, pub as_of: ForestTime, pub licence_tier: String,
+    pub holdout: Digest32, pub rows: Vec<BcPlotPairRow>, pub results: Vec<BcStockingRecord> }
+    // FMT-BCCORPUS-1 (P-8 JSON, derive_key(""FMT-BCCORPUS-1"")); holdout = BcHoldoutManifest.manifest_digest
+pub struct BcPlotPairRow { pub id: Digest32, pub lineage: Digest32, pub prev_meas_year: u16, pub meas_year: u16,
+    pub remper_y: Ratio, pub bec_zone: String, pub bec_unit: Known<String>, pub cluster: String,
+    pub water_mm_y: Known<Qty>, pub conds: Vec<BcPlotPairCond>, pub stems: Vec<BcPlotPairTree> }
+    // bec_unit = zone/subzone/variant; cluster = BEC variant (CV fold and CR1 cluster, B3D-WP-17-05)
+pub struct BcPlotPairCond { pub cond_id: u8, pub condprop: Ratio, pub slope_pct: Known<u16>,
+    pub aspect_deg: Known<u16>, pub si_m: Known<Qty>, pub stdage_y: Known<u16>, pub origin: Known<String> }
+    // previous visit; si_m = SI50 (m, breast-height age 50); origin ""natural"" | ""planted""
+pub struct BcPlotPairTree { pub species: SpeciesCode, pub cond_id: u8, pub prev_dbh: Option<Qty>,
+    pub dbh: Known<Qty>, pub prev_ht_m: Known<Qty>, pub ht_m: Known<Qty>, pub prev_cr_pct: Known<u8>,
+    pub tpa: Qty, pub status: FiaTreeStatus, pub at_risk_y: Interval<Ratio>, pub censoring: CensoringRecord,
+    pub cause: CauseProtocol, pub meas_protocol: StemMeasurementProtocol } // tpa in stems/ha, never converted
+pub struct BcEpochEntry { pub id: Digest32, pub lineage: Digest32, pub cluster: String, pub prev_meas_year: u16,
+    pub meas_year: u16, pub water_mm_y: Known<Qty> } // weather and pair years only; zero realized outcomes
+pub struct BcHoldoutManifest { pub snapshot_sha256: Sha256, pub train_as_of: ForestTime,
+    pub entries: Vec<BcEpochEntry>, pub manifest_digest: Digest32 } // pre-outcome slice for FS2-HOLDOUT-01;
+    // manifest_digest = derive_key(""FMT-BCCORPUS-1"") over the P-8 bytes with manifest_digest omitted
+pub struct BcStockingRecord { pub opening: Digest32, pub survey_year: u16, pub bec_unit: Known<String>,
+    pub species: SpeciesCode, pub well_spaced_sph: Known<Qty>, pub free_growing: Known<bool> } // RESULTS
+"	BD-670: the new and widened types; BD-673: fills every field, species table, ids, RESULTS records, BcHoldoutManifest; BD-677: fits on the new fields; BD-678: reads results; BD-682: time split, lineage exclusion and clusters from the manifest
+B3D-WP-17-04	bead-only	"- BD-673 adds the registries/sources.toml rows (FMT-DATASRC-1, OGL-BC T2, FMT-NOTICE-1 attribution) for the BC ground plots, BEC and RESULTS.
+  - Proposed keys: ""bcgov.psp"", ""bcgov.bec"" and ""bcgov.results"" (key grammar `<publisher>.<series>`).
+  - canonical_url and terms_url are read by the Data Lead, never invented.
+- OWNER ACTION (Data Lead): the mirror role captures the three sources with `fforest data mirror` before BD-673's first compile. The vintage is read at capture.
+- With no capture, BD-673 emits the explicit Fs2BiologyPosture::SensitivityOnly hold (267/716) that its done_when already names. It never falls back to OR/WA or SN.
+- BD-543 (WP-15 MVC-1) reuses the same keys. Whichever bead lands first adds a row, and the other reuses it, since a duplicate key refuses."	BD-099 mirrors FIADB only, and BD-543 cannot be an ancestor of BD-673 because BD-499 depends on BD-689 (plan:13193, 11304). The consuming bead adding its own row follows BD-158's sources.toml row (B3D-WP-05a-45). The done_when already gives the absent-data fallback.				BD-673: sources.toml rows, capture prerequisite, hold on absence; BD-543 (WP-15): reuses the keys, adds only if absent (check against WP-15)
+B3D-WP-17-05	bead-only	"Apply FS-1 HOLDOUT-01's rules per region. The two regions are never pooled.
+OR/WA:
+- train_as_of = year-end of max_invyr − 5, where max_invyr is the largest END_INVYR over OR and WA in the pinned snapshot.
+- Publication dates follow B3D-WP-05a-54, and T_cut = the year of train_as_of.
+- Training uses the latest EXPGROW/EXPMORT EVALID per state published ≤ train_as_of, minus every holdout lineage. Holdout uses the latest pinned EVALID published > train_as_of, with meas_year > T_cut, remper_y > 0 and Daymet-covered years.
+- Population: previous-visit FORTYPCD 201 or 301 on coastal plots, where coastal means PLOTGEOM FVS_VARIANT ""PN"" or ""WC"". [U] Confirm the field in the FIADB 9.3 guide at compile. If it is absent, the growth maintainer files an OR/WA coastal county list before the first compile.
+- No STDORGCD filter is applied.
+BC:
+- T_cut = the largest BC meas_year − 5, and train_as_of is its year-end.
+- Training uses pairs with meas_year ≤ T_cut. Holdout uses pairs with meas_year > T_cut and remper_y > 0. Training drops every holdout lineage.
+- Population: BD-673's corpus (CWH, CDF and ICH zones).
+Fits:
+- The M-FIA form is fitted per SPCD (202, 263, 098, 351), each with its own selected terms.
+- Stems of every species count in BA, PBAL and RELHT, as in B3D-WP-05a-57.
+Target:
+- HOLDOUT-01's plot-condition net merchantable cubic-volume change over each pair's remper_y, on the B3D-WP-17-08 equations.
+- OR/WA is in ft³/ac. BC is in m³/ha and is never converted.
+- Live-survivor mean ΔDBH is reported alongside.
+Epoch:
+- HOLDOUT-01's D (Daymet P − PET, Hargreaves) with the manifest median split.
+- OR/WA averages over county cells. BC averages over the Daymet cells of the plot's BEC-variant polygon, so a 'BEC epoch' is this weather epoch on BC pairs.
+- Pairs past mirrored years are excluded and counted.
+CV and clusters:
+- BD-677 uses 5 folds blocked by BEC variant, assigned by BD-169's county-fold rule.
+- CR1 SEs, the ICC and n_eff cluster on county (OR/WA) or BEC variant (BC).
+Null cells:
+- OR/WA as in B3D-WP-05b-02.
+- BC: 5-year age class × 5 m SI50 class × origin, with the same fallbacks and law.
+- stdage_unknown pairs leave the panel (B3D-LEAD-13b).
+ICC: per region, by HOLDOUT-01's pilot. ρ_eff = max(0.10, ρ̂), frozen in that region's epoch_split.json (B3D-WP-05b-07). A stratum or panel short of n_eff is Indeterminate."	HOLDOUT-01 states every design rule for the Gulf South only (plan:3587-3606), and FS2-HOLDOUT-01 pins only its thresholds (plan:3727-3731). BD-672 compiles coastal pairs (plan:13192), so a statewide population would add interior Douglas-fir. Per-SPCD fits keep the pinned term list (B3D-WP-05a-57).				BD-672: OR/WA split, coastal filter, population; BD-673: BC split fields and BEC-variant D; BD-676: per-SPCD fits, county folds; BD-677: per-SPCD fits, BEC-variant folds; BD-682: target, epochs, null cells, ICC per region
+B3D-WP-17-06	bead-only	"- Each PN, WC, OC and OP member declares CompoundSurvivalLinearIncrements for steps of Δt ∈ {1, …, 5} years, with τ = Δt/B.
+  - B is the base period in years of its source diameter-growth equation. It is read from source at 5315d09e (FINT; expected 10 for PN/WC and 5 for OC/OP, [U]) and recorded in the module provenance header.
+- Survival compounds the annual rate p_1 = 1 − (1 − p_B)^(1/B), so p_Δt = 1 − (1 − p_1)^Δt.
+- Increments scale by τ, as ADR-GROW-07 does and as FVS's own variable-cycle scaling does.
+- A full member step is a 5-year Period, so Period and FMT-BELIEF-1 stay unchanged.
+- ORACLE-01 fixtures run FVS with TIMEINT 5 for 10 cycles. 'Per cycle' tolerances compare at those 5-year boundaries."	ADR-GROW-07 states the law only for 5-year members, and Period is 1..=5 (plan:2911-2915, 3030). Reading B from source avoids assuming it.				BD-674: PartialCycleLaw with τ = Δt/B, B from source; BD-675: same for OC/OP; BD-681: fixtures at TIMEINT 5, 10 cycles
+B3D-WP-17-07	bead-only	"The SN pattern applies per variant (B3D-WP-05a-20/21/22/23).
+Recipes:
+- BD-674 owns `lab/fvs-pnwc/{build.sh, generate.sh, design.toml}`, which build FVSpn and FVSwc.
+- BD-675 owns `lab/fvs-orgn/` for OC and OP, built only after Cleared (B3D-WP-17-17).
+- Each executable gets one docs/delivery/fvs-linux-build.toml [[build]] row.
+- The franken-stack.lock rows are FF-ORA-FVS-PN, FF-ORA-FVS-WC, FF-ORA-FVS-OC and FF-ORA-FVS-OP. The owning bead writes each, with its binary digest, by drift record in the same change.
+Fixtures:
+- `crates/fforest-verify/tests/fixtures/fvs_pnwc/<fixture>/` and `fvs_orgn/<fixture>/`, each listed in its MANIFEST.json.
+40-stand design, for i = 0..39:
+- structure by i mod 3: pure even-aged, mixed DF/WH, uneven-aged DF/WH;
+- unthinned or thinned by ⌊i/3⌋ mod 2;
+- SI [80, 100, 120, 150] ft (base 50 y) by i mod 4;
+- elevation [100, 1000, 2000, 3000] ft by ⌊i/4⌋ mod 4;
+- slope [0, 175, 350, 525, 700]‰ by i mod 5;
+- pure stands are DF when ⌊i/6⌋ is even and WH when it is odd.
+Controls: two cases outside the 40, a US-OR stand holding SPCD 131 and a CA-BC stand under M-FVS-PN, must each refuse 716.
+design.toml holds the rest:
+- ages, record counts, the keyed tree-list draws under SeedRoot domain ""GATE-GROW-FS2-ORACLE-01/v1"" (B3D-WP-05a-49);
+- the thin schedule;
+- the NOTRIPLE, random-error-off and responses-off keyword records, named by the growth maintainer from the keyword guide.
+The lead signs design.toml before the first generation."	ORACLE-01 fixes the fixture families but no build, rows or design (plan:3721-3726). The decided SN pattern keeps BD-681 a pure run-and-record bead.				BD-674: lab/fvs-pnwc recipe, generator, design.toml, FF-ORA-FVS-PN/WC rows, fixtures; BD-675: lab/fvs-orgn after Cleared, FF-ORA-FVS-OC/OP rows; BD-681: reads the fixtures and MANIFEST, files the design digest and the 716 controls
+B3D-WP-17-08	bead-only	"OR/WA:
+- A clean-room western volume member implements the equations that NVEL applies for SPCD 202/263/098/351 in PN/WC at 5315d09e.
+- It comes from a published US federal source mirrored T1 through `fforest data mirror`, with its SHA-256.
+- It produces TCuFt on PN/WC's summary-output definition. Stump height, top and bark basis are read from source and recorded in the module header, as in B3D-WP-05a-29.
+- ORACLE-01 applies its 0.5% TCuFt tolerance to this member and also reports the per-cycle TCuFt ratio.
+BC:
+- A published BC taper or volume equation, mirrored under its own licence tier, gives the BC holdout target in m³/ha.
+- Until it is mirrored, the bc HOLDOUT slot is held under OPEN-GROW-6 (B3D-WP-17-15).
+OWNER ACTION (growth maintainer): name both publications."	OPEN-GROW-13 holds NVEL (plan:3768-3770), and FS-1 uses a clean-room member for the same reason (plan:2957). The tolerance stays as stated (plan:3724-3725), and the source must be named, not guessed.				BD-674: clean-room western volume member and TCuFt definition; BD-681: TCuFt tolerance and ratio report; BD-682: OR/WA and BC volume targets, bc hold if no BC source
+B3D-WP-17-09	bead-only	"- B3D-WP-05a-24's rule applies over BD-672's OR/WA training cut. Nearest-rank p99 is taken per species group, one group per crosswalk SPCD (202, 263, 098, 351), of live-tree DBH, condition BA and Reineke SDI.
+- Release cells come from pairs whose TRTCD1–3 include 10, floored to 1 ft²/ac.
+- The growth maintainer vets the thinning pairs and signs the frozen card.
+- M-ORG uses the same rule when Cleared.
+- Edges: BD-674 → BD-672 and BD-675 → BD-672."	OPEN-GROW-17's rule is the plan's only stated ceiling rule (plan:3775-3778). The OR/WA cut is the FS-2 counterpart of BD-166's file. Neither edge creates a cycle (checked on beads.tsv).				BD-674: validity_from_support over BD-672, depends+ BD-672; BD-675: same rule when Cleared, depends+ BD-672
+B3D-WP-17-10	bead-only	"- A §8.4 ConversionCard (FMT-CONVCARD-1), one per species, converts from the measurand with method BC-DBH-1.3M to the one with FIA-DIA-4.5FT. It uses CardForm Curve, CardSupport.region ""CA-BC"", and is applied only through BD-049's apply_card. Anything else refuses 109.
+- MethodEditionId strings: ""FIA-DIA-4.5FT@FIADB-9.3"", ""BC-DBH-1.3M@BCFM-2"", ""ROOT-COLLAR"" and ""EXCEPTIONAL-HEIGHT@<h>m"".
+- Closed vocabularies, documented by BD-670:
+  - bark_basis ""outside-bark"" | ""inside-bark"";
+  - age_ref ""breast-height-age"" | ""total-age"";
+  - uphill_leaning_rule = the manual edition id (""FIADB-9.3"" | ""BCFM-2"").
+- Coefficients are Assumed (Sim only) until the growth maintainer files a sourced card. Real-data comparisons of converted DBH stay Indeterminate until then."	A conversion between two method-tagged measurands is what FMT-CONVCARD-1 and 109 cover (plan:1041-1042, 2781-2784). MethodEditionId is a plain String id (B3D-WP-01a-23), and a Taper GrowthCard has no body yet.				BD-671: ConversionCard per species, method ids, vocabularies, Assumed coefficients; BD-672, BD-673: write the method ids and vocabularies; BD-677: reads converted DBH only through the card
+B3D-WP-17-11	bead-only	"- DF planting survival uses BD-155's Survival card kind (B3D-WP-05a-30). FS-2 rows are keyed by DF and site-prep class. They are Assumed (ADR-REG-04, Sim only) until the growth maintainer files sourced rows.
+- Hemlock ingrowth is the SPCD 263 Poisson ingrowth sub-model of M-FIA-West and of M-FIA-BC.
+  - The offset is ln(remper_y·condprop).
+  - New stems enter at the training-median ingrowth DBH.
+  - OR/WA stems enter at subplot TPA 6.018046. BC stems enter at the training-median stems/ha of ingrowth stems.
+- RESULTS stocking is a Derived check, not a transition model, at M3. BD-678 compares regen cohorts' well-spaced stems/ha at survey age against BcStockingRecord values for the same BEC unit and species, and reports the residual. No rate is fitted.
+- Uneven-aged: BD-678 implements and conserves multi-cohort structure. OPEN-REG-2's default stands: uneven-aged regimes refuse 700 until the growth maintainer admits a member whose GrowthValidity.regimes holds an uneven-aged class."	FS-1 ingrowth enters at the training-median DBH with subplot TPA 6.018046 (plan:2790). OPEN-REG-2 is the growth maintainer's M3 item with a refusal default (plan:4078-4079), and ADR-REG-04 keeps unsourced rates Assumed.				BD-678: Survival rows Assumed, SPCD 263 ingrowth from the M-FIA-West/BC sub-models, RESULTS Derived check, uneven-aged regimes keep 700; BD-676, BD-677: fit the SPCD 263 ingrowth sub-model
+B3D-WP-17-12	bead-only	"Treatment cards:
+- Precommercial and commercial thinning are two Thin cards with non-overlapping GrowthValidity boxes (age, DBH and BA) and their own doses. An overlap is a malformed card (218).
+- Vegetation control maps to Herbicide.
+- Fertilization maps to FertilizeNP and stays Indeterminate under OPEN-GROW-2 until a card with a coastal DF box exists.
+- Every unsourced card is Assumed (Sim only, dependent contrasts Indeterminate).
+Bundles:
+- There is one CoherentJoint bundle per (region, fitted member set).
+- param_cov = derive_key(""CoherenceBundle/param_cov"") over the P-8 list of (MemberId, FitReceipt.cr1_cov) for the fitted members, sorted by MemberId. The members were fitted separately, so the covariance is block-diagonal. Lifted members add no entry.
+- cross_invariants = derive_key(""CoherenceBundle/cross_invariants"") over [""INV-GROW-2"", ""ADR-GROW-07""] (conservation, response before mortality).
+- hierarchy_bias = None."	TreatmentKind is a frozen enum with one Thin and a Herbicide (plan:3047), and OPEN-GROW-2 sets the fertilization default (plan:3743-3745). The bundle fields need only fit receipts that exist (plan:3078-3079).				BD-679: two Thin cards, Herbicide and FertilizeNP mapping, Assumed cards, bundle contents
+B3D-WP-17-13	bead-only	"- BD-680 adds Assumed FS-2 rows to §21.5's windthrow input card for DF, WH, SS and RA: cw, G, f_edge, streamlining, C_reg by species and soil, and green MOR. They are Sim only, and the hazard maintainer replaces them when scored (OPEN-RISK-7, B3D-WP-11b-12).
+- Root disease: one Disease AgentId per agent the growth maintainer names, with Assumed rows on the B3D-WP-11b-12 damage card. Until the agents are named, FS-2 root disease runs no events and the claim is Indeterminate.
+- Foliar stress is a growth modifier, not an event.
+- FS-2 DegradeRule rows (stain, insect and char deadlines for DF and WH logs) are Assumed fixtures in the B3D-WP-06a-30 P-8 form. BD-680 builds them on BD-194, an ancestor.
+- No edge to BD-475 is added now. Its done_when is pine-only, and an FS-2 lot with no SalvageEpoch match is Unknown (Indeterminate) under B3D-WP-15a-15 (draft). If WP-15 needs FS-2 salvage, BD-475 depends+ BD-689 is acyclic (checked)."	The kernel and laws exist, and uncalibrated values are Assumed input-card values (plan:6077, 6306). Drought is a modifier, never an event (plan:6129). BD-475 is not an interface bead, and BD-680 cannot depend on it.				BD-680: Assumed FS-2 wind rows, root-disease agents, foliar modifier, DegradeRule fixtures; BD-475 (WP-15): optional depends+ BD-689 if FS-2 salvage is wanted (check against WP-15)
+B3D-WP-17-14	plan+beads	"Both gates are M3 exit gates.
+- §40.5's exit-gate list gains one bullet naming GATE-GROW-FS2-ORACLE-01 and GATE-GROW-FS2-HOLDOUT-01 (edit below).
+- The generated §36 register then shows milestone M3 for both rows, since its Milestone column comes from §40's exit-gate blocks. No separate §36 edit is needed.
+- BD-681 and BD-682 stay the run beads, and BD-689 files both records.
+- Lead action, in the same apply: add these rows to planning/beads/gate_beads.tsv (milestone, gate, bead; note empty):
+  - 'M3  GATE-GROW-FS2-ORACLE-01  BD-681'
+  - 'M3  GATE-GROW-FS2-HOLDOUT-01  BD-682'
+- gen_beads requires one run bead per §40 exit gate and fails without the rows.
+- BD-681 and BD-682 sit under BD-499 (M3) through BD-689 and under no earlier closer (not BD-348). Their titles name the gate and carry (M3).
+- Same pattern as B3D-WP-12-01 (draft)."	§14.8 heads both gates M3 (plan:3721, 3727), and §40.5 requires WP-17's held-out gates (plan:12277-12278). The register shows '—' only because §40.5 omits them (plan:11742-11743).	P7_lead.md	"- GATE-SLICE-01 (v2, FS-2).
+"	"- GATE-SLICE-01 (v2, FS-2).
+- GATE-GROW-FS2-ORACLE-01 and GATE-GROW-FS2-HOLDOUT-01 (§14.8; WP-17). A scope held under OPEN-GROW-13 or
+  OPEN-GROW-6 closes only as a predeclared `Verdict::NotApplicable` with evidence (§36.1).
+"	BD-681, BD-682: none (already the run beads, under BD-499 only); BD-689: none (files both records); BD-499: counts both in M3 closure; gate_beads.tsv: + M3 GATE-GROW-FS2-ORACLE-01 BD-681 and M3 GATE-GROW-FS2-HOLDOUT-01 BD-682 (lead action)
+B3D-WP-17-15	plan+beads	"Slots:
+- Each held scope is its own GateRun slot, registered with `xtask gate record <GATE> --register <row.toml>` before the first run (B3D-LEAD-09).
+  - ORACLE-01: (M3, ""pnwc"") required; (M3, ""morg"") with applicability ""OPEN-GROW-13 has not Cleared ORGANON (B3D-WP-17-17 test)"".
+  - HOLDOUT-01: (M3, ""orwa"") required; (M3, ""bc"") with applicability ""OPEN-GROW-6 has not admitted the OGL-BC plots, their licence or the BC volume publication"".
+- A held slot's record lowers the verdict to NotApplicable, with applicability_evidence = the digest of the hold receipt (BD-675's clearance receipt, or BD-673's SensitivityOnly receipt).
+- The posture lists the held slots as held_gates ""<GATE>/<scope>"", for example ""GATE-GROW-FS2-HOLDOUT-01/bc"" (edit below).
+EvidenceOutcome, one per slot, in BD-689's WP-17 closure decision entry:
+- Pass → ConfirmedUseful.
+- Fail → ConfirmedHarmful. Neither gate has a kill, so a Fail never closes its required run.
+- NotApplicable (hold) → BlockedByData.
+- Indeterminate (short n_eff) → InsufficientEvidence, which stays open.
+- Pending is not closable."	Only Pass, predeclared NotApplicable with evidence, or Fail with a fired kill closes a required run, and every closure carries EvidenceOutcome (plan:11838, 11894-11900). BlockedByData keeps the claim closed pending the source (plan:11911), and the done_when allows the hold (plan:13204).	P3A.md	"pub enum Fs2BiologyPosture { QualifiedRegional, SensitivityOnly { held_gates: Vec<String> } }
+"	"pub enum Fs2BiologyPosture { QualifiedRegional, SensitivityOnly { held_gates: Vec<String> } } // ""<GATE>/<scope>""
+"	BD-681: registers pnwc and morg slots; BD-682: registers orwa and bc slots; BD-675, BD-673: emit the hold receipts; BD-683: posture receipt uses the held_gates spelling; BD-689: closure entry with one EvidenceOutcome per slot; BD-544 (WP-15): reads held_gates (check against WP-15)
+B3D-WP-17-16	bead-only	"What the plan specifies for BD-676 mortality:
+- §14.1 fits mortality by cloglog with offset ln(exposure years) on initially live stems, using per-stem at_risk_y and CensoringRecord intervals, and requires a declared MortalityEstimand.
+- The M-FIA form's mortality is 'cloglog above'.
+- No CompetingRiskHarvest or SensitivityBand estimator exists anywhere in the plan. B3D-WP-05a-56 keeps both unconstructible.
+So M-FIA-West declares IndependentCensoring { assumption: ""removals censor at removal, independent of the mortality hazard given covariates"" }.
+- It uses B3D-WP-05a-56's contributions.
+- Harvest removals enter as TimedRemoval or UntimedRemoval censoring.
+- The done_when already says this. Only the title changes: 'competing-risk mortality fit' becomes 'interval-censored cloglog mortality fit'."	plan:2778-2781 and 2785-2786 give the cloglog fit and require a declared estimand (§14.4 enum at plan:3200). The production subset admits only IndependentCensoring (B3D-WP-05a-56), and the done_when says interval-censored cloglog (plan:13196).				BD-676: title patch, IndependentCensoring with the stated assumption
+B3D-WP-17-17	bead-only	"- M-ORG is the FVS-embedded OC/OP variants at 5315d09e. source_rev is the FVS commit, and there is no standalone OSU build.
+- The oracle-sbom.toml ORGANON row:
+  - If license.txt:14-20 lists organon/ as a carve-out, it is BD-106's held row (B3D-WP-03-44), and BD-675 reads it.
+  - Otherwise BD-675 adds an `ORGANON` [[component]] row when it lands: version = the FVS release, source_rev = 5315d09e…, disposition ""held"", and terms_sha256 over the licence text that covers organon/ in the mirrored source, read from source.
+- Clearance test: the OPEN-GROW-13 decision is ""Cleared"", AND its scope lists the whole token ""ORGANON"", AND the ORGANON row reads disposition ""cleared"". Anything else is held.
+- While held, M-ORG registers no Fs2Admission, BD-675 emits its hold receipt, and ORACLE-01's morg slot is NotApplicable (B3D-WP-17-15).
+OWNER ACTION (owner with counsel, OPEN-GROW-13): the ORGANON licence decision itself."	The FVS row lists ORGANON OC/OP among FVS variants, and ORACLE-01 pins FVS 5315d09e (plan:13808, 3721-3723). Third-party components stay under OPEN-GROW-13 (plan:2979, 3768-3770). One decision block keeps the test mechanical.				BD-675: FVS-embedded M-ORG, ORGANON sbom row (read or add), clearance test, hold receipt; BD-681: morg slot predicate
+B3D-WP-17-18	plan+beads	"In every real-data LatentEndpointEiv or HurdleCensoredEiv fit:
+- rounding = the recording resolution of the source protocol: FIA DIA 0.1 in; BC from the BC Field Manual, read from the manual ([U], likely 0.1 cm).
+- meas_sd is filed per protocol by the growth maintainer from a published remeasurement-QA source before the first fit. It is carried in FitReceipt.contract.estimator. No production fit runs until it is filed.
+- The declared D_0* range is [min, max] of the training cut's previous-visit live DBH per species. B3D-WP-05a-46's quadrature runs over [o_0 − 6σ, o_0 + 6σ] ∩ that range.
+- BC values stay in cm.
+- The same rule binds BD-169 (WP-05).
+- RECOVER-01's 0.15 in / 0.1 in stay DGP-only.
+- Edge BD-677 → BD-674, for the fixed bark ratios, as BD-676 → BD-674.
+Edit: P3A §14.1, one sentence."	The EIV likelihood needs all three values (plan:2772-2775), and §14.8 pins them only for the RECOVER-01 DGP (plan:12717). The rule is read by WP-05's BD-169 as well as WP-17.	P3A.md	"    scaling). Require positive `REMPER`, fixed bark equations, county-cluster SE and 5 county folds. A real-data
+"	"    scaling). Require positive `REMPER`, fixed bark equations, county-cluster SE and 5 county folds. In a real-data
+    fit, `rounding` is the source protocol's recording resolution (FIA `DIA`: 0.1 in), `meas_sd` comes from a
+    published remeasurement-QA source filed before the first fit and carried in its `FitReceipt`, and the
+    declared D_0* range is the training cut's previous-visit live-DBH [min, max] per species. A real-data
+"	BD-676, BD-677: rounding, meas_sd and D_0* range rule; BD-677: depends+ BD-674; BD-169 (WP-05): same rule (check against WP-05)
+B3D-WP-17-19	bead-only	"Verdict:
+- Each region slot's verdict rests on the stated coverage bands: pooled [0.72, 0.88] at n_eff ≥ 200, and each epoch [0.70, 0.90] at n_eff ≥ 100. Low-growth and small-stem strata are reported as in HOLDOUT-01.
+- No skill threshold is added and none is dropped.
+Skill is a required, filed measurement:
+- A slot record without every required skill bound stays Pending, never Pass.
+- Per scored member and Score (Crps, Mae), the record files vs_null and vs_inflated_single PairedBounds, with the null_cells counts. They come from BD-172's machinery on the slot's frozen panel: cluster-paired reductions, equal cluster weights, one-sided t on C − 1 df.
+- Each member's p is the max of its applicable p-values. Holm at 0.05 runs over the scored FS-2 members.
+- A skill statement against a comparator needs lower_95_holm > 0 on both metrics. No preferred-family claim comes from this gate (INV-GROW-14, 712).
+Inflated single member:
+- BD-172's single-member rule (B3D-WP-05b-05: lowest training CRPS, ties by ModelCandidateId, frozen before holdout, recorded in the inputs) runs over the region's admitted untreated candidates (B3D-WP-17-01), excluding the scored member.
+- In OR/WA the candidates are M-FVS-PN, M-FVS-WC, and M-ORG only when Cleared.
+- The chosen member is k-inflated to 80% coverage on that region's training cut, as M-FVS-SN is in FS-1.
+- In a region with no other admitted candidate (CA-BC always), the record files the vs_null bounds and states the single-member comparison NotApplicable, with the region's Fs2Admission digest as evidence. No placeholder bound is written, and no single-member skill statement is made.
+Null: B3D-WP-17-05's regional cells. ICC and n_eff: B3D-WP-17-05.
+Edge: BD-682 → BD-675."	FS2-HOLDOUT-01 states thresholds only for coverage (plan:3727-3731). FS-1 compares against training-inflated M-FVS-SN, a different member (plan:3597-3598), with SKILL-01's IUT and Holm rule (plan:3670-3673). 716 bars any US member in CA-BC (plan:3430-3432).				BD-682: verdict on coverage, required skill bounds, comparator rule, BC NotApplicable component, depends+ BD-675; BD-689: files skill status separately

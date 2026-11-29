@@ -1,0 +1,128 @@
+bead	req_id	change
+BD-007	B3D-WP-16-01	Seed at commit 1: GATE-FA-01 Discipline arms [KILL-FA-BRIDGE]; GATE-FA-02 Discipline; GATE-FA-03 Security alpha 1/20 with the 487/10000 and 1/1 curve; GATE-ACCT-01 KnownAnswer; GATE-ACCT-02 KnownAnswer alpha 1/20 with the four-point curve; GATE-DEC-04 alias_of GATE-ACCT-02, no runs; GATE-VAL-02 KnownAnswer; GATE-MKT-01/02 Reconciliation. Owner and threshold from the register lines; runs [] (run beads add slots).
+BD-500	B3D-WP-16-01	Register run slot GATE-FA-02 (M0, repo) with `xtask gate record <GATE> --register <row.toml>` before its first run.
+BD-508	B3D-WP-16-01	Register run slot GATE-FA-01 (M4, ff-fa-00:<commit>) per candidate pin, or (M4, ff-fa-00:none) with `xtask gate record <GATE> --register <row.toml>` before its first run.
+BD-507	B3D-WP-16-01	Register run slot GATE-FA-03 (M4, kill-fa-bridge-fallback), plus (M4, ff-fa-00:<commit>) once UA-FA-9 is Supported on an admitted pin with `xtask gate record <GATE> --register <row.toml>` before its first run.
+BD-513	B3D-WP-16-01	Register run slot GATE-ACCT-01 (M4, ka-acct) with `xtask gate record <GATE> --register <row.toml>` before its first run.
+BD-517	B3D-WP-16-01	Register run slot GATE-ACCT-02 (M4, fs3-qoe) with `xtask gate record <GATE> --register <row.toml>` before its first run.
+BD-523	B3D-WP-16-01	Register run slot GATE-VAL-02 (M4, fs3-capital); per-resample time is a Performance measurement row with `xtask gate record <GATE> --register <row.toml>` before its first run.
+BD-525	B3D-WP-16-01	Register run slot GATE-MKT-01 (M4, ttpt) with `xtask gate record <GATE> --register <row.toml>` before its first run.
+BD-526	B3D-WP-16-01	Register run slot GATE-MKT-02 (M4, bcts+wadnr) with `xtask gate record <GATE> --register <row.toml>` before its first run.
+BD-529	B3D-WP-16-01	Closure reads the B3D-WP-16-01 run scopes, including ff-fa-00:none and kill-fa-bridge-fallback.
+BD-011	B3D-WP-16-02	FFOREST-REF-563 matching lowercases the package name and maps '_' to '-' before testing `fa` / `fa-*`.
+BD-751	B3D-WP-16-03	Receipt at docs/delivery/fa_probe/<commit>/<blake3>.ndjson, append-only; close output= on a copy in docs/delivery/artifacts/; record toolchain_digest and version as B3D-WP-16-03 (1)-(2).
+BD-502	B3D-WP-16-03	FaPin.toolchain_digest = SHA-256 of P-8 [rust-toolchain.toml or null, rustc -Vv, cargo -V]; version from cargo metadata; FaCapabilityManifest keys as B3D-WP-16-03 (3), sorted by key.
+BD-508	B3D-WP-16-03	Case 8 = FA's own CLI bundle verification of the scratch book; check the manifest keys.
+BD-501	B3D-WP-16-04	Own every §25.4 DTO in fforest-acctpack modules dto, keys, taxrules, policy, depletion, schedule194, tax631, entity, eliminate, value_change, cash_bridge, qoe (plus GenerationManifest, AcctPolicyObject, BalanceView, FaLookup and the AcctPayload views).
+BD-502	B3D-WP-16-04	fforest-fa-bridge code is IO only (client, pin check, CAS/work-dir IO, outbox, slot driver); import types from fforest-acctpack, define no persisted type.
+BD-503	B3D-WP-16-04	fforest-fa-bridge code is IO only (client, pin check, CAS/work-dir IO, outbox, slot driver); import types from fforest-acctpack, define no persisted type.
+BD-504	B3D-WP-16-04	fforest-fa-bridge code is IO only (client, pin check, CAS/work-dir IO, outbox, slot driver); import types from fforest-acctpack, define no persisted type.
+BD-505	B3D-WP-16-04	fforest-fa-bridge code is IO only (client, pin check, CAS/work-dir IO, outbox, slot driver); import types from fforest-acctpack, define no persisted type.
+BD-506	B3D-WP-16-04	fforest-fa-bridge code is IO only (client, pin check, CAS/work-dir IO, outbox, slot driver); import types from fforest-acctpack, define no persisted type.
+BD-509	B3D-WP-16-04	Import the §25.4 types from the named fforest-acctpack modules.
+BD-512	B3D-WP-16-04	Import the §25.4 types from the named fforest-acctpack modules.
+BD-514	B3D-WP-16-04	Import the §25.4 types from the named fforest-acctpack modules.
+BD-515	B3D-WP-16-04	Import the §25.4 types from the named fforest-acctpack modules.
+BD-516	B3D-WP-16-04	Import the §25.4 types from the named fforest-acctpack modules.
+BD-702	B3D-WP-16-04	Import the §25.4 types from the named fforest-acctpack modules.
+BD-806	B3D-WP-16-05	Register the 14 rows with the B3D-WP-16-05 values (shared values plus the per-row table in DRAFT_WP-16.md); write the acct CLI adapters and add the CLI/MCP steps to the kernels' e2e scripts.
+BD-502	B3D-WP-16-05	Pure library entry for fa-pin show; closes on library-level e2e steps; CLI steps added by BD-806 (no edge to BD-806).
+BD-504	B3D-WP-16-05	Pure library entry for slot list|show|prepare|reconcile|commit; closes on library-level e2e steps; CLI steps added by BD-806 (no edge to BD-806).
+BD-509	B3D-WP-16-05	Pure library entry for tax-rule list; closes on library-level e2e steps; CLI steps added by BD-806 (no edge to BD-806).
+BD-511	B3D-WP-16-05	Pure library entry for depletion show, schedule 194 and the QTP/filer ids of entity list; closes on library-level e2e steps; CLI steps added by BD-806 (no edge to BD-806).
+BD-512	B3D-WP-16-05	Pure library entry for eliminate and the entities of entity list; closes on library-level e2e steps; CLI steps added by BD-806 (no edge to BD-806).
+BD-514	B3D-WP-16-05	Pure library entry for value-change; closes on library-level e2e steps; CLI steps added by BD-806 (no edge to BD-806).
+BD-515	B3D-WP-16-05	Pure library entry for bridge; closes on library-level e2e steps; CLI steps added by BD-806 (no edge to BD-806).
+BD-516	B3D-WP-16-05	Pure library entry for qoe; closes on library-level e2e steps; CLI steps added by BD-806 (no edge to BD-806).
+BD-517	B3D-WP-16-05	Run GATE-ACCT-02 on BD-516's qoe library entry, not the CLI row.
+BD-524	B3D-WP-16-05	Depends on BD-806; the FS-3 e2e drives the registered fforest acct rows.
+BD-806	B3D-WP-16-06	"Write the slot commit FMT-ACLASS-1 class row with intent_schema = FMT-FAINTENT-1 only; action_class """" until the owner supplies the values; Real slot commit refuses 325, Replay/Shadow 329."
+BD-504	B3D-WP-16-06	Real commit path holds at 325 until the owner's class row and a §28 release exist.
+BD-806	B3D-WP-16-07	Add Data::Acct(AcctPayload) (contract_version minor bump); put cause.fa_exit and cause.fa_ref in x-fforest-untrusted.
+BD-502	B3D-WP-16-07	Expose FaPinView {fa_pin, reach} for the fa-pin show payload.
+BD-504	B3D-WP-16-07	Expose SlotView {key, slot_state, generation, parts} for slot list/show.
+BD-503	B3D-WP-16-07	Return FA exit and FA ref as untrusted cause keys (cause.fa_exit, cause.fa_ref), never as Refusal fields.
+BD-506	B3D-WP-16-07	Return FA exit and FA ref as untrusted cause keys (cause.fa_exit, cause.fa_ref), never as Refusal fields.
+BD-515	B3D-WP-16-07	CashBridge reaches agents as Data::Acct(CashBridge).
+BD-806	B3D-WP-16-08	Complete App. I rows 129 and 501-514: fix_cmd from §25.5 with held <block>, <key>, <period>; 504 retryable only; retry_after_s null; docs robot-docs#FFOREST-REF-nnn; 508/510/513/514 fix_hint only; what and alternatives per B3D-WP-09-12.
+BD-508	B3D-WP-16-09	On Pass write FF-FA-00 admission {artifact = binary_digest hex, gate = record id, probes []} and FaPin.conformance = Some(record id).
+BD-502	B3D-WP-16-09	Refuse non-isolated fa calls with 505 (fix `fforest acct fa-pin show`) until admitted.
+BD-502	B3D-WP-16-10	FaLookup Found/AbsentProven/Unsupported; u64 call-seq per wire key persisted before spawn; <world>/fa-work/<key-digest>/<call-seq>/ create_new (exists = 505); fa.executable and fa.exit_table in the world acct config, re-hashed per call (mismatch 505).
+BD-503	B3D-WP-16-10	Map FaLookup::Unsupported to 506.
+BD-504	B3D-WP-16-10	Persist call-seq before spawning fa.
+BD-503	B3D-WP-16-11	Outcome cells per B3D-WP-16-11: (1)(2) 505; (3) listed + unchanged head 507, else 506; (4) 506.
+BD-508	B3D-WP-16-11	Case 5 derives the nonpublication list and stores it in the conformance record.
+BD-504	B3D-WP-16-12	Closed-period drift: HumanAct-set CorrectionClassification; every method holds 508 under OPEN-ACCT-6; agent drafts only.
+BD-510	B3D-WP-16-12	Admissibility table is a ClosedPeriodCorrection policy object (owner + auditor).
+BD-504	B3D-WP-16-13	Freeze GenerationManifest at packing; complete only when every part has a receipt.
+BD-507	B3D-WP-16-13	Stub at xtask/fa-stub (std-only, T-layer); pin goldens from case 1; run stub then pin.
+BD-505	B3D-WP-16-14	Own the packer and document commitment/oid derivation (Packer trait + fixtures).
+BD-504	B3D-WP-16-14	Own the cap guard (503), partial commit and completion.
+BD-503	B3D-WP-16-14	Translate FA verdicts only (DocVerifier trait + fixtures).
+BD-505	B3D-WP-16-15	Read the PostingMap policy object; an unmapped flow refuses 508; Sim uses the synthetic FS-3 fixture.
+BD-510	B3D-WP-16-15	Add the PostingMap policy kind.
+BD-511	B3D-WP-16-15	Use the synthetic FS-3 PostingMap fixture in Sim.
+BD-512	B3D-WP-16-15	Use the synthetic FS-3 PostingMap fixture in Sim.
+BD-524	B3D-WP-16-15	Use the synthetic FS-3 PostingMap fixture in Sim.
+BD-505	B3D-WP-16-16	"Group = balanced rows from one source record; group_digest derive_key ""FMT-FAINTENT-1/group"" over P-8; source_digest = SHA-256(group_digest ‖ u32le ordinal); product = ProductSpec digest or empty; unit = FaUnitRef code."
+BD-506	B3D-WP-16-17	BalanceView Booked/NotBooked; export docs/delivery/fa_fallback/<period>/<blake3>.json with Unknown parts held.
+BD-508	B3D-WP-16-17	Case 7 verifies the trial-balance report certificate by replay.
+BD-524	B3D-WP-16-17	Show only Booked views as balances.
+BD-507	B3D-WP-16-18	Fault and phase lists, Philox draws from a registered SeedPlan, failure = duplicate, lost or over-cap part (506 hold with zero redispatch passes).
+BD-508	B3D-WP-16-19	UA-FA-9/UA-FA-10 legs marked Absent in the manifest are predeclared NotApplicable (evidence: manifest digest); Supported but unresolved stays Pending.
+BD-508	B3D-WP-16-20	Case 10 expects 503 before any FA call.
+BD-505	B3D-WP-16-20	Refuse a physical-unit leg with 503 before calling FA.
+BD-508	B3D-WP-16-21	Case 9: seeded Original book via fa post (12 months by the chart), timer = fa post --dry-run + fa commit, 30 s timeout counted at its value, FFOREST_HOST; p99 is a Performance row; case 13 uses 10 entries.
+BD-509	B3D-WP-16-22	Describe the Verified scope with the §25.4 TaxRule fields (no new fields).
+BD-509	B3D-WP-16-23	"quote_digest derive_key ""FMT-TAXRULE-1/quote""; one Unverified row per [U] tax item; ASC/IAS items excluded; Sim Unverified fixtures only until the owner's rows."
+BD-511	B3D-WP-16-23	Non-Sim tax results refuse 509 until Verified rows exist.
+BD-512	B3D-WP-16-23	Non-Sim tax results refuse 509 until Verified rows exist.
+BD-513	B3D-WP-16-23	Non-Sim tax results refuse 509 until Verified rows exist.
+BD-860	B3D-WP-16-23	Non-Sim tax results refuse 509 until Verified rows exist.
+BD-702	B3D-WP-16-24	Two edition rows (PBE 2027-12-16, Other 2028-12-16, end 9999-12-31), fiscal-year-start applicability, edition facts only; 'unadopted' only (508) until the owner's vocabulary.
+BD-510	B3D-WP-16-24	Topic818Adoption policy object cites the edition row.
+BD-702	B3D-WP-16-25	Structural tests (i)-(iv) only; no recognized amounts.
+BD-510	B3D-WP-16-26	"AcctPolicyObject type, 14 kinds, PolicyRef derive_key ""FMT-ACCTPOL-1/object"", adoption HumanAct 'acct.policy.adopt', supersede-only revisions."
+BD-511	B3D-WP-16-26	Read the policy kinds this bead consumes through AcctPolicyObject; own their body schemas.
+BD-512	B3D-WP-16-26	Read the policy kinds this bead consumes through AcctPolicyObject; own their body schemas.
+BD-521	B3D-WP-16-26	Read the policy kinds this bead consumes through AcctPolicyObject; own their body schemas.
+BD-702	B3D-WP-16-26	Read the policy kinds this bead consumes through AcctPolicyObject; own their body schemas.
+BD-860	B3D-WP-16-26	Read the policy kinds this bead consumes through AcctPolicyObject; own their body schemas.
+BD-511	B3D-WP-16-27	BlockYearWitness append-only (same qty no-op, different qty 513); identity check after every cut and at year close (101); holding_over_year helper.
+BD-860	B3D-WP-16-27	Immature-basis entry and short-year amortization refuse 509, even in Sim.
+BD-806	B3D-WP-16-28	Register `acct entity list --as-of D` with id_discovery entity, qtp, filer.
+BD-512	B3D-WP-16-28	Provide the entities library entry for acct entity list.
+BD-511	B3D-WP-16-28	Provide QTP and filer ids for acct entity list.
+BD-529	B3D-WP-16-28	Add the entity id_kind and discovery key to brief company, decision kpi and value capital candidate add.
+BD-527	B3D-WP-16-29	Write unarmed KILL-DATA-02 (from BD-437's GATE-DATA-04 re-check) and KILL-DATA-03 (from the FMT-DATATOMB-1 head since BD-499's bound head) assessments and decision entries; file docs/adr/BET-DATA-2.md.
+BD-529	B3D-WP-16-29	Bind BD-527's bundle including KILL-DATA-02/03 and BET-DATA-2.
+BD-529	B3D-WP-16-30	One closure row per M4-due OPEN item (13 plus OPEN-GROW-10); recorded, not a precondition; undecided items escalate to the owner's post-M4 review as dated decision entries.
+BD-529	B3D-WP-16-31	"Before the run: `xtask gate record GATE-AGENT-01 --register <row.toml>` with [[gate.runs]] milestone=""M4"" scope=""fs3:cli+mcp""; record in BD-496's form with the B3D-WP-09-38 harness; a Fail goes to docs/adr/M4-close.md and does not hold M4."
+BD-514	B3D-WP-16-40	Read the ValueChangeMapping policy object; refuse 508 until adopted.
+BD-524	B3D-WP-16-40	Use a synthetic ValueChangeMapping fixture in Sim.
+BD-516	B3D-WP-16-41	Thresholds table in acctpack code keyed by edition, one golden per edition.
+BD-517	B3D-WP-16-41	Each check result cites its threshold row digest.
+BD-518	B3D-WP-16-41	excludes: a KPI already removing class-k items is exempt; other recurring KPIs refuse 198; every KpiDef is recurring.
+BD-517	B3D-WP-16-42	Register the perturbation generator (uniform [1-t_k, 1+t_k], Philox keyed gate, class, arm, draw; truth-invariant bases = the 360 fixtures); Pending until the owner's t_k.
+BD-518	B3D-WP-16-43	Register the decision kpi FMT-VERBS-1 row with the B3D-WP-16-43 values.
+BD-519	B3D-WP-16-43	Register the value capital candidate add FMT-VERBS-1 row with the B3D-WP-16-43 values.
+BD-522	B3D-WP-16-43	Register the value capital program check FMT-VERBS-1 row with the B3D-WP-16-43 values.
+BD-520	B3D-WP-16-44	Bisection ceiling search; r̃ interval reported below 10 matched deals or on a partial match; deal outcomes as a CAS list; acquisitions refused under OPEN-VAL-3's default.
+BD-522	B3D-WP-16-45	20 bounded enumeration cases including ties.
+BD-523	B3D-WP-16-45	Per-resample time is a Performance measurement row (TARGET in thresholds only).
+BD-524	B3D-WP-16-46	Read the OPEN-DEC-3 fixture; log docs/adr/BET-ACCT-1.md (falsified iff identical orderings; BlockedByData if OPEN-DEC-3 open).
+BD-529	B3D-WP-16-46	Bind the BET-ACCT-1 log.
+BD-525	B3D-WP-16-47	Predeclare applicability '≥10 first releases'; NotApplicable below it with the report as evidence.
+BD-526	B3D-WP-16-47	Pass iff same study digest and n_req as GATE-FCST-03 and every roster slot classified at the M4 anchor; raw n, n_req, admission and alarms are measurement rows.
+BD-527	B3D-WP-16-48	Unarmed KILL-VAL-1, KILL-FIELD-1, KILL-AUTH-MANDATE assessments (B3D-WP-04-86 form) and a P-8 bundle manifest; cite BD-508's KILL-FA-BRIDGE and BD-437's KILL-FCST-1.
+BD-508	B3D-WP-16-48	Compute KILL-FA-BRIDGE in every GATE-FA-01 record (fired = ConfirmedHarmful; Fail/529 at ff-fa-00:none).
+BD-521	B3D-WP-16-49	DispositionStage and DispositionEvent in FMT-CAPPROG-1 candidate bodies; out-of-order stage refuses 191.
+BD-519	B3D-WP-16-50	191 field list and 123 for a foreign DrawId.
+BD-522	B3D-WP-16-50	"Program/result digests derive_key ""FMT-CAPPROG-1/program"" and ""/result""."
+BD-523	B3D-WP-16-50	"Program/result digests derive_key ""FMT-CAPPROG-1/program"" and ""/result""."
+BD-519	B3D-WP-16-51	Write the layers.toml edge capital to value; modules candidate, program, acquisition, disposition, hbu; value never imports capital (524).
+BD-520	B3D-WP-16-51	Import value types through the capital-to-value edge.
+BD-521	B3D-WP-16-51	Import value types through the capital-to-value edge.
+BD-522	B3D-WP-16-51	Import value types through the capital-to-value edge.
+BD-522	B3D-WP-16-52	Evaluation rules (1)-(5) as the lane proposed; leverage measure waits for the owner (recommended LTV).
+BD-523	B3D-WP-16-52	Enumeration oracle uses the same rules (1)-(5).

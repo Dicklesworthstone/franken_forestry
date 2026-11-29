@@ -1,0 +1,3 @@
+id	field	old	new	reason
+BD-180	done_when	FMT-REGIME-1 golden round trip.	FMT-REGIME-1 golden round trip, with Plant { species, tpa, stock }, one action per species (B3D-WP-05b-24).	B3D B3D-WP-05b-24
+BD-013	done_when	A capability path or fsqlite path outside its named modules also refuses 516.	A capability path outside its named modules, or an fsqlite, nix or Ed25519 crate path outside its FMT-STACK-1 row's `confined_to` (FF-SQL-00, FF-NIX-00, FF-ED25519-00), also refuses 516.	B3D B3D-WP-00-46

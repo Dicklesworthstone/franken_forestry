@@ -1,0 +1,122 @@
+req_id	part	old	new
+B3D-WP-04-91	P3A.md	pub enum TerrainRead { Class(TerrainClass), Indeterminate } // read time: |p90 − bound| ≤ slope_err_permille (FS-03)	"pub enum TerrainRead { Class(TerrainClass), Indeterminate } // read time: |p90 − bound| ≤ slope_err_permille (FS-03)
+pub struct Knownness { pub terrain: Known<()>, pub openings: Known<()>, pub topology: Known<()>, // `knownness` row
+    pub openings_known_from: ForestTime } // a unit absent from the table is Unknown(NoEvidence) in all three
+pub struct AreaGis { pub area: ExactQty, pub bound: ExactQty, pub class: EvidenceClass } // m², scale 4 (INV-LB-2)
+pub enum RouteRead { Claim(RouteClaim), Gap(RouteGap) } // a Gap is a known unavailable route, not Unknown
+pub struct RouteGap { pub unit: UnitId, pub node: MarketNodeId, pub season: SeasonMask, pub reason: RouteGapReason }
+pub enum RouteGapReason { Closed, Unattached, NoPath, MixedBasis } // RouteGap: a `route_gaps` row (no RouteClaim)
+pub struct EcoCrosswalkRow { // registries/ecounit_crosswalk.toml [[row]] row (OPEN-LB-6, BD-126); a bad row is 218
+    pub symbol: EcoUnitCode, pub fvs_sn: FvsSnEcoUnit, pub source: String, // sn/dgf.f line range at 5315d09e
+    pub admitted: bool, pub evidence: String } // reviewer and date; rows are committed with admitted = false
+pub struct EcoCrosswalk { rows: Vec<EcoCrosswalkRow> } // parse(bytes): the caller passes the bytes (K0 reads no
+    // files); fvs_sn(&EcoUnitCode) -> Known<FvsSnEcoUnit>, Unknown(NoCrosswalkRow) for a missing or unadmitted row
+pub struct UnknownTally { pub terrain: u32, pub openings: u32, pub topology: u32 } // units with the layer Unknown
+pub struct LandbaseSummary { pub landbase_id: LandbaseId, pub producer: Producer, pub evidence_class: EvidenceClass,
+    pub vintages: Vec<(SourceRef, Vintage)>, pub unknown: UnknownTally, pub supersedes: Option<LandbaseId>,
+    pub superseded_by: Option<LandbaseId>, pub rows: Vec<LandbaseRow> } // §13.7 envelope; rows only from inspect
+pub struct LandbaseRow { /* typed values only: ids, Known tags, ExactQty with its unit; fields not yet pinned */ }"
+B3D-WP-04-91	P3A.md	    fn route(&self, from: UnitId, to: MarketNodeId, month: u8) -> Known<RouteRead>; } // RouteRead { Claim, Gap }	    fn route(&self, from: UnitId, to: MarketNodeId, month: u8) -> Known<RouteRead>; }
+B3D-WP-04-91	P2.md	    // numbers; LandbaseSummary (§13.7) holds ids, producer, class, vintages, unit tallies and typed rows only	    // numbers; LandbaseSummary (§13.4) holds ids, producer, class, vintages, unit tallies and typed rows only
+B3D-WP-04-94	P3A.md	"  transformation → FFOREST-REF-157 (FS-03).
+- **Planar geometry.**"	"  transformation → FFOREST-REF-157 (FS-03).
+
+```toml
+# registries/crs.toml (FMT-CRS-1, BD-136), §30.6 TOML (B3D-WP-04-62): rows copied from the pinned EPSG dataset, read
+# only by the ingest closure. An unknown key or semantic error refuses 218 at load, naming file, row and key; a
+# code with no row refuses 132. Optional keys, and keys whose value spelling is open, are shown commented out.
+epsg_version = ""…""            # string: the EPSG Geodetic Parameter Dataset release, mirrored as a §33 source row
+epsg_sha256 = ""…""             # string: 64 lowercase hex
+[[crs]]
+code = ""EPSG:5070""            # string
+kind = ""projected""            # geographic2d | projected | vertical
+name = ""…""                    # as published
+# datum = <EPSG code>
+# prime_meridian = <EPSG code>
+ellipsoid_a = ""…""             # decimal string, as published
+ellipsoid_inv_f = ""…""         # decimal string, as published
+# method = <EPSG method code> # 9807 TM, 9822 Albers, 9802 LCC 2SP; absent on geographic and vertical rows
+axis_order = ""east,north""     # ""lat,lon"" | ""east,north"" | ""up""
+area_of_use = [""…"", ""…"", ""…"", ""…""]  # [south, west, north, east], decimal-degree strings
+# units = <unit>              # vertical rows: 'm' at M1 (B3D-WP-04-65)
+# epoch = ""…""                 # vertical rows only, where the dataset row declares one
+[[crs.param]]
+# code = <EPSG parameter code>
+name = ""…""
+value = ""…""                   # decimal string; compared as an exact rational in degrees or metres
+# uom = <EPSG unit code>
+[[operation]]
+code = ""EPSG:1188""
+# source = <CRS code>
+# target = <CRS code>
+# method = <EPSG method code>
+accuracy_m = ""…""              # decimal string; metadata only
+# reversible = <…>
+[[operation.param]]           # one row per operation parameter; keys not yet pinned
+```
+
+- **Planar geometry.**"
+B3D-WP-04-95	P3A.md	"- **`fforest landbase diff`** (M1). `<a> <b>` → changed units, areas, rows and claims superseded.
+
+- **What the agent sees.**"	"- **`fforest landbase diff`** (M1). `<a> <b>` → changed units, areas, rows and claims superseded.
+
+```toml
+# FMT-LBSRC-1 compile sources file (BD-130; `--sources`), §30.6 TOML with no inline tables (B3D-WP-04-15). Syntax
+# outside the subset refuses 527; a [[source]] that is not a member of `corpus` with the same sha256 and vintage,
+# 258; any other error, 218. Example values are those §13.4, §16.4 and B3D-WP-04-71 state; values with no stated
+# example are shown commented out, with their type.
+version = 1
+# corpus = ""<hex>""                 # FMT-CAS-1 root of the promoted FMT-CORPUS-1 manifest (B3D-WP-03-47)
+# synthetic = <bool>
+# horizon_start = ""<ForestTime text>""
+# sim_assumed_fvs_sn_eco_unit = ""<FVS-SN key>""  # only when synthetic = true, else 218 (B3D-WP-04-33)
+[grid]                             # copied into the manifest
+crs = ""EPSG:5070""                  # a registries/crs.toml code
+cell_m = 30
+tile_cells = 1024
+grid_origin_mm = [0, 0]            # [e, n]
+# terrain_subgrid_m = <u16>        # optional: 10 where a sparse terrain tile exists
+[grid.vertical_ref]                # B3D-WP-04-65
+datum = ""NAVD88""                   # NAVD88 | CGVD2013
+units = ""m""
+# epoch = ""<string>""               # required exactly when the datum's crs.toml row declares one
+[tolerances]
+# segmentation_mm = <u32>
+# snapping_mm = <u32>
+# projection_ppm = <u32>
+[metric]                           # declared bounds on the computed metric spec (B3D-WP-04-69)
+# max_scale_anisotropy_ppm = <u32>
+# max_tile_convergence_var_ddeg = <u16>
+# slope_err_permille = <u16>
+[[source]]                         # the manifest inputs, in file order; CRS from FMT-DIALECT-1, resampling by role
+# source_id = ""<string>""           # a registries/sources.toml row
+# sha256 = ""<hex>""
+# tier = <licence tier>
+# vintage_year = <u16>
+# vintage_edition = ""<string>""
+role = ""dem""                       # stand | parcel | smz | soil | road | hydro | opening_owner | dem | eco |
+                                   # opening_harvest_notice | opening_lcms | opening_landfire
+off_property = false
+drop_zm = false                    # default false; true drops Z/M ordinates and counts them, else 158
+# vertical_rmse_mm = <mm>          # dem sources: published vertical RMSE (B3D-WP-04-69)
+vertical_ref.datum = ""NAVD88""      # dem sources: each equal to [grid.vertical_ref], else 157; epoch likewise
+vertical_ref.units = ""m""
+[[road_class]]                     # B3D-WP-04-71
+# source_id = ""<string>""
+field = ""MTFCC""
+value = ""S1100""
+class = ""Paved""                    # road class variant name
+season = 4095                      # u16 season mask, decimal
+[[edition]]                        # topology edition (B3D-WP-04-39): here the §16.4 wedge edition
+id = ""wedge-txla-assumed-v1""
+gap_mm = 91440
+corner_contact = true
+counted = [""VerifiedClearcut"", ""VerifiedSalvage""]  # opening kind tags; absent: every kind counts
+fragmented_bound = 50
+# min_positional_accuracy_mm = <u32>  # optional (B3D-WP-04-69)
+[[market_node]]                    # copied from FMT-MILLU-1 mill node rows (B3D-WP-04-37)
+# id = ""<string>""
+# haul_cell = [<tile_y i32>, <tile_x i32>, <row u16>, <col u16>]
+```
+
+- **What the agent sees.**"

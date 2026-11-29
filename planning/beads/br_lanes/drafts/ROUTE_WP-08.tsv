@@ -1,0 +1,269 @@
+bead	req_id	change
+BD-273	B3D-WP-08-01	builds AuctionStatus, StatusSet, PriceNorm, ScoringRule, Span, SlotWeights and RaceEstimand in K4 fforest-verify::scores and imports LossSpan from monitors::eproc
+BD-274	B3D-WP-08-01	builds PairwiseRace (forestry), BlockPair, MonitorKind, NullBasis, NullContract, Monitor, UpdateUnit, ResolutionOrder and SlotState in fforest-verify::monitors and MonitorKey in fforest-verify::forecast; UpdateDesign comes from BD-277
+BD-650	B3D-WP-08-01	builds DriftMonitor and RankAudit in fforest-verify::monitors
+BD-277	B3D-WP-08-01	builds RegistrationRule, ForecastRecord and UpdateDesign in fforest-verify::forecast; forecast_registry (S1) holds only commit paths, guards and reads
+BD-281	B3D-WP-08-01	builds ResolutionKind and Resolution in fforest-verify::forecast
+BD-285	B3D-WP-08-01	builds SettlementReceipt in fforest-verify::forecast
+BD-283	B3D-WP-08-01	builds CalibrationCertificate and CalibrationMetric in fforest-verify::forecast
+BD-276	B3D-WP-08-01	builds ProbeRef, Correction, InvestigationCase, InvestigationState and CaseDisposition in fforest-verify::forecast
+BD-292	B3D-WP-08-01	builds CalChallenge and CalTarget (and the B3D-WP-08-82 plan types) in fforest-verify::forecast
+BD-289	B3D-WP-08-01	the Boot* reader types stay in S1 forecast_registry
+BD-560	B3D-WP-08-01	FiaSlot stays S0 fforest-core::data_contract; adding it updates fforest-core's CONTRACT.md api-listing
+BD-880	B3D-WP-08-01	imports into S1 forecast_registry storage; no persisted type of its own
+BD-278	B3D-WP-08-01	guards live in S1 forecast_registry
+BD-284	B3D-WP-08-01	guards live in S1 forecast_registry
+BD-286	B3D-WP-08-01	reads K4 types; no persisted type of its own
+BD-007	B3D-WP-08-02	seeds the GATE-FCST-01, GATE-FCST-02, GATE-CAL-01, GATE-CAL-02, GATE-LIVE-01 and GATE-ORACLE-01 rows (claim from the register line, owner §10.9 or §35.2, threshold from the register) at commit 1
+BD-272	B3D-WP-08-02	adds run (M0, repo) before its first record; claim Discipline
+BD-291	B3D-WP-08-02	adds run (M0, ttpt+ppi+auction) before its first record; claim Discipline
+BD-296	B3D-WP-08-02	adds one run (M1, <STATECD>:<Y>) per state before the first record; claim Discipline
+BD-293	B3D-WP-08-02	adds run (M1, sim:analog-sabinepine-01); claim KnownAnswer, synthetic true
+BD-294	B3D-WP-08-02	adds run (M1, sim:analog-sabinepine-01); claim KnownAnswer, synthetic true
+BD-288	B3D-WP-08-02	GATE-LIVE-01 is Reconciliation; a synthetic record refuses 259
+BD-436	B3D-WP-08-02	registers GATE-LIVE-01's M2 run slot before its run (Reconciliation)
+BD-437	B3D-WP-08-02	registers GATE-LIVE-01's M4 run slot before its run (Reconciliation)
+BD-299	B3D-WP-08-02	checks the six rows' claims against the register lines
+BD-283	B3D-WP-08-03	registers ci step `wp08-power-kat` (`cargo test --locked -p fforest-verify --release -- power_kat`) with tests named power_kat_* [done_when/title text: PATCHES_WP-08.tsv]
+BD-287	B3D-WP-08-03	registers ci step `wp08-planted-exploits` (`cargo test --locked -p fforest-verify --release --features t-layer --test planted_exploit`); runner is tests/planted_exploit.rs [done_when/title text: PATCHES_WP-08.tsv]
+BD-299	B3D-WP-08-03	reads the two FMT-CIRECEIPT-1 step lines (exit 0) at the exit commit [done_when/title text: PATCHES_WP-08.tsv]
+BD-021	B3D-WP-08-03	runs the two registered WP-08 steps at their bead positions (B3D-WP-00-22); no other change
+BD-288	B3D-WP-08-04	commits live01/keys.json and the LiveReport P-8 golden with the 16 per-lane keys
+BD-299	B3D-WP-08-04	checks the LiveReport golden passes [done_when/title text: PATCHES_WP-08.tsv]
+BD-436	B3D-WP-08-04	emits exactly the frozen per-lane result names
+BD-437	B3D-WP-08-04	emits exactly the frozen per-lane result names
+BD-299	B3D-WP-08-05	check-close-reasons runs over the 28 listed closes [done_when/title text: PATCHES_WP-08.tsv]
+BD-274	B3D-WP-08-06	builds monitors::PairwiseRace { proc, span } over eproc::BettingEProcess::new(1/2); uses origin names null_mean, log_wealth, sum, sum_sq, aggressiveness and MondrianConformal { buckets, min_calibration }; never calls eproc::PairwiseRace or eproc::hardening::DriftMonitor
+BD-275	B3D-WP-08-06	uses the origin BettingEProcess names
+BD-650	B3D-WP-08-06	builds monitors::DriftMonitor (ADR-FCST-08); the lifted hardening::DriftMonitor stays unused
+BD-443	B3D-WP-08-06	lifts with no rename transform; the target keeps origin names [done_when/title text: PATCHES_WP-08.tsv]
+BD-443	B3D-WP-08-07	declares conformal-hardening = [] in fforest-verify's default features and keeps lib.rs:27–28; golden runs under default features
+BD-274	B3D-WP-08-07	Conformal monitor uses monitors::eproc::hardening under default features
+BD-650	B3D-WP-08-07	reads hardening under default features
+BD-270	B3D-WP-08-08	builds the §36.1 types and codecs in S0 fforest-core::assurance (title patched); T gates keeps the checks; golden decodes xtask exports unchanged; updates fforest-core CONTRACT.md api-listing [done_when/title text: PATCHES_WP-08.tsv]
+BD-271	B3D-WP-08-08	builds OracleCaptureRecord in S0 fforest-core::assurance
+BD-735	B3D-WP-08-08	builds AdversarialCase in S0 fforest-core::assurance
+BD-270	B3D-WP-08-09	checks advcase_domain and advcase_witness results on new assurance runs (240 on a Pass without them) and the study result on study-ledger gates
+BD-735	B3D-WP-08-09	supplies case keys and domain digests for advcase_* results
+BD-252	B3D-WP-08-09	its M1 assurance run writes advcase_domain and advcase_witness results
+BD-270	B3D-WP-08-10	builds the GateAddendum P-8 writer and its checks (prior, study, checked_at, approver, no new spend; 240) and the addenda export path
+BD-540	B3D-WP-08-10	imports FMT-GATEADD-1 exports as CELL-EVID Custom kind GateAddendum (number in fforest-ledger CONTRACT.md) after checking prior and context
+BD-296	B3D-WP-08-10	writes its addendum through this path
+BD-349	B3D-WP-08-10	reads addenda as qualifications of the prior record, never as a second test
+BD-270	B3D-WP-08-11	closure projection uses these definitions
+BD-330	B3D-WP-08-11	M0 freeze closure uses the same rule
+BD-349	B3D-WP-08-11	M1 exit closure uses the same rule
+BD-315	B3D-WP-08-11	G-CEIL-1 Requires scopes are dependent claims of the named gate
+BD-733	B3D-WP-08-12	names its classify input BandEvidence { interval, band, controls_usable, mechanism_valid, data_available } with Ratio bounds
+BD-270	B3D-WP-08-12	checks arms membership, outcome == classify(support) and closure binding
+BD-271	B3D-WP-08-13	CaptureError classes exit 8 with no code; Tool without tool_sha256 and Published with one are Malformed; repro values are DERIVATION constants, not fixtures
+BD-272	B3D-WP-08-13	records per-class rejection counts in results
+BD-153	B3D-WP-08-13	its FVS captures follow the Tool rule (526 on pin mismatch)
+BD-271	B3D-WP-08-14	MANIFEST.json per root, roots.json, fixture id and inputs/outputs digest contexts
+BD-272	B3D-WP-08-14	counts fixtures from roots.json
+BD-053	B3D-WP-08-14	its capture root is listed in roots.json
+BD-143	B3D-WP-08-14	its oracle/ root is listed in roots.json
+BD-145	B3D-WP-08-14	its fixtures follow MANIFEST.json
+BD-153	B3D-WP-08-14	fvs_sn/ is one root with MANIFEST.json and these contexts
+BD-038	B3D-WP-08-14	its capture is canonical JSON (B3D-WP-01b-14)
+BD-113	B3D-WP-08-14	its fixtures follow MANIFEST.json
+BD-271	B3D-WP-08-15	seeds.json format, integration-target replay through run_replicates, harness replay with 218, e2e replays BD-053's capture
+BD-735	B3D-WP-08-15	its seeded generator uses seeds.json
+BD-272	B3D-WP-08-16	scan definition, graphs, oracle and generator recognition, host tests/gate_oracle_01.rs (patch) [done_when/title text: PATCHES_WP-08.tsv]
+BD-005	B3D-WP-08-16	classifies fforest-verify integration targets as T (B3D-WP-08-94)
+BD-735	B3D-WP-08-17	captures all five; cross-checks TIED, STALE and MOISTURE; marks PROMO-RARE and INTERIOR pending
+BD-730	B3D-WP-08-17	cross-checks KA-PROMO-RARE against BD-735's frozen case
+BD-185	B3D-WP-08-17	cross-checks KA-ADV-INTERIOR against BD-735's frozen case
+BD-735	B3D-WP-08-18	case layout, contexts, vocabulary and matrix.json
+BD-270	B3D-WP-08-18	reads advcase digests for B3D-WP-08-09 results
+BD-647	B3D-WP-08-18	reads matrix.json
+BD-735	B3D-WP-08-19	search/replay split, import-lint test, reviewer independence check
+BD-647	B3D-WP-08-19	reads the reviewer field
+BD-277	B3D-WP-08-20	ForecastRecord.status_p field, codec and 239 checks
+BD-273	B3D-WP-08-20	scores Predictive::Auction { status_p, price }
+BD-289	B3D-WP-08-20	registers auction lots with status_p and a normalized-price dist
+BD-116	B3D-WP-08-20	its stdlib writer emits status_p (null off-auction) so goldens match BD-277
+BD-273	B3D-WP-08-21	the supported pairs, 10 PIT bins and LogDiagnostic scope
+BD-277	B3D-WP-08-21	refuses 239 for unsupported laws at registration
+BD-275	B3D-WP-08-21	uses 10-bin PIT
+BD-285	B3D-WP-08-21	projects only supported pairs
+BD-274	B3D-WP-08-22	BlockPair, Race and Cusum unit rules
+BD-275	B3D-WP-08-22	SequentialPit BlockPairs use the same rule
+BD-285	B3D-WP-08-22	refuses an empty UpdateUnit at freezing (218)
+BD-277	B3D-WP-08-23	StudyRecord.domain field
+BD-285	B3D-WP-08-23	projects width from the study record; 231 on breach
+BD-273	B3D-WP-08-23	range-normalized CRPS reads width
+BD-274	B3D-WP-08-23	race NullContract.order_and_scope addresses the study record
+BD-274	B3D-WP-08-24	Monitor::advance is a pure fold; no state format
+BD-285	B3D-WP-08-24	refold-and-compare on resume (219)
+BD-276	B3D-WP-08-24	rearm starts a fresh fold at epoch + 1
+BD-274	B3D-WP-08-25	AoA computation details and AoaId context
+BD-274	B3D-WP-08-26	strata and min_calibration from the FMT-NULL-1 document; 237 only for certifying same-segment drift
+BD-283	B3D-WP-08-26	certificate suspension reads the same validity rule
+BD-650	B3D-WP-08-26	exposes certifying crossings per SegmentKey and epoch
+BD-274	B3D-WP-08-27	mints QuietMonitor, DriftAlarm and Crossing evidence with these fields
+BD-283	B3D-WP-08-27	keeps ProspectiveReceipt and WithinToleranceCert
+BD-286	B3D-WP-08-27	consumes the evidence for colour
+BD-650	B3D-WP-08-28	fixture Philox stream layout and word rule
+BD-275	B3D-WP-08-28	fixture V from the seqpit-v stream
+BD-650	B3D-WP-08-29	monitor digest input and random_material blob layout
+BD-285	B3D-WP-08-29	computes the monitor digest at settlement
+BD-650	B3D-WP-08-30	400 × 64 per family, α = 1/100, ≤ 10 alarms, plus a replay golden
+BD-275	B3D-WP-08-31	DERIVATION check plus Philox port bands
+BD-277	B3D-WP-08-32	PUBLIC_TENANT constant and golden
+BD-289	B3D-WP-08-32	"bootstrap imports use Real { tenant: ""public"" }"
+BD-277	B3D-WP-08-33	window = target; 218 on mismatch
+BD-278	B3D-WP-08-33	strict cutoff uses target.lo
+BD-281	B3D-WP-08-33	resolves against target
+BD-277	B3D-WP-08-34	idempotency by ForecastId; study resolved from FMT-STUDY-1 rosters
+BD-283	B3D-WP-08-34	candidate = first per key
+BD-285	B3D-WP-08-34	scores the first per key
+BD-289	B3D-WP-08-34	imports bind to the lane's study
+BD-277	B3D-WP-08-35	exact 239 predicate
+BD-273	B3D-WP-08-35	publishes its supported set
+BD-279	B3D-WP-08-35	persistence Dirac carries a CAS basis
+BD-277	B3D-WP-08-36	v1 segment form, decoder and golden
+BD-280	B3D-WP-08-36	rejects LegacyAuthorSegment in pooling (229)
+BD-285	B3D-WP-08-36	v1 receipt decoding uses the same segment form
+BD-279	B3D-WP-08-37	baseline recognition, ids, seasonal-naive law, 224 for non-pairable
+BD-289	B3D-WP-08-37	M0 lanes register persistence or seasonal-naive baselines
+BD-278	B3D-WP-08-38	wording rule and snapshot test
+BD-285	B3D-WP-08-38	receipts carry the wording class
+BD-286	B3D-WP-08-38	renders the wording
+BD-280	B3D-WP-08-39	pooling-rule document, execution manifest and 229
+BD-065	B3D-WP-08-39	FMT-FORECASTER-1 sub-contexts /pooling-rule and /execution
+BD-283	B3D-WP-08-39	eligibility requires a verified manifest
+BD-285	B3D-WP-08-39	verifies the manifest before scoring
+BD-282	B3D-WP-08-40	walks head → records → info_set
+BD-880	B3D-WP-08-41	role check 330, unregistered source 258, non-null staged witness 218
+BD-108	B3D-WP-08-41	snapshot leaf writes mirror = Human { role: fforest-mirror }
+BD-282	B3D-WP-08-42	input-cut and outcome legs; Replay ineligible (225)
+BD-287	B3D-WP-08-42	plants the evaluation-outcome info_set exploit (225) [done_when/title text: PATCHES_WP-08.tsv]
+BD-278	B3D-WP-08-43	depends+ BD-880; owns first_publication and the 222 check [done_when/title text: PATCHES_WP-08.tsv]
+BD-281	B3D-WP-08-43	reuses first_publication
+BD-281	B3D-WP-08-44	builds the FMT-RESOLVE-1 codec and golden (title patched), Restated(k) numbering, the FinalRevisionAtHorizon selection, and 270 on each committed restatement with availability held at First [done_when/title text: PATCHES_WP-08.tsv]
+BD-285	B3D-WP-08-44	reads Resolution records through the FMT-RESOLVE-1 codec
+BD-108	B3D-WP-08-44	its resolver leaf's 270 reading is unchanged; restatements are committed
+BD-281	B3D-WP-08-45	builds and commits outcome and conditional claims; Void carries a status or NotObservable claim, never 0
+BD-277	B3D-WP-08-46	builds LanePower inside StudyRecord (B3D-WP-08-51); power Some requires a Human principal
+BD-283	B3D-WP-08-46	computes n_req from the archive; 226 with the pinned what/fix_hint and projected date
+BD-288	B3D-WP-08-46	reads power from the study record
+BD-770	B3D-WP-08-46	`forecast lanes` reports design, raw n, n_req and date from the study record
+BD-277	B3D-WP-08-47	gate_eligible stays computed; no record kind
+BD-282	B3D-WP-08-47	eligibility is a read-time join
+BD-283	B3D-WP-08-47	admission input is the study record
+BD-283	B3D-WP-08-48	Custom kind CalibrationCertificate, expires_at, CalibRecordId, CalCertScope and segment digests
+BD-286	B3D-WP-08-48	reads suspension at read time
+BD-045	B3D-WP-08-48	CalibrationEvidence.record is the CalibRecordId above
+BD-052	B3D-WP-08-48	within_tolerance matches CalCertScope digests (B3D-WP-01b-12)
+BD-283	B3D-WP-08-49	MetricStatistic semantics, metric digest, scaling and closed-ends rule
+BD-277	B3D-WP-08-49	StudyRecord.tolerances field (B3D-WP-08-51)
+BD-284	B3D-WP-08-50	hindcast predicate, 228, mints Hindcast evidence
+BD-283	B3D-WP-08-50	230 on unallocated repeated fixed-n looks
+BD-277	B3D-WP-08-50	StudyRecord.regime
+BD-277	B3D-WP-08-51	builds TestRegime, MetricStatistic, LanePower, StudyRecord, study_id() and the FMT-STUDY-1 codec and goldens (title patched); Custom kind StudyRegistration; 223 on a second body; 330 for an agent [done_when/title text: PATCHES_WP-08.tsv]
+BD-285	B3D-WP-08-51	consumes the study record, its cut rules and cluster denominators
+BD-284	B3D-WP-08-51	reads regime and the vintage-split context
+BD-296	B3D-WP-08-51	its GATE-FCST-02 study is a StudyRecord over the frozen FIA roster
+BD-274	B3D-WP-08-51	NullContract.order_and_scope addresses the study record digest
+BD-289	B3D-WP-08-51	the M0 lane studies are committed before the bootstrap import
+BD-285	B3D-WP-08-52	slot keys, monitors shape (log e), unit form, 218 on duplicate keys, v1 decoding
+BD-432	B3D-WP-08-53	writes FMT-SETTLE-2 through BD-285's writer; FMT-SETTLE-1 decode-only [done_when/title text: PATCHES_WP-08.tsv]
+BD-285	B3D-WP-08-53	the only settlement writer
+BD-285	B3D-WP-08-54	score is an S1 library function plus its verbs row with these values; no fforest-cli code
+BD-432	B3D-WP-08-54	forecast_settle (M2) calls BD-285's function
+BD-329	B3D-WP-08-54	generates help and CLI for the score row (already in its done_when)
+BD-286	B3D-WP-08-55	generic ADR-FCST-06 inputs; no §19.13 import
+BD-293	B3D-WP-08-55	recomputes gym weights from receipts; cites receipt digests
+BD-206	B3D-WP-08-55	maps §19.13 sign types onto BD-286's generic inputs
+BD-277	B3D-WP-08-55	StudyRecord.hindcast_weight
+BD-286	B3D-WP-08-56	authority_evidence signature and exact-scope match
+BD-050	B3D-WP-08-56	Validated regime and dataset from the certificate
+BD-286	B3D-WP-08-57	SkillSentence type, render_skill, the skill_wording lint and its ci step
+BD-289	B3D-WP-08-58	M0 leaves are forecast_registry::verbs functions
+BD-285	B3D-WP-08-58	score is a forecast_registry::verbs function
+BD-770	B3D-WP-08-58	M1 leaves are forecast_registry::verbs functions
+BD-276	B3D-WP-08-58	investigate functions call its automaton
+BD-301	B3D-WP-08-58	dispatches the forecast leaves to these functions
+BD-303	B3D-WP-08-58	wraps their bytes in FMT-ENV-1
+BD-276	B3D-WP-08-59	close consumes VerifiedHumanAct only; subject and act binding; witnessed batch; fail-closed 330 until a verifier exists
+BD-770	B3D-WP-08-59	close leaf returns 330 until verification exists
+BD-065	B3D-WP-08-59	candidate verifier owner (lead to route)
+BD-276	B3D-WP-08-60	FMT-INVCASE-1 codec, CaseId derivation, per-transition snapshot records and goldens (title patched) [done_when/title text: PATCHES_WP-08.tsv]
+BD-770	B3D-WP-08-60	show reads the latest record
+BD-276	B3D-WP-08-61	scan_alarms, implicit Armed, Diagnostic exclusion, 110 on illegal transitions, alias rule
+BD-286	B3D-WP-08-61	calls scan_alarms after each settlement
+BD-770	B3D-WP-08-61	leaves surface 110 with the current state
+BD-276	B3D-WP-08-62	catch_all binding, computed debit, supersession path, MemberId check, DataDefect and Correction carriage
+BD-280	B3D-WP-08-62	Corrected segment kept separate
+BD-050	B3D-WP-08-62	derive path used as is
+BD-045	B3D-WP-08-62	assess path used as is
+BD-287	B3D-WP-08-63	corpus layout, planted root, controls, integration runner
+BD-271	B3D-WP-08-63	roots.json kind oracle|planted; Missing applies to oracle roots
+BD-289	B3D-WP-08-64	forecast due computes due, expected_available and overdue
+BD-289	B3D-WP-08-65	owner-run example entry, transaction and body layout, skip rule, study binding
+BD-282	B3D-WP-08-65	reads at from the bound BootReceipt
+BD-277	B3D-WP-08-66	register fills fields from the study; 221 for a question in no open study
+BD-283	B3D-WP-08-66	powered studies
+BD-289	B3D-WP-08-66	owner commits the three M0 lane studies
+BD-770	B3D-WP-08-66	forecast lanes reads study records
+BD-290	B3D-WP-08-67	kill_fcst2 checker, last-100 rule, outcome mapping, owner act or default
+BD-115	B3D-WP-08-67	archives WA DNR pre-sale packages as FMT-SNAP-1 with classification manifests
+BD-104	B3D-WP-08-67	archives BCTS pre-sale packages as FMT-SNAP-1 with classification manifests
+BD-330	B3D-WP-08-67	reads the KILL-FCST-2 outcome
+BD-289	B3D-WP-08-68	M0 rows with these values
+BD-770	B3D-WP-08-68	M1 rows with these values
+BD-300	B3D-WP-08-68	validates the rows
+BD-770	B3D-WP-08-69	drops the generated-help goldens from its own close (moved to BD-329) [done_when/title text: PATCHES_WP-08.tsv]
+BD-329	B3D-WP-08-69	generated-help goldens for all WP-08 forecast rows [done_when/title text: PATCHES_WP-08.tsv]
+BD-291	B3D-WP-08-70	family map, both-stream rule, counting rule, cutoff
+BD-289	B3D-WP-08-70	uses the same cutoff for its week-6 registrations
+BD-291	B3D-WP-08-71	SLA scope, timing, results rows and non-blocking rule
+BD-291	B3D-WP-08-72	ANCHOR propagation; a new run after a later ANCHOR Pass
+BD-296	B3D-WP-08-73	one run per qualifying state; scope strings; no pooled measurement
+BD-296	B3D-WP-08-74	named candidate segment; 100% coverage for it; Pending without registrations
+BD-186	B3D-WP-08-74	registers the M-FIA candidate through BD-560 (as its done_when states)
+BD-296	B3D-WP-08-75	event, rate, interval and sign convention, addendum fields
+BD-296	B3D-WP-08-76	narrowed to the M1 audit and fixture-tested addendum writer; live addendum is a lead follow-on split [done_when/title text: PATCHES_WP-08.tsv]
+BD-426	B3D-WP-08-76	named as the follow-on split's dependency (lead)
+BD-296	B3D-WP-08-77	ingest computes slots with this construction; stable key across the study
+BD-560	B3D-WP-08-77	rows sorted by slot bytes
+BD-166	B3D-WP-08-77	FiaPairRow ids use the same ingest secret with their own derived keys (B3D-WP-05a-41)
+BD-560	B3D-WP-08-78	builds FiaRotationPin and FiaSlotOutcome in S0 data_contract (CONTRACT.md api-listing updated) with goldens
+BD-296	B3D-WP-08-78	commits rotation, roster and outcome snapshots; Pending without rotation evidence
+BD-880	B3D-WP-08-78	imports the three snapshot kinds like any FMT-SNAP-1
+BD-560	B3D-WP-08-79	question and record fields, receipt, 258 and 110
+BD-186	B3D-WP-08-79	registers its candidate through this API
+BD-288	B3D-WP-08-80	live_report function and gate_live_01 integration harness
+BD-436	B3D-WP-08-80	runs the harness at M2
+BD-437	B3D-WP-08-80	runs the harness at M4
+BD-288	B3D-WP-08-81	claim set and beyond-power predicate; overreach as its own measurement
+BD-292	B3D-WP-08-82	builds CalArm, CalThresholds, CalBudget, CalRunPlan and the FMT-CALPLAN-1 codec and golden (title patched); freezes the plan before BD-260 draws [done_when/title text: PATCHES_WP-08.tsv]
+BD-293	B3D-WP-08-82	reads the plan digest and thresholds
+BD-294	B3D-WP-08-82	reads the plan digest and thresholds
+BD-260	B3D-WP-08-82	draws only under a frozen plan digest
+BD-261	B3D-WP-08-82	draws only under a frozen plan digest
+BD-881	B3D-WP-08-82	shows its foil matches CalArm::SingleGlobalPosterior in the frozen plan
+BD-882	B3D-WP-08-82	applies the plan's legs
+BD-292	B3D-WP-08-83	builds the hand-off types and the /result codec
+BD-260	B3D-WP-08-83	writes the challenge CalCampaignResult
+BD-261	B3D-WP-08-83	writes the null CalCampaignResult
+BD-293	B3D-WP-08-83	recomputes from rows; 218 on disagreement
+BD-294	B3D-WP-08-83	recomputes from rows; 218 on disagreement
+BD-295	B3D-WP-08-83	replays from the retained null result
+BD-292	B3D-WP-08-84	suite FMT-NULL-1 digests in the plan
+BD-293	B3D-WP-08-84	latency rule
+BD-294	B3D-WP-08-84	suite, null roster, sharpness definition
+BD-295	B3D-WP-08-84	same suite
+BD-261	B3D-WP-08-84	emits both targets per block
+BD-293	B3D-WP-08-85	GATE-CAL-01 row values, Pending and 218 rules
+BD-294	B3D-WP-08-85	GATE-CAL-02 row values, Pending and 218 rules
+BD-295	B3D-WP-08-86	lane choice, lane-shaped replay, outcomes, Diagnostic fallback
+BD-261	B3D-WP-08-86	regenerates lane-shaped null pairs from the same seeds
+BD-349	B3D-WP-08-86	reads the KILL-CAL-1 outcome
+BD-005	B3D-WP-08-94	classifies fforest-verify tests/*.rs integration targets as T; their S1 dev-dependencies are allowed, a normal or build edge from fforest-verify to S1 returns 524 [done_when/title text: PATCHES_WP-08.tsv]
+BD-270	B3D-WP-08-94	T gates library takes S0 types and P-8 bytes; no fforest-ledger import
+BD-287	B3D-WP-08-94	runner is tests/planted_exploit.rs with fforest-ledger as a dev-dependency
+BD-271	B3D-WP-08-94	seeded replay is an integration target
+BD-272	B3D-WP-08-94	scan host is tests/gate_oracle_01.rs
+BD-288	B3D-WP-08-94	harness is tests/gate_live_01.rs

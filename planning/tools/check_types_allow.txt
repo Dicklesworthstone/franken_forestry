@@ -1,0 +1,6 @@
+# Names that are defined outside the plan. One per line: name<TAB>reason.
+SystemTime	Rust std::time
+HashMap	Rust std::collections
+UnwindSafe	Rust std::panic marker trait
+QuantitySpec	FrankenSim fs_qty type, read at the pinned rev (P5A §31.3); never imported by fforest
+ValidityDomain	FrankenSim type at the pinned rev (P5A §31.3); never imported by fforest

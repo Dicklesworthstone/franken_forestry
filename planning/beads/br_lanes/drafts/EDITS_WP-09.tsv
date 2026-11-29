@@ -1,0 +1,122 @@
+req_id	part	old	new
+B3D-WP-09-60	P2.md	"pub enum Data { Claims(Vec<Claim>), Cards(Vec<ClaimCard>), Landbase(LandbaseSummary), Empty } // INV-ENV-2: no bare
+    // numbers; LandbaseSummary (§13.4) holds ids, producer, class, vintages, unit tallies and typed rows only"	"pub enum Data { Claims(Vec<Claim>), Cards(Vec<ClaimCard>), Landbase(LandbaseSummary), Brief(Brief),
+    BriefDelta(BriefDelta), Why(ClaimWhy), Trace(ClaimTrace), Triage(TriageReport), Doctor(DoctorReport),
+    Capabilities(CapabilitiesReport), Doc(DocTopic), Worlds(Vec<WorldRow>), World(WorldBinding), Job(JobView),
+    Jobs(Vec<JobView>), Decoded(DecodedId), RefusalInfo(RefusalRow), Plan(PlanInvalidated), Empty }
+    // INV-ENV-2: no bare numbers; LandbaseSummary (§13.4) holds ids, producer, class, vintages, unit tallies and
+    // typed rows only. The P4 §29.5/§29.8 payloads carry measurands only in claims or cards; their counts, limits,
+    // exits, bytes and seconds are structural (B3D-WP-09-60)"
+B3D-WP-09-12	P2.md	"    pub owner: String /* plan section */, pub fix_cmd: Option<String> /* template */, pub docs: DocAnchor,
+"	"    pub owner: String /* plan section */, pub fix_cmd: Option<String> /* template */, pub docs: DocAnchor,
+    pub what: String /* fixed text */, pub fix_hint: String /* fixed text; <x> and {x} as in fix_cmd */,
+    pub alternatives: Vec<String> /* command templates in the fix_cmd grammar */,
+"
+B3D-WP-09-33	P2.md	"| `String` | `type ParcelId`, `type PartyId`, `type PermitId`, `type PersonId`, `type PlanLineId`, `type PlotId` |
+"	"| `String` | `type ParcelId`, `type PartyId`, `type PermitId`, `type PersonId`, `type PlanLineId`, `type PlotId` |
+| `String` | `type PortfolioId` |
+"
+B3D-WP-09-33	P2.md	"| `String` | `type RoleId`, `type RoundingSiteId`, `type ScheduleId`, `type SchemaId`, `type SectionId` |
+"	"| `String` | `type RoleId`, `type RoundingSiteId`, `type SaleId` |
+| `String` | `type ScheduleId`, `type SchemaId`, `type SectionId` |
+"
+B3D-WP-09-04	P4.md	"// M1 subset (BD-246, additive; M1 goldens): OccurrenceId, MandateId, ConformanceCert, HumanAuthorityToken,
+// SimAuthority, TypedIntent, EffectQuoteRef, PreparedEffect (FMT-EFFECT-1), ReleaseAuthority, Release,
+// EpisodeRelease, EffectState, SendOutcome, EffectStateView. BD-813 and BD-030 types are reused unchanged;
+// BD-390 (M2) consumes the subset unchanged and adds the rest.
+"	"// M1 envelope subset (BD-303, additive; M1 goldens): OccurrenceId, MandateId, EffectState, SendOutcome,
+// EffectStateView and MandateView, which the §11.4 Envelope names. M1 subset (BD-246, additive; M1 goldens):
+// ConformanceCert, HumanAuthorityToken, SimAuthority, TypedIntent, EffectQuoteRef, PreparedEffect (FMT-EFFECT-1),
+// ReleaseAuthority, Release, EpisodeRelease. BD-813, BD-030 and BD-303 types are reused unchanged;
+// BD-390 (M2) consumes both subsets unchanged and adds the rest.
+"
+B3D-WP-09-09	P4.md	"  generates the clap tree, help, robot-docs and MCP tools, held equal by a parity gate. *Why:* agent harnesses drive
+"	"  generates the command tree (a std-only parser; no clap crate in main), help, robot-docs and MCP tools, held
+  equal by a parity gate. *Why:* agent harnesses drive
+"
+B3D-WP-09-06	P4.md	"cluster = ""gym""                 # string, one of the clusters below
+"	"cluster = ""gym""                 # string, one of the clusters below, or a root row's own word (`brief`)
+"
+B3D-WP-09-26	P4.md	"worlds = [""sim""]                # [string]: sim | replay | shadow | real
+"	"worlds = [""sim""]                # [string]: sim | replay | shadow | real; empty: the row runs unbound (§28.4)
+runs_as = []                    # [string] RoleId: roles that may run it, others get 330; empty: any principal
+"
+B3D-WP-09-05	P4.md	"name = ""--confirm""              # string
+"	"name = ""--confirm""              # string: a flag, or ""<name>"" for a positional argument
+id_kind = """"                    # string, optional: §12.4 id type it takes; requires the id_discovery key <name>
+"
+B3D-WP-09-06	P4.md	"checks. Clustered leaves use `<cluster> <noun…> <action>`. For MCP, exclude admin first. Split clusters above 7 by
+sub-noun, packing small sub-nouns by name up to 7 (`forest.growth`, `forest.inventory`, `forest.regime` each get 7).
+"	"checks. Clustered leaves use `<cluster> <noun…> <action>`; a root row uses `<root> [<noun…>]` and its root as
+`cluster`. For MCP, exclude admin first. Split clusters above 7 by sub-noun, packing small sub-nouns by name up to 7
+(`forest.growth`, `forest.inventory`, `forest.regime` each get 7).
+"
+B3D-WP-09-16	P4.md	"`cluster`. For MCP, exclude admin first. Split clusters above 7 by sub-noun, packing small sub-nouns by name up to 7
+(`forest.growth`, `forest.inventory`, `forest.regime` each get 7).
+"	"`cluster`. For MCP, exclude admin first. Split clusters above 7 by sub-noun: a sub-noun with ≥ 7 leaves gets
+`<cluster>.<sub-noun>` (`forest.growth`, `forest.inventory`, `forest.regime` each get 7); smaller sub-nouns
+pack into `<cluster>`. A row's declared `mcp.cluster` must equal the bucket computed here.
+"
+B3D-WP-09-60	P4.md	"  and `recommended_action` (`sealer`/`separation` healthy iff `separated`/`proven`).
+
+### 29.6 The envelope (FMT-ENV-1)
+"	"  and `recommended_action` (`sealer`/`separation` healthy iff `separated`/`proven`).
+
+```rust
+// FMT-ENV-1 `data` payloads of §29.5–§29.8 (fforest-cli::envelope, BD-303; the verb beads fill them)
+pub enum SliceState { Computed, Timeout, Skipped }
+pub struct TriageSlice { slice: String /* ops | authority | gym | forecasts */, state: SliceState }
+pub enum HealthState { Healthy, Degraded, Unhealthy }
+pub struct ComponentHealth { component: String, state: HealthState, since: Option<ForestTime>, details: String }
+pub struct TriageReport { milestone: CeilingId, slices: Vec<TriageSlice>, health: Vec<ComponentHealth> }
+pub struct DoctorReport { components: Vec<ComponentHealth>, recommended_action: Option<CommandRef> }
+pub struct Limit { name: String, value: u64, unit: String }    // structural, e.g. budget_bytes 32768 B
+pub struct VerbEntry { name: VerbId, kind: String, latency_class: String, input_schema: SchemaId,
+    output_schema: SchemaId, args: Vec<ArgName>, id_discovery: BTreeMap<String, VerbId>, refusals: Vec<RefusalCode> }
+pub struct CapabilitiesReport { contract_version: SemVer, build: BuildDigest, global_flags: Vec<ArgName>,
+    env_vars: Vec<String>, exits: Vec<ExitCode>, limits: Vec<Limit>, verbs: Vec<VerbEntry>,
+    refusals: Vec<RefusalRow> }
+pub struct DocTopic { topic: String, lines: Vec<String> }      // generated robot-docs topic text
+pub enum BoundBy { Flag, Env, Session }
+pub struct WorldRow { view: WorldView, bindable: bool, bind_as: String /* the --world argument */ }
+pub struct WorldBinding { view: WorldView, bound_by: Option<BoundBy> }
+pub struct DecodedId { id: TypedId, prefix: IdPrefix, type_name: String, storage: String, body: String }
+```
+
+### 29.6 The envelope (FMT-ENV-1)
+"
+B3D-WP-09-68	P4.md	"""alternatives"":[{""verb"":""world mandate show"",""argv"":[""M-…""]}],""docs"":""robot-docs#mandates""},
+"	"""alternatives"":[{""verb"":""world mandate show"",""argv"":[""M-…""]}],""docs"":""robot-docs#FFOREST-REF-305""},
+"
+B3D-WP-09-78	P4.md	"  `risk eventset build`, `risk generator fit` and `carbon render` take `--wait <s>` (default 30 non-TTY) and
+  `--async`."	"  `risk eventset build`, `risk generator fit`, `carbon render` and `data corpus build` (from M1) take `--wait <s>`
+  (default 30 non-TTY) and `--async`."
+B3D-WP-09-30	P4.md	"pub struct Section { id: SectionId, items: Vec<ClaimCard> }
+"	"pub struct Section { id: SectionId, items: Vec<BriefItem> } // claims|obligations|market|decisions|next_actions
+pub enum BriefItem { Card(ClaimCard), Stale(StaleRef), Ref(CommandRef), Action(NextAction) } // numbers: cards only
+"
+B3D-WP-09-32	P4.md	"pub enum BriefItem { Card(ClaimCard), Stale(StaleRef), Ref(CommandRef), Action(NextAction) } // numbers: cards only
+"	"pub enum BriefItem { Card(ClaimCard), Stale(StaleRef), Ref(CommandRef), Action(NextAction) } // numbers: cards only
+pub struct SectionDelta { id: SectionId, added: Vec<BriefItem>, removed: Vec<Digest32> /* item digests */ }
+pub struct BriefDelta { base: Digest32, current: Digest32, sections: Vec<SectionDelta>, omitted: Vec<Omitted> }
+"
+B3D-WP-09-35	P4.md	"pub enum JobState { Pending, Done, Failed, Cancelled }
+"	"pub struct WhyStep { id: ClaimId, class: EvidenceClass, path: Vec<ClaimId> }    // root → weakest input
+pub struct ClaimWhy { root: ClaimCard, weakest: WhyStep, class_rule: String, color_rule: String, uu: Vec<UuTerm> }
+pub struct TraceNode { id: ClaimId, class: EvidenceClass, color: Option<Color>, state: Option<KnowledgeState>,
+    parents: Vec<ClaimId>, redacted: bool }      // redacted: id and class only
+pub struct ClaimTrace { root: ClaimId, nodes: Vec<TraceNode> } // deterministic depth-first order from the root
+pub enum JobState { Pending, Done, Failed, Cancelled }
+"
+B3D-WP-09-17	P4.md	"and ≥ 50 typo/alias/id/prefix/var probes yield 0 silent failures, 110 each, ≥ 90% reaching intended verb.
+"	"and ≥ 50 probes (≥ 10 each of typo, alias, id, prefix and var) yield 0 silent failures: typo, id and prefix give
+110, an alias runs the canonical verb with its stderr hint and a var warns with its nearest match; ≥ 90% reach the
+intended verb.
+"
+B3D-WP-09-23	P4.md	"GATE-PARITY-01 | Surfaces and per-principal results equal (M1, M3) | 29.12
+"	"GATE-PARITY-01 | Discipline: surfaces and per-principal results equal (M1, M3) | 29.12
+"
+B3D-WP-09-23	P4.md	"GATE-ENV-01 | Envelopes valid per §11.4; stdout and fix_cmd checks (M1) | 29.12
+"	"GATE-ENV-01 | Discipline: envelopes valid per §11.4; stdout and fix_cmd checks (M1) | 29.12
+"
+B3D-WP-09-78	P5B.md	`[--wait 30s\|--async]`	`[--wait 30\|--async]` (M1, §29.7)

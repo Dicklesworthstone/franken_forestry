@@ -1,0 +1,13 @@
+id	field	old	new	reason
+BD-242	done_when	relabel-, unit-, subdivision- and step-sensitive rows of registries/detectors.toml, FMT-DETECTOR-1, frozen before the first confirmation campaign; statistic = paired mean difference against the slate comparator with the largest discovery mean, a base ≤ 0 firing only on a strict sign change)	relabel-, unit-, subdivision- and step-sensitive rows of FMT-DETECTOR-1 registries/detectors.toml)	B3D B3D-WP-07a-76
+BD-242	done_when	refuse promotion on a sign change or a > 50% fall (at confirmation the index finalizes Inconclusive(Reason { code: <slug>, evidence: None }), spent; at the smoke run the request refuses 612 with no index; statuses and counts go in SealedDetail.detectors, never ReceiptCore);	refuse promotion on a sign change or a > 50% fall;	B3D B3D-WP-07a-76
+BD-242	done_when	FormLineageMonoculture blocks (as an invariance firing)	FormLineageMonoculture blocks	B3D B3D-WP-07a-76
+BD-233	title	same-date order, keyed draws, checkpoint	same-date order, keyed draws, env trace and checkpoint (FMT-GYMTRACE-1)	B3D B3D-WP-07a-77
+BD-220	depends+		BD-330	B3D B3D-WP-07a-78
+BD-246	title	(fforest-core::authz M1 subset)	(fforest-core::authz M1 subset, FMT-EFFECT-1)	B3D B3D-WP-07a-79
+BD-390	title	; FMT-EFFECT-1 from BD-246)	)	B3D B3D-WP-07a-79
+BD-732	title	§27.12 freeze independent known answers before implementation	§27.12 freeze independent known answers before implementation (FMT-KA-1 `registries/known_answers.toml`)	B3D B3D-WP-07a-80
+BD-242	title	§27.11 detectors and validity-box tripwire	§27.11 detectors (FMT-DETECTOR-1 `registries/detectors.toml`) and validity-box tripwire	B3D B3D-WP-07a-81
+BD-244	title	§27.13 planted PX-01…21, NC-1/NC-2 and FOIL-1…11	§27.13 planted PX-01…21, NC-1/NC-2 and FOIL-1…11 (FMT-PLANTED-1 `registries/planted.toml`)	B3D B3D-WP-07a-82
+BD-220	done_when	FFOREST-REF-192…195. Register `fforest decision card build|list` and `fforest decision inspect` in registries/verbs.toml (M2); inspect logs stability, regret & ValueBridge.	FFOREST-REF-192…195. BD-221 registers the M2 §26.11 card and inspect verbs.	B3D B3D-WP-07a-83
+BD-221	done_when	Register `fforest decision voi` in registries/verbs.toml (M2).	Register `fforest decision card build|list`, `fforest decision inspect` (logs stability, regret and ValueBridge) and `fforest decision voi` in registries/verbs.toml (M2).	B3D B3D-WP-07a-83

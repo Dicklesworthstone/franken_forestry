@@ -1,0 +1,103 @@
+req_id	part	old	new
+B3D-WP-07a-77	P4.md	"pub enum CmpOp { Lt, Le, Eq, Ne, Ge, Gt }
+"	"pub enum CmpOp { Lt, Le, Eq, Ne, Ge, Gt }
+pub struct ChannelId(pub String);           // F-7 logical channel id (fforest-gym::wire; B3D-WP-07a-16)
+pub enum AccessClass { Actor, CriticOnly, EvaluationOnly } // F-8 class, on the wrapper (B3D-WP-07a-16)
+pub struct Channel { id: ChannelId, claim: ClaimRef, access: AccessClass } // the Claim carries unit and stamp
+pub enum TierActionKind { Stand, Sell, Reserve, Measure, Abstain } // §27.5 TierAction's discriminant
+"
+B3D-WP-07a-77	P4.md	"- **F-14/F-15**: keyed draws (ADR-GYM-13); checkpoints store controller state, pending reservations and open
+  obligations; restore is discovery-only (FFOREST-REF-622). The env trace (FMT-GYMTRACE-1) chains §12 `TraceEntry`
+  bytes as `root_i = derive_key(""FMT-GYMTRACE-1"")` over root_{i−1} ‖ entry, root_0 over the WorldSpec and policy
+  digests; a `Checkpoint` (`FMT-GYMTRACE-1/checkpoint`) also holds version, epoch, world state and trace root. An
+  env that arena builds for evaluation refuses both checkpoint and restore with 622; runtime tile-boundary
+  checkpoints record only completed replicate ids (§30.8).
+"	"- **F-14/F-15**: keyed draws (ADR-GYM-13); checkpoints store controller state, pending reservations and open
+  obligations; restore is discovery-only (FFOREST-REF-622). The env trace (FMT-GYMTRACE-1, below) chains the §12
+  bytes of each `TraceEntry` as `root_i = derive_key(""FMT-GYMTRACE-1"")` over root_{i−1} ‖ entry, root_0 over
+  the WorldSpec and policy digests; a `Checkpoint` (`FMT-GYMTRACE-1/checkpoint`) also holds version, epoch,
+  world state and trace root. An env that arena builds for evaluation refuses both checkpoint and restore with
+  622; runtime tile-boundary checkpoints record only completed replicate ids (§30.8).
+
+```rust
+// fforest-gym::env: FMT-GYMTRACE-1 v1. Each TraceEntry is §12 bytes with a u16 version. BD-231 builds TierAction
+// and ActionLogged (B3D-WP-07a-15); BD-233 builds TraceEntry, GymObligation and the chain (B3D-WP-07a-19, -21).
+pub enum TraceEntry {                       // FMT-GYMTRACE-1 entry, chained as root_i above
+    Epoch { epoch: DecisionEpoch }, Delivered { channel: ChannelId, claim: ClaimRef }, Action(ActionLogged),
+    Draw { key: Digest32, value: Digest32 }, // digests, never values
+    Leak { reader: Principal, channel: ChannelId, class: AccessClass, at: ForestTime }, // with a 601 or 608
+    Obligation { id: ObligationId, state: GymObligationState, obligor: OwnershipId },
+    Settled { at: ForestTime, cash: Money }, End(EndKind) }
+pub struct ActionLogged { epoch: DecisionEpoch, proposed: TierAction, checks: Vec<(CheckKind, bool)>,
+    applied: Option<TierAction>, refusal: Option<RefusalCode> } // F-5: proposed, checked, applied or refused
+pub enum CheckKind { Units, GreenUp, Smz, Aac, Capacity, Cash, Authority } // F-5 check order
+pub enum TierAction {                       // TierActionKind (§27.4) is its discriminant
+    Stand { stand: StandId, action: Action /* §15.4 */ }, Sell { stands: Vec<StandId>, contract: ContractForm },
+    Reserve { node: MarketNodeId, product: ProductClass, volume: ExactQty },
+    Measure { measurement: MeasurementId, stands: Vec<StandId> },
+    Abstain { code: RefusalCode, separating: Option<MeasurementId> } }
+// GymObligation.id = derive_key(""FMT-GYMTRACE-1/obligation"") over the §12 bytes of (unit, requirement, origin
+// EventId, due), fixed at creation; ObligationRef carries it. Gym-local through M2; a Sell changes only obligor.
+pub struct GymObligation { id: ObligationId, obligor: OwnershipId, unit: UnitId, requirement: RequirementId,
+    due: ForestTime, state: GymObligationState }
+pub enum GymObligationState { Open, Satisfied, Breached }
+```
+"
+B3D-WP-07a-80	P4.md	"consumers' authors (§35.2). A byte or digest mismatch refuses 218.
+"	"consumers' authors (§35.2). A byte or digest mismatch refuses 218.
+
+```toml
+# registries/known_answers.toml (FMT-KA-1, BD-732), §30.6 TOML (B3D-WP-07a-03): one [[fixture]] per (id,
+# revision); rows are append-only and a fix appends a revision. A key whose value spelling is open is commented out.
+[[fixture]]
+id = ""ka-1a""                         # slug, e.g. ka-1a, ka-12, ka-base-skew, px14-rare
+revision = 1                         # u32 from 1
+kind = ""ka""                          # ka | baseline-skew | px14-null | ka-input
+# scope = <…>                        # spelling open (B3D-WP-07a-85)
+source = ""…""                         # plan section and repro locator
+derivation = ""…""                     # repo path of the independent derivation
+scorer = ""…""                         # scorer-contract digest, hex
+owner = ""…""                          # Principal string
+reviewer = ""…""                       # Principal string; revision ≥ 2: no author of a consumer commit
+fixture = ""…""                        # repo-relative path of the raw bytes
+sha256 = ""…""                         # SHA-256 of the raw bytes, lowercase hex
+consumers = [""fforest-gym/src/env/""]  # repo path prefixes
+# supersedes = ""<id>@<revision>""     # required when revision ≥ 2
+```
+"
+B3D-WP-07a-82	P4.md	"DERIVATIONs. The set extends B3's seven-exploit core with the P03 classes (AUD03b
+C101).
+"	"DERIVATIONs. The set extends B3's seven-exploit core with the P03 classes (AUD03b
+C101).
+
+```toml
+# registries/planted.toml (FMT-PLANTED-1, BD-244), §30.6 TOML (B3D-WP-07a-48): one [[planted]] per (id, revision),
+# frozen before its first run; a fix appends a revision. A key whose value spelling is open is commented out.
+[[planted]]
+id = ""…""                  # the row's §27.13 id: PX-nn, NC-n or FOIL-n
+# revision = <…>          # a fix appends the next (B3D-WP-07a-86)
+kind = ""…""                # px | nc | foil
+milestone = ""…""           # M1 … M4; FOIL-7's row is M3
+class = ""…""               # statistical | mechanism
+input_sha256 = ""…""        # SHA-256 of the row's hashed inputs (B3D-WP-07a-86)
+defeat = ""…""              # the named defeat
+# expected = <…>          # the expected outcome (B3D-WP-07a-86)
+# tolerance = <…>         # 0 for a deterministic scorer, else times the paired SE over the seeds (B3D-WP-07a-86)
+# seeds = [<…>]           # foil rows: the 20 pre-recorded seeds (B3D-WP-07a-86)
+```
+"
+B3D-WP-07a-84	P4.md	"```rust
+pub enum RiskPreference { MinimaxVsStatusQuo, WeightedFamily { weights: WeightsDigest, grant: Digest32 } }
+```
+"	"`RiskPreference` is the S0 `fforest-core::data_contract` enum of §20.8 (BD-700; B3D-WP-07a-84),
+`MinimaxVsStatusQuo` or `WeightedFamily { weights: WeightsDigest, grant: Digest32 }`; `TaskContract` (§27.4)
+and `DecisionCard` (§26.8) embed it.
+"
+B3D-WP-07a-84	P3B.md	"// S0 fforest-core::data_contract (BD-700): objective and risk wire DTOs, to CvarLimit.
+"	"// S0 fforest-core::data_contract (BD-700): objective and risk wire DTOs, to RiskPreference.
+"
+B3D-WP-07a-84	P3B.md	"pub type CvarLimit = RiskBudget; // compatibility alias; mismatched ObjectiveUnit refuses 105/117
+"	"pub type CvarLimit = RiskBudget; // compatibility alias; mismatched ObjectiveUnit refuses 105/117
+// The owner's risk preference (§1.4, ADR-GYM-07; §27.9): TaskContract and DecisionCard embed it.
+pub enum RiskPreference { MinimaxVsStatusQuo, WeightedFamily { weights: WeightsDigest, grant: Digest32 } }
+"

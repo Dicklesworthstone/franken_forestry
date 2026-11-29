@@ -1,0 +1,3 @@
+id	field	old	new	reason
+BD-030	done_when	It also builds §12.4 FootprintRef and FootprintGranularity in fforest-core::ids, with P-8 round-trip goldens and no CLI prefix.	It also builds §12.4 FootprintRef and FootprintGranularity in fforest-core::ids, with no CLI prefix (their P-8 round-trip goldens are BD-058's).	B3D B3D-WP-01a-62
+BD-058	done_when	Drive FMT-GATEREC-1, FMT-SURF-1, FMT-MILLU-1, FMT-FAINTENT-1 and FMT-SETTLE-1 with no sibling imports.	Drive FMT-GATEREC-1, FMT-SURF-1, FMT-MILLU-1, FMT-FAINTENT-1 and FMT-SETTLE-1 with no sibling imports. Round-trip P-8 goldens of BD-030's §12.4 FootprintRef, one per FootprintGranularity variant.	B3D B3D-WP-01a-62

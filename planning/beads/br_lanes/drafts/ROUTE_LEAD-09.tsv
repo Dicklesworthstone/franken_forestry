@@ -1,0 +1,11 @@
+bead	req_id	change
+BD-080	B3D-LEAD-09	peer helper is `pub mod fforest-gym::peer` over nix (no unsafe in forestry code), not bin-private; sealer bin calls it
+BD-083	B3D-LEAD-09	client P3 calls fforest-gym::peer::peer_uid (library module), over nix
+BD-081	B3D-LEAD-09	at start refuse 330 and do not start unless sealer_uid == own_uid(); test it
+BD-082	B3D-LEAD-09	confirmed: campaign open|close args, 330 wrong uid; campaign record = sealer-private CELL-GYM record
+BD-086	B3D-LEAD-09	check-seal under the wrong account refuses 330, unscored; predicate-id names confirmed
+BD-652	B3D-LEAD-09	fixture cipher and wrong-key restore behaviour confirmed
+BD-007	B3D-LEAD-09	re-ruling of 02b-11: seed at commit 1 only gate rows whose claim, owner and threshold the plan states; others are registered by their run bead before first run; no argv on GateDef
+BD-078	B3D-LEAD-09	register this gate's FMT-GATE-1 row via xtask gate record before the first run if BD-007 did not seed it; argv only in the gate record
+BD-079	B3D-LEAD-09	register this gate's FMT-GATE-1 row via xtask gate record before the first run if BD-007 did not seed it; argv only in the gate record
+BD-088	B3D-LEAD-09	register this gate's FMT-GATE-1 row via xtask gate record before the first run if BD-007 did not seed it; argv only in the gate record

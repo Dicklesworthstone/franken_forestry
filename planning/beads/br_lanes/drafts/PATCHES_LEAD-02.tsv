@@ -1,0 +1,7 @@
+id	field	old	new	reason
+BD-076	done_when	 The ingest closure's fsqlite::blocking query is BD-091's (WP-03).	 The ingest closure's fsqlite::blocking query belongs to the isolated ingest workspace (WP-03).	B3D B3D-LEAD-02: no forward bead cite
+BD-091	done_when	 (INV-CX-4, moved from BD-076).	 (INV-CX-4).	B3D B3D-LEAD-02: no back-pointer bead cite
+BD-651	done_when	 whose digest GATE-LEDGER-01's measurements bind.	.	B3D B3D-LEAD-02: the gate side binds it (BD-078)
+BD-078	done_when	Record KILL-LEDGER-1 disposition.	Record KILL-LEDGER-1 disposition. The measurements bind the digest of BD-651's storage-model record.	B3D B3D-LEAD-02: moved from BD-651
+BD-865	done_when	1 refusal with P-8 FMT-ENV-1 bytes	1 refusal with the P-8 JSON of the S0 `Refusal` (BD-040)	B3D B3D-LEAD-02: FMT-ENV-1 is BD-303's (WP-09, M1); the M0 socket carries the S0 Refusal
+BD-840	title	§12.6 offline `fforest ledger bundle verify <bundle>`	§12.6 FMT-BUNDLE-1 offline `fforest ledger bundle verify <bundle>`	B3D B3D-LEAD-02: format owner

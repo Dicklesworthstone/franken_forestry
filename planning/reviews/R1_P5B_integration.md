@@ -1,0 +1,92 @@
+# Round 1 Integration Report — `P5B.md` (§33, Appendix E, Appendix F)
+
+- **Integrator:** `agy_1` (Gemini)
+- **Inputs integrated:** `planning/reviews/R1_cc_P5A_P5B.md` (rulings in `planning/reviews/R1_rulings.md` table *"Claude review of P5A and P5B"*: `CC-04, 05, 08, 09, 10, 11, 14, 15, 18, 19, 20`) and `planning/plan_parts/INTEGRATION_NOTES.md` items `1, 2, 14, 25, 27` (backed by audited `MOR_CLAIMS.jsonl` claims `C009, C010, C052–C066, C091, C094, C097–C100`).
+- **Size discipline:** `809 → 866` lines (`+57` lines, `+7.0%`, within the `+10%` ceiling).
+- **Register check:** `python3 -I planning/tools/gen_registers.py planning/plan_parts --out /dev/null` → `parts=19 ids=1155 unique=1155, problems=0` (zero P5B errors; all retired refusal lines preserved with valid exit codes).
+- **Body cleanliness:** Plan holds the corrected design only; no review-history commentary or `CC-nn` references remain in `P5B.md`.
+
+---
+
+## 1. Agree wholeheartedly (applied as ruled)
+
+| Item | Summary of change applied | Rationale & verification |
+|---|---|---|
+| **`CC-05`** | Added `INV-DATA-9` (`fforest-mirror` non-agent writer role; agents read-only on `mirror/` and `exchange/`). Restated `INV-DATA-7` honestly as selection-sealed holdouts (public values are integrity-pinned, not secret) and opened `OPEN-DATA-9` (network-egress confinement for confirmation sessions; default: no egress). Marked `data mirror` and `resolver snapshot` as `admin`, `fforest-mirror`, `mcp.excluded` in `§33.7` and barred agents from invoking them (`P4 FFOREST-REF-304`). | Directly resolves the `P2 §10.6` / `INV-P4` loophole where an agent able to run `resolver snapshot` could write the outcomes it is scored against, and eliminates `INV-DATA-7`'s overclaim that public FIADB values are secret. |
+| **`CC-09` + Item 1** | Rewrote `ADR-DATA-08`, `GATE-DATA-03`, `E.1 #4`, `E.6`, `F.1`, and `§33.8` Paywall Proxy Ledger so `M-FVS-SN` (Rust lift) is the primary truth member, `FVS` is an offline Linux subprocess Oracle (`T1` US public domain, `license.txt:3–7`, third-party carve-out `:14–20`, tag `2027.1.1` / `5315d09e`, `C009`), and `FVS-SN-Surrogate@digest` is strictly the `KILL-GROW-LIFT` fallback. Closed `OPEN-DATA-2` as `FACT` (routing build receipt + `volume/NVEL` / third-party audit to `P3A OPEN-GROW-13`). Verified `HiGHS` MIT and dropped `[U]`. Fixed `GATE-DATA-03` milestone notation (`M0 M2 / M1` → Landbase month 2 inside M0, full `MVC-0` M1 month 6). | Eliminates direct conflict with R-02 and `MOR_CLAIMS.jsonl C009/C010`. |
+| **`CC-10` + Item 14** | Replaced stale `"internal use only"` rider default in `F.1` and `F.4` with D-14 / R-08 default (ship under suite licence with `asupersync/LICENSE:12–62` unmodified; owner-signed `registries/distribution_targets.toml` allowlist starting empty; never blocks M0 exit; `G-RIDER` / `FFOREST-REF-269`). Updated `F.1` `asupersync` + `franken-{kernel,evidence,decision}` (removed nonexistent `fforest-decide`, noted Pattern posture and transitive presence via `asupersync =0.7.0` with `≈ 40` transitive crates per `C091`), `frankenscipy` (`C094`), `frankensim` (cites `P5A FF-SIM-00` instead of stale `3da30373cc`), `frankentui` (optional read-only console per `P4 §29.9`, not in M0–M1 lock), and `OPEN-B7-1/6` → `OPEN-AUTH-1/6`. | Brings Appendix F into full agreement with `P5A §30.7`, `P4 §29.5/§29.9`, `D-14`, `C091`, and `C094`. |
+| **`CC-11`** | Renamed `ForecastStreamSpec` → `ResolverSourceSpec` in `§33.4` and `§33.7`, dropping `gate_eligible_24m`, `registration_rule`, and `baseline_id` (all owned by `P2 §10` `INV-FCST-4/7`) and adding `cadence` and `prior_rho`. Updated `fforest resolver list` (removed `--gate-eligible-only`, pointed power/eligibility to `P2 fforest forecast lanes`). Recast `GATE-DATA-04` as the supply-side resolution gate (claim thresholds are `P2`'s under anytime-valid `n_req`, `G-FCST-3/5`). Replaced §33.9's duplicated derivation bullets with a tight pointer to Appendix D + `P2 §10`. | Eliminates hand-set eligibility (`INV-FCST-7` breach) and fixed-n vs anytime-valid regime mixing (`G-FCST-5` / `P2 230`), while reclaiming 6 lines toward the size budget. |
+| **`CC-15`** | Added the 5 binding tier rules to `E.1` (`one source_id → one LicenseTier`; `B ⇒ T4Banned`; `U` or unverified terms ⇒ `T3` fail-closed; federal `T1` requires terms check; derived artifacts carry full `LicenceSet` union). Moved `PRISM` to `T3` pending raw-redistribution terms (`E.3`, `F.2`), `SILVIS WUI` and `gridMET` to `T3`, `SK SFVI` to `T4Banned` (matching `F.2`), `Cell2Fire/W.I.S.E./FireSTARR` to `T3` subprocess until verified, split multi-publisher guidance on `WA DNR`/statewide parcels, and updated `Daymet V4 R1` to `1980–2025` CONUS (`1950–2025` incl. PR `[U]`, `W-12`). | Makes `G-DATA-LIC` genuinely fail-closed and fixes the `LicenceSet` join gap when combining multiple `T2` notices (`CC BY 4.0` + `OGL-BC`). |
+| **`CC-18`** | Added `Kind / Runs as` column to `§33.7` verb table (`read`, `prepare`, `admin`), fixed envelope reference (`P4 §29.6 FMT-ENV-1` + `P2 §11` instead of `PLAN_SPINE §S10`), and explicitly enumerated P5B's sibling registries (`registries/sources.toml`, `registries/dialects.toml`, `registries/resolvers.toml`, `registries/m0_week1_mirror.toml`) for `P4 §29.4`. | Gives `GATE-SCOPE-01` and `verbs.toml` generation exact metadata for every data-lane verb and registry. |
+| **`CC-19`** | Replaced `KILL-DATA-01`'s Western WA second-order fallback (which contradicted `ADJ X4 #9` and `P7 §40.2`) with pooled Gulf South planted loblolly (`TX, LA, MS, AL` FIADB, already mirrored in M0 Week 1), keeping `TTPT` as price anchor and tagging claims `Transferred` (any region-class change goes to lead). Updated `OPEN-DATA-1` and `PART-REGISTERS`. | Preserves the Southern price anchor and aligns with `ADJ X4 #9` and `GATE-GROW-HOLDOUT-01`. |
+| **`CC-20`** | Corrected `fforest-core::data_contract` layer home from `K-layer fforest-core and fforest-ledger` to S0 `fforest-core::data_contract` (`P5A INV-SUB-1`). Aligned `ConfidentialityAxis` variants with `F.3` and `R-07` (`FiaTpoProtected`, `ParcelPiiStripped`, `IndigenousOcap { nation: NationId, agreement: Option<AgreementToken>, possession: PossessionMode }`, `RealEntityAnalog { analog_alias: String }`). Replaced `retrieved_utc: i64` with `retrieved: RecordTime` (`P2 §8`) and added `LicenceSet` to `ValidationCorpusManifest`. | Removes the cross-closure `fforest-ledger` dependency bug and unifies type names across `§33.4`, `F.3`, `P3C §23.4`, and `P4 §28.11`. |
+| **Items 2, 25, 27** | Marked all `9` bot-blocked/timed-out URLs in `E.7` verbatim (`TreeMap`, `Annual NLCD`, `NRCS Soils Refresh`, `CAL FIRE GIS`, `USITC DataWeb`, `FRED WPU0811`, `BLS PPI Notice`, `NTEMS`, `QC BMMB`). Applied every audited `MOR_CLAIMS.jsonl` correction (`C052` REJECTED, `C053–C054` GA `k ≈ 5`, `C055–C056` mandatory first-publication snapshots across all lanes, `C057/C066` GA `≈ 960` forested plots/yr & `deff` shock collapse to `n_eff = 20–90` & combined `3.7–4.2×` inflation, `C058–C059/C099–C100` verified TTPT/LDAF cadence/suppression/revision & `PM-6` re-keying, `C060` NBAC `4–6 mo`, `C061–C064` auction `≈ 290/yr` & BCTS `4.62 M m³`, `C098` CAR `v5.1` SHA-256 + adopted WA Ch. 173-446 WAC). Incorporated `item 27` (`3DEP DEM` in `MVC-0`; `FFOREST-REF-258` refusing `FiaPairCorpus` on unpinned `POP_EVAL`). Tightened `OPEN-DATA-6/7` to reflect questions already closed by `C052–C062`. | All numbers independently re-derived below; zero stale `P02` figures remain in `P5B.md`. |
+
+---
+
+## 2. Agree somewhat (applied with corrections where the reviewer was stale or self-inconsistent)
+
+### `CC-04` — Data-lane refusals: block discipline, splits, and retirements
+- **Agreed & applied:**
+  - Moved `551 → 267 MissingRegisteredArtifact` (exit 8) and `554 → 268 ResolverEndpointUnavailable` (exit 5); kept `553 OracleLanePreprocessorFailure` (exit 5) in `5xx` as an external-oracle integration code; kept retired rows for `551, 552, 554, 263` in `PART-REGISTERS`.
+  - **Semantic retirement checks (both PASSED):**
+    1. `FFOREST-REF-552 ArtifactDigestMismatch` (exit 8: SHA-256 mismatch on open) ≡ `P2 FFOREST-REF-218 DigestMismatch` (exit 8: CAS/ledger/file digest check fails, never repaired in place; `P2:1113, 1134, 1137`). Exact match → retired `552 → P2 218`.
+    2. `FFOREST-REF-263 UnderpoweredCalibrationClaim` (exit 3: positive skill/calibration claim below required `n_eff`) ≡ `P2 FFOREST-REF-226 LanePowerInsufficient` (exit 3, `G-FCST-3`, `P2:742, 749`, which also emits `n_eff`, `n_req`, and projected date). Exact match → retired `263 → P2 226`.
+  - Narrowed `252` to `StatutoryConfidentialityJoin` (`7 U.S.C. § 2276`, exit 7; non-recovery sub-radius support errors stay `P2 120`, `P2:510`), split out `265 ParcelPiiUnstripped` (exit 7) and `266 RealEntityAttribution` (exit 7), narrowed `261` to `QuarantineRowDrop` (exit 8; unit/log-rule pooling is `P2 105`/`106`), registered `269 RiderConditionUnmet` (exit 7) in `P5B`'s `2xx` licence sub-block for `P5A §30.7 G-RIDER`, replaced `4xx`/`6xx` placeholders (`P3C 410`, `P4 601/618`), added `319/320` to `F.3`, and corrected the `§33.6` block-ownership intro (`W-18`).
+- **Where Claude (`R1_cc_P5A_P5B.md`) was stale and would have created TWO circular retirements:**
+  1. **`FFOREST-REF-258` vs `P2 227` and `P3A 713`:** Claude proposed narrowing `258` to retroactive revision conflicts only and sending missing resolution snapshots to `P2 227 ResolutionSnapshotUnpinned`. That was stale against already-integrated `P2.md` (`:750–752, 910`: *"227 is retired into P5B's 258 and is never reused"*, R2-04) and `P3A.md` (`:808`: `713` retired into `P5B 258`, plus `INTEGRATION_NOTES item 27`: `258` also refuses `FiaPairCorpus` against an unpinned `POP_EVAL` snapshot, exit 6). Adopting Claude's diff literally would have created a circular retirement (`P2 227 → P5B 258 → P2 227`) and violated `item 27`. **Resolution:** Split `258` **inside P5B's `250–299` block** — `FFOREST-REF-258 SnapshotUnpinned` (exit 6: missing resolution snapshot or unpinned `FiaPairCorpus` `POP_EVAL`, absorbing `P2 227` and `P3A 713`) and `FFOREST-REF-270 VintageRevisionConflict` (exit 6: retroactive revision conflicting with bound `OutcomeVintageRule`). Both conditions keep distinct, actionable `fix` hints with zero circularity.
+  2. **`FFOREST-REF-266` vs `P3C 411`:** Claude sent synthetic real-Nation attribution to `P3C 411 RealNationInSyntheticWorld (exit 3)`. That was also stale: `P3C.md:593, 1143` already retired `411` into `P5B` (exit 7). Sending Nations back to `P3C 411` would have created a second circular retirement. **Resolution:** `FFOREST-REF-266 RealEntityAttribution` (exit 7) owns synthetic attribution to both real companies and real Indigenous Nations.
+
+### `CC-08` — `MVC-0` completeness
+- **Agreed & applied:** Added `3DEP` 1 & 1/3 arc-second DEM to `MVC-0` (matching `item 27` and `P3A §13` step 6), promoted `FIADB MS, AL` into `MVC-0` (for `M1 GATE-GROW-HOLDOUT-01`), added `Census TIGER/Line` roads and `EIA` weekly retail diesel (PADD 3) to `MVC-0`, `E.3`, and `E.7`, and aligned `MVC-1` milestone labels with the spine calendar (`M1→M2` months 6–12 for FS-1; `M3` month 18 for FS-2).
+- **Where Claude was stale:** Claude asserted (`R1_cc_P5A_P5B.md:513, 1184`) *"P5B has none"* for ECOMAP. `P5B.md` already contained a verified `USFS ECOMAP Ecological Subsections` row (`S_USA.EcomapSubsections`, `ECOMAP07`, `1,233` polygons, 4 HTTP 200 URLs verified `2026-11-28`, added under R-05). We retained our verified ECOMAP 2007 row and incorporated Claude's helpful note that EDW also lists `Ecomap 2025` (pinning `2007` because `FVS-SN sn/dgf.f` codes 1995/2007 editions, adding the `2025↔2007` crosswalk check to `OPEN-DATA-4`).
+
+### `CC-14` — Missing free US/Canadian sources
+- **Agreed & applied (7 of 8 rows, zero prose):** Added `FPA-FOD 6th ed.` (`§21`), `Forest ownership circa 2017` (`§19`/`§27`), `TX A&M Forest Service Harvest Trends` (`§19`), `TX Comptroller & LA Tax Commission Timber Values` (`§20`/`§25`), `US Drought Monitor` (`§21`), `NTAD` (`§17`), and `BC BEC Map & SIBEC` (`§14`/FS-2) as single Appendix E rows plus E.7 URLs.
+- **Disagreed / corrected on two points:**
+  1. **Omitted `Québec PEP`:** `R1_rulings.md:95` explicitly rules: *"Add a source only if a named section consumes it, and keep it as an Appendix E row with no prose."* No section or flagship (`FS-1` East TX/LA, `FS-2` PNW/BC, `FS-3`) consumes Québec permanent sample plots in `M0–M4`.
+  2. **Self-contradiction with `CC-15`:** Claude's `CC-14` diff tagged `FPA-FOD` and `Forest ownership 2017` as `Public domain (T1) [U: terms page snapshot]` and `NTAD` as `T1` (status `P`), violating his own `CC-15` binding rule (3) (`U` or unverified licence/terms ⇒ `T3` until a `terms_sha256` snapshot proves otherwise). All three are entered fail-closed as `T3` until `terms_sha256` confirms federal `T1`.
+
+---
+
+## 3. Disagree (rejected sub-clauses)
+
+1. **Routing unpinned snapshots from `P5B 258` to `P2 227` (`CC-04`):** Rejected because `P2` retired `227 → P5B 258` (`P2:750–752, 910`) and `P3A` retired `713 → P5B 258` (`P3A:808`, `item 27`); resolved cleanly via internal P5B split `258` / `270`.
+2. **Routing real-Nation attribution from `P5B 266` to `P3C 411` (`CC-04`):** Rejected because `P3C` retired `411 → P5B` (`P3C:593, 1143`); `266` covers both companies and Nations (exit 7).
+3. **Adding `Québec PEP` (`CC-14`):** Rejected under `R1_rulings.md:95` consumer gate (no named consumer in `M0–M4`).
+4. **Tagging unverified federal RDS/BTS rows as `T1 [U]` (`CC-14`):** Rejected under `CC-15` rule (3); tagged fail-closed `T3` pending `terms_sha256`.
+5. **Claiming `P5B` lacked ECOMAP (`CC-08`):** Factually stale against `P5B.md` post-R-05; retained our verified 2007 ECOMAP row and 4 HTTP 200 URLs while folding in the `Ecomap 2025` crosswalk guard.
+
+---
+
+## 4. Independent re-derivations (Python verified, `MOR_CLAIMS.jsonl`)
+
+Every audited figure integrated from `INTEGRATION_NOTES` item 25 and `CC-11` was re-derived independently (`python3 -I` via `math` + `statistics.NormalDist`) before acceptance:
+
+| Quantity | Formula / source | Re-derived value | Audited claim (`MOR_CLAIMS.jsonl`) | Status |
+|---|---|---|---|---|
+| Fixed-n constant (one-sided `α = 0.05`, power `0.80`) | `(z_{0.95} + z_{0.80})^2 = (1.6449 + 0.8416)^2` | `6.1826` (`δ = 0.1→619, 0.15→275, 0.2→155, 0.3→69, 0.35→51, 0.5→25`) | `C059, C066, C099` | Exact match |
+| Auction lane 12-mo volume & MDE | `133×(12/9) ≈ 177` BCTS licences + `10×(12/9) ≈ 13` no-bid + `100` WA DNR `= 290/yr`; `√(6.1826/290)` & `×√2.1` | `n ≈ 290/yr`; fixed-n MDE `0.1460` (`≈ 0.15`), anytime-valid MDE `0.2116` (`≈ 0.21`) | `C062` | Exact match |
+| Auction time to `n_req = 325` (`δ = 0.2`, anytime-valid) | `325 / 290 × 12` (range `2.1×–2.3×` fixed-n `155`) | `13.45 mo` (`13.5–14.8 mo` for `n_req = 325–357`) | `C062, C066`, `P2 GATE-FCST-03` | Exact match |
+| TTPT 24-mo `n_eff` (`T = 10–11`, `m = 5`, `ρ ∈ [0.8, 0]`) | `T·m / (1 + (m - 1)ρ)` | `11.9–55.0` (`T=10, ρ=0.1 → 35.7`; `T=11, ρ=0.1 → 39.3`; `ρ=0.5 → 16.7–18.3`) | `C059, C099` | Exact match |
+| Coverage alarm (`H0: 0.80` vs `H1: 0.58`, exact binomial `α ≤ 0.05`) | `P(X ≤ k_crit \| p=0.58)` | `n=6: 0.208`; `n=12: 0.389`; `n=24: 0.741`; `n=36: 0.890`; sustained `≥ 0.80` only at `n_eff ≥ 34` (`TTPT ρ ≤ ≈ 0.1`) | `C059, C099` | Exact match |
+| GA FIA state GRM surprise SD & footprint | `σ/√k` and `5%/k` at effective `k = 5`, `σ = 5%` (`53` delayed locations) | Surprise SD `5%/√5 = 2.236% ≈ 2.2%`; footprint `5%/5 = 1.0%` (SNR `0.447 ≈ 0.45`) | `C053, C054` | Exact match |
+| GA FIA statewide common-shock `n_eff` | `960 / (1 + 959·ρ)` for `ρ ∈ [0.01, 0.05]` | `deff = 10.6–49.0`, `n_eff = 19.6–90.7` (`≈ 20–90`/state-yr) | `C057, C066` | Exact match |
+
+---
+
+## 5. Flags for the lead (cross-part synchronization)
+
+1. **`FFOREST-REF-269 RiderConditionUnmet` (`P5A` coordination):** `P5B` now defines `FFOREST-REF-269` (exit 7) in `§33.6` and `PART-REGISTERS` (allocated for `P5A §30.7 G-RIDER` per `R1_rulings.md` `CC-12`). When `P5A` integrates `CC-12`, `P5A` should retire `521 → P5B FFOREST-REF-269` without adding a duplicate `FFOREST-REF-269` line to `P5A`'s `PART-REGISTERS`.
+2. **`P3C` retirement pointer for `411` (`P3C.md:593, 1143`):** `P3C` currently retires `411` into `P5B FFOREST-REF-252 ConfidentialityOrPiiViolation`. Following `CC-04`'s split of `252`, `P3C:593, 1143` should update its retirement target from `252` → `266 RealEntityAttribution` (still exit 7, still `G-DATA-CONF`).
+3. **`P2` references to `227` and `258` (`P2.md:751, 1297`):**
+   - `P2.md:1297` (`PART-REGISTERS`) still reads `FFOREST-REF-227 | ResolutionSnapshotUnpinned (exit 3) | §10.8` without a `Retired:` prefix even though `P2.md:752, 910` retired `227` into `P5B 258`. Recommend prefixing `Retired:` at merge.
+   - `P2.md:751` cites `258` for both unpinned snapshots and `OutcomeVintageRule` conflicts; after our internal P5B split, `258` is `SnapshotUnpinned` (exit 6) and `270` is `VintageRevisionConflict` (exit 6).
+4. **`P4` & `P2` references to renamed P5B symbols:**
+   - `P2.md:669` and `P4.md:1299` still name `ForecastStreamSpec` → update to `ResolverSourceSpec` (and `registries/resolvers.toml` in `P4 §29.4`).
+   - `P4.md:1050` cites `252` for parcel-PII & real-entity non-attribution → update to `252, 265, 266` (all exit 7).
+   - `P4.md:1438–1439` (`GATE-AGENT-01` data-firewall probes) cites `252` for parcel PII and `263` for underpowered claims → update to `252/265` and `P2 226`.
+   - `P4.md:1393` still cites `FFOREST-REF-521` → update to `FFOREST-REF-269` once `P5A` integrates `CC-12`.
+5. **`PLAN_SPINE.md §S10` line 164 vs `FFOREST-REF-553`:** `PLAN_SPINE.md:164` reads *"550–559 retired from P5B (data-lane codes live in 250–299)"*, whereas `CC-04`, `CC-12`, and the integration instructions intentionally move only `551/554` (and retire `552`) while keeping `553 OracleLanePreprocessorFailure` (exit 5, external GIS/FVS oracle integration) in `5xx`. Recommend either updating `PLAN_SPINE.md:164` to *"553 P5B external oracle; 550–552, 554–559 retired"* or, if the lead wants `550–559` completely empty, moving `553 → 271` at merge.
+6. **`OPEN-DATA-9` owner confirmation (`§27/§28`):** Opened under `CC-05` for confirmation-session network-egress confinement (deadline `M1`, default: no egress); flag `§27/§28` owner (`P4`) to adopt in `GATE-SEAL-01`.
+7. **Line-count check:** `P5B.md` grew `809 → 866` lines (`+7.0%`, inside the `+10%` ceiling).

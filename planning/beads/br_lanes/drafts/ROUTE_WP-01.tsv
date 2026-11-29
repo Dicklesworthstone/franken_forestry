@@ -1,0 +1,184 @@
+bead	req_id	change
+BD-006	B3D-WP-01a-13	seeds code/name/exit/owner/retired pointer only and checks BD-040's fields once present
+BD-006	B3D-WP-01a-43	seeds 123's App. I row (TailFromMarginals, exit 3, owner §21.7; plan:14288) at M0 under B3D-WP-01a-13
+BD-013	B3D-WP-01a-49	check-caps rule for the two `::verified` paths
+BD-013	B3D-WP-01a-55	check-caps rule for TransformCap::leaf
+BD-018	B3D-WP-01a-61	[[verb.arg]] names are the Arg check source
+BD-030	B3D-WP-01a-01	add `IdError` with constant `code()`
+BD-030	B3D-WP-01a-02	add SemVer
+BD-030	B3D-WP-01a-03	add Ratio value type (checked lowest-terms constructor) and HazardShift over it
+BD-030	B3D-WP-01a-04	build the listed licence DTOs in data_contract with the join and its conflict error
+BD-030	B3D-WP-01a-05	ids.toml rows for the 22 prefixes above (CAMP added, SLOT dropped) and a CardId String row with no prefix
+BD-030	B3D-WP-01a-06	add fforest-core::sha256 with FIPS 180-4 and 10⁴-input shasum tests
+BD-030	B3D-WP-01a-10	decoder and constructor tests give 218 for each malformed case and cell 0
+BD-030	B3D-WP-01a-18	newtypes plus Digest32::derive helper, no derivations
+BD-030	B3D-WP-01a-40	add Known<T> and UnknownWhy
+BD-030	B3D-WP-01a-51	add DrawKey and BranchSpec data types
+BD-030	B3D-WP-01b-24	add FootprintRef, FootprintGranularity (and LandbaseId if absent) with goldens [done_when/title text: PATCHES_WP-01.tsv]
+BD-031	B3D-WP-01a-02	add Interval<T>, Days, DayOffset, SeasonMask with construction tests
+BD-031	B3D-WP-01a-07	bound test asserts num ≤ (2⁶⁴ − 1) × 4,453 and drops OPEN-B3 07
+BD-031	B3D-WP-01a-09	integer canonical goldens (forest_time.txt, year_fraction.txt)
+BD-032	B3D-WP-01a-03	Ratio text codec and 218 only, on BD-030's type
+BD-032	B3D-WP-01a-20	specify check-claims scope (S0, K0–K4 via layers.toml), f32 and container coverage, the dimensionless_params.toml allowlist with its stale-row check, and exit 8 with no code
+BD-032	B3D-WP-01a-21	add the 109 same-kind and 105 cross-kind combine refusals, the 210 moisture-domain refusal and the units.toml semantic validator with its committed-registry test
+BD-032	B3D-WP-01a-22	declare RuleEditionId and MerchSpecId
+BD-032	B3D-WP-01a-24	seed the M0 catalogue, parse and print BasisTag strings, validate rows
+BD-032	B3D-WP-01a-25	SI-coherent representation, from_value/to_value through registered constants, 109 for units with no si, and a test that lb and kg inputs add correctly
+BD-032	B3D-WP-01a-40	add QtyValue
+BD-033	B3D-WP-01a-22	declare RoundingRule and Rounding in fforest_core::money
+BD-033	B3D-WP-01a-24	definitional constants, slug ids and pins in the close reason
+BD-033	B3D-WP-01a-26	register in² → ft² 1/144 (or derive it from in → ft) and no k_BA row
+BD-033	B3D-WP-01a-27	RoundingRecord, 218 for non-finite input, decimal scale
+BD-034	B3D-WP-01a-22	edition semantics only
+BD-034	B3D-WP-01a-23	predicate, MappingIndex and check_edition_mix (113) with fixture CardRefs
+BD-035	B3D-WP-01a-22	edition and merch rows and goldens
+BD-035	B3D-WP-01a-24	Rule/Merch tags in its rows
+BD-035	B3D-WP-01a-28	optional sha256, a label-only fixture, 106 on merch mismatch, refuse non-empty limits and deductions
+BD-035	B3D-WP-01a-33	pinned iff sha256 is present
+BD-036	B3D-WP-01a-06	use BD-030's fforest-core::sha256 for their SHA-256 digests
+BD-036	B3D-WP-01a-28	pin the limits/deductions grammar with any pinned table
+BD-036	B3D-WP-01a-29	the decision entry records the kept OPEN-UNIT-2 default
+BD-036	B3D-WP-01a-33	210 at domain.<axis>, D.11 as a cross-check only, entries at docs/delivery/OPEN-UNIT-1.md and OPEN-UNIT-2.md
+BD-036	B3D-WP-01a-34	its OPEN-UNIT-1 entry states the BET-UNIT-1 input rule
+BD-037	B3D-WP-01a-02	cite BD-031/BD-030 as the builders (no edge change)
+BD-037	B3D-WP-01a-04	import LicenceTier from data_contract
+BD-037	B3D-WP-01a-06	use BD-030's fforest-core::sha256 for their SHA-256 digests
+BD-037	B3D-WP-01a-10	"done_when parenthesis reads ""anchor construction from committed heads is WP-02 (BD-064)"" (lead_patches.tsv) [done_when/title text: PATCHES_WP-01.tsv]"
+BD-037	B3D-WP-01a-11	implement the overlap predicate with boundary tests (valid.hi = t₀ included; valid.lo = t₁ excluded)
+BD-037	B3D-WP-01a-14	their raised codes (108, 118) carry null fix_cmd with prose hints
+BD-037	B3D-WP-01a-19	anchor parameter on as_published and the coverage rule with an absent-cell test
+BD-038	B3D-WP-01a-02	cite BD-031/BD-030 as the builders (no edge change)
+BD-038	B3D-WP-01a-12	TZif parser plus POSIX-TZ footer, fixtures from the captured bytes, release in close reason
+BD-038	B3D-WP-01a-14	their raised codes (108, 118) carry null fix_cmd with prose hints
+BD-038	B3D-WP-01a-60	phase tables, DayOfYear refusal tests, Custom tiling and wrap tests, and leap-year coverage (365/366 days)
+BD-039	B3D-WP-01a-06	use BD-030's fforest-core::sha256 for their SHA-256 digests
+BD-039	B3D-WP-01a-08	implement both variants on BD-031's primitives with the three KATs
+BD-039	B3D-WP-01a-22	rounding-id golden and money uses, importing the types from BD-033
+BD-039	B3D-WP-01a-27	money roundings return the same record
+BD-039	B3D-WP-01a-30	three pinned FA table copies with digests, the scale lookup, 115 on a version mismatch, 121 on a scale mismatch, the all-HalfEven assertion
+BD-039	B3D-WP-01a-31	MoneyBasisId derivation under FMT-MONEYBASIS-1 and its golden
+BD-039	B3D-WP-01a-32	the allocation rule, LegId u32, the KAT and its negation, and the mixed-sign counterexample as a test
+BD-039	B3D-WP-01a-35	the rate_type key, pair direction, no inverse, one declared rounding, the fail-closed date rule, a fixture key
+BD-039	B3D-WP-01a-36	MoneyBasisBook with an id check on insert, 115 field naming, 115 for an unknown id
+BD-040	B3D-WP-01a-01	add `From<IdError> for Refusal` and an exit-2 rendering test
+BD-040	B3D-WP-01a-13	done_when exit-6 list reads 214/217/223/227/238/241 (lead_patches.tsv) [done_when/title text: PATCHES_WP-01.tsv]
+BD-040	B3D-WP-01a-14	write these values into the Part II rows with a fixture per retryable/null case
+BD-040	B3D-WP-01a-61	Arg newtype, template parser for <x>/{x}, check-refusals rule, 308 name WorldMismatch
+BD-040	B3D-WP-01b-07	"its Part II range ""210–243"" becomes ""210–244"" and it writes row 244's fields (B3D-WP-01a-13 split) [done_when/title text: PATCHES_WP-01.tsv]"
+BD-041	B3D-WP-01a-15	test-only driver and DeterminismClass spelling tests
+BD-041	B3D-WP-01a-16	encoder plus golden (one tuple per link tag) and the pinned first draw
+BD-041	B3D-WP-01a-17	define KernelStop and From<Refusal>
+BD-042	B3D-WP-01a-02	cite BD-031/BD-030 as the builders (no edge change)
+BD-042	B3D-WP-01a-05	CardId is the §12.4 String key
+BD-042	B3D-WP-01a-23	MeasurandMapping as a ConversionCard, registered in BD-034's index
+BD-042	B3D-WP-01a-40	add DistSpec (with the checks), ProductClass, NotStated, FlipMargin and FlipBound
+BD-042	B3D-WP-01a-41	P-8 goldens, the FMT-CONVCARD-1 CardRef golden and the ascending/finite checks
+BD-042	B3D-WP-01a-42	add the Transferred{a}/Transferred{b} pair to the meet test
+BD-043	B3D-WP-01a-02	cite BD-031/BD-030 as the builders (no edge change)
+BD-043	B3D-WP-01a-43	two fixtures (mean of stand quantiles → 103; ownership quantile from stand quantiles → 123)
+BD-043	B3D-WP-01a-44	define and use both traits, in-memory fixtures
+BD-043	B3D-WP-01a-45	GridSpec input, swap rule, target list and the 102/120/103 tests
+BD-044	B3D-WP-01a-18	Principal golden only
+BD-044	B3D-WP-01a-40	declare UuTerm data-only and golden DistSpec (builds no DistSpec)
+BD-044	B3D-WP-01a-46	implement and golden this layout, including the 64-inline/65-spill cutoff
+BD-044	B3D-WP-01a-47	declare the five data types and UuTerm, plus the S0 FMT-CAS-1 root function and its five goldens
+BD-044	B3D-WP-01a-55	Claim::new and TransformCap
+BD-044	B3D-WP-01a-56	ClaimCard declaration, the assembler and the CodeClassTable check
+BD-045	B3D-WP-01a-02	cite BD-031/BD-030 as the builders (no edge change)
+BD-045	B3D-WP-01a-47	checks only
+BD-045	B3D-WP-01a-48	the nine-state derivation and precedence tests
+BD-045	B3D-WP-01a-49	define both DTOs and derive only from them
+BD-045	B3D-WP-01a-50	leaf colour and its goldens
+BD-045	B3D-WP-01a-56	ClaimCard::render
+BD-045	B3D-WP-01a-57	FMT-ASSESS-1 codec and digest golden
+BD-046	B3D-WP-01a-23	G-MEAS calls check_edition_mix
+BD-046	B3D-WP-01a-47	checks only
+BD-046	B3D-WP-01a-51	BranchRef::of with a golden
+BD-046	B3D-WP-01a-52	construction checks, transform table and codes
+BD-047	B3D-WP-01a-40	add DecayLaw
+BD-047	B3D-WP-01a-47	checks only
+BD-047	B3D-WP-01a-53	build OccupancyTransition, ClearancePolicy and ObservationModel, plus the two digests
+BD-047	B3D-WP-01a-54	fixtures and defaults
+BD-048	B3D-WP-01a-40	take NotStated, FlipMargin, FlipBound and UuTerm from those homes and keep every check
+BD-048	B3D-WP-01a-47	consume UuTerm, FlipMargin, FlipBound and NotStated from the homes above and keep every check and FMT-REFCLASS-1
+BD-048	B3D-WP-01b-01	load [[uu_floor]] rows, refuse 218/527 at load, refuse 490 when h0 < floor, and run the §10.6 floor KATs [done_when/title text: PATCHES_WP-01.tsv]
+BD-048	B3D-WP-01b-03	add rules (1)-(6), one test for each code [done_when/title text: PATCHES_WP-01.tsv]
+BD-049	B3D-WP-01a-05	CardBook keys cards by CardId (B3D-WP-01b-04)
+BD-049	B3D-WP-01a-41	`map` writes the card's CardRef as provenance.transform and relies on ascending rows
+BD-049	B3D-WP-01a-55	map() goes through derive
+BD-049	B3D-WP-01b-04	add the five rules with one test each, the outward-image fixture above, and the CardBook trait keyed by CardId with an in-memory test book [done_when/title text: PATCHES_WP-01.tsv]
+BD-049	B3D-WP-01b-05	register the listed rows with these values [done_when/title text: PATCHES_WP-01.tsv]
+BD-050	B3D-WP-01a-41	card transforms are keyed by CardRef
+BD-050	B3D-WP-01a-42	same rule in derive
+BD-050	B3D-WP-01a-48	the NL-5 property uses this order
+BD-050	B3D-WP-01a-49	NL-3 reads VerifiedHumanAct
+BD-050	B3D-WP-01a-50	composed colour and box intersection in derive
+BD-050	B3D-WP-01a-52	derive applies the same table
+BD-050	B3D-WP-01a-55	derive mints caps per transform kind and is the only caller for derived claims (answers B3D-WP-01b-06)
+BD-050	B3D-WP-01a-57	composed-colour dataset context `FMT-ASSESS-1/color-dataset` (B3D-WP-01a-50)
+BD-050	B3D-WP-01b-07	nl_props asserts 244 for a cross-space join and for a misaligned r [done_when/title text: PATCHES_WP-01.tsv]
+BD-051	B3D-WP-01a-48	G-EXEC renders the derived state
+BD-051	B3D-WP-01a-56	`claim show --view card` renders through ClaimCard::render
+BD-051	B3D-WP-01b-05	register the listed rows with these values [done_when/title text: PATCHES_WP-01.tsv]
+BD-051	B3D-WP-01b-08	AoaSource hook [done_when/title text: PATCHES_WP-01.tsv]
+BD-051	B3D-WP-01b-09	add 236 to the code list [done_when/title text: PATCHES_WP-01.tsv]
+BD-051	B3D-WP-01b-09	unit tests for own-source 236, dependent-S 236, enclosure-exclusion 215 and acceptance-region 215 [done_when/title text: PATCHES_WP-01.tsv]
+BD-051	B3D-WP-01b-10	the disclosure guard API, fixtures for Assertion and Assumed Value ancestors, an Audit-only Assertion ancestor that passes, a missing Attested record, and 234 in each refusing case [done_when/title text: PATCHES_WP-01.tsv]
+BD-052	B3D-WP-01b-11	"""builds EpistemicFold (all §11.4 Epistemic fields but provenance)"" [done_when/title text: PATCHES_WP-01.tsv]"
+BD-052	B3D-WP-01b-12	the four fold inputs, a None-to-restrictive test for each, and an empty-data fixture (Assertion, None, EmptyData) [done_when/title text: PATCHES_WP-01.tsv]
+BD-052	B3D-WP-01b-13	these matching rules, with 491 fixtures for a Unicode hyphen, a whitespace run, case, a typed-identifier segment, a quoted payload segment, and quotes typed into system text, plus a template digest golden [done_when/title text: PATCHES_WP-01.tsv]
+BD-053	B3D-WP-01a-07	the GATE-TIME-01 record's bound arm uses the restated bound
+BD-053	B3D-WP-01a-12	GATE-TIME-01's day-boundary arm adds a `zdump` capture of the same release (B3D-WP-01b-14)
+BD-053	B3D-WP-01a-60	its calendar negatives use these phases
+BD-053	B3D-WP-01b-14	name the sqlite3 FF-ORA oracle, the column list, the 109,938-row span, the `zdump` zone capture and their FMT-ORACLE-1 records, with 218 on a digest mismatch [done_when/title text: PATCHES_WP-01.tsv]
+BD-053	B3D-WP-01b-15	the grid, the month constant, and the 9,336-record / 28,008-probe counts [done_when/title text: PATCHES_WP-01.tsv]
+BD-053	B3D-WP-01b-16	"""write the FMT-GATE-1 row above before the first run"" [done_when/title text: PATCHES_WP-01.tsv]"
+BD-054	B3D-WP-01a-32	its (d) half-cent fixture follows this rule
+BD-054	B3D-WP-01b-16	"""write the FMT-GATE-1 row above before the first run"" [done_when/title text: PATCHES_WP-01.tsv]"
+BD-055	B3D-WP-01b-16	"""write the FMT-GATE-1 row above before the first run"" [done_when/title text: PATCHES_WP-01.tsv]"
+BD-056	B3D-WP-01a-44	run GATE-SUP-01 through BD-132's implementation (its existing edge to BD-149 suffices)
+BD-056	B3D-WP-01a-45	its planted sub-radius joins use GridSpec fixtures
+BD-056	B3D-WP-01b-16	"""write the FMT-GATE-1 row above before the first run"" [done_when/title text: PATCHES_WP-01.tsv]"
+BD-056	B3D-WP-01b-17	list the covered codes (101, 102, 103, 119, 120, 257) and the 123 exclusion [done_when/title text: PATCHES_WP-01.tsv]
+BD-057	B3D-WP-01a-52	GATE-CLAIM-02 expects 104 for an above-Elicited Real individual counterfactual
+BD-057	B3D-WP-01b-16	"""write the FMT-GATE-1 row above before the first run"" [done_when/title text: PATCHES_WP-01.tsv]"
+BD-058	B3D-WP-01a-09	add P-8 goldens for ForestTime and YearFraction
+BD-058	B3D-WP-01a-18	add PrincipalId::of over P-8 Principal with a golden
+BD-059	B3D-WP-01b-18	name `xtask api-listing`, the line format, the SHA-256 digest and the `--check` mode [done_when/title text: PATCHES_WP-01.tsv]
+BD-061	B3D-WP-01a-47	may reuse the S0 root function (same goldens)
+BD-064	B3D-WP-01a-10	never emits cell 0
+BD-066	B3D-WP-01a-15	import BD-041's DeterminismClass
+BD-073	B3D-WP-01a-15	add exit-4 and sorted-ids assertions
+BD-073	B3D-WP-01a-16	derives replicate keys through BD-041's encoder
+BD-073	B3D-WP-01a-17	map KernelStop to RuntimeRefusal
+BD-083	B3D-WP-01b-12	"""feeds BD-052's fold input"" [done_when/title text: PATCHES_WP-01.tsv]"
+BD-090	B3D-WP-01a-04	builds the remaining §33.4 DTOs beside them and names the refusal for a surfaced ConflictingObligation
+BD-097	B3D-WP-01a-24	dialect `bases` use the same spelling (it already defers to §8)
+BD-097	B3D-WP-01a-28	a dialect citing a log-scale label appends its label-only [[rule_edition]] and [[merch_spec]] rows
+BD-132	B3D-WP-01a-44	implement SupportAtoms and AmendmentProof for LandbaseView, with a conformance test
+BD-270	B3D-WP-01a-55	registered priors mint Elicited
+BD-274	B3D-WP-01a-49	mint CalibrationEvidence after verification
+BD-274	B3D-WP-01a-OBS1	"done_when ""TTPT/LDAF stale at 133/242 d"" becomes 134/242 d (lead_patches.tsv) and its KAT uses 62 [done_when/title text: PATCHES_WP-01.tsv]"
+BD-274	B3D-WP-01b-08	"""implements BD-051's AoaSource"" [done_when/title text: PATCHES_WP-01.tsv]"
+BD-277	B3D-WP-01a-55	registered priors mint Elicited
+BD-283	B3D-WP-01a-49	mint CalibrationEvidence after verification
+BD-286	B3D-WP-01a-49	mint CalibrationEvidence after verification
+BD-300	B3D-WP-01a-61	validates [[verb.arg]]
+BD-303	B3D-WP-01b-11	"""composes Epistemic = EpistemicFold + DataLaneProvenance"" [done_when/title text: PATCHES_WP-01.tsv]"
+BD-315	B3D-WP-01b-12	"""feeds BD-052's fold input"" [done_when/title text: PATCHES_WP-01.tsv]"
+BD-367	B3D-WP-01a-53	import them and build ObservationModel from EffortRecord
+BD-367	B3D-WP-01a-54	replaces the production refusal once §21 registers joint laws at M2 (OPEN-CLAIM-1 owner)
+BD-391	B3D-WP-01a-61	consumes the 308 row and name
+BD-479	B3D-WP-01a-51	consume the S0 BranchSpec and DrawKey and keep the draw sealer-only
+BD-653	B3D-WP-01a-08	reads the same definitions where it consumes DayCount
+BD-653	B3D-WP-01a-22	import RoundingRule and Rounding from BD-033 (it already depends on BD-033)
+BD-653	B3D-WP-01b-19	these constants, the inputs preimage, the sign-byte refusals, 210 for 1+r ≤ 0, and the KAT list [done_when/title text: PATCHES_WP-01.tsv]
+BD-654	B3D-WP-01b-20	the three object formats, a recompute verifier, 218 fixtures, and an Indeterminate fixture for an unbounded dep [done_when/title text: PATCHES_WP-01.tsv]
+BD-700	B3D-WP-01b-22	identities (1)-(4), 101 and 115 fixtures, and the KA [done_when/title text: PATCHES_WP-01.tsv]
+BD-700	B3D-WP-01b-23	the mapping, with one fixture per ObjectiveUnit field [done_when/title text: PATCHES_WP-01.tsv]
+BD-733	B3D-WP-01b-25	the closed-band rule and the four edge KATs [done_when/title text: PATCHES_WP-01.tsv]
+BD-734	B3D-WP-01b-26	the scope preimage golden, the code table with one denial test per cell, and an order test with two simultaneous failures [done_when/title text: PATCHES_WP-01.tsv]
+BD-751	B3D-WP-01a-30	record and compare the three table digests at its built pin (done_when via lead_patches.tsv) [done_when/title text: PATCHES_WP-01.tsv]
+BD-751	B3D-WP-01a-30	depends+ BD-059
+BD-811	B3D-WP-01a-05	done_when via lead_patches.tsv: a prefixed id with no explain row returns its decoded id with exit 0, and the tests add that case and a CERT id naming a non-plan certificate (110) [done_when/title text: PATCHES_WP-01.tsv]
+BD-813	B3D-WP-01b-27	the PlanLineRef digest golden and three single-field-change tests [done_when/title text: PATCHES_WP-01.tsv]

@@ -1,0 +1,80 @@
+# aud01_c028_gym_precedents.txt 2026-11-28T03:00:41Z
+## robotics @ a69b9f1a: *.rs files matching VecEnv|StepView
+       0
+  arena|exploit|reward|episode|terminated|truncated (file counts)
+   Arena=2   arena=15   exploit=0   reward=2   episode=17   terminated=18   truncated=10   fn step\(=1   fn reset\(=0
+## robotics @ a11fa3c6: *.rs files matching VecEnv|StepView
+       0
+  arena|exploit|reward|episode|terminated|truncated (file counts)
+   Arena=2   arena=15   exploit=0   reward=2   episode=17   terminated=18   truncated=10   fn step\(=1   fn reset\(=0
+## frob-conformance src files at a69b9f1a
+crates/frob-conformance/src/admission.rs
+crates/frob-conformance/src/bin/frob-e2e.rs
+crates/frob-conformance/src/bin/frob-tenfold-score.rs
+crates/frob-conformance/src/bin/frob-tenfold.rs
+crates/frob-conformance/src/compendium/d1.rs
+crates/frob-conformance/src/compendium/d3.rs
+crates/frob-conformance/src/compendium/d4.rs
+crates/frob-conformance/src/compendium/mod.rs
+crates/frob-conformance/src/compendium/rat.rs
+crates/frob-conformance/src/compendium/registry.rs
+crates/frob-conformance/src/control_runner/examples.rs
+crates/frob-conformance/src/control_runner/guard.rs
+crates/frob-conformance/src/control_runner/history.rs
+crates/frob-conformance/src/control_runner/mod.rs
+crates/frob-conformance/src/control_runner/mutation.rs
+crates/frob-conformance/src/controls.rs
+crates/frob-conformance/src/design_golden.rs
+crates/frob-conformance/src/e2e/checks/mod.rs
+crates/frob-conformance/src/e2e/checks/single_envelope.rs
+crates/frob-conformance/src/e2e/json.rs
+crates/frob-conformance/src/e2e/line.rs
+crates/frob-conformance/src/e2e/lint.rs
+crates/frob-conformance/src/e2e/mod.rs
+crates/frob-conformance/src/e2e/report.rs
+crates/frob-conformance/src/e2e/sha256.rs
+crates/frob-conformance/src/gates_v0.rs
+crates/frob-conformance/src/hypotheses/lint.rs
+crates/frob-conformance/src/hypotheses/mod.rs
+crates/frob-conformance/src/hypotheses/report.rs
+crates/frob-conformance/src/hypotheses/rules.rs
+## files with both terminated and truncated
+a69b9f1a:crates/frob-cert/src/json.rs
+a69b9f1a:crates/frob-conformance/src/e2e/json.rs
+a69b9f1a:crates/frob-core/src/json/parser.rs
+a69b9f1a:crates/frob-core/src/refusal.rs
+a69b9f1a:crates/frob-core/src/registry/toml.rs
+a69b9f1a:crates/frob-core/tests/toml_corpus.rs
+## fn step( site
+a69b9f1a:crates/frob-verbs/src/envelope/regex.rs:361:    fn step(&mut self) -> Result<(), MatchLimit> {
+## episode hits (first 8 lines)
+a69b9f1a:crates/frob-conformance/src/pilots/schema.rs:248:    /// Optional frozen sampling-controller episode count read by `control.mpc --protocol <id>`.
+a69b9f1a:crates/frob-conformance/src/register/kill.rs:3927:            fallback: "reset terrain every episode".to_owned(),
+a69b9f1a:crates/frob-conformance/src/register/kill.rs:3943:fallback = "reset terrain every episode"
+a69b9f1a:crates/frob-conformance/src/register/kill.rs:3984:fallback = "reset terrain every episode"
+a69b9f1a:crates/frob-conformance/tests/pilot_register.rs:1978:        fallback = {{ ships = \"default 3-episode controller\", tier = \"S\", kill_gate = \"KILL-MPC\" }}\n\
+a69b9f1a:crates/frob-core/src/graph_id.rs:95:                "unknown evidence kind `{input}` (expected one of: episode-set, chunk-range, snapshot, certificate, receipt, ledger-row, analysis-result)"
+a69b9f1a:crates/frob-core/src/graph_id.rs:433:            Self::EpisodeSet => "episode-set",
+a69b9f1a:crates/frob-core/src/graph_id.rs:446:            "episode-set" => Ok(Self::EpisodeSet),
+## Arena hits
+a69b9f1a:crates/frob-core/src/refusal/code_gen.rs:24:    /// FROB-REF-561 (§35.11): Paired statistic requested with a D4 or unrecorded arm, or paired across device families without D1, at the numerics licence check (licence::check, N35-07). On eval.compare, pairing::admit first raises FROB-REF-542 for a D4 arm, different classes, or a D3 pair lacking decision equivalence; 561 covers an unrecorded class or an exact pairing the placement cannot license. On eval.detect, 561 covers a D4 or unrecorded arm. On eval.promote, 561 covers a fast-tier result and its re-evaluation paired across device families without D1, or arms that cannot be paired. On study.compare and eval.promote the stored-result evidence boundary raises FROB-REF-825 for D4 or unrecorded evidence; Arena study::admit raises FROB-REF-533. Pointer arm; observed class/profile or both device families; required both arms D2 on one family with current batch-independence record, D1 across families, or D3 with decision-equivalence record
+a69b9f1a:crates/frob-core/tests/refusal_registry_numerics.rs:164:        "Arena study::admit raises FROB-REF-533",
+## E-1..E-9 / GATE-CORTEX-06 in code
+## frankensim CONTRACT.md vocabulary @ f2cc89fb85 (file counts, -w -i)
+  episode=0  reward=2  rollout=2  counterfactual=7
+  reward hits:
+f2cc89fb85:crates/fs-constraint/CONTRACT.md:61:  objective reward. The currently declared fixed-horizon Monte-Carlo
+f2cc89fb85:crates/fs-gas/CONTRACT.md:665:The original rigid-alpha checks include exact two-cell collision/reward
+## franken_chemistry: git repo? Rust files?
+fatal: not a git repository (or any of the parent directories): .git
+       0
+788524883 drwxr-xr-x jemanuel staff 384 B  Fri Nov 27 22:01:13 2026 .
+1536539   drwxr-xr-x jemanuel staff  14 KB Fri Nov 27 21:23:01 2026 ..
+790017220 .rw-r--r-- jemanuel staff 8.0 KB Fri Nov 27 18:50:10 2026 .DS_Store
+788525974 drwxr-xr-x jemanuel staff  96 B  Fri Nov 27 13:14:39 2026 .ee
+789350206 drwxr-xr-x jemanuel staff  96 B  Fri Nov 27 13:53:34 2026 .mor
+789585312 drwxr-xr-x jemanuel staff 160 B  Fri Nov 27 14:05:06 2026 .ntm
+801073930 .rw-r--r-- jemanuel staff 1.1 MB Fri Nov 27 22:01:13 2026 COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md
+801031795 .rw-r--r-- jemanuel staff 8.3 MB Fri Nov 27 21:57:37 2026 COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.pdf
+792912194 .rw-r--r-- jemanuel staff  93 KB Fri Nov 27 16:52:28 2026 MODES_OF_REASONING_REPORT_AND_ANALYSIS_OF_PROJECT.md
+789531860 .rw-r--r-- jemanuel staff  70 KB Fri Nov 27 15:45:53 2026 MOR_CASE.md

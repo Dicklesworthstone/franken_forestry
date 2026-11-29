@@ -1,0 +1,22 @@
+wp	title	milestone	note
+WP-00	Workspace, registries and discipline	M0	CI checks from commit 1: allowlists, lifts, caps, deps, registries, close reasons.
+WP-01	Core types: ids, units, time, money, refusals, claims	M0	fforest-core and fforest-claim.
+WP-02	Ledger, runtime admission and the sealer	M0	fforest-ledger, fforest-runtime (asupersync =0.7.0), fforest-sealer process.
+WP-03	Public-data lane and Week-1 mirrors	M0	Ingest closure: fforest-ingest, licence tiers, confidentiality, quarantine, dialects.
+WP-04	Landbase: oracle lane, then compiler	M0–M1	fforest-landbase types; external preprocessing by month 3; fforest-geo matures in ingest.
+WP-05	Forest state, growth families and inventory belief	M0–M1	fforest-growth: stand, grow, fit, cards; FVS oracle fixtures; M-FIA.
+WP-06	Woodflow, wood-basket market and value	M0–M1	fforest-market: bucking DP, haul, contracts, market conditions, LEV/DCF.
+WP-07	Gym kernel, sealed worlds, baselines and confirmation	M0–M1	fforest-gym: gen, env, policy interpreter, baselines, arena.
+WP-08	Verification: testpit, scores, monitors, forecast registry	M0–M1	fforest-verify; known answers; planted exploits; gate records.
+WP-09	Agent surface: verbs, envelope, CLI, robot-docs	M0–M1	fforest-cli generated from registries/verbs.toml.
+WP-10	Wedge integration: Analog-SabinePine-01	M1	The M1 exit: closed loop on the micro-gym.
+WP-11	FS-1 at scale: scheduling, mills, hazard, obligations	M2	Crate unlocks: schedule, mill, hazard, obligations.
+WP-12	Authority, effects, field and Shadow world	M2	fforest-authz, fforest-authd, fforest-effects, fforest-field, MCP sidecar.
+WP-13	Honesty loop: first prospective forecast campaign	M2	Auction bids, FIA panels, annual disturbance; GATE-LIVE-01.
+WP-14	FrankenSim and matdb program	M0–M2	Cards P1–P5 upstream; GATE-CARD-01a/01b; fsim worker at M2.
+WP-15	FS-2 spatial lane and carbon	M3	PNW/BC spatial; CAR v5.1 renderer; counterfactual carbon.
+WP-16	FS-3 company tier, capital and the FA bridge	M4	Acquisitions/dispositions, HBU, financing, accounting pack via fa --json.
+WP-17	FS-2 western and BC biology: growth, mortality and regeneration	M3	PNW/BC growth families, fitting corpora and validation (review FS-06); exit BD-689.
+WP-18	Owner decision slice and workbench	M1–M2	DecisionCard, experimental workspace, slice v0–v3 and the owner workbench (review A07, H01).
+WP-19	Partner, data-rights and measurement track	M0–M2	Partner register, RealSourceData admission, protocol cards and the first trial design (review A08).
+WP-20	Expansion programs A–J	M2–M4	§5.3 programs: first experiments with EvidenceOutcome stop rules.

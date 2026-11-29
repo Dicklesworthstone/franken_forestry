@@ -1,0 +1,138 @@
+== 1. Fixed-n required independent resolutions (one-sided alpha=0.05, power=0.80) ==
+delta=0.05  n=2474
+delta=0.1   n=619
+delta=0.15  n=275
+delta=0.2   n=155
+delta=0.3   n=69
+delta=0.5   n=25
+delta=0.8   n=10
+
+== 2. Minimum detectable standardized effect (fixed-n) ==
+n=5     MDE delta=1.112
+n=10    MDE delta=0.786
+n=15    MDE delta=0.642
+n=20    MDE delta=0.556
+n=30    MDE delta=0.454
+n=50    MDE delta=0.352
+n=100   MDE delta=0.249
+n=200   MDE delta=0.176
+n=400   MDE delta=0.124
+n=1000  MDE delta=0.079
+n=3000  MDE delta=0.045
+
+== 3. Anytime-valid normal-mixture e-process: n for 80% power (Monte Carlo) ==
+delta=0.1  tau=0.1   n80~1300  (fixed-n 619; ratio 2.10)
+delta=0.1  tau=0.25  n80~1400  (fixed-n 619; ratio 2.26)
+delta=0.2  tau=0.2   n80~325  (fixed-n 155; ratio 2.10)
+delta=0.2  tau=0.25  n80~325  (fixed-n 155; ratio 2.10)
+delta=0.3  tau=0.3   n80~143  (fixed-n 69; ratio 2.07)
+delta=0.3  tau=0.25  n80~143  (fixed-n 69; ratio 2.07)
+delta=0.5  tau=0.5   n80~55  (fixed-n 25; ratio 2.20)
+delta=0.5  tau=0.25  n80~57  (fixed-n 25; ratio 2.28)
+
+== 4. Effective n per resolution lane (equicorrelated within period) ==
+TTPT bimonthly, strict (5 products [U])    rho=0.0 n_eff(6/12/24)=5.0, 20.0, 50.0 | MDE=1.11, 0.56, 0.35
+TTPT bimonthly, strict (5 products [U])    rho=0.5 n_eff(6/12/24)=1.7, 6.7, 16.7 | MDE=1.93, 0.96, 0.61
+TTPT bimonthly, strict (5 products [U])    rho=0.8 n_eff(6/12/24)=1.2, 4.8, 11.9 | MDE=2.28, 1.14, 0.72
+LDAF quarterly, strict (5 products [U])    rho=0.0 n_eff(6/12/24)=0.0, 10.0, 30.0 | MDE=inf, 0.79, 0.45
+LDAF quarterly, strict (5 products [U])    rho=0.5 n_eff(6/12/24)=0.0, 3.3, 10.0 | MDE=inf, 1.36, 0.79
+LDAF quarterly, strict (5 products [U])    rho=0.8 n_eff(6/12/24)=0.0, 2.4, 7.1 | MDE=inf, 1.61, 0.93
+PPI WPU0811 monthly, strict                rho=0.0 n_eff(6/12/24)=5.0, 11.0, 23.0 | MDE=1.11, 0.75, 0.52
+PPI WPU0811 monthly, strict                rho=0.5 n_eff(6/12/24)=5.0, 11.0, 23.0 | MDE=1.11, 0.75, 0.52
+PPI WPU0811 monthly, strict                rho=0.8 n_eff(6/12/24)=5.0, 11.0, 23.0 | MDE=1.11, 0.75, 0.52
+
+== 5. Interval-coverage alarm power (exact binomial, one-sided alpha=0.05) ==
+nominal=0.8 true=0.58 n=6    reject-if-misses>=4 power=0.21
+nominal=0.8 true=0.58 n=12   reject-if-misses>=6 power=0.39
+nominal=0.8 true=0.58 n=24   reject-if-misses>=9 power=0.74
+nominal=0.8 true=0.58 n=36   reject-if-misses>=12 power=0.89
+nominal=0.8 true=0.58 n=60   reject-if-misses>=18 power=0.98
+nominal=0.8 true=0.58 n=120  reject-if-misses>=32 power=1.00
+nominal=0.8 true=0.7 n=6    reject-if-misses>=4 power=0.07
+nominal=0.8 true=0.7 n=12   reject-if-misses>=6 power=0.12
+nominal=0.8 true=0.7 n=24   reject-if-misses>=9 power=0.27
+nominal=0.8 true=0.7 n=36   reject-if-misses>=12 power=0.39
+nominal=0.8 true=0.7 n=60   reject-if-misses>=18 power=0.55
+nominal=0.8 true=0.7 n=120  reject-if-misses>=32 power=0.81
+nominal=0.9 true=0.8 n=6    reject-if-misses>=3 power=0.10
+nominal=0.9 true=0.8 n=12   reject-if-misses>=4 power=0.21
+nominal=0.9 true=0.8 n=24   reject-if-misses>=6 power=0.34
+nominal=0.9 true=0.8 n=36   reject-if-misses>=8 power=0.43
+nominal=0.9 true=0.8 n=60   reject-if-misses>=11 power=0.68
+nominal=0.9 true=0.8 n=120  reject-if-misses>=19 power=0.90
+
+== 6. FIA moving-window arithmetic (equal-weight k-panel window) ==
+If state estimate E_t averages k panels and each panel has 1/k of plots:
+  SE(single panel) = sigma*sqrt(k); weight of new panel = 1/k;
+  SD(E_t - E_{t-1} | dropped panel known) = sigma/sqrt(k)
+  sigma=0.03 k=5  new-panel SE=0.067 resolution surprise SD=0.0134 true 5% shift in new panel moves E_t by 0.0100
+  sigma=0.03 k=7  new-panel SE=0.079 resolution surprise SD=0.0113 true 5% shift in new panel moves E_t by 0.0071
+  sigma=0.03 k=10 new-panel SE=0.095 resolution surprise SD=0.0095 true 5% shift in new panel moves E_t by 0.0050
+  sigma=0.05 k=5  new-panel SE=0.112 resolution surprise SD=0.0224 true 5% shift in new panel moves E_t by 0.0100
+  sigma=0.05 k=7  new-panel SE=0.132 resolution surprise SD=0.0189 true 5% shift in new panel moves E_t by 0.0071
+  sigma=0.05 k=10 new-panel SE=0.158 resolution surprise SD=0.0158 true 5% shift in new panel moves E_t by 0.0050
+  sigma=0.10 k=5  new-panel SE=0.224 resolution surprise SD=0.0447 true 5% shift in new panel moves E_t by 0.0100
+  sigma=0.10 k=7  new-panel SE=0.265 resolution surprise SD=0.0378 true 5% shift in new panel moves E_t by 0.0071
+  sigma=0.10 k=10 new-panel SE=0.316 resolution surprise SD=0.0316 true 5% shift in new panel moves E_t by 0.0050
+
+== 7. Binary event lane (Brier), Monte Carlo ==
+p0=0.05 AUC=0.65 delta=0.046 n80(fixed)=2862
+p0=0.05 AUC=0.75 delta=0.067 n80(fixed)=1383
+p0=0.05 AUC=0.85 delta=0.094 n80(fixed)=707
+p0=0.1  AUC=0.65 delta=0.071 n80(fixed)=1239
+p0=0.1  AUC=0.75 delta=0.106 n80(fixed)=552
+p0=0.1  AUC=0.85 delta=0.153 n80(fixed)=265
+p0=0.2  AUC=0.65 delta=0.103 n80(fixed)=587
+p0=0.2  AUC=0.75 delta=0.170 n80(fixed)=215
+p0=0.2  AUC=0.85 delta=0.261 n80(fixed)=92
+
+== 8. Georgia FIA publication lag (END_INVYR -> POP_EVAL.CREATED_DATE), from GA_POP_EVAL.csv ==
+  INVYR 2014: created 2015-09-02  lag 8.0 months after year end
+  INVYR 2015: created 2016-07-28  lag 6.9 months after year end
+  INVYR 2016: created 2018-02-12  lag 13.4 months after year end
+  INVYR 2017: created 2019-02-25  lag 13.8 months after year end
+  INVYR 2018: created 2020-03-12  lag 14.4 months after year end
+  INVYR 2019: created 2021-01-28  lag 12.9 months after year end
+  INVYR 2020: created 2022-02-16  lag 13.5 months after year end
+  INVYR 2021: created 2022-12-23  lag 11.7 months after year end
+  INVYR 2022: created 2024-02-12  lag 13.4 months after year end
+  INVYR 2023: created 2025-01-22  lag 12.7 months after year end
+  INVYR 2024: created 2025-12-04  lag 11.1 months after year end
+  INVYR 2025: created 2026-07-27  lag 6.8 months after year end
+  min 6.8  median 12.8  max 14.4 months
+
+== 9. Alpha spending alpha_i = alpha/[i(i+1)] (robotics ADR, E088): sample-size inflation ==
+  submission i=1   alpha_i=2.50e-02 fixed-n inflation x1.27  (delta=0.3 -> n=88)
+  submission i=2   alpha_i=8.33e-03 fixed-n inflation x1.69  (delta=0.3 -> n=117)
+  submission i=5   alpha_i=1.67e-03 fixed-n inflation x2.31  (delta=0.3 -> n=160)
+  submission i=10  alpha_i=4.55e-04 fixed-n inflation x2.80  (delta=0.3 -> n=194)
+  submission i=20  alpha_i=1.19e-04 fixed-n inflation x3.30  (delta=0.3 -> n=228)
+  submission i=50  alpha_i=1.96e-05 fixed-n inflation x3.97  (delta=0.3 -> n=274)
+
+== 10. Catastrophe-frequency lane: Poisson rate ratio 2 (one-sided alpha=0.05, power 0.8) ==
+  expected events under H0 needed: mu0=9.0 (mu1=18.0)
+  annual rate per independent unit 0.1: independent unit-years needed 90; over 2 years -> 45 independent units
+  annual rate per independent unit 0.02: independent unit-years needed 450; over 2 years -> 225 independent units
+  annual rate per independent unit 0.01: independent unit-years needed 901; over 2 years -> 450 independent units
+  annual rate per independent unit 0.002: independent unit-years needed 4,504; over 2 years -> 2,252 independent units
+
+== 11. FIA resolution within 24 months of R=Jan 1 (strict: INVYR = year(R)) ==
+  Georgia years with lag <= 12.0 months: 5/12 = 0.42
+
+== 9. Alpha spending alpha_i = alpha/[i(i+1)] (robotics ADR, E088): sample-size inflation ==
+  submission i=1   alpha_i=2.50e-02 fixed-n inflation x1.27  (delta=0.3 -> n=88)
+  submission i=2   alpha_i=8.33e-03 fixed-n inflation x1.69  (delta=0.3 -> n=117)
+  submission i=5   alpha_i=1.67e-03 fixed-n inflation x2.31  (delta=0.3 -> n=160)
+  submission i=10  alpha_i=4.55e-04 fixed-n inflation x2.80  (delta=0.3 -> n=194)
+  submission i=20  alpha_i=1.19e-04 fixed-n inflation x3.30  (delta=0.3 -> n=228)
+  submission i=50  alpha_i=1.96e-05 fixed-n inflation x3.97  (delta=0.3 -> n=274)
+
+== 10. Catastrophe-frequency lane: Poisson rate ratio 2 (one-sided alpha=0.05, power 0.8) ==
+  expected events under H0 needed: mu0=9.0 (mu1=18.0)
+  annual rate per independent unit 0.1: independent unit-years needed 90; over 2 years -> 45 independent units
+  annual rate per independent unit 0.02: independent unit-years needed 450; over 2 years -> 225 independent units
+  annual rate per independent unit 0.01: independent unit-years needed 901; over 2 years -> 450 independent units
+  annual rate per independent unit 0.002: independent unit-years needed 4,504; over 2 years -> 2,252 independent units
+
+== 11. FIA resolution within 24 months of R=Jan 1 (strict: INVYR = year(R)) ==
+  Georgia years with lag <= 12.0 months: 5/12 = 0.42

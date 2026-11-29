@@ -1,0 +1,6 @@
+bead	req_id	change
+BD-049	B3D-WP-01b-32	done_when and title narrowed to apply_card (patched); move claim-level tests to BD-050; lift open-b3 if nothing else is open
+BD-050	B3D-WP-01b-32	done_when gains the claim-level map clauses and title gains `map(claim, card)` and NL-13 (patched)
+BD-050	B3D-LEAD-06	rename NL-6 enum to IdentificationFallback; field fallback: Option<IdentificationFallback>
+BD-813	B3D-LEAD-06	02b-03 does not cover BD-813 (FMT-RATIFY-1 holds no key; ratification signing stays M2, OPEN-AUTH-1); drop its OPEN-B3 02b-03 line and lift open-b3
+BD-036	B3D-WP-01b-32	now depends on BD-050 for map (edge added by the lead); cite BD-050's map, not BD-049's

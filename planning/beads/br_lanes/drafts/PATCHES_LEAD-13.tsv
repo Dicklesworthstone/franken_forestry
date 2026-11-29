@@ -1,0 +1,5 @@
+id	field	old	new	reason
+BD-063	title	§12.5 G-LEDGER: dangling reference, digest mismatch, stale basis (FFOREST-REF-217, 218, 214)	§12.5 G-LEDGER: dangling reference, digest mismatch, stale basis, HumanAct verification (FFOREST-REF-217, 218, 214, 247; `registries/human_keys.toml`)	B3D-WP-02b-26
+BD-063	done_when	all three codes present in `registries/refusals.toml`.	`fforest_ledger::humanact::verify` alone mints VerifiedHumanAct from a HumanAct whose Ed25519 signature, `registries/human_keys.toml` key, world and window verify, else 247 (exit 7); all four codes present in `registries/refusals.toml`.	B3D-WP-02b-26
+BD-040	done_when	210–246 and 490–492	210–247 and 490–492	B3D-WP-02b-26
+BD-040	done_when	245 exit 5,	245 exit 5, 247 exit 7,	B3D-WP-02b-26

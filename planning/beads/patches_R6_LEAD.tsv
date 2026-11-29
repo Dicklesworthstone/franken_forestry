@@ -1,0 +1,7 @@
+id	field	old	new	reason
+BD-029	depends+	-	BD-626,BD-627	R6 lead A01/A09: artifact graph check and schedule model are M0 WP-00 checks
+BD-330	depends+	-	BD-600,BD-620,BD-635	R6 lead A07/A08/LD6-8: M0 delivers the card contract, partner register and program register
+BD-349	depends+	-	BD-605	R6 lead A07: GATE-SLICE-01 is an M1 exit gate
+BD-348	depends+	-	BD-609,BD-619,BD-634	R6 lead A07/A08: GATE-SLICE-01 (M2), WP-18 and WP-19 exits
+BD-499	depends+	-	BD-610	R6 lead A07: GATE-SLICE-01 is an M3 exit gate
+BD-529	depends+	-	BD-611,BD-649	R6 lead A07/LD6-8: GATE-SLICE-01 (M4) and the WP-20 exit

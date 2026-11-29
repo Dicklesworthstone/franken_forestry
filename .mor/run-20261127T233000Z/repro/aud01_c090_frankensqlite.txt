@@ -1,0 +1,64 @@
+# aud01_c090_frankensqlite.txt 2026-11-28T02:35:29Z
+## HEAD
+9433883bb38c2c7290326eb85f8bfc111b4717d4 2026-11-27 16:25:18 -0500
+## git show HEAD:Cargo.toml | sed -n 205,220p
+lru = "0.19"
+rusqlite = { version = "0.41.1", features = ["bundled", "backup"] }
+# `default-features = false` drops asupersync's proc-macro/runtime extras from
+# every fsqlite crate. Keep this registry-resolvable so downstream git consumers
+# can build FrankenSQLite without a private `/dp/asupersync` checkout; local
+# asupersync development belongs in an uncommitted Cargo patch/config override.
+# Native context attachment and blocking-pool discovery share Asupersync types
+# and thread-local state with callers. Cx appears in public APIs. The engine
+# uses Asupersync 0.6 throughout (the published 0.4 line uses 0.5), so a
+# release built from this pin is breaking for callers. Allowing older runtime
+# minors here would split those types across consumers.
+asupersync = { version = "0.7.0", default-features = false }
+futures-lite = "2.6.1"
+
+# Dev dependencies
+criterion = { version = "0.8", features = ["html_reports"] }
+## git show v0.5.1:Cargo.toml asupersync lines
+210-# asupersync development belongs in an uncommitted Cargo patch/config override.
+211-# Native context attachment and blocking-pool discovery share Asupersync types
+212-# and thread-local state with callers. Cx appears in public APIs. The engine
+213-# uses Asupersync 0.6 throughout (the published 0.4 line uses 0.5), so a
+214-# release built from this pin is breaking for callers. Allowing older runtime
+215-# minors here would split those types across consumers.
+216:asupersync = { version = "0.6.2", default-features = false }
+217-futures-lite = "2.6.1"
+218-
+## version at HEAD and v0.5.1
+## rev-list --count v0.5.1..HEAD
+543
+## tags (latest 5)
+v0.5.1 2026-11-21
+v0.4.13 2026-11-01
+archive/master-312dc354d 2026-10-25
+v0.4.12 2026-10-13
+fsqlite-vfs-v0.4.11 2026-10-09
+## log of asupersync line changes
+fe5265ca6 2026-06-02 fix(deps): drop asupersync default-features so test-internals stop leaking (#104)
+8734abde1 2026-03-22 fix: replace asupersync path dep with crates.io version (fixes #42)
+e803849a2 2026-02-25 feat: refactor connection handling and expand begin_concurrent with new e2e test
+## working-tree dirty files
+?? .ee/
+?? .gh399_brief.md
+## HEAD Cargo.toml line 216 exactly
+asupersync = { version = "0.7.0", default-features = false }
+## workspace.package version HEAD and v0.5.1
+## commit that changed 0.6.2->0.7.0
+2fd94f0f7 2026-11-27 deps: align asupersync with the 0.7.0 suite runtime
+## crates.io fsqlite
+max_version 0.5.1 max_stable 0.5.1 updated 2026-11-21T17:23:47.298978Z
+[('0.5.1', '2026-11-21'), ('0.5.0', '2026-11-13'), ('0.4.13', '2026-11-01'), ('0.4.12', '2026-10-13'), ('0.4.10', '2026-10-07')]
+## crates.io fsqlite 0.5.1 dependencies (asupersync)
+[('asupersync', '^0.6.2', 'dev', False), ('fsqlite-core', '^0.5.1', 'normal', False), ('asupersync', '^0.6.2', 'normal', True)]
+## crates.io fsqlite-core 0.5.1 deps (asupersync)
+[('asupersync', '^0.6.2', 'normal', False), ('asupersync', '^0.6.2', 'dev', False), ('asupersync', '^0.6.2', 'normal', False)]
+## version lines HEAD / v0.5.1
+## 2fd94f0f7 in any tag?
+(end)
+## version occurrences HEAD
+3:version = "0.5.1"
+## v0.5.1

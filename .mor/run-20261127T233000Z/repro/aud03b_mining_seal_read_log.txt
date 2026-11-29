@@ -1,0 +1,20 @@
+# AUD03b read-only mining read, 2026-11-28T02:53:35Z (git show only; working tree not touched)
+1ea859e774bad73dcac60b0fd3ba76608f92097d 2026-11-27
+seal.rs SealKey::mint (deterministic from seed_root and harness_tag):
+55:    pub(crate) fn mint(seed_root: u64, harness_tag: &str) -> Self {
+57:        buf.extend_from_slice(b"FMINE-SEAL-V1:");
+112:    pub const fn seed_root(&self) -> u64 {
+123:    pub fn open(&self, key: &SealKey) -> Result<&T, SealError> {
+harness.rs public constructor / generate / open:
+85:    pub fn new(seed_root: u64, harness_tag: &str) -> Self {
+92:    pub fn generate_open_pit_au(
+113:    pub fn open_geology_truth<'a>(
+130:    pub fn open_cu_au_truth<'a>(
+148:    pub fn open_mill_balance_truth<'a>(
+268:        // Same seed + config yields bit-identical observations and truth commitment.
+worlds.rs raw generator visibility:
+27:pub enum WorldCondition {
+209:pub(crate) fn generate_open_pit_au_raw(
+plan §33.1 and §33.4 at 1ea859e7:
+7176:¦ **Known answers** ¦ FrankenMining recovers seeded truth on synthetic data, with calibrated intervals ¦ That real deposits behave like the generator ¦ `fmine-gen` replicates, SBC, coverage (§33.3) ¦ "recovers injected biases with c% coverage over n replicates" ¦
+7242:¦ Hindcast ¦ Rolling-origin evaluation with as-known-at inputs only; no hindsight (§22.6) ¦

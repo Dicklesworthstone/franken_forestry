@@ -1,0 +1,34 @@
+req_id	part	old	new
+B3D-WP-00F-2	P5B.md	GATE-DATA-01 | CI compliance gate: T1–T4 firewall	GATE-DATA-01 | Security: CI compliance gate: T1–T4 firewall
+B3D-WP-00F-2	P5B.md	GATE-DATA-02 | M0 Week-1 federal mirror completeness	GATE-DATA-02 | Discipline: M0 Week-1 federal mirror completeness
+B3D-WP-00F-2	P5B.md	GATE-DATA-03 | MVC-0 zero-drop quarantine	GATE-DATA-03 | Discipline: MVC-0 zero-drop quarantine
+B3D-WP-00F-2	P5A.md	GATE-INT-FSQL-02 | fsqlite reads FIADB equal to sqlite3	GATE-INT-FSQL-02 | Parity: fsqlite reads FIADB equal to sqlite3
+B3D-WP-00F-3	P2.md	"a `TransformCap` that BD-050's `derive` mints from the registered transform, or that a leaf's §33 source adapter or
+ledger record mints (above `Assertion` only in fforest-ingest and fforest-ledger, per `xtask check-caps`)."	"a `TransformCap` that BD-050's `derive` mints from the registered transform, or that a leaf's §33 source adapter,
+ledger record or §13.4 `area_gis_claim` mints (above `Assertion` only in fforest-ingest, fforest-ledger and
+fforest-landbase::coverage, per `xtask check-caps`)."
+B3D-WP-00F-3	P2.md	"  `CalibrationEvidence` and `VerifiedHumanAct` values minted only in fforest-ledger and fforest-verify (`xtask
+  check-caps`). A `Category` is never mapped to a probability or a number."	"  `CalibrationEvidence` values, minted only in fforest-ledger and fforest-verify, and `VerifiedHumanAct` values,
+  minted only by §12.4's `fforest_ledger::humanact::verify` (`xtask check-caps`). A `Category` is never mapped to
+  a probability or a number."
+B3D-WP-00F-a	P6_lead.md	"`derive_key(""FMT-GATE-1"")` for `definition`. Aliases refer to the owner's run and carry no independent run.
+"	"`derive_key(""FMT-GATE-1"")` for `definition`. Aliases refer to the owner's run and carry no independent run.
+BD-007 seeds the rows whose claim, owner and threshold the plan states. Every other gate's run bead registers
+its row with `xtask gate record <GATE> --register <row.toml>` before the gate's first run, and each run bead adds
+its own run slot that way before that slot's first run. A malformed or duplicate row, or a row inserted or changed
+(other than by a new slot) after the gate's first run, refuses 240 (exit 8). GateDef has no argv: each record's
+`command` holds it.
+"
+B3D-WP-00F-b	P6_lead.md	"synthetic `Reconciliation` → FFOREST-REF-259/8. Only
+"	"synthetic `Reconciliation` → FFOREST-REF-259/8. BD-007, BD-540 and BD-270 check a record's `definition`
+against `registries/gates.toml` as it stood at that record's `commit`, since a later run slot changes the row
+digest. Only
+"
+B3D-WP-00F-d	P01_lead.md	"  in an earlier milestone's FMT-ALLOW-1 `registries` list must exist once a later milestone is active (§31.8).
+"	"  in an earlier milestone's FMT-ALLOW-1 `registries` list must exist once a later milestone is active (§31.8).
+  A §36 gate with no `registries/gates.toml` row is `pending` until its earliest register milestone is exited,
+  that is, until FMT-ALLOW-1 `active` has moved past it; then the missing row fails. A gate with no milestone
+  stays `pending`.
+"
+B3D-WP-00F-e	P5A.md	| CxOutsideRuntime | an INV-CX-1 ban outside its exempt module (asupersync path, clock, spawn, RNG; fs, net or env in S0/K) |	| CxOutsideRuntime | an INV-CX-1 ban outside its exempt module (asupersync path, clock, spawn, RNG; fs, net or env in S0/K), a §7.4 or INV-CLAIM-3 capability path outside its named modules, or an fsqlite path outside FF-SQL-00's `confined_to` |
+B3D-WP-00F-f	P5A.md	| DependencyRowIncomplete | suite dependency without an exact pin;	| DependencyRowIncomplete | suite (asupersync included), `nix` or Ed25519 crate dependency without its row's exact pin;

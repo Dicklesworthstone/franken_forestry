@@ -1,0 +1,37 @@
+bead	req_id	change
+BD-301	B3D-LEAD-15c-1	"`xtask gen verbs` also writes FMT-VERBPLACE-1 `fforest-cli/src/verbs/placement.toml`. Rows at or below the ceiling are built for dispatch, discovery and robot-docs, and rows above it are locked-name. `xtask check-allowlist` passes on the M0 tree. Test `ceiling_m0_vs_m1` also checks the built sets. Replace the description's ""its artifact and path are OPEN-B3 B3D-WP-00-05"" with this rule."
+BD-302	B3D-LEAD-15c-1	BD-302 no longer writes placement.toml. At M1 it builds the locked-name table only from the file's `locked-name` rows, and keeps the 322/323 rows and goldens.
+BD-301	B3D-LEAD-15c-2	BD-301 writes the `fforest_cli::handlers::<cluster>::…` adapters for the rows of BD-018 (seven substrate rows), BD-049 (units) and BD-051 (claim). Each adapter calls the owner's library function and returns its bytes (-3). `xtask check-verbs` (528) passes with one adapter per dispatch-built row.
+BD-329	B3D-LEAD-15c-2	BD-329 writes no adapters: drop the -09-10 line that gave it the WP-00, WP-02, WP-03 and WP-08 rows' adapters. It keeps the help goldens that B3D-WP-08-69 gives it.
+BD-070	B3D-LEAD-15c-2	BD-070 writes the adapters for its own eight rows: head, verify, anchor, cas get, cas verify, cert show, act digest and act commit. The replay and bundle verify adapters are in -8.
+BD-108	B3D-LEAD-15c-2	BD-108 writes the adapters for its ten `fforest data` leaves. The eight ingest-backed leaves run the fforest-ingest bin through fforest-runtime, as in B3D-WP-03-40.
+BD-117	B3D-LEAD-15c-2	BD-117 writes the adapters for its `data exchange promote` and `data exchange withdraw` rows.
+BD-285	B3D-LEAD-15c-2	BD-285 writes the adapter for `forecast score`, which calls its forecast_registry::verbs function (B3D-WP-08-58).
+BD-289	B3D-LEAD-15c-2	BD-289 writes the adapters for its M0 forecast leaves (due, ledger, register and resolve), which call the forecast_registry::verbs functions (B3D-WP-08-58).
+BD-770	B3D-LEAD-15c-2	BD-770 writes the adapters for its M1 forecast leaves (lanes, monitor and investigate).
+BD-301	B3D-LEAD-15c-3	Under the M0 ceiling, the generated main prints the leaf's P-8 payload, or the P-8 S0 Refusal (BD-040) with its exit. This covers parse and world errors too. From the M1 ceiling, the adapters wrap both in FMT-ENV-1 (BD-303). The e2e step over every M0 row parses P-8.
+BD-108	B3D-LEAD-15c-3	"At M0, main keeps the fforest-ingest result line in CAS, rechecks the staged digests and prints the P-8 IngestLeafResult. The FMT-ENV-1 wrap comes with BD-303 at M1. BD-108's done_when, ""wrap its IngestLeafResult in FMT-ENV-1"", is over 800 characters, so it is read with this ceiling rule. The lead may trim it."
+BD-301	B3D-LEAD-15c-4	"Generate flags by ceiling.
+- Under the M0 ceiling: --json, --ndjson, --color and --world; --view on read and explain rows; and --dry-run where dry_run allows it.
+- Only from the M1 ceiling: --budget-bytes, --fields, --limit, --cursor, --count, --wait, --async, --progress and --summary-only.
+- Tests `async_job_leaf_takes_wait_and_async` and `read_leaf_takes_budget_flags` run at the M1 ceiling. Add an M0 case in which those flags are 110."
+BD-301	B3D-LEAD-15c-5	"Split two outputs by ceiling.
+- Help footer: under the M0 ceiling it has only the --json and exits lines, and from M1 it has §29.5's four. `help_footer_four_lines` runs at the M1 ceiling, and the five substrate goldens are M0 goldens.
+- Unbound-world 110: under the M0 ceiling, fix_cmd is null and fix_hint names `--world <id>`. From M1 the fix_cmd is `fforest world list`.
+- At M0 the bin accepts any well-formed §28.4 id and passes it to the leaf, whose G-WORLD check applies.
+- The step re-homed from BD-051 checks the M0 form."
+BD-097	B3D-LEAD-15c-6	Its `fforest data quarantine` CLI step moves to BD-108's tests. The ImportQuarantineRegion requirements, library-level steps and fixtures stay here.
+BD-100	B3D-LEAD-15c-6	Its `fforest data corpus audit --check-evalid` and `data resolver list` CLI steps move to BD-108's tests. The EVALID reader, snapshot guard and fixtures stay here.
+BD-105	B3D-LEAD-15c-6	Its `fforest data mirror` CLI step for primary documents moves to BD-108's tests. The AnalogMillUniverse builder and fixtures stay here.
+BD-107	B3D-LEAD-15c-6	Its `fforest data corpus build` and `corpus audit` CLI steps move to BD-108's tests. The MVC-0 manifest compiler, the sealed VAL split and the fixtures stay here.
+BD-108	B3D-LEAD-15c-6	BD-108's tests gain the CLI steps moved from BD-097, BD-100, BD-105 and BD-107. Each runs through the generated bin on the source bead's fixtures, with the same expected codes.
+BD-106	B3D-LEAD-15c-6	"depends+ BD-108. e2e step 4 (`data license-check`) runs against the registered leaf. Drop the ""verb missing"" tolerance."
+BD-070	B3D-LEAD-15c-7	"Changes for the required --cell.
+- `ledger act commit` gains the required [[verb.arg]] --cell, exactly as in the §12.4 row.
+- act_commit takes the LedgerCell and appends to it under that cell's writer lock.
+- An unregistered cell, or CELL-GYM, refuses 110 with where_ `arg.--cell`.
+- `e2e/ledger.sh` adds: commit with --cell CELL-FCST; a missing --cell gives 110/2; --cell CELL-GYM gives 110/2.
+- --dry-run reports the would-be HumanActId for that cell."
+BD-067	B3D-LEAD-15c-8	BD-067 writes the `fforest_cli::handlers::ledger::replay` adapter over its replay library function. BD-070 registers the row.
+BD-840	B3D-LEAD-15c-8	BD-840 writes the `fforest_cli::handlers::ledger::bundle_verify` adapter over its bundle verify function. BD-070 registers the row.
+BD-821	B3D-LEAD-15c-9	"depends+ BD-301. BD-821 writes the adapters for its four substrate card and ask rows. Its ""callable with --json"" steps run through the generated bin, and print P-8 at M0 (-3)."

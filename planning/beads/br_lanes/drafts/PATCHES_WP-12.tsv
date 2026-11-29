@@ -1,0 +1,8 @@
+id	field	old	new	reason
+BD-391	done_when	xtask check-registries enforces one row and test per code.	xtask check-registries enforces one row per code; refusal_3xx_tests_cover_rows requires tests/fixtures/refusal/ref_<nnn>.json and a ref_<nnn> test for every row.	B3D B3D-WP-12-06
+BD-392	done_when	invalid refs fail.	invalid refs fail (218).	B3D B3D-WP-12-12
+BD-402	done_when	imports scale tickets through quarantine as observations (missing dialect 260)	imports scale tickets through fforest data quarantine with its syn-scale-ticket-v1 dialect row as observations (missing dialect 260)	B3D B3D-WP-12-03
+BD-404	done_when	exclude authority verbs from MCP	set mcp.excluded on world mandate derive and world charter issue (authority issue, B3D-WP-09-16)	B3D B3D-WP-12-22
+BD-406	done_when	spillover, confounding or failed overlap blocks the unsupported claim.	spillover, confounding or failed overlap blocks the unsupported claim (104).	B3D B3D-WP-12-60
+BD-419	done_when	Doctor reports Real closed, MCP admitted and review battery Pending.	Doctor reports real closed and mcp_sidecar admitted; xtask gate closure --milestone M3 lists GATE-REVIEW-01 Pending.	B3D B3D-WP-12-54
+BD-412	depends+		BD-402	B3D B3D-WP-12-52

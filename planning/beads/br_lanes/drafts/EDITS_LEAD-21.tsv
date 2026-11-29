@@ -1,0 +1,66 @@
+req_id	part	old	new
+B3D-LEAD-21a	P5A.md	Three kinds live in their own crate	Four kinds live in their own crate
+B3D-LEAD-21a	P5A.md	  - a T verifier's own record format: FMT-REVIEW-1 (`fforest-verify::testpit`).	"  - a T verifier's own record format: FMT-REVIEW-1 (`fforest-verify::testpit`);
+  - a format whose type lives in the S1, E or U crate that owns its store or surface (520 still checks sibling
+    types): FMT-LEDGER-1, FMT-CAS-1's store (its framing is S0 `fforest-core::cas`), FMT-WITNESS-1,
+    FMT-BOOTCHAIN-1, FMT-SCORECARD-1, FMT-ENV-1, FMT-VERBS-1, FMT-BRIEF-1 and FMT-VERBPLACE-1."
+B3D-LEAD-21a	P5A.md	"# registries/crossings.toml (FMT-CROSS-1, BD-016), §30.6 TOML; one [[crossing]] per table row and direction
+"	"# registries/crossings.toml (FMT-CROSS-1, BD-016), §30.6 TOML; one [[crossing]] per table row and direction
+# Row type and decoder: S0 `fforest-core::assurance` (BD-117, B3D-LEAD-21a); `xtask check-crossings` keeps
+# its std-only reader (B3D-WP-00-10), and BD-117's golden decodes the same rows.
+"
+B3D-LEAD-21a	P5A.md	"```rust
+pub struct CardPin { pub fsim_rev: String, pub files: Vec<CardPinFile> } // FMT-CARDPIN-1"	"```rust
+// CardPin and CardPinFile: S0 `fforest-core::assurance` (BD-449, B3D-LEAD-21a); `xtask cards sync` keeps its
+// std-only writer (B3D-WP-00-10), and BD-449's golden decodes its bytes unchanged.
+pub struct CardPin { pub fsim_rev: String, pub files: Vec<CardPinFile> } // FMT-CARDPIN-1"
+B3D-LEAD-21b	P2.md	"(E031, E039). Homes: `fforest-ledger` (`cas`, `ledger`, `witness`, `replay`, `forecast_registry`);
+`fforest-core` (`hash`, `det`, `rand`, `kernelctl`)."	"(E031, E039). Homes: `fforest-ledger` (`cas` store, `ledger`, `witness`, `replay`, `forecast_registry`);
+`fforest-core` (`cas` framing, `hash`, `det`, `rand`, `kernelctl`)."
+B3D-LEAD-21b	P2.md	"- **FMT-CAS-1 (BD-061).** Split payload at successive 4,194,304-byte boundaries. Keep the short last chunk
+  as-is."	"- **FMT-CAS-1 (BD-061).** The framing below (chunking, node bodies, digest framing and verification) is S0
+  `fforest-core::cas`, with no I/O; the store (`cas/` paths and publish order) is S1 `fforest-ledger::cas`.
+  The ingest and worker closures write objects through the S0 framing (B3D-LEAD-21b). Split payload at
+  successive 4,194,304-byte boundaries. Keep the short last chunk
+  as-is."
+B3D-LEAD-21b	P5A.md	lift,sha256,canonical,registry	lift,sha256,cas,canonical,registry
+B3D-LEAD-21d	P6_lead.md	"```rust
+pub enum OracleId { Tool { row: String }, Published { source: SourceId } }"	"```rust
+// OracleCaptureRecord: S0 `fforest-core::assurance` (BD-271, B3D-WP-08-08); OracleId is BD-030's S0 id.
+// T `fforest-verify::testpit` keeps the checks below.
+pub enum OracleId { Tool { row: String }, Published { source: SourceId } }"
+B3D-LEAD-21d	P6_lead.md	"```rust
+pub struct AdversarialCase {"	"```rust
+// S0 `fforest-core::assurance` (BD-735, B3D-WP-08-08); the testpit search writes and checks it.
+pub struct AdversarialCase {"
+B3D-LEAD-21d	P6_lead.md	"```rust
+pub enum Milestone { M0, M1, M2, M3, M4 }  // S0; §40.1 dates"	"```rust
+// S0 `fforest-core::assurance` (BD-270, B3D-WP-08-08): ClaimType, GateRun, GateDef, Verdict,
+// GateMeasurementRecord and GateAddendum. T `fforest-verify::gates` keeps the checks. Milestone and
+// GateRecordId stay BD-030's; EvidenceOutcome and KillAssessment stay BD-733's.
+pub enum Milestone { M0, M1, M2, M3, M4 }  // S0; §40.1 dates"
+B3D-LEAD-21d	P6_lead.md	"**FMT-GATE-1 (BD-007).** §30.6 TOML `[[gate]]`: id, claim (enum spelling), owner, threshold and optional alias_of
+"	"**FMT-GATE-1 (BD-007).** Its S0 row decoder is `fforest-core::assurance` (BD-270, B3D-WP-08-08); BD-007's
+xtask writer stays std-only. §30.6 TOML `[[gate]]`: id, claim (enum spelling), owner, threshold and optional alias_of
+"
+B3D-LEAD-21d	P5A.md	registry,data_contract`	registry,data_contract,assurance`
+B3D-LEAD-21e	P3A.md	"pub enum SitePrepKind { MechanicalBed, ShearPile, Rip, ChemicalOnly, PrescribedBurn, None }
+pub enum StockClass { BareRootOpenPollinated, BareRootCmc, ContainerizedVarietal, NaturalSeedling }
+"	"pub enum SitePrepKind { MechanicalBed, ShearPile, Rip, ChemicalOnly, PrescribedBurn, None }
+// StockClass is fforest-growth::state's (§14.4), so growth records it (B3D-LEAD-21e).
+"
+B3D-LEAD-21e	P3A.md	"pub struct TreatmentHistory(pub Vec<(ForestTime, TreatmentKind, Option<Qty>)>);
+"	"pub struct TreatmentHistory(pub Vec<(ForestTime, TreatmentKind, Option<Qty>, Option<(SpeciesCode, StockClass)>)>);
+// A §15.4 Plant appends (at, PlantingDensity, Some(tpa trees/ac), Some((species, stock))); observed records
+// and other kinds append None, and Some on another kind refuses 218. A Response card with species groups
+// reads each group's summed tpa for the date; one without groups reads the date's total (B3D-LEAD-21e).
+pub enum StockClass { BareRootOpenPollinated, BareRootCmc, ContainerizedVarietal, NaturalSeedling }
+"
+B3D-LEAD-21g	P3A.md	"// fforest-growth::cards (→ fforest-cards at M2): the types its reader returns; families imports them.
+"	"// fforest-growth::cards (→ fforest-cards at M2): the types its reader returns; families imports them.
+// Taper and Defect card bodies (B3D-WP-05a-104, B3D-LEAD-21g); §17 woodflow::stems (BD-207) reads them.
+pub struct TaperBody { pub equation: String, pub rows: Vec<(SpeciesCode, Vec<f64>)> } // species sorted, unique
+pub struct DefectBody { pub codes: Vec<DefectCode> } // sorted by code, unique
+pub struct DefectCode { pub code: u16 /* a PackedDefect value */, pub defect: String /* §17.9 */,
+    pub boundaries: Vec<Ratio> } // fractions of the record's ht_ft: ascending, unique, each in (0, 1)
+"

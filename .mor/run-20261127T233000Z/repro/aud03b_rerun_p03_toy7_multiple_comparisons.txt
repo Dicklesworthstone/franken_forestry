@@ -1,0 +1,11 @@
+TOY 7 — multiple comparisons (assumptions in header)
+  per-seed SD of paired gain: owner 8.4 pp, stand 18.3 pp; fixed held-out set of 10 seeds -> SE 2.66 pp (owner)
+    1 null submissions to one fixed held-out set: mean best reported 'improvement' -0.02 pp; P(at least one 'significant' at 5%) 4.9% (independence formula 5.0%)
+   14 null submissions to one fixed held-out set: mean best reported 'improvement' +4.52 pp; P(at least one 'significant' at 5%) 50.7% (independence formula 51.2%)
+   50 null submissions to one fixed held-out set: mean best reported 'improvement' +6.00 pp; P(at least one 'significant' at 5%) 92.7% (independence formula 92.3%)
+  200 null submissions to one fixed held-out set: mean best reported 'improvement' +7.28 pp; P(at least one 'significant' at 5%) 100.0% (independence formula 100.0%)
+  confirmation lane, 200 null requests per campaign, fresh draws, alpha_i = alpha/[i(i+1)]: P(any false promotion) 4.86% (bound 4.98%)
+  request   1: alpha_i 2.50e-02 -> ~139 sealed owner-worlds for 80% power at +2.0 pp
+  request  10: alpha_i 4.55e-04 -> ~306 sealed owner-worlds for 80% power at +2.0 pp
+  request 100: alpha_i 4.95e-06 -> ~489 sealed owner-worlds for 80% power at +2.0 pp
+  boundary: OU-exploiting timing policy on 256 fresh OU worlds: z ~ 8.8 -> promoted at every request index checked (searched up to 999,999); the same policy loses ~14% under the RW generator. The lane bounds false promotion relative to the sealed generator, not relative to forests.

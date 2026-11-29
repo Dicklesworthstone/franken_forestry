@@ -1,0 +1,9 @@
+AUD03b TOY7 VARIANTS
+SD_OWNER 8.40 pp, SE on 10 seeds 2.656 pp, one-sided z05 1.6449
+(1) rho 0.0, 14 null submissions on one fixed set: mean best +4.51 pp; P(any 'significant') 50.5%
+(1) rho 0.0, 50 null submissions on one fixed set: mean best +5.98 pp; P(any 'significant') 92.6%
+(1) rho 0.5, 14 null submissions on one fixed set: mean best +3.18 pp; P(any 'significant') 28.8%
+(1) rho 0.5, 50 null submissions on one fixed set: mean best +4.24 pp; P(any 'significant') 47.3%
+(1) rho 0.8, 14 null submissions on one fixed set: mean best +2.01 pp; P(any 'significant') 16.4%
+(1) rho 0.8, 50 null submissions on one fixed set: mean best +2.66 pp; P(any 'significant') 24.2%
+(2) 14 null requests, fresh draws each, fixed 5% level (no spending): P(any false promotion) 51.7%

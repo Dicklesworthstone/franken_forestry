@@ -1,0 +1,9 @@
+req_id	part	old	new
+B3D-LEAD-23	P3C.md	"| FFOREST-REF-403 | G-RISK-4 | StaleHazardLandscape | 6 | `fforest risk vintage show --unit <u>` |
+"	"| FFOREST-REF-403 | G-RISK-4 | StaleHazardLandscape | 6 | `fforest risk vintage show --unit <u>` |
+| FFOREST-REF-424 | KILL-RISK-PHYS | ContrastWithdrawn | 3 | null / use elicited or literature response cards |
+"
+B3D-LEAD-23	P3C.md	"FFOREST-REF-403 | StaleHazardLandscape: product predates the unit's disturbance (G-RISK-4) (exit 6) | §21.7
+"	"FFOREST-REF-403 | StaleHazardLandscape: product predates the unit's disturbance (G-RISK-4) (exit 6) | §21.7
+FFOREST-REF-424 | ContrastWithdrawn: KILL-RISK-PHYS fired; contrast lane withdrawn (exit 3) | §21.7
+"

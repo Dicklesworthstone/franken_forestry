@@ -1,0 +1,29 @@
+# aud01_c022_reference_class.txt 2026-11-28T03:01:44Z
+## mining @ 1ea859e7: crate dirs=43; reserves/oracles present: 0
+## mining @ 408f1e12: crate dirs=44; reserves/oracles present: 0
+## loc_budget.toml phase of present crates @ 1ea859e7
+registry rows: 60 present by phase: {'A': 33, 'B': 8, 'C': 1, '(no row)': 1}
+present non-A: ['fmine-capital', 'fmine-econ', 'fmine-explore', 'fmine-infer', 'fmine-lp', 'fmine-materials', 'fmine-optimize', 'fmine-telemetry', 'fmine-view', 'xtask']
+phase-A in registry but absent: ['fmine-oracles', 'fmine-reserves']
+## mining plan @1ea859e7: K.2 phrases
+-- 'stand-in workbook'
+8033:| BD-321 | Remove both silent fallbacks; move the stand-in workbook and every issuer-attributed literal to a synthetic lane that prints `synthetic` and cannot count toward GATE-BULL-01; relabel the stand-in tests and add a real-file ru
+9263:| 1 | Every figure in `fmine assure public --issuer barrick` comes from an in-code stand-in workbook or from literals. Any registered file that is missing or unreadable is silently replaced by the stand-in, per file, with exit 0. With 
+-- 'solved to hit'
+9264:| 2 | Figures labelled as Barrick's are wrong: FY2025 AISC 1,638 against a published $1,637/oz; 3,255 is attributable production, not ounces sold (3,318); FY2024 3,973 matches no gold-ounce cell; the corporate layer has the wrong sign;
+-- 'All 87 closed beads share one close reason'
+9266:| 4 | All 87 closed beads share one close reason citing GATE-BULL-01, closed within 12 seconds; four were closed over open blockers; at least 23 have unmet done-when conditions (no GATE-BULL-01 scorer, no INV-002 flags, no golden cards
+-- 'self-verified'
+## delivery README self-verified gates @1ea859e7
+13:- [`GATE-BM-01.md`](./GATE-BM-01.md) — lifted `VdbGrid` at 10⁸ active cells (`BD-191`): PASS measured locally at `ef49fcf` (ratio 1.352 ≤ 2.5); self-verified; the test is ignored in CI.
+14:- [`GATE-PUSH-PIT1.md`](./GATE-PUSH-PIT1.md) — MineLib UPIT exact with verified closure (`BD-250`): PASS measured locally at `ef49fcf` on all 11 instances; self-verified; MineLib's files are not co
+20:  - self-verified, and CI cannot run it.
+## FA README:10-30 @86f817fa (RED / status)
+16:> <!-- fa-verified-status -->Verified at 46e48c36102d (2026-11-23): RED
+26:> **Status (2026-11-23): implementation in progress.**
+2232:its redacted view is listed as `REDACTED`, with its contract, and ships no
+## FA README at current HEAD 47a8b993
+16:> <!-- fa-verified-status -->Verified at 46e48c36102d (2026-11-23): RED
+26:> **Status (2026-11-23): implementation in progress.**
+## mining GATE-ROBOT-01 record present @408f1e12?
+(end)

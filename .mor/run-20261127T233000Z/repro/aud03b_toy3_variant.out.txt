@@ -1,0 +1,15 @@
+AUD03b TOY3 VARIANTS
+setting sd 0.30 / half-life 1.5, theta 1.24 (original reports theta 1.24)
+(0) reproduction: share 0.02, eta 1.0: -5.38% (SE 0.61) (original -5.38%)
+(1) price-flexibility sensitivity of the market-impact sign flip (same untuned policy):
+    eta 0.10: share 0.000: +18.75%; share 0.005: +18.14%; share 0.010: +17.54%; share 0.020: +16.33%; share 0.050: +12.71%; share 0.100:  +6.68%
+    eta 0.25: share 0.000: +18.75%; share 0.005: +17.24%; share 0.010: +15.73%; share 0.020: +12.71%; share 0.050:  +3.67%; share 0.100: -11.41%
+    eta 0.50: share 0.000: +18.75%; share 0.005: +15.73%; share 0.010: +12.71%; share 0.020:  +6.68%; share 0.050: -11.41%; share 0.100: -39.08%
+    eta 1.00: share 0.000: +18.75%; share 0.005: +12.71%; share 0.010:  +6.68%; share 0.020:  -5.38%; share 0.050: -39.08%; share 0.100: -64.04%
+(2) harvest-capacity cap (price-taker, share 0): timing-policy gain vs fixed
+    cap 1.25x normal: -17.73% (SE 0.28)
+    cap 1.50x normal: -14.33% (SE 0.37)
+    cap 2.00x normal: -7.64% (SE 0.54)
+    cap 3.00x normal: +2.51% (SE 0.71)
+    cap none: +18.75% (SE 0.92)
+(3) default setting sd 0.20 / half-life 3.0 (theta 1.08), price-taker owner: -0.17% (SE 0.42) (original prints -0.17%)

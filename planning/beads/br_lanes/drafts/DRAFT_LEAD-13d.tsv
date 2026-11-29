@@ -1,0 +1,2 @@
+req_id	scope	decision	reason	plan_part	plan_old	plan_new	beads_changed
+B3D-LEAD-13d	plan+beads	§12.4's HumanAct sentence names the §28.3 authority daemon without its crate name.	Naming a §31.5 crate in §12.4 made the section's inferred layer ambiguous (check_edges).	P2.md			none

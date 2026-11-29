@@ -1,0 +1,30 @@
+bead	req_id	change
+BD-732	B3D-WP-07a-85	"every row gets `scope`: a non-empty, sorted array of §36 GateIds whose records may cite it (e.g. [""GATE-GYM-KA-01""]); carry basis and conventions stay in derivation and fixture bytes; drop the OPEN-B3 07a-85 note"
+BD-243	B3D-WP-07a-85	check-ka refuses 218 for a missing, empty, unsorted or malformed scope, and for a committed FMT-GATEREC-1 record whose inputs hold a row digest while its gate is not in the row's scope; tests `ka_scope_required_218`, `ka_record_outside_scope_218`; drop the OPEN-B3 note
+BD-244	B3D-WP-07a-86	planted.toml spellings: revision u32 from 1; input_sha256 64 lowercase hex; expected path plus expected_sha256 (218 on mismatch); tolerance a decimal string read as an exact rational × paired SE; seeds exactly 20 u64 on foil rows, absent elsewhere (218); drop the OPEN-B3 note; tests `planted_expected_sha_mismatch_218`, `planted_seeds_only_on_foil_218`
+BD-253	B3D-WP-07a-86	reads expected via expected_sha256 and tolerance as an exact rational; drop the OPEN-B3 07a-86 note
+BD-254	B3D-WP-07a-86	scores foils on each row's 20 seeds within the rational tolerance; drop the OPEN-B3 07a-86 note
+BD-255	B3D-WP-07a-86	reads the planted rows' spellings; drop the OPEN-B3 07a-86 note
+BD-233	B3D-WP-07a-87	"builds Checkpoint {version u16, epoch, world_state Digest32, controller_state Digest32, pending_reservations, open_obligations, trace_root} with digest derive_key(""FMT-GYMTRACE-1/checkpoint""); test `checkpoint_bytes_roundtrip`; drop the OPEN-B3 note"
+BD-241	B3D-WP-07a-87	tile-boundary checkpoints still record only completed replicate ids; drop the OPEN-B3 07a-87 note
+BD-235	B3D-WP-07a-100	the KernelRow id is gym-gen (Slug grammar); its done_when's `gym.gen` reads gym-gen until the lead's hand edit
+BD-246	B3D-WP-07a-101	Sim Mandate = episode-scoped fixture: MandateId plus allowed TierActionKind set, stand set and episode cash cap; gates actions (305), authorizes no release, not the S0 Mandate; drop the flag
+BD-231	B3D-WP-07a-101	the Authority check reads the Sim Mandate's class set, stand set and cash cap; passes with none declared
+BD-267	B3D-WP-07a-101	the capital arm's bound is the Sim Mandate's episode cash cap
+BD-248	B3D-WP-07a-102	endpoint pv-per-ac; BL-NIPF bid = reference price × (1 − d), d on the card row, ASSUMED 1/5 and labelled until the gym lead replaces it; drop the flag
+BD-250	B3D-WP-07a-103	known-answer world = every WorldSpec input is a cited FMT-KA-1 ka or ka-input row; BL-7 is KILL-GYM-1's numerator on mb-confirm's CorrectlySpecified mb-1 worlds with BL-4's and BL-6's CRN pairs, never a comparator; drop the flag
+BD-238	B3D-WP-07a-103	the 617 test uses the known-answer-world definition: a world with a non-manifest input refuses 617
+BD-255	B3D-WP-07b-100	depends+ BD-256; FAM-01's n is BD-256's POWER-01 record n; drop the B3 reading
+BD-255	B3D-WP-07b-101	KILL-GYM-6 takes the §36.1 unarmed-kill form (KillAssessment and decision entry); BD-349 binds it
+BD-265	B3D-WP-07b-101	KILL-GYM-4 takes the §36.1 unarmed-kill form; BD-349 binds it; closes output= on the entry
+BD-266	B3D-WP-07b-101	KILL-GYM-FAM's M2 leg takes the §36.1 unarmed-kill form; BD-348 binds it; closes output= on the entry
+BD-349	B3D-WP-07b-101	binds the KILL-GYM-4 (BD-265) and KILL-GYM-6 (BD-255) KillAssessments
+BD-348	B3D-WP-07b-101	binds the KILL-GYM-FAM M2 KillAssessment (BD-266)
+BD-261	B3D-WP-07b-102	one CalCampaignResult (kind Null) per chosen lane in FMT-CAS-1, listed as (lane StudyRecord digest, object digest) in the GATE-CAL-02 measurement document; foil empty on every Null row; drop the B3 reading
+BD-295	B3D-WP-07b-102	reads the lane objects by digest and lists them in its KillAssessment support
+BD-294	B3D-WP-07b-102	a Null row with a non-empty foil refuses 218 on load
+BD-262	B3D-WP-07b-103	FS-1 POSCTL law = BD-247's lattice rule on FS-1's exogenous drivers, J and comparators from fs1-px; commit it as an FMT-CAS-1 object cited by every fs1-posctl row before the first M2 POSCTL campaign; drop the flag
+BD-267	B3D-WP-07b-104	capital arm: reinvest 1/4 of each annual epoch's positive net cash after obligations on §15.4 silviculture in the frozen order, up to the Sim Mandate cash cap, the rest paid out (ASSUMED, gym lead may replace before freeze); drop the flag
+BD-417	B3D-WP-07b-104	depends+ BD-348 (the M2 exit, which reaches BD-267); re-uses the frozen switches and capital values
+BD-230	B3D-WP-02a-01	a SameDateRank phase byte above 4 is noncanonical bytes and refuses 218 (§12 binary rule, B3D-WP-07a-20's 0–4); test `same_date_rank_phase_5_refuses_218`; drop the phase-range flag
+BD-262	B3D-LEAD-09	registers the M2 GATE-GYM-PX-01 and GATE-GYM-POSCTL-01 runs (gate_beads.tsv names BD-262); the B3 reading becomes the rule

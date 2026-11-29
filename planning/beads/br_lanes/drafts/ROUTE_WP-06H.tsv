@@ -1,0 +1,48 @@
+bead	req_id	change
+BD-191	B3D-WP-06a-100	The prepaid retained-interest fixture is PayAsCut x Executed: an elected prepayment emits one TaxDisposalEvent (RetainedInterestCut, DisposalDate::RetainedInterest paid/elect_paid) at prepayment and none at the later cut. LumpSumStanding x Executed is the closing/instalment-and-bond fixture (OutrightSale at closing). Drop the dual reading and the flag; prepaid_retained_interest_not_double_counted is that cell's check.
+BD-191	B3D-WP-06a-101	Confirm: BD-191 builds market::QtyBand { lo, hi, per } (lo <= hi) in fforest-market::market; contracts imports it. Drop the QtyBand ownership flag.
+BD-191	B3D-WP-06a-103	"SaleContract.digest is derive_key(""FMT-OFFER-1/SaleContract"") over P-8 bytes with the digest key absent; a differing stored value refuses 218."
+BD-191	B3D-WP-06a-104	Call BD-196's spec_current when a SaleContract is used; add test stale_sale_contract_refused_214 (214, exit 6).
+BD-192	B3D-WP-06a-104	Call BD-196's spec_current when a PriceMatrix is used; add test stale_price_matrix_refused_214 (214, exit 6).
+BD-193	B3D-WP-06a-102	RouteEntry.distance is ExactQty m scale 3 copied from RouteClaim.distance; radius is Option<ExactQty> m scale 3: exact Ratio in miles x 1,609.344, HalfEven once. Bookable compares in exact mm. Drop the Qty flag.
+BD-197	B3D-WP-06a-102	Read RouteEntry distance and radius as ExactQty (m, scale 3) when filling Bookable routes.
+BD-194	B3D-WP-06a-103	"Confirm: DegradeRuleRef = derive_key(""FMT-LOT-1/DegradeRule"") over DegradeRule's P-8 bytes with the id key absent; a differing stored value refuses 218. Drop the flag."
+BD-196	B3D-WP-06a-104	Confirm the ProductSpec-level 214 test; record builders (BD-191, BD-192, BD-197, BD-215) test their own use paths. Drop the guard-placement flag.
+BD-196	B3D-WP-06a-105	market trade show: --product outside the pinned HTS scope refuses 210 at domain.product, --origin with no pinned TradeMeasure row 210 at domain.origin (exit 3); unparseable token stays 110. CONTRACT.md and the verb row list 210. Drop the flag.
+BD-197	B3D-WP-06a-105	mill outlet show: --node the world does not hold refuses 210 at domain.node (exit 3); unparseable token stays 110. CONTRACT.md and the verb row list 210. Drop the flag.
+BD-197	B3D-WP-06a-106	woodflow check row lists 165 and exit 8; run BD-194's conservation check on stranded_lots[] (sum = unmatched_volume per (ProductSpec, period)); add test stranded_lots_conserve_165. Drop the flag.
+BD-198	B3D-WP-06a-107	"Set 178's runtime fix_hint (role text) and, when the task names its verb, requires_input = [InputNeed::Role { role: ""qual:admin"", verb }]; add test timing_refusal_requires_role_178."
+BD-201	B3D-WP-06a-107	Drop role_input_need_178, its streams construction for 178 and the 178 routing flag; BD-198 owns 178's runtime fields.
+BD-203	B3D-WP-06a-108	Sort the plan-cash CashflowLine list by (at, canonical P-8 bytes bytewise), duplicates kept; no per-line digest. Drop the flag.
+BD-203	B3D-WP-06a-109	year1_cash_yield = net owner cash dated in (t0, t0 + 1 y] / V0, exact Ratio, t0 the opening mark's date; test on §20.6's KA (30/100). Drop the flag.
+BD-207	B3D-WP-06a-103	StemInput.id is computed with the id key absent (see B3D-WP-06a-110).
+BD-207	B3D-WP-06a-110	"StemInput.id = derive_key(""FMT-LOT-1/StemInput"") over the record with id absent; draw = r; merge equal (species, draw, stations) by exact weight sum; output map id -> sorted StemProfileRefs. Drop the stem-key reading and flag."
+BD-207	B3D-WP-06a-111	tpa: exact dyadic Ratio x stand acres; 0 emits nothing; NaN, infinite, negative or overflow refuses 218 naming the record. Drop the flag.
+BD-207	B3D-WP-06a-112	At M1 a record with nonzero PackedDamage refuses 210 at domain.damage (whole buck, records and share named); drop 'PackedDamage decodes the same way' and the flag; M2 damage decoding waits on a later request.
+BD-209	B3D-WP-06a-113	The 64-bin KA must report exactly 38 unresolved interiors (age 29 bins 29-37, root bin 33); a different count fails the KA as a kernel defect. Replace 'report a change' and drop the flag.
+BD-210	B3D-WP-06a-114	"xtask check-caps (516), not check-allowlist, enforces FF-NX-00 confined_to [""fforest-woodflow"", ""fforest-market::market::clearing""]; BD-210 admits the row with those paths. Drop the flag."
+BD-210	B3D-WP-06a-115	Confirm: rewrite BD-190's two woodflow [[edge]] rows' from to fforest-woodflow (to unchanged); contracts -> market unchanged; no value edge. Drop the flag.
+BD-013	B3D-WP-06a-114	check-caps reads confined_to from every FMT-STACK-1 row; add a planted fnx_algorithms import outside FF-NX-00's paths (516).
+BD-208	B3D-WP-06a-114	Name xtask check-caps as the check that enforces FF-NX-00's confined_to; drop 'which of the four reads it' wording.
+BD-212	B3D-WP-06a-116	road appraise resolves the unique world candidate record for (segment, from:to); none refuses 210 at domain.candidate, several 218; Sim approvals from permit_lead. Drop the flag.
+BD-212	B3D-WP-06a-117	reconcile persists nothing at M2; the DisputeLedger is reported in the returned ReconciliationRecord; golden via BD-194's codec. Drop the flag.
+BD-217	B3D-WP-06b-100	No-pass close: write the NotApplicable decision entry (bead BD-217, inputs [BD-216's GATE-WOOD-05 GateRecordId]) and close output=<hex> command=<argv> on its copy in docs/delivery/artifacts/. Drop the flag.
+BD-216	B3D-WP-06b-100	BD-218/BD-219 close with their own NotApplicable gate records; BD-217 closes output= on its decision entry (done_when patch).
+BD-215	B3D-WP-06b-101	"Replace 'each format hashes under its own derive_key(""FMT-..."")' with per-type contexts; OfferId and QuoteBook.digest self-digests; QuoteBookId = derive_key(""QuoteBookId"") over P-8 [tenant, as_of, admission]; FMT-LOT-1 per App. H.2; K2 market < contracts < woodflow; DispatchReservation golden via BD-194's codec."
+BD-215	B3D-WP-06a-103	OfferId and QuoteBook.digest are computed with their own key absent; a differing stored value refuses 218.
+BD-215	B3D-WP-06a-104	Call BD-196's spec_current when an OutletOffer is used; add test stale_offer_edition_refused_214, separate from the expiry case.
+BD-007	B3D-WP-06b-102	Seed GATE-WOOD-03 (Reconciliation), GATE-WOOD-04, GATE-WOOD-05 (Discipline), GATE-DEC-01, GATE-DEC-02 (KnownAnswer) and GATE-DEC-03 (Discipline) at commit 1, runs [], with the arms and operating curves in B3D-WP-06b-102.
+BD-216	B3D-WP-06b-102	Append the GATE-WOOD-05 run slot (outcome RunsAppended) instead of inserting the full row; claim Discipline is now seeded.
+BD-218	B3D-WP-06b-102	Append the GATE-WOOD-04 run slot instead of inserting the full row; claim Discipline is seeded. Drop the claim-type flag.
+BD-219	B3D-WP-06b-102	Append the GATE-WOOD-03 run slot instead of inserting the full row; claim Reconciliation and the OC are seeded. Drop the claim-type flag.
+BD-223	B3D-WP-06b-102	Append the GATE-DEC-02 run slot instead of inserting the full row; claim KnownAnswer is seeded.
+BD-224	B3D-WP-06b-102	Append the GATE-DEC-03 run slot instead of inserting the full row; claim Discipline is seeded.
+BD-225	B3D-WP-06b-102	Append the GATE-DEC-01 run slot instead of inserting the full row; claim is KnownAnswer, not RobustValue, with arms [KILL-DEC-1] and the OC seeded. Drop the claim-type note.
+BD-222	B3D-WP-06b-103	Unregistered trigger source refuses 142 TriggerUnobservable (exit 3) naming the trigger; duplicate PlanTrigger.id stays 218; rename the tests. Drop the flag.
+BD-222	B3D-WP-06b-104	"salted_commitment = derive_key(""FMT-REVIEW-1/plan"") over P-8 [salt, FMT-DECCARD-1 digest of body] for every plan. Drop the context flag."
+BD-216	B3D-WP-06b-104	"Holdout commitment = derive_key(""FMT-GATEREC-1/holdout"") over P-8 [salt, ids digest]; ids digest = derive_key(""FMT-GATEREC-1/holdout-ids"") over the bytewise-sorted 24 window ids."
+BD-219	B3D-WP-06b-104	Verify the revealed salt and ids under FMT-GATEREC-1/holdout and /holdout-ids before scoring.
+BD-222	B3D-WP-06b-105	Confirm: OutletLost.max_haul_mi = the lost outlet's OutletStability.haul_limit_mi, the largest if several. Drop the flag.
+BD-227	B3D-WP-06b-106	material_band = FMT-CAS-1 root of the frozen P-8 rule object (statistic, $1/t, outcome map), listed in the entry's inputs. Drop the null alternative.
+BD-886	B3D-WP-06b-107	Outcome: fired ConfirmedHarmful, held ConfirmedUseful, missing c_rec BlockedByData (re-entry 'c_rec record filed'); a host mismatch re-times on one host and writes no assessment. Drop the flag.
+BD-221	B3D-WP-06b-108	Confirm: BD-221 declares the VoiProblem trait; ParticleIdx reused from its ancestor, declared verbatim only if none does. Drop the flag.

@@ -1,0 +1,2 @@
+req_id	scope	decision	reason	plan_part	plan_old	plan_new	beads_changed
+B3D-LEAD-13c	plan+beads	App. H.1 lists registries/human_keys.toml (B3D-WP-02b-26).	assemble requires every cited registry in H.1.	PH_appendixH_lead.md			none

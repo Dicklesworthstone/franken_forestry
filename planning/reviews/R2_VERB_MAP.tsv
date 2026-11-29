@@ -1,0 +1,240 @@
+old_spelling	new_spelling	owning_section
+fforest acct bridge	fforest acct bridge	§25.6
+fforest acct depletion	fforest acct depletion	§25.6
+fforest acct eliminate	fforest acct eliminate	§25.6
+fforest acct qoe	fforest acct qoe	§25.6
+fforest acct schedule	fforest acct schedule	§25.6
+fforest acct value-change	fforest acct value-change	§25.6
+fforest ask list	fforest substrate ask list	§32.12
+fforest brief	fforest brief	§29.8
+fforest brief basket	fforest brief basket	§29.8
+fforest brief portfolio	fforest brief portfolio	§29.8
+fforest brief stand	fforest brief stand	§29.8
+fforest brief tract	fforest brief tract	§29.8
+fforest brief plan	fforest brief plan	§29.8
+fforest brief sale	fforest brief sale	§29.8
+fforest calendar show	fforest units calendar show	§8.7
+fforest capabilities	fforest capabilities	§29.5
+fforest capital candidate	fforest value capital candidate	§20.11
+fforest capital program	fforest value capital program	§20.11
+fforest carbon enrol	fforest carbon enrol	§22.8
+fforest carbon render	fforest carbon render	§22.8
+fforest carbon reversal	fforest carbon reversal	§22.8
+fforest carbon triple	fforest carbon triple	§22.8
+fforest card contribute	fforest substrate card contribute	§32.12
+fforest card explain	fforest substrate card explain	§32.12
+fforest card show	fforest substrate card show	§32.12
+fforest card verify	fforest substrate card verify	§32.12
+fforest cas get	fforest ledger cas get	§12.6
+fforest cas verify	fforest ledger cas verify	§12.6
+fforest cert show	fforest ledger cert show	§12.6
+fforest charter issue	fforest world charter issue	§28.15
+fforest charter show	fforest world charter show	§28.15
+fforest claim absence	fforest claim absence	§7.6
+fforest claim adopt	fforest claim adopt	§7.6
+fforest claim show	fforest claim show	§7.6
+fforest claim trace	fforest claim trace	§7.6
+fforest claim why	fforest claim why	§7.6
+fforest company kpi	fforest decision kpi	§26.11
+fforest consult record	fforest obligations consult record	§23.6
+fforest contract compare	fforest woodflow contract compare	§17.12
+fforest contractor show	fforest field contractor show	§24.6
+fforest contractor verify	fforest field contractor verify	§24.6
+fforest corpus audit	fforest data corpus audit	§33.7
+fforest corpus build	fforest data corpus build	§33.7
+fforest crate contract	fforest substrate crate contract	§31.9
+fforest data catalog	fforest data catalog	§33.7
+fforest data license-check	fforest data license-check	§33.7
+fforest data mirror	fforest data mirror	§33.7
+fforest data notice	fforest data notice	§33.7
+fforest data quarantine	fforest data quarantine	§33.7
+fforest data verify	fforest data verify	§33.7
+fforest decision card	fforest decision card	§26.11
+fforest decision inspect	fforest decision inspect	§26.11
+fforest decision voi	fforest decision voi	§26.11
+fforest doctor	fforest doctor	§29.5
+fforest effect execute	fforest effect execute	§28.15
+fforest effect prepare	fforest effect prepare	§28.15
+fforest effect reconcile	fforest effect reconcile	§28.15
+fforest effect request-authority	fforest effect request-authority	§28.15
+fforest effect show	fforest effect show	§28.15
+fforest effect status	fforest effect status	§28.15
+fforest exchange promote	fforest data exchange promote	§30.10
+fforest exemption check	fforest obligations exemption check	§23.6
+fforest fa pin	fforest acct fa-pin	§25.6
+fforest fa slot	fforest acct slot	§25.6
+fforest field dialect	fforest field dialect	§24.6
+fforest field import	fforest field import	§24.6
+fforest field reconcile	fforest field reconcile	§24.6
+fforest forecast ledger	fforest forecast ledger	§10.9
+fforest forecast register	fforest forecast register	§10.9
+fforest forecast score	fforest forecast score	§10.9
+fforest growth contrast	fforest forest growth contrast	§14.7
+fforest growth family	fforest forest growth family	§14.7
+fforest growth fit	fforest forest growth fit	§14.7
+fforest growth forecast register	fforest forest growth forecast register	§14.6
+fforest growth project	fforest forest growth project	§14.7
+fforest growth skill	fforest forest growth skill	§14.7
+fforest growth validity	fforest forest growth validity	§14.7
+fforest gym baseline	fforest gym baseline	§27.19
+fforest gym campaign	fforest gym campaign	§27.19
+fforest gym detectors	fforest gym detectors	§27.19
+fforest gym discover	fforest gym discover	§27.19
+fforest gym env	fforest gym env	§27.19
+fforest gym mark	fforest gym mark	§27.19
+fforest gym policy	fforest gym policy	§27.19
+fforest gym qualify	fforest gym qualify	§27.19
+fforest gym receipt	fforest gym receipt	§27.19
+fforest gym tasks	fforest gym tasks	§27.19
+fforest gym world	fforest gym world	§27.19
+fforest hazard absence show	fforest risk absence show	§21.8
+fforest hazard contrast	fforest risk contrast	§21.8
+fforest hazard eventset	fforest risk eventset	§21.8
+fforest hazard generator	fforest risk generator	§21.8
+fforest hazard placement	fforest risk placement	§21.8
+fforest hazard vintage	fforest risk vintage	§21.8
+fforest inventory assimilate	fforest forest inventory assimilate	§14.7
+fforest inventory cut	fforest forest inventory cut	§14.7
+fforest inventory drain	fforest forest inventory drain	§14.7
+fforest inventory reconcile	fforest forest inventory reconcile	§14.7
+fforest inventory rollforward	fforest forest inventory rollforward	§14.7
+fforest inventory show	fforest forest inventory show	§14.7
+fforest inventory voi	fforest forest inventory voi	§14.7
+fforest kiln run	fforest mill kiln run	§18.12
+fforest landbase amend	fforest landbase amend	§13.7
+fforest landbase compile	fforest landbase compile	§13.7
+fforest landbase diff	fforest landbase diff	§13.7
+fforest landbase inspect	fforest landbase inspect	§13.7
+fforest landbase verify	fforest landbase verify	§13.7
+fforest ledger anchor	fforest ledger anchor	§12.6
+fforest ledger head	fforest ledger head	§12.6
+fforest ledger verify	fforest ledger verify	§12.6
+fforest liability show	fforest obligations liability show	§23.6
+fforest lift list	fforest substrate lift list	§30.10
+fforest lift verify	fforest substrate lift verify	§30.10
+fforest mandate derive	fforest world mandate derive	§28.15
+fforest mandate request	fforest world mandate request	§28.15
+fforest mandate show	fforest world mandate show	§28.15
+fforest market basket	fforest market basket	§19.12
+fforest market observe	fforest market observe	§19.12
+fforest market stress	fforest market stress	§19.12
+fforest market trade	fforest market trade	§19.12
+fforest mill balance	fforest mill balance	§18.12
+fforest mill card	fforest mill card	§18.12
+fforest mill curve	fforest mill curve	§18.12
+fforest mill option	fforest mill option	§18.12
+fforest mill outlet	fforest mill outlet	§18.12
+fforest money rate	fforest units money rate	§8.7
+fforest money show	fforest units money show	§8.7
+fforest next	fforest next	§29.5
+fforest obligation list	fforest obligations list	§23.6
+fforest obligation transition	fforest obligations transition	§23.6
+fforest plan check	fforest plan check	§26.11
+fforest plan diff	fforest plan diff	§26.11
+fforest plan draft	fforest plan draft	§26.11
+fforest plan request-ratification	fforest plan request-ratification	§28.15
+fforest protocol list	fforest carbon protocol list	§22.8
+fforest protocol show	fforest carbon protocol show	§22.8
+fforest refclass list	fforest claim refclass list	§7.6
+fforest refclass show	fforest claim refclass show	§7.6
+fforest refusal explain	fforest explain	§29.8
+fforest regime check	fforest forest regime check	§15.7
+fforest regime compare	fforest forest regime compare	§15.7
+fforest regime compile	fforest forest regime compile	§15.7
+fforest regime explain	fforest forest regime explain	§15.7
+fforest regime flip	fforest forest regime flip	§15.7
+fforest regime treatments	fforest forest regime treatments	§15.7
+fforest replay	fforest ledger replay	§12.6
+fforest req list	fforest obligations req list	§23.6
+fforest req matrix	fforest obligations req matrix	§23.6
+fforest req show	fforest obligations req show	§23.6
+fforest resolver list	fforest data resolver list	§33.7
+fforest resolver snapshot	fforest data resolver snapshot	§33.7
+fforest rights bundle	fforest carbon rights bundle	§22.8
+fforest rights income	fforest carbon rights income	§22.8
+fforest risk cvar	fforest risk cvar	§21.8
+fforest risk insurance	fforest risk insurance	§21.8
+fforest risk transmission	fforest risk transmission	§21.8
+fforest road appraise	fforest woodflow road appraise	§17.12
+fforest robot-docs	fforest robot-docs	§29.5
+fforest robot-docs autonomy	fforest robot-docs autonomy	§29.5
+fforest robot-docs examples	fforest robot-docs examples	§29.5
+fforest robot-docs exit-codes	fforest robot-docs exit-codes	§11.5
+fforest robot-docs flags	fforest robot-docs flags	§11.5
+fforest robot-docs guide	fforest robot-docs guide	§29.5
+fforest robot-docs refusals	fforest robot-docs refusals	§11.5
+fforest robot-docs schema	fforest robot-docs schema	§29.5
+fforest schedule certify	fforest schedule certify	§16.7
+fforest schedule check	fforest schedule check	§16.7
+fforest schedule diff	fforest schedule diff	§16.7
+fforest schedule explain	fforest schedule explain	§16.7
+fforest schedule propose	fforest schedule propose	§16.7
+fforest scope status	fforest substrate scope status	§31.9
+fforest score card	fforest world score card	§28.15
+fforest score compare	fforest world score compare	§28.15
+fforest score variance	fforest world score variance	§28.15
+fforest substrate drift	fforest substrate drift	§30.10
+fforest substrate status	fforest substrate status	§30.10
+fforest support check	fforest claim support check	§9.6
+fforest support show	fforest claim support show	§9.6
+fforest surface query	fforest substrate surface query	§32.12
+fforest surface show	fforest substrate surface show	§32.12
+fforest tax rule	fforest acct tax-rule	§25.6
+fforest time show	fforest units time show	§8.7
+fforest triage	fforest triage	§29.5
+fforest units cards	fforest units cards	§8.7
+fforest units map	fforest units map	§8.7
+fforest units show	fforest units show	§8.7
+fforest value compare	fforest value compare	§20.11
+fforest value dcf	fforest value dcf	§20.11
+fforest value decompose	fforest value decompose	§20.11
+fforest value lev	fforest value lev	§20.11
+fforest verify	fforest ledger bundle verify	§12.6
+fforest whatif	fforest decision whatif	§29.8
+fforest woodflow buck	fforest woodflow buck	§17.12
+fforest woodflow check	fforest woodflow check	§17.12
+fforest woodflow quote	fforest woodflow quote	§17.12
+fforest woodflow reconcile	fforest woodflow reconcile	§17.12
+fforest woodflow reserve	fforest woodflow reserve	§17.12
+fforest workorder prepare	fforest field workorder prepare	§24.6
+fforest world list	fforest world list	§28.15
+fforest world open	fforest world open	§28.15
+fforest world show	fforest world show	§28.15
+fforest forecast due	fforest forecast due	§10.9
+fforest forecast resolve	fforest forecast resolve	§10.9
+fforest forecast lanes	fforest forecast lanes	§10.9
+fforest monitor show	fforest forecast monitor show	§10.9
+fforest investigate open	fforest forecast investigate open	§10.9
+fforest investigate show	fforest forecast investigate show	§10.9
+fforest robot-docs ceiling	fforest robot-docs ceiling	§11.5
+fforest effect list	fforest effect list	§28.15
+fforest effect revoke	fforest effect revoke	§28.15
+fforest mandate list	fforest world mandate list	§28.15
+fforest charter list	fforest world charter list	§28.15
+fforest job list	fforest job list	§29.7
+fforest job status	fforest job status	§29.7
+fforest job result	fforest job result	§29.7
+fforest job cancel	fforest job cancel	§29.7
+fforest plan list	fforest plan list	§26.11
+fforest plan show	fforest plan show	§26.11
+fforest plan status	fforest plan status	§26.11
+fforest plan packet	fforest plan packet	§26.11
+fforest decision card list	fforest decision card list	§26.11
+# fforest-authd is the M2 authority daemon binary (§28), not an fforest verb; it has no rows here.
+fforest forest regime search	fforest forest regime search	§15.7
+fforest schedule yield	fforest schedule yield	§16.7
+fforest brief company	fforest brief company	§29.8
+fforest gym policy compile	fforest gym policy compile	§27.19
+fforest gym policy check	fforest gym policy check	§27.19
+fforest gym discover run	fforest gym discover run	§27.19
+fforest gym receipt show	fforest gym receipt show	§27.19
+fforest gym campaign status	fforest gym campaign status	§27.19
+fforest gym campaign close	fforest gym campaign close	§27.19
+fforest acct slot show	fforest acct slot show	§25.6
+fforest acct slot reconcile	fforest acct slot reconcile	§25.6
+fforest decision voi --cards	fforest decision voi --cards	§26.11
+fforest decision voi --ownership	fforest decision voi --ownership	§26.11
+fforest decision voi --sizes	fforest decision voi --sizes	§26.11
+fforest woodflow buck --from-belief	fforest woodflow buck --from-belief	§17.12
+fforest woodflow buck --compare greedy	fforest woodflow buck --compare greedy	§17.12
+fforest forecast investigate close	fforest forecast investigate close	§10.9

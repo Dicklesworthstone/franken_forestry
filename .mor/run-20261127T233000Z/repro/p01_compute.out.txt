@@ -1,0 +1,5 @@
+distance-independent:   200,000 trees,  2,000 stands ->   170.6 ns/tree-year
+distance-independent: 1,000,000 trees, 10,000 stands ->   250.0 ns/tree-year
+distance-independent: 2,000,000 trees, 20,000 stands ->   382.5 ns/tree-year
+distance-dependent neighbour CI (k=12, single thread):   200,000 trees ->  2256.3 ns/tree-year (+DI update)
+distance-dependent neighbour CI (k=12, single thread): 1,000,000 trees ->  2985.7 ns/tree-year (+DI update)

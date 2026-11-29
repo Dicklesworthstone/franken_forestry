@@ -1,0 +1,13 @@
+## crate-level fsqlite dependency specs at f2cc89fb85
+crates/fs-ledger/Cargo.toml:fsqlite = { path = "../../../frankensqlite/crates/fsqlite", features = ["async-api"] }
+crates/fs-ledger/Cargo.toml:fsqlite-ext-json = { path = "../../../frankensqlite/crates/fsqlite-ext-json" }
+crates/fs-ledger/Cargo.toml:fsqlite-types = { path = "../../../frankensqlite/crates/fsqlite-types" }
+crates/fs-matdb-store/Cargo.toml:fsqlite = { path = "../../../frankensqlite/crates/fsqlite", features = ["async-api"] }
+crates/fs-matdb-store/Cargo.toml:fsqlite = { path = "../../../frankensqlite/crates/fsqlite", features = ["async-api"] }
+crates/fs-vskeleton/Cargo.toml:fsqlite = { path = "../../../frankensqlite/crates/fsqlite", features = ["async-api"] }
+## crate-level asupersync specs (sample)
+  20 asupersync = { path = "../../../asupersync" }:
+   2 asupersync = { path = "../../../asupersync", default-features = false, features = ["wasm-browser-prod", "runtime-core", "proc-macros", "nightly-outcome-try"] }:
+  10 asupersync = { path = "../../../asupersync", default-features = false, features = ["wasm-browser-prod"] }:
+   4 asupersync = { path = "../../../asupersync", features = ["test-internals"] }:
+   2 asupersync = { path = "../../../asupersync", optional = true }:

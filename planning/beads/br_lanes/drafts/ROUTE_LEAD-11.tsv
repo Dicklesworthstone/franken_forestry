@@ -1,0 +1,15 @@
+bead	req_id	change
+BD-007	B3D-WP-00-43	"hosts.toml `os` and `arch` use Rust's std::env::consts::OS and ARCH names (""linux"", ""macos""; ""x86_64"", ""aarch64""); a mismatch with the running machine refuses 240."
+BD-021	B3D-WP-00-43	"hosts.toml `os` and `arch` use Rust's std::env::consts::OS and ARCH names (""linux"", ""macos""; ""x86_64"", ""aarch64""); a mismatch with the running machine refuses 240."
+BD-021	B3D-WP-00-44	FMT-CIRECEIPT-1 CiClosureTiming.start and .end are RFC 3339 UTC to the second with `Z`, as FMT-DRIFT-1's `at`.
+BD-071	B3D-WP-00-44	FMT-CIRECEIPT-1 CiClosureTiming.start and .end are RFC 3339 UTC to the second with `Z`, as FMT-DRIFT-1's `at`.
+BD-627	B3D-WP-00-45	"schedule.toml `rework_q` is a reduced ratio string ""<n>/<d>"" (like FMT-GATE-1's alpha); a non-reduced or out-of-[0,1] value refuses 218."
+BD-080	B3D-WP-03-70	"rank_key = the first 12 bytes of derive_key(""FMT-MILLKEY-1/rank"") over seed_root's 16 bytes then the 32-byte ValidationCorpusManifest digest of the build, split as seed u64le then tile u32le (as B3D-LEAD-08)."
+BD-105	B3D-WP-03-70	"rank_key = the first 12 bytes of derive_key(""FMT-MILLKEY-1/rank"") over seed_root's 16 bytes then the 32-byte ValidationCorpusManifest digest of the build, split as seed u64le then tile u32le (as B3D-LEAD-08)."
+BD-080	B3D-WP-03-72	Sealer call tag 4 `mill_key` (request: the corpus manifest digest) answers only a peer whose uid is the fforest-mirror principal in sealer_principals.toml, else 330, with the FMT-MILLKEY-1 P-8 bytes. The mirror writes them to custody/millkey/<corpus digest hex>.json at mode 0400 owned by fforest-mir
+BD-081	B3D-WP-03-72	Sealer call tag 4 `mill_key` (request: the corpus manifest digest) answers only a peer whose uid is the fforest-mirror principal in sealer_principals.toml, else 330, with the FMT-MILLKEY-1 P-8 bytes. The mirror writes them to custody/millkey/<corpus digest hex>.json at mode 0400 owned by fforest-mir
+BD-105	B3D-WP-03-72	Sealer call tag 4 `mill_key` (request: the corpus manifest digest) answers only a peer whose uid is the fforest-mirror principal in sealer_principals.toml, else 330, with the FMT-MILLKEY-1 P-8 bytes. The mirror writes them to custody/millkey/<corpus digest hex>.json at mode 0400 owned by fforest-mir
+BD-090	B3D-WP-03-73	PromoteReceipt.checks spells the passed G-XCHG checks in §30.5 order as regular_file, digest, listed_format, ancestry, terms, authority, parse.
+BD-117	B3D-WP-03-73	PromoteReceipt.checks spells the passed G-XCHG checks in §30.5 order as regular_file, digest, listed_format, ancestry, terms, authority, parse.
+BD-117	B3D-WP-03-74	"FMT-DATATOMB-1: seq starts at 1; cause is ""ExcludedTerms"" or ""ProtectedLinkage""; at is RFC 3339 UTC to the second with Z; target is P-8 externally tagged {""Source"":""<source id>""} or {""Entry"":{""format_id"":""<id>"",""digest"":""<hex>""}}."
+BD-112	B3D-WP-03-74	"FMT-DATATOMB-1: seq starts at 1; cause is ""ExcludedTerms"" or ""ProtectedLinkage""; at is RFC 3339 UTC to the second with Z; target is P-8 externally tagged {""Source"":""<source id>""} or {""Entry"":{""format_id"":""<id>"",""digest"":""<hex>""}}."

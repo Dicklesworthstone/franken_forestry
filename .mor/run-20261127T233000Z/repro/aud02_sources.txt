@@ -1,0 +1,154 @@
+AUD02 external source checks — run 20261127T233000Z
+Auditor: aud02-independent-auditor. Fetched 2026-11-28 between about 02:00Z and 02:48Z.
+Method: curl with a generic browser or client User-Agent and no personal data. Each download went into its own
+new empty directory under the session scratchpad (not the project). Hashes are SHA-256 of the bytes as received.
+Text was extracted with pdftotext, or with an auditor script (scratchpad tools/kw.py) run under `python3 -I`.
+WebFetch / WebSearch rows are marked as such; they carry no hash.
+Licensed or copyrighted files (TMS-derived extension PDFs, CAR protocol) were NOT copied into the project. They are
+recorded by locator and hash only, following the case's own RISK-31 pattern (E069).
+
+[S1] UADA Arkansas Timber Price Report Q3 2026
+  URL     https://uaex.uada.edu/environment-nature/forestry/Q3-2026.pdf  (HTTP 200, application/pdf, 552,570 B, 3 pp)
+  SHA-256 283cf264acd4913a1a8ff421fbec4daa81dc2a1a81010218d761331ee18183a5
+  Says    "Arkansas pine stumpage remained below the South-wide averages: pine sawtimber ... ($21.23 vs. $23.88), pine
+          chip-n-saw ... ($12.16 vs. $16.78), and pine pulpwood ... ($3.10 vs. $5.18)." Source: TimberMart-South.
+          It also reports a September Gulf Coast #2 diesel price of $5.98/gal, +76% y/y, and that "delivered pine
+          sawtimber prices rose $2.38 per ton while stumpage fell".
+  Bears on C033, C034, C035 (S2026 price set), C036, C040 (spreads 11.60 / 7.10). P01's [S] figures match exactly.
+
+[S2] Rayonier FY2025 10-K (EDGAR accession 0000052827-26-000036, ryn-20251231.htm; read via WebFetch, no hash)
+  Says    Southern timberlands "approximately 1.69 million acres (including approximately 61,000 acres of leased
+          lands)" at 2025-12-31. Item 2 row "1,632 83 1,715 1,629 61 1,690" (thousand ac, Sep 30 vs Dec 31 2025).
+          Owned land fell 1,661 -> 1,629 during 2025. Southern Timber Adjusted EBITDA $130.1M (2025), $151.3M (2024).
+          Sales $228.3M (2025). Sales volume 6,841 thousand tons (2025): pine pulpwood 3,460, pine sawtimber 2,973,
+          hardwood 408.
+  EDGAR submissions JSON (data.sec.gov CIK0000052827) SHA-256 b83dce5dfde6a1865a72c70724eeefb6f5ccf698fee449f74b8eaa58f46837ae
+  Note    www.sec.gov returned 403 to a contact-free UA; data.sec.gov worked. No contact details were sent.
+[S3] Rayonier Q4-2025 release, exhibit9914q2025.htm (accession 0000052827-26-000026; WebFetch, no hash)
+  Says    Q4 2025 Southern Timber "weighted-average net stumpage realizations (including hardwood) decreased 9% to
+          $17.57 per ton versus $19.30 per ton". "Capital expenditures from continuing operations" (50.0) $M is
+          consolidated. No Southern silviculture capex split. Q1–Q3 2025 stumpage values ($18.64/19.18/19.81) were
+          NOT found or checked.
+  Bears on C033 (acreage [U] -> now sourced), C034, C040, C041, C044.
+
+[S4] Fastmarkets, "Older vintage nature-based credits under pressure; large volumes of IFM CCP credits issued"
+  URL     https://www.fastmarkets.com/?p=139778 -> /insights/older-redd-project-credits-soften-as-ifm-supply-surges/
+  SHA-256 5534468e6f14c430e6afcdea652b8b0ed5ef468d57c2d40ba10ff9b78289ea9f
+  Says    "IFM credit prices held steady in the week to November 4. Fastmarkets assessed IFM avoidance, US at $7.75
+          per tCO2e and IFM removal, US at $18.25 per tCO2e."  Bears on C039. Matches P01.
+[S5] Sylvera, "IFM Carbon Project Quality in 2026"
+  URL     https://www.sylvera.com/blog/ifm-improved-forest-management-carbon-projects-2026
+  SHA-256 a7e24158ad2593a1f3ffe06c3a1bb15820f0ddf1d1df1fbf93a007001b160f98
+  Says    North American IFM: "average credit price of around $16". P01's BBB+ $18.65 / BB-or-lower $13.06 are NOT
+          present in the fetched HTML (they may be in images or scripts). These figures are not used in C039's
+          arithmetic.
+
+[S6] UA Monticello Arkansas Cut & Haul Report, 4Q 2023 and 3Q 2023
+  URL     https://uamont.edu/academics/CFANR/forestbusiness/4Q23CutHaul.pdf
+          SHA-256 ed40231b2b40c86986c1d9934f55e3f32871b6e9662a4f9feb010b486366fd12
+          Says: South-wide total cut and haul "$22.4 per ton (TimberMart-South)"; "In 2023, rates fluctuated between $22
+          and $24/ton". The body text says "During the 4th quarter of 2024", a date label that is inconsistent with the
+          file name, as P01 noted. Table 1 gives South-wide DELIVERED pine prices: sawtimber $47, CNS $41, pulpwood
+          $31/ton (TimberMart-South).
+  URL     https://uamont.edu/academics/CFANR/forestbusiness/Q323CutHaul.pdf
+          SHA-256 1502252ac0e1c1ce7b914a1e8f22e9f63f1600327ed8fc641ad724db1f7af0fc
+          Says: Arkansas cut-skid-load $13.5/t; haul $0.12/t/loaded mile; "Total Cut & Haul Cost ($/ton) $19".
+  Bears on C040 (L7), C044. The figures are 2023 vintage; diesel was $3.64–4.30/gal then vs $5.98 in Sep 2026 [S1].
+  The delivered-price table bears on C019/C029: free-to-read TMS delivered averages exist (licensed, E281).
+
+[S7] Climate Action Reserve, U.S. Forest Protocol pages and v5.1 PDF
+  URL     https://climateactionreserve.org/how/protocols/ncs/forest/   (via http/1.1; HTTP/2 stream errors on h2)
+          SHA-256 0629af6d12c01a3253ec6866b405809441c7f347fc601f1cfe8758a62931ffd7
+          Says: "Current Protocol Version | Adoption Date | ... U.S. Forest Protocol Version 5.1 July 20, 2023 Available
+          for project submission."
+  URL     https://climateactionreserve.org/how/protocols/ncs/forest/dev/
+          SHA-256 9bcdc8aa2df79af9ceabee6113a106179699d05d5d2b1ac9ce8ccae63a2693af
+          Says: development history lists v5.1 (draft 2023-02-01) and v5.0 (2019-10-16). No 2025 or 2026 revision and
+          no Version 6 is listed.
+  URL     https://climateactionreserve.org/wp-content/uploads/2023/07/Final_Forest_Protocol_V5.1_7.14.2023.pdf
+          SHA-256 a852c03d7a4bfd79e54a34f68bf4a2c0d86f56a128f065e4af6ea1aa908be9db  (2,349,123 B)
+          Says: "U.S. Forest Protocol | Version 5.1 | July 20, 2023"; "© 2023 Climate Action Reserve. All rights
+          reserved. This material may not be reproduced, displayed, modified, or distributed without the express
+          written permission". Section 6.2.1.2 is "Determining Common Practice and the Initial Baseline" (private-land
+          IFM). Appendix B.20 covers "Improved Forest Management Leakage".
+  Bears on C098 (verified), C039 (own-regime baseline and no leakage are departures from v5.1), C020 (copyright).
+
+[S8] Washington Ecology, Chapter 173-446 WAC – Cap-and-Invest Offsets (U.S. Forest Protocol)
+  URL     https://ecology.wa.gov/regulations-permits/laws-rules-rulemaking/rulemaking/wac-173-446-offsets-us-forest-protocol
+          SHA-256 df6b04604d209b6a8a139ed7191fc031b28854a363f8168a95e4ea2a6c2f646f
+          Says: "On June 16, 2026, we adopted amendments to provisions of Chapter 173-446 WAC ... related to the US
+          Forest offset protocol." "Adoption date: June 16, 2026 Rule effective date: July 17, 2026".
+  URL     https://lawfilesext.leg.wa.gov/law/wsr/2026/03/26-03-095.htm  (proposal, CR-102)
+          SHA-256 8e274bfbf8233116ba0e6ec786d7943442bc74eb5e2170f0a5fc8d0bbd6dc2b2
+          Says: the new protocol revises the one "previously adopted from the California air resources board (CARB)
+          (Compliance Offsets Protocol US Forest Projects (June 25, 2015))" and "utilizes a combination of approaches
+          from more recent protocols, such as the Climate Action Reserve Forest Protocol (Version 5.1)".
+  Bears on C098: the WA protocol is ADOPTED, not in draft.
+
+[S9] Texas A&M Forest Service, Texas Timber Price Trends
+  URL     https://tfsweb.tamu.edu/TimberPriceTrends/ -> /forest-land/forest-industry-economics/timber-price-trends/
+  SHA-256 c9595552a51d6f0d897bfea67938f55e2ad436c7120028cba5a1bd5bbfc7d0b5
+  Says    "Bi-monthly reports 2026 Jan – Feb Mar – Apr May – June Jul – Aug"; "calculated from actual timber sales as
+          reported by up to 60 cooperators active in the East Texas timber market. Values are weighted by volume". The
+          page contains no "delivered" text. Confirms E289 at this date.
+[S10] LDAF Forestry Reports
+  URL     https://www.ldaf.la.gov/land/forestry/forestry-reports   SHA-256 d70726f0c7472383621496747a0e0d12aa9c7cb6968f770887bd7a56d70c5f73
+  Says    "publishes a quarterly report of the prices paid for raw forest products"; "2026: 1st , 2nd" are posted, so
+          Q3-2026 was not posted at fetch time. It also lists severance-tax values and weights. Confirms E263's
+          existence and cadence.
+
+[S11] Federal Register 2025-17923, "Reconsideration of the Greenhouse Gas Reporting Program" (Proposed Rule, 2025-09-16)
+  API JSON SHA-256 0e39d960c1d1e4799da07b30e130a91846f9e78f249efd1b89344dd0f4b1e9ce
+  Full text SHA-256 cef781726c4621d3bc03622d15fc7731e050c4e69d512f4c62f6942190bebaf3
+          Says: "Subpart AA--[Removed and Reserved]"; "41. Remove and reserve subpart AA". Comments closed 2025-11-03.
+  FR API search (EPA, "Greenhouse Gas Reporting Program", published >= 2025-11-01), SHA-256
+          8050d01c3656c03debf26ee8ba14dee4c6639e3feaed6f908a908a3e761326ba. It returns 3 documents, all deadline
+          extensions. The latest is 2026-20982 (2026-10-14), which moves the RY2025 reporting deadline to
+          2027-03-10. No final reconsideration rule was found, so subpart AA removal is still PROPOSED and RY2025
+          reports are still due.
+[S12] USGS National Hydrography Dataset page   SHA-256 fc3e7f248b7d9ab2083ce87cd7a0725944a28f5aa311517f61f737354c37b331
+  Says    "As of October 1, 2023, the NHD was retired. NHD data will continue to be available, but no longer
+          maintained. The most current data will be available through the 3D Hydrography Program (3DHP)".
+[S13] Census AIES landing page   SHA-256 d290a36612449a672df094efbf1a22f2d8c5e6024a25565aca96f5a654e26c8c
+  Says    "The Annual Integrated Economic Survey (AIES) replaced and integrated seven annual business surveys into
+          one survey"; "2024 AIES Summary of Changes September 03, 2026". The page carries no ASM comparability
+          statement, so "not fully comparable with ASM" remains DIGEST-only.
+[S14] USFS Region 5, 2025 Aerial Detection Survey statewide summary
+  URL     https://www.fs.usda.gov/media/263148 -> ADS2025_StatewideSummary v3 508c.pdf   SHA-256 da43ec6120728e4ab5958ba597e13418e8d3041c0a3b8294ee7ac9bf557c4653
+  Says    "Acres Surveyed 10.7 million"; "Most of California's forested areas were not surveyed"; "It is mostly
+          unknown how much mortality occurred in 2025 since [most] of these areas were not surveyed." A WebSearch
+          summary (not fetched) gave 9.8M vs 40.1M acres (2024) from the CA Forest Pest Council. Direction confirmed for
+          California. Colorado, Washington and the Eastern Region figures were not checked.
+
+[S15] BC Data Catalogue CKAN package_search "Rank 1 Layer" VRI   SHA-256 c82ef15a00e2526f2d951282daf5856d62d37be3111bd6faaa9caef600099650
+  Says    "VRI - 2025 - Forest Vegetation Composite Rank 1 Layer (R1)", licence "Open Government Licence - British
+          Columbia", metadata_modified 2026-05-27. This contradicts E259's "a 2025 R1 is not [confirmed]".
+[S16] BC Data Catalogue CKAN package_search "lidarbc"   SHA-256 ff751d382ae52b4288ceeb79faf18ff5865ceae2d6efa600cb15b4878618b209
+  Says    The LidarBC Open LiDAR Data Portal record states "The data in the portal is released as Open Data under the
+          Open Government Licence – British Columbia (OGL-BC)". The catalogue licence field for the portal record is
+          "Access Only". This resolves E260's "likely OGL-BC" as OGL-BC for the data.
+[S17] CWFIS datamart page   SHA-256 b5c55ea9f5bc8a0ff600f380dd26ee98cd4af2e5ba8150e5d20a1e7e3d8f7000
+  Says    A 3.7 KB shell with no licence text. An open.canada.ca CKAN search (SHA-256
+          8fec98a2fc28942236877bafbc5f6d710e7fb6ee532d9ea00d9399fba109a548) shows the CFFDRS FBP Fuel Types 2024
+          record under "Open Government Licence - Canada". NBAC itself was not found in that search. The CWFIS licence
+          stays unconfirmed, except that this one CWFIS-family product is under OGL-Canada.
+[S18] USFS RDS-2026-0038 (TreeMap 2023)   SHA-256 0c407935d1a0b45bb1db0102310327bf506a8f2e189c5c8e80e29d00e1d346b9
+  Says    "for each forested pixel in 30x30 meter (m) gridded landscape data ... we identified and assigned the most
+          similar Forest Inventory and Analysis (FIA) plot" (Random Forest imputation). The landing page carries no
+          "valid only when aggregated" caveat, so that remains DIGEST (E255).
+
+[S19] Kim H, Cieszewski C (2015) J. Forest & Environmental Science 31(1):38-46, doi:10.7747/JFES.2015.31.1.38
+  URL     https://koreascience.or.kr/article/JAKO201508556261992.pdf   SHA-256 d6b9fce012e3e39bf52af35430e5a252714fcce6f12fd77e690f53cfba71a829
+  Says    TMS pine sawtimber 1998–2007 hedonic model, Table 6: "number of bids 0.8403 (SE 0.08424, t 9.975)"; "As the
+          number of bids increased the pine sawtimber prices increased by $0.84/ton per each additional bid"; sealed
+          bid exceeds negotiated by "$2.09 per ton". Mean stumpage 44, mean bids 5. This is cross-sectional and not
+          causal. It is a per-bidder effect, NOT a basket-level own-supply price elasticity.
+[S20] Bhahurothu (2011) UGA MS thesis: getd.libs.uga.edu returned HTTP 202 with an empty body (hash of empty file
+      e3b0c442...b855), then a redirect to an openscholar search. NOT READ.
+[S21] Harrison & Borders (1996) PMRC TR 1996-1. A WebSearch summary identified it: "Yield prediction and growth
+      projection for site-prepared loblolly pine plantations in the Carolinas, Georgia, Alabama and Florida", 49 pp,
+      with separate LCP and Piedmont/UCP equations. The carboncenter.ifas.ufl.edu PDF now 301-redirects to an index
+      page (HTML saved, SHA-256 68820701...d6ab). Coefficients, fitting domain and licence terms were NOT verified.
+
+Not fetched (no attempt or out of budget): Mississippi Q2-2026 TMS report (P01 [S]); FIA staffing; VIIRS/MODIS end
+dates; GEE and OSM terms; 16 U.S.C. 1642(e); IDS coverage for Colorado, Washington and the Eastern Region.

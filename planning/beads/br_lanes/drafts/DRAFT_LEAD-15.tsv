@@ -1,0 +1,30 @@
+req_id	scope	decision	reason	plan_part	plan_old	plan_new	beads_changed
+B3D-LEAD-15a	plan+beads	"The M0 `fforest` bin (DRAFT_WP-09.md Undecided item 2), as directed.
+- BD-330 depends+ BD-301, so BD-300 and BD-301 move to M0; no other bead changes milestone. The generated §41.1 WP-09 cell becomes `M0 2 · M1 19 · M4 1`. BD-302 and the rest of WP-09 stay M1.
+- BD-301 becomes a named interface bead (README row in DRAFT_LEAD-15.md). Why: M0 verb rows dispatch through the generated bin.
+- Of the 13 beads checked: BD-067, BD-070, BD-082, BD-110, BD-131, BD-289 and BD-840 run the bin in their tests and depend+ BD-301. BD-061, BD-081, BD-271 and BD-750 run no bin, so they get no edge. BD-049 and BD-051 are BD-301 ancestors. BD-108 runs the bin and depends+ BD-301.
+- BD-049's and BD-051's CLI-level assertions move to BD-301's `e2e/verbs_generator.sh`, which runs every registered M0 row through the bin (BD-301 done_when). They are the `units cards` fix_cmd argv, the units and claim leaves run through the bin, `units map --dry-run`, the unbound-world 110 and the implicit-Real 308. Their requirements, library probes and fixtures stay.
+- §27.19 no longer says the generator starts at M1. §40.2 lists the M0 command tree, and §40.3 and §41.3 follow."	The M0 e2e run the bin that BD-301 declares (B3D-WP-00-28), for example BD-070's `e2e/ledger.sh` and BD-108's data leaves (B3D-WP-03-40), yet BD-330 did not reach BD-301. Checked on beads.tsv: no cycle, and BD-300 was BD-301's only non-M0 ancestor. Four BD-301 mechanics still assume M1: the placement manifest, the adapters, FMT-ENV-1 output and the derived read and async flags. DRAFT_LEAD-15.md gives the evidence and the smallest fix for each, for the lead to rule on. Five WP-03 beads also run `fforest data` but cannot reach BD-108's rows, and they are left undecided in the .md.	P4.md, P7_lead.md	  is generated from `registries/verbs.toml` from M1 (BD-301), so no verb row is tagged M0.	  is generated from `registries/verbs.toml` (BD-301, from M0), and no gym verb row is tagged M0.	BD-330, BD-067, BD-070, BD-082, BD-108, BD-110, BD-131, BD-289, BD-840: depends+ BD-301 (lead_patches depends+); BD-301: e2e runs every registered M0 row, carrying BD-049's and BD-051's CLI steps (lead_patches done_when); BD-300, BD-301: M0 by ancestry (no text change); BD-049, BD-051: CLI-level assertions re-homed to BD-301 (no text change)
+B3D-LEAD-15b	bead-only	"The WEDGE producer (DRAFT_WP-09.md Undecided item 1; B3D-WP-09-37 (c)), as directed. Batch WP-10, applied after this draft began, did most of it already.
+- B3D-WP-10-06 names BD-186 and BD-141 as README interface beads, each with a why line that cites BD-346, and adds BD-346 → BD-186.
+- What is left is BD-346 depends+ BD-141. The sealed WEDGE addendum (-09-37) binds the wedge Landbase, which is read through BD-141's rows.
+- All three beads are M1. There is no cycle and no milestone change."	Checked on the live beads.tsv after batch WP-10. BD-346 depends on BD-329, BD-342 and BD-186 and does not reach BD-141, and BD-141 does not reach BD-346. The edge crosses WPs (WP-10 → WP-04), but BD-141 is a README interface bead (B3D-WP-10-06), so the edge is legal. -10-06 added BD-347 → BD-141 for the same Landbase verbs, but not BD-346 → BD-141. B3D-WP-10-02 (the fs1-thin task) is untouched.				BD-346: depends+ BD-141 (lead_patches depends+; BD-346 → BD-186 is already in by B3D-WP-10-06); BD-186, BD-141: README interface rows already present (no change)
+B3D-WP-02b-27	plan+beads	"Option (a), as directed. Both verbs are M0 rows of BD-070, which depends+ BD-301 under B3D-LEAD-15a. §12.4 writes out both rows, and §12.6 names both verbs.
+- `fforest ledger act digest --body <file>` prints the exact signing bytes: `FMT-LEDGER-1/humanact` ‖ NUL ‖ the P-8 bytes of {scope, subject, effective, act}. The body is the P-8 {actor, key, scope, subject, effective, act}.
+  - Row: kind read, worlds [] (unbound), runs_as [], refusals 110 and exits 0/2.
+  - Also: idempotency ""none (read)"", dry_run n/a and MCP cluster ledger.read.1.
+- `fforest ledger act commit --body <file> --sig <hex>` checks the act through `fforest_ledger::humanact::verify` (BD-063) and commits it. A failed check refuses 247. A Real-world act refuses 325 until OPEN-AUTH-1.
+  - Row: kind commit, all four worlds and runs_as [].
+  - Refusals 110/217/218/238/245/247/325, so exits 0/2/5/6/7/8.
+  - Also: idempotency principal+inputs, dry_run available, confirm false and `mcp.excluded` (human signature act).
+- Both rows: cluster ledger, fast_sync and 30 s.
+  - The args are --body (and --sig) with no id_kind, so there is no id_discovery.
+  - No derived flag is listed, and next_action invokes the row's own verb.
+- Adding a read row repacks BD-070's MCP reads (-09-16).
+  - ledger.read.1: act digest, bundle verify, cas get, cas verify, cert show, head and replay.
+  - ledger.read.2: verify.
+- BD-070's done_when names both rows and stays at 790 characters."	B3D-WP-02b-26 fixes the signed bytes and the verifier, but no verb lets a Human get those bytes or submit the signed record. The row values follow B3D-WP-02a-15 (the ledger row pattern) and B3D-WP-05b-18 (commit rows: dry_run available, principal+inputs). They also follow the WP-09 row rules: -09-05, -07, -15, -16, -22, -25 and -26.	P2.md	"  over the manifest bytes.
+- **Sealed replay runs in service.**"	"  over the manifest bytes. `fforest ledger act digest --body <file>` (M0) prints a HumanAct's signing bytes;
+  `fforest ledger act commit --body <file> --sig <hex>` (M0) checks the signed act through BD-063 and appends
+  it (247 on a failed check; a Real-world act refuses 325 until OPEN-AUTH-1). §12.4 gives both rows.
+- **Sealed replay runs in service.**"	BD-070: the act digest and commit rows; e2e/ledger.sh runs them through the bin (lead_patches done_when); BD-063: its verifier backs act commit (no text change)

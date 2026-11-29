@@ -1,0 +1,19 @@
+req_id	part	old	new
+B3D-WP-04-103	P3A.md	fn harvest_unit(&self, id: UnitId) -> Known<HarvestUnit>;	"fn harvest_unit(&self, id: UnitId) -> Known<HarvestUnit>;
+    fn harvest_unit_class(&self, id: UnitId, w: &WorldKind, t: Option<&TerrainThresholds>) -> Known<TerrainRead>;
+    // over the unit's stands by terrain_class's rule; Unknown(NoEvidence) if the unit or any stand's coverage
+    // or terrain is Unknown; computed at read time, never stored (B3D-WP-04-103)"
+B3D-WP-04-104	P3A.md	# vertical_rmse_mm = <u32>         # dem sources: published vertical RMSE in mm, rounded up (B3D-WP-04-69)	"# vertical_rmse_mm = <u32>         # dem sources: published vertical RMSE in mm, rounded up (B3D-WP-04-69)
+# positional_accuracy_mm = <u32>   # optional: published horizontal accuracy in mm, rounded up (B3D-WP-04-104)"
+B3D-WP-04-104	P3A.md	# min_positional_accuracy_mm = <u32>  # optional (B3D-WP-04-69)	"# min_positional_accuracy_mm = <u32>  # optional (B3D-WP-04-69, -104): topology is Unknown (136) for a unit whose
+                                   # adjacency rests on a source with no positional_accuracy_mm or a larger one"
+B3D-WP-04-106	P3A.md	fn stand_site(&self, s: StandId) -> Known<StandSite>;	"fn stand_footprint(&self, s: StandId) -> Known<FootprintRef>; // its ExactFaces footprints row;
+    // Unknown(NoEvidence) for a stand without coverage (B3D-WP-04-106)
+    fn stand_site(&self, s: StandId) -> Known<StandSite>;"
+B3D-WP-04-116	P3A.md	"latency = max
+  wall-clock per-tile recompile and reseal on the registered build host. *Falsifier:* >1 amendment per simulated year
+  per 10,000 ac, or >60 s per tile [TARGET]. *Fallback:* incremental per-tile recompilation behind the same
+  `LandbaseId` supersession rule."	"latency = max
+  wall-clock per-tile recompile (for `MergeStands`, its in-process amend) and reseal on the registered build
+  host. *Falsifier:* >1 amendment per simulated year per 10,000 ac, or >60 s per tile [TARGET]. *Fallback:*
+  incremental per-tile recompilation behind the same `LandbaseId` supersession rule."

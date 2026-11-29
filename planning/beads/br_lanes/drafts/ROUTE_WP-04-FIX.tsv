@@ -1,0 +1,20 @@
+bead	req_id	change
+BD-126	B3D-WP-04-91	owns registries/ecounit_crosswalk.toml; EcoCrosswalk and EcoCrosswalkRow (its [[row]] schema) are now defined in §13.4 [done_when/title text: PATCHES_WP-04-FIX.tsv]
+BD-121	B3D-WP-04-91	the knownness table row is the §13.4 Knownness struct (B3D-WP-04-27, unchanged)
+BD-122	B3D-WP-04-91	the sealed area facts are the §13.4 AreaGis struct (B3D-WP-04-25, unchanged)
+BD-127	B3D-WP-04-91	HarvestUnit.area: AreaGis is now defined in §13.4 (unchanged)
+BD-128	B3D-WP-04-91	RouteGap { unit: UnitId, node: MarketNodeId, season: SeasonMask, reason: RouteGapReason } and RouteRead are now defined in §13.4 (B3D-WP-04-38, unchanged)
+BD-132	B3D-WP-04-91	LandbaseSummary, UnknownTally, LandbaseRow (placeholder), Knownness, AreaGis and RouteRead are now defined in §13.4 (B3D-WP-04-13, -16, unchanged)
+BD-303	B3D-WP-04-91	Data::Landbase(LandbaseSummary): the struct is now defined in §13.4, and the P2 comment points there (B3D-WP-04-16, unchanged)
+BD-108	B3D-WP-04-92	`data corpus build` lists promoted Landbase roots (no FMT-LB-1 decode; B3D-WP-04-45) [done_when/title text: PATCHES_WP-04-FIX.tsv]
+BD-121	B3D-WP-04-92	depends+ BD-061: table digests are FMT-CAS-1 roots (B3D-WP-04-08)
+BD-135	B3D-WP-04-92	depends+ BD-130: reads the FMT-LBSRC-1 [[source]] drop_zm key (B3D-WP-04-15, -67)
+BD-136	B3D-WP-04-92	depends+ BD-121: writes the FMT-LB-1 transforms rows (B3D-WP-04-64)
+BD-122	B3D-WP-04-93	completes the eight §13.6 rows with fix_cmd null and the §13.6 hint; BD-141 adds the amend templates [done_when/title text: PATCHES_WP-04-FIX.tsv]
+BD-141	B3D-WP-04-93	writes the 135/136/138 fix_cmd templates when it registers amend (M1) [done_when/title text: PATCHES_WP-04-FIX.tsv]
+BD-123	B3D-WP-04-93	still emits 135/136/138; fix_cmd is null with the hint below M1 (B3D-WP-04-06, unchanged)
+BD-136	B3D-WP-04-94	owns FMT-CRS-1: builds registries/crs.toml as the §13.4 fence shows [done_when/title text: PATCHES_WP-04-FIX.tsv]
+BD-130	B3D-WP-04-95	owns FMT-LBSRC-1: the parser and golden follow the §13.7 fence (B3D-WP-04-15, unchanged)
+BD-137	B3D-WP-04-95	reads FMT-LBSRC-1 as the §13.7 fence shows (unchanged)
+BD-138	B3D-WP-04-95	reads [[source]], [[road_class]], [metric] and [[market_node]] as the §13.7 fence shows (unchanged)
+BD-141	B3D-WP-04-95	`compile --sources` takes the §13.7 FMT-LBSRC-1 file; dry_run validates it (unchanged)

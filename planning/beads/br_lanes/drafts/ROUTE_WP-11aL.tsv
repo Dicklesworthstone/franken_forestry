@@ -1,0 +1,175 @@
+bead	req_id	change
+BD-350	B3D-WP-11a-01	FMT-PLANCERT-1: P-8 via BD-058; contexts /problem, /certificate, /row-check; canonical vector order; CELL-PLAN Custom numbers listed in the regime CONTRACT.md; append-only shown by a fforest-verify tests/*.rs target through BD-062; malformed bytes 218
+BD-351	B3D-WP-11a-01	RowCheckReceipt.checker = the checker build BuildDigest (FMT-CERT-1/build); receipt digest under FMT-PLANCERT-1/row-check
+BD-358	B3D-WP-11a-01	155 compares problem digest, plan and checker BuildDigest; certificate digest and supersedes under FMT-PLANCERT-1/certificate
+BD-364	B3D-WP-11a-01	schedule verbs are the S1 appender of FMT-PLANCERT-1 records to CELL-PLAN through BD-062
+BD-365	B3D-WP-11a-01	FMT-PLANCERT-1 goldens byte-equal before and after the move (checker digest excepted, B3D-WP-11a-83)
+BD-350	B3D-WP-11a-02	MaxOpening.limit, Capacity.limit, EvenFlow.band (+ basis: MeasurandId) and SustainedYieldClaim lo/hi are ExactQty; goldens follow
+BD-351	B3D-WP-11a-02	row sums in exact integers on the row unit/basis; a mismatched unit is a malformed problem (B3D-WP-11a-06)
+BD-352	B3D-WP-11a-02	Model I coefficients and right-hand sides exact (ExactQty/Money)
+BD-364	B3D-WP-11a-02	SustainedYieldClaim lo/hi ExactQty in the product basis per forest year
+BD-472	B3D-WP-11a-02	FS-2 edition limits (120 ac, 40 ha) are ExactQty MaxOpening limits
+BD-364	B3D-WP-11a-04	parses p.toml (manifest of digests plus inline [[row]] and [[quota_binding]]); unknown/missing keys or unresolved digests refuse 110
+BD-845	B3D-WP-11a-04	propose and yield rows cite the p.toml schema as input_schema
+BD-350	B3D-WP-11a-05	types split across regime::slate::{problem,certificate,bound,...} and regime::rows::{row,checker,quota_adapter}; tests in fforest-market/tests/schedule.rs mod types
+BD-356	B3D-WP-11a-05	the fsci_opt adapter and linprog marginal path live only in regime::slate::milp (fforest-schedule::milp after BD-365)
+BD-365	B3D-WP-11a-05	maps regime::slate::<m> and regime::rows::<m> to fforest-schedule::<m> with aliases; moves tests/schedule.rs unchanged
+BD-542	B3D-WP-11a-05	FF-SCI-00 confined_to = the milp module (regime::slate::milp, then fforest-schedule::milp)
+BD-350	B3D-WP-11a-06	constructor rejects duplicate RowId, out-of-horizon windows, policy-less or draw-missing columns, coef length != draws, MaxRegret without benchmark_by_r, unbound ContractQuota, unit/basis mismatch; persisted bytes 218
+BD-364	B3D-WP-11a-06	construction errors from p.toml refuse 110 (exit 2) naming the field
+BD-845	B3D-WP-11a-06	propose and yield rows list 110 and 218
+BD-353	B3D-WP-11a-07	ExpectedOverR = mean over equal-weight draws; Cvar = empirical CVaR on equal weights; one shared objective function
+BD-354	B3D-WP-11a-07	uses the shared objective function (equal draw weights)
+BD-359	B3D-WP-11a-07	strategic ExpectedOverR/Cvar without a joint law refuse FFOREST-REF-719 ProbabilityWithoutJointLaw (exit 3); flips = draws whose per-draw best differs from the max-regret winner
+BD-845	B3D-WP-11a-07	propose row lists FFOREST-REF-719 ProbabilityWithoutJointLaw once numbered
+BD-358	B3D-WP-11a-08	calibration = weakest input flag (never raised); forecast_error required caller ClaimRef (110 if absent); recourse passed through; covered = fully checked draws
+BD-364	B3D-WP-11a-08	certify passes the caller forecast-error ClaimRef; missing refuses 110
+BD-360	B3D-WP-11a-09	max-regret cases: 3 dominant (a column >= the other in both draws) and 3 void variants of the B3D-WP-11a-09 fixture
+BD-351	B3D-WP-11a-10	per-column pre-row checks: operability vs ScheduleProblem.operability and card domain (210 domain.slope, 138, 136); INV-SCHED-9 synchronization (140) and cut-footprint-only openings
+BD-352	B3D-WP-11a-10	slate builder drops columns failing the BD-351 per-column checks (same functions)
+BD-350	B3D-WP-11a-11	WindowEnd { Exclusive, Inclusive }; GreenUpPair and MaxOpening carry end; goldens follow
+BD-351	B3D-WP-11a-11	opening open on [cut, cut+window_y) or [.., ..] by end; green-up pair breached on overlapping open intervals in one draw
+BD-352	B3D-WP-11a-11	pairwise exclusions and connected-cover cuts use the row end
+BD-360	B3D-WP-11a-11	green-up window cases inside, at and just past window_y under Exclusive
+BD-472	B3D-WP-11a-11	FS-2 synthetic editions build rows with end = Exclusive
+BD-350	B3D-WP-11a-12	ScheduleProblem.uses with RowUse { r, at, key: UseKey, amount: UseAmount }; every column has an entry
+BD-351	B3D-WP-11a-12	Capacity/ContractQuota sum Resource keys, EvenFlow Product keys on basis, Budget Cash, Authorized Mandate, per draw and window
+BD-352	B3D-WP-11a-12	Model I row coefficients come from ScheduleProblem.uses
+BD-366	B3D-WP-11a-12	assembles the FS-1 uses table (harvest, system-card resource use, quota flow, spend)
+BD-350	B3D-WP-11a-13	ScheduleProblem.observed (per-draw delivered observation digests by availability time)
+BD-351	B3D-WP-11a-13	F-8/F-9 noninterference check holds observed and policy RNG fixed
+BD-359	B3D-WP-11a-13	groups draws by observed prefix and prior actions at each t; 154 on differing actions; truth-varied test with observed fixed
+BD-366	B3D-WP-11a-13	builds observed for the FS-1 problem from the belief observation models
+BD-352	B3D-WP-11a-14	builds ModelI (cols, rows as RowInstance LinRows, obj, ub; cuts appended and marked); digest FMT-PLANCERT-1/model
+BD-353	B3D-WP-11a-14	reads BD-352 ModelI; bounds use original rows only
+BD-355	B3D-WP-11a-14	reads BD-352 ModelI; bounds use original rows only
+BD-356	B3D-WP-11a-14	reads BD-352 ModelI; bounds use original rows only
+BD-357	B3D-WP-11a-14	reads BD-352 ModelI; bounds use original rows only
+BD-362	B3D-WP-11a-14	MPS export from ModelI with names C<index> and R<row>_<r>_<t>
+BD-350	B3D-WP-11a-16	regime CONTRACT states shadow scope: all draws, row window (sum of instance multipliers)
+BD-360	B3D-WP-11a-16	exposes (RowId, BoundSide, Money) row-level duals; per-instance multipliers via the dual proof
+BD-355	B3D-WP-11a-17	RationalDualCheck is the production bound (not tests-only)
+BD-356	B3D-WP-11a-17	Backend::HighsLab only in the T testpit
+BD-353	B3D-WP-11a-18	BoundScope FullRelaxation iff all problem columns are modelled, else RestrictedSlate { FMT-PLANCERT-1/slate digest }
+BD-355	B3D-WP-11a-18	BoundScope FullRelaxation iff all problem columns are modelled, else RestrictedSlate { FMT-PLANCERT-1/slate digest }
+BD-357	B3D-WP-11a-18	BoundScope FullRelaxation iff all problem columns are modelled, else RestrictedSlate { FMT-PLANCERT-1/slate digest }
+BD-353	B3D-WP-11a-19	enum_cap on product of lawful column counts (CONTRACT); above it 152 exit 4 with --method decomposed; ties by (UnitId, UnitColumnRef)
+BD-360	B3D-WP-11a-20	adds GATE-LB-04 fixture digests to the BD-353 manifest; runs compare_tile_bound on every fixture with BD-357 tiles
+BD-354	B3D-WP-11a-21	ranker reads SeparabilityInputs {prices, responsive, cross_unit}; void_if ResponsiveMarket/CrossUnitState/NonSeparableObjective -> 153; ties objective, spec id, hold last
+BD-358	B3D-WP-11a-21	certify recomputes the separability label from the persisted separability-inputs record (155 on mismatch)
+BD-350	B3D-WP-11a-22	BoundMethod::Separable { certificate } in types and goldens
+BD-354	B3D-WP-11a-22	separable plans carry Verified { u, Separable { certificate }, scope }; u = sum of per-unit maxima (ExpectedOverR) or dominant combination objective
+BD-355	B3D-WP-11a-22	recomputes and verifies Separable u from the problem
+BD-350	B3D-WP-11a-23	RationalDualCheck { matrix, proof } in types and goldens
+BD-355	B3D-WP-11a-23	binds matrix (FMT-PLANCERT-1/model) and proof (FMT-PLANCERT-1/dual-proof); overflow or unbounded column -> Absent{DualCheckFailed} naming cause
+BD-358	B3D-WP-11a-23	gap = (U - L)/max(one currency unit, |L|) exactly
+BD-359	B3D-WP-11a-25	RankingStart { lineage, family, weights } compared on every later propose/rank/certify; 156 on change
+BD-364	B3D-WP-11a-25	appends RankingStart to CELL-PLAN at the first propose on a lineage
+BD-370	B3D-WP-11a-40	FMT-MILLCARD-1 P-8 v1; contexts FMT-MILLCARD-1/{process-card,cost-curve,option-card,fibre-balance,kiln-surface,chain,outlet-stability}; digest field omitted; graph errors 218
+BD-370	B3D-WP-11a-41	MillProcessCard.requirements are opaque S0 RequirementRefs, round-tripped only; no M2 resolution, no edge to BD-382
+BD-371	B3D-WP-11a-42	fixture sheet: plan values quoted, others Assumed from §18.1 REPORT bases, mill-lead ratified before GATE-MILL-01; no_real_mill_identifiers = §33.5 scan, planted non-alias -> 266
+BD-375	B3D-WP-11a-42	freezes the ratified fixture-sheet digests
+BD-371	B3D-WP-11a-43	--feed = P-8 FeedDistribution keyed by ScenarioDrawId; --draw optional; nearest in-box card by width-normalized L1 to box centre, ties CardId
+BD-371	B3D-WP-11a-44	registers five FMT-KPI-1 rows: recovery BF/green t, OEE, kiln yield, downgrade (ratios), kWh/MBF
+BD-371	B3D-WP-11a-45	"registers mill card check and mill card list rows (read, sim, fast_sync, 30 s, none (read)); id_discovery card/chain/boundary/mill = ""mill card list"""
+BD-372	B3D-WP-11a-45	mill curve (fast_sync) and option compare (bounded_sync) rows per B3D-WP-09-02; refusals 110, 308, 175, 177
+BD-373	B3D-WP-11a-45	mill balance row per B3D-WP-09-02; refusals 110, 308, 106, 109, 172, 173
+BD-372	B3D-WP-11a-46	leverage cells from totals; thresholds tested by order/monotonicity on Assumed split, replacement capital and return; recovery credit at $500/MBF less OutputQty variable cost
+BD-372	B3D-WP-11a-47	175 only for decision-basis mixes; MoneyBasis/discount mismatches 115/117; unit mismatches 107/109
+BD-375	B3D-WP-11a-47	the three 175 plants are decision-basis mixes
+BD-370	B3D-WP-11a-48	IdleTerms.evidence: IdleEvidence (optional class per pres, labour, det, restart); goldens
+BD-372	B3D-WP-11a-48	option KA: B3 transition-cash reading, two-point PriceProcess, horizon record, d from §20 basis, 177 on zero pres_yr or missing class, exact flips
+BD-375	B3D-WP-11a-48	reproduces the option KA from the card and horizon record
+BD-373	B3D-WP-11a-49	balance::close exact (0) at M2; non-Sim refuses 308 at the row
+BD-373	B3D-WP-11a-50	OutletStability (haul_limit_mi, term, risk) in FMT-MILLCARD-1/outlet-stability; coupling::outlet_loss -> OutletLossEffect { unit, product, from, defer: Thinning }
+BD-222	B3D-WP-11a-50	maps fforest-mill OutletLossEffect to TriggerPredicate::OutletLost / TriggerAction::DeferThinning
+BD-373	B3D-WP-11a-51	ChainSpec (cards, custody lots, named boundaries of StageIds + ControlVolumeKind); --chain digest, --boundary name
+BD-376	B3D-WP-11a-51	GATE-MILL-03 fixtures are ChainSpecs with named boundaries
+BD-376	B3D-WP-11a-52	Assumed integer masses for drying, OSB additions and kraft Na/S/Ca; cellulose 354 g as given
+BD-367	B3D-WP-11a-53	KILL-RISK-PHYS table = 41 testpit FMT-ORACLE-1 fixtures with P-8 BenchmarkCase payloads; index digest and count frozen in a decision entry before BD-474
+BD-474	B3D-WP-11a-53	cites the frozen BenchmarkCase index digest; fewer than 41 cases = fallback
+BD-367	B3D-WP-11a-54	observed = season; effort digest FMT-SURVEYLIK-1/effort; per-agent = record clearance.decay (default StepAfterSeasons(1)); StepAfterSeasons(n) and LinearToZero(d) expiry rules
+BD-367	B3D-WP-11a-55	403 iff DataSourceRecord as-of < latest DisturbanceEvent.valid.end or amendment on the unit; PhysicsRequest { Absolute | Contrast } guard for 402
+BD-474	B3D-WP-11a-55	consumes BD-367 PhysicsRequest::Contrast
+BD-385	B3D-WP-11a-56	generator supplies JointLawRow PerfectDependence for correlated control groups inside the frozen scope; visits share (q, f)
+BD-386	B3D-WP-11a-57	drives fforest-runtime::obligations from a fforest-verify tests/*.rs target (fforest-runtime dev-dependency)
+BD-803	B3D-WP-11a-57	transition handler and the planted-disturbance e2e append through fforest-runtime::obligations only
+BD-368	B3D-WP-11a-58	scope = FMT-REQSET-1/determination over [obligation, revision, edition, unit, target]; human tests mint via humanact::verify in a fforest-verify tests/*.rs target (247; Real 325)
+BD-382	B3D-WP-11a-58	"registries/requirements.toml [[determination]] { set, to, roles }; FS-1 Sim fixture role ""owner""; real rows owner-supplied"
+BD-803	B3D-WP-11a-58	transition --act checks the role from [[determination]] and the scope digest before appending
+BD-368	B3D-WP-11a-59	contexts FMT-REQSET-1/{obligation,transition,epochs}; sorted unique Vec<(UnitId,u64)>; after = before+1 for noticed units, else equal; replay equal; Custom numbers per record type in CONTRACT.md
+BD-396	B3D-WP-11a-59	reads the FMT-REQSET-1/epochs projection (sorted unique (UnitId, u64)) at the §28.7 fence
+BD-370	B3D-WP-11a-60	economic <= practical always; physical_max/hard practical only with Measured stage test-work in CardLayers; equal basis_condition and per; missing = basis or practical absent (171)
+BD-371	B3D-WP-11a-60	hard capacity derived from CardLayers Measured test-work, never a receipt proxy
+BD-368	B3D-WP-11a-61	continuing from requirement row; Stale.since rule; atom intersection (119 on Landbase mismatch); Unknown support holds 413 with notice; ineligible-only no epoch; smallest RequirementId in notice; EventId content change 218; illegal source 412 where_ transition.from
+BD-382	B3D-WP-11a-61	requirement rows declare the continuing duty (Monitoring effect or recurring duty) and Monitoring.every
+BD-386	B3D-WP-11a-61	GATE-OBL-01 counts follow the B3D-WP-11a-61 rules
+BD-370	B3D-WP-11a-62	registers 171-177 with fix_cmd null + fix_hint; CONTRACT lists no M2 verb
+BD-371	B3D-WP-11a-62	adds its CONTRACT.md verb line and its codes fix_cmds in the commit that registers the verb
+BD-372	B3D-WP-11a-62	adds its CONTRACT.md verb line and its codes fix_cmds in the commit that registers the verb
+BD-373	B3D-WP-11a-62	adds its CONTRACT.md verb line and its codes fix_cmds in the commit that registers the verb
+BD-370	B3D-WP-11a-63	StageOp adds Scan, Grade, Condition, Qa, Blend, Form, Trim, Chip, Bleach, Causticize
+BD-371	B3D-WP-11a-63	encodes the four §18.3 stage graphs one to one with the enlarged StageOp
+BD-371	B3D-WP-11a-64	exact i128 rationals with gcd reduction; HalfEven rounding only at logged sites (121); overflow refuses 121 cause overflow
+BD-372	B3D-WP-11a-64	exact i128 rationals with gcd reduction; HalfEven rounding only at logged sites (121); overflow refuses 121 cause overflow
+BD-373	B3D-WP-11a-64	exact i128 rationals with gcd reduction; HalfEven rounding only at logged sites (121); overflow refuses 121 cause overflow
+BD-700	B3D-WP-11a-65	adds S0 data_contract PlanLineStaleNotice { unit, requirement, event, unit_epoch, at } and its P-8 codec
+BD-368	B3D-WP-11a-65	registers FFOREST-REF-412 (fix_cmd null; §23.5 text route to the named human role; other fields per B3D-WP-11b-36)
+BD-356	B3D-WP-11a-70	MilpCapPolicy nodes/lp_iters from the disposition record, else the pre-registration; blocks = UnitIds with columns
+BD-363	B3D-WP-11a-70	pre-registration fixes MILP nodes and lp_iters from the pilot; run row cites its digest
+BD-356	B3D-WP-11a-71	fforest-runtime child-process solve job: monotonic deadline + kill, address-space cap where available, rusage peak RSS; > 2 GiB -> MemCap and incumbent dropped; GiB = 2^30
+BD-356	B3D-WP-11a-72	testpit HiGHS via FF-ORA row (1.12.0, SHA-256); options.txt threads=1, write_solution_to_file, mip_rel_gap=0, time_limit=120, random_seed=0
+BD-363	B3D-WP-11a-72	HiGHS agreement = same status class and rechecked L <= O <= U (enumerable: O = optimum within one tick)
+BD-355	B3D-WP-11a-73	settlement tick = one mantissa unit of the objective FA unit; half-even rounding to ticks
+BD-356	B3D-WP-11a-73	settlement tick = one mantissa unit of the objective FA unit; half-even rounding to ticks
+BD-360	B3D-WP-11a-73	settlement tick = one mantissa unit of the objective FA unit; half-even rounding to ticks
+BD-357	B3D-WP-11a-74	lambda from negated linprog marginals (half-even, sign-clipped; else 0); eligible = >= 1 lawful column; CellId lexicographic; neighbours = Adjacency rows; later = next ranked column
+BD-360	B3D-WP-11a-75	family 1 = 10 transitions, 10 regeneration lags, 5 no-lawful-Hold menus, 5 INV-SCHED-9; family 2 = 20 GATE-LB-04 + 10 window cases; 8 rule families; quota cases inside the 24 separability and 6 draw breaches
+BD-358	B3D-WP-11a-75	certify blocks executable certificates for a rule family with a fired KILL-SCHED-CHECK
+BD-145	B3D-WP-11a-76	named interface bead: its GATE-LB-04 opening fixtures are read by BD-360 (lead README row)
+BD-361	B3D-WP-11a-77	plan-years over the 12 SOLVE-01 instances; passing = no hard row breached at t in any draw; entry sets the wedge default method
+BD-364	B3D-WP-11a-77	propose without --method on a wedge-tier problem uses the BET-SCHED-1 entry default (separable until switched to exact)
+BD-362	B3D-WP-11a-78	D-11 fixture = 10x25 rook grid, 465 pairs, 90 capacity rows, k=8, 30 years
+BD-363	B3D-WP-11a-78	spatial patterns rook/queen/irregular wedge/two clusters x capacity slack/one-third/every year; pilot = 3 separate instances
+BD-362	B3D-WP-11a-79	registers the GATE-SCHED-SOLVE-01 FMT-GATE-1 row with claim Performance (xtask gate record --register) unless BD-007 seeds it
+BD-363	B3D-WP-11a-79	records receipts, gaps and HiGHS agreement as required measurement predicates
+BD-362	B3D-WP-11a-80	HEAD built in a separate lab workspace outside main/ingest Cargo graphs; result attached as a measurement blob only
+BD-356	B3D-WP-11a-80	MilpCapPolicy binds the D-11 record until BD-363 supersedes it
+BD-845	B3D-WP-11a-81	yield row latency_class async_job with --wait/--async
+BD-364	B3D-WP-11a-81	schedule yield runs as an async job (job.accepted past --wait)
+BD-810	B3D-WP-11a-81	job verbs cover schedule yield jobs
+BD-365	B3D-WP-11a-83	adds [[module]] fforest-schedule K3 (aliases per B3D-WP-06a-26, no edges); CONTRACT changes only path, layer, dated split entry; replay digests byte-equal except checker (both recorded)
+BD-366	B3D-WP-11a-84	assembles the FS-1 ScheduleProblem from BD-139 LandbaseId, B3D-WP-04-10 edition, M1 value bridge/deck, frozen draws, 30 years, green-up/opening/capacity/even-flow rows
+BD-139	B3D-WP-11a-84	named interface bead: its FS-1 LandbaseId is read by BD-366 (lead README row)
+BD-360	B3D-WP-11a-86	KILL-SCHED-CHECK KillAssessment (InvalidMechanism when fired; B3D-WP-04-86 precedence; fallback ADR-SCHED-04)
+BD-362	B3D-WP-11a-86	KILL-SCHED-SOLVE KillAssessment (ConfirmedHarmful when fired; fallback ADR-SCHED-03, bead BD-357; reentry = new admitted pin passes SOLVE-01)
+BD-363	B3D-WP-11a-86	KILL-SCHED-SOLVE KillAssessment (ConfirmedHarmful when fired; fallback ADR-SCHED-03, bead BD-357; reentry = new admitted pin passes SOLVE-01)
+BD-350	B3D-WP-11a-04	ScheduleProblem constructor is the target BD-364 parses p.toml into (no TOML in K3)
+BD-364	B3D-WP-11a-12	p.toml carries the uses table as a CAS digest
+BD-364	B3D-WP-11a-13	p.toml carries the observed histories as a CAS digest
+BD-363	B3D-WP-11a-14	MPS export from ModelI with names C<index> and R<row>_<r>_<t>
+BD-357	B3D-WP-11a-17	larger tiles without a MILP carry a production RationalDualCheck bound
+BD-365	B3D-WP-11a-19	CONTRACT Invariants and guards keeps enum_cap across the move
+BD-357	B3D-WP-11a-20	its tile bounds are compared by BD-360 with BD-353 compare_tile_bound
+BD-364	B3D-WP-11a-21	verbs pass SeparabilityInputs from the p.toml [separability] table to the ranker
+BD-358	B3D-WP-11a-22	separable plans carry BoundMethod::Separable { certificate } in the certificate
+BD-357	B3D-WP-11a-23	non-MILP tiles carry RationalDualCheck { matrix, proof }
+BD-366	B3D-WP-11a-23	FS-1 certificate reports gap = (U - L)/max(one currency unit, |L|)
+BD-371	B3D-WP-11a-40	fixtures digest under the FMT-MILLCARD-1/<part> contexts
+BD-372	B3D-WP-11a-40	fixtures digest under the FMT-MILLCARD-1/<part> contexts
+BD-373	B3D-WP-11a-40	fixtures digest under the FMT-MILLCARD-1/<part> contexts
+BD-375	B3D-WP-11a-44	better-operator comparison reports the five FMT-KPI-1 rows
+BD-370	B3D-WP-11a-45	CONTRACT lists each mill verb as its bead lands (B3D-WP-11a-62)
+BD-376	B3D-WP-11a-49	GATE-MILL-03 fixtures close at exactly 0
+BD-373	B3D-WP-11a-52	balance tests use the Assumed integer mass fixtures
+BD-580	B3D-WP-11a-55	risk rows raise 403 by the vintage rule and 402 on an Absolute physics request
+BD-367	B3D-WP-11a-56	production absence passes no JointLawRow; a correlated group refuses 122
+BD-375	B3D-WP-11a-64	compares the mill KAs exactly as rationals
+BD-396	B3D-WP-11a-65	reads the S0 PlanLineStaleNotice from fforest-core::data_contract (no edge to BD-368)
+BD-362	B3D-WP-11a-70	pre-registers its own nodes and lp_iters for the D-11 probe
+BD-362	B3D-WP-11a-71	report wall time and rusage peak bytes from the runtime child-process job
+BD-363	B3D-WP-11a-71	report wall time and rusage peak bytes from the runtime child-process job
+BD-366	B3D-WP-11a-71	report wall time and rusage peak bytes from the runtime child-process job
+BD-362	B3D-WP-11a-72	HiGHS agreement = same status class and rechecked L <= O <= U
+BD-353	B3D-WP-11a-75	authors family 1 (30 cases) and the 10 window cases with exact dispositions
+BD-369	B3D-WP-11a-86	checks both KILL-SCHED KillAssessments are filed

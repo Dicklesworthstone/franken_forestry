@@ -1,0 +1,174 @@
+bead	name	reason
+BD-027	GATE-LIFT-01	policy-schema cite: RePin fixture names GATE-LIFT-01 alongside GATE-SUB-01 and GATE-CARD-01a (descendants of WP-00 exit BD-029); WP-00 does not wait on WP-14
+BD-030	ForestTime	shared-section sibling type: §12.4 ForestTime belongs to Snapshot (BD-037), not fforest-core::ids (BD-030)
+BD-032	DocRef	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-032 does not use DocRef (BD-037)
+BD-032	ForestTime	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-032 does not use ForestTime (BD-031)
+BD-032	PhiloxKey	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-032 does not use PhiloxKey (BD-041)
+BD-033	DocRef	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-033 does not use DocRef (BD-037)
+BD-033	ForestTime	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-033 does not use ForestTime (BD-031)
+BD-033	MeasurandId	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-033 does not use MeasurandId (BD-034)
+BD-033	PhiloxKey	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-033 does not use PhiloxKey (BD-041)
+BD-034	DocRef	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-034 does not use DocRef (BD-037)
+BD-034	ExactQty	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-034 does not use ExactQty (BD-033)
+BD-034	ForestTime	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-034 does not use ForestTime (BD-031)
+BD-034	FxClaim	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-034 does not use FxClaim (BD-039)
+BD-034	MoneyBasis	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-034 does not use MoneyBasis (BD-039)
+BD-034	PhiloxKey	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-034 does not use PhiloxKey (BD-041)
+BD-034	RateClaim	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-034 does not use RateClaim (BD-039)
+BD-034	RoundingRule	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-034 does not use RoundingRule (BD-039)
+BD-035	CardForm	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-035 does not use CardForm (BD-042)
+BD-035	ConversionCard	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-035 does not use ConversionCard (BD-042)
+BD-035	DecayLaw	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-035 does not use DecayLaw (BD-047)
+BD-035	DocRef	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-035 does not use DocRef (BD-037)
+BD-035	EvidenceClass	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-035 does not use EvidenceClass (BD-042)
+BD-035	ForestTime	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-035 does not use ForestTime (BD-031)
+BD-035	FxClaim	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-035 does not use FxClaim (BD-039)
+BD-035	MoneyBasis	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-035 does not use MoneyBasis (BD-039)
+BD-035	PhiloxKey	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-035 does not use PhiloxKey (BD-041)
+BD-035	RateClaim	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-035 does not use RateClaim (BD-039)
+BD-035	RoundingRule	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-035 does not use RoundingRule (BD-039)
+BD-035	ValidityBox	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-035 does not use ValidityBox (BD-042)
+BD-037	GrowthCalendar	shared-section sibling type: §8.5 code block is split between TemporalStamp (BD-037) and calendars (BD-038); BD-037 does not use GrowthCalendar (BD-038)
+BD-037	ReportingCalendar	shared-section sibling type: §8.5 code block is split between TemporalStamp (BD-037) and calendars (BD-038); BD-037 does not use ReportingCalendar (BD-038)
+BD-037	SiteCalendar	shared-section sibling type: §8.5 code block is split between TemporalStamp (BD-037) and calendars (BD-038); BD-037 does not use SiteCalendar (BD-038)
+BD-038	TemporalStamp	shared-section sibling type: §8.5 code block is split between TemporalStamp (BD-037) and calendars (BD-038); BD-038 does not use TemporalStamp (BD-037)
+BD-038	VintageRef	shared-section sibling type: §8.5 code block is split between TemporalStamp (BD-037) and calendars (BD-038); BD-038 does not use VintageRef (BD-037)
+BD-039	BoardFeet	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-039 does not use BoardFeet (BD-035)
+BD-039	CardForm	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-039 does not use CardForm (BD-042)
+BD-039	ConversionCard	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-039 does not use ConversionCard (BD-042)
+BD-039	DecayLaw	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-039 does not use DecayLaw (BD-047)
+BD-039	EvidenceClass	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-039 does not use EvidenceClass (BD-042)
+BD-039	LogRule	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-039 does not use LogRule (BD-035)
+BD-039	MeasurandId	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-039 does not use MeasurandId (BD-034)
+BD-039	PhiloxKey	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-039 does not use PhiloxKey (BD-041)
+BD-039	ValidityBox	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-039 does not use ValidityBox (BD-042)
+BD-040	EvidenceClass	shared-section sibling type: §11.4 EvidenceClass belongs to Epistemic (BD-052), not Refusal (BD-040)
+BD-041	DocRef	shared-section sibling type: §12.4 DocRef belongs to Snapshot/DocRef (BD-037), not KernelCtl/DeterminismClass (BD-041)
+BD-041	VintageRef	shared-section sibling type: §12.4 VintageRef belongs to Snapshot/DocRef (BD-037), not KernelCtl/DeterminismClass (BD-041)
+BD-042	BoardFeet	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-042 does not use BoardFeet (BD-035)
+BD-042	FxClaim	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-042 does not use FxClaim (BD-039)
+BD-042	LogRule	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-042 does not use LogRule (BD-035)
+BD-042	MoneyBasis	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-042 does not use MoneyBasis (BD-039)
+BD-042	PhiloxKey	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-042 does not use PhiloxKey (BD-041)
+BD-042	RateClaim	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-042 does not use RateClaim (BD-039)
+BD-042	RoundingRule	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-042 does not use RoundingRule (BD-039)
+BD-045	UuTerm	shared-section sibling type: §7.4 claim aspects (BD-045..048) run in parallel under BD-044 and merge at BD-050; BD-045 does not use UuTerm (BD-048)
+BD-046	AbsenceClass	shared-section sibling type: §7.4 claim aspects (BD-045..048) run in parallel under BD-044 and merge at BD-050; BD-046 does not use AbsenceClass (BD-047)
+BD-046	UuTerm	shared-section sibling type: §7.4 claim aspects (BD-045..048) run in parallel under BD-044 and merge at BD-050; BD-046 does not use UuTerm (BD-048)
+BD-047	MeasurandFamily	shared-section sibling type: §7.4 claim aspects (BD-045..048) run in parallel under BD-044 and merge at BD-050; BD-047 does not use MeasurandFamily (BD-046)
+BD-047	UuTerm	shared-section sibling type: §7.4 claim aspects (BD-045..048) run in parallel under BD-044 and merge at BD-050; BD-047 does not use UuTerm (BD-048)
+BD-048	AbsenceClass	shared-section sibling type: §7.4 claim aspects (BD-045..048) run in parallel under BD-044 and merge at BD-050; BD-048 does not use AbsenceClass (BD-047)
+BD-048	CalibrationFlag	shared-section sibling type: §7.4 claim aspects (BD-045..048) run in parallel under BD-044 and merge at BD-050; BD-048 does not use CalibrationFlag (BD-045)
+BD-048	KnowledgeState	shared-section sibling type: §7.4 claim aspects (BD-045..048) run in parallel under BD-044 and merge at BD-050; BD-048 does not use KnowledgeState (BD-045)
+BD-048	MeasurandFamily	shared-section sibling type: §7.4 claim aspects (BD-045..048) run in parallel under BD-044 and merge at BD-050; BD-048 does not use MeasurandFamily (BD-046)
+BD-049	BoardFeet	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-049 does not use BoardFeet (BD-035)
+BD-049	DecayLaw	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-049 does not use DecayLaw (BD-047)
+BD-049	FxClaim	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-049 does not use FxClaim (BD-039)
+BD-049	LogRule	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-049 does not use LogRule (BD-035)
+BD-049	MoneyBasis	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-049 does not use MoneyBasis (BD-039)
+BD-049	RateClaim	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-049 does not use RateClaim (BD-039)
+BD-049	RoundingRule	shared-section sibling type: §8.4 code block is split across WP-01 beads; BD-049 does not use RoundingRule (BD-039)
+BD-061	DocRef	shared-section sibling type: §12.4 FMT-CAS-1 (BD-061) uses Digest32 only (BD-030), not DocRef (BD-037)
+BD-061	ForestTime	shared-section sibling type: §12.4 FMT-CAS-1 (BD-061) uses Digest32 only (BD-030), not ForestTime (BD-031)
+BD-061	VintageRef	shared-section sibling type: §12.4 FMT-CAS-1 (BD-061) uses Digest32 only (BD-030), not VintageRef (BD-037)
+BD-098	EvidenceClass	shared-section sibling type: §33.8 Rust types belong to AnalogMillUniverse (BD-105 -> BD-059), not Week-1 mirror BD-098
+BD-098	ExactQty	shared-section sibling type: §33.8 Rust types belong to AnalogMillUniverse (BD-105 -> BD-059), not Week-1 mirror BD-098
+BD-098	ForestTime	shared-section sibling type: §33.8 Rust types belong to AnalogMillUniverse (BD-105 -> BD-059), not Week-1 mirror BD-098
+BD-099	EvidenceClass	shared-section sibling type: §33.8 Rust types belong to AnalogMillUniverse (BD-105 -> BD-059), not Week-1 mirror BD-099
+BD-099	ExactQty	shared-section sibling type: §33.8 Rust types belong to AnalogMillUniverse (BD-105 -> BD-059), not Week-1 mirror BD-099
+BD-099	ForestTime	shared-section sibling type: §33.8 Rust types belong to AnalogMillUniverse (BD-105 -> BD-059), not Week-1 mirror BD-099
+BD-101	EvidenceClass	shared-section sibling type: §33.8 Rust types belong to AnalogMillUniverse (BD-105 -> BD-059), not Week-1 mirror BD-101
+BD-101	ExactQty	shared-section sibling type: §33.8 Rust types belong to AnalogMillUniverse (BD-105 -> BD-059), not Week-1 mirror BD-101
+BD-101	ForestTime	shared-section sibling type: §33.8 Rust types belong to AnalogMillUniverse (BD-105 -> BD-059), not Week-1 mirror BD-101
+BD-102	EvidenceClass	shared-section sibling type: §33.8 Rust types belong to AnalogMillUniverse (BD-105 -> BD-059), not Week-1 mirror BD-102
+BD-102	ExactQty	shared-section sibling type: §33.8 Rust types belong to AnalogMillUniverse (BD-105 -> BD-059), not Week-1 mirror BD-102
+BD-102	ForestTime	shared-section sibling type: §33.8 Rust types belong to AnalogMillUniverse (BD-105 -> BD-059), not Week-1 mirror BD-102
+BD-103	EvidenceClass	shared-section sibling type: §33.8 Rust types belong to AnalogMillUniverse (BD-105 -> BD-059), not Week-1 mirror BD-103
+BD-103	ExactQty	shared-section sibling type: §33.8 Rust types belong to AnalogMillUniverse (BD-105 -> BD-059), not Week-1 mirror BD-103
+BD-103	ForestTime	shared-section sibling type: §33.8 Rust types belong to AnalogMillUniverse (BD-105 -> BD-059), not Week-1 mirror BD-103
+BD-104	EvidenceClass	shared-section sibling type: §33.8 Rust types belong to AnalogMillUniverse (BD-105 -> BD-059), not Week-1 mirror BD-104
+BD-104	ExactQty	shared-section sibling type: §33.8 Rust types belong to AnalogMillUniverse (BD-105 -> BD-059), not Week-1 mirror BD-104
+BD-104	ForestTime	shared-section sibling type: §33.8 Rust types belong to AnalogMillUniverse (BD-105 -> BD-059), not Week-1 mirror BD-104
+BD-115	EvidenceClass	outside-Cargo capture: BD-115 is raw federal download outside every Cargo graph and builds no §33.8 AnalogMillUniverse types (BD-105 owns them)
+BD-115	ExactQty	outside-Cargo capture: BD-115 is raw federal download outside every Cargo graph and builds no §33.8 AnalogMillUniverse types (BD-105 owns them)
+BD-115	ForestTime	outside-Cargo capture: BD-115 is raw federal download outside every Cargo graph and builds no §33.8 AnalogMillUniverse types (BD-105 owns them)
+BD-126	HarvestUnit	shared-section sibling type: §13.4 Landbase tables (BD-126..128) run in parallel under BD-122 and merge at BD-130; BD-126 does not use HarvestUnit (BD-127)
+BD-126	MarketAttach	shared-section sibling type: §13.4 Landbase tables (BD-126..128) run in parallel under BD-122 and merge at BD-130; BD-126 does not use MarketAttach (BD-128)
+BD-126	NetworkEdge	shared-section sibling type: §13.4 Landbase tables (BD-126..128) run in parallel under BD-122 and merge at BD-130; BD-126 does not use NetworkEdge (BD-128)
+BD-126	OpeningRecord	shared-section sibling type: §13.4 Landbase tables (BD-126..128) run in parallel under BD-122 and merge at BD-130; BD-126 does not use OpeningRecord (BD-127)
+BD-126	RouteClaim	shared-section sibling type: §13.4 Landbase tables (BD-126..128) run in parallel under BD-122 and merge at BD-130; BD-126 does not use RouteClaim (BD-128)
+BD-127	MarketAttach	shared-section sibling type: §13.4 Landbase tables (BD-126..128) run in parallel under BD-122 and merge at BD-130; BD-127 does not use MarketAttach (BD-128)
+BD-127	NetworkEdge	shared-section sibling type: §13.4 Landbase tables (BD-126..128) run in parallel under BD-122 and merge at BD-130; BD-127 does not use NetworkEdge (BD-128)
+BD-127	RouteClaim	shared-section sibling type: §13.4 Landbase tables (BD-126..128) run in parallel under BD-122 and merge at BD-130; BD-127 does not use RouteClaim (BD-128)
+BD-127	StandSite	shared-section sibling type: §13.4 Landbase tables (BD-126..128) run in parallel under BD-122 and merge at BD-130; BD-127 does not use StandSite (BD-126)
+BD-127	UnitTerrain	shared-section sibling type: §13.4 Landbase tables (BD-126..128) run in parallel under BD-122 and merge at BD-130; BD-127 does not use UnitTerrain (BD-126)
+BD-128	HarvestUnit	shared-section sibling type: §13.4 Landbase tables (BD-126..128) run in parallel under BD-122 and merge at BD-130; BD-128 does not use HarvestUnit (BD-127)
+BD-128	OpeningRecord	shared-section sibling type: §13.4 Landbase tables (BD-126..128) run in parallel under BD-122 and merge at BD-130; BD-128 does not use OpeningRecord (BD-127)
+BD-128	StandSite	shared-section sibling type: §13.4 Landbase tables (BD-126..128) run in parallel under BD-122 and merge at BD-130; BD-128 does not use StandSite (BD-126)
+BD-128	UnitTerrain	shared-section sibling type: §13.4 Landbase tables (BD-126..128) run in parallel under BD-122 and merge at BD-130; BD-128 does not use UnitTerrain (BD-126)
+BD-135	HarvestUnit	shared-section sibling type: §13.4 HarvestUnit (BD-127) belongs to later compile stages (BD-137/138), not early fforest-geo stage BD-135
+BD-135	LandbaseView	shared-section sibling type: §13.4 LandbaseView (BD-132) belongs to later compile stages (BD-137/138), not early fforest-geo stage BD-135
+BD-135	MarketAttach	shared-section sibling type: §13.4 MarketAttach (BD-128) belongs to later compile stages (BD-137/138), not early fforest-geo stage BD-135
+BD-135	NetworkEdge	shared-section sibling type: §13.4 NetworkEdge (BD-128) belongs to later compile stages (BD-137/138), not early fforest-geo stage BD-135
+BD-135	OpeningRecord	shared-section sibling type: §13.4 OpeningRecord (BD-127) belongs to later compile stages (BD-137/138), not early fforest-geo stage BD-135
+BD-135	RouteClaim	shared-section sibling type: §13.4 RouteClaim (BD-128) belongs to later compile stages (BD-137/138), not early fforest-geo stage BD-135
+BD-135	StandSite	shared-section sibling type: §13.4 StandSite (BD-126) belongs to later compile stages (BD-137/138), not early fforest-geo stage BD-135
+BD-135	UnitTerrain	shared-section sibling type: §13.4 UnitTerrain (BD-126) belongs to later compile stages (BD-137/138), not early fforest-geo stage BD-135
+BD-136	HarvestUnit	shared-section sibling type: §13.4 HarvestUnit (BD-127) belongs to later compile stages (BD-137/138), not early fforest-geo stage BD-136
+BD-136	LandbaseView	shared-section sibling type: §13.4 LandbaseView (BD-132) belongs to later compile stages (BD-137/138), not early fforest-geo stage BD-136
+BD-136	MarketAttach	shared-section sibling type: §13.4 MarketAttach (BD-128) belongs to later compile stages (BD-137/138), not early fforest-geo stage BD-136
+BD-136	NetworkEdge	shared-section sibling type: §13.4 NetworkEdge (BD-128) belongs to later compile stages (BD-137/138), not early fforest-geo stage BD-136
+BD-136	OpeningRecord	shared-section sibling type: §13.4 OpeningRecord (BD-127) belongs to later compile stages (BD-137/138), not early fforest-geo stage BD-136
+BD-136	RouteClaim	shared-section sibling type: §13.4 RouteClaim (BD-128) belongs to later compile stages (BD-137/138), not early fforest-geo stage BD-136
+BD-136	StandSite	shared-section sibling type: §13.4 StandSite (BD-126) belongs to later compile stages (BD-137/138), not early fforest-geo stage BD-136
+BD-136	UnitTerrain	shared-section sibling type: §13.4 UnitTerrain (BD-126) belongs to later compile stages (BD-137/138), not early fforest-geo stage BD-136
+BD-161	RegimeContrast	shared-section sibling type: §14.4/§15.4 code block is split across WP-05 beads; BD-161 does not use RegimeContrast (BD-163)
+BD-170	BeliefSpec	shared-section sibling type: §14.4/§15.4 code block is split across WP-05 beads; BD-170 does not use BeliefSpec (BD-159)
+BD-170	EvidenceCut	shared-section sibling type: §14.4/§15.4 code block is split across WP-05 beads; BD-170 does not use EvidenceCut (BD-159)
+BD-170	RealizationSetId	shared-section sibling type: §14.4/§15.4 code block is split across WP-05 beads; BD-170 does not use RealizationSetId (BD-159)
+BD-170	RegimeContrast	shared-section sibling type: §14.4/§15.4 code block is split across WP-05 beads; BD-170 does not use RegimeContrast (BD-163)
+BD-171	BeliefSpec	shared-section sibling type: §14.4/§15.4 code block is split across WP-05 beads; BD-171 does not use BeliefSpec (BD-159)
+BD-171	EvidenceCut	shared-section sibling type: §14.4/§15.4 code block is split across WP-05 beads; BD-171 does not use EvidenceCut (BD-159)
+BD-171	RealizationSetId	shared-section sibling type: §14.4/§15.4 code block is split across WP-05 beads; BD-171 does not use RealizationSetId (BD-159)
+BD-172	RegimeContrast	shared-section sibling type: §14.4/§15.4 code block is split across WP-05 beads; BD-172 does not use RegimeContrast (BD-163)
+BD-179	BeliefSpec	non-code decision bead: BD-179 runs M0 FIADB snapshot fact checks citing §14.4 prose and builds no §14.4 Rust types
+BD-179	EvidenceCut	non-code decision bead: BD-179 runs M0 FIADB snapshot fact checks citing §14.4 prose and builds no §14.4 Rust types
+BD-179	RealizationSetId	non-code decision bead: BD-179 runs M0 FIADB snapshot fact checks citing §14.4 prose and builds no §14.4 Rust types
+BD-179	RegimeContrast	non-code decision bead: BD-179 runs M0 FIADB snapshot fact checks citing §14.4 prose and builds no §14.4 Rust types
+BD-196	MarketAttach	comment-only mention: §19.9 MarketNode stores CellId (BD-030) with /* §13.4 MarketAttach binds here */; BD-193 binds MarketAttach via BD-149
+BD-198	MarketAttach	comment-only mention: §19.9 MarketNode stores CellId (BD-030) with /* §13.4 MarketAttach binds here */; BD-193 binds MarketAttach via BD-149
+BD-222	VoiEstimate	shared-section sibling type: §26.8 VoiEstimate belongs to DecisionCard/BD-221, not OperatingPlan/PlanOfRecord (BD-222)
+BD-274	ForecastRecord	shared-section sibling type: §10.6 code block is split across WP-08 beads (merged at BD-286); BD-274 does not use ForecastRecord (BD-277)
+BD-275	ForecastRecord	shared-section sibling type: §10.6 code block is split across WP-08 beads (merged at BD-286); BD-275 does not use ForecastRecord (BD-277)
+BD-275	InvestigationCase	shared-section sibling type: §10.6 code block is split across WP-08 beads (merged at BD-286); BD-275 does not use InvestigationCase (BD-276)
+BD-276	ForecastRecord	shared-section sibling type: §10.6 code block is split across WP-08 beads (merged at BD-286); BD-276 does not use ForecastRecord (BD-277)
+BD-276	SequentialPit	shared-section sibling type: §10.6 code block is split across WP-08 beads (merged at BD-286); BD-276 does not use SequentialPit (BD-275)
+BD-277	InvestigationCase	shared-section sibling type: §10.6 code block is split across WP-08 beads (merged at BD-286); BD-277 does not use InvestigationCase (BD-276)
+BD-277	SequentialPit	shared-section sibling type: §10.6 code block is split across WP-08 beads (merged at BD-286); BD-277 does not use SequentialPit (BD-275)
+BD-285	InvestigationCase	shared-section sibling type: §10.6 code block is split across WP-08 beads (merged at BD-286); BD-285 does not use InvestigationCase (BD-276)
+BD-285	SequentialPit	shared-section sibling type: §10.6 code block is split across WP-08 beads (merged at BD-286); BD-285 does not use SequentialPit (BD-275)
+BD-060	RealizationSetId	R4a §12.4 S0 sibling newtype via BD-030; FMT-LEDGER-1 frame codec is independent of the §14.4 realization roster; no dependency on BD-159.
+BD-064	RealizationSetId	R4a §12.4 S0 sibling newtype via BD-030; FMT-ANCHOR-1 stores cell high-water marks and no realization roster; no dependency on BD-159.
+BD-068	RealizationSetId	R4a §12.4 S0 sibling newtype via BD-030; FMT-WITNESS-1 verifies the anchor and manifest and does not construct realization sets; no dependency on BD-159.
+BD-150	FiaPairCorpus	R4B P3A: Builds physical growth modules and state DTOs; external compile and fit own corpus use. Shared-section hit from §14.4.
+BD-151	FiaPairCorpus	R4B P3A: Builds family, validity and step fixtures without an imported FIA corpus. Shared-section hit from §14.4.
+BD-159	FiaPairCorpus	R4B P3A: Builds inventory/wire fixtures from typed evidence; §14.4 corpus declaration is adjacent. Shared-section hit from §14.4.
+BD-161	FiaPairCorpus	R4B P3A: Uses cruise, scale, harvester, TreeMap and treatment evidence, with no trained-panel dependency. Shared-section hit from §14.4.
+BD-163	FiaPairCorpus	R4B P3A: Uses frozen draw/certification inputs and lineage metadata rather than the compiled panel. Shared-section hit from §14.4.
+BD-170	FiaPairCorpus	R4B P3A: Uses clean-room physics and climate-response KATs; no compiled FIA corpus in this member. Shared-section hit from §14.4.
+BD-171	FiaPairCorpus	R4B P3A: Uses response-card sources and intensive trial holdouts; the FIADB corpus is separate. Shared-section hit from §14.4.
+BD-117	FMT-LB-1	R4B full sweep: M0 allowlist membership check uses the registered identifier; native Landbase codec and reader are BD-121/122.
+BD-117	FMT-SURF-1	R4B full sweep: M0 allowlist membership check uses the registered identifier; native worker codec and reader are BD-464 at M2.
+BD-014	ref:518	R5 lead (lane A decision): the shared refusal catalogue comes through BD-006, an ancestor; BD-012 pin fixture is independent of the licence and duplicate tests.
+BD-273	layer:ForecastRecord	R5 lead (lane B fix): §10.6 has the S1 registrar project rule, distribution and outcome values into the K4 scorer; K4 never reads ForecastRecord.
+BD-543	layer:FMT-LB-1	R5 lead: MVC-1 corpus build consumes the K0 Landbase format from above (BD-121 is an ancestor); the S0 layer was a section-inference error.
+BD-091	ExactQty	R8 P5 D3: BD-091 builds the isolated ingest workspace, not the §33.4 types; the S0 EmittedCell that uses ExactQty is built by BD-090/BD-097, which reach BD-033 through BD-061.
+BD-107	layer:FMT-CAS-1	B3D-LEAD-21b: FMT-CAS-1 object and digest framing is S0 fforest-core::cas (BD-044's root()); this bead writes or reads CAS objects through that framing, never the S1 store BD-061
+BD-121	layer:FMT-CAS-1	B3D-LEAD-21b: FMT-CAS-1 object and digest framing is S0 fforest-core::cas (BD-044's root()); this bead writes or reads CAS objects through that framing, never the S1 store BD-061
+BD-141	layer:FMT-CAS-1	B3D-LEAD-21b: FMT-CAS-1 object and digest framing is S0 fforest-core::cas (BD-044's root()); this bead writes or reads CAS objects through that framing, never the S1 store BD-061
+BD-246	layer:FMT-CAS-1	B3D-LEAD-21b: FMT-CAS-1 object and digest framing is S0 fforest-core::cas (BD-044's root()); this bead writes or reads CAS objects through that framing, never the S1 store BD-061
+BD-464	layer:FMT-CAS-1	B3D-LEAD-21b: FMT-CAS-1 object and digest framing is S0 fforest-core::cas (BD-044's root()); this bead writes or reads CAS objects through that framing, never the S1 store BD-061
+BD-540	layer:GATE-SUB-01	B3D-LEAD-21d: §36.1 now names fforest-core::assurance, so the section infers S0; BD-540 is the S1 ledger's gate-export intake (WP-02), a section-inference error
+BD-840	layer:FMT-CERT-1	B3D-LEAD-21: §12.6 section text names fforest-core modules, so the section infers S0; BD-840 is the S1 ledger's offline bundle verify verb (WP-02), a section-inference error
+BD-840	layer:FMT-WITNESS-1	B3D-LEAD-21: §12.6 section text names fforest-core modules, so the section infers S0; BD-840 is the S1 ledger's offline bundle verify verb (WP-02), a section-inference error
+BD-543	layer:FMT-LBSRC-1	R5 lead / B3D-WP-15b: MVC-1 corpus build consumes the K0 Landbase source format from above; the S0 layer is a section-inference error (as layer:FMT-LB-1)

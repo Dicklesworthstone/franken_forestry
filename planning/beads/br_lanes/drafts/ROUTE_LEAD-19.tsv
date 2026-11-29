@@ -1,0 +1,9 @@
+bead	req_id	change
+BD-277	B3D-LEAD-19a	when several open studies of one lane list a question, a forecast binds only to the study whose horizon equals its info-set lead; test with a 1-ahead and a 3-ahead forecast for one target month
+BD-431	B3D-LEAD-19b	cite B3D-LEAD-19b: a study commit is a role-checked BD-277 record, not a HumanAct; the e2e runs in Real{public} in a scratch home
+BD-296	B3D-LEAD-19c	the live per-state publication addendum moves to BD-297 (M4); BD-296 keeps its M1 records and the tested FMT-GATEADD-1 writer that BD-297 reuses
+BD-297	B3D-LEAD-19c	new bead: elaborate from drafts/DRAFT_WP-13.md 'New-bead specification' (why M4, why BD-439, formulas, scope)
+BD-847	B3D-LEAD-19c	new bead: elaborate from B3D-WP-10-47
+BD-189	B3D-LEAD-19c	the M1 kill checkpoint verifies the BD-847 fallback family exists before KILL-FF-GROWTH can fire
+BD-526	B3D-LEAD-19d	depends on BD-437; cites its KILL-FCST-1 assessment digest
+BD-527	B3D-LEAD-19d	depends on BD-437; lists KILL-FCST-1 by reference to BD-437's assessment digest

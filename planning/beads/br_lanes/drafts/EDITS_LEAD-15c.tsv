@@ -1,0 +1,33 @@
+req_id	part	old	new
+B3D-LEAD-15c-1	P5A.md	FMT-VERBPLACE-1 (BD-004; written by BD-302's generator and	FMT-VERBPLACE-1 (BD-004; written by BD-301's `xtask gen verbs` and
+B3D-LEAD-15c-1	P5A.md	(FMT-VERBPLACE-1, BD-004; written by BD-302's generator), §30.6 TOML	(FMT-VERBPLACE-1, BD-004; written by BD-301's xtask gen verbs), §30.6 TOML
+B3D-LEAD-15c-3	P2.md	- **INV-ENV-4.** `--json`/`--ndjson`/non-TTY stdout emits `FMT-ENV-1` only (no ANSI); diagnostics go to stderr.	"- **INV-ENV-4.** `--json`/`--ndjson`/non-TTY stdout emits `FMT-ENV-1` only (no ANSI); diagnostics go to stderr.
+  Under the M0 ceiling (before BD-303) stdout carries only the leaf's P-8 payload or the P-8 S0 Refusal (BD-040)."
+B3D-LEAD-15c-4	P4.md	"  next-page `next_actions`.
+  Re-authorize on resume;"	"  next-page `next_actions`. Under the M0 ceiling BD-301 generates only `--view`; the rest wait for BD-303 (M1).
+  Re-authorize on resume;"
+B3D-LEAD-15c-5	P4.md	  lines with 4-line AGENT/AUTOMATION footer (`--json`, `capabilities --json`, `robot-docs`, exits).	"  lines with 4-line AGENT/AUTOMATION footer (`--json`, `capabilities --json`, `robot-docs`, exits). Under the M0
+  ceiling the footer names only M0 verbs, so it drops the `capabilities --json` and `robot-docs` lines."
+B3D-LEAD-15c-5	P4.md	"bind. A domain verb with none bound refuses P2's FFOREST-REF-110 (exit 2) with `fix_cmd` `fforest world list`;
+"	"bind. A domain verb with none bound refuses P2's FFOREST-REF-110 (exit 2) with `fix_cmd` `fforest world list`
+(under the M0 ceiling, where `world list` is not built, `fix_cmd` is null and `fix_hint` names `--world <id>`);
+"
+B3D-LEAD-15c-7	P2.md	"signer. `ledger act commit` takes the same body and the 64-byte signature as hex, checks both through
+`fforest_ledger::humanact::verify` and appends the HumanAct record; any failed check refuses 247 and appends
+nothing."	"signer. `ledger act commit` takes the target cell, the same body and the 64-byte signature as hex, checks them
+through `fforest_ledger::humanact::verify` and appends the HumanAct record to that cell; any failed check refuses
+247 and appends nothing. `--cell` must name a registered `LedgerCell` other than `CELL-GYM` (sealer only), else 110."
+B3D-LEAD-15c-7	P2.md	"examples = [""fforest ledger act commit --body act.json --sig <hex>""]"	"examples = [""fforest ledger act commit --cell CELL-FCST --body act.json --sig <hex>""]"
+B3D-LEAD-15c-7	P2.md	"next_action = ""fforest ledger act commit --body {body} --sig {sig}"""	"next_action = ""fforest ledger act commit --cell {cell} --body {body} --sig {sig}"""
+B3D-LEAD-15c-7	P2.md	"reason = ""human signature act""
+[[verb.arg]]
+name = ""--body"""	"reason = ""human signature act""
+[[verb.arg]]
+name = ""--cell""                 # required: a registered LedgerCell other than CELL-GYM; else 110
+grant_flag = false
+[[verb.arg]]
+name = ""--body"""
+B3D-LEAD-15c-7	P2.md	"  `fforest ledger act commit --body <file> --sig <hex>` (M0) checks the signed act through BD-063 and appends
+  it (247 on a failed check; a Real-world act refuses 325 until OPEN-AUTH-1). §12.4 gives both rows."	"  `fforest ledger act commit --cell C --body <file> --sig <hex>` (M0) checks the signed act through BD-063 and
+  appends it to cell C (110 for an unregistered cell; 247 on a failed check; a Real-world act refuses 325 until
+  OPEN-AUTH-1). §12.4 gives both rows."

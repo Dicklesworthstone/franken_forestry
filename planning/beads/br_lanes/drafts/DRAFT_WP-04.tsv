@@ -1,0 +1,736 @@
+req_id	scope	decision	reason	plan_part	plan_old	plan_new	beads_changed
+B3D-WP-04-01	bead-only	"Lane option (a), adjusted for the types later rows add. fforest-landbase keeps the five §13.1/§S9 modules, with no sixth module:
+- manifest: LandbaseManifest, SourceInput, Vintage, Producer, CrsCode, VerticalRef, LocalMetricSpec, the FMT-LB-1 codec, root and `load` (B3D-WP-04-08, -26), `require_certifiable` (-44) and LandbaseSummary (-16).
+- coverage: UnitRef, CoverageAtom, Coverage, FaceId, FaceIncidence, Adjacency, OpeningKind, AgentCode, OpeningRecord, ExternalOpening, HarvestUnit, AreaGis (-25), Knownness (-27), TopologyEdition and the counts rule (-39), UnitFormation and UnitShape (-36), and the INV-LB-4 call-site guards (-30).
+- terrain: CellTerrain, UnitTerrain, StandSite, TerrainClass, TerrainRead, TerrainSource, ResolutionCertificate, the site derivation (-34, -35), `terrain_class` (-29) and the OPEN-LB-6 EcoCrosswalk lookup (-03, -33).
+- network: NetworkEdge, RoadClass, DistanceBasis, MarketAttach, RouteClaim, RouteProvenance, RouteGap, RouteRead, UnitAccess, NodeCell and the route search (-37, -38).
+- amend: LandbaseAmendment, AmendOp, AmendmentFaceMap, apply, diff (LandbaseDiff, -52) and the supersession index (-51).
+The crate root re-exports every public type and defines `LandbaseView` (B3D-WP-04-13). `landbase::types` is the integration-test target fforest-landbase/tests/types.rs. AgentCode stays in fforest-landbase: K1 hazard (§21) reads it through the crate root, as every other consumer does."	§13.1 and spine §S9 fix five modules (plan_now:2457), and §13.4 places only the ids and EcoUnitCode outside them (plan_now:2534). One re-export path keeps every consumer's import path stable through the M2 splits. All the named beads are WP-04's.				BD-120: module map and the types integration target; BD-121, BD-122, BD-126, BD-127, BD-128, BD-132, BD-140, BD-124, BD-137: place their code in the named modules
+B3D-WP-04-02	bead-only	Lane option (a). BD-030 (S0, an ancestor of BD-120 through BD-044) builds `EcoUnitCode` in fforest-core::data_contract, together with the new `FvsSnEcoUnit` newtype from B3D-WP-04-03. BD-090 (WP-03) and BD-700 (WP-05, B3D-WP-05a-01) use EcoUnitCode and never define it. This extends B3D-WP-01a-04's list of BD-030 data_contract types by two one-field newtypes. No edge is added.	BD-030 already builds the S0 data_contract DTOs that Label and DocRef need (B3D-WP-01a-04), and it is an ancestor of BD-120 (BD-120 → BD-044 → … → BD-030). An edge to BD-119 would put all of WP-04 behind the WP-03 exit. B3D-WP-05a-01 states that BD-700 reaches EcoUnitCode only if BD-030 builds it. §33.4 keeps the type in fforest-core::data_contract (plan_now:11332).				BD-030: builds EcoUnitCode and FvsSnEcoUnit in fforest-core::data_contract; BD-090, BD-700: use them (routed)
+B3D-WP-04-03	plan+beads	"Overrides the lane's (a) so that it agrees with the accepted B3D-WP-05a-53.
+- `EcoUnitCode` holds the raw ECOMAP07 MAP_UNIT_SYMBOL, as §33.4 and §14.4 already say. `StandSite.eco_unit: Known<EcoUnitCode>` is the stand's subsection (B3D-WP-04-33: the largest-area admitted subsection, Unknown(NoEvidence) when none is admitted). SiteDraw.eco_unit and FiaPairRow.eco_unit keep the same type.
+- The checked FVS-SN key gets its own S0 name, `FvsSnEcoUnit(pub String)` (BD-030, B3D-WP-04-02). Only the OPEN-LB-6 crosswalk lookup produces it: `EcoCrosswalk::fvs_sn(&EcoUnitCode) -> Known<FvsSnEcoUnit>`, which BD-126 builds (B3D-WP-04-33). The answer is Unknown(NoCrosswalkRow) without an admitted row. M-FVS-SN calls the lookup when it reads a stand (through LandbaseView::fvs_sn_eco_unit, B3D-WP-04-13) or a pair (B3D-WP-05a-53), and refuses 700 on Unknown. M-FIA reads the subsection directly (B3D-WP-05a-50).
+- Companion edit (P3A.md, §13.3 stage 8): «     (`S_USA.EcomapSubsections`; T1, MVC-0; P5B App. E.2, §33.8) through a checked crosswalk to FVS-SN's code
+     (`sn/dgf.f:1039-1112`; OPEN-LB-6), `unknown` where no subsection is admitted or the crosswalk has no row.» → «     (`S_USA.EcomapSubsections`; T1, MVC-0; P5B App. E.2, §33.8), `unknown` where no subsection is admitted. FVS-SN's
+     code (`FvsSnEcoUnit`; `sn/dgf.f:1039-1112`; OPEN-LB-6) comes from the checked crosswalk
+     `registries/ecounit_crosswalk.toml` when M-FVS-SN reads it, `unknown` where that has no admitted row.».
+The §33.4 comment and the FiaPairRow comment are already right and are not edited."	"Three plan sites disagreed, and two of them (§33.4 plan_now:11332; FiaPairRow plan_now:3305) give the raw symbol. B3D-WP-05a-53 (accepted) holds the raw symbol in FiaPairRow and asks that §13.4's checked key get its own name. OPEN-LB-6 says that without a checked row ""M-FVS-SN refuses 700, M-FIA runs"" (plan_now:2827). That works only if the stand keeps its subsection when the crosswalk has no row. With one value per meaning, WP-04's beads read the same field that WP-05's beads read. The lane's (a) would have made the stand side and the pair side use one type name with two meanings."	P3A.md	pub struct EcoUnitCode(pub String); // checked FVS-SN eco-unit key (OPEN-LB-6)	"pub struct EcoUnitCode(pub String); // ECOMAP07 MAP_UNIT_SYMBOL (§33.4), e.g. ""232Fb""
+pub struct FvsSnEcoUnit(pub String); // checked FVS-SN eco-unit key: OPEN-LB-6 crosswalk of an EcoUnitCode"	BD-120: EcoUnitCode (raw symbol) and FvsSnEcoUnit compile in S0; BD-126: StandSite.eco_unit is the subsection, and the crosswalk lookup yields FvsSnEcoUnit; BD-030: builds FvsSnEcoUnit (B3D-WP-04-02); BD-154, BD-846 (WP-05): M-FVS-SN takes FvsSnEcoUnit from the lookup (routed); BD-150, BD-166, BD-169 unchanged (SiteDraw and FiaPairRow keep EcoUnitCode = subsection)
+B3D-WP-04-04	plan+beads	"Lane option (a), with no new unit rows. The three fields become §8.4 `ExactQty`:
+- ExternalOpening.area is ExactQty in m² at scale 4, so its mantissa is the integer cm² sum of the opening's atoms.
+- RouteClaim.distance is ExactQty in m at scale 3, so its mantissa is the integer mm path length.
+- Each RouteClaim.class_mix entry is (RoadClass, ExactQty in m at scale 3).
+m and m² are already M0 catalogue rows (the SI-coherent units of B3D-WP-01a-24), so BD-032 adds nothing. Equal mantissas at equal scale compare exactly, and no f64 Qty enters FMT-LB-1.
+Companion edit (P3A.md): «pub struct ExternalOpening { pub id: ExternalOpeningId, pub area: Qty,» → «pub struct ExternalOpening { pub id: ExternalOpeningId, pub area: ExactQty, // m², scale 4: integer cm²». B3D-WP-04-21 then adds the footprint field to the same line."	§13.4 uses the bare generic `Qty` (plan_now:2603, 2609), while `Qty<D,B,R>` needs dimension and basis markers that §8.4 defines only for mass (plan_now:1046). ExactQty (plan_now:1061) is exact. Its scale field expresses cm² and mm without new MeasUnit rows. §17 reads RouteClaim's fields as written (BD-193), so the type is part of the §13.4/§17 interface.	P3A.md	"pub struct RouteClaim { pub from: UnitId, pub to: MarketNodeId, pub distance: Qty,
+    pub distance_basis: DistanceBasis, pub class_mix: Vec<(RoadClass, Qty)>, pub season: SeasonMask,"	"pub struct RouteClaim { pub from: UnitId, pub to: MarketNodeId, pub distance: ExactQty, // m, scale 3: integer mm
+    pub distance_basis: DistanceBasis, pub class_mix: Vec<(RoadClass, ExactQty)>, pub season: SeasonMask,"	BD-120: ExactQty fields; BD-127: ExternalOpening.area in cm² at scale 4; BD-128, BD-138: RouteClaim distance and class_mix in mm at scale 3; BD-193 (WP-06): reads ExactQty route fields (routed)
+B3D-WP-04-05	answered	Same as B3D-WP-03-50: month 3 binds, following lead ruling E5. There is no separate month-2 target. ADR-DATA-07 and GATE-DATA-03 already read month 3 (plan_now:11238, 11809), as does the §42 WP-04 header (plan_now:12555).	The accepted WP-03 decision chose option (a) and edited every site that read month 2. BD-131, BD-149 and BD-111 already check month 3.				
+B3D-WP-04-06	plan+beads	"Overrides the lane's (a) by relabelling the verbs (option (c) with (a)'s M0 path):
+- BD-141 (M1) registers all five §13.7 rows, and §13.7 labels all five M1 (edit below).
+- At M0 there is no `fforest landbase` verb. Kernels and tests use the library API (`load`, LandbaseView), and the M0 oracle compile runs the `fforest-ingest landbase compile` leaf directly (B3D-WP-04-07, -45).
+- The 135/136/138 rows' fix_cmd templates name `fforest landbase amend`. Under B3D-WP-01a-14, a verb above the build's milestone renders fix_cmd null with the §13.6 prose as fix_hint. So BD-123 emits them at M0 with no switch step, and they resolve once BD-141's M1 rows exist.
+The same edit names the sources file FMT-LBSRC-1 (B3D-WP-04-15) and the ingest leaf (B3D-WP-04-07)."	No M0 bead registers a landbase verb: BD-141 is M1 and depends on BD-329 (plan_now:13083). A row labelled M0 that exists only from M1 would contradict the allowlist milestone that FMT-VERBS-1 checks (§31.9). No M0 gate reads a landbase verb. B3D-WP-01a-14's null-below-milestone rule already covers the fix_cmd case (plan_now:2742).	P3A.md	"- **`fforest landbase compile`** (M0, oracle, M1, fforest-geo).
+  `--sources <manifest.toml> --producer fforest-geo|oracle --terrain-subgrid smz,cable` plus §29 async job flags → new
+  `LandbaseId` and stage receipts; runs the ingest closure as a subprocess.
+- **`fforest landbase verify`** (M0). `<id>` → digest, manifest and INV-LB-1 per tile.
+- **`fforest landbase inspect`** (M0)."	"- **`fforest landbase compile`** (M1, both producers). `--sources <FMT-LBSRC-1 file> --producer fforest-geo|oracle
+  --terrain-subgrid smz,cable` plus §29 async job flags → new `LandbaseId` and stage receipts; runs the
+  `fforest-ingest landbase compile` leaf as a subprocess. At M0 the oracle lane runs that leaf directly.
+- **`fforest landbase verify`** (M1). `<id>` → digest, manifest and INV-LB-1 per tile.
+- **`fforest landbase inspect`** (M1)."	BD-141: registers all five rows at M1 (its done_when patch is carried by B3D-WP-04-54); BD-123: emits 135/136/138 with null fix_cmd plus hint below M1; BD-131, BD-132: M0 uses the library and the ingest leaf
+B3D-WP-04-07	bead-only	"B3D-WP-03-40 already settles the binary and its result line: the M0 `fforest-ingest` bin (BD-091), one P-8 `IngestLeafResult` line on stdout, staging under staging/<FMT id>/<blake3>/, and `fforest landbase compile` using the same bin. What remains, decided here:
+- Leaf argv: `fforest-ingest landbase compile --sources <FMT-LBSRC-1 path> --producer oracle|fforest-geo [--terrain-subgrid smz,cable] [--base <LandbaseId hex> --ops <FMT-LBAMEND-1 path>]`. The `--base/--ops` form is the recompiling-amendment path of B3D-WP-04-50.
+- Result: IngestLeafResult { leaf: ""landbase compile"", staged: [(""FMT-LB-1"", <root>)], refusal: None }. The staged entry staging/FMT-LB-1/<root hex>/ holds the table objects, the manifest, the stage receipts (the in-root `receipts` table, B3D-WP-04-61) and, for the oracle lane, the FMT-ORACLE-1 run receipt (B3D-WP-04-42).
+- On refusal, `refusal` carries the Refusal, nothing is staged and the process exits with the refusal's exit. A deliberate recipe refusal maps to 131, 132 or 157. Any other recipe failure (non-zero exit, timeout, missing or short output) is 553 (B3D-WP-04-42).
+- `--producer oracle` runs the pinned recipe under oracles/landbase/ (B3D-WP-04-18). `--producer fforest-geo` runs fforest-geo stages 2–10 in the same process (BD-137, BD-138; M1 track).
+- Main reads an artifact only after `fforest data exchange promote FMT-LB-1 <root>` (BD-117). It opens it with `load(bytes, &root)` (B3D-WP-04-26), and BD-141 wraps the result in FMT-ENV-1. Kernels load only promoted artifacts. The one exception is a Sim amendment result sealed in main (B3D-WP-04-57).
+- BD-130 adds the `landbase compile` leaf to the bin's dispatch. BD-137 adds the fforest-geo producer path."	B3D-WP-03-40 names the bin, the result line and the staging rule, and states that `landbase compile` uses the same bin (ingest bin row plan_now:10574). Only the leaf's argv, the result contents and the producer dispatch are left. Those are read only by WP-04 beads and by BD-141. INV-SUB-1 lets only FMT-LB-1 bytes cross (plan_now:1783).				BD-130: adds the landbase compile leaf (oracle) to the fforest-ingest bin; BD-137: fforest-geo producer path; BD-141: runs the leaf through fforest-runtime as a §29 async job and wraps the result; BD-131: runs the M0 compile through it
+B3D-WP-04-08	bead-only	"Lane option (a), with one correction: the Known tag order follows the accepted §12 binary rule.
+- Root: derive_key(""FMT-LB-1"") over u16le version (1) ‖ u32le table count ‖, for each table sorted by key bytes, (u16le key length ‖ ASCII snake_case key ‖ 32 B table digest) ‖ 32 B manifest digest.
+- Table digest: the FMT-CAS-1 root of the table bytes.
+- Manifest digest: derive_key(""FMT-LB-1/manifest"") over the P-8 canonical JSON of LandbaseManifest.
+- Table bytes: u16le version, u32le row count, then fixed-width rows sorted ascending by their leading key fields in declaration order. Each variable-length column (String or Vec) follows the rows as u32le offsets (rows + 1 entries, the last one terminal) and then the concatenated element bytes.
+- Fields follow the §12 binary rule (B3D-WP-02a-01): fixed-width little-endian integers, bool as u8, and enum, Option and Known as a u8 tag in declaration order. Known<T> is therefore tag 0 = Is then T, and tag 1 = Unknown then a u8 UnknownWhy (0 NoEvidence, 1 NoCrosswalkRow, 2 OutsideMirror, 3 Unrecorded). The lane's ""0 Unknown, 1 Is"" is overridden. ExactQty is i128le mantissa, u8 scale, u32le MeasUnit. Digest32 is 32 raw bytes.
+- The LandbaseAmendment.result trailer is an `amendment` object (the P-8 JSON of LandbaseAmendment) stored beside the tables, outside the root preimage. load checks that its result equals the recomputed root.
+- Table keys are the snake_case plural of their row type: atoms, tile_sums, dict_stand, dict_parcel, dict_smz, dict_soil, dict_road, dict_external_opening, coverage, cell_terrain, unit_terrain, stand_site, adjacency, face_incidence, openings, external_openings, network_edges, market_attach, routes and harvest_units. Later rows add footprints (-24), areas (-25), knownness (-27), unit_formation and unit_shape (-36), unit_access and node_cell (-37), route_provenance and route_gaps (-38), receipts (-61), transforms (-64), certificates and fuel_connectivity (-70), and crossings (-72). BD-121's golden freezes the final list.
+- A FootprintRef stored inside the artifact omits its `landbase` field (B3D-WP-04-24)."	"FMT-LB-1 pins only the atom row, the tile sum and a root over ""version, sorted (table key, digest) pairs and the manifest"" (plan_now:2643). Two producers must emit identical bytes for GATE-GEO-03 (plan_now:12091). B3D-WP-02a-01 fixes enums, Option and Known to declaration-order tags, and `Known` declares Is first (plan_now:992), so the lane's tag order would break the shared rule. The derive_key contexts follow B3D-WP-02a-02's ""<FMT>/<part>"" pattern."				BD-121: byte layout, root, table list and goldens; BD-122: load verifies them; BD-130, BD-137: both producers write this layout; BD-124, BD-127, BD-128, BD-138, BD-140: their tables follow it
+B3D-WP-04-09	bead-only	"Same split as B3D-WP-00-07 and B3D-WP-01a-13, with BD-122 as the §13.6 owner bead. BD-006 seeds code, name, exit, owner section and the retired pointer for 130, 131, 132, 134, 135, 136, 138 and 157 (and the retired 133 and 137). BD-122, the first WP-04 bead that raises any of them, completes retryable, retry_after_s, the fix_cmd template and docs for all eight, and adds, renumbers and re-exits no code. Values:
+- retryable is true only for 135 (exit 6, a refresh to the current id), and false for the rest.
+- retry_after_s is null for all eight.
+- docs is `robot-docs#FFOREST-REF-nnn`.
+- fix_cmd, using the <x> held-id and {x} input rules (B3D-WP-01a-61, -64):
+  - 135: `fforest landbase amend <current-id> --ops {ops}`.
+  - 136: `fforest landbase amend <id> --ops {ops}`.
+  - 138: `fforest landbase amend <id> --ops {ops}`, with fix_hint ""add an AddTerrainTile op for the sparse 10 m tile"".
+  - 130, 131, 132, 134 and 157 have null templates and the §13.6 prose as fix_hint.
+- The amend templates render null below M1 (B3D-WP-01a-14, B3D-WP-04-06).
+- requires_input follows B3D-WP-04-28.
+BD-123, BD-135, BD-136 and BD-140 only raise the codes. A code the fork rows allocate in 158–159 is completed by BD-122 in the same way."	"B3D-WP-00-07 gives every App. I row one seeding writer (BD-006) and one completing owner bead. BD-122 is the earliest WP-04 bead that raises a §13.6 code (130 at load; plan_now:13067). ""Refreshed 6"" is the only retryable class (B3D-WP-01a-14), and 135's fix is a refresh to the current id (plan_now:2740)."				BD-122: completes the eight §13.6 rows; BD-006: seeds them (unchanged); BD-123, BD-135, BD-136, BD-140: raise only
+B3D-WP-04-10	plan+beads	Lane option (a). The lead pins one declared synthetic wedge edition, `wedge-txla-assumed-v1`: Assumed, Sim only and no compliance claim. It mirrors fs2-or-coast-assumed-v1: corner_contact = true, gap_mm = 91_440, counted {VerifiedClearcut, VerifiedSalvage}, MaxOpening.limit = 120 ac, window_y = 4 y, and the INV-LB-3 default fragmented-unit bound of 50. It is carried as an FMT-LBSRC-1 [[edition]] row (B3D-WP-04-15) and read by BD-127 as a TopologyEdition (B3D-WP-04-39). Under the B3D-WP-04-39 counts rule, inferred openings are Indeterminate under it, so the unit blocks with 136 (INV-LB-10). Companion edit (P3A.md, OPEN-SCHED-4): «  editions labelled Assumed (both pinned in §16.4).» → «  editions labelled Assumed (the FS-2 pair and the MVC-0 wedge edition, all pinned in §16.4).». The real TX/LA editions stay with the owner (OPEN-SCHED-4).	"OPEN-SCHED-4 says the Sim editions are ""both pinned in §16.4"" (plan_now:4607), but §16.4 pins only the FS-2 pair (plan_now:4453). Without a band, the M0 compile cannot emit Adjacency or FaceIncidence. OPEN-LB-7's default is ""Sim uses declared synthetic editions (Assumed)"" (plan_now:2831), so these are Assumed Sim values and make no statutory claim, which a lead may set."	P3A.md	"    `{VerifiedClearcut, VerifiedSalvage, NaturalDisturbance}`.
+- **Sustained yield (§25.3).**"	"    `{VerifiedClearcut, VerifiedSalvage, NaturalDisturbance}`.
+- **MVC-0 wedge synthetic edition (OPEN-SCHED-4, OPEN-LB-7).** `Analog-SabinePine-01` (`EPSG:5070`) compiles and
+  runs under `wedge-txla-assumed-v1`, `Assumed`, Sim only, zero statutory compliance claim: `corner_contact = true`,
+  `gap_mm = 91_440`, counted `OpeningKind`s = `{VerifiedClearcut, VerifiedSalvage}`, `MaxOpening.limit = 120 ac`,
+  `window_y = 4` y, fragmented-unit bound 50 (INV-LB-3), carried as an FMT-LBSRC-1 `[[edition]]` row.
+- **Sustained yield (§25.3).**"	BD-127: reads wedge-txla-assumed-v1 as its M0 TopologyEdition; BD-130, BD-131: compile with it (the BD-131 patch is carried by B3D-WP-04-40); BD-138, BD-123: test against it
+B3D-WP-04-11	answered	Same as B3D-WP-03-25 (accepted, applied). FF-SQL-00's confined_to is `fforest-geo::gpkg`, `fforest-ingest::sources` (plan_now:10217). fforest-geo::gpkg holds the fsqlite read and the GeoPackage geometry decoding, and BD-135's GeoPackage-via-fsqlite round-trip tests run there, inside the ingest closure. GATE-INT-FSQL-02's user-table reads go through fforest-ingest::sources (BD-113). The spine's gpkg entry stays under fforest-geo. BD-135 is unchanged.	The register already confines fsqlite to these two modules. The atlas (plan_now:10572) and compile stage 2 (plan_now:2647) agree with it. The lane's (a) predates that ruling.				BD-135: none (cites B3D-WP-03-25)
+B3D-WP-04-12	bead-only	"BD-444 (WP-14, M1: L-05 → `fforest-geo::vector::predicates`) becomes a named interface bead, by a README table row the lead adds: ""L-05 lift: fs-ivl expansion/predicates → fforest-geo::vector::predicates | fforest-geo validity, overlay and topology need robust orientation predicates at M1, before the WP-14 exit (M2)"".
+- Add BD-135 depends+ BD-444 and BD-137 depends+ BD-444.
+- BD-135's validity checks and BD-137's overlay use only those predicates, never a float orientation test.
+- fforest-geo is a BD-001 placeholder (B3D-WP-00-28). Whichever of BD-134, BD-135, BD-136 and BD-444 lands first fills its lib.rs, so BD-444 needs no WP-04 edge.
+- There is no cycle. BD-444's ancestors are BD-441, BD-446 and their M0 closure, and none is in WP-04 (checked)."	Planar geometry needs 'robust predicates (fs-ivl lift)' (plan_now:2693), and L-05 targets fforest-geo (plan_now:10697). BD-444 is neither an exit nor an interface bead, and the WP-14 exit BD-469 is M2 (README), so only a named interface keeps BD-135 and BD-137 at M1. BD-349 already depends on BD-444.				BD-135: depends+ BD-444; validity uses fforest-geo::vector::predicates; BD-137: depends+ BD-444; overlay uses them; BD-444 (WP-14): named interface bead (README row, lead); adds vector::predicates to the fforest-geo placeholder
+B3D-WP-04-13	plan+beads	"Lane option (a), extended with the reads the later rows need, and frozen at the WP-04 exit BD-149. The §13.4 trait body is written out (edit below):
+- Identity and coverage: landbase_id, manifest, knownness (B3D-WP-04-27), coverage, atoms, footprint_atoms, area_gis (B3D-WP-04-25), and resolve_support, which returns the INV-LB-4 guard's 120 or 102 (B3D-WP-04-55).
+- Terrain and site: cell_terrain, unit_terrain, terrain_class (B3D-WP-04-29, -69), stand_site, harvest_unit, and fvs_sn_eco_unit (B3D-WP-04-03, -33).
+- Topology and openings: adjacency (Is(vec![]) is known-empty), face_incidence, openings, external_openings.
+- Network: market_attach, and route(from, to, month 1..=12), which returns RouteRead::Claim(RouteClaim) or RouteRead::Gap(RouteGap) (B3D-WP-04-37, -38).
+Every lookup returns Unknown for absent evidence and never zero. Rules that read Unknown block through BD-123's 136/138. BD-132 implements the trait on `Landbase` (the type `load` returns), together with SupportAtoms and AmendmentProof (B3D-WP-01a-44), and runs one read-path test per consumer. A consumer that needs another read asks for it through a lead ruling, never by reading tables directly."	The plan's whole read API is one comment (plan_now:2619), and eight WPs program against it (growth, regime and haul, worldgen, scheduling, hazard, obligations, rights, and fforest-claim's SupportAtoms). INV-LB-7's Unknown rule lives in these signatures, so they are an interface that other WPs read.	P3A.md	pub trait LandbaseView { /* keyed lookups return Known<T>; absence of coverage is Unknown, not zero */ }	"pub trait LandbaseView { // K0 kernel read API, frozen at BD-149; absent evidence reads Unknown, never zero
+    fn landbase_id(&self) -> LandbaseId; fn manifest(&self) -> &LandbaseManifest;
+    fn knownness(&self, u: UnitRef) -> Knownness; fn coverage(&self, u: UnitRef) -> Known<Vec<Coverage>>;
+    fn atoms(&self, c: CellId) -> Known<Vec<CoverageAtom>>; fn area_gis(&self, u: UnitRef) -> Known<AreaGis>;
+    fn footprint_atoms(&self, f: &FootprintRef) -> Known<Vec<(CellId, u16, u32)>>;
+    fn resolve_support(&self, s: &SpatialSupport) -> Result<Vec<(CellId, u16, u32)>, Refusal>; // 120 or 102
+    fn cell_terrain(&self, c: CellId) -> Known<CellTerrain>; fn unit_terrain(&self, u: UnitRef) -> Known<UnitTerrain>;
+    fn terrain_class(&self, u: UnitRef, w: &WorldKind, t: Option<&TerrainThresholds>) -> Known<TerrainRead>;
+    fn stand_site(&self, s: StandId) -> Known<StandSite>; fn harvest_unit(&self, id: UnitId) -> Known<HarvestUnit>;
+    fn fvs_sn_eco_unit(&self, s: StandId, x: &EcoCrosswalk, w: &WorldKind) -> Known<(FvsSnEcoUnit, EvidenceClass)>;
+    fn adjacency(&self, u: UnitRef) -> Known<Vec<Adjacency>>; // Is(vec![]) = known empty
+    fn face_incidence(&self, f: FaceId) -> Known<Vec<FaceIncidence>>;
+    fn openings(&self, u: UnitRef) -> Known<Vec<OpeningRecord>>;
+    fn external_openings(&self) -> Known<Vec<ExternalOpening>>;
+    fn market_attach(&self, n: MarketNodeId) -> Known<MarketAttach>;
+    fn route(&self, from: UnitId, to: MarketNodeId, month: u8) -> Known<RouteRead>; } // RouteRead { Claim, Gap }"	BD-132: implements and tests the trait; BD-149: freezes it; BD-120, BD-122, BD-123, BD-124, BD-128: provide the types and guards; BD-161, BD-193, BD-235, BD-350, BD-380 (other WPs): program against it (routed)
+B3D-WP-04-14	plan+beads	"Lane option (a), with the P-8 JSON as the hashed body. The new format is FMT-LBAMEND-1, a §30.6 TOML subset file:
+- `base = ""<LandbaseId hex>""`.
+- Then ordered `[[op]]` tables, each with `kind` and that kind's keys:
+  - split_stand: stand, by.
+  - merge_stands: stands.
+  - add_opening: unit, footprint (atoms digest hex), opened_at (ForestTime text, or ""unknown""), kind, agent (only for natural_disturbance), evidence.
+  - reclassify_opening: unit, kind, evidence.
+  - refine_face: face, by. The producer computes the AmendmentFaceMap.
+  - add_terrain_tile: tile = [y, x].
+  - replace_source: source, sha256, tier, vintage_year, vintage_edition.
+- Digests are lowercase hex, and a UnitRef is written `<kind>:<id>` (B3D-WP-04-54).
+- File order is application order (ADR-LB-05).
+The canonical body is the P-8 JSON of LandbaseAmendment without `result`. Its derive_key(""FMT-LBAMEND-1"") digest is the ops digest used for idempotency (B3D-WP-04-54) and in the supersession record (B3D-WP-04-51). Syntax outside the subset refuses 527; an unknown kind, key or value refuses 218. BD-140 owns the format and its golden. Companion edits (P3A.md): «- **`fforest landbase amend`** (M1). `<id> --ops <ops.toml>` → new `LandbaseId`; supersession record.» → «- **`fforest landbase amend`** (M1). `<id> --ops <FMT-LBAMEND-1 file>` → new `LandbaseId`; supersession record.»; the register row below."	The amend verb and the 135/136/138 fixes need an ordered op file, and the plan gives none (plan_now:2759, 2742). A new FMT id needs a PART-REGISTERS row and an owner bead that names it (LEAD-01 precedent). The TOML and syntax rules reuse §30.6 (527, then 218), and hashing the P-8 body keeps the digest stable however the TOML is formatted.	P3A.md	FMT-LB-1 | Landbase table byte layout with BLAKE3 root | 13.4	"FMT-LB-1 | Landbase table byte layout with BLAKE3 root | 13.4
+FMT-LBAMEND-1 | Ordered AmendOp list (§30.6 TOML) whose P-8 JSON body is hashed | 13.7"	BD-140: owns FMT-LBAMEND-1 (title, codec, golden); BD-141: amend reads it; BD-123: 136/138 fixes name --ops {ops}
+B3D-WP-04-15	plan+beads	"Lane option (a). The new format is FMT-LBSRC-1, a §30.6 TOML subset file with no inline tables:
+- Top-level keys:
+  - `version = 1`.
+  - `corpus`: the hex FMT-CAS-1 root of the promoted FMT-CORPUS-1 manifest (B3D-WP-03-47).
+  - `synthetic` (bool).
+  - `horizon_start` (ForestTime text).
+  - `sim_assumed_fvs_sn_eco_unit` (B3D-WP-04-33). It is allowed only when synthetic = true, and otherwise refuses 218.
+- `[grid]`: crs, cell_m, tile_cells, grid_origin_mm = [e, n] and terrain_subgrid_m.
+- `[grid.vertical_ref]`: datum, units, epoch.
+- `[tolerances]`: segmentation_mm, snapping_mm, projection_ppm.
+- `[metric]`: the declared bounds max_scale_anisotropy_ppm, max_tile_convergence_var_ddeg and slope_err_permille (B3D-WP-04-69).
+- `[[source]]`: source_id, sha256, tier, vintage_year, vintage_edition, role and off_property (bool). role is one of stand, parcel, smz, soil, road, hydro (B3D-WP-04-72), opening_owner, opening_harvest_notice, opening_lcms, opening_landfire, dem or eco. dem sources also carry `vertical_rmse_mm` (B3D-WP-04-69) and dotted `vertical_ref.datum/.units/.epoch`, each equal to [grid.vertical_ref] or 157 (B3D-WP-04-65). Any source may set `drop_zm` (bool, default false; B3D-WP-04-67). A source's CRS comes from its FMT-DIALECT-1 row (B3D-WP-04-63) and resampling is fixed by role (B3D-WP-04-70), so neither is a key.
+- `[[road_class]]`: source_id, field, value, class, season (B3D-WP-04-71).
+- `[[edition]]`: the TopologyEdition fields (B3D-WP-04-39).
+- `[[market_node]]`: id, haul_cell = [tile_y, tile_x, row, col] (B3D-WP-04-37).
+Each source must be a member of the named corpus with the same sha256 and vintage; a mismatch refuses 258. Syntax outside the subset refuses 527, and any other semantic error refuses 218. The manifest's `inputs` come from the [[source]] rows in file order. Both producers read the same file, so GATE-GEO-03 compares compiles of one sources digest. BD-130 owns the format and its golden; BD-137 reads it. The register row is the edit below. §13.7's mention travels with B3D-WP-04-06's edit."	"`--sources <manifest.toml>` has no format (plan_now:2753). The manifest's fields (plan_now:2559), the editions and the market nodes must come from one input that both producers read, for GATE-GEO-03's ""matching source editions"" (plan_now:12091). Corpus membership reuses 258's snapshot-pin rule (plan_now:11542)."	P3A.md	FMT-LB-1 | Landbase table byte layout with BLAKE3 root | 13.4	"FMT-LB-1 | Landbase table byte layout with BLAKE3 root | 13.4
+FMT-LBSRC-1 | Landbase compile sources manifest (§30.6 TOML): grid, tolerances, sources, editions, market nodes | 13.7"	BD-130: owns FMT-LBSRC-1 (title, parser, golden); BD-137, BD-138, BD-139: read it; BD-141: compile --sources takes it
+B3D-WP-04-16	plan+beads	"Lane option (a). FMT-ENV-1 gains `Data::Landbase(LandbaseSummary)` (edit below).
+- LandbaseSummary has these fields:
+  - landbase_id: LandbaseId.
+  - producer: Producer.
+  - evidence_class: EvidenceClass. This is Transferred for an oracle-lane artifact, and the class is also folded into epistemic.weakest_class.
+  - vintages: Vec<(SourceRef, Vintage)>, in manifest order.
+  - unknown: UnknownTally { terrain: u32, openings: u32, topology: u32 }. These are unit counts from the knownness table (B3D-WP-04-27).
+  - supersedes and superseded_by: Option<LandbaseId> (B3D-WP-04-56).
+  - rows: Vec<LandbaseRow>, empty except for inspect.
+- A LandbaseRow carries only typed values: ids, Known tags, ExactQty with its unit, and area_gis as a ClaimCard where a claim is minted (B3D-WP-04-25). It never carries an untyped number.
+- BD-132 defines LandbaseSummary in fforest-landbase. It is frozen at BD-149, and BD-303 (WP-09) adds the variant, with edge BD-303 → BD-149 (exit bead).
+INV-ENV-2 is read as forbidding untyped measurand values. Unit tallies and vintage years are counts and calendar fields, not measured quantities; WP-09 confirms this in BD-303's acceptance (see lead items)."	FMT-ENV-1's data enum has no slot for §13.7's fields (plan_now:1947, 2762), and GATE-ENV-01 validates every envelope against §11.4 (plan_now:12174). A typed variant keeps the fixed top-level key set. The edge goes to WP-04's exit bead, so no cross-WP edge reaches a non-interface bead.	P2.md	pub enum Data { Claims(Vec<Claim>), Cards(Vec<ClaimCard>), Empty } // INV-ENV-2: no bare numbers	"pub enum Data { Claims(Vec<Claim>), Cards(Vec<ClaimCard>), Landbase(LandbaseSummary), Empty } // INV-ENV-2: no bare
+    // numbers; LandbaseSummary (§13.7) holds ids, producer, class, vintages, unit tallies and typed rows only"	BD-132: defines LandbaseSummary/LandbaseRow; BD-141: fills it for all five verbs; BD-303 (WP-09): adds Data::Landbase, depends+ BD-149 (routed)
+B3D-WP-04-17	bead-only	"Lane option (a), for the WP-04 beads.
+- A decision-log entry is one P-8 JSON record per file at `docs/delivery/decisions/<YYYY-MM-DD>-<slug>.json`, written once and never rewritten (the FMT-DRIFT-1 pattern).
+- Its fields are id, date, bead, subject, inputs (sorted digests: LandbaseIds, FMT-ORACLE-1 records, gate records), outcome, author (Principal) and supersedes (Option<id>).
+- The closing bead cites the entry's path and its SHA-256 in its close reason.
+- A kill or bet outcome (KILL-GEO-1, BET-LB-1) also files its FMT-GATEREC-1 disposition with the §36.1 KillAssessment, and the entry lists that record's digest.
+- Applies to BD-131, BD-139, BD-146 and BD-149. Other WPs' decision logs (B3D-WP-05b-04 and B3D-WP-06b-01 are in the same family) can adopt the same form if the lead generalises it."	The plan keeps history in docs/delivery/ (plan_now:52) and already has a one-record-per-file P-8 form there (FMT-DRIFT-1, plan_now:10393). Only WP-04 beads are bound here, so no format id is added.				BD-131, BD-139, BD-146, BD-149: write decision-log entries in the pinned form
+B3D-WP-04-18	bead-only	"Lane option (a), adjusted for M0, where fforest-geo (BD-135 and later) is not yet available.
+- Tools: FF-ORA-GDAL (GDAL/OGR) and FF-ORA-PROJ rows, each pinned by version and binary SHA-256 (526 on mismatch), run by a POSIX sh recipe `oracles/landbase/recipe.sh`.
+- Recipe output: §30.11 canonical CSV tables only, never GeoPackage, because the M0 converter cannot use fforest-geo::gpkg:
+  - faces.csv: cell key, the face's smallest quantized vertex, its six slot source keys, and its area in integer µm² rounded half-even;
+  - cell_terrain.csv;
+  - topology.csv: face pairs with shared_edge_mm, corner contact, gap_mm and the outward-normal grid bearing in 10⁻⁴ deg;
+  - openings.csv;
+  - network.csv: edges with length_mm, class, grade and season.
+- Conversion: fforest-ingest's `landbase compile` leaf (B3D-WP-04-07) reads these through fforest-ingest::dialects.
+  - It floors each face to integer cm² and gives each cell's remaining cm² to the largest fractional parts, ties by idx, so INV-LB-1 holds exactly.
+  - It runs the pure fforest-landbase stages: site inputs (BD-126), units, topology and openings tables (BD-127), routes (BD-128), and the encoder and seal (BD-121).
+  - It tags `Producer::ExternalOracle { tool: ""gdal"", version: <GDAL version string> }`.
+- Only geometry is independent of the fforest-geo path; the codec is shared.
+- A recipe failure is 553 (B3D-WP-04-42)."	ADR-LB-03 has two producers and one artifact (plan_now:2507). GATE-GEO-03 must compare geometry, not two codecs. The M0 lane cannot read GeoPackage through fforest-geo, which is the M1 track (BD-135). CSV goes through the RFC 4180 dialect reader that the ingest closure already has. The FF-ORA row covers GDAL/PROJ as Oracle tools (plan_now:10221).				BD-130: recipe, FF-ORA-GDAL/PROJ pins, CSV intermediates, converter through the shared encoder
+B3D-WP-04-20	bead-only	"Lane option (a). BD-120 adds `xtask check-coords`. It runs in BD-120's place in the B3D-WP-00-22 step order, so §31.10 needs no edit.
+- It scans every pub item reachable from the main-closure crate roots: pub fields, tuple and array elements, fn parameters and returns.
+- It flags a pair of numeric scalars ((f64, f64), [f64; 2], (i64, i64), [i64; 2], (i32, i32), [i32; 2] and the u-variants), and a name that is a coordinate word (lat, lon, latitude, longitude, easting, northing, x_m, y_m, or any name starting with coord).
+- The allowlist is exactly LandbaseManifest.grid_origin_mm, LandbaseManifest.convergence, TileId {y, x} and CellId {row, col} (grid indices).
+- A clean run prints ""0 public coordinate pairs outside LandbaseManifest"" and exits 0. A hit prints the item path and exits 8 with no refusal code, as check-claims does for a stale row."	INV-LB-6 asks for the lint (plan_now:2712), and BD-120 cannot close without its output. B3D-WP-00-22 runs each later bead's check in its bead's place, so no CI-order edit is needed. A check failure with exit 8 and no code follows check-claims (plan_now:687).				BD-120: xtask check-coords with the pinned rule and allowlist
+B3D-WP-04-21	plan+beads	"Lane option (a). ExternalOpening gains `pub footprint: FootprintRef` after `id`. The footprint holds this artifact's atoms and faces of the off-property opening, with no parcel or owner identity, so INV-DATA-2 holds. Stage 8's ""area, date and kind only"" is read as excluding identity fields. The edit applies after B3D-WP-04-04's edit of the same line."	"BD-120's done_when already requires a FootprintRef on ExternalOpening (plan_now:13065). Opening connectivity ""reads active cut faces (FootprintRef.granularity), never whole-unit adjacency alone"" (plan_now:2623), so an opening with no faces could not enter maximum-opening or green-up checks. A footprint names atoms, not people."	P3A.md	pub struct ExternalOpening { pub id: ExternalOpeningId, pub area: ExactQty,	pub struct ExternalOpening { pub id: ExternalOpeningId, pub footprint: FootprintRef, pub area: ExactQty,	BD-120, BD-127, BD-138: ExternalOpening.footprint; BD-121: stored as an atoms digest (B3D-WP-04-24); BD-132: footprints read
+B3D-WP-04-22	bead-only	"Lane option (a).
+- Slot k holds the k-th UnitRef variant in declaration order: 0 Stand, 1 Parcel, 2 Smz, 3 Soil, 4 Road, 5 ExternalOpening.
+- A cell is stored only if at least one of its atoms has a nonzero slot. A stored cell stores all of its atoms, including no-data atoms, so it sums to exactly 9,000,000 cm².
+- A tile is stored only if it has at least one stored cell.
+- There is one tile_sums row per stored tile: the u64 Σ of its stored atom areas.
+- INV-LB-1's layer union is computed per layer at load from the slots, not stored."	Both producers must write the same bytes for the same content (GATE-GEO-03). Fixing the slot order by UnitRef's declaration order needs no manifest field (UnitRef plan_now:2575). Sparse storage keeps the wedge atom table small, and storing every atom of a stored cell keeps the 9,000,000 cm² check exact (plan_now:2623).				BD-121: slot order, sparse storage and tile sums; BD-122: INV-LB-1 checks over them; BD-130, BD-137: write them
+B3D-WP-04-23	bead-only	"Lane option (b), with wider idx bits and an amendment rule.
+- Canonical in-cell face order: faces sorted by their lexicographically smallest quantized ring vertex (y, then x, in mm), then by signed area, then by vertex count. idx is the 0-based position in that order.
+- FaceId(u64) packs, from the high bits: tile y as i16 (bits 63–48), tile x as i16 (47–32), row as u10 (31–22), col as u10 (21–12) and idx as u12 (11–0).
+- This caps tile_cells at 1,024 (the TARGET), faces per cell at 4,096 and |tile index| at 32,767. Any overflow refuses 130 at seal (stage 5's row-key overflow).
+- A face is a cell-clipped connected face, the same thing as one atom row, so FaceId ↔ (cell, idx) is a bijection.
+- In an amendment, RefineFace keeps every untouched FaceId. Children take the next free idx values of their cell, in canonical order among themselves, and AmendmentFaceMap records parent → children.
+- A fresh compile always numbers faces canonically. GATE-GEO-03 compares fresh compiles only."	Ordinals would renumber every later face when one face splits, and the parent-to-children map could not express that (plan_now:2602). Packing keeps untouched faces stable. 12 idx bits leave room for dense SMZ, road and soil overlays, where 8 bits (256 faces per cell) could overflow on real data. The cap matches the TARGET tile size (plan_now:2559).				BD-121: FaceId packing and canonical order; BD-127, BD-137: emit FaceIds; BD-140: amendment idx allocation
+B3D-WP-04-24	bead-only	"Lane option (a), plus a rule for the self-reference.
+- `atoms` = derive_key(""FMT-LB-1/footprint-atoms"") over the sorted 14-byte atom keys (tile y i32le, tile x i32le, row u16le, col u16le, idx u16le).
+- `faces` = derive_key(""FMT-LB-1/footprint-faces"") over the sorted FaceId u64le values.
+- A `footprints` table, keyed by the atoms digest, stores the faces digest, a u8 granularity tag (0 ExactFaces, 1 ConservativeEnvelope), area_slack_cm2 as u64 (0 for exact), and the atom and face lists as variable columns.
+- Inside the artifact, a FootprintRef field (OpeningRecord.footprint, ExternalOpening.footprint) stores only the 32 B atoms digest. Its `landbase` field is this artifact's own LandbaseId, which the root preimage cannot contain, so it is not stored. `load(bytes, &expected)` fills it with `expected`.
+- LandbaseView::footprint_atoms resolves a FootprintRef offline, and answers Unknown(NoEvidence) when the footprint's landbase is not this artifact's id.
+- The P-8 FootprintRef goldens stay BD-058's (B3D-WP-01a-62)."	The digests had no defined preimage (plan_now:2542). Keeping the lists in the sealed artifact makes a footprint resolvable offline and covers it by the root. A LandbaseId stored inside its own root preimage would be circular. The contexts follow B3D-WP-02a-02.				BD-121: footprint digests, footprints table, landbase-field rule; BD-127, BD-140: write footprints; BD-132: footprint_atoms
+B3D-WP-04-25	plan+beads	"Overrides the lane's (a). FMT-LB-1 stores area facts, not Claim bodies.
+- Why: a Claim fixes world, origin and confidentiality (plan_now:618). A sealed Landbase serves Sim, Replay and Shadow alike (INV-LB-8), so a stored claim body would be in one world and refuse 114 (G-WORLD) everywhere else.
+- `AreaGis { area: ExactQty (m², scale 4), bound: ExactQty (m², scale 4), class: EvidenceClass }`.
+- An `areas` table holds one row per Stand and Parcel, keyed by UnitRef. HarvestUnit carries its own AreaGis (edit below).
+- area = Σ of the matching atoms.
+- bound = ceil(A × ((10⁶ + p)² − 10¹²) / 10¹²) cm², with p = manifest.tolerances[2] (projection ppm). This is the area error of a linear scale error p, computed in u128.
+- class is Derived for Producer::FforestGeo. For ExternalOracle it is Transferred { aoa }, with aoa = derive_key(""FMT-LB-1/aoa"") over the LandbaseId bytes. The Landbase's AoaSource answers Inside for that aoa and NoTrain for any other, so a Transferred area applies only to its own artifact.
+- area_legal is never computed and never stored. It comes from admitted deed sources as an Assertion or Elicited claim. No LandbaseView method returns it, and any API that substitutes one area for the other refuses 134.
+- At load: a class that does not match the producer, or a substitution, refuses 134. A missing bound, or an area ≠ Σ atoms, refuses 130.
+- A consumer that needs an area Claim mints it in its own world: `area_gis_claim(&self, u, world, origin, label) -> Known<Claim>` (BD-132) builds a leaf claim with TransformCap::leaf(transform = the operation receipt digest manifest.transforms[i] of the source of the unit's layer (B3D-WP-04-64; the LandbaseId root covers that `transforms` row), ceiling = class, enclosure_certified = false) and the Interval Enclosure [A − b, A + b], with support naming the LandbaseId. The claim is not stored. This adds fforest-landbase::coverage to B3D-WP-01a-55's leaf-cap modules (BD-013 check-caps; a lead item)."	INV-LB-2 and the area_gis Derived rule (plan_now:2634, 2704) need sealed, reproducible values. A Claim is world-bound (plan_now:856), and load has no world or principal. Leaf caps above Assertion are a guarded capability (B3D-WP-01a-55), so the minting module must be named. The ppm bound uses only sealed manifest fields that both producers share. HarvestUnit is a §13.4 type that the WP-11 scheduler and WP-06 woodflow read.	P3A.md	pub struct HarvestUnit { pub id: UnitId, pub stands: Vec<StandId>, pub area: ClaimRef /* area_gis */ }	pub struct HarvestUnit { pub id: UnitId, pub stands: Vec<StandId>, pub area: AreaGis } // area_gis fact, not a Claim	BD-122: areas table, bound, class and the load checks 130/134; BD-127: HarvestUnit.area: AreaGis; BD-132: area_gis and area_gis_claim; BD-013 (WP-00): check-caps admits TransformCap::leaf in fforest-landbase::coverage (routed); BD-130, BD-137: write areas
+B3D-WP-04-26	bead-only	"Lane option (a). `pub fn load(bytes: &[u8], expected: &LandbaseId) -> Result<Landbase, Refusal>`.
+- The bytes carry no root of their own. load recomputes the root and refuses 130 unless it equals `expected`.
+- It then checks encoding, key order and digests, then INV-LB-1 (130) and the area rules (B3D-WP-04-25).
+- If an amendment trailer is present, its result must equal `expected` (130).
+- `Landbase` is an immutable struct that implements LandbaseView, SupportAtoms and AmendmentProof.
+- `bytes` is the artifact as staged, so the caller reads the bytes; K0 does no I/O."	Every consumer holds a pinned LandbaseId (INV-LB-9, plan_now:2719), so checking against it at the one entry point makes a swapped artifact unloadable. Option (c) would make K0 depend on the ledger.				BD-122: load signature and checks; BD-131, BD-132, BD-141: call load(bytes, &id)
+B3D-WP-04-27	bead-only	"Lane option (a), with the §12 tag order.
+- A fixed-width `knownness` table, keyed by UnitRef (§12 rule: u8 variant tag, then the id), holds three Known tags (terrain, openings, topology; tag 0 Is, tag 1 Unknown plus a u8 UnknownWhy) and `openings_known_from: ForestTime`.
+- openings_known_from is 1984-01-01T00:00Z for units known only from the record. It is earlier where owner cut records cover the unit (OPEN-LB-4).
+- A unit absent from the table is Unknown(NoEvidence) in all three.
+- UnknownWhy values:
+  - no coverage or evidence: NoEvidence;
+  - before the record: Unrecorded;
+  - outside the admitted mirror extent: OutsideMirror;
+  - eco-unit crosswalk gap: NoCrosswalkRow.
+- Unknown counts in the envelope and in BD-131 are unit-level (units with the layer Unknown). A record-level Unknown opened_at is reported separately as `opened_at_unknown`.
+- LandbaseView::knownness returns `Knownness { terrain, openings, topology: Known<()>, openings_known_from }`."	"Inferring knownness from missing rows is the ""not adjacent"" default that INV-LB-7 forbids (plan_now:2713). One explicit table lets BD-123, BD-127, BD-131, BD-132 and BD-141 agree. The tag order is B3D-WP-02a-01's declaration order (plan_now:992)."				BD-121: knownness table; BD-123: rules block on it; BD-127, BD-138: fill it; BD-131, BD-141: unit-level counts
+B3D-WP-04-28	bead-only	"Lane option (a), changed by B3D-WP-01a-64.
+- 135, 136 and 138: requires_input = [InputNeed::Arg { name: ArgName(""--ops""), kind: None }], one per `{ops}` in the fix_cmd template (B3D-WP-04-09). The value names an FMT-LBAMEND-1 file.
+- 136's fix_hint is ""supply owner cut records as ops in an FMT-LBAMEND-1 file, or accept the block"".
+- 131: requires_input = [InputNeed::Role { role: ""fforest-mirror"", verb: ""data mirror"" }], because a fixed source is re-admitted by mirroring its corrected release (B3D-WP-03-48). Its fix_hint keeps ""fix at source and re-admit; never auto-fixed"".
+- ""Accept the block"" is not a command and stays in the hint. alternatives stays empty for these rows."	B3D-WP-01a-64 makes a file input `kind: None`, and the need's name is the flag. The §11.4 types stay unchanged, and the plan's wording reaches the agent in fix_hint.				BD-122: requires_input and fix_hint per row; BD-123, BD-135: emit them
+B3D-WP-04-29	bead-only	"Lane option (a). BD-123 owns `terrain::terrain_class(p90: Known<u16>, err_permille: u16, world: &WorldKind, approved: Option<&TerrainThresholds>) -> Known<TerrainRead>`. BD-126 gains the edge BD-126 → BD-123.
+- Thresholds: the approved FMT-CORPUS-1 TerrainThresholds. With no approval, a Sim world uses the Sim-only 350/500/700 ‰.
+- Classes have inclusive upper bounds: Ground if p90 ≤ t0, GroundSteep if ≤ t1, CableCandidate if ≤ t2.
+- Unknown(NoEvidence) in these cases: above t2, Unknown p90, or outside Sim with no approval (OPEN-LB-3).
+- Indeterminate when |p90 − t_k| ≤ err_permille for the deciding bound (B3D-WP-04-69).
+- BD-126 stores UnitTerrain.class as the Sim-default class of the nominal p90, with TerrainClass::Unknown above 700. Every read reclassifies through this function, so a non-Sim read never uses the stored class.
+- TerrainSource::NativeFine { res_dm ≤ 100 } satisfies a 10 m subgrid need. Anything coarser refuses 138."	One function stops two copies of the thresholds drifting apart. The fail-closed policy lives with the bead whose done_when tests it (plan_now:13068; OPEN-LB-3 plan_now:2820). The edge stays inside WP-04 and creates no cycle.				BD-123: terrain_class; BD-126: depends+ BD-123, stores the Sim-default class; BD-132: terrain_class read; BD-138: 10 m sufficiency
+B3D-WP-04-30	bead-only	"Lane option (a). The guards go in the `coverage` module, because §S9 has five modules (B3D-WP-04-01), not a new `guard` module.
+- BD-124 adds `pub fn check_support_resolution(from: &SpatialSupport, to: &SpatialSupport) -> Result<(), Refusal>`. It refuses 120 when `from` is a FuzzedPoint and `to` is not one of its lawful targets, reusing BD-043's lawful-target rule (B3D-WP-01a-45 (3)). BD-124 already reaches BD-043.
+- BD-124 adds `pub fn refuse_plot_recovery(target: PlotJoinTarget) -> Refusal`, which always returns 252, with `PlotJoinTarget { Imagery, Lidar, Pixel(CellId), Parcel(ParcelId), Stand(StandId) }`. The caller names the plot key in `what`.
+- Every LandbaseView read that takes a support calls the first guard (resolve_support, B3D-WP-04-55).
+- The survey call site is any main API that takes an FIA plot or survey record together with a Landbase target, and it calls the second.
+- BD-095 keeps the ingest-side 252."	"INV-LB-4 and §13.7's ""May not … join/locate FIA plots below fuzz (120, 252)"" bind the landbase side (plan_now:2709, 2767). A K0 guard needs no edge to BD-095 and no new S0 type."				BD-124: both guards and their tests; BD-132: reads call check_support_resolution
+B3D-WP-04-31	bead-only	"Lane option (a). BD-124 asserts only in fforest-landbase.
+- (1) LandbaseId is a function of the sealed manifest, every SourceInput.vintage included, so two manifests that differ only in one vintage give different ids.
+- (2) A K0 trait `BindsLandbase { fn landbase(&self) -> &LandbaseId; }` comes with a stub-preimage test: a seed, cut or certificate digest changes when the id changes.
+- (3) A vintage change is representable only as LandbaseAmendment { base, ops: [ReplaceSource(..)], result } with base ≠ result, and no API rewrites a sealed manifest.
+- BD-159 (EvidenceCut, with edge BD-159 → BD-149), BD-332 (the WorldSpec seed tuple) and BD-358 (PlanCertificate) implement BindsLandbase and re-run `landbase_id_in_seed_cut_certificate` on their own types. BD-332 and BD-358 already reach BD-149.
+- BD-140 compiles the real supersession at M1."	INV-LB-9 binds three carriers that later WPs build (plan_now:2719). The M0 bead stays buildable before they exist. BD-159 needs the trait from fforest-landbase, and its edge goes to WP-04's exit bead.				BD-124: the three assertions and BindsLandbase; BD-159 (WP-05): implements it, depends+ BD-149; BD-332 (WP-10), BD-358 (WP-11): implement it (routed)
+B3D-WP-04-32	bead-only	"Lane option (a). BD-124's INV-LB-5 proof has four parts:
+- (1) `xtask check-allowlist` passes with fforest-geo and fforest-ingest listed only in the ingest closure, and with no geo crate (tiff, geo, gdal, proj, shapefile, las) in main's [allow.crates]. It prints the main-closure crate list as evidence.
+- (2) A planted main crate that depends on fforest-geo refuses 523.
+- (3) BD-016's `xtask check-crossings` refusing 522 for an external geo crate or PROJ/GDAL/PDAL FFI in main's lock (B3D-WP-00-18) is named as the second witness.
+- (4) A BD-124 test shows that no public fforest-landbase function takes geometry-format bytes (shp/shx/dbf/prj, WKB/WKT, GeoTIFF/COG, GeoPackage or LAS).
+No new code."	This keeps the plan's command and cites the checks that actually see crates and FFI (B3D-WP-00-18). Part (4) covers the in-house parser case that none of them sees (INV-LB-5, plan_now:2710).				BD-124: four-part INV-LB-5 proof
+B3D-WP-04-33	plan+beads	"Lane option (a), adapted to B3D-WP-04-03.
+- Registry: BD-126 owns `registries/ecounit_crosswalk.toml`, with one [[row]] per ECOMAP07 MAP_UNIT_SYMBOL: symbol, fvs_sn, source (the sn/dgf.f line range at 5315d09e), admitted (bool) and evidence (reviewer and date).
+  - Rows come from a fixed-column parse of sn/dgf.f:1039-1112 and are committed with admitted = false.
+  - The growth maintainer's review sets admitted = true. This closes OPEN-LB-6 by month 2.
+- Reader: BD-126 builds the S0-style parser `EcoCrosswalk::parse(bytes)`, since K0 reads no files and the caller passes the bytes. A malformed row refuses 218.
+- Lookup: `EcoCrosswalk::fvs_sn(&EcoUnitCode) -> Known<FvsSnEcoUnit>`, which is Unknown(NoCrosswalkRow) when the row is missing or has admitted = false.
+- Stand rule: StandSite.eco_unit takes the subsection with the largest coverage area_cm2, ties broken by symbol byte order. It is Unknown(NoEvidence) when no admitted subsection covers the stand. Codes are never averaged.
+- Sim default:
+  - It is the FMT-LBSRC-1 key `sim_assumed_fvs_sn_eco_unit` (synthetic compiles only, else 218), set to the fvs_sn of the parsed row for 232Fb, the GATE-GROW-RECOVER-01 subsection.
+  - BD-126 records it in the stage-8 receipt with EvidenceClass::Assumed and logs one NDJSON line per compile.
+  - LandbaseView::fvs_sn_eco_unit returns Is((key, Assumed)) only in a Sim world, and only when the crosswalk answers Unknown for the stand. Otherwise it returns the crosswalk's (key, class of the stand's coverage) or Unknown.
+  - Real-data fits and calibration never see the default (ADR-GROW-11).
+- Companion: the stage-8 text that cites the path is in B3D-WP-04-03's edit."	No bead builds the crosswalk (plan_now:2827). A registry row keeps the fixed-column source and its admission auditable. H.1 lists every registry (plan_now:14508). StandSite has no class field, so the Assumed default has to be visible in a receipt and in the typed read. 232Fb is the subsection the plan already uses for the growth recovery DGP (plan_now:3699).	PH_appendixH_lead.md	| `registries/dialects.toml` (FMT-DIALECT-1) | source and field dialects: column → `Qty` unit, basis, support, vintage | §33, §24 | `fforest-ingest` |	"| `registries/dialects.toml` (FMT-DIALECT-1) | source and field dialects: column → `Qty` unit, basis, support, vintage | §33, §24 | `fforest-ingest` |
+| `registries/ecounit_crosswalk.toml` | OPEN-LB-6 rows: ECOMAP07 `MAP_UNIT_SYMBOL` → FVS-SN eco unit (`sn/dgf.f:1039-1112` at `5315d09e`), `admitted` (BD-126) | §13.4 | `fforest-landbase` EcoCrosswalk; committed-registry test |"	BD-126: registry, parser, lookup, stand rule and Sim default; BD-130, BD-138: apply the stand rule; BD-132: fvs_sn_eco_unit; BD-154, BD-846 (WP-05): call the lookup (routed)
+B3D-WP-04-34	bead-only	"Lane option (a).
+- (1) p50 and p90 both use area-weighted nearest rank. Covered cells are sorted by slope_permille ascending, ties by CellId, and the result is the first slope whose cumulative Coverage.area_cm2 is ≥ ceil(p × total), with p = 1/2 or 9/10, computed in u64/u128.
+- (2) The weights are the unit's Coverage.area_cm2 in each cell.
+- (3) A unit reads Dem10Sparse cells where its tile has the subgrid and Dem30 cells elsewhere. A unit that spans both records source = Dem10Sparse only if every covered cell has subgrid terrain, and Dem30 otherwise.
+- (4) Rows exist for every Stand and Smz. Other kinds get rows only when a consumer bead asks.
+- (5) A HarvestUnit's operability class is the same derivation run over the union of its stands' coverage. BD-126 exposes it keyed by UnitId through LandbaseView::harvest_unit and terrain_class. It is never the maximum of the stand classes."	"One rank rule for both percentiles makes the hand-value test exact and identical across producers. Union coverage is what ""area-weighted"" means for a multi-stand unit (OPEN-LB-3, plan_now:2820)."				BD-126: percentile, weight, source and unit-kind rules; BD-350 (WP-11): operability from the union derivation (routed)
+B3D-WP-04-35	bead-only	"Lane option (a).
+- S = Σ(w × slope_permille) / Σw, kept as an exact rational and rounded half away from zero.
+- Cx and Sy come from a fixed-point cos/sin table indexed by CellTerrain.aspect_ddeg: 3,600 i32 entries scaled by 2^30, generated once and checked against f64. They accumulate in i128 and round half away from zero.
+- A zero resultant means the exact sums Σ w·s·cos and Σ w·s·sin are both 0 before rounding.
+- aspect_ddeg = atan2(Sy, Cx), found by searching the same table (no libm). It is in 0.1° clockwise from true north, range 0..=3599, with 3600 wrapping to 0.
+- CellTerrain.aspect_ddeg is already true-north, because stage 6 applies the convergence.
+- elev_dm = the area-weighted mean of CellTerrain.elev_dm, rounded half away from zero.
+- No platform libm value enters any digest-bearing compile value (the fork's B3D-WP-04-75 follows this rule)."	Bitwise equality across producers and across x86_64/aarch64 needs integer accumulation and pinned rounding. The 355°/5° test needs true north (site inputs plan_now:2676).				BD-126: fixed-point site derivation; BD-138: same table for cell aspects
+B3D-WP-04-36	bead-only	"Lane option (a). Two K0 side tables, compiled by the producer.
+- `UnitFormation { unit: UnitId, source: Formation }`, where `Formation { SingleStand, OwnerLayer { source: SourceRef }, MergeStands { amendment: Digest32 } }`.
+- `UnitShape { unit: UnitId, perimeter_mm: u64, fragmented: bool }`.
+  - perimeter_mm comes from the exact quantized rings of the union, excluding interior edges between the unit's own stands.
+  - A unit is fragmented iff perimeter_mm² > bound × 100 × area_cm2, compared in u128 (strictly above). The bound is the TopologyEdition's fragmented_bound (default 50, Assumed; B3D-WP-04-39).
+- UnitIds are 0-based ordinals of the units, sorted by their sorted stand lists compared lexicographically by StandId bytes.
+- Bearings run clockwise from north. The convergence c is measured clockwise from grid north to true north, so true = grid − c. Converting 10⁻⁴ deg to ddeg rounds half-even and reduces mod 3600 to 0..=3599."	§13.4's HarvestUnit and Adjacency stay as written, and INV-LB-3's flag and formation become checkable at M0 (plan_now:2705). The bearing sign is fixed once for every consumer. The integer comparison avoids a float ratio at the bound.				BD-127: UnitFormation, UnitShape, UnitId order and bearing rule; BD-138: same rules in fforest-geo; BD-140: MergeStands formation
+B3D-WP-04-37	bead-only	"Lane option (a).
+- (1) Seasons are the 12 months. There is one search per month m, over edges with bit m−1 set and class ≠ Closed. Months whose winning edge sequence is identical merge into one RouteClaim whose season is the OR of their bits. LandbaseView::route takes the month (B3D-WP-04-13).
+- (2) The origin is a compiled `UnitAccess { unit: UnitId, node: NodeId }` row per HarvestUnit. It is an owner-supplied landing, or else the network node the producer snaps within the manifest snapping tolerance. A unit with no row has no route and gives RouteGap reason Unattached.
+- (3) Edges are undirected, unless an admitted source `oneway` attribute exists, in which case only from → to.
+- (4) At M0, eligibility is class ≠ Closed plus the season bit only. Axle limits and access enter with §17.5.
+- (5) The FMT-LBSRC-1 `[[market_node]]` rows {id, haul_cell} are copied from FMT-MILLU-1 AnalogMillNode rows (BD-105, which BD-130 reaches). The producer compiles a `NodeCell { node, cell }` row for every network node. A MarketAttach is valid only if NodeCell(at) == haul_cell; otherwise the node is unattached (RouteGap Unattached)."	SeasonMask has month resolution (plan_now:968), so a per-month search is exact. A unit-access row is the smallest coordinate-free origin. haul_cell reaches the compile through the sources file, with no edge to BD-196 (stage 9 plan_now:2673).				BD-128: per-month search, UnitAccess, NodeCell, attach rule; BD-130, BD-138: compile them; BD-193 (WP-06): month-keyed route reads (routed)
+B3D-WP-04-38	bead-only	"Lane option (a).
+- Off-property edges are those from a [[source]] with off_property = true in FMT-LBSRC-1.
+- RouteClaim.provenance points to a K0 `RouteProvenance { edges: Vec<EdgeId>, evidence: EvidenceClass, off_property_mm: u64 }` row. Its evidence is Transferred whenever off_property_mm > 0, and always for an oracle-lane Landbase (INV-LB-8). No travel-time field exists anywhere.
+- (1) An unavailable (unit, node, month) produces no RouteClaim. It produces a `RouteGap { unit, node, season, reason: Closed | Unattached | NoPath | MixedBasis }` row instead, so a route read answers RouteRead::Gap, which is distinct from Unknown(NoEvidence) for a missing network layer.
+- (2) A path that mixes DistanceBasis values gives RouteGap MixedBasis.
+- (3) class_mix lists each RoadClass present once, in RoadClass declaration order.
+- (4) The exact sums of class_mix equal distance (B3D-WP-04-04)."	"§13.4's RouteClaim fields stay as they are for §17 (plan_now:2609), Transferred is visible through the existing provenance pointer, and ""unavailable"" never collapses into Unknown or zero (INV-LB-7). BD-193's unbookable path gets its reason."				BD-128: RouteProvenance and RouteGap; BD-138: same in fforest-geo; BD-132, BD-141: route reads; BD-193 (WP-06): RouteGap reason (routed)
+B3D-WP-04-39	bead-only	"Lane option (a), with the inferred-kind rule refined.
+- (1) The edition: `TopologyEdition { id: RuleEditionId, gap_mm: u64, corner_contact: bool, counted: Option<Vec<KindTag>>, fragmented_bound: u32, min_positional_accuracy_mm: Option<u32> }`.
+  - KindTag is the six OpeningKind variants without payload. None means every kind counts (OPEN-LB-7).
+  - It is built from the FMT-LBSRC-1 [[edition]] row and digested into the manifest's transforms.
+- (2) A pair is adjacent iff shared_edge_mm > 0, or it has corner contact and the edition counts corner contact, or gap_mm ≤ the edition's gap_mm (inclusive).
+- (3) `counts(edition, kind) -> Counted | NotCounted | Indeterminate`:
+  - A verified or natural kind is Counted iff it is listed.
+  - An inferred kind is Counted iff counted is None, or lists that inferred tag, or lists all four cause kinds (VerifiedClearcut, VerifiedPartialCut, VerifiedSalvage, NaturalDisturbance).
+  - An inferred kind is NotCounted iff the edition lists none of the four.
+  - Otherwise it is Indeterminate. Both FS-2 editions and the wedge edition therefore give Indeterminate, which blocks with 136.
+- (4) An opening's evidence digest must resolve to a stage-8 receipt row whose source has role opening_owner or opening_harvest_notice in the manifest before a ReclassifyOpening to a Verified* kind is accepted (BD-140; refusal per B3D-WP-04-48).
+- (5) Indeterminate lives only in BD-127's rule-result enum and is never stored. Every reader maps it to BD-123's 136 with cause InferredUnderHarvestOnly."	BD-127 and the M2 checker BD-351 must read the same band, corner and kind rules from the artifact (INV-LB-10 plan_now:2722; OPEN-LB-7 plan_now:2831). The lane's rule left an edition that lists every cause kind but not the inferred tags as Indeterminate, although any cause of the loss would count under it, so that case is Counted.				BD-127: TopologyEdition and counts(); BD-123: 136 mapping; BD-140: evidence-role test; BD-351 (WP-11): reads the same edition (routed)
+B3D-WP-04-40	bead-only	"Lane option (a). The lead pins the MVC-0 compile inputs.
+- AOI: one declared synthetic polygon of 10,000–25,000 ac inside the GATE-WEDGE-01 county set, stored under oracles/landbase/ as an admitted synthetic source. It is chosen after BD-331 freezes the scope, including the KILL-DATA-01 East-TX-only fallback. Edge BD-131 → BD-331; the lead names BD-331 an interface bead (README).
+- CRS and grid: EPSG:5070. grid_origin_mm is the TreeMap 2023 raster's upper-left pixel corner in EPSG:5070, read from its admitted GeoTIFF header and written in FMT-LBSRC-1 [grid], so 30 m cells coincide with the TreeMap and LF pixels (ADR-LB-01).
+- Stands: deterministic synthetic polygons that the recipe generates from TreeMap 2023 / LF EVT patches inside the AOI, under Analog-* ids (ADR-DATA-05).
+- Parcel: one synthetic owner parcel equal to the AOI, with no PII.
+- SMZ and hydrography: there is no SMZ or hydro source at MVC-0. The SMZ layer is recorded Unknown, so SMZ-reading rules block (INV-LB-7), and stream crossings are Unknown(OutsideMirror) (B3D-WP-04-72).
+- Soil: SoilComponentId is the SSURGO cokey.
+- Openings: there are no owner cut records, so every opening is inferred. An LCMS or LF opening record is one 8-connected annual patch of ≥ 5 pixels; smaller patches are dropped and counted (the BET-LB-1 rule).
+- Edition: wedge-txla-assumed-v1 (B3D-WP-04-10).
+- BD-131 writes this wedge FMT-LBSRC-1 file. BD-139 reuses it with a larger AOI and a hydro source for FS-1 (B3D-WP-04-60), so BD-139 depends on BD-131."	Without these the recipe cannot run (ADR-WEDGE-01's scope comes only from BD-331). Only MVC-0 sources are used, the synthetic-stand rule is kept, and missing hydrography fails closed instead of inventing SMZ geometry. These are synthetic, Assumed Sim inputs, not owner data (BET-LB-1 plan_now:2801).				BD-130: recipe implements the stand, patch and grid rules; BD-131: writes the wedge FMT-LBSRC-1 file, depends+ BD-331; BD-331 named interface bead (lead README action)
+B3D-WP-04-41	bead-only	"Lane option (a). BD-101 adds these to its Week-1 manifest: 3DEP 30 m and 10 m DEM tiles over the wedge, ECOMAP 2007 `S_USA.EcomapSubsections`, TIGER/Line roads for the wedge counties and EDW roads. Each is verified, or Pending with 268. BD-101 is already an ancestor of BD-130 through BD-114, so no edge or new bead is needed. The §33.8 Week-1 paragraph's ""MVC-0 drivers"" covers them, so no plan edit is needed."	The MVC-0 table lists the three sources (plan_now:11652), but BD-101's list omits them (plan_now:13038). Only the mirror role mirrors (INV-DATA-9).				BD-101 (WP-03): adds 3DEP 30/10 m, ECOMAP07 subsections and TIGER/EDW roads (routed; title and done_when)
+B3D-WP-04-42	bead-only	"Lane option (a), with the timeout pinned.
+- (1) The run receipt is one FMT-ORACLE-1 OracleCaptureRecord with oracle Tool { row: ""FF-ORA-GDAL"" }, tool_sha256, version, platform, inputs (the digest of the sorted SourceInput list plus the FMT-LBSRC-1 digest), outputs (the LandbaseId), command, captured_by, reviewed_by, captured_at, licence and bead BD-130. It is staged beside the artifact in staging/FMT-LB-1/<root>/ and checked in beside each oracle fixture. Edge BD-130 → BD-271 (a named interface bead).
+- (2) Layout: oracles/landbase/{recipe.toml, recipe.sh, tools.toml, fixtures/}.
+- (3) recipe.toml sets timeout_s = 14,400 (4 h for the wedge).
+- (4) Outputs and refusals:
+  - The recipe writes a typed refusal record, refusal.json {code, what, where}, that the leaf maps to 131, 132 or 157 (exit 3).
+  - Each of the following is 553 (exit 5), carrying its stderr SHA-256: an exit without that record and without complete outputs, a timeout, or a missing or short output file. An output is complete only when every expected CSV exists and its row count matches recipe.toml's manifest of outputs."	FMT-ORACLE-1 already carries the tool pin, inputs, outputs and reviewer that the plan asks for (plan_now:11996), and testpit verifies it (BD-271). Mapping deliberate refusals to their §13.6 codes keeps 553 for real subprocess failures, as its row says (plan_now:11560).				BD-130: FMT-ORACLE-1 run receipt, layout, timeout and refusal mapping; depends+ BD-271
+B3D-WP-04-44	bead-only	"Lane option (a).
+- BD-130 adds `pub fn require_certifiable(m: &LandbaseManifest) -> Result<(), Refusal>` to fforest-landbase::manifest. It refuses FFOREST-REF-259 (exit 8) for Producer::ExternalOracle, naming the LandbaseId and ""Transferred oracle-lane Landbase"", and returns Ok for Producer::FforestGeo. BD-130's `transferred_not_certifiable` test calls it.
+- The producer check is the only thing it checks. A certifying gate separately requires passed GATE-GEO-01…03 records before it certifies a fforest-geo area (§13.10), because those are gate records, not manifest facts.
+- Callers: every runner that takes a Landbase as certified or real-data input. At M1 that is BD-111 (GATE-DATA-03), whose ""certification remains held (259)"" comes from this function.
+- GATE-GEO-01…03 and GATE-LB-04 (BD-142…145) read the oracle-lane artifact only as a comparison input. They do not call it on that input, so the gates that decide certification can still run."	INV-LB-8 names the refusal (plan_now:2716) and 259's row covers a Transferred oracle-lane Landbase (plan_now:11543). One library check keeps the refusal uniform across gates. BD-111 already reaches BD-130 through BD-149.				BD-130: require_certifiable and its test; BD-111 (WP-03): calls it for GATE-DATA-03 certification (routed)
+B3D-WP-04-45	plan+beads	"Lane option (a) for the entry point, but overridden on corpus build: `data corpus build` does not compile.
+- At M0 the oracle compile is `fforest-ingest landbase compile --sources <wedge FMT-LBSRC-1> --producer oracle` (B3D-WP-04-07). An operator runs it directly on the data host, under any OS account. It writes only staging/, so it needs no role. The argv, the account and the result line go in BD-131's decision-log entry (B3D-WP-04-17).
+- The `fforest-mirror` account (B3D-WP-03-48) promotes the result with `fforest data exchange promote FMT-LB-1 <root>` (BD-117, B3D-WP-04-46).
+- `fforest data corpus build` compiles no Landbase. An FMT-LBSRC-1 file names the promoted corpus manifest its sources come from (B3D-WP-04-15), so a corpus build cannot compile a Landbase out of the manifest it is still building. A later build lists the promoted Landbase roots in compiled_landbase_digests, as a new immutable manifest (B3D-WP-03-47, B3D-WP-04-47).
+- From M1, BD-141's `fforest landbase compile` runs the same leaf as a §29 async job (B3D-WP-04-06).
+Companion edit (P5B.md, §33.7 corpus build row): «Compiles pinned sources into `ValidationCorpusManifest` (FMT-CORPUS-1), `AnalogMillUniverse` (FMT-MILLU-1), and Landbase build under `staging/<format-id>/<blake3>/`;» → «Compiles pinned sources into `ValidationCorpusManifest` (FMT-CORPUS-1) and `AnalogMillUniverse` (FMT-MILLU-1) under `staging/<format-id>/<blake3>/`, listing promoted Landbase roots (compiled by `fforest-ingest landbase compile`, §13.7);»."	"§33.7 has corpus build also doing a ""Landbase build"" (plan_now:11579), while §13.7 and B3D-WP-03-40 give the compile its own leaf. Two compile paths could produce two artifacts from one input. BD-131 must compile by month 3 with no M0 verb (B3D-WP-04-06). B3D-WP-03-47 already lets the M0 manifest list no Landbase. BD-108 is a WP-03 bead, so the §33.7 text is corrected."	P5B.md	Compiles pinned sources into `ValidationCorpusManifest` (FMT-CORPUS-1), `AnalogMillUniverse` (FMT-MILLU-1), and Landbase build under `staging/<format-id>/<blake3>/`;	Compiles pinned sources into `ValidationCorpusManifest` (FMT-CORPUS-1) and `AnalogMillUniverse` (FMT-MILLU-1) under `staging/<format-id>/<blake3>/`, listing promoted Landbase roots (compiled by `fforest-ingest landbase compile`, §13.7);	BD-131: M0 compile command, account and promotion; BD-108 (WP-03): corpus build lists promoted Landbase roots and runs no compile (patched); BD-107 (WP-03): a later MVC-0 build lists the promoted root (routed)
+B3D-WP-04-46	bead-only	"Lane option (a). BD-131 gains the edge BD-131 → BD-117, so the MVC-0 artifact can be promoted by BD-117's `fforest data exchange promote FMT-LB-1 <root>` (B3D-WP-03-49: installed at exchange/FMT-LB-1/<root>/ with a PromoteReceipt) before BD-131's integration test reads it. The lead names BD-117 a README interface bead (""the oracle Landbase needs promotion, not the WP-03 kill drills""), with the same rationale as BD-114. BD-131 is not put behind BD-119."	Main reads only promoted artifacts (INV-SUB-1, plan_now:1783), and BD-117 owns the promote verb with FMT-LB-1 in its allowlist (plan_now:13054). An edge to BD-119 would put the month-3 Landbase behind every WP-03 M0 bead. The edge adds no cycle (checked).				BD-131: depends+ BD-117; BD-117 (WP-03): becomes a named interface bead (lead README action)
+B3D-WP-04-47	bead-only	"Lane option (a).
+- (1) The pin: after promotion, BD-131 runs `fforest data corpus build --tier mvc0` again. This gives a new immutable MVC-0 FMT-CORPUS-1 manifest whose compiled_landbase_digests is [root] (B3D-WP-03-47, B3D-WP-04-45). The decision-log entry cites both roots. That manifest's root is what BD-332's WorldSpec must equal, and BD-111 checks it.
+- (2) Tests read exchange/FMT-LB-1/<root>/ under the data root that `xtask gate record` or the test harness passes. The artifact is never checked into git.
+- (3) In plain `cargo test` the MVC-0 integration tests are `#[ignore = ""needs promoted MVC-0 Landbase""]`. BD-149's close runs them with `--ignored` on the data host, where an absent artifact fails and never skips (INV-DATA-6).
+- (4) Main refuses an absent, or staged but unpromoted, LandbaseId with FFOREST-REF-267 MissingRegisteredArtifact (exit 8), with requires_input InputNeed::Role { role: ""fforest-mirror"", verb: ""data exchange promote"" }."	This keeps a single pin, the manifest the WorldSpec must equal, keeps a roughly 20 MB T3-lane output out of git, and makes absence a failure rather than a pass. 267's row is the plan's refusal for a registered corpus member that is absent (plan_now:11550).				BD-131: pin by rebuilt MVC-0 manifest, data-root read, #[ignore] rule; BD-149: runs the MVC-0 tests with --ignored; BD-132, BD-141: absent or unpromoted id refuses 267; BD-332 (WP-10): WorldSpec equals that manifest (routed)
+B3D-WP-04-48	bead-only	"Overrides the lane's (a): no new code; BD-140 raises the existing P5B FFOREST-REF-256 ModelPriorAsObservation (exit 3).
+- A ReclassifyOpening whose target is a Verified* kind or NaturalDisturbance refuses 256 unless its evidence digest resolves to a stage-8 receipt row whose source role is opening_owner or opening_harvest_notice (B3D-WP-04-39 (4)). This covers an inferred → Verified* promotion and a Verified* → Verified* change alike (for example VerifiedPartialCut → VerifiedClearcut).
+- A ReclassifyOpening whose target is an inferred kind (LcmsFastLossInferred, LandfireDisturbanceInferred) refuses 218, because only compile stage 8 writes inferred kinds.
+- The refusal's `what` names the opening, the from and to kinds and the evidence digest. Its fix_hint is ""supply an admitted owner cut record or harvest notification as the op's evidence""."	Promoting an LCMS or LANDFIRE inference to a verified harvest is a model product promoted to an observation, which is exactly 256's trigger (plan_now:11540). 256 and 136 differ, so an agent can still tell a rejected amendment from a blocked rule read. P3A's 130–159 block is full after the fork rows' 158 and 159 (B3D-WP-04-67, -87).				BD-140: 256 and 218 on ReclassifyOpening; BD-127: evidence-role check (B3D-WP-04-39)
+B3D-WP-04-49	bead-only	"Lane option (a). This keeps B3D-WP-01a-44 (the implementation lives in BD-132) and B3D-WP-01a-73 (Unknown keeps 119; Is(false) gives CheckOk::ReEstimate).
+- M0: BD-132's AmendmentProof::unchanged answers Is(true) when from == to, and Unknown(NoEvidence) for any other pair.
+- M1: a Landbase loaded with an amendment trailer whose base == from and result == to answers from that trailer's AmendmentFaceMap.
+  - Is(true) when the unit's atom multiset on the same grid is identical.
+  - Is(false) when the unit changed or was removed.
+  - Unknown(NoEvidence) when the pair is not an amendment step held by the loaded artifact.
+- BD-140 adds the trailer read and extends BD-132's `amendment_proof_conformance`. BD-140 has no AmendmentProof impl of its own."	"The map is sealed in the result artifact's trailer (B3D-WP-04-08), so the M1 answer comes from sealed bytes. Without a map, nothing ever proves ""unchanged"" (§9.4 Landbase A → B row, plan_now:1315)."				BD-132: M0 AmendmentProof body; BD-140: trailer read and conformance extension
+B3D-WP-04-50	bead-only	"Lane option (a).
+- In-process ops: BD-140 applies AddOpening, ReclassifyOpening and MergeStands in fforest-landbase::amend, with no geometry.
+- Recompiling ops: SplitStand, RefineFace, AddTerrainTile and ReplaceSource need replacement FMT-LB-1 tables for the touched TileIds.
+  - The base's producer builds them: `fforest-ingest landbase compile --sources <FMT-LBSRC-1> --producer <base producer> --base <id> --ops <FMT-LBAMEND-1>` (B3D-WP-04-07).
+  - The tables are staged and promoted like any compile output (B3D-WP-04-57). BD-140 then splices them.
+  - Producer never mixes: an oracle-based artifact stays ExternalOracle and Transferred (INV-LB-8).
+  - A fforest-geo recompile of an oracle base is refused until BD-137 exists, and after that is a fresh compile, not an amendment.
+- Every op list yields a new LandbaseId (ADR-LB-05). BET-LB-1's ""append"" means one amendment record per event (B3D-WP-04-88)."	K0 has no geometry (plan_now:2521). Splicing per-tile replacements gives BET-LB-1 its per-tile recompile path (plan_now:2801) and keeps INV-LB-8 simple.				BD-140: in-process ops and tile splicing; BD-130, BD-137: --base/--ops recompile path; BD-146: per-tile recompile timing
+B3D-WP-04-51	bead-only	"Lane option (a).
+- The supersession index is the append-only set of P-8 LandbaseAmendment records (base, ops, result) in a world's FMT-CAS-1 namespace, scoped to the world that wrote them. Sim branches never see each other's records.
+- A base is superseded iff the caller's world holds an amendment from it. current-id is the unique head reached by following base → result.
+- A second amendment of a superseded base refuses 135 (exit 6), with fix_cmd naming that head.
+- A vintage change of a pinned Landbase is always a ReplaceSource amendment, never a fresh unlinked compile (B3D-WP-04-31). A fresh compile from a new FMT-LBSRC-1 file is an unrelated id that supersedes nothing.
+- K0 takes the index as an input slice (`fn head(index: &[LandbaseAmendment], id: &LandbaseId) -> LandbaseId`). BD-141 persists each record in the world's CAS and appends a ledger record naming its digest."	135's fix needs a current id. Scoping by world keeps parallel Sim agents from making each other stale, because world binding forbids shared defaults. K0 cannot write the ledger.				BD-140: index head and 135; BD-141: persists records and ledger entries; BD-124: vintage change only by ReplaceSource
+B3D-WP-04-52	bead-only	"Lane option (a), with typed areas.
+- K0 `diff(a: &Landbase, b: &Landbase, index: &[LandbaseAmendment]) -> LandbaseDiff`.
+- `LandbaseDiff { a, b, path: Vec<Digest32> (amendment record digests; empty when unrelated), units: Vec<UnitChange>, rows: Vec<(String, u64, u64)> }`.
+  - `UnitChange { unit: UnitRef, kind: Added | Removed | Changed | Unchanged, area_a: Option<AreaGis>, area_b: Option<AreaGis> }`. Areas are AreaGis facts (B3D-WP-04-25), not ClaimRefs.
+  - rows: (table key, added, removed).
+  - Sorted by UnitRef and by table key.
+- Unrelated ids are compared unit by unit on atom multisets, with an empty path.
+- Claims superseded: BD-141 computes them in the caller's world, because K0 sees no claims. It lists every claim whose support names a, marked Rebase (unit Unchanged and path non-empty) or ReEstimate (otherwise), following B3D-WP-01a-73's ReEstimate.
+- 119's fix shows this document."	Agents get one deterministic document to rebase or re-estimate from (INV-SUP-2), and K0 never reads the ledger.				BD-140: LandbaseDiff; BD-141: claims superseded in the caller's world
+B3D-WP-04-53	bead-only	"Lane option (a).
+- At M1 the amend row lists worlds sim, replay and shadow, so Real refuses 308 (exit 7) (B3D-WP-04-54).
+- BD-140 exposes `AmendOp::is_boundary_or_legal_area()`. It is true for SplitStand, MergeStands, RefineFace touching a Parcel slot, and ReplaceSource of a stand or parcel source.
+- BD-140 also exposes a `Quarantined` amendment state whose result never becomes current-id (B3D-WP-04-51).
+- The Real release path (a signed §28.6 human approval) is built when a §40 Real trial admits landbase amendments."	"Real is ""default closed"" until a registered §40 trial (plan_now:9077), and §13.7 sends Real boundary or legal-area amendments to quarantine (plan_now:2766). Building the classification and the quarantine state now keeps the rule from being lost, without inventing an authority flow."				BD-140: is_boundary_or_legal_area and the Quarantined state; BD-141: amend worlds exclude real
+B3D-WP-04-54	bead-only	"Lane option (a), with all rows at M1 (B3D-WP-04-06). BD-141 writes the five FMT-VERBS-1 rows.
+Common to all five:
+- milestone M1, cluster landbase, action_class """", worlds [""sim"", ""replay"", ""shadow""] (Real refuses 308, B3D-WP-04-53);
+- batch_stdin_supported false, confirm_digest_required false;
+- [verb.mcp] profile ops (five tools, within the cluster cap of 7);
+- [verb.id_discovery] landbase = ""world show"" (the WorldSpec pin) and ""data corpus audit"" (compiled_landbase_digests);
+- every row lists 267 and 308.
+Per verb:
+- compile: kind prepare, async_job, default_timeout_s 30 (the §29.7 --wait), no pagination, dry_run available (validates the FMT-LBSRC-1 file and prints its digest and stage list), idempotency ""sources+producer"". Refusals 130, 131, 132, 157, 158, 159, 218, 258, 267, 308, 527 and 553; exits 0, 3, 5, 7, 8.
+- verify: kind read, bounded_sync, 30 s, no pagination, dry_run n/a, idempotency """". Refusals 130, 134, 267, 308; exits 0, 3, 7, 8.
+- inspect: kind read, fast_sync, 10 s, pagination true, dry_run n/a, idempotency """". Refusals 130, 136, 138, 267, 308; exits 0, 3, 7, 8.
+  - `--unit` is optional. It takes `<kind>:<id>` (stand:, parcel:, smz:, soil:, road:, ext:, or unit: for a HarvestUnit UnitId). With no --unit, inspect gives the artifact summary with unit-level unknown counts (B3D-WP-04-27).
+  - With --unit, an Unknown adjacency, opening, terrain or route read refuses 136 (138 for a missing subgrid) with the amend fix_cmd. A Known-empty read returns [] with exit 0.
+- amend: kind commit, bounded_sync, 30 s, no pagination, dry_run available (prints the LandbaseDiff and seals nothing), idempotency ""world+base+ops"" (the FMT-LBAMEND-1 ops digest). Refusals 130, 135, 218, 256, 267, 308, 527; exits 0, 3, 6, 7, 8.
+- diff: kind read, bounded_sync, 30 s, pagination true, dry_run n/a, idempotency """". Refusals 130, 267, 308; exits 0, 7, 8."	"BD-300 rejects rows without these values (FMT-VERBS-1 plan_now:9762). The values follow the accepted read-row precedents: fast_sync 10 s, and """" idempotency for reads. The inspect behaviour matches both §13.7's counts and BD-141's kept refusal (plan_now:13083)."				BD-141: the five FMT-VERBS-1 rows and inspect behaviour
+B3D-WP-04-55	bead-only	"Lane option (a), except that the Unknown carries NoEvidence.
+- BD-132's SupportAtoms::atoms calls BD-124's coverage::check_support_resolution. For a resolution it refuses, it returns Unknown(NoEvidence). That is not a crosswalk gap, so the lane's NoCrosswalkRow is wrong here. BD-043's signature does not change.
+- LandbaseView::resolve_support (B3D-WP-04-13) returns the guard's 120 unchanged.
+- BD-043's check raises 120 through its own lawful-target rule (B3D-WP-01a-45 (3)), which BD-124's guard reuses, so there is one implementation.
+- Under B3D-WP-01a-73, an Unknown from atoms then gives 102 at check, but only for supports the guard admits. A FuzzedPoint below its radius is caught earlier by 120."	This keeps the accepted WP-01a trait, gives the 120 a Result path an agent can see, and keeps UnknownWhy meaningful.				BD-132: atoms and resolve_support call the guard; BD-124: guard reused
+B3D-WP-04-56	bead-only	"Lane option (a).
+- `supersedes: Option<LandbaseId>` is the immediate amendment base, null for a fresh compile.
+- `superseded_by: Option<LandbaseId>` is the current head in the caller's world index (B3D-WP-04-51) when the id is not current.
+- When superseded_by is set, verify and inspect still answer, because old results stay replayable (ADR-LB-05). The envelope then has anchor.freshness = stale, a warning, and next_actions `fforest landbase diff <id> <current-id>` and `fforest landbase inspect <current-id>`.
+- Both fields are in LandbaseSummary (B3D-WP-04-16)."	Old ids stay readable for replay, and the agent is told plainly that a newer id exists and how to move to it. Refusing would break replay of everything that names the old digest.				BD-141: supersedes/superseded_by and the stale signal; BD-140: head lookup
+B3D-WP-04-57	bead-only	"Lane option (a).
+- An amendment result that main seals is written by BD-141 to the world's FMT-CAS-1 namespace, never to exchange/.
+- It is loadable only inside that world's scope, through `load(bytes, &id)`, and the world id is carried in its supersession record.
+- Replacement tiles from recompiling ops cross like any compile output (staging, then fforest-mirror promote) before amend may splice them (B3D-WP-04-50).
+- Real boundary or legal-area results stay quarantined (B3D-WP-04-53).
+- So the Sim 136 → amend → re-read path in BD-141's e2e needs no human mirror step for in-process ops."	This keeps INV-DATA-9 intact for ingest outputs and exchange/, and keeps Sim amendments inside the world that made them.				BD-141: world-CAS amendment results and the e2e 136 → amend path
+B3D-WP-04-60	bead-only	"The FS-1 basket is `Analog-SabinePine-FS1`. BD-139 (WP-04) writes its FMT-LBSRC-1 sources manifest and compiles it, so no WP-10 bead is needed.
+- Extent: one declared synthetic AOI polygon of 100,000 ac (±1%). It contains the wedge AOI of B3D-WP-04-40, lies inside the frozen GATE-WEDGE-01 TX/LA county set, and is stored and admitted the way the wedge AOI is.
+- Everything else is the wedge manifest of B3D-WP-04-40, unchanged except for the AOI:
+  - CRS, grid origin, tile_cells, tolerances and metric bounds;
+  - stand, parcel, soil, road and opening sources and their rules;
+  - edition `wedge-txla-assumed-v1` and the wedge market nodes.
+- Stands follow B3D-WP-04-40's synthetic-stand rule (about 2,500 stands of about 40 ac), and the SMZ slot follows the wedge rule.
+- One source is added: `hydro`, NHDPlus HR Rel. 2, for stream crossings (B3D-WP-04-72).
+- Terrain comes from the 3DEP 30 m and 10 m DEMs only; there is no lidar, 1 m DEM or CHM (B3D-WP-04-74).
+- Both producers compile the same FMT-LBSRC-1 digest, so GATE-GEO-03 compares matching editions.
+- BD-139 also builds and promotes the FS-1 MVC-1 corpus (B3D-WP-04-89), and the FMT-LBSRC-1 `corpus` key names its root.
+- BD-117's role-gated promote promotes both staged LandbaseIds. The decision-log entry lists both, with the FMT-LBSRC-1 digest."	§5.1 fixes FS-1 as about 100,000 ac in one Gulf South basket (plan_now:370). GATE-GEO-01 and GATE-GEO-03 need one basket with matching editions (plan_now:2772, plan_now:2781). This overrides the lane's WP-10 owner, for three reasons. No WP-10 bead runs at M2 before month 9. An edge from BD-139 to a WP-10 internal bead is forbidden. And BD-543 already makes the consuming WP build its basket (plan_now:11642).				BD-139: authors and compiles the Analog-SabinePine-FS1 FMT-LBSRC-1 manifest; depends+ BD-131 (wedge manifest) (done_when patch); BD-142, BD-144: run on BD-139's two LandbaseIds; BD-146: replays on BD-139's fforest-geo LandbaseId
+B3D-WP-04-61	bead-only	"Stage receipts are a FMT-LB-1 table `receipts` inside the root preimage, so the LandbaseId covers how the artifact was produced. No new FMT id is needed.
+- Rows: one per stage run, ascending by `stage` (u8, 1…10).
+  - `name` comes from a fixed vocabulary: admit, parse, validate, project, overlay, terrain, topology, openings, routes, seal.
+  - The oracle lane writes three rows: stage 1 `admit`, one stage-2 row `oracle_recipe` covering stages 2–9, and stage 10 `seal`.
+- Fields, in order:
+  - `stage` u8; `name` String;
+  - `inputs` Vec<Digest32>, sorted. Stage 1 takes the FMT-CAS-1 roots of the admitted source bytes; later stages take the digests of the tables they read; `oracle_recipe` adds the recipe digest and its FMT-ORACLE-1 capture digest;
+  - `outputs` Vec<(String, Digest32)>: (table key, digest), sorted by key;
+  - `counts` Vec<(String, u64)>, sorted by name: features read, items dropped and counted, faces, edges, crossings and so on;
+  - `tolerances` [u32; 3], copied from the manifest.
+- No row has a wall-clock, host, path or tool-version field. The producer and its version live in the manifest, so a recompile on another registered host gives identical rows (B3D-WP-04-75).
+- Stage 10's row lists every other table digest. The `receipts` table's own digest is in the root, never in a row, so there is no cycle.
+- The `fforest-ingest` result line's staged root and BD-141's 'stage receipts' read this table."	Stage 10 seals 'digest, manifest and receipts' (plan_now:2675), and the root covers sorted (table key, digest) pairs and the manifest (plan_now:2643), so a table is the only in-root home. This overrides two parts of the lane's option: its new FMT-LBRCPT-1, since a table needs no format id (core C-08), and its refusals field, since a compile that refuses seals nothing.				BD-121: `receipts` table in the FMT-LB-1 golden; BD-135, BD-136: stage 2–4 rows; BD-137: stage 5 and 10 rows; BD-138: stage 6–9 rows; BD-130: oracle lane rows (admit, oracle_recipe, seal); BD-141: returns the rows
+B3D-WP-04-62	plan+beads	"A new registry, `registries/crs.toml` (FMT-CRS-1), in the §30.6 TOML subset. BD-136 writes it. Only the ingest closure reads it: fforest-geo directly, and the oracle recipe uses only its codes.
+- Header: `epsg_version` (string) and `epsg_sha256` (64 lowercase hex) name the EPSG Geodetic Parameter Dataset release the rows are copied from. That release is mirrored as a §33 source row, and §33 admission sets its terms and tier.
+- `[[crs]]` keys:
+  - `code` (""EPSG:5070""), `kind` (geographic2d | projected | vertical) and `name`;
+  - `datum` and `prime_meridian` (EPSG codes);
+  - `ellipsoid_a` and `ellipsoid_inv_f` (decimal strings, as published);
+  - `method` (EPSG method code; absent for geographic and vertical rows);
+  - `axis_order` (""lat,lon"", ""east,north"" or ""up"");
+  - `area_of_use` ([south, west, north, east], decimal-degree strings);
+  - `units`, plus an optional `epoch` on vertical rows (B3D-WP-04-65).
+- `[[crs.param]]` keys: `code`, `name`, `value` (decimal string) and `uom` (EPSG unit code). Comparisons convert values to exact rationals in degrees or metres, so sexagesimal DMS values are exact.
+- `[[operation]]` keys: `code`, `source`, `target`, `method`, `[[operation.param]]` rows, `accuracy_m` (decimal string; metadata only) and `reversible`.
+- Initial rows:
+  - EPSG 4269, 4326, 5070 and 3005;
+  - NAD83 UTM 26910–26919 and WGS 84 UTM 32610–32619;
+  - the NAVD88 and CGVD2013 vertical CRSs;
+  - operation EPSG:1188.
+- Methods 9807 (TM), 9822 (Albers) and 9802 (LCC 2SP) are implemented. An LCC 2SP code row is added only when a basket needs one.
+- Digests: the registry digest is derive_key(""FMT-CRS-1"") over the canonical registry bytes (B3D-WP-00-25). A row's definition digest is derive_key(""FMT-CRS-1/def"") over the decoded row's P-8 JSON.
+- Refusals: an unknown key or semantic error refuses 218 at load, naming file, row and key (the B3D-WP-03-20 rule). A code with no row refuses 132.
+(Plan: 3 edits; all are in EDITS, applied in file order.)"	The CRS block seals a 'registry digest', and CrsCode is a 'registered EPSG code' (plan_now:2684, plan_now:2545), but App. H lists no CRS registry (plan_now:14526). A registries/ file gives that digest stable bytes, and GATE-GEO-02's parity needs the parameter source pinned.	P3A.md	"  operation and direction, registry digest and accuracy. Admit all other realization/epoch changes only with a
+  registered operation. A rule requiring better positional evidence blocks affected topology (136). Horizontal"	"  operation and direction, registry digest (`registries/crs.toml`, FMT-CRS-1) and accuracy. Admit all other
+  realization/epoch changes only with a registered operation. A rule requiring better positional evidence blocks
+  affected topology (136). Horizontal"	BD-136: builds registries/crs.toml (FMT-CRS-1), its digests and the 218/132 checks (done_when patch); BD-143: the GATE-GEO-02 record binds the FMT-CRS-1 digest; BD-130: the oracle recipe uses only crs.toml codes; BD-008 (WP-00): check-registries sees the new H.1 row
+B3D-WP-04-63	bead-only	"A source's CRS is declared, then checked against the file.
+- The declaration is the source's FMT-DIALECT-1 `crs`, already required for gpkg, shp, las and cog (plan_now:11453). A csv dialect with a geometry column needs it too. FMT-LBSRC-1 gets no `crs` key.
+- The reader checks the file's own evidence against the declared code's crs.toml row:
+  - GeoPackage: gpkg_spatial_ref_sys.organization = 'EPSG' (case-insensitive), and organization_coordsys_id = the declared number.
+  - GeoTIFF: ProjectedCSTypeGeoKey or GeographicTypeGeoKey = the declared number.
+  - Shapefile .prj (ESRI WKT1): parse it and require exact rational equality, in degrees or metres and with no tolerance, of ellipsoid a and 1/f, the prime meridian, the projection method (by a fixed ESRI→EPSG method-name table in BD-136) and every parameter.
+- Refuses 132: no declaration; any mismatch; user-defined GeoKeys (32767); a non-EPSG organization; or an unparseable .prj.
+- A file with no CRS evidence (a WKB/WKT payload, or a shapefile without a .prj) takes the declared code, and the stage-2 receipt counts it as `crs_declared_only`.
+- Axis order: WKB/WKT and every container store x = easting or longitude and y = northing or latitude. The swap to lon/lat for EPSG 4269 and 4326 is sealed in the transform receipt (B3D-WP-04-64)."	§13.4 makes CRS admission explicit and refuses PROJ strings and unknown codes with 132 (plan_now:2689), and the dialect row already carries a required per-source EPSG code. Exact parameter equality verifies a .prj without the tolerance match the lane rejects. It replaces the lane's ESRI-WKT text equality, which needs ESRI strings that no registry row holds.				BD-135: vector CRS evidence checks and 132 cases (gpkg, .prj, WKB/WKT axis order); BD-134: GeoKey checks, 32767 → 132; BD-136: ESRI→EPSG method-name table and row lookup
+B3D-WP-04-64	plan+beads	"Read 'the transform is itself a Claim' as §7.4's registered-transform pattern.
+- Each source's operation receipt digest (LandbaseManifest.transforms[i], below) is the `TransformCap.transform` of every area Claim derived through it. The cap is minted at read time, in the caller's world, by fforest-landbase::coverage::area_gis_claim (B3D-WP-04-25), with the AreaGis class as ceiling (Derived for fforest-geo, Transferred for the oracle lane) and enclosure_certified false. No cap or Claim is stored in the artifact.
+- No separate quantity Claim is minted, so EPSG:1188's 4 m never becomes a UU term.
+- Receipts: one per geometry-bearing input, in manifest `inputs` order, each a row of a FMT-LB-1 table `transforms` inside the root.
+- Receipt fields:
+  - `source` SourceRef;
+  - `from`, `to` CrsCode, and `from_def`, `to_def` (their FMT-CRS-1/def digests);
+  - `axis_swap` bool;
+  - `steps` Vec<(String, Direction, Option<u64>)>: an operation ('EPSG:1188' or 'conversion:EPSG:<method>'), Forward or Inverse, and accuracy_mm, which is metadata only;
+  - `registry` (the FMT-CRS-1 digest).
+- `LandbaseManifest.transforms[i]` = derive_key(""FMT-LB-1/transform"") over receipt i's P-8 JSON.
+- A source already in the manifest CRS gets a receipt with empty steps.
+- BD-136 builds the receipts, and the stage-4 receipt lists them."	Stage 4 calls the transform a Claim, and the manifest seals receipt digests (plan_now:2650, plan_now:2570). But 'E030' cites a time-persistence finding (plan_now:1191), not a CRS rule. §7.4 mints TransformCaps from registered transforms, above Assertion only in fforest-ingest (plan_now:729). This overrides the lane's separate Derived Claim, because a Claim fixes one WorldKind and the artifact stores area facts, not Claim bodies (main's §13.4 ruling).	P3A.md	  4. Project to the manifest CRS through a registered transform. The transform is itself a Claim (E030 pattern).	"  4. Project to the manifest CRS through a registered transform. Its operation receipt (FMT-LB-1 `transforms` table)
+     is the `TransformCap.transform` of every Claim derived through it (§7.4); published accuracy stays metadata."	BD-136: receipts, `transforms` rows and TransformCap minting (done_when patch); BD-121: `transforms` table in the golden; BD-130: oracle lane writes the same receipts from its recipe's declared operations
+B3D-WP-04-65	plan+beads	"A VerticalRef matches only the vertical crs.toml row it names (B3D-WP-04-62).
+- `datum` is spelled exactly 'NAVD88' or 'CGVD2013', and each maps to its vertical row.
+- `units` is spelled as that row's units ('m' at M1).
+- `epoch`: when the row declares one (the CGVD2013 realization in the pinned dataset), it is required and must equal it. When the row declares none (NAVD88, a static datum), it must be None.
+- Each DEM source declares its VerticalRef in FMT-LBSRC-1 `[[source]]` with the dotted keys `vertical_ref.datum`, `vertical_ref.units` and `vertical_ref.epoch`. The reader checks VerticalCSTypeGeoKey and VerticalUnitsGeoKey when they are present.
+- No vertical operation is registered at M1. So each of these refuses 157: a GeoKey that disagrees with the declaration; a source VerticalRef that differs from the manifest's `vertical_ref`; a missing, extra or wrong epoch; and a units mismatch.
+(Plan: 2 edits; all are in EDITS, applied in file order.)"	VerticalRef.epoch is optional (plan_now:2553), while the CRS block and 157's fix demand units and epoch (plan_now:2690, plan_now:2749). NAVD88 has no epoch, so reading the prose literally would refuse every 3DEP DEM. Taking the epoch from the registry row admits both datums without a nominal epoch.	P3A.md	"  (`NAVD88`, `CGVD2013` with explicit elevation units and epoch) is permitted; an unregistered vertical datum, unit
+  mismatch or unregistered vertical transformation → FFOREST-REF-157 (FS-03)."	"  (`NAVD88`, `CGVD2013` with explicit elevation units and the epoch its `registries/crs.toml` row declares, none for
+  NAVD88) is permitted; an unregistered vertical datum, a unit or epoch mismatch or an unregistered vertical
+  transformation → FFOREST-REF-157 (FS-03)."	BD-136: VerticalRef rows, spellings and epoch rule (done_when patch); BD-134: vertical GeoKey checks; BD-138: DEM VerticalRef declared per source and checked against the manifest; BD-143: admitted reads follow this rule
+B3D-WP-04-66	bead-only	"Validity is OGC Simple Features 1.2.1 polygon validity, the predicate GEOS IsValid implements.
+- Rings: closed, with at least 4 positions.
+- Self-intersection: none, and no spike or zero-area ring. Rings may touch only at the single points OGC permits (a hole touching the shell, or another hole, at one point). A self-touching ring is invalid.
+- Holes and parts: holes lie inside the shell with pairwise disjoint interiors, and the interior is connected. Multipolygon parts have disjoint interiors and may touch only at points.
+- Consecutive duplicate positions are tolerated and not removed.
+- Orientation is ignored, except that shapefile ring order and winding classify shells and holes.
+- An empty or null geometry in a polygon layer refuses 131.
+- When: on source coordinates, and again on the projected, mm-quantized rings before stage 5. A failure refuses 131, naming the source, feature and stage.
+- The oracle recipe runs the same predicate (GEOS IsValid at its FF-ORA pin) on the same quantized rings, so both producers refuse the same features.
+- Orientation tests use the L-05 predicates (B3D-WP-04-12)."	Stage 3 refuses invalid polygons and never auto-fixes (plan_now:2649), but 131 names only three classes (plan_now:2734). GATE-GEO-03 needs one predicate for both producers (plan_now:2781).				BD-135: OGC validity, the post-quantization recheck and 131 fixtures per class (done_when patch); BD-137: recheck before overlay; BD-130: oracle recipe applies GEOS IsValid to the quantized rings; BD-144: compares identical admitted feature sets
+B3D-WP-04-67	plan+beads	"New code: FFOREST-REF-158 UnsupportedSourceEncoding (exit 3, §13.6). 130–159 is P3A's block after B3D-WP-00-09, and App. I is generated from the part register.
+- Trigger: an input outside the fforest-geo subset (ADR-LB-06, §13.4), or one that is structurally malformed even though its bytes match the mirrored digest. Examples:
+  - a TIFF compression other than none, DEFLATE, LZW or PackBits;
+  - BigTIFF, or a SampleFormat or PlanarConfiguration outside BD-134's table;
+  - a curve, MultiPatch or GeometryCollection;
+  - undeclared Z or M ordinates;
+  - a text field with non-ASCII bytes and no .cpg or DBF code page;
+  - a shp/shx/dbf record-count disagreement, a truncated strip or tile, or a bad IFD chain;
+  - a native Esri FGDB.
+- Fix: compile with `--producer oracle` (Transferred), or re-admit the source in a supported encoding (requires_input: §33 source admission).
+- Z/M: a new FMT-LBSRC-1 `[[source]]` key, `drop_zm = true` (bool, default false), drops them, and the stage-2 receipt counts the dropped ordinates. Without it, they refuse 158.
+- BD-006 seeds the App. I row, and BD-134 completes its refusals.toml fields (B3D-WP-01a-13).
+(Plan: 4 edits; all are in EDITS, applied in file order.)"	131 is invalid geometry, 132 CRS and 260 a missing dialect row (plan_now:2734, plan_now:11544), so none of them names an unreadable but valid input, and every refusal needs a registered code. ADR-LB-06 bounds the subset (plan_now:2526). 158 is free (App. I, plan_now:14738).	P3A.md	### 13.6 Refusals (FFOREST-REF-130…138, 157)	### 13.6 Refusals (FFOREST-REF-130…138, 157, 158)	BD-134: raster 158 cases and the 158 refusals.toml fields (done_when patch); BD-135: vector 158 cases and drop_zm (done_when patch); BD-006 (WP-00): seeds the new App. I row
+B3D-WP-04-68	bead-only	"Opening footprints are exact, and dates take the end of the source period.
+- Footprints: stage 5 overlays opening polygons as boundary-only rings, so every OpeningRecord footprint is `ExactFaces`. The rings split faces but fill no slot. Sources:
+  - owner records, as given;
+  - LCMS fast loss and LANDFIRE disturbance, as the union of each 8-connected annual patch's pixel squares in the source CRS, projected and quantized. The patch rule is BET-LB-1's (≥ 5 pixels; smaller patches dropped and counted), as B3D-WP-04-40 uses.
+- Dates: `opened_at` = Is(00:00 UTC at the end of the source's period):
+  - LCMS loss year y → 1 January of y + 1;
+  - LANDFIRE fiscal year y → 1 October of y;
+  - a dated owner record → 00:00 UTC of that date (as in B3D-WP-03-45).
+- A record dated at or after `horizon_start` stays out of the base compile, and the stage-8 receipt counts it.
+- Window: the knownness table's `openings_known_from` is the start of the earliest complete year in the admitted event sources (core C-27). A rule that reads opening history before that gets Unknown (OPEN-LB-4).
+- The oracle recipe applies the same rules."	OpeningRecord needs a FootprintRef and a Known<ForestTime> (plan_now:2597), and ConservativeEnvelope is allowed only at slack ≤ 1/100 (plan_now:2632). An end-of-period date never makes an opening look older than its evidence, which is the conservative side for green-up. This overrides the lane on one point: OPEN-LB-4's Unknown applies before the source window, not before horizon_start, because the manifest records opening history before horizon_start (plan_now:2572).				BD-137: opening rings overlaid as boundary-only rings; BD-138: stage-8 footprints, dates, horizon exclusion and openings_known_from; BD-130: oracle recipe applies the same rules; BD-145: opening fixtures use these dates
+B3D-WP-04-69	plan+beads	"Lane option (a). The contradiction is resolved at read time, so the frozen TerrainClass is unchanged. Edit below: the §13.4 `TerrainRead` line, which B3D-WP-04-13's `terrain_class` returns.
+- LocalMetricSpec in the manifest holds the computed maxima over the compiled tiles. They are checked against the FMT-LBSRC-1 [metric] declared bounds (B3D-WP-04-15).
+  - A tile whose computed value exceeds a bound is Unknown(NoEvidence) for terrain and topology in the knownness table (B3D-WP-04-27). A rule that reads it refuses 136. The compile does not refuse.
+- slope_err_permille per tile = ceil(1000 · 2 · (√3/4) · σ_z / Δ) + ceil(r).
+  - σ_z is the DEM source's published vertical RMSE (`[[source]] vertical_rmse_mm` on dem sources; a missing value makes that terrain Unknown).
+  - Δ is the post spacing.
+  - 2·(√3/4)·σ_z/Δ is the 2σ error of the Horn 3×3 gradient under independent vertical error.
+  - r is the stage-6 local-metric Jacobian residual in ‰.
+  - The manifest value is the maximum over tiles. Both producers compute it in integers (B3D-WP-04-35).
+- UnitTerrain.class stays the nominal class (B3D-WP-04-29). terrain_class returns Indeterminate when |p90 − t_k| ≤ the tile's slope_err_permille for the deciding bound, and the §16 rule blocks the unit (136).
+- TopologyEdition gains `min_positional_accuracy_mm: Option<u32>` (B3D-WP-04-39). Stage 7 marks topology Unknown for a unit whose adjacency rows rest on a source whose declared positional accuracy is coarser than it (136)."	Stage 6 asks for Indeterminate straddles (plan_now:2652), but TerrainClass has no such value (plan_now:2590). Classifying at compile time would lose the numbers that a different edition needs. Deciding at read time keeps one artifact valid for many editions.	P3A.md	// Empty known adjacency differs from an unknown topology row.	"// Empty known adjacency differs from an unknown topology row.
+pub enum TerrainRead { Class(TerrainClass), Indeterminate } // read time: |p90 − bound| ≤ slope_err_permille (FS-03)"	BD-138: computed LocalMetricSpec, slope_err_permille, bound check and positional-accuracy rule; BD-130: same in the oracle converter; BD-132: terrain_class Indeterminate; BD-126: nominal class; BD-127: min_positional_accuracy_mm; BD-145: straddle cases read Indeterminate
+B3D-WP-04-70	bead-only	"Five processes (`ResolutionCertificate.process`): `terrain.slope`, `smz.retention`, `network.crossing` (road–stream crossings), `edge.wind` and `fuel.connectivity`.
+- What each distils, and where:
+  - terrain.slope → CellTerrain and UnitTerrain, with source Dem10Sparse where refined;
+  - smz.retention → UnitTerrain rows for Smz units (10 m slope p50 and p90);
+  - network.crossing → the `crossings` table (B3D-WP-04-72);
+  - fuel.connectivity → a `fuel_connectivity` table, one row {unit: UnitRef, burnable_ppm: u32, component: u32} per unit: the share of the unit inside the largest 8-connected burnable LANDFIRE FBFM40 component it touches (non-NB classes), and that component's ordinal;
+  - edge.wind → nothing yet; its statistic is fixed when an MVC-1 CHM source is admitted.
+- Certificates: one per (process, tile), in a FMT-LB-1 `certificates` table of TileId plus the ResolutionCertificate fields.
+  - positional_err_mm = the product's published horizontal RMSE in mm. Where none is published, it is half the native pixel diagonal, rounded up. Transform accuracy never enters it.
+  - aggregation_err = the largest relative change of the distilled statistic between the 30 m and the refined result (0 when nothing was refined).
+  - decision_sensitive = true when refinement changes any TerrainClass, buffer membership, crossing count or component membership in the tile.
+- Resampling is fixed by source role, with no per-source key: dem sources are area-weighted, and every categorical raster (LANDFIRE, TreeMap, LCMS) uses nearest.
+- `terrain_subgrid` values:
+  - 'smz': 10 m tiles under every SMZ unit;
+  - 'cable': 10 m tiles under every unit whose 30 m p90 + slope_err_permille exceeds the edition's Ground upper bound (Sim 350‰, OPEN-LB-3).
+- By milestone:
+  - MVC-0/M1: terrain.slope; smz.retention where SMZ units exist; fuel.connectivity at FBFM40's native 30 m.
+  - network.crossing needs a hydro source, which first arrives with FS-1 (B3D-WP-04-72).
+  - Lidar, CHM and edge.wind arrive with MVC-1 sources."	ADR-LB-01 names slope, retention strips, stream/road crossings, wind edges and fuel connectivity (plan_now:2488), and §13.4 forbids categorical interpolation (plan_now:2694). This adds edge.wind, which the lane left out, and folds 'stream/road crossings' into one process. Defining fuel.connectivity here, rather than leaving it to §21, gives GATE-LB-04 a definition to test.				BD-138: processes, certificates and fuel_connectivity tables, subgrid selection; BD-121: both tables in the golden; BD-134: role-fixed resampling; BD-145: convergence fixtures per process (B3D-WP-04-85)
+B3D-WP-04-71	bead-only	"The road crosswalk lives inside the sealed compile input.
+- FMT-LBSRC-1 gets `[[road_class]]` rows: source_id, field, value, class (a RoadClass spelling) and season (a u16 SeasonMask, written in decimal).
+  - A road feature whose value has no row is left out of the network, and the stage-7 receipt counts it by value.
+  - The values are Transferred under OPEN-LB-5, and the §17 woodflow maintainer owns them.
+- Wedge and FS-1 defaults:
+  - TIGER MTFCC: S1100 and S1200 → Paved, 4095; S1400 → AllWeather [U], 4095; S1500 → Native; S1740 → DryWeather [U].
+  - EDW SURFACE_TYPE: paved/BST → Paved; aggregate → AllWeather; improved native → DryWeather; native → Native. OPER_MAINT_LEVEL 1 → Closed, season 0. The EDW field spellings are [U], verified when the dialect is written.
+  - DryWeather and Native rows: season 4095, labelled Assumed, until the §17 maintainer sets a dry-month mask.
+- grade_permille: signed (elev(to) − elev(from)) × 1000 ÷ length, from the 30 m CellTerrain elevations of the cells that hold the two nodes, rounded half to even. Edge direction is B3D-WP-04-37's.
+- Nodes:
+  - A node sits at each line endpoint, and at each vertex shared by two or more lines after snapping within `tolerances[1]`.
+  - A crossing with no shared vertex (an overpass) makes no node.
+  - A snapped vertex joins the node with the lowest quantized (y, x).
+- Deduplication: a TIGER segment whose every vertex lies within `tolerances[1]` of an EDW line is dropped and counted.
+- Ids:
+  - NodeId = 'N' + the 10-digit zero-padded ordinal of nodes sorted by quantized (y, x).
+  - EdgeId = 'E' + the 10-digit zero-padded ordinal of edges sorted by (lower node ordinal, higher node ordinal, source key bytes).
+  - Byte order therefore equals numeric order (B3D-WP-04-90), and neither id encodes a coordinate (INV-LB-6).
+- The oracle recipe uses the same crosswalk and rules."	TIGER/Line gives MTFCC classes only (plan_now:14145), and RouteClaim's class mix is Transferred under OPEN-LB-5 (plan_now:2825). Putting the crosswalk in the sealed input makes each class assumption visible and digest-bound without a new registry, which overrides the lane's separate registered table.				BD-138: crosswalk, seasons, grade, nodes, dedup and ids; BD-128: routes use these ids; BD-130: oracle recipe uses the same crosswalk
+B3D-WP-04-72	plan+beads	"The hydrography source is NHDPlus HR (Rel. 2, static; T1), admitted at MVC-1, which is FS-1 at M2.
+- Plan: it joins the §33.8 MVC-1 row, and App. E's NHD row changes from 'CON (MVC-0/1)' to 'CON (MVC-1)'.
+- MVC-0 has no hydrography, which matches B3D-WP-04-40's absent SMZ layer. Wedge crossings are therefore Unknown (OutsideMirror), and the wedge has no network.crossing certificate.
+- BD-139 mirrors NHDPlus HR for the FS-1 basket through the §33 verbs (B3D-WP-04-89). FMT-LBSRC-1 declares it with source role `hydro`.
+- Crossings: a FMT-LB-1 table `crossings` of `StreamCrossing { edge: EdgeId, at_mm: u64, fcode: u32, culvert: Known<bool> }`, sorted by (edge, at_mm). NetworkEdge is unchanged.
+  - at_mm = the ground distance along the edge from its `from` node.
+  - fcode = the crossed flowline's published NHDPlus HR FCode.
+  - culvert = Unknown(NoEvidence), unless a road source records one.
+- One row per intersection of a projected, quantized flowline with an edge polyline; a flowline that crosses an edge twice gives two rows.
+- State stream types override an FCode only through a later admitted source.
+(Plan: 2 edits; all are in EDITS, applied in file order.)"	Stage 7 and ADR-LB-01 need stream crossings (plan_now:2660, plan_now:2488). §33.8's tier rows list no hydrography, while App. E says CON (MVC-0/1) (plan_now:14148). Admitting the source at MVC-1 resolves that without touching the M0 Week-1 mirrors. This overrides the lane's MVC-0 admission: no M0 or M1 reader needs real crossings, and B3D-WP-04-40 fails closed on SMZ.	P5B.md	FIADB (`GA,OR,WA`), MTBS, WRC FSim	FIADB (`GA,OR,WA`), MTBS, NHDPlus HR (Rel. 2; FS-1 stream crossings), WRC FSim	BD-138: crossings table and stage-7 rule; BD-121: crossings table in the golden; BD-139: mirrors NHDPlus HR for FS-1; BD-145: network.crossing fixtures
+B3D-WP-04-73	plan+beads	"Bearings come from the summed outward normal, and an enclosed boundary has none.
+- Type: `bearing_ddeg` becomes Option<u16> on Adjacency and FaceIncidence. None means the summed normal is zero (an enclosed unit, for example), just as CellTerrain.aspect_ddeg is None on flat ground. A sentinel 0 would read as north.
+- Pairs that share a boundary:
+  - Sum a's outward unit normal over the shared segments, each weighted by its ground length.
+  - Rotate each term from grid to true north by the convergence of the tile holding its midpoint (true = grid − c, core C-36).
+  - Bearing = atan2 of the sum, by the fixed-point table (core C-35), in 0.1° clockwise from true north, 0…3599.
+- Corner-only and gap-only pairs use the vector from a's closest point to b's. A distance tie takes the lowest quantized (y, x) point on a, then on b.
+- Lengths:
+  - shared_edge_mm = the ground length of the shared boundary.
+  - gap_mm = the minimum ground distance between the boundaries; 0 when they share an edge or a corner.
+  - A ground length is each segment's grid length corrected by the projection's local scale along that direction at its midpoint (from h, k and convergence), in the local tangent frame, rounded half to even to mm.
+- The stage-7 receipt counts None bearings.
+(Plan: 2 edits; all are in EDITS, applied in file order.)"	Windthrow exposure reads true-north bearings, and GATE-LB-04 checks them to 0.1° (plan_now:2512, plan_now:2790), but a multi-segment boundary has no single normal. This overrides the lane's bearing of 0 for a zero vector: INV-LB-7 forbids defaults, and aspect already uses None (plan_now:2581).	P3A.md	    pub gap_mm: u64, pub bearing_ddeg: u16 } // true-north bearing of a's outward normal	    pub gap_mm: u64, pub bearing_ddeg: Option<u16> } // true-north bearing of a's outward normal; None: sums to 0	BD-127: Option<u16> bearing on Adjacency and FaceIncidence; BD-138: bearing, gap and shared-edge rules; BD-145: polygon-pair bearings plus an enclosed-unit None case; BD-360 (WP-11): reads Option bearings
+B3D-WP-04-74	plan+beads	"Lidar stays oracle-lane through M3 (OPEN-LB-2's default), and no WP-04 bead builds `fforest-geo::las`.
+- §13.4's point-cloud bullet now says that an in-graph LAS 1.4 reader from `fmine-io/src/las.rs` first needs a §31.7 lift row and a bead.
+- BD-139 compiles FS-1 terrain from the 3DEP 30 m and 10 m DEMs only (B3D-WP-04-60).
+- When a basket needs lidar or CHM products, they enter as Transferred oracle-lane inputs (PDAL, FF-ORA).
+- The atlas's `las` module stays listed and empty until that bead exists."	No bead or lift row exists for it (plan_now:2696, plan_now:10697). Mining's reader is unpublished and refuses LAZ (plan_now:13802), and 3DEP lidar ships as COPC, which is LAZ-compressed (plan_now:11653). So a LAS-only lift could not read it before OPEN-LB-2 decides LAZ at M3. This overrides the lane's new M2 bead and lift row (L-08 is now xtask::blake3).	P3A.md	"- **Point clouds & network.** MVC-1+: LAS 1.4 lifted from `fmine-io/src/las.rs` for small tiles (refused: lidar/CHM
+  in MVC-0, raw LAZ in-graph, OPEN-LB-2). Network: snap with tolerance, length, DEM grade, stream crossings (refused:
+  road design in kernels)."	"- **Point clouds & network.** MVC-1+: lidar enters through the oracle lane (OPEN-LB-2); an in-graph LAS 1.4 reader
+  (from `fmine-io/src/las.rs`) needs a §31.7 lift row and a bead first (refused: lidar/CHM in MVC-0, raw LAZ
+  in-graph). Network: snap with tolerance, length, DEM grade, stream crossings (refused: road design in kernels)."	BD-139: FS-1 terrain from the DEMs only (with B3D-WP-04-60); BD-138: no in-graph LAS (its done_when already says lidar/CHM in MVC-1+)
+B3D-WP-04-75	bead-only	"Yes. The same FMT-LBSRC-1 bytes and producer version give the same LandbaseId on every registered host (registries/hosts.toml).
+- No platform libm enters any digest-bearing value.
+  - Projections use only correctly rounded IEEE-754 operations (+, −, ×, ÷, sqrt) and lift::det's sin, cos and tan (L-02).
+  - fforest-geo owns deterministic atan, atan2, asin, atanh, asinh, exp and ln, built on lift::det's double-double arithmetic.
+  - StandSite and bearing trig use the core C-35 fixed-point table.
+- No FMA contraction or reassociation is allowed, and parallel stages merge their results in key order.
+- mm quantization rounds half to even.
+- Only vertices are projected, with no densification, as the oracle lane does.
+- Test `compile_cross_host_identical`: one fixture basket compiled on two registered hosts (x86_64-linux and aarch64-darwin) gives byte-identical roots and receipts.
+- An incremental per-tile recompile (BET-LB-1's fallback) gives the same bytes as a full recompile of the same inputs."	Per-tile recompilation and supersession assume that a digest names one artifact (plan_now:2809, plan_now:2719), and L-02 gives bit-equal sin, cos and tan only (plan_now:10694).				BD-136: deterministic transcendental set; BD-137: half-even quantization, key-order merge and the cross-host test; BD-138: deterministic terrain math; BD-140: per-tile recompile equals a full recompile
+B3D-WP-04-80	bead-only	"The generator is registered as SeedRoot domain 'GATE-GEO-01/v1' under §12.4's seed-root rule (B3D-WP-05a-49), with streams 'stands' and 'smz'.
+- Fixtures: EPSG:5070, mm-quantized vertices, each at a uniform random sub-cell offset within one tile.
+- 200 stands: 100 convex, 60 concave and 40 with one hole; 5–200 ac, log-uniform; 4–64 vertices.
+- 50 SMZ strips: polylines of 2–8 segments and 200 m–2 km, offset on both sides with mitre joins to a total width of 15,240 mm or 30,480 mm (50 or 100 ft).
+- Analytic area: the exact rational shoelace area of the quantized rings in mm², ÷ 100 for cm².
+- Pass: |Σ atom area_cm2 − analytic| ≤ 1 cm² × atom count, for every fixture.
+- BD-142 freezes the generator id, counts and threshold in GATE-GEO-01's FMT-GATE-1 run before the first run (B3D-WP-03-51)."	GATE-GEO-01 gives counts but no generator (plan_now:2772), and only fixtures drawn by seed from a registered generator carry a rate bound (plan_now:12323).				BD-142: generator, families and analytic-area rule, frozen in the gate row
+B3D-WP-04-81	plan+beads	"GATE-GEO-02's claim type is Parity, written into its §13.8 label.
+- CRSs: 'UTM' means NAD83 26915, 26916 and 26910. With 5070 and 3005 that makes five CRSs, each run forward from EPSG:4269 (lon, lat).
+- Points: 10⁴ per CRS, uniform in (lon, lat) over the CRS's crs.toml area of use. They come from SeedRoot 'GATE-GEO-02/v1' (B3D-WP-05a-49), with one stream per CRS code.
+- Errors:
+  - forward: Euclidean projected distance, in mm;
+  - inverse: ECEF chord distance on GRS80 at zero height, in mm;
+  - round trip: forward then inverse; the chord distance to the start must be ≤ 1 µm.
+- PROJ's output is captured once per CRS as an FMT-ORACLE-1 fixture, at B3D-WP-04-18's PROJ pin.
+- BD-007 seeds claim Parity, owner §13.8, arms [KILL-GEO-1] and no alpha. BD-143 freezes scope and argv (B3D-WP-03-51)."	§13.8 omits GATE-GEO-02's claim type, while GATE-GEO-01 and GATE-GEO-03 carry one (plan_now:2776, plan_now:2781). NAD83 UTM matches the FS-2 basket's EPSG:26910 (plan_now:11643). At mm scale a chord equals the geodesic, so no extra oracle is needed.	P3A.md	"- **GATE-GEO-02** (CRS parity; M1, grace to month 9). EPSG 5070, 3005 and UTM 15N/16N/10N forward/inverse on 10⁴
+  points vs the same pinned lab operation: ≤ 1 mm; round trip ≤ 1 µm. Separately verify EPSG:1188 forward/inverse
+  within 1 mm of the pinned lab operation (zero translation, < 0.11 mm ellipsoid shift) and record 4 m published
+  accuracy (metadata only, never a geometry error bound). Admit NAVD88/CGVD2013 DEM reads when `VerticalRef` matches;
+  refuse unregistered vertical datums/transforms with 157 separately from horizontal 132 (FS-03)."	"- **GATE-GEO-02** (CRS parity; Parity; M1, grace to month 9). EPSG 5070, 3005 and NAD83 UTM 15N/16N/10N
+  forward/inverse on 10⁴ points vs the same pinned lab operation: ≤ 1 mm; round trip ≤ 1 µm. Separately verify
+  EPSG:1188 forward/inverse within 1 mm of the pinned lab operation (zero translation, < 0.11 mm ellipsoid shift) and
+  record 4 m published accuracy (metadata only, never a geometry error bound). Admit NAVD88/CGVD2013 DEM reads when
+  `VerticalRef` matches; refuse unregistered vertical datums/transforms with 157 separately from horizontal 132
+  (FS-03)."	BD-143: CRS set, sampling, error metrics and oracle fixtures (done_when patch); BD-007 (WP-00): seeds GATE-GEO-02 as Parity
+B3D-WP-04-82	bead-only	"GATE-GEO-03 is computed exactly over the sealed coverage rows: per stand, |a_geo − a_ora| ÷ a_ora, where each area is Σ area_cm2 for the Stand.
+- The oracle-lane area is the reference. The gate passes if every stand is ≤ 10⁻⁶ (inclusive).
+- Two zero areas pass.
+- Each of these is a Fail naming the stand: the two stand-id sets differ; one producer has zero area and the other does not; or either has Unknown coverage.
+- Precondition: the two manifests' `inputs` and FMT-LBSRC-1 digests must be equal (B3D-WP-04-60). If they are not, no comparison runs, and the record is Pending, naming the differing inputs. B3D-WP-04-86 maps that Pending to BlockedByData."	BD-144 must compare 'the same sealed per-stand coverage rows, with matching source editions' (plan_now:13086), and the rule must be frozen before the run (plan_now:12198).				BD-144: denominator, set equality, Fail cases and the Pending precondition, frozen in the gate row
+B3D-WP-04-83	bead-only	"GATE-LB-04's terrain and route battery, frozen in its FMT-GATE-1 row before the first run (B3D-WP-03-51):
+- Planted surfaces: slopes 50, 200, 350, 500 and 700‰; aspects 0°–315° in 45° steps; latitudes 30°N, 45°N and 55°N; grid headings 0°, 30° and 60°.
+- Cone: apex 100 m over a 1 km radius. Flat plane: 1 km².
+- Sampling: each surface is a height above GRS80 over a local tangent plane, sampled into a DEM in the fixture CRS at 30, 10 and 1 m.
+- Routes: |length − oracle| ≤ max(1 mm, ⌈length_mm × tolerances[2] ÷ 10⁶⌉), against PROJ geod at B3D-WP-04-18's pin, captured in FMT-ORACLE-1.
+- Polygon pairs: 100, from SeedRoot 'GATE-LB-04/v1' (B3D-WP-05a-49).
+- Straddling cases, which must be Indeterminate: slopes within ±slope_err_permille of each TerrainThresholds bound (Sim 350, 500 and 700‰), and buffer distances within positional_err_mm of a gap-band edge."	A known-answer gate with unstated inputs cannot be reproduced, and the route sub-battery has no tolerance (plan_now:2783).				BD-145: battery parameters, route tolerance and oracle, generator domain
+B3D-WP-04-84	bead-only	"The 20 opening fixtures:
+- 2 each:
+  - a retention strip splitting two cuts;
+  - a narrow connector;
+  - corner-only contact (counted, and not counted);
+  - disjoint same-tuple pieces in one cell;
+  - a gap band (just inside, and just outside);
+  - an external opening (inside the band, and outside it);
+  - a future event splitting a face;
+  - an inferred kind (Counted, and Indeterminate under a harvest-only edition, which refuses 136);
+  - a verified kind.
+- 1 each: an interior hole; a pre-horizon opening.
+- Each fixture file declares its TopologyEdition (core C-39), Assumed, with gap_mm and the counted kinds.
+- The foil is a checker that unions whole units by Adjacency only. On both retention-strip fixtures and both narrow-connector fixtures it must give a component count or union area different from the hand count. A foil that matches everywhere makes the gate Fail.
+- The fixtures and their digests live in ingest/fforest-geo/tests/fixtures/gate_lb_04/. GATE-SCHED-CHECK-01 (BD-360) cites them by digest."	20/20 is the pass rule (plan_now:2790), so the allocation must fix every category.				BD-145: allocation, fixture editions, foil rule and fixture path; BD-360 (WP-11): cites the fixture digests
+B3D-WP-04-85	bead-only	"For each fixture, the gate recomputes the statistic and the decision output at 30 m, 10 m and 1 m (or native resolution).
+- Pass iff both hold:
+  - every emitted certificate's aggregation_err and decision_sensitive equal the recomputation exactly;
+  - every fixture whose decision output differs between 30 m and the finest resolution has decision_sensitive = true and appears in the report with its extra-data value.
+- A hidden flip is a Fail; an exposed flip is a Pass.
+- Converged is reported but bears no verdict. It means identical decision output at 10 m and the finest resolution, with a relative change in the scalar no larger than the fixture's tolerance frozen in the gate row.
+- Extra-data value is the change, between 30 m and the finest resolution, in the fixture's declared objective, in physical units: cm² of operable area, blocked units, crossings or components. It is never money.
+- Fixtures: two per kind (slope, retention, crossing, fuel connectivity), with at least one per kind planted to flip."	FS-02 exists to expose resolution-sensitive decisions (plan_now:2794, plan_now:2488), so exposure, not convergence, is what passes or fails. This changes the lane's convergence rule, because B3D-WP-04-70 defines aggregation_err from the same change, which would make 'changes by less than aggregation_err' circular.				BD-145: verdict rule, fixtures and units; BD-138: certificates equal the gate's recomputation
+B3D-WP-04-86	bead-only	"At month 9, BD-146 writes one P-8 KillAssessment for KILL-GEO-1 under derive_key(""FMT-GATEREC-1/kill-assessment""), exported as an evidence blob named by that digest.
+- `outcome`, in precedence order:
+  - ConfirmedHarmful if any of the four latest M2-scope records is Fail;
+  - else BlockedByData if any is Pending (as in B3D-WP-03-58);
+  - else InsufficientEvidence if any is Indeterminate;
+  - else ConfirmedUseful (the kill has not fired).
+- `support` = the FMT-CAS-1 root of a P-8 evidence object holding the four (gate, GateRecordId, verdict) triples, sorted by gate (as in B3D-WP-02a-16).
+- `material_band`, `additional_evidence_cost` and `research_option_value` are null, because this is a deterministic battery.
+- `disposition` = the root of the decision-log entry.
+- `reentry` = the root of the condition 'fresh §36.2 runs of every non-passing gate under a documented fix bead, all Pass'; null when the kill has not fired.
+- Fallback ADR: ADR-LB-03. Its fallback bead is the oracle lane (BD-130), verified by BD-139's oracle FS-1 LandbaseId.
+- Records:
+  - Records filed before month 9 are not amended; no FMT-GATEADD-1 is written.
+  - Runs after month 9 carry (KILL-GEO-1, that digest) in `dispositions`.
+  - BD-348 binds the assessment for all four scopes.
+- A scope still Pending or Indeterminate at the M2 deadline stays open under §36.1, and the owner records a date-change ADR (§40.1). No forced Fail run is made."	§36.1 requires a typed KillAssessment keyed by KillId (plan_now:12284), and §37 requires a fallback ADR (plan_now:12328). This overrides the lane's forced Fail run for Pending or Indeterminate scopes: §37 forbids relabelling a run, and §40.1 already rules on unresolved scopes (plan_now:12486).				BD-146: KillAssessment fields, outcome mapping, fallback ADR and re-entry (done_when patch); BD-348 (WP-10): binds BD-146's assessment for the four scopes; Pending or Indeterminate at the deadline needs the owner's date-change ADR (done_when patch)
+B3D-WP-04-87	plan+beads	"'Freeze' bars the fforest-geo producer, not the crate. fforest-geo still serves FMT-COVMASK-1 masks (B3D-WP-03-19), GeoPackage decoding (B3D-WP-03-25) and the oracle lane's ingest parsing.
+- The fallback is active when the latest KILL-GEO-1 KillAssessment in the ledger (B3D-WP-04-86) has an outcome other than ConfirmedUseful, and no later re-entry assessment shows ConfirmedUseful.
+- While it is active:
+  - BD-141's `fforest landbase compile --producer fforest-geo` refuses with a new code, FFOREST-REF-159 ProducerFrozen (exit 3). The fix is `--producer oracle`; re-entry needs fresh passing runs of the failed gates under a fix bead (§37).
+  - Every landbase verb's envelope lists Fallback { kill: ""KILL-GEO-1"", reason: ""fforest-geo frozen: oracle-lane Landbases only (ADR-LB-03)"" } in fallbacks_active. `fforest doctor --json` (BD-309) shows the same, from the same ledger read.
+- Re-entry runs and BET-LB-1 research runs call the ingest bin directly under `xtask gate record`, so 159 does not apply to them, and their outputs stay in staging.
+- No claim-ceiling row is added. With only oracle-lane Landbases every area stays Transferred, and certifying one refuses 259 (INV-LB-8). Area certification also needs GATE-GEO-01…03 (§13.10).
+- BD-006 seeds the App. I row, and BD-141 completes 159's refusals.toml fields.
+(Plan: 3 edits; all are in EDITS, applied in file order. Main folds the BD-141 part into PATCHES as its own BD-141 done_when patch.)"	A fallback is verified only once its bead passes (plan_now:12263), and fallbacks_active lists active degraded modes (plan_now:2001). No existing code names a producer barred by a fired kill, and 159 is P3A's last free code (B3D-WP-00-09).	P3A.md	### 13.6 Refusals (FFOREST-REF-130…138, 157, 158)	### 13.6 Refusals (FFOREST-REF-130…138, 157…159)	BD-141: the 159 check, the fallbacks_active entry and 159's refusals.toml fields (routed; main folds them into its BD-141 patch); BD-309 (WP-09): doctor lists the KILL-GEO-1 fallback from the ledger; BD-146: its assessment is the freeze state; BD-006 (WP-00): seeds the new App. I row
+B3D-WP-04-88	plan+beads	"BET-LB-1's counting rule is written into §13.8.
+- Counting: an amendment counts as recompiling iff it holds RefineFace, SplitStand, MergeStands, AddTerrainTile or ReplaceSource. AddOpening and ReclassifyOpening over existing atoms, §13.4 envelopes and ExternalOpening units are appends.
+- Latency: the largest wall-clock time, over the recompiling amendments, of the per-tile recompile and reseal (excluding admission and load). It is measured warm, on the registered build host named in the record.
+- Window: the 30 most recent complete calendar years present in both mirrored event layers. With fewer than 30, the result is Pending.
+- Events: each source record is one event, so LCMS and MTBS records of one fire stay separate.
+- Order within a year: LCMS patches, then MTBS polygons, each ascending by (record key, first pixel or vertex in row-major order). Each amendment's base is the previous result.
+- Area: Σ area_cm2 of the base's atoms with a non-empty stand slot, at 1 ac = 40,468,564.224 cm² (exact).
+- Base: BD-139's fforest-geo LandbaseId. If KILL-GEO-1 has fired, the replay still runs, since B3D-WP-04-87 leaves the direct ingest bin open. It is research evidence, labelled as measured on a frozen producer, and it cannot clear the kill.
+- BD-470 reuses the rule at M3 through BD-146's record rule."	The falsifier is a count and a maximum, and both change with these choices (plan_now:2801). BD-470 (WP-15) reuses the bet (plan_now:13504), so the counting rule belongs in the plan.	P3A.md	"  basket at 1/yr, voiding the falsifier); only recompiling ops (e.g. `RefineFace`) count;
+  `AddOpening`/`ReclassifyOpening` over existing atoms and §13.4 envelopes are appends. Rate = amendments ÷ (30 ×
+  area/10,000 ac); latency = max per-tile recompile time. *Falsifier:* >1 amendment per simulated year per 10,000 ac,
+  or >60 s per tile [TARGET]. *Fallback:* incremental per-tile recompilation behind the same `LandbaseId` supersession
+  rule."	"  basket at 1/yr, voiding the falsifier); only amendments holding a recompiling op (`RefineFace`, `SplitStand`,
+  `MergeStands`, `AddTerrainTile`, `ReplaceSource`) count; `AddOpening`/`ReclassifyOpening` over existing atoms, §13.4
+  envelopes and `ExternalOpening`s are appends. Rate = amendments ÷ (30 × stand area/10,000 ac); latency = max
+  wall-clock per-tile recompile and reseal on the registered build host. *Falsifier:* >1 amendment per simulated year
+  per 10,000 ac, or >60 s per tile [TARGET]. *Fallback:* incremental per-tile recompilation behind the same
+  `LandbaseId` supersession rule."	BD-146: replay rule, window, order, area and base (done_when patch); BD-470 (WP-15): no change; it inherits BD-146's record rule
+B3D-WP-04-89	bead-only	"BD-139 builds the FS-1 MVC-1 corpus itself, through the §33 verbs and roles, as BD-543 does for FS-2. No new bead and no WP-03 edge is needed.
+- Mirroring: `fforest data mirror`, quarantine and `data corpus build --tier mvc1` cover MTBS burned-area perimeters and NHDPlus HR (B3D-WP-04-72) for the FS-1 AOI.
+- Sources: BD-139 adds their registries/sources.toml rows under the FMT-DATASRC-1 tier rules, and reuses BD-101's LCMS v2025-11 mirror.
+- Promotion: BD-117's role-gated promote promotes the FMT-CORPUS-1 manifest.
+- The corpus root is FMT-LBSRC-1's `corpus` key, and BET-LB-1 reads its LCMS and MTBS events from it.
+- BD-146 reaches the corpus through BD-142 and BD-144, both of which depend on BD-139."	BET-LB-1 replays LCMS and MTBS for FS-1 (plan_now:2801), and MTBS is an MVC-1 source (plan_now:11653), but no bead builds an FS-1 MVC-1 corpus. Running the §33 verbs keeps the licence and quarantine firewall (plan_now:11255); only bypassing them would break it. This overrides the lane's new WP-03 bead, because WP-03 has no free id and its exit is M0 (README).				BD-139: mirrors MTBS and NHDPlus HR, builds and promotes the FS-1 MVC-1 corpus (done_when patch); BD-146: reads its events from that corpus
+B3D-WP-04-90	bead-only	"Ties compare EdgeId sequences element by element, by each EdgeId's UTF-8 bytes, in travel order from the unit's network node to the market node. A proper prefix sorts first.
+- With B3D-WP-04-71's zero-padded ids, byte order equals numeric order.
+- BD-128 implements the rule.
+- BD-145's route fixtures pin three ties: the first edge differs; a later edge differs; the first and last edges are equal."	Stage 9 compares 'full edge-id sequences on ties' (plan_now:2673) but gives no order, and BD-145 must pin the tie-break.				BD-128: tie order; BD-145: three tie fixtures

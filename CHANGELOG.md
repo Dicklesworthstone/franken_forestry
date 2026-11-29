@@ -1,0 +1,184 @@
+# Changelog
+
+All notable changes to FrankenForestry are recorded here. The project is in its planning stage: the deliverables are a
+design plan, a br bead graph and the evidence and tooling behind them. There is no code and there are no versions yet.
+
+## Scope and method
+
+- **Scope window:** from the first deep-research prompt (2026-11-25) to the first public commit (2026-11-29).
+- **Versions:** there are no git tags and no GitHub Releases. The plan calls itself `version 1.0-draft` (§0.1). The
+  timeline below is organised by planning phase: R0 drafting, review rounds R1–R9, then bead phases B0–B3.
+- **Evidence:** the work was done before the repository was put under git, so there are no commits to link for it.
+  Each entry links to the files that record it instead:
+  - the operator log, [`planning/STATE.md`](planning/STATE.md);
+  - the per-round rules, integrations, validation probes and steady-state reports in
+    [`planning/reviews/`](planning/reviews);
+  - the frozen plan after each round, in [`planning/snapshots/`](planning/snapshots);
+  - the bead-conversion records in [`planning/beads/`](planning/beads).
+- **From the first commit on,** history is git history. Later entries link to commits.
+
+## Version Timeline
+
+| Phase | Date (2026) | Plan state | Evidence |
+|---|---|---|---|
+| Unreleased | 2026-11-29 → | B3 decisions folded into beads; B4–B6 polish pending | [`B3_DECISIONS.md`](planning/beads/B3_DECISIONS.md) |
+| First public commit | 2026-11-29 | 15,953-line plan; 645 br issues | this file, [`README.md`](README.md) |
+| B3 lane elaboration and decisions | 11-29 | 1,414 decision requests ruled on, folded into plan and beads | [`planning/beads/br_lanes/`](planning/beads/br_lanes) |
+| B2 br import | 11-29 | 639 issues, 1,983 blocking edges, exact fidelity | [`BR_CONVERSION_PLAN.md`](planning/beads/BR_CONVERSION_PLAN.md) |
+| B0 freeze | 11-29 | plan_final = plan after R9 (14,575 lines) | [`plan_final.md`](planning/snapshots/plan_final.md) |
+| R9 cross-part seams | 11-28 → 11-29 | 23 seams closed (rules D0–D14) | [`R9_RULES.md`](planning/reviews/R9_RULES.md) |
+| R8 semantic seams | 11-28 | word churn 0.015 (steady) | [`VALIDATION_PROBE_R8.md`](planning/reviews/VALIDATION_PROBE_R8.md), [`plan_after_R8.md`](planning/snapshots/plan_after_R8.md) |
+| R7 deterministic sweep | 11-28 | 602 beads, 1,900 edges; trial br import exact | [`VALIDATION_PROBE_R7.md`](planning/reviews/VALIDATION_PROBE_R7.md), [`plan_after_R7.md`](planning/snapshots/plan_after_R7.md) |
+| R6 external deep review | 11-28 | 101 review items applied or ruled on | [`AGREEMENT_FINAL.md`](planning/reviews/AGREEMENT_FINAL.md) |
+| R5 narrow fix lanes | 11-28 | structural defect classes fixed | [`R5_RULES.md`](planning/reviews/R5_RULES.md), [`plan_after_R5.md`](planning/snapshots/plan_after_R5.md) |
+| R4 dedupe and full review | 11-28 | line churn 0.378 (structural) | [`STEADY_STATE_R4.md`](planning/reviews/STEADY_STATE_R4.md), [`plan_after_R4.md`](planning/snapshots/plan_after_R4.md) |
+| R3 coverage round | 11-28 | line churn 0.266 | [`STEADY_STATE_R3.md`](planning/reviews/STEADY_STATE_R3.md), [`plan_after_R3.md`](planning/snapshots/plan_after_R3.md) |
+| R2 integration | 11-28 | verb map applied (261 rewrites) | [`R2_RULES.md`](planning/reviews/R2_RULES.md), [`plan_after_R2.md`](planning/snapshots/plan_after_R2.md) |
+| R1 first review | 11-27 | all parts integrated | [`R1_lead_integration.md`](planning/reviews/R1_lead_integration.md) |
+| R0 evidence and drafting | 11-25 → 11-27 | evidence base, investigations, spine, parts | [`MOR_CASE.md`](MOR_CASE.md), [`PLAN_SPINE.md`](planning/PLAN_SPINE.md) |
+
+## Unreleased
+
+### Bead polish (B3 close-out, then B4–B6)
+
+The final B3 sweep is folding the last routed decisions into individual beads. The leftovers it finds are collected
+in one queue, [`FINAL_PASS_QUEUE.md`](planning/beads/br_lanes/FINAL_PASS_QUEUE.md), rather than handed to new agents.
+B4 runs graph checks (`br_check`, then `bv --robot-insights/--robot-alerts/--robot-suggest`), B5 runs targeted polish
+rounds and one cross-model round, and B6 writes the ready-for-implementation handoff.
+
+**Known open items:**
+- Five decision requests and one partner-data choice are waiting on owner rulings in
+  [`B3_OWNER_QUEUE.md`](planning/beads/B3_OWNER_QUEUE.md).
+- The MCP tool profiles hold about 207 tools against 190 slots, so §29.9 needs a change.
+- The repro check for the frankensim pin now finds the FF-SIM-00 commit on `origin/main`. The plan still describes
+  it as on no remote branch, so the plan or the check has to be updated.
+
+## 2026-11-29: first public commit
+
+- Added `README.md`, this changelog, a `.gitignore` and the MIT licence with the OpenAI/Anthropic rider, the same
+  licence as the sibling franken repositories.
+- Refreshed the root plan from [`planning/plan_parts/`](planning/plan_parts) so that it carries every B3 plan edit.
+- Replaced machine-specific paths with `$BUILD_SSD` and `~`.
+  - The two plan tools that write backups (`apply_b3_batch.py` and `sync_patches_to_br.py`) now read `BUILD_SSD`
+    from the environment and fall back to `.scratch/` when it is unset.
+  - The Brenner `RESUME.md` hashes were recomputed for the redacted files.
+
+## Bead conversion (B0–B3), 2026-11-29
+
+The plan became a br graph without losing structure: one bead per plan bead row, one epic per work package, and every
+dependency edge kept. [`BR_CONVERSION_PLAN.md`](planning/beads/BR_CONVERSION_PLAN.md) holds the procedure.
+
+**Delivered capability:**
+- **B0 freeze:**
+  - [`plan_final.md`](planning/snapshots/plan_final.md), the plan after R9.
+  - [`beads_final.tsv`](planning/snapshots/beads_final.tsv), the bead table as frozen.
+- **B1–B2 import into br:** 639 issues (618 beads plus 21 work-package epics) and 1,983 blocking edges.
+  - The import was exact on its first trial, br_check reported 0 problems, and there were 0 cycles.
+  - Milestone labels `m0`–`m4` and priorities came from the plan.
+- **B3 lane elaboration:** 27 lanes in 5 waves, scheduled in
+  [`B3_SCHEDULE.tsv`](planning/beads/br_lanes/B3_SCHEDULE.tsv).
+  - Each lane rewrote its beads into self-contained descriptions with nine headings, refusal tests and acceptance
+    criteria.
+  - Every gap became a decision request, never an invented answer.
+- **The decision register,** [`B3_DECISIONS.md`](planning/beads/B3_DECISIONS.md), records 1,414 rulings.
+  - Each ruling lists the plan edit, the bead patches and the beads it changed.
+  - Rulings were applied in checked batches by `planning/tools/apply_b3_batch.py`, with a full `verify_all.py` run
+    after each.
+  - New refusal codes, interface beads, gate rows and lead-created beads, such as BD-297 and BD-847, were recorded
+    in the plan registers and the bead tables.
+**Closed workstreams:** 27 B3 lanes (WP-00 … WP-20), the lead batches (LEAD-xx) and the FINAL batch. Each lane's
+report is `planning/beads/br_lanes/B3_*.md`.
+
+- **Owner-scope questions** (money, legal terms, partner data, owner values) were routed to
+  [`B3_OWNER_QUEUE.md`](planning/beads/B3_OWNER_QUEUE.md) with recommendations, never decided by the lead.
+
+**Fixed along the way:**
+- **Cross-reference gaps:** citations that check_xrefs did not count, such as a bare "refuse 719", were rewritten as
+  `FFOREST-REF-nnn`.
+- **Layer false positives:** these were raised by crate names in prose and are now recorded in
+  `planning/beads/ancestry_allow.tsv`.
+- **Milestone drift:** six beads had milestone labels and priorities that no longer matched; they were corrected
+  in br.
+
+## Review rounds R1–R9, 2026-11-27 to 2026-11-29
+
+Nine rounds turned the drafted parts into a plan a fresh agent could implement from. Each round had its own rules
+file, per-part integration lanes, a validation probe by an agent that had not edited the plan, and a steady-state
+diff against the previous snapshot.
+
+**Delivered capability:**
+- **R1–R2: first reviews.** Integration happened part by part, and the cross-reference report went from 18
+  unresolved references to 0. A verb map (`R2_VERB_MAP.tsv`) gave the CLI one consistent vocabulary.
+  - [`VALIDATION_PROBE_R1.md`](planning/reviews/VALIDATION_PROBE_R1.md)
+  - [`XREF_REPORT_R2_final.md`](planning/reviews/XREF_REPORT_R2_final.md)
+- **R3: the coverage rule.** Sweeps had to cover each whole section. The R2 size cap was withdrawn after the probe
+  found it had cut the justifications: 5 of the 8 sampled ADRs had shrunk their *Why* to 6–8 words.
+  - [`R3_RULES.md`](planning/reviews/R3_RULES.md)
+- **R4: deduplication and drift rulings.** Steady state measured STRUCTURAL, so the rounds continued.
+  - [`DEDUP_R4.md`](planning/reviews/DEDUP_R4.md)
+  - [`STEADY_STATE_R4.md`](planning/reviews/STEADY_STATE_R4.md)
+- **R5: narrow fix lanes.** The R4 probe showed that the remaining defects were classes the checkers could not
+  see, not single lines, so R5 fixed them by class.
+  - [`VALIDATION_PROBE_R5.md`](planning/reviews/VALIDATION_PROBE_R5.md)
+- **R6: the external deep review.** All 101 items of an external review of the 11,812-line plan were integrated,
+  together with the owner's summary. Every item has a recorded disposition.
+  - [`external/`](planning/reviews/external)
+  - [`AGREEMENT_FINAL.md`](planning/reviews/AGREEMENT_FINAL.md)
+- **R7: a deterministic structural sweep.** It ended with 0 checker candidates and 602 beads with 1,900 edges. A
+  trial br import of 623 issues had exact fidelity. The fresh probe passed 9 of 20 beads (R5: 3 of 20).
+  - [`R7_RULES.md`](planning/reviews/R7_RULES.md)
+- **R8: closing the semantic seams the R7 probe found.** Word churn fell to 0.015, which counts as steady.
+  - [`R8_RULES.md`](planning/reviews/R8_RULES.md)
+- **R9: closing the 23 cross-part seams the R8 probe routed.** Rule D0 is the producer-side rule; D1–D14 are the
+  cross-part decisions.
+  - [`R9_RULES.md`](planning/reviews/R9_RULES.md)
+
+**Tooling added for the rounds** (in [`planning/tools/`](planning/tools)):
+- assembly: `assemble_plan.py`;
+- the check suite: `check_xrefs`, `check_types`, `check_edges`, `check_ancestry`, `check_ownership` and
+  `check_idrefs`;
+- churn measurement: `steady_state.py` and `word_churn.py`;
+- `verify_all.py`, which runs all of these and the [`planning/repro/`](planning/repro) scripts.
+
+## Evidence base and design investigation (R0), 2026-11-25 to 2026-11-27
+
+The plan was written only after the evidence was collected.
+
+**Delivered capability:**
+- **Starting research:** the deep-research prompt and its result:
+  - [`deep_research_prompt.md`](deep_research_prompt.md)
+  - [`deep-research-result-chatgpt.md`](deep-research-result-chatgpt.md)
+- **Six model-project studies:**
+  - the franken_mining architecture, and its subsystems mapped to forestry analogues;
+  - frankensim and matdb;
+  - franken_accounting;
+  - asupersync and the franken suite;
+  - free US and Canadian forest data.
+  - All six are in [`planning/research/`](planning/research).
+- **[`MOR_CASE.md`](MOR_CASE.md):** a neutral evidence base. It began at 294 rows and now has 322.
+- **A modes-of-reasoning run** in [`.mor/`](.mor), with 104 claims audited independently: 55 verified, 46 partly
+  supported, 2 hypotheses and 1 rejected.
+  - Claims: [`MOR_CLAIMS.jsonl`](MOR_CLAIMS.jsonl)
+  - Report: [`MODES_OF_REASONING_REPORT_AND_ANALYSIS_OF_PROJECT.md`](MODES_OF_REASONING_REPORT_AND_ANALYSIS_OF_PROJECT.md)
+- **A Brenner-style design investigation** in [`planning/brenner/`](planning/brenner):
+  - seven passes (B1–B7), cross-examinations X1–X7 and the lead's adjudication;
+  - distillations by three model families, with a disagreement register;
+  - the closeout: 44 hypotheses closed and the question of record answered;
+  - a methodology drift check.
+- **The idea wizard:** 30 ideas cut to 5, then extended to 15, in
+  [`IDEA_WIZARD_30_5_15.md`](planning/idea_wizard/IDEA_WIZARD_30_5_15.md).
+- **The plan spine:** [`PLAN_SPINE.md`](planning/PLAN_SPINE.md) fixed the outline, part ownership and ID families.
+  The parts were then drafted in [`planning/plan_parts/`](planning/plan_parts).
+
+## Notes for agents
+
+- **Start points:**
+  - [`README.md`](README.md) for orientation;
+  - `br ready --json` for actionable beads;
+  - [`planning/beads/README.md`](planning/beads/README.md) for the bead conventions and the interface beads.
+- **The plan's source** is `planning/plan_parts/`. The root plan is generated from it, so never edit the root plan
+  by hand.
+- **To see why something is the way it is,** search
+  [`planning/beads/B3_DECISIONS.md`](planning/beads/B3_DECISIONS.md) for the request id (`B3D-…`). Then read that
+  round's rules file in `planning/reviews/`.
+- **[`planning/STATE.md`](planning/STATE.md)** is the time-ordered log. Use it to place an artifact in sequence.

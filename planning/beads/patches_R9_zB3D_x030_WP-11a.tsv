@@ -1,0 +1,15 @@
+id	field	old	new	reason
+BD-354	done_when	§16.5 coupled regret fixture	B3D-WP-11a-09 coupled regret fixture	B3D B3D-WP-11a-09
+BD-358	done_when	shadow prices name their draw/time scope	each shadow entry is the dual of its SharedRow over all draws and its window (B3D-WP-11a-16)	B3D B3D-WP-11a-16
+BD-353	done_when	For every CHECK-01 fixture, compare independent exact disposition and each checked tile upper bound.	Author the CHECK-01 manifest with exact dispositions and compare_tile_bound (singleton λ=0 tiles); BD-360 applies it to every fixture and BD-357 tile bound (B3D-WP-11a-20).	B3D B3D-WP-11a-20
+BD-368	done_when	consumed by §28.8's effect gate.	consumed by §28.8's effect gate. K1 returns ReliefBatch; S1 fforest-runtime::obligations is the one CELL-OBL appender (one BD-062 CAS; 238 re-reads) (B3D-WP-11a-57).	B3D B3D-WP-11a-57
+BD-360	depends+		BD-145	B3D B3D-WP-11a-76
+BD-361	depends+		BD-363	B3D B3D-WP-11a-77
+BD-362	done_when	Performance record with FMT-ORACLE-1 capture	GATE-SCHED-SOLVE-01 run, scope d11-probe-250 (Performance), with FMT-ORACLE-1 capture	B3D B3D-WP-11a-80
+BD-365	done_when	`cargo xtask scope` passes the M2 unlock	xtask check-allowlist, check-layers, check-caps and check-contracts pass the M2 unlock (B3D-WP-11a-82)	B3D B3D-WP-11a-82
+BD-370	done_when	(cargo xtask scope)	(B3D-WP-11a-82 checks)	B3D B3D-WP-11a-82
+BD-210	done_when	xtask scope passes	B3D-WP-11a-82 unlock checks pass	B3D B3D-WP-11a-82
+BD-366	depends+		BD-139	B3D B3D-WP-11a-84
+BD-364	done_when	GATE-SCHED-YIELD-01 records six exact menus	Run and export GATE-SCHED-YIELD-01: six exact menus	B3D B3D-WP-11a-85
+BD-369	done_when	File GATE-SCHED-YIELD-01 with the six exact bracket receipts (BD-364).	Verify BD-364's GATE-SCHED-YIELD-01 record (six exact brackets); WP-11a means this bead's WP-11 ancestors.	B3D B3D-WP-11a-85
+BD-389	done_when	File the GATE-SCHED-YIELD-01 record (BD-364) with its 6/6 exact brackets.	Import BD-364's GATE-SCHED-YIELD-01 record (6/6 exact brackets).	B3D B3D-WP-11a-85

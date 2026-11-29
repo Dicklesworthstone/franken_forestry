@@ -1,0 +1,48 @@
+req_id	part	old	new
+B3D-WP-03-78	P5A.md	| `<format-id> <digest>` | appends a FMT-DATATOMB-1 line, then moves the entry to `withdrawn/<format-id>/<digest>/` with its receipts; a tombstoned input refuses 275 |	| `<format-id> <digest>` or `--source <source-id>`, each with `--cause <cause> --evidence <file>` | appends a FMT-DATATOMB-1 line (`cause` as given, `evidence_sha256` the file's SHA-256), then moves the entry to `withdrawn/<format-id>/<digest>/` with its receipts; `--source` first appends a Source line, then does this for each promoted entry whose closure holds the source, in (format id, digest) order; a tombstoned input refuses 275 |
+B3D-WP-03-83	P5B.md	218. BD-108 ships both resolver leaves at M0	"218. `data exchange promote` runs one more leaf the same way before install, as `fforest-mirror`:
+`fforest-ingest scan <format-id> <digest>`, INV-DATA-2's dictionary scan of the staged entry. A clean entry is
+listed in `staged`; an uncertain match leaves `staged` empty with no refusal, which holds the install; a hit
+returns its 265 or 266 refusal, which carries only counts and redacted row ids.
+BD-108 ships both resolver leaves at M0"
+B3D-WP-03-87	P5B.md	or pins `POP_EVAL`/volume edition in `sources.toml` |	or pins the state FIADB Week-1 `release` (the admitted `vintage_tag`) and the FIADB dialect row's volume `method` |
+B3D-WP-03-88	P5B.md	"terms_sha256 = ""…""              # string: 64 lowercase hex, SHA-256 of the terms bytes the request pins
+```
+"	"terms_sha256 = ""…""              # string: 64 lowercase hex, SHA-256 of the terms bytes the request pins
+```
+
+**Pre-sale packages (KILL-FCST-2, P2 §10.9).** BD-115 captures WA DNR pre-sale packages raw, and BD-104 captures
+BCTS's. BD-104 stages each package as an FMT-SNAP-1 snapshot, runs the FF-ORA `pdftotext -layout` row on it and
+stages one FMT-PRESALE-1 manifest per package beside the snapshot. Matching applies NFKC, case-folding and space
+collapsing to each text line and to each `registries/presale_headers.toml` header of the package's source. A
+package qualifies iff a line holds a `qualifies` header. One that holds only `ambiguous` headers sets `review` and
+does not qualify unless the OPEN-FCST-3 owners' decision entry says it does. A failed or empty extraction does not
+qualify and names a `reason`.
+
+```toml
+# registries/presale_headers.toml (FMT-PRESALE-1 header patterns, BD-104), §30.6 TOML; key (source_id, header)
+[[header]]
+source_id = ""…""                 # string: unversioned registries/sources.toml key of a pre-sale package source
+breakdown = ""species""           # string: species | grade
+kind = ""qualifies""              # string: qualifies | ambiguous
+header = ""…""                    # string: a volume-table header fragment, compared after the normalization above
+```
+
+```json
+// FMT-PRESALE-1 (BD-104): one P-8 JSON object per pre-sale package. breakdowns: sorted unique breakdowns of the
+// matched qualifies headers; patterns_sha256: SHA-256 of the registry bytes; text_sha256: SHA-256 of the
+// pdftotext output, null on failure; reason: null, or why extraction failed
+{""source_id"": ""…"", ""package"": ""…"", ""sale_date"": ""YYYY-MM-DD"", ""snapshot"": ""<snapshot id hex>"",
+ ""text_sha256"": ""<64 hex>"", ""patterns_sha256"": ""<64 hex>"", ""breakdowns"": [""grade"", ""species""],
+ ""qualifying"": true, ""review"": false, ""reason"": null}
+```
+"
+B3D-WP-03-88	P5B.md	FMT-MIRROR-WEEK1-1 | Week-1 requested source pins; capture receipts in FMT-DATASRC-1 | §33.8	"FMT-MIRROR-WEEK1-1 | Week-1 requested source pins; capture receipts in FMT-DATASRC-1 | §33.8
+FMT-PRESALE-1 | Pre-sale package classification manifest and header patterns for the KILL-FCST-2 audit | §33.8"
+B3D-WP-03-88	P5A.md	| mill rank key and sealed haul cells (a `fforest-mirror` file, mode 0400) | sealer (`fforest-gym`, main) → ingest | FMT-MILLKEY-1 | P4 §27.7, P5B §33.8 |	"| mill rank key and sealed haul cells (a `fforest-mirror` file, mode 0400) | sealer (`fforest-gym`, main) → ingest | FMT-MILLKEY-1 | P4 §27.7, P5B §33.8 |
+| pre-sale package classifications (one manifest per package, beside its snapshot) | ingest → main | FMT-PRESALE-1 | P5B §33.8 |"
+B3D-WP-03-88	PH_appendixH_lead.md	| `registries/m0_week1_mirror.toml` (FMT-MIRROR-WEEK1-1) | Week-1 pins and terms | §33.8, BD-115 | GATE-DATA-02 |	"| `registries/m0_week1_mirror.toml` (FMT-MIRROR-WEEK1-1) | Week-1 pins and terms | §33.8, BD-115 | GATE-DATA-02 |
+| `registries/presale_headers.toml` (FMT-PRESALE-1) | pre-sale volume-table header patterns by source | §33.8, BD-104 | KILL-FCST-2 audit (BD-290) |"
+B3D-WP-03F-14	P5B.md	terms, authority, parse */ }	terms, authority, scan, parse */ }
+B3D-WP-03F-14	P5A.md	(522) and pinned ancestry/terms/authority (518/251/253/264), parse actual bytes and atomically install by digest.	"(522) and pinned ancestry/terms/authority (518/251/253/264), run the INV-DATA-2 dictionary scan (`scan`:
+265/266, through the ingest leaf of P5B §33.7), parse actual bytes and atomically install by digest."

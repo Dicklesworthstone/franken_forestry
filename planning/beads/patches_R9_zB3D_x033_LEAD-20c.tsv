@@ -1,0 +1,2 @@
+id	field	old	new	reason
+BD-359	done_when	`no_probabilities_without_joint_law` (OPEN-SCHED-2 default)	`no_probabilities_without_joint_law` (OPEN-SCHED-2 default; strategic ExpectedOverR and Cvar refuse FFOREST-REF-719)	B3D B3D-LEAD-20a

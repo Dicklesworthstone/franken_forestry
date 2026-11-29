@@ -1,0 +1,28 @@
+# AUD03a claim list (lanes and statistics) — run 20261127T233000Z
+# Split taken verbatim from BATCHES.md section 3 (AUD03a, 25 records). AUD03b takes the other 31.
+# Auditor: aud03a-fresh-agent (independent; author of none of these records)
+C014
+C038
+C045
+C046
+C047
+C050
+C051
+C052
+C053
+C054
+C055
+C056
+C057
+C058
+C059
+C060
+C061
+C062
+C063
+C064
+C065
+C066
+C067
+C099
+C100

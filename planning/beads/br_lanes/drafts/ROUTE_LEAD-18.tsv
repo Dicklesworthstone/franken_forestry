@@ -1,0 +1,6 @@
+bead	req_id	change
+BD-294	B3D-LEAD-18a	cite the P2 §10.9 register line beside B3D-WP-08-85 for GATE-CAL-02's threshold; no conflict remains
+BD-270	B3D-LEAD-18b	LEAD DECISION B3D-LEAD-18b: malformed kill export refuses 240 (exit 8); keep tests
+BD-286	B3D-LEAD-18c	LEAD DECISION B3D-LEAD-18c: BD-283 alone mints colour evidence; BD-286 attaches it by digest
+BD-165	B3D-LEAD-18d	fixture-v1 is the bead's frozen scope (LEAD DECISION B3D-LEAD-18d), not a B3 reading
+BD-168	B3D-LEAD-18d	fixture-v1 is the bead's frozen scope (LEAD DECISION B3D-LEAD-18d), not a B3 reading

@@ -1,0 +1,24 @@
+TOY 3 — price models (assumptions in header). Faustmann R* = 28 yr, LEV $334/ac, window 22-36
+  reservation threshold tuned on OU training seeds: harvest when price multiplier >= 1.08
+  OU: mean NPV gain of timing policy vs fixed R* = +1.81% (SE 0.29 pp, z +6.2); share of seeds with positive gain 52%
+  RW: mean NPV gain of timing policy vs fixed R* = -13.99% (SE 0.39 pp, z -35.7); share of seeds with positive gain 27%
+  (deduction: with E[m_{t+1}|m_t]=m_t and value m*V(a), the harvest/wait comparison is V(a+1)/V(a) vs 1+r, independent of m, so no price-contingent rule can beat the price-independent optimum in expectation)
+  owner share of basket supply 0.0: timing-policy NPV gain vs fixed = -0.17% (SE 0.42 pp)
+  owner share of basket supply 0.1: timing-policy NPV gain vs fixed = -61.69% (SE 0.65 pp)
+  owner share of basket supply 0.3: timing-policy NPV gain vs fixed = -71.30% (SE 0.61 pp)
+  max single-year owner harvest / normal harvest under the timing policy: median 17.7, min 7.3, max 31.9  (fixed policy: 1.0). Linear inverse demand with a 0.2 floor is an ASSUMPTION; only the sign of the market-impact effect is claimed, not its size.
+  sensitivity (single stand; threshold re-tuned on OU for each setting; 2000 test seeds):
+    sd 0.10, half-life 1.5: theta 1.06  OU gain  -1.51% (z  -6.3)  RW gain -15.63% (z -41.7)
+    sd 0.10, half-life 3.0: theta 1.04  OU gain  -5.23% (z -23.1)  RW gain -15.52% (z -50.2)
+    sd 0.10, half-life 6.0: theta 1.00  OU gain  -8.32% (z -43.0)  RW gain -14.87% (z -59.1)
+    sd 0.20, half-life 1.5: theta 1.16  OU gain  +7.75% (z +15.6)  RW gain -15.61% (z -23.0)
+    sd 0.20, half-life 3.0: theta 1.08  OU gain  +1.26% (z  +3.1)  RW gain -15.32% (z -28.0)
+    sd 0.20, half-life 6.0: theta 1.08  OU gain  -5.11% (z -14.2)  RW gain -15.65% (z -36.8)
+    sd 0.30, half-life 1.5: theta 1.24  OU gain +19.64% (z +24.5)  RW gain -14.39% (z -14.1)
+    sd 0.30, half-life 3.0: theta 1.18  OU gain  +8.91% (z +13.2)  RW gain -15.36% (z -19.3)
+    sd 0.30, half-life 6.0: theta 1.14  OU gain  -0.76% (z  -1.4)  RW gain -15.85% (z -26.3)
+  owner-level, sd 0.30 / half-life 1.5 (theta 1.24):
+    owner share 0.00: timing-policy NPV gain vs fixed = +18.75% (SE 0.92 pp)
+    owner share 0.02: timing-policy NPV gain vs fixed = -5.38% (SE 0.61 pp)
+    owner share 0.10: timing-policy NPV gain vs fixed = -64.04% (SE 0.78 pp)
+    owner share 0.30: timing-policy NPV gain vs fixed = -74.29% (SE 0.74 pp)

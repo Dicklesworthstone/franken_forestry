@@ -1,0 +1,21 @@
+TOY 2A — FVS-SN loblolly equation channels (coefficients from SN-ovw; ratios only)
+  PLANT switch on/off: DDS x1.278
+  SI 70->90: DDS x1.106
+  SI 90->125: DDS x1.192
+  SI 125->150: DDS x1.134   (150 > LP SImax 125; clipping UNVERIFIED)
+  stand BA 120->60 ft2/ac: per-tree DDS x1.227 (bounded: exp of linear BA term)
+  stand BA 120->20 ft2/ac: per-tree DDS x1.406 (bounded: exp of linear BA term)
+  stand BA 120->0 ft2/ac: per-tree DDS x1.505 (bounded: exp of linear BA term)
+  DBH term: DDS peaks at DBH 26.0 in; diameter increment (~DDS/DBH) peaks at 9.7 in (self-limiting; the separate large-tree bounding function is OFF for LP, DBHLOW=998)
+  background mortality LP at DBH  6 in: 0.385%/yr (applies below 55% of SDImax; DBH is the only covariate)
+  background mortality LP at DBH 12 in: 0.398%/yr (applies below 55% of SDImax; DBH is the only covariate)
+  background mortality LP at DBH 24 in: 0.424%/yr (applies below 55% of SDImax; DBH is the only covariate)
+  background mortality LP at DBH 36 in: 0.452%/yr (applies below 55% of SDImax; DBH is the only covariate)
+
+TOY 2B — optimizer on the gym's own growth model vs a truth family (all inputs ASSUMPTIONS)
+  in-sample RMSE on the 400..900 calibration plots (all three forms fit the data): gym log-linear 5.25, saturating 5.44, stagnation 5.36
+  optimizer choice: unrestricted 1530 trees/ac; with validity-domain refusal 900; baseline 600
+  gym model (truth = planning model)  : NPV gain vs baseline  unrestricted    +49.8 $/ac   in-domain    +31.9 $/ac
+  truth: saturating                   : NPV gain vs baseline  unrestricted     -7.9 $/ac   in-domain    +26.3 $/ac
+  truth: stagnation                   : NPV gain vs baseline  unrestricted    -60.7 $/ac   in-domain    +12.3 $/ac
+  'unrestricted beats in-domain' by truth form: {'gym': True, 'sat': False, 'stag': False} -> ranking flips across the family => model-conditional

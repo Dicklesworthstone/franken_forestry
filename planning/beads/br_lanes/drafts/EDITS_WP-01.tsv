@@ -1,0 +1,110 @@
+req_id	part	old	new
+B3D-WP-01a-57	P2.md	"pub struct ClaimAssessment { claim: ClaimId, as_of: ForestTime, anchor: Anchor, policy: PolicyDigest,
+    color: Color, state: KnowledgeState, calibration: Vec<CalibrationFlag>, authority: Authority }"	"pub struct ClaimAssessment { // FMT-ASSESS-1: P-8 JSON v1, BLAKE3 context `FMT-ASSESS-1`
+    claim: ClaimId, as_of: ForestTime, anchor: Anchor, policy: PolicyDigest,
+    color: Color, state: KnowledgeState, calibration: Vec<CalibrationFlag>, authority: Authority }"
+B3D-WP-01b-01	P2.md	"`CatchAll.h0` respects the family's
+registered floor (DESIGN default 0.05)."	"`CatchAll.h0` respects the family's
+registered floor h_min: a `[[uu_floor]]` row in `registries/refclass.toml` (FMT-REFCLASS-1) keyed by the
+`MeasurandFamily` tag, h_min a ratio in [1/20, 1); a family without a row uses 1/20 (DESIGN default 0.05)."
+B3D-WP-01a-55	P2.md	"`Assumed` (stipulated carry) > `Assertion` (agent/LLM extraction, seller summary); distinct braced classes meet at
+`ModelledUncalibrated`."	"`Assumed` (stipulated carry) > `Assertion` (agent/LLM extraction, seller summary); distinct braced classes meet at
+`ModelledUncalibrated`. `Claim::new` (BD-044) sets the class: the meet of its Value and Selection inputs' classes and
+a `TransformCap` that BD-050's `derive` mints from the registered transform, or that a leaf's §33 source adapter or
+ledger record mints (above `Assertion` only in fforest-ingest and fforest-ledger, per `xtask check-caps`)."
+B3D-WP-01a-49	P2.md	on it and a frozen decision stores its digest. A `Category` is never mapped to a probability or a number.	"on it and a frozen decision stores its digest. Its calibration, colour and authority inputs are K0
+  `CalibrationEvidence` and `VerifiedHumanAct` values minted only in fforest-ledger and fforest-verify (`xtask
+  check-caps`). A `Category` is never mapped to a probability or a number."
+B3D-WP-01b-07	P2.md	- **INV-CLAIM-5.** Ensembles join only on a shared `RealizationSpaceId` and index r (mining §9.5; P3A INV-GROW-3).	"- **INV-CLAIM-5.** Ensembles join only on a shared `RealizationSpaceId` and index r (mining §9.5; P3A INV-GROW-3).
+  A join across spaces or on misaligned r refuses FFOREST-REF-244 EnsembleSpaceMismatch (exit 3)."
+B3D-WP-01a-04	P2.md	| `authz` / BD-030 | P4 `WorldKind`, `SubjectScope` (§28.6), `Label` (§28.11), `Untrusted`; §33.4 licence DTOs |	| `authz` / BD-030 | P4 `WorldKind`, `SubjectScope` (§28.6), `Label` (§28.11); `Untrusted` and the §33.4 licence DTOs live in `data_contract` (§33.4) and are re-exported here |
+B3D-WP-01a-24	P2.md	bases:BasisTag strings);	"bases:BasisTag strings, a unit variant by its name and `Merch`/`Rule` as `""Merch:<id>""`/`""Rule:<id>""`);"
+B3D-WP-01a-28	P2.md	source:locator string, sha256:hex string);	"source:locator string, optional sha256:hex string of the mirrored rule table, without which the row is label-only:
+imports may cite it, and a renderer or recovery mapping refuses 109);"
+B3D-WP-01a-41	P2.md	"    pub form: CardForm, pub dispersion: Option<DistSpec>, pub evidence: EvidenceClass, pub validity: ValidityBox,
+    pub source: DocRef }"	"    pub form: CardForm, pub dispersion: Option<DistSpec>, pub evidence: EvidenceClass, pub validity: ValidityBox,
+    pub source: DocRef }   // FMT-CONVCARD-1: §10.6 P-8 JSON v1; CardRef = BLAKE3 derive_key(""FMT-CONVCARD-1"")"
+B3D-WP-01a-08	P2.md	pub enum DayCount { Act365Fixed, Act360, Act366, ActAct, Thirty360 }      // Act365Fixed default	"pub enum DayCount { Act365Fixed, Act360, Act366, ActAct, Thirty360 }      // Act365Fixed default; ActAct = Act/Act
+    // ISDA (civil-year pieces over 365 or 366); Thirty360 = 30/360 Bond Basis (D1 31→30; D2 31→30 iff D1 ≥ 30) [U]"
+B3D-WP-01a-35	P2.md	pub struct FxClaim { pub pair: (FaUnitRef, FaUnitRef), pub rate: ExactQty, pub date: ForestTime, pub source: DocRef }	"pub struct FxRateTypeId(pub String);   // FX rate type key, registered with its series by the OPEN-MONEY-1 owner
+pub struct FxClaim { pub pair: (FaUnitRef, FaUnitRef) /* (from, to) */, pub rate: ExactQty /* `to` per `from` */,
+    pub rate_type: FxRateTypeId, pub date: ForestTime, pub source: DocRef }"
+B3D-WP-01a-12	P2.md	// IANA rules pinned as data	"// IANA rules pinned as data: TZif v2+ (RFC 8536)
+    // bytes per zone, compiled by that release's `zic` (FF-ORA, §35.2 capture) and passed to S0 as bytes"
+B3D-WP-01a-60	P2.md	"pub struct DayOfYear { pub month: u8, pub day: u8 }                       // 1..=12, 1..=31
+pub enum PeriodRule { Monthly, Bimonthly, Quarterly, Annual, Custom(Vec<(DayOfYear, DayOfYear)>) }"	"pub struct DayOfYear { pub month: u8, pub day: u8 }                       // a day in every year: 02-29 refused
+pub enum PeriodRule { Monthly, Bimonthly, Quarterly, Annual, Custom(Vec<(DayOfYear, DayOfYear)>) } // civil-year phases:
+    // Bimonthly Jan–Feb … Nov–Dec, Quarterly Jan–Mar … Oct–Dec, Annual Jan–Dec; Custom: half-open [start, end), each
+    // end the next start (cyclic), tiling the year"
+B3D-WP-01a-07	P2.md	"138,506,112,000,000,000 (u64::MAX / 133), so Act/360, Act/365, Act/366, Act/Act and whole-day 30/360 sum without
+  widening (i64 span num < 8.2×10²²)."	"138,506,112,000,000,000 (⌊u64::MAX / L⌋ = 133), so Act/360, Act/365, Act/366, Act/Act and whole-day 30/360 sum without
+  widening (i64 span num ≤ (2⁶⁴ − 1) × 4,453 = 82,143,351,360,228,633,341,595 < 8.22×10²², 4,453 = L/(360 ×
+  86,400,000,000); DERIVATION)."
+B3D-WP-01a-19	P2.md	`as_published(source, vintage)`.	"`as_published(source, vintage, anchor)`.
+  A record is at/below an anchor iff the anchor has a row for its cell with seq ≥ the record's seq (no row: excluded)."
+B3D-WP-01a-44	P2.md	atoms or refuses 102. Area fractions never	"atoms or refuses 102. K0 reads atoms and amendment maps only through fforest-claim's `SupportAtoms` and
+  `AmendmentProof` traits, which P3A §13.4 `LandbaseView` implements (BD-132). Area fractions never"
+B3D-WP-01a-OBS1	P2.md	"`Bimonthly` 61,
+    `Quarterly` 92, `Annual` 366 d; KATs: TTPT 61 + 72 = 133 d"	"`Bimonthly` 62,
+    `Quarterly` 92, `Annual` 366 d, each the longest period; KATs: TTPT 62 + 72 = 134 d"
+B3D-WP-01b-07	P2.md	(live: 101–111, 113–122, 210–243,	(live: 101–111, 113–122, 210–244,
+B3D-WP-01b-12	P2.md	pub non_decision_reasons: Vec<NonDecisionReason>, pub weakest_class: EvidenceClass, pub weakest_color: Color,	pub non_decision_reasons: Vec<NonDecisionReason>, pub weakest_class: EvidenceClass, pub weakest_color: Option<Color>,
+B3D-WP-01a-13	P2.md	214/217/223/238/241 (6)	214/217/223/227/238/241 (6; retired 227 keeps 258's exit and is never emitted)
+B3D-WP-01a-61	P2.md	errors; `fix_cmd` is an edit-distance-1 registry match or id-discovery command, never mutating (P4 §29.7).	"errors; `fix_cmd` is an edit-distance-1 registry match or id-discovery command, never mutating (P4 §29.7).
+`Arg` is `pub struct Arg(pub String)`, one argv token checked against the verb's `[[verb.arg]]`. A `fix_cmd` template
+writes `<x>` for an id the runtime holds and `{x}` for a `requires_input` value. `where_` is a dotted input path
+(`domain.<axis>`), `why` a `registries/<file>.toml#<key>` row (default `refusals.toml#FFOREST-REF-nnn`) and `docs`
+`robot-docs#<anchor>` (P4 §29.6)."
+B3D-WP-01a-05	P2.md	pub explain: Option<VerbId> }   // prefix and explain: both or neither	pub explain: Option<VerbId> }   // explain requires prefix; a prefix may have no explain
+B3D-WP-01a-16	P2.md	"over the canonical
+ADR-DET-02 identity tuple, and `kernel`"	"over the canonical
+ADR-DET-02 identity tuple (32-byte `RealizationSpaceId`, u32le r, then family, member and entity each as u16le length
+plus UTF-8, then a u8 link tag (0 none, 1 `EventId`, 2 `OccurrenceId`) and the 32-byte link digest when present; `seed`
+is bytes 0..8 and `tile` bytes 8..12), and `kernel`"
+B3D-WP-01a-10	P2.md	Reject duplicates, noncanonical input order, short or trailing bytes.	Reject duplicates, noncanonical input order, reserved cell 0 (ADR-LEDGER-01), short or trailing bytes with 218 (exit 8).
+B3D-WP-01a-05	P2.md	"CLI PREFIX-body:
+  C, FC, W, TEN, LB, CUT, COL, CERT, CARD, POL, PLAN, EFF, OCC, M, REC, REQ, OBL, SLOT, JOB, CTR, RSV and TKT."	"CLI PREFIX-body,
+  listed as prefix, type and any explain verb: C ClaimId (`claim why`), FC ForecastId, W WorldId, TEN TenantId,
+  LB LandbaseId, CUT EvidenceCutId, COL ColumnRef (`forest regime explain`), CERT CertRef (`schedule explain`),
+  CARD DecisionCardRef (`decision inspect`), POL PolicyDigest, PLAN PlanDigest (`plan show`), EFF EffectDigest and
+  OCC OccurrenceId (`effect show`), M MandateId, REC ReceiptRef (`gym receipt show`), REQ RequirementId, OBL
+  ObligationId, JOB JobId (`job status`), CTR ContractorId, RSV ReservationId, TKT ScaleTicketRef and CAMP CampaignId
+  (`gym campaign status`). Explain requires a prefix. On a prefixed id with no explain verb, `fforest explain` returns
+  the decoded id (type_name, storage, canonical body) with exit 0 (P4 §29.8). `CardId`, the registry key of
+  ConversionCard, MillProcessCard and CostCurveCard, has no prefix."
+B3D-WP-01a-05	P2.md	| `String` | `type BaselineId`, `type BasketId`, `type BlockId`, `type BoundaryId`, `type ClusterId` |	| `String` | `type BaselineId`, `type BasketId`, `type BlockId`, `type BoundaryId`, `type CardId`, `type ClusterId` |
+B3D-WP-01a-18	P2.md	"`PrincipalId` hashes Principal; `RegimeId` hashes
+the frozen spec without its id."	"`PrincipalId` hashes the P-8 Principal and `RegimeId`
+the frozen spec without its id, under derive-key contexts `PrincipalId` and `RegimeId`."
+B3D-WP-01b-07	P2.md	FFOREST-REF-243 | HistoricalReplayUnavailable: archived reader or authorized payload is lost (exit 3) | §12.5	"FFOREST-REF-243 | HistoricalReplayUnavailable: archived reader or authorized payload is lost (exit 3) | §12.5
+FFOREST-REF-244 | EnsembleSpaceMismatch: ensemble inputs on different RealizationSpaceIds or misaligned r (exit 3) | §7.5"
+B3D-WP-01a-57	P2.md	FMT-CLAIM-2 | Canonical claim body with typed interval target, bounds, scope and level | §7.4	"FMT-CLAIM-2 | Canonical claim body with typed interval target, bounds, scope and level | §7.4
+FMT-ASSESS-1 | ClaimAssessment P-8 JSON v1 and its digest domain | §7.4"
+B3D-WP-01a-41	P2.md	FMT-UNITS-1 | Dimensional units, exact SI factors and definitional constants | §8.4	"FMT-UNITS-1 | Dimensional units, exact SI factors and definitional constants | §8.4
+FMT-CONVCARD-1 | Conversion card P-8 JSON v1 and its CardRef digest domain | §8.4"
+B3D-WP-01a-31	P2.md	FMT-DISCOUNT-1 | Discount inputs, arithmetic budget, proof enclosure and rounded ledger mantissa | §8.4	"FMT-DISCOUNT-1 | Discount inputs, arithmetic budget, proof enclosure and rounded ledger mantissa | §8.4
+FMT-MONEYBASIS-1 | MoneyBasis as §10.6 P-8 JSON; MoneyBasisId is BLAKE3 derive_key `FMT-MONEYBASIS-1` over it | §8.4"
+B3D-WP-01b-21	P3B.md	`ValueBridge.capture_costs.implementation`	`ValueBridge.costs_and_risk.implementation`
+B3D-WP-01a-53	P3C.md	"pub struct OccupancyTransition { pub colonization: Interval<Ratio>, pub extinction: Interval<Ratio> } // FS-07
+pub struct ClearancePolicy { pub q_min: Ratio, pub min_coverage: Ratio, pub decay: DecayLaw } // clearance only"	"// OccupancyTransition and ClearancePolicy are K0 fforest-claim::absence (BD-047, M0), imported here
+pub struct OccupancyTransition { pub colonization: Interval<Ratio>, pub extinction: Interval<Ratio> } // FS-07
+pub struct ClearancePolicy { pub q_min: Ratio, pub min_coverage: Ratio, pub decay: DecayLaw } // clearance only"
+B3D-WP-01a-51	P3C.md	"pub struct DrawKey(pub Digest32); // keyed draw seed; harness only
+pub struct BranchSpec { world: WorldId, at: ForestTime, intervention: InterventionId, draw: DrawKey }"	"pub struct DrawKey(pub Digest32); // keyed draw seed; harness only; S0 fforest-core::ids (BD-030, M0)
+pub struct BranchSpec { world: WorldId, at: ForestTime, intervention: InterventionId, draw: DrawKey } // S0 ids
+// BranchRef = BLAKE3 derive_key(""BranchRef"") over the BranchSpec's §10.6 P-8 bytes (BD-046)"
+B3D-WP-01a-61	P4.md	| 308 | World mismatch or implicit `Real` | 7 |	| 308 | WorldMismatch: world mismatch or implicit `Real` | 7 |
+B3D-WP-01a-61	P4.md	"""where"":{""effect"":""EFF-…""}"	"""where"":""effect"""
+B3D-WP-01a-05	P4.md	  `plan show`, `gym receipt show`, `gym campaign status`; mismatch → 110 naming both). `fforest claim why <claim>`	"  `plan show`, `gym receipt show`, `gym campaign status`; mismatch → 110 naming both; a prefixed id with no explain
+  verb returns its decoded id, exit 0). `fforest claim why <claim>`"
+B3D-WP-01a-61	P4.md	FFOREST-REF-308 | World mismatch or implicit Real (7) | 28.14	FFOREST-REF-308 | WorldMismatch: world mismatch or implicit Real (7) | 28.14
+B3D-WP-01a-12	P5A.md	`curl`, `bsdtar`, `pdftotext` | Oracle	`curl`, `bsdtar`, `pdftotext`, `zic` and `zdump` (tzcode of the pinned tzdata release) | Oracle
+B3D-WP-01a-17	P5A.md	    fn run(&self, ctl: &KernelCtl<'_>, inp: &Self::Input) -> Result<Self::Out, Refusal>; } // P2 §11.4	"    fn run(&self, ctl: &KernelCtl<'_>, inp: &Self::Input) -> Result<Self::Out, KernelStop>; }
+pub enum KernelStop { Refused(Refusal) /* P2 §11.4 */, Cancelled { at_step: u64 }, BudgetExhausted { at_step: u64 } }
+// From<Refusal> for KernelStop; fforest-runtime maps Cancelled/BudgetExhausted to RuntimeRefusal (exit 4)"
+B3D-WP-01a-26	PD_appendixD_lead.md	"- **k_BA.** The exact constant (the area in ft² of a 1-inch circle, π/(4·144)) is a definitional constant in
+  `registries/units.toml`; 0.005454 is its print form."	"- **k_BA.** The area in ft² of a 1-inch circle, π/(4·144), is irrational, so it is not a `registries/units.toml`
+  row: the exact in² → ft² ratio 1/144 is a definitional `[[constant]]`, and π/4 is the circle-area factor of the
+  basal-area formula, applied in f64 by the stand-metrics code; 0.005454 is its print form."
+B3D-WP-01a-20	PH_appendixH_lead.md	| `registries/units.toml` (FMT-UNITS-1) | units and exact constants (BD-032) | §8.4 | `fforest-core::units` |	"| `registries/units.toml` (FMT-UNITS-1) | units and exact constants (BD-032) | §8.4 | `fforest-core::units` |
+| `registries/dimensionless_params.toml` | reviewed INV-UNIT-1 exemptions: one `[[param]]` row (path, fn, param, reason) per dimensionless bare `f64`/`f32` parameter of an S0/K public fn (BD-032) | §8.6 | `xtask check-claims` |"

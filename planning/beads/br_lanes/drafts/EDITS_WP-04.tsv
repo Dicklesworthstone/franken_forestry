@@ -1,0 +1,131 @@
+req_id	part	old	new
+B3D-WP-04-03	P3A.md	pub struct EcoUnitCode(pub String); // checked FVS-SN eco-unit key (OPEN-LB-6)	"pub struct EcoUnitCode(pub String); // ECOMAP07 MAP_UNIT_SYMBOL (§33.4), e.g. ""232Fb""
+pub struct FvsSnEcoUnit(pub String); // checked FVS-SN eco-unit key: OPEN-LB-6 crosswalk of an EcoUnitCode"
+B3D-WP-04-03	P3A.md	"     (`S_USA.EcomapSubsections`; T1, MVC-0; P5B App. E.2, §33.8) through a checked crosswalk to FVS-SN's code
+     (`sn/dgf.f:1039-1112`; OPEN-LB-6), `unknown` where no subsection is admitted or the crosswalk has no row."	"     (`S_USA.EcomapSubsections`; T1, MVC-0; P5B App. E.2, §33.8), `unknown` where no subsection is admitted. FVS-SN's
+     code (`FvsSnEcoUnit`; `sn/dgf.f:1039-1112`; OPEN-LB-6) comes from the checked crosswalk
+     `registries/ecounit_crosswalk.toml` when M-FVS-SN reads it, `unknown` where that has no admitted row."
+B3D-WP-04-04	P3A.md	"pub struct RouteClaim { pub from: UnitId, pub to: MarketNodeId, pub distance: Qty,
+    pub distance_basis: DistanceBasis, pub class_mix: Vec<(RoadClass, Qty)>, pub season: SeasonMask,"	"pub struct RouteClaim { pub from: UnitId, pub to: MarketNodeId, pub distance: ExactQty, // m, scale 3: integer mm
+    pub distance_basis: DistanceBasis, pub class_mix: Vec<(RoadClass, ExactQty)>, pub season: SeasonMask,"
+B3D-WP-04-04	P3A.md	pub struct ExternalOpening { pub id: ExternalOpeningId, pub area: Qty,	pub struct ExternalOpening { pub id: ExternalOpeningId, pub area: ExactQty, // m², scale 4: integer cm²
+B3D-WP-04-06	P3A.md	"- **`fforest landbase compile`** (M0, oracle, M1, fforest-geo).
+  `--sources <manifest.toml> --producer fforest-geo|oracle --terrain-subgrid smz,cable` plus §29 async job flags → new
+  `LandbaseId` and stage receipts; runs the ingest closure as a subprocess.
+- **`fforest landbase verify`** (M0). `<id>` → digest, manifest and INV-LB-1 per tile.
+- **`fforest landbase inspect`** (M0)."	"- **`fforest landbase compile`** (M1, both producers). `--sources <FMT-LBSRC-1 file> --producer fforest-geo|oracle
+  --terrain-subgrid smz,cable` plus §29 async job flags → new `LandbaseId` and stage receipts; runs the
+  `fforest-ingest landbase compile` leaf as a subprocess. At M0 the oracle lane runs that leaf directly.
+- **`fforest landbase verify`** (M1). `<id>` → digest, manifest and INV-LB-1 per tile.
+- **`fforest landbase inspect`** (M1)."
+B3D-WP-04-10	P3A.md	"    `{VerifiedClearcut, VerifiedSalvage, NaturalDisturbance}`.
+- **Sustained yield (§25.3).**"	"    `{VerifiedClearcut, VerifiedSalvage, NaturalDisturbance}`.
+- **MVC-0 wedge synthetic edition (OPEN-SCHED-4, OPEN-LB-7).** `Analog-SabinePine-01` (`EPSG:5070`) compiles and
+  runs under `wedge-txla-assumed-v1`, `Assumed`, Sim only, zero statutory compliance claim: `corner_contact = true`,
+  `gap_mm = 91_440`, counted `OpeningKind`s = `{VerifiedClearcut, VerifiedSalvage}`, `MaxOpening.limit = 120 ac`,
+  `window_y = 4` y, fragmented-unit bound 50 (INV-LB-3), carried as an FMT-LBSRC-1 `[[edition]]` row.
+- **Sustained yield (§25.3).**"
+B3D-WP-04-10	P3A.md	  editions labelled Assumed (both pinned in §16.4).	  editions labelled Assumed (the FS-2 pair and the MVC-0 wedge edition, all pinned in §16.4).
+B3D-WP-04-13	P3A.md	pub trait LandbaseView { /* keyed lookups return Known<T>; absence of coverage is Unknown, not zero */ }	"pub trait LandbaseView { // K0 kernel read API, frozen at BD-149; absent evidence reads Unknown, never zero
+    fn landbase_id(&self) -> LandbaseId; fn manifest(&self) -> &LandbaseManifest;
+    fn knownness(&self, u: UnitRef) -> Knownness; fn coverage(&self, u: UnitRef) -> Known<Vec<Coverage>>;
+    fn atoms(&self, c: CellId) -> Known<Vec<CoverageAtom>>; fn area_gis(&self, u: UnitRef) -> Known<AreaGis>;
+    fn footprint_atoms(&self, f: &FootprintRef) -> Known<Vec<(CellId, u16, u32)>>;
+    fn resolve_support(&self, s: &SpatialSupport) -> Result<Vec<(CellId, u16, u32)>, Refusal>; // 120 or 102
+    fn cell_terrain(&self, c: CellId) -> Known<CellTerrain>; fn unit_terrain(&self, u: UnitRef) -> Known<UnitTerrain>;
+    fn terrain_class(&self, u: UnitRef, w: &WorldKind, t: Option<&TerrainThresholds>) -> Known<TerrainRead>;
+    fn stand_site(&self, s: StandId) -> Known<StandSite>; fn harvest_unit(&self, id: UnitId) -> Known<HarvestUnit>;
+    fn fvs_sn_eco_unit(&self, s: StandId, x: &EcoCrosswalk, w: &WorldKind) -> Known<(FvsSnEcoUnit, EvidenceClass)>;
+    fn adjacency(&self, u: UnitRef) -> Known<Vec<Adjacency>>; // Is(vec![]) = known empty
+    fn face_incidence(&self, f: FaceId) -> Known<Vec<FaceIncidence>>;
+    fn openings(&self, u: UnitRef) -> Known<Vec<OpeningRecord>>;
+    fn external_openings(&self) -> Known<Vec<ExternalOpening>>;
+    fn market_attach(&self, n: MarketNodeId) -> Known<MarketAttach>;
+    fn route(&self, from: UnitId, to: MarketNodeId, month: u8) -> Known<RouteRead>; } // RouteRead { Claim, Gap }"
+B3D-WP-04-14	P3A.md	FMT-LB-1 | Landbase table byte layout with BLAKE3 root | 13.4	"FMT-LB-1 | Landbase table byte layout with BLAKE3 root | 13.4
+FMT-LBAMEND-1 | Ordered AmendOp list (§30.6 TOML) whose P-8 JSON body is hashed | 13.7"
+B3D-WP-04-14	P3A.md	- **`fforest landbase amend`** (M1). `<id> --ops <ops.toml>` → new `LandbaseId`; supersession record.	- **`fforest landbase amend`** (M1). `<id> --ops <FMT-LBAMEND-1 file>` → new `LandbaseId`; supersession record.
+B3D-WP-04-15	P3A.md	FMT-LB-1 | Landbase table byte layout with BLAKE3 root | 13.4	"FMT-LB-1 | Landbase table byte layout with BLAKE3 root | 13.4
+FMT-LBSRC-1 | Landbase compile sources manifest (§30.6 TOML): grid, tolerances, sources, editions, market nodes | 13.7"
+B3D-WP-04-16	P2.md	pub enum Data { Claims(Vec<Claim>), Cards(Vec<ClaimCard>), Empty } // INV-ENV-2: no bare numbers	"pub enum Data { Claims(Vec<Claim>), Cards(Vec<ClaimCard>), Landbase(LandbaseSummary), Empty } // INV-ENV-2: no bare
+    // numbers; LandbaseSummary (§13.7) holds ids, producer, class, vintages, unit tallies and typed rows only"
+B3D-WP-04-21	P3A.md	pub struct ExternalOpening { pub id: ExternalOpeningId, pub area: ExactQty,	pub struct ExternalOpening { pub id: ExternalOpeningId, pub footprint: FootprintRef, pub area: ExactQty,
+B3D-WP-04-25	P3A.md	pub struct HarvestUnit { pub id: UnitId, pub stands: Vec<StandId>, pub area: ClaimRef /* area_gis */ }	pub struct HarvestUnit { pub id: UnitId, pub stands: Vec<StandId>, pub area: AreaGis } // area_gis fact, not a Claim
+B3D-WP-04-33	PH_appendixH_lead.md	| `registries/dialects.toml` (FMT-DIALECT-1) | source and field dialects: column → `Qty` unit, basis, support, vintage | §33, §24 | `fforest-ingest` |	"| `registries/dialects.toml` (FMT-DIALECT-1) | source and field dialects: column → `Qty` unit, basis, support, vintage | §33, §24 | `fforest-ingest` |
+| `registries/ecounit_crosswalk.toml` | OPEN-LB-6 rows: ECOMAP07 `MAP_UNIT_SYMBOL` → FVS-SN eco unit (`sn/dgf.f:1039-1112` at `5315d09e`), `admitted` (BD-126) | §13.4 | `fforest-landbase` EcoCrosswalk; committed-registry test |"
+B3D-WP-04-45	P5B.md	Compiles pinned sources into `ValidationCorpusManifest` (FMT-CORPUS-1), `AnalogMillUniverse` (FMT-MILLU-1), and Landbase build under `staging/<format-id>/<blake3>/`;	Compiles pinned sources into `ValidationCorpusManifest` (FMT-CORPUS-1) and `AnalogMillUniverse` (FMT-MILLU-1) under `staging/<format-id>/<blake3>/`, listing promoted Landbase roots (compiled by `fforest-ingest landbase compile`, §13.7);
+B3D-WP-04-62	P3A.md	"  operation and direction, registry digest and accuracy. Admit all other realization/epoch changes only with a
+  registered operation. A rule requiring better positional evidence blocks affected topology (136). Horizontal"	"  operation and direction, registry digest (`registries/crs.toml`, FMT-CRS-1) and accuracy. Admit all other
+  realization/epoch changes only with a registered operation. A rule requiring better positional evidence blocks
+  affected topology (136). Horizontal"
+B3D-WP-04-62	P3A.md	ADR-LB-06 | Own minimal GeoTIFF/COG reader by default | 13.3	"ADR-LB-06 | Own minimal GeoTIFF/COG reader by default | 13.3
+FMT-CRS-1 | CRS and coordinate-operation registry (`registries/crs.toml`) copied from a pinned EPSG dataset | 13.4"
+B3D-WP-04-62	PH_appendixH_lead.md	| `registries/sources.toml` (FMT-DATASRC-1) | data sources with vintage, licence tier, paywall and per-product `EvidenceMethod` | §33.7, App. E | `fforest-ingest`; `fforest data catalog` |	"| `registries/sources.toml` (FMT-DATASRC-1) | data sources with vintage, licence tier, paywall and per-product `EvidenceMethod` | §33.7, App. E | `fforest-ingest`; `fforest data catalog` |
+| `registries/crs.toml` (FMT-CRS-1) | CRS and coordinate-operation rows copied from a pinned EPSG dataset version (BD-136) | §13.4 | `fforest-geo` (ingest only); 132, 157 |"
+B3D-WP-04-64	P3A.md	  4. Project to the manifest CRS through a registered transform. The transform is itself a Claim (E030 pattern).	"  4. Project to the manifest CRS through a registered transform. Its operation receipt (FMT-LB-1 `transforms` table)
+     is the `TransformCap.transform` of every Claim derived through it (§7.4); published accuracy stays metadata."
+B3D-WP-04-65	P3A.md	"  (`NAVD88`, `CGVD2013` with explicit elevation units and epoch) is permitted; an unregistered vertical datum, unit
+  mismatch or unregistered vertical transformation → FFOREST-REF-157 (FS-03)."	"  (`NAVD88`, `CGVD2013` with explicit elevation units and the epoch its `registries/crs.toml` row declares, none for
+  NAVD88) is permitted; an unregistered vertical datum, a unit or epoch mismatch or an unregistered vertical
+  transformation → FFOREST-REF-157 (FS-03)."
+B3D-WP-04-65	P3A.md	"- **FFOREST-REF-157** VerticalReferenceMismatch (exit 3). Unregistered vertical datum, missing elevation units or
+  unregistered vertical transformation (FS-03; distinct from horizontal 132) → supply an admitted `VerticalRef`
+  (`NAVD88`/`CGVD2013` with units and epoch) or compile an explicit registered vertical operation."	"- **FFOREST-REF-157** VerticalReferenceMismatch (exit 3). Unregistered vertical datum, missing or mismatched units or
+  epoch, or unregistered vertical transformation (FS-03; distinct from horizontal 132) → supply an admitted
+  `VerticalRef` (`NAVD88`/`CGVD2013` with units, and the epoch its `registries/crs.toml` row declares) or compile an
+  explicit registered vertical operation."
+B3D-WP-04-67	P3A.md	### 13.6 Refusals (FFOREST-REF-130…138, 157)	### 13.6 Refusals (FFOREST-REF-130…138, 157, 158)
+B3D-WP-04-67	P3A.md	"registered vertical operation.
+
+### 13.7 Verbs and agent ergonomics"	"registered vertical operation.
+- **FFOREST-REF-158** UnsupportedSourceEncoding (exit 3). An input outside the `fforest-geo` subset (ADR-LB-06,
+  §13.4) or structurally malformed: another TIFF compression, BigTIFF, sample format or layout; a curve or MultiPatch;
+  undeclared Z/M ordinates or DBF code page; shp/shx/dbf disagreement, a truncated strip or a bad IFD chain; native
+  FGDB → compile with `--producer oracle`, or re-admit it in a supported encoding (requires_input: §33 source
+  admission).
+
+### 13.7 Verbs and agent ergonomics"
+B3D-WP-04-67	P3A.md	# P3A refusal codes: FFOREST-REF-130…157 (inside	# P3A refusal codes: FFOREST-REF-130…159 (inside
+B3D-WP-04-67	P3A.md	FFOREST-REF-157 | VerticalReferenceMismatch (exit 3) | 13.6	"FFOREST-REF-157 | VerticalReferenceMismatch (exit 3) | 13.6
+FFOREST-REF-158 | UnsupportedSourceEncoding (exit 3) | 13.6"
+B3D-WP-04-69	P3A.md	// Empty known adjacency differs from an unknown topology row.	"// Empty known adjacency differs from an unknown topology row.
+pub enum TerrainRead { Class(TerrainClass), Indeterminate } // read time: |p90 − bound| ≤ slope_err_permille (FS-03)"
+B3D-WP-04-72	P5B.md	FIADB (`GA,OR,WA`), MTBS, WRC FSim	FIADB (`GA,OR,WA`), MTBS, NHDPlus HR (Rel. 2; FS-1 stream crossings), WRC FSim
+B3D-WP-04-72	P5B.md	| CON (MVC-0/1) | `3DHP` takes years	| CON (MVC-1) | `3DHP` takes years
+B3D-WP-04-73	P3A.md	    pub gap_mm: u64, pub bearing_ddeg: u16 } // true-north bearing of a's outward normal	    pub gap_mm: u64, pub bearing_ddeg: Option<u16> } // true-north bearing of a's outward normal; None: sums to 0
+B3D-WP-04-73	P3A.md	    pub gap_mm: u64, pub bearing_ddeg: u16, pub edition: RuleEditionId }	    pub gap_mm: u64, pub bearing_ddeg: Option<u16>, pub edition: RuleEditionId }
+B3D-WP-04-74	P3A.md	"- **Point clouds & network.** MVC-1+: LAS 1.4 lifted from `fmine-io/src/las.rs` for small tiles (refused: lidar/CHM
+  in MVC-0, raw LAZ in-graph, OPEN-LB-2). Network: snap with tolerance, length, DEM grade, stream crossings (refused:
+  road design in kernels)."	"- **Point clouds & network.** MVC-1+: lidar enters through the oracle lane (OPEN-LB-2); an in-graph LAS 1.4 reader
+  (from `fmine-io/src/las.rs`) needs a §31.7 lift row and a bead first (refused: lidar/CHM in MVC-0, raw LAZ
+  in-graph). Network: snap with tolerance, length, DEM grade, stream crossings (refused: road design in kernels)."
+B3D-WP-04-81	P3A.md	"- **GATE-GEO-02** (CRS parity; M1, grace to month 9). EPSG 5070, 3005 and UTM 15N/16N/10N forward/inverse on 10⁴
+  points vs the same pinned lab operation: ≤ 1 mm; round trip ≤ 1 µm. Separately verify EPSG:1188 forward/inverse
+  within 1 mm of the pinned lab operation (zero translation, < 0.11 mm ellipsoid shift) and record 4 m published
+  accuracy (metadata only, never a geometry error bound). Admit NAVD88/CGVD2013 DEM reads when `VerticalRef` matches;
+  refuse unregistered vertical datums/transforms with 157 separately from horizontal 132 (FS-03)."	"- **GATE-GEO-02** (CRS parity; Parity; M1, grace to month 9). EPSG 5070, 3005 and NAD83 UTM 15N/16N/10N
+  forward/inverse on 10⁴ points vs the same pinned lab operation: ≤ 1 mm; round trip ≤ 1 µm. Separately verify
+  EPSG:1188 forward/inverse within 1 mm of the pinned lab operation (zero translation, < 0.11 mm ellipsoid shift) and
+  record 4 m published accuracy (metadata only, never a geometry error bound). Admit NAVD88/CGVD2013 DEM reads when
+  `VerticalRef` matches; refuse unregistered vertical datums/transforms with 157 separately from horizontal 132
+  (FS-03)."
+B3D-WP-04-87	P3A.md	### 13.6 Refusals (FFOREST-REF-130…138, 157, 158)	### 13.6 Refusals (FFOREST-REF-130…138, 157…159)
+B3D-WP-04-87	P3A.md	"  admission).
+
+### 13.7 Verbs and agent ergonomics"	"  admission).
+- **FFOREST-REF-159** ProducerFrozen (exit 3). `--producer fforest-geo` while KILL-GEO-1's fallback is active (§13.8)
+  → compile with `--producer oracle`; re-entry needs fresh passing runs of the failed gates under a fix bead (§37).
+
+### 13.7 Verbs and agent ergonomics"
+B3D-WP-04-87	P3A.md	FFOREST-REF-158 | UnsupportedSourceEncoding (exit 3) | 13.6	"FFOREST-REF-158 | UnsupportedSourceEncoding (exit 3) | 13.6
+FFOREST-REF-159 | ProducerFrozen (exit 3) | 13.6"
+B3D-WP-04-88	P3A.md	"  basket at 1/yr, voiding the falsifier); only recompiling ops (e.g. `RefineFace`) count;
+  `AddOpening`/`ReclassifyOpening` over existing atoms and §13.4 envelopes are appends. Rate = amendments ÷ (30 ×
+  area/10,000 ac); latency = max per-tile recompile time. *Falsifier:* >1 amendment per simulated year per 10,000 ac,
+  or >60 s per tile [TARGET]. *Fallback:* incremental per-tile recompilation behind the same `LandbaseId` supersession
+  rule."	"  basket at 1/yr, voiding the falsifier); only amendments holding a recompiling op (`RefineFace`, `SplitStand`,
+  `MergeStands`, `AddTerrainTile`, `ReplaceSource`) count; `AddOpening`/`ReclassifyOpening` over existing atoms, §13.4
+  envelopes and `ExternalOpening`s are appends. Rate = amendments ÷ (30 × stand area/10,000 ac); latency = max
+  wall-clock per-tile recompile and reseal on the registered build host. *Falsifier:* >1 amendment per simulated year
+  per 10,000 ac, or >60 s per tile [TARGET]. *Fallback:* incremental per-tile recompilation behind the same
+  `LandbaseId` supersession rule."

@@ -1,0 +1,7 @@
+id	field	old	new	reason
+BD-700	depends+		BD-043	B3D B3D-LEAD-01: done_when cites 101 (BD-043 owns it)
+BD-700	depends+		BD-039	B3D B3D-LEAD-01: done_when cites 115 (BD-039 owns it)
+BD-032	title	INV-UNIT-1 `xtask check-claims`	INV-UNIT-1 `xtask check-claims` and `registries/dimensionless_params.toml`	B3D B3D-LEAD-01: registry owner
+BD-039	title	and INV-MONEY-1	and INV-MONEY-1; FMT-MONEYBASIS-1	B3D B3D-LEAD-01: format owner
+BD-042	title	and `ConversionCard` with	and FMT-CONVCARD-1 `ConversionCard` with	B3D B3D-LEAD-01: format owner
+BD-045	title	(INV-CLAIM-3; NL-8, NL-12)	(INV-CLAIM-3; NL-8, NL-12); FMT-ASSESS-1	B3D B3D-LEAD-01: format owner

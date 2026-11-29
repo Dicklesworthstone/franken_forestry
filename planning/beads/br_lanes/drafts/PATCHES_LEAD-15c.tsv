@@ -1,0 +1,7 @@
+id	field	old	new	reason
+BD-301	done_when	(B3D-LEAD-15a).	(B3D-LEAD-15a). It also writes the committed FMT-VERBPLACE-1 `fforest-cli/src/verbs/placement.toml` and builds dispatch, help and robot-docs data only from it.	B3D B3D-LEAD-15c-1: the M0 generator writes the placement manifest
+BD-302	done_when	its generator writes the committed FMT-VERBPLACE-1 `fforest-cli/src/verbs/placement.toml` and builds dispatch, help, robot-docs, MCP and the locked-name table only from it	it reads them only from the `locked-name` rows of BD-301's committed FMT-VERBPLACE-1 `fforest-cli/src/verbs/placement.toml`	B3D B3D-LEAD-15c-1: BD-301 writes the placement manifest; BD-302 keeps the M1 locked-name table
+BD-106	depends+		BD-108	B3D B3D-LEAD-15c-6: e2e step 4 runs BD-108's `data license-check` leaf
+BD-070	done_when	`ledger head`, `ledger verify`, `ledger anchor`, `ledger cas get`, `ledger cas verify`, `ledger cert show`, `ledger replay`, `ledger bundle verify`, `ledger act digest` and `ledger act commit`, with	`ledger head|verify|anchor|replay`, `ledger cas get|verify`, `ledger cert show`, `ledger bundle verify` and `ledger act digest|commit`, with	B3D B3D-LEAD-15c-7: same rows, shorter spelling (room for --cell)
+BD-070	done_when	act commit verifies through BD-063 (247; Real 325).	act commit takes a required --cell C (110 unless a registered cell) and verifies through BD-063 (247; Real 325).	B3D B3D-LEAD-15c-7: act commit takes a required --cell
+BD-821	depends+		BD-301	B3D B3D-LEAD-15c-9: its M0 rows are callable through the generated fforest bin

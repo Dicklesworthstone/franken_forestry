@@ -1,0 +1,20 @@
+req_id	part	old	new
+B3D-WP-01a-62	P2.md	"pub enum IdGrammar { Hex, Key, Slug, Uint }
+"	"pub enum IdGrammar { Hex, Key, Slug, Uint }     // TOML ""hex"" | ""key"" | ""slug"" | ""uint""; Digest→Hex, U32→Uint,
+                                                // Utf8→Key or Slug (else 218)
+"
+B3D-WP-01a-63	P5A.md	`zic` and `zdump` (tzcode of the pinned tzdata release) | Oracle	`zic` and `zdump` (tzcode of the pinned tzdata release), `shasum -a 256` | Oracle
+B3D-WP-01a-64	P2.md	"pub enum InputNeed { Arg { name: ArgName, kind: IdPrefix }, Role { role: RoleId, verb: VerbId } }
+"	"pub enum InputNeed { Arg { name: ArgName, kind: Option<IdPrefix> }, Role { role: RoleId, verb: VerbId } }
+"
+B3D-WP-01a-64	P2.md	writes `<x>` for an id the runtime holds and `{x}` for a `requires_input` value. `where_` is a dotted input path	"writes `<x>` for an id the runtime holds and `{x}` for a `requires_input` value. Each `{x}` follows a `[[verb.arg]]`
+flag, stays verbatim in `argv` and gives an `InputNeed::Arg` named by that flag (`kind` None unless a prefixed id).
+`where_` is a dotted input path"
+B3D-WP-01a-70	P2.md	"pub struct TransformCap { transform: Digest32, ceiling: EvidenceClass } // public mint: TransformCap::assertion
+"	"pub struct TransformCap { transform: Digest32, ceiling: EvidenceClass, // public mint: TransformCap::assertion
+    enclosure_certified: bool } // false from assertion; Claim::new copies it into the claim (NL-1 leaf Verified)
+"
+B3D-WP-01a-70	P2.md	"    evidence: EvidenceClass,            // set from NL-2 by the constructor
+"	"    evidence: EvidenceClass,            // set from NL-2 by the constructor
+    enclosure_certified: bool,          // copied from the TransformCap by the constructor (NL-1 Verified)
+"

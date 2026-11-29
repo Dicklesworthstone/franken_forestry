@@ -1,0 +1,7 @@
+AUD03b TOY1 horizon-extension detector check
+  S0: T=30: aware X vs B +29.97%; T=58: aware X vs B +6.24%
+  S1: T=30: aware X vs B +21.60%; T=58: aware X vs B +5.78%
+  S2: T=30: aware X vs B -8.18%; T=58: aware X vs B -2.12%
+  S0: horizon-blind X (frozen to T=30, reference policy after) scored at T=58: -12.49%
+  S1: horizon-blind X (frozen to T=30, reference policy after) scored at T=58: -11.56%
+  S2: horizon-blind X (frozen to T=30, reference policy after) scored at T=58: -6.60%

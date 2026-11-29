@@ -1,0 +1,11 @@
+bead	req_id	change
+BD-126	B3D-WP-04-96	"EcoCrosswalk::parse checks source ""sn/dgf.f:<first>-<last>@5315d09e"" and evidence """" (admitted = false) or ""<PersonId> <RFC 3339 UTC Z>"" (admitted = true); anything else 218 (§13.4)"
+BD-132	B3D-WP-04-97	defines the §13.4 LandbaseRow enum (Area, Coverage, Terrain, Adjacency, Opening, Route) with measured values as ExactQty or Ratio
+BD-141	B3D-WP-04-97	inspect --unit fills LandbaseRow per layer; the coverage layer leads with Area, the area_gis_claim card minted in the caller's world; unit: HarvestUnit reads its stands
+BD-303	B3D-WP-04-97	Data::Landbase rows are the §13.4 LandbaseRow enum: no bare measured integers (INV-ENV-2)
+BD-136	B3D-WP-04-98	"crs.toml codes are ""EPSG:<n>"" strings, units UCUM ""m""/""deg"", reversible bool, [[operation.param]] as [[crs.param]] (§13.4 fence)"
+BD-130	B3D-WP-04-99	"[[source]] tier is the ""T1""…""T4"" key and must equal the corpus member's (258); vertical_rmse_mm is a u32 of mm, rounded up"
+BD-138	B3D-WP-04-99	reads vertical_rmse_mm as a u32 of mm (B3D-WP-04-69 slope bound)
+BD-127	B3D-WP-04-99	TopologyEdition is built from the [[edition]] topology keys only (B3D-WP-04-39, unchanged)
+BD-131	B3D-WP-04-99	the wedge [[edition]] row holds the topology keys; MaxOpening.limit and window_y travel in the §16 SharedRow::MaxOpening row with edition wedge-txla-assumed-v1
+BD-351	B3D-WP-04-99	SharedRow::MaxOpening { limit, window_y, edition } carries the §16.4 limits; [[edition]] gives only the topology part

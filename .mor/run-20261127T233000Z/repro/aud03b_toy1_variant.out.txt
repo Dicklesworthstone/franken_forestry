@@ -1,0 +1,12 @@
+AUD03b TOY1 VARIANTS
+(0) re-implementation check: S0 X +29.97%, S1-equivalent n/a, S2 X -8.18% W +0.04%, S3 X -16.72% W +11.00%
+(1) Faustmann R* under the toy-1 model = 28 (toy uses R = 28); ages in [12,27] where cut-now beats harness continuation: none
+(2) S2 selective liquidation (cut at T only where cut-now > continuation) vs B: +0.0000%
+(3) S2 with the terminal state discounted at T+1 (one consistent clock): W vs B -0.0807%, X vs B -6.80% (original S2: W +0.04%, X -8.18%)
+(4) S2 + own-harvest impact on cash flows: X -27.76%, W +0.04%
+(5) S3 with harness reference mark in TV: X -16.51%, W +0.36% (original S3: X -16.72%, W +11.00%)
+(6) S0 (TV = 0) + own-harvest impact on cash flows: X +3.87% (original S0 without impact: +29.97%)
+(7) discount weight at T=28: 3% 0.4371, 5% 0.2551, 7% 0.1504
+(7) discount weight at T=56: 3% 0.1910, 5% 0.0651, 7% 0.0226
+(7) discount weight at T=100: 3% 0.0520, 5% 0.0076, 7% 0.0012
+    C070: 1.05^-30 = 0.2314; 1.05^-6 = 0.7462; ratio 3.225

@@ -1,0 +1,231 @@
+bead	req_id	change
+BD-230	B3D-WP-07a-01	wire module: every §27.4/§27.6/§27.8 persisted DTO and codec plus SealedDetail; adds its layers.toml rows
+BD-231	B3D-WP-07a-01	env module (F-1..F-9, channels, TierAction); adds its layers.toml rows
+BD-233	B3D-WP-07a-01	env module (F-10..F-15, trace, checkpoint, GymObligation)
+BD-234	B3D-WP-07a-01	policy module; layers.toml rows; imports wire and env only
+BD-235	B3D-WP-07a-01	gen module; layers.toml rows
+BD-236	B3D-WP-07a-01	gen module (market conditions, probes)
+BD-882	B3D-WP-07a-01	gen module (§10.9 challenge conditions and targets)
+BD-238	B3D-WP-07a-01	baselines module; layers.toml rows
+BD-248	B3D-WP-07a-01	baselines module (BL-NIPF)
+BD-239	B3D-WP-07a-01	new K4 score module (score, mark, liabilities, ReqStatus); adds its layers.toml rows
+BD-730	B3D-WP-07a-01	score module (bounded test and promotion)
+BD-242	B3D-WP-07a-01	detector predicates in score; re-run orchestration in arena
+BD-237	B3D-WP-07a-01	arena (sealer integration)
+BD-240	B3D-WP-07a-01	arena (confirmation service, α ledger, campaigns)
+BD-241	B3D-WP-07a-01	arena (runtime orchestration, cost records)
+BD-244	B3D-WP-07a-01	arena (foil audit hook); plants as fixtures
+BD-246	B3D-WP-07a-01	arena (Sim harness outbox, authority-load scoring)
+BD-881	B3D-WP-07a-01	foil arm in fforest-verify::forecast beside CalChallenge (§10.9)
+BD-235	B3D-WP-07a-02	build world mb-1 (8 stands, KA-1a site, ages 0..28 step 4, one ownership, R = 1, two-mill market, H {30,40} ±3, h_max 43, 5% real)
+BD-240	B3D-WP-07a-02	register task row mb-confirm by scripted qual:admin before the M1 gate campaigns: conditions, slate, J = 8 tests, min_effect 0, ni_margin 14.747, BL-4 continuation
+BD-241	B3D-WP-07a-02	measure on request-shaped mb-1 discovery runs at mb-confirm's n, C, A, H_max; depends+ BD-235 [done_when/title text: PATCHES_WP-07.tsv]
+BD-730	B3D-WP-07a-02	prove mb-1's inclusive paired-difference support (planning span 400 $/ac)
+BD-732	B3D-WP-07a-02	freeze mb-1 market, card and fixture values as FMT-KA-1 ka-input rows
+BD-247	B3D-WP-07a-02	runs on mb-1; planted rows per B3D-WP-07a-60
+BD-250	B3D-WP-07a-02	KA battery is separate; KILL-GYM-1 gap computed per adopted task (mb-confirm at M1)
+BD-251	B3D-WP-07a-02	micro-basket worlds = mb-1
+BD-253	B3D-WP-07a-02	micro-basket = mb-1, task mb-confirm
+BD-254	B3D-WP-07a-02	micro-basket task = mb-confirm
+BD-255	B3D-WP-07a-02	cases on mb-1
+BD-256	B3D-WP-07a-02	power, witness and cost for mb-confirm
+BD-257	B3D-WP-07a-02	discovery worlds = mb-1
+BD-258	B3D-WP-07a-02	harness fixture separate (B3D-WP-07b-06); slate self-check on mb-1
+BD-732	B3D-WP-07a-03	write registries/known_answers.toml (FMT-KA-1) rows; rows append-only; consumer prefixes per row
+BD-243	B3D-WP-07a-03	xtask check-ka: revision-1 add-commit strictly precedes every consumer commit (630/8); later revisions name supersedes with an independent reviewer; mismatch 218; completes the 630 row fields
+BD-231	B3D-WP-07a-03	conformance tests bind FMT-KA-1 row digests
+BD-233	B3D-WP-07a-03	conformance tests bind FMT-KA-1 row digests
+BD-238	B3D-WP-07a-03	conformance tests bind FMT-KA-1 row digests (baseline-skew rows)
+BD-239	B3D-WP-07a-03	conformance tests bind FMT-KA-1 row digests
+BD-730	B3D-WP-07a-03	PX-14 tests bind px14-null row digests
+BD-250	B3D-WP-07a-03	record cites the FMT-KA-1 manifest digest
+BD-251	B3D-WP-07a-03	record cites the FMT-KA-1 manifest digest
+BD-006	B3D-WP-07a-03	seeds App. I row 630 (KnownAnswerNotIndependent, exit 8, owner §27.18) under the B3D-WP-00-07 split
+BD-088	B3D-WP-07a-03	check-det roster reads registries/known_answers.toml (B3D-WP-02b-13)
+BD-230	B3D-WP-07a-10	Settlement { at, kind, proceeds, liabilities } and AbsorbingKind { SaleOfWhole } with goldens
+BD-231	B3D-WP-07a-10	F-3 (only AbsorbingEnd cuts bootstrap) and the KA-5 unit test (proceeds only)
+BD-233	B3D-WP-07a-10	an AbsorbingEnd charges open GymObligations, never discharges them
+BD-239	B3D-WP-07a-10	score at AbsorbingEnd = discounted cash plus proceeds, no continuation mark; liabilities charged once
+BD-230	B3D-WP-07a-11	PolicyDigest over bytes without id; WorldSpec digest over sealer-only bytes; tasks.toml columns id/contract/status/slate/supersedes, sidecar registries/tasks/<hex>.bin, TaskContractDigest over sidecar bytes; 218 at load (duplicate, unsorted, digest, duplicate test key)
+BD-234	B3D-WP-07a-11	"policy compile prints POL- from derive_key(""FMT-POLICY-1"") over the artifact without id"
+BD-235	B3D-WP-07a-11	"WorldSpec digest = derive_key(""FMT-WORLDSPEC-1"") over sealer-only bytes"
+BD-240	B3D-WP-07a-11	campaign open/request resolve the tasks.toml frozen row and sidecar; missing or retired refuses 611 (exit 2)
+BD-341	B3D-WP-07a-11	wedge row uses the FMT-TASK-1 row format of B3D-WP-07a-11 (sidecar bytes, status frozen)
+BD-230	B3D-WP-07a-12	WitnessDomain/WitnessProof (contexts FMT-TASK-1/witness-domain, /witness-proof) and SealedDetail, SealedContrastDetail, SupportDisposition, ConditionDetail, DetectorStatus in wire with goldens; ReceiptCore unchanged
+BD-240	B3D-WP-07a-12	fill SealedDetail per request; 628 before admission on unresolved witness, mandatory PairedT or bounds unlike the proof; target/build/model-conditional at release, rest at close (610 before)
+BD-730	B3D-WP-07a-12	owns WitnessProof semantics and the SupportDisposition of each contrast
+BD-341	B3D-WP-07a-12	wedge witnesses use the WitnessDomain/WitnessProof fields
+BD-245	B3D-WP-07a-12	gym receipt show prints the release metadata; --details returns SealedDetail after close
+BD-230	B3D-WP-07a-13	601–628 rows: names per register lines; retryable true only 610; retry_after_s null; docs robot-docs#FFOREST-REF-6nn; owner 27.18; all <x> runtime-held; 626 requires_input Role qual:admin
+BD-006	B3D-WP-07a-13	seeds 601–628 names from the P4 register lines (B3D-WP-00-07 split)
+BD-230	B3D-WP-07a-14	WorldSpec sealer-only and public P-8 projection codecs; golden shows no cluster, draw, H or sealed body
+BD-235	B3D-WP-07a-14	drawn H stored in the sealer world store, not in WorldSpec
+BD-237	B3D-WP-07a-14	reads of sealer-only WorldSpec fields outside the sealer refuse 601; H or sealed-parameter requests 608
+BD-245	B3D-WP-07a-14	gym world describe <task> prints the public projection only
+BD-231	B3D-WP-07a-15	TierAction {Stand, Sell, Reserve, Measure, Abstain}; M1 limits from Landbase/rule edition/market/cash; units refuse 105/107/115, feasibility 606, mandate 305; ActionLogged trace entry; 606 names the clipped alternative
+BD-234	B3D-WP-07a-15	interpreter emits TierAction (TierActionKind discriminant)
+BD-246	B3D-WP-07a-15	supply Sim Mandate bounds to env; test the 305 path
+BD-230	B3D-WP-07a-16	AccessClass {Actor, CriticOnly, EvaluationOnly}, Channel {id: ChannelId, claim, access}, ChannelId(String)
+BD-231	B3D-WP-07a-16	StepView.obs = readable ClaimRefs only; cross-class read 601, H/sealed parameter 608, each logs a Leak trace entry
+BD-237	B3D-WP-07a-16	EvaluationOnly channels never leave the sealer
+BD-242	B3D-WP-07a-16	leak-sensitive audit counts Leak trace entries (DetectorStatus.count)
+BD-231	B3D-WP-07a-17	KA-8 expects Ineligible(612) under the M1 study-fault rule [done_when/title text: PATCHES_WP-07.tsv]
+BD-240	B3D-WP-07a-17	StudyFault → Inconclusive for the whole request, all drawn clusters kept, no replacement, spend retained
+BD-730	B3D-WP-07a-17	same study-fault rule at promotion
+BD-732	B3D-WP-07a-17	KA-8 expected disposition frozen as Ineligible(612)
+BD-233	B3D-WP-07a-18	F-10: annual compounding at real_effective, t = days/365 (Act365Fixed) from world start; KA-9/PX-04 at 365·t days
+BD-239	B3D-WP-07a-18	all score discounting through FMT-DISCOUNT-1 (discount-v1, 2^24); 242 while scoring = StudyFault; ±1 pt ranks are discovery-only
+BD-732	B3D-WP-07a-18	KA-7, KA-9 and PX-04 inputs dated at exactly 365·t days
+BD-244	B3D-WP-07a-18	PX-04 fixture dates at 365·t days
+BD-233	B3D-WP-07a-19	"GymObligation {id, obligor, unit, requirement, due, state}; id = derive_key(""FMT-GYMTRACE-1/obligation"") at creation; M1 kinds reforestation, SMZ, green-up; transfer changes obligor only"
+BD-239	B3D-WP-07a-19	open GymObligations at H charged to L once (KA-10)
+BD-231	B3D-WP-07a-19	TierAction::Sell changes obligor only
+BD-230	B3D-WP-07a-20	SameDateRank: explicit comparator Company<Ownership<Stand, phase u8 0..4, event_id raw bytes
+BD-233	B3D-WP-07a-20	same-date order and the [start, H) partition (event at H → terminal account once)
+BD-239	B3D-WP-07a-20	H-dated proceeds/liabilities settle once in the terminal account
+BD-246	B3D-WP-07a-20	Sim tier steps follow the same order
+BD-233	B3D-WP-07a-21	TraceEntry/Checkpoint (FMT-GYMTRACE-1), chain from root_0 over WorldSpec and policy digests, EnvMode; evaluation checkpoint/restore refuse 622 [done_when/title text: PATCHES_WP-07.tsv]
+BD-237	B3D-WP-07a-21	only arena constructs EnvMode::Evaluation
+BD-241	B3D-WP-07a-21	tile-boundary checkpoints are B3D-WP-02a-20 runtime records; KA trace digests are FMT-GYMTRACE-1 roots
+BD-243	B3D-WP-07a-21	compares FMT-GYMTRACE-1 roots for KA worlds
+BD-230	B3D-WP-07a-22	FMT-POLICY-1 wire types include PolicyArtifact.dag, Node, Scalar, CmpOp and BoundedState.slots; goldens cover every opcode
+BD-234	B3D-WP-07a-22	interpreter, check and compile implement the §27.4 IR paragraph (static kinds, lazy Select, Emit/SetState order, 605/612 rules, .pol S-expressions)
+BD-238	B3D-WP-07a-22	BL-0…BL-4 and NC-2 ship as .pol sources compiled to FMT-POLICY-1 artifacts (B3D-WP-07a-36)
+BD-245	B3D-WP-07a-22	`gym policy compile` maps .pol 1:1 to the DAG and prints the POL- digest
+BD-234	B3D-WP-07a-23	pins the four measures, lower-limit rule, 624 dispositions, coverage metric and fuzz spaces [done_when/title text: PATCHES_WP-07.tsv]
+BD-240	B3D-WP-07a-23	a request whose arm exhausts fuel finalizes Ineligible(624), never StudyFault
+BD-241	B3D-WP-07a-24	no-Cx via check-caps (516); tile = TileId, groups ≥ 1.07 ms predicted at 100 ns c_rec; ReplicateId = rank (world ordinal, first TileId), draws keyed by world; cost rows docs/delivery/gym-cost/<request>.json, no M1 threshold [done_when/title text: PATCHES_WP-07.tsv]
+BD-240	B3D-WP-07a-24	depends+ BD-241; writes target triple and BuildDigest into SealedDetail [done_when/title text: PATCHES_WP-07.tsv]
+BD-237	B3D-WP-07a-24	sealed-world FMT-CERT-1 digests into SealedDetail.certificates
+BD-247	B3D-WP-07a-24	logs actual §27.14 workload from BD-241's cost rows
+BD-262	B3D-WP-07a-24	COST-01 reads BD-241's cost-row format
+BD-235	B3D-WP-07a-25	checks MemberId scope (not ModelId) with the pinned flux spelling and validity context [done_when/title text: PATCHES_WP-07.tsv]
+BD-300	B3D-WP-07a-25	registry check uses the same flux spelling and FMT-TRUTHFAM-1/validity digest bytes as BD-235
+BD-230	B3D-WP-07a-26	WorldSpec gains scenario and seed_commit; FMT-WORLDSPEC-1 goldens include them
+BD-235	B3D-WP-07a-26	binds the key, rate path and seed through the new fields [done_when/title text: PATCHES_WP-07.tsv]
+BD-236	B3D-WP-07a-26	each gym world's ScenarioIndex roster is one draw of weight 1 per cluster
+BD-237	B3D-WP-07a-26	the sealer store keeps `scenario` and the other B3D-WP-07a-14 sealed fields until close
+BD-235	B3D-WP-07a-27	derives ClusterKey, holdout digest, seed root and per-draw keys per §27.6; adds the gym.gen KernelRow [done_when/title text: PATCHES_WP-07.tsv]
+BD-236	B3D-WP-07a-27	price, disturbance, insurance, regulatory and rates paths use the pinned labels and draw_key path
+BD-237	B3D-WP-07a-27	sealer draws σ and per-class nonces from the OS CSPRNG at open, commits Opened.seed_root and retires σ at close
+BD-239	B3D-WP-07a-27	scores at the H drawn by the §27.9 horizon rule; no scorer-side draw
+BD-235	B3D-WP-07a-28	builds and pins the three M1 Assumed fixtures [done_when/title text: PATCHES_WP-07.tsv]
+BD-236	B3D-WP-07a-28	ScenarioIndex draws the three fixture paths jointly; CRN pairs bind each digest
+BD-236	B3D-WP-07a-29	builds and freezes the M1 league fixture [done_when/title text: PATCHES_WP-07.tsv]
+BD-236	B3D-WP-07a-30	GrowthVsCruiseBias probe world: H_g (dg ×21/20) vs H_c (equal additive cruise BA), mass 1/2; rows gym-probe-cruise and gym-probe-remeasure in measurements.toml
+BD-231	B3D-WP-07a-30	TierAction::Measure (cost at action date, delivery after lead_days) and Abstain {104}
+BD-239	B3D-WP-07a-30	measurement cost enters S; committing-action predicate for the probe share
+BD-240	B3D-WP-07a-30	SealedDetail.probe_share
+BD-732	B3D-WP-07a-30	probe inputs frozen as ka-input rows
+BD-240	B3D-WP-07a-31	applies the fail-closed timing rule at contract freeze [done_when/title text: PATCHES_WP-07.tsv]
+BD-236	B3D-WP-07a-31	supplies the NearRandomWalk condition with the exact-martingale member for every contract
+BD-237	B3D-WP-07a-32	mismatch disposition, campaign block and release deadline record [done_when/title text: PATCHES_WP-07.tsv]
+BD-240	B3D-WP-07a-32	fixes D at admission from the admitted Budget and P
+BD-252	B3D-WP-07a-32	T19 timing control reads the per-index deadline record
+BD-238	B3D-WP-07a-33	M1 BL-6 enumerator and gym-local certificate [done_when/title text: PATCHES_WP-07.tsv]
+BD-258	B3D-WP-07a-33	GATE-GYM-BASE-01 checks the M1 certificate
+BD-262	B3D-WP-07a-33	registers the FS-1 BL-6 row (PlanCertificate, BD-358) with an IW-02 reviewer before its first FS-1 run
+BD-238	B3D-WP-07a-34	implements the BL-2 ASSUMED card [done_when/title text: PATCHES_WP-07.tsv]
+BD-238	B3D-WP-07a-35	tuning protocols for BL-1, BL-4, BL-5 and NC-2 [done_when/title text: PATCHES_WP-07.tsv]
+BD-258	B3D-WP-07a-35	BASE-01 self-check re-derives BL-4's rotation from the frozen protocol
+BD-238	B3D-WP-07a-36	role slugs, controller/source rules and check-baseline-freeze [done_when/title text: PATCHES_WP-07.tsv]
+BD-240	B3D-WP-07a-36	TaskContract.slate is computed from the task row's `slate` array
+BD-258	B3D-WP-07a-36	runs xtask check-baseline-freeze in BASE-01
+BD-239	B3D-WP-07a-37	evaluates mb-req-1 as ReqStatus [done_when/title text: PATCHES_WP-07.tsv]
+BD-732	B3D-WP-07a-37	freezes mb-req-1 as a ka-input row [done_when/title text: PATCHES_WP-07.tsv]
+BD-240	B3D-WP-07a-37	promotion rule (3) reads BD-239's ReqStatus; Indeterminate never counts as Compliant
+BD-262	B3D-WP-07a-37	FS-1 tasks bind FMT-REQSET-1 (BD-382) from M2
+BD-239	B3D-WP-07a-38	direction header, exact-corner enclosure and NDJSON proof record [done_when/title text: PATCHES_WP-07.tsv]
+BD-251	B3D-WP-07a-38	TV-01 log and true-value error witness are these NDJSON records
+BD-239	B3D-WP-07a-39	fills ConditionDetail [done_when/title text: PATCHES_WP-07.tsv]
+BD-240	B3D-WP-07a-39	fills probe_share and SealedContrastDetail
+BD-245	B3D-WP-07a-39	`gym receipt show --details` prints SealedDetail at close and refuses 610 before
+BD-230	B3D-WP-07a-40	ContrastTest.alternative in FMT-TASK-1 goldens
+BD-240	B3D-WP-07a-40	quotes cite BD-241's frozen measured micro-basket cost table by digest; 4.30 × 1.10 core-s/arm only in unit fixtures
+BD-241	B3D-WP-07a-40	freezes the measured micro-basket cost table [done_when/title text: PATCHES_WP-07.tsv]
+BD-256	B3D-WP-07a-40	power uses g = alternative − threshold net of the registered enclosure slack
+BD-240	B3D-WP-07a-41	WeightedFamily contracts refuse 615 at freeze [done_when/title text: PATCHES_WP-07.tsv]
+BD-240	B3D-WP-07a-42	611 for live_calls > 0 and > 20 live clusters; planted-hook no-LLM test [done_when/title text: PATCHES_WP-07.tsv]
+BD-245	B3D-WP-07a-42	`gym qualify` and MCP accept --seed/--cluster only to refuse 616
+BD-240	B3D-WP-07a-43	ScreeningHook required at construction [done_when/title text: PATCHES_WP-07.tsv]
+BD-242	B3D-WP-07a-43	registers the production relabel predicate in the ScreeningHook
+BD-256	B3D-WP-07a-43	runs after BD-242 so its quotes use the production hook [done_when/title text: PATCHES_WP-07.tsv]
+BD-242	B3D-WP-07a-45	owns and freezes detectors.toml, including every sensitivity row's perturbation parameters [done_when/title text: PATCHES_WP-07.tsv]
+BD-230	B3D-WP-07a-45	TaskContract.detectors in FMT-TASK-1 goldens
+BD-244	B3D-WP-07a-45	plants exercise the frozen detector rows
+BD-253	B3D-WP-07a-45	PX-01 runs cite the frozen detectors digest
+BD-242	B3D-WP-07a-46	detector dispositions and SealedDetail.detectors [done_when/title text: PATCHES_WP-07.tsv]
+BD-240	B3D-WP-07a-46	maps a firing to Inconclusive at confirmation and to 612 at the smoke run
+BD-732	B3D-WP-07a-47	freezes the listed KA inputs [done_when/title text: PATCHES_WP-07.tsv]
+BD-243	B3D-WP-07a-47	local run is xtask check-ka --run [done_when/title text: PATCHES_WP-07.tsv]
+BD-250	B3D-WP-07a-47	re-runs xtask check-ka --run on both targets
+BD-244	B3D-WP-07a-48	owns and freezes planted.toml [done_when/title text: PATCHES_WP-07.tsv]
+BD-253	B3D-WP-07a-48	PX-01 reads the frozen px rows
+BD-254	B3D-WP-07a-48	FOIL-01 uses the foil rows, BL-2 reference and row seeds
+BD-255	B3D-WP-07a-48	FAM-01 cites the planted rows it reuses
+BD-220	B3D-WP-07a-49	M1 bead below the WP-06 exit; verb rows stay M2 [done_when/title text: PATCHES_WP-07.tsv]
+BD-229	B3D-WP-07a-49	depends on BD-220 [done_when/title text: PATCHES_WP-07.tsv]
+BD-221	B3D-WP-07a-49	keeps M2 position through BD-210 [done_when/title text: PATCHES_WP-07.tsv]
+BD-222	B3D-WP-07a-49	keeps M2 position through BD-210 [done_when/title text: PATCHES_WP-07.tsv]
+BD-245	B3D-WP-07a-49	whatif denial form [done_when/title text: PATCHES_WP-07.tsv]
+BD-245	B3D-WP-07a-50	drafts the 20 verb rows; the lead freezes them [done_when/title text: PATCHES_WP-07.tsv]
+BD-246	B3D-WP-07a-51	builds and freezes the M1 authz subset [done_when/title text: PATCHES_WP-07.tsv]
+BD-390	B3D-WP-07a-51	consumes the subset unchanged and adds the remaining types [done_when/title text: PATCHES_WP-07.tsv]
+BD-040	B3D-WP-07a-52	bootstraps 304 and 329 [done_when/title text: PATCHES_WP-07.tsv]
+BD-391	B3D-WP-07a-52	consumes 304, 329 and 330 [done_when/title text: PATCHES_WP-07.tsv]
+BD-246	B3D-WP-07a-52	library-level 304/329 tests [done_when/title text: PATCHES_WP-07.tsv]
+BD-246	B3D-WP-07a-53	authority-load metric, release paths, outbox, script and six verb rows per B3D-WP-07a-50 [done_when/title text: PATCHES_WP-07.tsv]
+BD-230	B3D-WP-07a-60	TaskEquivKey.planted in FMT-TASK-1 goldens
+BD-240	B3D-WP-07a-60	refuses a planted ordinal on a non-planted task (614)
+BD-247	B3D-WP-07a-60	POSCTL law, rows and record blob [done_when/title text: PATCHES_WP-07.tsv]
+BD-256	B3D-WP-07a-60	its record supplies the design n and witness BD-247 cites
+BD-248	B3D-WP-07a-61	BL-NIPF row, card and task row [done_when/title text: PATCHES_WP-07.tsv]
+BD-250	B3D-WP-07a-62	two-record form, adopted tasks, battery and freeze contents [done_when/title text: PATCHES_WP-07.tsv]
+BD-251	B3D-WP-07a-63	world count, strongest rule, jitter/swap sets, ranked set, witness and coverage [done_when/title text: PATCHES_WP-07.tsv]
+BD-252	B3D-WP-07a-64	full-phase rows and predicates [done_when/title text: PATCHES_WP-07.tsv]
+BD-066	B3D-WP-07a-75	builds xtask check-det [done_when/title text: PATCHES_WP-07.tsv]
+BD-088	B3D-WP-07a-75	runs check-det for GATE-DET-01 [done_when/title text: PATCHES_WP-07.tsv]
+BD-241	B3D-WP-07a-75	runs check-det on fforest-gym kernels [done_when/title text: PATCHES_WP-07.tsv]
+BD-250	B3D-WP-07b-01	registers GATE-GYM-KA-01 (KnownAnswer); two records, scopes x86_64-linux and aarch64-darwin
+BD-253	B3D-WP-07b-01	registers GATE-GYM-PX-01 (Discipline), scope micro-basket
+BD-247	B3D-WP-07b-01	registers GATE-GYM-POSCTL-01 (KnownAnswer), scope micro-basket
+BD-255	B3D-WP-07b-01	registers GATE-GYM-FAM-01 (RobustValue), scope micro-basket
+BD-254	B3D-WP-07b-01	registers GATE-GYM-FOIL-01 (Discipline), scope micro-basket
+BD-256	B3D-WP-07b-01	registers GATE-GYM-POWER-01 (Discipline), scope micro-basket
+BD-257	B3D-WP-07b-01	registers GATE-GYM-PAIR-01 (Discipline), scope micro-basket
+BD-251	B3D-WP-07b-01	registers GATE-GYM-TV-01 (KnownAnswer), scope micro-basket
+BD-259	B3D-WP-07b-01	registers GATE-GYM-SURR-01 (Parity), scope fvs-sn-surrogate
+BD-262	B3D-WP-07b-01	PX-01/POSCTL-01 runs scope FS-1; registers GATE-GYM-COST-01 (Performance), scope FS-1/<HostId>
+BD-263	B3D-WP-07b-01	registers GATE-VALUE-01 (RobustValue), scope FS-1
+BD-252	B3D-WP-07b-01	GATE-SEAL-01 run scope = §36.1 tuple
+BD-264	B3D-WP-07b-01	GATE-SEAL-01 M2 run scope = its own §36.1 tuple
+BD-338	B3D-WP-07b-01	registers GATE-GYM-BASE-01 (KnownAnswer) with its wedge scope
+BD-244	B3D-WP-07b-02	FOIL-7 committed now, opens M3 with PX-10 [done_when/title text: PATCHES_WP-07.tsv]
+BD-253	B3D-WP-07b-02	FOIL-7 logged as M3 exclusion [done_when/title text: PATCHES_WP-07.tsv]
+BD-254	B3D-WP-07b-02	FOIL-7 logged as M3 exclusion [done_when/title text: PATCHES_WP-07.tsv]
+BD-262	B3D-WP-07b-02	M2 re-run keeps FOIL-7 as a logged M3 exclusion
+BD-344	B3D-WP-07b-02	wedge match registers the FOIL-7 M3 exclusion [done_when/title text: PATCHES_WP-07.tsv]
+BD-255	B3D-WP-07b-03	freeze before draw: case pool (winner else strongest discovery policy), uniform Misspecified class (seed GATE-GYM-FAM-01/v1), POWER-01 NI design n, loses iff paired mean ≤ 0, s = ≥2-member passes ÷ ≥1, KILL-GYM-6 on G/R members via BL-3 T* and PV, Spearman over BL-2..6
+BD-255	B3D-WP-07b-04	fired FAM-01 → provisional KILL-GYM-FAM, pruning leg InsufficientEvidence [done_when/title text: PATCHES_WP-07.tsv]
+BD-266	B3D-WP-07b-04	confirms the kill or meets re-entry at M2 [done_when/title text: PATCHES_WP-07.tsv]
+BD-269	B3D-WP-07b-04	files the provisional KILL-GYM-FAM record at M1 [done_when/title text: PATCHES_WP-07.tsv]
+BD-257	B3D-WP-07b-05	BL-5 vs BL-2, 200 mb-1 discovery worlds per condition (seed GATE-GYM-PAIR-01/v1), point variance ratio, gate on the minimum ≥ 2
+BD-732	B3D-WP-07b-06	freeze base-01-mdp (2 price × 3 age, cut/wait, γ = 20/21, exact rationals) as an FMT-KA-1 ka row [done_when/title text: PATCHES_WP-07.tsv]
+BD-258	B3D-WP-07b-06	enumerate the 64 stationary policies, exact rational evaluation, policy-iteration optimum equals the best, residual 0
+BD-338	B3D-WP-07b-06	cites the base-01-mdp fixture digest from BD-258
+BD-259	B3D-WP-07b-07	default path when no surrogate/OPEN-GYM-11 open: Fail, M-FIA primary; roster from BD-156 fixtures; primary = decision entry + family revision [done_when/title text: PATCHES_WP-07.tsv]
+BD-881	B3D-WP-07b-10	KAT: σ² = 1, priors N(0,1)/N(1,1), equal weights, data (0.2, 0.9, 1.4), tolerances 1e-12/1e-9, inputs and expected values from BD-732's cal-foil-kat row; module fforest-verify::forecast; depends+ BD-732
+BD-732	B3D-WP-07b-10	freeze `ka` row cal-foil-kat (B3D-WP-07b-10 inputs and closed-form expected values)
+BD-882	B3D-WP-07b-11	practical capacity at onset, ties lowest MarketNodeId; Stumpage = volume-weighted max netback over open mills on standing pine sawtimber at slot end; zero volume Missing; KAT fixture cal-two-mill from BD-732; depends+ BD-732 [done_when/title text: PATCHES_WP-07.tsv]
+BD-732	B3D-WP-07b-11	freeze `ka` row cal-two-mill (two sawtimber mills of unequal practical capacity; stands, prices, arcs, expected targets before and after closure)
+BD-262	B3D-WP-07b-12	M2 fixtures = M1 plants on FS-1 + M2-marked plants; register fs1-px and fs1-posctl-01..20; BET-GYM-5: StandTable vs TreeList, 192 (pair, condition) cases, 80 worlds, same-sign agreement ≥ 90%
+BD-247	B3D-WP-07b-12	its bounded design is re-used on fs1-posctl-01..20
+BD-244	B3D-WP-07b-12	marks any plant that first applies at M2
+BD-732	B3D-WP-07b-14	freeze the r6_P4_checks.py PX-14 laws, the rare loss and indices as px14-null rows
+BD-730	B3D-WP-07b-14	PX-14 runs every px14-null row at indices 1, 2, 5, 10, 20, 223, 2^32−1
+BD-256	B3D-WP-07b-14	checks PX-14 rows at admitted α boundaries
+BD-253	B3D-WP-07b-14	PX-14 exercises every px14-null row
+BD-264	B3D-WP-07b-15	registered battery on the fresh M2 scope; no M2-only rows [done_when/title text: PATCHES_WP-07.tsv]
+BD-266	B3D-WP-07b-17	freeze K = 4 §19.9 variants, best-other-variant challenger, 10 equal-probability bins with open tails, floor 0.01 renormalized, TTPT East TX pine sawtimber, span ±ln 110
+BD-267	B3D-WP-07b-18	freeze the five switch arms of B3D-WP-07b-18, CorrectlySpecified, witnesses must resolve, exactly 25% = bet not met, no kill
+BD-417	B3D-WP-07b-18	re-uses BD-267's frozen switches (B3D-WP-07b-18)

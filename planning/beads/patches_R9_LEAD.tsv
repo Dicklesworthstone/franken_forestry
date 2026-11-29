@@ -1,0 +1,3 @@
+id	field	old	new	reason
+BD-302	done_when	the registered dispatcher gives 322/2 and capabilities fix on a locked name without publishing it	the registered dispatcher gives 322/2 with its fix on a locked name without publishing it	R9 lead (probe R8 §7.3 rule 3): `capabilities` is registered by descendant BD-307, so its assertion moves there
+BD-307	done_when	rows and `fforest world list|show` in registries/verbs.toml (FMT-VERBS-1).	rows and `fforest world list|show` in registries/verbs.toml (FMT-VERBS-1). capabilities --json shows the 322 fix for a locked name without publishing it (BD-302's table).	R9 lead: receives the capabilities-fix assertion from BD-302

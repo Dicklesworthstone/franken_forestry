@@ -1,0 +1,53 @@
+bead	req_id	change
+BD-121	B3D-WP-04-100	tagged fields are 1 + widest-arm bytes, shorter arms zero-filled; every listed table key is in the root even with zero rows (u16le version, u32le 0, one terminal offset per variable column); golden freezes a short-arm row per tagged field and an empty table
+BD-122	B3D-WP-04-100	load refuses 130 on a non-zero pad byte and on a missing or extra table key; tests `nonzero_pad_refuses_130`, `missing_table_key_refuses_130`
+BD-130	B3D-WP-04-100	the oracle converter writes zero pads and every table key, empty tables included
+BD-137	B3D-WP-04-100	the fforest-geo seal writes zero pads and every table key, empty tables included
+BD-121	B3D-WP-04-101	areas and harvest_units store AreaGis.class as a u8 tag (0 Derived, 1 Transferred); the aoa is not stored
+BD-122	B3D-WP-04-101	"load(bytes, &expected) fills aoa = derive_key(""FMT-LB-1/aoa"") over expected; a tag that does not match the producer refuses 134; drop the item-2 flag"
+BD-130	B3D-WP-04-101	writes class tag 1 (Transferred) on every areas and harvest_units row; drop the circularity flag
+BD-137	B3D-WP-04-101	writes class tag 0 (Derived)
+BD-132	B3D-WP-04-101	area_gis and area_gis_claim read the class with aoa filled at load; drop the circularity flag
+BD-030	B3D-WP-04-102	builds TerrainThresholds { region, edition, max_slope_permille: [u16; 3] } in fforest-core::data_contract (§33.4)
+BD-090	B3D-WP-04-102	uses BD-030's TerrainThresholds and never defines it; keeps its own checks
+BD-123	B3D-WP-04-102	imports TerrainThresholds from fforest-core (BD-030); drop the 'Owner input required' note about BD-090
+BD-126	B3D-WP-04-102	imports TerrainThresholds from fforest-core (BD-030); drop the 'Owner input required' note about BD-090
+BD-132	B3D-WP-04-103	implements LandbaseView::harvest_unit_class: stands from harvest_unit, p90 by BD-126's harvest_unit_terrain over their union, terrain_class at the largest tile slope_err_permille; Unknown(NoEvidence) if the unit or any stand's coverage or terrain is Unknown; test `harvest_unit_class_reads_union`
+BD-126	B3D-WP-04-103	harvest_unit_terrain stays the pure helper BD-132's harvest_unit_class calls; no HarvestUnit class is stored; drop the item-4 flag
+BD-149	B3D-WP-04-103	the frozen LandbaseView includes harvest_unit_class (§13.4)
+BD-350	B3D-WP-04-103	reads a HarvestUnit's terrain through LandbaseView::harvest_unit_class (via the WP-04 exit BD-149)
+BD-130	B3D-WP-04-104	FMT-LBSRC-1 parser and golden accept optional [[source]] positional_accuracy_mm (u32, mm, rounded up); the oracle recipe applies the stage-7 accuracy rule
+BD-137	B3D-WP-04-104	reads positional_accuracy_mm from the sources file
+BD-138	B3D-WP-04-104	stage 7: with min_positional_accuracy_mm set, a unit whose adjacency rests on a source without positional_accuracy_mm or with a larger value has topology Unknown (136); drop the owner-input note; test `positional_accuracy_missing_marks_unknown`
+BD-127	B3D-WP-04-104	TopologyEdition.min_positional_accuracy_mm compares against [[source]] positional_accuracy_mm; drop the item-5 flag
+BD-131	B3D-WP-04-105	writes oracles/landbase/sources/analog-sabinepine-01.toml with synthetic = true, horizon_start = 2026-01-01T00:00:00Z, segmentation_mm = 1, projection_ppm = 400; snapping_mm and the [metric] bounds wait for the lead (see DRAFT_WP-04H-07H.md); replace the owner-input note with that lead item
+BD-139	B3D-WP-04-105	the FS-1 sources file is oracles/landbase/sources/analog-sabinepine-fs1.toml
+BD-132	B3D-WP-04-106	implements LandbaseView::stand_footprint(s) -> Known<FootprintRef> (the stand's ExactFaces footprints row; Unknown(NoEvidence) without coverage); drop the unit_footprint flag; test `stand_footprint_resolves_atoms`
+BD-127	B3D-WP-04-106	writes one ExactFaces footprints row per Stand, keyed by the -24 atoms digest of its coverage atoms
+BD-121	B3D-WP-04-106	the golden includes per-Stand footprints rows
+BD-130	B3D-WP-04-106	the oracle lane writes the per-Stand footprints rows through BD-127's stage
+BD-137	B3D-WP-04-106	the fforest-geo lane writes the per-Stand footprints rows through BD-127's stage
+BD-140	B3D-WP-04-106	a SplitStand amendment writes footprints rows for the new stands
+BD-181	B3D-WP-04-106	a whole-stand OpeningEvent footprint comes from LandbaseView::stand_footprint (via BD-149)
+BD-137	B3D-WP-04-107	--producer fforest-geo with an ExternalOracle --base refuses 110 (exit 2) before reading input; fix: drop --base or pass the base's producer; test `geo_recompile_of_oracle_base_refuses_110`
+BD-130	B3D-WP-04-107	the leaf's flag check raises 110 for that combination
+BD-140	B3D-WP-04-108	a touched tile with no promoted replacement tables refuses 267; tables from another base or producer refuse 119 (exit 3); tests `splice_missing_tile_tables_267`, `splice_foreign_tables_119`
+BD-141	B3D-WP-04-108	the amend row adds refusal 119
+BD-130	B3D-WP-04-109	recipe.toml keeps timeout_s = 14,400 as default and gains optional [[run]] {sources, timeout_s}; a matching --sources path uses its row
+BD-139	B3D-WP-04-109	adds the FS-1 [[run]] row, timeout_s = 144,000; drop the timeout flag
+BD-137	B3D-WP-04-110	"writes fforest-geo's stage-1 admit receipt row (inputs = sorted roots of admitted source bytes, outputs [], counts [(""sources_admitted"", n)])"
+BD-143	B3D-WP-04-111	"EPSG:1188: 10⁴ points over the EPSG:4269 crs.toml area of use, stream ""EPSG:1188""; forward and inverse both GRS80 ECEF chord ≤ 1 mm, round trip ≤ 1 µm, against a PROJ FMT-ORACLE-1 fixture"
+BD-146	B3D-WP-04-112	a gate with no M2-scope record counts as Pending (BlockedByData); NotApplicable cannot occur (240); BET-LB-1 runs call the ingest bin directly, write a P-8 evidence object in CAS and file docs/adr/BET-LB-1.md citing it (B3D-WP-06b-01); drop the item-14 flags
+BD-138	B3D-WP-04-113	openings_known_from = start of the earliest complete admitted event year (1985-01-01 at MVC-0), or the earlier owner-record date; drop the conflict note
+BD-130	B3D-WP-04-113	the oracle recipe uses the same openings_known_from rule
+BD-127	B3D-WP-04-113	fills openings_known_from by the -68 rule
+BD-123	B3D-WP-04-113	done_when patched to the -68 rule (PATCHES_WP-04H)
+BD-140	B3D-WP-04-114	splice-equals-recompile holds for SplitStand, AddTerrainTile and ReplaceSource; RefineFace is checked against a fresh compile after canonical renumbering through the AmendmentFaceMap; test `refineface_equals_fresh_after_renumber`
+BD-141	B3D-WP-04-115	the compile row adds refusal 526 and exit 6; restore `compile_tool_unpinned_526`
+BD-130	B3D-WP-04-115	an FF-ORA pin mismatch raises 526 before the recipe runs
+BD-146	B3D-WP-04-116	MergeStands latency = in-process amend and reseal; it still counts toward the rate
+BD-470	B3D-WP-04-116	BET-LB-1 trial at M3 times MergeStands the same way
+BD-123	B3D-WP-04-29	replace the 'err 0 keeps the inclusive class' reading: Indeterminate iff |p90 − t_k| ≤ err_permille for the deciding bound, err 0 included (§13.4 TerrainRead); test `exact_bound_err0_indeterminate`
+BD-126	B3D-WP-04-29	same: drop the err-0 reading; the stored nominal class keeps inclusive bounds, and every read reclassifies through terrain_class
+BD-132	B3D-WP-00F-3	drop the carried lead item: fforest-landbase::coverage is already a §7.4 leaf-cap module
+BD-122	B3D-WP-00F-3	drop the carried lead item: fforest-landbase::coverage is already a §7.4 leaf-cap module

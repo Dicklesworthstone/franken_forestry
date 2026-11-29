@@ -1,0 +1,2 @@
+req_id	part	old	new
+B3D-LEAD-09	P5A.md	plus an M0 Ed25519 crate row confined to `fforest-gym::arena`, `fforest-ledger::witness` and the recovery drill;	plus an M0 Ed25519 crate row confined to `fforest-gym::arena`, `fforest-ledger::witness` and the recovery drill; peer credentials: an M0 `nix` row (features `user`, `socket`; getuid, getpeereid, SO_PEERCRED) confined to `fforest-gym::peer`;

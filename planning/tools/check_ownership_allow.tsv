@@ -1,0 +1,7 @@
+kind	subject	reason
+registry	registries/gates.toml#schema	R7 lead (LD7-3): typed prose [[gate]]/[[gate.runs]] list gives every field its type, P6_lead.md:134 (§36.1 FMT-GATE-1)
+registry	registries/baselines.toml#schema	R7 P4 (LD7-3): typed prose [[baseline]] list gives every field its type (id string, controller and source digest hex, role string, assumed bool), P4.md:352 (§27.8 FMT-BASELINE-1)
+registry	registries/truth_families.toml#schema	R7 P4 (LD7-3): typed prose [[family]] with [[member]]/[[condition]]/[[sealed]] list gives every field its type (slug, hex digest, status enum, i64 ForestTime, string arrays and per-field nested types), P4.md:266 (§27.6 FMT-TRUTHFAM-1)
+registry	registries/signature_acts.toml#schema	R7 P4 (LD7-3): typed prose [[act]] list gives every field its type (strings id/class/jurisdiction/edition, slug array, positive integer, digest hex), P4.md:1162 (§28.6 FMT-SIGACT-1)
+registry	registries/attacks.toml#schema	R7 P4 (LD7-3): typed prose [[attack]] list gives every field its type (every field a string; phase toy/full, fixture_sha256 lowercase hex), P4.md:785 (§27.20 FMT-ATTACK-1)
+registry	registries/units.toml#schema	R7 P2 (LD7-3): typed prose [[unit]]/[[constant]]/[[rule_edition]]/[[merch_spec]] list gives every field its type (u32 id, QuantityKind tag, ratio strings, BasisTag strings, unit-id/edition/locator strings, sha256 hex, arrays of ExactQty or rule-token strings), P2.md:447 (§8.4 FMT-UNITS-1)

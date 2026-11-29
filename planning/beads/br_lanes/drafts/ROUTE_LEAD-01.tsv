@@ -1,0 +1,10 @@
+bead	req_id	change
+BD-032	B3D-LEAD-01	title now names registries/dimensionless_params.toml; Pinned specifics: its [[param]] row is DimensionlessParamRow {path, fn_name, param, reason}
+BD-039	B3D-LEAD-01	title names FMT-MONEYBASIS-1
+BD-042	B3D-LEAD-01	title names FMT-CONVCARD-1
+BD-045	B3D-LEAD-01	title names FMT-ASSESS-1; CalibrationEvidence/CalibEvidenceKind/VerifiedHumanAct are now defined in plan §7.5 code
+BD-700	B3D-LEAD-01	depends on BD-043 and BD-039 (already in br); cite 101 and 115 owners in Interfaces
+BD-043	B3D-LEAD-01	SupportAtoms and AmendmentProof trait signatures now in plan §9.4 code; Fips is S0 fforest-core::ids
+BD-051	B3D-LEAD-01	AoaSource/AoaVerdict now defined in plan §7.5 code
+BD-052	B3D-LEAD-01	EpistemicFold and SealerState now defined in plan §11.4 code
+BD-030	B3D-LEAD-01	Fips and DrawKey/BranchSpec are S0 fforest-core::ids types BD-030 builds

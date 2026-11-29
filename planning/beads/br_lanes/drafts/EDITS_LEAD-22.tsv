@@ -1,0 +1,40 @@
+req_id	part	old	new
+B3D-LEAD-22b	P3A.md	  0.979 by union bound; this does not model county dependence.	"  0.979 by union bound; this does not model county dependence. The run commits one Claim per evaluated model,
+  stating its pooled 80% holdout coverage at `n_eff` and citing the gate record. These seed no OPEN-CLAIM-2
+  reference class; §16.4's `forecast_error` cites the claim for the belief's growth model (B3D-LEAD-22b)."
+B3D-WP-11a-15	P3A.md	"pub struct RowCheckReceipt { pub plan: PolicyDigest, pub problem: Digest32, pub rows: u32,
+    pub violated: Vec<(RowId, RealizationIdx, ForestTime)>, pub checker: Digest32 }"	"pub struct PlanRef { pub policy: PolicyDigest, pub selection: Vec<(UnitId, UnitColumnRef)> } // FMT-PLANCERT-1/plan
+pub struct RowCheckReceipt { pub plan: PolicyDigest, pub plan_ref: Digest32, pub problem: Digest32, pub rows: u32,
+    pub violated: Vec<(RowId, RealizationIdx, ForestTime)>, pub checker: Digest32 } // plan = PlanRef.policy"
+B3D-WP-11a-15	P3A.md	- **Caller inputs.** §20 builds	"- **Plan reference (B3D-WP-11a-15).** A schedule plan is a `PlanRef`: one `UnitColumnRef` for each unit of the
+  problem, in UnitId order, and the `PolicyDigest` the selection compiles to. Its digest, derive_key
+  `FMT-PLANCERT-1/plan` over its P-8 bytes, is what `schedule check --plan` and `schedule certify --plan` name.
+  The S1 schedule verb driver (BD-364) compiles the selection into a FMT-POLICY-1 `PolicyArtifact` that passes
+  `gym policy check`, stores it in CAS and appends the `PlanRef` to CELL-PLAN; that record binds selection to
+  policy. The driver recompiles before each check or certify, and a different policy digest refuses 218. The K3
+  checker reads the selection alone, never the artifact: a missing, repeated or unoffered column refuses 218.
+  Its `RowCheckReceipt` binds both digests: `plan` (the policy) and `plan_ref`.
+- **Caller inputs.** §20 builds"
+B3D-LEAD-22b	P3A.md	  `QuoteHorizon` preserving `until` and builds the §14.7 `VoiProblem`.	"  `QuoteHorizon` preserving `until` and builds the §14.7 `VoiProblem`. Certify's caller passes `forecast_error`:
+  the §14.8 GATE-GROW-HOLDOUT-01 claim for the belief's growth model (FS-2: GATE-GROW-FS2-HOLDOUT-01's). It is a
+  citation, never a G-WORLD join, so a Sim certificate may cite that Real public-tenant claim (B3D-LEAD-22b)."
+B3D-WP-11a-15	P3A.md	"  candidate plus draft PlanCertificate.
+- **`fforest schedule check`** (M2). `--plan <policy-digest> --rows all|greenup|opening|capacity` → scoped row"	"  candidate `PlanRef` digest plus draft PlanCertificate.
+- **`fforest schedule check`** (M2). `--plan <plan-ref> --rows all|greenup|opening|capacity` → scoped row"
+B3D-WP-11a-15	P3A.md	- **`fforest schedule certify`** (M2). `--plan <digest>` → PlanCertificate.	- **`fforest schedule certify`** (M2). `--plan <plan-ref>` → PlanCertificate.
+B3D-WP-11a-15	P3A.md	FMT-PLANCERT-1 | Persisted ScheduleProblem, PlanCertificate, RowCheckReceipt | 16.4	FMT-PLANCERT-1 | Persisted ScheduleProblem, PlanRef, PlanCertificate, RowCheckReceipt | 16.4
+B3D-LEAD-22e	P2.md	"  BD-292 freezes R, challenges, targets, nulls and both arms as a §10.6 P-8 plan in CAS before BD-260 draws a world
+  (DESIGN values):"	"  BD-292 fixes R, challenges, targets, nulls and both arms (DESIGN values below). BD-882 registers the GATE-CAL
+  truth family and supplies `family`, its FamilyDigest, and `members`, derive_key `FMT-CALPLAN-1/members` over
+  the P-8 list of that family's (Axis, MemberId) rows in (axis, id) order, the roster both arms forecast over.
+  BD-882 then freezes the whole plan as a §10.6 P-8 object in CAS before BD-260 or BD-261 draws a world
+  (B3D-LEAD-22e):"
+B3D-LEAD-22f	P2.md	"pub power: Option<LanePower> }
+    // one Human-committed record per StudyId (else 223); power None keeps the study descriptive (226)
+"	"pub power: Option<LanePower>,
+    pub purpose: StudyPurpose }
+    // one Human-committed record per StudyId (else 223); power None keeps the study descriptive (226)
+pub enum StudyPurpose { Calibration, ValidationOnly } // set at commit (B3D-LEAD-22f); ValidationOnly
+    // (ADR-DATA-02): certificate, Correction, gym weight and pruning uses refuse 181 before any score is read
+"
+B3D-LEAD-22f	P2.md	FMT-STUDY-1 | P-8 frozen study: cut calendar, roster, design, domain, regime, tolerances and lane power | §10.6	FMT-STUDY-1 | P-8 frozen study: cut calendar, roster, design, domain, regime, tolerances, power and purpose | §10.6

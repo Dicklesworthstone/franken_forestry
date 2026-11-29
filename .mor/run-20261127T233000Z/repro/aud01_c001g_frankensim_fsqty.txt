@@ -1,0 +1,12 @@
+## f2cc89fb85: crates/*/Cargo.toml declaring fs-qty (direct)
+direct=58
+## f2cc89fb85: feature gates in crates/*/src/lib.rs
+crates/fs-qty/src/lib.rs:20:#![feature(generic_const_exprs)]
+## crate dir count
+195
+## README publication lines at f2cc89fb85
+18:FrankenSim is an active Rust source workspace for deterministic geometry, certified numerics, meshing, execution, evidence, and design-ledger infrastructure for simulation and design optimization.
+1124:This is the useful part of FrankenSim as a source workspace today. The crates
+1534:| Library substrate | Yes, source workspace | Yes | Yes |
+1611:| crates.io distribution | Not published |
+1633:Yes, as a Rust source workspace and simulation-infrastructure library substrate.

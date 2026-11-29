@@ -1,0 +1,28 @@
+req_id	part	old	new
+B3D-WP-20-01	P01_lead.md	| M1–M2 | BD-645, BD-646, BD-647 |	| M2 | BD-645, BD-646, BD-647 |
+B3D-WP-20-02	P01_lead.md	#   owner_allocation | owner_cash | net_after_costs_and_risk	"#   owner_allocation | owner_cash | net_after_costs_and_risk |
+                                         #   none (I, J: information or assurance)"
+B3D-WP-20-04	P01_lead.md	GATE-REG-01 checks the two both ways.	"GATE-REG-01 checks the two both ways
+  (id, target and beads; bridge_stage for A–H)."
+B3D-WP-20-05	P01_lead.md	"reentry = ""…""                            # condition and cost of the next experiment when parked"	"reentry = ""…""                            # condition and cost of the next experiment after any
+                                         #   outcome; once retired, the §37 re-entry condition"
+B3D-WP-20-08	P3A.md	// K1 fforest-growth: FS-16 reduced site-capital & ecology layer (§5.3 program G, BD-690; M3+ research)	"// K1 fforest-growth: FS-16 reduced site-capital & ecology layer (§5.3 program G, BD-690; M3+ research)
+// Research-track (ADR-TRACK-01): built in experimental/ until a §31.8 amendment moves it here."
+B3D-WP-20-08	P3C.md	// FS-18 prospective causal field-trial registry & StanForD2010 v4.1 file-first adapter (§5.3 program A, BD-692)	"// FS-18 prospective causal field-trial registry & StanForD2010 v4.1 file-first adapter (§5.3 program A, BD-692)
+// BD-692's two types are research-track (ADR-TRACK-01): built in experimental/ until a §31.8 amendment
+// moves them here. TrialDesignRecord below is qualified (BD-624)."
+B3D-WP-20-10	P01_lead.md	`registries/capabilities.toml` row schema (program J1, BD-645; `xtask spec` refuses a missing key):	"`registries/capabilities.toml` row schema (program J1, BD-645; `xtask spec` refuses a missing key). Before
+BD-645 lands, an absent file is zero rows, and BD-627 owns the M0 reader of `id` and `beads` that
+`xtask schedule` and check-partners share:"
+B3D-FINAL-02	P2.md	**World joins (NL-10, G-WORLD).** Match both operands to the verb world before joining.	"**World joins (NL-10, G-WORLD).** Match both operands to the verb world before joining. A ClaimRef that is only
+cited, never combined with the verb's values, is not a join (B3D-LEAD-22b)."
+B3D-FINAL-03	P4.md	| 4,096 nodes; depth 64; 16,384 steps/epoch; 64 KiB |	| 4,096 nodes; depth 64; 16,384 steps/epoch; 64 KiB; schedule-compiled plans: own row (B3D-FINAL-03) |
+B3D-FINAL-04	P3A.md	pub tolerances: [u32; 3], // segmentation mm, snapping mm, projection ppm	pub tolerances: [u32; 4], // segmentation mm, snapping mm, projection ppm, access mm (B3D-FINAL-04)
+B3D-FINAL-04	P3A.md	# projection_ppm = <u32>	"# projection_ppm = <u32>
+# access_mm = <u32>                # UnitAccess snap only (B3D-FINAL-04)"
+B3D-FINAL-09	P3A.md	"stating its pooled 80% holdout coverage at `n_eff` and citing the gate record. These seed no OPEN-CLAIM-2
+  reference class; §16.4's `forecast_error` cites the claim for the belief's growth model (B3D-LEAD-22b)."	"stating its pooled 80% holdout coverage at `n_eff`; the gate record lists the ClaimIds in its inputs, and no
+  Claim cites the record. These seed no OPEN-CLAIM-2 reference class; §16.4's `forecast_error` cites the claim
+  for the belief's growth model (B3D-LEAD-22b)."
+B3D-FINAL-13	P3C.md	pub struct CompatibilityRow { a: RightKind, b: RightKind, rule: Compat, source: CompatSource }	"pub struct CompatibilityRow { a: RightKind, b: RightKind, rule: Compat, source: CompatSource,
+    reading: Option<HumanActId> } // attested reading an Instrument row needs (NL-3); None on Default rows"

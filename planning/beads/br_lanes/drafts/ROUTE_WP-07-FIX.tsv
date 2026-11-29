@@ -1,0 +1,20 @@
+bead	req_id	change
+BD-242	B3D-WP-07a-76	Added by B3 (moved from done_when; B3D-WP-07a-45): detectors.toml rows are frozen before the first confirmation campaign; statistic = paired mean difference against the slate comparator with the largest discovery mean, and a base ≤ 0 fires only on a strict sign change [done_when/title text: PATCHES_WP-07-FIX.tsv]
+BD-242	B3D-WP-07a-76	Added by B3 (moved from done_when; B3D-WP-07a-46): at confirmation a fired invariance detector finalizes the index Inconclusive(Reason { code: <slug>, evidence: None }), spent; at the smoke run the request refuses 612 with no index; statuses and counts go in SealedDetail.detectors, never ReceiptCore
+BD-242	B3D-WP-07a-76	Added by B3 (moved from done_when; B3D-WP-07a-46): FormLineageMonoculture blocks as an invariance firing (same disposition as the four invariance rows)
+BD-233	B3D-WP-07a-77	owns FMT-GYMTRACE-1 (title): TraceEntry, GymObligation, GymObligationState and the obligation id rule as fenced in §27.5 [done_when/title text: PATCHES_WP-07-FIX.tsv]
+BD-230	B3D-WP-07a-77	ChannelId(pub String), AccessClass and Channel { id, claim, access } and TierActionKind are now defined in the §27.4 block (B3D-WP-07a-16, -15); no text change
+BD-231	B3D-WP-07a-77	TierAction, ActionLogged and CheckKind are now fenced in §27.5 with the field types given there (B3D-WP-07a-15); no text change
+BD-220	B3D-WP-07a-78	depends+ BD-330 (M0-freeze exit): DecisionCard.track uses BD-600's S0 Track, which BD-330 carries
+BD-246	B3D-WP-07a-79	owns FMT-EFFECT-1 (title): builds PreparedEffect (FMT-EFFECT-1) in the S0 authz subset [done_when/title text: PATCHES_WP-07-FIX.tsv]
+BD-390	B3D-WP-07a-79	title no longer names FMT-EFFECT-1; it consumes BD-246's FMT-EFFECT-1 unchanged [done_when/title text: PATCHES_WP-07-FIX.tsv]
+BD-732	B3D-WP-07a-80	owns FMT-KA-1 registries/known_answers.toml (title); writes rows to the §27.12 fenced schema [done_when/title text: PATCHES_WP-07-FIX.tsv]
+BD-243	B3D-WP-07a-80	xtask check-ka loads registries/known_answers.toml by the §27.12 fenced schema; no text change
+BD-242	B3D-WP-07a-81	owns FMT-DETECTOR-1 registries/detectors.toml (title) [done_when/title text: PATCHES_WP-07-FIX.tsv]
+BD-244	B3D-WP-07a-82	owns FMT-PLANTED-1 registries/planted.toml (title); writes rows to the §27.13 fenced schema [done_when/title text: PATCHES_WP-07-FIX.tsv]
+BD-220	B3D-WP-07a-83	no longer registers the §26.11 card and inspect verbs (moved to BD-221, M2) [done_when/title text: PATCHES_WP-07-FIX.tsv]
+BD-221	B3D-WP-07a-83	registers `fforest decision card build|list` and `fforest decision inspect` (logs stability, regret and ValueBridge) at M2 beside `decision voi` [done_when/title text: PATCHES_WP-07-FIX.tsv]
+BD-700	B3D-WP-07a-84	builds S0 RiskPreference { MinimaxVsStatusQuo, WeightedFamily { weights: WeightsDigest, grant: Digest32 } } in fforest-core::data_contract with the §20.8 objective and risk DTOs (P-8 golden)
+BD-230	B3D-WP-07a-84	RiskPreference is S0 (BD-700, §20.8): TaskContract embeds it and the K4 wire goldens round-trip it; BD-230 does not define it
+BD-220	B3D-WP-07a-84	DecisionCard and TailField use the S0 RiskPreference (BD-700, §20.8), not a gym type
+BD-240	B3D-WP-07a-84	freezes the S0 RiskPreference (BD-700) in TaskContract; no other change

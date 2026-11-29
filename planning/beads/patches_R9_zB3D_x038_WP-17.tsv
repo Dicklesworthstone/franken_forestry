@@ -1,0 +1,6 @@
+id	field	old	new	reason
+BD-676	title	latent-EIV growth and competing-risk mortality fit	latent-EIV growth and interval-censored cloglog mortality fit	B3D B3D-WP-17-16
+BD-674	depends+		BD-672	B3D B3D-WP-17-09
+BD-675	depends+		BD-672	B3D B3D-WP-17-09
+BD-677	depends+		BD-674	B3D B3D-WP-17-18
+BD-682	depends+		BD-675	B3D B3D-WP-17-19

@@ -1,0 +1,2 @@
+req_id	scope	decision	reason	plan_part	plan_old	plan_new	beads_changed
+B3D-LEAD-14	bead-only	BD-040's RefusalRow coverage includes 248 InvalidEFactor (exit 3, the default), added by batch WP-06.	Every Part II code has its row in BD-040.				BD-040

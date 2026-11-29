@@ -1,0 +1,65 @@
+# aud01_c005_geo_grep.txt 2026-11-28T02:44:05Z  git grep -i -l -E over committed HEAD, *.rs only
+frankensim @ 93cb0d8678: 0 files
+frankensqlite @ 9433883bb: 0 files
+frankenscipy @ f2545c6b0: 0 files
+franken_numpy @ 9e586244: 0 files
+frankenpandas @ 472ee911e: 0 files
+asupersync @ 9c64d5d89: 0 files
+frankengraphdb @ 2be9e1312: 0 files
+frankensearch @ b2793dd2: 0 files
+franken_robotics @ a11fa3c6: 0 files
+## franken_mining @ 1ea859e7
+      28
+## broader pattern (tiff|las|laz|wkt|geojson|raster|crs) per repo, *.rs, counts only
+frankensim: 0
+frankensqlite: 0
+frankenscipy: 0
+franken_numpy: 0
+frankenpandas: 0
+asupersync: 0
+frankengraphdb: 0
+frankensearch: 0
+franken_robotics: 0
+## rerun broader terms with git grep -w (word match), *.rs at HEAD: counts per repo
+frankensim: 147
+frankensqlite: 0
+frankenscipy: 1
+franken_numpy: 0
+frankenpandas: 2
+asupersync: 2
+frankengraphdb: 0
+frankensearch: 0
+franken_robotics: 0
+## frankensim hits (first 15)
+HEAD:crates/fs-bem/examples/fhole_conductance.rs
+HEAD:crates/fs-bem/src/lib.rs
+HEAD:crates/fs-bem/src/plate_aperture.rs
+HEAD:crates/fs-bem/tests/plate_aperture.rs
+HEAD:crates/fs-cli/src/frustum_parity.rs
+HEAD:crates/fs-couple/examples/grand_piano/steinway_d.rs
+HEAD:crates/fs-couple/examples/grand_piano/steinway_resolution_tests.rs
+HEAD:crates/fs-couple/examples/shell_body_modes.rs
+HEAD:crates/fs-euler-disc-e2e/src/audio_resampling.rs
+HEAD:crates/fs-euler-disc-e2e/src/bin/euler_cinematic_denoise.rs
+HEAD:crates/fs-euler-disc-e2e/src/cinematic_finalize.rs
+HEAD:crates/fs-euler-disc-e2e/src/cinematic_fixture.rs
+HEAD:crates/fs-euler-disc-e2e/src/scientific_overlay.rs
+HEAD:crates/fs-evidence/src/cinematic_budget.rs
+HEAD:crates/fs-img/src/cinematic_color.rs
+## per-term file counts, *.rs at HEAD
+frankensim: tiff=0 geotiff=0 laz=0 wkt=0 geojson=0 raster=147 crs=0 gdal=0 utm=0 epsg=0
+frankenscipy: tiff=0 geotiff=0 laz=0 wkt=0 geojson=0 raster=1 crs=0 gdal=0 utm=0 epsg=0
+frankenpandas: tiff=0 geotiff=0 laz=0 wkt=0 geojson=0 raster=2 crs=0 gdal=0 utm=0 epsg=0
+asupersync: tiff=0 geotiff=0 laz=0 wkt=0 geojson=0 raster=0 crs=1 gdal=0 utm=1 epsg=0
+## frankensim tiff hits
+## frankensim crs hits (sample)
+## frankensim wkt/geojson/utm/epsg
+## asupersync, frankenpandas, frankenscipy hits
+HEAD:src/http/h1/codec.rs:1483:    // Reject bare CRs in the buffered head: HTTP/1.x line terminators MUST be
+HEAD:tests/tokio_fs_process_signal_unit_test_matrix.rs:278:// Section 4: Gap closure — FS cancellation (UTM-01, UTM-02)
+HEAD:tests/tokio_fs_process_signal_unit_test_matrix.rs:322:// Section 5: Gap closure — Signal edge cases (UTM-03, UTM-04)
+HEAD:crates/fp-frame/src/plot_render.rs:2150:        // 5. save to unsupported raster format fails closed
+HEAD:crates/frankenpandas/tests/readme_quick_example.rs:7246:    // Unsupported raster format fails closed
+HEAD:crates/fsci-ndimage/src/lib.rs:7626:/// its run root, preserving the first-raster-cell roots and therefore SciPy's
+HEAD:crates/fsci-ndimage/src/lib.rs:7754:    // fill. Pass 1 is a SINGLE raster scan that, for each foreground cell, unions
+HEAD:crates/fsci-ndimage/src/lib.rs:7759:    // labels in raster order. BYTE-IDENTICAL to the BFS: union roots are the

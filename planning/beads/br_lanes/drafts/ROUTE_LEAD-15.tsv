@@ -1,0 +1,27 @@
+bead	req_id	change
+BD-330	B3D-LEAD-15a	depends+ BD-301: the M0 freeze reaches the generated `fforest` bin, so BD-300 and BD-301 are M0. No text change.
+BD-301	B3D-LEAD-15a	Now M0 and a named interface bead (README). `e2e/verbs_generator.sh` gains a step that runs every registered M0 row's `examples` argv through the generated `fforest` bin. It checks that each exit is in the row's `exits` and that stdout parses. It then runs the steps re-homed from BD-049 and BD-051 (their ROUTE rows) on those beads' fixtures. The five substrate help goldens and the gym qualify fixture golden stay. The mechanics that still assume M1 (placement, adapters, FMT-ENV-1, derived flags) are open in DRAFT_LEAD-15.md F1-F4 until the lead rules.
+BD-300	B3D-LEAD-15a	Now M0, as BD-301's only non-M0 ancestor. No text change: its xtask checks need nothing at M1.
+BD-049	B3D-LEAD-15a	"These stay here: apply_card, the six read functions, the units verbs.toml rows, `e2e/apply_card.sh` through units_probe, tests/fixtures/units/ and the registry-level 105/106/109 fix_cmd resolution (xtask check-refusals). These CLI-level assertions move to BD-301's `e2e/verbs_generator.sh`. (1) Each 105/106/109 fix_cmd argv `fforest units cards --from <m> --to <m>` parses to the registered leaf and exits 0 through the bin on cardbook_test.json. (2) The units leaves run through the bin print the bytes units_probe prints for the same fixture. (3) `units map --dry-run` parses as the derived flag and persists nothing. Replace ""the CLI dispatcher is WP-09"" with a pointer to BD-301's steps."
+BD-051	B3D-LEAD-15a	"These stay here: the guards, the claim read functions, the claim verbs.toml rows, `e2e/claim_read.sh` through claim_read_probe and tests/fixtures/claim_read/. These CLI-level assertions move to BD-301's `e2e/verbs_generator.sh`. (1) A claim row with no world bound refuses 110 (exit 2) and never falls back to a default world. (2) FFOREST_WORLD=real:TEN-a with no --world refuses 308, because Real is never resolved implicitly. (3) The claim leaves run through the bin print the bytes claim_read_probe prints for the same fixture. Replace ""resolution is the CLI's job"" with a pointer to BD-301's steps."
+BD-070	B3D-LEAD-15a	"depends+ BD-301. `e2e/ledger.sh` runs its rows through the generated `fforest` bin. The example `fforest-ledger/examples/ledger_verbs.rs` may stay as a library probe. Drop ""The CLI handler is generated at M1 (BD-302)""."
+BD-067	B3D-LEAD-15a	depends+ BD-301. `e2e/replay.sh` runs `fforest ledger replay` through the generated bin (match, 219 and 243).
+BD-082	B3D-LEAD-15a	depends+ BD-301. Its sealed steps in the shared `e2e/replay.sh` run `fforest ledger replay` through the generated bin.
+BD-840	B3D-LEAD-15a	depends+ BD-301. `e2e/bundle.sh` runs `fforest ledger bundle verify` through the generated bin on the clean and tampered goldens.
+BD-108	B3D-LEAD-15a	depends+ BD-301. The ten `fforest data` leaves dispatch through the generated bin, and its M0 leaf tests and `e2e/resolver_verbs.sh` run them through it. The B3D-WP-03-40 fforest-ingest subprocess path is unchanged.
+BD-110	B3D-LEAD-15a	depends+ BD-301 (also reached through BD-108). `e2e/data_gate02.sh` runs its `fforest data` steps through the generated bin.
+BD-131	B3D-LEAD-15a	depends+ BD-301 (also reached through BD-070 and BD-108). `e2e/landbase_mvc0.sh` runs its `fforest data` steps through the generated bin.
+BD-289	B3D-LEAD-15a	"depends+ BD-301. `e2e/wp08_forecast_m0.sh` runs the M0 forecast leaves through the generated bin. This is WP-08's only direct edge to WP-09, and it goes to an interface bead. It amends B3D-WP-08-58's ""WP-08 has no edge to WP-09""."
+BD-346	B3D-LEAD-15b	depends+ BD-141 (BD-346 → BD-186 is already in by B3D-WP-10-06). Before sampling, the sealed WEDGE addendum (B3D-WP-09-37) binds `forest regime compare` (BD-186's row) and the wedge Landbase, which is read through BD-141's rows.
+BD-070	B3D-WP-02b-27	"Write the two §12.4 rows exactly, in §29.4 key order.
+- Give the seven existing read rows the repacked mcp.cluster: act digest, bundle verify, cas get, cas verify, cert show, head and replay go in ledger.read.1, and verify goes in ledger.read.2. Give them the same profile as act digest.
+- Add the library functions act_digest and act_commit, which return P-8 JSON.
+- act commit builds the HumanAct LedgerRecord (kind HumanAct, author = actor), calls fforest_ledger::humanact::verify and appends only on Ok.
+- --dry-run verifies the act and returns the would-be HumanActId.
+- `e2e/ledger.sh` adds these steps:
+  - digest prints the golden signing bytes;
+  - a good signature commits;
+  - a flipped signature byte refuses 247 (exit 7) and appends nothing;
+  - a Real-world body refuses 325 (exit 7);
+  - a fenced writer refuses 238 (exit 6)."
+BD-063	B3D-WP-02b-27	"Its verifier backs `ledger act commit`, so this bead adds no code. Replace the routed citation ""OPEN-B3 B3D-WP-02b-27: the M1 HumanAct signing and commit verbs are open"" with the decision: the M0 rows are BD-070's."

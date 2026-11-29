@@ -1,0 +1,32 @@
+req_id	part	old	new
+B3D-LEAD-01	P2.md	"    NotCalibratable { reason: NotCalibReason } }
+"	"    NotCalibratable { reason: NotCalibReason } }
+pub struct TransformCap { transform: Digest32, ceiling: EvidenceClass } // public mint: TransformCap::assertion
+pub struct CalibrationEvidence { record: CalibRecordId, kind: CalibEvidenceKind, scope: Digest32, // K0 input
+    segment: Digest32, baseline: Option<ForecastId>, split: Option<VintageSplitId>, certificate: Option<Digest32> }
+pub enum CalibEvidenceKind { ProspectiveReceipt, QuietMonitor, Crossing, WithinToleranceCert, DriftAlarm, Hindcast }
+pub struct VerifiedHumanAct { act: HumanActId, signer: Principal, scope: Digest32 } // minted by the HumanAct check
+pub enum AoaVerdict { Inside, Outside, NoTrain }
+pub trait AoaSource { fn verdict(&self, aoa: AoaId) -> AoaVerdict; } // G-AOA: no source, Outside or NoTrain → 212
+"
+B3D-LEAD-01	P2.md	"    SealedWorld { family: FamilyDigest, draw: DrawId } }  // never on a real subject (INV-CLAIM-4)
+"	"    SealedWorld { family: FamilyDigest, draw: DrawId } }  // never on a real subject (INV-CLAIM-4)
+pub trait SupportAtoms { fn atoms(&self, landbase: LandbaseId, unit: &SpatialSupport, at: &TemporalSupport)
+    -> Known<Vec<(CellId, u16, u32)>>; } // (cell, atom index, area_cm2) per CoverageAtom; Unknown is never zero
+pub trait AmendmentProof { fn unchanged(&self, from: LandbaseId, to: LandbaseId, unit: &SpatialSupport)
+    -> Known<bool>; } // Unknown when no amendment map exists (119); LandbaseView implements both (BD-132)
+"
+B3D-LEAD-01	P2.md	"    pub families: Vec<FamilyKind>, pub absence: Vec<AbsenceClass>, pub provenance: DataLaneProvenance }
+"	"    pub families: Vec<FamilyKind>, pub absence: Vec<AbsenceClass>, pub provenance: DataLaneProvenance }
+pub struct EpistemicFold { pub decision_grade: bool, pub active_claim_ceiling: CeilingId, // BD-052; BD-303 adds
+    pub non_decision_reasons: Vec<NonDecisionReason>, pub weakest_class: EvidenceClass, // `provenance`
+    pub weakest_color: Option<Color>, pub states: Vec<KnowledgeState>, pub uu: Vec<UuKind>,
+    pub calibration: Vec<CalibKind>, pub families: Vec<FamilyKind>, pub absence: Vec<AbsenceClass> }
+pub enum SealerState { Separated, Absent } // fold input; None or Absent reports Unsealed (B3D-WP-01b-12)
+"
+B3D-LEAD-01	P2.md	pub struct Fips([u8; 5]); // county code	pub struct Fips([u8; 5]); // S0 fforest-core::ids (S0 FIA DTOs use it); county code
+B3D-LEAD-01	P2.md	pub struct MoneyBasisId(pub Digest32);                                    // BLAKE3 of canonical MoneyBasis	pub struct MoneyBasisId(pub Digest32); // BLAKE3 derive_key `FMT-MONEYBASIS-1` over MoneyBasis P-8 JSON (BD-039)
+B3D-LEAD-01	P2.md	pub struct RefClassRow {	"pub struct DimensionlessParamRow { // registries/dimensionless_params.toml `[[param]]` row (BD-032, INV-UNIT-1)
+    pub path: String, pub fn_name: String, pub param: String, pub reason: String } // stale row → check-claims exit 8
+pub struct RefClassRow {"
+B3D-LEAD-01	P3C.md	pub struct DrawKey(pub Digest32); // keyed draw seed; harness only; S0 fforest-core::ids (BD-030, M0)	pub struct DrawKey(pub Digest32); // S0 fforest-core::ids (BD-030, M0); keyed draw seed; harness only

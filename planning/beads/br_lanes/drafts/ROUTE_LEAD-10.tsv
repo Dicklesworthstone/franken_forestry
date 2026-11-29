@@ -1,0 +1,5 @@
+bead	req_id	change
+BD-163	B3D-LEAD-10	done_when compressed (patched); acceptance prefix follows br
+BD-160	B3D-LEAD-10	cite §34.4 row UA-FSIM-13 (entered at M2), not BD-454; no edge
+BD-166	B3D-LEAD-10	title no longer names FMT-FIAPAIR-1; it writes through BD-700's S0 golden reader
+BD-700	B3D-LEAD-10	owns FMT-FIAPAIR-1 (title); S0 golden reader

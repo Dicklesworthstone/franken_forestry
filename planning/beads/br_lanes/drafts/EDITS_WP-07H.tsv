@@ -1,0 +1,21 @@
+req_id	part	old	new
+B3D-WP-07a-85	P4.md	# scope = <…>                        # spelling open (B3D-WP-07a-85)	"scope = [""GATE-GYM-KA-01""]           # sorted §36 GateIds whose records may cite the row (B3D-WP-07a-85);
+                                     # check-ka: a record of another gate whose inputs hold this row digest, 218"
+B3D-WP-07a-86	P4.md	"BD-244: id, revision, kind
+`px`|`nc`|`foil`, milestone, class `statistical`|`mechanism`, input_sha256, defeat, expected, tolerance, seeds;"	"BD-244: id, revision, kind `px`|`nc`|`foil`,
+milestone, class `statistical`|`mechanism`, input_sha256, defeat, expected, expected_sha256, tolerance, seeds;"
+B3D-WP-07a-86	P4.md	# revision = <…>          # a fix appends the next (B3D-WP-07a-86)	revision = 1              # u32 from 1; a fix appends the next (B3D-WP-07a-86)
+B3D-WP-07a-86	P4.md	"input_sha256 = ""…""        # SHA-256 of the row's hashed inputs (B3D-WP-07a-86)"	"input_sha256 = ""…""        # SHA-256 of the row's hashed inputs, 64 lowercase hex (B3D-WP-07a-86)"
+B3D-WP-07a-86	P4.md	# expected = <…>          # the expected outcome (B3D-WP-07a-86)	"expected = ""…""            # repo-relative path of the expected-outcome bytes (B3D-WP-07a-86)
+expected_sha256 = ""…""     # SHA-256 of those bytes, 64 lowercase hex; a mismatch refuses 218"
+B3D-WP-07a-86	P4.md	# tolerance = <…>         # 0 for a deterministic scorer, else times the paired SE over the seeds (B3D-WP-07a-86)	"tolerance = ""0""           # decimal string: an exact rational multiple of the paired SE; ""0"" if deterministic"
+B3D-WP-07a-86	P4.md	# seeds = [<…>]           # foil rows: the 20 pre-recorded seeds (B3D-WP-07a-86)	# seeds = [<u64>, …]      # foil rows only: exactly 20 pre-recorded u64 seeds; absent on px and nc rows
+B3D-WP-07a-87	P4.md	pub enum GymObligationState { Open, Satisfied, Breached }	"pub enum GymObligationState { Open, Satisfied, Breached }
+// FMT-GYMTRACE-1/checkpoint (B3D-WP-07a-87): §12 bytes, digest derive_key(""FMT-GYMTRACE-1/checkpoint"");
+// world_state and controller_state are FMT-CAS-1 roots of the env's §12 world-state bytes and of the controller
+// state (interpreter slot values, or a native controller's own §12 bytes). Restore is discovery-only (622).
+pub struct Checkpoint { version: u16, epoch: DecisionEpoch, world_state: Digest32, controller_state: Digest32,
+    pending_reservations: Vec<ReservationId>, open_obligations: Vec<ObligationRef>, trace_root: Digest32 }"
+B3D-WP-07a-100	P4.md	`kernel` from the `gym.gen`	`kernel` from the `gym-gen`
+B3D-WP-07b-101	P6_lead.md	KILL-SUB-CLOSURES and the M1 KILL-GROW-COST check) gets no	"KILL-SUB-CLOSURES, the M1 KILL-GROW-COST check, KILL-GYM-4,
+KILL-GYM-6 and the M2 leg of KILL-GYM-FAM) gets no"

@@ -1,0 +1,30 @@
+# aud01_c004_patch_semantics.txt 2026-11-28T02:39:24Z
+## mining 1ea859e7 Cargo.toml:70-90
+expect_used = "deny"
+panic = "deny"
+
+[workspace.metadata.fmine]
+production_language = "rust"
+sole_async_runtime = "asupersync"
+asupersync_pin = "=0.6.2"
+dependency_policy = "deny.toml"
+stack_lock = "franken-stack.lock"
+loc_budget_registry = "registries/loc_budget.toml"
+topology_registry = "registries/workspace_topology.toml"
+lifts_registry = "registries/lifts.toml"
+
+# One asupersync package for the whole graph (plan §27.5, INT-AS-001a check C): fsqlite takes it from crates.io,
+# and this points that request at the revision franken-stack.lock pins (tag v0.6.2).
+[patch.crates-io]
+asupersync = { git = "https://github.com/Dicklesworthstone/asupersync", rev = "a5d23e8dd2c8d776bd02e2da8e38e6296600e84c" }
+## mining: which packages depend on asupersync (1ea859e7 lock)
+name = "fsqlite-core"
+name = "fsqlite-mvcc"
+name = "fsqlite-pager"
+name = "fsqlite-types"
+name = "fsqlite-vdbe"
+name = "fsqlite-vfs"
+name = "fsqlite-wal"
+name = "fsqlite"
+## frankensim working-tree lock (resolver output, mtime 2026-11-25): patch.crates-io asupersync=path(0.7.0) present in f2cc89fb85 Cargo.toml:200-201, yet fsqlite* 0.5.1 resolve registry 0.6.2 -> patch does not unify ^0.6.2 with 0.7.0 (see aud01_c001c, aud01_c001f)
+## crates.io requirement: fsqlite-core 0.5.1 asupersync ^0.6.2 normal (see aud01_c090_frankensqlite.txt)

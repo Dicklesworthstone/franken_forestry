@@ -1,0 +1,32 @@
+req_id	part	old	new
+B3D-WP-15b-03	P3C.md	`ResponseModifier`s only; `contrast` does not ship.	"`ResponseModifier`s only; `contrast` does not ship. While the latest KILL-RISK-PHYS assessment shows it fired,
+  `risk contrast` refuses 424 ContrastWithdrawn (exit 3), every risk envelope lists the fallback in `fallbacks_active`,
+  and insurance scenario and transmission show keep serving."
+B3D-WP-15b-10	P2.md	GATE-FCST-03 | Raw n ≥ n_req;	GATE-FCST-03 | Reconciliation: raw n ≥ n_req;
+B3D-WP-15b-14	P3A.md	"# sim_assumed_fvs_sn_eco_unit = ""<FVS-SN key>""  # only when synthetic = true, else 218 (B3D-WP-04-33)
+"	"# sim_assumed_fvs_sn_eco_unit = ""<FVS-SN key>""  # only when synthetic = true, else 218 (B3D-WP-04-33)
+# seed_domain = ""<SeedRoot domain>""  # synthetic AOI/stand draw, e.g. ""FS2/<basket>/v1""; synthetic only, else 218
+"
+B3D-WP-15b-15	P3A.md	    pub holdout_receipt: Option<Digest32>, pub posture: Fs2BiologyPosture }	"    pub holdout_receipt: Option<Digest32>, pub posture: Fs2BiologyPosture }
+pub struct Fs2BenchInputs { pub baskets: Vec<Vec<u8>> /* P-8 Landbase views, cfg order */,
+    pub corpora: Vec<Vec<u8>> /* P-8 FMT-CORPUS-1 members */, pub parity_fixture: Vec<u8> /* frozen FVS output */,
+    pub gate_records: Vec<Vec<u8>> /* P-8 BD-681/BD-682 records */ } // resolved by the S1/E caller (INV-CX-1)"
+B3D-WP-15b-15	P3A.md	// pub fn run_pnwbc_bench(cfg: &Fs2BenchConfig, ctl: &KernelCtl) -> Result<Fs2BenchReport, Refusal>;	"// pub fn run_pnwbc_bench(cfg: &Fs2BenchConfig, inputs: &Fs2BenchInputs, ctl: &KernelCtl)
+//     -> Result<Fs2BenchReport, Refusal>;"
+B3D-WP-15b-20	P3C.md	contrast, insurance and transmission at M3, before their kernels `BD-474`/`BD-475`, which depend on it).	contrast, insurance and transmission at M3, after their kernels `BD-474`/`BD-475`, and writes their adapters).
+B3D-WP-15b-20	P3C.md	"at M3, before the kernels that
+run them."	"at M3, after the kernels that
+run them (`BD-487`–`BD-489`), and writes their adapters."
+B3D-WP-15b-52	P3C.md	    times: TimeTriple, measurement: EvidenceRef, supersedes: Option<Digest32> } // §25 depletion feed	"    times: TimeTriple, measurement: EvidenceRef, supersedes: Option<Digest32> } // §25 depletion feed
+// DepletionEpoch persists in CELL-EVID as P-8 JSON (`FMT-DEPLETION-1`, `derive_key(""FMT-DEPLETION-1"")`):
+// Registration for a block's first epoch, Supersede (naming the prior record digest) for each revision.
+pub struct SourceReading { stage: String /* cruise|scale|mill|settlement */, measurand: MeasurandId, y: Ratio,
+    claim: ClaimRef }
+pub struct ReconcileReport { sale: SaleId, sources: Vec<SourceReading>, anchor: String, // `field reconcile`
+    posterior_mean: Vec<Ratio>, posterior_cov: Vec<Vec<Ratio>>, intervals_90: Vec<Interval<Ratio>>,
+    epochs: Vec<Digest32>, held: Vec<Refusal> }"
+B3D-WP-15b-52	P3C.md	FMT-CONTRACTOR-1 | Persisted `Contractor`, `WorkOrder` (`CELL-EVID`) and `FieldPrescription` (CAS) P-8 JSON | §24.4	"FMT-CONTRACTOR-1 | Persisted `Contractor`, `WorkOrder` (`CELL-EVID`) and `FieldPrescription` (CAS) P-8 JSON | §24.4
+FMT-DEPLETION-1 | Persisted `DepletionEpoch` (`CELL-EVID`; Registration, then Supersede) P-8 JSON | §24.4"
+B3D-WP-15b-55	P3C.md	GATE-FIELD-01 | ≥ 10⁴ fuzzed files: no untrusted text	GATE-FIELD-01 | Security: ≥ 10⁴ fuzzed files: no untrusted text
+B3D-WP-15b-55	P3C.md	GATE-FIELD-02 | 90% intervals cover 170–190 of 200 planted biases; rank-deficient splits 104 | §24.7	GATE-FIELD-02 | KnownAnswer: 90% intervals cover 170–190 of 200 planted biases; rank-deficient splits 104 | §24.7
+B3D-WP-15b-55	P3C.md	GATE-FIELD-03 | tick-and-flick flags ≥ 98/103	GATE-FIELD-03 | KnownAnswer: tick-and-flick flags ≥ 98/103

@@ -1,0 +1,52 @@
+req_id	scope	decision	reason	plan_part	plan_old	plan_new	beads_changed
+B3D-LEAD-21a	plan+beads	"Ruling 1 of the lead's LEAD-16 follow-up.
+- (a) P-4 gains a fourth kind: 'a format whose type lives in the S1, E or U crate that owns its store or surface'. 520 still checks sibling types in every format. P-4 names the nine: FMT-LEDGER-1, FMT-CAS-1's store (its framing is S0 fforest-core::cas, B3D-LEAD-21b), FMT-WITNESS-1, FMT-BOOTCHAIN-1, FMT-SCORECARD-1, FMT-ENV-1, FMT-VERBS-1, FMT-BRIEF-1 and FMT-VERBPLACE-1. 'Three kinds' becomes 'Four kinds'.
+- (b) The FMT-CARDPIN-1 and FMT-CROSS-1 types move to S0 fforest-core::assurance, as B3D-WP-08-08 did for the gate records. xtask links no forestry crate (B3D-WP-00-10), so xtask keeps its std-only writer (`xtask cards sync`) and reader (`xtask check-crossings`).
+  - BD-449 builds the S0 CardPin types. It is the main-side reader, and the worker (BD-906) reads them through S0.
+  - BD-117 builds the S0 crossings row type and decoder. Its `data exchange promote` lives in U fforest-cli::data::exchange and uses only S0 codecs. The row's from and to closures use the §30.8 ClosureId spelling.
+  - Each builder adds a golden showing that the S0 decoder reads xtask's bytes unchanged.
+  - Neither format is listed in P-4, because both now live in S0."	The LEAD-16 sweep found these eleven formats outside S0/K in no exempt kind (DRAFT_LEAD-16.md, Undecided 1). U cannot import T (plan_now:11274), so neither promote (U) nor the worker (S0/K0 only, plan_now:10827) can use xtask's CardPin or crossings reader.	P5A.md			BD-016, BD-117, BD-448, BD-449, BD-906: CARDPIN-1/CROSS-1 types in S0 assurance, xtask copies stay std-only with goldens; BD-016: quote amended P-4
+B3D-LEAD-21b	plan+beads	"Ruling 2. FMT-CAS-1's framing moves to S0 fforest-core::cas, and the store stays in S1 fforest-ledger::cas.
+- Framing: chunking into 4 MiB leaves, the node body, the FMT-CAS-1/leaf and /node digest framing, and verification of lengths and hashes. It is pure, with no I/O.
+- B3D-WP-01a-47 already puts the root function in that module: `fforest_core::cas::root`, built by BD-044. BD-061 adds the rest of the framing beside it, and keeps the store (the `cas/` paths and the publish order with fsync and rename) in fforest-ledger::cas.
+- The ingest mirror writer (BD-098), the worker (BD-463, BD-464, BD-906) and promote (BD-117) write or verify objects through the S0 framing. Ingest keeps its own file writes, because those closures cannot depend on fforest-ledger.
+- §12.1's homes list, the FMT-CAS-1 paragraph and the §30.5 fforest-core module list name the split."	§12.1 homes CAS only in fforest-ledger (plan_now:2126), but ingest and worker-fsim path deps reach only fforest-core, -claim and -landbase (plan_now:10827), and both closures write FMT-CAS-1 staging objects. The S0 root function already exists (B3D-WP-01a-47).	P2.md, P5A.md			BD-061: framing in S0 fforest-core::cas, store in S1 (done_when patched); BD-044: root stays, module extended; BD-098, BD-117, BD-463, BD-464, BD-906: write or verify through the S0 framing
+B3D-LEAD-21c	bead-only	"Ruling 3. Every `fforest substrate` verb handler runs its xtask command as a subprocess and relays that command's output and exit. This is the pattern `fforest landbase compile` uses for the ingest leaf (plan_now:3004). The verbs are status, drift, drift record, lift list, lift verify, scope status, crate contract and card verify.
+- fforest-cli (U) never decodes FMT-STACK-1, FMT-DRIFT-1, FMT-LIFT-1 or FMT-CARDPIN-1 itself.
+- So P-4's first kind, read only by T xtask, holds for FMT-STACK-1, FMT-DRIFT-1 and FMT-LIFT-1.
+- FMT-ALLOW-1's readers are settled by the plan, and all are xtask:
+  - `xtask check-names` and `check-allowlist` (plan_now:11399);
+  - the verb generator `xtask gen verbs` (BD-301, plan_now:14044), which BD-302 extends (plan_now:14045).
+- FMT-KA-1's fixture loader has no crate in the plan (plan_now:9124). That is filed as undecided in DRAFT_LEAD-21.md only."	§30.10 lists U verbs that return stack-lock rows, drift records and lift rows (plan_now:11107-11110), and U imports E, S1, K and S0 but not T (plan_now:11274).				BD-019, BD-300: substrate handlers relay xtask subprocess output
+B3D-LEAD-21d	plan+beads	"Ruling 4. The plan text now matches B3D-WP-08-08:
+- the §35.2 FMT-ORACLE-1 block names S0 fforest-core::assurance (OracleCaptureRecord, BD-271; OracleId stays BD-030's);
+- the §35.5 FMT-ADVCASE-1 block names it for AdversarialCase (BD-735);
+- the §36.1 block names it for ClaimType, GateRun, GateDef, Verdict, GateMeasurementRecord and GateAddendum (BD-270);
+- the FMT-GATE-1 paragraph names its S0 row decoder (BD-270).
+T fforest-verify::{testpit,gates} keeps the checks, and BD-007's xtask writer stays std-only. The §30.5 fforest-core module list gains `assurance`."	B3D-WP-08-08 (bead-only) homed these types in S0, but the blocks still read as testpit's or xtask's (plan_now:12714, 12763, 12920, 12945), and §30.5's fforest-core list has no assurance module (plan_now:11237).	P6_lead.md, P5A.md			BD-007: S0 decoder is BD-270's, xtask writer std-only; BD-270, BD-271, BD-735: plan now names their home
+B3D-LEAD-21e	plan+beads	"Ruling 5.
+- TreatmentHistory entries gain a fourth element, Option<(SpeciesCode, StockClass)>.
+  - A §15.4 Plant action appends (at, PlantingDensity, Some(tpa as trees/ac), Some((species, stock))).
+  - An observed Treatment record (§14.4, plan_now:3560) and every other kind append None.
+  - Some on a kind other than PlantingDensity refuses 218.
+- PlantingSpec (BD-155, B3D-WP-05a-111) gains the stock. **Fix:** it goes on each entry, as species: Vec<(SpeciesCode, QtyValue, StockClass)>, not as one top-level field.
+  - A list takes at most one batch per year (BD-155).
+  - B3D-WP-05b-24 maps every Plant action that fires on one date to one PlantingSpec, and allows mixed stock.
+  - A single stock field would refuse a mixed-stock planting.
+- Response dose for a planting date:
+  - A Response card (GrowthCard kind Response) that declares species groups reads, for each of its groups, the summed tpa of that date's entries whose species is in the group.
+  - A Response card that declares no groups reads the tpa summed over every entry, including None entries.
+  - **Fix:** this is an exception, for Response cards only, to B3D-WP-05a-120's default that an undeclared card has one group per species. Survival and Ceiling cards keep that default.
+- **Fix:** StockClass moves from the §15.4 regime block (K2) to fforest-growth::state (§14.4, K1), because TreatmentHistory and PlantingSpec are K1 and cannot import K2 (524). BD-150 builds it and BD-180 imports it, with the same spelling in FMT-REGIME-1."	§14.4's TreatmentHistory holds (ForestTime, TreatmentKind, Option<Qty>) (plan_now:3452), so a planting's species and stock were lost after regen. StockClass sits in the K2 regime block (plan_now:4375), and K1 cannot import K2.	P3A.md			BD-150: TreatmentHistory 4th element and StockClass; BD-180: imports StockClass; BD-181, BD-161: append entries; BD-155: per-entry stock; BD-171, BD-152: Response dose rule
+B3D-LEAD-21f	bead-only	Ruling 6. A GrowthCard of kind Taper, Defect, Survival or ProductClass has form = CardForm::Table with no rows. Any other form on those kinds refuses 218 at read_corpus. The relation lives in the body. Writers of those kinds write Table([]).	GrowthCard carries a form for every kind (B3D-WP-05a-10), and these four kinds keep their relation in the body (B3D-WP-05a-30, -104), so form was unstated.				BD-152: 218 check; BD-155: fixture Taper, Survival and ProductClass cards write Table([]); BD-207: fixture taper and defect cards
+B3D-LEAD-21g	plan+beads	"Ruling 7. TaperBody, DefectBody and DefectCode (B3D-WP-05a-104) go in the §14.4 fenced block, immediately after StemProfileRef, at the head of the fforest-growth::cards types. BD-207 (WP-06) reads them.
+- The shapes are unchanged: TaperBody { equation, rows: Vec<(SpeciesCode, Vec<f64>)> }, DefectBody { codes }, and DefectCode { code: u16, defect: String, boundaries: Vec<Ratio> }.
+- GrowthCard and the other bodies stay bead types."	BD-207 is the one reader outside WP-05 (DRAFT_LEAD-16.md, Undecided 7), and StemProfileRef names the taper and defect cards by CardRef (plan_now:3467).	P3A.md			BD-152: bodies now plan-named; BD-207: cite §14.4; BD-155: R8 coefficients from TaperBody
+B3D-LEAD-21h	bead-only	"Ruling 8. GrowthCardKind gains Ceiling, and GrowthCardBody gains Ceiling(CeilingBody). This is the M-FVS-SN signed ceiling card that BD-154 freezes.
+- Shapes: CeilingBody { rows: Vec<CeilingRow> }, and CeilingRow { species_group: String, dbh_in_max: f32, ba_ft2_ac: Interval, sdi_max: f32 }. These are exactly the per-group values B3D-WP-05a-110 freezes in the signed card.
+- The envelope, with its release cells, stays in the card's own validity: GrowthValidity, as B3D-WP-05a-110 places it.
+- Rules: rows are sorted by species_group and unique. Each species_group is a group key of the card (B3D-WP-05a-120), and every key has a row. Otherwise the card refuses 218.
+- **Fix:** form is CardForm::Table with no rows, because the relation lives in the body. This extends B3D-LEAD-21f's rule to the new kind.
+- The file is cards/growth/ceiling/<cardref hex>.json (B3D-WP-05a-10).
+- AxisMember.card for the four M-FVS-SN members names this card."	BD-154 freezes per-group (dbh_in_max, ba_ft2_ac, sdi_max) ceilings in 'the member's coefficient card (a B3D-WP-05a-10 growth card)', but GrowthCardKind has no kind or body for it.				BD-152: Ceiling kind and body with 218 checks (done_when patched); BD-154: writes the Ceiling card and names it in AxisMember.card (depends+ BD-152); BD-156: checks the ceiling fixture against it
+B3D-LEAD-21i	answered	Ruling 9. The BD-652 route from B3D-WP-00-46 stands as filed and is still pending in ROUTED.tsv: name the recovery drill's module or target path. FF-ED25519-00's confined_to lists it, and BD-013 checks it. No new route is added, so the work is not listed twice. When BD-652 names the path, the §30.6 row's 'the recovery drill (BD-652)' cell takes it in a later plan edit.	ROUTED.tsv: BD-652, B3D-WP-00-46, pending.				none (BD-652's B3D-WP-00-46 route stays pending)

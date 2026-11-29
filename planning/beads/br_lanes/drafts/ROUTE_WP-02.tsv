@@ -1,0 +1,106 @@
+bead	req_id	change
+BD-006	B3D-WP-02a-03	seeds the App. I rows for 245 (LedgerUnwritable, exit 5, owner §12.5) and 246 (DeterminismScanViolation, exit 8, owner §12.5) under the B3D-WP-01a-13 split
+BD-006	B3D-WP-02b-06	seeds the App. I row for 629 (ReceiptNotReleased, exit 6, owner §27.18) under the B3D-WP-01a-13 split
+BD-007	B3D-WP-02b-11	seed every §36 gate row at commit 1 (claim, owner, threshold, runs) [done_when/title text: PATCHES_WP-02.tsv]
+BD-007	B3D-WP-02b-14	export names blobs as stated
+BD-012	B3D-WP-02a-28	accepts the pushed ref or verified bundle for both pins
+BD-021	B3D-WP-02a-16	receipt records each closure's UTC start and end; local/remote agreement excludes those timings [done_when/title text: PATCHES_WP-02.tsv]
+BD-030	B3D-WP-02a-06	LedgerCell field private; checked `new` and CELL_* consts; decode 218, CLI 110
+BD-040	B3D-WP-02a-03	Part II range becomes 210–246; rows 245 LedgerUnwritable (exit 5) and 246 DeterminismScanViolation (exit 8, B3D-WP-02b-13) [done_when/title text: PATCHES_WP-02.tsv]
+BD-040	B3D-WP-02b-13	row 246 DeterminismScanViolation exit 8 (patched under B3D-WP-02a-03)
+BD-060	B3D-WP-02a-01	implement the §12 binary rule for LedgerRecord, frames, CommittedHead and segment headers, with goldens for every RecordKind and genesis
+BD-060	B3D-WP-02a-02	record digest under FMT-LEDGER-1/record; golden chain of three records
+BD-060	B3D-WP-02a-03	segment header (version, WorldKind) and orphan-tail preservation follow the BD-062 layout
+BD-060	B3D-WP-02a-04	version-keyed reader table; cfg(test) v2 proves N/N−1 dispatch; unknown version 218 [done_when/title text: PATCHES_WP-02.tsv]
+BD-060	B3D-WP-02a-05	add the cites field to the codec and goldens; GC roots = committed bodies and cites plus staging pins
+BD-060	B3D-WP-02a-07	add the author field to the codec and goldens
+BD-062	B3D-WP-02a-03	pin the cell layout, segment rollover, 0700 parent, orphan copy, batch identity and lost-ack lookup; writes to a read-only cell refuse 245 (exit 5) with head unchanged [done_when/title text: PATCHES_WP-02.tsv]
+BD-062	B3D-WP-02a-06	test that an unlisted cell number never constructs [done_when/title text: PATCHES_WP-02.tsv]
+BD-063	B3D-WP-02a-05	resolve LedgerRecord.cites: miss 217, superseded 214 [done_when/title text: PATCHES_WP-02.tsv]
+BD-065	B3D-WP-02a-02	FMT-FORECASTER-1 id uses its format name as context
+BD-065	B3D-WP-02a-07	235 from LedgerRecord.author per kind; the principal index is its projection [done_when/title text: PATCHES_WP-02.tsv]
+BD-065	B3D-WP-02a-08	build SegmentKey, CorrectionTag and ForecasterIdentity in fforest-verify::forecast (K4) [done_when/title text: PATCHES_WP-02.tsv]
+BD-065	B3D-WP-02a-26	procedure = FMT-FORECASTER-1 id; LegacyAuthorSegment type; 229 on runtime pooling [done_when/title text: PATCHES_WP-02.tsv]
+BD-066	B3D-WP-02a-01	FMT-CERT-1 goldens follow the §12 binary rule
+BD-066	B3D-WP-02a-02	CertRef, SemanticsDigest, BuildDigest and SeedPlanId under the stated contexts and inputs
+BD-066	B3D-WP-02a-09	Certificate, KernelRow and kernels.toml parsing in fforest-ledger::replay
+BD-066	B3D-WP-02a-10	trace = FMT-CAS-1 root of ordered (step, KernelRef, class, output digest) entries
+BD-066	B3D-WP-02a-11	kernels.toml spelling, sort and uniqueness checks; 527 for TOML subset, 218 otherwise
+BD-067	B3D-WP-02a-10	compare trace entries in order; 219 names the first differing kernel and class
+BD-067	B3D-WP-02a-12	owns the 243 check over a minimal retention-index and reader interface [done_when/title text: PATCHES_WP-02.tsv]
+BD-067	B3D-WP-02b-19	absent certificate without --campaign refuses 217
+BD-068	B3D-WP-02a-01	FMT-WITNESS-1 goldens follow the §12 binary rule
+BD-068	B3D-WP-02a-02	WitnessDigest under FMT-WITNESS-1
+BD-068	B3D-WP-02a-13	manifest = FMT-ANCHOR-1 digest of the head; GitReceive token bytes and Ed25519 check; bad token or manifest 218 [done_when/title text: PATCHES_WP-02.tsv]
+BD-068	B3D-WP-02b-03	verifies GitReceive signatures with Ed25519
+BD-068	B3D-WP-02b-12	add witness::gate_eligible (225; Sim exempt)
+BD-069	B3D-WP-02a-14	runtime refusal is 308 (exit 7) [done_when/title text: PATCHES_WP-02.tsv]
+BD-070	B3D-WP-02a-15	write the listed role, schemas, worlds, kinds, latency, timeouts, refusals and id_discovery [done_when/title text: PATCHES_WP-02.tsv]
+BD-070	B3D-WP-02b-17	bundle verify row: <bundle> is an FMT-BUNDLE-1 directory path
+BD-070	B3D-WP-02b-19	replay row gains --campaign <CampaignId>
+BD-071	B3D-WP-02a-16	pairs from one receipt per revision, 20 distinct revisions, one P-8 CAS evidence object [done_when/title text: PATCHES_WP-02.tsv]
+BD-072	B3D-WP-02a-17	allowed set = slim-runtime-profile features at =0.7.0; absent closures report absent/0 ids
+BD-072	B3D-WP-02b-04	expose the listener (peer uid), entropy and clock APIs from fforest-runtime
+BD-073	B3D-WP-02a-19	derive K_n per INV-CX-2 into KernelCtl.seed; golden for replicates 0..3 [done_when/title text: PATCHES_WP-02.tsv]
+BD-073	B3D-WP-02a-27	ReplicatePlan now/class copied into KernelCtl; Plan refusal 110 before any spawn [done_when/title text: PATCHES_WP-02.tsv]
+BD-074	B3D-WP-02a-20	checkpoint record via BD-062; restart reruns; interrupt recovers last committed head [done_when/title text: PATCHES_WP-02.tsv]
+BD-074	B3D-WP-02a-20	depends+ BD-062
+BD-076	B3D-WP-02a-21	drop the runtime ingest query; keep the static Cx scan [done_when/title text: PATCHES_WP-02.tsv]
+BD-077	B3D-WP-02a-18	its FF-AS-00 admission record names WP-02 as the admitting package, matching the corrected §30.6 row
+BD-077	B3D-WP-02a-22	compare the probe's P-8 goldens with main-production's
+BD-077	B3D-WP-02a-23	depends+ BD-540
+BD-077	B3D-WP-02a-24	registered argv `xtask check-substrate` [done_when/title text: PATCHES_WP-02.tsv]
+BD-077	B3D-WP-02a-28	GATE-SUB-01 waits on the owner action; without it, Fail/529 and the bead stays open [done_when/title text: PATCHES_WP-02.tsv]
+BD-077	B3D-WP-02b-18	rerun admit-probe after BD-072…BD-076
+BD-078	B3D-WP-02a-03	the crash suite uses the BD-062 paths and asserts 245 on a read-only cell
+BD-078	B3D-WP-02b-11	freeze scope and argv before the run (Discipline)
+BD-078	B3D-WP-02b-15	measurements bind the storage-model digest
+BD-078	B3D-WP-02b-16	measurements carry RPO and RTO
+BD-079	B3D-WP-02b-11	freeze scope and argv before the run (Security)
+BD-079	B3D-WP-02b-12	synthetic non-Sim batches through gate_eligible
+BD-080	B3D-WP-02b-05	sealer-user.sh prints these user, group and path values; ADR at docs/adr/ADR-GYM-04.md
+BD-081	B3D-WP-02b-01	e2e covers the oversized frame (110, close) and refusal replies
+BD-081	B3D-WP-02b-03	campaign and attestation keys generated and held in the sealer store; public keys published with heads
+BD-081	B3D-WP-02b-04	sealer uses only the fforest-runtime APIs for socket, peer uid, entropy and time
+BD-081	B3D-WP-02b-06	TaskContractDigest lock; 626 at estimate; 613 against the fixture cost table; 629 early receipt; 330 wrong principal [done_when/title text: PATCHES_WP-02.tsv]
+BD-081	B3D-WP-02b-06	completes row 629's retry fields (retryable, retry_after_s) with a fixture [done_when/title text: PATCHES_WP-02.tsv]
+BD-081	B3D-WP-02b-14	CELL-GYM Custom numbers listed in fforest-gym CONTRACT.md
+BD-082	B3D-WP-02b-06	campaign open/close via the sealer-local admin command under the service uid
+BD-082	B3D-WP-02b-19	sealed replay goes through --campaign and returns only the status result
+BD-083	B3D-WP-02b-02	probe library in arena::probe; layers.toml row
+BD-083	B3D-WP-02b-07	separated iff all listed predicates hold, else absent
+BD-084	B3D-WP-02b-02	seal in arena::seal, re-exported; mint/open pub(in crate::arena); layers.toml row
+BD-085	B3D-WP-02b-08	toy world from BD-073/BD-067 fixtures; truth in SealedTruth; four 32-byte hex canaries
+BD-086	B3D-WP-02b-05	unprivileged tests run as fforest-agent-test
+BD-086	B3D-WP-02b-08	T04 and T13–T16 search for the four canaries
+BD-086	B3D-WP-02b-09	check-seal refusals 528/218/527; fixture path and predicate id grammar [done_when/title text: PATCHES_WP-02.tsv]
+BD-087	B3D-WP-02b-10	measurements bind the session transcript digest and the attacks.toml row digests
+BD-087	B3D-WP-02b-11	freeze scope and argv before the run (Security)
+BD-088	B3D-WP-02b-11	freeze scope and argv before the run (Discipline)
+BD-088	B3D-WP-02b-13	banned set, scope, 246 (exit 8), roster and the two-record form [done_when/title text: PATCHES_WP-02.tsv]
+BD-089	B3D-WP-02b-20	api-listing freeze for the four crates [done_when/title text: PATCHES_WP-02.tsv]
+BD-091	B3D-WP-02a-21	an ingest query runs through fsqlite::blocking with no forestry Cx reference [done_when/title text: PATCHES_WP-02.tsv]
+BD-280	B3D-WP-02a-26	pooling join takes SegmentKey only, so LegacyAuthorSegment is rejected by type
+BD-282	B3D-WP-02b-12	reuse BD-068's gate_eligible (existing edge)
+BD-348	B3D-WP-02a-16	cites BD-071's evidence object as KILL-SUB-CLOSURES support (no edge change)
+BD-446	B3D-WP-02a-28	GATE-LIFT-01 waits on the same owner action
+BD-540	B3D-WP-02a-23	scope: any verified export [done_when/title text: PATCHES_WP-02.tsv]
+BD-540	B3D-WP-02b-14	import as one CELL-EVID GateRecord record; find blobs by the stated names; Cargo.lock from its blob [done_when/title text: PATCHES_WP-02.tsv]
+BD-651	B3D-WP-02a-03	planted unadmitted filesystem and network-mount fixtures open read-only and refuse 245 with no append
+BD-651	B3D-WP-02b-15	ext4/APFS model, crash methods, P-8 storage-model JSON [done_when/title text: PATCHES_WP-02.tsv]
+BD-652	B3D-WP-02a-12	fills the retention index and tombstones; its drill asserts BD-067's 243 [done_when/title text: PATCHES_WP-02.tsv]
+BD-652	B3D-WP-02a-12	depends+ BD-067
+BD-652	B3D-WP-02b-03	synthetic recovery keys sign the manifest and receipt contexts
+BD-652	B3D-WP-02b-16	synthetic journals, v1/v2/v3 test family, fixture cipher, RPO/RTO in measurements
+BD-750	B3D-WP-02a-22	build the fsci P-7 probe package (not a ClosureProbe row)
+BD-750	B3D-WP-02b-18	feature-graph and binary digests under the stated contexts; rusage RSS
+BD-840	B3D-WP-02a-13	verify GitReceive tokens offline with the same check
+BD-840	B3D-WP-02b-12	unanchored registration 225 via gate_eligible
+BD-840	B3D-WP-02b-17	read FMT-BUNDLE-1 directories; tamper goldens
+BD-865	B3D-WP-02a-01	FMT-CREQ-1/RECEIPT-1/TRANSCRIPT-1 goldens follow the §12 binary rule (B3D-WP-02b-01)
+BD-865	B3D-WP-02a-09	wire types use BD-041's S0 DeterminismClass [done_when/title text: PATCHES_WP-02.tsv]
+BD-865	B3D-WP-02b-01	frame bound, call tags, reply status, commit result, refusal payload and the three digest contexts; goldens [done_when/title text: PATCHES_WP-02.tsv]
+BD-865	B3D-WP-02b-02	types in fforest-gym::wire; layers.toml row [done_when/title text: PATCHES_WP-02.tsv]
+BD-865	B3D-WP-02b-03	Signature fields use Ed25519 per the custody rule
+BD-073	B3D-WP-02a-19	"compose each identity draw key as the first 12 bytes of derive_key(""FFOREST-PHILOX-1/draw"") over K_n (12 B) then the identity key (12 B); golden for one composed key; test that the same identity in replicates n and m gets different keys and that K_n is not recoverable from a composed key plus its identity key"
+BD-041	B3D-WP-02a-19	the identity-tuple key golden is unchanged; note that runtime composes it with K_n under FFOREST-PHILOX-1/draw (BD-073)

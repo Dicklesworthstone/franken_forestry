@@ -1,0 +1,197 @@
+bead	req_id	change
+BD-635	B3D-WP-20-01	"LEAD DECISION B3D-WP-20-01: BD-635: J row target ""M2""; BD-649: reads J at M2; BD-645, BD-646, BD-647: J target M2"
+BD-645	B3D-WP-20-01	"LEAD DECISION B3D-WP-20-01: BD-635: J row target ""M2""; BD-649: reads J at M2; BD-645, BD-646, BD-647: J target M2"
+BD-646	B3D-WP-20-01	"LEAD DECISION B3D-WP-20-01: BD-635: J row target ""M2""; BD-649: reads J at M2; BD-645, BD-646, BD-647: J target M2"
+BD-647	B3D-WP-20-01	"LEAD DECISION B3D-WP-20-01: BD-635: J row target ""M2""; BD-649: reads J at M2; BD-645, BD-646, BD-647: J target M2"
+BD-649	B3D-WP-20-01	"LEAD DECISION B3D-WP-20-01: BD-635: J row target ""M2""; BD-649: reads J at M2; BD-645, BD-646, BD-647: J target M2"
+BD-635	B3D-WP-20-02	"LEAD DECISION B3D-WP-20-02: BD-635: I and J rows bridge_stage ""none"", check-programs accepts the spelling; BD-644, BD-645: row reads ""none"""
+BD-644	B3D-WP-20-02	"LEAD DECISION B3D-WP-20-02: BD-635: I and J rows bridge_stage ""none"", check-programs accepts the spelling; BD-644, BD-645: row reads ""none"""
+BD-645	B3D-WP-20-02	"LEAD DECISION B3D-WP-20-02: BD-635: I and J rows bridge_stage ""none"", check-programs accepts the spelling; BD-644, BD-645: row reads ""none"""
+BD-635	B3D-WP-20-03	LEAD DECISION B3D-WP-20-03: BD-635: M0 row values
+BD-635	B3D-WP-20-04	LEAD DECISION B3D-WP-20-04: BD-635: issues.jsonl reader, closer table, §5.3 table comparison added to xtask check-registries; BD-649
+BD-649	B3D-WP-20-04	LEAD DECISION B3D-WP-20-04: BD-635: issues.jsonl reader, closer table, §5.3 table comparison added to xtask check-registries; BD-649
+BD-635	B3D-WP-20-05	LEAD DECISION B3D-WP-20-05: BD-635: reentry rule; BD-636 to BD-644, BD-647: rewrite their row reentry with each outcome; BD-649: reads it
+BD-636	B3D-WP-20-05	LEAD DECISION B3D-WP-20-05: BD-635: reentry rule; BD-636 to BD-644, BD-647: rewrite their row reentry with each outcome; BD-649: reads it
+BD-644	B3D-WP-20-05	LEAD DECISION B3D-WP-20-05: BD-635: reentry rule; BD-636 to BD-644, BD-647: rewrite their row reentry with each outcome; BD-649: reads it
+BD-647	B3D-WP-20-05	LEAD DECISION B3D-WP-20-05: BD-635: reentry rule; BD-636 to BD-644, BD-647: rewrite their row reentry with each outcome; BD-649: reads it
+BD-649	B3D-WP-20-05	LEAD DECISION B3D-WP-20-05: BD-635: reentry rule; BD-636 to BD-644, BD-647: rewrite their row reentry with each outcome; BD-649: reads it
+BD-636	B3D-WP-20-06	LEAD DECISION B3D-WP-20-06: BD-636 to BD-644, BD-647: one program report each; BD-649: reads them
+BD-644	B3D-WP-20-06	LEAD DECISION B3D-WP-20-06: BD-636 to BD-644, BD-647: one program report each; BD-649: reads them
+BD-647	B3D-WP-20-06	LEAD DECISION B3D-WP-20-06: BD-636 to BD-644, BD-647: one program report each; BD-649: reads them
+BD-649	B3D-WP-20-06	LEAD DECISION B3D-WP-20-06: BD-636 to BD-644, BD-647: one program report each; BD-649: reads them
+BD-636	B3D-WP-20-07	LEAD DECISION B3D-WP-20-07: BD-636 to BD-644, BD-647: outcome rule frozen in thresholds; BD-649
+BD-644	B3D-WP-20-07	LEAD DECISION B3D-WP-20-07: BD-636 to BD-644, BD-647: outcome rule frozen in thresholds; BD-649
+BD-647	B3D-WP-20-07	LEAD DECISION B3D-WP-20-07: BD-636 to BD-644, BD-647: outcome rule frozen in thresholds; BD-649
+BD-649	B3D-WP-20-07	LEAD DECISION B3D-WP-20-07: BD-636 to BD-644, BD-647: outcome rule frozen in thresholds; BD-649
+BD-636	B3D-WP-20-08	LEAD DECISION B3D-WP-20-08: BD-636, BD-637, BD-638, BD-640, BD-641, BD-642, BD-644, BD-690, BD-692: module homes in experimental/ fforest-slice
+BD-637	B3D-WP-20-08	LEAD DECISION B3D-WP-20-08: BD-636, BD-637, BD-638, BD-640, BD-641, BD-642, BD-644, BD-690, BD-692: module homes in experimental/ fforest-slice
+BD-638	B3D-WP-20-08	LEAD DECISION B3D-WP-20-08: BD-636, BD-637, BD-638, BD-640, BD-641, BD-642, BD-644, BD-690, BD-692: module homes in experimental/ fforest-slice
+BD-640	B3D-WP-20-08	LEAD DECISION B3D-WP-20-08: BD-636, BD-637, BD-638, BD-640, BD-641, BD-642, BD-644, BD-690, BD-692: module homes in experimental/ fforest-slice
+BD-641	B3D-WP-20-08	LEAD DECISION B3D-WP-20-08: BD-636, BD-637, BD-638, BD-640, BD-641, BD-642, BD-644, BD-690, BD-692: module homes in experimental/ fforest-slice
+BD-642	B3D-WP-20-08	LEAD DECISION B3D-WP-20-08: BD-636, BD-637, BD-638, BD-640, BD-641, BD-642, BD-644, BD-690, BD-692: module homes in experimental/ fforest-slice
+BD-644	B3D-WP-20-08	LEAD DECISION B3D-WP-20-08: BD-636, BD-637, BD-638, BD-640, BD-641, BD-642, BD-644, BD-690, BD-692: module homes in experimental/ fforest-slice
+BD-690	B3D-WP-20-08	LEAD DECISION B3D-WP-20-08: BD-636, BD-637, BD-638, BD-640, BD-641, BD-642, BD-644, BD-690, BD-692: module homes in experimental/ fforest-slice
+BD-692	B3D-WP-20-08	LEAD DECISION B3D-WP-20-08: BD-636, BD-637, BD-638, BD-640, BD-641, BD-642, BD-644, BD-690, BD-692: module homes in experimental/ fforest-slice
+BD-349	B3D-WP-20-09	LEAD DECISION B3D-WP-20-09: BD-645: xtask spec in xtask; BD-646: fforest-slice::contracts, depends+ BD-349; BD-647: fforest-slice::adversary
+BD-645	B3D-WP-20-09	LEAD DECISION B3D-WP-20-09: BD-645: xtask spec in xtask; BD-646: fforest-slice::contracts, depends+ BD-349; BD-647: fforest-slice::adversary
+BD-646	B3D-WP-20-09	LEAD DECISION B3D-WP-20-09: BD-645: xtask spec in xtask; BD-646: fforest-slice::contracts, depends+ BD-349; BD-647: fforest-slice::adversary
+BD-647	B3D-WP-20-09	LEAD DECISION B3D-WP-20-09: BD-645: xtask spec in xtask; BD-646: fforest-slice::contracts, depends+ BD-349; BD-647: fforest-slice::adversary
+BD-620	B3D-WP-20-10	LEAD DECISION B3D-WP-20-10: BD-627 (WP-00): minimal [[capability]] id/beads reader, absent file = zero rows; BD-620 (WP-19): check-partners uses it; BD-645: full schema, keeps the two keys, adds resolution fixtures
+BD-627	B3D-WP-20-10	LEAD DECISION B3D-WP-20-10: BD-627 (WP-00): minimal [[capability]] id/beads reader, absent file = zero rows; BD-620 (WP-19): check-partners uses it; BD-645: full schema, keeps the two keys, adds resolution fixtures
+BD-645	B3D-WP-20-10	LEAD DECISION B3D-WP-20-10: BD-627 (WP-00): minimal [[capability]] id/beads reader, absent file = zero rows; BD-620 (WP-19): check-partners uses it; BD-645: full schema, keeps the two keys, adds resolution fixtures
+BD-635	B3D-WP-20-11	LEAD DECISION B3D-WP-20-11: BD-635: fixed stop/park sets, Qualified rule, latest = last in file order; BD-649
+BD-649	B3D-WP-20-11	LEAD DECISION B3D-WP-20-11: BD-635: fixed stop/park sets, Qualified rule, latest = last in file order; BD-649
+BD-645	B3D-WP-20-12	LEAD DECISION B3D-WP-20-12: BD-645: outputs, labels and --check
+BD-645	B3D-WP-20-13	LEAD DECISION B3D-WP-20-13: BD-645: the three lints
+BD-647	B3D-WP-20-14	LEAD DECISION B3D-WP-20-14: BD-647: case home and handoff
+BD-647	B3D-WP-20-15	LEAD DECISION B3D-WP-20-15: BD-647: generator, rediscovery, small, misses, useful policy
+BD-646	B3D-WP-20-16	LEAD DECISION B3D-WP-20-16: BD-646: StatisticalContract form
+BD-691	B3D-WP-20-17	LEAD DECISION B3D-WP-20-17: BD-691, BD-895: admissible_days and FuelCard
+BD-895	B3D-WP-20-17	LEAD DECISION B3D-WP-20-17: BD-691, BD-895: admissible_days and FuelCard
+BD-895	B3D-WP-20-18	LEAD DECISION B3D-WP-20-18: BD-895: fixture card values and draws
+BD-643	B3D-WP-20-19	LEAD DECISION B3D-WP-20-19: BD-643: treated policy digest and fixtures
+BD-692	B3D-WP-20-20	LEAD DECISION B3D-WP-20-20: BD-692: VOE, id (B3D-WP-19-07), StanForD versions, fixtures
+BD-636	B3D-WP-20-21	LEAD DECISION B3D-WP-20-21: BD-636: retrospective RDA analysis; real_eligibility []
+BD-690	B3D-WP-20-22	LEAD DECISION B3D-WP-20-22: BD-690: witness rule and 701
+BD-641	B3D-WP-20-23	LEAD DECISION B3D-WP-20-23: BD-641: meaning of real constraint
+BD-637	B3D-WP-20-50	LEAD DECISION B3D-WP-20-50: BD-637: sealed synthetic stem set
+BD-637	B3D-WP-20-51	LEAD DECISION B3D-WP-20-51: BD-637: two research process cards
+BD-639	B3D-WP-20-52	LEAD DECISION B3D-WP-20-52: BD-639: spec, review and close form
+BD-640	B3D-WP-20-53	LEAD DECISION B3D-WP-20-53: BD-640: family set and survival rule
+BD-640	B3D-WP-20-54	LEAD DECISION B3D-WP-20-54: BD-640: cost mapping
+BD-641	B3D-WP-20-55	LEAD DECISION B3D-WP-20-55: BD-641 depends+ BD-522; BD-522 (WP-16): README interface row (lead)
+BD-641	B3D-WP-20-56	LEAD DECISION B3D-WP-20-56: BD-641: RiskMeasureForm
+BD-641	B3D-WP-20-57	LEAD DECISION B3D-WP-20-57: BD-641: TimoWaterfall
+BD-642	B3D-WP-20-58	LEAD DECISION B3D-WP-20-58: BD-642: families and two allocations
+BD-644	B3D-WP-20-59	LEAD DECISION B3D-WP-20-59: BD-644: ingest, price and eligibility mechanics (company named by the owner)
+BD-644	B3D-WP-20-60	LEAD DECISION B3D-WP-20-60: BD-644: DisclosedBridge
+BD-644	B3D-WP-20-61	LEAD DECISION B3D-WP-20-61: BD-644: break-even report
+BD-690	B3D-WP-20-62	LEAD DECISION B3D-WP-20-62: BD-690: links through BD-700 S0 rights DTOs
+BD-700	B3D-WP-20-62	LEAD DECISION B3D-WP-20-62: BD-690: links through BD-700 S0 rights DTOs
+BD-690	B3D-WP-20-63	LEAD DECISION B3D-WP-20-63: BD-690: SiteCapitalState field definitions
+BD-690	B3D-WP-20-64	LEAD DECISION B3D-WP-20-64: BD-690: six fixtures and card changes field
+BD-454	B3D-WP-14-46	LEAD DECISION B3D-WP-14-46: BD-454: expanded cells and 528 for a mismatched cell; remove its OPEN-B3 line
+BD-301	B3D-WP-14-47	LEAD DECISION B3D-WP-14-47: BD-821: leaf homes, own help goldens via BD-301, GATEREC decode, explain data, 218 listed; remove its OPEN-B3 line
+BD-821	B3D-WP-14-47	LEAD DECISION B3D-WP-14-47: BD-821: leaf homes, own help goldens via BD-301, GATEREC decode, explain data, 218 listed; remove its OPEN-B3 line
+BD-822	B3D-WP-14-48	LEAD DECISION B3D-WP-14-48: BD-822: show vs query contracts, 534, SurfaceLock; remove its OPEN-B3 line
+BD-449	B3D-WP-14-49	LEAD DECISION B3D-WP-14-49: BD-449, BD-451, BD-452, BD-455, BD-456, BD-457, BD-461, BD-821: one twin per pack, twin_of per ask; remove its OPEN-B3 line
+BD-451	B3D-WP-14-49	LEAD DECISION B3D-WP-14-49: BD-449, BD-451, BD-452, BD-455, BD-456, BD-457, BD-461, BD-821: one twin per pack, twin_of per ask; remove its OPEN-B3 line
+BD-452	B3D-WP-14-49	LEAD DECISION B3D-WP-14-49: BD-449, BD-451, BD-452, BD-455, BD-456, BD-457, BD-461, BD-821: one twin per pack, twin_of per ask; remove its OPEN-B3 line
+BD-455	B3D-WP-14-49	LEAD DECISION B3D-WP-14-49: BD-449, BD-451, BD-452, BD-455, BD-456, BD-457, BD-461, BD-821: one twin per pack, twin_of per ask; remove its OPEN-B3 line
+BD-456	B3D-WP-14-49	LEAD DECISION B3D-WP-14-49: BD-449, BD-451, BD-452, BD-455, BD-456, BD-457, BD-461, BD-821: one twin per pack, twin_of per ask; remove its OPEN-B3 line
+BD-457	B3D-WP-14-49	LEAD DECISION B3D-WP-14-49: BD-449, BD-451, BD-452, BD-455, BD-456, BD-457, BD-461, BD-821: one twin per pack, twin_of per ask; remove its OPEN-B3 line
+BD-461	B3D-WP-14-49	LEAD DECISION B3D-WP-14-49: BD-449, BD-451, BD-452, BD-455, BD-456, BD-457, BD-461, BD-821: one twin per pack, twin_of per ask; remove its OPEN-B3 line
+BD-821	B3D-WP-14-49	LEAD DECISION B3D-WP-14-49: BD-449, BD-451, BD-452, BD-455, BD-456, BD-457, BD-461, BD-821: one twin per pack, twin_of per ask; remove its OPEN-B3 line
+BD-468	B3D-WP-14-50	LEAD DECISION B3D-WP-14-50: BD-468: higher_heating_value row; BD-823: fixture records char-depth difference, no pass limit; remove its OPEN-B3 line
+BD-823	B3D-WP-14-50	LEAD DECISION B3D-WP-14-50: BD-468: higher_heating_value row; BD-823: fixture records char-depth difference, no pass limit; remove its OPEN-B3 line
+BD-823	B3D-WP-14-51	LEAD DECISION B3D-WP-14-51: BD-823, BD-824: frozen run plans, held-out sets, fixed conditions, cap probe, bdft row; remove its OPEN-B3 line
+BD-824	B3D-WP-14-51	LEAD DECISION B3D-WP-14-51: BD-823, BD-824: frozen run plans, held-out sets, fixed conditions, cap probe, bdft row; remove its OPEN-B3 line
+BD-440	B3D-WP-14-60	LEAD DECISION B3D-WP-14-60: BD-440, BD-441, BD-442, BD-443, BD-444, BD-445, BD-446: generator.json and its results row; remove its OPEN-B3 line
+BD-441	B3D-WP-14-60	LEAD DECISION B3D-WP-14-60: BD-440, BD-441, BD-442, BD-443, BD-444, BD-445, BD-446: generator.json and its results row; remove its OPEN-B3 line
+BD-442	B3D-WP-14-60	LEAD DECISION B3D-WP-14-60: BD-440, BD-441, BD-442, BD-443, BD-444, BD-445, BD-446: generator.json and its results row; remove its OPEN-B3 line
+BD-443	B3D-WP-14-60	LEAD DECISION B3D-WP-14-60: BD-440, BD-441, BD-442, BD-443, BD-444, BD-445, BD-446: generator.json and its results row; remove its OPEN-B3 line
+BD-444	B3D-WP-14-60	LEAD DECISION B3D-WP-14-60: BD-440, BD-441, BD-442, BD-443, BD-444, BD-445, BD-446: generator.json and its results row; remove its OPEN-B3 line
+BD-445	B3D-WP-14-60	LEAD DECISION B3D-WP-14-60: BD-440, BD-441, BD-442, BD-443, BD-444, BD-445, BD-446: generator.json and its results row; remove its OPEN-B3 line
+BD-446	B3D-WP-14-60	LEAD DECISION B3D-WP-14-60: BD-440, BD-441, BD-442, BD-443, BD-444, BD-445, BD-446: generator.json and its results row; remove its OPEN-B3 line
+BD-449	B3D-WP-14-61	LEAD DECISION B3D-WP-14-61: BD-449, BD-451: EvidenceClass rule and its golden; remove its OPEN-B3 line
+BD-451	B3D-WP-14-61	LEAD DECISION B3D-WP-14-61: BD-449, BD-451: EvidenceClass rule and its golden; remove its OPEN-B3 line
+BD-451	B3D-WP-14-62	LEAD DECISION B3D-WP-14-62: BD-451: twin_of check in check-registries, depends+ BD-454; BD-454: decoder shared; remove its OPEN-B3 line
+BD-454	B3D-WP-14-62	LEAD DECISION B3D-WP-14-62: BD-451: twin_of check in check-registries, depends+ BD-454; BD-454: decoder shared; remove its OPEN-B3 line
+BD-467	B3D-WP-14-63	LEAD DECISION B3D-WP-14-63: BD-906, BD-467: report path by env var and exit mapping; remove its OPEN-B3 line
+BD-906	B3D-WP-14-63	LEAD DECISION B3D-WP-14-63: BD-906, BD-467: report path by env var and exit mapping; remove its OPEN-B3 line
+BD-453	B3D-WP-14-11	lead confirms the applied reading: BD-007 seeds the row at commit 1 (B3D-WP-14-11, later than the 00F-a sweep); the bead appends its run slot with --register; drop the Considerations conflict flag
+BD-466	B3D-WP-14-11	lead confirms the applied reading: BD-007 seeds the row at commit 1 (B3D-WP-14-11, later than the 00F-a sweep); the bead appends its run slot with --register; drop the Considerations conflict flag
+BD-467	B3D-WP-14-11	lead confirms the applied reading: BD-007 seeds the row at commit 1 (B3D-WP-14-11, later than the 00F-a sweep); the bead appends its run slot with --register; drop the Considerations conflict flag
+BD-820	B3D-WP-14-11	lead confirms the applied reading: BD-007 seeds the row at commit 1 (B3D-WP-14-11, later than the 00F-a sweep); the bead appends its run slot with --register; drop the Considerations conflict flag
+BD-823	B3D-WP-14-11	lead confirms the applied reading: BD-007 seeds the row at commit 1 (B3D-WP-14-11, later than the 00F-a sweep); the bead appends its run slot with --register; drop the Considerations conflict flag
+BD-824	B3D-WP-14-11	lead confirms the applied reading: BD-007 seeds the row at commit 1 (B3D-WP-14-11, later than the 00F-a sweep); the bead appends its run slot with --register; drop the Considerations conflict flag
+BD-018	B3D-FINAL-01	"substrate rows: [verb.mcp] profile core; substrate drift record [verb.mcp.excluded]; no ""substrate"" profile; replaces the B3D-WP-00-20 profile value"
+BD-300	B3D-FINAL-01	"substrate rows: [verb.mcp] profile core; substrate drift record [verb.mcp.excluded]; no ""substrate"" profile; replaces the B3D-WP-00-20 profile value"
+BD-312	B3D-FINAL-01	"substrate rows: [verb.mcp] profile core; substrate drift record [verb.mcp.excluded]; no ""substrate"" profile; replaces the B3D-WP-00-20 profile value"
+BD-821	B3D-FINAL-01	"substrate rows: [verb.mcp] profile core; substrate drift record [verb.mcp.excluded]; no ""substrate"" profile; replaces the B3D-WP-00-20 profile value"
+BD-051	B3D-FINAL-02	G-WORLD guard: a ClaimRef that is only cited (never combined) is not a join; add test cited_claimref_not_a_join
+BD-234	B3D-FINAL-03	policy check applies the compiled_plan limit row to schedule-compiled artifacts only
+BD-364	B3D-FINAL-03	FS-1 compiled-plan golden reports nodes, depth, steps/epoch and state bytes
+BD-366	B3D-FINAL-03	certify waits on the compiled_plan limit row; record the blocker, never shrink FS-1
+BD-121	B3D-FINAL-04	tolerances is [u32; 4]: access_mm (tolerances[3]) is the UnitAccess snap only; snapping_mm keeps vertex snap and dedup; wedge values per B3D-FINAL-04
+BD-122	B3D-FINAL-04	tolerances is [u32; 4]: access_mm (tolerances[3]) is the UnitAccess snap only; snapping_mm keeps vertex snap and dedup; wedge values per B3D-FINAL-04
+BD-128	B3D-FINAL-04	tolerances is [u32; 4]: access_mm (tolerances[3]) is the UnitAccess snap only; snapping_mm keeps vertex snap and dedup; wedge values per B3D-FINAL-04
+BD-130	B3D-FINAL-04	tolerances is [u32; 4]: access_mm (tolerances[3]) is the UnitAccess snap only; snapping_mm keeps vertex snap and dedup; wedge values per B3D-FINAL-04
+BD-131	B3D-FINAL-04	tolerances is [u32; 4]: access_mm (tolerances[3]) is the UnitAccess snap only; snapping_mm keeps vertex snap and dedup; wedge values per B3D-FINAL-04
+BD-137	B3D-FINAL-04	tolerances is [u32; 4]: access_mm (tolerances[3]) is the UnitAccess snap only; snapping_mm keeps vertex snap and dedup; wedge values per B3D-FINAL-04
+BD-139	B3D-FINAL-04	tolerances is [u32; 4]: access_mm (tolerances[3]) is the UnitAccess snap only; snapping_mm keeps vertex snap and dedup; wedge values per B3D-FINAL-04
+BD-470	B3D-FINAL-04	tolerances is [u32; 4]: access_mm (tolerances[3]) is the UnitAccess snap only; snapping_mm keeps vertex snap and dedup; wedge values per B3D-FINAL-04
+BD-131	B3D-FINAL-05	[metric] 20000 ppm, 5 ddeg, 120 permille; check the DEM RMSE first
+BD-139	B3D-FINAL-05	[metric] 20000 ppm, 5 ddeg, 120 permille; check the DEM RMSE first
+BD-470	B3D-FINAL-05	[metric] 20000 ppm, 5 ddeg, 120 permille; check the DEM RMSE first
+BD-235	B3D-FINAL-06	"description holds the moved hazard, CapacityPath, RegimePath, MemberId and σ detail verbatim, with ""fit ADR-RISK-01 at M2""; KernelRow spelled gym-gen"
+BD-683	B3D-FINAL-07	adds FS-1 growth-codec and FS-2 SchemaEvolutionContract constants; checks FS1_FROZEN
+BD-670	B3D-FINAL-07	FMT-BCCORPUS-1 contract constant in K1 beside BcPlotPairCorpus; S0 codec exports u16 versions only
+BD-680	B3D-FINAL-08	degrade-deadline proof is a K2 test target beside BD-194 (confirmed)
+BD-673	B3D-FINAL-08	unmirrored BC volume publication: BD-673 hold receipt -> bc slot NotApplicable -> BlockedByData
+BD-682	B3D-FINAL-08	unmirrored BC volume publication: BD-673 hold receipt -> bc slot NotApplicable -> BlockedByData
+BD-689	B3D-FINAL-08	unmirrored BC volume publication: BD-673 hold receipt -> bc slot NotApplicable -> BlockedByData
+BD-173	B3D-FINAL-09	Claims do not cite the gate record; commit the Claims, then file the record whose inputs list the ClaimIds
+BD-682	B3D-FINAL-09	Claims do not cite the gate record; commit the Claims, then file the record whose inputs list the ClaimIds
+BD-092	B3D-FINAL-10	410 written by BD-092 at M0; BD-485 adds docs and checks values
+BD-485	B3D-FINAL-10	410 written by BD-092 at M0; BD-485 adds docs and checks values
+BD-475	B3D-FINAL-11	salvage and degrade fixtures in fforest-woodflow (post-M2 home of DegradeRule)
+BD-484	B3D-FINAL-12	"frozen law in GateDef.threshold as ""...; frozen=<root>""; no new field"
+BD-486	B3D-FINAL-12	"frozen law in GateDef.threshold as ""...; frozen=<root>""; no new field"
+BD-481	B3D-FINAL-13	CompatibilityRow.reading: Option<HumanActId>; None on an Instrument row = ignored
+BD-484	B3D-FINAL-13	CompatibilityRow.reading: Option<HumanActId>; None on an Instrument row = ignored
+BD-483	B3D-FINAL-14	"argv is whatever the record captures (B3D-LEAD-09); drop the ""argv unset"" flag"
+BD-485	B3D-FINAL-15	consult 413 trigger: an evaluated requirement input is unknown; test
+BD-351	B3D-FINAL-16	row evaluation on (problem, selection) in search; receipt minted by BD-364 on the PlanRef after compile
+BD-353	B3D-FINAL-16	row evaluation on (problem, selection) in search; receipt minted by BD-364 on the PlanRef after compile
+BD-364	B3D-FINAL-16	row evaluation on (problem, selection) in search; receipt minted by BD-364 on the PlanRef after compile
+BD-542	B3D-FINAL-17	BD-365 rewrites the FF-SCI-00 confined_to path in the move change
+BD-365	B3D-FINAL-17	BD-365 rewrites the FF-SCI-00 confined_to path in the move change
+BD-845	B3D-FINAL-17	"input_schema ""schedule.problem.v1"" on the --problem rows"
+BD-384	B3D-FINAL-17	reading confirmed; drop the lead-confirm note
+BD-388	B3D-FINAL-17	reading confirmed; drop the lead-confirm note
+BD-358	B3D-LEAD-22b	remove OPEN-B3 B3D-WP-11a-08-producer: forecast_error is BD-173's (FS-1) or BD-682's (FS-2) holdout claim, cited and never joined
+BD-433	B3D-FINAL-18	LaunchFailure has no code; drop the lead-confirm note
+BD-283	B3D-FINAL-19	trim description below 40,000 B per B3D-FINAL-19
+BD-429	B3D-LEAD-19a	fold: a forecast binds only to the study whose horizon equals its info-set lead (one study per series and lead); 1-ahead and 3-ahead on distinct studies
+BD-426	B3D-LEAD-19c	fold: the live GATE-FCST-02 addendum is BD-297's (M4); BD-426 cites the split
+BD-428	B3D-LEAD-22f	fold: check_val_only reads StudyRecord.purpose (ValidationOnly refuses 181)
+BD-432	B3D-LEAD-22f	fold: the driver routes ValidationOnly studies (StudyRecord.purpose) to descriptive reports only
+BD-435	B3D-WP-13-07	confirmed: BD-007 seeds GATE-DATA-04 (applied); BD-435 adds only its M2 run slot; drop the lead-confirm note
+BD-436	B3D-WP-16-29	M4 docs/adr/BET-DATA-2.md is filed by BD-527; BD-436's M2 decision-entry form stands
+BD-297	B3D-LEAD-19c	"write the full description with every required heading from DRAFT_WP-13.md ""New-bead specification"" (why M4, why BD-439, formulas, scope)"
+BD-847	B3D-LEAD-19c	re-run br_check; add any missing required heading (now 13,586 B)
+BD-173	B3D-LEAD-09	"replace ""xtask gate record <GATE> -- cargo test"" with: register the row (or append the run slot if BD-007 seeds it) via xtask gate record <GATE> --register <row.toml> before the first run, then record with --bead; add test register_run_slot"
+BD-174	B3D-LEAD-09	"replace ""xtask gate record <GATE> -- cargo test"" with: register the row (or append the run slot if BD-007 seeds it) via xtask gate record <GATE> --register <row.toml> before the first run, then record with --bead; add test register_run_slot"
+BD-175	B3D-LEAD-09	"replace ""xtask gate record <GATE> -- cargo test"" with: register the row (or append the run slot if BD-007 seeds it) via xtask gate record <GATE> --register <row.toml> before the first run, then record with --bead; add test register_run_slot"
+BD-182	B3D-LEAD-09	"replace ""xtask gate record <GATE> -- cargo test"" with: register the row (or append the run slot if BD-007 seeds it) via xtask gate record <GATE> --register <row.toml> before the first run, then record with --bead; add test register_run_slot"
+BD-007	B3D-WP-15b-55	GATE-FIELD-01, -02, -03 are not in the commit-1 seed set: their run beads BD-490 to BD-492 register full rows with alpha and curves (no 240 conflict)
+BD-158	B3D-LEAD-13	LEAD DECISION cite B3D-LEAD-13 (the lineage construction), not B3D-LEAD-13b
+BD-846	B3D-LEAD-13	LEAD DECISION cite B3D-LEAD-13 (the lineage construction), not B3D-LEAD-13b
+BD-175	B3D-FINAL-20	edge BD-175 -> BD-847 added; drop the flag
+BD-847	B3D-FINAL-20	edge BD-175 -> BD-847 added; drop the flag
+BD-155	B3D-FINAL-21	SurvivalRow keyed by (species group, site_prep, Option<StockClass>); test
+BD-105	B3D-FINAL-22	license-check step to BD-108; promote steps to BD-117; drop the flag
+BD-107	B3D-FINAL-22	license-check step to BD-108; promote steps to BD-117; drop the flag
+BD-108	B3D-FINAL-22	runs BD-107 license-check step; DataLaneProvenance not printed at M0 (FMT-ENV-1 from M1)
+BD-117	B3D-FINAL-22	runs BD-105 and BD-107 promote steps on their fixtures
+BD-181	B3D-FINAL-23	no final-harvest column for a stand whose footprint is Unknown(NoEvidence); test
+BD-734	B3D-FINAL-24	Sim or Real use world = 308 confirmed; drop the flag
+BD-301	B3D-LEAD-21c	"the eight substrate adapters run the xtask command as a subprocess and relay its stdout and exit; replace ""calls the owner's library function and returns its bytes"" for them"
+BD-307	B3D-WP-09-73	capabilities env_vars lists FFOREST_JOB with FFOREST_WORLD and FFOREST_SESSION; text and test
+BD-301	B3D-FINAL-25	--from-stdin generated at the M0 ceiling
+BD-302	B3D-FINAL-26	reading confirmed; drop the lead-confirm note
+BD-306	B3D-FINAL-26	reading confirmed; drop the lead-confirm note
+BD-315	B3D-FINAL-26	reading confirmed; drop the lead-confirm note
+BD-810	B3D-FINAL-27	a replayed exit is validated against the producing verb's row
+BD-811	B3D-FINAL-27	a replayed exit is validated against the producing verb's row
+BD-300	B3D-FINAL-27	a replayed exit is validated against the producing verb's row
+BD-310	B3D-FINAL-28	no-producer class: Section with one Ref to robot-docs ceiling
+BD-311	B3D-FINAL-29	absent claim id refuses 110 with the id_discovery fix
+BD-316	B3D-FINAL-30	acct slots: committed -> claims Card; open -> next_actions Action
+BD-131	B3D-WP-06b-01	"close reason: output= on the retained decision copy; path and SHA-256 may follow as text (replaces the B3D-WP-04-17 ""path and SHA-256 in the close reason"" wording)"
+BD-139	B3D-WP-06b-01	"close reason: output= on the retained decision copy; path and SHA-256 may follow as text (replaces the B3D-WP-04-17 ""path and SHA-256 in the close reason"" wording)"
+BD-146	B3D-WP-06b-01	"close reason: output= on the retained decision copy; path and SHA-256 may follow as text (replaces the B3D-WP-04-17 ""path and SHA-256 in the close reason"" wording)"
+BD-149	B3D-WP-06b-01	"close reason: output= on the retained decision copy; path and SHA-256 may follow as text (replaces the B3D-WP-04-17 ""path and SHA-256 in the close reason"" wording)"
+BD-171	B3D-WP-06b-01	"close reason: output= on the retained decision copy; path and SHA-256 may follow as text (replaces the B3D-WP-04-17 ""path and SHA-256 in the close reason"" wording)"
+BD-487	B3D-WP-15a-19	done_when aligned: format drift is a whole-file 260 with nothing staged

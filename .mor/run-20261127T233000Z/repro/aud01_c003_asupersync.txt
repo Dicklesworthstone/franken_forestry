@@ -1,0 +1,44 @@
+# aud01_c003_asupersync.txt 2026-11-28T02:36:04Z
+## crates.io asupersync versions
+max 0.7.0
+[('0.7.0', '2026-11-21', False), ('0.6.2', '2026-11-03', False), ('0.6.1', '2026-11-01', False), ('0.6.0', '2026-11-01', False), ('0.5.0', '2026-09-12', False), ('0.4.11', '2026-09-10', False), ('0.4.10', '2026-09-01', False), ('0.4.9', '2026-08-20', False)]
+## HEAD
+9c64d5d890577de8d5ae414adf8250c14bc196bd 2026-11-27 15:51:32 -0500
+## Cargo.toml:20-30 at HEAD
+]
+
+[package]
+name = "asupersync"
+version = "0.7.0"
+edition = "2024"
+license = "LicenseRef-MIT-OpenAI-Anthropic-Rider"
+description = "Spec-first, cancel-correct, capability-secure async runtime for Rust."
+repository = "https://github.com/Dicklesworthstone/asupersync"
+readme = "README.md"
+documentation = "https://docs.rs/asupersync"
+## tags
+v0.7.0 2026-11-21 09:09:46 -0500
+v0.6.2 2026-11-02 21:40:11 -0500
+v0.6.1 2026-11-01 14:46:34 -0500
+## rev-list --count v0.7.0..HEAD
+197
+## README:549
+| **Maturity** | ⚠️ Experimental, pre-1.0; used in production by the author's own projects, no known independent production user | ✅ Production | ✅ Production | ✅ Production |
+## rust-toolchain.toml
+7:channel = "nightly-2026-08-31"
+## FA 86f817fa lock asupersync
+122: name = "asupersync"
+123: version = "0.5.0"
+124: source = "git+https://github.com/Dicklesworthstone/asupersync?rev=78b64636e99fea4ea2d868096576021dd3b8e519#78b64636e99fea4ea2d868096576021dd3b8e519"
+## FA current HEAD lock asupersync (47a8b993)
+122: name = "asupersync"
+123: version = "0.5.0"
+124: source = "git+https://github.com/Dicklesworthstone/asupersync?rev=78b64636e99fea4ea2d868096576021dd3b8e519#78b64636e99fea4ea2d868096576021dd3b8e519"
+## frankenlife ea73ebb7 lock asupersync
+167: name = "asupersync"
+168: version = "0.6.2"
+169: source = "git+https://github.com/Dicklesworthstone/asupersync?rev=a5d23e8dd2c8d776bd02e2da8e38e6296600e84c#a5d23e8dd2c8d776bd02e2da8e38e6296600e84c"
+## frankenlife HEAD lock asupersync (0539765)
+167: name = "asupersync"
+168: version = "0.6.2"
+169: source = "git+https://github.com/Dicklesworthstone/asupersync?rev=a5d23e8dd2c8d776bd02e2da8e38e6296600e84c#a5d23e8dd2c8d776bd02e2da8e38e6296600e84c"

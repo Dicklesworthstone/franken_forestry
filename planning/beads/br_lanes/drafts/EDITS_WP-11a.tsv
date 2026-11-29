@@ -1,0 +1,43 @@
+req_id	part	old	new
+B3D-WP-11a-02	P3A.md	MaxOpening { limit: Qty,	MaxOpening { limit: ExactQty,
+B3D-WP-11a-02	P3A.md	season: SeasonMask, limit: Qty },	season: SeasonMask, limit: ExactQty },
+B3D-WP-11a-02	P3A.md	window: Interval<ForestTime>, band: Interval },	window: Interval<ForestTime>, band: Interval<ExactQty>, basis: MeasurandId },
+B3D-WP-11a-02	P3A.md	pub product: Option<ProductClass>, pub lo: Qty,	pub product: Option<ProductClass>, pub lo: ExactQty,
+B3D-WP-11a-02	P3A.md	    pub hi: Qty, pub plan: PolicyDigest,	    pub hi: ExactQty, pub plan: PolicyDigest,
+B3D-WP-11a-11	P3A.md	// shadow-price bound side on a SharedRow	"// shadow-price bound side on a SharedRow
+pub enum WindowEnd { Exclusive, Inclusive } // opening open on [cut, cut + window_y) or [cut, cut + window_y]"
+B3D-WP-11a-11	P3A.md	GreenUpPair { a: UnitId, b: UnitId, window_y: u16, edition: RuleEditionId },	GreenUpPair { a: UnitId, b: UnitId, window_y: u16, end: WindowEnd, edition: RuleEditionId },
+B3D-WP-11a-11	P3A.md	MaxOpening { limit: ExactQty, window_y: u16, edition: RuleEditionId },   // checked on connected components	MaxOpening { limit: ExactQty, window_y: u16, end: WindowEnd, edition: RuleEditionId }, // connected components
+B3D-WP-11a-11	P3A.md	`SharedRow::MaxOpening` row with the same `edition`.	"`SharedRow::MaxOpening` row with the same `edition`.
+- **Green-up windows (ADR-SCHED-02).** Green-up and maximum-opening rows carry their edition's `WindowEnd`: an
+  opening is open on [cut, cut + window_y) when the end is Exclusive, and on [cut, cut + window_y] when Inclusive.
+  A green-up pair is breached when open intervals of its two units overlap in one draw. All three synthetic
+  editions declare Exclusive. A real edition states its own end (OPEN-SCHED-4); there is no code default."
+B3D-WP-11a-12	P3A.md	pub objective: ObjectiveSpec, pub tier: ScheduleTier }	"pub objective: ObjectiveSpec, pub tier: ScheduleTier,
+    pub uses: Vec<(UnitColumnRef, Vec<RowUse>)> } // caller-built per-draw row use (INV-SCHED-8)
+pub struct RowUse { pub r: RealizationIdx, pub at: ForestTime, pub key: UseKey, pub amount: UseAmount }
+pub enum UseKey { Resource(ResourceId), Product(ProductClass, MeasurandId), Budget(BudgetLineId),
+    Mandate(LimitRef) }
+pub enum UseAmount { Qty(ExactQty), Cash(Money) }"
+B3D-WP-11a-13	P3A.md	pub uses: Vec<(UnitColumnRef, Vec<RowUse>)> } // caller-built per-draw row use (INV-SCHED-8)	"pub uses: Vec<(UnitColumnRef, Vec<RowUse>)>, // caller-built per-draw row use (INV-SCHED-8)
+    pub observed: Vec<(RealizationIdx, Vec<(ForestTime, Digest32)>)> } // delivered observations (INV-SCHED-5)"
+B3D-WP-11a-17	P3A.md	pub enum Backend { ExactEnumeration, FsciMilp, RelaxAndRepair, HighsLab }	pub enum Backend { ExactEnumeration, FsciMilp, RelaxAndRepair, HighsLab } // HighsLab: T testpit oracle parity only
+B3D-WP-11a-17	P3A.md	RationalDualCheck, // oracle parity: tests only	RationalDualCheck, // production bound (ADR-SCHED-03)
+B3D-WP-11a-22	P3A.md	multipliers: Digest32 } } // > 250 units, or after KILL-SCHED-SOLVE	"multipliers: Digest32 }, // > 250 units, or after KILL-SCHED-SOLVE
+    Separable { certificate: Digest32 } } // G-SEP-1 SeparabilityCertificate digest (ADR-SCHED-01)"
+B3D-WP-11a-23	P3A.md	RationalDualCheck, // production bound (ADR-SCHED-03)	RationalDualCheck { matrix: Digest32, proof: Digest32 }, // production
+B3D-WP-11a-79	P3A.md	Performance + Known answer, M2	Performance, M2
+B3D-WP-11a-45	P3B.md	| `fforest mill card check` | `--card <id>`; optional `--feed <lot-dist> --draw <id>` | M2 |	"| `fforest mill card check` | `--card <id>`; optional `--feed <lot-dist> --draw <id>` | M2 |
+| `fforest mill card list` | `--kind <k>`: card, chain and boundary ids for the other mill verbs (Sim) | M2 |"
+B3D-WP-11a-48	P3B.md	pub struct IdleTerms { pres_yr: Money, labour_yr: Money, det_yr: Money, mothball: Money, max_mo: u16 }	"pub struct IdleTerms { pres_yr: Money, labour_yr: Money, det_yr: Money, mothball: Money, max_mo: u16,
+    evidence: IdleEvidence }
+pub struct IdleEvidence { pres: Option<EvidenceClass>, labour: Option<EvidenceClass>, det: Option<EvidenceClass>,
+    restart: Option<EvidenceClass> } // INV-MILL-4; zero pres_yr or a missing class refuses 177"
+B3D-WP-11a-63	P3B.md	pub enum StageOp { Scale, Sort, Debark, Saw, EdgeTrim, Kiln, Plane, Treat, Strand, Press, Digest, Boiler, Dry }	"pub enum StageOp { Scale, Sort, Debark, Saw, EdgeTrim, Kiln, Plane, Treat, Strand, Press, Digest, Boiler, Dry,
+    Scan, Grade, Condition, Qa, Blend, Form, Trim, Chip, Bleach, Causticize } // §18.3 graphs; Blend: resin, wax"
+B3D-WP-11a-81	P4.md	"`schedule propose`, `decision voi`, `mill kiln run`,
+  `risk eventset build`, `risk generator fit`, `carbon render` and `data corpus build` (from M1) take `--wait <s>`
+  (default 30 non-TTY) and `--async`. Past wait they exit 0 with `job.accepted`, `JobView` and `job status` next action."	"`schedule propose`, `schedule yield`,
+  `decision voi`, `mill kiln run`, `risk eventset build`, `risk generator fit`, `carbon render` and
+  `data corpus build` (from M1) take `--wait <s>` (default 30 non-TTY) and `--async`. Past wait they exit 0 with
+  `job.accepted`, `JobView` and `job status` next action."

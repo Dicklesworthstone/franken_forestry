@@ -1,0 +1,36 @@
+## E144 commit 6638c9d303: asupersync entries
+116-[[package]]
+117:name = "asupersync"
+118-version = "0.6.2"
+119-dependencies = [
+120- "aes-gcm",
+## f2cc89fb85: all lines mentioning asupersync with version/source context
+117: name = "asupersync"
+118: version = "0.6.2"
+119: dependencies = [
+## dependency refs to 'asupersync ' (with version qualifier) in f2cc89fb85 lock
+## fsqlite entry at f2cc89fb85
+3342:name = "fsqlite"
+3343-version = "0.5.0"
+3344-dependencies = [
+3345- "asupersync",
+3346- "bitflags",
+3347- "fsqlite-ast",
+3348- "fsqlite-core",
+## Cargo.toml patch section f2cc89fb85
+200:[patch.crates-io]
+201-asupersync = { path = "../asupersync" }
+202-
+203-# Decalogue P1 as policy: the default for every crate is `deny(unsafe_code)`.
+204-# Registered unsafe capsules (see docs/CONVENTIONS.md and the unsafe-capsule
+205-# registry) opt out at the MODULE level with #[allow(unsafe_code)] plus a
+206-# SAFETY.md; the xtask policy checker audits that every such module is listed.
+207-[workspace.lints.rust]
+208-unsafe_code = "deny"
+209-missing_docs = "warn"
+210-
+211-[workspace.lints.clippy]
+212-all = { level = "warn", priority = -1 }
+## log of Cargo.lock between 6638c9d303 and f2cc89fb85
+## is 6638c9d303 ancestor of f2cc89fb85?
+yes

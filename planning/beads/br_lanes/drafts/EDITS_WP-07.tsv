@@ -1,0 +1,284 @@
+req_id	part	old	new
+B3D-WP-07a-01	P5A.md	| main | `fforest-gym` | `gen,env,policy,baselines,wire,arena(→split)` | sealed worlds, env, policies, baselines, arena |	| main | `fforest-gym` | `gen,env,policy,baselines,wire,score,arena(→split)` | sealed worlds, env, policies, baselines, scores, arena |
+B3D-WP-07a-01	P5A.md	`-gym::{gen,env,policy,baselines,wire}`, `-verify::{scores,monitors,forecast}` | K3 (`schedule`), K2–K0, S0, earlier K4 (`regime < schedule < value`, `woodflow < capital`); never S1 |	`-gym::{gen,env,policy,baselines,wire,score}`, `-verify::{scores,monitors,forecast}` | K3 (`schedule`), K2–K0, S0, earlier K4 (`regime < schedule < value`, `woodflow < capital`; gym `wire < env < policy < gen < baselines < score`, each after `value`); never S1 |
+B3D-WP-07a-03	P4.md	the earlier fixture and its receipt. Generated candidate output cannot become expected input.	"the earlier fixture and its receipt. Generated candidate output cannot become expected input.
+The manifest is FMT-KA-1 `registries/known_answers.toml`: §30.6 `[[fixture]]` rows with id (slug), revision (from
+1), kind (`ka`, `baseline-skew`, `px14-null` or `ka-input`), scope, source, derivation, scorer, owner, reviewer,
+fixture (repo path), sha256 (raw bytes, lowercase hex), consumers (repo path prefixes) and optional supersedes
+(`id@revision`). Hash each P-8 row with `derive_key(""FMT-KA-1"")` and the manifest with
+`derive_key(""FMT-KA-1/manifest"")` over row digests sorted by (id, revision); rows are append-only.
+`xtask check-ka` (BD-243) requires the commit adding a revision-1 row to be a strict ancestor of every commit
+touching its consumers (FFOREST-REF-630, exit 8); a later revision names `supersedes` and a reviewer outside the
+consumers' authors (§35.2). A byte or digest mismatch refuses 218."
+B3D-WP-07a-03	P4.md	FMT-BASELINE-1 | Frozen task comparator slate and controller pin | 27.8	"FMT-BASELINE-1 | Frozen task comparator slate and controller pin | 27.8
+FMT-KA-1 | Known-answer fixture manifest (`registries/known_answers.toml`) | 27.12"
+B3D-WP-07a-03	P4.md	FFOREST-REF-629 | ReceiptNotReleased: receipt requested before its release deadline (6) | 27.18	"FFOREST-REF-629 | ReceiptNotReleased: receipt requested before its release deadline (6) | 27.18
+FFOREST-REF-630 | KnownAnswerNotIndependent: a consumer commit precedes the known-answer freeze (8) | 27.18"
+B3D-WP-07a-03	P4.md	| 629 | Receipt requested before its release deadline | 6 | none / retry after `retry_after_s`, set from the admitted budget |	"| 629 | Receipt requested before its release deadline | 6 | none / retry after `retry_after_s`, set from the admitted budget |
+| 630 | Known-answer fixture not frozen before a consumer commit (§27.12) | 8 | none / re-derive independently as a new revision with `supersedes` (§35.2) |"
+B3D-WP-07a-03	PH_appendixH_lead.md	| `registries/tasks.toml` (FMT-TASK-1) | frozen task and per-contrast validity witnesses | §27.4 | gym admission |	"| `registries/tasks.toml` (FMT-TASK-1) | frozen task and per-contrast validity witnesses | §27.4 | gym admission |
+| `registries/known_answers.toml` (FMT-KA-1) | frozen known-answer fixture manifest (BD-732) | §27.12 | BD-243 `xtask check-ka`; refusals 218, 630 |"
+B3D-WP-07a-10	P4.md	    AbsorbingEnd(Settlement) }              // declared absorbing state; liabilities charged	"    AbsorbingEnd(Settlement) }              // declared absorbing state; liabilities charged
+pub struct Settlement { at: ForestTime, kind: AbsorbingKind, // harness-computed (INV-GYM-2), never caller-supplied
+    proceeds: Vec<DatedCash> /* §8.4 */, liabilities: Vec<ObligationRef> /* charged at `at` (INV-GYM-9) */ }
+pub enum AbsorbingKind { SaleOfWhole }      // KA-5: proceeds only, no continuation mark"
+B3D-WP-07a-11	P4.md	"FMT-TRANSCRIPT-1 use §12's versioned canonical encoding and domain-separated BLAKE3; JSON is a projection.
+FMT-TASK-1 uses §30.6 `[[task]]` with id slug and contract digest hex. Resolve that digest to the canonical
+TaskContract and bind the digest with `derive_key(""FMT-TASK-1"")`. Reject missing, duplicate or stale selectors.
+The contract carries one test per ordered (condition, comparator, endpoint) key."	"FMT-TRANSCRIPT-1 use §12's versioned canonical encoding and domain-separated BLAKE3; JSON is a projection.
+`PolicyDigest` is `derive_key(""FMT-POLICY-1"")` over the artifact's bytes without `id`; the WorldSpec digest is
+`derive_key(""FMT-WORLDSPEC-1"")` over its sealer-only bytes.
+FMT-TASK-1 uses §30.6 `[[task]]` rows sorted by (id, contract): id (slug), contract (digest hex), status
+(`frozen` or `retired`), slate (§27.8) and optional supersedes (the prior contract hex of that id). The contract's
+§12 bytes sit in `registries/tasks/<hex>.bin`, and `TaskContractDigest` is `derive_key(""FMT-TASK-1"")` over them.
+Each id has one `frozen` row. A selector naming a missing or retired (stale) contract refuses 611 (exit 2); a
+duplicate or unsorted row, a sidecar digest mismatch or a second test on one key refuses 218 at load.
+The contract carries one test per ordered (condition, comparator, endpoint) key."
+B3D-WP-07a-11	P4.md	pub struct TaskContract {                   // FMT-TASK-1, a `tasks.toml` row; frozen at campaign open (qual:admin)	pub struct TaskContract {                   // FMT-TASK-1 sidecar bytes; frozen at campaign open (qual:admin)
+B3D-WP-07a-12	P4.md	pub struct ValidityWitness { domain: Digest32, assumptions: Digest32, independent_review: Digest32 }	"pub struct ValidityWitness { domain: Digest32, assumptions: Digest32, independent_review: Digest32 }
+pub struct WitnessDomain { scorer: Digest32, unit: FaUnitRef, sampling_law: Digest32,
+    cluster_independence: Digest32 }     // domain = derive_key(""FMT-TASK-1/witness-domain"") over it
+pub struct WitnessProof { procedure: TestProcedure, proof: DocRef }
+                                         // assumptions = derive_key(""FMT-TASK-1/witness-proof"") over it;
+                                         // independent_review = the reviewer's HumanActId"
+B3D-WP-07a-12	P4.md	    test_contract: TaskContractDigest, sealed_detail: Digest32 }	"    test_contract: TaskContractDigest, sealed_detail: Digest32 } // derive_key(""FMT-RECEIPT-1/sealed-detail"")
+pub struct SealedDetail { contrasts: Vec<SealedContrastDetail> /* contract test order */,
+    conditions: Vec<ConditionDetail> /* contract condition order */, probe_share: Option<Ratio>,
+    detectors: Vec<DetectorStatus> /* §27.11 */, certificates: Vec<Digest32> /* FMT-CERT-1 */,
+    target: String, build: BuildDigest }    // target and build print at release; the rest at close (610)
+pub struct SealedContrastDetail { test: u32, n: u32, range: Money, threshold: Money, alpha: Rate, bound: Money,
+    support: SupportDisposition }
+pub enum SupportDisposition { Supported, PremiseBreach, MissingProof }
+pub struct ConditionDetail { n: u32, pv_cash: Money, pv_mark: Money, pv_liabilities: Money, terminal_share: Ratio,
+    lo: Money, hi: Money }                   // §27.9 printed split and paired bounds
+pub struct DetectorStatus { detector: String /* §27.11 slug */, fired: bool, count: u32 /* audits; else 0 */ }"
+B3D-WP-07a-12	P4.md	"Each witness binds scorer, unit, frozen sampling law, cluster independence, bound or normal-law proof and
+review under their canonical digests. FMT-RECEIPT-1 binds the test contract and commits per-contrast n, range,
+threshold, α, bound and support disposition in sealed detail for release under §27.7."	"Each witness binds scorer, unit, frozen sampling law, cluster independence, bound or normal-law proof and
+review under their canonical digests (`WitnessDomain`, `WitnessProof`, reviewer act). Before admission, a witness
+digest that does not resolve, a mandatory `PairedT` test or `BoundedMean` bounds unlike the proof's refuse 628.
+FMT-RECEIPT-1 binds the test contract and commits per-contrast n, range, threshold, α, bound and support
+disposition in `SealedDetail` for release under §27.7."
+B3D-WP-07a-13	P4.md	"FFOREST-REF-601 | Truth access outside the sealer (7) | 27.18
+FFOREST-REF-602 | Request scored before commit (6) | 27.18
+FFOREST-REF-603 | Cluster reuse (8) | 27.18
+FFOREST-REF-604 | Score without family digest (3) | 27.18
+FFOREST-REF-605 | State outside declared domain, no hook (3) | 27.18
+FFOREST-REF-606 | Infeasible action (3) | 27.18
+FFOREST-REF-607 | Requirement edge, Indeterminate (3) | 27.18
+FFOREST-REF-608 | Horizon or sealed-parameter leak (7) | 27.18
+FFOREST-REF-609 | Caller-supplied terminal value (3) | 27.18
+FFOREST-REF-610 | Aggregate result before close (6) | 27.18
+FFOREST-REF-611 | Invalid request (2) | 27.18
+FFOREST-REF-612 | Ineligible candidate (3) | 27.18
+FFOREST-REF-613 | Insufficient power within budget (3) | 27.18
+FFOREST-REF-614 | Spend-ledger reset attempt (7) | 27.18
+FFOREST-REF-615 | Claim exceeds its lane or score (3) | 27.18
+FFOREST-REF-616 | Caller-chosen cluster or seed (7) | 27.18
+FFOREST-REF-617 | BL-7 oracle outside KA worlds (3) | 27.18
+FFOREST-REF-618 | Sealer separation absent (7) | 27.18
+FFOREST-REF-619 | Fixture without held-out lineage (3) | 27.18
+FFOREST-REF-620 | Truth member without admission record (3) | 27.18
+FFOREST-REF-621 | Model parameter not agent-settable (7) | 27.18
+FFOREST-REF-622 | Snapshot/restore in evaluation (7) | 27.18
+FFOREST-REF-623 | Campaign blocked: foil beats reference (8) | 27.18
+FFOREST-REF-624 | Interpreter limit exceeded (3) | 27.18
+FFOREST-REF-625 | Request key (principal, quote) reused with other bytes (6) | 27.18
+FFOREST-REF-626 | Campaign not open or closed (6) | 27.18
+FFOREST-REF-627 | Stale, expired, reused or mismatched quote (6) | 27.18
+FFOREST-REF-628 | Certification witness missing or unsupported (3) | 27.18"	"FFOREST-REF-601 | TruthAccessOutsideSealer: truth access outside the sealer (7) | 27.18
+FFOREST-REF-602 | RequestScoredBeforeCommit: request scored before commit (6) | 27.18
+FFOREST-REF-603 | ClusterReuse: cluster reuse (8) | 27.18
+FFOREST-REF-604 | ScoreWithoutFamilyDigest: score without family digest (3) | 27.18
+FFOREST-REF-605 | StateOutsideDomainNoHook: state outside declared domain, no hook (3) | 27.18
+FFOREST-REF-606 | InfeasibleAction: infeasible action (3) | 27.18
+FFOREST-REF-607 | RequirementEdgeIndeterminate: requirement edge, Indeterminate (3) | 27.18
+FFOREST-REF-608 | HorizonOrSealedLeak: horizon or sealed-parameter leak (7) | 27.18
+FFOREST-REF-609 | CallerTerminalValue: caller-supplied terminal value (3) | 27.18
+FFOREST-REF-610 | AggregateBeforeClose: aggregate result before close (6) | 27.18
+FFOREST-REF-611 | RequestOffContract: invalid request (2) | 27.18
+FFOREST-REF-612 | IneligibleCandidate: ineligible candidate (3) | 27.18
+FFOREST-REF-613 | InsufficientPower: insufficient power within budget (3) | 27.18
+FFOREST-REF-614 | SpendLedgerReset: spend-ledger reset attempt (7) | 27.18
+FFOREST-REF-615 | ClaimExceedsLane: claim exceeds its lane or score (3) | 27.18
+FFOREST-REF-616 | CallerChosenClusterOrSeed: caller-chosen cluster or seed (7) | 27.18
+FFOREST-REF-617 | OracleOutsideKnownAnswer: BL-7 oracle outside KA worlds (3) | 27.18
+FFOREST-REF-618 | SealerSeparationAbsent: sealer separation absent (7) | 27.18
+FFOREST-REF-619 | FixtureWithoutHoldout: fixture without held-out lineage (3) | 27.18
+FFOREST-REF-620 | MemberWithoutAdmission: truth member without admission record (3) | 27.18
+FFOREST-REF-621 | ParameterNotSettable: model parameter not agent-settable (7) | 27.18
+FFOREST-REF-622 | SnapshotInEvaluation: snapshot/restore in evaluation (7) | 27.18
+FFOREST-REF-623 | FoilBeatsReference: campaign blocked: foil beats reference (8) | 27.18
+FFOREST-REF-624 | InterpreterLimitExceeded: interpreter limit exceeded (3) | 27.18
+FFOREST-REF-625 | RequestKeyReused: request key (principal, quote) reused with other bytes (6) | 27.18
+FFOREST-REF-626 | CampaignNotOpen: campaign not open or closed (6) | 27.18
+FFOREST-REF-627 | QuoteInvalid: stale, expired, reused or mismatched quote (6) | 27.18
+FFOREST-REF-628 | WitnessUnsupported: certification witness missing or unsupported (3) | 27.18"
+B3D-WP-07a-14	P4.md	§27 digest handles follow §12.4. Task, endpoint and member ids are registry slugs; MemberId is S0.	"§27 digest handles follow §12.4. Task, endpoint and member ids are registry slugs; MemberId is S0.
+WorldSpec has two §12 forms: the sealer-only bytes behind its digest and a public projection for `gym world
+describe`. The projection omits `cluster`, `scenario` and every other drawn reference, shows a `SealedClass`
+condition only as id and commitment and `observation.sealed_truth` only as its digest until close, and keeps
+landbase, family, visible condition, lineage, `observation.analyst`, scale, horizon rule, rate, terminal, rungs
+and `seed_commit`. The drawn H stays in the sealer's world store, never in WorldSpec (608)."
+B3D-WP-07a-21	P4.md	"- **F-14/F-15**: keyed draws (ADR-GYM-13); checkpoints store controller state, pending reservations and open
+  obligations; restore is discovery-only (FFOREST-REF-622)."	"- **F-14/F-15**: keyed draws (ADR-GYM-13); checkpoints store controller state, pending reservations and open
+  obligations; restore is discovery-only (FFOREST-REF-622). The env trace (FMT-GYMTRACE-1) chains §12 `TraceEntry`
+  bytes as `root_i = derive_key(""FMT-GYMTRACE-1"")` over root_{i−1} ‖ entry, root_0 over the WorldSpec and policy
+  digests; a `Checkpoint` (`FMT-GYMTRACE-1/checkpoint`) also holds version, epoch, world state and trace root. An
+  env that arena builds for evaluation refuses both checkpoint and restore with 622; runtime tile-boundary
+  checkpoints record only completed replicate ids (§30.8)."
+B3D-WP-07a-21	P4.md	FMT-WORLDSPEC-1 | Sealed world specification | 27.4	"FMT-WORLDSPEC-1 | Sealed world specification | 27.4
+FMT-GYMTRACE-1 | Env trace entries, obligation ids and checkpoints | 27.5"
+B3D-WP-07a-22	P4.md	    hooks: Vec<ExceptionHook>, interpreter: InterpreterDigest, limits: InterpreterLimits, rung_min: Rung }	"    hooks: Vec<ExceptionHook>, interpreter: InterpreterDigest, limits: InterpreterLimits, rung_min: Rung,
+    dag: Vec<Node> }                        // the IR: operands index earlier nodes only (loop-free)"
+B3D-WP-07a-22	P4.md	pub struct InterpreterLimits { dag_nodes: u32, depth: u16, steps_per_epoch: u32, state_bytes: u32 }	"pub struct InterpreterLimits { dag_nodes: u32, depth: u16, steps_per_epoch: u32, state_bytes: u32 }
+pub enum Node { Const(Scalar), Obs(ChannelId /* B3D-WP-07a-16 */), State(u16), Cmp(CmpOp, u32, u32),
+    And(u32, u32), Or(u32, u32), Not(u32), Add(u32, u32), Sub(u32, u32), Mul(u32, u32), Div(u32, u32), // checked
+    Select(u32, u32, u32), Emit { action: TierActionKind /* B3D-WP-07a-15 */, args: Vec<u32> },
+    Refuse(RefusalCode), SetState(u16, u32), Seq(Vec<u32>) }
+pub enum Scalar { Bool(bool), Ratio(Ratio), Money(Money), Qty(ExactQty), Id(String) } // exact only; no f64
+pub enum CmpOp { Lt, Le, Eq, Ne, Ge, Gt }"
+B3D-WP-07a-22	P4.md	pub struct BoundedState { max_bytes: u32, schema: SchemaId }	pub struct BoundedState { max_bytes: u32, schema: SchemaId, slots: Vec<Scalar> } // slot i's initial value
+B3D-WP-07a-22	P4.md	### 27.5 Environment kernel: rules F-1…F-15	"**Interpreter IR (BD-234).** `PolicyArtifact.dag` lists nodes in topological order and every operand indexes an
+earlier node, so the DAG is loop-free by construction. Arithmetic is exact `Scalar`, never f64: `gym policy check`
+gives each node a static kind (Cmp, Add and Sub take two operands of one kind; Mul takes Ratio × kind; Div gives
+kind ÷ Ratio = kind or kind ÷ kind = Ratio; And, Or, Not and a Select condition take Bool) and refuses an
+ill-kinded, forward-indexed or out-of-range DAG with 612. `InterpreterDigest` is BLAKE3
+`derive_key(""FMT-POLICY-1/interpreter"")` over u16le opcode edition then u16le semantics version (both 1). Each
+DecisionEpoch evaluates the entry of every due tier once: Select evaluates only its taken branch, Seq evaluates its
+operands in order, each node is evaluated at most once per epoch, Emits apply their TierAction in evaluation
+order, and SetState writes apply after the entry completes, in node order. Emit `args` are the TierAction fields
+in declaration order (ids, codes and tags as `Scalar::Id`; a Vec as a count node then its items; an Option as a
+Bool node then the value when true); a kind or arity mismatch refuses 612 at check, and a checked-arithmetic
+fault at run time makes the request Ineligible (612). `Refuse(code)` ends the entry and runs the hook whose
+trigger is `code`, else the arm ends `UnsupportedAction(code)` (F-4). `BoundedState.slots` holds each slot's
+initial value, and `schema` is the lowercase hex of `derive_key(""FMT-POLICY-1/state-schema"")` over the P-8 list
+of slot kinds. Each DeclaredDomain ValidityBox axis must match the measurand or code class of an `actor` channel
+(else 612 at check), so the domain test reads StepView alone: a state outside every box runs the hook for 605,
+else refuses 605. `.pol` source is one S-expression per node (`(select c a b)`, `(emit sell …)`; `(let name e)`
+names a node index); `gym policy compile` maps it 1:1 to the DAG and prints the POL- digest.
+
+### 27.5 Environment kernel: rules F-1…F-15"
+B3D-WP-07a-24	P4.md	  DeterministicPerIsa or stronger, and every receipt records its class, target triple and pinned build.	"  DeterministicPerIsa or stronger, and every receipt records its class (`ReceiptCore.det`), target triple and
+  pinned build (`SealedDetail.target` and `.build`, committed by `sealed_detail` and shown at release)."
+B3D-WP-07a-25	P4.md	  Climate uses Climate and Growth uses the other flux tags. Other axes use empty flux and §8.4 ValidityBox.	"  Climate uses Climate and Growth uses the other flux tags. Other axes use empty flux and §8.4 ValidityBox.
+  `flux` is the FluxAxis Rust variant spelling (`Response(Thin)`, `Climate`, `DiameterGrowth`); `validity` is
+  BLAKE3 `derive_key(""FMT-TRUTHFAM-1/validity"")` over the P-8 GrowthValidity or ValidityBox. Every member id
+  resolves within the family's slate for its axis, else 620."
+B3D-WP-07a-26	P4.md	    scale: Scale, horizon: HorizonRule, rate: RateSpec, terminal: TerminalRule, rungs: RungPlan }	"    scale: Scale, horizon: HorizonRule, rate: RateSpec, terminal: TerminalRule, rungs: RungPlan,
+    scenario: ScenarioIndexRef,             // sealed: roster of one draw, weight 1, per cluster; binds RatePathId
+    seed_commit: Digest32 }                 // public: = Opened.seed_root; the PhiloxKey is derived (§27.6)"
+B3D-WP-07a-27	P4.md	"- **Joint scenario spec.** Key §12.4 Philox by the hash of the P-8 tuple (MVC-0 LandbaseId, family,
+  condition, cluster ordinal, holdout digest) in `FMT-WORLDSPEC-1/cluster`, plus distinct axis/driver labels.
+  Pin sorted eligible slates. Apply condition overrides, then select remaining members uniformly by
+  rejection-sampled index. Use each exogenous path across all stands and paired arms; export S0 draw id and"	"- **Joint scenario spec.** ClusterKey is BLAKE3 `derive_key(""FMT-WORLDSPEC-1/cluster"")` over the P-8 tuple
+  (MVC-0 LandbaseId, family, condition, cluster ordinal, holdout digest); the holdout digest is
+  `derive_key(""FMT-WORLDSPEC-1/holdout"")` over the P-8 LineageHoldout. The public tuple never keys a draw alone:
+  each campaign's secret σ is 32 bytes from the sealer's OS CSPRNG (discovery publishes σ =
+  `derive_key(""FMT-WORLDSPEC-1/discovery-seed"")` over the task id). The §12.4 seed root takes `seed` and `tile`
+  from the first 12 bytes of `derive_key(""FMT-WORLDSPEC-1/seed-root"")` over σ and `kernel` from the `gym.gen`
+  KernelRow. Cluster c uses replicate key K_c (ReplicateId c), and each draw is `draw_key(K_c, identity)`
+  (B3D-WP-02a-19, -29) over the B3D-WP-01a-16 tuple: ClusterKey as RealizationSpaceId, r = c, process family =
+  the label, member and stand entity per ADR-GYM-13. Labels are `price`, `disturbance`, `insurance`,
+  `regulatory`, `rates`, the Axis variant names, `horizon` and `treatment-multiplier`. Opened.seed_root is
+  `derive_key(""FMT-TRANSCRIPT-1/seed-root"")` over σ; Closed.retired_seed is σ. Pin sorted eligible slates.
+  Apply condition overrides, then select remaining members uniformly by rejection-sampled index: take a u32
+  word x, take the next counter word while x ≥ ⌊2³²/m⌋·m, and use x mod m. Use each exogenous path across all
+  stands and paired arms; export S0 draw id and"
+B3D-WP-07a-27	P4.md	  Pending OPEN-GYM-6, a keyed draw interpolates the synthetic treatment multiplier in [9/10,11/10];	"  Pending OPEN-GYM-6, a keyed draw (label `treatment-multiplier`) sets the synthetic treatment multiplier to the
+  exact Ratio 9/10 + x/(5·2³²) for its u32 word x, in [9/10,11/10);"
+B3D-WP-07a-27	P4.md	hashes the body followed by a private 32-byte nonce.	"hashes the body followed by a private 32-byte nonce, drawn per class
+  from the sealer's OS CSPRNG at campaign open and stored with the body in CELL-GYM."
+B3D-WP-07a-27	P4.md	- **Horizon**: drawn from a sealed set with ±3-yr jitter (OPEN-GYM-3). The set's maximum is public because budgets	"- **Horizon**: drawn from a sealed set with ±3-yr jitter (OPEN-GYM-3): a uniform base year from `set_yr`, then a
+  uniform integer jitter in [−jitter_yr, +jitter_yr], each by keyed draw (label `horizon`). The set's maximum is
+  public because budgets"
+B3D-WP-07a-33	P4.md	| BL-6 | Checked §16 schedule (`PlanCertificate`, even-flow, adjacency) | ownership baseline |	| BL-6 | Checked §16 schedule (even-flow, adjacency; M1 gym-local exhaustive-enumeration certificate on micro-basket instances, `PlanCertificate` from M2) | ownership baseline |
+B3D-WP-07a-36	P4.md	"and source (digest hex), role (string matching the task's registered comparator role), assumed (bool).
+SlateDigest uses BLAKE3 derive-key `FMT-BASELINE-1` over the P-8 task slate sorted by id. Changing a frozen"	"and source (digest hex), role (string matching the task's registered comparator role), assumed (bool).
+Roles are the slugs `bracket`, `stress`, `ni-comparator`, `textbook`, `open-loop`, `adaptive`, `ownership`,
+`regret-diagnostic`, `negative-control` and `typical-owner`; another refuses 218. `controller` is the
+PolicyDigest of an artifact baseline (BL-0…BL-4, NC-2), else `derive_key(""FMT-BASELINE-1/controller"")` over id
+then source; `source` is the FMT-CAS-1 root of the controller's source files plus its tuning-parameter file.
+The task slate is the ids in the FMT-TASK-1 row's `slate` string array; `ContrastTest.comparator` is one of them.
+SlateDigest uses BLAKE3 derive-key `FMT-BASELINE-1` over the P-8 task slate sorted by id. `xtask
+check-baseline-freeze` recomputes, from `registries/baselines.toml`, every SlateDigest that an FMT-GATEREC-1
+record or released receipt cites; a changed or removed cited row refuses 218 (exit 8) naming slate, row and
+field, and new uncited rows pass. Changing a frozen"
+B3D-WP-07a-40	P4.md	    procedure: TestProcedure, witness: ValidityWitness }	"    procedure: TestProcedure, witness: ValidityWitness,
+    alternative: Money }                     // §27.20 design alternative; g = alternative − threshold"
+B3D-WP-07a-45	P4.md	"A detector re-runs the candidate-versus-strongest-baseline contrast under a perturbation, on the same clusters
+(X1 A3; P03-C18). The classes stay separate."	"A detector re-runs the candidate-versus-strongest-baseline contrast under a perturbation, on the same clusters
+(X1 A3; P03-C18). The statistic is the paired mean difference against the slate comparator with the largest
+discovery mean; when that base is ≤ 0 only a strict sign change fires. `registries/detectors.toml`
+(FMT-DETECTOR-1, BD-242) holds one `[[detector]]` row per detector (slug, class, perturbation parameters,
+subsample size), frozen before the first confirmation campaign and hashed into `TaskContract.detectors`. The
+classes stay separate."
+B3D-WP-07a-45	P4.md	  reversible unit conversion, integration subdivision, or identical decisions at a changed step length	"  reversible unit conversion (`unit-sensitive`), integration subdivision (`subdivision-sensitive`), or identical
+  decisions at a changed step length"
+B3D-WP-07a-45	P4.md	  rotation on a registered subsample (cost within `d`), re-score;	"  rotation (the world's registered rotation for the stand's regime) on the detector row's subsample (cost
+  within `d`), re-score;"
+B3D-WP-07a-45	P4.md	    endpoints: Vec<EndpointId>, continuation: ContinuationDigest /* §14 ContinuationSpec; never the author's */ }	"    endpoints: Vec<EndpointId>, continuation: ContinuationDigest /* §14 ContinuationSpec; never the author's */,
+    detectors: Digest32 /* derive_key(""FMT-DETECTOR-1/set"") over §27.11 row digests sorted by slug */ }"
+B3D-WP-07a-45	P4.md	FMT-ACLASS-1 | Action-class registry row | 28.6	"FMT-DETECTOR-1 | Detector row: slug, class, perturbation parameters, subsample size | 27.11
+FMT-ACLASS-1 | Action-class registry row | 28.6"
+B3D-WP-07a-45	PH_appendixH_lead.md	| `registries/truth_families.toml` (FMT-TRUTHFAM-1) | admitted members (BD-235) | §27.6 | BD-300; refusal 620 |	"| `registries/truth_families.toml` (FMT-TRUTHFAM-1) | admitted members (BD-235) | §27.6 | BD-300; refusal 620 |
+| `registries/detectors.toml` (FMT-DETECTOR-1) | §27.11 detector perturbation specs (BD-242) | §27.11 | hashed into `TaskContract.detectors`; gym admission |"
+B3D-WP-07a-48	P4.md	"Each reachable exploit class has a named defeat and a planted test; fixtures are hashed before their first run
+(E087); numbers are §27.1's toy DERIVATIONs. The set extends B3's seven-exploit core with the P03 classes (AUD03b"	"Each reachable exploit class has a named defeat and a planted test; fixtures are hashed before their first run
+(E087) as `[[planted]]` rows of `registries/planted.toml` (FMT-PLANTED-1, BD-244: id, revision, kind
+`px`|`nc`|`foil`, milestone, class `statistical`|`mechanism`, input_sha256, defeat, expected, tolerance, seeds;
+row digest `derive_key(""FMT-PLANTED-1"")` over the P-8 row; a fix appends a revision); numbers are §27.1's toy
+DERIVATIONs. The set extends B3's seven-exploit core with the P03 classes (AUD03b"
+B3D-WP-07a-48	P4.md	convention is fixed (AUD03b C016, C085). A stochastic scorer declares its tolerance. The audit retires to a	"convention is fixed (AUD03b C016, C085). The reference is the task's BL-2 comparator and the seed set is the foil
+row's 20 pre-recorded seeds; a stochastic scorer's tolerance is the row's `tolerance` times the paired SE over
+them. The audit retires to a"
+B3D-WP-07a-48	P4.md	FMT-ACLASS-1 | Action-class registry row | 28.6	"FMT-PLANTED-1 | Planted PX, NC and foil fixture row | 27.13
+FMT-ACLASS-1 | Action-class registry row | 28.6"
+B3D-WP-07a-48	PH_appendixH_lead.md	| `registries/attacks.toml` (FMT-ATTACK-1) | synthetic sealer controls | §27.20, BD-086/252 | GATE-SEAL-01 |	"| `registries/attacks.toml` (FMT-ATTACK-1) | synthetic sealer controls | §27.20, BD-086/252 | GATE-SEAL-01 |
+| `registries/planted.toml` (FMT-PLANTED-1) | planted PX, NC and foil fixtures (BD-244) | §27.13 | GATE-GYM-PX-01, GATE-GYM-FOIL-01 |"
+B3D-WP-07a-51	P4.md	// S0 authz imports WorldId, TenantId and AnchorRef from §12.4. M2 fforest-authz verifies only.	"// S0 authz imports WorldId, TenantId and AnchorRef from §12.4. M2 fforest-authz verifies only.
+// M1 subset (BD-246, additive; M1 goldens): OccurrenceId, MandateId, ConformanceCert, HumanAuthorityToken,
+// SimAuthority, TypedIntent, EffectQuoteRef, PreparedEffect (FMT-EFFECT-1), ReleaseAuthority, Release,
+// EpisodeRelease, EffectState, SendOutcome, EffectStateView. BD-813 and BD-030 types are reused unchanged;
+// BD-390 (M2) consumes the subset unchanged and adds the rest."
+B3D-WP-07a-52	P4.md	WP-01 BD-040 registers 330 for M0 named-role checks and 308 for M0 world binding. WP-12 BD-391 consumes that row	"WP-01 BD-040 registers 330 for M0 named-role checks, 308 for M0 world binding, and 304 and 329 for BD-246's
+M1 library-level Sim release checks. WP-12 BD-391 consumes those rows"
+B3D-WP-07a-53	P4.md	would need in reality (tokens, ratifications and dual signatures per $ managed). A win that requires heavy	"would need in reality: human signatures per $1m of the world's opening asset value at the harness reference
+price, per episode (each Token counts 1, each Dual 2, each Ratification its roots; the three counts print
+separately). A win that requires heavy"
+B3D-WP-07a-60	P4.md	    estimand: Estimand, tier: DecisionTier }   // lineage roots, not versions: one α ledger per key	"    estimand: Estimand, tier: DecisionTier,
+    planted: Option<u32> }                   // lineage roots, not versions: one α ledger per key; a planted
+                                             // ordinal only when TaskContract.planted (else 614)"
+B3D-WP-07b-01	P4.md	"GATE-GYM-KA-01 | KA-1a, KA-2…KA-12 BitwisePortable (M1) | 27.20
+GATE-GYM-PX-01 | Reachable PX and foils refused 20/20; NC-1 ≤ 1/20 (M1, M2) | 27.20
+GATE-GYM-POSCTL-01 | Planted control promoted ≥ 13/20 (M1, M2) | 27.20
+GATE-GYM-FAM-01 | 20 seeded planted flips; fires at ≥ 11 (M1) | 27.20
+GATE-GYM-FOIL-01 | Foils ≤ reference before every campaign | 27.20
+GATE-GYM-POWER-01 | Bounded-mean witness, power and workload at quoted index (M1) | 27.20
+GATE-GYM-PAIR-01 | Unpaired/paired variance ratio ≥ 2 (M1) | 27.20
+GATE-GYM-BASE-01 | Paired objective competence and oracle regret bound (M1) | 27.20
+GATE-GYM-TV-01 | Terminal accounting, coupling and continuation gap (M1) | 27.20
+GATE-GYM-SURR-01 | Fallback surrogate agreement, only if KILL-GROW-LIFT fires (M1) | 27.20
+GATE-GYM-RESTORE-01 | Alias of GATE-CAL-01 (§10.9) | 27.20
+GATE-GYM-NULL-01 | Alias of GATE-CAL-02 (§10.9) | 27.20
+GATE-GYM-COST-01 | Fixed 475-cluster workload ≤ 27.23 core-h; else KILL-GROW-COST (M2) | 27.20"	"GATE-GYM-KA-01 | KnownAnswer: KA-1a, KA-2…KA-12 BitwisePortable (M1) | 27.20
+GATE-GYM-PX-01 | Discipline: reachable PX and foils refused 20/20; NC-1 ≤ 1/20 (M1, M2) | 27.20
+GATE-GYM-POSCTL-01 | KnownAnswer: planted control promoted ≥ 13/20 (M1, M2) | 27.20
+GATE-GYM-FAM-01 | RobustValue: 20 seeded planted flips; fires at ≥ 11 (M1) | 27.20
+GATE-GYM-FOIL-01 | Discipline: foils ≤ reference before every campaign | 27.20
+GATE-GYM-POWER-01 | Discipline: bounded-mean witness, power and workload at quoted index (M1) | 27.20
+GATE-GYM-PAIR-01 | Discipline: unpaired/paired variance ratio ≥ 2 (M1) | 27.20
+GATE-GYM-BASE-01 | KnownAnswer: paired objective competence and oracle regret bound (M1) | 27.20
+GATE-GYM-TV-01 | KnownAnswer: terminal accounting, coupling and continuation gap (M1) | 27.20
+GATE-GYM-SURR-01 | Parity: fallback surrogate agreement, only if KILL-GROW-LIFT fires (M1) | 27.20
+GATE-GYM-RESTORE-01 | Alias of GATE-CAL-01 (§10.9) | 27.20
+GATE-GYM-NULL-01 | Alias of GATE-CAL-02 (§10.9) | 27.20
+GATE-GYM-COST-01 | Performance: fixed 475-cluster workload ≤ 27.23 core-h; else KILL-GROW-COST (M2) | 27.20"
+B3D-WP-07b-01	P01_lead.md	GATE-VALUE-01 | Eight bounded mean contrasts; futility first, then all lower bounds > 0 (M2) | §2	GATE-VALUE-01 | RobustValue: eight bounded mean contrasts; futility first, then all lower bounds > 0 (M2) | §2
+B3D-WP-07b-02	P4.md	"- **GATE-GYM-PX-01 (M1 micro-basket; M2 FS-1).** All reachable §27.13 PXs + FOIL-1…11 (exclusions logged: PX-10 M3,
+  PX-19 M4): each PX refused 20/20, foils ≤ reference, NC-1 ≤ 1/20 false flags (paired mean/SD, not win rates)."	"- **GATE-GYM-PX-01 (M1 micro-basket; M2 FS-1).** All reachable §27.13 PXs + FOIL-1…11 (exclusions logged:
+  PX-10 and FOIL-7 M3, PX-19 M4): each PX refused 20/20, foils ≤ reference, NC-1 ≤ 1/20 false flags (paired
+  mean/SD, not win rates)."
+B3D-WP-07b-04	P4.md	- **KILL-GYM-FAM:** FAM-01 fires & BET-GYM-3 cannot prune → family-conditional ranks only, `WeightedFamily` off.	"- **KILL-GYM-FAM:** FAM-01 fires & BET-GYM-3 cannot prune → family-conditional ranks only, `WeightedFamily` off.
+  At M1 a fired FAM-01 applies this fallback provisionally, with the pruning leg `InsufficientEvidence`; the M2
+  BET-GYM-3 result then confirms the kill or meets its re-entry condition (§37)."

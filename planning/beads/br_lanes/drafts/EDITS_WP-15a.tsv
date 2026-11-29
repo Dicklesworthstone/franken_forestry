@@ -1,0 +1,25 @@
+req_id	part	old	new
+B3D-WP-15a-57	P4.md	else 330) and a reply with a u8 status (0 result, 1 refusal); commit's result is	"else 330; 5 carbon_branch: the §22.4 branch-pair job, M3, below) and a reply with a u8 status (0 result,
+1 refusal); commit's result is"
+B3D-WP-15a-57	P4.md	- **Mill rank key** (FMT-MILLKEY-1, B3D-WP-03-07):	"- **Carbon branch pairs** (M3, BD-479; ADR-CARB-04): call tag 5 runs `fforest-gym::arena::carbon_branch`
+  inside the sealer only, for the GATE-CARB-02 run bead's role (else 330). The request names a frozen
+  case digest, a phase (pilot or production) and N.
+  Pair i opens both arms on one DrawKey, the BLAKE3 keyed hash under the sealer's seed root of case ‖ phase
+  byte (0 pilot, 1 production) ‖ u32le i, so pilot and production draws are disjoint. The reply carries only
+  N and the §22.4 aggregate (pilot sₚ, SD_upper and frozen N; production mean(d), sample SD/√N, case pool),
+  released at the budget deadline; N above the case's max_pairs returns Pending without drawing. No
+  DrawKey, arm value or per-pair d leaves the sealer (601).
+- **Mill rank key** (FMT-MILLKEY-1, B3D-WP-03-07):"
+B3D-WP-15a-64	P3C.md	GATE-CARB-01 | v5.1 matches §22.9 oracle cases.	GATE-CARB-01 | Parity: v5.1 matches §22.9 oracle cases.
+B3D-WP-15a-64	P3C.md	GATE-CARB-02 | integrity gap with production	GATE-CARB-02 | KnownAnswer: the gap's production
+B3D-WP-15a-64	P3C.md	GATE-CARB-03 | 50/50 IID + 6/6 fixed incompatible refused (124); 20/20 IID + 6/6 fixed compatible pass | §22.9	GATE-CARB-03 | KnownAnswer: 50/50 IID + 6/6 fixed conflicts refuse 124; 20/20 IID + 6/6 fixed controls pass | §22.9
+B3D-WP-15a-04	P3A.md	# min_positional_accuracy_mm = <u32>  # optional (B3D-WP-04-69)	"# min_positional_accuracy_mm = <u32>  # optional (B3D-WP-04-69)
+# cable_subgrid_m = <u16>           # optional: CableCandidate units need this terrain subgrid, else 138"
+B3D-WP-15a-01	P3B.md	GATE-WOOD-02 | M3 separability at fixed prices	GATE-WOOD-02 | KnownAnswer: M3 separability at fixed prices
+B3D-WP-15a-01	P3C.md	GATE-SOV-01 | 0 untokened sovereign joins over 10⁵ fuzzed provenance DAGs (M3)	GATE-SOV-01 | Security: 0 untokened sovereign joins over 10⁵ fuzzed provenance DAGs (M3)
+B3D-WP-15a-14	P3C.md	    insurer_share: Ratio, version: TermsVersion } // Contract	"    insurer_share: Ratio, version: TermsVersion, order: Vec<TermStep> } // Contract; order as declared
+pub enum TermStep { Exclusions, Deductible, Share, Limit } // modelled order; any other → Indeterminate
+pub struct RetentionPolicy { self_insured_retention: Money, layers: Vec<InsuranceTerms> } // Contract"
+B3D-WP-15a-14	P3C.md	exclusions first, then `min(remaining limit, s × max(0, eligible − deductible))` (unmodelled order → `Indeterminate`).	"exclusions first, then `min(remaining limit, s × max(0, eligible − deductible))` in the declared `order`
+(any other order → `Indeterminate`; the limit remaining is per policy year and draw)."
+B3D-WP-15a-14	P3C.md	R a retention policy);	R a `RetentionPolicy` claim);

@@ -1,0 +1,21 @@
+bead	req_id	change
+BD-008	B3D-WP-00-36	depends+ BD-004: reads FMT-ALLOW-1 (BD-004) for the active allowlist
+BD-007	B3D-WP-00-37	owns registries/hosts.toml: validates the [[host]] rows (§31.10 schema) [done_when/title text: PATCHES_WP-00-03-FIX.tsv]
+BD-021	B3D-WP-00-37	owns FMT-CIRECEIPT-1: writes the header, step and closing lines as §31.10 types them [done_when/title text: PATCHES_WP-00-03-FIX.tsv]
+BD-016	B3D-WP-00-38	owns FMT-CROSS-1: writes one [[crossing]] per §30.5 row and direction as the §30.5 fence shows [done_when/title text: PATCHES_WP-00-03-FIX.tsv]
+BD-627	B3D-WP-00-39	owns registries/schedule.toml (§41.2 fence); a missing key exits 8 naming it [done_when/title text: PATCHES_WP-00-03-FIX.tsv]
+BD-005	B3D-WP-00-40	`check-layers --graph <path>` writes FMT-LAYERGRAPH-1 [done_when/title text: PATCHES_WP-00-03-FIX.tsv]
+BD-019	B3D-WP-00-41	title names FMT-DRIFT-1 [done_when/title text: PATCHES_WP-00-03-FIX.tsv]
+BD-004	B3D-WP-00-42	owns FMT-VERBPLACE-1 (§31.9 fence) [done_when/title text: PATCHES_WP-00-03-FIX.tsv]
+BD-041	B3D-WP-03-07	owns FMT-MILLKEY-1: builds the S0 MillRankKey { rank_key: PhiloxKey, haul_cells: Vec<CellId> } in fforest-core::data_contract with construction tests [done_when/title text: PATCHES_WP-00-03-FIX.tsv]
+BD-080	B3D-WP-03-07	depends+ BD-059; writes the fforest-mirror 0400 FMT-MILLKEY-1 file and freezes its P-8 golden [done_when/title text: PATCHES_WP-00-03-FIX.tsv]
+BD-105	B3D-WP-03-07	depends+ BD-080; decodes FMT-MILLKEY-1 and runs the keyed step only as fforest-mirror (330 otherwise) [done_when/title text: PATCHES_WP-00-03-FIX.tsv]
+BD-016	B3D-WP-03-07	"crossings.toml gains the sealer → ingest FMT-MILLKEY-1 row (from ""Main"", to ""Ingest"")"
+BD-112	B3D-WP-03-65	cites 275 SourceRevoked [done_when/title text: PATCHES_WP-00-03-FIX.tsv]
+BD-117	B3D-WP-03-65	cites 275 SourceRevoked [done_when/title text: PATCHES_WP-00-03-FIX.tsv]
+BD-093	B3D-WP-03-65	cites 276 ConflictingSourceObligation [done_when/title text: PATCHES_WP-00-03-FIX.tsv]
+BD-030	B3D-WP-03-66	LicenceJoinError::ConflictingObligation { source_id } is now defined in §33.4 (B3D-WP-01a-04, unchanged)
+BD-117	B3D-WP-03-66	builds the §33.4 PromoteReceipt { format_id, digest, staged_path, promoted_path, checks }
+BD-113	B3D-WP-03-67	owns FMT-FSQL02-1 (§30.11 fence) [done_when/title text: PATCHES_WP-00-03-FIX.tsv]
+BD-117	B3D-WP-03-68	owns FMT-DATATOMB-1 (§33.10 field table) [done_when/title text: PATCHES_WP-00-03-FIX.tsv]
+BD-090	B3D-WP-03-69	title names FMT-COVMASK-1 [done_when/title text: PATCHES_WP-00-03-FIX.tsv]

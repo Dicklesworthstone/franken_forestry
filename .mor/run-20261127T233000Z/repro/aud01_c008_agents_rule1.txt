@@ -1,0 +1,52 @@
+# aud01_c008_agents_rule1.txt 2026-11-28T02:56:26Z
+## frankensim AGENTS.md:233-265 at f2cc89fb85
+## Operating Rules From The 2026-11-09 Review
+
+The owner agreed these on 2026-11-09 after a whole-project review. They bind
+every agent that writes to `main`.
+
+### 1. Compose, do not enumerate
+
+Coupled-physics capability lands in one of three forms only:
+
+- a **Component**: one physics owner's state, ports and step behind the shared
+  contract in `fs-ports`, with the conformance tests;
+- a **connection or interface law**: a junction, a transformer, a mapped field
+  transfer, or a dissipative law built from a material or interface card;
+- a **description plus an oracle test**: an assembly file that the generic path
+  runs, with an analytic, manufactured or measured reference.
+
+Do not add a new pairing module, and do not add a new `*_with_*` entry point
+(for example `advance_liquid_regions_with_moving_gas_and_heat`). Each one is a
+cell of a physics x integrator x controller matrix that has no end, and every
+cell must later be migrated or removed. Between 2026-10-26 and 2026-11-09
+`crates/fs-couple/src` gained 822,563 lines and lost 12,841 that way.
+
+`cargo run -p xtask -- check-enumeration` (part of `check-all`) counts, one per
+declaration and at any visibility, the `fn *_with_*` items, the `*Candidate`
+and `*Error` types and the trait definitions in `fs-couple` and `fs-material`,
+and compares them with `enumeration-ratchet.json`. A count may not rise. A
+commit that removes code lowers the file in the same commit with
+`cargo run -p xtask -- generate-enumeration-ratchet`.
+
+Until the Component contract is frozen at v1, the accepted work is the menu on
+bead `frankensim-rc-1109-root-3gc12.8.3`: compile repairs, Component
+implementations for existing physics owners, adapters, the kernel slices, card
+data, and oracle tests for existing leaf laws.
+## identical at HEAD?
+identical
+## bead frankensim-rc-1109-root-3gc12.8.3 in committed .beads (issues.jsonl)
+title: Redirect the feature stream: a standing work menu that replaces "one more pairing"
+status: open
+  [ card data ] compile repairs from the census; one integration-test binary per crate area; instrument engines from `examples/` into library modules; instrument descriptions, preset data and grade ledger; interface-card data hunts; analytic or manufactured-solution tests for existing leaf laws; the triage table.    - After contract v0: Component implementations for physics owners with the conformance kit; adapters; slice
+  [ card ] compile repairs from the census; one integration-test binary per crate area; instrument engines from `examples/` into library modules; instrument descriptions, preset data and grade ledger; interface-card data hunts; analytic or manufactured-solution tests for existing leaf laws; the triage table.    - After contract v0: Component implementations for physics owners with the conformance kit; adapters; 
+  [ leaf law ]  area; instrument engines from `examples/` into library modules; instrument descriptions, preset data and grade ledger; interface-card data hunts; analytic or manufactured-solution tests for existing leaf laws; the triage table.    - After contract v0: Component implementations for physics owners with the conformance kit; adapters; slices.    - After v1: family migrations with deletion lists; assemblies a
+(end bead)
+## git log --numstat --since 2026-10-26 --until 2026-11-09 -- crates/fs-couple/src (sum added/deleted)
+added=872028 deleted=62687 filechanges=7727
+## same with --until 2026-11-10 00:00
+added=883470 deleted=63439
+## commits in window
+    2248
+## endpoint diff: 3974f976435a0f9a21ab5c2f4950568e2407cc45 .. ea157f302a194d4936902a4dee218d70ea3455ad
+ 2477 files changed, 832796 insertions(+), 12765 deletions(-)

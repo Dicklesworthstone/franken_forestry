@@ -1,0 +1,32 @@
+req_id	part	old	new
+B3D-WP-16-01	P3C.md	GATE-FA-02 | 0 FA packages in any	GATE-FA-02 | Discipline: 0 FA packages in any
+B3D-WP-16-01	P3C.md	GATE-FA-03 | 0 duplicate entries, lost or over-cap parts over the fault × phase matrix | §25.7	GATE-FA-03 | Security: 0 duplicate entries, lost or over-cap parts over the fault × phase matrix | §25.7
+B3D-WP-16-01	P3C.md	GATE-ACCT-01 | KA-ACCT-1…6 exact to cents	GATE-ACCT-01 | KnownAnswer: KA-ACCT-1…6 exact to cents
+B3D-WP-16-01	P3C.md	GATE-ACCT-02 | nine QoE classes	GATE-ACCT-02 | KnownAnswer: nine QoE classes
+B3D-WP-16-01	P5A.md	GATE-FA-01 | FA acceptance record per pin | §34.3	GATE-FA-01 | Discipline: FA acceptance record per pin | §34.3
+B3D-WP-16-01	P3B.md	GATE-MKT-01 | M4 TTPT monitor	GATE-MKT-01 | Reconciliation: M4 TTPT monitor
+B3D-WP-16-01	P3B.md	GATE-MKT-02 | M4 market recheck	GATE-MKT-02 | Reconciliation: M4 market recheck
+B3D-WP-16-01	P3B.md	GATE-VAL-02 | M4 capital program	GATE-VAL-02 | KnownAnswer: M4 capital program
+B3D-WP-16-28	P3C.md	`fforest acct eliminate --period P`. **Bridge:**	`fforest acct eliminate --period P`; `fforest acct entity list --as-of D` (entity, filer and QTP ids). **Bridge:**
+B3D-WP-16-05	P3C.md	M4, before the kernels that run them.	M4, after the kernels that run them, and writes their CLI adapters (B3D-WP-09-10).
+B3D-WP-16-07	P3C.md	"**Agent view.** Envelopes carry `fa_pin`, `slot_state`, `cause.fa_exit`, `cause.fa_ref`. **May:** prepare
+Workpapers/slots, compute schedules/checks, reconcile `Unknown` read-only. **May not:** attest review, FA approve,
+adopt policies, verify tax rules, or show uncertified local figures as balances."	"**Agent view.** Envelopes carry `fa_pin` and `slot_state` in `Data::Acct` (§25.4 `AcctPayload`), and FA's
+`cause.fa_exit` and `cause.fa_ref` as `x-fforest-untrusted` keys (FA-originated text, P4 INV-AUTH-8). **May:**
+prepare Workpapers/slots, compute schedules/checks, reconcile `Unknown` read-only. **May not:** attest review, FA
+approve, adopt policies, verify tax rules, or show uncertified local figures as balances."
+B3D-WP-16-07	P3C.md	"harvest_value_residual: Money }
+```"	"harvest_value_residual: Money }
+// §25.6 envelope payload, FMT-ENV-1 Data::Acct (M4, B3D-WP-16-07); money and quantities stay typed (INV-ENV-2)
+pub enum AcctPayload { Depletion(Vec<DepletionAccount>), Schedule(ReforestationSchedule), ValueChange(ValueChange),
+    CashBridge(CashBridge), Qoe(QoeCheckReport), Eliminations(Vec<EliminationEntry>), Entities(EntityListing),
+    Slots(Vec<SlotView>), Slot(SlotView), Pin(FaPinView), TaxRules(Vec<TaxRule>) }
+pub struct SlotView { key: SlotKey, slot_state: FaSlotState, generation: u32, parts: Vec<(u32, FaSlotState)> }
+pub struct FaPinView { fa_pin: FaPin, reach: bool } // reach: the world's `fa` executable hashes to the pin
+pub struct EntityListing { as_of: CivilDate, entities: Vec<Entity>, qtps: Vec<(QtpId, FilerId)> }
+```"
+B3D-WP-16-07	P2.md	Plan(PlanInvalidated), Empty }	Plan(PlanInvalidated), Acct(AcctPayload), Empty }
+B3D-WP-16-07	P2.md	exits, bytes and seconds are structural (B3D-WP-09-60)	exits, bytes and seconds are structural (B3D-WP-09-60); Acct is §25.4's M4 payload (B3D-WP-16-07)
+B3D-WP-16-19	P5A.md	unresolved lookup/adjustment = Pending.	unresolved lookup/adjustment = Pending; a lookup (UA-FA-9) or Adjusting (UA-FA-10) leg whose capability the pin's manifest marks Absent is predeclared not applicable, with the manifest digest as evidence.
+B3D-WP-16-20	P5A.md	Physical unit leg refuses (P3C 501)	Physical unit leg refuses (P3C 503)
+B3D-WP-16-51	P5A.md	`regime < schedule < value`	`regime < schedule < value < capital`

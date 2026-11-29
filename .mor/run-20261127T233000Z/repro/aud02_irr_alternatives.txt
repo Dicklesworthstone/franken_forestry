@@ -1,0 +1,15 @@
+P01_base                       max|dev| 0.049 pp | all cells round to report: True
+    g= 0%: 1.3303  3.1173  4.9512
+    g= 2%: 2.1255  3.7544  5.4644
+    g= 4%: 3.0796  4.5287  6.0922
+    +2pp land h adds 1.45-1.83 pp; +2pp timber g adds 0.51-0.95 pp
+    around base (g=h=2%): land +1.71 / -1.63 pp; timber +0.77 / -0.64 pp
+    year-1 cash yield at g=0%: $266,050 = 1.33% of $20.0m
+    year-1 cash yield at g=2%: $280,369 = 1.40% of $20.0m
+    year-1 cash yield at g=4%: $294,688 = 1.47% of $20.0m
+mid_year                       max|dev| 0.183 pp | all cells round to report: False
+rev_t_minus_1                  max|dev| 0.213 pp | all cells round to report: False
+costs_inflate_with_g           max|dev| 0.965 pp | all cells round to report: False
+357_ac_per_yr                  max|dev| 0.306 pp | all cells round to report: False
+exit_land_only_plus_timber_g   max|dev| 1.705 pp | all cells round to report: False
+exit_year_21                   max|dev| 0.271 pp | all cells round to report: False

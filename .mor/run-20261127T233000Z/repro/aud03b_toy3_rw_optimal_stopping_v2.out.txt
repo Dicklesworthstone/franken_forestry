@@ -1,0 +1,8 @@
+AUD03b RW optimal-stopping check v2 (toy-3 single-stand model; value (m V(a) + LEV)/(1+r)^a, LEV fixed)
+  sd 0.20 hl 3.0: window [22,36]: optimal price-contingent 633.822; fixed R* 633.548 (closed form 633.534) -> max timing alpha under the martingale +0.043%
+  sd 0.20 hl 3.0: window [12,60]: optimal price-contingent 633.848; fixed R* 633.548 (closed form 633.534) -> max timing alpha under the martingale +0.047%
+  sd 0.30 hl 1.5: window [22,36]: optimal price-contingent 637.487; fixed R* 633.542 (closed form 633.534) -> max timing alpha under the martingale +0.623%
+  sd 0.30 hl 1.5: window [12,60]: optimal price-contingent 640.115; fixed R* 633.542 (closed form 633.534) -> max timing alpha under the martingale +1.037%
+  sd 0.10 hl 6.0: window [22,36]: optimal price-contingent 633.534; fixed R* 633.534 (closed form 633.534) -> max timing alpha under the martingale +0.000%
+  sd 0.10 hl 6.0: window [12,60]: optimal price-contingent 633.534; fixed R* 633.534 (closed form 633.534) -> max timing alpha under the martingale +0.000%
+  homogeneous control (LEV scaled by price), sd 0.30 hl 1.5, window [12,60]: alpha +0.0000%

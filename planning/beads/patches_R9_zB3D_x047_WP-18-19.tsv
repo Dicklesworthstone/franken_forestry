@@ -1,0 +1,11 @@
+id	field	old	new	reason
+BD-606	depends+		BD-389	B3D B3D-WP-18-12
+BD-607	depends+		BD-608	B3D B3D-WP-18-12
+BD-606	done_when	ClaimId, PlanId and source	ClaimId, schedule CertRef (FMT-PLANCERT-1) and source	B3D B3D-WP-18-12
+BD-607	done_when	Preregister in the §10.9 study registry:	Preregister in one §36.1 decision entry before any session:	B3D B3D-WP-18-07
+BD-610	depends+		BD-472	B3D B3D-WP-18-11
+BD-611	depends+		BD-524	B3D B3D-WP-18-11
+BD-622	depends+		BD-780	B3D B3D-WP-19-01
+BD-622	title	measurement-protocol cards for partner and field measurements	measurement-protocol cards (`registries/measurement_protocols.toml`, FMT-MEASCARD-1) for partner and field measurements	B3D B3D-WP-19-01
+BD-621	depends+		BD-419	B3D B3D-WP-19-04
+BD-624	title	first registered empirical trial design;	first registered empirical trial design (FMT-TRIALDESIGN-1);	B3D B3D-WP-19-07

@@ -1,0 +1,5 @@
+id	field	old	new	reason
+BD-107	title	and sealed VAL split (INV-DATA-7)	with public-only output (INV-DATA-7: ingest makes no held-out selection)	B3D B3D-WP-03-75
+BD-104	depends+		BD-115	B3D B3D-WP-03-88
+BD-104	title	BT23, climate, and FRED	BT23, climate, and FRED; FMT-PRESALE-1 pre-sale manifests (`registries/presale_headers.toml`)	B3D B3D-WP-03-88
+BD-095	done_when	(a FiaTpoProtected output keyed below the published TPO cell, or overlapping aggregates whose difference isolates less than one published cell)	(a FiaTpoProtected value computed from TPO data below a published, non-Redacted cell, such as a mill-level record or a back-filled Redacted cell, or TPO-derived aggregates whose difference isolates less than one published cell; a share of a published cell allocated by non-TPO weights passes)	B3D B3D-WP-03F-10

@@ -1,0 +1,122 @@
+bead	req_id	change
+BD-440	B3D-WP-14-01	[[lift.file]] path is the repository-root path at rev (crates/ prefix); confirm against the pin
+BD-441	B3D-WP-14-01	[[lift.file]] path is the repository-root path at rev (crates/ prefix); confirm against the pin
+BD-442	B3D-WP-14-01	[[lift.file]] path is the repository-root path at rev (crates/ prefix); confirm against the pin
+BD-443	B3D-WP-14-01	[[lift.file]] path is the repository-root path at rev (crates/ prefix); confirm against the pin
+BD-444	B3D-WP-14-01	[[lift.file]] path is the repository-root path at rev (crates/ prefix); confirm against the pin
+BD-445	B3D-WP-14-01	[[lift.file]] path is the repository-root path at rev (crates/ prefix); confirm against the pin
+BD-446	B3D-WP-14-01	GATE-LIFT-01 reads origin blobs by full crates/ path
+BD-017	B3D-WP-14-01	FMT-LIFT-1 golden example uses crates/ origin paths
+BD-440	B3D-WP-14-02	target files fforest-core/src/lift/hash.rs; patches change only path prefixes; own mod.rs lines (no header)
+BD-441	B3D-WP-14-02	target files lift/det.rs, lift/det/extended.rs, lift/dd.rs, lift/eft.rs, lift/payne.rs; patches change only path prefixes; own mod.rs lines (no header)
+BD-442	B3D-WP-14-02	target files lift/philox.rs; patches change only path prefixes; own mod.rs lines (no header)
+BD-443	B3D-WP-14-02	target files fforest-verify/src/monitors/eproc.rs, eproc/bernoulli.rs, eproc/hardening.rs; VERSION kept; patches change only path prefixes; own mod.rs lines (no header)
+BD-444	B3D-WP-14-02	target files fforest-geo/src/vector/predicates.rs, vector/predicates/expansion.rs; patches change only path prefixes; own mod.rs lines (no header)
+BD-445	B3D-WP-14-02	target files lift/qmc.rs; patches change only path prefixes; own mod.rs lines (no header)
+BD-441	B3D-WP-14-03	sum golden: left-to-right Dd accumulation via impl Add for Dd, (hi, lo) compared bitwise
+BD-440	B3D-WP-14-04	"inputs under SeedRoot ""GATE-LIFT-01/<lift id>/v1""; tests/golden/lift/<id>/{inputs,origin}.json"
+BD-441	B3D-WP-14-04	"inputs under SeedRoot ""GATE-LIFT-01/<lift id>/v1""; tests/golden/lift/<id>/{inputs,origin}.json"
+BD-442	B3D-WP-14-04	"inputs under SeedRoot ""GATE-LIFT-01/<lift id>/v1""; tests/golden/lift/<id>/{inputs,origin}.json"
+BD-443	B3D-WP-14-04	"inputs under SeedRoot ""GATE-LIFT-01/<lift id>/v1""; tests/golden/lift/<id>/{inputs,origin}.json"
+BD-444	B3D-WP-14-04	"inputs under SeedRoot ""GATE-LIFT-01/<lift id>/v1""; tests/golden/lift/<id>/{inputs,origin}.json"
+BD-445	B3D-WP-14-04	"inputs under SeedRoot ""GATE-LIFT-01/<lift id>/v1""; tests/golden/lift/<id>/{inputs,origin}.json"
+BD-446	B3D-WP-14-04	record generator argv/stdout digest in measurements; both golden files are inputs
+BD-041	B3D-WP-14-04	L-03's 16 golden PhiloxKeys are drawn under GATE-LIFT-01/L-03/v1 (no API change)
+BD-445	B3D-WP-14-05	Owen scramble inlines philox4x32_10([c lo, c hi, dim, 0x0E11], [seed lo, seed hi]); u64 API kept
+BD-160	B3D-WP-14-05	passes its per-axis identity key's seed; 12-axis fixture records its two Philox keys
+BD-452	B3D-WP-14-06	only the M1 card contribute --prepare row and Drafted receipt; M1 via BD-349; depends BD-329
+BD-454	B3D-WP-14-06	now M0 (via the new M0 verb bead and BD-330); GATE-SUB-02 reads it at M0
+BD-017	B3D-WP-14-07	"analogue targets (A-02 fforest-hazard::contrast, A-05 ""none""); writes M0 citations; check from M0"
+BD-447	B3D-WP-14-07	M2 re-verification of all five analogue citations
+BD-780	B3D-WP-14-07	rewrites A-03 target to fforest-belief and moves its citation in the same commit
+BD-210	B3D-WP-14-07	rewrites A-04 target to fforest-value and moves its citation in the same commit
+BD-800	B3D-WP-14-07	fforest-hazard/CONTRACT.md cites A-02 (target fforest-hazard::contrast) at M2
+BD-448	B3D-WP-14-08	cardpin.json P-8 at corpus/fsim-seed-v1/<rev>/; FMT-CARDPIN-1/file and FMT-CARDPIN-1 domains
+BD-449	B3D-WP-14-08	"cites CardPin digest derive_key(""FMT-CARDPIN-1"") and CardPinFile digests"
+BD-453	B3D-WP-14-08	"cites CardPin digest derive_key(""FMT-CARDPIN-1"") and CardPinFile digests"
+BD-464	B3D-WP-14-08	"cites CardPin digest derive_key(""FMT-CARDPIN-1"") and CardPinFile digests"
+BD-467	B3D-WP-14-08	"cites CardPin digest derive_key(""FMT-CARDPIN-1"") and CardPinFile digests"
+BD-906	B3D-WP-14-08	"cites CardPin digest derive_key(""FMT-CARDPIN-1"") and CardPinFile digests"
+BD-019	B3D-WP-14-08	drift reads corpus/fsim-seed-v1/<pin>/cardpin.json and diffs each listed blob id
+BD-906	B3D-WP-14-09	"law grid M_i formula, percent M, SI values, labels ""4-9""/""5-3"", P-8 tuples, FMT-CARDPARITY-1"
+BD-463	B3D-WP-14-09	worker passes M/100 to fs-material
+BD-467	B3D-WP-14-09	compares law rows; disagreeing completeness is a failing row
+BD-450	B3D-WP-14-09	LawCompleteness defines the complete species set for parity
+BD-452	B3D-WP-14-10	card contribute verbs.toml row values (refusals 110, 527, 530, 538, 539; pack+pin; dont)
+BD-007	B3D-WP-14-11	seeds GATE-CARD-01a/01b, GATE-WORKER-01, GATE-FSIM-01 rows at commit 1 (runs [])
+BD-453	B3D-WP-14-11	appends its run slot via xtask gate record GATE-CARD-01a --register before the first run; 240 tests kept
+BD-466	B3D-WP-14-11	appends its run slot via xtask gate record GATE-WORKER-01 --register before the first run; 240 tests kept
+BD-467	B3D-WP-14-11	appends its run slot via xtask gate record GATE-CARD-01b --register before the first run; 240 tests kept
+BD-820	B3D-WP-14-11	appends its run slot via xtask gate record GATE-FSIM-01 --register before the first run; 240 tests kept
+BD-448	B3D-WP-14-12	completes App. I row fields for 530 from the §32.11 Fix column
+BD-449	B3D-WP-14-12	completes App. I row fields for 531 from the §32.11 Fix column
+BD-450	B3D-WP-14-12	completes App. I row fields for 532 (and tests 533 card-analogue arm) from the §32.11 Fix column
+BD-464	B3D-WP-14-12	completes App. I row fields for 533, 534 from the §32.11 Fix column
+BD-465	B3D-WP-14-12	completes App. I row fields for 535 from the §32.11 Fix column
+BD-463	B3D-WP-14-12	completes App. I row fields for 536 from the §32.11 Fix column
+BD-451	B3D-WP-14-12	completes App. I row fields for 537 from the §32.11 Fix column
+BD-460	B3D-WP-14-12	completes App. I row fields for 538, 539 from the §32.11 Fix column
+BD-449	B3D-WP-14-13	"appends nine SI [[unit]] rows; method ""<pack_id>:<observation id>""; class rule; DocRef::Stored"
+BD-450	B3D-WP-14-13	uses the BD-449 units, method and class
+BD-451	B3D-WP-14-13	twin class kept, colour Estimated
+BD-451	B3D-WP-14-14	corpus/twins/<twin id>/; id <pack_id>-twin; twin_of <ask id> manifest row (twins only)
+BD-452	B3D-WP-14-14	bundle uses upstream pack_id and drops the twin_of row
+BD-455	B3D-WP-14-14	drafts its twin in the B3D-WP-14-14 form
+BD-456	B3D-WP-14-14	drafts its twin in the B3D-WP-14-14 form
+BD-457	B3D-WP-14-14	drafts its twin in the B3D-WP-14-14 form
+BD-461	B3D-WP-14-14	drafts its twin in the B3D-WP-14-14 form
+BD-462	B3D-WP-14-14	drafts its twin in the B3D-WP-14-14 form
+BD-468	B3D-WP-14-14	drafts its twin in the B3D-WP-14-14 form
+BD-450	B3D-WP-14-15	SpeciesId = pack_id; exact required sets per WoodEquation; bytewise present/missing
+BD-451	B3D-WP-14-15	uses the B3D-WP-14-15 required sets and SpeciesId
+BD-453	B3D-WP-14-15	uses the B3D-WP-14-15 required sets and SpeciesId
+BD-906	B3D-WP-14-15	uses the B3D-WP-14-15 required sets and SpeciesId
+BD-450	B3D-WP-14-16	532 detail names missing claims and the twin when one exists
+BD-451	B3D-WP-14-16	check: every twin_of names an FMT-ASK-1 row
+BD-451	B3D-WP-14-17	loblolly P1/P2 twins; cited table and page; FMT-ORACLE-1 Published capture by another principal
+BD-455	B3D-WP-14-17	slash, longleaf and shortleaf P1 twins with the UA-FSIM-1 draft
+BD-460	B3D-WP-14-18	key set, lowercase and separator mapping, exact match, 539 before 538, half_width 539 cases
+BD-449	B3D-WP-14-18	applies the 538 normalisation and check order
+BD-906	B3D-WP-14-32	comparator is fforest-cards/tests/card_parity.rs; xtask cards parity runs and relays it
+BD-467	B3D-WP-14-32	runs the card_parity integration target
+BD-454	B3D-WP-14-33	range expansion by position; P3c M1; UA-FSIM-8/9 M1, 10/11 M2; UA-FA-7 M4 (after UA-FA-6)
+BD-452	B3D-WP-14-34	patch at outbox/upstream/frankensim/<ask id>/<patch sha256>.patch; Drafted row is the record
+BD-454	B3D-WP-14-34	Sent requires sent; sent starts the 12-week clock
+BD-455	B3D-WP-14-34	its patch lands at the B3D-WP-14-34 outbox path with patch_sha256 in its Drafted row
+BD-456	B3D-WP-14-34	its patch lands at the B3D-WP-14-34 outbox path with patch_sha256 in its Drafted row
+BD-457	B3D-WP-14-34	its patch lands at the B3D-WP-14-34 outbox path with patch_sha256 in its Drafted row
+BD-458	B3D-WP-14-34	its patch lands at the B3D-WP-14-34 outbox path with patch_sha256 in its Drafted row
+BD-459	B3D-WP-14-34	its patch lands at the B3D-WP-14-34 outbox path with patch_sha256 in its Drafted row
+BD-461	B3D-WP-14-34	its patch lands at the B3D-WP-14-34 outbox path with patch_sha256 in its Drafted row
+BD-462	B3D-WP-14-34	its patch lands at the B3D-WP-14-34 outbox path with patch_sha256 in its Drafted row
+BD-468	B3D-WP-14-34	its patch lands at the B3D-WP-14-34 outbox path with patch_sha256 in its Drafted row
+BD-463	B3D-WP-14-35	536 on vendor tree ids, toolchain channel, Cargo.lock SHA-256 or --locked; P-11 probe evidence
+BD-464	B3D-WP-14-35	"worker_digest = derive_key(""FMT-STACK-1/probe-binary"") over the executable"
+BD-906	B3D-WP-14-35	"worker_digest = derive_key(""FMT-STACK-1/probe-binary"") over the executable"
+BD-820	B3D-WP-14-35	reads the same recorded export set
+BD-467	B3D-WP-14-36	KILL-SUB-CARDS KillAssessment; per-ask BET-B1-3 results in measurements
+BD-466	B3D-WP-14-36	KILL-SUB-WORKER KillAssessment; per-pin results in measurements
+BD-469	B3D-WP-14-36	BET-B1-3 decision record cites both GateRecordIds
+BD-820	B3D-WP-14-37	GATE-FSIM-01 predicates and simbridge feature shape
+BD-032	B3D-WP-14-38	QuantityKind gains Time, HeatFlux, Diffusivity, SpecificEnergy, MolarEnergy, InvTime, Speed
+BD-464	B3D-WP-14-38	InputRecord digests, estimator study id, dispersion None, ceiling ModelledUncalibrated, toolchain
+BD-465	B3D-WP-14-38	appends h, mm, kJ/m3, K [[unit]] rows if absent
+BD-466	B3D-WP-14-38	checks header fields against these rules
+BD-465	B3D-WP-14-39	frozen WS-KILN grid, held-out draw domain, Margin rule, refinement recorded apart
+BD-454	B3D-WP-14-40	218 for field-type violations and duplicate ids; 528 for range coverage
+BD-456	B3D-WP-14-41	FPL-GTR-282 tables by page; FMT-ORACLE-1 Tool capture of Eq. 5-3 at 12/18/24% and M_p
+BD-461	B3D-WP-14-41	P3b domain Table 5-3a × {green, 12%} × 35 packs; P-8 missing-triple artifact; no law fixture
+BD-457	B3D-WP-14-41	P3c pack ids and property set; Eq. 4-9 known-answer form
+BD-462	B3D-WP-14-42	board description fields; constant-D slab oracle at three Fourier numbers, rel. 1e-9
+BD-468	B3D-WP-14-42	P5b field mapping; cited constant-heat-flux char-rate point
+BD-458	B3D-WP-14-43	no convention rows; green bound = tabulated green maximum, cited
+BD-459	B3D-WP-14-43	cv/sd as scalar claims; integer selector; code table inside the UA-FSIM-11 draft; reviewed_by
+BD-449	B3D-WP-14-43	539 for cv/sd mapped to uncertainty and for a non-integer selector
+BD-456	B3D-WP-14-44	depends on BD-781 (reads the moved fforest-cards reader)
+BD-457	B3D-WP-14-44	depends on BD-781 (reads the moved fforest-cards reader)
+BD-458	B3D-WP-14-44	depends on BD-781 (reads the moved fforest-cards reader)
+BD-459	B3D-WP-14-44	depends on BD-781 (reads the moved fforest-cards reader)
+BD-462	B3D-WP-14-44	depends on BD-781 (reads the moved fforest-cards reader)
+BD-468	B3D-WP-14-44	depends on BD-781 (reads the moved fforest-cards reader)
+BD-462	B3D-WP-14-45	extends the fforest-cards unit table with its P5a units and [[unit]] rows
+BD-468	B3D-WP-14-45	extends the fforest-cards unit table with its P5b units and [[unit]] rows

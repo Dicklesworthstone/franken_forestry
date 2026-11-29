@@ -1,0 +1,458 @@
+req_id	scope	decision	reason	plan_part	plan_old	plan_new	beads_changed
+B3D-WP-00-01	plan+beads	Lane option (c). `xtask check-runtime-ids` reads the FF-AS-00 row's own state in franken-stack.lock. Until that row is `admitted`, only the more-than-one arm of FFOREST-REF-515 applies, so the clean WP-00 main graph (zero asupersync ids) passes and BD-021's clean run exits 0. Once BD-077 admits FF-AS-00, main must resolve exactly one asupersync =0.7.0 id, and zero or two ids refuse 515. The §30.6 'Admitted' cell becomes 'M0 WP-02 (BD-077)'. That cell edit belongs to B3D-WP-02a-18 (DRAFT_WP-02), which already makes it, so it is not repeated here.	BD-072 first declares asupersync and BD-077 admits FF-AS-00, both in WP-02, after the WP-00 exit (plan:12599, 12604). A required arm keyed to the milestone would therefore refuse the clean WP-00 tree (plan:10201, 12516). Keying the arm to the row's own admitted state invents no constant.	P5A.md	or main lacks its required exact id	or, once the FF-AS-00 row is `admitted` (BD-077), main lacks its required exact id	BD-011: the exactly-one main arm keys on FF-AS-00 `admitted`; a clean zero-id tree passes before admission, and an admitted row with zero main ids refuses 515 (lead_patches done_when); BD-020: planted 515 fixtures cover both arms; BD-077: its admission switches the arm on (no text change)
+B3D-WP-00-02	bead-only	"`xtask check-names` scans only shipped names. It reads the files `git ls-files` lists at the checked commit that are a `Cargo.toml`, a `*.rs` file, a `registries/*.toml` file, a `CONTRACT.md` (including `docs/templates/CONTRACT.md`) or a `.cargo/config.toml`.
+It never scans `planning/`, any other file under `docs/` or BD-020's planted-fixture tree `tests/planted/`. So `docs/adr/ADR-NAME-01.md`, which must quote the rejected `ffor-*` name (§6.1), needs no exemption.
+A hit is the case-sensitive substring `ffor-` or `FFOR-REF-`; `fforest-` and `FFOREST-REF-` contain neither. xtask's own source, including the `names::` unit tests, builds both patterns from split literals (for example `concat!(""ff"", ""or-"")`), so the tree passes its own scan.
+Every check-names failure, the string arm included, refuses FFOREST-REF-523 (exit 8) and names the file, line and string. No new code is needed."	§6.1 has check-names enforce the `fforest-*` names (plan:532-536), and the ADR records the rejected `ffor-*` (plan:541). §31.8 already gives name and kind violations 523 (plan:10485-10489), and only BD-002 reads the scan set.				BD-002: scan set, split-literal patterns, and 523 for the string arm (lead_patches done_when)
+B3D-WP-00-03	plan+beads	"FMT-ALLOW-1 gains these TOML fields (edit below).
+(1) A top-level `active = ""M0""` names the `[[allow]]` row that check-allowlist enforces. The file holds one `[[allow]]` row per milestone M0–M4, taken from the §31.4 atlas. An `active` milestone with no row, or two rows for one milestone, refuses 523.
+(2) Each row lists `boundaries`: the §31.6 boundary modules as `crate::module` strings. At M0 they are `fforest-core::authz`, `fforest-growth::inventory`, `fforest-growth::cards`, `fforest-market::woodflow`, `fforest-market::value`, `fforest-market::regime` and `fforest-gym::arena`. The crate-root contracts follow from the row's `crates`. BD-003 checks exactly this inventory.
+(3) There is no GateRecordId field, because MilestoneAllowlist has none; the plan:10470 comment only says where the type is defined. Instead, each row after M0 carries `approval_path` and `approval_sha256` (the repo path, and the SHA-256 of the file's raw bytes) of the owner-ratified milestone-close ADR that unlocks it. This is the form FMT-DISTTGT-1 already uses for owner approvals. Moving `active` to a row whose approval file is missing or has a different digest refuses 523.
+(4) A slot-12 crate needs an `[[allow.amendment]]` row, on its milestone's row, with `crate`, `approval_path` and `approval_sha256`: the owner's ratification of OPEN-SCOPE-1. That approval file stands in for the signature. Slot 12 exists only through M1, before OPEN-AUTH-1 lands at M2, so no signature scheme is ever needed for it. A 12th main crate without a matching amendment refuses 523, and so does any 13th main crate.
+(5) The closure keys of `[allow.crates]` are `ClosureId` variant names (`Main`, `Ingest`, `WorkerFsim`, `Mcp`, `ExternalFa`, `Experimental`), matching the variant names already used for `kinds` values.
+Each row also carries `registries`, defined in B3D-WP-00-14."	check-allowlist, check-contracts and GATE-SCOPE-01 cannot be built or golden-tested without these fields (plan:10472-10489). H.1 puts the contract inventory in allowlist.toml (plan:14123). Unlocks and slot 12 are owner-ratified (plan:12239, 10523). FMT-DISTTGT-1 binds owner approvals by path and SHA-256 (plan:10120-10121).	P5A.md	crates as a closure→string-array subtable, bins as pairs of strings, and `[alarm]` with after string and u16 caps.	"crates as a closure→string-array subtable keyed by `ClosureId` variant name (`Main`, `Ingest`, …), bins as pairs
+of strings, and `[alarm]` with after string and u16 caps. The file holds one `[[allow]]` row per milestone M0–M4
+and a top-level `active` milestone string naming the row enforced; each row also lists `boundaries` (the §31.6
+boundary modules as `crate::module` strings; crate-root contracts follow from `crates`) and `registries` (§0.5).
+A row after M0 carries `approval_path` and `approval_sha256` of the owner-ratified milestone-close ADR that
+unlocks it, and a slot-12 crate an `[[allow.amendment]]` row (crate, approval_path, approval_sha256), as
+FMT-DISTTGT-1 binds owner approvals (§30.7); a missing row, file or digest refuses 523."	BD-004: active, boundaries, registries, approval and amendment fields with 523 fixtures; the golden drops GateRecordId (lead_patches done_when); BD-003: the inventory is the active row's crates and boundaries; BD-023: GATE-SCOPE-01 runs with active = M0; BD-025: GATE-CONTRACT-01's inventory comes from the active row; BD-008: reads `registries` (B3D-WP-00-14)
+B3D-WP-00-04	plan+beads	"An active crate meets all of these conditions:
+- it is on the active FMT-ALLOW-1 row;
+- it is outside the `experimental` closure;
+- it is not listed in the top-level `implemented` string array;
+- at least one commit touches a path under its crate directory (the parent of its `cargo metadata` manifest_path), and that commit's committer time lies within the 14 days (`window_days`) before the checked commit's committer time.
+`implemented` lists the crates that the lead records as §0.4 Implemented at a milestone exit. It is empty at M0, and agents never edit it (plan:10226). A name in `implemented` that is not on the active row refuses 523.
+The window counts back from the checked commit's time, not the wall clock, so the warning is identical on the local and build hosts."	§0.4's seven conditions are not machine-decidable (plan:39-43), so the alarm needs a recorded list (plan:10483-10484). Agents never alter allowlists (plan:10226), and a window relative to the commit keeps xtask ci receipts host-independent (C2).	P5A.md	An active crate is unimplemented (§0.4) with a commit touching its owned paths in the last 14 days;	"An active crate is on the active row, outside `experimental`, absent from the top-level `implemented` string
+array (crates the lead records as §0.4 Implemented at a milestone exit) and touched under its crate directory
+by a commit in the 14 days before the checked commit's committer time;"	BD-004: the active-crate predicate, the `implemented` array and the window counted from the commit; tests: an implemented crate is not counted, and a ninth active crate warns and exits 0 (lead_patches done_when)
+B3D-WP-00-05	plan+beads	"check-allowlist reads a new generated manifest, FMT-VERBPLACE-1, committed at `fforest-cli/src/verbs/placement.toml` (§30.6 TOML).
+Format: one `[[verb]]` per `registries/verbs.toml` row, sorted by `name`, with the keys `name`, `milestone` and `built`. For a row at or below `verb_milestone_ceiling`, `built` is `[""dispatch"", ""discovery"", ""robot-docs""]`; for a row above the ceiling it is `[""locked-name""]`.
+Ownership: BD-004 owns the format and tests it with fixture manifests. An M3 row with `built = [""dispatch""]` refuses 523, and the same row with `[""locked-name""]` passes. BD-302's generator (WP-09) writes the file and generates dispatch, help, robot-docs, MCP and the locked-name table only from it.
+Checks: check-allowlist reads only `name` and `milestone` from verbs.toml rows. It refuses 523 for a missing, extra or stale placement row, or for any other `built` set.
+Timing: the file is required once `fforest-cli/src/verbs/` exists. In WP-00 nothing is built, so the clean tree passes.
+No edge is added: BD-302 already descends from BD-029.
+
+Companion edits. Apply them with the primary edit; each old occurs once in the live part, and all are also in EDITS_WP-00-03.tsv:
+(1) P5A.md: old «FMT-CARDPARITY-1 | worker card-claim parity table | §32.13» → new «FMT-CARDPARITY-1 | worker card-claim parity table | §32.13
+FMT-VERBPLACE-1 | generated verb placement manifest (built surfaces per verbs.toml row) | §31.9»"	The 523 arm (plan:10500) and BD-004's fixture need an artifact that shows where a row is built, and only BD-302 builds dispatch and the locked-name table (plan:9622-9625). A manifest that the generator itself reads cannot disagree with the build.	P5A.md	never add a later milestone's crate or verb.	"never add a later milestone's crate or verb. FMT-VERBPLACE-1 (BD-004; written by BD-302's generator and
+committed as `fforest-cli/src/verbs/placement.toml`) is §30.6 TOML: one `[[verb]]` per `verbs.toml` row, sorted
+by `name`, with `name`, `milestone` and `built`, which is `[""dispatch"", ""discovery"", ""robot-docs""]` at or below
+`verb_milestone_ceiling` and `[""locked-name""]` above it. Dispatch, help, robot-docs, MCP and the locked-name
+table are generated only from it. `xtask check-allowlist` refuses 523 for a missing, extra or stale row or any
+other `built` set; the file is required once `fforest-cli/src/verbs/` exists."	BD-004: owns FMT-VERBPLACE-1 and its 523 placement fixtures (lead_patches done_when); BD-302 (WP-09): its generator writes placement.toml and builds every surface from it (lead_patches done_when); BD-023: the planted M3-verb fixture is a placement fixture
+B3D-WP-00-06	bead-only	"Each registry's owner adds resolution for its own citation kind to `xtask check-contracts`:
+- BD-003 resolves refusal-code citations only: each `FFOREST-REF-nnn` must exist in registries/refusals.toml.
+- BD-017 adds lift resolution: an `L-nn` or `A-nn` token must name a registries/lifts.toml `[[lift]]` or `[[analogue]]` id.
+- BD-018 adds verb resolution. In a code span that starts with `fforest `, take the words before the first token that starts with `-`, `<` or `[`; they must equal a registries/verbs.toml `name` or alias. Locked names count.
+A planted dangling citation of each kind refuses FFOREST-REF-525/8.
+Edge: BD-017 depends+ BD-003. BD-018 then reaches BD-003 through BD-017. reach.py finds no cycle, and cp.py shows no chain change."	525 covers unknown codes, lifts and verbs (plan:10502). BD-003's done_when tests only codes, and lifts.toml and verbs.toml come later (plan:12508). Having each registry's owner add its own resolution keeps BD-003 early.				BD-017: check-contracts resolves lift ids, tested with a planted dangling fixture (lead_patches done_when); BD-017 depends+ BD-003; BD-018: resolves verb names, tested with a planted dangling fixture (lead_patches done_when); BD-003: resolves codes only
+B3D-WP-00-07	bead-only	Same as B3D-WP-01a-13, applied to every owner bead. BD-006 seeds every App. I row (code, name, exit, owner section, retired → replacement pointer) and checks the remaining fields once they are present. Each owner bead completes retryable, retry_after_s, the fix_cmd template and the docs anchor for the rows it registers, and adds, renumbers and re-exits no code. The owner beads are BD-040 (Part II, including 330 and 308), BD-092 (251–276, 553 and their tombstones; 275 and 276 are new in B3D-WP-03-57 and -61), BD-190 (160–199), BD-370 (170–177), BD-230 (601–628), BD-302 (322, 323) and BD-391 (its 3xx rows). No field of a row has two writers.	App. I is one generated table (plan:12511), and B3D-WP-01a-13 already splits BD-006 from BD-040 this way. Using the same split for the other owners leaves no gap and creates no duplicate row, which check-refusals would fail with exit 8.				BD-006: seeds every App. I row; BD-040, BD-092, BD-190, BD-370, BD-230, BD-302, BD-391: complete only the retryable, retry_after_s, fix_cmd and docs fields of their own rows
+B3D-WP-00-08	plan+beads	"(1) One `[[refusal]]` array holds every App. I line, live and retired, as App. I and C7 require (""a retired code keeps its line"", plan:14258). `RefusalRow` gains `retired_by: Vec<RefusalCode>`, the retired pointer BD-006 seeds. It is empty for a live row; for example, 561 has [505, 506] and 164 has [313, 327, 214]. A retired row keeps App. I's exit (B3D-WP-01a-13) and is never emitted.
+(2) `RefusalRow` gains `alt_exits: Vec<ExitCode>`. 507 has exit 3 and alt_exits [6, 7]; 571 has exit 5 and alt_exits [9]. The owner section's rule picks among them: §25.4's FA-exit rule for 507, the after-`execute` rule for 571. Every other row has [].
+(3) `code` and `retired_by` are spelled as `""FFOREST-REF-nnn""` strings, as FMT-VERBS-1 `refusals` already are.
+(4) The blocks live in refusals.toml as `[[block]]` rows with `lo`, `hi`, `subject` and `sections` (the owner-section prefixes; empty for a spine block). BD-006 seeds them from App. I's block list (plan:14570-14575) and P5A's sub-block line (plan:10195-10196). A reserved range has `subject = ""reserved""` and admits no code.
+(5) check-refusals exits 8 and names the code when:
+- two rows share a code;
+- a row's retired state disagrees with its App. I line (whose name is `Retired: …`), or a `retired_by` target is missing or is itself retired. This is the live/tombstone collision;
+- a code is in no spine block, or is in a sub-block whose `sections` lack the leading component of the row's `owner`;
+- an exit is 1 or not on the §11.4 list."	App. I keeps retired lines with pointers, and two rows have conditional exits (plan:14258, 14481, 14523); §11.4's single-exit RefusalRow cannot hold either (plan:1938-1940). BD-006 must also detect live/tombstone collisions and codes outside their owner's block (plan:12511, 14260-14261).	P2.md	pub owner: String /* plan section */, pub fix_cmd: Option<String> /* template */, pub docs: DocAnchor }	"pub owner: String /* plan section */, pub fix_cmd: Option<String> /* template */, pub docs: DocAnchor,
+    pub alt_exits: Vec<ExitCode> /* 507, 571: other exits the owner section's rule may pick */,
+    pub retired_by: Vec<RefusalCode> /* non-empty: a retired line, never emitted */ }
+// TOML: `code` and `retired_by` as ""FFOREST-REF-nnn"" strings; `[[block]]` rows (lo, hi, subject, sections)
+// hold App. I's blocks and sub-blocks for xtask check-refusals"	BD-006: retired_by, alt_exits, string codes, [[block]] rows and the exit-8 checks (lead_patches done_when); BD-040 (WP-01): RefusalRow gains alt_exits and retired_by, and its Rust constants carry both; BD-092 (WP-03): its tombstones 263, 551, 552 and 554 carry retired_by
+B3D-WP-00-09	plan+beads	"Lane option (a). 157–159 move from Part II into the P3A sub-block, which becomes 130–159. FFOREST-REF-157 VerticalReferenceMismatch (exit 3, §13.6) keeps its number and owner. BD-006's block table therefore gives P3A 130–159 and Part II 101–122, 201–249 and 490–499, and the clean App. I round-trip passes at 157. The edit stops before the '(live: …)' list, which B3D-WP-02a-03 edits.
+
+Companion edits. Apply them with the primary edit; each old occurs once in the live part, and all are also in EDITS_WP-00-03.tsv:
+(1) P2.md: old «130–156 P3A» → new «130–159 P3A»
+(2) P2.md: old «ADR-GUARD-02 | Part II codes 101–122, 157–159, 201–249, 490–499;» → new «ADR-GUARD-02 | Part II codes 101–122, 201–249, 490–499;»"	§13.6, App. I, BD-136 and BD-143 already cite 157 as P3A's (plan:2640, 14322). Only ADR-GUARD-02's allocation sentence and its register line disagree (plan:1869–1872).	P2.md	Part II codes are 101–122, 157–159, 201–249, 490–499**	Part II codes are 101–122, 201–249, 490–499**	BD-006: the block table gives P3A 130–159; the clean round-trip passes at 157
+B3D-WP-00-10	bead-only	"xtask links no forestry crate, so it does not use `fforest-core::registry`.
+BD-028 builds both readers of the one §30.6 grammar: `fforest-core::registry`, and xtask's own std-only copy, `xtask::toml`. This matches xtask keeping its own SHA-256 copy (C6, B3D-WP-01a-06).
+Both readers run one fixture corpus of files: BD-028's clean and planted 527 fixtures. xtask's tests read those files rather than linking the crate, and both readers must produce identical canonical bytes and the same 527 cases.
+Edges: BD-004 depends+ BD-028, and BD-006 depends+ BD-028. Through these, BD-002, BD-003, BD-005, BD-007 and BD-009 reach BD-028; BD-008, BD-010, BD-018 and BD-022 already depend on it. reach.py finds no cycle, and cp.py shows no chain change.
+Layer T's ""everything"" (plan:10370) is only an upper bound, which xtask narrows to no forestry crate."	"The standalone recorder uses ""local P-8/SHA-256 and the pinned L-01 transform without forestry crate imports"" (plan:11888-11889; BD-007: ""No forestry crate dependency""). xtask is one binary, so no part of it can link fforest-core. §30.6's Home column (plan:10037-10038) already coexists with xtask's own SHA-256 copy."				BD-028: also builds xtask::toml against the same fixture files (lead_patches done_when); BD-004 depends+ BD-028; BD-006 depends+ BD-028
+B3D-WP-00-11	plan+beads	"xtask's BLAKE3 gets its own lift row, L-08 (edit below):
+- origin: `fs-blake3/src/lib.rs` at the FF-SIM-00 pin;
+- transform: exactly L-01's (`pub mod identity` removed, and the removal recorded);
+- target: `xtask::blake3`;
+- golden: L-01's (the official BLAKE3 vectors, derive_key mode included, and 10⁴ random inputs equal to origin).
+BD-007 lands the file with the §31.7 provenance header, because it needs derive_key for FMT-GATEREC-1 ids. BD-017 writes L-08's lifts.toml row, and check-lifts covers it: a planted byte change in xtask/src/blake3.rs refuses 519.
+No edge is added, and there is none to BD-440. BD-017 already precedes BD-021, and no check-lifts exists before BD-017.
+While FF-SIM-00 stays a P-10 Unverified candidate, L-08 stays a candidate like every lift at that pin (529 via check-pins).
+BD-440's L-01 and this L-08 replay the same origin and transform, so the core and xtask hashes agree."	§36.1 requires the pinned L-01 transform without forestry imports (plan:11888-11889). L-01 targets `fforest-core::lift::hash` and lands in BD-440, after BD-017 and BD-021 (plan:10448, 13068). lifts.toml ids are unique and must match the §31.7 table (plan:10418), so the xtask copy needs its own row.	P5A.md	| L-01 | `fs-blake3/src/lib.rs` (806 lines) without `pub mod identity` (`lib.rs:29`; 6,498 lines) | `lift::hash` | no dependencies | BLAKE3 vectors; 10⁴ random inputs equal origin |	"| L-01 | `fs-blake3/src/lib.rs` (806 lines) without `pub mod identity` (`lib.rs:29`; 6,498 lines) | `lift::hash` | no dependencies | BLAKE3 vectors; 10⁴ random inputs equal origin |
+| L-08 | as L-01, same pin and transform | `xtask::blake3` | no dependencies; the §36.1 standalone recorder's copy, so xtask imports no forestry crate (BD-007 lands it, BD-017 registers it) | as L-01 |"	BD-007: lands xtask::blake3 as lift L-08 with the provenance header (lead_patches done_when); BD-017: writes L-08's lifts.toml row, and a planted byte change in xtask refuses 519 (lead_patches done_when)
+B3D-WP-00-12	plan+beads	"§36.1 gains a recorder-protocol paragraph (edit below).
+(1) The command is `xtask gate record <GATE> [--milestone M --scope S] --bead <BeadId> -- <argv>`. BeadId is the plan id (B3D-WP-00-15).
+(2) The recorder runs argv with `FFOREST_GATE_MEASURE` set to a fresh path. The check writes one P-8 object there, with these keys:
+- `inputs`: repo paths, which the recorder hashes with plain BLAKE3 and stores;
+- `thresholds`: [name, value] strings;
+- `results`: [name, value, met];
+- `controls`: [fixture, expected code, observed code or null, exit, BLAKE3 of stdout ‖ stderr];
+- `n`;
+- `n_eff`: a ratio string or null;
+- `synthetic`.
+(3) Planted negatives are controls of the one clean record, not separate records. Each gate bead (BD-023…BD-027) makes its check write the document and runs its `tests/planted/` fixtures as controls.
+(4) The verdict is `Pass` if and only if the exit is 0, every control observed its expected code and every result is met; otherwise it is `Fail`. The document may only lower the verdict: to `Indeterminate`, to `Pending`, or to `NotApplicable` when its run's `applicability` predeclares that and `applicability_evidence` is given. A missing or non-canonical document refuses 240, and nothing is written.
+(5) `run` is 1 + the highest exported run of that (gate, milestone, scope). A record equal to an exported one in commit, tree, outputs and measurements is not rewritten; the recorder prints the existing id. This is BD-027's ""duplicate preserves"".
+(6) `host` is the `registries/hosts.toml` id (C2, B3D-WP-00-22) read from `FFOREST_HOST`. A missing row, or an os or arch mismatch with the machine, refuses 240.
+(7) Blobs live at `docs/delivery/gates/<GATE>/blobs/<name>`, named as in B3D-WP-02b-14.
+(8) ""Provisional"" (BD-027) means a verified WP-00 export that BD-540 has not yet imported. Its verdict follows the ordinary rule.
+(9) `xtask gate closure --milestone <M>` prints one P-8 line per registered run of M, saying whether it is closed or open under plan:11893-11896. It refuses 240 only for a record the rule cannot read: a `NotApplicable` without a predeclared applicability or without evidence, or a `Fail` with no fired kill."	"Every WP-00 gate bead and the BD-540 intake need these record fields (plan:11849-11855, 11885-11896). §36.1 already hashes controls inside the measurements (plan:11887), and a Discipline claim's evidence is ""controls and receipts"" (plan:11616)."	P6_lead.md	`Pending` and `Indeterminate` keep required runs open.	"`Pending` and `Indeterminate` keep required runs open.
+
+**Recorder protocol (BD-007).** `xtask gate record` takes `--bead <BeadId>` and runs argv with
+`FFOREST_GATE_MEASURE` set to a fresh path, where the check writes one P-8 object: `inputs` (repo paths, which
+the recorder hashes and stores), `thresholds` (`[name, value]`), `results` (`[name, value, met]`), `controls`
+(one `[fixture, expected code, observed code or null, exit, output digest]` per planted negative, so planted runs
+are controls of one record), `n`, `n_eff` and `synthetic`. The verdict is `Pass` iff exit 0, every control
+observed its expected code and every result is met, else `Fail`; the document may only lower it to
+`Indeterminate`, `Pending` or a predeclared `NotApplicable` with `applicability_evidence`. A missing or
+non-canonical document refuses 240 and writes nothing. `run` is 1 + the highest exported run of that (gate,
+milestone, scope); a record equal to an exported one in commit, tree, outputs and measurements is not
+rewritten. `host` is the `registries/hosts.toml` id in `FFOREST_HOST`, whose os and arch must match (240). Blobs
+live in `docs/delivery/gates/<GATE>/blobs/`. A provisional record is a verified export BD-540 has not yet
+imported. `xtask gate closure --milestone <M>` lists each registered run of M as closed or open by the rule above."	BD-007: the measurement side channel, verdict rule, run numbering, idempotence, host check, blob directory, --bead and `xtask gate closure` (lead_patches done_when); BD-023, BD-024, BD-025: the check writes the measurement document, with planted fixtures as controls; BD-026: closure via `xtask gate closure --milestone M0` (lead_patches done_when); BD-027: provisional means not yet imported, and the verdict rule is the ordinary one; BD-540 (WP-02): reads blobs from docs/delivery/gates/<GATE>/blobs/ and the host as a hosts.toml id
+B3D-WP-00-13	bead-only	"Same as B3D-WP-02b-11: BD-007 seeds every §36 gate's FMT-GATE-1 row at commit 1, and each run bead freezes its scope and argv before its first run.
+For the five WP-00 gates, BD-007 seeds what 02b-11 leaves open:
+- claim: `Discipline` for all five. §40.2 lists them under Discipline (plan:12185), and plan:11871 already says so for GATE-CONTRACT-01.
+- owner, from the register's ""Arithmetic in §"" column: §0.5 for GATE-REG-01; §31.10 for GATE-SCOPE-01, GATE-LAYER-01 and GATE-CONTRACT-01; §30.11 for GATE-SUB-02.
+- arms [], no alpha and an empty operating_curve, because these are named mechanism tests (plan:11841).
+- one `[[gate.runs]]` at M0 each.
+The run beads freeze these scope strings:
+- `repo` for GATE-SCOPE-01 (BD-023), GATE-LAYER-01 (BD-024), GATE-CONTRACT-01 (BD-025) and GATE-REG-01 (BD-026). It means the whole checked tree at the record's commit, every closure included.
+- `quarterly` for GATE-SUB-02 (BD-027). This is one run slot whose k-th record is quarter k, with the quarter bound in its measurements. A scope per quarter would need a new run slot after the first run, which the freeze rule forbids."	B3D-WP-02b-11 decides who writes the rows. The five rows' claims, owners and scopes follow from §40.2, §36 and §36.1 (plan:12185, 11706-11816, 11838-11841, 11871).				BD-007: seeds the five WP-00 rows as stated; BD-023, BD-024, BD-025, BD-026: freeze run (M0, repo) before the first record; BD-027: freezes run (M0, quarterly)
+B3D-WP-00-14	plan+beads	"(1) Active registries. Each FMT-ALLOW-1 `[[allow]]` row lists, in `registries`, the H.1 paths due by that milestone's close. BD-004 fills each row once from the plan: a path belongs to the milestone of the first bead whose done_when creates it.
+When Mk is active, every path listed in rows M0…M(k-1) must exist, or the check refuses 528. Paths due at the active milestone may still be absent, so the clean M0 tree passes; M0's completeness is enforced when `active` moves to M1.
+At every commit, every existing registries/*.toml needs an H.1 row and an owner-section citation, checked in both directions.
+(2) Generated catalogues. At M0 these are compared in both directions:
+- each GEN table of the assembled root plan `COMPREHENSIVE_PLAN_FOR_FRANKEN_FORESTRY.md` that is generated from PART-REGISTERS (ADR, §36 gates, kills, OPEN, App. I refusals and the App. H FMT table) against the union of those lines under planning/plan_parts/. Comparing both sources (option iii) also catches a stale generation;
+- `registries/refusals.toml` codes against App. I (BD-006 seeds every row, C7);
+- `registries/gates.toml` ids against §36 (BD-007 seeds every gate, B3D-WP-02b-11).
+Each later registry's catalogue pair joins check-registries in the bead that builds that registry.
+(3) The bead tables generated from beads.tsv (the WP table, the critical path and §42) are not registry catalogues and are not checked."	Without an active set the clean M0 tree fails on every future registry (plan:53-57, 14092-14140). In plan_parts, App. I is only the `<!-- GEN:REFUSALS -->` marker, generated from the part registers, so both sources must be compared to catch a stale generation.	P01_lead.md	compares generated catalogues with source rows for the active allowlist.	"compares generated catalogues with source rows for the active allowlist:
+  each `GEN` table of the assembled `COMPREHENSIVE_PLAN_FOR_FRANKEN_FORESTRY.md` generated from `PART-REGISTERS`
+  (ADR, §36 gates, kills, OPEN, App. I refusals, App. H formats) against the union of those register lines, and
+  `registries/refusals.toml` codes and `registries/gates.toml` ids against App. I and §36, all both ways; a path
+  in an earlier milestone's FMT-ALLOW-1 `registries` list must exist once a later milestone is active (§31.8)."	BD-008: the active-registry rule and the catalogue comparisons stated above (lead_patches done_when); BD-004: `registries` arrays in every [[allow]] row; BD-026: GATE-REG-01 records these comparisons
+B3D-WP-00-15	plan+beads	"(1) BeadId is the plan bead id `BD-nnn`, which is the br row's `external_ref` (for example BD-023), never the br id `ff-bd-023-6o1` (edit below). GateMeasurementRecord.bead and OracleCaptureRecord.bead use it.
+(2) check-close-reasons reads the id, external_ref, status and close_reason fields of `.beads/issues.jsonl`, the br JSONL export. A `gate=<GateRecordId>` reason must name a verified FMT-GATEREC-1 export whose `bead` equals the row's external_ref and whose (gate, milestone, scope) is a registered run in gates.toml.
+(3) An `output=<hex>` reason gives a 16–64-character lowercase-hex prefix that names exactly one file under `docs/delivery/artifacts/`. The file is named by the full 64-hex plain BLAKE3 of its raw bytes, and its bytes must match that name. Its `command=` must be a nonempty JSON array of strings.
+(4) Hex is lowercase only; uppercase hex is malformed.
+(5) Codes. A `gate=` reason that fails to resolve, or has the wrong bead or scope, refuses FFOREST-REF-240/8 (§36.1's missing proof or wrong scope, plan:11892). Every other failure exits 8 with no FFOREST code, as §0.4 states (plan:46-47): a malformed reason, a missing or mismatched artifact, a bad argv, or a duplicate after normalization. The output names the row, or both rows on a collision, and the ci receipt's refusal code for that step is null (C2)."	"§0.4 resolves gate= to ""the bead's GateMeasurementRecord"" and output= to ""a retained artifact"" (plan:44-47), but it names neither the id form nor the store. The JSONL export carries the plan id in external_ref, and an unverified digest would recreate lesson L5."	P2.md	pub struct BeadId(pub String);	pub struct BeadId(pub String); /* plan id `BD-nnn` (a br row's `external_ref`), never the br id */	BD-009: id form, JSONL fields, artifact store, lowercase hex, and 240 for the gate arm (lead_patches done_when); BD-007: `--bead` records the plan id; BD-540 (WP-02): record.bead is a plan id
+B3D-WP-00-16	plan+beads	"This is the §30.6 TOML enum spelling, for FMT-STACK-1 and every registry (edit below):
+- A unit variant is its name, for example `""Consume""` or `""Main""`.
+- A data enum is a table with `kind` = the variant name and the variant's fields as keys. A struct-valued field is a subtable named after the field: `[foundation.pin] kind = ""GitRev""`, `[foundation.pin.pin]`, `[foundation.pin.pin.retrieval] kind = ""RemoteRef""`.
+- Export's (String, GitPin) list is `[[foundation.pin.revs]]`, with `name` and a `[foundation.pin.revs.pin]` subtable.
+- An absent Option is an absent key.
+- GitObjectId is bare lowercase hex: 40 characters means Sha1, 64 means Sha256.
+- A Ratio is its reduced `num/den` string.
+CardBasis, which C4 makes a string, is one dotted string: `""Dimensional""`, `""Gravity.Basic""`, `""Gravity.OvenDryVolume""`, `""Gravity.AtMoisture.<num>/<den>""`, `""Moisture.WetBasis""` or `""Moisture.DryBasis""`. For example, GTR-282's SG is `""Gravity.AtMoisture.3/25""`, and the M0 Sitka row is `basis = ""Moisture.DryBasis""`.
+Binary `digest` and `exit_table`, and Tool `sum`, become Options (companion edit). They stay absent until a build exists, so a candidate row fabricates nothing. An admitted Binary row needs both digests (518), and an Oracle run needs its sum (526).
+Domains, by the WP-01 `<FMT id>/<role>` rule: digest = derive_key(""FMT-STACK-1/binary"") and exit_table = derive_key(""FMT-STACK-1/exit-table""), each over the raw bytes. FaPin's binary and exit-table digests (BD-502) use the same contexts, so they equal FF-FA-00's row.
+
+Companion edits. Apply them with the primary edit; each old occurs once in the live part, and all are also in EDITS_WP-00-03.tsv:
+(1) P5A.md: old «    Binary { pin: GitPin, digest: Digest32, exit_table: Digest32 }, Tool { ver: String, sum: Sha256 } }» → new «    Binary { pin: GitPin, digest: Option<Digest32>, exit_table: Option<Digest32> },
+    Tool { ver: String, sum: Option<Sha256> } }  // None until built; admitted Binary needs both (518), a run its sum (526)»"	The goldens BD-010 and BD-022 freeze depend on these spellings (plan:10164-10184, 10764-10765). The §30.6 subset bans inline tables (plan:10037), and BD-010 forbids fabricated evidence for unbuilt rows (plan:12515).	P5A.md	// FMT-STACK-1 [[foundation]], one (id, posture, closure) row; repeated ids share their pin group.	"// FMT-STACK-1 [[foundation]], one (id, posture, closure) row; repeated ids share their pin group.
+// §30.6 TOML enum spelling (every registry): a unit variant is its name (""Consume"", ""Main""); a data enum is a
+// table with `kind` = variant name and the variant's fields as keys, a struct field a subtable named by the field
+// ([foundation.pin] kind = ""GitRev"", [foundation.pin.pin], [foundation.pin.pin.retrieval] kind = ""RemoteRef""),
+// a tuple list an array of tables (Export: [[foundation.pin.revs]] name + [foundation.pin.revs.pin]); an absent
+// Option is an absent key; GitObjectId is bare lowercase hex (40 = Sha1, 64 = Sha256); a Ratio is ""num/den"".
+// CardBasis (FMT-CARDCONV-1) is one dotted string: ""Dimensional"", ""Gravity.Basic"", ""Gravity.OvenDryVolume"",
+// ""Gravity.AtMoisture.<num>/<den>"", ""Moisture.WetBasis"" or ""Moisture.DryBasis"". Binary digest and exit_table
+// are derive_key(""FMT-STACK-1/binary"") and derive_key(""FMT-STACK-1/exit-table"") of the raw bytes."	"BD-010: the goldens use this spelling, and candidate Binary and Tool rows omit digests (lead_patches done_when); BD-022: the Sitka row's basis is ""Moisture.DryBasis"" (lead_patches done_when); BD-449 (WP-14): maps the dotted basis strings to CardBasis (C4); BD-502 (WP-16): FaPin digests use FMT-STACK-1/binary and /exit-table; BD-004: closure keys and kinds follow the unit-variant rule"
+B3D-WP-00-17	plan+beads	"(1) The entry point is `xtask check-deny` (BD-014), with its C2 name and ci position. It reads `Cargo.lock` and `deny.toml` itself. CI does not run cargo-deny, no FF-ORA row is added, and App. F.4 is corrected (edit below).
+(2) A skip is a §30.6-subset `[[bans.skip]]` table in `deny.toml` with three keys (companion P-7 edit):
+- `ids`: both `name@version` package ids;
+- `paths`: for each id, one `->`-joined chain of package ids from a workspace member to it;
+- `retire`: the retirement-rule string.
+(3) A skip is proved when both paths exist in the resolve graph of `cargo metadata --locked --format-version 1`.
+(4) Each of these refuses 518/8 and names the crate: an unskipped duplicate, an unproved or surplus skip, or a rider crate without its archive_licence row.
+(5) The lock checked is always the checked-out main `Cargo.lock`, the one ci builds with `--locked`. In WP-00 it has no asupersync and no duplicates, so deny.toml has zero skips and the clean pin exits 0. Once BD-077 admits FF-AS-00 (C1), the same check enumerates the skips of the admitted lock.
+
+Companion edits. Apply them with the primary edit; each old occurs once in the live part, and all are also in EDITS_WP-00-03.tsv:
+(1) P5A.md: old «forcing paths and retirement rule; missing or surplus skips return 518.» → new «forcing paths and retirement rule: a `deny.toml` `[[bans.skip]]` table with `ids` (both `name@version` ids),
+  `paths` (per id, one `->`-joined package-id chain from a workspace member) and `retire`. A skip is proved when
+  both paths are in `cargo metadata --locked`'s resolve graph; missing, unproved or surplus skips return 518.»"	BD-014 owns deny.toml and its 518 refusals (plan:10046, 10055-10058, 12519). But App. F.4 names `cargo deny check` (plan:14008), which has no FF-ORA row, and an unpinned tool refuses 526 (plan:10033).	P5B.md	`cargo deny check` verifies the dependency graph;	`xtask check-deny` (BD-014) verifies the dependency graph from `Cargo.lock` and `deny.toml` (cargo-deny is not run);	BD-014: `xtask check-deny` reads Cargo.lock and deny.toml, with the skip-table keys and proof rule and no cargo-deny (lead_patches done_when); BD-542 (WP-11): writes its fsci skips in the `[[bans.skip]]` form
+B3D-WP-00-18	plan+beads	"BD-016 builds only the static checks, on synthetic xtask-local fixture workspaces in temp dirs, as two commands.
+- `xtask check-crossings` (522/563) checks Cargo edges at every configured target. It refuses 522 for:
+  - a main crate that depends on an ingest, worker-fsim or mcp crate;
+  - a banned crate in main's lock outside FF-AS-00's set (FrankenSim, fsqlite, fastmcp, FA, external geo, PROJ/GDAL/PDAL FFI);
+  - a path dependency from ingest, worker-fsim or mcp to anything but fforest-core, -claim or -landbase;
+  - a named INV-CX-4 never-named path.
+  It refuses 563 for an `fa`/`fa-*` package, or a package from the FA repository, in any forestry Cargo.lock. It also validates the crossing registry below; an unknown ClosureId, an unregistered format id or a duplicate row refuses 522.
+- `xtask check-formats` (520) treats as a persisted-format type any Rust type whose doc comment names an FMT id (`/// FMT-…-1`), plus every type its fields reach. If any of them names an asupersync, FrankenSim (`fs-*`), fsqlite, fastmcp or FA type, it refuses 520. This is 520's registered trigger.
+The INV-SUB-1 table gets a machine-readable home: `registries/crossings.toml` (FMT-CROSS-1, BD-016). It has one `[[crossing]]` row per table row and direction, with these fields:
+- `crossing`: the table's text;
+- `from` and `to`: ClosureId strings main, ingest, worker-fsim, mcp or external-fa;
+- `formats`: FMT ids, or an FF-* stack-row id for an external format, such as FA's CLI JSON at FF-FA-00;
+- `owner`: the owning section.
+The two-way FA and MCP crossings take two rows each. G-XCHG (BD-117) and GATE-SUB-01 (BD-077) read the listed formats from this registry.
+The by-digest exchange tests stay in BD-117, which already owns 218, 518, 330 and the unlisted-format 522. BD-117 also shows main reading the FMT-CORPUS-1 and FMT-MILLU-1 roots by digest without linking ingest. BD-020's 'unlisted `exchange/` format' fixture is pending(BD-117) (B3D-WP-00-35).
+
+Companion edits. Apply them with the primary edit; each old occurs once in the live part, and all are also in EDITS_WP-00-03.tsv:
+(1) P5A.md: old «FMT-DISTTGT-1 | distribution_targets.toml | §30.7» → new «FMT-DISTTGT-1 | distribution_targets.toml | §30.7
+FMT-CROSS-1 | crossings.toml: INV-SUB-1 crossing rows (closures, direction, formats, owner) | §30.5»
+(2) PH_appendixH_lead.md: old «| `registries/layers.toml` (FMT-LAYER-1) | crate/module layer edges | §31.5, BD-005 | GATE-LAYER-01; BD-013 |» → new «| `registries/layers.toml` (FMT-LAYER-1) | crate/module layer edges | §31.5, BD-005 | GATE-LAYER-01; BD-013 |
+| `registries/crossings.toml` (FMT-CROSS-1) | INV-SUB-1 crossings: closures, direction, formats, owner | §30.5, BD-016 | `xtask check-crossings`; G-XCHG; GATE-SUB-01 |»"	As written, BD-016 (plan:12521) consumes FMT-CORPUS-1 (BD-090), FMT-MILLU-1 (BD-105), FMT-CAS-1 (BD-061) and the promote verb (BD-117), all below the WP-00 exit, and BD-117 already owns the same 218/518/330/522 tests (plan:12657). 520 fires on a sibling type in a persisted format (plan:10206). G-XCHG and GATE-SUB-01 check 'listed' crossings (plan:10010, 10234), but the INV-SUB-1 table (plan:9989–10003) has no registry.	P5A.md	- **INV-SUB-1.** Only these cross a closure boundary, each in a frozen format with a golden-tested reader:	"- **INV-SUB-1.** Only these cross a closure boundary, each in a frozen format with a golden-tested reader. Rows live in
+  `registries/crossings.toml` (FMT-CROSS-1, BD-016): one `[[crossing]]` per row and direction, with `crossing`, `from`
+  and `to` (ClosureId), `formats` (FMT or FF-* row ids) and `owner`; `xtask check-crossings` checks it (522, 563):"	BD-016: static `xtask check-crossings` (522/563) and `xtask check-formats` (520) on xtask-local fixtures; writes registries/crossings.toml (FMT-CROSS-1); the by-digest exchange tests move to BD-117 (lead_patches done_when); BD-117: owns the by-digest FMT-CORPUS-1/FMT-MILLU-1 crossing and reads crossings.toml for 522 (lead_patches done_when); BD-077: GATE-SUB-01 'only listed crossings' reads crossings.toml; BD-020: the unlisted exchange/ format fixture is pending(BD-117)
+B3D-WP-00-19	plan+beads	"Transforms are patch files.
+- Each `[[lift.file]]` `edits` entry is the lowercase SHA-256 hex of a unified-diff file at `registries/lift_patches/<hex>.patch`.
+- The patches apply in order to the origin blob bytes, with zero fuzz and zero offset.
+- Every patch of one file names the same target repo path in its `+++ b/<path>` line.
+- `xtask check-lifts` applies them with xtask's own std code. It refuses 519 when a patch's bytes do not hash to its name, a hunk's context differs, an origin line inside `excluded_ranges` survives, or the result differs from the target bytes.
+Header: the first patch writes exactly four lines at the top of each target file:
+- `//! Provenance: frankensim <origin path> @ <full commit>`
+- `//! Licence: LICENSE sha256 <64 hex of the origin LICENSE at rev>`
+- `//! Changes: registries/lifts.toml <lift id>`
+- `//! Excluded: <excluded_ranges joined by ', ', or none>`
+check-lifts rebuilds the four lines from the row and refuses 519 on any difference. The header cannot list patch digests, because it sits inside the patched bytes.
+Rows: BD-017 seeds the five `[[analogue]]` rows. Each `unlock` is its target crate's allowlist milestone: A-01 M0, A-02 M2, A-03 M0, A-04 M0, A-05 ""none"". Each lift bead adds its own `[[lift]]` row: BD-440, BD-441, BD-442, BD-443 and BD-445, plus BD-444 (L-05) and BD-188 (L-07).
+Golden: `golden` is a test name in the target crate. check-lifts runs `cargo test -p <target crate> --locked -- --exact <golden>` and passes only when exactly one test ran and it passed.
+Origin objects: check-lifts reads blobs with `git cat-file` from a bare mirror at `target/xtask/origins/<repo>.git`, filled from the FF-SIM-00 row's Retrieval:
+- RemoteRef: a fetch of the named ref;
+- Bundle: the verified bundle that check-pins reads (B3D-WP-00-32);
+- Unverified: `--origin <local clone>` may be passed, but the result is recorded as candidate and never as a pass (529 via check-pins). GATE-LIFT-01 therefore waits on B3D-WP-02a-28's owner action.
+WP-00 tests use temp-dir fixture repositories.
+
+Companion edits. Apply them with the primary edit; each old occurs once in the live part, and all are also in EDITS_WP-00-03.tsv:
+(1) P5A.md: old «Header `//! Provenance: frankensim <path> @ <commit>` includes
+licence, changes and exclusions (E035).» → new «The first patch writes the four-line header
+`//! Provenance: frankensim <path> @ <commit>`, `//! Licence: LICENSE sha256 <hex>`, `//! Changes: registries/lifts.toml <id>`,
+`//! Excluded: <ranges or none>` (E035); `xtask check-lifts` rebuilds it from the row.»"	§31.7 gives `edits` no grammar and states only the header's first line (plan:10418–10421, 10435), so 'replays the declared source transform … and compares target bytes' (plan:12522) cannot be built. No bead writes the A-01…A-05 rows (plan:10459–10465), and FF-SIM-00's rev is local only (plan:10026; P-10, plan:10076–10082).	P5A.md	# [string]: declared source transforms, applied in order	# [string]: SHA-256 hex of a unified diff at registries/lift_patches/<hex>.patch, applied in order, zero fuzz	BD-017: patch applier, header rebuild, golden runner, origin mirror; seeds A-01…A-05 (lead_patches done_when); BD-440, BD-441, BD-442, BD-443, BD-444, BD-445, BD-188: write their edits as registries/lift_patches/ files whose first patch writes the four-line header; BD-446: GATE-LIFT-01 binds the patch digests
+B3D-WP-00-20	plan+beads	"`fforest substrate drift` splits into two leaves: `substrate drift` (read) and `substrate drift record` (prepare). The reason is that a FMT-VERBS-1 row carries one `kind`. The edits are below.
+BD-018 stages seven rows: substrate status, drift, drift record, lift list, lift verify, scope status and crate contract. Their values are as follows.
+Shared by all seven rows:
+- cluster `substrate`; milestone `M0`; aliases [];
+- action_class """" (no effect, plan:10228);
+- worlds [""sim"", ""replay"", ""shadow"", ""real""], since they read repository state only;
+- caveats []; pagination_supported, batch_stdin_supported and confirm_digest_required false;
+- default_timeout_s 30 (the §29.5 wait limit);
+- input_schema: the canonical verb name.
+Read rows and `drift record`:
+- The six read rows have idempotency ""none (read)"" and dry_run ""n/a"".
+- `drift record` has idempotency ""quarter+probe"" (a duplicate returns the prior record) and dry_run ""available"".
+Other fields:
+- output_schema is the payload's FMT id when it has one (`drift record` FMT-DRIFT-1, `lift list` FMT-LIFT-1), else the canonical verb name. These are the forms `robot-docs schema <FMT-id|verb>` takes.
+- latency_class is fast_sync for status, lift list, scope status and crate contract, and bounded_sync for drift, drift record and lift verify.
+- refusals are FFOREST-REF-110 and 527 on every row; `lift verify` adds 519 and 529, and `crate contract` adds 525.
+- exits are [0, 2, 8], with 5 added for drift and drift record (git I/O).
+- id_discovery maps crate to `substrate scope status` (crate contract), lift to `substrate lift list` (lift verify) and closure to `substrate status` (status).
+- [[verb.arg]] rows are the §30.10/§31.9 flags, all with grant_flag false.
+- next_action is `fforest substrate drift record` on drift and """" elsewhere.
+- examples are the §30.10/§31.9 invocations. mistakes and dont are [], except `drift record` with dont [""re-pin without admitted gates (P-6 records NoOp)""].
+- mcp profile is `substrate`. The cluster is the §29.4 packing over every substrate row present. `xtask check-verbs --static` recomputes it, so a later substrate row (§32) that changes the packing updates these rows in the same commit.
+Mappings are written as subtables (`[verb.id_discovery]`, `[verb.mcp]`, `[verb.mcp.excluded]`), because inline tables refuse 527; the §29.4 example is corrected below. BD-018's static checks run as `xtask check-verbs --static`, which BD-300 later extends.
+
+Companion edits. Apply them with the primary edit; each old occurs once in the live part, and all are also in EDITS_WP-00-03.tsv:
+(1) P5A.md: old «(`fforest substrate drift [--record]`)» → new «(`fforest substrate drift`, `fforest substrate drift record`)»
+(2) P5A.md: old «`drift --record` drafts `docs/delivery/STACK-AMEND-*.md`» → new «`drift record` drafts `docs/delivery/STACK-AMEND-*.md`»
+(3) P4.md: old «id_discovery = { campaign = ""gym campaign status"" }  # table: required id → command that lists candidates
+mcp = { profile = ""gym"", cluster = ""gym.act"" }       # table; or mcp = { excluded = { reason = ""…"" } }» → new «[verb.id_discovery]             # subtable: required id → command that lists candidates
+campaign = ""gym campaign status""
+[verb.mcp]                      # subtable; or [verb.mcp.excluded] with reason = ""…""
+profile = ""gym""
+cluster = ""gym.act""»"	§29.4 requires every field and gives a row one `kind` (plan:9582), while §30.10 gives drift two (plan:10221). The §30.6 subset refuses the inline tables that the §29.4 example uses (plan:10037, 9601–9602). The values the plan pins are taken from it: no substrate verb is an effect (plan:10228), the 30 s wait (plan:9647), the duplicate rule (plan:10054) and the schema-id forms (plan:9649).	P5A.md	| `fforest substrate drift` | M0, read (`--record`: prepare) | `--record`, `--since <date>` | sibling moves since the last record, each with the rows it touches |	"| `fforest substrate drift` | M0, read | `--since <date>` | sibling moves since the last record, each with the rows it touches |
+| `fforest substrate drift record` | M0, prepare | `--since <date>`, `--dry-run` | the FMT-DRIFT-1 record written, or the prior record for an exact duplicate |"	BD-018: the seven rows with the values above, subtable mappings, `xtask check-verbs --static` (lead_patches done_when); BD-019: the writer serves `substrate drift record` (lead_patches title); BD-300: extends check-verbs and accepts the subtable spelling; BD-312: MCP packing covers the substrate rows
+B3D-WP-00-21	plan+beads	"Drift records get a new format, FMT-DRIFT-1.
+- Store: `docs/delivery/drift/<quarter>/<probe hex>.json`, one P-8 canonical DriftRecord per file. A file is never rewritten, and an exact re-run (same quarter and probe) returns the existing file.
+- `probe` is derive_key(""FMT-DRIFT-1/probe"") over the P-8 probe JSON, by the WP-01 rule. The probe JSON is {""host"": <HostId passed as --host>, ""moves"": [sorted (row, kind, from, to, anchor) objects, without decisions], ""scope"": [sorted (row id, pin string) of every probed FMT-STACK-1 row], ""toolchain"": <rust-toolchain channel>}. It holds observations only, so it re-derives at unchanged revisions on the same host.
+- `at` is RFC 3339 UTC, to the second, with `Z`.
+- `quarter` is the k ≥ 1 for which `at` falls in [3(k−1), 3k) calendar months after day 0. Day 0 is the UTC committer date of the default branch's root commit (commit 1, ADR-SCOPE-05).
+- Decisions are per move. SiblingMove gains `decision: DriftDecision`, and DriftRecord drops its single `decision`. RePin gains `gates: Vec<GateRecordId>`, which holds the new-pin GATE-SUB-01, GATE-LIFT-01 and GATE-CARD-01a records. A RePin that lacks any of the three admitted records is written as NoOp with that reason (P-6).
+- An empty CardPin or lift registry diffs as zero moves.
+The struct edit and the new FMT line are below.
+
+Companion edits. Apply them with the primary edit; each old occurs once in the live part, and all are also in EDITS_WP-00-03.tsv:
+(1) P5A.md: old «RePin { rows: Vec<String>, reason: String }» → new «RePin { rows: Vec<String>, gates: Vec<GateRecordId>, reason: String }»
+(2) P5A.md: old «FMT-CARDPIN-1 | bundle pin manifest | §32.10» → new «FMT-CARDPIN-1 | bundle pin manifest | §32.10
+FMT-DRIFT-1 | quarterly drift record (DriftRecord, P-8 JSON, one file per quarter and probe) | §30.6»"	P-6 and GATE-SUB-02 require an append-only quarter record whose probe re-derives, with every move decided and RePin citing SUB-01/LIFT-01/CARD-01a (plan:10051–10054, 10235). But DriftRecord has one decision for the whole record, RePin has no gate field, and the plan gives no store, digest domain or quarter base (plan:10185–10190).	P5A.md	"pub struct DriftRecord { pub quarter: u16, pub at: String, pub probe: Digest32 /* BLAKE3 of P-8 probe JSON */,
+    pub moves: Vec<SiblingMove>, pub decision: DriftDecision }
+pub struct SiblingMove { pub row: String, pub kind: MoveKind, pub from: String, pub to: String, pub anchor: String }"	"// FMT-DRIFT-1: docs/delivery/drift/<quarter>/<probe hex>.json, one P-8 record per file, never rewritten
+pub struct DriftRecord { pub quarter: u16 /* k: at in [3(k-1),3k) months after the root commit's UTC date */,
+    pub at: String /* RFC 3339 UTC */, pub probe: Digest32 /* derive_key(""FMT-DRIFT-1/probe"") of P-8 probe JSON */,
+    pub moves: Vec<SiblingMove> }
+pub struct SiblingMove { pub row: String, pub kind: MoveKind, pub from: String, pub to: String, pub anchor: String,
+    pub decision: DriftDecision }"	BD-019: writes FMT-DRIFT-1 records at the store path, with per-move decisions and RePin gates (lead_patches done_when); BD-027: GATE-SUB-02 re-derives the probe and checks every move's decision and each RePin's gates; BD-027 depends+ BD-007, since its provisional gate record is written by `xtask gate record` (same WP, no chain change); BD-018: `substrate drift record` output_schema FMT-DRIFT-1
+B3D-WP-00-22	plan+beads	"- Order (§31.10 edit below): first the three §31.10 gate checks, `check-allowlist`, `check-layers` and `check-contracts`. Then every other registered check, in ascending order of the bead that registers it. For WP-00 that is check-names, check-refusals, check-registries, check-close-reasons, check-stack, check-runtime-ids, check-pins, check-features, check-caps, check-deny, check-licences, check-crossings, check-formats, check-lifts, `check-verbs --static` and check-artifacts; a later bead's check takes its bead's place. Then `cargo test --locked` in each configured workspace (main, ingest, then later closures). `xtask planted` runs last.
+- Exit: every step runs. The run exits with the exit of the first failing step in that order.
+- Receipt: FMT-CIRECEIPT-1, NDJSON. It has a header line with ADR-SCOPE-05's bound fields (commit, tree, argv, toolchain, Cargo.lock SHA-256, xtask SHA-256, host), one line per step (step, argv, exit, refusal code or null, stdout and stderr SHA-256), and a closing line (exit, failing steps, and each closure's UTC start and end, per B3D-WP-02a-16). The receipt is stored as a git note on its commit under `refs/notes/fforest-ci` and pushed atomically with the commits, so it never enters the tree it certifies.
+- Hosts: `registries/hosts.toml` holds owner-set `[[host]]` rows: id (a HostId string), kind (`local` or `build`), os and arch. BD-021 reads it, `xtask ci` takes its host id from `FFOREST_HOST` (as the gate recorder does, B3D-WP-00-12), and a receipt from any other host fails verification (240).
+- Enforcement: the default branch lives on §28.17's agent-unwritable Git remote, the operator-held remote that OPEN-AUTH-10 defaults to at M0. Its `pre-receive` hook runs `xtask ci verify-receipt <old> <new>` and refuses the update with 240 unless every commit the update adds to the first-parent chain has a passing receipt from a registered host, binding that commit and tree. A dirty-tree or mismatched receipt is also refused with 240.
+
+Companion edits. Apply them with the primary edit; each old occurs once in the live part, and all are also in EDITS_WP-00-03.tsv:
+(1) P5A.md: old «Run GATE-SCOPE-01, GATE-LAYER-01 and GATE-CONTRACT-01 from M0 on each candidate revision (ADR-SCOPE-05).» → new «Run GATE-SCOPE-01, GATE-LAYER-01 and GATE-CONTRACT-01 from M0 on each candidate revision (ADR-SCOPE-05).
+`xtask ci` runs, in order: `check-allowlist`, `check-layers`, `check-contracts`; then each other registered
+check in ascending order of the bead that registers it (WP-00: `check-names`, `check-refusals`,
+`check-registries`, `check-close-reasons`, `check-stack`, `check-runtime-ids`, `check-pins`, `check-features`,
+`check-caps`, `check-deny`, `check-licences`, `check-crossings`, `check-formats`, `check-lifts`,
+`check-verbs --static`, `check-artifacts`; a later bead's check takes its bead's place); then `cargo test
+--locked` in each configured workspace (main, ingest, then later closures); then `xtask planted`. Every step
+runs, and the run exits with the first failing step's exit. Its FMT-CIRECEIPT-1 receipt is NDJSON: a header
+line with the ADR-SCOPE-05 bound fields, one line per step (step, argv, exit, refusal code or null, stdout and
+stderr SHA-256) and a closing line (exit, failing steps, each closure's UTC start and end).»
+(2) P5A.md: old «FMT-ALLOW-1 | allowlist.toml | §31.8» → new «FMT-ALLOW-1 | allowlist.toml | §31.8
+FMT-CIRECEIPT-1 | `xtask ci` NDJSON run receipt, a git note on its commit | §31.10»
+(3) PH_appendixH_lead.md: old «| `registries/allowlist.toml` (FMT-ALLOW-1) | unlocks and contract inventory (§31.6) | §31.8, BD-004 | BD-003 |» → new «| `registries/allowlist.toml` (FMT-ALLOW-1) | unlocks and contract inventory (§31.6) | §31.8, BD-004 | BD-003 |
+| `registries/hosts.toml` | owner-set `[[host]]` rows: id (`HostId`), kind (`local` or `build`), os, arch; a receipt from any other host fails (240) | ADR-SCOPE-05, BD-021 | `xtask ci verify-receipt` |»"	ADR-SCOPE-05 and BD-029 require receipt-gated landing (plan:10301–10310, 12534), and §28.17 already puts an agent-unwritable Git remote in place at M0 (plan:9512, 12070). A git note keeps the receipt out of the tree it certifies. §31.10's own gate list followed by bead order gives one order on every host.	P5A.md	"The default branch takes a revision only with a passing receipt for that
+  exact commit."	"The default branch takes a revision only with a passing receipt for that
+  exact commit. It lives on the agent-unwritable Git remote of §28.17, whose `pre-receive` hook runs
+  `xtask ci verify-receipt <old> <new>` and refuses the update (240) unless each commit it adds to the
+  first-parent chain carries a passing FMT-CIRECEIPT-1 receipt, from a host in `registries/hosts.toml`,
+  for that commit and tree. The receipt is a git note under `refs/notes/fforest-ci`, pushed atomically with
+  its commits, so it never enters the tree it certifies."	BD-021: the §31.10 step order, the first-failing-step exit, the FMT-CIRECEIPT-1 git-note writer, the hosts.toml reader and `xtask ci verify-receipt` (lead_patches done_when); BD-029: a fixture bare repository whose pre-receive hook runs verify-receipt (lead_patches done_when)
+B3D-WP-00-23	bead-only	Add `BD-021 depends+ BD-626` and `BD-021 depends+ BD-022` (lane option b). From its first run `xtask ci` then includes `check-artifacts` at BD-626's place in the §31.10 order (B3D-WP-00-22). BD-022's registry golden and basis fixture run as cargo tests in ci's `cargo test --locked` step. `xtask schedule` (BD-627) is a forecast report, not a ci step, so it gets no ci wiring; BD-029 already depends on it.	cp.py shows that the two edges leave every milestone chain unchanged, and BD-030, BD-114 and BD-119 as well: BD-626 and BD-022 hang off BD-008 and BD-028, which BD-021 already reaches. Neither edge creates a cycle. §40 dates are forecasts (plan:12459–12460), so schedule output is not a gate.				BD-021 depends+ BD-626; BD-021 depends+ BD-022; BD-626: check-artifacts is a ci step at its bead position; BD-022: its tests run in ci's cargo test step; BD-627: not a ci step
+B3D-WP-00-24	bead-only	Lane option (a). BD-022 freezes the FMT-CARDCONV-1 rows (pack, axis, basis, citation) as strings. It adds a string-level loader and lookup to `fforest-core::registry`, BD-028's module, which takes bytes and not paths. `basis_for(pack, axis)` returns the registered basis string, or an error carrying FFOREST-REF-531. BD-022's basis fixture works at the same level: it is a string table holding the Sitka spruce MOE entries. With the row registered, the lookup selects the dry-basis entry, 10,800 MPa at 12% moisture; with the row removed, it returns 531. BD-449 (WP-14) maps the strings to the §8.4 CardBasis, SgBasis and MoistureBasis types and owns the typed reading. Basis spellings follow B3D-WP-00-16.	SgBasis and MoistureBasis are BD-032's §8.4 types, and the card reader is BD-449's. Both are downstream of BD-029, which BD-022 feeds (plan:10764–10765, 12546), so an edge to either would cycle through BD-029. The row golden and the 531 lookup need only strings.				BD-022: string rows plus a fforest-core::registry lookup that returns the basis string or 531 (lead_patches done_when); BD-449: maps the strings to §8.4 CardBasis
+B3D-WP-00-25	bead-only	"Grammar: TOML 1.0.0, restricted to the §30.6 subset.
+- Multi-line arrays are allowed, including a trailing comma and comments between elements.
+- These refuse 527, naming file, line and construct: quoted keys, `_` digit separators, hex/octal/binary integers, a leading `+`, every date or date-time literal, inline tables, multi-line strings, and inf/nan.
+- Integers are decimal i64. Floats are decimal or exponent form and must be finite.
+Canonical registry bytes are the serialization BD-028 emits from a parsed document:
+- UTF-8, LF line endings, one final newline, no comments or blank lines.
+- Table headers (`[a.b]`, `[[a]]`) and keys keep file order, written `key = value` with single spaces. Dotted keys keep their spelling.
+- Every string is written as a basic string, including literal strings. It escapes only the characters P-8 escapes: `\""`, `\\`, `\b`, `\f`, `\n`, `\r`, `\t`, and `\u00xx` (lowercase hex) for other control characters. Quoted ISO dates stay strings.
+- Integers are base 10. Floats use P-8's shortest round-trip digits, with `.0` appended to an integral value so it stays a float.
+- Arrays are written on one line, as `[a, b]`.
+The golden checks parse(canonical(x)) = parse(x) and canonical(parse(canonical(x))) = canonical(x). Registry files need not be canonical themselves; goldens and digests compare the canonical form."	BD-028 must round-trip 'canonical registry bytes' (plan:12533), but §30.6 lists the subset's constructs without a serialization or a base grammar (plan:10037), and 527's examples are not exhaustive (plan:10209). The string and float rules reuse P-8 (plan:10063–10067).				BD-028: TOML 1.0.0 subset boundaries and the canonical serialization; a refused-form fixture for each construct
+B3D-WP-00-26	plan+beads	"Declarations live in br, the source of truth.
+- Beads declare with labels `produces:<artifact>` and `consumes:<artifact>`, or with the single label `artifacts:none`.
+- An <artifact> is one of:
+  - an FMT id (`produces:FMT-LIFT-1`);
+  - `reg:<stem>`, for a `registries/<stem>.toml` that has no FMT id (`consumes:reg:sod_policy`);
+  - `bin:<name>` (`produces:bin:fforest-sealer`).
+  These fit br's label rule: letters, digits, `-`, `_` and `:` only, at most 50 characters.
+- An xtask check declares in xtask's own check table, the one whose registering-bead column orders `xtask ci` (C2): name, registering bead, produces, consumes, in the same forms. Its declarations count as that bead's.
+- `xtask check-artifacts` reads `.beads/issues.jsonl`. The plan id is `external_ref`, and ancestry runs over `blocks` dependencies.
+  - It exits 8 when a consumed artifact has no producer at all, or no producing bead among the consumer's ancestors.
+  - An artifact with several row-adding producers passes when any one of them is an ancestor.
+- Edge kinds are br dependency metadata, `--metadata '{""kind"":""<kind>""}'`, where kind is epistemic, legal, technical or sequencing.
+- Manual scheduling edges are `blocks` edges with kind `sequencing`, never br's `related` type, which `br ready` ignores.
+- Undeclared beads: an open bead without a declaration is listed in the report and leaves the exit unchanged. A closed bead without one exits 8, so every bead declares by its close.
+- BD-626 labels every WP-00 bead, closed ones included. Each lane labels its own beads as it elaborates them."	BD-626 needs declarations for 'each bead and xtask check' and a separate label for manual edges (plan:12535), and §41.2 needs a kind per edge (plan:12456–12458). The plan names no storage for either. br has labels and per-dependency JSON metadata (`br dep add --metadata`), and `br ready` ignores `related` edges.	P7_lead.md	technical (an artifact is consumed; `xtask check-artifacts`, BD-626)	"technical (an artifact is consumed; `xtask check-artifacts`, BD-626, reads `br` labels `produces:<id>`,
+`consumes:<id>` or `artifacts:none`)"	BD-626: br-label declarations, xtask check table, check-artifacts rules; labels every WP-00 bead (lead_patches done_when); BD-627: reads edge kinds from br dependency metadata
+B3D-WP-00-27	plan+beads	"Storage in br:
+- Bead labels `p50:<n>` and `p90:<n>` hold whole agent-days, with 1 ≤ p50 ≤ p90; br labels cannot hold a `.`. Label `res:<class>` holds agent, owner, specialist, partner or calendar. br's minutes `--estimate` field is not used.
+- Edge kinds use the dependency metadata of B3D-WP-00-26.
+- A bead without p50/p90 takes the schedule.toml defaults, and one without `res:` counts as agent. An edge without a kind counts as technical, the conservative choice for rework. Each such case is listed as unestimated.
+Constants go in a new owner-set `registries/schedule.toml` (BD-627), frozen before the first report:
+- `seed` (u64) and `runs` = 10000;
+- `rework_q`;
+- `default_p50` = 3 (§41.2's three agent-days) and `default_p90`;
+- `[caps]` agent, owner = 1 (one human owner) and specialist, as concurrent beads; partner and calendar are uncapped.
+A missing key exits 8 and names it.
+Model:
+- Day 0 is the root commit's UTC date (B3D-WP-00-21), with one calendar day per agent-day.
+- Each duration is drawn lognormal from the bead's p50 and p90.
+- Rework: for each technical edge, with probability `rework_q`, the consumer takes one more independent draw of its duration after it finishes.
+- A bead starts when all its blockers have finished and a slot of its class is free. Ties are broken by plan id.
+- The RNG is SplitMix64, seeded by `seed`. The report records the seed and the schedule.toml SHA-256.
+Outputs:
+- A milestone's date is its closer's finish (BD-330, BD-349, BD-348, BD-499, BD-529), reported as P10/P50/P90 over the runs.
+- A run's bottleneck resource is the class with the largest total queue wait on that run's realised critical path. The report gives each class's share of runs.
+Refit, per class with at least 10 closed beads:
+- Observed agent-days run from the later of created_at and the last blocker's close to closed_at.
+- μ̂ and σ̂ are the lognormal MLE of observed/p50.
+- Each open bead of the class has its p50 scaled by exp(μ̂), and its p90 set to p50·exp(1.2816·σ̂).
+
+Companion edits. Apply them with the primary edit; each old occurs once in the live part, and all are also in EDITS_WP-00-03.tsv:
+(1) P7_lead.md: old «The model simulates integration rework and resource caps,» → new «The model simulates integration rework and resource caps (constants in owner-set `registries/schedule.toml`),»
+(2) PH_appendixH_lead.md: old «| `registries/capabilities.toml` | capability specifications: inputs, outputs, authority, produced and consumed artifacts, semantics, assumptions, gate, failure states, evidence, implementing beads | §5.3 | `xtask spec` |» → new «| `registries/capabilities.toml` | capability specifications: inputs, outputs, authority, produced and consumed artifacts, semantics, assumptions, gate, failure states, evidence, implementing beads | §5.3 | `xtask spec` |
+| `registries/schedule.toml` | owner-set schedule-model constants: seed, runs, rework probability, default p50/p90, resource caps (BD-627) | §41.2 | `xtask schedule` |»"	§41.2 and BD-627 require per-bead p50/p90 and resource class, per-edge kinds, rework, caps and a refit (plan:12453–12460, 12536). But br stores only a minutes estimate, and the plan gives no constants. The owner is the only human resource (plan:12468).	P7_lead.md	"bead carries a duration range (p50 and p90 agent-days, sampled lognormal), a resource class (agent, owner,
+specialist, partner or calendar) and, per edge, a prerequisite kind:"	"bead carries a duration range (labels `p50:<n>` and `p90:<n>`, whole agent-days, sampled lognormal), a resource
+class (label `res:<class>`: agent, owner, specialist, partner or calendar) and, per edge, a prerequisite kind
+(`br` dependency metadata `{""kind"": …}`):"	BD-627: reads the labels and edge metadata and registries/schedule.toml, and runs the model above (lead_patches done_when); BD-626: shares the edge-kind metadata (B3D-WP-00-26)
+B3D-WP-00-28	bead-only	"BD-001 creates all 13 members as placeholders. Each has:
+- its directory;
+- a Cargo.toml with the B3D-WP-00-29 values and no dependencies;
+- a `src/lib.rs` holding only a one-line crate doc, with no modules and no bin targets.
+The one exception is `xtask`, whose placeholder is its Tooling bin `src/main.rs`.
+The 11 + 2 member count therefore holds from commit 1, and each owner bead fills its own placeholder: BD-120, BD-150, BD-190, BD-080 (fforest-gym) and BD-091 (fforest-ingest).
+Each bin has one declaring bead:
+- BD-080 declares `fforest-sealer` (`[[bin]]` in fforest-gym).
+- BD-091 declares `fforest-ingest`, the bin of the ingest crate (B3D-WP-03-40), and BD-004's M0 allowlist lists it.
+- BD-301 (WP-09, the clap generator) declares `fforest` in fforest-cli.
+All three land after BD-004, whose M0 allowlist names every M0 bin."	BD-001's done_when counts 11 and 2 members with `cargo metadata` (plan:12506), so every member must exist at commit 1, yet BD-080, BD-091, BD-120, BD-150 and BD-190 each claim a skeleton (plan:12607, 12631, 12668, 12700, 12751). §31.8 names the M0 bins (plan:10475, 10487).				BD-001: placeholder members (lead_patches done_when); BD-080: fills the fforest-gym placeholder and adds the fforest-sealer bin (lead_patches title); BD-091: fills fforest-ingest and adds its bin; BD-004: the M0 allowlist bins add fforest-ingest (lead_patches done_when from B3D-WP-03-40); BD-301: declares the fforest bin in fforest-cli; BD-120, BD-150, BD-190: fill their placeholders
+B3D-WP-00-29	bead-only	"Each workspace root sets `resolver = ""3""` and a `[workspace.package]` with `edition = ""2024""`, `version = ""0.0.0""` and `publish = false`. Every member inherits them (`edition.workspace = true`, and so on). No member has a `license` or `license-file` field until OPEN-SUB-RIDER is ruled and a release ADR sets one, and `publish = false` stays on every member until a release ADR admits a target. `rust-toolchain.toml` in both workspaces: `channel = ""nightly-2026-08-31""`, `components = [""rustfmt"", ""clippy""]`, `profile = ""minimal""`."	The plan pins only the crate names, the channel, the root `exclude` list (plan:12506, 9984) and xtask's `publish = false` (plan:10486). M0 has no distribution target (FMT-DISTTGT-1 is empty, plan:10106) and the rider is unruled (OPEN-SUB-RIDER), so the fail-closed values hold until a release ADR.				BD-001: the manifest and toolchain values above
+B3D-WP-00-30	plan+beads	"`xtask check-layers --graph <path>` writes the resolved graph in a new format, FMT-LAYERGRAPH-1: P-8 canonical JSON `{""edges"": [...], ""targets"": [...]}`.
+- `targets`: one entry per Cargo target of every member in each configured workspace (main and ingest at M0; later closures once configured).
+  - Kinds: lib, bin, test, bench, example and custom-build.
+  - Each target is resolved twice, with `features` ""default"" and ""all"".
+  - Entries are {crate, features, kind, target}, sorted.
+- `edges`: one entry per resolved Cargo dependency or module import, {from, layer_from, layer_to, to, verdict, via}.
+  - `via` is cargo, use, path, reexport or alias.
+  - `verdict` is allowed or 524.
+  - Edges are sorted by (from, to, via).
+- Digest: derive_key(""FMT-LAYERGRAPH-1"") over the bytes, by the WP-01 rule.
+- BD-024 stores the graph as a GATE-LAYER-01 evidence blob in the §36.1 blob store (B3D-WP-00-12) and binds the digest in the record's measurements.
+- BD-540 revalidates it on intake.
+
+Companion edits. Apply them with the primary edit; each old occurs once in the live part, and all are also in EDITS_WP-00-03.tsv:
+(1) P5A.md: old «FMT-LAYER-1 | Resolved module layer and allowed edge rows | §31.5» → new «FMT-LAYER-1 | Resolved module layer and allowed edge rows | §31.5
+FMT-LAYERGRAPH-1 | check-layers resolved target and edge graph (P-8 JSON, GATE-LAYER-01 evidence) | §31.5»"	BD-024 must 'Save the resolved graph' (plan:12529) that check-layers emits (plan:10385), and BD-540 revalidates WP-00 evidence under exact derive-key domains (plan:12617). The plan gives the graph no format, domain or target list. FMT-LAYER-1 is the registry itself (plan:10384–10395).	P5A.md	`xtask check-layers` emits the resolved target graph.	"`xtask check-layers` emits the resolved target graph
+(FMT-LAYERGRAPH-1: P-8 JSON `targets` and `edges`, every Cargo target kind at default and all features)."	"BD-005: `--graph` writes FMT-LAYERGRAPH-1; BD-024: stores it as a GATE-LAYER-01 evidence blob (lead_patches done_when); BD-540: revalidates FMT-LAYERGRAPH-1 with derive_key(""FMT-LAYERGRAPH-1"")"
+B3D-WP-00-31	bead-only	"(1) Command: `xtask check-stack` (C2).
+- It refuses 518 when an `admitted` Consume row's Admission.artifact lock line is missing from its closure's Cargo.lock. A candidate row passes without one, so the clean WP-00 tree passes (as in C1).
+- It refuses 526 when an FF-ORA tool present on the host differs from its row's version or SHA-256. A tool absent from the host is reported as absent.
+- A row whose version or digest is [U] stays candidate, so any runner that uses it refuses 526 (plan:10033).
+(2) Retrievability: same as B3D-WP-02a-28 (owner action).
+- That owner action also supplies the two tree ids: the owner runs `git rev-parse <commit>^{tree}` in the clone that holds each commit and gives the results to the lead.
+- No clone path is recorded.
+- Until the ids arrive, BD-010's real FF-SIM-00 and FF-FA-00 rows wait, and its goldens use fixture tree ids.
+(3) [U] values are the FF-ORA versions and digests for GDAL/PROJ/PDAL and sqlite3, FF-SIM-00's exported constellation revs, and the FF-PAT-* revisions.
+- They are written as candidate rows with those fields absent, using B3D-WP-00-16's optional fields. A field that B3D-WP-00-16 leaves required keeps its row out until the value exists.
+- check-stack lists every unknown field, and no value is invented.
+(4) Field rules:
+- licence_text_header is the first line of the repo's LICENSE at the pin, or ""none"" for a tool without one.
+- licence_ruling is null until OPEN-SUB-RIDER is ruled.
+- exit_condition is the §30.5 Exit condition cell of the row's closure: main permanent, ingest GATE-INT-FSQL-01, worker-fsim GATE-FSIM-01, mcp UA-FMCP-1, FA none. It is ""none"" for Oracle and Pattern rows.
+(5) Rows:
+- (FF-SCI-00, Consume, main) and (FF-SCI-00, Consume, ingest);
+- (FF-SIM-00, Lift, main) and (FF-SIM-00, Lift, ingest), the latter because L-05 targets fforest-geo, an ingest crate;
+- (FF-SIM-00, Data, main) and (FF-SIM-00, Worker, worker-fsim)."	BD-010 must write every FF-* row and refuse 518 and 526 (plan:12515), but the table leaves tree ids, [U] values, the per-row licence fields and the (posture, closure) pairs open (plan:10021–10030, 10176–10178). A Consume row is admitted only with its Cargo.lock line (plan:9966, 10016–10017), and L-05's target is in ingest (plan:10452, 10343).				BD-010: check-stack's 518/526 rules, the row set, the field rules and candidate [U] rows (lead_patches done_when)
+B3D-WP-00-32	plan+beads	"(1) FMT-STACK-1 v1 rows gain `crates`, a list of strings: exact Cargo.lock package names, or a `name-*` family such as `fsci-*`. The edit is below.
+- A lock package that matches a row is a suite package, and it needs that row's exact pin (CratesIo `=x.y.z` or the registered git rev); otherwise it refuses 518.
+- A git-sourced lock package that matches no row refuses 518.
+(2) A `worker-fsim/vendor/<name>/` export is proven by recomputing its git tree id from the directory's file bytes and modes (git tree-object rules, in the pin's hash algorithm) and comparing it with the Export pin's GitPin.tree.
+- A mismatch refuses 518.
+- So does the export of a rev that uses `export-ignore` or `export-subst`.
+(3) check-pins never reads CAS, because FMT-CAS-1 is WP-02's.
+- It reads a Bundle row's bytes from `docs/delivery/bundles/<sha256 hex>.bundle` and checks their SHA-256 before `git bundle verify`.
+- B3D-WP-02a-28's CAS copy is the archive.
+- A missing file refuses 529.
+- WP-00 tests use temp-dir fixture bundles and file:// remotes.
+(4) xtask counts as a forestry crate for P-5 (zero `#![feature]`) and for P-11's `#![forbid(unsafe_code)]`.
+(5) When the network is unavailable, RemoteRef rows are reported unchecked and the run exits 5, with no refusal code; it never passes."	P-1 needs a defined set of suite packages and a proof for exports (plan:10044–10045), and P-10 needs a bundle check (plan:10076–10079) before CAS exists (FMT-CAS-1 is BD-061's). BD-012 runs on temp-dir fixtures with no network (plan:12517), but FoundationRow has no package list (plan:10176).	P5A.md	pub pin: Pin, pub features: Vec<String>, pub confined_to: Vec<String>, pub licence_text_header: String,	"pub pin: Pin, pub crates: Vec<String> /* P-1: lock names or `name-*` */, pub features: Vec<String>,
+    pub confined_to: Vec<String>, pub licence_text_header: String,"	BD-010: each row lists its `crates` (lead_patches done_when); BD-012: rules for suite packages, exports, bundles, xtask and offline runs (lead_patches done_when); BD-077: places each owner bundle at docs/delivery/bundles/<sha256>.bundle as well as in CAS
+B3D-WP-00-33	bead-only	"The four check-caps predicates become decidable syntactic rules, each with a planted fixture.
+(1) Local fixture files:
+- A local fixture file is a path built only from `env!(""CARGO_MANIFEST_DIR"")` joined with string literals, or a relative string literal with no `..` and no leading `/`, used inside a private `#[cfg(test)]` item.
+- `include_bytes!` and `include_str!` are always allowed.
+- Any other `std::fs` or `std::net` use in S0/K refuses 516, test-only network included.
+- Environment reads are allowed only inside private `#[cfg(test)]` items.
+(2) Entropy providers:
+- An entropy provider is `getrandom`, any Cargo.lock package with a direct dependency on `getrandom`, or std's `RandomState` (`std::collections::hash_map::RandomState`, `std::hash::RandomState`).
+- Naming one outside fforest-runtime refuses 516, unless its package has its own §30.6 row or is in FF-AS-00's lock set.
+- HashMap iteration order stays §12's rule.
+(3) Build scripts:
+- 'All targets' includes build scripts, and an S0/K crate has none.
+- A `build.rs` or custom-build target in an S0/K crate refuses 516 and names it.
+(4) Threads:
+- Any reference to `std::thread::Builder` outside fforest-runtime, as a type or a method, refuses 516.
+- So does `std::thread::scope`, because `Scope::spawn` is a spawn that a type-free scanner cannot otherwise see."	check-caps must enforce 'exact path and target rules' (plan:12518) over INV-CX-1's four open predicates (plan:10146–10153). No plan crate has a build script, and the S0 crates are std-only (plan:10358).				BD-013: the four predicates, with planted and clean fixtures for each
+B3D-WP-00-34	bead-only	"(1) While any [[archive_licence]] row is `held`, every release is blocked: `--artifact` refuses 269 and names the held rows.
+(2) `--artifact` reads plain tar (ustar/pax), tar.gz, and zip (stored and deflate) with xtask's own std code. Any other container or compression (xz, bzip2, zstd, 7z) refuses 269 and names the format.
+(3) The root LICENSE member is `LICENSE` at the archive root, or `<dir>/LICENSE` when every member sits under one top-level directory `<dir>/`. If there is no candidate, or more than one, the check refuses 269.
+(4) Internal mode:
+- It reads each `.crate` from Cargo's registry cache (`$CARGO_HOME/registry/cache/<index>/<name>-<version>.crate`) and checks its SHA-256 against archive_sha256, which is the Cargo.lock checksum.
+- It reads the LICENSE or license-file member with the same reader, independent of the manifest. `archive` rows must match member_path and member_sha256, and the rider slice is checked by its SHA-256.
+- repo_licence_sha256 is admission evidence (BD-014) and is not refetched.
+- A missing `.crate` exits 5 with no refusal code, never 0."	G-RIDER and BD-015 leave open the archive scope, the formats, the root layout and the archive source (plan:10100–10112, 12520), and each choice changes which release passes. 'A held archive blocks release' is unconditional (plan:10103).				BD-015: the four rules, with a fixture for each
+B3D-WP-00-35	bead-only	"Every §30.11/§31.10 negative stays in tests/planted (BD-020).
+Fixtures whose check lands after WP-00 are marked `pending(<bead>)`, and `xtask planted` reports them as pending, never as pass:
+- test-only edge re-enabling a forbidden feature: pending(BD-750). The forbidden set is the one in B3D-WP-02a-17: any unified asupersync feature outside slim-runtime-profile's set at =0.7.0. The fixture enables `nightly-outcome-try`.
+- metadata-only admission (518): pending(BD-750).
+- unlisted `exchange/` format: pending(BD-117).
+- the P-7 checks (P-8 goldens byte-equal with and without fsci; 1/4-thread replay digests equal): pending(BD-077).
+The owner bead activates its fixture when it lands. A pending fixture whose owner bead is closed in `.beads/issues.jsonl` is a failure (exit 8), so a fixture cannot stay pending.
+Runner: `xtask planted`, C2's step 4. For each active fixture it applies the fixture to a scratch copy of the tree and runs `xtask ci` steps 1–2 on it. It also runs step 3 for the one workspace whose crate carries the planted test. It asserts the owning refusal code and a nonzero exit. That is 'required CI nonzero', because a run's exit is the exit of its first failing step.
+Output: target/planted/results.ndjson, one line per fixture: {fixture, owner_bead, check, expected, observed, exit, status}, where status is pass, fail or pending. A clean run has zero fail lines."	BD-020 must exercise every §30.11/§31.10 negative (plan:12525). But the forbidden-feature and metadata-only arms are BD-750's (plan:12620), the unlisted exchange format is BD-117's (plan:12657) and P-7 is BD-077's (plan:12604). All three beads sit below the WP-00 exit, so an edge to any of them would cycle through BD-029.				BD-020: pending fixtures, `xtask planted`, target/planted/results.ndjson (lead_patches done_when); BD-750: activates the forbidden-feature and metadata-only fixtures; BD-117: activates the unlisted exchange/ format fixture; BD-077: activates the P-7 fixtures

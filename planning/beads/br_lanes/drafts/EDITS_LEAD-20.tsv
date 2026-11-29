@@ -1,0 +1,23 @@
+req_id	part	old	new
+B3D-LEAD-20a	P3A.md	### 16.6 Refusals (FFOREST-REF-148…156)	### 16.6 Refusals (FFOREST-REF-148…156, 719)
+B3D-LEAD-20a	P3A.md	"- **FFOREST-REF-156** ScenarioFamilyUnfrozen (exit 3). Scenario families or weights changed after ranking began →
+  freeze before ranking.
+"	"- **FFOREST-REF-156** ScenarioFamilyUnfrozen (exit 3). Scenario families or weights changed after ranking began →
+  freeze before ranking.
+- **FFOREST-REF-719** ProbabilityWithoutJointLaw (exit 3). A strategic-tier ExpectedOverR or Cvar objective with no
+  registered joint law (OPEN-SCHED-2) → set `objective.rule = MaxRegret`, which reports max regret and flips.
+  The code sits in P3A's 700–799 block because 130–159 is full.
+"
+B3D-LEAD-20a	P3A.md	"FFOREST-REF-156 | ScenarioFamilyUnfrozen (exit 3) | 16.6
+"	"FFOREST-REF-156 | ScenarioFamilyUnfrozen (exit 3) | 16.6
+FFOREST-REF-719 | ProbabilityWithoutJointLaw (exit 3) | 16.6
+"
+B3D-LEAD-20b	P3C.md	  AutomatonWithdrawn (exit 3), no relief batch is written,	  423 AutomatonWithdrawn (exit 3), no relief batch is written,
+B3D-LEAD-20b	P3C.md	"| FFOREST-REF-413 | — | RequirementInputUnknown | 3 | `fforest obligations req matrix --unit <u>` / survey it |
+"	"| FFOREST-REF-413 | — | RequirementInputUnknown | 3 | `fforest obligations req matrix --unit <u>` / survey it |
+| FFOREST-REF-423 | KILL-OBL-1 | AutomatonWithdrawn | 3 | `fforest obligations req list` / use the read-only mirror (§23.7) |
+"
+B3D-LEAD-20b	P3C.md	"FFOREST-REF-413 | RequirementInputUnknown: a requirement input is `unknown` (exit 3) | §23.5
+"	"FFOREST-REF-413 | RequirementInputUnknown: a requirement input is `unknown` (exit 3) | §23.5
+FFOREST-REF-423 | AutomatonWithdrawn: KILL-OBL-1 fired; transitions withdrawn (exit 3) | §23.5
+"

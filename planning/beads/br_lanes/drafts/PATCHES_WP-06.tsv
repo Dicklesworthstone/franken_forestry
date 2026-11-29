@@ -1,0 +1,10 @@
+id	field	old	new	reason
+BD-192	done_when	(GATE-WOOD-01 family 1)	(GATE-WOOD-01 set 1)	B3D B3D-WP-06a-36
+BD-194	done_when	(GATE-WOOD-01 family 3)	(GATE-WOOD-01 set 3)	B3D B3D-WP-06a-36
+BD-286	done_when	0.6*1+0.4*1.9=1.36 skip fixture refused	0.6*1+0.4*1.9=1.36 skip fixture refused 248	B3D B3D-WP-06a-39
+BD-206	done_when	0.6*1+0.4*1.9=1.36 fixture refused	0.6*1+0.4*1.9=1.36 fixture refused 248	B3D B3D-WP-06a-39
+BD-208	done_when	NB-1 scopes	FF-NX-00 scopes	B3D B3D-WP-06a-43
+BD-213	done_when	CompSet with evidenced adjustments (date/exposure/tenure/mix/inventory/access/easements/bundled/terms)	CompSet recording date/exposure/tenure/mix/access/easements/terms, with evidenced adjustments for inventory/bundled/WC/financing	B3D B3D-WP-06b-03
+BD-224	done_when	20/20 downstream refusals with FFOREST-REF-192	20/20 downstream refusals with FFOREST-REF-192 (one scored request per mutation, on the artifact anchoring the superseded parent; 20-field manifest frozen in the run scope first)	B3D B3D-WP-06b-05
+BD-703	done_when	standard revision supersedes affected price/contract cards	standard revision (a use_spec `supersedes` edition) stales price/contract cards citing the old edition (214)	B3D B3D-WP-06b-12
+BD-703	done_when	without double-selling,	without double-selling (one arc or Lot per volume; a second sale refuses 165),	B3D B3D-WP-06b-12

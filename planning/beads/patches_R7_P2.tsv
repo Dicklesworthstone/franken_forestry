@@ -1,0 +1,39 @@
+id	field	old	new	reason
+BD-030	title	core ids, WorldKind	core ids (FMT-IDS-1 `registries/ids.toml`), WorldKind	R7 P2 registry.owner FMT-IDS-1
+BD-030	done_when	registries/ids.toml (FMT-IDS-1) matches their wrapped types	registries/ids.toml (FMT-IDS-1) `IdRow`s match their wrapped types	R7 P2 registry.schema §12.4 IdRow
+BD-044	title	and the FMT-CLAIM-1 canonical codec	and the FMT-CLAIM-1 and FMT-CLAIM-2 canonical codecs	R7 P2 registry.owner FMT-CLAIM-2 (done_when already round-trips both)
+BD-046	title	NL-9, INV-CLAIM-4 and G-MEAS (FFOREST-REF-113)	NL-9, INV-CLAIM-4, G-MEAS (FFOREST-REF-113) and FMT-CAUSAL-1	R7 P2 registry.owner FMT-CAUSAL-1
+BD-046	done_when	FMT-CAUSAL-1 round-trips;	Counterfactual and ModelContrast goldens carry a §12.4 `BranchRef` digest of the §22.6 `BranchSpec`, so no claim body holds a `DrawKey`. FMT-CAUSAL-1 round-trips;	R7 P2 layer.field: K0 MeasurandFamily references the K2 branch by digest
+BD-654	title	ADR-CLAIM-10 decision-specific contrast proof and joint flip margin	§7.4 ADR-CLAIM-10 decision-specific contrast proof (FMT-ROBUST-1) and joint flip margin	R7 P2 registry.owner FMT-ROBUST-1
+BD-653	title	ADR-MONEY-03 bounded exact and certified discount arithmetic	ADR-MONEY-03 bounded exact and certified discount arithmetic (FMT-DISCOUNT-1)	R7 P2 registry.owner FMT-DISCOUNT-1
+BD-653	done_when	FMT-DISCOUNT-1 records exact fractions or certified rounding bounds, with registered work cap.	FMT-DISCOUNT-1 (§8.4 `DiscountRecord`) records exact fractions or certified rounding bounds, with registered work cap and work used.	R7 P2 registry.schema §8.4 DiscountRecord
+BD-277	title	(FMT-FCST-1/2)	(FMT-FCST-1, FMT-FCST-2)	R7 P2 registry.owner FMT-FCST-2
+BD-065	title	author principals and structural segmentation	author principals, FMT-FORECASTER-1 and structural segmentation	R7 P2 registry.owner FMT-FORECASTER-1
+BD-285	title	FMT-SETTLE-2 writer	FMT-SETTLE-2 writer and FMT-SETTLE-1 reader	R7 P2 registry.owner FMT-SETTLE-1 (done_when owns the v1/v2 codecs)
+BD-650	title	and audit format	and FMT-RANKAUDIT-1 audit format	R7 P2 registry.owner FMT-RANKAUDIT-1
+BD-274	title	§10.6 `Monitor` over the lifted eproc module	§10.6 `Monitor` under FMT-NULL-1 over the lifted eproc module	R7 P2 registry.owner FMT-NULL-1
+BD-283	title	computed `gate_eligible` and calibration	computed `gate_eligible` and FMT-CALCERT-1 calibration	R7 P2 registry.owner FMT-CALCERT-1
+BD-283	done_when	Golden FMT-CALCERT-1 binds scope and missingness	Golden FMT-CALCERT-1 `CalibrationCertificate` binds scope and missingness	R7 P2 registry.schema §10.6
+BD-052	title	and G-NOCLAIM-1	and G-NOCLAIM-1 over `registries/noclaim_allowlist.toml`	R7 P2 registry.owner noclaim_allowlist.toml
+BD-066	title	§12.4 FMT-CERT-1 certificates and determinism classes	§12.4 FMT-CERT-1 certificates, determinism classes and `registries/kernels.toml`	R7 P2 registry.owner kernels.toml
+BD-066	done_when	per-ISA/external stored outputs verify by digest.	per-ISA/external stored outputs verify by digest. registries/kernels.toml `KernelRow`s give each kernel's id, Philox word, strongest class, ISA-math, SIMD and reduction flags and §27.14 unit cost; a certificate citing an unlisted kernel or a class above its row refuses 220.	R7 P2 registry.schema §12.4 KernelRow (OPEN-DET-1 default)
+BD-040	done_when	Rows cover 101–111	§11.4 `RefusalRow` rows cover 101–111	R7 P2 registry.schema §11.4 RefusalRow
+BD-652	done_when	Two distinct scoped digests bind backup and signed receipt.	Two distinct scoped digests bind the backup `RecoveryManifest` and the signed `RecoveryReceipt`.	R7 P2 registry.schema FMT-RECOVERY-1 DTOs
+BD-048	done_when	Validate the FMT-REFCLASS-1 TOML boundary	Validate FMT-REFCLASS-1 `RefClassRow` TOML rows	R7 P2 registry.schema §7.4 RefClassRow
+BD-049	title	§8.4 `map(claim, card)`;	§8.4 `map(claim, card)` and §8.7 `fforest units *` rows;	R7 P2 verb units * (all M0)
+BD-049	done_when	an unstated-uncertainty card yields Estimated colour.	an unstated-uncertainty card yields Estimated colour. Register M0 rows in registries/verbs.toml for `fforest units show`, `units cards`, `units map`, `units money`, `units time` and `units calendar`, each backed by a library function returning JSON, so 105/106/109 fix_cmd targets resolve.	R7 P2 verb units * registration
+BD-049	depends+		BD-037,BD-038,BD-039	R7 P2: units time/calendar/money leaves need their M0 kernels
+BD-051	done_when	coarser aggregate).	coarser aggregate). Register M0 rows in registries/verbs.toml for `fforest claim show`, `claim absence`, `claim refclass` and `claim support`, each a library read returning JSON under these guards.	R7 P2 verb claim * M0 leaves (§7.6, §9.6)
+BD-311	done_when	output matches a golden file;	output matches a golden file; register the M1 `fforest claim why` and `claim trace` rows in registries/verbs.toml, trace sharing the walk and fixture;	R7 P2 verb claim why/trace (M1 kernel)
+BD-401	done_when	E2E logs both assessment references and the authority chain.	E2E logs both assessment references and the authority chain. Register the M2 `fforest claim adopt` row in registries/verbs.toml (Human via fforest-authd; Agent 330).	R7 P2 verb claim adopt (M2 kernel)
+BD-401	depends+		BD-393	R7 P2: claim adopt runs through fforest-authd (§7.6)
+BD-289	done_when	with NDJSON receipts.	with NDJSON receipts. Register M0 rows in registries/verbs.toml for `fforest forecast register`, `forecast due`, `forecast resolve` and `forecast ledger`, each backed by a library function returning JSON.	R7 P2 verb forecast M0 leaves (§10.9)
+BD-299	depends+		BD-770	R7 P2: WP-08 exit includes the M1 forecast verb rows
+BD-030	done_when	including Label, licence joins and the S0 Untrusted wrapper and every §12.4 typed id	including Label, licence joins, the S0 Untrusted wrapper, §13.4 `LandbaseId` and every §12.4 typed id	R7 P2 probe row 2/23: LandbaseId gets its S0 WP-01 owner (§8.4 ids table)
+BD-031	done_when	Build §8.4 TimeInterval and CivilDate;	Build §8.4 TimeInterval and CivilDate and S0 §25.4 `PeriodId`/`PeriodKind` (Month 1..=12, Quarter 1..=4, Year);	R7 P2 probe row 2: PeriodId/PeriodKind S0 time owner
+BD-062	done_when	Preserve Supersede, single-winner genesis and idempotent same-batch lookup after a lost acknowledgement.	Preserve Supersede, single-winner genesis and idempotent same-batch lookup after a lost acknowledgement. `LedgerCell` numbers are the §12.3 list (`CELL-OBL` is 8); an unlisted number never constructs.	R7 P2 probe row 2: numeric CELL-OBL
+BD-039	done_when	mantissas are i128 at the FA unit's scale;	mantissas are i128 at the FA unit's scale and checked overflow refuses 111;	R7 P2 probe row 4: 111 limit
+BD-560	done_when	Freeze the nonempty PLOT_STATUS_CD=1 predecessor roster from the pinned annual frame and rotation.	Freeze the nonempty PLOT_STATUS_CD=1 predecessor roster from the pinned annual frame and rotation as a FMT-SNAP-1 snapshot of sorted §10.6 `FiaSlot` rows (keyed slot hash; PLOT.CN never reaches main).	R7 P2 probe row 7: S0 roster DTO, keyed slot hash, INV-SUB-1 crossing
+BD-560	depends+		BD-278,BD-279,BD-281	R7 P2 probe row 7: strict rule, same-transaction reference and resolution
+BD-281	done_when	A withdrawn auction lot outside the frozen statuses remains in the cohort as Void.	A withdrawn auction lot outside the frozen statuses, or a slot the resolver reports NotObservable, remains in the cohort as Void.	R7 P2 probe row 21: NotObservable maps to SlotState Void
+BD-289	done_when	Register M0 rows in registries/verbs.toml for	`forecast register` reads the §10.9 P-8 JSON question and §7.4 `Representation` (a bare number refuses 239). Register M0 rows in registries/verbs.toml for	R7 P2 probe row 14: --question/--dist wire formats

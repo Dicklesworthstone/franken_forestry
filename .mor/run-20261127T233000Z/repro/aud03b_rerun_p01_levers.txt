@@ -1,0 +1,121 @@
+
+=== 6. FS-1 baseline cash per acre per year (100,000 ac) ===
+mix 25/25/50 at S2026 South-wide prices -> $17.43/t (Rayonier weighted net stumpage 2025: $18.6-19.8/t [S])
+harvest 3.7 t/ac/yr: gross $  64.5/ac/yr; carry $15 + reforest $300/28yr -> net $  38.8/ac/yr; FS-1 net $ 3.88M/yr
+harvest 3.7 t/ac/yr: gross $  64.5/ac/yr; carry $35 + reforest $450/25yr -> net $  11.5/ac/yr; FS-1 net $ 1.15M/yr
+harvest 5.0 t/ac/yr: gross $  87.2/ac/yr; carry $15 + reforest $300/28yr -> net $  61.4/ac/yr; FS-1 net $ 6.14M/yr
+harvest 5.0 t/ac/yr: gross $  87.2/ac/yr; carry $35 + reforest $450/25yr -> net $  34.2/ac/yr; FS-1 net $ 3.42M/yr
+harvest 6.0 t/ac/yr: gross $ 104.6/ac/yr; carry $15 + reforest $300/28yr -> net $  78.9/ac/yr; FS-1 net $ 7.89M/yr
+harvest 6.0 t/ac/yr: gross $ 104.6/ac/yr; carry $35 + reforest $450/25yr -> net $  51.6/ac/yr; FS-1 net $ 5.16M/yr
+harvest 8.0 t/ac/yr: gross $ 139.4/ac/yr; carry $15 + reforest $300/28yr -> net $ 113.7/ac/yr; FS-1 net $11.37M/yr
+harvest 8.0 t/ac/yr: gross $ 139.4/ac/yr; carry $35 + reforest $450/25yr -> net $  86.4/ac/yr; FS-1 net $ 8.64M/yr
+Rayonier S. Timber 2025 Adj EBITDA $130.1M / 1.65M ac [U] = $ 78.8/ac/yr; harvest 6.95 Mt -> 4.21 t/ac/yr
+Rayonier S. Timber 2025 Adj EBITDA $130.1M / 1.75M ac [U] = $ 74.3/ac/yr; harvest 6.95 Mt -> 3.97 t/ac/yr
+Rayonier S. Timber 2025 Adj EBITDA $130.1M / 1.90M ac [U] = $ 68.5/ac/yr; harvest 6.95 Mt -> 3.66 t/ac/yr
+
+=== 1. Deterministic rotation: optimum and flatness (no thinning) ===
+site | prices | r | C0 | R* | LEV* $/ac | loss% at R*-3, R*+3, R*-5, R*+5 | loss $/ac/yr (x r) at +-3
+report    | S2026_southwide | 0.04 | 300 | 29 |      429 |   4.1,   4.3,  12.2,  10.3 |  0.73 | +-5:  2.09
+report    | S2026_southwide | 0.04 | 450 | 30 |      209 |   8.2,   8.3,  25.3,  19.5 |  0.69 | +-5:  2.12
+report    | S2026_southwide | 0.05 | 300 | 28 |      198 |   6.0,   7.6,  18.6,  18.1 |  0.75 | +-5:  1.85
+report    | S2026_southwide | 0.05 | 450 | 29 |       -2 |   nan,   nan,   nan,   nan |  0.70 | +-5:  1.98
+report    | S2026_southwide | 0.06 | 300 | 27 |       56 |  15.7,  21.9,  50.5,  51.8 |  0.73 | +-5:  1.73
+report    | S2026_southwide | 0.06 | 450 | 28 |     -133 |   nan,   nan,   nan,   nan |  0.65 | +-5:  1.90
+report    | REPORT_E207     | 0.04 | 300 | 29 |      580 |   4.4,   3.4,  11.8,   8.6 |  1.02 | +-5:  2.75
+report    | REPORT_E207     | 0.04 | 450 | 30 |      361 |   6.1,   5.8,  18.2,  13.9 |  0.89 | +-5:  2.63
+report    | REPORT_E207     | 0.05 | 300 | 28 |      301 |   5.7,   5.3,  15.6,  13.4 |  0.85 | +-5:  2.35
+report    | REPORT_E207     | 0.05 | 450 | 29 |      100 |  16.1,  16.7,  47.4,  39.9 |  0.84 | +-5:  2.38
+report    | REPORT_E207     | 0.06 | 300 | 27 |      128 |   9.3,  10.0,  26.3,  25.1 |  0.76 | +-5:  2.02
+report    | REPORT_E207     | 0.06 | 450 | 28 |      -60 |   nan,   nan,   nan,   nan |  0.78 | +-5:  2.19
+report    | MS_Q2_2026      | 0.04 | 300 | 30 |      334 |   7.6,   3.8,  20.0,  10.4 |  1.02 | +-5:  2.67
+report    | MS_Q2_2026      | 0.04 | 450 | 31 |      120 |  19.4,  10.4,  53.8,  27.0 |  0.93 | +-5:  2.58
+report    | MS_Q2_2026      | 0.05 | 300 | 29 |      128 |  15.0,   7.5,  38.3,  21.0 |  0.96 | +-5:  2.46
+report    | MS_Q2_2026      | 0.05 | 450 | 30 |      -67 |   nan,   nan,   nan,   nan |  0.93 | +-5:  2.49
+report    | MS_Q2_2026      | 0.06 | 300 | 28 |        2 | 686.8, 312.1, 1701.8, 924.1 |  0.92 | +-5:  2.27
+report    | MS_Q2_2026      | 0.06 | 450 | 29 |     -182 |   nan,   nan,   nan,   nan |  0.95 | +-5:  2.44
+intensive | S2026_southwide | 0.04 | 300 | 27 |     1362 |   2.6,   2.9,   7.6,   7.3 |  1.59 | +-5:  4.15
+intensive | S2026_southwide | 0.04 | 450 | 27 |     1133 |   4.6,   2.4,  11.8,   7.0 |  2.07 | +-5:  5.35
+intensive | S2026_southwide | 0.05 | 300 | 26 |      851 |   2.5,   3.9,   8.3,   9.5 |  1.66 | +-5:  4.03
+intensive | S2026_southwide | 0.05 | 450 | 26 |      642 |   5.4,   3.5,  14.9,  10.0 |  1.74 | +-5:  4.79
+intensive | S2026_southwide | 0.06 | 300 | 24 |      534 |   5.6,   2.8,  16.1,   8.6 |  1.81 | +-5:  5.17
+intensive | S2026_southwide | 0.06 | 450 | 25 |      338 |   7.6,   5.6,  22.4,  15.5 |  1.54 | +-5:  4.53
+intensive | REPORT_E207     | 0.04 | 300 | 27 |     1666 |   3.4,   2.0,   8.4,   5.9 |  2.27 | +-5:  5.57
+intensive | REPORT_E207     | 0.04 | 450 | 28 |     1440 |   2.9,   3.4,   8.3,   8.4 |  1.99 | +-5:  4.86
+intensive | REPORT_E207     | 0.05 | 300 | 26 |     1057 |   3.2,   2.7,   8.3,   7.6 |  1.67 | +-5:  4.40
+intensive | REPORT_E207     | 0.05 | 450 | 27 |      850 |   3.0,   4.7,   9.1,  11.3 |  1.98 | +-5:  4.79
+intensive | REPORT_E207     | 0.06 | 300 | 25 |      681 |   2.8,   3.7,   8.6,   9.8 |  1.52 | +-5:  3.99
+intensive | REPORT_E207     | 0.06 | 450 | 25 |      485 |   6.5,   3.4,  16.7,  10.8 |  1.88 | +-5:  4.87
+intensive | MS_Q2_2026      | 0.04 | 300 | 29 |     1141 |   3.0,   3.9,   8.8,   9.0 |  1.76 | +-5:  4.12
+intensive | MS_Q2_2026      | 0.04 | 450 | 29 |      920 |   5.2,   3.6,  13.7,   9.3 |  1.90 | +-5:  5.02
+intensive | MS_Q2_2026      | 0.05 | 300 | 28 |      685 |   3.4,   4.9,  10.0,  11.5 |  1.67 | +-5:  3.95
+intensive | MS_Q2_2026      | 0.05 | 450 | 28 |      483 |   7.2,   5.0,  18.5,  13.5 |  1.74 | +-5:  4.47
+intensive | MS_Q2_2026      | 0.06 | 300 | 27 |      403 |   4.0,   6.3,  11.9,  15.1 |  1.52 | +-5:  3.66
+intensive | MS_Q2_2026      | 0.06 | 450 | 27 |      214 |  12.2,   8.3,  31.0,  23.0 |  1.57 | +-5:  3.98
+
+=== 2. Thinning: dLEV(thin) - LEV(no thin), each at own optimum rotation ===
+grid: phi (fraction removed at age 15) {0.3,0.4}; rho (fraction of removed tons not regrown) {0.3,0.6,0.9};
+      dsaw (saw-share boost at final) {0.05,0.10,0.15}
+report    | S2026_southwide | r=0.04 | LEV0=   319 | dLEV min      -1 median      86 max     182 | share>0 0.94 | median |dLEV|*r =  3.45 $/ac/yr
+report    | S2026_southwide | r=0.06 | LEV0=   -39 | dLEV min      11 median      54 max     107 | share>0 1.00 | median |dLEV|*r =  3.21 $/ac/yr
+report    | REPORT_E207     | r=0.04 | LEV0=   470 | dLEV min      16 median     110 max     221 | share>0 1.00 | median |dLEV|*r =  4.41 $/ac/yr
+report    | REPORT_E207     | r=0.06 | LEV0=    33 | dLEV min      24 median      70 max     132 | share>0 1.00 | median |dLEV|*r =  4.19 $/ac/yr
+report    | MS_Q2_2026      | r=0.04 | LEV0=   226 | dLEV min      -0 median      76 max     159 | share>0 0.94 | median |dLEV|*r =  3.06 $/ac/yr
+report    | MS_Q2_2026      | r=0.06 | LEV0=   -90 | dLEV min      11 median      47 max      92 | share>0 1.00 | median |dLEV|*r =  2.84 $/ac/yr
+intensive | S2026_southwide | r=0.04 | LEV0=  1247 | dLEV min     -23 median     180 max     397 | share>0 0.94 | median |dLEV|*r =  7.20 $/ac/yr
+intensive | S2026_southwide | r=0.06 | LEV0=   436 | dLEV min       9 median     115 max     238 | share>0 1.00 | median |dLEV|*r =  6.92 $/ac/yr
+intensive | REPORT_E207     | r=0.04 | LEV0=  1553 | dLEV min      17 median     235 max     482 | share>0 1.00 | median |dLEV|*r =  9.40 $/ac/yr
+intensive | REPORT_E207     | r=0.06 | LEV0=   583 | dLEV min      40 median     152 max     294 | share>0 1.00 | median |dLEV|*r =  9.09 $/ac/yr
+intensive | MS_Q2_2026      | r=0.04 | LEV0=  1030 | dLEV min     -15 median     157 max     342 | share>0 0.94 | median |dLEV|*r =  6.27 $/ac/yr
+intensive | MS_Q2_2026      | r=0.06 | LEV0=   309 | dLEV min      15 median     100 max     203 | share>0 1.00 | median |dLEV|*r =  6.01 $/ac/yr
+
+=== 4. Carbon via rotation extension: break-even $/tCO2e (regulated forest, per acre) ===
+CO2e per green ton stem = 0.5 dry x 0.5 C x 44/12 = 0.917; whole-tree factor 1.25 [A]; credits = annual
+increments of stock above baseline (no reversal); buffer 0% / 20%; project cost $0 / $3 per ac/yr [A]
+report    | S2026_southwide | r=0.04 | R*=29 + 5 | PV timber lost     65 $/ac | credits  14.9 tCO2e/ac (steady-state check  10.5) | break-even    5.2 (gross) /   12.4 (20% buffer, $3/ac/yr) $/t | net $/ac/yr at $7.75:  -1.86, $18.25:   2.35
+report    | S2026_southwide | r=0.04 | R*=29 +10 | PV timber lost    209 $/ac | credits  27.0 tCO2e/ac (steady-state check  20.2) | break-even   10.2 (gross) /   16.3 (20% buffer, $3/ac/yr) $/t | net $/ac/yr at $7.75:  -5.63, $18.25:   1.27
+report    | S2026_southwide | r=0.04 | R*=29 +15 | PV timber lost    364 $/ac | credits  37.5 tCO2e/ac (steady-state check  29.1) | break-even   14.0 (gross) /   20.3 (20% buffer, $3/ac/yr) $/t | net $/ac/yr at $7.75: -10.47, $18.25:  -1.70
+report    | S2026_southwide | r=0.06 | R*=27 + 5 | PV timber lost     54 $/ac | credits  15.0 tCO2e/ac (steady-state check  10.8) | break-even    4.7 (gross) /   10.7 (20% buffer, $3/ac/yr) $/t | net $/ac/yr at $7.75:  -1.63, $18.25:   4.24
+report    | S2026_southwide | r=0.06 | R*=27 +10 | PV timber lost    174 $/ac | credits  27.3 tCO2e/ac (steady-state check  20.8) | break-even    9.5 (gross) /   14.9 (20% buffer, $3/ac/yr) $/t | net $/ac/yr at $7.75:  -6.32, $18.25:   2.93
+report    | S2026_southwide | r=0.06 | R*=27 +15 | PV timber lost    298 $/ac | credits  38.1 tCO2e/ac (steady-state check  30.0) | break-even   13.2 (gross) /   19.0 (20% buffer, $3/ac/yr) $/t | net $/ac/yr at $7.75: -12.20, $18.25:  -0.81
+report    | REPORT_E207     | r=0.04 | R*=29 + 5 | PV timber lost     75 $/ac | credits  14.9 tCO2e/ac (steady-state check  10.5) | break-even    6.0 (gross) /   13.5 (20% buffer, $3/ac/yr) $/t | net $/ac/yr at $7.75:  -2.29, $18.25:   1.92
+report    | REPORT_E207     | r=0.04 | R*=29 +10 | PV timber lost    252 $/ac | credits  27.0 tCO2e/ac (steady-state check  20.2) | break-even   12.3 (gross) /   19.0 (20% buffer, $3/ac/yr) $/t | net $/ac/yr at $7.75:  -7.37, $18.25:  -0.47
+report    | REPORT_E207     | r=0.04 | R*=29 +15 | PV timber lost    444 $/ac | credits  37.5 tCO2e/ac (steady-state check  29.1) | break-even   17.0 (gross) /   24.1 (20% buffer, $3/ac/yr) $/t | net $/ac/yr at $7.75: -13.64, $18.25:  -4.88
+report    | REPORT_E207     | r=0.06 | R*=27 + 5 | PV timber lost     62 $/ac | credits  15.0 tCO2e/ac (steady-state check  10.8) | break-even    5.3 (gross) /   11.5 (20% buffer, $3/ac/yr) $/t | net $/ac/yr at $7.75:  -2.10, $18.25:   3.77
+report    | REPORT_E207     | r=0.06 | R*=27 +10 | PV timber lost    208 $/ac | credits  27.3 tCO2e/ac (steady-state check  20.8) | break-even   11.3 (gross) /   17.3 (20% buffer, $3/ac/yr) $/t | net $/ac/yr at $7.75:  -8.38, $18.25:   0.88
+report    | REPORT_E207     | r=0.06 | R*=27 +15 | PV timber lost    361 $/ac | credits  38.1 tCO2e/ac (steady-state check  30.0) | break-even   16.0 (gross) /   22.5 (20% buffer, $3/ac/yr) $/t | net $/ac/yr at $7.75: -15.95, $18.25:  -4.56
+intensive | S2026_southwide | r=0.04 | R*=27 + 5 | PV timber lost    156 $/ac | credits  30.5 tCO2e/ac (steady-state check  21.5) | break-even    6.1 (gross) /   10.5 (20% buffer, $3/ac/yr) $/t | net $/ac/yr at $7.75:  -2.24, $18.25:   6.40
+intensive | S2026_southwide | r=0.04 | R*=27 +10 | PV timber lost    504 $/ac | credits  54.8 tCO2e/ac (steady-state check  40.9) | break-even   12.0 (gross) /   16.8 (20% buffer, $3/ac/yr) $/t | net $/ac/yr at $7.75: -12.14, $18.25:   1.92
+intensive | S2026_southwide | r=0.04 | R*=27 +15 | PV timber lost    876 $/ac | credits  75.3 tCO2e/ac (steady-state check  58.3) | break-even   16.6 (gross) /   22.1 (20% buffer, $3/ac/yr) $/t | net $/ac/yr at $7.75: -24.29, $18.25:  -6.52
+intensive | S2026_southwide | r=0.06 | R*=25 + 5 | PV timber lost    130 $/ac | credits  30.8 tCO2e/ac (steady-state check  22.2) | break-even    5.4 (gross) /    9.1 (20% buffer, $3/ac/yr) $/t | net $/ac/yr at $7.75:  -1.55, $18.25:  10.58
+intensive | S2026_southwide | r=0.06 | R*=25 +10 | PV timber lost    408 $/ac | credits  55.7 tCO2e/ac (steady-state check  42.5) | break-even   10.8 (gross) /   15.0 (20% buffer, $3/ac/yr) $/t | net $/ac/yr at $7.75: -13.13, $18.25:   5.88
+intensive | S2026_southwide | r=0.06 | R*=25 +15 | PV timber lost    698 $/ac | credits  76.9 tCO2e/ac (steady-state check  60.7) | break-even   15.1 (gross) /   20.1 (20% buffer, $3/ac/yr) $/t | net $/ac/yr at $7.75: -27.39, $18.25:  -4.11
+intensive | REPORT_E207     | r=0.04 | R*=28 + 5 | PV timber lost    233 $/ac | credits  30.3 tCO2e/ac (steady-state check  21.1) | break-even    9.1 (gross) /   14.3 (20% buffer, $3/ac/yr) $/t | net $/ac/yr at $7.75:  -5.37, $18.25:   3.21
+intensive | REPORT_E207     | r=0.04 | R*=28 +10 | PV timber lost    672 $/ac | credits  54.3 tCO2e/ac (steady-state check  40.1) | break-even   16.2 (gross) /   22.0 (20% buffer, $3/ac/yr) $/t | net $/ac/yr at $7.75: -18.97, $18.25:  -5.04
+intensive | REPORT_E207     | r=0.04 | R*=28 +15 | PV timber lost   1124 $/ac | credits  74.5 tCO2e/ac (steady-state check  57.1) | break-even   21.5 (gross) /   28.3 (20% buffer, $3/ac/yr) $/t | net $/ac/yr at $7.75: -34.35, $18.25: -16.78
+intensive | REPORT_E207     | r=0.06 | R*=25 + 5 | PV timber lost    131 $/ac | credits  30.8 tCO2e/ac (steady-state check  22.2) | break-even    5.4 (gross) /    9.1 (20% buffer, $3/ac/yr) $/t | net $/ac/yr at $7.75:  -1.59, $18.25:  10.54
+intensive | REPORT_E207     | r=0.06 | R*=25 +10 | PV timber lost    454 $/ac | credits  55.7 tCO2e/ac (steady-state check  42.5) | break-even   12.0 (gross) /   16.5 (20% buffer, $3/ac/yr) $/t | net $/ac/yr at $7.75: -15.92, $18.25:   3.09
+intensive | REPORT_E207     | r=0.06 | R*=25 +15 | PV timber lost    802 $/ac | credits  76.9 tCO2e/ac (steady-state check  60.7) | break-even   17.4 (gross) /   22.9 (20% buffer, $3/ac/yr) $/t | net $/ac/yr at $7.75: -33.62, $18.25: -10.34
+
+=== 5. Reconstructing the report's 3.8% IRR (E207, E210) ===
+CF_t = 333 ac x $2,150 x (1+g)^t - $35 x 10,000 x 1.02^(t-1)? - $300 x 333; buy $20.0m; exit at yr 20 = $20.0m x (1+h)^20
+cost inflation 0%:  rows timber g, cols land h (0/2/4%)
+  g=0%:  1.33%   3.12%   4.95%
+  g=2%:  2.13%   3.75%   5.46%
+  g=4%:  3.08%   4.53%   6.09%
+cost inflation 2%:  rows timber g, cols land h (0/2/4%)
+  g=0%:  0.86%   2.75%   4.66%
+  g=2%:  1.68%   3.40%   5.18%
+  g=4%:  2.67%   4.19%   5.82%
+report grid:   g=0%: 1.3 3.1 5.0 | g=2%: 2.1 3.8 5.5 | g=4%: 3.1 4.5 6.1
+
+=== 3. Price-contingent harvest timing vs fixed rotation (one acre, 150-yr horizon, CRN) ===
+site=report, prices=S2026_southwide, r=0.05, C0=375.0: R*=28, deterministic LEV*=97 $/ac
+sigma | half-life | theta* (train) | mean PV fixed | mean gain $/ac | gain % | gain $/ac/yr | sd(paired diff) | sd(unpaired PV) | n for 80% power, paired | unpaired
+0.10 |   RW | 1.20 |      81 |   -32.9 | -40.9 | -1.65 |   116.1 |   337.8 |       inf |       inf
+0.10 |   10 | 1.20 |      97 |    -4.4 |  -4.5 | -0.22 |   101.8 |   137.7 |       inf |       inf
+0.10 |    4 | 1.10 |      98 |    21.6 |  22.1 |  1.08 |    84.2 |    84.2 |       120 |       239
+0.10 |    2 | 1.10 |      97 |    32.4 |  33.5 |  1.62 |    74.0 |    66.1 |        41 |        65
+0.20 |   RW | 1.45 |      88 |   -12.9 | -14.6 | -0.64 |   482.7 |  1321.5 |       inf |       inf
+0.20 |   10 | 1.45 |      98 |    55.6 |  57.1 |  2.78 |   210.9 |   275.8 |       113 |       385
+0.20 |    4 | 1.30 |      94 |    88.1 |  93.4 |  4.40 |   181.6 |   175.7 |        33 |        62
+0.20 |    2 | 1.20 |      95 |   112.6 | 119.1 |  5.63 |   150.9 |   136.8 |        14 |        23

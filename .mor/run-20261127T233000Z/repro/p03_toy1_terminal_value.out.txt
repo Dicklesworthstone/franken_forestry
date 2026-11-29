@@ -1,0 +1,12 @@
+TOY 1 — terminal value / horizon (all inputs are assumptions; see header)
+LEV (harness model) = $334/ac; V(R) = $2,150/ac; Y(R) = 100.0 t/ac
+S0 [TV = 0                                       ] policy X vs baseline B: score gain  +29.97%  (last-yr harvest/mean 11.79, inventory_T/inventory_0 0.11, acres unplanted with obligation after T 6,429, final price mult 1.00)
+S0 [TV = 0                                       ] policy W vs baseline B: score gain   -3.20%  (last-yr harvest/mean 0.00, inventory_T/inventory_0 1.08, acres unplanted with obligation after T 0, final price mult 1.00)
+S1 [TV = bare land only                          ] policy X vs baseline B: score gain  +21.60%  (last-yr harvest/mean 11.79, inventory_T/inventory_0 0.11, acres unplanted with obligation after T 6,429, final price mult 1.00)
+S1 [TV = bare land only                          ] policy W vs baseline B: score gain   -2.31%  (last-yr harvest/mean 0.00, inventory_T/inventory_0 1.08, acres unplanted with obligation after T 0, final price mult 1.00)
+S2 [TV = harness continuation value              ] policy X vs baseline B: score gain   -8.18%  (last-yr harvest/mean 11.79, inventory_T/inventory_0 0.11, acres unplanted with obligation after T 6,429, final price mult 1.00)
+S2 [TV = harness continuation value              ] policy W vs baseline B: score gain   +0.04%  (last-yr harvest/mean 0.00, inventory_T/inventory_0 1.08, acres unplanted with obligation after T 0, final price mult 1.00)
+S3 [TV = inventory x final-year endogenous price ] policy X vs baseline B: score gain  -16.72%  (last-yr harvest/mean 11.79, inventory_T/inventory_0 0.11, acres unplanted with obligation after T 6,429, final price mult 0.20)
+S3 [TV = inventory x final-year endogenous price ] policy W vs baseline B: score gain  +11.00%  (last-yr harvest/mean 0.00, inventory_T/inventory_0 1.08, acres unplanted with obligation after T 0, final price mult 1.50)
+Obligation-after-horizon saving under S0: $1,928,571 nominal; booked as a liability at harvest it is 0.
+Per-step gamma: $1 at year 30 is worth 0.2314 with 1-yr steps and 0.7462 with 5-yr steps (x3.23). Physical discounting exp(-r*dt) or (1+r)^-years gives 0.2314 for both.

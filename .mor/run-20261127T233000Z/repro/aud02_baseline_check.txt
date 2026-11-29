@@ -1,0 +1,18 @@
+25/25/50 mix value $/t: 17.43
+report 20/25/55 mix at Q3-2026 $/t: 18.365 vs report $21.50
+report pulp premium %: 54.4 | CNS premium %: 7.3 | saw premium %: 17.3
+spreads pulp->CNS, CNS->saw $/t: 11.6 7.1
+gross $/ac/yr low/central/high: [60.0, 104.4, 160.0]
+net envelope from stated ranges: min 7.0 | central 65.2 | max 134.3
+P01 pairing low (low gross, low cost): 34.3 | high (high gross, high cost): 107.0 | P01 reported 35/60/110
+Rayonier ST: $ 77.0/ac/yr EBITDA, 4.05 t/ac/yr at 1.690M ac
+Rayonier ST: $ 75.9/ac/yr EBITDA, 3.99 t/ac/yr at 1.715M ac
+Rayonier ST: $ 74.3/ac/yr EBITDA, 3.91 t/ac/yr at 1.750M ac
+Rayonier sales/t (sales $228.3M): 33.37 $/t vs Q4-2025 net stumpage $17.57/t
+upper-bound capex/ac if all $50.0M consolidated capex were Southern: 29.6
+report deal net $/ac/yr: 26.61 | gross $/ac/yr: 71.59
+Rayonier/report ratio at 1.69-1.75M ac: 2.79 - 2.89
+robust+market central: 16.3 | % of $60: 27.2 | $M/yr: 1.63 | capitalized at 4-5%: $M 32.6 - 40.8
+robust+market HIGH sum: 59.9 $/ac/yr vs doubling threshold $60
+robust central without L3 (reclassified uncalibrated): 8.6
+per-bid effect $0.8403/t on mean $44/t = 1.91 % per bid; sealed-bid $2.091/t = 4.75 %

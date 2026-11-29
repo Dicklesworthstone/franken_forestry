@@ -1,0 +1,20 @@
+req_id	part	old	new
+B3D-WP-05a-100	P3A.md	    pub eco_unit: Known<EcoUnitCode> } // (ADR-GROW-11)	"    pub eco_unit: Known<EcoUnitCode>, // (ADR-GROW-11)
+    pub fvs_sn_eco_unit: Known<FvsSnEcoUnit> } // OPEN-LB-6 key; the caller resolves it (B3D-WP-05a-100)"
+B3D-WP-05a-100	P3A.md	"the `DGCONS` terms directly; the eco unit comes
+    through the OPEN-LB-6 crosswalk."	"the `DGCONS` terms directly; the eco unit comes
+    through the OPEN-LB-6 crosswalk, and the caller resolves its key into `SiteDraw.fvs_sn_eco_unit`."
+B3D-WP-05a-109	P3A.md	"    fn partial_cycle(&self) -> Option<PartialCycleLaw>; // ADR-GROW-07 default law, or None (REF-702)
+}
+"	"    fn partial_cycle(&self) -> Option<PartialCycleLaw>; // ADR-GROW-07 default law, or None (REF-702)
+    fn climate_multiplier(&self, ctl: &KernelCtl, s: &StandView<'_>, w: &WorldDraw, ov: &StepOverride,
+        env: &EnvPeriod, dt: Period) -> Option<Result<f64, Refusal>> { None } // Climate members: m
+    fn step_with_dds(&self, ctl: &KernelCtl, s: &mut StandView<'_>, w: &WorldDraw, ov: &StepOverride,
+        env: &EnvPeriod, dt: Period, dds: DdsChain) -> Result<StepWitness, StepRefusal> {
+        self.step(ctl, s, w, ov, env, dt) } // the DiameterGrowth owner overrides: DDS' = a·(m·(f·DDS))
+}
+pub struct DdsChain { pub f: f64, pub m: f64 } // f: spatial factor, m: climate multiplier (B3D-WP-05a-109)
+"
+B3D-WP-05a-107	P3A.md	    pub detectors: Vec<GrowthDetectorFinding>, pub flip_margin: Vec<ContrastFlip>, pub certified: bool }	"    pub detectors: Vec<GrowthDetectorFinding>, pub flip_margin: Vec<ContrastFlip>, pub certified: bool,
+    pub convergence: Option<Vec<ConvergenceAxis>> } // None: not checked; Some: axes whose verdict differed
+pub enum ConvergenceAxis { W, Rs } // W: the (128, 1) check; Rs: the (64, 8) check (B3D-WP-05a-107)"

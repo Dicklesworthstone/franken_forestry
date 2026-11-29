@@ -1,0 +1,29 @@
+AUD02 re-execution of P01 scripts — run 20261127T233000Z (auditor: aud02-independent-auditor, 2026-11-28 ~02:00Z)
+Host Python 3.15.0, numpy present. Commands, run from the project root:
+  python3 -I .mor/run-20261127T233000Z/repro/p01_levers.py > <scratchpad>/aud02/p01_levers.rerun.txt   (exit 0)
+  python3 -I .mor/run-20261127T233000Z/repro/p01_table.py  > <scratchpad>/aud02/p01_table.rerun.txt    (exit 0)
+  diff against the saved outputs: both IDENTICAL (byte-for-byte)
+SHA-256:
+  p01_levers.py       b0f1d1aee46017df4184e3c9821881b5b108fdf76f7ba548265ffa0f1a3a5a0b
+  p01_levers.out.txt  e66073696e25fcd9b6551ae1f2525ab5dd5dbe8f0bb929841b1fe497e120e594  == rerun
+  p01_table.py        858d4a9194f17eddb98c88675edf025d8a2356b0fa6a0b69e7cb2e868fcfbfa0
+  p01_table.out.txt   e45889b5da655650c9f03c981053310f15aa2e85a0a89419a97059ffde6929ab  == rerun
+p01_compute.py and p01_identify.py belong to AUD03 and were not re-run here.
+
+Determinism: p01_levers section 3 uses numpy default_rng(20261127). The identical rerun confirms the fixed seed.
+
+Locator notes found while checking:
+- p01_levers.out.txt prints section 6 (FS-1 baseline) FIRST and then sections 1, 2, 4, 5, 3. Section numbers
+  are labels, not print order.
+- C034 cites "p01_levers.out.txt section 6" for the report comparison ($27/ac/yr, +54% / +17%, $18.37/t).
+  Section 6 does not print those figures; they appear only in raw P01 'Report comparison' [C]. AUD02 recomputed
+  them in aud02_baseline_check.txt.
+- p01_table.py hard-codes the net-cash triple (35, 60, 110) and the L1/L2/L3/L10 rows. They are typed in, not
+  computed from p01_levers. AUD02 checked them against p01_levers.out.txt: L3 high 4.5 is 0.5 x 9.40 = 4.70,
+  rounded down by P01. The other rows match.
+
+Auditor focused executions (scripts and logs in this directory):
+  aud02_irr_alternatives.py -> aud02_irr_alternatives.txt   (C032, C030)
+  aud02_thinning_check.py   -> aud02_thinning_check.txt     (C036, C040 L3)
+  aud02_baseline_check.py   -> aud02_baseline_check.txt     (C033, C034, C040, C041)
+  External sources: aud02_sources.txt

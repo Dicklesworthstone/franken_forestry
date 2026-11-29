@@ -1,0 +1,16 @@
+req_id	part	old	new
+B3D-WP-10-04	P7_lead.md	  scope. The exit bead cites the evidence or fallback ADR per scope and each §37 checked-at disposition. If a required	"  scope. The exit bead cites the evidence or fallback ADR per scope and each §37 checked-at disposition. The
+  closure is one §36.1 decision entry, `docs/delivery/decisions/<date>-<m>-close.json`: `inputs` hold the plain
+  BLAKE3 of the stdout of `xtask gate closure --milestone <M>`, every bound GateRecordId, kill assessment, ADR and
+  decision entry, and the digest of `registries/allowlist.toml`; `outcome` lists each scope (gate, scope, record,
+  verdict, outcome, fallback ADR), each kill (id, assessment) and each OPEN item (id, Closed, Killed or Carried,
+  ADR). Every listed run must read closed; the closer closes `output=` on a copy of the entry (§0.4). If a required"
+B3D-WP-10-08	P7_lead.md	  keep distinct records; GATE-REG-01 checks both directions.	"  keep distinct records; GATE-REG-01 checks both directions.
+- **Close ADR.** Each closer M0–M3 drafts `docs/adr/<M>-close.md`, the milestone-close ADR that §31.8 rows cite.
+  It names the next milestone's §31.4 crates with closure and kind, and its waves, and cites the GATE-SCOPE-01
+  record and the WIP alarm. The closer fills the next `[[allow]]` row's `approval_path` and `approval_sha256`;
+  once the owner ratifies, it moves `active` to that row (523 if the file is missing or differs)."
+B3D-WP-10-07	P2.md	  re-check → one append-only journal file per cell with a CRC per record and full-scan recovery. No database becomes	"  re-check (BD-088 runs the M1 slot of GATE-LEDGER-01's registered row) → one append-only journal file per cell
+  with a CRC per record and full-scan recovery. No database becomes"
+B3D-WP-10-42	P01_lead.md	last 2 expected TTPT issues ≤ 50% suppressed (M0)	TTPT not suspended and ≤ 50% Redacted in at least 1 of the last 2 expected issues (M0)
+B3D-WP-10-42	P5B.md	of registered cells `Redacted`	of the registered TTPT dialect's product × region qty cells `Redacted`

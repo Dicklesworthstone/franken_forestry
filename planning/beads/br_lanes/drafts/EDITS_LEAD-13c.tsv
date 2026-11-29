@@ -1,0 +1,5 @@
+req_id	part	old	new
+B3D-LEAD-13c	PH_appendixH_lead.md	"| `registries/schedule.toml` | owner-set schedule-model constants: seed, runs, rework probability, default p50/p90, resource caps (BD-627) | §41.2 | `xtask schedule` |
+"	"| `registries/schedule.toml` | owner-set schedule-model constants: seed, runs, rework probability, default p50/p90, resource caps (BD-627) | §41.2 | `xtask schedule` |
+| `registries/human_keys.toml` | owner-supplied Human HumanAct signing keys (person, key_id, Ed25519 public key, worlds, window) until fforest-authd (BD-063) | §12.4 | `fforest_ledger::humanact::verify`; 247 |
+"

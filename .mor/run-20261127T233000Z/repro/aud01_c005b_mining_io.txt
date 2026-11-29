@@ -1,0 +1,61 @@
+## las.rs:1-12 at 1ea859e7
+//! Determinism: BitwisePortable
+//! Pure-Rust bounded ASPRS LAS 1.4 binary point-cloud reader (`BD-196`, plan §32.1 & §39 WP-11).
+//!
+//! Supports:
+//! - Full 375-byte ASPRS LAS 1.4 Public Header Block (`LASF` signature, version `1.4`, legacy and
+//!   64-bit extended point counts, scale/offset decoding, declared bounding box verification);
+//! - Variable Length Records (VLRs) and Extended VLRs (EVLRs), including OGC WKT CRS (`record_id
+//!   2112`) EPSG parsing into `fmine_crs::CrsId` (returns `None` when unregistered; never guesses);
+//! - Point Data Record Formats `0..=10` (coordinates, intensity, return counts, classification,
+//!   scan angle, user data, point source ID, optional GPS time, RGB, NIR);
+//! - Strict `PO-PORT-1` byte (`MAX_LAS_BYTES`) and point (`MAX_LAS_POINTS`) caps, zero `unsafe`,
+//!   and explicit refusal of compressed LAZ format bits (`format >= 128`).
+## las.rs add commit
+2190524c 2026-11-22 02:23:54 -0500 feat(io,gen): add DXF ASCII + LAS 1.4 survey readers and 18-family GATE-DET-01 manifest (BD-195, BD-196, BD-141)
+## fmine-io/Cargo.toml publish line
+7:publish = false
+## fmine-io src listing
+crates/fmine-io/src/acquire.rs
+crates/fmine-io/src/acquire
+crates/fmine-io/src/cas_ingest.rs
+crates/fmine-io/src/dialects.rs
+crates/fmine-io/src/dxf.rs
+crates/fmine-io/src/forecast.rs
+crates/fmine-io/src/forecast
+crates/fmine-io/src/import_rules.rs
+crates/fmine-io/src/intercept.rs
+crates/fmine-io/src/lab_certificate.rs
+crates/fmine-io/src/las.rs
+crates/fmine-io/src/lib.rs
+crates/fmine-io/src/minelib_report.rs
+crates/fmine-io/src/numfmt.rs
+crates/fmine-io/src/numtok.rs
+crates/fmine-io/src/numtok
+crates/fmine-io/src/omf.rs
+crates/fmine-io/src/omf
+crates/fmine-io/src/quarantine.rs
+crates/fmine-io/src/redact.rs
+crates/fmine-io/src/reliance.rs
+crates/fmine-io/src/source.rs
+crates/fmine-io/src/strings.rs
+crates/fmine-io/src/styles.rs
+crates/fmine-io/src/xlsx.rs
+crates/fmine-io/src/zip_inflate.rs
+## LAZ refusal / format>=128 lines
+12://!   and explicit refusal of compressed LAZ format bits (`format >= 128`).
+49:    CompressedLazUnsupported {
+96:            Self::CompressedLazUnsupported { raw_format } => {
+99:                    "compressed LAZ point format {raw_format} is unsupported; decompress before ingest"
+376:        return Err(LasError::CompressedLazUnsupported {
+## mining *.rs files matching tiff|shapefile|geopackage|geojson|wkt (word, case-insens.)
+1ea859e7:crates/fmine-io/src/las.rs
+1ea859e7:crates/fmine-io/tests/lab_certificate.rs
+## same at HEAD 408f1e12
+408f1e12:crates/fmine-io/src/las.rs
+408f1e12:crates/fmine-io/tests/lab_certificate.rs
+## fmine-crs lib.rs:1-3 and publish
+//! Coordinate reference systems (`G-CRS-1`), Snyder Transverse Mercator UTM projections (`BD-033`),
+//! 7-parameter Helmert datum transforms, and local mine-grid control-point solver with convex-hull
+//! extrapolation guard (`G-CRS-2`, `FMINE-REF-106`, `BD-034`).
+7:publish = false

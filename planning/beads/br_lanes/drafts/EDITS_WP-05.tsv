@@ -1,0 +1,109 @@
+req_id	part	old	new
+B3D-WP-05a-01	P3A.md	// S0 FIA DTO (fforest-core::data_contract; §14.1 ingest-only writer; private dedup/lineage stay in ingest)	"// S0 FIA DTO (fforest-core::data_contract, built by BD-700 before the BD-059 freeze; §14.1 ingest-only writer;
+// private dedup/lineage stay in ingest)"
+B3D-WP-05a-03	P3A.md	// fforest-growth::state (ADR-GROW-12). 10 buffers per world; 27 B per record.	"// fforest-growth::state (ADR-GROW-12). 10 buffers per world; 27 B per record.
+// A bare `Qty` in the §14.4 and §15.4 blocks is §8.4 `QtyValue` with a fixed unit per field, checked at decode
+// (218): DBH in, heights and SI ft, tpa trees/ac, BA ft2/ac, water_mm_y mm/yr, `_m` fields m, green_tons short
+// tons Green, and a dose in the unit its TreatmentKind's ResponseCard declares (109 otherwise)."
+B3D-WP-05a-12	P3A.md	// RollForward and Evidence events; tree lists and stand and yield tables are cached projections.	"// RollForward and Evidence events as P-8 JSON v1; tree lists and stand and yield tables are cached projections.
+// GrowthFamilyId, SpecHash, EvidenceCutId, RealizationSetId and CoherenceBundle.id are derive_key(type name)
+// over the P-8 bytes of their record without its id field."
+B3D-WP-05a-13	P3A.md	    pub evidence: EvidenceClass } // FS-10 causal estimand, interactions & multi-output quality covariance	"    pub evidence: EvidenceClass, // FS-10 causal estimand, interactions & multi-output quality covariance
+    pub stand_level: Option<StandLevelResponse> } // INV-GROW-6: Some iff fitted by a stand-level model
+pub struct StandLevelResponse { pub metric: StandResponseMetric, pub band: Interval } // treated ÷ untreated
+pub enum StandResponseMetric { BaIncrementRatio, TopHeightRatio, SurvivingTpaRatio, SdiMaxRatio }"
+B3D-WP-05a-15	P3A.md	    pub r_stand: u8, // 1 at world scale; 8 only in single-stand studies	    pub scope: BeliefScope, pub r_stand: u8, // World 64/1; SingleStand 64/1|8; BoundaryConvergence 128/1, 64/8
+B3D-WP-05a-15	P3A.md	    pub events: Digest32 } // BLAKE3 of sorted ledger event ids visible at as_of	"    pub events: Digest32 } // BLAKE3 of sorted ledger event ids visible at as_of
+pub enum BeliefScope { World, SingleStand(StandId), BoundaryConvergence(Vec<StandId>) } // in SpecHash"
+B3D-WP-05a-18	P3A.md	    pub qmc_axes: Vec<FluxAxis> } // <= 10, priority order; other axes on keyed Philox	"    pub qmc_axes: Vec<FluxAxis>, // <= 10, priority order; other axes on keyed Philox
+    pub coherence: CoherenceMode } // FS-09: every WorldDraw of its RealizationSet carries this mode"
+B3D-WP-05a-41	P3A.md	"pub struct FiaPairRow { pub id: Digest32, pub county: Fips, pub prev_meas_year: u16, pub meas_year: u16,
+    pub remper_y: Ratio, pub water_mm_y: Known<Qty>, pub site: Known<CardRef>, pub eco_unit: Known<EcoUnitCode>,
+    pub conds: Vec<FiaPairCond>, pub stems: Vec<FiaPairTree> } // eco_unit: PLOT ECOSUBCD (ECOMAP07)"	"pub struct FiaPairRow { pub id: Digest32, pub lineage: Digest32, pub county: Fips, pub prev_meas_year: u16,
+    pub meas_year: u16, pub remper_y: Ratio, pub water_mm_y: Known<Qty>, pub site: Known<CardRef>,
+    pub eco_unit: Known<EcoUnitCode>, pub conds: Vec<FiaPairCond>, pub stems: Vec<FiaPairTree> }
+    // eco_unit: PLOT ECOSUBCD (ECOMAP07); id and lineage are keyed BLAKE3 under ingest-held keys (as FiaSlot):
+    // id over (state, PLT_CN, PREV_PLT_CN), lineage over the root PLT_CN of the PREV_PLT_CN chain"
+B3D-WP-05a-41	P3A.md	"pub struct FiaEpochEntry { pub id: Digest32, pub county: Fips, pub prev_meas_year: u16, pub meas_year: u16,
+    pub water_mm_y: Known<Qty> } // weather and pair calendar years only; zero realized outcomes"	"pub struct FiaEpochEntry { pub id: Digest32, pub lineage: Digest32, pub county: Fips, pub prev_meas_year: u16,
+    pub meas_year: u16, pub water_mm_y: Known<Qty> } // weather and pair calendar years only; zero realized
+    // outcomes; id and lineage are formed as in FiaPairRow"
+B3D-WP-05a-42	P3A.md	"pub struct FiaPairCorpus { pub snapshot_sha256: Sha256, pub as_of: ForestTime, pub evalids: Vec<(StateCode, u32)>,
+    pub holdout: Digest32, pub pairs: Vec<FiaPairRow> } // holdout hashes FiaHoldoutManifest below"	"pub struct FiaPairCorpus { pub snapshot_sha256: Sha256, pub snapshots: Vec<FiaSnapshotRef>, pub as_of: ForestTime,
+    pub volume_edition: String, pub evalids: Vec<(StateCode, EvalType, u32)>,
+    pub holdout: Digest32, pub pairs: Vec<FiaPairRow> } // holdout = FiaHoldoutManifest.manifest_digest below
+pub struct FiaSnapshotRef { pub state: StateCode, pub source: SourceId, pub release: String,
+    pub content_sha256: Sha256 }
+pub enum EvalType { ExpCurr, ExpGrow, ExpMort, ExpRemv } // one EVALID per (state, type); snapshots sorted by
+    // state, one BD-099 capture each; snapshot_sha256 = SHA-256 of their P-8 bytes"
+B3D-WP-05a-42	P3A.md	"pub struct FiaHoldoutManifest { pub snapshot_sha256: Sha256, pub train_as_of: ForestTime,
+    pub holdout_evalids: Vec<(StateCode, u32)>, pub entries: Vec<FiaEpochEntry>,
+    pub manifest_digest: Digest32 } // pre-outcome slice for HOLDOUT-01 median split (§14.8)"	"pub struct FiaHoldoutManifest { pub snapshot_sha256: Sha256, pub snapshots: Vec<FiaSnapshotRef>,
+    pub train_as_of: ForestTime, pub volume_edition: String, pub holdout_evalids: Vec<(StateCode, EvalType, u32)>,
+    pub entries: Vec<FiaEpochEntry>, pub manifest_digest: Digest32 } // pre-outcome slice for HOLDOUT-01 median
+    // split (§14.8); manifest_digest = derive_key(""FMT-FIAPAIR-1"") over the P-8 bytes with manifest_digest omitted"
+B3D-WP-05a-48	P3A.md	    pub estimator: GrowthEstimatorKind, pub includes_nonpositive: bool, pub height_change_rule: HeightChangeRule }	"    pub estimator: GrowthEstimatorKind, pub includes_nonpositive: bool, pub height_change_rule: HeightChangeRule }
+pub struct FitReceipt { pub contract: GrowthFitContract, pub lineage: DataLineage, pub form: FormSpecHash,
+    pub stems: u32, pub pairs: u32, pub counties: u32, pub cv_nll_path: Digest32, pub params: Digest32,
+    pub cr1_cov: Digest32, pub recovery: Option<Digest32>, pub determinism: DeterminismClass, pub converged: bool }
+    // FMT-FITREC-1 (BD-167): P-8, derive_key(""FMT-FITREC-1""); returned with the card, persisted by the caller"
+B3D-WP-05a-48	P3A.md	FMT-FIAPAIR-1 | `FiaPairCorpus` and `FiaHoldoutManifest` P-8 JSON, ingest → main (INV-SUB-1) | 14.4	"FMT-FIAPAIR-1 | `FiaPairCorpus` and `FiaHoldoutManifest` P-8 JSON, ingest → main (INV-SUB-1) | 14.4
+FMT-FITREC-1 | `FitReceipt`: a fitted card's fit receipt and calibration record (P-8 `derive_key`) | 14.4"
+B3D-WP-05a-49	P2.md	collisions negligible below 2³² streams.	"collisions negligible below 2³² streams. A gate DGP's `SeedRoot` domain string D (§14.8, §21.9) names the
+seed root whose `seed` and `tile` are the first 12 bytes of BLAKE3 derive_key(""FFOREST-SEEDROOT-1"") over
+D's UTF-8 bytes, with `kernel` from the DGP kernel's KernelRow; a probe or case appends ""/<name>"" to D, and a
+numeric seed s is D = ""<gate id>/<s>"". Replicate keys follow INV-CX-2. A named stream (such as `covariates`)
+in replicate n draws through the identity key above with `RealizationSpaceId` = the 32 derived bytes, r = n,
+family ""dgp"", member = the stream name, empty entity and no link; draw i is its i-th value in roster order,
+with uniform u = (⌊(w₁·2³² + w₀)/2¹¹⌋ + 0.5)/2⁵³ from its first two words and a normal Φ⁻¹(u) through
+`lift::det`. BD-041 pins the derived bytes for ""GATE-GROW-RECOVER-01/v1""."
+B3D-WP-05a-58	P3A.md	Require positive `REMPER`, fixed bark equations, county-cluster SE and 5 county folds.	"Require positive `REMPER`, fixed bark equations, county-cluster SE and 5 county folds. A real-data
+    member's latent endpoint law is its own stepping law (M-FIA: ADR-GROW-07's inside-bark τ·DG_5, τ = `remper_y`/5,
+    through the fixed bark ratios), so it reproduces its fitted endpoints; RECOVER-01's DGP keeps its own law."
+B3D-WP-05a-61	P3A.md	pub enum Design { Cruise { prism_baf: Option<f32>, plot_ac: Option<f32>, points: u16 }, Lidar, Scale, Stems }	"pub enum Design { Cruise { prism_baf: Option<f32>, plot_ac: Option<f32>, points: u16 }, Lidar, Scale, Stems,
+    TreeMapPrior, TreatmentRecord } // these two are never purchased: cost 0, VOI never offers them"
+B3D-WP-05a-66	P3A.md	pub struct SiteDraw { pub site_index: ClaimRef, pub slope_permille: u16, // from Landbase StandSite	"pub struct SiteDraw { pub site_index: ClaimRef, // BeliefSpec priors: site trees, SSURGO forprod or Unknown
+    pub site_index_ft: Known<f32>, // drawn on r at the claim's base age; Unknown if the claim is
+    pub slope_permille: u16, // from Landbase StandSite"
+B3D-WP-05a-66	P3A.md	    pub validity: GrowthValidity, pub card: CardRef, pub evidence: EvidenceClass }	"    pub validity: GrowthValidity, pub card: CardRef, pub evidence: EvidenceClass,
+    pub reads_site_index: bool, pub reads_eco_unit: bool } // an Unknown input it reads refuses 700"
+B3D-WP-05a-67	P3A.md	  or register its error model and cost (requires_input: growth maintainer).	"  or register its error model and cost (requires_input: growth maintainer). Assimilation raises it for `Evidence`
+  whose type has no registered operator or no FMT-MEAS-1 row."
+B3D-WP-05a-73	P3A.md	"// [[protocol]]: id, method, min_experts, quantiles; P-8 JSON hashed with derive_key(""FMT-ELICIT-1""))
+pub struct ElicitationRecord { pub protocol: RuleId, pub elicitor: Principal, pub at: ForestTime, // FMT-ELICIT-1"	"// [[protocol]]: id, method, min_experts, quantiles; P-8 JSON hashed with derive_key(""FMT-ELICIT-1""))
+// RuleId is S0 fforest-core::ids (BD-030); ElicitationRecord is K0 fforest-growth::cards (BD-171); both imported.
+pub struct ElicitationRecord { pub protocol: RuleId, pub elicitor: Principal, pub at: ForestTime, // K0 FMT-ELICIT-1"
+B3D-WP-05a-82	P3A.md	"pub struct RollForward { pub cell: AgeProductCell, pub period: Period, pub opening: ExactQty,
+    pub growth: ExactQty, pub mortality: ExactQty, pub harvest: ExactQty,   // §24 DepletionEpoch"	"pub struct HarvestBooking { pub cell: AgeProductCell, pub at: ForestTime, pub quantity: ExactQty, // realized cut
+    pub source: Digest32, pub supersedes: Option<Digest32> } // source: harvest event; DepletionEpoch maps in at M3
+pub struct RollForward { pub cell: AgeProductCell, pub period: Period, pub opening: ExactQty,
+    pub growth: ExactQty, pub mortality: ExactQty, pub harvest: ExactQty,   // Σ live HarvestBooking in the period"
+B3D-WP-05a-91	P3A.md	    fn eval(&self, r: RealizationIdx, witnesses: &[StepWitness], envelope: &ProductEnvelopeRef) -> V;	"    fn eval(&self, r: RealizationIdx, witnesses: &[StepWitness], envelope: &ProductEnvelopeRef) -> V;
+    fn sub(&self, b: &V, a: &V) -> Result<V, Refusal>; fn add(&self, x: &V, y: &V) -> Result<V, Refusal>;
+    fn signum(&self, v: &V) -> i8; fn digest(&self, v: &V) -> Digest32; // checked V ops: sign_mass, rule (4), by_r"
+B3D-WP-05b-01	P3A.md	pub struct PairedBound { pub mean_reduction: f64, pub lower_95_holm: f64 }	"pub struct PairedBound { pub mean_reduction: f64, pub lower_95_holm: f64 }
+pub enum Score { Crps, Mae } // one SkillTest per (candidate, axis, score)"
+B3D-WP-05b-02	P3A.md	    pub si_ft: Known<Qty>, pub fortypcd: u16, pub stdorgcd: u8, pub trtcd: [u8; 3], // COND CONDPROP_UNADJ, TRTCD1-3	"    pub si_ft: Known<Qty>, pub stdage_y: Known<u16>, pub siteclcd: Known<u8>, pub fortypcd: u16, pub stdorgcd: u8,
+    pub trtcd: [u8; 3], // COND CONDPROP_UNADJ, STDAGE and SITECLCD (previous visit), TRTCD1-3"
+B3D-WP-05b-09	P3A.md	`--units <id>... --chain cruise,scale,mill` → joint bias estimates,	"`--units <id>... --chain cruise,scale` → joint bias estimates
+  (the mill hop reconciles in §24.3 at M3),"
+B3D-WP-05b-12	P3A.md	pub enum ExecutableBaseline { LawfulHold(RegimeId), MinimumComplianceAction(RegimeId) } // A13, FS-14B	"pub enum ExecutableBaseline { LawfulHold(RegimeId), MinimumComplianceAction(RegimeId) } // A13, FS-14B; BD-181 builds
+// this enum and AnalyticalComparator at M1 (regime::slate); BD-350 imports both"
+B3D-WP-05b-15	P4.md	"  `forest inventory voi`, `schedule propose`, `decision voi`, `mill kiln run`, `risk eventset build`,
+  `risk generator fit` and `carbon render` take `--wait <s>` (default 30 non-TTY) and `--async`. Past wait they
+  exit 0 with `job.accepted`, `JobView` and `job status` next action."	"  `forest inventory voi`, `forest regime search`, `schedule propose`, `decision voi`, `mill kiln run`,
+  `risk eventset build`, `risk generator fit` and `carbon render` take `--wait <s>` (default 30 non-TTY) and
+  `--async`. Past wait they exit 0 with `job.accepted`, `JobView` and `job status` next action."
+B3D-WP-05a-41	P3A.md	### 14.6 Refusals (FFOREST-REF-700…716)	### 14.6 Refusals (FFOREST-REF-700…718)
+B3D-WP-05a-41	P3A.md	  `Fs2BiologyPosture::SensitivityOnly` explicitly; never substitute another region's model.	"  `Fs2BiologyPosture::SensitivityOnly` explicitly; never substitute another region's model.
+- **FFOREST-REF-717** HoldoutLineageInTraining (exit 3). A fit, M-FIA training cut or FIA-pair likelihood
+  receives a training `FiaPairCorpus` whose `lineage` set meets its `FiaHoldoutManifest`'s, or a candidate
+  registers with such a training lineage → recompile the training cut in `fforest-ingest` with those
+  lineages excluded (requires_input: growth maintainer).
+- **FFOREST-REF-718** BeliefScaleUnsupported (exit 3). A `BeliefSpec` whose (scope, w_world, r_stand) is not
+  World (64, 1), SingleStand (64, 1 or 8) or BoundaryConvergence (128, 1 or 64, 8) → use W = 64 and R_s = 1
+  at world scale, and R_s = 8 or W = 128 only for a single-stand study or a boundary-convergence check."
+B3D-WP-05a-41	P3A.md	and 700…716.	and 700…718.
+B3D-WP-05a-41	P3A.md	FFOREST-REF-716 | UnqualifiedRegionOrSpecies (exit 3) | 14.6	"FFOREST-REF-716 | UnqualifiedRegionOrSpecies (exit 3) | 14.6
+FFOREST-REF-717 | HoldoutLineageInTraining (exit 3) | 14.6
+FFOREST-REF-718 | BeliefScaleUnsupported (exit 3) | 14.6"

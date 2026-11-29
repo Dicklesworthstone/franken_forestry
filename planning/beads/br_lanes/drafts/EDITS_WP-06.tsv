@@ -1,0 +1,123 @@
+req_id	part	old	new
+B3D-WP-06a-02	P3B.md	"`CustodyEvent`, `DispatchReservation`, `ReconciliationRecord`, `RecognitionEvent` (FMT-LOT-1).
+```rust"	"`CustodyEvent`, `DispatchReservation`, `ReconciliationRecord`, `RecognitionEvent`, `InvoiceEvent`,
+`TaxDisposalEvent`, `SettlementEvent` (FMT-LOT-1; contracts encodes the four events, woodflow the rest).
+```rust"
+B3D-WP-06a-03	P3A.md	// fforest-market::regime (M0). Consumes	// fforest-market::regime (M0–M1). Consumes
+B3D-WP-06a-06	P3B.md	GATE-WOOD-01 | M1 woodflow known answers	GATE-WOOD-01 | KnownAnswer: M1 woodflow known answers
+B3D-WP-06a-06	P3B.md	GATE-VAL-01 | M1 value known answers	GATE-VAL-01 | KnownAnswer: M1 value known answers
+B3D-WP-06a-06	P3B.md	GATE-MKT-03 | M1 observable forecast	GATE-MKT-03 | KnownAnswer: M1 observable forecast
+B3D-WP-06a-08	P3B.md	"pub struct DemandDriverCard { segment: Segment, denominator: Denominator, path: ScenarioPathRef,
+    substitution: Vec<SubstitutionCurve> }
+"	"pub struct DemandDriverCard { segment: Segment, denominator: Denominator, path: ScenarioPathRef,
+    substitution: Vec<SubstitutionCurve> }
+pub enum ChannelKind { Direct, Wholesale, Dealer, BigBox, Component, Broker } // §19.5
+pub struct ChannelCard { kind: ChannelKind, segment: Segment, lead_time: DurationDist,
+    inventory_days: Option<u16>, credit_days: u16, rebate: Option<ClaimRef> } // bullwhip: a world condition
+"
+B3D-WP-06a-09	P3B.md	"`fforest-woodflow` M2; `contracts` stays in `fforest-market`, §31.4; K2 order `market < woodflow`: woodflow
+imports market, never the reverse; spine §S9; admission §17.7)."	"`fforest-woodflow` M2; `contracts` stays in `fforest-market`, §31.4; K2 order `market < contracts < woodflow`:
+each imports only earlier modules, never the reverse; spine §S9; admission §17.7)."
+B3D-WP-06a-09	P3B.md	"// fforest-market::contracts: stays in fforest-market at M2 (§31.4); K2 order market < woodflow, so contracts
+// never imports woodflow and names lots by S0 LotId. FMT-OFFER-1 lives here. Amounts: ExactQty/Money; Id/Ref: §12.4."	"// fforest-market::contracts: stays in fforest-market at M2 (§31.4); K2 order market < contracts < woodflow, so
+// contracts never imports woodflow and names lots by S0 LotId. FMT-OFFER-1 lives here, except FixedOutletPrice
+// (market, below). Amounts: ExactQty/Money; Id/Ref: §12.4."
+B3D-WP-06a-09	P3B.md	"pub enum Bearer { Owner, Buyer, Contractor, Shared(FormulaRef) }
+pub struct QtyBand { lo: ExactQty, hi: ExactQty, per: MeasurandId }  // lo ≤ hi; §26 PlanLine, P4 headroom
+"	"pub enum Bearer { Owner, Buyer, Contractor, Shared(FormulaRef) }
+"
+B3D-WP-06a-09	P3B.md	"    reopener: Option<TriggerRef>, surcharges: Vec<Surcharge>, deductions: Vec<QualityDeduction> }
+pub struct FixedOutletPrice { outlet: MarketNodeId, product: ProductSpec, price: Money, per: MeasurandId,
+    money: MoneyBasis, feed_band: QtyBand, shocks: Vec<MarketEventRef>, source: ClaimRef }
+"	"    reopener: Option<TriggerRef>, surcharges: Vec<Surcharge>, deductions: Vec<QualityDeduction> }
+"
+B3D-WP-06a-09	P3B.md	"// read these, so neither fforest-market::regime nor fforest-mill imports fforest-woodflow.
+"	"// read these, so neither fforest-market::regime nor fforest-mill imports fforest-woodflow.
+pub struct QtyBand { lo: ExactQty, hi: ExactQty, per: MeasurandId }  // lo ≤ hi; §26 PlanLine, P4 headroom
+pub struct FixedOutletPrice { outlet: MarketNodeId, product: ProductSpec, price: Money, per: MeasurandId,
+    money: MoneyBasis, feed_band: QtyBand, shocks: Vec<MarketEventRef>, source: ClaimRef } // FMT-OFFER-1
+"
+B3D-WP-06a-09	P5A.md	(`market < woodflow`: `woodflow` imports `fforest-market::{market,contracts}`, never the reverse,	(`market < contracts < woodflow`: `woodflow` imports `fforest-market::{market,contracts}` and `contracts` imports `market`, never the reverse,
+B3D-WP-06a-10	P3B.md	"    pub radius: Option<Qty>, pub disposition: RouteDisposition }   // woodflow check routes[]
+"	"    pub radius: Option<Qty>, pub disposition: RouteDisposition }   // woodflow check routes[]
+pub struct PlanCut { unit: UnitId, landing: NodeRef, product: ProductSpec, period: Interval<ForestTime>,
+    qty: ExactQty, per: MeasurandId } // woodflow check --plan: P-8 list in CAS, sorted by (unit, product, period)
+"
+B3D-WP-06a-13	P3B.md	"  (`capacity_basis: practical` M0–M1, `economic` M2). On the promoted, perturbed `mill_universe_2county` digest pulp
+"	"  (`capacity_basis: practical` M0–M1, `economic` M2), or over receipts labelled `share_basis: receipts` (a
+  throughput share, not a capacity claim) unless every reachable node has a verified envelope. On the promoted,
+  perturbed `mill_universe_2county` digest pulp
+"
+B3D-WP-06a-23	P3B.md	"pub struct CapacityLedgerId(pub Digest32);   pub struct RoadCandidateId(pub Digest32); // M2; M4 wraps in §20
+"	"pub struct CapacityLedgerId(pub Digest32);   pub struct RoadCandidateId(pub Digest32); // M2; M4 wraps in §20
+// Bucking I/O (§17.4): --stems/--from-stdin are P-8 arrays of StemInput; --matrix names a PriceMatrix digest.
+pub struct CutStation { height_mm: u32, sed_mm: u16, swept_mm: u16, defect_boundary: bool } // Floor to mm
+pub struct StemInput { id: Digest32, species: SpeciesId, draw: u32, weight: Ratio /* tpa × stand acres */,
+    stations: Vec<CutStation> }                       // id: LotLineage.stem
+pub struct MatrixCell { product: ProductSpec, len_mm: u32, min_sed_mm: u16, price: Money, haul: Money,
+    penalty: Money }                                  // netback = price − haul − penalty per PriceMatrix.per
+pub struct PriceMatrix { outlet: MarketNodeId, per: MeasurandId, stump_mm: u32, trim_mm: u32, kerf_mm: u32,
+    step_mm: u32, cells: Vec<MatrixCell> }
+pub struct BuckQuota { outlet: MarketNodeId, product: ProductSpec, cap: ExactQty, per: MeasurandId }
+pub struct PatternArc { from: u32, to: u32, dest: Option<(MarketNodeId, u32)> /* matrix cell; None = waste */,
+    qty: ExactQty, value: Money }                     // qty includes StemInput.weight
+pub struct BuckPattern { stem: Digest32, arcs: Vec<PatternArc>, value: Money } // digest: LotLineage.pattern
+pub struct BuckResult { patterns: Vec<BuckPattern>, lower: Money, upper: Money, gap: Ratio,
+    duals: Vec<(u32 /* BuckQuota index */, Money)>, regret: Vec<(LotId, Money)> }
+"
+B3D-WP-06a-24	P3B.md	pub enum RouteDisposition { Bookable,	"pub struct NetbackInputs { node: MarketNodeId, product: ProductSpec, season: SeasonMask, per: MeasurandId,
+    mill: Money, stumpage: Money, logging: Money, handling: Money, margin: Money, freight: FreightCard }
+    // radius = (mill − stumpage − logging − handling − margin − per-t legs) ÷ per-t·mi legs (§17.6)
+pub enum RouteDisposition { Bookable,"
+B3D-WP-06a-27	P3B.md	"    solvency: Solvency, commitments: Vec<ReservationId> }
+"	"    solvency: Solvency, commitments: Vec<ReservationId> }
+pub enum ContractorCondition { Exit { contractor: ContractorId, from: ForestTime }, EquipmentLead(DurationDist),
+    LabourShortage { factor: Ratio, from: ForestTime }, SeasonalDowntime(SeasonMask),
+    PaymentTermStress { net_days_add: u16 } } // §17.5 world conditions; §27.4 MisspecKind::Contractor
+"
+B3D-WP-06a-27	P4.md	    MortalityHazard { scale: Ratio, from: ForestTime }, HaulCost { factor: Ratio, from: ForestTime } } // §10.9	"    MortalityHazard { scale: Ratio, from: ForestTime }, HaulCost { factor: Ratio, from: ForestTime }, // §10.9
+    Contractor(ContractorCondition /* §17.9 */) }"
+B3D-WP-06a-39	P2.md	"| G-FCST-5 | One study mixes anytime-valid and fixed-n inference | 230 MixedTestRegime |
+"	"| G-FCST-5 | One study mixes anytime-valid and fixed-n inference | 230 MixedTestRegime |
+| G-FCST-6 | An e-factor's null expectation `E_{p₀}[f]` exceeds 1 (e.g. skipped small moves) | 248 InvalidEFactor |
+"
+B3D-WP-06a-39	P2.md	"G-FCST-5 | Anytime-valid and fixed-n mixed in one study | §10.8
+"	"G-FCST-5 | Anytime-valid and fixed-n mixed in one study | §10.8
+G-FCST-6 | E-factor null expectation above 1 refused (248) | §10.8
+"
+B3D-WP-06a-39	P2.md	"FFOREST-REF-247 | HumanActUnverified: signature, Human signer key, world or validity window fails verification (exit 7) | §12.4
+"	"FFOREST-REF-247 | HumanActUnverified: signature, Human signer key, world or validity window fails verification (exit 7) | §12.4
+FFOREST-REF-248 | InvalidEFactor: e-factor whose null expectation exceeds 1 (exit 3) | §10.8
+"
+B3D-WP-06a-39	P2.md	(live: 101–111, 113–122, 210–247,	(live: 101–111, 113–122, 210–248,
+B3D-WP-06a-39	P2.md	"  materially contradicting on `0.4` gives `E[factor] = 0.6×1 + 0.4×1.9 = 1.36 > 1` (`r6_P3B_checks.py`). A valid
+  observable e-factor still cannot prune a causal structural mechanism when observed outcomes are confounded
+"	"  materially contradicting on `0.4` gives `E[factor] = 0.6×1 + 0.4×1.9 = 1.36 > 1` (`r6_P3B_checks.py`), which
+  G-FCST-6 refuses (248 InvalidEFactor). A valid observable e-factor still cannot prune a causal structural
+  mechanism when observed outcomes are confounded
+"
+B3D-WP-06a-44	P5A.md	NB-1 scoped to MinCostWelfare (zero traded flow when every bid < every ask; bypass carries untraded supply) | `fforest-market::woodflow` (dispatch); `::market` MinCostWelfare (M2) | M2 |	scoped to MinCostWelfare (zero traded flow when every bid < every ask; bypass carries untraded supply) | `fforest-woodflow` (dispatch, post-GATE-WOOD-05); `fforest-market::market::clearing` (MinCostWelfare) | M2 |
+B3D-WP-06a-45	P3B.md	"  K3 `fforest-schedule::quota_adapter` (§16.4; §31.5 K3 → K2, never K2 → K3) projects each committed negotiated or
+  long-term `Quota` into one `SharedRow::ContractQuota` + `QuotaBinding` (`RowId`), preserving outlet, `ProductSpec`,
+"	"  K3 `fforest-schedule::quota_adapter` (§16.4; §31.5 K3 → K2, never K2 → K3) projects each committed `Quota` of
+  every form (negotiated and long-term once BD-211 admits them) into one `SharedRow::ContractQuota` +
+  `QuotaBinding` (`RowId`), preserving outlet, `ProductSpec`,
+"
+B3D-WP-06b-01	P6_lead.md	"imported. `xtask gate closure --milestone <M>` lists each registered run of M as closed or open by the rule above.
+"	"imported. `xtask gate closure --milestone <M>` lists each registered run of M as closed or open by the rule above.
+
+**Unarmed kills and decision entries.** A kill that no registered run arms at a §37 checked-at milestone
+(KILL-WOOD-1, KILL-WOOD-2, KILL-FCST-2, KILL-CAL-1, KILL-SUB-CLOSURES and the M1 KILL-GROW-COST check) gets no
+gates.toml row. Its bead writes one P-8 `KillAssessment` under `derive_key(""FMT-GATEREC-1/kill-assessment"")`,
+exported append-only as `docs/delivery/kills/<KILL>/<digest>.json`: `support` is the FMT-CAS-1 root of a P-8
+evidence object holding the run's measurement document and input digests, and `disposition` is the root of the
+decision entry. A decision entry is one P-8 JSON file, written once, at
+`docs/delivery/decisions/<YYYY-MM-DD>-<slug>.json` (id, date, bead, subject, inputs as sorted digests, outcome,
+author `Principal`, supersedes). An OPEN item's choice or a bet's outcome is `docs/adr/<ID>.md` instead, citing
+every digest; a gate run that needs it lists it in `inputs`. A bead whose deliverable is the entry closes `output=`
+on a copy of its bytes in `docs/delivery/artifacts/` (§0.4). The milestone closer binds the assessment as it binds
+an armed kill's disposition.
+"
+B3D-WP-06b-12	P3B.md	    treatment_use_cat: Option<String>, certification: Vec<RuleEditionId>, scale_rule: MeasurandId }	"    treatment_use_cat: Option<String>, retention: Option<ExactQty> /* minimum, assay zone per edition */,
+    penetration: Option<String>, acceptance: Option<String>, supersedes: Option<RuleEditionId> /* stales: 214 */,
+    certification: Vec<RuleEditionId>, scale_rule: MeasurandId }"

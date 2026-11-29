@@ -1,0 +1,23 @@
+## frankensim working-tree Cargo.lock mtime
+2026-11-25T17:21:13-0500
+## packages in working-tree lock depending on 'asupersync 0.6.2'
+name = "fsqlite-core" version = "0.5.1"
+name = "fsqlite-mvcc" version = "0.5.1"
+name = "fsqlite-pager" version = "0.5.1"
+name = "fsqlite-types" version = "0.5.1"
+name = "fsqlite-vdbe" version = "0.5.1"
+name = "fsqlite-vfs" version = "0.5.1"
+name = "fsqlite-wal" version = "0.5.1"
+name = "fsqlite" version = "0.5.1"
+## fsqlite entries: source lines (none = path)
+name = "fsqlite"
+version = "0.5.1"
+dependencies = [
+## frankensqlite 2fd94f0f7 commit time
+2026-11-27 03:33:28 -0500
+## crates.io: frankensim / fs-qty / fs-matdb / fs-material
+frankensim: None None [{'detail': 'crate `frankensim` does not exist'}]
+fs-qty: None None [{'detail': 'crate `fs-qty` does not exist'}]
+fs-matdb: None None [{'detail': 'crate `fs-matdb` does not exist'}]
+fs-material: None None [{'detail': 'crate `fs-material` does not exist'}]
+fs-core: 0.4.0 https://github.com/ternbusty/monaka-fs None

@@ -1,0 +1,397 @@
+# aud01_c002_postures.txt 2026-11-28T02:37:56Z
+## robotics a69b9f1a
+a69b9f1a72f7bb93b9a23e2bb06e806cb9863d2f 2026-11-27 19:19:39 -0500
+## frob-fsim/Cargo.toml at a69b9f1a
+[package]
+name = "frob-fsim"
+version = { workspace = true }
+edition = { workspace = true }
+license-file = { workspace = true }
+repository = { workspace = true }
+authors = { workspace = true }
+publish = false
+description = "Airlock crate isolating FrankenSim path dependencies behind ten feature groups (ADR-SUITE-01, INT-FSIM-01, N33a-11)."
+
+[package.metadata.frob]
+layer = 0
+rank = 2
+
+[dependencies]
+frob-core = { path = "../frob-core" }
+
+# Bedrock-direct FrankenSim crates (unaffected by airlock groups and modes; N33a-12, BD-007).
+fs-blake3 = { path = "../../../frankensim/crates/fs-blake3", default-features = false }
+fs-ga = { path = "../../../frankensim/crates/fs-ga", default-features = false }
+
+# Optional volatile/oracle FrankenSim path dependencies behind the ten feature groups.
+# Group: referee
+fs-contact = { path = "../../../frankensim/crates/fs-contact", default-features = false, optional = true }
+fs-mbd = { path = "../../../frankensim/crates/fs-mbd", default-features = false, optional = true }
+fs-mbd-material = { path = "../../../frankensim/crates/fs-mbd-material", default-features = false, optional = true }
+fs-motion = { path = "../../../frankensim/crates/fs-motion", default-features = false, optional = true }
+fs-ports = { path = "../../../frankensim/crates/fs-ports", default-features = false, optional = true }
+fs-system = { path = "../../../frankensim/crates/fs-system", default-features = false, optional = true }
+fs-time = { path = "../../../frankensim/crates/fs-time", default-features = false, optional = true }
+fs-tribo = { path = "../../../frankensim/crates/fs-tribo", default-features = false, optional = true }
+
+# Group: geometry
+fs-geom = { path = "../../../frankensim/crates/fs-geom", default-features = false, optional = true }
+fs-io = { path = "../../../frankensim/crates/fs-io", default-features = false, optional = true }
+fs-query = { path = "../../../frankensim/crates/fs-query", default-features = false, optional = true }
+fs-rep-frep = { path = "../../../frankensim/crates/fs-rep-frep", default-features = false, optional = true }
+fs-rep-mesh = { path = "../../../frankensim/crates/fs-rep-mesh", default-features = false, optional = true }
+fs-rep-sdf = { path = "../../../frankensim/crates/fs-rep-sdf", default-features = false, optional = true }
+fs-scene = { path = "../../../frankensim/crates/fs-scene", default-features = false, optional = true }
+fs-topo = { path = "../../../frankensim/crates/fs-topo", default-features = false, optional = true }
+
+# Group: ledger
+fs-ledger = { path = "../../../frankensim/crates/fs-ledger", default-features = false, optional = true }
+fs-package = { path = "../../../frankensim/crates/fs-package", default-features = false, optional = true }
+fs-recompute = { path = "../../../frankensim/crates/fs-recompute", default-features = false, optional = true }
+fs-session = { path = "../../../frankensim/crates/fs-session", default-features = false, optional = true }
+
+# Group: optimize (and M1 sub-feature optimize-race: fs-race, fs-eproc)
+fs-archive = { path = "../../../frankensim/crates/fs-archive", default-features = false, optional = true }
+fs-ascent = { path = "../../../frankensim/crates/fs-ascent", default-features = false, optional = true }
+fs-bo = { path = "../../../frankensim/crates/fs-bo", default-features = false, optional = true }
+fs-dfo = { path = "../../../frankensim/crates/fs-dfo", default-features = false, optional = true }
+fs-eproc = { path = "../../../frankensim/crates/fs-eproc", default-features = false, optional = true }
+fs-opt = { path = "../../../frankensim/crates/fs-opt", default-features = false, optional = true }
+fs-race = { path = "../../../frankensim/crates/fs-race", default-features = false, optional = true }
+fs-sos = { path = "../../../frankensim/crates/fs-sos", default-features = false, optional = true }
+fs-symmetry = { path = "../../../frankensim/crates/fs-symmetry", default-features = false, optional = true }
+fs-tropical = { path = "../../../frankensim/crates/fs-tropical", default-features = false, optional = true }
+
+# Group: stats
+fs-assimilate = { path = "../../../frankensim/crates/fs-assimilate", default-features = false, optional = true }
+fs-regime = { path = "../../../frankensim/crates/fs-regime", default-features = false, optional = true }
+fs-robust = { path = "../../../frankensim/crates/fs-robust", default-features = false, optional = true }
+fs-surrogate = { path = "../../../frankensim/crates/fs-surrogate", default-features = false, optional = true }
+fs-uq = { path = "../../../frankensim/crates/fs-uq", default-features = false, optional = true }
+fs-voi = { path = "../../../frankensim/crates/fs-voi", default-features = false, optional = true }
+
+# Group: spectral
+fs-spectral = { path = "../../../frankensim/crates/fs-spectral", default-features = false, optional = true }
+
+# Group: actuation
+fs-control = { path = "../../../frankensim/crates/fs-control", default-features = false, optional = true }
+fs-em = { path = "../../../frankensim/crates/fs-em", default-features = false, optional = true }
+fs-matdb = { path = "../../../frankensim/crates/fs-matdb", default-features = false, optional = true }
+fs-phs = { path = "../../../frankensim/crates/fs-phs", default-features = false, optional = true }
+fs-thermal = { path = "../../../frankensim/crates/fs-thermal", default-features = false, optional = true }
+
+# Group: structure
+fs-adjoint = { path = "../../../frankensim/crates/fs-adjoint", default-features = false, optional = true }
+fs-asbuilt = { path = "../../../frankensim/crates/fs-asbuilt", default-features = false, optional = true }
+fs-fab = { path = "../../../frankensim/crates/fs-fab", default-features = false, optional = true }
+fs-geocon = { path = "../../../frankensim/crates/fs-geocon", default-features = false, optional = true }
+fs-solid = { path = "../../../frankensim/crates/fs-solid", default-features = false, optional = true }
+fs-toleralloc = { path = "../../../frankensim/crates/fs-toleralloc", default-features = false, optional = true }
+fs-topols = { path = "../../../frankensim/crates/fs-topols", default-features = false, optional = true }
+fs-topopt = { path = "../../../frankensim/crates/fs-topopt", default-features = false, optional = true }
+
+# Group: multiphysics
+fs-couple = { path = "../../../frankensim/crates/fs-couple", default-features = false, optional = true }
+fs-lbm = { path = "../../../frankensim/crates/fs-lbm", default-features = false, optional = true }
+
+# Group: harness (dev-only test/oracle support; includes fs-ir per N33a-11 Review Note 2)
+fs-detaudit = { path = "../../../frankensim/crates/fs-detaudit", default-features = false, optional = true }
+fs-ir = { path = "../../../frankensim/crates/fs-ir", default-features = false, optional = true }
+fs-la = { path = "../../../frankensim/crates/fs-la", default-features = false, optional = true }
+fs-propcheck = { path = "../../../frankensim/crates/fs-propcheck", default-features = false, optional = true }
+fs-render = { path = "../../../frankensim/crates/fs-render", default-features = false, optional = true }
+fs-roofline = { path = "../../../frankensim/crates/fs-roofline", default-features = false, optional = true }
+
+[features]
+default = ["referee", "geometry", "ledger", "mode-inproc"]
+
+# Build-mode pair (not airlock groups; N33c-11 supplies remote client + mutually-exclusive check).
+mode-inproc = []
+mode-remote = []
+
+# Non-group admission-probe feature (frob-conformance only; off by default).
+conformance = ["mode-inproc"]
+
+# Ten airlock feature groups plus the M1 `optimize-race` sub-feature (Review Note 1).
+referee = [
+    "dep:fs-mbd",
+    "dep:fs-mbd-material",
+    "dep:fs-contact",
+    "dep:fs-tribo",
+    "dep:fs-time",
+    "dep:fs-motion",
+    "dep:fs-ports",
+    "dep:fs-system",
+    "mode-inproc",
+]
+geometry = [
+    "dep:fs-query",
+    "dep:fs-geom",
+    "dep:fs-rep-sdf",
+    "dep:fs-rep-mesh",
+    "dep:fs-rep-frep",
+    "dep:fs-scene",
+    "dep:fs-topo",
+    "dep:fs-io",
+    "mode-inproc",
+]
+ledger = [
+    "dep:fs-ledger",
+    "dep:fs-session",
+    "dep:fs-package",
+    "dep:fs-recompute",
+    "mode-inproc",
+]
+optimize = [
+    "dep:fs-dfo",
+    "dep:fs-bo",
+    "dep:fs-ascent",
+    "dep:fs-archive",
+    "dep:fs-opt",
+    "dep:fs-sos",
+    "dep:fs-race",
+    "dep:fs-eproc",
+    "dep:fs-tropical",
+    "dep:fs-symmetry",
+    "optimize-race",
+    "mode-inproc",
+]
+optimize-race = [
+    "dep:fs-race",
+    "dep:fs-eproc",
+    "mode-inproc",
+]
+stats = [
+    "dep:fs-uq",
+    "dep:fs-voi",
+    "dep:fs-surrogate",
+    "dep:fs-assimilate",
+    "dep:fs-robust",
+    "dep:fs-regime",
+    "mode-inproc",
+]
+spectral = [
+    "dep:fs-spectral",
+    "mode-inproc",
+]
+actuation = [
+    "dep:fs-em",
+    "dep:fs-thermal",
+    "dep:fs-control",
+    "dep:fs-phs",
+    "dep:fs-matdb",
+    "mode-inproc",
+]
+structure = [
+    "dep:fs-solid",
+    "dep:fs-topopt",
+    "dep:fs-topols",
+    "dep:fs-toleralloc",
+    "dep:fs-asbuilt",
+    "dep:fs-geocon",
+    "dep:fs-fab",
+    "dep:fs-adjoint",
+    "mode-inproc",
+]
+multiphysics = [
+    "dep:fs-lbm",
+    "dep:fs-couple",
+    "mode-inproc",
+]
+harness = [
+    "dep:fs-roofline",
+    "dep:fs-detaudit",
+    "dep:fs-propcheck",
+    "dep:fs-render",
+    "dep:fs-la",
+    "dep:fs-ir",
+    "mode-inproc",
+]
+
+[[test]]
+name = "admission_int_fsim_01"
+path = "tests/admission_int_fsim_01.rs"
+required-features = ["referee", "geometry"]
+
+[[test]]
+name = "ledger_forced_kill"
+path = "tests/ledger_forced_kill.rs"
+required-features = ["ledger"]
+
+[[test]]
+name = "ledger_kill_probe"
+path = "tests/ledger_kill_probe/main.rs"
+harness = false
+required-features = ["ledger"]
+
+[lints]
+workspace = true
+## franken-stack.lock:1-40 at a69b9f1a
+# franken-stack.lock — Pinned FrankenSuite Foundation Ledger (BD-001, N33a-02, N33a-03)
+# Schema: frob.stack-lock/1 (strict frob_core::registry::toml subset).
+# Top-level `toolchain` names the provisional workspace toolchain T until
+# INT-TOOLCHAIN-01 (BD-031) records T.
+# All eighteen foundation rows are listed with their uses, confinement lists,
+# admission gates, fallbacks, first-needed milestones, critical-path flags,
+# honest notes, and sibling heads read read-only from `../<sibling>`.
+
+toolchain = "nightly-2026-08-31"
+
+[[foundation]]
+id = "FD-FSIM"
+name = "frankensim"
+posture = "consume-path"
+path = "../frankensim"
+git_rev = "08e9195c6faea3363377b7fdfb6d6b07f5b552f3"
+toolchain = "nightly-2026-07-06"
+features = ["referee", "geometry", "ledger"]
+build_env = { FRANKENSIM_DEPGRAPH_SALT = "franken-robotics-dev-v1" }
+confined_to = ["frob-fsim", "bedrock-direct"]
+admission_gate = "INT-FSIM-01..18"
+receipt = "d3b0885b1d5bfbe09039a84ae190c40fce4ad3b0b81b5c28bf946201987462d4"
+fallback = "KILL-FSIM: (a) pinned worker process exchanging whole jobs; (b) lift the minimal referee set."
+first_needed = "M0"
+critical_path = true
+
+[[foundation]]
+id = "FD-ASUP"
+name = "asupersync"
+posture = "consume"
+path = "../asupersync"
+git_rev = "d07d88811f40b19bcba407f32753bb20d2386431"
+version = "=0.7.0"
+toolchain = "nightly-2026-08-31"
+confined_to = ["any"]
+admission_gate = "INT-ASUP-01..02"
+receipt = "d3b0885b1d5bfbe09039a84ae190c40fce4ad3b0b81b5c28bf946201987462d4"
+fallback = "A surface that still brings a second package moves to its own workspace (for the MCP server: KILL-MCP fallback 1)."
+first_needed = "M0"
+critical_path = true
+## robotics a69b9f1a rust-toolchain.toml
+[toolchain]
+channel = "nightly-2026-08-31"
+components = ["rustfmt", "clippy"]
+## robotics: DEPENDENCY_ADMISSION.md location
+DEPENDENCY_ADMISSION.md
+## frob-fsim deps that pull fs-qty? (fs-blake3, fs-ga manifests at frankensim f2cc89fb85)
+fs-blake3: 0
+fs-ga: 0
+fs-mbd: 1
+fs-ports: 1
+fs-system: 1
+## mining lifts.toml [[lift]] count at 1ea859e7 and 408f1e12
+1ea859e7: fatal: ambiguous argument '1ea859e7egistries/lifts.toml': unknown revision or path not in the working tree.
+Use '--' to separate paths from revisions, like this:
+'git <command> [<revision>...] -- [<file>...]'
+0
+408f1e12: fatal: ambiguous argument '408f1e12egistries/lifts.toml': unknown revision or path not in the working tree.
+Use '--' to separate paths from revisions, like this:
+'git <command> [<revision>...] -- [<file>...]'
+0
+## mining stack lock frankensim row at 408f1e12
+21-[[foundation]]
+22-id = "FD-FSIM-00"
+23:name = "frankensim"
+24-posture = "lift"
+25-pin = "git:20463525d9775a18c1b237d2676f364f367175ab"
+26-git_rev = "20463525d9775a18c1b237d2676f364f367175ab"
+27-confined_to = ["fmine-core", "fmine-evidence", "fmine-numerics", "fmine-geom"]
+28-admission_gate = "GATE-FSIM-DRIFT"
+29-fallback = "KILL-3: Permanent lift-only with registries/lifts.toml provenance and golden-hash tests."
+30-
+31-[[foundation]]
+## mining .rs files with frankensim provenance header at 408f1e12
+      14
+## mining lifts.toml [[lift]] count (rerun with braces)
+1ea859e7: 14
+408f1e12: 14
+## robotics DEPENDENCY_ADMISSION.md: FrankenSim / posture lines
+3:A foundation (a sibling library or external crate consumed by FrankenRobotics) is not used above the airlock crate until its admission gate has a record in this file.
+17:| `INT-FSIM-01` | `FD-FSIM` | not run | — | — | — |
+18:| `INT-FSIM-02` | `FD-FSIM` | not run | — | — | — |
+19:| `INT-FSIM-03` | `FD-FSIM` | not run | — | — | — |
+20:| `INT-FSIM-04` | `FD-FSIM` | not run | — | — | — |
+21:| `INT-FSIM-05` | `FD-FSIM` | not run | — | — | — |
+22:| `INT-FSIM-06` | `FD-FSIM` | not run | — | — | — |
+23:| `INT-FSIM-07` | `FD-FSIM` | not run | — | — | — |
+24:| `INT-FSIM-08` | `FD-FSIM` | not run | — | — | — |
+25:| `INT-FSIM-09` | `FD-FSIM` | not run | — | — | — |
+26:| `INT-FSIM-10` | `FD-FSIM` | not run | — | — | — |
+27:| `INT-FSIM-11` | `FD-FSIM` | not run | — | — | — |
+28:| `INT-FSIM-13` | `FD-FSIM` | not run | — | — | — |
+29:| `INT-FSIM-14` | `FD-FSIM` | not run | — | — | — |
+30:| `INT-FSIM-15` | `FD-FSIM` | not run | — | — | — |
+31:| `INT-FSIM-16` | `FD-FSIM` | not run | — | — | — |
+32:| `INT-FSIM-17` | `FD-FSIM` | not run | — | — | — |
+33:| `INT-FSIM-18` | `FD-FSIM` | not run | — | — | — |
+## robotics: does any robotics crate other than frob-fsim depend on fs-* by path?
+crates/frob-core/Cargo.toml
+crates/frob-fsim/Cargo.toml
+crates/frob-lie/Cargo.toml
+crates/xtask/Cargo.toml
+## DEPENDENCY_ADMISSION.md head (1-16) at a69b9f1a
+# Dependency Admission Ledger (`DEPENDENCY_ADMISSION.md`)
+
+A foundation (a sibling library or external crate consumed by FrankenRobotics) is not used above the airlock crate until its admission gate has a record in this file.
+
+## Admission Rules
+
+1. **Validity rule.** An admission record is valid only if it cites a commit of this repository whose tracked `Cargo.lock` contains the foundation, together with the exact command, its output (and content-addressed output hash), and the stack resolution receipt hash.
+2. **One record per admission gate run, passing or failing.** Every gate attempt is recorded honestly; a failing or blocked observation is a record, and no gate `PASS` is recorded while any sibling checkout or the repository working tree is dirty (such observations are recorded as `development build`).
+3. **Fields shown by each record.** Gate identifier, foundation identifier, the commit of this repository whose tracked `Cargo.lock` contains the foundation (or core skeleton for bootstrap), the command, its exit code and output excerpt/hash, the resolution receipt hash, measured values against `TARGET` thresholds, and date.
+4. **Never inherited.** An admission is never inherited: a crate or feature group first used at a later milestone gets its own record then, at the pin of that day.
+
+## Admission Status Table
+
+| Gate | Foundation | Status | Measured vs Threshold | Receipt | Date |
+|---|---|---|---|---|---|
+| `INT-TOOLCHAIN-01` | `WORKSPACE` | not run | — | — | — |
+## non-frob-fsim crates with frankensim path deps
+-- crates/frob-core/Cargo.toml
+16:fs-blake3 = { path = "../../../frankensim/crates/fs-blake3", default-features = false }
+17:fs-qty = { path = "../../../frankensim/crates/fs-qty", default-features = false }
+-- crates/frob-lie/Cargo.toml
+17:fs-ad = { path = "../../../frankensim/crates/fs-ad", default-features = false }
+18:fs-ga = { path = "../../../frankensim/crates/fs-ga", default-features = false }
+19:fs-math = { path = "../../../frankensim/crates/fs-math", default-features = false }
+22:fs-rand = { path = "../../../frankensim/crates/fs-rand", default-features = false }
+-- crates/xtask/Cargo.toml
+18:fs-blake3 = { path = "../../../frankensim/crates/fs-blake3", default-features = false }
+## robotics a69b9f1a Cargo.lock: fs-qty / asupersync entries
+99: name = "asupersync"
+100: version = "0.7.0"
+101: dependencies = [
+913: name = "fs-blake3"
+914: version = "0.0.1"
+915: 
+1588: name = "fs-qty"
+1589: version = "0.0.1"
+1590: dependencies = [
+## robotics Cargo.lock package count
+366
+## franken-stack.lock lines 13-31
+name = "frankensim"
+posture = "consume-path"
+path = "../frankensim"
+...
+## robotics a69b9f1a lock: fsqlite entries
+2053: name = "fsqlite"
+2054: version = "0.5.1"
+2055: dependencies = [
+## count of asupersync packages
+1
+## robotics Cargo.toml patch section
+26:# Cargo does not propagate `[patch]` tables from path dependencies. Before any
+27:# workspace crate depends on `asupersync`, Cargo warns that this patch is unused;
+28-# that warning is expected and recorded (BD-001).
+29:[patch.crates-io]
+30-asupersync = { path = "../asupersync" }
+31-
+32-# Core workspace default policy: unsafe code is denied across all core crates.
+33-[workspace.lints.rust]
+## robotics a69b9f1a lock: fsqlite-core block
+1:name = "fsqlite-core"
+2:version = "0.5.1"
+4: "asupersync",
+## last commit touching robotics Cargo.lock up to a69b9f1a
+30f03c77 2026-11-27 11:56:16 -0500 BD-025: drop xtask -> frob-conformance dep via #[path] (work by ProudEagle)

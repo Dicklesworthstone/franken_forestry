@@ -1,0 +1,52 @@
+req_id	part	old	new
+B3D-WP-12-01	P7_lead.md	GATE-LEAK-01, GATE-SCORE-01 |	GATE-LEAK-01, GATE-SCORE-01, GATE-AUTH-RECOVERY-01 |
+B3D-WP-12-04	P4.md	using the format id as derive-key context. Unregistered acts need independent human disposition (307).	"using the format id as derive-key context. Unregistered acts need independent human disposition (307).
+
+**Object digests (DESIGN).** Each is BLAKE3 derive_key over P-8 JSON under the named context and leaves out
+the field it fills. MandateId: FMT-MANDATE-1 over the Mandate without `id`. EffectDigest: FMT-EFFECT-1 over the
+PreparedEffect without `digest`; `intent_digest`: FMT-EFFECT-1/intent over [recipient, intent]. OccurrenceId:
+FMT-EFFECT-1/occurrence over {world, key}, where world is the effect's WorldKind (it carries the tenant) and key
+is one of Obligation {id, cycle}, PlanLine {origin, line, cycle} or Ledger {seq} (a once-issued ledger index);
+origin is the first plan digest of the `supersedes` chain, so a re-ratified line keeps its occurrences
+(ADR-AUTH-05). ReservationId: lowercase hex of FMT-RESERVE-1 over the Reservation without `id` and `witness`
+(the CLI shows it as RSV-); `witness` is the FMT-WITNESS-1 digest of the receipt for the CELL-EFFECT head that
+commits it. Ratification (FMT-RATIFY-1) and Scorecard (FMT-SCORECARD-1) hash the whole object."
+B3D-WP-12-05	P4.md	pub struct RateLimit { max_count: u32, window: Duration }	"pub struct RateLimit { max_count: u32, window: Duration }
+pub struct Duration(pub u64);              // whole milliseconds; P-8 bare integer; FMT-ACLASS-1 *_ms map 1:1"
+B3D-WP-12-07	P4.md	and recovery-drill synthetic keys sign	and recovery-drill synthetic keys, and from M2 the Sim and Shadow keys of `fforest-authd`, sign
+B3D-WP-12-07	P5A.md	"OPEN-AUTH-1, plus an M0 Ed25519 crate row confined to `fforest-gym::arena`, `fforest-ledger::witness`, `fforest-ledger::humanact`
+and the recovery drill; peer credentials: an M0 `nix` row (features `user`, `socket`; getuid, getpeereid, SO_PEERCRED) confined to `fforest-gym::peer`; "	"OPEN-AUTH-1, plus an M0 Ed25519 crate row confined to `fforest-gym::arena`, `fforest-ledger::witness`,
+`fforest-ledger::humanact` and the recovery drill, and from M2 to `fforest-authd` (Sim and Shadow signing)
+and `fforest-authz` (verification only); peer credentials: an M0 `nix` row (features `user`, `socket`;
+getuid, getpeereid, SO_PEERCRED) confined to `fforest-gym::peer`;
+"
+B3D-WP-12-09	P5A.md	confined to `fforest-gym::peer`;	confined to `fforest-gym::peer` and, from M2, `fforest-authd::peer`;
+B3D-WP-12-10	P7_lead.md	"- Wave 2, by month 9: field, mcp, and the module splits cards and belief (from `fforest-growth`), woodflow and value
+  (from `fforest-market`) and score (from `fforest-verify::scores`). A split moves code behind the same contract and
+  adds no behaviour, so the M1 woodflow, value and card gates run on the modules."	"- Wave 2, by month 9: field, mcp, score (a new E crate over the K4 `fforest-verify::scores` scorers, which
+  stay in K4) and the module splits cards and belief (from `fforest-growth`) and woodflow and value (from
+  `fforest-market`). A split moves code behind the same contract and adds no behaviour, so the M1
+  woodflow, value and card gates run on the modules."
+B3D-WP-12-14	P4.md	"veto_ms and optional quote_life_ms, all nonnegative.
+"	"veto_ms and optional quote_life_ms, all nonnegative.
+Optional budget_field is a JSON pointer to the intent body's Money, which mandate budgets debit; without
+it the class has no Mandate path.
+"
+B3D-WP-12-14	P4.md	    reality_ceiling: Tier }	"    budget_field: Option<String>,          // JSON pointer to the intent's Money; None ⇒ no Mandate path
+    reality_ceiling: Tier }"
+B3D-WP-12-17	P4.md	"veto_ms and optional quote_life_ms, all nonnegative.
+"	"veto_ms and optional quote_life_ms, all nonnegative.
+Optional lease_ms is the §28.7 class lease; without it the OPEN-AUTH-5 default of 86,400,000 (24 h) holds.
+"
+B3D-WP-12-17	P4.md	    reality_ceiling: Tier }	"    lease: Option<Duration>,               // §28.7 class lease; None ⇒ 24 h (OPEN-AUTH-5)
+    reality_ceiling: Tier }"
+B3D-WP-12-20	P4.md	pub enum AccessKind { Read, CacheHit, MemoryRecall, Derivative }	"pub enum AccessKind { Read, CacheHit, MemoryRecall, Derivative }
+pub enum ReleaseState { Embargoed, Released { public_ref: Digest32 } } // release axis; G-RELEASE signature act"
+B3D-WP-12-50	P4.md	GATE-AUTH-01 | Same-machine	GATE-AUTH-01 | Security: same-machine
+B3D-WP-12-50	P4.md	GATE-AUTH-02 | Plan-line	GATE-AUTH-02 | Discipline: plan-line
+B3D-WP-12-50	P4.md	GATE-EFFECT-01 | Deterministic	GATE-EFFECT-01 | Discipline: deterministic
+B3D-WP-12-50	P4.md	GATE-AUTH-RECOVERY-01 | Clean-host	GATE-AUTH-RECOVERY-01 | Discipline: clean-host
+B3D-WP-12-50	P4.md	GATE-REVIEW-01 | Ratifier	GATE-REVIEW-01 | Discipline: ratifier
+B3D-WP-12-50	P4.md	GATE-LEAK-01 | Differential	GATE-LEAK-01 | Security: differential
+B3D-WP-12-50	P4.md	GATE-SCORE-01 | Variance-tree	GATE-SCORE-01 | KnownAnswer: variance-tree
+B3D-WP-12-50	P01_lead.md	GATE-OPEX-01 | Fixed Shadow	GATE-OPEX-01 | Performance: fixed Shadow

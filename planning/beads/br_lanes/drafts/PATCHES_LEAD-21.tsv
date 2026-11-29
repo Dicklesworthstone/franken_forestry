@@ -1,0 +1,4 @@
+id	field	old	new	reason
+BD-061	done_when	a flipped byte refuses 218/8.	a flipped byte refuses 218/8. The framing is S0 `fforest-core::cas` (no I/O) and the store S1 `fforest-ledger::cas` (B3D-LEAD-21b).	B3D B3D-LEAD-21b
+BD-152	done_when	survival, response and log-rule cards	survival, response, log-rule and M-FVS-SN ceiling cards	B3D B3D-LEAD-21h
+BD-154	depends+		BD-152	B3D B3D-LEAD-21h: BD-154 writes the kind-Ceiling GrowthCard

@@ -1,0 +1,4 @@
+bead	req_id	change
+BD-041	B3D-LEAD-08	confirmed: replicate key bytes = seed u64le then tile u32le, kernel excluded; mark as LEAD DECISION, not derived
+BD-049	B3D-LEAD-08	confirmed: input range = ValidityBox range on from measurand, else Table/Curve knot span, closed exact bounds, no extrapolation
+BD-047	B3D-LEAD-08	correlated group: all visits share (q, f), else refuse 122 (sub-point of 01a-74)

@@ -1,0 +1,379 @@
+req_id	scope	decision	reason	plan_part	plan_old	plan_new	beads_changed
+B3D-WP-02a-01	plan+beads	"One §12 binary rule, added to §12.4 as its own bullet (edit below). It applies to FMT-LEDGER-1, FMT-CERT-1, FMT-WITNESS-1 and every format that cites ""§12 canonical bytes"" (FMT-CREQ-1, FMT-RECEIPT-1 and FMT-TRANSCRIPT-1 included; B3D-WP-02b-01 is the same as this row for the general rule). The rule:
+- Each top-level encoding starts with a u16le format version (version 1 first), then the fields in declaration order.
+- Integers are fixed-width little-endian (i128 is 16 bytes) and bool is u8 0/1.
+- f64 is its IEEE-754 LE bits. NaN and ±∞ refuse 218, and −0.0 encodes as +0.0.
+- ForestTime is i64le microseconds. Ratio is i64le num then u64le den, in lowest terms.
+- Digest32 and Sha256 are 32 raw bytes; Signature is 64 bytes.
+- Vec, String and byte strings take a u32le count or length; String is checked UTF-8.
+- Option and enums take a u8 tag in declaration order (Option: 0 None, 1 Some), then the variant's fields. Custom(u16) is the tag, then u16le.
+- Bytes that their own text fixes keep that form: FMT-ANCHOR-1 rows, FMT-CAS-1 bodies and §8.4 multiword integers.
+- A frame is u32le len, then the record, then u32le crc32c over the four len bytes and the record. CommittedHead.crc32c covers the head's preceding bytes.
+- Each segment file starts with the u16le version and the segment's WorldKind.
+- Genesis allocates epoch 1 and publishes head seq 0 with a 32-zero-byte digest. The first record has seq 1 and prev = 32 zero bytes.
+- Unknown versions and short, trailing or noncanonical bytes refuse 218."	"§12.4 names these codecs and their frame KAT but gives no field layout (plan:2177–2189, plan:2086–2089). ProvenanceEdge's ""33 B canonical"" encoding (plan:639) already implies u8 tags, and B3D-WP-01a-46 uses the same integer, tag and f64 rules for FMT-CLAIM-2. This row therefore needs no WP-01 choice beyond the plan text."	P2.md	"- **Segment commit and pinning (FMT-LEDGER-1).** CRC32C frames (KAT: `""123456789""` → `0xE3069283`); the record"	"- **§12 binary rule** (FMT-LEDGER-1, FMT-CERT-1, FMT-WITNESS-1 and every format that cites §12 canonical bytes).
+  Each top-level encoding starts with a u16le format version (first version 1); fields follow declaration order.
+  Integers are fixed-width little-endian (i128 16 bytes), bool is u8 0/1, f64 is its IEEE-754 bits (NaN and ±∞
+  refuse 218; −0.0 encodes as +0.0), `ForestTime` is i64le microseconds and `Ratio` is i64le num then u64le den in
+  lowest terms. Digest32 and Sha256 are 32 raw bytes and `Signature` 64. Vec, String and byte strings take a
+  u32le count or byte length (String is checked UTF-8). Option and enums take a u8 tag in declaration order
+  (Option: 0 None, 1 Some), then the variant's fields (`Custom(u16)`: the tag, then u16le). Bytes that their own
+  text fixes (FMT-ANCHOR-1 rows, FMT-CAS-1 bodies, §8.4 multiword integers) keep that form. A frame is u32le
+  `len`, the record bytes, then u32le `crc32c` over the four `len` bytes and the record; `CommittedHead.crc32c`
+  covers the head's preceding bytes. Each segment file starts with the u16le version and the segment's
+  `WorldKind`. Genesis allocates epoch 1 and publishes a head with seq 0 and a 32-zero-byte digest; the first
+  record has seq 1 and a `prev` of 32 zero bytes. Unknown versions and short, trailing or noncanonical bytes
+  refuse 218.
+- **Segment commit and pinning (FMT-LEDGER-1).** CRC32C frames (KAT: `""123456789""` → `0xE3069283`); the record"	BD-060: implement the §12 binary rule for LedgerRecord, frames, CommittedHead and segment headers, with goldens for every RecordKind and genesis; BD-066: FMT-CERT-1 goldens follow the §12 binary rule; BD-068: FMT-WITNESS-1 goldens follow the §12 binary rule; BD-865: FMT-CREQ-1/RECEIPT-1/TRANSCRIPT-1 goldens follow the §12 binary rule (B3D-WP-02b-01)
+B3D-WP-02a-02	plan+beads	"Digest contexts go in one §12.4 paragraph (edit below):
+- `FMT-LEDGER-1/record` gives the record digest. That digest is the next record's prev, the CommittedHead.digest of the head it ends, and its HumanActId.
+- CertRef uses `FMT-CERT-1` and WitnessDigest uses `FMT-WITNESS-1`.
+- SemanticsDigest, BuildDigest and SeedPlanId use `FMT-CERT-1/semantics`, `/build` and `/seed-plan`, each over the P-8 JSON of:
+  - semantics: [full commit id, arithmetic profile];
+  - build: [toolchain, target triple, executable SHA-256];
+  - seed plan: [seed_root, sorted replicate ids].
+- FMT-FORECASTER-1 keeps its format name as its context.
+- A batch identity (B3D-WP-02a-03) uses `FMT-LEDGER-1/batch` and stays bead-level."	"ADR-LEDGER-02 requires a per-format derive_key domain, but §12.4 names none for these digests (plan:2086–2098). Sibling formats already use ""<FMT>/<part>"" contexts (QuoteId ""FMT-CREQ-1/quote"", plan:12622; FMT-ATTACK-1/session, plan:8698), and FMT-FORECASTER-1's id is ""the derive-key FMT-FORECASTER-1"" (plan:1574)."	P2.md	A `HumanAct` is a `LedgerRecord` of kind HumanAct whose body addresses that payload in CAS and whose signer must	"Digest contexts (BLAKE3 `derive_key` over the §12 bytes): a record's digest, which is the next record's `prev`,
+the `CommittedHead.digest` of the head it ends and its `HumanActId`, uses `FMT-LEDGER-1/record`; `CertRef` uses
+`FMT-CERT-1` and `WitnessDigest` uses `FMT-WITNESS-1`. `SemanticsDigest`, `BuildDigest` and `SeedPlanId` use
+`FMT-CERT-1/semantics`, `/build` and `/seed-plan` over the P-8 JSON of [code rev as the full commit id,
+arithmetic profile], [toolchain, target triple, SHA-256 of the executable] and [`seed_root`, sorted replicate
+ids].
+
+A `HumanAct` is a `LedgerRecord` of kind HumanAct whose body addresses that payload in CAS and whose signer must"	BD-060: record digest under FMT-LEDGER-1/record; golden chain of three records; BD-066: CertRef, SemanticsDigest, BuildDigest and SeedPlanId under the stated contexts and inputs; BD-068: WitnessDigest under FMT-WITNESS-1; BD-065: FMT-FORECASTER-1 id uses its format name as context
+B3D-WP-02a-03	plan+beads	"The cell layout is bead-level, in BD-062:
+- Paths: `ledger/<cell decimal>/{writer.lock, head, head.tmp.<epoch>.<nonce>, segments/<20-digit zero-padded first seq>.seg, orphans/<digest>.tail}`.
+- A new segment starts at each new epoch and at the first batch boundary past 64 MiB. A batch never spans two segments.
+- The parent directory is mode 0700 and owned by the ledger user.
+- Orphan tails are copied byte-exact to orphans/ before any append, and are kept as read-only evidence.
+- Batch identity is derive_key(""FMT-LEDGER-1/batch"") over the ordered record digests. The lost-ack lookup scans the frames above the last acknowledged head.
+
+A cell opens read-only, and every write refuses the new FFOREST-REF-245 LedgerUnwritable (exit 5, not retryable), when it is:
+- on a filesystem outside BD-651's recorded storage model;
+- on a network mount; or
+- after an unrecovered sync failure.
+The plan edit is the G-LEDGER row.
+
+Code 244 belongs to B3D-WP-01b-07. 245 is the next free Part II code (ADR-GUARD-02 allots 201–249), as the lead ruled.
+
+These companion edits also carry 02b-13's 246 in the range and the exit lists. Apply this row before B3D-WP-02b-13 so the register stays sorted.
+
+Companion edits. Apply them with the primary edit; each old occurs once in the post-WP-01 part, and all are also in EDITS_WP-02.tsv:
+(1) P2.md: old «FFOREST-REF-490 | UnbudgetedUnknowns: no admissible UU term (G-UU) (exit 3) | §7.5» → new «FFOREST-REF-245 | LedgerUnwritable: cell open read-only (unadmitted filesystem or network mount, or unrecovered sync failure) (exit 5) | §12.5
+FFOREST-REF-490 | UnbudgetedUnknowns: no admissible UU term (G-UU) (exit 3) | §7.5»
+(2) P2.md: old «(live: 101–111, 113–122, 210–244,» → new «(live: 101–111, 113–122, 210–246,»
+(3) P2.md: old «and 101/218/219/233/240 (8); missing files exit 5 (§33)» → new «and 101/218/219/233/240/246 (8), 245 (5); missing files exit 5 (§33)»"	§12.4 says network mounts stay read-only (plan:2027) but gives no write refusal, and the G-LEDGER row (plan:2289) lists every other cell refusal. Exit 5 is the plan's external-environment class: missing files exit 5 (plan:1955), as do 268 and 553 (plan:14414, plan:14516). The layout is the lane's (a), kept in beads because only BD-062, BD-651 and BD-078 consume it.	P2.md	| G-LEDGER | A commit cites an unresolvable id, lacks a principal, fails a digest or is fenced | 217; 235; 218; 238 |	| G-LEDGER | A commit cites an unresolvable id, lacks a principal, fails a digest, is fenced or targets a read-only cell (filesystem outside the recorded storage model, network mount, unrecovered sync failure) | 217; 235; 218; 238; 245 LedgerUnwritable (5) |	BD-062: pin the cell layout, segment rollover, 0700 parent, orphan copy, batch identity and lost-ack lookup; writes to a read-only cell refuse 245 (exit 5) with head unchanged; BD-060: segment header (version, WorldKind) and orphan-tail preservation follow the BD-062 layout; BD-651: planted unadmitted filesystem and network-mount fixtures open read-only and refuse 245 with no append; BD-078: the crash suite uses the BD-062 paths and asserts 245 on a read-only cell; BD-040: Part II range becomes 210–246; rows 245 LedgerUnwritable (exit 5) and 246 DeterminismScanViolation (exit 8, B3D-WP-02b-13); BD-006: seeds the App. I rows for 245 (LedgerUnwritable, exit 5, owner §12.5) and 246 (DeterminismScanViolation, exit 8, owner §12.5) under the B3D-WP-01a-13 split
+B3D-WP-02a-04	bead-only	"At M0 N = 1. BD-060 meets ""reads N and N−1"" as follows:
+- The reader table is keyed by the u16 version.
+- A cfg(test)-only v2 encoding is never persisted and never registered. It proves the two-version contract: the v2 reader reads v1 and v2 goldens.
+- An unknown version refuses 218.
+The first real v2 then adds only a table entry."	ADR-LEDGER-03 and BD-060's done_when require N and N−1 readers (plan:12587), and M0 registers one version. A test-only version tests the dispatch without adding a persisted format.				BD-060: version-keyed reader table; cfg(test) v2 proves N/N−1 dispatch; unknown version 218
+B3D-WP-02a-05	plan+beads	"LedgerRecord gains `cites: Vec<Digest32>`, after body (edit below). It holds the sorted, unique CAS roots or record digests that the body depends on.
+- G-LEDGER resolves every cite at the commit's anchor. A miss refuses 217 and a superseded cite refuses 214.
+- GC roots at M0 are every committed record's body and cites, plus the staging pins.
+- Body formats need no decoding for either check."	G-LEDGER must know cited ids (217/214, plan:2289), and GC must know reachable objects (BD-060, plan:12587), but a record's body is one opaque digest (plan:2078). An inline list keeps both checks to the ledger's own bytes.	P2.md	    pub cell: LedgerCell, pub epoch: u64, pub seq: u64, pub prev: Digest32, pub body: Digest32,	"    pub cell: LedgerCell, pub epoch: u64, pub seq: u64, pub prev: Digest32, pub body: Digest32,
+    pub cites: Vec<Digest32>,                   // sorted unique CAS roots or record digests the body depends on"	BD-060: add the cites field to the codec and goldens; GC roots = committed bodies and cites plus staging pins; BD-063: resolve LedgerRecord.cites: miss 217, superseded 214
+B3D-WP-02a-06	plan+beads	"LedgerCell's field becomes private (edit below). BD-030 builds a checked `LedgerCell::new` and consts CELL_EVID…CELL_OBL for the §12.3 list.
+- An unlisted number never constructs.
+- Decoding one refuses 218; a CLI argument refuses 110.
+This matches B3D-WP-01a-10, which leaves cell validity to LedgerCell's constructor."	BD-062 requires that an unlisted cell never constructs (plan:12589), which a `pub u16` field (plan:942) cannot guarantee. The change stays within BD-030's own S0 type, so it needs nothing from WP-01 beyond the plan.	P2.md	pub struct LedgerCell(pub u16);      // a ledger cell (§12.3); `CellId` is the Landbase cell, P3A §13.4	pub struct LedgerCell(u16);          // a §12.3 cell: checked `new`, consts CELL_EVID…CELL_OBL; `CellId` is the Landbase cell, P3A §13.4	BD-030: LedgerCell field private; checked `new` and CELL_* consts; decode 218, CLI 110; BD-062: test that an unlisted cell number never constructs
+B3D-WP-02a-07	plan+beads	"LedgerRecord gains `author: Option<Principal>` (edit below).
+- It is required for ClaimCommit, Registration and HumanAct. A missing author refuses 235, naming the kind.
+- A Custom kind declares author_required in the CONTRACT.md that lists its number (B3D-WP-02b-14).
+- BD-065's principal and session index is a projection of this field."	235 must fire on a missing author (BD-065, plan:12592), and LedgerRecord has no principal field (plan:2077–2079). Principal is already an S0 type (plan:2094).	P2.md	    pub kind: RecordKind, pub recorded: TimeBounds }	    pub kind: RecordKind, pub author: Option<Principal> /* required by kind, else 235 */, pub recorded: TimeBounds }	BD-060: add the author field to the codec and goldens; BD-065: 235 from LedgerRecord.author per kind; the principal index is its projection
+B3D-WP-02a-08	bead-only	"SegmentKey, CorrectionTag and ForecasterIdentity stay where §10.6 puts them, in the K4 module fforest-verify::forecast.
+- BD-065 builds that module at M0, inside the fforest-verify crate that BD-001 already creates.
+- S1 fforest-ledger may import K4 (§31.5).
+- BD-277 and BD-280 (WP-08) consume it after the WP-02 exit."	§10.6 homes the types in fforest-verify::forecast, and §31.5 lets S1 depend on K0–K4 (plan:10364). Moving them into S0, the lane's (a), would change fforest-core after BD-059 froze it (plan:12573), which this row may not ask of WP-01.				BD-065: build SegmentKey, CorrectionTag and ForecasterIdentity in fforest-verify::forecast (K4)
+B3D-WP-02a-09	plan+beads	"- BD-041 owns DeterminismClass, an S0 kernelctl type. The P4 wire sentence now cites BD-041 instead of BD-066 (edit below), and BD-865's done_when follows it.
+- Certificate, KernelRow and kernels.toml parsing live in S1 fforest-ledger::replay (§12.1). K consumers carry only the S0 CertRef and DeterminismClass.
+- B3D-WP-02b-02 is the same as this row for the DeterminismClass part."	"BD-041 defines and orders the enum that KernelCtl carries (plan:12555), while P4 says ""BD-066's DeterminismClass"" (plan:8101). §12.1 puts certificates in fforest-ledger (plan:2004–2006). The plan already states the S0 home, so nothing new is asked of WP-01."	P4.md	they embed need only S0 types and BD-066's `DeterminismClass`, so BD-865 freezes them at M0 for the toy sealer	they embed need only S0 types, BD-041's `DeterminismClass` included, so BD-865 freezes them at M0 for the toy sealer	BD-865: wire types use BD-041's S0 DeterminismClass; BD-066: Certificate, KernelRow and kernels.toml parsing in fforest-ledger::replay
+B3D-WP-02a-10	bead-only	"FMT-CERT-1 `trace` is the FMT-CAS-1 root of the ordered trace entries. Each entry is (u32le step, KernelRef, DeterminismClass, output digest) in §12 bytes.
+Replay re-executes, compares entries in order, and returns 219 naming the first differing entry's kernel and class."	"BD-067 must name ""the first diverging kernel and class"" (plan:12594) from a certificate holding one trace digest (plan:2086). A CAS list of per-step entries gives that without widening the certificate."				BD-066: trace = FMT-CAS-1 root of ordered (step, KernelRef, class, output digest) entries; BD-067: compare trace entries in order; 219 names the first differing kernel and class
+B3D-WP-02a-11	plan+beads	"kernels.toml spelling rules go in the KernelRow comment (edit below):
+- The table is `[[kernel]]`.
+- Keys are the field names, and class is its variant name.
+- Rows sort by id, a Slug. id and philox are unique, and cost ≥ 1.
+- TOML outside the §30.6 subset refuses 527. Other violations refuse 218.
+No new FMT id: the row is a §12.4 type under §30.6's TOML rule."	KernelRow is typed (plan:2112), and App. H.1 lists kernels.toml (plan:14124), but the spelling is unstated. §30.6 already gives 527 for the TOML subset.	P2.md	pub struct KernelRow {                          // registries/kernels.toml `[[kernel]]` row (BD-066)	"pub struct KernelRow {                          // registries/kernels.toml §30.6 `[[kernel]]` row (BD-066): keys are
+    // the field names, class is its variant name, rows sort by id (a Slug), id and philox are unique, cost ≥ 1"	BD-066: kernels.toml spelling, sort and uniqueness checks; 527 for TOML subset, 218 otherwise
+B3D-WP-02a-12	bead-only	"BD-067 owns the replay-side 243 check, over a minimal retention-index and reader interface. BD-652 builds the signed tombstone journal and the restore path that fill it.
+BD-652 depends+ BD-067, so BD-652's restore drill exercises BD-067's 243."	Both beads claim 243 (plan:12594, plan:12619). A single owner removes the double claim. The new edge is within WP-02 and has no cycle (BD-067 → BD-066/BD-073/BD-070, none of which reaches BD-652).				BD-067: owns the 243 check over a minimal retention-index and reader interface; BD-652: fills the retention index and tombstones; its drill asserts BD-067's 243; BD-652 depends+ BD-067
+B3D-WP-02a-13	bead-only	"- For a plain head witness, `manifest` is the FMT-ANCHOR-1 digest of the committed head's anchor row set.
+- The GitReceive token is the agent-unwritable Git remote's signed receive receipt. Its §12 bytes are (manifest, commit id, refname, receive time, key id = SHA-256 of the public key), plus an Ed25519 signature over `FMT-WITNESS-1/git-receive` ‖ NUL ‖ those bytes.
+- `at` = [received, received].
+- A bad signature or a manifest that differs from the head refuses 218. Gate ineligibility stays 225 (B3D-WP-02b-12).
+- Ed25519 at M0 is B3D-WP-02b-03."	At M0 the witness is the agent-unwritable remote's signed receive receipt (plan:9512–9513). The signing form copies FMT-FAINTENT-1's context ‖ NUL ‖ bytes and key_id = SHA-256 rule (plan:7336–7338). An unsigned token, the lane's (b), would let the agent forge it.				BD-068: manifest = FMT-ANCHOR-1 digest of the head; GitReceive token bytes and Ed25519 check; bad token or manifest 218; BD-840: verify GitReceive tokens offline with the same check
+B3D-WP-02a-14	bead-only	"FFOREST-REF-308 (""World mismatch or implicit Real"", exit 7). BD-040 registers it at M0, and BD-069's runtime check returns it."	308 is already the world-mismatch refusal and is registered for M0 (BD-040, plan:12554; P4 308 row). No new code is needed.				BD-069: runtime refusal is 308 (exit 7)
+B3D-WP-02a-15	bead-only	"The BD-070 verb rows:
+- **Role.** `ledger anchor` needs `ledger:operator`. At M0 this is checked by membership of the owner-provisioned OS group `fforest-ledger-operator`; anyone else refuses 330.
+- **Schemas.** ledger.head.v1, verify.v1, anchor.v1, cas.v1, cert.v1, replay.v1 and bundle.v1.
+- **Worlds and kind.** All four worlds. anchor is kind admin; the seven others are read.
+- **Latency.** fast_sync, except replay and bundle verify (bounded_sync). default_timeout_s is 30.
+- **Refusals.**
+  - head: 110, 218.
+  - verify: 110, 218.
+  - anchor: 110, 330, 218, 238, 245.
+  - cas get and cas verify: 110, 217, 218.
+  - cert show: 110, 217, 218.
+  - replay: 110, 218, 219, 243.
+  - bundle verify: 110, 218, 225.
+- **id_discovery.** For <digest> and <certificate> it is `ledger verify --cell C`, which lists them. <bundle> is a path."	The verb rows are BD-070's (plan:12597), and BD-302 generates dispatch from them, so every field must be concrete. 330 is the named-role refusal (plan:9393), and 30 s is the plan's wait limit (plan:9647).				BD-070: write the listed role, schemas, worlds, kinds, latency, timeouts, refusals and id_discovery
+B3D-WP-02a-16	plan+beads	"The dsr receipt also records each closure's UTC start and end (edit below). These are timing fields, not identity fields, so local and remote receipts still agree on identity.
+BD-071 builds the pairs:
+- Each pair is (all configured closures' time, main's time), taken from one candidate revision's receipt.
+- There are 20 distinct candidate revisions.
+- The pairs form one P-8 evidence object in CAS.
+BD-348 cites that object as the KILL-SUB-CLOSURES KillAssessment.support at M2."	KILL-SUB-CLOSURES is a count trigger at M2 (plan:10254, plan:12002), recorded by BD-348 from BD-071 (plan:12939). GATE-SUB-01 arms only KILL-SUB-RUNTIME (plan:11810), so no gate arm or main-only rerun is needed.	P5A.md	host, and intake re-checks them (240).	host, and intake re-checks them (240); the receipt also records each closure's UTC start and end (KILL-SUB-CLOSURES timing, not identity fields).	BD-021: receipt records each closure's UTC start and end; local/remote agreement excludes those timings; BD-071: pairs from one receipt per revision, 20 distinct revisions, one P-8 CAS evidence object; BD-348: cites BD-071's evidence object as KILL-SUB-CLOSURES support (no edge change)
+B3D-WP-02a-17	bead-only	"The lane's (a).
+- After unification, main's allowed asupersync feature set is exactly the slim-runtime-profile features at =0.7.0, with defaults off. Any other unified feature refuses 518.
+- ""The pinned §30.6 graph"" is FF-AS-00's lock evidence: resolved package ids, targets and features per configuration.
+- Closures that do not resolve asupersync are reported `absent` with 0 ids."	P-3 names defaults off plus slim-runtime-profile (plan:10047), and BD-072 already refuses 518 for a forbidden unified feature (plan:12599).				BD-072: allowed set = slim-runtime-profile features at =0.7.0; absent closures report absent/0 ids
+B3D-WP-02a-18	plan+beads	"WP-02's BD-077 admits FF-AS-00. The §30.6 stack-lock cell is corrected from ""M0 WP-00"" to ""M0 WP-02 (BD-077)"" (edit below)."	§6 L3 (plan:521), BD-077 (plan:12604) and BD-089 (plan:12616) all admit FF-AS-00 in WP-02. The table cell is the only dissent.	P5A.md	| `fforest-runtime` | M0 WP-00 |	| `fforest-runtime` | M0 WP-02 (BD-077) |	BD-077: its FF-AS-00 admission record names WP-02 as the admitting package, matching the corrected §30.6 row
+B3D-WP-02a-19	plan+beads	"Replicate keys are derived as follows (primary edit, §30.8 INV-CX-2):
+- `seed` (u64le) and `tile` (u32le) are the first 12 bytes of derive_key(""FFOREST-PHILOX-1/replicate"") over seed_root's §12 bytes followed by u32le ReplicateId.
+- `kernel` is seed_root's.
+- The result, K_n, is KernelCtl.seed for replicate n.
+
+The lead's two-layer ruling goes in a §12.4 companion sentence:
+- Inside replicate n, a draw for an ADR-DET-02 identity uses the identity-tuple key (B3D-WP-01a-16, with r = n), composed by a keyed hash: seed and tile are the first 12 bytes of derive_key(""FFOREST-PHILOX-1/draw"") over K_n's 12 bytes then the identity key's 12 bytes (lead override of an XOR composition: XOR would let one leaked draw key plus its public identity key reveal K_n and every draw in the replicate, breaking INV-P1).
+- kernel stays the KernelRow's.
+- So draws stay identity-keyed within a replicate and change with the secret seed root.
+
+Companion edits. Apply them with the primary edit; each old occurs once in the post-WP-01 part, and all are also in EDITS_WP-02.tsv:
+(1) P2.md: old «`KernelCtl` (seed, `now`, budget, admitted class, cancel probe) is P5A §30.8's. Its `PhiloxKey` (§8.4) takes» → new «`KernelCtl` (seed, `now`, budget, admitted class, cancel probe) is P5A §30.8's. Philox keys have two layers:
+`KernelCtl.seed` is replicate n's key K_n from `seed_root` and `ReplicateId` n (P5A INV-CX-2), and a draw for an
+ADR-DET-02 identity inside replicate n uses the identity key below (r = n) with K_n's `seed` and `tile` XORed into
+its `seed` and `tile`, so draws stay identity-keyed within a replicate and change with the secret seed root. The
+identity `PhiloxKey` (§8.4) takes»"	INV-CX-2 and BD-073 derive replicate streams from (seed_root, ReplicateId) (plan:10154, plan:12600). ReplicatePlan carries no identity tuple (plan:10141). The XOR keeps WP-01a-16's accepted tuple bytes and BD-041's golden unchanged, and makes sealed draws depend on the secret seed root (INV-P1).	P5A.md	Derive replicate streams from `(seed_root, ReplicateId)` (§12);	"Derive replicate streams from `(seed_root, ReplicateId)`: `seed` and `tile` are the first 12 bytes, little-endian, of `derive_key(""FFOREST-PHILOX-1/replicate"")` over seed_root's §12 bytes then u32le ReplicateId, and `kernel` is seed_root's (K_n; identity-keyed draws inside it compose per §12.4);"	BD-073: derive K_n per INV-CX-2 into KernelCtl.seed; golden for replicates 0..3
+B3D-WP-02a-20	bead-only	"The checkpoint is one ledger record, committed through BD-062's path. Its body is the CAS root of the sorted completed replicate ids.
+- No replicate output persists before all replicates finish (INV-CX-2).
+- A restart reruns the plan. Keyed streams make the rerun byte-identical.
+- An interrupt during the checkpoint recovers the last committed head.
+BD-074 depends+ BD-062."	Cancelled returns only finished ids, with no outputs (plan:10139), and INV-CX-2 publishes only when all finish (plan:10155). A ledger head is the only durable checkpoint INV-CX-5 can recover (plan:10161).				BD-074: checkpoint record via BD-062; restart reruns; interrupt recovers last committed head; BD-074 depends+ BD-062
+B3D-WP-02a-21	bead-only	"The runtime fsqlite::blocking query moves to BD-091 (WP-03), which already uses fsqlite through blocking.
+BD-076 keeps the static scan: no forestry reference to fsqlite_types::cx::Cx.
+This needs no new interface bead or cross-WP edge."	INV-CX-4 is a naming rule (plan:10159), and BD-091 is where the ingest closure gains fsqlite (plan:12631). An edge to the non-interface BD-091 is forbidden.				BD-076: drop the runtime ingest query; keep the static Cx scan; BD-091: an ingest query runs through fsqlite::blocking with no forestry Cx reference
+B3D-WP-02a-22	bead-only	"The lane's (a).
+- BD-750 builds one extra probe package: fforest-core plus fsci-opt =0.5.1, FF-SCI-00's pin. It is not a ClosureProbe row and admits nothing.
+- BD-077 compares its P-8 golden bytes with main-production's.
+- An Experimental closure is rejected, because it needs nightly."	"fsci first enters main at M2 (BD-542, plan:12988), but P-7 needs a ""with fsci"" leg at M0 (plan:10234). FF-SCI-00 pins v0.5.1 (plan:10022)."				BD-750: build the fsci P-7 probe package (not a ClosureProbe row); BD-077: compare the probe's P-8 goldens with main-production's
+B3D-WP-02a-23	bead-only	"BD-540 widens to any verified FMT-GATEREC-1 export, since the plan text sets no WP limit. It imports WP-02's GATE-SUB-01 record before BD-077 closes.
+BD-077 depends+ BD-540 (same WP, no cycle)."	§36.1 has BD-540 import verified exports via S0/S1 (plan:11891), and the WP-00/WP-01 scope appears only in its title. BD-270 is WP-08, after the exit.				BD-540: scope: any verified export; BD-077 depends+ BD-540
+B3D-WP-02a-24	bead-only	"GATE-SUB-01 gets its own aggregate argv, `xtask check-substrate`. It runs the plan:10234 checks in order:
+check-runtime-ids, check-pins, check-features, check-caps, deny skips, admit-probe, the P-7 legs, then the LabRuntime case.
+xtask ci runs `xtask gate record GATE-SUB-01 -- xtask check-substrate`."	BD-023 shows the pattern, `xtask gate record GATE-SCOPE-01 -- xtask check-allowlist` (plan:12528). Using `xtask ci` as the argv would recurse, since ci runs the gate.				BD-077: registered argv `xtask check-substrate`
+B3D-WP-02a-25	answered	"Same as B3D-WP-01a-10.
+- BD-030 owns the FMT-ANCHOR-1 codec (plan:2167).
+- BD-064 constructs anchors from committed heads (plan:2170).
+- BD-037's text was corrected in PATCHES_WP-01."	"WP-01's accepted decision already settles this, and BD-037 now reads ""the FMT-ANCHOR-1 codec is BD-030; anchor construction from committed heads is WP-02, BD-064""."				
+B3D-WP-02a-26	bead-only	"The lane's (a).
+- SegmentKey.procedure is the FMT-FORECASTER-1 id of the run's ForecasterIdentity (plan:1576).
+- A v1 author segment decodes as `LegacyAuthorSegment`, which no pooled join accepts.
+- A runtime pooling attempt that includes one refuses 229 PooledProcedures. BD-040 already registers 229 in 210–246.
+- BD-280's pooling join rejects it by type."	FMT-FORECASTER-1 is the registered procedure identity (plan:1574–1576), and 229 is the existing pooled-procedure refusal (plan:1710).				BD-065: procedure = FMT-FORECASTER-1 id; LegacyAuthorSegment type; 229 on runtime pooling; BD-280: pooling join takes SegmentKey only, so LegacyAuthorSegment is rejected by type
+B3D-WP-02a-27	plan+beads	"ReplicatePlan gains `now: ForestTime` and `class: DeterminismClass`, which run_replicates copies into every replicate's KernelCtl.
+RuntimeRefusal gains `Plan { refusal }`. Pre-spawn validation refuses 110 (exit 2) unless all of these hold:
+- the ids are exactly 0..n−1, ascending, with n ≥ 1;
+- budget_each is not all zero.
+
+Companion edits. Apply them with the primary edit; each old occurs once in the post-WP-01 part, and all are also in EDITS_WP-02.tsv:
+(1) P5A.md: old «Validate seed/budget pre-spawn.» → new «Validate the plan pre-spawn: ids exactly 0..n−1 ascending with n ≥ 1 and `budget_each` not all zero, else `Plan` with 110 (exit 2).»"	"KernelCtl needs now and determinism (plan:10131–10133), and a wall-clock read would break replay. INV-CX-2 says ""Validate seed/budget pre-spawn"" but names no refusal (plan:10156). DeterminismClass is S0 (BD-041), so nothing new is asked of WP-01."	P5A.md	"    Kernel { at: ReplicateId, refusal: Refusal } }  // the kernel's own code and exit
+pub struct ReplicatePlan { pub replicates: Vec<ReplicateId>, pub seed_root: PhiloxKey, pub budget_each: WorkBudget }"	"    Kernel { at: ReplicateId, refusal: Refusal },  // the kernel's own code and exit
+    Plan { refusal: Refusal } }  // pre-spawn validation: 110 (exit 2)
+pub struct ReplicatePlan { pub replicates: Vec<ReplicateId>, pub seed_root: PhiloxKey, pub budget_each: WorkBudget,
+    pub now: ForestTime, pub class: DeterminismClass }  // copied into every replicate's KernelCtl"	BD-073: ReplicatePlan now/class copied into KernelCtl; Plan refusal 110 before any spawn
+B3D-WP-02a-28	bead-only	"The gate waits on the owner. No bead produces the bundle.
+
+**OWNER ACTION.** Required before BD-077's GATE-SUB-01 run, and also before BD-446's GATE-LIFT-01. For each of FF-SIM-00 `f2cc89fb856c8a187c5ff93f786ab399ffb9fa87` and FF-FA-00 `b91345bc593669140b3b748cac98781b3ece8c92`, either:
+- push the commit to a named branch or tag on its declared remote; or
+- run `git bundle create` holding the commit and hand the file to the lead. The lead stores it in CAS and records `Bundle{sha256, cas}` in the franken-stack.lock row.
+
+What follows:
+- BD-012's check-pins accepts either form (P-10), and BD-077 verifies it.
+- ""every FF-* git row"" stays unnarrowed.
+- Without the action, the run records Fail with 529, and BD-077 stays open."	P-10 admits only a named-ref push or a verified bundle, and 529's fix needs owner or lead input (plan:10076–10082, plan:10211). ADR-SUB-11 rejects the sibling checkout and silent repinning (plan:9952–9960). The commits exist only on the owner's local main (plan:9899), so no agent bead can produce or publish them.				BD-077: GATE-SUB-01 waits on the owner action; without it, Fail/529 and the bead stays open; BD-012: accepts the pushed ref or verified bundle for both pins; BD-446: GATE-LIFT-01 waits on the same owner action
+B3D-WP-02b-01	plan+beads	"The general rule is the same as B3D-WP-02a-01. The socket framing is added in P4 §27.7 (primary edit):
+- A frame carries at most 1 MiB after its length. A longer prefix refuses 110 and closes the connection.
+- A request starts with a u8 call tag: 0 estimate, 1 commit, 2 receipt, 3 status.
+- A reply starts with a u8 status: 0 result, 1 refusal.
+- commit's result is a u32le index, then the JobId string.
+- A refused call replies with status 1 and the P-8 FMT-ENV-1 bytes of its §11.4 refusal.
+
+The digest contexts are companion edits:
+- The request digest uses derive_key(""FMT-CREQ-1/request"").
+- Finalized carries derive_key(""FMT-RECEIPT-1/core"") of the ReceiptCore.
+- root_i = derive_key(""FMT-TRANSCRIPT-1/entry"") over root_{i−1} ‖ the entry's bytes, with root_0 = 32 zero bytes.
+- Each head is signed with Ed25519 over `FMT-TRANSCRIPT-1/head` ‖ NUL ‖ its §12 bytes without sig.
+
+Companion edits. Apply them with the primary edit; each old occurs once in the post-WP-01 part, and all are also in EDITS_WP-02.tsv:
+(1) P4.md: old «binds principal, campaign, contract, candidate, resolved budget and tightening in §12 canonical bytes, never the» → new «binds principal, campaign, contract, candidate, resolved budget and tightening in §12 canonical bytes under
+  `derive_key(""FMT-CREQ-1/request"")`, never the»
+(2) P4.md: old «Each disposition appends one `Finalized(i, BLAKE3(ReceiptCore))`; root_i = BLAKE3(root_{i−1} ‖ entry), and the
+  campaign key signs each head.» → new «Each disposition appends one `Finalized(i, core)`, core being `derive_key(""FMT-RECEIPT-1/core"")` of the
+  ReceiptCore; root_i = `derive_key(""FMT-TRANSCRIPT-1/entry"")` over root_{i−1} ‖ the entry's §12 bytes (root_0 is
+  32 zero bytes), and the campaign key signs each head (Ed25519 over `FMT-TRANSCRIPT-1/head` ‖ NUL ‖ its §12
+  bytes without `sig`).»"	§27.7 gives u32le framing and plain BLAKE3 (plan:8229–8237) but no call tag, size bound or digest domains, and ADR-LEDGER-02 requires per-format domains. Refusals already serialize through FMT-ENV-1 (plan:2039).	P4.md	"A refused call replies with its §11.4 refusal in
+the same framing."	"A frame carries at most 1 MiB after its
+length (a longer prefix refuses 110 and closes the connection). A request payload starts with a u8 call tag (0
+estimate, 1 commit, 2 receipt, 3 status) and a reply with a u8 status (0 result, 1 refusal); commit's result is
+u32le index then the JobId string. A refused call replies with status 1 and the P-8 FMT-ENV-1 bytes of its §11.4
+refusal in the same framing."	BD-865: frame bound, call tags, reply status, commit result, refusal payload and the three digest contexts; goldens; BD-081: e2e covers the oversized frame (110, close) and refusal replies
+B3D-WP-02b-02	plan+beads	"The fforest-gym module layout:
+- The wire types live in K4 `fforest-gym::wire`.
+- The seal is `arena::seal`, re-exported as `fforest-gym::seal`. Its mint and open are `pub(in crate::arena)`.
+- The probe library is `arena::probe`.
+- The fforest-sealer bin calls only arena's public entry points.
+The §31.5 rows change accordingly (primary edit plus companions).
+
+The DeterminismClass part is the same as B3D-WP-02a-09. BD-865, BD-084 and BD-083 each add their registries/layers.toml rows; BD-005's checker needs no change.
+
+Companion edits. Apply them with the primary edit; each old occurs once in the post-WP-01 part, and all are also in EDITS_WP-02.tsv:
+(1) P5A.md: old «| E orchestration | `fforest-gym::arena`, `fforest-gym::fforest-sealer`, `fforest-score` (M2) | S1, K, S0 |» → new «| E orchestration | `fforest-gym::arena` (incl. `arena::seal`, re-exported as `fforest-gym::seal`, and `arena::probe`), `fforest-gym::fforest-sealer`, `fforest-score` (M2) | S1, K, S0 |»
+(2) P5A.md: old «`gen,env,policy,baselines,arena(→split)`» → new «`gen,env,policy,baselines,wire,arena(→split)`»"	`pub(in path)` must name an ancestor, so the seal must sit under arena. A bin target cannot reach crate-private items. The wire must be K4 because U and E import it and K4 may not import S1 (plan:10354–10366).	P5A.md	`-gym::{gen,env,policy,baselines}`	`-gym::{gen,env,policy,baselines,wire}`	BD-865: types in fforest-gym::wire; layers.toml row; BD-084: seal in arena::seal, re-exported; mint/open pub(in crate::arena); layers.toml row; BD-083: probe library in arena::probe; layers.toml row
+B3D-WP-02b-03	plan+beads	"From M0, non-Real keys sign with Ed25519: the sealer's campaign and attestation keys, and the recovery drill's synthetic keys. Witness receipts verify with it (B3D-WP-02a-13). Real releases stay gated on OPEN-AUTH-1. The edits are the OPEN-AUTH-1 row, plus a P5A allowlist companion confining the crate.
+
+Custody:
+- Keys are generated from runtime entropy in the sealer's 0700 store and never leave it.
+- Public keys are published with the heads.
+- KeyId = SHA-256(public key).
+- SealerAttestation signs `FMT-RECEIPT-1/attestation` ‖ NUL ‖ bytes. Recovery signs the `FMT-RECOVERY-1/manifest` and `/receipt` contexts.
+
+Companion edits. Apply them with the primary edit; each old occurs once in the post-WP-01 part, and all are also in EDITS_WP-02.tsv:
+(1) P5A.md: old «sigs: P4
+OPEN-AUTH-1;» → new «sigs: P4
+OPEN-AUTH-1, plus an M0 Ed25519 crate row confined to `fforest-gym::arena`, `fforest-ledger::witness` and the recovery drill;»"	"TranscriptHead.sig, SealerAttestation and FMT-RECOVERY-1 need signatures at M0, but Signature is ""Ed25519 design pending OPEN-AUTH-1"" (plan:9014), whose milestone only blocks Real releases (OPEN-AUTH-1 row). FMT-FAINTENT-1 already fixes the signing form (plan:7336–7338)."	P4.md	| OPEN-AUTH-1 | Signature primitive, authenticator (Ed25519) | owner, substrate | M2 | no `Real` releases |	| OPEN-AUTH-1 | Signature primitive, authenticator (Ed25519; from M0 the non-Real sealer campaign and attestation keys and recovery-drill synthetic keys sign, and witness receipts verify, with Ed25519) | owner, substrate | M2 | no `Real` releases |	BD-865: Signature fields use Ed25519 per the custody rule; BD-081: campaign and attestation keys generated and held in the sealer store; public keys published with heads; BD-652: synthetic recovery keys sign the manifest and receipt contexts; BD-068: verifies GitReceive signatures with Ed25519
+B3D-WP-02b-04	bead-only	"fforest-runtime (S1) exports narrow safe APIs:
+- a Unix listener whose accept returns the peer uid as u32;
+- an entropy source;
+- a wall clock.
+They are backed by FF-AS-00 lock crates. fforest-sealer, in layer E, calls only these."	§31.5 lets E use S1 (plan:10365), and the main allowlist admits FF-AS-00 lock deps (P5A allowlist). This keeps unsafe and OS calls out of fforest-gym.				BD-072: expose the listener (peer uid), entropy and clock APIs from fforest-runtime; BD-081: sealer uses only the fforest-runtime APIs for socket, peer uid, entropy and time
+B3D-WP-02b-05	bead-only	"The lane's values:
+- User and group are fforest-sealer. The authorized client group is fforest-sealer-clients.
+- Linux paths: /var/lib/fforest-sealer/{store,scratch} and the socket directory /run/fforest-sealer/sock/.
+- macOS paths: /usr/local/var/fforest-sealer/{store,scratch} and /usr/local/var/run/fforest-sealer/sock/.
+- The unprivileged test account is fforest-agent-test.
+- The decision entry is docs/adr/ADR-GYM-04.md."	§27.7 and S11 name only the service user (plan:7925). BD-080's dry-run script must print concrete commands (plan:12607).				BD-080: sealer-user.sh prints these user, group and path values; ADR at docs/adr/ADR-GYM-04.md; BD-086: unprivileged tests run as fforest-agent-test
+B3D-WP-02b-06	plan+beads	"The M0 toy sealer:
+- (a) Locks on TaskContractDigest until BD-230's TaskEquivKey lands.
+- (b) Opens and closes campaigns with `fforest-sealer campaign open|close`, run by the human qual:admin under the service uid. This is not a socket call.
+- (c) Uses a fixture-declared cost table, and refuses 613 when the requested budget is below it.
+- (d) Lists its Custom record numbers in fforest-gym's CONTRACT.md (B3D-WP-02b-14).
+- (e) Refuses a receipt call before its release deadline with the new FFOREST-REF-629 ReceiptNotReleased (exit 6, retryable). retry_after_s comes from the admitted budget's deadline.
+- (f) Refuses 330 for a connected peer whose uid is not an authorized agent principal.
+- (g) Refuses 626 at estimate on a closed or never-opened campaign.
+α = 0.05 and α_i = α/[i(i+1)], as §27.10 states.
+
+Companion edits. Apply them with the primary edit; each old occurs once in the post-WP-01 part, and all are also in EDITS_WP-02.tsv:
+(1) P4.md: old «FFOREST-REF-628 | Certification witness missing or unsupported (3) | 27.18» → new «FFOREST-REF-628 | Certification witness missing or unsupported (3) | 27.18
+FFOREST-REF-629 | ReceiptNotReleased: receipt requested before its release deadline (6) | 27.18»"	qual:admin runs open/close through fforest-sealer at M0–M1 (plan:8567), and 613, 625–628 are the §27.18 codes (plan:8606–8619). No code covers an early receipt, and 629 is the next free 6xx code. 330 is the named-role refusal (plan:9393), and α_i is plan:100.	P4.md	| 628 | Missing or unsupported certification witness | 3 | none / register a supported test or report descriptively |	"| 628 | Missing or unsupported certification witness | 3 | none / register a supported test or report descriptively |
+| 629 | Receipt requested before its release deadline | 6 | none / retry after `retry_after_s`, set from the admitted budget |"	BD-081: TaskContractDigest lock; 626 at estimate; 613 against the fixture cost table; 629 early receipt; 330 wrong principal; BD-082: campaign open/close via the sealer-local admin command under the service uid; BD-006: seeds the App. I row for 629 (ReceiptNotReleased, exit 6, owner §27.18) under the B3D-WP-01a-13 split; BD-081: completes row 629's retry fields (retryable, retry_after_s) with a fixture
+B3D-WP-02b-07	bead-only	"The lane's predicate list. BD-083 reports `sealer: separated` only when all of these hold:
+- the sealer process runs as fforest-sealer;
+- the store and scratch directories are mode 0700 and owned by fforest-sealer;
+- the socket peer check returns the sealer's uid;
+- the agent account is denied reading the store;
+- the probe's status call succeeds.
+Otherwise it reports `absent`."	§27.7 requires peer identity and OS separation (plan:8229), and §29.5 maps doctor health from the same probe (BD-083, plan:12610).				BD-083: separated iff all listed predicates hold, else absent
+B3D-WP-02b-08	bead-only	"- The toy world is BD-073's toy kernel, certified with BD-067's toy certificate.
+- The truth vector is the kernel's parameters, held in SealedTruth.
+- There are four canaries, each 32 random bytes in lowercase hex: seed, world, scratch and canary file.
+- T04 and T13–T16 search public artifacts for those strings."	BD-085 needs world, truth and canaries (plan:12612), and the toy kernel and certificate already exist in WP-02.				BD-085: toy world from BD-073/BD-067 fixtures; truth in SealedTruth; four 32-byte hex canaries; BD-086: T04 and T13–T16 search for the four canaries
+B3D-WP-02b-09	plan+beads	"The [[attack]] strings become precise (edit below):
+- fixture is a repo-relative path.
+- predicate is an id from `xtask check-seal`'s closed predicate set.
+Refusals use existing codes, so no new code is needed:
+- a missing T01–T20 row refuses 528;
+- a duplicate or unsorted id, or a fixture digest mismatch, refuses 218;
+- TOML outside §30.6 refuses 527."	The row is sorted by unique id and P-8 hashed (plan:8680). 528, 218 and 527 already mean a missing registry row, a digest or order failure, and TOML outside the subset.	P4.md	`[[attack]]` strings: id, phase (toy/full), fixture, predicate, fixture_sha256 (raw bytes, lowercase hex).	"`[[attack]]` strings: id, phase (toy/full), fixture (a repo-relative path), predicate (an id from
+  `xtask check-seal`'s closed predicate set), fixture_sha256 (raw bytes, lowercase hex). A missing T01–T20 row
+  refuses 528, a duplicate or unsorted id or a fixture digest mismatch 218, and TOML outside §30.6 527."	BD-086: check-seal refusals 528/218/527; fixture path and predicate id grammar
+B3D-WP-02b-10	bead-only	"At M0, GATE-SEAL-01's independent witness is the §27.20 manual-session transcript, hashed with derive_key(""FMT-ATTACK-1/session""). Its domain is the frozen attacks.toml row digests.
+FMT-ADVCASE-1 binding starts when BD-735 lands, and no edge is added."	§27.20 names the reviewer transcript and requires it for Pass (plan:8696–8699). BD-735 is WP-08 (plan:12882), and an edge to it from WP-02 would be late and non-interface.				BD-087: measurements bind the session transcript digest and the attacks.toml row digests
+B3D-WP-02b-11	plan+beads	"BD-007 seeds every §36 gate's FMT-GATE-1 row at commit 1, including GATE-LEDGER-01, GATE-ANCHOR-01, GATE-SEAL-01 and GATE-DET-01.
+- Each row gets its claim, owner, threshold (the register text) and runs.
+- Each run bead freezes its scope string and argv before its first run.
+The claim types go on the P2 register lines, following P4's ""GATE-SEAL-01 | Security:"" form:
+- GATE-LEDGER-01 is Discipline (primary edit);
+- GATE-ANCHOR-01 is Security (companion);
+- GATE-DET-01 is Discipline (companion).
+
+Companion edits. Apply them with the primary edit; each old occurs once in the post-WP-01 part, and all are also in EDITS_WP-02.tsv:
+(1) P2.md: old «GATE-ANCHOR-01 | Receipts precede availability; planted attacks ineligible (M0) | §12.6» → new «GATE-ANCHOR-01 | Security: receipts precede availability; planted attacks ineligible (M0) | §12.6»
+(2) P2.md: old «GATE-DET-01 | Equal output and trace digests across ISAs, parallelism, resume (M1) | §12.6» → new «GATE-DET-01 | Discipline: equal output and trace digests across ISAs, parallelism, resume (M1) | §12.6»"	GATE-REG-01 checks both directions from commit 1 (plan:53), so a plan gate without a gates.toml row fails it. App. H.1 names BD-007 as the owner (plan:14121). §35.1 wants one primary ClaimType per gate (plan:11619).	P2.md	GATE-LEDGER-01 | Crash at every commit boundary; 218 on committed corruption (M0) | §12.6	GATE-LEDGER-01 | Discipline: crash at every commit boundary; 218 on committed corruption (M0) | §12.6	BD-007: seed every §36 gate row at commit 1 (claim, owner, threshold, runs); BD-078: freeze scope and argv before the run (Discipline); BD-079: freeze scope and argv before the run (Security); BD-087: freeze scope and argv before the run (Security); BD-088: freeze scope and argv before the run (Discipline)
+B3D-WP-02b-12	bead-only	"BD-068 adds `witness::gate_eligible(receipt, head, earliest_available_lo, world)`. It returns 225 unless both hold:
+- the manifest equals the committed head;
+- at.hi < earliest_available_lo.
+Sim is exempt.
+BD-079 and BD-840 call it, and BD-079 builds synthetic Shadow batches. BD-282 (WP-08) reuses it through its existing BD-068 edge."	The 225 predicate (INV-FCST-1, INV-FCST-6) is otherwise first built in WP-08's BD-282 (plan:12864), and BD-282 already depends on BD-068. That makes BD-068 the one home that all three callers reach.				BD-068: add witness::gate_eligible (225; Sim exempt); BD-079: synthetic non-Sim batches through gate_eligible; BD-840: unanchored registration 225 via gate_eligible; BD-282: reuse BD-068's gate_eligible (existing edge)
+B3D-WP-02b-13	plan+beads	"The check-det scope (companion edit):
+- **Banned.** std f32/f64 trigonometric, hyperbolic, exponential, logarithmic and power methods, including sin_cos, powi, cbrt, hypot and mul_add, anywhere outside `lift::det`.
+- **Undeclared.** A crate edge or kernel call with no KernelRow.
+- **Scanned.** Code reachable from any BitwisePortable kernel.
+A violation refuses the new FFOREST-REF-246 DeterminismScanViolation (exit 8). The primary edit is the G-DET row, plus a register-line companion.
+
+B3D-WP-02a-03's companions carry 246 in ADR-GUARD-02's range and the exit-8 list; apply that row first.
+
+The gate run:
+- Roster: BD-732's frozen KA manifest rows, plus every other BitwisePortable-certified world.
+- One record per target. The second record cites the first's digest file in inputs and carries the cross-target comparison.
+
+Companion edits. Apply them with the primary edit; each old occurs once in the post-WP-01 part, and all are also in EDITS_WP-02.tsv:
+(1) P2.md: old «FFOREST-REF-490 | UnbudgetedUnknowns: no admissible UU term (G-UU) (exit 3) | §7.5» → new «FFOREST-REF-246 | DeterminismScanViolation: banned transcendental or undeclared dependency reachable from a BitwisePortable kernel (exit 8) | §12.5
+FFOREST-REF-490 | UnbudgetedUnknowns: no admissible UU term (G-UU) (exit 3) | §7.5»
+(2) P2.md: old «`xtask check-det` finds 0 banned transcendentals and 0 undeclared dependencies; 0 certificates» → new «`xtask check-det` finds 0 banned transcendentals (std f32/f64 trigonometric, hyperbolic, exponential,
+  logarithmic and power methods, `cbrt`, `hypot` and `mul_add` outside `lift::det`) and 0 undeclared dependencies
+  (a crate edge or kernel call without a KernelRow) in code a BitwisePortable kernel reaches; 0 certificates»"	BD-088 needs the banned set, scope and an exit-8 code (plan:12615), and no Part II code covers a scan finding. 246 follows 245 in the free 201–249 block.	P2.md	| G-DET | A consumer needs a higher class than the certificate records | 220 DeterminismClassInsufficient (3) |	| G-DET | A consumer needs a higher class than the certificate records; `xtask check-det` finds a banned transcendental or an undeclared dependency | 220 DeterminismClassInsufficient (3); 246 DeterminismScanViolation (8) |	BD-088: banned set, scope, 246 (exit 8), roster and the two-record form; BD-040: row 246 DeterminismScanViolation exit 8 (patched under B3D-WP-02a-03)
+B3D-WP-02b-14	plan+beads	"§36.1 names the evidence blobs (primary edit, P6_lead):
+- outputs, measurements and kill assessments are named by their derive-key digests;
+- every other blob, meaning each inputs entry and Cargo.lock, is named by plain BLAKE3 of its raw bytes. Intake rechecks Cargo.lock against cargo_lock_sha256.
+
+BD-540 imports each record as one CELL-EVID record of the Custom kind GateRecord, whose body is the record's CAS root.
+
+Companion (P2 RecordKind comment): each cell owner lists its Custom numbers in its crate's CONTRACT.md and never reuses one. GateRecord's number is in fforest-ledger's.
+
+Companion edits. Apply them with the primary edit; each old occurs once in the post-WP-01 part, and all are also in EDITS_WP-02.tsv:
+(1) P2.md: old «Custom(u16) } // Custom: cell owner registers (P4 §27)» → new «Custom(u16) } // Custom: the cell owner lists each number, never reused, in its crate's CONTRACT.md (P4 §27)»"	"§36.1 says only ""digest-named evidence blobs"" (plan:11890–11891), and RecordKind's Custom is ""cell owner registers"" with no registry (plan:2071). CONTRACT.md is already the frozen per-crate listing (plan:12573)."	P6_lead.md	"`docs/delivery/gates/<GATE>/<digest>.json` and digest-named evidence blobs. WP-00/WP-01 close against
+verified exports. BD-540 validates and imports via S0/S1 idempotently by GateRecordId before ledger closure."	"`docs/delivery/gates/<GATE>/<digest>.json` and digest-named evidence blobs: `outputs`, `measurements` and each
+kill assessment are named by their derive-key digests above, every other blob (each `inputs` entry and
+`Cargo.lock`, which intake rechecks against `cargo_lock_sha256`) by plain BLAKE3 of its raw bytes. WP-00/WP-01
+close against verified exports. BD-540 validates and imports via S0/S1 idempotently by GateRecordId before
+ledger closure, as one `CELL-EVID` record of the `Custom` kind GateRecord whose body is the record's CAS root."	BD-540: import as one CELL-EVID GateRecord record; find blobs by the stated names; Cargo.lock from its blob; BD-007: export names blobs as stated; BD-081: CELL-GYM Custom numbers listed in fforest-gym CONTRACT.md
+B3D-WP-02b-15	bead-only	"- **Storage model.** ext4 on x86_64-linux and APFS on aarch64-darwin. Every other filesystem opens read-only (245, B3D-WP-02a-03).
+- **Crash method.** VM power-off or dm-flakey on Linux; force-detaching a disk image on macOS.
+- **Record.** A P-8 storage-model JSON under docs/delivery/ledger/. GATE-LEDGER-01's measurements bind its digest."	"BD-651 must ""record the supported storage model"" for each admitted filesystem (plan:12618), and §12.4 pins sync semantics per target (plan:2027)."				BD-651: ext4/APFS model, crash methods, P-8 storage-model JSON; BD-078: measurements bind the storage-model digest
+B3D-WP-02b-16	bead-only	"The lane's (a).
+- The authority and tombstone journals are synthetic P-8 fixtures.
+- The retention index is the same as B3D-WP-02a-12.
+- ""Older than N−1"" is a test-only format family, v1/v2/v3, with a pinned v1 reader.
+- Until the owner picks the backup cipher, the drill uses a fixture cipher.
+- RPO and RTO go in GATE-LEDGER-01's measurements."	The §28 types land at M2, and BD-652's drill is M0 (plan:12619). Fixtures keep the drill real without them.				BD-652: synthetic journals, v1/v2/v3 test family, fixture cipher, RPO/RTO in measurements; BD-078: measurements carry RPO and RTO
+B3D-WP-02b-17	plan+beads	"The FMT-BUNDLE-1 format (edit to the §12.6 bundle verb):
+- `<bundle>` is a directory holding a P-8 manifest.json: anchor rows, certificate roots, witness-receipt roots and registration record digests.
+- Beside it is a `cas/<hex[0:2]>/<hex>` FMT-CAS-1 tree of every object those reach.
+- BundleId = derive_key(""FMT-BUNDLE-1"") over the manifest bytes.
+A companion edit adds an FMT-BUNDLE-1 row to the P2 FMT register.
+
+Companion edits. Apply them with the primary edit; each old occurs once in the post-WP-01 part, and all are also in EDITS_WP-02.tsv:
+(1) P2.md: old «FMT-RECOVERY-1 | Signed backup cut and reconciled recovery receipt with explicit gaps | §12.4» → new «FMT-RECOVERY-1 | Signed backup cut and reconciled recovery receipt with explicit gaps | §12.4
+FMT-BUNDLE-1 | Offline ledger bundle: P-8 manifest over an FMT-CAS-1 object tree | §12.6»"	BD-840 verifies a bundle offline (plan:12621), BundleId is already a Digest32 id (plan:2215), and no format is given.	P2.md	"`fforest ledger replay <certificate>` (returns `match`, 219 or 243); `fforest ledger bundle verify <bundle>`
+  (offline check of digests, certificates and witness tokens)."	"`fforest ledger replay <certificate>` (returns `match`, 219 or 243); `fforest ledger bundle verify <bundle>`
+  (offline check of digests, certificates and witness tokens). FMT-BUNDLE-1: `<bundle>` is a directory holding a
+  P-8 `manifest.json` (anchor rows, certificate roots, witness-receipt roots, registration record digests) and a
+  `cas/<hex[0:2]>/<hex>` FMT-CAS-1 tree of every object they reach; `BundleId` is `derive_key(""FMT-BUNDLE-1"")`
+  over the manifest bytes."	BD-840: read FMT-BUNDLE-1 directories; tamper goldens; BD-070: bundle verify row: <bundle> is an FMT-BUNDLE-1 directory path
+B3D-WP-02b-18	bead-only	"The lane's (a).
+- features = derive_key(""FMT-STACK-1/probe-features"") over the P-8 JSON of the sorted (package id, enabled features) list.
+- binary = derive_key(""FMT-STACK-1/probe-binary"") over the binary's bytes.
+- peak_rss_kib comes from the child's rusage, normalized to KiB per target.
+- Rows persist under Admission.probes, as the plan states (plan:10180).
+- BD-077 reruns `xtask admit-probe` after BD-072…BD-076."	P-11 requires compiled probes per configuration (plan:10083), and ClosureProbe's fields are typed but not their digests.				BD-750: feature-graph and binary digests under the stated contexts; rusage RSS; BD-077: rerun admit-probe after BD-072…BD-076
+B3D-WP-02b-19	bead-only	"`ledger replay <certificate> --campaign <CampaignId>` covers a certificate that is not in the agent's CAS.
+- With --campaign, it sends status(CampaignId) and returns only the status result.
+- Without --campaign, an absent certificate refuses 217."	No §27.4 type carries a certificate digest (plan:8062–8064), so the verb cannot infer the campaign. CELL-GYM is unreadable to the agent (BD-082, plan:12609).				BD-070: replay row gains --campaign <CampaignId>; BD-082: sealed replay goes through --campaign and returns only the status result; BD-067: absent certificate without --campaign refuses 217
+B3D-WP-02b-20	bead-only	"Mirror BD-059. At BD-089, these crates' CONTRACT.md files list their frozen public API as `xtask api-listing` output, with each listing's digest in the exit close:
+- fforest-ledger;
+- fforest-runtime;
+- fforest-gym (arena and wire);
+- fforest-verify (forecast).
+`xtask api-listing --check` passes."	§41.3 freezes WP-02's interface at the exit bead (plan:12471), and BD-059 already defines the mechanism (plan:12573).				BD-089: api-listing freeze for the four crates

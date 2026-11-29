@@ -1,0 +1,73 @@
+# aud01_c003_mining.txt 2026-11-28T02:36:14Z  (committed state only; working tree is being modified by another agent)
+## HEAD
+408f1e12501f6c93584bc4d9853acaad0ad79104 2026-11-27 21:15:33 -0500
+## git log --format='%h %ci' -- Cargo.toml (last 6)
+8b5c77f7 2026-11-27 21:02:37 -0500 feat(geostat): variography with fitted nested anisotropic models (bd-237)
+021a58e6 2026-11-27 19:21:28 -0500 feat(fmine): project drillholes in fsqlite and reconcile touchstone flows
+f1d11037 2026-11-27 18:00:28 -0500 feat(qaqc): add fmine-qaqc crate for Corebox CRMs, blanks, duplicates, Gy FSE, censored MLE/ROS, and GATE-CORE-02 e-process + tampering monitors (BD-167, BD-168, BD-169, BD-282, BD-283, BD-284)
+1d7c2de3 2026-11-27 17:18:53 -0500 feat(service): add fmine-service crate and fmined daemon with per-role AppSpec supervisors, fenced leases, degraded exit 4, and Unix socket IPC (BD-119)
+6e1c3365 2026-11-27 15:14:48 -0500 feat(fmine-ledger): expose committed batches for projection catch-up
+99e6016e 2026-11-27 15:03:50 -0500 feat(drill): drillhole records on the ledger, corrected only by supersession (bd-163)
+## order of cited commits
+ac1f7c06 2026-11-27 18:33:17 -0500 count=1462
+5e95889e 2026-11-27 18:29:54 -0500 count=1459
+021a58e6 2026-11-27 19:21:28 -0500 count=1464
+1019f552 2026-11-27 20:20:21 -0500 count=1469
+1ea859e7 2026-11-27 20:38:09 -0500 count=1471
+408f1e12 2026-11-27 21:15:33 -0500 count=1475
+## 5e95889e: Cargo.lock packages=43
+-- Cargo.toml asupersync_pin:
+74:sole_async_runtime = "asupersync"
+75:asupersync_pin = "=0.5.0"
+## 021a58e6: Cargo.lock packages=279
+99: name = "asupersync"
+100: version = "0.6.2"
+101: source = "git+https://github.com/Dicklesworthstone/asupersync?rev=a5d23e8dd2c8d776bd02e2da8e38e6296600e84c#a5d23e8dd2c8d776bd02e2da8e38e6296600e84c"
+102: dependencies = [
+1131: name = "fsqlite"
+1132: version = "0.5.1"
+1133: source = "registry+https://github.com/rust-lang/crates.io-index"
+-- Cargo.toml asupersync_pin:
+75:sole_async_runtime = "asupersync"
+76:asupersync_pin = "=0.6.2"
+85:[patch.crates-io]
+86:asupersync = { git = "https://github.com/Dicklesworthstone/asupersync", rev = "a5d23e8dd2c8d776bd02e2da8e38e6296600e84c" }
+## 1019f552: Cargo.lock packages=279
+99: name = "asupersync"
+100: version = "0.6.2"
+101: source = "git+https://github.com/Dicklesworthstone/asupersync?rev=a5d23e8dd2c8d776bd02e2da8e38e6296600e84c#a5d23e8dd2c8d776bd02e2da8e38e6296600e84c"
+102: dependencies = [
+1131: name = "fsqlite"
+1132: version = "0.5.1"
+1133: source = "registry+https://github.com/rust-lang/crates.io-index"
+-- Cargo.toml asupersync_pin:
+75:sole_async_runtime = "asupersync"
+76:asupersync_pin = "=0.6.2"
+85:[patch.crates-io]
+86:asupersync = { git = "https://github.com/Dicklesworthstone/asupersync", rev = "a5d23e8dd2c8d776bd02e2da8e38e6296600e84c" }
+## 1ea859e7: Cargo.lock packages=279
+99: name = "asupersync"
+100: version = "0.6.2"
+101: source = "git+https://github.com/Dicklesworthstone/asupersync?rev=a5d23e8dd2c8d776bd02e2da8e38e6296600e84c#a5d23e8dd2c8d776bd02e2da8e38e6296600e84c"
+102: dependencies = [
+1131: name = "fsqlite"
+1132: version = "0.5.1"
+1133: source = "registry+https://github.com/rust-lang/crates.io-index"
+-- Cargo.toml asupersync_pin:
+75:sole_async_runtime = "asupersync"
+76:asupersync_pin = "=0.6.2"
+85:[patch.crates-io]
+86:asupersync = { git = "https://github.com/Dicklesworthstone/asupersync", rev = "a5d23e8dd2c8d776bd02e2da8e38e6296600e84c" }
+## 408f1e12: Cargo.lock packages=280
+99: name = "asupersync"
+100: version = "0.6.2"
+101: source = "git+https://github.com/Dicklesworthstone/asupersync?rev=a5d23e8dd2c8d776bd02e2da8e38e6296600e84c#a5d23e8dd2c8d776bd02e2da8e38e6296600e84c"
+102: dependencies = [
+1142: name = "fsqlite"
+1143: version = "0.5.1"
+1144: source = "registry+https://github.com/rust-lang/crates.io-index"
+-- Cargo.toml asupersync_pin:
+76:sole_async_runtime = "asupersync"
+77:asupersync_pin = "=0.6.2"
+86:[patch.crates-io]
+87:asupersync = { git = "https://github.com/Dicklesworthstone/asupersync", rev = "a5d23e8dd2c8d776bd02e2da8e38e6296600e84c" }

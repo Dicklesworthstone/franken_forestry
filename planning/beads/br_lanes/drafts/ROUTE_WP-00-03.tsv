@@ -1,0 +1,300 @@
+bead	req_id	change
+BD-011	B3D-WP-00-01	key the exactly-one main arm of 515 on the FF-AS-00 row's `admitted` state; tests for both sides [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-020	B3D-WP-00-01	planted 515 fixtures: two asupersync ids in one closure, and an admitted FF-AS-00 row with zero main ids
+BD-077	B3D-WP-00-01	its FF-AS-00 admission switches on 515's exactly-one main arm (B3D-WP-00-01)
+BD-002	B3D-WP-00-02	scan set, split-literal patterns, string arm refuses 523 under B3D-WP-00-02 [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-004	B3D-WP-00-03	adds active, boundaries, registries, approval_path/approval_sha256 and [[allow.amendment]] under B3D-WP-00-03; no GateRecordId field [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-003	B3D-WP-00-03	contract inventory = active FMT-ALLOW-1 row crates plus `boundaries` (B3D-WP-00-03)
+BD-023	B3D-WP-00-03	GATE-SCOPE-01 checks the row named by `active` (M0) (B3D-WP-00-03)
+BD-025	B3D-WP-00-03	GATE-CONTRACT-01 inventory comes from the active row (B3D-WP-00-03)
+BD-008	B3D-WP-00-03	reads the `registries` arrays of FMT-ALLOW-1 rows (B3D-WP-00-03, -14)
+BD-004	B3D-WP-00-04	WIP alarm predicate and `implemented` array under B3D-WP-00-04 [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-004	B3D-WP-00-05	owns FMT-VERBPLACE-1; 523 placement fixtures under B3D-WP-00-05 [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-302	B3D-WP-00-05	generator writes fforest-cli/src/verbs/placement.toml (FMT-VERBPLACE-1) and builds every surface from it (B3D-WP-00-05) [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-023	B3D-WP-00-05	the planted M3-verb fixture is an FMT-VERBPLACE-1 placement fixture (B3D-WP-00-05)
+BD-017	B3D-WP-00-06	depends+ BD-003; adds lift/analogue id resolution to check-contracts (B3D-WP-00-06) [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-018	B3D-WP-00-06	adds verb-name resolution to check-contracts (B3D-WP-00-06) [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-003	B3D-WP-00-06	check-contracts resolves refusal codes only; lift and verb arms belong to BD-017/BD-018 (B3D-WP-00-06)
+BD-006	B3D-WP-00-07	seeds code/name/exit/owner/retired pointer of every App. I row (B3D-WP-01a-13)
+BD-040	B3D-WP-00-07	completes retryable, retry_after_s, fix_cmd template and docs of its own refusal rows that BD-006 seeds; adds or renumbers no code (B3D-WP-00-07)
+BD-092	B3D-WP-00-07	completes retryable, retry_after_s, fix_cmd template and docs of its own refusal rows that BD-006 seeds; adds or renumbers no code (B3D-WP-00-07)
+BD-190	B3D-WP-00-07	completes retryable, retry_after_s, fix_cmd template and docs of its own refusal rows that BD-006 seeds; adds or renumbers no code (B3D-WP-00-07)
+BD-370	B3D-WP-00-07	completes retryable, retry_after_s, fix_cmd template and docs of its own refusal rows that BD-006 seeds; adds or renumbers no code (B3D-WP-00-07)
+BD-230	B3D-WP-00-07	completes retryable, retry_after_s, fix_cmd template and docs of its own refusal rows that BD-006 seeds; adds or renumbers no code (B3D-WP-00-07)
+BD-302	B3D-WP-00-07	completes retryable, retry_after_s, fix_cmd template and docs of its own refusal rows that BD-006 seeds; adds or renumbers no code (B3D-WP-00-07)
+BD-391	B3D-WP-00-07	completes retryable, retry_after_s, fix_cmd template and docs of its own refusal rows that BD-006 seeds; adds or renumbers no code (B3D-WP-00-07)
+BD-006	B3D-WP-00-08	seeds retired_by and alt_exits, string codes and [[block]] rows; collision and block checks under B3D-WP-00-08 [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-040	B3D-WP-00-08	RefusalRow gains alt_exits and retired_by (B3D-WP-00-08); Rust constants carry both
+BD-092	B3D-WP-00-08	tombstones 263, 551, 552, 554 carry retired_by pointers (B3D-WP-00-08)
+BD-006	B3D-WP-00-09	block table: P3A 130–159, Part II 101–122/201–249/490–499; the clean App. I round-trip passes at 157 (B3D-WP-00-09)
+BD-028	B3D-WP-00-10	builds fforest-core::registry and xtask::toml over one fixture corpus (B3D-WP-00-10) [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-004	B3D-WP-00-10	depends+ BD-028; reads allowlist.toml with xtask::toml (B3D-WP-00-10)
+BD-006	B3D-WP-00-10	depends+ BD-028; reads refusals.toml with xtask::toml (B3D-WP-00-10)
+BD-007	B3D-WP-00-11	lands xtask::blake3 as lift L-08 with the provenance header (B3D-WP-00-11) [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-017	B3D-WP-00-11	writes L-08's lifts.toml row; check-lifts covers xtask::blake3 (B3D-WP-00-11) [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-007	B3D-WP-00-12	implements the recorder protocol of B3D-WP-00-12 [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-023	B3D-WP-00-12	check-allowlist writes the FFOREST_GATE_MEASURE document; planted fixtures are controls (B3D-WP-00-12)
+BD-024	B3D-WP-00-12	check-layers writes the FFOREST_GATE_MEASURE document; planted fixtures are controls (B3D-WP-00-12)
+BD-025	B3D-WP-00-12	check-contracts writes the FFOREST_GATE_MEASURE document; both planted negatives are controls (B3D-WP-00-12)
+BD-026	B3D-WP-00-12	scope closure via xtask gate closure --milestone M0 (B3D-WP-00-12) [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-027	B3D-WP-00-12	provisional = verified export not yet imported by BD-540; ordinary verdict rule (B3D-WP-00-12)
+BD-540	B3D-WP-00-12	reads blobs from docs/delivery/gates/<GATE>/blobs/; record host is a hosts.toml id (B3D-WP-00-12)
+BD-007	B3D-WP-00-13	seeds GATE-REG-01, GATE-SCOPE-01, GATE-LAYER-01, GATE-CONTRACT-01, GATE-SUB-02 with claim Discipline, register owners, one M0 run (B3D-WP-00-13, B3D-WP-02b-11)
+BD-023	B3D-WP-00-13	"freezes GATE-SCOPE-01 run (M0, scope ""repo"") before its first record (B3D-WP-00-13)"
+BD-024	B3D-WP-00-13	"freezes GATE-LAYER-01 run (M0, scope ""repo"") before its first record (B3D-WP-00-13)"
+BD-025	B3D-WP-00-13	"freezes GATE-CONTRACT-01 run (M0, scope ""repo"") before its first record (B3D-WP-00-13)"
+BD-026	B3D-WP-00-13	"freezes GATE-REG-01 run (M0, scope ""repo"") before its first record (B3D-WP-00-13)"
+BD-027	B3D-WP-00-13	"freezes GATE-SUB-02 run (M0, scope ""quarterly""); quarter bound in measurements (B3D-WP-00-13)"
+BD-008	B3D-WP-00-14	active-registry rule and catalogue pairs of B3D-WP-00-14 [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-004	B3D-WP-00-14	writes each [[allow]] row `registries` list: H.1 paths due by that milestone (B3D-WP-00-14)
+BD-026	B3D-WP-00-14	GATE-REG-01 records the B3D-WP-00-14 comparisons
+BD-009	B3D-WP-00-15	BeadId = external_ref plan id; artifact store docs/delivery/artifacts/; lowercase hex; 240 for gate= (B3D-WP-00-15) [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-007	B3D-WP-00-15	records `bead` as the plan id passed by --bead (B3D-WP-00-15)
+BD-540	B3D-WP-00-15	record.bead is a plan id BD-nnn (B3D-WP-00-15)
+BD-010	B3D-WP-00-16	goldens follow the B3D-WP-00-16 enum spelling; candidate rows omit digests [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-022	B3D-WP-00-16	"basis strings are dotted CardBasis paths; Sitka row ""Moisture.DryBasis"" (B3D-WP-00-16) [done_when/title text: PATCHES_WP-00-03.tsv]"
+BD-449	B3D-WP-00-16	"maps dotted basis strings (""Moisture.DryBasis"", ""Gravity.AtMoisture.3/25"", ...) to CardBasis (B3D-WP-00-16, C4)"
+BD-502	B3D-WP-00-16	FaPin binary_digest and exit_table_digest use derive_key FMT-STACK-1/binary and FMT-STACK-1/exit-table (B3D-WP-00-16)
+BD-004	B3D-WP-00-16	closure keys and kinds values use unit-variant names (B3D-WP-00-16)
+BD-014	B3D-WP-00-17	xtask check-deny only; [[bans.skip]] ids/paths/retire; proof via cargo metadata --locked (B3D-WP-00-17) [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-542	B3D-WP-00-17	records fsci duplicate skips as deny.toml [[bans.skip]] ids/paths/retire tables (B3D-WP-00-17)
+BD-016	B3D-WP-00-18	static check-crossings (522/563) and check-formats (520) on xtask-local fixtures; writes registries/crossings.toml (FMT-CROSS-1); no by-digest exchange tests [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-117	B3D-WP-00-18	owns the by-digest FMT-CORPUS-1/FMT-MILLU-1 crossing (main reads roots without linking ingest); 522 uses the crossings.toml rows [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-077	B3D-WP-00-18	GATE-SUB-01 'only listed crossings' reads registries/crossings.toml (FMT-CROSS-1)
+BD-020	B3D-WP-00-18	the unlisted exchange/ format fixture is pending(BD-117) (B3D-WP-00-35)
+BD-017	B3D-WP-00-19	patch-file applier (zero fuzz), header rebuild, golden runner, origin mirror at target/xtask/origins; seeds A-01…A-05 with unlock M0/M2/M0/M0/none [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-440	B3D-WP-00-19	edits are registries/lift_patches/<sha256>.patch unified diffs; the first writes the four-line header
+BD-441	B3D-WP-00-19	edits are registries/lift_patches/<sha256>.patch unified diffs; the first writes the four-line header
+BD-442	B3D-WP-00-19	edits are registries/lift_patches/<sha256>.patch unified diffs; the first writes the four-line header
+BD-443	B3D-WP-00-19	edits are registries/lift_patches/<sha256>.patch unified diffs; the first writes the four-line header
+BD-444	B3D-WP-00-19	edits are registries/lift_patches/<sha256>.patch unified diffs; the first writes the four-line header
+BD-445	B3D-WP-00-19	edits are registries/lift_patches/<sha256>.patch unified diffs; the first writes the four-line header
+BD-188	B3D-WP-00-19	edits are registries/lift_patches/<sha256>.patch unified diffs; the first writes the four-line header
+BD-446	B3D-WP-00-19	GATE-LIFT-01 binds each row's patch digests with the origin blobs
+BD-018	B3D-WP-00-20	stage the seven substrate rows with the B3D-WP-00-20 values; mappings as subtables; checks run as `xtask check-verbs --static` [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-019	B3D-WP-00-20	the writer is the prepare leaf `fforest substrate drift record`; `substrate drift` is read-only [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-300	B3D-WP-00-20	extends `xtask check-verbs` beyond --static; validates [verb.id_discovery]/[verb.mcp] subtables
+BD-312	B3D-WP-00-20	MCP cluster packing covers the substrate rows; check-verbs --static recomputes their cluster
+BD-019	B3D-WP-00-21	FMT-DRIFT-1 store, probe JSON and derive_key domain, RFC 3339 `at`, quarter from the root commit date, per-move decisions, RePin gates [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-027	B3D-WP-00-21	GATE-SUB-02 re-derives the FMT-DRIFT-1 probe, checks every SiblingMove's decision and each RePin's gates
+BD-027	B3D-WP-00-21	depends+ BD-007: its provisional GATE-SUB-02 record is written by `xtask gate record`
+BD-018	B3D-WP-00-21	`substrate drift record` output_schema is FMT-DRIFT-1
+BD-021	B3D-WP-00-22	§31.10 step order and first-failing exit; FMT-CIRECEIPT-1 NDJSON receipt as a git note under refs/notes/fforest-ci; registries/hosts.toml reader; xtask ci verify-receipt [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-029	B3D-WP-00-22	fixture bare repository with the verify-receipt pre-receive hook [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-021	B3D-WP-00-23	depends+ BD-626
+BD-021	B3D-WP-00-23	depends+ BD-022
+BD-626	B3D-WP-00-23	check-artifacts runs as an xtask ci step at its bead position (B3D-WP-00-22)
+BD-022	B3D-WP-00-23	its golden and basis fixture run in xtask ci's cargo test --locked step
+BD-627	B3D-WP-00-23	xtask schedule is a report, not an xtask ci step
+BD-022	B3D-WP-00-24	string-level rows and fforest-core::registry basis lookup; the fixture is a string table [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-449	B3D-WP-00-24	maps FMT-CARDCONV-1 basis strings (BD-022) to §8.4 CardBasis/SgBasis/MoistureBasis
+BD-028	B3D-WP-00-25	TOML 1.0.0 subset: multi-line arrays allowed; quoted keys, `_` separators, hex/oct/bin, leading +, dates, inline tables, multi-line strings, inf/nan refuse 527; canonical bytes per B3D-WP-00-25 (file order, basic strings, P-8 floats with .0, one-line arrays, no comments)
+BD-626	B3D-WP-00-26	declarations as br labels produces:/consumes: (FMT id, reg:<stem>, bin:<name>) or artifacts:none; xtask check table; ancestry over blocks edges; closed undeclared bead exits 8; labels all WP-00 beads [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-627	B3D-WP-00-26	"reads edge kinds from br dependency metadata {""kind"": epistemic|legal|technical|sequencing}"
+BD-627	B3D-WP-00-27	labels p50:/p90:/res:, edge metadata kind, registries/schedule.toml constants, rework/caps/SplitMix64/refit model and outputs per B3D-WP-00-27 [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-001	B3D-WP-00-28	creates all 13 members as placeholders (manifest, no deps, one-line lib.rs; xtask main.rs) [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-080	B3D-WP-00-28	fills BD-001's fforest-gym placeholder and declares the fforest-sealer [[bin]] [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-091	B3D-WP-00-28	fills BD-001's fforest-ingest placeholder and declares the fforest-ingest bin
+BD-004	B3D-WP-00-28	M0 allowlist bins: xtask, fforest, fforest-sealer, fforest-ingest (its done_when patch is B3D-WP-03-40's)
+BD-301	B3D-WP-00-28	declares the `fforest` [[bin]] in fforest-cli's placeholder
+BD-120	B3D-WP-00-28	fills BD-001's fforest-landbase placeholder
+BD-150	B3D-WP-00-28	fills BD-001's fforest-growth placeholder
+BD-190	B3D-WP-00-28	fills BD-001's fforest-market placeholder
+BD-001	B3D-WP-00-29	edition 2024, version 0.0.0, publish = false via [workspace.package]; resolver 3; no license field until OPEN-SUB-RIDER; toolchain components rustfmt+clippy, profile minimal
+BD-005	B3D-WP-00-30	`xtask check-layers --graph <path>` writes FMT-LAYERGRAPH-1 (targets, edges; default and all features)
+BD-024	B3D-WP-00-30	stores the FMT-LAYERGRAPH-1 graph as a GATE-LAYER-01 evidence blob bound in the record [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-540	B3D-WP-00-30	"revalidates GATE-LAYER-01's FMT-LAYERGRAPH-1 blob with derive_key(""FMT-LAYERGRAPH-1"")"
+BD-010	B3D-WP-00-31	`xtask check-stack` 518 (admitted Consume row without lock line) and 526 (host tool differs); owner supplies the two tree ids (B3D-WP-02a-28); [U] fields absent; licence/exit fields per B3D-WP-00-31; rows incl. (FF-SIM-00, Lift, ingest) [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-010	B3D-WP-00-32	each FMT-STACK-1 row lists its lock package `crates` (names or name-*) [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-012	B3D-WP-00-32	suite packages by `crates`; vendor exports by recomputed tree id (518); bundles from docs/delivery/bundles/<sha256>.bundle (529 if missing); xtask is forestry for P-5/P-11; offline RemoteRef exits 5 [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-077	B3D-WP-00-32	copies each owner bundle (B3D-WP-02a-28) to docs/delivery/bundles/<sha256>.bundle as well as CAS
+BD-013	B3D-WP-00-33	B3D-WP-00-33 predicates: local fixture = CARGO_MANIFEST_DIR or relative literal in private cfg(test); entropy providers = getrandom, its direct dependents, RandomState; no build script in S0/K (516); std::thread::Builder or thread::scope outside runtime 516
+BD-015	B3D-WP-00-34	any held row blocks every release (269); reads tar, tar.gz, zip stored/deflate, others 269; root LICENSE at root or single top dir; .crate from cargo registry cache by checksum, missing exits 5
+BD-020	B3D-WP-00-35	`xtask planted` runner; pending(<bead>) fixtures for BD-750, BD-117, BD-077; results.ndjson fields per B3D-WP-00-35 [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-750	B3D-WP-00-35	activates the planted forbidden-feature (dev-dependency enabling nightly-outcome-try) and metadata-only admission fixtures in tests/planted
+BD-117	B3D-WP-00-35	activates the planted unlisted exchange/ format fixture in tests/planted
+BD-077	B3D-WP-00-35	activates the planted P-7 fixtures (±fsci P-8 goldens, 1/4-thread replay) in tests/planted
+BD-090	B3D-WP-03-01	owns the sources.toml SourceRow schema and codec [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-093	B3D-WP-03-01	enforces the E.1 binding tier rules on SourceRow rows
+BD-099	B3D-WP-03-01	adds the sources.toml SourceRow rows of the sources it mirrors (B3D-WP-03-01)
+BD-101	B3D-WP-03-01	adds the sources.toml SourceRow rows of the sources it mirrors (B3D-WP-03-01)
+BD-102	B3D-WP-03-01	adds the sources.toml SourceRow rows of the sources it mirrors (B3D-WP-03-01)
+BD-103	B3D-WP-03-01	adds the sources.toml SourceRow rows of the sources it mirrors (B3D-WP-03-01)
+BD-104	B3D-WP-03-01	adds the sources.toml SourceRow rows of the sources it mirrors (B3D-WP-03-01)
+BD-108	B3D-WP-03-01	data catalog reads SourceRow rows (key, products, licence, proxy_for, gotchas)
+BD-090	B3D-WP-03-02	sources.toml schema has no source-level observation key; EvidenceMethod lives on each ProductRecord (ADR-DATA-06)
+BD-096	B3D-WP-03-02	G-DATA-OBS reads only ProductRecord.method, never a per-source flag
+BD-108	B3D-WP-03-02	data catalog and data corpus audit report EvidenceMethod per product
+BD-090	B3D-WP-03-03	builds NoticeBundle, NoticeLine, ProductPolicy, Entitlement and the other §33.4 types not built by BD-030 (B3D-WP-01a-04)
+BD-093	B3D-WP-03-03	uses the WP-01 licence DTOs from fforest_core::data_contract (B3D-WP-01a-04)
+BD-092	B3D-WP-03-04	completes the fields of the §33.6 rows that BD-006 seeds; writes no code [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-006	B3D-WP-03-04	seeds the §33.6 rows 251–276, 553 and tombstones 263/551/552/554 (B3D-WP-03-04)
+BD-006	B3D-WP-03-05	check-refusals rejects any live code in 550–559 other than 553 (exit 8), plan:14575
+BD-092	B3D-WP-03-05	writes no row for 550 or 555–559; keeps the 551/552/554 tombstones
+BD-095	B3D-WP-03-06	custody/dictionary.toml ([[entry]] text/class, [[field]] name); NFKC + case-fold + non-alphanumeric collapse; whole-token exact/partial matcher; scans only under fforest-mirror (B3D-WP-03-06)
+BD-117	B3D-WP-03-06	data exchange promote runs the INV-DATA-2 dictionary scan before install (B3D-WP-03-06)
+BD-105	B3D-WP-03-06	the mill universe's 266 identity scan runs at promote under fforest-mirror
+BD-107	B3D-WP-03-06	the corpus's protected-text scan runs at promote under fforest-mirror
+BD-108	B3D-WP-03-06	data license-check reads the scan hit counts and redacted row ids, never the dictionary
+BD-109	B3D-WP-03-06	planted exact-hit (265, 266) and uncertain (held) fixtures
+BD-107	B3D-WP-03-07	held-out VAL selection is made by fforest-sealer in main after import; ingest emits public corpora only (B3D-WP-03-07)
+BD-115	B3D-WP-03-08	python3 -I stdlib tool under tools/week1/ (hashlib SHA-256) (B3D-WP-03-08)
+BD-116	B3D-WP-03-08	python3 -I stdlib tool under tools/bootchain/; vendored pure-Python BLAKE3 from planning/repro/r4_p2_checks.py checked against the official vectors (B3D-WP-03-08)
+BD-116	B3D-WP-03-09	"Receipt manifest = derive_key(""FMT-BOOTCHAIN-1/receipt"") over P-8 [head_seq, head, info_sets]; daily push to the §28.17 remote; stores the GitReceive token (B3D-WP-03-09)"
+BD-289	B3D-WP-03-09	verifies BootReceipt GitReceive signatures at import with BD-068's verifier (218)
+BD-116	B3D-WP-03-10	info_set values are BD-115 content_sha256 digests (B3D-WP-03-10)
+BD-114	B3D-WP-03-10	Week-1 FMT-SNAP-1 snapshots cover every blob a bootstrap info set lists
+BD-289	B3D-WP-03-10	maps info-set sha256 to FMT-SNAP-1 entries; a missing snapshot is an INV-FCST-1 failure (225, stays missing)
+BD-108	B3D-WP-03-11	M0 resolvers.toml rows: verified TTPT/LDAF lags only; other values are an owner action; no placeholder rows (B3D-WP-03-11)
+BD-116	B3D-WP-03-11	week-2 fixture lanes cite only complete resolvers.toml rows
+BD-108	B3D-WP-03-12	writes FMT-VERBS-1 rows for all ten §33.7 leaves [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-117	B3D-WP-03-12	writes the data exchange promote FMT-VERBS-1 row [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-094	B3D-WP-03-12	writes no verb row; data catalog is BD-108's (B3D-WP-03-12)
+BD-115	B3D-WP-03-13	each m0_week1_mirror.toml row needs a rationale line in docs/delivery/m0_week1_selection.md, owner-reviewed before capture (B3D-WP-03-13)
+BD-101	B3D-WP-03-13	captures the Data Lead's named Week-1 rows (B3D-WP-03-13)
+BD-102	B3D-WP-03-13	captures the Data Lead's named Week-1 rows (B3D-WP-03-13)
+BD-104	B3D-WP-03-13	captures the Data Lead's named Week-1 rows (B3D-WP-03-13)
+BD-099	B3D-WP-03-14	OPEN-DATA-1 query log: stated predicate, sqlite3 version and SHA-256, SHA-256 manifest in docs/delivery/; counts provisional (B3D-WP-03-14)
+BD-331	B3D-WP-03-14	recomputes the OPEN-DATA-1 counts under §14's pair predicate
+BD-179	B3D-WP-03-14	its §14 pair predicate supersedes BD-099's provisional counts
+BD-113	B3D-WP-03-15	wall time and peak RSS per state on the gate record's host [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-905	B3D-WP-03-15	its export runs under the same per-state bounds when it stands in for fsqlite
+BD-097	B3D-WP-03-16	ImportQuarantineRegion caps come from the dialect row's max_bytes/max_rows; an over-cap input refuses 261 before staging (B3D-WP-03-16)
+BD-108	B3D-WP-03-16	data quarantine reads caps from the bound dialect row; no cap flags
+BD-090	B3D-WP-03-17	BanReason::RestrictedProvincialLicence in the S0 enum and its golden (B3D-WP-03-17)
+BD-093	B3D-WP-03-17	SK SFVI is T4Banned { reason: RestrictedProvincialLicence }
+BD-109	B3D-WP-03-17	planted SK SFVI negative refuses 251
+BD-094	B3D-WP-03-18	NOTICE.txt block layout (Source/Licence/Terms-SHA256/text/Changes) and P-8 NoticeBundle JSON in its golden (B3D-WP-03-18)
+BD-090	B3D-WP-03-19	CoverageMask S0 type and FMT-COVMASK-1 codec [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-096	B3D-WP-03-19	evaluates FMT-COVMASK-1 masks (via fforest-geo) for IDS, GEDI and SSURGO forprod
+BD-101	B3D-WP-03-19	produces the SSURGO forprod and LANDFIRE/LCMS masks it needs as FMT-COVMASK-1
+BD-102	B3D-WP-03-19	produces IDS survey-extent masks as FMT-COVMASK-1
+BD-107	B3D-WP-03-19	binds FMT-COVMASK-1 roots in the MVC-0 corpus
+BD-090	B3D-WP-03-20	TerrainThresholds strictly ascending; invalid S0 records refuse 218 (B3D-WP-03-20)
+BD-108	B3D-WP-03-20	resolvers.toml unknown tag, inverted lag bounds or prior_rho outside [0,1] refuse 218; 527 only for TOML outside the subset
+BD-092	B3D-WP-03-22	writes §33.6 fix_cmd templates; unresolved ones render null with the prose hint until BD-108 (B3D-WP-03-22)
+BD-108	B3D-WP-03-22	acceptance re-runs check-refusals with every data-lane fix_cmd resolving [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-092	B3D-WP-03-23	completes the 410 row at M0 [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-006	B3D-WP-03-23	seeds 410 (exit 7, owner §23.5) at M0 under B3D-WP-01a-13
+BD-095	B3D-WP-03-23	emits 410 from the M0 registry row
+BD-485	B3D-WP-03-23	reuses the 410 row unchanged; adds no refusal row (B3D-WP-03-23)
+BD-091	B3D-WP-03-25	fsqlite confined to fforest-ingest::sources at M0 [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-113	B3D-WP-03-25	GPKG user-table reads go through fforest-ingest::sources [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-013	B3D-WP-03-25	fsqlite allowed only in fforest-geo::gpkg and fforest-ingest::sources (FF-SQL-00 confined_to)
+BD-010	B3D-WP-03-25	FF-SQL-00 golden confined_to = [fforest-geo::gpkg, fforest-ingest::sources]
+BD-135	B3D-WP-03-25	GeoPackage-via-fsqlite stays in fforest-geo::gpkg (no change; B3D-WP-03-25)
+BD-113	B3D-WP-03-26	depends+ BD-089
+BD-113	B3D-WP-03-26	records GATE-SUB-01 and admit-probe on its revision and writes FF-SQL-00's Admission [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-091	B3D-WP-03-26	writes no Admission; FF-SQL-00 stays a candidate until BD-113 [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-119	B3D-WP-03-26	checks FF-SQL-00 admitted [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-092	B3D-WP-03-27	tests the 260/272 rows and exits only [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-097	B3D-WP-03-27	owns the 260 missing-dialect trigger test (already in done_when)
+BD-105	B3D-WP-03-27	owns the 272/8 malformed FMT-MILLEVT-1 trigger test (already in done_when)
+BD-092	B3D-WP-03-28	retryable true only for 268 and 553; 258 and 270 false; retry_after_s null on every row (B3D-WP-03-28)
+BD-093	B3D-WP-03-29	Entitlement valid iff from ≤ d ≤ until, d = UTC civil date of as_of; checked at admission and at every export, 274 (B3D-WP-03-29)
+BD-109	B3D-WP-03-29	planted entitlement fixtures on from, until and until+1, at admission and at export
+BD-098	B3D-WP-03-30	redirect_hosts, max_requests_per_s, raw-header custody, argv redaction [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-108	B3D-WP-03-30	data mirror applies the FMT-MIRROR-ID-1 redirect and rate keys
+BD-115	B3D-WP-03-30	Week-1 capture applies the same redirect, rate and redaction rules (B3D-WP-03-30)
+BD-098	B3D-WP-03-31	writes protected raw bytes to custody/ and only MirrorReceipt plus locator to mirror/ [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-115	B3D-WP-03-31	protected captures land in custody/ [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-119	B3D-WP-03-31	checks custody/ is agent-unreadable and mirror/ has no protected payload [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-099	B3D-WP-03-31	protected (T3/confidential) captures go to custody/ (B3D-WP-03-31)
+BD-101	B3D-WP-03-31	protected (T3/confidential) captures go to custody/ (B3D-WP-03-31)
+BD-102	B3D-WP-03-31	protected (T3/confidential) captures go to custody/ (B3D-WP-03-31)
+BD-103	B3D-WP-03-31	protected (T3/confidential) captures go to custody/ (B3D-WP-03-31)
+BD-104	B3D-WP-03-31	protected (T3/confidential) captures go to custody/ (B3D-WP-03-31)
+BD-108	B3D-WP-03-31	data quarantine over a custody/ input requires the fforest-mirror role (330); an agent's data verify checks the role's receipt for protected objects (B3D-WP-03-31)
+BD-114	B3D-WP-03-31	snapshots in CAS carry no protected payload; protected bytes stay in custody/
+BD-101	B3D-WP-03-32	captures the GATE-INT-FSQL-02 GeoPackage: wedge SSURGO GPKG if published, else the Data Lead's named Week-1 GPKG row (B3D-WP-03-32)
+BD-113	B3D-WP-03-32	its one GPKG is BD-101's capture (B3D-WP-03-32)
+BD-115	B3D-WP-03-33	mirror/week1/receipts/<source_id>__<release>.json, raw at mirror/week1/raw/ or custody/week1/raw/; TimeSource Mirror, receipt null, lo/hi rule; members [] (B3D-WP-03-33)
+BD-098	B3D-WP-03-33	at admission decodes Week-1 receipts (218 if noncanonical), recomputes members and reissues keeping retrieved bounds
+BD-090	B3D-WP-03-33	MirrorReceipt codec decodes the Week-1 P-8 files
+BD-110	B3D-WP-03-33	GATE-DATA-02 reads the Week-1 receipt files at the pinned paths
+BD-115	B3D-WP-03-34	terms mismatch: capture to custody/, separate terms snapshot, Pending/268 terms-change event until the owner re-pins (B3D-WP-03-34)
+BD-098	B3D-WP-03-34	same terms-change handling for scheduled fetches
+BD-110	B3D-WP-03-34	GATE-DATA-02 lists terms-change events among pending sources
+BD-095	B3D-WP-03-35	per-source statutory markers via SourceRow.confidentiality; FIADB/TPO FiaTpoProtected, POP_EVAL none, parcel ParcelPiiStripped (B3D-WP-03-35)
+BD-099	B3D-WP-03-35	FIADB SQLite rows carry FiaTpoProtected; POP_EVAL rows carry none
+BD-102	B3D-WP-03-35	TPO rows carry FiaTpoProtected
+BD-115	B3D-WP-03-36	each manifest row carries a Data-Lead-verified canonical URL and date; otherwise Pending/268 (B3D-WP-03-36)
+BD-099	B3D-WP-03-36	checks the POP_EVAL CSV against the SQLite member table by digest
+BD-102	B3D-WP-03-36	IDS and GHGRP AA rows use the Data Lead's verified URLs
+BD-103	B3D-WP-03-37	adds the units.toml/region rows it needs under FMT-UNITS-1 rules; tokens and headers from the captured TTPT/LDAF issues with PDF SHA-256 (B3D-WP-03-37)
+BD-104	B3D-WP-03-37	same for USD/MBF, CAD/m³ and its regions (B3D-WP-03-37)
+BD-115	B3D-WP-03-37	manifest lists the Data Lead's expected TTPT issues and LDAF quarters
+BD-091	B3D-WP-03-40	declares the fforest-ingest bin [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-002	B3D-WP-03-40	M0 bin list includes fforest-ingest [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-004	B3D-WP-03-40	M0 allowlist bins include fforest-ingest [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-090	B3D-WP-03-40	IngestLeafResult S0 DTO in fforest-core::data_contract [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-108	B3D-WP-03-40	ingest-backed leaves spawn fforest-ingest via fforest-runtime; result line in CAS; 218 on a bad line [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-016	B3D-WP-03-40	check-crossings accepts the data-leaf result line INV-SUB-1 row (FMT-DATASRC-1)
+BD-100	B3D-WP-03-40	e2e calls `fforest data …`, which runs the fforest-ingest bin (B3D-WP-03-40)
+BD-105	B3D-WP-03-40	e2e calls `fforest data …`, which runs the fforest-ingest bin (B3D-WP-03-40)
+BD-106	B3D-WP-03-40	e2e calls `fforest data …`, which runs the fforest-ingest bin (B3D-WP-03-40)
+BD-107	B3D-WP-03-40	e2e calls `fforest data …`, which runs the fforest-ingest bin (B3D-WP-03-40)
+BD-141	B3D-WP-03-40	`fforest landbase compile` runs the same fforest-ingest bin (B3D-WP-03-40)
+BD-105	B3D-WP-03-41	S0-side tests only; no K2 projection at M0 [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-196	B3D-WP-03-41	owns the ResidueOutletRef wrap test on BD-105's FMT-MILLU-1 digest (B3D-WP-03-41)
+BD-199	B3D-WP-03-41	owns the ReceiptObservation-not-capacity projection test on the same digest
+BD-105	B3D-WP-03-42	depends+ BD-104
+BD-104	B3D-WP-03-42	declared MVC-0 drivers include EPA FRS/ECHO, EIA-63C, CBP and the woody co-gen list (B3D-WP-03-42)
+BD-105	B3D-WP-03-42	mirrors each FMT-MILLEVT-1 primary document via data mirror; receipt_sha256 = its content_sha256
+BD-106	B3D-WP-03-44	stub = fvs-linux-build.toml [[build]] row with source_rev absent from oracle-sbom.toml → 526/6; validator in fforest-ingest::licence; FVS row plus a held NVEL row (B3D-WP-03-44)
+BD-153	B3D-WP-03-44	joins the FVS build on oracle-sbom.toml source_rev
+BD-155	B3D-WP-03-44	reads the held NVEL carve-out row
+BD-675	B3D-WP-03-44	reads the held NVEL carve-out row
+BD-105	B3D-WP-03-45	MillJurisdiction hex per P-8; UTC date rule; evidence/supersedes as CAS roots (B3D-WP-03-45)
+BD-016	B3D-WP-03-45	FMT-MILLU-1 crossing golden freezes these encodings
+BD-058	B3D-WP-03-45	P-8 golden includes a MillJurisdiction one-key hex case
+BD-108	B3D-WP-03-46	resolver list --domain takes one domain (262 on two or more); FMT-RESOLVER-1 accepts only FirstPublicationHashed; rows carry source_key; snapshot takes --release <label> [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-420	B3D-WP-03-46	round-trips the FMT-RESOLVER-1 source_key key [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-907	B3D-WP-03-46	the us.sec.10k.south row's source_key names the SEC sources.toml row; each 10-K snapshot passes --release <accession> (B3D-WP-03-46)
+BD-107	B3D-WP-03-47	empty Landbase/pair roots allowed at M0; corpus_id label; --corpus takes the manifest root; tier-built membership (218 above tier) [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-111	B3D-WP-03-47	GATE-DATA-03 at M1 checks a later FMT-CORPUS-1 manifest that binds the oracle Landbase root (B3D-WP-03-47)
+BD-108	B3D-WP-03-48	fforest-mirror role = effective uid of the fforest-mirror account, checked before any I/O; tests inject the uid [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-115	B3D-WP-03-48	runs as the fforest-mirror account; owns scripts/host/mirror-user.sh --dry-run [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-098	B3D-WP-03-48	data mirror uses the uid role check (330, zero staged bytes)
+BD-117	B3D-WP-03-48	exchange promote uses the uid role check (330 leaves exchange unchanged)
+BD-117	B3D-WP-03-49	exchange/<format-id>/<digest>/ layout; PromoteReceipt; FMT-SNAP-1 decode; non-regular staged entry 218 [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-111	B3D-WP-03-50	GATE-DATA-03's timely Landbase means compiled by month 3 (lead ruling E5) [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-007	B3D-WP-03-51	seed GATE-DATA-01 Security, GATE-DATA-02/03 Discipline (owner §33.10, arms []), GATE-INT-FSQL-02 Parity (owner §30.11, arms [KILL-SUB-FSQL]) (B3D-WP-03-51)
+BD-109	B3D-WP-03-51	freeze the GATE-DATA-01 M0 scope and argv before the first run (B3D-WP-02b-11)
+BD-110	B3D-WP-03-51	freeze the GATE-DATA-02 M0 scope and argv before the first run (B3D-WP-02b-11)
+BD-111	B3D-WP-03-51	freeze the GATE-DATA-03 M1 scope and argv before the first run (B3D-WP-02b-11)
+BD-113	B3D-WP-03-51	freeze the GATE-INT-FSQL-02 M0 scope and argv before the first run (B3D-WP-02b-11)
+BD-116	B3D-WP-03-52	archive drill inputs: owner-transcribed per-stream CSVs citing BD-115 digests plus a frozen ids.csv; balance by truncation to the minimum m [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-108	B3D-WP-03-53	data verify gains --manifest <toml> (Week-1 rows; release vs vintage_tag 258) [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-110	B3D-WP-03-53	runs data verify --manifest registries/m0_week1_mirror.toml --perturb-check; 258 on a vintage mismatch [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-110	B3D-WP-03-54	writes and freezes docs/delivery/data/source_consumers.csv as a GATE-DATA-02 input [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-119	B3D-WP-03-54	holds dependents by the derived source→consumer map, which covers the frozen Week-2 table [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-905	B3D-WP-03-55	depends+ BD-100; dialect rows from BD-100 (FIADB) and BD-101 (GeoPackage); Real/Bytes cells; transferred = true [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-097	B3D-WP-03-55	EmittedCell Real(u64) and Bytes, column role bytes, QuarantineReport.transferred round-trip [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-100	B3D-WP-03-55	authors the FIADB FMT-DIALECT-1 rows used by both the fsqlite path and BD-905's fallback (B3D-WP-03-55)
+BD-101	B3D-WP-03-55	authors the FMT-DIALECT-1 rows of the gate's GeoPackage (B3D-WP-03-32, -55)
+BD-110	B3D-WP-03-56	verdict: Pass with Verified or held Pending/268 rows; Fail on any 267 or 218 [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-119	B3D-WP-03-56	lists GATE-DATA-02's held Pending/268 rows at M0 closure (B3D-WP-03-56)
+BD-118	B3D-WP-03-57	depends+ BD-419; the drill runs on a digest-identical replica of the served graph [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-112	B3D-WP-03-57	depends+ BD-117; FMT-DATATOMB-1 journal; reverse closure = CAS lineage ∪ LicenceSet.sources; withdraw via BD-117; 275; ConfirmedHarmful [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-117	B3D-WP-03-57	builds data exchange withdraw and its FMT-VERBS-1 row [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-092	B3D-WP-03-57	registers FFOREST-REF-275 SourceRevoked (exit 7) [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-112	B3D-WP-03-58	KILL-DATA-01/02 predicates: LA on owner thresholds, 268 neither, calendar months >24, notice snapshot, BlockedByData [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-119	B3D-WP-03-58	exercises the B3D-WP-03-58 KILL-DATA-01 predicates at M0 closure
+BD-113	B3D-WP-03-59	FF-ORA-SQLITE3; builds FMT-FSQL02-1 in fforest-ingest::sources; per-file budget; timeout 553 Indeterminate; over budget within 2× is Fail without kill [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-905	B3D-WP-03-59	reuses BD-113's FMT-FSQL02-1 framing and hash [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-093	B3D-WP-03-60	264 detection: provenance tags plus exact SHA-256 in license-check; mirror-role verbatim scan over max_verbatim_bytes [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-117	B3D-WP-03-60	promote runs BD-093's verbatim scan on export members under fforest-mirror (264) (B3D-WP-03-60)
+BD-109	B3D-WP-03-60	adds a planted over-cap verbatim quote that returns 264 (B3D-WP-03-60)
+BD-093	B3D-WP-03-61	unequal obligations for one source id refuse 276 [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-090	B3D-WP-03-61	ConflictingObligation surfaces as FFOREST-REF-276 ConflictingSourceObligation (B3D-WP-03-61)
+BD-092	B3D-WP-03-61	registers FFOREST-REF-276 ConflictingSourceObligation (exit 7) [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-006	B3D-WP-03-61	seeds the new FFOREST-REF-275 and FFOREST-REF-276 App. I rows (code, name, exit 7, owner §33.6), as for every §33.6 row (B3D-WP-03-04)
+BD-094	B3D-WP-03-62	notice digests = SHA-256 of the P-8 NoticeBundle JSON [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-107	B3D-WP-03-62	notice_bundle_sha256 is the SHA-256 of the P-8 NoticeBundle JSON (B3D-WP-03-62)
+BD-108	B3D-WP-03-62	DataLaneProvenance.notice_digest is the SHA-256 of the P-8 NoticeBundle JSON (B3D-WP-03-62)
+BD-109	B3D-WP-03-62	253 checks hash the P-8 NoticeBundle JSON (B3D-WP-03-62)
+BD-095	B3D-WP-03-63	TPO inversion = keyed below the published cell, or a differencing isolation (252) [done_when/title text: PATCHES_WP-00-03.tsv]
+BD-105	B3D-WP-03-63	runs BD-095's TPO inversion check on AnalogMillUniverse outputs (B3D-WP-03-63)
+BD-109	B3D-WP-03-63	plants a below-cell TPO output and a differencing pair, each returning 252 (B3D-WP-03-63)
+BD-097	B3D-WP-03-64	dialect-row schema violations refuse 218 naming file, row and key; over-cap input 261 (B3D-WP-03-16) [done_when/title text: PATCHES_WP-00-03.tsv]

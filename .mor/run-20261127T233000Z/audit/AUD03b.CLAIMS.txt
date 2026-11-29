@@ -1,0 +1,34 @@
+# AUD03b claim list (gym design and exploits) — run 20261127T233000Z
+# = BATCHES.md section 3 AUD03 (56) minus AUD03a.CLAIMS.txt (25). 31 records.
+# Auditor: aud03b-fresh-agent (independent; author of none of these records)
+C013
+C016
+C018
+C031
+C037
+C042
+C043
+C048
+C049
+C068
+C069
+C070
+C071
+C072
+C073
+C074
+C075
+C076
+C077
+C078
+C079
+C080
+C083
+C084
+C085
+C086
+C087
+C088
+C089
+C101
+C102

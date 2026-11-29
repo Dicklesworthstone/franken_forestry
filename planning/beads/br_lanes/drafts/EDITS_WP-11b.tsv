@@ -1,0 +1,41 @@
+req_id	part	old	new
+B3D-WP-11b-01	P3B.md	GATE-MILL-01 | M2 mill known answers	GATE-MILL-01 | KnownAnswer: M2 mill known answers
+B3D-WP-11b-01	P3B.md	GATE-MILL-02 | M3 kiln (= B4-KILN)	GATE-MILL-02 | Reconciliation: M3 kiln (= B4-KILN)
+B3D-WP-11b-01	P3B.md	GATE-MILL-03 | M2 balance:	GATE-MILL-03 | KnownAnswer: M2 balance:
+B3D-WP-11b-01	P3C.md	GATE-RISK-TAIL-01 | G-RISK-2 refuses all	GATE-RISK-TAIL-01 | KnownAnswer: G-RISK-2 refuses all
+B3D-WP-11b-01	P3C.md	GATE-RISK-BACKBONE-01 | k registered means	GATE-RISK-BACKBONE-01 | Reconciliation: k registered means
+B3D-WP-11b-01	P3C.md	GATE-RISK-ABS-01 | 0/200 IID guard misses	GATE-RISK-ABS-01 | KnownAnswer: 0/200 IID guard misses
+B3D-WP-11b-01	P3C.md	GATE-OBL-01 | 12/12 eligible → `ReliefPending`, 0 of 48	GATE-OBL-01 | KnownAnswer: 12/12 eligible → `ReliefPending`, 0 of 48
+B3D-WP-11b-01	P3C.md	GATE-OBL-02 | ≥ 50 planted priced	GATE-OBL-02 | KnownAnswer: ≥ 50 planted priced
+B3D-WP-11b-01	P3C.md	GATE-OBL-03 | ≥ 95% of FS-1 synthetic requirement × unit cells get a state | §23.7	GATE-OBL-03 | Discipline: ≥ 95% of FS-1 synthetic requirement × unit cells get a state | §23.7
+B3D-WP-11b-11	P5A.md	K0, S0 (growth → cards, belief → growth)	K0, S0 (growth → cards, belief → growth, hazard → `growth::state`)
+B3D-WP-11b-17	P3C.md	  registers both (OPEN-RISK-7) the gate is Pending. Tails are lower bounds.	"  registers both (OPEN-RISK-7), the M2 run is a predeclared NotApplicable (no admitted card) and the generator
+  stays Assumed with no fitted release. Tails are lower bounds."
+B3D-WP-11b-30	P5A.md	other `built` set; the file is required once `fforest-cli/src/verbs/` exists.	"other `built` set; the file is required once `fforest-cli/src/verbs/` exists. A row at the ceiling with no
+handler adapter (`xtask check-verbs`) is `[""locked-name""]` (322); below the ceiling that set refuses 523."
+B3D-WP-11b-34	P3C.md	    locator: Url, applies: Predicate, effects: Vec<RequirementEffect> /* ≥ 1 */, commitment: EsCommitment }	"    locator: Url, effective: ForestTime /* the edition's effective date */, applies: Predicate,
+    effects: Vec<RequirementEffect> /* ≥ 1 */, commitment: EsCommitment }"
+B3D-WP-11b-35	P3C.md	pub struct ExemptionClaim { regime: RequirementSet, conditions: Vec<(ConditionId, Tri)>, recapture: Predicate }	"pub struct ExemptionClaim { regime: RequirementSet, conditions: Vec<(ConditionId, Tri)>, recapture: Predicate }
+pub enum ExemptionRoute { Candidate, PermitPath }  // Candidate only if every condition is Met, recapture NotMet
+pub struct ExemptionCheck { claim: ExemptionClaim, recapture: Tri, route: ExemptionRoute }
+// G-OBL-3 and exemption input: built by K3/K4 callers and §26; the verbs read it as a P-8 JSON file
+pub enum RequirementTerm { Satisfy { requirement: RequirementId, cost: ClaimRef },
+    Violate { requirement: RequirementId, term: ClaimRef } }  // a fine, penalty or enforcement probability
+pub struct PlanLineProjection { line: PlanLineId, unit: UnitId, action: ActionClassId, footprint: FootprintRef,
+    window: TimeInterval, notices: Vec<(SignatureActId, ForestTime)>, terms: Vec<RequirementTerm> }
+pub struct PlanProjection { as_of: ForestTime, landbase: LandbaseId, lines: Vec<PlanLineProjection> }"
+B3D-WP-11b-35	P3C.md	  (`RequirementEffect::Cost`, `CashItem::Obligation`) enter cash flow and capital allocation once with their basis.	"  (`RequirementEffect::Cost`, `CashItem::Obligation`) enter cash flow and capital allocation once with their basis.
+- **G-OBL-3 input.** The guard reads a `PlanProjection` and the caller's verified variance acts. A Violate term
+  on a binding requirement refuses 408; Satisfy terms are `RequirementEffect::Cost` and never refuse. A line
+  crosses an area exclusion when its footprint meets the geometry's atoms; a season when its window meets the
+  season window, which is prohibited (a permitted-only season is registered as its complement); a lead time
+  when its start minus `as_of` is below the claim's lower bound (413 inside the interval); and a notification
+  when no notice of that act is planned at least `before` days ahead. Crossing a Law, adopted Voluntary or
+  Contract binding refuses 409 naming the binding. A verified variance HumanAct removes its requirement from
+  the feasible set for its scope."
+B3D-WP-11b-37	P3C.md	pub struct LegacyLiability { site: SiteKind, regime: RequirementSet, retained_by: PartyId,	"pub struct LegacyLiability { site: SiteKind, regime: RequirementSet, retained_by: PartyId,
+    parcels: Vec<ParcelId> /* ≥ 1 */, closing: ForestTime /* the sale's closing: indemnity origin */,"
+B3D-WP-11b-41	P3C.md	  read-only requirement mirror, with hard exclusions, document links, G-OBL-1 and G-OBL-3.	"  read-only requirement mirror, with hard exclusions, document links, G-OBL-1 and G-OBL-3.
+  While the latest KILL-OBL-1 assessment shows it fired, `obligations transition` and `obligations list` refuse
+  AutomatonWithdrawn (exit 3), no relief batch is written, and every obligations envelope lists the fallback in
+  `fallbacks_active`; the mirror's verbs keep serving."

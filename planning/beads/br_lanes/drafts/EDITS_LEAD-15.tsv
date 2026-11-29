@@ -1,0 +1,98 @@
+req_id	part	old	new
+B3D-LEAD-15a	P4.md	  is generated from `registries/verbs.toml` from M1 (BD-301), so no verb row is tagged M0.	  is generated from `registries/verbs.toml` (BD-301, from M0), and no gym verb row is tagged M0.
+B3D-LEAD-15a	P7_lead.md	"- Wood-card grammar and law-analogue known answers (WP-14).
+"	"- Wood-card grammar and law-analogue known answers (WP-14).
+- The registry-generated `fforest` command tree and help for the M0 verb rows (BD-300, BD-301; WP-09).
+"
+B3D-LEAD-15a	P7_lead.md	"- Generated verbs, the envelope, robot-docs and the GATE-AGENT-01 battery (WP-09).
+"	"- The envelope, locked verb names, robot-docs topics and the GATE-AGENT-01 battery on the M0 command tree
+  (WP-09).
+"
+B3D-LEAD-15a	P7_lead.md	| WP-09 | WP-10, WP-12 | Generated verbs, envelope, robot-docs |	| WP-09 | WP-02, WP-03, WP-04, WP-08, WP-10, WP-12 | Generated verbs (the M0 `fforest` command tree, BD-301), envelope, robot-docs |
+B3D-WP-02b-27	P2.md	"not_after = ""<RFC 3339 UTC, Z>""
+```
+
+`KernelCtl` (seed,"	"not_after = ""<RFC 3339 UTC, Z>""
+```
+
+A Human signs and submits a HumanAct through two BD-070 rows (B3D-WP-02b-27). `ledger act digest` reads a P-8
+body {actor, key, scope, subject, effective, act} and prints exactly the bytes Ed25519 signs, for an offline
+signer. `ledger act commit` takes the same body and the 64-byte signature as hex, checks both through
+`fforest_ledger::humanact::verify` and appends the HumanAct record; any failed check refuses 247 and appends
+nothing.
+
+```toml
+# registries/verbs.toml (FMT-VERBS-1): the two HumanAct rows, registered by BD-070 (B3D-WP-02b-27)
+[[verb]]
+name = ""ledger act digest""
+aliases = []
+cluster = ""ledger""
+milestone = ""M0""
+kind = ""read""
+action_class = """"
+worlds = []                     # runs unbound: the signing bytes name no world
+runs_as = []
+caveats = [""prints bytes for an offline signer; it signs nothing and writes nothing""]
+input_schema = ""ledger.act.body.v1""     # P-8 {actor, key, scope, subject, effective, act}
+output_schema = ""ledger.act.digest.v1""  # {signing_bytes}: hex of the bytes Ed25519 signs (above)
+latency_class = ""fast_sync""
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = [""FFOREST-REF-110""]  # also a --body that is not a canonical P-8 HumanAct body
+exits = [0, 2]
+idempotency = ""none (read)""
+dry_run = ""n/a""
+confirm_digest_required = false
+examples = [""fforest ledger act digest --body act.json""]
+mistakes = [""editing act.json after printing the bytes: commit verifies the file it is given""]
+dont = [""sign anything other than the printed signing_bytes""]
+next_action = ""fforest ledger act digest --body {body}""
+[verb.mcp]
+profile = ""ops""
+cluster = ""ledger.read.1""
+[[verb.arg]]
+name = ""--body""
+grant_flag = false
+
+[[verb]]
+name = ""ledger act commit""
+aliases = []
+cluster = ""ledger""
+milestone = ""M0""
+kind = ""commit""
+action_class = """"
+worlds = [""sim"", ""replay"", ""shadow"", ""real""]  # a Real-world act refuses 325 until OPEN-AUTH-1 closes
+runs_as = []                    # the Human's verified signature carries the authority, not the caller's role
+caveats = [""a Real-world act refuses 325 until OPEN-AUTH-1 closes""]
+input_schema = ""ledger.act.body.v1""
+output_schema = ""ledger.act.commit.v1""  # {act: HumanActId, head: CommittedHead}
+latency_class = ""fast_sync""
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = [""FFOREST-REF-110"", ""FFOREST-REF-217"", ""FFOREST-REF-218"", ""FFOREST-REF-238"", ""FFOREST-REF-245"", ""FFOREST-REF-247"", ""FFOREST-REF-325""]
+exits = [0, 2, 5, 6, 7, 8]
+idempotency = ""principal+inputs""
+dry_run = ""available""           # verifies and reports the HumanActId; appends nothing
+confirm_digest_required = false
+examples = [""fforest ledger act commit --body act.json --sig <hex>""]
+mistakes = [""passing the signature of another body: the check refuses 247""]
+dont = [""commit an act that the named Human did not sign""]
+next_action = ""fforest ledger act commit --body {body} --sig {sig}""
+[verb.mcp.excluded]
+reason = ""human signature act""
+[[verb.arg]]
+name = ""--body""
+grant_flag = false
+[[verb.arg]]
+name = ""--sig""
+grant_flag = false
+```
+
+`KernelCtl` (seed,"
+B3D-WP-02b-27	P2.md	"  over the manifest bytes.
+- **Sealed replay runs in service.**"	"  over the manifest bytes. `fforest ledger act digest --body <file>` (M0) prints a HumanAct's signing bytes;
+  `fforest ledger act commit --body <file> --sig <hex>` (M0) checks the signed act through BD-063 and appends
+  it (247 on a failed check; a Real-world act refuses 325 until OPEN-AUTH-1). §12.4 gives both rows.
+- **Sealed replay runs in service.**"

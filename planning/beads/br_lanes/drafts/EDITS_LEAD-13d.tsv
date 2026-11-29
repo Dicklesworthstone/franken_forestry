@@ -1,0 +1,4 @@
+req_id	part	old	new
+B3D-LEAD-13d	P2.md	"act. Only successful signature and scope verification supplies attestation. Until fforest-authd (§28.3, M2)
+"	"act. Only successful signature and scope verification supplies attestation. Until the §28.3 authority daemon (M2)
+"

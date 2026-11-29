@@ -1,0 +1,71 @@
+id	field	old	new	reason
+BD-003	depends+	-	BD-006	R5 A row 1: validate against live refusal catalogue
+BD-003	done_when	*	Instantiate docs/templates/CONTRACT.md at all allowed crate roots and the seven §31.6 boundary paths. Clean tree exits 0; missing boundary file, missing/duplicate/reordered heading and dangling refusal citation each refuse FFOREST-REF-525/8.	R5 A row 1: exact layout, headings and catalogue negatives
+BD-025	done_when	*	Record GATE-CONTRACT-01 (Discipline) for `xtask check-contracts`: clean §31.6 crate and boundary inventory exits 0 with nine ordered headings and no dangling citations. Planted boundary missing a heading and planted unknown refusal citation each refuse FFOREST-REF-525/8; bind both negative receipts to the §36.1 record.	R5 A row 1: consumer assertions
+BD-007	depends+	-	BD-006	R5 A row 2: standalone refusal registry interface
+BD-007	done_when	*	Own FMT-GATE-1 and standalone §36.1 P-8/SHA-256/BLAKE3 export. Execute argv and bind execution and measurements; exercise Discipline and Security, Cargo.lock SHA-256, canonical sealer tuple, 240/8 on missing or forged proof and wrong scope, 259/8 on synthetic Reconciliation. No forestry crate dependency.	R5 A row 2: WP-00 producer and typed validation
+BD-025	done_when	the §36.1 record.	the §36.1 FMT-GATEREC-1 WP-00 export under docs/delivery/gates/.	R5 A row 2: bootstrap consumer
+BD-270	done_when	Cargo.lock, host	Cargo.lock SHA-256, host and canonical sealer tuple	R5 A row 2: typed intake
+BD-270	done_when	against §36.1 GateDef	including Discipline and Security records against §36.1 GateDef	R5 A row 2: gate claim parity
+BD-089	depends+	-	BD-540	R5 A row 2: M0 ledger carries WP-00 exports
+BD-436	title	*	§10.9 Gate bead: run and record GATE-LIVE-01 (M2 first prospective scoring report)	R5 A row 2: gate owner section
+BD-436	done_when	reproducer and lock digest	reproducer and Cargo.lock SHA-256	R5 A row 2: lock digest type
+BD-436	done_when	n_req, power and due/resolved/missing counts.	n_req, power, archive ρ bound, MDE, crossings and due/resolved/missing counts. Zero resolved GA strict FIA plots keeps that lane descriptive; pass requires a valid reproducible report, including the clean insufficient-power control with no skill claim.	R5 A row 2: LIVE lane fields and qualification
+BD-014	done_when	The clean pin exits 0.	Match each rider archive by Cargo package id and archive SHA-256 to a §30.7 FMT-STACK-1 archive_licence row; a mismatched or missing row refuses 518/8. The clean pin exits 0.	R5 A row 3: archive ownership and duplicate guard
+BD-015	depends+	-	BD-006	R5 A row 3: refusal catalogue
+BD-015	title	*	§30.7 G-RIDER `xtask check-licences` (FFOREST-REF-269)	R5 A row 3: active rider code
+BD-015	done_when	*	Own FMT-DISTTGT-1 and verify FMT-STACK-1 archive licence bytes. `xtask check-licences` exits 0 internally and 518/8 on a missing archive row. Its `--artifact <path> --target <target>` mode refuses 269/7 on missing or altered rider, held archive, unapproved/Restricted Party target or empty M0 allowlist. Pin the exact §30.7 rider slice by full SHA-256.	R5 A row 3: distinct fixture and release paths
+BD-013	depends+	-	BD-006	R5 A row 4: refusal catalogue
+BD-013	done_when	*	`xtask check-caps` resolves and enforces §30.8 exact path and target rules. Plant direct and aliased runtime-only, RNG, clock, thread, Command and S0/K fs/net/env calls and expect FFOREST-REF-516/8 per path. Clean runtime/ingest/T exceptions and local cfg(test) file/env fixtures pass; test-only network and production fixture I/O fail. BD-011 alone tests 515.	R5 A row 4: capability consumers and negative controls
+BD-106	title	*	Appendix F.1 FVS source licence decision and OPEN-SUB-RIDER log	R5 A row 8: source-side ownership
+BD-106	done_when	*	Write App. F.1 OPEN-GROW-13 and OPEN-SUB-RIDER decisions and FMT-ORALIC-1 source SBOM rows with the third-party/NVEL hold unless owner-cleared. Raw T3 export refuses 264/7; mismatched tool pin refuses 526/6 in a stub receipt; scoped metadata-only Oracle fixture remains eligible. Keep suite release 269/7 in BD-015; no binary or FMT-ORACLE-1 dependency.	R5 A row 8: decide source terms before build and capture
+BD-153	depends+	-	BD-119,BD-059	R5 A row 8: consume early terms and S0 codec before M1 testpit exit
+BD-153	done_when	Linux build receipt recorded;	Write docs/delivery/fvs-linux-build.toml (FMT-ORALIC-1) after matching BD-106 source SBOM; offline §35.2 capture exports FMT-ORACLE-1 with binary SHA-256 for later testpit intake; wrong binary refuses 526/6;	R5 A row 8: build-side evidence and rejection
+BD-153	done_when	OPEN-GROW-13 decision entry (third-party audit scope; no FVS-derived binary redistributed).	No FVS-derived binary redistributed; BD-106 owns OPEN-GROW-13.	R5 A row 8: remove dual ownership
+BD-155	depends+	-	BD-153	R5 A row 8: verified scoped Oracle capture
+BD-155	done_when	A refused staged step leaves the original slab digest unchanged.	Consume BD-153's matched fixture capture without linking FVS. A refused staged step leaves the original slab digest unchanged.	R5 A row 8: consumer uses capture
+BD-086	done_when	*	Own §27.20 FMT-ATTACK-1 at registries/attacks.toml. `xtask check-seal` executes T01–T20 deterministically against toy fixtures under the unprivileged account, records each predicate and refuses missing/duplicate rows or fixture mismatch. A planted secret-dependent release slot fails T19. Full-sealer controls are BD-252.	R5 A row 9: frozen toy controls
+BD-087	done_when	*	Run GATE-SEAL-01 via §27.20 `xtask check-seal` on the target toy sealer. Security Pass requires every registered toy predicate true, the completed independent manual session transcript, green compile_fail and BD-083 probe separated. Record §36.1 canonical host/build/uid/gid/mode scope and evidence digests. New scope needs a rerun; any breach fires KILL-GYM-SEAL (no receipts, unsealed scores).	R5 A rows 2/9: WP-02 receiver and scope
+BD-252	done_when	*	Run M1 GATE-SEAL-01 per §27.20 using BD-237/240, all toy controls and registered full-sealer transcript, restart and egress-policy fixtures. Save a Security record with §36.1 scope, zero breaches, green compile_fail, BD-083 probe separated and a completed manual transcript. A new host, build, uid, gid or mode requires a fresh scope; breach fires KILL-GYM-SEAL. WP-10 consumes it through BD-269.	R5 A row 9: full-sealer gate
+BD-407	done_when	*	Freeze FMT-REVIEW-1 codec, salted commitment goldens and outcomes for exact-binomial reference controls: reject-all and approve-all P(pass)=0; independent 0.995/0.98/0.95 P(pass)=0.838. Use synthetic stub commitments here; the reviewed corpus assembled from real Sim DTOs is BD-541 (after M2). Gate remains Pending.	R5 A row 15: pre-M2 harness without M3 ancestry
+BD-416	depends+	-	BD-541	R5 A row 15: seeded, valid post-M2 cards
+BD-416	done_when	Independent review sessions under realistic time limits, barred from any outbox, review the hashed cards;	Independent outbox-barred Sim sessions consume BD-541 FMT-REVIEW-1 cards under the §28.16 120 s limit. Reveal and verify commitments before scoring; a mismatched reveal prevents scoring;	R5 A row 15: empirical sessions and seal validation
+BD-124	done_when	cargo xtask deps	cargo xtask check-allowlist	R5 A row 16: real closure check
+BD-150	done_when	xtask deps	xtask check-layers and check-allowlist	R5 A row 16: real split and edge checks
+BD-151	done_when	xtask deps	xtask check-layers	R5 A row 16: real layer check
+BD-350	done_when	xtask deps	xtask check-layers	R5 A row 16: real layer check
+BD-356	depends+	-	BD-299,BD-542	R5 A row 16: ancestral testpit and FF-SCI-00 admission
+BD-356	done_when	*	Implement §16.3 K3 MilpCapPolicy, deterministic allocation/block/node/LP caps and linprog marginal-to-RationalDualCheck path. S1 runtime adds 120 s/2 GiB metrics and fails closed; 250/50 caps persist across restart. T testpit binds pinned HiGHS 1.12.0 MPS capture and FMT-ORACLE-1. Plant MemCap/NodeCap/152 and missing dual, assert no unchecked bound and no HiGHS Cargo edge (`xtask check-allowlist`).	R5 A row 16: K3/S1/T boundary and named negatives
+BD-357	done_when	cap 250, after kill ≤50 or non-MILP RationalDualCheck.	cap 250, after kill ≤50 or non-MILP RationalDualCheck. Plant >50 and require a verified non-MILP witness or TileUnbounded.	R5 A row 16: own post-kill tile check
+BD-362	depends+	-	BD-357	R5 A row 16 and lead candidate: D-11 consumes tested fallback
+BD-362	done_when	Probe record with gap, wall time and peak bytes	Performance record with FMT-ORACLE-1 capture, gap, S1 wall time and peak bytes	R5 A row 16: lab and runtime evidence
+BD-470	depends+	-	BD-348,BD-543,BD-544	R5 A row 20: M2 geo dispositions, compiled corpus and growth cases
+BD-470	done_when	*	Compile the §33.8 FS-2 baskets through the WP-04 format; inherit BD-348's actual KILL-GEO-1 posture. Assert registered CRS, known-empty/unknown topology and OPEN-LB-3 p90 terrain thresholds with above-max Unknown. Round-trip both FS-2 baskets and frozen FS-1 bytes/replay digests per §14.8. File BET-GROW-6 and the separate M3 FS-2 BET-LB-1 trial with e2e/fs2_landbase.sh NDJSON; BD-146 alone owns M2 FS-1.	R5 A row 20: observable schema and milestone boundaries
+BD-499	done_when	Record M3 bets,	Record the BD-543 corpus, BD-544 member/bench and BD-470 compatibility dispositions, the M3 bets,	R5 A row 20: M3 closer owns disposition
+BD-072	done_when	Other closures are enumerated with ≤1 runtime id each, including worker.	Other closures are enumerated with ≤1 runtime id each, including worker. S1 owns the private §30.8 Runtime root Cx and creates its supervised child regions; the child/parent cancellation test accounts for both at quiescence.	R5 A name: §30.8 Runtime root builder
+BD-188	done_when	BD-228 owns the zero-lead and paired same-delay gate.	GATE-GROW-VOI-01 independently scores the zero-lead and paired same-delay controls.	R5 A lead candidate: distinct gate, no execution dependency
+BD-343	done_when	Attach BD-185’s GATE-REG-KA-01 record.	The M1 closer attaches the separate GATE-REG-KA-01 record.	R5 A lead candidate: sibling gate joins at BD-349
+BD-349	done_when	GATE-REG-SEARCH-01 (BD-183), TTPT	GATE-REG-SEARCH-01 (BD-183), GATE-REG-KA-01 (BD-185), TTPT	R5 A lead candidate: closer already requires both gate receipts
+BD-450	done_when	keep positive parser/531 there and 538/539 with BD-460.	keep positive parser/531 there; malformed-row and spatial-key tests are a separate parser suite.	R5 A lead candidate: clarify independent parser suite
+BD-014	depends+	-	BD-006	R5 A lead candidate: shared refusal catalogue; BD-012 owns a different negative
+BD-100	depends+	-	BD-059	R5 A lead candidate: WP-01 public freeze carries the edition refusal contract
+BD-018	depends+	-	BD-028	R5 A lead candidate: WP-00 registry subset parser
+BD-018	done_when	*	Stage §30.10/§31.9 rows for substrate status/drift/lift/scope/contract in the §29.4 TOML subset. WP-00 verifies the static rows, omission and invalid milestone fixtures and xtask probes 519/523/525. Drift verifies sorted SiblingMove rows and P-8 probe digest. BD-300 validates the frozen schema and WP-09 runs the live CLI checks.	R5 A lead candidate: WP-00 T only stages row data, WP-09 U consumes
+BD-300	done_when	§29.4 FMT-VERBS-1 validates each row	§29.4 FMT-VERBS-1 validates BD-018's staged substrate rows and each other row	R5 A lead candidate: FMT-VERBS-1 consumer
+BD-329	done_when	File M1 GATE-PARITY-01	Run the §30.10/§31.9 substrate CLI fixtures: status reports stack pin, same-pin drift NoOp, and lift/contract/scope return the registered golden and current paths; planted checks retain 519/523/525. File M1 GATE-PARITY-01	R5 A lead candidate: live substrate e2e after CLI exists
+BD-027	done_when	quarterly drift ledger record	quarterly drift export and provisional gate record	R5 A sweep: WP-00 gate export before the ledger
+BD-009	done_when	(resolving to an actual same-scope §36.1 GateMeasurementRecord)	(resolving to an actual same-scope §36.1 GateMeasurementRecord, through the verified WP-00 export until ledger intake)	R5 A sweep: gate close-reason reader uses bootstrap format
+BD-153	done_when	`cargo xtask oracle-isolation` (INV-GROW-12) green	`cargo xtask check-allowlist` reports no Oracle package in any closure (INV-GROW-12)	R5 A row 8 sweep: existing isolation check
+BD-271	done_when	FMT-ORACLE-1 with OracleId::Tool|Published	FMT-ORACLE-1 with OracleId::Tool|Published and SHA-256 on Tool only, including offline captures	R5 A row 8: consumer matches offline capture
+BD-005	done_when	against §31.5 and registries/layers.toml	against §31.5 and FMT-LAYER-1 registries/layers.toml	R5 A sweep: named typed layer registry
+BD-004	done_when	FMT-ALLOW-1 golden	FMT-ALLOW-1 §30.6 TOML golden	R5 A sweep: allowlist wire encoding
+BD-017	done_when	FMT-LIFT-1 rows pin origin	FMT-LIFT-1 typed lift/analogue rows pin origin	R5 A sweep: typed lift table
+BD-098	done_when	§33.8 mirror evidence	FMT-MIRROR-ID-1 keys contacts by publisher; missing contact returns Pending/268. §33.8 mirror evidence	R5 A sweep: mirror contact registry producer
+BD-115	done_when	M0 Week-1 §33.8 manifest	M0 Week-1 §33.8 FMT-MIRROR-WEEK1-1 manifest	R5 A sweep: mirror pin registry producer
+BD-026	done_when	GATE-REG-01 ledger record	GATE-REG-01 §36.1 WP-00 gate export	R5 A sweep: registry gate pre-ledger
+BD-087	depends+	-	BD-540	R5 A row 2 sweep: ledger intake before recording the toy gate
+BD-270	depends+	-	BD-089	R5 A row 2 sweep: validator consumes WP-02 codec and intake
+BD-540	done_when	WP-00 FMT-GATEREC-1	WP-00 and WP-01 FMT-GATEREC-1	R5 A row 2 sweep: intake includes the S0 milestone records
+BD-059	done_when	Gate records for GATE-TIME-01, GATE-UNIT-01 and GATE-CLAIM-01 exist;	WP-01 exports verified §36.1 FMT-GATEREC-1 for GATE-TIME-01, GATE-UNIT-01 and GATE-CLAIM-01;	R5 A sweep: WP-01 producer precedes ledger intake
+BD-252	done_when	all toy controls and registered full-sealer transcript, restart and egress-policy fixtures.	all toy controls and full-sealer transcript, restart, egress-policy and 619/3 and 620/3 fixture refusals.	R5 A sweep: bind full-only refusal negatives to the M1 gate
+BD-340	done_when	with equal host id, binary digest and OS-user setup. Host or sealer-build drift	with exact §36.1 host/build/uid/gid/mode tuple. Any tuple drift	R5 A sweep: wedge consumer matches canonical sealer scope

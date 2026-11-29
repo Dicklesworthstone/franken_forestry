@@ -1,0 +1,85 @@
+req_id	part	old	new
+B3D-WP-04-96	P3A.md	"    pub symbol: EcoUnitCode, pub fvs_sn: FvsSnEcoUnit, pub source: String, // sn/dgf.f line range at 5315d09e
+    pub admitted: bool, pub evidence: String } // reviewer and date; rows are committed with admitted = false"	"    pub symbol: EcoUnitCode, pub fvs_sn: FvsSnEcoUnit, pub source: String, // ""sn/dgf.f:<first>-<last>@5315d09e""
+    pub admitted: bool, pub evidence: String } // committed admitted = false, evidence """" (B3D-WP-04-96); the review
+    // sets admitted = true, evidence ""<PersonId> <RFC 3339 UTC to the second, Z>""; any other pairing refuses 218"
+B3D-WP-04-97	P3A.md	pub struct LandbaseRow { /* typed values only: ids, Known tags, ExactQty with its unit; fields not yet pinned */ }	"pub enum LandbaseRow { // §13.7 inspect rows (B3D-WP-04-97): areas, lengths ExactQty; slopes, bearings Ratio
+    Area { area_gis: Known<ClaimCard> }, // the coverage layer's first row: area_gis_claim in the caller's world
+    Coverage { unit: UnitRef, cell: CellId, area: ExactQty }, // then one row per cell, by CellId; m², scale 4
+    Terrain { unit: UnitRef, slope_p50: Ratio, slope_p90: Ratio, class: TerrainClass, source: TerrainSource },
+    Adjacency { a: UnitRef, b: UnitRef, shared_edge: ExactQty, corner_contact: bool, gap: ExactQty, // m, scale 3
+        bearing: Option<Ratio> }, // bearing_ddeg / 3600: a fraction of one turn from true north
+    Opening { unit: UnitRef, kind: OpeningKind, opened_at: Known<ForestTime>, evidence: EvidenceRef },
+    Route(RouteRead) } // `unit:` HarvestUnit: Area from its AreaGis, Route by UnitId, other layers per stand"
+B3D-WP-04-98	P3A.md	"# registries/crs.toml (FMT-CRS-1, BD-136), §30.6 TOML (B3D-WP-04-62): rows copied from the pinned EPSG dataset, read
+# only by the ingest closure. An unknown key or semantic error refuses 218 at load, naming file, row and key; a
+# code with no row refuses 132. Optional keys, and keys whose value spelling is open, are shown commented out.
+epsg_version = ""…""            # string: the EPSG Geodetic Parameter Dataset release, mirrored as a §33 source row
+epsg_sha256 = ""…""             # string: 64 lowercase hex
+[[crs]]
+code = ""EPSG:5070""            # string
+kind = ""projected""            # geographic2d | projected | vertical
+name = ""…""                    # as published
+# datum = <EPSG code>
+# prime_meridian = <EPSG code>
+ellipsoid_a = ""…""             # decimal string, as published
+ellipsoid_inv_f = ""…""         # decimal string, as published
+# method = <EPSG method code> # 9807 TM, 9822 Albers, 9802 LCC 2SP; absent on geographic and vertical rows
+axis_order = ""east,north""     # ""lat,lon"" | ""east,north"" | ""up""
+area_of_use = [""…"", ""…"", ""…"", ""…""]  # [south, west, north, east], decimal-degree strings
+# units = <unit>              # vertical rows: 'm' at M1 (B3D-WP-04-65)
+# epoch = ""…""                 # vertical rows only, where the dataset row declares one
+[[crs.param]]
+# code = <EPSG parameter code>
+name = ""…""
+value = ""…""                   # decimal string; compared as an exact rational in degrees or metres
+# uom = <EPSG unit code>
+[[operation]]
+code = ""EPSG:1188""
+# source = <CRS code>
+# target = <CRS code>
+# method = <EPSG method code>
+accuracy_m = ""…""              # decimal string; metadata only
+# reversible = <…>
+[[operation.param]]           # one row per operation parameter; keys not yet pinned"	"# registries/crs.toml (FMT-CRS-1, BD-136), §30.6 TOML (B3D-WP-04-62): rows copied from the pinned EPSG dataset, read
+# only by the ingest closure. An unknown key or semantic error refuses 218 at load, naming file, row and key; a
+# code with no row refuses 132. Every EPSG code is the string ""EPSG:<n>"" (B3D-WP-04-98); only epoch is optional.
+epsg_version = ""…""            # string: the EPSG Geodetic Parameter Dataset release, mirrored as a §33 source row
+epsg_sha256 = ""…""             # string: 64 lowercase hex
+[[crs]]
+code = ""EPSG:5070""            # string
+kind = ""projected""            # geographic2d | projected | vertical
+name = ""…""                    # as published
+datum = ""EPSG:…""
+prime_meridian = ""EPSG:…""
+ellipsoid_a = ""…""             # decimal string, as published
+ellipsoid_inv_f = ""…""         # decimal string, as published
+method = ""EPSG:9822""          # 9807 TM, 9822 Albers, 9802 LCC 2SP; absent on geographic and vertical rows
+axis_order = ""east,north""     # ""lat,lon"" | ""east,north"" | ""up""
+area_of_use = [""…"", ""…"", ""…"", ""…""]  # [south, west, north, east], decimal-degree strings
+units = ""m""                   # UCUM code of the axis unit: ""m"" (projected, vertical) or ""deg"" (geographic)
+# epoch = ""…""                 # vertical rows only, where the dataset row declares one
+[[crs.param]]
+code = ""EPSG:…""
+name = ""…""
+value = ""…""                   # decimal string; compared as an exact rational in degrees or metres
+uom = ""EPSG:…""                # EPSG unit code
+[[operation]]
+code = ""EPSG:1188""
+source = ""EPSG:4269""          # a [[crs]] code
+target = ""EPSG:4326""
+method = ""EPSG:…""
+accuracy_m = ""…""              # decimal string; metadata only
+reversible = true             # bool: the inverse operation is admitted too
+[[operation.param]]           # one row per operation parameter, with [[crs.param]]'s code, name, value and uom"
+B3D-WP-04-99	P3A.md	"# tier = <licence tier>
+"	"# tier = ""<T1|T2|T3|T4>""          # licence tier key; must equal the corpus member's tier key, else 258
+"
+B3D-WP-04-99	P3A.md	"# vertical_rmse_mm = <mm>          # dem sources: published vertical RMSE (B3D-WP-04-69)
+"	"# vertical_rmse_mm = <u32>         # dem sources: published vertical RMSE in mm, rounded up (B3D-WP-04-69)
+"
+B3D-WP-04-99	P3A.md	"[[edition]]                        # topology edition (B3D-WP-04-39): here the §16.4 wedge edition
+"	"[[edition]]                        # topology keys only (B3D-WP-04-39, -99): here the §16.4 wedge edition
+"
+B3D-WP-04-99	P3A.md	  `window_y = 4` y, fragmented-unit bound 50 (INV-LB-3), carried as an FMT-LBSRC-1 `[[edition]]` row.	"  `window_y = 4` y, fragmented-unit bound 50 (INV-LB-3). Its topology part is an FMT-LBSRC-1 `[[edition]]` row
+  (§13.7); `MaxOpening.limit` and `window_y` are the §16 `SharedRow::MaxOpening` row with the same `edition`."

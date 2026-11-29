@@ -1,0 +1,212 @@
+bead	req_id	change
+BD-120	B3D-WP-04-01	module map manifest/coverage/terrain/network/amend with crate-root re-exports and LandbaseView; types tests in tests/types.rs
+BD-030	B3D-WP-04-02	builds EcoUnitCode and FvsSnEcoUnit in fforest-core::data_contract (extends B3D-WP-01a-04)
+BD-090	B3D-WP-04-02	uses BD-030's EcoUnitCode; does not define it
+BD-700	B3D-WP-04-02	FiaPairRow.eco_unit uses BD-030's EcoUnitCode (B3D-WP-05a-01)
+BD-120	B3D-WP-04-03	compiles EcoUnitCode (raw ECOMAP07 symbol) and FvsSnEcoUnit from S0
+BD-126	B3D-WP-04-03	StandSite.eco_unit = ECOMAP07 subsection; crosswalk lookup EcoCrosswalk::fvs_sn -> Known<FvsSnEcoUnit>
+BD-154	B3D-WP-04-03	M-FVS-SN takes its DGCONS key as FvsSnEcoUnit from EcoCrosswalk::fvs_sn over SiteDraw.eco_unit or LandbaseView::fvs_sn_eco_unit; Unknown refuses 700
+BD-846	B3D-WP-04-03	crosswalks FiaPairRow.eco_unit (EcoUnitCode) with BD-126's EcoCrosswalk::fvs_sn to FvsSnEcoUnit (B3D-WP-05a-53)
+BD-120	B3D-WP-04-04	ExternalOpening.area, RouteClaim.distance and class_mix are ExactQty
+BD-127	B3D-WP-04-04	ExternalOpening.area = ExactQty m² scale 4 (cm² mantissa)
+BD-128	B3D-WP-04-04	RouteClaim.distance and class_mix = ExactQty m scale 3 (mm mantissa)
+BD-138	B3D-WP-04-04	fforest-geo emits the same ExactQty route and opening fields
+BD-193	B3D-WP-04-04	reads RouteClaim.distance and class_mix as ExactQty (m, scale 3)
+BD-123	B3D-WP-04-06	135/136/138 fix_cmd render null with the §13.6 hint below M1 (B3D-WP-01a-14); no switch step
+BD-141	B3D-WP-04-06	registers compile, verify, inspect, amend and diff, all M1
+BD-130	B3D-WP-04-07	adds the oracle landbase compile leaf to the fforest-ingest bin; result line and 553 mapping
+BD-131	B3D-WP-04-07	the M0 compile runs through the leaf
+BD-137	B3D-WP-04-07	adds the fforest-geo producer path of the same leaf
+BD-141	B3D-WP-04-07	runs the leaf as a §29 async job; main loads only promoted artifacts
+BD-121	B3D-WP-04-08	pinned root, table, manifest and Known encodings; table-key list
+BD-122	B3D-WP-04-08	load verifies the B3D-WP-04-08 layout before INV-LB-1
+BD-130	B3D-WP-04-08	oracle converter writes the B3D-WP-04-08 layout
+BD-137	B3D-WP-04-08	fforest-geo seal writes the B3D-WP-04-08 layout
+BD-122	B3D-WP-04-09	completes the §13.6 refusal rows (retryable, retry_after_s, fix_cmd, docs)
+BD-127	B3D-WP-04-10	M0 topology edition wedge-txla-assumed-v1 (91,440 mm, corner contact, {VerifiedClearcut, VerifiedSalvage})
+BD-130	B3D-WP-04-10	oracle recipe applies the wedge edition band
+BD-131	B3D-WP-04-10	MVC-0 compile under wedge-txla-assumed-v1
+BD-135	B3D-WP-04-11	none (cites B3D-WP-03-25)
+BD-135	B3D-WP-04-12	depends+ BD-444; validity uses fforest-geo::vector::predicates [depends+ BD-444: PATCHES_WP-04.tsv]
+BD-137	B3D-WP-04-12	depends+ BD-444; overlay uses them [depends+ BD-444: PATCHES_WP-04.tsv]
+BD-444	B3D-WP-04-12	named interface bead (README row, lead); adds vector::predicates to the fforest-geo placeholder
+BD-132	B3D-WP-04-13	implements the pinned LandbaseView methods
+BD-149	B3D-WP-04-13	freezes the LandbaseView signatures
+BD-161	B3D-WP-04-13	reads the Landbase only through the pinned §13.4 LandbaseView methods
+BD-193	B3D-WP-04-13	reads the Landbase only through the pinned §13.4 LandbaseView methods
+BD-235	B3D-WP-04-13	reads the Landbase only through the pinned §13.4 LandbaseView methods
+BD-350	B3D-WP-04-13	reads the Landbase only through the pinned §13.4 LandbaseView methods
+BD-380	B3D-WP-04-13	reads the Landbase only through the pinned §13.4 LandbaseView methods
+BD-140	B3D-WP-04-14	owns FMT-LBAMEND-1 (title names it)
+BD-141	B3D-WP-04-14	amend --ops takes an FMT-LBAMEND-1 file
+BD-130	B3D-WP-04-15	owns FMT-LBSRC-1
+BD-137	B3D-WP-04-15	fforest-geo compile reads FMT-LBSRC-1
+BD-139	B3D-WP-04-15	both FS-1 compiles read one FMT-LBSRC-1 file
+BD-141	B3D-WP-04-15	compile --sources takes FMT-LBSRC-1
+BD-132	B3D-WP-04-16	defines LandbaseSummary and LandbaseRow
+BD-141	B3D-WP-04-16	fills Data::Landbase for every landbase verb
+BD-303	B3D-WP-04-16	adds Data::Landbase(LandbaseSummary); depends+ BD-149
+BD-131	B3D-WP-04-17	decision-log entry = docs/delivery/decisions/<date>-<slug>.json P-8 record, cited by path and SHA-256 in the close reason
+BD-139	B3D-WP-04-17	decision-log entry = docs/delivery/decisions/<date>-<slug>.json P-8 record, cited by path and SHA-256 in the close reason
+BD-146	B3D-WP-04-17	decision-log entry = docs/delivery/decisions/<date>-<slug>.json P-8 record, cited by path and SHA-256 in the close reason
+BD-149	B3D-WP-04-17	decision-log entry = docs/delivery/decisions/<date>-<slug>.json P-8 record, cited by path and SHA-256 in the close reason
+BD-130	B3D-WP-04-18	GDAL/PROJ recipe emits CSV intermediates; converter shares the fforest-landbase encoder
+BD-120	B3D-WP-04-20	adds xtask check-coords, run in BD-120's place in the B3D-WP-00-22 order
+BD-127	B3D-WP-04-21	ExternalOpening carries footprint: FootprintRef (no identity)
+BD-138	B3D-WP-04-21	fforest-geo compiles external-opening footprints
+BD-121	B3D-WP-04-22	slot order = UnitRef declaration order; sparse cell/tile storage; tile sum per stored tile
+BD-121	B3D-WP-04-23	FaceId packed 16/16/10/10/12 bits, canonical in-cell order
+BD-140	B3D-WP-04-23	RefineFace keeps untouched FaceIds; children take next free idx
+BD-121	B3D-WP-04-24	footprint digest preimages and footprints table
+BD-127	B3D-WP-04-24	writes footprints rows; stored FootprintRef omits landbase
+BD-013	B3D-WP-04-25	check-caps admits TransformCap::leaf in fforest-landbase::coverage (extends B3D-WP-01a-55; lead to confirm)
+BD-122	B3D-WP-04-25	AreaGis facts in an areas table; 130/134 load rules; no stored claim bodies
+BD-127	B3D-WP-04-25	HarvestUnit.area is AreaGis
+BD-130	B3D-WP-04-25	"oracle areas Transferred{aoa = derive_key(""FMT-LB-1/aoa"") over the LandbaseId}"
+BD-132	B3D-WP-04-25	area_gis and area_gis_claim (per-world leaf claim)
+BD-122	B3D-WP-04-26	load(bytes, &expected) -> Result<Landbase, Refusal>
+BD-121	B3D-WP-04-27	knownness table encoding
+BD-123	B3D-WP-04-27	reads knownness; absent unit = Unknown(NoEvidence)
+BD-127	B3D-WP-04-27	fills openings and topology knownness
+BD-131	B3D-WP-04-27	reports unit-level unknown counts per layer plus opened_at_unknown
+BD-122	B3D-WP-04-28	135/136/138 requires_input Arg{--ops, None}; 131 Role{fforest-mirror, data mirror}
+BD-123	B3D-WP-04-28	136 fix_hint names owner cut records or accept the block
+BD-123	B3D-WP-04-29	owns terrain_class
+BD-126	B3D-WP-04-29	depends+ BD-123; UnitTerrain.class = Sim-default nominal class
+BD-124	B3D-WP-04-30	check_support_resolution (120) and refuse_plot_recovery (252) in coverage
+BD-124	B3D-WP-04-31	BindsLandbase trait and the three M0 assertions
+BD-159	B3D-WP-04-31	EvidenceCut implements BindsLandbase and re-runs landbase_id_in_seed_cut_certificate; depends+ BD-149
+BD-332	B3D-WP-04-31	WorldSpec seed tuple implements BindsLandbase and re-runs the test
+BD-358	B3D-WP-04-31	PlanCertificate implements BindsLandbase and re-runs the test
+BD-124	B3D-WP-04-32	INV-LB-5 four-part proof
+BD-126	B3D-WP-04-33	owns the ecounit crosswalk registry, parser, lookup, stand rule and Sim Assumed default
+BD-154	B3D-WP-04-33	M-FVS-SN takes its DGCONS key from the crosswalk registry lookup
+BD-846	B3D-WP-04-33	reads the crosswalk through EcoCrosswalk::fvs_sn
+BD-126	B3D-WP-04-34	UnitTerrain percentile and source rules; HarvestUnit union derivation
+BD-350	B3D-WP-04-34	operability class per HarvestUnit = union derivation, never max of stands
+BD-126	B3D-WP-04-35	fixed-point trig table and rounding rules
+BD-138	B3D-WP-04-35	cell aspects and bearings use the same fixed-point table (no libm)
+BD-127	B3D-WP-04-36	UnitFormation/UnitShape tables; fragmented rule; UnitId order; bearing sign
+BD-128	B3D-WP-04-37	per-month route search; UnitAccess and NodeCell tables; haul_cell attach rule
+BD-193	B3D-WP-04-37	route lookups are per month (LandbaseView::route(from, to, month))
+BD-128	B3D-WP-04-38	RouteProvenance (Transferred off-property) and RouteGap rows
+BD-193	B3D-WP-04-38	RouteGap reason feeds RouteDisposition::Unbookable
+BD-127	B3D-WP-04-39	TopologyEdition shape, inclusive band, counts() rule
+BD-351	B3D-WP-04-39	M2 checker reads the same TopologyEdition and counts() rule
+BD-130	B3D-WP-04-40	pinned MVC-0 AOI, CRS/grid, layer sources and patch rule
+BD-131	B3D-WP-04-40	depends+ BD-331 (named interface)
+BD-331	B3D-WP-04-40	becomes a named interface bead; its frozen scope bounds the MVC-0 AOI (lead README action)
+BD-101	B3D-WP-04-41	Week-1 manifest adds 3DEP 30/10 m DEM, ECOMAP07 subsections, TIGER/Line and EDW roads
+BD-130	B3D-WP-04-42	FMT-ORACLE-1 run receipt; depends+ BD-271; timeout and refusal mapping
+BD-111	B3D-WP-04-44	GATE-DATA-03 certification calls require_certifiable
+BD-130	B3D-WP-04-44	adds manifest::require_certifiable (259 for ExternalOracle)
+BD-107	B3D-WP-04-45	a later MVC-0 manifest lists the promoted Landbase root in compiled_landbase_digests
+BD-108	B3D-WP-04-45	corpus build runs no Landbase compile; lists promoted FMT-LB-1 roots
+BD-131	B3D-WP-04-45	M0 compile = operator-run fforest-ingest landbase compile --producer oracle; fforest-mirror promotes
+BD-117	B3D-WP-04-46	becomes a named interface bead for FMT-LB-1 promotion (lead README action)
+BD-131	B3D-WP-04-46	depends+ BD-117 (promotion of the MVC-0 artifact)
+BD-131	B3D-WP-04-47	pin = rebuilt MVC-0 manifest; tests read exchange/ under the data root; absent fails
+BD-132	B3D-WP-04-47	conformance suite follows the #[ignore] / data-root rule
+BD-141	B3D-WP-04-47	absent or unpromoted LandbaseId refuses 267 with Role fforest-mirror
+BD-149	B3D-WP-04-47	runs the MVC-0 integration tests with --ignored on the data host
+BD-332	B3D-WP-04-47	WorldSpec Landbase pin equals the rebuilt MVC-0 manifest entry
+BD-140	B3D-WP-04-48	ReclassifyOpening refuses 256 without owner/harvest evidence; 218 for an inferred target
+BD-132	B3D-WP-04-49	M0 AmendmentProof: Is(true) iff from == to, else Unknown(NoEvidence)
+BD-140	B3D-WP-04-49	adds the trailer-based AmendmentProof answer and extends amendment_proof_conformance
+BD-130	B3D-WP-04-50	oracle recipe supports --base/--ops per-tile recompiles
+BD-137	B3D-WP-04-50	fforest-geo supports --base/--ops per-tile recompiles of its own bases
+BD-140	B3D-WP-04-50	in-process ops plus tile splicing from the base producer
+BD-146	B3D-WP-04-50	per-tile recompile latency measures the --base/--ops leaf plus splice
+BD-140	B3D-WP-04-51	per-world supersession index; head(); 135 on a second amendment of a superseded base
+BD-141	B3D-WP-04-51	persists each amendment record in world CAS and appends a ledger record
+BD-140	B3D-WP-04-52	LandbaseDiff DTO with Option<AreaGis> areas
+BD-141	B3D-WP-04-52	diff adds superseded claims from the caller's world (Rebase or ReEstimate)
+BD-140	B3D-WP-04-53	is_boundary_or_legal_area and Quarantined state
+BD-141	B3D-WP-04-54	writes the five FMT-VERBS-1 rows with the pinned values
+BD-132	B3D-WP-04-55	SupportAtoms::atoms -> Unknown(NoEvidence) on a refused resolution; resolve_support returns 120
+BD-140	B3D-WP-04-56	head() supplies superseded_by
+BD-141	B3D-WP-04-56	supersedes = base; superseded_by = world head; stale freshness and next_actions
+BD-141	B3D-WP-04-57	amendment results sealed in world CAS; recompiling tiles via staging and promote
+BD-139	B3D-WP-04-60	authors and compiles the Analog-SabinePine-FS1 FMT-LBSRC-1 manifest; depends+ BD-131 (wedge manifest) (done_when patch) [depends+ BD-131, done_when: PATCHES_WP-04.tsv]
+BD-142	B3D-WP-04-60	run on BD-139's two LandbaseIds
+BD-144	B3D-WP-04-60	run on BD-139's two LandbaseIds
+BD-146	B3D-WP-04-60	replays on BD-139's fforest-geo LandbaseId
+BD-121	B3D-WP-04-61	`receipts` table in the FMT-LB-1 golden
+BD-130	B3D-WP-04-61	oracle lane rows (admit, oracle_recipe, seal)
+BD-135	B3D-WP-04-61	stage 2–4 rows
+BD-136	B3D-WP-04-61	stage 2–4 rows
+BD-137	B3D-WP-04-61	stage 5 and 10 rows
+BD-138	B3D-WP-04-61	stage 6–9 rows
+BD-141	B3D-WP-04-61	returns the rows
+BD-008	B3D-WP-04-62	check-registries sees the new H.1 row
+BD-130	B3D-WP-04-62	the oracle recipe uses only crs.toml codes
+BD-136	B3D-WP-04-62	builds registries/crs.toml (FMT-CRS-1), its digests and the 218/132 checks (done_when patch) [done_when: PATCHES_WP-04.tsv]
+BD-143	B3D-WP-04-62	the GATE-GEO-02 record binds the FMT-CRS-1 digest
+BD-134	B3D-WP-04-63	GeoKey checks, 32767 → 132
+BD-135	B3D-WP-04-63	vector CRS evidence checks and 132 cases (gpkg, .prj, WKB/WKT axis order)
+BD-136	B3D-WP-04-63	ESRI→EPSG method-name table and row lookup
+BD-121	B3D-WP-04-64	`transforms` table in the golden
+BD-130	B3D-WP-04-64	oracle lane writes the same receipts from its recipe's declared operations
+BD-136	B3D-WP-04-64	receipts, `transforms` rows and TransformCap minting (done_when patch) [done_when: PATCHES_WP-04.tsv]
+BD-134	B3D-WP-04-65	vertical GeoKey checks
+BD-136	B3D-WP-04-65	VerticalRef rows, spellings and epoch rule (done_when patch) [done_when: PATCHES_WP-04.tsv]
+BD-138	B3D-WP-04-65	DEM VerticalRef declared per source and checked against the manifest
+BD-143	B3D-WP-04-65	admitted reads follow this rule
+BD-130	B3D-WP-04-66	oracle recipe applies GEOS IsValid to the quantized rings
+BD-135	B3D-WP-04-66	OGC validity, the post-quantization recheck and 131 fixtures per class (done_when patch) [done_when: PATCHES_WP-04.tsv]
+BD-137	B3D-WP-04-66	recheck before overlay
+BD-144	B3D-WP-04-66	compares identical admitted feature sets
+BD-006	B3D-WP-04-67	seeds the new App. I row
+BD-134	B3D-WP-04-67	raster 158 cases and the 158 refusals.toml fields (done_when patch) [done_when: PATCHES_WP-04.tsv]
+BD-135	B3D-WP-04-67	vector 158 cases and drop_zm (done_when patch) [done_when: PATCHES_WP-04.tsv]
+BD-130	B3D-WP-04-68	oracle recipe applies the same rules
+BD-137	B3D-WP-04-68	opening rings overlaid as boundary-only rings
+BD-138	B3D-WP-04-68	stage-8 footprints, dates, horizon exclusion and openings_known_from
+BD-145	B3D-WP-04-68	opening fixtures use these dates
+BD-127	B3D-WP-04-69	TopologyEdition.min_positional_accuracy_mm marks topology Unknown
+BD-130	B3D-WP-04-69	oracle converter computes the same LocalMetricSpec and slope_err_permille
+BD-132	B3D-WP-04-69	terrain_class read returns TerrainRead::Indeterminate on a straddle
+BD-138	B3D-WP-04-69	computed LocalMetricSpec; slope_err_permille formula; bound and positional-accuracy rules
+BD-145	B3D-WP-04-69	GATE-LB-04 straddle cases read Indeterminate at read time
+BD-121	B3D-WP-04-70	both tables in the golden
+BD-134	B3D-WP-04-70	role-fixed resampling
+BD-138	B3D-WP-04-70	processes, certificates and fuel_connectivity tables, subgrid selection
+BD-145	B3D-WP-04-70	convergence fixtures per process (B3D-WP-04-85)
+BD-128	B3D-WP-04-71	routes use these ids
+BD-130	B3D-WP-04-71	oracle recipe uses the same crosswalk
+BD-138	B3D-WP-04-71	crosswalk, seasons, grade, nodes, dedup and ids
+BD-121	B3D-WP-04-72	crossings table in the golden
+BD-138	B3D-WP-04-72	crossings table and stage-7 rule
+BD-139	B3D-WP-04-72	mirrors NHDPlus HR for FS-1
+BD-145	B3D-WP-04-72	network.crossing fixtures
+BD-127	B3D-WP-04-73	Option<u16> bearing on Adjacency and FaceIncidence
+BD-138	B3D-WP-04-73	bearing, gap and shared-edge rules
+BD-145	B3D-WP-04-73	polygon-pair bearings plus an enclosed-unit None case
+BD-360	B3D-WP-04-73	reads Option bearings
+BD-138	B3D-WP-04-74	no in-graph LAS (its done_when already says lidar/CHM in MVC-1+)
+BD-139	B3D-WP-04-74	FS-1 terrain from the DEMs only (with B3D-WP-04-60)
+BD-136	B3D-WP-04-75	deterministic transcendental set
+BD-137	B3D-WP-04-75	half-even quantization, key-order merge and the cross-host test
+BD-138	B3D-WP-04-75	deterministic terrain math
+BD-140	B3D-WP-04-75	per-tile recompile equals a full recompile
+BD-142	B3D-WP-04-80	generator, families and analytic-area rule, frozen in the gate row
+BD-007	B3D-WP-04-81	seeds GATE-GEO-02 as Parity
+BD-143	B3D-WP-04-81	CRS set, sampling, error metrics and oracle fixtures (done_when patch) [done_when: PATCHES_WP-04.tsv]
+BD-144	B3D-WP-04-82	denominator, set equality, Fail cases and the Pending precondition, frozen in the gate row
+BD-145	B3D-WP-04-83	battery parameters, route tolerance and oracle, generator domain
+BD-145	B3D-WP-04-84	allocation, fixture editions, foil rule and fixture path
+BD-360	B3D-WP-04-84	cites the fixture digests
+BD-138	B3D-WP-04-85	certificates equal the gate's recomputation
+BD-145	B3D-WP-04-85	verdict rule, fixtures and units
+BD-146	B3D-WP-04-86	KillAssessment fields, outcome mapping, fallback ADR and re-entry (done_when patch) [done_when: PATCHES_WP-04.tsv]
+BD-348	B3D-WP-04-86	binds BD-146's assessment for the four scopes; Pending or Indeterminate at the deadline needs the owner's date-change ADR (done_when patch) [done_when: PATCHES_WP-04.tsv]
+BD-006	B3D-WP-04-87	seeds the new App. I row
+BD-141	B3D-WP-04-87	the 159 check, the fallbacks_active entry and 159's refusals.toml fields (routed; main folds them into its BD-141 patch)
+BD-146	B3D-WP-04-87	its assessment is the freeze state
+BD-309	B3D-WP-04-87	doctor lists the KILL-GEO-1 fallback from the ledger
+BD-146	B3D-WP-04-88	replay rule, window, order, area and base (done_when patch) [done_when: PATCHES_WP-04.tsv]
+BD-470	B3D-WP-04-88	no change; it inherits BD-146's record rule
+BD-139	B3D-WP-04-89	mirrors MTBS and NHDPlus HR, builds and promotes the FS-1 MVC-1 corpus (done_when patch) [done_when: PATCHES_WP-04.tsv]
+BD-146	B3D-WP-04-89	reads its events from that corpus
+BD-128	B3D-WP-04-90	tie order
+BD-145	B3D-WP-04-90	three tie fixtures

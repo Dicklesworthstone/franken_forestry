@@ -1,0 +1,15 @@
+req_id	part	old	new
+B3D-WP-06a-102	P3B.md	"pub distance: Qty,
+    pub radius: Option<Qty>, pub disposition: RouteDisposition }   // woodflow check routes[]"	"pub distance: ExactQty,
+    pub radius: Option<ExactQty>, pub disposition: RouteDisposition } // woodflow check routes[]
+    // m, scale 3: distance = RouteClaim.distance; radius in mi × 1,609.344 exactly, HalfEven once"
+B3D-WP-06a-114	P5A.md	an fsqlite, `nix` or Ed25519 crate path outside its FF-SQL-00, FF-NIX-00 or FF-ED25519-00 row's `confined_to`	a confined crate's path outside its FMT-STACK-1 row's `confined_to` (FF-SQL-00, FF-NIX-00, FF-ED25519-00, FF-SCI-00 or FF-NX-00)
+B3D-WP-06b-102	P3B.md	GATE-WOOD-03 | Dispatch	GATE-WOOD-03 | Reconciliation: Dispatch
+B3D-WP-06b-102	P3B.md	GATE-WOOD-04 | Reservation atomicity	GATE-WOOD-04 | Discipline: Reservation atomicity
+B3D-WP-06b-102	P3B.md	GATE-WOOD-05 | Executable-machinery	GATE-WOOD-05 | Discipline: Executable-machinery
+B3D-WP-06b-102	P3B.md	GATE-DEC-01 | ≤4/36	GATE-DEC-01 | KnownAnswer: ≤4/36
+B3D-WP-06b-102	P3B.md	GATE-DEC-02 | M2 DecisionCard	GATE-DEC-02 | KnownAnswer: M2 DecisionCard
+B3D-WP-06b-102	P3B.md	GATE-DEC-03 | M2 digest graph	GATE-DEC-03 | Discipline: M2 digest graph
+B3D-WP-06b-104	P4.md	"Bind review fixture `PlanOfRecord.salted_commitment` as
+  P-8 [salt, unsalted plan-body digest] in `FMT-REVIEW-1/plan`."	"Bind every `PlanOfRecord.salted_commitment`
+  (review fixtures and other plans alike) as P-8 [salt, unsalted plan-body digest] in `FMT-REVIEW-1/plan`."

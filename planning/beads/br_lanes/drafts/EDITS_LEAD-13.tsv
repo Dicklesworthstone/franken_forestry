@@ -1,0 +1,43 @@
+req_id	part	old	new
+B3D-LEAD-13	P2.md	"    pub slot: Digest32 /* keyed BLAKE3 of PLOT.CN */, pub statecd: u8, pub prev_invyr: u16, pub prev_cycle: u8,
+    pub prev_subcycle: u8 }"	"    pub slot: Digest32 /* derive_key(""FFOREST-FIASLOT-1"") over K_slot ‖ PLOT.CN (B3D-WP-08-77) */,
+    pub statecd: u8, pub prev_invyr: u16, pub prev_cycle: u8, pub prev_subcycle: u8 }"
+B3D-LEAD-13	P3A.md	"    // eco_unit: PLOT ECOSUBCD (ECOMAP07); id and lineage are keyed BLAKE3 under ingest-held keys (as FiaSlot):
+    // id over (state, PLT_CN, PREV_PLT_CN), lineage over the root PLT_CN of the PREV_PLT_CN chain"	"    // eco_unit: PLOT ECOSUBCD (ECOMAP07); id and lineage hash under ingest-held keys, as FiaSlot (B3D-WP-08-77):
+    // id = derive_key(""FFOREST-FIAPAIR-1/id"") over K_id ‖ state u8 ‖ PLT_CN ‖ PREV_PLT_CN (each CN a u32le
+    // length then UTF-8); lineage = derive_key(""FFOREST-FIAPAIR-1/lineage"") over K_lineage ‖ the root PLT_CN of
+    // the PREV_PLT_CN chain (UTF-8); K_id and K_lineage are derive_key(""FFOREST-INGEST-KEY-1/fia-pair-id"") and
+    // ("".../fia-pair-lineage"") over the ingest secret; FiaEpochEntry's id and lineage are the same"
+B3D-LEAD-13b	P3A.md	"pub struct SkillTest { pub panel: SnapshotDigest, pub clusters: u32, pub score: Score,
+    pub vs_null: PairedBound, pub vs_inflated_single: PairedBound }"	"pub struct SkillTest { pub panel: SnapshotDigest, pub clusters: u32, pub score: Score,
+    pub vs_null: PairedBound, pub vs_inflated_single: PairedBound, pub null_cells: NullCellCounts }
+pub struct NullCellCounts { pub exact: u32, pub pooled_origin: u32, pub age_only: u32, pub stdage_unknown: u32 }
+    // pairs per B3D-WP-05b-02 null-cell rule; stdage_unknown pairs leave the panel for both bounds (B3D-LEAD-13b)"
+B3D-WP-02b-26	P2.md	- **ADR-GUARD-02. Part II codes are 101–122, 201–249, 490–499** (live: 101–111, 113–122, 210–246,	- **ADR-GUARD-02. Part II codes are 101–122, 201–249, 490–499** (live: 101–111, 113–122, 210–247,
+B3D-WP-02b-26	P2.md	"FFOREST-REF-246 | DeterminismScanViolation: banned transcendental or undeclared dependency reachable from a BitwisePortable kernel (exit 8) | §12.5
+"	"FFOREST-REF-246 | DeterminismScanViolation: banned transcendental or undeclared dependency reachable from a BitwisePortable kernel (exit 8) | §12.5
+FFOREST-REF-247 | HumanActUnverified: signature, Human signer key, world or validity window fails verification (exit 7) | §12.4
+"
+B3D-WP-02b-26	P2.md	"act. Only successful signature and scope verification supplies attestation. `EvidenceRef` addresses the
+"	"act. Only successful signature and scope verification supplies attestation. Until fforest-authd (§28.3, M2)
+holds the keys, `fforest_ledger::humanact::verify` (BD-063) checks a HumanAct against `registries/human_keys.toml`
+and alone mints `VerifiedHumanAct`; any failure refuses FFOREST-REF-247 (exit 7). Ed25519 signs
+`FMT-LEDGER-1/humanact` ‖ NUL ‖ the P-8 bytes of {scope, subject, effective, act}. A Real-world act refuses 325
+until OPEN-AUTH-1 closes (B3D-WP-02b-26). `EvidenceRef` addresses the
+"
+B3D-WP-02b-26	P2.md	"retained evidence envelope. Exact is a repeatable exact transform; evidence class and calibration obey §7.4.
+"	"retained evidence envelope. Exact is a repeatable exact transform; evidence class and calibration obey §7.4.
+
+```toml
+# registries/human_keys.toml: one row per Human HumanAct signing key; the owner supplies the rows (B3D-WP-02b-26)
+[[key]]
+person = ""<PersonId>""                 # the Principal::Human person that HumanAct.actor names
+key_id = ""<64 hex>""                   # SHA-256 of public_key; equals HumanAct.key
+public_key = ""<64 hex>""               # the 32-byte Ed25519 public key
+worlds = [""Sim"", ""Replay"", ""Shadow""]  # WorldKind names the key may sign in; Real refuses 325
+not_before = ""<RFC 3339 UTC, Z>""      # HumanAct.effective must lie inside [not_before, not_after)
+not_after = ""<RFC 3339 UTC, Z>""
+```
+"
+B3D-WP-02b-26	P5A.md	plus an M0 Ed25519 crate row confined to `fforest-gym::arena`, `fforest-ledger::witness` and the recovery drill;	"plus an M0 Ed25519 crate row confined to `fforest-gym::arena`, `fforest-ledger::witness`, `fforest-ledger::humanact`
+and the recovery drill;"

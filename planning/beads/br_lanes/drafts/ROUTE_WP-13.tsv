@@ -1,0 +1,122 @@
+bead	req_id	change
+BD-420	B3D-WP-13-01	home in fforest-cli::campaign (resolver); tests crates/fforest-cli/tests/campaign_resolver.rs, fixtures tests/fixtures/campaign/<stream_id>/ (synthetic: true); no layers.toml row
+BD-421	B3D-WP-13-01	home in fforest-cli::campaign (domain); tests crates/fforest-cli/tests/campaign_domain.rs, fixtures tests/fixtures/campaign/<stream_id>/ (synthetic: true); no layers.toml row
+BD-422	B3D-WP-13-01	home in fforest-cli::campaign (capture); tests crates/fforest-cli/tests/campaign_capture.rs, fixtures tests/fixtures/campaign/<stream_id>/ (synthetic: true); no layers.toml row
+BD-423	B3D-WP-13-01	home in fforest-cli::campaign (power); tests crates/fforest-cli/tests/campaign_power.rs, fixtures tests/fixtures/campaign/<stream_id>/ (synthetic: true); no layers.toml row
+BD-424	B3D-WP-13-01	home in fforest-cli::campaign (lanes::wa_dnr); tests crates/fforest-cli/tests/campaign_wa_dnr.rs, fixtures tests/fixtures/campaign/<stream_id>/ (synthetic: true); no layers.toml row
+BD-425	B3D-WP-13-01	home in fforest-cli::campaign (lanes::bcts); tests crates/fforest-cli/tests/campaign_bcts.rs, fixtures tests/fixtures/campaign/<stream_id>/ (synthetic: true); no layers.toml row
+BD-426	B3D-WP-13-01	home in fforest-cli::campaign (lanes::fia); tests crates/fforest-cli/tests/campaign_fia.rs, fixtures tests/fixtures/campaign/<stream_id>/ (synthetic: true); no layers.toml row
+BD-427	B3D-WP-13-01	home in fforest-cli::campaign (lanes::ttpt); tests crates/fforest-cli/tests/campaign_ttpt.rs, fixtures tests/fixtures/campaign/<stream_id>/ (synthetic: true); no layers.toml row
+BD-428	B3D-WP-13-01	home in fforest-cli::campaign (lanes::ldaf); tests crates/fforest-cli/tests/campaign_ldaf.rs, fixtures tests/fixtures/campaign/<stream_id>/ (synthetic: true); no layers.toml row
+BD-429	B3D-WP-13-01	home in fforest-cli::campaign (lanes::macro_trade); tests crates/fforest-cli/tests/campaign_macro_trade.rs, fixtures tests/fixtures/campaign/<stream_id>/ (synthetic: true); no layers.toml row
+BD-430	B3D-WP-13-01	home in fforest-cli::campaign (lanes::disturbance); tests crates/fforest-cli/tests/campaign_disturbance.rs, fixtures tests/fixtures/campaign/<stream_id>/ (synthetic: true); no layers.toml row
+BD-433	B3D-WP-13-01	home in fforest-cli::campaign (launch); tests crates/fforest-cli/tests/campaign_launch.rs, fixtures tests/fixtures/campaign/<stream_id>/ (synthetic: true); no layers.toml row
+BD-434	B3D-WP-13-01	home in fforest-cli::campaign (alerts); tests crates/fforest-cli/tests/campaign_alerts.rs, fixtures tests/fixtures/campaign/<stream_id>/ (synthetic: true); no layers.toml row
+BD-435	B3D-WP-13-01	harness crates/fforest-verify/tests/gate_data_04.rs (B3D-WP-08-94 form)
+BD-436	B3D-WP-13-01	runs WP-08's tests/gate_live_01.rs (B3D-WP-08-80)
+BD-437	B3D-WP-13-01	runs WP-08's tests/gate_live_01.rs (B3D-WP-08-80)
+BD-439	B3D-WP-13-01	cites non-gate evidence under docs/delivery/campaign/<topic>/<blake3>.json
+BD-420	B3D-WP-13-02	writes every M2 FMT-RESOLVER-1 row from the recorded owner values (B3D-WP-03-11 rule, no placeholder); stream ids as listed in B3D-WP-13-02
+BD-296	B3D-WP-13-02	writes the al/sc/va.fia.plot_grm rows at M1 for each state it runs (B3D-WP-08-73), owner values only
+BD-424	B3D-WP-13-02	reads wa.dnr.auction; writes no row
+BD-425	B3D-WP-13-02	reads bc.bcts.auction; writes no row
+BD-426	B3D-WP-13-02	reads the <st>.fia.plot_grm rows; writes no row
+BD-427	B3D-WP-13-02	reads tx.ttpt.<product>; writes no row
+BD-428	B3D-WP-13-02	reads ldaf.quarterly; writes no row
+BD-429	B3D-WP-13-02	reads us.bls.wpu0811, us.census.nrc.starts, us.fr.adcvd.softwood_lumber, us.fr.s232.lumber
+BD-430	B3D-WP-13-02	reads us.landfire.dist, ca.nbac.burned, us.mtbs.burned; us.ids.extent has no row
+BD-433	B3D-WP-13-02	launch freeze Pending until docs/delivery/campaign/ids.csv lists every campaign stream
+BD-434	B3D-WP-13-02	reads the rows for its lag and cadence windows
+BD-439	B3D-WP-13-02	exit cites the M2 row set and ids.csv digest
+BD-108	B3D-WP-13-03	snapshot leaf sets Snapshot.published: lo = max(period close or auction day, RecordTime.lo of the last negative mirror attempt), hi = first capture RecordTime.hi, evidence Mirror; the stated date sets neither bound (B3D-WP-13-03)
+BD-422	B3D-WP-13-03	tests the bounds, the stated-date case and archive recovery (equal SHA-256, timestamp by the expected_available upper bound)
+BD-420	B3D-WP-13-03	fixture snapshots carry the B3D-WP-13-03 bounds
+BD-424	B3D-WP-13-03	auction bounds start at the auction day
+BD-425	B3D-WP-13-03	auction bounds start at the auction day
+BD-426	B3D-WP-13-03	FIA outcome bounds follow the rule
+BD-427	B3D-WP-13-03	TTPT bounds from period close
+BD-428	B3D-WP-13-03	LDAF bounds from quarter close
+BD-429	B3D-WP-13-03	macro and trade bounds from period close or publication
+BD-430	B3D-WP-13-03	annual bounds from product-year end
+BD-433	B3D-WP-13-03	first-issue evidence lists the capture and negative-attempt envelopes
+BD-435	B3D-WP-13-03	first_issue_evidence cites the capture and its negative-attempt envelopes
+BD-431	B3D-WP-13-04	G-PUBAUTH e2e in a scratch FFOREST_HOME, WorldKind::Real{public}; scratch study committed by a Human through BD-277; four 320/7 plants with heads unchanged; 221 control; campaign head byte-identical before/after; transcript at docs/delivery/campaign/resolver_verbs/<blake3>.json
+BD-439	B3D-WP-13-04	cites the resolver_verbs transcript digest
+BD-433	B3D-WP-13-05	writes the CampaignIndex P-8 (version, prior, launch_at, studies, roles from §10.4 permitted-use strings, pins, ids_map) to docs/delivery/campaign/launch/<blake3>.json; fails launch if a committed campaign study is missing; counts missed_registration; admission rule of B3D-WP-13-05 (2)
+BD-423	B3D-WP-13-05	reports missed_registration per lane in the frozen denominator
+BD-435	B3D-WP-13-05	per-lane block carries missed_registration separately from supply missing; scope campaign-1:<digest>
+BD-436	B3D-WP-13-05	scope campaign-1:<index digest>; the 16 frozen per-lane keys are unchanged
+BD-439	B3D-WP-13-05	cites the CampaignIndex version digest
+BD-434	B3D-WP-13-06	PM-6 triggers: late = no First with published.hi <= close + 88 d; < 5 TTPT epochs in [start, start + 12 months) (B3D-WP-08-70 start); Pm6Alert P-8 at docs/delivery/campaign/alerts/<blake3>.json; no claim change
+BD-427	B3D-WP-13-06	exposes TTPT First snapshots with period close per issue for BD-434
+BD-435	B3D-WP-13-06	lists Pm6Alert digests among its measurements
+BD-435	B3D-WP-13-07	GATE-DATA-04 ClaimType Discipline; adds the M2 run slot (scope campaign-1:<digest>) before its first run; commits tests/fixtures/data04/keys.json (lane, region_domain, due, captured, missing, revised, missed_registration, first_issue_evidence, roster_digest); controls cross_pool 262, weak_lane_skill 226, revision_replay; kill_data_02_support; synthetic false; harness tests/gate_data_04.rs
+BD-007	B3D-WP-13-07	seeding derivation picks up GATE-DATA-04 (Discipline, owner §33.10, arms none) from the edited register line
+BD-437	B3D-WP-13-07	M4 record carries a GATE-DATA-04 re-check block with the data04 keys, outside the 16 LIVE keys
+BD-424	B3D-WP-13-07	supplies per-lane due/captured/missing/revised counts to the GATE-DATA-04 export
+BD-439	B3D-WP-13-07	files the Discipline GATE-DATA-04 record
+BD-420	B3D-WP-13-08	observation bounds = Time cells of the blob EmittedRows; stream = study resolver row; release = First snapshot of the source_key holding the (series, target) row set; none -> Missing; later different row set -> 270 restatement
+BD-422	B3D-WP-13-08	fixture covers the binding and release selection
+BD-424	B3D-WP-13-08	series = lot or licence id (row key)
+BD-425	B3D-WP-13-08	series = licence id (row key)
+BD-426	B3D-WP-13-08	series = fia.slot.<hex> (row key)
+BD-427	B3D-WP-13-08	series = TTPT product row key
+BD-428	B3D-WP-13-08	series = LDAF (area, product) row key
+BD-429	B3D-WP-13-08	series = publisher series row key
+BD-430	B3D-WP-13-08	series = product region row key
+BD-432	B3D-WP-13-08	settlement records the chosen SnapshotId in each Resolution
+BD-433	B3D-WP-13-08	launch test: every campaign roster question source equals its resolver row source_key
+BD-281	B3D-WP-13-08	selects the resolvers.toml row by ForecastRecord.resolver (stream_id); question.source equals its source_key; series keys the row inside the release (B3D-WP-13-08 refines B3D-WP-08-45)
+BD-421	B3D-WP-13-09	domain guard: 262 (exit 3, both domains named) before any score when combined inputs carry two or more region_domain values; separate report rows allowed; checked before 229
+BD-423	B3D-WP-13-09	calls the domain guard before power pooling
+BD-432	B3D-WP-13-09	calls the domain guard before each pooled unit
+BD-433	B3D-WP-13-09	launch test: study region equals the ids-map RegionId of its stream
+BD-435	B3D-WP-13-09	cross_pool control expects 262 from the guard
+BD-436	B3D-WP-13-09	calls the domain guard before pooled report numbers
+BD-437	B3D-WP-13-09	calls the domain guard before pooled report numbers
+BD-439	B3D-WP-13-09	zero cross-domain laundering checked through the guard
+BD-422	B3D-WP-13-10	daily fforest-mirror job inside [close + lag.0, close + lag.1 + cadence]: snapshot then promote, stop at first success; failed and negative attempts kept as CAS envelopes; runs the settlement driver after each promote
+BD-432	B3D-WP-13-10	driver imports every promoted, not yet imported FMT-SNAP-1 of the lane through BD-880 import_snapshot before each forecast score --lane dispatch
+BD-434	B3D-WP-13-10	appends MissedRelease P-8 at docs/delivery/campaign/capture/<blake3>.json when a window closes with no First
+BD-435	B3D-WP-13-10	reads MissedRelease records into its per-lane block
+BD-424	B3D-WP-13-10	capture window from the auction date
+BD-425	B3D-WP-13-10	capture window from the auction date
+BD-426	B3D-WP-13-10	capture window from the FIA row lags
+BD-427	B3D-WP-13-10	capture window from the TTPT row
+BD-428	B3D-WP-13-10	capture window from the LDAF row
+BD-429	B3D-WP-13-10	capture windows from the macro and trade rows
+BD-430	B3D-WP-13-10	capture windows from the annual rows
+BD-433	B3D-WP-13-10	launch counts include MissedRelease records
+BD-437	B3D-WP-13-11	computes the one M4 KILL-FCST-1 KillAssessment in its GATE-LIVE-01 M4 dispositions (keyed by KillId); reads BD-495 study digest via BD-499; files docs/adr/BET-4.md (B3D-WP-06b-01 form)
+BD-526	B3D-WP-13-11	GATE-MKT-02 records raw n, n_req, admission and KILL-FCST-1 status as measurements only; no assessment
+BD-527	B3D-WP-13-11	lists KILL-FCST-1 as assessed in the GATE-LIVE-01 M4 record; no second assessment
+BD-529	B3D-WP-13-11	binds BD-437's KILL-FCST-1 assessment digest; checks BD-526's auction raw n and n_req equal BD-437's; a mismatch leaves closure open
+BD-424	B3D-WP-13-40	lot question {source_key, series = WA DNR lot id as printed, target = [auction day, +1 d)}; one study per mirrored sale notice (data mirror receipt, not FMT-SNAP-1); roster evidence P-8 at docs/delivery/campaign/auctions/<blake3>.json; outcome classes as in B3D-WP-13-40
+BD-425	B3D-WP-13-40	same for BCTS licences, one study per mirrored posting of advertised licences
+BD-433	B3D-WP-13-40	CampaignIndex lists each notice study as a new version
+BD-424	B3D-WP-13-41	appraisal baseline: Reference{wa.dnr, appraisal} per lot, status_p by the B3D-WP-13-42 window, Dirac at 1 with basis the newest results snapshot CAS root; PublishedAppraisal; gross high bid per Scribner MBF; appraisal stays a predictor until the owner mirrors sale terms
+BD-425	B3D-WP-13-42	BCTS baseline: 24-month window to the info_set cut; exact status counts (zeros kept; empty window -> 224); total bid / upset rate, CAD/m3; BaselineAudit P-8 at docs/delivery/campaign/bcts/<blake3>.json (218 recompute, 105 basis)
+BD-424	B3D-WP-13-42	WA DNR baseline uses the same 24-month window rule
+BD-426	B3D-WP-13-43	approved slot = roster row listed by the BD-296 study (100% coverage); approved episode = witnessed FiaRotationPin; early availability (measured or published.lo <= witness at.hi) and unapproved episodes stay Missing; one EVALID = EXPCURR with END_INVYR = target_y in the outcome vintage tag (257)
+BD-296	B3D-WP-13-43	the live outcome snapshot (vintage tag = EXPCURR EVALID, END_INVYR = Y) is committed by its split bead, not by BD-296 itself
+BD-428	B3D-WP-13-44	refuses 181 (exit 3) before any score for calibration, correction or pruning on a Validation only study; settlement and descriptive reports allowed
+BD-432	B3D-WP-13-44	Validation only lane receipts are passed only to descriptive reports
+BD-433	B3D-WP-13-44	launch test: Validation only role matches BD-201 Purpose::ValidationOnly; power None and empty tolerances required
+BD-427	B3D-WP-13-45	one ttpt:<product>:<release> question per owner-named product per release; unprinted or Redacted cells stay Missing (254 on 0)
+BD-428	B3D-WP-13-45	one question per owner-named (area, product) cell per quarter in one price column, native units
+BD-433	B3D-WP-13-45	launch freeze Pending until the TTPT products and LDAF roster are named
+BD-429	B3D-WP-13-46	trade: one question per instrument (ad, cvd, s232) for the next Federal Register final action; all-others cash-deposit rate (AD/CVD) or ad valorem rate (s232) as Ratio; Interval law at a frozen level; no action by window end -> Void; Implemented only; power None; endpoint per B3D-WP-03-36
+BD-429	B3D-WP-13-47	macro: WPU0811 NSA index level first release; NRC total starts SAAR thousands first release; CRPS with Constant span; persistence baseline; FRED HOUST comparison rows only; revisions 270; horizon study structure pending the lead
+BD-430	B3D-WP-13-48	annual questions per (stream, region, year): disturbed or burned hectares by the product definition; FS-1 AOI (LANDFIRE, MTBS), FS-2 BC AOI (NBAC); CRPS Constant span; persistence; power None; NotObservable outside coverage (254)
+BD-430	B3D-WP-13-49	AnnualLanePin per annual stream (owner); registration on an annual study with no pin refuses 258/6 (requires_input the data lead); release with another vintage tag is not First
+BD-433	B3D-WP-13-49	CampaignIndex pins column binds each annual study to its AnnualLanePin digest
+BD-430	B3D-WP-13-50	us.ids.extent is an FMT-COVMASK-1 coverage mask only (unflown -> NotObservable, 0 refuses 254); no IDS questions; lanes are LANDFIRE Dist, NBAC, MTBS
+BD-424	B3D-WP-13-51	fixtures assert 221 (exit 3, nothing appended) for forecast register on a question in no open study, including after its study froze or KILL-FCST-2 closed the lane
+BD-425	B3D-WP-13-51	fixtures assert 221 (exit 3, nothing appended) for forecast register on a question in no open study, including after its study froze or KILL-FCST-2 closed the lane
+BD-426	B3D-WP-13-51	fixtures assert 221 (exit 3, nothing appended) for forecast register on a question in no open study, including after its study froze or KILL-FCST-2 closed the lane
+BD-427	B3D-WP-13-51	fixtures assert 221 (exit 3, nothing appended) for forecast register on a question in no open study, including after its study froze or KILL-FCST-2 closed the lane
+BD-428	B3D-WP-13-51	fixtures assert 221 (exit 3, nothing appended) for forecast register on a question in no open study, including after its study froze or KILL-FCST-2 closed the lane
+BD-429	B3D-WP-13-51	fixtures assert 221 (exit 3, nothing appended) for forecast register on a question in no open study, including after its study froze or KILL-FCST-2 closed the lane
+BD-430	B3D-WP-13-51	fixtures assert 221 (exit 3, nothing appended) for forecast register on a question in no open study, including after its study froze or KILL-FCST-2 closed the lane
+BD-431	B3D-WP-13-51	fixtures assert 221 (exit 3, nothing appended) for forecast register on a question in no open study, including after its study froze or KILL-FCST-2 closed the lane
+BD-433	B3D-WP-13-51	fixtures assert 221 (exit 3, nothing appended) for forecast register on a question in no open study, including after its study froze or KILL-FCST-2 closed the lane

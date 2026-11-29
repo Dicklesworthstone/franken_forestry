@@ -1,0 +1,7 @@
+bead	req_id	change
+BD-359	B3D-LEAD-20a	ProbabilityWithoutJointLaw is FFOREST-REF-719 (exit 3); test: strategic ExpectedOverR and Cvar without a joint law refuse 719 with next_action objective.rule = MaxRegret
+BD-353	B3D-LEAD-20a	the shared objective function refuses 719 for strategic ExpectedOverR/Cvar without a joint law
+BD-354	B3D-LEAD-20a	the shared objective function refuses 719 for strategic ExpectedOverR/Cvar without a joint law
+BD-845	B3D-LEAD-20a	the schedule propose row lists refusal 719
+BD-803	B3D-LEAD-20b	AutomatonWithdrawn is FFOREST-REF-423 (exit 3, fix_cmd fforest obligations req list); test plants a fired KILL-OBL-1 assessment and sees 423 on transition and list
+BD-388	B3D-LEAD-20c	depends on BD-803; its Fail path cites refusal 423 by number

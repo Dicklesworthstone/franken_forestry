@@ -1,0 +1,50 @@
+id	field	old	new	reason
+BD-474	depends-	BD-804		B3D B3D-WP-15b-20
+BD-475	depends-	BD-804		B3D B3D-WP-15b-20
+BD-804	depends+		BD-474	B3D B3D-WP-15b-20
+BD-804	depends+		BD-475	B3D B3D-WP-15b-20
+BD-487	depends-	BD-805		B3D B3D-WP-15b-20
+BD-488	depends-	BD-805		B3D B3D-WP-15b-20
+BD-489	depends-	BD-805		B3D B3D-WP-15b-20
+BD-805	depends+		BD-487	B3D B3D-WP-15b-20
+BD-805	depends+		BD-488	B3D B3D-WP-15b-20
+BD-805	depends+		BD-489	B3D B3D-WP-15b-20
+BD-496	depends+		BD-582	B3D B3D-WP-15b-20
+BD-496	depends+		BD-805	B3D B3D-WP-15b-20
+BD-497	depends+		BD-582	B3D B3D-WP-15b-20
+BD-497	depends+		BD-804	B3D B3D-WP-15b-20
+BD-497	depends+		BD-805	B3D B3D-WP-15b-20
+BD-804	done_when	the M3 kernels that run these rows depend on this bead (contrast BD-474; insurance and transmission BD-475)	it follows the M3 kernels that run these rows (contrast BD-474; insurance and transmission BD-475) and writes their B3D-WP-09-10 adapters and CLI e2e steps	B3D B3D-WP-15b-20
+BD-805	done_when	the M3 kernels that run these rows depend on this bead (import and dialect BD-487, reconcile BD-488, contractor and workorder BD-489)	it follows the M3 kernels that run them (import and dialect BD-487, reconcile BD-488, contractor and workorder BD-489) and writes their B3D-WP-09-10 adapters and CLI e2e steps	B3D B3D-WP-15b-20
+BD-804	done_when	CLI help, robot-docs and MCP parity pass.	While BD-474's latest KILL-RISK-PHYS assessment shows it fired, contrast refuses 424 ContrastWithdrawn (exit 3) and risk envelopes list the fallback in fallbacks_active (tested on a planted fired assessment). CLI help, robot-docs and MCP parity pass.	B3D B3D-WP-15b-03
+BD-805	done_when	Register the five §24.6 rows fforest field import, dialect, reconcile, contractor and workorder (dialect list|show|propose, contractor show|verify, workorder prepare	Register all nine §24.6 fforest field * leaves, one row each (import, dialect list|show|propose, reconcile, contractor register|show|verify, workorder prepare	B3D B3D-WP-15b-05
+BD-805	done_when	refusal codes 260, 109, 104, 418, 414, 330 and 110	refusal codes 110, 104, 109, 260, 261, 308, 330, 414 and 420 (reconcile reports 418 per held epoch)	B3D B3D-WP-15b-04
+BD-805	done_when	Contractor verify needs a human role and issuer evidence	Contractor register/verify run as human (330), verify with issuer evidence; workorder prepare uses silviculture_contract	B3D B3D-WP-15b-04
+BD-498	done_when	covering the carbon branch harness;	covering the carbon branch harness (sealer tag 5) with phase-full attack rows C01–C05;	B3D B3D-WP-15b-06
+BD-497	done_when	and the MCP list equals the non-excluded clusters.	and the MCP list equals the non-excluded clusters, on frozen two-tenant, expired-clearance, foreign --since, three-session and unmapped-identity (304) fixtures.	B3D B3D-WP-15b-07
+BD-499	done_when	BD-496 checks,	BD-496 checks, a GATE-PARITY-01 M3 record on the exit commit's verbs.toml digest (re-run 'final M3 registry' if it differs),	B3D B3D-WP-15b-08
+BD-496	done_when	Run CLI and MCP JT-M3-FS2 from sealed §29.12 FS-2/carbon/rights/field fixtures:	Seal JT-M3-FS2 (BD-313 schema; OPEN-SURF-3 addendum) before sampling and run it on CLI and MCP from sealed §29.12 FS-2/carbon/rights/field fixtures:	B3D B3D-WP-15b-09
+BD-495	done_when	§36.1 supports evidenced NotApplicable.	Register it as Reconciliation (scopes study:<id>:m3/m4); NotApplicable iff no powered study or raw n < n_req at the M3 cut.	B3D B3D-WP-15b-10
+BD-482	done_when	close via recorded Fail + KILL-CARB-RENDER	close via recorded Fail with the KILL-CARB-RENDER assessment in its dispositions	B3D B3D-WP-15b-11
+BD-483	done_when	over-budget/unsupported cases stay Pending.	over-budget/unsupported cases stay Pending. Its dispositions carry KILL-CARB-CFBRANCH: it fires if ≥27 of the 30 frozen cases (≥3 cells) are TOST-equivalent to 0 at α=0.05 within ±0.15C and meet the SE target; Pending counts non-equivalent.	B3D B3D-WP-15b-11
+BD-494	done_when	Record KILL-CARB-RENDER from BD-482 if OPEN-CARB-1 misses M3 or GATE-CARB-01 fails (render held 125, GATE-CARB-02/03 independent). Freeze 30 cases across ≥3 cells; KILL-CARB-CFBRANCH requires ≥27 equivalent at α=0.05 within ±0.15C and the GATE-CARB-02 SE target; Pending counts non-equivalent.	KILL-CARB-RENDER and KILL-CARB-CFBRANCH ride in BD-482's and BD-483's record dispositions; cite them and verify the fallbacks (render held 125, GATE-CARB-02/03 independent; branches on demand).	B3D B3D-WP-15b-11
+BD-494	done_when	at registered OPEN-RISK-8 tolerance.	at registered OPEN-RISK-8 tolerance; both bets' FS-3 legs stay Pending to BD-527 (M4).	B3D B3D-WP-15b-12
+BD-494	done_when	§21.9/§22.9/§23.7 decision entries cite frozen digests.	§21.9/§22.9/§23.7 decision entries cite frozen digests; bet ADRs freeze cases before evaluation.	B3D B3D-WP-15b-13
+BD-543	done_when	CRS, masks and seed.	CRS, masks (FMT-COVMASK-1 sources, role mask) and seed (FMT-LBSRC-1 seed_domain).	B3D B3D-WP-15b-14
+BD-543	done_when	or scoped holds for missing inputs/permissions.	or scoped holds (decision entries naming the held qualifications) for missing inputs/permissions.	B3D B3D-WP-15b-14
+BD-544	done_when	`run_pnwbc_bench(&Fs2BenchConfig, &KernelCtl) -> Result<Fs2BenchReport, Refusal>`	`run_pnwbc_bench(&Fs2BenchConfig, &Fs2BenchInputs, &KernelCtl) -> Result<Fs2BenchReport, Refusal>`	B3D B3D-WP-15b-15
+BD-494	done_when	with <2% falsifying.	with <2% falsifying. Write M3 KILL-DATA-02/03 unarmed assessments (B3D-WP-10-07/-09 forms).	B3D B3D-WP-15b-16
+BD-479	done_when	never enters artifact-facing inputs or export.	never enters artifact-facing inputs or export. Register ≥2 Assumed reference (BAU) policies per carbon task and file docs/adr/OPEN-GYM-14.md before GATE-CARB-02.	B3D B3D-WP-15b-17
+BD-499	done_when	Record the BD-543 corpus,	Record the OPEN-GYM-14 ADR (BD-479) or its Carried default, the BD-543 corpus,	B3D B3D-WP-15b-17
+BD-491	done_when	Use frozen synthetic paired streams;	Use frozen synthetic paired streams (scale anchor, b_cruise ~ N(0,0.05²), 3 readings/source, R=0.02²);	B3D B3D-WP-15b-50
+BD-488	title	ADR-FIELD-07)	ADR-FIELD-07; FMT-DEPLETION-1)	B3D B3D-WP-15b-52
+BD-488	done_when	DepletionEpoch binds harvested-polygon/GNSS evidence along cruise→scale→mill→settlement.	DepletionEpoch (FMT-DEPLETION-1) binds GNSS/polygon evidence along the chain.	B3D B3D-WP-15b-52
+BD-488	done_when	Agent extraction remains Assertion pending adoption/reconciliation (FFOREST-REF-418).	Agent extraction stays an Assertion until adopted or reconciled (418).	B3D B3D-WP-15b-52
+BD-488	done_when	UnitJoin separates ExclusiveOriginHypothesis (categorical A-or-B) from PhysicalComposition (conserved A-and-B mass balance via LotFlowEdge:	UnitJoin separates ExclusiveOriginHypothesis (A or B) from PhysicalComposition (conserved A+B balance via LotFlowEdge:	B3D B3D-WP-15b-52
+BD-490	done_when	GATE-FIELD-01 records	GATE-FIELD-01 (Security, alpha null; row registered before run 1) records	B3D B3D-WP-15b-55
+BD-491	done_when	GATE-FIELD-02 fixes 200 independent planted biases,	GATE-FIELD-02 (KnownAnswer, alpha 431/10000; row registered before run 1) fixes 200 independent planted biases,	B3D B3D-WP-15b-55
+BD-492	done_when	GATE-FIELD-03 freezes batches by territory, observer and edition.	GATE-FIELD-03 (KnownAnswer, alpha 48/1000; row registered before run 1) freezes batches by territory, observer and edition.	B3D B3D-WP-15b-55
+BD-490	done_when	≥10⁴ field files,	exactly 10⁴ IID field files from the GATE-FIELD-01/v1 canary generator,	B3D B3D-WP-15b-56
+BD-490	depends+		BD-805	B3D B3D-WP-15b-56
+BD-492	done_when	An alarm routes to inspection only.	An alarm is an InspectionAlarm Assertion routed to inspection only (no effect, no §23 transition).	B3D B3D-WP-15b-57
+BD-493	done_when	NDJSON checks the identical phase and the one GATE-EFFECT-01 record shared by GATE-FIELD-04 (alias).	NDJSON checks the 8 crash points of the four GATE-EFFECT-01 fault phases and that GATE-FIELD-04 resolves to the one GATE-EFFECT-01 record; BD-493 files no gate record.	B3D B3D-WP-15b-58

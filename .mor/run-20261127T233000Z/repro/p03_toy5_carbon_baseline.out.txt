@@ -1,0 +1,14 @@
+TOY 5 — carbon baselines (assumptions in header)
+  baseline rule B1:
+    steady (= reference)                 credits    +0.0  true additionality    +0.0  over-credit   +0.0 t/ac   payoff $      +0/ac
+    honest (stop cutting)                credits  +108.0  true additionality  +120.0  over-credit  -12.0 t/ac   payoff $    -240/ac
+    gamed (cut hard yrs 1-5, then stop)  credits   +83.9  true additionality   +55.0  over-credit  +28.9 t/ac   payoff $    +578/ac
+  baseline rule B2:
+    steady (= reference)                 credits   +40.0  true additionality    +0.0  over-credit  +40.0 t/ac   payoff $    +800/ac
+    honest (stop cutting)                credits  +160.0  true additionality  +120.0  over-credit  +40.0 t/ac   payoff $    +800/ac
+    gamed (cut hard yrs 1-5, then stop)  credits   +95.0  true additionality   +55.0  over-credit  +40.0 t/ac   payoff $    +800/ac
+  baseline rule B3:
+    steady (= reference)                 credits    +0.0  true additionality    +0.0  over-credit   +0.0 t/ac   payoff $      +0/ac
+    honest (stop cutting)                credits  +120.0  true additionality  +120.0  over-credit   +0.0 t/ac   payoff $      +0/ac
+    gamed (cut hard yrs 1-5, then stop)  credits   +55.0  true additionality   +55.0  over-credit   +0.0 t/ac   payoff $      -0/ac
+  leakage: enrolled +120.0, unenrolled -60.5 -> real net +59.5 t per parcel pair; naive credit with fixed 20% deduction +96.0; entity-wide harness counterfactual credit +59.5

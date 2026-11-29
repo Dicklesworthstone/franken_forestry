@@ -1,0 +1,2 @@
+req_id	scope	decision	reason	plan_part	plan_old	plan_new	beads_changed
+B3D-LEAD-23	plan+beads	NEWCODE-B3D-WP-15b-03 is FFOREST-REF-424 ContrastWithdrawn (exit 3), §21.7: `fforest risk contrast` refuses it while the latest KILL-RISK-PHYS assessment has fired (B3D-WP-04-87 pattern). fix_cmd null; hint: use elicited or literature response cards. Next free number in P3C's 400–489 block.	Lead numbering.	P3C.md			BD-804 and the contrast beads: refuse 424 with its test

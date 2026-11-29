@@ -1,0 +1,7 @@
+id	field	old	new	reason
+BD-478	depends-	BD-582		B3D B3D-WP-15a-56
+BD-481	depends-	BD-582		B3D B3D-WP-15a-56
+BD-582	depends+		BD-477	B3D B3D-WP-15a-56
+BD-582	depends+		BD-478	B3D B3D-WP-15a-56
+BD-582	depends+		BD-480	B3D B3D-WP-15a-56
+BD-582	depends+		BD-481	B3D B3D-WP-15a-56

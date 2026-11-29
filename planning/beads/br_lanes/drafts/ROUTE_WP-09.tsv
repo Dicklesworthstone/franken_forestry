@@ -1,0 +1,149 @@
+bead	req_id	change
+BD-303	B3D-WP-09-01	adds §11.4 Epistemic in fforest-claim::envelope_summary (EpistemicFold + S0 DataLaneProvenance) with an additive API-listing addendum to fforest-claim/CONTRACT.md; xtask api-listing --check passes
+BD-307	B3D-WP-09-02	rows for triage, next, capabilities, world list|show with the B3D-WP-09-02 values (worlds [], fast/bounded_sync, timeout 30, profile core)
+BD-308	B3D-WP-09-02	rows for the eight robot-docs topics with the B3D-WP-09-02 values; they project as MCP resources
+BD-309	B3D-WP-09-02	doctor row with the B3D-WP-09-02 values (worlds [], bounded_sync, timeout 30)
+BD-310	B3D-WP-09-02	six brief rows with the B3D-WP-09-02 values (all four worlds, bounded_sync, output_schema FMT-BRIEF-1, refusals 110, 308, 492)
+BD-311	B3D-WP-09-02	claim why|trace rows, kind explain, all four worlds, trace paginated, id_discovery claim = brief stand; BD-311 depends+ BD-310 (lead_patches depends+)
+BD-316	B3D-WP-09-02	brief company row: M4, profile finance, otherwise the brief values of B3D-WP-09-02
+BD-810	B3D-WP-09-02	job list|status|result rows kind read, job cancel kind commit with idempotency job (B3D-WP-09-02)
+BD-811	B3D-WP-09-02	explain row kind explain, worlds [], refusals 110 and 322 (B3D-WP-09-02)
+BD-303	B3D-WP-09-03	owns Page, Cursor, Omitted, envelope clipping and cursor validation (cursor = derive_key FMT-ENV-1/cursor over the P-8 query/anchor/build/view/last-key body in CAS; mismatch 110)
+BD-301	B3D-WP-09-03	generates --view, --budget-bytes, --fields on read/explain rows and --limit, --cursor, --count where pagination_supported
+BD-310	B3D-WP-09-03	brief clipping sets Page{truncated, next_cursor None, omitted} with drill-down next_actions
+BD-303	B3D-WP-09-04	adds OccurrenceId, MandateId, EffectState, SendOutcome, EffectStateView and MandateView to S0 fforest-core::authz additively with M1 goldens and a CONTRACT.md addendum (lead_patches done_when)
+BD-246	B3D-WP-09-04	its M1 subset drops those six types and reuses BD-303's (lead_patches done_when)
+BD-390	B3D-WP-09-04	consumes BD-303's and BD-246's subsets unchanged (no text change)
+BD-018	B3D-WP-09-05	freezes the optional [[verb.arg]] id_kind key and positional <name> args (lead_patches done_when)
+BD-300	B3D-WP-09-05	validates id_kind ⇒ id_discovery key equal to the arg stem; verbs_row_missing_id_discovery_fails is that case
+BD-304	B3D-WP-09-05	InputNeed::Arg.kind = ids.toml prefix of the arg's id_kind, None when unprefixed
+BD-018	B3D-WP-09-06	cluster allows the 24 clusters and the 7 root words (lead_patches done_when)
+BD-300	B3D-WP-09-06	validates cluster = first name word; roots use <root> [<noun…>]
+BD-312	B3D-WP-09-06	roots are their own cluster key for projection and paging
+BD-300	B3D-WP-09-07	enforces rules (i)-(vi) plus id_kind, derived-flag and runs_as rules; malformed row 218/8, TOML subset 527, catalogue 528 (lead_patches done_when for the confirm clause)
+BD-300	B3D-WP-09-08	xtask-side schema checks for verbs, truth_families, sod_policy and claim_ceiling; other H.1 registries via owner loader cargo tests; role binding = H.1 consumer citation both ways (528)
+BD-008	B3D-WP-09-08	keeps presence/citation checks for registries whose owner bead has not landed (no text change)
+BD-301	B3D-WP-09-09	title and done_when say command tree, std-only parser, no clap crate (lead_patches title, done_when)
+BD-320	B3D-WP-09-09	done_when says generated command tree (lead_patches done_when)
+BD-301	B3D-WP-09-10	handler convention fforest_cli::handlers::<cluster>::<noun…_action>; xtask check-verbs scans for one adapter per dispatch-built placement row and no parsing outside verbs::generated (528)
+BD-329	B3D-WP-09-10	writes the adapters for rows registered by its non-WP-09 ancestors (WP-00, WP-02, WP-03, WP-08)
+BD-301	B3D-WP-09-11	xtask gen verbs writes committed fforest-cli/src/verbs/generated/; check-generated regenerates in memory, 528 on byte difference (lead_patches done_when)
+BD-302	B3D-WP-09-11	extends xtask gen verbs to placement.toml and the locked-name table (B3D-WP-00-05; no text change)
+BD-006	B3D-WP-09-12	round-trips what, fix_hint and alternatives (lead_patches done_when)
+BD-040	B3D-WP-09-12	RefusalRow gains what, fix_hint, alternatives; fills them for Part II rows
+BD-092	B3D-WP-09-12	fills what, fix_hint, alternatives for 251–276 and 553
+BD-190	B3D-WP-09-12	fills what, fix_hint, alternatives for 160–199
+BD-370	B3D-WP-09-12	fills what, fix_hint, alternatives for 170–177
+BD-230	B3D-WP-09-12	fills what, fix_hint, alternatives for 601–628
+BD-302	B3D-WP-09-12	fills what, fix_hint, alternatives for 322 and 323
+BD-391	B3D-WP-09-12	fills what, fix_hint, alternatives for its 3xx rows
+BD-304	B3D-WP-09-12	renders what, fix_hint and alternatives from the row; why = RegistryRef unless the guard names its rule row
+BD-811	B3D-WP-09-12	answers what, why, exit and fix from the row fields
+BD-308	B3D-WP-09-12	robot-docs refusals lists what, fix_cmd, fix_hint and alternatives per code
+BD-305	B3D-WP-09-13	4,096-byte cap at char boundary; strip C0, DEL, C1, bidi embeddings/isolates, LRM/RLM/ALM; key = dotted data path; data holds UntrustedRef; untrusted_truncated warning
+BD-305	B3D-WP-09-14	records every wrapped UntrustedRef in an append-only digest set; poisoned-import fixture passes the text as an argument and gets 323
+BD-302	B3D-WP-09-14	dispatcher hashes each argv token (raw and control-stripped) against the set before dispatch; 323/7 golden
+BD-405	B3D-WP-09-14	sidecar keeps its 323 refusal of grant flags before spawn (no text change)
+BD-305	B3D-WP-09-15	renders NextAction from the target row's template; why = producer constant; destructive for commit/execute/admin; requires Mandate (execute) / Human (runs_as) / None; unreadable values drop the action
+BD-300	B3D-WP-09-15	validates next_action templates in the <x>/{x} grammar against the row's [[verb.arg]]
+BD-312	B3D-WP-09-16	implements the stated algorithm; meta-tools in every profile counted toward 40; one profile per row; mcp.excluded required for admin, qual:admin/fforest-mirror runs_as, mint, campaign open/close and authority-issuing rows; declared cluster = computed
+BD-321	B3D-WP-09-17	probe kinds, ≥10 each, expected outcomes per kind and the intended-verb rule (lead_patches done_when)
+BD-303	B3D-WP-09-18	fuzz harness fforest-cli/tests/fuzz_cli.rs: 10⁵ Philox cases (argv, env, stdin) against the built binary, no exit 1
+BD-321	B3D-WP-09-18	records the fuzz run with the frozen seed and corpus digest as gate inputs
+BD-320	B3D-WP-09-19	first M1 record at the WP-09 exit; check runs in xtask ci on every revision
+BD-321	B3D-WP-09-19	first M1 record at the WP-09 exit; check runs in xtask ci on every revision
+BD-349	B3D-WP-09-19	files GATE-PARITY-01 and GATE-ENV-01 re-run records with reason final M1 registry
+BD-303	B3D-WP-09-20	event, Data tagging, compact LF-terminated JSON/NDJSON and the enum spelling rule of B3D-WP-09-20; TTY disclaimer last line
+BD-810	B3D-WP-09-20	job.accepted event and JobState snake_case
+BD-304	B3D-WP-09-21	OSA distance-1 over built rows, flags and aliases; ties → alternatives; mutating → null + fix_hint; stderr hint lines in text and JSON forms
+BD-302	B3D-WP-09-22	locked table holds names and aliases; 322/323 docs, retryable false, retry_after_s null; no token echo
+BD-301	B3D-WP-09-22	dispatcher runs worlds [] rows unbound; others need a bound world (110 world list), 308 outside worlds or implicit Real
+BD-307	B3D-WP-09-22	world.kind unbound for worlds [] rows
+BD-811	B3D-WP-09-22	explain runs unbound; dispatched targets apply their own worlds rule
+BD-320	B3D-WP-09-23	registers Discipline; scope cli+help+robot-docs@M1
+BD-321	B3D-WP-09-23	registers Discipline; scope envelope+stdout+fix_cmd@M1
+BD-007	B3D-WP-09-23	seeds GATE-PARITY-01 and GATE-ENV-01 with claim Discipline (from the register lines; no text change)
+BD-304	B3D-WP-09-24	315 snapshot uses --evidence {ref} with InputNeed::Arg (lead_patches done_when)
+BD-301	B3D-WP-09-25	generates global, async_job, read, batch and --dry-run flags as implicit non-grant args; --color auto|always|never
+BD-300	B3D-WP-09-25	refuses a row listing a derived flag (218)
+BD-018	B3D-WP-09-25	the staged substrate rows list only verb-specific args (no text change)
+BD-018	B3D-WP-09-26	freezes the optional runs_as key (lead_patches done_when)
+BD-300	B3D-WP-09-26	validates runs_as values against the plan's role ids (qual:admin, fforest-mirror, ledger:operator, human; later owners add theirs) and runs_as non-empty ⇒ 330 listed
+BD-301	B3D-WP-09-26	dispatcher refuses 330 before the handler when the principal holds none of runs_as
+BD-304	B3D-WP-09-26	fix_cmd only when the receiver holds a runs_as role, else null + InputNeed::Role{first role, verb}
+BD-321	B3D-WP-09-26	bounce = 110, 308, 322, 330 or any exit-7 authority refusal; one frozen fixture context per live row
+BD-070	B3D-WP-09-26	ledger anchor row sets runs_as [ledger:operator]
+BD-108	B3D-WP-09-26	mirror-role leaves set runs_as [fforest-mirror]
+BD-117	B3D-WP-09-26	data exchange promote|withdraw set runs_as [fforest-mirror]
+BD-245	B3D-WP-09-26	gym campaign open|close set runs_as [qual:admin]
+BD-770	B3D-WP-09-26	forecast investigate close sets runs_as [human]
+BD-310	B3D-WP-09-30	Brief P-8 JSON, digest FMT-BRIEF-1/brief, view FMT-BRIEF-1/view tuple, five SectionIds, BriefItem items
+BD-303	B3D-WP-09-30	defines BriefItem with the §29.8 Data payload types
+BD-316	B3D-WP-09-30	brief company uses the same encoding
+BD-310	B3D-WP-09-31	|margin| ascending, min over decisions, no-margin last, id bytes; budget = whole canonical Brief incl. omitted; Omitted.bytes = clipped bytes; token flag unregistered → 110
+BD-316	B3D-WP-09-31	same ordering and budget rules for brief company
+BD-310	B3D-WP-09-32	BriefDelta via added items and removed item digests; per-cell head ancestry lineage; brief_base_unavailable warning
+BD-316	B3D-WP-09-32	same delta and fallback for brief company
+BD-030	B3D-WP-09-33	builds PortfolioId and SaleId (String, no prefix) with the §12.4 ids
+BD-310	B3D-WP-09-33	brief rows start without stand/tract/basket discovery keys; empty classes emit an empty Section plus a Stale notice
+BD-141	B3D-WP-09-33	when registering landbase inspect, adds id_kind and id_discovery stand|tract|basket = landbase inspect to the brief rows
+BD-311	B3D-WP-09-34	claim why emits Data::Why(ClaimWhy), claim trace Data::Trace(ClaimTrace)
+BD-310	B3D-WP-09-34	brief emits Data::Brief or Data::BriefDelta
+BD-311	B3D-WP-09-35	ClaimWhy and ClaimTrace outputs; cheapest = lowest latency class then name among producer templates; redacted nodes; clipping with cursor
+BD-303	B3D-WP-09-35	defines ClaimWhy, WhyStep, TraceNode and ClaimTrace with the Data payloads
+BD-313	B3D-WP-09-36	templates as P-8 files under tests/agent/templates/, set.json manifest and set digest, xtask check-agent-templates (218), OPEN-SURF-3.md FMT-ORALIC-1 block
+BD-313	B3D-WP-09-37	seals argv, role, fault, exit, refusal and fix/role fields at WP-09; state/receipt fields left for BD-346's addendum
+BD-346	B3D-WP-09-37	completes state, receipt-digest and world-binding fields of ORIENT/GYM/WEDGE as a sealed addendum before sampling; digest recorded in OPEN-SURF-3
+BD-329	B3D-WP-09-37	freezes the WP-09 template set digest; ORIENT binding asserted through a fixture handler
+BD-314	B3D-WP-09-38	AgentDriver subprocess protocol, scripted reference driver, xtask gate-agent run, budget = calls + bytes, reference = perfect agent's calls, BLAKE3-XOF order recorded
+BD-346	B3D-WP-09-38	its frozen roster names the families (owner choice)
+BD-496	B3D-WP-09-38	uses the same harness command
+BD-529	B3D-WP-09-38	uses the same harness command
+BD-314	B3D-WP-09-39	n = template clusters, R = 2 (paired) / 1 (rates), a = 0.025; false refusal = stop/refuse on an action-oracle task
+BD-346	B3D-WP-09-39	states n and the expected InsufficientEvidence at M1 in its frozen roster
+BD-496	B3D-WP-09-39	same interval rule at M3
+BD-314	B3D-WP-09-40	bare and raw-tables arms as harness filters with the stated field sets
+BD-316	B3D-WP-09-41	brief company subject EntityId, profile finance, no discovery key at registration
+BD-529	B3D-WP-09-41	adds id_kind and the entity id_discovery key to brief company once BD-806's listing row exists
+BD-316	B3D-WP-09-42	freezes FS3 argv/role/fault/exit/refusal fields; records the partial template digest
+BD-529	B3D-WP-09-42	completes FS3 state/receipt fields as a sealed addendum before its holdout and cites both digests
+BD-320	B3D-WP-09-43	writes the GATE-PARITY-01 export with xtask gate record
+BD-321	B3D-WP-09-43	writes the GATE-ENV-01 export with xtask gate record
+BD-329	B3D-WP-09-43	cites BD-320/BD-321 records at the exit commit or re-runs them with reason exit commit; cites the OPEN-SURF-3 template set digest
+BD-303	B3D-WP-09-60	defines the §29.5 and §29.8 Data payload types and variants (lead_patches done_when)
+BD-307	B3D-WP-09-60	fills Triage, Capabilities, Worlds and World payloads
+BD-308	B3D-WP-09-60	fills Doc payloads for the eight topics
+BD-309	B3D-WP-09-60	fills Doctor payloads
+BD-810	B3D-WP-09-60	fills Job and Jobs payloads
+BD-811	B3D-WP-09-60	fills Decoded and RefusalInfo payloads
+BD-306	B3D-WP-09-60	fills Plan(PlanInvalidated)
+BD-306	B3D-WP-09-61	superseded cited claim refuses 214/6 with stale_refs = changed, Data::Plan(PlanInvalidated) and a dry-run next_action on the fresh plan
+BD-040	B3D-WP-09-61	214's row covers PlanInvalidated (no text change)
+BD-306	B3D-WP-09-62	check-dry-run: every execute row confirm true with --confirm arg; M2 adds the FMT-ACLASS-1 R2 join; violations 218/8
+BD-306	B3D-WP-09-63	occurrence-state trait in fforest-cli with a fixture implementation; retry 9 only while Unknown; amend Prepared, 314/6 from Reserved
+BD-246	B3D-WP-09-63	adds the fforest-cli adapter over the Sim outbox and re-runs BD-306's retry/amend cases
+BD-404	B3D-WP-09-63	adds the fforest-cli adapter over fforest-effects (BD-397) at M2
+BD-307	B3D-WP-09-64	partial triage exit 4 degraded with SliceState::Timeout and triage_slice_timeout warnings; complete runs exit 0
+BD-321	B3D-WP-09-64	byte-identity runs use complete triage; timeout fixture tested separately
+BD-307	B3D-WP-09-65	actionable filter, next ranking and the triage-provider trait in fforest-cli::orientation
+BD-307	B3D-WP-09-66	world-catalogue trait; world list returns WorldRow rows, world show WorldBinding
+BD-246	B3D-WP-09-66	registers opened Sim instances into the world catalogue
+BD-308	B3D-WP-09-67	flags topic: no_claim_flags section then cli_flags by verb
+BD-307	B3D-WP-09-67	capabilities lists CLI flags only (global_flags, VerbEntry.args)
+BD-308	B3D-WP-09-68	schema topic from plan fences via xtask gen verbs; example/mistake rule in check-verbs (218); anchors per topic, code and FMT id, all resolving
+BD-309	B3D-WP-09-69	vocabulary table constant rendered in robot-docs examples; three rows as stated; fixture compares doctor --json
+BD-309	B3D-WP-09-70	component predicates, since from evidence timestamps, clock_anchor = unanchored heads, rider from OPEN-SUB-RIDER.md FMT-ORALIC-1 block
+BD-315	B3D-WP-09-71	xtask gen claim-ceiling with an in-source cell map keyed by §40.7 row SHA-256; stated cell rules; no-claim row yields none; malformed file 218
+BD-315	B3D-WP-09-72	ceiling key (slug, scope, receipt task) per rendered claim; milestone = FMT-ALLOW-1 active; Pass milestone ≤ active, exact scope; wording ceiling = same key check
+BD-303	B3D-WP-09-72	envelope builder takes the ceiling key argument
+BD-052	B3D-WP-09-72	ceiling_allows fold input reads the same verdict (no text change)
+BD-810	B3D-WP-09-73	re-exec runner with FFOREST_JOB, NDJSON job records + CAS envelopes, JobId derive_key FMT-ENV-1/job, resume on status/result, wait 30, Done records, cancelled result exit 4
+BD-810	B3D-WP-09-74	heartbeat line schema at 1 s; sealer progress and eta from the admitted deadline only
+BD-811	B3D-WP-09-75	both code spellings; parse→kind→allowlist; envelope verb = target; id to first matching id_kind arg; unique ≥12-hex expansion; CERT plan only; bad ids.toml target 218
+BD-811	B3D-WP-09-76	dispatch tests use fixture handlers under the real row names
+BD-186	B3D-WP-09-76	e2e: fforest explain COL-… reaches forest regime explain
+BD-245	B3D-WP-09-76	e2e: fforest explain REC-… and CAMP-… reach gym receipt show and gym campaign status
+BD-246	B3D-WP-09-76	e2e: fforest explain EFF-… and OCC-… reach effect show
+BD-108	B3D-WP-09-78	M0 corpus build runs synchronously without --wait/--async; gains them at M1
+BD-810	B3D-WP-09-78	covers data corpus build as an async_job row from M1
+BD-315	B3D-WP-09-79	G-CEIL-1 reads imported CELL-EVID GateRecord records ≤ the anchor via fforest-ledger's read API and the S0 type; unimported Pass does not count

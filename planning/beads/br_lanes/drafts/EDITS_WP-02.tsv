@@ -1,0 +1,102 @@
+req_id	part	old	new
+B3D-WP-02a-01	P2.md	"- **Segment commit and pinning (FMT-LEDGER-1).** CRC32C frames (KAT: `""123456789""` → `0xE3069283`); the record"	"- **§12 binary rule** (FMT-LEDGER-1, FMT-CERT-1, FMT-WITNESS-1 and every format that cites §12 canonical bytes).
+  Each top-level encoding starts with a u16le format version (first version 1); fields follow declaration order.
+  Integers are fixed-width little-endian (i128 16 bytes), bool is u8 0/1, f64 is its IEEE-754 bits (NaN and ±∞
+  refuse 218; −0.0 encodes as +0.0), `ForestTime` is i64le microseconds and `Ratio` is i64le num then u64le den in
+  lowest terms. Digest32 and Sha256 are 32 raw bytes and `Signature` 64. Vec, String and byte strings take a
+  u32le count or byte length (String is checked UTF-8). Option and enums take a u8 tag in declaration order
+  (Option: 0 None, 1 Some), then the variant's fields (`Custom(u16)`: the tag, then u16le). Bytes that their own
+  text fixes (FMT-ANCHOR-1 rows, FMT-CAS-1 bodies, §8.4 multiword integers) keep that form. A frame is u32le
+  `len`, the record bytes, then u32le `crc32c` over the four `len` bytes and the record; `CommittedHead.crc32c`
+  covers the head's preceding bytes. Each segment file starts with the u16le version and the segment's
+  `WorldKind`. Genesis allocates epoch 1 and publishes a head with seq 0 and a 32-zero-byte digest; the first
+  record has seq 1 and a `prev` of 32 zero bytes. Unknown versions and short, trailing or noncanonical bytes
+  refuse 218.
+- **Segment commit and pinning (FMT-LEDGER-1).** CRC32C frames (KAT: `""123456789""` → `0xE3069283`); the record"
+B3D-WP-02a-02	P2.md	A `HumanAct` is a `LedgerRecord` of kind HumanAct whose body addresses that payload in CAS and whose signer must	"Digest contexts (BLAKE3 `derive_key` over the §12 bytes): a record's digest, which is the next record's `prev`,
+the `CommittedHead.digest` of the head it ends and its `HumanActId`, uses `FMT-LEDGER-1/record`; `CertRef` uses
+`FMT-CERT-1` and `WitnessDigest` uses `FMT-WITNESS-1`. `SemanticsDigest`, `BuildDigest` and `SeedPlanId` use
+`FMT-CERT-1/semantics`, `/build` and `/seed-plan` over the P-8 JSON of [code rev as the full commit id,
+arithmetic profile], [toolchain, target triple, SHA-256 of the executable] and [`seed_root`, sorted replicate
+ids].
+
+A `HumanAct` is a `LedgerRecord` of kind HumanAct whose body addresses that payload in CAS and whose signer must"
+B3D-WP-02a-03	P2.md	| G-LEDGER | A commit cites an unresolvable id, lacks a principal, fails a digest or is fenced | 217; 235; 218; 238 |	| G-LEDGER | A commit cites an unresolvable id, lacks a principal, fails a digest, is fenced or targets a read-only cell (filesystem outside the recorded storage model, network mount, unrecovered sync failure) | 217; 235; 218; 238; 245 LedgerUnwritable (5) |
+B3D-WP-02a-03	P2.md	FFOREST-REF-490 | UnbudgetedUnknowns: no admissible UU term (G-UU) (exit 3) | §7.5	"FFOREST-REF-245 | LedgerUnwritable: cell open read-only (unadmitted filesystem or network mount, or unrecovered sync failure) (exit 5) | §12.5
+FFOREST-REF-490 | UnbudgetedUnknowns: no admissible UU term (G-UU) (exit 3) | §7.5"
+B3D-WP-02a-03	P2.md	(live: 101–111, 113–122, 210–244,	(live: 101–111, 113–122, 210–246,
+B3D-WP-02a-03	P2.md	and 101/218/219/233/240 (8); missing files exit 5 (§33)	and 101/218/219/233/240/246 (8), 245 (5); missing files exit 5 (§33)
+B3D-WP-02a-05	P2.md	    pub cell: LedgerCell, pub epoch: u64, pub seq: u64, pub prev: Digest32, pub body: Digest32,	"    pub cell: LedgerCell, pub epoch: u64, pub seq: u64, pub prev: Digest32, pub body: Digest32,
+    pub cites: Vec<Digest32>,                   // sorted unique CAS roots or record digests the body depends on"
+B3D-WP-02a-06	P2.md	pub struct LedgerCell(pub u16);      // a ledger cell (§12.3); `CellId` is the Landbase cell, P3A §13.4	pub struct LedgerCell(u16);          // a §12.3 cell: checked `new`, consts CELL_EVID…CELL_OBL; `CellId` is the Landbase cell, P3A §13.4
+B3D-WP-02a-07	P2.md	    pub kind: RecordKind, pub recorded: TimeBounds }	    pub kind: RecordKind, pub author: Option<Principal> /* required by kind, else 235 */, pub recorded: TimeBounds }
+B3D-WP-02a-09	P4.md	they embed need only S0 types and BD-066's `DeterminismClass`, so BD-865 freezes them at M0 for the toy sealer	they embed need only S0 types, BD-041's `DeterminismClass` included, so BD-865 freezes them at M0 for the toy sealer
+B3D-WP-02a-11	P2.md	pub struct KernelRow {                          // registries/kernels.toml `[[kernel]]` row (BD-066)	"pub struct KernelRow {                          // registries/kernels.toml §30.6 `[[kernel]]` row (BD-066): keys are
+    // the field names, class is its variant name, rows sort by id (a Slug), id and philox are unique, cost ≥ 1"
+B3D-WP-02a-16	P5A.md	host, and intake re-checks them (240).	host, and intake re-checks them (240); the receipt also records each closure's UTC start and end (KILL-SUB-CLOSURES timing, not identity fields).
+B3D-WP-02a-18	P5A.md	| `fforest-runtime` | M0 WP-00 |	| `fforest-runtime` | M0 WP-02 (BD-077) |
+B3D-WP-02a-19	P5A.md	Derive replicate streams from `(seed_root, ReplicateId)` (§12);	"Derive replicate streams from `(seed_root, ReplicateId)`: `seed` and `tile` are the first 12 bytes, little-endian, of `derive_key(""FFOREST-PHILOX-1/replicate"")` over seed_root's §12 bytes then u32le ReplicateId, and `kernel` is seed_root's (K_n; identity-keyed draws inside it compose per §12.4);"
+B3D-WP-02a-19	P2.md	`KernelCtl` (seed, `now`, budget, admitted class, cancel probe) is P5A §30.8's. Its `PhiloxKey` (§8.4) takes	"`KernelCtl` (seed, `now`, budget, admitted class, cancel probe) is P5A §30.8's. Philox keys have two layers:
+`KernelCtl.seed` is replicate n's key K_n from `seed_root` and `ReplicateId` n (P5A INV-CX-2), and a draw for an
+ADR-DET-02 identity inside replicate n takes `seed` (u64le) and `tile` (u32le) from the first 12 bytes of BLAKE3
+derive_key(""FFOREST-PHILOX-1/draw"") over K_n's 12 bytes then the identity key's 12 bytes below (r = n), and `kernel`
+from the KernelRow. Draws stay identity-keyed within a replicate and change with the secret seed root, and one
+leaked draw key reveals neither K_n nor any other draw. The
+identity `PhiloxKey` (§8.4) takes"
+B3D-WP-02a-27	P5A.md	"    Kernel { at: ReplicateId, refusal: Refusal } }  // the kernel's own code and exit
+pub struct ReplicatePlan { pub replicates: Vec<ReplicateId>, pub seed_root: PhiloxKey, pub budget_each: WorkBudget }"	"    Kernel { at: ReplicateId, refusal: Refusal },  // the kernel's own code and exit
+    Plan { refusal: Refusal } }  // pre-spawn validation: 110 (exit 2)
+pub struct ReplicatePlan { pub replicates: Vec<ReplicateId>, pub seed_root: PhiloxKey, pub budget_each: WorkBudget,
+    pub now: ForestTime, pub class: DeterminismClass }  // copied into every replicate's KernelCtl"
+B3D-WP-02a-27	P5A.md	Validate seed/budget pre-spawn.	Validate the plan pre-spawn: ids exactly 0..n−1 ascending with n ≥ 1 and `budget_each` not all zero, else `Plan` with 110 (exit 2).
+B3D-WP-02b-01	P4.md	"A refused call replies with its §11.4 refusal in
+the same framing."	"A frame carries at most 1 MiB after its
+length (a longer prefix refuses 110 and closes the connection). A request payload starts with a u8 call tag (0
+estimate, 1 commit, 2 receipt, 3 status) and a reply with a u8 status (0 result, 1 refusal); commit's result is
+u32le index then the JobId string. A refused call replies with status 1 and the P-8 FMT-ENV-1 bytes of its §11.4
+refusal in the same framing."
+B3D-WP-02b-01	P4.md	binds principal, campaign, contract, candidate, resolved budget and tightening in §12 canonical bytes, never the	"binds principal, campaign, contract, candidate, resolved budget and tightening in §12 canonical bytes under
+  `derive_key(""FMT-CREQ-1/request"")`, never the"
+B3D-WP-02b-01	P4.md	"Each disposition appends one `Finalized(i, BLAKE3(ReceiptCore))`; root_i = BLAKE3(root_{i−1} ‖ entry), and the
+  campaign key signs each head."	"Each disposition appends one `Finalized(i, core)`, core being `derive_key(""FMT-RECEIPT-1/core"")` of the
+  ReceiptCore; root_i = `derive_key(""FMT-TRANSCRIPT-1/entry"")` over root_{i−1} ‖ the entry's §12 bytes (root_0 is
+  32 zero bytes), and the campaign key signs each head (Ed25519 over `FMT-TRANSCRIPT-1/head` ‖ NUL ‖ its §12
+  bytes without `sig`)."
+B3D-WP-02b-02	P5A.md	`-gym::{gen,env,policy,baselines}`	`-gym::{gen,env,policy,baselines,wire}`
+B3D-WP-02b-02	P5A.md	| E orchestration | `fforest-gym::arena`, `fforest-gym::fforest-sealer`, `fforest-score` (M2) | S1, K, S0 |	| E orchestration | `fforest-gym::arena` (incl. `arena::seal`, re-exported as `fforest-gym::seal`, and `arena::probe`), `fforest-gym::fforest-sealer`, `fforest-score` (M2) | S1, K, S0 |
+B3D-WP-02b-02	P5A.md	`gen,env,policy,baselines,arena(→split)`	`gen,env,policy,baselines,wire,arena(→split)`
+B3D-WP-02b-03	P4.md	| OPEN-AUTH-1 | Signature primitive, authenticator (Ed25519) | owner, substrate | M2 | no `Real` releases |	| OPEN-AUTH-1 | Signature primitive, authenticator (Ed25519; from M0 the non-Real sealer campaign and attestation keys and recovery-drill synthetic keys sign, and witness receipts verify, with Ed25519) | owner, substrate | M2 | no `Real` releases |
+B3D-WP-02b-03	P5A.md	"sigs: P4
+OPEN-AUTH-1;"	"sigs: P4
+OPEN-AUTH-1, plus an M0 Ed25519 crate row confined to `fforest-gym::arena`, `fforest-ledger::witness` and the recovery drill;"
+B3D-WP-02b-06	P4.md	| 628 | Missing or unsupported certification witness | 3 | none / register a supported test or report descriptively |	"| 628 | Missing or unsupported certification witness | 3 | none / register a supported test or report descriptively |
+| 629 | Receipt requested before its release deadline | 6 | none / retry after `retry_after_s`, set from the admitted budget |"
+B3D-WP-02b-06	P4.md	FFOREST-REF-628 | Certification witness missing or unsupported (3) | 27.18	"FFOREST-REF-628 | Certification witness missing or unsupported (3) | 27.18
+FFOREST-REF-629 | ReceiptNotReleased: receipt requested before its release deadline (6) | 27.18"
+B3D-WP-02b-09	P4.md	`[[attack]]` strings: id, phase (toy/full), fixture, predicate, fixture_sha256 (raw bytes, lowercase hex).	"`[[attack]]` strings: id, phase (toy/full), fixture (a repo-relative path), predicate (an id from
+  `xtask check-seal`'s closed predicate set), fixture_sha256 (raw bytes, lowercase hex). A missing T01–T20 row
+  refuses 528, a duplicate or unsorted id or a fixture digest mismatch 218, and TOML outside §30.6 527."
+B3D-WP-02b-11	P2.md	GATE-LEDGER-01 | Crash at every commit boundary; 218 on committed corruption (M0) | §12.6	GATE-LEDGER-01 | Discipline: crash at every commit boundary; 218 on committed corruption (M0) | §12.6
+B3D-WP-02b-11	P2.md	GATE-ANCHOR-01 | Receipts precede availability; planted attacks ineligible (M0) | §12.6	GATE-ANCHOR-01 | Security: receipts precede availability; planted attacks ineligible (M0) | §12.6
+B3D-WP-02b-11	P2.md	GATE-DET-01 | Equal output and trace digests across ISAs, parallelism, resume (M1) | §12.6	GATE-DET-01 | Discipline: equal output and trace digests across ISAs, parallelism, resume (M1) | §12.6
+B3D-WP-02b-13	P2.md	| G-DET | A consumer needs a higher class than the certificate records | 220 DeterminismClassInsufficient (3) |	| G-DET | A consumer needs a higher class than the certificate records; `xtask check-det` finds a banned transcendental or an undeclared dependency | 220 DeterminismClassInsufficient (3); 246 DeterminismScanViolation (8) |
+B3D-WP-02b-13	P2.md	FFOREST-REF-490 | UnbudgetedUnknowns: no admissible UU term (G-UU) (exit 3) | §7.5	"FFOREST-REF-246 | DeterminismScanViolation: banned transcendental or undeclared dependency reachable from a BitwisePortable kernel (exit 8) | §12.5
+FFOREST-REF-490 | UnbudgetedUnknowns: no admissible UU term (G-UU) (exit 3) | §7.5"
+B3D-WP-02b-13	P2.md	`xtask check-det` finds 0 banned transcendentals and 0 undeclared dependencies; 0 certificates	"`xtask check-det` finds 0 banned transcendentals (std f32/f64 trigonometric, hyperbolic, exponential,
+  logarithmic and power methods, `cbrt`, `hypot` and `mul_add` outside `lift::det`) and 0 undeclared dependencies
+  (a crate edge or kernel call without a KernelRow) in code a BitwisePortable kernel reaches; 0 certificates"
+B3D-WP-02b-14	P6_lead.md	"`docs/delivery/gates/<GATE>/<digest>.json` and digest-named evidence blobs. WP-00/WP-01 close against
+verified exports. BD-540 validates and imports via S0/S1 idempotently by GateRecordId before ledger closure."	"`docs/delivery/gates/<GATE>/<digest>.json` and digest-named evidence blobs: `outputs`, `measurements` and each
+kill assessment are named by their derive-key digests above, every other blob (each `inputs` entry and
+`Cargo.lock`, which intake rechecks against `cargo_lock_sha256`) by plain BLAKE3 of its raw bytes. WP-00/WP-01
+close against verified exports. BD-540 validates and imports via S0/S1 idempotently by GateRecordId before
+ledger closure, as one `CELL-EVID` record of the `Custom` kind GateRecord whose body is the record's CAS root."
+B3D-WP-02b-14	P2.md	Custom(u16) } // Custom: cell owner registers (P4 §27)	Custom(u16) } // Custom: the cell owner lists each number, never reused, in its crate's CONTRACT.md (P4 §27)
+B3D-WP-02b-17	P2.md	"`fforest ledger replay <certificate>` (returns `match`, 219 or 243); `fforest ledger bundle verify <bundle>`
+  (offline check of digests, certificates and witness tokens)."	"`fforest ledger replay <certificate>` (returns `match`, 219 or 243); `fforest ledger bundle verify <bundle>`
+  (offline check of digests, certificates and witness tokens). FMT-BUNDLE-1: `<bundle>` is a directory holding a
+  P-8 `manifest.json` (anchor rows, certificate roots, witness-receipt roots, registration record digests) and a
+  `cas/<hex[0:2]>/<hex>` FMT-CAS-1 tree of every object they reach; `BundleId` is `derive_key(""FMT-BUNDLE-1"")`
+  over the manifest bytes."
+B3D-WP-02b-17	P2.md	FMT-RECOVERY-1 | Signed backup cut and reconciled recovery receipt with explicit gaps | §12.4	"FMT-RECOVERY-1 | Signed backup cut and reconciled recovery receipt with explicit gaps | §12.4
+FMT-BUNDLE-1 | Offline ledger bundle: P-8 manifest over an FMT-CAS-1 object tree | §12.6"

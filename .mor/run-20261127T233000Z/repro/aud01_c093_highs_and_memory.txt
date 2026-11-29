@@ -1,0 +1,57 @@
+# aud01_c093_highs_and_memory.txt 2026-11-28T03:03:12Z
+## GitHub API ERGO-Code/HiGHS license
+MIT LICENSE.txt fd511ea4cdaba5dde10e1ee96b231c755e213583
+MIT License
+
+Copyright (c) 2026 HiGHS
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom t
+## B4:255-275
+  green-up.
+- Freeze scenario families before ranking. Share decisions across indistinguishable histories
+  (nonanticipativity). Use correlated B6 shocks across inventory, access, mill downtime and alternative demand.
+  Add second-stage routing, reclassification, deferral and spot purchase only when gates and timing permit. Use
+  declared bounded or discrete scenarios first. Use tail risk or SAA only after weights, feasible first-stage
+  action and held-out sampling assumptions are justified.
+- Keep a sparse forestry IR with immutable original rows. Compute candidate columns/outlet cuts by segment and
+  validate the recombined plan. For fixed integer policies, LP/min-cost flow subproblems can return verified
+  bounds within their model. If downstream discrete decisions lack valid dual cuts, use explicit rows,
+  logic-based cuts with proof, or split-and-replay heuristics. Distinguish bound of a restricted slate from
+  bound on the full relaxation. A verified upper bound for a maximization must cover the feasible space named
+  on the card.
+- **Fermi inputs.** 1,000 blocks × 6 whole-horizon columns = 6,000 variables. 1,000 assignment rows × 6,000 × 8
+  B = 48 MB of dense coefficients before spatial, transport or working matrices. An expanded 1,000 × 30 × 4
+  variant grid gives 120,000 columns and at least 0.96 GB for those rows alone. 12 scenarios × 12 months ×
+  1,000 stands × 3 products × 4 arcs = 1.728m potential dispatch arcs before eligibility. Use warm-started
+  small solves, sparse original rows and route pruning with recorded bounds.
+
+### 6.3 Procurement, merchandising and operations
+
+**DESIGN.** A contract explicitly assigns the right and title transfer, measurement location, payor, work
+## X2 E-03 memory lines
+21:4. **B1 omits the substrate OpenAI/Anthropic license rider and misses `fsci-opt`'s dense-only LP/MILP limit (`E-03`).** `asupersync`, `franken-kernel`, `franken-evidence`, `franken-decision`, `frankensqlite`, and `frankensim` all carry the OpenAI/Anthropic rider (mining RISK-17), unmentioned anyw
+75:### E-03 — `H-B1-C` (Closure Split & Main Pins): License Rider Blind Spot, Dense-Only `fsci-opt`, Redundant `ingest/` Split, and Double Evidence Stack — **attack succeeds (AMEND `H-B1-C`)**
+78:2. **`fsci-opt =0.5.1` cannot solve FS-1 Model I/II scheduling (`FACT`, A-14 + `B4:267-271`):** B1 pins `fsci-opt =0.5.1` in main (`B1:239, 271, 393`) assuming FS-1 LP/MILP is *"all available"* (`:271`). In fact, both `linprog` (`linprog.rs:208`) and `milp` (`MilpProblem`, `lib.rs:1423-1431`) acc
+118:3. **B4's LP/MILP scaling vs B1's `fsci-opt =0.5.1` pin:** B4 (`B4:267-271, 593-595`) identifies the dense-matrix wall (`0.96 GB` at 1k blocks) and leaves sparse scale `OPEN`; B1 (`B1:271, 393`) assumes `fsci-opt =0.5.1` already covers FS-1 LP/MILP. Reconcile via `U-FSCI-1` (sparse CSC/CSR `linp
+130:| **H-B1-C** (`bb-3cu`) | SURVIVE (amended) | **AMEND** | `asupersync`/`franken-*`/`fsqlite` carry OpenAI/Anthropic rider (`E-03`); `fsci-opt =0.5.1` is dense-only (`A-14`); `fsqlite` HEAD is already `0.7.0` (`A-06`); `franken-evidence` vs `fforest-claim` overlap; B7 needs asymmetric crypto (`OP
+## frankenscipy HEAD f2545c6b0: linprog signature + sparse mentions in fsci-opt
+208:pub fn linprog(
+209-    c: &[f64],
+210-    a_ub: &[Vec<f64>],
+211-    b_ub: &[f64],
+HEAD:crates/fsci-opt/src/bfgs.rs
+HEAD:crates/fsci-opt/src/bin/perf_curve_fit_many_scipy.rs
+HEAD:crates/fsci-opt/src/bin/perf_newton_krylov.rs
+HEAD:crates/fsci-opt/src/bin/perf_root_many_scipy.rs
+HEAD:crates/fsci-opt/src/curvefit.rs
+## fsci-opt depends on fsci-sparse at HEAD?
+18:fsci-sparse.workspace = true
+## warm start in milp at HEAD
+3718:        // warm-started into another outer pass instead.
+7021:/// Particle Swarm Optimization.
+7023:/// Minimizes f(x) over [lb, ub] using a swarm of particles.
+## dense-memory derivation at <=250 blocks (B4 grid scaled): 250 rows x 1,500 cols x 8 B = 3000000 B; 250 x 30,000 x 8 B = 60000000 B; m x m basis at m=250: 500000 B

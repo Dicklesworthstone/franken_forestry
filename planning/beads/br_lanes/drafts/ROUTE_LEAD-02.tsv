@@ -1,0 +1,8 @@
+bead	req_id	change
+BD-065	B3D-LEAD-02	LegacyAuthorSegment(pub Digest32) is now defined in plan §10 code: a decoded v1 author segment; no pooled join accepts it (229)
+BD-840	B3D-LEAD-02	"title names FMT-BUNDLE-1; BundleManifest { anchors: Vec<Anchor>, cert_roots, witness_roots, registrations: Vec<Digest32> } is the manifest.json schema; BundleId = derive_key(""FMT-BUNDLE-1"") over its P-8 bytes"
+BD-076	B3D-LEAD-02	done_when no longer names BD-091: the ingest closure's fsqlite::blocking query belongs to the isolated ingest workspace (WP-03)
+BD-091	B3D-LEAD-02	INV-CX-4 ingest check is now BD-091's (no back-pointer to BD-076)
+BD-651	B3D-LEAD-02	the storage-model record is bound by BD-078's GATE-LEDGER-01 measurements; BD-651 only records it
+BD-078	B3D-LEAD-02	measurements bind the digest of BD-651's storage-model record
+BD-865	B3D-LEAD-02	reply status 1 carries the P-8 JSON of the S0 Refusal (BD-040), not FMT-ENV-1 (BD-303, M1); main wraps it into the agent envelope

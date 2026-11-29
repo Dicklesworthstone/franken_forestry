@@ -1,0 +1,396 @@
+AUD03a primary-source re-checks of release cadence and lane sizes — run 20261127T233000Z — auditor aud03a-fresh-agent
+Fetched 2026-11-28 between 02:41Z and 02:50Z with curl -A 'Mozilla/5.0 (compatible; research-client/1.0)'; each source saved in
+its own new empty scratch directory; PDFs converted with pdftotext -layout. Facts below are copied from the raw extracts
+that follow (hashes included). No project information was sent to any service.
+
+TTPT (Texas A&M Forest Service, https://tfsweb.tamu.edu/TimberPriceTrends/ -> /forest-land/forest-industry-economics/timber-price-trends/)
+- Bimonthly issues listed back to 1999; newest "Jul - Aug" 2026; no Sep-Oct 2026 issue at fetch time. Page text: "calculated
+  from actual timber sales as reported by up to 60 cooperators active in the East Texas timber market. Values are weighted
+  by volume sold".
+- Issue page datePublished (schema.org JSON-LD): Jul-Aug 2026 = 2026-10-20 (50 days after period end); May-Jun 2026 =
+  2026-09-10 (72 d; dateModified 2026-11-05); Mar-Apr 2026 = 2026-06-23 (54 d); Jan-Feb 2026 = 2026-04-15 (46 d; modified
+  2026-06-23); Nov-Dec 2025 = 2026-02-20 (51 d); Sep-Oct 2025 = 2025-12-19 (49 d; modified 2026-02-20); Jul-Aug 2025 =
+  2025-10-16 (46 d). First-release lag 46-72 days (n = 7, median 50).
+- WP media API shows re-uploaded issue PDFs: TTPT-2026-May-June-1.pdf (2026-11-05), TTPT-2025-Sep-Oct_Updated.pdf (2026-02-20).
+- Issue PDF TTPT-2025-May-June.pdf (sha256 2d8d27bf...2413): products = pine sawtimber, pine pulpwood, pine Chip-N-Saw,
+  hardwood mixed sawtimber, hardwood pulpwood (5); regions = Northeast TX, Southeast TX, Statewide (2 regions + aggregate);
+  per-average sale counts ("Report Number") 4-83; hardwood sawtimber suppressed ("** ... less than three sales");
+  footnote 4: "Prices listed for previous periods may differ from previously published values because additional data
+  were received."
+
+LDAF (https://www.ldaf.la.gov/land/forestry/forestry-reports)
+- Quarterly links for 2026: "1st" -> 1ST_QTR_2026_updated.pdf, "2nd" -> 2ND_QTR_2026_updated.pdf; no 3rd quarter 2026.
+- Q1 2026 updated PDF: CreationDate 2026-06-11, HTTP Last-Modified 2026-06-11. Q2 2026 updated PDF: CreationDate 2026-11-09,
+  Last-Modified 2026-11-09. (Whether earlier non-"updated" versions were posted is not visible.)
+- Basis text (both): "Prices reflect total volume and total value ratios paid from bid and negotiated sales. Values do not
+  represent inter- or intra-company transactions and long-term contracts."
+- Structure: 5 areas x 8 product rows (pine sawtimber, mixed hardwood sawtimber, cypress, poles; pine pulpwood, mixed
+  hardwood pulpwood, cypress pulpwood, chip-n-saw); "*Insufficient data to report."
+- Pine cells (pine sawtimber, pine pulpwood, chip-n-saw x 5 areas = 15): Q1 2026 suppressed 6/15 = 40%; Q2 2026 suppressed
+  8/15 = 53%.
+- Revision: Q1 2026 state pine sawtimber "Current Quarter" $62.48/MBF; Q2 2026 report "Previous Quarter" $44.96 -> -28.0%.
+  Chip-N-Saw $15.16 -> $10.46 (-31.0%); pine pulpwood $4.59 -> $4.32 (-5.9%).
+- Reportable (non-*) area-product cells: Q1 2026 = 17, Q2 2026 = 14 (all product rows).
+
+MTBS (https://www.mtbs.gov/data-availability)
+- "Currently, the MTBS team is mapping fires from 2023, 2024 and 2025 fire season ... The team is planning to have 2023 and
+  2024 fires completed by the end of FY2026. ... released on a quarterly schedule ... early February, May, August and
+  November." FY2026 ended 2026-09-30; the page still states the plan (completion not confirmed on this page).
+
+NBAC (https://cwfis.cfs.nrcan.gc.ca/downloads/nbac/ and /archive/)
+- Current: NBAC_1972to2025_20260513_shp.zip etc., posted 22-May-2026. Archive: NBAC_1972to2023_20240530_shp.zip,
+  NBAC_1972to2024_20250506_shp.zip, NBAC_1986to2022_20230630_shp.zip. Fire year Y is published about 4-6 months after
+  year end (2022: Jun 30 2023; 2023: May 30 2024; 2024: May 6 2025; 2025: May 13 2026).
+
+BCTS (https://www2.gov.bc.ca/gov/content/industry/forestry/bc-timber-sales/...)
+- FY2024-25 Annual Public Performance Report, Appendix 1: Total Volume Auctioned Once 4.62 M m3 (target 7.50); Total Volume
+  Re-Auctioned 1.26; Total Licence Issued 4.27 (target 7.29); harvested 4.0.
+- FY2026 Q3 "Volume Auctioned & Licence Issued Report" (YTD Apr-Dec 2025; CreationDate 2026-01-08): 133 issued-licence rows
+  (unique), 3,226,919 m3, volumes 321-102,264 m3 (median 20,559); bidders per issued licence {1:40, 2:34, 3:20, 4:16, 5:9,
+  6:9, 7:4, 8:1} (30% single-bidder); plus 10 "No Bids Received (NB)" rows. Annualised ~177 issued + ~13 no-bid per year.
+  The P02 "examples" 7,978 m3 (TA2438) and 29,218 m3 (TA1510) are rows of this table.
+
+WA DNR (https://dnr.wa.gov/product-sales-and-leasing/timber-sales/timber-auction-packets/timber-auction-results)
+- Monthly results and bids PDFs through November 2026; FY2026 results PDF "SUMMARY OF ALL BOARD AND REGIONAL SALES":
+  "YTD FY 2026  100 offered  99 sold  0 pending  1 no bid  403,744 MBF offered ... $298.10/MBF". Log-sort sales listed separately.
+
+B5 scripts (planning/brenner/deliverables/scripts/, untracked working-tree files read at sha256 below)
+- b5_gate_arithmetic.py:116 `for n_eff in [6, 12, 18, 24, 35, 50, 100, 200, 500]:` (fixed grid).
+- b5_wedge_econ_and_corpus_probe.py:157-183 probe_mvc_resolution_calendar(): release epochs and raw rows from a stream
+  calendar (TTPT 3 pine products bimonthly; LDAF quarterly 3; WA DNR ~8 sales/mo; BCTS ~15 licences/qtr; registration at M3)
+  with no correlation / n_eff adjustment. At M12 it gives TTPT int(9*0.5)=4 + LDAF int(9/3)=3 = 7 Southern release epochs.
+
+==================== RAW EXTRACTS ====================
+-- sha256 of every fetched source
+908c97054a7fff86c1c9f361d8c74d20a82a1ca1874ced89048689fd4c760cf8  web_ttpt/item_28360.json
+77cea4cd891fed2e832af2ce14d220df02edc850f707e205aaef0df6faffc7a2  web_ttpt/item_julaug2026.html
+4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945  web_ttpt/media_28360.json
+8ef7a78d1804e60b9a4459d790219433b6fb92b4cdb2ac01f96c3e0aa64f50c0  web_ttpt/media_search.json
+584c288c95ef2d1f5f5bc99382f672aa247dfee4bd1fef7e8b9e9d5bb2737c4c  web_ttpt/media_search2026.json
+c9595552a51d6f0d897bfea67938f55e2ad436c7120028cba5a1bd5bbfc7d0b5  web_ttpt/ttpt.html
+2d8d27bff6d0fa4f9640ed6d21cfb3dc305ea2df3dc98e0236beb9d6fc502413  web_ttpt_pdf/TTPT-2025-May-June.pdf
+d70726f0c7472383621496747a0e0d12aa9c7cb6968f770887bd7a56d70c5f73  web_ldaf/ldaf.html
+c2a40c7586f4a56804161f94958b7776469bce88b95e355476a4a11e67019e34  web_ldaf/Q1_2026_updated.pdf
+e8794d6a6069b1c205af7b0531064ebbda391d233499f000a659a8844e910939  web_ldaf/q1.hdr
+f87327d793ab52a828090a78989adfdd5b83b92a6ac51fe7c69ef044617be370  web_ldaf/Q2_2026_updated.pdf
+2eabf65f571f37e100a1b856e20387896eadcad709237c1d26a829def49963d0  web_ldaf/q2.hdr
+1d5c8106da83a41307575e5d818bad0c39694aea6ed78f1299a63413e353785e  web_mtbs/mtbs_avail.html
+178232862e151d86e6ea693ec3df8a107e877c84fa6e7e88fffa9eb62aec263a  web_nbac/nbac_archive.html
+82a2900890e6845d9708566aa6267fa6a8266bd3c5be385283494653f1eaa82e  web_nbac/nbac_list.html
+a98c37050786d886fa217ba22dc756d9d76fe5b96fe1baa4c4479479a6bbf4e1  web_bcts/bcts_apr_2024_25.pdf
+640b6dd1e23b30c2fd4791d5c17071d77f3fee13fcee73746c899ee6391f212d  web_bcts/fy2026_q3.pdf
+25fda4fc8f3a76fc563eaceca61343e4f149f87ee4434bd327469add25e87673  web_bcts/bcts.html
+da4804787e87b4b8ca4144f079f72d6dd33bf6f1787cc92f836d089740ef0189  web_bcts/bpr.html
+8d3ca87f4d9025410feba9815a00d158bb2459c236be39d3565c45f99a5bec5e  web_bcts/economic-prosperity.html
+61306693bec88630b7e42e7880761bfe26f9c585726dadcd758817eb970459e6  web_bcts/tsl.html
+1f34b71cc7df7ccae4cedb5ceeba91c8974cadd30e1a2382dd4401b67008664d  web_wadnr/page.html
+57d220cccb54d4d7cdc1f18abb1849243d75ecf8b1e27d68712b72b27b92ece3  web_wadnr/results.html
+53bbfef96a6985e1fcf1ef0960fd5db314f9fdf32bed01e0e3df327404fa15e5  web_wadnr_pdf/2610_results.pdf
+90e946c1c51a341b611de94262f0b04b552553b930f51db39bba963e14df3a5e  web_wadnr_pdf/fy26_results.pdf
+
+-- TTPT listing page (text lines mentioning cooperators / weighted / 2026 issues)
+  ...encourage conservation of the timber resource. Average stumpage prices published in this report are calculated from actual timber sales as reported by up to 60 cooperators active in the East Texas timber market. Values are weighted by volume sold to filter out the effect that size of sale has on price paid. Making the average pri...
+  ... prices published in this report are calculated from actual timber sales as reported by up to 60 cooperators active in the East Texas timber market. Values are weighted by volume sold to filter out the effect that size of sale has on price paid. Making the average price reported the average price paid per unit of wood, NOT per average t...
+  ...Jul – Aug Sep – Oct Nov – Dec 2001 Jan – Feb Mar – Apr May – Jun Jul – Aug Sep – Oct Nov – Dec 2000 Jan – Feb Mar – Apr May – Jun Jul – Aug Sep – Oct Nov – Dec 1999 Jan – Feb Mar – Apr May – Jun Jul – Aug Sep – Oct Nov – Dec Annual summary reports 2025 2024 2023 2022 2021 2020 2019 2018 2017 2016 2015 2014 2013 2012 2011 2...
+  ... – Dec Annual summary reports 2025 2024 2023 2022 2021 2020 2019 2018 2017 2016 2015 2014 2013 2012 2011 2010 2009 2008 2007 2006 2005 2004 2003 2002 2001 2000 1999 Five-year stumpage prices 2021- 2025 2019-2023 2017-2021 2015-2019 2013-2017 2011-2015 2009-2013 2007-2011 2005-2009 2003-2007 2001-2005 1999-2003 Historical t...
+
+-- TTPT media API rows (title, date)
+   2025-01-27T11:15:20 TTPT_2024_January_February.pdf
+   2025-01-27T11:18:20 TTPT_2024_March_April.pdf
+   2025-01-27T11:21:32 TTPT_2024_May_June.pdf
+   2025-01-27T11:23:30 TTPT_2024_July_August.pdf
+   2025-01-27T11:27:55 TTPT_2023_May_June.pdf
+   2025-01-27T11:30:51 TTPT_2023_July_August.pdf
+   2025-01-27T11:33:20 TTPT_2023_Sep_Oct.pdf
+   2025-01-27T11:48:55 TTPT_2023_November_December.pdf
+   2025-04-15T13:05:05 TTPT_2024_September_October.pdf
+   2025-04-15T13:09:32 TTPT_2024_November_December.pdf
+   2025-04-15T13:14:11 TTPT_2025_January_February.pdf
+   2025-06-17T16:26:21 TTPT-2025-Mar-Apr.pdf
+   2025-08-29T16:07:36 TTPT-2025-May-June.pdf
+   2026-02-20T10:13:47 TTPT-2025-Nov-Dec.pdf
+   2026-02-20T10:17:23 TTPT-2025-Sep-Oct_Updated.pdf
+   2026-03-26T08:56:41 TTPT-2025-AnnualSummary.pdf
+   2026-06-23T10:12:42 TTPT-2026-Mar-Apr.pdf
+   2026-11-05T08:11:50 TTPT-2026-May-June-1.pdf
+
+-- TTPT-2025-May-June.pdf (pdftotext -layout, excerpt)
+8:According to the latest statistics reported by the US     *The average prices reported here represent statewide
+9:Census Bureau, privately-owned housing starts in June     volumes for 82,002 tons of pine sawtimber, 32,711
+10:were at a seasonally adjusted annual rate of 1,321,000    tons of pine pulpwood, 17,497 tons of pine Chip-N-
+11:which is 4.6% above the May rate of 1,263,000. Single-    Saw, and 5,799 tons of hardwood pulpwood during
+15:Statewide pine sawtimber prices averaged $30.82 per
+17:year ago. In Northeast Texas, the average pine
+18:sawtimber price was $31.32 per ton. It was $27.17 per
+19:ton in Southeast Texas.
+21:The statewide average pine pulpwood price was $6.03
+24:pulpwood price was $6.18 per ton in Northeast Texas
+25:and $5.58 per ton in Southeast Texas.
+27:Chip-N-Saw averaged $15.08 per ton statewide, above
+29:Northeast Texas, the average Chip-N-Saw price was
+30:$15.80 per ton. It was $12.40 per ton in Southeast
+33:The statewide average hardwood pulpwood price was
+35:from the price a year ago. Average hardwood pulpwood
+36:price was $7.71 per ton in Northeast Texas and $5.46
+37:per ton in Southeast Texas.
+45: Sawtimber                     $/Ton       $/MBF             $/Ton       $/MBF        Chg                 $/Ton       $/MBF         Chg              Number
+47:  Northeast TX                 $31.32     $250.55            $31.51      $252.09       -1%     ↓          $29.33      $234.63        7%      ↑           49
+49:  Southeast TX                 $27.17     $217.33            $24.44      $195.54       11%     ↑          $29.91      $239.26       -9%      ↓           34
+51:  Statewide                    $30.82     $246.53            $28.62      $228.96       8%      ↑          $29.49      $235.94        4%      ↑           83
+53: Pulpwood                      $/Ton      $/Cord             $/Ton       $/Cord        Chg                $/Ton       $/Cord        Chg               Number
+55:  Northeast TX                 $6.18       $16.68            $5.97       $16.11        4%      ↑          $6.29       $16.98        -2%      ↓           30
+57:  Southeast TX                 $5.58       $15.08            $4.23       $11.41        32%     ↑          $6.47       $17.46        -14%     ↓           16
+59:  Statewide                    $6.03       $16.29            $5.47       $14.76        10%     ↑          $6.35       $17.14        -5%      ↓           46
+61: Chip-N-Saw                    $/Ton      $/Cord             $/Ton       $/Cord        Chg                $/Ton       $/Cord        Chg               Number
+63:  Northeast TX                 $15.80      $42.67            $15.22      $41.09        4%      ↑          $14.85      $40.09         6%      ↑           56
+65:  Southeast TX                 $12.40      $33.48            $11.39      $30.75        9%      ↑          $11.05      $29.82        12%      ↑           16
+67:  Statewide                    $15.08      $40.70            $14.67      $39.61        3%      ↑          $14.50      $39.16         4%      ↑           72
+71: Mixed Sawtimber               $/Ton       $/MBF             $/Ton       $/MBF         Chg                $/Ton       $/MBF         Chg               Number
+73:  Northeast TX                   **          **              $35.72      $321.46                          $35.81      $322.30                            **
+75:  Southeast TX                   **          **                **           **                              **           **                              **
+77:  Statewide                      **          **              $35.72      $321.46                          $35.81      $322.30                            **
+79: Pulpwood                      $/Ton      $/Cord             $/Ton       $/Cord        Chg                $/Ton       $/Cord        Chg               Number
+81:  Northeast TX                 $7.71       $21.58            $7.70       $21.56        0%      ↑          $7.08       $19.81         9%      ↑           28
+83:  Southeast TX                 $5.46       $15.28            $5.33       $14.92        2%      ↑            **           **                               4
+85:  Statewide                    $7.37       $20.65            $7.28       $20.39        1%      ↑          $7.08       $19.81         4%      ↑           32
+92: 3. ** indicates insufficient sales to report price statistics (less than three sales).
+93: 4. Prices listed for previous periods may differ from previously published values because additional data were received.
+
+-- LDAF HTTP headers
+HTTP/2 200 
+content-type: application/pdf
+content-length: 655245
+server: AmazonS3
+date: Sat, 28 Nov 2026 02:45:36 GMT
+access-control-allow-origin: *
+access-control-allow-methods: GET, HEAD
+access-control-max-age: 86400
+x-amz-replication-status: COMPLETED
+last-modified: Thu, 11 Jun 2026 15:12:21 GMT
+etag: "1d961d7607b24476fd7eab3e4a267c7a"
+x-amz-server-side-encryption: AES256
+cache-control: max-age=2592000
+x-amz-version-id: zc5sv..a8RSV4GUZraxRV7PXzCcIRSyT
+accept-ranges: bytes
+x-cache: Miss from cloudfront
+via: 1.1 cb2d413167decc675714b9b5dec4ad88.cloudfront.net (CloudFront)
+x-amz-cf-pop: IAD55-P8
+x-amz-cf-id: DLOZQkSCCx-1EOY9RFT1kaFFPztXVyIXJWJ0ss7KKRqk4KQYXLrq7Q==
+
+HTTP/2 200 
+content-type: application/pdf
+content-length: 322444
+server: AmazonS3
+access-control-allow-origin: *
+access-control-allow-methods: GET, HEAD
+access-control-max-age: 86400
+x-amz-replication-status: COMPLETED
+last-modified: Mon, 09 Nov 2026 17:36:01 GMT
+x-amz-server-side-encryption: AES256
+x-amz-version-id: B5m2G6aFFIxDFZ.uPiLvxBYy6lsiVcYO
+accept-ranges: bytes
+date: Sat, 28 Nov 2026 02:45:37 GMT
+cache-control: max-age=2592000
+etag: "7d086b6012e5f46afc30ea306e52c217"
+x-cache: RefreshHit from cloudfront
+via: 1.1 232d9e401eb3600ef80d948c2dc546b8.cloudfront.net (CloudFront)
+x-amz-cf-pop: IAD55-P8
+x-amz-cf-id: tJYwN_QLRmNLnRwhe3WspJ3XaC3mzD-0_S1vBXX6LXmxrrv5Uau91g==
+
+-- LDAF Q1_2026_updated.pdf (pdfinfo + pdftotext -layout excerpt)
+CreationDate:    Thu Jun 11 11:10:53 2026 EDT
+ModDate:         Thu Jun 11 11:10:55 2026 EDT
+Pages:           2
+1:                    Quarterly Report of Forest Products
+5:                                         WADE DUBEA, STATE FORESTER
+14:       VOLUME 73 REPORT 1                PUBLISHED QUARTERLY                           JAN – MARCH 2026
+17:Prices reflect total volume and total value ratios paid from bid and negotiated sales. Values do not represent inter-
+19:private timber owners in determining stumpage prices regionally or statewide, (2) establish annual stumpage price
+40:TOTAL VOLUME AND TOTAL VALUE RATIOS PAID TO LOUISIANA TIMBER PRODUCERS BY AREA & SPECIES
+43:      Products                                    Regional Values                                   State Averages
+45:     Stumpage            Area 1         Area 2        Area 3        Area 4    Area 5                                 Year Ago
+46:                                                                                         Quarter      Quarter
+49:         Pine           $184.48         $222.16       $48.48        $34.56      *         $62.48      $168.16        $261.28
+59:                         Area 1         Area 2        Area 3        Area 4    Area 5                                 Year Ago
+60:     Stumpage                                                                            Quarter      Quarter
+62:       Pine
+71:    Chip-N-Saw           $51.33            *           $2.85          *         *         $15.16       $12.31         $60.62
+74:*Insufficient data to report.
+87:and therefore prices in this report are not necessarily a reflection
+95:https://www.ldaf.state.la.us/forestry/reports/
+-- LDAF Q2_2026_updated.pdf (pdfinfo + pdftotext -layout excerpt)
+CreationDate:    Mon Nov  9 12:35:00 2026 EST
+ModDate:         Mon Nov  9 12:35:00 2026 EST
+Pages:           2
+1:                    Quarterly Report of Forest Products
+5:                                      MATT POLK, INTERIM STATE FORESTER
+14:       VOLUME 73 REPORT 2                PUBLISHED QUARTERLY                           APRIL – JUNE 2026
+17:Prices reflect total volume and total value ratios paid from bid and negotiated sales. Values do not represent inter-
+19:private timber owners in determining stumpage prices regionally or statewide, (2) establish annual stumpage price
+36:TOTAL VOLUME AND TOTAL VALUE RATIOS PAID TO LOUISIANA TIMBER PRODUCERS BY AREA & SPECIES
+39:      Products                                   Regional Values                                    State Averages
+41:     Stumpage            Area 1         Area 2       Area 3        Area 4     Area 5                                 Year Ago
+42:                                                                                         Quarter      Quarter
+44:         Pine           $199.20            *        $220.72        $185.84      *         $207.28      $44.96        $251.12
+54:                         Area 1         Area 2       Area 3        Area 4     Area 5                                 Year Ago
+55:     Stumpage                                                                            Quarter      Quarter
+57:       Pine
+66:    Chip-N-Saw           $50.87            *         $40.24          *          *         $33.89       $10.46         $71.99
+69:*Insufficient data to report.
+83:and therefore prices in this report are not necessarily a reflection
+91:https://www.ldaf.state.la.us/forestry/reports/
+
+-- MTBS data-availability (text excerpt)
+  Currently, the MTBS team is mapping fires from 2023, 2024 and 2025 fire season in order for data to be available closer to the date of fire ignition. The team is planning to have 2023 and 2024 fires completed by the end of FY2026. Fire mapping activities are continuously conducted by the program and completed data are reviewed and released on a quarterly schedule. Users should anticipate access to data for newly mapped and/or revised mappings of fires on the MTBS website in early February, May, August and November. Deviation from this schedule is possible to address data production considerations. Please see Announcements for dates and related information on previous MTBS data releases.​ ​ Contact Us var _paq = _paq || []; // tracker methods like "setCustomDimension" should be called before "trackPageView" _paq.push(["setCookieDomain", "*.mtbs.gov"]); _paq.push(['trackPageView']); _paq.p
+
+-- NBAC listings (file names and dates)
+   nbac_list.html : METADATA_EN_NBAC_Dataset_537a1fd0-698e-4a7b-85a..&gt; 21-Nov-2026 12:05 541K
+   nbac_list.html : METADATA_EN_NBAC_MRB_Dataset_71e65a89-8f05-416d..&gt; 21-Nov-2026 12:06 296K
+   nbac_list.html : METADATA_FR_NBAC_Dataset_537a1fd0-698e-4a7b-85a..&gt; 21-Nov-2026 12:06 542K
+   nbac_list.html : METADATA_FR_NBAC_MRB_Dataset_71e65a89-8f05-416d..&gt; 21-Nov-2026 12:06 298K
+   nbac_list.html : NBAC_1972_20260513.zip 22-May-2026 16:27 6M
+   nbac_list.html : NBAC_1972to2025.png 22-May-2026 16:27 1M
+   nbac_list.html : NBAC_1972to2025_20260513_shp.zip 22-May-2026 16:27 1G
+   nbac_list.html : NBAC_1972to2025_20260513_shp_metadata.pdf 22-May-2026 16:27 3M
+   nbac_list.html : NBAC_1973_20260513.zip 22-May-2026 16:27 10M
+   nbac_list.html : NBAC_1974_20260513.zip 22-May-2026 16:27 8M
+   nbac_list.html : NBAC_1975_20260513.zip 22-May-2026 16:27 6M
+   nbac_list.html : NBAC_1976_20260513.zip 22-May-2026 16:27 15M
+   nbac_list.html : NBAC_1977_20260513.zip 22-May-2026 16:27 9M
+   nbac_list.html : NBAC_1978_20260513.zip 22-May-2026 16:27 5M
+   nbac_list.html : NBAC_1979_20260513.zip 22-May-2026 16:27 15M
+   nbac_list.html : NBAC_1980_20260513.zip 22-May-2026 16:27 14M
+   nbac_list.html : NBAC_1981_20260513.zip 22-May-2026 16:27 19M
+   nbac_list.html : NBAC_1982_20260513.zip 22-May-2026 16:27 9M
+   nbac_list.html : NBAC_1983_20260513.zip 22-May-2026 16:27 13M
+   nbac_list.html : NBAC_1984_20260513.zip 22-May-2026 16:27 8M
+   nbac_list.html : NBAC_1985_20260513.zip 22-May-2026 16:27 9M
+   nbac_list.html : NBAC_1986_20260513.zip 22-May-2026 16:27 12M
+   nbac_list.html : NBAC_1987_20260513.zip 22-May-2026 16:27 15M
+   nbac_list.html : NBAC_1988_20260513.zip 22-May-2026 16:27 16M
+   nbac_list.html : NBAC_1989_20260513.zip 22-May-2026 16:27 57M
+   nbac_list.html : NBAC_1990_20260513.zip 22-May-2026 16:27 13M
+   nbac_list.html : NBAC_1991_20260513.zip 22-May-2026 16:27 20M
+   nbac_list.html : NBAC_1992_20260513.zip 22-May-2026 16:27 12M
+   nbac_list.html : NBAC_1993_20260513.zip 22-May-2026 16:27 15M
+   nbac_list.html : NBAC_1994_20260513.zip 22-May-2026 16:27 45M
+
+-- BCTS FY2024-25 APPR Appendix 1 (excerpt)
+117:                        harvested timber from                            Peoples – Strengthening
+128:                                                    The total volume of licence issued reached 4.3 million cubic
+131:                                                    Across all quarters, auctioned timber volumes remained
+236:sector. Out of 32.2 million cubic metres of harvested       unbilled and unharvested. BCTS is actively
+258:Alignment of BCTS timber sale licence issued volumes with major licensee
+260: BCTS plays a critical role in ensuring the integrity of                 BCTS Licence Issued Alignment with
+272:                                                                                     Target,
+274: between timber licence issuance and harvested                           80.0%
+276: volumes by major licensees, exceeding the 80% target
+281: alignment, demonstrating BCTS’ commitment to                                          Target       Interior
+290: •   Spruce (26%) and Fir (23%) make up the largest share of BCTS’ Licence Issued, closely aligning with major
+313:regional demand and harvested volumes to support market stability.
+319: At year-end, BCTS’ licence issued volume was 4.3M m3. The licence issued shortfall for the year was 3.0M m3.
+321: South Interior and the Coast performed better, both achieving 73% of target.
+326: License Issued North        Target M m3       Achieved M m3       Variance M m3 Previous Year M m3
+335: License Issued South        Target M m3       Achieved M m3       Variance M m3 Previous Year M m3
+343: License Issued Coast        Target M m3       Achieved M m3       Variance M m3 Previous Year M m3
+372:market is reliable                                                Quarter      % of Total Volume Auctioned
+376:the year. In FY25, BCTS exceeded its target for
+378:volume auctioned in Q4, surpassing previous
+389:             Volume Auctioned Once as Cat 2/4                    public timber for non-tenured and insufficiently
+398:            9.0%                                                 *In FY25, BCTS auctioned 0.61 million cubic meters
+402:                                                                 auctioned volume, advancing its goal of allocating
+406:                   % of RA Volume Auctioned Once as Cat 2/4      fosters competition, sustainability, and economic
+407:                          Target      Actual                     resilience within British Columbia’s forestry industry.
+
+-- BCTS FY2026 Q3 report (header + no-bid lines excerpt)
+CreationDate:    Thu Jan  8 15:21:36 2026 EST
+Pages:           10
+ \
+
+
+BC Timber Sales
+2025/26 – Q3 Volume Auctioned & Licence Issued
+
+
+
+
+       This BCTS Volume Auctioned & Licence Issued Report shows how each
+       business area performed during 2025/26 relative to its target.
+       For inquiries, contact the appropriate ministry representatives.
+1
+xxx
+
+
+
+
+      2
+Licence Issued Cumulative Targets by Quarter &
+     For FY2026 Quarter 3 Ended December 31,
+                                        Chart source: BCTS Business Information Services
+                                                         Volume Auctioned and Licence Issued
+                                                                           Quarter 3 YTD Ended December 31, 2025
+
+
+
+
+      Licence Issued Target: Cumulative target volume of timber sold in issued                                                *Auctioned Target: Value Added: Cumulative target volume of timber volume auctioned, targeted at the
+       licences for the end of the current quarter, updated quarterly.                                                         value-added sector for the end of the current quarter, updated quarterly. Based on 20% of the Rationalized
+65:Babine (TBA)                             TA2438                -                    -               1        2025-09-25             7,978        $494,476 DOUGLAS BRUCE BYSOUTH
+80:Peace-Liard (TPL)                        TA1510                -                    -               3        2025-08-26           29,218 $1,829,047 JB BASSETT CONTRACTING LTD.
+240:Babine (TBA)                                        TA2572             Value Added                      -                    2025-10-22                             11,421 No Bids Received (NB)
+241:Peace-Liard (TPL)                                   TA1362                     -                        -                    2025-12-02                             52,412 No Bids Received (NB)
+242:Peace-Liard (TPL)                                   TA2671                     -                 Fire salvage                2025-08-12                             29,648 No Bids Received (NB)
+243:Prince George (TPG)                                 TA1496                     -                        -                    2025-12-10                             51,491 No Bids Received (NB)
+244:Prince George (TPG)                                 TA2715                     -                        -                    2025-12-02                             13,777 No Bids Received (NB)
+247:Kamloops (TKA)                                      TA1211             Value Added                      -                    2025-12-18                             25,580 No Bids Received (NB)
+248:Okanagan-Columbia (TOC)                             TA2527                     -                        -                    2025-08-07                               2,201 No Bids Received (NB)
+249:Okanagan-Columbia (TOC)                             TA0406                     -                        -                    2025-12-03                             14,588 No Bids Received (NB)
+252:Chinook (TCH)                                       TA2676                     -                        -                    2025-11-27                             14,154 No Bids Received (NB)
+253:Seaward-Tlasta (TST)                                TA1628                     -                        -                    2025-06-24                             32,958 No Bids Received (NB)
+258:                                                                      No Bids Month over Month
+
+-- WA DNR FY2026 results summary (excerpt)
+5:AGREEMENT FSC® NAME OF SALE               COUNTY           REGION          OFFERED         MINIMUM                 BID                PRICE            %        # OF               APPARENT
+15:              OFFERED SOLD PENDING             NO BID      OFFERED          SOLD         PENDING         NO BID       SOLD       BID SOLD SALES             SOLD SALES           /MBF      OVER       BIDS
+18:YTD FY 2026       2         2         0               0        14,132         14,132              0              0    100%            $2,314,000.00         $3,096,233.76       $219.09      34%      2.50
+24:AGREEMENT FSC® NAME OF SALE               COUNTY           REGION          OFFERED         MINIMUM                 BID                PRICE            %        # OF               APPARENT
+27:    107086            Q SPLINTERCAT       Klickitat           SE              326          $73,000.00                                                                      NO BIDS
+34:              OFFERED SOLD PENDING             NO BID      OFFERED          SOLD         PENDING         NO BID       SOLD       BID SOLD SALES             SOLD SALES           /MBF      OVER       BIDS
+37:YTD FY 2026       2         1         0               1            775           449              0           326      58%               $77,000.00           $113,412.82       $252.59      47%      1.00
+42:                                                                         SUMMARY OF ALL BOARD AND REGIONAL SALES
+45:              OFFERED SOLD PENDING             NO BID      OFFERED          SOLD         PENDING         NO BID       SOLD       BID SOLD SALES             SOLD SALES           /MBF      OVER       BIDS
+48:YTD FY 2026       4         3         0               1        14,907         14,581              0           326      98%            $2,391,000.00         $3,209,646.58       $220.13      34%      2.00
+59:AGREEMENT FSC® NAME OF SALE               COUNTY           REGION         OFFERED          MINIMUM                 BID                PRICE            %        # OF                 APPARENT
+64:    107578            MALUA               Whatcom             NW            2467          $586,000.00                                                                      NO BIDS
+71:              OFFERED SOLD PENDING             NO BID      OFFERED         SOLD          PENDING         NO BID       SOLD       BID SOLD SALES             SOLD SALES            /MBF        OVER     BIDS
+74:YTD FY 2026       5         4         0               1        26,134         23,667              0         2,467      91%            $4,970,000.00         $7,156,823.03        $302.40        44%    2.25
+82:AGREEMENT FSC® NAME OF SALE               COUNTY           REGION         OFFERED          MINIMUM                 BID                PRICE            %        # OF                 APPARENT
+
+-- ADDENDUM: BCTS FY2024-25 APPR Appendix 1 - Outputs (pdftotext lines 601-616; columns Target / Achieved / North / South / Coast M m3)
+ Appendix 1 - Outputs
+Key Year-End Results by Interior Areas and Coast
+                                                                            North         South
+ Volume Results (M m³)                         Target         Total        Interior      Interior      Coast
+    Volume Auctioned Once - CAT Any              6.80          4.02          1.14           1.74        1.14
+    Volume Auctioned Once – CAT 2/4              0.70          0.60          0.20           0.28        0.12
+ Total Volume Auctioned Once                     7.50          4.62          1.34          2.02         1.26
+ Total Volume Re-Auctioned                       n/a           1.26          0.43          0.11         0.72
+ Total License Issued                            7.29          4.27          1.07          2.01         1.19
+ Total Volume Harvested                           4.0           4.0           0.9           2.2          0.9
+ Average Harvest Rate ($/m3) no waste            n/a          $55.55        $40.44        $60.53       $60.32
+ Previous Year Harvest Rate ($/m3)               n/a          $61.66        $39.02        $55.75       $93.20
+
+BCTS auctioned 4.62 million m³ of timber, achieving 61.6% of the target, with a balanced regional distribution
+across North Interior, South Interior, and Coast. Category 2/4 timber accounted for 13% of total auctioned
+volume, supporting non-tenured processing facilities. Licenses issued closely matched auctioned volume at 4.27
+
+-- ADDENDUM: WA DNR FY2026 results, final cumulative block (fy26.txt lines 930-936). FY2026 = Jul 2025 - Jun 2026; offered counts net re-offered no-bid sales
+                                                                        SUMMARY OF ALL BOARD AND REGIONAL SALES
+
+               SALES  SALES SALES                 SALES    VOLUME          VOLUME        VOLUME         VOLUME        % VOL         TOTAL MIN                  BID PRICE            PRICE       %            AVG #
+              OFFERED SOLD PENDING                NO BID   OFFERED          SOLD         PENDING         NO BID       SOLD        BID SOLD SALES              SOLD SALES            /MBF       OVER          BIDS
+
+June 2026        17        16         0              1         49,453         46,896              0          2,557     95%            $6,479,300.36          $10,326,150.43         $220.19      59%         1.96
+YTD FY 2026     100        99         0              1        403,744        401,137              0          2,607    100%           $83,073,240.87         $119,577,301.06         $298.10      44%         2.47
+
+-- ADDENDUM: BCTS FY2026 Q3 issued-licence table, auditor tally (python3 -I over fy2026_q3.txt): 133 unique issued TA rows, sum 3,226,919 m3, median 20,559, min 321, max 102,264; bidder histogram {1:40,2:34,3:20,4:16,5:9,6:9,7:4,8:1}; 10 'No Bids Received (NB)' rows (lines 240-253)

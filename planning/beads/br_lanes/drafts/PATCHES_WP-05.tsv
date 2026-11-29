@@ -1,0 +1,21 @@
+id	field	old	new	reason
+BD-700	title	(A10, LD6-5)	(A10, LD6-5) and the S0 FIA pair-corpus DTOs	B3D B3D-WP-05a-01
+BD-700	done_when	and any other ObjectiveUnit difference (mandate, horizon, MoneyBasis or a denominator parameter) refuses 117.	and any other ObjectiveUnit difference (mandate, horizon, MoneyBasis or a denominator parameter) refuses 117. It also builds the §14.4 S0 FIA DTO block (SpeciesCode, StateCode, FiaPairCorpus, FiaPairRow, FiaPairCond, FiaSiteTree, FiaEpochEntry, FiaHoldoutManifest, FiaSnapshotRef, EvalType, FiaPairTree, FiaTreeStatus, CensoringRecord, CauseProtocol, StemMeasurementProtocol and DbhProtocol) with its P-8 codec and derive_key digests, the FMT-FIAPAIR-1 golden reader that BD-166 writes through; units and field rules are checked at construction (218).	B3D B3D-WP-05a-01
+BD-170	done_when	Clamp the temperature response outside the registered support as specified	Set f_T to 0 for T outside the card's registered [T_min, T_max], as §14.4 specifies	B3D B3D-WP-05a-38
+BD-161	depends+		BD-171	B3D B3D-WP-05a-68
+BD-221	depends+		BD-780	B3D B3D-WP-05b-22
+BD-455	depends+		BD-781	B3D B3D-WP-05b-22
+BD-906	depends+		BD-781	B3D B3D-WP-05b-22
+BD-188	depends+		BD-221	B3D B3D-WP-05b-22
+BD-167	title	§14.1 `fit` module core: estimation on compiled corpora with no I/O	§14.1 `fit` module core: estimation on compiled corpora with no I/O; FitReceipt (FMT-FITREC-1)	B3D B3D-WP-05a-48
+BD-167	title	FitReceipt (FMT-FITREC-1)	FitReceipt (FMT-FITREC-1) and FFOREST-REF-717	B3D B3D-WP-05a-41
+BD-041	done_when	matches the pin golden using the lifted philox4x32_10 counter layout.	"matches the pin golden using the lifted philox4x32_10 counter layout. A gate DGP's SeedRoot domain string derives its seed root by derive_key(""FFOREST-SEEDROOT-1"") (§12.4), and the derived bytes for ""GATE-GROW-RECOVER-01/v1"" match a pinned golden."	B3D B3D-WP-05a-49
+BD-176	done_when	compare the staged posterior under matching scope	pass `staged_matches_joint_full_rank` (sequential linear-Gaussian updates over the same unit set equal the joint posterior to 1e-9 relative)	B3D B3D-WP-05b-09
+BD-159	title	`BeliefSpec`, `Evidence`; FMT-BELIEF-1	`BeliefSpec`, `Evidence`; FMT-BELIEF-1 and FFOREST-REF-718	B3D B3D-WP-05a-15
+BD-700	done_when	the FMT-FIAPAIR-1 golden reader that BD-166 writes through; units and field rules are checked at construction (218).	the FMT-FIAPAIR-1 golden reader that BD-166 writes through; units and field rules are checked at construction (218). It also builds the TreeMapStandPrior DTO (stand, vintage, sorted (tm_id, area_cm2) mix, per-tm_id species × 1-in class TPA lists) with its P-8 codec, which BD-161 decodes.	B3D B3D-WP-05a-65
+BD-160	done_when	File the §34.4 UA-FSIM-13 record; the limit remains until the upstream lift is admitted.	BD-454 files the §34.4 UA-FSIM-13 row; the 715 fix text and CONTRACT.md cite it, and the limit remains until the upstream lift is admitted.	B3D B3D-WP-05a-09
+BD-154	depends+		BD-166	B3D B3D-WP-05a-24
+BD-153	depends+		BD-166	B3D B3D-WP-05a-24
+BD-154	depends+		BD-153	B3D B3D-WP-05a-25
+BD-161	done_when	NegBin KAT mean 2, shape 4 yields variance 3.	NegBin KAT mean 2, shape 4 yields variance 3. Evidence with no registered operator or FMT-MEAS-1 row refuses FFOREST-REF-714 (`assimilate_unregistered_evidence_refused`).	B3D B3D-WP-05a-67
+BD-163	done_when	AdversarialIncoherent reject, FS-09 spatial correlation.	AdversarialIncoherent reject, FS-09 spatial correlation. Test `phantom_gain_not_certified`: the SBC-01 treatment-dependent-measurement zero-effect fixture (KA-OBS-LAW) returns certified = false.	B3D B3D-WP-05a-72

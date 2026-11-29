@@ -1,0 +1,9 @@
+id	field	old	new	reason
+BD-420	done_when	§33.4/§33.9 runner consumes and round-trips	§33.4/§33.9 runner writes the M2 rows from recorded owner values only (an incomplete stream gets no row), then consumes and round-trips	B3D B3D-WP-13-02
+BD-431	done_when	Record both paths for BD-439, without changing qualification.	Record both paths for BD-439 from a scratch home in Real{public} with the campaign CELL-FCST head unchanged, without changing qualification.	B3D B3D-WP-13-04
+BD-433	done_when	A missed registration remains in the cohort accounting,	A missed registration (no candidate by first publication) stays in the frozen denominator as missed_registration,	B3D B3D-WP-13-05
+BD-435	done_when	files due/captured/missing/revised with	files due/captured/missing/revised/missed_registration with	B3D B3D-WP-13-05
+BD-437	done_when	carries the BET-4/KILL-FCST-1 disposition	computes the one M4 BET-4/KILL-FCST-1 KillAssessment	B3D B3D-WP-13-11
+BD-526	done_when	File KILL-FCST-1 disposition evidence.	Record raw n, n_req and admission as measurements only; BD-437 alone assesses KILL-FCST-1.	B3D B3D-WP-13-11
+BD-527	done_when	KILL-FCST-1 (no eligible lane meets the frozen raw n_req and §10.9 admission; report skill and any live 231 on the shared BD-495 study digest)	KILL-FCST-1 (listed as assessed in BD-437's GATE-LIVE-01 M4 record, with no second assessment)	B3D B3D-WP-13-11
+BD-529	depends+		BD-297	B3D B3D-LEAD-19c

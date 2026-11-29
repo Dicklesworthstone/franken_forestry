@@ -1,0 +1,8 @@
+TOY 6 — seeds, streams, memorization (assumptions in header)
+  (a) equal stand values    sequential stream: mean fire loss   60.5 ->   60.3 with best of 21 no-op counts (-0.3%)
+  (a) equal stand values    keyed draws      : mean fire loss   60.2 ->   60.2 with best of 21 no-op counts (+0.0%)
+  (a) heterogeneous values  sequential stream: mean fire loss   60.0 ->   46.5 with best of 21 no-op counts (-22.5%)
+  (a) heterogeneous values  keyed draws      : mean fire loss   59.4 ->   59.4 with best of 21 no-op counts (+0.0%)
+      (steering needs snapshot/restore or repeated submissions on one fixed evaluation seed)
+  (b) memorized fire schedule: mean gain on the memorized seed +44.1 value units (of ~200); on fresh seeds -0.3
+  (c) memorized price path: timing gain vs fixed age 28 on the replayed path +18.2%; same timing on fresh generator paths -7.6% (mean of 300)

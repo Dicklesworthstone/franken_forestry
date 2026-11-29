@@ -1,0 +1,262 @@
+req_id	part	old	new
+B3D-WP-00-01	P5A.md	or main lacks its required exact id	or, once the FF-AS-00 row is `admitted` (BD-077), main lacks its required exact id
+B3D-WP-00-03	P5A.md	crates as a closure→string-array subtable, bins as pairs of strings, and `[alarm]` with after string and u16 caps.	"crates as a closure→string-array subtable keyed by `ClosureId` variant name (`Main`, `Ingest`, …), bins as pairs
+of strings, and `[alarm]` with after string and u16 caps. The file holds one `[[allow]]` row per milestone M0–M4
+and a top-level `active` milestone string naming the row enforced; each row also lists `boundaries` (the §31.6
+boundary modules as `crate::module` strings; crate-root contracts follow from `crates`) and `registries` (§0.5).
+A row after M0 carries `approval_path` and `approval_sha256` of the owner-ratified milestone-close ADR that
+unlocks it, and a slot-12 crate an `[[allow.amendment]]` row (crate, approval_path, approval_sha256), as
+FMT-DISTTGT-1 binds owner approvals (§30.7); a missing row, file or digest refuses 523."
+B3D-WP-00-04	P5A.md	An active crate is unimplemented (§0.4) with a commit touching its owned paths in the last 14 days;	"An active crate is on the active row, outside `experimental`, absent from the top-level `implemented` string
+array (crates the lead records as §0.4 Implemented at a milestone exit) and touched under its crate directory
+by a commit in the 14 days before the checked commit's committer time;"
+B3D-WP-00-05	P5A.md	never add a later milestone's crate or verb.	"never add a later milestone's crate or verb. FMT-VERBPLACE-1 (BD-004; written by BD-302's generator and
+committed as `fforest-cli/src/verbs/placement.toml`) is §30.6 TOML: one `[[verb]]` per `verbs.toml` row, sorted
+by `name`, with `name`, `milestone` and `built`, which is `[""dispatch"", ""discovery"", ""robot-docs""]` at or below
+`verb_milestone_ceiling` and `[""locked-name""]` above it. Dispatch, help, robot-docs, MCP and the locked-name
+table are generated only from it. `xtask check-allowlist` refuses 523 for a missing, extra or stale row or any
+other `built` set; the file is required once `fforest-cli/src/verbs/` exists."
+B3D-WP-00-05	P5A.md	FMT-CARDPARITY-1 | worker card-claim parity table | §32.13	"FMT-CARDPARITY-1 | worker card-claim parity table | §32.13
+FMT-VERBPLACE-1 | generated verb placement manifest (built surfaces per verbs.toml row) | §31.9"
+B3D-WP-00-08	P2.md	pub owner: String /* plan section */, pub fix_cmd: Option<String> /* template */, pub docs: DocAnchor }	"pub owner: String /* plan section */, pub fix_cmd: Option<String> /* template */, pub docs: DocAnchor,
+    pub alt_exits: Vec<ExitCode> /* 507, 571: other exits the owner section's rule may pick */,
+    pub retired_by: Vec<RefusalCode> /* non-empty: a retired line, never emitted */ }
+// TOML: `code` and `retired_by` as ""FFOREST-REF-nnn"" strings; `[[block]]` rows (lo, hi, subject, sections)
+// hold App. I's blocks and sub-blocks for xtask check-refusals"
+B3D-WP-00-09	P2.md	Part II codes are 101–122, 157–159, 201–249, 490–499**	Part II codes are 101–122, 201–249, 490–499**
+B3D-WP-00-09	P2.md	130–156 P3A	130–159 P3A
+B3D-WP-00-09	P2.md	ADR-GUARD-02 | Part II codes 101–122, 157–159, 201–249, 490–499;	ADR-GUARD-02 | Part II codes 101–122, 201–249, 490–499;
+B3D-WP-00-11	P5A.md	| L-01 | `fs-blake3/src/lib.rs` (806 lines) without `pub mod identity` (`lib.rs:29`; 6,498 lines) | `lift::hash` | no dependencies | BLAKE3 vectors; 10⁴ random inputs equal origin |	"| L-01 | `fs-blake3/src/lib.rs` (806 lines) without `pub mod identity` (`lib.rs:29`; 6,498 lines) | `lift::hash` | no dependencies | BLAKE3 vectors; 10⁴ random inputs equal origin |
+| L-08 | as L-01, same pin and transform | `xtask::blake3` | no dependencies; the §36.1 standalone recorder's copy, so xtask imports no forestry crate (BD-007 lands it, BD-017 registers it) | as L-01 |"
+B3D-WP-00-12	P6_lead.md	`Pending` and `Indeterminate` keep required runs open.	"`Pending` and `Indeterminate` keep required runs open.
+
+**Recorder protocol (BD-007).** `xtask gate record` takes `--bead <BeadId>` and runs argv with
+`FFOREST_GATE_MEASURE` set to a fresh path, where the check writes one P-8 object: `inputs` (repo paths, which
+the recorder hashes and stores), `thresholds` (`[name, value]`), `results` (`[name, value, met]`), `controls`
+(one `[fixture, expected code, observed code or null, exit, output digest]` per planted negative, so planted runs
+are controls of one record), `n`, `n_eff` and `synthetic`. The verdict is `Pass` iff exit 0, every control
+observed its expected code and every result is met, else `Fail`; the document may only lower it to
+`Indeterminate`, `Pending` or a predeclared `NotApplicable` with `applicability_evidence`. A missing or
+non-canonical document refuses 240 and writes nothing. `run` is 1 + the highest exported run of that (gate,
+milestone, scope); a record equal to an exported one in commit, tree, outputs and measurements is not
+rewritten. `host` is the `registries/hosts.toml` id in `FFOREST_HOST`, whose os and arch must match (240). Blobs
+live in `docs/delivery/gates/<GATE>/blobs/`. A provisional record is a verified export BD-540 has not yet
+imported. `xtask gate closure --milestone <M>` lists each registered run of M as closed or open by the rule above."
+B3D-WP-00-14	P01_lead.md	compares generated catalogues with source rows for the active allowlist.	"compares generated catalogues with source rows for the active allowlist:
+  each `GEN` table of the assembled `COMPREHENSIVE_PLAN_FOR_FRANKEN_FORESTRY.md` generated from `PART-REGISTERS`
+  (ADR, §36 gates, kills, OPEN, App. I refusals, App. H formats) against the union of those register lines, and
+  `registries/refusals.toml` codes and `registries/gates.toml` ids against App. I and §36, all both ways; a path
+  in an earlier milestone's FMT-ALLOW-1 `registries` list must exist once a later milestone is active (§31.8)."
+B3D-WP-00-15	P2.md	pub struct BeadId(pub String);	pub struct BeadId(pub String); /* plan id `BD-nnn` (a br row's `external_ref`), never the br id */
+B3D-WP-00-16	P5A.md	// FMT-STACK-1 [[foundation]], one (id, posture, closure) row; repeated ids share their pin group.	"// FMT-STACK-1 [[foundation]], one (id, posture, closure) row; repeated ids share their pin group.
+// §30.6 TOML enum spelling (every registry): a unit variant is its name (""Consume"", ""Main""); a data enum is a
+// table with `kind` = variant name and the variant's fields as keys, a struct field a subtable named by the field
+// ([foundation.pin] kind = ""GitRev"", [foundation.pin.pin], [foundation.pin.pin.retrieval] kind = ""RemoteRef""),
+// a tuple list an array of tables (Export: [[foundation.pin.revs]] name + [foundation.pin.revs.pin]); an absent
+// Option is an absent key; GitObjectId is bare lowercase hex (40 = Sha1, 64 = Sha256); a Ratio is ""num/den"".
+// CardBasis (FMT-CARDCONV-1) is one dotted string: ""Dimensional"", ""Gravity.Basic"", ""Gravity.OvenDryVolume"",
+// ""Gravity.AtMoisture.<num>/<den>"", ""Moisture.WetBasis"" or ""Moisture.DryBasis"". Binary digest and exit_table
+// are derive_key(""FMT-STACK-1/binary"") and derive_key(""FMT-STACK-1/exit-table"") of the raw bytes."
+B3D-WP-00-16	P5A.md	    Binary { pin: GitPin, digest: Digest32, exit_table: Digest32 }, Tool { ver: String, sum: Sha256 } }	"    Binary { pin: GitPin, digest: Option<Digest32>, exit_table: Option<Digest32> },
+    Tool { ver: String, sum: Option<Sha256> } }  // None until built; admitted Binary needs both (518), a run its sum (526)"
+B3D-WP-00-17	P5B.md	`cargo deny check` verifies the dependency graph;	`xtask check-deny` (BD-014) verifies the dependency graph from `Cargo.lock` and `deny.toml` (cargo-deny is not run);
+B3D-WP-00-17	P5A.md	forcing paths and retirement rule; missing or surplus skips return 518.	"forcing paths and retirement rule: a `deny.toml` `[[bans.skip]]` table with `ids` (both `name@version` ids),
+  `paths` (per id, one `->`-joined package-id chain from a workspace member) and `retire`. A skip is proved when
+  both paths are in `cargo metadata --locked`'s resolve graph; missing, unproved or surplus skips return 518."
+B3D-WP-00-18	P5A.md	- **INV-SUB-1.** Only these cross a closure boundary, each in a frozen format with a golden-tested reader:	"- **INV-SUB-1.** Only these cross a closure boundary, each in a frozen format with a golden-tested reader. Rows live in
+  `registries/crossings.toml` (FMT-CROSS-1, BD-016): one `[[crossing]]` per row and direction, with `crossing`, `from`
+  and `to` (ClosureId), `formats` (FMT or FF-* row ids) and `owner`; `xtask check-crossings` checks it (522, 563):"
+B3D-WP-00-18	P5A.md	FMT-DISTTGT-1 | distribution_targets.toml | §30.7	"FMT-DISTTGT-1 | distribution_targets.toml | §30.7
+FMT-CROSS-1 | crossings.toml: INV-SUB-1 crossing rows (closures, direction, formats, owner) | §30.5"
+B3D-WP-00-18	PH_appendixH_lead.md	| `registries/layers.toml` (FMT-LAYER-1) | crate/module layer edges | §31.5, BD-005 | GATE-LAYER-01; BD-013 |	"| `registries/layers.toml` (FMT-LAYER-1) | crate/module layer edges | §31.5, BD-005 | GATE-LAYER-01; BD-013 |
+| `registries/crossings.toml` (FMT-CROSS-1) | INV-SUB-1 crossings: closures, direction, formats, owner | §30.5, BD-016 | `xtask check-crossings`; G-XCHG; GATE-SUB-01 |"
+B3D-WP-00-19	P5A.md	# [string]: declared source transforms, applied in order	# [string]: SHA-256 hex of a unified diff at registries/lift_patches/<hex>.patch, applied in order, zero fuzz
+B3D-WP-00-19	P5A.md	"Header `//! Provenance: frankensim <path> @ <commit>` includes
+licence, changes and exclusions (E035)."	"The first patch writes the four-line header
+`//! Provenance: frankensim <path> @ <commit>`, `//! Licence: LICENSE sha256 <hex>`, `//! Changes: registries/lifts.toml <id>`,
+`//! Excluded: <ranges or none>` (E035); `xtask check-lifts` rebuilds it from the row."
+B3D-WP-00-20	P5A.md	| `fforest substrate drift` | M0, read (`--record`: prepare) | `--record`, `--since <date>` | sibling moves since the last record, each with the rows it touches |	"| `fforest substrate drift` | M0, read | `--since <date>` | sibling moves since the last record, each with the rows it touches |
+| `fforest substrate drift record` | M0, prepare | `--since <date>`, `--dry-run` | the FMT-DRIFT-1 record written, or the prior record for an exact duplicate |"
+B3D-WP-00-20	P5A.md	(`fforest substrate drift [--record]`)	(`fforest substrate drift`, `fforest substrate drift record`)
+B3D-WP-00-20	P5A.md	`drift --record` drafts `docs/delivery/STACK-AMEND-*.md`	`drift record` drafts `docs/delivery/STACK-AMEND-*.md`
+B3D-WP-00-20	P4.md	"id_discovery = { campaign = ""gym campaign status"" }  # table: required id → command that lists candidates
+mcp = { profile = ""gym"", cluster = ""gym.act"" }       # table; or mcp = { excluded = { reason = ""…"" } }"	"[verb.id_discovery]             # subtable: required id → command that lists candidates
+campaign = ""gym campaign status""
+[verb.mcp]                      # subtable; or [verb.mcp.excluded] with reason = ""…""
+profile = ""gym""
+cluster = ""gym.act"""
+B3D-WP-00-21	P5A.md	"pub struct DriftRecord { pub quarter: u16, pub at: String, pub probe: Digest32 /* BLAKE3 of P-8 probe JSON */,
+    pub moves: Vec<SiblingMove>, pub decision: DriftDecision }
+pub struct SiblingMove { pub row: String, pub kind: MoveKind, pub from: String, pub to: String, pub anchor: String }"	"// FMT-DRIFT-1: docs/delivery/drift/<quarter>/<probe hex>.json, one P-8 record per file, never rewritten
+pub struct DriftRecord { pub quarter: u16 /* k: at in [3(k-1),3k) months after the root commit's UTC date */,
+    pub at: String /* RFC 3339 UTC */, pub probe: Digest32 /* derive_key(""FMT-DRIFT-1/probe"") of P-8 probe JSON */,
+    pub moves: Vec<SiblingMove> }
+pub struct SiblingMove { pub row: String, pub kind: MoveKind, pub from: String, pub to: String, pub anchor: String,
+    pub decision: DriftDecision }"
+B3D-WP-00-21	P5A.md	RePin { rows: Vec<String>, reason: String }	RePin { rows: Vec<String>, gates: Vec<GateRecordId>, reason: String }
+B3D-WP-00-21	P5A.md	FMT-CARDPIN-1 | bundle pin manifest | §32.10	"FMT-CARDPIN-1 | bundle pin manifest | §32.10
+FMT-DRIFT-1 | quarterly drift record (DriftRecord, P-8 JSON, one file per quarter and probe) | §30.6"
+B3D-WP-00-22	P5A.md	"The default branch takes a revision only with a passing receipt for that
+  exact commit."	"The default branch takes a revision only with a passing receipt for that
+  exact commit. It lives on the agent-unwritable Git remote of §28.17, whose `pre-receive` hook runs
+  `xtask ci verify-receipt <old> <new>` and refuses the update (240) unless each commit it adds to the
+  first-parent chain carries a passing FMT-CIRECEIPT-1 receipt, from a host in `registries/hosts.toml`,
+  for that commit and tree. The receipt is a git note under `refs/notes/fforest-ci`, pushed atomically with
+  its commits, so it never enters the tree it certifies."
+B3D-WP-00-22	P5A.md	Run GATE-SCOPE-01, GATE-LAYER-01 and GATE-CONTRACT-01 from M0 on each candidate revision (ADR-SCOPE-05).	"Run GATE-SCOPE-01, GATE-LAYER-01 and GATE-CONTRACT-01 from M0 on each candidate revision (ADR-SCOPE-05).
+`xtask ci` runs, in order: `check-allowlist`, `check-layers`, `check-contracts`; then each other registered
+check in ascending order of the bead that registers it (WP-00: `check-names`, `check-refusals`,
+`check-registries`, `check-close-reasons`, `check-stack`, `check-runtime-ids`, `check-pins`, `check-features`,
+`check-caps`, `check-deny`, `check-licences`, `check-crossings`, `check-formats`, `check-lifts`,
+`check-verbs --static`, `check-artifacts`; a later bead's check takes its bead's place); then `cargo test
+--locked` in each configured workspace (main, ingest, then later closures); then `xtask planted`. Every step
+runs, and the run exits with the first failing step's exit. Its FMT-CIRECEIPT-1 receipt is NDJSON: a header
+line with the ADR-SCOPE-05 bound fields, one line per step (step, argv, exit, refusal code or null, stdout and
+stderr SHA-256) and a closing line (exit, failing steps, each closure's UTC start and end)."
+B3D-WP-00-22	P5A.md	FMT-ALLOW-1 | allowlist.toml | §31.8	"FMT-ALLOW-1 | allowlist.toml | §31.8
+FMT-CIRECEIPT-1 | `xtask ci` NDJSON run receipt, a git note on its commit | §31.10"
+B3D-WP-00-22	PH_appendixH_lead.md	| `registries/allowlist.toml` (FMT-ALLOW-1) | unlocks and contract inventory (§31.6) | §31.8, BD-004 | BD-003 |	"| `registries/allowlist.toml` (FMT-ALLOW-1) | unlocks and contract inventory (§31.6) | §31.8, BD-004 | BD-003 |
+| `registries/hosts.toml` | owner-set `[[host]]` rows: id (`HostId`), kind (`local` or `build`), os, arch; a receipt from any other host fails (240) | ADR-SCOPE-05, BD-021 | `xtask ci verify-receipt` |"
+B3D-WP-00-26	P7_lead.md	technical (an artifact is consumed; `xtask check-artifacts`, BD-626)	"technical (an artifact is consumed; `xtask check-artifacts`, BD-626, reads `br` labels `produces:<id>`,
+`consumes:<id>` or `artifacts:none`)"
+B3D-WP-00-27	P7_lead.md	"bead carries a duration range (p50 and p90 agent-days, sampled lognormal), a resource class (agent, owner,
+specialist, partner or calendar) and, per edge, a prerequisite kind:"	"bead carries a duration range (labels `p50:<n>` and `p90:<n>`, whole agent-days, sampled lognormal), a resource
+class (label `res:<class>`: agent, owner, specialist, partner or calendar) and, per edge, a prerequisite kind
+(`br` dependency metadata `{""kind"": …}`):"
+B3D-WP-00-27	P7_lead.md	The model simulates integration rework and resource caps,	The model simulates integration rework and resource caps (constants in owner-set `registries/schedule.toml`),
+B3D-WP-00-27	PH_appendixH_lead.md	| `registries/capabilities.toml` | capability specifications: inputs, outputs, authority, produced and consumed artifacts, semantics, assumptions, gate, failure states, evidence, implementing beads | §5.3 | `xtask spec` |	"| `registries/capabilities.toml` | capability specifications: inputs, outputs, authority, produced and consumed artifacts, semantics, assumptions, gate, failure states, evidence, implementing beads | §5.3 | `xtask spec` |
+| `registries/schedule.toml` | owner-set schedule-model constants: seed, runs, rework probability, default p50/p90, resource caps (BD-627) | §41.2 | `xtask schedule` |"
+B3D-WP-00-30	P5A.md	`xtask check-layers` emits the resolved target graph.	"`xtask check-layers` emits the resolved target graph
+(FMT-LAYERGRAPH-1: P-8 JSON `targets` and `edges`, every Cargo target kind at default and all features)."
+B3D-WP-00-30	P5A.md	FMT-LAYER-1 | Resolved module layer and allowed edge rows | §31.5	"FMT-LAYER-1 | Resolved module layer and allowed edge rows | §31.5
+FMT-LAYERGRAPH-1 | check-layers resolved target and edge graph (P-8 JSON, GATE-LAYER-01 evidence) | §31.5"
+B3D-WP-00-32	P5A.md	pub pin: Pin, pub features: Vec<String>, pub confined_to: Vec<String>, pub licence_text_header: String,	"pub pin: Pin, pub crates: Vec<String> /* P-1: lock names or `name-*` */, pub features: Vec<String>,
+    pub confined_to: Vec<String>, pub licence_text_header: String,"
+B3D-WP-03-01	P5B.md	"pub mvc_tier: MvcTier, pub dialect_id: String,
+}"	"pub mvc_tier: MvcTier, pub dialect_id: String,
+}
+// registries/sources.toml `[[source]]` row (FMT-DATASRC-1, BD-090); a DataSourceRecord's source_id is `<key>.<vintage>`
+pub struct SourceRow { pub key: String, // unversioned `<publisher>.<series>[.<region>]`, e.g. ""ldaf.quarterly""
+    pub publisher: String, pub canonical_url: String, pub terms_url: String, pub licence: LicenceTier,
+    pub confidentiality: Label /* statutory markers, P4 §28.11 */, pub products: Vec<ProductRecord>,
+    pub mvc_tier: Option<MvcTier>, pub dialect_id: Option<String>,
+    pub proxy_for: Vec<String> /* paid source keys it stands in for */, pub gotchas: Vec<String> }"
+B3D-WP-03-02	PH_appendixH_lead.md	paywall and observation flag	paywall and per-product `EvidenceMethod`
+B3D-WP-03-02	P5B.md	observation flags (G-DATA-OBS)	per-product `EvidenceMethod` (G-DATA-OBS)
+B3D-WP-03-06	P5B.md	Uncertain matches hold staging.	"Uncertain matches hold staging.
+  The dictionary stays in `custody/` and only `fforest-mirror` scans with it: when quarantining a custody input
+  before staging, and in `data exchange promote` before install. The scan applies NFKC and case-folding, collapses
+  each run of non-alphanumeric characters to one space, and matches whole-token runs: equal to an entry is a hit,
+  equal to a run of two or more tokens inside a longer entry is uncertain. Agent-run checks read only hit counts
+  and redacted row ids."
+B3D-WP-03-09	P2.md	to a `GitReceive` token whose `at` is the server receive interval.	"to a `GitReceive` token (FMT-WITNESS-1 bytes) whose `manifest` is
+`derive_key(""FMT-BOOTCHAIN-1/receipt"")` over the P-8 JSON [head_seq, head, info_sets] and whose `at` is the server
+receive interval; BD-116 pushes the chain daily to the §28.17 agent-unwritable remote and BD-289 checks the
+signature at import."
+B3D-WP-03-15	P5A.md	≤30 min/8 GiB per state	≤30 min wall time and 8 GiB peak reader RSS per state on the record's host
+B3D-WP-03-16	P5B.md	"suppressed = [""*""]              # [string]: publisher suppression tokens read as Redacted (§7), never as zero"	"suppressed = [""*""]              # [string]: publisher suppression tokens read as Redacted (§7), never as zero
+max_bytes = 1073741824          # u64: ImportQuarantineRegion byte cap per input (an example value)
+max_rows = 10000000             # u64: record cap per input; over either cap refuses 261 before staging"
+B3D-WP-03-17	P5B.md	    NonCommercialPlatformTos,  // Earth Engine use without a registered commercial project and dataset terms (E280)	"    NonCommercialPlatformTos,  // Earth Engine use without a registered commercial project and dataset terms (E280)
+    RestrictedProvincialLicence, // SK SFVI: provincial inventory under terms barring redistribution (F.2)"
+B3D-WP-03-18	P5B.md	by (source_id, licence_id, text, change_note) and deduplicates identical entries;	"by (source_id, licence_id, text, change_note) and deduplicates identical entries. NOTICE.txt has one block per
+NoticeLine: `Source: <source_id>`, `Licence: <licence_id> <licence_url>`, `Terms-SHA256: <hex>`, the text, then
+`Changes: <change_note>` when present, each LF-ended, one empty line between blocks and one final LF; the JSON
+map is the P-8 `NoticeBundle`;"
+B3D-WP-03-19	P5B.md	    pub coverage_mask_ref: Option<Digest32>, // CAS root; mandatory for IDS/GEDI/SSURGO/NAIP	    pub coverage_mask_ref: Option<Digest32>, // FMT-COVMASK-1 CAS root; mandatory for IDS/GEDI/SSURGO/NAIP
+B3D-WP-03-19	P5B.md	"pub members: Vec<(String, Sha256)>, pub retrieved: RecordTime,
+}"	"pub members: Vec<(String, Sha256)>, pub retrieved: RecordTime,
+}
+// FMT-COVMASK-1 (S0 fforest-core::data_contract): where a product observed; outside, cells are NotObservable
+pub struct CoverageMask { pub source_id: String, pub product_id: Option<String>, pub crs: String, // EPSG code
+    pub covered: Vec<String> } // sorted unique WKT POLYGON/MULTIPOLYGON in `crs`; P-8 JSON in FMT-CAS-1"
+B3D-WP-03-19	P5B.md	FMT-MIRROR-ID-1 | Mirror contact identity by publisher | §33.7	"FMT-MIRROR-ID-1 | Mirror contact identity by publisher | §33.7
+FMT-COVMASK-1 | Coverage mask: covered polygons of a source product in its native CRS | §33.4"
+B3D-WP-03-20	P5B.md	    pub terrain_thresholds: Option<TerrainThresholds>, // FS-2; ascending ground, steep, cable	    pub terrain_thresholds: Option<TerrainThresholds>, // FS-2; strictly ascending ground < steep < cable (else 218)
+B3D-WP-03-20	P5B.md	Reject unknown tags and inverted bounds.	Reject unknown tags and inverted bounds (218; 527 is only TOML outside the §30.6 subset).
+B3D-WP-03-25	P5A.md	`fforest-ingest::{gpkg,sources}`	`fforest-geo::gpkg`, `fforest-ingest::sources`
+B3D-WP-03-29	P5B.md	pub uses: BTreeSet<AllowedUse> } // licence a tenant holds; expired grants nothing	"pub uses: BTreeSet<AllowedUse> } // licence a tenant holds; expired grants nothing: valid on
+    // day d iff from ≤ d ≤ until (inclusive; d = UTC civil date of as_of), checked at admission and each export (274)"
+B3D-WP-03-30	P5B.md	"user_agent = ""…""                # string: declared User-Agent sent to that publisher (App. E.7)"	"user_agent = ""…""                # string: declared User-Agent sent to that publisher (App. E.7)
+redirect_hosts = [""…""]          # optional [string]: exact hosts a redirect may reach; else Pending/268
+max_requests_per_s = 10         # optional u32: aggregate cap (unset: 1; SEC 10, App. E.7)"
+B3D-WP-03-30	P5B.md	FMT-MIRROR-ID-1 (BD-098) rows are owner-set; an unset contact leaves its fetch Pending with 268.	"FMT-MIRROR-ID-1 (BD-098) rows are owner-set; an unset contact leaves its fetch Pending with 268.
+`headers_sha256` covers the raw received headers, kept only in `custody/`; argv credentials become `<redacted>` before
+hashing or recording."
+B3D-WP-03-31	P5B.md	scored against (P2 §10.6, P5A §30.5).	"scored against (P2 §10.6, P5A §30.5).
+  Protected raw bytes (T3, and statutorily confidential bytes such as TPO, PII and parcel-owner fields) live only
+  in `custody/`, owned by `fforest-mirror` with mode 0700 and unreadable by agent accounts (INV-DATA-2); `mirror/`
+  CAS holds T1/T2 payloads and, for a protected object, only its MirrorReceipt and a custody locator. A
+  quarantine or verification that reads custody bytes runs as `fforest-mirror` (330 otherwise) and stages only
+  G-DATA-CONF-clean outputs; an agent's `data verify` checks that role's receipt for protected objects."
+B3D-WP-03-40	P5A.md	Bins: M0 `xtask`, `fforest`, `fforest-sealer`;	Bins: M0 `xtask`, `fforest`, `fforest-sealer`, `fforest-ingest` (ingest; §33.7 data leaves);
+B3D-WP-03-40	P5A.md	// M0: xtask/xtask, fforest-cli/fforest, fforest-gym/fforest-sealer	// M0: xtask/xtask, fforest-cli/fforest, fforest-gym/fforest-sealer, fforest-ingest/fforest-ingest
+B3D-WP-03-40	P5A.md	| ingest | `fforest-ingest` | `mirror,sources,licence,confidentiality,quarantine,dialects,compile` | mirrors, tiers, quarantine → Landbase/corpora |	"| ingest | `fforest-ingest` | `mirror,sources,licence,confidentiality,quarantine,dialects,compile` | mirrors, tiers, quarantine → Landbase/corpora |
+| ingest bin | `fforest-ingest` | bin of `fforest-ingest` | runs one data leaf or compile per call; prints one `IngestLeafResult` line (§33.7) |"
+B3D-WP-03-40	P5A.md	| CLI envelope | mcp ↔ main | FMT-ENV-1 | P2 §11.4 |	"| CLI envelope | mcp ↔ main | FMT-ENV-1 | P2 §11.4 |
+| data-leaf result line (`fforest-ingest` stdout, retained in CAS) | ingest → main | FMT-DATASRC-1 | P5B §33.7 |"
+B3D-WP-03-40	P5B.md	pub struct EmittedRow { pub row: u64 /* source record number */, pub state: RowState, pub cells: Vec<EmittedCell> }	"pub struct EmittedRow { pub row: u64 /* source record number */, pub state: RowState, pub cells: Vec<EmittedCell> }
+// S0 fforest-core::data_contract: the one P-8 line the `fforest-ingest` bin prints (§33.7, INV-SUB-1)
+pub struct IngestLeafResult { pub leaf: String, pub staged: Vec<(String, Digest32)>, // (FMT id, root)
+    pub refusal: Option<Refusal> }"
+B3D-WP-03-40	P5B.md	quarantine output: `QuarantineReport` + `EmittedRow`s)	quarantine output: `QuarantineReport` + `EmittedRow`s, and the `fforest-ingest` result line `IngestLeafResult`)
+B3D-WP-03-40	P5B.md	BD-108 ships both resolver leaves at M0 with the `registries/resolvers.toml` schema and launch rows.	"The eight ingest-backed leaves (all but `catalog` and `resolver list`, which run in main on S0 rows) run as
+`fforest-ingest <leaf> <argv>` through `fforest-runtime`'s subprocess runner. The child stages outputs only as
+INV-SUB-1 artifacts under `staging/<FMT id>/<blake3>/` and prints one P-8 `IngestLeafResult` line, which main keeps
+in CAS, decodes with S0 codecs, rechecks by digest and wraps in FMT-ENV-1; a missing or noncanonical line refuses
+218. BD-108 ships both resolver leaves at M0 with the `registries/resolvers.toml` schema and launch rows."
+B3D-WP-03-45	P5B.md	6. FMT-MILLU-1 is the version-1 §12.4 canonical JSON payload in FMT-CAS-1; sort nodes by alias, events by date,	"6. FMT-MILLU-1 is the version-1 §12.4 canonical JSON payload in FMT-CAS-1 (MillJurisdiction per P-8:
+   `{""Us"":""5458""}`; FMT-MILLEVT-1 dates are UTC: `at` is 00:00 of the date, `end` and `available` 00:00 of the next
+   day; `evidence`/`supersedes` are FMT-CAS-1 roots of the mirrored documents); sort nodes by alias, events by date,"
+B3D-WP-03-46	P5B.md	"""ga.fia.plot_grm"" | ""wa.dnr.auction"""	"""ga.fia.plot_grm"" | ""wa.dnr.auction""
+    pub source_key: String,                // unversioned registries/sources.toml key (SourceRow.key)"
+B3D-WP-03-46	P5B.md	`outcome_vintage_rule` and `cadence` enum tags;	"`source_key` naming a registries/sources.toml row; `outcome_vintage_rule` = `""FirstPublicationHashed""` (a FinalRevisionAtHorizon row refuses 218 until a plan edit pins its spelling and revision-policy citation) and the `cadence` enum tag;"
+B3D-WP-03-46	P5B.md	| `--domain <region>` | Lists `ResolverSourceSpec` rows	| `--domain <region>` (exactly one; two or more refuse 262) | Lists `ResolverSourceSpec` rows
+B3D-WP-03-46	P5B.md	| `--stream <id>` | Captures publisher bytes and mirror receipts;	| `--stream <id>`, `--release <label>` | Captures publisher bytes and mirror receipts (source and terms from the row's `source_key`; release = the publisher's label);
+B3D-WP-03-47	P5B.md	pub corpus_id: String, pub tier: MvcTier,	pub corpus_id: String /* label `<tier>-<YYYY-MM-DD>` (UTC date of the latest source `retrieved.hi`); `--corpus <id>` takes the manifest's FMT-CAS-1 root */, pub tier: MvcTier,
+B3D-WP-03-48	P5B.md	the `fforest-mirror` role (human-run job or non-agent OS user).	"the `fforest-mirror` role: the non-agent OS account `fforest-mirror`, run by a human or a human-scheduled job. A
+  caller holds the role only when its effective uid is that account's uid; no flag or environment variable asserts
+  it, and the CLI and the `fforest-ingest` child each check it before any I/O (330, zero staged bytes)."
+B3D-WP-03-48	P6_lead.md	| Host setup | Provision separate service users (`fforest-sealer`, `fforest-authd`); verify with `doctor` | sealer M0 month 2; authd M2 | service unavailable until checked | receipts (BD-087) or Real authority respectively |	| Host setup | Provision separate service users (`fforest-mirror`, `fforest-sealer`, `fforest-authd`); verify with `doctor` | mirror M0 week 1, before the Week-1 capture; sealer M0 month 2; authd M2 | service unavailable until checked | Week-1 capture and mirror verbs (BD-115, BD-098), receipts (BD-087) or Real authority respectively |
+B3D-WP-03-49	P5A.md	open regular staged files no-follow, verify CAS/payload digests (218)	open regular staged files no-follow (a symlink or other non-regular entry refuses 218), verify CAS/payload digests (218)
+B3D-WP-03-49	P5A.md	Identical bytes return the receipt;	The entry installs at `exchange/<format-id>/<digest>/` with a P-8 FMT-DATASRC-1 `PromoteReceipt { format_id, digest, staged_path, promoted_path, checks }` written last; identical bytes return that receipt verbatim, and FMT-SNAP-1 is decoded and its SnapshotId recomputed (218);
+B3D-WP-03-49	P5B.md	LicenceSet, MirrorReceipt and quarantine output	LicenceSet, MirrorReceipt, PromoteReceipt (P5A §30.5) and quarantine output
+B3D-WP-03-50	P5B.md	Oracle-lane Landbase by Month 2; `fforest-geo` off the M0 gate (DESIGN; ADJ X4 #7, ADJ X2, C097).	Oracle-lane Landbase by Month 3; `fforest-geo` off the M0 gate (DESIGN; ADJ X4 #7 as amended by lead ruling E5, ADJ X2, C097).
+B3D-WP-03-50	P5B.md	FFOREST-REF-553) by Month 2, staged to	FFOREST-REF-553) by Month 3, staged to
+B3D-WP-03-50	P5B.md	| Month 2 Landbase, M1 MVC-0 |	| Month 3 Landbase, M1 MVC-0 |
+B3D-WP-03-50	P5B.md	ADR-DATA-07 | Oracle-lane Landbase by Month 2 (Transferred);	ADR-DATA-07 | Oracle-lane Landbase by Month 3 (Transferred);
+B3D-WP-03-50	P5B.md	M2 oracle Landbase (M0/M1)	month-3 oracle Landbase (M0/M1)
+B3D-WP-03-53	P5B.md	| `--corpus <id>`, `--perturb-check` | Verifies every `content_sha256` and `terms_sha256`;	| `--corpus <id>` or `--manifest <toml>`, `--perturb-check` | Verifies every `content_sha256` and `terms_sha256` (with `--manifest`, each Week-1 row's receipt, and its `release` against the admitted `vintage_tag`: 258);
+B3D-WP-03-53	P5B.md	or incompatible volume/biomass edition join on `FiaPairCorpus`/GRM parity (absorbs P2 227, P3A 713; §14.1).	or incompatible volume/biomass edition join on `FiaPairCorpus`/GRM parity (absorbs P2 227, P3A 713; §14.1); or an admitted source's `vintage_tag` differs from its Week-1 manifest `release`.
+B3D-WP-03-53	P5B.md	unpinned snapshot_sha256 or incompatible FiaPairCorpus/GRM volume-edition join (absorbs P2 227, P3A 713) | §33.6	unpinned snapshot_sha256, incompatible FiaPairCorpus/GRM volume-edition join (absorbs P2 227, P3A 713), or Week-1 release ≠ admitted vintage_tag | §33.6
+B3D-WP-03-55	P5B.md	    Text(Untrusted<String>) }	    Text(Untrusted<String>), Real(u64) /* sqlite-literal REAL: IEEE-754 bits */, Bytes(Vec<u8>) /* BLOB */ }
+B3D-WP-03-55	P5B.md	pub pii_tokens_detected: u64, pub cas_digest: Digest32, pub stderr_digest: Option<Digest32>,	"pub pii_tokens_detected: u64, pub cas_digest: Digest32, pub stderr_digest: Option<Digest32>,
+    pub transferred: bool, // rows read from the BD-905 sqlite3 fallback export (P5A §30.11)"
+B3D-WP-03-55	P5B.md	"cells = ""plain""                 # plain | sqlite-literal (P5A §30.11)"	"cells = ""plain""                 # plain | sqlite-literal (P5A §30.11; REAL → Real bits, BLOB → Bytes, NULL via `absence`)"
+B3D-WP-03-55	P5B.md	# qty | id | time | text (Untrusted<String>) | pii (stripped before emit)	# qty | id | time | text (Untrusted<String>) | bytes (BLOB) | pii (stripped before emit)
+B3D-WP-03-56	P5B.md	Record pending sources and affected fits. | Hold dependent calibration. |	Record pending sources and affected fits. Pass: no 267 or 218 and every 268 row's dependents held; Fail otherwise. | Hold dependent calibration. |
+B3D-WP-03-57	P5B.md	append tombstones and withdraw served exports,	"append tombstones (FMT-DATATOMB-1: append-only P-8 NDJSON `mirror/tombstones.ndjson` written by `fforest-mirror`; each line {seq, prev, target, cause, evidence_sha256, at}, `prev` the derive_key(""FMT-DATATOMB-1"") of the previous line) and withdraw served exports (`data exchange withdraw`; a tombstoned input refuses 275),"
+B3D-WP-03-57	P5B.md	record or renew the entitlement (`requires_input`: tenant), or rebuild without overlay inputs |	"record or renew the entitlement (`requires_input`: tenant), or rebuild without overlay inputs |
+| FFOREST-REF-275 | `SourceRevoked` | 7 | A read, build, export or promote whose input closure holds a source id or digest tombstoned in FMT-DATATOMB-1 (KILL-DATA-03). | null / rebuild from eligible inputs without the revoked source |"
+B3D-WP-03-57	P5B.md	FFOREST-REF-274 | EntitlementScopeViolation (exit 7): tenant-overlay use outside a valid entitlement, or overlay bytes in a public build | §33.6	"FFOREST-REF-274 | EntitlementScopeViolation (exit 7): tenant-overlay use outside a valid entitlement, or overlay bytes in a public build | §33.6
+FFOREST-REF-275 | SourceRevoked (exit 7): input closure holds a KILL-DATA-03 tombstoned source or digest | §33.6"
+B3D-WP-03-57	P5B.md	FMT-CORPUS-1 | Persisted ValidationCorpusManifest schema with synthetic bit, LicenceSet, notice_bundle_sha256 and pair-corpus roots | §33.4	"FMT-CORPUS-1 | Persisted ValidationCorpusManifest schema with synthetic bit, LicenceSet, notice_bundle_sha256 and pair-corpus roots | §33.4
+FMT-DATATOMB-1 | KILL-DATA-03 tombstone journal (mirror/tombstones.ndjson) | §33.10"
+B3D-WP-03-57	P5A.md	| `fforest data exchange promote` | M0, admin (mirror role; `mcp.excluded`) | `<format-id> <digest>` | promoted path, or the refusal that left `exchange/` unchanged |	"| `fforest data exchange promote` | M0, admin (mirror role; `mcp.excluded`) | `<format-id> <digest>` | promoted path, or the refusal that left `exchange/` unchanged |
+| `fforest data exchange withdraw` | M0, admin (mirror role; `mcp.excluded`) | `<format-id> <digest>` | appends a FMT-DATATOMB-1 line, then moves the entry to `withdrawn/<format-id>/<digest>/` with its receipts; a tombstoned input refuses 275 |"
+B3D-WP-03-59	P5A.md	  IEEE-754 bits); fsqlite renders its values alike.	"  IEEE-754 bits); fsqlite renders its values alike. FMT-FSQL02-1 frames each cell as a u8 tag from its
+  storage class (1 NULL, 2 INTEGER, 3 REAL, 4 TEXT, 5 BLOB), a u64le byte length and the rendered bytes; a
+  row is its cells in declared order; rows sort bytewise with duplicates; a table's hash is
+  `derive_key(""FMT-FSQL02-1"")` over its sorted rows, beside its count (`fforest-ingest::sources`, BD-113;
+  reused by BD-905). The budget applies per state database and per GeoPackage file; sqlite3 times out at
+  2× budget (553, `Indeterminate`); over budget within 2× is `Fail` without the kill."
+B3D-WP-03-59	P5A.md	FMT-ASK-1 | upstream_asks.toml | §34.4	"FMT-ASK-1 | upstream_asks.toml | §34.4
+FMT-FSQL02-1 | GATE-INT-FSQL-02 framed per-table cell encoding and hash | §30.11"
+B3D-WP-03-61	P5B.md	// join: union by source id; a use survives only if all allow it	// join: union by source id; equal obligations merge (uses intersected, lineage unioned), unequal ones refuse 276
+B3D-WP-03-61	P5B.md	| FFOREST-REF-553 | `OracleLanePreprocessorFailure` |	"| FFOREST-REF-276 | `ConflictingSourceObligation` | 7 | A `LicenceSet` join meets unequal `SourceObligation`s for one source id (terms, version, tier, isolation, notice or entitlement; `LicenceJoinError::ConflictingObligation`). | null / rebuild the older input against the current pinned terms |
+| FFOREST-REF-553 | `OracleLanePreprocessorFailure` |"
+B3D-WP-03-61	P5B.md	FFOREST-REF-551 | Retired: MissingRegisteredArtifact → FFOREST-REF-267 (exit 8) | §33.6	"FFOREST-REF-276 | ConflictingSourceObligation (exit 7): LicenceSet join of unequal obligations for one source id | §33.6
+FFOREST-REF-551 | Retired: MissingRegisteredArtifact → FFOREST-REF-267 (exit 8) | §33.6"
+B3D-WP-03-61	P5B.md	**§33.5–33.6 & §33.10** own GATE-DATA-01..04 and refusals 251..272, 553.	**§33.5–33.6 & §33.10** own GATE-DATA-01..04 and refusals 251..276, 553.
+B3D-WP-03-62	P5B.md	pub notice_digest: Option<Sha256>,	pub notice_digest: Option<Sha256> /* SHA-256 of the P-8 NoticeBundle JSON */,
+B3D-WP-03-62	P5B.md	pub notice_bundle_sha256: Option<Sha256>,	pub notice_bundle_sha256: Option<Sha256>, // SHA-256 of the P-8 NoticeBundle JSON (pins notice_txt)

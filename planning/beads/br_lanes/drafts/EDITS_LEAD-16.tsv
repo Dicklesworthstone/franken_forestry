@@ -1,0 +1,16 @@
+req_id	part	old	new
+B3D-WP-05b-24	P3A.md	    SitePrep { kind: SitePrepKind }, Plant { tpa: u16, stock: StockClass }, Herbicide { kind: HerbicideKind },	"    SitePrep { kind: SitePrepKind }, Plant { species: SpeciesCode, tpa: u16, stock: StockClass },
+    Herbicide { kind: HerbicideKind }, // Plant: one per species; tpa is that species' trees/ac (B3D-WP-05b-24)"
+B3D-WP-00-46	P5A.md	| FF-MCP-00 | fastmcp_rust |	"| FF-NIX-00 | nix | Consume | main | exact crates.io pin, version set by the owner at the M0 freeze (B3D-LEAD-09); crates `nix`; features `user`, `socket` | `fforest-gym::peer` | M0 |
+| FF-ED25519-00 | the Ed25519 crate the owner names | Consume | main | exact crates.io pin, crate and version set by the owner at the M0 freeze (B3D-WP-02b-03) | `fforest-gym::arena`, `fforest-ledger::witness`, `fforest-ledger::humanact`, the recovery drill (BD-652) | M0 |
+| FF-MCP-00 | fastmcp_rust |"
+B3D-WP-00-46	P5A.md	or an fsqlite path outside FF-SQL-00's `confined_to` |	or an fsqlite, `nix` or Ed25519 crate path outside its FF-SQL-00, FF-NIX-00 or FF-ED25519-00 row's `confined_to` |
+B3D-WP-00-47	P5A.md	- **P-4.** Persisted formats hold zero sibling types and live in S0/K (E031; else 520 SiblingTypeInFormat).	"- **P-4.** Persisted formats hold zero sibling types (E031; else 520 SiblingTypeInFormat, B3D-WP-00-18). Persisted
+  forestry formats live in S0/K, a rule with no refusal code (B3D-WP-00F-5). Three kinds live in their own crate
+  instead, and this list is their record:
+  - read only by T `xtask`, or by xtask and a T verifier: FMT-STACK-1, FMT-DRIFT-1, FMT-CIRECEIPT-1, FMT-LIFT-1,
+    FMT-ALLOW-1, FMT-LAYER-1, FMT-LAYERGRAPH-1, FMT-DISTTGT-1, FMT-ASK-1, FMT-ATTACK-1 and FMT-KA-1;
+  - read only inside the ingest closure: FMT-FSQL02-1 (`fforest-ingest::sources`), FMT-CRS-1, FMT-LBSRC-1,
+    FMT-DIALECT-1, FMT-MILLEVT-1, FMT-MIRROR-ID-1 and FMT-MIRROR-WEEK1-1;
+  - a T verifier's own record format: FMT-REVIEW-1 (`fforest-verify::testpit`)."
+B3D-LEAD-16f	P3A.md	pub struct ModelCandidateId(pub Digest32); // candidate form + fit + inflation digest	pub struct ModelCandidateId(pub Digest32); // candidate form + fit + inflation + lineage-set digest (B3D-WP-05a-116)

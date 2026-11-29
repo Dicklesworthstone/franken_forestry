@@ -1,0 +1,115 @@
+bead	req_id	change
+BD-731	B3D-WP-12-01	No text change: BD-731 is the M2 run bead of the M2 exit gate GATE-AUTH-RECOVERY-01 (gate_beads.tsv row added by the lead); the §28.11 re-run rule stays operational.
+BD-392	B3D-WP-12-02	Ship the synthetic FS-1 Sim fixture rows of B3D-WP-12-02 (ten classes, clocks in ms, hard_bounds, intent_schema '<class>.intent.v1', three FMT-SIGACT-1 rows, ten sod rules), header 'fixture = true'; Shadow/Real values stay OPEN-AUTH-2/3/5.
+BD-394	B3D-WP-12-02	Mandate tests use the B3D-WP-12-02 classes; information_purchase (tail_estimator syn-ip-budget-v1) is the one mandatable Sim class, dispatch the unmandatable one (326 with its 6 h quote).
+BD-396	B3D-WP-12-02	Plan-line tests use sale_award (R2, T2, plan-line release) from the B3D-WP-12-02 fixture set.
+BD-397	B3D-WP-12-02	Lifecycle tests use dispatch and load_destination rows from the B3D-WP-12-02 fixture set.
+BD-402	B3D-WP-12-02	Field documents use the dispatch and silviculture_contract classes of B3D-WP-12-02.
+BD-406	B3D-WP-12-02	D-13 sizing runs against the dispatch class row (quote_life_ms 21,600,000) of B3D-WP-12-02.
+BD-410	B3D-WP-12-02	Attacks name the B3D-WP-12-02 class ids.
+BD-411	B3D-WP-12-02	The 100-t line and two 70-t intents use sale_award from B3D-WP-12-02.
+BD-412	B3D-WP-12-02	Release paths use the B3D-WP-12-02 classes.
+BD-900	B3D-WP-12-02	TIMO allocation and cross-fund classes are added beside the B3D-WP-12-02 rows in the same file and format.
+BD-402	B3D-WP-12-03	Import via `fforest data quarantine --file <p> --dialect syn-scale-ticket-v1 --source <id>`; own the synthetic dialects.toml row (columns → §24.4 ScaleTicket fields, units → §8 MeasurandIds) and its synthetic source row; build §24.4 TicketNo, ScaleTicket, TimeTriple, UnitJoin, FieldEffectClass, WorkOrder and the outbox document type in fforest-field; prepare work orders and dispatch messages through `fforest effect prepare --class <class> --intent <file>`.
+BD-487	B3D-WP-12-03	Note: BD-402 (M2) already owns the synthetic syn-scale-ticket-v1 dialect row and the §24.4 field structs; BD-487 adds the field dialect rows at M3 beside it.
+BD-489	B3D-WP-12-03	Note: BD-402 (M2) built WorkOrder and the outbox document type; BD-489 adds FMT-CONTRACTOR-1 persistence, contractor checks (414) and award on them.
+BD-805	B3D-WP-12-03	Note: until BD-805's M3 rows, BD-402 uses `fforest data quarantine` and `fforest effect prepare`; no field verb row exists at M2.
+BD-390	B3D-WP-12-04	Goldens per the §28.6 'Object digests' paragraph: MandateId = FMT-MANDATE-1 over Mandate without id; ReservationId = bare lowercase hex of FMT-RESERVE-1 over Reservation without id and witness; witness = FMT-WITNESS-1 receipt digest of the committing CELL-EFFECT head.
+BD-246	B3D-WP-12-04	M1 PreparedEffect goldens use EffectDigest = derive_key(FMT-EFFECT-1) over PreparedEffect without digest, intent_digest = FMT-EFFECT-1/intent over [recipient, intent], and OccurrenceId = FMT-EFFECT-1/occurrence over {world: WorldKind, key: Obligation{id,cycle} | PlanLine{origin,line,cycle} | Ledger{seq}} (B3D-WP-12-04).
+BD-303	B3D-WP-12-04	OccurrenceId and MandateId types are unchanged; the fforest-core CONTRACT.md addendum cites their §28.6 preimages (B3D-WP-12-04).
+BD-394	B3D-WP-12-04	MandateId computed per B3D-WP-12-04.
+BD-396	B3D-WP-12-04	ReservationId and witness per B3D-WP-12-04; PlanLine occurrence keys use the origin plan digest so re-ratification keeps them.
+BD-397	B3D-WP-12-04	OccurrenceId per B3D-WP-12-04 (stable across renewal, amend and retry; ADR-AUTH-05).
+BD-399	B3D-WP-12-04	Scorecard digest = FMT-SCORECARD-1 over the whole P-8 Scorecard.
+BD-403	B3D-WP-12-04	Shadow recommendation reservations use the B3D-WP-12-04 ids.
+BD-404	B3D-WP-12-04	CLI shows ReservationId as RSV-<hex> by the FMT-IDS-1 prefix; stored value is bare hex.
+BD-390	B3D-WP-12-05	Build `pub struct Duration(pub u64)` (whole ms, P-8 bare integer) in fforest-core::authz with a golden; FMT-ACLASS-1 *_ms map 1:1.
+BD-392	B3D-WP-12-05	Clock fields decode to Duration (ms).
+BD-394	B3D-WP-12-05	RateLimit.window and purpose_window are Duration (ms).
+BD-398	B3D-WP-12-05	EscalationRule.sla is Duration (ms).
+BD-391	B3D-WP-12-06	Rows: retryable false except 309 and 327; retry_after_s null on every row; a 309 instance sets pub retry_after_s = ceil(remaining veto / 1 s); docs robot-docs#FFOREST-REF-nnn; shared cells copied per code; test refusal_3xx_tests_cover_rows requires tests/fixtures/refusal/ref_<nnn>.json and a ref_<nnn> test per row.
+BD-393	B3D-WP-12-07	Ed25519 non-Real keys from runtime entropy in <authd_home>/keys (0700, fforest-authd user), never exported; KeyId = SHA-256(pk); public keys published with heads; signatures over context ‖ NUL ‖ P-8 (FMT-MANDATE-1 terms, FMT-RATIFY-1, FMT-LEDGER-1/humanact, FMT-MANDATE-1/record, FMT-MANDATE-1/session); Sim scripted human key among the world's SimAuthority roots; Real refuses 325 until OPEN-AUTH-1.
+BD-390	B3D-WP-12-07	fforest-authz verifies Ed25519 with published public keys only; no signing code.
+BD-394	B3D-WP-12-07	Mandate chain verification uses the B3D-WP-12-07 Ed25519 contexts.
+BD-404	B3D-WP-12-07	Journey C checks the Ratification signature under FMT-RATIFY-1 with the published key.
+BD-410	B3D-WP-12-07	Key-read and mint attacks target the B3D-WP-12-07 store and key custody.
+BD-012	B3D-WP-12-07	From M2 the P5A Ed25519 crate row also admits fforest-authd (signing) and fforest-authz (verification) (B3D-WP-12-07).
+BD-393	B3D-WP-12-08	Own the AuthorityRecord family (MandateIssued, MandateRevoked, KillTripped, KillReset, TokenIssued, GrantIssued, GrantRevoked, Ratified) in CELL-EFFECT; sign each body under FMT-MANDATE-1/record; KillSwitchRef is a §12.4 slug unique in the mandate's world.
+BD-397	B3D-WP-12-08	Own the EffectRecord family (Prepared, Reserved, StateChanged{occurrence, attempt, from, to, at, evidence}, LeaseLapsed) in CELL-EFFECT; record digest FMT-LEDGER-1/record.
+BD-394	B3D-WP-12-08	306 and kill checks read MandateRevoked and the latest KillTripped/KillReset of every switch on the chain; an unsigned or badly signed AuthorityRecord refuses 304.
+BD-395	B3D-WP-12-08	Release rechecks revocation and kill state from the B3D-WP-12-08 records at the fenced head.
+BD-398	B3D-WP-12-08	Child mandates are MandateIssued records signed by authd.
+BD-731	B3D-WP-12-08	Recovery reconciles the B3D-WP-12-08 AuthorityRecord and EffectRecord families.
+BD-393	B3D-WP-12-09	Socket <authd_home>/run/authd.sock (dir 0750, fforest-authd owner, agent group); length-prefixed P-8 JSON; refusal replies are the S0 Refusal; peer uid via nix on both ends; config/authd_principals.toml {authd_uid, [[principal]] name, uid, role}, unlisted uid 330; store <authd_home>/keys 0700; separation probe of the five B3D-WP-12-09 predicates; module fforest-authd::peer.
+BD-404	B3D-WP-12-09	Wire doctor's separation component to BD-393's probe (adapter, B3D-WP-09-63 pattern): proven iff all five predicates hold, else absent.
+BD-410	B3D-WP-12-09	Key read and mint attacks run against the B3D-WP-12-09 socket, store and peer check.
+BD-309	B3D-WP-12-09	From M2 the separation component reads the adapter BD-404 supplies (B3D-WP-12-09); at M1 it reports absent as now.
+BD-012	B3D-WP-12-09	From M2 the P5A nix row also admits fforest-authd::peer (B3D-WP-12-09).
+BD-399	B3D-WP-12-10	fforest-score is a new E crate over the K4 fforest-verify::scores scorers (public API); nothing moves out of fforest-verify.
+BD-390	B3D-WP-12-11	VerifyError maps: BadSignature, UnknownKey, ExpiredAt → 304; WorldMismatch → 308; TermsMismatch → 310.
+BD-393	B3D-WP-12-11	Service-key-only release and unsigned authority records refuse 304.
+BD-394	B3D-WP-12-11	Expired or revoked mandate 306; headroom 313.
+BD-395	B3D-WP-12-11	Superseded or out-of-period plan refuses 214 StaleBasis (exit 6) with stale_refs = PlanInvalidated.changed (B3D-WP-09-61).
+BD-396	B3D-WP-12-11	Token for another effect or recipient 304; ratified-line deviation 310; headroom 313.
+BD-404	B3D-WP-12-11	CLI refusals follow the B3D-WP-12-11 map.
+BD-900	B3D-WP-12-11	Release.coi other than derive_key(FMT-ALLOCRULE-1/fence) of the checked fence refuses 318; i128 overflow in total·c_f refuses 111 MoneyOutOfRange (exit 3).
+BD-392	B3D-WP-12-12	Rejected rows 218 naming file, row id and field; TOML outside §30.6 527; sod digest context FMT-ACLASS-1/sod over rows sorted by class; off-schema intent 110 with schema id and first failing JSON pointer; model-family-only approval (both Agent/Model, approver lacks the rule's evidence) 318.
+BD-394	B3D-WP-12-12	prepare refuses an off-schema intent body 110 (B3D-WP-12-12).
+BD-402	B3D-WP-12-12	Field intents failing their schema refuse 110 (B3D-WP-12-12).
+BD-393	B3D-WP-12-13	`world mandate derive` requests: authd checks the caller holds the parent, verifies the chain and subset rule, and signs a MandateIssued without fresh presence; roots need presence.
+BD-394	B3D-WP-12-13	Per-caveat subset predicate of B3D-WP-12-13 (321 on any failure; 105/117 on ObjectiveUnit or money basis mismatch) and root-to-leaf chain verification.
+BD-398	B3D-WP-12-13	Derived mandates for the 4-role chain go through authd's derive flow (B3D-WP-12-13).
+BD-404	B3D-WP-12-13	world mandate derive sends (parent, child caveats, holder) to authd.
+BD-390	B3D-WP-12-14	ActionClass gains budget_field: Option<String> (JSON pointer to the intent body's Money) in struct, codec and goldens.
+BD-392	B3D-WP-12-14	Fixture rows: information_purchase carries budget_field; other rows none unless a test needs it.
+BD-394	B3D-WP-12-14	Pool budgets over AncestorBudget for every ancestor (pending and siblings included); purpose key (root mandate, class, basket or tract set) over trailing purpose_window; aggregate tail = sum of member CVaR95 bounds; rate counts Reserved entries in rate.window; codes 304/305/312/313 per B3D-WP-12-14.
+BD-396	B3D-WP-12-14	Mandate-target reservations take the §28.7 lease and 327.
+BD-398	B3D-WP-12-14	A child's ancestor-budget 305 becomes its typed upward request.
+BD-394	B3D-WP-12-15	309 holds while veto_window runs; a veto (revoke with reason veto by an ancestor holder or a human with the sod approver role) moves Reserved to Revoked.
+BD-397	B3D-WP-12-15	Revoked carries reason veto; a new attempt needs a new reservation, which restarts the veto clock.
+BD-404	B3D-WP-12-15	effect revoke gains --veto (B3D-WP-12-15).
+BD-395	B3D-WP-12-16	on_hold true for a held §23 obligation row on any subject unit (no relief route or ReliefPending) → 317; S1 projection lists every requirement row for the subject's units and class sorted by RequirementId, bound into checked_guards; None/false or digest mismatch → 317 naming the row; build it behind an S1 trait with a fixture.
+BD-396	B3D-WP-12-16	Line release consumes the B3D-WP-12-16 projection.
+BD-397	B3D-WP-12-16	Lifecycle claim fence consumes the B3D-WP-12-16 projection.
+BD-412	B3D-WP-12-16	Run the B3D-WP-12-16 projection against the live fforest-obligations cells (below BD-389).
+BD-396	B3D-WP-12-17	310 predicate (class, widened window, Floor/Band price, single-quantity band) versus 313 remaining headroom; lease = min(quote expiry, class lease_ms or 86,400,000); re-ratification card from `fforest plan diff --from <plan> --to <draft>` in next_actions.
+BD-390	B3D-WP-12-17	ActionClass gains lease: Option<Duration> in struct, codec and goldens.
+BD-392	B3D-WP-12-17	Fixture rows omit lease_ms (24 h default) unless a test needs another lease.
+BD-415	B3D-WP-12-17	Absorbed versus escalated uses the B3D-WP-12-17 310 predicate.
+BD-398	B3D-WP-12-18	CharterId = derive_key(FMT-MANDATE-1/charter) over Charter without id; charter records in CELL-EFFECT by fforest-effects; issuer = holder of the parent mandate, no presence; EscalationRequest {child, parent, effect, card, refusal, due = now + sla} in CELL-EFFECT; re-raise at due to the parent's escalation parent; 4-role fixture portfolio → region → procurement → field-ops, board human root.
+BD-404	B3D-WP-12-18	world charter show lists agent-parent escalations; effect list --state awaiting-human lists human-parent ones.
+BD-399	B3D-WP-12-19	Scorecard measures per B3D-WP-12-19 (restraint, prepared_rejected, efficiency at 5 min per Token/Dual action, replayed, CRN-paired decision value); one CELL-EFFECT record per (author, period) whose body is the Scorecard CAS root.
+BD-414	B3D-WP-12-19	Variance-tree cases read Scorecards from the B3D-WP-12-19 records.
+BD-417	B3D-WP-12-19	Factorial reads Scorecards from the B3D-WP-12-19 records.
+BD-400	B3D-WP-12-20	ReleaseState (§28.11 fence) on releasable document records, changed only by an authd-signed HumanAct in CELL-EFFECT; agent attempt 307; AccessEvents in CELL-EFFECT, never printed (counts only); exports, public outputs or indexes above the reader's clearance 301 (Mnpi included).
+BD-413	B3D-WP-12-20	GATE-LEAK-01 probes the ReleaseState release axis.
+BD-399	B3D-WP-12-20	A self-appraised continuation value refuses 318 (G-SCORE).
+BD-401	B3D-WP-12-21	claim adopt row: `fforest claim adopt <claim-id> --role <role> [--note {text}]`, kind commit, runs_as [human], worlds sim/shadow/real, id_kind ClaimId (id_discovery brief stand), refusals 110 215 236 247 304 308 325 330, mcp.excluded; authd presents the card, signs HumanAct {act claim.adopt, scope derive_key(FMT-ASSESS-1/adopt) over {claim, role}, subject claim id} recorded in CELL-CLAIM; agent gets 330 with requires_input Role{human}.
+BD-404	B3D-WP-12-22	Row values of B3D-WP-12-22: kinds read/execute/commit as listed, worlds all four (329/325 from handlers), runs_as [], fast_sync 30 s except the three human-waiting requests (async_job, JOB-…), pagination on list rows, idempotency occurrence/principal+inputs, dry_run available on derive, issue and request, --confirm on execute, schemas = canonical name, id_discovery as listed, --reserve, --shadow and --veto flags; mcp.excluded on mandate derive and charter issue.
+BD-405	B3D-WP-12-22	Projects every BD-404 row except the two mcp.excluded ones; request-authority, mandate request and request-ratification stay on MCP.
+BD-405	B3D-WP-12-23	FFOREST_SESSION token {principal, world, scope, expires_at, sig} signed by authd (Sim: SimAuthority) under FMT-MANDATE-1/session, verified by fforest-authz, failures 304; sidecar runs as the agent user with typed argv and a cleared environment; profiles from mcp.profile; tool name fforest_<canonical verb, underscores>; log <state_dir>/mcp/sidecar.ndjson (envelope + tool, argv_digest, exit; 269 there); embedded fforest SHA-256 and FMT-VERBS-1 digest checked against capabilities at start and per call (570).
+BD-393	B3D-WP-12-23	Issue FFOREST_SESSION tokens under FMT-MANDATE-1/session.
+BD-404	B3D-WP-12-23	The CLI session resolver verifies the FFOREST_SESSION token like the sidecar (INV-SURF-5).
+BD-007	B3D-WP-12-50	Seeds GATE-AUTH-01 (Security), GATE-AUTH-02, GATE-EFFECT-01, GATE-AUTH-RECOVERY-01, GATE-REVIEW-01 (Discipline), GATE-LEAK-01 (Security), GATE-SCORE-01 (KnownAnswer) and GATE-OPEX-01 (Performance) from their register lines (no text change); the seed set grows by these 8; its test recomputes the set from the register lines, so no count is frozen.
+BD-410	B3D-WP-12-50	Scope P-8 [host_id, fforest-authd binary SHA-256, [authd uid, gid, key-store mode]]; the record's command is xtask gate record GATE-AUTH-01 --bead BD-410 -- cargo test --locked -p fforest-verify --release --features t-layer --test <gate_test> (B3D-WP-08-02).
+BD-411	B3D-WP-12-50	Scope fs1-sim; recorded command in the B3D-WP-08-02 form.
+BD-412	B3D-WP-12-50	Scope fs1-sim; GATE-FIELD-04 alias row (Discipline, owner 24.7, alias_of GATE-EFFECT-01, no runs).
+BD-413	B3D-WP-12-50	Scope public-lane; arms KILL-DATA-03.
+BD-414	B3D-WP-12-50	Scope variance-tree (KnownAnswer).
+BD-416	B3D-WP-12-50	Scope sim-readiness; arms KILL-AUTH-RATIFY.
+BD-418	B3D-WP-12-50	Scope fs1-shadow-12w (M3), Performance; arms KILL-OPEX-1; alpha 1/20 on the record.
+BD-731	B3D-WP-12-50	Scope clean-host-sim (Discipline).
+BD-410	B3D-WP-12-51	Attack files tests/auth/attacks/<A01…>.json {id, class, fixture, fixture_blake3, expected} and set.json manifest (gate input; mismatch 218); ≥ 20 rows over the 8 classes with the B3D-WP-12-51 expected observations.
+BD-411	B3D-WP-12-52	Persisted-step list enumerated by a t-layer crash hook and hashed into the measurement inputs.
+BD-412	B3D-WP-12-52	8 crash points (before/after claim, handoff, remote accept, local ack); paths RatifiedPlanLine, Mandate, Token, Dual, field documents, FA Sent via a synthetic SlotKey (real bridge at M4); renewal = prepare --effect --reserve plus re-quote under lost ack.
+BD-413	B3D-WP-12-53	Public-lane set, compared bytes, private fixtures and carried-memory representation of B3D-WP-12-53, frozen before run 1.
+BD-419	B3D-WP-12-54	Battery state from `xtask gate closure --milestone M3` (GATE-REVIEW-01 Pending).
+BD-405	B3D-WP-12-54	Supply the mcp_sidecar doctor adapter: healthy, details admitted once the closure admission passes.
+BD-309	B3D-WP-12-54	From M2 mcp_sidecar reads BD-405's adapter (healthy/admitted); B3D-WP-09-70's pre-M2 not_unlocked unchanged.
+BD-415	B3D-WP-12-55	Shock family, shift bands, rejected/deferred/late predicates, re-ratification unit, median over worlds per 30-day month and the scripted ratifier rule of B3D-WP-12-55.
+BD-417	B3D-WP-12-56	Bad-agent rule (≥ 40 of 80 clusters for any switch) and BET-AUTH-3 rule of B3D-WP-12-56.
+BD-418	B3D-WP-12-57	Rate card as a P-8 gate input under docs/delivery/gates/GATE-OPEX-01/; minutes from authd presence logs; unapproved OPEN-THESIS-2 or no rate card → Indeterminate, KILL-OPEX-1 BlockedByData.
+BD-416	B3D-WP-12-58	Each ratifier-role principal scored separately (exact one-sided 95% binomial LB; 29/29 → 0.902); pass only if all pass; rerun on a fresh BD-541 29-defect set at α/[(j−1)j].
+BD-541	B3D-WP-12-59	Violated-rule definitions, clean twins, 5+5 ambiguity construction, seeded generator in fforest-verify::testpit, seeds and salts outside reviewer sessions, corpus tests/review/corpus/ (P-8).
+BD-406	B3D-WP-12-60	PilotDesign {class, causal (FMT-CAUSAL-1 digest), endpoint, horizon, stopping, loss_budget, delta, sd_band, alpha_index} in fforest-effects under FMT-EFFECT-1/pilot, HumanRoot-signed; dry-run fields; 104 for unsupported identification.
+BD-404	B3D-WP-12-60	world mandate request --class <class> --dry-run prints the B3D-WP-12-60 fields.

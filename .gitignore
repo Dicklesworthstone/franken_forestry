@@ -1,0 +1,52 @@
+# FrankenForestry .gitignore
+# The repository is planning-stage: plan, plan parts, br beads, review history and Python check tools.
+# Bead databases, locks and history are ignored by .beads/.gitignore; issues.jsonl is the committed export.
+
+# --- OS and editors ---
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+*.code-workspace
+
+# --- Python (planning/tools, planning/repro) ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- Rust (from M0 onward) ---
+/target/
+**/target/
+**/*.rs.bk
+
+# --- Agent and orchestration state: per machine, never shared ---
+.ntm/
+**/.ntm/
+.ee/
+**/.ee/
+.claude/settings.local.json
+.claude/worktrees/
+.brenner_workspace/tick_history.jsonl
+*.pid
+*.sock
+
+# --- Local scratch (big scratch belongs on $BUILD_SSD, not in the repo) ---
+.scratch/
+*.tmp
+*.bak
+*.orig
+
+# --- Secrets ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json

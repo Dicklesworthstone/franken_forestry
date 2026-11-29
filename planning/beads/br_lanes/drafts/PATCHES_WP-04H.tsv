@@ -1,0 +1,2 @@
+id	field	old	new	reason
+BD-123	done_when	Knownness comes from the knownness table (B3D-WP-04-27): per UnitRef terrain/openings/topology Known tags and openings_known_from (1984-01-01 unless owner records cover earlier); an absent unit is Unknown(NoEvidence) in all three.	Knownness (B3D-WP-04-113): terrain/openings/topology tags and openings_known_from (first complete admitted event year or an earlier owner record); absent units are Unknown(NoEvidence).	B3D B3D-WP-04-113

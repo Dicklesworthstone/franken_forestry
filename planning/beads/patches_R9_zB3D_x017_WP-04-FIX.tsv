@@ -1,0 +1,9 @@
+id	field	old	new	reason
+BD-126	title	§13.4 ADR-LB-04 `StandSite` and `UnitTerrain` derived from coverage and cell terrain	§13.4 ADR-LB-04 `StandSite` and `UnitTerrain` derived from coverage and cell terrain, with the OPEN-LB-6 crosswalk `registries/ecounit_crosswalk.toml`	B3D B3D-WP-04-91
+BD-108	done_when	it lists promoted FMT-LB-1 roots in compiled_landbase_digests (B3D-WP-04-45)	it lists promoted Landbase roots in compiled_landbase_digests (B3D-WP-04-45)	B3D B3D-WP-04-92
+BD-121	depends+		BD-061	B3D B3D-WP-04-92
+BD-135	depends+		BD-130	B3D B3D-WP-04-92
+BD-136	depends+		BD-121	B3D B3D-WP-04-92
+BD-122	done_when	fix_cmd (135/136/138 `fforest landbase amend <id> --ops {ops}`, null below M1; others null with the §13.6 hint)	fix_cmd (null with the §13.6 hint; BD-141 adds the 135/136/138 templates at M1)	B3D B3D-WP-04-93
+BD-141	done_when	BD-141 completes 159's refusals.toml fields (B3D-WP-04-87).	BD-141 completes 159's refusals.toml fields (B3D-WP-04-87), and, as the bead that registers amend, writes the 135, 136 and 138 fix_cmd templates: 135 `fforest landbase amend <current-id> --ops {ops}`, 136 and 138 `fforest landbase amend <id> --ops {ops}` (B3D-WP-04-09).	B3D B3D-WP-04-93
+BD-136	title	§13.4 `fforest-geo` CRS registry and registered transforms (compile stage 4)	§13.4 `fforest-geo` CRS registry FMT-CRS-1 (`registries/crs.toml`) and registered transforms (compile stage 4)	B3D B3D-WP-04-94

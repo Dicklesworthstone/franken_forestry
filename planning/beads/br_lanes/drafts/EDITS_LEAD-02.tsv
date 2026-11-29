@@ -1,0 +1,8 @@
+req_id	part	old	new
+B3D-LEAD-02	P2.md	"    pub horizon: Days, pub procedure: Digest32, pub correction: CorrectionTag }
+"	"    pub horizon: Days, pub procedure: Digest32, pub correction: CorrectionTag }
+pub struct LegacyAuthorSegment(pub Digest32); // a v1 author segment as decoded; no pooled join accepts it (229)
+"
+B3D-LEAD-02	P2.md	pub struct IdRow {	"pub struct BundleManifest { anchors: Vec<Anchor>, cert_roots: Vec<Digest32>, witness_roots: Vec<Digest32>, // FMT-BUNDLE-1
+    registrations: Vec<Digest32> } // manifest.json (P-8); BundleId = derive_key(""FMT-BUNDLE-1"") over its bytes
+pub struct IdRow {"

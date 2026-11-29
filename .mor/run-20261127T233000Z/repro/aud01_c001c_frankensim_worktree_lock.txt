@@ -1,0 +1,35 @@
+## working tree status of Cargo.lock / Cargo.toml / rust-toolchain.toml
+ M Cargo.lock
+## working-tree Cargo.lock asupersync entries
+117: name = "asupersync"
+118: version = "0.6.2"
+119: source = "registry+https://github.com/rust-lang/crates.io-index"
+120: checksum = "e5b2e20bf4312b9fedbc06d6c7244e994119b987946f44f82a447e3bc3c9bb03"
+169: name = "asupersync"
+170: version = "0.7.0"
+171: dependencies = [
+172:  "aes-gcm",
+## working-tree fsqlite entry
+3500:name = "fsqlite"
+3501-version = "0.5.1"
+3502-dependencies = [
+3503- "asupersync 0.6.2",
+## committed f2cc89fb85 fsqlite* entries with source lines
+name = "fsqlite" | version = "0.5.0" | dependencies = [
+name = "fsqlite-ast" | version = "0.5.0" | dependencies = [
+name = "fsqlite-btree" | version = "0.5.0" | dependencies = [
+name = "fsqlite-core" | version = "0.5.0" | dependencies = [
+name = "fsqlite-error" | version = "0.5.0" | dependencies = [
+name = "fsqlite-ext-fts5" | version = "0.5.0" | dependencies = [
+name = "fsqlite-ext-icu" | version = "0.5.0" | dependencies = [
+name = "fsqlite-ext-json" | version = "0.5.0" | dependencies = [
+name = "fsqlite-ext-misc" | version = "0.5.0" | dependencies = [
+name = "fsqlite-ext-rtree" | version = "0.5.0" | dependencies = [
+name = "fsqlite-func" | version = "0.5.0" | dependencies = [
+name = "fsqlite-mvcc" | version = "0.5.0" | dependencies = [
+## committed f2cc89fb85: any 'source = "registry' lines near asupersync
+262
+## git log -3 Cargo.lock
+d2a4438708 2026-11-22 10:13:58 -0500 feat(system): extend the coupled system ledger, load line, and port contracts
+c3419a08e8 2026-11-15 14:29:20 -0500 feat(fs-mbd-material cylinder, fs-cli system solid bodies): a rigid body declared as a solid takes its mass and principal inertia from its shape and the density its material card gives at the declared state; the steel flywheel example is a 0.1 m by 0.02 m AISI 1018 disc of 4.939 kg from the card's printed 0.284 lb/in^3 (bead rc-1109 .11.3)
+c10898c017 2026-11-15 02:00:05 -0500 feat(fs-cli system scene): `contact_interface`, fs-dcontact's normal power-law contact on the kernel's load line, so a scene can strike a modal structure; a mass on a Hertz wall leaves at its arrival speed to 7.8e-16 and a struck mode holds the stick's energy to 1.2e-15 J (bead rc-1109 .11.2)

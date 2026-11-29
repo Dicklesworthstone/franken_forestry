@@ -1,0 +1,13 @@
+id	field	old	new	reason
+BD-347	depends+		BD-141	B3D B3D-WP-10-06
+BD-347	depends+		BD-186	B3D B3D-WP-10-06
+BD-346	depends+		BD-186	B3D B3D-WP-10-06
+BD-292	depends+		BD-149	B3D B3D-WP-10-37
+BD-331	depends+		BD-179	B3D B3D-WP-10-40
+BD-331	done_when	TTPT at ≤50% suppressed on the last two expected bi-monthly issues	TTPT not suspended and ≤50% Redacted in at least one of the last two expected bi-monthly issues	B3D B3D-WP-10-42
+BD-331	done_when	Log BET-5 and freeze the resulting scope.	Log BET-5 in docs/adr/BET-5.md and freeze the scope as the record's wedge scope document.	B3D B3D-WP-10-43
+BD-330	done_when	KILL-DATA-01/02/03	KILL-DATA-01/03 and the non-checkpoint KILL-DATA-02 drill entry	B3D B3D-WP-10-03
+BD-435	done_when	replays the matched initial score unchanged after a revision.	replays the matched initial score unchanged after a revision. It writes the §36.1 unarmed KILL-DATA-02 KillAssessment from its kill_data_02_support measurement.	B3D B3D-WP-10-09
+BD-111	done_when	B3D-WP-04-44).	B3D-WP-04-44). At M1 it writes the §36.1 unarmed KILL-DATA-03 KillAssessment.	B3D B3D-WP-10-07
+BD-078	done_when	Record KILL-LEDGER-1 disposition.	Record KILL-LEDGER-1 disposition; its registered row holds an M0 and an M1 run slot (BD-088 runs M1).	B3D B3D-WP-10-07
+BD-189	depends+		BD-847	B3D B3D-WP-10-47

@@ -22,7 +22,7 @@ design plan, a br bead graph and the evidence and tooling behind them. There is 
 | Phase | Date (2026) | Plan state | Evidence |
 |---|---|---|---|
 | Unreleased | 2026-11-29 → | B3 decisions folded into beads; B4–B6 polish pending | [`B3_DECISIONS.md`](planning/beads/B3_DECISIONS.md) |
-| First public commit | 2026-11-29 | 15,953-line plan; 645 br issues | this file, [`README.md`](README.md) |
+| First public commit | 2026-11-29 | 15,953-line plan; 645 br issues | [`e06c440`](https://github.com/Dicklesworthstone/franken_forestry/commit/e06c44026feb9a7237bc3c55cb7b259ef6a82ebe) |
 | B3 lane elaboration and decisions | 11-29 | 1,414 decision requests ruled on, folded into plan and beads | [`planning/beads/br_lanes/`](planning/beads/br_lanes) |
 | B2 br import | 11-29 | 639 issues, 1,983 blocking edges, exact fidelity | [`BR_CONVERSION_PLAN.md`](planning/beads/BR_CONVERSION_PLAN.md) |
 | B0 freeze | 11-29 | plan_final = plan after R9 (14,575 lines) | [`plan_final.md`](planning/snapshots/plan_final.md) |
@@ -62,6 +62,9 @@ rounds and one cross-model round, and B6 writes the ready-for-implementation han
   - The two plan tools that write backups (`apply_b3_batch.py` and `sync_patches_to_br.py`) now read `BUILD_SSD`
     from the environment and fall back to `.scratch/` when it is unset.
   - The Brenner `RESUME.md` hashes were recomputed for the redacted files.
+
+**Representative commits:**
+- [`e06c440`](https://github.com/Dicklesworthstone/franken_forestry/commit/e06c44026feb9a7237bc3c55cb7b259ef6a82ebe) Initial public import of the FrankenForestry plan and beads
 
 ## Bead conversion (B0–B3), 2026-11-29
 

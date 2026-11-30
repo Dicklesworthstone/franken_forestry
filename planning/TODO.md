@@ -27,6 +27,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
   committed tree ok (53 H.1 rows, 1348 register lines, 103 gate rows, 20 §36 gates pending); bead closed (solo
   re-run, disclosed). Fixed 3 plan defects the check found (P4 §28.5 → action_classes.toml, P2 §8.6 →
   dimensionless_params.toml, H.1 hosts owner → §31.10); App. I fixture header re-pointed to the new plan sha
+- [x] BD-005 registries/layers.toml (FMT-LAYER-1, 57 modules, 37 edges) + xtask check-layers GATE-LAYER-01
+  (FFOREST-REF-524) + `--graph` FMT-LAYERGRAPH-1: lib 360 (+31, incl. the exhaustive 11×11 property), e2e
+  check_layers 9/9, committed tree ok (13 packages, 0 inter-row edges today); bead closed (solo re-run, disclosed;
+  check-names not re-run on the real tree: rch has no .git)
 - [ ] Then follow `br ready` in priority order, and use `bv --robot-plan` to choose among parallel tracks. Mark each
   bead in_progress when started and close it only with evidence (§0.4 close-reason form)
 

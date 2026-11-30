@@ -1,0 +1,382 @@
+# registries/layers.toml (FMT-LAYER-1, BD-005), §30.6 TOML; rows sorted by path, then by (from, to).
+# One [[module]] per crate and boundary module of the §31.5 layer table (M0-M1 and the M2-M4 unlocks alike); the
+# longest module prefix applies. Each [[edge]] is a same-layer order the table states (an order the layers alone
+# leave open): market < contracts < woodflow, belief -> growth, hazard -> growth::state, value < capital, the gym
+# order wire < env < policy < gen < baselines < score (each after value) and the `seal` re-export of `arena::seal`.
+# Any other same-layer import needs its owning bead to add a row here. Checked by `xtask check-layers` (524).
+
+[[module]]
+path = "fforest-acctpack"
+layer = "K4"
+
+[[module]]
+path = "fforest-authd"
+layer = "S1"
+
+[[module]]
+path = "fforest-authz"
+layer = "K0"
+
+[[module]]
+path = "fforest-belief"
+layer = "K1"
+
+[[module]]
+path = "fforest-bench-pnwbc"
+layer = "K4"
+
+[[module]]
+path = "fforest-capital"
+layer = "K4"
+
+[[module]]
+path = "fforest-carbon"
+layer = "K2"
+
+[[module]]
+path = "fforest-cards"
+layer = "K0"
+
+[[module]]
+path = "fforest-claim"
+layer = "K0"
+
+[[module]]
+path = "fforest-cli"
+layer = "U"
+
+[[module]]
+path = "fforest-core"
+layer = "S0"
+
+[[module]]
+path = "fforest-effects"
+layer = "S1"
+
+[[module]]
+path = "fforest-fa-bridge"
+layer = "E"
+
+[[module]]
+path = "fforest-field"
+layer = "K2"
+
+[[module]]
+path = "fforest-geo"
+layer = "V"
+
+[[module]]
+path = "fforest-growth"
+layer = "K1"
+
+[[module]]
+path = "fforest-growth::cards"
+layer = "K0"
+
+[[module]]
+path = "fforest-growth::inventory"
+layer = "K1"
+
+[[module]]
+path = "fforest-gym"
+layer = "K4"
+
+[[module]]
+path = "fforest-gym::arena"
+layer = "E"
+
+[[module]]
+path = "fforest-gym::baselines"
+layer = "K4"
+
+[[module]]
+path = "fforest-gym::env"
+layer = "K4"
+
+[[module]]
+path = "fforest-gym::fforest-sealer"
+layer = "E"
+
+[[module]]
+path = "fforest-gym::gen"
+layer = "K4"
+
+[[module]]
+path = "fforest-gym::policy"
+layer = "K4"
+
+[[module]]
+path = "fforest-gym::score"
+layer = "K4"
+
+[[module]]
+path = "fforest-gym::seal"
+layer = "E"
+
+[[module]]
+path = "fforest-gym::wire"
+layer = "K4"
+
+[[module]]
+path = "fforest-hazard"
+layer = "K1"
+
+[[module]]
+path = "fforest-ingest"
+layer = "V"
+
+[[module]]
+path = "fforest-landbase"
+layer = "K0"
+
+[[module]]
+path = "fforest-ledger"
+layer = "S1"
+
+[[module]]
+path = "fforest-market"
+layer = "K2"
+
+[[module]]
+path = "fforest-market::contracts"
+layer = "K2"
+
+[[module]]
+path = "fforest-market::market"
+layer = "K2"
+
+[[module]]
+path = "fforest-market::regime"
+layer = "K2"
+
+[[module]]
+path = "fforest-market::regime::rows"
+layer = "K3"
+
+[[module]]
+path = "fforest-market::regime::slate"
+layer = "K3"
+
+[[module]]
+path = "fforest-market::value"
+layer = "K4"
+
+[[module]]
+path = "fforest-market::woodflow"
+layer = "K2"
+
+[[module]]
+path = "fforest-mcp"
+layer = "U"
+
+[[module]]
+path = "fforest-mill"
+layer = "K2"
+
+[[module]]
+path = "fforest-obligations"
+layer = "K1"
+
+[[module]]
+path = "fforest-runtime"
+layer = "S1"
+
+[[module]]
+path = "fforest-schedule"
+layer = "K3"
+
+[[module]]
+path = "fforest-score"
+layer = "E"
+
+[[module]]
+path = "fforest-simbridge"
+layer = "E"
+
+[[module]]
+path = "fforest-slice"
+layer = "U"
+
+[[module]]
+path = "fforest-value"
+layer = "K4"
+
+[[module]]
+path = "fforest-verify"
+layer = "K4"
+
+[[module]]
+path = "fforest-verify::forecast"
+layer = "K4"
+
+[[module]]
+path = "fforest-verify::gates"
+layer = "T"
+
+[[module]]
+path = "fforest-verify::monitors"
+layer = "K4"
+
+[[module]]
+path = "fforest-verify::scores"
+layer = "K4"
+
+[[module]]
+path = "fforest-verify::testpit"
+layer = "T"
+
+[[module]]
+path = "fforest-woodflow"
+layer = "K2"
+
+[[module]]
+path = "xtask"
+layer = "T"
+
+[[edge]]
+from = "fforest-belief"
+to = "fforest-growth"
+
+[[edge]]
+from = "fforest-capital"
+to = "fforest-value"
+
+[[edge]]
+from = "fforest-growth::inventory"
+to = "fforest-growth"
+
+[[edge]]
+from = "fforest-gym::baselines"
+to = "fforest-gym::env"
+
+[[edge]]
+from = "fforest-gym::baselines"
+to = "fforest-gym::gen"
+
+[[edge]]
+from = "fforest-gym::baselines"
+to = "fforest-gym::policy"
+
+[[edge]]
+from = "fforest-gym::baselines"
+to = "fforest-gym::wire"
+
+[[edge]]
+from = "fforest-gym::baselines"
+to = "fforest-market::value"
+
+[[edge]]
+from = "fforest-gym::baselines"
+to = "fforest-value"
+
+[[edge]]
+from = "fforest-gym::env"
+to = "fforest-gym::wire"
+
+[[edge]]
+from = "fforest-gym::env"
+to = "fforest-market::value"
+
+[[edge]]
+from = "fforest-gym::env"
+to = "fforest-value"
+
+[[edge]]
+from = "fforest-gym::gen"
+to = "fforest-gym::env"
+
+[[edge]]
+from = "fforest-gym::gen"
+to = "fforest-gym::policy"
+
+[[edge]]
+from = "fforest-gym::gen"
+to = "fforest-gym::wire"
+
+[[edge]]
+from = "fforest-gym::gen"
+to = "fforest-market::value"
+
+[[edge]]
+from = "fforest-gym::gen"
+to = "fforest-value"
+
+[[edge]]
+from = "fforest-gym::policy"
+to = "fforest-gym::env"
+
+[[edge]]
+from = "fforest-gym::policy"
+to = "fforest-gym::wire"
+
+[[edge]]
+from = "fforest-gym::policy"
+to = "fforest-market::value"
+
+[[edge]]
+from = "fforest-gym::policy"
+to = "fforest-value"
+
+[[edge]]
+from = "fforest-gym::score"
+to = "fforest-gym::baselines"
+
+[[edge]]
+from = "fforest-gym::score"
+to = "fforest-gym::env"
+
+[[edge]]
+from = "fforest-gym::score"
+to = "fforest-gym::gen"
+
+[[edge]]
+from = "fforest-gym::score"
+to = "fforest-gym::policy"
+
+[[edge]]
+from = "fforest-gym::score"
+to = "fforest-gym::wire"
+
+[[edge]]
+from = "fforest-gym::score"
+to = "fforest-market::value"
+
+[[edge]]
+from = "fforest-gym::score"
+to = "fforest-value"
+
+[[edge]]
+from = "fforest-gym::seal"
+to = "fforest-gym::arena"
+
+[[edge]]
+from = "fforest-gym::wire"
+to = "fforest-market::value"
+
+[[edge]]
+from = "fforest-gym::wire"
+to = "fforest-value"
+
+[[edge]]
+from = "fforest-hazard"
+to = "fforest-growth::state"
+
+[[edge]]
+from = "fforest-market::contracts"
+to = "fforest-market::market"
+
+[[edge]]
+from = "fforest-market::woodflow"
+to = "fforest-market::contracts"
+
+[[edge]]
+from = "fforest-market::woodflow"
+to = "fforest-market::market"
+
+[[edge]]
+from = "fforest-woodflow"
+to = "fforest-market::contracts"
+
+[[edge]]
+from = "fforest-woodflow"
+to = "fforest-market::market"

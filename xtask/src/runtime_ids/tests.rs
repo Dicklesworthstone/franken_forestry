@@ -346,6 +346,12 @@ fn origin_mismatch_refuses_518() {
         "{}",
         f[0]
     );
+    assert!(
+        f[0].message
+            .ends_with("via fforest-runtime 0.1.0 -> asupersync 0.7.0"),
+        "{}",
+        f[0]
+    );
 }
 
 #[test]

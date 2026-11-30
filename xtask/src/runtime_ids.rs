@@ -413,9 +413,10 @@ pub fn check_workspace(
             refuse(
                 ROW_INCOMPLETE,
                 format!(
-                    "{id} resolves here but {} has no {} row for this closure",
+                    "{id} resolves here but {} has no {} row for this closure {}",
                     stack::LOCK,
-                    ws.row
+                    ws.row,
+                    show_path(paths[id].as_ref())
                 ),
             );
             continue;
@@ -423,7 +424,10 @@ pub fn check_workspace(
         let direct = row.crates.iter().any(|c| pins::crate_matches(c, RUNTIME));
         if direct {
             if let Some(m) = pin_mismatch(id, &row.pin) {
-                refuse(ROW_INCOMPLETE, format!("{m} ({} pin)", row.id));
+                refuse(
+                    ROW_INCOMPLETE,
+                    format!("{m} ({} pin) {}", row.id, show_path(paths[id].as_ref())),
+                );
             }
             let have: BTreeSet<&str> = meta
                 .nodes
@@ -437,10 +441,11 @@ pub fn check_workspace(
                 refuse(
                     ROW_INCOMPLETE,
                     format!(
-                        "{id}: resolved features [{}] are not {}'s [{}] (defaults off, named features only)",
+                        "{id}: resolved features [{}] are not {}'s [{}] (defaults off, named features only) {}",
                         have.iter().copied().collect::<Vec<_>>().join(", "),
                         row.id,
-                        want.iter().copied().collect::<Vec<_>>().join(", ")
+                        want.iter().copied().collect::<Vec<_>>().join(", "),
+                        show_path(paths[id].as_ref())
                     ),
                 );
             }
@@ -464,7 +469,11 @@ pub fn check_workspace(
                     if let Some(m) = pin_mismatch(c, &row.pin) {
                         refuse(
                             ROW_INCOMPLETE,
-                            format!("{m} ({} pin; it carries {id})", row.id),
+                            format!(
+                                "{m} ({} pin; it carries {id}) {}",
+                                row.id,
+                                show_path(paths[id].as_ref())
+                            ),
                         );
                     }
                 }

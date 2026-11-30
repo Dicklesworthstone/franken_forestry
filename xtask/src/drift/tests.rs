@@ -1308,4 +1308,117 @@ mod probe_tests {
             assert_eq!(o.digest, base.digest, "after tag {tag}");
         }
     }
+
+    // -------------------------------------------------------------------------------------------- BD-027
+
+    fn measured(doc: &Value) -> gates::MeasureDoc {
+        gates::parse_measure_doc(&p8::encode(doc).unwrap()).unwrap()
+    }
+
+    fn result<'a>(m: &'a gates::MeasureDoc, name: &str) -> &'a (String, String, bool) {
+        m.results.iter().find(|r| r.0 == name).unwrap()
+    }
+
+    /// A quarter-1 record with one NewTag move, and its store path.
+    fn one_move_record() -> (Forest, Recorded, super::super::DriftRecord) {
+        let (s, a) = sim();
+        s.put("README", "b\n");
+        let b = s.commit("b");
+        s.tag("v1.1.0", &b);
+        let f = sim_forest(&s, &a);
+        let r = record(&f.opts(), &f.observe(), false).unwrap();
+        let rec = decode_record(&r.bytes).unwrap();
+        (f, r, rec)
+    }
+
+    #[test]
+    fn gate_measure_binds_quarter_and_probe() {
+        let (f, r, rec) = one_move_record();
+        let m = measured(&gate_measure(&rec, &r.path, &rec.probe, &Admitted::new()));
+        assert_eq!(result(&m, "quarter"), &("quarter".into(), "1".into(), true));
+        assert_eq!(result(&m, "at"), &("at".into(), AT.into(), true));
+        assert_eq!(
+            result(&m, "probe"),
+            &("probe".into(), hex(&rec.probe), true)
+        );
+        assert_eq!(result(&m, "moves"), &("moves".into(), "1".into(), true));
+        assert_eq!(
+            result(&m, "undecided_moves"),
+            &("undecided_moves".into(), "0".into(), true)
+        );
+        assert_eq!(m.inputs.len(), 5);
+        assert!(
+            m.inputs.contains(&r.path) && m.inputs.windows(2).all(|w| w[0] < w[1]),
+            "{:?}",
+            m.inputs
+        );
+        assert_eq!(
+            m.thresholds,
+            vec![
+                ("undecided_moves".into(), "0".into()),
+                ("repin_without_three_gates".into(), "0".into())
+            ]
+        );
+        assert!(m.controls.is_empty() && m.n == 1 && m.n_eff.is_none() && !m.synthetic);
+        // A probe that does not re-derive leaves `probe` unmet; a second probe at the same revisions re-derives it.
+        assert!(
+            !result(
+                &measured(&gate_measure(&rec, &r.path, &[0; 32], &Admitted::new())),
+                "probe"
+            )
+            .2
+        );
+        assert_eq!(f.observe().digest, rec.probe);
+    }
+
+    #[test]
+    fn gate_measure_undecided_move_unmet() {
+        let (_, r, mut rec) = one_move_record();
+        rec.moves[0].decision = DriftDecision::NoOp { reason: " ".into() };
+        let m = measured(&gate_measure(&rec, &r.path, &rec.probe, &Admitted::new()));
+        assert_eq!(
+            result(&m, "undecided_moves"),
+            &("undecided_moves".into(), "1".into(), false)
+        );
+    }
+
+    #[test]
+    fn gate_measure_repin_without_gates_unmet() {
+        let (_, r, mut rec) = one_move_record();
+        let ids: Vec<String> = ["a", "b", "c"].iter().map(|c| c.repeat(64)).collect();
+        rec.moves[0].decision = DriftDecision::RePin {
+            rows: vec!["FF-SIM-00".into()],
+            gates: ids.clone(),
+            reason: "re-pin".into(),
+        };
+        let unbacked = |admitted: &Admitted, rec: &super::super::DriftRecord| {
+            result(
+                &measured(&gate_measure(rec, &r.path, &rec.probe, admitted)),
+                "repin_without_three_gates",
+            )
+            .clone()
+        };
+        assert_eq!(
+            unbacked(&Admitted::new(), &rec),
+            ("repin_without_three_gates".into(), "1".into(), false)
+        );
+        let mut all = Admitted::new();
+        for (g, id) in REPIN_GATES.iter().zip(&ids) {
+            all.insert(g, vec![(id.clone(), "FF-SIM-00@x".into())]);
+        }
+        assert_eq!(
+            unbacked(&all, &rec),
+            ("repin_without_three_gates".into(), "0".into(), true)
+        );
+        // Ids under the wrong gates, or only two cited, are not three verified records.
+        let mut swapped = Admitted::new();
+        for (g, id) in REPIN_GATES.iter().zip(ids.iter().rev()) {
+            swapped.insert(g, vec![(id.clone(), "s".into())]);
+        }
+        assert!(!unbacked(&swapped, &rec).2);
+        if let DriftDecision::RePin { gates, .. } = &mut rec.moves[0].decision {
+            gates.pop();
+        }
+        assert!(!unbacked(&all, &rec).2);
+    }
 }

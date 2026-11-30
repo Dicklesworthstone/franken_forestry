@@ -1197,6 +1197,100 @@ pub fn record(opts: &Options, obs: &Observed, dry_run: bool) -> Result<Recorded,
     })
 }
 
+// ------------------------------------------------------------------------------------------------ GATE-SUB-02
+
+/// GATE-SUB-02's measurement document (BD-027; B3D-WP-00-12, -00F-7). `inputs` are the lock, toolchain, lift and host
+/// registries and the drift record (the recorder stores each as a BLAKE3 blob, so the DriftRecord is evidence);
+/// `results` bind the quarter, `at`, the probe (met iff `rederived`, a second probe without `--record`, equals it),
+/// the move count, undecided moves (a decision whose reason is empty) and RePins whose `gates` are not exactly a
+/// verified GATE-SUB-01, GATE-LIFT-01 and GATE-CARD-01a record in `admitted`; `controls` are empty.
+pub fn gate_measure(
+    record: &DriftRecord,
+    record_rel: &str,
+    rederived: &[u8; 32],
+    admitted: &Admitted,
+) -> Value {
+    let undecided = record
+        .moves
+        .iter()
+        .filter(|m| match &m.decision {
+            DriftDecision::NoOp { reason } | DriftDecision::RePin { reason, .. } => {
+                reason.trim().is_empty()
+            }
+        })
+        .count();
+    let unbacked = record
+        .moves
+        .iter()
+        .filter(|m| match &m.decision {
+            DriftDecision::RePin { gates, .. } => {
+                gates.len() != REPIN_GATES.len()
+                    || REPIN_GATES.iter().zip(gates).any(|(g, id)| {
+                        !admitted
+                            .get(g)
+                            .is_some_and(|v| v.iter().any(|(x, _)| x == id))
+                    })
+            }
+            DriftDecision::NoOp { .. } => false,
+        })
+        .count();
+    let mut inputs = vec![
+        record_rel.to_owned(),
+        stack::LOCK.to_owned(),
+        gates::HOSTS_TOML.to_owned(),
+        lifts::REGISTRY.to_owned(),
+        TOOLCHAIN.to_owned(),
+    ];
+    inputs.sort();
+    let result = |name: &str, value: String, met: bool| {
+        Value::Array(vec![Value::str(name), Value::str(value), Value::Bool(met)])
+    };
+    let threshold = |name: &str| Value::Array(vec![Value::str(name), Value::str("0")]);
+    Value::object([
+        ("controls", Value::Array(Vec::new())),
+        (
+            "inputs",
+            Value::Array(inputs.into_iter().map(Value::str).collect()),
+        ),
+        ("n", Value::Int(1)),
+        ("n_eff", Value::Null),
+        (
+            "results",
+            Value::Array(vec![
+                result("quarter", record.quarter.to_string(), true),
+                result("at", record.at.clone(), true),
+                result("probe", hex(&record.probe), *rederived == record.probe),
+                result("moves", record.moves.len().to_string(), true),
+                result("undecided_moves", undecided.to_string(), undecided == 0),
+                result(
+                    "repin_without_three_gates",
+                    unbacked.to_string(),
+                    unbacked == 0,
+                ),
+            ]),
+        ),
+        ("synthetic", Value::Bool(false)),
+        (
+            "thresholds",
+            Value::Array(vec![
+                threshold("undecided_moves"),
+                threshold("repin_without_three_gates"),
+            ]),
+        ),
+    ])
+}
+
+/// Under `xtask gate record` (`$FFOREST_GATE_MEASURE` set), write GATE-SUB-02's measurement document for the record
+/// just written or returned, re-deriving the probe with a second probe at the same revisions.
+fn write_measure(opts: &Options, r: &Recorded, path: &Path) -> Result<(), Fail> {
+    let rec = decode_record(&r.bytes).map_err(|e| refused(218, format!("{}: {e}", r.path)))?;
+    let again = observe(opts)?;
+    let doc = gate_measure(&rec, &r.path, &again.digest, &admitted_records(&opts.root)?);
+    let bytes = p8::encode(&doc).map_err(|e| refused(218, e.to_string()))?;
+    fs::write(path, bytes)
+        .map_err(|e| Fail::Io(format!("{}={}: {e}", gates::MEASURE_ENV, path.display())))
+}
+
 // ------------------------------------------------------------------------------------------------ command
 
 /// The read verb's output: the moves (each marked new or already in the baseline record, with the row it touches)
@@ -1327,24 +1421,32 @@ pub fn command(args: &[String]) -> u8 {
             return Ok(read_report(&obs));
         }
         let r = record(&a.opts, &obs, a.dry_run)?;
+        let measure = std::env::var_os(gates::MEASURE_ENV).filter(|_| !a.dry_run);
+        if let Some(path) = &measure {
+            write_measure(&a.opts, &r, Path::new(path))?;
+        }
         let repins = decode_record(&r.bytes).map_or(0, |rec| {
             rec.moves
                 .iter()
                 .filter(|m| matches!(m.decision, DriftDecision::RePin { .. }))
                 .count()
         });
+        // Under `xtask gate record` stderr is part of the execution digest, so the line names the record but not
+        // whether this run wrote it: an exact re-run must reproduce the first run's outputs to be a duplicate.
         eprintln!(
             "substrate-probe --record: {} {} ({} moves, {repins} RePin, probe {}){}",
-            match r.stored {
-                Stored::Written => "wrote",
-                Stored::Existing => "returned the prior record",
-                Stored::DryRun => "dry run, nothing written for",
+            match (r.stored, measure.is_some()) {
+                (_, true) => "record",
+                (Stored::Written, false) => "wrote",
+                (Stored::Existing, false) => "returned the prior record",
+                (Stored::DryRun, false) => "dry run, nothing written for",
             },
             r.path,
             obs.probe.moves.len(),
             hex(&obs.digest),
             r.amend
                 .as_ref()
+                .filter(|_| measure.is_none())
                 .map_or_else(String::new, |a| format!("; drafted {a}"))
         );
         Ok(format!("{}\n", String::from_utf8_lossy(&r.bytes)))

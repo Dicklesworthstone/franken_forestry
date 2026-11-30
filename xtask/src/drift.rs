@@ -461,6 +461,7 @@ fn show(k: &MoveKey) -> String {
 }
 
 pub mod probe;
+pub use probe::gate_measure;
 
 #[cfg(test)]
 mod tests;

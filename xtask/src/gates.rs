@@ -1526,7 +1526,13 @@ fn differs(path: &str) -> GateError {
     ))
 }
 
-/// Require a clean checkout (`git status --porcelain` empty but for new exports under docs/delivery/gates/) whose
+/// The append-only stores a check may add to while recording: gate exports and FMT-DRIFT-1 drift records
+/// (BD-027: GATE-SUB-02's re-run at the same commit must find its own earlier drift record and stay a duplicate).
+/// A new file there is untracked output, not an edit; anything else untracked, and any change to a tracked file
+/// (there or elsewhere), is a dirty checkout.
+const NEW_OUTPUT_DIRS: [&str; 2] = [EXPORT_DIR, "docs/delivery/drift"];
+
+/// Require a clean checkout (`git status --porcelain` empty but for new files under [`NEW_OUTPUT_DIRS`]) whose
 /// files equal HEAD's tree byte for byte (so `assume-unchanged` or `skip-worktree` cannot hide an edit).
 pub fn clean_checkout(repo: &Path) -> Result<Checkout, GateError> {
     let status = git(
@@ -1535,11 +1541,12 @@ pub fn clean_checkout(repo: &Path) -> Result<Checkout, GateError> {
     )?;
     for entry in status.split(|b| *b == 0).filter(|e| !e.is_empty()) {
         let text = String::from_utf8_lossy(entry);
-        let new_export = text
-            .strip_prefix("?? ")
-            .and_then(|p| p.strip_prefix(EXPORT_DIR))
-            .is_some_and(|rest| rest.starts_with('/'));
-        if !new_export {
+        let new_output = text.strip_prefix("?? ").is_some_and(|p| {
+            NEW_OUTPUT_DIRS
+                .iter()
+                .any(|d| p.strip_prefix(d).is_some_and(|rest| rest.starts_with('/')))
+        });
+        if !new_output {
             return Err(rejected(format!(
                 "dirty checkout: `{text}`; commit or remove it before recording (FMT-GATEREC-1)"
             )));

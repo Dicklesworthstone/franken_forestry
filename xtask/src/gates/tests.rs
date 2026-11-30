@@ -590,6 +590,24 @@ fn dirty_tree_refuses_240() {
 }
 
 #[test]
+fn new_drift_record_is_not_dirty_but_edits_are() {
+    let fx = Fx::new(
+        "drift-store",
+        &[row("GATE-FIXTURE-01", ClaimType::Discipline, repo_run())],
+    );
+    fx.write("docs/delivery/drift/1/new.json", b"{}");
+    written(&ok_record(&fx, "GATE-FIXTURE-01"));
+    // Untracked elsewhere under docs/delivery, or a tracked drift record edited, is still dirty.
+    fx.write("docs/delivery/drift-notes.txt", b"stray\n");
+    let e = refusal(record(&fx.req("GATE-FIXTURE-01", check(OK_DOC, ""))));
+    assert!(e.message.contains("dirty checkout"), "{e}");
+    fx.commit("drift store");
+    fx.write("docs/delivery/drift/1/new.json", b"{\"edited\":1}");
+    let e = refusal(record(&fx.req("GATE-FIXTURE-01", check(OK_DOC, ""))));
+    assert!(e.message.contains("dirty checkout"), "{e}");
+}
+
+#[test]
 fn tree_mismatch_refuses_240() {
     let fx = Fx::new(
         "tree",

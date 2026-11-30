@@ -58,6 +58,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
   WorkerEdgeChanged, PinUnreachable), FMT-DRIFT-1 store `docs/delivery/drift/<k>/<probe>.json` (append-only, exact
   re-run returns the prior record), per-move NoOp/RePin with verified GATE-SUB-01/LIFT-01/CARD-01a records, STACK-AMEND
   draft on RePin: lib 572 (+32 probe tests), e2e substrate_probe 11/11. Bead closed (solo re-run, disclosed)
+  Post-close fix 0172de7: only an earlier quarter's record feeds RetargetedTag history (same-quarter re-runs re-derive)
+- [~] BD-027 GATE-SUB-02 code done: `drift::gate_measure` (quarter, at, probe re-derived, moves, undecided_moves,
+  repin_without_three_gates), `substrate-probe --record` writes it under `xtask gate record`, recorder clean-checkout
+  admits new docs/delivery/drift/ files: lib 577 (+3 measure, +1 gates), e2e gate_sub_02 10/10. OPEN: the real
+  quarter-1 record needs the owner's hosts.toml row; e2e step 10 (close_reason_accepted) needs BD-009
 - [ ] Owner: add a `registries/hosts.toml` row: `xtask substrate-probe --host <id>` (and BD-027's first quarterly
   drift record) refuses every host until one exists; the real lock has no git rows yet, so the probe observes 0 moves
 - [ ] Owner: FF-SIM-00/FF-FA-00 need real commit+tree ids with a pushed ref or a bundle under docs/delivery/bundles/

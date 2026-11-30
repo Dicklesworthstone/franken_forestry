@@ -17,6 +17,7 @@ BD-032/033 now supply checked ratios and intervals, typed quantities, an admitte
 explicit moisture conversions and exact decimal rounding. DayCount supplies five exact conventions.
 BD-058 now supplies the strict P-8 byte codec, scalar/container adapters, 225 primitive identifier
 adapters and the specified time and quantity wire DTOs.
+BD-034 now supplies measurement identity and explicit directional method-edition mappings.
 Ledger I/O, system clocks, time zones, growth models, runtime admission and financial policy stay outside this crate.
 
 ## Public types and formats
@@ -48,6 +49,15 @@ a different definition does not make values compatible.
 
 Money currently owns only the nine RoundingRule variants, explicit Rounding/RoundingRecord data and
 the shared DayCount re-export. No valuation, currency model or owner policy is claimed.
+
+MeasurandId binds quantity kind, exact method-edition key and the complete ordered BasisSet.
+Its P-8 bytes are frozen by shared golden fixtures. MappingIndex admits only an edition-only
+change, rejects duplicate directed pairs without overwriting them, and returns the pinned CardRef.
+check_edition_mix refuses an unmapped edition change with 113; different kinds or bases remain
+the consuming guards' responsibility. No automatic inverse, transitive mapping, latest-edition
+preference or numeric conversion is implied. Public tuple bypasses are checked at registration
+and canonical-storage boundaries. Edition and duplicate-card context is retained in the refusal
+locator; non-locator UTF-8 bytes use lossless percent escaping.
 
 ## Invariants and guards
 
@@ -116,6 +126,12 @@ and prevent raw generic arithmetic from bypassing registry admission. Typed-code
 cover every current digest and String identifier wrapper, nested invalid tuple values, all quantity
 kinds, exact mantissa extremes, scale preservation, basis ordering and required rounding fields. Run the time tests with
 cargo test -p fforest-core time. Gate records and the WP-01 freeze remain separate unfinished work.
+
+Measurement-identity tests cover 100,000 deterministic method/kind/basis pairs, directional and
+non-transitive mapping, duplicate preservation and malformed canonical inputs. The direct-library
+probe is exercised by `bash e2e/wp01_measurand.sh`: canonical bytes, unequal editions, registered
+mapping, unmapped refusal and invalid registration. This supplies library behavior and evidence,
+not a completed BD-034 gate or the later registered `fforest units` command surface.
 
 ## Split or retirement
 

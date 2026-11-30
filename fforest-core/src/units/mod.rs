@@ -3,7 +3,9 @@
 //! require a future conversion card; no physical volume is assigned to log scale.
 mod bound;
 mod exact;
+mod measurand;
 pub use bound::ExactValue;
+pub use measurand::{EditionMix, MappingIndex, MappingKey, MeasurandId, check_edition_mix};
 mod qty;
 mod ratio;
 mod wide;

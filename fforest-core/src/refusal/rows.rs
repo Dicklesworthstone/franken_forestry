@@ -275,7 +275,7 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             fix_cmd: None,
             docs: DocAnchor("robot-docs#FFOREST-REF-113".into()),
             what: "MeasurandFamilyMix".into(),
-            fix_hint: "Keep World, Contract, Counterfactual, PopulationEffect and ModelContrast measurand families separate.".into(),
+            fix_hint: "Keep World, Contract, Counterfactual, PopulationEffect and ModelContrast measurand families separate. Bridge method editions only with a registered MeasurandMapping card; inspect fforest units cards --from <m> --to <m>.".into(),
             alternatives: Vec::new(),
             alt_exits: vec![],
             retired_by: vec![],

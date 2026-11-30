@@ -48,6 +48,7 @@ pub mod drift;
 pub mod features;
 pub mod formats;
 pub mod gates;
+pub mod r#gen;
 pub mod inflate;
 pub mod layers;
 pub mod licences;

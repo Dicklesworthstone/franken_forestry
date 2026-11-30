@@ -1,0 +1,636 @@
+//! Read-only CLI behavior over canonical offline stores.
+//!
+//! Fixtures use the public CAS/ledger codecs directly. They deliberately have
+//! no writer lock, storage-admission receipt, or recovery side effects.
+
+use fforest_cli::{Output, verbs::generated::run};
+use fforest_core::{
+    canonical::{self, Canonical, Value},
+    cas::{self, CasObject},
+    ids::{CELL_CLAIM, CELL_EVID, Digest32, LedgerCell, TenantId, WorldKind},
+    time::{ForestTime, TimeBounds, TimeEvidence, TimeSource},
+};
+use fforest_ledger::ledger::{
+    CommittedHead, LedgerRecord, RecordKind, decode_segment_header_prefix, encode_frame,
+    encode_head, encode_segment_header,
+};
+use std::{
+    collections::BTreeMap,
+    fs, io,
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
+};
+
+static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
+const SHADOW: &str = "shadow:syn-cli-test";
+const REAL: &str = "real:syn-cli-test";
+
+struct TestDir(PathBuf);
+
+impl TestDir {
+    fn new() -> Self {
+        loop {
+            let path = std::env::temp_dir().join(format!(
+                "fforest-cli-read-{}-{}",
+                std::process::id(),
+                NEXT_DIR.fetch_add(1, Ordering::Relaxed)
+            ));
+            match fs::create_dir(&path) {
+                Ok(()) => return Self(path),
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+                Err(error) => panic!("create CLI fixture: {error}"),
+            }
+        }
+    }
+
+    fn argument(&self) -> String {
+        self.0.to_str().expect("UTF-8 fixture path").to_owned()
+    }
+}
+
+impl Drop for TestDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn arguments(words: &[&str]) -> Vec<String> {
+    words.iter().map(|word| (*word).to_owned()).collect()
+}
+
+fn invoke(words: &[&str], world: Option<&str>) -> Output {
+    run(&arguments(words), world)
+}
+
+fn machine_output(output: &Output) -> Value {
+    let bytes = output
+        .stdout
+        .strip_suffix(b"\n")
+        .expect("machine output ends with a newline");
+    let value = canonical::decode(bytes).expect("machine output is valid P8 JSON");
+    assert_eq!(canonical::encode(&value).unwrap(), bytes);
+    assert!(value.as_object().is_some(), "{value:?}");
+    value
+}
+
+fn assert_refusal(output: &Output, code: u16, exit: u8) {
+    assert_eq!(output.exit, exit, "{}", output.stderr);
+    let value = machine_output(output);
+    let expected = format!("FFOREST-REF-{code:03}");
+    assert_eq!(
+        value.get("code").and_then(Value::as_str),
+        Some(expected.as_str())
+    );
+}
+
+fn snapshot(path: &Path) -> BTreeMap<PathBuf, Option<Vec<u8>>> {
+    let mut state = BTreeMap::new();
+    for entry in fs::read_dir(path).unwrap() {
+        let entry = entry.unwrap();
+        let path = entry.path();
+        if entry.file_type().unwrap().is_dir() {
+            state.insert(path.clone(), None);
+            state.extend(snapshot(&path));
+        } else {
+            state.insert(path.clone(), Some(fs::read(path).unwrap()));
+        }
+    }
+    state
+}
+
+fn object_path(base: &Path, digest: Digest32) -> PathBuf {
+    let hex = digest.to_string();
+    base.join("cas").join(&hex[..2]).join(hex)
+}
+
+fn write_object(base: &Path, digest: Digest32, bytes: &[u8]) {
+    let path = object_path(base, digest);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, bytes).unwrap();
+}
+
+fn cas_fixture(base: &Path, payload: &[u8]) -> CasObject {
+    let mut builder = cas::Builder::new();
+    for chunk in payload.chunks(cas::CHUNK_SIZE) {
+        let digest = builder.push_leaf(chunk).unwrap();
+        write_object(base, digest, chunk);
+    }
+    let plan = builder.finish().unwrap();
+    for node in plan.nodes {
+        write_object(base, node.digest, &node.bytes);
+    }
+    plan.object
+}
+
+fn shadow(tenant: &str) -> WorldKind {
+    WorldKind::Shadow {
+        tenant: TenantId::new(tenant).unwrap(),
+    }
+}
+
+fn committed_fixture(
+    base: &Path,
+    cell: LedgerCell,
+    world: &WorldKind,
+    body: Digest32,
+) -> CommittedHead {
+    let genesis = CommittedHead::genesis(cell);
+    let record = LedgerRecord {
+        cell,
+        epoch: genesis.epoch(),
+        seq: 1,
+        prev: genesis.digest(),
+        body,
+        cites: vec![],
+        kind: RecordKind::SnapshotImport,
+        author: None,
+        recorded: TimeBounds::new(
+            ForestTime::EPOCH,
+            ForestTime::from_micros(1),
+            TimeEvidence {
+                source: TimeSource::HostClock,
+                receipt: None,
+            },
+        )
+        .unwrap(),
+    };
+    let head =
+        CommittedHead::new(cell, record.epoch, record.seq, record.digest().unwrap()).unwrap();
+    let directory = base.join("ledger").join(cell.get().to_string());
+    let segments = directory.join("segments");
+    fs::create_dir_all(&segments).unwrap();
+    let mut bytes = encode_segment_header(world).unwrap();
+    bytes.extend(encode_frame(&record).unwrap());
+    // A read must respect the committed head and preserve an uncommitted tail.
+    bytes.extend_from_slice(b"uncommitted incomplete frame");
+    fs::write(segments.join("00000000000000000001.seg"), bytes).unwrap();
+    fs::write(directory.join("head"), encode_head(&head)).unwrap();
+    head
+}
+
+#[test]
+fn generated_help_exposes_built_commands_and_omits_unavailable_names() {
+    let output = invoke(&["--help"], Some("an invalid unused environment world"));
+    assert_eq!(output.exit, 0, "{}", output.stderr);
+    let help = std::str::from_utf8(&output.stdout).unwrap();
+    for name in [
+        "ledger head",
+        "ledger verify",
+        "ledger cas get",
+        "ledger cas verify",
+    ] {
+        assert!(help.contains(name), "missing {name} in {help}");
+    }
+    assert!(!help.contains("substrate status"), "{help}");
+    let leaf_help = invoke(&["ledger", "cas", "get", "--help"], None);
+    assert_eq!(leaf_help.exit, 0, "{}", leaf_help.stderr);
+    assert!(
+        std::str::from_utf8(&leaf_help.stdout)
+            .unwrap()
+            .contains("--store")
+    );
+    assert_refusal(&invoke(&["substrate", "status"], None), 110, 2);
+}
+
+#[test]
+fn malformed_arguments_refuse_before_any_store_access() {
+    let directory = TestDir::new();
+    let missing = directory.0.join("must-not-be-created");
+    let store = missing.to_str().unwrap();
+    let cases: Vec<Vec<&str>> = vec![
+        vec!["ledger", "head", "--store"],
+        vec![
+            "ledger", "head", "--store", store, "--store", store, "--world", SHADOW,
+        ],
+        vec![
+            "ledger",
+            "head",
+            "--store",
+            store,
+            "--world",
+            SHADOW,
+            "--unknown",
+        ],
+        vec![
+            "ledger",
+            "head",
+            "--store",
+            store,
+            "--world",
+            SHADOW,
+            "unexpected",
+        ],
+        vec!["ledger", "head", "--store", store, "--world"],
+        vec![
+            "ledger",
+            "head",
+            "--store",
+            store,
+            "--world",
+            SHADOW,
+            "--color=green",
+        ],
+        vec![
+            "ledger", "head", "--store", store, "--world", SHADOW, "--json", "--ndjson",
+        ],
+        vec!["ledger", "cas", "get"],
+    ];
+    for words in cases {
+        let output = invoke(&words, None);
+        assert_refusal(&output, 110, 2);
+    }
+    assert!(snapshot(&directory.0).is_empty());
+    assert!(!missing.exists());
+}
+
+#[test]
+fn world_binding_uses_valid_selection_and_requires_explicit_real() {
+    let directory = TestDir::new();
+    let store = directory.argument();
+    let base = ["ledger", "head", "--store", &store];
+    assert_refusal(&invoke(&base, None), 110, 2);
+    assert_refusal(&invoke(&base, Some("unknown:tenant")), 110, 2);
+    assert_refusal(&invoke(&base, Some("shadow:")), 110, 2);
+    assert_refusal(&invoke(&base, Some(REAL)), 308, 7);
+    assert_refusal(
+        &invoke(
+            &[
+                "ledger", "head", "--store", &store, "--world", SHADOW, "--cell", "9",
+            ],
+            None,
+        ),
+        110,
+        2,
+    );
+
+    let from_environment = invoke(&base, Some(SHADOW));
+    assert_eq!(from_environment.exit, 0, "{}", from_environment.stderr);
+    machine_output(&from_environment);
+    let explicit_shadow = invoke(
+        &["ledger", "head", "--store", &store, "--world", SHADOW],
+        Some(REAL),
+    );
+    assert_eq!(explicit_shadow.exit, 0, "{}", explicit_shadow.stderr);
+    assert_eq!(explicit_shadow.stdout, from_environment.stdout);
+    let explicit_real = invoke(
+        &["ledger", "head", "--store", &store, "--world", REAL],
+        Some("malformed environment value"),
+    );
+    assert_eq!(explicit_real.exit, 0, "{}", explicit_real.stderr);
+    machine_output(&explicit_real);
+    assert!(snapshot(&directory.0).is_empty());
+}
+
+#[test]
+fn empty_store_inspection_does_not_provision_a_ledger_or_cas() {
+    let directory = TestDir::new();
+    let store = directory.argument();
+    for verb in ["head", "verify"] {
+        let output = invoke(
+            &[
+                "ledger", verb, "--store", &store, "--world", SHADOW, "--cell", "1",
+            ],
+            None,
+        );
+        assert_eq!(output.exit, 0, "{}", output.stderr);
+        machine_output(&output);
+        assert!(snapshot(&directory.0).is_empty());
+    }
+    for world in [
+        format!("sim:W-{}", "12".repeat(32)),
+        format!("replay:{}", "34".repeat(32)),
+    ] {
+        assert_refusal(
+            &invoke(
+                &["ledger", "head", "--store", &store, "--world", &world],
+                None,
+            ),
+            217,
+            6,
+        );
+    }
+    assert!(snapshot(&directory.0).is_empty());
+}
+
+#[test]
+fn offline_committed_fixture_is_readable_without_recovery_or_tail_changes() {
+    let directory = TestDir::new();
+    let object = cas_fixture(&directory.0, b"retained CLI evidence");
+    let head = committed_fixture(
+        &directory.0,
+        CELL_EVID,
+        &shadow("syn-cli-test"),
+        object.root,
+    );
+    let before = snapshot(&directory.0);
+    let store = directory.argument();
+    for verb in ["head", "verify"] {
+        let output = invoke(
+            &[
+                "ledger",
+                verb,
+                "--store",
+                &store,
+                "--world",
+                SHADOW,
+                "--cell",
+                "CELL-EVID",
+            ],
+            None,
+        );
+        assert_eq!(output.exit, 0, "{}", output.stderr);
+        let value = machine_output(&output);
+        let rows = value
+            .get(if verb == "head" { "heads" } else { "cells" })
+            .and_then(Value::as_array)
+            .unwrap();
+        assert_eq!(rows.len(), 1);
+        let stored_head = rows[0].get("head").unwrap();
+        assert_eq!(stored_head.get("seq").and_then(Value::as_int), Some(1));
+        let expected = head.digest().to_string();
+        assert_eq!(
+            stored_head.get("digest").and_then(Value::as_str),
+            Some(expected.as_str())
+        );
+        if verb == "verify" {
+            assert_eq!(
+                value.get("verdict").and_then(Value::as_str),
+                Some("verified")
+            );
+            for (field, expected) in [
+                ("record_count", 1),
+                ("dependency_record_count", 0),
+                ("cas_root_count", 1),
+                ("cas_object_count", 2),
+                ("payload_bytes", object.len as i128),
+            ] {
+                assert_eq!(rows[0].get(field).and_then(Value::as_int), Some(expected));
+            }
+        }
+        assert_eq!(snapshot(&directory.0), before);
+    }
+    assert!(!directory.0.join("ledger/1/writer.lock").exists());
+}
+
+#[test]
+fn ledger_verification_checks_retained_evidence_and_never_repairs_it() {
+    let directory = TestDir::new();
+    let object = cas_fixture(&directory.0, b"evidence that will be lost");
+    committed_fixture(
+        &directory.0,
+        CELL_EVID,
+        &shadow("syn-cli-test"),
+        object.root,
+    );
+    let lost = object_path(&directory.0, object.chunks[0]);
+    fs::remove_file(&lost).unwrap();
+    let before = snapshot(&directory.0);
+    let store = directory.argument();
+
+    let head = invoke(
+        &[
+            "ledger", "head", "--store", &store, "--world", SHADOW, "--cell", "1",
+        ],
+        None,
+    );
+    assert_eq!(head.exit, 0, "{}", head.stderr);
+    assert_refusal(
+        &invoke(
+            &[
+                "ledger", "verify", "--store", &store, "--world", SHADOW, "--cell", "1",
+            ],
+            None,
+        ),
+        218,
+        8,
+    );
+    assert!(!lost.exists());
+    assert_eq!(snapshot(&directory.0), before);
+}
+
+#[test]
+fn selectors_preserve_complete_world_metadata_from_committed_headers() {
+    let golden = include_str!("../../fforest-ledger/tests/golden/ledger-v1.txt");
+    for name in ["world_sim", "world_replay", "world_shadow", "world_real"] {
+        let (_, hex) = golden
+            .lines()
+            .filter_map(|line| line.split_once(' '))
+            .find(|(key, _)| *key == name)
+            .unwrap();
+        let bytes: Vec<u8> = hex
+            .as_bytes()
+            .chunks_exact(2)
+            .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
+            .collect();
+        let (header, used) = decode_segment_header_prefix(&bytes).unwrap();
+        assert_eq!(used, bytes.len());
+        let selected = match &header.world {
+            WorldKind::Sim { world, .. } => format!("sim:W-{}", world.0),
+            WorldKind::Replay { as_of } => format!("replay:{}", as_of.anchor().digest()),
+            WorldKind::Shadow { tenant } => format!("shadow:{}", tenant.as_str()),
+            WorldKind::Real { tenant } => format!("real:{}", tenant.as_str()),
+        };
+        let directory = TestDir::new();
+        let object = cas_fixture(&directory.0, b"complete stored world");
+        committed_fixture(&directory.0, CELL_EVID, &header.world, object.root);
+        let before = snapshot(&directory.0);
+        let store = directory.argument();
+        let output = invoke(
+            &[
+                "ledger", "verify", "--store", &store, "--world", &selected, "--cell", "1",
+            ],
+            None,
+        );
+        assert_eq!(output.exit, 0, "{name}: {}", output.stderr);
+        let value = machine_output(&output);
+        assert_eq!(
+            WorldKind::from_value(value.get("world").unwrap()).unwrap(),
+            header.world
+        );
+        assert_eq!(snapshot(&directory.0), before);
+    }
+}
+
+#[test]
+fn selected_world_is_checked_against_stored_identity_in_every_cell() {
+    let directory = TestDir::new();
+    let object = cas_fixture(&directory.0, b"world-bound evidence");
+    committed_fixture(
+        &directory.0,
+        CELL_EVID,
+        &shadow("syn-cli-test"),
+        object.root,
+    );
+    let store = directory.argument();
+    let before = snapshot(&directory.0);
+    assert_refusal(
+        &invoke(
+            &[
+                "ledger",
+                "head",
+                "--store",
+                &store,
+                "--world",
+                "shadow:syn-other-tenant",
+                "--cell",
+                "1",
+            ],
+            None,
+        ),
+        308,
+        7,
+    );
+    assert_eq!(snapshot(&directory.0), before);
+
+    committed_fixture(
+        &directory.0,
+        CELL_CLAIM,
+        &shadow("syn-other-tenant"),
+        object.root,
+    );
+    let before = snapshot(&directory.0);
+    assert_refusal(
+        &invoke(
+            &[
+                "ledger", "verify", "--store", &store, "--world", SHADOW, "--cell", "1",
+            ],
+            None,
+        ),
+        218,
+        8,
+    );
+    assert_eq!(snapshot(&directory.0), before);
+}
+
+#[test]
+fn cas_get_and_verify_return_canonical_results_without_writes() {
+    let directory = TestDir::new();
+    let payload = b"CLI payload";
+    let object = cas_fixture(&directory.0, payload);
+    let root = object.root.to_string();
+    let store = directory.argument();
+    let before = snapshot(&directory.0);
+    for verb in ["get", "verify"] {
+        let output = invoke(
+            &[
+                "ledger", "cas", verb, &root, "--store", &store, "--world", SHADOW,
+            ],
+            None,
+        );
+        assert_eq!(output.exit, 0, "{}", output.stderr);
+        let value = machine_output(&output);
+        assert_eq!(
+            value.get("root").and_then(Value::as_str),
+            Some(root.as_str())
+        );
+        assert_eq!(
+            value.get("len").and_then(Value::as_int),
+            Some(payload.len() as i128)
+        );
+        if verb == "get" {
+            let hex: String = payload.iter().map(|byte| format!("{byte:02x}")).collect();
+            assert_eq!(
+                value.get("payload").and_then(Value::as_str),
+                Some(hex.as_str())
+            );
+        } else {
+            assert_eq!(value.get("object_count").and_then(Value::as_int), Some(2));
+        }
+        assert_eq!(snapshot(&directory.0), before);
+    }
+}
+
+#[test]
+fn missing_requested_cas_root_is_dangling_but_missing_child_is_corruption() {
+    let directory = TestDir::new();
+    let store = directory.argument();
+    let absent = Digest32([0x5a; 32]).to_string();
+    for verb in ["get", "verify"] {
+        assert_refusal(
+            &invoke(
+                &[
+                    "ledger", "cas", verb, &absent, "--store", &store, "--world", SHADOW,
+                ],
+                None,
+            ),
+            217,
+            6,
+        );
+    }
+    assert!(snapshot(&directory.0).is_empty());
+
+    let object = cas_fixture(&directory.0, b"root retained but child missing");
+    let root = object.root.to_string();
+    let child = object_path(&directory.0, object.chunks[0]);
+    fs::remove_file(&child).unwrap();
+    let before = snapshot(&directory.0);
+    assert!(object_path(&directory.0, object.root).exists());
+    for verb in ["get", "verify"] {
+        assert_refusal(
+            &invoke(
+                &[
+                    "ledger", "cas", verb, &root, "--store", &store, "--world", SHADOW,
+                ],
+                None,
+            ),
+            218,
+            8,
+        );
+        assert!(!child.exists());
+        assert_eq!(snapshot(&directory.0), before);
+    }
+}
+
+#[test]
+fn cas_payload_budget_and_corruption_have_distinct_failures() {
+    let directory = TestDir::new();
+    let payload = b"more than two bytes";
+    let object = cas_fixture(&directory.0, payload);
+    let root = object.root.to_string();
+    let store = directory.argument();
+    let before = snapshot(&directory.0);
+    for verb in ["get", "verify"] {
+        let output = invoke(
+            &[
+                "ledger",
+                "cas",
+                verb,
+                &root,
+                "--store",
+                &store,
+                "--world",
+                SHADOW,
+                "--max-bytes",
+                "2",
+            ],
+            None,
+        );
+        assert_eq!(output.exit, 4, "{}", output.stderr);
+        let value = machine_output(&output);
+        assert_eq!(value.get("code"), Some(&Value::Null));
+        assert!(
+            std::str::from_utf8(&output.stdout)
+                .unwrap()
+                .contains("resource_limit")
+        );
+        assert_eq!(snapshot(&directory.0), before);
+    }
+    let leaf = object_path(&directory.0, object.chunks[0]);
+    let mut corrupt = payload.to_vec();
+    corrupt[0] ^= 1;
+    fs::write(&leaf, corrupt).unwrap();
+    let before = snapshot(&directory.0);
+    for verb in ["get", "verify"] {
+        assert_refusal(
+            &invoke(
+                &[
+                    "ledger", "cas", verb, &root, "--store", &store, "--world", SHADOW,
+                ],
+                None,
+            ),
+            218,
+            8,
+        );
+        assert_eq!(snapshot(&directory.0), before);
+    }
+}

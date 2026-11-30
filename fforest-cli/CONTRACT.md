@@ -1,38 +1,97 @@
 # fforest-cli contract
 
-Status: planned (§0.4). Version: none yet. Determinism: stated by the owner bead.
+Status: partial M0 implementation (§0.4). Version: M0 read-only surface. Determinism: canonical leaf payloads and registry-generated dispatch.
 
 ## Purpose, layer, closure and unlock
 
-Owns (§31.4 atlas): binary `fforest`; modules verbs (verbs.toml), envelope, robot_docs, forecast_settle. Layer: U surface (no authority path, §28) (§31.5). Closure: main. Unlocked at M0.
+Owns (§31.4 atlas) binary `fforest` and its registry-generated verbs. Layer: U surface (§31.5),
+with no authority path. Closure: main. Unlocked at M0. This implements the first usable read-only
+ledger adapters and the corresponding subset of BD-070/301; the complete owner beads remain open.
 
 ## Ownership and exclusions
 
-Planned: the owner bead fills this section when it builds the code.
+The dispatcher parses registry-defined leaves, flags and world bindings. Ledger adapters inspect
+an explicitly selected local store through S1 read APIs. This crate does not append records,
+provision a store, recover or repair bytes, admit storage, execute effects, or run a background job.
+No dependency on xtask or external parser/runtime libraries is introduced into the product closure.
 
 ## Public types and formats
 
-Planned: the owner bead fills this section when it builds the code.
+Invocation holds parsed flags, positionals and the selected world. Output carries stdout bytes,
+stderr diagnostics and a spine exit. Failure preserves registered refusal codes and operational
+resource/I/O exits. generated::run provides an in-process entry point; generated::built_verbs
+provides exactly the available leaf metadata used by dispatch and help.
+
+Successful M0 leaves emit canonical P-8 JSON plus one newline. Failures use the S0 Refusal DTO
+where a registered code applies. Budget/I/O failures carry a structural status with a null code;
+they are not represented as corrupted data. This is the M0 leaf-payload contract, not FMT-ENV-1.
+The display flags are validated, but M0 payloads remain canonical JSON without ANSI color.
+
+The sole placement manifest is FMT-VERBPLACE-1 at src/verbs/placement.toml. xtask gen verbs derives
+the manifest, parser, table and help from registries/verbs.toml, the active allowlist ceiling and
+the actual handler adapters. Missing adapters remain locked and are omitted from available help.
 
 ## Invariants and guards
 
-Planned: the owner bead fills this section when it builds the code.
+Every bound read requires --world or FFOREST_WORLD. An explicit flag wins over the environment;
+Real always requires the explicit flag. Help does not read the store or require world metadata.
+Malformed inherited UTF-8 cannot block help or override a valid explicit world selection.
+Unknown, duplicate and conflicting flags refuse before dispatch. Sim uses a complete W- digest,
+Replay a complete anchor digest, and tenant worlds a checked TenantId.
+
+World discovery compares complete committed identities across all eight cells, including Sim
+truth commitments and Replay as-of metadata. No synthetic truth or Replay metadata is invented
+for an empty store. A selected cell limits the report, not the store-wide identity check.
+
+Ledger verification traverses retained cross-cell citations and CAS dependencies without a writer
+lock, fsync, repair or truncation. The requested CAS root is checked separately from its retained
+children so a stale request cannot conceal committed-data damage. Reads verify content again
+while rendering. Default CAS payload budget is 64 MiB per root; CAS get caps rendered payloads
+at 64 MiB even if a higher --max-bytes is requested. Verification can accept a larger explicit
+budget. An empty store reports empty, never a fabricated successful nonempty history.
+
+The generator supports only the active M0 read/explain surface. It rejects adapters requiring
+roles, action classes, async jobs, pagination, batch input, confirmation or dry-run protocols
+until those dispatch paths actually exist. M0 unknown/locked leaves use 110; the M1 locked-name
+refusal 322 and the full M1 discovery/envelope surface are not claimed.
 
 ## Refusals
 
-Planned: the owner bead fills this section when it builds the code.
+110/exit 2 covers malformed commands, arguments, identifiers and missing binding. 217/exit 6
+covers an absent requested CAS root or absent Sim/Replay metadata. 218/exit 8 covers malformed
+retained bytes, missing retained children/citations, unsafe paths and inconsistent stored worlds.
+308/exit 7 covers selected-world mismatch or implicit Real selection. Backend catalogue refusals
+and exits are preserved. Resource limits exit 4, unavailable I/O exits 5, and stdout write failure
+exits 5. Exit 1 is never emitted.
 
 ## No claims
 
-Planned: the owner bead fills this section when it builds the code.
+Byte integrity does not establish semantic admission, authority, witness verification, complete
+published history, calibrated forecasts or a completed milestone. The CLI has no write verbs,
+session registry, grants, FMT-ENV-1 action receipts, MCP server or M1 robot-docs command. A printed
+anchor is a vector of inspected committed heads; it does not supply a witness or transaction
+covering concurrent updates to every cell.
 
 ## Stack, lifts and analogues
 
-Planned: the owner bead fills this section when it builds the code.
+The adapter uses fforest-core for canonical DTOs/identifiers/refusals and fforest-ledger for
+storage inspection. All parser and generation code is dependency-free Rust. Generated bytes
+are checked against their authoritative inputs; no embedded path or clock affects generation.
 
 ## Verbs and gates
 
-Planned: the owner bead fills this section when it builds the code.
+Available leaves: `fforest ledger head`, `fforest ledger verify`, `fforest ledger cas get`,
+and `fforest ledger cas verify`. Each takes --store and a world binding; cell reads accept
+--cell, and verification/CAS reads accept --max-bytes. Leaf help supplies the exact syntax.
+
+Eleven integration tests and one parser unit test exercise the public dispatcher, canonical offline
+ledger/CAS fixtures, all four complete world identities, transitive damage, stale roots, resource
+limits, environment precedence and byte-for-byte store preservation. The top-level
+tests/cli_world_environment.py harness checks three invalid-UTF-8 environment cases through the
+actual binary, keeping process launch outside the product crate. Generator tests check
+deterministic output and refusal to advertise unsupported protocols. Run cargo test -p fforest-cli,
+cargo test -p xtask gen::tests, and cargo run -p xtask -- check-generated.
+These checks do not claim closure of every BD-070/301 acceptance criterion or GATE-PARITY-01.
 
 ## Split or retirement
 

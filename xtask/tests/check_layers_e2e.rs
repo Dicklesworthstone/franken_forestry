@@ -284,7 +284,9 @@ fn check_layers_e2e() {
         (
             "verify_tests_dev_dependency",
             |t| overlay(t, "verify_tests_dev_dep"),
-            Expect::Clean("1 cargo edges, 1 module edges, 0 violations"),
+            // The fixture's permitted dev edge stays valid as unrelated
+            // production dependencies and modules are added to the workspace.
+            Expect::Clean("0 violations"),
         ),
         ("graph_clean_tree", |_| Vec::new(), Expect::Graph),
     ];

@@ -3,3 +3,11 @@ name = "fforest-cli"
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
+
+[dependencies]
+fforest-core = { path = "../fforest-core" }
+fforest-ledger = { path = "../fforest-ledger" }
+
+[[bin]]
+name = "fforest"
+path = "src/main.rs"

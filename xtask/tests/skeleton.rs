@@ -1,14 +1,16 @@
-//! BD-001 workspace-skeleton checks, run by `cargo test --locked` (std only: the bead allows no dependencies).
+//! BD-001 workspace-skeleton checks, run by `cargo test --locked` (std only; no external dependencies).
 //!
 //! `workspace_layout` asserts the facts of `e2e/workspace_skeleton.sh` steps 4–5 and 8–10 from inside the test
 //! suite, so the layout is also guarded by the ordinary test run. It does not prove the builds (step 6) or the
 //! metadata counts (steps 1–3); the e2e script runs cargo for those. BD-001 left each crate an exact placeholder;
 //! content beads (BD-028 onward) replace those bodies, so what stays checked is the lasting invariant: each crate
-//! root starts with `#![forbid(unsafe_code)]`, and no member declares a dependency, licence or `[[bin]]` table.
+//! root starts with `#![forbid(unsafe_code)]`, dependencies stay within its workspace, no member declares a
+//! licence, and the only binaries are the tooling entry point and the forestry CLI.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use xtask::p8::{self, Value};
 
 const MAIN: [&str; 11] = [
     "xtask",
@@ -116,14 +118,6 @@ fn assert_member(dir: &Path, name: &str) {
             !line.starts_with("license"),
             "{name}: has a license field ({line})"
         );
-        assert!(
-            !line.starts_with("[[bin]]"),
-            "{name}: declares a [[bin]] table"
-        );
-        assert!(
-            !(line.starts_with('[') && line.contains("dependencies")),
-            "{name}: declares a dependency table ({line})"
-        );
     }
     let src: Vec<String> = fs::read_dir(dir.join("src"))
         .unwrap_or_else(|e| panic!("{name}: src/: {e}"))
@@ -150,6 +144,116 @@ fn assert_member(dir: &Path, name: &str) {
     }
 }
 
+/// Use Cargo's complete manifest interpretation, including build/dev/target-specific dependencies.
+fn assert_internal_dependencies_and_bins(root: &Path) {
+    let output = Command::new(env!("CARGO"))
+        .args([
+            "metadata",
+            "--format-version",
+            "1",
+            "--no-deps",
+            "--offline",
+            "--locked",
+        ])
+        .current_dir(root)
+        .output()
+        .expect("cargo metadata");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let metadata = p8::parse_lenient(&output.stdout).expect("Cargo metadata JSON");
+    let packages = metadata
+        .get("packages")
+        .and_then(Value::as_array)
+        .expect("packages");
+    let member_dirs: Vec<_> = packages
+        .iter()
+        .map(|package| {
+            Path::new(
+                package
+                    .get("manifest_path")
+                    .and_then(Value::as_str)
+                    .expect("manifest"),
+            )
+            .parent()
+            .expect("package directory")
+            .canonicalize()
+            .expect("member path")
+        })
+        .collect();
+    for package in packages {
+        let name = package
+            .get("name")
+            .and_then(Value::as_str)
+            .expect("package name");
+        for dependency in package
+            .get("dependencies")
+            .and_then(Value::as_array)
+            .expect("dependencies")
+        {
+            assert_eq!(
+                dependency.get("source"),
+                Some(&Value::Null),
+                "{name}: external dependency {dependency:?}"
+            );
+            let path = dependency
+                .get("path")
+                .and_then(Value::as_str)
+                .expect("every dependency must have a local workspace path");
+            assert!(
+                member_dirs.contains(&Path::new(path).canonicalize().expect("dependency path")),
+                "{name}: dependency outside this workspace: {path}"
+            );
+        }
+        let member = Path::new(
+            package
+                .get("manifest_path")
+                .and_then(Value::as_str)
+                .expect("manifest"),
+        )
+        .parent()
+        .expect("package directory");
+        let mut binaries = Vec::new();
+        for target in package
+            .get("targets")
+            .and_then(Value::as_array)
+            .expect("targets")
+        {
+            if target
+                .get("kind")
+                .and_then(Value::as_array)
+                .expect("target kind")
+                .iter()
+                .any(|kind| kind.as_str() == Some("bin"))
+            {
+                binaries.push(
+                    target
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .expect("binary name"),
+                );
+                let path = target
+                    .get("src_path")
+                    .and_then(Value::as_str)
+                    .expect("binary source");
+                assert_eq!(
+                    Path::new(path).canonicalize().unwrap(),
+                    member.join("src/main.rs").canonicalize().unwrap(),
+                    "{name}: binary source"
+                );
+            }
+        }
+        let expected: &[&str] = match name {
+            "xtask" => &["xtask"],
+            "fforest-cli" => &["fforest"],
+            _ => &[],
+        };
+        assert_eq!(binaries, expected, "{name}: permitted binaries");
+    }
+}
+
 #[test]
 fn main_runs() {
     // Without a command xtask prints its usage and exits 2 (spine §S10 usage); `help` exits 0.
@@ -170,6 +274,8 @@ fn workspace_layout() {
     let root = repo_root();
     assert_workspace_root(&root, &MAIN);
     assert_workspace_root(&root.join("ingest"), &INGEST);
+    assert_internal_dependencies_and_bins(&root);
+    assert_internal_dependencies_and_bins(&root.join("ingest"));
     let manifest = read(&root.join("Cargo.toml"));
     assert_eq!(
         toml_array(&manifest, "exclude"),

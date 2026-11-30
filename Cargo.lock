@@ -12,6 +12,10 @@ dependencies = [
 [[package]]
 name = "fforest-cli"
 version = "0.0.0"
+dependencies = [
+ "fforest-core",
+ "fforest-ledger",
+]
 
 [[package]]
 name = "fforest-core"

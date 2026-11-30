@@ -100,7 +100,7 @@ No transcendental math is needed or invented. Core canonical JSON and domain-sep
 Runnable API demonstration: `cargo run -p fforest-claim --example claim_probe`.
 Tests: `cargo test -p fforest-claim` and `cargo test -p fforest-core units::evidence`.
 The known-answer survey fixture gives 3/38 after a negative and 5/19 after the stated colonization transition.
-Expired clearance preserves the historical posterior. Full `fforest claim` verbs and gate records remain pending.
+Expired clearance preserves the historical posterior. The future claim command cluster and gate records remain pending.
 
 ## Split or retirement
 

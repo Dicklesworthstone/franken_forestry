@@ -316,7 +316,8 @@ fn named_rows_present() {
 
 #[test]
 fn retryable_defaults() {
-    for r in &registry().refusals {
+    let fresh = seed(&appendix(), None).expect("fresh Appendix I seed");
+    for r in &fresh.refusals {
         assert_eq!(
             r.retryable,
             None,
@@ -574,7 +575,10 @@ fn decided_rows_seeded() {
 
 #[test]
 fn owner_fields_single_writer() {
-    for r in &registry().refusals {
+    // The importer leaves owner fields absent on a fresh seed. Completed rows
+    // in the committed registry are preserved by import_reseeds_the_committed_registry.
+    let fresh = seed(&appendix(), None).expect("fresh Appendix I seed");
+    for r in &fresh.refusals {
         let c = code_str(r.code);
         assert!(
             r.retry_after_s.is_none() && r.fix_cmd.is_none() && r.docs.is_none(),

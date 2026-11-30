@@ -180,7 +180,7 @@ fn verbs_static_e2e() {
         "real_tree_static",
         &st,
         0,
-        "check-verbs --static: ok: 7 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked",
+        "check-verbs --static: ok: 11 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked",
         reg.clone(),
     ));
     steps.push(step("probe_519_observed", &st, 0, "probe 519 `substrate lift verify` (check-lifts, a lift target with one changed byte; listed in its refusals): observed: FFOREST-REF-519 LiftDrift", reg.clone()));
@@ -193,6 +193,24 @@ fn verbs_static_e2e() {
         .filter(|b| !b.is_empty())
         .map(|b| format!("[[verb]]\n{b}"))
         .collect();
+    let mut invalid_milestone = blocks.clone();
+    let target: Vec<_> = invalid_milestone
+        .iter_mut()
+        .filter(|block| {
+            block
+                .lines()
+                .any(|line| line == "name = \"substrate crate contract\"")
+        })
+        .collect();
+    assert_eq!(
+        target.len(),
+        1,
+        "one canonical substrate crate contract row"
+    );
+    for block in target {
+        assert_eq!(block.matches("milestone = \"M0\"").count(), 1);
+        *block = block.replacen("milestone = \"M0\"", "milestone = \"M5\"", 1);
+    }
     let cases = [
         (
             "omission_missing_row_218",
@@ -210,7 +228,7 @@ fn verbs_static_e2e() {
         ),
         (
             "invalid_milestone_m5_218",
-            real.replacen("milestone = \"M0\"", "milestone = \"M5\"", 1),
+            invalid_milestone.concat(),
             "verb `substrate crate contract`: `milestone` \"M5\" is not one of M0 | M1 | M2 | M3 | M4",
         ),
         (

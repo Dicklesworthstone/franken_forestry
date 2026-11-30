@@ -4,13 +4,15 @@
 use std::process::ExitCode;
 use xtask::{
     allowlist, artifacts, caps, ci, close_reasons, contracts, crossings, deny, drift, features,
-    formats, gates, layers, licences, lifts, names, pins, planted, refusals, registries,
+    formats, gates, r#gen, layers, licences, lifts, names, pins, planted, refusals, registries,
     runtime_ids, schedule, stack, verbs,
 };
 
 const USAGE: &str = "usage: xtask <command> [options]
 
 commands:
+  gen verbs [--root <dir>]
+  check-generated [--root <dir>]
   check-refusals  [--registry <path>] [--appendix <path>]
   import-refusals [--plan <path>] [--appendix <path>] [--registry <path>] [--print appendix|registry]
   check-stack     [--lock <path>] [--root <dir>] [--tool-path <dir:dir...>]
@@ -43,6 +45,8 @@ commands:
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let code = match args.first().map(String::as_str) {
+        Some("gen") if args.get(1).map(String::as_str) == Some("verbs") => r#gen::command(&args[2..], false),
+        Some("check-generated") => r#gen::command(&args[1..], true),
         Some("check-refusals") => refusals::check_command(&args[1..]),
         Some("import-refusals") => refusals::import_command(&args[1..]),
         Some("check-stack") => stack::check_command(&args[1..]),

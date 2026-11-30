@@ -826,6 +826,19 @@ fn plants_decode_as_intended() {
         fs::read(repo().join("LICENSE")).expect("LICENSE")
     );
     assert!(applied(&f, "xtask/src/blake3.rs").contains("0x6A09_E668,"));
+    // Both L-08 and L-01 share the origin revision. The plant must retarget
+    // only L-08 to its fixture origin, leaving every other lift row unchanged.
+    let clean =
+        crate::lifts::parse(&fs::read(repo().join(crate::lifts::REGISTRY)).unwrap()).unwrap();
+    let changed = crate::lifts::parse(applied(&f, crate::lifts::REGISTRY).as_bytes()).unwrap();
+    assert_eq!(clean.lifts.len(), changed.lifts.len());
+    for (original, planted) in clean.lifts.iter().zip(&changed.lifts) {
+        let mut expected = original.clone();
+        if expected.id == "L-08" {
+            expected.rev = crate::lifts::full_id(&"1".repeat(40)).unwrap();
+        }
+        assert_eq!(planted, &expected);
+    }
 }
 
 #[test]

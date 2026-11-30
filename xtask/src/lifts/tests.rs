@@ -969,7 +969,7 @@ fn planted_xtask_blake3_byte_change_refuses_519() {
 }
 
 #[test]
-fn real_tree_passes_with_l08_candidate() {
+fn real_tree_passes_with_registered_candidates() {
     let root = repo();
     let read = |rel: &str| fs::read(root.join(rel)).expect(rel);
     let active =
@@ -994,11 +994,11 @@ fn real_tree_passes_with_l08_candidate() {
             .iter()
             .map(|l| (l.id.as_str(), l.status))
             .collect::<Vec<_>>(),
-        [("L-08", "candidate")]
+        [("L-08", "candidate"), ("L-01", "candidate")]
     );
     assert_eq!(o.exit(), 0);
     assert!(report(&o).contains(
-        "check-lifts: ok: 1 lifts (0 verified, 1 candidate, 0 unchecked), 5 analogues, 1 patches"
+        "check-lifts: ok: 2 lifts (0 verified, 2 candidate, 0 unchecked), 5 analogues, 2 patches"
     ));
 }
 
@@ -1039,6 +1039,11 @@ fn m0_analogue_citations_written() {
             "fforest-market/src/value/CONTRACT.md",
         ),
         ("L-08", "xtask::blake3", "xtask/CONTRACT.md"),
+        (
+            "L-01",
+            "fforest-core::lift::hash",
+            "fforest-core/CONTRACT.md",
+        ),
     ] {
         assert_eq!(
             target_contract(&repo(), target).as_deref(),
@@ -1057,6 +1062,8 @@ fn m0_analogue_citations_written() {
 fn analogue_tree() -> PathBuf {
     let root = tmp("analogues");
     for rel in [
+        "fforest-core/CONTRACT.md",
+        "fforest-core/Cargo.toml",
         "fforest-claim/CONTRACT.md",
         "fforest-claim/Cargo.toml",
         "fforest-growth/src/inventory/CONTRACT.md",

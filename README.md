@@ -3,10 +3,11 @@
 A bottom-up timberland-management simulation and an adversarial AI-agent gym being built in Rust, on [asupersync](https://github.com/Dicklesworthstone/asupersync), the franken
 suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its materials database, matdb.
 
-> **Status: core foundations in progress.** `fforest-core` implements exact time and day counts, typed identifiers,
-> replay anchors, provenance hashes, canonical JSON, typed quantities, a unit registry and explicit decimal rounding.
-> The workspace also contains development and validation tooling. The growth, market, ledger, runtime and gym crates
-> remain scaffolds; there is no end-to-end forestry simulation yet. The reviewed plan and 645
+> **Status: usable core, ledger and claim foundations.** The workspace implements exact quantities and money,
+> certified discounting, canonical data, durable content-addressed storage and journals, anchored projections,
+> evidence composition and exact negative-survey inference. A registry-generated `fforest` binary can inspect
+> and verify retained ledger/CAS data without modifying it. Growth, market, runtime and gym execution remain
+> unfinished; there is no end-to-end forestry simulation yet. The reviewed plan and
 > [br](https://github.com/Dicklesworthstone/beads_rust) beads define the remaining work. Formal milestone and bead
 > completion still require their full acceptance evidence (§0.4).
 
@@ -50,7 +51,7 @@ terrain and LANDFIRE 2025. It adds 3–5 synthetic competing mills, three produc
 Texas A&M Forest Service stumpage price reports as the only calibration anchor. It is the smallest closed loop that
 exercises every load-bearing mechanism.
 
-## Using the implemented core
+## Using the implemented foundations
 
 The dependency-free [core crate](fforest-core/src/lib.rs) provides these building blocks:
 
@@ -61,23 +62,72 @@ The dependency-free [core crate](fforest-core/src/lib.rs) provides these buildin
 | [`sha256`](fforest-core/src/sha256.rs) | Streaming external-data checksums, distinct from internal BLAKE3 identifiers |
 | [`canonical`](fforest-core/src/canonical.rs) | Strict P-8 JSON bytes; typed identifier, time and quantity adapters; exact native integers, quoted wide integers and ES2015 floating-point spellings |
 | [`units`](fforest-core/src/units/mod.rs) | Checked rational arithmetic, typed quantities, 21 registered units, exact definitional conversions, explicit moisture conversions and admitted decimal quantities |
-| [`money`](fforest-core/src/money.rs) | The nine explicit rounding laws, rounding-site records and the shared day-count conventions; valuation and financial policies remain future work |
+| [`money`](fforest-core/src/money.rs) | Basis-aware money with admitted accounting-unit scales, all nine signed rounding laws, checked exact arithmetic and certified annual/continuous discounting with replayable proof records |
 
 Unit arithmetic preserves dimension, basis and the admitted unit definition. Green and oven-dry mass are distinct
 types. Exact quantities enter arithmetic through an explicit `UnitRegistry`; matching numeric unit IDs alone do
 not make conflicting definitions compatible. Empirical density, merchandising and log-rule conversions require
 their future registered cards.
 
-Run the implemented crate and the affected serialization tests with the pinned Rust toolchain:
+The [ledger crate](fforest-ledger/CONTRACT.md) provides durable CAS storage, framed append-only journals,
+anchored rebuildable projections and read-only verification of committed history and its transitive evidence.
+Verification checks referenced bytes; it does not repair missing evidence, certify a storage model, or grant
+authority to act.
+
+The [claim crate](fforest-claim/CONTRACT.md) now provides checked evidence meets, semantic interval types,
+anchored immutable state assessments, contract calibration inheritance and exact absence inference. Negative
+surveys account for detection, false positives and explicit repeat dependence. Historical occupancy, uncertain
+current occupancy and expiring clearance remain separate values. These kernels do not yet implement the full
+Claim/Color admission pipeline.
+
+Money operations require explicit immutable accounting-unit scales and an economic basis; currency scales are
+not guessed. Discounting keeps integer horizons exact and uses outward logarithm/exponential bounds for
+fractional horizons. Signed cash flows are combined before one final rounding. An exhausted proof budget returns
+an error and available bounds rather than an unproved amount. FX, tax/deflator rebasing and production admission
+of the pinned accounting registry remain future work.
+
+Run the workspace and the claim example with the pinned Rust toolchain:
 
 ```bash
 cargo test -p fforest-core
-cargo test -p xtask p8::tests
-cargo test -p xtask toml::
+cargo test -p fforest-ledger
+cargo test -p fforest-claim
+cargo test -p fforest-cli
+cargo run -p fforest-claim --example claim_probe
+cargo run -p fforest-core --example money_probe
 ```
 
 The [core contract](fforest-core/CONTRACT.md) records the implemented scope and remaining integration work.
-These APIs support the next ledger, claim and domain implementations; they do not yet close M0.
+These APIs support the remaining claim and domain implementations; they do not yet close M0.
+
+### Inspect a retained store
+
+The first four CLI leaves are generated from the verb registry and only read existing bytes:
+
+```bash
+cargo run -p fforest-cli --bin fforest -- --help
+cargo run -p fforest-cli --bin fforest -- ledger head --store /path/to/store --world shadow:tenant --json
+cargo run -p fforest-cli --bin fforest -- ledger verify --store /path/to/store --world shadow:tenant --json
+cargo run -p fforest-cli --bin fforest -- ledger cas verify FULL_DIGEST --store /path/to/store --world shadow:tenant --json
+cargo run -p fforest-cli --bin fforest -- ledger cas get FULL_DIGEST --store /path/to/store --world shadow:tenant --json
+```
+
+Use the actual stored world and full lowercase digest. `--cell 1` or a canonical name such as `CELL-EVID`
+selects one ledger cell. Verification and CAS reads accept `--max-bytes`; the default is 64 MiB per CAS
+root, and rendered CAS payloads are capped at 64 MiB. Sim and Replay selections recover their complete
+metadata from committed headers. Real reads require an explicit `--world real:<tenant>` flag.
+
+M0 output is a canonical JSON payload or registered refusal followed by one newline. CAS get returns verified
+payload bytes encoded as hexadecimal. An absent requested root is a stale reference (217/exit 6); a missing
+retained child is integrity damage (218/exit 8). Resource limits exit 4 without mislabeling data as corrupted.
+The [CLI contract](fforest-cli/CONTRACT.md) describes these boundaries and the remaining command surface.
+
+After changing registered adapters, regenerate and check the derived surface:
+
+```bash
+cargo run -p xtask -- gen verbs
+cargo run -p xtask -- check-generated
+```
 
 ## Milestones
 

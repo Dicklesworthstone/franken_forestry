@@ -101,6 +101,7 @@ fn clean_copy(tag: &str) -> PathBuf {
         "Cargo.lock",
         "rust-toolchain.toml",
         "registries/allowlist.toml",
+        "registries/verbs.toml",
     ] {
         let to = dst.join(f);
         fs::create_dir_all(to.parent().unwrap()).unwrap();
@@ -113,6 +114,12 @@ fn clean_copy(tag: &str) -> PathBuf {
         {
             copy_tree(&e.path(), &dst.join(&name));
         }
+    }
+    if tag != "clean_tree" {
+        // Isolate synthetic crate, approval and WIP cases from today's CLI.
+        // Placement-specific plants replace both members of this empty pair.
+        fs::write(dst.join("registries/verbs.toml"), "").unwrap();
+        fs::write(dst.join("fforest-cli/src/verbs/placement.toml"), "").unwrap();
     }
     dst
 }

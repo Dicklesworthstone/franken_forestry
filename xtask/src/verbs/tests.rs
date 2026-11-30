@@ -22,6 +22,13 @@ fn real() -> VerbRegistry {
     parse(REGISTRY, real_text().as_bytes()).expect("the real registry decodes")
 }
 
+const BUILT_LEDGER: [&str; 4] = [
+    "ledger cas get",
+    "ledger cas verify",
+    "ledger head",
+    "ledger verify",
+];
+
 fn codes() -> BTreeSet<u16> {
     let bytes = fs::read(repo().join(refusals::REGISTRY)).expect("refusals");
     let doc = toml::parse(refusals::REGISTRY, &bytes).expect("subset");
@@ -45,6 +52,26 @@ fn blocks(text: &str) -> Vec<String> {
         .filter(|b| !b.is_empty())
         .map(|b| format!("[[verb]]\n{b}"))
         .collect()
+}
+
+/// Mutate the named real row, independently of the registry's sort position.
+fn replace_real_row(name: &str, from: &str, to: &str) -> String {
+    let name_line = format!("name = \"{name}\"");
+    let mut matched = 0;
+    let text = blocks(&real_text())
+        .into_iter()
+        .map(|block| {
+            if block.lines().any(|line| line == name_line) {
+                matched += 1;
+                assert_eq!(block.matches(from).count(), 1, "one field in {name}");
+                block.replacen(from, to, 1)
+            } else {
+                block
+            }
+        })
+        .collect();
+    assert_eq!(matched, 1, "one canonical row named {name}");
+    text
 }
 
 fn refused(text: &str) -> Vec<Finding> {
@@ -485,10 +512,20 @@ fn seven_staged_rows_present_and_valid() {
     assert_eq!(
         reg.verbs
             .iter()
+            .filter(|v| v.cluster == "substrate")
             .map(|v| v.name.as_str())
             .collect::<Vec<_>>(),
         STAGED
     );
+    assert_eq!(
+        reg.verbs
+            .iter()
+            .filter(|v| v.cluster == "ledger")
+            .map(|v| v.name.as_str())
+            .collect::<Vec<_>>(),
+        BUILT_LEDGER
+    );
+    assert_eq!(reg.verbs.len(), STAGED.len() + BUILT_LEDGER.len());
     assert_eq!(validate(REGISTRY, &reg, &codes()), Vec::new());
     assert_eq!(
         real_text().into_bytes(),
@@ -500,10 +537,16 @@ fn seven_staged_rows_present_and_valid() {
 #[test]
 fn staged_rows_match_decided_values() {
     let reg = real();
-    for (got, want) in reg.verbs.iter().zip(decided()) {
+    let expected = decided();
+    assert_eq!(expected.len(), STAGED.len());
+    for want in expected {
+        let got = reg
+            .verbs
+            .iter()
+            .find(|v| v.name == want.name)
+            .expect("each staged row is present by its canonical name");
         assert_eq!(*got, want, "row `{}`", want.name);
     }
-    assert_eq!(reg.verbs.len(), 7);
 }
 
 #[test]
@@ -553,10 +596,10 @@ fn mcp_cluster_recomputed_from_packing() {
         "verb `substrate status`: [verb.mcp] cluster is `substrate`, but the MCP `substrate` bucket holds 8 rows (> 7)",
     );
     // At ≤ 7 the packing gives exactly `substrate`.
-    let t = real_text().replacen(
+    let t = replace_real_row(
+        "substrate crate contract",
         "profile = \"core\"\ncluster = \"substrate\"",
         "profile = \"core\"\ncluster = \"substrate.read\"",
-        1,
     );
     let reg = parse("fixture.toml", t.as_bytes()).expect("decodes");
     has(
@@ -569,7 +612,11 @@ fn mcp_cluster_recomputed_from_packing() {
 #[test]
 fn substrate_reads_profile_core() {
     let reg = real();
-    let reads: Vec<&Verb> = reg.verbs.iter().filter(|v| v.kind == Kind::Read).collect();
+    let reads: Vec<&Verb> = reg
+        .verbs
+        .iter()
+        .filter(|v| v.cluster == "substrate" && v.kind == Kind::Read)
+        .collect();
     assert_eq!(reads.len(), 6);
     for v in reads {
         assert_eq!(
@@ -603,14 +650,22 @@ fn drift_record_mcp_excluded() {
 
 #[test]
 fn substrate_profile_refused() {
-    let t = real_text().replacen("profile = \"core\"", "profile = \"substrate\"", 1);
+    let t = replace_real_row(
+        "substrate crate contract",
+        "profile = \"core\"",
+        "profile = \"substrate\"",
+    );
     let reg = parse("fixture.toml", t.as_bytes()).expect("decodes");
     has(
         &validate("fixture.toml", &reg, &codes()),
         218,
         "[verb.mcp] profile `substrate` is not a §29.9 profile (core, ops, land, gym, finance, steward)",
     );
-    let t = real_text().replacen("profile = \"core\"", "profile = \"ops\"", 1);
+    let t = replace_real_row(
+        "substrate crate contract",
+        "profile = \"core\"",
+        "profile = \"ops\"",
+    );
     let reg = parse("fixture.toml", t.as_bytes()).expect("decodes");
     has(
         &validate("fixture.toml", &reg, &codes()),
@@ -683,7 +738,11 @@ fn omission_missing_field_refused() {
 
 #[test]
 fn invalid_milestone_m5_refused() {
-    let t = real_text().replacen("milestone = \"M0\"", "milestone = \"M5\"", 1);
+    let t = replace_real_row(
+        "substrate crate contract",
+        "milestone = \"M0\"",
+        "milestone = \"M5\"",
+    );
     has(
         &refused(&t),
         218,
@@ -806,7 +865,11 @@ fn real_tree_static_passes_with_three_probes() {
             allow: Some(&file),
         },
     );
-    assert_eq!((o.exit(), o.rows, o.staged), (0, 7, 7), "{o:#?}");
+    assert_eq!(
+        (o.exit(), o.rows, o.staged),
+        (0, STAGED.len() + BUILT_LEDGER.len(), STAGED.len()),
+        "{o:#?}"
+    );
     for code in ["probe 519", "probe 523", "probe 525"] {
         assert!(
             o.notes
@@ -817,7 +880,7 @@ fn real_tree_static_passes_with_three_probes() {
         );
     }
     assert!(report(&o).ends_with(
-        "check-verbs --static: ok: 7 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
+        "check-verbs --static: ok: 11 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
     ));
 }
 
@@ -1021,7 +1084,7 @@ fn citation_words_stop_at_flag_or_placeholder() {
 
 #[test]
 fn property_row_permutations_parse_and_encode_identically() {
-    // Seed 0x00FF_0018: 50 random permutations of the seven row blocks.
+    // Seed 0x00FF_0018: 50 random permutations of all registered row blocks.
     let text = real_text();
     let base = blocks(&text);
     let want = to_file(&real());

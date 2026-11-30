@@ -24,6 +24,10 @@ use std::fmt;
 use std::num::NonZeroU64;
 use std::str::FromStr;
 
+#[path = "time/day_count.rs"]
+mod day_count;
+pub use day_count::{DayCount, DayCountError};
+
 /// Every UTC civil day has this many microseconds (no leap seconds).
 pub const MICROS_PER_DAY: u64 = 86_400_000_000;
 /// `lcm(360, 365, 366) * MICROS_PER_DAY`, the maximum day-count denominator.

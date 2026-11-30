@@ -1,0 +1,149 @@
+# FMT-UNITS-1, §8.4. Stable append-only identifiers; exact definitional factors.
+# GreenTons stores kilograms; measurement bases accompany individual values.
+version = 1
+
+[[unit]]
+id = 1
+dimension = "Mass"
+si = "1/1"
+bases = []
+
+[[unit]]
+id = 2
+dimension = "Mass"
+si = "45359237/100000000"
+bases = []
+
+[[unit]]
+id = 3
+dimension = "Mass"
+si = "45359237/50000"
+bases = []
+
+[[unit]]
+id = 4
+dimension = "Mass"
+si = "1000/1"
+bases = []
+
+[[unit]]
+id = 5
+dimension = "Length"
+si = "1/1"
+bases = []
+
+[[unit]]
+id = 6
+dimension = "Length"
+si = "381/1250"
+bases = []
+
+[[unit]]
+id = 7
+dimension = "Length"
+si = "127/5000"
+bases = []
+
+[[unit]]
+id = 8
+dimension = "Area"
+si = "1/1"
+bases = []
+
+[[unit]]
+id = 9
+dimension = "Area"
+si = "316160658/78125"
+bases = []
+
+[[unit]]
+id = 10
+dimension = "Area"
+si = "10000/1"
+bases = []
+
+[[unit]]
+id = 11
+dimension = "Volume"
+si = "1/1"
+bases = []
+
+[[unit]]
+id = 12
+dimension = "Volume"
+si = "884901456/244140625"
+bases = ["Stacked"]
+
+[[unit]]
+id = 13
+dimension = "Volume"
+si = "55306341/19531250"
+bases = []
+
+[[unit]]
+id = 14
+dimension = "LumberBoardFeet"
+si = "18435447/7812500000"
+bases = []
+
+[[unit]]
+id = 15
+dimension = "LumberBoardFeet"
+bases = []
+
+[[unit]]
+id = 16
+dimension = "LogScaleBoardFeet"
+bases = []
+
+[[unit]]
+id = 17
+dimension = "LogScaleBoardFeet"
+bases = []
+
+[[unit]]
+id = 18
+dimension = "Carbon"
+si = "1/1"
+bases = []
+
+[[unit]]
+id = 19
+dimension = "Carbon"
+si = "1000/1"
+bases = []
+
+[[unit]]
+id = 20
+dimension = "Carbon"
+bases = []
+
+[[unit]]
+id = 21
+dimension = "Dimensionless"
+si = "1/1"
+bases = []
+
+[[constant]]
+id = "ft-to-m"
+from = 6
+to = 5
+factor = "381/1250"
+
+[[constant]]
+id = "lb-to-kg"
+from = 2
+to = 1
+factor = "45359237/100000000"
+
+[[constant]]
+id = "mbf-to-bf"
+from = 17
+to = 16
+factor = "1000/1"
+
+[[constant]]
+id = "in-to-ft"
+from = 7
+to = 6
+factor = "1/12"

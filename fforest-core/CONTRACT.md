@@ -13,6 +13,8 @@ The registry reader and card-convention reader already exist. BD-031 now supplie
 Gregorian dates, half-open intervals and bounded-denominator year fractions.
 BD-030 now supplies distinct typed identifiers, checked registry/prefix parsing, replay-anchor bytes,
 domain-separated BLAKE3 addresses and streaming SHA-256 external checksums.
+BD-032/033 now supply checked ratios and intervals, typed quantities, an admitted unit catalogue,
+explicit moisture conversions and exact decimal rounding. DayCount supplies five exact conventions.
 BD-058 now supplies the strict P-8 byte codec, scalar/container adapters and typed time adapters.
 Ledger I/O, system clocks, time zones, growth models, runtime admission and financial policy stay outside this crate.
 
@@ -33,12 +35,30 @@ and exact-field helper support typed DTOs. Decoding verifies both canonical JSON
 re-encoding, so narrowing a number or normalizing a field cannot silently change committed bytes.
 Depth is bounded at 128 containers; callers own total byte limits at their I/O boundary.
 
+The units module distinguishes dimension, basis and representation. Floating and rational quantities
+store SI values. ExactQty is a raw decimal wire DTO; UnitRegistry::bind_exact and Qty::from_exact admit it
+against a caller-provided registry before public arithmetic. ExactValue retains basis tags and the
+unit definition; typed exact quantities retain their admitted definition as well. Reusing an ID with
+a different definition does not make values compatible.
+
+Money currently owns only the nine RoundingRule variants, explicit Rounding/RoundingRecord data and
+the shared DayCount re-export. No valuation, currency model or owner policy is claimed.
+
 ## Invariants and guards
 
 All civil days have exactly 86,400 seconds. Dates use the proleptic Gregorian calendar.
 Intervals are nonempty and half-open; timestamp arithmetic never wraps or saturates.
 Year-fraction arithmetic reduces exact wide intermediates before deciding whether a result fits i128.
 No time operation reads a system clock, filesystem or environment.
+Act/Act evaluates partial and whole Gregorian years without iterating over each day or year.
+30/360 uses Bond Basis and refuses sub-day input; reverse intervals negate the exact result.
+
+Ratio and decimal arithmetic reduce wide intermediates before checking final representation bounds.
+Rounding decomposes the actual IEEE-754 binary64 input and uses exact integer quotient/remainder;
+it never first multiplies a float by a decimal power. Rounding rules and sites are explicit.
+Unit conversion admits only registered exact factors and compatible bases. Green/oven-dry moisture
+conversion requires an explicit moisture convention and valid value. No density or log-rule factor
+is guessed from the numeric unit identifier.
 
 The minimum timestamp is -290308-12-21T19:59:05.224192Z. The Dec 22 date printed in the
 original §8.5/BD-031 example is one day late: floor(i64::MIN / 86,400,000,000) is
@@ -54,6 +74,8 @@ do not fabricate CLI envelopes or gate outcomes.
 
 IdError uses 110 for malformed/wrong-kind/ambiguous CLI identifiers. AnchorError and IdRegistryError
 use 218 for invalid canonical data. No implicit kind conversion, digest truncation or anchor sorting occurs.
+UnitsError reports unknown units, incompatible dimensions/bases, nonfinite values, invalid moisture,
+noncanonical inputs and overflow without silently relabelling quantities.
 Canonical-data errors use 218/exit 8; duplicate keys, nonfinite numbers, nonminimal escapes,
 noncanonical ordering and alternate typed representations refuse.
 
@@ -61,7 +83,7 @@ noncanonical ordering and alternate typed representations refuse.
 
 These primitives do not claim calibrated forestry predictions, economic value, an admitted runtime
 or a completed milestone. BD-030/031 remain open until their full integration and gate requirements are met. World/label joins,
-remaining DTOs, the source-pinned SHA/BLAKE3 corpus captures and the complete refusal envelope remain unfinished.
+remaining DTOs, quantity P-8 adapters, static claim checks, the source-pinned SHA/BLAKE3 corpus captures and the complete refusal envelope remain unfinished.
 
 ## Stack, lifts and analogues
 
@@ -81,7 +103,11 @@ wrong-kind pairs, 10,000 replay-anchor round trips/mutations, BLAKE3 vectors and
 including padding and arbitrary streaming splits. Canonical-codec tests include 4,096 V8 number
 oracles, binary64 exponent boundaries, random round trips, malformed input mutations and a fixed
 137-byte golden. Tooling and core retain identical float-engine bytes; a shortest-decimal tie
-regression protects the content-ID spelling from Rust/ES2015 formatter differences. Run the time tests with
+regression protects the content-ID spelling from Rust/ES2015 formatter differences.
+Units tests include 90,000 rational oracle cases, 14,070 independent integer rounding cases,
+IEEE-754 boundaries, all nine signed rounding laws, exact unit identities, full-width moisture
+fractions and conflicting registry definitions. Compile-fail examples enforce typed basis separation
+and prevent raw generic arithmetic from bypassing registry admission. Run the time tests with
 cargo test -p fforest-core time. Gate records and the WP-01 freeze remain separate unfinished work.
 
 ## Split or retirement

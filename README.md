@@ -1,12 +1,14 @@
 # FrankenForestry
 
-A plan, and a dependency graph of implementation tasks, for a bottom-up timberland-management simulation and an
-adversarial AI-agent gym in Rust, built on [asupersync](https://github.com/Dicklesworthstone/asupersync), the franken
+A bottom-up timberland-management simulation and an adversarial AI-agent gym being built in Rust, on [asupersync](https://github.com/Dicklesworthstone/asupersync), the franken
 suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its materials database, matdb.
 
-> **Status: planning stage. No code exists yet.** This repository holds a reviewed design plan of about 16,000 lines
-> and 645 [br](https://github.com/Dicklesworthstone/beads_rust) beads with their dependency edges, plus the evidence,
-> reviews and tooling behind both. In the plan's own terms (§0.4), nothing here is *Implemented*.
+> **Status: core foundations in progress.** `fforest-core` implements exact time and day counts, typed identifiers,
+> replay anchors, provenance hashes, canonical JSON, typed quantities, a unit registry and explicit decimal rounding.
+> The workspace also contains development and validation tooling. The growth, market, ledger, runtime and gym crates
+> remain scaffolds; there is no end-to-end forestry simulation yet. The reviewed plan and 645
+> [br](https://github.com/Dicklesworthstone/beads_rust) beads define the remaining work. Formal milestone and bead
+> completion still require their full acceptance evidence (§0.4).
 
 ## The problem it takes on
 
@@ -47,6 +49,35 @@ West Louisiana loblolly micro-gym built only from free data: TreeMap 2023 tree l
 terrain and LANDFIRE 2025. It adds 3–5 synthetic competing mills, three products and three contract forms, with
 Texas A&M Forest Service stumpage price reports as the only calibration anchor. It is the smallest closed loop that
 exercises every load-bearing mechanism.
+
+## Using the implemented core
+
+The dependency-free [core crate](fforest-core/src/lib.rs) provides these building blocks:
+
+| Module | Available behavior |
+|---|---|
+| [`time`](fforest-core/src/time.rs) | Full-range microsecond timestamps, Gregorian dates, half-open intervals, exact year fractions, and Act/365 Fixed, Act/360, Act/366, Act/Act and 30/360 Bond Basis day counts |
+| [`ids`](fforest-core/src/ids.rs) | Distinct identifier types, checked parsing for 22 CLI prefixes, canonical replay anchors and domain-separated content addresses |
+| [`sha256`](fforest-core/src/sha256.rs) | Streaming external-data checksums, distinct from internal BLAKE3 identifiers |
+| [`canonical`](fforest-core/src/canonical.rs) | Strict P-8 JSON bytes and typed scalar/time adapters, exact native integers, quoted wide integers and ES2015 floating-point spellings |
+| [`units`](fforest-core/src/units/mod.rs) | Checked rational arithmetic, typed quantities, 21 registered units, exact definitional conversions, explicit moisture conversions and admitted decimal quantities |
+| [`money`](fforest-core/src/money.rs) | The nine explicit rounding laws, rounding-site records and the shared day-count conventions; valuation and financial policies remain future work |
+
+Unit arithmetic preserves dimension, basis and the admitted unit definition. Green and oven-dry mass are distinct
+types. Exact quantities enter arithmetic through an explicit `UnitRegistry`; matching numeric unit IDs alone do
+not make conflicting definitions compatible. Empirical density, merchandising and log-rule conversions require
+their future registered cards.
+
+Run the implemented crate and the affected serialization tests with the pinned Rust toolchain:
+
+```bash
+cargo test -p fforest-core
+cargo test -p xtask p8::tests
+cargo test -p xtask toml::
+```
+
+The [core contract](fforest-core/CONTRACT.md) records the implemented scope and remaining integration work.
+These APIs support the next ledger, claim and domain implementations; they do not yet close M0.
 
 ## Milestones
 

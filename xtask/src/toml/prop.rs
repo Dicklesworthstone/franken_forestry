@@ -10,7 +10,11 @@ const SEED: u64 = 0x0028_F0E5_7EED_0527;
 const CASES: usize = 10_000;
 /// FNV-1a 64 over the canonical bytes of the `CASES` documents generated from `SEED`. Both readers assert this one
 /// value, so a pass in each shows they emit byte-identical canonical output for the same 10⁴ documents.
-const AGREEMENT_DIGEST: u64 = 0x9B7A_1EB4_45AC_11FD;
+/// The ties-to-even correction changes one of 39,314 floats in this corpus: bits 0x431f6e39913c0695
+/// are exactly 2211729451712933.25 and canonically spell 2211729451712933.2 (formerly .3). The old
+/// writer reproduces 0x9B7A_1EB4_45AC_11FD; independently replacing its sole occurrence with V8's
+/// JSON.stringify result and recomputing FNV-1a gives this corrected digest.
+const AGREEMENT_DIGEST: u64 = 0xE64A_10A4_F13E_0F92;
 
 struct Rng(u64);
 
@@ -242,6 +246,26 @@ fn fnv1a(hash: &mut u64, bytes: &[u8]) {
     for b in bytes {
         *hash ^= u64::from(*b);
         *hash = hash.wrapping_mul(0x0000_0100_0000_01B3);
+    }
+}
+
+#[test]
+fn corpus_shortest_decimal_tie_uses_even_significand() {
+    // This exact binary value exposed the old writer's tie rounding in the agreement corpus.
+    // Node/V8 JSON.stringify independently selects the even last digit for both signs.
+    let value = f64::from_bits(0x431f_6e39_913c_0695);
+    for (value, expected) in [
+        (value, "value = 2211729451712933.2\n"),
+        (-value, "value = -2211729451712933.2\n"),
+    ] {
+        let doc = Document {
+            root: Table {
+                entries: vec![("value".to_owned(), Value::Float(value))],
+            },
+        };
+        let bytes = to_canonical(&doc);
+        assert_eq!(bytes, expected.as_bytes());
+        assert_eq!(parse("tie", &bytes).unwrap(), doc);
     }
 }
 

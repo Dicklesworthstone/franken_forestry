@@ -1,0 +1,7 @@
+# registries/distribution_targets.toml (FMT-DISTTGT-1, BD-015), §30.6 TOML subset; at M0 only `version = 1`, no rows.
+# Rows are the owner's decision (OPEN-SUB-RIDER): [[target]] with target (the exact `--target` id, unique),
+# artifact_sha256 and approval_sha256 (64 lowercase hex over the raw artifact and owner-approval bytes), approval_path
+# (the repository path of that approval) and restricted_party (the owner's recorded finding; true refuses 269).
+# `xtask check-licences --artifact <path> --target <target>` refuses FFOREST-REF-269 (exit 7) for any target not
+# listed here, so the empty M0 allowlist holds every release.
+version = 1

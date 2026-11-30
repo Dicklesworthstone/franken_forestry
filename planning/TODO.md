@@ -82,6 +82,12 @@ done only with evidence: a commit, test output or bead close. When the list is e
   tests embed their fixtures (include_bytes!; the registry corpus check moved to xtask/tests/registry_corpus.rs), and
   xtask spawns no threads (gates stdin written inline, lifts golden output via a temp log, the measure-dir race test
   reworked). Unit tests incl. property; e2e 20/20
+- [x] BD-015 `xtask check-licences` (§30.7 G-RIDER) and FMT-DISTTGT-1 `registries/distribution_targets.toml` (M0:
+  `version = 1`, no rows). Internal mode: every external lock package from the Cargo registry cache by checksum, rider
+  crates (root LICENSE*/license-file member, not the manifest field) need an [[archive_licence]] row, rows' archive
+  and member bytes and the lines 12–62 rider slice (518/8; a missing .crate exits 5). Release mode `--artifact
+  --target`: held rows, unlisted/unapproved/restricted targets, artifact bytes, tar/tar.gz/zip only, root LICENSE
+  rule, rider slice (269/7). zip reader added (std); 50 unit tests incl. slice-only property; e2e 15/15
 - [x] e2e collectors (15 scripts) find the step marker anywhere in a line: cargo -q's progress dot could prefix a step
   line under rch and drop a passed step (seen once: gate_record.sh 10/11, exit 8)
 - [ ] Owner: add a `registries/hosts.toml` row: `xtask substrate-probe --host <id>` (and BD-027's first quarterly

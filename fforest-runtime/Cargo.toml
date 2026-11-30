@@ -1,0 +1,5 @@
+[package]
+name = "fforest-runtime"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true

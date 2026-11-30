@@ -1,0 +1,5 @@
+[package]
+name = "fforest-geo"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true

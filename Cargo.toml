@@ -1,0 +1,21 @@
+[workspace]
+resolver = "3"
+members = [
+    "xtask",
+    "fforest-core",
+    "fforest-claim",
+    "fforest-ledger",
+    "fforest-runtime",
+    "fforest-landbase",
+    "fforest-growth",
+    "fforest-market",
+    "fforest-gym",
+    "fforest-verify",
+    "fforest-cli",
+]
+exclude = ["ingest", "worker-fsim", "mcp", "experimental"]
+
+[workspace.package]
+edition = "2024"
+version = "0.0.0"
+publish = false

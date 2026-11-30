@@ -338,6 +338,14 @@ fn found_contracts(root: &Path, rel: &str, out: &mut Vec<String>) {
     }
 }
 
+/// Every `CONTRACT.md` under `root`, repository-relative and in walk order (hidden directories and `target` skipped).
+/// `xtask check-registries` (BD-008) scans the same set.
+pub fn contract_files(root: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    found_contracts(root, "", &mut out);
+    out
+}
+
 /// The result of a check: the required inventory, the contracts checked and every refusal.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Outcome {

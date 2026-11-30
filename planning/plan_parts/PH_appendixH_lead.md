@@ -38,7 +38,7 @@ tables (`exit_codes.toml`, `rounding_laws.toml`, its `sod_policy.toml`) and fore
 | `registries/gates.toml` (FMT-GATE-1) | frozen definitions/runs | §36.1, BD-007/540 | GATE-REG-01 |
 | `registries/lifts.toml` (FMT-LIFT-1) | lift and analogue rows | §31.7, BD-017 | GATE-LIFT-01 |
 | `registries/allowlist.toml` (FMT-ALLOW-1) | unlocks and contract inventory (§31.6) | §31.8, BD-004 | BD-003 |
-| `registries/hosts.toml` | owner-set `[[host]]` rows: id (`HostId`), kind (`local` or `build`), os, arch; a receipt from any other host fails (240) | ADR-SCOPE-05, BD-007 | `xtask gate record`; `xtask ci verify-receipt` (BD-021) |
+| `registries/hosts.toml` | owner-set `[[host]]` rows: id (`HostId`), kind (`local` or `build`), os, arch; a receipt from any other host fails (240) | §31.10, ADR-SCOPE-05, BD-007 | `xtask gate record`; `xtask ci verify-receipt` (BD-021) |
 | `registries/kernels.toml` | kernels with determinism class and cost budget | §12, §27.14 | `check-det`; cost gates |
 | `registries/upstream_asks.toml` (FMT-ASK-1) | UA-* asks and fallbacks | §34.4, BD-454 | GATE-SUB-02 |
 | `registries/sources.toml` (FMT-DATASRC-1) | data sources with vintage, licence tier, paywall and per-product `EvidenceMethod` | §33.7, App. E | `fforest-ingest`; `fforest data catalog` |

@@ -1192,7 +1192,7 @@ pub struct ReportingCalendar { pub source: SourceId, pub periods: PeriodRule }
 ### 8.6 Invariants, guards and refusals (all exit 3)
 
 - **INV-UNIT-1.** No public kernel function takes a bare `f64` for a physical or monetary quantity (INV-P2;
-  `xtask check-claims`).
+  `xtask check-claims`); its reviewed dimensionless exemptions are the rows of `registries/dimensionless_params.toml`.
 - **INV-UNIT-2.** No conversion happens without a registered definitional constant or a `ConversionCard`; every
   board-foot quantity carries its rule edition and merchandising spec.
 - **INV-UNIT-3.** Area- and mass-weighted means are invariant under splitting and merging lots or units (mining
@@ -9879,6 +9879,9 @@ comparison before M4 enables partner feedback without enabling outbox egress.
 | Land sale, acquisition, easement, carbon enrolment | R3 | few/yr | years–decades | per-effect, dual human |
 | Regulatory filing, RESULTS, investor disclosure | R3 | per unit | legal | signature act |
 
+Each class is a row of `registries/action_classes.toml` (FMT-ACLASS-1) with its risk tier, veto window, quote life
+and mandate eligibility.
+
 Magnitudes and lags are DESIGN or REPORT orders (B7 T5). Under lump-sum stumpage the buyer owns logistics, so the
 per-load lever exists only for the delivered and pay-as-cut share (E213). Dispatch has no registered tail estimator
 or data source, so it is unmandatable; even with both, §28.16's
@@ -15462,7 +15465,7 @@ tables (`exit_codes.toml`, `rounding_laws.toml`, its `sod_policy.toml`) and fore
 | `registries/gates.toml` (FMT-GATE-1) | frozen definitions/runs | §36.1, BD-007/540 | GATE-REG-01 |
 | `registries/lifts.toml` (FMT-LIFT-1) | lift and analogue rows | §31.7, BD-017 | GATE-LIFT-01 |
 | `registries/allowlist.toml` (FMT-ALLOW-1) | unlocks and contract inventory (§31.6) | §31.8, BD-004 | BD-003 |
-| `registries/hosts.toml` | owner-set `[[host]]` rows: id (`HostId`), kind (`local` or `build`), os, arch; a receipt from any other host fails (240) | ADR-SCOPE-05, BD-007 | `xtask gate record`; `xtask ci verify-receipt` (BD-021) |
+| `registries/hosts.toml` | owner-set `[[host]]` rows: id (`HostId`), kind (`local` or `build`), os, arch; a receipt from any other host fails (240) | §31.10, ADR-SCOPE-05, BD-007 | `xtask gate record`; `xtask ci verify-receipt` (BD-021) |
 | `registries/kernels.toml` | kernels with determinism class and cost budget | §12, §27.14 | `check-det`; cost gates |
 | `registries/upstream_asks.toml` (FMT-ASK-1) | UA-* asks and fallbacks | §34.4, BD-454 | GATE-SUB-02 |
 | `registries/sources.toml` (FMT-DATASRC-1) | data sources with vintage, licence tier, paywall and per-product `EvidenceMethod` | §33.7, App. E | `fforest-ingest`; `fforest data catalog` |

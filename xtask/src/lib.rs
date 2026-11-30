@@ -41,6 +41,7 @@ pub mod gates;
 pub mod names;
 pub mod p8;
 pub mod refusals;
+pub mod registries;
 pub mod sha256;
 pub mod stack;
 #[cfg(test)]

@@ -1,5 +1,5 @@
 # App. I refusal catalogue rows (BD-006 fixture), written by `xtask import-refusals`.
-# source COMPREHENSIVE_PLAN_FOR_FRANKEN_FORESTRY.md sha256 c065f899dc8dfc5be2fbf2ef0eaaecc61eed40a30b9555faf73943fd1c3f6b55
+# source COMPREHENSIVE_PLAN_FOR_FRANKEN_FORESTRY.md sha256 617543cdf20c23c67e0f49470957029c6810c976c6f07825b805c10f0b6e63f0
 # code	name	exit	owner
 FFOREST-REF-101	ConservationResidual, generic; owner codes fire instead	8	9.5
 FFOREST-REF-102	SupportMismatch	3	9.5

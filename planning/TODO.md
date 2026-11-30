@@ -23,6 +23,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
   check_contracts 6/6, committed tree ok (20 inventory contracts); bead closed (solo re-run, disclosed)
 - [x] BD-002 ADR-NAME-01 and xtask check-names (FFOREST-REF-523): lib 304, e2e check_names 9/9; bead closed
   (solo re-run, disclosed; the real-tree run needs `git ls-files`, so the e2e's git-indexed clean copy stands in)
+- [x] BD-008 xtask check-registries GATE-REG-01 (FFOREST-REF-528): lib 329 (+25), e2e check_registries 8/8,
+  committed tree ok (53 H.1 rows, 1348 register lines, 103 gate rows, 20 §36 gates pending); bead closed (solo
+  re-run, disclosed). Fixed 3 plan defects the check found (P4 §28.5 → action_classes.toml, P2 §8.6 →
+  dimensionless_params.toml, H.1 hosts owner → §31.10); App. I fixture header re-pointed to the new plan sha
 - [ ] Then follow `br ready` in priority order, and use `bv --robot-plan` to choose among parallel tracks. Mark each
   bead in_progress when started and close it only with evidence (§0.4 close-reason form)
 
@@ -40,6 +44,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [ ] README status banner: change "no code exists" once real crates have content
 
 ## Owner items (the user's to decide)
+
+- BD-008 owner-citation reading: a row passes when at least ONE named owner section cites its path (lenient);
+  the strict reading (every named section) would flag 4 rows (refusals App. I, protocols §23, dialects §24,
+  kernels §27.14). Confirm lenient, or say strict and I will fix those 4 owner cells
 
 - [ ] FF-SIM-00 is on frankensim origin/main: confirm it was intended, then update the plan and the r6_P5 check
 - [ ] Six owner rulings in planning/beads/B3_OWNER_QUEUE.md (03-43, 03-71, 07b-13, 07b-16, 15a-07, 20-59)

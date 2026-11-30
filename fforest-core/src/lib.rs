@@ -3,6 +3,7 @@
 
 pub mod authz;
 pub mod canonical;
+pub mod cas;
 pub mod card_conventions;
 pub mod ids;
 pub mod lift;

@@ -903,16 +903,26 @@ fn git_times(root: &Path, args: &[&str]) -> Result<Vec<i64>, AllowError> {
         .collect()
 }
 
-/// Read the tree under `root` for `file`'s active row.
-pub fn inventory(root: &Path, file: &AllowFile) -> Result<Inventory, AllowError> {
-    let mut inv = Inventory::default();
+/// The members of every workspace present under `root` (one per closure root), by `cargo metadata --no-deps`,
+/// sorted by directory. `xtask check-names` (BD-002) reads the same list.
+pub fn packages(root: &Path) -> Result<Vec<Package>, AllowError> {
+    let mut packages = Vec::new();
     for closure in ClosureId::ALL {
         let Some(rel) = closure.root() else { continue };
         if root.join(rel).join("Cargo.toml").is_file() {
-            inv.packages.extend(metadata(root, *closure, rel)?);
+            packages.extend(metadata(root, *closure, rel)?);
         }
     }
-    inv.packages.sort_by(|a, b| a.dir.cmp(&b.dir));
+    packages.sort_by(|a, b| a.dir.cmp(&b.dir));
+    Ok(packages)
+}
+
+/// Read the tree under `root` for `file`'s active row.
+pub fn inventory(root: &Path, file: &AllowFile) -> Result<Inventory, AllowError> {
+    let mut inv = Inventory {
+        packages: packages(root)?,
+        ..Inventory::default()
+    };
     scan_crate_dirs(root, "", &mut inv.crate_dirs)?;
     files_under(
         &root.join(WORKFLOWS_DIR),

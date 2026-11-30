@@ -21,7 +21,8 @@ done only with evidence: a commit, test output or bead close. When the list is e
   card_conventions 3/3, BD-028 byte-identity tests 51/51; bead closed (solo re-run, disclosed)
 - [x] BD-003 CONTRACT.md template, 20 stubs and xtask check-contracts (FFOREST-REF-525): lib 289, e2e
   check_contracts 6/6, committed tree ok (20 inventory contracts); bead closed (solo re-run, disclosed)
-- [~] BD-002 ADR-NAME-01 and xtask check-names
+- [x] BD-002 ADR-NAME-01 and xtask check-names (FFOREST-REF-523): lib 304, e2e check_names 9/9; bead closed
+  (solo re-run, disclosed; the real-tree run needs `git ls-files`, so the e2e's git-indexed clean copy stands in)
 - [ ] Then follow `br ready` in priority order, and use `bv --robot-plan` to choose among parallel tracks. Mark each
   bead in_progress when started and close it only with evidence (§0.4 close-reason form)
 

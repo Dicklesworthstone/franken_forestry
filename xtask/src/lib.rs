@@ -38,6 +38,7 @@ pub mod allowlist;
 mod blake3_b3sum;
 pub mod contracts;
 pub mod gates;
+pub mod names;
 pub mod p8;
 pub mod refusals;
 pub mod sha256;

@@ -1,12 +1,58 @@
-//! Explicit decimal rounding conventions shared by exact quantities and money.
+//! Exact, basis-aware money and bounded discount arithmetic (BD-039/653).
 //!
-//! This module implements rounding, not currency conversion, financial valuation,
-//! ledger admission or the certified discount engine (BD-039/653).
+//! Amounts keep their immutable accounting unit version and economic basis.
+//! Non-mantissa inputs require one explicit rounding record. The arithmetic is
+//! pure and performs no I/O, ledger posting or external unit admission.
+mod amount;
+mod basis;
+mod codec;
+pub mod discount;
+pub mod wide;
 pub use crate::time::DayCount;
 use crate::{
     ids::RoundingSiteId,
     units::{ExactQty, UnitsError},
 };
+pub use amount::{DatedCash, FaUnitRef, FaUnitScales, Money, MoneyRoundingRecord};
+pub use basis::{Financing, MoneyBasis, MoneyBasisBook, MoneyBasisId, PriceLevel, TaxBasis};
+pub use discount::{
+    Compounding, DiscountBounds, DiscountOutcome, DiscountRecord, RateClaim, RateSource,
+};
+
+/// Catalogue-backed failure plus the offending input details. No money is
+/// produced by a failed operation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MoneyError {
+    pub refusal: crate::refusal::Refusal,
+    pub detail: String,
+}
+impl MoneyError {
+    pub(crate) fn new(
+        code: crate::refusal::RefusalCode,
+        field: &str,
+        detail: impl Into<String>,
+    ) -> Self {
+        Self {
+            refusal: crate::refusal::Refusal::at(code, field)
+                .expect("completed money refusal and static locator"),
+            detail: detail.into(),
+        }
+    }
+    pub fn code(&self) -> crate::refusal::RefusalCode {
+        self.refusal.code()
+    }
+}
+impl std::fmt::Display for MoneyError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {}", self.code(), self.detail)
+    }
+}
+impl std::error::Error for MoneyError {}
+impl From<wide::WideError> for MoneyError {
+    fn from(value: wide::WideError) -> Self {
+        Self::new(value.code(), "money.arithmetic", value.to_string())
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]

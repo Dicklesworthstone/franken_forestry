@@ -18,6 +18,8 @@ explicit moisture conversions and exact decimal rounding. DayCount supplies five
 BD-058 now supplies the strict P-8 byte codec, scalar/container adapters, 225 primitive identifier
 adapters and the specified time and quantity wire DTOs.
 BD-034 now supplies measurement identity and explicit directional method-edition mappings.
+BD-039/653 now supply basis-aware exact money and work-bounded discount proofs. Money arithmetic
+requires an explicitly admitted immutable FA unit scale; the external FA pin remains unadmitted.
 Ledger I/O, system clocks, time zones, growth models, runtime admission and financial policy stay outside this crate.
 
 ## Public types and formats
@@ -47,8 +49,24 @@ against a caller-provided registry before public arithmetic. ExactValue retains 
 unit definition; typed exact quantities retain their admitted definition as well. Reusing an ID with
 a different definition does not make values compatible.
 
-Money currently owns only the nine RoundingRule variants, explicit Rounding/RoundingRecord data and
-the shared DayCount re-export. No valuation, currency model or owner policy is claimed.
+Money exposes FaUnitRef, FaUnitScales, MoneyBasis/MoneyBasisId/MoneyBasisBook, Money, DatedCash,
+RateClaim and the nine RoundingRule variants with explicit Rounding data.
+FMT-MONEYBASIS-1 binds price level, tax basis and financing by a domain-separated content address;
+the basis book rejects forged identities. FaUnitScales contains caller-admitted immutable definitions,
+with no inferred currency scale or unverified FA table embedded. Money::from_fraction consumes exact
+major-unit rationals and returns one MoneyRoundingRecord alongside the minor-unit amount. Its
+output retains the FA unit and money basis, without assigning a measurement-unit identifier to cash.
+The record codec checks the exact input proves the rounded mantissa; external FA admission still
+belongs to the caller. The existing quantity RoundingRecord remains separate.
+
+money::wide provides capped sign/magnitude WideInt and reduced WideFrac arithmetic plus WorkBudget.
+money::discount discounts DatedCash at settlement times under all five exact DayCount conventions.
+Annual integer horizons and perfect rational roots stay exact; fractional annual and continuous
+horizons use outward dyadic log/exp enclosures. FMT-DISCOUNT-1 records the inputs digest, exact or
+outward fraction bytes, method, work usage, declared rounding and final mantissa. Bounds are in major
+currency units; the low-level discount_terms input is explicitly in integer minor units. Its numeric
+input digest uses a separate context from the basis-aware settled-cash input format. Record decoding
+verifies canonical fractions and that every bound endpoint proves the recorded rounded amount.
 
 The units module also exposes S0 EvidenceClass (eight classes, deliberately no total ordering),
 checked DistSpec (Normal, LogNormal, Gamma, Beta, StudentT, Uniform, explicit-basis Dirac and exact
@@ -83,6 +101,16 @@ Unit conversion admits only registered exact factors and compatible bases. Green
 conversion requires an explicit moisture convention and valid value. No density or log-rule factor
 is guessed from the numeric unit identifier.
 
+G-MONEY checks the admitted unit, immutable version, economic basis and checked i128 range.
+Discount rates must match cash-flow bases. All signed legs are combined before the single final
+rounding; intermediates never use f64. G-DISCOUNT caps every integer at 128 u32 limbs and charges a
+work budget before arithmetic. discount-v1 permits at most 2^24 work units, lowerable by the caller.
+The enclosure precision starts at 64 bits and doubles; log and exp use the explicit §8.4 series-tail
+bounds with directed intermediate rounding. If the aggregate endpoints do not prove one rounded
+mantissa within the limits, no Money is returned. The error retains the last completed enclosure,
+when one exists, and the consumed budget. Canonical fractions reject negative zero, high zero limbs,
+unreduced values and nonpositive denominators.
+
 The minimum timestamp is -290308-12-21T19:59:05.224192Z. The Dec 22 date printed in the
 original §8.5/BD-031 example is one day late: floor(i64::MIN / 86,400,000,000) is
 -106,751,992, the Gregorian epoch-day of Dec 21. The regression suite independently
@@ -102,11 +130,23 @@ noncanonical inputs and overflow without silently relabelling quantities.
 Canonical-data errors use 218/exit 8; duplicate keys, nonfinite numbers, nonminimal escapes,
 noncanonical ordering and alternate typed representations refuse.
 
+MoneyError carries a catalogue-backed Refusal and input-specific detail: 107 for an unknown FA unit,
+115 for a missing/mismatched basis or unit version, 116 for mixed currencies, 117 for a rate/cash basis
+mismatch, 121 for missing or wrong-scale rounding, and 111 for actual final i128 range overflow.
+Annual 1+r<=0 refuses 210. Work/limb exhaustion without a rounding proof is 242, distinct from 111.
+DiscountError additionally carries work evidence and the last completed bounds; failure creates no
+postable amount. Malformed fraction or discount-record bytes refuse 218.
+
 ## No claims
 
 These primitives do not claim calibrated forestry predictions, economic value, an admitted runtime
 or a completed milestone. BD-030/031 remain open until their full integration and gate requirements are met. World/label joins,
 remaining DTOs and rounding-history adapters, static claim checks, the source-pinned SHA/BLAKE3 corpus captures and the complete refusal envelope remain unfinished.
+
+The money implementation does not supply FX series, deflator or tax rebasing, FA admission, posting-leg
+allocation, an economic forecast or an appraisal. The specified FA revision
+b91345bc593669140b3b748cac98781b3ece8c92 was not retrievable; no replacement source pin is asserted.
+Money and discount library coverage does not close BD-039/653 or certify an unrun cross-ISA gate.
 
 ## Stack, lifts and analogues
 
@@ -139,7 +179,14 @@ Measurement-identity tests cover 100,000 deterministic method/kind/basis pairs, 
 non-transitive mapping, duplicate preservation and malformed canonical inputs. The direct-library
 probe is exercised by `bash e2e/wp01_measurand.sh`: canonical bytes, unequal editions, registered
 mapping, unmapped refusal and invalid registration. This supplies library behavior and evidence,
-not a completed BD-034 gate or the later registered `fforest units` command surface.
+not a completed BD-034 gate or the future units command surface.
+
+Money tests cover the independent §8.4 30/35/60/100-year cent answers, irrational half-year and
+continuous discounting, exact perfect roots, all nine signed tie laws, aggregate rounding, basis and
+unit mismatches, malformed fraction bytes, bounded work, true range overflow and canonical proof
+records. Independent Decimal(precision=100) vectors exercise positive/negative rates and times;
+the enclosure path is also compared against exact rational truths at increasing precision.
+Run `cargo test -p fforest-core money::` for this scope.
 
 ## Split or retirement
 

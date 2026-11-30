@@ -82,6 +82,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
   tests embed their fixtures (include_bytes!; the registry corpus check moved to xtask/tests/registry_corpus.rs), and
   xtask spawns no threads (gates stdin written inline, lifts golden output via a temp log, the measure-dir race test
   reworked). Unit tests incl. property; e2e 20/20
+- [x] BD-016 FMT-CROSS-1 `registries/crossings.toml` (16 rows: 14 INV-SUB-1 table rows, FA and CLI envelope two-way),
+  `xtask check-crossings` (522: main->ingest/worker-fsim/mcp Cargo edges at any target, banned crates in main's lock
+  outside FF-AS-00's set, off-list path deps from sealed closures, INV-CX-4 never-named paths, registry defects; 563: FA
+  packages in any forestry lock) and `xtask check-formats` (520: sibling types reachable from FMT-doc'd types). 47 unit
+  tests incl. determinism/removal property and real `cargo metadata` temp workspaces; e2e 12/12
 - [x] BD-015 `xtask check-licences` (§30.7 G-RIDER) and FMT-DISTTGT-1 `registries/distribution_targets.toml` (M0:
   `version = 1`, no rows). Internal mode: every external lock package from the Cargo registry cache by checksum, rider
   crates (root LICENSE*/license-file member, not the manifest field) need an [[archive_licence]] row, rows' archive

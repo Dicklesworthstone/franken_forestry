@@ -1,0 +1,118 @@
+# registries/crossings.toml (FMT-CROSS-1, BD-016), §30.6 TOML; one [[crossing]] per INV-SUB-1 table row and direction.
+# crossing: the §30.5 table's Crossing cell; from/to: ClosureId variant names (Main, Ingest, WorkerFsim, Mcp,
+# ExternalFa, Experimental; B3D-WP-00-16); formats: the row's FMT ids, or an FF-* stack-row id for an external format
+# (FA's CLI JSON is FF-FA-00); owner: the row's owning section. A new crossing needs its row and FMT id before its
+# producer bead lands (522). `xtask check-crossings` validates this file; G-XCHG (BD-117) and GATE-SUB-01 (BD-077) read
+# the listed formats from it.
+
+[[crossing]]
+crossing = "sealed Landbase"
+from = "Ingest"
+to = "Main"
+formats = ["FMT-LB-1"]
+owner = "P3A §13"
+
+[[crossing]]
+crossing = "corpus bundle (manifest, records, notices)"
+from = "Ingest"
+to = "Main"
+formats = ["FMT-CORPUS-1", "FMT-DATASRC-1", "FMT-NOTICE-1"]
+owner = "P5B §33"
+
+[[crossing]]
+crossing = "quarantine output (report, emitted rows: corpus tables, §28.12 uploads)"
+from = "Ingest"
+to = "Main"
+formats = ["FMT-DATASRC-1"]
+owner = "P5B §33.4"
+
+[[crossing]]
+crossing = "analog mill universe"
+from = "Ingest"
+to = "Main"
+formats = ["FMT-MILLU-1"]
+owner = "§33.8"
+
+[[crossing]]
+crossing = "resolver snapshots, with mirror and publication evidence; no witness"
+from = "Ingest"
+to = "Main"
+formats = ["FMT-SNAP-1"]
+owner = "P2 §12.4, §33.9"
+
+[[crossing]]
+crossing = "FIA pair corpus and hold-out manifest"
+from = "Ingest"
+to = "Main"
+formats = ["FMT-FIAPAIR-1"]
+owner = "P3A §14"
+
+[[crossing]]
+crossing = "BC plot-pair corpus"
+from = "Ingest"
+to = "Main"
+formats = ["FMT-BCCORPUS-1"]
+owner = "P3A §14"
+
+[[crossing]]
+crossing = "worker reduced surfaces"
+from = "WorkerFsim"
+to = "Main"
+formats = ["FMT-SURF-1"]
+owner = "§32.8"
+
+[[crossing]]
+crossing = "worker card-claim table"
+from = "WorkerFsim"
+to = "Main"
+formats = ["FMT-CARDPARITY-1"]
+owner = "§32.13"
+
+[[crossing]]
+crossing = "FA intent, plan and reply JSON"
+from = "Main"
+to = "ExternalFa"
+formats = ["FMT-FAINTENT-1", "FF-FA-00"]
+owner = "P3C §25"
+
+[[crossing]]
+crossing = "FA intent, plan and reply JSON"
+from = "ExternalFa"
+to = "Main"
+formats = ["FMT-FAINTENT-1", "FF-FA-00"]
+owner = "P3C §25"
+
+[[crossing]]
+crossing = "CLI envelope"
+from = "Mcp"
+to = "Main"
+formats = ["FMT-ENV-1"]
+owner = "P2 §11.4"
+
+[[crossing]]
+crossing = "CLI envelope"
+from = "Main"
+to = "Mcp"
+formats = ["FMT-ENV-1"]
+owner = "P2 §11.4"
+
+[[crossing]]
+crossing = "data-leaf result line (`fforest-ingest` stdout, retained in CAS)"
+from = "Ingest"
+to = "Main"
+formats = ["FMT-DATASRC-1"]
+owner = "P5B §33.7"
+
+[[crossing]]
+crossing = "mill rank key and sealed haul cells (a `fforest-mirror` file, mode 0400)"
+from = "Main"
+to = "Ingest"
+formats = ["FMT-MILLKEY-1"]
+owner = "P4 §27.7, P5B §33.8"
+
+[[crossing]]
+crossing = "pre-sale package classifications (one manifest per package, beside its snapshot)"
+from = "Ingest"
+to = "Main"
+formats = ["FMT-PRESALE-1"]
+owner = "P5B §33.8"

@@ -3,8 +3,9 @@
 
 use std::process::ExitCode;
 use xtask::{
-    allowlist, artifacts, caps, close_reasons, contracts, deny, drift, features, gates, layers,
-    licences, lifts, names, pins, refusals, registries, runtime_ids, stack, verbs,
+    allowlist, artifacts, caps, close_reasons, contracts, crossings, deny, drift, features,
+    formats, gates, layers, licences, lifts, names, pins, refusals, registries, runtime_ids, stack,
+    verbs,
 };
 
 const USAGE: &str = "usage: xtask <command> [options]
@@ -21,6 +22,8 @@ commands:
   check-runtime-ids [--root <dir>] [--metadata-dir <dir>] [--json]
   check-caps [--root <dir>] [--json]
   check-licences [--root <dir>] [--crate-dir <dir>]... | [--root <dir>] --artifact <path> --target <target>
+  check-crossings [--root <dir>]
+  check-formats [--root <dir>]
   check-layers    [--root <dir>] [--graph <path>]
   check-artifacts [--root <dir>] [--issues <path>] [--checks <path>]
   check-deny      [--root <dir>] [--lock <path>] [--deny <path>] [--stack <path>] [--metadata <path>]
@@ -48,6 +51,8 @@ fn main() -> ExitCode {
         Some("check-runtime-ids") => runtime_ids::check_command(&args[1..]),
         Some("check-caps") => caps::check_command(&args[1..]),
         Some("check-licences") => licences::check_command(&args[1..]),
+        Some("check-crossings") => crossings::check_command(&args[1..]),
+        Some("check-formats") => formats::check_command(&args[1..]),
         Some("check-layers") => layers::check_command(&args[1..]),
         Some("check-artifacts") => artifacts::check_command(&args[1..]),
         Some("check-deny") => deny::check_command(&args[1..]),

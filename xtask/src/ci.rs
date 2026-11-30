@@ -118,6 +118,20 @@ pub const CHECKS: &[CiStep] = &[
         consumes: &["FMT-STACK-1"],
     },
     CiStep {
+        name: "check-crossings",
+        bead: "BD-016",
+        argv: &["check-crossings"],
+        produces: &[],
+        consumes: &["FMT-CROSS-1", "FMT-STACK-1"],
+    },
+    CiStep {
+        name: "check-formats",
+        bead: "BD-016",
+        argv: &["check-formats"],
+        produces: &[],
+        consumes: &[],
+    },
+    CiStep {
         name: "check-lifts",
         bead: "BD-017",
         argv: &["check-lifts"],

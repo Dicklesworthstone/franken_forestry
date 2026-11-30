@@ -17,6 +17,7 @@
 //! ```
 
 use crate::refusal::RefusalCode;
+pub use crate::snapshot::{DocRef, Snapshot};
 use std::collections::BTreeSet;
 use std::fmt;
 use std::str::FromStr;

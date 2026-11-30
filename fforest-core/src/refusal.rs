@@ -12,6 +12,7 @@ use crate::ids::{
     AnchorError, Digest32, IdError, IdRegistryError, RegistryRef, RoleId, TypedId, VerbId,
 };
 
+mod availability;
 mod catalogue;
 mod codec;
 mod commands;
@@ -289,6 +290,17 @@ pub struct Refusal {
 }
 
 impl Refusal {
+    /// G-TIME-2 with validated numeric context. Teaching text is
+    /// deterministically reconstructed on decode; commands and retry policy
+    /// remain fixed by the catalogue.
+    pub fn availability_lookahead(
+        record: &crate::time::RecordRef,
+        available: &crate::time::TimeBounds,
+        decision: crate::time::ForestTime,
+    ) -> Result<Self, RefusalError> {
+        Self::at(REF_108, availability::locator(record, available, decision)?)
+    }
+
     pub fn at(code: RefusalCode, where_: impl Into<String>) -> Result<Self, RefusalError> {
         Self::builder_at(code, where_)?.build()
     }
@@ -463,17 +475,20 @@ impl RefusalBuilder<'_> {
         if let Some((role, verb)) = self.role {
             requires_input.push(InputNeed::Role { role, verb });
         }
+        let teaching = availability::teaching(self.row.code, &self.where_)?;
+        let (what, fix_hint) =
+            teaching.unwrap_or_else(|| (self.row.what.clone(), resolved.fix_hint));
         let refusal = Refusal {
             code: self.row.code,
             retryable: self.row.retryable,
             retry_after_s: self.row.retry_after_s,
-            what: self.row.what.clone(),
+            what,
             where_: self.where_,
             why: self.why,
             stale_refs: self.stale_refs,
             fix_cmd: self.typo.or(resolved.fix_cmd),
             requires_input,
-            fix_hint: resolved.fix_hint,
+            fix_hint,
             alternatives: resolved.alternatives,
             docs: self.row.docs.clone(),
         };

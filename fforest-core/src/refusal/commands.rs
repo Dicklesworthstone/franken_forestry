@@ -603,7 +603,11 @@ fn recover_held(
 
 pub(super) fn validate_refusal(refusal: &Refusal, verbs: &VerbTable) -> Result<(), RefusalError> {
     let row = live_row(refusal.code)?;
-    if refusal.what != row.what
+    let teaching = availability::teaching(refusal.code, &refusal.where_)?;
+    let expected_what = teaching
+        .as_ref()
+        .map_or(row.what.as_str(), |(what, _)| what);
+    if refusal.what != expected_what
         || refusal.retryable != row.retryable
         || refusal.retry_after_s != row.retry_after_s
         || refusal.docs != row.docs
@@ -646,8 +650,11 @@ pub(super) fn validate_refusal(refusal: &Refusal, verbs: &VerbTable) -> Result<(
         validate_verb_name(verb.as_str())?;
         expected_needs.push(roles[0].clone());
     }
+    let expected_hint = teaching
+        .as_ref()
+        .map_or(resolved.fix_hint.as_str(), |(_, hint)| hint);
     if refusal.requires_input != expected_needs
-        || refusal.fix_hint != resolved.fix_hint
+        || refusal.fix_hint != expected_hint
         || refusal.alternatives != resolved.alternatives
     {
         return Err(invalid(

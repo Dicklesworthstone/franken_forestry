@@ -16,8 +16,8 @@
 //! The original §8.5 December 22 minimum was one day late; the independent
 //! leap-day-count regression preserves the integer epoch and Gregorian rules.
 //!
-//! Errors here are structural [`TimeError`] values. The calling boundary maps
-//! them to its registered refusal; this S0 module does not construct a refusal.
+//! Arithmetic errors are structural [`TimeError`] values mapped by the calling
+//! boundary. The temporal query guard emits the registered availability refusal.
 
 use std::cmp::Ordering;
 use std::fmt;
@@ -31,6 +31,13 @@ pub use day_count::{DayCount, DayCountError};
 #[path = "time/evidence.rs"]
 mod evidence;
 pub use evidence::{RecordTime, TimeBounds, TimeEvidence, TimeSource};
+
+#[path = "time/temporal.rs"]
+pub mod temporal;
+pub use temporal::{
+    AsOf, RecordRef, Stamped, TemporalStamp, VintageRef, as_of_decision, as_published, for_period,
+    require_available_by,
+};
 
 /// Every UTC civil day has this many microseconds (no leap seconds).
 pub const MICROS_PER_DAY: u64 = 86_400_000_000;

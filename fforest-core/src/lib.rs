@@ -5,12 +5,14 @@ pub mod authz;
 pub mod canonical;
 pub mod card_conventions;
 pub mod cas;
+pub mod data_contract;
 pub mod ids;
 pub mod lift;
 pub mod money;
 pub mod refusal;
 pub mod registry;
 pub mod sha256;
+pub mod snapshot;
 pub mod time;
 pub mod units;
 

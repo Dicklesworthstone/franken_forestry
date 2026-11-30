@@ -39,7 +39,8 @@ failed = False
 with log.open('w', encoding='utf8') as output:
     for name, operation, exit_code, expected in cases:
         data = (root / 'fforest-core/tests/fixtures/measurand' / (name + '.json')).read_bytes()
-        result = subprocess.run([binary, operation], input=data, capture_output=True)
+        request = json.dumps({'op': operation, 'input': json.loads(data)}, sort_keys=True, separators=(',', ':')).encode()
+        result = subprocess.run([binary], input=request, capture_output=True)
         if result.stderr:
             sys.stderr.buffer.write(result.stderr)
         try:
@@ -59,7 +60,7 @@ with log.open('w', encoding='utf8') as output:
         failed |= not ok
         row = {
             'ts': datetime.datetime.now(datetime.timezone.utc).isoformat().replace('+00:00', 'Z'),
-            'bead': 'BD-034', 'step': name, 'input_sha256': hashlib.sha256(data).hexdigest(),
+            'bead': 'BD-034', 'step': name, 'input_sha256': hashlib.sha256(request).hexdigest(),
             'expected': expected, 'observed': observed, 'verdict': 'pass' if ok else 'fail',
             'exit_code': result.returncode,
         }

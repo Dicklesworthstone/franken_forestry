@@ -1,7 +1,7 @@
 //! Direct-library BD-034 probe; stdin/stdout only, no registry or storage I/O.
 use fforest_core::canonical::{self, Canonical, Error, Value, obj, require_fields};
 use fforest_core::ids::CardRef;
-use fforest_core::refusal::Refusal;
+use fforest_core::refusal::{REF_110, Refusal};
 use fforest_core::units::{EditionMix, MappingIndex, MappingKey, MeasurandId, check_edition_mix};
 use std::io::{self, Read, Write};
 
@@ -46,11 +46,6 @@ fn run(op: &str, input: &[u8]) -> Result<Value, Refusal> {
 }
 
 fn main() {
-    let args: Vec<_> = std::env::args().skip(1).collect();
-    if args.len() != 1 || !matches!(args[0].as_str(), "encode" | "compare" | "mix" | "register") {
-        eprintln!("usage: measurand_probe encode|compare|mix|register < canonical.json");
-        std::process::exit(2);
-    }
     let mut input = Vec::new();
     if io::stdin().take(65_537).read_to_end(&mut input).is_err() {
         eprintln!("cannot read stdin");
@@ -59,7 +54,7 @@ fn main() {
     let result = if input.len() > 65_536 {
         Err(Refusal::from(Error::new(0, "probe input exceeds 64 KiB")))
     } else {
-        run(&args[0], &input)
+        request(&input)
     };
     let (value, exit) = match result {
         Ok(value) => (value, 0),
@@ -75,4 +70,17 @@ fn main() {
         std::process::exit(5);
     }
     std::process::exit(i32::from(exit));
+}
+
+// S0 examples use stdin/stdout only, like the kernel they exercise. The
+// operation is explicit data, never an ambient environment or argument read.
+fn request(bytes: &[u8]) -> Result<Value, Refusal> {
+    let request = canonical::decode(bytes)?;
+    require_fields(&request, &["op", "input"])?;
+    let op = String::from_value(request.get("op").expect("validated fields"))?;
+    if !matches!(op.as_str(), "encode" | "compare" | "mix" | "register") {
+        return Err(Refusal::at(REF_110, "probe.op").expect("fixed usage refusal"));
+    }
+    let payload = canonical::encode(request.get("input").expect("validated fields"))?;
+    run(&op, &payload)
 }

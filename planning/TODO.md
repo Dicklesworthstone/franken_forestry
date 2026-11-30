@@ -110,6 +110,17 @@ done only with evidence: a commit, test output or bead close. When the list is e
   bottleneck shares, §40.8 agreement nodes (late ones drawn conditional on elapsed days, with dependents' P90 shift),
   refit per class at >= 10 closed beads. Day 0 = root commit date; now = the export's latest timestamp. Minimal
   `xtask::capabilities` reader (id, beads). 37 unit tests incl. the constant-duration critical-path property; e2e 8/8
+- [~] BD-021 `xtask ci` (open: the xtask digest is not re-derived). One command for dsr: refuses a dirty or partial
+  checkout and an unregistered host (240); the §31.10 step order (gate checks, registered checks by bead,
+  `cargo test --locked` per workspace, `xtask planted`); every step runs, exit = first failing step's (1, signals and
+  spawn failures map to 8); outputs kept under target/ci/<commit>/run-<n>-<host>/; FMT-CIRECEIPT-1 receipt appended to
+  the commit's `refs/notes/fforest-ci` note (union-merge safe); `ci compare` and `ci verify-receipt [--notes]` (hosts
+  read at <old>). docs/delivery/ci_dsr.md has the dsr entry and procedure. Also fixed in `xtask planted` (BD-020): a
+  fixture's cargo test now builds into its own target dir (shared artifacts poisoned the clean tree's next test run).
+  OPEN: rebuilding xtask from a checkout gives a different digest (debug builds embed the path), so the "xtask digest
+  re-derivable" clause needs a reproducible build recipe and a same-os/arch build host
+- [ ] Owner: register two `registries/hosts.toml` rows for `xtask ci` (local and build host, same os/arch so the
+  xtask digests can agree) and add the franken_forestry entry from docs/delivery/ci_dsr.md to ~/.config/dsr/repos.yaml
 - [ ] Owner: fill `registries/schedule.toml` (seed, rework_q, default_p90, caps.agent, caps.specialist) before the
   first schedule report (B3D-WP-00-27)
 - [ ] Owner: add a `registries/hosts.toml` row: `xtask substrate-probe --host <id>` (and BD-027's first quarterly

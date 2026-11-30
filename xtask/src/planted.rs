@@ -803,7 +803,10 @@ fn write_tree(from: &Path, to: &Path) -> Result<(), String> {
 }
 
 impl Runner {
-    fn execute(&self, step: &Step, tree: &Path, cargo_home: Option<&Path>) -> Ran {
+    /// Run one step in `tree`. A cargo step builds into `target` (the fixture's own directory under the scratch
+    /// run): cargo gives a workspace package the same artifact hash in every checkout, so a planted tree built into
+    /// the caller's CARGO_TARGET_DIR would leave its artifacts fresh-looking there for the clean tree.
+    fn execute(&self, step: &Step, tree: &Path, cargo_home: Option<&Path>, target: &Path) -> Ran {
         let mut cmd = match step {
             Step::Xtask(argv) => {
                 let mut c = Command::new(&self.xtask);
@@ -812,7 +815,9 @@ impl Runner {
             }
             Step::CargoTest(args) => {
                 let mut c = Command::new(&self.cargo);
-                c.args(["test", "--locked", "--offline"]).args(args);
+                c.args(["test", "--locked", "--offline"])
+                    .args(args)
+                    .env("CARGO_TARGET_DIR", target);
                 c
             }
         };
@@ -899,9 +904,10 @@ impl Runner {
                 return o;
             }
         };
+        let target = self.scratch.join(format!("{}.target", fx.id));
         let runs: Vec<Ran> = plan(&fx.expect, &subst)
             .iter()
-            .map(|s| self.execute(s, &tree, home.as_deref()))
+            .map(|s| self.execute(s, &tree, home.as_deref(), &target))
             .collect();
         let mut log = String::new();
         for r in &runs {

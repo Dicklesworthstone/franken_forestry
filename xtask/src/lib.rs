@@ -36,6 +36,7 @@ pub mod blake3;
 pub mod allowlist;
 #[cfg(test)]
 mod blake3_b3sum;
+pub mod contracts;
 pub mod gates;
 pub mod p8;
 pub mod refusals;

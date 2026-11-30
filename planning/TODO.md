@@ -19,7 +19,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
   check_allowlist 17/17, committed-tree check ok (11 main, cap 12, 2 ingest); bead closed (solo re-run, disclosed)
 - [x] BD-022 card conventions FMT-CARDCONV-1 (`fforest_core::card_conventions`, FFOREST-REF-531): lib 67, e2e
   card_conventions 3/3, BD-028 byte-identity tests 51/51; bead closed (solo re-run, disclosed)
-- [~] BD-003 CONTRACT.md template, 20 stubs and xtask check-contracts (FFOREST-REF-525)
+- [x] BD-003 CONTRACT.md template, 20 stubs and xtask check-contracts (FFOREST-REF-525): lib 289, e2e
+  check_contracts 6/6, committed tree ok (20 inventory contracts); bead closed (solo re-run, disclosed)
+- [~] BD-002 ADR-NAME-01 and xtask check-names
 - [ ] Then follow `br ready` in priority order, and use `bv --robot-plan` to choose among parallel tracks. Mark each
   bead in_progress when started and close it only with evidence (§0.4 close-reason form)
 
@@ -48,6 +50,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [ ] registries/hosts.toml [[host]] rows for each recording machine before the first real `xtask gate record`
 - [ ] BD-004: milestone-close ADRs (approval_path/sha256) for M1-M4 rows; OPEN-SCOPE-1 slot-12 ratification if used;
   review the M2-M4 boundaries reading (only fforest-gym::arena kept: "->split" names no crate)
+- [ ] .beads/issues.jsonl carries br's `created_by` = the local OS username on every bead and comment (645 rows,
+  public since the first beads commit). Options: set a generic br actor for future writes, and/or rewrite the field
+  (history keeps the old value unless rewritten); the user's call
 - [ ] BD-022: confirm the registered axis `moisture_content` (read from manifest.tsv line 10 at the frankensim pin
   in the local clone) and the module placement `fforest_core::card_conventions` (kept out of `registry` so the
   BD-028 byte-identity test still holds)

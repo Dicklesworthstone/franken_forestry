@@ -52,13 +52,22 @@ PY
 # step NAME REGISTRY EXPECTED_EXIT FINDING ("-" for the clean run, which must print `check-refusals: ok`;
 # otherwise "<code>: <Rule>", which must start a finding line, so an App. I mismatch alone cannot pass a step)
 step() {
-  local name=$1 reg=$2 want=$3 named=$4 rc line
-  set +e
-  CARGO_TARGET_DIR="$BUILD_DIR/main" RCH_ALLOW_FOREIGN_ARTIFACTS=1 \
-    cargo run -q -p xtask --locked -- check-refusals --registry "$reg" \
-    >"$LOG_DIR/check_refusals.$name.stdout" 2>"$LOG_DIR/check_refusals.$name.stderr"
-  rc=$?
-  set -e
+  local name=$1 reg=$2 want=$3 named=$4 rc line attempt=0
+  # check-refusals exits only 0, 2, 5 or 8. Any other code is the build runner's (rch worker selection, transfer or
+  # disk-budget refusals), so retry it after a pause, at most 3 attempts in all. `-j 2` keeps the build's core
+  # estimate within the smaller workers' slots.
+  while :; do
+    attempt=$((attempt + 1))
+    set +e
+    CARGO_TARGET_DIR="$BUILD_DIR/main" RCH_ALLOW_FOREIGN_ARTIFACTS=1 \
+      cargo run -q -j 2 -p xtask --locked -- check-refusals --registry "$reg" \
+      >"$LOG_DIR/check_refusals.$name.stdout" 2>"$LOG_DIR/check_refusals.$name.stderr"
+    rc=$?
+    set -e
+    case "$rc" in 0|2|5|8) break ;; esac
+    [ "$attempt" -lt 3 ] || break
+    sleep 30
+  done
   line="$(python3 -I - "$name" "$reg" "$want" "$named" "$rc" "$LOG_DIR/check_refusals.$name.stdout" \
     "$LOG_DIR/check_refusals.$name.stderr" <<'PY'
 import datetime, hashlib, json, sys

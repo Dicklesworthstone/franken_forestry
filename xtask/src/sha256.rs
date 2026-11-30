@@ -87,7 +87,7 @@ mod tests {
     use super::hex;
 
     #[test]
-    fn fips_180_vectors() {
+    fn sha256_fips_vectors() {
         assert_eq!(
             hex(b""),
             "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -141,5 +141,15 @@ mod tests {
         ] {
             assert_eq!(hex(&vec![b'a'; n]), want, "length {n}");
         }
+    }
+
+    #[test]
+    fn sha256_vs_shasum_10k() {
+        // `shasum -a 256` over the 10^4 seeded inputs (testkit::RANDOM_SEED), chained.
+        let got = crate::testkit::chain(crate::testkit::random_inputs().iter().map(|b| hex(b)));
+        assert_eq!(
+            got,
+            "7af5d397a3b2ab740f096537f06b3650b1f399b308a76a02098d451bbace57cc"
+        );
     }
 }

@@ -11,8 +11,16 @@ done only with evidence: a commit, test output or bead close. When the list is e
   (gap for the owner: App. I has no part sub-block for 300-399/400-489/600-699/700-799, 103 rows unchecked)
 - [~] BD-115 week-1 capture tooling: commit 78a9ebb; bead stays open on owner gates (see the bead comment):
   mirror account, User-Agent contacts, selection review, terms_sha256 pin rule, URLs, live run
-- [ ] BD-010 stack lock FMT-STACK-1 (bv top pick; also fixes BD-115's FF-ORA-CURL row format)
-- [ ] BD-004 milestone allowlists, BD-007 gate/host registries (unblocked by BD-006), BD-022 card conventions
+- [x] BD-010 stack lock FMT-STACK-1 + xtask check-stack: commit 614ec0c, e2e stack_lock 17/17, bead closed
+- [~] BD-007 gate registry FMT-GATE-1, hosts.toml, FMT-GATEREC-1 recorder (in progress):
+  - [x] L-08 lift: xtask/src/blake3.rs = frankensim fs-blake3 lib.rs @ f2cc89fb minus `pub mod identity`, 4-line header
+  - [x] P-8 canonical JSON codec (xtask::p8), 137-byte golden
+  - [x] xtask::gates: registry, hosts, record codec, recorder, verifier, closure, --register, seed, CLI
+  - [x] registries/gates.toml seeded from the plan (103 rows: 102 plan-stated + GATE-DEC-04 alias; 5 WP-00 slots)
+  - [x] registries/hosts.toml (empty, owner-set rows)
+  - [ ] unit tests green (gates, p8, sha256 10k vs shasum, blake3 10k vs b3sum), e2e/gate_record.sh 11/11
+  - [ ] fmt, clippy, ubs; commit; re-run at the commit; close with evidence; push
+- [ ] BD-004 milestone allowlists, BD-022 card conventions
 - [ ] Then follow `br ready` in priority order, and use `bv --robot-plan` to choose among parallel tracks. Mark each
   bead in_progress when started and close it only with evidence (§0.4 close-reason form)
 
@@ -36,6 +44,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [ ] Stray scratch dir "$BUILD_SSD/tmp/brconv/b3/WP-16 /" (trailing space): delete only on the user's exact command
 - [ ] The empty nested repo planning/brenner/.git: removing it needs the user's say-so
 - [ ] BD-115 owner gates (listed in the bead comment) and the terms_sha256 pin rule the bead lacks
+- [ ] FF-SIM-00 / FF-FA-00 tree ids (B3D-WP-00-31(2)): both commits exist in the local clones; the owner supplies them
+- [ ] FF-NIX-00 / FF-ED25519-00 pins; FF-ORA versions and licence lines (FF-ORA-CURL row withheld until then)
+- [ ] registries/hosts.toml [[host]] rows for each recording machine before the first real `xtask gate record`
 
 ## Known infrastructure facts
 

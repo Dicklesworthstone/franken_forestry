@@ -251,12 +251,12 @@ pub fn expected_exit_condition(posture: Posture, closure: Option<ClosureId>) -> 
 
 /// `derive_key("FMT-STACK-1/binary", bytes)`.
 pub fn binary_digest(bytes: &[u8]) -> Digest32 {
-    Digest32(crate::blake3::derive_key(BINARY_DOMAIN, bytes))
+    Digest32(crate::blake3::hash_domain(BINARY_DOMAIN, bytes).0)
 }
 
 /// `derive_key("FMT-STACK-1/exit-table", bytes)`.
 pub fn exit_table_digest(bytes: &[u8]) -> Digest32 {
-    Digest32(crate::blake3::derive_key(EXIT_TABLE_DOMAIN, bytes))
+    Digest32(crate::blake3::hash_domain(EXIT_TABLE_DOMAIN, bytes).0)
 }
 
 /// The §30.6 rows held out of the real lock because a value they require does not exist yet (B3D-WP-00-31 (2), (3);

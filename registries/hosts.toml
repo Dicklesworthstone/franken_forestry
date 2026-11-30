@@ -1,0 +1,4 @@
+# registries/hosts.toml: recording hosts (BD-007; LEAD DECISION B3D-WP-00-37, -00-43), §30.6 TOML subset.
+# Rows are owner-set: [[host]] with id (the FFOREST_HOST HostId), kind ("local" | "build"), os (Rust's
+# std::env::consts::OS, e.g. "linux", "macos") and arch (std::env::consts::ARCH, e.g. "x86_64", "aarch64").
+# `xtask gate record` refuses FFOREST-REF-240 for a missing row or an os/arch other than the running machine's.

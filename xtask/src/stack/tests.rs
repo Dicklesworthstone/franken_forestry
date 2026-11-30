@@ -100,7 +100,7 @@ fn sha1(hex: &str) -> GitObjectId {
 }
 
 fn some_digest(seed: &[u8]) -> Digest32 {
-    Digest32(crate::blake3::hash(seed))
+    Digest32(crate::blake3::hash_bytes(seed).0)
 }
 
 fn admit(row: &mut FoundationRow, artifact: &str) {

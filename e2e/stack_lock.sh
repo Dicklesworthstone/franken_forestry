@@ -23,12 +23,14 @@ step() {
   local name=$1 lock=$2 want=$3 needle=$4 rc line attempt=0
   shift 4
   # check-stack exits only 0, 2, 5, 6 or 8. Any other code is the build runner's (rch worker selection, transfer or
-  # disk-probe failures), so retry it, at most 3 attempts in all; the attempt count is logged with the step.
+  # disk-probe failures), so retry it after a pause, at most 3 attempts in all; the attempt count is logged with the
+  # step. `-j 2` keeps the build's core estimate within the smaller workers' slots.
   while :; do
     attempt=$((attempt + 1))
+    [ "$attempt" -eq 1 ] || sleep 30
     set +e
     CARGO_TARGET_DIR="$BUILD_DIR/main" RCH_ALLOW_FOREIGN_ARTIFACTS=1 \
-      cargo run -q -p xtask --locked -- check-stack --lock "$lock" "$@" \
+      cargo run -q -j 2 -p xtask --locked -- check-stack --lock "$lock" "$@" \
       >"$LOG_DIR/stack_lock.$name.stdout" 2>"$LOG_DIR/stack_lock.$name.stderr"
     rc=$?
     set -e

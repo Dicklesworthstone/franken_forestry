@@ -277,11 +277,24 @@ admitted through a global registry. This slice supplies no sampler, numeric `app
 ## Stack, lifts and analogues
 
 The time implementation is dependency-free Rust. Three temporary u64 limbs keep exact intermediate
-products; the persisted representation remains i128/u64.
+products; the persisted representation remains i128/u64. Streaming SHA-256 is forestry-owned safe Rust and uses
+constant memory.
 
-L-01 reuses the exact BLAKE3 bytes already retained for L-08, with a separate provenance-header patch.
-The FF-SIM-00 pin stays candidate under the existing P-10 rule; no origin-corpus certification or
-GATE-LIFT-01 pass is asserted. Streaming SHA-256 is forestry-owned safe Rust and uses constant memory.
+`lift` holds FrankenSim code copied at the FF-SIM-00 pin `f2cc89fb856c8a187c5ff93f786ab399ffb9fa87`. Each file is
+the origin blob after its `registries/lifts.toml` row's patches; `xtask check-lifts` replays it, and it is never edited
+in place (INV-SCOPE-3).
+
+- L-01 `lift::hash` (BD-440): fs-blake3 `lib.rs`. `identity.rs` is left out and `pub mod identity` (origin line 29)
+  removed, recorded in `excluded_ranges = ["29–29"]` and the header's `Excluded:` line. The transform is L-08's
+  (`xtask::blake3`); the two files differ only in the `Changes:` line. The removal leaves two adjacent blank lines,
+  so the lifted modules are excluded from rustfmt (`#[rustfmt::skip]` on their `mod` lines, as L-08's is) rather than
+  widening the excluded range.
+- L-03 `lift::philox` (BD-442): fs-rand `philox.rs`, header only. `fs_rand::Stream` and `StreamKey` are not lifted:
+  stream keys are P2 §12.4's (BD-041).
+
+The goldens (`lift::golden`, forestry's own) compare each lift with origin outputs generated at the pin from frozen
+corpora under `tests/golden/lift/<id>/` (`xtask/golden_gen/`). While FF-SIM-00 is not a retrievable P-10 pin both rows
+stay `candidate`; no origin-corpus certification or GATE-LIFT-01 pass is asserted.
 
 ## Verbs and gates
 

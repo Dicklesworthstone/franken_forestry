@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Origin side of a §31.7 lift golden (B3D-WP-14-04, B3D-WP-14-60): run once per pin, outside every forestry
+# workspace. `git archive` exports the lift row's pin from a FrankenSim clone, the origin crates are compiled from
+# that export with the export's own rust-toolchain channel, and gen.rs writes origin.json to stdout. The script then
+# writes generator.json {argv, toolchain, stdout_blake3, archive_tree} beside it.
+#
+# usage: FRANKENSIM_GIT_DIR=<clone holding the pin> bash xtask/golden_gen/run.sh <L-01|L-03>
+# The clone path is read from the environment so the recorded argv names no local path.
+set -euo pipefail
+
+lift=${1:?usage: FRANKENSIM_GIT_DIR=<clone> bash xtask/golden_gen/run.sh <L-01|L-03>}
+case "$lift" in L-01 | L-03) ;; *) echo "run.sh: no generator for $lift" >&2; exit 2 ;; esac
+src=${FRANKENSIM_GIT_DIR:?FRANKENSIM_GIT_DIR names a FrankenSim clone holding the pin}
+root=$(git rev-parse --show-toplevel)
+here="$root/xtask/golden_gen"
+dir="$root/fforest-core/tests/golden/lift/$lift"
+[ -f "$dir/inputs.json" ] || { echo "run.sh: $dir/inputs.json is missing (the forestry side draws it first)" >&2; exit 2; }
+
+# The row's pin, read from registries/lifts.toml: the `rev` of the [[lift]] table whose id is $lift.
+pin=$(awk -v id="\"$lift\"" '
+  /^\[\[lift\]\]/ { inrow = 0 }
+  $1 == "id" && $3 == id { inrow = 1 }
+  inrow && $1 == "rev" { gsub(/"/, "", $3); print $3; exit }
+' "$root/registries/lifts.toml")
+[[ "$pin" =~ ^[0-9a-f]{40}$ ]] || { echo "run.sh: no full rev for $lift in registries/lifts.toml" >&2; exit 2; }
+
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/fforest-golden-gen.XXXXXX")
+mkdir "$scratch/export" "$scratch/build"
+# Only the members the build reads (the full tree is hundreds of MB); archive_tree still names the pin's whole tree.
+git -C "$src" archive --format=tar "$pin" -- rust-toolchain.toml crates/fs-rand/src/philox.rs crates/fs-blake3/src |
+  tar -x -C "$scratch/export"
+archive_tree=$(git -C "$src" rev-parse "$pin^{tree}")
+toolchain=$(awk -F'"' '/^channel[[:space:]]*=/ { print $2; exit }' "$scratch/export/rust-toolchain.toml")
+[ -n "$toolchain" ] || { echo "run.sh: the export has no rust-toolchain channel" >&2; exit 2; }
+
+rc() { rustup run "$toolchain" rustc --edition 2024 -C opt-level=3 --out-dir "$scratch/build" "$@"; }
+rc --crate-type rlib --crate-name philox "$scratch/export/crates/fs-rand/src/philox.rs"
+rc --crate-type rlib --crate-name fs_blake3 "$scratch/export/crates/fs-blake3/src/lib.rs"
+rc --crate-type bin --crate-name gen -L "$scratch/build" \
+  --extern philox="$scratch/build/libphilox.rlib" --extern fs_blake3="$scratch/build/libfs_blake3.rlib" \
+  "$here/gen.rs"
+
+"$scratch/build/gen" "$lift" "$dir/inputs.json" >"$dir/origin.json"
+digest=$(b3sum --no-names "$dir/origin.json")
+printf '{"archive_tree":"%s","argv":["bash","xtask/golden_gen/run.sh","%s"],"stdout_blake3":"%s","toolchain":"%s"}' \
+  "$archive_tree" "$lift" "$digest" "$toolchain" >"$dir/generator.json"
+echo "run.sh: $lift at $pin (tree $archive_tree) on $toolchain: origin.json blake3 $digest; scratch $scratch" >&2

@@ -994,11 +994,15 @@ fn real_tree_passes_with_registered_candidates() {
             .iter()
             .map(|l| (l.id.as_str(), l.status))
             .collect::<Vec<_>>(),
-        [("L-08", "candidate"), ("L-01", "candidate")]
+        [
+            ("L-08", "candidate"),
+            ("L-01", "candidate"),
+            ("L-03", "candidate")
+        ]
     );
     assert_eq!(o.exit(), 0);
     assert!(report(&o).contains(
-        "check-lifts: ok: 2 lifts (0 verified, 2 candidate, 0 unchecked), 5 analogues, 2 patches"
+        "check-lifts: ok: 3 lifts (0 verified, 3 candidate, 0 unchecked), 5 analogues, 3 patches"
     ));
 }
 
@@ -1186,4 +1190,215 @@ fn property_replay_is_deterministic_and_every_flip_is_found() {
         flipped[k] ^= 1 + (splitmix(&mut state) % 255) as u8;
         assert_eq!(first_difference(&once.1, &flipped), Some(k));
     }
+}
+
+// ------------------------------------------------------------------------------- origin_generator (B3D-WP-14-60)
+
+fn gen_row(id: &str) -> LiftRow {
+    LiftRow {
+        id: id.into(),
+        origin: "frankensim".into(),
+        rev: full_id("f2cc89fb856c8a187c5ff93f786ab399ffb9fa87").expect("rev"),
+        target: "fforest-core::lift::hash".into(),
+        golden: "lift::golden::l01_blake3_matches_origin".into(),
+        unlock: Milestone::M0,
+        files: vec![],
+    }
+}
+
+/// A tree with an `fforest-core` crate whose L-01 golden directory holds `origin` and the generator.json `generator`
+/// makes from origin's BLAKE3 (none when it returns an empty string).
+fn gen_tree(origin: &[u8], generator: &dyn Fn(&str) -> String) -> PathBuf {
+    let root = tmp("gen");
+    write(
+        &root.join("fforest-core/Cargo.toml"),
+        "[package]\nname = \"fforest-core\"\n",
+    );
+    let dir = root.join("fforest-core").join(GOLDEN_DIR).join("L-01");
+    write(&dir.join("inputs.json"), "{}");
+    write(&dir.join("origin.json"), origin);
+    let g = generator(&blake3::hash_bytes(origin).to_hex());
+    if !g.is_empty() {
+        write(&dir.join("generator.json"), g);
+    }
+    root
+}
+
+fn generator_json(digest: &str) -> String {
+    format!(
+        "{{\"archive_tree\":\"{}\",\"argv\":[\"bash\",\"xtask/golden_gen/run.sh\",\"L-01\"],\"stdout_blake3\":\"{digest}\",\"toolchain\":\"nightly-2026-07-06\"}}",
+        "a".repeat(40)
+    )
+}
+
+fn judged(root: &Path) -> (GeneratorRow, Option<Finding>) {
+    judge_generator(root, &gen_row("L-01")).expect("a corpus, so a row")
+}
+
+#[test]
+fn generator_row_met_when_digest_is_origin_json() {
+    let root = gen_tree(b"{\"hash_bytes\":[]}", &generator_json);
+    let (row, f) = judged(&root);
+    assert_eq!(row.id, "L-01/origin_generator");
+    assert_eq!(
+        row.stdout_blake3,
+        blake3::hash_bytes(b"{\"hash_bytes\":[]}").to_hex()
+    );
+    assert!(row.met && f.is_none(), "{f:?}");
+}
+
+#[test]
+fn generator_digest_mismatch_unmet_519() {
+    let root = gen_tree(b"{\"hash_bytes\":[]}", &|_| generator_json(&"0".repeat(64)));
+    let (row, f) = judged(&root);
+    assert!(!row.met);
+    let f = f.expect("a finding");
+    assert_eq!(f.code, LIFT_DRIFT);
+    assert!(
+        f.message.contains("not origin.json's BLAKE3"),
+        "{}",
+        f.message
+    );
+}
+
+#[test]
+fn generator_not_canonical_or_wrong_keys_unmet_519() {
+    let spaced = |d: &str| generator_json(d).replace(",\"argv\"", ", \"argv\"");
+    let extra =
+        |d: &str| generator_json(d).replace("{\"archive_tree\"", "{\"a\":1,\"archive_tree\"");
+    let missing = |d: &str| format!("{{\"stdout_blake3\":\"{d}\"}}");
+    let bad_tree = |d: &str| generator_json(d).replace(&"a".repeat(40), "abc");
+    let empty_argv = |d: &str| {
+        generator_json(d).replace("[\"bash\",\"xtask/golden_gen/run.sh\",\"L-01\"]", "[]")
+    };
+    for (case, make, needle) in [
+        (
+            "whitespace",
+            &spaced as &dyn Fn(&str) -> String,
+            "canonical P-8",
+        ),
+        ("extra key", &extra, "want exactly"),
+        ("missing keys", &missing, "want exactly"),
+        ("short tree", &bad_tree, "archive_tree"),
+        ("empty argv", &empty_argv, "argv"),
+    ] {
+        let (row, f) = judged(&gen_tree(b"{}", make));
+        let f = f.unwrap_or_else(|| panic!("{case}: no finding"));
+        assert!(
+            !row.met && f.code == LIFT_DRIFT && f.message.contains(needle),
+            "{case}: {}",
+            f.message
+        );
+    }
+}
+
+#[test]
+fn generator_missing_unmet_519() {
+    let (row, f) = judged(&gen_tree(b"{}", &|_| String::new()));
+    assert!(!row.met && f.is_some_and(|f| f.message.contains("B3D-WP-14-60")));
+}
+
+#[test]
+fn no_corpus_no_generator_row() {
+    let root = tmp("gen-none");
+    write(
+        &root.join("fforest-core/Cargo.toml"),
+        "[package]\nname = \"fforest-core\"\n",
+    );
+    assert!(judge_generator(&root, &gen_row("L-01")).is_none());
+}
+
+#[test]
+fn generator_rows_in_json_report() {
+    let o = Outcome {
+        generators: vec![GeneratorRow {
+            id: "L-01/origin_generator".into(),
+            stdout_blake3: "0".repeat(64),
+            met: true,
+        }],
+        ..Outcome::default()
+    };
+    let text = String::from_utf8(json_report(&o)).expect("utf-8");
+    assert!(text.contains(&format!(
+        "\"results\":[[\"L-01/origin_generator\",\"{}\",true]]",
+        "0".repeat(64)
+    )));
+    assert!(report(&o).contains("result L-01/origin_generator"));
+}
+
+// ------------------------------------------------------- the committed L-01 / L-03 corpora (BD-440, BD-442)
+
+fn real_lift(id: &str) -> LiftRow {
+    parse(&fs::read(repo().join(REGISTRY)).expect("lifts.toml"))
+        .expect("lifts.toml parses")
+        .lifts
+        .into_iter()
+        .find(|r| r.id == id)
+        .unwrap_or_else(|| panic!("no {id} row"))
+}
+
+fn golden_file(id: &str, name: &str) -> Vec<u8> {
+    let p = repo()
+        .join("fforest-core")
+        .join(GOLDEN_DIR)
+        .join(id)
+        .join(name);
+    fs::read(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
+}
+
+fn golden_files_p8_canonical(id: &str) {
+    for name in ["inputs.json", "origin.json", "generator.json"] {
+        let bytes = golden_file(id, name);
+        let v = p8::decode(&bytes).unwrap_or_else(|e| panic!("{id}/{name}: {e}"));
+        assert_eq!(
+            p8::encode(&v).expect("encodes"),
+            bytes,
+            "{id}/{name} re-encodes to itself"
+        );
+    }
+}
+
+#[test]
+fn l01_golden_files_p8_canonical() {
+    golden_files_p8_canonical("L-01");
+}
+
+#[test]
+fn l03_golden_files_p8_canonical() {
+    golden_files_p8_canonical("L-03");
+}
+
+#[test]
+fn l01_vector_file_sha256_pinned() {
+    // The official BLAKE3 test_vectors.json (35 cases), every hash and derive_key output checked against
+    // b3sum 1.8.7 when it was vendored.
+    assert_eq!(
+        sha256::hex(&golden_file("L-01", "test_vectors.json")),
+        "dcb91ea8accc77e6d6e632af7cdc1a99a9f3ae78cf648da595c7d064db32f624"
+    );
+}
+
+fn generator_json_matches_origin(id: &str) {
+    let (row, f) = judge_generator(&repo(), &real_lift(id)).expect("a committed corpus");
+    assert_eq!(row.id, format!("{id}/origin_generator"));
+    assert!(row.met && f.is_none(), "{f:?}");
+    assert_eq!(
+        row.stdout_blake3,
+        blake3::hash_bytes(&golden_file(id, "origin.json")).to_hex()
+    );
+    let generator = String::from_utf8(golden_file(id, "generator.json")).expect("utf-8");
+    assert!(generator.contains(&format!(
+        "\"argv\":[\"bash\",\"xtask/golden_gen/run.sh\",\"{id}\"]"
+    )));
+    assert!(generator.contains("\"toolchain\":\"nightly-2026-07-06\""));
+}
+
+#[test]
+fn l01_generator_json_matches_origin() {
+    generator_json_matches_origin("L-01");
+}
+
+#[test]
+fn l03_generator_json_matches_origin() {
+    generator_json_matches_origin("L-03");
 }

@@ -29,7 +29,7 @@ use crate::gates::Milestone;
 use crate::pins::{self, Check, Git};
 use crate::stack::{self, FoundationRow, GitObjectId, GitPin, Retrieval};
 use crate::toml::{self, Table, Value};
-use crate::{p8, sha256};
+use crate::{blake3, p8, sha256};
 
 pub const REGISTRY: &str = "registries/lifts.toml";
 pub const PATCHES: &str = "registries/lift_patches";
@@ -41,6 +41,11 @@ pub const CONTRACT_INCOMPLETE: u16 = 525;
 pub const UNRETRIEVABLE: u16 = 529;
 pub const EXIT_CODE: u8 = 8;
 pub const GOLDEN_DEADLINE: Duration = Duration::from_secs(900);
+/// A lift's frozen golden corpus, under its target crate: `<crate>/tests/golden/lift/<lift id>/` holds inputs.json,
+/// origin.json and generator.json (B3D-WP-14-04, B3D-WP-14-60).
+pub const GOLDEN_DIR: &str = "tests/golden/lift";
+/// generator.json's keys, exactly (B3D-WP-14-60).
+pub const GENERATOR_KEYS: [&str; 4] = ["archive_tree", "argv", "stdout_blake3", "toolchain"];
 
 /// The FMT-LIFT-1 example row (§31.7 schema, B3D-WP-14-01 repository-root path). Its blob id is illustrative.
 pub const EXAMPLE: &str = r#"[[lift]]
@@ -1315,9 +1320,18 @@ pub struct LiftStatus {
     pub note: String,
 }
 
+/// One `<lift id>/origin_generator` results row: generator.json's `stdout_blake3` and whether it is origin.json's BLAKE3.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GeneratorRow {
+    pub id: String,
+    pub stdout_blake3: String,
+    pub met: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Outcome {
     pub lifts: Vec<LiftStatus>,
+    pub generators: Vec<GeneratorRow>,
     pub analogues: usize,
     pub patches: usize,
     pub notes: Vec<String>,
@@ -1556,6 +1570,98 @@ fn judge_lift(
     }
 }
 
+fn is_hex(s: &str, lens: &[usize]) -> bool {
+    lens.contains(&s.len()) && lower_hex(s)
+}
+
+/// The `<lift id>/origin_generator` row of a lift whose golden corpus is committed (`inputs.json` under its target
+/// crate's GOLDEN_DIR); None for a lift without one. generator.json must be canonical P-8 with exactly
+/// GENERATOR_KEYS, and its `stdout_blake3` must be origin.json's BLAKE3 (the generator writes origin.json to stdout);
+/// anything else is unmet with 519. Independent of the origin objects, so it runs for a candidate row too.
+pub fn judge_generator(root: &Path, row: &LiftRow) -> Option<(GeneratorRow, Option<Finding>)> {
+    let krate = row.target.split("::").next()?;
+    let (dir, _) = crate_location(root, krate)?;
+    let rel = format!("{dir}/{GOLDEN_DIR}/{}", row.id);
+    let gdir = root.join(&rel);
+    if !gdir.join("inputs.json").is_file() {
+        return None;
+    }
+    let id = format!("{}/origin_generator", row.id);
+    let at = format!("{rel}/generator.json");
+    let unmet = |digest: String, m: String| {
+        Some((
+            GeneratorRow {
+                id: id.clone(),
+                stdout_blake3: digest,
+                met: false,
+            },
+            Some(finding(LIFT_DRIFT, &at, m)),
+        ))
+    };
+    let bytes = match fs::read(gdir.join("generator.json")) {
+        Ok(b) => b,
+        Err(e) => {
+            return unmet(
+                String::new(),
+                format!("{e}: each lift commits generator.json beside inputs.json (B3D-WP-14-60)"),
+            );
+        }
+    };
+    let fields = match p8::decode(&bytes) {
+        Ok(p8::Value::Object(m)) => m,
+        Ok(_) => return unmet(String::new(), "not a P-8 object".into()),
+        Err(e) => return unmet(String::new(), format!("not canonical P-8: {e}")),
+    };
+    let keys: Vec<&str> = fields.keys().map(String::as_str).collect();
+    if keys != GENERATOR_KEYS {
+        return unmet(
+            String::new(),
+            format!("keys {keys:?}; want exactly {GENERATOR_KEYS:?}"),
+        );
+    }
+    let text = |k: &str| match fields.get(k) {
+        Some(p8::Value::Str(s)) => Some(s.as_str()),
+        _ => None,
+    };
+    let digest = text("stdout_blake3").unwrap_or_default().to_owned();
+    let argv_ok = matches!(fields.get("argv"), Some(p8::Value::Array(a))
+        if !a.is_empty() && a.iter().all(|v| matches!(v, p8::Value::Str(s) if !s.is_empty())));
+    let field_errors: Vec<&str> = [
+        (!argv_ok).then_some("argv is not a non-empty array of strings"),
+        (!text("toolchain").is_some_and(|t| !t.is_empty()))
+            .then_some("toolchain is not a non-empty string"),
+        (!is_hex(&digest, &[64])).then_some("stdout_blake3 is not 64 lowercase hex"),
+        (!text("archive_tree").is_some_and(|t| is_hex(t, &[40, 64])))
+            .then_some("archive_tree is not a full git object id"),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    if !field_errors.is_empty() {
+        return unmet(digest, field_errors.join("; "));
+    }
+    let origin = match fs::read(gdir.join("origin.json")) {
+        Ok(b) => blake3::hash_bytes(&b).to_hex(),
+        Err(e) => return unmet(digest, format!("{rel}/origin.json: {e}")),
+    };
+    if origin != digest {
+        return unmet(
+            digest,
+            format!(
+                "stdout_blake3 is not origin.json's BLAKE3 {origin}: re-run the generator, or the corpus changed"
+            ),
+        );
+    }
+    Some((
+        GeneratorRow {
+            id,
+            stdout_blake3: digest,
+            met: true,
+        },
+        None,
+    ))
+}
+
 /// Judge the registry: each lift's replay and golden, and each unlocked row's contract citation.
 pub fn evaluate(
     root: &Path,
@@ -1589,6 +1695,10 @@ pub fn evaluate(
         o.patches += row.files.iter().map(|f| f.edits.len()).sum::<usize>();
         o.lifts.push(st);
         o.findings.extend(f);
+        if let Some((g, f)) = judge_generator(root, row) {
+            o.generators.push(g);
+            o.findings.extend(f);
+        }
     }
     o.analogues = reg.analogues.len();
     let (f, notes) = judge_citations(root, &reg, active);
@@ -1603,6 +1713,14 @@ pub fn report(o: &Outcome) -> String {
         out.push_str(&format!(
             "lift {} {} {}: {}\n",
             l.id, l.target, l.status, l.note
+        ));
+    }
+    for g in &o.generators {
+        out.push_str(&format!(
+            "result {} {} {}\n",
+            g.id,
+            g.stdout_blake3,
+            if g.met { "met" } else { "unmet" }
         ));
     }
     for n in &o.notes {
@@ -1671,6 +1789,21 @@ pub fn json_report(o: &Outcome) -> Vec<u8> {
             p8::Value::Array(o.notes.iter().map(|n| s(n)).collect()),
         ),
         ("findings", p8::Value::Array(findings)),
+        (
+            "results",
+            p8::Value::Array(
+                o.generators
+                    .iter()
+                    .map(|g| {
+                        p8::Value::Array(vec![
+                            s(&g.id),
+                            s(&g.stdout_blake3),
+                            p8::Value::Bool(g.met),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ),
     ]))
     .unwrap_or_default()
 }

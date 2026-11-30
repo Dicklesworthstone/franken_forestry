@@ -14,6 +14,32 @@ path = "crates/fs-blake3/src/lib.rs"
 blob = "5cf0614a86d6ec7cf17a43b0e345ef74a6575a50"
 edits = ["e418bcb365df85f6f596fe89e3da4f3e783db32ce48f2e0350a06eec228d33f2"]
 excluded_ranges = ["29–29"]
+# L-01 is byte-identical to the hash bytes retained for L-08. Its source pin stays candidate under FF-SIM-00
+# until the P-10 owner action lands; this row does not assert GATE-LIFT-01 or origin-corpus certification.
+[[lift]]
+id = "L-01"
+origin = "frankensim"
+rev = "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+target = "fforest-core::lift::hash"
+golden = "lift::golden::l01_blake3_matches_origin"
+unlock = "M0"
+[[lift.file]]
+path = "crates/fs-blake3/src/lib.rs"
+blob = "5cf0614a86d6ec7cf17a43b0e345ef74a6575a50"
+edits = ["0474c0d2af1f575c7d368d28229e74349d0ce2b8c239d3b0aba6fd81eb495a6c"]
+excluded_ranges = ["29–29"]
+[[lift]]
+id = "L-03"
+origin = "frankensim"
+rev = "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+target = "fforest-core::lift::philox"
+golden = "lift::golden::l03_philox_matches_origin"
+unlock = "M0"
+[[lift.file]]
+path = "crates/fs-rand/src/philox.rs"
+blob = "bff6d92486d892cf35346bdbeb8404bcc4dfb853"
+edits = ["4d4b8b0b22c228ab8bdb91276c2688833f8eb3288879182a0ad45dcd5cfd1f75"]
+excluded_ranges = []
 [[analogue]]
 id = "A-01"
 origin = "frankensim"
@@ -49,19 +75,3 @@ pattern = "fs-assimilate EnSRF"
 target = "none"
 reason = "reaches fs-exec (X-B1-6); not built in phase A (OPEN-GROW-7)"
 unlock = "none"
-
-# L-01 reuses the exact hash bytes already retained for L-08. Its source pin
-# remains candidate under FF-SIM-00 until the existing P-10 owner action lands;
-# this row does not assert GATE-LIFT-01 or origin-corpus certification.
-[[lift]]
-id = "L-01"
-origin = "frankensim"
-rev = "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
-target = "fforest-core::lift::hash"
-golden = "lift::hash::tests::derive_key_domain_matches_official_vectors"
-unlock = "M0"
-[[lift.file]]
-path = "crates/fs-blake3/src/lib.rs"
-blob = "5cf0614a86d6ec7cf17a43b0e345ef74a6575a50"
-edits = ["0474c0d2af1f575c7d368d28229e74349d0ce2b8c239d3b0aba6fd81eb495a6c"]
-excluded_ranges = ["29–29"]

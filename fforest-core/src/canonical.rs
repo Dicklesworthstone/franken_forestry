@@ -22,6 +22,11 @@ pub use float::format_f64;
 mod time;
 pub use time::forest_time;
 
+#[path = "canonical/ids.rs"]
+mod ids;
+#[path = "canonical/units.rs"]
+mod units;
+
 /// The canonical-data refusal, DigestMismatch.
 pub const REFUSAL_CODE: u16 = 218;
 /// Maximum object/array nesting accepted by both encoder and decoder.
@@ -148,8 +153,16 @@ pub trait Canonical: Sized {
     fn from_value(value: &Value) -> Result<Self, Error>;
 }
 
+/// Validate the typed representation before emitting canonical bytes.
+///
+/// Public DTO fields can bypass checked constructors. Reusing the decoder's
+/// invariant checks here also validates nested Option, Vec and set members;
+/// These checks enforce DTO invariants. Context-dependent registry admission
+/// remains the consuming boundary's responsibility.
 pub fn to_bytes<T: Canonical>(value: &T) -> Result<Vec<u8>, Error> {
-    encode(&value.to_value())
+    let wire = value.to_value();
+    T::from_value(&wire)?;
+    encode(&wire)
 }
 
 /// Decode and verify the typed representation as well as the JSON syntax.

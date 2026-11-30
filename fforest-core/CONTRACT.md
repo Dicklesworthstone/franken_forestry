@@ -15,7 +15,8 @@ BD-030 now supplies distinct typed identifiers, checked registry/prefix parsing,
 domain-separated BLAKE3 addresses and streaming SHA-256 external checksums.
 BD-032/033 now supply checked ratios and intervals, typed quantities, an admitted unit catalogue,
 explicit moisture conversions and exact decimal rounding. DayCount supplies five exact conventions.
-BD-058 now supplies the strict P-8 byte codec, scalar/container adapters and typed time adapters.
+BD-058 now supplies the strict P-8 byte codec, scalar/container adapters, 225 primitive identifier
+adapters and the specified time and quantity wire DTOs.
 Ledger I/O, system clocks, time zones, growth models, runtime admission and financial policy stay outside this crate.
 
 ## Public types and formats
@@ -31,8 +32,12 @@ External Sha256 and internal Digest32 remain different Rust types. Landbase Cell
 
 P-8 encodes unique object keys in raw UTF-8 byte order, exact native integers, quoted wide integers,
 finite ES2015 binary64 numbers, explicit nulls and lowercase hexadecimal bytes. The Canonical trait
-and exact-field helper support typed DTOs. Decoding verifies both canonical JSON and the typed
-re-encoding, so narrowing a number or normalizing a field cannot silently change committed bytes.
+and exact-field helper support typed DTOs. Encoding applies the typed decoder's invariant checks
+before emitting bytes, including through nested containers; raw public tuple construction cannot
+bypass a Key or Slug constraint. Decoding verifies both canonical JSON and the typed re-encoding,
+so narrowing a number or normalizing a field cannot silently change committed bytes.
+Raw ExactQty and QtySpec wire decoding preserves explicit unit IDs, bases and decimal scale.
+UnitRegistry admission remains explicit; the codec does not assign physical meaning to unknown units.
 Depth is bounded at 128 containers; callers own total byte limits at their I/O boundary.
 
 The units module distinguishes dimension, basis and representation. Floating and rational quantities
@@ -83,7 +88,7 @@ noncanonical ordering and alternate typed representations refuse.
 
 These primitives do not claim calibrated forestry predictions, economic value, an admitted runtime
 or a completed milestone. BD-030/031 remain open until their full integration and gate requirements are met. World/label joins,
-remaining DTOs, quantity P-8 adapters, static claim checks, the source-pinned SHA/BLAKE3 corpus captures and the complete refusal envelope remain unfinished.
+remaining DTOs and rounding-history adapters, static claim checks, the source-pinned SHA/BLAKE3 corpus captures and the complete refusal envelope remain unfinished.
 
 ## Stack, lifts and analogues
 
@@ -107,7 +112,9 @@ regression protects the content-ID spelling from Rust/ES2015 formatter differenc
 Units tests include 90,000 rational oracle cases, 14,070 independent integer rounding cases,
 IEEE-754 boundaries, all nine signed rounding laws, exact unit identities, full-width moisture
 fractions and conflicting registry definitions. Compile-fail examples enforce typed basis separation
-and prevent raw generic arithmetic from bypassing registry admission. Run the time tests with
+and prevent raw generic arithmetic from bypassing registry admission. Typed-codec regressions
+cover every current digest and String identifier wrapper, nested invalid tuple values, all quantity
+kinds, exact mantissa extremes, scale preservation, basis ordering and required rounding fields. Run the time tests with
 cargo test -p fforest-core time. Gate records and the WP-01 freeze remain separate unfinished work.
 
 ## Split or retirement

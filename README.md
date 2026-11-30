@@ -59,7 +59,7 @@ The dependency-free [core crate](fforest-core/src/lib.rs) provides these buildin
 | [`time`](fforest-core/src/time.rs) | Full-range microsecond timestamps, Gregorian dates, half-open intervals, exact year fractions, and Act/365 Fixed, Act/360, Act/366, Act/Act and 30/360 Bond Basis day counts |
 | [`ids`](fforest-core/src/ids.rs) | Distinct identifier types, checked parsing for 22 CLI prefixes, canonical replay anchors and domain-separated content addresses |
 | [`sha256`](fforest-core/src/sha256.rs) | Streaming external-data checksums, distinct from internal BLAKE3 identifiers |
-| [`canonical`](fforest-core/src/canonical.rs) | Strict P-8 JSON bytes and typed scalar/time adapters, exact native integers, quoted wide integers and ES2015 floating-point spellings |
+| [`canonical`](fforest-core/src/canonical.rs) | Strict P-8 JSON bytes; typed identifier, time and quantity adapters; exact native integers, quoted wide integers and ES2015 floating-point spellings |
 | [`units`](fforest-core/src/units/mod.rs) | Checked rational arithmetic, typed quantities, 21 registered units, exact definitional conversions, explicit moisture conversions and admitted decimal quantities |
 | [`money`](fforest-core/src/money.rs) | The nine explicit rounding laws, rounding-site records and the shared day-count conventions; valuation and financial policies remain future work |
 

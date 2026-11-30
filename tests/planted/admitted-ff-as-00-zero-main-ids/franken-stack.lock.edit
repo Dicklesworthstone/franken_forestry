@@ -1,0 +1,18 @@
+@@ after
+id = "FF-AS-00"
+@@ old
+exact = "=0.7.0"
+@@ new
+exact = "=0.7.0"
+[foundation.admitted]
+artifact = "asupersync 0.7.0"
+gate = "dee30fb8113d75b9bf5a29ebe58fcbc4841d8e05e222e71b2d7f751d0b42520d"
+[[foundation.admitted.probes]]
+closure = "Main"
+config = "Production"
+features = "35a56610f352676341a5e23bfee57ff3014c12b0376e3c32bb1fa2e64f5de2f5"
+build_s = 1
+run_ms = 1
+peak_rss_kib = 1
+binary = "e8fa111fb0bd43f6ecbdbf5fe7295819d791fd0e4fe40bf5bd1a384c167122a8"
+@@ end

@@ -1,0 +1,7 @@
+# BD-020 planted fixture `env-var-in-growth-families` (layout: xtask/src/planted.rs).
+description = "`std::env::var` in fforest-growth::families (FFOREST-REF-516: s0k-io environment reads)."
+owner_bead = "BD-013"
+check = "check-caps"
+code = 516
+exit = 8
+needle = "std::env::var"

@@ -1,0 +1,8 @@
+//! Planted stand-in for asupersync 0.7.0 (BD-020).
+pub struct Cx;
+
+impl Cx {
+    pub fn current() -> Option<Cx> {
+        None
+    }
+}

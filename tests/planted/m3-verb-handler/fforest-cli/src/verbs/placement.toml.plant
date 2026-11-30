@@ -1,0 +1,32 @@
+[[verb]]
+name = "carbon render"
+milestone = "M3"
+built = ["dispatch"]
+[[verb]]
+name = "substrate crate contract"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "substrate drift"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "substrate drift record"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "substrate lift list"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "substrate lift verify"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "substrate scope status"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "substrate status"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]

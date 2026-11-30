@@ -95,6 +95,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
   rule, rider slice (269/7). zip reader added (std); 50 unit tests incl. slice-only property; e2e 15/15
 - [x] e2e collectors (15 scripts) find the step marker anywhere in a line: cargo -q's progress dot could prefix a step
   line under rch and drop a passed step (seen once: gate_record.sh 10/11, exit 8)
+- [x] BD-020 tests/planted/ (30 fixtures: the 27 listed §30.11/§31.10 negatives, 22 active and 5 pending on BD-750 x2,
+  BD-117, BD-077 x2; a second names fixture; controls clean-tree and xtask-tooling-bin) and `xtask planted`: each
+  active fixture is applied to a scratch copy of the tree (git ls-files less archives, a fresh git repo), then `xtask
+  ci` steps 1-2 run in B3D-WP-00-22 order (`ci::order`), plus the owner's extra run and step 3 when declared. Pass
+  means owner code + exit + needle and a nonzero run; a pending fixture fails once its owner closes; results in
+  target/planted/results.ndjson. Fixtures reuse the BD-004 .plant/.edit grammar, offline path stand-ins,
+  built origin repos (unreachable pin, L-08 replay) and fixture CARGO_HOMEs. Runs sequentially (xtask spawns no
+  threads). 19 unit tests; e2e 36/36
 - [ ] Owner: add a `registries/hosts.toml` row: `xtask substrate-probe --host <id>` (and BD-027's first quarterly
   drift record) refuses every host until one exists; the real lock has no git rows yet, so the probe observes 0 moves
 - [ ] Owner: FF-SIM-00/FF-FA-00 need real commit+tree ids with a pushed ref or a bundle under docs/delivery/bundles/

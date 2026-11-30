@@ -1,0 +1,8 @@
+[package]
+name = "fsqlite"
+version = "0.5.1"
+edition = "2024"
+publish = false
+
+[dependencies]
+asupersync = { path = "../asupersync" }

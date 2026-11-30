@@ -1,0 +1,7 @@
+# BD-020 planted fixture `unreachable-pin` (layout: xtask/src/planted.rs).
+description = "An FF-FA-00 git pin at a commit its remote has (branch local-only) but that refs/heads/main does not reach (FFOREST-REF-529, P-10). The remote is a repository the runner builds from origin/ and origin-local/."
+owner_bead = "BD-012"
+check = "check-pins"
+code = 529
+exit = 8
+needle = "is not reachable from"

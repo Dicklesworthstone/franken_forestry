@@ -1,0 +1,7 @@
+# BD-020 planted fixture `unskipped-duplicate` (layout: xtask/src/planted.rs).
+description = "foo 1.2.0 and foo 2.0.1 both locked in main with no deny.toml [[bans.skip]] (FFOREST-REF-518). The lock entries are planted directly; the .crate files come from a fixture CARGO_HOME."
+owner_bead = "BD-014"
+check = "check-deny"
+code = 518
+exit = 8
+needle = "unskipped duplicate `foo`"

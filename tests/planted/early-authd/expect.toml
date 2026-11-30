@@ -1,0 +1,7 @@
+# BD-020 planted fixture `early-authd` (layout: xtask/src/planted.rs).
+description = "An fforest-authd bin at M0 (FFOREST-REF-523)."
+owner_bead = "BD-004"
+check = "check-allowlist"
+code = 523
+exit = 8
+needle = "bin target `fforest-authd`"

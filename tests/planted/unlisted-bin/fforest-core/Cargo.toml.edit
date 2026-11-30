@@ -1,0 +1,9 @@
+@@ old
+publish.workspace = true
+@@ new
+publish.workspace = true
+
+[[bin]]
+name = "fforest-extra"
+path = "src/bin/fforest-extra.rs"
+@@ end

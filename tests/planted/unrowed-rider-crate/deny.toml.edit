@@ -1,0 +1,5 @@
+@@ old
+rider = []
+@@ new
+rider = ["rider-fixture"]
+@@ end

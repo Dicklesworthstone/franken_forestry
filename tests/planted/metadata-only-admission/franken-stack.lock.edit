@@ -1,0 +1,11 @@
+@@ after
+id = "FF-AS-00"
+@@ old
+exact = "=0.7.0"
+@@ new
+exact = "=0.7.0"
+[foundation.admitted]
+artifact = "asupersync 0.7.0"
+gate = "dee30fb8113d75b9bf5a29ebe58fcbc4841d8e05e222e71b2d7f751d0b42520d"
+probes = []
+@@ end

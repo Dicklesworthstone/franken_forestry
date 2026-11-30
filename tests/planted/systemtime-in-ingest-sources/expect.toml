@@ -1,0 +1,7 @@
+# BD-020 planted fixture `systemtime-in-ingest-sources` (layout: xtask/src/planted.rs).
+description = "`SystemTime::now` in fforest-ingest::sources (FFOREST-REF-516: clock)."
+owner_bead = "BD-013"
+check = "check-caps"
+code = 516
+exit = 8
+needle = "std::time::SystemTime::now"

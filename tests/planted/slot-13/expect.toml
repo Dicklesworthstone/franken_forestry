@@ -1,0 +1,8 @@
+# BD-020 planted fixture `slot-13` (layout: xtask/src/planted.rs).
+description = "With the M1 allowlist row active (fixture only), thirteen main crates against max_main_crates = 12 (FFOREST-REF-523)."
+owner_bead = "BD-004"
+check = "check-allowlist"
+code = 523
+exit = 8
+needle = "13 main crates on the M1 row exceed max_main_crates = 12"
+relock = [""]

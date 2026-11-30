@@ -1,0 +1,19 @@
+@@ old
+name = "xtask"
+version = "0.0.0"
+@@ new
+name = "xtask"
+version = "0.0.0"
+
+[[package]]
+name = "foo"
+version = "1.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9b5f26f4c1f27184b10a3767a7f5048e6ccba242114b2e1f6e30a6c624e4259a"
+
+[[package]]
+name = "foo"
+version = "2.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8882d7279cfabfb4757b0be3d81a82c794b363c81941ce95dce7377a49cb4c3d"
+@@ end

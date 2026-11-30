@@ -1,0 +1,7 @@
+# BD-020 planted fixture `early-carbon` (layout: xtask/src/planted.rs).
+description = "An fforest-carbon crate directory at M0 (FFOREST-REF-523)."
+owner_bead = "BD-004"
+check = "check-allowlist"
+code = 523
+exit = 8
+needle = "fforest-carbon"

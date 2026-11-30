@@ -1,0 +1,7 @@
+# BD-020 planted fixture `admitted-ff-as-00-zero-main-ids` (layout: xtask/src/planted.rs).
+description = "franken-stack.lock's FF-AS-00 row is `admitted` while main resolves zero asupersync ids (the exactly-one arm of FFOREST-REF-515, B3D-WP-00-01)."
+owner_bead = "BD-011"
+check = "check-runtime-ids"
+code = 515
+exit = 8
+needle = "main resolves no asupersync id"

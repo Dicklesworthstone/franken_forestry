@@ -1,0 +1,8 @@
+# BD-020 planted fixture `riderless-release` (layout: xtask/src/planted.rs).
+description = "A release archive with no root LICENSE (the rider), for a target listed with its artifact and approval digests, so the refusal is the missing rider, not an unlisted target (FFOREST-REF-269, exit 7; check-licences --artifact mode)."
+owner_bead = "BD-015"
+check = "check-licences"
+code = 269
+exit = 7
+needle = "missing rider"
+args = ["--artifact", "release/fforest-0.1.0.tar", "--target", "planted-target"]

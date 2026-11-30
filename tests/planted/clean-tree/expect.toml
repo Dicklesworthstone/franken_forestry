@@ -1,0 +1,5 @@
+# BD-020 planted fixture `clean-tree` (layout: xtask/src/planted.rs).
+description = "The clean tree with no plant: every xtask ci step 1-2 exits 0 (the control that makes each planted nonzero meaningful, and the removal half of the metamorphic property)."
+owner_bead = "BD-020"
+check = "ci"
+exit = 0

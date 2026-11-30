@@ -1,0 +1,9 @@
+@@ old
+publish.workspace = true
+@@ new
+publish.workspace = true
+
+[dependencies]
+asupersync = { path = "../planted-vendor/asupersync-070" }
+asupersync-old = { package = "asupersync", path = "../planted-vendor/asupersync-060" }
+@@ end

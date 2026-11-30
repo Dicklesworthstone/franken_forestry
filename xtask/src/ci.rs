@@ -154,6 +154,25 @@ pub const CHECKS: &[CiStep] = &[
     },
 ];
 
+/// The three §31.10 gate checks, which `xtask ci` runs first (B3D-WP-00-22).
+pub const GATE_CHECKS: [&str; 3] = ["check-allowlist", "check-layers", "check-contracts"];
+
+/// `xtask ci` steps 1–2 in run order: the gate checks, then every other registered check by registering bead
+/// (B3D-WP-00-22). `xtask planted` (BD-020) runs this order; BD-021's runner is to reuse it.
+pub fn order() -> Vec<&'static CiStep> {
+    let mut out: Vec<&'static CiStep> = GATE_CHECKS
+        .iter()
+        .filter_map(|g| CHECKS.iter().find(|c| c.name == *g))
+        .collect();
+    let mut rest: Vec<&'static CiStep> = CHECKS
+        .iter()
+        .filter(|c| !GATE_CHECKS.contains(&c.name))
+        .collect();
+    rest.sort_by_key(|c| bead_number(c.bead).unwrap_or(u32::MAX));
+    out.extend(rest);
+    out
+}
+
 /// The numeric part of a `BD-NNN` plan id (the table's sort key); None for any other id.
 pub fn bead_number(plan_id: &str) -> Option<u32> {
     plan_id.strip_prefix("BD-")?.parse().ok()

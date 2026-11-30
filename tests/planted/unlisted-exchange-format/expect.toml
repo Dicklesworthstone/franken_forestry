@@ -1,0 +1,7 @@
+# BD-020 planted fixture `unlisted-exchange-format` (layout: xtask/src/planted.rs).
+description = "A staged exchange/ file of a format crossings.toml does not list (FFOREST-REF-522). Pending: the by-digest exchange checks are BD-117's (B3D-WP-00-18), which activates this fixture."
+owner_bead = "BD-117"
+check = "check-crossings"
+code = 522
+exit = 8
+pending = "BD-117"

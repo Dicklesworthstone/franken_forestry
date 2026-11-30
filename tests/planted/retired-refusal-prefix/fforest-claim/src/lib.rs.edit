@@ -1,0 +1,6 @@
+@@ old
+#![forbid(unsafe_code)]
+@@ new
+#![forbid(unsafe_code)]
+pub const FORMER_CODE: &str = "FFOR-REF-100";
+@@ end

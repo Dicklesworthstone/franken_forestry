@@ -1,0 +1,8 @@
+# BD-020 planted fixture `asupersync-cx-in-market` (layout: xtask/src/planted.rs).
+description = "`asupersync::Cx` used in fforest-market, which depends on asupersync (FFOREST-REF-516: runtime-only). asupersync is a path stand-in under planted-vendor/ (offline)."
+owner_bead = "BD-013"
+check = "check-caps"
+code = 516
+exit = 8
+needle = "asupersync::Cx::current"
+relock = [""]

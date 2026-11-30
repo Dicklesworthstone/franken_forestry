@@ -54,6 +54,7 @@ pub mod lifts;
 pub mod names;
 pub mod p8;
 pub mod pins;
+pub mod planted;
 pub mod refusals;
 pub mod registries;
 pub mod runtime_ids;

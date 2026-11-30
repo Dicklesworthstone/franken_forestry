@@ -1,0 +1,5 @@
+@@ old
+exclude = ["ingest", "worker-fsim", "mcp", "experimental"]
+@@ new
+exclude = ["ingest", "worker-fsim", "mcp", "experimental", "planted-vendor"]
+@@ end

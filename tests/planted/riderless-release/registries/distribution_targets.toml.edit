@@ -1,0 +1,13 @@
+@@ after
+# listed here, so the empty M0 allowlist holds every release.
+@@ old
+version = 1
+@@ new
+version = 1
+[[target]]
+target = "planted-target"
+artifact_sha256 = "e4fd358538909ce3ab4517a948e5d285de0b965505ad6c7d640523ae3c58c1ad"
+approval_sha256 = "55396daa2d9e1d2ff49ec43bcb46dc8590a35c9ec98790414b41799f96957aaf"
+approval_path = "release/approval-planted-target.txt"
+restricted_party = false
+@@ end

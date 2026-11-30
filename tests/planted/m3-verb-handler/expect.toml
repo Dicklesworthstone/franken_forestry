@@ -1,0 +1,7 @@
+# BD-020 planted fixture `m3-verb-handler` (layout: xtask/src/planted.rs).
+description = "An FMT-VERBPLACE-1 placement row for the M3 verb `carbon render` built [\"dispatch\"] at M0 (FFOREST-REF-523: above the ceiling only the locked-name table is built). The verb gets a verbs.toml row; the M0 rows are placed in full."
+owner_bead = "BD-004"
+check = "check-allowlist"
+code = 523
+exit = 8
+needle = "verb `carbon render` (M3, ceiling M0) built"

@@ -1,0 +1,7 @@
+# BD-020 planted fixture `unlisted-bin` (layout: xtask/src/planted.rs).
+description = "A bin target (fforest-extra in fforest-core) that the active M0 row's `bins` does not list (FFOREST-REF-523)."
+owner_bead = "BD-004"
+check = "check-allowlist"
+code = 523
+exit = 8
+needle = "bin target `fforest-extra`"

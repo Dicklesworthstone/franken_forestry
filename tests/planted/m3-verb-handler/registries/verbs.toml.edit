@@ -1,0 +1,31 @@
+@@ old
+[[verb]]
+name = "substrate crate contract"
+@@ new
+[[verb]]
+name = "carbon render"
+aliases = []
+cluster = "carbon"
+milestone = "M3"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = []
+input_schema = "carbon render"
+output_schema = "carbon render"
+latency_class = "fast_sync"
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110"]
+exits = [0, 2, 8]
+idempotency = "none (read)"
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest carbon render --json"]
+mistakes = []
+dont = []
+next_action = ""
+[[verb]]
+name = "substrate crate contract"
+@@ end

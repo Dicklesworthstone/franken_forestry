@@ -1,0 +1,8 @@
+# BD-020 planted fixture `unauthorized-slot-12` (layout: xtask/src/planted.rs).
+description = "With the M1 allowlist row active (fixture only, not part of the M0 GATE-SCOPE-01 record), a twelfth main crate without the owner-ratified slot-12 decision (FFOREST-REF-523)."
+owner_bead = "BD-004"
+check = "check-allowlist"
+code = 523
+exit = 8
+needle = "main slot 12 on the M1 row is used without an owner-ratified"
+relock = [""]

@@ -1,0 +1,7 @@
+# BD-020 planted fixture `test-edge-forbidden-feature` (layout: xtask/src/planted.rs).
+description = "A test-only (dev-dependency) edge enabling asupersync feature `nightly-outcome-try`, outside slim-runtime-profile's set at =0.7.0 (FFOREST-REF-518, B3D-WP-02a-17). Pending: BD-750 (admit-probe) activates it."
+owner_bead = "BD-750"
+check = "admit-probe"
+code = 518
+exit = 8
+pending = "BD-750"

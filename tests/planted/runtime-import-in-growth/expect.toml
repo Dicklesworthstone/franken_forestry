@@ -1,0 +1,8 @@
+# BD-020 planted fixture `runtime-import-in-growth` (layout: xtask/src/planted.rs).
+description = "fforest-growth depends on and imports fforest-runtime (FFOREST-REF-524: layer order)."
+owner_bead = "BD-005"
+check = "check-layers"
+code = 524
+exit = 8
+needle = "fforest-runtime"
+relock = [""]

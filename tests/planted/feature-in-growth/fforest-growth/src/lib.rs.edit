@@ -1,0 +1,6 @@
+@@ old
+#![forbid(unsafe_code)]
+@@ new
+#![forbid(unsafe_code)]
+#![feature(portable_simd)]
+@@ end

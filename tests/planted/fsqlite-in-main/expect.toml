@@ -1,0 +1,8 @@
+# BD-020 planted fixture `fsqlite-in-main` (layout: xtask/src/planted.rs).
+description = "Main depends on fsqlite, which brings its own asupersync into main (FFOREST-REF-515; 522 also fires from check-crossings' banned-crate arm and is recorded). fsqlite and asupersync are path stand-ins under planted-vendor/ (offline; the real crates need a registry)."
+owner_bead = "BD-011"
+check = "check-runtime-ids"
+code = 515
+exit = 8
+needle = "brings its own runtime"
+relock = [""]

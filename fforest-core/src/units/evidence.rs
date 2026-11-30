@@ -385,3 +385,261 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod class_codec_regressions {
+    use super::*;
+    use crate::canonical::{from_bytes, to_bytes};
+    use crate::ids::Digest32;
+
+    #[test]
+    fn every_class_round_trips_and_transferred_binds_aoa() {
+        for class in [
+            EvidenceClass::Measured,
+            EvidenceClass::Derived,
+            EvidenceClass::ModelledCalibrated,
+            EvidenceClass::ModelledUncalibrated,
+            EvidenceClass::Transferred {
+                aoa: AoaId(Digest32([0xab; 32])),
+            },
+            EvidenceClass::Elicited,
+            EvidenceClass::Assumed,
+            EvidenceClass::Assertion,
+        ] {
+            assert_eq!(
+                from_bytes::<EvidenceClass>(&to_bytes(&class).unwrap()).unwrap(),
+                class
+            );
+        }
+        let class = EvidenceClass::Transferred {
+            aoa: AoaId(Digest32([0xab; 32])),
+        };
+        assert_eq!(
+            to_bytes(&class).unwrap(),
+            format!("{{\"Transferred\":{{\"aoa\":\"{}\"}}}}", "ab".repeat(32)).as_bytes()
+        );
+    }
+
+    #[test]
+    fn malformed_classes_cannot_enter_storage() {
+        for wire in [
+            r#""measured""#,
+            r#""Transferred""#,
+            r#"{"Transferred":{"aoa":"ab"}}"#,
+            r#"{"Measured":null}"#,
+            r#"{"Transferred":{},"other":null}"#,
+        ] {
+            assert_eq!(
+                from_bytes::<EvidenceClass>(wire.as_bytes())
+                    .unwrap_err()
+                    .code(),
+                218
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod distribution_regressions {
+    use super::*;
+    use crate::canonical::{from_bytes, to_bytes};
+    use crate::units::MeasUnit;
+
+    #[test]
+    fn all_distribution_variants_round_trip() {
+        for spec in [
+            DistSpec::Normal { mu: -1.5, sd: 2.0 },
+            DistSpec::LogNormal {
+                mu: 0.0,
+                sigma: 0.5,
+            },
+            DistSpec::Gamma { k: 2.0, theta: 1.0 },
+            DistSpec::Beta { a: 0.1, b: 0.25 },
+            DistSpec::StudentT {
+                mu: -2.0,
+                s: 3.0,
+                nu: 0.5,
+            },
+            DistSpec::Uniform { lo: -5.0, hi: 10.0 },
+            DistSpec::Dirac {
+                at: ExactQty::new(i128::MAX, u8::MAX, MeasUnit(1)),
+                basis: Digest32([0xab; 32]),
+            },
+            DistSpec::Bernoulli {
+                p: Ratio::new(3, 4).unwrap(),
+            },
+        ] {
+            let bytes = to_bytes(&spec).unwrap();
+            assert_eq!(from_bytes::<DistSpec>(&bytes).unwrap(), spec);
+        }
+        assert_eq!(
+            to_bytes(&DistSpec::Normal { mu: -1.5, sd: 2.0 }).unwrap(),
+            br#"{"Normal":{"mu":-1.5,"sd":2}}"#
+        );
+        assert_eq!(
+            to_bytes(&DistSpec::Bernoulli {
+                p: Ratio::new(3, 4).unwrap()
+            })
+            .unwrap(),
+            br#"{"Bernoulli":{"p":"3/4"}}"#
+        );
+    }
+
+    #[test]
+    fn exact_probability_boundaries_and_zero_scales_are_preserved() {
+        for spec in [
+            DistSpec::Normal { mu: 0.0, sd: 0.0 },
+            DistSpec::LogNormal {
+                mu: 0.0,
+                sigma: 0.0,
+            },
+            DistSpec::Gamma { k: 1.0, theta: 0.0 },
+            DistSpec::StudentT {
+                mu: 0.0,
+                s: 0.0,
+                nu: 1.0,
+            },
+            DistSpec::Uniform { lo: 2.0, hi: 2.0 },
+            DistSpec::Bernoulli { p: Ratio::ZERO },
+            DistSpec::Bernoulli { p: Ratio::ONE },
+        ] {
+            assert!(spec.check().is_ok());
+            assert!(to_bytes(&spec).is_ok());
+        }
+        for p in [
+            Ratio::from_parts(-1, u64::MAX).unwrap(),
+            Ratio::new(i64::MAX, i64::MAX - 1).unwrap(),
+        ] {
+            assert_eq!(
+                DistSpec::Bernoulli { p }.check(),
+                Err(DistSpecError::BernoulliOutOfRange)
+            );
+        }
+    }
+
+    #[test]
+    fn invalid_shapes_scales_and_bounds_refuse_at_both_boundaries() {
+        for (spec, expected) in [
+            (
+                DistSpec::Normal { mu: 0.0, sd: -1.0 },
+                DistSpecError::NegativeScale { field: "sd" },
+            ),
+            (
+                DistSpec::LogNormal {
+                    mu: 0.0,
+                    sigma: -1.0,
+                },
+                DistSpecError::NegativeScale { field: "sigma" },
+            ),
+            (
+                DistSpec::Gamma { k: 0.0, theta: 1.0 },
+                DistSpecError::NonPositiveShape { field: "k" },
+            ),
+            (
+                DistSpec::Gamma {
+                    k: 1.0,
+                    theta: -1.0,
+                },
+                DistSpecError::NegativeScale { field: "theta" },
+            ),
+            (
+                DistSpec::Beta { a: 0.0, b: 1.0 },
+                DistSpecError::NonPositiveShape { field: "a" },
+            ),
+            (
+                DistSpec::Beta { a: 1.0, b: -1.0 },
+                DistSpecError::NonPositiveShape { field: "b" },
+            ),
+            (
+                DistSpec::StudentT {
+                    mu: 0.0,
+                    s: -1.0,
+                    nu: 1.0,
+                },
+                DistSpecError::NegativeScale { field: "s" },
+            ),
+            (
+                DistSpec::StudentT {
+                    mu: 0.0,
+                    s: 1.0,
+                    nu: 0.0,
+                },
+                DistSpecError::NonPositiveShape { field: "nu" },
+            ),
+            (
+                DistSpec::Uniform { lo: 2.0, hi: 1.0 },
+                DistSpecError::UniformInverted,
+            ),
+            (
+                DistSpec::Bernoulli {
+                    p: Ratio::new(2, 1).unwrap(),
+                },
+                DistSpecError::BernoulliOutOfRange,
+            ),
+        ] {
+            assert_eq!(spec.check(), Err(expected));
+            assert_eq!(to_bytes(&spec).unwrap_err().code(), 218);
+            let wire = crate::canonical::encode(&spec.to_value()).unwrap();
+            assert_eq!(from_bytes::<DistSpec>(&wire).unwrap_err().code(), 218);
+        }
+    }
+
+    #[test]
+    fn every_float_field_rejects_nonfinite_values() {
+        for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            for spec in [
+                DistSpec::Normal { mu: bad, sd: 1.0 },
+                DistSpec::Normal { mu: 0.0, sd: bad },
+                DistSpec::LogNormal {
+                    mu: bad,
+                    sigma: 1.0,
+                },
+                DistSpec::LogNormal {
+                    mu: 0.0,
+                    sigma: bad,
+                },
+                DistSpec::Gamma { k: bad, theta: 1.0 },
+                DistSpec::Gamma { k: 1.0, theta: bad },
+                DistSpec::Beta { a: bad, b: 1.0 },
+                DistSpec::Beta { a: 1.0, b: bad },
+                DistSpec::StudentT {
+                    mu: bad,
+                    s: 1.0,
+                    nu: 1.0,
+                },
+                DistSpec::StudentT {
+                    mu: 0.0,
+                    s: bad,
+                    nu: 1.0,
+                },
+                DistSpec::StudentT {
+                    mu: 0.0,
+                    s: 1.0,
+                    nu: bad,
+                },
+                DistSpec::Uniform { lo: bad, hi: 1.0 },
+                DistSpec::Uniform { lo: 0.0, hi: bad },
+            ] {
+                assert!(matches!(spec.check(), Err(DistSpecError::NonFinite { .. })));
+                assert_eq!(to_bytes(&spec).unwrap_err().code(), 218);
+            }
+        }
+    }
+
+    #[test]
+    fn decoding_requires_exact_variant_fields_and_canonical_probabilities() {
+        for wire in [
+            r#"{"Normal":{"mu":0}}"#,
+            r#"{"Normal":{"extra":0,"mu":0,"sd":1}}"#,
+            r#"{"Unknown":{"mu":0,"sd":1}}"#,
+            r#"{"Normal":{"mu":0,"sd":1},"Uniform":{"hi":1,"lo":0}}"#,
+            r#"{"Bernoulli":{"p":"2/4"}}"#,
+            r#"{"Bernoulli":{"p":0.5}}"#,
+        ] {
+            assert_eq!(
+                from_bytes::<DistSpec>(wire.as_bytes()).unwrap_err().code(),
+                218
+            );
+        }
+    }
+}

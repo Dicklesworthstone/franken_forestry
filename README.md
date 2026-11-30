@@ -4,8 +4,8 @@ A bottom-up timberland-management simulation and an adversarial AI-agent gym bei
 suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its materials database, matdb.
 
 > **Status: usable core, ledger and claim foundations.** The workspace implements exact quantities and money,
-> certified discounting, canonical data, durable content-addressed storage and journals, anchored projections,
-> evidence composition and exact negative-survey inference. A registry-generated `fforest` binary can inspect
+> certified discounting, edition-aware measurements, temporal queries, publication snapshots, checked conversion-card
+> data, durable content-addressed storage and journals, anchored projections, evidence composition and exact negative-survey inference. A registry-generated `fforest` binary can inspect
 > and verify retained ledger/CAS data without modifying it. Growth, market, runtime and gym execution remain
 > unfinished; there is no end-to-end forestry simulation yet. The reviewed plan and
 > [br](https://github.com/Dicklesworthstone/beads_rust) beads define the remaining work. Formal milestone and bead
@@ -57,17 +57,26 @@ The dependency-free [core crate](fforest-core/src/lib.rs) provides these buildin
 
 | Module | Available behavior |
 |---|---|
-| [`time`](fforest-core/src/time.rs) | Full-range microsecond timestamps, Gregorian dates, half-open intervals, exact year fractions, and Act/365 Fixed, Act/360, Act/366, Act/Act and 30/360 Bond Basis day counts |
+| [`time`](fforest-core/src/time.rs) | Full-range microsecond timestamps, exact day counts, temporal evidence stamps, anchor-bounded availability queries, retrospective period queries and exact source/vintage selection |
 | [`ids`](fforest-core/src/ids.rs) | Distinct identifier types, checked parsing for 22 CLI prefixes, canonical replay anchors and domain-separated content addresses |
 | [`sha256`](fforest-core/src/sha256.rs) | Streaming external-data checksums, distinct from internal BLAKE3 identifiers |
 | [`canonical`](fforest-core/src/canonical.rs) | Strict P-8 JSON bytes; typed identifier, time and quantity adapters; exact native integers, quoted wide integers and ES2015 floating-point spellings |
-| [`units`](fforest-core/src/units/mod.rs) | Checked rational arithmetic, typed quantities, 21 registered units, exact definitional conversions, explicit moisture conversions and admitted decimal quantities |
+| [`units`](fforest-core/src/units/mod.rs) | Checked rational arithmetic, typed quantities, 21 registered units, exact definitional conversions, explicit moisture conversions and admitted decimal quantities; edition-aware measurement identities, directional card mappings, distribution specifications, exact validity boxes and immutable conversion-card data |
+| [`snapshot`](fforest-core/src/snapshot.rs) | Immutable publication metadata, witness-independent snapshot identity, stored and reference-only document references, and canonical provenance bytes |
 | [`money`](fforest-core/src/money.rs) | Basis-aware money with admitted accounting-unit scales, all nine signed rounding laws, checked exact arithmetic and certified annual/continuous discounting with replayable proof records |
 
 Unit arithmetic preserves dimension, basis and the admitted unit definition. Green and oven-dry mass are distinct
 types. Exact quantities enter arithmetic through an explicit `UnitRegistry`; matching numeric unit IDs alone do
-not make conflicting definitions compatible. Empirical density, merchandising and log-rule conversions require
-their future registered cards.
+not make conflicting definitions compatible. A measurement identity also pins the method edition and every basis
+tag. Changing only the edition requires an explicit directional mapping; mappings do not imply an inverse or a
+transitive conversion. Conversion cards record their source, support, evidence grade, validity region and stated
+dispersion. The current library validates and identifies these cards; numeric card application and empirically
+sourced forestry cards remain future work.
+
+Temporal queries distinguish when a fact was valid, collected, available and recorded. Decision-time queries
+include a record only when its availability interval ends at or before the decision and its sequence is inside the
+supplied cell anchor. Publication queries match both source and vintage. Snapshot identity excludes the attached
+witness, so adding witness evidence does not change the identity of the publication it describes.
 
 The [ledger crate](fforest-ledger/CONTRACT.md) provides durable CAS storage, framed append-only journals,
 anchored rebuildable projections and read-only verification of committed history and its transitive evidence.
@@ -95,6 +104,8 @@ cargo test -p fforest-claim
 cargo test -p fforest-cli
 cargo run -p fforest-claim --example claim_probe
 cargo run -p fforest-core --example money_probe
+bash e2e/wp01_measurand.sh
+bash e2e/wp01_stamps.sh
 ```
 
 The [core contract](fforest-core/CONTRACT.md) records the implemented scope and remaining integration work.
@@ -148,7 +159,7 @@ may claim, so nothing is announced ahead of the evidence that would support it.
 |---|---|
 | [`COMPREHENSIVE_PLAN_FOR_FRANKEN_FORESTRY.md`](COMPREHENSIVE_PLAN_FOR_FRANKEN_FORESTRY.md) | The assembled plan: 42 sections and Appendices A–I (data catalogue, licensing, glossary, registries, refusal catalogue) |
 | [`planning/plan_parts/`](planning/plan_parts) | The plan's source parts, one per owner. Edit these, then reassemble the root plan |
-| [`.beads/issues.jsonl`](.beads/issues.jsonl) | The br export: 624 implementation beads and 21 work-package epics, with acceptance criteria and dependency edges |
+| [`.beads/issues.jsonl`](.beads/issues.jsonl) | The br export of implementation beads and work-package epics, with acceptance criteria and dependency edges |
 | [`planning/beads/`](planning/beads) | Bead tables, interface and gate maps, the B3 decision register (`B3_DECISIONS.md`) and the owner queue (`B3_OWNER_QUEUE.md`) |
 | [`MOR_CASE.md`](MOR_CASE.md), [`MOR_CLAIMS.jsonl`](MOR_CLAIMS.jsonl) | The neutral evidence base (322 rows) and the 104 independently audited claims |
 | [`MODES_OF_REASONING_REPORT_AND_ANALYSIS_OF_PROJECT.md`](MODES_OF_REASONING_REPORT_AND_ANALYSIS_OF_PROJECT.md) | The modes-of-reasoning decision report (run in [`.mor/`](.mor)) |

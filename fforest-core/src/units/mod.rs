@@ -1,10 +1,16 @@
 //! Basis-aware physical quantities and exact arithmetic (BD-032/033).
-//! Typed floating-point values use SI storage. Empirical conversions always
-//! require a future conversion card; no physical volume is assigned to log scale.
+//! Typed floating-point values use SI storage. Empirical conversions require
+//! explicit conversion cards; no physical volume is assigned to log scale.
 mod bound;
+mod cards;
 mod evidence;
-pub use evidence::{DecayLaw, DistSpec, DistSpecError, EvidenceClass};
 mod exact;
+mod validity;
+pub use cards::{CardError, CardForm, CardSupport, ConversionCard, MeasurandMapping, ProductClass};
+pub use evidence::{DecayLaw, DistSpec, DistSpecError, EvidenceClass};
+pub use validity::{
+    AxisBound, AxisFailure, AxisFailureKind, AxisKey, AxisValue, BoxError, BoxPoint, ValidityBox,
+};
 mod measurand;
 pub use bound::ExactValue;
 pub use measurand::{EditionMix, MappingIndex, MappingKey, MeasurandId, check_edition_mix};

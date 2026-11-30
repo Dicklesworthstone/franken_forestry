@@ -20,7 +20,14 @@ adapters and the specified time and quantity wire DTOs.
 BD-034 now supplies measurement identity and explicit directional method-edition mappings.
 BD-039/653 now supply basis-aware exact money and work-bounded discount proofs. Money arithmetic
 requires an explicitly admitted immutable FA unit scale; the external FA pin remains unadmitted.
+
+BD-037 now supplies quad-temporal evidence stamps, anchor-bounded queries, document references
+and immutable publication snapshots.
 Ledger I/O, system clocks, time zones, growth models, runtime admission and financial policy stay outside this crate.
+
+BD-042 adds checked evidence/distribution DTOs, explicit validity domains and immutable
+conversion cards. Evidence-class composition remains in `fforest-claim`; numeric `apply_card`
+(BD-049), claim propagation (BD-050) and admission of empirical card corpora remain separate work.
 
 ## Public types and formats
 
@@ -85,6 +92,35 @@ preference or numeric conversion is implied. Public tuple bypasses are checked a
 and canonical-storage boundaries. Edition and duplicate-card context is retained in the refusal
 locator; non-locator UTF-8 bytes use lossless percent escaping.
 
+TemporalStamp keeps valid, collected, available and recorded time distinct, with an explicit
+optional VintageRef. The pure as_of_decision, for_period and as_published query modes preserve
+input order and return their exact anchor high-water marks. Availability queries require the
+entire inclusive availability bound to end at or before the decision; period queries use
+overlap with the supplied half-open period; vintage queries match both source and edition.
+A record above its cell's anchored sequence, or in an absent cell, is excluded regardless of
+its wall-clock time. require_available_by is the G-TIME-2 refusal boundary for conditioning
+on future information; its 108 refusal carries deterministic record and time context.
+
+Snapshot freezes source, vintage, release, publication bounds, external SHA-256, fetch time,
+terms SHA-256 and mirror principal. FMT-SNAP-1 hashes canonical bytes with witness set to null;
+attaching a witness leaves SnapshotId unchanged. DocRef distinguishes retained CAS bytes from
+reference-only external bytes. The narrow licence DTOs and principal codecs carry metadata;
+they do not admit a source, enforce a licence, verify a witness or perform I/O.
+
+The BD-042 additions are exported from `units`:
+
+- `EvidenceClass` and its P-8 codec; the single enum definition has no total ordering.
+- `DistSpec`, `DistSpecError` and `DistSpec::check` for Normal, LogNormal, Gamma, Beta,
+  StudentT, Uniform, Dirac and Bernoulli descriptions.
+- `ValidityBox`, `AxisKey`, `AxisBound`, `AxisValue`, `BoxPoint`, `BoxError`, `AxisFailure`
+  and `AxisFailureKind`; checked construction, domain membership, intersection and canonical codecs.
+- `CardSupport`, `CardForm`, `ProductClass`, `ConversionCard` and `CardError`. A checked card exposes
+  immutable accessors, `p8_bytes`, `from_p8` and `card_ref`. FMT-CONVCARD-1 is the complete P-8
+  card body; its `CardRef` is BLAKE3 derive-key with context `FMT-CONVCARD-1` over those bytes.
+- `MeasurandMapping`, a checked conversion-card wrapper that registers its exact direction
+  in `MappingIndex`; `Interval<ExactQty>::new_exact` and its canonical codec; the checked
+  inner-u16 P-8 codec for `SeasonMask`.
+
 ## Invariants and guards
 
 All civil days have exactly 86,400 seconds. Dates use the proleptic Gregorian calendar.
@@ -116,6 +152,24 @@ original §8.5/BD-031 example is one day late: floor(i64::MIN / 86,400,000,000) 
 -106,751,992, the Gregorian epoch-day of Dec 21. The regression suite independently
 counts leap years and checks this identity.
 
+For BD-042, validity axes are sorted, unique and checked against their numeric or categorical
+bound kind. Every declared axis is required at use; numeric comparisons preserve exact decimal
+values across scales, require identical unit IDs and perform no implicit conversion. Intersections
+retain all constraints and distinguish an empty domain (`None`) from an unconstrained empty box.
+
+Every conversion card declares at least one validity axis. Its source, support, form, uncertainty,
+evidence and measurands are bound into the content address. Fields are private and accessors are
+immutable, so edits require constructing another checked card. Tables and curves require at least
+one row and strictly ascending input coordinates; table input units and output units are each
+consistent. All curve values are finite. A single-row table or single-knot curve represents a
+single coordinate and grants no surrounding interpolation or extrapolation policy.
+
+Distribution scales are nonnegative, shapes positive, and all floating parameters finite;
+Bernoulli probabilities are checked exactly in [0,1]. Degenerate zero-scale distributions remain
+representable for downstream forecast admission to decide. `dispersion: None` means unstated
+uncertainty. Season-mask bits outside the twelve months are invalid even when a public tuple
+constructor bypassed checks. Edition mappings never infer an inverse or a transitive conversion.
+
 ## Refusals
 
 TimeError distinguishes invalid dates, empty/inverted intervals, invalid periods, noncanonical
@@ -137,6 +191,12 @@ Annual 1+r<=0 refuses 210. Work/limb exhaustion without a rounding proof is 242,
 DiscountError additionally carries work evidence and the last completed bounds; failure creates no
 postable amount. Malformed fraction or discount-record bytes refuse 218.
 
+BD-042 construction defects use typed `BoxError`, `DistSpecError` or `CardError`; malformed
+persisted representations refuse FFOREST-REF-218 (exit 8). `MeasurandMapping` delegates invalid
+edition changes and duplicate registration to the existing FFOREST-REF-113 boundary. A validity
+check returns the specific missing/outside axis; the later BD-049 consuming guard owns its
+FFOREST-REF-210 rendering. These DTOs do not independently perform a claim-read guard.
+
 ## No claims
 
 These primitives do not claim calibrated forestry predictions, economic value, an admitted runtime
@@ -147,6 +207,12 @@ The money implementation does not supply FX series, deflator or tax rebasing, FA
 allocation, an economic forecast or an appraisal. The specified FA revision
 b91345bc593669140b3b748cac98781b3ece8c92 was not retrievable; no replacement source pin is asserted.
 Money and discount library coverage does not close BD-039/653 or certify an unrun cross-ISA gate.
+
+Checked card syntax and domain shape do not establish that a source is admissible or a conversion
+is empirically valid. No card corpus is seeded here; the three card goldens are explicitly synthetic
+dimensionless fixtures. Unit references are checked for same-unit consistency, not silently
+admitted through a global registry. This slice supplies no sampler, numeric `apply_card`, `Claim`,
+`TransformCap`, calibration or decision-grade output.
 
 ## Stack, lifts and analogues
 
@@ -187,6 +253,19 @@ unit mismatches, malformed fraction bytes, bounded work, true range overflow and
 records. Independent Decimal(precision=100) vectors exercise positive/negative rates and times;
 the enclosure path is also compared against exact rational truths at increasing precision.
 Run `cargo test -p fforest-core money::` for this scope.
+
+Temporal tests cover 10,000 generated availability/anchor cases and 10,000 vintage partitions,
+inclusive availability and period-overlap boundaries, typed refusal tampering, snapshot
+identity, and document/principal codecs. `bash e2e/wp01_stamps.sh` drives the same APIs through
+a canonical stdin-only probe. Snapshot and DocRef goldens freeze the P-8 byte shapes; a pinned
+snapshot ID is a regression fixture, not independent source or witness verification.
+
+BD-042 tests cover distribution parameter and codec boundaries; full-range exact validity checks;
+intersection membership versus conjunction; three independently written synthetic card goldens;
+changes to every card field changing its digest; directional edition mapping; malformed card
+decoding; singleton forms; and invalid month-bit bypasses. The evidence meet table and algebraic
+laws are tested in `fforest-claim`. These tests exercise the implemented library scope and do not
+constitute a completed BD-042 gate, registered conversion command or empirical validation.
 
 ## Split or retirement
 

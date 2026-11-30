@@ -134,3 +134,90 @@ mod tests {
         assert!(!above_assumed(&Assumed));
     }
 }
+
+#[cfg(test)]
+mod plan_table_regressions {
+    use super::*;
+    use fforest_core::ids::{AoaId, Digest32};
+
+    fn classes() -> [EvidenceClass; 9] {
+        use EvidenceClass::*;
+        [
+            Measured,
+            Derived,
+            ModelledCalibrated,
+            ModelledUncalibrated,
+            Transferred {
+                aoa: AoaId(Digest32([1; 32])),
+            },
+            Transferred {
+                aoa: AoaId(Digest32([2; 32])),
+            },
+            Elicited,
+            Assumed,
+            Assertion,
+        ]
+    }
+
+    #[test]
+    fn all_81_cells_match_the_independent_meet_table() {
+        // Indices in classes(): the complete, explicitly pinned plan table.
+        let expected = [
+            [0, 1, 2, 3, 4, 5, 6, 7, 8],
+            [1, 1, 2, 3, 4, 5, 6, 7, 8],
+            [2, 2, 2, 3, 4, 5, 6, 7, 8],
+            [3, 3, 3, 3, 3, 3, 3, 7, 8],
+            [4, 4, 4, 3, 4, 3, 3, 7, 8],
+            [5, 5, 5, 3, 3, 5, 3, 7, 8],
+            [6, 6, 6, 3, 3, 3, 6, 7, 8],
+            [7, 7, 7, 7, 7, 7, 7, 7, 8],
+            [8, 8, 8, 8, 8, 8, 8, 8, 8],
+        ];
+        let values = classes();
+        for (i, a) in values.iter().enumerate() {
+            for (j, b) in values.iter().enumerate() {
+                assert_eq!(meet(a, b), values[expected[i][j]], "cell ({i}, {j})");
+            }
+        }
+    }
+
+    #[test]
+    fn meet_lattice_laws_hold_for_every_triple() {
+        let values = classes();
+        for a in &values {
+            assert_eq!(meet(a, a), *a);
+            for b in &values {
+                assert_eq!(meet(a, b), meet(b, a));
+                for c in &values {
+                    assert_eq!(meet(&meet(a, b), c), meet(a, &meet(b, c)));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn comparisons_and_empty_folds_do_not_invent_evidence() {
+        let values = classes();
+        for (i, a) in values.iter().enumerate() {
+            assert_eq!(compare(a, a), Some(Ordering::Equal));
+            assert_eq!(above_assumed(a), i < 7);
+            for (j, b) in values.iter().enumerate() {
+                let expected = if i == j {
+                    Some(Ordering::Equal)
+                } else if (3..=6).contains(&i) && (3..=6).contains(&j) {
+                    None
+                } else {
+                    Some(j.cmp(&i))
+                };
+                assert_eq!(compare(a, b), expected);
+            }
+        }
+        assert_eq!(meet_all([]), None);
+        assert_eq!(meet_all(&values[..1]), Some(EvidenceClass::Measured));
+        assert_eq!(meet_all(&values), Some(EvidenceClass::Assertion));
+        assert_eq!(
+            meet_all([&values[4], &values[5]]),
+            Some(EvidenceClass::ModelledUncalibrated)
+        );
+    }
+}

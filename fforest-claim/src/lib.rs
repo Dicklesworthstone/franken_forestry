@@ -6,3 +6,5 @@
 //! No operation reads a ledger, a clock or external data, or certifies an input.
 pub mod absence;
 pub mod claim;
+
+pub use claim::EvidenceClass;

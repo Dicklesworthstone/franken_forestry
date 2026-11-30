@@ -603,7 +603,7 @@ fn recover_held(
 
 pub(super) fn validate_refusal(refusal: &Refusal, verbs: &VerbTable) -> Result<(), RefusalError> {
     let row = live_row(refusal.code)?;
-    let teaching = availability::teaching(refusal.code, &refusal.where_)?;
+    let teaching = super::context_teaching(refusal.code, &refusal.where_)?;
     let expected_what = teaching
         .as_ref()
         .map_or(row.what.as_str(), |(what, _)| what);

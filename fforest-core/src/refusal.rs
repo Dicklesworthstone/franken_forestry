@@ -13,6 +13,7 @@ use crate::ids::{
 };
 
 mod availability;
+mod calendar;
 mod catalogue;
 mod codec;
 mod commands;
@@ -290,6 +291,15 @@ pub struct Refusal {
 }
 
 impl Refusal {
+    /// G-TIME-1 with exact calendar and aggregate context. Decoding reconstructs
+    /// the nearest-boundary hint and rejects arbitrary edits to teaching text.
+    pub fn calendar_boundary_mismatch(
+        calendar: crate::time::CalendarRef<'_>,
+        declared: &crate::time::AggregatePeriod,
+    ) -> Result<Self, RefusalError> {
+        Self::at(REF_118, calendar::locator(calendar, declared)?)
+    }
+
     /// G-TIME-2 with validated numeric context. Teaching text is
     /// deterministically reconstructed on decode; commands and retry policy
     /// remain fixed by the catalogue.
@@ -475,7 +485,7 @@ impl RefusalBuilder<'_> {
         if let Some((role, verb)) = self.role {
             requires_input.push(InputNeed::Role { role, verb });
         }
-        let teaching = availability::teaching(self.row.code, &self.where_)?;
+        let teaching = context_teaching(self.row.code, &self.where_)?;
         let (what, fix_hint) =
             teaching.unwrap_or_else(|| (self.row.what.clone(), resolved.fix_hint));
         let refusal = Refusal {
@@ -495,6 +505,16 @@ impl RefusalBuilder<'_> {
         commands::validate_refusal(&refusal, self.verbs)?;
         Ok(refusal)
     }
+}
+
+fn context_teaching(
+    code: RefusalCode,
+    where_: &Locator,
+) -> Result<Option<(String, String)>, RefusalError> {
+    if let Some(teaching) = availability::teaching(code, where_)? {
+        return Ok(Some(teaching));
+    }
+    calendar::teaching(code, where_)
 }
 
 // Existing ID errors carry no original input locator. Preserve a fixed,

@@ -23,6 +23,8 @@ requires an explicitly admitted immutable FA unit scale; the external FA pin rem
 
 BD-037 now supplies quad-temporal evidence stamps, anchor-bounded queries, document references
 and immutable publication snapshots.
+BD-038 now supplies checked civil reporting periods, regional growth years and G-TIME-1 boundary
+validation. Pinned site-zone/TZif interpretation remains pending; instant-to-civil mapping is never guessed.
 Ledger I/O, system clocks, time zones, growth models, runtime admission and financial policy stay outside this crate.
 
 BD-042 adds checked evidence/distribution DTOs, explicit validity domains and immutable
@@ -35,6 +37,18 @@ The time module exposes ForestTime (signed i64 microseconds from the Unix epoch)
 TimeInterval, YearFraction (reduced i128/u64 with denominator dividing L), YearBasis, Days,
 DayOffset, SeasonMask, PeriodId and PeriodKind. Its textual codecs reject noncanonical integers
 and fractions. The canonical module implements their persisted P-8 representations.
+
+`ReportingCalendar` resolves Monthly, Bimonthly, Quarterly, Annual and explicitly tiled Custom
+periods into inclusive `ReportingPeriod` dates. Bimonthly begins Jan–Feb and Quarterly Jan–Mar.
+Custom boundaries are cyclic half-open ranges; continuity and exactly one wrap reject omitted or
+overlapping portions of the year. `DayOfYear` excludes February 29 because a boundary must exist
+in every year. `GrowthCalendar` derives its regional year from that boundary and streams inclusive
+`growth_ticks` in constant memory. Calendar arithmetic uses Gregorian dates rather than 365-day shifts.
+All types have strict P-8 codecs; admission checks direct Custom construction before every use.
+`check_aggregate_boundary` accepts only complete consecutive reporting/growth periods. Refusal 118
+retains the exact calendar and declared dates and reconstructs its nearest-boundary teaching text
+on decode, rejecting edits to that context. Instant aggregates require an explicit site-zone mapping;
+the civil adapter refuses them instead of silently treating them as UTC dates.
 
 FMT-IDS-1 binds CLI prefixes to distinct types. FMT-ANCHOR-1 stores a little-endian count followed by
 (cell, sequence, 32-byte head) rows. Only ledger cells 1–8 construct; rows must be unique and ascending.

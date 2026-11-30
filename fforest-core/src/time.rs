@@ -28,6 +28,13 @@ use std::str::FromStr;
 mod day_count;
 pub use day_count::{DayCount, DayCountError};
 
+#[path = "time/calendar.rs"]
+pub mod calendar;
+pub use calendar::{
+    AggregatePeriod, CalendarRef, DayOfYear, GrowthCalendar, GrowthTicks, PeriodRule,
+    ReportingCalendar, ReportingPeriod, check_aggregate_boundary,
+};
+
 #[path = "time/evidence.rs"]
 mod evidence;
 pub use evidence::{RecordTime, TimeBounds, TimeEvidence, TimeSource};
@@ -51,6 +58,10 @@ pub enum TimeError {
     InvertedInterval,
     InvalidDate { year: i32, month: u8, day: u8 },
     InvalidPeriod,
+    BadDayOfYear { month: u8, day: u8 },
+    CustomPeriodsDoNotTile,
+    InvalidCalendar,
+    CalendarBoundaryMismatch,
     DayOffsetOutOfRange { secs: u32 },
     DenominatorOutsideL { den: u64 },
     InvalidTimestamp,
@@ -68,6 +79,19 @@ impl fmt::Display for TimeError {
                 write!(f, "invalid Gregorian date {year}-{month:02}-{day:02}")
             }
             Self::InvalidPeriod => f.write_str("month must be 1..=12 and quarter 1..=4"),
+            Self::BadDayOfYear { month, day } => {
+                write!(
+                    f,
+                    "calendar boundary {month:02}-{day:02} must exist in every year"
+                )
+            }
+            Self::CustomPeriodsDoNotTile => {
+                f.write_str("custom periods must tile the civil year exactly once")
+            }
+            Self::InvalidCalendar => f.write_str("calendar source or region identity is invalid"),
+            Self::CalendarBoundaryMismatch => {
+                f.write_str("period belongs to another source or calendar boundary")
+            }
             Self::DayOffsetOutOfRange { secs } => {
                 write!(f, "day offset {secs} must be less than 86400 seconds")
             }

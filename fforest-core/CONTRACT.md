@@ -92,8 +92,17 @@ knots remain exact decimal values; binary64 inputs/curves retain their exact bit
 always require a declared, logged rounding policy at decimal export. Work/range exhaustion
 returns typed arithmetic failure without an approximate substitute. Nominal lumber admission
 is refused until a metadata-preserving DimensionBasis bridge exists. Full support/validity
-containment, interval and uncertainty propagation, and claim construction remain separate
-from this numeric point adapter; no empirical forestry coefficients are admitted by these fixtures.
+containment, statistical uncertainty propagation and claim construction remain separate
+from these numeric adapters; no empirical forestry coefficients are admitted by these fixtures.
+
+`apply_card_interval` computes the exact deterministic image of a closed input interval. Both
+endpoints pass the point guards and the registry must reproduce the full binding. Table/Curve
+images include every interior knot, so a turning point inside the input interval cannot disappear
+from its bounds. Signed constants reverse bounds as required. `CardIntervalEvaluation` retains
+the unrounded input and output fractions and complete card binding. Decimal export always requires
+explicit lower Floor and upper Ceiling policies and returns two rounding records, even for exactly
+representable extrema. Selecting an exact table knot cannot bypass a floating input's logged export
+boundary. This numeric enclosure carries no confidence/prediction level or admitted Claim semantics.
 
 Money exposes FaUnitRef, FaUnitScales, MoneyBasis/MoneyBasisId/MoneyBasisBook, Money, DatedCash,
 RateClaim and the nine RoundingRule variants with explicit Rounding data.

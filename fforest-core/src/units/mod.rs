@@ -2,6 +2,7 @@
 //! Typed floating-point values use SI storage. Empirical conversions require
 //! explicit conversion cards; no physical volume is assigned to log scale.
 mod application;
+mod application_interval;
 mod boardfeet;
 mod bound;
 mod cards;
@@ -13,6 +14,7 @@ pub use application::{
     CardApplyError, CardBinding, CardBook, CardEvaluation, MeasuredQty, apply_card,
     check_registered,
 };
+pub use application_interval::{CardIntervalEvaluation, CardIntervalExport, apply_card_interval};
 pub use boardfeet::{
     BoardFeetError, DimensionBasis, LogScaleBoardFeet, LumberBoardFeet, SolidVolume,
 };

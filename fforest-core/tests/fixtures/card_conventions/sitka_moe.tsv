@@ -1,0 +1,6 @@
+# BD-022 basis fixture: Sitka spruce MOE entries keyed by basis string. Columns: basis, the line number in
+# data/matdb/seed-v1/spruce-sitka-fpl-gtr282/properties.tsv at FF-SIM-00 f2cc89fb856c8a187c5ff93f786ab399ffb9fa87,
+# then that line's tab-separated fields byte for byte (the 12% bending MOE, the green bending MOE and M_p).
+Moisture.DryBasis	49	scalar	moe-bending	wh-clear-wood	modulus_of_elasticity_bending	10800	MPa	constant
+Moisture.DryBasis	61	scalar	moe-green	wh-clear-wood	moisture_law_green_bending_modulus	8500	MPa	constant
+Moisture.DryBasis	64	scalar	mp-intersection	wh-clear-wood	moisture_law_intersection_moisture_content	27	%	constant

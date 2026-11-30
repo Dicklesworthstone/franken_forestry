@@ -17,7 +17,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
   (two recorders in one process could share a path; found when the BD-004 tests changed parallel timing)
 - [x] BD-004 milestone allowlists FMT-ALLOW-1, FMT-VERBPLACE-1, xtask check-allowlist: lib 274, e2e
   check_allowlist 17/17, committed-tree check ok (11 main, cap 12, 2 ingest); bead closed (solo re-run, disclosed)
-- [~] BD-022 card conventions FMT-CARDCONV-1 (axis `moisture_content` read from the local frankensim clone at the pin)
+- [x] BD-022 card conventions FMT-CARDCONV-1 (`fforest_core::card_conventions`, FFOREST-REF-531): lib 67, e2e
+  card_conventions 3/3, BD-028 byte-identity tests 51/51; bead closed (solo re-run, disclosed)
+- [~] BD-003 CONTRACT.md template, 20 stubs and xtask check-contracts (FFOREST-REF-525)
 - [ ] Then follow `br ready` in priority order, and use `bv --robot-plan` to choose among parallel tracks. Mark each
   bead in_progress when started and close it only with evidence (§0.4 close-reason form)
 
@@ -46,6 +48,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [ ] registries/hosts.toml [[host]] rows for each recording machine before the first real `xtask gate record`
 - [ ] BD-004: milestone-close ADRs (approval_path/sha256) for M1-M4 rows; OPEN-SCOPE-1 slot-12 ratification if used;
   review the M2-M4 boundaries reading (only fforest-gym::arena kept: "->split" names no crate)
+- [ ] BD-022: confirm the registered axis `moisture_content` (read from manifest.tsv line 10 at the frankensim pin
+  in the local clone) and the module placement `fforest_core::card_conventions` (kept out of `registry` so the
+  BD-028 byte-identity test still holds)
 
 ## Known infrastructure facts
 

@@ -1,0 +1,5 @@
+[[convention]]
+pack = "spruce-sitka-fpl-gtr282"
+axis = "moisture_content"
+basis = "Moisture.DryBasis"
+citation = "spruce-sitka-fpl-gtr282/manifest.tsv:10"

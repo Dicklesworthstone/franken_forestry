@@ -43,7 +43,9 @@ rc, attempts, log, out, err = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3], s
 # Read both streams: under rch the program's stdout reaches this host on stderr.
 lines = (open(out, encoding="utf-8", errors="replace").read() + "\n"
          + open(err, encoding="utf-8", errors="replace").read()).splitlines()
-steps = [json.loads(l[len("GATE02-E2E "):]) for l in lines if l.startswith("GATE02-E2E ")]
+# The marker may follow interleaved progress output on the same line (cargo -q prints dots, and under rch
+# the two streams arrive merged), so it is found anywhere in the line, not only at its start.
+steps = [json.loads(l[l.index("GATE02-E2E ") + len("GATE02-E2E "):]) for l in lines if "GATE02-E2E " in l]
 with open(log, "a", encoding="utf-8") as f:
     for s in steps:
         s["attempts"] = attempts

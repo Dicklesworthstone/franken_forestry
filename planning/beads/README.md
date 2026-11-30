@@ -88,6 +88,8 @@ per-writer files below) and `wps.tsv` (work packages). Each writer drafts rows f
 | BD-472 | §16 FS-2 adjacency, green-up and maximum opening on the FS-2 basket (WP-15, M3) | WP-18's slice v2 (BD-610) decides an FS-2 opening under these spatial rules; the only WP-15 exit is the M3 closer, which depends on BD-610 (B3D-WP-18-11) |
 | BD-524 | §26.6 FS-3 company-tier period run with FA certificates (WP-16, M4) | WP-18's slice v3 (BD-611) shows one company-tier decision with its FA after-tax line; the only WP-16 exit is the M4 closer, which depends on BD-611 (B3D-WP-18-11) |
 | BD-522 | §20.4/§26.6 capital program: covenants, liquidity floor, joint-draw CVaR and mandate card (WP-16, M4) | program F's first experiment (BD-641, WP-20) consumes the core capital program and never forks it (§5.3); the only WP-16 exit is the M4 closer, which reaches BD-641 through BD-649 (B3D-WP-20-55) |
+| BD-270 | §35/§10.9 FMT-GATEREC-1 `GateMeasurementRecord` schema, FMT-GATEADD-1 addenda and the export revalidation checks (WP-08, M0) | gate and kill beads in WP-02, WP-03, WP-05, WP-10 and WP-14 (BD-071, BD-109, BD-110, BD-112, BD-113, BD-171, BD-331, BD-446, BD-453, BD-821) file FMT-GATEREC-1 records that BD-270 checks, at M0–M2; the WP-08 exit (M1) would cycle for most of them (B3D-B5R1-01) |
+| BD-673 | §14.4 FMT-BCCORPUS-1 OGL-BC plot-pair corpus writer (WP-17, M3) | WP-15's MVC-1 BCCrown corpus (BD-543) holds the FMT-BCCORPUS-1 root BD-673 writes; the WP-17 exit also waits on the FS-2 holdout gates (B3D-B5R1-21) |
 
 Rulings (lead, 2026-11-28): the sealer binary is `fforest-sealer` (not `fforestd`; `fforestd` is the optional
 service daemon); GATE-SEAL-01 first runs at M0 in WP-02 and is re-run every milestone; the M0 witness is a git

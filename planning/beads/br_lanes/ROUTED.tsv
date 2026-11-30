@@ -3822,3 +3822,19 @@ BD-543	WP-15	WP-15b	B3D-WP-15a-02	"done_when drops ""and FMT-LB-1""; BD-470 comp
 BD-494	WP-15	WP-15b	B3D-WP-16-29	M4 gap answered: BD-527 writes the M4 KILL-DATA-02 and KILL-DATA-03 assessments	applied
 BD-270	WP-08	WP-08	B3D-LEAD-19c	Interfaces: BD-297's publication addendum (was BD-296's)	applied
 BD-821	WP-14	WP-14	B3D-FINAL2-01	BD-300's validator accepts the six §29.9 profiles (was five)	applied
+BD-270	WP-08	WP-08	B3D-B5R1-02	acceptance item reworded in acceptance_criteria and the Acceptance section (applied in br by the B5R1 worker)	applied
+BD-457	WP-14	WP-14	B3D-B5R1-03	acceptance item reworded in acceptance_criteria and the Acceptance section (applied in br by the B5R1 worker)	applied
+BD-750	WP-02	WP-02b	B3D-B5R1-04	acceptance item reworded in acceptance_criteria and the Acceptance section (applied in br by the B5R1 worker)	applied
+BD-136	WP-04	WP-04	B3D-B5R1-08	acceptance item reworded in acceptance_criteria and the Acceptance section (applied in br by the B5R1 worker)	applied
+BD-139	WP-04	WP-04	B3D-B5R1-09	acceptance item reworded in acceptance_criteria and the Acceptance section (applied in br by the B5R1 worker)	applied
+BD-145	WP-04	WP-04	B3D-B5R1-10	acceptance item reworded in acceptance_criteria and the Acceptance section (applied in br by the B5R1 worker)	applied
+BD-146	WP-04	WP-04	B3D-B5R1-11	acceptance item reworded in acceptance_criteria and the Acceptance section (applied in br by the B5R1 worker)	applied
+BD-115	WP-03	WP-03	B3D-B5R1-12	acceptance item reworded in acceptance_criteria and the Acceptance section (applied in br by the B5R1 worker)	applied
+BD-117	WP-03	WP-03	B3D-B5R1-13	acceptance item reworded in acceptance_criteria and the Acceptance section (applied in br by the B5R1 worker)	applied
+BD-107	WP-03	WP-03	B3D-B5R1-14	acceptance item reworded in acceptance_criteria and the Acceptance section (applied in br by the B5R1 worker)	applied
+BD-452	WP-14	WP-14	B3D-B5R1-15	acceptance item reworded in acceptance_criteria and the Acceptance section (applied in br by the B5R1 worker)	applied
+BD-277	WP-08	WP-08	B3D-B5R1-27	Added-by-B3 items mirrored into the Acceptance section with byte trims (applied in br by the B5R1 worker)	applied
+BD-289	WP-08	WP-08	B3D-B5R1-27	Added-by-B3 items mirrored into the Acceptance section with byte trims (applied in br by the B5R1 worker)	applied
+BD-499	WP-15	WP-15b	B3D-B5R1-27	Added-by-B3 items mirrored into the Acceptance section with byte trims (applied in br by the B5R1 worker)	applied
+BD-529	WP-16	WP-16	B3D-B5R1-27	Added-by-B3 items mirrored into the Acceptance section with byte trims (applied in br by the B5R1 worker)	applied
+BD-670	WP-17	WP-17	B3D-B5R1-27	Added-by-B3 items mirrored into the Acceptance section with byte trims (applied in br by the B5R1 worker)	applied

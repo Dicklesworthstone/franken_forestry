@@ -323,10 +323,10 @@ fn substrate_probe_e2e() {
         pass,
     );
 
-    // 5. Force-move v1.1.0; a dry run computes the new record and writes nothing.
+    // 5. Force-move the pinned tag v1.0.0; a dry run computes the new record and writes nothing.
     put(&sim, "README", "c\n");
     let sim_c = commit(&sim, "c");
-    git(&sim, &["tag", "-f", "v1.1.0", &sim_c]);
+    git(&sim, &["tag", "-f", "v1.0.0", &sim_c]);
     let read = xtask(&root, &[], &origins);
     let pj2 = probe_line(&read.stdout, "probe-json ").to_owned();
     let r = xtask(&root, &["--record", "--dry-run"], &origins);
@@ -342,18 +342,18 @@ fn substrate_probe_e2e() {
         pass,
     );
 
-    // 6. Re-probe after the force-move: RetargetedTag with the previous and new full ids.
+    // 6. Re-probe after the force-move: RetargetedTag with the previous (pinned) and new full ids.
     let pass = read.code == 0
         && read.stdout.contains(&format!(
-            "move FF-SIM-00 RetargetedTag from {sim_b} to {sim_c} at target/xtask/origins/frankensim.git \
-             refs/tags/v1.1.0"
+            "move FF-SIM-00 RetargetedTag from {sim_a} to {sim_c} at target/xtask/origins/frankensim.git \
+             refs/tags/v1.0.0"
         ))
-        && sim_b.len() == 40
+        && sim_a.len() == 40
         && sim_c.len() == 40;
     log.emit(
         "moved_tag_retargeted_with_both_ids",
         &pj2,
-        "RetargetedTag from the recorded to the new object id, both full",
+        "RetargetedTag from the pinned to the new object id, both full",
         &read,
         pass,
     );

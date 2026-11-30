@@ -9,7 +9,9 @@
 //! pin is diffed against it. `from`/`to` are full commit or blob ids, SHA-256 digests, toolchain channels, runtime
 //! package ids or path-dependency edges ("absent" when missing); a tag name only ever appears in an anchor. An
 //! Unverified row with no `--origin` is P-10 never reachable (PinUnreachable). CratesIo and Tool rows have no git
-//! repository and are not probed.
+//! repository and are not probed. A RetargetedTag is the pin's own tag moved, or a tag the latest record of an
+//! earlier quarter anchors now naming another commit; records of the current quarter never feed the probe, so a
+//! re-run at unchanged revisions re-derives the digest even after a record is written.
 //!
 //! The store is `docs/delivery/drift/<quarter>/<probe hex>.json`, one P-8 record per file, never rewritten; an exact
 //! re-run returns the existing file. A record with a RePin also drafts `docs/delivery/STACK-AMEND-q<k>-<probe hex>.md`
@@ -100,8 +102,11 @@ pub struct Options {
     pub root: PathBuf,
     /// A `registries/hosts.toml` id.
     pub host: String,
-    /// `--since <YYYY-MM-DD>`: compare against the latest record dated before that day.
+    /// `--since <YYYY-MM-DD>`: mark moves against the latest record dated before that day (display only).
     pub since: Option<String>,
+    /// The probe time, RFC 3339 UTC to the second (the command passes now): it fixes the quarter and the record's
+    /// `at`.
+    pub at: String,
     /// `--origin <row>=<clone>` (absolute paths): a local clone standing in for the row's declared remote.
     pub origins: BTreeMap<String, PathBuf>,
     pub git: Git,
@@ -120,7 +125,13 @@ pub struct Observed {
     pub probe: Probe,
     pub digest: [u8; 32],
     pub rows: Vec<RowProbe>,
-    /// The record moves are compared against: the latest in the store, or the latest before `--since`.
+    /// `at` and its quarter k.
+    pub at: String,
+    pub quarter: u16,
+    /// The latest record of an earlier quarter: tags its moves anchor are re-checked for RetargetedTag. Records of
+    /// the current quarter never feed the probe, so writing one does not change a re-run's digest.
+    pub history: Option<String>,
+    /// The record the read verb marks moves against (display only): the latest, or the latest before `--since`.
     pub baseline: Option<(String, DriftRecord)>,
     pub stack_rows: usize,
     pub notes: Vec<String>,
@@ -542,13 +553,6 @@ pub fn store_records(root: &Path) -> Result<Vec<(String, DriftRecord)>, Fail> {
     Ok(out)
 }
 
-fn baseline(root: &Path, since: Option<&str>) -> Result<Option<(String, DriftRecord)>, Fail> {
-    let cut = since.map(|d| format!("{d}T00:00:00Z"));
-    Ok(store_records(root)?
-        .into_iter()
-        .rfind(|(_, r)| cut.as_ref().is_none_or(|c| r.at < *c)))
-}
-
 // ------------------------------------------------------------------------------------------------ probe
 
 fn pin_string(pin: &Pin) -> Option<String> {
@@ -580,7 +584,7 @@ struct RowCtx<'a> {
     opts: &'a Options,
     row: &'a FoundationRow,
     lifts: &'a LiftRegistry,
-    baseline: Option<&'a DriftRecord>,
+    history: Option<&'a DriftRecord>,
 }
 
 fn probe_row(
@@ -644,7 +648,7 @@ fn probe_row(
         Some((_, _, id)) => Some((*id).clone()),
         None => m.commit(&format!("{}/HEAD", m.ns)),
     };
-    if let Some(b) = c.baseline {
+    if let Some(b) = c.history {
         let prefix = format!("{} refs/tags/", m.label);
         for mv in b.moves.iter().filter(|mv| {
             mv.key.row == row.id && matches!(mv.kind, MoveKind::NewTag | MoveKind::RetargetedTag)
@@ -826,7 +830,27 @@ pub fn observe(opts: &Options) -> Result<Observed, Fail> {
         .ok_or_else(|| refused(527, format!("{TOOLCHAIN}: no `[toolchain] channel` string")))?;
     let rows = load_lock(root)?;
     let lifts = load_lifts(root)?;
-    let baseline = baseline(root, opts.since.as_deref())?;
+    if !is_utc_second(&opts.at) {
+        return Err(Fail::Usage(format!(
+            "`at` {:?} is not RFC 3339 UTC to the second",
+            opts.at
+        )));
+    }
+    let day0 = day_zero(&opts.git, root)?;
+    let quarter = quarter(day0, &opts.at).ok_or_else(|| {
+        Fail::Io(format!(
+            "`at` {} is before day 0 ({}, the root commit's UTC date)",
+            opts.at,
+            utc_second(day0)
+        ))
+    })?;
+    let records = store_records(root)?;
+    let history = records.iter().rfind(|(_, r)| r.quarter < quarter);
+    let cut = opts.since.as_ref().map(|d| format!("{d}T00:00:00Z"));
+    let baseline = records
+        .iter()
+        .rfind(|(_, r)| cut.as_ref().is_none_or(|c| r.at < *c))
+        .cloned();
     let mut moves = BTreeSet::new();
     let mut scope = BTreeSet::new();
     let mut probed = Vec::new();
@@ -840,7 +864,7 @@ pub fn observe(opts: &Options) -> Result<Observed, Fail> {
             opts,
             row,
             lifts: &lifts,
-            baseline: baseline.as_ref().map(|b| &b.1),
+            history: history.map(|h| &h.1),
         };
         let candidate = probe_row(&ctx, &mut moves, &mut notes)?;
         probed.push(RowProbe {
@@ -858,6 +882,9 @@ pub fn observe(opts: &Options) -> Result<Observed, Fail> {
         digest: probe_digest(&probe),
         probe,
         rows: probed,
+        at: opts.at.clone(),
+        quarter,
+        history: history.map(|h| h.0.clone()),
         baseline,
         stack_rows: rows.len(),
         notes,
@@ -1079,19 +1106,8 @@ fn amend_draft(rel: &str, rec: &DriftRecord) -> String {
 
 /// Decide every move, then write the record once at its store path (or return the existing file for an exact
 /// re-run, or only compute it for a dry run).
-pub fn record(opts: &Options, obs: &Observed, at: &str, dry_run: bool) -> Result<Recorded, Fail> {
-    if !is_utc_second(at) {
-        return Err(Fail::Usage(format!(
-            "`at` {at:?} is not RFC 3339 UTC to the second"
-        )));
-    }
-    let day0 = day_zero(&opts.git, &opts.root)?;
-    let quarter = quarter(day0, at).ok_or_else(|| {
-        Fail::Io(format!(
-            "`at` {at} is before day 0 ({}, the root commit's UTC date)",
-            utc_second(day0)
-        ))
-    })?;
+pub fn record(opts: &Options, obs: &Observed, dry_run: bool) -> Result<Recorded, Fail> {
+    let (at, quarter) = (obs.at.as_str(), obs.quarter);
     let rel = store_path(quarter, &obs.digest);
     let path = opts.root.join(&rel);
     if let Ok(bytes) = fs::read(&path) {
@@ -1187,11 +1203,14 @@ pub fn record(opts: &Options, obs: &Observed, at: &str, dry_run: bool) -> Result
 /// and the probe digest.
 pub fn read_report(obs: &Observed) -> String {
     let mut out = format!(
-        "substrate-probe: host {}, toolchain {}, {} of {} stack rows probed, baseline {}\n",
+        "substrate-probe: host {}, toolchain {}, quarter {} at {}, {} of {} stack rows probed, history {}, baseline {}\n",
         obs.probe.host,
         obs.probe.toolchain,
+        obs.quarter,
+        obs.at,
         obs.rows.len(),
         obs.stack_rows,
+        obs.history.as_deref().unwrap_or("none"),
         obs.baseline.as_ref().map_or("none", |b| b.0.as_str())
     );
     let seen: BTreeSet<&MoveKey> = obs
@@ -1284,6 +1303,7 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
             root,
             host: host.ok_or("--host <HostId> is required")?,
             since,
+            at: now_utc(),
             origins,
             git: Git::default(),
         },
@@ -1306,7 +1326,7 @@ pub fn command(args: &[String]) -> u8 {
         if !a.record {
             return Ok(read_report(&obs));
         }
-        let r = record(&a.opts, &obs, &now_utc(), a.dry_run)?;
+        let r = record(&a.opts, &obs, a.dry_run)?;
         let repins = decode_record(&r.bytes).map_or(0, |rec| {
             rec.moves
                 .iter()

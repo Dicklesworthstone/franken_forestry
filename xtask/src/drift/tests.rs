@@ -292,13 +292,26 @@ mod probe_tests {
                 root: self.root.clone(),
                 host: HOST.into(),
                 since: None,
+                at: AT.into(),
                 origins: self.origins.clone(),
                 git: Git::default(),
+            }
+        }
+        fn opts_at(&self, at: &str) -> Options {
+            Options {
+                at: at.into(),
+                ..self.opts()
             }
         }
         fn observe(&self) -> Observed {
             observe(&self.opts()).unwrap()
         }
+    }
+
+    /// Probe and record at `at`.
+    fn rec(f: &Forest, at: &str, dry_run: bool) -> Result<Recorded, Fail> {
+        let o = f.opts_at(at);
+        record(&o, &observe(&o)?, dry_run)
     }
 
     /// FF-SIM-00 pinned at `v1.0.0` (commit A) of a fresh sibling; returns (sibling, A).
@@ -389,19 +402,34 @@ mod probe_tests {
         let b = s.commit("b");
         s.tag("v1.1.0", &b);
         let f = sim_forest(&s, &a);
-        let first = f.observe();
-        record(&f.opts(), &first, AT, false).unwrap();
+        rec(&f, AT, false).unwrap(); // quarter 1 records NewTag v1.1.0 -> b
         s.put("README", "c\n");
         let c = s.commit("c");
         s.tag("v1.1.0", &c);
-        let o = f.observe();
+        // Same quarter: a record of the current quarter is not history; only the pin-relative NewTag shows.
+        assert_eq!(
+            moves(&f.observe()),
+            vec![("NewTag".into(), a.clone(), c.clone())]
+        );
+        // Quarter 2: the quarter-1 record is history, and the tag it anchors moved.
+        let q2 = f.opts_at("2026-04-20T00:00:00Z");
+        let o = observe(&q2).unwrap();
         let mv = moves(&o);
         assert!(
-            mv.contains(&("RetargetedTag".into(), b.clone(), c.clone())),
+            mv.contains(&("RetargetedTag".into(), b, c.clone())),
             "{mv:?}"
         );
         assert!(mv.contains(&("NewTag".into(), a, c)), "{mv:?}");
-        assert!(o.baseline.is_some());
+        assert!(
+            o.history
+                .as_deref()
+                .is_some_and(|h| h.starts_with("docs/delivery/drift/1/"))
+        );
+        // Writing the quarter-2 record leaves a re-run's digest unchanged, so the re-run returns it.
+        record(&q2, &o, false).unwrap();
+        let again = observe(&q2).unwrap();
+        assert_eq!(again.digest, o.digest);
+        assert_eq!(record(&q2, &again, false).unwrap().stored, Stored::Existing);
     }
 
     #[test]
@@ -697,18 +725,14 @@ mod probe_tests {
         let (s, a) = sim();
         let f = sim_forest(&s, &a);
         let o = f.observe();
-        let r = record(&f.opts(), &o, AT, false).unwrap();
+        let r = record(&f.opts(), &o, false).unwrap();
         assert_eq!(decode_record(&r.bytes).unwrap().at, AT);
         for bad in [
             "2026-02-01T00:00:00+00:00",
             "2026-02-01T00:00:00.5Z",
             "2026-02-01",
         ] {
-            assert_eq!(
-                record(&f.opts(), &o, bad, true).unwrap_err().exit(),
-                2,
-                "{bad}"
-            );
+            assert_eq!(observe(&f.opts_at(bad)).unwrap_err().exit(), 2, "{bad}");
         }
     }
 
@@ -728,11 +752,10 @@ mod probe_tests {
         let jan31 = 1_769_853_600;
         assert_eq!(quarter(jan31, "2026-04-30T23:59:59Z"), Some(1));
         assert_eq!(quarter(jan31, "2026-05-01T00:00:00Z"), Some(2));
-        let o = f.observe();
-        let r = record(&f.opts(), &o, "2026-04-15T00:00:00Z", false).unwrap();
+        let r = rec(&f, "2026-04-15T00:00:00Z", false).unwrap();
         assert!(r.path.starts_with("docs/delivery/drift/2/"), "{}", r.path);
         assert_eq!(
-            record(&f.opts(), &o, "2026-01-01T00:00:00Z", false)
+            observe(&f.opts_at("2026-01-01T00:00:00Z"))
                 .unwrap_err()
                 .exit(),
             5
@@ -748,7 +771,7 @@ mod probe_tests {
         let (s, a) = sim();
         let f = sim_forest(&s, &a);
         let o = f.observe();
-        let r = record(&f.opts(), &o, AT, false).unwrap();
+        let r = record(&f.opts(), &o, false).unwrap();
         assert_eq!(
             r.path,
             format!("docs/delivery/drift/1/{}.json", hex(&o.digest))
@@ -760,12 +783,12 @@ mod probe_tests {
     fn record_append_only() {
         let (s, a) = sim();
         let f = sim_forest(&s, &a);
-        let first = record(&f.opts(), &f.observe(), AT, false).unwrap();
+        let first = record(&f.opts(), &f.observe(), false).unwrap();
         assert_eq!(first.stored, Stored::Written);
         s.put("README", "b\n");
         let b = s.commit("b");
         s.tag("v1.1.0", &b);
-        let second = record(&f.opts(), &f.observe(), "2026-02-02T00:00:00Z", false).unwrap();
+        let second = rec(&f, "2026-02-02T00:00:00Z", false).unwrap();
         assert_eq!(second.stored, Stored::Written);
         assert_ne!(first.path, second.path);
         assert_eq!(fs::read(f.root.join(&first.path)).unwrap(), first.bytes);
@@ -776,11 +799,11 @@ mod probe_tests {
     fn since_selects_the_baseline_before_the_date() {
         let (s, a) = sim();
         let f = sim_forest(&s, &a);
-        let feb = record(&f.opts(), &f.observe(), AT, false).unwrap();
+        let feb = record(&f.opts(), &f.observe(), false).unwrap();
         s.put("README", "b\n");
         let b = s.commit("b");
         s.tag("v1.1.0", &b);
-        let apr = record(&f.opts(), &f.observe(), "2026-04-20T00:00:00Z", false).unwrap();
+        let apr = rec(&f, "2026-04-20T00:00:00Z", false).unwrap();
         assert_eq!(f.observe().baseline.map(|x| x.0), Some(apr.path));
         let mut since = f.opts();
         since.since = Some("2026-03-01".into());
@@ -799,8 +822,8 @@ mod probe_tests {
         let b = s.commit("b");
         s.tag("v1.1.0", &b);
         let f = sim_forest(&s, &a);
-        let first = record(&f.opts(), &f.observe(), AT, false).unwrap();
-        let again = record(&f.opts(), &f.observe(), "2026-03-01T12:00:00Z", false).unwrap();
+        let first = record(&f.opts(), &f.observe(), false).unwrap();
+        let again = rec(&f, "2026-03-01T12:00:00Z", false).unwrap();
         assert_eq!(again.stored, Stored::Existing);
         assert_eq!(
             (again.path.as_str(), again.bytes.as_slice()),
@@ -814,7 +837,7 @@ mod probe_tests {
     fn dry_run_writes_nothing() {
         let (s, a) = sim();
         let f = sim_forest(&s, &a);
-        let r = record(&f.opts(), &f.observe(), AT, true).unwrap();
+        let r = record(&f.opts(), &f.observe(), true).unwrap();
         assert_eq!(r.stored, Stored::DryRun);
         assert!(decode_record(&r.bytes).is_ok());
         assert!(!f.root.join(STORE).exists());
@@ -841,7 +864,7 @@ mod probe_tests {
         assert_eq!(json.as_bytes(), p8::encode(&probe_json(&o.probe)).unwrap());
         assert!(!f.root.join(STORE).exists());
         assert!(!f.root.join("docs/delivery").exists());
-        record(&f.opts(), &o, AT, false).unwrap();
+        record(&f.opts(), &o, false).unwrap();
         assert!(read_report(&f.observe()).contains("; in baseline"));
     }
 
@@ -853,8 +876,7 @@ mod probe_tests {
         let b = s.commit("b");
         s.tag("v1.1.0", &b);
         let f = sim_forest(&s, &a);
-        let rec =
-            decode_record(&record(&f.opts(), &f.observe(), AT, false).unwrap().bytes).unwrap();
+        let rec = decode_record(&record(&f.opts(), &f.observe(), false).unwrap().bytes).unwrap();
         assert_eq!(rec.moves.len(), 3);
         for m in &rec.moves {
             let DriftDecision::NoOp { reason } = &m.decision else {
@@ -877,8 +899,7 @@ mod probe_tests {
             )],
             &[],
         );
-        let rec =
-            decode_record(&record(&n.opts(), &n.observe(), AT, false).unwrap().bytes).unwrap();
+        let rec = decode_record(&record(&n.opts(), &n.observe(), false).unwrap().bytes).unwrap();
         let DriftDecision::NoOp { reason } = &rec.moves[0].decision else {
             panic!()
         };
@@ -943,7 +964,7 @@ mod probe_tests {
         for missing in REPIN_GATES {
             let present: Vec<&str> = REPIN_GATES.into_iter().filter(|g| *g != missing).collect();
             let (f, b, _) = gated(&present);
-            let r = record(&f.opts(), &f.observe(), AT, false).unwrap();
+            let r = record(&f.opts(), &f.observe(), false).unwrap();
             assert_eq!(r.amend, None);
             let rec = decode_record(&r.bytes).unwrap();
             assert!(!rec.moves.is_empty());
@@ -964,7 +985,7 @@ mod probe_tests {
     #[test]
     fn repin_gates_hold_three_verified_records() {
         let (f, b, ids) = gated(&REPIN_GATES);
-        let r = record(&f.opts(), &f.observe(), AT, false).unwrap();
+        let r = record(&f.opts(), &f.observe(), false).unwrap();
         let rec = decode_record(&r.bytes).unwrap();
         let DriftDecision::RePin {
             rows,
@@ -1013,8 +1034,7 @@ mod probe_tests {
             ),
             forged,
         );
-        let rec =
-            decode_record(&record(&g.opts(), &g.observe(), AT, false).unwrap().bytes).unwrap();
+        let rec = decode_record(&record(&g.opts(), &g.observe(), false).unwrap().bytes).unwrap();
         let DriftDecision::NoOp { reason } = &rec.moves[0].decision else {
             panic!("forged record counted")
         };
@@ -1212,7 +1232,7 @@ mod probe_tests {
     fn drift_record_p8_round_trips() {
         let (f, _, _) = gated(&REPIN_GATES);
         let o = f.observe();
-        let r = record(&f.opts(), &o, AT, true).unwrap();
+        let r = record(&f.opts(), &o, true).unwrap();
         let rec = decode_record(&r.bytes).unwrap();
         assert_eq!(p8::encode(&record_json(&rec)).unwrap(), r.bytes);
         assert!(verify(&rec, &o.probe).is_empty());

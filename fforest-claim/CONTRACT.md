@@ -16,13 +16,18 @@ Implemented portions of BD-042/044/045/047:
 - `claim::interval`: immutable typed interval regions, semantic-kind guards and strict P-8 DTO round trips.
 - `claim::state`: dated immutable state projections, explicit state facts and NL-5 conjunction.
 - `claim::calibration`: the Contract-only meet of already checked calibration flags.
+- `claim::representation`: all seven checked representation DTOs, contextual category membership,
+  exact-unit checks and canonical P-8 round trips.
+- `claim::provenance`: bounded direct-edge metadata, exact 33-byte records, CAS spill preparation
+  and authenticated resolution of the complete direct input roster.
 - `absence`: A0–A4 classification for an already split footprint; exact negative-survey Bayes updates; explicit
   repeat-visit joint laws; occupancy transitions/bounds; separate clearance sensitivity, coverage and expiry checks.
 
 The full immutable `Claim`, FMT-CLAIM-1/2, `Color`, FMT-ASSESS-1 and capability-backed assessment construction
 remain pending. `StateAssessment` is explicitly a narrower projection, not a substitute for those objects.
 Measurand, support geometry, family-transform admission, causal identification, calibration verification, UU terms,
-provenance storage, authority signatures and the complete NL-1…NL-14 derivation engine are not implemented here.
+ledger-backed provenance storage, authority signatures and the complete NL-1…NL-14 derivation engine
+are not implemented here.
 
 ## Public types and formats
 
@@ -46,6 +51,23 @@ anchor and policy. Constructing one neither verifies the referenced claim body n
 binds closed probability intervals for colonization and extinction. Their strict P-8 bytes use the plan's
 `FMT-SURVEYLIK-1/observation` and `/transition` hash domains. They are inputs, not admission capabilities.
 The full FMT-SURVEYLIK-1 record awaits Support/SupportAtoms and calendar integration.
+
+`Representation` supports Closed, Ensemble, Quantiles, Interval, Category, Projected and Refused.
+Quantile probabilities must be finite, strictly ascending and inside (0,1); values must be finite
+and nondecreasing. `check_unit` checks explicit Dirac, interval and projected units against the
+containing claim. `CodeClassTable` admits an explicit vocabulary; `CodeClass` has private fields
+and requires membership at construction and decoding. There is no context-free category decoder
+or numeric/ordinal conversion. The DTOs preserve interval purpose and scope and do not confer
+forecast admission or a complete FMT-CLAIM identity.
+
+`ProvenanceNode::from_edges` returns `PreparedProvenance` with metadata and any spill payload
+together. Up to 64 sorted unique edges are inline; larger rosters use FMT-CAS-1 over exact records
+of raw ClaimId bytes followed by the Value/Selection/Audit tag. Decoding metadata alone does not
+authenticate a spilled roster. `resolve` checks the supplied CAS root, record lengths, tags, order,
+uniqueness and storage threshold before returning `ResolvedProvenance`. Its complete roster keeps
+Audit edges for future label/world joins; `class_inputs` selects Value and Selection edges for
+the existing evidence meet. Resolving bytes does not verify the referenced claim bodies or grant
+authority to derive a claim.
 
 ## Invariants and guards
 

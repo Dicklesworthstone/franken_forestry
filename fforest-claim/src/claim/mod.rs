@@ -2,9 +2,15 @@
 pub mod calibration;
 pub mod evidence;
 pub mod interval;
+pub mod provenance;
+pub mod representation;
 pub mod state;
 
 pub use evidence::EdgeKind;
 pub use fforest_core::units::EvidenceClass;
 pub use interval::{ClaimInterval, IntervalEnds, IntervalKind, IntervalScope};
+pub use provenance::{
+    PreparedProvenance, ProvenanceEdge, ProvenanceError, ProvenanceNode, ResolvedProvenance,
+};
+pub use representation::{ClaimShapeError, CodeClass, CodeClassTable, Representation};
 pub use state::{AbsenceClass, KnowledgeState};

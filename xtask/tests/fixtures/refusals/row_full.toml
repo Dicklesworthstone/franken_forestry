@@ -1,0 +1,19 @@
+[[block]]
+lo = 600
+hi = 699
+subject = "gym"
+sections = []
+[[refusal]]
+code = "FFOREST-REF-629"
+name = "ReceiptNotReleased"
+exit = 6
+retryable = true
+retry_after_s = 3600
+owner = "27.18"
+fix_cmd = "fforest sealer receipt <request> --after {deadline}"
+docs = "robot-docs#FFOREST-REF-629"
+what = "the toy sealer refuses a receipt call before its release deadline"
+fix_hint = "retry after the release deadline of <request>"
+alternatives = ["fforest sealer status <request>"]
+alt_exits = []
+retired_by = []

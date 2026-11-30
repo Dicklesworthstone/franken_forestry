@@ -1,0 +1,2336 @@
+[[block]]
+lo = 100
+hi = 199
+subject = "domain law and semantic"
+sections = []
+[[block]]
+lo = 200
+hi = 299
+subject = "evidence, data, licence, confidentiality, provenance, staleness"
+sections = []
+[[block]]
+lo = 300
+hi = 399
+subject = "authority, mandate, walls, SoD, release"
+sections = []
+[[block]]
+lo = 400
+hi = 489
+subject = "claim limits (risk, carbon, obligations)"
+sections = []
+[[block]]
+lo = 490
+hi = 499
+subject = "Part II claim-limit guards"
+sections = []
+[[block]]
+lo = 500
+hi = 599
+subject = "integration: FA bridge, FrankenSim worker, external oracles, MCP sidecar"
+sections = []
+[[block]]
+lo = 600
+hi = 699
+subject = "gym"
+sections = []
+[[block]]
+lo = 700
+hi = 799
+subject = "forest state, growth and inventory"
+sections = []
+[[block]]
+lo = 101
+hi = 122
+subject = "Part II (§7–§12)"
+sections = ["7", "8", "9", "10", "11", "12"]
+[[block]]
+lo = 123
+hi = 129
+subject = "P3C (§21–§25)"
+sections = ["21", "22", "23", "24", "25"]
+[[block]]
+lo = 130
+hi = 159
+subject = "P3A (§13–§16)"
+sections = ["13", "14", "15", "16"]
+[[block]]
+lo = 160
+hi = 199
+subject = "P3B (§17–§20, §26)"
+sections = ["17", "18", "19", "20", "26"]
+[[block]]
+lo = 201
+hi = 249
+subject = "Part II (§7–§12)"
+sections = ["7", "8", "9", "10", "11", "12"]
+[[block]]
+lo = 250
+hi = 299
+subject = "P5B data lane (§33, App. F)"
+sections = ["33", "F"]
+[[block]]
+lo = 490
+hi = 499
+subject = "Part II claim-limit guards (§7–§12)"
+sections = ["7", "8", "9", "10", "11", "12"]
+[[block]]
+lo = 501
+hi = 514
+subject = "P3C FA bridge (§25)"
+sections = ["21", "22", "23", "24", "25"]
+[[block]]
+lo = 515
+hi = 529
+subject = "P5A substrate (§30–§31)"
+sections = ["30", "31"]
+[[block]]
+lo = 530
+hi = 549
+subject = "P5A (§32)"
+sections = ["32"]
+[[block]]
+lo = 550
+hi = 559
+subject = "P5B (§33): only 553 is live"
+sections = ["33"]
+[[block]]
+lo = 560
+hi = 569
+subject = "P5A FA link"
+sections = ["30", "31", "32", "34"]
+[[block]]
+lo = 570
+hi = 579
+subject = "P5A MCP transport"
+sections = ["30", "31", "32", "34"]
+[[block]]
+lo = 580
+hi = 599
+subject = "reserved"
+sections = []
+[[refusal]]
+code = "FFOREST-REF-101"
+name = "ConservationResidual, generic; owner codes fire instead"
+exit = 8
+owner = "9.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-102"
+name = "SupportMismatch"
+exit = 3
+owner = "9.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-103"
+name = "NonAdditiveAggregate"
+exit = 3
+owner = "9.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-104"
+name = "NonIdentifiable; names the separating measurement"
+exit = 3
+owner = "7.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-105"
+name = "BasisMismatch"
+exit = 3
+owner = "8.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-106"
+name = "LogRuleMix"
+exit = 3
+owner = "8.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-107"
+name = "UndeclaredUnitOrBasis"
+exit = 3
+owner = "8.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-108"
+name = "AvailabilityLookahead"
+exit = 3
+owner = "8.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-109"
+name = "UnregisteredConversion"
+exit = 3
+owner = "8.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-110"
+name = "UsageError: parse, verb, flag, argument or id-kind error"
+exit = 2
+owner = "11.4"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-111"
+name = "MoneyOutOfRange: value beyond FA's scale range"
+exit = 3
+owner = "8.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-113"
+name = "MeasurandFamilyMix"
+exit = 3
+owner = "7.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-114"
+name = "ClaimWorldMismatch"
+exit = 3
+owner = "7.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-115"
+name = "MoneyBasisMismatch"
+exit = 3
+owner = "8.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-116"
+name = "CurrencyWithoutFx"
+exit = 3
+owner = "8.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-117"
+name = "DiscountBasisMismatch"
+exit = 3
+owner = "8.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-118"
+name = "CalendarBoundaryMismatch"
+exit = 3
+owner = "8.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-119"
+name = "LandbaseVersionMismatch"
+exit = 3
+owner = "9.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-120"
+name = "SubFuzzJoin: FuzzedPoint below coarse support"
+exit = 3
+owner = "9.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-121"
+name = "UndeclaredRounding"
+exit = 3
+owner = "8.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-122"
+name = "AbsenceNotEvidence"
+exit = 3
+owner = "7.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-123"
+name = "TailFromMarginals (G-RISK-2)"
+exit = 3
+owner = "21.7"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-124"
+name = "RightsBundleConflict: incompatible uses stacked (G-CARB-3)"
+exit = 3
+owner = "22.7"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-125"
+name = "RuleEditionMix: mixed, unregistered or pinned-unadmitted"
+exit = 3
+owner = "22.7"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-126"
+name = "Retired: see P2 §9.5 FFOREST-REF-101 ConservationResidual"
+exit = 8
+owner = "22.7"
+alt_exits = []
+retired_by = ["FFOREST-REF-101"]
+[[refusal]]
+code = "FFOREST-REF-127"
+name = "PlacementOutsideMatchedClass (G-RISK-6)"
+exit = 3
+owner = "21.7"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-128"
+name = "TripleReconciled (G-CARB-4)"
+exit = 3
+owner = "22.7"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-129"
+name = "PoolBlockBasisMix: tax block and GAAP pool bases mixed"
+exit = 3
+owner = "25.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-130"
+name = "LandbaseNotConserved"
+exit = 8
+owner = "13.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-131"
+name = "InvalidGeometry"
+exit = 3
+owner = "13.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-132"
+name = "UnregisteredCrs"
+exit = 3
+owner = "13.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-133"
+name = "Retired: SupportFinerThanFuzz → P2 REF-120 (exit 3) or P5B REF-252"
+exit = 3
+owner = "13.6"
+alt_exits = []
+retired_by = ["FFOREST-REF-120", "FFOREST-REF-252"]
+[[refusal]]
+code = "FFOREST-REF-134"
+name = "AreaClassMerge"
+exit = 3
+owner = "13.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-135"
+name = "AmendmentBaseStale"
+exit = 6
+owner = "13.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-136"
+name = "TopologyUnknown"
+exit = 3
+owner = "13.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-137"
+name = "Retired: TransferredNotCertifiable → P5B FFOREST-REF-259"
+exit = 8
+owner = "13.6"
+alt_exits = []
+retired_by = ["FFOREST-REF-259"]
+[[refusal]]
+code = "FFOREST-REF-138"
+name = "TerrainSubgridMissing"
+exit = 3
+owner = "13.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-139"
+name = "GrammarTooLarge"
+exit = 2
+owner = "15.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-140"
+name = "IllegalActionSequence"
+exit = 3
+owner = "15.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-141"
+name = "RegenerationOmitted"
+exit = 3
+owner = "15.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-142"
+name = "TriggerUnobservable"
+exit = 3
+owner = "15.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-143"
+name = "NoResponseCard"
+exit = 3
+owner = "15.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-144"
+name = "MissingHoldColumn"
+exit = 3
+owner = "15.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-145"
+name = "UndebitedYield"
+exit = 3
+owner = "15.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-146"
+name = "RuleEditionUnknown"
+exit = 3
+owner = "15.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-147"
+name = "CarryUnstated"
+exit = 2
+owner = "15.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-148"
+name = "SharedRowViolation"
+exit = 3
+owner = "16.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-149"
+name = "BoundAbsent"
+exit = 4
+owner = "16.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-150"
+name = "LegalRowSoftened"
+exit = 3
+owner = "16.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-151"
+name = "CertificateStale"
+exit = 6
+owner = "16.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-152"
+name = "InstanceAboveQualifiedScale"
+exit = 4
+owner = "16.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-153"
+name = "SeparabilityVoid"
+exit = 4
+owner = "16.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-154"
+name = "Anticipative"
+exit = 3
+owner = "16.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-155"
+name = "UncheckedFeasibility"
+exit = 8
+owner = "16.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-156"
+name = "ScenarioFamilyUnfrozen"
+exit = 3
+owner = "16.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-157"
+name = "VerticalReferenceMismatch"
+exit = 3
+owner = "13.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-158"
+name = "UnsupportedSourceEncoding"
+exit = 3
+owner = "13.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-159"
+name = "ProducerFrozen"
+exit = 3
+owner = "13.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-160"
+name = "Per-load action under lump-sum, or one stem in two patterns per draw"
+exit = 3
+owner = "17.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-161"
+name = "Offer prerequisite unmet or spec mismatch; expiry is P4 324 / P2 214"
+exit = 3
+owner = "17.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-162"
+name = "Observation, world draw or unadmitted feed used as an offer"
+exit = 3
+owner = "17.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-163"
+name = "Booking an unbookable route: closed node, or road class before `ready_at`"
+exit = 3
+owner = "17.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-164"
+name = "Retired: see P4 §28.14 FFOREST-REF-313 and 327, P2 §12.5 FFOREST-REF-214 StaleBasis"
+exit = 6
+owner = "17.11"
+alt_exits = []
+retired_by = ["FFOREST-REF-313", "FFOREST-REF-327", "FFOREST-REF-214"]
+[[refusal]]
+code = "FFOREST-REF-165"
+name = "Lot conservation broken; specialises P2 101"
+exit = 8
+owner = "17.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-166"
+name = "Gap beyond the hop bound; names the highest-VOI separating measurement"
+exit = 4
+owner = "17.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-167"
+name = "Merchantable volume vanishes"
+exit = 3
+owner = "17.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-168"
+name = "Retired: see P2 §7.5 FFOREST-REF-210 NoClaimInDomain, edge domain.region"
+exit = 3
+owner = "17.11"
+alt_exits = []
+retired_by = ["FFOREST-REF-210"]
+[[refusal]]
+code = "FFOREST-REF-169"
+name = "Contract terms incomplete"
+exit = 3
+owner = "17.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-170"
+name = "Retired: see P2 §7.5 FFOREST-REF-210 NoClaimInDomain, edge domain.furnish"
+exit = 3
+owner = "18.11"
+alt_exits = []
+retired_by = ["FFOREST-REF-210"]
+[[refusal]]
+code = "FFOREST-REF-171"
+name = "Capacity triple missing or out of order"
+exit = 3
+owner = "18.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-172"
+name = "Residue double-counted"
+exit = 3
+owner = "18.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-173"
+name = "Fibre balance fails to close; specialises P2 101"
+exit = 8
+owner = "18.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-174"
+name = "Gain credited beyond the binding stage"
+exit = 3
+owner = "18.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-175"
+name = "Wrong cost basis for the decision"
+exit = 3
+owner = "18.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-176"
+name = "Kiln surface without a GATE-MILL-02 record, or cited for control/energy claims"
+exit = 3
+owner = "18.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-177"
+name = "Idle valued as costless"
+exit = 3
+owner = "18.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-178"
+name = "Timing-sensitive task without a NearRandomWalk condition, refused at freeze"
+exit = 3
+owner = "19.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-179"
+name = "Layer-2/3 price unlabelled or called calibrated"
+exit = 3
+owner = "19.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-180"
+name = "Announced measure applied as implemented"
+exit = 3
+owner = "19.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-181"
+name = "VAL stream (LDAF) used to fit or calibrate"
+exit = 3
+owner = "19.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-182"
+name = "Benchmark as exposure without basis bridge"
+exit = 3
+owner = "19.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-183"
+name = "Unsupported market-power claim"
+exit = 3
+owner = "19.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-184"
+name = "Financial hedge before milestone or without spec"
+exit = 3
+owner = "19.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-185"
+name = "Terminal value double-counted"
+exit = 3
+owner = "20.10"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-186"
+name = "Identity replay missing or failing"
+exit = 8
+owner = "20.10"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-187"
+name = "Acquisition or disposition without a reference class"
+exit = 3
+owner = "20.10"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-188"
+name = "Unmatched comp as point mark"
+exit = 3
+owner = "20.10"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-189"
+name = "Option value laundered"
+exit = 3
+owner = "20.10"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-190"
+name = "Finite cash shown as total value"
+exit = 3
+owner = "20.10"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-191"
+name = "Capital candidate incomplete, or a covenant without a tranche"
+exit = 3
+owner = "20.10"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-192"
+name = "Superseded parent digest"
+exit = 6
+owner = "26.10"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-193"
+name = "Mandate-eligible card without estimator"
+exit = 3
+owner = "26.10"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-194"
+name = "Slate changed without re-freeze"
+exit = 6
+owner = "26.10"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-195"
+name = "Required alternative or recourse missing"
+exit = 3
+owner = "26.10"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-196"
+name = "Retired: see P2 §8.6 FFOREST-REF-108 AvailabilityLookahead"
+exit = 3
+owner = "26.10"
+alt_exits = []
+retired_by = ["FFOREST-REF-108"]
+[[refusal]]
+code = "FFOREST-REF-197"
+name = "Unpinned plan-line tolerance"
+exit = 3
+owner = "26.10"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-198"
+name = "QoE-flagged item in recurring metric"
+exit = 3
+owner = "26.10"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-199"
+name = "Task without mandate objective"
+exit = 3
+owner = "26.10"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-210"
+name = "NoClaimInDomain"
+exit = 3
+owner = "7.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-211"
+name = "NotObservable, only when a verb demands a number"
+exit = 3
+owner = "7.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-212"
+name = "OutsideAoa"
+exit = 3
+owner = "7.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-213"
+name = "CalibrationRequired"
+exit = 3
+owner = "7.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-214"
+name = "StaleBasis"
+exit = 6
+owner = "12.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-215"
+name = "ConflictedSources"
+exit = 3
+owner = "7.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-216"
+name = "RedactedInput"
+exit = 3
+owner = "7.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-217"
+name = "DanglingReference"
+exit = 6
+owner = "12.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-218"
+name = "DigestMismatch"
+exit = 8
+owner = "12.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-219"
+name = "ReplayDivergence"
+exit = 8
+owner = "12.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-220"
+name = "DeterminismClassInsufficient"
+exit = 3
+owner = "12.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-221"
+name = "UnregisteredForecast"
+exit = 3
+owner = "10.8"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-222"
+name = "RegisteredAfterAvailability"
+exit = 3
+owner = "10.8"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-223"
+name = "ForecastAmendmentForbidden"
+exit = 6
+owner = "10.8"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-224"
+name = "BaselineMissing"
+exit = 3
+owner = "10.8"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-225"
+name = "UnanchoredForGate"
+exit = 3
+owner = "10.8"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-226"
+name = "LanePowerInsufficient"
+exit = 3
+owner = "10.8"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-227"
+name = "Retired: ResolutionSnapshotUnpinned → P5B FFOREST-REF-258"
+exit = 6
+owner = "10.8"
+alt_exits = []
+retired_by = ["FFOREST-REF-258"]
+[[refusal]]
+code = "FFOREST-REF-228"
+name = "HindcastAsProspective"
+exit = 3
+owner = "10.8"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-229"
+name = "PooledProcedures: incompatible procedure or correction segments"
+exit = 3
+owner = "10.8"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-230"
+name = "MixedTestRegime"
+exit = 3
+owner = "10.8"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-231"
+name = "ScoreOutsideLossSpan"
+exit = 3
+owner = "10.8"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-232"
+name = "HandEnteredCalibration"
+exit = 3
+owner = "10.8"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-233"
+name = "EnvelopeFlagViolation"
+exit = 8
+owner = "11.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-234"
+name = "DisclosureGradeRefused"
+exit = 3
+owner = "7.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-235"
+name = "MissingPrincipal: record admitted without a Principal"
+exit = 3
+owner = "12.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-236"
+name = "SourceNotIndependent: source shares the assertion's roots"
+exit = 3
+owner = "7.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-237"
+name = "NonExchangeableStrata: conformal strata not exchangeable"
+exit = 3
+owner = "10.8"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-238"
+name = "WriterFenced: current epoch, sequence or digest differs from expected head"
+exit = 6
+owner = "12.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-239"
+name = "MissingPredictiveLaw: bare estimate or invalid degenerate distribution"
+exit = 3
+owner = "10.8"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-240"
+name = "GateRecordRejected: gate record fails re-validation"
+exit = 8
+owner = "12.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-241"
+name = "RestorePending: recover missing objects or reconcile post-cut authority"
+exit = 6
+owner = "12.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-242"
+name = "DiscountUnresolved: budget exhausted before final rounding proof"
+exit = 3
+owner = "8.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-243"
+name = "HistoricalReplayUnavailable: archived reader or authorized payload is lost"
+exit = 3
+owner = "12.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-244"
+name = "EnsembleSpaceMismatch: ensemble inputs on different RealizationSpaceIds or misaligned r"
+exit = 3
+owner = "7.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-245"
+name = "LedgerUnwritable: cell open read-only (unadmitted filesystem or network mount, or unrecovered sync failure)"
+exit = 5
+owner = "12.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-246"
+name = "DeterminismScanViolation: banned transcendental or undeclared dependency reachable from a BitwisePortable kernel"
+exit = 8
+owner = "12.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-247"
+name = "HumanActUnverified: signature, Human signer key, world or validity window fails verification"
+exit = 7
+owner = "12.4"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-248"
+name = "InvalidEFactor: e-factor whose null expectation exceeds 1"
+exit = 3
+owner = "10.8"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-251"
+name = "BannedSourceT4 (exit 7): T4 paid, TMS-tainted, ODbL, uncommercial Earth Engine, or SK SFVI source rejected from the public core"
+exit = 7
+owner = "33.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-252"
+name = "StatutoryConfidentialityJoin (exit 7): 7 U.S.C. § 2276 FIA de-fuzz, TPO inversion, or NWOS disclosure"
+exit = 7
+owner = "33.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-253"
+name = "MissingAttributionOrTermsHash (exit 7): T2 export without NOTICE or missing terms_sha256"
+exit = 7
+owner = "33.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-254"
+name = "AbsenceCoercedToZero (exit 3): missing coverage or redacted cell coerced to numeric zero"
+exit = 3
+owner = "33.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-255"
+name = "SinglePixelImputationClaim (exit 3): single 30 m TreeMap pixel treated as observed truth"
+exit = 3
+owner = "33.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-256"
+name = "ModelPriorAsObservation (exit 3): model-based, imputed or simulated product promoted to Measured claim"
+exit = 3
+owner = "33.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-257"
+name = "FiaEvalidAggregationError (exit 3): FIADB query without EVALID or summing across EVALIDs"
+exit = 3
+owner = "33.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-258"
+name = "SnapshotUnpinned (exit 6): unpinned snapshot_sha256, incompatible FiaPairCorpus/GRM volume-edition join (absorbs P2 227, P3A 713), or Week-1 release ≠ admitted vintage_tag"
+exit = 6
+owner = "33.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-259"
+name = "SyntheticFixtureInRealGate (exit 8): synthetic: true or Transferred Landbase in real gate"
+exit = 8
+owner = "33.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-260"
+name = "UnregisteredDialect (exit 3): inbound file lacks row in registries/dialects.toml"
+exit = 3
+owner = "33.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-261"
+name = "QuarantineRowDrop (exit 8): quarantine dropped rows or violated row-conservation identity; unit/log-rule pooling is P2 105/106"
+exit = 8
+owner = "33.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-262"
+name = "CrossDomainCalibrationPool (exit 3): calibration pools streams across distinct regions"
+exit = 3
+owner = "33.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-263"
+name = "Retired: UnderpoweredCalibrationClaim → P2 §10.8 FFOREST-REF-226 LanePowerInsufficient"
+exit = 3
+owner = "33.6"
+alt_exits = []
+retired_by = ["FFOREST-REF-226"]
+[[refusal]]
+code = "FFOREST-REF-264"
+name = "T3BoundaryBreach (exit 7): in-process GPL/TIPSY link or raw copyrighted T3 export"
+exit = 7
+owner = "33.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-265"
+name = "ParcelPiiUnstripped (exit 7): parcel owner name or mailing-address token detected after quarantine"
+exit = 7
+owner = "33.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-266"
+name = "RealEntityAttribution (exit 7): synthetic artifact or AnalogMillUniverse names real company or Nation (absorbs retired P3C 411)"
+exit = 7
+owner = "33.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-267"
+name = "MissingRegisteredArtifact (exit 8): mirrored file or corpus member absent from CAS (blocks stand-in; replaces 551)"
+exit = 8
+owner = "33.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-268"
+name = "ResolverEndpointUnavailable (exit 5): scheduled resolver fetch failed or exceeded retry budget (replaces 554)"
+exit = 5
+owner = "33.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-269"
+name = "RiderConditionUnmet (exit 7): release omits/alters LICENSE:12–62 or targets off distribution_targets.toml (P5A G-RIDER)"
+exit = 7
+owner = "33.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-270"
+name = "VintageRevisionConflict (exit 6): retroactive source revision conflicts with bound OutcomeVintageRule"
+exit = 6
+owner = "33.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-271"
+name = "MillUniverseNotConserved (exit 8): analog receipts miss TPO receipts by > 0.1%, county frame exceeds CBP, or fringe mass is lost (§33.8)"
+exit = 8
+owner = "33.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-272"
+name = "MillEventMalformed (exit 8): registries/mill_events.toml unknown key, bad date/shifts, missing hash, or conflict"
+exit = 8
+owner = "33.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-273"
+name = "NonIndependentConfirmation (exit 3): products with intersecting lineage counted as independent confirmation"
+exit = 3
+owner = "33.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-274"
+name = "EntitlementScopeViolation (exit 7): tenant-overlay use outside a valid entitlement, or overlay bytes in a public build"
+exit = 7
+owner = "33.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-275"
+name = "SourceRevoked (exit 7): input closure holds a KILL-DATA-03 tombstoned source or digest"
+exit = 7
+owner = "33.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-276"
+name = "ConflictingSourceObligation (exit 7): LicenceSet join of unequal obligations for one source id"
+exit = 7
+owner = "33.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-301"
+name = "MNPI wall"
+exit = 7
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-302"
+name = "Tenant or fund wall"
+exit = 7
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-303"
+name = "Basket-side wall"
+exit = 7
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-304"
+name = "Missing human authority token"
+exit = 7
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-305"
+name = "Exceeds mandate"
+exit = 7
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-306"
+name = "Mandate expired or revoked"
+exit = 7
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-307"
+name = "Signature act reserved for a human"
+exit = 7
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-308"
+name = "WorldMismatch: world mismatch or implicit Real"
+exit = 7
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-309"
+name = "Veto window open"
+exit = 7
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-310"
+name = "Plan deviation beyond tolerance"
+exit = 7
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-311"
+name = "Authority separation not proven"
+exit = 7
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-312"
+name = "Structuring over window"
+exit = 7
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-313"
+name = "Reservation exceeds line or shared resource"
+exit = 7
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-314"
+name = "Same occurrence id, changed intent"
+exit = 6
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-315"
+name = "Resend blocked or revoke lost the dispatch race"
+exit = 6
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-316"
+name = "Receipt kind carries no release authority"
+exit = 7
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-317"
+name = "Authority cannot waive unresolved hard requirement"
+exit = 7
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-318"
+name = "Separation-of-duties violation"
+exit = 7
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-319"
+name = "Use restriction"
+exit = 7
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-320"
+name = "Public-lane authorship barred"
+exit = 7
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-321"
+name = "Attenuation violation"
+exit = 7
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-322"
+name = "Locked verb: name above the milestone ceiling"
+exit = 2
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-323"
+name = "Untrusted text in a command position"
+exit = 7
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-324"
+name = "Quote expired before release"
+exit = 6
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-325"
+name = "Real world closed"
+exit = 7
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-326"
+name = "Class not mandatable: quote life < veto window"
+exit = 7
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-327"
+name = "Reservation lease lapsed before release"
+exit = 6
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-328"
+name = "Unknown send closed without evidence"
+exit = 7
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-329"
+name = "Replay reserve or Replay/Shadow execute"
+exit = 7
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-330"
+name = "RoleRequired: verb reserved for a named role"
+exit = 7
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-331"
+name = "Obligation epoch moved on any release path"
+exit = 6
+owner = "28.14"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-401"
+name = "CounterfactualNotObservable: asked above its ceiling (G-CARB-1)"
+exit = 3
+owner = "22.7"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-402"
+name = "ContrastOnly: physics lane asked for an absolute probability (G-RISK-5)"
+exit = 3
+owner = "21.7"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-403"
+name = "StaleHazardLandscape: product predates the unit's disturbance (G-RISK-4)"
+exit = 6
+owner = "21.7"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-404"
+name = "Retired: see P2 §7.5 UnbudgetedUnknowns, FFOREST-REF-490"
+exit = 3
+owner = "21.7"
+alt_exits = []
+retired_by = ["FFOREST-REF-490"]
+[[refusal]]
+code = "FFOREST-REF-405"
+name = "Retired: see P2 §7.5 FFOREST-REF-122 AbsenceNotEvidence"
+exit = 3
+owner = "21.7"
+alt_exits = []
+retired_by = ["FFOREST-REF-122"]
+[[refusal]]
+code = "FFOREST-REF-406"
+name = "Retired: see P2 §11.5 NoClaimWording, FFOREST-REF-491"
+exit = 3
+owner = "21.7"
+alt_exits = []
+retired_by = ["FFOREST-REF-491"]
+[[refusal]]
+code = "FFOREST-REF-407"
+name = "Retired: see P2 §11.5 NoClaimWording, FFOREST-REF-491"
+exit = 3
+owner = "23.5"
+alt_exits = []
+retired_by = ["FFOREST-REF-491"]
+[[refusal]]
+code = "FFOREST-REF-408"
+name = "LegalConstraintPriced (G-OBL-3)"
+exit = 3
+owner = "23.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-409"
+name = "PlanCrossesRequirement: law-bound requirement crossed (G-OBL-3)"
+exit = 7
+owner = "23.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-410"
+name = "SovereignDataWithoutAgreement (G-SOV-1)"
+exit = 7
+owner = "23.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-411"
+name = "Retired: see P5B §33.6 FFOREST-REF-266 RealEntityAttribution"
+exit = 7
+owner = "23.5"
+alt_exits = []
+retired_by = ["FFOREST-REF-266"]
+[[refusal]]
+code = "FFOREST-REF-412"
+name = "DeterminationRequired: a human-role transition (INV-OBL-2)"
+exit = 7
+owner = "23.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-413"
+name = "RequirementInputUnknown: a requirement input is `unknown`"
+exit = 3
+owner = "23.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-414"
+name = "ContractorQualificationUnverified"
+exit = 7
+owner = "24.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-417"
+name = "Retired: see P2 §8.6 FFOREST-REF-109 UnregisteredConversion"
+exit = 3
+owner = "24.5"
+alt_exits = []
+retired_by = ["FFOREST-REF-109"]
+[[refusal]]
+code = "FFOREST-REF-418"
+name = "AgentExtractionNotReconciled"
+exit = 3
+owner = "24.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-419"
+name = "Retired: see P2 §7.5 FFOREST-REF-104 NonIdentifiable"
+exit = 3
+owner = "24.5"
+alt_exits = []
+retired_by = ["FFOREST-REF-104"]
+[[refusal]]
+code = "FFOREST-REF-420"
+name = "MachineCommandRefused"
+exit = 7
+owner = "24.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-421"
+name = "Retired: see P4 §28.14 FFOREST-REF-315"
+exit = 6
+owner = "24.5"
+alt_exits = []
+retired_by = ["FFOREST-REF-315"]
+[[refusal]]
+code = "FFOREST-REF-422"
+name = "Retired: see P4 §28.14 FFOREST-REF-314"
+exit = 6
+owner = "24.5"
+alt_exits = []
+retired_by = ["FFOREST-REF-314"]
+[[refusal]]
+code = "FFOREST-REF-423"
+name = "AutomatonWithdrawn: KILL-OBL-1 fired; transitions withdrawn"
+exit = 3
+owner = "23.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-424"
+name = "ContrastWithdrawn: KILL-RISK-PHYS fired; contrast lane withdrawn"
+exit = 3
+owner = "21.7"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-490"
+name = "UnbudgetedUnknowns: no admissible UU term (G-UU)"
+exit = 3
+owner = "7.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-491"
+name = "NoClaimWording: banned wording (G-NOCLAIM-1)"
+exit = 3
+owner = "11.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-492"
+name = "ClaimAboveCeiling: above the milestone ceiling (P7 G-CEIL-1)"
+exit = 3
+owner = "11.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-501"
+name = "FaBalanceNotAuthoritative: no FA certificate"
+exit = 3
+owner = "25.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-502"
+name = "EvidenceTripleIncomplete"
+exit = 7
+owner = "25.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-503"
+name = "PostingGranularityRefused: per-load or quantity-leg posting"
+exit = 3
+owner = "25.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-504"
+name = "FaUnavailable: FA environment or foundation failure; intent held"
+exit = 5
+owner = "25.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-505"
+name = "FaContractMismatch: pin, signature or reply drift before `Sent`"
+exit = 8
+owner = "25.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-506"
+name = "FaOutcomeUnknown: hold until verified §25.4 reconciliation"
+exit = 9
+owner = "25.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-507"
+name = "FaRejected: FA refusal, in `cause`"
+exit = 3
+owner = "25.5"
+alt_exits = [6, 7]
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-508"
+name = "PolicyObjectMissing"
+exit = 7
+owner = "25.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-509"
+name = "UnverifiedTaxRule: `[U]` rule outside Sim"
+exit = 3
+owner = "25.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-510"
+name = "AfterTaxWithoutEntityGraph"
+exit = 3
+owner = "25.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-511"
+name = "UnrealizedProfitNotEliminated"
+exit = 3
+owner = "25.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-512"
+name = "MetricWithoutRulesVersion: missing basis or invalid as-of version"
+exit = 3
+owner = "25.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-513"
+name = "ForestryTaxInputIneligible: basis, stock or §631 eligibility fails"
+exit = 3
+owner = "25.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-514"
+name = "RelatedPartyTransferUnevidenced: no index, comparable or authority"
+exit = 7
+owner = "25.5"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-515"
+name = "SecondRuntimeId"
+exit = 8
+owner = "30.9"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-516"
+name = "CxOutsideRuntime"
+exit = 8
+owner = "30.9"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-517"
+name = "FeatureGateInForestry"
+exit = 8
+owner = "30.9"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-518"
+name = "DependencyRowIncomplete"
+exit = 8
+owner = "30.9"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-519"
+name = "LiftDrift"
+exit = 8
+owner = "30.9"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-520"
+name = "SiblingTypeInFormat"
+exit = 8
+owner = "30.9"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-521"
+name = "Retired: see P5B 269"
+exit = 7
+owner = "30.9"
+alt_exits = []
+retired_by = ["FFOREST-REF-269"]
+[[refusal]]
+code = "FFOREST-REF-522"
+name = "ClosureCrossing"
+exit = 8
+owner = "30.9"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-523"
+name = "NotOnAllowlist"
+exit = 8
+owner = "31.9"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-524"
+name = "LayerBackEdge"
+exit = 8
+owner = "31.9"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-525"
+name = "ContractIncomplete"
+exit = 8
+owner = "31.9"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-526"
+name = "OracleToolUnpinned"
+exit = 6
+owner = "30.9"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-527"
+name = "RegistryOutsideSubset"
+exit = 8
+owner = "30.9"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-528"
+name = "RegistryCitationMissing"
+exit = 8
+owner = "30.9"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-529"
+name = "PinUnretrievable"
+exit = 8
+owner = "30.9"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-530"
+name = "CardPinMismatch"
+exit = 6
+owner = "32.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-531"
+name = "CardBasisUnmapped"
+exit = 3
+owner = "32.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-532"
+name = "CardIncompleteForLaw"
+exit = 3
+owner = "32.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-533"
+name = "SurfaceOutsideValidity"
+exit = 3
+owner = "32.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-534"
+name = "SurfaceProvenanceMismatch"
+exit = 6
+owner = "32.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-535"
+name = "WorkerClosureUndeclared"
+exit = 3
+owner = "32.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-536"
+name = "WorkerUnavailable"
+exit = 5
+owner = "32.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-537"
+name = "UpstreamCardNotLanded"
+exit = 6
+owner = "32.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-538"
+name = "SpatialObservationInCard"
+exit = 3
+owner = "32.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-539"
+name = "CardRowMalformed"
+exit = 8
+owner = "32.11"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-551"
+name = "Retired: MissingRegisteredArtifact → FFOREST-REF-267"
+exit = 8
+owner = "33.6"
+alt_exits = []
+retired_by = ["FFOREST-REF-267"]
+[[refusal]]
+code = "FFOREST-REF-552"
+name = "Retired: ArtifactDigestMismatch → P2 §12.5 FFOREST-REF-218 DigestMismatch"
+exit = 8
+owner = "33.6"
+alt_exits = []
+retired_by = ["FFOREST-REF-218"]
+[[refusal]]
+code = "FFOREST-REF-553"
+name = "OracleLanePreprocessorFailure (exit 5): Month 0–2 external GIS oracle, FVS or pinned sqlite3 subprocess failure"
+exit = 5
+owner = "33.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-554"
+name = "Retired: ResolverEndpointUnavailable → FFOREST-REF-268"
+exit = 5
+owner = "33.6"
+alt_exits = []
+retired_by = ["FFOREST-REF-268"]
+[[refusal]]
+code = "FFOREST-REF-560"
+name = "Retired: see P3C 505"
+exit = 8
+owner = "30.9"
+alt_exits = []
+retired_by = ["FFOREST-REF-505"]
+[[refusal]]
+code = "FFOREST-REF-561"
+name = "Retired: see P3C 505 (exit 8) or 506"
+exit = 8
+owner = "30.9"
+alt_exits = []
+retired_by = ["FFOREST-REF-505", "FFOREST-REF-506"]
+[[refusal]]
+code = "FFOREST-REF-562"
+name = "Retired: see P3C 506"
+exit = 9
+owner = "30.9"
+alt_exits = []
+retired_by = ["FFOREST-REF-506"]
+[[refusal]]
+code = "FFOREST-REF-563"
+name = "FaLinkRefused"
+exit = 8
+owner = "30.9"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-570"
+name = "McpCliMismatch"
+exit = 6
+owner = "30.9"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-571"
+name = "McpEnvelopeLost"
+exit = 5
+owner = "30.9"
+alt_exits = [9]
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-601"
+name = "TruthAccessOutsideSealer: truth access outside the sealer"
+exit = 7
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-602"
+name = "RequestScoredBeforeCommit: request scored before commit"
+exit = 6
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-603"
+name = "ClusterReuse: cluster reuse"
+exit = 8
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-604"
+name = "ScoreWithoutFamilyDigest: score without family digest"
+exit = 3
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-605"
+name = "StateOutsideDomainNoHook: state outside declared domain, no hook"
+exit = 3
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-606"
+name = "InfeasibleAction: infeasible action"
+exit = 3
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-607"
+name = "RequirementEdgeIndeterminate: requirement edge, Indeterminate"
+exit = 3
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-608"
+name = "HorizonOrSealedLeak: horizon or sealed-parameter leak"
+exit = 7
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-609"
+name = "CallerTerminalValue: caller-supplied terminal value"
+exit = 3
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-610"
+name = "AggregateBeforeClose: aggregate result before close"
+exit = 6
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-611"
+name = "RequestOffContract: invalid request"
+exit = 2
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-612"
+name = "IneligibleCandidate: ineligible candidate"
+exit = 3
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-613"
+name = "InsufficientPower: insufficient power within budget"
+exit = 3
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-614"
+name = "SpendLedgerReset: spend-ledger reset attempt"
+exit = 7
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-615"
+name = "ClaimExceedsLane: claim exceeds its lane or score"
+exit = 3
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-616"
+name = "CallerChosenClusterOrSeed: caller-chosen cluster or seed"
+exit = 7
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-617"
+name = "OracleOutsideKnownAnswer: BL-7 oracle outside KA worlds"
+exit = 3
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-618"
+name = "SealerSeparationAbsent: sealer separation absent"
+exit = 7
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-619"
+name = "FixtureWithoutHoldout: fixture without held-out lineage"
+exit = 3
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-620"
+name = "MemberWithoutAdmission: truth member without admission record"
+exit = 3
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-621"
+name = "ParameterNotSettable: model parameter not agent-settable"
+exit = 7
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-622"
+name = "SnapshotInEvaluation: snapshot/restore in evaluation"
+exit = 7
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-623"
+name = "FoilBeatsReference: campaign blocked: foil beats reference"
+exit = 8
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-624"
+name = "InterpreterLimitExceeded: interpreter limit exceeded"
+exit = 3
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-625"
+name = "RequestKeyReused: request key (principal, quote) reused with other bytes"
+exit = 6
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-626"
+name = "CampaignNotOpen: campaign not open or closed"
+exit = 6
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-627"
+name = "QuoteInvalid: stale, expired, reused or mismatched quote"
+exit = 6
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-628"
+name = "WitnessUnsupported: certification witness missing or unsupported"
+exit = 3
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-629"
+name = "ReceiptNotReleased: receipt requested before its release deadline"
+exit = 6
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-630"
+name = "KnownAnswerNotIndependent: a consumer commit precedes the known-answer freeze"
+exit = 8
+owner = "27.18"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-700"
+name = "NoClaimInDomain"
+exit = 3
+owner = "14.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-701"
+name = "GrowthStepResidual"
+exit = 8
+owner = "14.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-702"
+name = "PartialCycleUnsupported"
+exit = 3
+owner = "14.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-703"
+name = "UnpairedContrast"
+exit = 3
+owner = "14.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-704"
+name = "NonIdentifiable, names the separating measurement"
+exit = 3
+owner = "14.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-705"
+name = "UnlabelledBoardFeet"
+exit = 3
+owner = "14.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-706"
+name = "ProjectionIsNotEvidence"
+exit = 3
+owner = "14.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-707"
+name = "Retired: EvalidMix → P5B FFOREST-REF-257"
+exit = 3
+owner = "14.6"
+alt_exits = []
+retired_by = ["FFOREST-REF-257"]
+[[refusal]]
+code = "FFOREST-REF-708"
+name = "MechanismAxesDeclared"
+exit = 3
+owner = "14.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-709"
+name = "OracleOutputAsEvidence"
+exit = 3
+owner = "14.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-710"
+name = "DisaggregationMismatch"
+exit = 8
+owner = "14.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-711"
+name = "RollForwardResidual"
+exit = 3
+owner = "14.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-712"
+name = "PreferredFamilyUnsupported"
+exit = 3
+owner = "14.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-713"
+name = "Retired: SnapshotUnpinned → P5B FFOREST-REF-258"
+exit = 6
+owner = "14.6"
+alt_exits = []
+retired_by = ["FFOREST-REF-258"]
+[[refusal]]
+code = "FFOREST-REF-714"
+name = "VoiObservationModelMissing"
+exit = 3
+owner = "14.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-715"
+name = "QmcDimensionExceeded"
+exit = 3
+owner = "14.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-716"
+name = "UnqualifiedRegionOrSpecies"
+exit = 3
+owner = "14.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-717"
+name = "HoldoutLineageInTraining"
+exit = 3
+owner = "14.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-718"
+name = "BeliefScaleUnsupported"
+exit = 3
+owner = "14.6"
+alt_exits = []
+retired_by = []
+[[refusal]]
+code = "FFOREST-REF-719"
+name = "ProbabilityWithoutJointLaw"
+exit = 3
+owner = "16.6"
+alt_exits = []
+retired_by = []

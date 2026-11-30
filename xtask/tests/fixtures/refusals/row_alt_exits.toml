@@ -1,0 +1,7 @@
+[[refusal]]
+code = "FFOREST-REF-507"
+name = "FaRejected"
+exit = 3
+owner = "25.5"
+alt_exits = [6, 7]
+retired_by = []

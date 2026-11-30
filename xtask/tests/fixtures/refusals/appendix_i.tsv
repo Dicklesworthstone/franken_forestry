@@ -1,0 +1,321 @@
+# App. I refusal catalogue rows (BD-006 fixture), written by `xtask import-refusals`.
+# source COMPREHENSIVE_PLAN_FOR_FRANKEN_FORESTRY.md sha256 c065f899dc8dfc5be2fbf2ef0eaaecc61eed40a30b9555faf73943fd1c3f6b55
+# code	name	exit	owner
+FFOREST-REF-101	ConservationResidual, generic; owner codes fire instead	8	9.5
+FFOREST-REF-102	SupportMismatch	3	9.5
+FFOREST-REF-103	NonAdditiveAggregate	3	9.5
+FFOREST-REF-104	NonIdentifiable; names the separating measurement	3	7.5
+FFOREST-REF-105	BasisMismatch	3	8.6
+FFOREST-REF-106	LogRuleMix	3	8.6
+FFOREST-REF-107	UndeclaredUnitOrBasis	3	8.6
+FFOREST-REF-108	AvailabilityLookahead	3	8.6
+FFOREST-REF-109	UnregisteredConversion	3	8.6
+FFOREST-REF-110	UsageError: parse, verb, flag, argument or id-kind error	2	11.4
+FFOREST-REF-111	MoneyOutOfRange: value beyond FA's scale range	3	8.6
+FFOREST-REF-113	MeasurandFamilyMix	3	7.5
+FFOREST-REF-114	ClaimWorldMismatch	3	7.5
+FFOREST-REF-115	MoneyBasisMismatch	3	8.6
+FFOREST-REF-116	CurrencyWithoutFx	3	8.6
+FFOREST-REF-117	DiscountBasisMismatch	3	8.6
+FFOREST-REF-118	CalendarBoundaryMismatch	3	8.6
+FFOREST-REF-119	LandbaseVersionMismatch	3	9.5
+FFOREST-REF-120	SubFuzzJoin: FuzzedPoint below coarse support	3	9.5
+FFOREST-REF-121	UndeclaredRounding	3	8.6
+FFOREST-REF-122	AbsenceNotEvidence	3	7.5
+FFOREST-REF-123	TailFromMarginals (G-RISK-2)	3	21.7
+FFOREST-REF-124	RightsBundleConflict: incompatible uses stacked (G-CARB-3)	3	22.7
+FFOREST-REF-125	RuleEditionMix: mixed, unregistered or pinned-unadmitted	3	22.7
+FFOREST-REF-126	Retired: see P2 §9.5 FFOREST-REF-101 ConservationResidual	8	22.7
+FFOREST-REF-127	PlacementOutsideMatchedClass (G-RISK-6)	3	21.7
+FFOREST-REF-128	TripleReconciled (G-CARB-4)	3	22.7
+FFOREST-REF-129	PoolBlockBasisMix: tax block and GAAP pool bases mixed	3	25.5
+FFOREST-REF-130	LandbaseNotConserved	8	13.6
+FFOREST-REF-131	InvalidGeometry	3	13.6
+FFOREST-REF-132	UnregisteredCrs	3	13.6
+FFOREST-REF-133	Retired: SupportFinerThanFuzz → P2 REF-120 (exit 3) or P5B REF-252	3	13.6
+FFOREST-REF-134	AreaClassMerge	3	13.6
+FFOREST-REF-135	AmendmentBaseStale	6	13.6
+FFOREST-REF-136	TopologyUnknown	3	13.6
+FFOREST-REF-137	Retired: TransferredNotCertifiable → P5B FFOREST-REF-259	8	13.6
+FFOREST-REF-138	TerrainSubgridMissing	3	13.6
+FFOREST-REF-139	GrammarTooLarge	2	15.6
+FFOREST-REF-140	IllegalActionSequence	3	15.6
+FFOREST-REF-141	RegenerationOmitted	3	15.6
+FFOREST-REF-142	TriggerUnobservable	3	15.6
+FFOREST-REF-143	NoResponseCard	3	15.6
+FFOREST-REF-144	MissingHoldColumn	3	15.6
+FFOREST-REF-145	UndebitedYield	3	15.6
+FFOREST-REF-146	RuleEditionUnknown	3	15.6
+FFOREST-REF-147	CarryUnstated	2	15.6
+FFOREST-REF-148	SharedRowViolation	3	16.6
+FFOREST-REF-149	BoundAbsent	4	16.6
+FFOREST-REF-150	LegalRowSoftened	3	16.6
+FFOREST-REF-151	CertificateStale	6	16.6
+FFOREST-REF-152	InstanceAboveQualifiedScale	4	16.6
+FFOREST-REF-153	SeparabilityVoid	4	16.6
+FFOREST-REF-154	Anticipative	3	16.6
+FFOREST-REF-155	UncheckedFeasibility	8	16.6
+FFOREST-REF-156	ScenarioFamilyUnfrozen	3	16.6
+FFOREST-REF-157	VerticalReferenceMismatch	3	13.6
+FFOREST-REF-158	UnsupportedSourceEncoding	3	13.6
+FFOREST-REF-159	ProducerFrozen	3	13.6
+FFOREST-REF-160	Per-load action under lump-sum, or one stem in two patterns per draw	3	17.11
+FFOREST-REF-161	Offer prerequisite unmet or spec mismatch; expiry is P4 324 / P2 214	3	17.11
+FFOREST-REF-162	Observation, world draw or unadmitted feed used as an offer	3	17.11
+FFOREST-REF-163	Booking an unbookable route: closed node, or road class before `ready_at`	3	17.11
+FFOREST-REF-164	Retired: see P4 §28.14 FFOREST-REF-313 and 327, P2 §12.5 FFOREST-REF-214 StaleBasis	6	17.11
+FFOREST-REF-165	Lot conservation broken; specialises P2 101	8	17.11
+FFOREST-REF-166	Gap beyond the hop bound; names the highest-VOI separating measurement	4	17.11
+FFOREST-REF-167	Merchantable volume vanishes	3	17.11
+FFOREST-REF-168	Retired: see P2 §7.5 FFOREST-REF-210 NoClaimInDomain, edge domain.region	3	17.11
+FFOREST-REF-169	Contract terms incomplete	3	17.11
+FFOREST-REF-170	Retired: see P2 §7.5 FFOREST-REF-210 NoClaimInDomain, edge domain.furnish	3	18.11
+FFOREST-REF-171	Capacity triple missing or out of order	3	18.11
+FFOREST-REF-172	Residue double-counted	3	18.11
+FFOREST-REF-173	Fibre balance fails to close; specialises P2 101	8	18.11
+FFOREST-REF-174	Gain credited beyond the binding stage	3	18.11
+FFOREST-REF-175	Wrong cost basis for the decision	3	18.11
+FFOREST-REF-176	Kiln surface without a GATE-MILL-02 record, or cited for control/energy claims	3	18.11
+FFOREST-REF-177	Idle valued as costless	3	18.11
+FFOREST-REF-178	Timing-sensitive task without a NearRandomWalk condition, refused at freeze	3	19.11
+FFOREST-REF-179	Layer-2/3 price unlabelled or called calibrated	3	19.11
+FFOREST-REF-180	Announced measure applied as implemented	3	19.11
+FFOREST-REF-181	VAL stream (LDAF) used to fit or calibrate	3	19.11
+FFOREST-REF-182	Benchmark as exposure without basis bridge	3	19.11
+FFOREST-REF-183	Unsupported market-power claim	3	19.11
+FFOREST-REF-184	Financial hedge before milestone or without spec	3	19.11
+FFOREST-REF-185	Terminal value double-counted	3	20.10
+FFOREST-REF-186	Identity replay missing or failing	8	20.10
+FFOREST-REF-187	Acquisition or disposition without a reference class	3	20.10
+FFOREST-REF-188	Unmatched comp as point mark	3	20.10
+FFOREST-REF-189	Option value laundered	3	20.10
+FFOREST-REF-190	Finite cash shown as total value	3	20.10
+FFOREST-REF-191	Capital candidate incomplete, or a covenant without a tranche	3	20.10
+FFOREST-REF-192	Superseded parent digest	6	26.10
+FFOREST-REF-193	Mandate-eligible card without estimator	3	26.10
+FFOREST-REF-194	Slate changed without re-freeze	6	26.10
+FFOREST-REF-195	Required alternative or recourse missing	3	26.10
+FFOREST-REF-196	Retired: see P2 §8.6 FFOREST-REF-108 AvailabilityLookahead	3	26.10
+FFOREST-REF-197	Unpinned plan-line tolerance	3	26.10
+FFOREST-REF-198	QoE-flagged item in recurring metric	3	26.10
+FFOREST-REF-199	Task without mandate objective	3	26.10
+FFOREST-REF-210	NoClaimInDomain	3	7.5
+FFOREST-REF-211	NotObservable, only when a verb demands a number	3	7.5
+FFOREST-REF-212	OutsideAoa	3	7.5
+FFOREST-REF-213	CalibrationRequired	3	7.5
+FFOREST-REF-214	StaleBasis	6	12.5
+FFOREST-REF-215	ConflictedSources	3	7.5
+FFOREST-REF-216	RedactedInput	3	7.5
+FFOREST-REF-217	DanglingReference	6	12.5
+FFOREST-REF-218	DigestMismatch	8	12.5
+FFOREST-REF-219	ReplayDivergence	8	12.5
+FFOREST-REF-220	DeterminismClassInsufficient	3	12.5
+FFOREST-REF-221	UnregisteredForecast	3	10.8
+FFOREST-REF-222	RegisteredAfterAvailability	3	10.8
+FFOREST-REF-223	ForecastAmendmentForbidden	6	10.8
+FFOREST-REF-224	BaselineMissing	3	10.8
+FFOREST-REF-225	UnanchoredForGate	3	10.8
+FFOREST-REF-226	LanePowerInsufficient	3	10.8
+FFOREST-REF-227	Retired: ResolutionSnapshotUnpinned → P5B FFOREST-REF-258	6	10.8
+FFOREST-REF-228	HindcastAsProspective	3	10.8
+FFOREST-REF-229	PooledProcedures: incompatible procedure or correction segments	3	10.8
+FFOREST-REF-230	MixedTestRegime	3	10.8
+FFOREST-REF-231	ScoreOutsideLossSpan	3	10.8
+FFOREST-REF-232	HandEnteredCalibration	3	10.8
+FFOREST-REF-233	EnvelopeFlagViolation	8	11.5
+FFOREST-REF-234	DisclosureGradeRefused	3	7.5
+FFOREST-REF-235	MissingPrincipal: record admitted without a Principal	3	12.5
+FFOREST-REF-236	SourceNotIndependent: source shares the assertion's roots	3	7.5
+FFOREST-REF-237	NonExchangeableStrata: conformal strata not exchangeable	3	10.8
+FFOREST-REF-238	WriterFenced: current epoch, sequence or digest differs from expected head	6	12.5
+FFOREST-REF-239	MissingPredictiveLaw: bare estimate or invalid degenerate distribution	3	10.8
+FFOREST-REF-240	GateRecordRejected: gate record fails re-validation	8	12.5
+FFOREST-REF-241	RestorePending: recover missing objects or reconcile post-cut authority	6	12.5
+FFOREST-REF-242	DiscountUnresolved: budget exhausted before final rounding proof	3	8.6
+FFOREST-REF-243	HistoricalReplayUnavailable: archived reader or authorized payload is lost	3	12.5
+FFOREST-REF-244	EnsembleSpaceMismatch: ensemble inputs on different RealizationSpaceIds or misaligned r	3	7.5
+FFOREST-REF-245	LedgerUnwritable: cell open read-only (unadmitted filesystem or network mount, or unrecovered sync failure)	5	12.5
+FFOREST-REF-246	DeterminismScanViolation: banned transcendental or undeclared dependency reachable from a BitwisePortable kernel	8	12.5
+FFOREST-REF-247	HumanActUnverified: signature, Human signer key, world or validity window fails verification	7	12.4
+FFOREST-REF-248	InvalidEFactor: e-factor whose null expectation exceeds 1	3	10.8
+FFOREST-REF-251	BannedSourceT4 (exit 7): T4 paid, TMS-tainted, ODbL, uncommercial Earth Engine, or SK SFVI source rejected from the public core	7	33.6
+FFOREST-REF-252	StatutoryConfidentialityJoin (exit 7): 7 U.S.C. § 2276 FIA de-fuzz, TPO inversion, or NWOS disclosure	7	33.6
+FFOREST-REF-253	MissingAttributionOrTermsHash (exit 7): T2 export without NOTICE or missing terms_sha256	7	33.6
+FFOREST-REF-254	AbsenceCoercedToZero (exit 3): missing coverage or redacted cell coerced to numeric zero	3	33.6
+FFOREST-REF-255	SinglePixelImputationClaim (exit 3): single 30 m TreeMap pixel treated as observed truth	3	33.6
+FFOREST-REF-256	ModelPriorAsObservation (exit 3): model-based, imputed or simulated product promoted to Measured claim	3	33.6
+FFOREST-REF-257	FiaEvalidAggregationError (exit 3): FIADB query without EVALID or summing across EVALIDs	3	33.6
+FFOREST-REF-258	SnapshotUnpinned (exit 6): unpinned snapshot_sha256, incompatible FiaPairCorpus/GRM volume-edition join (absorbs P2 227, P3A 713), or Week-1 release ≠ admitted vintage_tag	6	33.6
+FFOREST-REF-259	SyntheticFixtureInRealGate (exit 8): synthetic: true or Transferred Landbase in real gate	8	33.6
+FFOREST-REF-260	UnregisteredDialect (exit 3): inbound file lacks row in registries/dialects.toml	3	33.6
+FFOREST-REF-261	QuarantineRowDrop (exit 8): quarantine dropped rows or violated row-conservation identity; unit/log-rule pooling is P2 105/106	8	33.6
+FFOREST-REF-262	CrossDomainCalibrationPool (exit 3): calibration pools streams across distinct regions	3	33.6
+FFOREST-REF-263	Retired: UnderpoweredCalibrationClaim → P2 §10.8 FFOREST-REF-226 LanePowerInsufficient	3	33.6
+FFOREST-REF-264	T3BoundaryBreach (exit 7): in-process GPL/TIPSY link or raw copyrighted T3 export	7	33.6
+FFOREST-REF-265	ParcelPiiUnstripped (exit 7): parcel owner name or mailing-address token detected after quarantine	7	33.6
+FFOREST-REF-266	RealEntityAttribution (exit 7): synthetic artifact or AnalogMillUniverse names real company or Nation (absorbs retired P3C 411)	7	33.6
+FFOREST-REF-267	MissingRegisteredArtifact (exit 8): mirrored file or corpus member absent from CAS (blocks stand-in; replaces 551)	8	33.6
+FFOREST-REF-268	ResolverEndpointUnavailable (exit 5): scheduled resolver fetch failed or exceeded retry budget (replaces 554)	5	33.6
+FFOREST-REF-269	RiderConditionUnmet (exit 7): release omits/alters LICENSE:12–62 or targets off distribution_targets.toml (P5A G-RIDER)	7	33.6
+FFOREST-REF-270	VintageRevisionConflict (exit 6): retroactive source revision conflicts with bound OutcomeVintageRule	6	33.6
+FFOREST-REF-271	MillUniverseNotConserved (exit 8): analog receipts miss TPO receipts by > 0.1%, county frame exceeds CBP, or fringe mass is lost (§33.8)	8	33.6
+FFOREST-REF-272	MillEventMalformed (exit 8): registries/mill_events.toml unknown key, bad date/shifts, missing hash, or conflict	8	33.6
+FFOREST-REF-273	NonIndependentConfirmation (exit 3): products with intersecting lineage counted as independent confirmation	3	33.6
+FFOREST-REF-274	EntitlementScopeViolation (exit 7): tenant-overlay use outside a valid entitlement, or overlay bytes in a public build	7	33.6
+FFOREST-REF-275	SourceRevoked (exit 7): input closure holds a KILL-DATA-03 tombstoned source or digest	7	33.6
+FFOREST-REF-276	ConflictingSourceObligation (exit 7): LicenceSet join of unequal obligations for one source id	7	33.6
+FFOREST-REF-301	MNPI wall	7	28.14
+FFOREST-REF-302	Tenant or fund wall	7	28.14
+FFOREST-REF-303	Basket-side wall	7	28.14
+FFOREST-REF-304	Missing human authority token	7	28.14
+FFOREST-REF-305	Exceeds mandate	7	28.14
+FFOREST-REF-306	Mandate expired or revoked	7	28.14
+FFOREST-REF-307	Signature act reserved for a human	7	28.14
+FFOREST-REF-308	WorldMismatch: world mismatch or implicit Real	7	28.14
+FFOREST-REF-309	Veto window open	7	28.14
+FFOREST-REF-310	Plan deviation beyond tolerance	7	28.14
+FFOREST-REF-311	Authority separation not proven	7	28.14
+FFOREST-REF-312	Structuring over window	7	28.14
+FFOREST-REF-313	Reservation exceeds line or shared resource	7	28.14
+FFOREST-REF-314	Same occurrence id, changed intent	6	28.14
+FFOREST-REF-315	Resend blocked or revoke lost the dispatch race	6	28.14
+FFOREST-REF-316	Receipt kind carries no release authority	7	28.14
+FFOREST-REF-317	Authority cannot waive unresolved hard requirement	7	28.14
+FFOREST-REF-318	Separation-of-duties violation	7	28.14
+FFOREST-REF-319	Use restriction	7	28.14
+FFOREST-REF-320	Public-lane authorship barred	7	28.14
+FFOREST-REF-321	Attenuation violation	7	28.14
+FFOREST-REF-322	Locked verb: name above the milestone ceiling	2	28.14
+FFOREST-REF-323	Untrusted text in a command position	7	28.14
+FFOREST-REF-324	Quote expired before release	6	28.14
+FFOREST-REF-325	Real world closed	7	28.14
+FFOREST-REF-326	Class not mandatable: quote life < veto window	7	28.14
+FFOREST-REF-327	Reservation lease lapsed before release	6	28.14
+FFOREST-REF-328	Unknown send closed without evidence	7	28.14
+FFOREST-REF-329	Replay reserve or Replay/Shadow execute	7	28.14
+FFOREST-REF-330	RoleRequired: verb reserved for a named role	7	28.14
+FFOREST-REF-331	Obligation epoch moved on any release path	6	28.14
+FFOREST-REF-401	CounterfactualNotObservable: asked above its ceiling (G-CARB-1)	3	22.7
+FFOREST-REF-402	ContrastOnly: physics lane asked for an absolute probability (G-RISK-5)	3	21.7
+FFOREST-REF-403	StaleHazardLandscape: product predates the unit's disturbance (G-RISK-4)	6	21.7
+FFOREST-REF-404	Retired: see P2 §7.5 UnbudgetedUnknowns, FFOREST-REF-490	3	21.7
+FFOREST-REF-405	Retired: see P2 §7.5 FFOREST-REF-122 AbsenceNotEvidence	3	21.7
+FFOREST-REF-406	Retired: see P2 §11.5 NoClaimWording, FFOREST-REF-491	3	21.7
+FFOREST-REF-407	Retired: see P2 §11.5 NoClaimWording, FFOREST-REF-491	3	23.5
+FFOREST-REF-408	LegalConstraintPriced (G-OBL-3)	3	23.5
+FFOREST-REF-409	PlanCrossesRequirement: law-bound requirement crossed (G-OBL-3)	7	23.5
+FFOREST-REF-410	SovereignDataWithoutAgreement (G-SOV-1)	7	23.5
+FFOREST-REF-411	Retired: see P5B §33.6 FFOREST-REF-266 RealEntityAttribution	7	23.5
+FFOREST-REF-412	DeterminationRequired: a human-role transition (INV-OBL-2)	7	23.5
+FFOREST-REF-413	RequirementInputUnknown: a requirement input is `unknown`	3	23.5
+FFOREST-REF-414	ContractorQualificationUnverified	7	24.5
+FFOREST-REF-417	Retired: see P2 §8.6 FFOREST-REF-109 UnregisteredConversion	3	24.5
+FFOREST-REF-418	AgentExtractionNotReconciled	3	24.5
+FFOREST-REF-419	Retired: see P2 §7.5 FFOREST-REF-104 NonIdentifiable	3	24.5
+FFOREST-REF-420	MachineCommandRefused	7	24.5
+FFOREST-REF-421	Retired: see P4 §28.14 FFOREST-REF-315	6	24.5
+FFOREST-REF-422	Retired: see P4 §28.14 FFOREST-REF-314	6	24.5
+FFOREST-REF-423	AutomatonWithdrawn: KILL-OBL-1 fired; transitions withdrawn	3	23.5
+FFOREST-REF-424	ContrastWithdrawn: KILL-RISK-PHYS fired; contrast lane withdrawn	3	21.7
+FFOREST-REF-490	UnbudgetedUnknowns: no admissible UU term (G-UU)	3	7.5
+FFOREST-REF-491	NoClaimWording: banned wording (G-NOCLAIM-1)	3	11.5
+FFOREST-REF-492	ClaimAboveCeiling: above the milestone ceiling (P7 G-CEIL-1)	3	11.5
+FFOREST-REF-501	FaBalanceNotAuthoritative: no FA certificate	3	25.5
+FFOREST-REF-502	EvidenceTripleIncomplete	7	25.5
+FFOREST-REF-503	PostingGranularityRefused: per-load or quantity-leg posting	3	25.5
+FFOREST-REF-504	FaUnavailable: FA environment or foundation failure; intent held	5	25.5
+FFOREST-REF-505	FaContractMismatch: pin, signature or reply drift before `Sent`	8	25.5
+FFOREST-REF-506	FaOutcomeUnknown: hold until verified §25.4 reconciliation	9	25.5
+FFOREST-REF-507	FaRejected: FA refusal, in `cause`	3, 6 or 7 by FA exit	25.5
+FFOREST-REF-508	PolicyObjectMissing	7	25.5
+FFOREST-REF-509	UnverifiedTaxRule: `[U]` rule outside Sim	3	25.5
+FFOREST-REF-510	AfterTaxWithoutEntityGraph	3	25.5
+FFOREST-REF-511	UnrealizedProfitNotEliminated	3	25.5
+FFOREST-REF-512	MetricWithoutRulesVersion: missing basis or invalid as-of version	3	25.5
+FFOREST-REF-513	ForestryTaxInputIneligible: basis, stock or §631 eligibility fails	3	25.5
+FFOREST-REF-514	RelatedPartyTransferUnevidenced: no index, comparable or authority	7	25.5
+FFOREST-REF-515	SecondRuntimeId	8	30.9
+FFOREST-REF-516	CxOutsideRuntime	8	30.9
+FFOREST-REF-517	FeatureGateInForestry	8	30.9
+FFOREST-REF-518	DependencyRowIncomplete	8	30.9
+FFOREST-REF-519	LiftDrift	8	30.9
+FFOREST-REF-520	SiblingTypeInFormat	8	30.9
+FFOREST-REF-521	Retired: see P5B 269	7	30.9
+FFOREST-REF-522	ClosureCrossing	8	30.9
+FFOREST-REF-523	NotOnAllowlist	8	31.9
+FFOREST-REF-524	LayerBackEdge	8	31.9
+FFOREST-REF-525	ContractIncomplete	8	31.9
+FFOREST-REF-526	OracleToolUnpinned	6	30.9
+FFOREST-REF-527	RegistryOutsideSubset	8	30.9
+FFOREST-REF-528	RegistryCitationMissing	8	30.9
+FFOREST-REF-529	PinUnretrievable	8	30.9
+FFOREST-REF-530	CardPinMismatch	6	32.11
+FFOREST-REF-531	CardBasisUnmapped	3	32.11
+FFOREST-REF-532	CardIncompleteForLaw	3	32.11
+FFOREST-REF-533	SurfaceOutsideValidity	3	32.11
+FFOREST-REF-534	SurfaceProvenanceMismatch	6	32.11
+FFOREST-REF-535	WorkerClosureUndeclared	3	32.11
+FFOREST-REF-536	WorkerUnavailable	5	32.11
+FFOREST-REF-537	UpstreamCardNotLanded	6	32.11
+FFOREST-REF-538	SpatialObservationInCard	3	32.11
+FFOREST-REF-539	CardRowMalformed	8	32.11
+FFOREST-REF-551	Retired: MissingRegisteredArtifact → FFOREST-REF-267	8	33.6
+FFOREST-REF-552	Retired: ArtifactDigestMismatch → P2 §12.5 FFOREST-REF-218 DigestMismatch	8	33.6
+FFOREST-REF-553	OracleLanePreprocessorFailure (exit 5): Month 0–2 external GIS oracle, FVS or pinned sqlite3 subprocess failure	5	33.6
+FFOREST-REF-554	Retired: ResolverEndpointUnavailable → FFOREST-REF-268	5	33.6
+FFOREST-REF-560	Retired: see P3C 505	8	30.9
+FFOREST-REF-561	Retired: see P3C 505 (exit 8) or 506	8	30.9
+FFOREST-REF-562	Retired: see P3C 506	9	30.9
+FFOREST-REF-563	FaLinkRefused	8	30.9
+FFOREST-REF-570	McpCliMismatch	6	30.9
+FFOREST-REF-571	McpEnvelopeLost	5; 9 after execute	30.9
+FFOREST-REF-601	TruthAccessOutsideSealer: truth access outside the sealer	7	27.18
+FFOREST-REF-602	RequestScoredBeforeCommit: request scored before commit	6	27.18
+FFOREST-REF-603	ClusterReuse: cluster reuse	8	27.18
+FFOREST-REF-604	ScoreWithoutFamilyDigest: score without family digest	3	27.18
+FFOREST-REF-605	StateOutsideDomainNoHook: state outside declared domain, no hook	3	27.18
+FFOREST-REF-606	InfeasibleAction: infeasible action	3	27.18
+FFOREST-REF-607	RequirementEdgeIndeterminate: requirement edge, Indeterminate	3	27.18
+FFOREST-REF-608	HorizonOrSealedLeak: horizon or sealed-parameter leak	7	27.18
+FFOREST-REF-609	CallerTerminalValue: caller-supplied terminal value	3	27.18
+FFOREST-REF-610	AggregateBeforeClose: aggregate result before close	6	27.18
+FFOREST-REF-611	RequestOffContract: invalid request	2	27.18
+FFOREST-REF-612	IneligibleCandidate: ineligible candidate	3	27.18
+FFOREST-REF-613	InsufficientPower: insufficient power within budget	3	27.18
+FFOREST-REF-614	SpendLedgerReset: spend-ledger reset attempt	7	27.18
+FFOREST-REF-615	ClaimExceedsLane: claim exceeds its lane or score	3	27.18
+FFOREST-REF-616	CallerChosenClusterOrSeed: caller-chosen cluster or seed	7	27.18
+FFOREST-REF-617	OracleOutsideKnownAnswer: BL-7 oracle outside KA worlds	3	27.18
+FFOREST-REF-618	SealerSeparationAbsent: sealer separation absent	7	27.18
+FFOREST-REF-619	FixtureWithoutHoldout: fixture without held-out lineage	3	27.18
+FFOREST-REF-620	MemberWithoutAdmission: truth member without admission record	3	27.18
+FFOREST-REF-621	ParameterNotSettable: model parameter not agent-settable	7	27.18
+FFOREST-REF-622	SnapshotInEvaluation: snapshot/restore in evaluation	7	27.18
+FFOREST-REF-623	FoilBeatsReference: campaign blocked: foil beats reference	8	27.18
+FFOREST-REF-624	InterpreterLimitExceeded: interpreter limit exceeded	3	27.18
+FFOREST-REF-625	RequestKeyReused: request key (principal, quote) reused with other bytes	6	27.18
+FFOREST-REF-626	CampaignNotOpen: campaign not open or closed	6	27.18
+FFOREST-REF-627	QuoteInvalid: stale, expired, reused or mismatched quote	6	27.18
+FFOREST-REF-628	WitnessUnsupported: certification witness missing or unsupported	3	27.18
+FFOREST-REF-629	ReceiptNotReleased: receipt requested before its release deadline	6	27.18
+FFOREST-REF-630	KnownAnswerNotIndependent: a consumer commit precedes the known-answer freeze	8	27.18
+FFOREST-REF-700	NoClaimInDomain	3	14.6
+FFOREST-REF-701	GrowthStepResidual	8	14.6
+FFOREST-REF-702	PartialCycleUnsupported	3	14.6
+FFOREST-REF-703	UnpairedContrast	3	14.6
+FFOREST-REF-704	NonIdentifiable, names the separating measurement	3	14.6
+FFOREST-REF-705	UnlabelledBoardFeet	3	14.6
+FFOREST-REF-706	ProjectionIsNotEvidence	3	14.6
+FFOREST-REF-707	Retired: EvalidMix → P5B FFOREST-REF-257	3	14.6
+FFOREST-REF-708	MechanismAxesDeclared	3	14.6
+FFOREST-REF-709	OracleOutputAsEvidence	3	14.6
+FFOREST-REF-710	DisaggregationMismatch	8	14.6
+FFOREST-REF-711	RollForwardResidual	3	14.6
+FFOREST-REF-712	PreferredFamilyUnsupported	3	14.6
+FFOREST-REF-713	Retired: SnapshotUnpinned → P5B FFOREST-REF-258	6	14.6
+FFOREST-REF-714	VoiObservationModelMissing	3	14.6
+FFOREST-REF-715	QmcDimensionExceeded	3	14.6
+FFOREST-REF-716	UnqualifiedRegionOrSpecies	3	14.6
+FFOREST-REF-717	HoldoutLineageInTraining	3	14.6
+FFOREST-REF-718	BeliefScaleUnsupported	3	14.6
+FFOREST-REF-719	ProbabilityWithoutJointLaw	3	16.6

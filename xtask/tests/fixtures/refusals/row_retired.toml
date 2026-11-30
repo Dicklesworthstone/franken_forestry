@@ -1,0 +1,7 @@
+[[refusal]]
+code = "FFOREST-REF-561"
+name = "Retired: see P3C 505 (exit 8) or 506"
+exit = 8
+owner = "30.9"
+alt_exits = []
+retired_by = ["FFOREST-REF-505", "FFOREST-REF-506"]

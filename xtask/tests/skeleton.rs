@@ -152,10 +152,17 @@ fn assert_member(dir: &Path, name: &str) {
 
 #[test]
 fn main_runs() {
-    let status = Command::new(env!("CARGO_BIN_EXE_xtask"))
-        .status()
+    // Without a command xtask prints its usage and exits 2 (spine §S10 usage); `help` exits 0.
+    let bare = Command::new(env!("CARGO_BIN_EXE_xtask"))
+        .output()
         .expect("spawn xtask");
-    assert!(status.success(), "xtask exited {status}");
+    assert_eq!(bare.status.code(), Some(2), "xtask exited {}", bare.status);
+    assert!(String::from_utf8_lossy(&bare.stderr).starts_with("usage: xtask"));
+    let help = Command::new(env!("CARGO_BIN_EXE_xtask"))
+        .arg("help")
+        .status()
+        .expect("spawn xtask help");
+    assert!(help.success(), "xtask help exited {help}");
 }
 
 #[test]

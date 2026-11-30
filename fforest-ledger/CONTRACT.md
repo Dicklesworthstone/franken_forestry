@@ -1,7 +1,7 @@
 # fforest-ledger contract
 
 Status: implemented foundations with formal §0.4 acceptance pending. Version: FMT-CAS-1,
-FMT-LEDGER-1 and projection export v1. Determinism: exact integer, hash and canonical-byte operations.
+FMT-LEDGER-1, read-only integrity inspection and projection export v1. Determinism: exact integer, hash and canonical-byte operations.
 
 ## Purpose, layer, closure and unlock
 
@@ -41,6 +41,29 @@ named `record-kinds/v1`; its state contains `last_seq` and `kinds`, ordered by F
 custom number. Each kind row contains `kind` and positive `count`; the counts sum to `last_seq`.
 These are disposable derived bytes, not a new authoritative ledger format.
 
+`CasStore::open` does not create files, including when its base is absent.
+`verify`, `verify_tree`, `get` and `reachable` verify FMT-CAS-1 hashes and framing
+without locks, writes, fsync or repairs. `verify_tree` returns both `CasObject`
+and the unique node/leaf closure in `fforest_core::cas::VerifiedTree`.
+
+`CellJournal::open` requires an existing base and acquires no writer epoch.
+Default `StoreOptions` are read-only. `head`, `records` and `records_through`
+validate the committed record chain; they do not attest the bodies in CAS.
+`verify` additionally verifies every committed body, every explicit citation,
+transitively cited records in other registered cells, and all reachable CAS
+nodes and leaves. Its `CellVerification` reports the captured head, this cell's
+record count, the count of additional dependency records, distinct CAS roots,
+distinct CAS objects, and the sum of distinct roots' payload lengths. That last
+sum is logical payload size, not physical storage usage.
+
+`CellJournal::stored_world(base, cell)` reads exact world metadata from the
+first committed segment after validating the head. It returns `None` for a
+cell with no committed records. It never adopts an orphan's world, and reads
+only the framed header under a 1 MiB operational budget. Discovery does not
+validate the records: callers open the exact returned world and then use the
+chain/integrity APIs. Sim truth commitments and Replay as-of time, anchor and
+witness are preserved instead of reconstructing them from a display selector.
+
 ## Invariants and guards
 
 The journal's committed head remains the visibility boundary. A projection validates every requested
@@ -57,12 +80,38 @@ between incremental reduction and scratch rebuild even when a lower-numbered cel
 All candidate states are canonicalized before publishing state and anchor together. Dropping a projection
 discards only its memory. Projection query answers are never consulted on a ledger commit path as truth.
 
+Read-only verification runs on unadmitted and read-only filesystems. It never
+creates `ledger/`, `cas/`, `writer.lock` or `orphans/`, touches a head, truncates
+an orphan, or re-establishes durability with fsync. Bytes above the captured
+committed head remain uncommitted and untouched. Complete explicit dependency
+closure is required; unreferenced CAS objects are outside the check.
+
+Write operations require the recorded, observed ext4 Linux x86_64 storage model
+and a nonzero evidence reference. Other models remain read-only. Publication
+uses the permanent cell `writer.lock`, expected-head fencing, durable CAS,
+synced frames, atomic head rename and directory sync. An interrupted write
+quarantines its handle until local recovery. Immutable retries look up already
+committed record identities before appending. `CELL_GYM` and HumanAct writes
+remain unavailable pending their dedicated sealer and signature paths.
+
+Local recovery archives orphan bytes before truncation. An orphan filename is
+the lowercase BLAKE3 derive-key digest under `FMT-LEDGER-1/orphan`, followed by
+`.tail`; these bytes are retained read-only. Local recovery is not the signed,
+multi-cell authority reconciliation specified by FMT-RECOVERY-1.
+
 ## Refusals
 
 Retained-history errors preserve the journal's refusal codes, including 217 for missing anchor records and
 218 for digest/format mismatches. Corrupt or missing CAS input preserves the CAS error. Resource budgets
 exit 4 without being mislabeled as corruption. Invalid advance direction, source mismatch and reducer
 failures are explicit projection API errors, not invented catalogue refusals.
+
+Corrupt or missing committed content, malformed headers, wrong worlds and
+digest mismatches return FFOREST-REF-218 / exit 8. New unresolved commit
+citations return 217 / exit 6; stale heads return 238 / exit 6. Unsupported
+write storage and uncertain durability return 245 / exit 5. Caller allocation
+and world-discovery budgets return exit 4 without inventing a corruption code.
+Other storage and codec refusals preserve their registered codes and exits.
 
 ## No claims
 
@@ -76,6 +125,11 @@ supplies the anchor to be examined. `max_records` bounds its requested record co
 reader also scans later committed history when validating an older prefix. Per-record and CAS-payload
 allocation budgets remain enforced. A reducer's own state-size and computation budget are its responsibility.
 
+Integrity summaries prove the retained explicit bytes checked by the API;
+they do not prove provenance completeness, witness authenticity, HumanAct
+signatures, calibration, accepted authority history or permission to execute
+an effect. No successful read or local recovery opens Real operation.
+
 ## Stack, lifts and analogues
 
 Std-only S1 code consuming S0 identifiers, canonical JSON, time, refusal metadata and CAS/hash framing.
@@ -87,6 +141,12 @@ No new CLI verb or gate receipt is claimed. `cargo test -p fforest-ledger projec
 checks, including rebuild equality, order-sensitive multi-cell batch splits, historical queries, epoch-only
 takeover, invalid anchors, retained-prefix replacement, CAS loss, resource limits, failure atomicity and
 proof that dropping a view leaves ledger/CAS files unchanged.
+
+Library work supports BD-060/061/062, the retained-anchor part of BD-064 and
+read-only checks for BD-070. Unit regressions cover offline exports without
+writer locks, cross-cell transitive corruption, missing retained records,
+unchanged orphan bytes, resource limits and all four world-header goldens.
+The independent power-loss/remount and authority-recovery gates remain open.
 
 ## Split or retirement
 

@@ -72,6 +72,24 @@ fn opening_a_missing_store_does_not_create_any_path() {
 }
 
 #[test]
+fn read_only_tree_inspection_returns_the_complete_closure_without_sync() {
+    let directory = TestDir::new();
+    let mut writer = directory.store();
+    let object = writer.put_bytes(b"retained evidence").unwrap();
+    let reader = directory.store();
+    reader.fail_sync_after.set(Some(0));
+    let before = entries(&directory.0);
+    let tree = reader.verify_tree(object.root, 1024).unwrap();
+    assert_eq!(tree.object, object);
+    assert_eq!(tree.objects.len(), 2);
+    assert!(tree.objects.contains(&object.root));
+    assert!(tree.objects.contains(&object.chunks[0]));
+    assert_eq!(reader.fail_sync_after.get(), Some(0));
+    assert!(reader.is_writable());
+    assert_eq!(entries(&directory.0), before);
+}
+
+#[test]
 fn put_get_reopen_and_reachability_preserve_bytes_and_address_layout() {
     let directory = TestDir::new();
     let mut store = directory.store();

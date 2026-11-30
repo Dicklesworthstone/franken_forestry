@@ -188,8 +188,19 @@ impl CasStore {
     }
 
     pub fn verify(&self, root: Digest32, max_payload_len: u64) -> Result<CasObject, StoreError> {
-        cas::verify_tree(root, max_payload_len, |id, max| self.read_object(id, max))
+        self.verify_tree(root, max_payload_len)
             .map(|tree| tree.object)
+    }
+    /// Inspect the complete verified closure without creating files, acquiring
+    /// a writer lock, or syncing storage. This also works on read-only backups.
+    /// A successful result establishes byte integrity, not durable publication
+    /// or authority to use the object.
+    pub fn verify_tree(
+        &self,
+        root: Digest32,
+        max_payload_len: u64,
+    ) -> Result<cas::VerifiedTree, StoreError> {
+        cas::verify_tree(root, max_payload_len, |id, max| self.read_object(id, max))
             .map_err(map_verify)
     }
     /// Re-establish durability before a ledger commit or recovery acknowledgement.
@@ -230,9 +241,8 @@ impl CasStore {
         root: Digest32,
         max_payload_len: u64,
     ) -> Result<BTreeSet<Digest32>, StoreError> {
-        cas::verify_tree(root, max_payload_len, |id, max| self.read_object(id, max))
+        self.verify_tree(root, max_payload_len)
             .map(|tree| tree.objects)
-            .map_err(map_verify)
     }
 
     pub fn put_bytes(&mut self, bytes: &[u8]) -> Result<CasObject, StoreError> {

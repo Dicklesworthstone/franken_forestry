@@ -18,9 +18,9 @@
 //! unavailable until their dedicated signature and sealer admission exist.
 
 use super::{
-    CodecError, CommittedHead, ExpectedHead, HEAD_BYTES, LedgerRecord, RecordKind, batch_id,
-    decode_frame_prefix, decode_head, encode_frame, encode_head, encode_segment_header,
-    record_digest,
+    CodecError, CommittedHead, ExpectedHead, FORMAT_VERSION, HEAD_BYTES, LedgerRecord, RecordKind,
+    batch_id, decode_frame_prefix, decode_head, decode_segment_header_prefix, encode_frame,
+    encode_head, encode_segment_header, record_digest,
 };
 use crate::cas::CasStore;
 use fforest_core::ids::{
@@ -40,6 +40,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 
 pub const SEGMENT_ROLLOVER_BYTES: u64 = 64 * 1024 * 1024;
+/// Operational budget for world discovery; not a change to the wire grammar.
+pub const MAX_STORED_WORLD_HEADER_BYTES: usize = 1024 * 1024;
 const REGISTERED_CELLS: [LedgerCell; 8] = [
     CELL_EVID,
     CELL_CLAIM,
@@ -179,6 +181,25 @@ pub struct CommitReceipt {
     pub replayed: bool,
 }
 
+/// Read-only integrity summary of one committed cell and its explicit
+/// transitive dependencies. This is not a witness, recovery receipt, semantic
+/// validation, or authorization to write or execute an effect.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CellVerification {
+    pub head: Option<CommittedHead>,
+    /// Committed records in the requested cell, including its entire prefix.
+    pub record_count: u64,
+    /// Additional records reached through citations into other cells.
+    pub dependency_record_count: u64,
+    /// Distinct CAS roots used as bodies or explicit citations.
+    pub cas_root_count: u64,
+    /// Distinct node and leaf addresses across all verified CAS roots.
+    pub cas_object_count: u64,
+    /// Sum of the payload lengths of distinct roots. Shared data can occur in
+    /// more than one payload, so this is not physical disk usage.
+    pub payload_bytes: u64,
+}
+
 pub struct GuardContext<'a> {
     pub world: &'a WorldKind,
     pub anchor: &'a Anchor,
@@ -214,7 +235,60 @@ struct Snapshot {
     segments: Vec<SegmentState>,
 }
 
+struct RecordDependencies {
+    records: BTreeSet<Digest32>,
+    roots: BTreeSet<Digest32>,
+}
+
 impl CellJournal {
+    /// Discover the exact world metadata retained in the first committed
+    /// segment. A validated genesis (sequence zero) or an unprovisioned cell
+    /// has no stored world and returns `None`; orphan headers are never used.
+    /// Reads only the bounded header fields, not any record payload. The caller
+    /// must still open the returned world and verify the complete record chain.
+    pub fn stored_world(
+        base: impl AsRef<Path>,
+        cell: LedgerCell,
+    ) -> Result<Option<WorldKind>, StoreError> {
+        let base = fs::canonicalize(base)
+            .map_err(|e| StoreError::io("open journal base for world discovery", e))?;
+        check_directory_if_present(&base)?;
+        let head = read_head_at(&base, cell)?;
+        let segments = base
+            .join("ledger")
+            .join(cell.get().to_string())
+            .join("segments");
+        check_directory_if_present(&segments)?;
+        let Some(head) = head else {
+            match fs::read_dir(&segments) {
+                Ok(mut entries) => {
+                    if entries.next().is_some() {
+                        return Err(StoreError::integrity(
+                            "segments exist without a committed head",
+                        ));
+                    }
+                }
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(error) => {
+                    return Err(StoreError::io("inspect undiscovered cell segments", error));
+                }
+            }
+            return Ok(None);
+        };
+        if head.seq() == 0 {
+            return Ok(None);
+        }
+        let path = segments.join("00000000000000000001.seg");
+        if !check_regular_if_present(&path)? {
+            return Err(StoreError::integrity(
+                "committed cell is missing its first segment",
+            ));
+        }
+        let mut file =
+            File::open(path).map_err(|e| StoreError::io("open first committed segment", e))?;
+        read_stored_world_header(&mut file).map(Some)
+    }
+
     /// Open an existing base directory without creating files or claiming a writer epoch.
     pub fn open(
         base: impl AsRef<Path>,
@@ -422,6 +496,44 @@ impl CellJournal {
             .into_iter()
             .map(|(record, _)| record)
             .collect())
+    }
+
+    /// Verify the captured committed prefix and all of its explicit record and
+    /// CAS dependencies. Reads only: no lock provisioning, filesystem admission,
+    /// sync, repair, or truncation, even on an unadmitted or read-only mount.
+    /// Orphan bytes above the captured head remain uncommitted and untouched.
+    /// Application-specific body schemas, supersession and signatures still
+    /// require their owning semantic verifiers.
+    pub fn verify(&self) -> Result<CellVerification, StoreError> {
+        let snapshot = self.snapshot()?;
+        let record_count = snapshot.records.len() as u64;
+        let dependencies = self.record_dependencies(
+            snapshot
+                .records
+                .into_iter()
+                .map(|(record, digest)| (digest, record))
+                .collect(),
+        )?;
+        let cas = self.cas()?;
+        let mut objects = BTreeSet::new();
+        let mut payload_bytes = 0u64;
+        for root in &dependencies.roots {
+            let tree = cas
+                .verify_tree(*root, self.options.max_cas_payload_len)
+                .map_err(|e| cas_error(&format!("verify CAS dependency {}", root.to_hex()), e))?;
+            payload_bytes = payload_bytes
+                .checked_add(tree.object.len)
+                .ok_or_else(|| StoreError::resource("verified payload byte count exceeds u64"))?;
+            objects.extend(tree.objects);
+        }
+        Ok(CellVerification {
+            head: snapshot.head,
+            record_count,
+            dependency_record_count: dependencies.records.len() as u64 - record_count,
+            cas_root_count: dependencies.roots.len() as u64,
+            cas_object_count: objects.len() as u64,
+            payload_bytes,
+        })
     }
 
     /// Read a validated historical prefix. A future sequence is not silently clipped.
@@ -756,6 +868,18 @@ impl CellJournal {
         &self,
         initial: BTreeMap<Digest32, LedgerRecord>,
     ) -> Result<(), StoreError> {
+        let dependencies = self.record_dependencies(initial)?;
+        let cas = self.cas()?;
+        for root in dependencies.roots {
+            self.ensure_cas_durable(&cas, root)?;
+        }
+        Ok(())
+    }
+
+    fn record_dependencies(
+        &self,
+        initial: BTreeMap<Digest32, LedgerRecord>,
+    ) -> Result<RecordDependencies, StoreError> {
         let cas = self.cas()?;
         let mut pending: BTreeSet<_> = initial.keys().copied().collect();
         let mut known = initial;
@@ -805,10 +929,10 @@ impl CellJournal {
                 }
             }
         }
-        for root in roots {
-            self.ensure_cas_durable(&cas, root)?;
-        }
-        Ok(())
+        Ok(RecordDependencies {
+            records: visited,
+            roots,
+        })
     }
 
     fn ensure_cas_durable(&self, cas: &CasStore, root: Digest32) -> Result<(), StoreError> {
@@ -908,24 +1032,7 @@ impl CellJournal {
     }
 
     fn read_head(&self) -> Result<Option<CommittedHead>, StoreError> {
-        check_directory_if_present(&self.base.join("ledger"))?;
-        check_directory_if_present(&self.cell_dir())?;
-        let path = self.head_path();
-        if !check_regular_if_present(&path)? {
-            return Ok(None);
-        }
-        let file = File::open(&path).map_err(|e| StoreError::io("read committed head", e))?;
-        let mut bytes = Vec::new();
-        file.take(HEAD_BYTES as u64 + 1)
-            .read_to_end(&mut bytes)
-            .map_err(|e| StoreError::io("read committed head", e))?;
-        let head = decode_head(&bytes)?;
-        if head.cell() != self.cell {
-            return Err(StoreError::integrity(
-                "committed head names a different cell",
-            ));
-        }
-        Ok(Some(head))
+        read_head_at(&self.base, self.cell)
     }
 
     fn segment_paths(&self) -> Result<Vec<(u64, PathBuf)>, StoreError> {
@@ -1196,6 +1303,100 @@ impl CellJournal {
         observe(CommitPoint::HeadDirectorySynced)
             .map_err(|e| StoreError::io("head directory observer", e))
     }
+}
+
+fn read_head_at(base: &Path, cell: LedgerCell) -> Result<Option<CommittedHead>, StoreError> {
+    let cell_dir = base.join("ledger").join(cell.get().to_string());
+    check_directory_if_present(&base.join("ledger"))?;
+    check_directory_if_present(&cell_dir)?;
+    let path = cell_dir.join("head");
+    if !check_regular_if_present(&path)? {
+        return Ok(None);
+    }
+    let file = File::open(&path).map_err(|e| StoreError::io("read committed head", e))?;
+    let mut bytes = Vec::new();
+    file.take(HEAD_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| StoreError::io("read committed head", e))?;
+    let head = decode_head(&bytes)?;
+    if head.cell() != cell {
+        return Err(StoreError::integrity(
+            "committed head names a different cell",
+        ));
+    }
+    Ok(Some(head))
+}
+
+/// Read the world framing without reading any following record bytes. All
+/// length prefixes are bounded before allocation; the canonical decoder below
+/// remains the sole semantic validator for the resulting complete header.
+fn read_stored_world_header(file: &mut File) -> Result<WorldKind, StoreError> {
+    fn append(file: &mut File, bytes: &mut Vec<u8>, count: usize) -> Result<(), StoreError> {
+        let length = bytes
+            .len()
+            .checked_add(count)
+            .filter(|length| *length <= MAX_STORED_WORLD_HEADER_BYTES)
+            .ok_or_else(|| {
+                StoreError::resource("stored world header exceeds the discovery byte budget")
+            })?;
+        let start = bytes.len();
+        bytes.resize(length, 0);
+        read_committed_exact(file, &mut bytes[start..], "stored world header")
+    }
+    fn count(file: &mut File, bytes: &mut Vec<u8>) -> Result<usize, StoreError> {
+        let start = bytes.len();
+        append(file, bytes, 4)?;
+        Ok(u32::from_le_bytes(bytes[start..].try_into().expect("four length bytes")) as usize)
+    }
+    fn string(file: &mut File, bytes: &mut Vec<u8>) -> Result<(), StoreError> {
+        let n = count(file, bytes)?;
+        append(file, bytes, n)
+    }
+
+    let mut bytes = Vec::new();
+    append(file, &mut bytes, 3)?;
+    if u16::from_le_bytes([bytes[0], bytes[1]]) != FORMAT_VERSION {
+        return Err(StoreError::integrity("unknown stored world format version"));
+    }
+    match bytes[2] {
+        0 => {
+            append(file, &mut bytes, 96)?;
+            let classes = count(file, &mut bytes)?;
+            if classes > (MAX_STORED_WORLD_HEADER_BYTES - bytes.len()) / 36 {
+                return Err(StoreError::resource(
+                    "sealed class count exceeds the discovery byte budget",
+                ));
+            }
+            for _ in 0..classes {
+                string(file, &mut bytes)?;
+                append(file, &mut bytes, 32)?;
+            }
+            string(file, &mut bytes)?;
+        }
+        1 => {
+            append(file, &mut bytes, 8)?;
+            let rows = count(file, &mut bytes)?;
+            let length = rows.checked_mul(42).ok_or_else(|| {
+                StoreError::resource("anchor length exceeds the discovery byte budget")
+            })?;
+            append(file, &mut bytes, length)?;
+            append(file, &mut bytes, 1)?;
+            match bytes.last().copied().expect("witness option tag") {
+                0 => {}
+                1 => append(file, &mut bytes, 32)?,
+                _ => return Err(StoreError::integrity("unknown stored witness option tag")),
+            }
+        }
+        2 | 3 => string(file, &mut bytes)?,
+        _ => return Err(StoreError::integrity("unknown stored world tag")),
+    }
+    let (header, consumed) = decode_segment_header_prefix(&bytes)?;
+    if consumed != bytes.len() {
+        return Err(StoreError::integrity(
+            "stored world header has trailing bytes",
+        ));
+    }
+    Ok(header.world)
 }
 
 fn cas_error(context: &str, error: crate::cas::StoreError) -> StoreError {
@@ -1624,6 +1825,287 @@ mod tests {
             .into_iter()
             .map(|(seq, path)| (seq, fs::read(path).unwrap()))
             .collect()
+    }
+
+    /// An offline export has canonical frames and a head but no writer lock or
+    /// admitted storage model. Verification must not try to provision either.
+    fn backup_cell(base: &TestDir, cell: LedgerCell, records: &[LedgerRecord]) {
+        let dir = base.0.join("ledger").join(cell.get().to_string());
+        let segments = dir.join("segments");
+        fs::create_dir_all(&segments).unwrap();
+        let head = records
+            .last()
+            .map(after)
+            .unwrap_or_else(|| CommittedHead::genesis(cell));
+        if !records.is_empty() {
+            let mut bytes = encode_segment_header(&world()).unwrap();
+            for record in records {
+                bytes.extend(encode_frame(record).unwrap());
+            }
+            fs::write(segments.join("00000000000000000001.seg"), bytes).unwrap();
+        }
+        fs::write(dir.join("head"), encode_head(&head)).unwrap();
+    }
+
+    fn backup_bytes(path: &Path) -> BTreeMap<PathBuf, Option<Vec<u8>>> {
+        let mut state = BTreeMap::new();
+        for entry in fs::read_dir(path).unwrap() {
+            let entry = entry.unwrap();
+            let path = entry.path();
+            if entry.file_type().unwrap().is_dir() {
+                state.insert(path.clone(), None);
+                state.extend(backup_bytes(&path));
+            } else {
+                state.insert(path.clone(), Some(fs::read(path).unwrap()));
+            }
+        }
+        state
+    }
+
+    #[test]
+    fn read_only_verification_of_empty_and_genesis_cells_never_provisions() {
+        let dir = TestDir::new();
+        let store = CellJournal::open(&dir.0, CELL_EVID, world(), StoreOptions::default()).unwrap();
+        let empty = store.verify().unwrap();
+        assert_eq!(empty.head, None);
+        assert_eq!(empty.record_count, 0);
+        assert_eq!(empty.dependency_record_count, 0);
+        assert_eq!(empty.cas_root_count, 0);
+        assert_eq!(empty.cas_object_count, 0);
+        assert_eq!(empty.payload_bytes, 0);
+        assert!(!dir.0.join("ledger").exists());
+        assert!(!dir.0.join("cas").exists());
+
+        backup_cell(&dir, CELL_EVID, &[]);
+        let before = backup_bytes(&dir.0);
+        assert_eq!(
+            store.verify().unwrap().head,
+            Some(CommittedHead::genesis(CELL_EVID))
+        );
+        assert_eq!(backup_bytes(&dir.0), before);
+        assert!(!store.cell_dir().join("writer.lock").exists());
+    }
+
+    #[test]
+    fn read_only_verification_checks_cross_cell_closure_and_preserves_orphans() {
+        let dir = TestDir::new();
+        let source_root = body(&dir, b"source");
+        let target_root = body(&dir, b"derived");
+        let source = next(CommittedHead::genesis(CELL_EVID), source_root);
+        let mut first = next(CommittedHead::genesis(CELL_CLAIM), target_root);
+        first.cites = vec![source.digest().unwrap()];
+        let mut second = next(after(&first), source_root);
+        second.cites = vec![target_root];
+        backup_cell(&dir, CELL_EVID, std::slice::from_ref(&source));
+        backup_cell(&dir, CELL_CLAIM, &[first, second.clone()]);
+        let store =
+            CellJournal::open(&dir.0, CELL_CLAIM, world(), StoreOptions::default()).unwrap();
+        let segment = store.segments_dir().join("00000000000000000001.seg");
+        OpenOptions::new()
+            .append(true)
+            .open(&segment)
+            .unwrap()
+            .write_all(b"torn tail")
+            .unwrap();
+        fs::write(
+            store.segments_dir().join("00000000000000000003.seg"),
+            b"uncommitted segment",
+        )
+        .unwrap();
+        let before = backup_bytes(&dir.0);
+        let report = store.verify().unwrap();
+        assert_eq!(report.head, Some(after(&second)));
+        assert_eq!(report.record_count, 2);
+        assert_eq!(report.dependency_record_count, 1);
+        assert_eq!(report.cas_root_count, 2);
+        assert_eq!(report.cas_object_count, 4);
+        assert_eq!(report.payload_bytes, 13);
+        assert_eq!(store.verify().unwrap(), report);
+        assert_eq!(backup_bytes(&dir.0), before);
+        assert!(!store.cell_dir().join("writer.lock").exists());
+        assert!(!store.cell_dir().join("orphans").exists());
+    }
+
+    #[test]
+    fn read_only_verification_refuses_missing_transitive_or_corrupt_evidence() {
+        let dir = TestDir::new();
+        let source_root = body(&dir, b"source");
+        let middle_root = body(&dir, b"middle");
+        let target_root = body(&dir, b"target");
+        let source = next(CommittedHead::genesis(CELL_EVID), source_root);
+        let mut middle = next(CommittedHead::genesis(CELL_CLAIM), middle_root);
+        middle.cites = vec![source.digest().unwrap()];
+        let mut target = next(CommittedHead::genesis(CELL_FCST), target_root);
+        target.cites = vec![middle.digest().unwrap()];
+        backup_cell(&dir, CELL_EVID, std::slice::from_ref(&source));
+        backup_cell(&dir, CELL_CLAIM, std::slice::from_ref(&middle));
+        backup_cell(&dir, CELL_FCST, std::slice::from_ref(&target));
+        let store = CellJournal::open(&dir.0, CELL_FCST, world(), StoreOptions::default()).unwrap();
+        let report = store.verify().unwrap();
+        assert_eq!(report.record_count, 1);
+        assert_eq!(report.dependency_record_count, 2);
+        assert_eq!(report.cas_root_count, 3);
+        let cas = CasStore::open(&dir.0).unwrap();
+        let leaf = cas.verify(source_root, 1024).unwrap().chunks[0];
+        fs::write(cas.object_path(leaf), b"tamper").unwrap();
+        let before = backup_bytes(&dir.0);
+        assert_eq!(code(store.verify().unwrap_err()), Some(218));
+        assert_eq!(backup_bytes(&dir.0), before);
+        fs::remove_file(cas.object_path(source_root)).unwrap();
+        let before = backup_bytes(&dir.0);
+        assert_eq!(code(store.verify().unwrap_err()), Some(218));
+        assert_eq!(backup_bytes(&dir.0), before);
+
+        // A valid hash chain is not enough when a transitive record is missing.
+        fs::remove_dir_all(dir.0.join("ledger/1")).unwrap();
+        let before = backup_bytes(&dir.0);
+        assert_eq!(code(store.verify().unwrap_err()), Some(218));
+        assert_eq!(backup_bytes(&dir.0), before);
+    }
+
+    #[test]
+    fn read_only_verification_preserves_caller_budget_failure() {
+        let dir = TestDir::new();
+        let root = body(&dir, b"more than four bytes");
+        let record = next(CommittedHead::genesis(CELL_EVID), root);
+        backup_cell(&dir, CELL_EVID, &[record]);
+        let store = CellJournal::open(
+            &dir.0,
+            CELL_EVID,
+            world(),
+            StoreOptions {
+                max_cas_payload_len: 4,
+                ..StoreOptions::default()
+            },
+        )
+        .unwrap();
+        let before = backup_bytes(&dir.0);
+        let error = store.verify().unwrap_err();
+        assert_eq!(error.code(), None);
+        assert_eq!(error.exit_code(), 4);
+        assert_eq!(backup_bytes(&dir.0), before);
+        let wrong_world = CellJournal::open(
+            &dir.0,
+            CELL_EVID,
+            WorldKind::Shadow {
+                tenant: TenantId::new("other-tenant").unwrap(),
+            },
+            StoreOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(code(wrong_world.verify().unwrap_err()), Some(218));
+        assert_eq!(backup_bytes(&dir.0), before);
+    }
+
+    fn header_golden(name: &str) -> Vec<u8> {
+        let (_, hex) = include_str!("../../tests/golden/ledger-v1.txt")
+            .lines()
+            .filter_map(|line| line.split_once(' '))
+            .find(|(key, _)| *key == name)
+            .unwrap();
+        hex.as_bytes()
+            .chunks_exact(2)
+            .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn stored_world_discovers_golden_metadata_without_reading_the_large_tail() {
+        let dir = TestDir::new();
+        let root = body(&dir, b"world-bound evidence");
+        let record = next(CommittedHead::genesis(CELL_EVID), root);
+        backup_cell(&dir, CELL_EVID, std::slice::from_ref(&record));
+        let path = dir.0.join("ledger/1/segments/00000000000000000001.seg");
+        for name in ["world_sim", "world_replay", "world_shadow", "world_real"] {
+            let header = header_golden(name);
+            let expected = decode_segment_header_prefix(&header).unwrap().0.world;
+            let mut file = File::create(&path).unwrap();
+            file.write_all(&header).unwrap();
+            file.write_all(&encode_frame(&record).unwrap()).unwrap();
+            // A large sparse orphan tail must not be allocated or parsed to
+            // discover a few hundred bytes of stored world metadata.
+            file.set_len(16 * 1024 * 1024).unwrap();
+            assert_eq!(
+                CellJournal::stored_world(&dir.0, CELL_EVID).unwrap(),
+                Some(expected.clone())
+            );
+            let reader =
+                CellJournal::open(&dir.0, CELL_EVID, expected, StoreOptions::default()).unwrap();
+            assert_eq!(reader.verify().unwrap().record_count, 1);
+            let mut input = File::open(&path).unwrap();
+            read_stored_world_header(&mut input).unwrap();
+            assert_eq!(input.stream_position().unwrap(), header.len() as u64);
+            assert_eq!(fs::metadata(&path).unwrap().len(), 16 * 1024 * 1024);
+            assert!(!dir.0.join("ledger/1/writer.lock").exists());
+        }
+    }
+
+    #[test]
+    fn stored_world_ignores_uncommitted_headers_and_rejects_missing_history() {
+        let dir = TestDir::new();
+        assert_eq!(CellJournal::stored_world(&dir.0, CELL_EVID).unwrap(), None);
+        assert!(!dir.0.join("ledger").exists());
+        backup_cell(&dir, CELL_EVID, &[]);
+        let path = dir.0.join("ledger/1/segments/00000000000000000001.seg");
+        fs::write(&path, header_golden("world_sim")).unwrap();
+        let before = backup_bytes(&dir.0);
+        assert_eq!(CellJournal::stored_world(&dir.0, CELL_EVID).unwrap(), None);
+        assert_eq!(backup_bytes(&dir.0), before);
+        fs::remove_file(dir.0.join("ledger/1/head")).unwrap();
+        assert_eq!(
+            code(CellJournal::stored_world(&dir.0, CELL_EVID).unwrap_err()),
+            Some(218)
+        );
+        fs::write(
+            dir.0.join("ledger/1/head"),
+            encode_head(&CommittedHead::new(CELL_EVID, 1, 1, Digest32([8; 32])).unwrap()),
+        )
+        .unwrap();
+        fs::remove_file(&path).unwrap();
+        assert_eq!(
+            code(CellJournal::stored_world(&dir.0, CELL_EVID).unwrap_err()),
+            Some(218)
+        );
+        fs::write(dir.0.join("ledger/1/head"), b"bad head").unwrap();
+        assert_eq!(
+            code(CellJournal::stored_world(&dir.0, CELL_EVID).unwrap_err()),
+            Some(218)
+        );
+    }
+
+    #[test]
+    fn stored_world_refuses_malformed_or_oversized_lengths_before_allocation() {
+        let dir = TestDir::new();
+        let record = next(CommittedHead::genesis(CELL_EVID), Digest32([5; 32]));
+        backup_cell(&dir, CELL_EVID, &[record]);
+        let path = dir.0.join("ledger/1/segments/00000000000000000001.seg");
+        for invalid in [
+            vec![2, 0, 2],
+            vec![1, 0, 9],
+            vec![1, 0, 2, 2, 0, 0, 0, b'a'],
+        ] {
+            fs::write(&path, invalid).unwrap();
+            assert_eq!(
+                code(CellJournal::stored_world(&dir.0, CELL_EVID).unwrap_err()),
+                Some(218)
+            );
+        }
+        let mut oversized_sim = vec![1, 0, 0];
+        oversized_sim.extend([0; 96]);
+        oversized_sim.extend(u32::MAX.to_le_bytes());
+        let mut oversized_replay = vec![1, 0, 1];
+        oversized_replay.extend([0; 8]);
+        oversized_replay.extend(u32::MAX.to_le_bytes());
+        for invalid in [
+            vec![1, 0, 2, 255, 255, 255, 255],
+            oversized_sim,
+            oversized_replay,
+        ] {
+            fs::write(&path, invalid).unwrap();
+            let error = CellJournal::stored_world(&dir.0, CELL_EVID).unwrap_err();
+            assert_eq!(error.code(), None);
+            assert_eq!(error.exit_code(), 4);
+        }
     }
 
     #[test]

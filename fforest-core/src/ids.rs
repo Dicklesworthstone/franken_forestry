@@ -879,6 +879,10 @@ impl Anchor {
     }
 }
 
+#[path = "ids/context.rs"]
+mod context;
+pub use context::{AnchorPoint, AnchorRef, ClassCommitment, TruthCommitment, WorldKind};
+
 #[cfg(test)]
 #[path = "ids/tests.rs"]
 mod tests;

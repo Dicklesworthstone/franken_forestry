@@ -28,6 +28,10 @@ use std::str::FromStr;
 mod day_count;
 pub use day_count::{DayCount, DayCountError};
 
+#[path = "time/evidence.rs"]
+mod evidence;
+pub use evidence::{RecordTime, TimeBounds, TimeEvidence, TimeSource};
+
 /// Every UTC civil day has this many microseconds (no leap seconds).
 pub const MICROS_PER_DAY: u64 = 86_400_000_000;
 /// `lcm(360, 365, 366) * MICROS_PER_DAY`, the maximum day-count denominator.

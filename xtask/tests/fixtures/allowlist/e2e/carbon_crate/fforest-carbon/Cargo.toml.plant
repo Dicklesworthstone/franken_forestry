@@ -1,0 +1,5 @@
+[package]
+name = "fforest-carbon"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true

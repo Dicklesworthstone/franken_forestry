@@ -1,0 +1,9 @@
+@@ old
+publish.workspace = true
+@@ new
+publish.workspace = true
+
+[[bin]]
+name = "fforest-authd"
+path = "src/bin/fforest-authd.rs"
+@@ end

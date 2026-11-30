@@ -1,0 +1,30 @@
+@@ old
+active = "M0"
+@@ new
+active = "M1"
+@@ end
+@@ old
+verb_milestone_ceiling = "M1"
+max_main_crates = 12
+@@ new
+verb_milestone_ceiling = "M1"
+approval_path = "docs/adr/ADR-CLOSE-M1.md"
+approval_sha256 = "ec8004b2b51c506b3a086368d5429cc843b713c52e8470bfdfcd58e871aa805b"
+max_main_crates = 12
+@@ end
+@@ after
+verb_milestone_ceiling = "M1"
+@@ old
+"fforest-runtime", "fforest-verify"
+@@ new
+"fforest-runtime", "fforest-slot12", "fforest-slot13", "fforest-verify"
+@@ end
+@@ after
+verb_milestone_ceiling = "M1"
+@@ old
+fforest-runtime = "Product"
+@@ new
+fforest-runtime = "Product"
+fforest-slot12 = "Product"
+fforest-slot13 = "Product"
+@@ end

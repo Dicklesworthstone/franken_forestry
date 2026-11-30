@@ -1,0 +1,14 @@
+@@ old
+active = "M0"
+@@ new
+active = "M2"
+@@ end
+@@ old
+verb_milestone_ceiling = "M2"
+bins = [[
+@@ new
+verb_milestone_ceiling = "M2"
+approval_path = "docs/adr/ADR-CLOSE-M2.md"
+approval_sha256 = "fdbbe2ce56a035af92414de06f8565b3c4bb21304aa7cf9dfefcae815afa922d"
+bins = [[
+@@ end

@@ -1,0 +1,9 @@
+@@ old
+xtask = "Tooling"
+[[allow]]
+milestone = "M1"
+@@ new
+xtask = "Product"
+[[allow]]
+milestone = "M1"
+@@ end

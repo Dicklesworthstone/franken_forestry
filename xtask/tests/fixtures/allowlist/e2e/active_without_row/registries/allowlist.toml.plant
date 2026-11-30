@@ -1,0 +1,40 @@
+# registries/allowlist.toml: FMT-ALLOW-1 milestone allowlists (§31.8, BD-004), §30.6 TOML subset.
+# `active` names the row `xtask check-allowlist` enforces. Rows after M0 unlock only with the owner-ratified
+# milestone-close ADR named by approval_path/approval_sha256; a slot-12 crate only with an [[allow.amendment]].
+# Agents may draft amendments, never ratify them, and never edit `implemented` (§31.9, B3D-WP-00-03/-04).
+# Boundaries from M2: six of the seven M0 boundary modules split into M2 crates (§31.4 "Modules → M2 split");
+# fforest-gym::arena ("→split", no named crate) stays a boundary (BD-004 reading, for owner review).
+active = "M1"
+implemented = []
+[alarm]
+after = "M1"
+max_active = 8
+window_days = 14
+[[allow]]
+milestone = "M0"
+verb_milestone_ceiling = "M0"
+max_main_crates = 12
+bins = [["fforest-cli", "fforest"], ["fforest-gym", "fforest-sealer"], ["fforest-ingest", "fforest-ingest"], ["xtask", "xtask"]]
+boundaries = ["fforest-core::authz", "fforest-growth::cards", "fforest-growth::inventory", "fforest-gym::arena", "fforest-market::regime", "fforest-market::value", "fforest-market::woodflow"]
+registries = ["franken-stack.lock", "registries/allowlist.toml", "registries/attacks.toml", "registries/card_conventions.toml", "registries/crossings.toml", "registries/dialects.toml", "registries/dimensionless_params.toml", "registries/distribution_targets.toml", "registries/ecounit_crosswalk.toml", "registries/elicitation_protocols.toml", "registries/gates.toml", "registries/hosts.toml", "registries/human_keys.toml", "registries/ids.toml", "registries/kernels.toml", "registries/layers.toml", "registries/lifts.toml", "registries/m0_week1_mirror.toml", "registries/measurements.toml", "registries/mill_events.toml", "registries/mirror_identity.toml", "registries/noclaim_allowlist.toml", "registries/partners.toml", "registries/presale_headers.toml", "registries/programs.toml", "registries/refclass.toml", "registries/refusals.toml", "registries/resolvers.toml", "registries/schedule.toml", "registries/sources.toml", "registries/units.toml", "registries/upstream_asks.toml", "registries/verbs.toml"]
+[allow.crates]
+Main = ["fforest-claim", "fforest-cli", "fforest-core", "fforest-growth", "fforest-gym", "fforest-landbase", "fforest-ledger", "fforest-market", "fforest-runtime", "fforest-verify", "xtask"]
+Ingest = ["fforest-geo", "fforest-ingest"]
+WorkerFsim = []
+Mcp = []
+ExternalFa = []
+Experimental = []
+[allow.kinds]
+fforest-claim = "Product"
+fforest-cli = "Product"
+fforest-core = "Product"
+fforest-geo = "Product"
+fforest-growth = "Product"
+fforest-gym = "Product"
+fforest-ingest = "Product"
+fforest-landbase = "Product"
+fforest-ledger = "Product"
+fforest-market = "Product"
+fforest-runtime = "Product"
+fforest-verify = "Product"
+xtask = "Tooling"

@@ -82,33 +82,6 @@ fn rejected(message: impl Into<String>) -> GateError {
 
 // ------------------------------------------------------------------------------------------------ §36.1 types
 
-macro_rules! spelled_enum {
-    ($(#[$meta:meta])* $name:ident { $($variant:ident),+ $(,)? }) => {
-        $(#[$meta])*
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-        pub enum $name { $($variant),+ }
-
-        impl $name {
-            pub const ALL: &'static [$name] = &[$($name::$variant),+];
-
-            /// The enum spelling FMT-GATE-1 and FMT-GATEREC-1 store.
-            pub fn name(self) -> &'static str {
-                match self { $($name::$variant => stringify!($variant)),+ }
-            }
-
-            pub fn parse(s: &str) -> Option<$name> {
-                Self::ALL.iter().copied().find(|v| v.name() == s)
-            }
-        }
-
-        impl fmt::Display for $name {
-            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str(self.name())
-            }
-        }
-    };
-}
-
 spelled_enum!(
     /// S0 milestones (§40.1).
     Milestone { M0, M1, M2, M3, M4 }
@@ -1715,20 +1688,29 @@ fn exit_code(status: &ExitStatus) -> i32 {
     }
 }
 
-fn fresh_measure_path() -> PathBuf {
+/// A fresh private directory for the check's measurement document. `create_dir` reserves the name atomically, so
+/// concurrent recorders (threads of one process included) never share a measurement path.
+fn fresh_measure_dir() -> Result<PathBuf, GateError> {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos());
-    let dir = std::env::temp_dir();
-    (0u32..)
-        .map(|i| {
-            dir.join(format!(
-                "fforest-gate-measure-{}-{nanos}-{i}.json",
-                std::process::id()
-            ))
-        })
-        .find(|p| !p.exists())
-        .expect("an unused temporary name")
+    let base = std::env::temp_dir();
+    for i in 0u32..1_000_000 {
+        let dir = base.join(format!(
+            "fforest-gate-measure-{}-{nanos}-{i}",
+            std::process::id()
+        ));
+        match fs::create_dir(&dir) {
+            Ok(()) => return Ok(dir),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => {
+                return Err(rejected(format!("{}: {e}; nothing written", dir.display())));
+            }
+        }
+    }
+    Err(rejected(
+        "no unused temporary measurement directory; nothing written".to_owned(),
+    ))
 }
 
 /// What the check produced.
@@ -1743,7 +1725,8 @@ struct Ran {
 /// The executable is the operator's own `--` argv by design: the record binds that exact command
 /// (§36.1 `command`), so no executable allowlist applies here (ubs rust.security.command-executable).
 fn execute(repo: &Path, argv: &[String]) -> Result<Ran, GateError> {
-    let measure = fresh_measure_path();
+    let dir = fresh_measure_dir()?;
+    let measure = dir.join("measure.json");
     let program = if argv[0].contains('/') && Path::new(&argv[0]).is_relative() {
         repo.join(&argv[0])
     } else {
@@ -1754,18 +1737,18 @@ fn execute(repo: &Path, argv: &[String]) -> Result<Ran, GateError> {
         .current_dir(repo)
         .env(MEASURE_ENV, &measure)
         .stdin(Stdio::null())
-        .output()
-        .map_err(|e| {
-            rejected(format!(
-                "cannot execute `{}`: {e}; nothing written",
-                argv[0]
-            ))
-        })?;
+        .output();
     let doc = fs::read(&measure).ok();
-    if doc.is_some() {
-        // The recorder's own transient file: its bytes now live in the measurement blob.
-        let _ = fs::remove_file(&measure);
-    }
+    // The recorder's own transient file and directory: the bytes now live in the measurement blob. A directory the
+    // check filled with other files stays (remove_dir refuses a non-empty directory).
+    let _ = fs::remove_file(&measure);
+    let _ = fs::remove_dir(&dir);
+    let out = out.map_err(|e| {
+        rejected(format!(
+            "cannot execute `{}`: {e}; nothing written",
+            argv[0]
+        ))
+    })?;
     Ok(Ran {
         exit: exit_code(&out.status),
         stdout: out.stdout,

@@ -1,0 +1,217 @@
+# registries/allowlist.toml: FMT-ALLOW-1 milestone allowlists (§31.8, BD-004), §30.6 TOML subset.
+# `active` names the row `xtask check-allowlist` enforces. Rows after M0 unlock only with the owner-ratified
+# milestone-close ADR named by approval_path/approval_sha256; a slot-12 crate only with an [[allow.amendment]].
+# Agents may draft amendments, never ratify them, and never edit `implemented` (§31.9, B3D-WP-00-03/-04).
+# Boundaries from M2: six of the seven M0 boundary modules split into M2 crates (§31.4 "Modules → M2 split");
+# fforest-gym::arena ("→split", no named crate) stays a boundary (BD-004 reading, for owner review).
+active = "M0"
+implemented = []
+[alarm]
+after = "M1"
+max_active = 8
+window_days = 14
+[[allow]]
+milestone = "M0"
+verb_milestone_ceiling = "M0"
+max_main_crates = 12
+bins = [["fforest-cli", "fforest"], ["fforest-gym", "fforest-sealer"], ["fforest-ingest", "fforest-ingest"], ["xtask", "xtask"]]
+boundaries = ["fforest-core::authz", "fforest-growth::cards", "fforest-growth::inventory", "fforest-gym::arena", "fforest-market::regime", "fforest-market::value", "fforest-market::woodflow"]
+registries = ["franken-stack.lock", "registries/allowlist.toml", "registries/attacks.toml", "registries/card_conventions.toml", "registries/crossings.toml", "registries/dialects.toml", "registries/dimensionless_params.toml", "registries/distribution_targets.toml", "registries/ecounit_crosswalk.toml", "registries/elicitation_protocols.toml", "registries/gates.toml", "registries/hosts.toml", "registries/human_keys.toml", "registries/ids.toml", "registries/kernels.toml", "registries/layers.toml", "registries/lifts.toml", "registries/m0_week1_mirror.toml", "registries/measurements.toml", "registries/mill_events.toml", "registries/mirror_identity.toml", "registries/noclaim_allowlist.toml", "registries/partners.toml", "registries/presale_headers.toml", "registries/programs.toml", "registries/refclass.toml", "registries/refusals.toml", "registries/resolvers.toml", "registries/schedule.toml", "registries/sources.toml", "registries/units.toml", "registries/upstream_asks.toml", "registries/verbs.toml"]
+[allow.crates]
+Main = ["fforest-claim", "fforest-cli", "fforest-core", "fforest-growth", "fforest-gym", "fforest-landbase", "fforest-ledger", "fforest-market", "fforest-runtime", "fforest-verify", "xtask"]
+Ingest = ["fforest-geo", "fforest-ingest"]
+WorkerFsim = []
+Mcp = []
+ExternalFa = []
+Experimental = []
+[allow.kinds]
+fforest-claim = "Product"
+fforest-cli = "Product"
+fforest-core = "Product"
+fforest-geo = "Product"
+fforest-growth = "Product"
+fforest-gym = "Product"
+fforest-ingest = "Product"
+fforest-landbase = "Product"
+fforest-ledger = "Product"
+fforest-market = "Product"
+fforest-runtime = "Product"
+fforest-verify = "Product"
+xtask = "Tooling"
+[[allow]]
+milestone = "M1"
+verb_milestone_ceiling = "M1"
+max_main_crates = 12
+approval_path = "docs/adr/ADR-CLOSE-M1.md"
+approval_sha256 = "b54884b9d533913d1559f4b2170b5d7f147ae24ac88bc5f41319b792707dcb03"
+bins = [["fforest-cli", "fforest"], ["fforest-gym", "fforest-sealer"], ["fforest-ingest", "fforest-ingest"], ["fforest-slice", "fforest-slice"], ["xtask", "xtask"]]
+boundaries = ["fforest-core::authz", "fforest-growth::cards", "fforest-growth::inventory", "fforest-gym::arena", "fforest-market::regime", "fforest-market::value", "fforest-market::woodflow"]
+registries = ["registries/baselines.toml", "registries/claim_ceiling.toml", "registries/crs.toml", "registries/detectors.toml", "registries/known_answers.toml", "registries/kpis.toml", "registries/planted.toml", "registries/products.toml", "registries/requirements.toml", "registries/tasks.toml", "registries/truth_families.toml"]
+[allow.crates]
+Main = ["fforest-claim", "fforest-cli", "fforest-core", "fforest-growth", "fforest-gym", "fforest-landbase", "fforest-ledger", "fforest-market", "fforest-runtime", "fforest-verify", "xtask"]
+Ingest = ["fforest-geo", "fforest-ingest"]
+WorkerFsim = []
+Mcp = []
+ExternalFa = []
+Experimental = ["fforest-slice"]
+[allow.kinds]
+fforest-claim = "Product"
+fforest-cli = "Product"
+fforest-core = "Product"
+fforest-geo = "Product"
+fforest-growth = "Product"
+fforest-gym = "Product"
+fforest-ingest = "Product"
+fforest-landbase = "Product"
+fforest-ledger = "Product"
+fforest-market = "Product"
+fforest-runtime = "Product"
+fforest-slice = "Research"
+fforest-verify = "Product"
+xtask = "Tooling"
+[[allow.amendment]]
+crate = "fforest-slot12"
+approval_path = "docs/adr/OPEN-SCOPE-1-ratification.md"
+approval_sha256 = "8dae7e06b9324e3dbd08cdf3ac0a97fed18f30fd827e219e7d9c7393cbf5be73"
+[[allow]]
+milestone = "M2"
+verb_milestone_ceiling = "M2"
+approval_path = "docs/adr/ADR-CLOSE-M2.md"
+approval_sha256 = "b243c27e8113a43e1dc3ac1762d6df6a990d59fd332d27abd38cae35afd964e6"
+bins = [["fforest-authd", "fforest-authd"], ["fforest-cli", "fforest"], ["fforest-fsim-worker", "fforest-fsim-worker"], ["fforest-gym", "fforest-sealer"], ["fforest-ingest", "fforest-ingest"], ["fforest-mcp", "fforest-mcp"], ["fforest-slice", "fforest-slice"], ["xtask", "xtask"]]
+boundaries = ["fforest-gym::arena"]
+registries = ["registries/action_classes.toml", "registries/measurement_protocols.toml", "registries/signature_acts.toml", "registries/sod_policy.toml"]
+[allow.crates]
+Main = ["fforest-authd", "fforest-authz", "fforest-belief", "fforest-cards", "fforest-claim", "fforest-cli", "fforest-core", "fforest-effects", "fforest-field", "fforest-growth", "fforest-gym", "fforest-hazard", "fforest-landbase", "fforest-ledger", "fforest-market", "fforest-mill", "fforest-obligations", "fforest-runtime", "fforest-schedule", "fforest-score", "fforest-value", "fforest-verify", "fforest-woodflow", "xtask"]
+Ingest = ["fforest-geo", "fforest-ingest"]
+WorkerFsim = ["fforest-fsim-worker"]
+Mcp = ["fforest-mcp"]
+ExternalFa = []
+Experimental = ["fforest-slice"]
+[allow.kinds]
+fforest-authd = "Product"
+fforest-authz = "Product"
+fforest-belief = "Product"
+fforest-cards = "Product"
+fforest-claim = "Product"
+fforest-cli = "Product"
+fforest-core = "Product"
+fforest-effects = "Product"
+fforest-field = "Product"
+fforest-fsim-worker = "Worker"
+fforest-geo = "Product"
+fforest-growth = "Product"
+fforest-gym = "Product"
+fforest-hazard = "Product"
+fforest-ingest = "Product"
+fforest-landbase = "Product"
+fforest-ledger = "Product"
+fforest-market = "Product"
+fforest-mcp = "Product"
+fforest-mill = "Product"
+fforest-obligations = "Product"
+fforest-runtime = "Product"
+fforest-schedule = "Product"
+fforest-score = "Product"
+fforest-slice = "Research"
+fforest-value = "Product"
+fforest-verify = "Product"
+fforest-woodflow = "Product"
+xtask = "Tooling"
+[[allow]]
+milestone = "M3"
+verb_milestone_ceiling = "M3"
+approval_path = "docs/adr/ADR-CLOSE-M3.md"
+approval_sha256 = "e9554442dce1b4e1497bbb1dca85447b3f6553e850dea5084bd3476c8d273e97"
+bins = [["fforest-authd", "fforest-authd"], ["fforest-cli", "fforest"], ["fforest-fsim-worker", "fforest-fsim-worker"], ["fforest-gym", "fforest-sealer"], ["fforest-ingest", "fforest-ingest"], ["fforest-mcp", "fforest-mcp"], ["fforest-slice", "fforest-slice"], ["xtask", "xtask"]]
+boundaries = ["fforest-gym::arena"]
+registries = ["registries/protocols.toml", "registries/rights_compat.toml"]
+[allow.crates]
+Main = ["fforest-authd", "fforest-authz", "fforest-belief", "fforest-bench-pnwbc", "fforest-carbon", "fforest-cards", "fforest-claim", "fforest-cli", "fforest-core", "fforest-effects", "fforest-field", "fforest-growth", "fforest-gym", "fforest-hazard", "fforest-landbase", "fforest-ledger", "fforest-market", "fforest-mill", "fforest-obligations", "fforest-runtime", "fforest-schedule", "fforest-score", "fforest-value", "fforest-verify", "fforest-woodflow", "xtask"]
+Ingest = ["fforest-geo", "fforest-ingest"]
+WorkerFsim = ["fforest-fsim-worker"]
+Mcp = ["fforest-mcp"]
+ExternalFa = []
+Experimental = ["fforest-slice"]
+[allow.kinds]
+fforest-authd = "Product"
+fforest-authz = "Product"
+fforest-belief = "Product"
+fforest-bench-pnwbc = "Product"
+fforest-carbon = "Product"
+fforest-cards = "Product"
+fforest-claim = "Product"
+fforest-cli = "Product"
+fforest-core = "Product"
+fforest-effects = "Product"
+fforest-field = "Product"
+fforest-fsim-worker = "Worker"
+fforest-geo = "Product"
+fforest-growth = "Product"
+fforest-gym = "Product"
+fforest-hazard = "Product"
+fforest-ingest = "Product"
+fforest-landbase = "Product"
+fforest-ledger = "Product"
+fforest-market = "Product"
+fforest-mcp = "Product"
+fforest-mill = "Product"
+fforest-obligations = "Product"
+fforest-runtime = "Product"
+fforest-schedule = "Product"
+fforest-score = "Product"
+fforest-slice = "Research"
+fforest-value = "Product"
+fforest-verify = "Product"
+fforest-woodflow = "Product"
+xtask = "Tooling"
+[[allow]]
+milestone = "M4"
+verb_milestone_ceiling = "M4"
+approval_path = "docs/adr/ADR-CLOSE-M4.md"
+approval_sha256 = "488b321a3a0b1823af2fe3abce6cfdfe8e4ecfe31a88029574cce941603a5269"
+bins = [["fforest-authd", "fforest-authd"], ["fforest-cli", "fforest"], ["fforest-fsim-worker", "fforest-fsim-worker"], ["fforest-gym", "fforest-sealer"], ["fforest-ingest", "fforest-ingest"], ["fforest-mcp", "fforest-mcp"], ["fforest-slice", "fforest-slice"], ["xtask", "xtask"]]
+boundaries = ["fforest-gym::arena"]
+registries = ["registries/acct_policy.toml", "registries/capabilities.toml", "registries/tax_rules.toml"]
+[allow.crates]
+Main = ["fforest-acctpack", "fforest-authd", "fforest-authz", "fforest-belief", "fforest-bench-pnwbc", "fforest-capital", "fforest-carbon", "fforest-cards", "fforest-claim", "fforest-cli", "fforest-core", "fforest-effects", "fforest-fa-bridge", "fforest-field", "fforest-growth", "fforest-gym", "fforest-hazard", "fforest-landbase", "fforest-ledger", "fforest-market", "fforest-mill", "fforest-obligations", "fforest-runtime", "fforest-schedule", "fforest-score", "fforest-value", "fforest-verify", "fforest-woodflow", "xtask"]
+Ingest = ["fforest-geo", "fforest-ingest"]
+WorkerFsim = ["fforest-fsim-worker"]
+Mcp = ["fforest-mcp"]
+ExternalFa = []
+Experimental = ["fforest-slice"]
+[allow.kinds]
+fforest-acctpack = "Product"
+fforest-authd = "Product"
+fforest-authz = "Product"
+fforest-belief = "Product"
+fforest-bench-pnwbc = "Product"
+fforest-capital = "Product"
+fforest-carbon = "Product"
+fforest-cards = "Product"
+fforest-claim = "Product"
+fforest-cli = "Product"
+fforest-core = "Product"
+fforest-effects = "Product"
+fforest-fa-bridge = "Product"
+fforest-field = "Product"
+fforest-fsim-worker = "Worker"
+fforest-geo = "Product"
+fforest-growth = "Product"
+fforest-gym = "Product"
+fforest-hazard = "Product"
+fforest-ingest = "Product"
+fforest-landbase = "Product"
+fforest-ledger = "Product"
+fforest-market = "Product"
+fforest-mcp = "Product"
+fforest-mill = "Product"
+fforest-obligations = "Product"
+fforest-runtime = "Product"
+fforest-schedule = "Product"
+fforest-score = "Product"
+fforest-slice = "Research"
+fforest-value = "Product"
+fforest-verify = "Product"
+fforest-woodflow = "Product"
+xtask = "Tooling"

@@ -12,15 +12,12 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [~] BD-115 week-1 capture tooling: commit 78a9ebb; bead stays open on owner gates (see the bead comment):
   mirror account, User-Agent contacts, selection review, terms_sha256 pin rule, URLs, live run
 - [x] BD-010 stack lock FMT-STACK-1 + xtask check-stack: commit 614ec0c, e2e stack_lock 17/17, bead closed
-- [~] BD-007 gate registry FMT-GATE-1, hosts.toml, FMT-GATEREC-1 recorder (in progress):
-  - [x] L-08 lift: xtask/src/blake3.rs = frankensim fs-blake3 lib.rs @ f2cc89fb minus `pub mod identity`, 4-line header
-  - [x] P-8 canonical JSON codec (xtask::p8), 137-byte golden
-  - [x] xtask::gates: registry, hosts, record codec, recorder, verifier, closure, --register, seed, CLI
-  - [x] registries/gates.toml seeded from the plan (103 rows: 102 plan-stated + GATE-DEC-04 alias; 5 WP-00 slots)
-  - [x] registries/hosts.toml (empty, owner-set rows)
-  - [ ] unit tests green (gates, p8, sha256 10k vs shasum, blake3 10k vs b3sum), e2e/gate_record.sh 11/11
-  - [ ] fmt, clippy, ubs; commit; re-run at the commit; close with evidence; push
-- [ ] BD-004 milestone allowlists, BD-022 card conventions
+- [x] BD-007 gate registry FMT-GATE-1, hosts.toml, FMT-GATEREC-1 recorder: commits 9a9bb37 + 9789ec3, lib 228,
+  e2e gate_record 11/11, bead closed (solo re-run, disclosed). Post-close: measurement-path race fixed with BD-004
+  (two recorders in one process could share a path; found when the BD-004 tests changed parallel timing)
+- [x] BD-004 milestone allowlists FMT-ALLOW-1, FMT-VERBPLACE-1, xtask check-allowlist: lib 274, e2e
+  check_allowlist 17/17, committed-tree check ok (11 main, cap 12, 2 ingest); bead closed (solo re-run, disclosed)
+- [~] BD-022 card conventions FMT-CARDCONV-1 (axis `moisture_content` read from the local frankensim clone at the pin)
 - [ ] Then follow `br ready` in priority order, and use `bv --robot-plan` to choose among parallel tracks. Mark each
   bead in_progress when started and close it only with evidence (§0.4 close-reason form)
 
@@ -47,6 +44,8 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [ ] FF-SIM-00 / FF-FA-00 tree ids (B3D-WP-00-31(2)): both commits exist in the local clones; the owner supplies them
 - [ ] FF-NIX-00 / FF-ED25519-00 pins; FF-ORA versions and licence lines (FF-ORA-CURL row withheld until then)
 - [ ] registries/hosts.toml [[host]] rows for each recording machine before the first real `xtask gate record`
+- [ ] BD-004: milestone-close ADRs (approval_path/sha256) for M1-M4 rows; OPEN-SCOPE-1 slot-12 ratification if used;
+  review the M2-M4 boundaries reading (only fforest-gym::arena kept: "->split" names no crate)
 
 ## Known infrastructure facts
 

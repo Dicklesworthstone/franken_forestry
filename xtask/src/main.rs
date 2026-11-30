@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use xtask::{
     allowlist, artifacts, caps, close_reasons, contracts, crossings, deny, drift, features,
     formats, gates, layers, licences, lifts, names, pins, planted, refusals, registries,
-    runtime_ids, stack, verbs,
+    runtime_ids, schedule, stack, verbs,
 };
 
 const USAGE: &str = "usage: xtask <command> [options]
@@ -35,6 +35,7 @@ commands:
   substrate-probe --host <HostId> [--since <YYYY-MM-DD>] [--root <dir>] [--origin <row>=<clone>]...
                   [--record [--dry-run]]
   planted         [--root <dir>] [--only <id>]... [--beads <path>] [--out <path>]
+  schedule        [--root <dir>] [--json]   (§41.2 forecast; not a ci step)
   gate            record | verify | closure | seed | check (see `xtask gate`)
 ";
 
@@ -63,6 +64,7 @@ fn main() -> ExitCode {
         Some("check-verbs") => verbs::check_command(&args[1..]),
         Some("substrate-probe") => drift::probe::command(&args[1..]),
         Some("planted") => planted::check_command(&args[1..]),
+        Some("schedule") => schedule::check_command(&args[1..]),
         Some("gate") => gates::command(&args[1..]),
         Some("help" | "--help" | "-h") => {
             print!("{USAGE}");

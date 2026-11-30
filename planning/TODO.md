@@ -103,6 +103,15 @@ done only with evidence: a commit, test output or bead close. When the list is e
   target/planted/results.ndjson. Fixtures reuse the BD-004 .plant/.edit grammar, offline path stand-ins,
   built origin repos (unreachable pin, L-08 replay) and fixture CARGO_HOMEs. Runs sequentially (xtask spawns no
   threads). 19 unit tests; e2e 36/36
+- [x] BD-627 `xtask schedule` (§41.2 schedule model, not a ci step) and owner-set `registries/schedule.toml` (the
+  fence: runs, default_p50 and owner set; seed, rework_q, default_p90, agent and specialist caps commented out, so the
+  real report exits 8 naming them until the owner fills them). Lognormal durations from br `p50:`/`p90:` labels,
+  `res:` classes and caps, rework on technical edges, SplitMix64; P10/P50/P90 per milestone closer, critical-path
+  bottleneck shares, §40.8 agreement nodes (late ones drawn conditional on elapsed days, with dependents' P90 shift),
+  refit per class at >= 10 closed beads. Day 0 = root commit date; now = the export's latest timestamp. Minimal
+  `xtask::capabilities` reader (id, beads). 37 unit tests incl. the constant-duration critical-path property; e2e 8/8
+- [ ] Owner: fill `registries/schedule.toml` (seed, rework_q, default_p90, caps.agent, caps.specialist) before the
+  first schedule report (B3D-WP-00-27)
 - [ ] Owner: add a `registries/hosts.toml` row: `xtask substrate-probe --host <id>` (and BD-027's first quarterly
   drift record) refuses every host until one exists; the real lock has no git rows yet, so the probe observes 0 moves
 - [ ] Owner: FF-SIM-00/FF-FA-00 need real commit+tree ids with a pushed ref or a bundle under docs/delivery/bundles/

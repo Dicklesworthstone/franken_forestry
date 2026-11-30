@@ -37,6 +37,7 @@ pub mod allowlist;
 pub mod artifacts;
 #[cfg(test)]
 mod blake3_b3sum;
+pub mod capabilities;
 pub mod caps;
 pub mod ci;
 pub mod close_reasons;
@@ -58,6 +59,7 @@ pub mod planted;
 pub mod refusals;
 pub mod registries;
 pub mod runtime_ids;
+pub mod schedule;
 pub mod sha1;
 pub mod sha256;
 pub mod stack;

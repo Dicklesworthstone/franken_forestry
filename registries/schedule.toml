@@ -1,0 +1,11 @@
+# registries/schedule.toml (owner-set, BD-627), §30.6 TOML; frozen before the first report; a missing key exits 8
+# and names it. Keys whose value the owner sets (B3D-WP-00-27) are shown commented out, with their type.
+# seed = <u64>          # SplitMix64 seed; each report records it and this file's SHA-256
+runs = 10000            # simulated schedules per report
+# rework_q = "<n>/<d>"  # reduced ratio string; probability a technical edge's consumer takes one more draw
+default_p50 = 3         # whole agent-days for a bead without p50/p90 labels (§41.2's three agent-days)
+# default_p90 = <n>     # whole agent-days
+[caps]                  # concurrent beads per resource class; partner and calendar are uncapped
+# agent = <n>
+owner = 1               # one human owner
+# specialist = <n>

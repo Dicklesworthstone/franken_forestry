@@ -2600,8 +2600,12 @@ pub fn command(args: &[String]) -> u8 {
             let Some(opts) = options(&args[1..], &["--repo"]) else {
                 return usage("bad check options");
             };
-            let checked = default_repo(opts.get("--repo").copied())
-                .and_then(|repo| Ok((load_gates(&repo)?, load_hosts(&repo)?)));
+            // A format check reads two files and needs no git: under a build runner the tree may arrive
+            // without `.git`, so the default is the current directory, not the git top level.
+            let repo = opts
+                .get("--repo")
+                .map_or_else(|| PathBuf::from("."), PathBuf::from);
+            let checked = load_gates(&repo).and_then(|rows| Ok((rows, load_hosts(&repo)?)));
             match checked {
                 Ok((rows, hosts)) => {
                     println!(

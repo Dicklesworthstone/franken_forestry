@@ -503,3 +503,51 @@ fn gate_record_e2e() {
 
     assert!(e.failed.is_empty(), "failed steps: {:?}", e.failed);
 }
+
+/// `xtask gate check` is a format check: it runs in a directory that is not a git repository (a build runner's copy
+/// of the tree may arrive without `.git`) and reports the counts; a malformed row still refuses 240.
+#[test]
+fn gate_check_needs_no_git() {
+    let dir = temp_dir("check");
+    fs::create_dir_all(dir.join("registries")).unwrap();
+    let rows = vec![row(
+        "GATE-FIXTURE-01",
+        gates::ClaimType::Discipline,
+        vec![GateRun::new(Milestone::M0, "repo")],
+    )];
+    fs::write(dir.join(gates::GATES_TOML), gates::to_toml(&rows)).unwrap();
+    fs::write(
+        dir.join(gates::HOSTS_TOML),
+        "[[host]]\nid = \"h\"\nkind = \"local\"\nos = \"linux\"\narch = \"x86_64\"\n",
+    )
+    .unwrap();
+    assert!(!dir.join(".git").exists());
+    let out = Command::new(BIN)
+        .args(["gate", "check"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{stdout}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        stdout.starts_with("gate check: ok: 1 gates, 1 hosts"),
+        "{stdout}"
+    );
+    fs::write(
+        dir.join(gates::GATES_TOML),
+        "[[gate]]\nid = \"GATE-X-01\"\nargv = [\"true\"]\n",
+    )
+    .unwrap();
+    let out = Command::new(BIN)
+        .args(["gate", "check"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(8));
+    assert!(String::from_utf8_lossy(&out.stderr).starts_with("FFOREST-REF-240 GateRecordRejected"));
+}

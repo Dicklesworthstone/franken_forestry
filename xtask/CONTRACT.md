@@ -28,7 +28,7 @@ Planned: the owner bead fills this section when it builds the code.
 
 ## Stack, lifts and analogues
 
-Planned: the owner bead fills this section when it builds the code.
+Lift L-08 (registries/lifts.toml): `xtask::blake3` is FrankenSim `crates/fs-blake3/src/lib.rs` at the FF-SIM-00 pin with `pub mod identity` removed (origin line 29) and the four-line provenance header added, by the one patch the row names. It is never edited in place (INV-SCOPE-3); `xtask check-lifts` replays it and runs its golden `blake3_b3sum::golden_l08`. The owner bead fills the rest of this section when it builds the code.
 
 ## Verbs and gates
 

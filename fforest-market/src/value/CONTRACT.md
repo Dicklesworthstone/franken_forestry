@@ -28,7 +28,7 @@ Planned: the owner bead fills this section when it builds the code.
 
 ## Stack, lifts and analogues
 
-Planned: the owner bead fills this section when it builds the code.
+Analogue A-04 (registries/lifts.toml): the value lane copies the pattern of FrankenSim fs-robust CVaR without code, because fs-robust reaches fs-qty (X-B1-6). BD-210 moves this citation with the module to `fforest-value`. The owner bead fills the rest of this section when it builds the code.
 
 ## Verbs and gates
 

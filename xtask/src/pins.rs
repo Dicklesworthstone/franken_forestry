@@ -648,6 +648,13 @@ impl Default for Git {
 
 static FRESH: AtomicU64 = AtomicU64::new(0);
 
+/// Whether git's `err` from reaching `remote` is a network failure (so the pin goes unchecked, exit 5) rather than a
+/// refusal; a local remote never is.
+pub fn network_failure(remote: &str, err: &str) -> bool {
+    let local = remote.starts_with("file://") || Path::new(remote).exists();
+    !local && NETWORK.iter().any(|n| err.contains(n))
+}
+
 const NETWORK: &[&str] = &[
     "Could not resolve host",
     "Temporary failure in name resolution",
@@ -665,7 +672,9 @@ impl Git {
         let mut c = Command::new("git");
         c.env("GIT_TERMINAL_PROMPT", "0")
             .env("GIT_CONFIG_NOSYSTEM", "1")
-            .env("GIT_CONFIG_GLOBAL", "/dev/null");
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            // A replace ref must never stand a fixture object in for a pinned one.
+            .env("GIT_NO_REPLACE_OBJECTS", "1");
         if let Some(p) = &self.allow_protocol {
             c.env("GIT_ALLOW_PROTOCOL", p);
         }
@@ -732,8 +741,7 @@ impl Git {
             .map_err(|e| Check::Refused(format!("git clone: {e}")))?;
         if !out.status.success() {
             let err = String::from_utf8_lossy(&out.stderr).trim().to_owned();
-            let local = remote.starts_with("file://") || Path::new(remote).exists();
-            return Err(if !local && NETWORK.iter().any(|n| err.contains(n)) {
+            return Err(if network_failure(remote, &err) {
                 Check::Unchecked(format!("{remote} could not be reached ({err})"))
             } else {
                 Check::Refused(format!("a fresh clone of {remote} failed: {err}"))

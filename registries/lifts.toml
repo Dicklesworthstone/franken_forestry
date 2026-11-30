@@ -1,0 +1,51 @@
+# FMT-LIFT-1 (§31.7, BD-017): lift and analogue rows, checked by `xtask check-lifts` (FFOREST-REF-519, 525, 529).
+# A lifted file is never edited in place (INV-SCOPE-3): a change is a new patch, a new row, or an analogue.
+# Each edit names registries/lift_patches/<sha256>.patch, applied in order to the origin blob with zero fuzz; the
+# first patch writes the four-line provenance header. Each lift bead adds its own [[lift]] row (BD-440…BD-445, BD-188).
+[[lift]]
+id = "L-08"
+origin = "frankensim"
+rev = "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+target = "xtask::blake3"
+golden = "blake3_b3sum::golden_l08"
+unlock = "M0"
+[[lift.file]]
+path = "crates/fs-blake3/src/lib.rs"
+blob = "5cf0614a86d6ec7cf17a43b0e345ef74a6575a50"
+edits = ["e418bcb365df85f6f596fe89e3da4f3e783db32ce48f2e0350a06eec228d33f2"]
+excluded_ranges = ["29–29"]
+[[analogue]]
+id = "A-01"
+origin = "frankensim"
+pattern = "fs-evidence `color`, `claim_class`, `useful_bound`"
+target = "fforest-claim::claim"
+reason = "fs-qty coupling (ADR-LIFT-03)"
+unlock = "M0"
+[[analogue]]
+id = "A-02"
+origin = "frankensim"
+pattern = "fs_atmo::FlatSiteLogLaw (canopy wind)"
+target = "fforest-hazard::contrast"
+reason = "z0, d capped at 1 m (ADR-LIFT-02)"
+unlock = "M2"
+[[analogue]]
+id = "A-03"
+origin = "frankensim"
+pattern = "fs-voi EVPI and action policies (inventory cruise targeting)"
+target = "fforest-growth::inventory"
+reason = "`lib.rs:449` reaches fs-qty via fs-evidence"
+unlock = "M0"
+[[analogue]]
+id = "A-04"
+origin = "frankensim"
+pattern = "fs-robust CVaR"
+target = "fforest-market::value"
+reason = "reaches fs-qty (X-B1-6)"
+unlock = "M0"
+[[analogue]]
+id = "A-05"
+origin = "frankensim"
+pattern = "fs-assimilate EnSRF"
+target = "none"
+reason = "reaches fs-exec (X-B1-6); not built in phase A (OPEN-GROW-7)"
+unlock = "none"

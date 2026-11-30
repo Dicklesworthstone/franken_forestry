@@ -1,0 +1,1182 @@
+//! Fixture origin repositories are made with real git under the OS temp directory (left for the OS to clear; tests
+//! delete nothing). Remotes are local bare repositories reached by file://. Goldens are injected (`Options.golden`);
+//! the e2e (xtask/tests/check_lifts_e2e.rs) runs real `cargo test` goldens.
+
+use super::*;
+use crate::stack::{ClosureId as StackClosure, Digest32, Pin, Posture, Sha256, StackLock};
+use crate::testkit::splitmix;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static N: AtomicU64 = AtomicU64::new(0);
+
+fn repo() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
+}
+
+fn tmp(tag: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!(
+        "fforest-bd017-{tag}-{}-{}",
+        std::process::id(),
+        N.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::create_dir_all(&d).expect("temp dir");
+    fs::canonicalize(&d).expect("canonical")
+}
+
+fn write(p: &Path, bytes: impl AsRef<[u8]>) {
+    fs::create_dir_all(p.parent().expect("parent")).expect("dirs");
+    fs::write(p, bytes).expect("write");
+}
+
+fn git(dir: &Path, args: &[&str]) -> String {
+    let out = Git::default()
+        .cmd()
+        .arg("-C")
+        .arg(dir)
+        .args([
+            "-c",
+            "user.name=fixture",
+            "-c",
+            "user.email=fixture@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+        ])
+        .args(args)
+        .output()
+        .expect("git");
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).trim().to_owned()
+}
+
+const ORIGIN_A: &str = "//! fs-a: a fixture origin file.\npub fn answer() -> u32 {\n    42\n}\n// excluded: the lift drops this line\npub fn double(x: u32) -> u32 {\n    2 * x\n}\n";
+const LICENSE: &str = "MIT License (fixture)\n";
+const PATH_A: &str = "crates/fs-a/src/lib.rs";
+const TARGET: &str = "fixture-lift/src/lifted.rs";
+
+/// An origin repository (work tree and bare remote with `main`) holding `crates/fs-a/src/lib.rs` and a LICENSE.
+struct Origin {
+    work: PathBuf,
+    bare: PathBuf,
+    commit: String,
+    tree: String,
+}
+
+impl Origin {
+    fn new() -> Origin {
+        let (work, bare) = (tmp("origin"), tmp("bare"));
+        git(
+            &work,
+            &["init", "--quiet", "--object-format=sha1", "-b", "main"],
+        );
+        git(
+            &bare,
+            &["init", "--quiet", "--bare", "--object-format=sha1"],
+        );
+        write(&work.join(PATH_A), ORIGIN_A);
+        write(&work.join("LICENSE"), LICENSE);
+        let mut o = Origin {
+            work,
+            bare,
+            commit: String::new(),
+            tree: String::new(),
+        };
+        o.commit("first");
+        o
+    }
+
+    fn commit(&mut self, msg: &str) {
+        git(&self.work, &["add", "-A"]);
+        git(
+            &self.work,
+            &["commit", "--quiet", "--allow-empty", "-m", msg],
+        );
+        git(
+            &self.work,
+            &[
+                "push",
+                "--quiet",
+                self.bare.to_str().expect("utf-8"),
+                "main",
+            ],
+        );
+        self.commit = git(&self.work, &["rev-parse", "HEAD"]);
+        self.tree = git(&self.work, &["rev-parse", "HEAD^{tree}"]);
+    }
+
+    fn blob(&self, path: &str) -> String {
+        git(&self.work, &["rev-parse", &format!("HEAD:{path}")])
+    }
+}
+
+/// The header patch for fs-a: the four header lines, and origin line 5 removed.
+fn patch1(commit: &str, id: &str) -> String {
+    let h = header(
+        "frankensim",
+        PATH_A,
+        commit,
+        &sha256::hex(LICENSE.as_bytes()),
+        id,
+        &[(5, 5)],
+    );
+    format!(
+        "--- a/{PATH_A}\n+++ b/{TARGET}\n@@ -1,6 +1,9 @@\n+{}\n+{}\n+{}\n+{}\n //! fs-a: a fixture origin file.\n pub fn answer() -> u32 {{\n     42\n }}\n-// excluded: the lift drops this line\n pub fn double(x: u32) -> u32 {{\n",
+        h[0], h[1], h[2], h[3]
+    )
+}
+
+/// A second patch on patch 1's output: `2 * x` (line 10 there) becomes `x + x`.
+const PATCH2: &str = "--- a/fixture-lift/src/lifted.rs\n+++ b/fixture-lift/src/lifted.rs\n@@ -10,1 +10,1 @@\n-    2 * x\n+    x + x\n";
+
+fn place_patch(root: &Path, text: &str) -> String {
+    let hex = sha256::hex(text.as_bytes());
+    write(&root.join(PATCHES).join(format!("{hex}.patch")), text);
+    hex
+}
+
+fn fsim_row(pin: Pin) -> FoundationRow {
+    FoundationRow {
+        id: "FF-SIM-00".into(),
+        repo: "frankensim".into(),
+        posture: Posture::Lift,
+        closure: Some(StackClosure::Main),
+        pin,
+        crates: vec![],
+        features: vec![],
+        confined_to: vec![],
+        licence_text_header: "MIT License".into(),
+        licence_ruling: None,
+        admitted: None,
+        exit_condition: "permanent".into(),
+    }
+}
+
+fn git_pin(commit: &str, tree: &str, retrieval: Retrieval) -> Pin {
+    Pin::GitRev {
+        pin: GitPin {
+            commit: full_id(commit).expect("commit"),
+            tree: full_id(tree).expect("tree"),
+            tag: Some("untagged".into()),
+            retrieval,
+        },
+        fallback: "analogue with its own known answers".into(),
+    }
+}
+
+fn lock(rows: &[FoundationRow]) -> Vec<u8> {
+    toml::to_canonical(&stack::encode(&StackLock {
+        foundations: rows.to_vec(),
+        archive_licences: vec![],
+    }))
+}
+
+fn lift_row(o: &Origin, blob: &str, edits: Vec<String>) -> LiftRow {
+    LiftRow {
+        id: "L-01".into(),
+        origin: "frankensim".into(),
+        rev: full_id(&o.commit).expect("rev"),
+        target: "fixture-lift::lifted".into(),
+        golden: "tests::golden".into(),
+        unlock: Milestone::M0,
+        files: vec![LiftFile {
+            path: PATH_A.into(),
+            blob: full_id(blob).expect("blob"),
+            edits,
+            excluded_ranges: vec![(5, 5)],
+        }],
+    }
+}
+
+fn registry_bytes(reg: &LiftRegistry) -> Vec<u8> {
+    toml::to_canonical(&encode(reg))
+}
+
+/// A tree with the fixture crate, its contract citing L-01, the replayed target, and the header patch placed.
+struct Tree {
+    root: PathBuf,
+    origin: Origin,
+    reg: LiftRegistry,
+    stack: Vec<u8>,
+}
+
+fn replayed(patches: &[String]) -> Vec<u8> {
+    let p: Vec<Vec<u8>> = patches.iter().map(|t| t.clone().into_bytes()).collect();
+    replay(ORIGIN_A.as_bytes(), &p, &[(5, 5)])
+        .expect("replay")
+        .1
+}
+
+fn tree(retrieval: impl FnOnce(&Origin) -> Retrieval) -> Tree {
+    let origin = Origin::new();
+    let root = tmp("tree");
+    let p1 = patch1(&origin.commit, "L-01");
+    let hex = place_patch(&root, &p1);
+    write(&root.join(TARGET), replayed(&[p1]));
+    write(
+        &root.join("fixture-lift/Cargo.toml"),
+        "[package]\nname = \"fixture-lift\"\n",
+    );
+    write(
+        &root.join("fixture-lift/CONTRACT.md"),
+        "## Stack, lifts and analogues\n\nLift L-01.\n",
+    );
+    let r = retrieval(&origin);
+    let stack = lock(&[fsim_row(git_pin(&origin.commit, &origin.tree, r))]);
+    let reg = LiftRegistry {
+        lifts: vec![lift_row(&origin, &origin.blob(PATH_A), vec![hex])],
+        analogues: vec![],
+    };
+    Tree {
+        root,
+        origin,
+        reg,
+        stack,
+    }
+}
+
+fn remote(o: &Origin) -> Retrieval {
+    Retrieval::RemoteRef {
+        remote: format!("file://{}", o.bare.display()),
+        refname: "refs/heads/main".into(),
+    }
+}
+
+fn ok_golden(_: &Path, _: &str, _: &str) -> Result<(), Check> {
+    Ok(())
+}
+
+fn opts<'a>(golden: GoldenFn<'a>, origin: Option<PathBuf>) -> Options<'a> {
+    Options {
+        git: Git {
+            allow_protocol: Some("file".into()),
+            ..Git::default()
+        },
+        origin,
+        golden,
+    }
+}
+
+fn run(t: &Tree, golden: GoldenFn) -> Outcome {
+    evaluate(
+        &t.root,
+        &registry_bytes(&t.reg),
+        &t.stack,
+        Milestone::M0,
+        &opts(golden, None),
+    )
+}
+
+fn has(o: &Outcome, code: u16, needle: &str) {
+    assert!(
+        o.findings
+            .iter()
+            .any(|f| f.code == code && f.to_string().contains(needle)),
+        "expected {code} containing `{needle}`: {:#?}",
+        o.findings
+    );
+}
+
+// ------------------------------------------------------------------------------------------------ format
+
+#[test]
+fn lifts_toml_round_trips() {
+    let bytes = fs::read(repo().join(REGISTRY)).expect("registry");
+    let reg = parse(&bytes).expect("the real registry decodes");
+    let again = parse(&toml::to_canonical(&encode(&reg))).expect("canonical decodes");
+    assert_eq!(again, reg);
+}
+
+fn one_lift() -> String {
+    String::from_utf8(registry_bytes(&LiftRegistry {
+        lifts: vec![LiftRow {
+            id: "L-01".into(),
+            origin: "frankensim".into(),
+            rev: full_id("f2cc89fb856c8a187c5ff93f786ab399ffb9fa87").expect("rev"),
+            target: "fforest-core::lift::hash".into(),
+            golden: "lift::hash::tests::golden_l01".into(),
+            unlock: Milestone::M0,
+            files: vec![LiftFile {
+                path: "crates/fs-blake3/src/lib.rs".into(),
+                blob: full_id("5cf0614a86d6ec7cf17a43b0e345ef74a6575a50").expect("blob"),
+                edits: vec!["ab".repeat(32)],
+                excluded_ranges: vec![(29, 29)],
+            }],
+        }],
+        analogues: vec![],
+    }))
+    .expect("utf-8")
+}
+
+fn refused(text: &str) -> Vec<Finding> {
+    parse(text.as_bytes()).expect_err("refused")
+}
+
+#[test]
+fn duplicate_lift_id_refused() {
+    let one = one_lift();
+    let two = format!(
+        "{one}{}",
+        one.replace("crates/fs-blake3", "crates/fs-other")
+    );
+    assert!(
+        refused(&two)
+            .iter()
+            .any(|f| f.code == 519 && f.message == "duplicate id `L-01`"),
+        "{:?}",
+        refused(&two)
+    );
+}
+
+#[test]
+fn abbreviated_rev_and_blob_refused_529() {
+    let one = one_lift();
+    let r = refused(&one.replace("f2cc89fb856c8a187c5ff93f786ab399ffb9fa87", "f2cc89fb85"));
+    assert!(
+        r.iter()
+            .any(|f| f.code == 529 && f.message.contains("`rev` \"f2cc89fb85\" is abbreviated")),
+        "abbreviated_rev_refused: {r:?}"
+    );
+    let r = refused(&one.replace("5cf0614a86d6ec7cf17a43b0e345ef74a6575a50", "5cf0614a"));
+    assert!(
+        r.iter()
+            .any(|f| f.code == 529 && f.message.contains("`blob` \"5cf0614a\" is abbreviated")),
+        "abbreviated_blob_refused: {r:?}"
+    );
+    let r = refused(&one.replace("f2cc89fb856c8a187c5ff93f786ab399ffb9fa87", "v1.2.0"));
+    assert!(
+        r.iter()
+            .any(|f| f.code == 529 && f.message.contains("a tag or branch name is not a pin")),
+        "{r:?}"
+    );
+}
+
+#[test]
+fn bad_unlock_and_origin_refused() {
+    let one = one_lift();
+    assert!(
+        refused(&one.replace("unlock = \"M0\"", "unlock = \"M5\""))
+            .iter()
+            .any(|f| f.message.contains("is not M0…M4"))
+    );
+    assert!(
+        refused(&one.replace("unlock = \"M0\"", "unlock = \"none\""))
+            .iter()
+            .any(|f| f.message.contains("is not M0…M4"))
+    );
+    let r = refused(&one.replace("origin = \"frankensim\"", "origin = \"mining\""));
+    assert!(
+        r.iter().any(|f| f
+            .message
+            .contains("lifts come from `frankensim` only (ADR-LIFT-01)")),
+        "{r:?}"
+    );
+    let r = refused(&one.replace("id = \"L-01\"", "id = \"L-1\""));
+    assert!(
+        r.iter().any(|f| f.message.contains("`id` must be `L-nn`")),
+        "{r:?}"
+    );
+    let r = refused(&one.replace("golden = ", "colour = \"x\"\ngolden = "));
+    assert!(
+        r.iter()
+            .any(|f| f.message.contains("unknown field `colour`")),
+        "{r:?}"
+    );
+}
+
+#[test]
+fn analogue_unlock_none_accepted() {
+    let row = |target: &str, unlock: &str| {
+        format!(
+            "[[analogue]]\nid = \"A-05\"\norigin = \"frankensim\"\npattern = \"fs-assimilate EnSRF\"\ntarget = \"{target}\"\nreason = \"r\"\nunlock = \"{unlock}\"\n"
+        )
+    };
+    let reg = parse(row("none", "none").as_bytes()).expect("none/none");
+    assert_eq!(reg.analogues[0].unlock, None);
+    assert!(
+        parse(row("fforest-hazard", "M2").as_bytes()).is_ok(),
+        "a bare crate target"
+    );
+    assert!(
+        refused(&row("fforest-x::y", "none"))
+            .iter()
+            .any(|f| f.message.contains("an unbuilt target is \"none\""))
+    );
+    assert!(refused(&row("none", "M0")).iter().any(|f| {
+        f.message
+            .contains("`target` is \"none\" but `unlock` names a milestone")
+    }));
+}
+
+#[test]
+fn excluded_range_overlap_refused() {
+    let one = one_lift();
+    let r = refused(&one.replace("[\"29–29\"]", "[\"10–20\", \"20–30\"]"));
+    assert!(
+        r.iter().any(|f| f
+            .message
+            .contains("excluded ranges 10–20 and 20–30 overlap")),
+        "{r:?}"
+    );
+    let r = refused(&one.replace("[\"29–29\"]", "[\"30–29\"]"));
+    assert!(
+        r.iter()
+            .any(|f| f.message.contains("is not \"a–b\" with 1 ≤ a ≤ b")),
+        "{r:?}"
+    );
+    let r = refused(&one.replace("[\"29–29\"]", "[\"29-29\"]"));
+    assert!(
+        r.iter().any(|f| f.message.contains("is not \"a–b\"")),
+        "a hyphen is not the en dash: {r:?}"
+    );
+}
+
+#[test]
+fn multi_file_lift_one_file_row_each() {
+    let one = one_lift();
+    let file = "[[lift.file]]\npath = \"crates/fs-math/src/dd.rs\"\nblob = \"1111111111111111111111111111111111111111\"\nedits = [\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\"]\nexcluded_ranges = []\n";
+    let reg = parse(format!("{one}{file}").as_bytes()).expect("two files");
+    assert_eq!(
+        reg.lifts[0]
+            .files
+            .iter()
+            .map(|f| f.path.as_str())
+            .collect::<Vec<_>>(),
+        ["crates/fs-blake3/src/lib.rs", "crates/fs-math/src/dd.rs"]
+    );
+    let dup = file.replace("crates/fs-math/src/dd.rs", "crates/fs-blake3/src/lib.rs");
+    assert!(
+        refused(&format!("{one}{dup}"))
+            .iter()
+            .any(|f| f.message.contains("has two `[[lift.file]]` rows"))
+    );
+}
+
+#[test]
+fn example_golden_uses_crates_paths() {
+    let reg = parse(EXAMPLE.as_bytes()).expect("the FMT-LIFT-1 example decodes");
+    assert_eq!(reg.lifts[0].files[0].path, "crates/fs-eproc/src/lib.rs");
+    assert_eq!(reg.lifts[0].files[0].excluded_ranges, [(506, 842)]);
+}
+
+// ------------------------------------------------------------------------------------------------ replay
+
+#[test]
+fn clean_replay_passes() {
+    let t = tree(remote);
+    let o = run(&t, &ok_golden);
+    assert!(o.findings.is_empty(), "{:#?}", o.findings);
+    assert_eq!(o.lifts[0].status, "verified", "{:?}", o.lifts[0]);
+    assert!(
+        t.root.join(ORIGINS).join("frankensim.git/HEAD").is_file(),
+        "origin_read_from_bare_mirror"
+    );
+    assert_eq!(o.exit(), 0);
+}
+
+#[test]
+fn changed_origin_byte_refuses_519() {
+    let mut t = tree(remote);
+    let old_blob = t.origin.blob(PATH_A);
+    write(&t.origin.work.join(PATH_A), ORIGIN_A.replace("42", "43"));
+    t.origin.commit("one byte");
+    t.stack = lock(&[fsim_row(git_pin(
+        &t.origin.commit,
+        &t.origin.tree,
+        remote(&t.origin),
+    ))]);
+    t.reg.lifts[0].rev = full_id(&t.origin.commit).expect("rev");
+    assert_eq!(pins::hex_id(&t.reg.lifts[0].files[0].blob), old_blob);
+    let o = run(&t, &ok_golden);
+    has(
+        &o,
+        519,
+        &format!("the row says {old_blob}: an origin byte changed"),
+    );
+    assert_eq!(o.exit(), 8);
+}
+
+#[test]
+fn changed_target_byte_refuses_519() {
+    let t = tree(remote);
+    let mut bytes = fs::read(t.root.join(TARGET)).expect("target");
+    let at = bytes.len() - 3;
+    bytes[at] ^= 1;
+    write(&t.root.join(TARGET), &bytes);
+    let o = run(&t, &ok_golden);
+    has(
+        &o,
+        519,
+        &format!("`{TARGET}` differs from the replayed origin at byte {at}"),
+    );
+    assert_eq!(o.lifts[0].status, "refused");
+}
+
+#[test]
+fn excluded_range_applied() {
+    let (path, bytes) = replay(
+        ORIGIN_A.as_bytes(),
+        &[patch1(&"0".repeat(40), "L-01").into_bytes()],
+        &[(5, 5)],
+    )
+    .expect("replay");
+    assert_eq!(path, TARGET);
+    let text = String::from_utf8(bytes).expect("utf-8");
+    assert!(!text.contains("excluded: the lift drops this line"));
+    assert_eq!(text.lines().count(), 8 - 1 + 4);
+}
+
+#[test]
+fn excluded_line_survives_refuses_519() {
+    let e = replay(
+        ORIGIN_A.as_bytes(),
+        &[patch1(&"0".repeat(40), "L-01").into_bytes()],
+        &[(5, 6)],
+    )
+    .expect_err("line 6 survives");
+    assert_eq!(
+        e,
+        "origin line 6 lies in an excluded range but survives the patches"
+    );
+}
+
+#[test]
+fn edits_applied_in_order() {
+    let p1 = patch1(&"0".repeat(40), "L-01");
+    let (_, bytes) = replay(
+        ORIGIN_A.as_bytes(),
+        &[p1.clone().into_bytes(), PATCH2.as_bytes().to_vec()],
+        &[(5, 5)],
+    )
+    .expect("in order");
+    assert!(
+        String::from_utf8(bytes)
+            .expect("utf-8")
+            .contains("    x + x\n")
+    );
+    let e = replay(
+        ORIGIN_A.as_bytes(),
+        &[PATCH2.as_bytes().to_vec(), p1.into_bytes()],
+        &[(5, 5)],
+    )
+    .expect_err("reversed");
+    assert!(e.starts_with("patch 1: hunk @@ -10,1 +10,1 @@"), "{e}");
+}
+
+#[test]
+fn patch_name_hash_mismatch_refuses_519() {
+    let mut t = tree(remote);
+    let p1 = fs::read(
+        t.root
+            .join(PATCHES)
+            .join(format!("{}.patch", t.reg.lifts[0].files[0].edits[0])),
+    )
+    .expect("patch");
+    let renamed = "cd".repeat(32);
+    write(&t.root.join(PATCHES).join(format!("{renamed}.patch")), p1);
+    t.reg.lifts[0].files[0].edits = vec![renamed.clone()];
+    let o = run(&t, &ok_golden);
+    has(
+        &o,
+        519,
+        &format!("patch `{PATCHES}/{renamed}.patch` has SHA-256"),
+    );
+}
+
+#[test]
+fn hunk_context_differs_refuses_519() {
+    let p = patch1(&"0".repeat(40), "L-01")
+        .replace(" pub fn answer() -> u32 {", " pub fn answer() -> u64 {");
+    let e = replay(ORIGIN_A.as_bytes(), &[p.into_bytes()], &[(5, 5)]).expect_err("context");
+    assert_eq!(
+        e,
+        "patch 1: hunk @@ -1,6 +1,9 @@: line 2 differs from the hunk's context (zero fuzz)"
+    );
+    // Zero offset: the same hunk stated one line late does not slide into place.
+    let shifted = PATCH2.replace("@@ -10,1 +10,1 @@", "@@ -11,1 +11,1 @@");
+    let p1 = patch1(&"0".repeat(40), "L-01");
+    let e = replay(
+        ORIGIN_A.as_bytes(),
+        &[p1.into_bytes(), shifted.into_bytes()],
+        &[(5, 5)],
+    )
+    .expect_err("offset");
+    assert!(e.contains("differs from the hunk's context"), "{e}");
+}
+
+#[test]
+fn patches_name_different_targets_refused_519() {
+    let p2 = PATCH2.replace(
+        "+++ b/fixture-lift/src/lifted.rs",
+        "+++ b/elsewhere/src/lifted.rs",
+    );
+    let e = replay(
+        ORIGIN_A.as_bytes(),
+        &[
+            patch1(&"0".repeat(40), "L-01").into_bytes(),
+            p2.into_bytes(),
+        ],
+        &[(5, 5)],
+    )
+    .expect_err("targets");
+    assert!(e.contains("one file's patches name one target"), "{e}");
+}
+
+#[test]
+fn header_mismatch_refuses_519_on_each_line() {
+    for (k, from, to) in [
+        (1, "//! Provenance: frankensim", "//! Provenance: mining"),
+        (
+            2,
+            "//! Licence: LICENSE sha256 ",
+            "//! Licence: LICENSE sha256 0",
+        ),
+        (
+            3,
+            "//! Changes: registries/lifts.toml L-01",
+            "//! Changes: registries/lifts.toml L-02",
+        ),
+        (4, "//! Excluded: 5–5", "//! Excluded: none"),
+    ] {
+        let t = tree(remote);
+        let text = fs::read_to_string(t.root.join(TARGET)).expect("target");
+        write(&t.root.join(TARGET), text.replacen(from, to, 1));
+        let o = run(&t, &ok_golden);
+        has(&o, 519, &format!("header line {k} is"));
+    }
+}
+
+#[test]
+fn header_rebuilt_from_row() {
+    let h = header(
+        "frankensim",
+        "crates/fs-eproc/src/lib.rs",
+        "ab",
+        "cd",
+        "L-04",
+        &[(506, 842), (900, 901)],
+    );
+    assert_eq!(
+        h,
+        [
+            "//! Provenance: frankensim crates/fs-eproc/src/lib.rs @ ab",
+            "//! Licence: LICENSE sha256 cd",
+            "//! Changes: registries/lifts.toml L-04",
+            "//! Excluded: 506–842, 900–901",
+        ]
+    );
+    assert_eq!(
+        header("frankensim", "p", "r", "l", "L-03", &[])[3],
+        "//! Excluded: none"
+    );
+}
+
+// ------------------------------------------------------------------------------------------------ goldens
+
+const ONE_OK: &str = "     Running unittests src/lib.rs\n\nrunning 1 test\ntest tests::golden ... ok\n\ntest result: ok. 1 passed; 0 failed\n\nrunning 0 tests\n";
+
+#[test]
+fn golden_pass_reported() {
+    assert_eq!(golden_verdict(true, ONE_OK, "tests::golden"), Ok(()));
+    let t = tree(remote);
+    let seen = std::cell::RefCell::new(Vec::new());
+    let g = |m: &Path, k: &str, n: &str| {
+        seen.borrow_mut()
+            .push((m.to_path_buf(), k.to_owned(), n.to_owned()));
+        Ok(())
+    };
+    let o = run(&t, &g);
+    assert_eq!(
+        seen.into_inner(),
+        [(
+            t.root.join("Cargo.toml"),
+            "fixture-lift".to_owned(),
+            "tests::golden".to_owned()
+        )]
+    );
+    assert!(
+        o.lifts[0].note.contains("golden `tests::golden` agree"),
+        "{:?}",
+        o.lifts[0]
+    );
+}
+
+#[test]
+fn golden_failure_refuses_519() {
+    let out = "running 1 test\ntest tests::golden ... FAILED\n\ntest result: FAILED. 0 passed; 1 failed\n";
+    assert_eq!(
+        golden_verdict(false, out, "tests::golden"),
+        Err("the golden failed: test tests::golden ... FAILED".into())
+    );
+    let t = tree(remote);
+    let g = |_: &Path, _: &str, _: &str| Err(Check::Refused("the golden failed".into()));
+    let o = run(&t, &g);
+    has(&o, 519, "L-01 golden `tests::golden`: the golden failed");
+}
+
+#[test]
+fn golden_zero_tests_ran_refuses_519() {
+    let out = "running 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out\n";
+    assert_eq!(
+        golden_verdict(true, out, "tests::gone"),
+        Err("no test ran: `--exact tests::gone` names no test of the crate".into())
+    );
+    let build = "error[E0425]: cannot find value `x`\nerror: could not compile `fixture-lift`\n";
+    assert!(
+        golden_verdict(false, build, "tests::golden")
+            .expect_err("build")
+            .starts_with("cargo test failed before the golden ran")
+    );
+}
+
+#[test]
+fn golden_two_tests_ran_refuses_519() {
+    let out = format!("{ONE_OK}running 1 test\ntest tests::golden ... ok\n");
+    assert_eq!(
+        golden_verdict(true, &out, "tests::golden"),
+        Err("2 tests ran: `--exact tests::golden` must select exactly one".into())
+    );
+}
+
+#[test]
+fn golden_unreachable_is_unchecked_not_pass() {
+    let t = tree(remote);
+    let g = |_: &Path, _: &str, _: &str| {
+        Err(Check::Unchecked(
+            "cargo test for the golden: timed out after 900s".into(),
+        ))
+    };
+    let o = run(&t, &g);
+    assert!(o.findings.is_empty());
+    assert_eq!((o.lifts[0].status, o.exit()), ("unchecked", 5));
+}
+
+// ------------------------------------------------------------------------------------------------ origins
+
+#[test]
+fn lift_file_path_unresolved_refuses_519() {
+    let mut t = tree(remote);
+    t.reg.lifts[0].files[0].path = "fs-a/src/lib.rs".into();
+    let o = run(&t, &ok_golden);
+    has(&o, 519, "`fs-a/src/lib.rs` does not resolve at");
+}
+
+#[test]
+fn bundle_retrieval_fills_mirror() {
+    let made = std::cell::RefCell::new(Vec::new());
+    let t = tree(|o| {
+        let scratch = tmp("bundle").join("x.bundle");
+        git(
+            &o.work,
+            &["bundle", "create", scratch.to_str().expect("utf-8"), "main"],
+        );
+        let bytes = fs::read(&scratch).expect("bundle");
+        let sha = hex_bytes(&sha256::hex(&bytes))
+            .try_into()
+            .expect("32 bytes");
+        *made.borrow_mut() = bytes;
+        Retrieval::Bundle {
+            sha256: Sha256(sha),
+            cas: Digest32([7; 32]),
+        }
+    });
+    let bytes = made.into_inner();
+    write(
+        &t.root
+            .join(pins::BUNDLES)
+            .join(format!("{}.bundle", sha256::hex(&bytes))),
+        &bytes,
+    );
+    let o = run(&t, &ok_golden);
+    assert!(o.findings.is_empty(), "{:#?}", o.findings);
+    assert_eq!(o.lifts[0].status, "verified");
+    assert!(t.root.join(ORIGINS).join("frankensim.git/HEAD").is_file());
+}
+
+#[test]
+fn unverified_origin_reports_candidate() {
+    let t = tree(|_| Retrieval::Unverified);
+    let o = run(&t, &ok_golden);
+    assert!(o.findings.is_empty(), "{:#?}", o.findings);
+    assert_eq!(o.lifts[0].status, "candidate");
+    assert!(
+        o.lifts[0].note.contains("P-10 Unverified pin")
+            && o.lifts[0].note.contains("origin objects unavailable"),
+        "{:?}",
+        o.lifts[0]
+    );
+    assert!(
+        !t.root.join(ORIGINS).exists(),
+        "an Unverified pin fills no mirror"
+    );
+}
+
+#[test]
+fn unverified_with_origin_flag_is_candidate() {
+    let t = tree(|_| Retrieval::Unverified);
+    let o = evaluate(
+        &t.root,
+        &registry_bytes(&t.reg),
+        &t.stack,
+        Milestone::M0,
+        &opts(&ok_golden, Some(t.origin.work.clone())),
+    );
+    assert!(o.findings.is_empty(), "{:#?}", o.findings);
+    assert_eq!(
+        o.lifts[0].status, "candidate",
+        "replayed from --origin, never a pass"
+    );
+    assert!(
+        o.lifts[0].note.contains("replayed 1 files"),
+        "{:?}",
+        o.lifts[0]
+    );
+    // Drift is still caught at a candidate pin.
+    let mut bytes = fs::read(t.root.join(TARGET)).expect("target");
+    bytes[200] ^= 1;
+    write(&t.root.join(TARGET), &bytes);
+    let o = evaluate(
+        &t.root,
+        &registry_bytes(&t.reg),
+        &t.stack,
+        Milestone::M0,
+        &opts(&ok_golden, Some(t.origin.work.clone())),
+    );
+    has(&o, 519, "at byte 200");
+}
+
+#[test]
+fn rev_off_the_pin_refuses_519_and_no_row_is_candidate() {
+    let mut t = tree(remote);
+    t.reg.lifts[0].rev = full_id(&"1".repeat(40)).expect("rev");
+    let o = run(&t, &ok_golden);
+    has(
+        &o,
+        519,
+        "is not a FMT-STACK-1 pin of `frankensim` (FF-SIM-00 ",
+    );
+    t.stack = lock(&[]);
+    let o = run(&t, &ok_golden);
+    assert!(o.findings.is_empty(), "{:#?}", o.findings);
+    assert_eq!(o.lifts[0].status, "candidate");
+    assert!(
+        o.lifts[0]
+            .note
+            .contains("no FMT-STACK-1 row for repo `frankensim` yet")
+    );
+}
+
+// ------------------------------------------------------------------------------------------------ L-08
+
+fn real_registry() -> LiftRegistry {
+    parse(&fs::read(repo().join(REGISTRY)).expect("registry")).expect("decodes")
+}
+
+#[test]
+fn l08_row_registered() {
+    let reg = real_registry();
+    let l08 = reg.lifts.iter().find(|l| l.id == "L-08").expect("L-08");
+    assert_eq!(
+        (l08.target.as_str(), l08.golden.as_str(), l08.unlock),
+        ("xtask::blake3", "blake3_b3sum::golden_l08", Milestone::M0)
+    );
+    assert_eq!(
+        pins::hex_id(&l08.rev),
+        "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+    );
+    assert_eq!(l08.files.len(), 1);
+    assert_eq!(l08.files[0].path, "crates/fs-blake3/src/lib.rs");
+    assert_eq!(
+        l08.files[0].excluded_ranges,
+        [(29, 29)],
+        "`pub mod identity` at lib.rs:29"
+    );
+}
+
+/// The origin rebuilt from the target by undoing L-08's recorded transform.
+fn l08_origin() -> Vec<u8> {
+    let text = fs::read_to_string(repo().join("xtask/src/blake3.rs")).expect("target");
+    let mut lines: Vec<&str> = text.split_inclusive('\n').skip(4).collect();
+    lines.insert(28, "pub mod identity;\n");
+    lines.concat().into_bytes()
+}
+
+#[test]
+fn l08_replays_to_the_real_target() {
+    let reg = real_registry();
+    let f = &reg
+        .lifts
+        .iter()
+        .find(|l| l.id == "L-08")
+        .expect("L-08")
+        .files[0];
+    // A git blob id is the SHA-1 of the bytes: this rebuilt origin IS FrankenSim's blob at the pin.
+    let origin = l08_origin();
+    let mut object = format!("blob {}\0", origin.len()).into_bytes();
+    object.extend_from_slice(&origin);
+    assert_eq!(crate::sha1::hex(&object), pins::hex_id(&f.blob));
+    let patches: Vec<Vec<u8>> = f
+        .edits
+        .iter()
+        .map(|e| {
+            let b = fs::read(repo().join(PATCHES).join(format!("{e}.patch"))).expect("patch");
+            assert_eq!(&sha256::hex(&b), e, "the patch hashes to its name");
+            b
+        })
+        .collect();
+    let (path, bytes) = replay(&origin, &patches, &f.excluded_ranges).expect("replay");
+    let target = fs::read(repo().join("xtask/src/blake3.rs")).expect("target");
+    assert_eq!(path, "xtask/src/blake3.rs");
+    assert_eq!(first_difference(&bytes, &target), None);
+    // LICENSE sha256 read from the FrankenSim clone at f2cc89fb (`git show <rev>:LICENSE | shasum -a 256`).
+    let licence = "32a82e0a5754e72e51fae44b65a936c831c07376f21c90f5fb9e76897fcc3509";
+    let h = header(
+        "frankensim",
+        &f.path,
+        "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87",
+        licence,
+        "L-08",
+        &f.excluded_ranges,
+    );
+    let text = String::from_utf8(target).expect("utf-8");
+    assert_eq!(
+        text.lines().take(4).collect::<Vec<_>>(),
+        h.iter().map(String::as_str).collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn planted_xtask_blake3_byte_change_refuses_519() {
+    // The e2e plants the byte in a copy and runs the real check; here the replay itself pins the offset.
+    let reg = real_registry();
+    let f = &reg
+        .lifts
+        .iter()
+        .find(|l| l.id == "L-08")
+        .expect("L-08")
+        .files[0];
+    let patches: Vec<Vec<u8>> = f
+        .edits
+        .iter()
+        .map(|e| fs::read(repo().join(PATCHES).join(format!("{e}.patch"))).expect("patch"))
+        .collect();
+    let (_, bytes) = replay(&l08_origin(), &patches, &f.excluded_ranges).expect("replay");
+    let mut planted = fs::read(repo().join("xtask/src/blake3.rs")).expect("target");
+    planted[5000] ^= 0x20;
+    assert_eq!(first_difference(&bytes, &planted), Some(5000));
+}
+
+#[test]
+fn real_tree_passes_with_l08_candidate() {
+    let root = repo();
+    let read = |rel: &str| fs::read(root.join(rel)).expect(rel);
+    let active =
+        allowlist::parse_allowlist(allowlist::ALLOWLIST_TOML, &read(allowlist::ALLOWLIST_TOML))
+            .expect("allowlist")
+            .active;
+    let golden = |_: &Path, _: &str, _: &str| -> Result<(), Check> {
+        Err(Check::Refused(
+            "no golden runs without origin objects".into(),
+        ))
+    };
+    let o = evaluate(
+        &root,
+        &read(REGISTRY),
+        &read(stack::LOCK),
+        active,
+        &opts(&golden, None),
+    );
+    assert!(o.findings.is_empty(), "{:#?}", o.findings);
+    assert_eq!(
+        o.lifts
+            .iter()
+            .map(|l| (l.id.as_str(), l.status))
+            .collect::<Vec<_>>(),
+        [("L-08", "candidate")]
+    );
+    assert_eq!(o.exit(), 0);
+    assert!(report(&o).contains(
+        "check-lifts: ok: 1 lifts (0 verified, 1 candidate, 0 unchecked), 5 analogues, 1 patches"
+    ));
+}
+
+// ------------------------------------------------------------------------------------------------ analogues
+
+#[test]
+fn five_analogue_rows_seeded() {
+    let reg = real_registry();
+    let got: Vec<(&str, &str, Option<Milestone>)> = reg
+        .analogues
+        .iter()
+        .map(|a| (a.id.as_str(), a.target.as_str(), a.unlock))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("A-01", "fforest-claim::claim", Some(Milestone::M0)),
+            ("A-02", "fforest-hazard::contrast", Some(Milestone::M2)),
+            ("A-03", "fforest-growth::inventory", Some(Milestone::M0)),
+            ("A-04", "fforest-market::value", Some(Milestone::M0)),
+            ("A-05", "none", None),
+        ]
+    );
+}
+
+#[test]
+fn m0_analogue_citations_written() {
+    for (id, target, contract) in [
+        ("A-01", "fforest-claim::claim", "fforest-claim/CONTRACT.md"),
+        (
+            "A-03",
+            "fforest-growth::inventory",
+            "fforest-growth/src/inventory/CONTRACT.md",
+        ),
+        (
+            "A-04",
+            "fforest-market::value",
+            "fforest-market/src/value/CONTRACT.md",
+        ),
+        ("L-08", "xtask::blake3", "xtask/CONTRACT.md"),
+    ] {
+        assert_eq!(
+            target_contract(&repo(), target).as_deref(),
+            Some(contract),
+            "{id}"
+        );
+        let text = fs::read_to_string(repo().join(contract)).expect("contract");
+        assert!(
+            tokens(&text).iter().any(|(_, t)| t == id),
+            "{contract} cites {id}"
+        );
+    }
+}
+
+/// A tree with the real registry, the M0 contracts of the analogue targets, and their crate manifests.
+fn analogue_tree() -> PathBuf {
+    let root = tmp("analogues");
+    for rel in [
+        "fforest-claim/CONTRACT.md",
+        "fforest-claim/Cargo.toml",
+        "fforest-growth/src/inventory/CONTRACT.md",
+        "fforest-growth/Cargo.toml",
+        "fforest-market/src/value/CONTRACT.md",
+        "fforest-market/Cargo.toml",
+        "xtask/CONTRACT.md",
+        "xtask/Cargo.toml",
+    ] {
+        write(&root.join(rel), fs::read(repo().join(rel)).expect(rel));
+    }
+    root
+}
+
+#[test]
+fn analogue_uncited_at_active_unlock_refuses_525() {
+    let root = analogue_tree();
+    let p = root.join("fforest-growth/src/inventory/CONTRACT.md");
+    write(
+        &p,
+        fs::read_to_string(&p)
+            .expect("contract")
+            .replace("A-03", "the EVPI analogue"),
+    );
+    let (f, _) = judge_citations(&root, &real_registry(), Milestone::M0);
+    assert_eq!(f.len(), 1, "{f:#?}");
+    assert_eq!(
+        f[0].to_string(),
+        "FFOREST-REF-525 ContractIncomplete: registries/lifts.toml A-03 (analogue, unlock M0, active M0): \
+         fforest-growth/src/inventory/CONTRACT.md does not cite A-03"
+    );
+}
+
+#[test]
+fn analogue_not_yet_unlocked_needs_no_citation() {
+    let (f, notes) = judge_citations(&analogue_tree(), &real_registry(), Milestone::M0);
+    assert!(
+        f.is_empty(),
+        "A-02 (M2) and A-05 (none) need no citation at M0: {f:#?}"
+    );
+    assert!(
+        notes.contains(
+            &"analogue A-02 fforest-hazard::contrast unlock M2: not yet unlocked (active M0)"
+                .to_owned()
+        )
+    );
+    // At M2 A-02 must be cited, and its crate does not exist yet.
+    let (f, _) = judge_citations(&analogue_tree(), &real_registry(), Milestone::M2);
+    assert!(
+        f.iter()
+            .any(|x| x.message == "target `fforest-hazard::contrast` names no crate in the tree"),
+        "{f:#?}"
+    );
+}
+
+#[test]
+fn citation_tokens_need_word_boundaries() {
+    let t = "L-08, A-01…A-05; GATE-A-01 XL-08 L-080 A-1 (L-02)\nA-04.";
+    let got: Vec<(u32, String)> = tokens(t);
+    assert_eq!(
+        got,
+        [
+            (1, "L-08".into()),
+            (1, "A-01".into()),
+            (1, "A-05".into()),
+            (1, "L-02".into()),
+            (2, "A-04".into())
+        ]
+    );
+}
+
+// ------------------------------------------------------------------------------------------------ property
+
+#[test]
+fn property_replay_is_deterministic_and_every_flip_is_found() {
+    // Seed 0x00FF_0017: random origins of 5..40 lines, one header patch dropping a random excluded line; replay twice
+    // gives identical bytes, and flipping any byte of the target is reported at that offset.
+    let mut state = 0x00FF_0017_u64;
+    for _ in 0..40 {
+        let n = 5 + (splitmix(&mut state) % 36) as usize;
+        let lines: Vec<String> = (0..n)
+            .map(|i| format!("line {i} {:x}\n", splitmix(&mut state) % 1000))
+            .collect();
+        let origin = lines.concat();
+        let x = 1 + (splitmix(&mut state) % n as u64) as usize;
+        let h = header(
+            "frankensim",
+            "crates/p.rs",
+            "r",
+            "l",
+            "L-09",
+            &[(x as u32, x as u32)],
+        );
+        let mut patch = format!(
+            "--- a/crates/p.rs\n+++ b/t/src/p.rs\n@@ -1,{n} +1,{} @@\n",
+            n + 3
+        );
+        for l in &h {
+            patch.push_str(&format!("+{l}\n"));
+        }
+        for (i, l) in lines.iter().enumerate() {
+            patch.push(if i + 1 == x { '-' } else { ' ' });
+            patch.push_str(l);
+        }
+        let once = replay(
+            origin.as_bytes(),
+            &[patch.clone().into_bytes()],
+            &[(x as u32, x as u32)],
+        )
+        .expect("replay");
+        let twice = replay(
+            origin.as_bytes(),
+            &[patch.into_bytes()],
+            &[(x as u32, x as u32)],
+        )
+        .expect("replay");
+        assert_eq!(once, twice);
+        let k = (splitmix(&mut state) % once.1.len() as u64) as usize;
+        let mut flipped = once.1.clone();
+        flipped[k] ^= 1 + (splitmix(&mut state) % 255) as u8;
+        assert_eq!(first_difference(&once.1, &flipped), Some(k));
+    }
+}

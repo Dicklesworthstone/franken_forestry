@@ -28,7 +28,7 @@ Planned: the owner bead fills this section when it builds the code.
 
 ## Stack, lifts and analogues
 
-Planned: the owner bead fills this section when it builds the code.
+Analogue A-01 (registries/lifts.toml): the claim colour algebra copies the pattern of FrankenSim fs-evidence `color`, `claim_class` and `useful_bound` without code, because a lift would couple fs-qty (ADR-LIFT-03). The owner bead fills the rest of this section when it builds the code.
 
 ## Verbs and gates
 

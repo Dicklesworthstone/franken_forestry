@@ -136,6 +136,15 @@ fn blake3_vs_b3sum_10k() {
     );
 }
 
+/// L-08's golden (FMT-LIFT-1, B3D-WP-00-11): the official vectors in hash and derive_key mode and the 10^4 seeded
+/// inputs, each equal to b3sum. `xtask check-lifts` runs it alone with `-- --exact blake3_b3sum::golden_l08`.
+#[test]
+fn golden_l08() {
+    blake3_official_vectors();
+    blake3_derive_key_vectors();
+    blake3_vs_b3sum_10k();
+}
+
 #[test]
 fn blake3_provenance_header() {
     let text = include_str!("blake3.rs");

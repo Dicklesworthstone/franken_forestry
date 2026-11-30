@@ -5,8 +5,8 @@
 //! The inventory is the active FMT-ALLOW-1 row (B3D-WP-00-03): one `CONTRACT.md` at each crate root of its `crates`
 //! and one at `<crate>/src/<module>/CONTRACT.md` for each of its `boundaries`; nothing here hard-codes the seven M0
 //! boundaries. Every other `CONTRACT.md` in the tree (and the template) is checked too. Citations resolve through
-//! one [`CitationSource`] per kind (B3D-WP-00-06): BD-003 registers [`RefusalCodes`] only; BD-017 adds lift ids and
-//! BD-018 verb names to [`sources`].
+//! one [`CitationSource`] per kind (B3D-WP-00-06): BD-003 registers [`RefusalCodes`]; BD-017 adds lift and analogue
+//! ids ([`lifts::LiftIds`]); BD-018 adds verb names to [`sources`].
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -14,6 +14,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::allowlist::{self, AllowFile, ClosureId};
+use crate::lifts;
 use crate::refusals;
 use crate::toml;
 
@@ -146,7 +147,20 @@ pub fn sources(root: &Path) -> Result<Vec<Box<dyn CitationSource>>, ContractErro
     let refusal: Box<dyn CitationSource> = Box::new(RefusalCodes {
         codes: reg.refusals.iter().map(|r| r.code).collect(),
     });
-    Ok(vec![refusal])
+    // BD-017: `L-nn` / `A-nn` citations resolve against registries/lifts.toml.
+    let bytes = fs::read(root.join(lifts::REGISTRY))
+        .map_err(|e| io_error(format!("`{}`: {e}", lifts::REGISTRY)))?;
+    let lift_reg = lifts::parse(&bytes).map_err(|findings| {
+        io_error(format!(
+            "`{}` does not decode ({} findings; run xtask check-lifts)",
+            lifts::REGISTRY,
+            findings.len()
+        ))
+    })?;
+    let lift: Box<dyn CitationSource> = Box::new(lifts::LiftIds {
+        ids: lifts::ids(&lift_reg),
+    });
+    Ok(vec![refusal, lift])
 }
 
 /// A parsed contract: its level-two sections (heading and body) and the citations every source found.

@@ -44,9 +44,14 @@ fn tree(tag: &str, except: &[&str]) -> PathBuf {
         "ffcontract-{tag}-{}-{nanos}-{n}",
         std::process::id()
     ));
-    let files = [allowlist::ALLOWLIST_TOML, refusals::REGISTRY, TEMPLATE]
-        .into_iter()
-        .chain(M0_PATHS);
+    let files = [
+        allowlist::ALLOWLIST_TOML,
+        refusals::REGISTRY,
+        crate::lifts::REGISTRY,
+        TEMPLATE,
+    ]
+    .into_iter()
+    .chain(M0_PATHS);
     for rel in files.filter(|f| !except.contains(f)) {
         let to = root.join(rel);
         fs::create_dir_all(to.parent().unwrap()).unwrap();
@@ -295,19 +300,43 @@ fn boundary_from_row_missing_refuses_525() {
 }
 
 #[test]
-fn only_refusal_source_registered() {
+fn refusal_and_lift_sources_registered() {
     let s = refusal_sources();
-    assert_eq!(s.len(), 1);
-    assert_eq!(s[0].kind(), "refusal");
+    let kinds: Vec<&str> = s.iter().map(|x| x.kind()).collect();
+    assert_eq!(
+        kinds,
+        ["refusal", "lift"],
+        "BD-003 refusal codes, BD-017 lift ids"
+    );
     let root = tree("othersources", &[]);
     edit(&root, "fforest-verify/CONTRACT.md", |t| {
         t + "\nLift L-99 and analogue A-42; verb `fforest no such verb --x`.\n"
     });
+    let n = fs::read_to_string(root.join("fforest-verify/CONTRACT.md"))
+        .unwrap()
+        .lines()
+        .count();
+    // dangling_lift_citation_refuses_525 and dangling_analogue_citation_refuses_525; verb citations are BD-018's.
     assert_eq!(
         lines(&root),
-        Vec::<String>::new(),
-        "lift and verb citations belong to BD-017 and BD-018"
+        [
+            format!(
+                "FFOREST-REF-525 ContractIncomplete: fforest-verify/CONTRACT.md:{n}: dangling lift citation `L-99`"
+            ),
+            format!(
+                "FFOREST-REF-525 ContractIncomplete: fforest-verify/CONTRACT.md:{n}: dangling lift citation `A-42`"
+            ),
+        ]
     );
+}
+
+#[test]
+fn known_lift_and_analogue_citations_pass() {
+    let root = tree("knownlifts", &[]);
+    edit(&root, "fforest-verify/CONTRACT.md", |t| {
+        t + "\nLift L-08; analogues A-01 and A-05 (GATE-A-01 and XL-08 are not citations).\n"
+    });
+    assert_eq!(lines(&root), Vec::<String>::new());
 }
 
 #[test]

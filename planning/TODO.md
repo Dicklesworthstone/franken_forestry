@@ -44,6 +44,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
   repo, tree ids checked against `git rev-parse`, a seeded retrievability property), e2e check_pins 20/20, real tree ok
   (2 workspaces, 0 git pins; 13 forestry packages, 0 gates). stack.rs: a tag-only or missing commit/tree is now 529
   (was a generic decode error). Bead closed (solo re-run, disclosed)
+- [x] BD-017 xtask check-lifts (FMT-LIFT-1 registries/lifts.toml; replay with zero fuzz and zero offset; drift
+  FFOREST-REF-519, an uncited lift or analogue FFOREST-REF-525) + lift/analogue citations in check-contracts: lib 495
+  (+41), e2e check_lifts 12/12 (real nested `cargo test` goldens pass and fail), L-08 (xtask::blake3) seeded with its
+  patch and golden `blake3_b3sum::golden_l08`, A-01..A-05 seeded, M0 citations written. L-08 reports `candidate` on the
+  real tree until FF-SIM-00 has a FMT-STACK-1 row. Bead closed (solo re-run, disclosed)
 - [ ] Owner: FF-SIM-00/FF-FA-00 need real commit+tree ids with a pushed ref or a bundle under docs/delivery/bundles/
   before check-pins can verify them (today they carry no git pin); FF-NIX-00/FF-ED25519-00 rows must exist before any
   nix or ed25519* dependency lands (check-pins refuses one with no row)
@@ -78,6 +83,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [ ] The empty nested repo planning/brenner/.git: removing it needs the user's say-so
 - [ ] BD-115 owner gates (listed in the bead comment) and the terms_sha256 pin rule the bead lacks
 - [ ] FF-SIM-00 / FF-FA-00 tree ids (B3D-WP-00-31(2)): both commits exist in the local clones; the owner supplies them
+  (until then L-08 stays `candidate`: check-lifts can replay it only from a FF-SIM-00 pin or `--origin <clone>`)
 - [ ] FF-NIX-00 / FF-ED25519-00 pins; FF-ORA versions and licence lines (FF-ORA-CURL row withheld until then)
 - [ ] registries/hosts.toml [[host]] rows for each recording machine before the first real `xtask gate record`
 - [ ] BD-004: milestone-close ADRs (approval_path/sha256) for M1-M4 rows; OPEN-SCOPE-1 slot-12 ratification if used;

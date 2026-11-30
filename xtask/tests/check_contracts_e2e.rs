@@ -78,7 +78,7 @@ fn contracts(dir: &Path, rel: &str, out: &mut Vec<String>) {
     }
 }
 
-/// A copy of what the check reads: the allowlist, the refusal registry, the template and every contract.
+/// A copy of what the check reads: the allowlist, the refusal and lift registries, the template and every contract.
 fn clean_copy(tag: &str) -> PathBuf {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -91,6 +91,7 @@ fn clean_copy(tag: &str) -> PathBuf {
     let mut files = vec![
         "registries/allowlist.toml".to_owned(),
         "registries/refusals.toml".to_owned(),
+        "registries/lifts.toml".to_owned(),
         "docs/templates/CONTRACT.md".to_owned(),
     ];
     contracts(&repo(), "", &mut files);

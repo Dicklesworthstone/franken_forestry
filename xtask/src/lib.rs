@@ -44,6 +44,7 @@ pub mod features;
 pub mod gates;
 pub mod inflate;
 pub mod layers;
+pub mod lifts;
 pub mod names;
 pub mod p8;
 pub mod pins;

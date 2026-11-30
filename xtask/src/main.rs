@@ -3,7 +3,7 @@
 
 use std::process::ExitCode;
 use xtask::{
-    allowlist, artifacts, contracts, deny, features, gates, layers, names, pins, refusals,
+    allowlist, artifacts, contracts, deny, features, gates, layers, lifts, names, pins, refusals,
     registries, stack,
 };
 
@@ -23,6 +23,7 @@ commands:
                   [--crate-dir <dir>]...
   check-pins      [--root <dir>] [--offline] [--json]
   check-features  [--root <dir>] [--json]
+  check-lifts     [--root <dir>] [--origin <clone>] [--offline] [--json]
   gate            record | verify | closure | seed | check (see `xtask gate`)
 ";
 
@@ -41,6 +42,7 @@ fn main() -> ExitCode {
         Some("check-deny") => deny::check_command(&args[1..]),
         Some("check-pins") => pins::check_command(&args[1..]),
         Some("check-features") => features::check_command(&args[1..]),
+        Some("check-lifts") => lifts::check_command(&args[1..]),
         Some("gate") => gates::command(&args[1..]),
         Some("help" | "--help" | "-h") => {
             print!("{USAGE}");

@@ -28,7 +28,7 @@ Planned: the owner bead fills this section when it builds the code.
 
 ## Stack, lifts and analogues
 
-Planned: the owner bead fills this section when it builds the code.
+Analogue A-03 (registries/lifts.toml): cruise targeting copies the pattern of FrankenSim fs-voi EVPI and action policies without code, because `lib.rs:449` reaches fs-qty via fs-evidence. BD-780 moves this citation with the module to `fforest-belief` at M2. The owner bead fills the rest of this section when it builds the code.
 
 ## Verbs and gates
 

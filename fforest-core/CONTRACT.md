@@ -28,8 +28,10 @@ validation. Pinned site-zone/TZif interpretation remains pending; instant-to-civ
 Ledger I/O, system clocks, time zones, growth models, runtime admission and financial policy stay outside this crate.
 
 BD-042 adds checked evidence/distribution DTOs, explicit validity domains and immutable
-conversion cards. Evidence-class composition remains in `fforest-claim`; numeric `apply_card`
-(BD-049), claim propagation (BD-050) and admission of empirical card corpora remain separate work.
+conversion cards. BD-035 supplies rule-specific log-scale labels and exact actual/nominal lumber
+quantities. BD-049 now supplies registered numeric point images through `apply_card`.
+Evidence-class composition remains in `fforest-claim`; full claim propagation (BD-050) and
+admission of empirical card corpora remain separate work.
 
 ## Public types and formats
 
@@ -69,6 +71,29 @@ store SI values. ExactQty is a raw decimal wire DTO; UnitRegistry::bind_exact an
 against a caller-provided registry before public arithmetic. ExactValue retains basis tags and the
 unit definition; typed exact quantities retain their admitted definition as well. Reusing an ID with
 a different definition does not make values compatible.
+
+`LogScaleBoardFeet<R>` binds a sealed rule family, edition, merchandising specification and
+admitted registry definitions. Edition/spec conflicts refuse 106; label-only imports remain
+possible, but a missing recovery card or unpinned empirical binding refuses 109. Rule/merch
+registry parsing is strict; production rule tables are not invented. `LumberBoardFeet` distinguishes
+actual physical volume (exactly 144 in³ per BF) from nominal tally with stated thickness, width
+and sale rule. Nominal tally cannot supply physical volume. Exact piece arithmetic retains
+rational results such as 1/144 BF and requires explicit rounding before a repeating decimal
+can become an `ExactQty`. `Known<T>` distinguishes an observed zero or empty collection from
+the four explicit unknown reasons; its canonical codec never substitutes a default observation.
+
+`MeasuredQty` retains its method/bases, admitted unit definition and an exact bounded rational.
+`CardBook` must return the requested key and identical card content. `CardBinding` fixes and
+hashes complete input/output coordinate definitions and any log-rule pins; Curve and Constant
+coordinates cannot be inferred from a card's bare numeric coefficients. `apply_card` checks
+registration, identity and the declared input range, then evaluates constants or exact linear
+segments with no extrapolation. `CardEvaluation` retains the full binding and CardRef. Table
+knots remain exact decimal values; binary64 inputs/curves retain their exact bit values and
+always require a declared, logged rounding policy at decimal export. Work/range exhaustion
+returns typed arithmetic failure without an approximate substitute. Nominal lumber admission
+is refused until a metadata-preserving DimensionBasis bridge exists. Full support/validity
+containment, interval and uncertainty propagation, and claim construction remain separate
+from this numeric point adapter; no empirical forestry coefficients are admitted by these fixtures.
 
 Money exposes FaUnitRef, FaUnitScales, MoneyBasis/MoneyBasisId/MoneyBasisBook, Money, DatedCash,
 RateClaim and the nine RoundingRule variants with explicit Rounding data.
@@ -208,7 +233,7 @@ postable amount. Malformed fraction or discount-record bytes refuse 218.
 BD-042 construction defects use typed `BoxError`, `DistSpecError` or `CardError`; malformed
 persisted representations refuse FFOREST-REF-218 (exit 8). `MeasurandMapping` delegates invalid
 edition changes and duplicate registration to the existing FFOREST-REF-113 boundary. A validity
-check returns the specific missing/outside axis; the later BD-049 consuming guard owns its
+check returns the specific missing/outside axis; the consuming guard owns its
 FFOREST-REF-210 rendering. These DTOs do not independently perform a claim-read guard.
 
 ## No claims

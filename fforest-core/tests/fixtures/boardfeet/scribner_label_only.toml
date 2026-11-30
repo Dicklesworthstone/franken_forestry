@@ -1,0 +1,11 @@
+# Synthetic label-only contract. No publisher table or recovery law is implied.
+[[rule_edition]]
+id = "fixture-scribner-v1"
+family = "scribner-decimal-c"
+source = "fixture:boardfeet-scribner-label"
+
+[[merch_spec]]
+id = "fixture-merch-scribner"
+rule_edition = "fixture-scribner-v1"
+limits = []
+deductions = []

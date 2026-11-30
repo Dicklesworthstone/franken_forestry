@@ -1,0 +1,12 @@
+# Synthetic label-only row for the unpinned-recovery refusal fixture.
+# No forestry rule table, empirical factor or production registry is admitted.
+[[rule_edition]]
+id = "fixture-conversion-doyle"
+family = "doyle"
+source = "urn:fixture:conversion-application:unpublished-rule"
+
+[[merch_spec]]
+id = "fixture-conversion-sawlog"
+rule_edition = "fixture-conversion-doyle"
+limits = []
+deductions = []

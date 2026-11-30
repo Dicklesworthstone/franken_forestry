@@ -1,5 +1,6 @@
 //! FMT-UNITS-1: checked unit declarations and explicit SI boundary conversions.
 use super::*;
+use crate::ids::Sha256;
 use crate::registry::{self as toml, Table, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -17,6 +18,29 @@ pub struct ConstantRow {
     pub to: MeasUnit,
     pub factor: Ratio,
     pub rule_edition: Option<RuleEditionId>,
+}
+/// A publisher's rule label is usable for imports before its table is pinned.
+/// A checksum identifies pinned bytes; it does not certify a renderer or admit
+/// an empirical recovery relationship.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RuleEditionRow {
+    pub id: RuleEditionId,
+    pub family: String,
+    pub source: String,
+    pub sha256: Option<Sha256>,
+}
+impl RuleEditionRow {
+    pub const fn is_pinned(&self) -> bool {
+        self.sha256.is_some()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MerchSpecRow {
+    pub id: MerchSpecId,
+    pub rule_edition: RuleEditionId,
+    pub limits: Vec<String>,
+    pub deductions: Vec<String>,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnitsRegistryError {
@@ -94,6 +118,8 @@ fn keys(t: &Table, row: &str, allowed: &[&str]) -> Result<(), UnitsRegistryError
 pub struct UnitRegistry {
     units: BTreeMap<MeasUnit, UnitRow>,
     constants: BTreeMap<String, ConstantRow>,
+    rule_editions: BTreeMap<RuleEditionId, RuleEditionRow>,
+    merch_specs: BTreeMap<MerchSpecId, MerchSpecRow>,
 }
 impl UnitRegistry {
     /// Compile-time data only; S0 performs no filesystem or environment access.
@@ -107,7 +133,11 @@ impl UnitRegistry {
             reason: e.to_string(),
             code: Some(crate::refusal::RefusalCode(e.code)),
         })?;
-        keys(&doc.root, "root", &["version", "unit", "constant"])?;
+        keys(
+            &doc.root,
+            "root",
+            &["version", "unit", "constant", "rule_edition", "merch_spec"],
+        )?;
         if !matches!(doc.root.get("version"), Some(Value::Int(1))) {
             return Err(error("root", "version", "expected version 1"));
         }
@@ -238,7 +268,100 @@ impl UnitRegistry {
                 return Err(error(&label, "id", "duplicate constant id"));
             }
         }
-        Ok(Self { units, constants })
+        let mut rule_editions = BTreeMap::new();
+        for (index, t) in rows(&doc.root, "rule_edition")?.into_iter().enumerate() {
+            let label = format!("rule_edition[{index}]");
+            keys(t, &label, &["id", "family", "source", "sha256"])?;
+            let key = text(t, &label, "id")?;
+            if !valid_key(key) {
+                return Err(error(&label, "id", "invalid rule edition key"));
+            }
+            let family = text(t, &label, "family")?;
+            if !matches!(
+                family,
+                "doyle" | "scribner-decimal-c" | "international-quarter-inch"
+            ) {
+                return Err(error(&label, "family", "unknown log-rule family"));
+            }
+            let source = text(t, &label, "source")?;
+            if source.is_empty() || source.chars().any(char::is_control) {
+                return Err(error(
+                    &label,
+                    "source",
+                    "expected a nonempty source locator",
+                ));
+            }
+            let sha256 = if t.get("sha256").is_some() {
+                Some(text(t, &label, "sha256")?.parse::<Sha256>().map_err(|_| {
+                    error(
+                        &label,
+                        "sha256",
+                        "expected exactly 64 lowercase hexadecimal digits",
+                    )
+                })?)
+            } else {
+                None
+            };
+            let id = RuleEditionId(key.to_owned());
+            let row = RuleEditionRow {
+                id: id.clone(),
+                family: family.to_owned(),
+                source: source.to_owned(),
+                sha256,
+            };
+            if rule_editions.insert(id, row).is_some() {
+                return Err(error(&label, "id", "duplicate rule edition id"));
+            }
+        }
+        let mut merch_specs = BTreeMap::new();
+        for (index, t) in rows(&doc.root, "merch_spec")?.into_iter().enumerate() {
+            let label = format!("merch_spec[{index}]");
+            keys(t, &label, &["id", "rule_edition", "limits", "deductions"])?;
+            let key = text(t, &label, "id")?;
+            if !valid_key(key) {
+                return Err(error(
+                    &label,
+                    "id",
+                    "invalid merchandising specification key",
+                ));
+            }
+            let rule_edition = RuleEditionId(text(t, &label, "rule_edition")?.to_owned());
+            if !rule_editions.contains_key(&rule_edition) {
+                return Err(error(&label, "rule_edition", "unknown rule edition"));
+            }
+            for field in ["limits", "deductions"] {
+                match t.get(field) {
+                    Some(Value::Array(values)) if values.is_empty() => {}
+                    _ => {
+                        return Err(error(
+                            &label,
+                            field,
+                            "must be an empty array until OPEN-UNIT-1 pins its grammar",
+                        ));
+                    }
+                }
+            }
+            let id = MerchSpecId(key.to_owned());
+            let row = MerchSpecRow {
+                id: id.clone(),
+                rule_edition,
+                limits: Vec::new(),
+                deductions: Vec::new(),
+            };
+            if merch_specs.insert(id, row).is_some() {
+                return Err(error(
+                    &label,
+                    "id",
+                    "duplicate merchandising specification id",
+                ));
+            }
+        }
+        Ok(Self {
+            units,
+            constants,
+            rule_editions,
+            merch_specs,
+        })
     }
     pub fn row(&self, id: MeasUnit) -> Option<&UnitRow> {
         self.units.get(&id)
@@ -251,6 +374,45 @@ impl UnitRegistry {
     }
     pub fn constants(&self) -> impl Iterator<Item = &ConstantRow> {
         self.constants.values()
+    }
+    pub fn rule_edition(&self, id: &RuleEditionId) -> Option<&RuleEditionRow> {
+        self.rule_editions.get(id)
+    }
+    pub fn merch_spec(&self, id: &MerchSpecId) -> Option<&MerchSpecRow> {
+        self.merch_specs.get(id)
+    }
+    pub fn rule_editions(&self) -> impl Iterator<Item = &RuleEditionRow> {
+        self.rule_editions.values()
+    }
+    pub fn merch_specs(&self) -> impl Iterator<Item = &MerchSpecRow> {
+        self.merch_specs.values()
+    }
+    /// Context admission for a labelled log-scale quantity. General raw DTO
+    /// admission does not invent these publisher-owned rule/merch rows.
+    pub fn validate_log_scale_basis(&self, bases: &BasisSet) -> Result<(), UnitsError> {
+        let mut rules = bases.iter().filter_map(|tag| match tag {
+            BasisTag::Rule(id) => Some(id),
+            _ => None,
+        });
+        let rule = rules.next().ok_or(UnitsError::UndeclaredUnitOrBasis)?;
+        let mut specs = bases.iter().filter_map(|tag| match tag {
+            BasisTag::Merch(id) => Some(id),
+            _ => None,
+        });
+        let spec = specs.next().ok_or(UnitsError::UndeclaredUnitOrBasis)?;
+        if rules.next().is_some() || specs.next().is_some() {
+            return Err(UnitsError::LogRuleMix);
+        }
+        if self.rule_edition(rule).is_none() {
+            return Err(UnitsError::UndeclaredUnitOrBasis);
+        }
+        let spec = self
+            .merch_spec(spec)
+            .ok_or(UnitsError::UndeclaredUnitOrBasis)?;
+        if &spec.rule_edition != rule {
+            return Err(UnitsError::LogRuleMix);
+        }
+        Ok(())
     }
     pub fn validate_value(&self, value: &QtyValue) -> Result<(), UnitsError> {
         if !value.v.is_finite() {

@@ -52,7 +52,30 @@ pub trait Repr: sealed::Repr + Copy {
 }
 /// Representations whose numeric value itself is in the dimension's SI unit.
 pub trait SiRepr: Repr<Admission = ()> + sealed::SiRepr {}
-pub trait LogRule: sealed::LogRule {}
+/// Closed log-rule families. A family marker does not select an edition,
+/// admit a merchandising rule, or provide an empirical recovery factor.
+///
+/// ```compile_fail
+/// use fforest_core::units::LogRule;
+/// struct Undeclared;
+/// impl LogRule for Undeclared { const FAMILY: &'static str = "doyle"; }
+/// ```
+pub trait LogRule: sealed::LogRule {
+    const FAMILY: &'static str;
+}
+macro_rules! log_rules {
+    ($($name:ident => $family:literal),+ $(,)?) => {$(
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        pub struct $name;
+        impl sealed::LogRule for $name {}
+        impl LogRule for $name { const FAMILY: &'static str = $family; }
+    )+};
+}
+log_rules! {
+    Doyle => "doyle",
+    ScribnerDecimalC => "scribner-decimal-c",
+    InternationalQuarterInch => "international-quarter-inch",
+}
 macro_rules! dims{
     ($($d:ident),+$(,)?)=>{$(
         #[derive(Debug,Clone,Copy,PartialEq,Eq)] pub struct $d;
@@ -319,6 +342,16 @@ impl QtyValue {
             return Err(UnitsError::NonFinite);
         }
         if self.bases != rhs.bases {
+            let rule_tags = |bases: &BasisSet| {
+                bases
+                    .iter()
+                    .filter(|tag| matches!(tag, BasisTag::Rule(_) | BasisTag::Merch(_)))
+                    .cloned()
+                    .collect::<BasisSet>()
+            };
+            if rule_tags(&self.bases) != rule_tags(&rhs.bases) {
+                return Err(UnitsError::LogRuleMix);
+            }
             return Err(UnitsError::BasisMismatch);
         }
         if self.unit != rhs.unit {

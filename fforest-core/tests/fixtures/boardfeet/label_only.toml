@@ -1,0 +1,11 @@
+# Synthetic parser fixture only. This is not a publisher's pinned log rule.
+[[rule_edition]]
+id = "fixture-doyle-v1"
+family = "doyle"
+source = "fixture:boardfeet-label"
+
+[[merch_spec]]
+id = "fixture-merch-v1"
+rule_edition = "fixture-doyle-v1"
+limits = []
+deductions = []

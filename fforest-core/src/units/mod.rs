@@ -1,13 +1,24 @@
 //! Basis-aware physical quantities and exact arithmetic (BD-032/033).
 //! Typed floating-point values use SI storage. Empirical conversions require
 //! explicit conversion cards; no physical volume is assigned to log scale.
+mod application;
+mod boardfeet;
 mod bound;
 mod cards;
 mod evidence;
 mod exact;
+mod known;
 mod validity;
+pub use application::{
+    CardApplyError, CardBinding, CardBook, CardEvaluation, MeasuredQty, apply_card,
+    check_registered,
+};
+pub use boardfeet::{
+    BoardFeetError, DimensionBasis, LogScaleBoardFeet, LumberBoardFeet, SolidVolume,
+};
 pub use cards::{CardError, CardForm, CardSupport, ConversionCard, MeasurandMapping, ProductClass};
 pub use evidence::{DecayLaw, DistSpec, DistSpecError, EvidenceClass};
+pub use known::{Known, UnknownWhy};
 pub use validity::{
     AxisBound, AxisFailure, AxisFailureKind, AxisKey, AxisValue, BoxError, BoxPoint, ValidityBox,
 };
@@ -19,7 +30,9 @@ mod ratio;
 mod wide;
 pub use exact::{ExactConversion, ExactQty};
 mod unit_registry;
-pub use unit_registry::{ConstantRow, UnitRegistry, UnitRow, UnitsRegistryError};
+pub use unit_registry::{
+    ConstantRow, MerchSpecRow, RuleEditionRow, UnitRegistry, UnitRow, UnitsRegistryError,
+};
 pub mod moisture;
 pub use qty::*;
 pub use ratio::Ratio;
@@ -33,6 +46,7 @@ pub enum UnitsError {
     NonFinite,
     InvalidInterval,
     BasisMismatch,
+    LogRuleMix,
     UndeclaredUnitOrBasis,
     UnregisteredConversion,
     InvalidBasisTag,
@@ -45,6 +59,7 @@ impl UnitsError {
         match self {
             Self::NonCanonicalRatio | Self::NonFinite => Some(RefusalCode(218)),
             Self::BasisMismatch => Some(RefusalCode(105)),
+            Self::LogRuleMix => Some(RefusalCode(106)),
             Self::UndeclaredUnitOrBasis | Self::InvalidBasisTag => Some(RefusalCode(107)),
             Self::UnregisteredConversion => Some(RefusalCode(109)),
             Self::UndeclaredRounding => Some(RefusalCode(121)),
@@ -67,6 +82,9 @@ impl fmt::Display for UnitsError {
             }
             Self::BasisMismatch => f.write_str(
                 "dimension or basis mismatch; use an explicit moisture law or conversion card",
+            ),
+            Self::LogRuleMix => f.write_str(
+                "log-rule editions or merchandising specifications differ; use an explicit conversion card",
             ),
             Self::UndeclaredUnitOrBasis => {
                 f.write_str("unit or measurement basis has not been declared")

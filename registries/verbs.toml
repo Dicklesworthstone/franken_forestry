@@ -1,0 +1,219 @@
+# FMT-VERBS-1 (§29.4): one [[verb]] row per CLI leaf. Robot-docs, help, MCP tools and the dispatcher are generated
+# from these rows (GATE-PARITY-01). BD-018 froze the schema and staged the seven M0 substrate rows (B3D-WP-00-20,
+# B3D-FINAL-01); `xtask check-verbs --static` checks them. Rows are sorted by name in the §30.6 TOML subset;
+# mappings are subtables ([verb.id_discovery], [verb.mcp], [verb.mcp.excluded]), never inline tables (527).
+[[verb]]
+name = "substrate crate contract"
+aliases = []
+cluster = "substrate"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = []
+input_schema = "substrate crate contract"
+output_schema = "substrate crate contract"
+latency_class = "fast_sync"
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-525", "FFOREST-REF-527"]
+exits = [0, 2, 8]
+idempotency = "none (read)"
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest substrate crate contract <crate> --section refusals"]
+mistakes = []
+dont = []
+next_action = ""
+[verb.id_discovery]
+crate = "substrate scope status"
+[verb.mcp]
+profile = "core"
+cluster = "substrate"
+[[verb.arg]]
+name = "<crate>"
+grant_flag = false
+[[verb.arg]]
+name = "--section"
+grant_flag = false
+[[verb]]
+name = "substrate drift"
+aliases = []
+cluster = "substrate"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = []
+input_schema = "substrate drift"
+output_schema = "substrate drift"
+latency_class = "bounded_sync"
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-527"]
+exits = [0, 2, 5, 8]
+idempotency = "none (read)"
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest substrate drift --since <date>"]
+mistakes = []
+dont = []
+next_action = "fforest substrate drift record"
+[verb.mcp]
+profile = "core"
+cluster = "substrate"
+[[verb.arg]]
+name = "--since"
+grant_flag = false
+[[verb]]
+name = "substrate drift record"
+aliases = []
+cluster = "substrate"
+milestone = "M0"
+kind = "prepare"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = []
+input_schema = "substrate drift record"
+output_schema = "FMT-DRIFT-1"
+latency_class = "bounded_sync"
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-527"]
+exits = [0, 2, 5, 8]
+idempotency = "quarter+probe"
+dry_run = "available"
+confirm_digest_required = false
+examples = ["fforest substrate drift record --since <date> --dry-run"]
+mistakes = []
+dont = ["re-pin without admitted gates (P-6 records NoOp)"]
+next_action = ""
+[verb.mcp.excluded]
+reason = "writes the quarterly drift record through xtask in the checkout (B3D-LEAD-21c); not an agent tool"
+[[verb.arg]]
+name = "--since"
+grant_flag = false
+[[verb]]
+name = "substrate lift list"
+aliases = []
+cluster = "substrate"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = []
+input_schema = "substrate lift list"
+output_schema = "FMT-LIFT-1"
+latency_class = "fast_sync"
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-527"]
+exits = [0, 2, 8]
+idempotency = "none (read)"
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest substrate lift list --id L-03"]
+mistakes = []
+dont = []
+next_action = ""
+[verb.mcp]
+profile = "core"
+cluster = "substrate"
+[[verb.arg]]
+name = "--id"
+grant_flag = false
+[[verb]]
+name = "substrate lift verify"
+aliases = []
+cluster = "substrate"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = []
+input_schema = "substrate lift verify"
+output_schema = "substrate lift verify"
+latency_class = "bounded_sync"
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-519", "FFOREST-REF-527", "FFOREST-REF-529"]
+exits = [0, 2, 8]
+idempotency = "none (read)"
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest substrate lift verify --id L-03"]
+mistakes = []
+dont = []
+next_action = ""
+[verb.id_discovery]
+lift = "substrate lift list"
+[verb.mcp]
+profile = "core"
+cluster = "substrate"
+[[verb.arg]]
+name = "--id"
+grant_flag = false
+[[verb]]
+name = "substrate scope status"
+aliases = []
+cluster = "substrate"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = []
+input_schema = "substrate scope status"
+output_schema = "substrate scope status"
+latency_class = "fast_sync"
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-527"]
+exits = [0, 2, 8]
+idempotency = "none (read)"
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest substrate scope status --json"]
+mistakes = []
+dont = []
+next_action = ""
+[verb.mcp]
+profile = "core"
+cluster = "substrate"
+[[verb]]
+name = "substrate status"
+aliases = []
+cluster = "substrate"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = []
+input_schema = "substrate status"
+output_schema = "substrate status"
+latency_class = "fast_sync"
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-527"]
+exits = [0, 2, 8]
+idempotency = "none (read)"
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest substrate status --closure <id> --json"]
+mistakes = []
+dont = []
+next_action = ""
+[verb.id_discovery]
+closure = "substrate status"
+[verb.mcp]
+profile = "core"
+cluster = "substrate"
+[[verb.arg]]
+name = "--closure"
+grant_flag = false

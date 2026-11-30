@@ -1,0 +1,43 @@
+[[verb]]
+name = "gym campaign close"
+aliases = ["gym campaign end"]
+cluster = "gym"
+runs_as = ["qual:admin"]
+milestone = "M1"
+kind = "execute"
+action_class = "GymCampaignClose"
+worlds = ["sim", "replay"]
+caveats = ["closing seals the campaign's arena records"]
+input_schema = "gym campaign close"
+output_schema = "gym campaign close"
+latency_class = "async_job"
+default_timeout_s = 30
+pagination_supported = true
+batch_stdin_supported = true
+refusals = ["FFOREST-REF-110", "FFOREST-REF-330", "FFOREST-REF-527"]
+exits = [0, 2, 3, 4, 5, 6, 7, 8, 9]
+idempotency = "campaign"
+dry_run = "required"
+confirm_digest_required = true
+examples = ["fforest gym campaign close --campaign <campaign> --confirm <digest>"]
+mistakes = ["closing before every arena run has settled"]
+dont = ["close a campaign another principal opened"]
+next_action = "fforest gym campaign status --campaign <campaign>"
+[verb.id_discovery]
+campaign = "gym campaign status"
+[verb.mcp]
+profile = "gym"
+cluster = "gym.act"
+[[verb.arg]]
+name = "--campaign"
+id_kind = "CampaignId"
+grant_flag = false
+[[verb.arg]]
+name = "<stand>"
+grant_flag = false
+[[verb.arg]]
+name = "--confirm"
+grant_flag = true
+[[verb.dangerous]]
+cmd = "fforest gym campaign close --campaign <campaign> --confirm <digest>"
+safe = "fforest gym campaign close --campaign <campaign> --dry-run"

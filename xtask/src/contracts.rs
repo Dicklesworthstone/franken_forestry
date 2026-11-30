@@ -17,6 +17,7 @@ use crate::allowlist::{self, AllowFile, ClosureId};
 use crate::lifts;
 use crate::refusals;
 use crate::toml;
+use crate::verbs;
 
 pub const TEMPLATE: &str = "docs/templates/CONTRACT.md";
 /// FFOREST-REF-525 ContractIncomplete (§31.9).
@@ -129,7 +130,8 @@ fn io_error(message: impl Into<String>) -> ContractError {
     }
 }
 
-/// The citation sources check-contracts runs, one per kind; BD-003 registers the refusal-code source only.
+/// The citation sources check-contracts runs, one per kind: refusal codes (BD-003), lift and analogue ids (BD-017)
+/// and verb names (BD-018).
 pub fn sources(root: &Path) -> Result<Vec<Box<dyn CitationSource>>, ContractError> {
     let path = root.join(refusals::REGISTRY);
     let bytes = fs::read(&path).map_err(|e| io_error(format!("`{}`: {e}", refusals::REGISTRY)))?;
@@ -160,7 +162,20 @@ pub fn sources(root: &Path) -> Result<Vec<Box<dyn CitationSource>>, ContractErro
     let lift: Box<dyn CitationSource> = Box::new(lifts::LiftIds {
         ids: lifts::ids(&lift_reg),
     });
-    Ok(vec![refusal, lift])
+    // BD-018: `fforest …` verb citations resolve against registries/verbs.toml names and aliases.
+    let bytes = fs::read(root.join(verbs::REGISTRY))
+        .map_err(|e| io_error(format!("`{}`: {e}", verbs::REGISTRY)))?;
+    let verb_reg = verbs::parse(verbs::REGISTRY, &bytes).map_err(|findings| {
+        io_error(format!(
+            "`{}` does not decode ({} findings; run xtask check-verbs --static)",
+            verbs::REGISTRY,
+            findings.len()
+        ))
+    })?;
+    let verb: Box<dyn CitationSource> = Box::new(verbs::VerbNames {
+        names: verbs::names(&verb_reg),
+    });
+    Ok(vec![refusal, lift, verb])
 }
 
 /// A parsed contract: its level-two sections (heading and body) and the citations every source found.

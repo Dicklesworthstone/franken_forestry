@@ -49,6 +49,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
   (+41), e2e check_lifts 12/12 (real nested `cargo test` goldens pass and fail), L-08 (xtask::blake3) seeded with its
   patch and golden `blake3_b3sum::golden_l08`, A-01..A-05 seeded, M0 citations written. L-08 reports `candidate` on the
   real tree until FF-SIM-00 has a FMT-STACK-1 row. Bead closed (solo re-run, disclosed)
+- [x] BD-018 FMT-VERBS-1 schema (`xtask::verbs`), registries/verbs.toml with the seven staged substrate rows,
+  `xtask check-verbs --static` (malformed row 218; probes 519/523/525 run in-process), FMT-DRIFT-1 record/probe
+  verification (`xtask::drift`, digest checked against b3sum) and the verb arm of check-contracts: lib 541 (+46), e2e
+  verbs_static 14/14, real tree ok. Bead closed (solo re-run, disclosed)
 - [ ] Owner: FF-SIM-00/FF-FA-00 need real commit+tree ids with a pushed ref or a bundle under docs/delivery/bundles/
   before check-pins can verify them (today they carry no git pin); FF-NIX-00/FF-ED25519-00 rows must exist before any
   nix or ed25519* dependency lands (check-pins refuses one with no row)

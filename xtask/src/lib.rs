@@ -40,6 +40,7 @@ mod blake3_b3sum;
 pub mod ci;
 pub mod contracts;
 pub mod deny;
+pub mod drift;
 pub mod features;
 pub mod gates;
 pub mod inflate;
@@ -56,3 +57,4 @@ pub mod stack;
 #[cfg(test)]
 mod testkit;
 pub mod toml;
+pub mod verbs;

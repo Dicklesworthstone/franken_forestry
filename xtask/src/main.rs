@@ -4,7 +4,7 @@
 use std::process::ExitCode;
 use xtask::{
     allowlist, artifacts, contracts, deny, features, gates, layers, lifts, names, pins, refusals,
-    registries, stack,
+    registries, stack, verbs,
 };
 
 const USAGE: &str = "usage: xtask <command> [options]
@@ -24,6 +24,7 @@ commands:
   check-pins      [--root <dir>] [--offline] [--json]
   check-features  [--root <dir>] [--json]
   check-lifts     [--root <dir>] [--origin <clone>] [--offline] [--json]
+  check-verbs     --static [--root <dir>] [--registry <path>] [--drift-record <path> --drift-probe <path>]
   gate            record | verify | closure | seed | check (see `xtask gate`)
 ";
 
@@ -43,6 +44,7 @@ fn main() -> ExitCode {
         Some("check-pins") => pins::check_command(&args[1..]),
         Some("check-features") => features::check_command(&args[1..]),
         Some("check-lifts") => lifts::check_command(&args[1..]),
+        Some("check-verbs") => verbs::check_command(&args[1..]),
         Some("gate") => gates::command(&args[1..]),
         Some("help" | "--help" | "-h") => {
             print!("{USAGE}");

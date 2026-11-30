@@ -48,6 +48,7 @@ fn tree(tag: &str, except: &[&str]) -> PathBuf {
         allowlist::ALLOWLIST_TOML,
         refusals::REGISTRY,
         crate::lifts::REGISTRY,
+        crate::verbs::REGISTRY,
         TEMPLATE,
     ]
     .into_iter()
@@ -300,13 +301,13 @@ fn boundary_from_row_missing_refuses_525() {
 }
 
 #[test]
-fn refusal_and_lift_sources_registered() {
+fn citation_sources_registered() {
     let s = refusal_sources();
     let kinds: Vec<&str> = s.iter().map(|x| x.kind()).collect();
     assert_eq!(
         kinds,
-        ["refusal", "lift"],
-        "BD-003 refusal codes, BD-017 lift ids"
+        ["refusal", "lift", "verb"],
+        "BD-003 refusal codes, BD-017 lift ids, BD-018 verb names"
     );
     let root = tree("othersources", &[]);
     edit(&root, "fforest-verify/CONTRACT.md", |t| {
@@ -316,7 +317,7 @@ fn refusal_and_lift_sources_registered() {
         .unwrap()
         .lines()
         .count();
-    // dangling_lift_citation_refuses_525 and dangling_analogue_citation_refuses_525; verb citations are BD-018's.
+    // dangling_lift_citation_refuses_525, dangling_analogue_citation_refuses_525 and (BD-018) a dangling verb.
     assert_eq!(
         lines(&root),
         [
@@ -325,6 +326,9 @@ fn refusal_and_lift_sources_registered() {
             ),
             format!(
                 "FFOREST-REF-525 ContractIncomplete: fforest-verify/CONTRACT.md:{n}: dangling lift citation `A-42`"
+            ),
+            format!(
+                "FFOREST-REF-525 ContractIncomplete: fforest-verify/CONTRACT.md:{n}: dangling verb citation `fforest no such verb --x`"
             ),
         ]
     );

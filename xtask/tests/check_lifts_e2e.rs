@@ -460,6 +460,7 @@ fn check_lifts_e2e() {
         allowlist::ALLOWLIST_TOML,
         refusals::REGISTRY,
         REGISTRY,
+        xtask::verbs::REGISTRY,
         contracts::TEMPLATE,
     ] {
         copy(&repo(), &root, rel);

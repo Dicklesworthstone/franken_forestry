@@ -5,13 +5,13 @@
 # drift record and a Pass export whose measurement binds quarter 1 and `at`; the probe re-derives; the exact re-run is
 # a duplicate for both records; NewTag/RetargetedTag carry full ids, decisions and reasons; a RePin cites three
 # verified fixture gate records and is NoOp naming the missing gate otherwise; moves are sorted and the digest
-# derive_key'd; a check writing no measurement document refuses 240; `xtask gate verify` passes. The bead's step 10
-# (close_reason_accepted) waits on BD-009. Driven by xtask/tests/gate_sub_02_e2e.rs, which runs the real xtask binary
+# derive_key'd; a check writing no measurement document refuses 240; `xtask gate verify` passes; check-close-reasons
+# accepts gate=<id> closing BD-027 (close_reason_accepted). Driven by xtask/tests/gate_sub_02_e2e.rs, which runs the real xtask binary
 # wherever cargo runs it (under rch, a remote worker).
 # Run from the repository root:
 # bash e2e/gate_sub_02.sh
 # Each step's JSON line is printed and appended to ${E2E_LOG_DIR:-target/e2e}/gate_sub_02.ndjson.
-# Exit 0 when all 10 steps pass, 8 (spine §S10 verification failure) otherwise.
+# Exit 0 when all 11 steps pass, 8 (spine §S10 verification failure) otherwise.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -53,7 +53,7 @@ with open(log, "a", encoding="utf-8") as f:
         print(line)
         f.write(line + "\n")
 names = [s["step"] for s in steps]
-ok = rc == 0 and len(steps) == 10 and len(set(names)) == 10 and all(s["verdict"] == "pass" for s in steps)
+ok = rc == 0 and len(steps) == 11 and len(set(names)) == 11 and all(s["verdict"] == "pass" for s in steps)
 print(f"gate_sub_02 e2e: {sum(s['verdict'] == 'pass' for s in steps)}/{len(steps)} steps pass, cargo exit {rc}, "
       f"attempts {attempts}: {'pass' if ok else 'FAIL'}")
 sys.exit(0 if ok else 8)

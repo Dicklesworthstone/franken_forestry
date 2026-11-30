@@ -61,8 +61,15 @@ done only with evidence: a commit, test output or bead close. When the list is e
   Post-close fix 0172de7: only an earlier quarter's record feeds RetargetedTag history (same-quarter re-runs re-derive)
 - [~] BD-027 GATE-SUB-02 code done: `drift::gate_measure` (quarter, at, probe re-derived, moves, undecided_moves,
   repin_without_three_gates), `substrate-probe --record` writes it under `xtask gate record`, recorder clean-checkout
-  admits new docs/delivery/drift/ files: lib 577 (+3 measure, +1 gates), e2e gate_sub_02 10/10. OPEN: the real
-  quarter-1 record needs the owner's hosts.toml row; e2e step 10 (close_reason_accepted) needs BD-009
+  admits new docs/delivery/drift/ files: lib 577 (+3 measure, +1 gates), e2e gate_sub_02 11/11 (step 10
+  close_reason_accepted added after BD-009). OPEN: the real quarter-1 record needs the owner's hosts.toml row
+- [x] BD-009 `xtask check-close-reasons` (§0.4/L5): gate= (verified export, own bead, registered run; 240) or
+  output=<hex> command=<JSON argv> (one BLAKE3-named file under docs/delivery/artifacts/); duplicates after
+  normalisation; 24 unit tests, e2e 9/9. The real tracker failed 17/17 closed rows (prose reasons): each bead's e2e
+  was re-run (16 at 2e9eda4, BD-007 at ffdbf8e), its ndjson retained under docs/delivery/artifacts/, and the bead
+  re-closed with an output= reason; the real tracker now passes 17/17
+- [x] e2e collectors (15 scripts) find the step marker anywhere in a line: cargo -q's progress dot could prefix a step
+  line under rch and drop a passed step (seen once: gate_record.sh 10/11, exit 8)
 - [ ] Owner: add a `registries/hosts.toml` row: `xtask substrate-probe --host <id>` (and BD-027's first quarterly
   drift record) refuses every host until one exists; the real lock has no git rows yet, so the probe observes 0 moves
 - [ ] Owner: FF-SIM-00/FF-FA-00 need real commit+tree ids with a pushed ref or a bundle under docs/delivery/bundles/

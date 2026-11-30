@@ -5,8 +5,8 @@
 //! digest; the exact re-run is a duplicate for both records; NewTag and RetargetedTag carry full ids, a decision and a
 //! reason; a RePin cites three verified fixture gate records and becomes NoOp naming the gate when any one is missing;
 //! moves are sorted and the digest is derive_key("FMT-DRIFT-1/probe", probe JSON); a check that writes no measurement
-//! document refuses 240; `xtask gate verify` passes on the export. The bead's step 10 (close_reason_accepted) waits on
-//! BD-009. Each step prints one `GATE02-E2E <json>` line; `bash e2e/gate_sub_02.sh` collects them into
+//! document refuses 240; `xtask gate verify` passes on the export; `xtask check-close-reasons` accepts `gate=<id>`
+//! closing external_ref BD-027 on a fixture JSONL (and refuses it on another bead's row). Each step prints one `GATE02-E2E <json>` line; `bash e2e/gate_sub_02.sh` collects them into
 //! `${E2E_LOG_DIR:-target/e2e}/gate_sub_02.ndjson`. `input_sha256` is the SHA-256 of the bytes under test.
 
 use std::fs;
@@ -598,6 +598,53 @@ fn gate_sub_02_e2e() {
         "exit 0",
         &r,
         r.code == 0,
+    );
+
+    // 10. `xtask check-close-reasons` accepts `gate=<id>` closing external_ref BD-027 on a fixture JSONL; the same
+    //     reason on another bead's row refuses 240 (the record is BD-027's own evidence only).
+    let row = |br: &str, bead: &str| {
+        let doc = p8::Value::object([
+            (
+                "close_reason",
+                p8::Value::str(format!("gate={id} quarter-1 drift record")),
+            ),
+            ("external_ref", p8::Value::str(bead)),
+            ("id", p8::Value::str(br)),
+            ("status", p8::Value::str("closed")),
+        ]);
+        String::from_utf8(p8::encode(&doc).expect("encode")).expect("utf8") + "\n"
+    };
+    let check = |text: &str| {
+        let jsonl = run.join("issues.jsonl");
+        fs::write(&jsonl, text).expect("jsonl");
+        xtask(&[
+            "check-close-reasons".into(),
+            "--root".into(),
+            root.display().to_string(),
+            "--issues".into(),
+            jsonl.display().to_string(),
+        ])
+    };
+    let own = row("ff-bd-027-72b", "BD-027");
+    let r = check(&own);
+    let other = check(&row("ff-bd-019-rnv", "BD-019"));
+    let pass = r.code == 0
+        && r.stdout
+            .contains("pass ff-bd-027-72b (BD-027): gate GATE-SUB-02 M0 quarterly run 1 Pass")
+        && other.code == 8
+        && other
+            .stderr
+            .contains("FFOREST-REF-240 GateRecordRejected: ff-bd-019-rnv (BD-019): ");
+    log.emit(
+        "close_reason_accepted",
+        own.as_bytes(),
+        "exit 0 for BD-027's gate=<id> close; the same reason on BD-019's row refuses FFOREST-REF-240",
+        &Run {
+            code: r.code,
+            stdout: format!("{} | other row: exit {}", r.stdout.trim(), other.code),
+            stderr: format!("{}{}", r.stderr, other.stderr),
+        },
+        pass,
     );
 
     assert!(

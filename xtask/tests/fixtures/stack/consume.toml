@@ -1,0 +1,13 @@
+[[foundation]]
+id = "FF-SQL-00"
+repo = "frankensqlite"
+posture = "Consume"
+closure = "Ingest"
+crates = ["fsqlite", "fsqlite-*"]
+features = []
+confined_to = ["fforest-geo::gpkg", "fforest-ingest::sources"]
+licence_text_header = "MIT License (with OpenAI/Anthropic Rider)"
+exit_condition = "GATE-INT-FSQL-01"
+[foundation.pin]
+kind = "CratesIo"
+exact = "=0.5.1"

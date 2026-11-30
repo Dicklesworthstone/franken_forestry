@@ -1,0 +1,20 @@
+[[foundation]]
+id = "FF-FIXTURE-BUNDLE"
+repo = "fixture-repo"
+posture = "Lift"
+closure = "Main"
+crates = ["fixture-*"]
+features = []
+confined_to = ["fforest-core"]
+licence_text_header = "none"
+exit_condition = "permanent"
+[foundation.pin]
+kind = "GitRev"
+fallback = "none"
+[foundation.pin.pin]
+commit = "3333333333333333333333333333333333333333"
+tree = "4444444444444444444444444444444444444444"
+[foundation.pin.pin.retrieval]
+kind = "Bundle"
+sha256 = "5555555555555555555555555555555555555555555555555555555555555555"
+cas = "6666666666666666666666666666666666666666666666666666666666666666"

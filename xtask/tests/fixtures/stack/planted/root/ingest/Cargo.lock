@@ -1,0 +1,6 @@
+# BD-010 planted fixture: an ingest Cargo.lock with no fsqlite package.
+version = 4
+
+[[package]]
+name = "fforest-geo"
+version = "0.0.0"

@@ -1,0 +1,13 @@
+[[foundation]]
+id = "FF-NIX-00"
+repo = "nix"
+posture = "Consume"
+closure = "Main"
+crates = ["nix"]
+features = ["user", "socket"]
+confined_to = ["fforest-gym::peer"]
+licence_text_header = "FIXTURE: the first line of LICENSE at the owner's pin"
+exit_condition = "permanent"
+[foundation.pin]
+kind = "CratesIo"
+exact = "=0.0.0-fixture"

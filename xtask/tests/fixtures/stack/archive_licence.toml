@@ -1,0 +1,14 @@
+[[archive_licence]]
+package = "fixture-held 1.0.0"
+archive_sha256 = "d786da963acb0c89a4de3fb8ae9d04f747d94bd01f4b61b016997144b1beab4d"
+repo_licence_sha256 = "0d7fab9c9fc6779592e571ae70a6fa10a6348080e1282e18c8ab6a624425b9a0"
+manifest_licence = "MIT"
+disposition = "held"
+[[archive_licence]]
+package = "fixture-archive 1.0.0"
+archive_sha256 = "00253a7673e6fffe770353545ffcfc14c986d480c90fd57b601f1c69a3bc4450"
+repo_licence_sha256 = "a71f92c174a17645cacbe61500614909c4e8973864f1868f227a328c0e152ab4"
+manifest_licence = "MIT"
+disposition = "archive"
+member_path = "LICENSE"
+member_sha256 = "8a572fcb72d0442d5a6d023988b1e298a1ade4fed6a044cd78c9ac7c3213fab8"

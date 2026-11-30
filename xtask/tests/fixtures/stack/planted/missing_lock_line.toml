@@ -1,0 +1,24 @@
+[[foundation]]
+id = "FF-SQL-00"
+repo = "frankensqlite"
+posture = "Consume"
+closure = "Ingest"
+crates = ["fsqlite", "fsqlite-*"]
+features = []
+confined_to = ["fforest-geo::gpkg", "fforest-ingest::sources"]
+licence_text_header = "MIT License (with OpenAI/Anthropic Rider)"
+exit_condition = "GATE-INT-FSQL-01"
+[foundation.pin]
+kind = "CratesIo"
+exact = "=0.5.1"
+[foundation.admitted]
+artifact = "fsqlite 0.5.1"
+gate = "820fd6740eba9a7a651c7e32c3dd860969b55b2fcd9e735d142e7003732d1835"
+[[foundation.admitted.probes]]
+closure = "Ingest"
+config = "Ingest"
+features = "35a56610f352676341a5e23bfee57ff3014c12b0376e3c32bb1fa2e64f5de2f5"
+build_s = 12
+run_ms = 34
+peak_rss_kib = 5678
+binary = "e8fa111fb0bd43f6ecbdbf5fe7295819d791fd0e4fe40bf5bd1a384c167122a8"

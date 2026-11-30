@@ -1,0 +1,21 @@
+[[foundation]]
+id = "FF-FIXTURE-GITREV"
+repo = "fixture-repo"
+posture = "Lift"
+closure = "Main"
+crates = ["fixture-*"]
+features = []
+confined_to = ["fforest-core"]
+licence_text_header = "none"
+exit_condition = "permanent"
+[foundation.pin]
+kind = "GitRev"
+fallback = "none"
+[foundation.pin.pin]
+commit = "1111111111111111111111111111111111111111111111111111111111111111"
+tree = "2222222222222222222222222222222222222222222222222222222222222222"
+tag = "v0.0.0-fixture"
+[foundation.pin.pin.retrieval]
+kind = "RemoteRef"
+remote = "origin"
+refname = "refs/tags/v0.0.0-fixture"

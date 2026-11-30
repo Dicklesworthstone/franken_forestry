@@ -1,0 +1,76 @@
+[[foundation]]
+id = "FF-SIM-00"
+repo = "frankensim"
+posture = "Lift"
+closure = "Main"
+crates = ["fs-*"]
+features = []
+confined_to = []
+licence_text_header = "MIT License (with OpenAI/Anthropic Rider)"
+exit_condition = "permanent"
+[foundation.pin]
+kind = "Export"
+[[foundation.pin.revs]]
+name = "frankensim"
+[foundation.pin.revs.pin]
+commit = "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+tree = "0123456789abcdef0123456789abcdef01234567"
+[foundation.pin.revs.pin.retrieval]
+kind = "Unverified"
+[[foundation]]
+id = "FF-SIM-00"
+repo = "frankensim"
+posture = "Lift"
+closure = "Ingest"
+crates = ["fs-*"]
+features = []
+confined_to = []
+licence_text_header = "MIT License (with OpenAI/Anthropic Rider)"
+exit_condition = "GATE-INT-FSQL-01"
+[foundation.pin]
+kind = "Export"
+[[foundation.pin.revs]]
+name = "frankensim"
+[foundation.pin.revs.pin]
+commit = "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+tree = "0123456789abcdef0123456789abcdef01234567"
+[foundation.pin.revs.pin.retrieval]
+kind = "Unverified"
+[[foundation]]
+id = "FF-SIM-00"
+repo = "frankensim"
+posture = "Data"
+closure = "Main"
+crates = ["fs-*"]
+features = []
+confined_to = []
+licence_text_header = "MIT License (with OpenAI/Anthropic Rider)"
+exit_condition = "permanent"
+[foundation.pin]
+kind = "Export"
+[[foundation.pin.revs]]
+name = "frankensim"
+[foundation.pin.revs.pin]
+commit = "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+tree = "0123456789abcdef0123456789abcdef01234567"
+[foundation.pin.revs.pin.retrieval]
+kind = "Unverified"
+[[foundation]]
+id = "FF-SIM-00"
+repo = "frankensim"
+posture = "Worker"
+closure = "WorkerFsim"
+crates = ["fs-*"]
+features = []
+confined_to = []
+licence_text_header = "MIT License (with OpenAI/Anthropic Rider)"
+exit_condition = "GATE-FSIM-01"
+[foundation.pin]
+kind = "Export"
+[[foundation.pin.revs]]
+name = "frankensim"
+[foundation.pin.revs.pin]
+commit = "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+tree = "0123456789abcdef0123456789abcdef01234567"
+[foundation.pin.revs.pin.retrieval]
+kind = "Unverified"

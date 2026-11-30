@@ -1,0 +1,13 @@
+[[foundation]]
+id = "FF-ORA-FIXTURE"
+repo = "fixture-tool"
+posture = "Oracle"
+crates = []
+features = []
+confined_to = ["fixtures"]
+licence_text_header = "none"
+exit_condition = "none"
+[foundation.pin]
+kind = "Tool"
+ver = "1.0.0"
+sum = "376b23da5e0a057aab993473f4f069cb7bcae3b2f666b8866ca5aff671837908"

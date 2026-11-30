@@ -1,0 +1,17 @@
+[[foundation]]
+id = "FF-FA-00"
+repo = "franken_accounting"
+posture = "Worker"
+closure = "ExternalFa"
+crates = []
+features = []
+confined_to = ["fforest-fa-bridge"]
+licence_text_header = "MIT License (with OpenAI/Anthropic Rider)"
+exit_condition = "none"
+[foundation.pin]
+kind = "Binary"
+[foundation.pin.pin]
+commit = "b91345bc593669140b3b748cac98781b3ece8c92"
+tree = "0123456789abcdef0123456789abcdef01234567"
+[foundation.pin.pin.retrieval]
+kind = "Unverified"

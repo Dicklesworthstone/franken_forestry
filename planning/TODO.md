@@ -68,6 +68,12 @@ done only with evidence: a commit, test output or bead close. When the list is e
   normalisation; 24 unit tests, e2e 9/9. The real tracker failed 17/17 closed rows (prose reasons): each bead's e2e
   was re-run (16 at 2e9eda4, BD-007 at ffdbf8e), its ndjson retained under docs/delivery/artifacts/, and the bead
   re-closed with an output= reason; the real tracker now passes 17/17
+- [x] BD-011 `xtask check-runtime-ids` (P-2, §30.5/§30.6): per participating workspace (main, ingest; mcp,
+  worker-fsim, experimental once they have a Cargo.toml) the asupersync ids from Cargo.lock + cargo metadata, with
+  shortest dependency paths; 515 (>1 id; a non-Main row's crate carrying a runtime into main; zero ids once FF-AS-00
+  is admitted), 518 (origin/version vs the row pin; FF-AS-00 resolved features = row features; carried runtimes
+  answer to the carrier's pin), 563 (fa / fa-* after normalising, or FF-FA-00's repository as a git source); --json
+  P-8 report; 20 unit tests (incl. property), e2e 9/9; real tree exit 0 (main and ingest: 0 ids)
 - [x] e2e collectors (15 scripts) find the step marker anywhere in a line: cargo -q's progress dot could prefix a step
   line under rch and drop a passed step (seen once: gate_record.sh 10/11, exit 8)
 - [ ] Owner: add a `registries/hosts.toml` row: `xtask substrate-probe --host <id>` (and BD-027's first quarterly

@@ -52,6 +52,7 @@ pub mod p8;
 pub mod pins;
 pub mod refusals;
 pub mod registries;
+pub mod runtime_ids;
 pub mod sha1;
 pub mod sha256;
 pub mod stack;

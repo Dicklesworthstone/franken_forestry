@@ -1,0 +1,2 @@
+{"id":"ff-bd-001","external_ref":"BD-001","status":"closed","labels":["b3","m0"],"dependencies":[]}
+{"id":"ff-bd-002","external_ref":"BD-002","status":"open","labels":["b3"],"dependencies":[{"issue_id":"ff-bd-002","depends_on_id":"ff-bd-001","type":"blocks","metadata":"{}"}]}

@@ -31,6 +31,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
   (FFOREST-REF-524) + `--graph` FMT-LAYERGRAPH-1: lib 360 (+31, incl. the exhaustive 11×11 property), e2e
   check_layers 9/9, committed tree ok (13 packages, 0 inter-row edges today); bead closed (solo re-run, disclosed;
   check-names not re-run on the real tree: rch has no .git)
+- [x] BD-626 xtask check-artifacts + `xtask::ci::CHECKS` table + br labels on all 31 WP-00 beads: lib 382 (+22,
+  incl. the DAG metamorphic property), e2e check_artifacts 4/4, real tracker ok (31 declared, 59 implementation
+  edges); bead closed (solo re-run, disclosed). rch excludes `.beads/`: tests read the copy staged at
+  e2e/logs/tracker/ (BD-021's ci must stage it too)
 - [ ] Then follow `br ready` in priority order, and use `bv --robot-plan` to choose among parallel tracks. Mark each
   bead in_progress when started and close it only with evidence (§0.4 close-reason form)
 
@@ -49,6 +53,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 ## Owner items (the user's to decide)
 
+- BD-626 optional downstream reads, left undeclared because declaring them exits 8 by design: BD-004 reads
+  FMT-VERBS-1 (BD-018, a descendant) only when the file exists; BD-627 reads reg:capabilities (BD-645) and
+  reg:partners (BD-620), both WP-20. Options: keep them undeclared, add an optional-read label form, or reorder
 - BD-008 owner-citation reading: a row passes when at least ONE named owner section cites its path (lenient);
   the strict reading (every named section) would flag 4 rows (refusals App. I, protocols §23, dialects §24,
   kernels §27.14). Confirm lenient, or say strict and I will fix those 4 owner cells

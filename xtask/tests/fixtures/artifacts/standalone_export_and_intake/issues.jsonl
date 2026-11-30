@@ -1,0 +1,5 @@
+{"id":"ff-bd-007","external_ref":"BD-007","status":"closed","labels":["produces:FMT-GATEREC-1"],"dependencies":[]}
+{"id":"ff-bd-029","external_ref":"BD-029","status":"open","labels":["artifacts:none"],"dependencies":[{"issue_id":"ff-bd-029","depends_on_id":"ff-bd-007","type":"blocks","metadata":"{}"}]}
+{"id":"ff-bd-059","external_ref":"BD-059","status":"open","labels":["artifacts:none"],"dependencies":[]}
+{"id":"ff-bd-062","external_ref":"BD-062","status":"open","labels":["artifacts:none"],"dependencies":[{"issue_id":"ff-bd-062","depends_on_id":"ff-bd-059","type":"blocks","metadata":"{\"kind\":\"sequencing\"}"}]}
+{"id":"ff-bd-540","external_ref":"BD-540","status":"open","labels":["consumes:FMT-GATEREC-1"],"dependencies":[{"issue_id":"ff-bd-540","depends_on_id":"ff-bd-029","type":"blocks","metadata":"{}"},{"issue_id":"ff-bd-540","depends_on_id":"ff-bd-059","type":"blocks","metadata":"{}"},{"issue_id":"ff-bd-540","depends_on_id":"ff-bd-062","type":"blocks","metadata":"{}"}]}

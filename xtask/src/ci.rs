@@ -1,0 +1,83 @@
+//! The `xtask ci` check table (§31.10; B3D-WP-00-22, -23, -26). One row per registered check: its subcommand, the
+//! bead that registers it (the column that orders `xtask ci`), its argv, and the artifacts it produces and consumes
+//! in the B3D-WP-00-26 forms (an FMT id, `reg:<stem>` or `bin:<name>`). `xtask check-artifacts` (BD-626) counts a
+//! check's declarations as its registering bead's. BD-021 builds the `xtask ci` runner, its receipt and the order
+//! (the three §31.10 gate checks first, then the rest by registering bead) on this table; each later check adds its
+//! row in the bead that registers it.
+
+/// One registered check.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CiStep {
+    /// The `xtask` subcommand.
+    pub name: &'static str,
+    /// The plan id of the registering bead (`BD-005`).
+    pub bead: &'static str,
+    pub argv: &'static [&'static str],
+    pub produces: &'static [&'static str],
+    pub consumes: &'static [&'static str],
+}
+
+/// The registered checks, in ascending order of registering bead.
+pub const CHECKS: &[CiStep] = &[
+    CiStep {
+        name: "check-names",
+        bead: "BD-002",
+        argv: &["check-names"],
+        produces: &[],
+        consumes: &["FMT-ALLOW-1"],
+    },
+    CiStep {
+        name: "check-contracts",
+        bead: "BD-003",
+        argv: &["check-contracts"],
+        produces: &[],
+        consumes: &["FMT-ALLOW-1", "reg:refusals"],
+    },
+    CiStep {
+        name: "check-allowlist",
+        bead: "BD-004",
+        argv: &["check-allowlist"],
+        produces: &[],
+        consumes: &["FMT-ALLOW-1"],
+    },
+    CiStep {
+        name: "check-layers",
+        bead: "BD-005",
+        argv: &["check-layers"],
+        produces: &["FMT-LAYERGRAPH-1"],
+        consumes: &["FMT-LAYER-1"],
+    },
+    CiStep {
+        name: "check-refusals",
+        bead: "BD-006",
+        argv: &["check-refusals"],
+        produces: &[],
+        consumes: &["reg:refusals"],
+    },
+    CiStep {
+        name: "check-registries",
+        bead: "BD-008",
+        argv: &["check-registries"],
+        produces: &[],
+        consumes: &["FMT-ALLOW-1", "FMT-GATE-1", "reg:refusals"],
+    },
+    CiStep {
+        name: "check-stack",
+        bead: "BD-010",
+        argv: &["check-stack"],
+        produces: &[],
+        consumes: &["FMT-STACK-1"],
+    },
+    CiStep {
+        name: "check-artifacts",
+        bead: "BD-626",
+        argv: &["check-artifacts"],
+        produces: &[],
+        consumes: &[],
+    },
+];
+
+/// The numeric part of a `BD-NNN` plan id (the table's sort key); None for any other id.
+pub fn bead_number(plan_id: &str) -> Option<u32> {
+    plan_id.strip_prefix("BD-")?.parse().ok()
+}

@@ -1,0 +1,6 @@
+# The recorder reads the codec through its check-table row (review A01).
+[[check]]
+name = "gate-record"
+bead = "BD-007"
+argv = ["gate", "record"]
+consumes = ["FMT-P8-CODEC"]

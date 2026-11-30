@@ -1,0 +1,6 @@
+# The standalone recorder (§36.1): local P-8/SHA-256, no forestry crate.
+[[check]]
+name = "gate-record"
+bead = "BD-007"
+argv = ["gate", "record"]
+produces = ["FMT-GATEREC-1", "reg:hosts"]

@@ -1,0 +1,3 @@
+{"id":"ff-bd-007","external_ref":"BD-007","status":"open","labels":["produces:FMT-GATEREC-1"],"dependencies":[]}
+{"id":"ff-bd-029","external_ref":"BD-029","status":"open","labels":["artifacts:none"],"dependencies":[{"issue_id":"ff-bd-029","depends_on_id":"ff-bd-007","type":"blocks","metadata":"{}"}]}
+{"id":"ff-bd-058","external_ref":"BD-058","status":"open","labels":["produces:FMT-P8-CODEC"],"dependencies":[{"issue_id":"ff-bd-058","depends_on_id":"ff-bd-029","type":"blocks","metadata":"{}"}]}

@@ -880,8 +880,8 @@ fn read(root: &Path, rel: &str) -> Result<String, RegError> {
     fs::read_to_string(root.join(rel)).map_err(|e| io_error(format!("`{rel}`: {e}")))
 }
 
-/// Read every input under `root`.
-pub fn load(root: &Path) -> Result<Inputs, RegError> {
+/// The plan parts under `root` (`planning/plan_parts/*.md` minus the generated, MO- and INTEGRATION files), sorted.
+pub fn load_parts(root: &Path) -> Result<Vec<Doc>, RegError> {
     let mut names: Vec<String> = fs::read_dir(root.join(PARTS_DIR))
         .map_err(|e| io_error(format!("`{PARTS_DIR}`: {e}")))?
         .filter_map(Result::ok)
@@ -902,6 +902,12 @@ pub fn load(root: &Path) -> Result<Inputs, RegError> {
             file,
         });
     }
+    Ok(parts)
+}
+
+/// Read every input under `root`.
+pub fn load(root: &Path) -> Result<Inputs, RegError> {
+    let parts = load_parts(root)?;
     let root_plan = Doc {
         file: refusals::PLAN.to_owned(),
         text: read(root, refusals::PLAN)?,

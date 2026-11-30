@@ -368,7 +368,13 @@ retired_by = []
 code = "FFOREST-REF-123"
 name = "TailFromMarginals (G-RISK-2)"
 exit = 3
+retryable = false
 owner = "21.7"
+fix_cmd = "fforest risk cvar --world <w>"
+docs = "robot-docs#FFOREST-REF-123"
+what = "TailFromMarginals (G-RISK-2)"
+fix_hint = "Use joint draws on (RealizationSetId, r); aggregate within each shared realization before computing an aggregate quantile or tail. Marginal quantiles cannot supply this result."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]
@@ -1419,7 +1425,13 @@ retired_by = []
 code = "FFOREST-REF-257"
 name = "FiaEvalidAggregationError (exit 3): FIADB query without EVALID or summing across EVALIDs"
 exit = 3
+retryable = false
 owner = "33.6"
+fix_cmd = "fforest data corpus audit --manifest <p> --check-evalid"
+docs = "robot-docs#FFOREST-REF-257"
+what = "FiaEvalidAggregationError (exit 3): FIADB query without EVALID or summing across EVALIDs"
+fix_hint = "Select and pin one explicit EVALID for the requested FIADB estimate; audit the corpus manifest and keep different evaluations separate instead of summing tree rows across EVALIDs."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]

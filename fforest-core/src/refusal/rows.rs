@@ -3,9 +3,9 @@ use super::{DocAnchor, ExitCode, RefusalCode, RefusalRow};
 
 pub const OWNED_CODES: &[u16] = &[
     101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 113, 114, 115, 116, 117, 118, 119, 120,
-    121, 122, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226,
-    227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245,
-    246, 247, 248, 304, 308, 329, 330, 490, 491, 492,
+    121, 122, 123, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225,
+    226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244,
+    245, 246, 247, 248, 257, 304, 308, 329, 330, 490, 491, 492,
 ];
 pub(super) const REGISTERED_CODES: &[u16] = &[
     101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 113, 114, 115, 116, 117, 118, 119, 120,
@@ -52,6 +52,7 @@ pub const REF_119: RefusalCode = RefusalCode(119);
 pub const REF_120: RefusalCode = RefusalCode(120);
 pub const REF_121: RefusalCode = RefusalCode(121);
 pub const REF_122: RefusalCode = RefusalCode(122);
+pub const REF_123: RefusalCode = RefusalCode(123);
 pub const REF_210: RefusalCode = RefusalCode(210);
 pub const REF_211: RefusalCode = RefusalCode(211);
 pub const REF_212: RefusalCode = RefusalCode(212);
@@ -90,6 +91,7 @@ pub const REF_245: RefusalCode = RefusalCode(245);
 pub const REF_246: RefusalCode = RefusalCode(246);
 pub const REF_247: RefusalCode = RefusalCode(247);
 pub const REF_248: RefusalCode = RefusalCode(248);
+pub const REF_257: RefusalCode = RefusalCode(257);
 pub const REF_304: RefusalCode = RefusalCode(304);
 pub const REF_308: RefusalCode = RefusalCode(308);
 pub const REF_329: RefusalCode = RefusalCode(329);
@@ -411,6 +413,21 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             docs: DocAnchor("robot-docs#FFOREST-REF-122".into()),
             what: "AbsenceNotEvidence".into(),
             fix_hint: "Supply an admitted absence model or materiality claim; missing data are not evidence of absence.".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
+            code: RefusalCode(123),
+            name: "TailFromMarginals (G-RISK-2)".into(),
+            exit: ExitCode(3),
+            retryable: false,
+            retry_after_s: None,
+            owner: "21.7".into(),
+            fix_cmd: Some("fforest risk cvar --world <w>".into()),
+            docs: DocAnchor("robot-docs#FFOREST-REF-123".into()),
+            what: "TailFromMarginals (G-RISK-2)".into(),
+            fix_hint: "Use joint draws on (RealizationSetId, r); aggregate within each shared realization before computing an aggregate quantile or tail. Marginal quantiles cannot supply this result.".into(),
             alternatives: Vec::new(),
             alt_exits: vec![],
             retired_by: vec![],
@@ -996,6 +1013,21 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             docs: DocAnchor("robot-docs#FFOREST-REF-248".into()),
             what: "InvalidEFactor: e-factor whose null expectation exceeds 1".into(),
             fix_hint: "Use an admitted e-factor whose null expectation is at most one.".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
+            code: RefusalCode(257),
+            name: "FiaEvalidAggregationError (exit 3): FIADB query without EVALID or summing across EVALIDs".into(),
+            exit: ExitCode(3),
+            retryable: false,
+            retry_after_s: None,
+            owner: "33.6".into(),
+            fix_cmd: Some("fforest data corpus audit --manifest <p> --check-evalid".into()),
+            docs: DocAnchor("robot-docs#FFOREST-REF-257".into()),
+            what: "FiaEvalidAggregationError (exit 3): FIADB query without EVALID or summing across EVALIDs".into(),
+            fix_hint: "Select and pin one explicit EVALID for the requested FIADB estimate; audit the corpus manifest and keep different evaluations separate instead of summing tree rows across EVALIDs.".into(),
             alternatives: Vec::new(),
             alt_exits: vec![],
             retired_by: vec![],

@@ -81,10 +81,10 @@ fn assert_rejected(value: &Value) {
 fn generated_rows_equal_the_checked_catalogue() {
     let parsed = parse_owned_catalogue(include_str!("../../../registries/refusals.toml")).unwrap();
     assert_eq!(parsed, catalogue());
-    assert_eq!(parsed.len(), 67);
+    assert_eq!(parsed.len(), 69);
     assert_eq!(
         parsed.iter().filter(|r| r.retired_by.is_empty()).count(),
-        66
+        68
     );
     assert_eq!(
         parsed
@@ -154,6 +154,37 @@ fn frozen_exits_and_every_live_envelope_round_trip() {
     assert_eq!(
         Refusal::at(REF_238, "ledger.head").unwrap().exit(),
         ExitCode(6)
+    );
+}
+
+#[test]
+fn support_guards_keep_lawful_recovery_without_unbuilt_commands() {
+    assert_eq!(code(123), REF_123);
+    assert_eq!(code(257), REF_257);
+    for (code, location, repair) in [
+        (
+            REF_123,
+            "domain.quantile",
+            "joint draws on (RealizationSetId, r)",
+        ),
+        (REF_257, "domain.evalid", "one explicit EVALID"),
+    ] {
+        let refusal = Refusal::at(code, location).unwrap();
+        assert_eq!(refusal.exit(), ExitCode(3));
+        assert!(!refusal.retryable());
+        assert!(refusal.fix_cmd().is_none());
+        assert!(refusal.requires_input().is_empty());
+        assert!(refusal.fix_hint().contains(repair));
+        let bytes = canonical::to_bytes(&refusal).unwrap();
+        assert_eq!(canonical::from_bytes::<Refusal>(&bytes).unwrap(), refusal);
+    }
+    assert_eq!(
+        row(REF_123).unwrap().fix_cmd.as_deref(),
+        Some("fforest risk cvar --world <w>")
+    );
+    assert_eq!(
+        row(REF_257).unwrap().fix_cmd.as_deref(),
+        Some("fforest data corpus audit --manifest <p> --check-evalid")
     );
 }
 #[test]

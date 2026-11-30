@@ -256,7 +256,7 @@ pub struct RefusalRow {
 }
 
 static ROWS: LazyLock<Vec<RefusalRow>> = LazyLock::new(rows::generated_rows);
-/// The 67 completed BD-040 catalogue rows, including the 227 tombstone.
+/// Completed catalogue rows, including the 227 tombstone.
 pub fn catalogue() -> &'static [RefusalRow] {
     &ROWS
 }

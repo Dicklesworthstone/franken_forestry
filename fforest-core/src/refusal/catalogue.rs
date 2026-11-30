@@ -19,7 +19,7 @@ const FIELDS: &[&str] = &[
     "alternatives",
 ];
 
-/// Read and validate the 67 rows whose teaching fields are owned by BD-040.
+/// Read and validate the completed BD-040 rows and the two support guard rows.
 /// Other rows retain their existing owners and are not treated as completed.
 pub fn parse_owned_catalogue(source: &str) -> Result<Vec<RefusalRow>, RefusalError> {
     let doc = crate::registry::parse("registries/refusals.toml", source.as_bytes())
@@ -247,9 +247,11 @@ pub(super) fn validate_row(row: &RefusalRow) -> Result<(), RefusalError> {
     let expected_template = match row.code.0 {
         105 | 106 | 109 => Some("fforest units cards --from <from> --to <to>"),
         119 => Some("fforest landbase diff <a> <b>"),
+        123 => Some("fforest risk cvar --world <w>"),
         221 | 224 => Some(
             "fforest forecast register --question {question} --dist {dist} --rule {rule} --baseline {baseline}",
         ),
+        257 => Some("fforest data corpus audit --manifest <p> --check-evalid"),
         304 => Some("fforest effect request-authority <digest> --card"),
         308 => Some("fforest world show"),
         329 => Some("fforest effect status <digest>"),

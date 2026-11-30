@@ -10,7 +10,7 @@ the kernels read no ledger, clock, files, network, environment or randomness.
 
 ## Ownership and exclusions
 
-Implemented portions of BD-042/044/045/047:
+Implemented portions of BD-042/043/044/045/047:
 
 - `claim::evidence`: the exact NL-2 meet, partial comparison, conversion ceiling and Value/Selection/Audit class projection.
 - `claim::interval`: immutable typed interval regions, semantic-kind guards and strict P-8 DTO round trips.
@@ -20,12 +20,15 @@ Implemented portions of BD-042/044/045/047:
   exact-unit checks and canonical P-8 round trips.
 - `claim::provenance`: bounded direct-edge metadata, exact 33-byte records, CAS spill preparation
   and authenticated resolution of the complete direct input roster.
+- `claim::support`: additivity/support admission, exact disjoint or overlap-merged atom coverage,
+  checked coarse FIA support and directional landbase-amendment decisions.
 - `absence`: A0–A4 classification for an already split footprint; exact negative-survey Bayes updates; explicit
   repeat-visit joint laws; occupancy transitions/bounds; separate clearance sensitivity, coverage and expiry checks.
 
 The full immutable `Claim`, FMT-CLAIM-1/2, `Color`, FMT-ASSESS-1 and capability-backed assessment construction
 remain pending. `StateAssessment` is explicitly a narrower projection, not a substitute for those objects.
-Measurand, support geometry, family-transform admission, causal identification, calibration verification, UU terms,
+Measurand-family admission, geometric atom generation, family-transform admission, causal identification,
+calibration verification, UU terms,
 ledger-backed provenance storage, authority signatures and the complete NL-1…NL-14 derivation engine
 are not implemented here.
 
@@ -51,6 +54,29 @@ anchor and policy. Constructing one neither verifies the referenced claim body n
 binds closed probability intervals for colonization and extinction. Their strict P-8 bytes use the plan's
 `FMT-SURVEYLIK-1/observation` and `/transition` hash domains. They are inputs, not admission capabilities.
 The full FMT-SURVEYLIK-1 record awaits Support/SupportAtoms and calendar integration.
+
+`claim::support::check` consumes caller-supplied `SupportAtoms` and optional `AmendmentProof` facts.
+It admits matching temporal support, additivity, method, unit and basis identities, then proves
+the exact integer-cm² atom union. Sum/Mean require disjoint atoms; Join can merge identical atoms
+once. Conflicting areas, unknown coverage, duplicate source atoms, missing target coverage and
+atoms outside the target all fail. `CheckedCoverage` retains the union, checked u64 area and
+per-input areas; no area fraction redistributes a partial observation. WeightedMean records its
+required WeightKind; only Area weights come from coverage. Numeric quantities, non-area weights,
+population expansion factors and estimator variances are not invented by this admission API.
+
+`FuzzedPoint` is an immutable checked payload retaining its admitted GridSpec: grid side must be
+at least max(2,000 m, radius), and swapped plots require County support. Every operation rechecks
+the retained definition and input-to-input resolution, so a broad target cannot authorize a
+finer join. Evaluation mixing/missing EVALID uses 257; quantile arithmetic uses 103, and moving
+marginal quantiles onto an aggregate target uses 123 with joint-realization recovery guidance.
+Nominal FIA coordinates and plot identifiers stay outside this API. Stand-to-cell disaggregation
+remains refused under the M0 default. Non-additive mix-rule metadata does not grant registration.
+
+A different target Landbase requires a directional unchanged-support/measurand proof; an explicit
+target cannot erase a named source Landbase to bypass later amendment checks. Unknown
+or absent proof refuses 119, false returns an explicit ReEstimate outcome with no carried value,
+and true permits subsequent coverage checks on the destination Landbase. The returned evidence
+is an input ceiling, not a newly admitted Claim, estimator, conservation certificate or authority.
 
 `Representation` supports Closed, Ensemble, Quantiles, Interval, Category, Projected and Refused.
 Quantile probabilities must be finite, strictly ascending and inside (0,1); values must be finite

@@ -4,6 +4,7 @@ pub mod evidence;
 pub mod interval;
 pub mod provenance;
 pub mod representation;
+pub mod support;
 pub mod state;
 
 pub use evidence::EdgeKind;

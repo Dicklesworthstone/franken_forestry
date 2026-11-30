@@ -11,6 +11,9 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+#[path = "p8/float.rs"]
+mod float;
+
 /// FFOREST-REF-218 DigestMismatch: the P-8 decoder's refusal (exit 8).
 pub const REFUSAL_CODE: u16 = 218;
 
@@ -32,6 +35,12 @@ pub enum Value {
 pub struct Error {
     pub at: usize,
     pub message: String,
+}
+
+impl Error {
+    fn new(at: usize, message: impl Into<String>) -> Self {
+        error(at, message)
+    }
 }
 
 impl fmt::Display for Error {
@@ -179,50 +188,7 @@ fn write_str(s: &str, out: &mut String) {
 /// ES2015 `Number::toString` (RFC 8785 §3.2.2.3) of a finite `f64`: shortest round-trip digits, fixed notation
 /// for `1e-6 <= |x| < 1e21`, otherwise `d[.ddd]e±n`; `-0.0` is `0`.
 pub fn format_f64(x: f64) -> Result<String, String> {
-    if !x.is_finite() {
-        return Err(format!("{x} is not a finite number"));
-    }
-    if x == 0.0 {
-        return Ok("0".to_owned());
-    }
-    // `{:e}` prints the shortest digits that round-trip, as `d[.ddd]e<exp>`.
-    let sci = format!("{:e}", x.abs());
-    let (mantissa, exp) = sci
-        .split_once('e')
-        .ok_or("float formatting lost its exponent")?;
-    let exp: i32 = exp
-        .parse()
-        .map_err(|_| "float formatting gave a bad exponent")?;
-    let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
-    let k = digits.len() as i32;
-    let n = exp + 1;
-    let mut s = String::new();
-    if x < 0.0 {
-        s.push('-');
-    }
-    if k <= n && n <= 21 {
-        s.push_str(&digits);
-        s.push_str(&"0".repeat((n - k) as usize));
-    } else if 0 < n && n <= 21 {
-        s.push_str(&digits[..n as usize]);
-        s.push('.');
-        s.push_str(&digits[n as usize..]);
-    } else if -6 < n && n <= 0 {
-        s.push_str("0.");
-        s.push_str(&"0".repeat((-n) as usize));
-        s.push_str(&digits);
-    } else {
-        let e = n - 1;
-        s.push_str(&digits[..1]);
-        if k > 1 {
-            s.push('.');
-            s.push_str(&digits[1..]);
-        }
-        s.push('e');
-        s.push(if e >= 0 { '+' } else { '-' });
-        s.push_str(&e.abs().to_string());
-    }
-    Ok(s)
+    float::format_f64(x).map_err(|e| e.message)
 }
 
 /// Decode canonical P-8 bytes. Any byte sequence the encoder would not emit for the decoded value refuses 218:
@@ -492,4 +458,5 @@ impl Parser<'_> {
 }
 
 #[cfg(test)]
+#[path = "p8/tests.rs"]
 mod tests;

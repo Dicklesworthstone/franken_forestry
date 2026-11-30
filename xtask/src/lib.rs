@@ -67,3 +67,6 @@ pub mod stack;
 mod testkit;
 pub mod toml;
 pub mod verbs;
+
+// Shared registry grammar uses the same canonical numeric formatter in both closures.
+pub(crate) use p8 as canonical_json;

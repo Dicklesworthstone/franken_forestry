@@ -160,3 +160,31 @@ fn round_trip_property() {
         assert_eq!(encode(&decode(&bytes).unwrap()).unwrap(), bytes);
     }
 }
+
+#[test]
+fn es2015_midpoint_uses_even_decimal_significand() {
+    let value = f64::from_bits(0x43143ff3c1cb0959);
+    assert_eq!(format_f64(value).unwrap(), "1424953923781206.2");
+    assert_eq!(format_f64(-value).unwrap(), "-1424953923781206.2");
+    assert_eq!(encode(&Value::Float(value)).unwrap(), b"1424953923781206.2");
+    // Both decimals parse to the same binary64; only the canonical one is legal.
+    assert!(decode(b"1424953923781206.3").is_err());
+    assert!(decode(b"1424953923781206.2").is_ok());
+}
+
+#[test]
+fn p8_float_engine_matches_core_bytes_and_v8_oracle() {
+    assert_eq!(
+        include_bytes!("float.rs").as_slice(),
+        include_bytes!("../../../fforest-core/src/canonical/float.rs").as_slice(),
+    );
+    let oracle = include_str!("../../../fforest-core/tests/fixtures/canonical/f64_v8.tsv");
+    let mut count = 0;
+    for row in oracle.lines().filter(|row| !row.starts_with('#')) {
+        let (bits, expected) = row.split_once('\t').unwrap();
+        let value = f64::from_bits(u64::from_str_radix(bits, 16).unwrap());
+        assert_eq!(format_f64(value).unwrap(), expected, "{bits}");
+        count += 1;
+    }
+    assert_eq!(count, 4096);
+}

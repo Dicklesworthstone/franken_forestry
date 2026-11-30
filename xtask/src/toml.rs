@@ -833,45 +833,8 @@ fn write_string(out: &mut String, s: &str) {
 /// P-8 number text (ES2015 / RFC 8785 §3.2.2.3 shortest round-trip: fixed for 1e-6 <= |x| < 1e21, otherwise
 /// `d[.ddd]e±n`), with `-0.0` written as zero and `.0` appended when the text would otherwise read as an integer.
 fn format_float(f: f64) -> String {
-    if f == 0.0 {
-        return "0.0".to_owned();
-    }
-    let shortest = format!("{:e}", f.abs());
-    let (mantissa, exponent) = shortest
-        .split_once('e')
-        .expect("LowerExp output has an exponent");
-    let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
-    let k = digits.len() as i32;
-    let n = exponent
-        .parse::<i32>()
-        .expect("LowerExp exponent is an integer")
-        + 1;
-    let mut s = String::new();
-    if f < 0.0 {
-        s.push('-');
-    }
-    if (k..=21).contains(&n) {
-        s.push_str(&digits);
-        s.push_str(&"0".repeat((n - k) as usize));
-    } else if (1..=21).contains(&n) {
-        s.push_str(&digits[..n as usize]);
-        s.push('.');
-        s.push_str(&digits[n as usize..]);
-    } else if (-5..=0).contains(&n) {
-        s.push_str("0.");
-        s.push_str(&"0".repeat((-n) as usize));
-        s.push_str(&digits);
-    } else {
-        let e = n - 1;
-        s.push_str(&digits[..1]);
-        if k > 1 {
-            s.push('.');
-            s.push_str(&digits[1..]);
-        }
-        s.push('e');
-        s.push(if e < 0 { '-' } else { '+' });
-        s.push_str(&e.abs().to_string());
-    }
+    let mut s =
+        crate::canonical_json::format_f64(f).expect("to_canonical precondition: finite float");
     if !s.contains('.') && !s.contains('e') {
         s.push_str(".0");
     }
@@ -882,3 +845,28 @@ fn format_float(f: f64) -> String {
 mod prop;
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod canonical_number_tests {
+    use super::{parse, to_canonical};
+
+    #[test]
+    fn float_ties_follow_p8_round_to_even() {
+        // RFC 8785 Appendix B: the exact value is 1424953923781206.25.
+        // Rust's LowerExp gives ...6.3; ES2015 must choose the even ...6.2.
+        for (input, expected) in [
+            ("1424953923781206.25", "1424953923781206.2"),
+            ("-1424953923781206.25", "-1424953923781206.2"),
+            ("-0.0", "0.0"),
+            ("1e20", "100000000000000000000.0"),
+            ("1e21", "1e+21"),
+            ("1e-6", "0.000001"),
+            ("1e-7", "1e-7"),
+        ] {
+            let doc = parse("number.toml", format!("x = {input}\n").as_bytes()).unwrap();
+            let bytes = to_canonical(&doc);
+            assert_eq!(bytes, format!("x = {expected}\n").as_bytes());
+            assert_eq!(to_canonical(&parse("number.toml", &bytes).unwrap()), bytes);
+        }
+    }
+}

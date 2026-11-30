@@ -1,0 +1,70 @@
+# M0 Week-1 mirror selection (BD-115, B3D-WP-03-13, -36, -37, -82)
+
+One rationale line per `registries/m0_week1_mirror.toml` row. `tools/week1/capture.py` refuses to start (exit 8, naming
+each row) while any manifest row lacks its line here, and a row whose line carries no `verified=` date makes no request
+and stays Pending/268.
+
+**Owner review: NOT YET RECORDED.** These lines are a first draft prepared from the bead text. The Data Lead names or
+corrects each row, and the owner reviews and records the list here before the live capture. Nothing below is an
+owner decision.
+
+## Line format
+
+`- <source_id> <release> | tier=<T1|T2|T3|PROTECTED> | verified=<YYYY-MM-DD> | terms=<url> | note=<text> | <rationale>`
+
+- `tier` decides where raw bytes go: T1 and T2 under `mirror/week1/raw/`, T3 and PROTECTED (statutorily confidential
+  or microdata) under `custody/week1/raw/`. A missing or unknown tier is treated as PROTECTED (fail closed).
+- `verified` is the Data Lead's verification date for the publisher URL. App. E.7 records its endpoints as verified
+  2026-11-28 unless marked; rows marked unverified there carry no date, so they stay Pending/268 until the Data Lead
+  verifies them.
+- `terms` is the URL of the terms bytes the row's `terms_sha256` pins. The bead gives one (BLS). For every other row
+  the Data Lead supplies it; without it the row stays Pending/268 and no request is made.
+- `note` carries the POP_EVAL same-table note (the state SQLite member is the same table as the CSV; BD-099 checks it
+  by content digest).
+
+Tiers below are proposals, conservative where unsure (T3 for state and commercial-adjacent publishers).
+
+## Rationale lines (candidate rows; each is commented out in the manifest until its `terms_sha256` is pinned)
+
+- usfs.tpo program-page | tier=PROTECTED | verified=2026-11-28 | TPO/NRUM program page: TPO mill data are statutorily confidential (7 U.S.C. 2276) and at risk with the USFS restructuring (E269)
+- usfs.treemap 2023 | tier=T1 | verified=2026-11-28 | TreeMap 2023 (DOI RDS-2026-0038): pinned vintage for the MVC-0 stand priors (BD-101)
+- usfs.lcms v2025-11 | tier=T1 | verified=2026-11-28 | LCMS v2025-11: land-cover and change layer pinned by BD-101
+- usfs.rda archive-index | tier=T1 | verified=2026-11-28 | RDA archive index: entry point for the at-least-two loblolly RDA trials the Data Lead selects
+- landfire.conus 2025-CONUS-Final | tier=T1 | verified=2026-11-28 | LANDFIRE 2025 CONUS Final: the vintage BD-101 pins
+- nrcs.ssurgo download-page | tier=T1 | note=timeout or bot-blocked on 2026-11-28 (App. E.7 dagger); not verified | SSURGO for the East TX + W. LA wedge survey areas the Data Lead names (BD-101)
+- nrcs.sda service-root | tier=T1 | verified=2026-11-28 | Soil Data Access service root, the SSURGO query endpoint
+- epa.ghgrp_reconsideration 2025-09-16 | tier=T1 | verified=2026-11-28 | GHGRP reconsideration proposal (repeal of subpart AA proposed Sept 2025, E275); facility data URL still needed
+- ldaf.quarterly 2026-Q1 | tier=T3 | verified=2026-11-28 | LDAF quarterly Q1 2026 cited in App. E.4 (B3D-WP-03-37); LDAF -28% revision series (C056, C100)
+- ldaf.quarterly 2026-Q2 | tier=T3 | verified=2026-11-28 | LDAF quarterly Q2 2026 cited in App. E.4 (B3D-WP-03-37)
+- bcgov.iam 2026 | tier=T3 | verified=2026-11-28 | BC Interior Appraisal Manual 2026 master (BD-104)
+- ornl.daymet V4R1 | tier=T2 | verified=2026-11-28 | Daymet V4 R1 climate driver (BD-104)
+- ornl.bt23 BT23 | tier=T2 | verified=2026-11-28 | BT23 forestry download (BD-104)
+
+## Candidate rows whose release label the Data Lead still has to choose
+
+| source_id | publisher URL (App. E.7) | verification | why it is wanted |
+|---|---|---|---|
+| tamu.ttpt (two or more issues) | https://tfsweb.tamu.edu/forest-land/forest-industry-economics/timber-price-trends/ | verified 2026-11-28 | TTPT revises prices (TTPT fn. 4, C056); at least the two most recent bi-monthly issues at the capture date |
+| wadnr.auction_results | https://dnr.wa.gov/product-sales-and-leasing/timber-sales/timber-auction-packets/timber-auction-results | verified 2026-11-28 | WA DNR results; pre-sale packages are captured raw only (B3D-WP-03-81) |
+| bcgov.bcts | https://www2.gov.bc.ca/gov/content/industry/forestry/bc-timber-sales | not verified (BCTS bulk CSV export is [U]) | BCTS (BD-104) |
+| bcgov.cam | https://www2.gov.bc.ca/gov/content/industry/forestry/competitive-forest-industry/timber-pricing/coast-timber-pricing/coast-appraisal-manual-and-amendments | verified 2026-11-28 | BC CAM, separate from IAM |
+| bls.ppi_wpu0811 | https://data.bls.gov/timeseries/WPU0811 (terms: https://www.bls.gov/opub/copyright-information.htm) | verified 2026-11-28 | BLS PPI WPU0811 |
+| census.nrc | https://www.census.gov/construction/nrc/ | verified 2026-11-28 | Census NRC |
+| census.bps | https://www.census.gov/construction/bps/ | verified 2026-11-28 | Census BPS |
+| fred.houst | https://fred.stlouisfed.org/series/HOUST | not verified (dagger) | HOUST as comparison only |
+| eia.diesel | https://www.eia.gov/petroleum/gasdiesel/ | verified 2026-11-28 | diesel price driver |
+| prism.800m | https://prism.oregonstate.edu | verified 2026-11-28 | PRISM 800 m climate driver |
+
+## Not yet rows: no verified publisher URL (no URL is guessed; each stays Pending/268 until the Data Lead records one)
+
+| Family | What is missing |
+|---|---|
+| FIADB state SQLite, TX LA AL MS GA OR WA | App. E.7 gives `.../Databases/SQLite_FIADB_<ST>.zip` with an elided prefix; the full URL per state is needed. FIADB is PROTECTED (custody). |
+| POP_EVAL CSVs, same states | URLs are not in E.7 (B3D-WP-03-36). The row's line records the verification date and the note that the state SQLite member is the same table. |
+| GHGRP subpart AA facility data | URL not in E.7 (B3D-WP-03-36) |
+| IDS survey layers and extents, pre-2025 years | URLs not in E.7; IDS years and extents are the Data Lead's choice (E270) |
+| Treesearch items | URLs follow the Data Lead's selection; Treesearch is "under review" (R6:90) |
+| At least two loblolly RDA trials | trial URLs follow the Data Lead's selection |
+| SSURGO survey areas, East TX + W. LA wedge | survey-area list is the Data Lead's; OPEN-DATA-1's county list (week 3) only narrows use later |
+| WA DNR archived pre-sale packages | package URLs not in E.7 |
+| MVC-0 driver release labels | the Data Lead names them |

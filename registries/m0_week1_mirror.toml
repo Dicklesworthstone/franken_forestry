@@ -1,0 +1,161 @@
+# registries/m0_week1_mirror.toml (FMT-MIRROR-WEEK1-1, BD-115), §30.6 TOML; key (source_id, release), unique
+#
+# STATUS: NO ACTIVE ROWS YET. Every row needs `terms_sha256`, the SHA-256 of the terms bytes the request pins, and
+# nobody can know that digest without fetching the terms page. The bead prescribes no placeholder for an unpinned
+# digest, so no row carries an invented one. The candidate rows below are COMMENTED OUT. Each is complete except for
+# `terms_sha256`; the Data Lead also adds the row's `terms=<url>` field on its rationale line in
+# docs/delivery/m0_week1_selection.md. To activate a row: fetch the terms bytes as the fforest-mirror account, hash
+# them, replace the placeholder with the real 64 lowercase hex digest and remove the leading `# `.
+#
+# Row shape (four keys, no others; a fifth key, a duplicate (source_id, release) or a terms_sha256 that is not 64
+# lowercase hex is refused; so is any construct outside the §30.6 subset, with 527):
+#   [[source]]
+#   source_id = "..."       # unversioned registries/sources.toml key: <publisher>.<series>[.<region>]
+#   url = "https://..."     # publisher URL of the release
+#   release = "..."         # publisher release or vintage label requested
+#   terms_sha256 = "..."    # 64 lowercase hex, SHA-256 of the terms bytes the request pins
+#
+# URLs below are the ones the bead's "Endpoints to use" list (App. E.7) names. Not guessed, not listed here:
+# FIADB state SQLite zips and POP_EVAL CSVs, GHGRP subpart AA facility data, IDS survey layers and extents, the RDA
+# trial pages, Treesearch items, WA DNR pre-sale packages, SSURGO survey-area downloads, MVC-0 driver release URLs.
+# Those need the Data Lead's verified canonical URL first (B3D-WP-03-36); see docs/delivery/m0_week1_selection.md.
+#
+# [[source]]
+# source_id = "usfs.tpo"
+# url = "https://research.fs.usda.gov/programs/nrum"
+# release = "program-page"
+# terms_sha256 = "<owner: 64 lowercase hex>"
+#
+# [[source]]
+# source_id = "usfs.treemap"
+# url = "https://doi.org/10.2737/RDS-2026-0038"
+# release = "2023"
+# terms_sha256 = "<owner: 64 lowercase hex>"
+#
+# [[source]]
+# source_id = "usfs.lcms"
+# url = "https://data.fs.usda.gov/geodata/rastergateway/LCMS/"
+# release = "v2025-11"
+# terms_sha256 = "<owner: 64 lowercase hex>"
+#
+# [[source]]
+# source_id = "usfs.rda"
+# url = "https://www.fs.usda.gov/rds/archive/"
+# release = "archive-index"
+# terms_sha256 = "<owner: 64 lowercase hex>"
+#
+# [[source]]
+# source_id = "landfire.conus"
+# url = "https://www.landfire.gov/data/lf2025"
+# release = "2025-CONUS-Final"
+# terms_sha256 = "<owner: 64 lowercase hex>"
+#
+# [[source]]
+# source_id = "nrcs.ssurgo"
+# url = "https://www.nrcs.usda.gov/resources/data-and-reports/soil-survey-geographic-database-ssurgo"
+# release = "download-page"
+# terms_sha256 = "<owner: 64 lowercase hex>"
+#
+# [[source]]
+# source_id = "nrcs.sda"
+# url = "https://sdmdataaccess.nrcs.usda.gov"
+# release = "service-root"
+# terms_sha256 = "<owner: 64 lowercase hex>"
+#
+# [[source]]
+# source_id = "epa.ghgrp_reconsideration"
+# url = "https://www.federalregister.gov/documents/2025/09/16/2025-17923/reconsideration-of-the-greenhouse-gas-reporting-program"
+# release = "2025-09-16"
+# terms_sha256 = "<owner: 64 lowercase hex>"
+#
+# [[source]]
+# source_id = "ldaf.quarterly"
+# url = "https://www.ldaf.la.gov/land/forestry/forestry-reports"
+# release = "2026-Q1"
+# terms_sha256 = "<owner: 64 lowercase hex>"
+#
+# [[source]]
+# source_id = "ldaf.quarterly"
+# url = "https://www.ldaf.la.gov/land/forestry/forestry-reports"
+# release = "2026-Q2"
+# terms_sha256 = "<owner: 64 lowercase hex>"
+#
+# TTPT: the Data Lead lists the two most recent bi-monthly issues at the capture date (B3D-WP-03-37); the release
+# labels are theirs to choose, so only the shape is shown. At least two rows with distinct releases are required.
+# [[source]]
+# source_id = "tamu.ttpt"
+# url = "https://tfsweb.tamu.edu/forest-land/forest-industry-economics/timber-price-trends/"
+# release = "<Data Lead: most recent issue label>"
+# terms_sha256 = "<owner: 64 lowercase hex>"
+#
+# [[source]]
+# source_id = "wadnr.auction_results"
+# url = "https://dnr.wa.gov/product-sales-and-leasing/timber-sales/timber-auction-packets/timber-auction-results"
+# release = "<Data Lead: capture-date label>"
+# terms_sha256 = "<owner: 64 lowercase hex>"
+#
+# [[source]]
+# source_id = "bcgov.bcts"
+# url = "https://www2.gov.bc.ca/gov/content/industry/forestry/bc-timber-sales"
+# release = "<Data Lead: capture-date label>"
+# terms_sha256 = "<owner: 64 lowercase hex>"
+#
+# [[source]]
+# source_id = "bcgov.iam"
+# url = "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/forestry/timber-pricing/interior-timber-pricing/interior-appraisal-manual/iam_2026_master_b.pdf"
+# release = "2026"
+# terms_sha256 = "<owner: 64 lowercase hex>"
+#
+# [[source]]
+# source_id = "bcgov.cam"
+# url = "https://www2.gov.bc.ca/gov/content/industry/forestry/competitive-forest-industry/timber-pricing/coast-timber-pricing/coast-appraisal-manual-and-amendments"
+# release = "<Data Lead: capture-date label>"
+# terms_sha256 = "<owner: 64 lowercase hex>"
+#
+# [[source]]
+# source_id = "bls.ppi_wpu0811"
+# url = "https://data.bls.gov/timeseries/WPU0811"
+# release = "<Data Lead: capture-date label>"
+# terms_sha256 = "<owner: 64 lowercase hex>"
+#
+# [[source]]
+# source_id = "census.nrc"
+# url = "https://www.census.gov/construction/nrc/"
+# release = "<Data Lead: capture-date label>"
+# terms_sha256 = "<owner: 64 lowercase hex>"
+#
+# [[source]]
+# source_id = "census.bps"
+# url = "https://www.census.gov/construction/bps/"
+# release = "<Data Lead: capture-date label>"
+# terms_sha256 = "<owner: 64 lowercase hex>"
+#
+# [[source]]
+# source_id = "fred.houst"
+# url = "https://fred.stlouisfed.org/series/HOUST"
+# release = "<Data Lead: capture-date label>"
+# terms_sha256 = "<owner: 64 lowercase hex>"
+#
+# [[source]]
+# source_id = "eia.diesel"
+# url = "https://www.eia.gov/petroleum/gasdiesel/"
+# release = "<Data Lead: capture-date label>"
+# terms_sha256 = "<owner: 64 lowercase hex>"
+#
+# [[source]]
+# source_id = "ornl.daymet"
+# url = "https://daac.ornl.gov/cgi-bin/dsviewer.pl?ds_id=2129"
+# release = "V4R1"
+# terms_sha256 = "<owner: 64 lowercase hex>"
+#
+# [[source]]
+# source_id = "prism.800m"
+# url = "https://prism.oregonstate.edu"
+# release = "<Data Lead: vintage label>"
+# terms_sha256 = "<owner: 64 lowercase hex>"
+#
+# [[source]]
+# source_id = "ornl.bt23"
+# url = "https://bioenergykdf.ornl.gov/bt23-forestry-download"
+# release = "BT23"
+# terms_sha256 = "<owner: 64 lowercase hex>"

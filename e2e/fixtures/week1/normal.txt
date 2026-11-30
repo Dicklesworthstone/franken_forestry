@@ -1,0 +1,1 @@
+week1 e2e fixture: one normal file. Bytes are stored as received.

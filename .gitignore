@@ -39,6 +39,12 @@ venv/
 
 # --- Local scratch (big scratch belongs on $BUILD_SSD, not in the repo) ---
 .scratch/
+
+# --- BD-115 capture outputs: raw downloads, receipts, custody (protected bytes and raw headers; never
+# committable in this public repo), and generated e2e logs ---
+/mirror/
+/custody/
+e2e/logs/
 *.tmp
 *.bak
 *.orig

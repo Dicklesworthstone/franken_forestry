@@ -3,8 +3,8 @@
 
 use std::process::ExitCode;
 use xtask::{
-    allowlist, artifacts, contracts, deny, drift, features, gates, layers, lifts, names, pins,
-    refusals, registries, stack, verbs,
+    allowlist, artifacts, close_reasons, contracts, deny, drift, features, gates, layers, lifts,
+    names, pins, refusals, registries, stack, verbs,
 };
 
 const USAGE: &str = "usage: xtask <command> [options]
@@ -17,6 +17,7 @@ commands:
   check-contracts [--root <dir>]
   check-names     [--root <dir>]
   check-registries [--root <dir>]
+  check-close-reasons [--root <dir>] [--issues <path>]
   check-layers    [--root <dir>] [--graph <path>]
   check-artifacts [--root <dir>] [--issues <path>] [--checks <path>]
   check-deny      [--root <dir>] [--lock <path>] [--deny <path>] [--stack <path>] [--metadata <path>]
@@ -40,6 +41,7 @@ fn main() -> ExitCode {
         Some("check-contracts") => contracts::check_command(&args[1..]),
         Some("check-names") => names::check_command(&args[1..]),
         Some("check-registries") => registries::check_command(&args[1..]),
+        Some("check-close-reasons") => close_reasons::check_command(&args[1..]),
         Some("check-layers") => layers::check_command(&args[1..]),
         Some("check-artifacts") => artifacts::check_command(&args[1..]),
         Some("check-deny") => deny::check_command(&args[1..]),

@@ -1,8 +1,10 @@
 //! BD-001 workspace-skeleton checks, run by `cargo test --locked` (std only: the bead allows no dependencies).
 //!
-//! `placeholder_layout` asserts the facts of `e2e/workspace_skeleton.sh` steps 4–5 and 8–10 from inside the test
+//! `workspace_layout` asserts the facts of `e2e/workspace_skeleton.sh` steps 4–5 and 8–10 from inside the test
 //! suite, so the layout is also guarded by the ordinary test run. It does not prove the builds (step 6) or the
-//! metadata counts (steps 1–3); the e2e script runs cargo for those.
+//! metadata counts (steps 1–3); the e2e script runs cargo for those. BD-001 left each crate an exact placeholder;
+//! content beads (BD-028 onward) replace those bodies, so what stays checked is the lasting invariant: each crate
+//! root starts with `#![forbid(unsafe_code)]`, and no member declares a dependency, licence or `[[bin]]` table.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -123,7 +125,7 @@ fn assert_member(dir: &Path, name: &str) {
             "{name}: declares a dependency table ({line})"
         );
     }
-    let mut src: Vec<String> = fs::read_dir(dir.join("src"))
+    let src: Vec<String> = fs::read_dir(dir.join("src"))
         .unwrap_or_else(|e| panic!("{name}: src/: {e}"))
         .map(|e| {
             e.expect("dir entry")
@@ -132,21 +134,19 @@ fn assert_member(dir: &Path, name: &str) {
                 .into_owned()
         })
         .collect();
-    src.sort();
-    if name == "xtask" {
-        assert_eq!(src, ["main.rs"], "xtask: src/ must hold only main.rs");
-        assert_eq!(
-            read(&dir.join("src/main.rs")),
-            format!("{FORBID}fn main() {{}}\n"),
-            "xtask: main.rs"
-        );
-    } else {
-        assert_eq!(src, ["lib.rs"], "{name}: src/ must hold only lib.rs");
-        assert_eq!(
-            read(&dir.join("src/lib.rs")),
-            FORBID,
-            "{name}: lib.rs must be exactly the forbid line"
-        );
+    let root_file = if name == "xtask" { "main.rs" } else { "lib.rs" };
+    assert!(
+        src.iter().any(|f| f == root_file),
+        "{name}: src/ lacks {root_file}"
+    );
+    for file in ["main.rs", "lib.rs"] {
+        if src.iter().any(|f| f == file) {
+            let text = read(&dir.join("src").join(file));
+            assert!(
+                text.starts_with(FORBID),
+                "{name}: {file} must start with the forbid line"
+            );
+        }
     }
 }
 
@@ -159,7 +159,7 @@ fn main_runs() {
 }
 
 #[test]
-fn placeholder_layout() {
+fn workspace_layout() {
     let root = repo_root();
     assert_workspace_root(&root, &MAIN);
     assert_workspace_root(&root.join("ingest"), &INGEST);

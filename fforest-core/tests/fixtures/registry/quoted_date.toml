@@ -1,0 +1,3 @@
+# Dates appear only as quoted strings (§40.8 partners schema).
+expires = "2028-06-30"
+requested = "2026-12-01"

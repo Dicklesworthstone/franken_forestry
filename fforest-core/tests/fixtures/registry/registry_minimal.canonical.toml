@@ -1,0 +1,20 @@
+title = "Sabine Pine \"wedge\""
+note = "tab\there\u001f"
+path = "C:\\registries\\verbs"
+owner.section = "§30.9"
+count = 42
+ratio = 100.0
+share = 0.25
+enabled = true
+expires = "2028-06-30"
+codes = [527, 8]
+[gate]
+id = "GATE-DATA-02"
+min = -3
+[[verb]]
+name = "plan"
+[verb.mcp]
+tool = "fforest_plan"
+[[verb]]
+name = "verify"
+tags = ["a", "b"]

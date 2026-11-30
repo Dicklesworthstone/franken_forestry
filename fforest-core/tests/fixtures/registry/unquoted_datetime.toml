@@ -1,0 +1,4 @@
+# planted: offset date-time literal inside a table
+[window]
+start = "2026-12-01"
+at = 1979-05-27T07:32:00Z

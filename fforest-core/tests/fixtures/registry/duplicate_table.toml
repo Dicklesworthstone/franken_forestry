@@ -1,0 +1,5 @@
+# planted: duplicate table header
+[gate]
+id = "a"
+[gate]
+min = 1

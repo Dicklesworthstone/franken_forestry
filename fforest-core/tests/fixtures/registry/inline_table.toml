@@ -1,0 +1,3 @@
+# planted: inline table (write a subtable instead)
+ok = 1
+bad = { a = 1 }

@@ -1,0 +1,6 @@
+[[verb]]
+name = "plan"
+[[verb]]
+name = "verify"
+[verb.mcp]
+tool = "fforest_verify"

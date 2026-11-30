@@ -1,0 +1,5 @@
+# planted: [verb] and [[verb]] for one path
+[verb]
+name = "a"
+[[verb]]
+name = "b"

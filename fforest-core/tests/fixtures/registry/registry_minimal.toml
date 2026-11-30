@@ -1,0 +1,28 @@
+# §30.6 registry subset: one of each supported construct (BD-028 clean fixture).
+title = "Sabine Pine \"wedge\""  # basic string with escapes
+note = "tab\there\u001F"
+path = 'C:\registries\verbs'  # literal string
+owner.section = "§30.9"  # dotted key
+count = 42
+ratio = 1e2
+share = 0.25
+enabled = true
+expires = "2028-06-30"  # dates only as quoted strings
+codes = [
+  527,  # an inner comment
+  8,
+]
+
+[gate]
+id = "GATE-DATA-02"
+min = -3
+
+[[verb]]
+name = "plan"
+
+[verb.mcp]
+tool = "fforest_plan"
+
+[[verb]]
+name = "verify"
+tags = ["a", 'b']

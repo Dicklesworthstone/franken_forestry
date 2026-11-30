@@ -1,0 +1,9 @@
+# [[verb]] then [verb.mcp]: the subtable binds the last verb element (FMT-VERBS-1).
+[[verb]]
+name = "plan"
+
+[[verb]]
+name = "verify"
+
+[verb.mcp]
+tool = "fforest_verify"

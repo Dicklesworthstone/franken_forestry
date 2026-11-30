@@ -1,0 +1,26 @@
+# BD-028 fixture expectations: fixture	test	ok | 527@<line> <Construct>
+registry_minimal.toml	registry_minimal_round_trips	ok
+quoted_date.toml	quoted_date_is_string	ok
+array_subtable.toml	array_subtable_binds_last_element	ok
+multiline_array.toml	multiline_array_trailing_comma_and_comments_ok	ok
+inline_table.toml	inline_table_refused	527@3 InlineTable
+multiline_basic.toml	multiline_basic_refused	527@3 MultilineString
+multiline_literal.toml	multiline_literal_refused	527@3 MultilineString
+unquoted_date.toml	unquoted_date_refused	527@3 DateLiteral
+unquoted_time.toml	unquoted_time_refused	527@3 DateLiteral
+unquoted_datetime.toml	unquoted_datetime_refused	527@4 DateLiteral
+inf.toml	inf_refused	527@3 Inf
+plus_inf.toml	plus_inf_refused	527@3 Inf
+minus_inf.toml	minus_inf_refused	527@3 Inf
+nan.toml	nan_refused	527@4 Nan
+quoted_key.toml	quoted_key_refused	527@3 QuotedKey
+digit_separator.toml	digit_separator_refused	527@3 DigitSeparator
+hex_integer.toml	hex_integer_refused	527@3 NonDecimalInteger
+octal_integer.toml	octal_integer_refused	527@3 NonDecimalInteger
+binary_integer.toml	binary_integer_refused	527@3 NonDecimalInteger
+leading_plus_integer.toml	leading_plus_integer_refused	527@3 LeadingPlus
+leading_plus_float.toml	leading_plus_float_refused	527@3 LeadingPlus
+duplicate_key.toml	duplicate_key_refused	527@4 DuplicateKey
+duplicate_table.toml	duplicate_table_refused	527@4 DuplicateTable
+array_table_collision.toml	array_table_collision_refused	527@4 ArrayTableCollision
+invalid_utf8.toml	invalid_utf8_refused	527@3 InvalidUtf8

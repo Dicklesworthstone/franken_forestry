@@ -1,0 +1,13 @@
+# Multi-line arrays: a trailing comma and comments between elements are allowed.
+layers = [
+  "S0",  # core
+  # a whole-line comment between elements
+  "K4",
+  "T",
+]
+nested = [
+  [1, 2],
+  [3,],
+]
+empty = [
+]

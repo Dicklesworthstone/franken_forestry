@@ -1,0 +1,5 @@
+# planted: nan inside a multi-line array
+xs = [
+  1.0,
+  nan,
+]

@@ -1,0 +1,5 @@
+# planted: multi-line basic string
+ok = 1
+bad = """
+two lines
+"""

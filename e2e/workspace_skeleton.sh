@@ -105,11 +105,14 @@ for d, n in members:
         if l.startswith("license"): v["manifest_values"].append(f"{n}: has {l}")
         if l.startswith("[[bin]]"): v["placeholders"].append(f"{n}: declares [[bin]]")
         if l.startswith("[") and "dependencies" in l: v["placeholders"].append(f"{n}: has {l}")
-    src = sorted(os.listdir(os.path.join(root, d, "src")))
-    want_file, want_text = ("main.rs", FORBID + "fn main() {}\n") if n == "xtask" else ("lib.rs", FORBID)
-    if src != [want_file]: v["placeholders"].append(f"{n}: src/ holds {src}")
-    elif open(os.path.join(root, d, "src", want_file), encoding="utf-8").read() != want_text:
-        v["placeholders"].append(f"{n}: {want_file} is not the placeholder text")
+    # BD-001 left exact placeholders; content beads replace the bodies, so the lasting check is that each crate
+    # root exists and starts with the forbid line.
+    src = os.listdir(os.path.join(root, d, "src"))
+    want_file = "main.rs" if n == "xtask" else "lib.rs"
+    if want_file not in src: v["placeholders"].append(f"{n}: src/ lacks {want_file}")
+    for f in ("main.rs", "lib.rs"):
+        if f in src and not open(os.path.join(root, d, "src", f), encoding="utf-8").read().startswith(FORBID):
+            v["placeholders"].append(f"{n}: {f} does not start with the forbid line")
 print(json.dumps(v))
 PY
 )"

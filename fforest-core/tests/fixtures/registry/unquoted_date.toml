@@ -1,0 +1,3 @@
+# planted: date literal (quote it: expires = "2028-06-30")
+ok = 1
+expires = 2028-06-30

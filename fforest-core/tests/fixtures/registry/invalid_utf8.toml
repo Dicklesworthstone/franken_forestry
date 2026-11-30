@@ -1,0 +1,3 @@
+# planted: invalid UTF-8 inside a string
+ok = 1
+bad = "ÿ"

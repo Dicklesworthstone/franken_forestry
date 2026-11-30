@@ -11,6 +11,8 @@ Layer: S0 core, std only (§31.5). Closure: main. Unlocked at M0.
 
 The registry reader and card-convention reader already exist. BD-031 now supplies exact timestamps,
 Gregorian dates, half-open intervals and bounded-denominator year fractions.
+BD-030 now supplies distinct typed identifiers, checked registry/prefix parsing, replay-anchor bytes,
+domain-separated BLAKE3 addresses and streaming SHA-256 external checksums.
 Ledger I/O, system clocks, time zones, growth models, runtime admission and financial policy stay outside this crate.
 
 ## Public types and formats
@@ -19,6 +21,10 @@ The time module exposes ForestTime (signed i64 microseconds from the Unix epoch)
 TimeInterval, YearFraction (reduced i128/u64 with denominator dividing L), YearBasis, Days,
 DayOffset, SeasonMask, PeriodId and PeriodKind. Its textual codecs reject noncanonical integers
 and fractions. Persisted P-8 integration belongs to BD-058.
+
+FMT-IDS-1 binds CLI prefixes to distinct types. FMT-ANCHOR-1 stores a little-endian count followed by
+(cell, sequence, 32-byte head) rows. Only ledger cells 1–8 construct; rows must be unique and ascending.
+External Sha256 and internal Digest32 remain different Rust types. Landbase CellId is not LedgerCell.
 
 ## Invariants and guards
 
@@ -39,21 +45,31 @@ encodings, denominators outside L and overflow. Arithmetic also exposes checked 
 operations. The future consuming boundary selects its registered Refusal; these library functions
 do not fabricate CLI envelopes or gate outcomes.
 
+IdError uses 110 for malformed/wrong-kind/ambiguous CLI identifiers. AnchorError and IdRegistryError
+use 218 for invalid canonical data. No implicit kind conversion, digest truncation or anchor sorting occurs.
+
 ## No claims
 
 These primitives do not claim calibrated forestry predictions, economic value, an admitted runtime
-or a completed milestone. BD-031 remains open until its full integration and gate requirements are met.
+or a completed milestone. BD-030/031 remain open until their full integration and gate requirements are met. World/label joins,
+remaining DTOs, the source-pinned SHA/BLAKE3 corpus captures and the complete refusal envelope remain unfinished.
 
 ## Stack, lifts and analogues
 
 The time implementation is dependency-free Rust. Three temporary u64 limbs keep exact intermediate
-products; the persisted representation remains i128/u64. It introduces no new dependency or lift.
+products; the persisted representation remains i128/u64.
+
+L-01 reuses the exact BLAKE3 bytes already retained for L-08, with a separate provenance-header patch.
+The FF-SIM-00 pin stays candidate under the existing P-10 rule; no origin-corpus certification or
+GATE-LIFT-01 pass is asserted. Streaming SHA-256 is forestry-owned safe Rust and uses constant memory.
 
 ## Verbs and gates
 
 No CLI verb is claimed yet. Tests cover all Gregorian dates from 1900 through 2200, 10,000 full-range
 timestamp round trips, independent Python Fraction known answers for extreme rational arithmetic,
-overflow, canonical encodings and denominator closure. Run the time tests with
+overflow, canonical encodings and denominator closure. Identifier tests exercise all 22 CLI prefixes,
+wrong-kind pairs, 10,000 replay-anchor round trips/mutations, BLAKE3 vectors and FIPS SHA-256 known answers
+including padding and arbitrary streaming splits. Run the time tests with
 cargo test -p fforest-core time. Gate records and the WP-01 freeze remain separate unfinished work.
 
 ## Split or retirement

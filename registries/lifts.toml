@@ -49,3 +49,19 @@ pattern = "fs-assimilate EnSRF"
 target = "none"
 reason = "reaches fs-exec (X-B1-6); not built in phase A (OPEN-GROW-7)"
 unlock = "none"
+
+# L-01 reuses the exact hash bytes already retained for L-08. Its source pin
+# remains candidate under FF-SIM-00 until the existing P-10 owner action lands;
+# this row does not assert GATE-LIFT-01 or origin-corpus certification.
+[[lift]]
+id = "L-01"
+origin = "frankensim"
+rev = "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+target = "fforest-core::lift::hash"
+golden = "lift::hash::tests::derive_key_domain_matches_official_vectors"
+unlock = "M0"
+[[lift.file]]
+path = "crates/fs-blake3/src/lib.rs"
+blob = "5cf0614a86d6ec7cf17a43b0e345ef74a6575a50"
+edits = ["0474c0d2af1f575c7d368d28229e74349d0ce2b8c239d3b0aba6fd81eb495a6c"]
+excluded_ranges = ["29–29"]

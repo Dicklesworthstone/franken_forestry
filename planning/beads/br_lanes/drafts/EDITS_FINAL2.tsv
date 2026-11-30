@@ -1,0 +1,25 @@
+req_id	part	old	new
+B3D-FINAL2-01	P4.md	"(`--profile core|ops|gym|finance|steward`, default `ops`; FA), plus `fforest_discover_verbs`, a `macro_start_shift`
+tool (triage, capabilities, authority queue) and `resource://fforest/{capabilities,triage,robot-docs/<topic>}`. The
+"	"(`--profile core|ops|land|gym|finance|steward`, default `ops`; FA; table below), plus `fforest_discover_verbs`,
+a `macro_start_shift` tool (triage, capabilities, authority queue) and
+`resource://fforest/{capabilities,triage,robot-docs/<topic>}`. The
+"
+B3D-FINAL2-01	P4.md	"Human presence flows through `fforest-authd`. Distribution follows
+OPEN-SUB-RIDER (D-14, §30.7, FFOREST-REF-269).
+"	"Human presence flows through `fforest-authd`. Distribution follows
+OPEN-SUB-RIDER (D-14, §30.7, FFOREST-REF-269).
+
+Each row's `mcp.profile` is its cluster's profile in the table below, and `xtask check-mcp-clusters` fails a row
+whose profile differs. The ≤ 40 per profile counts the two meta-tools. A profile that would pass 40 is fixed by
+amending this table, never by excluding a row an agent needs.
+
+| Profile | Role (§3.1) | Clusters and roots |
+|---|---|---|
+| `core` | all roles | the §29.4 roots except brief company, plus job, claim, units, substrate |
+| `ops` | operating agent (default) | world, effect, plan, decision, field |
+| `land` | operating agent: stands, regimes, schedules and wood flow | forest, schedule, woodflow |
+| `gym` | policy researcher | gym, forecast, ledger, risk |
+| `finance` | analyst | value, market, mill, acct, brief company |
+| `steward` | data steward | data, landbase, obligations, carbon |
+"

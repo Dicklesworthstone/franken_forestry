@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tomllib
 
-ROOT = sys.argv[1] if len(sys.argv) > 1 else "~/projects"
+ROOT = __import__("os").path.expanduser(sys.argv[1] if len(sys.argv) > 1 else "~/projects")
 FAILS = []
 
 

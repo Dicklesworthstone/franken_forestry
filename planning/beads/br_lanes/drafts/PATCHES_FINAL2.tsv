@@ -1,0 +1,3 @@
+id	field	old	new	reason
+BD-543	done_when	yields FMT-CORPUS-1 and FMT-LB-1, or scoped holds	yields FMT-CORPUS-1, or scoped holds	B3D B3D-WP-15a-02
+BD-141	done_when	mcp profile ops,	mcp profile steward,	B3D B3D-FINAL2-01

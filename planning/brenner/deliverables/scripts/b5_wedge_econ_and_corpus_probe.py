@@ -109,7 +109,7 @@ def probe_economics() -> None:
 
 def probe_siblings() -> None:
     print("\n=== 2. LIVE READ-ONLY SIBLING REPO VERIFICATION (2026-11-27) ===")
-    root = Path("~/projects")
+    root = Path("~/projects").expanduser()
 
     # franken_mining
     fm = root / "franken_mining"

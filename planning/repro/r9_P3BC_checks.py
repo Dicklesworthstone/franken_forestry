@@ -13,7 +13,7 @@ from pathlib import Path
 _HERE = Path(__file__).resolve()
 ROOT = (Path(sys.argv[1]) if len(sys.argv) > 1
         else _HERE.parents[2] if (_HERE.parents[2] / "planning/plan_parts").is_dir()
-        else Path("~/projects/franken_forestry"))
+        else Path("~/projects/franken_forestry").expanduser())
 drift = 0
 n = 0
 

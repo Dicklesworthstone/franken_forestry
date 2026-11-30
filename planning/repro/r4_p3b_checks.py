@@ -127,9 +127,12 @@ def normal_cdf(x):
     return erfc(-x / sqrt(2)) / 2
 
 
-def value_grid(half_life):
-    """Edge enclosure with exact lognormal mass/moment formulas and affine tail bounds."""
-    level, sigma, rate, bare, carry = 21.5, .20, 1.05, -366.47, 35
+def value_grid(half_life, bare_shift=0.0, widen=0.0):
+    """Edge enclosure with exact lognormal mass/moment formulas and affine tail bounds.
+
+    widen moves every cut and wait bound outward by that many $/ac at every age, and bare_shift moves the bare-land
+    value; both default to 0, which leaves the fixture unchanged (B3D-WP-06a-113 margin check)."""
+    level, sigma, rate, bare, carry = 21.5, .20, 1.05, -366.47 + bare_shift, 35
     pull = 2 ** (-1 / half_life)
     stationary_sd = sigma * sqrt(half_life / (2 * log(2)))
     innovation_sd = stationary_sd * sqrt(1 - pull**2)
@@ -164,14 +167,16 @@ def value_grid(half_life):
     slope, intercept = cut_slope(terminal_age), bare
     lo_values = [slope * p + intercept for p in low_edges]
     hi_values = [slope * p + intercept for p in prices]
-    unresolved, old_false = {}, False
+    unresolved, old_false, min_margin = {}, False, inf
     for age in range(terminal_age - 1, 24, -1):
-        cut_lo = [cut_slope(age) * p + bare for p in low_edges]
-        cut_hi = [cut_slope(age) * p + bare for p in prices]
-        wait_lo = [wait(p, lo_values) for p in low_edges]
-        wait_hi = [wait(p, hi_values, (slope, intercept)) for p in prices]
+        cut_lo = [cut_slope(age) * p + bare - widen for p in low_edges]
+        cut_hi = [cut_slope(age) * p + bare + widen for p in prices]
+        wait_lo = [wait(p, lo_values) - widen for p in low_edges]
+        wait_hi = [wait(p, hi_values, (slope, intercept)) + widen for p in prices]
         unresolved[age] = [j for j in range(1, 65)
                            if cut_lo[j] < wait_hi[j] and wait_lo[j] < cut_hi[j]]
+        min_margin = min([min_margin] + [max(cut_lo[j] - wait_hi[j], wait_lo[j] - cut_hi[j])
+                                         for j in range(1, 65) if j not in unresolved[age]])
         if age == 29:
             def cut_minus_wait(price):
                 mean = level * (price / level)**pull * exp(innovation_sd**2 / 2)
@@ -197,7 +202,7 @@ def value_grid(half_life):
         wait_slope = slope * mean_at_edge * pull / (max_price * rate)
         wait_intercept = (slope * mean_at_edge * (1 - pull) + intercept - carry) / rate
         slope, intercept = max(cut_slope(age), wait_slope), max(bare, wait_intercept)
-    return unresolved, cutoff, bin_at_cutoff, old_false
+    return unresolved, cutoff, bin_at_cutoff, old_false, min_margin
 
 
 def forecast_examples():
@@ -356,12 +361,18 @@ def mills():
 def main():
     fs1()
     timing()
-    _, cutoff, bin_at_cutoff, old_false = value_grid(.5)
+    _, cutoff, bin_at_cutoff, old_false, _ = value_grid(.5)
     check("old edge agreement on mixed bin", (round(cutoff, 4), bin_at_cutoff, old_false), (21.4156, 32, True))
-    unresolved, cutoff, bin_at_cutoff, _ = value_grid(2)
+    unresolved, cutoff, bin_at_cutoff, _, min_margin = value_grid(2)
     check("64-bin fixture count and age-29 bin set",
           (sum(map(len, unresolved.values())), unresolved[29], round(cutoff, 2), bin_at_cutoff),
           (38, list(range(29, 38)), 21.86, 33))
+    # B3D-WP-06a-113: outward widening by $0.01/ac at every age, with bare shifted by 0 and +/-$0.005, keeps the
+    # 38-cell count and age 29's bins; the smallest certified margin at the fixture is $0.1075/ac.
+    widened = [value_grid(2, shift, .01) for shift in (0.0, .005, -.005)]
+    check("38-cell margin: count and age-29 bins under $0.01/ac widening, bare 0/+0.005/-0.005",
+          [(sum(map(len, grid[0].values())), grid[0][29]) for grid in widened], [(38, list(range(29, 38)))] * 3)
+    check("38-cell margin: smallest certified margin at the fixture ($/ac)", round(min_margin, 4), 0.1075)
     market_gates()
     clearing()
     capital_and_cards()

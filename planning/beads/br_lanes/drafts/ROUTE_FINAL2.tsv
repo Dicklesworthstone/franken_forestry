@@ -1,0 +1,37 @@
+bead	req_id	change
+BD-300	B3D-FINAL2-01	profile list core|ops|land|gym|finance|steward (six names)
+BD-312	B3D-FINAL2-01	profile list core|ops|land|gym|finance|steward (six); BD-312 also fails a row whose profile differs from its cluster's §29.9 table profile
+BD-405	B3D-FINAL2-01	profile list core|ops|land|gym|finance|steward (six names)
+BD-497	B3D-FINAL2-01	profile list core|ops|land|gym|finance|steward (six names)
+BD-316	B3D-FINAL2-01	profile list core|ops|land|gym|finance|steward (six names)
+BD-806	B3D-FINAL2-01	profile list core|ops|land|gym|finance|steward (six names)
+BD-845	B3D-FINAL2-01	[verb.mcp] profile land (was ops)
+BD-191	B3D-FINAL2-01	[verb.mcp] profile land (was ops)
+BD-192	B3D-FINAL2-01	[verb.mcp] profile land (was ops)
+BD-193	B3D-FINAL2-01	[verb.mcp] profile land (was ops)
+BD-212	B3D-FINAL2-01	[verb.mcp] profile land (was ops)
+BD-070	B3D-FINAL2-01	[verb.mcp] profile gym (was ops)
+BD-580	B3D-FINAL2-01	[verb.mcp] profile gym (was finance)
+BD-804	B3D-FINAL2-01	[verb.mcp] profile gym (was finance)
+BD-141	B3D-FINAL2-01	[verb.mcp] profile steward (was ops)
+BD-470	B3D-FINAL2-01	[verb.mcp] profile steward (was ops)
+BD-803	B3D-FINAL2-01	[verb.mcp] profile steward (was ops)
+BD-582	B3D-FINAL2-01	[verb.mcp] profile steward (was finance)
+BD-018	B3D-FINAL2-01	substrate rows: [verb.mcp] profile core (B3D-FINAL-01); no substrate profile
+BD-329	B3D-FINAL2-01	substrate rows: [verb.mcp] profile core (B3D-FINAL-01); no substrate profile
+BD-452	B3D-FINAL2-01	substrate rows: [verb.mcp] profile core (B3D-FINAL-01); no substrate profile
+BD-822	B3D-FINAL2-01	substrate rows: [verb.mcp] profile core (B3D-FINAL-01); no substrate profile
+BD-522	B3D-FINAL2-02	max_leverage unset before the owner decides: 199 naming MaxLeverage; synthetic fixture measure only; test max_leverage_unset_refuses_199
+BD-499	B3D-FINAL2-04	Pending GATE-CARB-02 keeps M3 open; closes only by Pass or Fail with KILL-CARB-CFBRANCH; drop the flag
+BD-544	B3D-FINAL2-05	registered classes = KernelRow determinism class (BitwisePortable); bench-replay test; drop the flag
+BD-489	B3D-FINAL2-06	no production prescription producer; non-goal; drop the flag
+BD-452	B3D-FINAL2-07	twin_of prepare filter confirmed; drop the lead flag
+BD-277	B3D-FINAL2-08	fill_from_study lead: Option<Days>; 221 when several studies and no lead; tests
+BD-289	B3D-FINAL2-08	forecast register: optional --lead <days>
+BD-292	B3D-FINAL2-09	drop OPEN-B3 B3D-WP-10-37-fam; lift open-b3; close reason output= is the fixture-family plan digest
+BD-380	B3D-FINAL2-10	cover class from forest type via the event-set cover table; Unknown(NoEvidence) when absent
+BD-528	B3D-WP-15b-06	drop the stale OPEN-B3 line: BD-498 registers carbon-harness rows C01-C05 (phase full), so the M4 battery includes them; lift open-b3
+BD-543	B3D-WP-15a-02	"done_when drops ""and FMT-LB-1""; BD-470 compiles the FMT-LB-1 Landbases"
+BD-494	B3D-WP-16-29	M4 gap answered: BD-527 writes the M4 KILL-DATA-02 and KILL-DATA-03 assessments
+BD-270	B3D-LEAD-19c	Interfaces: BD-297's publication addendum (was BD-296's)
+BD-821	B3D-FINAL2-01	BD-300's validator accepts the six §29.9 profiles (was five)

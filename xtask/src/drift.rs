@@ -2,7 +2,7 @@
 //! verification. BD-018 freezes them for the `fforest substrate drift record` row (its output_schema) and checks a
 //! record against its probe: `SiblingMove` rows strictly sorted by (row, kind, from, to, anchor), the same moves as
 //! the probe, and `probe` = `derive_key("FMT-DRIFT-1/probe")` over the P-8 probe JSON
-//! `{"host", "moves", "scope", "toolchain"}`. BD-019's `xtask substrate-probe` writes the records.
+//! `{"host", "moves", "scope", "toolchain"}`. BD-019's `xtask substrate-probe` ([`probe`]) writes the records.
 //!
 //! P-8 shapes (decided here; BD-019 writes the same bytes): a move is
 //! `{"anchor","from","kind","row","to"}` in the probe and adds `"decision"` in the record; a decision is externally
@@ -45,14 +45,41 @@ pub enum DriftDecision {
     },
 }
 
-/// The probed part of a move, in sort-key order.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+/// The probed part of a move. Moves sort by (row, kind, from, to, anchor): strings in byte order, `kind` in §30.6
+/// enum order (BD-019).
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MoveKey {
     pub row: String,
     pub kind: String,
     pub from: String,
     pub to: String,
     pub anchor: String,
+}
+
+impl MoveKey {
+    fn order(&self) -> (&str, Option<MoveKind>, &str, &str, &str) {
+        (
+            &self.row,
+            MoveKind::parse(&self.kind),
+            &self.from,
+            &self.to,
+            &self.anchor,
+        )
+    }
+}
+
+impl Ord for MoveKey {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.order()
+            .cmp(&other.order())
+            .then_with(|| self.kind.cmp(&other.kind))
+    }
+}
+
+impl PartialOrd for MoveKey {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
 }
 
 /// §30.6 `SiblingMove`.
@@ -432,6 +459,8 @@ pub fn verify(record: &DriftRecord, probe: &Probe) -> Vec<String> {
 fn show(k: &MoveKey) -> String {
     format!("{}, {}, {}, {}, {}", k.row, k.kind, k.from, k.to, k.anchor)
 }
+
+pub mod probe;
 
 #[cfg(test)]
 mod tests;

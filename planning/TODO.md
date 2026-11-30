@@ -53,6 +53,13 @@ done only with evidence: a commit, test output or bead close. When the list is e
   `xtask check-verbs --static` (malformed row 218; probes 519/523/525 run in-process), FMT-DRIFT-1 record/probe
   verification (`xtask::drift`, digest checked against b3sum) and the verb arm of check-contracts: lib 541 (+46), e2e
   verbs_static 14/14, real tree ok. Bead closed (solo re-run, disclosed)
+- [x] BD-019 `xtask substrate-probe` (`xtask::drift::probe`): P-6 drift probe over git stack rows (release-tag
+  candidate; NewTag, RetargetedTag, RuntimeIdChanged, ToolchainChanged, LicenceChanged, LiftBlob, CardBlob,
+  WorkerEdgeChanged, PinUnreachable), FMT-DRIFT-1 store `docs/delivery/drift/<k>/<probe>.json` (append-only, exact
+  re-run returns the prior record), per-move NoOp/RePin with verified GATE-SUB-01/LIFT-01/CARD-01a records, STACK-AMEND
+  draft on RePin: lib 572 (+32 probe tests), e2e substrate_probe 11/11. Bead closed (solo re-run, disclosed)
+- [ ] Owner: add a `registries/hosts.toml` row: `xtask substrate-probe --host <id>` (and BD-027's first quarterly
+  drift record) refuses every host until one exists; the real lock has no git rows yet, so the probe observes 0 moves
 - [ ] Owner: FF-SIM-00/FF-FA-00 need real commit+tree ids with a pushed ref or a bundle under docs/delivery/bundles/
   before check-pins can verify them (today they carry no git pin); FF-NIX-00/FF-ED25519-00 rows must exist before any
   nix or ed25519* dependency lands (check-pins refuses one with no row)

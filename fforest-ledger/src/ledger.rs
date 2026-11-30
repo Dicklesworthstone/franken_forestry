@@ -14,6 +14,9 @@ use std::fmt;
 pub const FORMAT_VERSION: u16 = 1;
 pub const HEAD_BYTES: usize = 56;
 
+#[path = "ledger/store.rs"]
+pub mod store;
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CodecError {
     pub at: usize,

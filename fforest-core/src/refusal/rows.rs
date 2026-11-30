@@ -1040,7 +1040,7 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             fix_cmd: Some("fforest effect status <digest>".into()),
             docs: DocAnchor("robot-docs#FFOREST-REF-329".into()),
             what: "Replay reserve or Replay/Shadow execute".into(),
-            fix_hint: "Use an admissible world for the requested operation; Replay and Shadow cannot reserve or execute.".into(),
+            fix_hint: "Replay cannot reserve; Replay and Shadow cannot execute.".into(),
             alternatives: Vec::new(),
             alt_exits: vec![],
             retired_by: vec![],

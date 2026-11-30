@@ -1,0 +1,13 @@
+[[foundation]]
+id = "FF-AHASH-00"
+repo = "fixture"
+posture = "Consume"
+closure = "Main"
+crates = ["ahash-like"]
+features = []
+confined_to = []
+licence_text_header = "fixture"
+exit_condition = "fixture"
+[foundation.pin]
+kind = "CratesIo"
+exact = "=0.1.0"

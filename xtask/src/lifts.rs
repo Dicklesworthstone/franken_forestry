@@ -19,7 +19,6 @@
 use std::collections::BTreeSet;
 use std::fmt;
 use std::fs;
-use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -1237,26 +1236,37 @@ pub fn golden_verdict(success: bool, output: &str, golden: &str) -> Result<(), S
 }
 
 fn run_with_deadline(mut cmd: Command, deadline: Duration) -> Result<(bool, String), String> {
+    // stdout and stderr go to one temporary log rather than two pipes: draining two pipes needs reader threads,
+    // which INV-CX-1 leaves to fforest-runtime (xtask is scanned by check-caps).
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    let mut opened = None;
+    for i in 0u32..1000 {
+        let path = std::env::temp_dir().join(format!(
+            "fforest-golden-{}-{nanos}-{i}.log",
+            std::process::id()
+        ));
+        match fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
+            Ok(f) => {
+                opened = Some((path, f));
+                break;
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(format!("{}: {e}", path.display())),
+        }
+    }
+    let (log, file) = opened.ok_or("no unused temporary log name")?;
+    let err = file.try_clone().map_err(|e| e.to_string())?;
     let mut child = cmd
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
+        .stdout(Stdio::from(file))
+        .stderr(Stdio::from(err))
         .spawn()
         .map_err(|e| e.to_string())?;
-    let (mut so, mut se) = (child.stdout.take(), child.stderr.take());
-    let t1 = std::thread::spawn(move || {
-        let mut b = Vec::new();
-        if let Some(p) = so.as_mut() {
-            let _ = p.read_to_end(&mut b);
-        }
-        b
-    });
-    let t2 = std::thread::spawn(move || {
-        let mut b = Vec::new();
-        if let Some(p) = se.as_mut() {
-            let _ = p.read_to_end(&mut b);
-        }
-        b
-    });
     let start = Instant::now();
     let status = loop {
         match child.try_wait() {
@@ -1267,19 +1277,17 @@ fn run_with_deadline(mut cmd: Command, deadline: Duration) -> Result<(bool, Stri
             Ok(None) => {
                 let _ = child.kill();
                 let _ = child.wait();
+                let _ = fs::remove_file(&log);
                 return Err(format!("timed out after {}s", deadline.as_secs()));
             }
             Err(e) => return Err(e.to_string()),
         }
     };
-    let (out, err) = (t1.join().unwrap_or_default(), t2.join().unwrap_or_default());
+    let output = fs::read(&log).map_err(|e| format!("{}: {e}", log.display()))?;
+    let _ = fs::remove_file(&log);
     Ok((
         status.success(),
-        format!(
-            "{}{}",
-            String::from_utf8_lossy(&out),
-            String::from_utf8_lossy(&err)
-        ),
+        String::from_utf8_lossy(&output).into_owned(),
     ))
 }
 

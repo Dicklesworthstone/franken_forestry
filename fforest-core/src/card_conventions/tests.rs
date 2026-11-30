@@ -4,21 +4,33 @@
 //! `properties.tsv`, both at FF-SIM-00 `f2cc89fb856c8a187c5ff93f786ab399ffb9fa87` (`git show <pin>:<path> | sed -n 10p`).
 
 use super::*;
-use std::fs;
-use std::path::{Path, PathBuf};
 
 const PACK: &str = "spruce-sitka-fpl-gtr282";
 const AXIS: &str = "moisture_content";
 
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
-}
+/// `registries/card_conventions.toml` as committed, embedded: fforest-core is S0, whose tests read no files at run
+/// time (INV-CX-1, B3D-WP-00-33; `include_bytes!` is always allowed). `committed_path_is_the_constant` binds this path
+/// to CARD_CONVENTIONS_TOML.
+const COMMITTED: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../registries/card_conventions.toml"
+));
 
 fn fixture(name: &str) -> Vec<u8> {
-    let p = root()
-        .join("fforest-core/tests/fixtures/card_conventions")
-        .join(name);
-    fs::read(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
+    let bytes: &[u8] = match name {
+        "golden.toml" => include_bytes!("../../tests/fixtures/card_conventions/golden.toml"),
+        "sitka_manifest_line10.tsv" => {
+            include_bytes!("../../tests/fixtures/card_conventions/sitka_manifest_line10.tsv")
+        }
+        "sitka_moe.tsv" => include_bytes!("../../tests/fixtures/card_conventions/sitka_moe.tsv"),
+        other => panic!("no embedded fixture `{other}`"),
+    };
+    bytes.to_vec()
+}
+
+#[test]
+fn committed_path_is_the_constant() {
+    assert_eq!(CARD_CONVENTIONS_TOML, "registries/card_conventions.toml");
 }
 
 fn golden() -> Vec<u8> {
@@ -83,7 +95,7 @@ fn m0_golden_round_trips_bytes() {
         "BD-028 canonical form"
     );
     // The committed registry is the golden under a header comment.
-    let committed = fs::read(root().join(CARD_CONVENTIONS_TOML)).unwrap();
+    let committed = COMMITTED.to_vec();
     assert_eq!(to_canonical(&load_card_conventions(&committed).unwrap()), g);
 }
 
@@ -295,7 +307,7 @@ fn basis_for_exact_match_only() {
 
 #[test]
 fn basis_fixture_without_row_531() {
-    let committed = fs::read(root().join(CARD_CONVENTIONS_TOML)).unwrap();
+    let committed = COMMITTED.to_vec();
     let text = String::from_utf8(committed).unwrap();
     let removed = &text[..text.find("[[convention]]").unwrap()];
     let rows = load_card_conventions(removed.as_bytes()).unwrap();
@@ -305,7 +317,7 @@ fn basis_fixture_without_row_531() {
 
 #[test]
 fn basis_fixture_with_row_moe_10800_mpa() {
-    let committed = fs::read(root().join(CARD_CONVENTIONS_TOML)).unwrap();
+    let committed = COMMITTED.to_vec();
     let rows = load_card_conventions(&committed).unwrap();
     assert_eq!(basis_for(&rows, PACK, AXIS), Ok("Moisture.DryBasis"));
     assert_eq!(

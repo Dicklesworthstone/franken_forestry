@@ -2449,26 +2449,19 @@ fn no_forestry_dependency() {
     }));
 }
 
-/// Concurrent recorders never share a measurement path: 16 threads reserving at once get 16 distinct directories.
-/// (Regression: names were checked with `exists()` only, so two threads reading the same clock value shared one
-/// path and a check that wrote no document read another check's.)
+/// One clock value never yields a shared measurement path: 16 reservations at the same (pid, nanos) get 16
+/// distinct directories. (Regression: names were checked with `exists()` only, so two recorders reading the same
+/// clock value shared one path and a check that wrote no document read another check's. The reservation is
+/// `create_dir`, atomic across threads and processes alike; this replaces a 16-thread race test, since INV-CX-1
+/// leaves spawning threads to fforest-runtime and xtask is scanned by check-caps.)
 #[test]
-fn measure_dirs_unique_across_threads() {
-    let barrier = std::sync::Arc::new(std::sync::Barrier::new(16));
-    let handles: Vec<_> = (0..16)
-        .map(|_| {
-            let barrier = std::sync::Arc::clone(&barrier);
-            std::thread::spawn(move || {
-                barrier.wait();
-                fresh_measure_dir().unwrap()
-            })
-        })
+fn measure_dirs_unique_for_one_clock_value() {
+    let base = fresh_measure_dir().unwrap();
+    let dirs: std::collections::BTreeSet<PathBuf> = (0..16)
+        .map(|_| fresh_measure_dir_in(&base, 7, 42).unwrap())
         .collect();
-    let dirs: std::collections::BTreeSet<PathBuf> =
-        handles.into_iter().map(|h| h.join().unwrap()).collect();
     assert_eq!(dirs.len(), 16);
     for d in &dirs {
-        assert!(d.is_dir());
-        fs::remove_dir(d).unwrap();
+        assert!(d.is_dir() && d.starts_with(&base));
     }
 }

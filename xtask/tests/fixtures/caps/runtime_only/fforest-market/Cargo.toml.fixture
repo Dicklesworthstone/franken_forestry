@@ -1,0 +1,9 @@
+[package]
+name = "fforest-market"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+asupersync = "0.7.0"
+fforest-runtime = { path = "../fforest-runtime" }

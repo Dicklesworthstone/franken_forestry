@@ -1,0 +1,26 @@
+[[foundation]]
+id = "FF-NIX-00"
+repo = "fixture"
+posture = "Consume"
+closure = "Main"
+crates = ["nix"]
+features = []
+confined_to = ["fforest-gym::peer"]
+licence_text_header = "fixture"
+exit_condition = "fixture"
+[foundation.pin]
+kind = "CratesIo"
+exact = "=0.29.0"
+[[foundation]]
+id = "FF-ED25519-00"
+repo = "fixture"
+posture = "Consume"
+closure = "Main"
+crates = ["ed25519-dalek"]
+features = []
+confined_to = ["fforest-gym::arena", "fforest-ledger::witness", "fforest-ledger::humanact", "fforest-ledger::recovery_drill"]
+licence_text_header = "fixture"
+exit_condition = "fixture"
+[foundation.pin]
+kind = "CratesIo"
+exact = "=2.1.1"

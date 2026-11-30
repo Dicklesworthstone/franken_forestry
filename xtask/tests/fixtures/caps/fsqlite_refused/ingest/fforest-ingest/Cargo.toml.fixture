@@ -1,0 +1,8 @@
+[package]
+name = "fforest-ingest"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+fsqlite = "0.5.1"

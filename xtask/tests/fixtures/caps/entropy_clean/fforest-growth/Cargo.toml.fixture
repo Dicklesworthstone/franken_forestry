@@ -1,0 +1,8 @@
+[package]
+name = "fforest-growth"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+ahash-like = "0.1"

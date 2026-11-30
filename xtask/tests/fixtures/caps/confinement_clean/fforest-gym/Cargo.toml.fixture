@@ -1,0 +1,9 @@
+[package]
+name = "fforest-gym"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+ed25519-dalek = "2"
+nix = "0.29"

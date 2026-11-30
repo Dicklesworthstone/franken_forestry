@@ -1,26 +1,75 @@
 //! Fixture and unit tests for the §30.6 registry reader (BD-028). This file is byte-identical in both readers
-//! (`fforest-core::registry::tests` and `xtask::toml::tests`). Both read the one fixture corpus under
-//! `fforest-core/tests/fixtures/registry/` by path, so the two readers are held to the same committed canonical
+//! (`fforest-core::registry::tests` and `xtask::toml::tests`). Both embed the one fixture corpus under
+//! `fforest-core/tests/fixtures/registry/` (see `FILES`), so the two readers are held to the same committed canonical
 //! goldens and the same `expect.tsv` refusals. Fixture tests print `OBSERVED <fixture> <result>` for
 //! `e2e/registry_subset.sh`.
 
 use super::*;
-use std::fs;
-use std::path::{Path, PathBuf};
 
-fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .expect("each reader's crate sits one level below the repository root")
-        .to_path_buf()
+/// Repository files the tests read, embedded at compile time: fforest-core is S0, whose tests read no files at run
+/// time (INV-CX-1, B3D-WP-00-33; `include_bytes!` is always allowed). Paths are repository-relative, and each reader's
+/// crate sits one level below the repository root. `xtask/tests/registry_corpus.rs` checks this table against the
+/// corpus directory on disk.
+macro_rules! repo_files {
+    ($($path:literal,)*) => {
+        &[$(($path, include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../", $path)) as &[u8]),)*]
+    };
 }
 
-fn corpus() -> PathBuf {
-    repo_root().join("fforest-core/tests/fixtures/registry")
+const FILES: &[(&str, &[u8])] = repo_files![
+    "fforest-core/tests/fixtures/registry/array_subtable.canonical.toml",
+    "fforest-core/tests/fixtures/registry/array_subtable.toml",
+    "fforest-core/tests/fixtures/registry/array_table_collision.toml",
+    "fforest-core/tests/fixtures/registry/binary_integer.toml",
+    "fforest-core/tests/fixtures/registry/digit_separator.toml",
+    "fforest-core/tests/fixtures/registry/duplicate_key.toml",
+    "fforest-core/tests/fixtures/registry/duplicate_table.toml",
+    "fforest-core/tests/fixtures/registry/expect.tsv",
+    "fforest-core/tests/fixtures/registry/hex_integer.toml",
+    "fforest-core/tests/fixtures/registry/inf.toml",
+    "fforest-core/tests/fixtures/registry/inline_table.toml",
+    "fforest-core/tests/fixtures/registry/invalid_utf8.toml",
+    "fforest-core/tests/fixtures/registry/leading_plus_float.toml",
+    "fforest-core/tests/fixtures/registry/leading_plus_integer.toml",
+    "fforest-core/tests/fixtures/registry/minus_inf.toml",
+    "fforest-core/tests/fixtures/registry/multiline_array.canonical.toml",
+    "fforest-core/tests/fixtures/registry/multiline_array.toml",
+    "fforest-core/tests/fixtures/registry/multiline_basic.toml",
+    "fforest-core/tests/fixtures/registry/multiline_literal.toml",
+    "fforest-core/tests/fixtures/registry/nan.toml",
+    "fforest-core/tests/fixtures/registry/octal_integer.toml",
+    "fforest-core/tests/fixtures/registry/plus_inf.toml",
+    "fforest-core/tests/fixtures/registry/quoted_date.canonical.toml",
+    "fforest-core/tests/fixtures/registry/quoted_date.toml",
+    "fforest-core/tests/fixtures/registry/quoted_key.toml",
+    "fforest-core/tests/fixtures/registry/registry_minimal.canonical.toml",
+    "fforest-core/tests/fixtures/registry/registry_minimal.toml",
+    "fforest-core/tests/fixtures/registry/unquoted_date.toml",
+    "fforest-core/tests/fixtures/registry/unquoted_datetime.toml",
+    "fforest-core/tests/fixtures/registry/unquoted_time.toml",
+    "fforest-core/src/registry.rs",
+    "xtask/src/toml.rs",
+    "fforest-core/src/registry/tests.rs",
+    "xtask/src/toml/tests.rs",
+    "fforest-core/src/registry/prop.rs",
+    "xtask/src/toml/prop.rs",
+    "Cargo.lock",
+    "xtask/Cargo.toml",
+    "fforest-core/Cargo.toml",
+];
+
+const CORPUS: &str = "fforest-core/tests/fixtures/registry";
+
+fn corpus(name: &str) -> String {
+    format!("{CORPUS}/{name}")
 }
 
-fn read(path: &Path) -> Vec<u8> {
-    fs::read(path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()))
+fn read(path: &str) -> Vec<u8> {
+    FILES
+        .iter()
+        .find(|(p, _)| *p == path)
+        .map(|(_, b)| b.to_vec())
+        .unwrap_or_else(|| panic!("{path} is not embedded in FILES"))
 }
 
 /// One row of `expect.tsv`: fixture file, the test that covers it, and `ok` or `527@<line> <Construct>`.
@@ -31,7 +80,7 @@ struct Row {
 }
 
 fn rows() -> Vec<Row> {
-    let text = String::from_utf8(read(&corpus().join("expect.tsv"))).expect("expect.tsv is UTF-8");
+    let text = String::from_utf8(read(&corpus("expect.tsv"))).expect("expect.tsv is UTF-8");
     text.lines()
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
         .map(|l| {
@@ -59,7 +108,7 @@ fn planted_rows() -> Vec<Row> {
 }
 
 fn parse_fixture(fixture: &str) -> Result<Document, SubsetViolation> {
-    parse(fixture, &read(&corpus().join(fixture)))
+    parse(fixture, &read(&corpus(fixture)))
 }
 
 fn load(fixture: &str) -> Document {
@@ -78,8 +127,7 @@ fn golden(fixture: &str) -> String {
     let name = fixture
         .strip_suffix(".toml")
         .expect("fixtures end in .toml");
-    String::from_utf8(read(&corpus().join(format!("{name}.canonical.toml"))))
-        .expect("goldens are UTF-8")
+    String::from_utf8(read(&corpus(&format!("{name}.canonical.toml")))).expect("goldens are UTF-8")
 }
 
 fn canonical_text(doc: &Document) -> String {
@@ -342,7 +390,7 @@ fn no_silent_repair() {
     let planted = planted_rows();
     assert!(!planted.is_empty());
     for row in planted {
-        let bytes = read(&corpus().join(&row.fixture));
+        let bytes = read(&corpus(&row.fixture));
         assert!(
             parse(&row.fixture, &bytes).is_err(),
             "{} must be refused, never repaired",
@@ -354,15 +402,13 @@ fn no_silent_repair() {
 #[test]
 fn corpus_is_complete() {
     let rows = rows();
-    let mut files: Vec<String> = fs::read_dir(corpus())
-        .expect("fixture corpus")
-        .map(|e| {
-            e.expect("dir entry")
-                .file_name()
-                .to_string_lossy()
-                .into_owned()
-        })
+    // The embedded table; xtask/tests/registry_corpus.rs checks it against the directory on disk.
+    let prefix = format!("{CORPUS}/");
+    let mut files: Vec<String> = FILES
+        .iter()
+        .filter_map(|(p, _)| p.strip_prefix(prefix.as_str()))
         .filter(|n| n.ends_with(".toml") && !n.ends_with(".canonical.toml"))
+        .map(str::to_owned)
         .collect();
     files.sort();
     let mut listed: Vec<String> = rows.iter().map(|r| r.fixture.clone()).collect();
@@ -420,7 +466,6 @@ fn xtask_toml_same_527_cases() {
 
 #[test]
 fn reader_copies_identical() {
-    let root = repo_root();
     for (a, b) in [
         ("fforest-core/src/registry.rs", "xtask/src/toml.rs"),
         (
@@ -432,17 +477,13 @@ fn reader_copies_identical() {
             "xtask/src/toml/prop.rs",
         ),
     ] {
-        assert!(
-            read(&root.join(a)) == read(&root.join(b)),
-            "{a} and {b} must stay byte-identical"
-        );
+        assert!(read(a) == read(b), "{a} and {b} must stay byte-identical");
     }
 }
 
 /// The packages `Cargo.lock` lists, and each one's `dependencies` strings (read with this reader).
 fn lock_packages() -> Vec<(String, Vec<String>)> {
-    let lock = parse("Cargo.lock", &read(&repo_root().join("Cargo.lock")))
-        .unwrap_or_else(|v| panic!("{v}"));
+    let lock = parse("Cargo.lock", &read("Cargo.lock")).unwrap_or_else(|v| panic!("{v}"));
     let Some(Value::Array(packages)) = lock.root.get("package") else {
         panic!("Cargo.lock has no [[package]]")
     };
@@ -471,7 +512,7 @@ fn lock_packages() -> Vec<(String, Vec<String>)> {
 }
 
 fn assert_no_dependency_tables(manifest: &str) {
-    let doc = parse(manifest, &read(&repo_root().join(manifest))).unwrap_or_else(|v| panic!("{v}"));
+    let doc = parse(manifest, &read(manifest)).unwrap_or_else(|v| panic!("{v}"));
     for (key, _) in &doc.root.entries {
         assert!(
             !key.ends_with("dependencies") && key != "target",

@@ -37,6 +37,7 @@ pub mod allowlist;
 pub mod artifacts;
 #[cfg(test)]
 mod blake3_b3sum;
+pub mod caps;
 pub mod ci;
 pub mod close_reasons;
 pub mod contracts;

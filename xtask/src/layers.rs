@@ -531,7 +531,7 @@ pub fn metadata(root: &Path, rel: &str) -> Result<Vec<Package>, LayersError> {
 // ------------------------------------------------------------------------------------------------ lexer
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Tok {
+pub(crate) enum Tok {
     Ident(String),
     Str(String),
     /// `::`
@@ -540,9 +540,9 @@ enum Tok {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Token {
-    tok: Tok,
-    line: usize,
+pub(crate) struct Token {
+    pub(crate) tok: Tok,
+    pub(crate) line: usize,
 }
 
 fn ident_start(c: char) -> bool {
@@ -612,7 +612,7 @@ fn char_or_lifetime(cs: &[char], i: usize) -> usize {
 
 /// Rust source to identifiers, string literals, `::` and punctuation; comments, char literals, lifetimes and
 /// numbers are dropped.
-fn lex(src: &str) -> Vec<Token> {
+pub(crate) fn lex(src: &str) -> Vec<Token> {
     let cs: Vec<char> = src.chars().collect();
     let n = cs.len();
     let mut out = Vec::new();
@@ -718,15 +718,15 @@ fn lex(src: &str) -> Vec<Token> {
 
 /// One binding a `use` (or `extern crate`) introduces.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Use {
+pub(crate) struct Use {
     /// The path as written; a leading `::` is the segment "::".
-    segs: Vec<String>,
+    pub(crate) segs: Vec<String>,
     /// The name bound in the module; None for a glob.
-    bind: Option<String>,
-    renamed: bool,
-    public: bool,
-    glob: bool,
-    line: usize,
+    pub(crate) bind: Option<String>,
+    pub(crate) renamed: bool,
+    pub(crate) public: bool,
+    pub(crate) glob: bool,
+    pub(crate) line: usize,
 }
 
 /// A module's imports, child modules and qualified paths.
@@ -747,16 +747,16 @@ struct Decl {
     path_attr: Option<String>,
 }
 
-fn tok(toks: &[Token], i: usize) -> Option<&Tok> {
+pub(crate) fn tok(toks: &[Token], i: usize) -> Option<&Tok> {
     toks.get(i).map(|t| &t.tok)
 }
 
-fn is_ident(t: Option<&Tok>, s: &str) -> bool {
+pub(crate) fn is_ident(t: Option<&Tok>, s: &str) -> bool {
     matches!(t, Some(Tok::Ident(x)) if x == s)
 }
 
 /// Whether the `use` at `i` is `pub`, `pub(crate)`, `pub(super)` or `pub(in …)`.
-fn is_public(toks: &[Token], i: usize) -> bool {
+pub(crate) fn is_public(toks: &[Token], i: usize) -> bool {
     let Some(prev) = i.checked_sub(1) else {
         return false;
     };
@@ -782,7 +782,13 @@ fn is_public(toks: &[Token], i: usize) -> bool {
     }
 }
 
-fn use_tree(toks: &[Token], i: &mut usize, prefix: &[String], public: bool, out: &mut Vec<Use>) {
+pub(crate) fn use_tree(
+    toks: &[Token],
+    i: &mut usize,
+    prefix: &[String],
+    public: bool,
+    out: &mut Vec<Use>,
+) {
     let mut segs = prefix.to_vec();
     let line = toks.get(*i).map_or(0, |t| t.line);
     if tok(toks, *i) == Some(&Tok::Sep) {
@@ -862,7 +868,7 @@ fn use_tree(toks: &[Token], i: &mut usize, prefix: &[String], public: bool, out:
 }
 
 /// A qualified path starting at `i` (a leading `::` included): (segments, index after it).
-fn path_at(toks: &[Token], mut i: usize) -> (Vec<String>, usize) {
+pub(crate) fn path_at(toks: &[Token], mut i: usize) -> (Vec<String>, usize) {
     let mut segs = Vec::new();
     if tok(toks, i) == Some(&Tok::Sep) {
         segs.push("::".to_owned());
@@ -1020,11 +1026,11 @@ fn parse_file(file: &str, path: &str, src: &str) -> (Vec<Module>, Vec<Decl>) {
     (mods, decls)
 }
 
-fn dir_of(file: &str) -> &str {
+pub(crate) fn dir_of(file: &str) -> &str {
     file.rsplit_once('/').map_or("", |(d, _)| d)
 }
 
-fn join(dir: &str, name: &str) -> String {
+pub(crate) fn join(dir: &str, name: &str) -> String {
     if dir.is_empty() {
         name.to_owned()
     } else {
@@ -1033,7 +1039,7 @@ fn join(dir: &str, name: &str) -> String {
 }
 
 /// `a/./b/../c` → `a/c`.
-fn normalize(path: &str) -> String {
+pub(crate) fn normalize(path: &str) -> String {
     let mut out: Vec<&str> = Vec::new();
     for seg in path.split('/') {
         match seg {

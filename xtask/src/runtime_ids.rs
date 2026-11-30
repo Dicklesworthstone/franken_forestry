@@ -532,7 +532,8 @@ impl fmt::Display for LoadError {
     }
 }
 
-fn load_rows(root: &Path) -> Result<Vec<FoundationRow>, LoadError> {
+/// The `[[foundation]]` rows of the stack lock at `root`.
+pub fn load_rows(root: &Path) -> Result<Vec<FoundationRow>, LoadError> {
     let bytes =
         fs::read(root.join(stack::LOCK)).map_err(|e| LoadError(format!("{}: {e}", stack::LOCK)))?;
     let doc = toml::parse(stack::LOCK, &bytes).map_err(|v| LoadError(v.to_string()))?;

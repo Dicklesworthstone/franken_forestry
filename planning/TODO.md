@@ -74,6 +74,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
   is admitted), 518 (origin/version vs the row pin; FF-AS-00 resolved features = row features; carried runtimes
   answer to the carrier's pin), 563 (fa / fa-* after normalising, or FF-FA-00's repository as a git source); --json
   P-8 report; 20 unit tests (incl. property), e2e 9/9; real tree exit 0 (main and ingest: 0 ids)
+- [x] BD-013 `xtask check-caps` (§30.8, INV-CX-1): resolves every path in every target of both workspaces (use
+  trees, aliases, re-exports, globs, `super`/`self`/`crate`, test targets and `#[cfg(test)]` scope) to a canonical path
+  and refuses 516 for runtime-only (asupersync, open_child_region, threads, RNG), entropy providers, clock, process,
+  S0/K fs/net/env (B3D-WP-00-33 fixture predicate), S0/K build scripts, the three fforest-claim capability paths and
+  every stack row's `confined_to`; --json P-8 report; ci row. The real tree had 12 findings, all fixed: fforest-core
+  tests embed their fixtures (include_bytes!; the registry corpus check moved to xtask/tests/registry_corpus.rs), and
+  xtask spawns no threads (gates stdin written inline, lifts golden output via a temp log, the measure-dir race test
+  reworked). Unit tests incl. property; e2e 20/20
 - [x] e2e collectors (15 scripts) find the step marker anywhere in a line: cargo -q's progress dot could prefix a step
   line under rch and drop a passed step (seen once: gate_record.sh 10/11, exit 8)
 - [ ] Owner: add a `registries/hosts.toml` row: `xtask substrate-probe --host <id>` (and BD-027's first quarterly

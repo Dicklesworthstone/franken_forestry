@@ -1458,6 +1458,9 @@ pub fn check_security_scope(
 
 // ------------------------------------------------------------------------------------------------ git
 
+/// The largest stdin `git_with_input` writes synchronously (a symlink target is at most PATH_MAX).
+const MAX_GIT_STDIN: usize = 4096;
+
 fn git_with_input(
     repo: &Path,
     args: &[&str],
@@ -1477,16 +1480,25 @@ fn git_with_input(
     let mut child = cmd
         .spawn()
         .map_err(|e| rejected(format!("cannot run git: {e}")))?;
-    let writer = match (input, child.stdin.take()) {
-        (Some(bytes), Some(mut stdin)) => Some(std::thread::spawn(move || stdin.write_all(&bytes))),
-        _ => None,
-    };
+    // Written before git's output is read, with no writer thread (INV-CX-1 leaves threads to fforest-runtime): an
+    // input of at most MAX_GIT_STDIN bytes fits any pipe buffer, so the write cannot wait on git.
+    if let (Some(bytes), Some(mut stdin)) = (input, child.stdin.take()) {
+        if bytes.len() > MAX_GIT_STDIN {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(rejected(format!(
+                "git {}: {} bytes of input exceed the {MAX_GIT_STDIN}-byte synchronous limit",
+                args.join(" "),
+                bytes.len()
+            )));
+        }
+        stdin
+            .write_all(&bytes)
+            .map_err(|e| rejected(format!("git {}: {e}", args.join(" "))))?;
+    }
     let out = child
         .wait_with_output()
         .map_err(|e| rejected(format!("git {}: {e}", args.join(" "))))?;
-    if let Some(w) = writer {
-        let _ = w.join();
-    }
     if !out.status.success() {
         return Err(rejected(format!(
             "git {}: {}",
@@ -1600,8 +1612,9 @@ pub fn clean_checkout(repo: &Path) -> Result<Checkout, GateError> {
         want.push(oid.to_owned());
     }
     if !paths.is_empty() {
-        let input = (paths.join("\n") + "\n").into_bytes();
-        let got = git_with_input(repo, &["hash-object", "--stdin-paths"], Some(input))?;
+        let mut args = vec!["hash-object", "--"];
+        args.extend(paths.iter().map(String::as_str));
+        let got = git(repo, &args)?;
         let got = String::from_utf8_lossy(&got);
         let got: Vec<&str> = got.lines().collect();
         if got.len() != paths.len() {
@@ -1701,12 +1714,14 @@ fn fresh_measure_dir() -> Result<PathBuf, GateError> {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos());
-    let base = std::env::temp_dir();
+    fresh_measure_dir_in(&std::env::temp_dir(), std::process::id(), nanos)
+}
+
+/// Reserve `<base>/fforest-gate-measure-<pid>-<nanos>-<i>` for the first free `i`; `create_dir` is the atomic
+/// reservation, so two recorders reading one clock value never share a directory.
+fn fresh_measure_dir_in(base: &Path, pid: u32, nanos: u128) -> Result<PathBuf, GateError> {
     for i in 0u32..1_000_000 {
-        let dir = base.join(format!(
-            "fforest-gate-measure-{}-{nanos}-{i}",
-            std::process::id()
-        ));
+        let dir = base.join(format!("fforest-gate-measure-{pid}-{nanos}-{i}"));
         match fs::create_dir(&dir) {
             Ok(()) => return Ok(dir),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}

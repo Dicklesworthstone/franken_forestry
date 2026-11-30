@@ -1,0 +1,45 @@
+# BD-014 fixture lock (Cargo.lock v4 form): app forces foo 1.2.0 directly and foo 2.0.1 through bar.
+version = 4
+
+[[package]]
+name = "app"
+version = "0.1.0"
+dependencies = [
+ "bar",
+ "foo 1.2.0",
+ "plain-fixture",
+ "rider-fixture",
+]
+
+[[package]]
+name = "bar"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ead6b915b2b55c21aa47f85718bc5acd6154828e957888091c3bcb0d03b0d561"
+dependencies = [
+ "foo 2.0.1",
+]
+
+[[package]]
+name = "foo"
+version = "1.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9b5f26f4c1f27184b10a3767a7f5048e6ccba242114b2e1f6e30a6c624e4259a"
+
+[[package]]
+name = "foo"
+version = "2.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8882d7279cfabfb4757b0be3d81a82c794b363c81941ce95dce7377a49cb4c3d"
+
+[[package]]
+name = "plain-fixture"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ef25f7d24c8def715349afdd236fab12a33efa253cfa6b44b5978d9012d85a09"
+
+[[package]]
+name = "rider-fixture"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "26ad406141ad181aadeaff582bfc7f30fc8bca1ec983afda4fd442d3384bfb11"

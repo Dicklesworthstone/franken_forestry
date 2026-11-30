@@ -2,7 +2,9 @@
 //! xtask: repository checks and generators (layer T, std only, no forestry crate; §36.1).
 
 use std::process::ExitCode;
-use xtask::{allowlist, artifacts, contracts, gates, layers, names, refusals, registries, stack};
+use xtask::{
+    allowlist, artifacts, contracts, deny, gates, layers, names, refusals, registries, stack,
+};
 
 const USAGE: &str = "usage: xtask <command> [options]
 
@@ -16,6 +18,8 @@ commands:
   check-registries [--root <dir>]
   check-layers    [--root <dir>] [--graph <path>]
   check-artifacts [--root <dir>] [--issues <path>] [--checks <path>]
+  check-deny      [--root <dir>] [--lock <path>] [--deny <path>] [--stack <path>] [--metadata <path>]
+                  [--crate-dir <dir>]...
   gate            record | verify | closure | seed | check (see `xtask gate`)
 ";
 
@@ -31,6 +35,7 @@ fn main() -> ExitCode {
         Some("check-registries") => registries::check_command(&args[1..]),
         Some("check-layers") => layers::check_command(&args[1..]),
         Some("check-artifacts") => artifacts::check_command(&args[1..]),
+        Some("check-deny") => deny::check_command(&args[1..]),
         Some("gate") => gates::command(&args[1..]),
         Some("help" | "--help" | "-h") => {
             print!("{USAGE}");

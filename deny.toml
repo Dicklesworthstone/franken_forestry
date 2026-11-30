@@ -1,0 +1,23 @@
+# deny.toml: the main workspace's dependency policy (BD-014; §30.6 P-2/P-7, §30.7; LEAD DECISION B3D-WP-00-17).
+# `xtask check-deny` reads this file, Cargo.lock and franken-stack.lock itself. cargo-deny is never run, so this is
+# the §30.6 registry subset, not cargo-deny's schema.
+#
+# [bans] Duplicates are denied. A crate name with two or more Cargo.lock entries takes exactly one [[bans.skip]]:
+#   ids    = ["foo@1.2.0", "foo@2.0.1"]     every name@version id of the crate
+#   paths  = ["fforest-runtime@0.0.0 -> asupersync@0.7.0 -> foo@1.2.0", "..."]
+#                                           per id, one chain from a workspace member, every hop an edge of
+#                                           `cargo metadata --locked --format-version 1 --all-features`
+#   retire = "remove when ..."              the retirement rule
+# A missing, unproved or surplus skip refuses FFOREST-REF-518 (exit 8). The WP-00 lock has no external package, so
+# there are no duplicates and no skips. BD-077 (FF-AS-00 admission) enumerates the admitted lock's skips with this check.
+#
+# [licenses] Rider crates are admitted by crate name. A rider crate's .crate archive carries the 73-line MIT +
+# OpenAI/Anthropic rider LICENSE; it is identified by those bytes, never by the manifest licence field. Each archive
+# also needs its franken-stack.lock [[archive_licence]] row (package = "name@version", archive_sha256 = the .crate
+# SHA-256). The name alone is not enough (ADR-SUB-09: contents drift); the row match catches drift.
+
+[bans]
+multiple-versions = "deny"
+
+[licenses]
+rider = []

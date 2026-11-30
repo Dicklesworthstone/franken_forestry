@@ -35,6 +35,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
   incl. the DAG metamorphic property), e2e check_artifacts 4/4, real tracker ok (31 declared, 59 implementation
   edges); bead closed (solo re-run, disclosed). rch excludes `.beads/`: tests read the copy staged at
   e2e/logs/tracker/ (BD-021's ci must stage it too)
+- [x] BD-014 deny.toml + xtask check-deny (FFOREST-REF-518) + std-only gzip/tar reader `xtask::inflate`: lib 413
+  (+31, incl. zlib conformance vectors and the required-skips property), e2e check_deny 8/8, real tree ok (0 external
+  packages, 0 skips); real-archive run: asupersync-0.7.0 and fsqlite-0.1.19 found to be rider crates by bytes,
+  serde and itoa not. Bead closed (solo re-run, disclosed)
 - [ ] Then follow `br ready` in priority order, and use `bv --robot-plan` to choose among parallel tracks. Mark each
   bead in_progress when started and close it only with evidence (§0.4 close-reason form)
 

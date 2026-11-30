@@ -1,0 +1,156 @@
+{
+ "packages": [
+  {
+   "name": "app",
+   "version": "0.1.0",
+   "id": "path+file:///fixture/app#0.1.0",
+   "source": null,
+   "manifest_path": "/fixture/app/Cargo.toml"
+  },
+  {
+   "name": "bar",
+   "version": "0.3.0",
+   "id": "registry+https://github.com/rust-lang/crates.io-index#bar@0.3.0",
+   "source": "registry+https://github.com/rust-lang/crates.io-index",
+   "manifest_path": "/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/bar-0.3.0/Cargo.toml"
+  },
+  {
+   "name": "foo",
+   "version": "1.2.0",
+   "id": "registry+https://github.com/rust-lang/crates.io-index#foo@1.2.0",
+   "source": "registry+https://github.com/rust-lang/crates.io-index",
+   "manifest_path": "/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/foo-1.2.0/Cargo.toml"
+  },
+  {
+   "name": "foo",
+   "version": "2.0.1",
+   "id": "registry+https://github.com/rust-lang/crates.io-index#foo@2.0.1",
+   "source": "registry+https://github.com/rust-lang/crates.io-index",
+   "manifest_path": "/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/foo-2.0.1/Cargo.toml"
+  },
+  {
+   "name": "plain-fixture",
+   "version": "0.1.0",
+   "id": "registry+https://github.com/rust-lang/crates.io-index#plain-fixture@0.1.0",
+   "source": "registry+https://github.com/rust-lang/crates.io-index",
+   "manifest_path": "/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/plain-fixture-0.1.0/Cargo.toml"
+  },
+  {
+   "name": "rider-fixture",
+   "version": "0.1.0",
+   "id": "registry+https://github.com/rust-lang/crates.io-index#rider-fixture@0.1.0",
+   "source": "registry+https://github.com/rust-lang/crates.io-index",
+   "manifest_path": "/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rider-fixture-0.1.0/Cargo.toml"
+  }
+ ],
+ "workspace_members": [
+  "path+file:///fixture/app#0.1.0"
+ ],
+ "workspace_default_members": [
+  "path+file:///fixture/app#0.1.0"
+ ],
+ "resolve": {
+  "nodes": [
+   {
+    "id": "path+file:///fixture/app#0.1.0",
+    "dependencies": [
+     "registry+https://github.com/rust-lang/crates.io-index#bar@0.3.0",
+     "registry+https://github.com/rust-lang/crates.io-index#foo@1.2.0",
+     "registry+https://github.com/rust-lang/crates.io-index#plain-fixture@0.1.0",
+     "registry+https://github.com/rust-lang/crates.io-index#rider-fixture@0.1.0"
+    ],
+    "deps": [
+     {
+      "name": "bar",
+      "pkg": "registry+https://github.com/rust-lang/crates.io-index#bar@0.3.0",
+      "dep_kinds": [
+       {
+        "kind": null,
+        "target": null
+       }
+      ]
+     },
+     {
+      "name": "foo",
+      "pkg": "registry+https://github.com/rust-lang/crates.io-index#foo@1.2.0",
+      "dep_kinds": [
+       {
+        "kind": null,
+        "target": null
+       }
+      ]
+     },
+     {
+      "name": "plain_fixture",
+      "pkg": "registry+https://github.com/rust-lang/crates.io-index#plain-fixture@0.1.0",
+      "dep_kinds": [
+       {
+        "kind": null,
+        "target": null
+       }
+      ]
+     },
+     {
+      "name": "rider_fixture",
+      "pkg": "registry+https://github.com/rust-lang/crates.io-index#rider-fixture@0.1.0",
+      "dep_kinds": [
+       {
+        "kind": null,
+        "target": null
+       }
+      ]
+     }
+    ],
+    "features": []
+   },
+   {
+    "id": "registry+https://github.com/rust-lang/crates.io-index#bar@0.3.0",
+    "dependencies": [
+     "registry+https://github.com/rust-lang/crates.io-index#foo@2.0.1"
+    ],
+    "deps": [
+     {
+      "name": "foo",
+      "pkg": "registry+https://github.com/rust-lang/crates.io-index#foo@2.0.1",
+      "dep_kinds": [
+       {
+        "kind": null,
+        "target": null
+       }
+      ]
+     }
+    ],
+    "features": []
+   },
+   {
+    "id": "registry+https://github.com/rust-lang/crates.io-index#foo@1.2.0",
+    "dependencies": [],
+    "deps": [],
+    "features": []
+   },
+   {
+    "id": "registry+https://github.com/rust-lang/crates.io-index#foo@2.0.1",
+    "dependencies": [],
+    "deps": [],
+    "features": []
+   },
+   {
+    "id": "registry+https://github.com/rust-lang/crates.io-index#plain-fixture@0.1.0",
+    "dependencies": [],
+    "deps": [],
+    "features": []
+   },
+   {
+    "id": "registry+https://github.com/rust-lang/crates.io-index#rider-fixture@0.1.0",
+    "dependencies": [],
+    "deps": [],
+    "features": []
+   }
+  ],
+  "root": "path+file:///fixture/app#0.1.0"
+ },
+ "target_directory": "/fixture/target",
+ "version": 1,
+ "workspace_root": "/fixture",
+ "metadata": null
+}

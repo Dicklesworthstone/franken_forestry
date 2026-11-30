@@ -1,0 +1,7 @@
+# BD-014 fixture: the FMT-STACK-1 archive row of the one rider crate.
+[[archive_licence]]
+package = "rider-fixture@0.1.0"
+archive_sha256 = "26ad406141ad181aadeaff582bfc7f30fc8bca1ec983afda4fd442d3384bfb11"
+repo_licence_sha256 = "32a82e0a5754e72e51fae44b65a936c831c07376f21c90f5fb9e76897fcc3509"
+manifest_licence = "MIT"
+disposition = "held"

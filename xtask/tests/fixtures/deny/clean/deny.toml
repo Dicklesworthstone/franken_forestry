@@ -1,0 +1,14 @@
+# BD-014 fixture: the duplicate foo (1.2.0, 2.0.1) skipped with both forcing paths; one rider crate admitted.
+[bans]
+multiple-versions = "deny"
+
+[[bans.skip]]
+ids = ["foo@1.2.0", "foo@2.0.1"]
+paths = [
+    "app@0.1.0 -> foo@1.2.0",
+    "app@0.1.0 -> bar@0.3.0 -> foo@2.0.1",
+]
+retire = "remove when bar 0.4 moves to foo 1"
+
+[licenses]
+rider = ["rider-fixture"]

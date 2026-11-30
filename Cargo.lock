@@ -5,6 +5,9 @@ version = 4
 [[package]]
 name = "fforest-claim"
 version = "0.0.0"
+dependencies = [
+ "fforest-core",
+]
 
 [[package]]
 name = "fforest-cli"

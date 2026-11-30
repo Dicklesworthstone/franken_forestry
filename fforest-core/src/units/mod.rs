@@ -2,6 +2,8 @@
 //! Typed floating-point values use SI storage. Empirical conversions always
 //! require a future conversion card; no physical volume is assigned to log scale.
 mod bound;
+mod evidence;
+pub use evidence::{DecayLaw, DistSpec, DistSpecError, EvidenceClass};
 mod exact;
 mod measurand;
 pub use bound::ExactValue;

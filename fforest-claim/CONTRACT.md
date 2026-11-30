@@ -1,38 +1,106 @@
 # fforest-claim contract
 
-Status: planned (§0.4). Version: none yet. Determinism: stated by the owner bead.
+Status: partial implementation (§0.4), not a frozen WP-01 API. Determinism: exact integer/rational arithmetic and canonical DTO bytes in the implemented kernels.
 
 ## Purpose, layer, closure and unlock
 
-Owns (§31.4 atlas): Claim, classes, A0–A4, UU, NL rules. Layer: K0 epistemic/data (§31.5). Closure: main. Unlocked at M0.
+Owns (§31.4 atlas): claims, evidence-class composition, knowledge states, negative evidence and no-laundering rules.
+Layer: K0 epistemic/data (§31.5). Closure: main. Unlocked at M0. The crate depends only on `fforest-core` and std;
+the kernels read no ledger, clock, files, network, environment or randomness.
 
 ## Ownership and exclusions
 
-Planned: the owner bead fills this section when it builds the code.
+Implemented portions of BD-042/044/045/047:
+
+- `claim::evidence`: the exact NL-2 meet, partial comparison, conversion ceiling and Value/Selection/Audit class projection.
+- `claim::interval`: immutable typed interval regions, semantic-kind guards and strict P-8 DTO round trips.
+- `claim::state`: dated immutable state projections, explicit state facts and NL-5 conjunction.
+- `claim::calibration`: the Contract-only meet of already checked calibration flags.
+- `absence`: A0–A4 classification for an already split footprint; exact negative-survey Bayes updates; explicit
+  repeat-visit joint laws; occupancy transitions/bounds; separate clearance sensitivity, coverage and expiry checks.
+
+The full immutable `Claim`, FMT-CLAIM-1/2, `Color`, FMT-ASSESS-1 and capability-backed assessment construction
+remain pending. `StateAssessment` is explicitly a narrower projection, not a substitute for those objects.
+Measurand, support geometry, family-transform admission, causal identification, calibration verification, UU terms,
+provenance storage, authority signatures and the complete NL-1…NL-14 derivation engine are not implemented here.
 
 ## Public types and formats
 
-Planned: the owner bead fills this section when it builds the code.
+`EvidenceClass` is re-exported from S0 `fforest_core::units`, which also owns checked `DistSpec` and `DecayLaw` DTOs.
+No `Ord` or `PartialOrd` is defined for evidence classes; callers must use the explicit partial comparison/meet.
+Different transferred AOA IDs meet at ModelledUncalibrated. Selection inputs cap evidence exactly like Value inputs;
+Audit inputs do not affect evidence class. All-edge confidentiality/world joins belong to the future Claim constructor.
+
+`ClaimInterval` preserves `IntervalEnds`, `IntervalKind`, level, target, population, horizon, conditioning, method
+and `IntervalScope`. It has getters only. Closed endpoints are compared exactly at every i128 mantissa and u8 scale,
+without floating arithmetic. Same raw unit IDs are required; unit/basis admission and checking against a containing
+claim's quantity are separate responsibilities. One-sided endpoints remain one-sided. Probability-bearing regions
+require a level in (0,1); enclosures and identified sets prohibit levels. The interval DTO follows §10.6 P-8 forms;
+these standalone bytes are not a full FMT-CLAIM-2 artifact or a certified region.
+
+`StateAssessment` freezes a ClaimId, time, Anchor, PolicyDigest and computed KnowledgeState. Every source fact must
+be supplied explicitly; there is no default "good" assessment. Input state projections must share the same time,
+anchor and policy. Constructing one neither verifies the referenced claim body nor grants calibration or authority.
+
+`ObservationModel` binds q, false-positive rate f and an optional correlated-group digest. `OccupancyTransition`
+binds closed probability intervals for colonization and extinction. Their strict P-8 bytes use the plan's
+`FMT-SURVEYLIK-1/observation` and `/transition` hash domains. They are inputs, not admission capabilities.
+The full FMT-SURVEYLIK-1 record awaits Support/SupportAtoms and calendar integration.
 
 ## Invariants and guards
 
-Planned: the owner bead fills this section when it builds the code.
+Evidence never improves by combining a weaker Value or Selection input, or by applying a weaker transform/card.
+Attestation is not an input to class composition. The Contract calibration meet retains each source record of
+every common flag kind. Any alarm dominates positive flags; otherwise non-calibratable flags dominate. Empty
+inputs imply Uncalibrated. This function does not transfer calibration to non-Contract derivations.
+
+State precedence is Redacted > NotApplicable > NotObservable > Stale > Conflicted > Indeterminate > Unknown >
+Estimated > Known. A conjunction retains the more restrictive state. Only Known and Estimated permit numeric
+rendering. Expiry is inclusive (`expires <= as_of`). A new assessment cannot mutate an earlier one.
+
+Negative evidence follows the A0–A4 distinction: A0/A1 is NotObservable, A2 Estimated, A3 Known, A4 Unknown.
+Classification is per caller-split footprint; it cannot extend a partial survey to an unsurveyed remainder.
+An A1 model provides no admitted negative likelihood. Zero-likelihood observations are errors, never zero occupancy.
+Bayes updates include false positives and use exact rational odds with cross-cancellation before multiplication.
+Tagged repeat groups require one explicit joint-law row and identical q/f across their visits. PerfectDependence
+counts one visit; Independent multiplies visit likelihoods. No joint law is inferred from repeated rows.
+
+Historical occupancy and present occupancy stay separate. Missing transition evidence yields [0,1] current bounds.
+Explicit transitions use p(1−extinction)+(1−p)colonization; interval extrema give the enclosing bounds. Bounded
+arithmetic refuses unrepresentable intermediates/results instead of approximating or saturating them.
+
+Clearance accepts only a completed negative survey in the caller-checked extent/season, with q >= q_min,
+positive surveyed coverage >= min_coverage and at < expiry. Default q_min is exactly 1/2; required coverage
+has no default. Area fractions use integer cm² and exact comparison. The calendar must derive the supplied expiry;
+DecayLaw is metadata and does not decay historical likelihood. Correlated-survey clearance remains refused until
+admitted joint-law/spatial integration exists. A successful projection is not an independent verification of geometry.
 
 ## Refusals
 
-Planned: the owner bead fills this section when it builds the code.
+Survey failures expose typed `AbsenceError` with FFOREST-REF-122, including unsupported or missing joint laws,
+bad scope, insufficient sensitivity/coverage, impossible observations, expiry and arithmetic overflow. The future
+driver builds the full catalogue-backed envelope; no synthetic success is returned for a failed calculation.
+Interval construction exposes typed shape errors; decoding errors use canonical refusal 218. A consumer must
+request the interval's exact kind: a Confidence interval cannot satisfy a Prediction request.
 
 ## No claims
 
-Planned: the owner bead fills this section when it builds the code.
+No claim of M0 completion, a closed bead, GATE-CLAIM-01, a measured forest stock, calibration, absence in unsurveyed
+space, biological transition validity, legal clearance, or complete provenance/authority enforcement. Describing
+a distribution does not make it an admitted forecast law; zero-scale continuous DTOs still require future refusal
+239 at forecast registration. Raw calibration flags do not mint verified forecast evidence.
 
 ## Stack, lifts and analogues
 
-Analogue A-01 (registries/lifts.toml): the claim colour algebra copies the pattern of FrankenSim fs-evidence `color`, `claim_class` and `useful_bound` without code, because a lift would couple fs-qty (ADR-LIFT-03). The owner bead fills the rest of this section when it builds the code.
+Own implementation of the evidence design analogue A-01 (registries/lifts.toml) where applicable; no fs-evidence lift.
+No transcendental math is needed or invented. Core canonical JSON and domain-separated BLAKE3 provide DTO identities.
 
 ## Verbs and gates
 
-Planned: the owner bead fills this section when it builds the code.
+Runnable API demonstration: `cargo run -p fforest-claim --example claim_probe`.
+Tests: `cargo test -p fforest-claim` and `cargo test -p fforest-core units::evidence`.
+The known-answer survey fixture gives 3/38 after a negative and 5/19 after the stated colonization transition.
+Expired clearance preserves the historical posterior. Full `fforest claim` verbs and gate records remain pending.
 
 ## Split or retirement
 

@@ -1,0 +1,387 @@
+//! S0 evidence and distribution DTOs (§7.4/§8.4, parts of BD-042/047).
+//! These values describe inputs; constructing or decoding one grants no
+//! calibration, measurement authority, predictive-law admission or claim class.
+
+use super::{ExactQty, Ratio};
+use crate::canonical::{Canonical, Error, Value, obj, require_fields, variant};
+use crate::ids::{AoaId, Digest32};
+use crate::time::Days;
+use std::fmt;
+
+/// Evidence classes form the NL-2 partial order, not a Rust total order.
+/// The meet operation belongs to `fforest_claim::claim::evidence`.
+#[derive(Clone, Debug, Eq, PartialEq, Hash)]
+pub enum EvidenceClass {
+    Measured,
+    Derived,
+    ModelledCalibrated,
+    ModelledUncalibrated,
+    Transferred { aoa: AoaId },
+    Elicited,
+    Assumed,
+    Assertion,
+}
+
+impl Canonical for EvidenceClass {
+    fn to_value(&self) -> Value {
+        match self {
+            Self::Transferred { aoa } => variant("Transferred", obj([("aoa", aoa.to_value())])),
+            Self::Measured => Value::str("Measured"),
+            Self::Derived => Value::str("Derived"),
+            Self::ModelledCalibrated => Value::str("ModelledCalibrated"),
+            Self::ModelledUncalibrated => Value::str("ModelledUncalibrated"),
+            Self::Elicited => Value::str("Elicited"),
+            Self::Assumed => Value::str("Assumed"),
+            Self::Assertion => Value::str("Assertion"),
+        }
+    }
+
+    fn from_value(v: &Value) -> Result<Self, Error> {
+        if let Some(tag) = v.as_str() {
+            return match tag {
+                "Measured" => Ok(Self::Measured),
+                "Derived" => Ok(Self::Derived),
+                "ModelledCalibrated" => Ok(Self::ModelledCalibrated),
+                "ModelledUncalibrated" => Ok(Self::ModelledUncalibrated),
+                "Elicited" => Ok(Self::Elicited),
+                "Assumed" => Ok(Self::Assumed),
+                "Assertion" => Ok(Self::Assertion),
+                _ => Err(Error::new(0, "unknown EvidenceClass")),
+            };
+        }
+        require_fields(v, &["Transferred"])?;
+        let p = v.get("Transferred").expect("checked field");
+        require_fields(p, &["aoa"])?;
+        Ok(Self::Transferred {
+            aoa: AoaId::from_value(p.get("aoa").expect("checked field"))?,
+        })
+    }
+}
+
+/// Structural distribution specification. Zero scales are deliberately
+/// representable here; forecast admission must reject them as predictive laws
+/// unless a point mass is explicitly declared with a `Dirac` basis.
+#[derive(Clone, Debug, PartialEq)]
+pub enum DistSpec {
+    Normal { mu: f64, sd: f64 },
+    LogNormal { mu: f64, sigma: f64 },
+    Gamma { k: f64, theta: f64 },
+    Beta { a: f64, b: f64 },
+    StudentT { mu: f64, s: f64, nu: f64 },
+    Uniform { lo: f64, hi: f64 },
+    Dirac { at: ExactQty, basis: Digest32 },
+    Bernoulli { p: Ratio },
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DistSpecError {
+    NonFinite { field: &'static str },
+    NegativeScale { field: &'static str },
+    NonPositiveShape { field: &'static str },
+    UniformInverted,
+    BernoulliOutOfRange,
+}
+
+impl fmt::Display for DistSpecError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NonFinite { field } => write!(f, "{field} must be finite"),
+            Self::NegativeScale { field } => write!(f, "{field} must be nonnegative"),
+            Self::NonPositiveShape { field } => write!(f, "{field} must be positive"),
+            Self::UniformInverted => f.write_str("Uniform endpoints are inverted"),
+            Self::BernoulliOutOfRange => f.write_str("Bernoulli probability must lie in [0,1]"),
+        }
+    }
+}
+impl std::error::Error for DistSpecError {}
+
+impl DistSpec {
+    pub fn check(&self) -> Result<(), DistSpecError> {
+        fn finite(x: f64, field: &'static str) -> Result<(), DistSpecError> {
+            if x.is_finite() {
+                Ok(())
+            } else {
+                Err(DistSpecError::NonFinite { field })
+            }
+        }
+        fn scale(x: f64, field: &'static str) -> Result<(), DistSpecError> {
+            finite(x, field)?;
+            if x >= 0.0 {
+                Ok(())
+            } else {
+                Err(DistSpecError::NegativeScale { field })
+            }
+        }
+        fn shape(x: f64, field: &'static str) -> Result<(), DistSpecError> {
+            finite(x, field)?;
+            if x > 0.0 {
+                Ok(())
+            } else {
+                Err(DistSpecError::NonPositiveShape { field })
+            }
+        }
+        match *self {
+            Self::Normal { mu, sd } => {
+                finite(mu, "mu")?;
+                scale(sd, "sd")
+            }
+            Self::LogNormal { mu, sigma } => {
+                finite(mu, "mu")?;
+                scale(sigma, "sigma")
+            }
+            Self::Gamma { k, theta } => {
+                shape(k, "k")?;
+                scale(theta, "theta")
+            }
+            Self::Beta { a, b } => {
+                shape(a, "a")?;
+                shape(b, "b")
+            }
+            Self::StudentT { mu, s, nu } => {
+                finite(mu, "mu")?;
+                scale(s, "s")?;
+                shape(nu, "nu")
+            }
+            Self::Uniform { lo, hi } => {
+                finite(lo, "lo")?;
+                finite(hi, "hi")?;
+                if lo <= hi {
+                    Ok(())
+                } else {
+                    Err(DistSpecError::UniformInverted)
+                }
+            }
+            Self::Dirac { .. } => Ok(()),
+            Self::Bernoulli { p } => {
+                if (Ratio::ZERO..=Ratio::ONE).contains(&p) {
+                    Ok(())
+                } else {
+                    Err(DistSpecError::BernoulliOutOfRange)
+                }
+            }
+        }
+    }
+}
+
+impl Canonical for DistSpec {
+    fn to_value(&self) -> Value {
+        match self {
+            Self::Normal { mu, sd } => variant(
+                "Normal",
+                obj([("mu", mu.to_value()), ("sd", sd.to_value())]),
+            ),
+            Self::LogNormal { mu, sigma } => variant(
+                "LogNormal",
+                obj([("mu", mu.to_value()), ("sigma", sigma.to_value())]),
+            ),
+            Self::Gamma { k, theta } => variant(
+                "Gamma",
+                obj([("k", k.to_value()), ("theta", theta.to_value())]),
+            ),
+            Self::Beta { a, b } => variant("Beta", obj([("a", a.to_value()), ("b", b.to_value())])),
+            Self::StudentT { mu, s, nu } => variant(
+                "StudentT",
+                obj([
+                    ("mu", mu.to_value()),
+                    ("s", s.to_value()),
+                    ("nu", nu.to_value()),
+                ]),
+            ),
+            Self::Uniform { lo, hi } => variant(
+                "Uniform",
+                obj([("lo", lo.to_value()), ("hi", hi.to_value())]),
+            ),
+            Self::Dirac { at, basis } => variant(
+                "Dirac",
+                obj([("at", at.to_value()), ("basis", basis.to_value())]),
+            ),
+            Self::Bernoulli { p } => variant("Bernoulli", obj([("p", p.to_value())])),
+        }
+    }
+    fn from_value(v: &Value) -> Result<Self, Error> {
+        let fields = v
+            .as_object()
+            .filter(|x| x.len() == 1)
+            .ok_or_else(|| Error::new(0, "DistSpec needs one variant"))?;
+        let (tag, p) = &fields[0];
+        let read = |name| f64::from_value(p.get(name).expect("checked field"));
+        let dist = match tag.as_str() {
+            "Normal" => {
+                require_fields(p, &["mu", "sd"])?;
+                Self::Normal {
+                    mu: read("mu")?,
+                    sd: read("sd")?,
+                }
+            }
+            "LogNormal" => {
+                require_fields(p, &["mu", "sigma"])?;
+                Self::LogNormal {
+                    mu: read("mu")?,
+                    sigma: read("sigma")?,
+                }
+            }
+            "Gamma" => {
+                require_fields(p, &["k", "theta"])?;
+                Self::Gamma {
+                    k: read("k")?,
+                    theta: read("theta")?,
+                }
+            }
+            "Beta" => {
+                require_fields(p, &["a", "b"])?;
+                Self::Beta {
+                    a: read("a")?,
+                    b: read("b")?,
+                }
+            }
+            "StudentT" => {
+                require_fields(p, &["mu", "s", "nu"])?;
+                Self::StudentT {
+                    mu: read("mu")?,
+                    s: read("s")?,
+                    nu: read("nu")?,
+                }
+            }
+            "Uniform" => {
+                require_fields(p, &["lo", "hi"])?;
+                Self::Uniform {
+                    lo: read("lo")?,
+                    hi: read("hi")?,
+                }
+            }
+            "Dirac" => {
+                require_fields(p, &["at", "basis"])?;
+                Self::Dirac {
+                    at: ExactQty::from_value(p.get("at").expect("checked field"))?,
+                    basis: Digest32::from_value(p.get("basis").expect("checked field"))?,
+                }
+            }
+            "Bernoulli" => {
+                require_fields(p, &["p"])?;
+                Self::Bernoulli {
+                    p: Ratio::from_value(p.get("p").expect("checked field"))?,
+                }
+            }
+            _ => return Err(Error::new(0, "unknown DistSpec")),
+        };
+        dist.check().map_err(|e| Error::new(0, e.to_string()))?;
+        Ok(dist)
+    }
+}
+
+/// Clearance metadata only; never a decay law for the historical likelihood.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DecayLaw {
+    StepAfterSeasons(u8),
+    LinearToZero(Days),
+}
+impl Canonical for DecayLaw {
+    fn to_value(&self) -> Value {
+        match self {
+            Self::StepAfterSeasons(n) => variant("StepAfterSeasons", n.to_value()),
+            Self::LinearToZero(days) => variant("LinearToZero", days.0.to_value()),
+        }
+    }
+    fn from_value(v: &Value) -> Result<Self, Error> {
+        let f = v
+            .as_object()
+            .filter(|x| x.len() == 1)
+            .ok_or_else(|| Error::new(0, "DecayLaw needs one variant"))?;
+        match f[0].0.as_str() {
+            "StepAfterSeasons" => u8::from_value(&f[0].1).map(Self::StepAfterSeasons),
+            "LinearToZero" => u32::from_value(&f[0].1).map(|n| Self::LinearToZero(Days(n))),
+            _ => Err(Error::new(0, "unknown DecayLaw")),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{canonical, units::MeasUnit};
+
+    #[test]
+    fn every_distribution_roundtrips_without_computing_a_density() {
+        let laws = [
+            DistSpec::Normal { mu: -1.0, sd: 2.0 },
+            DistSpec::LogNormal {
+                mu: 3.0,
+                sigma: 0.0,
+            },
+            DistSpec::Gamma { k: 0.5, theta: 1.0 },
+            DistSpec::Beta { a: 1.0, b: 2.0 },
+            DistSpec::StudentT {
+                mu: 0.0,
+                s: 1.0,
+                nu: 3.0,
+            },
+            DistSpec::Uniform { lo: 4.0, hi: 4.0 },
+            DistSpec::Dirac {
+                at: ExactQty::new(123, 1, MeasUnit(5)),
+                basis: Digest32([7; 32]),
+            },
+            DistSpec::Bernoulli {
+                p: Ratio::new(3, 4).unwrap(),
+            },
+        ];
+        for law in laws {
+            let bytes = canonical::to_bytes(&law).unwrap();
+            assert_eq!(canonical::from_bytes::<DistSpec>(&bytes).unwrap(), law);
+        }
+    }
+
+    #[test]
+    fn invalid_public_dtos_cannot_bypass_validation_at_encoding() {
+        for bad in [
+            DistSpec::Normal {
+                mu: f64::NAN,
+                sd: 1.0,
+            },
+            DistSpec::Normal { mu: 0.0, sd: -1.0 },
+            DistSpec::Gamma { k: 0.0, theta: 1.0 },
+            DistSpec::StudentT {
+                mu: 0.0,
+                s: 1.0,
+                nu: -1.0,
+            },
+            DistSpec::Uniform { lo: 2.0, hi: 1.0 },
+            DistSpec::Bernoulli {
+                p: Ratio::new(11, 10).unwrap(),
+            },
+        ] {
+            assert!(bad.check().is_err());
+            assert_eq!(canonical::to_bytes(&bad).unwrap_err().code(), 218);
+        }
+        assert!(
+            canonical::from_bytes::<DistSpec>(br#"{"Normal":{"mu":0,"sd":1,"unknown":0}}"#)
+                .is_err()
+        );
+        assert!(canonical::from_bytes::<DistSpec>(br#"{"Bernoulli":{"p":"2/4"}}"#).is_err());
+    }
+
+    #[test]
+    fn evidence_aoa_identity_and_clearance_metadata_roundtrip() {
+        let e = EvidenceClass::Transferred {
+            aoa: AoaId(Digest32([3; 32])),
+        };
+        assert_eq!(
+            canonical::from_bytes::<EvidenceClass>(&canonical::to_bytes(&e).unwrap()).unwrap(),
+            e
+        );
+        assert_ne!(
+            e,
+            EvidenceClass::Transferred {
+                aoa: AoaId(Digest32([4; 32]))
+            }
+        );
+        for law in [
+            DecayLaw::StepAfterSeasons(1),
+            DecayLaw::LinearToZero(Days(90)),
+        ] {
+            assert_eq!(
+                canonical::from_bytes::<DecayLaw>(&canonical::to_bytes(&law).unwrap()).unwrap(),
+                law
+            );
+        }
+    }
+}

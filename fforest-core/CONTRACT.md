@@ -50,6 +50,14 @@ a different definition does not make values compatible.
 Money currently owns only the nine RoundingRule variants, explicit Rounding/RoundingRecord data and
 the shared DayCount re-export. No valuation, currency model or owner policy is claimed.
 
+The units module also exposes S0 EvidenceClass (eight classes, deliberately no total ordering),
+checked DistSpec (Normal, LogNormal, Gamma, Beta, StudentT, Uniform, explicit-basis Dirac and exact
+Bernoulli), and DecayLaw clearance metadata. Their P-8 codecs reject unknown fields, noncanonical
+probabilities, nonfinite parameters, negative scales, invalid shapes and inverted bounds. Zero scales
+remain structural DTO values, requiring later forecast-admission refusal 239; these DTOs grant no
+measured class, calibration, distribution computation or predictive-law admission. Evidence meet and
+exact absence rules live in fforest-claim.
+
 MeasurandId binds quantity kind, exact method-edition key and the complete ordered BasisSet.
 Its P-8 bytes are frozen by shared golden fixtures. MappingIndex admits only an edition-only
 change, rejects duplicate directed pairs without overwriting them, and returns the pinned CardRef.

@@ -40,13 +40,16 @@ mod blake3_b3sum;
 pub mod ci;
 pub mod contracts;
 pub mod deny;
+pub mod features;
 pub mod gates;
 pub mod inflate;
 pub mod layers;
 pub mod names;
 pub mod p8;
+pub mod pins;
 pub mod refusals;
 pub mod registries;
+pub mod sha1;
 pub mod sha256;
 pub mod stack;
 #[cfg(test)]

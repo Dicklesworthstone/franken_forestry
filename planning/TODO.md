@@ -39,6 +39,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
   (+31, incl. zlib conformance vectors and the required-skips property), e2e check_deny 8/8, real tree ok (0 external
   packages, 0 skips); real-archive run: asupersync-0.7.0 and fsqlite-0.1.19 found to be rider crates by bytes,
   serde and itoa not. Bead closed (solo re-run, disclosed)
+- [x] BD-012 xtask check-pins (P-1 FFOREST-REF-518, P-10 FFOREST-REF-529) + check-features (P-5 FFOREST-REF-517) +
+  std-only `xtask::sha1` for SHA-1 git tree ids: lib 454 (+41; real git fixture repos incl. a SHA-256 object-format
+  repo, tree ids checked against `git rev-parse`, a seeded retrievability property), e2e check_pins 20/20, real tree ok
+  (2 workspaces, 0 git pins; 13 forestry packages, 0 gates). stack.rs: a tag-only or missing commit/tree is now 529
+  (was a generic decode error). Bead closed (solo re-run, disclosed)
+- [ ] Owner: FF-SIM-00/FF-FA-00 need real commit+tree ids with a pushed ref or a bundle under docs/delivery/bundles/
+  before check-pins can verify them (today they carry no git pin); FF-NIX-00/FF-ED25519-00 rows must exist before any
+  nix or ed25519* dependency lands (check-pins refuses one with no row)
 - [ ] Then follow `br ready` in priority order, and use `bv --robot-plan` to choose among parallel tracks. Mark each
   bead in_progress when started and close it only with evidence (§0.4 close-reason form)
 

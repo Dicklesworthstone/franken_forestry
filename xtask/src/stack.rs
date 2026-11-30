@@ -8,7 +8,8 @@
 //! zero ("Rows without a build never fabricate CAS evidence").
 //!
 //! Refusals: 518 DependencyRowIncomplete (exit 8) for row defects, 526 OracleToolUnpinned (exit 6) for a host tool
-//! that differs from its FF-ORA row, 527 for a file outside the subset, 529 PinUnretrievable for an abbreviated git id.
+//! that differs from its FF-ORA row, 527 for a file outside the subset, 529 PinUnretrievable for a git id that is abbreviated, not hex
+//! (a tag or branch name) or missing.
 
 use crate::sha256;
 use crate::toml::{self, Document, Table, Value};
@@ -144,7 +145,8 @@ pub enum Pin {
 }
 
 impl Pin {
-    fn git_pins(&self) -> Vec<&GitPin> {
+    /// The git pins of this row: a GitRev or Binary pin, or every Export rev.
+    pub fn git_pins(&self) -> Vec<&GitPin> {
         match self {
             Pin::GitRev { pin, .. } | Pin::Binary { pin, .. } => vec![pin],
             Pin::Export { revs } => revs.iter().map(|(_, p)| p).collect(),
@@ -562,9 +564,11 @@ fn git_id(s: &str, at: &str, key: &str) -> R<GitObjectId> {
             format!("`{key}` {s:?} is abbreviated: a git pin is a full object id (P-10)"),
         ),
         _ => bad(
-            ROW_INCOMPLETE,
+            UNRETRIEVABLE,
             at,
-            format!("`{key}` {s:?} is not a 40- or 64-hex git id"),
+            format!(
+                "`{key}` {s:?} is not a full 40- or 64-hex git id: a tag or branch name is not a pin (P-10)"
+            ),
         ),
     }
 }
@@ -627,9 +631,18 @@ fn decode_retrieval(t: &Table, at: &str) -> R<Retrieval> {
 
 fn decode_git_pin(t: &Table, at: &str) -> R<GitPin> {
     only(t, at, &["commit", "tree", "tag", "retrieval"])?;
+    // P-10: a git pin is a full commit id with its tree id; a missing one is unretrievable (529), not a mere row gap.
+    let id = |key: &str| match opt_str(t, at, key)? {
+        Some(s) => git_id(&s, at, key),
+        None => bad(
+            UNRETRIEVABLE,
+            at,
+            format!("missing `{key}`: a git pin is a full commit id with its tree id (P-10)"),
+        ),
+    };
     Ok(GitPin {
-        commit: git_id(&req_str(t, at, "commit")?, at, "commit")?,
-        tree: git_id(&req_str(t, at, "tree")?, at, "tree")?,
+        commit: id("commit")?,
+        tree: id("tree")?,
         tag: opt_str(t, at, "tag")?,
         retrieval: decode_retrieval(req_table(t, at, "retrieval")?, &format!("{at}.retrieval"))?,
     })

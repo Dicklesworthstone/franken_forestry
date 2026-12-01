@@ -93,6 +93,15 @@ Imported log-scale quantities retain their complete admission; the optimizer doe
 Pattern and report identities bind the complete supplied world condition and graph, including competing-arc
 evidence. Bounds cap stems, arcs, vertices, canonical bytes and exact arithmetic work.
 
+`optimize_bucking_with_quotas` jointly selects one complete pattern per weighted stem in a draw.
+Each supplied outlet/product upper cap uses the same immutable measurement coordinate as the arcs.
+The sparse DP carries exact weighted usage across stems and resets it for each alternative draw.
+Equal netback uses lexicographic full-path order across ascending stem IDs. Each draw reports either
+the exact feasible optimum with replayed paths and quantities, or proved infeasibility. Limits are
+eight cap dimensions, 8,192 retained states per draw and 262,144 candidate transitions per request.
+Exceeding a limit refuses 242. Each result binds the supplied graph roster, world condition, capacities
+and quota evidence. The plan's two-stem example yields $52 under a shared one-unit sawlog cap.
+
 Custody requires cut <= created <= available, created <= state_valid_from <= snapshot time, and source/event
 availability no later than the explicit as-of time. Events are chronological; equal-time events keep their
 declared order. Whole batches operate on a clone and return no partial state after failure. Splits conserve each
@@ -211,8 +220,8 @@ no G-SEP-1 certificate, full BD-193/BD-197 closure, GATE-WOOD-01 pass, FMT-OFFER
 command is claimed. Supplied custody events do not establish ownership, access, verified mill acceptance or
 disposal authority. Physical degradation and dispute-ledger accounting remain separate work. Supplied quality
 curves establish no field calibration, and their expiry does not establish a physical quantity loss.
-Supplied bucking does not establish verified grade, taper validity, a joint destination-quota optimum or full
-BD-192 completion. It is exact only for the explicitly supplied cut arcs and their declared netbacks.
+The quota result covers only supplied cut arcs, declared netbacks and explicit upper capacities.
+Verified grade, taper validity, Lagrangian quota prices and full BD-192 acceptance remain open.
 
 ## Stack, lifts and analogues
 

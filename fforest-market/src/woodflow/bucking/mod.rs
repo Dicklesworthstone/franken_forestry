@@ -6,6 +6,9 @@
 //! no implicit waste arc. Alternative draws are reported separately.
 
 mod record;
+mod quota;
+
+pub use quota::{BuckQuota, QuotaDraw, QuotaOutcome, optimize_bucking_with_quotas};
 
 use super::{HaulError, HaulEvidence};
 use crate::market::WorldConditionId;
@@ -679,14 +682,16 @@ fn replay(
     })
 }
 
-/// Optimize every supplied stem independently. No destination quotas are implied.
-/// Every input arc is validated before selection, even a disconnected or losing
-/// arc. Invalid input produces neither a partial report nor a partial pattern.
-pub fn optimize_bucking(
-    stems: &[SuppliedStem],
+struct AdmittedRoster<'a> {
+    ordered: Vec<&'a SuppliedStem>,
+    classes: Vec<EvidenceClass>,
+    money: MoneyContext,
+}
+
+fn admit<'a>(
+    stems: &'a [SuppliedStem],
     context: &BuckingContext<'_>,
-    work_limit: u64,
-) -> Result<BuckingReport, HaulError> {
+) -> Result<AdmittedRoster<'a>, HaulError> {
     if stems.is_empty() || stems.len() > MAX_BUCKING_STEMS {
         return Err(HaulError::new(
             if stems.is_empty() { 110 } else { 242 },
@@ -735,7 +740,6 @@ pub fn optimize_bucking(
             "request arc count exceeds its bound",
         ));
     }
-    let mut work = WorkBudget::new(work_limit)?;
     let mut ordered: Vec<_> = stems.iter().collect();
     ordered.sort_by_key(|stem| (stem.draw, stem.stem));
     let mut money_anchor: Option<MoneyContext> = None;
@@ -794,48 +798,71 @@ pub fn optimize_bucking(
         classes.push(class);
     }
     let money = money_anchor.expect("nonempty admitted arcs");
+    Ok(AdmittedRoster { ordered, classes, money })
+}
+
+fn prepare(
+    stem: &SuppliedStem,
+    context: &BuckingContext<'_>,
+    money: &MoneyContext,
+    work: &mut WorkBudget,
+) -> Result<(Vec<PreparedArc>, Vec<Vec<usize>>), HaulError> {
+    let vertices: BTreeSet<_> = std::iter::once(stem.start_mm)
+        .chain(std::iter::once(stem.terminal_mm))
+        .chain(
+            stem.arcs
+                .iter()
+                .flat_map(|a| [a.input.from_mm, a.input.to_mm]),
+        )
+        .collect();
+    let indices: BTreeMap<_, _> = vertices
+        .into_iter()
+        .enumerate()
+        .map(|(i, height)| (height, i))
+        .collect();
+    let mut outgoing = vec![Vec::new(); indices.len()];
+    let weight = WideFrac::from_ratio(stem.weight);
+    let mut prepared = Vec::with_capacity(stem.arcs.len());
+    for (source, arc) in stem.arcs.iter().enumerate() {
+        let from = indices[&arc.input.from_mm];
+        let to = indices[&arc.input.to_mm];
+        let value = fraction(&arc.input.netback, money, work)?.mul(&weight, work)?;
+        let quantity = MeasuredQty::from_fraction(
+            arc.input.quantity.fraction().mul(&weight, work)?,
+            arc.input.quantity.unit(),
+            arc.input.quantity.measurand().clone(),
+            context.quantities,
+        )?;
+        outgoing[from].push(prepared.len());
+        prepared.push(PreparedArc {
+            source,
+            from,
+            to,
+            key: arc.key(),
+            value,
+            quantity,
+        });
+    }
+    Ok((prepared, outgoing))
+}
+
+/// Optimize every supplied stem independently. No destination quotas are implied.
+/// Every input arc is validated before selection, even a disconnected or losing
+/// arc. Invalid input produces neither a partial report nor a partial pattern.
+pub fn optimize_bucking(
+    stems: &[SuppliedStem],
+    context: &BuckingContext<'_>,
+    work_limit: u64,
+) -> Result<BuckingReport, HaulError> {
+    let mut work = WorkBudget::new(work_limit)?;
+    let AdmittedRoster { ordered, classes, money } = admit(stems, context)?;
     let input_bytes = record::inputs(&ordered, context.condition)?;
     let mut results = Vec::with_capacity(ordered.len());
     let mut totals: BTreeMap<u32, (WideFrac, WideFrac, EvidenceClass)> = BTreeMap::new();
     let mut overall = EvidenceClass::Derived;
     for (stem, class) in ordered.iter().zip(&classes) {
         let graph_inputs = record::stem_digest(stem, context.condition)?;
-        let vertices: BTreeSet<_> = std::iter::once(stem.start_mm)
-            .chain(std::iter::once(stem.terminal_mm))
-            .chain(
-                stem.arcs
-                    .iter()
-                    .flat_map(|a| [a.input.from_mm, a.input.to_mm]),
-            )
-            .collect();
-        let indices: BTreeMap<_, _> = vertices
-            .into_iter()
-            .enumerate()
-            .map(|(i, height)| (height, i))
-            .collect();
-        let mut outgoing = vec![Vec::new(); indices.len()];
-        let weight = WideFrac::from_ratio(stem.weight);
-        let mut prepared = Vec::with_capacity(stem.arcs.len());
-        for (source, arc) in stem.arcs.iter().enumerate() {
-            let from = indices[&arc.input.from_mm];
-            let to = indices[&arc.input.to_mm];
-            let value = fraction(&arc.input.netback, &money, &mut work)?.mul(&weight, &mut work)?;
-            let quantity = MeasuredQty::from_fraction(
-                arc.input.quantity.fraction().mul(&weight, &mut work)?,
-                arc.input.quantity.unit(),
-                arc.input.quantity.measurand().clone(),
-                context.quantities,
-            )?;
-            outgoing[from].push(prepared.len());
-            prepared.push(PreparedArc {
-                source,
-                from,
-                to,
-                key: arc.key(),
-                value,
-                quantity,
-            });
-        }
+        let (prepared, outgoing) = prepare(stem, context, &money, &mut work)?;
         let optimal_choices = solve(&prepared, &outgoing, false, &mut work)?;
         let greedy_choices = solve(&prepared, &outgoing, true, &mut work)?;
         let optimal = replay(

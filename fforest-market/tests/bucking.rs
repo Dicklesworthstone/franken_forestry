@@ -18,7 +18,7 @@ use fforest_market::{
         bucking::{
             BuckArc, BuckArcInput, BuckDestination, BuckingContext, BuckingReport,
             MAX_BUCKING_ARCS_PER_STEM, MAX_BUCKING_STEMS, MAX_BUCKING_VERTICES, SuppliedStem,
-            optimize_bucking,
+            BuckQuota, QuotaOutcome, optimize_bucking, optimize_bucking_with_quotas,
         },
     },
 };
@@ -917,4 +917,109 @@ fn mass_without_a_positive_physical_definition_is_not_admitted() {
         .unwrap();
         assert_eq!(BuckArc::new(input, &context).unwrap_err().code().0, 107);
     }
+}
+
+fn quota_stem(f: &Fixture, n: u32, draw: u32) -> SuppliedStem {
+    let mut saw = f.input(1, 0, 2, 2900);
+    saw.destination.as_mut().unwrap().product = id(5000);
+    let mut pulp = f.input(2, 0, 2, 2300);
+    pulp.destination.as_mut().unwrap().product = id(5001);
+    SuppliedStem {
+        draw,
+        arcs: vec![
+            BuckArc::new(saw, &f.context()).unwrap(),
+            BuckArc::new(pulp, &f.context()).unwrap(),
+        ],
+        ..f.stem(n, 0, 2, &[])
+    }
+}
+
+fn quota(f: &Fixture, product: u32, cap: WideFrac) -> BuckQuota {
+    BuckQuota {
+        destination: BuckDestination {
+            outlet: MarketNodeId::new("mill-A").unwrap(),
+            product: id(product),
+        },
+        capacity: f.quantity(cap),
+        evidence: proof(9000, EvidenceClass::Assumed),
+    }
+}
+
+#[test]
+fn one_saw_quota_is_shared_across_stems_and_resets_between_draws() {
+    let f = Fixture::new();
+    let mut stems = vec![quota_stem(&f, 10, 1), quota_stem(&f, 11, 0), quota_stem(&f, 10, 0)];
+    let limits = [quota(&f, 5000, WideFrac::integer(1))];
+    let reports = optimize_bucking_with_quotas(&stems, &limits, &f.context(), DEFAULT_WORK_LIMIT).unwrap();
+    assert_eq!(reports.len(), 2);
+    for (report, total) in reports.iter().zip([52, 29]) {
+        let QuotaOutcome::Optimal { patterns, value, used } = &report.outcome else { panic!("feasible fixture") };
+        assert_eq!(value.fraction(), &WideFrac::integer(total));
+        assert_eq!(used[0].fraction(), &WideFrac::integer(1));
+        assert_eq!(patterns[0].arcs()[0].source(), id(1));
+        if report.draw == 0 {
+            assert_eq!(patterns[1].arcs()[0].source(), id(2));
+        }
+        assert_eq!(report.evidence, EvidenceClass::Assumed);
+    }
+    stems.reverse();
+    for stem in &mut stems {
+        stem.arcs.reverse();
+    }
+    let reordered = optimize_bucking_with_quotas(&stems, &limits, &f.context(), DEFAULT_WORK_LIMIT).unwrap();
+    assert_eq!(reordered, reports);
+}
+
+#[test]
+fn quota_dp_matches_joint_exhaustion_with_fractional_weights_and_alt_cut_stations() {
+    let f = Fixture::new();
+    let mut stems = vec![quota_stem(&f, 10, 0), quota_stem(&f, 11, 0)];
+    // New pattern: two saw arcs totaling $32 and 2 quota units per weight-one stem.
+    for stem in &mut stems {
+        stem.arcs.extend([f.arc(3, 0, 1, 1700), f.arc(4, 1, 2, 1500)]);
+    }
+    stems[0].weight = Ratio::new(1, 2).unwrap();
+    // Independent oracle enumerates all 3 x 3 complete path pairs in half units.
+    let options = [(29, 1, 0), (23, 0, 1), (32, 2, 0)];
+    for saw in 0..=6 {
+        for pulp in 0..=3 {
+            let mut best = None;
+            for &(av, a_saw, a_pulp) in &options {
+                for &(bv, b_saw, b_pulp) in &options {
+                    if a_saw + 2*b_saw <= saw && a_pulp + 2*b_pulp <= pulp {
+                        best = best.max(Some(av + 2*bv));
+                    }
+                }
+            }
+            let limits = [quota(&f, 5001, frac(pulp, 2)), quota(&f, 5000, frac(saw, 2))];
+            let reports = optimize_bucking_with_quotas(&stems, &limits, &f.context(), DEFAULT_WORK_LIMIT).unwrap();
+            match (&reports[0].outcome, best) {
+                (QuotaOutcome::Optimal { value, used, .. }, Some(expected)) => {
+                    assert_eq!(value.fraction(), &frac(expected, 2));
+                    for (used, limit) in used.iter().zip(&reports[0].quotas) {
+                        assert_ne!(used.fraction().cmp(limit.capacity.fraction(), &mut WorkBudget::default()).unwrap(), std::cmp::Ordering::Greater);
+                    }
+                }
+                (QuotaOutcome::Infeasible, None) => {}
+                pair => panic!("independent oracle disagrees: {pair:?}"),
+            }
+        }
+    }
+}
+
+#[test]
+fn malformed_cap_graph_and_exhausted_work_are_distinct_from_infeasibility() {
+    let f = Fixture::new();
+    let stem = quota_stem(&f, 10, 0);
+    let cap = quota(&f, 5000, WideFrac::integer(0));
+    let run = |stems: &[SuppliedStem], caps: &[BuckQuota], work_limit| {
+        optimize_bucking_with_quotas(stems, caps, &f.context(), work_limit)
+    };
+    assert_eq!(run(std::slice::from_ref(&stem), &[cap.clone(), cap.clone()], DEFAULT_WORK_LIMIT).unwrap_err().code().0, 110);
+    assert_eq!(run(std::slice::from_ref(&stem), std::slice::from_ref(&cap), 0).unwrap_err().code().0, 242);
+    let mut invalid = cap.clone();
+    invalid.capacity = f.quantity(WideFrac::integer(-1));
+    assert_eq!(run(std::slice::from_ref(&stem), &[invalid], DEFAULT_WORK_LIMIT).unwrap_err().code().0, 110);
+    let broken = f.stem(20, 0, 4, &[(0, 1, 100)]);
+    assert_eq!(run(&[stem, broken], &[cap], DEFAULT_WORK_LIMIT).unwrap_err().code().0, 110);
 }

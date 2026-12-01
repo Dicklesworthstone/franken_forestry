@@ -155,7 +155,7 @@ fn blake3_provenance_header() {
             "//! Provenance: frankensim crates/fs-blake3/src/lib.rs @ f2cc89fb856c8a187c5ff93f786ab399ffb9fa87",
             "//! Licence: LICENSE sha256 32a82e0a5754e72e51fae44b65a936c831c07376f21c90f5fb9e76897fcc3509",
             "//! Changes: registries/lifts.toml L-08",
-            "//! Excluded: 29–29",
+            "//! Excluded: 29–29, 642–761",
         ]
     );
 }
@@ -164,19 +164,19 @@ fn blake3_provenance_header() {
 fn blake3_identity_removed() {
     let text = include_str!("blake3.rs");
     assert!(!text.lines().any(|l| l.trim() == "pub mod identity;"));
-    // 806 origin lines, one excluded, four header lines.
-    assert_eq!(text.lines().count(), 806 - 1 + 4);
+    // The origin's #[ignore]d timing A/B test (642–761) reads the wall clock, which S0 may not hold (BD-440).
+    assert!(!text.contains("pass6_optimization_micro_ab_formatted_domain_stream"));
+    assert!(!text.contains("Instant"));
+    // 806 origin lines, 121 excluded (29 and 642–761), four header lines.
+    assert_eq!(text.lines().count(), 806 - 121 + 4);
 }
 
 #[test]
 fn blake3_lift_bytes_equal_origin() {
-    // Undo the recorded transform (drop the 4-line header, restore `pub mod identity;` as origin line 29) and
-    // compare with `git show f2cc89fb…:crates/fs-blake3/src/lib.rs | shasum -a 256` (blob 5cf0614a…).
-    let text = include_str!("blake3.rs");
-    let mut lines: Vec<&str> = text.split('\n').skip(4).collect();
-    lines.insert(28, "pub mod identity;");
+    // Undo the registered transform (drop the 4-line header, put back every line L-08's patch removes) and compare
+    // with `git show f2cc89fb…:crates/fs-blake3/src/lib.rs | shasum -a 256` (blob 5cf0614a…).
     assert_eq!(
-        crate::sha256::hex(lines.join("\n").as_bytes()),
+        crate::sha256::hex(&crate::lifts::tests::l08_origin()),
         "7ea44c785744564c6cd6a844fad088a99b3995991d6c8a06b952c467ee0287f1"
     );
 }

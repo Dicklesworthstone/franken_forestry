@@ -18,6 +18,9 @@ use xtask::pins::Git;
 use xtask::stack::{self, ClosureId, FoundationRow, GitPin, Pin, Posture, Retrieval, StackLock};
 use xtask::{allowlist, contracts, refusals, sha256, toml};
 
+#[path = "support/undo_lift.rs"]
+mod undo;
+
 const BIN: &str = env!("CARGO_BIN_EXE_xtask");
 
 fn repo() -> PathBuf {
@@ -396,13 +399,25 @@ fn check_lifts_e2e() {
     write(&root.join(TARGET), text);
     steps.push(step("header_edit_519", "check-lifts", &root, 8, "header line 3 is \"//! Changes: registries/lifts.toml L-02\", the row gives \"//! Changes: registries/lifts.toml L-01\"", root.join(TARGET)));
 
-    // L-08: a copy of crates/xtask/src/blake3.rs with one planted byte, replayed from the origin rebuilt by undoing the recorded
-    // transform. That rebuilt file has FrankenSim's blob id (5cf0614a…), so only the planted byte (and the fixture rev and
-    // LICENSE in the header) differ.
+    // L-08: a copy of crates/xtask/src/blake3.rs with one planted byte, replayed from the origin rebuilt by undoing the registered
+    // patch. That rebuilt file is FrankenSim's blob (5cf0614a…), so only the planted byte (and the fixture rev and LICENSE in
+    // the header) differ: the step expects the first difference at byte 5000.
     let target = fs::read_to_string(repo().join("crates/xtask/src/blake3.rs")).expect("blake3.rs");
-    let mut lines: Vec<&str> = target.split_inclusive('\n').skip(4).collect();
-    lines.insert(28, "pub mod identity;\n");
-    let origin = lines.concat();
+    let l08 = lifts::parse(&fs::read(repo().join(REGISTRY)).expect("registry"))
+        .expect("registry decodes")
+        .lifts
+        .into_iter()
+        .find(|l| l.id == "L-08")
+        .expect("L-08");
+    assert_eq!(l08.files[0].edits.len(), 1, "L-08 has one patch");
+    let l08_patch = fs::read(
+        repo()
+            .join(PATCHES)
+            .join(format!("{}.patch", l08.files[0].edits[0])),
+    )
+    .expect("L-08 patch");
+    let origin =
+        String::from_utf8(undo::undo_lift(target.as_bytes(), &l08_patch)).expect("UTF-8 origin");
     let (_, url8, c8, t8) = origin_repo(
         &dir("origin-l08"),
         &[

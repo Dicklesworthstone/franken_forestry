@@ -890,17 +890,54 @@ fn l08_row_registered() {
     assert_eq!(l08.files[0].path, "crates/fs-blake3/src/lib.rs");
     assert_eq!(
         l08.files[0].excluded_ranges,
-        [(29, 29)],
-        "`pub mod identity` at lib.rs:29"
+        [(29, 29), (642, 761)],
+        "`pub mod identity` at lib.rs:29 and the #[ignore]d timing A/B test at 642–761"
     );
 }
 
-/// The origin rebuilt from the target by undoing L-08's recorded transform.
-fn l08_origin() -> Vec<u8> {
-    let text = fs::read_to_string(repo().join("crates/xtask/src/blake3.rs")).expect("target");
-    let mut lines: Vec<&str> = text.split_inclusive('\n').skip(4).collect();
-    lines.insert(28, "pub mod identity;\n");
-    lines.concat().into_bytes()
+/// Undo a header-first lift: drop the target's four header lines and put back, at its origin line, every line the
+/// patch removes. The callers check the result against the pinned blob id, so a wrong rebuild cannot pass.
+fn undo_lift(target: &[u8], patch: &[u8]) -> Vec<u8> {
+    let p = parse_patch(patch).expect("the registered patch parses");
+    let mut lines: Vec<Vec<u8>> = target
+        .split_inclusive(|&b| b == b'\n')
+        .skip(4)
+        .map(<[u8]>::to_vec)
+        .collect();
+    for h in &p.hunks {
+        let mut at = if h.old_len == 0 {
+            h.old_start
+        } else {
+            h.old_start - 1
+        };
+        for (tag, text) in &h.lines {
+            match tag {
+                b'-' => {
+                    lines.insert(at, text.clone());
+                    at += 1;
+                }
+                b' ' => at += 1,
+                _ => {}
+            }
+        }
+    }
+    lines.concat()
+}
+
+/// The origin rebuilt from the target by undoing L-08's registered patch.
+pub(crate) fn l08_origin() -> Vec<u8> {
+    let reg = real_registry();
+    let f = &reg
+        .lifts
+        .iter()
+        .find(|l| l.id == "L-08")
+        .expect("L-08")
+        .files[0];
+    assert_eq!(f.edits.len(), 1, "L-08 has one patch");
+    let patch =
+        fs::read(repo().join(PATCHES).join(format!("{}.patch", f.edits[0]))).expect("patch");
+    let target = fs::read(repo().join("crates/xtask/src/blake3.rs")).expect("target");
+    undo_lift(&target, &patch)
 }
 
 #[test]

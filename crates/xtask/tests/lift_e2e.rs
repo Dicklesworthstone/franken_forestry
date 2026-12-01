@@ -22,6 +22,9 @@ use xtask::pins::Git;
 use xtask::stack::{self, ClosureId, FoundationRow, GitPin, Pin, Posture, Retrieval, StackLock};
 use xtask::{allowlist, planted, sha256, toml};
 
+#[path = "support/undo_lift.rs"]
+mod undo;
+
 const BIN: &str = env!("CARGO_BIN_EXE_xtask");
 const LICENSE: &[u8] = b"MIT License (fixture origin licence for the BD-440/BD-442 e2e)\n";
 const CORE: &str = "fforest-core";
@@ -158,7 +161,7 @@ struct Spec {
     ranges: Vec<(u32, u32)>,
     blob: String,
     origin: Vec<u8>,
-    /// The patch's removed lines (L-01: `pub mod identity;` with its context), after the header hunk.
+    /// The registered patch's hunks after the header hunk (L-01: `pub mod identity;` and the A/B timing test removed).
     tail_hunk: Option<String>,
 }
 
@@ -174,20 +177,32 @@ fn first_lines(text: &str, n: usize) -> Vec<String> {
     text.split('\n').take(n).map(str::to_owned).collect()
 }
 
-/// The origin bytes rebuilt from the committed target: the four header lines dropped, the excluded lines restored.
-fn rebuilt_origin(target: &[u8], restore: &[(usize, &str)]) -> Vec<u8> {
-    let text = String::from_utf8_lossy(target);
-    let mut lines: Vec<&str> = text.split('\n').skip(4).collect();
-    for &(at, line) in restore {
-        lines.insert(at, line);
-    }
-    lines.join("\n").into_bytes()
+/// The one registered patch of a lift's one file.
+fn registered_patch(row: &LiftRow) -> String {
+    assert_eq!(row.files[0].edits.len(), 1, "{}: one patch", row.id);
+    let name = format!("{}.patch", row.files[0].edits[0]);
+    String::from_utf8(read(&repo().join(PATCHES).join(name))).expect("a UTF-8 patch")
+}
+
+/// The origin bytes rebuilt from the committed target and its registered patch. The fixture row keeps the pinned blob
+/// id, so a wrong rebuild fails the clean fixture.
+fn rebuilt_origin(target: &[u8], patch: &str) -> Vec<u8> {
+    undo::undo_lift(target, patch.as_bytes())
+}
+
+/// The registered patch's hunks after its header hunk, if any.
+fn after_header_hunk(patch: &str) -> Option<String> {
+    let first = patch.find("\n@@ ").expect("a header hunk") + 1;
+    patch[first..]
+        .find("\n@@ ")
+        .map(|i| patch[first + i + 1..].to_owned())
 }
 
 fn specs() -> Vec<Spec> {
     let core = repo().join(CORE_DIR);
     let l01 = real_row("L-01");
     let l03 = real_row("L-03");
+    let (p01, p03) = (registered_patch(&l01), registered_patch(&l03));
     vec![
         Spec {
             id: "L-01",
@@ -195,13 +210,10 @@ fn specs() -> Vec<Spec> {
             target_rel: "crates/fforest-core/src/lift/hash.rs",
             module: "lift::hash",
             golden: "lift::golden::l01_blake3_matches_origin",
-            ranges: vec![(29, 29)],
+            ranges: vec![(29, 29), (642, 761)],
             blob: xtask::pins::hex_id(&l01.files[0].blob),
-            origin: rebuilt_origin(&read(&core.join("src/lift/hash.rs")), &[(28, "pub mod identity;")]),
-            tail_hunk: Some(
-                "@@ -26,7 +30,6 @@\n \n use core::fmt;\n \n-pub mod identity;\n \n /// Initialization vector (the SHA-256 IV words, per the BLAKE3 spec).\n const IV: [u32; 8] = [\n"
-                    .to_owned(),
-            ),
+            origin: rebuilt_origin(&read(&core.join("src/lift/hash.rs")), &p01),
+            tail_hunk: after_header_hunk(&p01),
         },
         Spec {
             id: "L-03",
@@ -211,8 +223,8 @@ fn specs() -> Vec<Spec> {
             golden: "lift::golden::l03_philox_matches_origin",
             ranges: vec![],
             blob: xtask::pins::hex_id(&l03.files[0].blob),
-            origin: rebuilt_origin(&read(&core.join("src/lift/philox.rs")), &[]),
-            tail_hunk: None,
+            origin: rebuilt_origin(&read(&core.join("src/lift/philox.rs")), &p03),
+            tail_hunk: after_header_hunk(&p03),
         },
     ]
 }
@@ -652,9 +664,22 @@ fn fixture(log: &mut Log, id: &str, run: &Path, target_dir: &Path) {
         planted.push((
             "l01_planted_identity_line_survives_refuses_519".into(),
             Box::new(|w: &mut Written| {
-                // A patch that writes only the header: `pub mod identity;` (excluded line 29) survives the replay.
-                let cut = w.patch.find("@@ -26,7").expect("the removal hunk");
-                w.patch.truncate(cut);
+                // The identity hunk cut out: `pub mod identity;` (excluded line 29) survives the replay. The A/B
+                // hunk still applies; its new side moves down by the one line now kept.
+                let start = w
+                    .patch
+                    .find("@@ -26,7 +30,6 @@")
+                    .expect("the identity hunk");
+                let end = start
+                    + 1
+                    + w.patch[start + 1..]
+                        .find("\n@@ ")
+                        .expect("the A/B hunk follows")
+                    + 1;
+                w.patch.replace_range(start..end, "");
+                w.patch = w
+                    .patch
+                    .replacen("@@ -639,126 +642,6 @@", "@@ -639,126 +643,6 @@", 1);
                 w.patch_name = sha256::hex(w.patch.as_bytes());
                 w.row.files[0].edits = vec![w.patch_name.clone()];
                 let text = String::from_utf8_lossy(&w.target).into_owned();
@@ -662,7 +687,7 @@ fn fixture(log: &mut Log, id: &str, run: &Path, target_dir: &Path) {
                 lines.insert(4 + 28, "pub mod identity;");
                 w.target = lines.join("\n").into_bytes();
             }),
-            "",
+            "origin line 29 lies in an excluded range but survives the patches",
         ));
     } else {
         planted.push((

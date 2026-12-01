@@ -285,7 +285,9 @@ the origin blob after its `registries/lifts.toml` row's patches; `xtask check-li
 in place (INV-SCOPE-3).
 
 - L-01 `lift::hash` (BD-440): fs-blake3 `lib.rs`. `identity.rs` is left out and `pub mod identity` (origin line 29)
-  removed, recorded in `excluded_ranges = ["29–29"]` and the header's `Excluded:` line. The transform is L-08's
+  removed, and so is the origin's `#[ignore]`d timing A/B test (origin lines 642–761), whose `Instant::now` reads are
+  wall-clock that S0 may not hold even in tests (check-caps, INV-CX-1). Both are recorded in
+  `excluded_ranges = ["29–29", "642–761"]` and the header's `Excluded:` line. The transform is L-08's
   (`xtask::blake3`); the two files differ only in the `Changes:` line. The removal leaves two adjacent blank lines,
   so the lifted modules are excluded from rustfmt (`#[rustfmt::skip]` on their `mod` lines, as L-08's is) rather than
   widening the excluded range.

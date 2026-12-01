@@ -1873,4 +1873,4 @@ pub fn check_command(args: &[String]) -> u8 {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

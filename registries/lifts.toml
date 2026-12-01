@@ -12,8 +12,8 @@ unlock = "M0"
 [[lift.file]]
 path = "crates/fs-blake3/src/lib.rs"
 blob = "5cf0614a86d6ec7cf17a43b0e345ef74a6575a50"
-edits = ["fc0dffa1991300370da4141c053ed87e50c8ddf2c144b0e8de0ed49c35755d7f"]
-excluded_ranges = ["29–29"]
+edits = ["ca6760f8da01c57724c07f85824230710b5c55e037843ef6dc3baf10b746b39b"]
+excluded_ranges = ["29–29", "642–761"]
 # L-01 is byte-identical to the hash bytes retained for L-08. Its source pin stays candidate under FF-SIM-00
 # until the P-10 owner action lands; this row does not assert GATE-LIFT-01 or origin-corpus certification.
 [[lift]]
@@ -26,8 +26,8 @@ unlock = "M0"
 [[lift.file]]
 path = "crates/fs-blake3/src/lib.rs"
 blob = "5cf0614a86d6ec7cf17a43b0e345ef74a6575a50"
-edits = ["af403c86b4b180d81acf98f51155486d55a99440a7bd4b4238e7f809f1267d19"]
-excluded_ranges = ["29–29"]
+edits = ["95b5bad9c9c5b97ac43bcf8d146dec6ca287ead1895ef88626259c1d7ba113f4"]
+excluded_ranges = ["29–29", "642–761"]
 [[lift]]
 id = "L-03"
 origin = "frankensim"

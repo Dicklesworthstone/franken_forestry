@@ -121,6 +121,14 @@ synthetic one-year example, 100 trees per acre at 10 inches become 80 survivors 
 12 inches. Stand basal area rises from 54.54 to 62.83 square feet per acre even as tree count
 falls. The example supplies its own coefficients. [Growth contract](crates/fforest-growth/CONTRACT.md)
 
+Boundary harvests now debit the packed stand itself. They support thinning from below to residual tree density
+or basal area, proportional removal, and final harvest with explicit retention and waste disposition. Prepared
+cuts are bound to the opening records and commit atomically; their outputs retain the removed trees' geometry
+and source context. `BoundFiveYearTerms::advance` writes growth and surviving density back to the same stand,
+reporting f32 storage effects separately. The continuity test starts with 100 trees/ac, thins 40, grows the
+remaining 60 with 15 deaths, then harvests only 45 survivors. Earlier removals never reappear. These are supplied
+physical prescriptions and member terms; treatment authority, taper and product-volume estimation remain pending.
+
 The [landbase routing kernel](crates/fforest-landbase/CONTRACT.md) searches an explicitly supplied road graph using exact
 integer millimetres. Each month selects its own available shortest path; equal distances are resolved by the full
 edge sequence, and identical monthly winners merge into one season mask. Routes retain exact road-class totals and

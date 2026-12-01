@@ -60,12 +60,37 @@ pub struct TreeRecord {
     pub damage: u32,
 }
 
+impl TreeRecord {
+    pub(crate) fn slice_digest(records: &[Self]) -> ContentHash {
+        let mut h = DomainHasher::new("FFOREST-GROWTH-STAND-RECORDS-1");
+        hash_records(records.iter().copied(), &mut h);
+        h.finalize()
+    }
+}
+
+fn hash_records(records: impl ExactSizeIterator<Item = TreeRecord>, h: &mut DomainHasher) {
+    h.update(&(records.len() as u32).to_le_bytes());
+    for row in records {
+        h.update(&row.rec_id.to_le_bytes());
+        h.update(&row.species.to_le_bytes());
+        h.update(&row.origin.0.to_le_bytes());
+        h.update(&row.dbh_in.to_le_bytes());
+        h.update(&row.ht_ft.to_le_bytes());
+        h.update(&row.tpa.to_le_bytes());
+        h.update(&[row.cr_pct]);
+        h.update(&row.defect.to_le_bytes());
+        h.update(&row.damage.to_le_bytes());
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SlabError {
     DuplicateList(TreeListKey),
     UnknownList(TreeListKey),
     DuplicateRecord(TreeListKey, u32),
     InvalidRecord(TreeListKey, u32, &'static str),
+    OpeningChanged(TreeListKey),
+    RecordRosterMismatch(TreeListKey),
     CohortOutOfRange(u16),
     TooManyRecords,
 }
@@ -140,18 +165,7 @@ impl Columns {
 
 impl StandView<'_> {
     pub(crate) fn hash_records(&self, h: &mut DomainHasher) {
-        h.update(&(self.rec_id.len() as u32).to_le_bytes());
-        for row in self.records() {
-            h.update(&row.rec_id.to_le_bytes());
-            h.update(&row.species.to_le_bytes());
-            h.update(&row.origin.0.to_le_bytes());
-            h.update(&row.dbh_in.to_le_bytes());
-            h.update(&row.ht_ft.to_le_bytes());
-            h.update(&row.tpa.to_le_bytes());
-            h.update(&[row.cr_pct]);
-            h.update(&row.defect.to_le_bytes());
-            h.update(&row.damage.to_le_bytes());
-        }
+        hash_records(self.records(), h);
     }
 
     pub(crate) fn record_digest(&self) -> ContentHash {
@@ -304,6 +318,52 @@ impl WorldTreeSlab {
             self.offsets[index] as usize,
             self.offsets[index + 1] as usize,
         )
+    }
+
+    /// Internal commit for a staged physical step. The complete roster and all
+    /// values are checked before the first write; zero-TPA records stay present.
+    /// Only the affected list is copied, and offsets and other lists do not move.
+    pub(crate) fn replace_records(
+        &mut self,
+        key: &TreeListKey,
+        opening: ContentHash,
+        records: Vec<TreeRecord>,
+    ) -> Result<ContentHash, SlabError> {
+        let index = self
+            .keys
+            .binary_search(key)
+            .map_err(|_| SlabError::UnknownList(key.clone()))?;
+        let prior = self.view_at(index);
+        if prior.record_digest() != opening {
+            return Err(SlabError::OpeningChanged(key.clone()));
+        }
+        let mut replacement = [(key.clone(), records)];
+        prepare(&mut replacement, 0)?;
+        let [(_, records)] = replacement;
+        if prior
+            .record_ids()
+            .iter()
+            .copied()
+            .ne(records.iter().map(|row| row.rec_id))
+        {
+            return Err(SlabError::RecordRosterMismatch(key.clone()));
+        }
+        let closing = TreeRecord::slice_digest(&records);
+        let start = self.offsets[index] as usize;
+        // No fallible operation follows the first write. The equal roster check
+        // above also proves every column index is in bounds.
+        for (i, row) in records.into_iter().enumerate() {
+            let i = start + i;
+            self.columns.species[i] = row.species;
+            self.columns.origin[i] = row.origin;
+            self.columns.dbh_in[i] = row.dbh_in;
+            self.columns.ht_ft[i] = row.ht_ft;
+            self.columns.tpa[i] = row.tpa;
+            self.columns.cr_pct[i] = row.cr_pct;
+            self.columns.defect[i] = row.defect;
+            self.columns.damage[i] = row.damage;
+        }
+        Ok(closing)
     }
 
     /// Merge new cohorts in one sequential rebuild. A late ID collision leaves

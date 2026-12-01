@@ -329,3 +329,148 @@ fn empty_stand_and_sub_resolution_flow_totals() {
     assert!(expected > 0.);
     assert!((z.summary.mortality_ba_ft2_ac / expected - 1.).abs() < 1e-14);
 }
+
+#[test]
+fn advance_commits_its_own_projection_and_preserves_metadata() {
+    let ctx = context();
+    let mut s = slab(100.);
+    let original = s.stand(&ctx.list).unwrap().records().next().unwrap();
+    let member = bind(&s, LAW, vec![terms()]).unwrap();
+    let mut externally_edited = member.project(&s, &ctx, 1).unwrap();
+    externally_edited.trees[0].surviving_tpa = 1000.;
+    externally_edited.trees[0].dbh_in = 99.;
+    // The caller supplies the site's actual boundary; a 365-day assumption is
+    // not embedded in this API. This synthetic interval is deliberately 366 days.
+    let to = ctx.from.checked_add_days(366).unwrap();
+    let report = member.advance(&mut s, &ctx, 1, to).unwrap();
+    let stored = s.stand(&ctx.list).unwrap().records().next().unwrap();
+    assert_eq!(
+        stored,
+        TreeRecord {
+            dbh_in: 12.,
+            ht_ft: 22.,
+            tpa: 80.,
+            ..original
+        }
+    );
+    assert_ne!(report.projection, externally_edited);
+    assert_eq!(report.closing_context.from, to);
+    assert_eq!(report.closing_context.list, ctx.list);
+    assert_eq!(report.storage.closing_tpa, 80.);
+    assert_eq!(report.projection.summary.opening_tpa, 100.);
+    assert!((report.projection.summary.mortality_tpa - 20.).abs() < 1e-12);
+    assert_eq!(
+        member.project(&s, &ctx, 1),
+        Err(ProjectionError::OpeningChanged)
+    );
+    // Fresh terms bind the packed residual state and its returned boundary.
+    let rebound = BoundFiveYearTerms::bind(
+        &s,
+        report.closing_context.clone(),
+        MemberId::new("synthetic").unwrap(),
+        LAW,
+        vec![FiveYearTerms {
+            dds_in2: 0.,
+            height_increment_ft: 0.,
+            mortality_probability: 0.,
+            ..terms()
+        }],
+    )
+    .unwrap();
+    let repeated = rebound.project(&s, &report.closing_context, 1).unwrap();
+    assert_eq!(repeated.opening, report.closing);
+    assert_eq!(repeated.trees[0].surviving_tpa, 80.);
+}
+
+#[test]
+fn advance_exposes_packing_separately_from_biological_mortality() {
+    let ctx = context();
+    let mut s = slab(100.3);
+    let row = FiveYearTerms {
+        dds_in2: 0.3,
+        bark_ratio: 1.,
+        height_increment_ft: 0.7,
+        mortality_probability: 0.3,
+        ..terms()
+    };
+    let member = bind(&s, LAW, vec![row]).unwrap();
+    let projected = member.project(&s, &ctx, 5).unwrap();
+    let report = member
+        .advance(&mut s, &ctx, 5, ctx.from.checked_add_days(1826).unwrap())
+        .unwrap();
+    let stored = s.stand(&ctx.list).unwrap().records().next().unwrap();
+    let tree = projected.trees[0];
+    assert_eq!(report.projection, projected);
+    assert_eq!(
+        report.packing,
+        vec![TreePackingAdjustment {
+            rec_id: 9,
+            dbh_in: f64::from(stored.dbh_in) - tree.dbh_in,
+            ht_ft: f64::from(stored.ht_ft) - tree.ht_ft,
+            tpa: f64::from(stored.tpa) - tree.surviving_tpa,
+        }]
+    );
+    assert_ne!(report.storage.tpa_rounding, 0.);
+    assert_eq!(report.storage.tpa_rounding, report.packing[0].tpa);
+    assert_eq!(report.storage.closing_tpa, f64::from(stored.tpa));
+    let dbh = f64::from(stored.dbh_in);
+    let expected_ba = (std::f64::consts::PI / 576.) * dbh * dbh * f64::from(stored.tpa);
+    assert_eq!(report.storage.closing_ba_ft2_ac, expected_ba);
+    let numerical_ba = projected.summary.closing_ba_ft2_ac;
+    assert!((report.storage.ba_rounding_ft2_ac - (expected_ba - numerical_ba)).abs() < 2e-13);
+    // Packing is not silently labelled mortality or a second removal.
+    assert_eq!(
+        report.projection.summary.mortality_tpa,
+        f64::from(100.3_f32) * 0.3
+    );
+}
+
+#[test]
+fn advance_refusal_is_atomic_even_when_a_later_record_overflows() {
+    let ctx = context();
+    let base = slab(100.);
+    let first = base.stand(&ctx.list).unwrap().records().next().unwrap();
+    let second = TreeRecord {
+        rec_id: 10,
+        ..first
+    };
+    let mut s = WorldTreeSlab::new(vec![(ctx.list.clone(), vec![second, first])]).unwrap();
+    let member = bind(
+        &s,
+        LAW,
+        vec![
+            terms(),
+            FiveYearTerms {
+                rec_id: 10,
+                dds_in2: f32::MAX,
+                bark_ratio: f32::MIN_POSITIVE,
+                ..terms()
+            },
+        ],
+    )
+    .unwrap();
+    let before = s.digest();
+    let to = ctx.from.checked_add_days(1826).unwrap();
+    assert_eq!(
+        member.advance(&mut s, &ctx, 5, to),
+        Err(ProjectionError::OutsideSlabRange(10, "dbh_in"))
+    );
+    assert_eq!(s.digest(), before);
+
+    let mut s = slab(100.);
+    let before = s.digest();
+    let member = bind(&s, LAW, vec![terms()]).unwrap();
+    for end in [ctx.from, ForestTime::from_micros(-1)] {
+        assert_eq!(
+            member.advance(&mut s, &ctx, 1, end),
+            Err(ProjectionError::InvalidEndBoundary)
+        );
+        assert_eq!(s.digest(), before);
+    }
+    let member = bind(&s, None, vec![terms()]).unwrap();
+    assert_eq!(
+        member.advance(&mut s, &ctx, 1, to),
+        Err(ProjectionError::PartialCycleUndeclared)
+    );
+    assert_eq!(s.digest(), before);
+}

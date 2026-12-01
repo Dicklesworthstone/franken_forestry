@@ -1,6 +1,7 @@
 # fforest-growth contract
 
-Status: partial implementation (§0.4), BD-164 exact-input inventory and INV-GROW-2 witness guard.
+Status: partial implementation (§0.4), exact-input inventory, packed stands, supplied member
+advancement and physical harvests (BD-150/155/164/181), with the INV-GROW-2 witness guard.
 Version: inventory-transition-v1 local audit records. Determinism: exact bounded fractions,
 canonical cell/booking ordering and exact interpretation of finite IEEE-754 witness inputs.
 
@@ -60,8 +61,12 @@ CompoundSurvivalLinearIncrements (PartialCycleUndeclared, plan refusal 702).
 Inputs bound to another context or stale opening are rejected. Returned f64
 values are physical estimates conditional on the supplied terms. Each new annual
 opening needs freshly evaluated terms, including its density and competition.
-Projection neither inserts ingrowth nor swaps records into a slab. Posting
-volumes requires an independent product witness and inventory reconciliation.
+Read-only projection does not insert ingrowth. BoundFiveYearTerms::advance computes its own
+projection, stages f32 diameter, height and surviving-TPA storage, and commits the affected
+list only after validating the complete replacement. It takes the caller's explicit closing
+ForestTime and returns a closing context; growth-year dates are never inferred as 365-day spans.
+Storage changes are reported separately from biological growth and mortality. Posting
+volumes still requires an independent product witness and inventory reconciliation.
 StandStepSummary reports opening, mortality and closing expected tree density (trees/ac),
 and opening, gross growth, mortality and closing outside-bark basal area (ft²/ac).
 Summation follows canonical record order with compensated accumulation. Growth applies
@@ -74,6 +79,29 @@ Run `cargo run -p fforest-growth --example stand_projection` for a synthetic one
 stand projection with both TPA and basal-area flows. FVS-SN fitting, parity, volume
 equations and gate completion remain pending.
 
+### Boundary harvests (ADR-REG-05, BD-181)
+
+prepare_harvest stages physical removals from one listed stand. From-below prescriptions target
+residual trees per acre or basal area, proportional prescriptions remove a declared permille,
+and final harvest retains an explicit permille. Equal diameters are ordered by record ID;
+a partial final cohort is permitted. Targets at or above opening stock are explicit no-ops.
+HarvestLimits checks the affected record count before allocating the staged output.
+Every request retains its StepContext, supplied source
+and explicit WasteDisposition. These declarations do not establish legal treatment authority.
+
+PreparedHarvest binds the complete opening record digest. Commit rejects a changed opening or
+context and swaps a validated replacement atomically. All non-density record fields and the
+other stands remain unchanged; fully removed records retain zero TPA. RemovedTree retains
+the original record, actual stored residual and removed density, so a later final cut reads
+the residual stand rather than counting the thinning again. Removed density and basal area
+are physical stand outputs, not merchantable product quantities or inventory bookings.
+
+Member terms bound before a state-changing harvest become stale. Recompute them on the
+residual stand before advancing growth. The slab has no authoritative event clock: the caller
+owns chronological sequencing and real growth-calendar boundaries, including no-op operations
+whose record digest does not change. This physical kernel does not implement response cards,
+regime legality, regeneration, calibrated yield or full BD-155/BD-181 acceptance.
+
 ## Public types and formats
 
 Inventory exports AgeProductCell, InventoryContext, InventoryPeriod, InventoryStock,
@@ -81,6 +109,10 @@ InventoryState, CellChange, Remeasurement, HarvestBooking, Reclassification, Inv
 RollForward, DrainReport, GrowthToDrain, InventoryTransition, InventoryLimits and advance_inventory.
 State exports ProductVec, StepWitness and ValidatedStepWitness. Product order is Sawlog,
 ChipNSaw, Panelwood, Pulpwood, Pelletwood and Biomass.
+Harvest exports HarvestRequest, HarvestPrescription, ResidualTarget, WasteDisposition,
+HarvestLimits, PreparedHarvest, HarvestReport and prepare_harvest. Projection advancement
+returns StandAdvance with the biological projection, closing context/digest, stored totals
+and per-record TreePackingAdjustment values.
 
 Inventory audit bytes use canonical P-8 JSON and BLAKE3 derive-key contexts
 FFOREST-GROWTH-INVENTORY-STATE-1, FFOREST-GROWTH-INVENTORY-INPUT-1 and
@@ -165,6 +197,11 @@ identity, resource limits, atomic failures and numerical witness edge cases.
 cargo run -p fforest-growth --example inventory_probe demonstrates a synthetic two-cell annual
 roll-forward, harvest drain and a missing-harvest refusal. No registered fforest command is added.
 BD-165 gate records and full model-output integration remain pending.
+
+Boundary harvest and partial-cycle tests exercise thin/grow/final-cut continuity, deterministic
+selection, partial and zero-density cohorts, explicit retention, small residuals under extreme
+openings, packing effects, stale context rejection, untouched neighboring stands and atomic
+late-record failures. These tests use supplied synthetic terms and prescriptions.
 
 ## Split or retirement
 

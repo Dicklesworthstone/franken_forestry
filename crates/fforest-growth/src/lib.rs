@@ -1,10 +1,12 @@
 #![forbid(unsafe_code)]
-//! Forest inventory accounting, packed stands and member-term projection.
+//! Forest inventory accounting, packed stands, supplied growth and harvests.
 //!
 //! The caller supplies admitted physical quantities and their world, Landbase
-//! and calendar context. These kernels do not estimate growth, authenticate
-//! evidence, fit biological coefficients or write a ledger.
+//! and calendar context. These kernels advance supplied member terms and cutting
+//! prescriptions. They do not authenticate evidence, fit biological coefficients,
+//! authorize treatments or write a ledger.
 
+pub mod harvest;
 pub mod inventory;
 pub mod projection;
 pub mod state;

@@ -1,6 +1,6 @@
-//! Read-only partial-cycle projection of caller-supplied five-year model terms (ADR-GROW-07).
+//! Projection and atomic advancement from supplied five-year model terms (ADR-GROW-07).
 
-use crate::state::{StandView, TreeListKey, WorldTreeSlab};
+use crate::state::{SlabError, StandView, TreeListKey, WorldTreeSlab};
 use fforest_core::canonical::Canonical;
 use fforest_core::ids::{LandbaseId, MemberId, WorldKind};
 use fforest_core::lift::hash::ContentHash;
@@ -39,11 +39,13 @@ pub enum ProjectionError {
     ContextMismatch,
     OpeningChanged,
     InvalidYears,
+    InvalidEndBoundary,
     /// FFOREST-REF-702, five-year member has no declared partial-cycle law.
     PartialCycleUndeclared,
     RecordRosterMismatch,
     InvalidTerm(u32, &'static str),
     OutsideSlabRange(u32, &'static str),
+    Storage(SlabError),
 }
 
 /// Immutable terms bound to the model, world, date, list and exact opening records.
@@ -145,6 +147,108 @@ impl BoundFiveYearTerms {
             trees,
         })
     }
+
+    /// Project and commit one stand, retaining record identity and all metadata.
+    ///
+    /// `to` is the caller's actual ending growth boundary. It must follow `from`;
+    /// this kernel does not equate a growth year with 365 days or establish that
+    /// the supplied dates span `years` site-calendar years. Callers retain the
+    /// returned context and bind freshly evaluated terms before the next step.
+    ///
+    /// The slab stores f32 while the member projection uses f64. Storage effects
+    /// are reported separately from the biological flows. All validation and
+    /// packing finishes before mutation. The public, mutable `StandProjection`
+    /// is never accepted as an input to this commit.
+    pub fn advance(
+        &self,
+        slab: &mut WorldTreeSlab,
+        context: &StepContext,
+        years: u8,
+        to: ForestTime,
+    ) -> Result<StandAdvance, ProjectionError> {
+        if to <= context.from {
+            return Err(ProjectionError::InvalidEndBoundary);
+        }
+        let projection = self.project(slab, context, years)?;
+        let stand = slab
+            .stand(&context.list)
+            .ok_or(ProjectionError::UnknownStand)?;
+        let mut records = Vec::with_capacity(projection.trees.len());
+        let mut packing = Vec::with_capacity(projection.trees.len());
+        let mut stored_tpa = Sum::default();
+        let mut stored_ba = Sum::default();
+        let mut tpa_rounding = Sum::default();
+        let mut ba_rounding = Sum::default();
+        for (mut record, tree) in stand.records().zip(&projection.trees) {
+            record.dbh_in = tree.dbh_in as f32;
+            record.ht_ft = tree.ht_ft as f32;
+            record.tpa = tree.surviving_tpa as f32;
+            let dbh = f64::from(record.dbh_in);
+            let tpa = f64::from(record.tpa);
+            let adjustment = TreePackingAdjustment {
+                rec_id: record.rec_id,
+                dbh_in: dbh - tree.dbh_in,
+                ht_ft: f64::from(record.ht_ft) - tree.ht_ft,
+                tpa: tpa - tree.surviving_tpa,
+            };
+            const K: f64 = std::f64::consts::PI / 576.;
+            stored_tpa.add(tpa);
+            stored_ba.add(K * dbh * dbh * tpa);
+            tpa_rounding.add(adjustment.tpa);
+            // Difference of squares preserves a small packing effect that a
+            // subtraction of two stand-scale basal areas could lose.
+            ba_rounding.add(K * adjustment.dbh_in * (dbh + tree.dbh_in) * tree.surviving_tpa);
+            ba_rounding.add(K * dbh * dbh * adjustment.tpa);
+            records.push(record);
+            packing.push(adjustment);
+        }
+        let storage = StandStorageSummary {
+            closing_tpa: stored_tpa.total(),
+            closing_ba_ft2_ac: stored_ba.total(),
+            tpa_rounding: tpa_rounding.total(),
+            ba_rounding_ft2_ac: ba_rounding.total(),
+        };
+        let closing = slab
+            .replace_records(&context.list, self.opening, records)
+            .map_err(ProjectionError::Storage)?;
+        let mut closing_context = context.clone();
+        closing_context.from = to;
+        Ok(StandAdvance {
+            projection,
+            closing_context,
+            closing,
+            storage,
+            packing,
+        })
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub struct StandAdvance {
+    /// The unrounded, conditional biological estimate.
+    pub projection: StandProjection,
+    pub closing_context: StepContext,
+    pub closing: ContentHash,
+    pub storage: StandStorageSummary,
+    /// Signed f32-minus-f64 changes in canonical record order.
+    pub packing: Vec<TreePackingAdjustment>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StandStorageSummary {
+    pub closing_tpa: f64,
+    pub closing_ba_ft2_ac: f64,
+    pub tpa_rounding: f64,
+    pub ba_rounding_ft2_ac: f64,
+}
+
+/// Signed storage effects, in inches, feet and trees/ac; never biological flows.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TreePackingAdjustment {
+    pub rec_id: u32,
+    pub dbh_in: f64,
+    pub ht_ft: f64,
+    pub tpa: f64,
 }
 
 #[derive(Debug, PartialEq)]
@@ -191,7 +295,7 @@ struct Sum {
 impl Sum {
     fn add(&mut self, x: f64) {
         let next = self.high + x;
-        self.low += if self.high >= x {
+        self.low += if self.high.abs() >= x.abs() {
             (self.high - next) + x
         } else {
             (x - next) + self.high

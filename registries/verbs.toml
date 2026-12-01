@@ -22,7 +22,7 @@ exits = [0, 2, 4, 5, 6, 7, 8]
 idempotency = "none (read)"
 dry_run = "n/a"
 confirm_digest_required = false
-examples = ["fforest ledger cas get <digest> --store <directory> --world shadow:<tenant>"]
+examples = ["fforest ledger cas get <digest> --store <directory> --world shadow:<tenant>", "fforest ledger cas get <digest> --offset 4096 --length 256 --store <directory> --world shadow:<tenant>"]
 mistakes = ["Omitting --store or a world binding; treating a verified digest as permission to act."]
 dont = ["Repair or rewrite a committed object to make verification pass."]
 next_action = ""
@@ -37,6 +37,12 @@ name = "--store"
 grant_flag = false
 [[verb.arg]]
 name = "--max-bytes"
+grant_flag = false
+[[verb.arg]]
+name = "--offset"
+grant_flag = false
+[[verb.arg]]
+name = "--length"
 grant_flag = false
 [[verb]]
 name = "ledger cas verify"

@@ -634,3 +634,74 @@ fn cas_payload_budget_and_corruption_have_distinct_failures() {
         assert_eq!(snapshot(&directory.0), before);
     }
 }
+
+#[test]
+fn cas_byte_windows_verify_all_leaves_and_keep_absolute_offsets() {
+    let directory = TestDir::new();
+    // The first two leaves share a digest. A window spanning them must return
+    // the suffix and prefix in occurrence order, even with the leaf cache.
+    let mut chunk = vec![0xab; cas::CHUNK_SIZE];
+    chunk[0] = 0x01;
+    chunk[cas::CHUNK_SIZE - 1] = 0xfe;
+    let mut payload = chunk.repeat(2);
+    payload.extend_from_slice(b"end");
+    let object = cas_fixture(&directory.0, &payload);
+    let root = object.root.to_string();
+    let store = directory.argument();
+    let get = |offset: u64, length: u64| {
+        invoke(
+            &[
+                "ledger", "cas", "get", &root, "--store", &store, "--world", SHADOW,
+                "--offset", &offset.to_string(), "--length", &length.to_string(),
+            ],
+            None,
+        )
+    };
+
+    let result = get(cas::CHUNK_SIZE as u64 - 1, 2);
+    assert_eq!(result.exit, 0, "{}", result.stderr);
+    let value = machine_output(&result);
+    assert_eq!(value.get("payload").and_then(Value::as_str), Some("fe01"));
+    assert_eq!(value.get("len").and_then(Value::as_int), Some(i128::from(object.len)));
+    assert_eq!(value.get("returned_len").and_then(Value::as_int), Some(2));
+    assert_eq!(value.get("offset").and_then(Value::as_int), Some(cas::CHUNK_SIZE as i128 - 1));
+    assert_eq!(value.get("chunk_count").and_then(Value::as_int), Some(3));
+    assert!(value.get("chunks").is_none());
+
+    for (offset, expected) in [(object.len - 1, "64"), (object.len, "")] {
+        let result = get(offset, 8);
+        assert_eq!(result.exit, 0, "{}", result.stderr);
+        assert_eq!(machine_output(&result).get("payload").and_then(Value::as_str), Some(expected));
+    }
+    assert_refusal(&get(object.len + 1, 1), 110, 2);
+    assert_eq!(get(0, 64 * 1024 * 1024 + 1).exit, 4);
+    // The verification budget applies to the whole object, not the window.
+    let limited = invoke(
+        &[
+            "ledger", "cas", "get", &root, "--store", &store, "--world", SHADOW,
+            "--length", "1", "--max-bytes", "1",
+        ],
+        None,
+    );
+    assert_eq!(limited.exit, 4, "{}", limited.stderr);
+    let prefix = invoke(
+        &[
+            "ledger", "cas", "get", &root, "--store", &store, "--world", SHADOW,
+            "--length", "1",
+        ],
+        None,
+    );
+    assert_eq!(prefix.exit, 0, "{}", prefix.stderr);
+    assert_eq!(
+        machine_output(&prefix).get("payload").and_then(Value::as_str),
+        Some("01")
+    );
+
+    // Corrupt only the suffix, outside both the first byte and an empty view.
+    fs::write(object_path(&directory.0, object.chunks[2]), b"bad").unwrap();
+    for length in [0, 1] {
+        let result = get(0, length);
+        assert_refusal(&result, 218, 8);
+        assert!(machine_output(&result).get("payload").is_none());
+    }
+}

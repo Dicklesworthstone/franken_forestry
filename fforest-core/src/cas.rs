@@ -354,7 +354,7 @@ pub fn verify_tree<E, F>(
 where
     F: FnMut(Digest32, usize) -> Result<Vec<u8>, E>,
 {
-    walk(root, max_payload_len, resolver, false).map(|(tree, _)| tree)
+    walk(root, max_payload_len, resolver, None).map(|(tree, _)| tree)
 }
 
 /// Collect a bounded payload privately and return it only after the complete
@@ -368,12 +368,31 @@ where
     F: FnMut(Digest32, usize) -> Result<Vec<u8>, E>,
 {
     let limit = max_payload_len.min(usize::MAX as u64);
-    walk(root, limit, resolver, true)
+    walk(root, limit, resolver, Some(0..limit))
+}
+
+/// Verify the entire object while collecting at most `length` bytes starting
+/// at `offset`. A read that reaches or starts beyond EOF is short. The root's
+/// full payload length remains subject to `max_payload_len` even for an empty
+/// window. The returned metadata describes the complete object.
+pub fn read_tree_range<E, F>(
+    root: Digest32,
+    max_payload_len: u64,
+    offset: u64,
+    length: usize,
+    resolver: F,
+) -> Result<(VerifiedTree, Vec<u8>), VerifyError<E>>
+where
+    F: FnMut(Digest32, usize) -> Result<Vec<u8>, E>,
+{
+    let end = offset.saturating_add(length as u64);
+    walk(root, max_payload_len, resolver, Some(offset..end))
 }
 
 struct Walker<F> {
     resolver: F,
-    collect: bool,
+    window: Option<std::ops::Range<u64>>,
+    position: u64,
     payload: Vec<u8>,
     chunks: Vec<Digest32>,
     objects: BTreeSet<Digest32>,
@@ -386,7 +405,7 @@ fn walk<E, F>(
     root: Digest32,
     limit: u64,
     mut resolver: F,
-    collect: bool,
+    window: Option<std::ops::Range<u64>>,
 ) -> Result<(VerifiedTree, Vec<u8>), VerifyError<E>>
 where
     F: FnMut(Digest32, usize) -> Result<Vec<u8>, E>,
@@ -411,7 +430,8 @@ where
     }
     let mut walker = Walker {
         resolver,
-        collect,
+        window,
+        position: 0,
         payload: Vec::new(),
         chunks: Vec::new(),
         objects: BTreeSet::new(),
@@ -486,6 +506,15 @@ impl<F> Walker<F> {
     where
         F: FnMut(Digest32, usize) -> Result<Vec<u8>, E>,
     {
+        // Each occurrence advances the logical position, including repeated
+        // children. Local slice bounds fit usize because a leaf fits CHUNK_SIZE.
+        let start = self.position;
+        self.position += len;
+        let slice = self.window.as_ref().and_then(|window| {
+            let lo = window.start.max(start);
+            let hi = window.end.min(self.position);
+            (lo < hi).then(|| (lo - start) as usize..(hi - start) as usize)
+        });
         self.objects.insert(id);
         if let Some(previous) = self.leaf_lengths.get(&id) {
             if *previous != len {
@@ -495,16 +524,15 @@ impl<F> Walker<F> {
                 }
                 .into());
             }
-            if !self.collect {
+            if slice.is_none() {
                 self.chunks.push(id);
                 return Ok(());
             }
         }
-        if self.collect
-            && let Some((last_id, bytes)) = &self.last_leaf
+        if let (Some(slice), Some((last_id, bytes))) = (&slice, &self.last_leaf)
             && *last_id == id
         {
-            self.payload.extend_from_slice(bytes);
+            self.payload.extend_from_slice(&bytes[slice.clone()]);
             self.chunks.push(id);
             return Ok(());
         }
@@ -518,8 +546,8 @@ impl<F> Walker<F> {
             .into());
         }
         self.leaf_lengths.insert(id, len);
-        if self.collect {
-            self.payload.extend_from_slice(&bytes);
+        if let Some(slice) = slice {
+            self.payload.extend_from_slice(&bytes[slice]);
             self.last_leaf = Some((id, bytes));
         }
         self.chunks.push(id);

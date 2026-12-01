@@ -45,10 +45,13 @@ for an empty store. A selected cell limits the report, not the store-wide identi
 
 Ledger verification traverses retained cross-cell citations and CAS dependencies without a writer
 lock, fsync, repair or truncation. The requested CAS root is checked separately from its retained
-children so a stale request cannot conceal committed-data damage. Reads verify content again
-while rendering. Default CAS payload budget is 64 MiB per root; CAS get caps rendered payloads
-at 64 MiB even if a higher --max-bytes is requested. Verification can accept a larger explicit
-budget. An empty store reports empty, never a fabricated successful nonempty history.
+children so a stale request cannot conceal committed-data damage. CAS get verifies the complete tree in the same traversal that collects the
+requested bytes. The default verification budget is 64 MiB per root. With --length N and
+optional --offset K (zero by default), a caller can raise --max-bytes to inspect a small
+window of a larger object. The hex payload is limited to 64 MiB of source bytes per call.
+A read ending past EOF returns the remaining bytes. At EOF it returns an empty window.
+An offset past EOF is a usage error. The window response includes total len, offset,
+returned_len and chunk_count. Whole-object reads retain the ordered chunks field. An empty store reports empty, never a fabricated successful nonempty history.
 
 The generator supports only the active M0 read/explain surface. It rejects adapters requiring
 roles, action classes, async jobs, pagination, batch input, confirmation or dry-run protocols
@@ -84,7 +87,7 @@ Available leaves: `fforest ledger head`, `fforest ledger verify`, `fforest ledge
 and `fforest ledger cas verify`. Each takes --store and a world binding; cell reads accept
 --cell, and verification/CAS reads accept --max-bytes. Leaf help supplies the exact syntax.
 
-Eleven integration tests and one parser unit test exercise the public dispatcher, canonical offline
+Integration tests and a parser unit test exercise the public dispatcher, canonical offline
 ledger/CAS fixtures, all four complete world identities, transitive damage, stale roots, resource
 limits, environment precedence and byte-for-byte store preservation. The top-level
 tests/cli_world_environment.py harness checks three invalid-UTF-8 environment cases through the

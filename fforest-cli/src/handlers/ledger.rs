@@ -264,28 +264,63 @@ pub fn cas_verify(args: &Invocation) -> Result<Value, Failure> {
     ]))
 }
 
+fn requested_window(args: &Invocation) -> Result<Option<(u64, usize)>, Failure> {
+    let Some(length) = args.flags.get("--length") else {
+        if args.flags.contains_key("--offset") {
+            return Err(Failure::usage("--offset requires --length"));
+        }
+        return Ok(None);
+    };
+    let length = length
+        .parse::<u64>()
+        .map_err(|_| Failure::usage("--length requires an unsigned integer"))?;
+    if length > MAX_RENDER_BYTES {
+        return Err(Failure {
+            code: None,
+            exit: 4,
+            detail: format!("requested byte window exceeds the {MAX_RENDER_BYTES}-byte render limit"),
+        });
+    }
+    let offset = args.flags.get("--offset").map_or(Ok(0), |value| {
+        value
+            .parse::<u64>()
+            .map_err(|_| Failure::usage("--offset requires an unsigned integer"))
+    })?;
+    Ok(Some((offset, length as usize)))
+}
+
 pub fn cas_get(args: &Invocation) -> Result<Value, Failure> {
     let base = Path::new(args.required("--store")?);
+    let window = requested_window(args)?;
+    let limit = budget(args)?;
     let world = world(args, base)?;
     let store = CasStore::open(base)?;
     let root = requested_root(&store, args)?;
-    let limit = budget(args)?.min(MAX_RENDER_BYTES);
-    let object = store.verify(root, limit)?;
-    // get verifies again while reading; no unchecked second read is rendered.
-    let bytes = store.get(root, limit)?;
-    let mut hex = String::with_capacity(bytes.len() * 2);
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    for byte in bytes {
-        hex.push(HEX[usize::from(byte >> 4)] as char);
-        hex.push(HEX[usize::from(byte & 15)] as char);
+    let (offset, length) = window.unwrap_or((0, MAX_RENDER_BYTES as usize));
+    let verify_limit = if window.is_some() {
+        limit
+    } else {
+        limit.min(MAX_RENDER_BYTES)
+    };
+    let (object, bytes) = store.get_range(root, verify_limit, offset, length)?;
+    if offset > object.len {
+        return Err(Failure::usage("--offset exceeds the verified object length"));
     }
-    Ok(Value::object([
+
+    let mut fields = vec![
         ("world", world.to_value()),
         ("verdict", Value::str("verified")),
         ("root", root.to_value()),
         ("len", object.len.to_value()),
-        ("chunks", object.chunks.to_value()),
         ("encoding", Value::str("hex")),
-        ("payload", Value::str(hex)),
-    ]))
+        ("payload", fforest_core::canonical::hex_bytes(&bytes)),
+    ];
+    if window.is_some() {
+        fields.push(("offset", offset.to_value()));
+        fields.push(("returned_len", Value::Int(bytes.len() as i128)));
+        fields.push(("chunk_count", Value::Int(object.chunks.len() as i128)));
+    } else {
+        fields.push(("chunks", object.chunks.to_value()));
+    }
+    Ok(Value::object(fields))
 }

@@ -234,6 +234,20 @@ impl CasStore {
             .map(|(_, bytes)| bytes)
             .map_err(map_verify)
     }
+    /// Verify the whole tree and collect just the requested byte window.
+    pub fn get_range(
+        &self,
+        root: Digest32,
+        max_payload_len: u64,
+        offset: u64,
+        length: usize,
+    ) -> Result<(CasObject, Vec<u8>), StoreError> {
+        cas::read_tree_range(root, max_payload_len, offset, length, |id, max| {
+            self.read_object(id, max)
+        })
+        .map(|(tree, bytes)| (tree.object, bytes))
+        .map_err(map_verify)
+    }
     /// Enumerate the complete verified retention closure, including the root.
     /// This does not delete unreferenced objects or decide ledger pin policy.
     pub fn reachable(

@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
-//! Pure forestry economics: supplied cash valuation and seasonal haul analysis.
+//! Pure forestry economics: exact clearing, cash valuation and seasonal haul.
+pub mod market;
 pub mod value;
 pub mod woodflow;

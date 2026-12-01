@@ -6,8 +6,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > **Status: usable foundations and initial decision kernels.** The workspace implements exact quantities and money,
 > certified discounting, edition-aware measurements, temporal queries, publication snapshots, checked conversion-card
 > execution, durable content-addressed storage and journals, anchored projections, evidence composition, exact negative-survey inference,
-> scoped causal effects, seasonal road routing, haul economics, fleet throughput, recurring-rotation valuation and finite-law forecast scoring. A registry-generated `fforest` binary can inspect
-> and verify retained ledger/CAS data without modifying it. Growth, market clearing, runtime and gym execution remain
+> scoped causal effects, seasonal road routing, haul economics, fleet throughput, exact market clearing, recurring-rotation valuation and finite-law forecast scoring. A registry-generated `fforest` binary can inspect
+> and verify retained ledger/CAS data without modifying it. Biological growth models, network clearing, runtime and gym execution remain
 > unfinished; there is no end-to-end forestry simulation yet. The reviewed plan and
 > [br](https://github.com/Dicklesworthstone/beads_rust) beads define the remaining work. Formal milestone and bead
 > completion still require their full acceptance evidence (§0.4).
@@ -122,6 +122,17 @@ capacities without changing the driving or loading assumptions. Both calculation
 measurement bases. They describe conditional economics and capacity; they do not authorize dispatch or establish
 lawful access, outlet acceptance or verified payload rules.
 
+The [market response kernel](fforest-market/src/market/CONTRACT.md) clears one supplied piecewise supply curve
+against one demand curve. It finds the first exact crossing, the least quantity on an overlap, or an explicit
+no-trade/capacity-bound price band. Different knot grids and nonmonotone prices are supported. The plan's shifted
+examples remain exactly `(260/3, 56/3)` and `(1700/21, 416/21)` until their requested quantity/price exports produce
+`(86.667, 18.67)` and `(80.952, 19.81)`. Complete physical and monetary definitions remain attached to the result.
+
+The supplied OwnImpact family evaluates every declared elasticity against the exact change in flow share;
+it subtracts baseline flow once and retains the prescribed zero-price floor. Every clearing and impact result
+carries an explicit world-condition identity and `NotCalibrated`. These are calculations on supplied scenarios,
+with no fitted elasticity, inferred market curve, executable quote or settlement transaction.
+
 The [valuation kernel](fforest-market/src/value/CONTRACT.md) evaluates an explicitly supplied recurring cash-flow
 schedule at a positive annual discount rate. It computes land expectation value, ranks alternatives before rounding,
 retains exact ties, and solves the terminal cash adjustment needed to match another rotation. Annual carry must be
@@ -150,6 +161,7 @@ cargo run -p fforest-claim --example claim_probe
 cargo run -p fforest-claim --example causal_probe
 cargo run -p fforest-landbase --example landbase_routes_probe
 cargo run -p fforest-market --example haul_probe
+cargo run -p fforest-market --example market_clearing_probe
 cargo run -p fforest-core --example money_probe
 cargo run -p fforest-market --example lev_probe
 cargo run -p fforest-verify --example scores_probe

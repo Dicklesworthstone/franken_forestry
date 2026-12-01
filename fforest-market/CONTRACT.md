@@ -1,6 +1,7 @@
 # fforest-market contract
 
-Status: exact recurring-rotation valuation, seasonal haul economics and supplied fleet throughput exist;
+Status: exact recurring-rotation valuation, single-market clearing, supplied price-impact families,
+seasonal haul economics and supplied fleet throughput exist;
 full market, woodflow and regime execution and formal §0.4 completion remain planned. Arithmetic is pure and exact.
 
 ## Purpose, layer, closure and unlock
@@ -13,9 +14,11 @@ main-closure crate; the remaining market/operations modules are K2 (§31.5). Unl
 The value module evaluates repeating, supplied cash schedules, compares exact LEVs and computes terminal-cash
 break-even amounts. The woodflow module computes separately priced haul legs, economic reach and actual monthly
 route costs, plus whole-trip fleet throughput from explicit jurisdiction/season payload and cycle inputs.
-Both reuse core admission/arithmetic/rounding and claim evidence meets. Market simulation, price processes,
+Market implements exact first-crossing clearing of supplied piecewise curves and every member of an explicit
+OwnImpact family. The modules reuse core admission/arithmetic/rounding; haul and value also use evidence meets.
+Full market simulation, price processes,
 growth-to-cash compilation, sales and scheduling remain planned. Numerical contracts are in src/value/CONTRACT.md
-and src/woodflow/CONTRACT.md.
+and src/woodflow/CONTRACT.md; market response behavior is in src/market/CONTRACT.md.
 
 ## Public types and formats
 
@@ -28,6 +31,11 @@ woodflow exports checked HaulDenominator, NetbackInputs, HaulEconomics, RouteAss
 HaulCycleMinutes, TruckSchedule and TruckCapacity. Monthly records distinguish actual paths, known gaps and pairs
 outside the routing roster. Canonical diagnostic records bind product/season, every priced leg, complete units,
 source declarations and graph identities; they are not FMT-OFFER-1 or sealed Landbase admission.
+
+market exports PriceBasis, PiecewiseCurve, ClearResult/ClearOutcome, ExactPrice, OwnImpact,
+ImpactElasticityFamily and ImpactResult. Exact results retain their inputs, physical/money definitions and a
+mandatory WorldConditionId with NotCalibrated. Explicit exports retain the original exact result and rounding
+records; they are not persisted market-observation or ResponseFamily codecs.
 
 ## Invariants and guards
 
@@ -44,6 +52,12 @@ once to exact millimetres, with the exact remaining margin retained. Actual path
 declared applicability domain. Fleet throughput floors trips per truck/day before multiplication and retains
 separate driving, queue and loading times; a payload rule must cover every requested month.
 
+Market curves admit every knot before evaluation, require strictly increasing quantity coordinates from zero,
+and compare complete quantity, support and monetary contexts. The solver scans the common domain without
+extrapolation, selects the first crossing and returns typed no-trade/capacity results. OwnImpact subtracts
+baseline flow once and preserves all supplied members. Both use bounded exact arithmetic until explicit HalfEven
+exports; changed unit, log-rule, merchandising or monetary definitions refuse before solve or export.
+
 ## Refusals
 
 Completed S0 refusals are propagated: 102 support/denominator mismatch; 107 unknown monetary context or incompatible
@@ -59,6 +73,8 @@ is a mathematical assumption, not a future-price forecast. KA-1b is the plan's u
 cannot be treated as a physical RegimeColumn. BD-202, GATE-VAL-01 and milestone completion remain open.
 Haul economics and fleet arithmetic grant no booking, legal-access, vehicle, source, mill-state or dispatch
 authority. The supplied payload rule is not an independently verified statement of law. Full BD-193 remains open.
+Market response outputs are uncalibrated scenarios, not observed trades, inferred elasticities or firm quotes.
+Network clearing, contract settlement, registered market verbs and full BD-200 completion remain open.
 
 ## Stack, lifts and analogues
 
@@ -70,6 +86,8 @@ is used by the kernel. The independent known-answer generator uses Python's stan
 
 Library: value::land_expectation_value, value::compare_rotations and value::terminal_cash_to_match.
 Woodflow: evaluate_haul, assess_routes and truck_capacity; run cargo run -p fforest-market --example haul_probe.
+Market: partial_eq and own_impact; run cargo run -p fforest-market --example market_clearing_probe. Tests include
+136 independent Fraction clearing answers and the plan's exact price/quantity and OwnImpact fixtures.
 Run cargo test -p fforest-market and cargo run -p fforest-market --example lev_probe.
 The tests cover 100 exact oracle answers, optimal rotations, flips, cancellation, rounding, evidence, bases and
 metamorphic invariants. M1 value verbs, full continuation admission and GATE-VAL-01 remain planned.

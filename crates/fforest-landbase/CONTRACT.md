@@ -1,6 +1,6 @@
 # fforest-landbase contract
 
-Status: partial implementation (§0.4), BD-128 network kernel. Version: monthly-distance-routes-v1.
+Status: partial implementation (§0.4), BD-121/122 coverage atoms and BD-128 network kernel. Version: monthly-distance-routes-v1.
 Determinism: checked integer millimetres, full edge-sequence ordering and canonical sorted inputs.
 
 ## Purpose, layer, closure and unlock
@@ -20,6 +20,28 @@ references to units or markets outside the explicit rosters refuse before any ou
 
 The full Landbase DTO family, source compilation, loader, binary FMT-LB-1 seal, LandbaseView, geometry,
 network snapping and scientific/source admission remain pending. No view or authority is fabricated.
+
+### Coverage atoms and area unions
+
+`CoverageIndex::decode` accepts six validated layer dictionaries and the
+FMT-LB-1 atom tables of the M0 30 m grid, each paired with its tile key and
+independent u64 tile sum. The caller supplies authenticated inputs from the
+same grid and vintage. The reader checks version, exact length, padding,
+face keys and order, dictionary references, sparse cells, cell conservation
+(9,000,000 cm² including no-data faces), and tile sums. A failed check returns
+a typed CoverageError before the index becomes available.
+
+`atoms` looks up the distinct faces of a cell. `union_coverage` returns the
+covered cm² by cell for any selection of stands, parcels, SMZs, soils, roads
+and external openings in the supplied tiles. Each face contributes once,
+including when multiple selected units occur in one layer. An absent cell or
+a requested unit without positive coverage returns Unknown(NoEvidence).
+An explicitly empty selection has a known empty union. The results describe
+GIS coverage on the supplied tiles. Legal acreage, full-artifact integrity,
+sealed area claims and projection-distortion bounds need their own records.
+
+Run `cargo test -p fforest-landbase --test coverage` for the plan's byte
+golden, overlap arithmetic, conservation refusals and tile-boundary cases.
 
 ## Public types and formats
 

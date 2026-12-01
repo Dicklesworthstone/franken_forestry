@@ -1,9 +1,14 @@
 #![forbid(unsafe_code)]
 
-//! Coordinate-free Landbase kernels. The network compiler operates on explicit
-//! caller-admitted graph facts; it does not load or seal a Landbase artifact.
+//! Coordinate-free Landbase coverage and road network kernels.
 
+pub mod coverage;
 pub mod network;
+
+pub use coverage::{
+    CellCoverage, CoverageAtom, CoverageDictionaries, CoverageError, CoverageIndex, FaceId,
+    TileAtoms, UnitRef,
+};
 
 pub use network::{
     DistanceBasis, MarketAttach, NetworkEdge, NodeCell, RoadClass, RoadNetwork, RouteClaim,

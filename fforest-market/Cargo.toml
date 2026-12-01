@@ -3,3 +3,7 @@ name = "fforest-market"
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
+
+[dependencies]
+fforest-core = { path = "../fforest-core" }
+fforest-claim = { path = "../fforest-claim" }

@@ -3,10 +3,11 @@
 A bottom-up timberland-management simulation and an adversarial AI-agent gym being built in Rust, on [asupersync](https://github.com/Dicklesworthstone/asupersync), the franken
 suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its materials database, matdb.
 
-> **Status: usable core, ledger and claim foundations.** The workspace implements exact quantities and money,
+> **Status: usable foundations and initial decision kernels.** The workspace implements exact quantities and money,
 > certified discounting, edition-aware measurements, temporal queries, publication snapshots, checked conversion-card
-> data, durable content-addressed storage and journals, anchored projections, evidence composition and exact negative-survey inference. A registry-generated `fforest` binary can inspect
-> and verify retained ledger/CAS data without modifying it. Growth, market, runtime and gym execution remain
+> execution, durable content-addressed storage and journals, anchored projections, evidence composition, exact negative-survey inference,
+> scoped causal effects, recurring-rotation valuation and finite-law forecast scoring. A registry-generated `fforest` binary can inspect
+> and verify retained ledger/CAS data without modifying it. Growth, market clearing, runtime and gym execution remain
 > unfinished; there is no end-to-end forestry simulation yet. The reviewed plan and
 > [br](https://github.com/Dicklesworthstone/beads_rust) beads define the remaining work. Formal milestone and bead
 > completion still require their full acceptance evidence (§0.4).
@@ -70,8 +71,8 @@ types. Exact quantities enter arithmetic through an explicit `UnitRegistry`; mat
 not make conflicting definitions compatible. A measurement identity also pins the method edition and every basis
 tag. Changing only the edition requires an explicit directional mapping; mappings do not imply an inverse or a
 transitive conversion. Conversion cards record their source, support, evidence grade, validity region and stated
-dispersion. The current library validates and identifies these cards; numeric card application and empirically
-sourced forestry cards remain future work.
+dispersion. Registered cards execute exact point and interval conversions with explicit output rounding;
+empirically sourced forestry card corpora remain future work.
 
 Temporal queries distinguish when a fact was valid, collected, available and recorded. Decision-time queries
 include a record only when its availability interval ends at or before the decision and its sequence is inside the
@@ -84,10 +85,13 @@ Verification checks referenced bytes; it does not repair missing evidence, certi
 authority to act.
 
 The [claim crate](fforest-claim/CONTRACT.md) now provides checked evidence meets, semantic interval types,
-anchored immutable state assessments, contract calibration inheritance and exact absence inference. Negative
+anchored immutable state assessments, evidence-color composition, contract calibration inheritance and exact absence inference. Negative
 surveys account for detection, false positives and explicit repeat dependence. Historical occupancy, uncertain
 current occupancy and expiring clearance remain separate values. These kernels do not yet implement the full
-Claim/Color admission pipeline.
+Claim admission pipeline. Color composition retains all source datasets and intersects validation domains without
+improving the weakest input guarantee. Family transitions distinguish observations, contract outputs, counterfactuals,
+population effects and model contrasts. Causal admission checks identification, interference and population scope;
+randomized matched-block effects retain exact arithmetic and refuse unsupported designs.
 
 Money operations require explicit immutable accounting-unit scales and an economic basis; currency scales are
 not guessed. Discounting keeps integer horizons exact and uses outward logarithm/exponential bounds for
@@ -95,18 +99,44 @@ fractional horizons. Signed cash flows are combined before one final rounding. A
 an error and available bounds rather than an unproved amount. FX, tax/deflator rebasing and production admission
 of the pinned accounting registry remain future work.
 
-Run the workspace and the claim example with the pinned Rust toolchain:
+### Compare rotations and score forecasts
+
+The [valuation kernel](fforest-market/src/value/CONTRACT.md) evaluates an explicitly supplied recurring cash-flow
+schedule at a positive annual discount rate. It computes land expectation value, ranks alternatives before rounding,
+retains exact ties, and solves the terminal cash adjustment needed to match another rotation. Annual carry must be
+explicitly included or excluded. A supplied denominator retains its admitted physical unit and measurement identity,
+so cash per acre, cash per hectare and whole-property cash cannot silently become comparable. Results bind the cash
+schedule, rate, economic basis and evidence references. This is valuation of caller-supplied scenarios; it does not
+generate a growth forecast or certify an appraisal.
+
+The [forecast scoring kernel](fforest-verify/CONTRACT.md) admits finite predictive laws with exact probabilities
+and provides CRPS, Brier and interval scores, randomized PIT and central coverage checks. Auction scores combine the
+published status with the conditional normalized price. Unpublished results remain Missing; outcomes outside the
+registered status roster remain Void. Neither becomes a zero loss. Missing-result score bounds use the full frozen
+outcome domain. The scorer does not register forecasts, authenticate resolution evidence or issue calibration flags.
+
+Run the implemented APIs with the pinned Rust toolchain:
 
 ```bash
 cargo test -p fforest-core
 cargo test -p fforest-ledger
 cargo test -p fforest-claim
+cargo test -p fforest-market
+cargo test -p fforest-verify
 cargo test -p fforest-cli
 cargo run -p fforest-claim --example claim_probe
+cargo run -p fforest-claim --example causal_probe
 cargo run -p fforest-core --example money_probe
+cargo run -p fforest-market --example lev_probe
+cargo run -p fforest-verify --example scores_probe
 bash e2e/wp01_measurand.sh
 bash e2e/wp01_stamps.sh
 ```
+
+The new probes use explicit synthetic fixtures. The causal probe computes `(9 - 7 + 12 - 8) / 2 = 3` and
+rejects an unidentified study. The valuation probe reproduces the plan's exact recurring-cash examples and
+demonstrates how carry and a terminal-cash change affect a ranking. The scoring probe distinguishes a published
+award, an unpublished result and an out-of-roster withdrawal while scoring a deliberately wrong point forecast.
 
 The [core contract](fforest-core/CONTRACT.md) records the implemented scope and remaining integration work.
 These APIs support the remaining claim and domain implementations; they do not yet close M0.

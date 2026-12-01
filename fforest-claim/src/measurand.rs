@@ -64,16 +64,20 @@ pub fn change_family(
         Some(FamilyTransform::Card(_)) => from == to,
         Some(FamilyTransform::Renderer { rule }) => {
             canonical::to_bytes(rule).map_err(|_| refusal(REF_218, "family.renderer.rule"))?;
-            matches!(from, MeasurandFamily::World | MeasurandFamily::Contract { .. })
-                && matches!(to, MeasurandFamily::Contract { rule: target } if target == rule)
+            matches!(
+                from,
+                MeasurandFamily::World | MeasurandFamily::Contract { .. }
+            ) && matches!(to, MeasurandFamily::Contract { rule: target } if target == rule)
         }
         Some(FamilyTransform::Causal(admitted)) => {
             matches!(from, MeasurandFamily::World)
                 && matches!(to, MeasurandFamily::PopulationEffect { evidence } if *evidence == admitted.evidence_id())
         }
         Some(FamilyTransform::Branch(branch)) => {
-            matches!(from, MeasurandFamily::World | MeasurandFamily::ModelContrast { .. })
-                && matches!(to,
+            matches!(
+                from,
+                MeasurandFamily::World | MeasurandFamily::ModelContrast { .. }
+            ) && matches!(to,
                     MeasurandFamily::Counterfactual { branch: target }
                     | MeasurandFamily::ModelContrast { branch: target } if *target == branch)
         }
@@ -118,7 +122,10 @@ pub fn family_cap(family: &MeasurandFamily, support: &Support) -> EvidenceClass 
         MeasurandFamily::PopulationEffect { .. } => EvidenceClass::Derived,
         MeasurandFamily::Counterfactual { .. } if !sealed => EvidenceClass::Elicited,
         MeasurandFamily::Counterfactual { .. } | MeasurandFamily::ModelContrast { .. }
-            if sealed => EvidenceClass::Derived,
+            if sealed =>
+        {
+            EvidenceClass::Derived
+        }
         MeasurandFamily::ModelContrast { .. } => EvidenceClass::ModelledCalibrated,
         MeasurandFamily::Counterfactual { .. } => EvidenceClass::Elicited,
     }
@@ -137,7 +144,11 @@ pub fn check_construction(
     validate_family(family)?;
     support.validate()?;
     canonical::to_bytes(world).map_err(|_| refusal(REF_218, "family.world"))?;
-    if let SpatialSupport::SealedWorld { family: support_family, .. } = support.space {
+    if let SpatialSupport::SealedWorld {
+        family: support_family,
+        ..
+    } = support.space
+    {
         match world {
             WorldKind::Sim { truth, .. } if truth.family() == support_family => (),
             _ => return Err(refusal(REF_114, "family.support.sealed-world")),
@@ -145,14 +156,20 @@ pub fn check_construction(
     }
     if matches!(family, MeasurandFamily::Counterfactual { .. })
         && !matches!(support.space, SpatialSupport::SealedWorld { .. })
-        && !matches!(class, EvidenceClass::Elicited | EvidenceClass::Assumed | EvidenceClass::Assertion)
+        && !matches!(
+            class,
+            EvidenceClass::Elicited | EvidenceClass::Assumed | EvidenceClass::Assertion
+        )
     {
-        return Err(refusal(REF_104,
-            "family.counterfactual.requires-elicited-flip-margin-or-population-effect"));
+        return Err(refusal(
+            REF_104,
+            "family.counterfactual.requires-elicited-flip-margin-or-population-effect",
+        ));
     }
     let cap = match family {
         MeasurandFamily::PopulationEffect { evidence } => {
-            let admission = causal.filter(|a| a.evidence_id() == *evidence)
+            let admission = causal
+                .filter(|a| a.evidence_id() == *evidence)
                 .ok_or_else(|| refusal(REF_104, "family.population-effect.admission"))?;
             admission.ceiling().clone()
         }
@@ -185,11 +202,14 @@ pub fn contract_inherit(inputs: &[ContractInput<'_>]) -> (EvidenceClass, Vec<Cal
 }
 
 pub fn counterfactual_calibration() -> [CalibrationFlag; 1] {
-    [CalibrationFlag::NotCalibratable { reason: NotCalibReason::NeverObserved }]
+    [CalibrationFlag::NotCalibratable {
+        reason: NotCalibReason::NeverObserved,
+    }]
 }
 
 fn validate_family(family: &MeasurandFamily) -> Result<(), Refusal> {
-    canonical::to_bytes(family).map(|_| ())
+    canonical::to_bytes(family)
+        .map(|_| ())
         .map_err(|_| refusal(REF_218, "family"))
 }
 

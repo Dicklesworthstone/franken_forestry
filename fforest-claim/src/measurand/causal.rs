@@ -25,8 +25,14 @@ pub enum AssignUnit {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Assignment {
-    Randomized { unit: AssignUnit, blocks: Option<Digest32>, protocol: Digest32 },
-    Observational { unit: AssignUnit },
+    Randomized {
+        unit: AssignUnit,
+        blocks: Option<Digest32>,
+        protocol: Digest32,
+    },
+    Observational {
+        unit: AssignUnit,
+    },
 }
 
 impl Assignment {
@@ -48,8 +54,13 @@ pub enum Interference {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Identification {
     Randomization,
-    Adjustment { covariates: Digest32, overlap: Digest32 },
-    Partial { bounds: Digest32 },
+    Adjustment {
+        covariates: Digest32,
+        overlap: Digest32,
+    },
+    Partial {
+        bounds: Digest32,
+    },
     Unidentified,
 }
 
@@ -81,30 +92,64 @@ impl CausalEvidence {
         // These are the same target population and horizon, not merely
         // conveniently overlapping intervals from a different study.
         if draft.uncertainty.metadata().population != draft.population {
-            return Err(Error::new(0, "causal uncertainty population differs from study population"));
+            return Err(Error::new(
+                0,
+                "causal uncertainty population differs from study population",
+            ));
         }
         if draft.uncertainty.metadata().horizon != draft.horizon {
-            return Err(Error::new(0, "causal uncertainty horizon differs from study horizon"));
+            return Err(Error::new(
+                0,
+                "causal uncertainty horizon differs from study horizon",
+            ));
         }
         canonical::to_bytes(&draft.assignment)?;
         canonical::to_bytes(&draft.interference)?;
         Ok(Self(draft))
     }
 
-    pub fn draft(&self) -> &CausalDraft { &self.0 }
-    pub fn treatment(&self) -> Digest32 { self.0.treatment }
-    pub fn comparator(&self) -> Digest32 { self.0.comparator }
-    pub fn outcome(&self) -> &MeasurandId { &self.0.outcome }
-    pub fn population(&self) -> Digest32 { self.0.population }
-    pub fn horizon(&self) -> TimeInterval { self.0.horizon }
-    pub fn assignment(&self) -> &Assignment { &self.0.assignment }
-    pub fn interference(&self) -> &Interference { &self.0.interference }
-    pub fn estimator(&self) -> Digest32 { self.0.estimator }
-    pub fn identification(&self) -> &Identification { &self.0.identification }
-    pub fn transport(&self) -> Option<Digest32> { self.0.transport }
-    pub fn uncertainty(&self) -> &ClaimInterval { &self.0.uncertainty }
-    pub fn p8_bytes(&self) -> Vec<u8> { encode(self) }
-    pub fn digest(&self) -> Digest32 { digest(self) }
+    pub fn draft(&self) -> &CausalDraft {
+        &self.0
+    }
+    pub fn treatment(&self) -> Digest32 {
+        self.0.treatment
+    }
+    pub fn comparator(&self) -> Digest32 {
+        self.0.comparator
+    }
+    pub fn outcome(&self) -> &MeasurandId {
+        &self.0.outcome
+    }
+    pub fn population(&self) -> Digest32 {
+        self.0.population
+    }
+    pub fn horizon(&self) -> TimeInterval {
+        self.0.horizon
+    }
+    pub fn assignment(&self) -> &Assignment {
+        &self.0.assignment
+    }
+    pub fn interference(&self) -> &Interference {
+        &self.0.interference
+    }
+    pub fn estimator(&self) -> Digest32 {
+        self.0.estimator
+    }
+    pub fn identification(&self) -> &Identification {
+        &self.0.identification
+    }
+    pub fn transport(&self) -> Option<Digest32> {
+        self.0.transport
+    }
+    pub fn uncertainty(&self) -> &ClaimInterval {
+        &self.0.uncertainty
+    }
+    pub fn p8_bytes(&self) -> Vec<u8> {
+        encode(self)
+    }
+    pub fn digest(&self) -> Digest32 {
+        digest(self)
+    }
 }
 
 pub fn encode(record: &CausalEvidence) -> Vec<u8> {
@@ -152,11 +197,21 @@ pub struct CausalAdmission {
 }
 
 impl CausalAdmission {
-    pub fn evidence_id(&self) -> Digest32 { self.evidence }
-    pub fn population(&self) -> Digest32 { self.population }
-    pub fn source_population(&self) -> Digest32 { self.record.population() }
-    pub fn ceiling(&self) -> &EvidenceClass { &self.ceiling }
-    pub fn record(&self) -> &CausalEvidence { &self.record }
+    pub fn evidence_id(&self) -> Digest32 {
+        self.evidence
+    }
+    pub fn population(&self) -> Digest32 {
+        self.population
+    }
+    pub fn source_population(&self) -> Digest32 {
+        self.record.population()
+    }
+    pub fn ceiling(&self) -> &EvidenceClass {
+        &self.ceiling
+    }
+    pub fn record(&self) -> &CausalEvidence {
+        &self.record
+    }
 }
 
 /// Check identification, interference and the exact requested population. In
@@ -171,21 +226,28 @@ pub fn admit(
     match record.identification() {
         Identification::Unidentified => return Err(failure("identification.unidentified")),
         Identification::Randomization
-            if !matches!(record.assignment(), Assignment::Randomized { .. }) => {
-                return Err(failure("identification.randomization-needs-randomized-assignment"));
-            }
+            if !matches!(record.assignment(), Assignment::Randomized { .. }) =>
+        {
+            return Err(failure(
+                "identification.randomization-needs-randomized-assignment",
+            ));
+        }
         Identification::Partial { .. }
-            if record.uncertainty().kind() != IntervalKind::PartialIdentification => {
-                return Err(failure("identification.partial-needs-identified-set"));
-            }
+            if record.uncertainty().kind() != IntervalKind::PartialIdentification =>
+        {
+            return Err(failure("identification.partial-needs-identified-set"));
+        }
         _ => (),
     }
     match record.interference() {
         Interference::Unmodelled => return Err(failure("interference.unmodelled")),
         Interference::WithinCluster
-            if !matches!(record.assignment().unit(), AssignUnit::Cluster { .. }) => {
-                return Err(failure("interference.within-cluster-needs-cluster-assignment"));
-            }
+            if !matches!(record.assignment().unit(), AssignUnit::Cluster { .. }) =>
+        {
+            return Err(failure(
+                "interference.within-cluster-needs-cluster-assignment",
+            ));
+        }
         _ => (),
     }
     if requested_population != record.population() {
@@ -193,20 +255,31 @@ pub fn admit(
         if !transport.is_some_and(|result| {
             Some(result.transport) == expected && result.population == requested_population
         }) {
-            return Err(refusal(REF_104, format!(
-                "causal.transport.requested={requested_population}.source={}.transport={}",
-                record.population(),
-                expected.map(|v| v.to_string()).unwrap_or_else(|| "missing".into()),
-            )));
+            return Err(refusal(
+                REF_104,
+                format!(
+                    "causal.transport.requested={requested_population}.source={}.transport={}",
+                    record.population(),
+                    expected
+                        .map(|v| v.to_string())
+                        .unwrap_or_else(|| "missing".into()),
+                ),
+            ));
         }
     }
-    if let Identification::Adjustment { overlap: expected, .. } = record.identification() {
+    if let Identification::Adjustment {
+        overlap: expected, ..
+    } = record.identification()
+    {
         if !overlap.is_some_and(|result| {
-            result.overlap == *expected && result.population == requested_population && result.inside
+            result.overlap == *expected
+                && result.population == requested_population
+                && result.inside
         }) {
-            return Err(refusal(REF_104, format!(
-                "causal.overlap.requested={requested_population}.overlap={expected}",
-            )));
+            return Err(refusal(
+                REF_104,
+                format!("causal.overlap.requested={requested_population}.overlap={expected}",),
+            ));
         }
     }
     let ceiling = if matches!(record.assignment(), Assignment::Randomized { .. }) {
@@ -215,7 +288,10 @@ pub fn admit(
         EvidenceClass::ModelledUncalibrated
     };
     Ok(CausalAdmission {
-        record: record.clone(), evidence: record.digest(), population: requested_population, ceiling,
+        record: record.clone(),
+        evidence: record.digest(),
+        population: requested_population,
+        ceiling,
     })
 }
 

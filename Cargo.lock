@@ -43,6 +43,10 @@ dependencies = [
 [[package]]
 name = "fforest-market"
 version = "0.0.0"
+dependencies = [
+ "fforest-claim",
+ "fforest-core",
+]
 
 [[package]]
 name = "fforest-runtime"

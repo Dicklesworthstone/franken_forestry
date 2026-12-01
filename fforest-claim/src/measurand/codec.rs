@@ -19,7 +19,11 @@ fn tagged(value: &Value) -> Result<(&str, &Value), Error> {
 }
 
 fn field<T: Canonical>(value: &Value, name: &str) -> Result<T, Error> {
-    T::from_value(value.get(name).ok_or_else(|| Error::new(0, format!("missing {name}")))?)
+    T::from_value(
+        value
+            .get(name)
+            .ok_or_else(|| Error::new(0, format!("missing {name}")))?,
+    )
 }
 
 impl Canonical for MeasurandFamily {
@@ -27,28 +31,43 @@ impl Canonical for MeasurandFamily {
         match self {
             Self::World => Value::str("World"),
             Self::Contract { rule } => variant("Contract", obj([("rule", rule.to_value())])),
-            Self::Counterfactual { branch } => variant("Counterfactual", obj([("branch", branch.to_value())])),
-            Self::PopulationEffect { evidence } => variant("PopulationEffect", obj([("evidence", evidence.to_value())])),
-            Self::ModelContrast { branch } => variant("ModelContrast", obj([("branch", branch.to_value())])),
+            Self::Counterfactual { branch } => {
+                variant("Counterfactual", obj([("branch", branch.to_value())]))
+            }
+            Self::PopulationEffect { evidence } => {
+                variant("PopulationEffect", obj([("evidence", evidence.to_value())]))
+            }
+            Self::ModelContrast { branch } => {
+                variant("ModelContrast", obj([("branch", branch.to_value())]))
+            }
         }
     }
     fn from_value(value: &Value) -> Result<Self, Error> {
-        if value.as_str() == Some("World") { return Ok(Self::World); }
+        if value.as_str() == Some("World") {
+            return Ok(Self::World);
+        }
         let (tag, payload) = tagged(value)?;
         match tag {
             "Contract" => {
                 require_fields(payload, &["rule"])?;
-                Ok(Self::Contract { rule: field::<RuleEditionId>(payload, "rule")? })
+                Ok(Self::Contract {
+                    rule: field::<RuleEditionId>(payload, "rule")?,
+                })
             }
             "Counterfactual" | "ModelContrast" => {
                 require_fields(payload, &["branch"])?;
                 let branch = field::<BranchRef>(payload, "branch")?;
-                Ok(if tag == "Counterfactual" { Self::Counterfactual { branch } }
-                   else { Self::ModelContrast { branch } })
+                Ok(if tag == "Counterfactual" {
+                    Self::Counterfactual { branch }
+                } else {
+                    Self::ModelContrast { branch }
+                })
             }
             "PopulationEffect" => {
                 require_fields(payload, &["evidence"])?;
-                Ok(Self::PopulationEffect { evidence: field::<Digest32>(payload, "evidence")? })
+                Ok(Self::PopulationEffect {
+                    evidence: field::<Digest32>(payload, "evidence")?,
+                })
             }
             _ => Err(Error::new(0, "unknown MeasurandFamily")),
         }
@@ -59,25 +78,44 @@ impl Canonical for AssignUnit {
     fn to_value(&self) -> Value {
         match self {
             Self::Individual => Value::str("Individual"),
-            Self::Cluster { clusters } => variant("Cluster", obj([("clusters", clusters.to_value())])),
+            Self::Cluster { clusters } => {
+                variant("Cluster", obj([("clusters", clusters.to_value())]))
+            }
         }
     }
     fn from_value(value: &Value) -> Result<Self, Error> {
-        if value.as_str() == Some("Individual") { return Ok(Self::Individual); }
+        if value.as_str() == Some("Individual") {
+            return Ok(Self::Individual);
+        }
         let (tag, payload) = tagged(value)?;
-        if tag != "Cluster" { return Err(Error::new(0, "unknown AssignUnit")); }
+        if tag != "Cluster" {
+            return Err(Error::new(0, "unknown AssignUnit"));
+        }
         require_fields(payload, &["clusters"])?;
-        Ok(Self::Cluster { clusters: field(payload, "clusters")? })
+        Ok(Self::Cluster {
+            clusters: field(payload, "clusters")?,
+        })
     }
 }
 
 impl Canonical for Assignment {
     fn to_value(&self) -> Value {
         match self {
-            Self::Randomized { unit, blocks, protocol } => variant("Randomized", obj([
-                ("unit", unit.to_value()), ("blocks", blocks.to_value()), ("protocol", protocol.to_value()),
-            ])),
-            Self::Observational { unit } => variant("Observational", obj([("unit", unit.to_value())])),
+            Self::Randomized {
+                unit,
+                blocks,
+                protocol,
+            } => variant(
+                "Randomized",
+                obj([
+                    ("unit", unit.to_value()),
+                    ("blocks", blocks.to_value()),
+                    ("protocol", protocol.to_value()),
+                ]),
+            ),
+            Self::Observational { unit } => {
+                variant("Observational", obj([("unit", unit.to_value())]))
+            }
         }
     }
     fn from_value(value: &Value) -> Result<Self, Error> {
@@ -86,12 +124,16 @@ impl Canonical for Assignment {
             "Randomized" => {
                 require_fields(payload, &["unit", "blocks", "protocol"])?;
                 Ok(Self::Randomized {
-                    unit: field(payload, "unit")?, blocks: field(payload, "blocks")?, protocol: field(payload, "protocol")?,
+                    unit: field(payload, "unit")?,
+                    blocks: field(payload, "blocks")?,
+                    protocol: field(payload, "protocol")?,
                 })
             }
             "Observational" => {
                 require_fields(payload, &["unit"])?;
-                Ok(Self::Observational { unit: field(payload, "unit")? })
+                Ok(Self::Observational {
+                    unit: field(payload, "unit")?,
+                })
             }
             _ => Err(Error::new(0, "unknown Assignment")),
         }
@@ -103,7 +145,9 @@ impl Canonical for Interference {
         match self {
             Self::Absent { why } => variant("Absent", obj([("why", why.to_value())])),
             Self::WithinCluster => Value::str("WithinCluster"),
-            Self::Exposure { mapping } => variant("Exposure", obj([("mapping", mapping.to_value())])),
+            Self::Exposure { mapping } => {
+                variant("Exposure", obj([("mapping", mapping.to_value())]))
+            }
             Self::Unmodelled => Value::str("Unmodelled"),
         }
     }
@@ -117,11 +161,15 @@ impl Canonical for Interference {
         match tag {
             "Absent" => {
                 require_fields(payload, &["why"])?;
-                Ok(Self::Absent { why: field::<JustificationId>(payload, "why")? })
+                Ok(Self::Absent {
+                    why: field::<JustificationId>(payload, "why")?,
+                })
             }
             "Exposure" => {
                 require_fields(payload, &["mapping"])?;
-                Ok(Self::Exposure { mapping: field(payload, "mapping")? })
+                Ok(Self::Exposure {
+                    mapping: field(payload, "mapping")?,
+                })
             }
             _ => Err(Error::new(0, "unknown Interference")),
         }
@@ -132,9 +180,16 @@ impl Canonical for Identification {
     fn to_value(&self) -> Value {
         match self {
             Self::Randomization => Value::str("Randomization"),
-            Self::Adjustment { covariates, overlap } => variant("Adjustment", obj([
-                ("covariates", covariates.to_value()), ("overlap", overlap.to_value()),
-            ])),
+            Self::Adjustment {
+                covariates,
+                overlap,
+            } => variant(
+                "Adjustment",
+                obj([
+                    ("covariates", covariates.to_value()),
+                    ("overlap", overlap.to_value()),
+                ]),
+            ),
             Self::Partial { bounds } => variant("Partial", obj([("bounds", bounds.to_value())])),
             Self::Unidentified => Value::str("Unidentified"),
         }
@@ -149,11 +204,16 @@ impl Canonical for Identification {
         match tag {
             "Adjustment" => {
                 require_fields(payload, &["covariates", "overlap"])?;
-                Ok(Self::Adjustment { covariates: field(payload, "covariates")?, overlap: field(payload, "overlap")? })
+                Ok(Self::Adjustment {
+                    covariates: field(payload, "covariates")?,
+                    overlap: field(payload, "overlap")?,
+                })
             }
             "Partial" => {
                 require_fields(payload, &["bounds"])?;
-                Ok(Self::Partial { bounds: field(payload, "bounds")? })
+                Ok(Self::Partial {
+                    bounds: field(payload, "bounds")?,
+                })
             }
             _ => Err(Error::new(0, "unknown Identification")),
         }
@@ -177,16 +237,33 @@ impl Canonical for CausalEvidence {
         ])
     }
     fn from_value(value: &Value) -> Result<Self, Error> {
-        require_fields(value, &[
-            "treatment", "comparator", "outcome", "population", "horizon", "assignment",
-            "interference", "estimator", "identification", "transport", "uncertainty",
-        ])?;
+        require_fields(
+            value,
+            &[
+                "treatment",
+                "comparator",
+                "outcome",
+                "population",
+                "horizon",
+                "assignment",
+                "interference",
+                "estimator",
+                "identification",
+                "transport",
+                "uncertainty",
+            ],
+        )?;
         Self::new(CausalDraft {
-            treatment: field(value, "treatment")?, comparator: field(value, "comparator")?,
-            outcome: field::<MeasurandId>(value, "outcome")?, population: field(value, "population")?,
-            horizon: field::<TimeInterval>(value, "horizon")?, assignment: field(value, "assignment")?,
-            interference: field(value, "interference")?, estimator: field(value, "estimator")?,
-            identification: field(value, "identification")?, transport: field(value, "transport")?,
+            treatment: field(value, "treatment")?,
+            comparator: field(value, "comparator")?,
+            outcome: field::<MeasurandId>(value, "outcome")?,
+            population: field(value, "population")?,
+            horizon: field::<TimeInterval>(value, "horizon")?,
+            assignment: field(value, "assignment")?,
+            interference: field(value, "interference")?,
+            estimator: field(value, "estimator")?,
+            identification: field(value, "identification")?,
+            transport: field(value, "transport")?,
             uncertainty: field::<ClaimInterval>(value, "uncertainty")?,
         })
     }

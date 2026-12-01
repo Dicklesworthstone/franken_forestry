@@ -117,6 +117,9 @@ across stems and resets it for each alternative draw.
 Equal netback uses lexicographic full-path order across ascending stem IDs. Each draw reports either
 the exact feasible optimum with replayed paths and quantities, or proved infeasibility. Limits are
 eight cap dimensions, 8,192 retained states per draw and 262,144 candidate transitions per request.
+A conservative 32 MiB retained-output budget counts complete capacity and usage admissions per draw, all
+potential selected-arc metadata and bounded fraction storage before cloning quota rosters or entering either
+solver path. It may refuse a large declared scenario even when a later selected result would be smaller.
 Exceeding a limit refuses 242. Each result binds the supplied graph roster, world condition, capacities
 and quota evidence. Unlisted destinations are unrestricted; retain the enclosing QuotaDraw.inputs when using
 individual patterns as a joint selection. The plan's two-stem example yields $52 under a shared one-unit sawlog cap.

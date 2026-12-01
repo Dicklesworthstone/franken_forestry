@@ -22,7 +22,7 @@ Calibrated growth families, regeneration, fitting, response
 cards, assimilation, evidence-ledger integration and model-output quantization remain pending.
 The cards boundary is still planned. This slice does not close BD-150/159/164/165.
 
-## Stand tree lists (BD-150, ADR-GROW-12)
+### Stand tree lists (BD-150, ADR-GROW-12)
 
 WorldTreeSlab takes an explicit roster keyed by realization, particle and StandId.
 It stores records in nine fixed-width columns (27 bytes of payload per tree) with
@@ -41,7 +41,7 @@ binds the roster, IDs and all packed record fields independently of insertion or
 This slice has no biological coefficients, per-stand slack optimization, calibrated
 ingrowth timing or checkpoint format. It does not close BD-150.
 
-## Five-year member projections (ADR-GROW-07, BD-155)
+### Five-year member projections (ADR-GROW-07, BD-155)
 
 BoundFiveYearTerms binds complete per-record inputs to one MemberId, WorldKind,
 LandbaseId, growth calendar and opening time, list key and opening record digest.

@@ -8,6 +8,44 @@ use fforest_core::canonical::{Value, obj};
 const MAX_QUOTAS: usize = 8;
 const MAX_STATES: usize = 8_192;
 const MAX_TRANSITIONS: usize = 262_144;
+const MAX_OUTPUT_BYTES: usize = 32 * 1024 * 1024;
+// A reduced fraction stores two sign/length-prefixed integers. Reserve their
+// full admitted limb extent, since exact sums may grow beyond the input size.
+const MAX_FRACTION_BYTES: usize = 2 * (3 + 4 * fforest_core::money::wide::MAX_LIMBS);
+
+fn charge_output(bytes: &mut usize, size: usize, copies: usize) -> Result<(), HaulError> {
+    *bytes = size.checked_mul(copies).and_then(|size| bytes.checked_add(size))
+        .filter(|size| *size <= MAX_OUTPUT_BYTES)
+        .ok_or_else(|| HaulError::new(242, "bucking.quotas.output", "repeated quota and pattern output exceeds its byte bound"))?;
+    Ok(())
+}
+
+/// Bound retained payloads before either solver branch can clone them. This is
+/// conservative: it charges all possible selected arcs and feasible usage rows,
+/// even when the eventual solution selects fewer arcs or proves infeasibility.
+fn preflight_output(roster: &AdmittedRoster<'_>, quota_bytes: usize) -> Result<(), HaulError> {
+    let mut bytes = 0;
+    let draws = roster.ordered.chunk_by(|a, b| a.draw == b.draw).count();
+    charge_output(&mut bytes, quota_bytes, draws)?;
+    for group in roster.ordered.chunk_by(|a, b| a.draw == b.draw) {
+        // Draw value context and fixed draw fields; the source arc record is a
+        // conservative bound on its complete money/evidence context.
+        charge_output(&mut bytes, group[0].arcs[0].input_bytes.len(), 1)?;
+        charge_output(&mut bytes, MAX_FRACTION_BYTES + 512, 1)?;
+    }
+    for stem in &roster.ordered {
+        charge_output(&mut bytes, stem.arcs[0].input_bytes.len(), 1)?;
+        charge_output(&mut bytes, MAX_FRACTION_BYTES + 512, 1)?;
+        for arc in &stem.arcs {
+            // A BuckedArc keeps its measured quantity, the zero admission
+            // anchor and definition bytes, plus money/destination/evidence.
+            // Three complete source encodings bound that repeated metadata.
+            charge_output(&mut bytes, arc.input_bytes.len(), 3)?;
+            charge_output(&mut bytes, 2 * MAX_FRACTION_BYTES + 512, 1)?;
+        }
+    }
+    Ok(())
+}
 
 /// An upper limit on weighted quantity for one exact (outlet, product) pair,
 /// applied independently to each draw. Unlisted destinations are unrestricted.
@@ -283,13 +321,14 @@ pub fn optimize_bucking_with_quotas(
     let mut work = WorkBudget::new(work_limit)?;
     let roster = admit(stems, context)?;
     let units = &roster.ordered[0].arcs[0].quantity;
-    let mut sorted = quotas.to_vec();
+    let mut sorted: Vec<_> = quotas.iter().collect();
     sorted.sort_by(|a,b| a.destination.cmp(&b.destination));
     if sorted.windows(2).any(|p| p[0].destination == p[1].destination) {
         return Err(HaulError::new(110, "bucking.quotas.destination", "duplicate outlet/product quota"));
     }
     let mut quota_class = EvidenceClass::Derived;
     let mut rows = Vec::with_capacity(sorted.len());
+    let mut quota_bytes = 0;
     for quota in &sorted {
         if quota.destination.outlet.as_str().len() > MAX_FIELD_BYTES {
             return Err(HaulError::new(242, "bucking.quotas.destination", "outlet label exceeds its bound"));
@@ -297,9 +336,16 @@ pub fn optimize_bucking_with_quotas(
         MarketNodeId::new(quota.destination.outlet.as_str()).map_err(|_| {
             HaulError::new(218, "bucking.quotas.destination", "invalid outlet identifier")
         })?;
-        canonical::to_bytes(&quota.evidence.class)?;
+        let evidence_bytes = canonical::to_bytes(&quota.evidence.class)?;
         let coordinate = QuantityContext::admit(&quota.capacity, context.quantities)?;
         units.compatible(&coordinate)?;
+        // Every draw returns the capacity and, if feasible, another quantity
+        // with this full immutable coordinate. Charge both before cloning.
+        charge_output(&mut quota_bytes, coordinate.definition.len(), 2)?;
+        charge_output(&mut quota_bytes, canonical::to_bytes(quota.capacity.measurand())?.len(), 2)?;
+        charge_output(&mut quota_bytes, MAX_FRACTION_BYTES, 2)?;
+        charge_output(&mut quota_bytes, quota.destination.outlet.as_str().len(), 1)?;
+        charge_output(&mut quota_bytes, evidence_bytes.len() + 512, 1)?;
         quota_class = evidence::meet(&quota_class, &quota.evidence.class);
         rows.push(obj([
             ("outlet", quota.destination.outlet.to_value()),
@@ -309,6 +355,8 @@ pub fn optimize_bucking_with_quotas(
             ("class", quota.evidence.class.to_value()),
         ]));
     }
+    preflight_output(&roster, quota_bytes)?;
+    let sorted: Vec<_> = sorted.into_iter().cloned().collect();
     let input_bytes = record::inputs(&roster.ordered, context.condition)?;
     let inputs = Digest32::derive("fforest-market/woodflow/supplied-quota-bucking-v1", &canonical::encode(&obj([
         ("graphs", Digest32::derive("fforest-market/woodflow/supplied-bucking-inputs-v1", &input_bytes).to_value()),

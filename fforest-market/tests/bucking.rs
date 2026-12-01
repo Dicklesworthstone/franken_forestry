@@ -17,7 +17,8 @@ use fforest_market::{
         HaulEvidence,
         bucking::{
             BuckArc, BuckArcInput, BuckDestination, BuckingContext, BuckingReport,
-            MAX_BUCKING_ARCS_PER_STEM, MAX_BUCKING_STEMS, MAX_BUCKING_VERTICES, SuppliedStem,
+            MAX_BUCKING_ARCS_PER_STEM, MAX_BUCKING_INPUT_BYTES, MAX_BUCKING_STEMS,
+            MAX_BUCKING_VERTICES, SuppliedStem,
             BuckQuota, QuotaOutcome, optimize_bucking, optimize_bucking_with_quotas,
         },
     },
@@ -1071,4 +1072,108 @@ fn quota_fallback_can_reach_the_bound_via_a_different_equal_value_path() {
     assert_eq!(value.fraction(), &WideFrac::integer(29));
     assert_eq!(used[0].fraction(), &WideFrac::integer(0));
     assert_eq!(patterns[0].arcs()[0].source(), id(2));
+}
+
+fn quota_output_fixture(
+    f: &Fixture,
+    draws: usize,
+    metadata_len: usize,
+    constrained: bool,
+) -> (UnitRegistry, Vec<SuppliedStem>, Vec<BuckQuota>) {
+    let rule = format!("rule-{}", "r".repeat(metadata_len));
+    let merch = format!("merch-{}", "s".repeat(metadata_len));
+    let method = format!("method-{}", "m".repeat(metadata_len));
+    let source = format!("urn:fixture:{}", "t".repeat(metadata_len));
+    let registry = UnitRegistry::parse(format!(
+        "{}\n[[rule_edition]]\nid=\"{rule}\"\nfamily=\"doyle\"\nsource=\"{source}\"\nsha256=\"{}\"\n\
+        [[merch_spec]]\nid=\"{merch}\"\nrule_edition=\"{rule}\"\nlimits=[]\ndeductions=[]\n",
+        include_str!("../../registries/units.toml"), "11".repeat(32),
+    ).as_bytes()).unwrap();
+    let measurand = MeasurandId::new(
+        QuantityKind::LogScaleBoardFeet,
+        MethodEditionId::new(method).unwrap(),
+        [BasisTag::Rule(RuleEditionId(rule)), BasisTag::Merch(MerchSpecId(merch))].into_iter().collect(),
+    ).unwrap();
+    let quantity = |value| MeasuredQty::from_fraction(WideFrac::integer(value), MeasUnit(16), measurand.clone(), &registry).unwrap();
+    let context = BuckingContext { quantities: &registry, ..f.context() };
+    let mut waste = f.input(2, 0, 1, -100);
+    waste.destination = None;
+    waste.quantity = quantity(1);
+    let mut arcs = Vec::new();
+    if constrained {
+        // The unconstrained preferred path exceeds the first zero cap, so a
+        // feasible request must use the sparse fallback's explicit waste arc.
+        let mut commercial = f.input(1, 0, 1, 100);
+        commercial.quantity = quantity(1);
+        arcs.push(BuckArc::new(commercial, &context).unwrap());
+    }
+    arcs.push(BuckArc::new(waste, &context).unwrap());
+    let template = SuppliedStem { arcs, ..f.stem(10, 0, 1, &[]) };
+    let stems = (0..draws).map(|draw| SuppliedStem { draw: draw as u32, ..template.clone() }).collect();
+    let quotas = (0..8).map(|index| BuckQuota {
+        destination: BuckDestination { outlet: MarketNodeId::new("mill-A").unwrap(), product: id(5000 + index) },
+        capacity: quantity(0),
+        evidence: proof(9000 + index, EvidenceClass::Assumed),
+    }).collect();
+    (registry, stems, quotas)
+}
+
+#[test]
+fn graph_quota_output_preflight_bounds_both_fast_path_and_sparse_fallback() {
+    let f = Fixture::new();
+    for constrained in [false, true] {
+        let (registry, stems, quotas) = quota_output_fixture(&f, MAX_BUCKING_STEMS, 3072, constrained);
+        // The original request is legal and below the existing graph byte cap.
+        // It is repeating the full capacity/usage admissions across draws that
+        // exceeds the new output bound, not a malformed row or large graph.
+        let graph_bytes: usize = stems.iter().flat_map(|stem| &stem.arcs).map(|arc| arc.inputs_p8().len()).sum();
+        assert!(graph_bytes < MAX_BUCKING_INPUT_BYTES);
+        let error = optimize_bucking_with_quotas(
+            &stems, &quotas, &BuckingContext { quantities: &registry, ..f.context() }, DEFAULT_WORK_LIMIT,
+        ).unwrap_err();
+        assert_eq!(error.code().0, 242);
+        assert!(error.detail.contains("quota and pattern output exceeds"));
+    }
+}
+
+#[test]
+fn long_admissions_remain_supported_below_the_repeated_output_bound() {
+    let f = Fixture::new();
+    for constrained in [false, true] {
+        let (registry, stems, quotas) = quota_output_fixture(&f, 4, 3072, constrained);
+        let reports = optimize_bucking_with_quotas(
+            &stems, &quotas, &BuckingContext { quantities: &registry, ..f.context() }, DEFAULT_WORK_LIMIT,
+        ).unwrap();
+        assert_eq!(reports.len(), 4);
+        for report in reports {
+            let QuotaOutcome::Optimal { patterns, value, used } = report.outcome else { panic!("explicit waste path is feasible") };
+            assert_eq!(value.fraction(), &WideFrac::integer(-1));
+            assert_eq!(patterns.len(), 1);
+            assert_eq!(patterns[0].arcs()[0].source(), id(2));
+            assert_eq!(report.quotas, quotas);
+            for (used, quota) in used.iter().zip(&quotas) {
+                assert_eq!(used, &quota.capacity);
+                assert!(used.measurand().method.as_str().len() > 3000);
+            }
+        }
+    }
+}
+
+#[test]
+fn compact_quota_outputs_still_support_the_full_draw_roster() {
+    let f = Fixture::new();
+    for constrained in [false, true] {
+        let (registry, stems, quotas) = quota_output_fixture(&f, MAX_BUCKING_STEMS, 12, constrained);
+        let reports = optimize_bucking_with_quotas(
+            &stems, &quotas, &BuckingContext { quantities: &registry, ..f.context() }, DEFAULT_WORK_LIMIT,
+        ).unwrap();
+        assert_eq!(reports.len(), MAX_BUCKING_STEMS);
+        for (draw, report) in reports.iter().enumerate() {
+            assert_eq!(report.draw, draw as u32);
+            let QuotaOutcome::Optimal { patterns, value, used } = &report.outcome else { panic!("explicit waste path is feasible") };
+            assert_eq!(value.fraction(), &WideFrac::integer(-1));
+            assert_eq!(patterns[0].arcs()[0].source(), id(2));
+            assert!(used.iter().all(|quantity| quantity.fraction().is_zero()));
+        }
+    }
 }

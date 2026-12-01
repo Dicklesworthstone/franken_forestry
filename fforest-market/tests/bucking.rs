@@ -1023,3 +1023,52 @@ fn malformed_cap_graph_and_exhausted_work_are_distinct_from_infeasibility() {
     let broken = f.stem(20, 0, 4, &[(0, 1, 100)]);
     assert_eq!(run(&[stem, broken], &[cap], DEFAULT_WORK_LIMIT).unwrap_err().code().0, 110);
 }
+
+#[test]
+fn ample_capacity_certifies_the_optimum_without_enumerating_usage_subsets() {
+    let f = Fixture::new();
+    let mut stem = f.stem(10, 0, 15, &[]);
+    // The 15 two-way cuts admit 32,768 different sawlog totals. The sparse
+    // frontier alone exceeds its 8,192-state budget. Every preferred arc fits.
+    for station in 0..15 {
+        let mut saw = f.input(2 * station + 1, station, station + 1, 200);
+        saw.quantity = f.quantity(WideFrac::integer(1_i128 << station));
+        let mut pulp = f.input(2 * station + 2, station, station + 1, 100);
+        pulp.destination.as_mut().unwrap().product = id(5001);
+        stem.arcs.push(BuckArc::new(saw, &f.context()).unwrap());
+        stem.arcs.push(BuckArc::new(pulp, &f.context()).unwrap());
+    }
+    let capacity = WideFrac::integer((1_i128 << 15) - 1);
+    let caps = [quota(&f, 5000, capacity.clone())];
+    let reports = optimize_bucking_with_quotas(&[stem], &caps, &f.context(), DEFAULT_WORK_LIMIT)
+        .unwrap();
+    let QuotaOutcome::Optimal { patterns, value, used } = &reports[0].outcome else {
+        panic!("all preferred arcs fit");
+    };
+    assert_eq!(value.fraction(), &WideFrac::integer(30));
+    assert_eq!(used[0].fraction(), &capacity);
+    assert_eq!(patterns[0].arcs().len(), 15);
+    for (i, arc) in patterns[0].arcs().iter().enumerate() {
+        assert_eq!(arc.source(), id(2 * i as u32 + 1));
+    }
+}
+
+#[test]
+fn quota_fallback_can_reach_the_bound_via_a_different_equal_value_path() {
+    let f = Fixture::new();
+    let mut stem = quota_stem(&f, 10, 0);
+    let mut pulp = stem.arcs[1].input().clone();
+    pulp.netback = f.money(2900);
+    stem.arcs[1] = BuckArc::new(pulp, &f.context()).unwrap();
+    assert_eq!(chosen(&f.run(&[stem.clone()])), vec![id(1)]);
+
+    let caps = [quota(&f, 5000, WideFrac::integer(0))];
+    let reports = optimize_bucking_with_quotas(&[stem], &caps, &f.context(), DEFAULT_WORK_LIMIT)
+        .unwrap();
+    let QuotaOutcome::Optimal { patterns, value, used } = &reports[0].outcome else {
+        panic!("equally valuable pulp arc is feasible");
+    };
+    assert_eq!(value.fraction(), &WideFrac::integer(29));
+    assert_eq!(used[0].fraction(), &WideFrac::integer(0));
+    assert_eq!(patterns[0].arcs()[0].source(), id(2));
+}

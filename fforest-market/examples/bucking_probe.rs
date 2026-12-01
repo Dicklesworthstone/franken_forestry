@@ -18,7 +18,8 @@ use fforest_market::{
     woodflow::{
         HaulEvidence,
         bucking::{
-            BuckArc, BuckArcInput, BuckDestination, BuckingContext, SuppliedStem, optimize_bucking,
+            BuckArc, BuckArcInput, BuckDestination, BuckQuota, BuckingContext, QuotaOutcome,
+            SuppliedStem, optimize_bucking, optimize_bucking_with_quotas,
         },
     },
 };
@@ -150,5 +151,63 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ]);
         println!("{}", String::from_utf8(canonical::encode(&out)?)?);
     }
+    let saw = BuckDestination {
+        outlet: MarketNodeId::new("fixture-mill")?,
+        product: id("sawlog"),
+    };
+    let one =
+        MeasuredQty::from_fraction(WideFrac::integer(1), MeasUnit(4), measurand, &quantities)?;
+    let mut alternatives = Vec::new();
+    for (name, destination, price) in [
+        ("sawlog", saw.clone(), 2900),
+        (
+            "pulp",
+            BuckDestination { product: id("pulp"), ..saw.clone() },
+            2300,
+        ),
+    ] {
+        alternatives.push(BuckArc::new(
+            BuckArcInput {
+                id: id(name),
+                from_mm: 0,
+                to_mm: 1,
+                destination: Some(destination),
+                quantity: one.clone(),
+                netback: Money::from_minor_units(price, usd.clone(), basis, &bases, &currencies)?,
+                evidence: proof("supplied-alternatives"),
+            },
+            &context,
+        )?);
+    }
+    let stems = ["stem-one", "stem-two"].map(|name| SuppliedStem {
+        stem: id(name),
+        draw: 0,
+        weight: Ratio::ONE,
+        start_mm: 0,
+        terminal_mm: 1,
+        arcs: alternatives.clone(),
+        evidence: proof("supplied-stems"),
+    });
+    let quota = BuckQuota {
+        destination: saw,
+        capacity: one,
+        evidence: proof("sawlog-cap"),
+    };
+    let reports = optimize_bucking_with_quotas(&stems, &[quota], &context, DEFAULT_WORK_LIMIT)?;
+    let QuotaOutcome::Optimal { patterns, value, .. } = &reports[0].outcome else {
+        return Err("two-stem quota fixture must be feasible".into());
+    };
+    let (cash, _) = value.to_money(&rounding, &context, DEFAULT_WORK_LIMIT)?;
+    let pattern_ids = patterns
+        .iter()
+        .map(|pattern| pattern.digest().map(|digest| digest.to_value()))
+        .collect::<Result<Vec<_>, _>>()?;
+    let out = obj([
+        ("scenario", Value::str("two-stems-one-sawlog-unit")),
+        ("joint_minor_units", cash.mantissa.to_value()),
+        ("inputs", reports[0].inputs.to_value()),
+        ("patterns", Value::Array(pattern_ids)),
+    ]);
+    println!("{}", String::from_utf8(canonical::encode(&out)?)?);
     Ok(())
 }

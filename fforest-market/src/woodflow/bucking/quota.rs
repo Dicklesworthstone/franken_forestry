@@ -126,6 +126,80 @@ fn extend(
     Ok(std::mem::take(&mut rows[0]))
 }
 
+fn optimum(
+    patterns: Vec<BuckPattern>,
+    total: WideFrac,
+    usage: Vec<WideFrac>,
+    quotas: &[BuckQuota],
+    money: &MoneyContext,
+    context: &BuckingContext<'_>,
+) -> Result<QuotaOutcome, HaulError> {
+    let used = usage
+        .into_iter()
+        .zip(quotas)
+        .map(|(fraction, quota)| {
+            MeasuredQty::from_fraction(
+                fraction,
+                quota.capacity.unit(),
+                quota.capacity.measurand().clone(),
+                context.quantities,
+            )
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(QuotaOutcome::Optimal {
+        patterns,
+        value: ExactBuckingValue {
+            money: money.clone(),
+            value: total,
+        },
+        used,
+    })
+}
+
+/// Dropping every capacity constraint gives an upper bound on joint value.
+/// If this particular canonical maximizer fits, it is also the first feasible
+/// maximizer under the joint tie rule (stem order, then full arc-key path).
+fn independent_optimum_if_feasible(
+    graphs: &[Graph<'_>],
+    quotas: &[BuckQuota],
+    context: &BuckingContext<'_>,
+    class: &EvidenceClass,
+    money: &MoneyContext,
+    work: &mut WorkBudget,
+) -> Result<Option<QuotaOutcome>, HaulError> {
+    let mut patterns = Vec::with_capacity(graphs.len());
+    let mut usage = vec![WideFrac::integer(0); quotas.len()];
+    let mut total = WideFrac::integer(0);
+    for graph in graphs {
+        let choices = solve(&graph.arcs, &graph.outgoing, false, work)?;
+        let pattern = replay(
+            graph.stem,
+            context.condition,
+            graph.digest,
+            &graph.arcs,
+            &choices,
+            class,
+            money,
+            work,
+        )?;
+        for arc in pattern.arcs() {
+            if let Some(i) = arc.destination().and_then(|destination| {
+                quotas
+                    .binary_search_by(|q| q.destination.cmp(destination))
+                    .ok()
+            }) {
+                usage[i] = usage[i].add(arc.quantity().fraction(), work)?;
+                if usage[i].cmp(quotas[i].capacity.fraction(), work)? == Ordering::Greater {
+                    return Ok(None);
+                }
+            }
+        }
+        total = total.add(pattern.value().fraction(), work)?;
+        patterns.push(pattern);
+    }
+    optimum(patterns, total, usage, quotas, money, context).map(Some)
+}
+
 fn solve_draw(
     graphs: &[Graph<'_>],
     quotas: &[BuckQuota],
@@ -135,6 +209,11 @@ fn solve_draw(
     transitions: &mut usize,
     work: &mut WorkBudget,
 ) -> Result<QuotaOutcome, HaulError> {
+    if let Some(optimum) =
+        independent_optimum_if_feasible(graphs, quotas, context, class, money, work)?
+    {
+        return Ok(optimum);
+    }
     let zero_usage = vec![WideFrac::integer(0); quotas.len()];
     let mut frontier = vec![State {
         used: zero_usage.clone(),
@@ -186,14 +265,7 @@ fn solve_draw(
     if next.is_some() || usage != winner.used || total != winner.value {
         return Err(HaulError::new(218, "bucking.quotas.replay", "selected paths disagree with exact quota optimum"));
     }
-    let used = usage.into_iter().zip(quotas).map(|(fraction, quota)| {
-        MeasuredQty::from_fraction(fraction, quota.capacity.unit(), quota.capacity.measurand().clone(), context.quantities)
-    }).collect::<Result<Vec<_>, _>>()?;
-    Ok(QuotaOutcome::Optimal {
-        patterns,
-        value: ExactBuckingValue { money: money.clone(), value: total },
-        used,
-    })
+    optimum(patterns, total, usage, quotas, money, context)
 }
 
 /// Jointly optimize complete, indivisible weighted-stem patterns under up to

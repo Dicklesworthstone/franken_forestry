@@ -95,7 +95,9 @@ evidence. Bounds cap stems, arcs, vertices, canonical bytes and exact arithmetic
 
 `optimize_bucking_with_quotas` jointly selects one complete pattern per weighted stem in a draw.
 Each supplied outlet/product upper cap uses the same immutable measurement coordinate as the arcs.
-The sparse DP carries exact weighted usage across stems and resets it for each alternative draw.
+The canonical independent optima give an exact upper bound. When their weighted quantities fit every cap,
+the solver returns their replayed paths immediately. Otherwise the sparse DP carries exact weighted usage
+across stems and resets it for each alternative draw.
 Equal netback uses lexicographic full-path order across ascending stem IDs. Each draw reports either
 the exact feasible optimum with replayed paths and quantities, or proved infeasibility. Limits are
 eight cap dimensions, 8,192 retained states per draw and 262,144 candidate transitions per request.

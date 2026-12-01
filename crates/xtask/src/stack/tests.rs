@@ -312,9 +312,22 @@ fn unverified_with_admitted_refused() {
 
 #[test]
 fn no_fabricated_cas_evidence() {
+    // No real row carries a CAS digest: crates.io pins, and FF-SIM-00's Export rev retrieved by RemoteRef (a Bundle
+    // or Binary row would carry digests that only a real build or bundle may supply).
     for r in &real().foundations {
         assert!(r.admitted.is_none(), "{}", r.label());
-        assert!(matches!(r.pin, Pin::CratesIo { .. }), "{}", r.label());
+        match &r.pin {
+            Pin::CratesIo { .. } => {}
+            Pin::Export { revs } => assert!(
+                r.id == "FF-SIM-00"
+                    && revs
+                        .iter()
+                        .all(|(_, p)| matches!(p.retrieval, Retrieval::RemoteRef { .. })),
+                "{}",
+                r.label()
+            ),
+            other => panic!("{}: {other:?}", r.label()),
+        }
     }
     let zero = golden_text("oracle").replace(
         &hexs(&only_row(&golden("oracle")).pin_sum()),
@@ -679,6 +692,8 @@ fn row_set_matches_decision() {
             k("FF-NX-00", Consume, Main),
             k("FF-FK-00", Pattern, Main),
             k("FF-SQL-00", Consume, Ingest),
+            k("FF-SIM-00", Lift, Main),
+            k("FF-SIM-00", Lift, Ingest),
             k("FF-MCP-00", Consume, Mcp),
         ]
     );
@@ -696,15 +711,7 @@ fn row_set_matches_decision() {
         .filter(|w| w.0 == "FF-SIM-00")
         .map(|w| (w.1, w.2))
         .collect();
-    assert_eq!(
-        sim_withheld,
-        [
-            ("Lift", "Main"),
-            ("Lift", "Ingest"),
-            ("Data", "Main"),
-            ("Worker", "WorkerFsim")
-        ]
-    );
+    assert_eq!(sim_withheld, [("Data", "Main"), ("Worker", "WorkerFsim")]);
 }
 
 #[test]
@@ -814,9 +821,10 @@ fn golden_ff_ed25519_00_round_trips() {
 
 #[test]
 fn ff_nix_00_absent_until_owner_pin() {
+    // FF-SIM-00's Lift rows are in (the owner's pin is on FrankenSim's `main`, approved 2026-12-01); these still wait.
     for r in &real().foundations {
         assert!(
-            !["FF-NIX-00", "FF-ED25519-00", "FF-SIM-00", "FF-FA-00"].contains(&r.id.as_str()),
+            !["FF-NIX-00", "FF-ED25519-00", "FF-FA-00"].contains(&r.id.as_str()),
             "{}",
             r.label()
         );

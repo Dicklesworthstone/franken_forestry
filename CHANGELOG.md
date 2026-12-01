@@ -105,6 +105,13 @@ observations) and the e-value combinators bitwise with origin outputs generated 
 ([`6be7971`](https://github.com/Dicklesworthstone/franken_forestry/commit/6be7971)). `e2e/wp14_lift_l04.sh` runs 19
 steps, nine of them planted copies that refuse FFOREST-REF-519. The row stays `candidate`.
 
+**FF-SIM-00 stack rows.** The FrankenSim pin `f2cc89fb` is now on FrankenSim's `main` on GitHub, so
+`franken-stack.lock` gains FF-SIM-00's (Lift, Main) and (Lift, Ingest) rows. Each has an Export pin `frankensim` with
+the owner's tree id `a74928e5`, retrieved as RemoteRef `refs/heads/main` (owner-approved 2026-12-01; B3D-WP-00-31,
+B3D-WP-02a-28). With network, check-lifts fetches the origin and reports the M0 lifts `verified` instead of
+`candidate`. check-pins verifies the pin with a fresh clone. The Data and Worker rows stay withheld until the
+constellation revs are known. FF-FA-00's pin is still on no remote.
+
 **Repository layout.** Every crate now sits under its workspace's `crates/` directory: `crates/fforest-*` and
 `crates/xtask` in the main workspace, `ingest/crates/fforest-*` in the ingest workspace
 ([`680726a`](https://github.com/Dicklesworthstone/franken_forestry/commit/680726a)). xtask resolves crate directories

@@ -5,7 +5,8 @@
 # path to a sibling working tree, unpinned asupersync/nix/Ed25519 (FFOREST-REF-518, exit 8), a #![feature] in a growth
 # crate and in xtask (FFOREST-REF-517, exit 8), a pushed commit and a verified bundle (exit 0), an unreachable commit, a
 # missing bundle, a bundle with another SHA-256 and an abbreviated rev (FFOREST-REF-529, exit 8), and a RemoteRef under
-# --offline (exit 5, no refusal code). Every remote is a local bare repository; nothing touches the network. Driven by
+# --offline (exit 5, no refusal code). Every fixture remote is a local bare repository; only the real-tree step touches the network (a fresh
+# clone of FrankenSim from GitHub verifies FF-SIM-00, P-10). Driven by
 # crates/xtask/tests/check_pins_e2e.rs, which runs the real xtask binary wherever cargo runs it (under rch, a remote worker).
 # Run from the repository root:
 # bash e2e/check_pins.sh

@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # BD-441 e2e: the L-02 lift (FrankenSim fs-math det.rs, det/extended.rs, dd.rs, eft.rs, payne.rs ->
 # fforest-core::lift::{det, dd, eft, payne}). On the real tree: the row's fields, the nine patch digests,
-# `xtask check-lifts` (exit 0, L-02 `candidate` while FF-SIM-00 is not retrievable, its L-02/origin_generator results
+# `xtask check-lifts` (exit 0, L-02 `verified` from FF-SIM-00's RemoteRef, its L-02/origin_generator results
 # row met) and each file's rebuilt header. On fixture trees under target/e2e/lift/ (a copy of fforest-core re-headered
 # for a file:// fixture origin carrying the real origin bytes): the clean replay with the real golden run once, eleven
 # planted copies refusing FFOREST-REF-519 (exit 8: an altered blob for each of the five files, a payne.rs byte, a patch
 # name, a hunk context, a header edit, a path rewrite no patch declares, a short origin path), an Unverified pin
 # replayed with --origin (candidate) and the lifted inline tests of eft.rs, dd.rs and det/extended.rs. Driven by
-# crates/xtask/tests/lift_e2e.rs; no step touches the network. Run from the repository root: bash e2e/wp14_lift_l02.sh
+# crates/xtask/tests/lift_e2e.rs; only the real-tree check-lifts step touches the network (it fetches
+# FF-SIM-00 from GitHub once per origin mirror). Run from the repository root: bash e2e/wp14_lift_l02.sh
 # Each step's JSON line is printed and appended to ${E2E_LOG_DIR:-target/e2e}/BD-441.jsonl.
 # Exit 0 when all 22 steps pass, 8 (spine §S10 verification failure) otherwise.
 set -euo pipefail

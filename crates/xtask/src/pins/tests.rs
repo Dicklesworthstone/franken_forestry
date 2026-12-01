@@ -1219,8 +1219,11 @@ fn property_retrievable_iff_reachable_and_tree_matches() {
     }
 }
 
+/// The real lock offline: P-1 passes, and FF-SIM-00's two Lift rows (one Export rev, `frankensim`, retrieved from
+/// FrankenSim's `main`) are `unchecked`, so the run exits 5 and never passes without the network. The networked run is
+/// check_pins_e2e's `real_tree_pins`.
 #[test]
-fn real_tree_has_no_git_pin_and_passes_p1() {
+fn real_tree_offline_ff_sim_00_unchecked_and_passes_p1() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let bytes = fs::read(root.join(stack::LOCK)).expect("stack lock");
     let wss = load_workspaces(&root).expect("cargo metadata");
@@ -1230,9 +1233,22 @@ fn real_tree_has_no_git_pin_and_passes_p1() {
     );
     let o = evaluate(&root, &bytes, &wss, &offline());
     assert!(o.findings.is_empty(), "{:#?}", o.findings);
-    assert!(
-        o.pins.is_empty(),
-        "the WP-00 lock has no git pin yet (FF-SIM-00/FF-FA-00 await their tree ids)"
+    assert_eq!(
+        o.pins
+            .iter()
+            .map(|p| (
+                p.row.as_str(),
+                p.name.as_deref(),
+                p.commit.as_str(),
+                p.status
+            ))
+            .collect::<Vec<_>>(),
+        [(
+            "FF-SIM-00",
+            Some("frankensim"),
+            "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87",
+            "unchecked"
+        ); 2]
     );
-    assert_eq!(o.exit(), 0);
+    assert_eq!(o.exit(), 5);
 }

@@ -133,6 +133,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
   lib.rs 506–842 excluded); golden 10^3 seeded monitor paths (per-path BLAKE3 traces + combinators) vs origin.json
   from `golden_gen/run.sh L-04`; L-01..L-03 regenerate byte-identical. e2e 19/19 (artifact 6c11d6d5…). Row stays
   `candidate` (FF-SIM-00 stack row)
+- [x] FF-SIM-00 (Lift, Main) and (Lift, Ingest) stack rows: Export `frankensim` @ f2cc89fb, tree a74928e5, RemoteRef
+  refs/heads/main (owner-approved 2026-12-01). Data/Worker rows stay withheld (constellation revs [U]); FF-FA-00 still
+  unpushed (M4). Real-tree check-lifts/check-pins now need the network (offline: `unchecked`, exit 5)
 - [x] Layout: every crate under its workspace's `crates/` (680726a); xtask resolves crate dirs through
   `ClosureId::crate_dir`; lift patches re-pinned for the new target paths; open beads' paths rewritten (a880f08;
   closed beads keep the old layout; 26 beads carry a layout note instead where br's size bound or plan fidelity

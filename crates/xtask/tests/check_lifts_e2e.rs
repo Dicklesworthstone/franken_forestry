@@ -1,10 +1,11 @@
-//! BD-017 e2e: the real `xtask check-lifts` and `xtask check-contracts` on the real tree (exit 0, L-08 `candidate`
-//! while FF-SIM-00 has no FMT-STACK-1 row), then on fixture trees built under `target/e2e/check_lifts/<run>/`: an
+//! BD-017 e2e: the real `xtask check-lifts` and `xtask check-contracts` on the real tree (exit 0, L-08 `verified`
+//! from FF-SIM-00's RemoteRef), then on fixture trees built under `target/e2e/check_lifts/<run>/`: an
 //! origin repository with a bare file:// remote, the header patch, a fixture crate whose golden really runs through
 //! `cargo test -p fixture-lift --locked -- --exact tests::golden` (passing, then failing), a changed origin byte, a
 //! changed target byte, a renamed patch, a header edit, a byte planted in a copy of `crates/xtask/src/blake3.rs` replayed from
 //! its own origin blob, an Unverified pin replayed with `--origin` (candidate), a dangling `L-99` citation and an
-//! uncited A-03. No step touches the network. Each step prints one `LIFTS-E2E <json>` line; `bash e2e/check_lifts.sh`
+//! uncited A-03. Only the real-tree check-lifts step touches the network (it fetches FF-SIM-00 from GitHub once per
+//! origin mirror). Each step prints one `LIFTS-E2E <json>` line; `bash e2e/check_lifts.sh`
 //! collects them into `${E2E_LOG_DIR:-target/e2e}/check_lifts.ndjson`. `input_sha256` is the SHA-256 of the target
 //! file (or contract) under test.
 
@@ -296,7 +297,7 @@ fn check_lifts_e2e() {
         "check-lifts",
         &repo(),
         0,
-        "lift L-08 xtask::blake3 candidate: no FMT-STACK-1 row for repo `frankensim`",
+        "lift L-08 xtask::blake3 verified: FF-SIM-00 retrievable; replayed",
         repo().join("crates/xtask/src/blake3.rs"),
     ));
     steps.push(step(

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # BD-440 e2e: the L-01 lift (FrankenSim fs-blake3 -> fforest-core::lift::hash). On the real tree: the row's fields, the
-# patch digest, `xtask check-lifts` (exit 0, L-01 `candidate` while FF-SIM-00 is not retrievable, its
+# patch digest, `xtask check-lifts` (exit 0, L-01 `verified` from FF-SIM-00's RemoteRef, its
 # L-01/origin_generator results row met), the rebuilt header and the L-08 agreement (only line 3 differs from
 # crates/xtask/src/blake3.rs). On fixture trees under target/e2e/lift/ (a copy of fforest-core re-headered for a file://
 # fixture origin carrying the real origin bytes): the clean replay with the real golden run once through
 # `cargo test --locked -- --exact`, seven planted copies refusing FFOREST-REF-519 (exit 8) and an Unverified pin
-# replayed with --origin (candidate). Driven by crates/xtask/tests/lift_e2e.rs; no step touches the network.
+# replayed with --origin (candidate). Driven by crates/xtask/tests/lift_e2e.rs; only the real-tree check-lifts step touches the network (it fetches
+# FF-SIM-00 from GitHub once per origin mirror).
 # Run from the repository root: bash e2e/wp14_lift_l01.sh
 # Each step's JSON line is printed and appended to ${E2E_LOG_DIR:-target/e2e}/BD-440.jsonl.
 # Exit 0 when all 14 steps pass, 8 (spine §S10 verification failure) otherwise.

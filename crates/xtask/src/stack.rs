@@ -266,27 +266,15 @@ pub fn exit_table_digest(bytes: &[u8]) -> Digest32 {
 pub const WITHHELD: &[(&str, &str, &str, &str)] = &[
     (
         "FF-SIM-00",
-        "Lift",
-        "Main",
-        "GitPin.tree: the owner's tree id (B3D-WP-00-31 (2), B3D-WP-02a-28)",
-    ),
-    (
-        "FF-SIM-00",
-        "Lift",
-        "Ingest",
-        "GitPin.tree: the owner's tree id (B3D-WP-00-31 (2), B3D-WP-02a-28)",
-    ),
-    (
-        "FF-SIM-00",
         "Data",
         "Main",
-        "GitPin.tree: the owner's tree id; the constellation sibling revs [U]",
+        "the exported constellation sibling revs [U] (§30.6 FF-SIM-00 pin; B3D-WP-00-31 (3))",
     ),
     (
         "FF-SIM-00",
         "Worker",
         "WorkerFsim",
-        "GitPin.tree: the owner's tree id (B3D-WP-00-31 (2), B3D-WP-02a-28)",
+        "the exported constellation sibling revs [U] (§30.6 FF-SIM-00 pin; B3D-WP-00-31 (3))",
     ),
     (
         "FF-FA-00",

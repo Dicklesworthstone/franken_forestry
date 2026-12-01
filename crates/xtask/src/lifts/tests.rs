@@ -1005,10 +1005,13 @@ fn planted_xtask_blake3_byte_change_refuses_519() {
     assert_eq!(first_difference(&bytes, &planted), Some(5000));
 }
 
+/// The real registry and lock, offline, in a fresh tree: FF-SIM-00's RemoteRef cannot be fetched, so every lift is
+/// `unchecked`, nothing is refused, and the run exits 5 (it never passes). The fresh root keeps the outcome independent
+/// of an origin mirror that a networked run may have filled under the repository's own `target/`; the networked run,
+/// where every lift is `verified`, is check_lifts_e2e's and lift_e2e's.
 #[test]
-fn real_tree_passes_with_registered_candidates() {
-    let root = repo();
-    let read = |rel: &str| fs::read(root.join(rel)).expect(rel);
+fn real_registry_offline_is_unchecked_and_never_passes() {
+    let read = |rel: &str| fs::read(repo().join(rel)).expect(rel);
     let active =
         allowlist::parse_allowlist(allowlist::ALLOWLIST_TOML, &read(allowlist::ALLOWLIST_TOML))
             .expect("allowlist")
@@ -1019,7 +1022,7 @@ fn real_tree_passes_with_registered_candidates() {
         ))
     };
     let o = evaluate(
-        &root,
+        &analogue_tree(),
         &read(REGISTRY),
         &read(stack::LOCK),
         active,
@@ -1032,17 +1035,58 @@ fn real_tree_passes_with_registered_candidates() {
             .map(|l| (l.id.as_str(), l.status))
             .collect::<Vec<_>>(),
         [
-            ("L-08", "candidate"),
-            ("L-01", "candidate"),
-            ("L-03", "candidate"),
-            ("L-02", "candidate"),
-            ("L-04", "candidate")
+            ("L-08", "unchecked"),
+            ("L-01", "unchecked"),
+            ("L-03", "unchecked"),
+            ("L-02", "unchecked"),
+            ("L-04", "unchecked")
         ]
     );
-    assert_eq!(o.exit(), 0);
-    assert!(report(&o).contains(
-        "check-lifts: ok: 5 lifts (0 verified, 5 candidate, 0 unchecked), 5 analogues, 19 patches"
-    ));
+    assert_eq!(o.exit(), 5);
+    assert!(
+        report(&o)
+            .contains("5 lifts (0 verified, 0 candidate, 5 unchecked), 5 analogues, 19 patches"),
+        "{}",
+        report(&o)
+    );
+}
+
+/// Every lift's rev is FF-SIM-00's pin, retrieved from FrankenSim's `main` on its declared remote, and the pin's tree
+/// is the tree each golden generator exported (`archive_tree`).
+#[test]
+fn real_lock_pins_every_lift_at_the_frankensim_remote_ref() {
+    let lock = fs::read(repo().join(stack::LOCK)).expect("lock");
+    let rows = stack::decode(&toml::parse(stack::LOCK, &lock).expect("parses"))
+        .expect("decodes")
+        .foundations;
+    let reg = real_registry();
+    assert_eq!(reg.lifts.len(), 5);
+    for l in &reg.lifts {
+        let PinMatch::Found(row, pin) = origin_pin(&rows, &l.origin, &l.rev) else {
+            panic!("{}: no FMT-STACK-1 pin for its rev", l.id);
+        };
+        assert_eq!(row.id, "FF-SIM-00", "{}", l.id);
+        assert_eq!(
+            pin.retrieval,
+            Retrieval::RemoteRef {
+                remote: "https://github.com/Dicklesworthstone/frankensim.git".into(),
+                refname: "refs/heads/main".into(),
+            },
+            "{}",
+            l.id
+        );
+        assert_eq!(
+            pins::hex_id(&pin.tree),
+            "a74928e5e67135f4d5436ccd67fbb3fb20f8fc0b"
+        );
+    }
+    for id in ["L-01", "L-02", "L-03", "L-04"] {
+        assert!(
+            String::from_utf8_lossy(&golden_file(id, "generator.json"))
+                .contains("\"archive_tree\":\"a74928e5e67135f4d5436ccd67fbb3fb20f8fc0b\""),
+            "{id}"
+        );
+    }
 }
 
 // ------------------------------------------------------------------------------------------------ analogues

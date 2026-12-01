@@ -1,8 +1,8 @@
 //! BD-012 e2e: the real `xtask check-pins` and `xtask check-features` on the real tree (exit 0), then on fixture trees
 //! built under `target/e2e/check_pins/<run>/` with real git repositories and real cargo workspaces (read by the
 //! binary's own `cargo metadata --no-deps --offline`), one done_when case each. Every remote is a local bare
-//! repository reached by file://; the offline step passes `--offline`, so git refuses https before connecting. No
-//! step touches the network. Each step prints one `PINS-E2E <json>` line; `bash e2e/check_pins.sh` collects them into
+//! repository reached by file://; the offline step passes `--offline`, so git refuses https before connecting. Only
+//! `real_tree_pins` touches the network: it clones FrankenSim from GitHub to verify FF-SIM-00 (P-10 RemoteRef). Each step prints one `PINS-E2E <json>` line; `bash e2e/check_pins.sh` collects them into
 //! `${E2E_LOG_DIR:-target/e2e}/check_pins.ndjson`. `input_sha256` is the SHA-256 of the manifest, lock or bundle under
 //! test.
 

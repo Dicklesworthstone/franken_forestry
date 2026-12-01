@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # BD-442 e2e: the L-03 lift (FrankenSim fs-rand philox.rs -> fforest-core::lift::philox). On the real tree: the
-# row's fields, the patch digest, `xtask check-lifts` (exit 0, L-03 `candidate` while FF-SIM-00 is not retrievable,
+# row's fields, the patch digest, `xtask check-lifts` (exit 0, L-03 `verified` from FF-SIM-00's RemoteRef,
 # its L-03/origin_generator results row met) and the rebuilt header. On fixture trees under target/e2e/lift/ (a copy
 # of fforest-core re-headered for a file:// fixture origin carrying the real origin bytes): the clean replay with the
 # real golden run once, six planted copies refusing FFOREST-REF-519 (exit 8), an Unverified pin replayed with
 # --origin (candidate) and the three Random123 known answers (the lifted inline test). Driven by
-# crates/xtask/tests/lift_e2e.rs; no step touches the network. Run from the repository root: bash e2e/wp14_lift_l03.sh
+# crates/xtask/tests/lift_e2e.rs; only the real-tree check-lifts step touches the network (it fetches
+# FF-SIM-00 from GitHub once per origin mirror). Run from the repository root: bash e2e/wp14_lift_l03.sh
 # Each step's JSON line is printed and appended to ${E2E_LOG_DIR:-target/e2e}/BD-442.jsonl.
 # Exit 0 when all 13 steps pass, 8 (spine §S10 verification failure) otherwise.
 set -euo pipefail

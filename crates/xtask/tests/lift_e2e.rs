@@ -1,6 +1,6 @@
 //! BD-440 (L-01, fs-blake3 → `fforest-core::lift::hash`) and BD-442 (L-03, fs-rand philox →
 //! `fforest-core::lift::philox`) e2e: the real rows, patches, headers and `xtask check-lifts` on the real tree (the rows
-//! are `candidate` while FF-SIM-00 is not a retrievable pin, and each golden corpus's `<id>/origin_generator` results
+//! are `verified` from FF-SIM-00's RemoteRef, FrankenSim's `main` on GitHub, and each golden corpus's `<id>/origin_generator` results
 //! row is met), then fixture trees under `target/e2e/lift/<run>/`. Each fixture tree holds a copy of fforest-core whose
 //! two lifted files are re-headered for a fixture origin repository (file:// bare remote) carrying the real origin bytes,
 //! which the steps rebuild from the committed targets by undoing the declared transform: the fixture rows keep the real
@@ -8,7 +8,8 @@
 //! through `cargo test -p fforest-core --locked -- --exact`; each planted copy (a target byte, a patch whose bytes do
 //! not hash to its name, a differing hunk context, `pub mod identity;` kept, a header edit, an altered blob, a short
 //! origin path, a golden matching no test) refuses FFOREST-REF-519 with exit 8, and an Unverified pin replayed with
-//! `--origin` stays `candidate`. No step touches the network. Each step prints one `LIFT-E2E <json>` line;
+//! `--origin` stays `candidate`. Only the real-tree check-lifts steps touch the network (they fetch FF-SIM-00 into
+//! `target/xtask/origins/frankensim.git` once per mirror); no fixture step does. Each step prints one `LIFT-E2E <json>` line;
 //! `bash e2e/wp14_lift_l01.sh` and `bash e2e/wp14_lift_l03.sh` collect them. `input_sha256` is the SHA-256 of the file
 //! under test.
 //!
@@ -161,6 +162,29 @@ impl Log {
 }
 
 /// `xtask check-lifts --json` in `root` (with `extra` args); (exit, stdout, stderr).
+/// `xtask check-lifts --json` on the real tree, with the network: FF-SIM-00's RemoteRef is fetched into the
+/// repository's `target/xtask/origins/frankensim.git` when that mirror lacks the pin (never `--offline`, so the step
+/// cannot pass on a mirror an earlier run left and fails `unchecked` where GitHub cannot be reached).
+fn check_lifts_real_tree(target: &Path) -> (i32, String, String) {
+    let root = repo();
+    let out = Command::new(BIN)
+        .args([
+            "check-lifts",
+            "--root",
+            root.to_str().expect("utf-8"),
+            "--json",
+        ])
+        .current_dir(&root)
+        .env("CARGO_TARGET_DIR", target)
+        .output()
+        .expect("run xtask");
+    (
+        out.status.code().unwrap_or(-1),
+        String::from_utf8_lossy(&out.stdout).into_owned(),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    )
+}
+
 fn check_lifts(root: &Path, extra: &[&str], target: &Path) -> (i32, String, String) {
     let out = Command::new(BIN)
         .arg("check-lifts")
@@ -596,7 +620,7 @@ fn real_tree_steps(log: &mut Log, s: &Spec, target_dir: &Path) {
         digest == f.edits[0],
         None,
     );
-    let (exit, out, err) = check_lifts(&repo(), &[], target_dir);
+    let (exit, out, err) = check_lifts_real_tree(target_dir);
     let prefix = format!("[\"{}/origin_generator\",", s.id);
     let gen_met = out.contains(&prefix)
         && out
@@ -607,9 +631,9 @@ fn real_tree_steps(log: &mut Log, s: &Spec, target_dir: &Path) {
     log.step(
         "check_lifts",
         &repo().join(s.target_rel),
-        &format!("`xtask check-lifts` on the real tree exits 0; {} `candidate` while FF-SIM-00 is not retrievable; results row {}/origin_generator met", s.id, s.id),
+        &format!("`xtask check-lifts` on the real tree exits 0; {} `verified` (FF-SIM-00 fetched from FrankenSim's `main`, replayed, golden agrees); results row {}/origin_generator met", s.id, s.id),
         &format!("exit {exit}; {st}; generator row met {gen_met}; stderr {}", err.trim()),
-        exit == 0 && st.starts_with("candidate") && gen_met,
+        exit == 0 && st.starts_with("verified") && st.contains("agree") && gen_met,
         Some(exit),
     );
     let target = String::from_utf8_lossy(&read(&repo().join(s.target_rel))).into_owned();
@@ -1172,7 +1196,7 @@ fn l02_real_tree_steps(log: &mut Log, target_dir: &Path) {
         patch_paths.len() == 9 && bad.is_empty(),
         None,
     );
-    let (exit, out, err) = check_lifts(&repo(), &[], target_dir);
+    let (exit, out, err) = check_lifts_real_tree(target_dir);
     let prefix = "[\"L-02/origin_generator\",";
     let gen_met = out
         .split(prefix)
@@ -1184,9 +1208,9 @@ fn l02_real_tree_steps(log: &mut Log, target_dir: &Path) {
     log.step_inputs(
         "check_lifts",
         &inputs,
-        "`xtask check-lifts` on the real tree exits 0; L-02 `candidate` while FF-SIM-00 is not retrievable; results row L-02/origin_generator met",
+        "`xtask check-lifts` on the real tree exits 0; L-02 `verified` (FF-SIM-00 fetched from FrankenSim's `main`, replayed, golden agrees); results row L-02/origin_generator met",
         &format!("exit {exit}; {st}; generator row met {gen_met}; stderr {}", err.trim()),
-        exit == 0 && st.starts_with("candidate") && gen_met,
+        exit == 0 && st.starts_with("verified") && st.contains("agree") && gen_met,
         Some(exit),
     );
     let licence = first_lines(
@@ -1676,7 +1700,7 @@ fn l04_real_tree_steps(log: &mut Log, target_dir: &Path) {
         patch_paths.len() == 7 && bad.is_empty(),
         None,
     );
-    let (exit, out, err) = check_lifts(&repo(), &[], target_dir);
+    let (exit, out, err) = check_lifts_real_tree(target_dir);
     let prefix = "[\"L-04/origin_generator\",";
     let gen_met = out
         .split(prefix)
@@ -1688,9 +1712,9 @@ fn l04_real_tree_steps(log: &mut Log, target_dir: &Path) {
     log.step_inputs(
         "check_lifts",
         &inputs,
-        "`xtask check-lifts` on the real tree exits 0; L-04 `candidate` while FF-SIM-00 is not retrievable; results row L-04/origin_generator met",
+        "`xtask check-lifts` on the real tree exits 0; L-04 `verified` (FF-SIM-00 fetched from FrankenSim's `main`, replayed, golden agrees); results row L-04/origin_generator met",
         &format!("exit {exit}; {st}; generator row met {gen_met}; stderr {}", err.trim()),
-        exit == 0 && st.starts_with("candidate") && gen_met,
+        exit == 0 && st.starts_with("verified") && st.contains("agree") && gen_met,
         Some(exit),
     );
     let licence = first_lines(

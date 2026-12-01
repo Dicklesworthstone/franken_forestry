@@ -77,6 +77,48 @@ exit_condition = "GATE-INT-FSQL-01"
 kind = "CratesIo"
 exact = "=0.5.1"
 [[foundation]]
+id = "FF-SIM-00"
+repo = "frankensim"
+posture = "Lift"
+closure = "Main"
+crates = ["fs-*"]
+features = []
+confined_to = []
+licence_text_header = "MIT License (with OpenAI/Anthropic Rider)"
+exit_condition = "permanent"
+[foundation.pin]
+kind = "Export"
+[[foundation.pin.revs]]
+name = "frankensim"
+[foundation.pin.revs.pin]
+commit = "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+tree = "a74928e5e67135f4d5436ccd67fbb3fb20f8fc0b"
+[foundation.pin.revs.pin.retrieval]
+kind = "RemoteRef"
+remote = "https://github.com/Dicklesworthstone/frankensim.git"
+refname = "refs/heads/main"
+[[foundation]]
+id = "FF-SIM-00"
+repo = "frankensim"
+posture = "Lift"
+closure = "Ingest"
+crates = ["fs-*"]
+features = []
+confined_to = []
+licence_text_header = "MIT License (with OpenAI/Anthropic Rider)"
+exit_condition = "GATE-INT-FSQL-01"
+[foundation.pin]
+kind = "Export"
+[[foundation.pin.revs]]
+name = "frankensim"
+[foundation.pin.revs.pin]
+commit = "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+tree = "a74928e5e67135f4d5436ccd67fbb3fb20f8fc0b"
+[foundation.pin.revs.pin.retrieval]
+kind = "RemoteRef"
+remote = "https://github.com/Dicklesworthstone/frankensim.git"
+refname = "refs/heads/main"
+[[foundation]]
 id = "FF-MCP-00"
 repo = "fastmcp_rust"
 posture = "Consume"

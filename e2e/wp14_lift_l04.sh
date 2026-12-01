@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # BD-443 e2e: the L-04 lift (FrankenSim fs-eproc lib.rs, bernoulli.rs, hardening.rs ->
 # fforest-verify::monitors::eproc). On the real tree: the row's fields (lib.rs excluding 506-842), the seven patch
-# digests, `xtask check-lifts` (exit 0, L-04 `candidate` while FF-SIM-00 is not retrievable, its L-04/origin_generator
+# digests, `xtask check-lifts` (exit 0, L-04 `verified` from FF-SIM-00's RemoteRef, its L-04/origin_generator
 # results row met), each file's rebuilt header, the excluded lines' absence from the lib.rs target, and
 # `cargo metadata` listing no FrankenSim (fs-*) package. On fixture trees under target/e2e/lift/ (two-member
 # workspaces, fforest-core and fforest-verify, re-headered for a file:// fixture origin carrying the real origin bytes):
 # the clean replay with the real golden run once, nine planted copies refusing FFOREST-REF-519 (exit 8: an excluded
 # line kept by the removal patch, a path rewrite no patch declares, a hardening.rs byte, an altered blob for each of the
 # three files, a header `Excluded:` edit, a short origin path), an Unverified pin replayed with --origin (candidate) and
-# bernoulli.rs's lifted inline test. Driven by crates/xtask/tests/lift_e2e.rs; no step touches the network. Run from the
+# bernoulli.rs's lifted inline test. Driven by crates/xtask/tests/lift_e2e.rs; only the real-tree check-lifts step touches the network (it fetches
+# FF-SIM-00 from GitHub once per origin mirror). Run from the
 # repository root: bash e2e/wp14_lift_l04.sh
 # Each step's JSON line is printed and appended to ${E2E_LOG_DIR:-target/e2e}/BD-443.jsonl.
 # Exit 0 when all 19 steps pass, 8 (spine §S10 verification failure) otherwise.

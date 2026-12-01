@@ -144,6 +144,13 @@ stranded at the landing. Every stock balance checks cut = allocated + stranded; 
 separate. Results retain their sources and complete scenario inputs, and are marked `NotCertified`. They create
 no custody lot, offer, acceptance or dispatch authority.
 
+An explicit allocation-to-custody adapter turns those original cut rows into source-preserving lots. Its mandatory
+`OldestCutFirst` policy identifies which dated source cohorts fill each outlet assignment; the rest remain stranded
+at their landing. Exact splits and merges retain duplicate source rows, unequal cut dates and the allocation's
+evidence limitations. Assigned stock also remains on hand until an explicit delivery event. The combined example
+projects the stranded 400 tons from their original May 31 cut date, obtaining 179/200 value on June 21; after expiry,
+the same 400 physical tons remain in custody. Deferred standing produces no cut lot.
+
 The supplied-arc bucking optimizer chooses a complete path through a stem's declared cut graph. Exact dynamic
 programming accounts for downstream cuts; on the plan's six-arc example it returns $29 where greedy returns $23.
 Waste requires an explicit arc. Stem weights multiply quantity and money exactly, each stem has one pattern per
@@ -210,6 +217,7 @@ cargo run -p fforest-landbase --example landbase_routes_probe
 cargo run -p fforest-growth --example inventory_probe
 cargo run -p fforest-market --example haul_probe
 cargo run -p fforest-market --example allocation_probe
+cargo run -p fforest-market --example allocation_custody_probe
 cargo run -p fforest-market --example bucking_probe
 cargo run -p fforest-market --example custody_probe
 cargo run -p fforest-market --example degrade_probe

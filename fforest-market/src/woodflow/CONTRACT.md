@@ -2,7 +2,7 @@
 
 Status: partial implementation of BD-192, BD-193, BD-194 and BD-197 (§0.4). Versions: exact-haul-v1,
 monthly-haul-assessment-v1, whole-trip-truck-capacity-v1, fixed-stock-allocation-v1, supplied-arc-bucking-v1,
-supplied-custody-v1 and supplied-degradation-v1.
+supplied-custody-v1, supplied-degradation-v1 and allocation-custody-v1.
 Arithmetic is exact and pure.
 
 ## Purpose, layer, closure and unlock
@@ -25,6 +25,8 @@ optimize_bucking selects complete cut patterns over caller-supplied qualified ar
 geometry, infer product qualification, render log rules or construct a PriceMatrix from observations.
 replay_custody applies supplied lot events atomically; check_custody_closing compares an independent declared
 closing roster. project_degradation_utc computes per-cohort quality/value outcomes without changing stock.
+build_allocation_custody explicitly attributes original cut cohorts to allocated and stranded balances and
+constructs their conserving custody split/merge trace. It requires the caller to select OldestCutFirst.
 
 Source prices, cost levels, product qualifications, applicability coordinates, payload rules and
 cycle durations belong to the caller. No empirical cost, legal payload, travel time, trafficable
@@ -60,6 +62,9 @@ distinguishes RealizedCut from DeferredStanding. OutletHeadroom has an explicit 
 running-shift baseline; OutletAdjustment carries an available_at and a Closure or Curtailment effect.
 AllocationReport privately retains allocated, stranded, deferred, per-stock balances, outlet usage, totals,
 full input bytes and evidence. Every result has AllocationCertification::NotCertified.
+AllocationCustodyReport binds that report, its exact supplied request, a full WorldKind and the explicit
+AllocationCohortPolicy. AllocationLotPurpose distinguishes planned outlet assignments from stranded stock.
+Every derived lot remains physically on hand at its original landing.
 
 CustodyContext binds a full WorldKind and an admitted physical Mass or Volume coordinate. CustodyLot privately
 retains its LotId, product, quantity, location/stage, creation and state-valid-from dates, original source cohorts,
@@ -183,6 +188,16 @@ is shared across the full stock roster. Both per-stock and aggregate balances re
 Deferred standing is never allocated or stranded. Stranded totals are landing diagnostics, not custody lots or
 degradation-clock inputs; the full cut history remains in the bound scenario record.
 
+The separate allocation-to-custody adapter rechecks every supplied stock/headroom quantity's admission before
+matching the report's canonical input bytes, including binary64-origin markers on zero and deferred rows. It
+canonicalizes original cut rows without deduplication and derives occurrence identities bound to the full world,
+allocation and explicit policy. Within each unit, the oldest original cut sources fill in the allocator's outlet
+order. Remaining source quantities become stranded; all splits and merges retain original cohort clocks and
+sources. Allocation evidence limits every resulting lot, even when no split/merge was necessary. Deferred standing
+never becomes a cut lot. Assigned wood stays at the landing: the adapter generates no delivery/disposal events.
+The bridge reconciles source totals and each stranded landing, shares one arithmetic budget across attribution
+and custody replay, and binds the full opening state and event trace in a bounded canonical diagnostic.
+
 Outlet adjustments first filter available_at <= as_of. Closure is inclusive; curtailment is half-open and
 scales the baseline shifts. Overlapping known curtailments require upstream resolution. Exact daily factors
 sum before one final HalfEven headroom rounding. Historical receipts never synthesize a capacity ceiling.
@@ -236,6 +251,10 @@ dependency, I/O, clock, randomness, network request or floating arithmetic is us
 Library: evaluate_haul, assess_routes, truck_capacity and allocate_fixed. Run cargo test -p fforest-market,
 cargo run -p fforest-market --example haul_probe and cargo run -p fforest-market --example allocation_probe.
 Registered M1 woodflow verbs remain separate work.
+Allocation-to-custody: build_allocation_custody and cargo run -p fforest-market --example allocation_custody_probe.
+Tests cover oldest-cut attribution, unequal-clock stranded merges and degradation, duplicate source occurrences,
+exact fractional fills, no-op evidence inheritance, all-input admission, complete world identity and no delivery
+from a planned assignment.
 Supplied bucking: optimize_bucking; cargo run -p fforest-market --example bucking_probe. Its tests include the
 $29-versus-$23 plan example, independent exhaustive path enumeration, exact fractional weights, negative values,
 canonical ties, per-draw separation, complete admission on unused arcs, resource limits and replay identities.

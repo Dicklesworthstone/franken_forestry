@@ -21,6 +21,8 @@ Its bucking optimizer selects complete paths through supplied cut graphs, with e
 totals per realization draw. Taper, product qualification and per-log business-rule evaluation remain external.
 Custody replays supplied lot events with exact source-cohort conservation; degradation projects supplied quality
 and value rules against original cut clocks. A value loss or expired product never removes physical stock.
+An explicit oldest-cut-first adapter connects an allocation's original source rows to conserving custody lots,
+retaining original clocks and allocation evidence while leaving both assigned and stranded stock on hand.
 Market implements exact first-crossing clearing of supplied piecewise curves and every member of an explicit
 OwnImpact family. The modules reuse core admission/arithmetic/rounding; haul and value also use evidence meets.
 Full market simulation, price processes,
@@ -44,6 +46,8 @@ an explicit WorldConditionId and complete optimal/greedy patterns. These are sup
 CustodyContext, CutLotInput, CustodyLot, CustodyState, CustodyEvent, CustodyBatch and CustodyTransition retain
 full worlds, dated history and original source cohorts. DegradeRule and DegradationReport retain supplied rule
 editions and per-cohort outcomes. Their canonical diagnostic records are not the full FMT-LOT-1 format.
+AllocationCohortPolicy, AllocationLotPurpose and AllocationCustodyReport bind the allocation's exact inputs,
+explicit source-attribution policy, full world and complete custody transition.
 
 market exports PriceBasis, PiecewiseCurve, ClearResult/ClearOutcome, ExactPrice, OwnImpact,
 ImpactElasticityFamily and ImpactResult. Exact results retain their inputs, physical/money definitions and a
@@ -109,6 +113,7 @@ is used by the kernel. The independent known-answer generator uses Python's stan
 Library: value::land_expectation_value, value::compare_rotations and value::terminal_cash_to_match.
 Woodflow: evaluate_haul, assess_routes and truck_capacity; run cargo run -p fforest-market --example haul_probe.
 Allocation: allocate_fixed; run cargo run -p fforest-market --example allocation_probe.
+Allocation-to-custody: build_allocation_custody; run cargo run -p fforest-market --example allocation_custody_probe.
 Custody: replay_custody and check_custody_closing; run cargo run -p fforest-market --example custody_probe.
 Degradation: project_degradation_utc; run cargo run -p fforest-market --example degrade_probe.
 Market: partial_eq and own_impact; run cargo run -p fforest-market --example market_clearing_probe. Tests include

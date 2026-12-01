@@ -231,6 +231,48 @@ pub struct AllocationReport {
     work_used: u64,
 }
 impl AllocationReport {
+    /// Bind adapters to the exact inputs that produced this private report.
+    pub(super) fn check_inputs(
+        &self,
+        request: &AllocationRequest<'_>,
+        registry: &UnitRegistry,
+    ) -> Result<(), HaulError> {
+        if request.stocks.len() > MAX_ALLOCATION_STOCKS
+            || request.outlets.len() > MAX_ALLOCATION_OUTLETS
+            || request.routes.len() > MAX_ALLOCATION_ROUTES
+            || request
+                .outlets
+                .iter()
+                .any(|outlet| outlet.adjustments.len() > MAX_OUTLET_ADJUSTMENTS)
+        {
+            return Err(HaulError::new(
+                242,
+                "allocation.adapter.inputs",
+                "allocation input roster exceeds its bound",
+            ));
+        }
+        // Canonical numeric records intentionally encode the exact value, not
+        // its binary64 origin marker. Recheck admission even for deferred and
+        // zero stock that an adapter may never materialize into a cut lot.
+        for stock in request.stocks {
+            let value = match stock {
+                AllocationStock::RealizedCut { quantity, .. }
+                | AllocationStock::DeferredStanding { quantity, .. } => quantity,
+            };
+            quantity(value, request.scope, registry)?;
+        }
+        for outlet in request.outlets {
+            quantity(&outlet.quantity, request.scope, registry)?;
+        }
+        if record::inputs(request)? != self.input_bytes {
+            return Err(HaulError::new(
+                218,
+                "allocation.adapter.inputs",
+                "supplied stock and scenario do not match the allocation report",
+            ));
+        }
+        Ok(())
+    }
     pub fn scope(&self) -> &AllocationScope {
         &self.scope
     }
@@ -273,6 +315,10 @@ impl AllocationReport {
     pub fn work_used(&self) -> u64 {
         self.work_used
     }
+}
+
+pub(super) fn stock_key(value: &AllocationStock) -> Result<Vec<u8>, HaulError> {
+    Ok(canonical::encode(&record::stock(value))?)
 }
 
 fn decimal(value: ExactQty, work: &mut WorkBudget) -> Result<WideFrac, HaulError> {

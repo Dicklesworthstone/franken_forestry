@@ -103,7 +103,7 @@ fn sorted(values: impl IntoIterator<Item = Value>) -> Result<Value, canonical::E
         values.into_iter().map(|(_, value)| value).collect(),
     ))
 }
-fn stock(value: &AllocationStock) -> Value {
+pub(super) fn stock(value: &AllocationStock) -> Value {
     match value {
         AllocationStock::RealizedCut {
             unit,

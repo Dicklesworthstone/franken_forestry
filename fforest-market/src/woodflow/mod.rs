@@ -6,6 +6,7 @@
 //! axle suitability, outlet acceptance, contract or dispatch capacity.
 
 mod allocation;
+mod allocation_custody;
 pub mod bucking;
 pub mod custody;
 mod degrade;
@@ -14,6 +15,7 @@ mod record;
 mod truck;
 
 pub use allocation::*;
+pub use allocation_custody::*;
 pub use bucking::*;
 pub use custody::*;
 pub use degrade::*;

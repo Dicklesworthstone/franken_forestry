@@ -10,6 +10,7 @@ mod allocation_custody;
 pub mod bucking;
 pub mod custody;
 mod degrade;
+mod fleet_allocation;
 mod haul;
 mod record;
 mod truck;
@@ -19,6 +20,7 @@ pub use allocation_custody::*;
 pub use bucking::*;
 pub use custody::*;
 pub use degrade::*;
+pub use fleet_allocation::*;
 pub use haul::{assess_routes, evaluate_haul};
 pub use truck::{HaulCycleMinutes, PayloadRule, TruckCapacity, TruckSchedule, truck_capacity};
 

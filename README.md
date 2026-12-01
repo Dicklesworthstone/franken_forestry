@@ -151,6 +151,13 @@ stranded at the landing. Every stock balance checks cut = allocated + stranded; 
 separate. Results retain their sources and complete scenario inputs, and are marked `NotCertified`. They create
 no custody lot, offer, acceptance or dispatch authority.
 
+`allocate_fixed_with_fleet` adds one shared transport-capacity limit to that allocation. Each supplied
+truck calculation is mapped to explicit operating dates; duplicate fleet/day assignments, out-of-period
+dates and evidence unavailable at the as-of are refused. Capacity is floored once to the stock scale,
+with the exact remainder retained. A 525-tonne fleet bound changes the 1,000-tonne example to 500 for A,
+25 for B and 475 stranded. This is a period throughput check; daily outlet overlap, route-specific
+cycles and crew scheduling still require a physical schedule. Capacity is not reserved across requests.
+
 An explicit allocation-to-custody adapter turns those original cut rows into source-preserving lots. Its mandatory
 `OldestCutFirst` policy identifies which dated source cohorts fill each outlet assignment; the rest remain stranded
 at their landing. Exact splits and merges retain duplicate source rows, unequal cut dates and the allocation's

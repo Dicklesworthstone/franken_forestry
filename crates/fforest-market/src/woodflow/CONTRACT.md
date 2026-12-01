@@ -3,7 +3,7 @@
 Status: partial implementation of BD-192, BD-193, BD-194 and BD-197 (§0.4). Versions: exact-haul-v1,
 monthly-haul-assessment-v1, whole-trip-truck-capacity-v1, fixed-stock-allocation-v1, supplied-arc-bucking-v1,
 supplied-custody-v1, supplied-degradation-v1, allocation-custody-v1, supplied-quota-bucking-v1 and
-supplied-bucking-quotas-v1.
+supplied-bucking-quotas-v1 and dated-fleet-period-throughput-v1.
 Arithmetic is exact and pure.
 
 ## Purpose, layer, closure and unlock
@@ -11,7 +11,8 @@ Arithmetic is exact and pure.
 Boundary module of fforest-market (§31.6), K2 market/operations, main closure, unlocked at M0.
 It evaluates caller-supplied freight/netback inputs, joins them to the existing monthly RoadNetwork
 compiler output, and calculates whole-trip fleet throughput from explicit capacity inputs.
-It allocates supplied realized cut across shared outlet headroom within a dated monthly window.
+It allocates supplied realized cut across shared outlet headroom within a dated monthly window,
+with an optional shared fleet throughput bound.
 The economics answer concerns one product identity, market node, quantity basis and season.
 
 ## Ownership and exclusions
@@ -22,6 +23,8 @@ each month's actual distance, path, road-class mix, distance basis and evidence.
 uses explicit payload, operating hours, cycle components, trafficable days and fleet size.
 allocate_fixed consumes paired immutable haul economics and route assessments, supplied stock, and explicit
 period headroom. Closure and curtailment adjustments carry both availability and effective dates.
+allocate_fixed_with_fleet additionally binds already-checked TruckCapacity results to explicit
+operating dates and debits one shared fleet bucket across all units and outlets.
 optimize_bucking selects complete cut patterns over caller-supplied qualified arcs. It does not generate taper
 geometry, infer product qualification, render log rules or construct a PriceMatrix from observations.
 optimize_bucking_with_quotas searches all complete paths in the supplied graphs under up to eight explicit caps.
@@ -76,6 +79,12 @@ full input bytes and evidence. Every result has AllocationCertification::NotCert
 AllocationCustodyReport binds that report, its exact supplied request, a full WorldKind and the explicit
 AllocationCohortPolicy. AllocationLotPurpose distinguishes planned outlet assignments from stranded stock.
 Every derived lot remains physically on hand at its original landing.
+
+DatedFleetInput names a supplied fleet identity, its immutable TruckCapacity, explicit operating
+days, evidence availability and the source of that dated mapping. FleetCapacityUse retains admitted
+rows, raw aggregate capacity, conservatively quantized usable capacity and allocated/remaining
+capacity. AllocationReport::fleet returns this bound when supplied. The existing no-fleet entry
+point keeps its original record bytes; an explicitly empty fleet roster means zero capacity.
 
 CustodyContext binds a full WorldKind and an admitted physical Mass or Volume coordinate. CustodyLot privately
 retains its LotId, product, quantity, location/stage, creation and state-valid-from dates, original source cohorts,
@@ -230,6 +239,21 @@ scales the baseline shifts. Overlapping known curtailments require upstream reso
 sum before one final HalfEven headroom rounding. Historical receipts never synthesize a capacity ceiling.
 Each fill inherits the whole scenario's evidence limitation because competing stock and capacity affect selection.
 The undated truck-capacity result is not silently assigned to this dated allocation period.
+
+The fleet-aware entry point requires every operating date inside the exact allocation period
+and the payload/schedule season, with the number of dates equal to trafficable_days. Reusing a
+fleet on the same day, even in different rows, is refused. Mapping evidence must be available
+at the allocation as-of. Every supplied row retains the full physical measurement coordinate;
+zero capacity does not waive admission. Exact fleet capacities are summed before one floor
+export to the allocation scale, so quantization cannot create transport capacity. One bucket
+is consumed in the existing UnitId/netback order. Fleet-limited wood remains stranded and
+passes through the conserving custody adapter, including fleet evidence and input identity.
+
+This is a period throughput constraint. It does not prove a feasible daily schedule or match
+outlet operating days, route-specific cycle times, loaders or crew assignments. Distinct fleet
+identities are caller declarations of distinct resources; the kernel cannot discover aliases.
+Capacity is shared within one supplied product/scenario request; separate requests do not reserve
+resources against each other.
 
 Arithmetic shares bounded WorkBudget; exhaustion produces no partial result or floating substitute.
 Haul inputs additionally limit freight legs to 256, applicability to 64 axes and canonical input

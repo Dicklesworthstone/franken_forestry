@@ -168,7 +168,10 @@ pub(super) fn preflight(value: &AllocationRequest<'_>) -> Result<(), HaulError> 
     }
     Ok(())
 }
-pub(super) fn inputs(value: &AllocationRequest<'_>) -> Result<Vec<u8>, HaulError> {
+pub(super) fn inputs(
+    value: &AllocationRequest<'_>,
+    fleet: Option<&FleetCapacityUse>,
+) -> Result<Vec<u8>, HaulError> {
     preflight(value)?;
     let mut budget = InputBudget::default();
     budget.charge(canonical::encode(&scope(value.scope))?.len())?;
@@ -206,14 +209,20 @@ pub(super) fn inputs(value: &AllocationRequest<'_>) -> Result<Vec<u8>, HaulError
             ("assessment", canonical::decode(&assessment)?),
         ]));
     }
-    let bytes = canonical::encode(&obj([
+    let mut fields = vec![
         ("version", 1_u8.to_value()),
         ("method", Value::str("fixed-stock-allocation-v1")),
         ("scope", scope(value.scope)),
         ("stock", stocks),
         ("outlets", outlets),
         ("routes", sorted(routes)?),
-    ]))?;
+    ];
+    if let Some(fleet) = fleet {
+        let value = fleet.input_value()?;
+        budget.charge(canonical::encode(&value)?.len())?;
+        fields.push(("fleet", value));
+    }
+    let bytes = canonical::encode(&obj(fields))?;
     if bytes.len() > MAX_INPUT_BYTES {
         return Err(HaulError::new(
             242,
@@ -254,7 +263,7 @@ fn amount(value: &ExactHaulAmount) -> Value {
 }
 impl AllocationReport {
     pub fn p8_bytes(&self) -> Result<Vec<u8>, canonical::Error> {
-        canonical::encode(&obj([
+        let mut fields = vec![
             ("version", 1_u8.to_value()),
             ("method", Value::str("fixed-stock-allocation-v1")),
             (
@@ -360,7 +369,11 @@ impl AllocationReport {
             ("total_allocated", exact(&self.total_allocated)),
             ("total_stranded", exact(&self.total_stranded)),
             ("evidence", self.evidence.to_value()),
-        ]))
+        ];
+        if let Some(fleet) = &self.fleet {
+            fields.push(("fleet", fleet.value()));
+        }
+        canonical::encode(&obj(fields))
     }
     pub fn digest(&self) -> Result<Digest32, canonical::Error> {
         Ok(Digest32::derive(

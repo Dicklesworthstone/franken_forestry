@@ -224,6 +224,7 @@ pub struct AllocationReport {
     deferred: Vec<DeferredStock>,
     balances: Vec<StockBalance>,
     headrooms: Vec<HeadroomUse>,
+    fleet: Option<FleetCapacityUse>,
     total_cut: ExactValue,
     total_allocated: ExactValue,
     total_stranded: ExactValue,
@@ -264,7 +265,10 @@ impl AllocationReport {
         for outlet in request.outlets {
             quantity(&outlet.quantity, request.scope, registry)?;
         }
-        if record::inputs(request)? != self.input_bytes {
+        if let Some(fleet) = &self.fleet {
+            fleet.check_admission(request.scope, registry)?;
+        }
+        if record::inputs(request, self.fleet.as_ref())? != self.input_bytes {
             return Err(HaulError::new(
                 218,
                 "allocation.adapter.inputs",
@@ -296,6 +300,11 @@ impl AllocationReport {
     }
     pub fn headrooms(&self) -> &[HeadroomUse] {
         &self.headrooms
+    }
+    /// Optional shared period throughput. Its dated roster is not a load
+    /// schedule or a guarantee of same-day outlet availability.
+    pub fn fleet(&self) -> Option<&FleetCapacityUse> {
+        self.fleet.as_ref()
     }
     pub fn total_cut(&self) -> &ExactValue {
         &self.total_cut
@@ -588,6 +597,17 @@ pub fn allocate_fixed(
     currencies: &FaUnitScales,
     work_limit: u64,
 ) -> Result<AllocationReport, HaulError> {
+    allocate_fixed_inner(request, None, registry, bases, currencies, work_limit)
+}
+
+pub(super) fn allocate_fixed_inner(
+    request: &AllocationRequest<'_>,
+    fleet_inputs: Option<&[DatedFleetInput<'_>]>,
+    registry: &UnitRegistry,
+    bases: &MoneyBasisBook,
+    currencies: &FaUnitScales,
+    work_limit: u64,
+) -> Result<AllocationReport, HaulError> {
     let scope = request.scope;
     if request.stocks.len() > MAX_ALLOCATION_STOCKS
         || request.outlets.len() > MAX_ALLOCATION_OUTLETS
@@ -629,11 +649,16 @@ pub fn allocate_fixed(
         ));
     }
     let mut work = WorkBudget::new(work_limit)?;
+    let mut fleet = fleet_inputs
+        .map(|inputs| FleetCapacityUse::new(inputs, scope, registry, &mut work))
+        .transpose()?;
     let mut cut: BTreeMap<(UnitId, NodeRef), (WideFrac, EvidenceClass)> = BTreeMap::new();
     let mut landings = BTreeMap::<UnitId, NodeRef>::new();
     let mut deferred: BTreeMap<UnitId, (WideFrac, EvidenceClass)> = BTreeMap::new();
     let mut units = BTreeSet::new();
-    let mut class = EvidenceClass::Derived;
+    let mut class = fleet
+        .as_ref()
+        .map_or(EvidenceClass::Derived, |fleet| fleet.evidence().clone());
     for stock in request.stocks {
         let (unit, q, proof, available) = match stock {
             AllocationStock::RealizedCut {
@@ -840,7 +865,7 @@ pub fn allocate_fixed(
             }
         }
     }
-    let input_bytes = record::inputs(request)?;
+    let input_bytes = record::inputs(request, fleet.as_ref())?;
     if input_bytes.len() > MAX_INPUT_BYTES {
         return Err(HaulError::new(
             242,
@@ -857,6 +882,10 @@ pub fn allocate_fixed(
             ))
         })
         .collect::<Result<BTreeMap<_, _>, HaulError>>()?;
+    let mut fleet_remaining = fleet
+        .as_ref()
+        .map(|fleet| decimal(fleet.usable_capacity().value(), &mut work))
+        .transpose()?;
     let mut allocated = Vec::new();
     let mut balances = Vec::new();
     let mut stranded: BTreeMap<NodeRef, (WideFrac, EvidenceClass)> = BTreeMap::new();
@@ -873,11 +902,17 @@ pub fn allocate_fixed(
                     break;
                 }
                 let room = remaining.get_mut(node).expect("validated outlet");
-                let take = if unfilled.cmp(room, &mut work)? == Ordering::Less {
+                let mut take = if unfilled.cmp(room, &mut work)? == Ordering::Less {
                     unfilled.clone()
                 } else {
                     room.clone()
                 };
+                if let Some(fleet_room) = &mut fleet_remaining {
+                    if take.cmp(fleet_room, &mut work)? == Ordering::Greater {
+                        take = fleet_room.clone();
+                    }
+                    *fleet_room = fleet_room.sub(&take, &mut work)?;
+                }
                 if take.is_zero() {
                     continue;
                 }
@@ -932,6 +967,9 @@ pub fn allocate_fixed(
             "allocated plus stranded differs from realized cut",
         ));
     }
+    if let (Some(fleet), Some(remaining)) = (&mut fleet, &fleet_remaining) {
+        fleet.record_usage(&total_allocated, remaining, scope, registry, &mut work)?;
+    }
     for (node, value) in &mut headrooms {
         value.remaining = export(remaining[node].clone(), scope, registry, &mut work)?;
         value.allocated = export(
@@ -970,6 +1008,7 @@ pub fn allocate_fixed(
         deferred,
         balances,
         headrooms: headrooms.into_values().collect(),
+        fleet,
         total_cut: export(total_cut, scope, registry, &mut work)?,
         total_allocated: export(total_allocated, scope, registry, &mut work)?,
         total_stranded: export(total_stranded, scope, registry, &mut work)?,

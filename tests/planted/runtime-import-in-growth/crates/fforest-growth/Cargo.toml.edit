@@ -1,8 +1,6 @@
 @@ old
-publish.workspace = true
+[dependencies]
 @@ new
-publish.workspace = true
-
 [dependencies]
 fforest-runtime = { path = "../fforest-runtime" }
 @@ end

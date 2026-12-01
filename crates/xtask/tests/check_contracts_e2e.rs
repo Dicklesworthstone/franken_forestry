@@ -175,10 +175,11 @@ fn check_contracts_e2e() {
         let tree = clean_copy(s.name);
         let input = match (s.file, s.plant) {
             (None, _) => {
-                let mut inv = Vec::new();
-                contracts(&tree, "", &mut inv);
-                inv.retain(|p| p != "docs/templates/CONTRACT.md");
-                inv.sort();
+                // The inventory, not every CONTRACT.md: a boundary contract off the active row (fforest-market's
+                // `market` module) is checked but is not one of the 20.
+                let allow = fs::read(tree.join(xtask::allowlist::ALLOWLIST_TOML)).unwrap();
+                let file = xtask::allowlist::parse_allowlist("allowlist", &allow).unwrap();
+                let inv = xtask::contracts::inventory(&file).unwrap();
                 assert_eq!(inv.len(), 20, "{inv:?}");
                 inv.iter()
                     .flat_map(|p| fs::read(tree.join(p)).unwrap())

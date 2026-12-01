@@ -1,7 +1,7 @@
 # fforest-market contract
 
-Status: exact recurring-rotation valuation kernel exists; full market, woodflow and regime execution and formal
-§0.4 completion remain planned. Version: recurring-cash-lev-v1. Arithmetic is pure and exact.
+Status: exact recurring-rotation valuation, seasonal haul economics and supplied fleet throughput exist;
+full market, woodflow and regime execution and formal §0.4 completion remain planned. Arithmetic is pure and exact.
 
 ## Purpose, layer, closure and unlock
 
@@ -11,9 +11,11 @@ main-closure crate; the remaining market/operations modules are K2 (§31.5). Unl
 ## Ownership and exclusions
 
 The value module evaluates repeating, supplied cash schedules, compares exact LEVs and computes terminal-cash
-break-even amounts. It reuses core money admission/arithmetic/rounding and claim evidence meets. Market simulation,
-price processes, growth-to-cash compilation, sales, haul and scheduling remain planned. The detailed numerical
-contract is in src/value/CONTRACT.md.
+break-even amounts. The woodflow module computes separately priced haul legs, economic reach and actual monthly
+route costs, plus whole-trip fleet throughput from explicit jurisdiction/season payload and cycle inputs.
+Both reuse core admission/arithmetic/rounding and claim evidence meets. Market simulation, price processes,
+growth-to-cash compilation, sales and scheduling remain planned. Numerical contracts are in src/value/CONTRACT.md
+and src/woodflow/CONTRACT.md.
 
 ## Public types and formats
 
@@ -21,6 +23,11 @@ value exports RotationCash, RotationSchedule, mandatory Carry, CashBasis, checke
 ValuationEvidence, immutable LevValue/ExactCashValue/TerminalCash, and RotationComparison.
 Canonical diagnostic records retain cash inputs, admitted accounting scale, economic basis, rate, support,
 full denominator unit definition and declared evidence. They are not FMT-CAPPROG-1 or admitted Claim objects.
+
+woodflow exports checked HaulDenominator, NetbackInputs, HaulEconomics, RouteAssessment, PayloadRule,
+HaulCycleMinutes, TruckSchedule and TruckCapacity. Monthly records distinguish actual paths, known gaps and pairs
+outside the routing roster. Canonical diagnostic records bind product/season, every priced leg, complete units,
+source declarations and graph identities; they are not FMT-OFFER-1 or sealed Landbase admission.
 
 ## Invariants and guards
 
@@ -30,6 +37,12 @@ admitted positive quantities, unit definitions and method editions: USD/acre can
 Included carry is a nonnegative year-end annual cost; excluding it is explicit. Only positive annual rates and
 positive integer rotation lengths are admitted. Exact fractions determine ranks before one requested final rounding.
 Duplicate cash rows remain real cash; input order cannot change the result or input digest.
+
+Haul rates preserve quantity/method/money context; per-quantity legs enter fixed costs, distance-denominated legs
+enter variable costs, and explicit Backhaul legs are credits. Net distance cost must be positive. Reach is exported
+once to exact millimetres, with the exact remaining margin retained. Actual path distance is checked against the
+declared applicability domain. Fleet throughput floors trips per truck/day before multiplication and retains
+separate driving, queue and loading times; a payload rule must cover every requested month.
 
 ## Refusals
 
@@ -44,16 +57,19 @@ No growth, thinning efficacy, calibrated yield, appraisal, empirical rate, spati
 terminal policy is established. Caller evidence references are retained, not authenticated. Repeated annual cash
 is a mathematical assumption, not a future-price forecast. KA-1b is the plan's undebited-thin cash identity and
 cannot be treated as a physical RegimeColumn. BD-202, GATE-VAL-01 and milestone completion remain open.
+Haul economics and fleet arithmetic grant no booking, legal-access, vehicle, source, mill-state or dispatch
+authority. The supplied payload rule is not an independently verified statement of law. Full BD-193 remains open.
 
 ## Stack, lifts and analogues
 
-Uses only fforest-core and fforest-claim, including WideFrac, WideInt, WorkBudget, Money, MoneyBasisBook,
+Uses fforest-core, fforest-claim and the lower-layer fforest-landbase routing API, including WideFrac, WideInt, WorkBudget, Money, MoneyBasisBook,
 FaUnitScales, ExactValue and the NL-2 evidence meet. No numerical dependency, floating fallback, I/O, clock or RNG
 is used by the kernel. The independent known-answer generator uses Python's standard-library Fraction.
 
 ## Verbs and gates
 
 Library: value::land_expectation_value, value::compare_rotations and value::terminal_cash_to_match.
+Woodflow: evaluate_haul, assess_routes and truck_capacity; run cargo run -p fforest-market --example haul_probe.
 Run cargo test -p fforest-market and cargo run -p fforest-market --example lev_probe.
 The tests cover 100 exact oracle answers, optimal rotations, flips, cancellation, rounding, evidence, bases and
 metamorphic invariants. M1 value verbs, full continuation admission and GATE-VAL-01 remain planned.

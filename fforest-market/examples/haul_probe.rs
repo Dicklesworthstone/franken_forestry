@@ -1,0 +1,222 @@
+//! Supplied synthetic prices joined to real monthly graph compilation.
+//! Neither fixture prices nor graph facts establish lawful access or booking.
+use fforest_core::{
+    ids::{
+        AoaId, CellId, Digest32, EdgeId, EvidenceRef, MarketNodeId, MethodEditionId, NodeId,
+        RoundingSiteId, TileId, UnitId,
+    },
+    money::{
+        FaUnitRef, FaUnitScales, Financing, Money, MoneyBasis, MoneyBasisBook, PriceLevel,
+        Rounding, RoundingRule, TaxBasis, wide::DEFAULT_WORK_LIMIT,
+    },
+    time::SeasonMask,
+    units::{
+        BasisSet, BasisTag, BoxPoint, EvidenceClass, ExactQty, MeasUnit, MeasurandId, QuantityKind,
+        UnitRegistry, ValidityBox,
+    },
+};
+use fforest_landbase::{
+    DistanceBasis, MarketAttach, NetworkEdge, NodeCell, RoadClass, RoadNetwork, RouteEvidence,
+    RouteInputs, UnitAccess, compile_routes,
+};
+use fforest_market::woodflow::*;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let registry = UnitRegistry::embedded()?;
+    let usd = FaUnitRef {
+        code: "USD".into(),
+        version: 0,
+    };
+    let currencies = FaUnitScales::from_rows([(usd.clone(), 2)])?;
+    let mut bases = MoneyBasisBook::default();
+    let basis = bases.intern(MoneyBasis {
+        level: PriceLevel::Nominal,
+        tax: TaxBasis::PreTax,
+        financing: Financing::Unlevered,
+    })?;
+    let mass = MeasurandId::new(
+        QuantityKind::Mass,
+        MethodEditionId::new("probe-green-mass-v1")?,
+        [BasisTag::Green].into_iter().collect(),
+    )?;
+    let length = MeasurandId::new(
+        QuantityKind::Length,
+        MethodEditionId::new("probe-road-distance-v1")?,
+        BasisSet::new(),
+    )?;
+    let ton = HaulDenominator::new(
+        mass.clone(),
+        registry.bind_exact(ExactQty::new(1, 0, MeasUnit(3)), mass.bases.clone())?,
+    )?;
+    let mile = HaulDenominator::new(
+        length.clone(),
+        registry.bind_exact(ExactQty::new(1_609_344, 3, MeasUnit(5)), BasisSet::new())?,
+    )?;
+    let rate = |cents, name: &str| -> Result<QuantityRate, Box<dyn std::error::Error>> {
+        Ok(QuantityRate {
+            amount: Money::from_minor_units(cents, usd.clone(), basis, &bases, &currencies)?,
+            per: ton.clone(),
+            evidence: HaulEvidence {
+                source: EvidenceRef {
+                    digest: Digest32::derive("haul-probe", name.as_bytes()),
+                },
+                class: EvidenceClass::Assumed,
+            },
+        })
+    };
+    let market = MarketNodeId::new("mill-a")?;
+    let input = NetbackInputs {
+        scope: HaulScope {
+            node: market.clone(),
+            product: Digest32::derive("haul-probe", b"supplied-sawlog-spec"),
+            season: SeasonMask(0x0fff),
+            per: ton.clone(),
+            distance_method: length,
+            distance_basis: DistanceBasis::LocalTangentGround,
+            domain: ValidityBox::new(vec![])?,
+            applicability: BoxPoint::new(),
+        },
+        mill: rate(4000, "mill-price")?,
+        stumpage: rate(1500, "stumpage")?,
+        logging: rate(1000, "logging")?,
+        handling: rate(100, "handling")?,
+        margin: rate(100, "required-margin")?,
+        legs: [
+            (HaulLegKind::Loaded, 20, Some(mile.clone())),
+            (HaulLegKind::EmptyReturn, 4, Some(mile.clone())),
+            (HaulLegKind::Backhaul, 2, Some(mile)),
+            (HaulLegKind::LoadDelay, 100, None),
+            (HaulLegKind::Queue, 50, None),
+            (HaulLegKind::Unload, 50, None),
+        ]
+        .into_iter()
+        .map(|(kind, cents, distance)| {
+            Ok(HaulLeg {
+                kind,
+                rate: rate(cents, &format!("{kind:?}"))?,
+                distance,
+            })
+        })
+        .collect::<Result<Vec<_>, Box<dyn std::error::Error>>>()?,
+    };
+    let economics = evaluate_haul(&input, &registry, &bases, &currencies, DEFAULT_WORK_LIMIT)?;
+    assert_eq!(economics.radius_mm().unwrap().value().mantissa, 80_467_200);
+
+    let origin = NodeId::new("landing")?;
+    let gate = NodeId::new("gate")?;
+    let road = |id: &str, miles: u64, season, class| NetworkEdge {
+        id: EdgeId::new(id).unwrap(),
+        from: origin.clone(),
+        to: gate.clone(),
+        length_mm: miles * 1_609_344,
+        distance_basis: DistanceBasis::LocalTangentGround,
+        class,
+        grade_permille: 0,
+        season: SeasonMask(season),
+    };
+    let mut roads = vec![
+        road("summer-short", 30, 0x003f, RoadClass::DryWeather),
+        road("all-year-long", 60, 0x0fff, RoadClass::AllWeather),
+    ];
+    let nodes = [
+        NodeCell {
+            node: origin.clone(),
+            cell: CellId {
+                tile: TileId { y: 0, x: 0 },
+                row: 0,
+                col: 0,
+            },
+        },
+        NodeCell {
+            node: gate.clone(),
+            cell: CellId {
+                tile: TileId { y: 0, x: 0 },
+                row: 0,
+                col: 1,
+            },
+        },
+    ];
+    let compile = |roads: &[NetworkEdge]| {
+        compile_routes(
+            &RoadNetwork::new(roads, &[], &[EdgeId::new("all-year-long").unwrap()])?,
+            RouteInputs {
+                units: &[UnitId(1)],
+                access: &[UnitAccess {
+                    unit: UnitId(1),
+                    node: origin.clone(),
+                }],
+                attach: &[MarketAttach {
+                    node: market.clone(),
+                    at: gate.clone(),
+                }],
+                node_cells: &nodes,
+                market_cells: &[(market.clone(), nodes[1].cell)],
+                evidence: RouteEvidence {
+                    oracle_lane: false,
+                    transfer_aoa: AoaId(Digest32::derive("haul-probe", b"synthetic-route-domain")),
+                },
+            },
+        )
+    };
+    let tables = compile(&roads)?;
+    let report = assess_routes(
+        &economics,
+        &tables,
+        UnitId(1),
+        SeasonMask(0x0fff),
+        &registry,
+        DEFAULT_WORK_LIMIT,
+    )?;
+    assert_eq!(report.feasible_months(), SeasonMask(0x003f));
+    let rounding = Rounding {
+        rule: RoundingRule::HalfEven,
+        scale: 2,
+        site: RoundingSiteId::new("haul-probe.cents")?,
+    };
+    println!("Synthetic supplied-input example; USD per green short ton, not booking authority.");
+    println!("Economic radius: 50 road miles = 80,467,200 mm; all six freight legs retained.");
+    for index in [0, 6] {
+        let MonthlyHaul::Priced {
+            month, route, cost, ..
+        } = &report.months()[index]
+        else {
+            panic!("fixture route")
+        };
+        let freight = cost
+            .freight()
+            .round(&rounding, &bases, &currencies, DEFAULT_WORK_LIMIT)?
+            .0
+            .mantissa;
+        let margin = cost
+            .remaining_margin()
+            .round(&rounding, &bases, &currencies, DEFAULT_WORK_LIMIT)?
+            .0
+            .mantissa;
+        println!(
+            "month={month}; distance={} mm; freight={freight} cents/ton; remaining={margin} cents/ton; {:?}",
+            route.distance.mantissa,
+            cost.reach()
+        );
+        assert_eq!(
+            (freight, margin),
+            if index == 0 { (860, 440) } else { (1520, -220) }
+        );
+    }
+    roads[1].class = RoadClass::Closed;
+    let closed = assess_routes(
+        &economics,
+        &compile(&roads)?,
+        UnitId(1),
+        SeasonMask(0x0fff),
+        &registry,
+        DEFAULT_WORK_LIMIT,
+    )?;
+    assert!(matches!(&closed.months()[6], MonthlyHaul::Gap { .. }));
+    println!(
+        "Closing the winter alternative preserves a typed route gap; it supplies no zero-distance haul."
+    );
+    println!("economic inputs: {}", economics.inputs());
+    println!("seasonal route assessment: {}", report.digest()?);
+    println!("closed-road assessment: {}", closed.digest()?);
+    Ok(())
+}

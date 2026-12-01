@@ -6,7 +6,7 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > **Status: usable foundations and initial decision kernels.** The workspace implements exact quantities and money,
 > certified discounting, edition-aware measurements, temporal queries, publication snapshots, checked conversion-card
 > execution, durable content-addressed storage and journals, anchored projections, evidence composition, exact negative-survey inference,
-> scoped causal effects, seasonal road routing, recurring-rotation valuation and finite-law forecast scoring. A registry-generated `fforest` binary can inspect
+> scoped causal effects, seasonal road routing, haul economics, fleet throughput, recurring-rotation valuation and finite-law forecast scoring. A registry-generated `fforest` binary can inspect
 > and verify retained ledger/CAS data without modifying it. Growth, market clearing, runtime and gym execution remain
 > unfinished; there is no end-to-end forestry simulation yet. The reviewed plan and
 > [br](https://github.com/Dicklesworthstone/beads_rust) beads define the remaining work. Formal milestone and bead
@@ -109,6 +109,19 @@ explicit gaps. Market attachment must match the mill's haul cell. Off-property a
 Transferred evidence, and resource limits produce errors rather than partial route tables. GIS compilation, sealed
 Landbase loading, vehicle limits and legal-access admission remain separate work.
 
+The [woodflow kernel](fforest-market/src/woodflow/CONTRACT.md) joins those monthly paths to explicitly supplied
+product prices and freight costs. Loaded, empty-return, backhaul, loading, queue and unloading charges retain their
+own units and evidence. Fixed charges and distance rates produce an exact netback and economic reach, with a single
+HalfEven export to millimetres. Each month's actual route retains its distance, costs, remaining margin and any
+closure or connectivity gap. Prices for one product or season never silently determine another's reach.
+
+Fleet throughput uses a supplied jurisdiction/season payload rule and separate driving, mill-queue and woods-loading
+minutes. It counts complete trips per truck per day, so partial trips cannot pool across trucks or days. The plan's
+five-truck example produces 375 tonnes/day and 15,000 tonnes over 40 trafficable days; a longer queue reduces those
+capacities without changing the driving or loading assumptions. Both calculations retain source declarations and
+measurement bases. They describe conditional economics and capacity; they do not authorize dispatch or establish
+lawful access, outlet acceptance or verified payload rules.
+
 The [valuation kernel](fforest-market/src/value/CONTRACT.md) evaluates an explicitly supplied recurring cash-flow
 schedule at a positive annual discount rate. It computes land expectation value, ranks alternatives before rounding,
 retains exact ties, and solves the terminal cash adjustment needed to match another rotation. Annual carry must be
@@ -136,6 +149,7 @@ cargo test -p fforest-cli
 cargo run -p fforest-claim --example claim_probe
 cargo run -p fforest-claim --example causal_probe
 cargo run -p fforest-landbase --example landbase_routes_probe
+cargo run -p fforest-market --example haul_probe
 cargo run -p fforest-core --example money_probe
 cargo run -p fforest-market --example lev_probe
 cargo run -p fforest-verify --example scores_probe

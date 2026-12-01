@@ -1,3 +1,4 @@
 #![forbid(unsafe_code)]
-//! Pure forestry valuation kernels. Market simulation and trading are planned.
+//! Pure forestry economics: supplied cash valuation and seasonal haul analysis.
 pub mod value;
+pub mod woodflow;

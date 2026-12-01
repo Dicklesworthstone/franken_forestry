@@ -1,4 +1,4 @@
-//! Exact supplied-input haul economics and monthly road-route diagnostics.
+//! Exact supplied-input bucking, haul, allocation and timber-custody kernels.
 //!
 //! This is a numerical slice of BD-193, not a booking service. Prices, cost
 //! evidence, product identity and applicability are supplied by the caller.
@@ -7,12 +7,16 @@
 
 mod allocation;
 pub mod bucking;
+pub mod custody;
+mod degrade;
 mod haul;
 mod record;
 mod truck;
 
 pub use allocation::*;
 pub use bucking::*;
+pub use custody::*;
+pub use degrade::*;
 pub use haul::{assess_routes, evaluate_haul};
 pub use truck::{HaulCycleMinutes, PayloadRule, TruckCapacity, TruckSchedule, truck_capacity};
 

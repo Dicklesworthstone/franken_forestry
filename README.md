@@ -6,7 +6,7 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > **Status: usable foundations and initial decision kernels.** The workspace implements exact quantities and money,
 > certified discounting, edition-aware measurements, temporal queries, publication snapshots, checked conversion-card
 > execution, durable content-addressed storage and journals, anchored projections, evidence composition, exact negative-survey inference,
-> scoped causal effects, exact inventory transitions, seasonal road routing, haul economics, fleet throughput, capacity-constrained wood allocation, exact cut-pattern optimization, exact market clearing, recurring-rotation valuation and finite-law forecast scoring. A registry-generated `fforest` binary can inspect
+> scoped causal effects, exact inventory transitions, seasonal road routing, haul economics, fleet throughput, capacity-constrained wood allocation, exact cut-pattern optimization, conserving timber custody, cohort-age degradation, exact market clearing, recurring-rotation valuation and finite-law forecast scoring. A registry-generated `fforest` binary can inspect
 > and verify retained ledger/CAS data without modifying it. Biological growth models, network clearing, runtime and gym execution remain
 > unfinished; there is no end-to-end forestry simulation yet. The reviewed plan and
 > [br](https://github.com/Dicklesworthstone/beads_rust) beads define the remaining work. Formal milestone and bead
@@ -152,6 +152,22 @@ including imported log-rule editions; even unused arcs are checked. Results bind
 keep the evidence limits of competing patterns. Geometry, product qualification, per-log rule evaluation and
 shared destination quotas remain separate work.
 
+The custody kernel replays dated moves, splits, merges, scale tickets, rejections, accepted deliveries and
+disposals atomically. It checks exact conservation by product and by original cut source. A rejection or scale
+ticket cannot erase wood, and a partial delivery requires an explicit split. Merging lots retains each original
+cut date and source; splitting mixed-age stock requires explicit source attribution. Full world identity,
+availability dates and current-state validity prevent histories or storage conditions from being silently mixed.
+The runnable custody example keeps 400 of 1,000 tons at the landing after an explicit 600-ton delivery, including
+at day 100; an unexplained missing closing stock refuses 167.
+
+Degradation projects quality and value separately for every retained source cohort, without removing physical
+quantity. Rules explicitly bind product, stage, causal cut season, quantity context, edition and world applicability.
+The plan's supplied southern-pine simulation rules reproduce a warm-season value factor of 179/200 on day 21,
+require repricing against an explicit salvage product after day 30, and mark wood expired after day 90. These
+fixtures are `Assumed` and Sim-only. Missing applicable rules remain indeterminate. A later move changes the
+applicable storage-stage rule without restarting the cut clock; historical projections need the corresponding
+earlier custody snapshot. Full product admission, physical-loss accounting and field calibration remain open.
+
 The [market response kernel](fforest-market/src/market/CONTRACT.md) clears one supplied piecewise supply curve
 against one demand curve. It finds the first exact crossing, the least quantity on an overlap, or an explicit
 no-trade/capacity-bound price band. Different knot grids and nonmonotone prices are supported. The plan's shifted
@@ -195,6 +211,8 @@ cargo run -p fforest-growth --example inventory_probe
 cargo run -p fforest-market --example haul_probe
 cargo run -p fforest-market --example allocation_probe
 cargo run -p fforest-market --example bucking_probe
+cargo run -p fforest-market --example custody_probe
+cargo run -p fforest-market --example degrade_probe
 cargo run -p fforest-market --example market_clearing_probe
 cargo run -p fforest-core --example money_probe
 cargo run -p fforest-market --example lev_probe

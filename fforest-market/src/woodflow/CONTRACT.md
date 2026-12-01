@@ -1,7 +1,8 @@
 # fforest-market::woodflow contract
 
-Status: partial implementation of BD-192, BD-193 and BD-197 (§0.4). Versions: exact-haul-v1,
-monthly-haul-assessment-v1, whole-trip-truck-capacity-v1, fixed-stock-allocation-v1 and supplied-arc-bucking-v1.
+Status: partial implementation of BD-192, BD-193, BD-194 and BD-197 (§0.4). Versions: exact-haul-v1,
+monthly-haul-assessment-v1, whole-trip-truck-capacity-v1, fixed-stock-allocation-v1, supplied-arc-bucking-v1,
+supplied-custody-v1 and supplied-degradation-v1.
 Arithmetic is exact and pure.
 
 ## Purpose, layer, closure and unlock
@@ -22,6 +23,8 @@ allocate_fixed consumes paired immutable haul economics and route assessments, s
 period headroom. Closure and curtailment adjustments carry both availability and effective dates.
 optimize_bucking selects complete cut patterns over caller-supplied qualified arcs. It does not generate taper
 geometry, infer product qualification, render log rules or construct a PriceMatrix from observations.
+replay_custody applies supplied lot events atomically; check_custody_closing compares an independent declared
+closing roster. project_degradation_utc computes per-cohort quality/value outcomes without changing stock.
 
 Source prices, cost levels, product qualifications, applicability coordinates, payload rules and
 cycle durations belong to the caller. No empirical cost, legal payload, travel time, trafficable
@@ -30,7 +33,7 @@ Payload jurisdiction labels and source references are retained declarations, not
 
 The full LandbaseView and sealed-Landbase loader remain pending. RouteTables is an existing checked
 compiler result, not an implementation of that future interface. ProductSpec, FreightCard,
-admitted market-state histories, contract admission, pricing feeds, custody and dispatch remain
+admitted market-state histories, contract admission, pricing feeds and dispatch remain
 separate work. A product Digest32 identifies the caller's immutable specification; no qualification
 or full ProductSpec is synthesized. These kernels do not complete BD-193 or BD-197.
 
@@ -58,6 +61,17 @@ running-shift baseline; OutletAdjustment carries an available_at and a Closure o
 AllocationReport privately retains allocated, stranded, deferred, per-stock balances, outlet usage, totals,
 full input bytes and evidence. Every result has AllocationCertification::NotCertified.
 
+CustodyContext binds a full WorldKind and an admitted physical Mass or Volume coordinate. CustodyLot privately
+retains its LotId, product, quantity, location/stage, creation and state-valid-from dates, original source cohorts,
+scale tickets and evidence. CustodyAction supports Move, Split, Merge, Scale, Reject, AcceptedDelivery and Dispose.
+CustodyState retains original sources, active lots, retired IDs, event history and explicit exits. CustodyTransition
+binds the opening state, full event inputs, closing state and exact product/source balances.
+
+DegradeRule binds edition, product, stage, causal UTC cut season, quantity denominator, exact threshold/rate curve,
+evidence and either SimOnly or one complete WorldKind. DegradationReport retains every original cohort and one
+OriginalProduct exact factor, explicit lower-product Reprice, Expired or Indeterminate outcome per cohort.
+Separate canonical diagnostic domains bind full rule and lot input rosters; these are not a full FMT-LOT-1 codec.
+
 Standalone canonical P-8 diagnostics bind supplied money, unit definitions, methods, bases,
 evidence, product/node/season scope, domain and applicability inputs. Freight input order is
 canonicalized without dropping duplicate charges. Domain-separated identities use the prefix
@@ -78,6 +92,25 @@ Every arc, including unused ones, validates the full quantity/method/rule/mercha
 Imported log-scale quantities retain their complete admission; the optimizer does not evaluate the log rule.
 Pattern and report identities bind the complete supplied world condition and graph, including competing-arc
 evidence. Bounds cap stems, arcs, vertices, canonical bytes and exact arithmetic work.
+
+Custody requires cut <= created <= available, created <= state_valid_from <= snapshot time, and source/event
+availability no later than the explicit as-of time. Events are chronological; equal-time events keep their
+declared order. Whole batches operate on a clone and return no partial state after failure. Splits conserve each
+source cohort exactly, with explicit attribution for mixed-cohort lots. Merges require matching worlds, products,
+locations/stages and quantity coordinates; original cut clocks survive. Retired IDs cannot be resurrected.
+Moves change location and stage, while scale/reject events keep physical quantity. AcceptedDelivery and Dispose
+are whole-lot exits with retained route/source declarations; partial exits require an explicit split. Both product
+and original-source balances require opening = closing + delivered + disposed. No inferred loss is an exit.
+
+Degradation retains exact fractional elapsed days from each original cut. A move changes the selected stage rule
+without resetting that clock. Rule season comes from the causal cut month, not the projection month. Every
+supplied rule validates before matching; duplicate applicable rules refuse and missing/inapplicable field rules
+remain Indeterminate. The current lot snapshot cannot be projected before state_valid_from. Supplied southern-pine
+rules are explicitly Assumed/Sim-only: warm stain/downgrade/expiry thresholds are 14/30/90 days with daily value
+loss 3/200; cool thresholds are 45/90/180 with loss 1/200. Threshold dates are inclusive before the next status:
+day 14 retains factor 1, day 21 gives 179/200, day 30 gives 19/25, strictly after day 30 requires a supplied
+salvage product, and strictly after day 90 expires. Quality/value changes leave every physical quantity intact.
+Custody bounds lots/cohorts to 4,096, event batches to 8,192, split children to 256 and canonical records to 16 MiB.
 
 Every rate, including zero, is checked against one admitted monetary context. Price and charge
 magnitudes are nonnegative; Backhaul supplies a credit sign. Rates normalize exactly to the
@@ -164,6 +197,10 @@ unquantized binary input or invalid export, and 218 for duplicate capacity/route
 There is no booking operation here, so this slice does not mint a REF-163 booking decision.
 Supplied bucking uses 160 for repeated stem/draw inputs; quantity differences retain 105/106/107/109/113,
 money differences 115/116, malformed or unreachable graphs 110, and resource exhaustion 242.
+Custody uses 165 for broken lot/source conservation, 167 for unexplained disappearing closing stock, 108 for
+unavailable evidence, 210 for causal chronology, and 218 for incompatible identities/events. Degradation preserves
+quantity/rule errors, rejects past-state projections with 210, ambiguous matching rules with 218 and resource
+exhaustion with 242. Missing applicable degradation rules are explicit result data.
 
 ## No claims
 
@@ -171,7 +208,9 @@ No calibration, real price forecast, legal access permission, mill opening/accep
 approval, crew/truck availability, lawful payload, field source admission or dispatch commitment is
 established. EconomicAvailability never means Bookable. The supplied fixed-price allocation is NotCertified;
 no G-SEP-1 certificate, full BD-193/BD-197 closure, GATE-WOOD-01 pass, FMT-OFFER-1 publication or registered
-command is claimed. No custody lot, degradation rule, booking, outlet acceptance or dispatch grant is created.
+command is claimed. Supplied custody events do not establish ownership, access, verified mill acceptance or
+disposal authority. Physical degradation and dispute-ledger accounting remain separate work. Supplied quality
+curves establish no field calibration, and their expiry does not establish a physical quantity loss.
 Supplied bucking does not establish verified grade, taper validity, a joint destination-quota optimum or full
 BD-192 completion. It is exact only for the explicitly supplied cut arcs and their declared netbacks.
 
@@ -189,6 +228,12 @@ Registered M1 woodflow verbs remain separate work.
 Supplied bucking: optimize_bucking; cargo run -p fforest-market --example bucking_probe. Its tests include the
 $29-versus-$23 plan example, independent exhaustive path enumeration, exact fractional weights, negative values,
 canonical ties, per-draw separation, complete admission on unused arcs, resource limits and replay identities.
+Custody: replay_custody, check_custody_closing and cargo run -p fforest-market --example custody_probe. Tests
+exercise conserving and planted-failure chains, atomicity, original-source attribution, chronology, full contexts,
+retired identities, exact fractions and no physical disappearance from scale, rejection or age.
+Degradation: project_degradation_utc and cargo run -p fforest-market --example degrade_probe. Tests cover warm/cool
+and fractional boundary values, mixed-age cohorts, moves without clock reset, past-stage refusal, evidence meets,
+missing/ambiguous rules, complete applicability, exact arithmetic and unchanged physical stock after expiry.
 
 Haul tests cover 24 independent Python Fraction answers, six-leg decomposition, unit/method/currency
 guards, denominator normalization, exact length conversion, canonical order, duplicate charges,

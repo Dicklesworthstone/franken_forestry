@@ -1,7 +1,8 @@
 # fforest-market contract
 
 Status: exact recurring-rotation valuation, single-market clearing, supplied price-impact families,
-seasonal haul economics, supplied fleet throughput, conserved fixed-price allocation and supplied-arc bucking exist;
+seasonal haul economics, supplied fleet throughput, conserved fixed-price allocation, supplied-arc bucking,
+atomic custody replay and per-cohort degradation projection exist;
 full market, woodflow and regime execution and formal §0.4 completion remain planned. Arithmetic is pure and exact.
 
 ## Purpose, layer, closure and unlock
@@ -18,6 +19,8 @@ It also allocates supplied realized cut against shared outlet capacity, with dat
 exact per-stock conservation and separate deferred standing stock.
 Its bucking optimizer selects complete paths through supplied cut graphs, with exact stem weights and separate
 totals per realization draw. Taper, product qualification and per-log business-rule evaluation remain external.
+Custody replays supplied lot events with exact source-cohort conservation; degradation projects supplied quality
+and value rules against original cut clocks. A value loss or expired product never removes physical stock.
 Market implements exact first-crossing clearing of supplied piecewise curves and every member of an explicit
 OwnImpact family. The modules reuse core admission/arithmetic/rounding; haul and value also use evidence meets.
 Full market simulation, price processes,
@@ -38,6 +41,9 @@ outside the routing roster. Canonical diagnostic records bind product/season, ev
 source declarations and graph identities; they are not FMT-OFFER-1 or sealed Landbase admission.
 BuckingContext, BuckArc, SuppliedStem and BuckingReport retain all arc inputs, full quantity/money definitions,
 an explicit WorldConditionId and complete optimal/greedy patterns. These are supplied-graph diagnostics.
+CustodyContext, CutLotInput, CustodyLot, CustodyState, CustodyEvent, CustodyBatch and CustodyTransition retain
+full worlds, dated history and original source cohorts. DegradeRule and DegradationReport retain supplied rule
+editions and per-cohort outcomes. Their canonical diagnostic records are not the full FMT-LOT-1 format.
 
 market exports PriceBasis, PiecewiseCurve, ClearResult/ClearOutcome, ExactPrice, OwnImpact,
 ImpactElasticityFamily and ImpactResult. Exact results retain their inputs, physical/money definitions and a
@@ -61,6 +67,9 @@ separate driving, queue and loading times; a payload rule must cover every reque
 Allocation validates all route contexts before eligibility, uses nonnegative exact actual-route netback, debits
 one shared bucket per outlet, and checks realized cut = allocated + stranded. Known-at filtering precedes dated
 capacity effects; one HalfEven export follows exact day-factor aggregation. Deferred standing never fills a bucket.
+Custody batches are atomic, conserve product and source quantities, and retain retired identities. Mixed-source
+splits require explicit attribution; merges keep original clocks. Current snapshots cannot be projected before
+their state-valid-from date. Degradation never mutates custody and never silently supplies a missing field rule.
 
 Market curves admit every knot before evaluation, require strictly increasing quantity coordinates from zero,
 and compare complete quantity, support and monetary contexts. The solver scans the common domain without
@@ -83,8 +92,9 @@ is a mathematical assumption, not a future-price forecast. KA-1b is the plan's u
 cannot be treated as a physical RegimeColumn. BD-202, GATE-VAL-01 and milestone completion remain open.
 Haul economics and fleet arithmetic grant no booking, legal-access, vehicle, source, mill-state or dispatch
 authority. The supplied payload rule is not an independently verified statement of law. Full BD-193 remains open.
-Allocation is a supplied single-product, single-month scenario marked NotCertified. Custody, degradation,
-ProductSpec admission, dated truck-cap integration and full BD-197 remain open.
+Allocation is a supplied single-product, single-month scenario marked NotCertified. Full ProductSpec/FMT-LOT-1
+admission, physical degradation/dispute accounting, dated truck-cap integration and full BD-194/BD-197 remain open.
+Supplied salvage defaults are Assumed and Sim-only; they establish no calibrated field deterioration rule.
 Market response outputs are uncalibrated scenarios, not observed trades, inferred elasticities or firm quotes.
 Network clearing, contract settlement, registered market verbs and full BD-200 completion remain open.
 
@@ -99,6 +109,8 @@ is used by the kernel. The independent known-answer generator uses Python's stan
 Library: value::land_expectation_value, value::compare_rotations and value::terminal_cash_to_match.
 Woodflow: evaluate_haul, assess_routes and truck_capacity; run cargo run -p fforest-market --example haul_probe.
 Allocation: allocate_fixed; run cargo run -p fforest-market --example allocation_probe.
+Custody: replay_custody and check_custody_closing; run cargo run -p fforest-market --example custody_probe.
+Degradation: project_degradation_utc; run cargo run -p fforest-market --example degrade_probe.
 Market: partial_eq and own_impact; run cargo run -p fforest-market --example market_clearing_probe. Tests include
 136 independent Fraction clearing answers and the plan's exact price/quantity and OwnImpact fixtures.
 Run cargo test -p fforest-market and cargo run -p fforest-market --example lev_probe.

@@ -15,6 +15,7 @@ mod auction;
 mod finite;
 mod interval;
 mod rational;
+mod race;
 
 pub use auction::{
     AuctionForecast, AuctionObservation, AuctionScore, AuctionStatus, PriceNorm, PriceObservation,
@@ -22,6 +23,7 @@ pub use auction::{
 };
 pub use finite::{Atom, Coverage, FiniteLaw};
 pub use interval::IntervalForecast;
+pub use race::{MAX_RACE_SLOTS, RaceEstimand, RaceInput, RaceObservation, RaceRoster};
 pub use rational::{
     PairedLossBounds, brier_pair_bounds, crps_exact, crps_pair_bounds_exact, interval_score_exact,
 };
@@ -45,6 +47,9 @@ pub enum ScoreError {
     OutsideSupport,
     NormalizerMismatch,
     UnsupportedForm,
+    RaceSlotLimit,
+    RosterMismatch,
+    LossSpanExceeded,
 }
 
 impl fmt::Display for ScoreError {
@@ -65,6 +70,9 @@ impl fmt::Display for ScoreError {
             Self::NormalizerMismatch => {
                 f.write_str("price normalizer differs from the frozen forecast rule")
             }
+            Self::RaceSlotLimit => f.write_str("frozen race roster exceeds its slot limit"),
+            Self::RosterMismatch => f.write_str("race observations must cover each frozen forecast ID once"),
+            Self::LossSpanExceeded => f.write_str("paired loss exceeds the frozen span (FFOREST-REF-231)"),
             Self::UnsupportedForm => {
                 f.write_str("this scoring form needs an explicitly bounded domain")
             }

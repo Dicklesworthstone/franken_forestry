@@ -41,6 +41,13 @@ outcome. The finite CRPS kernel evaluates the exact difference at the domain
 endpoints and at both laws' atom locations in one sweep after sorting.
 Its output is in raw score units. An identical pair has zero span.
 
+`RaceRoster` freezes forecast IDs, positive weights and common or per-slot
+spans for one update unit. Evaluation requires an explicit state for every
+ID and returns the exact weighted raw difference and bounded race input.
+Missing, void and redacted outcomes each contribute the worst normalized
+difference. Counts retain the distinction. This arithmetic is upstream of
+conditional-null review, e-process updates and ledger settlement.
+
 `StatusSet` freezes an ordered, nonempty set of auction statuses. `StatusLaw` requires exactly
 one probability per status in declaration order, summing exactly to one. `AuctionForecast`
 retains the status law, conditional normalized-price law, `PriceNorm` and nonnegative price

@@ -109,14 +109,16 @@ impl BoundFiveYearTerms {
             return Err(ProjectionError::OpeningChanged);
         }
         let mut trees = Vec::with_capacity(self.rows.len());
+        let mut totals = StandTotals::default();
         for (i, row) in self.rows.iter().enumerate() {
-            trees.push(project_tree(&stand, i, row, years)?);
+            trees.push(project_tree(&stand, i, row, years, &mut totals)?);
         }
         Ok(StandProjection {
             member: self.member.clone(),
             context: context.clone(),
             opening: self.opening,
             years,
+            summary: totals.finish(),
             trees,
         })
     }
@@ -128,6 +130,7 @@ pub struct StandProjection {
     pub context: StepContext,
     pub opening: ContentHash,
     pub years: u8,
+    pub summary: StandStepSummary,
     pub trees: Vec<ProjectedTree>,
 }
 
@@ -140,11 +143,75 @@ pub struct ProjectedTree {
     pub mortality_tpa: f64,
 }
 
+/// Expected tree density (trees/ac) and outside-bark basal area (ft²/ac).
+/// Gross growth applies to all opening trees. Mortality removes basal area at
+/// the projected diameter; closing is the basal area of surviving trees.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct StandStepSummary {
+    pub opening_tpa: f64,
+    pub mortality_tpa: f64,
+    pub closing_tpa: f64,
+    pub opening_ba_ft2_ac: f64,
+    pub gross_growth_ba_ft2_ac: f64,
+    pub mortality_ba_ft2_ac: f64,
+    pub closing_ba_ft2_ac: f64,
+}
+
+// Neumaier summation retains small cohorts between much larger contributions.
+// Sums and the per-record arithmetic are finite for the slab's f32/u32 bounds.
+#[derive(Default)]
+struct Sum {
+    high: f64,
+    low: f64,
+}
+
+impl Sum {
+    fn add(&mut self, x: f64) {
+        let next = self.high + x;
+        self.low += if self.high >= x {
+            (self.high - next) + x
+        } else {
+            (x - next) + self.high
+        };
+        self.high = next;
+    }
+
+    fn total(self) -> f64 {
+        self.high + self.low
+    }
+}
+
+#[derive(Default)]
+struct StandTotals {
+    opening_tpa: Sum,
+    mortality_tpa: Sum,
+    closing_tpa: Sum,
+    opening_ba: Sum,
+    gross_growth_ba: Sum,
+    mortality_ba: Sum,
+    closing_ba: Sum,
+}
+
+impl StandTotals {
+    fn finish(self) -> StandStepSummary {
+        StandStepSummary {
+            opening_tpa: self.opening_tpa.total(),
+            mortality_tpa: self.mortality_tpa.total(),
+            closing_tpa: self.closing_tpa.total(),
+            opening_ba_ft2_ac: self.opening_ba.total(),
+            gross_growth_ba_ft2_ac: self.gross_growth_ba.total(),
+            mortality_ba_ft2_ac: self.mortality_ba.total(),
+            closing_ba_ft2_ac: self.closing_ba.total(),
+        }
+    }
+}
+
 fn project_tree(
     stand: &StandView<'_>,
     i: usize,
     row: &FiveYearTerms,
     years: u8,
+    totals: &mut StandTotals,
 ) -> Result<ProjectedTree, ProjectionError> {
     let tau = f64::from(years) / 5.;
     let dbh = f64::from(stand.diameters_in()[i]);
@@ -153,7 +220,8 @@ fn project_tree(
     let dds = f64::from(row.dds_in2);
     // Rationalizing sqrt(DIB² + DDS) - DIB avoids cancellation at small increments.
     let dg5 = if dds == 0. { 0. } else { dds / ((dib * dib + dds).sqrt() + dib) };
-    let dbh_in = dbh + tau * dg5 / ratio;
+    let diameter_growth = tau * dg5 / ratio;
+    let dbh_in = dbh + diameter_growth;
     let ht_ft = f64::from(stand.heights_ft()[i]) + tau * f64::from(row.height_increment_ft);
     for (field, value) in [("dbh_in", dbh_in), ("ht_ft", ht_ft)] {
         if value > f64::from(f32::MAX) {
@@ -162,20 +230,37 @@ fn project_tree(
     }
     let p5 = row.mortality_probability;
     let opening_tpa = f64::from(stand.trees_per_acre()[i]);
-    let (surviving_tpa, mortality_tpa) = if years == 5 || p5 == 1. {
-        (opening_tpa * (1. - p5), opening_tpa * p5)
-    } else if p5 <= f64::EPSILON / 2. {
-        // First-order loss has sub-ULP relative error here. Apply the time
-        // fraction to stock first: multiplying a subnormal p5 by tau can
-        // otherwise erase a representable stand-level loss.
-        {
-            let loss = (opening_tpa * tau) * p5;
-            (opening_tpa - loss, loss)
-        }
+    let tiny = years < 5 && p5 <= f64::EPSILON / 2.;
+    let (survival, mortality) = if years == 5 || p5 == 1. || tiny {
+        (1. - p5, p5)
     } else {
         let log_survival = tau * (-p5).ln_1p();
-        (opening_tpa * log_survival.exp(), opening_tpa * -log_survival.exp_m1())
+        (log_survival.exp(), -log_survival.exp_m1())
     };
+    let split = |stock: f64| {
+        if tiny {
+            // Scale the stock first to keep representable losses even for
+            // subnormal p5. The first-order error here is below one ULP.
+            let loss = (stock * tau) * mortality;
+            (stock - loss, loss)
+        } else {
+            (stock * survival, stock * mortality)
+        }
+    };
+    let (surviving_tpa, mortality_tpa) = split(opening_tpa);
+    const BA_FACTOR: f64 = std::f64::consts::PI / 576.;
+    let opening_ba = BA_FACTOR * dbh * dbh * opening_tpa;
+    // Difference of squares, retaining a positive DDS smaller than a DBH ULP.
+    let growth_ba = BA_FACTOR * diameter_growth * (2. * dbh + diameter_growth) * opening_tpa;
+    let grown_ba = BA_FACTOR * dbh_in * dbh_in * opening_tpa;
+    let (closing_ba, mortality_ba) = split(grown_ba);
+    totals.opening_tpa.add(opening_tpa);
+    totals.mortality_tpa.add(mortality_tpa);
+    totals.closing_tpa.add(surviving_tpa);
+    totals.opening_ba.add(opening_ba);
+    totals.gross_growth_ba.add(growth_ba);
+    totals.mortality_ba.add(mortality_ba);
+    totals.closing_ba.add(closing_ba);
     Ok(ProjectedTree {
         rec_id: row.rec_id,
         dbh_in,

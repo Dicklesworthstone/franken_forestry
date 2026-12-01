@@ -62,7 +62,17 @@ values are physical estimates conditional on the supplied terms. Each new annual
 opening needs freshly evaluated terms, including its density and competition.
 Projection neither inserts ingrowth nor swaps records into a slab. Posting
 volumes requires an independent product witness and inventory reconciliation.
-FVS-SN fitting, parity, volume equations and gate completion remain pending.
+StandStepSummary reports opening, mortality and closing expected tree density (trees/ac),
+and opening, gross growth, mortality and closing outside-bark basal area (ft²/ac).
+Summation follows canonical record order with compensated accumulation. Growth applies
+to opening TPA; mortality uses the projected DBH after growth. Each flow is computed
+directly; closing balances opening + gross growth − mortality to floating-point
+precision. Basal area measures stem cross-sectional area at breast height. Estimating
+merchantable timber volume requires height, taper and product rules.
+
+Run `cargo run -p fforest-growth --example stand_projection` for a synthetic one-year
+stand projection with both TPA and basal-area flows. FVS-SN fitting, parity, volume
+equations and gate completion remain pending.
 
 ## Public types and formats
 

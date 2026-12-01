@@ -131,3 +131,56 @@ fn subnormal_probability_can_still_produce_a_representable_stand_loss() {
     assert!(expected > 0.);
     assert!((tree.mortality_tpa / expected - 1.).abs() <= 2. * f64::EPSILON);
 }
+
+#[test]
+fn stand_basal_area_balances_response_before_mortality() {
+    let ctx = context();
+    let base = slab(100.);
+    let a = base.stand(&ctx.list).unwrap().records().next().unwrap();
+    let b = TreeRecord { rec_id: 8, dbh_in: 24., tpa: 10., ..a };
+    let s = WorldTreeSlab::new(vec![(ctx.list.clone(), vec![a, b])]).unwrap();
+    let grow = FiveYearTerms { mortality_probability: 0.25, ..terms() };
+    let die = FiveYearTerms {
+        rec_id: 8, dds_in2: 0., bark_ratio: 1., height_increment_ft: 0., mortality_probability: 1.,
+    };
+    let projected = bind(&s, LAW, vec![grow, die]).unwrap().project(&s, &ctx, 5).unwrap();
+    let z = projected.summary;
+    assert_eq!((z.opening_tpa, z.mortality_tpa, z.closing_tpa), (110., 35., 75.));
+    // 100 stems at 10 -> 20 inches (25 deaths), 10 at 24 inches (all die).
+    // Removing mortality at opening DBH would understate the loss by 7,500 k.
+    let k = std::f64::consts::PI / 576.;
+    for (observed, coefficient) in [
+        (z.opening_ba_ft2_ac, 15_760.), (z.gross_growth_ba_ft2_ac, 30_000.),
+        (z.mortality_ba_ft2_ac, 15_760.), (z.closing_ba_ft2_ac, 30_000.),
+    ] {
+        assert!((observed - coefficient * k).abs() < 1e-12);
+    }
+    let balance = z.opening_ba_ft2_ac + z.gross_growth_ba_ft2_ac - z.mortality_ba_ft2_ac;
+    assert!((balance - z.closing_ba_ft2_ac).abs() < 1e-12);
+    assert_eq!(projected.opening, bind(&s, LAW, vec![grow, die]).unwrap().project(&s, &ctx, 1).unwrap().opening);
+}
+
+#[test]
+fn empty_stand_and_sub_resolution_flow_totals() {
+    let ctx = context();
+    let empty = WorldTreeSlab::new(vec![(ctx.list.clone(), vec![])]).unwrap();
+    let z = bind(&empty, LAW, vec![]).unwrap().project(&empty, &ctx, 1).unwrap();
+    assert_eq!(z.summary, StandStepSummary::default());
+
+    let base = slab(1.);
+    let a = base.stand(&ctx.list).unwrap().records().next().unwrap();
+    let tree = TreeRecord { dbh_in: 1e30, tpa: f32::MIN_POSITIVE, ..a };
+    let s = WorldTreeSlab::new(vec![(ctx.list.clone(), vec![tree])]).unwrap();
+    let forcing = FiveYearTerms {
+        dds_in2: 1., bark_ratio: 1., mortality_probability: f64::from_bits(1), ..terms()
+    };
+    let z = bind(&s, LAW, vec![forcing]).unwrap().project(&s, &ctx, 1).unwrap();
+    // The growth falls below the DBH ULP. Its stand-area increment remains
+    // representable. Density loss underflows, but basal-area loss survives.
+    assert_eq!(z.trees[0].dbh_in, f64::from(tree.dbh_in));
+    assert!(z.summary.gross_growth_ba_ft2_ac > 0.);
+    assert_eq!(z.summary.mortality_tpa, 0.);
+    let expected = (z.summary.opening_ba_ft2_ac / 5.) * f64::from_bits(1);
+    assert!(expected > 0.);
+    assert!((z.summary.mortality_ba_ft2_ac / expected - 1.).abs() < 1e-14);
+}

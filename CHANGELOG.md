@@ -96,6 +96,15 @@ Payne–Hanek path) bitwise with origin outputs generated at the pin
 ([`205b2e4`](https://github.com/Dicklesworthstone/franken_forestry/commit/205b2e4)). `e2e/wp14_lift_l02.sh` runs 22
 steps, including 11 planted copies that refuse FFOREST-REF-519. The row stays `candidate` for the same owner reason.
 
+**E-process monitors lift (BD-443).** L-04 lifts FrankenSim's fs-eproc (`lib.rs`, `bernoulli.rs`, `hardening.rs`)
+into `fforest-verify::monitors::eproc`. It uses seven registered patches: headers, `fs_math::det` → `lift::det`,
+`crate::` → `super::`, and removal of lib.rs's inline test module (lines 506–842). It keeps the
+`conformal-hardening` gate on by default. Its golden compares 10^3 seeded monitor paths (betting e-processes,
+pairwise races, Gaussian and Bernoulli mixture confidence sequences, drift monitors and coverage claims; 154,176
+observations) and the e-value combinators bitwise with origin outputs generated at the pin
+([`f9075fb`](https://github.com/Dicklesworthstone/franken_forestry/commit/f9075fb)). `e2e/wp14_lift_l04.sh` runs 19
+steps, nine of them planted copies that refuse FFOREST-REF-519. The row stays `candidate`.
+
 **Repository layout.** Every crate now sits under its workspace's `crates/` directory: `crates/fforest-*` and
 `crates/xtask` in the main workspace, `ingest/crates/fforest-*` in the ingest workspace
 ([`680726a`](https://github.com/Dicklesworthstone/franken_forestry/commit/680726a)). xtask resolves crate directories

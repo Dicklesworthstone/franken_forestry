@@ -139,6 +139,7 @@ digest_ids!(
     JustificationId,
     KeyId,
     LossRef,
+    LotId,
     MarketEventRef,
     MetricsRef,
     ModellingDecisionRef,

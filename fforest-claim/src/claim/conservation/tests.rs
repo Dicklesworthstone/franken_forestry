@@ -288,7 +288,7 @@ fn resource_failures_produce_no_residual_refusal_or_money_code() {
 
 #[test]
 fn owner_codes_never_silently_fall_back_to_generic_101() {
-    for code in [130, 165, 173, 105, 999] {
+    for code in [130, 173, 105, 999] {
         for value in [0, 3] {
             let error = check_conservation(
                 ConservationKind::Mass,
@@ -316,6 +316,7 @@ fn owner_codes_never_silently_fall_back_to_generic_101() {
     .unwrap_err();
     assert_eq!(error.refusal().unwrap().code(), REF_101);
     for code in [
+        fforest_core::refusal::REF_165,
         fforest_core::refusal::REF_701,
         fforest_core::refusal::REF_711,
     ] {

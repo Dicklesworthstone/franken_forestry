@@ -1,7 +1,7 @@
 # fforest-market contract
 
 Status: exact recurring-rotation valuation, single-market clearing, supplied price-impact families,
-seasonal haul economics, supplied fleet throughput and conserved fixed-price allocation exist;
+seasonal haul economics, supplied fleet throughput, conserved fixed-price allocation and supplied-arc bucking exist;
 full market, woodflow and regime execution and formal §0.4 completion remain planned. Arithmetic is pure and exact.
 
 ## Purpose, layer, closure and unlock
@@ -16,6 +16,8 @@ break-even amounts. The woodflow module computes separately priced haul legs, ec
 route costs, plus whole-trip fleet throughput from explicit jurisdiction/season payload and cycle inputs.
 It also allocates supplied realized cut against shared outlet capacity, with dated closures and curtailments,
 exact per-stock conservation and separate deferred standing stock.
+Its bucking optimizer selects complete paths through supplied cut graphs, with exact stem weights and separate
+totals per realization draw. Taper, product qualification and per-log business-rule evaluation remain external.
 Market implements exact first-crossing clearing of supplied piecewise curves and every member of an explicit
 OwnImpact family. The modules reuse core admission/arithmetic/rounding; haul and value also use evidence meets.
 Full market simulation, price processes,
@@ -34,6 +36,8 @@ HaulCycleMinutes, TruckSchedule, TruckCapacity, AllocationPeriod, AllocationRequ
 Monthly records distinguish actual paths, known gaps and pairs
 outside the routing roster. Canonical diagnostic records bind product/season, every priced leg, complete units,
 source declarations and graph identities; they are not FMT-OFFER-1 or sealed Landbase admission.
+BuckingContext, BuckArc, SuppliedStem and BuckingReport retain all arc inputs, full quantity/money definitions,
+an explicit WorldConditionId and complete optimal/greedy patterns. These are supplied-graph diagnostics.
 
 market exports PriceBasis, PiecewiseCurve, ClearResult/ClearOutcome, ExactPrice, OwnImpact,
 ImpactElasticityFamily and ImpactResult. Exact results retain their inputs, physical/money definitions and a

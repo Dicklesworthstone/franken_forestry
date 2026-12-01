@@ -115,6 +115,7 @@ digest_newtypes!(
     JustificationId,
     KeyId,
     LossRef,
+    LotId,
     MarketEventRef,
     MetricsRef,
     ModellingDecisionRef,

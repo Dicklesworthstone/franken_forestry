@@ -6,11 +6,13 @@
 //! axle suitability, outlet acceptance, contract or dispatch capacity.
 
 mod allocation;
+pub mod bucking;
 mod haul;
 mod record;
 mod truck;
 
 pub use allocation::*;
+pub use bucking::*;
 pub use haul::{assess_routes, evaluate_haul};
 pub use truck::{HaulCycleMinutes, PayloadRule, TruckCapacity, TruckSchedule, truck_capacity};
 

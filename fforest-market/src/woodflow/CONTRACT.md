@@ -1,7 +1,7 @@
 # fforest-market::woodflow contract
 
-Status: partial implementation of BD-193 and BD-197 (§0.4). Versions: exact-haul-v1,
-monthly-haul-assessment-v1, whole-trip-truck-capacity-v1 and fixed-stock-allocation-v1.
+Status: partial implementation of BD-192, BD-193 and BD-197 (§0.4). Versions: exact-haul-v1,
+monthly-haul-assessment-v1, whole-trip-truck-capacity-v1, fixed-stock-allocation-v1 and supplied-arc-bucking-v1.
 Arithmetic is exact and pure.
 
 ## Purpose, layer, closure and unlock
@@ -20,6 +20,8 @@ each month's actual distance, path, road-class mix, distance basis and evidence.
 uses explicit payload, operating hours, cycle components, trafficable days and fleet size.
 allocate_fixed consumes paired immutable haul economics and route assessments, supplied stock, and explicit
 period headroom. Closure and curtailment adjustments carry both availability and effective dates.
+optimize_bucking selects complete cut patterns over caller-supplied qualified arcs. It does not generate taper
+geometry, infer product qualification, render log rules or construct a PriceMatrix from observations.
 
 Source prices, cost levels, product qualifications, applicability coordinates, payload rules and
 cycle durations belong to the caller. No empirical cost, legal payload, travel time, trafficable
@@ -66,6 +68,16 @@ cut dates and sources, future adjustments, raw headroom, rounded headroom and an
 Diagnostics are not FMT-OFFER-1, FMT-LOT-1, an admitted Claim or a dispatch credential.
 
 ## Invariants and guards
+
+Supplied bucking arcs move strictly upward within the stem interval; complete paths must reach the terminal.
+Waste is explicit, with its quantity and signed cost retained. Dynamic programming selects maximum total
+netback, with canonical full-path keys resolving ties. Greedy compares only arcs with a complete continuation.
+Netback inputs are whole-arc money, not unit prices. Positive exact stem weights multiply both quantity and
+value before rounding. Duplicate stem/draw identities refuse 160; totals never pool alternative draws.
+Every arc, including unused ones, validates the full quantity/method/rule/merchandising and money context.
+Imported log-scale quantities retain their complete admission; the optimizer does not evaluate the log rule.
+Pattern and report identities bind the complete supplied world condition and graph, including competing-arc
+evidence. Bounds cap stems, arcs, vertices, canonical bytes and exact arithmetic work.
 
 Every rate, including zero, is checked against one admitted monetary context. Price and charge
 magnitudes are nonnegative; Backhaul supplies a credit sign. Rates normalize exactly to the
@@ -150,6 +162,8 @@ quantity/money errors propagate with their original code. Route gaps are success
 Allocation additionally uses 108 for unavailable stock, 101 for an internal conservation failure, 121 for
 unquantized binary input or invalid export, and 218 for duplicate capacity/routes or unresolved curtailments.
 There is no booking operation here, so this slice does not mint a REF-163 booking decision.
+Supplied bucking uses 160 for repeated stem/draw inputs; quantity differences retain 105/106/107/109/113,
+money differences 115/116, malformed or unreachable graphs 110, and resource exhaustion 242.
 
 ## No claims
 
@@ -158,6 +172,8 @@ approval, crew/truck availability, lawful payload, field source admission or dis
 established. EconomicAvailability never means Bookable. The supplied fixed-price allocation is NotCertified;
 no G-SEP-1 certificate, full BD-193/BD-197 closure, GATE-WOOD-01 pass, FMT-OFFER-1 publication or registered
 command is claimed. No custody lot, degradation rule, booking, outlet acceptance or dispatch grant is created.
+Supplied bucking does not establish verified grade, taper validity, a joint destination-quota optimum or full
+BD-192 completion. It is exact only for the explicitly supplied cut arcs and their declared netbacks.
 
 ## Stack, lifts and analogues
 
@@ -170,6 +186,9 @@ dependency, I/O, clock, randomness, network request or floating arithmetic is us
 Library: evaluate_haul, assess_routes, truck_capacity and allocate_fixed. Run cargo test -p fforest-market,
 cargo run -p fforest-market --example haul_probe and cargo run -p fforest-market --example allocation_probe.
 Registered M1 woodflow verbs remain separate work.
+Supplied bucking: optimize_bucking; cargo run -p fforest-market --example bucking_probe. Its tests include the
+$29-versus-$23 plan example, independent exhaustive path enumeration, exact fractional weights, negative values,
+canonical ties, per-draw separation, complete admission on unused arcs, resource limits and replay identities.
 
 Haul tests cover 24 independent Python Fraction answers, six-leg decomposition, unit/method/currency
 guards, denominator normalization, exact length conversion, canonical order, duplicate charges,

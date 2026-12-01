@@ -81,10 +81,10 @@ fn assert_rejected(value: &Value) {
 fn generated_rows_equal_the_checked_catalogue() {
     let parsed = parse_owned_catalogue(include_str!("../../../registries/refusals.toml")).unwrap();
     assert_eq!(parsed, catalogue());
-    assert_eq!(parsed.len(), 71);
+    assert_eq!(parsed.len(), 74);
     assert_eq!(
         parsed.iter().filter(|r| r.retired_by.is_empty()).count(),
-        70
+        73
     );
     assert_eq!(
         parsed
@@ -257,6 +257,28 @@ fn specialized_growth_conservation_rows_are_complete_and_remain_distinct() {
             .fix_hint
             .contains("independently supplied")
     );
+}
+
+#[test]
+fn woodflow_owner_refusals_have_checked_runtime_rows() {
+    assert_eq!(
+        Refusal::check_conservation_code(Some(REF_165)).unwrap(),
+        REF_165
+    );
+    assert!(Refusal::check_conservation_code(Some(REF_160)).is_err());
+    assert!(Refusal::check_conservation_code(Some(REF_167)).is_err());
+    for (code, exit) in [(REF_160, 3), (REF_165, 8), (REF_167, 3)] {
+        let refusal = Refusal::at(code, "woodflow.input").unwrap();
+        assert_eq!(refusal.exit().0, exit);
+        let bytes = canonical::to_bytes(&refusal).unwrap();
+        assert_eq!(canonical::from_bytes::<Refusal>(&bytes).unwrap(), refusal);
+        let mut forged = row(code).unwrap().clone();
+        forged.exit = ExitCode(if exit == 8 { 3 } else { 8 });
+        assert!(
+            canonical::from_bytes::<RefusalRow>(&canonical::encode(&forged.to_value()).unwrap())
+                .is_err()
+        );
+    }
 }
 #[test]
 fn malformed_scalar_wrappers_fail_in_both_directions() {

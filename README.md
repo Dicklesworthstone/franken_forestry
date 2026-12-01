@@ -6,7 +6,7 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > **Status: usable foundations and initial decision kernels.** The workspace implements exact quantities and money,
 > certified discounting, edition-aware measurements, temporal queries, publication snapshots, checked conversion-card
 > execution, durable content-addressed storage and journals, anchored projections, evidence composition, exact negative-survey inference,
-> scoped causal effects, exact inventory transitions, seasonal road routing, haul economics, fleet throughput, capacity-constrained wood allocation, exact market clearing, recurring-rotation valuation and finite-law forecast scoring. A registry-generated `fforest` binary can inspect
+> scoped causal effects, exact inventory transitions, seasonal road routing, haul economics, fleet throughput, capacity-constrained wood allocation, exact cut-pattern optimization, exact market clearing, recurring-rotation valuation and finite-law forecast scoring. A registry-generated `fforest` binary can inspect
 > and verify retained ledger/CAS data without modifying it. Biological growth models, network clearing, runtime and gym execution remain
 > unfinished; there is no end-to-end forestry simulation yet. The reviewed plan and
 > [br](https://github.com/Dicklesworthstone/beads_rust) beads define the remaining work. Formal milestone and bead
@@ -144,6 +144,14 @@ stranded at the landing. Every stock balance checks cut = allocated + stranded; 
 separate. Results retain their sources and complete scenario inputs, and are marked `NotCertified`. They create
 no custody lot, offer, acceptance or dispatch authority.
 
+The supplied-arc bucking optimizer chooses a complete path through a stem's declared cut graph. Exact dynamic
+programming accounts for downstream cuts; on the plan's six-arc example it returns $29 where greedy returns $23.
+Waste requires an explicit arc. Stem weights multiply quantity and money exactly, each stem has one pattern per
+draw, and alternative draws are reported separately. All arcs retain their physical and monetary definitions,
+including imported log-rule editions; even unused arcs are checked. Results bind the supplied world condition and
+keep the evidence limits of competing patterns. Geometry, product qualification, per-log rule evaluation and
+shared destination quotas remain separate work.
+
 The [market response kernel](fforest-market/src/market/CONTRACT.md) clears one supplied piecewise supply curve
 against one demand curve. It finds the first exact crossing, the least quantity on an overlap, or an explicit
 no-trade/capacity-bound price band. Different knot grids and nonmonotone prices are supported. The plan's shifted
@@ -186,6 +194,7 @@ cargo run -p fforest-landbase --example landbase_routes_probe
 cargo run -p fforest-growth --example inventory_probe
 cargo run -p fforest-market --example haul_probe
 cargo run -p fforest-market --example allocation_probe
+cargo run -p fforest-market --example bucking_probe
 cargo run -p fforest-market --example market_clearing_probe
 cargo run -p fforest-core --example money_probe
 cargo run -p fforest-market --example lev_probe

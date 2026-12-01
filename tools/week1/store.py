@@ -5,11 +5,14 @@ go under `mirror/week1/raw/`; protected bytes (T3, confidential, unknown tier) a
 `custody/week1/raw/` (directory mode 0700). Nothing here parses, decompresses or transforms a stored object.
 """
 
+from contextlib import contextmanager
+import fcntl
 import hashlib
 import json
 import os
 import re
 import shutil
+import tempfile
 import time
 
 RECEIPT_KEYS = (
@@ -93,12 +96,26 @@ class Store:
                 os.chmod(d, 0o700)
             for d in (os.path.join(self.root, "mirror"), self.mirror, self.raw[False], self.receipts, self.status):
                 os.makedirs(d, mode=0o755, exist_ok=True)
-            probe = os.path.join(self.tmp, ".probe")
-            with open(probe, "wb") as f:
-                f.write(b"")
-            os.unlink(probe)
+            with tempfile.TemporaryFile(dir=self.tmp):
+                pass
         except OSError as e:
             raise StoreError(f"cannot write the mirror or custody tree under {self.root}: {e.strerror}") from None
+
+    @contextmanager
+    def run_lock(self, exclusive):
+        """Serialize captures for this store. Verify-only shares the lock and creates no files."""
+        try:
+            fd = os.open(self.mirror, os.O_RDONLY | os.O_DIRECTORY)
+        except FileNotFoundError:
+            if exclusive:
+                raise
+            yield
+            return
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
+            yield
+        finally:
+            os.close(fd)
 
     def workdir(self, stem):
         path = os.path.join(self.tmp, f"{stem}.{os.getpid()}")

@@ -127,6 +127,78 @@ class TermsTests(Base):
         self.assertEqual(self.server.requests, 0)
 
 
+class RetainedObservationsTests(Base):
+    stem = "usfs.fixture__1"
+
+    def setUp(self):
+        super().setUp()
+        self.env.write([ROW], self.contacts("usfs"))
+        self.st = store.Store(self.env.root)
+
+    def status(self):
+        return self.st.read_json(self.st.status, self.stem)
+
+    def test_revision_after_outage_preserves_original_interval_and_bytes(self):
+        self.assertEqual(self.env.run()[0], 0)
+        _, first = self.env.receipt("usfs.fixture", "1")
+        self.server.routes["/data.bin"] = {"status": 404}
+        self.assertEqual(self.env.run()[0], 4)
+        self.assertIsNone(self.status()["receipt"])
+        self.assertEqual(self.status()["observations"][0]["receipt"], first)
+        self.server.routes["/data.bin"] = {"body": b"revised volume"}
+        code, lines, _ = self.env.run()
+        self.assertEqual(code, 0)
+        revised = lines[0]["summary"]["revised_rows"][0]
+        self.assertEqual((revised["distinct_vintages"], revised["first_receipt_sha256"]),
+                         (2, sha(store.p8(first))))
+        _, second = self.env.receipt("usfs.fixture", "1")
+        # Returning to already observed bytes retains their original evidence.
+        self.server.routes["/data.bin"] = {"body": BODY}
+        self.assertEqual(self.env.run()[0], 0)
+        self.assertEqual([o["receipt"] for o in self.status()["observations"]], [first, second])
+        os.unlink(self.st.object_path(second["content_sha256"], False))
+        code, _, err = self.env.run("--verify-only")
+        self.assertEqual(code, 8)
+        self.assertIn(second["content_sha256"], err)
+
+    def test_changed_terms_keep_original_and_quarantined_observation(self):
+        self.assertEqual(self.env.run()[0], 0)
+        self.server.routes["/terms.html"] = {"body": b"new terms"}
+        self.assertEqual(self.env.run()[0], 4)
+        history = self.status()["observations"]
+        self.assertEqual([o["custody"] for o in history], [False, True])
+        self.assertEqual([o["receipt"]["terms_sha256"] for o in history], [sha(TERMS_BODY), sha(b"new terms")])
+        self.assertEqual(self.env.run("--verify-only")[0], 4)
+
+    def test_legacy_first_capture_survives_interrupted_current_receipt_update(self):
+        self.assertEqual(self.env.run()[0], 0)
+        _, first = self.env.receipt("usfs.fixture", "1")
+        legacy = self.status()
+        del legacy["observations"]
+        del legacy["receipt_sha256"]
+        self.st.write_status(self.stem, legacy)
+        self.server.routes["/data.bin"] = {"body": b"revision"}
+        with mock.patch.object(store.Store, "write_receipt", side_effect=store.StoreError("interrupted")):
+            self.assertEqual(self.env.run()[0], 5)
+        self.assertEqual(self.env.run("--verify-only")[0], 8)
+        self.server.routes["/data.bin"] = {"body": b"newer revision"}
+        self.assertEqual(self.env.run()[0], 0)
+        history = self.status()["observations"]
+        self.assertEqual(history[0]["receipt"], first)
+        self.assertEqual([o["receipt"]["content_sha256"] for o in history],
+                         [sha(BODY), sha(b"revision"), sha(b"newer revision")])
+
+    def test_corrupt_history_blocks_recapture(self):
+        self.assertEqual(self.env.run()[0], 0)
+        status = self.status()
+        status["observations"][0]["receipt"]["retrieved"]["lo"] = 0
+        self.st.write_status(self.stem, status)
+        self.assertEqual(self.env.run("--verify-only")[0], 8)
+        requests = self.server.requests
+        self.assertEqual(self.env.run()[0], 8)
+        self.assertEqual(self.server.requests, requests)
+
+
 class PresaleTests(Base):
     def test_presale_raw_only(self):
         self.env.write([dict(ROW, source_id="wadnr.presale", release="2026-11", tier="T3", path="/data.csv.gz")],

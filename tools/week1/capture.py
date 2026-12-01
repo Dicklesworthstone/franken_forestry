@@ -4,7 +4,10 @@ Run as the `fforest-mirror` OS account, from the repository root:
 
     python3 -I tools/week1/capture.py --manifest registries/m0_week1_mirror.toml
 
-Nothing is parsed, decompressed or transformed: bytes are stored as received, named by their SHA-256.
+Bytes are stored as received, named by their SHA-256. Each status/<source>__<release>.json record
+retains the earliest complete receipt for each distinct content/terms pair, in observation order. These are mirror
+observation times. Publisher release times require separate evidence. The per-row receipt still describes the current
+retrieval when the status references it. A pending fetch leaves the observation history available for verification.
 
 Exit codes: 0 every row captured and verified; 4 degraded (verified, at least one row Pending/268); 5 the tool could not
 write custody; 6 FF-ORA curl pin mismatch (526); 7 not the mirror role (330); 8 verification or manifest failure
@@ -77,11 +80,11 @@ def _status(row, sel, state, custody, receipt, refusal_rec, events, **extra):
 
 
 def capture_row(row, sel, contact, ctx):
-    """Capture one row. Returns its status record; writes receipt and objects as a side effect."""
+    """Capture one row. Return the status and receipt after storing their raw objects."""
     st, pin, limiter, args = ctx["store"], ctx["pin"], ctx["limiter"], ctx["args"]
 
     def pending(reason, **extra):
-        return _status(row, sel, "pending", sel.protected, None, pending_refusal(reason), [], **extra)
+        return _status(row, sel, "pending", sel.protected, None, pending_refusal(reason), [], **extra), None
 
     if contact is None or contact.user_agent is None:
         return pending(f"no declared User-Agent for publisher `{row.publisher}` in mirror_identity.toml; no request made")
@@ -114,19 +117,72 @@ def capture_row(row, sel, contact, ctx):
         headers_digest, _, _ = st.put_bytes(got.header_bytes, True)
         receipt = store.build_receipt(row.source_id, got.argv, got.http_status, headers_digest, size,
                                       content_digest, terms_digest, lo, hi)
-        st.write_receipt(row.stem, receipt)
         receipt_digest = store.sha256_bytes(store.p8(receipt))
         if match:
-            return _status(row, sel, "captured", custody, f"{row.stem}.json", None, [], receipt_sha256=receipt_digest)
+            return _status(row, sel, "captured", custody, f"{row.stem}.json", None, [], receipt_sha256=receipt_digest), receipt
         event = {
             "kind": "TermsChange", "pinned_terms_sha256": row.terms_sha256, "observed_terms_sha256": terms_digest,
             "snapshot": f"custody/week1/raw/{terms_digest}",
         }
         return _status(row, sel, "pending", True, f"{row.stem}.json",
                        pending_refusal("terms changed since the pin; content held in custody until the owner re-pins terms_sha256"),
-                       [event], receipt_sha256=receipt_digest)
+                       [event], receipt_sha256=receipt_digest), receipt
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+class ObservationError(Exception):
+    """An existing capture record cannot be used as trustworthy history."""
+
+
+def observation(receipt, custody):
+    return {"receipt": receipt, "custody": custody, "receipt_sha256": store.sha256_bytes(store.p8(receipt))}
+
+
+def retained_observations(st, row):
+    """Migrate older stores before replacing their only copy of the original receipt."""
+    previous, spath = verifier._load(st.status, row.stem)
+    if previous is None:
+        return []
+    error = verifier._status_error(previous, row)
+    if error:
+        raise ObservationError(f"{spath}: {error}")
+    if "observations" in previous:
+        retained = previous["observations"]
+        if not isinstance(retained, list):
+            raise ObservationError(f"{spath}: invalid observation list")
+        for item in retained:
+            error = verifier.observation_error(item, row.source_id)
+            if error:
+                raise ObservationError(f"{spath}: {error}")
+        return retained
+    if previous["receipt"] is None:
+        return []
+    receipt, rpath = verifier._load(st.receipts, row.stem)
+    error = verifier.raw_receipt_error(receipt, row.source_id)
+    if error:
+        raise ObservationError(f"{rpath}: {error}")
+    first = observation(receipt, previous["custody"])
+    if previous.get("receipt_sha256", first["receipt_sha256"]) != first["receipt_sha256"]:
+        raise ObservationError(f"{rpath}: previous receipt digest differs")
+    previous["observations"] = [first]
+    st.write_status(row.stem, previous)
+    return previous["observations"]
+
+
+def publish_row(st, row, retained, status, receipt):
+    # Each distinct content-and-terms pair keeps its first complete receipt, including a quarantined
+    # observation. A later retrieval time or different HTTP Date alone does not create a new vintage.
+    if receipt is not None:
+        version = receipt["content_sha256"], receipt["terms_sha256"]
+        if not any((r["receipt"]["content_sha256"], r["receipt"]["terms_sha256"]) == version for r in retained):
+            retained.append(observation(receipt, status["custody"]))
+    status["observations"] = retained
+    # Publish the self-contained history first. If updating the current receipt is interrupted, a
+    # subsequent capture can recover every observed version from status alone.
+    st.write_status(row.stem, status)
+    if receipt is not None:
+        st.write_receipt(row.stem, receipt)
 
 
 def build_summary(counts, problems, pin):
@@ -145,6 +201,7 @@ def build_summary(counts, problems, pin):
         "pending_rows": pending_rows, "dependent_gates_held": sorted(held),
         "digest_mismatches": [p for p in problems if p["code"] == "FFOREST-REF-218"],
         "missing_objects": [p for p in problems if p["code"] == "FFOREST-REF-267"],
+        "revised_rows": counts["revised_rows"],
         "tool": {"id": store.TOOL, "version": pin.version if pin else None, "binary_sha256": pin.sha256 if pin else None},
     }
     return summary
@@ -211,13 +268,23 @@ def main(argv=None, *, expected_uid=_LOOKUP, euid=None, stdout=None, stderr=None
             st.ensure_layout()
         except store.StoreError as e:
             return run.fail(refusal(5, "FoundationIoFailure", 5, str(e)))
+
+    try:
+        with st.run_lock(exclusive=not args.verify_only):
+            return run_locked(run, args, st, rows, selection, contacts, pin)
+    except (OSError, store.StoreError) as e:
+        return run.fail(refusal(5, "FoundationIoFailure", 5, str(e)))
+    except ObservationError as e:
+        return run.fail(refusal(218, "DigestMismatch", 8, str(e)))
+
+
+def run_locked(run, args, st, rows, selection, contacts, pin):
+    if not args.verify_only:
         ctx = {"store": st, "pin": pin, "limiter": fetch.RateLimiter(), "args": args}
-        try:
-            for row in rows:
-                status = capture_row(row, selection[row.key], contacts.get(row.publisher), ctx)
-                st.write_status(row.stem, status)
-        except store.StoreError as e:
-            return run.fail(refusal(5, "FoundationIoFailure", 5, str(e)))
+        for row in rows:
+            retained = retained_observations(st, row)
+            status, receipt = capture_row(row, selection[row.key], contacts.get(row.publisher), ctx)
+            publish_row(st, row, retained, status, receipt)
 
     # 4. Verification pass, summary, exit code.
     problems, counts = verifier.verify(st, rows)

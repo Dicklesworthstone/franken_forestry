@@ -34,15 +34,14 @@ def _digest(value):
     return isinstance(value, str) and _HEX64.fullmatch(value) is not None
 
 
-def _receipt_error(receipt, row, status):
+def raw_receipt_error(receipt, source_id):
     if not isinstance(receipt, dict) or receipt.keys() != set(store.RECEIPT_KEYS):
         return "invalid MirrorReceipt field set or P-8 encoding"
-    if receipt["source_id"] != row.source_id or receipt["tool"] != store.TOOL:
+    if receipt["source_id"] != source_id or receipt["tool"] != store.TOOL:
         return "source or capture tool differs"
     argv = receipt["argv"]
-    if (not isinstance(argv, list) or not argv or not all(isinstance(arg, str) for arg in argv)
-            or argv[-1] != store.redact_argv([row.url])[0]):
-        return "recorded request does not match the manifest URL"
+    if not isinstance(argv, list) or not argv or not all(isinstance(arg, str) for arg in argv):
+        return "invalid request arguments"
     if receipt["members"] != [] or type(receipt["http_status"]) is not int or receipt["http_status"] != 200:
         return "expected a successful raw capture"
     if type(receipt["body_bytes"]) is not int or not 0 <= receipt["body_bytes"] < 2**64:
@@ -57,6 +56,15 @@ def _receipt_error(receipt, row, status):
             or interval["evidence"] != {"source": "Mirror", "receipt": None}):
         return "invalid mirror retrieval bounds or evidence"
 
+    return None
+
+
+def _receipt_error(receipt, row, status):
+    error = raw_receipt_error(receipt, row.source_id)
+    if error:
+        return error
+    if receipt["argv"][-1] != store.redact_argv([row.url])[0]:
+        return "recorded request does not match the manifest URL"
     observed = receipt["terms_sha256"]
     if status["status"] == "captured":
         if observed != row.terms_sha256:
@@ -84,6 +92,18 @@ def _status_error(status, row):
             return "pending status lacks its fetch refusal"
     elif status.get("status") != "captured" or status.get("refusal") is not None:
         return "invalid capture status"
+    return None
+
+
+def observation_error(observation, source_id):
+    if not isinstance(observation, dict) or type(observation.get("custody")) is not bool:
+        return "invalid observation record"
+    receipt = observation.get("receipt")
+    error = raw_receipt_error(receipt, source_id)
+    if error:
+        return error
+    if store.sha256_bytes(store.p8(receipt)) != observation.get("receipt_sha256"):
+        return "earlier receipt differs from its stored digest"
     return None
 
 
@@ -124,7 +144,15 @@ def verify(st, rows):
             return False
         return True
 
+    def check_receipt_objects(receipt, custody, owner):
+        return all([
+            check_object(receipt["content_sha256"], custody, receipt["body_bytes"], f"content of {owner}"),
+            check_object(receipt["terms_sha256"], custody, None, f"terms of {owner}"),
+            check_object(receipt["headers_sha256"], True, None, f"headers of {owner}"),
+        ])
+
     captured = 0
+    revised = []
     pending = []
     for row in rows:
         owner = f"{row.source_id}/{row.release}"
@@ -136,6 +164,28 @@ def verify(st, rows):
         if error:
             add(218, "DigestMismatch", spath, f"{owner}: {error}")
             continue
+        retained = status.get("observations", [])
+        if not isinstance(retained, list):
+            add(218, "DigestMismatch", spath, f"{owner}: invalid observation list")
+            continue
+        versions = set()
+        history_ok = True
+        for observation in retained:
+            error = observation_error(observation, row.source_id)
+            if error:
+                add(218, "DigestMismatch", spath, f"{owner}: {error}")
+                history_ok = False
+                continue
+            earlier = observation["receipt"]
+            key = (earlier["content_sha256"], earlier["terms_sha256"])
+            if key in versions:
+                add(218, "DigestMismatch", spath, f"{owner}: duplicate retained vintage")
+                history_ok = False
+            versions.add(key)
+            if not check_receipt_objects(earlier, observation["custody"], owner):
+                history_ok = False
+        if not history_ok:
+            continue
         if status["receipt"] is not None or status["status"] == "captured":
             receipt, rpath = _load(st.receipts, row.stem)
             if receipt is None or status["receipt"] is None:
@@ -145,13 +195,10 @@ def verify(st, rows):
             if error:
                 add(218, "DigestMismatch", rpath, f"{owner}: {error}")
                 continue
-            custody = status["custody"]
-            valid = [
-                check_object(receipt["content_sha256"], custody, receipt["body_bytes"], f"content of {owner}"),
-                check_object(receipt["terms_sha256"], custody, None, f"terms of {owner}"),
-                check_object(receipt["headers_sha256"], True, None, f"headers of {owner}"),
-            ]
-            if not all(valid):
+            if "observations" in status and (receipt["content_sha256"], receipt["terms_sha256"]) not in versions:
+                add(218, "DigestMismatch", spath, f"{owner}: current vintage missing from observation history")
+                continue
+            if not check_receipt_objects(receipt, status["custody"], owner):
                 continue
         if "unreceipted_content_sha256" in status:
             digest = status["unreceipted_content_sha256"]
@@ -160,6 +207,9 @@ def verify(st, rows):
                 continue
             if not check_object(digest, True, None, f"unreceipted content of {owner}"):
                 continue
+        if len(retained) > 1:
+            revised.append({"source_id": row.source_id, "release": row.release, "distinct_vintages": len(retained),
+                            "first_receipt_sha256": retained[0]["receipt_sha256"]})
         if status["status"] == "captured":
             captured += 1
         else:
@@ -182,6 +232,6 @@ def verify(st, rows):
 
     counts = {
         "manifest_len": len(rows), "captured": captured, "pending": len(pending),
-        "identity": captured + len(pending) == len(rows), "pending_statuses": pending,
+        "identity": captured + len(pending) == len(rows), "pending_statuses": pending, "revised_rows": revised,
     }
     return problems, counts

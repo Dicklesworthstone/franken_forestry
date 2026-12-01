@@ -239,6 +239,73 @@ class SummaryAndVerifyTests(Base):
         self.assertEqual(code, 8)
         self.assertEqual(lines[0]["summary"]["missing_objects"][0]["code"], "FFOREST-REF-267")
 
+    def test_verify_rejects_replaced_manifest_url_or_terms(self):
+        self.env.write([ROW], self.contacts("usfs"))
+        self.assertEqual(self.env.run()[0], 0)
+        requests = self.server.requests
+        for changed in (dict(ROW, path="/later"), dict(ROW, terms_sha=sha(b"other terms"))):
+            with self.subTest(row=changed):
+                self.env.write([changed], self.contacts("usfs"))
+                code, lines, _ = self.env.run("--verify-only")
+                self.assertEqual(code, 8)
+                self.assertEqual(lines[0]["summary"]["captured"], 0)
+        self.assertEqual(self.server.requests, requests)
+
+    def test_receipt_swapped_between_releases_with_same_url(self):
+        rows = [ROW, dict(ROW, release="2")]
+        self.env.write(rows, self.contacts("usfs"))
+        self.assertEqual(self.env.run()[0], 0)
+        st = store.Store(self.env.root)
+        _, receipt = self.env.receipt("usfs.fixture", "2")
+        st.write_receipt("usfs.fixture__1", receipt)
+        code, lines, err = self.env.run("--verify-only")
+        self.assertEqual((code, lines[0]["summary"]["captured"]), (8, 1))
+        self.assertIn("receipt digest differs", err)
+
+    def test_read_existing_receipt_without_new_status_digest(self):
+        self.env.write([ROW], self.contacts("usfs"))
+        self.assertEqual(self.env.run()[0], 0)
+        st = store.Store(self.env.root)
+        status = st.read_json(st.status, "usfs.fixture__1")
+        del status["receipt_sha256"]
+        st.write_status("usfs.fixture__1", status)
+        self.assertEqual(self.env.run("--verify-only")[0], 0)
+        _, receipt = self.env.receipt("usfs.fixture", "1")
+        for bad in (dict(receipt, source_id="usfs.wrong"), dict(receipt, body_bytes=True),
+                    dict(receipt, retrieved=None), dict(receipt, content_sha256="/invalid"),
+                    dict(receipt, retrieved={**receipt["retrieved"], "lo": 2**63}), "invalid"):
+            with self.subTest(record=bad):
+                st.write_receipt("usfs.fixture__1", bad)
+                code, lines, _ = self.env.run("--verify-only")
+                self.assertEqual((code, lines[0]["summary"]["captured"]), (8, 0))
+
+    def test_rehash_once_per_path_including_shared_terms(self):
+        self.three()
+        with mock.patch.object(store, "sha256_file", wraps=store.sha256_file) as hashed:
+            code, _, _ = self.env.run("--verify-only")
+        self.assertEqual(code, 4)
+        paths = [call.args[0] for call in hashed.call_args_list]
+        self.assertCountEqual(paths, [os.path.join(self.env.root, p) for p in self.env.tree() if "/raw/" in p])
+
+    def test_lost_unreceipted_custody_bytes_fail_verification(self):
+        self.env.write([dict(ROW, terms_path="/gone")], self.contacts("usfs"))
+        self.assertEqual(self.env.run()[0], 4)
+        os.unlink(store.Store(self.env.root).object_path(sha(BODY), True))
+        code, lines, _ = self.env.run("--verify-only")
+        self.assertEqual(code, 8)
+        self.assertEqual(lines[0]["summary"]["missing_objects"][0]["code"], "FFOREST-REF-267")
+
+    def test_malformed_status_is_reported_without_crashing_summary(self):
+        self.env.write([dict(ROW, path="/gone")], self.contacts("usfs"))
+        self.assertEqual(self.env.run()[0], 4)
+        st = store.Store(self.env.root)
+        status = st.read_json(st.status, "usfs.fixture__1")
+        for bad in ([], dict(status, refusal=None), dict(status, release="other")):
+            with self.subTest(record=bad):
+                st.write_status("usfs.fixture__1", bad)
+                code, lines, _ = self.env.run("--verify-only")
+                self.assertEqual((code, lines[0]["summary"]["pending"]), (8, 0))
+
     def test_verify_only_fetches_nothing_and_creates_nothing(self):
         self.env.write([ROW], self.contacts("usfs"))
         code, _, _ = self.env.run("--verify-only")

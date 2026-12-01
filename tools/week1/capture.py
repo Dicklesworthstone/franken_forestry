@@ -115,30 +115,29 @@ def capture_row(row, sel, contact, ctx):
         receipt = store.build_receipt(row.source_id, got.argv, got.http_status, headers_digest, size,
                                       content_digest, terms_digest, lo, hi)
         st.write_receipt(row.stem, receipt)
+        receipt_digest = store.sha256_bytes(store.p8(receipt))
         if match:
-            return _status(row, sel, "captured", custody, f"{row.stem}.json", None, [])
+            return _status(row, sel, "captured", custody, f"{row.stem}.json", None, [], receipt_sha256=receipt_digest)
         event = {
             "kind": "TermsChange", "pinned_terms_sha256": row.terms_sha256, "observed_terms_sha256": terms_digest,
             "snapshot": f"custody/week1/raw/{terms_digest}",
         }
         return _status(row, sel, "pending", True, f"{row.stem}.json",
                        pending_refusal("terms changed since the pin; content held in custody until the owner re-pins terms_sha256"),
-                       [event])
+                       [event], receipt_sha256=receipt_digest)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
 
-def build_summary(st, rows, counts, problems, pin):
+def build_summary(counts, problems, pin):
     pending_rows, held = [], set()
-    for row in rows:
-        status, _ = verifier._load(st.status, row.stem)
-        if isinstance(status, dict) and status.get("status") == "pending":
-            gates = manifest.dependents_held(row.source_id)
-            held.update(gates)
-            pending_rows.append({
-                "source_id": row.source_id, "release": row.release, "refusal": status["refusal"],
-                "events": status.get("events", []), "dependents_held": gates,
-            })
+    for status in counts["pending_statuses"]:
+        gates = manifest.dependents_held(status["source_id"])
+        held.update(gates)
+        pending_rows.append({
+            "source_id": status["source_id"], "release": status["release"], "refusal": status["refusal"],
+            "events": status.get("events", []), "dependents_held": gates,
+        })
     summary = {
         "manifest_len": counts["manifest_len"], "captured": counts["captured"], "pending": counts["pending"],
         "identity": {"captured_plus_pending": counts["captured"] + counts["pending"],
@@ -222,7 +221,7 @@ def main(argv=None, *, expected_uid=_LOOKUP, euid=None, stdout=None, stderr=None
 
     # 4. Verification pass, summary, exit code.
     problems, counts = verifier.verify(st, rows)
-    summary = build_summary(st, rows, counts, problems, pin)
+    summary = build_summary(counts, problems, pin)
     code = 8 if (problems or not counts["identity"]) else (4 if counts["pending"] else 0)
     summary["exit_code"] = code
     if not args.verify_only and os.path.isdir(st.mirror):

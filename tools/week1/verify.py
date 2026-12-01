@@ -8,6 +8,7 @@ object that is missing is FFOREST-REF-267 MissingRegisteredArtifact.
 import json
 import os
 import re
+import stat
 
 import store
 
@@ -18,11 +19,72 @@ def _load(directory, stem):
     path = os.path.join(directory, f"{stem}.json")
     try:
         with open(path, "rb") as f:
-            return json.loads(f.read().decode("utf-8")), path
+            raw = f.read()
+        value = json.loads(raw.decode("utf-8"))
+        if isinstance(value, dict) and raw == store.p8(value):
+            return value, path
+        return "corrupt", path
     except FileNotFoundError:
         return None, path
-    except (ValueError, UnicodeDecodeError):
+    except (OSError, ValueError, UnicodeError, RecursionError):
         return "corrupt", path
+
+
+def _digest(value):
+    return isinstance(value, str) and _HEX64.fullmatch(value) is not None
+
+
+def _receipt_error(receipt, row, status):
+    if not isinstance(receipt, dict) or receipt.keys() != set(store.RECEIPT_KEYS):
+        return "invalid MirrorReceipt field set or P-8 encoding"
+    if receipt["source_id"] != row.source_id or receipt["tool"] != store.TOOL:
+        return "source or capture tool differs"
+    argv = receipt["argv"]
+    if (not isinstance(argv, list) or not argv or not all(isinstance(arg, str) for arg in argv)
+            or argv[-1] != store.redact_argv([row.url])[0]):
+        return "recorded request does not match the manifest URL"
+    if receipt["members"] != [] or type(receipt["http_status"]) is not int or receipt["http_status"] != 200:
+        return "expected a successful raw capture"
+    if type(receipt["body_bytes"]) is not int or not 0 <= receipt["body_bytes"] < 2**64:
+        return "invalid body_bytes"
+    if not all(_digest(receipt[key]) for key in ("content_sha256", "terms_sha256", "headers_sha256")):
+        return "invalid raw object digest"
+    interval = receipt["retrieved"]
+    if not isinstance(interval, dict) or interval.keys() != {"lo", "hi", "evidence"}:
+        return "invalid retrieval interval"
+    lo, hi = interval["lo"], interval["hi"]
+    if (type(lo) is not int or type(hi) is not int or not -(2**63) <= lo <= hi < 2**63
+            or interval["evidence"] != {"source": "Mirror", "receipt": None}):
+        return "invalid mirror retrieval bounds or evidence"
+
+    observed = receipt["terms_sha256"]
+    if status["status"] == "captured":
+        if observed != row.terms_sha256:
+            return "captured terms differ from the manifest pin"
+    else:
+        expected = {"kind": "TermsChange", "pinned_terms_sha256": row.terms_sha256,
+                    "observed_terms_sha256": observed, "snapshot": f"custody/week1/raw/{observed}"}
+        if observed == row.terms_sha256 or not status["custody"] or status.get("events") != [expected]:
+            return "pending receipt does not match its terms-change record"
+    if "receipt_sha256" in status and status["receipt_sha256"] != store.sha256_bytes(store.p8(receipt)):
+        return "receipt digest differs from the one recorded for this release"
+    return None
+
+
+def _status_error(status, row):
+    if not isinstance(status, dict) or (status.get("source_id"), status.get("release")) != row.key:
+        return "status does not identify the requested source and release"
+    if type(status.get("custody")) is not bool or (status.get("tier") not in ("T1", "T2") and not status["custody"]):
+        return "invalid custody declaration"
+    if "receipt" not in status or status["receipt"] not in (None, f"{row.stem}.json"):
+        return "incorrect receipt reference"
+    if status.get("status") == "pending":
+        refusal = status.get("refusal")
+        if not isinstance(refusal, dict) or refusal.get("code") != "FFOREST-REF-268":
+            return "pending status lacks its fetch refusal"
+    elif status.get("status") != "captured" or status.get("refusal") is not None:
+        return "invalid capture status"
+    return None
 
 
 def verify(st, rows):
@@ -35,65 +97,91 @@ def verify(st, rows):
             seen.add((code, rel))
             problems.append({"code": f"FFOREST-REF-{code}", "name": name, "path": rel, "detail": detail})
 
-    def check_object(digest, custody, size, what, owner):
-        path = st.object_path(digest, custody)
-        if not os.path.exists(path):
-            add(267, "MissingRegisteredArtifact", path, f"{what} of {owner} is not on disk")
-            return
-        actual = store.sha256_file(path)
-        if actual != digest:
-            add(218, "DigestMismatch", path, f"{what} of {owner}: recorded {digest}, recomputed {actual}")
-        elif size is not None and os.path.getsize(path) != size:
-            add(218, "DigestMismatch", path, f"{what} of {owner}: size {os.path.getsize(path)} != body_bytes {size}")
+    # Large state archives and shared terms need only one hash per stored path in this pass.
+    observations = {}
 
-    captured = pending = 0
+    def check_object(digest, custody, size, what):
+        path = st.object_path(digest, custody)
+        if path not in observations:
+            try:
+                info = os.stat(path, follow_symlinks=False)
+                if not stat.S_ISREG(info.st_mode):
+                    add(218, "DigestMismatch", path, f"{what} is not a regular raw object")
+                    return False
+                observations[path] = store.sha256_file(path), info.st_size
+            except FileNotFoundError:
+                add(267, "MissingRegisteredArtifact", path, f"{what} is missing")
+                return False
+            except OSError as err:
+                add(218, "DigestMismatch", path, f"{what} is unreadable: {err.strerror}")
+                return False
+        actual, actual_size = observations[path]
+        if actual != digest:
+            add(218, "DigestMismatch", path, f"{what}: expected {digest}, recomputed {actual}")
+            return False
+        if size is not None and actual_size != size:
+            add(218, "DigestMismatch", path, f"{what}: size {actual_size} != body_bytes {size}")
+            return False
+        return True
+
+    captured = 0
+    pending = []
     for row in rows:
         owner = f"{row.source_id}/{row.release}"
         status, spath = _load(st.status, row.stem)
-        if status is None or status == "corrupt":
-            add(267, "MissingRegisteredArtifact", spath, f"no readable status record for {owner}")
+        if status is None:
+            add(267, "MissingRegisteredArtifact", spath, f"no status record for {owner}")
             continue
-        has_receipt = status.get("receipt") is not None
-        receipt_ok = True
-        if has_receipt:
+        error = _status_error(status, row)
+        if error:
+            add(218, "DigestMismatch", spath, f"{owner}: {error}")
+            continue
+        if status["receipt"] is not None or status["status"] == "captured":
             receipt, rpath = _load(st.receipts, row.stem)
-            if receipt is None or receipt == "corrupt" or sorted(receipt) != sorted(store.RECEIPT_KEYS):
-                add(267 if receipt is None else 218, "MissingRegisteredArtifact" if receipt is None else "DigestMismatch",
-                    rpath, f"receipt of {owner} is missing or not a ten-key MirrorReceipt")
-                receipt_ok = False
-            else:
-                custody = bool(status.get("custody"))
-                check_object(receipt["content_sha256"], custody, receipt["body_bytes"], "content", owner)
-                check_object(receipt["terms_sha256"], custody, None, "terms bytes", owner)
-                check_object(receipt["headers_sha256"], True, None, "raw headers", owner)
-        if status.get("status") == "captured":
-            if has_receipt and receipt_ok:
-                captured += 1
-            else:
-                add(267, "MissingRegisteredArtifact", os.path.join(st.receipts, f"{row.stem}.json"),
-                    f"{owner} is recorded captured but its receipt is not usable")
-        elif status.get("status") == "pending":
-            pending += 1
-        else:
-            add(218, "DigestMismatch", spath, f"status of {owner} is neither captured nor pending")
-
-    for custody, directory in ((False, st.raw[False]), (True, st.raw[True])):
-        if not os.path.isdir(directory):
-            continue
-        for name in sorted(os.listdir(directory)):
-            path = os.path.join(directory, name)
-            if not _HEX64.match(name):
-                if ".part." in name:
-                    add(218, "DigestMismatch", path, "partial object left behind by an interrupted write")
+            if receipt is None or status["receipt"] is None:
+                add(267, "MissingRegisteredArtifact", rpath, f"missing registered receipt for {owner}")
                 continue
-            actual = store.sha256_file(path)
-            if actual != name:
-                add(218, "DigestMismatch", path, f"object named {name} hashes to {actual}")
+            error = _receipt_error(receipt, row, status)
+            if error:
+                add(218, "DigestMismatch", rpath, f"{owner}: {error}")
+                continue
+            custody = status["custody"]
+            valid = [
+                check_object(receipt["content_sha256"], custody, receipt["body_bytes"], f"content of {owner}"),
+                check_object(receipt["terms_sha256"], custody, None, f"terms of {owner}"),
+                check_object(receipt["headers_sha256"], True, None, f"headers of {owner}"),
+            ]
+            if not all(valid):
+                continue
+        if "unreceipted_content_sha256" in status:
+            digest = status["unreceipted_content_sha256"]
+            if not _digest(digest) or status["status"] != "pending" or status["receipt"] is not None:
+                add(218, "DigestMismatch", spath, f"invalid unreceipted content reference for {owner}")
+                continue
+            if not check_object(digest, True, None, f"unreceipted content of {owner}"):
+                continue
+        if status["status"] == "captured":
+            captured += 1
+        else:
+            pending.append(status)
+
+    for custody, directory in st.raw.items():
+        try:
+            names = sorted(os.listdir(directory))
+        except FileNotFoundError:
+            continue
+        except OSError as err:
+            add(218, "DigestMismatch", directory, f"unable to enumerate raw objects: {err.strerror}")
+            continue
+        for name in names:
+            path = os.path.join(directory, name)
+            if _digest(name):
+                check_object(name, custody, None, "stored object")
+            elif ".part." in name:
+                add(218, "DigestMismatch", path, "partial object left behind by an interrupted write")
 
     counts = {
-        "manifest_len": len(rows),
-        "captured": captured,
-        "pending": pending,
-        "identity": captured + pending == len(rows),
+        "manifest_len": len(rows), "captured": captured, "pending": len(pending),
+        "identity": captured + len(pending) == len(rows), "pending_statuses": pending,
     }
     return problems, counts

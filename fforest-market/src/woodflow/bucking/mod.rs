@@ -5,6 +5,7 @@
 //! inputs. A selected pattern covers the whole supplied stem interval; there is
 //! no implicit waste arc. Alternative draws are reported separately.
 
+pub mod slate_quota;
 mod record;
 mod quota;
 

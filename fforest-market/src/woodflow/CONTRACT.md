@@ -2,7 +2,8 @@
 
 Status: partial implementation of BD-192, BD-193, BD-194 and BD-197 (§0.4). Versions: exact-haul-v1,
 monthly-haul-assessment-v1, whole-trip-truck-capacity-v1, fixed-stock-allocation-v1, supplied-arc-bucking-v1,
-supplied-custody-v1, supplied-degradation-v1 and allocation-custody-v1.
+supplied-custody-v1, supplied-degradation-v1, allocation-custody-v1, supplied-quota-bucking-v1 and
+supplied-bucking-quotas-v1.
 Arithmetic is exact and pure.
 
 ## Purpose, layer, closure and unlock
@@ -23,6 +24,9 @@ allocate_fixed consumes paired immutable haul economics and route assessments, s
 period headroom. Closure and curtailment adjustments carry both availability and effective dates.
 optimize_bucking selects complete cut patterns over caller-supplied qualified arcs. It does not generate taper
 geometry, infer product qualification, render log rules or construct a PriceMatrix from observations.
+optimize_bucking_with_quotas searches all complete paths in the supplied graphs under up to eight explicit caps.
+slate_quota::optimize_bucking_quotas jointly chooses one complete pattern per stem from caller-supplied slates under
+finite shared outlet/product capacities. The solver's exact optimality scope is the supplied slate roster.
 replay_custody applies supplied lot events atomically; check_custody_closing compares an independent declared
 closing roster. project_degradation_utc computes per-cohort quality/value outcomes without changing stock.
 build_allocation_custody explicitly attributes original cut cohorts to allocated and stranded balances and
@@ -40,6 +44,13 @@ separate work. A product Digest32 identifies the caller's immutable specificatio
 or full ProductSpec is synthesized. These kernels do not complete BD-193 or BD-197.
 
 ## Public types and formats
+
+The graph solver exports BuckQuota, QuotaDraw and QuotaOutcome through the bucking module. Unlisted destinations
+are unrestricted in that API, and proved infeasibility is a typed QuotaOutcome::Infeasible.
+The separate slate_quota module's PatternSlate references an immutable supplied stem graph and lists complete paths by ordered arc IDs, with
+explicit slate evidence. BuckingQuota binds one outlet/product capacity, its complete quantity admission and
+evidence. QuotaRequest and QuotaLimits declare the finite scenario and arithmetic/search bounds. QuotaBuckingReport
+retains graph/slate/request identities, selected patterns and exact allocated/remaining capacity separately per draw.
 
 Inputs: HaulDenominator, HaulEvidence, QuantityRate, HaulLegKind, HaulLeg, HaulScope, NetbackInputs,
 PayloadRule, HaulCycleMinutes and TruckSchedule. HaulDenominator privately retains a positive
@@ -107,7 +118,20 @@ Equal netback uses lexicographic full-path order across ascending stem IDs. Each
 the exact feasible optimum with replayed paths and quantities, or proved infeasibility. Limits are
 eight cap dimensions, 8,192 retained states per draw and 262,144 candidate transitions per request.
 Exceeding a limit refuses 242. Each result binds the supplied graph roster, world condition, capacities
-and quota evidence. The plan's two-stem example yields $52 under a shared one-unit sawlog cap.
+and quota evidence. Unlisted destinations are unrestricted; retain the enclosing QuotaDraw.inputs when using
+individual patterns as a joint selection. The plan's two-stem example yields $52 under a shared one-unit sawlog cap.
+
+`slate_quota::optimize_bucking_quotas` validates every arc in every referenced graph, every supplied path and every capacity
+before search, including losing alternatives and unused buckets. Paths must chain the full start-to-terminal
+interval; every commercial destination in a path needs an explicit finite quota. Waste paths are explicit and
+retain signed values. Positive exact stem weights scale both values and quota use. One slate per stem/draw and
+one bucket per outlet/product are permitted. Quotas reset independently for each alternative draw.
+Exact branch-and-bound uses the sum of each remaining stem's best value as an upper bound. Equal bounds retain
+canonical tie candidates. A selected result is replayed against its complete source graphs, exact objective and
+all shared capacities. Infeasibility never drops a stem; exhausted work or search budgets return no optimum.
+Input, candidate, search and repeated-result metadata bounds prevent unbounded expansion. Results retain the
+evidence of competing paths and finite capacities, not just the selected pattern's evidence. The slate API admits
+up to 128 quota buckets, with every commercial path destination explicitly bounded, and caps result bytes at 32 MiB.
 
 Custody requires cut <= created <= available, created <= state_valid_from <= snapshot time, and source/event
 availability no later than the explicit as-of time. Events are chronological; equal-time events keep their
@@ -237,8 +261,11 @@ no G-SEP-1 certificate, full BD-193/BD-197 closure, GATE-WOOD-01 pass, FMT-OFFER
 command is claimed. Supplied custody events do not establish ownership, access, verified mill acceptance or
 disposal authority. Physical degradation and dispute-ledger accounting remain separate work. Supplied quality
 curves establish no field calibration, and their expiry does not establish a physical quantity loss.
-The quota result covers only supplied cut arcs, declared netbacks and explicit upper capacities.
-Verified grade, taper validity, Lagrangian quota prices and full BD-192 acceptance remain open.
+Supplied bucking does not establish verified grade, taper validity, optimality beyond the declared alternatives
+or full BD-192 completion. Unconstrained optimization and optimize_bucking_with_quotas cover complete paths in the
+supplied cut graphs; slate_quota::optimize_bucking_quotas covers only its explicitly supplied complete-pattern
+slates. The slate solver does not generate omitted alternatives. Lagrangian quota prices, dual certificates,
+contract admission and dispatch authority remain outside both APIs.
 
 ## Stack, lifts and analogues
 
@@ -258,6 +285,10 @@ from a planned assignment.
 Supplied bucking: optimize_bucking; cargo run -p fforest-market --example bucking_probe. Its tests include the
 $29-versus-$23 plan example, independent exhaustive path enumeration, exact fractional weights, negative values,
 canonical ties, per-draw separation, complete admission on unused arcs, resource limits and replay identities.
+Graph quotas: optimize_bucking_with_quotas. Supplied slates: slate_quota::optimize_bucking_quotas and
+cargo run -p fforest-market --example bucking_quota_probe. Tests include
+the plan's $52 two-stem answer, independent exhaustive joint enumeration, weighted quota accounting, per-draw
+capacity independence, negative explicit waste, canonical ties, full admission and no optimum after exhaustion.
 Custody: replay_custody, check_custody_closing and cargo run -p fforest-market --example custody_probe. Tests
 exercise conserving and planted-failure chains, atomicity, original-source attribution, chronology, full contexts,
 retired identities, exact fractions and no physical disappearance from scale, rejection or age.

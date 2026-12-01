@@ -156,8 +156,18 @@ programming accounts for downstream cuts; on the plan's six-arc example it retur
 Waste requires an explicit arc. Stem weights multiply quantity and money exactly, each stem has one pattern per
 draw, and alternative draws are reported separately. All arcs retain their physical and monetary definitions,
 including imported log-rule editions; even unused arcs are checked. Results bind the supplied world condition and
-keep the evidence limits of competing patterns. Geometry, product qualification, per-log rule evaluation and
-shared destination quotas remain separate work.
+keep the evidence limits of competing patterns. Geometry, product qualification and per-log rule evaluation
+remain separate work.
+
+Two joint bucking APIs support different inputs. `optimize_bucking_with_quotas` searches every complete path in
+the supplied graphs under up to eight explicit outlet/product caps, with unlisted destinations unrestricted.
+`bucking::slate_quota::optimize_bucking_quotas` chooses one complete pattern per stem from explicit candidate slates while
+sharing finite outlet/product quotas. In the plan's two-stem example, independent $29 choices would exceed a
+one-unit sawlog quota; the feasible joint optimum is $29 + $23 = $52. Exact stem weights apply to quota use as well
+as money. Each alternative draw gets its own capacity accounting, and canonical ties preserve deterministic
+choices. All supplied paths and capacities validate before search. Infeasible slates and exhausted search budgets
+return refusals; no stem is silently dropped and no unfinished search is reported as an optimum. The guarantee
+for the slate API is exact over the supplied slates, with their original graphs and evidence retained in the result.
 
 The custody kernel replays dated moves, splits, merges, scale tickets, rejections, accepted deliveries and
 disposals atomically. It checks exact conservation by product and by original cut source. A rejection or scale
@@ -219,6 +229,7 @@ cargo run -p fforest-market --example haul_probe
 cargo run -p fforest-market --example allocation_probe
 cargo run -p fforest-market --example allocation_custody_probe
 cargo run -p fforest-market --example bucking_probe
+cargo run -p fforest-market --example bucking_quota_probe
 cargo run -p fforest-market --example custody_probe
 cargo run -p fforest-market --example degrade_probe
 cargo run -p fforest-market --example market_clearing_probe

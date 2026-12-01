@@ -18,7 +18,9 @@ route costs, plus whole-trip fleet throughput from explicit jurisdiction/season 
 It also allocates supplied realized cut against shared outlet capacity, with dated closures and curtailments,
 exact per-stock conservation and separate deferred standing stock.
 Its bucking optimizer selects complete paths through supplied cut graphs, with exact stem weights and separate
-totals per realization draw. Taper, product qualification and per-log business-rule evaluation remain external.
+totals per realization draw. One joint API searches complete graph paths under explicit destination/product caps;
+another searches finite caller-supplied complete-pattern slates. Taper, product qualification and per-log business-rule
+evaluation remain external.
 Custody replays supplied lot events with exact source-cohort conservation; degradation projects supplied quality
 and value rules against original cut clocks. A value loss or expired product never removes physical stock.
 An explicit oldest-cut-first adapter connects an allocation's original source rows to conserving custody lots,
@@ -43,6 +45,9 @@ outside the routing roster. Canonical diagnostic records bind product/season, ev
 source declarations and graph identities; they are not FMT-OFFER-1 or sealed Landbase admission.
 BuckingContext, BuckArc, SuppliedStem and BuckingReport retain all arc inputs, full quantity/money definitions,
 an explicit WorldConditionId and complete optimal/greedy patterns. These are supplied-graph diagnostics.
+The graph API exports BuckQuota, QuotaDraw, QuotaOutcome and optimize_bucking_with_quotas. The separate
+bucking::slate_quota module exports PatternSlate, BuckingQuota, QuotaRequest, QuotaLimits and QuotaBuckingReport and retains complete graphs, every supplied
+candidate path, exact selected patterns and per-draw quota residuals. Optimality covers the declared slates only.
 CustodyContext, CutLotInput, CustodyLot, CustodyState, CustodyEvent, CustodyBatch and CustodyTransition retain
 full worlds, dated history and original source cohorts. DegradeRule and DegradationReport retain supplied rule
 editions and per-cohort outcomes. Their canonical diagnostic records are not the full FMT-LOT-1 format.
@@ -113,6 +118,8 @@ is used by the kernel. The independent known-answer generator uses Python's stan
 Library: value::land_expectation_value, value::compare_rotations and value::terminal_cash_to_match.
 Woodflow: evaluate_haul, assess_routes and truck_capacity; run cargo run -p fforest-market --example haul_probe.
 Allocation: allocate_fixed; run cargo run -p fforest-market --example allocation_probe.
+Bucking: optimize_bucking, optimize_bucking_with_quotas and bucking::slate_quota::optimize_bucking_quotas;
+run cargo run -p fforest-market --example bucking_quota_probe.
 Allocation-to-custody: build_allocation_custody; run cargo run -p fforest-market --example allocation_custody_probe.
 Custody: replay_custody and check_custody_closing; run cargo run -p fforest-market --example custody_probe.
 Degradation: project_degradation_utc; run cargo run -p fforest-market --example degrade_probe.

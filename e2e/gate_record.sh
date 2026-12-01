@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # BD-007 e2e: `xtask gate record`, `gate verify`, `gate closure` and `--register` against a temporary git repository
-# (steps 1-11 of the bead), driven by the integration test xtask/tests/gate_record_e2e.rs, which runs the real xtask
+# (steps 1-11 of the bead), driven by the integration test crates/xtask/tests/gate_record_e2e.rs, which runs the real xtask
 # binary wherever cargo runs it (under rch, a remote worker). Run from the repository root: bash e2e/gate_record.sh
 # Each step's JSON line is printed and appended to ${E2E_LOG_DIR:-target/e2e}/gate_record.ndjson.
 # Exit 0 when all 11 steps pass, 8 (spine §S10 verification failure) otherwise.

@@ -6,7 +6,7 @@
 # a duplicate for both records; NewTag/RetargetedTag carry full ids, decisions and reasons; a RePin cites three
 # verified fixture gate records and is NoOp naming the missing gate otherwise; moves are sorted and the digest
 # derive_key'd; a check writing no measurement document refuses 240; `xtask gate verify` passes; check-close-reasons
-# accepts gate=<id> closing BD-027 (close_reason_accepted). Driven by xtask/tests/gate_sub_02_e2e.rs, which runs the real xtask binary
+# accepts gate=<id> closing BD-027 (close_reason_accepted). Driven by crates/xtask/tests/gate_sub_02_e2e.rs, which runs the real xtask binary
 # wherever cargo runs it (under rch, a remote worker).
 # Run from the repository root:
 # bash e2e/gate_sub_02.sh

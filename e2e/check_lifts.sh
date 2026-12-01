@@ -3,9 +3,9 @@
 # FF-SIM-00 has no FMT-STACK-1 row), then on fixture trees built under target/e2e/check_lifts/ with a real git origin
 # repository and a fixture crate whose golden runs through a real `cargo test --locked -- --exact`: the clean lift
 # (verified, exit 0), a failing golden, a changed origin byte, a changed target byte, a renamed patch, a header edit and
-# a byte planted in a copy of xtask/src/blake3.rs (FFOREST-REF-519, exit 8), an Unverified pin replayed with --origin
+# a byte planted in a copy of crates/xtask/src/blake3.rs (FFOREST-REF-519, exit 8), an Unverified pin replayed with --origin
 # (candidate, exit 0), a dangling L-99 citation (check-contracts) and an uncited A-03 (FFOREST-REF-525, exit 8). No step
-# touches the network. Driven by xtask/tests/check_lifts_e2e.rs, which runs the real xtask binary wherever cargo runs
+# touches the network. Driven by crates/xtask/tests/check_lifts_e2e.rs, which runs the real xtask binary wherever cargo runs
 # it (under rch, a remote worker). Run from the repository root:
 # bash e2e/check_lifts.sh
 # Each step's JSON line is printed and appended to ${E2E_LOG_DIR:-target/e2e}/check_lifts.ndjson.

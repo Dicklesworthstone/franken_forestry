@@ -5,7 +5,7 @@
 # docs/delivery/drift/<k>/<probe hex>.json; an exact re-run returns the prior record (SHA-256 unchanged); a dry run
 # writes nothing; a force-moved tag is a RetargetedTag with both full ids; a record with no gate records holds every
 # move (NoOp with reason, no STACK-AMEND draft); usage errors exit 2, an unreachable origin 5, a corrupt store record
-# FFOREST-REF-218 (exit 8). Driven by xtask/tests/substrate_probe_e2e.rs, which runs the real xtask binary wherever
+# FFOREST-REF-218 (exit 8). Driven by crates/xtask/tests/substrate_probe_e2e.rs, which runs the real xtask binary wherever
 # cargo runs it (under rch, a remote worker).
 # Run from the repository root:
 # bash e2e/substrate_probe.sh

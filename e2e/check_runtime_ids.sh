@@ -3,7 +3,7 @@
 # from the real franken-stack.lock with a Cargo.lock and recorded cargo metadata per workspace (no network): a second
 # runtime in main (515), fsqlite in main (515), an origin mismatch (518), fa-core, fa_core and FA-core (563 each), and a
 # zero-id main with the candidate FF-AS-00 row (exit 0) and with an admitted one (515). Driven by
-# xtask/tests/check_runtime_ids_e2e.rs, which runs the real xtask binary wherever cargo runs it (under rch, a remote
+# crates/xtask/tests/check_runtime_ids_e2e.rs, which runs the real xtask binary wherever cargo runs it (under rch, a remote
 # worker).
 # Run from the repository root:
 # bash e2e/check_runtime_ids.sh

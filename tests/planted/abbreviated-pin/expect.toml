@@ -1,4 +1,4 @@
-# BD-020 planted fixture `abbreviated-pin` (layout: xtask/src/planted.rs).
+# BD-020 planted fixture `abbreviated-pin` (layout: crates/xtask/src/planted.rs).
 description = "An FF-FA-00 git pin whose commit is a 12-digit abbreviation (FFOREST-REF-529 PinUnretrievable, P-10)."
 owner_bead = "BD-012"
 check = "check-pins"

@@ -38,7 +38,7 @@ cases = [
 failed = False
 with log.open('w', encoding='utf8') as output:
     for name, operation, exit_code, expected in cases:
-        data = (root / 'fforest-core/tests/fixtures/measurand' / (name + '.json')).read_bytes()
+        data = (root / 'crates/fforest-core/tests/fixtures/measurand' / (name + '.json')).read_bytes()
         request = json.dumps({'op': operation, 'input': json.loads(data)}, sort_keys=True, separators=(',', ':')).encode()
         result = subprocess.run([binary], input=request, capture_output=True)
         if result.stderr:
@@ -48,7 +48,7 @@ with log.open('w', encoding='utf8') as output:
         except ValueError:
             observed = {'invalid_stdout': result.stdout.decode('utf8', 'replace')}
         if expected == 'golden':
-            golden = (root / 'fforest-core/tests/golden/units/measurand_plain.json').read_bytes()
+            golden = (root / 'crates/fforest-core/tests/golden/units/measurand_plain.json').read_bytes()
             expected = json.loads(golden)
             ok = result.stdout == golden + b'\n'
         elif isinstance(expected, str):

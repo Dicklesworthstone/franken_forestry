@@ -1,4 +1,4 @@
-# BD-020 planted fixture `github-workflows` (layout: xtask/src/planted.rs).
+# BD-020 planted fixture `github-workflows` (layout: crates/xtask/src/planted.rs).
 description = "A .github/workflows/*.yml file (FFOREST-REF-523: CI is xtask ci, §31.8)."
 owner_bead = "BD-004"
 check = "check-allowlist"

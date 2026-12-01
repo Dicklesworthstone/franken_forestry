@@ -2,7 +2,7 @@
 # BD-016 e2e: `xtask check-crossings` (522/563) and `xtask check-formats` (520) on the real tree (both exit 0;
 # registries/crossings.toml has 16 rows) and on a synthetic temp-dir fixture tree, clean and with eight planted defects
 # (main->ingest edge, fsqlite in main, ingest->ledger path dep, never-named path, unknown ClosureId, duplicate row: 522;
-# FA package: 563; sibling type in a format: 520), driven by xtask/tests/closure_crossings_e2e.rs, which runs the real
+# FA package: 563; sibling type in a format: 520), driven by crates/xtask/tests/closure_crossings_e2e.rs, which runs the real
 # xtask binary wherever cargo runs it (under rch, a remote worker). Run from the repository root:
 # bash e2e/closure_crossings.sh
 # Each step's JSON line is printed and appended to ${E2E_LOG_DIR:-target/e2e}/closure_crossings.ndjson.

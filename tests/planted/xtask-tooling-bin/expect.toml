@@ -1,4 +1,4 @@
-# BD-020 planted fixture `xtask-tooling-bin` (layout: xtask/src/planted.rs).
+# BD-020 planted fixture `xtask-tooling-bin` (layout: crates/xtask/src/planted.rs).
 description = "Positive control for unlisted-bin: the Tooling package xtask declaring its own bin `xtask` explicitly passes check-allowlist (and every other step)."
 owner_bead = "BD-004"
 check = "check-allowlist"

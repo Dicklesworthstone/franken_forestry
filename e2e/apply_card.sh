@@ -31,7 +31,7 @@ for line in build.read_text().splitlines():
 if binary is None:
     raise SystemExit('build did not return the probe executable')
 
-fixtures = root / 'fforest-core/tests/fixtures/conversion_apply'
+fixtures = root / 'crates/fforest-core/tests/fixtures/conversion_apply'
 def request(name, value, input_unit=21, output_unit=21, export=None):
     card = json.loads((fixtures / name).read_bytes())
     return {

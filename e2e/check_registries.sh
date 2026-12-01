@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # BD-008 e2e: `xtask check-registries` over a copy of the clean tree, then over fresh copies with one planted change
 # each (6 refusals of FFOREST-REF-528; 2 passes, the clean tree and the pending M0 gate), driven by the
-# integration test xtask/tests/check_registries_e2e.rs, which runs the real xtask binary wherever cargo runs it (under rch, a remote
+# integration test crates/xtask/tests/check_registries_e2e.rs, which runs the real xtask binary wherever cargo runs it (under rch, a remote
 # worker). Run from the repository root: bash e2e/check_registries.sh
 # Each step's JSON line is printed and appended to ${E2E_LOG_DIR:-target/e2e}/check_registries.ndjson.
 # Exit 0 when all 8 steps pass, 8 (spine §S10 verification failure) otherwise.

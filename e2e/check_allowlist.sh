@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # BD-004 e2e: `xtask check-allowlist` over a copy of the clean tree, then over the same copy with each planted fixture
-# from xtask/tests/fixtures/allowlist/e2e/ (12 refusals, 5 passes), driven by the integration test
-# xtask/tests/check_allowlist_e2e.rs, which runs the real xtask binary wherever cargo runs it (under rch, a remote
+# from crates/xtask/tests/fixtures/allowlist/e2e/ (12 refusals, 5 passes), driven by the integration test
+# crates/xtask/tests/check_allowlist_e2e.rs, which runs the real xtask binary wherever cargo runs it (under rch, a remote
 # worker). Run from the repository root: bash e2e/check_allowlist.sh
 # Each step's JSON line is printed and appended to ${E2E_LOG_DIR:-target/e2e}/check_allowlist.ndjson.
 # Exit 0 when all 17 steps pass, 8 (spine §S10 verification failure) otherwise.

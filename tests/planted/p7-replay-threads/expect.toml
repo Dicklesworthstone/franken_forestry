@@ -1,4 +1,4 @@
-# BD-020 planted fixture `p7-replay-threads` (layout: xtask/src/planted.rs).
+# BD-020 planted fixture `p7-replay-threads` (layout: crates/xtask/src/planted.rs).
 description = "P-7: 1-thread and 4-thread replay digests must be equal; the plant makes them differ. Pending: BD-077 (check-substrate's P-7 legs) supplies the plant and the refusal code when it activates this fixture."
 owner_bead = "BD-077"
 check = "check-substrate"

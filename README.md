@@ -54,17 +54,17 @@ exercises every load-bearing mechanism.
 
 ## Using the implemented foundations
 
-The dependency-free [core crate](fforest-core/src/lib.rs) provides these building blocks:
+The dependency-free [core crate](crates/fforest-core/src/lib.rs) provides these building blocks:
 
 | Module | Available behavior |
 |---|---|
-| [`time`](fforest-core/src/time.rs) | Full-range microsecond timestamps, exact day counts, temporal evidence stamps, anchor-bounded availability queries, retrospective period queries and exact source/vintage selection |
-| [`ids`](fforest-core/src/ids.rs) | Distinct identifier types, checked parsing for 22 CLI prefixes, canonical replay anchors and domain-separated content addresses |
-| [`sha256`](fforest-core/src/sha256.rs) | Streaming external-data checksums, distinct from internal BLAKE3 identifiers |
-| [`canonical`](fforest-core/src/canonical.rs) | Strict P-8 JSON bytes; typed identifier, time and quantity adapters; exact native integers, quoted wide integers and ES2015 floating-point spellings |
-| [`units`](fforest-core/src/units/mod.rs) | Checked rational arithmetic, typed quantities, 21 registered units, exact definitional conversions, explicit moisture conversions and admitted decimal quantities; edition-aware measurement identities, directional card mappings, distribution specifications, exact validity boxes and immutable conversion-card data |
-| [`snapshot`](fforest-core/src/snapshot.rs) | Immutable publication metadata, witness-independent snapshot identity, stored and reference-only document references, and canonical provenance bytes |
-| [`money`](fforest-core/src/money.rs) | Basis-aware money with admitted accounting-unit scales, all nine signed rounding laws, checked exact arithmetic and certified annual/continuous discounting with replayable proof records |
+| [`time`](crates/fforest-core/src/time.rs) | Full-range microsecond timestamps, exact day counts, temporal evidence stamps, anchor-bounded availability queries, retrospective period queries and exact source/vintage selection |
+| [`ids`](crates/fforest-core/src/ids.rs) | Distinct identifier types, checked parsing for 22 CLI prefixes, canonical replay anchors and domain-separated content addresses |
+| [`sha256`](crates/fforest-core/src/sha256.rs) | Streaming external-data checksums, distinct from internal BLAKE3 identifiers |
+| [`canonical`](crates/fforest-core/src/canonical.rs) | Strict P-8 JSON bytes; typed identifier, time and quantity adapters; exact native integers, quoted wide integers and ES2015 floating-point spellings |
+| [`units`](crates/fforest-core/src/units/mod.rs) | Checked rational arithmetic, typed quantities, 21 registered units, exact definitional conversions, explicit moisture conversions and admitted decimal quantities; edition-aware measurement identities, directional card mappings, distribution specifications, exact validity boxes and immutable conversion-card data |
+| [`snapshot`](crates/fforest-core/src/snapshot.rs) | Immutable publication metadata, witness-independent snapshot identity, stored and reference-only document references, and canonical provenance bytes |
+| [`money`](crates/fforest-core/src/money.rs) | Basis-aware money with admitted accounting-unit scales, all nine signed rounding laws, checked exact arithmetic and certified annual/continuous discounting with replayable proof records |
 
 Unit arithmetic preserves dimension, basis and the admitted unit definition. Green and oven-dry mass are distinct
 types. Exact quantities enter arithmetic through an explicit `UnitRegistry`; matching numeric unit IDs alone do
@@ -79,12 +79,12 @@ include a record only when its availability interval ends at or before the decis
 supplied cell anchor. Publication queries match both source and vintage. Snapshot identity excludes the attached
 witness, so adding witness evidence does not change the identity of the publication it describes.
 
-The [ledger crate](fforest-ledger/CONTRACT.md) provides durable CAS storage, framed append-only journals,
+The [ledger crate](crates/fforest-ledger/CONTRACT.md) provides durable CAS storage, framed append-only journals,
 anchored rebuildable projections and read-only verification of committed history and its transitive evidence.
 Verification checks referenced bytes; it does not repair missing evidence, certify a storage model, or grant
 authority to act.
 
-The [claim crate](fforest-claim/CONTRACT.md) now provides checked evidence meets, semantic interval types,
+The [claim crate](crates/fforest-claim/CONTRACT.md) now provides checked evidence meets, semantic interval types,
 anchored immutable state assessments, evidence-color composition, contract calibration inheritance and exact absence inference. Negative
 surveys account for detection, false positives and explicit repeat dependence. Historical occupancy, uncertain
 current occupancy and expiring clearance remain separate values. These kernels do not yet implement the full
@@ -101,7 +101,7 @@ of the pinned accounting registry remain future work.
 
 ### Reconcile inventory, route haul, clear markets and compare rotations
 
-The [inventory kernel](fforest-growth/src/inventory/CONTRACT.md) reconciles independently supplied closing stock
+The [inventory kernel](crates/fforest-growth/src/inventory/CONTRACT.md) reconciles independently supplied closing stock
 against opening stock, gross growth, mortality, realized harvest, signed remeasurement and paired age/product
 reclassification. Harvest comes from dated bookings and explicit correction chains. Repeated booking identities
 are errors; distinct bookings are counted even when they share a source. Every age/product cell must reconcile
@@ -119,9 +119,9 @@ terms. It projects diameter, height and surviving trees per acre for one to five
 accounts for gross basal-area growth and subtracts mortality at the grown diameter. In the
 synthetic one-year example, 100 trees per acre at 10 inches become 80 survivors per acre at
 12 inches. Stand basal area rises from 54.54 to 62.83 square feet per acre even as tree count
-falls. The example supplies its own coefficients. [Growth contract](fforest-growth/CONTRACT.md)
+falls. The example supplies its own coefficients. [Growth contract](crates/fforest-growth/CONTRACT.md)
 
-The [landbase routing kernel](fforest-landbase/CONTRACT.md) searches an explicitly supplied road graph using exact
+The [landbase routing kernel](crates/fforest-landbase/CONTRACT.md) searches an explicitly supplied road graph using exact
 integer millimetres. Each month selects its own available shortest path; equal distances are resolved by the full
 edge sequence, and identical monthly winners merge into one season mask. Routes retain exact road-class totals and
 source identities. Missing attachments, seasonal closures, disconnected paths and mixed distance bases produce
@@ -129,7 +129,7 @@ explicit gaps. Market attachment must match the mill's haul cell. Off-property a
 Transferred evidence, and resource limits produce errors rather than partial route tables. GIS compilation, sealed
 Landbase loading, vehicle limits and legal-access admission remain separate work.
 
-The [woodflow kernel](fforest-market/src/woodflow/CONTRACT.md) joins those monthly paths to explicitly supplied
+The [woodflow kernel](crates/fforest-market/src/woodflow/CONTRACT.md) joins those monthly paths to explicitly supplied
 product prices and freight costs. Loaded, empty-return, backhaul, loading, queue and unloading charges retain their
 own units and evidence. Fixed charges and distance rates produce an exact netback and economic reach, with a single
 HalfEven export to millimetres. Each month's actual route retains its distance, costs, remaining margin and any
@@ -194,7 +194,7 @@ fixtures are `Assumed` and Sim-only. Missing applicable rules remain indetermina
 applicable storage-stage rule without restarting the cut clock; historical projections need the corresponding
 earlier custody snapshot. Full product admission, physical-loss accounting and field calibration remain open.
 
-The [market response kernel](fforest-market/src/market/CONTRACT.md) clears one supplied piecewise supply curve
+The [market response kernel](crates/fforest-market/src/market/CONTRACT.md) clears one supplied piecewise supply curve
 against one demand curve. It finds the first exact crossing, the least quantity on an overlap, or an explicit
 no-trade/capacity-bound price band. Different knot grids and nonmonotone prices are supported. The plan's shifted
 examples remain exactly `(260/3, 56/3)` and `(1700/21, 416/21)` until their requested quantity/price exports produce
@@ -205,7 +205,7 @@ it subtracts baseline flow once and retains the prescribed zero-price floor. Eve
 carries an explicit world-condition identity and `NotCalibrated`. These are calculations on supplied scenarios,
 with no fitted elasticity, inferred market curve, executable quote or settlement transaction.
 
-The [valuation kernel](fforest-market/src/value/CONTRACT.md) evaluates an explicitly supplied recurring cash-flow
+The [valuation kernel](crates/fforest-market/src/value/CONTRACT.md) evaluates an explicitly supplied recurring cash-flow
 schedule at a positive annual discount rate. It computes land expectation value, ranks alternatives before rounding,
 retains exact ties, and solves the terminal cash adjustment needed to match another rotation. Annual carry must be
 explicitly included or excluded. A supplied denominator retains its admitted physical unit and measurement identity,
@@ -213,7 +213,7 @@ so cash per acre, cash per hectare and whole-property cash cannot silently becom
 schedule, rate, economic basis and evidence references. This is valuation of caller-supplied scenarios; it does not
 generate a growth forecast or certify an appraisal.
 
-The [forecast scoring kernel](fforest-verify/CONTRACT.md) admits finite predictive laws with exact probabilities
+The [forecast scoring kernel](crates/fforest-verify/CONTRACT.md) admits finite predictive laws with exact probabilities
 and provides CRPS, Brier and interval scores, randomized PIT and central coverage checks. Auction scores combine the
 published status with the conditional normalized price. Unpublished results remain Missing; outcomes outside the
 registered status roster remain Void. Neither becomes a zero loss. Missing-result score bounds use the full frozen
@@ -223,7 +223,7 @@ For paired comparisons, `ForecastRaceUnit` freezes candidate and baseline predic
 weights before resolution. It scores each observed binary outcome with Brier loss or each scalar outcome
 with finite-law CRPS on the registered support. Missing, void and redacted slots stay in the denominator
 and receive the worst registered difference. The result includes their separate counts, the weighted
-mean loss difference and the bounded input for one race update. [Forecast scoring contract](fforest-verify/CONTRACT.md)
+mean loss difference and the bounded input for one race update. [Forecast scoring contract](crates/fforest-verify/CONTRACT.md)
 
 Run the implemented APIs with the pinned Rust toolchain:
 
@@ -262,7 +262,7 @@ then records a closure when the seasonal alternative becomes unavailable. The va
 demonstrates how carry and a terminal-cash change affect a ranking. The scoring probe distinguishes a published
 award, an unpublished result and an out-of-roster withdrawal while scoring a deliberately wrong point forecast.
 
-The [core contract](fforest-core/CONTRACT.md) records the implemented scope and remaining integration work.
+The [core contract](crates/fforest-core/CONTRACT.md) records the implemented scope and remaining integration work.
 These APIs support the remaining claim and domain implementations; they do not yet close M0.
 
 ### Inspect a retained store
@@ -288,7 +288,7 @@ up to the requested number of bytes beginning at `--offset` (default zero). For 
 M0 output is a canonical JSON payload or registered refusal followed by one newline. CAS get returns verified
 payload bytes encoded as hexadecimal. An absent requested root is a stale reference (217/exit 6); a missing
 retained child is integrity damage (218/exit 8). Resource limits exit 4 without mislabeling data as corrupted.
-The [CLI contract](fforest-cli/CONTRACT.md) describes these boundaries and the remaining command surface.
+The [CLI contract](crates/fforest-cli/CONTRACT.md) describes these boundaries and the remaining command surface.
 
 After changing registered adapters, regenerate and check the derived surface:
 
@@ -314,6 +314,10 @@ may claim, so nothing is announced ahead of the evidence that would support it.
 
 | Path | Contents |
 |---|---|
+| [`crates/`](crates) | The main workspace's crates: `fforest-core` and the other `fforest-*` crates, and `xtask` (the CI checks) |
+| [`ingest/`](ingest) | The sealed ingest workspace; its crates sit in `ingest/crates/` |
+| [`registries/`](registries) | The TOML registries the code and the checks read: units, identifiers, refusals, gates, layers, crossings, lifts, verbs, allowlists, schedule |
+| [`e2e/`](e2e), [`tests/planted/`](tests/planted) | End-to-end scripts with NDJSON logs, and the planted-negative fixtures each check must refuse |
 | [`COMPREHENSIVE_PLAN_FOR_FRANKEN_FORESTRY.md`](COMPREHENSIVE_PLAN_FOR_FRANKEN_FORESTRY.md) | The assembled plan: 42 sections and Appendices A–I (data catalogue, licensing, glossary, registries, refusal catalogue) |
 | [`planning/plan_parts/`](planning/plan_parts) | The plan's source parts, one per owner. Edit these, then reassemble the root plan |
 | [`.beads/issues.jsonl`](.beads/issues.jsonl) | The br export of implementation beads and work-package epics, with acceptance criteria and dependency edges |

@@ -7,7 +7,7 @@ import testsupport  # noqa: F401  (puts this directory on sys.path)
 import tomlsubset
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-CORPUS = os.path.join(REPO, "fforest-core", "tests", "fixtures", "registry")
+CORPUS = os.path.join(REPO, "crates", "fforest-core", "tests", "fixtures", "registry")
 
 
 def expectations():

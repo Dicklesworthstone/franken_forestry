@@ -1,8 +1,0 @@
-@@ old
-publish.workspace = true
-@@ new
-publish.workspace = true
-
-[dependencies]
-asupersync = { path = "../planted-vendor/asupersync" }
-@@ end

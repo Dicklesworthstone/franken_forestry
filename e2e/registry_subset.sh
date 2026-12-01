@@ -15,7 +15,7 @@ cd "$ROOT"
 LOG_DIR="${E2E_LOG_DIR:-target/e2e}"
 mkdir -p "$LOG_DIR"
 LOG="$LOG_DIR/registry_subset.ndjson"
-CORPUS=fforest-core/tests/fixtures/registry
+CORPUS=crates/fforest-core/tests/fixtures/registry
 # Under rch the tests compile and run on a remote worker that may not share this host's OS; the private target dir
 # keeps those artifacts away from target/. Without rch the variable is ignored.
 BUILD_DIR="$ROOT/target/e2e-build"

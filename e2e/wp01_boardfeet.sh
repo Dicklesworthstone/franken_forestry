@@ -28,7 +28,7 @@ for line in build.read_text().splitlines():
 if binary is None:
     raise SystemExit('build did not return the probe executable')
 
-golden = root / 'fforest-core/tests/golden/units'
+golden = root / 'crates/fforest-core/tests/golden/units'
 nominal = json.loads((golden / 'boardfeet_nominal.json').read_bytes())
 cases = [
     ('piece', 'piece', 0, {
@@ -43,7 +43,7 @@ cases = [
 failed = False
 with log.open('w', encoding='utf8') as output:
     for name, operation, exit_code, expected in cases:
-        data = (root / 'fforest-core/tests/fixtures/boardfeet' / (name + '.json')).read_bytes()
+        data = (root / 'crates/fforest-core/tests/fixtures/boardfeet' / (name + '.json')).read_bytes()
         request = json.dumps({'op': operation, 'input': json.loads(data)}, sort_keys=True, separators=(',', ':')).encode()
         result = subprocess.run([binary], input=request, capture_output=True)
         if result.stderr:

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # BD-022 e2e: registries/card_conventions.toml against the golden, then the string-level basis fixture with the row
 # removed (FFOREST-REF-531) and restored ("Moisture.DryBasis", 10,800 MPa at 12%), driven by the fforest-core
-# integration test fforest-core/tests/card_conventions_e2e.rs wherever cargo runs it (under rch, a remote worker).
+# integration test crates/fforest-core/tests/card_conventions_e2e.rs wherever cargo runs it (under rch, a remote worker).
 # Run from the repository root: bash e2e/card_conventions.sh
 # Each step's JSON line (input_sha256 = SHA-256 of the registry bytes the step used) is printed and appended to
 # ${E2E_LOG_DIR:-target/e2e}/card_conventions.ndjson. Exit 0 when all 3 steps pass, 8 otherwise.

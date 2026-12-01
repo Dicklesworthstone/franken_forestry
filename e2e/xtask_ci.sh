@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# BD-021 e2e: the real `xtask ci` (§31.10, ADR-SCOPE-05), driven by xtask/tests/ci_e2e.rs (an ignored test: the
+# BD-021 e2e: the real `xtask ci` (§31.10, ADR-SCOPE-05), driven by crates/xtask/tests/ci_e2e.rs (an ignored test: the
 # ci run's own `cargo test --locked` step would otherwise run it again), which runs the real xtask binary wherever
 # cargo runs it (under rch, a remote worker) on a fresh repository holding the working tree, fixture hosts.toml
 # (a local and a build row for the running os/arch) and the tracker export: a local-host run (exit 0, receipt note),

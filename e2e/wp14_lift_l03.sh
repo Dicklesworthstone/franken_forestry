@@ -5,7 +5,7 @@
 # of fforest-core re-headered for a file:// fixture origin carrying the real origin bytes): the clean replay with the
 # real golden run once, six planted copies refusing FFOREST-REF-519 (exit 8), an Unverified pin replayed with
 # --origin (candidate) and the three Random123 known answers (the lifted inline test). Driven by
-# xtask/tests/lift_e2e.rs; no step touches the network. Run from the repository root: bash e2e/wp14_lift_l03.sh
+# crates/xtask/tests/lift_e2e.rs; no step touches the network. Run from the repository root: bash e2e/wp14_lift_l03.sh
 # Each step's JSON line is printed and appended to ${E2E_LOG_DIR:-target/e2e}/BD-442.jsonl.
 # Exit 0 when all 13 steps pass, 8 (spine §S10 verification failure) otherwise.
 set -euo pipefail

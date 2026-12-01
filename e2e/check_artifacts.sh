@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # BD-626 e2e: `xtask check-artifacts` on the real tracker export (exit 0), then on three fixtures (the review A01
 # downstream-codec shape, exit 8; the standalone gate export and its intake, exit 0; a closed undeclared bead, exit 8),
-# driven by the integration test xtask/tests/check_artifacts_e2e.rs, which runs the real xtask binary wherever cargo runs it
+# driven by the integration test crates/xtask/tests/check_artifacts_e2e.rs, which runs the real xtask binary wherever cargo runs it
 # (under rch, a remote worker). rch does not sync .beads/, so the export is first staged under e2e/logs/tracker/.
 # Run from the repository root: bash e2e/check_artifacts.sh
 # Each step's JSON line is printed and appended to ${E2E_LOG_DIR:-target/e2e}/check_artifacts.ndjson.

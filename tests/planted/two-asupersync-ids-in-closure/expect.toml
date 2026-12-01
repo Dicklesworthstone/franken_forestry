@@ -1,4 +1,4 @@
-# BD-020 planted fixture `two-asupersync-ids-in-closure` (layout: xtask/src/planted.rs).
+# BD-020 planted fixture `two-asupersync-ids-in-closure` (layout: crates/xtask/src/planted.rs).
 description = "One closure (main) resolves two asupersync package ids, 0.7.0 and 0.6.0 (the more-than-one arm of FFOREST-REF-515, active before FF-AS-00 is admitted). Path stand-ins under planted-vendor/."
 owner_bead = "BD-011"
 check = "check-runtime-ids"

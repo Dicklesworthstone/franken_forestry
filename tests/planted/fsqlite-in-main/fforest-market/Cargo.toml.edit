@@ -1,8 +1,0 @@
-@@ old
-publish.workspace = true
-@@ new
-publish.workspace = true
-
-[dependencies]
-fsqlite = { path = "../planted-vendor/fsqlite" }
-@@ end

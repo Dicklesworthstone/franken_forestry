@@ -1,8 +1,8 @@
 @@ old
-    "fforest-cli",
+    "crates/fforest-cli",
 ]
 @@ new
-    "fforest-cli",
-    "fforest-slot12",
+    "crates/fforest-cli",
+    "crates/fforest-slot12",
 ]
 @@ end

@@ -1,5 +1,5 @@
-# BD-020 planted fixture `changed-lift-byte` (layout: xtask/src/planted.rs).
-description = "One byte of L-08's lifted target xtask/src/blake3.rs changed (an IV word), replayed against an origin repository the runner builds from the reconstructed fs-blake3 blob 5cf0614a (FF-SIM-00 is withheld, so the owner's run passes --origin) (FFOREST-REF-519 LiftDrift). Step 3 runs L-08's golden, which the change breaks."
+# BD-020 planted fixture `changed-lift-byte` (layout: crates/xtask/src/planted.rs).
+description = "One byte of L-08's lifted target crates/xtask/src/blake3.rs changed (an IV word), replayed against an origin repository the runner builds from the reconstructed fs-blake3 blob 5cf0614a (FF-SIM-00 is withheld, so the owner's run passes --origin) (FFOREST-REF-519 LiftDrift). Step 3 runs L-08's golden, which the change breaks."
 owner_bead = "BD-017"
 check = "check-lifts"
 code = 519

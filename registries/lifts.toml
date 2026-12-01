@@ -12,7 +12,7 @@ unlock = "M0"
 [[lift.file]]
 path = "crates/fs-blake3/src/lib.rs"
 blob = "5cf0614a86d6ec7cf17a43b0e345ef74a6575a50"
-edits = ["e418bcb365df85f6f596fe89e3da4f3e783db32ce48f2e0350a06eec228d33f2"]
+edits = ["fc0dffa1991300370da4141c053ed87e50c8ddf2c144b0e8de0ed49c35755d7f"]
 excluded_ranges = ["29–29"]
 # L-01 is byte-identical to the hash bytes retained for L-08. Its source pin stays candidate under FF-SIM-00
 # until the P-10 owner action lands; this row does not assert GATE-LIFT-01 or origin-corpus certification.
@@ -26,7 +26,7 @@ unlock = "M0"
 [[lift.file]]
 path = "crates/fs-blake3/src/lib.rs"
 blob = "5cf0614a86d6ec7cf17a43b0e345ef74a6575a50"
-edits = ["0474c0d2af1f575c7d368d28229e74349d0ce2b8c239d3b0aba6fd81eb495a6c"]
+edits = ["af403c86b4b180d81acf98f51155486d55a99440a7bd4b4238e7f809f1267d19"]
 excluded_ranges = ["29–29"]
 [[lift]]
 id = "L-03"
@@ -38,7 +38,7 @@ unlock = "M0"
 [[lift.file]]
 path = "crates/fs-rand/src/philox.rs"
 blob = "bff6d92486d892cf35346bdbeb8404bcc4dfb853"
-edits = ["4d4b8b0b22c228ab8bdb91276c2688833f8eb3288879182a0ad45dcd5cfd1f75"]
+edits = ["70091eda749da6af70e1a31c09f1c5d981c7df3d86c8cb0fab8a249df5909e03"]
 excluded_ranges = []
 [[analogue]]
 id = "A-01"

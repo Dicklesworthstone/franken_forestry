@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # BD-013 e2e: `xtask check-caps` over a copy of the repository, then over fresh copies with one fixture case each from
-# xtask/tests/fixtures/caps/ (14 planted cases refusing FFOREST-REF-516 with exactly the expected lines; 6 passes: the
+# crates/xtask/tests/fixtures/caps/ (14 planted cases refusing FFOREST-REF-516 with exactly the expected lines; 6 passes: the
 # real tree with --json, and the clean fixture, entropy, capability, confinement and exception cases), driven by the
-# integration test xtask/tests/check_caps_e2e.rs, which runs the real xtask binary wherever cargo runs it (under rch, a
+# integration test crates/xtask/tests/check_caps_e2e.rs, which runs the real xtask binary wherever cargo runs it (under rch, a
 # remote worker). Run from the repository root: bash e2e/check_caps.sh
 # Each step's JSON line is printed and appended to ${E2E_LOG_DIR:-target/e2e}/check_caps.ndjson.
 # Exit 0 when all 20 steps pass, 8 (spine §S10 verification failure) otherwise.

@@ -1,4 +1,4 @@
-"""§30.6 registry TOML subset reader (Python port of fforest-core/src/registry.rs, BD-028).
+"""§30.6 registry TOML subset reader (Python port of crates/fforest-core/src/registry.rs, BD-028).
 
 Python 3 standard library only. Accepts UTF-8; single-line basic and literal strings; bare and dotted bare keys;
 tables; arrays of tables (including subtables of the last element); arrays (multi-line, trailing comma, comments);
@@ -7,7 +7,7 @@ CRLF. Everything else is refused with FFOREST-REF-527 RegistryOutsideSubset (exi
 construct. Nothing is repaired: input either parses exactly or is refused.
 
 The ok / 527@<line> <Construct> verdict on the shared fixture corpus must equal the Rust reader's
-(tools/week1/test_tomlsubset.py reads fforest-core/tests/fixtures/registry/expect.tsv).
+(tools/week1/test_tomlsubset.py reads crates/fforest-core/tests/fixtures/registry/expect.tsv).
 """
 
 REFUSAL_CODE = 527

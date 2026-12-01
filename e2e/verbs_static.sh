@@ -4,7 +4,7 @@
 # an MCP bucket past seven: FFOREST-REF-218, exit 8), `xtask check-allowlist` with an M3 row placed in dispatch (523,
 # exit 8) or as a locked name (exit 0), the FMT-DRIFT-1 output fixture (verifies; unsorted moves and a foreign probe
 # 218), and `xtask check-contracts` on a contract citing `fforest substrate nope` (525, exit 8). Driven by
-# xtask/tests/verbs_static_e2e.rs, which runs the real xtask binary wherever cargo runs it (under rch, a remote worker).
+# crates/xtask/tests/verbs_static_e2e.rs, which runs the real xtask binary wherever cargo runs it (under rch, a remote worker).
 # Run from the repository root:
 # bash e2e/verbs_static.sh
 # Each step's JSON line is printed and appended to ${E2E_LOG_DIR:-target/e2e}/verbs_static.ndjson.

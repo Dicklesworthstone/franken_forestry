@@ -1,8 +1,8 @@
 [workspace]
 resolver = "3"
 members = [
-    "fforest-geo",
-    "fforest-ingest",
+    "crates/fforest-geo",
+    "crates/fforest-ingest",
 ]
 
 [workspace.package]

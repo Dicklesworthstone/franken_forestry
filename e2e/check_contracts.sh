@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # BD-003 e2e: `xtask check-contracts` over a copy of the clean tree, then over fresh copies with one planted defect
 # each (5 refusals of FFOREST-REF-525, 1 pass), driven by the integration test
-# xtask/tests/check_contracts_e2e.rs, which runs the real xtask binary wherever cargo runs it (under rch, a remote
+# crates/xtask/tests/check_contracts_e2e.rs, which runs the real xtask binary wherever cargo runs it (under rch, a remote
 # worker). Run from the repository root: bash e2e/check_contracts.sh
 # Each step's JSON line is printed and appended to ${E2E_LOG_DIR:-target/e2e}/check_contracts.ndjson.
 # Exit 0 when all 6 steps pass, 8 (spine §S10 verification failure) otherwise.

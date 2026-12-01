@@ -1,4 +1,4 @@
-# BD-020 planted fixture `retired-refusal-prefix` (layout: xtask/src/planted.rs).
+# BD-020 planted fixture `retired-refusal-prefix` (layout: crates/xtask/src/planted.rs).
 description = "A retired `FFOR-REF-` refusal-code string in a scanned .rs file (FFOREST-REF-523, ADR-NAME-01)."
 owner_bead = "BD-002"
 check = "check-names"

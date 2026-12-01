@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# BD-020 e2e: `xtask planted` over tests/planted/ (driven by xtask/tests/planted_e2e.rs, which runs the real xtask
+# BD-020 e2e: `xtask planted` over tests/planted/ (driven by crates/xtask/tests/planted_e2e.rs, which runs the real xtask
 # binary wherever cargo runs it; under rch, a remote worker). The full run exits 0 with one results line per fixture
 # (pass or pending, zero fail), the pending set is BD-750 x2, BD-117 x1, BD-077 x2, every active negative is refused
 # by its owner with a nonzero run, the clean-tree control passes with every step 0, and with BD-117 closed in a

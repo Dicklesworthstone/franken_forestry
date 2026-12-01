@@ -96,7 +96,7 @@ for ws in (".", "ingest"):
     t = lines(os.path.join(ws, "rust-toolchain.toml"))
     for want in ['components = ["rustfmt", "clippy"]', 'profile = "minimal"']:
         if want not in t: v["toolchain_components"].append(f"{ws}: missing {want}")
-members = [(n, n) for n in MAIN] + [(os.path.join("ingest", n), n) for n in ING]
+members = [(os.path.join("crates", n), n) for n in MAIN] + [(os.path.join("ingest", "crates", n), n) for n in ING]
 for d, n in members:
     m = lines(os.path.join(d, "Cargo.toml"))
     for want in ["edition.workspace = true", "version.workspace = true", "publish.workspace = true"]:
@@ -127,7 +127,7 @@ INGEST_BINS="$(echo "$M_ING" | python3 -I -c '
 import json, sys
 d = json.load(sys.stdin)
 print(len([t for p in d["packages"] for t in p["targets"] if "bin" in t["kind"]]))' 2>/dev/null || echo null)"
-log placeholders xtask/src/main.rs '{"violations":[],"bins":["xtask/xtask"],"ingest_bins":0}' \
+log placeholders crates/xtask/src/main.rs '{"violations":[],"bins":["xtask/xtask"],"ingest_bins":0}' \
   "{\"violations\":$(pick placeholders),\"bins\":$BINS,\"ingest_bins\":$INGEST_BINS}" 0
 
 if [ "$FAILED" -ne 0 ]; then exit 8; fi

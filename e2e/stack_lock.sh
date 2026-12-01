@@ -14,7 +14,7 @@ LOG="$LOG_DIR/stack_lock.ndjson"
 BUILD_DIR="$ROOT/target/e2e-build"
 # Fixture paths are relative to the repository root: under rch, `cargo run` may execute on a remote worker, which
 # receives the working tree (with the planted tool's executable bit) but not target/.
-FX=xtask/tests/fixtures/stack
+FX=crates/xtask/tests/fixtures/stack
 FAILED=0
 
 # step NAME LOCK EXPECTED_EXIT NEEDLE [check-stack options...]

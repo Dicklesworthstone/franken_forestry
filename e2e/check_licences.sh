@@ -2,7 +2,7 @@
 # BD-015 e2e: `xtask check-licences` in internal mode (the real tree; BD-014's fixture lock and crates from a temporary
 # CARGO_HOME with its held row, without any row (518/8), and with an empty CARGO_HOME (exit 5)) and in release mode
 # (the real M0 registry refusing 269/7; clean tar.gz and zip artifacts; eight planted 269/7 conditions), driven by the
-# integration test xtask/tests/check_licences_e2e.rs, which runs the real xtask binary wherever cargo runs it (under
+# integration test crates/xtask/tests/check_licences_e2e.rs, which runs the real xtask binary wherever cargo runs it (under
 # rch, a remote worker). Run from the repository root: bash e2e/check_licences.sh
 # Each step's JSON line is printed and appended to ${E2E_LOG_DIR:-target/e2e}/check_licences.ndjson.
 # Exit 0 when all 15 steps pass, 8 (spine §S10 verification failure) otherwise.

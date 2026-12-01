@@ -1,4 +1,4 @@
-# BD-020 planted fixture `metadata-only-admission` (layout: xtask/src/planted.rs).
+# BD-020 planted fixture `metadata-only-admission` (layout: crates/xtask/src/planted.rs).
 description = "FF-AS-00 admitted with no compiled ClosureProbe (FFOREST-REF-518). Pending: BD-750 (admit-probe) activates it."
 owner_bead = "BD-750"
 check = "admit-probe"

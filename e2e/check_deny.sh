@@ -2,7 +2,7 @@
 # BD-014 e2e: `xtask check-deny` on the real main tree (exit 0, zero skips), then on the deny fixture set (clean: exit
 # 0) and copies with one planted defect each (unskipped duplicate, surplus skip, unproved skip, rider crate without
 # its archive row, mismatched archive row: FFOREST-REF-518, exit 8), and the clean set again with a failing cargo-deny
-# shim first on PATH (verdict unchanged, shim never run). Driven by xtask/tests/check_deny_e2e.rs, which runs the
+# shim first on PATH (verdict unchanged, shim never run). Driven by crates/xtask/tests/check_deny_e2e.rs, which runs the
 # real xtask binary wherever cargo runs it (under rch, a remote worker). Run from the repository root:
 # bash e2e/check_deny.sh
 # Each step's JSON line is printed and appended to ${E2E_LOG_DIR:-target/e2e}/check_deny.ndjson.

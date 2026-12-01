@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # BD-627 e2e: `xtask schedule` (the §41.2 schedule model) in scratch repositories, driven by
-# xtask/tests/schedule_e2e.rs, which runs the real xtask binary wherever cargo runs it (under rch, a remote worker):
+# crates/xtask/tests/schedule_e2e.rs, which runs the real xtask binary wherever cargo runs it (under rch, a remote worker):
 # report shape on a synthetic tracker, identical bytes on a re-run, --json as canonical P-8, a late synthetic partner
 # row moving its dependent's P90, a missing `seed` (exit 8 naming it), rework_q "2/4" (218), the committed owner-set
 # constants (exit 8 naming the five unset keys), and the real tracker export with fixture constants (exit 0,

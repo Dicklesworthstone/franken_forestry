@@ -1,0 +1,1103 @@
+//! Fixtures are the real `registries/verbs.toml` and `crates/xtask/tests/fixtures/verbs/` (schema golden; the FMT-DRIFT-1
+//! record and probe, whose digest came from `b3sum --derive-key FMT-DRIFT-1/probe` over python-written canonical JSON,
+//! independently of this crate). Probe scratch trees go under the OS temp directory and are left for the OS.
+
+use super::*;
+use crate::p8;
+use crate::testkit::splitmix;
+
+fn repo() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn real_text() -> String {
+    fs::read_to_string(repo().join(REGISTRY)).expect("verbs.toml")
+}
+
+fn golden_text() -> String {
+    fs::read_to_string(repo().join(SCHEMA_GOLDEN)).expect("schema golden")
+}
+
+fn real() -> VerbRegistry {
+    parse(REGISTRY, real_text().as_bytes()).expect("the real registry decodes")
+}
+
+const BUILT_LEDGER: [&str; 4] = [
+    "ledger cas get",
+    "ledger cas verify",
+    "ledger head",
+    "ledger verify",
+];
+
+fn codes() -> BTreeSet<u16> {
+    let bytes = fs::read(repo().join(refusals::REGISTRY)).expect("refusals");
+    let doc = toml::parse(refusals::REGISTRY, &bytes).expect("subset");
+    refusals::decode(&doc)
+        .expect("decodes")
+        .refusals
+        .iter()
+        .map(|r| r.code)
+        .collect()
+}
+
+fn allow() -> AllowFile {
+    let bytes = fs::read(repo().join(allowlist::ALLOWLIST_TOML)).expect("allowlist");
+    allowlist::parse_allowlist(allowlist::ALLOWLIST_TOML, &bytes).expect("allowlist parses")
+}
+
+/// The `[[verb]]` blocks of a registry text, each starting with `[[verb]]\n`.
+fn blocks(text: &str) -> Vec<String> {
+    let body = &text[text.find("[[verb]]\n").expect("a row")..];
+    body.split("[[verb]]\n")
+        .filter(|b| !b.is_empty())
+        .map(|b| format!("[[verb]]\n{b}"))
+        .collect()
+}
+
+/// Mutate the named real row, independently of the registry's sort position.
+fn replace_real_row(name: &str, from: &str, to: &str) -> String {
+    let name_line = format!("name = \"{name}\"");
+    let mut matched = 0;
+    let text = blocks(&real_text())
+        .into_iter()
+        .map(|block| {
+            if block.lines().any(|line| line == name_line) {
+                matched += 1;
+                assert_eq!(block.matches(from).count(), 1, "one field in {name}");
+                block.replacen(from, to, 1)
+            } else {
+                block
+            }
+        })
+        .collect();
+    assert_eq!(matched, 1, "one canonical row named {name}");
+    text
+}
+
+fn refused(text: &str) -> Vec<Finding> {
+    parse("fixture.toml", text.as_bytes()).expect_err("refused")
+}
+
+fn has(findings: &[Finding], code: u16, needle: &str) {
+    assert!(
+        findings
+            .iter()
+            .any(|f| f.code == code && f.to_string().contains(needle)),
+        "expected {code} containing `{needle}`: {findings:#?}"
+    );
+}
+
+/// The real rows plus extra row text, validated.
+fn validate_with(extra: &str) -> Vec<Finding> {
+    let reg = parse("fixture.toml", format!("{}{extra}", real_text()).as_bytes()).expect("decodes");
+    validate("fixture.toml", &reg, &codes())
+}
+
+/// A minimal valid row text for `name` in `cluster` (an M0 read with MCP profile `core`).
+fn row_text(name: &str, cluster: &str, extra: &str) -> String {
+    format!(
+        "[[verb]]\nname = \"{name}\"\naliases = []\ncluster = \"{cluster}\"\nmilestone = \"M0\"\nkind = \"read\"\naction_class = \"\"\n\
+         worlds = [\"sim\"]\ncaveats = []\ninput_schema = \"{name}\"\noutput_schema = \"{name}\"\nlatency_class = \"fast_sync\"\n\
+         default_timeout_s = 30\npagination_supported = false\nbatch_stdin_supported = false\nrefusals = [\"FFOREST-REF-110\"]\n\
+         exits = [0, 2]\nidempotency = \"none (read)\"\ndry_run = \"n/a\"\nconfirm_digest_required = false\nexamples = []\n\
+         mistakes = []\ndont = []\nnext_action = \"\"\n{extra}[verb.mcp]\nprofile = \"core\"\ncluster = \"{cluster}\"\n"
+    )
+}
+
+// ------------------------------------------------------------------------------------------------ schema
+
+#[test]
+fn schema_golden_round_trips() {
+    let text = golden_text();
+    let reg = parse(SCHEMA_GOLDEN, text.as_bytes()).expect("golden decodes");
+    assert_eq!(
+        String::from_utf8(toml::to_canonical(&encode(&reg))).expect("utf-8"),
+        text,
+        "canonical bytes (BD-028)"
+    );
+    let v = &reg.verbs[0];
+    assert_eq!(v.runs_as.as_deref(), Some(&["qual:admin".to_owned()][..]));
+    assert_eq!(
+        v.args[0],
+        Arg {
+            name: "--campaign".into(),
+            id_kind: Some("CampaignId".into()),
+            grant_flag: false
+        }
+    );
+    assert_eq!(v.dangerous.len(), 1);
+    assert_eq!(
+        v.mcp,
+        Mcp::Tool {
+            profile: "gym".into(),
+            cluster: "gym.act".into()
+        }
+    );
+    // The golden is a valid row on its own terms (the staged rows are another file's).
+    let f = validate(SCHEMA_GOLDEN, &reg, &codes());
+    assert!(
+        f.iter().all(|x| x.message.starts_with("staged row")),
+        "{f:#?}"
+    );
+}
+
+#[test]
+fn kind_enum_rejects_unknown() {
+    has(
+        &refused(&golden_text().replace("kind = \"execute\"", "kind = \"write\"")),
+        218,
+        "`kind` \"write\" is not one of read | explain | plan | prepare | execute | commit | admin",
+    );
+}
+
+#[test]
+fn worlds_enum_rejects_unknown() {
+    has(
+        &refused(&golden_text().replace(
+            "worlds = [\"sim\", \"replay\"]",
+            "worlds = [\"sim\", \"prod\"]",
+        )),
+        218,
+        "`worlds` value \"prod\" is not one of sim | replay | shadow | real",
+    );
+    let empty = parse(
+        "fixture.toml",
+        golden_text()
+            .replace("worlds = [\"sim\", \"replay\"]", "worlds = []")
+            .as_bytes(),
+    );
+    assert!(empty.is_ok(), "worlds = [] passes");
+}
+
+#[test]
+fn latency_class_enum_rejects_unknown() {
+    has(
+        &refused(&golden_text().replace("\"async_job\"", "\"slow\"")),
+        218,
+        "`latency_class` \"slow\" is not one of fast_sync | bounded_sync | async_job",
+    );
+}
+
+#[test]
+fn dry_run_enum_rejects_unknown() {
+    has(
+        &refused(&golden_text().replace("dry_run = \"required\"", "dry_run = \"maybe\"")),
+        218,
+        "`dry_run` \"maybe\" is not one of required | available | n/a",
+    );
+}
+
+#[test]
+fn exit_1_refused() {
+    let f = validate_with(
+        &row_text("substrate probe one", "substrate", "")
+            .replace("exits = [0, 2]", "exits = [0, 1, 2]"),
+    );
+    has(
+        &f,
+        218,
+        "verb `substrate probe one`: `exits` value 1 is not a spine §S10 exit",
+    );
+}
+
+#[test]
+fn unknown_refusal_code_refused() {
+    let f = validate_with(&row_text("substrate probe one", "substrate", "").replace(
+        "[\"FFOREST-REF-110\"]",
+        "[\"FFOREST-REF-999\", \"REF-110\"]",
+    ));
+    has(
+        &f,
+        218,
+        "`refusals` code `FFOREST-REF-999` is not in registries/refusals.toml",
+    );
+    has(
+        &f,
+        218,
+        "`refusals` value \"REF-110\" is not \"FFOREST-REF-nnn\"",
+    );
+}
+
+#[test]
+fn cluster_not_listed_refused() {
+    let f = validate_with(&row_text("timber stand show", "timber", ""));
+    has(
+        &f,
+        218,
+        "`cluster` `timber` is not one of the 24 clusters or the 7 root words",
+    );
+}
+
+#[test]
+fn root_word_cluster_accepted() {
+    let f = validate_with(&row_text("brief stand", "brief", ""));
+    assert!(
+        f.is_empty(),
+        "a root row `brief stand` with cluster `brief` (B3D-WP-09-06): {f:#?}"
+    );
+    let f = validate_with(&row_text("brief", "brief", ""));
+    assert!(
+        f.is_empty(),
+        "`<root> [<noun…>]`: the bare root is a row: {f:#?}"
+    );
+}
+
+#[test]
+fn cluster_set_is_31_values() {
+    let set = cluster_set();
+    assert_eq!(set.len(), 31);
+    assert!(CLUSTERS.iter().chain(ROOTS.iter()).all(|c| set.contains(c)));
+}
+
+#[test]
+fn name_not_cluster_prefixed_refused() {
+    let f = validate_with(
+        &row_text("campaign gym close", "gym", "")
+            .replace("profile = \"core\"", "profile = \"gym\""),
+    );
+    has(
+        &f,
+        218,
+        "verb `campaign gym close`: `name` must start with its cluster",
+    );
+    let f = validate_with(
+        &row_text("gym", "gym", "").replace("profile = \"core\"", "profile = \"gym\""),
+    );
+    has(&f, 218, "`name` `gym` has no action");
+}
+
+#[test]
+fn runs_as_optional_parses() {
+    let absent = parse("f", row_text("brief", "brief", "").as_bytes()).expect("absent");
+    assert_eq!(absent.verbs[0].runs_as, None);
+    for (text, want) in [
+        ("[]", Some(vec![])),
+        (
+            "[\"fforest-mirror\"]",
+            Some(vec!["fforest-mirror".to_owned()]),
+        ),
+    ] {
+        let t = row_text("brief", "brief", "")
+            .replace("milestone = ", &format!("runs_as = {text}\nmilestone = "));
+        assert_eq!(
+            parse("f", t.as_bytes()).expect("parses").verbs[0].runs_as,
+            want
+        );
+    }
+}
+
+#[test]
+fn arg_id_kind_optional_parses() {
+    let reg = parse(SCHEMA_GOLDEN, golden_text().as_bytes()).expect("golden");
+    let kinds: Vec<Option<&str>> = reg.verbs[0]
+        .args
+        .iter()
+        .map(|a| a.id_kind.as_deref())
+        .collect();
+    assert_eq!(kinds, [Some("CampaignId"), None, None]);
+}
+
+#[test]
+fn positional_arg_name_parses() {
+    let reg = real();
+    let cc = reg
+        .verbs
+        .iter()
+        .find(|v| v.name == "substrate crate contract")
+        .expect("row");
+    assert_eq!(cc.args[0].name, "<crate>");
+    assert!(
+        arg_name_ok("<crate>")
+            && arg_name_ok("--section")
+            && !arg_name_ok("crate")
+            && !arg_name_ok("-s")
+    );
+}
+
+#[test]
+fn inline_table_refused_527() {
+    let t = golden_text()
+        .replace(
+            "[verb.id_discovery]\ncampaign = \"gym campaign status\"\n",
+            "",
+        )
+        .replace(
+            "next_action = ",
+            "id_discovery = { campaign = \"gym campaign status\" }\nnext_action = ",
+        );
+    let f = refused(&t);
+    assert_eq!(f.len(), 1);
+    assert_eq!(f[0].code, 527, "{f:#?}");
+}
+
+#[test]
+fn subtable_mappings_parse() {
+    let reg = real();
+    let by = |n: &str| reg.verbs.iter().find(|v| v.name == n).expect(n).clone();
+    assert_eq!(
+        by("substrate lift verify").id_discovery,
+        [("lift".to_owned(), "substrate lift list".to_owned())]
+    );
+    assert_eq!(
+        by("substrate status").id_discovery,
+        [("closure".to_owned(), "substrate status".to_owned())]
+    );
+    assert!(matches!(
+        by("substrate drift record").mcp,
+        Mcp::Excluded { .. }
+    ));
+    let t = golden_text().replace(
+        "[verb.mcp]\nprofile",
+        "[verb.mcp]\nexcluded = \"x\"\nprofile",
+    );
+    has(&refused(&t), 218, "`excluded` must be a subtable");
+}
+
+// ------------------------------------------------------------------------------------------------ staged rows
+
+/// The B3D-WP-00-20 values (as amended by B3D-FINAL-01 and B3D-WP-09-25), written out independently of the file.
+fn decided() -> Vec<Verb> {
+    let row = |name: &str,
+               kind: Kind,
+               out: Option<&str>,
+               lat: Latency,
+               refs: &[u16],
+               exits: &[u8],
+               disc: &[(&str, &str)],
+               args: &[&str],
+               next: &str,
+               example: &str| Verb {
+        name: name.into(),
+        aliases: vec![],
+        cluster: "substrate".into(),
+        runs_as: None,
+        milestone: Milestone::M0,
+        kind,
+        action_class: String::new(),
+        worlds: vec![World::Sim, World::Replay, World::Shadow, World::Real],
+        caveats: vec![],
+        input_schema: name.into(),
+        output_schema: out.unwrap_or(name).into(),
+        latency_class: lat,
+        default_timeout_s: 30,
+        pagination_supported: false,
+        batch_stdin_supported: false,
+        refusals: refs.iter().map(|c| format!("FFOREST-REF-{c}")).collect(),
+        exits: exits.to_vec(),
+        idempotency: "none (read)".into(),
+        dry_run: DryRun::NotApplicable,
+        confirm_digest_required: false,
+        examples: vec![example.into()],
+        mistakes: vec![],
+        dont: vec![],
+        next_action: next.into(),
+        id_discovery: disc
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect(),
+        mcp: Mcp::Tool {
+            profile: "core".into(),
+            cluster: "substrate".into(),
+        },
+        args: args
+            .iter()
+            .map(|a| Arg {
+                name: (*a).into(),
+                id_kind: None,
+                grant_flag: false,
+            })
+            .collect(),
+        dangerous: vec![],
+    };
+    let (r, p) = (Kind::Read, Kind::Prepare);
+    let (fast, bounded) = (Latency::FastSync, Latency::BoundedSync);
+    let mut record = row(
+        "substrate drift record",
+        p,
+        Some("FMT-DRIFT-1"),
+        bounded,
+        &[110, 527],
+        &[0, 2, 5, 8],
+        &[],
+        &["--since"],
+        "",
+        "fforest substrate drift record --since <date> --dry-run",
+    );
+    record.idempotency = "quarter+probe".into();
+    record.dry_run = DryRun::Available;
+    record.dont = vec!["re-pin without admitted gates (P-6 records NoOp)".into()];
+    record.mcp = Mcp::Excluded {
+        reason: DRIFT_RECORD_EXCLUDED.into(),
+    };
+    vec![
+        row(
+            "substrate crate contract",
+            r,
+            None,
+            fast,
+            &[110, 525, 527],
+            &[0, 2, 8],
+            &[("crate", "substrate scope status")],
+            &["<crate>", "--section"],
+            "",
+            "fforest substrate crate contract <crate> --section refusals",
+        ),
+        row(
+            "substrate drift",
+            r,
+            None,
+            bounded,
+            &[110, 527],
+            &[0, 2, 5, 8],
+            &[],
+            &["--since"],
+            "fforest substrate drift record",
+            "fforest substrate drift --since <date>",
+        ),
+        record,
+        row(
+            "substrate lift list",
+            r,
+            Some("FMT-LIFT-1"),
+            fast,
+            &[110, 527],
+            &[0, 2, 8],
+            &[],
+            &["--id"],
+            "",
+            "fforest substrate lift list --id L-03",
+        ),
+        row(
+            "substrate lift verify",
+            r,
+            None,
+            bounded,
+            &[110, 519, 527, 529],
+            &[0, 2, 8],
+            &[("lift", "substrate lift list")],
+            &["--id"],
+            "",
+            "fforest substrate lift verify --id L-03",
+        ),
+        row(
+            "substrate scope status",
+            r,
+            None,
+            fast,
+            &[110, 527],
+            &[0, 2, 8],
+            &[],
+            &[],
+            "",
+            "fforest substrate scope status --json",
+        ),
+        row(
+            "substrate status",
+            r,
+            None,
+            fast,
+            &[110, 527],
+            &[0, 2, 8],
+            &[("closure", "substrate status")],
+            &["--closure"],
+            "",
+            "fforest substrate status --closure <id> --json",
+        ),
+    ]
+}
+
+#[test]
+fn seven_staged_rows_present_and_valid() {
+    let reg = real();
+    assert_eq!(
+        reg.verbs
+            .iter()
+            .filter(|v| v.cluster == "substrate")
+            .map(|v| v.name.as_str())
+            .collect::<Vec<_>>(),
+        STAGED
+    );
+    assert_eq!(
+        reg.verbs
+            .iter()
+            .filter(|v| v.cluster == "ledger")
+            .map(|v| v.name.as_str())
+            .collect::<Vec<_>>(),
+        BUILT_LEDGER
+    );
+    assert_eq!(reg.verbs.len(), STAGED.len() + BUILT_LEDGER.len());
+    assert_eq!(validate(REGISTRY, &reg, &codes()), Vec::new());
+    assert_eq!(
+        real_text().into_bytes(),
+        to_file(&reg),
+        "the file is HEADER + its canonical rows"
+    );
+}
+
+#[test]
+fn staged_rows_match_decided_values() {
+    let reg = real();
+    let expected = decided();
+    assert_eq!(expected.len(), STAGED.len());
+    for want in expected {
+        let got = reg
+            .verbs
+            .iter()
+            .find(|v| v.name == want.name)
+            .expect("each staged row is present by its canonical name");
+        assert_eq!(*got, want, "row `{}`", want.name);
+    }
+}
+
+#[test]
+fn drift_record_output_schema_is_fmt_drift_1() {
+    assert_eq!(
+        real()
+            .verbs
+            .iter()
+            .find(|v| v.name == "substrate drift record")
+            .expect("row")
+            .output_schema,
+        "FMT-DRIFT-1"
+    );
+}
+
+#[test]
+fn lift_list_output_schema_is_fmt_lift_1() {
+    assert_eq!(
+        real()
+            .verbs
+            .iter()
+            .find(|v| v.name == "substrate lift list")
+            .expect("row")
+            .output_schema,
+        "FMT-LIFT-1"
+    );
+}
+
+#[test]
+fn mcp_cluster_recomputed_from_packing() {
+    // Six MCP substrate rows today (drift record is excluded): one more keeps the bucket at 7; two more split it.
+    let one = row_text("substrate host list", "substrate", "");
+    assert!(
+        validate_with(&one).is_empty(),
+        "7 MCP rows keep `substrate`"
+    );
+    let two = format!("{one}{}", row_text("substrate host show", "substrate", ""));
+    let f = validate_with(&two);
+    assert_eq!(
+        f.len(),
+        8,
+        "every MCP substrate row is stale once the bucket holds 8: {f:#?}"
+    );
+    has(
+        &f,
+        218,
+        "verb `substrate status`: [verb.mcp] cluster is `substrate`, but the MCP `substrate` bucket holds 8 rows (> 7)",
+    );
+    // At ≤ 7 the packing gives exactly `substrate`.
+    let t = replace_real_row(
+        "substrate crate contract",
+        "profile = \"core\"\ncluster = \"substrate\"",
+        "profile = \"core\"\ncluster = \"substrate.read\"",
+    );
+    let reg = parse("fixture.toml", t.as_bytes()).expect("decodes");
+    has(
+        &validate("fixture.toml", &reg, &codes()),
+        218,
+        "verb `substrate crate contract`: [verb.mcp] cluster is `substrate.read`; the §29.4 packing of the 6 MCP `substrate` rows (≤ 7) gives `substrate`",
+    );
+}
+
+#[test]
+fn substrate_reads_profile_core() {
+    let reg = real();
+    let reads: Vec<&Verb> = reg
+        .verbs
+        .iter()
+        .filter(|v| v.cluster == "substrate" && v.kind == Kind::Read)
+        .collect();
+    assert_eq!(reads.len(), 6);
+    for v in reads {
+        assert_eq!(
+            v.mcp,
+            Mcp::Tool {
+                profile: "core".into(),
+                cluster: "substrate".into()
+            },
+            "{}",
+            v.name
+        );
+    }
+}
+
+#[test]
+fn drift_record_mcp_excluded() {
+    let reg = real();
+    let v = reg
+        .verbs
+        .iter()
+        .find(|v| v.name == "substrate drift record")
+        .expect("row");
+    assert_eq!(v.mcp, Mcp::Excluded { reason: "writes the quarterly drift record through xtask in the checkout (B3D-LEAD-21c); not an agent tool".into() });
+    let bucket = reg
+        .verbs
+        .iter()
+        .filter(|v| v.cluster == "substrate" && matches!(v.mcp, Mcp::Tool { .. }))
+        .count();
+    assert_eq!(bucket, 6, "drift record is left out of the packing");
+}
+
+#[test]
+fn substrate_profile_refused() {
+    let t = replace_real_row(
+        "substrate crate contract",
+        "profile = \"core\"",
+        "profile = \"substrate\"",
+    );
+    let reg = parse("fixture.toml", t.as_bytes()).expect("decodes");
+    has(
+        &validate("fixture.toml", &reg, &codes()),
+        218,
+        "[verb.mcp] profile `substrate` is not a §29.9 profile (core, ops, land, gym, finance, steward)",
+    );
+    let t = replace_real_row(
+        "substrate crate contract",
+        "profile = \"core\"",
+        "profile = \"ops\"",
+    );
+    let reg = parse("fixture.toml", t.as_bytes()).expect("decodes");
+    has(
+        &validate("fixture.toml", &reg, &codes()),
+        218,
+        "[verb.mcp] profile `ops`: substrate rows project to `core` (B3D-FINAL-01)",
+    );
+}
+
+#[test]
+fn verb_args_verb_specific_grant_false() {
+    let reg = real();
+    for v in &reg.verbs {
+        for a in &v.args {
+            assert!(!a.grant_flag, "{} {}", v.name, a.name);
+            assert!(
+                ![
+                    "--json",
+                    "--dry-run",
+                    "--ndjson",
+                    "--color",
+                    "--world",
+                    "--progress"
+                ]
+                .contains(&a.name.as_str()),
+                "derived flag listed on {}",
+                v.name
+            );
+            assert_eq!(a.id_kind, None);
+        }
+        assert_eq!(v.runs_as, None);
+    }
+    let cc = reg
+        .verbs
+        .iter()
+        .find(|v| v.name == "substrate crate contract")
+        .expect("row");
+    assert_eq!(
+        cc.args.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(),
+        ["<crate>", "--section"]
+    );
+}
+
+// ------------------------------------------------------------------------------------------------ omission, milestone
+
+#[test]
+fn omission_missing_row_refused() {
+    let t: String = blocks(&real_text())
+        .into_iter()
+        .filter(|b| !b.contains("name = \"substrate lift list\""))
+        .collect();
+    let reg = parse("fixture.toml", t.as_bytes()).expect("decodes");
+    let f = validate("fixture.toml", &reg, &codes());
+    assert_eq!(f.len(), 1, "{f:#?}");
+    assert_eq!(
+        f[0].to_string(),
+        "FFOREST-REF-218 DigestMismatch: fixture.toml: staged row `substrate lift list` is missing (one of the seven B3D-WP-00-20 substrate rows)"
+    );
+}
+
+#[test]
+fn omission_missing_field_refused() {
+    let t = real_text().replace("idempotency = \"quarter+probe\"\n", "");
+    let f = refused(&t);
+    assert_eq!(f.len(), 1, "{f:#?}");
+    assert_eq!(
+        f[0].to_string(),
+        "FFOREST-REF-218 DigestMismatch: fixture.toml verb `substrate drift record`: missing required field `idempotency`"
+    );
+}
+
+#[test]
+fn invalid_milestone_m5_refused() {
+    let t = replace_real_row(
+        "substrate crate contract",
+        "milestone = \"M0\"",
+        "milestone = \"M5\"",
+    );
+    has(
+        &refused(&t),
+        218,
+        "verb `substrate crate contract`: `milestone` \"M5\" is not one of M0 | M1 | M2 | M3 | M4",
+    );
+}
+
+/// check-allowlist over the active row's crates with `crates/fforest-cli/src/verbs/` present: the real rows plus an M3 row
+/// `carbon stock show`, and a placement manifest giving that row `built`.
+fn placement_refusals(built: &[&str]) -> Vec<String> {
+    let file = allow();
+    let text = format!(
+        "{}{}",
+        real_text(),
+        row_text("carbon stock show", "carbon", "")
+            .replace("milestone = \"M0\"", "milestone = \"M3\"")
+            .replace("profile = \"core\"", "profile = \"steward\"")
+    );
+    let names: Vec<(ClosureId, String)> = file
+        .row(file.active)
+        .expect("active")
+        .crates
+        .iter()
+        .flat_map(|(c, ns)| ns.iter().map(|n| (*c, n.clone())))
+        .collect();
+    let mut inv = inventory_of(&names);
+    inv.verbs_dir = true;
+    inv.verbs = allowlist::read_verbs(text.as_bytes()).expect("read_verbs");
+    let mut rows: Vec<(String, Milestone)> = inv.verbs.clone();
+    rows.sort();
+    let mut p = String::new();
+    for (n, m) in rows {
+        let b: &[&str] = if m == Milestone::M3 {
+            built
+        } else {
+            &allowlist::BUILT_FULL
+        };
+        p.push_str(&format!(
+            "[[verb]]\nname = \"{n}\"\nmilestone = \"{m}\"\nbuilt = [{}]\n",
+            b.iter()
+                .map(|x| format!("\"{x}\""))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    inv.placement = Some(p.into_bytes());
+    let approval = |path: &str| fs::read(repo().join(path)).ok();
+    allowlist::evaluate(&file, &inv, &approval)
+        .refusals
+        .iter()
+        .map(ToString::to_string)
+        .collect()
+}
+
+#[test]
+fn placement_m3_row_built_dispatch_refuses_523() {
+    let r = placement_refusals(&["dispatch"]);
+    assert!(
+        !r.is_empty() && r.iter().all(|x| x.starts_with("FFOREST-REF-523")),
+        "{r:#?}"
+    );
+    assert!(
+        r.iter()
+            .any(|x| x.contains("verb `carbon stock show` (M3, ceiling M0) built [\"dispatch\"]")),
+        "{r:#?}"
+    );
+}
+
+#[test]
+fn placement_m3_row_locked_name_passes() {
+    assert_eq!(
+        placement_refusals(&allowlist::BUILT_LOCKED),
+        Vec::<String>::new()
+    );
+}
+
+// ------------------------------------------------------------------------------------------------ probes
+
+#[test]
+fn probe_lift_verify_519() {
+    match probe_519(&Git::default()) {
+        ProbeResult::Observed(line) => assert!(
+            line.starts_with("FFOREST-REF-519 LiftDrift: L-01 `crates/fs-probe/src/lib.rs`")
+                && line.contains("differs from the replayed origin at byte"),
+            "{line}"
+        ),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn probe_check_allowlist_523() {
+    match probe_523(&repo(), &allow()) {
+        ProbeResult::Observed(line) => assert!(line.starts_with("FFOREST-REF-523"), "{line}"),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn probe_crate_contract_525() {
+    match probe_525() {
+        ProbeResult::Observed(line) => assert_eq!(
+            line,
+            "FFOREST-REF-525 ContractIncomplete: probe/CONTRACT.md: missing heading `## Split or retirement`"
+        ),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn real_tree_static_passes_with_three_probes() {
+    let file = allow();
+    let o = evaluate(
+        &repo(),
+        REGISTRY,
+        real_text().as_bytes(),
+        &codes(),
+        &Probes {
+            git: Some(Git::default()),
+            allow: Some(&file),
+        },
+    );
+    assert_eq!(
+        (o.exit(), o.rows, o.staged),
+        (0, STAGED.len() + BUILT_LEDGER.len(), STAGED.len()),
+        "{o:#?}"
+    );
+    for code in ["probe 519", "probe 523", "probe 525"] {
+        assert!(
+            o.notes
+                .iter()
+                .any(|n| n.starts_with(code) && n.contains(": observed: FFOREST-REF-")),
+            "{code}: {:#?}",
+            o.notes
+        );
+    }
+    assert!(report(&o).ends_with(
+        "check-verbs --static: ok: 11 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
+    ));
+}
+
+#[test]
+fn probe_skipped_when_its_row_is_absent() {
+    let t: String = blocks(&real_text())
+        .into_iter()
+        .filter(|b| !b.contains("name = \"substrate lift verify\""))
+        .collect();
+    let o = evaluate(
+        &repo(),
+        "fixture.toml",
+        t.as_bytes(),
+        &codes(),
+        &Probes {
+            git: Some(Git::default()),
+            allow: None,
+        },
+    );
+    assert!(
+        !o.notes.iter().any(|n| n.starts_with("probe 519")),
+        "{:#?}",
+        o.notes
+    );
+    assert!(o.notes.iter().any(|n| n.starts_with("probe 525")));
+    has(
+        &o.findings,
+        218,
+        "staged row `substrate lift verify` is missing",
+    );
+}
+
+// ------------------------------------------------------------------------------------------------ drift output
+
+fn drift_fixture() -> (Vec<u8>, Vec<u8>) {
+    let dir = repo().join("crates/xtask/tests/fixtures/verbs");
+    (
+        fs::read(dir.join("drift_record.json")).expect("record"),
+        fs::read(dir.join("drift_probe.json")).expect("probe"),
+    )
+}
+
+#[test]
+fn drift_output_sorted_sibling_moves() {
+    let (r, p) = drift_fixture();
+    assert_eq!(check_drift("record.json", &r, &p), Vec::new());
+    let mut rec = drift::decode_record(&r).expect("record");
+    rec.moves.swap(0, 1);
+    let bytes = p8::encode(&drift::record_json(&rec)).expect("p8");
+    let f = check_drift("record.json", &bytes, &p);
+    has(
+        &f,
+        218,
+        "record.json: record moves 1 and 2 are not strictly sorted by (row, kind, from, to, anchor): (FF-ASUP-00, ToolchainChanged",
+    );
+    // A duplicate move is not strictly sorted either.
+    let mut rec = drift::decode_record(&r).expect("record");
+    rec.moves[1] = rec.moves[0].clone();
+    let f = check_drift(
+        "record.json",
+        &p8::encode(&drift::record_json(&rec)).expect("p8"),
+        &p,
+    );
+    has(&f, 218, "record moves 1 and 2 are not strictly sorted");
+}
+
+#[test]
+fn drift_output_probe_digest_matches() {
+    let (r, p) = drift_fixture();
+    let rec = drift::decode_record(&r).expect("record");
+    let probe = drift::decode_probe(&p).expect("probe");
+    // b3sum 1.8.7: `b3sum --no-names --derive-key FMT-DRIFT-1/probe drift_probe.json`.
+    let b3sum = "9d540262f6eb1bb3660decd04d8189911f1e729882ca1ac808b1ead992229846";
+    assert_eq!(
+        drift::probe_digest(&probe)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>(),
+        b3sum
+    );
+    assert_eq!(rec.probe, drift::probe_digest(&probe));
+    assert_eq!(
+        p8::encode(&drift::probe_json(&probe)).expect("p8"),
+        p,
+        "the probe re-encodes to its bytes"
+    );
+    let mut other = probe.clone();
+    other.host = "another-host".into();
+    let p2 = p8::encode(&drift::probe_json(&other)).expect("p8");
+    has(
+        &check_drift("record.json", &r, &p2),
+        218,
+        &format!(
+            "record `probe` is {b3sum}, derive_key(\"FMT-DRIFT-1/probe\") of the P-8 probe JSON is "
+        ),
+    );
+}
+
+// ------------------------------------------------------------------------------------------------ contracts arm
+
+fn verb_source(reg: &VerbRegistry) -> Vec<Box<dyn CitationSource>> {
+    vec![Box::new(VerbNames { names: names(reg) })]
+}
+
+fn contract(body: &str) -> String {
+    contracts::HEADINGS
+        .iter()
+        .map(|h| format!("## {h}\n\n{body}\n\n"))
+        .collect()
+}
+
+#[test]
+fn dangling_verb_citation_refuses_525() {
+    let text = contract("Reach it with `fforest substrate nope --json`.");
+    let f = contracts::check_text("x/CONTRACT.md", &text, &verb_source(&real()));
+    assert_eq!(f.len(), 9, "one per section");
+    assert_eq!(
+        f[0].to_string(),
+        "FFOREST-REF-525 ContractIncomplete: x/CONTRACT.md:3: dangling verb citation `fforest substrate nope --json`"
+    );
+    let ok =
+        contract("See `fforest substrate lift verify --id L-08` and `fforest substrate status`.");
+    assert_eq!(
+        contracts::check_text("x/CONTRACT.md", &ok, &verb_source(&real())),
+        Vec::new()
+    );
+}
+
+#[test]
+fn alias_citation_resolves() {
+    let t = format!(
+        "{}{}",
+        real_text(),
+        row_text("substrate host list", "substrate", "")
+            .replace("aliases = []", "aliases = [\"substrate hosts\"]")
+    );
+    let reg = parse("f", t.as_bytes()).expect("decodes");
+    assert!(names(&reg).contains("substrate hosts"));
+    assert_eq!(
+        contracts::check_text(
+            "x",
+            &contract("`fforest substrate hosts`"),
+            &verb_source(&reg)
+        ),
+        Vec::new()
+    );
+}
+
+#[test]
+fn locked_name_citation_resolves() {
+    // A row above the verb ceiling is a locked name: still a row, so its name resolves.
+    let t = format!(
+        "{}{}",
+        real_text(),
+        row_text("carbon stock show", "carbon", "")
+            .replace("milestone = \"M0\"", "milestone = \"M3\"")
+    );
+    let reg = parse("f", t.as_bytes()).expect("decodes");
+    assert_eq!(
+        contracts::check_text(
+            "x",
+            &contract("`fforest carbon stock show <stand>`"),
+            &verb_source(&reg)
+        ),
+        Vec::new()
+    );
+}
+
+#[test]
+fn citation_words_stop_at_flag_or_placeholder() {
+    assert_eq!(
+        cited_verb("fforest substrate crate contract <crate>").as_deref(),
+        Some("substrate crate contract")
+    );
+    assert_eq!(
+        cited_verb("fforest substrate lift verify --id L-03").as_deref(),
+        Some("substrate lift verify")
+    );
+    assert_eq!(
+        cited_verb("fforest substrate status [--closure <id>]").as_deref(),
+        Some("substrate status")
+    );
+    assert_eq!(
+        cited_verb("fforest --version"),
+        None,
+        "no verb words: not a verb citation"
+    );
+    assert_eq!(cited_verb("fforesting it"), None);
+    // Fenced blocks and unterminated spans are not code spans.
+    let text = "```\n`fforest nope`\n```\nan `unterminated fforest nope\n";
+    assert!(
+        VerbNames {
+            names: BTreeSet::new()
+        }
+        .citations(text)
+        .is_empty()
+    );
+}
+
+// ------------------------------------------------------------------------------------------------ property
+
+#[test]
+fn property_row_permutations_parse_and_encode_identically() {
+    // Seed 0x00FF_0018: 50 random permutations of all registered row blocks.
+    let text = real_text();
+    let base = blocks(&text);
+    let want = to_file(&real());
+    let mut state = 0x00FF_0018_u64;
+    for _ in 0..50 {
+        let mut b = base.clone();
+        for i in (1..b.len()).rev() {
+            let j = (splitmix(&mut state) % (i as u64 + 1)) as usize;
+            b.swap(i, j);
+        }
+        let reg = parse("fixture.toml", b.concat().as_bytes()).expect("a permutation decodes");
+        let set: BTreeSet<String> = reg.verbs.iter().map(|v| format!("{v:?}")).collect();
+        assert_eq!(set, real().verbs.iter().map(|v| format!("{v:?}")).collect());
+        assert_eq!(to_file(&reg), want);
+    }
+}

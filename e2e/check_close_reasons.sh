@@ -4,7 +4,7 @@
 # good gate= close, one good output= close and one open row exits 0; that set plus, one at a time, a nonexistent gate
 # id (240), a record for another bead (240), a bad digest, an uppercase hex prefix, a prefix with no artifact, a bad
 # argv, a missing reason and a normalised duplicate each exit 8 naming the row(s), FFOREST-REF-240 only on the gate
-# steps. Driven by xtask/tests/check_close_reasons_e2e.rs, which runs the real xtask binary wherever cargo runs it
+# steps. Driven by crates/xtask/tests/check_close_reasons_e2e.rs, which runs the real xtask binary wherever cargo runs it
 # (under rch, a remote worker).
 # Run from the repository root:
 # bash e2e/check_close_reasons.sh

@@ -1,17 +1,17 @@
 [workspace]
 resolver = "3"
 members = [
-    "xtask",
-    "fforest-core",
-    "fforest-claim",
-    "fforest-ledger",
-    "fforest-runtime",
-    "fforest-landbase",
-    "fforest-growth",
-    "fforest-market",
-    "fforest-gym",
-    "fforest-verify",
-    "fforest-cli",
+    "crates/xtask",
+    "crates/fforest-core",
+    "crates/fforest-claim",
+    "crates/fforest-ledger",
+    "crates/fforest-runtime",
+    "crates/fforest-landbase",
+    "crates/fforest-growth",
+    "crates/fforest-market",
+    "crates/fforest-gym",
+    "crates/fforest-verify",
+    "crates/fforest-cli",
 ]
 exclude = ["ingest", "worker-fsim", "mcp", "experimental"]
 

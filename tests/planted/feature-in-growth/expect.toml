@@ -1,7 +1,7 @@
-# BD-020 planted fixture `feature-in-growth` (layout: xtask/src/planted.rs).
+# BD-020 planted fixture `feature-in-growth` (layout: crates/xtask/src/planted.rs).
 description = "`#![feature(portable_simd)]` in fforest-growth (FFOREST-REF-517, P-5)."
 owner_bead = "BD-012"
 check = "check-features"
 code = 517
 exit = 8
-needle = "fforest-growth/src/lib.rs:2"
+needle = "crates/fforest-growth/src/lib.rs:2"

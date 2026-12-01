@@ -1,4 +1,4 @@
-# BD-020 planted fixture `unrowed-rider-crate` (layout: xtask/src/planted.rs).
+# BD-020 planted fixture `unrowed-rider-crate` (layout: crates/xtask/src/planted.rs).
 description = "A rider crate (rider-fixture 0.1.0, admitted by name in deny.toml) locked in main with no franken-stack.lock [[archive_licence]] row (FFOREST-REF-518). The lock entry is planted directly; its .crate is served from a fixture CARGO_HOME."
 owner_bead = "BD-014"
 check = "check-deny"

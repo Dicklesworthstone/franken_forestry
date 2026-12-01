@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # BD-005 e2e: `xtask check-layers` over a copy of both workspaces, then over fresh copies with one planted fixture
 # each (6 refusals of FFOREST-REF-524; 3 passes: the clean tree, the T-layer verify test target, the graph), driven by the
-# integration test xtask/tests/check_layers_e2e.rs, which runs the real xtask binary wherever cargo runs it (under rch, a remote
+# integration test crates/xtask/tests/check_layers_e2e.rs, which runs the real xtask binary wherever cargo runs it (under rch, a remote
 # worker). Run from the repository root: bash e2e/check_layers.sh
 # Each step's JSON line is printed and appended to ${E2E_LOG_DIR:-target/e2e}/check_layers.ndjson.
 # Exit 0 when all 9 steps pass, 8 (spine §S10 verification failure) otherwise.

@@ -1,9 +1,0 @@
-@@ old
-    "fforest-cli",
-]
-@@ new
-    "fforest-cli",
-    "fforest-slot12",
-    "fforest-slot13",
-]
-@@ end

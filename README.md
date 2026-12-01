@@ -6,7 +6,7 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > **Status: usable foundations and initial decision kernels.** The workspace implements exact quantities and money,
 > certified discounting, edition-aware measurements, temporal queries, publication snapshots, checked conversion-card
 > execution, durable content-addressed storage and journals, anchored projections, evidence composition, exact negative-survey inference,
-> scoped causal effects, exact inventory transitions, seasonal road routing, haul economics, fleet throughput, exact market clearing, recurring-rotation valuation and finite-law forecast scoring. A registry-generated `fforest` binary can inspect
+> scoped causal effects, exact inventory transitions, seasonal road routing, haul economics, fleet throughput, capacity-constrained wood allocation, exact market clearing, recurring-rotation valuation and finite-law forecast scoring. A registry-generated `fforest` binary can inspect
 > and verify retained ledger/CAS data without modifying it. Biological growth models, network clearing, runtime and gym execution remain
 > unfinished; there is no end-to-end forestry simulation yet. The reviewed plan and
 > [br](https://github.com/Dicklesworthstone/beads_rust) beads define the remaining work. Formal milestone and bead
@@ -135,6 +135,15 @@ capacities without changing the driving or loading assumptions. Both calculation
 measurement bases. They describe conditional economics and capacity; they do not authorize dispatch or establish
 lawful access, outlet acceptance or verified payload rules.
 
+The fixed-price allocator consumes those actual routes, realized cut stock and explicit outlet headroom for one
+product and a dated window within one month. It shares each outlet's capacity across all units, ranks eligible
+routes by exact normalized remaining margin within the prescribed unit order, and applies only closures and
+curtailments available at the declared as-of time. Daily capacity factors are summed exactly before one final
+rounding. The plan's 1,000-ton example fills A with 500 tons and B with 100, leaves C empty, and retains 400 tons
+stranded at the landing. Every stock balance checks cut = allocated + stranded; deferred standing timber stays
+separate. Results retain their sources and complete scenario inputs, and are marked `NotCertified`. They create
+no custody lot, offer, acceptance or dispatch authority.
+
 The [market response kernel](fforest-market/src/market/CONTRACT.md) clears one supplied piecewise supply curve
 against one demand curve. It finds the first exact crossing, the least quantity on an overlap, or an explicit
 no-trade/capacity-bound price band. Different knot grids and nonmonotone prices are supported. The plan's shifted
@@ -176,6 +185,7 @@ cargo run -p fforest-claim --example causal_probe
 cargo run -p fforest-landbase --example landbase_routes_probe
 cargo run -p fforest-growth --example inventory_probe
 cargo run -p fforest-market --example haul_probe
+cargo run -p fforest-market --example allocation_probe
 cargo run -p fforest-market --example market_clearing_probe
 cargo run -p fforest-core --example money_probe
 cargo run -p fforest-market --example lev_probe

@@ -1,13 +1,15 @@
 # fforest-market::woodflow contract
 
-Status: partial implementation of BD-193 (§0.4). Versions: exact-haul-v1,
-monthly-haul-assessment-v1 and whole-trip-truck-capacity-v1. Arithmetic is exact and pure.
+Status: partial implementation of BD-193 and BD-197 (§0.4). Versions: exact-haul-v1,
+monthly-haul-assessment-v1, whole-trip-truck-capacity-v1 and fixed-stock-allocation-v1.
+Arithmetic is exact and pure.
 
 ## Purpose, layer, closure and unlock
 
 Boundary module of fforest-market (§31.6), K2 market/operations, main closure, unlocked at M0.
 It evaluates caller-supplied freight/netback inputs, joins them to the existing monthly RoadNetwork
 compiler output, and calculates whole-trip fleet throughput from explicit capacity inputs.
+It allocates supplied realized cut across shared outlet headroom within a dated monthly window.
 The economics answer concerns one product identity, market node, quantity basis and season.
 
 ## Ownership and exclusions
@@ -16,6 +18,8 @@ evaluate_haul implements the §17.6 economic reach calculation with six separate
 leg kinds. assess_routes reads the public RouteTables::route and provenance interfaces, preserving
 each month's actual distance, path, road-class mix, distance basis and evidence. truck_capacity
 uses explicit payload, operating hours, cycle components, trafficable days and fleet size.
+allocate_fixed consumes paired immutable haul economics and route assessments, supplied stock, and explicit
+period headroom. Closure and curtailment adjustments carry both availability and effective dates.
 
 Source prices, cost levels, product qualifications, applicability coordinates, payload rules and
 cycle durations belong to the caller. No empirical cost, legal payload, travel time, trafficable
@@ -24,7 +28,7 @@ Payload jurisdiction labels and source references are retained declarations, not
 
 The full LandbaseView and sealed-Landbase loader remain pending. RouteTables is an existing checked
 compiler result, not an implementation of that future interface. ProductSpec, FreightCard,
-market-state/as-known-at events, contract admission, pricing feeds, custody and dispatch remain
+admitted market-state histories, contract admission, pricing feeds, custody and dispatch remain
 separate work. A product Digest32 identifies the caller's immutable specification; no qualification
 or full ProductSpec is synthesized. These kernels do not complete BD-193 or BD-197.
 
@@ -33,7 +37,7 @@ or full ProductSpec is synthesized. These kernels do not complete BD-193 or BD-1
 Inputs: HaulDenominator, HaulEvidence, QuantityRate, HaulLegKind, HaulLeg, HaulScope, NetbackInputs,
 PayloadRule, HaulCycleMinutes and TruckSchedule. HaulDenominator privately retains a positive
 ExactValue, its complete immutable UnitRow and its full MeasurandId. Supported wood denominators
-are Mass and physical Volume; Length is admitted for freight distance denominators. Log-scale and
+are Mass and physical Volume, with a positive SI definition; Length is admitted for freight distance denominators. Log-scale and
 nominal lumber are refused because their additional rule/merchandising admission is not retained
 by ExactValue. No same-dimension conversion authorizes an unlike wood denominator.
 
@@ -45,11 +49,20 @@ EconomicReach is WithinRadius, BeyondRadius or NoPositiveMargin. EconomicAvailab
 some or none of the requested months; it is not a booking state. TruckCapacity retains exact daily
 and total MeasuredQty throughput, completed trips and unused minutes per truck-day.
 
+AllocationPeriod is a checked half-open UTC/Gregorian complete-day window within one calendar month.
+AllocationScope binds product, period, as-of time, quantity denominator and HalfEven export. AllocationStock
+distinguishes RealizedCut from DeferredStanding. OutletHeadroom has an explicit whole-period quantity and
+running-shift baseline; OutletAdjustment carries an available_at and a Closure or Curtailment effect.
+AllocationReport privately retains allocated, stranded, deferred, per-stock balances, outlet usage, totals,
+full input bytes and evidence. Every result has AllocationCertification::NotCertified.
+
 Standalone canonical P-8 diagnostics bind supplied money, unit definitions, methods, bases,
 evidence, product/node/season scope, domain and applicability inputs. Freight input order is
 canonicalized without dropping duplicate charges. Domain-separated identities use the prefix
 fforest-market/woodflow/ with haul-inputs-v1, haul-result-v1, route-assessment-v1, payload-rule-v1 and
 truck-capacity-v1. RouteAssessment binds the network identity and complete compilation input identity.
+Allocation uses allocation-inputs-v1 and allocation-result-v1 under the same prefix. Its record retains original
+cut dates and sources, future adjustments, raw headroom, rounded headroom and any rounding record.
 Diagnostics are not FMT-OFFER-1, FMT-LOT-1, an admitted Claim or a dispatch credential.
 
 ## Invariants and guards
@@ -97,9 +110,34 @@ strictly positive. Zero trucks or trafficable days gives zero output after conte
 Trafficable days and durations are inputs, not inferred from season masks or road distance. Capacity
 evidence meets Derived with both payload-rule and schedule-input evidence.
 
+Allocation requires cut stock to exist by the period start and before its source becomes available. All supplied
+stock must be available at as_of and fit the declared quantity scale exactly; raw binary64-origin quantities
+require upstream recorded quantization. Duplicate stock rows count separately; duplicate outlet capacity
+buckets or unit/outlet routes refuse. Every route validates complete quantity/method/money context even if its
+margin is negative, capacity is zero, or the selected month is a gap. All routes use one frozen network compilation.
+Each unit has at most one distinct realized-cut landing; repeated rows for that same landing still sum. The
+caller asserts that this landing corresponds to the unit's compiled access origin. RouteAssessment currently
+binds the unit and compilation but does not expose a checked NodeRef-to-NodeId mapping; this diagnostic does not
+independently establish that physical binding or infer it from equal identifier strings.
+
+Units and then landings fill in ascending identifier order. Within that order, eligible routes rank by exact
+remaining margin normalized to the common quantity denominator, then outlet ID. Exactly zero margin is eligible;
+a negative exact margin cannot fill even when a rounded economic radius includes the path. Each outlet's capacity
+is shared across the full stock roster. Both per-stock and aggregate balances require cut = allocated + stranded.
+Deferred standing is never allocated or stranded. Stranded totals are landing diagnostics, not custody lots or
+degradation-clock inputs; the full cut history remains in the bound scenario record.
+
+Outlet adjustments first filter available_at <= as_of. Closure is inclusive; curtailment is half-open and
+scales the baseline shifts. Overlapping known curtailments require upstream resolution. Exact daily factors
+sum before one final HalfEven headroom rounding. Historical receipts never synthesize a capacity ceiling.
+Each fill inherits the whole scenario's evidence limitation because competing stock and capacity affect selection.
+The undated truck-capacity result is not silently assigned to this dated allocation period.
+
 Arithmetic shares bounded WorkBudget; exhaustion produces no partial result or floating substitute.
 Haul inputs additionally limit freight legs to 256, applicability to 64 axes and canonical input
 bytes to one MiB. These are implementation bounds, not forestry or operating policy.
+Allocation bounds stocks to 256, outlets to 64, routes to 1,024 and adjustments per outlet to 128. A cumulative
+16 MiB canonical-input budget checks repeated borrowed route inputs before expanding nested records.
 
 ## Refusals
 
@@ -109,14 +147,17 @@ negative charge magnitudes or invalid truck inputs; 111 unrepresentable output; 
 money contexts/currency; 121 invalid rounding; 210 applicability/season outside scope; 218 invalid
 net distance freight or canonical input; 242 exhausted resource bound. Other completed core
 quantity/money errors propagate with their original code. Route gaps are successful data.
+Allocation additionally uses 108 for unavailable stock, 101 for an internal conservation failure, 121 for
+unquantized binary input or invalid export, and 218 for duplicate capacity/routes or unresolved curtailments.
 There is no booking operation here, so this slice does not mint a REF-163 booking decision.
 
 ## No claims
 
 No calibration, real price forecast, legal access permission, mill opening/acceptance, axle-limit
 approval, crew/truck availability, lawful payload, field source admission or dispatch commitment is
-established. EconomicAvailability never means Bookable. No full BD-193 closure, GATE-WOOD-01 pass,
-fixed-price allocation, G-SEP-1 certification, FMT-OFFER-1 publication or registered command is claimed.
+established. EconomicAvailability never means Bookable. The supplied fixed-price allocation is NotCertified;
+no G-SEP-1 certificate, full BD-193/BD-197 closure, GATE-WOOD-01 pass, FMT-OFFER-1 publication or registered
+command is claimed. No custody lot, degradation rule, booking, outlet acceptance or dispatch grant is created.
 
 ## Stack, lifts and analogues
 
@@ -126,8 +167,9 @@ dependency, I/O, clock, randomness, network request or floating arithmetic is us
 
 ## Verbs and gates
 
-Library: evaluate_haul, assess_routes and truck_capacity. Run cargo test -p fforest-market and
-cargo run -p fforest-market --example haul_probe. Registered M1 woodflow verbs remain separate work.
+Library: evaluate_haul, assess_routes, truck_capacity and allocate_fixed. Run cargo test -p fforest-market,
+cargo run -p fforest-market --example haul_probe and cargo run -p fforest-market --example allocation_probe.
+Registered M1 woodflow verbs remain separate work.
 
 Haul tests cover 24 independent Python Fraction answers, six-leg decomposition, unit/method/currency
 guards, denominator normalization, exact length conversion, canonical order, duplicate charges,
@@ -138,6 +180,12 @@ $8.60/ton freight and $4.40/ton remaining margin, 60-mile winter path with $15.2
 -$2.20/ton remaining margin, then a typed gap when that alternate road closes. These are fixture
 identities, not observed prices. Truck tests cover the 375 t/day and 15,000 t/40-day Fermi identity,
 queue shocks and the declared payload/season/measurement guards.
+
+Allocation tests cover the plan's 1,000 = 500 + 100 + 400 identity, shared capacity across multiple units,
+exact normalized ranks, deterministic ties, break-even and tiny-negative margins, closure availability,
+effective dates, seasonal gaps, final headroom rounding, fractional fills, deferred stock, duplicates,
+context checks on skipped routes, conflicting unit landings, canonical identity, evidence limitations and bounded
+work/input records.
 
 ## Split or retirement
 

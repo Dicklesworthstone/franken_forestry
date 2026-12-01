@@ -4,12 +4,32 @@
 //! keeps the 701 numerical step tolerance distinct from inventory's exact
 //! 711 commit identity. All finite IEEE-754 inputs are interpreted exactly.
 
-use crate::inventory::{PRODUCTS, product_index};
 use fforest_core::money::wide::{WideError, WideFrac, WideInt, WorkBudget};
 use fforest_core::refusal::{REF_701, Refusal, RefusalError};
 use fforest_core::units::ProductClass;
 use std::cmp::Ordering;
 use std::fmt;
+
+/// The canonical six-product ordering used by step witnesses and inventory.
+pub const PRODUCTS: [ProductClass; 6] = [
+    ProductClass::Sawlog,
+    ProductClass::ChipNSaw,
+    ProductClass::Panelwood,
+    ProductClass::Pulpwood,
+    ProductClass::Pelletwood,
+    ProductClass::Biomass,
+];
+
+pub(crate) const fn product_index(product: ProductClass) -> usize {
+    match product {
+        ProductClass::Sawlog => 0,
+        ProductClass::ChipNSaw => 1,
+        ProductClass::Panelwood => 2,
+        ProductClass::Pulpwood => 3,
+        ProductClass::Pelletwood => 4,
+        ProductClass::Biomass => 5,
+    }
+}
 
 /// Order: sawlog, chip-n-saw, panelwood, pulpwood, pelletwood, biomass.
 /// Every component must be in one common physical unit and basis selected by

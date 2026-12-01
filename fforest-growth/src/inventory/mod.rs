@@ -13,6 +13,8 @@
 mod audit;
 mod transition;
 
+pub use crate::state::PRODUCTS;
+use crate::state::product_index;
 use fforest_core::canonical::{self, Canonical};
 use fforest_core::ids::{Digest32, LandbaseId, StandId, WorldKind};
 use fforest_core::money::wide::{WideError, WideFrac};
@@ -24,27 +26,6 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 pub use transition::advance_inventory;
-
-/// The canonical six-product ordering used by inventory and step witnesses.
-pub const PRODUCTS: [ProductClass; 6] = [
-    ProductClass::Sawlog,
-    ProductClass::ChipNSaw,
-    ProductClass::Panelwood,
-    ProductClass::Pulpwood,
-    ProductClass::Pelletwood,
-    ProductClass::Biomass,
-];
-
-pub(crate) const fn product_index(product: ProductClass) -> usize {
-    match product {
-        ProductClass::Sawlog => 0,
-        ProductClass::ChipNSaw => 1,
-        ProductClass::Panelwood => 2,
-        ProductClass::Pulpwood => 3,
-        ProductClass::Pelletwood => 4,
-        ProductClass::Biomass => 5,
-    }
-}
 
 #[derive(Clone, Debug, Eq, PartialEq, Hash)]
 pub struct AgeProductCell {
@@ -500,7 +481,10 @@ pub(crate) fn validate_quantity(
     if !matches!(
         kind,
         QuantityKind::Mass | QuantityKind::Volume | QuantityKind::Carbon
-    ) || quantity.unit_definition().si.is_none()
+    ) || !quantity
+        .unit_definition()
+        .si
+        .is_some_and(|factor| factor.num() > 0)
     {
         return Err(InventoryError::UnsupportedQuantity(kind));
     }

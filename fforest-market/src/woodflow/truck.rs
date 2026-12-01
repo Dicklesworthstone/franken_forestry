@@ -53,7 +53,10 @@ impl PayloadRule {
         if measurand.kind != QuantityKind::Mass
             || payload.unit_definition().dimension != QuantityKind::Mass
             || &measurand.bases != payload.bases()
-            || payload.unit_definition().si.is_none()
+            || !payload
+                .unit_definition()
+                .si
+                .is_some_and(|factor| factor.num() > 0)
         {
             return Err(HaulError::new(
                 107,

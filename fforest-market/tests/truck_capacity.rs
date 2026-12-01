@@ -9,7 +9,7 @@ use fforest_core::{
     },
 };
 use fforest_market::woodflow::{
-    HaulCycleMinutes, HaulEvidence, PayloadRule, TruckSchedule, truck_capacity,
+    HaulCycleMinutes, HaulDenominator, HaulEvidence, PayloadRule, TruckSchedule, truck_capacity,
 };
 
 fn ratio(n: i64) -> Ratio {
@@ -297,4 +297,56 @@ fn capacity_retains_the_weaker_operating_assumptions_and_their_identity() {
     let second = truck_capacity(&rule, &shifts, &registry, DEFAULT_WORK_LIMIT).unwrap();
     assert_eq!(first.total_capacity(), second.total_capacity());
     assert_ne!(first.digest().unwrap(), second.digest().unwrap());
+}
+
+#[test]
+fn physical_payload_and_price_denominators_require_positive_unit_definitions() {
+    for factor in ["", "si = \"0/1\"", "si = \"-1/1\""] {
+        let source = format!(
+            "{}\n[[unit]]\nid = 100\ndimension = \"Mass\"\n{factor}\nbases = []\n",
+            include_str!("../../registries/units.toml"),
+        );
+        let admitted = UnitRegistry::parse(source.as_bytes());
+        if !factor.is_empty() {
+            // Nonpositive definitions are already refused at registry admission.
+            assert!(admitted.is_err());
+            continue;
+        }
+        let registry = admitted.unwrap();
+        let amount = registry
+            .bind_exact(ExactQty::new(25, 0, MeasUnit(100)), MassGreen::tags())
+            .unwrap();
+        let measurand = MeasurandId::new(
+            QuantityKind::Mass,
+            MethodEditionId::new("fixture-scale-v1").unwrap(),
+            MassGreen::tags(),
+        )
+        .unwrap();
+        assert_eq!(
+            HaulDenominator::new(measurand.clone(), amount.clone())
+                .unwrap_err()
+                .code()
+                .0,
+            107
+        );
+        let evidence = HaulEvidence {
+            source: EvidenceRef {
+                digest: Digest32([0; 32]),
+            },
+            class: EvidenceClass::Assumed,
+        };
+        assert_eq!(
+            PayloadRule::new(
+                "fixture-jurisdiction".into(),
+                SeasonMask::ALL_YEAR,
+                amount,
+                measurand,
+                evidence
+            )
+            .unwrap_err()
+            .code()
+            .0,
+            107
+        );
+    }
 }

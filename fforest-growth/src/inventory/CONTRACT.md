@@ -36,7 +36,7 @@ or claim of complete FMT-BELIEF-1 implementation.
 Exact identity: opening + growth + remeasurement + reclass_in
 = closing + mortality + harvest + reclass_out. Only remeasurement may be signed.
 Unit definition, basis and measurement method agree within each cell; there is no implicit
-conversion. Extensive Mass, Volume and Carbon with an SI definition enter; log-scale, nominal
+conversion. Extensive Mass, Volume and Carbon with a positive SI definition enter; log-scale, nominal
 and intensive quantities do not. Binary64-origin inputs, even integers, require caller-owned
 explicit logged quantization before entering this exact-input slice.
 

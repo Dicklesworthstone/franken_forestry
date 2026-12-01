@@ -5,10 +5,12 @@
 //! Graph reachability and a positive margin establish no access permission,
 //! axle suitability, outlet acceptance, contract or dispatch capacity.
 
+mod allocation;
 mod haul;
 mod record;
 mod truck;
 
+pub use allocation::*;
 pub use haul::{assess_routes, evaluate_haul};
 pub use truck::{HaulCycleMinutes, PayloadRule, TruckCapacity, TruckSchedule, truck_capacity};
 
@@ -56,6 +58,17 @@ impl HaulDenominator {
                 110,
                 "haul.denominator",
                 "denominator must be positive",
+            ));
+        }
+        if !quantity
+            .unit_definition()
+            .si
+            .is_some_and(|factor| factor.num() > 0)
+        {
+            return Err(HaulError::new(
+                107,
+                "haul.denominator.unit",
+                "physical denominators require a positive admitted SI factor",
             ));
         }
         if measurand.kind != quantity.unit_definition().dimension

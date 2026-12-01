@@ -55,6 +55,40 @@ fn amount(quantity: &MeasuredQty, expected: i128) {
     assert_eq!(quantity.fraction(), &WideFrac::integer(expected));
 }
 
+#[test]
+fn extensive_inventory_requires_a_positive_physical_unit_definition() {
+    for factor in ["", "si = \"0/1\"", "si = \"-1/1\""] {
+        let source = format!(
+            "{}\n[[unit]]\nid = 100\ndimension = \"Volume\"\n{factor}\nbases = [\"Solid\"]\n",
+            include_str!("../../../registries/units.toml"),
+        );
+        let admitted = UnitRegistry::parse(source.as_bytes());
+        if !factor.is_empty() {
+            // Nonpositive definitions are already refused at registry admission.
+            assert!(admitted.is_err());
+            continue;
+        }
+        let registry = admitted.unwrap();
+        let quantity =
+            MeasuredQty::from_fraction(WideFrac::integer(1), MeasUnit(100), measurand(), &registry)
+                .unwrap();
+        let stocks = [InventoryStock {
+            cell: cell("north", 4, ProductClass::Pulpwood),
+            quantity,
+        }];
+        assert!(matches!(
+            InventoryState::new(
+                context(),
+                ForestTime::EPOCH,
+                &stocks,
+                &registry,
+                InventoryLimits::default()
+            ),
+            Err(InventoryError::UnsupportedQuantity(QuantityKind::Volume))
+        ));
+    }
+}
+
 struct Fixture {
     registry: UnitRegistry,
     state: InventoryState,

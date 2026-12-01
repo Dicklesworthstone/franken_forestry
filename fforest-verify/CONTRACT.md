@@ -1,6 +1,8 @@
 # fforest-verify contract
 
-Status: planned (§0.4). Version: none yet. Determinism: stated by the owner bead.
+Status: partial implementation (§0.4), including a useful finite-law portion of BD-273.
+Determinism: exact bounded rational probabilities and rational scores; fixed-order IEEE-754
+basic arithmetic for scalar projections. No platform transcendental functions are used.
 
 ## Purpose, layer, closure and unlock
 
@@ -8,31 +10,100 @@ Owns (§31.4 atlas): KAs, oracles, exploits, scores, e-proc, gates. Layer: K4 (`
 
 ## Ownership and exclusions
 
-Planned: the owner bead fills this section when it builds the code.
+`scores` owns checked finite-law, empirical-ensemble and explicit point-mass CRPS; exact binary
+and multicategory Brier; two-quantile interval scores; randomized PIT; 50/80/95% central coverage;
+registered-support normalization; attained best/worst missing-slot scores; and auction outcome
+scoring. It depends only on S0 `fforest-core` and std. It reads no ledger, files, network, clock,
+environment or random source.
+
+The deterministic L-02 and L-04 lifts remain absent. Continuous distribution scores, the floored
+log diagnostic, `LossSpan`, the complete `ScoringRule` codec, race monitors, forecast admission,
+settlement receipts and the testpit/gate layers remain pending. No replacement math or monitoring
+lift is introduced. This does not close BD-273 or any milestone.
 
 ## Public types and formats
 
-Planned: the owner bead fills this section when it builds the code.
+`FiniteLaw` admits explicit finite atoms with exact `Ratio` probabilities, equally weighted
+ensembles, Dirac and Bernoulli laws. Admission validates every supplied location, removes
+zero-weight locations, sorts and merges identical locations, and requires a total probability
+of exactly one. `Atom` is an input DTO; admitted laws have private fields. One input roster is
+limited to `MAX_ATOMS` (one million) before filtering or merging.
+
+`ScoreDomain` retains both inclusive endpoints and their finite positive width. `ScoreBounds`
+records attained minimum/maximum losses over that outcome domain. `IntervalForecast` retains
+its two ordered finite quantiles and exact nominal level. `Coverage` reports central 50/80/95%
+membership. Exact counterparts `crps_exact` and `interval_score_exact` accept rational scalar
+projections; `brier` and the randomized finite-law PIT return exact `Ratio` values.
+
+`StatusSet` freezes an ordered, nonempty set of auction statuses. `StatusLaw` requires exactly
+one probability per status in declaration order, summing exactly to one. `AuctionForecast`
+retains the status law, conditional normalized-price law, `PriceNorm` and nonnegative price
+weight. `PriceObservation` carries the observed price and positive matching normalizer.
+`AuctionScore` preserves its exact status term, optional price term, weight and scalar total.
+`ScoreOutcome` distinguishes `Scored`, unscored `Void`, and `Missing`.
+
+The shared rational known answers are retained in `tests/golden/scores/crps_kat.json` for future
+K1 parity without introducing a dependency from growth into verification. These input kernels
+do not yet encode a frozen FMT-FCST-2 scoring rule.
 
 ## Invariants and guards
 
-Planned: the owner bead fills this section when it builds the code.
+Finite CRPS integrates the constant-CDF segments in O(n) after one O(n log n) admission sort.
+Every term is nonnegative, avoiding cancellation between two large expectations. Tail mass is
+subtracted in exact rational arithmetic before conversion to binary64. Exact scalar paths never
+silently approximate or saturate. Rational capacity exhaustion and non-finite scalar results
+are errors. No approximate probability tolerance, renormalization or score clipping is allowed.
+
+Range-normalized CRPS checks both the complete predictive support and the outcome against the
+frozen domain. Supplying only its width cannot perform this check and is not an accepted API.
+Normalization divides by that domain's width; input breaches return `OutsideSupport`.
+Bounds use convexity: a median (clamped to the outcome domain) attains minimum CRPS and a domain
+endpoint attains its maximum. Interval-score bounds similarly evaluate its minimizing interval
+and the domain endpoints. These are scalar IEEE-754 calculations, not outward certified enclosures.
+
+PIT is exactly F(y-) + v·(F(y)-F(y-)); the caller supplies the independently keyed v. Central
+coverage uses the lower inverse CDF at the exact tail probabilities, with inclusive endpoints.
+An interval score is proper for its two quantiles only. An incorrect point mass is scored and
+penalized; it is never converted to a missing or excluded forecast.
+
+Auction scoring adds multicategory Brier to the declared weight times conditional normalized-price
+CRPS only for `AwardPriced`. An award at upset remains an award. `AwardUnpriced` and `NoAward` carry
+only the status score. A status outside the frozen set or a `NotObservable` result returns `Void`;
+an unpublished result returns `Missing`. Neither is score zero. A published `AwardPriced` without a
+price is an input error, as is an unrelated status carrying a price or a mismatched normalizer.
+Missing auction bounds enumerate all frozen statuses and require a price domain whenever its
+positive-weight price term can occur. Skill is undefined when the common-roster baseline mean is zero.
 
 ## Refusals
 
-Planned: the owner bead fills this section when it builds the code.
+Typed `ScoreError` distinguishes invalid laws/observations, non-finite inputs, arithmetic
+exhaustion, atom limits, invalid levels, nonpositive domain width, out-of-support inputs,
+normalizer mismatch and missing bounded-domain support. The future registrar/driver maps these
+to its context-specific refusal envelope; this library neither creates a synthetic success nor
+silently maps a missing outcome to zero.
 
 ## No claims
 
-Planned: the owner bead fills this section when it builds the code.
+A computed proper score supplies no calibration, eligibility, evidence class, forecast registration,
+authority, or probability that a policy is superior. The scalar law and observation coordinates
+must already use the same admitted unit/basis; these projected numbers are not unadmitted
+physical-quantity arithmetic APIs. A declared Dirac here does not supply the frozen premise or
+degenerate-law record required by the eventual registrar. No normality, interpolation between
+unlisted quantiles, continuous density, or independence between outcomes is inferred.
 
 ## Stack, lifts and analogues
 
-Planned: the owner bead fills this section when it builds the code.
+Uses the existing `fforest_core::units::Ratio`; no third-party dependency or new lift.
+CRPS integrates the definition directly. Independent test oracles use the quadratic expectation
+identity. Transcendental scoring waits for its planned deterministic lift.
 
 ## Verbs and gates
 
-Planned: the owner bead fills this section when it builds the code.
+`cargo test -p fforest-verify` exercises independent CRPS known answers and the quadratic oracle,
+truth-minimizing probability grids, extreme probabilities, range breaches, exact PIT ties,
+central coverage, interval penalties, missing-slot extrema and the distinct auction outcomes.
+`cargo run -p fforest-verify --example scores_probe` demonstrates driver-projected scoring.
+Registered forecast verbs, FMT-FCST-2 admission and gate evidence remain pending.
 
 ## Split or retirement
 

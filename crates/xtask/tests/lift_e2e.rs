@@ -11,6 +11,11 @@
 //! `--origin` stays `candidate`. No step touches the network. Each step prints one `LIFT-E2E <json>` line;
 //! `bash e2e/wp14_lift_l01.sh` and `bash e2e/wp14_lift_l03.sh` collect them. `input_sha256` is the SHA-256 of the file
 //! under test.
+//!
+//! BD-441 (L-02, fs-math det, det/extended, dd, eft, payne → `fforest-core::lift::{det, dd, eft, payne}`) runs the same
+//! way over its five files (two patches each but eft.rs: the header, then the `crate::` path rewrites). Its origins are
+//! rebuilt by applying every registered patch in reverse, last first; its fixture rows keep the pinned blob ids too.
+//! `bash e2e/wp14_lift_l02.sh` collects its steps.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -110,7 +115,28 @@ impl Log {
         pass: bool,
         exit: Option<i32>,
     ) {
-        let digest = fs::read(input).map_or_else(|_| "absent".to_owned(), |b| sha256::hex(&b));
+        self.step_inputs(name, &[input.to_path_buf()], expected, observed, pass, exit);
+    }
+
+    /// One step whose `input_sha256` is the SHA-256 of its input files concatenated in path order ("absent" when one
+    /// cannot be read).
+    fn step_inputs(
+        &mut self,
+        name: &str,
+        inputs: &[PathBuf],
+        expected: &str,
+        observed: &str,
+        pass: bool,
+        exit: Option<i32>,
+    ) {
+        let mut paths = inputs.to_vec();
+        paths.sort();
+        let bytes: Option<Vec<u8>> = paths
+            .iter()
+            .map(|p| fs::read(p).ok())
+            .collect::<Option<Vec<_>>>()
+            .map(|parts| parts.concat());
+        let digest = bytes.map_or_else(|| "absent".to_owned(), |b| sha256::hex(&b));
         println!(
             "LIFT-E2E {{\"ts\":{},\"bead\":{},\"step\":{},\"input_sha256\":{},\"expected\":{},\"observed\":{},\"verdict\":{},\"exit_code\":{}}}",
             json_str(&timestamp()),
@@ -229,37 +255,55 @@ fn specs() -> Vec<Spec> {
     ]
 }
 
-/// The lift's patch for a fixture origin at `commit`: the header hunk (and L-01's removal hunk).
-fn patch(s: &Spec, commit: &str) -> String {
+/// The header patch of one lifted file for a fixture origin at `commit`: four header lines added above the origin's
+/// first three.
+fn header_patch(
+    id: &str,
+    origin_path: &str,
+    target_rel: &str,
+    origin: &[u8],
+    commit: &str,
+    ranges: &[(u32, u32)],
+) -> String {
     let h = lifts::header(
         "frankensim",
-        s.origin_path,
+        origin_path,
         commit,
         &sha256::hex(LICENSE),
-        s.id,
-        &s.ranges,
+        id,
+        ranges,
     );
-    let origin = String::from_utf8_lossy(&s.origin).into_owned();
+    let origin = String::from_utf8_lossy(origin).into_owned();
     let ctx: String = first_lines(&origin, 3)
         .iter()
         .map(|l| format!(" {l}\n"))
         .collect();
     format!(
-        "--- a/{}\n+++ b/{}\n@@ -1,3 +1,7 @@\n+{}\n+{}\n+{}\n+{}\n{ctx}{}",
-        s.origin_path,
-        s.target_rel,
-        h[0],
-        h[1],
-        h[2],
-        h[3],
+        "--- a/{origin_path}\n+++ b/{target_rel}\n@@ -1,3 +1,7 @@\n+{}\n+{}\n+{}\n+{}\n{ctx}",
+        h[0], h[1], h[2], h[3]
+    )
+}
+
+/// The lift's patch for a fixture origin at `commit`: the header hunk (and L-01's removal hunk).
+fn patch(s: &Spec, commit: &str) -> String {
+    format!(
+        "{}{}",
+        header_patch(
+            s.id,
+            s.origin_path,
+            s.target_rel,
+            &s.origin,
+            commit,
+            &s.ranges
+        ),
         s.tail_hunk.clone().unwrap_or_default()
     )
 }
 
-/// One fixture lift as written: its row, patch text and name, and target bytes.
 /// One planted mutation of a fixture tree.
 type Plant = Box<dyn Fn(&mut Written)>;
 
+/// One fixture lift as written: its row, patch text and name, and target bytes.
 struct Written {
     row: LiftRow,
     patch: String,
@@ -302,6 +346,15 @@ struct Origin {
 }
 
 fn origin_repo(base: &Path, specs: &[Spec]) -> Origin {
+    let files: Vec<(&str, &[u8])> = specs
+        .iter()
+        .map(|s| (s.origin_path, s.origin.as_slice()))
+        .collect();
+    origin_repo_files(base, &files)
+}
+
+/// A fixture origin holding `files` (repository-root path, bytes) and the fixture LICENSE, pushed to a bare repo.
+fn origin_repo_files(base: &Path, files: &[(&str, &[u8])]) -> Origin {
     let (work, bare) = (base.join("work"), base.join("bare.git"));
     fs::create_dir_all(&work).expect("work");
     fs::create_dir_all(&bare).expect("bare");
@@ -313,8 +366,8 @@ fn origin_repo(base: &Path, specs: &[Spec]) -> Origin {
         &bare,
         &["init", "--quiet", "--bare", "--object-format=sha1"],
     );
-    for s in specs {
-        write(&work.join(s.origin_path), &s.origin);
+    for (path, bytes) in files {
+        write(&work.join(path), bytes);
     }
     write(&work.join("LICENSE"), LICENSE);
     git(&work, &["add", "-A"]);
@@ -384,6 +437,27 @@ const CORE_XTASK_EMBEDS: &[&str] = &[
 /// A fixture tree: a one-member workspace holding a copy of fforest-core with the `lifts` written into it, their
 /// rows, patches, the FF-SIM-00 lock row and the allowlist.
 fn tree(root: &Path, lifts_w: &[Written], o: &Origin, retrieval: Retrieval) {
+    let rows: Vec<LiftRow> = lifts_w.iter().map(|w| w.row.clone()).collect();
+    let patches: Vec<(String, String)> = lifts_w
+        .iter()
+        .map(|w| (w.patch_name.clone(), w.patch.clone()))
+        .collect();
+    let targets: Vec<(&str, Vec<u8>)> = lifts_w
+        .iter()
+        .map(|w| (specs_target(&w.row.id), w.target.clone()))
+        .collect();
+    tree_parts(root, &rows, &patches, &targets, o, retrieval);
+}
+
+/// A fixture tree from its parts: `rows`, `patches` (name, text) and `targets` (repository path, bytes).
+fn tree_parts(
+    root: &Path,
+    rows: &[LiftRow],
+    patches: &[(String, String)],
+    targets: &[(&str, Vec<u8>)],
+    o: &Origin,
+    retrieval: Retrieval,
+) {
     for rel in planted::files_under(&repo().join(CORE_DIR)) {
         write(
             &root.join(CORE_DIR).join(&rel),
@@ -410,18 +484,16 @@ fn tree(root: &Path, lifts_w: &[Written], o: &Origin, retrieval: Retrieval) {
         &root.join("Cargo.lock"),
         "# This file is automatically @generated by Cargo.\n# It is not intended for manual editing.\nversion = 4\n\n[[package]]\nname = \"fforest-core\"\nversion = \"0.0.0\"\n",
     );
-    for w in lifts_w {
-        write(
-            &root.join(PATCHES).join(format!("{}.patch", w.patch_name)),
-            &w.patch,
-        );
-        let rel = specs_target(&w.row.id);
-        write(&root.join(rel), &w.target);
+    for (name, text) in patches {
+        write(&root.join(PATCHES).join(format!("{name}.patch")), text);
+    }
+    for (rel, bytes) in targets {
+        write(&root.join(rel), bytes);
     }
     write(
         &root.join(REGISTRY),
         toml::to_canonical(&lifts::encode(&LiftRegistry {
-            lifts: lifts_w.iter().map(|w| w.row.clone()).collect(),
+            lifts: rows.to_vec(),
             analogues: vec![],
         })),
     );
@@ -846,5 +918,503 @@ fn lift_l03_e2e() {
         out.status.success() && ran == 1 && text.contains("philox-kat"),
         out.status.code(),
     );
+    finish(&log);
+}
+
+// ----------------------------------------------------------------------------------------------- L-02 (BD-441)
+
+/// L-02's files in row order: step name, origin path, target path.
+const L02: [(&str, &str, &str); 5] = [
+    (
+        "det",
+        "crates/fs-math/src/det.rs",
+        "crates/fforest-core/src/lift/det.rs",
+    ),
+    (
+        "det_extended",
+        "crates/fs-math/src/det/extended.rs",
+        "crates/fforest-core/src/lift/det/extended.rs",
+    ),
+    (
+        "dd",
+        "crates/fs-math/src/dd.rs",
+        "crates/fforest-core/src/lift/dd.rs",
+    ),
+    (
+        "eft",
+        "crates/fs-math/src/eft.rs",
+        "crates/fforest-core/src/lift/eft.rs",
+    ),
+    (
+        "payne",
+        "crates/fs-math/src/payne.rs",
+        "crates/fforest-core/src/lift/payne.rs",
+    ),
+];
+const L02_GOLDEN: &str = "lift::golden::l02_det_matches_origin";
+const PIN: &str = "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87";
+
+/// One L-02 file as the fixture uses it.
+struct L02File {
+    origin_path: &'static str,
+    target_rel: &'static str,
+    blob: String,
+    /// The committed target with every registered patch applied in reverse, last first.
+    origin: Vec<u8>,
+    /// The registered patches after the header patch (the `crate::` path rewrites), used unchanged by the fixture.
+    rewrites: Vec<String>,
+}
+
+/// `p` read backwards: its new side becomes the old one.
+fn reversed(p: &lifts::Patch) -> lifts::Patch {
+    let flip = |t: u8| match t {
+        b'+' => b'-',
+        b'-' => b'+',
+        t => t,
+    };
+    lifts::Patch {
+        old_path: p.new_path.clone(),
+        new_path: p.old_path.clone(),
+        hunks: p
+            .hunks
+            .iter()
+            .map(|h| lifts::Hunk {
+                old_start: h.new_start,
+                old_len: h.new_len,
+                new_start: h.old_start,
+                new_len: h.old_len,
+                lines: h.lines.iter().map(|(t, l)| (flip(*t), l.clone())).collect(),
+            })
+            .collect(),
+    }
+}
+
+fn l02_files() -> Vec<L02File> {
+    let row = real_row("L-02");
+    assert_eq!(row.files.len(), L02.len());
+    row.files
+        .iter()
+        .zip(L02)
+        .map(|(f, (_, origin_path, target_rel))| {
+            assert_eq!(f.path, origin_path, "row order");
+            let patches: Vec<String> = f
+                .edits
+                .iter()
+                .map(|e| {
+                    String::from_utf8(read(&repo().join(PATCHES).join(format!("{e}.patch"))))
+                        .expect("a UTF-8 patch")
+                })
+                .collect();
+            let mut lines = lifts::origin_lines(&read(&repo().join(target_rel)));
+            for p in patches.iter().rev() {
+                let p = lifts::parse_patch(p.as_bytes()).expect("the registered patch parses");
+                lines = lifts::apply(&lines, &reversed(&p)).expect("the registered patch undoes");
+            }
+            L02File {
+                origin_path,
+                target_rel,
+                blob: xtask::pins::hex_id(&f.blob),
+                origin: lines.into_iter().flat_map(|(l, _)| l).collect(),
+                rewrites: patches[1..].to_vec(),
+            }
+        })
+        .collect()
+}
+
+/// The L-02 fixture as written: its row, its patches (name, text) and its five targets (path, bytes).
+struct L02Written {
+    row: LiftRow,
+    patches: Vec<(String, String)>,
+    targets: Vec<(&'static str, Vec<u8>)>,
+}
+
+impl L02Written {
+    fn patch_text(&self, file: usize, k: usize) -> String {
+        let name = &self.row.files[file].edits[k];
+        self.patches
+            .iter()
+            .find(|(n, _)| n == name)
+            .expect("the patch")
+            .1
+            .clone()
+    }
+
+    /// Replace patch `k` of `file` by `text`, named `name` (its SHA-256 when none).
+    fn set_patch(&mut self, file: usize, k: usize, text: String, name: Option<String>) {
+        let old = self.row.files[file].edits[k].clone();
+        let name = name.unwrap_or_else(|| sha256::hex(text.as_bytes()));
+        let at = self
+            .patches
+            .iter()
+            .position(|(n, _)| *n == old)
+            .expect("the patch");
+        self.patches[at] = (name.clone(), text);
+        self.row.files[file].edits[k] = name;
+    }
+}
+
+fn l02_written(files: &[L02File], commit: &str) -> L02Written {
+    let (mut patches, mut targets, mut row_files) = (Vec::new(), Vec::new(), Vec::new());
+    for f in files {
+        let mut texts = vec![header_patch(
+            "L-02",
+            f.origin_path,
+            f.target_rel,
+            &f.origin,
+            commit,
+            &[],
+        )];
+        texts.extend(f.rewrites.iter().cloned());
+        let bytes: Vec<Vec<u8>> = texts.iter().map(|t| t.clone().into_bytes()).collect();
+        let (path, target) =
+            lifts::replay(&f.origin, &bytes, &[]).expect("the fixture patches replay");
+        assert_eq!(path, f.target_rel);
+        let names: Vec<String> = texts.iter().map(|t| sha256::hex(t.as_bytes())).collect();
+        row_files.push(LiftFile {
+            path: f.origin_path.into(),
+            blob: lifts::full_id(&f.blob).expect("blob"),
+            edits: names.clone(),
+            excluded_ranges: vec![],
+        });
+        patches.extend(names.into_iter().zip(texts));
+        targets.push((f.target_rel, target));
+    }
+    L02Written {
+        row: LiftRow {
+            id: "L-02".into(),
+            origin: "frankensim".into(),
+            rev: lifts::full_id(commit).expect("rev"),
+            target: format!("{CORE}::lift::det"),
+            golden: L02_GOLDEN.into(),
+            unlock: Milestone::M0,
+            files: row_files,
+        },
+        patches,
+        targets,
+    }
+}
+
+fn l02_tree(root: &Path, w: &L02Written, o: &Origin, retrieval: Retrieval) {
+    tree_parts(
+        root,
+        std::slice::from_ref(&w.row),
+        &w.patches,
+        &w.targets,
+        o,
+        retrieval,
+    );
+}
+
+/// The first FFOREST-REF-519 line of `err` naming L-02 and holding every one of `needles`.
+fn l02_refusal(err: &str, needles: &[String]) -> Option<String> {
+    err.lines()
+        .find(|l| {
+            l.contains("FFOREST-REF-519")
+                && l.contains("L-02")
+                && needles.iter().all(|n| l.contains(n.as_str()))
+        })
+        .map(str::to_owned)
+}
+
+/// Real-tree steps: the row, the nine patch digests, check-lifts, and each file's rebuilt header.
+fn l02_real_tree_steps(log: &mut Log, target_dir: &Path) {
+    let row = real_row("L-02");
+    let edits: Vec<usize> = row.files.iter().map(|f| f.edits.len()).collect();
+    let ok = xtask::pins::hex_id(&row.rev) == PIN
+        && row.unlock == Milestone::M0
+        && row.target == format!("{CORE}::lift::det")
+        && row.golden == L02_GOLDEN
+        && row
+            .files
+            .iter()
+            .map(|f| f.path.as_str())
+            .eq(L02.iter().map(|(_, o, _)| *o))
+        && row.files.iter().all(|f| f.excluded_ranges.is_empty())
+        && edits == [2, 2, 2, 1, 2];
+    log.step(
+        "row_fields",
+        &repo().join(REGISTRY),
+        &format!("L-02 row: rev {PIN}, unlock M0, target {CORE}::lift::det, golden {L02_GOLDEN}, five files (det, det/extended, dd, eft, payne) with excluded [] and 2, 2, 2, 1, 2 patches"),
+        &format!(
+            "rev {}, unlock {:?}, target {}, golden {}, files {:?}",
+            xtask::pins::hex_id(&row.rev),
+            row.unlock,
+            row.target,
+            row.golden,
+            row.files.iter().map(|f| (&f.path, &f.excluded_ranges, f.edits.len())).collect::<Vec<_>>()
+        ),
+        ok,
+        None,
+    );
+    let mut bad = Vec::new();
+    let mut patch_paths = Vec::new();
+    for e in row.files.iter().flat_map(|f| &f.edits) {
+        let p = repo().join(PATCHES).join(format!("{e}.patch"));
+        if sha256::hex(&fs::read(&p).unwrap_or_default()) != *e {
+            bad.push(e.clone());
+        }
+        patch_paths.push(p);
+    }
+    log.step_inputs(
+        "patch_digests",
+        &patch_paths,
+        "each of the nine registered patch files' SHA-256 equals its name",
+        &format!(
+            "{} patches; not hashing to their names: {bad:?}",
+            patch_paths.len()
+        ),
+        patch_paths.len() == 9 && bad.is_empty(),
+        None,
+    );
+    let (exit, out, err) = check_lifts(&repo(), &[], target_dir);
+    let prefix = "[\"L-02/origin_generator\",";
+    let gen_met = out
+        .split(prefix)
+        .nth(1)
+        .is_some_and(|r| r.split(']').next().is_some_and(|x| x.ends_with("true")));
+    let st = status_of(&out, "L-02");
+    let mut inputs: Vec<PathBuf> = L02.iter().map(|(_, _, t)| repo().join(t)).collect();
+    inputs.push(repo().join(REGISTRY));
+    log.step_inputs(
+        "check_lifts",
+        &inputs,
+        "`xtask check-lifts` on the real tree exits 0; L-02 `candidate` while FF-SIM-00 is not retrievable; results row L-02/origin_generator met",
+        &format!("exit {exit}; {st}; generator row met {gen_met}; stderr {}", err.trim()),
+        exit == 0 && st.starts_with("candidate") && gen_met,
+        Some(exit),
+    );
+    let licence = first_lines(
+        &String::from_utf8_lossy(&read(&repo().join("crates/xtask/src/blake3.rs"))),
+        2,
+    )[1]
+    .trim_start_matches("//! Licence: LICENSE sha256 ")
+    .to_owned();
+    for (short, origin_path, target_rel) in L02 {
+        let rebuilt = lifts::header("frankensim", origin_path, PIN, &licence, "L-02", &[]);
+        let head = first_lines(&String::from_utf8_lossy(&read(&repo().join(target_rel))), 4);
+        log.step(
+            &format!("headers_rebuild_{short}"),
+            &repo().join(target_rel),
+            "the target's first four lines equal the header rebuilt from the row (licence digest: L-08's, the same origin LICENSE at the same rev)",
+            &format!("{head:?}"),
+            head == rebuilt,
+            None,
+        );
+    }
+}
+
+/// The fixture steps: the clean replay and golden, the planted copies, an Unverified pin, the lifted inline tests.
+fn l02_fixture(log: &mut Log, run: &Path, target_dir: &Path) {
+    let files = l02_files();
+    let refs: Vec<(&str, &[u8])> = files
+        .iter()
+        .map(|f| (f.origin_path, f.origin.as_slice()))
+        .collect();
+    let o = origin_repo_files(&run.join("origin"), &refs);
+    let clean = l02_written(&files, &o.commit);
+
+    let root = run.join("clean");
+    l02_tree(&root, &clean, &o, remote_ref(&o));
+    let (exit, out, err) = check_lifts(&root, &[], target_dir);
+    let st = status_of(&out, "L-02");
+    log.step_inputs(
+        "golden_once",
+        &L02.iter().map(|(_, _, t)| root.join(t)).collect::<Vec<_>>(),
+        &format!("clean fixture: exit 0; L-02 verified, its five files replayed, and its golden `{L02_GOLDEN}` ran exactly once and passed"),
+        &format!("exit {exit}; {st}; stderr {}", err.trim()),
+        exit == 0 && st.starts_with("verified") && st.contains(&format!("golden `{L02_GOLDEN}` agree")),
+        Some(exit),
+    );
+
+    // (step, plant, the planted file relative to the fixture root, needles of the refusal line).
+    type L02Plant = Box<dyn Fn(&mut L02Written)>;
+    let mut planted: Vec<(String, L02Plant, &str, Vec<String>)> = Vec::new();
+    for (k, (short, origin_path, _)) in L02.into_iter().enumerate() {
+        planted.push((
+            format!("l02_planted_altered_blob_{short}_refuses_519"),
+            Box::new(move |w: &mut L02Written| {
+                w.row.files[k].blob = lifts::full_id(&"0".repeat(40)).expect("blob");
+            }),
+            REGISTRY,
+            vec![origin_path.into(), "an origin byte changed".into()],
+        ));
+    }
+    planted.push((
+        "l02_planted_payne_byte_refuses_519".into(),
+        Box::new(|w: &mut L02Written| {
+            let t = &mut w.targets[4].1;
+            let at = t.len() / 2;
+            t[at] ^= 0x01;
+        }),
+        L02[4].2,
+        vec![L02[4].2.into(), "differs from the replayed origin".into()],
+    ));
+    planted.push((
+        "l02_planted_patch_name_mismatch_refuses_519".into(),
+        Box::new(|w: &mut L02Written| {
+            let text = w.patch_text(0, 1);
+            w.set_patch(0, 1, text, Some(sha256::hex(b"not this patch")));
+        }),
+        REGISTRY,
+        vec![L02[0].1.into(), "do not hash to its name".into()],
+    ));
+    planted.push((
+        "l02_planted_context_mismatch_refuses_519".into(),
+        Box::new(|w: &mut L02Written| {
+            let text = w.patch_text(0, 1);
+            let mut lines: Vec<String> = text.split('\n').map(str::to_owned).collect();
+            let k = lines
+                .iter()
+                .position(|l| l.starts_with(' '))
+                .expect("a context line in det.rs's rewrite patch");
+            lines[k].push_str(" // changed context");
+            w.set_patch(0, 1, lines.join("\n"), None);
+        }),
+        REGISTRY,
+        vec![L02[0].1.into(), "zero fuzz".into()],
+    ));
+    planted.push((
+        "l02_planted_header_edit_refuses_519".into(),
+        Box::new(|w: &mut L02Written| {
+            let t = &mut w.targets[2].1;
+            let text = String::from_utf8_lossy(t).replacen(
+                "//! Changes: registries/lifts.toml",
+                "//! Changes: registries/lifts.toml (edited)",
+                1,
+            );
+            *t = text.into_bytes();
+        }),
+        L02[2].2,
+        vec![L02[2].2.into(), "header line 3".into()],
+    ));
+    // A path change no patch declares: eft.rs has only its header patch, and its test module's `use super::*;`
+    // becomes the equivalent `use crate::lift::eft::*;` (it still compiles; only the replay can tell).
+    planted.push((
+        "l02_undeclared_rewrite_refuses_519".into(),
+        Box::new(|w: &mut L02Written| {
+            let t = &mut w.targets[3].1;
+            let text = String::from_utf8_lossy(t).into_owned();
+            assert_eq!(text.matches("    use super::*;\n").count(), 1);
+            *t = text
+                .replacen("    use super::*;\n", "    use crate::lift::eft::*;\n", 1)
+                .into_bytes();
+        }),
+        L02[3].2,
+        vec![L02[3].2.into(), "differs from the replayed origin".into()],
+    ));
+    // The short label the bead names: `fs-math/src/det.rs`, not a repository-root path.
+    planted.push((
+        "l02_origin_path_unresolved_refuses_519".into(),
+        Box::new(|w: &mut L02Written| {
+            w.row.files[0].path = "fs-math/src/det.rs".into();
+        }),
+        REGISTRY,
+        vec!["fs-math/src/det.rs".into(), "does not resolve".into()],
+    ));
+    for (name, plant, input, needles) in planted {
+        let root = run.join(&name);
+        let mut w = l02_written(&files, &o.commit);
+        plant(&mut w);
+        l02_tree(&root, &w, &o, remote_ref(&o));
+        let (exit, out, err) = check_lifts(&root, &[], target_dir);
+        let line = l02_refusal(&err, &needles);
+        log.step(
+            &name,
+            &root.join(input),
+            &format!("exit 8; a check-lifts line FFOREST-REF-519 naming L-02 and {needles:?}"),
+            &format!(
+                "exit {exit}; {}; {}",
+                status_of(&out, "L-02"),
+                line.clone().unwrap_or_else(|| err.trim().to_owned())
+            ),
+            exit == 8 && line.is_some(),
+            Some(exit),
+        );
+    }
+
+    let root = run.join("unverified");
+    l02_tree(&root, &clean, &o, Retrieval::Unverified);
+    let (exit, out, err) = check_lifts(
+        &root,
+        &["--origin", o.work.to_str().expect("utf-8")],
+        target_dir,
+    );
+    let st = status_of(&out, "L-02");
+    log.step(
+        "l02_unverified_pin_reports_candidate",
+        &root.join(L02[0].2),
+        "Unverified FF-SIM-00 replayed with --origin: exit 0, status candidate (replayed, golden run), never verified",
+        &format!("exit {exit}; {st}; stderr {}", err.trim()),
+        exit == 0 && st.starts_with("candidate") && st.contains("agree"),
+        Some(exit),
+    );
+
+    // The lifted inline tests of eft.rs (3), dd.rs (5) and det/extended.rs (3), run in the clean fixture's replayed
+    // targets.
+    let clean_root = run.join("clean");
+    let out = Command::new(env!("CARGO"))
+        .args([
+            "test",
+            "--locked",
+            "--offline",
+            "-p",
+            CORE,
+            "--lib",
+            "--manifest-path",
+        ])
+        .arg(clean_root.join("Cargo.toml"))
+        .args([
+            "--",
+            "lift::eft::tests::",
+            "lift::dd::tests::",
+            "lift::det::extended::tests::",
+        ])
+        .current_dir(&clean_root)
+        .env("CARGO_TARGET_DIR", target_dir)
+        .output()
+        .expect("cargo test");
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ok_lines: Vec<&str> = text
+        .lines()
+        .filter(|l| l.starts_with("test lift::") && l.ends_with(" ... ok"))
+        .collect();
+    let per = |m: &str| {
+        ok_lines
+            .iter()
+            .filter(|l| l.starts_with(&format!("test lift::{m}::tests::")))
+            .count()
+    };
+    let counts = (per("eft"), per("dd"), per("det::extended"));
+    log.step(
+        "l02_inline_tests",
+        &clean_root.join("crates/fforest-core/src/lift/dd.rs"),
+        "the lifted inline tests pass in the replayed targets: eft.rs 3, dd.rs 5, det/extended.rs 3 (11 in all, none failed)",
+        &format!(
+            "exit {:?}; passed (eft, dd, det::extended) = {counts:?}; {}",
+            out.status.code(),
+            text.lines()
+                .filter(|l| l.starts_with("test result:"))
+                .collect::<Vec<_>>()
+                .join(" | ")
+        ),
+        out.status.success() && counts == (3, 5, 3) && text.contains("test result: ok. 11 passed"),
+        out.status.code(),
+    );
+}
+
+#[test]
+fn lift_l02_e2e() {
+    let mut log = Log {
+        bead: "BD-441",
+        failed: vec![],
+    };
+    let run = run_dir("l02");
+    let target_dir = run.join("cargo-target");
+    l02_real_tree_steps(&mut log, &target_dir);
+    l02_fixture(&mut log, &run, &target_dir);
     finish(&log);
 }

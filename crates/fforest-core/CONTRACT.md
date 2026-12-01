@@ -297,10 +297,18 @@ in place (INV-SCOPE-3).
   widening the excluded range.
 - L-03 `lift::philox` (BD-442): fs-rand `philox.rs`, header only. `fs_rand::Stream` and `StreamKey` are not lifted:
   stream keys are P2 §12.4's (BD-041).
+- L-02 `lift::det` (BD-441): fs-math `det.rs` and `det/extended.rs` (the deterministic `exp`, `ln`, `sin`, `cos`,
+  `tan`, `atan2`, `pow`, `erf`, … and their ULP budgets), with `eft.rs` (`lift::eft`: error-free transforms),
+  `dd.rs` (`lift::dd`: double-double `Dd`) and `payne.rs` (`lift::payne`: the Payne–Hanek reduction `det` uses
+  above `det::TRIG_DOMAIN` = 2²⁰). Nothing is excluded; besides the header, the only change is the crate-path prefix
+  (`crate::payne`, `crate::dd`, `crate::eft` → `crate::lift::…`), one registered patch per file that has any (eft.rs
+  has none). `dd` and `payne` are crate-visible: `payne`'s origin-public helpers serve FrankenSim's own tests, so its
+  `mod` line also carries `#[allow(dead_code)]`. All four `mod` lines carry `#[rustfmt::skip]`.
 
 The goldens (`lift::golden`, forestry's own) compare each lift with origin outputs generated at the pin from frozen
-corpora under `tests/golden/lift/<id>/` (`crates/xtask/golden_gen/`). While FF-SIM-00 is not a retrievable P-10 pin both rows
-stay `candidate`; no origin-corpus certification or GATE-LIFT-01 pass is asserted.
+corpora under `tests/golden/lift/<id>/` (`crates/xtask/golden_gen/`). L-02's covers 10⁴ left-to-right `Dd` sums and
+`sin`, `cos`, `tan` of 10⁴ arguments, 5,000 of them above 2²⁰, bitwise. While FF-SIM-00 is not a retrievable P-10 pin
+the rows stay `candidate`; no origin-corpus certification or GATE-LIFT-01 pass is asserted.
 
 ## Verbs and gates
 

@@ -7,6 +7,17 @@
 pub mod hash;
 #[rustfmt::skip]
 pub mod philox;
+#[rustfmt::skip]
+pub mod det;
+#[rustfmt::skip]
+pub mod eft;
+#[rustfmt::skip]
+pub(crate) mod dd;
+// payne's origin-public helpers (`Fx`, `atan_recip`, `generate_pi`, `generate_two_over_pi`) are used by FrankenSim's
+// own tests, not by fforest-core: crate-visible, they are dead code here, and the lifted bytes cannot change.
+#[rustfmt::skip]
+#[allow(dead_code)]
+pub(crate) mod payne;
 
 #[cfg(test)]
 mod golden;

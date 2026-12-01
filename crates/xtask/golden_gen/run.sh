@@ -4,12 +4,12 @@
 # that export with the export's own rust-toolchain channel, and gen.rs writes origin.json to stdout. The script then
 # writes generator.json {argv, toolchain, stdout_blake3, archive_tree} beside it.
 #
-# usage: FRANKENSIM_GIT_DIR=<clone holding the pin> bash crates/xtask/golden_gen/run.sh <L-01|L-03>
+# usage: FRANKENSIM_GIT_DIR=<clone holding the pin> bash crates/xtask/golden_gen/run.sh <L-01|L-02|L-03>
 # The clone path is read from the environment so the recorded argv names no local path.
 set -euo pipefail
 
-lift=${1:?usage: FRANKENSIM_GIT_DIR=<clone> bash crates/xtask/golden_gen/run.sh <L-01|L-03>}
-case "$lift" in L-01 | L-03) ;; *) echo "run.sh: no generator for $lift" >&2; exit 2 ;; esac
+lift=${1:?usage: FRANKENSIM_GIT_DIR=<clone> bash crates/xtask/golden_gen/run.sh <L-01|L-02|L-03>}
+case "$lift" in L-01 | L-02 | L-03) ;; *) echo "run.sh: no generator for $lift" >&2; exit 2 ;; esac
 src=${FRANKENSIM_GIT_DIR:?FRANKENSIM_GIT_DIR names a FrankenSim clone holding the pin}
 root=$(git rev-parse --show-toplevel)
 here="$root/crates/xtask/golden_gen"
@@ -27,7 +27,9 @@ pin=$(awk -v id="\"$lift\"" '
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/fforest-golden-gen.XXXXXX")
 mkdir "$scratch/export" "$scratch/build"
 # Only the members the build reads (the full tree is hundreds of MB); archive_tree still names the pin's whole tree.
-git -C "$src" archive --format=tar "$pin" -- rust-toolchain.toml crates/fs-rand/src/philox.rs crates/fs-blake3/src |
+git -C "$src" archive --format=tar "$pin" -- rust-toolchain.toml crates/fs-rand/src/philox.rs crates/fs-blake3/src \
+  crates/fs-math/src/det.rs crates/fs-math/src/det/extended.rs crates/fs-math/src/dd.rs crates/fs-math/src/eft.rs \
+  crates/fs-math/src/payne.rs |
   tar -x -C "$scratch/export"
 archive_tree=$(git -C "$src" rev-parse "$pin^{tree}")
 toolchain=$(awk -F'"' '/^channel[[:space:]]*=/ { print $2; exit }' "$scratch/export/rust-toolchain.toml")
@@ -36,8 +38,12 @@ toolchain=$(awk -F'"' '/^channel[[:space:]]*=/ { print $2; exit }' "$scratch/exp
 rc() { rustup run "$toolchain" rustc --edition 2024 -C opt-level=3 --out-dir "$scratch/build" "$@"; }
 rc --crate-type rlib --crate-name philox "$scratch/export/crates/fs-rand/src/philox.rs"
 rc --crate-type rlib --crate-name fs_blake3 "$scratch/export/crates/fs-blake3/src/lib.rs"
+# L-02's five fs-math files (no dependencies), unchanged, under a crate root that declares only them.
+printf 'pub mod dd;\npub mod det;\npub mod eft;\npub mod payne;\n' >"$scratch/export/crates/fs-math/src/l02_root.rs"
+rc --crate-type rlib --crate-name fs_math "$scratch/export/crates/fs-math/src/l02_root.rs"
 rc --crate-type bin --crate-name gen -L "$scratch/build" \
   --extern philox="$scratch/build/libphilox.rlib" --extern fs_blake3="$scratch/build/libfs_blake3.rlib" \
+  --extern fs_math="$scratch/build/libfs_math.rlib" \
   "$here/gen.rs"
 
 "$scratch/build/gen" "$lift" "$dir/inputs.json" >"$dir/origin.json"

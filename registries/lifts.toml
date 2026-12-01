@@ -40,6 +40,38 @@ path = "crates/fs-rand/src/philox.rs"
 blob = "bff6d92486d892cf35346bdbeb8404bcc4dfb853"
 edits = ["70091eda749da6af70e1a31c09f1c5d981c7df3d86c8cb0fab8a249df5909e03"]
 excluded_ranges = []
+[[lift]]
+id = "L-02"
+origin = "frankensim"
+rev = "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+target = "fforest-core::lift::det"
+golden = "lift::golden::l02_det_matches_origin"
+unlock = "M0"
+[[lift.file]]
+path = "crates/fs-math/src/det.rs"
+blob = "ce83aeb66d3402b14f0c6ec810b4ff37b5621609"
+edits = ["1af48ee737d8d683d01def84e381e392d2af23d55cf519137e6600cb6d00c1ac", "9e84cac950f179c89422e571cb3bec5116e0ce3aa06b66c53ed3c099ddedd4e3"]
+excluded_ranges = []
+[[lift.file]]
+path = "crates/fs-math/src/det/extended.rs"
+blob = "dff073dc98fb5df9205cc4e3b44363c5ba560e65"
+edits = ["40460fc087aa87bfb404a882eb9bcd2a24e70b912a710772acf2aedb1fd84daa", "23860d84dc91ff41735753a93183a52734818894bc9ad4fc17466dd40a002d44"]
+excluded_ranges = []
+[[lift.file]]
+path = "crates/fs-math/src/dd.rs"
+blob = "641afff00e01a304311c39b9fc26379c61f39b04"
+edits = ["4095d7c1e9694a62738ddace76d53e1ec9767bc1ca41d20d39c922506ca9c877", "a74eca165a1a680c892c0b6fa193b0eb46297c5b7063c8073260a74cefc4ee95"]
+excluded_ranges = []
+[[lift.file]]
+path = "crates/fs-math/src/eft.rs"
+blob = "0f537e784003ecbb73c8f0b33f610f34434ea27f"
+edits = ["e5159e3ef32098218778c813f90e807efcbb98e754499067160f593a2e232b47"]
+excluded_ranges = []
+[[lift.file]]
+path = "crates/fs-math/src/payne.rs"
+blob = "4773254f5c49dcdb4f2a2d2aaf120b647664e3f5"
+edits = ["9e8bd167d8106990448ee4641bf6be02c8afe3914ca2795b55cd08bbe99be609", "90e5047a67ba6c5ea269abb26bc1e6ddc49f41348c207eb74babd6f512ceb00e"]
+excluded_ranges = []
 [[analogue]]
 id = "A-01"
 origin = "frankensim"

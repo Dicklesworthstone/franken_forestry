@@ -35,6 +35,12 @@ its two ordered finite quantiles and exact nominal level. `Coverage` reports cen
 membership. Exact counterparts `crps_exact` and `interval_score_exact` accept rational scalar
 projections; `brier` and the randomized finite-law PIT return exact `Ratio` values.
 
+`crps_pair_bounds_exact` and `brier_pair_bounds` derive the attained signed
+range and symmetric span for baseline loss minus candidate loss on a shared
+outcome. The finite CRPS kernel evaluates the exact difference at the domain
+endpoints and at both laws' atom locations in one sweep after sorting.
+Its output is in raw score units. An identical pair has zero span.
+
 `StatusSet` freezes an ordered, nonempty set of auction statuses. `StatusLaw` requires exactly
 one probability per status in declaration order, summing exactly to one. `AuctionForecast`
 retains the status law, conditional normalized-price law, `PriceNorm` and nonnegative price

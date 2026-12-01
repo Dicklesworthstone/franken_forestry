@@ -543,3 +543,39 @@ fn invalid_or_unrepresentable_scores_never_become_zero_or_nan() {
     assert!(skill(-1.0, 1.0).is_err());
     assert_eq!(skill(f64::NAN, 1.0), Err(ScoreError::NonFinite));
 }
+
+#[test]
+fn paired_crps_bounds_match_same_outcome_quadratic_oracle() {
+    // Unsorted, duplicated and zero-mass atoms, and an outcome domain
+    // that can cut through either law. All possible extrema occur at knots.
+    for i in 0..=4 {
+        for j in 0..=4 {
+            let baseline = [(r(4, 1), r(i, 4)), (r(-1, 1), r(4-i, 4))];
+            let candidate = [(r(2, 1), r(j, 8)), (Ratio::ZERO, r(4-j, 4)), (r(2, 1), r(j, 8))];
+            for (a, b) in [(-3, 5), (0, 3), (-4, -2), (2, 3), (5, 7)] {
+                let (lo, hi) = (r(a, 1), r(b, 1));
+                let bounds = crps_pair_bounds_exact(&baseline, &candidate, lo, hi).unwrap();
+                let values = [lo, hi, r(-1, 1), Ratio::ZERO, r(2, 1), r(4, 1)].map(|knot| {
+                    let y = knot.clamp(lo, hi);
+                    sub(quadratic_oracle(&baseline, y), quadratic_oracle(&candidate, y)).unwrap()
+                });
+                assert_eq!(bounds.min, *values.iter().min().unwrap());
+                assert_eq!(bounds.max, *values.iter().max().unwrap());
+                assert_eq!(bounds.span().unwrap(), values.into_iter().map(|v|
+                    v.max(v.checked_neg().unwrap())
+                ).max().unwrap());
+            }
+        }
+    }
+}
+
+#[test]
+fn paired_spans_preserve_zero_and_enforce_admission() {
+    let law = [(r(-1, 1), r(1, 2)), (r(1, 1), r(1, 2))];
+    let bounds = crps_pair_bounds_exact(&law, &law, r(-5, 1), r(5, 1)).unwrap();
+    assert_eq!(bounds.span(), Ok(Ratio::ZERO));
+    assert_eq!(crps_pair_bounds_exact(&law, &law, Ratio::ONE, Ratio::ONE), Err(ScoreError::ZeroWidth));
+    assert!(crps_pair_bounds_exact(&law, &[], Ratio::ZERO, Ratio::ONE).is_err());
+    assert_eq!(brier_pair_bounds(r(1, 4), r(3, 4)), Ok(PairedLossBounds { min: r(-1, 2), max: r(1, 2) }));
+    assert!(brier_pair_bounds(Ratio::ONE, r(5, 4)).is_err());
+}

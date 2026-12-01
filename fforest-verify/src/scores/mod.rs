@@ -22,7 +22,9 @@ pub use auction::{
 };
 pub use finite::{Atom, Coverage, FiniteLaw};
 pub use interval::IntervalForecast;
-pub use rational::{crps_exact, interval_score_exact};
+pub use rational::{
+    PairedLossBounds, brier_pair_bounds, crps_exact, crps_pair_bounds_exact, interval_score_exact,
+};
 
 use fforest_core::units::Ratio;
 use std::fmt;

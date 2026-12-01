@@ -93,7 +93,7 @@ are `candidate` until FF-SIM-00 has a stack row (owner).
 `payne` into `fforest-core::lift`: nine registered patches, the header plus 19 `crate::` path-prefix rewrites. Its
 golden compares 10^4 left-to-right `Dd` sums and `sin`/`cos`/`tan` of 10^4 arguments (5,000 above 2^20, on the
 Payne–Hanek path) bitwise with origin outputs generated at the pin
-([`89708ea`](https://github.com/Dicklesworthstone/franken_forestry/commit/89708ea)). `e2e/wp14_lift_l02.sh` runs 22
+([`205b2e4`](https://github.com/Dicklesworthstone/franken_forestry/commit/205b2e4)). `e2e/wp14_lift_l02.sh` runs 22
 steps, including 11 planted copies that refuse FFOREST-REF-519. The row stays `candidate` for the same owner reason.
 
 **Repository layout.** Every crate now sits under its workspace's `crates/` directory: `crates/fforest-*` and

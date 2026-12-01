@@ -125,7 +125,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
   `xtask/golden_gen` regenerates them and check-lifts reports the generator rows met. 969e681: L-01 and L-08 also
   exclude the origin's #[ignore]d timing A/B test (642–761), so check-caps reports 0 findings. e2e 14/14 and 13/13 at
   d8e0da7 (artifacts a7e68ae2…, e8329af3…). Both rows stay `candidate` (FF-SIM-00 has no stack row: owner)
-- [~] BD-441 L-02 deterministic math lift (89708ea): fs-math det, det/extended, eft, dd, payne →
+- [~] BD-441 L-02 deterministic math lift (205b2e4): fs-math det, det/extended, eft, dd, payne →
   fforest-core::lift (9 patches: headers + 19 crate-path rewrites); golden 10^4 Dd sums + sin/cos/tan of 10^4 args
   (5,000 > 2^20) vs origin.json from `golden_gen/run.sh L-02`; L-01/L-03 regenerate byte-identical. e2e 22/22
   (artifact 5cd29b05…). Row stays `candidate` (owner: FF-SIM-00 stack row)

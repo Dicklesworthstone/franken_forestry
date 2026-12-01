@@ -18,7 +18,7 @@ and flows. State validates numerical per-product StepWitness conservation indepe
 the exact inventory identity. The caller supplies biological quantities; the crate does not
 invent coefficients or estimate growth.
 
-Growth families, partial-cycle laws, regeneration, fitting, response
+Calibrated growth families, regeneration, fitting, response
 cards, assimilation, evidence-ledger integration and model-output quantization remain pending.
 The cards boundary is still planned. This slice does not close BD-150/159/164/165.
 
@@ -40,6 +40,29 @@ a planted, natural or ingrowth tag. The local FFOREST-GROWTH-TREE-SLAB-1 digest
 binds the roster, IDs and all packed record fields independently of insertion order.
 This slice has no biological coefficients, per-stand slack optimization, calibrated
 ingrowth timing or checkpoint format. It does not close BD-150.
+
+## Five-year member projections (ADR-GROW-07, BD-155)
+
+BoundFiveYearTerms binds complete per-record inputs to one MemberId, WorldKind,
+LandbaseId, growth calendar and opening time, list key and opening record digest.
+Inputs are five-year inside-bark squared diameter growth in square inches, a
+dimensionless inside/outside bark ratio, height increment in feet and five-year
+mortality probability. The supplying member evaluates these after applicable
+boundary treatments. The binding validates the roster, ranges and finite values.
+The caller owns member/source admission and the site's actual growth-year dates.
+
+A projection for Δt whole years uses τ = Δt/5, adds τ times the five-year
+inside-bark diameter increment divided by bark ratio to outside-bark DBH, adds
+τ times the height increment, and compounds survival over τ. Stable logarithmic
+and increment forms preserve small losses and small diameter increments. The
+full five-year endpoint needs no partial law. Requests for 1–4 years require
+CompoundSurvivalLinearIncrements (PartialCycleUndeclared, plan refusal 702).
+Inputs bound to another context or stale opening are rejected. Returned f64
+values are physical estimates conditional on the supplied terms. Each new annual
+opening needs freshly evaluated terms, including its density and competition.
+Projection neither inserts ingrowth nor swaps records into a slab. Posting
+volumes requires an independent product witness and inventory reconciliation.
+FVS-SN fitting, parity, volume equations and gate completion remain pending.
 
 ## Public types and formats
 

@@ -139,12 +139,37 @@ impl Columns {
 }
 
 impl StandView<'_> {
+    pub(crate) fn hash_records(&self, h: &mut DomainHasher) {
+        h.update(&(self.rec_id.len() as u32).to_le_bytes());
+        for row in self.records() {
+            h.update(&row.rec_id.to_le_bytes());
+            h.update(&row.species.to_le_bytes());
+            h.update(&row.origin.0.to_le_bytes());
+            h.update(&row.dbh_in.to_le_bytes());
+            h.update(&row.ht_ft.to_le_bytes());
+            h.update(&row.tpa.to_le_bytes());
+            h.update(&[row.cr_pct]);
+            h.update(&row.defect.to_le_bytes());
+            h.update(&row.damage.to_le_bytes());
+        }
+    }
+
+    pub(crate) fn record_digest(&self) -> ContentHash {
+        let mut h = DomainHasher::new("FFOREST-GROWTH-STAND-RECORDS-1");
+        self.hash_records(&mut h);
+        h.finalize()
+    }
+
     pub fn record_ids(&self) -> &[u32] {
         self.rec_id
     }
 
     pub fn diameters_in(&self) -> &[f32] {
         self.dbh_in
+    }
+
+    pub fn heights_ft(&self) -> &[f32] {
+        self.ht_ft
     }
 
     pub fn trees_per_acre(&self) -> &[f32] {
@@ -336,18 +361,7 @@ impl WorldTreeSlab {
             h.update(&(name.len() as u64).to_le_bytes());
             h.update(name);
             let view = self.view_at(i);
-            h.update(&(view.rec_id.len() as u32).to_le_bytes());
-            for row in view.records() {
-                h.update(&row.rec_id.to_le_bytes());
-                h.update(&row.species.to_le_bytes());
-                h.update(&row.origin.0.to_le_bytes());
-                h.update(&row.dbh_in.to_le_bytes());
-                h.update(&row.ht_ft.to_le_bytes());
-                h.update(&row.tpa.to_le_bytes());
-                h.update(&[row.cr_pct]);
-                h.update(&row.defect.to_le_bytes());
-                h.update(&row.damage.to_le_bytes());
-            }
+            view.hash_records(&mut h);
         }
         h.finalize()
     }

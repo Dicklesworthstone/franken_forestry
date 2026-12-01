@@ -81,10 +81,10 @@ fn assert_rejected(value: &Value) {
 fn generated_rows_equal_the_checked_catalogue() {
     let parsed = parse_owned_catalogue(include_str!("../../../registries/refusals.toml")).unwrap();
     assert_eq!(parsed, catalogue());
-    assert_eq!(parsed.len(), 69);
+    assert_eq!(parsed.len(), 71);
     assert_eq!(
         parsed.iter().filter(|r| r.retired_by.is_empty()).count(),
-        68
+        70
     );
     assert_eq!(
         parsed
@@ -223,6 +223,40 @@ fn no_unknown_incomplete_or_retired_envelope_can_be_emitted() {
     );
     assert!(canonical::from_bytes::<RefusalCode>(b"218").is_err());
     assert!(canonical::to_bytes(&RefusalCode(112)).is_err());
+}
+
+#[test]
+fn specialized_growth_conservation_rows_are_complete_and_remain_distinct() {
+    for (code, exit) in [(REF_701, 8), (REF_711, 3)] {
+        assert_eq!(Refusal::check_conservation_code(Some(code)).unwrap(), code);
+        let refusal = Refusal::at(code, "growth.conservation").unwrap();
+        assert_eq!(refusal.exit().0, exit);
+        assert_eq!(refusal.code(), code);
+        assert!(!refusal.what().is_empty());
+        assert!(!refusal.fix_hint().is_empty());
+        let bytes = canonical::to_bytes(&refusal).unwrap();
+        assert_eq!(canonical::from_bytes::<Refusal>(&bytes).unwrap(), refusal);
+        let mut forged = row(code).unwrap().clone();
+        forged.exit = ExitCode(if exit == 8 { 3 } else { 8 });
+        assert!(
+            canonical::from_bytes::<RefusalRow>(&canonical::encode(&forged.to_value()).unwrap())
+                .is_err()
+        );
+    }
+    assert_eq!(code(701), REF_701);
+    assert_eq!(code(711), REF_711);
+    assert!(
+        row(REF_701)
+            .unwrap()
+            .fix_hint
+            .contains("all flows are zero")
+    );
+    assert!(
+        row(REF_711)
+            .unwrap()
+            .fix_hint
+            .contains("independently supplied")
+    );
 }
 #[test]
 fn malformed_scalar_wrappers_fail_in_both_directions() {

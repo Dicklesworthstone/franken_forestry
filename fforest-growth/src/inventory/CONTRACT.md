@@ -1,39 +1,97 @@
 # fforest-growth::inventory contract
 
-Status: planned (§0.4). Version: none yet. Determinism: stated by the owner bead.
+Status: partial implementation (§0.4), BD-164 exact admitted-input roll-forward.
+Version: inventory-transition-v1 local audit records. Determinism: exact fractions and canonical order.
 
 ## Purpose, layer, closure and unlock
 
-Boundary module of `fforest-growth` (§31.6) owning inventory and belief state. Layer: K1 forest/hazard, inside `fforest-growth` (§31.5). Closure: main. Unlocked at M0.
+Boundary module of fforest-growth (§31.6) owning inventory and belief state. Layer: K1 forest/hazard,
+inside fforest-growth (§31.5). Closure: main. Unlocked at M0. The current pure kernel depends only on
+fforest-core; it does not read or write a ledger or authenticate evidence.
 
 ## Ownership and exclusions
 
-Planned: the owner bead fills this section when it builds the code.
+Implements ADR-GROW-08 at stand × five-year age class × ProductClass granularity. A complete
+opening roster, explicit interval, admitted growth/mortality, signed remeasurement, realized
+harvest history and paired reclassification reconcile against independently supplied closing
+stocks. BeliefSpec, EvidenceCut, realization draws, assimilation and regime contrasts are pending.
 
 ## Public types and formats
 
-Planned: the owner bead fills this section when it builds the code.
+InventoryState::new admits a complete explicit roster under one InventoryContext containing the
+complete WorldKind, LandbaseId and GrowthCalendar. InventoryPeriod has checked half-open
+ForestTime endpoints; it never infers an instant from a calendar-year count.
+
+advance_inventory borrows state and batch, returning InventoryTransition only after every cell
+passes. Results include RollForward and DrainReport rows, live harvest, next state, input identity,
+opening identity and transition identity. Every report preserves period and age/product cell.
+
+Local P-8 audit exports use FFOREST-GROWTH-INVENTORY-STATE-1, FFOREST-GROWTH-INVENTORY-INPUT-1 and
+FFOREST-GROWTH-INVENTORY-TRANSITION-1 BLAKE3 derive-key contexts. Complete UnitRow, MeasurandId,
+exact fraction, context and history are digest-bound. There is no authority-conferring decoder
+or claim of complete FMT-BELIEF-1 implementation.
 
 ## Invariants and guards
 
-Planned: the owner bead fills this section when it builds the code.
+Exact identity: opening + growth + remeasurement + reclass_in
+= closing + mortality + harvest + reclass_out. Only remeasurement may be signed.
+Unit definition, basis and measurement method agree within each cell; there is no implicit
+conversion. Extensive Mass, Volume and Carbon with an SI definition enter; log-scale, nominal
+and intensive quantities do not. Binary64-origin inputs, even integers, require caller-owned
+explicit logged quantization before entering this exact-input slice.
+
+There is one change per opening cell. All cells validate before any result returns; a failed
+transition preserves opening state/digest. Periods continue the exact opening boundary and
+preserve world, Landbase and calendar. The caller owns site-zone mapping and evidence availability.
+
+Harvest supersedes names a booking ID, while source IDs may be shared by separate allocations.
+Missing predecessors, cycles, forks and repeated IDs refuse. Distinct IDs sum independently.
+Resolve the full history before filtering live leaves to [start, end); validate inactive and
+out-of-period rows too. Retroactive changes to prior opening stock require a caller-owned rebuild.
+Every correction edge crossing the opening boundary is refused, even when a later correction
+crosses back. Current-to-future corrections are allowed; revisions entirely before the opening
+remain subject to caller-owned history consistency because the state cannot infer a prior rebuild.
+
+Reclassification creates matching legs within one stand and requires explicit source/destination
+cells, including zero opening for newly occupied classes. Self-transfers, cross-stand transfers,
+duplicate transfer IDs and out-of-period transfers refuse.
+
+Drain is realized harvest; mortality remains separate. No combined growth/drain ratio spans age
+or product classes. Zero harvest is NoDrain with growth retained. Count and arithmetic limits
+fail closed without partial state.
 
 ## Refusals
 
-Planned: the owner bead fills this section when it builds the code.
+FFOREST-REF-711 (exit 3) covers unexplained exact residuals, malformed/duplicate correction
+history, invalid reclassification and out-of-period remeasurement. FFOREST-REF-114/119/118
+identify world/Landbase/calendar or continuity mismatch. Typed InventoryError covers invalid
+or incomplete rosters, unsupported quantities, metadata mismatches, negative values,
+unquantized binary origins and resource failures.
+FFOREST-REF-701 remains the separate state::StepWitness guard, not an inventory tolerance.
+Negative physical inventory stocks or flows expose FFOREST-REF-711.
 
 ## No claims
 
-Planned: the owner bead fills this section when it builds the code.
+No biological forecast, calibration, source authentication, disclosure-grade inventory,
+assimilation, ledger commit, authority to act or passing gate. Automatic model-output
+quantization, residual allocation and the frozen belief format are not implemented.
 
 ## Stack, lifts and analogues
 
-Analogue A-03 (registries/lifts.toml): cruise targeting copies the pattern of FrankenSim fs-voi EVPI and action policies without code, because `lib.rs:449` reaches fs-qty via fs-evidence. BD-780 moves this citation with the module to `fforest-belief` at M2. The owner bead fills the rest of this section when it builds the code.
+Uses core exact fractions, admitted quantities, checked time/calendar and identifier types,
+canonical JSON and specialized conservation refusals. Analogue A-03 (registries/lifts.toml),
+the planned cruise-targeting fs-voi pattern, remains future work and is not used here.
+BD-780 moves that citation with this module to fforest-belief at M2.
 
 ## Verbs and gates
 
-Planned: the owner bead fills this section when it builds the code.
+Tests cover independent closing-stock cases and 10,000 synthetic integer worlds; unbooked
+harvest/mortality/reclassification; repeated identities and distinct double bookings;
+correction graphs; units/bases/methods; age/product reports; atomic failure; audit identity;
+period/world/Landbase mismatch; quantization boundary; and resource limits.
+inventory_probe is a synthetic example. No CLI registration, FMT-BELIEF-1 freeze,
+GATE-GROW-ROLL-01 record or bead closure is claimed.
 
 ## Split or retirement
 
-At M2 this boundary becomes `fforest-belief` (K1); move this contract with it.
+At M2 this boundary becomes fforest-belief (K1); move this contract with it.

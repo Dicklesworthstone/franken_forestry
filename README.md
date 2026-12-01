@@ -6,7 +6,7 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > **Status: usable foundations and initial decision kernels.** The workspace implements exact quantities and money,
 > certified discounting, edition-aware measurements, temporal queries, publication snapshots, checked conversion-card
 > execution, durable content-addressed storage and journals, anchored projections, evidence composition, exact negative-survey inference,
-> scoped causal effects, seasonal road routing, haul economics, fleet throughput, exact market clearing, recurring-rotation valuation and finite-law forecast scoring. A registry-generated `fforest` binary can inspect
+> scoped causal effects, exact inventory transitions, seasonal road routing, haul economics, fleet throughput, exact market clearing, recurring-rotation valuation and finite-law forecast scoring. A registry-generated `fforest` binary can inspect
 > and verify retained ledger/CAS data without modifying it. Biological growth models, network clearing, runtime and gym execution remain
 > unfinished; there is no end-to-end forestry simulation yet. The reviewed plan and
 > [br](https://github.com/Dicklesworthstone/beads_rust) beads define the remaining work. Formal milestone and bead
@@ -99,7 +99,20 @@ fractional horizons. Signed cash flows are combined before one final rounding. A
 an error and available bounds rather than an unproved amount. FX, tax/deflator rebasing and production admission
 of the pinned accounting registry remain future work.
 
-### Route haul, compare rotations and score forecasts
+### Reconcile inventory, route haul, clear markets and compare rotations
+
+The [inventory kernel](fforest-growth/src/inventory/CONTRACT.md) reconciles independently supplied closing stock
+against opening stock, gross growth, mortality, realized harvest, signed remeasurement and paired age/product
+reclassification. Harvest comes from dated bookings and explicit correction chains. Repeated booking identities
+are errors; distinct bookings are counted even when they share a source. Every age/product cell must reconcile
+before the kernel returns a next state. A failed cell leaves the complete opening state unchanged.
+
+State and audit identities bind the world, Landbase version, calendar, interval, measurement definitions and
+booking sources. Growth-to-drain remains separated by stand, age and product, with realized harvest as drain and
+mortality reported separately. A numerical `StepWitness` guard checks finite per-product flows and balanced
+reclassification before any exact inventory commit. The exact inventory path requires already admitted quantities;
+raw engine floats must first pass an explicit recorded quantization. These operations check supplied stocks and
+flows; they do not generate biological growth or establish model calibration.
 
 The [landbase routing kernel](fforest-landbase/CONTRACT.md) searches an explicitly supplied road graph using exact
 integer millimetres. Each month selects its own available shortest path; equal distances are resolved by the full
@@ -154,12 +167,14 @@ cargo test -p fforest-core
 cargo test -p fforest-ledger
 cargo test -p fforest-claim
 cargo test -p fforest-landbase
+cargo test -p fforest-growth
 cargo test -p fforest-market
 cargo test -p fforest-verify
 cargo test -p fforest-cli
 cargo run -p fforest-claim --example claim_probe
 cargo run -p fforest-claim --example causal_probe
 cargo run -p fforest-landbase --example landbase_routes_probe
+cargo run -p fforest-growth --example inventory_probe
 cargo run -p fforest-market --example haul_probe
 cargo run -p fforest-market --example market_clearing_probe
 cargo run -p fforest-core --example money_probe

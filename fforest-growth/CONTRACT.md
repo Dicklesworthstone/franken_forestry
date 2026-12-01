@@ -1,39 +1,119 @@
 # fforest-growth contract
 
-Status: planned (§0.4). Version: none yet. Determinism: stated by the owner bead.
+Status: partial implementation (§0.4), BD-164 exact-input inventory and INV-GROW-2 witness guard.
+Version: inventory-transition-v1 local audit records. Determinism: exact bounded fractions,
+canonical cell/booking ordering and exact interpretation of finite IEEE-754 witness inputs.
 
 ## Purpose, layer, closure and unlock
 
-Owns (§31.4 atlas): growth families, belief, card reader; modules state, families, inventory, regen, fit, cards. Layer: K1 forest/hazard (§31.5). Closure: main. Unlocked at M0.
+Owns (§31.4 atlas): growth families, belief, card reader; modules state, families, inventory,
+regen, fit and cards. Layer: K1 forest/hazard (§31.5). Closure: main. Unlocked at M0.
+The implemented inventory and state slices depend only on fforest-core and std. They perform
+no I/O, clock access, source authentication, randomness or ledger writes.
 
 ## Ownership and exclusions
 
-Planned: the owner bead fills this section when it builds the code.
+Inventory implements a pure biological-capital roll-forward over explicit admitted stocks
+and flows. State validates numerical per-product StepWitness conservation independently of
+the exact inventory identity. The caller supplies biological quantities; the crate does not
+invent coefficients or estimate growth.
+
+Full CSR tree storage, growth families, partial-cycle laws, regeneration, fitting, response
+cards, assimilation, evidence-ledger integration and model-output quantization remain pending.
+The cards boundary is still planned. This slice does not close BD-150/159/164/165.
 
 ## Public types and formats
 
-Planned: the owner bead fills this section when it builds the code.
+Inventory exports AgeProductCell, InventoryContext, InventoryPeriod, InventoryStock,
+InventoryState, CellChange, Remeasurement, HarvestBooking, Reclassification, InventoryBatch,
+RollForward, DrainReport, GrowthToDrain, InventoryTransition, InventoryLimits and advance_inventory.
+State exports ProductVec, StepWitness and ValidatedStepWitness. Product order is Sawlog,
+ChipNSaw, Panelwood, Pulpwood, Pelletwood and Biomass.
+
+Inventory audit bytes use canonical P-8 JSON and BLAKE3 derive-key contexts
+FFOREST-GROWTH-INVENTORY-STATE-1, FFOREST-GROWTH-INVENTORY-INPUT-1 and
+FFOREST-GROWTH-INVENTORY-TRANSITION-1. They bind the complete world, Landbase version, calendar,
+explicit time boundaries, age/product granularity, admitted method/unit/basis metadata and
+exact fractions. Input identity includes inactive and out-of-period history and source references.
+These are derived local audit exports, not the complete frozen FMT-BELIEF-1 schema or authority.
 
 ## Invariants and guards
 
-Planned: the owner bead fills this section when it builds the code.
+Each cell satisfies exactly: closing = opening + growth - mortality - realized harvest
++ signed remeasurement + reclass_in - reclass_out. Closing stock is independently supplied.
+Only explicit remeasurement is signed; all stocks and physical flows are nonnegative.
+No residual plug, implicit conversion or rounding is permitted.
+
+MeasuredQty retains an admitted method edition, basis, full unit definition and exact fraction.
+Only extensive Mass, Volume and Carbon with an SI definition enter. Log-scale/nominal and
+intensive quantities are excluded. Binary64-origin values are refused even if integer-valued.
+The caller first quantizes an engine float under an explicit logged rule, retains that record,
+and then admits the exact result. Automatic model-flow quantization remains future work.
+
+Inputs share one WorldKind, LandbaseId and GrowthCalendar. Explicit ForestTime endpoints form a
+nonempty half-open interval and continue the opening state's boundary. Site-zone mapping and
+source availability are caller-owned; the kernel never treats an annual interval as 365 days.
+
+Harvest corrections form nonbranching acyclic chains with explicit predecessors. Repeated
+booking IDs are errors, never silently deduplicated. Distinct IDs count separately even if their
+source matches; a source may allocate quantities to multiple cells. Only live leaves dated inside
+the interval contribute harvest. Every supplied historical row is validated.
+Every supersession edge crossing the opening boundary refuses and requires a rebuild from the
+earliest affected period. Current-to-future corrections are permitted. Revisions entirely before
+the opening still require caller-owned assurance that the supplied opening has been rebuilt.
+
+Reclassification creates both legs between age/product cells of the same stand. Both cells must
+be in the opening roster, including zero-valued destinations. Every cell has exactly one change.
+Cross-stand acquisition/disposition needs separate future flows. All cells reconcile before a
+next state or report is returned. Drain is realized harvest only; mortality remains separate.
+Ratios stay at stand/age/product granularity and zero harvest returns NoDrain.
+
+StepWitness requires finite nonnegative terms and absolute residual divided by the largest stock
+or flow no greater than 1/1,000,000. With all five flows zero, opening and closing must be exactly
+equal, even for large nonzero stocks. Exact binary fractions prevent cancellation, overflow or
+subnormal underflow from hiding a residual. This numerical tolerance is distinct from the exact
+inventory identity.
+Reclassification in/out sums also match exactly across products of the stand; a one-sided
+reclassification cannot create stock while passing the per-product numerical checks.
+
+InventoryLimits bounds cell, history and transfer counts before graph construction. WorkBudget
+bounds exact multiword arithmetic. Exhaustion returns a typed error and no partial state.
 
 ## Refusals
 
-Planned: the owner bead fills this section when it builds the code.
+FFOREST-REF-711 is the exact identity or booking/transfer failure (exit 3).
+FFOREST-REF-701 is a numerical witness failure, including nonfinite or negative inputs and
+unexplained no-flow stock changes (exit 8). Neither falls back to generic 101.
+Context mismatches use 114 (world), 119 (Landbase) and 118 (calendar/period continuity).
+
+InventoryError also names malformed/missing/duplicate cells, unsupported dimensions,
+unquantized binary origins, negative quantities, incompatible measurement contexts,
+changed unit definitions and resource/arithmetic limits. No numerical substitute is returned.
 
 ## No claims
 
-Planned: the owner bead fills this section when it builds the code.
+No biological growth model, source admission, calibration, observed-world authenticity, forecast
+skill, disclosure-grade inventory, ledger posting, frozen belief codec or gate completion.
+Exactness establishes accounting identity over supplied quantities, not empirical accuracy.
+No price or carbon protocol enters growth. Tests and the probe are synthetic arithmetic fixtures.
 
 ## Stack, lifts and analogues
 
-Planned: the owner bead fills this section when it builds the code.
+Uses core MeasuredQty, WideFrac, WorkBudget, unit and method admission, world/time/calendar and
+identifier types, canonical JSON, BLAKE3 and specialized conservation refusal envelopes.
+Algorithms use std ordered collections.
 
 ## Verbs and gates
 
-Planned: the owner bead fills this section when it builds the code.
+cargo test -p fforest-growth covers independently supplied closing-stock known answers,
+10,000 deterministic integer-oracle worlds, exact fractions, large cancellation, unbooked flows,
+correction graphs, repeated bookings, paired transfers, context guards, metadata-bound audit
+identity, resource limits, atomic failures and numerical witness edge cases.
+
+cargo run -p fforest-growth --example inventory_probe demonstrates a synthetic two-cell annual
+roll-forward, harvest drain and a missing-harvest refusal. No registered fforest command is added.
+BD-165 gate records and full model-output integration remain pending.
 
 ## Split or retirement
 
-At M2 the `inventory` boundary moves to `fforest-belief` and `cards` to `fforest-cards`, each with its contract (§31.4).
+At M2 inventory moves to fforest-belief and cards to fforest-cards with their contracts (§31.4).

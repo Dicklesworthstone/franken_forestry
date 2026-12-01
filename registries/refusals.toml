@@ -2561,7 +2561,12 @@ retired_by = []
 code = "FFOREST-REF-701"
 name = "GrowthStepResidual"
 exit = 8
+retryable = false
 owner = "14.6"
+docs = "robot-docs#FFOREST-REF-701"
+what = "GrowthStepResidual"
+fix_hint = "Report the failing member, stand and product to the growth maintainer. Correct the step so the absolute residual is no greater than 0.000001 times the largest absolute stock or flow; when all flows are zero the closing stock must equal the opening stock exactly. Do not commit the failed step or book its residual as a flow."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]
@@ -2631,7 +2636,12 @@ retired_by = []
 code = "FFOREST-REF-711"
 name = "RollForwardResidual"
 exit = 3
+retryable = false
 owner = "14.6"
+docs = "robot-docs#FFOREST-REF-711"
+what = "RollForwardResidual"
+fix_hint = "Reconcile the independently supplied opening and closing stocks with growth, mortality, realized harvest, supported remeasurement and paired reclassification. Book the missing flow or correct the explicitly superseded booking; do not deduplicate repeated harvest records silently, substitute planned yield, or use an unexplained residual as a plug. If a correction crosses the opening boundary, rebuild from the earliest affected period before advancing."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]

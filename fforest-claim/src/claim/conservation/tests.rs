@@ -288,7 +288,7 @@ fn resource_failures_produce_no_residual_refusal_or_money_code() {
 
 #[test]
 fn owner_codes_never_silently_fall_back_to_generic_101() {
-    for code in [130, 165, 173, 701, 711, 105, 999] {
+    for code in [130, 165, 173, 105, 999] {
         for value in [0, 3] {
             let error = check_conservation(
                 ConservationKind::Mass,
@@ -315,6 +315,39 @@ fn owner_codes_never_silently_fall_back_to_generic_101() {
     )
     .unwrap_err();
     assert_eq!(error.refusal().unwrap().code(), REF_101);
+    for code in [
+        fforest_core::refusal::REF_701,
+        fforest_core::refusal::REF_711,
+    ] {
+        let success = check_conservation(
+            ConservationKind::RollForward,
+            &[mass(3, 0)],
+            &[mass(3, 0)],
+            &mass(0, 0),
+            Some(code),
+            &mut WorkBudget::default(),
+        )
+        .unwrap();
+        assert!(success.residual().is_zero());
+        let failure = check_conservation(
+            ConservationKind::RollForward,
+            &[mass(3, 0)],
+            &[mass(2, 0)],
+            &mass(0, 0),
+            Some(code),
+            &mut WorkBudget::default(),
+        )
+        .unwrap_err();
+        assert_eq!(failure.refusal().unwrap().code(), code);
+        assert!(
+            failure
+                .refusal()
+                .unwrap()
+                .conservation_context()
+                .unwrap()
+                .is_some()
+        );
+    }
 }
 
 fn set(value: &mut Value, name: &str, replacement: Value) {

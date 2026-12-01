@@ -217,7 +217,8 @@ pub(super) fn validate_row(row: &RefusalRow) -> Result<(), RefusalError> {
         245 => 5,
         214 | 217 | 223 | 227 | 238 | 241 => 6,
         247 | 304 | 308 | 329 | 330 => 7,
-        101 | 218 | 219 | 233 | 240 | 246 => 8,
+        101 | 218 | 219 | 233 | 240 | 246 | 701 => 8,
+        711 => 3,
         _ => 3,
     };
     if row.exit != ExitCode(expected_exit) {

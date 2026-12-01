@@ -188,6 +188,15 @@ impl MeasuredQty {
         &self.value
     }
 
+    /// Whether this value retains a binary64 input or curve in its numerical
+    /// lineage. Such a value always needs a logged decimal export, even when
+    /// the exact binary fraction already fits the requested decimal scale.
+    /// Exact-input consumers can use this guard before rebuilding a fraction
+    /// so they cannot accidentally erase that rounding obligation.
+    pub fn has_binary64_origin(&self) -> bool {
+        self.rounding_origin != RoundingOrigin::Exact
+    }
+
     /// Narrow only when both reduced components fit the public Ratio type.
     pub fn ratio(&self) -> Result<Ratio, CardApplyError> {
         let num = self.value.numerator().to_i128()?;

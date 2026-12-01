@@ -5,7 +5,7 @@ pub const OWNED_CODES: &[u16] = &[
     101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 113, 114, 115, 116, 117, 118, 119, 120,
     121, 122, 123, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225,
     226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244,
-    245, 246, 247, 248, 257, 304, 308, 329, 330, 490, 491, 492,
+    245, 246, 247, 248, 257, 304, 308, 329, 330, 490, 491, 492, 701, 711,
 ];
 pub(super) const REGISTERED_CODES: &[u16] = &[
     101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 113, 114, 115, 116, 117, 118, 119, 120,
@@ -99,6 +99,8 @@ pub const REF_330: RefusalCode = RefusalCode(330);
 pub const REF_490: RefusalCode = RefusalCode(490);
 pub const REF_491: RefusalCode = RefusalCode(491);
 pub const REF_492: RefusalCode = RefusalCode(492);
+pub const REF_701: RefusalCode = RefusalCode(701);
+pub const REF_711: RefusalCode = RefusalCode(711);
 
 pub(super) fn generated_rows() -> Vec<RefusalRow> {
     vec![
@@ -1133,6 +1135,36 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             docs: DocAnchor("robot-docs#FFOREST-REF-492".into()),
             what: "ClaimAboveCeiling: above the milestone ceiling (P7 G-CEIL-1)".into(),
             fix_hint: "Inspect the active claim ceiling and the milestone required to lift it.".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
+            code: RefusalCode(701),
+            name: "GrowthStepResidual".into(),
+            exit: ExitCode(8),
+            retryable: false,
+            retry_after_s: None,
+            owner: "14.6".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-701".into()),
+            what: "GrowthStepResidual".into(),
+            fix_hint: "Report the failing member, stand and product to the growth maintainer. Correct the step so the absolute residual is no greater than 0.000001 times the largest absolute stock or flow; when all flows are zero the closing stock must equal the opening stock exactly. Do not commit the failed step or book its residual as a flow.".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
+            code: RefusalCode(711),
+            name: "RollForwardResidual".into(),
+            exit: ExitCode(3),
+            retryable: false,
+            retry_after_s: None,
+            owner: "14.6".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-711".into()),
+            what: "RollForwardResidual".into(),
+            fix_hint: "Reconcile the independently supplied opening and closing stocks with growth, mortality, realized harvest, supported remeasurement and paired reclassification. Book the missing flow or correct the explicitly superseded booking; do not deduplicate repeated harvest records silently, substitute planned yield, or use an unexplained residual as a plug. If a correction crosses the opening boundary, rebuild from the earliest affected period before advancing.".into(),
             alternatives: Vec::new(),
             alt_exits: vec![],
             retired_by: vec![],

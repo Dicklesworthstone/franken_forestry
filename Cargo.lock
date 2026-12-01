@@ -24,6 +24,9 @@ version = "0.0.0"
 [[package]]
 name = "fforest-growth"
 version = "0.0.0"
+dependencies = [
+ "fforest-core",
+]
 
 [[package]]
 name = "fforest-gym"

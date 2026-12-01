@@ -16,7 +16,7 @@ registered-support normalization; attained best/worst missing-slot scores; and a
 scoring. It depends only on S0 `fforest-core` and std. It reads no ledger, files, network, clock,
 environment or random source.
 
-The deterministic L-02 and L-04 lifts remain absent. Continuous distribution scores, the floored
+Deterministic transcendental-math and sequential-monitoring lifts remain absent. Continuous distribution scores, the floored
 log diagnostic, `LossSpan`, the complete `ScoringRule` codec, race monitors, forecast admission,
 settlement receipts and the testpit/gate layers remain pending. No replacement math or monitoring
 lift is introduced. This does not close BD-273 or any milestone.

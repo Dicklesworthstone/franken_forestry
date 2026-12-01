@@ -1,0 +1,11 @@
+--- a/crates/fs-eproc/src/bernoulli.rs
++++ b/crates/fforest-verify/src/monitors/eproc/bernoulli.rs
+@@ -18,7 +18,7 @@
+ //! inspecting data. No iid-point interpretation of QMC, continuous scores,
+ //! missing/selected outcomes, model error or outward-rounded proof is supplied.
+ use core::fmt;
+-use fs_math::det;
++use fforest_core::lift::det;
+ 
+ /// Numerical reference envelope, matching the bounded product-UQ sample cap.
+ /// A caller may stop sooner. This is not an assertion about unlimited horizons.

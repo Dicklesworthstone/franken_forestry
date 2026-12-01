@@ -2,7 +2,8 @@
 
 Status: partial implementation (§0.4), including a useful finite-law portion of BD-273.
 Determinism: exact bounded rational probabilities and rational scores; fixed-order IEEE-754
-basic arithmetic for scalar projections. No platform transcendental functions are used.
+basic arithmetic for scalar projections. No platform transcendental functions are used: the lifted
+`monitors::eproc` calls only L-02's deterministic `fforest_core::lift::det`.
 
 ## Purpose, layer, closure and unlock
 
@@ -16,10 +17,11 @@ registered-support normalization; attained best/worst missing-slot scores; and a
 scoring. It depends only on S0 `fforest-core` and std. It reads no ledger, files, network, clock,
 environment or random source.
 
-Deterministic transcendental-math and sequential-monitoring lifts remain absent. Continuous distribution scores, the floored
-log diagnostic, `LossSpan`, the complete `ScoringRule` codec, race monitors, forecast admission,
-settlement receipts and the testpit/gate layers remain pending. No replacement math or monitoring
-lift is introduced. This does not close BD-273 or any milestone.
+`monitors::eproc` is the L-04 lift of FrankenSim's anytime-valid inference module (see Stack, lifts and
+analogues). The forestry monitors built on it (`monitors::PairwiseRace`, BD-274; `monitors::DriftMonitor`,
+BD-650), continuous distribution scores, the floored log diagnostic, the complete `ScoringRule` codec,
+forecast admission, settlement receipts and the testpit/gate layers remain pending. This does not close
+BD-273 or any milestone.
 
 ## Public types and formats
 
@@ -113,9 +115,35 @@ unlisted quantiles, continuous density, or independence between outcomes is infe
 
 ## Stack, lifts and analogues
 
-Uses the existing `fforest_core::units::Ratio`; no third-party dependency or new lift.
-CRPS integrates the definition directly. Independent test oracles use the quadratic expectation
-identity. Transcendental scoring waits for its planned deterministic lift.
+Uses the existing `fforest_core::units::Ratio`; no third-party dependency. CRPS integrates the
+definition directly. Independent test oracles use the quadratic expectation identity.
+
+- L-04 `monitors::eproc` (BD-443): fs-eproc `lib.rs` → `monitors/eproc.rs`, `bernoulli.rs` →
+  `monitors/eproc/bernoulli.rs` and `hardening.rs` → `monitors/eproc/hardening.rs` at the FF-SIM-00 pin, each
+  the origin blob after its `registries/lifts.toml` patches, replayed by `xtask check-lifts` and never edited
+  in place (INV-SCOPE-3): betting e-processes, `PairwiseRace`/`LossSpan`, the Gaussian and Bernoulli mixture
+  confidence sequences, e-value arithmetic and e-BH, and the conformal hardening monitors, under their origin
+  names (no rename transform, B3D-WP-08-06). Besides the four-line header, the patches change only path
+  prefixes: the three `fs_math::det` references (lib.rs:32, bernoulli.rs:17, hardening.rs:221) become L-02's
+  `fforest_core::lift::det`, and hardening.rs:23 `use crate::{…}` becomes `use super::{…}`. lib.rs:506–842,
+  the inline `#[cfg(test)]` module that imports the dev-dependencies `fs_rand` and `fs_obs`, is excluded
+  (`excluded_ranges = ["506–842"]`); bernoulli.rs's own tests are kept and run. lib.rs:27–28
+  `#[cfg(feature = "conformal-hardening")] pub mod hardening;` is kept byte for byte, and this crate declares
+  `conformal-hardening = []` in `default`, so the hardening monitors always build (B3D-WP-08-07).
+  `monitors::eproc::VERSION` is fforest-verify's own version: lib.rs:35 `env!("CARGO_PKG_VERSION")` is kept
+  byte-identical and now reads this crate's package version (B3D-WP-14-02). `monitors/mod.rs` is forestry's
+  (`#[rustfmt::skip] pub mod eproc;`, no header). The lifted `eproc::PairwiseRace` and
+  `eproc::hardening::DriftMonitor` stay as lifted bytes; the forestry monitors of the same names are built
+  beside them, not on top of them.
+
+The golden `monitors::eproc_golden::l04_paths_match_origin` (forestry's own) runs exactly 10³ registered
+paths (250 betting e-processes, then 150 each of pairwise races, Gaussian and Bernoulli mixture CSs, drift
+monitors and coverage claims; 1 to 300 observations each) and compares each path's BLAKE3 trace of per-step
+outputs, plus the e-value arithmetic over the paths' ends, bitwise with `tests/golden/lift/L-04/origin.json`,
+which `crates/xtask/golden_gen/` generated at the pin from `inputs.json` (SeedRoot domain
+"GATE-LIFT-01/L-04/v1"). Because every e-value goes through L-02, it checks both lifts together; a
+mismatch first needs L-02's golden checked. While FF-SIM-00 is not a retrievable P-10 pin the row stays
+`candidate`; no GATE-LIFT-01 pass is asserted.
 
 ## Verbs and gates
 

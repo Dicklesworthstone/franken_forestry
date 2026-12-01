@@ -1,9 +1,9 @@
-//! Origin-side golden generator for the §31.7 lifts L-01 (fs-blake3), L-02 (fs-math det, dd, eft, payne) and L-03
-//! (fs-rand philox), B3D-WP-14-04 and B3D-WP-14-60. std only; not a workspace member. `run.sh` builds it with rustc
-//! against the origin crates compiled from a `git archive` export of the FF-SIM-00 pin, on the pin's own
-//! rust-toolchain channel, and it writes the lift's `origin.json` (canonical P-8 JSON) to stdout.
+//! Origin-side golden generator for the §31.7 lifts L-01 (fs-blake3), L-02 (fs-math det, dd, eft, payne), L-03
+//! (fs-rand philox) and L-04 (fs-eproc), B3D-WP-14-04 and B3D-WP-14-60. std only; not a workspace member. `run.sh`
+//! builds it with rustc against the origin crates compiled from a `git archive` export of the FF-SIM-00 pin, on the
+//! pin's own rust-toolchain channel, and it writes the lift's `origin.json` (canonical P-8 JSON) to stdout.
 //!
-//! usage: gen <L-01|L-02|L-03> <inputs.json>
+//! usage: gen <L-01|L-02|L-03|L-04> <inputs.json>
 //!
 //! The draw rule (the forestry golden re-derives `inputs.json` with the lifted code and must get the same bytes):
 //! - `seed` and `tile` are the first 12 bytes, little-endian, of BLAKE3 derive_key("FFOREST-SEEDROOT-1") over the
@@ -16,6 +16,11 @@
 //! - L-02: sum vector v (v < 10,000) has the length inputs.json lists; element k of the concatenated vectors is
 //!   `l02_element` of draw 10,000 + k and of the previous element of its vector; each vector is summed left to right
 //!   in `Dd` through `impl Add for Dd` from `Dd::ZERO`. The trig arguments are the f64 bits inputs.json lists.
+//! - L-04: path p (p < 1,000) runs the monitor of its block (`L04_BLOCKS`) with the length and the parameters
+//!   `[alpha, a, b, c]` inputs.json lists; observation t comes from draw (p + 1)·2^32 + t and drift training sample i
+//!   from draw (p + 1)·2^32 + 2^16 + i, and each step's outputs go into the path's BLAKE3 `Trace` (the forestry
+//!   golden `crates/fforest-verify/src/monitors/eproc_golden.rs` documents every rule). origin.json holds the 1,000
+//!   digests and the e-value arithmetic over the paths' ends.
 
 use std::io::Write;
 
@@ -218,16 +223,230 @@ fn l02(text: &str) -> String {
     )
 }
 
+/// The quoted strings of the JSON array after `"<key>":` in `text`.
+fn strings_after(text: &str, key: &str) -> Vec<String> {
+    let at = text
+        .find(&format!("\"{key}\":["))
+        .unwrap_or_else(|| fail(&format!("inputs.json has no `{key}` array")));
+    let rest = &text[at + key.len() + 4..];
+    let body = &rest[..rest.find(']').unwrap_or_else(|| fail(&format!("`{key}`: unterminated")))];
+    body.split(',').filter(|s| !s.is_empty()).map(|s| s.trim_matches('"').to_owned()).collect()
+}
+
+/// The L-04 path blocks: kind name and path count, in path order.
+const L04_BLOCKS: [(&str, usize); 6] =
+    [("betting", 250), ("pairwise", 150), ("gaussian", 150), ("bernoulli", 150), ("drift", 150), ("coverage", 150)];
+const TWO_M53: f64 = 1.0 / 9_007_199_254_740_992.0;
+const TWO_M24: f64 = 1.0 / 16_777_216.0;
+
+/// A draw's 53 bits as a double in [0, 1) (the forestry golden's `unit`).
+fn unit(w: [u32; 4]) -> f64 {
+    ((u64::from(w[1]) << 21) | u64::from(w[2] >> 11)) as f64 * TWO_M53
+}
+
+/// The forestry golden's `Trace`: one path's outputs as little-endian bytes into BLAKE3.
+struct Trace(fs_blake3::Blake3);
+
+impl Trace {
+    fn f(&mut self, x: f64) {
+        self.0.update(&x.to_bits().to_le_bytes());
+    }
+    fn u(&mut self, n: u64) {
+        self.0.update(&n.to_le_bytes());
+    }
+    fn tag(&mut self, t: u8) {
+        self.0.update(&[t]);
+    }
+}
+
+fn bernoulli_code(e: fs_eproc::bernoulli::BernoulliCsError) -> u8 {
+    use fs_eproc::bernoulli::BernoulliCsError as E;
+    match e {
+        E::InvalidAlpha => 0,
+        E::InvalidProbability => 1,
+        E::SampleLimit => 2,
+        E::NumericalRange => 3,
+    }
+}
+
+fn pairwise_error(t: &mut Trace, e: fs_eproc::PairwiseInputError) {
+    use fs_eproc::PairwiseInputError as E;
+    let (tag, x, y) = match e {
+        E::InvalidLossSpan { span_bits } => (1, span_bits, 0),
+        E::NonFiniteLoss { loss_a_bits, loss_b_bits } => (2, loss_a_bits, loss_b_bits),
+        E::NonFiniteDifference { loss_a_bits, loss_b_bits } => (3, loss_a_bits, loss_b_bits),
+        E::DifferenceOutOfRange { difference_bits, span_bits } => (4, difference_bits, span_bits),
+    };
+    t.tag(tag);
+    t.u(x);
+    t.u(y);
+}
+
+/// L-04: each registered path through the origin's monitor (the forestry golden's `Path::run`, restated), then the
+/// e-value arithmetic over the paths' ends.
+fn l04(text: &str) -> String {
+    use fs_eproc::bernoulli::BernoulliMixtureCs;
+    use fs_eproc::hardening::{CoverageClaim, DriftMonitor, admission_alpha, fcr_flag};
+    use fs_eproc::{
+        BettingEProcess, GaussianMixtureCs, LossSpan, PairwiseRace, combine_average, combine_product,
+        e_benjamini_hochberg, e_to_p,
+    };
+    let s = Stream::from_inputs(text);
+    let kinds = strings_after(text, "kinds");
+    let lengths = ints_after(text, "lengths");
+    let params = ints_after(text, "params");
+    let want: Vec<&str> = L04_BLOCKS.iter().flat_map(|&(k, n)| std::iter::repeat_n(k, n)).collect();
+    if kinds != want || lengths.len() != 1000 || params.len() != 4000 {
+        fail("L-04 inputs.json wants the six kind blocks, 1000 lengths and 4000 params");
+    }
+    let (mut traces, mut finals, mut claims) = (Vec::new(), Vec::new(), Vec::new());
+    for (p, kind) in kinds.iter().enumerate() {
+        let mut t = Trace(fs_blake3::Blake3::new());
+        let [alpha, a, b, c] = [0, 1, 2, 3].map(|k| f64::from_bits(params[4 * p + k]));
+        let w = |step: u64| s.draw(((p as u64 + 1) << 32) | step);
+        let steps = 0..lengths[p];
+        match kind.as_str() {
+            "betting" => {
+                let mut e = BettingEProcess::new(a);
+                for step in steps {
+                    let w = w(step);
+                    let u = unit(w);
+                    let x = match w[0] % 8 {
+                        0..=2 => f64::from(u8::from(u < b)),
+                        3..=5 => u,
+                        6 => b,
+                        _ => a,
+                    };
+                    t.f(e.observe(x));
+                    t.f(e.e_value());
+                    t.tag(u8::from(e.rejects_at(alpha)));
+                    t.u(e.len());
+                }
+                finals.push(e.log_e_value());
+            }
+            "pairwise" => {
+                let mut race = PairwiseRace::new(LossSpan::new(a).unwrap_or_else(|_| fail("non-positive span")));
+                for step in steps {
+                    let w = w(step);
+                    let base = f64::from(w[3] as i32) / 16.0;
+                    let (loss_a, loss_b) = match w[0] % 16 {
+                        15 => (base, base + 1.5 * a),
+                        14 => (f64::NAN, base),
+                        13 => (-f64::MAX, f64::MAX),
+                        12 => (base, base + a),
+                        _ => {
+                            let gap = a * (f64::from(w[0] >> 8) * TWO_M24);
+                            if unit(w) < b { (base, base + gap) } else { (base, base - gap) }
+                        }
+                    };
+                    match race.observe(loss_a, loss_b) {
+                        Ok(()) => t.tag(0),
+                        Err(e) => pairwise_error(&mut t, e),
+                    }
+                    t.f(race.log_e_value());
+                    t.tag(u8::from(race.a_beats_b(alpha)));
+                }
+            }
+            "gaussian" => {
+                let mut cs = GaussianMixtureCs::new(a, b, alpha);
+                for step in steps {
+                    let w = w(step);
+                    let x = if w[0] % 16 == 15 { c } else { c + a * (2.0 * unit(w) - 1.0) * 1.5 };
+                    cs.observe(x);
+                    match cs.interval() {
+                        Some((mean, radius)) => {
+                            t.tag(1);
+                            t.f(mean);
+                            t.f(radius);
+                        }
+                        None => t.tag(0),
+                    }
+                    t.f(cs.e_value_for(0.0));
+                    t.f(cs.e_value_for(c));
+                    t.u(cs.len());
+                }
+            }
+            "bernoulli" => {
+                let mut cs = BernoulliMixtureCs::new(alpha).unwrap_or_else(|_| fail("alpha outside (0,1)"));
+                for step in steps {
+                    let w = w(step);
+                    match cs.observe(unit(w) < a) {
+                        Ok(()) => t.tag(0),
+                        Err(e) => t.tag(1 + bernoulli_code(e)),
+                    }
+                    match cs.log_e_value(b) {
+                        Ok(v) => {
+                            t.tag(0);
+                            t.f(v);
+                        }
+                        Err(e) => t.tag(1 + bernoulli_code(e)),
+                    }
+                    match cs.interval() {
+                        Ok(None) => t.tag(0),
+                        Ok(Some(iv)) => {
+                            t.tag(1);
+                            t.f(iv.mean);
+                            t.f(iv.lo);
+                            t.f(iv.hi);
+                            t.u(iv.n);
+                        }
+                        Err(e) => t.tag(2 + bernoulli_code(e)),
+                    }
+                    t.u(cs.successes());
+                    t.u(cs.len());
+                }
+            }
+            "drift" => {
+                let train: Vec<f64> = (0..a as u64).map(|i| 2.0 * unit(w((1 << 16) + i)) - 1.0).collect();
+                let mut monitor = DriftMonitor::new(train.clone(), alpha);
+                for step in steps {
+                    let w = w(step);
+                    let x = if w[0] % 16 == 15 { train[w[1] as usize % train.len()] } else { b + c * (2.0 * unit(w) - 1.0) };
+                    let v = monitor.observe(x);
+                    t.tag(u8::from(v.drifted));
+                    t.u(v.samples_at_detection);
+                    t.f(v.validity_scale);
+                    t.f(monitor.log_e_value());
+                }
+            }
+            _ => {
+                let mut claim = CoverageClaim::new(&format!("claim-{p}"), alpha);
+                for step in steps {
+                    claim.observe(unit(w(step)) >= a);
+                    t.f(claim.log_e_value());
+                    t.f(claim.miss_rate());
+                }
+                claims.push(claim);
+            }
+        }
+        traces.push(t.0.finalize().to_hex());
+    }
+    let bits = |x: f64| x.to_bits();
+    let idx = |xs: Vec<usize>| nums(&xs.into_iter().map(|i| i as u64).collect::<Vec<_>>());
+    format!(
+        "{{\"admission_alpha\":{},\"betting_average\":{},\"betting_ebh\":{},\"betting_p\":{},\"betting_product\":{},\
+         \"coverage_fcr\":{},\"traces\":{}}}",
+        bits(admission_alpha(0.1, claims.len())),
+        bits(combine_average(&finals)),
+        idx(e_benjamini_hochberg(&finals, 0.05)),
+        nums(&finals.iter().map(|&l| bits(e_to_p(l))).collect::<Vec<_>>()),
+        bits(combine_product(&finals)),
+        idx(fcr_flag(&claims, 0.1)),
+        strings(&traces)
+    )
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [lift, inputs] = args.as_slice() else {
-        fail("usage: gen <L-01|L-02|L-03> <inputs.json>")
+        fail("usage: gen <L-01|L-02|L-03|L-04> <inputs.json>")
     };
     let text = std::fs::read_to_string(inputs).unwrap_or_else(|e| fail(&format!("{inputs}: {e}")));
     let out = match lift.as_str() {
         "L-01" => l01(&text),
         "L-02" => l02(&text),
         "L-03" => l03(&text),
+        "L-04" => l04(&text),
         other => fail(&format!("no generator for {other}")),
     };
     std::io::stdout()

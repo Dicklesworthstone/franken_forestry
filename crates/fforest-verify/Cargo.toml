@@ -6,3 +6,9 @@ publish.workspace = true
 
 [dependencies]
 fforest-core = { path = "../fforest-core" }
+
+# fs-eproc's feature, kept so the lifted `#[cfg(feature = "conformal-hardening")] pub mod hardening;` stays byte for
+# byte; on by default, so `monitors::eproc::hardening` always builds (B3D-WP-08-07).
+[features]
+default = ["conformal-hardening"]
+conformal-hardening = []

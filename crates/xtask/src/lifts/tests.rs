@@ -1035,12 +1035,13 @@ fn real_tree_passes_with_registered_candidates() {
             ("L-08", "candidate"),
             ("L-01", "candidate"),
             ("L-03", "candidate"),
-            ("L-02", "candidate")
+            ("L-02", "candidate"),
+            ("L-04", "candidate")
         ]
     );
     assert_eq!(o.exit(), 0);
     assert!(report(&o).contains(
-        "check-lifts: ok: 4 lifts (0 verified, 4 candidate, 0 unchecked), 5 analogues, 12 patches"
+        "check-lifts: ok: 5 lifts (0 verified, 5 candidate, 0 unchecked), 5 analogues, 19 patches"
     ));
 }
 
@@ -1104,12 +1105,15 @@ fn m0_analogue_citations_written() {
     }
 }
 
-/// A tree with the real registry, the M0 contracts of the analogue targets, and their crate manifests.
+/// A tree with the real registry, the CONTRACT.md files of every M0 target (lift and analogue), and their crate
+/// manifests.
 fn analogue_tree() -> PathBuf {
     let root = tmp("analogues");
     for rel in [
         "crates/fforest-core/CONTRACT.md",
         "crates/fforest-core/Cargo.toml",
+        "crates/fforest-verify/CONTRACT.md",
+        "crates/fforest-verify/Cargo.toml",
         "crates/fforest-claim/CONTRACT.md",
         "crates/fforest-claim/Cargo.toml",
         "crates/fforest-growth/src/inventory/CONTRACT.md",
@@ -1385,9 +1389,13 @@ fn real_lift(id: &str) -> LiftRow {
         .unwrap_or_else(|| panic!("no {id} row"))
 }
 
+/// A committed golden file of lift `id`, read from its row's target crate.
 fn golden_file(id: &str, name: &str) -> Vec<u8> {
+    let row = real_lift(id);
+    let krate = row.target.split("::").next().expect("a target crate");
     let p = repo()
-        .join("crates/fforest-core")
+        .join("crates")
+        .join(krate)
         .join(GOLDEN_DIR)
         .join(id)
         .join(name);
@@ -1507,7 +1515,7 @@ fn l02_row_registered() {
     assert!(r.files.iter().all(|f| f.excluded_ranges.is_empty()));
 }
 
-fn l02_patches(f: &LiftFile) -> Vec<Vec<u8>> {
+fn file_patches(f: &LiftFile) -> Vec<Vec<u8>> {
     f.edits
         .iter()
         .map(|e| {
@@ -1548,7 +1556,7 @@ fn reversed(p: &Patch) -> Patch {
 fn l02_replays_to_the_real_targets() {
     let r = real_lift("L-02");
     for (f, (_, target_path, _)) in r.files.iter().zip(L02_FILES) {
-        let patches = l02_patches(f);
+        let patches = file_patches(f);
         let target = fs::read(repo().join(target_path)).expect("target");
         let mut lines = origin_lines(&target);
         for p in patches.iter().rev() {
@@ -1592,7 +1600,7 @@ fn l02_patches_prefix_only() {
     let r = real_lift("L-02");
     let mut rewrites = 0;
     for f in &r.files {
-        let patches = l02_patches(f);
+        let patches = file_patches(f);
         let head = parse_patch(&patches[0]).expect("header patch");
         assert_eq!(head.hunks.len(), 1, "{}", f.path);
         let lines = &head.hunks[0].lines;
@@ -1671,6 +1679,274 @@ fn l02_generator_mismatch_unmet_519() {
     );
     let (row, f) = judge_generator(&root, &real_lift("L-02")).expect("a corpus, so a row");
     assert_eq!(row.id, "L-02/origin_generator");
+    assert!(!row.met);
+    assert_eq!(f.expect("a finding").code, LIFT_DRIFT);
+}
+
+// ----------------------------------------------------------------------------------------------- L-04 (BD-443)
+
+/// L-04's files in row order: origin path, target path, patch count (header; then lib.rs's `det` rewrite and test
+/// module removal, bernoulli.rs's `det` rewrite, hardening.rs's two path rewrites).
+const L04_FILES: [(&str, &str, usize); 3] = [
+    (
+        "crates/fs-eproc/src/lib.rs",
+        "crates/fforest-verify/src/monitors/eproc.rs",
+        3,
+    ),
+    (
+        "crates/fs-eproc/src/bernoulli.rs",
+        "crates/fforest-verify/src/monitors/eproc/bernoulli.rs",
+        2,
+    ),
+    (
+        "crates/fs-eproc/src/hardening.rs",
+        "crates/fforest-verify/src/monitors/eproc/hardening.rs",
+        2,
+    ),
+];
+
+#[test]
+fn l04_row_registered() {
+    let r = real_lift("L-04");
+    assert_eq!(
+        (r.target.as_str(), r.golden.as_str(), r.unlock),
+        (
+            "fforest-verify::monitors::eproc",
+            "monitors::eproc_golden::l04_paths_match_origin",
+            Milestone::M0
+        )
+    );
+    assert_eq!(
+        pins::hex_id(&r.rev),
+        "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+    );
+    assert_eq!(
+        r.files
+            .iter()
+            .map(|f| (f.path.as_str(), f.edits.len()))
+            .collect::<Vec<_>>(),
+        L04_FILES.map(|(o, _, n)| (o, n))
+    );
+    assert_eq!(
+        r.files
+            .iter()
+            .map(|f| f.excluded_ranges.clone())
+            .collect::<Vec<_>>(),
+        [vec![(506, 842)], vec![], vec![]]
+    );
+}
+
+/// Each target undone through its patches (last first) is the origin blob the row pins (lib.rs's removed test module
+/// comes back from its patch), and replaying the patches forward under the row's excluded range gives the target back,
+/// header included.
+#[test]
+fn l04_replays_to_the_real_targets() {
+    let r = real_lift("L-04");
+    for (f, (_, target_path, _)) in r.files.iter().zip(L04_FILES) {
+        let patches = file_patches(f);
+        let target = fs::read(repo().join(target_path)).expect("target");
+        let mut lines = origin_lines(&target);
+        for p in patches.iter().rev() {
+            let p = parse_patch(p).expect("parses");
+            lines = apply(&lines, &reversed(&p)).expect("the reversed patch applies");
+        }
+        let origin: Vec<u8> = lines.into_iter().flat_map(|(l, _)| l).collect();
+        let mut object = format!("blob {}\0", origin.len()).into_bytes();
+        object.extend_from_slice(&origin);
+        assert_eq!(
+            crate::sha1::hex(&object),
+            pins::hex_id(&f.blob),
+            "{}",
+            f.path
+        );
+        let (path, bytes) = replay(&origin, &patches, &f.excluded_ranges).expect("replay");
+        assert_eq!(path, target_path);
+        assert_eq!(first_difference(&bytes, &target), None, "{}", f.path);
+        let h = header(
+            "frankensim",
+            &f.path,
+            &pins::hex_id(&r.rev),
+            "32a82e0a5754e72e51fae44b65a936c831c07376f21c90f5fb9e76897fcc3509",
+            "L-04",
+            &f.excluded_ranges,
+        );
+        let text = String::from_utf8(target).expect("utf-8");
+        assert_eq!(
+            text.lines().take(4).collect::<Vec<_>>(),
+            h.iter().map(String::as_str).collect::<Vec<_>>()
+        );
+    }
+}
+
+/// No origin line of lib.rs 506–842 survives: the target is the header, then origin lines 1–505 (line 32 rewritten),
+/// and nothing after.
+#[test]
+fn l04_excluded_absent() {
+    let r = real_lift("L-04");
+    let f = &r.files[0];
+    let patches = file_patches(f);
+    let target = fs::read(repo().join(L04_FILES[0].1)).expect("target");
+    let mut lines = origin_lines(&target);
+    for p in patches.iter().rev() {
+        lines = apply(&lines, &reversed(&parse_patch(p).expect("parses"))).expect("applies");
+    }
+    let origin: Vec<Vec<u8>> = lines.into_iter().map(|(l, _)| l).collect();
+    assert_eq!(origin.len(), 842);
+    assert_eq!(origin[505], b"#[cfg(test)]\n");
+    let target: Vec<&[u8]> = target.split_inclusive(|&b| b == b'\n').collect();
+    assert_eq!(target.len(), 4 + 505);
+    for (n, (o, t)) in origin[..505].iter().zip(&target[4..]).enumerate() {
+        if n + 1 == 32 {
+            assert_eq!(
+                (o.as_slice(), *t),
+                (
+                    b"use fs_math::det;\n".as_slice(),
+                    b"use fforest_core::lift::det;\n".as_slice()
+                )
+            );
+        } else {
+            assert_eq!(o.as_slice(), *t, "origin line {}", n + 1);
+        }
+    }
+}
+
+/// The hunk text of a rewrite patch: its (removed, added) line pairs.
+fn rewrites(patch: &[u8]) -> Vec<(String, String)> {
+    let mut pairs = Vec::new();
+    for h in &parse_patch(patch).expect("rewrite patch").hunks {
+        let side = |tag: u8| -> Vec<String> {
+            h.lines
+                .iter()
+                .filter(|(t, _)| *t == tag)
+                .map(|(_, l)| String::from_utf8(l.clone()).expect("utf-8"))
+                .collect()
+        };
+        let (minus, plus) = (side(b'-'), side(b'+'));
+        assert_eq!(
+            minus.len(),
+            plus.len(),
+            "a rewrite hunk adds or drops lines"
+        );
+        pairs.extend(minus.into_iter().zip(plus));
+    }
+    pairs
+}
+
+/// B3D-WP-14-02: the patches carry the header, the three `fs_math::det` → `fforest_core::lift::det` rewrites, the
+/// hardening.rs `crate::` → `super::` rewrite and lib.rs's 506–842 removal, and nothing else.
+#[test]
+fn l04_patches_declared_transforms_only() {
+    let r = real_lift("L-04");
+    let mut det_rewrites = Vec::new();
+    for (k, f) in r.files.iter().enumerate() {
+        let patches = file_patches(f);
+        let head = parse_patch(&patches[0]).expect("header patch");
+        assert_eq!(head.hunks.len(), 1, "{}", f.path);
+        let lines = &head.hunks[0].lines;
+        assert!(lines.iter().all(|(t, _)| *t != b'-'), "{}", f.path);
+        assert_eq!(
+            lines.iter().filter(|(t, _)| *t == b'+').count(),
+            4,
+            "{}",
+            f.path
+        );
+        for (m, p) in rewrites(&patches[1]) {
+            if m.contains("fs_math::det") {
+                assert_eq!(
+                    p,
+                    m.replace("fs_math::det", "fforest_core::lift::det"),
+                    "{}",
+                    f.path
+                );
+                det_rewrites.push((k, m));
+            } else {
+                assert_eq!(
+                    (k, p.replacen("use super::", "use crate::", 1)),
+                    (2, m),
+                    "{}",
+                    f.path
+                );
+            }
+        }
+        if k == 0 {
+            let cut = parse_patch(&patches[2]).expect("removal patch");
+            assert_eq!(cut.hunks.len(), 1);
+            let removed = cut.hunks[0]
+                .lines
+                .iter()
+                .filter(|(t, _)| *t == b'-')
+                .count();
+            let added = cut.hunks[0]
+                .lines
+                .iter()
+                .filter(|(t, _)| *t == b'+')
+                .count();
+            assert_eq!((removed, added), (842 - 506 + 1, 0));
+        }
+    }
+    assert_eq!(
+        det_rewrites,
+        [
+            (0, "use fs_math::det;\n".to_owned()),
+            (1, "use fs_math::det;\n".to_owned()),
+            (
+                2,
+                "        let drifted = log_e >= -fs_math::det::ln(self.alpha);\n".to_owned()
+            )
+        ]
+    );
+}
+
+/// hardening.rs:23's hunk changes only `crate::` to `super::` (crate is now fforest-verify).
+#[test]
+fn l04_hardening_use_crate_becomes_super() {
+    let r = real_lift("L-04");
+    let pairs = rewrites(&file_patches(&r.files[2])[1]);
+    let (m, p) = pairs
+        .iter()
+        .find(|(m, _)| m.starts_with("use crate::"))
+        .expect("the use line's hunk");
+    assert_eq!(
+        m,
+        "use crate::{BettingEProcess, assert_valid_alpha, combine_average, e_benjamini_hochberg};\n"
+    );
+    assert_eq!(p, &m.replacen("use crate::", "use super::", 1));
+}
+
+#[test]
+fn l04_golden_files_p8_canonical() {
+    golden_files_p8_canonical("L-04");
+}
+
+#[test]
+fn l04_generator_json_matches_origin() {
+    generator_json_matches_origin("L-04");
+}
+
+/// A planted generator.json whose stdout_blake3 is not origin.json's makes the `L-04/origin_generator` row unmet (519).
+#[test]
+fn l04_generator_mismatch_unmet_519() {
+    let root = tmp("gen-l04");
+    write(
+        &root.join("crates/fforest-verify/Cargo.toml"),
+        "[package]\nname = \"fforest-verify\"\n",
+    );
+    let dir = root
+        .join("crates/fforest-verify")
+        .join(GOLDEN_DIR)
+        .join("L-04");
+    for name in ["inputs.json", "origin.json"] {
+        write(&dir.join(name), golden_file("L-04", name));
+    }
+    let digest = blake3::hash_bytes(&golden_file("L-04", "origin.json")).to_hex();
+    let g = String::from_utf8(golden_file("L-04", "generator.json")).expect("utf-8");
+    assert!(g.contains(&digest));
+    write(
+        &dir.join("generator.json"),
+        g.replace(&digest, &"0".repeat(64)),
+    );
+    let (row, f) = judge_generator(&root, &real_lift("L-04")).expect("a corpus, so a row");
+    assert_eq!(row.id, "L-04/origin_generator");
     assert!(!row.met);
     assert_eq!(f.expect("a finding").code, LIFT_DRIFT);
 }

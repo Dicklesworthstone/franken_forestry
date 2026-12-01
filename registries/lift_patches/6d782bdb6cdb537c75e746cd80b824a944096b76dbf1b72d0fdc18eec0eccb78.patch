@@ -1,0 +1,10 @@
+--- a/crates/fs-eproc/src/lib.rs
++++ b/crates/fforest-verify/src/monitors/eproc.rs
+@@ -1,3 +1,7 @@
++//! Provenance: frankensim crates/fs-eproc/src/lib.rs @ f2cc89fb856c8a187c5ff93f786ab399ffb9fa87
++//! Licence: LICENSE sha256 32a82e0a5754e72e51fae44b65a936c831c07376f21c90f5fb9e76897fcc3509
++//! Changes: registries/lifts.toml L-04
++//! Excluded: 506–842
+ //! fs-eproc — anytime-valid inference (plan §9.6, Bet 5): betting
+ //! e-processes, mixture confidence sequences, e-value arithmetic, and e-BH.
+ //!

@@ -72,6 +72,28 @@ path = "crates/fs-math/src/payne.rs"
 blob = "4773254f5c49dcdb4f2a2d2aaf120b647664e3f5"
 edits = ["9e8bd167d8106990448ee4641bf6be02c8afe3914ca2795b55cd08bbe99be609", "90e5047a67ba6c5ea269abb26bc1e6ddc49f41348c207eb74babd6f512ceb00e"]
 excluded_ranges = []
+[[lift]]
+id = "L-04"
+origin = "frankensim"
+rev = "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+target = "fforest-verify::monitors::eproc"
+golden = "monitors::eproc_golden::l04_paths_match_origin"
+unlock = "M0"
+[[lift.file]]
+path = "crates/fs-eproc/src/lib.rs"
+blob = "05a630024cd72edc8518f0e1ae3fbf572be6dbff"
+edits = ["6d782bdb6cdb537c75e746cd80b824a944096b76dbf1b72d0fdc18eec0eccb78", "9ea85d9a1653a11869e14fe56978b67544418ba160ebd273b40898db4081c8cc", "8adf1ea5f0e7efaadaa903ae9ac161e0d3c2de15547a2d125c393802f7a4774f"]
+excluded_ranges = ["506–842"]
+[[lift.file]]
+path = "crates/fs-eproc/src/bernoulli.rs"
+blob = "8d30fec41cbd572f3dcd17802b7cfc8ab660494b"
+edits = ["85e866630e205a51d847381c8a00a1868b9e05d2ab93b6558f6e89e293631474", "c347ea2c8a6f3ec0efafc7c4d42ace2e1b6e7fb1729ae12f1439801e084508c6"]
+excluded_ranges = []
+[[lift.file]]
+path = "crates/fs-eproc/src/hardening.rs"
+blob = "fc50a17d49d8c539261206ecf4694c2e1816855c"
+edits = ["81432dd739ed3f5ec0d6e35293194c550c3d2b04d18c17e2ec4efed930b15237", "ab48533f12cd37afaea527fc4aadd9aa31d663c71a9f94249390770c9ed98682"]
+excluded_ranges = []
 [[analogue]]
 id = "A-01"
 origin = "frankensim"

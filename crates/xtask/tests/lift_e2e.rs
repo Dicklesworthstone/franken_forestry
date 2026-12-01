@@ -16,6 +16,12 @@
 //! way over its five files (two patches each but eft.rs: the header, then the `crate::` path rewrites). Its origins are
 //! rebuilt by applying every registered patch in reverse, last first; its fixture rows keep the pinned blob ids too.
 //! `bash e2e/wp14_lift_l02.sh` collects its steps.
+//!
+//! BD-443 (L-04, fs-eproc lib.rs, bernoulli.rs, hardening.rs → `fforest-verify::monitors::eproc`) runs over its three
+//! files the same way (lib.rs: header, `det` rewrite, removal of lines 506–842; bernoulli.rs: header, `det` rewrite;
+//! hardening.rs: header, `super::` and `det` rewrites). Its fixture trees are two-member workspaces (fforest-core,
+//! which `lift::det` lives in, and fforest-verify, which the golden runs in). `bash e2e/wp14_lift_l04.sh` collects
+//! its steps.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -1416,5 +1422,572 @@ fn lift_l02_e2e() {
     let target_dir = run.join("cargo-target");
     l02_real_tree_steps(&mut log, &target_dir);
     l02_fixture(&mut log, &run, &target_dir);
+    finish(&log);
+}
+
+// ----------------------------------------------------------------------------------------------- L-04 (BD-443)
+
+/// L-04's files in row order: step name, origin path, target path.
+const L04: [(&str, &str, &str); 3] = [
+    (
+        "lib",
+        "crates/fs-eproc/src/lib.rs",
+        "crates/fforest-verify/src/monitors/eproc.rs",
+    ),
+    (
+        "bernoulli",
+        "crates/fs-eproc/src/bernoulli.rs",
+        "crates/fforest-verify/src/monitors/eproc/bernoulli.rs",
+    ),
+    (
+        "hardening",
+        "crates/fs-eproc/src/hardening.rs",
+        "crates/fforest-verify/src/monitors/eproc/hardening.rs",
+    ),
+];
+const L04_GOLDEN: &str = "monitors::eproc_golden::l04_paths_match_origin";
+const VERIFY: &str = "fforest-verify";
+const VERIFY_DIR: &str = "crates/fforest-verify";
+/// lib.rs's excluded range: the inline `#[cfg(test)]` module.
+const L04_EXCLUDED: (u32, u32) = (506, 842);
+
+/// One L-04 file as the fixture uses it (the L-02 shape plus its excluded ranges).
+struct L04File {
+    origin_path: &'static str,
+    target_rel: &'static str,
+    blob: String,
+    ranges: Vec<(u32, u32)>,
+    /// The committed target with every registered patch applied in reverse, last first.
+    origin: Vec<u8>,
+    /// The registered patches after the header patch, used unchanged by the fixture.
+    rewrites: Vec<String>,
+}
+
+fn l04_files() -> Vec<L04File> {
+    let row = real_row("L-04");
+    assert_eq!(row.files.len(), L04.len());
+    row.files
+        .iter()
+        .zip(L04)
+        .map(|(f, (_, origin_path, target_rel))| {
+            assert_eq!(f.path, origin_path, "row order");
+            let patches: Vec<String> = f
+                .edits
+                .iter()
+                .map(|e| {
+                    String::from_utf8(read(&repo().join(PATCHES).join(format!("{e}.patch"))))
+                        .expect("a UTF-8 patch")
+                })
+                .collect();
+            let mut lines = lifts::origin_lines(&read(&repo().join(target_rel)));
+            for p in patches.iter().rev() {
+                let p = lifts::parse_patch(p.as_bytes()).expect("the registered patch parses");
+                lines = lifts::apply(&lines, &reversed(&p)).expect("the registered patch undoes");
+            }
+            L04File {
+                origin_path,
+                target_rel,
+                blob: xtask::pins::hex_id(&f.blob),
+                ranges: f.excluded_ranges.clone(),
+                origin: lines.into_iter().flat_map(|(l, _)| l).collect(),
+                rewrites: patches[1..].to_vec(),
+            }
+        })
+        .collect()
+}
+
+/// The L-04 fixture as written: its row, patches (name, text), targets (path, bytes) and the origins they replay.
+struct L04Written {
+    row: LiftRow,
+    patches: Vec<(String, String)>,
+    targets: Vec<(&'static str, Vec<u8>)>,
+    origins: Vec<Vec<u8>>,
+}
+
+impl L04Written {
+    fn patch_text(&self, file: usize, k: usize) -> String {
+        let name = &self.row.files[file].edits[k];
+        self.patches
+            .iter()
+            .find(|(n, _)| n == name)
+            .expect("the patch")
+            .1
+            .clone()
+    }
+
+    /// Replace patch `k` of `file` by `text` (named by its SHA-256), and the target by that file's patches replayed
+    /// with no excluded-range check: the target is what the patches make, whatever the row declares.
+    fn set_patch_and_target(&mut self, file: usize, k: usize, text: String) {
+        let old = self.row.files[file].edits[k].clone();
+        let name = sha256::hex(text.as_bytes());
+        let at = self
+            .patches
+            .iter()
+            .position(|(n, _)| *n == old)
+            .expect("the patch");
+        self.patches[at] = (name.clone(), text);
+        self.row.files[file].edits[k] = name;
+        let texts: Vec<Vec<u8>> = (0..self.row.files[file].edits.len())
+            .map(|j| self.patch_text(file, j).into_bytes())
+            .collect();
+        let (_, target) =
+            lifts::replay(&self.origins[file], &texts, &[]).expect("the planted patches replay");
+        self.targets[file].1 = target;
+    }
+}
+
+fn l04_written(files: &[L04File], commit: &str) -> L04Written {
+    let (mut patches, mut targets, mut row_files) = (Vec::new(), Vec::new(), Vec::new());
+    for f in files {
+        let mut texts = vec![header_patch(
+            "L-04",
+            f.origin_path,
+            f.target_rel,
+            &f.origin,
+            commit,
+            &f.ranges,
+        )];
+        texts.extend(f.rewrites.iter().cloned());
+        let bytes: Vec<Vec<u8>> = texts.iter().map(|t| t.clone().into_bytes()).collect();
+        let (path, target) =
+            lifts::replay(&f.origin, &bytes, &f.ranges).expect("the fixture patches replay");
+        assert_eq!(path, f.target_rel);
+        let names: Vec<String> = texts.iter().map(|t| sha256::hex(t.as_bytes())).collect();
+        row_files.push(LiftFile {
+            path: f.origin_path.into(),
+            blob: lifts::full_id(&f.blob).expect("blob"),
+            edits: names.clone(),
+            excluded_ranges: f.ranges.clone(),
+        });
+        patches.extend(names.into_iter().zip(texts));
+        targets.push((f.target_rel, target));
+    }
+    L04Written {
+        row: LiftRow {
+            id: "L-04".into(),
+            origin: "frankensim".into(),
+            rev: lifts::full_id(commit).expect("rev"),
+            target: format!("{VERIFY}::monitors::eproc"),
+            golden: L04_GOLDEN.into(),
+            unlock: Milestone::M0,
+            files: row_files,
+        },
+        patches,
+        targets,
+        origins: files.iter().map(|f| f.origin.clone()).collect(),
+    }
+}
+
+/// A two-member fixture workspace: fforest-verify (its lifted targets then overwritten by the fixture's) beside the
+/// fforest-core copy `tree_parts` writes.
+fn l04_tree(root: &Path, w: &L04Written, o: &Origin, retrieval: Retrieval) {
+    for rel in planted::files_under(&repo().join(VERIFY_DIR)) {
+        write(
+            &root.join(VERIFY_DIR).join(&rel),
+            read(&repo().join(VERIFY_DIR).join(&rel)),
+        );
+    }
+    tree_parts(
+        root,
+        std::slice::from_ref(&w.row),
+        &w.patches,
+        &w.targets,
+        o,
+        retrieval,
+    );
+    write(
+        &root.join("Cargo.toml"),
+        format!(
+            "[workspace]\nresolver = \"3\"\nmembers = [\"{CORE_DIR}\", \"{VERIFY_DIR}\"]\n\n[workspace.package]\nedition = \"2024\"\nversion = \"0.0.0\"\npublish = false\n"
+        ),
+    );
+    write(
+        &root.join("Cargo.lock"),
+        format!(
+            "# This file is automatically @generated by Cargo.\n# It is not intended for manual editing.\nversion = 4\n\n[[package]]\nname = \"{CORE}\"\nversion = \"0.0.0\"\n\n[[package]]\nname = \"{VERIFY}\"\nversion = \"0.0.0\"\ndependencies = [\n \"{CORE}\",\n]\n"
+        ),
+    );
+}
+
+/// The first FFOREST-REF-519 line of `err` naming L-04 and holding every one of `needles`.
+fn l04_refusal(err: &str, needles: &[String]) -> Option<String> {
+    err.lines()
+        .find(|l| {
+            l.contains("FFOREST-REF-519")
+                && l.contains("L-04")
+                && needles.iter().all(|n| l.contains(n.as_str()))
+        })
+        .map(str::to_owned)
+}
+
+/// Real-tree steps: the row, the seven patch digests, check-lifts, each file's rebuilt header, the excluded lines'
+/// absence and the dependency graph.
+fn l04_real_tree_steps(log: &mut Log, target_dir: &Path) {
+    let row = real_row("L-04");
+    let edits: Vec<usize> = row.files.iter().map(|f| f.edits.len()).collect();
+    let ranges: Vec<Vec<(u32, u32)>> = row
+        .files
+        .iter()
+        .map(|f| f.excluded_ranges.clone())
+        .collect();
+    let ok = xtask::pins::hex_id(&row.rev) == PIN
+        && row.unlock == Milestone::M0
+        && row.target == format!("{VERIFY}::monitors::eproc")
+        && row.golden == L04_GOLDEN
+        && row
+            .files
+            .iter()
+            .map(|f| f.path.as_str())
+            .eq(L04.iter().map(|(_, o, _)| *o))
+        && ranges == [vec![L04_EXCLUDED], vec![], vec![]]
+        && edits == [3, 2, 2];
+    log.step(
+        "row_fields",
+        &repo().join(REGISTRY),
+        &format!("L-04 row: rev {PIN}, unlock M0, target {VERIFY}::monitors::eproc, golden {L04_GOLDEN}, three files (lib.rs excluded 506–842; bernoulli.rs, hardening.rs none) with 3, 2, 2 patches"),
+        &format!(
+            "rev {}, unlock {:?}, target {}, golden {}, files {:?}",
+            xtask::pins::hex_id(&row.rev),
+            row.unlock,
+            row.target,
+            row.golden,
+            row.files.iter().map(|f| (&f.path, &f.excluded_ranges, f.edits.len())).collect::<Vec<_>>()
+        ),
+        ok,
+        None,
+    );
+    let mut bad = Vec::new();
+    let mut patch_paths = Vec::new();
+    for e in row.files.iter().flat_map(|f| &f.edits) {
+        let p = repo().join(PATCHES).join(format!("{e}.patch"));
+        if sha256::hex(&fs::read(&p).unwrap_or_default()) != *e {
+            bad.push(e.clone());
+        }
+        patch_paths.push(p);
+    }
+    log.step_inputs(
+        "patch_digests",
+        &patch_paths,
+        "each of the seven registered patch files' SHA-256 equals its name",
+        &format!(
+            "{} patches; not hashing to their names: {bad:?}",
+            patch_paths.len()
+        ),
+        patch_paths.len() == 7 && bad.is_empty(),
+        None,
+    );
+    let (exit, out, err) = check_lifts(&repo(), &[], target_dir);
+    let prefix = "[\"L-04/origin_generator\",";
+    let gen_met = out
+        .split(prefix)
+        .nth(1)
+        .is_some_and(|r| r.split(']').next().is_some_and(|x| x.ends_with("true")));
+    let st = status_of(&out, "L-04");
+    let mut inputs: Vec<PathBuf> = L04.iter().map(|(_, _, t)| repo().join(t)).collect();
+    inputs.push(repo().join(REGISTRY));
+    log.step_inputs(
+        "check_lifts",
+        &inputs,
+        "`xtask check-lifts` on the real tree exits 0; L-04 `candidate` while FF-SIM-00 is not retrievable; results row L-04/origin_generator met",
+        &format!("exit {exit}; {st}; generator row met {gen_met}; stderr {}", err.trim()),
+        exit == 0 && st.starts_with("candidate") && gen_met,
+        Some(exit),
+    );
+    let licence = first_lines(
+        &String::from_utf8_lossy(&read(&repo().join("crates/xtask/src/blake3.rs"))),
+        2,
+    )[1]
+    .trim_start_matches("//! Licence: LICENSE sha256 ")
+    .to_owned();
+    for ((short, origin_path, target_rel), r) in L04.into_iter().zip(&ranges) {
+        let rebuilt = lifts::header("frankensim", origin_path, PIN, &licence, "L-04", r);
+        let head = first_lines(&String::from_utf8_lossy(&read(&repo().join(target_rel))), 4);
+        log.step(
+            &format!("headers_rebuild_{short}"),
+            &repo().join(target_rel),
+            "the target's first four lines equal the header rebuilt from the row (lib.rs: `Excluded: 506–842`; licence digest: L-08's, the same origin LICENSE at the same rev)",
+            &format!("{head:?}"),
+            head == rebuilt,
+            None,
+        );
+    }
+    // The excluded lines are absent: the lib.rs target is the header and origin lines 1–505 (line 32 rewritten to
+    // L-02's `det`), nothing after; the origin is rebuilt by undoing the registered patches, so it is the pinned blob
+    // (the xtask unit test l04_replays_to_the_real_targets checks its SHA-1).
+    let lib = &l04_files()[0];
+    let origin: Vec<&[u8]> = lib.origin.split_inclusive(|&b| b == b'\n').collect();
+    let target_bytes = read(&repo().join(L04[0].2));
+    let target: Vec<&[u8]> = target_bytes.split_inclusive(|&b| b == b'\n').collect();
+    let kept = target.len() == 4 + 505
+        && origin.len() == 842
+        && (1..=505).all(|n| {
+            let (o, t) = (origin[n - 1], target[n + 3]);
+            if n == 32 {
+                o == b"use fs_math::det;\n" && t == b"use fforest_core::lift::det;\n"
+            } else {
+                o == t
+            }
+        });
+    // Distinctive: an excluded line no kept line (1–505) repeats, such as `use fs_rand::StreamKey;`.
+    let kept_lines: std::collections::BTreeSet<&[u8]> = origin.iter().take(505).copied().collect();
+    let distinctive: Vec<&[u8]> = origin
+        .iter()
+        .skip(505)
+        .copied()
+        .filter(|l| !kept_lines.contains(l))
+        .collect();
+    let survivors = distinctive.iter().filter(|l| target.contains(l)).count();
+    log.step(
+        "excluded_absent",
+        &repo().join(L04[0].2),
+        "lib.rs target = header + origin lines 1–505 (line 32 → `use fforest_core::lift::det;`), nothing after; none of the excluded lines 506–842 that no kept line repeats appears in it",
+        &format!(
+            "target {} lines, origin {} lines, prefix kept {kept}; distinctive excluded lines {}, present {survivors}",
+            target.len(),
+            origin.len(),
+            distinctive.len()
+        ),
+        kept && distinctive.len() > 100 && survivors == 0,
+        None,
+    );
+    let out = Command::new(env!("CARGO"))
+        .args([
+            "metadata",
+            "--format-version",
+            "1",
+            "--locked",
+            "--offline",
+            "--manifest-path",
+        ])
+        .arg(repo().join("Cargo.toml"))
+        .current_dir(repo())
+        .output()
+        .expect("cargo metadata");
+    let meta = String::from_utf8_lossy(&out.stdout);
+    let fs_crates: Vec<&str> = meta
+        .split("\"name\":\"")
+        .skip(1)
+        .filter_map(|s| s.split('"').next())
+        .filter(|n| n.starts_with("fs-") || n.starts_with("fs_"))
+        .collect();
+    log.step(
+        "graph_no_fs_crates",
+        &repo().join("Cargo.lock"),
+        "`cargo metadata --locked --offline` of the workspace lists fforest-verify and no `fs-*` (FrankenSim) package",
+        &format!(
+            "exit {:?}; fforest-verify listed {}; fs-* packages {fs_crates:?}",
+            out.status.code(),
+            meta.contains("\"name\":\"fforest-verify\"")
+        ),
+        out.status.success() && meta.contains("\"name\":\"fforest-verify\"") && fs_crates.is_empty(),
+        out.status.code(),
+    );
+}
+
+/// The fixture steps: the clean replay and golden, the planted copies, an Unverified pin, the lifted inline test.
+fn l04_fixture(log: &mut Log, run: &Path, target_dir: &Path) {
+    let files = l04_files();
+    let refs: Vec<(&str, &[u8])> = files
+        .iter()
+        .map(|f| (f.origin_path, f.origin.as_slice()))
+        .collect();
+    let o = origin_repo_files(&run.join("origin"), &refs);
+    let clean = l04_written(&files, &o.commit);
+
+    let root = run.join("clean");
+    l04_tree(&root, &clean, &o, remote_ref(&o));
+    let (exit, out, err) = check_lifts(&root, &[], target_dir);
+    let st = status_of(&out, "L-04");
+    log.step_inputs(
+        "golden_once",
+        &L04.iter().map(|(_, _, t)| root.join(t)).collect::<Vec<_>>(),
+        &format!("clean fixture: exit 0; L-04 verified, its three files replayed (lib.rs under its excluded range), and its golden `{L04_GOLDEN}` ran exactly once and passed"),
+        &format!("exit {exit}; {st}; stderr {}", err.trim()),
+        exit == 0 && st.starts_with("verified") && st.contains(&format!("golden `{L04_GOLDEN}` agree")),
+        Some(exit),
+    );
+
+    // (step, plant, the planted file relative to the fixture root, needles of the refusal line).
+    type L04Plant = Box<dyn Fn(&mut L04Written)>;
+    let mut planted: Vec<(String, L04Plant, &str, Vec<String>)> = Vec::new();
+    // lib.rs's removal patch keeps its first line (`#[cfg(test)]`, origin line 506) as context: the target holds it,
+    // and the row still excludes 506–842.
+    planted.push((
+        "l04_planted_excluded_line_survives_refuses_519".into(),
+        Box::new(|w: &mut L04Written| {
+            let text = w.patch_text(0, 2);
+            let (head, body) = text.split_once("\n@@ ").expect("a hunk");
+            let (range, rest) = body.split_once(" @@\n").expect("a hunk header");
+            let (old, new) = range.split_once(" +").expect("old and new ranges");
+            let (start, len) = new.split_once(',').expect("a new range with a length");
+            let len: usize = len.parse().expect("a length");
+            assert_eq!(rest.matches("\n-#[cfg(test)]\n").count(), 1);
+            let rest = rest.replacen("\n-#[cfg(test)]\n", "\n #[cfg(test)]\n", 1);
+            w.set_patch_and_target(
+                0,
+                2,
+                format!("{head}\n@@ {old} +{start},{} @@\n{rest}", len + 1),
+            );
+        }),
+        L04[0].2,
+        vec![
+            L04[0].1.into(),
+            "origin line 506 lies in an excluded range but survives".into(),
+        ],
+    ));
+    // A path change no patch declares: bernoulli.rs's kept test module's `use super::*;` becomes the equivalent
+    // `use crate::monitors::eproc::bernoulli::*;` (it still compiles; only the replay can tell).
+    planted.push((
+        "l04_planted_undeclared_rewrite_refuses_519".into(),
+        Box::new(|w: &mut L04Written| {
+            let t = &mut w.targets[1].1;
+            let text = String::from_utf8_lossy(t).into_owned();
+            assert_eq!(text.matches("    use super::*;\n").count(), 1);
+            *t = text
+                .replacen(
+                    "    use super::*;\n",
+                    "    use crate::monitors::eproc::bernoulli::*;\n",
+                    1,
+                )
+                .into_bytes();
+        }),
+        L04[1].2,
+        vec![L04[1].2.into(), "differs from the replayed origin".into()],
+    ));
+    planted.push((
+        "l04_planted_hardening_byte_refuses_519".into(),
+        Box::new(|w: &mut L04Written| {
+            let t = &mut w.targets[2].1;
+            let at = t.len() / 2;
+            t[at] ^= 0x01;
+        }),
+        L04[2].2,
+        vec![L04[2].2.into(), "differs from the replayed origin".into()],
+    ));
+    for (k, (short, origin_path, _)) in L04.into_iter().enumerate() {
+        planted.push((
+            format!("l04_planted_altered_blob_{short}_refuses_519"),
+            Box::new(move |w: &mut L04Written| {
+                w.row.files[k].blob = lifts::full_id(&"0".repeat(40)).expect("blob");
+            }),
+            REGISTRY,
+            vec![origin_path.into(), "an origin byte changed".into()],
+        ));
+    }
+    // The header's `Excluded:` line is rebuilt from the row: claiming `none` on lib.rs refuses.
+    planted.push((
+        "l04_planted_header_edit_refuses_519".into(),
+        Box::new(|w: &mut L04Written| {
+            let t = &mut w.targets[0].1;
+            let text = String::from_utf8_lossy(t).replacen(
+                "//! Excluded: 506–842\n",
+                "//! Excluded: none\n",
+                1,
+            );
+            *t = text.into_bytes();
+        }),
+        L04[0].2,
+        vec![L04[0].2.into(), "header line 4".into()],
+    ));
+    // The §31.7 short label `fs-eproc/src/lib.rs`, not the repository-root path.
+    planted.push((
+        "l04_origin_path_unresolved_refuses_519".into(),
+        Box::new(|w: &mut L04Written| {
+            w.row.files[0].path = "fs-eproc/src/lib.rs".into();
+        }),
+        REGISTRY,
+        vec!["fs-eproc/src/lib.rs".into(), "does not resolve".into()],
+    ));
+    for (name, plant, input, needles) in planted {
+        let root = run.join(&name);
+        let mut w = l04_written(&files, &o.commit);
+        plant(&mut w);
+        l04_tree(&root, &w, &o, remote_ref(&o));
+        let (exit, out, err) = check_lifts(&root, &[], target_dir);
+        let line = l04_refusal(&err, &needles);
+        log.step(
+            &name,
+            &root.join(input),
+            &format!("exit 8; a check-lifts line FFOREST-REF-519 naming L-04 and {needles:?}"),
+            &format!(
+                "exit {exit}; {}; {}",
+                status_of(&out, "L-04"),
+                line.clone().unwrap_or_else(|| err.trim().to_owned())
+            ),
+            exit == 8 && line.is_some(),
+            Some(exit),
+        );
+    }
+
+    let root = run.join("unverified");
+    l04_tree(&root, &clean, &o, Retrieval::Unverified);
+    let (exit, out, err) = check_lifts(
+        &root,
+        &["--origin", o.work.to_str().expect("utf-8")],
+        target_dir,
+    );
+    let st = status_of(&out, "L-04");
+    log.step(
+        "l04_unverified_pin_reports_candidate",
+        &root.join(L04[0].2),
+        "Unverified FF-SIM-00 replayed with --origin: exit 0, status candidate (replayed, golden run), never verified",
+        &format!("exit {exit}; {st}; stderr {}", err.trim()),
+        exit == 0 && st.starts_with("candidate") && st.contains("agree"),
+        Some(exit),
+    );
+
+    // bernoulli.rs's lifted inline test, run in the clean fixture's replayed target.
+    let clean_root = run.join("clean");
+    let out = Command::new(env!("CARGO"))
+        .args([
+            "test",
+            "--locked",
+            "--offline",
+            "-p",
+            VERIFY,
+            "--lib",
+            "--manifest-path",
+        ])
+        .arg(clean_root.join("Cargo.toml"))
+        .args(["--", "monitors::eproc::bernoulli::tests::"])
+        .current_dir(&clean_root)
+        .env("CARGO_TARGET_DIR", target_dir)
+        .output()
+        .expect("cargo test");
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    log.step(
+        "l04_inline_tests",
+        &clean_root.join(L04[1].2),
+        "the lifted bernoulli.rs inline test (numerical_envelope_refuses_without_mutating_the_checkpoint) passes in the replayed target",
+        &format!(
+            "exit {:?}; {}",
+            out.status.code(),
+            text.lines()
+                .filter(|l| l.starts_with("test ") && l.contains("bernoulli"))
+                .chain(text.lines().filter(|l| l.starts_with("test result:")))
+                .collect::<Vec<_>>()
+                .join(" | ")
+        ),
+        out.status.success()
+            && text.contains("test monitors::eproc::bernoulli::tests::numerical_envelope_refuses_without_mutating_the_checkpoint ... ok")
+            && text.contains("test result: ok. 1 passed"),
+        out.status.code(),
+    );
+}
+
+#[test]
+fn lift_l04_e2e() {
+    let mut log = Log {
+        bead: "BD-443",
+        failed: vec![],
+    };
+    let run = run_dir("l04");
+    let target_dir = run.join("cargo-target");
+    l04_real_tree_steps(&mut log, &target_dir);
+    l04_fixture(&mut log, &run, &target_dir);
     finish(&log);
 }

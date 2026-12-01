@@ -1,7 +1,8 @@
 # fforest-market::market contract
 
-Status: exact single-market clearing and supplied OwnImpact kernels exist, as a numeric slice of BD-200.
-Full BD-200, its codecs, registered verbs and formal §0.4 completion remain open.
+Status: exact single-market clearing and supplied OwnImpact kernels exist as a numeric slice of BD-200;
+supplied product qualification and standard supersession implement a functional slice of BD-703.
+Full BD-200/BD-703, their codecs, registered verbs and formal §0.4 completion remain open.
 Version: supplied-market-response-v1. Determinism: exact rational arithmetic, no floating fallback.
 
 ## Purpose, layer, closure and unlock
@@ -28,6 +29,20 @@ visible. No central member, default grid, fitted scalar, average price or estima
 Network clearing, haul arcs, bidder behavior, contract/settlement events, basket admission, market-event
 replay, curve fitting and calibrated forecasts remain outside this slice. The one-curve kernel has no
 unused network quantity-step parameter. BD-208 owns the discretized MinCostWelfare network solver.
+
+`products::ProductRegistry` admits a supplied product catalog and optional separate StandardEdition
+authority. ProductSpec separates MaterialIdentity from SalesSku and edition-pinned IntendedUseSpec.
+Qualification applies supplied species, minimum/maximum small-end diameter, maximum butt diameter,
+length, sweep, defect, moisture, visual/structural grade, treatment-use category, preservative retention,
+penetration, acceptance and certification requirements. Missing required observations do not qualify.
+Moisture names wet-mass or dry-mass basis explicitly. Multiple products may qualify for the same log;
+this result neither selects a cutting pattern nor creates a sale or custody event.
+
+StandardEdition retains a supplied identifier, family, source, optional checksum and evidence.
+Grading/treatment/certification authority is separate from UnitRegistry's log-scaling rule rows.
+The caller supplies the authority snapshot; the kernel does not look up standards or infer an edition.
+Physical-only product rows may use ProductRegistry::new; rows referring to quality standards use
+new_with_standards. Substitution SKU references must resolve but never waive qualification.
 
 ## Public types and formats
 
@@ -59,6 +74,14 @@ These types are checked in-process inputs/results, not the complete ProductSpec/
 FMT-MKTOBS-1 records, persisted claims or a decoder admitting external results. The example emits labeled
 diagnostic NDJSON; it does not establish a new registered storage format.
 
+Product registrations retain full quantity coordinates and applicable standard definitions in bounded
+canonical bytes. Qualification retains the product and registry identities, full canonical supplied
+facts, unmet requirements and weakest input evidence. A changed source, standard definition or log
+observation changes its audit identity. ProductRegistry::spec_current and the free spec_current guard
+reject affected product cards when the supplied authority declares a cited edition superseded.
+These are local FFOREST-SUPPLIED-PRODUCT diagnostic records; the FMT-PRODUCT-1 TOML reader and partner
+launch catalog remain pending.
+
 ## Invariants and guards
 
 Supply and demand require identical support, physical denomination, full measurement basis/method and
@@ -76,6 +99,15 @@ DEFAULT_WORK_LIMIT. Curves contain at most 16,384 knots and impact rosters at mo
 allocation/admission independently of arithmetic. S0 limb bounds also apply. A failure returns no partial
 clearing, member roster, rounded money or substitute approximation.
 
+Products enforce bounds on catalog/standard rosters, fields, quantity metadata and encoded bytes.
+All supplied quality observations are admitted even when a particular product does not require them.
+Retention thresholds compare exact quantities only after full method/unit/basis compatibility checks;
+binary-origin quantities require explicit prior quantization. Supersession chains must be acyclic and
+unambiguous. Required grades and acceptance labels use exact equality, with no invented grade ordering.
+Interpreted quality observations carry an explicit assessment edition, and required label comparisons must
+use the intended-use edition. A grade constraint without an edition-pinned SKU is refused. Superseding
+a required certification also stales the affected product, including a card from an older catalog snapshot.
+
 ## Refusals
 
 Existing completed S0 refusals cover 102 support mismatch; 105 physical basis or price-denominator
@@ -90,6 +122,10 @@ typed when S0 provides no corresponding monetary refusal mapping. Refusal messag
 constructors; no new market code or registry row is synthesized. Missing scenario identity and a calibrated
 result are unrepresentable here. Broader fitted-point-input/Layer-2 decode checks remain BD-200 integration.
 
+Product qualification uses 161 for unmet selected-product requirements and 214 for a cited superseded
+standard. ProductError retains the code, field and detail; unresolved/contradictory declarations use 218,
+quantity context errors preserve their S0 codes, and bounded-input exhaustion uses 242.
+
 ## No claims
 
 These are uncalibrated supplied world conditions. Mathematical exactness does not establish observed
@@ -98,9 +134,14 @@ and world-condition references are retained, not authenticated. The module neith
 data. It provides no auction cash, forecast registration, FMT-MKTOBS-1 codec, stress-event CLI or gate
 completion. BD-200 and downstream market/network/forecast beads remain open.
 
+Product and standard evidence are supplied declarations, not authenticated grading, treatment, buyer
+acceptance or certification. Qualification does not estimate taper, render a log-scaling formula,
+infer substitutions or permit selling the same wood twice. Product sales and custody remain downstream.
+
 ## Stack, lifts and analogues
 
-Uses only S0 quantity admission, exact fractions, work bounds, money admission and rounding. It imports
+Numeric kernels use S0 quantity admission, exact fractions, work bounds, money admission and rounding.
+Product qualification also uses the existing claim evidence meet. The module imports
 no K4 valuation helpers, numerical dependency, solver, clock, RNG, file or network interface. Existing core
 MeasuredQty carries complete unit admission and executes quantity export; no duplicate rounding law is
 implemented. The independent Python Fraction corpus intersects all pairs of line segments algebraically,
@@ -114,6 +155,10 @@ Library checks are in tests/clearing.rs and tests/own_impact.rs. They cover the 
 no trade, capacity, redundant knots, signed ties, late-invalid knots, all contextual mismatches and limits.
 OwnImpact tests cover the explicit five-member grid at delta_share=0.06, retained duplicates/order, baseline
 subtraction, reduced flow, zero floor, invalid inputs, exact-before-overflow behavior and shared work limits.
+
+tests/product_qualification.rs covers multiple eligible products, inclusive oversize limits, missing quality
+facts, exact retention, grade/treatment assessment editions, both supersession guards, certification revisions,
+complete source identity, conflicting authority declarations and refusal of unquantized binary quantities.
 
 `cargo run -p fforest-market --example market_clearing_probe` prints six clearing scenarios and all five
 explicit OwnImpact members, each with pricing layer, condition identity, calibration none and exact/rounded

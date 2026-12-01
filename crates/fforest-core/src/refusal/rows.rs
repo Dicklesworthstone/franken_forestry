@@ -3,7 +3,7 @@ use super::{DocAnchor, ExitCode, RefusalCode, RefusalRow};
 
 pub const OWNED_CODES: &[u16] = &[
     101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 113, 114, 115, 116, 117, 118, 119, 120,
-    121, 122, 123, 160, 165, 167, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222,
+    121, 122, 123, 160, 161, 165, 167, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222,
     223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241,
     242, 243, 244, 245, 246, 247, 248, 257, 304, 308, 329, 330, 490, 491, 492, 701, 711,
 ];
@@ -54,6 +54,7 @@ pub const REF_121: RefusalCode = RefusalCode(121);
 pub const REF_122: RefusalCode = RefusalCode(122);
 pub const REF_123: RefusalCode = RefusalCode(123);
 pub const REF_160: RefusalCode = RefusalCode(160);
+pub const REF_161: RefusalCode = RefusalCode(161);
 pub const REF_165: RefusalCode = RefusalCode(165);
 pub const REF_167: RefusalCode = RefusalCode(167);
 pub const REF_210: RefusalCode = RefusalCode(210);
@@ -448,6 +449,21 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             docs: DocAnchor("robot-docs#FFOREST-REF-160".into()),
             what: "Per-load action under lump-sum, or one stem in two patterns per draw".into(),
             fix_hint: "Use the action surface admitted by the sale form. Select exactly one complete cutting pattern for each stem and realization draw; remove duplicate stem/draw inputs rather than counting the same wood twice.".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
+            code: RefusalCode(161),
+            name: "Offer prerequisite unmet or spec mismatch; expiry is P4 324 / P2 214".into(),
+            exit: ExitCode(3),
+            retryable: false,
+            retry_after_s: None,
+            owner: "17.11".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-161".into()),
+            what: "Offer prerequisite unmet or spec mismatch; expiry is P4 324 / P2 214".into(),
+            fix_hint: "Supply the evidence required by the selected product specification and its edition-pinned intended use. Resolve treatment, use-category, grade and acceptance mismatches before assigning the log; qualification for another product does not waive this specification.".into(),
             alternatives: Vec::new(),
             alt_exits: vec![],
             retired_by: vec![],

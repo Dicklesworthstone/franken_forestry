@@ -82,10 +82,10 @@ fn generated_rows_equal_the_checked_catalogue() {
     let parsed =
         parse_owned_catalogue(include_str!("../../../../registries/refusals.toml")).unwrap();
     assert_eq!(parsed, catalogue());
-    assert_eq!(parsed.len(), 74);
+    assert_eq!(parsed.len(), 75);
     assert_eq!(
         parsed.iter().filter(|r| r.retired_by.is_empty()).count(),
-        73
+        74
     );
     assert_eq!(
         parsed
@@ -268,7 +268,7 @@ fn woodflow_owner_refusals_have_checked_runtime_rows() {
     );
     assert!(Refusal::check_conservation_code(Some(REF_160)).is_err());
     assert!(Refusal::check_conservation_code(Some(REF_167)).is_err());
-    for (code, exit) in [(REF_160, 3), (REF_165, 8), (REF_167, 3)] {
+    for (code, exit) in [(REF_160, 3), (REF_161, 3), (REF_165, 8), (REF_167, 3)] {
         let refusal = Refusal::at(code, "woodflow.input").unwrap();
         assert_eq!(refusal.exit().0, exit);
         let bytes = canonical::to_bytes(&refusal).unwrap();

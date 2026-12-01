@@ -645,7 +645,12 @@ retired_by = []
 code = "FFOREST-REF-161"
 name = "Offer prerequisite unmet or spec mismatch; expiry is P4 324 / P2 214"
 exit = 3
+retryable = false
 owner = "17.11"
+docs = "robot-docs#FFOREST-REF-161"
+what = "Offer prerequisite unmet or spec mismatch; expiry is P4 324 / P2 214"
+fix_hint = "Supply the evidence required by the selected product specification and its edition-pinned intended use. Resolve treatment, use-category, grade and acceptance mismatches before assigning the log; qualification for another product does not waive this specification."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]

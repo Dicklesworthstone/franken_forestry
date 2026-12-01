@@ -5,6 +5,7 @@
 //! do not fit curves, admit quotes, or establish calibrated market responses.
 
 pub mod clearing;
+pub mod products;
 pub mod response;
 
 pub use clearing::{

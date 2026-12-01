@@ -173,6 +173,14 @@ evidence limitations. Assigned stock also remains on hand until an explicit deli
 projects the stranded 400 tons from their original May 31 cut date, obtaining 179/200 value on June 21; after expiry,
 the same 400 physical tons remain in custody. Deferred standing produces no cut lot.
 
+The supplied product catalog checks log facts against physical and intended-use requirements before merchandising.
+It supports minimum and maximum diameters, length, sweep, defect, explicitly based moisture, grades, treatment,
+preservative retention, penetration, acceptance and certification. Grade and treatment assessments carry their
+standard edition; matching text from an older edition is insufficient. Superseded use or required-certification
+editions invalidate affected product cards. Qualification retains full facts, standard sources and weak evidence;
+one log may qualify for several products, but qualification creates no sale. The catalog is supplied in process;
+partner specifications and the registry-file reader remain future work.
+
 The supplied-arc bucking optimizer chooses a complete path through a stem's declared cut graph. Exact dynamic
 programming accounts for downstream cuts; on the plan's six-arc example it returns $29 where greedy returns $23.
 Waste requires an explicit arc. Stem weights multiply quantity and money exactly, each stem has one pattern per

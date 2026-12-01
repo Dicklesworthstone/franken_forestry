@@ -15,6 +15,7 @@ Implemented portions of BD-042/043/044/045/047:
 - `claim::evidence`: the exact NL-2 meet, partial comparison, conversion ceiling and Value/Selection/Audit class projection.
 - `claim::interval`: immutable typed interval regions, semantic-kind guards and strict P-8 DTO round trips.
 - `claim::state`: dated immutable state projections, explicit state facts and NL-5 conjunction.
+- `claim::color`: NL-1 composition over the full direct-input roster with retained source datasets.
 - `claim::calibration`: the Contract-only meet of already checked calibration flags.
 - `claim::representation`: all seven checked representation DTOs, contextual category membership,
   exact-unit checks and canonical P-8 round trips.
@@ -34,6 +35,16 @@ ledger-backed provenance storage, authority signatures and the complete NL-1…N
 are not implemented here.
 
 ## Public types and formats
+
+`claim::color::compose_all` projects supplied `Color` DTOs without minting an assessment. Estimated
+absorbs and discards unsupported output dispersion. Validated inputs intersect every regime axis;
+a disjoint domain degrades to Estimated, and conflicting units refuse even if an earlier pair is
+disjoint. The sorted unique direct-input dataset roster is retained separately and hashed once under
+FMT-ASSESS-1/color-dataset. Pairwise folds must not substitute intermediate hashes for source datasets.
+An all-Verified composition requires an explicit transform output enclosure; input interval hulls
+cannot establish that enclosure. Tests cover exact endpoints, codes, unit conflicts, malformed labels,
+source ordering, duplicate datasets and exhaustive small-roster rank/permutation laws. This is a
+BD-045 library slice; authenticated leaf assessments and the complete Claim constructor remain pending.
 
 `EvidenceClass` is re-exported from S0 `fforest_core::units`, which also owns checked `DistSpec` and `DecayLaw` DTOs.
 No `Ord` or `PartialOrd` is defined for evidence classes; callers must use the explicit partial comparison/meet.

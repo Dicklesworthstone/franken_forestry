@@ -35,6 +35,11 @@ admission of empirical card corpora remain separate work.
 
 ## Public types and formats
 
+`Color` supplies checked Verified, Validated and Estimated DTOs for BD-045. Its P-8 codec validates
+estimator identities and dispersion parameters; closed exact enclosures and validity boxes retain
+their checked shapes. A decoded label authenticates no source evidence or calibration certificate.
+NL-1 composition belongs to `fforest-claim`; capability-backed assessments remain pending.
+
 The time module exposes ForestTime (signed i64 microseconds from the Unix epoch), CivilDate,
 TimeInterval, YearFraction (reduced i128/u64 with denominator dividing L), YearBasis, Days,
 DayOffset, SeasonMask, PeriodId and PeriodKind. Its textual codecs reject noncanonical integers

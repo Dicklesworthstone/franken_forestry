@@ -1,5 +1,6 @@
 //! K0 rules from §7.4–7.5. An evidence label is not measurement authority.
 pub mod calibration;
+pub mod color;
 pub mod conservation;
 pub mod evidence;
 pub mod interval;

@@ -6,6 +6,7 @@ mod application_interval;
 mod boardfeet;
 mod bound;
 mod cards;
+mod color;
 mod evidence;
 mod exact;
 mod known;
@@ -19,6 +20,7 @@ pub use boardfeet::{
     BoardFeetError, DimensionBasis, LogScaleBoardFeet, LumberBoardFeet, SolidVolume,
 };
 pub use cards::{CardError, CardForm, CardSupport, ConversionCard, MeasurandMapping, ProductClass};
+pub use color::Color;
 pub use evidence::{DecayLaw, DistSpec, DistSpecError, EvidenceClass};
 pub use known::{Known, UnknownWhy};
 pub use validity::{

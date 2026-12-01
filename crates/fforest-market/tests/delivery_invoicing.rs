@@ -1,0 +1,646 @@
+#[allow(dead_code)]
+#[path = "../examples/contract_cash_probe.rs"]
+mod fixture;
+
+use fforest_core::{
+    canonical,
+    ids::{EvidenceRef, LotId, MethodEditionId, NodeRef, TenantId, WorldKind},
+    money::{
+        FaUnitRef, Money,
+        wide::{DEFAULT_WORK_LIMIT, WideFrac},
+    },
+    units::{EvidenceClass, MeasUnit, MeasurandId, MeasuredQty, Ratio},
+};
+use fforest_market::{contracts::*, woodflow::*};
+use fixture::{Fixture, at, id, proof};
+
+#[derive(Clone, Copy)]
+enum Second {
+    Rejected,
+    Delivered,
+    Disposed,
+}
+
+fn haul(n: u32) -> HaulEvidence {
+    HaulEvidence {
+        source: EvidenceRef { digest: id(n) },
+        class: EvidenceClass::Assumed,
+    }
+}
+fn route(to: &str) -> CustodyRoute {
+    CustodyRoute {
+        digest: id(800),
+        from: NodeRef::new("landing").unwrap(),
+        to: NodeRef::new(to).unwrap(),
+        evidence: haul(801),
+    }
+}
+fn custody(f: &Fixture, second: Second) -> CustodyState {
+    custody_with(f, second, f.measure.clone(), EvidenceClass::Assumed)
+}
+fn custody_with(
+    f: &Fixture,
+    second: Second,
+    measure: MeasurandId,
+    class: EvidenceClass,
+) -> CustodyState {
+    let world = f.terms().world;
+    let q = |n| {
+        MeasuredQty::from_fraction(
+            WideFrac::integer(n),
+            MeasUnit(4),
+            measure.clone(),
+            &f.quantities,
+        )
+        .unwrap()
+    };
+    let lot = CustodyLot::new(
+        CutLotInput {
+            id: LotId(id(900)),
+            world: world.clone(),
+            product: f.product,
+            quantity: q(1000),
+            location: CustodyLocation {
+                node: NodeRef::new("landing").unwrap(),
+                stage: CustodyStage::Landing,
+            },
+            cut_at: at(0),
+            created_at: at(0),
+            available_at: at(0),
+            source: HaulEvidence { class, ..haul(901) },
+        },
+        &f.quantities,
+    )
+    .unwrap();
+    let opening = CustodyState::new(
+        CustodyContext::new(world.clone(), MeasUnit(4), measure.clone(), &f.quantities).unwrap(),
+        at(0),
+        at(0),
+        &[lot],
+        &f.quantities,
+        DEFAULT_WORK_LIMIT,
+    )
+    .unwrap();
+    let events = vec![
+        CustodyEvent {
+            id: id(500),
+            world: world.clone(),
+            at: at(1),
+            available_at: at(1),
+            evidence: haul(500),
+            action: CustodyAction::Split {
+                lot: LotId(id(900)),
+                children: vec![
+                    LotShare::new(LotId(id(901)), q(600)),
+                    LotShare::new(LotId(id(902)), q(400)),
+                ],
+            },
+        },
+        CustodyEvent {
+            id: id(501),
+            world: world.clone(),
+            at: at(2),
+            available_at: at(3),
+            evidence: haul(501),
+            action: CustodyAction::AcceptedDelivery {
+                lot: LotId(id(901)),
+                route: route("mill"),
+                acceptance: haul(601),
+            },
+        },
+        CustodyEvent {
+            id: id(502),
+            world: world.clone(),
+            at: at(2),
+            available_at: at(2),
+            evidence: haul(502),
+            action: match second {
+                Second::Rejected => CustodyAction::Reject {
+                    lot: LotId(id(902)),
+                    reason: CustodyRejectReason::SpecMismatch,
+                },
+                Second::Delivered => CustodyAction::AcceptedDelivery {
+                    lot: LotId(id(902)),
+                    route: route("mill"),
+                    acceptance: haul(602),
+                },
+                Second::Disposed => CustodyAction::Dispose {
+                    lot: LotId(id(902)),
+                    kind: CustodyDisposalKind::Casualty,
+                    route: route("site"),
+                },
+            },
+        },
+    ];
+    replay_custody(
+        &opening,
+        &CustodyBatch {
+            world,
+            through: at(3),
+            as_of: at(3),
+            events,
+        },
+        &f.quantities,
+        DEFAULT_WORK_LIMIT,
+    )
+    .unwrap()
+    .into_next_state()
+}
+fn instruction(f: &Fixture, n: u32, delivery: u32) -> DeliveryInvoiceInstruction {
+    DeliveryInvoiceInstruction {
+        delivery_event: id(delivery),
+        invoice: id(10_000 + n),
+        event: id(20_000 + n),
+        issued_at: at(5),
+        available_at: at(5),
+        advance_offset: f.money(0),
+        evidence: proof(30_000 + n),
+    }
+}
+fn bill(
+    f: &Fixture,
+    state: &CustodyState,
+    terms: &ContractTerms,
+    instructions: &[DeliveryInvoiceInstruction],
+    prior: &[ContractEvent],
+) -> Result<DeliveryInvoicingReport, HaulError> {
+    invoice_deliveries(
+        &DeliveryInvoicingRequest {
+            custody: state,
+            terms,
+            outlet: &NodeRef::new("mill").unwrap(),
+            outlet_evidence: &proof(700),
+            prior_events: prior,
+            invoices: instructions,
+            through: at(10),
+            as_of: at(10),
+        },
+        &f.context(),
+        DEFAULT_WORK_LIMIT,
+    )
+}
+
+#[test]
+fn accepted_custody_drives_exact_invoice_with_no_retyped_quantity_or_cash() {
+    let f = Fixture::new();
+    let state = custody(&f, Second::Rejected);
+    let before = state.digest().unwrap();
+    let instructions = [instruction(&f, 1, 501)];
+    let report = bill(&f, &state, &f.terms(), &instructions, &[]).unwrap();
+    assert_eq!(report.custody(), before);
+    assert_eq!(state.digest().unwrap(), before);
+    assert_eq!(
+        state.lot(LotId(id(902))).unwrap().quantity(),
+        &f.quantity(400)
+    );
+    assert_eq!(report.generated_events().len(), 1);
+    let event = &report.generated_events()[0];
+    assert_eq!(event.source_id, id(501));
+    let ContractAction::IssueInvoice { basis, .. } = &event.action else {
+        panic!("invoice-only adapter");
+    };
+    assert_eq!(
+        basis,
+        &InvoiceBasis::Measured {
+            kind: MeasurementSource::AcceptedDelivery,
+            product: f.product,
+            at: at(2),
+            quantity: f.quantity(600),
+            lots: vec![LotId(id(901))],
+        }
+    );
+    let link = &report.links()[0];
+    assert_eq!(link.accepted_at(), at(2));
+    assert_eq!(link.source_available_at(), at(3));
+    assert_eq!(link.lot(), LotId(id(901)));
+    assert_eq!(event.evidence.source.digest, link.digest());
+    let cash = report.cash_report();
+    assert_eq!(cash.invoices()[0].gross(), &f.money(60_000));
+    assert_eq!(cash.invoices()[0].issued_at(), at(5));
+    assert_eq!(cash.invoices()[0].due_at(), at(65));
+    assert_eq!(cash.invoices()[0].operational_source(), id(501));
+    assert_eq!(cash.totals().open_principal, f.money(60_000));
+    assert_eq!(cash.totals().actual_cash.mantissa, 0);
+    assert!(cash.cashflows().is_empty());
+    assert!(cash.receipts().is_empty());
+    assert!(cash.recognitions().is_empty());
+    canonical::decode(link.p8_bytes()).unwrap();
+    canonical::decode(report.inputs_p8()).unwrap();
+    canonical::decode(report.p8_bytes()).unwrap();
+}
+
+#[test]
+fn supplied_advance_offsets_and_holdbacks_flow_through_existing_cash_replay() {
+    let f = Fixture::new();
+    let state = custody(&f, Second::Rejected);
+    let mut terms = f.terms();
+    terms.payment.holdback = Ratio::new(1, 10).unwrap();
+    let prior = [f.event(
+        1,
+        0,
+        ContractAction::Advance {
+            cash: f.money(1000),
+        },
+    )];
+    let mut new = instruction(&f, 1, 501);
+    new.advance_offset = f.money(400);
+    let report = bill(&f, &state, &terms, &[new], &prior).unwrap();
+    let cash = report.cash_report();
+    assert_eq!(cash.totals().invoiced_gross, f.money(60_000));
+    assert_eq!(cash.totals().held, f.money(6000));
+    assert_eq!(cash.totals().advances_applied, f.money(400));
+    assert_eq!(cash.totals().unapplied_advance, f.money(600));
+    assert_eq!(cash.totals().open_principal, f.money(53_600));
+    assert_eq!(cash.cashflows().len(), 1);
+    assert_eq!(cash.cashflows()[0].settlement_at, at(0));
+    assert_eq!(cash.cashflows()[0].amount, f.money(1000));
+    assert!(cash.recognitions().is_empty());
+}
+
+#[test]
+fn prior_verified_invoice_and_distinct_delivery_replay_without_double_counting() {
+    let f = Fixture::new();
+    let state = custody(&f, Second::Delivered);
+    let first = bill(&f, &state, &f.terms(), &[instruction(&f, 1, 501)], &[]).unwrap();
+    let mut prior = first.generated_events().to_vec();
+    prior.push(f.event(
+        9,
+        6,
+        ContractAction::Payment {
+            invoice: id(10_001),
+            principal: f.money(1000),
+            holdback_release: f.money(0),
+        },
+    ));
+    let mut second = instruction(&f, 2, 502);
+    second.issued_at = at(7);
+    second.available_at = at(7);
+    let report = bill(&f, &state, &f.terms(), &[second], &prior).unwrap();
+    assert_eq!(report.generated_events().len(), 1);
+    assert_eq!(report.cash_report().invoices().len(), 2);
+    assert_eq!(
+        report.cash_report().totals().invoiced_gross,
+        f.money(100_000)
+    );
+    assert_eq!(
+        report.cash_report().totals().open_principal,
+        f.money(99_000)
+    );
+    assert_eq!(report.cash_report().cashflows().len(), 1);
+    assert_eq!(report.cash_report().cashflows()[0].settlement_at, at(6));
+    assert_eq!(report.cash_report().cashflows()[0].amount, f.money(1000));
+}
+
+#[test]
+fn duplicate_sources_remain_duplicates_after_a_snapshot_or_invoice_identity_changes() {
+    let f = Fixture::new();
+    let state = custody(&f, Second::Delivered);
+    let first = bill(&f, &state, &f.terms(), &[instruction(&f, 1, 501)], &[]).unwrap();
+    let advanced = replay_custody(
+        &state,
+        &CustodyBatch {
+            world: f.terms().world,
+            through: at(9),
+            as_of: at(9),
+            events: vec![],
+        },
+        &f.quantities,
+        DEFAULT_WORK_LIMIT,
+    )
+    .unwrap()
+    .into_next_state();
+    assert_ne!(advanced.digest().unwrap(), state.digest().unwrap());
+    let again = instruction(&f, 2, 501);
+    assert_eq!(
+        bill(
+            &f,
+            &advanced,
+            &f.terms(),
+            &[again.clone()],
+            first.generated_events()
+        )
+        .unwrap_err()
+        .code()
+        .0,
+        218
+    );
+    assert_eq!(
+        bill(
+            &f,
+            &state,
+            &f.terms(),
+            &[instruction(&f, 1, 501), again],
+            &[]
+        )
+        .unwrap_err()
+        .code()
+        .0,
+        218
+    );
+    let repeated_without_history =
+        bill(&f, &advanced, &f.terms(), &[instruction(&f, 3, 501)], &[]).unwrap();
+    assert_eq!(
+        first.generated_events()[0].source_id,
+        repeated_without_history.generated_events()[0].source_id
+    );
+    assert_ne!(
+        first.links()[0].digest(),
+        repeated_without_history.links()[0].digest()
+    );
+}
+
+#[test]
+fn renamed_ancestor_aggregate_and_changed_prior_invoice_sources_are_refused() {
+    let f = Fixture::new();
+    let state = custody(&f, Second::Delivered);
+    let first = bill(&f, &state, &f.terms(), &[instruction(&f, 1, 501)], &[]).unwrap();
+    let second = instruction(&f, 2, 502);
+    let mut renamed = first.generated_events()[0].clone();
+    renamed.source_id = id(999_999);
+    assert!(bill(&f, &state, &f.terms(), &[second.clone()], &[renamed]).is_err());
+    for change in 0..4 {
+        let mut bad = first.generated_events()[0].clone();
+        let ContractAction::IssueInvoice {
+            basis:
+                InvoiceBasis::Measured {
+                    lots,
+                    quantity,
+                    at: accepted,
+                    ..
+                },
+            ..
+        } = &mut bad.action
+        else {
+            unreachable!();
+        };
+        match change {
+            // The 1,000-ton origin was split, never accepted. It cannot be
+            // invoiced first and then billed again through accepted children.
+            0 => {
+                *lots = vec![LotId(id(900))];
+                *quantity = f.quantity(1000);
+            }
+            1 => {
+                lots.push(LotId(id(902)));
+                *quantity = f.quantity(1000);
+            }
+            2 => {
+                *quantity = f.quantity(601);
+            }
+            _ => {
+                *accepted = at(1);
+            }
+        }
+        assert_eq!(
+            bill(&f, &state, &f.terms(), &[second.clone()], &[bad])
+                .unwrap_err()
+                .code()
+                .0,
+            218
+        );
+    }
+    let mut forged = f.invoice(5, 5, 500, 1000, 0);
+    forged.source_id = id(500); // split occurrence, not an accepted delivery
+    assert!(bill(&f, &state, &f.terms(), &[second], &[forged]).is_err());
+}
+
+#[test]
+fn active_rejected_and_disposed_wood_cannot_generate_delivery_invoices() {
+    let f = Fixture::new();
+    for second in [Second::Rejected, Second::Disposed] {
+        let state = custody(&f, second);
+        let before = state.digest().unwrap();
+        for occurrence in [500, 502] {
+            assert_eq!(
+                bill(
+                    &f,
+                    &state,
+                    &f.terms(),
+                    &[instruction(&f, 1, occurrence)],
+                    &[]
+                )
+                .unwrap_err()
+                .code()
+                .0,
+                210
+            );
+        }
+        assert_eq!(state.digest().unwrap(), before);
+    }
+}
+
+#[test]
+fn original_source_and_snapshot_availability_are_enforced() {
+    let f = Fixture::new();
+    let state = custody(&f, Second::Rejected);
+    let terms = f.terms();
+    let mut early = instruction(&f, 1, 501);
+    early.issued_at = at(2);
+    early.available_at = at(5);
+    // Physical acceptance was day2, but its evidence became available on day3.
+    assert_eq!(
+        bill(&f, &state, &terms, &[early], &[])
+            .unwrap_err()
+            .code()
+            .0,
+        108
+    );
+    let instructions = [instruction(&f, 1, 501)];
+    for (through, as_of) in [(at(2), at(10)), (at(10), at(2))] {
+        let result = invoice_deliveries(
+            &DeliveryInvoicingRequest {
+                custody: &state,
+                terms: &terms,
+                outlet: &NodeRef::new("mill").unwrap(),
+                outlet_evidence: &proof(700),
+                prior_events: &[],
+                invoices: &instructions,
+                through,
+                as_of,
+            },
+            &f.context(),
+            DEFAULT_WORK_LIMIT,
+        );
+        assert_eq!(result.unwrap_err().code().0, 108);
+    }
+}
+
+#[test]
+fn wrong_world_destination_product_or_sale_form_is_refused() {
+    let f = Fixture::new();
+    let state = custody(&f, Second::Rejected);
+    let instructions = [instruction(&f, 1, 501)];
+    let mut terms = f.terms();
+    terms.world = WorldKind::Shadow {
+        tenant: TenantId::new("foreign").unwrap(),
+    };
+    assert_eq!(
+        bill(&f, &state, &terms, &instructions, &[])
+            .unwrap_err()
+            .code()
+            .0,
+        114
+    );
+    terms = f.terms();
+    terms.form = SaleForm::PayAsCut;
+    assert_eq!(
+        bill(&f, &state, &terms, &instructions, &[])
+            .unwrap_err()
+            .code()
+            .0,
+        160
+    );
+    terms = f.terms();
+    let error = invoice_deliveries(
+        &DeliveryInvoicingRequest {
+            custody: &state,
+            terms: &terms,
+            outlet: &NodeRef::new("other-mill").unwrap(),
+            outlet_evidence: &proof(700),
+            prior_events: &[],
+            invoices: &instructions,
+            through: at(10),
+            as_of: at(10),
+        },
+        &f.context(),
+        DEFAULT_WORK_LIMIT,
+    )
+    .unwrap_err();
+    assert_eq!(error.code().0, 210);
+    // A different valid product ID is not silently relabelled. The contract
+    // replay may reject the unregistered price identity even earlier.
+    if let ContractPrice::Measured { product, .. } = &mut terms.price {
+        *product = id(999);
+    }
+    assert!(bill(&f, &state, &terms, &instructions, &[]).is_err());
+}
+
+#[test]
+fn actual_measurement_method_and_complete_money_coordinate_are_preserved() {
+    let f = Fixture::new();
+    let mut method = f.measure.clone();
+    method.method = MethodEditionId::new("other-scale-v1").unwrap();
+    let state = custody_with(&f, Second::Rejected, method, EvidenceClass::Assumed);
+    assert_eq!(
+        bill(&f, &state, &f.terms(), &[instruction(&f, 1, 501)], &[])
+            .unwrap_err()
+            .code()
+            .0,
+        113
+    );
+    let state = custody(&f, Second::Rejected);
+    let mut new = instruction(&f, 1, 501);
+    new.advance_offset = Money::from_minor_units(
+        0,
+        FaUnitRef {
+            code: "USD".into(),
+            version: 1,
+        },
+        f.basis,
+        &f.bases,
+        &f.currencies,
+    )
+    .unwrap();
+    assert_eq!(
+        bill(&f, &state, &f.terms(), &[new], &[])
+            .unwrap_err()
+            .code()
+            .0,
+        115
+    );
+}
+
+#[test]
+fn source_declarations_and_weak_physical_evidence_remain_bound() {
+    let f = Fixture::new();
+    let state = custody_with(
+        &f,
+        Second::Rejected,
+        f.measure.clone(),
+        EvidenceClass::Assertion,
+    );
+    let a = instruction(&f, 1, 501);
+    let mut b = a.clone();
+    b.evidence.source.digest = id(123_456);
+    let first = bill(&f, &state, &f.terms(), &[a], &[]).unwrap();
+    let second = bill(&f, &state, &f.terms(), &[b], &[]).unwrap();
+    assert_eq!(first.cash_report().totals(), second.cash_report().totals());
+    assert_ne!(first.inputs(), second.inputs());
+    assert_ne!(first.links()[0].digest(), second.links()[0].digest());
+    assert_eq!(first.links()[0].evidence(), &EvidenceClass::Assertion);
+    assert_eq!(first.cash_report().evidence(), &EvidenceClass::Assertion);
+}
+
+#[test]
+fn resource_limits_precede_history_copies_and_budget_is_shared() {
+    let f = Fixture::new();
+    let state = custody(&f, Second::Delivered);
+    let terms = f.terms();
+    let one = instruction(&f, 1, 501);
+    let instructions = vec![one.clone(); MAX_CONTRACT_INVOICES + 1];
+    assert_eq!(
+        bill(&f, &state, &terms, &instructions, &[])
+            .unwrap_err()
+            .code()
+            .0,
+        242
+    );
+    let mut large = f.invoice(1, 5, 100, 1000, 0);
+    if let ContractAction::IssueInvoice {
+        basis: InvoiceBasis::Measured { lots, .. },
+        ..
+    } = &mut large.action
+    {
+        *lots = vec![LotId(id(901)); MAX_INVOICE_LOTS + 1];
+    }
+    assert_eq!(
+        bill(&f, &state, &terms, &[one.clone()], &[large])
+            .unwrap_err()
+            .code()
+            .0,
+        242
+    );
+    let good = bill(&f, &state, &terms, &[one.clone()], &[]).unwrap();
+    assert!(good.work_used() > good.cash_report().work_used());
+    let error = invoice_deliveries(
+        &DeliveryInvoicingRequest {
+            custody: &state,
+            terms: &terms,
+            outlet: &NodeRef::new("mill").unwrap(),
+            outlet_evidence: &proof(700),
+            prior_events: &[],
+            invoices: &[one.clone()],
+            through: at(10),
+            as_of: at(10),
+        },
+        &f.context(),
+        good.work_used() - 1,
+    )
+    .unwrap_err();
+    assert_eq!(error.code().0, 242);
+    let mut oversized_money = one;
+    oversized_money.advance_offset.unit.code = "X".repeat(1025);
+    assert_eq!(
+        bill(&f, &state, &terms, &[oversized_money], &[])
+            .unwrap_err()
+            .code()
+            .0,
+        242
+    );
+    assert_eq!(
+        bill(&f, &state, &terms, &[], &[]).unwrap_err().code().0,
+        110
+    );
+}
+
+#[test]
+fn later_invoice_failure_returns_no_partial_result_and_preserves_custody() {
+    let f = Fixture::new();
+    let state = custody(&f, Second::Delivered);
+    let before = state.digest().unwrap();
+    let first = instruction(&f, 1, 501);
+    let mut second = instruction(&f, 2, 502);
+    second.advance_offset = f.money(1); // no actual advance was supplied
+    assert!(bill(&f, &state, &f.terms(), &[first, second], &[]).is_err());
+    assert_eq!(state.digest().unwrap(), before);
+}

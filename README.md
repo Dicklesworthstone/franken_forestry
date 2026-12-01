@@ -245,6 +245,13 @@ Payment terms determine due dates independently of actual settlement dates. Actu
 core discount routine. This is a supplied-history calculation; full contract state machines, legal acceptance,
 tax treatment, refunds and financial postings remain unfinished.
 
+`invoice_deliveries` connects accepted custody exits to that replay. It reads each delivered lot's exact product,
+quantity and date from the immutable custody state, checks the supplied contract/outlet association, and generates
+invoice events. Prior delivery invoices must join accepted exits in the same retained history; a parent lot
+cannot be billed separately and then billed again through its split children. Active, rejected and disposed
+stock cannot supply new delivery invoices. Cash still requires an explicit receipt. Duplicate protection covers
+the supplied history; persistent protection across contracts needs the future ledger integration.
+
 The [valuation kernel](crates/fforest-market/src/value/CONTRACT.md) evaluates an explicitly supplied recurring cash-flow
 schedule at a positive annual discount rate. It computes land expectation value, ranks alternatives before rounding,
 retains exact ties, and solves the terminal cash adjustment needed to match another rotation. Annual carry must be

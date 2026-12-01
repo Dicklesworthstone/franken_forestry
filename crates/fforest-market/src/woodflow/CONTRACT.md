@@ -1,9 +1,10 @@
 # fforest-market::woodflow contract
 
-Status: partial implementation of BD-192, BD-193, BD-194 and BD-197 (§0.4). Versions: exact-haul-v1,
+Status: partial implementation of BD-191, BD-192, BD-193, BD-194 and BD-197 (§0.4). Versions: exact-haul-v1,
 monthly-haul-assessment-v1, whole-trip-truck-capacity-v1, fixed-stock-allocation-v1, supplied-arc-bucking-v1,
 supplied-custody-v1, supplied-degradation-v1, allocation-custody-v1, supplied-quota-bucking-v1 and
-supplied-bucking-quotas-v1, dated-fleet-period-throughput-v1 and supplied-log-merchandising-v1.
+supplied-bucking-quotas-v1, dated-fleet-period-throughput-v1, supplied-log-merchandising-v1 and
+delivered-custody-invoicing-v1.
 Arithmetic is exact and pure.
 
 ## Purpose, layer, closure and unlock
@@ -36,6 +37,9 @@ replay_custody applies supplied lot events atomically; check_custody_closing com
 closing roster. project_degradation_utc computes per-cohort quality/value outcomes without changing stock.
 build_allocation_custody explicitly attributes original cut cohorts to allocated and stranded balances and
 constructs their conserving custody split/merge trace. It requires the caller to select OldestCutFirst.
+invoice_deliveries derives invoice sources from accepted-delivery exits in an immutable CustodyState
+and runs the existing contracts replay. Product, quantity, lot and delivery date are read from that state.
+The contract/outlet association is an explicit supplied declaration, not verified counterparty authority.
 
 Source prices, cost levels, product qualifications, applicability coordinates, payload rules and
 cycle durations belong to the caller. No empirical cost, legal payload, travel time, trafficable
@@ -102,6 +106,12 @@ scale tickets and evidence. CustodyAction supports Move, Split, Merge, Scale, Re
 CustodyState retains original sources, active lots, retired IDs, event history and explicit exits. CustodyTransition
 binds the opening state, full event inputs, closing state and exact product/source balances.
 
+DeliveryInvoicingRequest supplies that custody state, delivered-sale terms, the declared outlet association,
+prior financial events and new DeliveryInvoiceInstructions. Each instruction selects a delivery event and
+supplies invoice identifiers, issue/availability dates, advance offset and evidence. It cannot replace the
+delivery's lot, quantity or product. DeliveryInvoicingReport retains generated invoice-only events, immutable
+DeliveryInvoiceLinks and the exact CashReport, with source and result identities bound together.
+
 DegradeRule binds edition, product, stage, causal UTC cut season, quantity denominator, exact threshold/rate curve,
 evidence and either SimOnly or one complete WorldKind. DegradationReport retains every original cohort and one
 OriginalProduct exact factor, explicit lower-product Reprice, Expired or Indeterminate outcome per cohort.
@@ -117,6 +127,17 @@ cut dates and sources, future adjustments, raw headroom, rounded headroom and an
 Diagnostics are not FMT-OFFER-1, FMT-LOT-1, an admitted Claim or a dispatch credential.
 
 ## Invariants and guards
+
+Delivery invoicing requires accepted exits; active, rejected, merely moved and disposed lots are not
+billable through this adapter. Every prior delivered invoice must also join an accepted exit retained
+in the same custody state, including its original source occurrence, lot, product, quantity and date.
+This prevents rebilling split children after a detached invoice of their parent. A repeated delivery
+or lot is refused across both prior invoices and the new batch. The snapshot must fit the supplied
+through/as-of boundaries; invoice issue cannot precede delivery or source availability. World,
+outlet, product and full quantity/money contexts must agree. Input shapes are bounded before copying,
+and adapter validation and contract replay share the supplied work limit. A refusal returns no partial
+invoices. The adapter creates neither recognition nor cash; only explicit prior financial events
+can supply those effects. Cross-contract and persistent duplicate detection still require a ledger.
 
 The merchandising compiler requires usable length + trim + kerf to equal the consumed stem interval.
 Every supplied candidate, price and waste row is validated, including unused or ineligible alternatives.
@@ -329,6 +350,9 @@ dependency, I/O, clock, randomness, network request or floating arithmetic is us
 
 ## Verbs and gates
 
+Delivery invoicing: cargo test -p fforest-market --test delivery_invoicing connects accepted physical
+exits to exact invoices and exercises source joins, split-lot duplicate protection, snapshot timing,
+complete contexts, invoice-only effects and bounded atomic failures.
 Merchandising: cargo test -p fforest-market --test merchandising --test product_qualification covers
 qualified log alternatives, trim/kerf, explicit waste, oversize rejection, exact netback, unchanged
 weights/draws, malformed unused inputs and the $29/$23 and $52 integrated bucking examples.

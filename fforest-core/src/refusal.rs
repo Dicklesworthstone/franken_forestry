@@ -17,7 +17,9 @@ mod calendar;
 mod catalogue;
 mod codec;
 mod commands;
+mod conservation;
 mod rows;
+pub use conservation::{ConservationContext, ConservationKind};
 #[cfg(test)]
 mod tests;
 
@@ -514,7 +516,10 @@ fn context_teaching(
     if let Some(teaching) = availability::teaching(code, where_)? {
         return Ok(Some(teaching));
     }
-    calendar::teaching(code, where_)
+    if let Some(teaching) = calendar::teaching(code, where_)? {
+        return Ok(Some(teaching));
+    }
+    conservation::teaching(code, where_)
 }
 
 // Existing ID errors carry no original input locator. Preserve a fixed,

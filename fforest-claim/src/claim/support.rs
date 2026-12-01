@@ -646,6 +646,28 @@ pub fn check(
         }
     }
 
+    // Coarser aggregation may combine distinct cells, but a single GridId
+    // cannot mean different grid definitions within the same operation.
+    // Check this independently of pairwise Join/target compatibility so an
+    // all-fuzzed Population sum cannot hide the conflict behind a Region.
+    let mut grids = BTreeMap::new();
+    for support in ops.iter().map(|operand| operand.support).chain(to) {
+        if let SpatialSupport::FuzzedPoint(point) = &support.space {
+            if let Some(grid) = point.grid() {
+                if let Some(side_m) = grids.insert(grid.id.clone(), grid.side_m) {
+                    if side_m != grid.side_m {
+                        return Err(fail(
+                            REF_120,
+                            &format!("conflicting-grid-definition.{}", component(&grid.id.0)),
+                            "Supply one consistent grid definition for each GridId.",
+                            to,
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
     let combination = match (op, first.additivity) {
         (SupportOp::Join, _) => Combination::Join,
         (SupportOp::Sum, Additivity::Extensive { by }) => Combination::Sum { by: *by },

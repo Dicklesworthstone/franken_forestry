@@ -940,6 +940,93 @@ fn conflicting_grid_definitions_never_alias_the_same_coarse_cell() {
 }
 
 #[test]
+fn population_sum_requires_consistent_definitions_without_equating_grid_cells() {
+    fn population(grid: &GridSpec, cell: u32) -> Input {
+        let mut input = Input::new(
+            SpatialSupport::fuzzed_point(CoarseSupport::grid(grid, cell), Some(grid), 1609, 0)
+                .unwrap(),
+        );
+        input.additivity = Additivity::Population {
+            evalid: EvalId("eval".into()),
+        };
+        input
+    }
+    let grid = GridSpec {
+        id: GridId("grid".into()),
+        side_m: 2000,
+    };
+    let conflicting = GridSpec {
+        id: grid.id.clone(),
+        side_m: 3000,
+    };
+    let distinct = GridSpec {
+        id: GridId("other-grid".into()),
+        side_m: 3000,
+    };
+    let a = population(&grid, 2);
+    let b = population(&conflicting, 3);
+    let region = support(SpatialSupport::Region(RegionId("region".into())));
+    for inputs in [[a.operand(), b.operand()], [b.operand(), a.operand()]] {
+        let failure = refused(
+            check(
+                &inputs,
+                SupportOp::Sum,
+                Some(&region),
+                &Atoms::default(),
+                None,
+            ),
+            120,
+        );
+        assert!(
+            failure
+                .0
+                .where_()
+                .as_str()
+                .contains("conflicting-grid-definition.grid")
+        );
+    }
+
+    // The definition check also includes a fuzzed target.
+    let target = population(&conflicting, 2);
+    let failure = refused(
+        check(
+            &[a.operand()],
+            SupportOp::Sum,
+            Some(&target.support),
+            &Atoms::default(),
+            None,
+        ),
+        120,
+    );
+    assert!(
+        failure
+            .0
+            .where_()
+            .as_str()
+            .contains("conflicting-grid-definition.grid")
+    );
+
+    // Distinct cells of one consistent grid can aggregate. Distinct GridIds
+    // retain the existing coarse aggregation semantics; no mapping is inferred.
+    for other in [population(&grid, 3), population(&distinct, 3)] {
+        let result = lawful(check(
+            &[a.operand(), other.operand()],
+            SupportOp::Sum,
+            Some(&region),
+            &Atoms::default(),
+            None,
+        ));
+        assert_eq!(
+            result.combination(),
+            &Combination::Population {
+                evalid: EvalId("eval".into())
+            }
+        );
+        assert!(result.coverage().is_none());
+    }
+}
+
+#[test]
 fn population_evaluation_failures_precede_generic_support_and_fuzz_refusals() {
     let mut a = Input::new(fuzz_county("01001"));
     let mut b = Input::new(SpatialSupport::Cell(cell(0)));

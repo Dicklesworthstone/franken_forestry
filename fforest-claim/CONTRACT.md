@@ -22,6 +22,7 @@ Implemented portions of BD-042/043/044/045/047:
   and authenticated resolution of the complete direct input roster.
 - `claim::support`: additivity/support admission, exact disjoint or overlap-merged atom coverage,
   checked coarse FIA support and directional landbase-amendment decisions.
+- `claim::conservation`: exact admitted input/output balances and G-CONS residual diagnostics.
 - `absence`: A0–A4 classification for an already split footprint; exact negative-survey Bayes updates; explicit
   repeat-visit joint laws; occupancy transitions/bounds; separate clearance sensitivity, coverage and expiry checks.
 
@@ -77,6 +78,21 @@ target cannot erase a named source Landbase to bypass later amendment checks. Un
 or absent proof refuses 119, false returns an explicit ReEstimate outcome with no carried value,
 and true permits subsequent coverage checks on the destination Landbase. The returned evidence
 is an input ceiling, not a newly admitted Claim, estimator, conservation certificate or authority.
+
+`check_conservation` computes sum(inputs) minus sum(outputs) in bounded exact rational arithmetic,
+with no intermediate i128 narrowing or rounding. The absolute residual must be at most the explicit
+nonnegative tolerance; equality passes. Every input/output must share the tolerance's complete
+admitted unit definition and basis set, so reusing a numeric unit ID with another definition cannot
+reinterpret a balance. `ConservationBalance` retains the exact residual, admitted tolerance and
+term counts. It is arithmetic evidence, not physical eligibility or permission to post a transaction.
+Generic log-scale and nominal lumber inputs remain refused because their richer metadata does not
+fit this adapter. Work exhaustion, parameter errors and incompatible units remain typed failures.
+
+An excessive residual returns 101/exit 8 with exact signed residual, original tolerance, bases and
+unit definition in a typed canonical context. Decoding revalidates that the mismatch is real and
+reconstructs the teaching text; changing the prose or making the residual satisfy tolerance refuses.
+An explicitly requested owner-specific conservation code is never replaced by 101; incomplete
+owner envelopes yield a configuration error. No owner-specific invariant is inferred from this guard.
 
 `Representation` supports Closed, Ensemble, Quantiles, Interval, Category, Projected and Refused.
 Quantile probabilities must be finite, strictly ascending and inside (0,1); values must be finite

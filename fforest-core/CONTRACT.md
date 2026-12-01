@@ -104,6 +104,13 @@ explicit lower Floor and upper Ceiling policies and returns two rounding records
 representable extrema. Selecting an exact table knot cannot bypass a floating input's logged export
 boundary. This numeric enclosure carries no confidence/prediction level or admitted Claim semantics.
 
+`Refusal::conservation_residual` binds a failed exact balance to a typed `ConservationContext`.
+It retains signed wide-rational residual bytes, the original decimal tolerance, bases and full unit
+definition. Construction and decoding require a nonnegative tolerance and strict absolute residual
+excess; the exact diagnostic text is regenerated from that context. Ordinary 101 refusals remain
+catalogue-only. The arithmetic balance operation lives in `fforest-claim::claim::conservation`;
+diagnostic unit metadata does not confer fresh registry admission or commit authority.
+
 Money exposes FaUnitRef, FaUnitScales, MoneyBasis/MoneyBasisId/MoneyBasisBook, Money, DatedCash,
 RateClaim and the nine RoundingRule variants with explicit Rounding data.
 FMT-MONEYBASIS-1 binds price level, tax basis and financing by a domain-separated content address;

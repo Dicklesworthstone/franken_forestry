@@ -51,6 +51,10 @@ impl ExactValue {
     pub fn bases(&self) -> &BasisSet {
         &self.bases
     }
+    /// The immutable definition admitted with this value, not just its unit id.
+    pub fn unit_definition(&self) -> &UnitRow {
+        &self.definition
+    }
     pub fn into_parts(self) -> (ExactQty, BasisSet) {
         (self.value, self.bases)
     }

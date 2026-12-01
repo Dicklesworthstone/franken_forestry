@@ -89,6 +89,13 @@ origin's `#[ignore]`d timing test, whose `Instant::now` check-caps refuses in S0
 ([`969e681`](https://github.com/Dicklesworthstone/franken_forestry/commit/969e681)). Both beads stay open: their rows
 are `candidate` until FF-SIM-00 has a stack row (owner).
 
+**Deterministic math lift (BD-441).** L-02 lifts FrankenSim's fs-math `det` (with `det/extended`), `eft`, `dd` and
+`payne` into `fforest-core::lift`: nine registered patches, the header plus 19 `crate::` path-prefix rewrites. Its
+golden compares 10^4 left-to-right `Dd` sums and `sin`/`cos`/`tan` of 10^4 arguments (5,000 above 2^20, on the
+Payne–Hanek path) bitwise with origin outputs generated at the pin
+([`89708ea`](https://github.com/Dicklesworthstone/franken_forestry/commit/89708ea)). `e2e/wp14_lift_l02.sh` runs 22
+steps, including 11 planted copies that refuse FFOREST-REF-519. The row stays `candidate` for the same owner reason.
+
 **Repository layout.** Every crate now sits under its workspace's `crates/` directory: `crates/fforest-*` and
 `crates/xtask` in the main workspace, `ingest/crates/fforest-*` in the ingest workspace
 ([`680726a`](https://github.com/Dicklesworthstone/franken_forestry/commit/680726a)). xtask resolves crate directories

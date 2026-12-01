@@ -55,6 +55,19 @@ used by §13.4. UnitArea represents the numerical columns only. Producer
 identity, evidence class, legal area and harvest-unit rosters still belong
 to the full artifact loader.
 
+### Area-weighted terrain (BD-126)
+
+`CoverageIndex::terrain_profile` takes a unit selection and a caller-supplied
+lookup for admitted cell slopes (rise/run × 1,000) and their DEM sources.
+It weights each slope by the covered square centimetres of its cell in the
+selection's union. P50 and p90 are integer nearest ranks, with equal slopes
+aggregated at their common value. Selecting a harvest unit's stands in one
+call preserves shared faces exactly once. Any missing coverage or terrain
+yields Unknown. The reported source is Dem10Sparse only when every covered
+cell used the 10 m subgrid. A caller may obtain the nominal M0 Sim class from
+p90. Classifying a real operation still requires its terrain rule edition and
+slope-error bounds.
+
 ## Public types and formats
 
 NetworkEdge, RoadClass, DistanceBasis, MarketAttach, UnitAccess, NodeCell, RouteClaim, RouteProvenance,

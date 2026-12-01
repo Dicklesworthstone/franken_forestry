@@ -443,3 +443,122 @@ fn reconcile_small_cells_against_pixel_membership_oracle() {
         assert!(index.verify_area_tables(&coverage, &areas, 0).is_err());
     }
 }
+
+#[test]
+fn area_weighted_terrain_quantiles_and_resolution() {
+    use fforest_landbase::{CellSlope, TerrainClass, TerrainProfile, TerrainSource};
+    let dict = CoverageDictionaries::new(layers()).unwrap();
+    let rows: Vec<_> = (0..10).map(|col| atom(WEST, col, 0, 1, 0, CELL)).collect();
+    let bytes = table(&rows);
+    let index =
+        CoverageIndex::decode(10, &dict, &[input(WEST, &bytes, 10 * u64::from(CELL))]).unwrap();
+    let slopes = [100, 150, 200, 250, 300, 350, 400, 450, 500, 800];
+    let lookup = |cell: CellId| {
+        Known::Is(CellSlope {
+            slope_permille: slopes[usize::from(cell.col)],
+            source: if cell.col == 9 {
+                TerrainSource::Dem30
+            } else {
+                TerrainSource::Dem10Sparse
+            },
+        })
+    };
+    let Known::Is(profile) = index.terrain_profile(&[stand("S1")], lookup) else {
+        panic!()
+    };
+    assert_eq!(
+        profile,
+        TerrainProfile {
+            slope_p50_permille: 300,
+            slope_p90_permille: 500,
+            source: TerrainSource::Dem30,
+        }
+    );
+    assert_eq!(profile.nominal_sim_class(), TerrainClass::GroundSteep);
+    for (p90, class) in [
+        (350, TerrainClass::Ground),
+        (351, TerrainClass::GroundSteep),
+        (500, TerrainClass::GroundSteep),
+        (501, TerrainClass::CableCandidate),
+        (700, TerrainClass::CableCandidate),
+        (701, TerrainClass::Unknown),
+    ] {
+        assert_eq!(
+            TerrainProfile {
+                slope_p90_permille: p90,
+                ..profile
+            }
+            .nominal_sim_class(),
+            class
+        );
+    }
+    assert_eq!(
+        index.terrain_profile(&[stand("S1")], |cell| if cell.col == 7 {
+            Known::Unknown(UnknownWhy::Unrecorded)
+        } else {
+            lookup(cell)
+        }),
+        Known::Unknown(UnknownWhy::Unrecorded)
+    );
+    assert_eq!(
+        index.terrain_profile(&[stand("S2")], lookup),
+        Known::Unknown(UnknownWhy::NoEvidence)
+    );
+    assert_eq!(
+        index.terrain_profile(&[], lookup),
+        Known::Unknown(UnknownWhy::NoEvidence)
+    );
+}
+
+#[test]
+fn harvest_unit_terrain_counts_faces_once_at_exact_rank() {
+    use fforest_landbase::{CellSlope, TerrainClass, TerrainProfile, TerrainSource};
+    let mut sets = layers();
+    sets[0] = vec![
+        vec![],
+        vec![stand("S1")],
+        vec![stand("S1"), stand("S2")],
+        vec![stand("S2")],
+    ];
+    let dict = CoverageDictionaries::new(sets).unwrap();
+    // One shared cm² lies on steep ground. Moving a single cm² of flat
+    // coverage crosses the exact 90% boundary without changing either slope.
+    let read = |flat_area| {
+        let faces = [
+            atom(WEST, 0, 0, 1, 0, flat_area),
+            atom(WEST, 0, 1, 0, 0, CELL - flat_area),
+            atom(WEST, 1, 0, 2, 0, 1),
+            atom(WEST, 1, 1, 0, 0, CELL - 1),
+        ];
+        let bytes = table(&faces);
+        let idx =
+            CoverageIndex::decode(2, &dict, &[input(WEST, &bytes, 2 * u64::from(CELL))]).unwrap();
+        let lookup = |c: CellId| {
+            Known::Is(CellSlope {
+                slope_permille: if c.col == 0 { 0 } else { 650 },
+                source: TerrainSource::Dem10Sparse,
+            })
+        };
+        let Known::Is(single) = idx.terrain_profile(&[stand("S2")], lookup) else {
+            panic!()
+        };
+        assert_eq!(single.nominal_sim_class(), TerrainClass::CableCandidate);
+        idx.terrain_profile(&[stand("S1"), stand("S2")], lookup)
+    };
+    assert_eq!(
+        read(9),
+        Known::Is(TerrainProfile {
+            slope_p50_permille: 0,
+            slope_p90_permille: 0,
+            source: TerrainSource::Dem10Sparse,
+        })
+    );
+    assert_eq!(
+        read(8),
+        Known::Is(TerrainProfile {
+            slope_p50_permille: 0,
+            slope_p90_permille: 650,
+            source: TerrainSource::Dem10Sparse,
+        })
+    );
+}

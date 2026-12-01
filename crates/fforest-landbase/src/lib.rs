@@ -4,6 +4,7 @@
 
 pub mod coverage;
 pub mod network;
+pub mod terrain;
 
 pub use coverage::{
     CellCoverage, CoverageAtom, CoverageDictionaries, CoverageError, CoverageIndex, FaceId,
@@ -15,3 +16,5 @@ pub use network::{
     RouteError, RouteEvidence, RouteGap, RouteGapReason, RouteInputs, RoutePath, RouteProvenance,
     RouteRead, RouteTables, UnitAccess, compile_routes, route_search,
 };
+
+pub use terrain::{CellSlope, TerrainClass, TerrainProfile, TerrainSource};

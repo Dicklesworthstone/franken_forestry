@@ -297,3 +297,149 @@ fn tile_sum_exceeds_u32_and_unit_without_faces_is_unknown() {
     );
     assert!(total > u64::from(u32::MAX));
 }
+
+#[test]
+fn verify_independent_cell_and_unit_area_records() {
+    use fforest_landbase::coverage::{AreaError, Coverage, UnitArea, projection_bound_cm2};
+    let dict = CoverageDictionaries::new(layers()).unwrap();
+    let west = [atom(WEST, 0, 0, 1, 2, CELL)];
+    let east = [atom(EAST, 1, 0, 1, 1, CELL)];
+    let (wb, eb) = (table(&west), table(&east));
+    let idx = CoverageIndex::decode(
+        2,
+        &dict,
+        &[input(WEST, &wb, CELL.into()), input(EAST, &eb, CELL.into())],
+    )
+    .unwrap();
+    let coverage = |cell, unit| Coverage {
+        cell,
+        unit,
+        area_cm2: CELL,
+    };
+    let mut rows = vec![
+        coverage(west[0].cell, stand("S1")),
+        coverage(west[0].cell, smz("A")),
+        coverage(west[0].cell, smz("B")),
+        coverage(east[0].cell, stand("S1")),
+        coverage(east[0].cell, smz("A")),
+    ];
+    // Two whole 30 m cells at a 100 ppm linear distortion:
+    // ceil(18,000,000 * 200,010,000 / 10^12) = 3,601 cm².
+    let area = UnitArea {
+        unit: stand("S1"),
+        area_cm2: 18_000_000,
+        bound_cm2: 3601,
+    };
+    assert_eq!(projection_bound_cm2(9_000_000, 100), Ok(1801));
+    assert_eq!(projection_bound_cm2(u64::MAX, 0), Ok(0));
+    assert_eq!(
+        projection_bound_cm2(u64::MAX, u32::MAX),
+        Err(AreaError::OutsideRange)
+    );
+    assert_eq!(
+        idx.verify_area_tables(&rows, std::slice::from_ref(&area), 100),
+        Ok(())
+    );
+    assert!(matches!(
+        idx.verify_area_tables(&rows, &[], 100),
+        Err(AreaError::AreaMismatch { .. })
+    ));
+    let mut wrong = area.clone();
+    wrong.bound_cm2 -= 1;
+    assert!(matches!(
+        idx.verify_area_tables(&rows, &[wrong], 100),
+        Err(AreaError::AreaMismatch { .. })
+    ));
+    let mut wrong = area.clone();
+    wrong.area_cm2 += 1;
+    assert!(matches!(
+        idx.verify_area_tables(&rows, &[wrong], 100),
+        Err(AreaError::AreaMismatch { .. })
+    ));
+    assert!(matches!(
+        idx.verify_area_tables(&rows, &[area.clone(), area.clone()], 100),
+        Err(AreaError::UnexpectedArea(_))
+    ));
+    rows[1].area_cm2 = 0;
+    assert!(matches!(
+        idx.verify_area_tables(&rows, std::slice::from_ref(&area), 100),
+        Err(AreaError::CellMismatch { found: Some(0), .. })
+    ));
+    rows.remove(1);
+    assert!(matches!(
+        idx.verify_area_tables(&rows, &[area], 100),
+        Err(AreaError::CellMismatch { found: None, .. })
+    ));
+}
+
+#[test]
+fn reconcile_small_cells_against_pixel_membership_oracle() {
+    use fforest_landbase::coverage::{Coverage, UnitArea};
+    use std::collections::BTreeMap;
+
+    // Each pixel occupies 1/16 of a cell. Independently accumulate unit areas
+    // from membership bits before encoding any dictionary slots.
+    let mut seed = 0x88e2_0055_u32;
+    let mut next = || {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        seed >> 24
+    };
+    let dict = CoverageDictionaries::new(layers()).unwrap();
+    for _ in 0..500 {
+        let mut faces = Vec::new();
+        let mut coverage = Vec::new();
+        let mut stands = BTreeMap::<UnitRef, u64>::new();
+        for col in 0..4 {
+            let mut totals = BTreeMap::<UnitRef, u32>::new();
+            for idx in 0..16 {
+                let bits = next();
+                let stand_slot = if idx == 0 { 1 } else { (bits >> 2) % 3 };
+                let mut units = Vec::new();
+                match stand_slot {
+                    1 => units.push(stand("S1")),
+                    2 => units.push(stand("S2")),
+                    _ => {}
+                }
+                if bits & 1 != 0 {
+                    units.push(smz("A"));
+                }
+                if bits & 2 != 0 {
+                    units.push(smz("B"));
+                }
+                for unit in units {
+                    *totals.entry(unit).or_default() += CELL / 16;
+                }
+                let smz_slot = [0, 1, 3, 2][(bits & 3) as usize];
+                faces.push(atom(WEST, col, idx, stand_slot, smz_slot, CELL / 16));
+            }
+            for (unit, area_cm2) in totals {
+                if matches!(unit, UnitRef::Stand(_)) {
+                    *stands.entry(unit.clone()).or_default() += u64::from(area_cm2);
+                }
+                coverage.push(Coverage {
+                    cell: CellId {
+                        tile: WEST,
+                        row: 0,
+                        col,
+                    },
+                    unit,
+                    area_cm2,
+                });
+            }
+        }
+        let bytes = table(&faces);
+        let index =
+            CoverageIndex::decode(4, &dict, &[input(WEST, &bytes, 4 * u64::from(CELL))]).unwrap();
+        let areas: Vec<_> = stands
+            .into_iter()
+            .map(|(unit, area_cm2)| UnitArea {
+                unit,
+                area_cm2,
+                bound_cm2: 0,
+            })
+            .collect();
+        assert_eq!(index.verify_area_tables(&coverage, &areas, 0), Ok(()));
+        coverage[0].area_cm2 -= 1;
+        assert!(index.verify_area_tables(&coverage, &areas, 0).is_err());
+    }
+}

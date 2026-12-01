@@ -43,6 +43,18 @@ sealed area claims and projection-distortion bounds need their own records.
 Run `cargo test -p fforest-landbase --test coverage` for the plan's byte
 golden, overlap arithmetic, conservation refusals and tile-boundary cases.
 
+### Coverage and area reconciliation
+
+`CoverageIndex::verify_area_tables` checks each supplied (cell, unit) row
+against its faces and each stand and parcel total across the supplied tiles.
+Every positive unit-cell area requires exactly one nonzero row. A face
+belonging to two SMZs contributes to each individual SMZ. Counts and
+bounds stay in integer square centimetres. `projection_bound_cm2` converts
+the linear projection tolerance in ppm to the outward-rounded area error
+used by §13.4. UnitArea represents the numerical columns only. Producer
+identity, evidence class, legal area and harvest-unit rosters still belong
+to the full artifact loader.
+
 ## Public types and formats
 
 NetworkEdge, RoadClass, DistanceBasis, MarketAttach, UnitAccess, NodeCell, RouteClaim, RouteProvenance,

@@ -356,3 +356,6 @@ fn check_tile_area(input: &TileAtoms<'_>, atoms: &[CoverageAtom]) -> Result<(), 
     }
     Ok(())
 }
+
+mod reconcile;
+pub use reconcile::{AreaError, Coverage, UnitArea, projection_bound_cm2};

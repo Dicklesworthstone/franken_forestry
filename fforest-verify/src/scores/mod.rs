@@ -16,6 +16,7 @@ mod finite;
 mod interval;
 mod rational;
 mod race;
+mod unit;
 
 pub use auction::{
     AuctionForecast, AuctionObservation, AuctionScore, AuctionStatus, PriceNorm, PriceObservation,
@@ -23,6 +24,7 @@ pub use auction::{
 };
 pub use finite::{Atom, Coverage, FiniteLaw};
 pub use interval::IntervalForecast;
+pub use unit::{ForecastPair, ForecastRaceUnit, RaceResult, RaceScaling};
 pub use race::{MAX_RACE_SLOTS, RaceEstimand, RaceInput, RaceObservation, RaceRoster};
 pub use rational::{
     PairedLossBounds, brier_pair_bounds, crps_exact, crps_pair_bounds_exact, interval_score_exact,

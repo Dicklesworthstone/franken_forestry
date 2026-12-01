@@ -1,9 +1,10 @@
 //! Reproducible finite forecasts, with a wrong point mass and distinct auction outcomes.
 use fforest_core::canonical::{Canonical, Value, encode, obj};
+use fforest_core::ids::{Digest32, ForecastId};
 use fforest_core::units::Ratio;
 use fforest_verify::scores::{
     AuctionForecast, AuctionObservation, AuctionStatus, FiniteLaw, PriceNorm, PriceObservation,
-    ScoreDomain, ScoreOutcome, StatusLaw, StatusSet,
+    ForecastPair, ForecastRaceUnit, RaceResult, RaceScaling, ScoreDomain, ScoreOutcome, StatusLaw, StatusSet,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -30,7 +31,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         price: None,
     })?;
     let unpublished = auction.score(AuctionObservation::Unpublished)?;
+    let slot = ForecastId(Digest32([1; 32]));
+    let pair = ForecastPair {
+        id: slot,
+        weight: Ratio::ONE,
+        baseline: Ratio::new(1, 4)?,
+        candidate: Ratio::new(3, 4)?,
+    };
+    let race = ForecastRaceUnit::binary(vec![pair], RaceScaling::PerSlot)?;
+    let update = race.evaluate(vec![(slot, RaceResult::Binary(true))])?;
     let output = obj([
+        ("paired_brier_gain", update.d_mean.to_value()),
+        ("race_input", update.x.to_value()),
         ("award_at_upset", award.total.to_value()),
         ("ensemble_crps", law.crps(2.0)?.to_value()),
         (

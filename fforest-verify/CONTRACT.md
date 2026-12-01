@@ -48,6 +48,13 @@ Missing, void and redacted outcomes each contribute the worst normalized
 difference. Counts retain the distinction. This arithmetic is upstream of
 conditional-null review, e-process updates and ledger settlement.
 
+`ForecastRaceUnit` binds both predictions, weights, and the score rule for
+every forecast ID before resolution. A unit admits either binary Brier or
+finite rational CRPS divided by the common frozen support width. The caller
+can select a common unit span or a tight span derived separately for each pair.
+One call scores raw outcomes and accounts for each slot in the race input.
+The finite-law input budget is one million atoms across the whole unit.
+
 `StatusSet` freezes an ordered, nonempty set of auction statuses. `StatusLaw` requires exactly
 one probability per status in declaration order, summing exactly to one. `AuctionForecast`
 retains the status law, conditional normalized-price law, `PriceNorm` and nonnegative price

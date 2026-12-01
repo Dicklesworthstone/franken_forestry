@@ -592,3 +592,41 @@ fn equal_admitted_laws_cancel_before_unrepresentable_absolute_scores() {
         Ok(Ratio::ZERO)
     );
 }
+
+#[test]
+fn raw_scalar_outcomes_are_scored_against_both_frozen_laws() {
+    use fforest_core::ids::{Digest32, ForecastId};
+    let id = ForecastId(Digest32([11; 32]));
+    let row = ForecastPair {
+        id, weight: Ratio::ONE, baseline: vec![(r(12, 1), Ratio::ONE)],
+        candidate: vec![(r(13, 1), Ratio::ONE)],
+    };
+    for (scale, expected_x) in [(RaceScaling::Unit, r(5, 8)), (RaceScaling::PerSlot, Ratio::ONE)] {
+        let unit = ForecastRaceUnit::normalized_crps(vec![row.clone()], r(10, 1), r(14, 1), scale).unwrap();
+        let input = unit.evaluate(vec![(id, RaceResult::Scalar(r(13, 1)))]).unwrap();
+        assert_eq!((input.d_mean, input.x), (r(1, 4), expected_x));
+        assert_eq!(unit.evaluate(vec![(id, RaceResult::Scalar(r(9, 1)))]), Err(ScoreError::OutsideSupport));
+        assert!(unit.evaluate(vec![(id, RaceResult::Binary(true))]).is_err());
+        assert_eq!(unit.evaluate(vec![]), Err(ScoreError::RosterMismatch));
+    }
+    assert!(matches!(
+        ForecastRaceUnit::normalized_crps(vec![row], r(10, 1), r(12, 1), RaceScaling::Unit),
+        Err(ScoreError::OutsideSupport)
+    ));
+}
+
+#[test]
+fn binary_race_preserves_forecast_identity_and_unpublished_slots() {
+    use fforest_core::ids::{Digest32, ForecastId};
+    let a = ForecastId(Digest32([1; 32]));
+    let b = ForecastId(Digest32([2; 32]));
+    let row = ForecastPair { id: a, weight: r(2, 1), baseline: r(1, 4), candidate: r(3, 4) };
+    let other = ForecastPair { id: b, weight: Ratio::ONE, ..row.clone() };
+    let unit = ForecastRaceUnit::binary(vec![other, row], RaceScaling::PerSlot).unwrap();
+    let input = unit.evaluate(vec![(b, RaceResult::Missing), (a, RaceResult::Binary(true))]).unwrap();
+    assert_eq!((input.x, input.d_mean, input.missing), (r(2, 3), r(1, 6), 1));
+    let tiny = Ratio::from_parts(1, u64::MAX).unwrap();
+    let tied = ForecastPair { id: a, weight: Ratio::ONE, baseline: tiny, candidate: tiny };
+    let unit = ForecastRaceUnit::binary(vec![tied], RaceScaling::PerSlot).unwrap();
+    assert_eq!(unit.evaluate(vec![(a, RaceResult::Binary(false))]).unwrap().x, r(1, 2));
+}

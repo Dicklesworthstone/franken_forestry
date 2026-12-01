@@ -13,6 +13,13 @@ pub enum RaceObservation {
     Redacted,
 }
 
+pub(super) enum PairedDifference {
+    Resolved(Ratio),
+    Missing,
+    Void,
+    Redacted,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RaceEstimand {
     WeightedRawScore,
@@ -82,7 +89,25 @@ impl RaceRoster {
 
     /// Require one explicit state per registered ID. Sorting by ID also makes
     /// bounded-arithmetic evaluation independent of the incoming row order.
-    pub fn evaluate(&self, mut rows: Vec<(ForecastId, RaceObservation)>) -> Result<RaceInput, ScoreError> {
+    pub fn evaluate(&self, rows: Vec<(ForecastId, RaceObservation)>) -> Result<RaceInput, ScoreError> {
+        self.evaluate_with(rows, |_, observation| Ok(match observation {
+            RaceObservation::Resolved { baseline_loss, candidate_loss } => {
+                if baseline_loss < Ratio::ZERO || candidate_loss < Ratio::ZERO {
+                    return Err(ScoreError::InvalidObservation("race losses must be nonnegative"));
+                }
+                PairedDifference::Resolved(sub(baseline_loss, candidate_loss)?)
+            }
+            RaceObservation::Missing => PairedDifference::Missing,
+            RaceObservation::Void => PairedDifference::Void,
+            RaceObservation::Redacted => PairedDifference::Redacted,
+        }))
+    }
+
+    pub(super) fn evaluate_with<T>(
+        &self,
+        mut rows: Vec<(ForecastId, T)>,
+        mut difference: impl FnMut(ForecastId, T) -> Result<PairedDifference, ScoreError>,
+    ) -> Result<RaceInput, ScoreError> {
         if rows.len() != self.slots.len() {
             return Err(ScoreError::RosterMismatch);
         }
@@ -104,12 +129,8 @@ impl RaceRoster {
                 return Err(ScoreError::RosterMismatch);
             }
             let lower = sub(Ratio::ZERO, span)?;
-            let (delta, normalized) = match observation {
-                RaceObservation::Resolved { baseline_loss, candidate_loss } => {
-                    if baseline_loss < Ratio::ZERO || candidate_loss < Ratio::ZERO {
-                        return Err(ScoreError::InvalidObservation("race losses must be nonnegative"));
-                    }
-                    let delta = sub(baseline_loss, candidate_loss)?;
+            let (delta, normalized) = match difference(id, observation)? {
+                PairedDifference::Resolved(delta) => {
                     if delta < lower || delta > span {
                         return Err(ScoreError::LossSpanExceeded);
                     }
@@ -118,10 +139,10 @@ impl RaceRoster {
                 }
                 other => {
                     match other {
-                        RaceObservation::Missing => result.missing += 1,
-                        RaceObservation::Void => result.void += 1,
-                        RaceObservation::Redacted => result.redacted += 1,
-                        RaceObservation::Resolved { .. } => unreachable!(),
+                        PairedDifference::Missing => result.missing += 1,
+                        PairedDifference::Void => result.void += 1,
+                        PairedDifference::Redacted => result.redacted += 1,
+                        PairedDifference::Resolved(_) => unreachable!(),
                     }
                     (lower, Ratio::new(-1, 1).expect("fixed ratio"))
                 }

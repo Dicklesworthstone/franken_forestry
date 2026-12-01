@@ -10,7 +10,7 @@ pub fn crps_exact(atoms: &[(Ratio, Ratio)], y: Ratio) -> Result<Ratio, ScoreErro
     crps_sorted(&sorted, y)
 }
 
-fn admit_atoms(atoms: &[(Ratio, Ratio)]) -> Result<Vec<(Ratio, Ratio)>, ScoreError> {
+pub(super) fn admit_atoms(atoms: &[(Ratio, Ratio)]) -> Result<Vec<(Ratio, Ratio)>, ScoreError> {
     if atoms.len() > MAX_ATOMS {
         return Err(ScoreError::AtomLimit);
     }
@@ -41,7 +41,7 @@ fn admit_atoms(atoms: &[(Ratio, Ratio)]) -> Result<Vec<(Ratio, Ratio)>, ScoreErr
     Ok(merged)
 }
 
-fn crps_sorted(sorted: &[(Ratio, Ratio)], y: Ratio) -> Result<Ratio, ScoreError> {
+pub(super) fn crps_sorted(sorted: &[(Ratio, Ratio)], y: Ratio) -> Result<Ratio, ScoreError> {
     let first = sorted[0].0;
     let last = sorted[sorted.len() - 1].0;
     let mut score = if y < first {
@@ -142,14 +142,23 @@ pub fn crps_pair_bounds_exact(
     }
     let baseline = admit_atoms(baseline)?;
     let candidate = admit_atoms(candidate)?;
+    crps_pair_sorted_bounds(&baseline, &candidate, lo, hi)
+}
+
+pub(super) fn crps_pair_sorted_bounds(
+    baseline: &[(Ratio, Ratio)],
+    candidate: &[(Ratio, Ratio)],
+    lo: Ratio,
+    hi: Ratio,
+) -> Result<PairedLossBounds, ScoreError> {
     if baseline == candidate {
         return Ok(PairedLossBounds { min: Ratio::ZERO, max: Ratio::ZERO });
     }
     let mut at = lo;
-    let mut delta = sub(crps_sorted(&baseline, lo)?, crps_sorted(&candidate, lo)?)?;
+    let mut delta = sub(crps_sorted(baseline, lo)?, crps_sorted(candidate, lo)?)?;
     let mut bounds = PairedLossBounds { min: delta, max: delta };
-    let mut b = CdfCursor::new(&baseline);
-    let mut c = CdfCursor::new(&candidate);
+    let mut b = CdfCursor::new(baseline);
+    let mut c = CdfCursor::new(candidate);
     while at < hi {
         let next = b.advance(at, hi)?.min(c.advance(at, hi)?);
         let mass_difference = sub(b.mass, c.mass)?;

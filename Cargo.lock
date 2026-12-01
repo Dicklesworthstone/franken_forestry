@@ -32,6 +32,9 @@ version = "0.0.0"
 [[package]]
 name = "fforest-landbase"
 version = "0.0.0"
+dependencies = [
+ "fforest-core",
+]
 
 [[package]]
 name = "fforest-ledger"

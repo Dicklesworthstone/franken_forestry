@@ -1,0 +1,610 @@
+use super::*;
+use fforest_core::{
+    canonical::{self, Value},
+    ids::{AoaId, TileId},
+    units::{MeasUnit, QuantityKind, Ratio, UnitRegistry},
+};
+
+fn n(id: &str) -> NodeId {
+    NodeId::new(id).unwrap()
+}
+fn e(id: &str) -> EdgeId {
+    EdgeId::new(id).unwrap()
+}
+fn market(id: &str) -> MarketNodeId {
+    MarketNodeId::new(id).unwrap()
+}
+fn cell(col: u16) -> CellId {
+    CellId {
+        tile: TileId { y: 0, x: 0 },
+        row: 5,
+        col,
+    }
+}
+fn edge(id: &str, from: &str, to: &str, mm: u64, class: RoadClass) -> NetworkEdge {
+    NetworkEdge {
+        id: e(id),
+        from: n(from),
+        to: n(to),
+        length_mm: mm,
+        distance_basis: DistanceBasis::LocalTangentGround,
+        class,
+        grade_permille: 0,
+        season: SeasonMask::ALL_YEAR,
+    }
+}
+fn n1() -> Vec<NetworkEdge> {
+    vec![
+        edge("e-09", "U", "A", 1000, RoadClass::Native),
+        edge("e-02", "U", "B", 1000, RoadClass::Native),
+        edge("e-01", "A", "C", 2000, RoadClass::AllWeather),
+        edge("e-08", "B", "C", 2000, RoadClass::Paved),
+        edge("e-05", "C", "M", 3000, RoadClass::Paved),
+        edge("e-99", "U", "M", 7000, RoadClass::Native),
+    ]
+}
+fn path(ids: &[&str]) -> Vec<EdgeId> {
+    ids.iter().map(|id| e(id)).collect()
+}
+
+struct Fixture {
+    edges: Vec<NetworkEdge>,
+    one_way: Vec<EdgeId>,
+    off_property: Vec<EdgeId>,
+    units: Vec<UnitId>,
+    access: Vec<UnitAccess>,
+    attach: Vec<MarketAttach>,
+    cells: Vec<NodeCell>,
+    markets: Vec<(MarketNodeId, CellId)>,
+    evidence: RouteEvidence,
+}
+impl Fixture {
+    fn new() -> Self {
+        Self {
+            edges: n1(),
+            one_way: vec![],
+            off_property: path(&["e-08", "e-05"]),
+            units: vec![UnitId(0)],
+            access: vec![UnitAccess {
+                unit: UnitId(0),
+                node: n("U"),
+            }],
+            attach: vec![MarketAttach {
+                node: market("MILL-A"),
+                at: n("M"),
+            }],
+            cells: ["U", "A", "B", "C", "M"]
+                .into_iter()
+                .enumerate()
+                .map(|(i, id)| NodeCell {
+                    node: n(id),
+                    cell: cell(i as u16 + 1),
+                })
+                .collect(),
+            markets: vec![(market("MILL-A"), cell(5))],
+            evidence: RouteEvidence {
+                oracle_lane: false,
+                transfer_aoa: AoaId(Digest32([7; 32])),
+            },
+        }
+    }
+    fn network(&self) -> Result<RoadNetwork, RouteError> {
+        RoadNetwork::new(&self.edges, &self.one_way, &self.off_property)
+    }
+    fn compile(&self) -> Result<RouteTables, RouteError> {
+        compile_routes(
+            &self.network()?,
+            RouteInputs {
+                units: &self.units,
+                access: &self.access,
+                attach: &self.attach,
+                node_cells: &self.cells,
+                market_cells: &self.markets,
+                evidence: self.evidence,
+            },
+        )
+    }
+    fn edge_mut(&mut self, id: &str) -> &mut NetworkEdge {
+        self.edges.iter_mut().find(|row| row.id == e(id)).unwrap()
+    }
+}
+
+fn assert_partition(tables: &RouteTables, unit: UnitId, node: &MarketNodeId) {
+    let mut mask = 0;
+    for season in tables
+        .claims()
+        .iter()
+        .filter(|c| c.from == unit && &c.to == node)
+        .map(|c| c.season)
+        .chain(
+            tables
+                .gaps()
+                .iter()
+                .filter(|g| g.unit == unit && &g.node == node)
+                .map(|g| g.season),
+        )
+    {
+        assert_ne!(season.0, 0);
+        assert_eq!(mask & season.0, 0);
+        mask |= season.0;
+    }
+    assert_eq!(mask, SeasonMask::ALL_YEAR.0);
+}
+
+#[test]
+fn route_dijkstra_hand_network() {
+    let mut f = Fixture::new();
+    let winner = f
+        .network()
+        .unwrap()
+        .route_search(&n("U"), &n("M"), 1)
+        .unwrap()
+        .unwrap();
+    assert_eq!(winner.edges(), path(&["e-02", "e-08", "e-05"]));
+    assert_eq!(winner.length_mm(), 6000);
+    f.edge_mut("e-02").class = RoadClass::Closed;
+    assert_eq!(
+        f.network()
+            .unwrap()
+            .route_search(&n("U"), &n("M"), 1)
+            .unwrap()
+            .unwrap()
+            .edges(),
+        path(&["e-09", "e-01", "e-05"])
+    );
+}
+
+#[test]
+fn route_equal_distance_full_sequence_tie() {
+    let a = route_search(&n1(), &n("U"), &n("M"), 1).unwrap().unwrap();
+    // The smaller incoming edge at C would select the wrong equal-length path.
+    assert_ne!(a.edges(), path(&["e-09", "e-01", "e-05"]));
+    let edges = [
+        edge("e-03", "U", "A", 1000, RoadClass::Native),
+        edge("e-07", "A", "B", 1000, RoadClass::Native),
+        edge("e-04", "A", "C", 1000, RoadClass::Native),
+        edge("e-01", "B", "D", 1000, RoadClass::Native),
+        edge("e-11", "C", "D", 1000, RoadClass::Native),
+        edge("e-05", "D", "M", 1000, RoadClass::Native),
+    ];
+    let winner = route_search(&edges, &n("U"), &n("M"), 1).unwrap().unwrap();
+    assert_eq!(winner.length_mm(), 4000);
+    assert_eq!(winner.edges(), path(&["e-03", "e-04", "e-11", "e-05"]));
+    assert_ne!(winner.edges(), path(&["e-03", "e-07", "e-01", "e-05"]));
+    assert!(e("E0000000002") < e("E0000000010"));
+    assert!(path(&["e-01"]) < path(&["e-01", "e-02"]));
+}
+
+#[test]
+fn route_claim_matches_13_4_fields_and_class_mix_sums() {
+    let output = Fixture::new().compile().unwrap();
+    assert!(output.gaps().is_empty());
+    assert_eq!(output.claims().len(), 1);
+    let RouteClaim {
+        from,
+        to,
+        distance,
+        distance_basis,
+        class_mix,
+        season,
+        provenance,
+    } = &output.claims()[0];
+    assert_eq!(*from, UnitId(0));
+    assert_eq!(*to, market("MILL-A"));
+    assert_eq!(*distance, ExactQty::new(6000, 3, MeasUnit(5)));
+    assert_eq!(*distance_basis, DistanceBasis::LocalTangentGround);
+    assert_eq!(*season, SeasonMask::ALL_YEAR);
+    assert_eq!(
+        class_mix,
+        &vec![
+            (RoadClass::Paved, ExactQty::new(5000, 3, MeasUnit(5))),
+            (RoadClass::Native, ExactQty::new(1000, 3, MeasUnit(5))),
+        ]
+    );
+    assert_eq!(
+        class_mix
+            .iter()
+            .map(|(_, value)| value.mantissa)
+            .sum::<i128>(),
+        distance.mantissa
+    );
+    let p = output.provenance(*provenance).unwrap();
+    assert_eq!(p.edges, path(&["e-02", "e-08", "e-05"]));
+    assert_eq!(
+        *provenance,
+        record::provenance_ref(output.inputs_id(), p).unwrap()
+    );
+    let registry = UnitRegistry::embedded().unwrap();
+    let metre = registry.row(MeasUnit(5)).unwrap();
+    assert_eq!(metre.dimension, QuantityKind::Length);
+    assert_eq!(metre.si, Some(Ratio::ONE));
+    assert_partition(&output, UnitId(0), &market("MILL-A"));
+}
+
+#[test]
+fn monthly_alternatives_merge_identical_sequences_and_preserve_closure_gaps() {
+    let mut f = Fixture::new();
+    f.edge_mut("e-02").class = RoadClass::Closed;
+    f.edge_mut("e-01").season = SeasonMask(0x003f);
+    let output = f.compile().unwrap();
+    assert_eq!(output.claims().len(), 2);
+    assert_eq!(output.claims()[0].season, SeasonMask(0x003f));
+    assert_eq!(output.claims()[1].season, SeasonMask(0x0fc0));
+    assert_eq!(
+        output
+            .provenance(output.claims()[1].provenance)
+            .unwrap()
+            .edges,
+        path(&["e-99"])
+    );
+    assert_partition(&output, UnitId(0), &market("MILL-A"));
+    f.edge_mut("e-99").class = RoadClass::Closed;
+    let closed = f.compile().unwrap();
+    assert_eq!(closed.claims().len(), 1);
+    assert_eq!(
+        closed.gaps(),
+        &[RouteGap {
+            unit: UnitId(0),
+            node: market("MILL-A"),
+            season: SeasonMask(0x0fc0),
+            reason: RouteGapReason::Closed
+        }]
+    );
+    assert_partition(&closed, UnitId(0), &market("MILL-A"));
+}
+
+#[test]
+fn market_attach_in_haul_cell_and_missing_access_preserve_full_rosters() {
+    let mut f = Fixture::new();
+    f.units.push(UnitId(1));
+    f.markets.push((market("MILL-B"), cell(5)));
+    let output = f.compile().unwrap();
+    assert_eq!(output.claims().len(), 1);
+    assert_eq!(output.gaps().len(), 3);
+    assert!(
+        output
+            .gaps()
+            .iter()
+            .all(|g| g.reason == RouteGapReason::Unattached)
+    );
+    for unit in &f.units {
+        for (market, _) in &f.markets {
+            assert_partition(&output, *unit, market);
+        }
+    }
+    f.cells.iter_mut().find(|c| c.node == n("M")).unwrap().cell = cell(6);
+    let output = f.compile().unwrap();
+    assert!(output.claims().is_empty());
+    assert_eq!(output.gaps().len(), 4);
+}
+
+#[test]
+fn mixed_distance_basis_gives_gap_without_selecting_a_longer_alternative() {
+    let mut f = Fixture::new();
+    f.edge_mut("e-08").distance_basis = DistanceBasis::GeodesicEllipsoid;
+    let output = f.compile().unwrap();
+    assert!(output.claims().is_empty());
+    assert_eq!(output.gaps()[0].reason, RouteGapReason::MixedBasis);
+    assert_eq!(output.gaps()[0].season, SeasonMask::ALL_YEAR);
+}
+
+#[test]
+fn open_lb5_off_property_transferred_and_oracle_always_transferred() {
+    let mut f = Fixture::new();
+    let output = f.compile().unwrap();
+    let p = output.provenance(output.claims()[0].provenance).unwrap();
+    assert_eq!(p.off_property_mm, 5000);
+    assert_eq!(
+        p.evidence,
+        EvidenceClass::Transferred {
+            aoa: f.evidence.transfer_aoa
+        }
+    );
+    f.off_property.clear();
+    let native = f.compile().unwrap();
+    assert_eq!(
+        native
+            .provenance(native.claims()[0].provenance)
+            .unwrap()
+            .evidence,
+        EvidenceClass::Derived
+    );
+    f.evidence.oracle_lane = true;
+    let oracle = f.compile().unwrap();
+    let p = oracle.provenance(oracle.claims()[0].provenance).unwrap();
+    assert_eq!(p.off_property_mm, 0);
+    assert_eq!(
+        p.evidence,
+        EvidenceClass::Transferred {
+            aoa: f.evidence.transfer_aoa
+        }
+    );
+    assert_ne!(native.inputs_id(), oracle.inputs_id());
+}
+
+#[test]
+fn oneway_edge_respected_and_no_path_is_not_a_closure() {
+    let mut f = Fixture::new();
+    let road = f.edge_mut("e-05");
+    road.from = n("M");
+    road.to = n("C");
+    f.one_way.push(e("e-05"));
+    let output = f.compile().unwrap();
+    assert_eq!(
+        output
+            .provenance(output.claims()[0].provenance)
+            .unwrap()
+            .edges,
+        path(&["e-99"])
+    );
+    f.edges.retain(|edge| edge.id != e("e-99"));
+    let output = f.compile().unwrap();
+    assert_eq!(output.gaps()[0].reason, RouteGapReason::NoPath);
+    // In the reverse direction the one-way edge is usable.
+    assert!(
+        f.network()
+            .unwrap()
+            .route_search(&n("M"), &n("U"), 1)
+            .unwrap()
+            .is_some()
+    );
+}
+
+#[test]
+fn input_order_does_not_change_graph_or_compiled_diagnostics() {
+    let mut f = Fixture::new();
+    f.units.push(UnitId(2));
+    f.markets.push((market("OTHER"), cell(5)));
+    let expected = f.compile().unwrap();
+    let graph = f.network().unwrap();
+    f.edges.reverse();
+    f.one_way.reverse();
+    f.off_property.reverse();
+    f.units.reverse();
+    f.access.reverse();
+    f.attach.reverse();
+    f.cells.reverse();
+    f.markets.reverse();
+    assert_eq!(graph.id(), f.network().unwrap().id());
+    assert_eq!(
+        graph.p8_bytes().unwrap(),
+        f.network().unwrap().p8_bytes().unwrap()
+    );
+    assert_eq!(expected, f.compile().unwrap());
+    assert_eq!(
+        expected.p8_bytes().unwrap(),
+        f.compile().unwrap().p8_bytes().unwrap()
+    );
+}
+
+#[test]
+fn provenance_binds_graph_and_attachment_inputs_even_when_edge_sequence_matches() {
+    let mut f = Fixture::new();
+    f.edges = vec![edge("e-99", "U", "M", 7000, RoadClass::Native)];
+    f.off_property.clear();
+    let a = f.compile().unwrap();
+    f.access[0].node = n("M");
+    f.attach[0].at = n("U");
+    f.markets[0].1 = cell(1);
+    let b = f.compile().unwrap();
+    assert_eq!(a.network_id(), b.network_id());
+    assert_eq!(a.claims()[0].distance, b.claims()[0].distance);
+    assert_ne!(a.inputs_id(), b.inputs_id());
+    assert_ne!(a.claims()[0].provenance, b.claims()[0].provenance);
+    f.edges[0].length_mm += 1;
+    let c = f.compile().unwrap();
+    assert_ne!(b.network_id(), c.network_id());
+    assert_ne!(b.claims()[0].provenance, c.claims()[0].provenance);
+}
+
+#[test]
+fn graph_validation_rejects_invalid_values_even_on_closed_edges() {
+    let mut f = Fixture::new();
+    f.edges[0].length_mm = 0;
+    f.edges[0].class = RoadClass::Closed;
+    assert!(matches!(
+        f.network(),
+        Err(RouteError::NonPositiveLength { .. })
+    ));
+    f.edges = n1();
+    f.edges[0].season = SeasonMask(0x1000);
+    assert!(matches!(f.network(), Err(RouteError::InvalidSeason { .. })));
+    f.edges = n1();
+    f.edges.push(f.edges[0].clone());
+    assert!(matches!(f.network(), Err(RouteError::DuplicateEdge { .. })));
+    f.edges = n1();
+    f.edges[0].from = NodeId(" ".into());
+    assert!(matches!(
+        f.network(),
+        Err(RouteError::InvalidIdentifier { .. })
+    ));
+    f.edges = n1();
+    f.one_way = path(&["absent"]);
+    assert!(matches!(
+        f.network(),
+        Err(RouteError::UnknownEdgeAttribute { .. })
+    ));
+    f.one_way = path(&["e-02", "e-02"]);
+    assert!(matches!(
+        f.network(),
+        Err(RouteError::DuplicateEdgeAttribute { .. })
+    ));
+    assert_eq!(
+        route_search(&n1(), &n("U"), &n("M"), 0),
+        Err(RouteError::InvalidMonth { month: 0 })
+    );
+}
+
+#[test]
+fn compiler_rejects_ambiguous_rosters_and_incomplete_node_cells() {
+    let mut f = Fixture::new();
+    f.units.push(UnitId(0));
+    assert!(matches!(f.compile(), Err(RouteError::DuplicateUnit { .. })));
+    f = Fixture::new();
+    f.access.push(f.access[0].clone());
+    assert!(matches!(
+        f.compile(),
+        Err(RouteError::DuplicateAccess { .. })
+    ));
+    f = Fixture::new();
+    f.access[0].unit = UnitId(44);
+    assert!(matches!(
+        f.compile(),
+        Err(RouteError::UnknownAccessUnit { .. })
+    ));
+    f = Fixture::new();
+    f.attach.push(f.attach[0].clone());
+    assert!(matches!(
+        f.compile(),
+        Err(RouteError::DuplicateAttach { .. })
+    ));
+    f = Fixture::new();
+    f.attach[0].node = market("OTHER");
+    assert!(matches!(
+        f.compile(),
+        Err(RouteError::UnknownAttachMarket { .. })
+    ));
+    f = Fixture::new();
+    f.markets.push(f.markets[0].clone());
+    assert!(matches!(
+        f.compile(),
+        Err(RouteError::DuplicateMarket { .. })
+    ));
+    f = Fixture::new();
+    f.cells.push(f.cells[0].clone());
+    assert!(matches!(
+        f.compile(),
+        Err(RouteError::DuplicateNodeCell { .. })
+    ));
+    f = Fixture::new();
+    f.cells.retain(|row| row.node != n("B"));
+    assert_eq!(
+        f.compile(),
+        Err(RouteError::MissingNodeCell { node: n("B") })
+    );
+}
+
+#[test]
+fn unavailable_unknown_scope_and_zero_edge_basis_remain_distinct() {
+    let f = Fixture::new();
+    let tables = f.compile().unwrap();
+    assert!(matches!(
+        tables.route(UnitId(0), &market("MILL-A"), 1).unwrap(),
+        Some(RouteRead::Claim(_))
+    ));
+    assert_eq!(
+        tables.route(UnitId(99), &market("MILL-A"), 1).unwrap(),
+        None
+    );
+    assert_eq!(
+        tables.route(UnitId(0), &market("MILL-A"), 13),
+        Err(RouteError::InvalidMonth { month: 13 })
+    );
+    assert_eq!(
+        route_search(&[], &n("unknown"), &n("unknown"), 1).unwrap(),
+        None
+    );
+    let mut f = Fixture::new();
+    f.access[0].node = n("M");
+    let zero = f
+        .network()
+        .unwrap()
+        .route_search(&n("M"), &n("M"), 1)
+        .unwrap()
+        .unwrap();
+    assert_eq!(zero.length_mm(), 0);
+    assert!(zero.edges().is_empty());
+    assert_eq!(
+        f.compile(),
+        Err(RouteError::MissingDistanceBasis {
+            unit: UnitId(0),
+            node: market("MILL-A")
+        })
+    );
+}
+
+#[test]
+fn exact_u64_lengths_reject_real_overflow_but_ignore_useless_return_cycles() {
+    let mut edges = vec![edge("big", "A", "B", u64::MAX, RoadClass::Paved)];
+    let maximum = route_search(&edges, &n("A"), &n("B"), 1).unwrap().unwrap();
+    assert_eq!(maximum.length_mm(), u64::MAX);
+    edges.push(edge("over", "B", "C", 1, RoadClass::Paved));
+    assert_eq!(
+        route_search(&edges, &n("A"), &n("C"), 1),
+        Err(RouteError::LengthOverflow)
+    );
+    edges.pop();
+    edges.push(edge("island", "C", "D", 1, RoadClass::Paved));
+    assert_eq!(route_search(&edges, &n("A"), &n("C"), 1).unwrap(), None);
+}
+
+#[test]
+fn bounded_path_storage_refuses_long_chains_without_partial_results() {
+    let edges: Vec<_> = (0..600)
+        .map(|i| {
+            edge(
+                &format!("E{i:06}"),
+                &format!("N{i}"),
+                &format!("N{}", i + 1),
+                1,
+                RoadClass::Paved,
+            )
+        })
+        .collect();
+    assert!(matches!(
+        route_search(&edges, &n("N0"), &n("N600"), 1),
+        Err(RouteError::ResourceLimit {
+            resource: "stored path indices",
+            ..
+        })
+    ));
+    let mut bad = n1();
+    bad[0].id = EdgeId("e".repeat(MAX_IDENTIFIER_BYTES + 1));
+    assert!(matches!(
+        RoadNetwork::new(&bad, &[], &[]),
+        Err(RouteError::ResourceLimit { .. })
+    ));
+}
+
+#[test]
+fn no_travel_time_fields_in_route_records() {
+    let tables = Fixture::new().compile().unwrap();
+    let RouteProvenance {
+        edges: _,
+        evidence: _,
+        off_property_mm: _,
+    } = tables.provenance_rows().next().unwrap().1;
+    let RouteGap {
+        unit: _,
+        node: _,
+        season: _,
+        reason: _,
+    } = RouteGap {
+        unit: UnitId(0),
+        node: market("M"),
+        season: SeasonMask::ALL_YEAR,
+        reason: RouteGapReason::Closed,
+    };
+    let value = canonical::decode(&tables.p8_bytes().unwrap()).unwrap();
+    fn check(value: &Value) {
+        match value {
+            Value::Object(fields) => {
+                for (key, value) in fields {
+                    assert!(
+                        !["time", "speed", "minutes", "hours", "duration"]
+                            .iter()
+                            .any(|word| key.contains(word))
+                    );
+                    check(value);
+                }
+            }
+            Value::Array(values) => {
+                for value in values {
+                    check(value);
+                }
+            }
+            _ => (),
+        }
+    }
+    check(&value);
+}

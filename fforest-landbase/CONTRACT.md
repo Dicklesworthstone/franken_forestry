@@ -1,38 +1,110 @@
 # fforest-landbase contract
 
-Status: planned (§0.4). Version: none yet. Determinism: stated by the owner bead.
+Status: partial implementation (§0.4), BD-128 network kernel. Version: monthly-distance-routes-v1.
+Determinism: checked integer millimetres, full edge-sequence ordering and canonical sorted inputs.
 
 ## Purpose, layer, closure and unlock
 
 Owns (§31.4 atlas): sealed coordinate-free Landbase. Layer: K0 epistemic/data (§31.5). Closure: main. Unlocked at M0.
+The implemented network slice depends only on fforest-core and std. It performs no I/O, geometry work,
+clock access, randomness, source authentication or ledger writes.
 
 ## Ownership and exclusions
 
-Planned: the owner bead fills this section when it builds the code.
+`network` supplies shortest paths and monthly route compilation over caller-admitted graph facts.
+It implements the BD-128/§13.4 distance, direction, seasonal eligibility, attachment, class-mix and
+unavailability rules. The caller supplies complete unit and market rosters, UnitAccess, MarketAttach,
+NodeCell rows and market haul cells. Missing unit access or invalid market attachment produces an
+Unattached gap; every graph node must have exactly one NodeCell row. Duplicate/conflicting rows and
+references to units or markets outside the explicit rosters refuse before any output is returned.
+
+The full Landbase DTO family, source compilation, loader, binary FMT-LB-1 seal, LandbaseView, geometry,
+network snapping and scientific/source admission remain pending. No view or authority is fabricated.
 
 ## Public types and formats
 
-Planned: the owner bead fills this section when it builds the code.
+NetworkEdge, RoadClass, DistanceBasis, MarketAttach, UnitAccess, NodeCell, RouteClaim, RouteProvenance,
+RouteGap, RouteGapReason and RouteRead use the BD-128 fields. RoadNetwork freezes checked edges plus explicit
+one-way and off-property edge-ID lists. Unlisted direction means undirected. Unknown or duplicate attribute
+IDs refuse. Structural validation does not authenticate the source facts or their producer.
+
+`RoadNetwork::route_search(origin, target, month)` returns an exact RoutePath or None. The convenience
+`route_search(edges, origin, target, month)` declares an undirected graph. Month is 1 through 12.
+`compile_routes(network, RouteInputs)` returns immutable RouteTables with read-only rows and lookup.
+Every supplied unit/market pair has exactly one Claim or Gap for every month. A pair outside these rosters
+returns None, not an invented gap. No supplied network is a different condition from an explicitly empty
+network; the future loader owns Unknown(NoEvidence) for an absent network layer.
+
+RouteClaim.distance and every class-mix quantity use the append-only FMT-UNITS-1 metre row 5 at scale 3,
+so their mantissas are exact integer millimetres. No floating distance or travel duration is produced.
+
+Standalone P-8 diagnostics use domain-separated hashes `fforest-landbase/network/graph-v1`,
+`fforest-landbase/network/compile-inputs-v1` and `fforest-landbase/network/provenance-v1`. The graph identity
+binds every edge field, one-way flag and off-property flag. The compilation identity additionally binds the
+complete canonical rosters, access/attachment/cell rows and supplied evidence context. A provenance reference
+binds that compilation identity and the exact RouteProvenance fields, so reusing local EdgeIds or changing
+attachments cannot silently reuse another input's reference. These bytes are diagnostic records, not the
+registered binary FMT-LB-1 tables, root or source-admission credentials.
 
 ## Invariants and guards
 
-Planned: the owner bead fills this section when it builds the code.
+Every edge has a positive u64 millimetre length and a valid 12-bit season mask. A zero season mask means
+never eligible. M0 eligibility is exactly RoadClass != Closed and the requested month's bit set. Dijkstra
+minimizes (total millimetres, complete edge-ID sequence in travel order), with UTF-8 byte ordering and proper
+prefix ordering. It stores indices into the sorted EdgeId roster, preserving the full tie rule without
+repeated String copies. Checked u64 addition refuses genuine overflow; already settled return cycles do not
+cause spurious overflow. Grades are retained source scalars and never change this distance objective.
+
+For each month the compiler chooses the shortest eligible path, then verifies its distance basis. A winning
+path mixing bases produces MixedBasis; it does not silently substitute a longer homogeneous path or average
+bases. A missing eligible path is Closed when a direction-respecting topological path exists after ignoring
+class/season, otherwise NoPath. Identical winning sequences merge by OR of month bits; identical gap reasons
+merge likewise. No month is omitted or counted twice. Class mix contains each used class once in declaration
+order, excludes Closed, and sums exactly to the route distance.
+
+An attachment is valid only when its network node's NodeCell equals the named market's haul cell. A shortest
+path from an admitted node to itself is empty and has distance zero; compilation refuses MissingDistanceBasis
+because no edge supplies a basis for that claim. Unknown same-name endpoints do not create a zero path.
+
+RouteEvidence explicitly declares the caller-admitted producer lane and transfer AOA. Native on-property
+arithmetic has the plan's Derived class. Any off-property distance, or the oracle lane, produces Transferred
+with that supplied AOA. The kernel neither derives an AOA from an unsealed artifact nor verifies its scope.
+
+Resource limits are implementation bounds, not road policies: 16,384 edges, 4,096 nodes, 256 bytes per ID,
+1,024 unit/market pairs, 131,072 retained path indices and 1,048,576 arc visits per search or complete compilation.
+An exhausted bound returns ResourceLimit with no partial result.
 
 ## Refusals
 
-Planned: the owner bead fills this section when it builds the code.
+RouteError names invalid identifiers/months/seasons, nonpositive lengths, duplicate keys, unlisted metadata
+references, missing NodeCell rows, u64 length overflow, missing zero-edge distance basis and resource exhaustion.
+Unavailable routes are successful typed RouteGap data: Closed, Unattached, NoPath or MixedBasis.
+The caller/consumer owns the completed refusal envelope; no invented catalogue code is assigned here.
 
 ## No claims
 
-Planned: the owner bead fills this section when it builds the code.
+No full BD-120/121/122/128 closure, GATE-LB-04, sealed Landbase, geographic/source certification, transit time,
+truck suitability, axle-limit check, legal access permission, road upgrade, economic radius or booking approval.
+BD-128 explicitly limits M0 eligibility to class and season; vehicle/axle/access checks enter through §17.5/17.6.
+The synthetic probe and tests are distance fixtures, not forestry observations or source authority.
 
 ## Stack, lifts and analogues
 
-Planned: the owner bead fills this section when it builds the code.
+Uses fforest-core checked identifier grammar, SeasonMask, ExactQty, EvidenceClass, canonical JSON and BLAKE3
+derive-key primitives. The search uses std collections and no external graph package or geometry library.
 
 ## Verbs and gates
 
-Planned: the owner bead fills this section when it builds the code.
+`cargo test -p fforest-landbase` covers the N1/N2 full-sequence tie fixtures, seasonal alternative selection,
+closure/no-path/attachment/basis gaps, exact class sums, direction, evidence caps, malformed inputs, input-order
+invariance, input-bound provenance, checked overflow and bounded storage. An independent integration oracle
+enumerates simple paths on 2,000 deterministic small graphs, both endpoint directions and all twelve months,
+then reverses input/metadata order and compares again. No external test data or network access is needed.
+
+`cargo run -p fforest-landbase --example landbase_routes_probe` demonstrates the 6,000 mm January-June route,
+the 7,000 mm July-December alternative and the explicit closure gap when that alternative closes.
+Registered commands, stdin-fixture probe integration, sealed-table reads and the BD-128 gate/e2e evidence
+remain separate work. No process or registry scaffolding is added by this slice.
 
 ## Split or retirement
 

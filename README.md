@@ -6,7 +6,7 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > **Status: usable foundations and initial decision kernels.** The workspace implements exact quantities and money,
 > certified discounting, edition-aware measurements, temporal queries, publication snapshots, checked conversion-card
 > execution, durable content-addressed storage and journals, anchored projections, evidence composition, exact negative-survey inference,
-> scoped causal effects, recurring-rotation valuation and finite-law forecast scoring. A registry-generated `fforest` binary can inspect
+> scoped causal effects, seasonal road routing, recurring-rotation valuation and finite-law forecast scoring. A registry-generated `fforest` binary can inspect
 > and verify retained ledger/CAS data without modifying it. Growth, market clearing, runtime and gym execution remain
 > unfinished; there is no end-to-end forestry simulation yet. The reviewed plan and
 > [br](https://github.com/Dicklesworthstone/beads_rust) beads define the remaining work. Formal milestone and bead
@@ -99,7 +99,15 @@ fractional horizons. Signed cash flows are combined before one final rounding. A
 an error and available bounds rather than an unproved amount. FX, tax/deflator rebasing and production admission
 of the pinned accounting registry remain future work.
 
-### Compare rotations and score forecasts
+### Route haul, compare rotations and score forecasts
+
+The [landbase routing kernel](fforest-landbase/CONTRACT.md) searches an explicitly supplied road graph using exact
+integer millimetres. Each month selects its own available shortest path; equal distances are resolved by the full
+edge sequence, and identical monthly winners merge into one season mask. Routes retain exact road-class totals and
+source identities. Missing attachments, seasonal closures, disconnected paths and mixed distance bases produce
+explicit gaps. Market attachment must match the mill's haul cell. Off-property and oracle-lane routes retain
+Transferred evidence, and resource limits produce errors rather than partial route tables. GIS compilation, sealed
+Landbase loading, vehicle limits and legal-access admission remain separate work.
 
 The [valuation kernel](fforest-market/src/value/CONTRACT.md) evaluates an explicitly supplied recurring cash-flow
 schedule at a positive annual discount rate. It computes land expectation value, ranks alternatives before rounding,
@@ -121,11 +129,13 @@ Run the implemented APIs with the pinned Rust toolchain:
 cargo test -p fforest-core
 cargo test -p fforest-ledger
 cargo test -p fforest-claim
+cargo test -p fforest-landbase
 cargo test -p fforest-market
 cargo test -p fforest-verify
 cargo test -p fforest-cli
 cargo run -p fforest-claim --example claim_probe
 cargo run -p fforest-claim --example causal_probe
+cargo run -p fforest-landbase --example landbase_routes_probe
 cargo run -p fforest-core --example money_probe
 cargo run -p fforest-market --example lev_probe
 cargo run -p fforest-verify --example scores_probe
@@ -134,7 +144,8 @@ bash e2e/wp01_stamps.sh
 ```
 
 The new probes use explicit synthetic fixtures. The causal probe computes `(9 - 7 + 12 - 8) / 2 = 3` and
-rejects an unidentified study. The valuation probe reproduces the plan's exact recurring-cash examples and
+rejects an unidentified study. The routing probe selects different paths in January–June and July–December,
+then records a closure when the seasonal alternative becomes unavailable. The valuation probe reproduces the plan's exact recurring-cash examples and
 demonstrates how carry and a terminal-cash change affect a ranking. The scoring probe distinguishes a published
 award, an unpublished result and an out-of-roster withdrawal while scoring a deliberately wrong point forecast.
 

@@ -114,6 +114,13 @@ reclassification before any exact inventory commit. The exact inventory path req
 raw engine floats must first pass an explicit recorded quantization. These operations check supplied stocks and
 flows; they do not generate biological growth or establish model calibration.
 
+The stand projection takes tree records and a member's supplied five-year growth and mortality
+terms. It projects diameter, height and surviving trees per acre for one to five years. The report
+accounts for gross basal-area growth and subtracts mortality at the grown diameter. In the
+synthetic one-year example, 100 trees per acre at 10 inches become 80 survivors per acre at
+12 inches. Stand basal area rises from 54.54 to 62.83 square feet per acre even as tree count
+falls. The example supplies its own coefficients. [Growth contract](fforest-growth/CONTRACT.md)
+
 The [landbase routing kernel](fforest-landbase/CONTRACT.md) searches an explicitly supplied road graph using exact
 integer millimetres. Each month selects its own available shortest path; equal distances are resolved by the full
 edge sequence, and identical monthly winners merge into one season mask. Routes retain exact road-class totals and
@@ -159,8 +166,10 @@ including imported log-rule editions; even unused arcs are checked. Results bind
 keep the evidence limits of competing patterns. Geometry, product qualification and per-log rule evaluation
 remain separate work.
 
-Two joint bucking APIs support different inputs. `optimize_bucking_with_quotas` searches every complete path in
-the supplied graphs under up to eight explicit outlet/product caps, with unlisted destinations unrestricted.
+Two joint bucking APIs support different inputs. `optimize_bucking_with_quotas` finds the best complete paths
+through the supplied graphs under up to eight outlet/product caps. Unlisted destinations are unrestricted.
+If each stem's best cuts together fit those caps, they also solve the joint problem. When a quota binds
+and those cuts exceed it, a bounded dynamic program searches for the best feasible combination.
 `bucking::slate_quota::optimize_bucking_quotas` chooses one complete pattern per stem from explicit candidate slates while
 sharing finite outlet/product quotas. In the plan's two-stem example, independent $29 choices would exceed a
 one-unit sawlog quota; the feasible joint optimum is $29 + $23 = $52. Exact stem weights apply to quota use as well
@@ -210,6 +219,12 @@ published status with the conditional normalized price. Unpublished results rema
 registered status roster remain Void. Neither becomes a zero loss. Missing-result score bounds use the full frozen
 outcome domain. The scorer does not register forecasts, authenticate resolution evidence or issue calibration flags.
 
+For paired comparisons, `ForecastRaceUnit` freezes candidate and baseline predictions, forecast IDs and
+weights before resolution. It scores each observed binary outcome with Brier loss or each scalar outcome
+with finite-law CRPS on the registered support. Missing, void and redacted slots stay in the denominator
+and receive the worst registered difference. The result includes their separate counts, the weighted
+mean loss difference and the bounded input for one race update. [Forecast scoring contract](fforest-verify/CONTRACT.md)
+
 Run the implemented APIs with the pinned Rust toolchain:
 
 ```bash
@@ -225,6 +240,7 @@ cargo run -p fforest-claim --example claim_probe
 cargo run -p fforest-claim --example causal_probe
 cargo run -p fforest-landbase --example landbase_routes_probe
 cargo run -p fforest-growth --example inventory_probe
+cargo run -p fforest-growth --example stand_projection
 cargo run -p fforest-market --example haul_probe
 cargo run -p fforest-market --example allocation_probe
 cargo run -p fforest-market --example allocation_custody_probe
@@ -259,12 +275,15 @@ cargo run -p fforest-cli --bin fforest -- ledger head --store /path/to/store --w
 cargo run -p fforest-cli --bin fforest -- ledger verify --store /path/to/store --world shadow:tenant --json
 cargo run -p fforest-cli --bin fforest -- ledger cas verify FULL_DIGEST --store /path/to/store --world shadow:tenant --json
 cargo run -p fforest-cli --bin fforest -- ledger cas get FULL_DIGEST --store /path/to/store --world shadow:tenant --json
+cargo run -p fforest-cli --bin fforest -- ledger cas get FULL_DIGEST --store /path/to/store --world shadow:tenant --offset 4096 --length 256 --json
 ```
 
 Use the actual stored world and full lowercase digest. `--cell 1` or a canonical name such as `CELL-EVID`
 selects one ledger cell. Verification and CAS reads accept `--max-bytes`; the default is 64 MiB per CAS
 root, and rendered CAS payloads are capped at 64 MiB. Sim and Replay selections recover their complete
-metadata from committed headers. Real reads require an explicit `--world real:<tenant>` flag.
+metadata from committed headers. With `--length`, CAS get verifies the entire object and renders
+up to the requested number of bytes beginning at `--offset` (default zero). For an object over
+64 MiB, set `--max-bytes` to cover its full length even when reading a small range. Real reads require an explicit `--world real:<tenant>` flag.
 
 M0 output is a canonical JSON payload or registered refusal followed by one newline. CAS get returns verified
 payload bytes encoded as hexadecimal. An absent requested root is a stale reference (217/exit 6); a missing

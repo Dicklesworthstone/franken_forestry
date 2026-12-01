@@ -10,7 +10,7 @@ the kernels read no ledger, clock, files, network, environment or randomness.
 
 ## Ownership and exclusions
 
-Implemented portions of BD-042/043/044/045/047:
+Implemented portions of BD-042/043/044/045/046/047:
 
 - `claim::evidence`: the exact NL-2 meet, partial comparison, conversion ceiling and Value/Selection/Audit class projection.
 - `claim::interval`: immutable typed interval regions, semantic-kind guards and strict P-8 DTO round trips.
@@ -24,13 +24,14 @@ Implemented portions of BD-042/043/044/045/047:
 - `claim::support`: additivity/support admission, exact disjoint or overlap-merged atom coverage,
   checked coarse FIA support and directional landbase-amendment decisions.
 - `claim::conservation`: exact admitted input/output balances and G-CONS residual diagnostics.
+- `measurand`: explicit family transitions, scoped causal identification, canonical study records and exact matched-pair effect arithmetic.
 - `absence`: A0–A4 classification for an already split footprint; exact negative-survey Bayes updates; explicit
   repeat-visit joint laws; occupancy transitions/bounds; separate clearance sensitivity, coverage and expiry checks.
 
 The full immutable `Claim`, FMT-CLAIM-1/2, `Color`, FMT-ASSESS-1 and capability-backed assessment construction
 remain pending. `StateAssessment` is explicitly a narrower projection, not a substitute for those objects.
-Measurand-family admission, geometric atom generation, family-transform admission, causal identification,
-calibration verification, UU terms,
+The standalone family-transform and causal-identification checks are implemented; their integration
+into full Claim admission remains pending. Geometric atom generation, calibration verification, UU terms,
 ledger-backed provenance storage, authority signatures and the complete NL-1…NL-14 derivation engine
 are not implemented here.
 
@@ -182,3 +183,51 @@ Expired clearance preserves the historical posterior. The future claim command c
 ## Split or retirement
 
 No split planned through M4 (§31.4).
+
+
+## Measurand families and causal studies (BD-046 partial)
+
+`measurand::change_family` checks the exact NL-9 table. World/Contract inputs can render to a named
+Contract rule; cards preserve family; checked causal admission permits World to PopulationEffect;
+World/ModelContrast inputs can enter the named Counterfactual or ModelContrast branch. Other changes,
+including changes back into World, refuse 113. `check_mix` reuses directional method-edition mappings
+and returns their card reference without executing a conversion. It checks kind and basis independently.
+No operation treats a renderer, card or branch DTO as proof of its registration or source authority.
+
+`check_construction` checks supplied family, support, world and class facts. Sealed support requires Sim
+and the same committed family. A nonsealed individual Counterfactual admits only Elicited, Assumed or
+Assertion, with NeverObserved calibration. ModelContrast is at most Derived on sealed support and
+ModelledCalibrated otherwise; the latter is a ceiling and grants no calibration. PopulationEffect needs
+an admission for that exact causal record and cannot exceed its design ceiling. Contract inheritance
+pairs each class with its calibration roster and uses the existing evidence and calibration meets.
+The eventual immutable Claim constructor must still bind all inputs, UU terms, geometry and provenance.
+
+`CausalEvidence` is immutable FMT-CAUSAL-1: exact P-8 named-field bytes, domain-separated BLAKE3 identity,
+strict enum forms and interval-kind preservation. Its uncertainty must name the study's population and
+horizon. Encoding/decoding validates structural data; an unidentified study remains readable without
+becoming an admitted effect. `causal::admit` refuses 104 for unidentified designs, observational assignment
+claiming randomization, unmodelled interference, within-cluster interference with individual assignment,
+missing or mismatched overlap/transport results, and Partial identification carrying a sampling interval.
+Randomized designs have a Derived ceiling; other admitted designs have a ModelledUncalibrated ceiling.
+Overlap and transport facts are supplied and verified upstream; this kernel compares their identities.
+It retains source and requested populations separately and does not manufacture transported intervals.
+
+A causal family transform consumes the private `CausalAdmission` result, not a raw record digest.
+Its matched-pair estimator requires randomized matched blocks, Randomization identification and absent
+or within-cluster interference. Transported targets and exposure mappings need their own estimator.
+The arithmetic consumes `ExactValue` pairs, checks complete admitted unit definitions and bases, and
+preserves exact rational intermediates with the shared work budget. It returns `MeasuredQty`, whose
+explicit decimal export performs the only rounding. Log-scale and nominal lumber inputs need richer
+context and remain refused. No method invents variance estimators, confidence bounds, observation
+provenance or an observed individual missing potential outcome.
+
+Validation surface: `cargo test -p fforest-claim measurand` and the crate's compile-fail doctests.
+The known-answer matched outcomes (9,7) and (12,8) give exactly 3. Regression cases cover exhaustive
+family-transform combinations, noncanonical study bytes, unsupported identification, scope mismatches,
+intermediate values beyond i128, fractional means, mixed bases and exhausted arithmetic budgets.
+Full FMT-CLAIM codecs, BranchSpec hashing, registered family verbs and BD-046's gate/e2e evidence remain pending.
+
+`cargo run -p fforest-claim --example causal_probe` decodes the frozen matched-pair fixture, admits
+its source-population design, computes `(9-7 + 12-8)/2 = 3` exactly, and demonstrates refusal 104
+after changing the design to an unidentified observational study. Its stated confidence interval
+comes from the fixture; the example does not estimate that interval from the two pairs.

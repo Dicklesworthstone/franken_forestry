@@ -129,7 +129,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
   fforest-core::lift (9 patches: headers + 19 crate-path rewrites); golden 10^4 Dd sums + sin/cos/tan of 10^4 args
   (5,000 > 2^20) vs origin.json from `golden_gen/run.sh L-02`; L-01/L-03 regenerate byte-identical. e2e 22/22
   (artifact 5cd29b05…). Row stays `candidate` (owner: FF-SIM-00 stack row)
-- [~] BD-443 L-04 fs-eproc lift (1501b5c): lib/bernoulli/hardening → fforest-verify::monitors::eproc (7 patches;
+- [~] BD-443 L-04 fs-eproc lift (6be7971): lib/bernoulli/hardening → fforest-verify::monitors::eproc (7 patches;
   lib.rs 506–842 excluded); golden 10^3 seeded monitor paths (per-path BLAKE3 traces + combinators) vs origin.json
   from `golden_gen/run.sh L-04`; L-01..L-03 regenerate byte-identical. e2e 19/19 (artifact 6c11d6d5…). Row stays
   `candidate` (FF-SIM-00 stack row)

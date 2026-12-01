@@ -102,7 +102,7 @@ into `fforest-verify::monitors::eproc`. It uses seven registered patches: header
 `conformal-hardening` gate on by default. Its golden compares 10^3 seeded monitor paths (betting e-processes,
 pairwise races, Gaussian and Bernoulli mixture confidence sequences, drift monitors and coverage claims; 154,176
 observations) and the e-value combinators bitwise with origin outputs generated at the pin
-([`1501b5c`](https://github.com/Dicklesworthstone/franken_forestry/commit/1501b5c)). `e2e/wp14_lift_l04.sh` runs 19
+([`6be7971`](https://github.com/Dicklesworthstone/franken_forestry/commit/6be7971)). `e2e/wp14_lift_l04.sh` runs 19
 steps, nine of them planted copies that refuse FFOREST-REF-519. The row stays `candidate`.
 
 **Repository layout.** Every crate now sits under its workspace's `crates/` directory: `crates/fforest-*` and

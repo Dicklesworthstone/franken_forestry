@@ -1,10 +1,12 @@
 //! Exact prescribed-sort optimization over caller-supplied, qualified cut arcs.
 //!
-//! This kernel does not generate taper geometry, qualify products, render log
-//! rules, or authorize a sale. Each arc's quantity and total netback are explicit
-//! inputs. A selected pattern covers the whole supplied stem interval; there is
-//! no implicit waste arc. Alternative draws are reported separately.
+//! The optimizers take explicit arc quantities and total netbacks. The
+//! merchandising adapter qualifies supplied log facts and price components
+//! before constructing those arcs. Neither path generates taper geometry,
+//! renders log rules or authorizes a sale. A selected pattern covers the whole
+//! supplied stem interval, with explicit waste. Draws are reported separately.
 
+pub mod merchandising;
 mod quota;
 mod record;
 pub mod slate_quota;

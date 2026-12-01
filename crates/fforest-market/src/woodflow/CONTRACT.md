@@ -3,7 +3,7 @@
 Status: partial implementation of BD-192, BD-193, BD-194 and BD-197 (§0.4). Versions: exact-haul-v1,
 monthly-haul-assessment-v1, whole-trip-truck-capacity-v1, fixed-stock-allocation-v1, supplied-arc-bucking-v1,
 supplied-custody-v1, supplied-degradation-v1, allocation-custody-v1, supplied-quota-bucking-v1 and
-supplied-bucking-quotas-v1 and dated-fleet-period-throughput-v1.
+supplied-bucking-quotas-v1, dated-fleet-period-throughput-v1 and supplied-log-merchandising-v1.
 Arithmetic is exact and pure.
 
 ## Purpose, layer, closure and unlock
@@ -27,6 +27,8 @@ allocate_fixed_with_fleet additionally binds already-checked TruckCapacity resul
 operating dates and debits one shared fleet bucket across all units and outlets.
 optimize_bucking selects complete cut patterns over caller-supplied qualified arcs. It does not generate taper
 geometry, infer product qualification, render log rules or construct a PriceMatrix from observations.
+merchandising::compile_merchandising supplies a checked front end: it qualifies supplied log facts against
+market::products, validates consumed geometry, and constructs arcs from explicit whole-log economics.
 optimize_bucking_with_quotas searches all complete paths in the supplied graphs under up to eight explicit caps.
 slate_quota::optimize_bucking_quotas jointly chooses one complete pattern per stem from caller-supplied slates under
 finite shared outlet/product capacities. The solver's exact optimality scope is the supplied slate roster.
@@ -41,12 +43,20 @@ day count or margin is inferred. Required margin is explicit; a caller may delib
 Payload jurisdiction labels and source references are retained declarations, not verified law.
 
 The full LandbaseView and sealed-Landbase loader remain pending. RouteTables is an existing checked
-compiler result, not an implementation of that future interface. ProductSpec, FreightCard,
-admitted market-state histories, contract admission, pricing feeds and dispatch remain
-separate work. A product Digest32 identifies the caller's immutable specification; no qualification
-or full ProductSpec is synthesized. These kernels do not complete BD-193 or BD-197.
+compiler result, not an implementation of that future interface. The supplied ProductSpec catalog lives
+in market::products. Its partner registry-file loader, FreightCard, admitted market-state histories,
+contract admission, pricing feeds and dispatch remain separate work. Direct BuckArc inputs retain
+caller-qualified product identities; the optional merchandising compiler performs supplied-fact qualification.
+These kernels do not complete BD-193 or BD-197.
 
 ## Public types and formats
+
+The bucking::merchandising module exports LogCandidate, CandidatePrice, WasteCut, MerchandisingStem,
+CandidateDecision, MerchandisingReport and compile_merchandising. LogCandidate provides usable geometry,
+explicit trim/kerf, admitted whole-log quantity and edition-bound quality facts. CandidatePrice supplies
+whole-log gross, haul and processing Money in one complete economic context. It does not accept unit rates
+whose multiplication would require a hidden intermediate rounding policy. MerchandisingReport retains
+all source inputs, eligibility decisions and immutable admitted graphs for the existing optimizers.
 
 The graph solver exports BuckQuota, QuotaDraw and QuotaOutcome through the bucking module. Unlisted destinations
 are unrestricted in that API, and proved infeasibility is a typed QuotaOutcome::Infeasible.
@@ -107,6 +117,21 @@ cut dates and sources, future adjustments, raw headroom, rounded headroom and an
 Diagnostics are not FMT-OFFER-1, FMT-LOT-1, an admitted Claim or a dispatch credential.
 
 ## Invariants and guards
+
+The merchandising compiler requires usable length + trim + kerf to equal the consumed stem interval.
+Every supplied candidate, price and waste row is validated, including unused or ineligible alternatives.
+Product/quantity coordinates and all money contexts must agree before alternatives are filtered. Haul
+and processing are nonnegative magnitudes subtracted from signed gross. A complete qualified path must
+exist; missing geometry, prices or eligibility never manufacture free waste. Multiple qualifying products
+and destinations become alternative arcs over the same consumed segment. Quantity weights remain exact
+and are applied once by the downstream solver, separately for each draw.
+
+The compiler admits the product authority once and each log's facts once before comparing its prices.
+Crate-private checked facts bind the immutable registry and quantity context; no public unchecked
+admission path exists. The FFOREST-MERCHANDISING-INPUT-1 receipt retains the complete catalog, raw facts,
+prices, explicit waste, source declarations and money definitions. Generated arc identities bind this
+receipt, so changes to rejected alternatives also remain visible. Roster, byte and arithmetic bounds
+return no partial compiled report. Taper generation and log-scaling formula execution remain outside.
 
 Supplied bucking arcs move strictly upward within the stem interval; complete paths must reach the terminal.
 Waste is explicit, with its quantity and signed cost retained. Dynamic programming selects maximum total
@@ -274,6 +299,8 @@ unquantized binary input or invalid export, and 218 for duplicate capacity/route
 There is no booking operation here, so this slice does not mint a REF-163 booking decision.
 Supplied bucking uses 160 for repeated stem/draw inputs; quantity differences retain 105/106/107/109/113,
 money differences 115/116, malformed or unreachable graphs 110, and resource exhaustion 242.
+Merchandising preserves product qualification and stale-edition refusals; failed eligibility is retained
+as candidate data, while malformed geometry, missing references, contexts and stale specifications refuse.
 Custody uses 165 for broken lot/source conservation, 167 for unexplained disappearing closing stock, 108 for
 unavailable evidence, 210 for causal chronology, and 218 for incompatible identities/events. Degradation preserves
 quantity/rule errors, rejects past-state projections with 210, ambiguous matching rules with 218 and resource
@@ -301,6 +328,10 @@ meets; and fforest-landbase checked RouteTables. No K4 value helper is imported.
 dependency, I/O, clock, randomness, network request or floating arithmetic is used by the kernels.
 
 ## Verbs and gates
+
+Merchandising: cargo test -p fforest-market --test merchandising --test product_qualification covers
+qualified log alternatives, trim/kerf, explicit waste, oversize rejection, exact netback, unchanged
+weights/draws, malformed unused inputs and the $29/$23 and $52 integrated bucking examples.
 
 Library: evaluate_haul, assess_routes, truck_capacity and allocate_fixed. Run cargo test -p fforest-market,
 cargo run -p fforest-market --example haul_probe and cargo run -p fforest-market --example allocation_probe.

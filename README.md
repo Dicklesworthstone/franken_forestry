@@ -181,6 +181,13 @@ editions invalidate affected product cards. Qualification retains full facts, st
 one log may qualify for several products, but qualification creates no sale. The catalog is supplied in process;
 partner specifications and the registry-file reader remain future work.
 
+`compile_merchandising` connects that catalog to the bucking solvers. It takes supplied log segments and
+whole-log gross prices, haul and processing costs; checks usable length plus trim and kerf; records rejected
+product alternatives; and emits only qualified commercial arcs alongside explicit waste. The generated graph
+must cover the complete stem. Competing products become alternatives in one cutting path, so one log is not
+counted twice. The integration reproduces the plan's $29 optimum versus $23 greedy result and the $52 shared
+quota result. Taper, per-log quantities and price components remain supplied inputs.
+
 The supplied-arc bucking optimizer chooses a complete path through a stem's declared cut graph. Exact dynamic
 programming accounts for downstream cuts; on the plan's six-arc example it returns $29 where greedy returns $23.
 Waste requires an explicit arc. Stem weights multiply quantity and money exactly, each stem has one pattern per

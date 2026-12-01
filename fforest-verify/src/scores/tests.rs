@@ -579,3 +579,16 @@ fn paired_spans_preserve_zero_and_enforce_admission() {
     assert_eq!(brier_pair_bounds(r(1, 4), r(3, 4)), Ok(PairedLossBounds { min: r(-1, 2), max: r(1, 2) }));
     assert!(brier_pair_bounds(Ratio::ONE, r(5, 4)).is_err());
 }
+
+#[test]
+fn equal_admitted_laws_cancel_before_unrepresentable_absolute_scores() {
+    let extreme = Ratio::from_parts(1, u64::MAX).unwrap();
+    assert_eq!(brier_pair_bounds(extreme, extreme).unwrap().span(), Ok(Ratio::ZERO));
+    let x = r(i64::MAX, 1);
+    let equivalent = [(x, r(1, 2)), (x, r(1, 2))];
+    assert_eq!(
+        crps_pair_bounds_exact(&equivalent, &[(x, Ratio::ONE)], r(-1, 1), Ratio::ZERO)
+            .unwrap().span(),
+        Ok(Ratio::ZERO)
+    );
+}

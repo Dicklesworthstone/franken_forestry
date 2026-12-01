@@ -130,9 +130,20 @@ impl RaceRoster {
             normalized_sum = add(normalized_sum, mul(weight, normalized)?)?;
         }
         result.d_mean = div(raw_sum, self.weight)?;
-        result.x = mul(add(Ratio::ONE, div(normalized_sum, self.weight)?)?, Ratio::new(1, 2).expect("fixed ratio"))?;
+        result.x = unit_midpoint(div(normalized_sum, self.weight)?)?;
         Ok(result)
     }
+}
+
+// Map a reduced mean in [-1, 1] to (1 + mean) / 2 without forcing the
+// intermediate 1 + mean into Ratio. Since gcd(n,d) = 1, only 2 can cancel.
+fn unit_midpoint(mean: Ratio) -> Result<Ratio, ScoreError> {
+    let numerator = i128::from(mean.den()) + i128::from(mean.num());
+    let denominator = u128::from(mean.den()) * 2;
+    let cancel = if numerator % 2 == 0 { 2_u8 } else { 1 };
+    let num = i64::try_from(numerator / i128::from(cancel)).map_err(|_| ScoreError::ArithmeticOverflow)?;
+    let den = u64::try_from(denominator / u128::from(cancel)).map_err(|_| ScoreError::ArithmeticOverflow)?;
+    Ratio::from_parts(num, den).map_err(|_| ScoreError::ArithmeticOverflow)
 }
 
 #[cfg(test)]
@@ -160,6 +171,14 @@ mod tests {
         assert_eq!(input.x, r(2, 5));
         assert_eq!((input.resolved, input.missing, input.slots), (3, 1, 4));
         assert_eq!(input.estimand, RaceEstimand::WeightedRawScore);
+    }
+
+    #[test]
+    fn representable_midpoint_survives_an_unrepresentable_one_plus_mean() {
+        let m = (1_i64 << 62) + 1;
+        let roster = RaceRoster::with_common_span(Ratio::ONE, vec![(id(0), Ratio::ONE)]).unwrap();
+        let input = roster.evaluate(vec![(id(0), resolved(r(m - 2, m), Ratio::ZERO))]).unwrap();
+        assert_eq!(input.x, r(m - 1, m));
     }
 
     #[test]

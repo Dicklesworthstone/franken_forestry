@@ -28,7 +28,17 @@ fn admit_atoms(atoms: &[(Ratio, Ratio)]) -> Result<Vec<(Ratio, Ratio)>, ScoreErr
     }
     sorted.retain(|(_, weight)| *weight != Ratio::ZERO);
     sorted.sort_by_key(|&(at, _)| at);
-    Ok(sorted)
+    // Canonicalize repeated locations. Equivalent laws then compare equal even
+    // when their original rosters split probability across duplicate atoms.
+    let mut merged: Vec<(Ratio, Ratio)> = Vec::with_capacity(sorted.len());
+    for (at, weight) in sorted {
+        if let Some((_, mass)) = merged.last_mut().filter(|entry| entry.0 == at) {
+            *mass = add(*mass, weight)?;
+        } else {
+            merged.push((at, weight));
+        }
+    }
+    Ok(merged)
 }
 
 fn crps_sorted(sorted: &[(Ratio, Ratio)], y: Ratio) -> Result<Ratio, ScoreError> {
@@ -107,6 +117,11 @@ impl PairedLossBounds {
 
 /// Exact range of Brier(baseline, y) - Brier(candidate, y) over both outcomes.
 pub fn brier_pair_bounds(baseline: Ratio, candidate: Ratio) -> Result<PairedLossBounds, ScoreError> {
+    probability(baseline)?;
+    probability(candidate)?;
+    if baseline == candidate {
+        return Ok(PairedLossBounds { min: Ratio::ZERO, max: Ratio::ZERO });
+    }
     let no = sub(super::brier(baseline, false)?, super::brier(candidate, false)?)?;
     let yes = sub(super::brier(baseline, true)?, super::brier(candidate, true)?)?;
     Ok(PairedLossBounds { min: no.min(yes), max: no.max(yes) })
@@ -127,6 +142,9 @@ pub fn crps_pair_bounds_exact(
     }
     let baseline = admit_atoms(baseline)?;
     let candidate = admit_atoms(candidate)?;
+    if baseline == candidate {
+        return Ok(PairedLossBounds { min: Ratio::ZERO, max: Ratio::ZERO });
+    }
     let mut at = lo;
     let mut delta = sub(crps_sorted(&baseline, lo)?, crps_sorted(&candidate, lo)?)?;
     let mut bounds = PairedLossBounds { min: delta, max: delta };

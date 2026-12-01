@@ -8,6 +8,7 @@ use fforest_core::{
         Money, MoneyBasis, MoneyBasisBook, PriceLevel, RateClaim, RateSource, Rounding,
         RoundingRule, TaxBasis,
         discount::discount,
+        post::{LegId, post},
         wide::{DEFAULT_WORK_LIMIT, WideFrac, WorkBudget},
     },
     time::ForestTime,
@@ -78,6 +79,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             String::from_utf8(canonical::to_bytes(&result.record)?)?
         );
     }
+
+    // Allocate the single posted cent by exact remainder, breaking the tie by leg id.
+    let half_cent = WideFrac::from_ratio(Ratio::new(1, 200)?);
+    let allocation = post(
+        &[(LegId(2), half_cent.clone()), (LegId(1), half_cent)],
+        &usd,
+        basis,
+        RoundingSiteId::new("money-probe.post")?,
+        &bases,
+        &units,
+        &mut WorkBudget::default(),
+    )?;
+    assert_eq!(allocation.rounding.output.mantissa, 1);
+    assert_eq!(allocation.legs[&LegId(1)].mantissa, 1);
+    assert_eq!(allocation.legs[&LegId(2)].mantissa, 0);
+    println!("Two half-cent legs settle to one cent, assigned to leg 1.");
 
     // Exactly USD 1.005 is a tie; HalfEven produces 100 cents, once.
     let exact = WideFrac::from_ratio(Ratio::new(201, 200)?);

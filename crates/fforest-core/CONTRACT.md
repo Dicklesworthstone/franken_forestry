@@ -123,6 +123,10 @@ the basis book rejects forged identities. FaUnitScales contains caller-admitted 
 with no inferred currency scale or unverified FA table embedded. Money::from_fraction consumes exact
 major-unit rationals and returns one MoneyRoundingRecord alongside the minor-unit amount. Its
 output retains the FA unit and money basis, without assigning a measurement-unit identifier to cash.
+money::post::post takes exact major-unit legs for one admitted unit and economic basis. It records
+the HalfEven rounding of their exact sum, truncates each leg toward zero, and distributes the
+residual one minor unit per eligible leg in descending same-sign fractional magnitude, ties by
+ascending LegId. Duplicate IDs fail before arithmetic. A total or leg outside i128 refuses 111.
 The record codec checks the exact input proves the rounded mantissa; external FA admission still
 belongs to the caller. The existing quantity RoundingRecord remains separate.
 
@@ -263,8 +267,8 @@ These primitives do not claim calibrated forestry predictions, economic value, a
 or a completed milestone. BD-030/031 remain open until their full integration and gate requirements are met. World/label joins,
 remaining DTOs and rounding-history adapters, static claim checks, the source-pinned SHA/BLAKE3 corpus captures and the complete refusal envelope remain unfinished.
 
-The money implementation does not supply FX series, deflator or tax rebasing, FA admission, posting-leg
-allocation, an economic forecast or an appraisal. The specified FA revision
+The money implementation does not supply FX series, deflator or tax rebasing, FA admission, mandated tax-line
+rounding, an economic forecast or an appraisal. The specified FA revision
 b91345bc593669140b3b748cac98781b3ece8c92 was not retrievable; no replacement source pin is asserted.
 Money and discount library coverage does not close BD-039/653 or certify an unrun cross-ISA gate.
 

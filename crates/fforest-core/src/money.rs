@@ -7,6 +7,7 @@ mod amount;
 mod basis;
 mod codec;
 pub mod discount;
+pub mod post;
 pub mod wide;
 pub use crate::time::DayCount;
 use crate::{

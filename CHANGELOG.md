@@ -39,6 +39,74 @@ design plan, a br bead graph and the evidence and tooling behind them. There is 
 
 ## Unreleased
 
+### Implementation begins: M0 workspace, xtask checks and S0 core (2026-11-29 → 2026-12-01)
+
+The first beads on the critical path are implemented. Each closed bead carries real code and tests, an e2e script
+whose NDJSON log is retained under [`docs/delivery/artifacts/`](docs/delivery/artifacts) by its BLAKE3, and a close
+reason that `xtask check-close-reasons` verifies (`output=<blake3> command=[argv]`). Closes are solo re-runs and say
+so; none is independently verified.
+
+**WP-00 substrate and CI checks (24 beads closed).**
+- Workspace skeleton and the std-only TOML registry subset: BD-001, BD-028
+  ([`6ed8294`](https://github.com/Dicklesworthstone/franken_forestry/commit/6ed8294)).
+- Registries with both-direction checks: refusals (BD-006), stack lock FMT-STACK-1 (BD-010), gates and the gate
+  recorder (BD-007), milestone allowlists (BD-004), card conventions (BD-022, the first `fforest-core` module),
+  CONTRACT.md stubs (BD-003), names (BD-002), registries and plan cross-check (BD-008), layer graph (BD-005).
+- Dependency and capability rules: runtime ids (BD-011), exact and retrievable pins (BD-012), capability bans
+  (BD-013), `deny.toml` (BD-014), licences and distribution targets (BD-015), crossings and formats (BD-016).
+- Lifts, verbs and drift: `xtask check-lifts` replays lifted FrankenSim bytes from their patches (BD-017,
+  [`1856fe3`](https://github.com/Dicklesworthstone/franken_forestry/commit/1856fe3)); FMT-VERBS-1 (BD-018); the P-6
+  drift probe (BD-019).
+- Evidence discipline: own-evidence close reasons (BD-009); the planted-negative suite, 36 families
+  (BD-020, [`c75c6d0`](https://github.com/Dicklesworthstone/franken_forestry/commit/c75c6d0)); artifact declarations
+  (BD-626); the §41.2 schedule model (BD-627).
+- `xtask ci` writes FMT-CIRECEIPT-1 receipts as git notes (BD-021,
+  [`6299c47`](https://github.com/Dicklesworthstone/franken_forestry/commit/6299c47)). The bead stays open:
+  `verify-receipt` does not yet rebuild xtask to re-derive the binary digest, and the second host and dsr entry are
+  owner items.
+
+**S0 core in `fforest-core` and `fforest-ledger`** (commits without bead numbers, 2026-11-30):
+- exact forestry time and year fractions ([`6f1f04a`](https://github.com/Dicklesworthstone/franken_forestry/commit/6f1f04a));
+- typed identifiers, replay anchors and streaming provenance hashes, with the L-01 BLAKE3 lift
+  ([`353f20c`](https://github.com/Dicklesworthstone/franken_forestry/commit/353f20c));
+- strict canonical JSON with exact ES2015 number formatting
+  ([`0a13831`](https://github.com/Dicklesworthstone/franken_forestry/commit/0a13831));
+- admitted quantities, exact rounding and day counts, and their canonical codecs
+  ([`341e413`](https://github.com/Dicklesworthstone/franken_forestry/commit/341e413),
+  [`c1239e6`](https://github.com/Dicklesworthstone/franken_forestry/commit/c1239e6));
+- versioned ledger records, CRC frames and committed heads
+  ([`763be64`](https://github.com/Dicklesworthstone/franken_forestry/commit/763be64));
+- catalogue-backed refusal envelopes and checked repair commands
+  ([`7767e9a`](https://github.com/Dicklesworthstone/franken_forestry/commit/7767e9a));
+- content-addressed storage with verified Merkle framing
+  ([`ee35209`](https://github.com/Dicklesworthstone/franken_forestry/commit/ee35209)).
+
+**Lifted FrankenSim primitives (BD-440, BD-442).** The L-01 BLAKE3 and L-03 Philox4x32-10 lifts get goldens generated
+by the origin crates at the FF-SIM-00 pin (L-01: 10^4 inputs plus the official test vectors; L-03: keyed streams plus
+the Random123 known answers), and `xtask/golden_gen` regenerates them
+([`a319f86`](https://github.com/Dicklesworthstone/franken_forestry/commit/a319f86)). L-01 and L-08 also drop the
+origin's `#[ignore]`d timing test, whose `Instant::now` check-caps refuses in S0
+([`969e681`](https://github.com/Dicklesworthstone/franken_forestry/commit/969e681)). Both beads stay open: their rows
+are `candidate` until FF-SIM-00 has a stack row (owner).
+
+**Repository layout.** Every crate now sits under its workspace's `crates/` directory: `crates/fforest-*` and
+`crates/xtask` in the main workspace, `ingest/crates/fforest-*` in the ingest workspace
+([`680726a`](https://github.com/Dicklesworthstone/franken_forestry/commit/680726a)). xtask resolves crate directories
+through one helper (`ClosureId::crate_dir`), and the lift patches were re-pinned for their new target paths. Open
+beads name the new paths; closed beads keep the layout their work was done in
+([`a880f08`](https://github.com/Dicklesworthstone/franken_forestry/commit/a880f08)).
+
+**Repairs.** The contracts e2e counted every CONTRACT.md instead of the inventory, and three planted negatives
+appended a second `[dependencies]` table once their crates had one; both were failing on main and are fixed
+([`d8e0da7`](https://github.com/Dicklesworthstone/franken_forestry/commit/d8e0da7)). Still failing on main:
+`cargo clippy -p fforest-core -- -D warnings` (69 lints in `units/`, `money/`, `time/`, `snapshot.rs`) and the
+`placeholders` step of `e2e/workspace_skeleton.sh`, which still expects BD-001's dependency-free skeleton.
+
+**Plan and beads.**
+- 34 beads revised and BD-908…BD-910 added from the Gemini deep research; every Gemini figure enters as [U]
+  ([`a80b9ea`](https://github.com/Dicklesworthstone/franken_forestry/commit/a80b9ea);
+  [`REVISIONS_TO_COMPREHENSIVE_PLAN_FROM_GEMINI_DEEP_RESEARCH.md`](REVISIONS_TO_COMPREHENSIVE_PLAN_FROM_GEMINI_DEEP_RESEARCH.md)).
+
 ### Bead polish (B3 close-out, then B4–B6)
 
 The final B3 sweep is folding the last routed decisions into individual beads. The leftovers it finds are collected

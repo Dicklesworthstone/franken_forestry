@@ -9,6 +9,9 @@
 
 mod lev;
 mod record;
+mod standing;
+
+pub use standing::{StandingProjection, StandingRotation};
 
 pub use lev::{compare_rotations, land_expectation_value, terminal_cash_to_match};
 
@@ -221,6 +224,7 @@ pub struct LevValue {
     rate: RateClaim,
     carry: Carry,
     evidence: EvidenceClass,
+    cash_by_year: std::collections::BTreeMap<u16, fforest_core::money::wide::WideInt>,
     terminal_cash: WideFrac,
     cycle_denominator: WideFrac,
     capitalized_carry: WideFrac,

@@ -240,8 +240,10 @@ schedule at a positive annual discount rate. It computes land expectation value,
 retains exact ties, and solves the terminal cash adjustment needed to match another rotation. Annual carry must be
 explicitly included or excluded. A supplied denominator retains its admitted physical unit and measurement identity,
 so cash per acre, cash per hectare and whole-property cash cannot silently become comparable. Results bind the cash
-schedule, rate, economic basis and evidence references. This is valuation of caller-supplied scenarios; it does not
-generate a growth forecast or certify an appraisal.
+schedule, rate, economic basis and evidence references. StandingRotation prices each planted age and separates the
+cash earned during a projection from the value of the forest remaining at the horizon. The valuation example reproduces
+the plan’s 100,000-acre, 30-year comparison of pay-as-cut and capacity-limited delivered sales from supplied prices,
+costs and yields.
 
 The [forecast scoring kernel](crates/fforest-verify/CONTRACT.md) admits finite predictive laws with exact probabilities
 and provides CRPS, Brier and interval scores, randomized PIT and central coverage checks. Auction scores combine the

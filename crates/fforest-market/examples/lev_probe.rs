@@ -1,5 +1,8 @@
 //! Plan §15.1 cash identities, not physical thinning-response forecasts.
 //! cargo run -p fforest-market --example lev_probe
+#[path = "lev_probe/fs1.rs"]
+mod fs1;
+
 use fforest_claim::EvidenceClass;
 use fforest_core::{
     ids::{Digest32, EvidenceRef, MethodEditionId, RoundingSiteId, SourceId, SupportRef},
@@ -167,5 +170,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("KA-1b input digest: {}", target.inputs());
     println!("KA-1b result digest: {}", target.digest()?);
     println!("{}", String::from_utf8(target.p8_bytes()?)?);
+    let mut fs1_evidence = evidence;
+    fs1_evidence.cash.digest = Digest32::derive("lev-probe", b"plan-20.3-FS1-PAC");
+    let pac = land_expectation_value(
+        &schedule(28, true, true)?,
+        &rate,
+        &bases,
+        &units,
+        &fs1_evidence,
+        DEFAULT_WORK_LIMIT,
+    )?;
+    fs1::compare(&pac)?;
     Ok(())
 }

@@ -761,3 +761,76 @@ fn denominator_constructor_checks_positivity_kind_basis_and_raw_method_identity(
         .unwrap();
     assert_eq!(CashDenominator::new(green, dry).unwrap_err().code().0, 107);
 }
+
+#[test]
+fn age_state_dcf_reproduces_fs1_pay_as_cut() {
+    use fforest_market::value::StandingRotation;
+    let f = Fixture::new();
+    let lev = f.eval(&f.ka(28, true, true));
+    let rotation = StandingRotation::new(&lev, DEFAULT_WORK_LIMIT).unwrap();
+    let mut totals: [WideFrac; 5] = std::array::from_fn(|_| WideFrac::integer(0));
+    // §20.3 assigns 100 acres to each of 1,000 stands with age i mod 28.
+    for age in 0..28 {
+        let acres = WideFrac::integer(if age < 20 { 3600 } else { 3500 });
+        let year_one = rotation.next_year_cash(age).unwrap();
+        let projection = rotation.project(age, 30, DEFAULT_WORK_LIMIT).unwrap();
+        assert_eq!(projection.closing_age, (age + 30) % 28);
+        assert_eq!(projection.source_inputs, lev.inputs());
+        assert_eq!(&projection.evidence, lev.evidence());
+        let components = [
+            &year_one,
+            &projection.operating_pv,
+            &projection.terminal_mark,
+            &projection.terminal_pv,
+            &projection.total,
+        ];
+        let mut work = WorkBudget::default();
+        for (total, value) in totals.iter_mut().zip(components) {
+            let weighted = value.fraction().mul(&acres, &mut work).unwrap();
+            *total = total.add(&weighted, &mut work).unwrap();
+        }
+    }
+    assert_eq!(
+        totals.map(|total| cents(&total)),
+        [
+            355_100_000,
+            5_609_829_013,
+            7_325_593_871,
+            1_694_977_220,
+            7_304_806_232
+        ]
+    );
+}
+
+#[test]
+fn establishment_is_sunk_at_age_zero_and_repeats_only_at_harvest() {
+    use fforest_market::value::StandingRotation;
+    let f = Fixture::new();
+    let lev = f.eval(&RotationSchedule {
+        years: 1,
+        cash: vec![f.cash(0, -500), f.cash(1, 1900), f.cash(1, 100)],
+        carry: Carry::Included {
+            annual: f.money(200),
+        },
+    });
+    let rotation = StandingRotation::new(&lev, DEFAULT_WORK_LIMIT).unwrap();
+    assert_eq!(f.cents(&rotation.next_year_cash(0).unwrap()), 1300);
+    let at_open = rotation.project(0, 0, DEFAULT_WORK_LIMIT).unwrap();
+    assert_eq!(f.cents(&at_open.total), 26_000); // $13/r
+    assert_eq!(f.cents(&at_open.operating_pv), 0);
+    assert_eq!(at_open.terminal_mark, at_open.total);
+    assert_eq!(
+        rotation.project(0, 7, DEFAULT_WORK_LIMIT).unwrap().total,
+        at_open.total
+    );
+    assert_eq!(
+        rotation
+            .project(1, 1, DEFAULT_WORK_LIMIT)
+            .unwrap_err()
+            .code()
+            .0,
+        110
+    );
+    assert_eq!(StandingRotation::new(&lev, 0).unwrap_err().code().0, 242);
+    assert_eq!(rotation.project(0, 1, 0).unwrap_err().code().0, 242);
+}

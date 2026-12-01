@@ -149,9 +149,9 @@ pub fn land_expectation_value(
     // recomputing a full T-year discount power for every input leg.
     let mut future_minor = WideFrac::integer(0);
     let mut prior_year = 0;
-    for (year, amount) in by_year {
+    for (&year, amount) in &by_year {
         let step = d.pow(i128::from(year - prior_year), &mut work)?;
-        let amount = WideFrac::new(amount, WideInt::from_i128(1), &mut work)?;
+        let amount = WideFrac::new(amount.clone(), WideInt::from_i128(1), &mut work)?;
         future_minor = future_minor
             .mul(&step, &mut work)?
             .add(&amount, &mut work)?;
@@ -183,6 +183,7 @@ pub fn land_expectation_value(
         rate: rate.clone(),
         carry: schedule.carry.clone(),
         evidence: provenance.derived_class(rate),
+        cash_by_year: by_year,
         terminal_cash,
         cycle_denominator,
         capitalized_carry,

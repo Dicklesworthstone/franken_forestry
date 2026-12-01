@@ -1,6 +1,6 @@
 # fforest-market::value contract
 
-Status: pure LEV/terminal break-even kernels exist (part of BD-202/203); formal §0.4 completion remains planned.
+Status: pure LEV, standing-age DCF and terminal break-even kernels exist (part of BD-202/203); formal §0.4 completion remains planned.
 Version: recurring-cash-lev-v1. Determinism: exact rational arithmetic with canonical sorted inputs.
 
 ## Purpose, layer, closure and unlock
@@ -45,6 +45,14 @@ cash on every candidate rotation: (target LEV - candidate LEV) * ((1+r)^T - 1).
 Omit candidate harvest proceeds to get their full break-even amount; otherwise this is an increment.
 Negative results mean terminal cash can be reduced while matching the target.
 
+StandingRotation compiles a schedule already admitted by land_expectation_value. Ages are post-action:
+zero is a planted stand whose opening establishment cash has settled. At harvest the final payment, next
+establishment and annual carry settle once. The table works backward from the planted value and checks its
+opening mark against the independently computed recurring LEV. next_year_cash exposes each annual payment.
+project discounts the requested horizon's net cash and one closing-age mark, reconciling their sum exactly
+with the opening-age value. The output retains the source input digest, evidence and cash basis. This
+deterministic continuation assumes the same schedule and prices for future rotations.
+
 ## Invariants and guards
 
 Every money row, including zero cash/carry, is checked for currency/version and complete economic basis.
@@ -71,7 +79,7 @@ the future command missing-argument handler owns 147.
 
 No physical yield, thinning response, appraisal, external FA admission, spatial resolution or authenticated source
 evidence is provided. The annual-period identity does not schedule civil dates. No ContinuationSpec, arbitrary
-terminal-value credential, confirmation-policy admission, ledger posting, finite-horizon DCF wrapper or registered
+terminal-value credential, confirmation-policy admission, ledger posting, general dated-cash DCF service or registered
 verb is provided by this slice. KA-1b's undebited-thin fixture cannot serve as a physical RegimeColumn.
 BD-202/203, GATE-VAL-01 and milestone completion remain open.
 

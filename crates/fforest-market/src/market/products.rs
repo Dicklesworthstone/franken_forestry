@@ -602,6 +602,21 @@ impl ProductRegistry {
         Ok(product)
     }
 
+    /// Evidence ceiling for a current product and every quality standard it
+    /// requires. Downstream pricing and invoicing retain this dependency even
+    /// when they consume supplied measurements instead of qualifying a log.
+    pub fn effective_evidence(&self, id: Digest32) -> Result<EvidenceClass, ProductError> {
+        let product = self.spec_current(id)?;
+        let mut class = evidence::meet(&EvidenceClass::Derived, &product.evidence().class);
+        if let Some(sku) = &product.spec().sku {
+            for edition in std::iter::once(&sku.use_spec.edition).chain(&sku.use_spec.certification)
+            {
+                class = evidence::meet(&class, &self.standards[edition].evidence.class);
+            }
+        }
+        Ok(class)
+    }
+
     /// Full-fact pure qualification. More than one product may qualify; this
     /// is an eligibility result and does not create or consume a custody lot.
     pub fn qualify(

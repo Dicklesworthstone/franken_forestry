@@ -561,3 +561,35 @@ fn old_quality_labels_do_not_silently_qualify_under_a_new_standard_edition() {
         218
     );
 }
+
+#[test]
+fn effective_product_evidence_inherits_required_use_and_certification_standards() {
+    let reg = registry();
+    let mut product = with_sku(row("declared-measured"), "fixture-product-v1", None);
+    product.evidence.class = EvidenceClass::Measured;
+    product.spec.sku.as_mut().unwrap().use_spec.certification =
+        vec![RuleEditionId("fixture-cert-v1".into())];
+    for weakened in [Some("fixture-product-v1"), Some("fixture-cert-v1"), None] {
+        let mut editions = standards();
+        for standard in &mut editions {
+            standard.evidence.class = if weakened == Some(standard.id.0.as_str()) {
+                EvidenceClass::Assumed
+            } else {
+                EvidenceClass::Measured
+            };
+        }
+        let products =
+            ProductRegistry::new_with_standards(vec![product.clone()], editions, &reg).unwrap();
+        let actual = products
+            .effective_evidence(products.named("declared-measured").unwrap().id())
+            .unwrap();
+        assert_eq!(
+            actual,
+            if weakened.is_some() {
+                EvidenceClass::Assumed
+            } else {
+                EvidenceClass::Derived
+            }
+        );
+    }
+}

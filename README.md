@@ -235,6 +235,16 @@ it subtracts baseline flow once and retains the prescribed zero-price floor. Eve
 carries an explicit world-condition identity and `NotCalibrated`. These are calculations on supplied scenarios,
 with no fitted elasticity, inferred market curve, executable quote or settlement transaction.
 
+The [contract cash kernel](crates/fforest-market/src/contracts/CONTRACT.md) replays supplied lump-sum standing,
+pay-as-cut and delivered invoices, advances, partial payments and holdback releases. Scale or acceptance creates
+an invoice, while only an explicit receipt creates cash at its actual date. Recognition is a separate supplied
+event. Exact measured pricing rounds invoice gross once, then calculates holdback from that posted amount;
+every rounding is retained. A shared advance balance can be applied only once across invoices. Principal and
+held balances reconcile exactly with cash, and repeated source occurrences or overpayments are refused.
+Payment terms determine due dates independently of actual settlement dates. Actual receipts feed the existing
+core discount routine. This is a supplied-history calculation; full contract state machines, legal acceptance,
+tax treatment, refunds and financial postings remain unfinished.
+
 The [valuation kernel](crates/fforest-market/src/value/CONTRACT.md) evaluates an explicitly supplied recurring cash-flow
 schedule at a positive annual discount rate. It computes land expectation value, ranks alternatives before rounding,
 retains exact ties, and solves the terminal cash adjustment needed to match another rotation. Annual carry must be

@@ -1,8 +1,11 @@
-//! A numerical conservation guard for supplied per-product step flows.
+//! Canonical stand tree storage and a numerical guard for per-product step flows.
 //!
-//! This is the INV-GROW-2 witness check, not a growth model or tree slab. It
+//! The INV-GROW-2 witness check
 //! keeps the 701 numerical step tolerance distinct from inventory's exact
 //! 711 commit identity. All finite IEEE-754 inputs are interpreted exactly.
+
+mod slab;
+pub use slab::{PackedOrigin, SlabError, StandDensity, StandView, TreeListKey, TreeOrigin, TreeRecord, WorldTreeSlab};
 
 use fforest_core::money::wide::{WideError, WideFrac, WideInt, WorkBudget};
 use fforest_core::refusal::{REF_701, Refusal, RefusalError};

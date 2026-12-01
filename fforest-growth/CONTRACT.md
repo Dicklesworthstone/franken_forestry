@@ -18,9 +18,28 @@ and flows. State validates numerical per-product StepWitness conservation indepe
 the exact inventory identity. The caller supplies biological quantities; the crate does not
 invent coefficients or estimate growth.
 
-Full CSR tree storage, growth families, partial-cycle laws, regeneration, fitting, response
+Growth families, partial-cycle laws, regeneration, fitting, response
 cards, assimilation, evidence-ledger integration and model-output quantization remain pending.
 The cards boundary is still planned. This slice does not close BD-150/159/164/165.
+
+## Stand tree lists (BD-150, ADR-GROW-12)
+
+WorldTreeSlab takes an explicit roster keyed by realization, particle and StandId.
+It stores records in nine fixed-width columns (27 bytes of payload per tree) with
+u32 CSR offsets. StandView borrows one list. Its density calculation returns TPA,
+basal area in ft²/ac (π/576 × DBH² × TPA for DBH in inches) and basal area of
+strictly larger trees for each record. Empty listed stands are distinguishable from
+absent lists. Heights use feet. Callers own stand identity, measurement protocol,
+species and defect/damage cards, and all source validation.
+
+Construction and add_records canonicalize lists and IDs. Staged cohort additions
+merge in one second-buffer rebuild and swap only on success. The slab refuses duplicate
+lists or IDs, absent destinations, invalid crown percentages, negative or nonfinite
+tree measurements and u32 record-count overflow. Origin packs a 14-bit cohort and
+a planted, natural or ingrowth tag. The local FFOREST-GROWTH-TREE-SLAB-1 digest
+binds the roster, IDs and all packed record fields independently of insertion order.
+This slice has no biological coefficients, per-stand slack optimization, calibrated
+ingrowth timing or checkpoint format. It does not close BD-150.
 
 ## Public types and formats
 

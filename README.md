@@ -439,6 +439,24 @@ stream. Missing observations retain their ordinals and cannot silently preserve 
 explicitly admitted selection proof. Numerical crossings and caller-admitted historical crossings remain distinct;
 full proof authentication and atomic settlement publication belong to the driver.
 
+### Execute supplied management policies
+
+The [policy interpreter](crates/fforest-gym/CONTRACT.md) checks bounded, typed decision
+programs before binding their private state. It evaluates available actor observations with
+exact quantity and money arithmetic, lazy conditional branches and declared exception hooks.
+Company, ownership and stand decisions run in that order. A complete successful decision
+returns typed management, sale, reservation, measurement or abstention intents; a late failure
+leaves both the state and the emitted batch unchanged.
+
+Policy state and decision records bind the checked program and its supplied coordinate
+definitions. Missing observations stay missing, future-known observations refuse, and
+critic/evaluation channels cannot enter the actor frame. The `policy_probe` example waits
+for a supplied age threshold, emits one final-harvest intent and remembers that decision in
+later years. Consumers still admit claims, schedules, product quantities, permissions and
+physical feasibility before executing intents. This is the supplied decision kernel for
+BD-234; sealed environments, the authoritative policy binary format and full gym evaluation
+remain pending.
+
 Run the implemented APIs with the pinned Rust toolchain:
 
 ```bash
@@ -449,6 +467,7 @@ cargo test -p fforest-landbase
 cargo test -p fforest-growth
 cargo test -p fforest-market
 cargo test -p fforest-verify
+cargo test -p fforest-gym --test policy
 cargo test -p fforest-cli
 cargo run -p fforest-claim --example claim_probe
 cargo run -p fforest-claim --example causal_probe
@@ -458,6 +477,7 @@ cargo run -p fforest-growth --example stand_projection
 cargo run -p fforest-growth --example regeneration_cycle
 cargo run -p fforest-growth --example forest_cycle
 cargo run -p fforest-gym --example growth_run
+cargo run -p fforest-gym --example policy_probe
 cargo run -p fforest-market --example haul_probe
 cargo run -p fforest-market --example allocation_probe
 cargo run -p fforest-market --example allocation_custody_probe

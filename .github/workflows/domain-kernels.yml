@@ -67,6 +67,10 @@ jobs:
         run: |
           cargo run --locked -p fforest-verify --example monitors_probe
           cargo run --locked -p fforest-verify --example drift_probe
+      - name: Test bounded management policy decisions
+        run: cargo test --locked -p fforest-gym --test policy
+      - name: Run the supplied management policy example
+        run: cargo run --locked -p fforest-gym --example policy_probe
       - name: Test supervised replicate execution
         run: cargo test --locked -p fforest-runtime --test replicates
       - name: Run replicated annual growth integration

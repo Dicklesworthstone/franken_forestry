@@ -345,3 +345,97 @@ fn split_delivery_preserves_ingress_fence_and_original_cut_clock() {
     assert_eq!(state.exits()[0].lot().cohorts()[0].origin(), parent);
     assert_eq!(code(receive(&f, state, &h)), 218);
 }
+
+
+#[test]
+fn annual_cycle_cut_enters_custody_without_cutting_grown_survivors() {
+    use fforest_core::{
+        ids::MemberId,
+        kernelctl::{CancelProbe, DeterminismClass, KernelCtl, WorkBudget as CycleBudget},
+        rand::PhiloxKey,
+        time::CivilDate,
+    };
+    use fforest_growth::{
+        cycle::{
+            AnnualCycleRequest, CycleClock, CycleLimits, DatedStepContext,
+            GrowthBoundary, advance_cycle_batch,
+        },
+        projection::{BoundFiveYearTerms, FiveYearTerms, PartialCycleLaw},
+    };
+    use fforest_market::woodflow::harvest_bucking::buck_committed_harvest;
+
+    struct Continue;
+    impl CancelProbe for Continue {
+        fn requested(&self) -> bool { false }
+    }
+
+    let f = Fixture::new();
+    let mut slab = fixture::slab(vec![fixture::tree(1, 50.)]);
+    let opening_context = fixture::context();
+    let prescription = HarvestPrescription::Proportional { removal_permille: 500 };
+    let preview = fixture::prepare(&slab, prescription);
+    let profiles = f.batch(&preview);
+    let mut clock = CycleClock::new(&slab, vec![DatedStepContext {
+        context: opening_context.clone(),
+        on: CivilDate::new(1970, 1, 1).unwrap(),
+    }]).unwrap();
+    let report = advance_cycle_batch(
+        &KernelCtl {
+            seed: PhiloxKey { seed: 7, kernel: 1, tile: 0 },
+            now: at(0),
+            budget: CycleBudget { stand_years: 1, solver_iters: 0 },
+            determinism: DeterminismClass::DeterministicPerIsa,
+            cancel: &Continue,
+        },
+        &mut slab,
+        &mut clock,
+        vec![AnnualCycleRequest {
+            list: opening_context.list.clone(),
+            closing: GrowthBoundary {
+                at: at(365),
+                on: CivilDate::new(1971, 1, 1).unwrap(),
+            },
+            harvest: Some(HarvestRequest {
+                context: opening_context.clone(),
+                prescription,
+                waste: WasteDisposition::LeaveOnSite,
+                source: id(31),
+                limits: HarvestLimits::default(),
+            }),
+            establishment: None,
+        }],
+        CycleLimits::default(),
+        |post_cut, context| {
+            let terms = post_cut.stand(&context.list).unwrap().records().map(|row| FiveYearTerms {
+                rec_id: row.rec_id,
+                dds_in2: 0.,
+                bark_ratio: 1.,
+                height_increment_ft: 5.,
+                mortality_probability: 0.,
+            }).collect();
+            BoundFiveYearTerms::bind(
+                post_cut,
+                context.clone(),
+                MemberId::new("cycle-custody-supplied-member").unwrap(),
+                Some(PartialCycleLaw::CompoundSurvivalLinearIncrements),
+                terms,
+            )
+        },
+    ).unwrap();
+    let closing = slab.digest();
+    let live = slab.stand(&opening_context.list).unwrap();
+    assert_eq!(live.trees_per_acre(), &[25.]);
+    assert_eq!(live.heights_ft(), &[21.]);
+    let committed = report.stands()[0].harvest().unwrap();
+    assert_eq!(committed.report().removals[0].opening.ht_ft, 20.);
+    assert_eq!(committed.report().summary.removed_tpa, 25.);
+    let selected = buck_committed_harvest(
+        committed, &opening_context, profiles, &f.products, &f.economics(), DEFAULT_WORK_LIMIT,
+    ).unwrap();
+    let ingress = receive(&f, &empty(&f, 0), &selected).unwrap();
+    assert_eq!(ingress.commercial_quantity().fraction(), &WideFrac::integer(1000));
+    assert_eq!(ingress.retained_waste().fraction(), &WideFrac::integer(500));
+    assert_eq!(slab.digest(), closing);
+    assert_eq!(slab.stand(&opening_context.list).unwrap().trees_per_acre(), &[25.]);
+    assert_eq!(clock.boundary(&opening_context.list).unwrap().context.from, at(365));
+}

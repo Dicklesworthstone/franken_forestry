@@ -469,6 +469,19 @@ physical feasibility before executing intents. This is the supplied decision ker
 BD-234; sealed environments, the authoritative policy binary format and full gym evaluation
 remain pending.
 
+The [supplied annual environment](crates/fforest-gym/src/env/mod.rs) now executes that policy against a live
+multi-stand forest. It stages controller memory, admitted cuts, retained-tree growth, age-one planting,
+stand clocks, regeneration deadlines and the closing observation in one transaction. Late failures or
+cancellation leave the opening environment unchanged. Seven timestamped, tri-state feasibility and authority
+checks are required for every physical action; unsupported sale, reservation, measurement and treatment intents
+refuse explicitly. The actor interface receives only its current frame and due decision tiers.
+
+The `annual_policy` example retains 20 trees/ac, cuts 80, then combines 18 retained survivors with 400 planted
+survivors to reach 418 trees/ac. The next year reaches 376.2 trees/ac without repeating the cut or establishment.
+Discovery checkpoint replay reproduces the complete two-step trace. Final observations are stable at the
+horizon, and external truncation preserves continuation. Providers remain trusted, pure supplied inputs;
+sealed worlds, subannual phases and financial settlement remain separate work.
+
 Run the implemented APIs with the pinned Rust toolchain:
 
 ```bash
@@ -479,7 +492,7 @@ cargo test -p fforest-landbase
 cargo test -p fforest-growth
 cargo test -p fforest-market
 cargo test -p fforest-verify
-cargo test -p fforest-gym --test policy
+cargo test -p fforest-gym --test policy --test annual_env
 cargo test -p fforest-growth --test growth_posterior
 cargo test -p fforest-cli
 cargo run -p fforest-claim --example claim_probe
@@ -491,6 +504,7 @@ cargo run -p fforest-growth --example regeneration_cycle
 cargo run -p fforest-growth --example forest_cycle
 cargo run -p fforest-runtime --example growth_run
 cargo run -p fforest-gym --example policy_probe
+cargo run -p fforest-gym --example annual_policy
 cargo run -p fforest-growth --example growth_posterior_probe
 cargo run -p fforest-market --example haul_probe
 cargo run -p fforest-market --example allocation_probe

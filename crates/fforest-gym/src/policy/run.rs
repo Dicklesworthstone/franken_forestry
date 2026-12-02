@@ -252,60 +252,15 @@ impl Evaluation<'_> {
     }
 }
 
-pub(super) fn decide(
+pub(super) fn admit_observations<'a>(
     policy: &CheckedPolicy,
-    state: &mut PolicyState,
-    frame: &ActorFrame,
-    due: &[DecisionTier],
-) -> Result<DecisionBatch, PolicyError> {
-    decide_inner(policy, state, frame, due).map_err(|error| {
-        if error.kind == FailureKind::UnsupportedAction {
-            error
-        } else {
-            error.ineligible()
-        }
-    })
-}
-fn decide_inner(
-    policy: &CheckedPolicy,
-    state: &mut PolicyState,
-    frame: &ActorFrame,
-    due: &[DecisionTier],
-) -> Result<DecisionBatch, PolicyError> {
-    if state.policy != policy.digest {
-        return Err(invalid(
-            "state.policy",
-            "state is bound to a different checked policy",
-        ));
-    }
-    if state
-        .last_epoch
-        .is_some_and(|previous| frame.at <= previous)
-    {
-        return Err(invalid(
-            "epoch",
-            "duplicate or reordered logical decision epoch",
-        ));
-    }
+    frame: &'a ActorFrame,
+) -> Result<(BTreeMap<ChannelId, &'a ActorObservation>, BoxPoint), PolicyError> {
     if frame.rung < policy.program.rung_min {
         return Err(invalid(
             "rung",
             "observation rung is below the policy minimum",
         ));
-    }
-    if due.is_empty() || due.len() > 3 {
-        return Err(invalid(
-            "tiers",
-            "supply one to three distinct declared due tiers",
-        ));
-    }
-    let tiers: BTreeSet<_> = due.iter().copied().collect();
-    if tiers.len() != due.len()
-        || tiers
-            .iter()
-            .any(|tier| !policy.program.tiers.iter().any(|entry| &entry.tier == tier))
-    {
-        return Err(invalid("tiers", "duplicate or undeclared due tier"));
     }
     if frame.observations.len() > MAX_CHANNELS {
         return Err(exhausted(
@@ -363,6 +318,65 @@ fn decide_inner(
             }
         }
     }
+    Ok((observations, point))
+}
+
+pub(super) fn decide(
+    policy: &CheckedPolicy,
+    state: &mut PolicyState,
+    frame: &ActorFrame,
+    due: &[DecisionTier],
+) -> Result<DecisionBatch, PolicyError> {
+    decide_inner(policy, state, frame, due).map_err(|error| {
+        if error.kind == FailureKind::UnsupportedAction {
+            error
+        } else {
+            error.ineligible()
+        }
+    })
+}
+fn decide_inner(
+    policy: &CheckedPolicy,
+    state: &mut PolicyState,
+    frame: &ActorFrame,
+    due: &[DecisionTier],
+) -> Result<DecisionBatch, PolicyError> {
+    if state.policy != policy.digest {
+        return Err(invalid(
+            "state.policy",
+            "state is bound to a different checked policy",
+        ));
+    }
+    if state
+        .last_epoch
+        .is_some_and(|previous| frame.at <= previous)
+    {
+        return Err(invalid(
+            "epoch",
+            "duplicate or reordered logical decision epoch",
+        ));
+    }
+    if frame.rung < policy.program.rung_min {
+        return Err(invalid(
+            "rung",
+            "observation rung is below the policy minimum",
+        ));
+    }
+    if due.is_empty() || due.len() > 3 {
+        return Err(invalid(
+            "tiers",
+            "supply one to three distinct declared due tiers",
+        ));
+    }
+    let tiers: BTreeSet<_> = due.iter().copied().collect();
+    if tiers.len() != due.len()
+        || tiers
+            .iter()
+            .any(|tier| !policy.program.tiers.iter().any(|entry| &entry.tier == tier))
+    {
+        return Err(invalid("tiers", "duplicate or undeclared due tier"));
+    }
+    let (observations, point) = admit_observations(policy, frame)?;
     let inside = policy
         .program
         .domain

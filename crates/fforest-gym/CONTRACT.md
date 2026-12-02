@@ -1,15 +1,19 @@
 # fforest-gym contract
 
-Status: supplied policy decision kernel implemented (partial BD-234, §27.4).
-The sealed environment, authoritative policy format and arena remain planned.
+Status: supplied policy decision kernel and annual policy-to-forest environment
+implemented (partial BD-231/233/234, §27.4). The sealed environment,
+authoritative policy/trace formats and arena remain planned.
 
 ## Purpose, layer, closure and unlock
 
 Owns (§31.4 atlas): sealed worlds, env, policies, baselines, scores, arena;
 the future fforest-sealer bin uses a separate OS user (INV-P1).
-The implemented wire and policy modules are pure K4. They depend only on
-S0 fforest-core; they do not read files, clocks, environment variables,
-network services, runtime state or sealed-world data. Closure: main.
+The implemented wire, policy and env modules are pure K4. The wire and
+policy value layer uses S0 fforest-core; env composes the K1 fforest-growth
+annual cycle. A policy adapter implements env::Controller, preserving the
+policy-to-env dependency direction. These modules do not read files, clocks,
+environment variables, network services, runtime state or sealed-world data.
+Closure: main.
 
 ## Supplied policy decision kernel
 
@@ -56,8 +60,9 @@ Consumers must perform those admissions before executing an intent.
   A successful decision swaps the state exactly once.
 - This supplied API accepts one complete decision per distinct ForestTime;
   duplicate and reordered times refuse with unchanged state. The caller must
-  supply all due tiers in that call. The planned environment's same-date
-  event/phase multiplexing and full DecisionEpoch ordering are separate work.
+  supply all due tiers in that call. The annual environment supplies exactly
+  one such decision per opening boundary. Same-date event/phase multiplexing
+  and full DecisionEpoch ordering are separate work.
 
 ## Actor projection and domain
 
@@ -67,7 +72,10 @@ Hidden channel metadata is neither inspected, copied nor hashed; only its
 forbidden name/access class is retained. Unknown and duplicate frame channels
 refuse. Every supplied observation carries a ClaimRef and available_at;
 future-known observations refuse 108, even if the DAG would not read them.
-Claim admission and any non-leak proof remain the driver's responsibility.
+Claim admission and any process-level non-leak proof remain the driver's
+responsibility. The supplied annual driver admits the complete opening and
+closing frames before publication and passes only the stored opening frame
+and due tiers to the controller.
 
 An absent observation or an observation with value None remains missing.
 Reading either invokes refusal 605, never a manufactured zero. An untaken
@@ -145,6 +153,132 @@ the policy, time, rung, opening/closing state digests, canonical actor
 observations and claim references, all per-tier visit counts, handled
 refusals and emitted declaration-order arguments. None is a certificate,
 registered policy, ledger event, calibrated claim or permission grant.
+
+## Supplied annual environment
+
+env::AnnualEnvironment owns a complete WorldTreeSlab, its digest-bound
+CycleClock, private controller state, current ActorFrame, management stand
+settings, regeneration obligations, epoch/end state and trace root. The
+constructor requires one common annual boundary and calendar, a complete
+canonical stand roster, and unique actor stand names. Sim and Shadow worlds
+are admitted; Real and Replay worlds are refused. Supplied horizon, limits,
+initial state and controller identity are bound into the environment identity.
+This is a discovery/execution projection, not an authoritative WorldSpec.
+
+step takes a KernelCtl, the next annual boundary, all due tiers, explicit
+growth/observation recipe identities, optional supplied survival evidence,
+and pure feasibility, growth and observation providers. The controller sees
+only its current admitted ActorFrame and due tiers. Hidden physical state,
+future observations, the horizon, growth terms and kernel seed are not passed
+through that actor interface. The native Controller trait is trusted
+discovery code; State::clone must fork all mutable controller state. The
+checked policy adapter uses the existing privately owned PolicyState.
+
+Decisions occupy [opening, horizon). The closing observation is admitted even
+when it is the final observation at the horizon. No actor is evaluated at H.
+An ended environment returns the same FinalObservation and trace without
+running callbacks, consuming work, or advancing clocks. ExternalTruncation
+keeps the bootstrap flag; AbsorbingEnd removes it. Absorption is a trusted
+supplied environment input, not an action or an inferred land sale.
+
+### Feasibility and executable actions
+
+Every non-abstention intent requires seven explicit, ordered supplied results:
+Units, GreenUp, Smz, Aac, Capacity, Cash and Authority. Every result binds an
+evidence source, availability time, optional exclusive expiry and
+Pass/Fail/Indeterminate verdict. Missing, reordered, future, expired,
+indeterminate or failing evidence cannot grant permission. The environment
+checks this protocol; it does not invent the underlying rules, financial
+balances, authority, calibration or supporting evidence.
+
+The executable subset is deliberately finite:
+
+- SitePrep changes the supplied site-preparation state used for later
+  establishment; its physical response remains the growth provider's job.
+- Dispersed Retain sets a share from 0 through 1,000 before a cut.
+- FromBelow Thin accepts a positive residual TPA or basal-area target in
+  the current management-age window and uses the existing harvest kernel.
+- FinalHarvest uses its age window, supplied retention and explicit waste
+  disposition. At most one cut is allowed per stand per annual transaction.
+- Plant accepts positive typed species/stock doses and an available supplied
+  survival table. Multiple planting intents form one age-one establishment
+  batch with distinct cohort indices. Planting is admitted following a final
+  cut, for an open regeneration obligation, or on an empty physical stand.
+  A new management rotation starts at age one; retained physical cohorts
+  keep their original origin/age metadata.
+- Regenerate(Plant) creates or tightens a positive plant-by requirement after
+  a final cut or against an existing open obligation. It cannot extend a
+  deadline. Abstain remains an explicit no-op in the action log.
+
+All other treatments, unsupported geometries, Sell, Reserve and Measure
+refuse. No intent is silently dropped and no cash, revenue, reservation,
+measurement or authority effect is fabricated. Within each tier the declared
+execution order is preserved; tiers execute Company, Ownership, Stand.
+Preparation must precede planting, and retention must precede the cut it
+governs. Existing growth kernels admit actual tree geometry, density,
+species support, biological context and supplied survival terms.
+
+### Atomicity, obligations and resource limits
+
+The whole annual operation runs against one private snapshot. Policy state,
+tree removals, mortality/growth, age-one establishment, clocks, management
+ages, plant-by obligations, final observation and receipt encoding publish
+with one final assignment. Failure at any point, including a late observation,
+byte ceiling or final cancellation poll, leaves all owned state unchanged.
+Failed decisions retain inspectable proposed-action logs with applied=false.
+Rollback cannot undo effects in a caller callback, so providers must be pure.
+
+The driver reserves all world stand-years from the caller's one shared budget
+before actor or growth execution. The child cycle receives only that
+reservation. The receipt returns the remaining budget for subsequent steps.
+Native annual growth claims DeterministicPerIsa, never portable bit-exact
+arithmetic. Cancellation is polled before work, between actions/phases, and
+immediately before publication. Resource ceilings bound stands, physical
+records, actions, obligation history, epochs and receipt bytes; callers may
+lower but cannot raise them.
+
+A nonzero final removal (or a cut emptying the stand) can create the supplied
+plant-by obligation. Requirements persist through empty stands and across
+epochs. A successful planting records satisfaction at the planting boundary,
+not the later age-one establishment boundary. Crossing an unmet deadline
+refuses the whole transition; reaching the deadline exactly still permits
+planting at that boundary. A later Regenerate action may tighten a deadline
+but cannot postpone it. Original obligation identity/source are retained.
+
+### Discovery checkpoints and supplied traces
+
+checkpoint and restore are opaque in-process Discovery operations.
+Evaluation mode refuses both with 622. Checkpoints contain the entire owned
+snapshot and trace, bound to the initial environment, policy and horizon.
+Restore validates those bindings and the controller/physical digests before
+replacing state. A checkpoint from another world, policy, horizon or initial
+state cannot be transplanted. Replay requires the same pure external
+providers; no process isolation or immutable provider implementation is
+established by this API.
+
+Successful receipts use FFOREST-SUPPLIED-ENV-1, not FMT-GYMTRACE-1. Their
+canonical bytes bind opening/closing state digests, action order and guard
+evidence, physical growth digests/member identity, harvest source and
+establishment event identities, observations, obligations, supplied recipe
+identities, seed commitment, actual determinism and logical stand-year cost.
+The owned receipt also retains the complete physical cycle reports; canonical
+bytes do not serialize every floating-point report field. Trace roots chain
+complete successful supplied step projections.
+They are inspectable supplied projections, not registry certificates or an
+authoritative wire format. Full subannual phases, delayed measurements,
+reservation release, financial settlement, calibrated WorldSpec production,
+sealed-process restrictions and authoritative score/arena integration remain
+separate work.
+
+tests/annual_env.rs covers the continuous cut/plant/grow known answer,
+late-guard/model/observation rollback, every cancellation poll, shared work
+reservation, persistent and tightened regeneration requirements, final
+observation/bootstrap behavior, complete checkpoint replay and transplant
+refusal, action ordering, unsupported intents, and repeated hidden-growth
+changes with fixed actor bytes. examples/annual_policy.rs executes the
+checked policy through two annual steps and reproduces its trace after
+restoration using explicitly synthetic growth, survival and guard inputs.
+Execution results belong to the test run, not to these source declarations.
 
 ## Refusals and validation
 

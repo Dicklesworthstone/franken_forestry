@@ -8,6 +8,7 @@
 
 mod actions;
 mod arithmetic;
+mod environment;
 mod record;
 mod run;
 

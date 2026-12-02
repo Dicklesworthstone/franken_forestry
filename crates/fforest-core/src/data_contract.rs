@@ -5,6 +5,15 @@
 
 use crate::canonical::{Canonical, Error, Value, obj, require_fields, variant};
 
+/// S0 material passed from the sealer to ingest for FMT-MILLKEY-1 (BD-041).
+/// This data type grants no access to sealed worlds. Its file codec and OS
+/// permissions belong to the sealer/ingest boundary, not this pure module.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MillRankKey {
+    pub rank_key: crate::rand::PhiloxKey,
+    pub haul_cells: Vec<crate::ids::CellId>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LicenceTier {
     T1PublicDomain,

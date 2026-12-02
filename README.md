@@ -65,6 +65,8 @@ The dependency-free [core crate](crates/fforest-core/src/lib.rs) provides these 
 | [`units`](crates/fforest-core/src/units/mod.rs) | Checked rational arithmetic, typed quantities, 21 registered units, exact definitional conversions, explicit moisture conversions and admitted decimal quantities; edition-aware measurement identities, directional card mappings, distribution specifications, exact validity boxes and immutable conversion-card data |
 | [`snapshot`](crates/fforest-core/src/snapshot.rs) | Immutable publication metadata, witness-independent snapshot identity, stored and reference-only document references, and canonical provenance bytes |
 | [`money`](crates/fforest-core/src/money.rs) | Basis-aware money with admitted accounting-unit scales, all nine signed rounding laws, checked exact arithmetic and certified annual/continuous discounting with replayable proof records |
+| [`rand`](crates/fforest-core/src/rand.rs) | Identity-keyed, indexed Philox draws and named seed roots; one stand's extra draws do not shift another stand's stream |
+| [`kernelctl`](crates/fforest-core/src/kernelctl.rs) | Logical time, declared determinism, replicate/identity key composition, atomic work budgets and cooperative cancellation for pure kernels |
 
 Unit arithmetic preserves dimension, basis and the admitted unit definition. Green and oven-dry mass are distinct
 types. Exact quantities enter arithmetic through an explicit `UnitRegistry`; matching numeric unit IDs alone do
@@ -78,6 +80,12 @@ Temporal queries distinguish when a fact was valid, collected, available and rec
 include a record only when its availability interval ends at or before the decision and its sequence is inside the
 supplied cell anchor. Publication queries match both source and vintage. Snapshot identity excludes the attached
 witness, so adding witness evidence does not change the identity of the publication it describes.
+
+Simulation draws now bind realization space, replicate, process family, member, entity and linked event or
+occurrence. They can be accessed in any order without changing another entity's draws. The shared kernel
+controller charges stand-years and solver iterations before work, preserves both counters when a mixed charge
+fails, and keeps cancellation or exhaustion latched for that invocation. Kernels publish only complete results.
+The controls are pure library APIs; the asupersync replicate scheduler and sealed gym remain pending.
 
 The [ledger crate](crates/fforest-ledger/CONTRACT.md) provides durable CAS storage, framed append-only journals,
 anchored rebuildable projections and read-only verification of committed history and its transitive evidence.

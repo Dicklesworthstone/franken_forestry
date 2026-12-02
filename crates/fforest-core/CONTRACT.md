@@ -35,6 +35,44 @@ admission of empirical card corpora remain separate work.
 
 ## Public types and formats
 
+### Deterministic draws and bounded execution (BD-041)
+
+`rand` implements the ADR-DET-02 logical identity tuple, named gate seed roots,
+and indexed Philox4x32-10 draws through the L-03 lift. Every identity uses the
+specified fixed little-endian bytes, length-prefixed UTF-8 fields and distinct
+none/event/occurrence tags. Oversized fields fail before allocation or narrowing.
+The first 96 BLAKE3 derive-key bits supply seed/tile; the registered kernel word
+remains separate. No mutable global cursor, entropy source or runtime is used.
+`kernelctl::draw_key` composes replicate and identity keys in the prescribed
+`FFOREST-PHILOX-1/draw` domain. The independent identity and SeedRoot goldens,
+Random123 known answers and no-op/reordering tests live in `tests/random_identity.rs`.
+These reproducible keys provide no cryptographic secrecy or authentication.
+
+`KernelCtl` carries the replicate key, logical `ForestTime`, stand-year and
+solver-iteration allowances, determinism class and a caller-provided `CancelProbe`.
+One `WorkMeter` is shared by all substeps of an invocation. Charges happen before
+work; a mixed charge debits both dimensions atomically or neither. `at_step`
+counts accepted nonempty work batches, not scalar operations. Zero-sized charges
+only poll cancellation. The first stop remains latched, so clearing a flag or
+retrying a smaller charge cannot resume a partially failed invocation. Kernels
+stage output privately and check cancellation again at publication boundaries;
+the `Kernel` trait returns a complete result or `KernelStop`. Cancellation and
+exhaustion retain exit 4; domain refusals retain their registered code and exit.
+
+Determinism classes are ordered Exact, BitwisePortable, DeterministicPerIsa,
+ThreadVariant, with strict canonical variant spellings. A weaker class cannot
+satisfy a stronger requirement. `math_path` always selects the deterministic lift
+for Exact/BitwisePortable and allows ISA math only when explicitly permitted.
+Class selection itself is not a certificate; floating-point helpers cannot
+establish Exact arithmetic, and ThreadVariant remains uncertifiable.
+`tests/kernel_control.rs` checks cancellation before work and publication, budget
+atomicity, full-width counters, refusal propagation and paired-draw invariance.
+
+`data_contract::MillRankKey` carries a rank key and an explicitly ordered haul-cell
+list. The sealer's protected-file codec, runtime replicate scheduling, certificate
+admission and registry kernel-word uniqueness remain downstream responsibilities.
+This library slice does not close BD-041's complete acceptance or runtime gates.
+
 `Color` supplies checked Verified, Validated and Estimated DTOs for BD-045. Its P-8 codec validates
 estimator identities and dispersion parameters; closed exact enclosures and validity boxes retain
 their checked shapes. A decoded label authenticates no source evidence or calibration certificate.

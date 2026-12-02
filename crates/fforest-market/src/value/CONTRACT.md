@@ -182,3 +182,24 @@ The supplied continuation is not a registered ConfirmationTask policy or FMT-CAP
 BD-203, common-draw tornado/return decomposition, CLI reachability and formal gate evidence remain open.
 Focused validation: `cargo test -p fforest-market --test dated_dcf`; synthetic demonstration:
 `cargo run -p fforest-market --example dated_dcf_probe` (the same $100,000 settled now vs after60days).
+
+## Owner capture and actual receipts (§20.3)
+
+`capture::capture_value` computes the checked S0 ValueBridge for one declared lever and baseline. Physical
+surplus is exact unit improvement times quantity/quoted denominator, with complete quantity admission and
+one aggregate HalfEven export. Aggregate physical output cannot acquire a per-acre label without an explicit
+normalization. Fixed-stumpage no-pass-through, delivered capture, fractional sharing and supplied party
+allocations retain their distinct assumptions. A sharing allocation rounds the owner once and gives the
+exact minor-unit residual to the other party, conserving every cent.
+
+Owner cash is mandatory and separate from allocation: either an explicitly sourced scenario amount or the
+actual-receipt difference between two immutable contract replays on the same world, through date and money
+basis. Unpaid invoices and recognition create no cash. Even empty reports retain replay availability and
+evidence. Contract totals cannot be relabeled per denominator. All source dates must be available at the
+knowledge time. Physical evidence remains separate from capture/cash/cost evidence; overall evidence is their
+meet with a Derived ceiling. The record retains all assumptions, source identities, admitted money/quantity
+definitions and rounding inputs. Costs are signed changes against the baseline, including explicit savings.
+
+This is a bounded conditional calculation, not source authentication, a payment or an admitted contract.
+It does not certify nonoverlapping headroom across different levers or claim to complete BD-700/203.
+Tests: `cargo test -p fforest-market --test owner_capture`. Example: `owner_capture_probe`.

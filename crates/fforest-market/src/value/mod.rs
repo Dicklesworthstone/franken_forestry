@@ -7,6 +7,7 @@
 //! only when requested. This module does not predict yields or admit a
 //! continuation policy for confirmation.
 
+pub mod capture;
 pub mod dcf;
 mod lev;
 mod record;

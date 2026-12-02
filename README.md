@@ -317,6 +317,14 @@ available at the knowledge date, with scenario draws and carry treatment consist
 cash rounds once after certified discounting. The example values the same $100,000 receipt at $100,000 today
 or $99,201.18 after 60 days at a supplied 5% annual rate. This is a conditional calculation, not an admitted appraisal.
 
+The owner-capture bridge now carries a physical improvement through its declared party allocation to owner
+receipts and six explicit cost/risk categories. Checked S0 `ValueBridge` records conserve total surplus and
+owner cash exactly; pure transfers add no surplus. `capture_value` can calculate unit savings against an exact
+quantity, allocate a supplied share without losing rounding cents, and import actual receipt differences from
+contract histories. The plan's $3/t saving on 100,000 tonnes produces $300,000 of surplus but owner net values
+of $0 under fixed stumpage, $75,000 under the supplied sharing contract, and $225,000 under delivered sale.
+Unpaid allocations stay separate from receipts, and physical and capture evidence retain separate limits.
+
 The [harvest-timing kernel](crates/fforest-market/src/value/timing.rs) compares cutting now with holding under
 explicitly supplied prices, yields, carry and bare-land continuation. Its one-step calculation reproduces the
 plan's $20.91/tonne break-even price. A sparse finite-state solver chooses a contingent cutting policy and compares
@@ -384,6 +392,7 @@ cargo run -p fforest-market --example price_process_probe
 cargo run -p fforest-core --example money_probe
 cargo run -p fforest-market --example lev_probe
 cargo run -p fforest-market --example dated_dcf_probe
+cargo run -p fforest-market --example owner_capture_probe
 cargo run -p fforest-market --example timing_probe
 cargo run -p fforest-verify --example scores_probe
 cargo run -p fforest-verify --example monitors_probe

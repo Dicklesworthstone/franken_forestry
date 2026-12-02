@@ -5,6 +5,9 @@
 
 use crate::canonical::{Canonical, Error, Value, obj, require_fields, variant};
 
+mod capture;
+pub use capture::{CaptureCosts, CaptureMechanism, CaptureParty, ValueBridge, ValueBridgeInput};
+
 /// S0 material passed from the sealer to ingest for FMT-MILLKEY-1 (BD-041).
 /// This data type grants no access to sealed worlds. Its file codec and OS
 /// permissions belong to the sealer/ingest boundary, not this pure module.

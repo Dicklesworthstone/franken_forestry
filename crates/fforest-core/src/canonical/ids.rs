@@ -578,3 +578,32 @@ mod tests {
         }
     }
 }
+impl super::Canonical for crate::ids::ClaimRef {
+    fn to_value(&self) -> super::Value {
+        super::obj([
+            ("id", self.id.to_value()),
+            ("assessment", self.assessment.to_value()),
+        ])
+    }
+    fn from_value(value: &super::Value) -> Result<Self, super::Error> {
+        super::require_fields(value, &["id", "assessment"])?;
+        Ok(Self {
+            id: crate::ids::ClaimId::from_value(value.get("id").expect("checked fields"))?,
+            assessment: Option::<crate::ids::Digest32>::from_value(
+                value.get("assessment").expect("checked fields"),
+            )?,
+        })
+    }
+}
+
+impl super::Canonical for crate::ids::EvidenceRef {
+    fn to_value(&self) -> super::Value {
+        super::obj([("digest", self.digest.to_value())])
+    }
+    fn from_value(value: &super::Value) -> Result<Self, super::Error> {
+        super::require_fields(value, &["digest"])?;
+        Ok(Self {
+            digest: crate::ids::Digest32::from_value(value.get("digest").expect("checked fields"))?,
+        })
+    }
+}

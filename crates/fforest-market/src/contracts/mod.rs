@@ -996,7 +996,7 @@ fn bounded(text: &str, field: &str) -> Result<(), ContractError> {
     }
     Ok(())
 }
-fn check_world(world: &WorldKind) -> Result<(), ContractError> {
+pub(crate) fn check_world(world: &WorldKind) -> Result<(), ContractError> {
     match world {
         WorldKind::Sim { truth, .. } => {
             if truth.sealed_classes().len() > 256 {

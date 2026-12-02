@@ -1,9 +1,10 @@
 //! Origin-side golden generator for the §31.7 lifts L-01 (fs-blake3), L-02 (fs-math det, dd, eft, payne), L-03
-//! (fs-rand philox) and L-04 (fs-eproc), B3D-WP-14-04 and B3D-WP-14-60. std only; not a workspace member. `run.sh`
-//! builds it with rustc against the origin crates compiled from a `git archive` export of the FF-SIM-00 pin, on the
-//! pin's own rust-toolchain channel, and it writes the lift's `origin.json` (canonical P-8 JSON) to stdout.
+//! (fs-rand philox), L-04 (fs-eproc) and L-06 (fs-rand qmc), B3D-WP-14-04 and B3D-WP-14-60. std only; not a
+//! workspace member. `run.sh` builds it with rustc against the origin crates compiled from a `git archive` export of
+//! the FF-SIM-00 pin, on the pin's own rust-toolchain channel, and it writes the lift's `origin.json` (canonical P-8
+//! JSON) to stdout.
 //!
-//! usage: gen <L-01|L-02|L-03|L-04> <inputs.json>
+//! usage: gen <L-01|L-02|L-03|L-04|L-06> <inputs.json>
 //!
 //! The draw rule (the forestry golden re-derives `inputs.json` with the lifted code and must get the same bytes):
 //! - `seed` and `tile` are the first 12 bytes, little-endian, of BLAKE3 derive_key("FFOREST-SEEDROOT-1") over the
@@ -21,6 +22,12 @@
 //!   from draw (p + 1)·2^32 + 2^16 + i, and each step's outputs go into the path's BLAKE3 `Trace` (the forestry
 //!   golden `crates/fforest-verify/src/monitors/eproc_golden.rs` documents every rule). origin.json holds the 1,000
 //!   digests and the e-value arithmetic over the paths' ends.
+//! - L-06: Owen seed k (k < 16) = word 0 | word 1 << 32 of draw k; its 64 point indices are word 0 of draws
+//!   16 + 64k + i (i < 64). origin.json holds, as BLAKE3 over each coordinate's f64 bits (little-endian) in order:
+//!   `Sobol::new(d).points(10,000)` for d = 1..=10 (with point 9,999 of d = 10 in full); per seed,
+//!   `Sobol::new(10).point_with_owen_scramble` at points 0..1,024 then its 64 indices (with point 0 in full); and the
+//!   origin test fixtures `Sobol::scrambled(4, 0xA11CE)` points 0..128 and `Sobol::scrambled(4, 0xB0B)` points 0..64,
+//!   with `Sobol::new(6).point_with_owen_scramble` under 0x4655_4c4c_5041_5448 at its seven indices in full.
 
 use std::io::Write;
 
@@ -436,10 +443,108 @@ fn l04(text: &str) -> String {
     )
 }
 
+/// BLAKE3 over the little-endian bytes of each f64's bits, in order.
+fn f64_stream_digest(xs: impl IntoIterator<Item = f64>) -> String {
+    let mut h = fs_blake3::Blake3::new();
+    for x in xs {
+        h.update(&x.to_bits().to_le_bytes());
+    }
+    h.finalize().to_hex()
+}
+
+fn bit_rows(rows: &[Vec<f64>]) -> String {
+    let row = |r: &Vec<f64>| nums(&r.iter().map(|x| x.to_bits()).collect::<Vec<_>>());
+    format!("[{}]", rows.iter().map(row).collect::<Vec<_>>().join(","))
+}
+
+/// The origin's fixture seeds (fs-rand qmc.rs tests `owen_preserves_net_and_replays` and
+/// `caller_selected_owen_scramble_reuses_directions_exactly`) and the reuse test's indices.
+const L06_SEED_A11CE: u64 = 0xA11CE;
+const L06_SEED_B0B: u64 = 0xB0B;
+const L06_SEED_REUSE: u64 = 0x4655_4c4c_5041_5448;
+const L06_REUSE_INDICES: [u32; 7] = [0, 1, 2, 7, 31, 255, u32::MAX];
+
+fn l06(text: &str) -> String {
+    use fs_rand::qmc::{MAX_SOBOL_DIM, Sobol};
+    let one = |k: &str| match ints_after(text, k).as_slice() {
+        [v] => *v,
+        other => fail(&format!("`{k}` holds {} numbers, want 1", other.len())),
+    };
+    let points = u32::try_from(one("points")).unwrap_or_else(|_| fail("`points` exceeds u32"));
+    let prefix = u32::try_from(one("prefix")).unwrap_or_else(|_| fail("`prefix` exceeds u32"));
+    let seeds = ints_after(text, "seeds");
+    let indices: Vec<Vec<u32>> = ints_after(text, "indices")
+        .chunks(64)
+        .map(|c| c.iter().map(|&i| u32::try_from(i).unwrap_or_else(|_| fail("an index exceeds u32"))).collect())
+        .collect();
+    if MAX_SOBOL_DIM != 10 || seeds.len() != 16 || indices.len() != 16 || indices.iter().any(|r| r.len() != 64) {
+        fail("L-06 wants MAX_SOBOL_DIM 10, 16 seeds and 16 × 64 indices");
+    }
+    // (a) Unscrambled: Sobol::new(d).points(points) for d in 1..=10, one digest each, and point points-1 of d = 10.
+    let mut unscrambled = Vec::new();
+    let mut last = Vec::new();
+    for d in 1..=MAX_SOBOL_DIM {
+        let pts = Sobol::new(d).points(points);
+        unscrambled.push(f64_stream_digest(pts.iter().copied()));
+        if d == MAX_SOBOL_DIM {
+            last = pts[pts.len() - d..].to_vec();
+        }
+    }
+    // (c) Scrambled: per seed, Sobol::new(10).point_with_owen_scramble at points 0..prefix, then the seed's 64
+    // indices; one digest each, and point 0 in full.
+    let s10 = Sobol::new(MAX_SOBOL_DIM);
+    let mut scrambled = Vec::new();
+    let mut heads = Vec::new();
+    for (seed, idx) in seeds.iter().zip(&indices) {
+        let mut buf = vec![0.0; MAX_SOBOL_DIM];
+        let mut all = Vec::new();
+        for n in (0..prefix).chain(idx.iter().copied()) {
+            s10.point_with_owen_scramble(n, &mut buf, *seed);
+            if n == 0 && all.is_empty() {
+                heads.push(buf.clone());
+            }
+            all.extend_from_slice(&buf);
+        }
+        scrambled.push(f64_stream_digest(all));
+    }
+    // (b) The origin's seeded fixtures: scrambled(4, 0xA11CE) points 0..128 (its stratification runs m ≤ 7),
+    // scrambled(4, 0xB0B) points 0..64 (its seed-sensitivity check), and new(6) with the reuse seed at its indices.
+    let fixture = |dim: usize, seed: u64, n: u32| {
+        let s = Sobol::scrambled(dim, seed);
+        let mut buf = vec![0.0; dim];
+        let mut all = Vec::new();
+        for i in 0..n {
+            s.point(i, &mut buf);
+            all.extend_from_slice(&buf);
+        }
+        f64_stream_digest(all)
+    };
+    let reuse_gen = Sobol::new(6);
+    let reuse: Vec<Vec<f64>> = L06_REUSE_INDICES
+        .iter()
+        .map(|&i| {
+            let mut buf = vec![0.0; 6];
+            reuse_gen.point_with_owen_scramble(i, &mut buf, L06_SEED_REUSE);
+            buf
+        })
+        .collect();
+    format!(
+        "{{\"fixture_owen_a11ce_blake3\":\"{}\",\"fixture_owen_b0b_blake3\":\"{}\",\"fixture_reuse_bits\":{},\
+         \"scrambled_blake3\":{},\"scrambled_head_bits\":{},\"unscrambled_blake3\":{},\"unscrambled_last_bits\":{}}}",
+        fixture(4, L06_SEED_A11CE, 128),
+        fixture(4, L06_SEED_B0B, 64),
+        bit_rows(&reuse),
+        strings(&scrambled),
+        bit_rows(&heads),
+        strings(&unscrambled),
+        nums(&last.iter().map(|x| x.to_bits()).collect::<Vec<_>>())
+    )
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [lift, inputs] = args.as_slice() else {
-        fail("usage: gen <L-01|L-02|L-03|L-04> <inputs.json>")
+        fail("usage: gen <L-01|L-02|L-03|L-04|L-06> <inputs.json>")
     };
     let text = std::fs::read_to_string(inputs).unwrap_or_else(|e| fail(&format!("{inputs}: {e}")));
     let out = match lift.as_str() {
@@ -447,6 +552,7 @@ fn main() {
         "L-02" => l02(&text),
         "L-03" => l03(&text),
         "L-04" => l04(&text),
+        "L-06" => l06(&text),
         other => fail(&format!("no generator for {other}")),
     };
     std::io::stdout()

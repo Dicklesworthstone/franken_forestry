@@ -94,6 +94,18 @@ path = "crates/fs-eproc/src/hardening.rs"
 blob = "fc50a17d49d8c539261206ecf4694c2e1816855c"
 edits = ["81432dd739ed3f5ec0d6e35293194c550c3d2b04d18c17e2ec4efed930b15237", "ab48533f12cd37afaea527fc4aadd9aa31d663c71a9f94249390770c9ed98682"]
 excluded_ranges = []
+[[lift]]
+id = "L-06"
+origin = "frankensim"
+rev = "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+target = "fforest-core::lift::qmc"
+golden = "lift::golden::l06_sobol_matches_origin"
+unlock = "M0"
+[[lift.file]]
+path = "crates/fs-rand/src/qmc.rs"
+blob = "85b397a29245f21ffc314961024bb3fd81645f30"
+edits = ["4d96be387e316a101a828e802548841414ce2a651758fde0a60bd0df34993618", "b0b4baf475c89335ee5315e96d39639d091892cd5af3ea47a946bfd9989500e0"]
+excluded_ranges = ["1–29", "32–46", "218–972"]
 [[analogue]]
 id = "A-01"
 origin = "frankensim"

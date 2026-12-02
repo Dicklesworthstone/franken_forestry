@@ -369,10 +369,20 @@ in place (INV-SCOPE-3).
   (`crate::payne`, `crate::dd`, `crate::eft` → `crate::lift::…`), one registered patch per file that has any (eft.rs
   has none). `dd` and `payne` are crate-visible: `payne`'s origin-public helpers serve FrankenSim's own tests, so its
   `mod` line also carries `#[allow(dead_code)]`. All four `mod` lines carry `#[rustfmt::skip]`.
+- L-06 `lift::qmc` (BD-445): fs-rand `qmc.rs` lines 30–31 (`MAX_SOBOL_DIM` = 10) and 47–217 (the Joe–Kuo D6 head,
+  `Sobol` and `owen_scramble`); the module docs and imports, the CBC block and the lattice code with the origin tests
+  are left out (`excluded_ranges = ["1–29", "32–46", "218–972"]`). The one code change is the Owen re-key (B3D-WP-14-05):
+  `fs_rand::Stream` is not lifted, so `owen_scramble` calls `lift::philox::philox4x32_10` with the origin's word layout
+  (`[idx lo, idx hi, dim, 0x0E11]`, key `[seed lo, seed hi]`), keeping the u64 seed signatures, and the scrambled points
+  equal the origin's bitwise at every seed. At most 10 dimensions are quasi-random (`Sobol::new(11)` panics); further
+  axes take keyed Philox draws until UA-FSIM-13. Use `Sobol::scrambled` or `point_with_owen_scramble`;
+  `owen_scramble` is private.
 
 The goldens (`lift::golden`, forestry's own) compare each lift with origin outputs generated at the pin from frozen
 corpora under `tests/golden/lift/<id>/` (`crates/xtask/golden_gen/`). L-02's covers 10⁴ left-to-right `Dd` sums and
-`sin`, `cos`, `tan` of 10⁴ arguments, 5,000 of them above 2²⁰, bitwise. While FF-SIM-00 is not a retrievable P-10 pin
+`sin`, `cos`, `tan` of 10⁴ arguments, 5,000 of them above 2²⁰, bitwise. L-06's covers the unscrambled points of
+`Sobol::new(d)`, d = 1–10, 10⁴ each, the origin's stratification fixtures and the Owen-scrambled points at 16 drawn
+seeds, compared through BLAKE3 over every coordinate's f64 bits. While FF-SIM-00 is not a retrievable P-10 pin
 the rows stay `candidate`; no origin-corpus certification or GATE-LIFT-01 pass is asserted.
 
 ## Verbs and gates

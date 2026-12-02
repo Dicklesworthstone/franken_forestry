@@ -23,6 +23,14 @@
 //! hardening.rs: header, `super::` and `det` rewrites). Its fixture trees are two-member workspaces (fforest-core,
 //! which `lift::det` lives in, and fforest-verify, which the golden runs in). `bash e2e/wp14_lift_l04.sh` collects
 //! its steps.
+//!
+//! BD-445 (L-06, fs-rand qmc.rs → `fforest-core::lift::qmc`) runs over its one file and two patches (the header with
+//! the removal of lines 1–29, 32–46 and 218–972; the Owen re-key of B3D-WP-14-05). Its origin is rebuilt by undoing
+//! both registered patches and must hash to the pinned blob. Beyond the clean golden it runs every
+//! `lift::golden::l06_` test in the replayed target at 1 and 4 test threads (Owen own-seed stability; fforest-core may
+//! not spawn threads itself) and the 12-axis growth fixture; its planted copies keep the excluded
+//! `use crate::{Stream, StreamKey, …}` import, change one Joe–Kuo byte, alter the blob, rewrite a path no patch
+//! declares, edit the header or shorten the origin path. `bash e2e/wp14_lift_l06.sh` collects its steps.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -2022,5 +2030,622 @@ fn lift_l04_e2e() {
     let target_dir = run.join("cargo-target");
     l04_real_tree_steps(&mut log, &target_dir);
     l04_fixture(&mut log, &run, &target_dir);
+    finish(&log);
+}
+
+// ----------------------------------------------------------------------------------------------- L-06 (BD-445)
+
+const L06_ORIGIN: &str = "crates/fs-rand/src/qmc.rs";
+const L06_TARGET: &str = "crates/fforest-core/src/lift/qmc.rs";
+const L06_GOLDEN: &str = "lift::golden::l06_sobol_matches_origin";
+const L06_EXCLUDED: [(u32, u32); 3] = [(1, 29), (32, 46), (218, 972)];
+/// The kept origin lines: `MAX_SOBOL_DIM` (30–31) and `JOE_KUO` through `owen_scramble` (47–217).
+const L06_KEPT: [(u32, u32); 2] = [(30, 31), (47, 217)];
+/// The re-key: the `StreamKey` construction (origin lines 200–204) goes and the draw (line 212) is rewritten.
+const L06_STREAM_KEY: (usize, usize) = (200, 204);
+const L06_DRAW: usize = 212;
+const L06_REKEYED: &str = "        let flip = crate::lift::philox::philox4x32_10([idx as u32, (idx >> 32) as u32, dim, 0x0E11], [seed as u32, (seed >> 32) as u32])[0] & 1;\n";
+/// The origin's import (lines 24–28), excluded.
+const L06_IMPORT: [&str; 5] = [
+    "use crate::{\n",
+    "    Stream, StreamKey,\n",
+    "    cbc::{CbcAdmissionError, CbcBudget, CbcProblem},\n",
+    "    cbc_exec::{CbcControl, CbcExecError, CbcExecutor, CbcRunStatus, CbcTileShape},\n",
+    "};\n",
+];
+/// The fforest-core unit tests named `lift::golden::l06_*`.
+const L06_CORE_TESTS: usize = 17;
+
+/// L-06's one file as the fixture uses it: the pinned blob id, the origin rebuilt by undoing both registered patches
+/// (last first), and the registered patches (header and exclusions; the Owen re-key).
+struct L06File {
+    blob: String,
+    origin: Vec<u8>,
+    patches: Vec<String>,
+}
+
+fn l06_file() -> L06File {
+    let row = real_row("L-06");
+    let f = &row.files[0];
+    let patches: Vec<String> = f
+        .edits
+        .iter()
+        .map(|e| {
+            String::from_utf8(read(&repo().join(PATCHES).join(format!("{e}.patch"))))
+                .expect("a UTF-8 patch")
+        })
+        .collect();
+    let mut lines = lifts::origin_lines(&read(&repo().join(L06_TARGET)));
+    for p in patches.iter().rev() {
+        let p = lifts::parse_patch(p.as_bytes()).expect("the registered patch parses");
+        lines = lifts::apply(&lines, &reversed(&p)).expect("the registered patch undoes");
+    }
+    L06File {
+        blob: xtask::pins::hex_id(&f.blob),
+        origin: lines.into_iter().flat_map(|(l, _)| l).collect(),
+        patches,
+    }
+}
+
+/// The L-06 fixture as written: its row, patch texts in edit order, target and the origin they replay.
+struct L06Written {
+    row: LiftRow,
+    patches: Vec<String>,
+    target: Vec<u8>,
+    origin: Vec<u8>,
+}
+
+impl L06Written {
+    fn named(&self) -> Vec<(String, String)> {
+        self.patches
+            .iter()
+            .map(|t| (sha256::hex(t.as_bytes()), t.clone()))
+            .collect()
+    }
+
+    /// Replace the patches by `texts` (each named by its SHA-256) and the target by their replay with no
+    /// excluded-range check: the target is what the patches make, whatever the row declares.
+    fn set_patches_and_target(&mut self, texts: Vec<String>) {
+        self.row.files[0].edits = texts.iter().map(|t| sha256::hex(t.as_bytes())).collect();
+        let bytes: Vec<Vec<u8>> = texts.iter().map(|t| t.clone().into_bytes()).collect();
+        self.target = lifts::replay(&self.origin, &bytes, &[])
+            .expect("the planted patches replay")
+            .1;
+        self.patches = texts;
+    }
+}
+
+/// The registered header-and-exclusion patch with its four header lines rebuilt for a fixture origin at `commit`.
+fn l06_fixture_first_patch(registered: &str, commit: &str) -> String {
+    let real = first_lines(&String::from_utf8_lossy(&read(&repo().join(L06_TARGET))), 4);
+    let fixture = lifts::header(
+        "frankensim",
+        L06_ORIGIN,
+        commit,
+        &sha256::hex(LICENSE),
+        "L-06",
+        &L06_EXCLUDED,
+    );
+    let mut text = registered.to_owned();
+    for (r, f) in real.iter().zip(&fixture) {
+        let (from, to) = (format!("\n+{r}\n"), format!("\n+{f}\n"));
+        assert_eq!(text.matches(&from).count(), 1, "{r}");
+        text = text.replacen(&from, &to, 1);
+    }
+    text
+}
+
+fn l06_written(f: &L06File, commit: &str) -> L06Written {
+    let texts = vec![
+        l06_fixture_first_patch(&f.patches[0], commit),
+        f.patches[1].clone(),
+    ];
+    let bytes: Vec<Vec<u8>> = texts.iter().map(|t| t.clone().into_bytes()).collect();
+    let (path, target) =
+        lifts::replay(&f.origin, &bytes, &L06_EXCLUDED).expect("the fixture patches replay");
+    assert_eq!(path, L06_TARGET);
+    L06Written {
+        row: LiftRow {
+            id: "L-06".into(),
+            origin: "frankensim".into(),
+            rev: lifts::full_id(commit).expect("rev"),
+            target: format!("{CORE}::lift::qmc"),
+            golden: L06_GOLDEN.into(),
+            unlock: Milestone::M0,
+            files: vec![LiftFile {
+                path: L06_ORIGIN.into(),
+                blob: lifts::full_id(&f.blob).expect("blob"),
+                edits: texts.iter().map(|t| sha256::hex(t.as_bytes())).collect(),
+                excluded_ranges: L06_EXCLUDED.to_vec(),
+            }],
+        },
+        patches: texts,
+        target,
+        origin: f.origin.clone(),
+    }
+}
+
+fn l06_tree(root: &Path, w: &L06Written, o: &Origin, retrieval: Retrieval) {
+    tree_parts(
+        root,
+        std::slice::from_ref(&w.row),
+        &w.named(),
+        &[(L06_TARGET, w.target.clone())],
+        o,
+        retrieval,
+    );
+}
+
+/// The first FFOREST-REF-519 line of `err` naming L-06 and holding every one of `needles`.
+fn l06_refusal(err: &str, needles: &[&str]) -> Option<String> {
+    err.lines()
+        .find(|l| {
+            l.contains("FFOREST-REF-519")
+                && l.contains("L-06")
+                && needles.iter().all(|n| l.contains(n))
+        })
+        .map(str::to_owned)
+}
+
+/// `text` with every hunk header `@@ -a,b +c,d @@` replaced by `f(k, [a, b, c, d])`, k counting the hunks.
+fn l06_hunk_headers(text: &str, f: impl Fn(usize, [usize; 4]) -> [usize; 4]) -> String {
+    let mut out = String::new();
+    let mut k = 0;
+    for line in text.split_inclusive('\n') {
+        let Some(rest) = line.strip_prefix("@@ -") else {
+            out.push_str(line);
+            continue;
+        };
+        let (ranges, tail) = rest.split_once(" @@").expect("a hunk header");
+        let (old, new) = ranges.split_once(" +").expect("old and new ranges");
+        let pair = |r: &str| -> [usize; 2] {
+            let (s, l) = r.split_once(',').expect("start,len");
+            [s.parse().expect("a start"), l.parse().expect("a length")]
+        };
+        let ([a, b], [c, d]) = (pair(old), pair(new));
+        let [a, b, c, d] = f(k, [a, b, c, d]);
+        out.push_str(&format!("@@ -{a},{b} +{c},{d} @@{tail}"));
+        k += 1;
+    }
+    out
+}
+
+/// A step's marker line (`<marker> {...}`) wherever libtest's own output put it on its line.
+fn l06_marker(text: &str, marker: &str) -> Vec<String> {
+    text.lines()
+        .filter_map(|l| l.find(marker).map(|i| l[i..].to_owned()))
+        .collect()
+}
+
+/// Real-tree steps: the row, both patch digests, the kept and excluded lines at the pin, check-lifts, the header.
+fn l06_real_tree_steps(log: &mut Log, target_dir: &Path) {
+    let row = real_row("L-06");
+    let ok = xtask::pins::hex_id(&row.rev) == PIN
+        && row.unlock == Milestone::M0
+        && row.target == format!("{CORE}::lift::qmc")
+        && row.golden == L06_GOLDEN
+        && row.files.len() == 1
+        && row.files[0].path == L06_ORIGIN
+        && row.files[0].excluded_ranges == L06_EXCLUDED
+        && row.files[0].edits.len() == 2;
+    log.step(
+        "row_fields",
+        &repo().join(REGISTRY),
+        &format!("L-06 row: rev {PIN}, unlock M0, target {CORE}::lift::qmc, golden {L06_GOLDEN}, one file {L06_ORIGIN} excluded 1–29, 32–46, 218–972, two patches (header and exclusions; the Owen re-key)"),
+        &format!(
+            "rev {}, unlock {:?}, target {}, golden {}, files {:?}",
+            xtask::pins::hex_id(&row.rev),
+            row.unlock,
+            row.target,
+            row.golden,
+            row.files.iter().map(|f| (&f.path, &f.excluded_ranges, f.edits.len())).collect::<Vec<_>>()
+        ),
+        ok,
+        None,
+    );
+    let mut bad = Vec::new();
+    let mut patch_paths = Vec::new();
+    for e in &row.files[0].edits {
+        let p = repo().join(PATCHES).join(format!("{e}.patch"));
+        if sha256::hex(&fs::read(&p).unwrap_or_default()) != *e {
+            bad.push(e.clone());
+        }
+        patch_paths.push(p);
+    }
+    log.step_inputs(
+        "patch_digests",
+        &patch_paths,
+        "each of the two registered patch files' SHA-256 equals its name",
+        &format!(
+            "{} patches; not hashing to their names: {bad:?}",
+            patch_paths.len()
+        ),
+        patch_paths.len() == 2 && bad.is_empty(),
+        None,
+    );
+
+    // The kept lines at the pin: the origin rebuilt from the target is the pinned blob (SHA-1 over the git blob
+    // object), the excluded ranges are the complement of 30–31 and 47–217 in its 972 lines, and the target is the
+    // header and exactly those lines, but for the re-key.
+    let file = l06_file();
+    let mut object = format!("blob {}\0", file.origin.len()).into_bytes();
+    object.extend_from_slice(&file.origin);
+    let blob_ok = xtask::sha1::hex(&object) == file.blob;
+    let origin: Vec<&[u8]> = file.origin.split_inclusive(|&b| b == b'\n').collect();
+    let kept = |n: usize| {
+        L06_KEPT
+            .iter()
+            .any(|&(a, b)| a as usize <= n && n <= b as usize)
+    };
+    let mut complement: Vec<(u32, u32)> = Vec::new();
+    for n in (1..=origin.len()).filter(|&n| !kept(n)) {
+        let n = u32::try_from(n).expect("a line number");
+        match complement.last_mut() {
+            Some(last) if last.1 + 1 == n => last.1 = n,
+            _ => complement.push((n, n)),
+        }
+    }
+    let target_bytes = read(&repo().join(L06_TARGET));
+    let target: Vec<&[u8]> = target_bytes.split_inclusive(|&b| b == b'\n').collect();
+    let expected: Vec<&[u8]> = (1..=origin.len())
+        .filter(|&n| kept(n) && !(L06_STREAM_KEY.0..=L06_STREAM_KEY.1).contains(&n))
+        .map(|n| origin[n - 1])
+        .collect();
+    let differing: Vec<(&[u8], &[u8])> = expected
+        .iter()
+        .zip(target.iter().skip(4))
+        .filter(|(o, t)| o != t)
+        .map(|(o, t)| (*o, *t))
+        .collect();
+    let rekey_only = differing == [(origin[L06_DRAW - 1], L06_REKEYED.as_bytes())]
+        && origin[L06_DRAW - 1] == b"        let flip = Stream::at(key, idx)[0] & 1;\n";
+    // Distinctive excluded lines (no kept line repeats them), the `Stream, StreamKey` import among them: none survives.
+    let kept_set: std::collections::BTreeSet<&[u8]> = (1..=origin.len())
+        .filter(|&n| kept(n))
+        .map(|n| origin[n - 1])
+        .collect();
+    let distinctive: Vec<&[u8]> = (1..=origin.len())
+        .filter(|&n| !kept(n))
+        .map(|n| origin[n - 1])
+        .filter(|l| !kept_set.contains(l))
+        .collect();
+    let survivors = distinctive.iter().filter(|l| target.contains(l)).count();
+    let import_excluded = L06_IMPORT
+        .iter()
+        .all(|l| distinctive.contains(&l.as_bytes()));
+    log.step(
+        "excluded_ranges_complement",
+        &repo().join(L06_TARGET),
+        "at the pin (origin rebuilt from the target, SHA-1 = the row's blob 85b397a2…, 972 lines) the row's excluded ranges are the complement of the kept lines 30–31 and 47–217; the target is the header and exactly those lines, but for the re-key (StreamKey lines 200–204 gone, line 212's draw rewritten); no distinctive excluded line (the `use crate::{Stream, StreamKey, …}` import among them) survives",
+        &format!(
+            "blob matches {blob_ok}; origin {} lines; complement {complement:?}; target {} lines for {} kept; differing kept lines {}; re-key only {rekey_only}; distinctive excluded {}, surviving {survivors}; import excluded {import_excluded}",
+            origin.len(),
+            target.len(),
+            expected.len(),
+            differing.len(),
+            distinctive.len()
+        ),
+        blob_ok
+            && origin.len() == 972
+            && complement == L06_EXCLUDED
+            && target.len() == 4 + expected.len()
+            && expected.len() == 168
+            && rekey_only
+            && distinctive.len() > 500
+            && survivors == 0
+            && import_excluded,
+        None,
+    );
+
+    let (exit, out, err) = check_lifts_real_tree(target_dir);
+    let prefix = "[\"L-06/origin_generator\",";
+    let gen_met = out
+        .split(prefix)
+        .nth(1)
+        .is_some_and(|r| r.split(']').next().is_some_and(|x| x.ends_with("true")));
+    let st = status_of(&out, "L-06");
+    log.step_inputs(
+        "check_lifts",
+        &[repo().join(L06_TARGET), repo().join(REGISTRY)],
+        "`xtask check-lifts` on the real tree exits 0; L-06 `verified` (FF-SIM-00 fetched from FrankenSim's `main`, replayed under its excluded ranges, golden agrees); results row L-06/origin_generator met",
+        &format!("exit {exit}; {st}; generator row met {gen_met}; stderr {}", err.trim()),
+        exit == 0 && st.starts_with("verified") && st.contains("agree") && gen_met,
+        Some(exit),
+    );
+    let licence = first_lines(
+        &String::from_utf8_lossy(&read(&repo().join("crates/xtask/src/blake3.rs"))),
+        2,
+    )[1]
+    .trim_start_matches("//! Licence: LICENSE sha256 ")
+    .to_owned();
+    let rebuilt = lifts::header(
+        "frankensim",
+        L06_ORIGIN,
+        PIN,
+        &licence,
+        "L-06",
+        &L06_EXCLUDED,
+    );
+    let head = first_lines(&String::from_utf8_lossy(&target_bytes), 4);
+    log.step(
+        "header_rebuild",
+        &repo().join(L06_TARGET),
+        "the target's first four lines equal the header rebuilt from the row (`Excluded: 1–29, 32–46, 218–972`; licence digest: L-08's, the same origin LICENSE at the same rev)",
+        &format!("{head:?}"),
+        head == rebuilt,
+        None,
+    );
+}
+
+/// `cargo test` of fforest-core's library in the fixture tree `root` with `args` after `--`; (exit, stdout + stderr).
+fn l06_core_tests(root: &Path, target_dir: &Path, args: &[&str]) -> (Option<i32>, String) {
+    let out = Command::new(env!("CARGO"))
+        .args([
+            "test",
+            "--locked",
+            "--offline",
+            "-p",
+            CORE,
+            "--lib",
+            "--manifest-path",
+        ])
+        .arg(root.join("Cargo.toml"))
+        .arg("--")
+        .args(args)
+        .current_dir(root)
+        .env("CARGO_TARGET_DIR", target_dir)
+        .output()
+        .expect("cargo test");
+    (
+        out.status.code(),
+        format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        ),
+    )
+}
+
+/// The `test result:` line without its timing.
+fn l06_result(text: &str) -> String {
+    text.lines()
+        .find(|l| l.starts_with("test result:"))
+        .map(|l| l.split("; finished").next().unwrap_or(l).to_owned())
+        .unwrap_or_default()
+}
+
+/// The fixture steps: the clean replay and golden, Owen stability, the 12-axis fixture, the planted copies and an
+/// Unverified pin.
+fn l06_fixture(log: &mut Log, run: &Path, target_dir: &Path) {
+    let file = l06_file();
+    let o = origin_repo_files(&run.join("origin"), &[(L06_ORIGIN, file.origin.as_slice())]);
+    let clean = l06_written(&file, &o.commit);
+
+    let root = run.join("clean");
+    l06_tree(&root, &clean, &o, remote_ref(&o));
+    let (exit, out, err) = check_lifts(&root, &[], target_dir);
+    let st = status_of(&out, "L-06");
+    log.step(
+        "golden_once",
+        &root.join(L06_TARGET),
+        &format!("clean fixture: exit 0; L-06 verified, replayed under its excluded ranges, and its golden `{L06_GOLDEN}` ran exactly once and passed"),
+        &format!("exit {exit}; {st}; stderr {}", err.trim()),
+        exit == 0 && st.starts_with("verified") && st.contains(&format!("golden `{L06_GOLDEN}` agree")),
+        Some(exit),
+    );
+
+    // Owen own-seed stability: every `lift::golden::l06_` test in the replayed target, at 1 and at 4 test threads;
+    // `l06_owen_own_seed_stable` checks two runs and two evaluation layouts against the origin's streams and prints a
+    // digest of all 16, which must agree between the thread counts.
+    let threads = |n: &str| {
+        l06_core_tests(
+            &root,
+            target_dir,
+            &["lift::golden::l06_", "--test-threads", n, "--nocapture"],
+        )
+    };
+    let ((c1, t1), (c4, t4)) = (threads("1"), threads("4"));
+    let (m1, m4) = (
+        l06_marker(&t1, "L06-OWEN-STABLE "),
+        l06_marker(&t4, "L06-OWEN-STABLE "),
+    );
+    let want_result = format!("test result: ok. {L06_CORE_TESTS} passed; 0 failed");
+    log.step(
+        "owen_stability",
+        &root.join(L06_TARGET),
+        &format!("the {L06_CORE_TESTS} `lift::golden::l06_` tests pass at --test-threads 1 and 4; `l06_owen_own_seed_stable` (two runs, one lane vs four, each stream the origin's) prints one identical L06-OWEN-STABLE digest in both"),
+        &format!(
+            "exit {c1:?} / {c4:?}; {} / {}; markers {m1:?} / {m4:?}",
+            l06_result(&t1),
+            l06_result(&t4)
+        ),
+        c1 == Some(0)
+            && c4 == Some(0)
+            && l06_result(&t1).starts_with(&want_result)
+            && l06_result(&t4).starts_with(&want_result)
+            && m1.len() == 1
+            && m1 == m4,
+        c4.or(c1),
+    );
+
+    let (c, t) = l06_core_tests(
+        &root,
+        target_dir,
+        &[
+            "--exact",
+            "lift::golden::l06_twelve_axis_fixture",
+            "lift::golden::l06_twelve_axis_keys_recorded",
+            "--nocapture",
+        ],
+    );
+    let marker = l06_marker(&t, "L06-TWELVE-AXIS ");
+    log.step_inputs(
+        "twelve_axis",
+        &[
+            root.join(L06_TARGET),
+            root.join(CORE_DIR).join("tests/golden/lift/L-06/twelve_axis.json"),
+        ],
+        "the 12-axis growth fixture: axes 1–10 from one Sobol::scrambled(10, seed) (never an 11th dimension; Sobol::new(11) panics with the origin's message), axes 11–12 from lift::philox under the fixture's recorded keys; both twelve-axis tests pass",
+        &format!("exit {c:?}; {}; {marker:?}", l06_result(&t)),
+        c == Some(0)
+            && l06_result(&t).starts_with("test result: ok. 2 passed; 0 failed")
+            && marker
+                == ["L06-TWELVE-AXIS {\"axes\":12,\"qmc_axes\":10,\"philox_axes\":2,\"points\":8,\"sobol_11_panics\":true}"],
+        c,
+    );
+
+    // (step, plant, the planted file relative to the fixture root, needles of the refusal line).
+    type L06Plant = Box<dyn Fn(&mut L06Written)>;
+    let planted: Vec<(&str, L06Plant, &str, Vec<&str>)> = vec![
+        // The origin's `use crate::{Stream, StreamKey, …}` import (lines 24–28) kept as context by patch 1: every
+        // later hunk moves down five lines, the patches still replay, and the row still excludes 1–29.
+        (
+            "planted_import",
+            Box::new(|w: &mut L06Written| {
+                let removed: String = L06_IMPORT.iter().map(|l| format!("-{l}")).collect();
+                let context: String = L06_IMPORT.iter().map(|l| format!(" {l}")).collect();
+                assert_eq!(w.patches[0].matches(&removed).count(), 1);
+                let first = w.patches[0].replacen(&removed, &context, 1);
+                let first = l06_hunk_headers(&first, |k, [a, b, c, d]| {
+                    if k == 0 {
+                        [a, b, c, d + 5]
+                    } else {
+                        [a, b, c + 5, d]
+                    }
+                });
+                let second =
+                    l06_hunk_headers(&w.patches[1], |_, [a, b, c, d]| [a + 5, b, c + 5, d]);
+                w.set_patches_and_target(vec![first, second]);
+                let text = String::from_utf8_lossy(&w.target).into_owned();
+                assert!(
+                    text.contains(&L06_IMPORT.concat()),
+                    "the import survives in the planted target"
+                );
+            }),
+            L06_TARGET,
+            vec![
+                L06_ORIGIN,
+                "origin line 24 lies in an excluded range but survives the patches",
+            ],
+        ),
+        // One byte of the Joe–Kuo table (m = 13 → 15, still odd and < 2^4, so `Sobol::new` accepts it).
+        (
+            "l06_planted_joe_kuo_byte_refuses_519",
+            Box::new(|w: &mut L06Written| {
+                let text = String::from_utf8_lossy(&w.target).into_owned();
+                assert_eq!(text.matches("    (4, 4, &[1, 3, 5, 13]),\n").count(), 1);
+                w.target = text
+                    .replacen(
+                        "    (4, 4, &[1, 3, 5, 13]),\n",
+                        "    (4, 4, &[1, 3, 5, 15]),\n",
+                        1,
+                    )
+                    .into_bytes();
+            }),
+            L06_TARGET,
+            vec![L06_TARGET, "differs from the replayed origin"],
+        ),
+        (
+            "l06_planted_altered_blob_refuses_519",
+            Box::new(|w: &mut L06Written| {
+                w.row.files[0].blob = lifts::full_id(&"0".repeat(40)).expect("blob");
+            }),
+            REGISTRY,
+            vec![L06_ORIGIN, "an origin byte changed"],
+        ),
+        // A path change no patch declares: the re-keyed draw through the equivalent `super::philox` (it compiles; only
+        // the replay can tell).
+        (
+            "l06_planted_undeclared_rewrite_refuses_519",
+            Box::new(|w: &mut L06Written| {
+                let text = String::from_utf8_lossy(&w.target).into_owned();
+                assert_eq!(
+                    text.matches("crate::lift::philox::philox4x32_10(").count(),
+                    1
+                );
+                w.target = text
+                    .replacen(
+                        "crate::lift::philox::philox4x32_10(",
+                        "super::philox::philox4x32_10(",
+                        1,
+                    )
+                    .into_bytes();
+            }),
+            L06_TARGET,
+            vec![L06_TARGET, "differs from the replayed origin"],
+        ),
+        // The header's `Excluded:` line is rebuilt from the row: claiming `none` refuses.
+        (
+            "l06_planted_header_edit_refuses_519",
+            Box::new(|w: &mut L06Written| {
+                let text = String::from_utf8_lossy(&w.target).replacen(
+                    "//! Excluded: 1–29, 32–46, 218–972\n",
+                    "//! Excluded: none\n",
+                    1,
+                );
+                w.target = text.into_bytes();
+            }),
+            L06_TARGET,
+            vec![L06_TARGET, "header line 4"],
+        ),
+        // The §31.7 short label `fs-rand/src/qmc.rs`, not the repository-root path.
+        (
+            "l06_origin_path_unresolved_refuses_519",
+            Box::new(|w: &mut L06Written| {
+                w.row.files[0].path = "fs-rand/src/qmc.rs".into();
+            }),
+            REGISTRY,
+            vec!["fs-rand/src/qmc.rs", "does not resolve"],
+        ),
+    ];
+    for (name, plant, input, needles) in planted {
+        let root = run.join(name);
+        let mut w = l06_written(&file, &o.commit);
+        plant(&mut w);
+        l06_tree(&root, &w, &o, remote_ref(&o));
+        let (exit, out, err) = check_lifts(&root, &[], target_dir);
+        let line = l06_refusal(&err, &needles);
+        log.step(
+            name,
+            &root.join(input),
+            &format!("exit 8; a check-lifts line FFOREST-REF-519 naming L-06 and {needles:?}"),
+            &format!(
+                "exit {exit}; {}; {}",
+                status_of(&out, "L-06"),
+                line.clone().unwrap_or_else(|| err.trim().to_owned())
+            ),
+            exit == 8 && line.is_some(),
+            Some(exit),
+        );
+    }
+
+    let root = run.join("unverified");
+    l06_tree(&root, &clean, &o, Retrieval::Unverified);
+    let (exit, out, err) = check_lifts(
+        &root,
+        &["--origin", o.work.to_str().expect("utf-8")],
+        target_dir,
+    );
+    let st = status_of(&out, "L-06");
+    log.step(
+        "l06_unverified_pin_reports_candidate",
+        &root.join(L06_TARGET),
+        "Unverified FF-SIM-00 replayed with --origin: exit 0, status candidate (replayed, golden run), never verified",
+        &format!("exit {exit}; {st}; stderr {}", err.trim()),
+        exit == 0 && st.starts_with("candidate") && st.contains("agree"),
+        Some(exit),
+    );
+}
+
+#[test]
+fn lift_l06_e2e() {
+    let mut log = Log {
+        bead: "BD-445",
+        failed: vec![],
+    };
+    let run = run_dir("l06");
+    let target_dir = run.join("cargo-target");
+    l06_real_tree_steps(&mut log, &target_dir);
+    l06_fixture(&mut log, &run, &target_dir);
     finish(&log);
 }

@@ -4,14 +4,14 @@
 # that export with the export's own rust-toolchain channel, and gen.rs writes origin.json to stdout. The script then
 # writes generator.json {argv, toolchain, stdout_blake3, archive_tree} beside it.
 #
-# usage: FRANKENSIM_GIT_DIR=<clone holding the pin> bash crates/xtask/golden_gen/run.sh <L-01|L-02|L-03|L-04>
+# usage: FRANKENSIM_GIT_DIR=<clone holding the pin> bash crates/xtask/golden_gen/run.sh <L-01|L-02|L-03|L-04|L-06>
 # The clone path is read from the environment so the recorded argv names no local path.
 set -euo pipefail
 
-lift=${1:?usage: FRANKENSIM_GIT_DIR=<clone> bash crates/xtask/golden_gen/run.sh <L-01|L-02|L-03|L-04>}
+lift=${1:?usage: FRANKENSIM_GIT_DIR=<clone> bash crates/xtask/golden_gen/run.sh <L-01|L-02|L-03|L-04|L-06>}
 # The corpus lives in the lift's target crate.
 case "$lift" in
-  L-01 | L-02 | L-03) crate=fforest-core ;;
+  L-01 | L-02 | L-03 | L-06) crate=fforest-core ;;
   L-04) crate=fforest-verify ;;
   *) echo "run.sh: no generator for $lift" >&2; exit 2 ;;
 esac
@@ -32,7 +32,7 @@ pin=$(awk -v id="\"$lift\"" '
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/fforest-golden-gen.XXXXXX")
 mkdir "$scratch/export" "$scratch/build"
 # Only the members the build reads (the full tree is hundreds of MB); archive_tree still names the pin's whole tree.
-git -C "$src" archive --format=tar "$pin" -- rust-toolchain.toml Cargo.toml crates/fs-rand/src/philox.rs \
+git -C "$src" archive --format=tar "$pin" -- rust-toolchain.toml Cargo.toml crates/fs-rand/src \
   crates/fs-blake3/src crates/fs-math/src/det.rs crates/fs-math/src/det/extended.rs crates/fs-math/src/dd.rs \
   crates/fs-math/src/eft.rs crates/fs-math/src/payne.rs crates/fs-eproc/src/lib.rs crates/fs-eproc/src/bernoulli.rs \
   crates/fs-eproc/src/hardening.rs |
@@ -54,10 +54,14 @@ version=$(awk -F'"' '/^\[workspace\.package\]/ { ws = 1; next } /^\[/ { ws = 0 }
 [ -n "$version" ] || { echo "run.sh: the export has no workspace version" >&2; exit 2; }
 CARGO_PKG_VERSION=$version rc --crate-type rlib --crate-name fs_eproc --cfg 'feature="conformal-hardening"' \
   -L "$scratch/build" --extern fs_math="$scratch/build/libfs_math.rlib" "$scratch/export/crates/fs-eproc/src/lib.rs"
+# L-06: fs-rand whole and unchanged (qmc's Owen draws go through its own Stream), on the fs_math above (fs-rand reads
+# only fs_math::det).
+CARGO_PKG_VERSION=$version rc --crate-type rlib --crate-name fs_rand -L "$scratch/build" \
+  --extern fs_math="$scratch/build/libfs_math.rlib" "$scratch/export/crates/fs-rand/src/lib.rs"
 rc --crate-type bin --crate-name gen -L "$scratch/build" \
   --extern philox="$scratch/build/libphilox.rlib" --extern fs_blake3="$scratch/build/libfs_blake3.rlib" \
   --extern fs_math="$scratch/build/libfs_math.rlib" --extern fs_eproc="$scratch/build/libfs_eproc.rlib" \
-  "$here/gen.rs"
+  --extern fs_rand="$scratch/build/libfs_rand.rlib" "$here/gen.rs"
 
 "$scratch/build/gen" "$lift" "$dir/inputs.json" >"$dir/origin.json"
 digest=$(b3sum --no-names "$dir/origin.json")

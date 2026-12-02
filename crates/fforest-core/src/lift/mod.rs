@@ -18,6 +18,8 @@ pub(crate) mod dd;
 #[rustfmt::skip]
 #[allow(dead_code)]
 pub(crate) mod payne;
+#[rustfmt::skip]
+pub mod qmc;
 
 #[cfg(test)]
 mod golden;

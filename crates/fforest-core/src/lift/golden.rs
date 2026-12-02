@@ -1,5 +1,5 @@
-//! Goldens of the fforest-core lifts (the FMT-LIFT-1 `golden` of rows L-01, L-02 and L-03). Forestry's own code, never
-//! part of a lifted file; `xtask check-lifts` runs each golden alone with
+//! Goldens of the fforest-core lifts (the FMT-LIFT-1 `golden` of rows L-01, L-02, L-03 and L-06). Forestry's own code,
+//! never part of a lifted file; `xtask check-lifts` runs each golden alone with
 //! `cargo test -p fforest-core --locked -- --exact <golden>`.
 //!
 //! The corpora live under `crates/fforest-core/tests/golden/lift/<lift id>/` (B3D-WP-14-04, B3D-WP-14-60): `inputs.json`
@@ -16,15 +16,20 @@
 //!   vectors is `l02_element` of draw 10,000 + k and of the previous element of its vector; trig argument i
 //!   (i < 10,000) is `l02_trig_arg(i, draw 2^32 + i)`, the first 5,000 with |x| ≤ 2^20 (`TRIG_DOMAIN`) and the rest
 //!   above it. inputs.json lists the lengths and the arguments' f64 bits; origin.json the origin's f64 bits.
+//! - L-06: Owen seed k (k < 16) is word 0 | word 1 << 32 of draw k, and its 64 point indices are word 0 of draws
+//!   16 + 64k + i (i < 64); every seed also covers points 0..1,024.
 //!
 //! The 160,000 L-03 blocks are compared through one BLAKE3 per key over their little-endian bytes (and each key's
-//! first block in full), so `origin.json` stays small; any differing bit changes that key's digest.
+//! first block in full), so `origin.json` stays small; any differing bit changes that key's digest. L-06 does the same
+//! with f64 bits: one BLAKE3 per dimension count over all 10⁴ unscrambled points (550,000 coordinates in all), one per
+//! corpus seed over its 1,088 scrambled points, and one per origin test fixture, with sample points in full.
 
 use super::dd::Dd;
 use super::det::{TRIG_DOMAIN, cos, sin, sin_cos, tan};
 use super::hash::{Blake3, DomainHasher, hash_bytes, hash_domain};
 use super::payne::reduce_pio2_large;
 use super::philox::{philox4x32_10, philox4x32_10_batch};
+use super::qmc::{MAX_SOBOL_DIM, Sobol};
 use core::f64::consts::{FRAC_2_PI, FRAC_PI_2};
 
 const SEEDROOT: &str = "FFOREST-SEEDROOT-1";
@@ -58,6 +63,12 @@ fn file(lift: &str, name: &str) -> String {
         ("L-02", "inputs.json") => include_str!("../../tests/golden/lift/L-02/inputs.json"),
         ("L-02", "origin.json") => include_str!("../../tests/golden/lift/L-02/origin.json"),
         ("L-02", "generator.json") => include_str!("../../tests/golden/lift/L-02/generator.json"),
+        ("L-06", "inputs.json") => include_str!("../../tests/golden/lift/L-06/inputs.json"),
+        ("L-06", "origin.json") => include_str!("../../tests/golden/lift/L-06/origin.json"),
+        ("L-06", "generator.json") => include_str!("../../tests/golden/lift/L-06/generator.json"),
+        ("L-06", "twelve_axis.json") => {
+            include_str!("../../tests/golden/lift/L-06/twelve_axis.json")
+        }
         _ => panic!("no golden file {lift}/{name}"),
     }
     .to_owned()
@@ -74,6 +85,7 @@ fn source(rel: &str) -> String {
         "src/lift/dd.rs" => include_str!("dd.rs"),
         "src/lift/eft.rs" => include_str!("eft.rs"),
         "src/lift/payne.rs" => include_str!("payne.rs"),
+        "src/lift/qmc.rs" => include_str!("qmc.rs"),
         _ => panic!("no embedded source {rel}"),
     }
     .to_owned()
@@ -973,6 +985,658 @@ fn l02_target_headers_name_their_origin() {
             }
         }
     }
+}
+
+// ------------------------------------------------------------------------------------------------------------- L-06
+
+const L06_DOMAIN: &str = "GATE-LIFT-01/L-06/v1";
+const L06_SEEDS: u64 = 16;
+const L06_INDICES: u64 = 64;
+/// Points 0..L06_PREFIX of every corpus seed are scrambled before its drawn indices.
+const L06_PREFIX: u32 = 1024;
+/// Unscrambled points per dimension count, for each count 1..=10.
+const L06_POINTS: u32 = 10_000;
+const L06_INPUTS_B3: &str = "32f0834cc934670748a6b6157fea3418e49c06cd36d28c8596d634d659fa2d17";
+const L06_ORIGIN_B3: &str = "08b748c29ffffef16f101e03559b1146b791d07b27302ebd196b17298a515b8e";
+const L06_TWELVE_AXIS_B3: &str = "f64c81871a9a2c5ddaecfe6f219fad9118efec94d5d1a177f6acfdb906834a51";
+/// The origin test fixtures' seeds (fs-rand qmc.rs at the pin): `owen_preserves_net_and_replays` scrambles under
+/// 0xA11CE and 0xB0B; `caller_selected_owen_scramble_reuses_directions_exactly` under the third, at its seven indices.
+const L06_SEED_A11CE: u64 = 0xA11CE;
+const L06_SEED_B0B: u64 = 0xB0B;
+const L06_SEED_REUSE: u64 = 0x4655_4c4c_5041_5448;
+const L06_REUSE_INDICES: [u32; 7] = [0, 1, 2, 7, 31, 255, u32::MAX];
+/// The origin's `Sobol::new` refusal of an 11th dimension.
+const L06_DIM_11: &str =
+    "dim 11 outside 1..=10 (embedded Joe-Kuo head; larger tables are a recorded follow-up)";
+
+/// The canonical P-8 bytes of L-06's `inputs.json`.
+fn l06_inputs_json() -> String {
+    let d = Draws::under(L06_DOMAIN);
+    let seeds = (0..L06_SEEDS).map(|k| {
+        let w = d.draw(k);
+        (u64::from(w[0]) | (u64::from(w[1]) << 32)).to_string()
+    });
+    let indices = (0..L06_SEEDS).map(|k| {
+        let row: Vec<u32> = (0..L06_INDICES)
+            .map(|i| d.draw(L06_SEEDS + L06_INDICES * k + i)[0])
+            .collect();
+        words(&row)
+    });
+    format!(
+        "{{\"domain\":\"{L06_DOMAIN}\",\"indices\":{},\"kernel\":{},\"points\":{L06_POINTS},\"prefix\":{L06_PREFIX},\"seed\":{},\"seeds\":{},\"tile\":{}}}",
+        list(indices),
+        d.kernel,
+        d.seed,
+        list(seeds),
+        d.tile
+    )
+}
+
+/// The corpus: each Owen seed with its 64 point indices.
+fn l06_corpus() -> Vec<(u64, Vec<u32>)> {
+    let inputs = file("L-06", "inputs.json");
+    let seeds = ints(&inputs, "seeds");
+    let indices = ints(&inputs, "indices");
+    assert_eq!((seeds.len(), indices.len()), (16, 16 * 64));
+    seeds
+        .into_iter()
+        .zip(indices.chunks(64))
+        .map(|(s, c)| {
+            let c = c.iter().map(|&i| u32::try_from(i).expect("a u32 index"));
+            (s, c.collect())
+        })
+        .collect()
+}
+
+/// BLAKE3 over the little-endian bytes of each coordinate's f64 bits, in order (the generator's digest).
+fn l06_digest(xs: &[f64]) -> String {
+    let mut h = Blake3::new();
+    for x in xs {
+        h.update(&x.to_bits().to_le_bytes());
+    }
+    h.finalize().to_hex()
+}
+
+fn l06_bits(xs: &[f64]) -> Vec<u64> {
+    xs.iter().map(|x| x.to_bits()).collect()
+}
+
+/// Points `ns` of `sobol` under the caller-selected Owen `seed`, row-major.
+fn l06_owen(sobol: &Sobol, seed: u64, ns: impl IntoIterator<Item = u32>) -> Vec<f64> {
+    let mut buf = vec![0.0; sobol.dim()];
+    let mut out = Vec::new();
+    for n in ns {
+        sobol.point_with_owen_scramble(n, &mut buf, seed);
+        out.extend_from_slice(&buf);
+    }
+    out
+}
+
+/// One corpus seed's point indices: 0..1,024, then its 64 drawn indices.
+fn l06_stream(indices: &[u32]) -> Vec<u32> {
+    (0..L06_PREFIX).chain(indices.iter().copied()).collect()
+}
+
+/// The origin's `per_dimension_exact_stratification` over row-major `pts` of `dim` dimensions: for m = 1..=`max_m`,
+/// the first 2^m points put exactly one point in each dyadic bin [i/2^m, (i+1)/2^m) of every dimension.
+fn l06_check_per_dimension(pts: &[f64], dim: usize, max_m: u32) {
+    for m in 1..=max_m {
+        let count = 1u32 << m;
+        let mut bins = vec![vec![0u32; count as usize]; dim];
+        for p in pts.chunks(dim).take(count as usize) {
+            for (d, &x) in p.iter().enumerate() {
+                bins[d][(x * f64::from(count)) as usize] += 1;
+            }
+        }
+        for (d, b) in bins.iter().enumerate() {
+            assert!(
+                b.iter().all(|&c| c == 1),
+                "dim {} not (0,m,1)-stratified at m={m}: {b:?}",
+                d + 1
+            );
+        }
+    }
+}
+
+/// The origin's `leading_pair_elementary_intervals` over row-major two-dimensional `pts`: for m = 2..=8 the first 2^m
+/// points hit every 2^a × 2^b box (a + b = m) exactly once.
+fn l06_check_leading_pair(pts: &[f64]) {
+    for m in 2..=8u32 {
+        for a in 0..=m {
+            let b = m - a;
+            let (na, nb) = (1u32 << a, 1u32 << b);
+            let mut boxes = vec![0u32; (na * nb) as usize];
+            for p in pts.chunks(2).take(1 << m) {
+                let ia = (p[0] * f64::from(na)) as u32;
+                let ib = (p[1] * f64::from(nb)) as u32;
+                boxes[(ia * nb + ib) as usize] += 1;
+            }
+            assert!(
+                boxes.iter().all(|&c| c == 1),
+                "(a={a}, b={b}) elementary intervals violated"
+            );
+        }
+    }
+}
+
+/// (a) `Sobol::new(d).points(10,000)` for d = 1..=10 against the origin's digests (and point 9,999 of d = 10 in full),
+/// with the origin's two unscrambled stratification fixtures run on the same points.
+fn l06_unscrambled_matches(origin: &str) {
+    let want = hexes(origin, "unscrambled_blake3");
+    assert_eq!(want.len(), MAX_SOBOL_DIM);
+    for d in 1..=MAX_SOBOL_DIM {
+        let pts = Sobol::new(d).points(L06_POINTS);
+        assert_eq!(pts.len(), d * L06_POINTS as usize);
+        assert_eq!(
+            l06_digest(&pts),
+            want[d - 1],
+            "Sobol::new({d}): 10,000 points"
+        );
+        if d == 2 {
+            l06_check_leading_pair(&pts);
+        }
+        if d == MAX_SOBOL_DIM {
+            assert_eq!(
+                l06_bits(&pts[pts.len() - d..]),
+                ints(origin, "unscrambled_last_bits"),
+                "point 9,999 of Sobol::new(10)"
+            );
+            l06_check_per_dimension(&pts, d, 8);
+        }
+    }
+}
+
+/// (b) The origin's `owen_preserves_net_and_replays` and `caller_selected_owen_scramble_reuses_directions_exactly`,
+/// run on the lifted generator, and the points they read equal the origin's.
+fn l06_owen_fixtures_match(origin: &str) {
+    let plain = Sobol::new(4);
+    let s1 = Sobol::scrambled(4, L06_SEED_A11CE);
+    let s2 = Sobol::scrambled(4, L06_SEED_A11CE);
+    let s3 = Sobol::scrambled(4, L06_SEED_B0B);
+    let p1 = s1.points(128);
+    // Stratification survives scrambling (nested uniform property), m = 1..=7.
+    l06_check_per_dimension(&p1, 4, 7);
+    let (a, b, c, p) = (
+        s1.points(64),
+        s2.points(64),
+        s3.points(64),
+        plain.points(64),
+    );
+    assert_eq!(l06_bits(&a), l06_bits(&b), "same seed must replay bitwise");
+    assert_ne!(l06_bits(&a), l06_bits(&c), "seed-sensitive");
+    assert_ne!(l06_bits(&a), l06_bits(&p), "differs from the plain net");
+    assert_eq!(
+        l06_digest(&p1),
+        hexes(origin, "fixture_owen_a11ce_blake3")[0],
+        "Sobol::scrambled(4, 0xA11CE) points 0..128"
+    );
+    assert_eq!(
+        l06_digest(&c),
+        hexes(origin, "fixture_owen_b0b_blake3")[0],
+        "Sobol::scrambled(4, 0xB0B) points 0..64"
+    );
+    let directions = Sobol::new(6);
+    let rebuilt = Sobol::scrambled(6, L06_SEED_REUSE);
+    let want = ints(origin, "fixture_reuse_bits");
+    assert_eq!(want.len(), 6 * L06_REUSE_INDICES.len());
+    let mut reused = [0.0; 6];
+    let mut again = [0.0; 6];
+    for (k, &n) in L06_REUSE_INDICES.iter().enumerate() {
+        directions.point_with_owen_scramble(n, &mut reused, L06_SEED_REUSE);
+        rebuilt.point(n, &mut again);
+        assert_eq!(
+            reused.map(f64::to_bits),
+            again.map(f64::to_bits),
+            "index {n}"
+        );
+        assert_eq!(
+            l06_bits(&reused),
+            want[6 * k..6 * k + 6],
+            "index {n}: the origin's"
+        );
+    }
+}
+
+/// (c) At every corpus seed, `point_with_owen_scramble` of `Sobol::new(10)` over the seed's stream equals the origin's
+/// (one digest per seed, point 0 in full). Returns the streams.
+fn l06_scrambled_matches(origin: &str) -> Vec<Vec<f64>> {
+    let want = hexes(origin, "scrambled_blake3");
+    let heads = ints(origin, "scrambled_head_bits");
+    let corpus = l06_corpus();
+    assert_eq!((want.len(), heads.len()), (16, 16 * MAX_SOBOL_DIM));
+    let sobol = Sobol::new(MAX_SOBOL_DIM);
+    corpus
+        .iter()
+        .enumerate()
+        .map(|(k, (seed, indices))| {
+            let pts = l06_owen(&sobol, *seed, l06_stream(indices));
+            assert_eq!(pts.len(), (1024 + 64) * MAX_SOBOL_DIM);
+            assert_eq!(
+                l06_bits(&pts[..MAX_SOBOL_DIM]),
+                heads[MAX_SOBOL_DIM * k..MAX_SOBOL_DIM * (k + 1)],
+                "seed {k}: point 0"
+            );
+            assert_eq!(l06_digest(&pts), want[k], "seed {k}: 1,088 points");
+            pts
+        })
+        .collect()
+}
+
+/// The row's golden (B3D-WP-14-04, -05): (a) the unscrambled points of `Sobol::new(d)`, d = 1..=10, 10⁴ each, equal
+/// the origin's at the pin bitwise; (b) the origin's seeded stratification fixtures hold on the lifted generator and
+/// read the origin's points; (c) the re-keyed Owen scramble equals the origin's bitwise at every corpus u64 seed.
+/// Both corpus files' digests are pinned.
+#[test]
+fn l06_sobol_matches_origin() {
+    let origin = file("L-06", "origin.json");
+    assert_eq!(
+        hash_bytes(file("L-06", "inputs.json").as_bytes()).to_hex(),
+        L06_INPUTS_B3,
+        "inputs.json digest"
+    );
+    assert_eq!(
+        hash_bytes(origin.as_bytes()).to_hex(),
+        L06_ORIGIN_B3,
+        "origin.json digest"
+    );
+    l06_unscrambled_matches(&origin);
+    l06_owen_fixtures_match(&origin);
+    l06_scrambled_matches(&origin);
+}
+
+/// The origin test on the lifted generator, whose first 10⁴ points of `Sobol::new(10)` are the origin's.
+#[test]
+fn l06_per_dimension_exact_stratification() {
+    let origin = file("L-06", "origin.json");
+    let pts = Sobol::new(MAX_SOBOL_DIM).points(L06_POINTS);
+    assert_eq!(
+        l06_digest(&pts),
+        hexes(&origin, "unscrambled_blake3")[MAX_SOBOL_DIM - 1]
+    );
+    l06_check_per_dimension(&pts, MAX_SOBOL_DIM, 8);
+}
+
+#[test]
+fn l06_leading_pair_elementary_intervals() {
+    let origin = file("L-06", "origin.json");
+    let pts = Sobol::new(2).points(L06_POINTS);
+    assert_eq!(l06_digest(&pts), hexes(&origin, "unscrambled_blake3")[1]);
+    l06_check_leading_pair(&pts);
+}
+
+#[test]
+fn l06_owen_preserves_net() {
+    l06_owen_fixtures_match(&file("L-06", "origin.json"));
+}
+
+/// The same seed gives bitwise-equal scrambled points in two runs and in two evaluation layouts: one lane in index
+/// order through `point_with_owen_scramble`, and four interleaved lanes (stream position i in lane i mod 4) evaluated
+/// last lane first, each with its own `Sobol::scrambled` generator. Each stream is also the origin's. It prints one
+/// `L06-OWEN-STABLE` line (a BLAKE3 over all 16 streams) so a caller can compare runs at different test-thread counts:
+/// fforest-core may not spawn threads itself (check-caps runtime-only, INV-CX-1).
+#[test]
+fn l06_owen_own_seed_stable() {
+    let first = l06_scrambled_matches(&file("L-06", "origin.json"));
+    let mut all = Blake3::new();
+    for (k, ((seed, indices), run1)) in l06_corpus().iter().zip(&first).enumerate() {
+        let ns = l06_stream(indices);
+        let run2 = l06_owen(&Sobol::new(MAX_SOBOL_DIM), *seed, ns.iter().copied());
+        let mut lanes = vec![Vec::new(); ns.len()];
+        for lane in (0..4).rev() {
+            let sobol = Sobol::scrambled(MAX_SOBOL_DIM, *seed);
+            for (i, &n) in ns.iter().enumerate().filter(|(i, _)| i % 4 == lane) {
+                let mut buf = vec![0.0; MAX_SOBOL_DIM];
+                sobol.point(n, &mut buf);
+                lanes[i] = buf;
+            }
+        }
+        assert_eq!(l06_bits(run1), l06_bits(&run2), "seed {k}: two runs");
+        assert_eq!(
+            l06_bits(run1),
+            l06_bits(&lanes.concat()),
+            "seed {k}: one lane vs four"
+        );
+        for x in run1 {
+            all.update(&x.to_bits().to_le_bytes());
+        }
+    }
+    println!(
+        "L06-OWEN-STABLE {{\"seeds\":16,\"points_per_seed\":1088,\"blake3\":\"{}\"}}",
+        all.finalize().to_hex()
+    );
+}
+
+/// `owen_scramble`'s loop restated with the flip word drawn by `draw(c)`, c = (bit index << 32) | prefix.
+fn l06_owen_with(x: u32, draw: impl Fn(u64) -> u32) -> u32 {
+    let mut y = 0u32;
+    for b in 0..32u32 {
+        let bit_pos = 31 - b;
+        let prefix = if b == 0 { 0 } else { x >> (bit_pos + 1) };
+        let c = (u64::from(b) << 32) | u64::from(prefix);
+        y |= (((x >> bit_pos) & 1) ^ (draw(c) & 1)) << bit_pos;
+    }
+    y
+}
+
+/// B3D-WP-14-05: the origin's draw, `Stream::at(StreamKey { seed, kernel: 0x0E11, tile: dim }, c)` =
+/// philox4x32_10([c lo, c hi, tile, kernel], [seed lo, seed hi]) restated here, reproduces the origin's scrambled points
+/// at every corpus seed (on point 0 and on each seed's 64 drawn indices), while a swapped word (tile and kernel, or the
+/// seed's halves) does not; and the lifted scramble equals the origin's on every corpus stream.
+#[test]
+fn l06_owen_rekey_matches_origin_layout() {
+    let origin = file("L-06", "origin.json");
+    let streams = l06_scrambled_matches(&origin);
+    let plain = Sobol::new(MAX_SOBOL_DIM);
+    let mut buf = [0.0; MAX_SOBOL_DIM];
+    let (mut checked, mut swapped_tile, mut swapped_seed) = (0usize, 0usize, 0usize);
+    for ((seed, indices), stream) in l06_corpus().iter().zip(&streams) {
+        let (lo, hi) = (*seed as u32, (*seed >> 32) as u32);
+        // Stream position 0 is point 0; position 1,024 + i is drawn index i.
+        let positions =
+            core::iter::once((0usize, 0u32)).chain((1024usize..).zip(indices.iter().copied()));
+        for (pos, n) in positions {
+            plain.point(n, &mut buf);
+            for (d, &u) in buf.iter().enumerate() {
+                // The unscrambled digit string: the value is exactly x / 2^32.
+                let x = (u * 4_294_967_296.0) as u32;
+                let want = stream[pos * MAX_SOBOL_DIM + d].to_bits();
+                let restated = |tile: u32, kernel: u32, key: [u32; 2]| -> u64 {
+                    let y = l06_owen_with(x, |c| {
+                        philox4x32_10([c as u32, (c >> 32) as u32, tile, kernel], key)[0]
+                    });
+                    (f64::from(y) / 4_294_967_296.0).to_bits()
+                };
+                let dim = d as u32;
+                assert_eq!(
+                    restated(dim, 0x0E11, [lo, hi]),
+                    want,
+                    "seed {seed}, point {n}, dim {}",
+                    d + 1
+                );
+                swapped_tile += usize::from(restated(0x0E11, dim, [lo, hi]) != want);
+                swapped_seed += usize::from(restated(dim, 0x0E11, [hi, lo]) != want);
+                checked += 1;
+            }
+        }
+    }
+    assert_eq!(checked, 16 * 65 * MAX_SOBOL_DIM);
+    assert_eq!(
+        (swapped_tile, swapped_seed),
+        (checked, checked),
+        "a swapped layout reproduces some origin coordinate"
+    );
+}
+
+/// The re-key hunk's result: one draw through the L-03 lift with counter words `[idx lo, idx hi, dim, 0x0E11]` and key
+/// words `[seed lo, seed hi]`, the origin's counter `idx = (b << 32) | prefix` kept, and no `Stream` or `StreamKey`.
+#[test]
+fn l06_rekey_inlines_philox_layout() {
+    let text = source("src/lift/qmc.rs");
+    let call = "        let flip = crate::lift::philox::philox4x32_10([idx as u32, (idx >> 32) as u32, dim, 0x0E11], [seed as u32, (seed >> 32) as u32])[0] & 1;\n";
+    assert_eq!(text.matches(call).count(), 1);
+    assert_eq!(text.matches("philox4x32_10").count(), 1);
+    assert_eq!(
+        text.matches("        let idx = (u64::from(b) << 32) | u64::from(prefix);\n")
+            .count(),
+        1
+    );
+    assert!(text.contains("fn owen_scramble(x: u32, seed: u64, dim: u32) -> u32 {\n"));
+    assert!(text.contains("pub fn scrambled(dim: usize, seed: u64) -> Sobol {\n"));
+    assert!(text.contains(
+        "pub fn point_with_owen_scramble(&self, n: u32, out: &mut [f64], seed: u64) {\n"
+    ));
+    for token in ["Stream", "StreamKey", "cbc", "Cbc", "Lattice"] {
+        assert!(!text.contains(token), "`{token}` in the lifted qmc.rs");
+    }
+    // The excluded imports are gone: the lift names nothing outside itself but `crate::lift::philox`.
+    assert!(!text.lines().any(|l| l.trim_start().starts_with("use ")));
+}
+
+/// The 12-axis fixture's two Philox keys are the first two draws (words 0..2) under its own domain, and replaying them
+/// gives its recorded axes 11–12 bitwise.
+#[test]
+fn l06_twelve_axis_keys_recorded() {
+    let fx = file("L-06", "twelve_axis.json");
+    assert_eq!(hash_bytes(fx.as_bytes()).to_hex(), L06_TWELVE_AXIS_B3);
+    let domain = raw(&fx, "domain").trim_matches('"');
+    assert_eq!(domain, "GATE-LIFT-01/L-06/twelve-axis/v1");
+    let d = Draws::under(domain);
+    let keys = l06_twelve_axis_keys(&fx);
+    assert_eq!(keys.len(), 2);
+    for (k, key) in keys.iter().enumerate() {
+        assert_eq!(key[..], d.draw(k as u64)[..2], "key {k}");
+    }
+    let tail = ints(&fx, "tail_bits");
+    let points = ints(&fx, "points");
+    assert_eq!((points.len(), tail.len()), (8, 16));
+    for (i, n) in points.iter().enumerate() {
+        let n = u32::try_from(*n).expect("a u32 point");
+        for (k, key) in keys.iter().enumerate() {
+            assert_eq!(
+                l06_philox_axis(n, *key).to_bits(),
+                tail[2 * i + k],
+                "point {n}, axis {}",
+                11 + k
+            );
+        }
+    }
+}
+
+fn l06_twelve_axis_keys(fx: &str) -> Vec<[u32; 2]> {
+    ints(fx, "philox_keys")
+        .chunks(2)
+        .map(|c| [c[0], c[1]].map(|w| u32::try_from(w).expect("a u32 key word")))
+        .collect()
+}
+
+/// A Philox axis of the 12-axis fixture at point n: u = (x + 1/2)·2⁻³², x = word 0 of philox4x32_10([n, 0, 0, 0], key).
+fn l06_philox_axis(n: u32, key: [u32; 2]) -> f64 {
+    (f64::from(philox4x32_10([n, 0, 0, 0], key)[0]) + 0.5) / 4_294_967_296.0
+}
+
+/// One point of the 12-axis growth fixture: the quasi-random axes from `sobol` (never more than MAX_SOBOL_DIM), the
+/// rest from keyed Philox draws (ADJ X7, until UA-FSIM-13).
+fn l06_twelve_axis_point(sobol: &Sobol, keys: &[[u32; 2]], n: u32) -> Vec<f64> {
+    let mut p = vec![0.0; sobol.dim()];
+    sobol.point(n, &mut p);
+    p.extend(keys.iter().map(|&k| l06_philox_axis(n, k)));
+    p
+}
+
+/// The 12-axis growth fixture (B3D-WP-14-05): axes 1–10 from `Sobol::scrambled(10, seed)` (the same as
+/// `point_with_owen_scramble`; at point 0 the origin's scrambled point for corpus seed 0), axes 11–12 from `lift::philox`
+/// under the fixture's keys, every coordinate in [0, 1). The generator is asked for 10 dimensions, never 11, and
+/// `Sobol::new(11)` panics with the origin's message.
+#[test]
+fn l06_twelve_axis_fixture() {
+    let fx = file("L-06", "twelve_axis.json");
+    let origin = file("L-06", "origin.json");
+    let axes = usize::try_from(ints(&fx, "axes")[0]).expect("axes");
+    let qmc_axes = usize::try_from(ints(&fx, "qmc_axes")[0]).expect("qmc_axes");
+    let seed = ints(&fx, "owen_seed")[0];
+    let keys = l06_twelve_axis_keys(&fx);
+    let asked = axes.min(MAX_SOBOL_DIM);
+    assert_eq!((axes, qmc_axes, asked, keys.len()), (12, 10, 10, 2));
+    let sobol = Sobol::scrambled(asked, seed);
+    assert_eq!(sobol.dim(), MAX_SOBOL_DIM);
+    let reuse = Sobol::new(MAX_SOBOL_DIM);
+    let tail = ints(&fx, "tail_bits");
+    let mut q = [0.0; MAX_SOBOL_DIM];
+    for (i, n) in ints(&fx, "points").iter().enumerate() {
+        let n = u32::try_from(*n).expect("a u32 point");
+        let p = l06_twelve_axis_point(&sobol, &keys, n);
+        assert_eq!(p.len(), axes);
+        assert!(p.iter().all(|x| (0.0..1.0).contains(x)), "point {n}: {p:?}");
+        reuse.point_with_owen_scramble(n, &mut q, seed);
+        assert_eq!(
+            l06_bits(&p[..qmc_axes]),
+            l06_bits(&q),
+            "point {n}: axes 1–10"
+        );
+        assert_eq!(
+            l06_bits(&p[qmc_axes..]),
+            tail[2 * i..2 * i + 2],
+            "point {n}: axes 11–12"
+        );
+        if n == 0 {
+            assert_eq!(seed, l06_corpus()[0].0);
+            assert_eq!(
+                l06_bits(&p[..qmc_axes]),
+                ints(&origin, "scrambled_head_bits")[..qmc_axes],
+                "point 0, axes 1–10: the origin's"
+            );
+        }
+    }
+    let err = std::panic::catch_unwind(|| Sobol::new(MAX_SOBOL_DIM + 1))
+        .expect_err("Sobol::new(11) panics");
+    assert_eq!(
+        err.downcast_ref::<String>().map(String::as_str),
+        Some(L06_DIM_11)
+    );
+    println!(
+        "L06-TWELVE-AXIS {{\"axes\":{axes},\"qmc_axes\":{qmc_axes},\"philox_axes\":{},\"points\":8,\"sobol_11_panics\":true}}",
+        keys.len()
+    );
+}
+
+#[test]
+#[should_panic(
+    expected = "dim 11 outside 1..=10 (embedded Joe-Kuo head; larger tables are a recorded follow-up)"
+)]
+fn l06_new_11_panics() {
+    let _ = Sobol::new(11);
+}
+
+#[test]
+#[should_panic(expected = "output slice must match dim")]
+fn l06_point_len_assert() {
+    let mut out = [0.0; 3];
+    Sobol::new(4).point(0, &mut out);
+}
+
+/// Property: every coordinate is in [0, 1): the unscrambled corpus (dims 1–10, 10⁴ points each), every corpus seed's
+/// scrambled stream, and the last index 2³² − 1 with and without scrambling.
+#[test]
+fn l06_points_in_unit_interval() {
+    let in_unit = |xs: &[f64]| xs.iter().all(|x| (0.0..1.0).contains(x));
+    for d in 1..=MAX_SOBOL_DIM {
+        assert!(
+            in_unit(&Sobol::new(d).points(L06_POINTS)),
+            "Sobol::new({d})"
+        );
+    }
+    let sobol = Sobol::new(MAX_SOBOL_DIM);
+    let mut buf = [0.0; MAX_SOBOL_DIM];
+    for (seed, indices) in l06_corpus() {
+        assert!(
+            in_unit(&l06_owen(&sobol, seed, l06_stream(&indices))),
+            "seed {seed}"
+        );
+        sobol.point_with_owen_scramble(u32::MAX, &mut buf, seed);
+        assert!(in_unit(&buf));
+    }
+    sobol.point(u32::MAX, &mut buf);
+    assert!(in_unit(&buf));
+}
+
+/// Metamorphic: scrambled and unscrambled generators share their direction vectors. The origin's
+/// `caller_selected_owen_scramble_reuses_directions_exactly` (with the origin's points), `point_with_owen_scramble` on
+/// one `Sobol::new(10)` equals `Sobol::scrambled(10, seed).point` at every corpus seed, and since a flip depends only on
+/// the bits above it, any two points' first differing bit is the same before and after scrambling.
+#[test]
+fn l06_scrambled_reuses_directions() {
+    l06_owen_fixtures_match(&file("L-06", "origin.json"));
+    let plain = Sobol::new(MAX_SOBOL_DIM);
+    let (mut a, mut b, mut u, mut v) = (
+        [0.0; MAX_SOBOL_DIM],
+        [0.0; MAX_SOBOL_DIM],
+        [0.0; MAX_SOBOL_DIM],
+        [0.0; MAX_SOBOL_DIM],
+    );
+    let word = |x: f64| (x * 4_294_967_296.0) as u32;
+    for (seed, indices) in l06_corpus() {
+        let scrambled = Sobol::scrambled(MAX_SOBOL_DIM, seed);
+        for pair in indices.windows(2) {
+            let (m, n) = (pair[0], pair[1]);
+            plain.point_with_owen_scramble(m, &mut a, seed);
+            scrambled.point(m, &mut b);
+            assert_eq!(
+                a.map(f64::to_bits),
+                b.map(f64::to_bits),
+                "seed {seed}, index {m}"
+            );
+            scrambled.point(n, &mut b);
+            plain.point(m, &mut u);
+            plain.point(n, &mut v);
+            for d in 0..MAX_SOBOL_DIM {
+                assert_eq!(
+                    (word(a[d]) ^ word(b[d])).leading_zeros(),
+                    (word(u[d]) ^ word(v[d])).leading_zeros(),
+                    "seed {seed}, indices {m} and {n}, dim {}",
+                    d + 1
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn l06_inputs_drawn_under_seedroot_domain() {
+    assert_eq!(l06_inputs_json(), file("L-06", "inputs.json"));
+}
+
+#[test]
+fn l06_golden_files_p8_canonical() {
+    for name in [
+        "inputs.json",
+        "origin.json",
+        "generator.json",
+        "twelve_axis.json",
+    ] {
+        let text = file("L-06", name);
+        let value = crate::canonical::decode(text.as_bytes()).expect(name);
+        assert_eq!(
+            crate::canonical::encode(&value).expect(name),
+            text.as_bytes(),
+            "{name} is not canonical P-8"
+        );
+    }
+}
+
+/// B3D-WP-14-60: generator.json holds exactly argv, toolchain, stdout_blake3 and archive_tree, and stdout_blake3 is
+/// origin.json's BLAKE3 (check-lifts' `L-06/origin_generator` results row reads the same file).
+#[test]
+fn l06_generator_json_matches_origin() {
+    let g = file("L-06", "generator.json");
+    let crate::canonical::Value::Object(fields) =
+        crate::canonical::decode(g.as_bytes()).expect("generator.json")
+    else {
+        panic!("generator.json is not an object")
+    };
+    let keys: Vec<&str> = fields.iter().map(|(k, _)| k.as_str()).collect();
+    assert_eq!(keys, ["archive_tree", "argv", "stdout_blake3", "toolchain"]);
+    let s = |k: &str| match fields.iter().find(|(n, _)| n == k) {
+        Some((_, crate::canonical::Value::Str(v))) => v.clone(),
+        other => panic!("`{k}`: {other:?}"),
+    };
+    assert_eq!(
+        s("stdout_blake3"),
+        hash_bytes(file("L-06", "origin.json").as_bytes()).to_hex()
+    );
+    assert_eq!(s("toolchain"), "nightly-2026-07-06");
+    assert_eq!(
+        s("archive_tree"),
+        "a74928e5e67135f4d5436ccd67fbb3fb20f8fc0b"
+    );
+    assert!(g.contains("\"argv\":[\"bash\",\"crates/xtask/golden_gen/run.sh\",\"L-06\"]"));
+}
+
+#[test]
+fn l06_mod_rs_line_not_lifted() {
+    let m = source("src/lift/mod.rs");
+    assert!(m.lines().any(|l| l == "pub mod qmc;"));
+    assert!(m.contains("#[rustfmt::skip]\npub mod qmc;\n"));
+    assert!(!m.contains("Provenance:"));
 }
 
 #[test]

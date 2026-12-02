@@ -1039,13 +1039,14 @@ fn real_registry_offline_is_unchecked_and_never_passes() {
             ("L-01", "unchecked"),
             ("L-03", "unchecked"),
             ("L-02", "unchecked"),
-            ("L-04", "unchecked")
+            ("L-04", "unchecked"),
+            ("L-06", "unchecked")
         ]
     );
     assert_eq!(o.exit(), 5);
     assert!(
         report(&o)
-            .contains("5 lifts (0 verified, 0 candidate, 5 unchecked), 5 analogues, 19 patches"),
+            .contains("6 lifts (0 verified, 0 candidate, 6 unchecked), 5 analogues, 21 patches"),
         "{}",
         report(&o)
     );
@@ -1060,7 +1061,7 @@ fn real_lock_pins_every_lift_at_the_frankensim_remote_ref() {
         .expect("decodes")
         .foundations;
     let reg = real_registry();
-    assert_eq!(reg.lifts.len(), 5);
+    assert_eq!(reg.lifts.len(), 6);
     for l in &reg.lifts {
         let PinMatch::Found(row, pin) = origin_pin(&rows, &l.origin, &l.rev) else {
             panic!("{}: no FMT-STACK-1 pin for its rev", l.id);
@@ -1080,7 +1081,7 @@ fn real_lock_pins_every_lift_at_the_frankensim_remote_ref() {
             "a74928e5e67135f4d5436ccd67fbb3fb20f8fc0b"
         );
     }
-    for id in ["L-01", "L-02", "L-03", "L-04"] {
+    for id in ["L-01", "L-02", "L-03", "L-04", "L-06"] {
         assert!(
             String::from_utf8_lossy(&golden_file(id, "generator.json"))
                 .contains("\"archive_tree\":\"a74928e5e67135f4d5436ccd67fbb3fb20f8fc0b\""),
@@ -1991,6 +1992,249 @@ fn l04_generator_mismatch_unmet_519() {
     );
     let (row, f) = judge_generator(&root, &real_lift("L-04")).expect("a corpus, so a row");
     assert_eq!(row.id, "L-04/origin_generator");
+    assert!(!row.met);
+    assert_eq!(f.expect("a finding").code, LIFT_DRIFT);
+}
+
+// ----------------------------------------------------------------------------------------------- L-06 (BD-445)
+
+const L06_TARGET: &str = "crates/fforest-core/src/lift/qmc.rs";
+/// The kept origin lines at the pin: `MAX_SOBOL_DIM` (30–31) and `JOE_KUO`, `BITS`, `Sobol` and `owen_scramble`
+/// (47–217).
+const L06_KEPT: [(u32, u32); 2] = [(30, 31), (47, 217)];
+/// The origin's `owen_scramble` lines the re-key patch changes: the `StreamKey` construction (200–204, removed) and the
+/// `Stream::at` draw (212, rewritten).
+const L06_STREAM_KEY: (usize, usize) = (200, 204);
+const L06_DRAW: usize = 212;
+
+/// qmc.rs at the pin: the target with both registered patches undone, last first.
+fn l06_origin() -> Vec<Vec<u8>> {
+    let r = real_lift("L-06");
+    let mut lines = origin_lines(&fs::read(repo().join(L06_TARGET)).expect("target"));
+    for p in file_patches(&r.files[0]).iter().rev() {
+        lines = apply(&lines, &reversed(&parse_patch(p).expect("parses"))).expect("applies");
+    }
+    lines.into_iter().map(|(l, _)| l).collect()
+}
+
+#[test]
+fn l06_row_registered() {
+    let r = real_lift("L-06");
+    assert_eq!(
+        (r.target.as_str(), r.golden.as_str(), r.unlock),
+        (
+            "fforest-core::lift::qmc",
+            "lift::golden::l06_sobol_matches_origin",
+            Milestone::M0
+        )
+    );
+    assert_eq!(
+        pins::hex_id(&r.rev),
+        "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+    );
+    assert_eq!(r.files.len(), 1);
+    let f = &r.files[0];
+    assert_eq!(
+        (f.path.as_str(), pins::hex_id(&f.blob), f.edits.len()),
+        (
+            "crates/fs-rand/src/qmc.rs",
+            "85b397a29245f21ffc314961024bb3fd81645f30".to_owned(),
+            2
+        )
+    );
+    assert_eq!(f.excluded_ranges, [(1, 29), (32, 46), (218, 972)]);
+}
+
+/// The target undone through its two patches (last first) is the blob the row pins, and replaying them forward under
+/// the row's excluded ranges gives the target back, header included.
+#[test]
+fn l06_replays_to_the_real_target() {
+    let r = real_lift("L-06");
+    let f = &r.files[0];
+    let origin: Vec<u8> = l06_origin().concat();
+    let mut object = format!("blob {}\0", origin.len()).into_bytes();
+    object.extend_from_slice(&origin);
+    assert_eq!(crate::sha1::hex(&object), pins::hex_id(&f.blob));
+    let target = fs::read(repo().join(L06_TARGET)).expect("target");
+    let (path, bytes) = replay(&origin, &file_patches(f), &f.excluded_ranges).expect("replay");
+    assert_eq!(path, L06_TARGET);
+    assert_eq!(first_difference(&bytes, &target), None);
+    let h = header(
+        "frankensim",
+        &f.path,
+        &pins::hex_id(&r.rev),
+        "32a82e0a5754e72e51fae44b65a936c831c07376f21c90f5fb9e76897fcc3509",
+        "L-06",
+        &f.excluded_ranges,
+    );
+    let text = String::from_utf8(target).expect("utf-8");
+    assert_eq!(
+        text.lines().take(4).collect::<Vec<_>>(),
+        h.iter().map(String::as_str).collect::<Vec<_>>()
+    );
+    assert_eq!(
+        h[3],
+        "//! Excluded: 1\u{2013}29, 32\u{2013}46, 218\u{2013}972"
+    );
+}
+
+/// The excluded ranges are the complement of the kept lines 30–31 and 47–217 in the 972-line origin, and the target is
+/// the header and then exactly the kept lines, except `owen_scramble`'s `StreamKey` construction (gone) and its draw
+/// (re-keyed).
+#[test]
+fn l06_excluded_ranges_complement_kept() {
+    let r = real_lift("L-06");
+    let origin = l06_origin();
+    assert_eq!(origin.len(), 972);
+    let kept = |n: u32| L06_KEPT.iter().any(|&(a, b)| a <= n && n <= b);
+    let mut complement: Vec<(u32, u32)> = Vec::new();
+    for n in (1..=972u32).filter(|&n| !kept(n)) {
+        match complement.last_mut() {
+            Some(last) if last.1 + 1 == n => last.1 = n,
+            _ => complement.push((n, n)),
+        }
+    }
+    assert_eq!(complement, r.files[0].excluded_ranges);
+    assert_eq!(
+        origin[29],
+        b"/// Maximum embedded dimension of the v1 table.\n"
+    );
+    assert_eq!(
+        origin[198],
+        b"fn owen_scramble(x: u32, seed: u64, dim: u32) -> u32 {\n"
+    );
+    assert_eq!(origin[216], b"}\n");
+    let target = fs::read(repo().join(L06_TARGET)).expect("target");
+    let target: Vec<&[u8]> = target.split_inclusive(|&b| b == b'\n').collect();
+    let expected: Vec<&[u8]> = (1..=972usize)
+        .filter(|&n| kept(n as u32) && !(L06_STREAM_KEY.0..=L06_STREAM_KEY.1).contains(&n))
+        .map(|n| origin[n - 1].as_slice())
+        .collect();
+    assert_eq!(target.len(), 4 + expected.len());
+    assert_eq!(expected.len(), 2 + 171 - 5);
+    let differing: Vec<(&[u8], &[u8])> = expected
+        .iter()
+        .zip(&target[4..])
+        .filter(|(o, t)| o != t)
+        .map(|(o, t)| (*o, *t))
+        .collect();
+    assert_eq!(
+        differing,
+        [(
+            origin[L06_DRAW - 1].as_slice(),
+            b"        let flip = crate::lift::philox::philox4x32_10([idx as u32, (idx >> 32) as u32, dim, 0x0E11], [seed as u32, (seed >> 32) as u32])[0] & 1;\n".as_slice()
+        )]
+    );
+    assert_eq!(
+        origin[L06_DRAW - 1],
+        b"        let flip = Stream::at(key, idx)[0] & 1;\n"
+    );
+}
+
+/// B3D-WP-14-02, -05: patch 1 adds the four header lines and removes exactly the excluded lines; patch 2 (after its
+/// description preamble) removes the `StreamKey` construction and rewrites the one `Stream::at` draw, nothing else.
+#[test]
+fn l06_patches_declared_transforms_only() {
+    let r = real_lift("L-06");
+    let f = &r.files[0];
+    let patches = file_patches(f);
+    let origin = l06_origin();
+    let excluded = |n: usize| {
+        f.excluded_ranges
+            .iter()
+            .any(|&(a, b)| a as usize <= n && n <= b as usize)
+    };
+    let first = parse_patch(&patches[0]).expect("patch 1");
+    let mut removed = Vec::new();
+    let mut added = Vec::new();
+    for h in &first.hunks {
+        let mut n = h.old_start;
+        for (tag, text) in &h.lines {
+            match tag {
+                b'-' => {
+                    assert_eq!(text, &origin[n - 1], "patch 1 removes origin line {n}");
+                    removed.push(n);
+                    n += 1;
+                }
+                b' ' => n += 1,
+                _ => added.push(String::from_utf8(text.clone()).expect("utf-8")),
+            }
+        }
+    }
+    assert_eq!(
+        removed,
+        (1..=972).filter(|&n| excluded(n)).collect::<Vec<_>>()
+    );
+    assert_eq!(added.len(), 4);
+    assert!(added.iter().all(|l| l.starts_with("//! ")));
+    let text = String::from_utf8(patches[1].clone()).expect("utf-8");
+    let (preamble, _) = text
+        .split_once("\n--- a/")
+        .expect("a preamble before the diff");
+    assert!(preamble.starts_with("L-06 Owen re-key (LEAD DECISION B3D-WP-14-05)."));
+    let second = parse_patch(&patches[1]).expect("patch 2");
+    let side = |tag: u8| -> Vec<String> {
+        second
+            .hunks
+            .iter()
+            .flat_map(|h| &h.lines)
+            .filter(|(t, _)| *t == tag)
+            .map(|(_, l)| String::from_utf8(l.clone()).expect("utf-8"))
+            .collect()
+    };
+    let stream_key: Vec<String> = origin[L06_STREAM_KEY.0 - 1..L06_STREAM_KEY.1]
+        .iter()
+        .map(|l| String::from_utf8(l.clone()).expect("utf-8"))
+        .collect();
+    let mut minus = stream_key.clone();
+    minus.push(String::from_utf8(origin[L06_DRAW - 1].clone()).expect("utf-8"));
+    assert_eq!(side(b'-'), minus);
+    assert_eq!(stream_key[0], "    let key = StreamKey {\n");
+    assert_eq!(
+        side(b'+'),
+        [
+            "        let flip = crate::lift::philox::philox4x32_10([idx as u32, (idx >> 32) as u32, dim, 0x0E11], [seed as u32, (seed >> 32) as u32])[0] & 1;\n"
+        ]
+    );
+}
+
+#[test]
+fn l06_golden_files_p8_canonical() {
+    golden_files_p8_canonical("L-06");
+    let bytes = golden_file("L-06", "twelve_axis.json");
+    let v = p8::decode(&bytes).expect("twelve_axis.json");
+    assert_eq!(p8::encode(&v).expect("encodes"), bytes);
+}
+
+#[test]
+fn l06_generator_json_matches_origin() {
+    generator_json_matches_origin("L-06");
+}
+
+/// A planted generator.json whose stdout_blake3 is not origin.json's makes the `L-06/origin_generator` row unmet (519).
+#[test]
+fn l06_generator_mismatch_unmet_519() {
+    let root = tmp("gen-l06");
+    write(
+        &root.join("crates/fforest-core/Cargo.toml"),
+        "[package]\nname = \"fforest-core\"\n",
+    );
+    let dir = root
+        .join("crates/fforest-core")
+        .join(GOLDEN_DIR)
+        .join("L-06");
+    for name in ["inputs.json", "origin.json"] {
+        write(&dir.join(name), golden_file("L-06", name));
+    }
+    let digest = blake3::hash_bytes(&golden_file("L-06", "origin.json")).to_hex();
+    let g = String::from_utf8(golden_file("L-06", "generator.json")).expect("utf-8");
+    assert!(g.contains(&digest));
+    write(
+        &dir.join("generator.json"),
+        g.replace(&digest, &"0".repeat(64)),
+    );
+    let (row, f) = judge_generator(&root, &real_lift("L-06")).expect("a corpus, so a row");
+    assert_eq!(row.id, "L-06/origin_generator");
     assert!(!row.met);
     assert_eq!(f.expect("a finding").code, LIFT_DRIFT);
 }

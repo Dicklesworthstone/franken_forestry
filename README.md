@@ -65,6 +65,7 @@ The dependency-free [core crate](crates/fforest-core/src/lib.rs) provides these 
 | [`units`](crates/fforest-core/src/units/mod.rs) | Checked rational arithmetic, typed quantities, 21 registered units, exact definitional conversions, explicit moisture conversions and admitted decimal quantities; edition-aware measurement identities, directional card mappings, distribution specifications, exact validity boxes and immutable conversion-card data |
 | [`snapshot`](crates/fforest-core/src/snapshot.rs) | Immutable publication metadata, witness-independent snapshot identity, stored and reference-only document references, and canonical provenance bytes |
 | [`money`](crates/fforest-core/src/money.rs) | Basis-aware money with admitted accounting-unit scales, all nine signed rounding laws, checked exact arithmetic and certified annual/continuous discounting with replayable proof records |
+| [`math`](crates/fforest-core/src/math.rs) | Outward rational logarithm and square-root bounds with explicit precision and exact work limits; no floating-point fallback |
 | [`rand`](crates/fforest-core/src/rand.rs) | Identity-keyed, indexed Philox draws and named seed roots; one stand's extra draws do not shift another stand's stream |
 | [`kernelctl`](crates/fforest-core/src/kernelctl.rs) | Logical time, declared determinism, replicate/identity key composition, atomic work budgets and cooperative cancellation for pure kernels |
 
@@ -95,11 +96,11 @@ unfinished resources.
 The supplied `growth_run` example connects this executor to atomic stand advancement over 30 annual steps,
 two stands and 16 replicates. It compares one and four workers, reversed stand order, complete restart, an
 insufficient work budget and pre-cancellation. Its biological terms are synthetic. The example now belongs to
-the runtime crate, so pure gym policy and environment tests do not build the native executor. CI compiled the
-original runtime and passed 14 of 16 tests; two immediate-quiescence failures exposed native retirement racing
-the batch return. The runtime now drains that epilogue for the last active caller while preserving independent
-concurrent batches, with 18 regressions registered for verification. Local native compilation remains memory
-limited. Runtime admission certificates, durable checkpoints,
+the runtime crate, so pure gym policy and environment tests do not build the native executor. The runtime
+drains the native retirement epilogue for the last active caller while preserving independent concurrent batches.
+[GitHub CI](https://github.com/Dicklesworthstone/franken_forestry/actions/runs/46929251949/job/143632885509)
+passed all 18 runtime regressions and the complete supplied growth example, including identical digests across
+worker counts, stand order and restart. Runtime admission certificates, durable checkpoints,
 the sealed gym and calibrated biological models remain pending.
 
 The [ledger crate](crates/fforest-ledger/CONTRACT.md) provides durable CAS storage, framed append-only journals,
@@ -482,6 +483,16 @@ Discovery checkpoint replay reproduces the complete two-step trace. Final observ
 horizon, and external truncation preserves continuation. Providers remain trusted, pure supplied inputs;
 sealed worlds, subannual phases and financial settlement remain separate work.
 
+The [bounded comparison kernel](crates/fforest-gym/src/score/CONTRACT.md) evaluates fixed-size raw paired
+cluster means against caller-reviewed whole-domain support. It computes `alpha/[i(i+1)]` exactly and uses
+outward logarithm/square-root bounds for the Hoeffding radius. Both arms' approximation error remains in each
+paired interval: an apparent $5/ac gain with $4/ac uncertainty in each arm becomes [-$3,$13], preventing an
+unsupported positive conclusion. Breached sample, support or coordinate premises return no numerical bounds.
+Every frozen required condition and comparator must clear; a favorable average cannot hide a failing condition.
+The record binds the candidate, task, frozen history, units, allocation, proof admission and complete valid input.
+The example uses explicitly synthetic proof admission. Durable alpha spending, authenticated proof review,
+sealed confirmation and promotion remain pending.
+
 Run the implemented APIs with the pinned Rust toolchain:
 
 ```bash
@@ -492,7 +503,7 @@ cargo test -p fforest-landbase
 cargo test -p fforest-growth
 cargo test -p fforest-market
 cargo test -p fforest-verify
-cargo test -p fforest-gym --test policy --test annual_env
+cargo test -p fforest-gym --test policy --test annual_env --test bounded_comparison
 cargo test -p fforest-growth --test growth_posterior
 cargo test -p fforest-cli
 cargo run -p fforest-claim --example claim_probe
@@ -505,6 +516,7 @@ cargo run -p fforest-growth --example forest_cycle
 cargo run -p fforest-runtime --example growth_run
 cargo run -p fforest-gym --example policy_probe
 cargo run -p fforest-gym --example annual_policy
+cargo run -p fforest-gym --example bounded_comparison_probe
 cargo run -p fforest-growth --example growth_posterior_probe
 cargo run -p fforest-market --example haul_probe
 cargo run -p fforest-market --example allocation_probe

@@ -9,6 +9,7 @@ pub mod data_contract;
 pub mod ids;
 pub mod kernelctl;
 pub mod lift;
+pub mod math;
 pub mod money;
 pub mod rand;
 pub mod refusal;

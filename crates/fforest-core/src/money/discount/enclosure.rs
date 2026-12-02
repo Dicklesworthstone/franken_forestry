@@ -214,8 +214,38 @@ fn log_series(z: &WideFrac, precision: usize, work: &mut WorkBudget) -> Result<D
     }
 }
 fn log_one_plus(rate: Ratio, precision: usize, work: &mut WorkBudget) -> Result<Dyadic, WideError> {
-    let mut n = WideInt::from_i128(i128::from(rate.den()) + i128::from(rate.num()));
-    let mut d = WideInt::from_u128(u128::from(rate.den()));
+    // Keep the original components and operation order: reducing a newly
+    // constructed fraction here would change discount-v1's recorded work.
+    log_positive_parts(
+        WideInt::from_i128(i128::from(rate.den()) + i128::from(rate.num())),
+        WideInt::from_u128(u128::from(rate.den())),
+        precision,
+        work,
+    )
+}
+
+pub(super) fn log_positive(
+    value: &WideFrac,
+    precision: usize,
+    work: &mut WorkBudget,
+) -> Result<(WideFrac, WideFrac), WideError> {
+    log_positive_parts(
+        value.numerator().clone(),
+        value.denominator().clone(),
+        precision,
+        work,
+    )?
+    .fractions(work)
+}
+
+/// Normalize n/d to [1, 2), then use ln(n/d) = 2 atanh(z) + exponent ln(2).
+/// Both callers have admitted a strictly positive numerator and denominator.
+fn log_positive_parts(
+    mut n: WideInt,
+    mut d: WideInt,
+    precision: usize,
+    work: &mut WorkBudget,
+) -> Result<Dyadic, WideError> {
     let mut exponent = n.bit_len() as i32 - d.bit_len() as i32;
     if exponent >= 0 {
         d = d.shl(exponent as usize, work)?;

@@ -177,6 +177,20 @@ currency units; the low-level discount_terms input is explicitly in integer mino
 input digest uses a separate context from the basis-aware settled-cash input format. Record decoding
 verifies canonical fractions and that every bound endpoint proves the recorded rounded amount.
 
+`math::ln_bounds` and `math::sqrt_bounds` expose inclusive `RationalBounds` for exact
+statistical consumers, with precision admitted only in 16..=256 and a shared
+`money::wide::WorkBudget`. Logarithms require positive inputs and reuse the certified
+discount atanh series, directed rounding, and power-of-two normalization. The discount
+caller retains its original arithmetic sequence, work count, and proof bytes. Square roots
+require nonnegative inputs: an exact integer Newton solve of the scaled rational gives
+consecutive dyadic endpoints, collapsing only when the original scaled rational is an
+exact square. A truncated integer quotient alone cannot establish exactness. Invalid
+domains or precisions refuse `OutOfRange`; integer capacity and work exhaustion refuse
+without a fallback. A result consumes at least one work unit, including exact zero roots.
+Logarithm precision bounds the internal series target, not a universal absolute width
+after scale normalization; downstream proofs use the returned endpoints. These primitives
+admit no probabilistic model, independence assumption, or statistical certificate.
+
 The units module also exposes S0 EvidenceClass (eight classes, deliberately no total ordering),
 checked DistSpec (Normal, LogNormal, Gamma, Beta, StudentT, Uniform, explicit-basis Dirac and exact
 Bernoulli), and DecayLaw clearance metadata. Their P-8 codecs reject unknown fields, noncanonical

@@ -43,7 +43,9 @@ jobs:
       - name: Install the pinned toolchain
         run: rustup toolchain install nightly-2026-08-31 --profile minimal --component rustfmt --component clippy
       - name: Test deterministic draws and bounded execution
-        run: cargo test --locked -p fforest-core --test random_identity --test kernel_control --test value_bridge
+        run: |
+          cargo test --locked -p fforest-core --test random_identity --test kernel_control --test value_bridge --test math_bounds
+          cargo test --locked -p fforest-core --lib money::discount
       - name: Test bounded growth batches and stand continuity
         run: cargo test --locked -p fforest-growth --test projection_batch --test partial_cycle --test regen --test cycle
       - name: Test atomic slab publication
@@ -77,6 +79,10 @@ jobs:
         run: |
           cargo run --locked -p fforest-gym --example policy_probe
           cargo run --locked -p fforest-gym --example annual_policy
+      - name: Test conservative raw paired-mean comparisons
+        run: cargo test --locked -p fforest-gym --test bounded_comparison
+      - name: Run the bounded comparison known answer
+        run: cargo run --locked -p fforest-gym --example bounded_comparison_probe
       - name: Test supervised replicate execution
         run: cargo test --locked -p fforest-runtime --test replicates
       - name: Run replicated annual growth integration

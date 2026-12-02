@@ -19,6 +19,15 @@ use std::{cmp::Ordering, collections::BTreeMap, fmt};
 
 mod enclosure;
 
+/// Shared certified logarithm kernel; callers own domain and precision admission.
+pub(crate) fn ln_enclosure(
+    value: &WideFrac,
+    precision: usize,
+    work: &mut WorkBudget,
+) -> Result<(WideFrac, WideFrac), WideError> {
+    enclosure::log_positive(value, precision, work)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Compounding {
     Annual,

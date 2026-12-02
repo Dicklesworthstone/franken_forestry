@@ -8,7 +8,7 @@ authoritative policy/trace formats and arena remain planned.
 
 Owns (§31.4 atlas): sealed worlds, env, policies, baselines, scores, arena;
 the future fforest-sealer bin uses a separate OS user (INV-P1).
-The implemented wire, policy and env modules are pure K4. The wire and
+The implemented wire, policy, env and score modules are pure K4. The wire and
 policy value layer uses S0 fforest-core; env composes the K1 fforest-growth
 annual cycle. A policy adapter implements env::Controller, preserving the
 policy-to-env dependency direction. These modules do not read files, clocks,
@@ -300,6 +300,15 @@ same-date retry refusal, one-shot state, final-tier rollback, identity
 binding and state byte ceilings. examples/policy_probe.rs demonstrates a
 threshold decision that emits one FinalHarvest intent and remembers it.
 Execution results belong to the test run, not to these source declarations.
+
+## Supplied bounded comparisons
+
+`score` implements the fixed-n raw paired-mean `bounded-mean-1` numerical
+kernel: exact alpha spending arithmetic, caller-reviewed whole-domain support,
+outward logarithm/square-root bounds, approximation-aware paired contrasts and
+the complete required-comparison intersection. See
+[`score/CONTRACT.md`](src/score/CONTRACT.md) for its trusted review boundary,
+one-sided error semantics, resource limits and pending durable/sealed integration.
 
 ## Split or retirement
 

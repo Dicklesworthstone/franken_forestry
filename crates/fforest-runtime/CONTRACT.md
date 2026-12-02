@@ -159,13 +159,19 @@ or wait for unrelated work.
 Run the supplied workload with `cargo run -p fforest-runtime --example growth_run`.
 Its placement keeps native scheduling dependencies out of pure gym builds.
 
-The 18 regressions and the supplied 30-year `fforest-runtime/examples/growth_run.rs`
-integration are registered in CI. The earlier CI job for `d0b249d` compiled
-the native runtime and ran the original 16 tests: 14 passed and two observed
-the immediate-quiescence race addressed by the idle-parent barrier. A new
-local build, with its compiler and cache on disk, was still killed inside
-the pinned upstream `asupersync` crate before this crate compiled. The revised
-tests require a new CI execution; source review is not a passing test result.
+All 18 native regressions and the supplied 30-year
+`fforest-runtime/examples/growth_run.rs` integration passed in
+[CI run 46929251949, job 143632885509](https://github.com/Dicklesworthstone/franken_forestry/actions/runs/46929251949/job/143632885509)
+at commit `36c74bb5304046dbe84f0d76190d7c92c4a52ee9`. This includes both
+previously failing immediate-quiescence cases, repeated success/cancellation
+cleanup, and independent concurrent batches. The integration completed 16
+replicates of two stands with 200 records each over 30 annual steps; one and
+four workers, reversed stand order, and restart produced identical digests.
+A 59-stand-year allowance refused the 60-stand-year run without publishing
+output. Local compilation was still killed inside the pinned upstream
+`asupersync` crate despite disk-backed compiler and cache storage; the cited
+CI job supplies the native execution evidence. These results cover the
+declared supplied workload and lifecycle regressions, not the full gate family.
 
 This is a native orchestration implementation, not completion of the entire
 BD-072/073/074 gate family. It does not supply the sealer's authenticated local

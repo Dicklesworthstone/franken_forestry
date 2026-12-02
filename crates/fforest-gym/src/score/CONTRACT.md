@@ -1,0 +1,112 @@
+# Supplied bounded comparison contract
+
+Status: the fixed-n `bounded-mean-1` numerical kernel from §27.9, partial BD-730.
+This pure K4 module depends only on S0 core. It performs no I/O, native floating
+arithmetic, random sampling, ledger writes, proof authentication or promotion.
+
+## Frozen design and trusted review
+
+`check_bounded_mean` admits an immutable `BoundedMean` from a supplied
+`BoundedMeanSpec`, an explicit `AlphaSpending` allocation and `ReviewedSupport`.
+The statement binds the task, frozen candidate, comparator, condition, scorer,
+generator, pre-admission history, freeze time, fixed cluster count, inclusive
+whole-domain support, threshold and score coordinate. The coordinate retains
+accounting-unit code/version/scale, economic money basis, total/per-acre/per-share
+normalization, physical support, valuation time and the frozen valuation rule.
+No currency, tax, area, ownership, share-count or valuation conversion is inferred.
+
+The caller must have reviewed that complete support and conditional independence
+statement for the eligible scorer and frozen cluster law, including all liabilities
+and approximation enclosures. `ReviewedSupport` names that statement and its proof
+artifact. The kernel requires the exact statement digest; a missing review or a
+review of another candidate, scorer, support or history refuses 628. This is a
+trusted caller admission boundary. A Rust caller can construct the review DTO;
+the module does not load, authenticate or independently prove a referenced artifact.
+The observed range, a fitted normal law and a Monte Carlo percentile are never
+substituted for the whole-domain support proof.
+
+## Exact spending and outward bounds
+
+The pure allocation retains a task-ledger identity, total `0 < alpha < 1` and
+positive u64 index `i`. Its one-sided allowance is exactly
+`alpha_i = alpha / (i(i+1))`, including `u64::MAX` without index overflow.
+Only the durable task controller can allocate, consume or refund an index; this
+module cannot make a copied allocation unique. The controller must retain spent
+indices even when execution, admission or a tested premise fails.
+
+For `n` fixed independent paired clusters with true contrasts supported on `[L,U]`,
+the radius is an outward rational enclosure of
+`(U-L) * sqrt(log(1/alpha_i)/(2n))`. Both logarithm and square root use the core
+directed integer bounds at 16–256 bits. Their upper endpoints give a conservative
+radius. The checked design retains both mathematical enclosures and exact work
+accounting. A proved singleton support uses zero radius exactly. Exhausted work,
+capacity or unsupported precision returns an error, never an approximate fallback.
+
+Each cluster carries an enclosure for its raw candidate-minus-comparator score.
+`pair_enclosures` computes `[candidate.lo - comparator.hi,
+candidate.hi - comparator.lo]` after checking money coordinates. Thus candidate
+105±4 and comparator 100±4 give `[-3,13]`; the apparent point gain 5 cannot discard
+either arm's approximation error. The sample's exact lower and upper means are
+computed without clipping, normalization, reweighting or empirical tail repair.
+The reported bounds subtract/add the conservative radius from those means.
+
+`ClearsThreshold` requires the lower bound to be strictly greater than the
+threshold. `BelowThreshold` requires the upper bound to be strictly less. Equality
+and all other overlaps remain `Inconclusive`. Under the reviewed premises, each
+wrong bound side has probability at most `alpha_i`. These two sides together are
+not a two-sided interval with coverage `1-alpha_i`; their union has the ordinary
+bound `2*alpha_i`. None of these numerical decisions issues a promotion receipt.
+
+## Cluster admission, failures and complete comparison families
+
+Evaluation requires exactly the frozen number of clusters, dense ordinals
+`0..n-1`, unique paired-cluster identities, the immutable design digest, availability
+between freeze time and evaluation time, matching money coordinates, ordered
+enclosures and complete containment inside proved support. A cluster is the
+independent paired unit, not a tree, agent arm or correlated within-episode sample.
+
+An observed breach returns `PremiseBreach` with no numerical bounds. The report
+retains the opened allocation and the first canonical breach category; it claims
+no complete audit of rejected input bytes. No offending row is clipped, dropped
+or silently replaced. Resource and cancellation failures return no report and do
+not modify the checked design or allocation.
+
+`assess_required_comparisons` requires a nonempty, unique, complete supplied
+roster, one report for every named design and a common task, candidate, frozen
+history/time, allocation and coordinate. Every required comparison must clear
+its own threshold. An adverse condition or comparator cannot be averaged away.
+This is the intersection-union numerical rule, with no additional multiplicity
+factor for that all-required claim. Completeness and applicability of the frozen
+roster remain the task controller's obligation.
+
+## Resources, records and reproducibility
+
+The supported ceilings are 100,000 clusters, 1,024 required comparisons, 32-byte
+accounting-unit names and 64MiB canonical records. Unit names are bounded before
+public statement serialization or error construction. Evaluation reserves one
+logical solver iteration per supplied cluster before sorting. Exact limb work
+uses a separate bounded `WorkBudget`. Cancellation is checked before reservation,
+for each row and at final publication. Bounds and decisions satisfy Exact
+determinism; no weaker numerical lane is introduced.
+
+P-8 statement, design and report bytes use `FFOREST-BOUNDED-MEAN-1` domains.
+Valid reports retain the complete canonical ordinal-sorted cluster inputs,
+checked design/proof, alpha allocation, units, raw means, outward bounds,
+decision, logical evaluation time and arithmetic work. Reordering the input
+slice preserves report identity. Changing frozen meaning or an admitted source
+changes it. These are inspectable numerical receipts, not the authoritative
+sealed `ComparisonRecord` format or a ledger publication.
+
+`tests/bounded_comparison.rs` covers the exact telescoping spending schedule,
+the independent high-precision radius known answer, both-arm approximation
+uncertainty, full i128 support, strict singleton thresholds, all admission and
+sample-premise failures, complete required-comparison binding, canonical replay,
+every cancellation poll and resource exhaustion. Exact finite-law enumeration
+checks null families with skew, rare events, zero inflation, mixtures and near
+degeneracy. `examples/bounded_comparison_probe.rs` demonstrates the difference
+between a point gain and a gain whose approximation enclosure crosses zero.
+
+Sealed world generation, empirical calibration, authenticated proof review,
+durable alpha allocation, eligible baseline production, actual owner-cash scoring,
+promotion and authority remain separate integration work. This slice does not
+close the whole BD-730 acceptance gate.

@@ -23,7 +23,7 @@ fn carry(carry: &Carry) -> Value {
     }
 }
 
-fn denominator(per: &Option<CashDenominator>) -> Value {
+pub(super) fn denominator(per: &Option<CashDenominator>) -> Value {
     per.as_ref().map_or(Value::Null, |per| {
         let quantity = per.quantity();
         let definition = quantity.unit_definition();
@@ -91,7 +91,7 @@ pub(super) fn inputs(
     ]))
 }
 
-fn exact_cash(value: &ExactCashValue) -> Value {
+pub(super) fn exact_cash(value: &ExactCashValue) -> Value {
     obj([
         ("support", value.cash_basis.support.to_value()),
         ("per", denominator(&value.cash_basis.per)),

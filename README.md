@@ -273,7 +273,7 @@ arithmetic mean from a log-median. Paths use deterministic Philox draws and math
 and replay identically across stop/resume boundaries. Each realized price has an effective and availability
 time; the released view omits the draw key and hidden state. Monetary export rounds only on request.
 These are supplied world conditions, with retained source evidence; calibrated forecasts, sealed-gym
-admission and harvest-timing optimization remain separate work.
+admission and continuous-price harvest-timing certification remain separate work.
 
 The [contract cash kernel](crates/fforest-market/src/contracts/CONTRACT.md) replays supplied lump-sum standing,
 pay-as-cut and delivered invoices, advances, partial payments and holdback releases. Scale or acceptance creates
@@ -309,6 +309,15 @@ receiving continuation value; missing scopes remain an explicit partial value. C
 available at the knowledge date, with scenario draws and carry treatment consistent throughout. Combined signed
 cash rounds once after certified discounting. The example values the same $100,000 receipt at $100,000 today
 or $99,201.18 after 60 days at a supplied 5% annual rate. This is a conditional calculation, not an admitted appraisal.
+
+The [harvest-timing kernel](crates/fforest-market/src/value/timing.rs) compares cutting now with holding under
+explicitly supplied prices, yields, carry and bare-land continuation. Its one-step calculation reproduces the
+plan's $20.91/tonne break-even price. A sparse finite-state solver chooses a contingent cutting policy and compares
+it with every fixed cutting age on the identical price law, retaining exact ties before display rounding. In the
+synthetic three-age example, waiting for observed prices is worth $17.50/acre versus $15/acre for the strongest
+fixed-age choice. Future realized prices never enter an earlier decision. A martingale check describes the supplied
+law; fixed continuation can still create option value. These are exact conditional calculations on a supplied finite
+law, marked `NotCalibrated`; continuous-price enclosures and operational harvest authority remain separate work.
 
 The [forecast scoring kernel](crates/fforest-verify/CONTRACT.md) admits finite predictive laws with exact probabilities
 and provides CRPS, Brier and interval scores, randomized PIT and central coverage checks. Auction scores combine the
@@ -360,6 +369,7 @@ cargo run -p fforest-market --example price_process_probe
 cargo run -p fforest-core --example money_probe
 cargo run -p fforest-market --example lev_probe
 cargo run -p fforest-market --example dated_dcf_probe
+cargo run -p fforest-market --example timing_probe
 cargo run -p fforest-verify --example scores_probe
 cargo run -p fforest-verify --example monitors_probe
 bash e2e/wp01_measurand.sh

@@ -5,6 +5,10 @@ on:
     branches: [main]
     paths:
       - "crates/fforest-core/**"
+      - "crates/fforest-market/**"
+      - "crates/fforest-growth/**"
+      - "crates/fforest-claim/**"
+      - "crates/fforest-landbase/**"
       - "Cargo.toml"
       - "Cargo.lock"
       - "rust-toolchain.toml"
@@ -15,11 +19,11 @@ permissions:
   contents: read
 
 jobs:
-  deterministic-core:
+  domain-kernels:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      CARGO_BUILD_JOBS: "2"
+      CARGO_BUILD_JOBS: "1"
       CARGO_INCREMENTAL: "0"
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_PROFILE_TEST_DEBUG: "0"
@@ -37,3 +41,7 @@ jobs:
         run: rustup toolchain install nightly-2026-08-31 --profile minimal --component rustfmt --component clippy
       - name: Test deterministic draws and bounded execution
         run: cargo test --locked -p fforest-core --test random_identity --test kernel_control
+      - name: Test exact harvest timing and dated cash integration
+        run: cargo test --locked -p fforest-market --test timing --test dated_dcf
+      - name: Run the harvest-timing known-answer example
+        run: cargo run --locked -p fforest-market --example timing_probe

@@ -1,6 +1,6 @@
 # fforest-market::value contract
 
-Status: pure LEV, standing-age DCF and terminal break-even kernels exist (part of BD-202/203); formal §0.4 completion remains planned.
+Status: pure LEV, standing-age DCF, dated DCF, terminal break-even and supplied harvest-timing kernels exist (parts of BD-202/203/209); timing execution validation and formal §0.4 completion remain pending.
 Version: recurring-cash-lev-v1. Determinism: exact rational arithmetic with canonical sorted inputs.
 
 ## Purpose, layer, closure and unlock
@@ -21,6 +21,13 @@ The kernel groups same-date cash with WideInt and compounds through gaps between
 LEV = FV(cycle cash) / ((1+r)^T - 1) - c/r.
 Included annual carry is a nonnegative cost paid every year end, forever; c is zero only for an explicit
 Carry::Excluded. Callers must not duplicate this cost in cash rows.
+
+Harvest timing compares cutting now with holding until a later supplied yield. `one_step_timing` accepts an
+affine conditional price mean and solves the cut/hold values and nonnegative crossing price in exact rationals.
+`finite_harvest_timing` solves the complete contingent policy on a supplied finite, fully observed price-state
+law. It applies V(age,state) = max(cut, beta * (E[V_next] - carry)), with forced cutting at the last age.
+Bare-land continuation enters exactly once, on cutting; a held year pays carry at year end. Yield rows describe
+alternative stopping ages, not sequential removals. The price law is stationary across annual steps.
 
 ## Public types and formats
 
@@ -53,6 +60,22 @@ project discounts the requested horizon's net cash and one closing-age mark, rec
 with the opening-age value. The output retains the source input digest, evidence and cash basis. This
 deterministic continuation assumes the same schedule and prices for future rotations.
 
+TimingBasis binds the world condition, physical price denominator, cash support/denominator, explicit carry,
+rate and evidence. BareContinuation accepts either a declared Money amount or the exact LevValue; the latter
+must share support, currency, rate and carry, and retains its complete source record. TimingPriceState and
+PriceTransition describe the finite price law; TimingYear supplies consecutive annual harvest quantities.
+TimingCell exposes exact cut, wait and optimal values with Cut/Hold/Either/ForcedCut. FixedAgeChoice compares
+the adaptive policy with every fixed cutting age on the identical law and cash assumptions, retaining all ties
+and the exact incremental timing value. Sparse backward induction and forward expected-price propagation cost
+O(years * (states + transitions)), with no path enumeration in production.
+
+Timing records retain canonical sorted inputs and exact result fractions, plus the NotCalibrated marker.
+TimingThreshold retains the originating world condition, cash support/denominator, physical price denominator
+and monetary basis even when cloned out of its result. The finite law's price-level martingale property is
+checked by exact conditional expectations in every state. It is not a BD-198 NearRandomWalk credential:
+fixed continuation can produce option value even when prices are martingales. The homogeneous no-fixed-cost
+control and a positive fixed-continuation control exercise both cases.
+
 ## Invariants and guards
 
 Every money row, including zero cash/carry, is checked for currency/version and complete economic basis.
@@ -65,6 +88,14 @@ Assumed; Assertion remains Assertion. Exact arithmetic cannot strengthen source 
 Calls accept at most 65,536 cash/comparison rows and at most S0 DEFAULT_WORK_LIMIT. S0 limb limits also apply.
 Failures return no partial money or floating result. Canonical input sorting retains duplicates. Same-date cash
 sums before scaling/rounding, so intermediate cancellation cannot overflow i128 stored money.
+
+Timing admits all state prices, quantity definitions and transition rows before solving, including unreachable
+states. Sparse probabilities are strictly positive and every row sums exactly to one; missing arcs mean zero,
+never an inferred self-loop. Duplicate/unknown states and arcs refuse. Prices and supplied yields are nonnegative;
+binary-origin quantities need explicit recorded quantization first. No hidden unit or method conversion occurs.
+Finite timing supports annual rates strictly greater than -100%, at most 128 states and 128 consecutive ages,
+16,384 transition arcs, one shared S0 WorkBudget, and 16 MiB canonical records. Negative values remain negative;
+the solver never inserts a free abandonment payoff. Exact ties remain explicit before display rounding.
 
 ## Refusals
 
@@ -82,6 +113,12 @@ evidence is provided. The annual-period identity does not schedule civil dates. 
 terminal-value credential, confirmation-policy admission, ledger posting or registered verb is provided by the recurring-rotation slice. KA-1b's undebited-thin fixture cannot serve as a physical RegimeColumn.
 BD-202/203, GATE-VAL-01 and milestone completion remain open.
 
+The timing result is exact only on the supplied finite, fully observed state law. It is not the planned 64-bin
+continuous-price enclosure, a lognormal/OU process, a SellFee/ConvertHbu schedule, a fitted biological or market
+model, a registered ReservationSchedule, or permission to harvest. BD-209 remains open; continuous transition
+mass/envelope certification and formal admission are separate work. Caller evidence does not authenticate the
+state's observability, prices, yields or terminal assumption.
+
 ## Stack, lifts and analogues
 
 Uses fforest-core money/units/canonical primitives and fforest-claim evidence meets. No sibling valuation code is
@@ -96,6 +133,15 @@ committed exact answers, T*=28, flips, ties, scaling, permutations, carry invari
 evidence and refusals. cargo run -p fforest-market --example lev_probe prints explicit assumptions, optimal
 rotations, four plan values, a terminal threshold and a canonical diagnostic record.
 The example is not an M1 registered verb. GATE-VAL-01 still needs growth, DCF/continuation and admission evidence.
+
+`cargo test -p fforest-market --test timing` covers all §20.3 one-step rational answers and the $20.91 threshold,
+carry-shift invariance, exact LEV continuation, complete policy enumeration and price paths across 24 small worlds,
+matched fixed-age comparisons, positive and zero martingale option-value controls, canonical replay and admission
+failures. `cargo run -p fforest-market --example timing_probe` exercises the plan's $18/$25 cut/hold decisions and a
+three-age conditional policy worth $17.50/ac versus $15/ac for its strongest fixed-age alternative.
+
+Validation status: timing tests and the example have been added but were not executed in the authoring session
+because the execution environment repeatedly disconnected. No passing timing run or portability gate is claimed.
 
 ## Split or retirement
 

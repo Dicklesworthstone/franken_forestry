@@ -11,8 +11,15 @@ pub mod dcf;
 mod lev;
 mod record;
 mod standing;
+pub mod timing;
 
 pub use standing::{StandingProjection, StandingRotation};
+pub use timing::{
+    BareContinuation, FiniteHarvestTiming, FiniteHarvestTimingRequest, FixedAgeChoice,
+    OneStepTiming, OneStepTimingRequest, PriceTransition, TimingBasis, TimingCell,
+    TimingDecision, TimingPriceState, TimingThreshold, TimingYear, finite_harvest_timing,
+    one_step_timing,
+};
 
 pub use lev::{compare_rotations, land_expectation_value, terminal_cash_to_match};
 

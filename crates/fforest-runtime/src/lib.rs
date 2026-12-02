@@ -50,6 +50,8 @@ pub enum ExecutionStage {
     Join,
     CancelRegion,
     CloseRegion,
+    /// Last active caller could not observe native epilogue quiescence.
+    IdleDrain,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

@@ -7,3 +7,6 @@ publish.workspace = true
 [dependencies]
 fforest-core = { path = "../fforest-core" }
 asupersync = { version = "=0.7.0", default-features = false, features = ["slim-runtime-profile"] }
+
+[dev-dependencies]
+fforest-growth = { path = "../fforest-growth" }

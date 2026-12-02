@@ -94,9 +94,12 @@ unfinished resources.
 
 The supplied `growth_run` example connects this executor to atomic stand advancement over 30 annual steps,
 two stands and 16 replicates. It compares one and four workers, reversed stand order, complete restart, an
-insufficient work budget and pre-cancellation. Its biological terms are synthetic. The runtime's 16 regressions
-and this example are included in CI; local compilation was stopped inside the pinned upstream dependency by
-the host memory limit before our runtime crate compiled. Runtime admission certificates, durable checkpoints,
+insufficient work budget and pre-cancellation. Its biological terms are synthetic. The example now belongs to
+the runtime crate, so pure gym policy and environment tests do not build the native executor. CI compiled the
+original runtime and passed 14 of 16 tests; two immediate-quiescence failures exposed native retirement racing
+the batch return. The runtime now drains that epilogue for the last active caller while preserving independent
+concurrent batches, with 18 regressions registered for verification. Local native compilation remains memory
+limited. Runtime admission certificates, durable checkpoints,
 the sealed gym and calibrated biological models remain pending.
 
 The [ledger crate](crates/fforest-ledger/CONTRACT.md) provides durable CAS storage, framed append-only journals,
@@ -476,7 +479,7 @@ cargo run -p fforest-growth --example inventory_probe
 cargo run -p fforest-growth --example stand_projection
 cargo run -p fforest-growth --example regeneration_cycle
 cargo run -p fforest-growth --example forest_cycle
-cargo run -p fforest-gym --example growth_run
+cargo run -p fforest-runtime --example growth_run
 cargo run -p fforest-gym --example policy_probe
 cargo run -p fforest-market --example haul_probe
 cargo run -p fforest-market --example allocation_probe

@@ -74,6 +74,20 @@ request accepted before the publication gate suppresses output; a later
 request cannot revoke a completed result. No replicate output is written to
 a ledger, filesystem, world slab or other durable sink by this crate.
 
+The native child-close notification can precede its worker's remaining
+cancellation-dispatch bookkeeping. After `block_on` retires its caller task,
+the last active batch holds a short admission gate and waits for the backend's
+actual `is_quiescent()` result. A batch finishing while another is active
+returns after its own child closes; it never waits for that other batch.
+New admission cannot race the otherwise-idle parent's final observation.
+Root cancellation and shutdown remain available while the gate is held.
+
+This epilogue has a five-second host-time cleanup bound, separate from every
+kernel's logical work budget and time. Exhaustion returns an `IdleDrain`
+execution failure, publishes no output, and closes further batch admission
+on that parent. It does not turn a false native quiescence result into true,
+forcefully drop resources, or claim a completed root shutdown.
+
 A non-cooperative synchronous kernel can keep a drain waiting: the runtime
 does not forcibly terminate a closure or silently detach its memory.
 `shutdown(bound)` can report that the root is still draining, while the owning
@@ -95,6 +109,8 @@ certified run. Such failures take precedence over domain stops. Submitted
 children are still joined; a failed close is reported rather than claiming
 quiescence. A task panic is obtained from the backend's task result, with no
 forestry unwind wrapper.
+`ExecutionStage::IdleDrain` identifies unresolved otherwise-idle parent
+bookkeeping after the submitted batch work and child scopes have finished.
 
 ## Exact replicate-key format and goldens
 
@@ -135,13 +151,21 @@ workers, charging before work, lowest-ID refusal selection, discarded partial
 outputs, cooperative cancellation at several step boundaries, cancellation
 during admission, parent reuse, restart equality, task panic retirement, and
 root shutdown with closed future admission.
+The immediate-quiescence regression repeats successful and cancelled batches;
+the concurrent-batch regression keeps one child blocked until another caller
+returns, proving that the idle-parent barrier does not serialize live batches
+or wait for unrelated work.
 
-The 16 regressions and the supplied 30-year `fforest-gym/examples/growth_run.rs`
-integration are registered in CI. Local full-build and metadata-only checks
-were stopped by the host memory limit inside the pinned upstream `asupersync`
-crate, before this crate compiled. Exact public signatures, error variants and
-ownership bounds were checked against the cached crates.io 0.7.0 source; that
-static review is not compilation or passing execution evidence.
+Run the supplied workload with `cargo run -p fforest-runtime --example growth_run`.
+Its placement keeps native scheduling dependencies out of pure gym builds.
+
+The 18 regressions and the supplied 30-year `fforest-runtime/examples/growth_run.rs`
+integration are registered in CI. The earlier CI job for `d0b249d` compiled
+the native runtime and ran the original 16 tests: 14 passed and two observed
+the immediate-quiescence race addressed by the idle-parent barrier. A new
+local build, with its compiler and cache on disk, was still killed inside
+the pinned upstream `asupersync` crate before this crate compiled. The revised
+tests require a new CI execution; source review is not a passing test result.
 
 This is a native orchestration implementation, not completion of the entire
 BD-072/073/074 gate family. It does not supply the sealer's authenticated local

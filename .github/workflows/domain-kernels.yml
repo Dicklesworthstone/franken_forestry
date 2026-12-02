@@ -74,4 +74,4 @@ jobs:
       - name: Test supervised replicate execution
         run: cargo test --locked -p fforest-runtime --test replicates
       - name: Run replicated annual growth integration
-        run: cargo run --locked -p fforest-gym --example growth_run
+        run: cargo run --locked -p fforest-runtime --example growth_run

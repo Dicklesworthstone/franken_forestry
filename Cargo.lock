@@ -496,7 +496,6 @@ version = "0.0.0"
 dependencies = [
  "fforest-core",
  "fforest-growth",
- "fforest-runtime",
 ]
 
 [[package]]
@@ -529,6 +528,7 @@ version = "0.0.0"
 dependencies = [
  "asupersync",
  "fforest-core",
+ "fforest-growth",
 ]
 
 [[package]]

@@ -11,7 +11,11 @@ use fforest_core::kernelctl::{CancelProbe, Kernel, KernelCtl, KernelStop};
 use std::fmt;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
+
+// This bounds backend bookkeeping after all submitted work and child regions
+// have already drained. It is not a deadline for a kernel or a logical clock.
+const IDLE_DRAIN_BOUND: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum RuntimeBuildError {
@@ -46,6 +50,12 @@ struct Counters {
     closed_regions: AtomicU64,
 }
 
+#[derive(Default)]
+struct BatchAdmission {
+    active: usize,
+    cleanup_failed: bool,
+}
+
 /// An actual observation of the backend root's shutdown protocol.
 /// A timeout retains unfinished work in the runtime and never claims a drain.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -67,6 +77,7 @@ pub struct Runtime {
     cx: Cx,
     stopped: Arc<AtomicBool>,
     counters: Arc<Counters>,
+    admission: Arc<Mutex<BatchAdmission>>,
 }
 
 impl Runtime {
@@ -88,6 +99,7 @@ impl Runtime {
             cx,
             stopped: Arc::new(AtomicBool::new(false)),
             counters: Arc::new(Counters::default()),
+            admission: Arc::new(Mutex::new(BatchAdmission::default())),
         })
     }
 
@@ -136,6 +148,97 @@ impl Runtime {
             opened_regions: self.counters.opened_regions.load(Ordering::Acquire),
             submitted_tasks: self.counters.submitted_tasks.load(Ordering::Acquire),
             closed_regions: self.counters.closed_regions.load(Ordering::Acquire),
+        }
+    }
+}
+
+/// Track complete caller lifetimes, including `block_on`'s own task-record
+/// retirement. Child-region closure can notify its waiter before the worker
+/// finishes dispatching that closure's cancellation/retirement effects.
+///
+/// Only an otherwise idle parent can wait for global native quiescence. The
+/// admission lock excludes a new batch during that final check; a batch that
+/// finishes while another is active never waits for the other batch.
+struct BatchActivity<'a> {
+    runtime: &'a Runtime,
+    finished: bool,
+}
+
+impl<'a> BatchActivity<'a> {
+    fn enter(
+        runtime: &'a Runtime,
+        cancellation: &BatchCancellation,
+    ) -> Result<Self, RuntimeRefusal> {
+        let mut admission = runtime
+            .admission
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if runtime.is_cancelled() || cancellation.is_cancelled() {
+            return Err(RuntimeRefusal::Cancelled { done: Vec::new() });
+        }
+        if admission.cleanup_failed {
+            return Err(RuntimeRefusal::Execution {
+                at: None,
+                stage: ExecutionStage::IdleDrain,
+                message: "previous native cleanup did not complete; use a fresh runtime".into(),
+            });
+        }
+        admission.active += 1;
+        Ok(Self {
+            runtime,
+            finished: false,
+        })
+    }
+
+    fn finish(mut self) -> Result<(), RuntimeRefusal> {
+        let mut admission = self
+            .runtime
+            .admission
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        admission.active -= 1;
+        self.finished = true;
+        if admission.active != 0 {
+            return Ok(());
+        }
+
+        // Preserve any failure from a concurrently unwinding caller, and
+        // leave admission failed closed if this epilogue itself unwinds.
+        let previously_failed = admission.cleanup_failed;
+        admission.cleanup_failed = true;
+        let started = Instant::now();
+        while !self.runtime.executor.is_quiescent() {
+            if started.elapsed() >= IDLE_DRAIN_BOUND {
+                return Err(RuntimeRefusal::Execution {
+                    at: None,
+                    stage: ExecutionStage::IdleDrain,
+                    message: format!(
+                        "native bookkeeping did not quiesce within {} ms after all batches drained",
+                        IDLE_DRAIN_BOUND.as_millis(),
+                    ),
+                });
+            }
+            // Workers retire their already-completed dispatch effects. No
+            // user batch is running, and this never requests root shutdown.
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        admission.cleanup_failed = previously_failed;
+        Ok(())
+    }
+}
+
+impl Drop for BatchActivity<'_> {
+    fn drop(&mut self) {
+        if !self.finished {
+            let mut admission = self
+                .runtime
+                .admission
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            admission.active -= 1;
+            // An unwind has no successful cleanup result. Preserve backend
+            // ownership and require a fresh parent for further admission.
+            admission.cleanup_failed = true;
         }
     }
 }
@@ -376,7 +479,8 @@ where
         return Err(RuntimeRefusal::Cancelled { done: Vec::new() });
     }
 
-    rt.executor.block_on(async {
+    let activity = BatchActivity::enter(rt, cancellation)?;
+    let result = rt.executor.block_on(async {
         let region = match rt.cx.open_child_region(ChildRegionSpec::inherit()).await {
             Ok(region) => region,
             Err(error)
@@ -554,7 +658,11 @@ where
             });
         }
         Ok(output)
-    })
+    });
+    // Run after `block_on` has retired its caller-side accounting task. A
+    // cleanup failure takes precedence over any result of the domain work.
+    activity.finish()?;
+    result
 }
 
 fn record_execution(

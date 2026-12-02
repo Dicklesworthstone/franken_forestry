@@ -628,3 +628,83 @@ fn cancellation_during_admission_stays_exit_four_and_drains_submitted_tasks() {
         assert_drained(&rt);
     }
 }
+
+#[test]
+fn last_batch_returns_only_after_native_epilogue_is_quiescent() {
+    let rt = Runtime::new(4).unwrap();
+    for iteration in 0..64 {
+        if iteration % 2 == 0 {
+            assert_eq!(run_replicates(&rt, &plan(12), &Toy, &8).unwrap().len(), 12);
+        } else {
+            let token = BatchCancellation::new();
+            let error = run_replicates_with_cancel(
+                &rt,
+                &plan(12),
+                Arc::new(IgnoreCancel {
+                    token: token.clone(),
+                    drops: Arc::new(AtomicUsize::new(0)),
+                }),
+                Arc::new(()),
+                &token,
+            )
+            .unwrap_err();
+            assert!(matches!(error, RuntimeRefusal::Cancelled { .. }));
+        }
+        // Immediate observation: no test-side polling or grace period hides
+        // a region notification racing the native retirement epilogue.
+        assert_drained(&rt);
+    }
+}
+
+struct ParkedBatch {
+    started: std::sync::mpsc::SyncSender<()>,
+    released: Arc<(Mutex<bool>, Condvar)>,
+}
+
+impl Kernel for ParkedBatch {
+    type Input = ();
+    type Out = ();
+
+    fn run(&self, ctl: &KernelCtl<'_>, _: &()) -> Result<(), KernelStop> {
+        self.started.send(()).unwrap();
+        let (_, timeout) = self
+            .released
+            .1
+            .wait_timeout_while(
+                self.released.0.lock().unwrap(),
+                Duration::from_secs(10),
+                |released| !*released,
+            )
+            .unwrap();
+        assert!(
+            !timeout.timed_out(),
+            "another batch must return before this batch is released"
+        );
+        ctl.meter().checkpoint()
+    }
+}
+
+#[test]
+fn completed_batch_does_not_wait_for_an_independent_running_batch() {
+    let rt = Runtime::new(2).unwrap();
+    let (started_tx, started_rx) = std::sync::mpsc::sync_channel(1);
+    let released = Arc::new((Mutex::new(false), Condvar::new()));
+    let parked = Arc::new(ParkedBatch {
+        started: started_tx,
+        released: Arc::clone(&released),
+    });
+    std::thread::scope(|scope| {
+        let running =
+            scope.spawn(|| run_replicates_shared(&rt, &plan(1), Arc::clone(&parked), Arc::new(())));
+        started_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert_eq!(run_replicates(&rt, &plan(4), &Toy, &8).unwrap().len(), 4);
+        assert!(!*released.0.lock().unwrap());
+        assert!(!rt.is_quiescent(), "the other real batch is still running");
+        *released.0.lock().unwrap() = true;
+        released.1.notify_all();
+        running.join().unwrap().unwrap();
+    });
+    assert_drained(&rt);
+    assert_eq!(rt.stats().opened_regions, 2);
+    assert_eq!(rt.stats().closed_regions, 2);
+}

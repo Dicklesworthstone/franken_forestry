@@ -1,5 +1,5 @@
 //! Runnable supplied-term forestry workload through the supervised runtime.
-//! cargo run -p fforest-gym --example growth_run
+//! cargo run -p fforest-runtime --example growth_run
 //!
 //! Two stands, 200 records per stand, 30 annual steps, 16 paired replicates.
 //! This synthetic discovery example is not a calibrated biological model,

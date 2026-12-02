@@ -206,6 +206,7 @@ pub struct PlantByObligation {
 #[derive(Debug)]
 pub struct CompiledPhysicalRegime {
     spec: PhysicalRegimeSpec,
+    as_known_at: ForestTime,
     opening: ContentHash,
     terminal: ContentHash,
     terminal_context: StepContext,
@@ -220,6 +221,11 @@ pub struct CompiledPhysicalRegime {
 impl CompiledPhysicalRegime {
     pub fn spec(&self) -> &PhysicalRegimeSpec {
         &self.spec
+    }
+    /// Knowledge cutoff already bound into the immutable compilation receipt.
+    /// Downstream projections must not present this trajectory as known earlier.
+    pub fn as_known_at(&self) -> ForestTime {
+        self.as_known_at
     }
     pub fn opening(&self) -> ContentHash {
         self.opening
@@ -551,6 +557,7 @@ where
         .collect();
     let mut result = CompiledPhysicalRegime {
         spec: spec.clone(),
+        as_known_at: ctl.now,
         opening,
         terminal,
         terminal_context: context,

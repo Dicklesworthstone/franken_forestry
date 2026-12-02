@@ -378,6 +378,15 @@ contract histories. The plan's $3/t saving on 100,000 tonnes produces $300,000 o
 of $0 under fixed stumpage, $75,000 under the supplied sharing contract, and $225,000 under delivered sale.
 Unpaid allocations stay separate from receipts, and physical and capture evidence retain separate limits.
 
+`project_regime_cash` connects a compiled physical trajectory to dated scenario owner proceeds. Every
+nonzero removal must match its immutable merchandising report, and every cohort must use the same admitted
+stand acreage. The bridge prices already expanded selected product quantities once using explicit owner
+rates; bucking netbacks and waste are not treated as owner receipts. Every scheduled action needs an explicit
+cost, including zero, and included carry covers every physical interval plus any payment tail. Declared
+installments conserve each rounded sale amount exactly. The resulting cash set feeds DCF with retained
+knowledge dates, source evidence and a frozen currency scale; ownership, actual payments and terminal value
+remain explicit inputs or separate evidence.
+
 The [harvest-timing kernel](crates/fforest-market/src/value/timing.rs) compares cutting now with holding under
 explicitly supplied prices, yields, carry and bare-land continuation. Its one-step calculation reproduces the
 plan's $20.91/tonne break-even price. A sparse finite-state solver chooses a contingent cutting policy and compares
@@ -467,6 +476,7 @@ cargo run -p fforest-core --example money_probe
 cargo run -p fforest-market --example lev_probe
 cargo run -p fforest-market --example dated_dcf_probe
 cargo run -p fforest-market --example owner_capture_probe
+cargo run -p fforest-market --example physical_cash_probe
 cargo run -p fforest-market --example timing_probe
 cargo run -p fforest-market --example harvest_path_probe
 cargo run -p fforest-market --example price_policy_replay

@@ -74,7 +74,15 @@ pub struct CashSet {
     replay: Option<Digest32>,
     replay_available_at: Option<ForestTime>,
     replay_evidence: Option<EvidenceClass>,
+    scenario_projection: Option<ScenarioAdmission>,
     admitted_scale: Option<u8>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ScenarioAdmission {
+    projection: Digest32,
+    available_at: ForestTime,
+    evidence: EvidenceClass,
 }
 impl CashSet {
     /// Inputs are validated at valuation, not authenticated by this constructor.
@@ -85,6 +93,7 @@ impl CashSet {
             replay: None,
             replay_available_at: None,
             replay_evidence: None,
+            scenario_projection: None,
             admitted_scale: None,
         }
     }
@@ -133,8 +142,34 @@ impl CashSet {
             replay: Some(report.digest()),
             replay_available_at: Some(report.as_of()),
             replay_evidence: Some(report.evidence().clone()),
+            scenario_projection: None,
             admitted_scale: Some(report.currency_scale()),
         })
+    }
+    /// Internal checked bridges freeze the monetary scale and retain overall
+    /// projection provenance independently of individual cash rows. The bridge
+    /// admits its Sim world, scenario tags, sources and amounts before calling.
+    pub(crate) fn admitted_scenario(
+        basis: DcfBasis,
+        lines: Vec<CashLine>,
+        projection: Digest32,
+        available_at: ForestTime,
+        evidence: EvidenceClass,
+        currency_scale: u8,
+    ) -> Self {
+        Self {
+            basis,
+            lines,
+            replay: None,
+            replay_available_at: None,
+            replay_evidence: None,
+            scenario_projection: Some(ScenarioAdmission {
+                projection,
+                available_at,
+                evidence,
+            }),
+            admitted_scale: Some(currency_scale),
+        }
     }
     pub fn basis(&self) -> &DcfBasis {
         &self.basis
@@ -144,6 +179,10 @@ impl CashSet {
     }
     pub fn replay(&self) -> Option<Digest32> {
         self.replay
+    }
+    /// A checked scenario projection, kept distinct from actual contract replay.
+    pub fn scenario_projection(&self) -> Option<Digest32> {
+        self.scenario_projection.as_ref().map(|p| p.projection)
     }
 }
 
@@ -381,6 +420,9 @@ pub fn discounted_cash_flow(
     if let Some(available_at) = cash.replay_available_at {
         check_available(available_at, request.as_known_at)?;
     }
+    if let Some(projection) = &cash.scenario_projection {
+        check_available(projection.available_at, request.as_known_at)?;
+    }
     if request.rate.basis != basis.money {
         return Err(invalid(
             refusal::code(117),
@@ -397,7 +439,7 @@ pub fn discounted_cash_flow(
         return Err(invalid(
             refusal::code(115),
             "value.dcf.currency",
-            "contract replay's immutable currency scale changed",
+            "admitted cash's immutable currency scale changed",
         ));
     }
     let expected: BTreeSet<_> = request.rights.iter().copied().collect();
@@ -415,6 +457,9 @@ pub fn discounted_cash_flow(
     let mut class = evidence::meet(&EvidenceClass::Derived, &request.rate_source.class);
     if let Some(replay_evidence) = &cash.replay_evidence {
         class = evidence::meet(&class, replay_evidence);
+    }
+    if let Some(projection) = &cash.scenario_projection {
+        class = evidence::meet(&class, &projection.evidence);
     }
     if request.rate.source == RateSource::Assumed {
         class = evidence::meet(&class, &EvidenceClass::Assumed);
@@ -511,8 +556,23 @@ pub fn discounted_cash_flow(
     // integers, so large cancellation is handled before scaling/rounding.
     operating_rows.sort_by(|a, b| a.0.cmp(&b.0));
     terminal_rows.sort_by(|a, b| a.0.cmp(&b.0));
-    let input_value = obj([
-        ("method", Value::str("dated-cash-dcf-v1")),
+    // Keep existing supplied/contract v1 records byte-compatible. Projected
+    // cash uses explicit v2 diagnostics and never occupies contract-replay slots.
+    let (method, input_domain, result_domain) = if cash.scenario_projection.is_some() {
+        (
+            "dated-cash-dcf-v2",
+            "fforest-market/value/dated-cash-inputs-v2",
+            "fforest-market/value/dated-cash-result-v2",
+        )
+    } else {
+        (
+            "dated-cash-dcf-v1",
+            "fforest-market/value/dated-cash-inputs-v1",
+            "fforest-market/value/dated-cash-result-v1",
+        )
+    };
+    let mut input_value = obj([
+        ("method", Value::str(method)),
         ("world", basis.world.to_value()),
         ("cash_basis", cash_basis_value(&basis.cash)),
         ("currency", basis.unit.to_value()),
@@ -539,8 +599,22 @@ pub fn discounted_cash_flow(
         ("require_complete", request.require_complete.to_value()),
         ("rounding", rounding.to_value()),
     ]);
+    if let Some(projection) = &cash.scenario_projection {
+        let Value::Object(fields) = &mut input_value else {
+            unreachable!("DCF input is constructed as an object")
+        };
+        fields.push((
+            "scenario_projection".into(),
+            obj([
+                ("projection", projection.projection.to_value()),
+                ("available_at", projection.available_at.to_value()),
+                ("evidence", projection.evidence.to_value()),
+                ("currency_scale", cash.admitted_scale.to_value()),
+            ]),
+        ));
+    }
     let input_bytes = bounded_encode(&input_value)?;
-    let inputs = Digest32::derive("fforest-market/value/dated-cash-inputs-v1", &input_bytes);
+    let inputs = Digest32::derive(input_domain, &input_bytes);
     let operating: Vec<_> = operating_rows.into_iter().map(|(_, flow)| flow).collect();
     let terminal: Vec<_> = terminal_rows.into_iter().map(|(_, flow)| flow).collect();
     let combined: Vec<_> = operating.iter().chain(&terminal).cloned().collect();
@@ -567,7 +641,7 @@ pub fn discounted_cash_flow(
     let operating = evaluate(&operating)?;
     let continuation = evaluate(&terminal)?;
     let bytes = bounded_encode(&obj([
-        ("method", Value::str("dated-cash-dcf-v1")),
+        ("method", Value::str(method)),
         (
             "label",
             Value::str("conditional cash valuation; not an appraisal"),
@@ -582,7 +656,7 @@ pub fn discounted_cash_flow(
         ("work_limit", work_limit.to_value()),
         ("work_used", work_used.to_value()),
     ]))?;
-    let digest = Digest32::derive("fforest-market/value/dated-cash-result-v1", &bytes);
+    let digest = Digest32::derive(result_domain, &bytes);
     Ok(DcfValuation {
         basis: basis.clone(),
         scale,

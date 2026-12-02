@@ -283,3 +283,44 @@ ConfirmationTask. Full BD-198/203/209 and their admission gates remain open.
 Tests: `cargo test -p fforest-market --test price_replay`. Example:
 `cargo run -p fforest-market --example price_policy_replay` emits two supplied policies under all four price
 families, keeping their common scenario draw and realized cash/PV separate from a calibration claim.
+
+## Physical trajectory to scenario owner cash (§20.3)
+
+`physical_cash::project_regime_cash` joins a `CompiledPhysicalRegime`, every nonzero committed cut's immutable
+`HarvestBuckingReport`, explicit per-product owner prices and dated payment shares. Every cut must match its
+complete physical report exactly, including world, list, date, source, opening and removal records. All-waste
+cuts remain explicit and retain zero projected payments. The supplied stand area must use the admitted acre
+coordinate, and every lineage's exact removed density times that common area must equal represented stems.
+No support-to-stand association, ownership or spatial area is inferred.
+
+Selected optimal arc quantities already contain cohort expansion. The bridge sums them by product without
+another weight multiplication, checks product/price quantity coordinates and positive denominators, and
+requires exactly one explicit owner rate for each selected sale product. Waste is excluded from sale revenue.
+The optimizer's gross or netback is never substituted for owner proceeds. Exact product proceeds are summed
+before one HalfEven aggregate sale export. Positive payment shares must sum exactly to one; rounding their
+cumulative targets and taking successive differences conserves the rounded sale amount without losing cents.
+
+Every scheduled action requires one explicit nonnegative expense, including a deliberate zero. Its declared
+payment may precede the action, such as a seedling prepayment, but must remain within the regime opening and
+financial horizon. Sale payments cannot precede the associated cut. Included carry requires an explicit row
+for every physical boundary interval and any terminal-to-payment-horizon tail; exclusion requires a source.
+No annualization, default free intervention or silent missing holding interval is supplied.
+
+Only Sim trajectories are accepted, on total cash support with no per-denominator relabeling. Every source
+must be available at the projection knowledge cutoff, which cannot precede the physical compiler's retained
+knowledge time. All proceeds and expenses are Scenario/Operating or Scenario/Carry. Ordinary harvest revenue
+does not dispose of land or future timber rights. The resulting immutable `CashSet` can enter existing DCF;
+its caller still supplies terminal marks, declared rights, rate and valuation horizon. No invoice, scale
+ticket, actual receipt, contract admission, title, calibrated forecast or complete value opinion is created.
+
+Checked scenario cash freezes its admitted currency scale and retains aggregate source identity, availability
+and evidence separately from contract replay. DCF rejects a changed same-code/version currency scale rather
+than reinterpreting calculated minor units. Projection-bearing DCF records explicitly use v2 diagnostics;
+ordinary supplied cash and actual contract replay retain their existing v1 record bytes. Even a pure hold or
+zero-proceeds trajectory retains projection provenance and evidence. The exact input preimage, product joins,
+cost roster, payment allocation, rounding records and complete output cash remain available for replay.
+
+The projection is all-or-none and bounded by cut/product/payment/action/carry rosters, selected arc count,
+canonical bytes and one shared exact work budget. It is a functional physical-to-value slice of BD-181/203;
+their full admission gates remain open. Tests: `cargo test -p fforest-market --test physical_cash`.
+Example: `cargo run -p fforest-market --example physical_cash_probe`.

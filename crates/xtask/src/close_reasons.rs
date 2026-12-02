@@ -6,8 +6,12 @@
 //! with one evidence token (free text may follow after whitespace):
 //!
 //! - `gate=<GateRecordId>`: 64 lowercase hex digits naming an export `docs/delivery/gates/<GATE>/<id>.json` that passes
-//!   [`gates::verify_record`], whose `bead` equals the row's `external_ref`, and whose (gate, milestone, scope) is a
-//!   registered run in `registries/gates.toml`. Every failure here refuses FFOREST-REF-240 GateRecordRejected.
+//!   [`gates::verify_record`], whose `bead` equals the row's `external_ref`, whose (gate, milestone, scope) is a
+//!   registered run in `registries/gates.toml`, and whose verdict closes that run (§36.1, the rule of
+//!   [`gates::closure_lines`]): Pass, or NotApplicable with the run's predeclared applicability and the record's
+//!   evidence. Fail, Pending and Indeterminate keep the run open; a Fail with a fired kill closes only through its
+//!   verified fallback (BD-733), not through this token. Every failure here refuses FFOREST-REF-240
+//!   GateRecordRejected.
 //! - `output=<hex> command=<argv JSON>`: a 16–64-digit lowercase-hex prefix naming exactly one file under
 //!   `docs/delivery/artifacts/`, named by the full 64-hex plain BLAKE3 of its bytes (re-hashed here), then one space
 //!   and a nonempty JSON array of strings.
@@ -21,7 +25,7 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::gates::{self, GateDef};
+use crate::gates::{self, GateDef, Verdict};
 use crate::{blake3, p8};
 
 pub const ISSUES: &str = ".beads/issues.jsonl";
@@ -317,19 +321,33 @@ fn resolve_gate(
         }
     }
     let rows = registry.as_ref().map_err(|e| format!("gate={id}: {e}"))?;
-    let registered = rows.iter().any(|g| {
-        g.id == rec.gate
-            && g.runs
-                .iter()
-                .any(|r| r.milestone == rec.milestone && r.scope == rec.scope)
-    });
-    if !registered {
+    let Some(run) = rows
+        .iter()
+        .filter(|g| g.id == rec.gate)
+        .flat_map(|g| g.runs.iter())
+        .find(|r| r.milestone == rec.milestone && r.scope == rec.scope)
+    else {
         return Err(format!(
             "gate={id}: ({}, {}, {}) is not a registered run in {}",
             rec.gate,
             rec.milestone,
             rec.scope,
             gates::GATES_TOML
+        ));
+    };
+    let closes = match rec.verdict {
+        Verdict::Pass => true,
+        Verdict::NotApplicable => {
+            run.applicability.is_some() && rec.applicability_evidence.is_some()
+        }
+        Verdict::Fail | Verdict::Pending | Verdict::Indeterminate => false,
+    };
+    if !closes {
+        return Err(format!(
+            "gate={id}: run {} is {}, which does not close ({}, {}, {}); only Pass, or NotApplicable with \
+             predeclared applicability and evidence, closes a bead (§36.1; a Fail with a fired kill closes through \
+             its verified fallback, BD-733)",
+            rec.run, rec.verdict, rec.gate, rec.milestone, rec.scope
         ));
     }
     Ok(format!(

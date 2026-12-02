@@ -106,6 +106,12 @@ impl Fx {
 
     /// A genuine Pass record of GATE-FIXTURE-01 for `bead`, written by the real recorder; returns its id.
     fn record(&self, bead: &str) -> String {
+        self.record_doc(bead, OK_DOC, Verdict::Pass)
+    }
+
+    /// A record of GATE-FIXTURE-01 for `bead` measuring `doc`, written by the real recorder, whose verdict must be
+    /// `want`; returns its id.
+    fn record_doc(&self, bead: &str, doc: &str, want: Verdict) -> String {
         let out = gates::record(&RecordRequest {
             repo: self.root.clone(),
             gate: "GATE-FIXTURE-01".into(),
@@ -115,7 +121,7 @@ impl Fx {
             argv: vec![
                 "sh".into(),
                 "-c".into(),
-                format!("printf '%s' '{OK_DOC}' > \"${}\"", gates::MEASURE_ENV),
+                format!("printf '%s' '{doc}' > \"${}\"", gates::MEASURE_ENV),
             ],
             host: Some(HOST.into()),
             custody_dir: None,
@@ -124,7 +130,7 @@ impl Fx {
         .unwrap();
         match out {
             RecordOutcome::Written { id, verdict, .. } => {
-                assert_eq!(verdict, Verdict::Pass);
+                assert_eq!(verdict, want);
                 id.iter().map(|b| format!("{b:02x}")).collect()
             }
             RecordOutcome::Existing { id, .. } => id.iter().map(|b| format!("{b:02x}")).collect(),
@@ -261,6 +267,28 @@ fn gate_reason_unregistered_scope_refuses_240() {
             && f.message
                 .contains("(GATE-FIXTURE-01, M0, repo) is not a registered run"),
         "{f}"
+    );
+}
+
+#[test]
+fn gate_reason_fail_verdict_refuses_240() {
+    // A genuine, verifying, registered record of the right bead whose threshold is not met: Fail keeps the run open,
+    // so it is no evidence for a close.
+    let fx = Fx::new("gate-fail");
+    let doc = OK_DOC.replace(r#"["fixture","1",true]"#, r#"["fixture","0",false]"#);
+    assert_ne!(doc, OK_DOC);
+    let id = fx.record_doc("BD-023", &doc, Verdict::Fail);
+    let f =
+        one_failure(&fx.check(&[closed("ff-bd-023-6o1", "BD-023", &format!("gate={id}"))])).clone();
+    assert!(
+        f.gate
+            && f.message
+                .contains("run 1 is Fail, which does not close (GATE-FIXTURE-01, M0, repo)"),
+        "{f}"
+    );
+    assert_eq!(
+        exit_of(&fx.check(&[closed("ff-bd-023-6o1", "BD-023", &format!("gate={id}"))])),
+        8
     );
 }
 

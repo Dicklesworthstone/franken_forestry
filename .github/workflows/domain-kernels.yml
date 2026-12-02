@@ -7,6 +7,7 @@ on:
       - "crates/fforest-core/**"
       - "crates/fforest-market/**"
       - "crates/fforest-growth/**"
+      - "crates/fforest-verify/**"
       - "crates/fforest-claim/**"
       - "crates/fforest-landbase/**"
       - "Cargo.toml"
@@ -47,3 +48,13 @@ jobs:
         run: cargo test --locked -p fforest-market --test timing --test dated_dcf
       - name: Run the harvest-timing known-answer example
         run: cargo run --locked -p fforest-market --example timing_probe
+      - name: Test baskets and forestry monitors
+        run: cargo test --locked -p fforest-market --test basket -p fforest-verify --test forestry_monitors --test drift
+      - name: Run establishment and basket examples
+        run: |
+          cargo run --locked -p fforest-growth --example regeneration_cycle
+          cargo run --locked -p fforest-market --example basket_probe
+      - name: Run forecast and drift monitor examples
+        run: |
+          cargo run --locked -p fforest-verify --example monitors_probe
+          cargo run --locked -p fforest-verify --example drift_probe

@@ -346,6 +346,13 @@ null and explicit caller proof admission. Diagnostic paths remain diagnostic, an
 or a calibration certificate. The `monitors_probe` example connects raw binary forecasts and supplied coverage histories
 to these monitor APIs.
 
+The forestry drift monitor ranks each new residual against the complete preceding stream and randomizes over the
+full tie range. It tracks conservative two-arm wealth bounds, retains the random words and rank audit needed for
+replay, and rejects changed context or draw material. Deterministic fixture replay also verifies the keyed Philox
+stream. Missing observations retain their ordinals and cannot silently preserve proof-backed status without an
+explicitly admitted selection proof. Numerical crossings and caller-admitted historical crossings remain distinct;
+full proof authentication and atomic settlement publication belong to the driver.
+
 Run the implemented APIs with the pinned Rust toolchain:
 
 ```bash
@@ -372,6 +379,7 @@ cargo run -p fforest-market --example harvest_bucking_probe
 cargo run -p fforest-market --example custody_probe
 cargo run -p fforest-market --example degrade_probe
 cargo run -p fforest-market --example market_clearing_probe
+cargo run -p fforest-market --example basket_probe
 cargo run -p fforest-market --example price_process_probe
 cargo run -p fforest-core --example money_probe
 cargo run -p fforest-market --example lev_probe
@@ -379,6 +387,7 @@ cargo run -p fforest-market --example dated_dcf_probe
 cargo run -p fforest-market --example timing_probe
 cargo run -p fforest-verify --example scores_probe
 cargo run -p fforest-verify --example monitors_probe
+cargo run -p fforest-verify --example drift_probe
 bash e2e/wp01_measurand.sh
 bash e2e/wp01_stamps.sh
 ```

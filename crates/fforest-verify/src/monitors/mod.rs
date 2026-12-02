@@ -7,6 +7,9 @@
 #[rustfmt::skip]
 pub mod eproc;
 
+pub mod drift;
+pub use drift::DriftMonitor;
+
 pub mod forestry;
 pub use forestry::{
     BlockInput, BlockObservation, BlockPair, BlockRoster, BlockStep, MonitorError,

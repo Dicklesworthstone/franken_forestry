@@ -1,6 +1,7 @@
 # fforest-verify contract
 
-Status: partial implementation (§0.4), including finite-law scores (BD-273) and forestry race/coverage monitors (BD-274).
+Status: partial implementation (§0.4), including finite-law scores (BD-273), forestry race/coverage monitors (BD-274),
+and sequential randomized drift ranks (BD-650).
 Determinism: exact bounded rational probabilities and rational scores; fixed-order IEEE-754
 basic arithmetic for scalar projections. No platform transcendental functions are used: the lifted
 `monitors::eproc` calls only L-02's deterministic `fforest_core::lift::det`.
@@ -20,9 +21,11 @@ environment or random source.
 `monitors::eproc` is the L-04 lift of FrankenSim's anytime-valid inference module (see Stack, lifts and
 analogues). The forestry `monitors::PairwiseRace` and `monitors::BlockPair` now fold frozen
 forecast-score and coverage units with explicit null contracts and conservative missingness (partial BD-274).
-`monitors::DriftMonitor` (BD-650), the other forestry monitor variants, continuous distribution scores,
-the floored log diagnostic, the complete `ScoringRule` codec, forecast admission, settlement receipts
-and the testpit/gate layers remain pending. This does not close BD-273, BD-274 or any milestone.
+`monitors::DriftMonitor` adds sequential randomized ranks, conservative wealth enclosures and
+strict random-material audit replay (partial BD-650). Other forestry monitor variants, continuous
+distribution scores, the floored log diagnostic, the complete `ScoringRule` codec, forecast admission,
+settlement receipts and the testpit/gate layers remain pending. This does not close BD-273, BD-274,
+BD-650 or any milestone.
 
 ## Public types and formats
 
@@ -213,11 +216,66 @@ coverage 1/2, e is approximately 26.534139352797673 after 24 units and
 real frozen Brier forecasts, conservative missingness, exact weighted blocks,
 ordinal refusal atomicity, refold equality, contract binding, directed projection
 and long log-space paths. The monitors_probe example supplies synthetic forecast
-and coverage histories with diagnostic labels. These tests and the example have
-not yet been executed: the shared execution environment became unavailable before
-this change could compile. This does not complete the other BD-274 monitor
+and coverage histories with diagnostic labels. The 16 forestry monitor regression tests compile and pass with the pinned
+nightly-2026-08-31 toolchain. Synthetic examples do not supply proof admission or
+calibration-gate evidence. This does not complete the other BD-274 monitor
 variants, FMT-SETTLE-2, ledger publication, forecast admission, proof verification,
 or milestone acceptance.
+
+## Sequential randomized drift ranks (partial BD-650)
+
+`monitors::drift` implements ADR-FCST-08 on a fresh stream. Every observed residual
+is ranked against all earlier observed residuals in the epoch; signed zeros tie,
+and nonfinite residuals refuse before mutation. Unbiased bounded rejection sampling
+chooses the insertion rank over the entire tie range, consumes at least one word,
+and retains rejected words. The two wealth arms multiply by the exact rational
+factors (n + 2R - 1)/(2n) and (3n - 2R + 1)/(2n). Binary64 enclosures round
+conservatively, including underflow and overflow. A crossing requires the mixture's
+lower bound to reach a conservatively rounded upper threshold 1/alpha; an upper
+bound crossing alone has no effect.
+
+DriftRegistration freezes study, segment and monitor references, epoch, first due
+ordinal, alpha, allocation reference and randomness kind, bound together with the
+exact NullContract. RankProofAdmission records explicit caller admission to a reviewed
+rank-exchangeability proof; a document reference alone is insufficient. The driver
+authenticates that proof, the frozen fit/score/order and independent live entropy.
+PhiloxFixture paths always remain diagnostic. Replay verifies every consumed word
+against the keyed (study, segment, epoch, ordinal, "drift-rank") stream. Mechanism
+tests and deterministic replay do not establish statistical validity, calibration
+or authority.
+
+Each resolved update returns a FMT-RANKAUDIT-1 record and exact little-endian word
+material addressed by the pure S0 FMT-CAS-1 framing. The strict version-1 P-8 codec
+rejects malformed ranks, extra/missing/duplicate fields and noncanonical bytes with
+218. Replay independently checks registration, expected settlement, monitor, epoch,
+ordinal, recomputed full tie range, rank, exact consumed material and its CAS root.
+Contradictions refuse 219 atomically. Missing audit or material stays diagnostic.
+Immediate identical retries return the original step; changed input on retry refuses
+219. Whole-stream replay refuses duplicate or skipped due ordinals.
+
+Missing, Void and Redacted updates retain due ordinals without adding residuals or
+changing wealth. They end future proof-backed inference unless the caller separately
+admits the contract's selection-preservation proof. Any diagnostic downgrade is
+permanent within the instance. Numerical and proof-backed historical crossing
+ordinals are separate and sticky: a later diagnostic suffix cannot erase an earlier
+valid-prefix alarm. Crossing lookup checks the segment digest and epoch. New
+instances start with empty residuals and unit wealth; there is no warm start or
+in-place rearm. The driver owns separately charging each new epoch's alpha allocation.
+
+Frozen resource limits bound updates, retained observations, actual predecessor
+comparisons (both < and <=), words per draw and total material. Failed validation,
+replay or capacity checks leave the monitor unchanged. The 23 tests in tests/drift.rs
+cover exact tied-permutation probabilities, rational wealth enclosures, known
+crossings, the old stationary false alarm, five 400-by-64 null families, source
+separation, audit integrity, missingness and resource/overflow boundaries.
+`cargo run -p fforest-verify --example drift_probe` demonstrates diagnostic
+monitoring, replay and rejection of substituted fixture material.
+
+This remains a pure partial BD-650 slice. Full SegmentKey/MonitorKey registration,
+authenticated proof review, protected entropy acquisition/storage, atomic
+settlement/audit ledger publication, rearm allocation accounting, conformal 237
+integration and calibration-certificate effects remain driver/integration work.
+The lifted eproc::hardening::DriftMonitor is neither changed nor called.
 
 ## Split or retirement
 

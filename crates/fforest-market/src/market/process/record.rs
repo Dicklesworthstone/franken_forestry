@@ -122,6 +122,10 @@ fn state(value: &ProcessState) -> Value {
     obj([
         ("process", value.price.process.to_value()),
         ("price", Value::Float(value.price.major_units)),
+        (
+            "exact_opening_money",
+            value.price.exact_opening_money.to_value(),
+        ),
         ("log_price", Value::Float(value.log_price)),
         ("position", position(value.position)),
         (
@@ -173,7 +177,7 @@ fn append(out: &mut Vec<u8>, bytes: &[u8]) -> Result<(), ProcessError> {
 pub(super) fn path(path: &PricePath) -> Result<Vec<u8>, ProcessError> {
     // Stream the array in canonical key order, rather than constructing a
     // second full path tree before discovering it exceeds the record bound.
-    let mut out = br#"{"format":"FFOREST-SUPPLIED-PRICE-PATH-1","observations":["#.to_vec();
+    let mut out = br#"{"format":"FFOREST-SUPPLIED-PRICE-PATH-2","observations":["#.to_vec();
     for (i, row) in path.observations.iter().enumerate() {
         if i != 0 {
             append(&mut out, b",")?;

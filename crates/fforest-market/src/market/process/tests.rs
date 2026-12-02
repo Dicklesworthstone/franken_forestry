@@ -374,6 +374,116 @@ fn zero_volatility_keeps_walk_constant_and_ou_reverts_deterministically() {
 }
 
 #[test]
+fn exact_opening_money_survives_identity_transitions_and_resumed_paths() {
+    let f = Fixture::new();
+    for cents in [1, 3, 29, 1999] {
+        let amount = f.money(cents);
+        let model = PriceProcess::new(
+            PriceProcessSpec::NearRandomWalk {
+                sigma: Ratio::ZERO,
+                step: YearFraction::ONE,
+            },
+            f.basis(),
+            amount.clone(),
+            WorldConditionId(digest(b"exact-opening")),
+            ProcessEvidence {
+                source: EvidenceRef {
+                    digest: digest(b"source"),
+                },
+                class: EvidenceClass::Assumed,
+            },
+            &f.context(),
+            DEFAULT_WORK_LIMIT,
+        )
+        .unwrap();
+        let start = model.start(key(), ProcessPosition::Scalar, 0).unwrap();
+        let first = model.path(&start, &[release(1)], &f.context(), 1).unwrap();
+        let resumed = model
+            .path(
+                first.final_state(),
+                &[release(2), release(3)],
+                &f.context(),
+                2,
+            )
+            .unwrap();
+        let expected = WideFrac::from_ratio(Ratio::from_parts(cents as i64, 100).unwrap());
+        for price in std::iter::once(start.price())
+            .chain(first.observations().iter().map(DatedPrice::price))
+            .chain(resumed.observations().iter().map(DatedPrice::price))
+        {
+            assert_eq!(price.exact_opening_money(), Some(&amount));
+            assert_eq!(
+                model
+                    .exact_price(price, &f.context(), &mut WorkBudget::default())
+                    .unwrap()
+                    .fraction(),
+                &expected
+            );
+        }
+        let bytes = resumed.p8_bytes().unwrap();
+        assert!(
+            String::from_utf8_lossy(&bytes)
+                .contains("\"format\":\"FFOREST-SUPPLIED-PRICE-PATH-2\"")
+        );
+        assert!(String::from_utf8_lossy(&bytes).contains("\"exact_opening_money\":"));
+        assert_eq!(
+            canonical::encode(&canonical::decode(&bytes).unwrap()).unwrap(),
+            bytes
+        );
+        // The input specification did not change; only state/path diagnostics
+        // acquire the explicit precision provenance and a new path version.
+        assert_eq!(
+            model.id(),
+            Digest32::derive("FFOREST-SUPPLIED-PRICE-PROCESS-1", model.inputs_p8())
+        );
+    }
+}
+
+#[test]
+fn generated_prices_do_not_infer_opening_provenance_from_equal_bits() {
+    let f = Fixture::new();
+    let model = PriceProcess::new(
+        PriceProcessSpec::Seasonal {
+            base: f.money(100),
+            quarterly_mult: [Ratio::ONE; 4],
+            sigma: Ratio::ZERO,
+        },
+        f.basis(),
+        f.money(100),
+        WorldConditionId(digest(b"equal-generated")),
+        ProcessEvidence {
+            source: EvidenceRef {
+                digest: digest(b"source"),
+            },
+            class: EvidenceClass::Assumed,
+        },
+        &f.context(),
+        DEFAULT_WORK_LIMIT,
+    )
+    .unwrap();
+    let start = model.start(key(), ProcessPosition::Quarter(1), 0).unwrap();
+    let generated = model.advance(&start, release(1), &f.context()).unwrap();
+    assert_eq!(
+        generated.price().major_units().to_bits(),
+        start.price().major_units().to_bits()
+    );
+    assert!(start.price().exact_opening_money().is_some());
+    assert_eq!(generated.price().exact_opening_money(), None);
+
+    let noisy = f.walk(ratio(1, 5));
+    let start = noisy.start(key(), ProcessPosition::Scalar, 0).unwrap();
+    let generated = noisy.advance(&start, release(1), &f.context()).unwrap();
+    assert_eq!(generated.price().exact_opening_money(), None);
+    assert_eq!(
+        noisy
+            .exact_price(generated.price(), &f.context(), &mut WorkBudget::default())
+            .unwrap()
+            .fraction(),
+        &binary_fraction(generated.price().major_units(), &mut WorkBudget::default()).unwrap()
+    );
+}
+
+#[test]
 fn ou_monte_carlo_moment_matches_its_declared_anchor() {
     let f = Fixture::new();
     let model = f.model(PriceProcessSpec::MeanReverting {

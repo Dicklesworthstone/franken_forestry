@@ -279,14 +279,19 @@ of $21.50 has median $20.88850556; a median anchor of $21.50 has mean $22.129395
 0.20. The finite uniform grid and binary64 arithmetic approximate those laws; their samples are not
 asserted to satisfy an exact continuous Gaussian distribution or exact martingale identity.
 
-`export` checks model/context identity and uses one explicit HalfEven monetary export. It decomposes the
-computed binary64 price into an exact fraction before calling the existing Money exporter. The resulting
-PriceExport retains condition, denominator and exact computed bits beside the rounded Money. This exact
-fraction is a representation of a computed scenario value, not an exact analytic price forecast.
+`export` checks model/context identity and uses one explicit HalfEven monetary export. The supplied opening
+retains exact Money provenance, which survives only true identity transitions of a zero-volatility
+NearRandomWalk. It therefore preserves ordinary monetary threshold ties and exact opening-price proceeds.
+Generated prices use the exact fraction of their computed binary64 bits; matching the opening's bits never
+invents exact monetary provenance. The resulting PriceExport retains condition, denominator and the exact
+fraction beside rounded Money. This fraction is not an exact analytic price forecast. Internal settlement
+consumers share the same admission and arithmetic meter while multiplying before the aggregate export.
 
 Canonical diagnostic process inputs retain all exact parameter declarations, opening money, admitted
 money definition/scale, full price-denominator admission, world condition, source and evidence. Diagnostic
-path records additionally retain release sources/clocks, draw words and unrounded states. Input records
+path records additionally retain release sources/clocks, draw words and unrounded states. Path v2 records
+and their hash domain explicitly bind optional exact-opening provenance; process input identity remains v1.
+There is no implicit reinterpretation of existing v1 path bytes. Input records
 are bounded to 1 MiB, paths to at most 65,536 steps (callers can lower this limit), and canonical path
 records to 64 MiB, checked incrementally while encoding. Exact admission/export arithmetic uses the S0
 WorkBudget; fixed-cost floating transitions use the explicit step bound. Counter exhaustion refuses.

@@ -9,6 +9,7 @@
 
 pub mod capture;
 pub mod dcf;
+pub mod price_replay;
 mod lev;
 mod record;
 mod standing;

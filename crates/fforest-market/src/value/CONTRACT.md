@@ -243,3 +243,43 @@ The focused target is `cargo test -p fforest-market --test harvest_path`; the en
 replay, future-path independence, negative realized gains, explicit ties, annual dates, carry/continuation,
 exact LEV, DCF quantization, full-path refusal and canonical evidence retention. Validation in the authoring
 session passed all 12 harvest-path tests, alongside all 13 timing and 21 dated-DCF regression tests.
+
+## Observable price-policy replay (§19.2/§20.2/§20.3)
+
+`price_replay::replay_price_policies` freezes complete dated hold/cut/threshold rule tables, derives one
+logical-identity draw key through core rand/KernelCtl, generates one common price path, and values every
+policy on that same path. All opportunities, quantities, costs, source dates and policy declarations are
+admitted before simulation. Generated outcomes require a Sim world. The explicit day-count mapping must
+match the price process's exact step; no implicit calendar conversion or fractional process step is supplied.
+
+Threshold decisions see only the newest effective quote whose release date has arrived. A missing quote
+causes a threshold rule to hold, and a late older release cannot overwrite a newer visible price. Declared
+cuts remain explicit. `HarvestRule::OneStep` retains the exact existing timing crossing and its direction;
+rounding a crossing for display never changes the executed rule. The policy result separately records the
+visible decision quote and the actual same-date scenario price used to fix sale proceeds, even if that
+execution price was not yet observable. Future prices, latent regimes, counters and random keys cannot enter
+the internal decision function.
+
+The supplied opening Money retains its exact fraction, including across a zero-volatility martingale's
+identity transitions. Genuinely generated prices retain the exact fraction of their computed binary64 bits.
+That distinction is explicit in price diagnostics. Settlement multiplies the unrounded price by admitted
+yield/price denominator, then rounds the aggregate cash once. Cutting cost, interval holding expenses,
+settlement lag and a supplied residual mark with rights disjoint from timber all enter the existing DCF.
+When carry is Included, the first opportunity must be at the valuation origin so no initial holding interval
+silently disappears. The last opportunity has no further interval and requires zero holding cost.
+
+Cash source identities bind the complete frozen inputs, common price-path digest and individual policy.
+Receipts retain this source preimage, complete decisions, settlement, cash lines, continuation rights,
+discount certificates and separate input/result identities. Evidence is the meet of the supplied sources
+with the scenario calculation ceiling. One control meter and one shared exact arithmetic allowance cover
+price admission, all policy decisions, aggregate settlement and all DCF calls; failure returns no partial
+policy result. Explicit bounds also cover steps, opportunities, policies, rights and canonical record size.
+
+This is an author-side conditional replay. Its full report includes future diagnostics and is not a sealed
+agent observation surface. It does not authenticate policy-freeze timestamps, source availability or a seed
+commitment, fit a price law, optimize a continuous-price policy, issue a timing enclosure, or register a
+ConfirmationTask. Full BD-198/203/209 and their admission gates remain open.
+
+Tests: `cargo test -p fforest-market --test price_replay`. Example:
+`cargo run -p fforest-market --example price_policy_replay` emits two supplied policies under all four price
+families, keeping their common scenario draw and realized cash/PV separate from a calibration claim.

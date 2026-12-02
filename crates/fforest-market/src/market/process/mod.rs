@@ -1,7 +1,8 @@
 //! Checked, supplied stochastic price scenarios (§19.7–19.9, part of BD-198).
 //!
-//! States retain unrounded binary64 prices and logs. Monetary export is a
-//! separate operation, so rounded cents never feed the next transition. The
+//! States retain unrounded binary64 prices and logs, plus exact monetary
+//! provenance for the supplied opening and true identity transitions. Monetary
+//! export is separate, so rounded cents never feed the next transition. The
 //! Gaussian laws are model assumptions; finite Philox sampling and floating
 //! arithmetic do not make them exact or calibrated financial forecasts.
 
@@ -142,14 +143,23 @@ pub struct PriceRelease {
 pub struct ProcessPrice {
     process: Digest32,
     major_units: f64,
+    exact_opening_money: Option<Money>,
 }
 impl ProcessPrice {
-    /// Major currency units per the model's entire retained PriceBasis.
+    /// Numerical process coordinate in major units per the retained PriceBasis.
+    /// When exact_opening_money is present, monetary comparisons and settlement
+    /// use that exact amount instead of this binary64 approximation.
     pub fn major_units(&self) -> f64 {
         self.major_units
     }
     pub fn process(&self) -> Digest32 {
         self.process
+    }
+    /// Supplied exact opening amount, retained only through true identity
+    /// transitions. A generated price never acquires this provenance merely
+    /// because its computed binary64 happens to equal the opening bits.
+    pub fn exact_opening_money(&self) -> Option<&Money> {
+        self.exact_opening_money.as_ref()
     }
 }
 
@@ -265,7 +275,7 @@ impl PricePath {
     }
     pub fn digest(&self) -> Result<Digest32, ProcessError> {
         Ok(Digest32::derive(
-            "FFOREST-SUPPLIED-PRICE-PATH-1",
+            "FFOREST-SUPPLIED-PRICE-PATH-2",
             &self.p8_bytes()?,
         ))
     }
@@ -486,8 +496,10 @@ impl PriceProcess {
     ) -> Result<ProcessState, ProcessError> {
         self.check_position(position)?;
         let log_price = finite(det::ln(self.opening_value), "opening log price")?;
+        let mut price = self.price(self.opening_value)?;
+        price.exact_opening_money = Some(self.opening.clone());
         Ok(ProcessState {
-            price: self.price(self.opening_value)?,
+            price,
             log_price,
             position,
             key,
@@ -572,8 +584,9 @@ impl PriceProcess {
     }
 
     /// One explicit HalfEven export. PriceExport retains the denominator and
-    /// condition. Its exact fraction represents the computed bits, not an
-    /// exact analytic stochastic law; no rounded value re-enters this state.
+    /// condition. Its fraction retains the supplied opening Money when that
+    /// provenance survives; otherwise it represents the computed bits, not an
+    /// exact analytic stochastic law. No rounded value re-enters this state.
     pub fn export(
         &self,
         price: &ProcessPrice,
@@ -581,17 +594,40 @@ impl PriceProcess {
         context: &MarketContext<'_>,
         work_limit: u64,
     ) -> Result<PriceExport, ProcessError> {
+        let mut work = WorkBudget::new(work_limit).map_err(MarketError::from)?;
+        let exact = self.exact_price(price, context, &mut work)?;
+        Ok(exact.to_money(rounding, context, work.limit() - work.used())?)
+    }
+
+    /// Internal economic consumers multiply the computed price by quantity
+    /// before exporting cash. Keep their exact arithmetic on one shared meter;
+    /// rounding a unit price here would introduce a second settlement rounding.
+    pub(crate) fn exact_price(
+        &self,
+        price: &ProcessPrice,
+        context: &MarketContext<'_>,
+        work: &mut WorkBudget,
+    ) -> Result<ExactPrice, ProcessError> {
         self.check_context(context)?;
         self.check_price(price)?;
-        let mut work = WorkBudget::new(work_limit).map_err(MarketError::from)?;
-        let exact = ExactPrice {
+        let value = match price.exact_opening_money() {
+            Some(amount) => WideFrac::new(
+                WideInt::from_i128(amount.mantissa),
+                WideInt::from_u128(10)
+                    .pow(u128::from(self.money.scale), work)
+                    .map_err(MarketError::from)?,
+                work,
+            )
+            .map_err(MarketError::from)?,
+            None => binary_fraction(price.major_units, work)?,
+        };
+        Ok(ExactPrice {
             condition: self.condition,
             calibration: NotCalibrated,
             price_basis: self.price_basis.clone(),
             money: self.money.clone(),
-            value: binary_fraction(price.major_units, &mut work)?,
-        };
-        Ok(exact.to_money(rounding, context, work.limit() - work.used())?)
+            value,
+        })
     }
 
     fn price(&self, value: f64) -> Result<ProcessPrice, ProcessError> {
@@ -599,6 +635,7 @@ impl PriceProcess {
         Ok(ProcessPrice {
             process: self.id,
             major_units: value,
+            exact_opening_money: None,
         })
     }
     fn check_price(&self, value: &ProcessPrice) -> Result<(), ProcessError> {
@@ -606,6 +643,13 @@ impl PriceProcess {
             return Err(mismatch("price belongs to a different process"));
         }
         positive(value.major_units, "state price")?;
+        if value.exact_opening_money.as_ref().is_some_and(|amount| {
+            amount != &self.opening || value.major_units.to_bits() != self.opening_value.to_bits()
+        }) {
+            return Err(mismatch(
+                "exact opening provenance differs from the admitted opening",
+            ));
+        }
         Ok(())
     }
     fn check_context(&self, context: &MarketContext<'_>) -> Result<(), ProcessError> {
@@ -707,15 +751,15 @@ impl PriceProcess {
             }
         };
         finite(log_price, "transition log price")?;
-        // Preserve the opening bits of a sigma-zero martingale without a
-        // needless exp(ln(p)) round trip.
-        let value = if matches!(self.compiled, Compiled::Walk { drift, innovation } if drift == 0.0 && innovation == 0.0)
+        // Only a declared zero-volatility martingale is an identity step.
+        // Preserve its exact monetary provenance as well as its numeric bits.
+        // Equality of a generated price to opening bits proves no provenance.
+        let price = if matches!(&self.spec, PriceProcessSpec::NearRandomWalk { sigma, .. } if *sigma == Ratio::ZERO)
         {
-            state.price.major_units
+            state.price.clone()
         } else {
-            det::exp(log_price)
+            self.price(det::exp(log_price))?
         };
-        let price = self.price(value)?;
         Ok(DatedPrice {
             release,
             counter: state.next_counter,

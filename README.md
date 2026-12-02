@@ -393,6 +393,16 @@ It returns dated harvest and carry cash, a separate exact continuation mark, and
 Calendar dates must match the solver's annual discount convention. Its DCF bridge retains explicit cash-rounding
 records and the resulting valuation difference, preserving per-acre support and the full replay's knowledge date.
 
+`replay_price_policies` now runs declared hold/cut/threshold policies on one common, identity-keyed price path
+and carries each decision through settlement and DCF. Decisions use only quotes released by that date; late
+older reports cannot replace a newer visible quote, and missing quotes cause threshold rules to hold. The
+existing exact one-step timing crossing can drive the rule without display rounding. Settlement multiplies
+the unrounded price by admitted yield, then rounds cash once, with explicit cutting costs, holding intervals,
+payment delays and disjoint residual rights. The opening monetary price stays exact, including in a
+zero-volatility martingale. The example compares two policies across all four supplied price families.
+This is a conditional author replay with full diagnostics; calibrated optimization and a sealed agent runtime
+remain separate work.
+
 The [forecast scoring kernel](crates/fforest-verify/CONTRACT.md) admits finite predictive laws with exact probabilities
 and provides CRPS, Brier and interval scores, randomized PIT and central coverage checks. Auction scores combine the
 published status with the conditional normalized price. Unpublished results remain Missing; outcomes outside the
@@ -459,6 +469,7 @@ cargo run -p fforest-market --example dated_dcf_probe
 cargo run -p fforest-market --example owner_capture_probe
 cargo run -p fforest-market --example timing_probe
 cargo run -p fforest-market --example harvest_path_probe
+cargo run -p fforest-market --example price_policy_replay
 cargo run -p fforest-verify --example scores_probe
 cargo run -p fforest-verify --example monitors_probe
 cargo run -p fforest-verify --example drift_probe

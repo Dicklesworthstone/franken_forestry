@@ -1499,3 +1499,311 @@ fn xtask_has_no_forestry_dependency() {
         "xtask links no forestry crate (B3D-WP-00-10)"
     );
 }
+
+// ------------------------------------------------------------------------------------------------ GATE-SCOPE-01 (BD-023)
+
+/// A control run in-process: the check over the scratch root, printed exactly as `check-allowlist` prints it (the
+/// allowlist fixtures carry no extra `args`).
+fn in_process(scratch: &Path, args: &[String]) -> Result<controls::Output, String> {
+    assert!(args.is_empty(), "{args:?}");
+    let (code, out, err) = report(&check(scratch));
+    Ok(controls::Output {
+        exit: i32::from(code),
+        stdout: out.into_bytes(),
+        stderr: err.into_bytes(),
+    })
+}
+
+fn no_controls(_: &Path, _: &[String]) -> Result<controls::Output, String> {
+    panic!("no control runs without fixtures")
+}
+
+fn measured(doc: &MeasureDoc, name: &str) -> (String, bool) {
+    doc.results
+        .iter()
+        .find(|r| r.0 == name)
+        .map(|r| (r.1.clone(), r.2))
+        .unwrap_or_else(|| panic!("no result {name}: {:?}", doc.results))
+}
+
+fn owned3(items: &[(&str, &str, bool)]) -> Vec<(String, String, bool)> {
+    items
+        .iter()
+        .map(|(a, b, c)| ((*a).to_owned(), (*b).to_owned(), *c))
+        .collect()
+}
+
+#[test]
+fn gate_measure_clean_m0_counts() {
+    let clean = owned3(&[
+        ("members_outside", "0", true),
+        ("crate_dirs_outside", "0", true),
+        ("bins_outside", "0", true),
+        ("verbs_outside", "0", true),
+        ("main_crates", "11", true),
+        ("xtask_kind", "Tooling", true),
+    ]);
+    let thresholds = vec![
+        ("outside_allowlist".to_owned(), "0".to_owned()),
+        ("max_main_crates".to_owned(), "12".to_owned()),
+    ];
+    let fixture = gate_measure(&clean_tree("measure-clean"), "M0", &[], &no_controls).unwrap();
+    let real = gate_measure(&repo(), "M0", &[], &no_controls).unwrap();
+    for doc in [&fixture, &real] {
+        assert_eq!(doc.results, clean);
+        assert_eq!(doc.thresholds, thresholds);
+        assert!(doc.controls.is_empty());
+        assert_eq!((doc.n, doc.n_eff, doc.synthetic), (1, None, false));
+        assert_eq!(
+            gates::base_verdict(0, &doc.controls, &doc.results),
+            gates::Verdict::Pass
+        );
+    }
+    assert_eq!(
+        fixture.inputs,
+        s(&[
+            "Cargo.toml",
+            "ingest/Cargo.toml",
+            "registries/allowlist.toml"
+        ])
+    );
+    for input in [
+        "Cargo.toml",
+        "ingest/Cargo.toml",
+        ALLOWLIST_TOML,
+        VERBS_TOML,
+    ] {
+        assert!(real.inputs.contains(&input.to_owned()), "{:?}", real.inputs);
+    }
+    let mut sorted = real.inputs.clone();
+    sorted.sort();
+    assert_eq!(sorted, real.inputs);
+
+    // The counts measure the tree: an unlisted member and an unlisted bin each count one, unmet.
+    let mut main: Vec<&str> = M01_MAIN.to_vec();
+    main.push("fforest-carbon");
+    let root = tree(
+        "measure-outside",
+        &main,
+        &["fforest-geo", "fforest-ingest"],
+        &[("xtask", "xtask"), ("fforest-core", "fforest-extra")],
+        &committed(),
+    );
+    let doc = gate_measure(&root, "M0", &[], &no_controls).unwrap();
+    assert_eq!(measured(&doc, "members_outside"), ("1".to_owned(), false));
+    assert_eq!(measured(&doc, "bins_outside"), ("1".to_owned(), false));
+    assert_eq!(measured(&doc, "crate_dirs_outside"), ("0".to_owned(), true));
+    assert_eq!(measured(&doc, "main_crates"), ("12".to_owned(), true));
+    assert_eq!(
+        gates::base_verdict(0, &doc.controls, &doc.results),
+        gates::Verdict::Fail
+    );
+}
+
+#[test]
+fn gate_measure_controls_in_order() {
+    let doc = gate_measure(&repo(), "M0", &GATE_CONTROLS, &in_process).unwrap();
+    let got: Vec<(&str, i64, Option<i64>, i64)> = doc
+        .controls
+        .iter()
+        .map(|c| (c.fixture.as_str(), c.expected, c.observed, c.exit))
+        .collect();
+    let want: Vec<(&str, i64, Option<i64>, i64)> = GATE_CONTROLS
+        .iter()
+        .map(|f| (*f, 523, Some(523), 8))
+        .collect();
+    assert_eq!(got, want);
+    assert_eq!(
+        GATE_CONTROLS,
+        [
+            "early-carbon",
+            "m3-verb-handler",
+            "unlisted-bin",
+            "github-workflows",
+            "early-authd"
+        ]
+    );
+    let digests: BTreeSet<[u8; 32]> = doc.controls.iter().map(|c| c.digest).collect();
+    assert_eq!(digests.len(), 5, "each control's output differs");
+    assert_eq!(
+        gates::base_verdict(0, &doc.controls, &doc.results),
+        gates::Verdict::Pass
+    );
+    // Metamorphic: a second run of a control over the same tree observes the same output, digest included.
+    let again = gate_measure(&repo(), "M0", &["early-carbon"], &in_process).unwrap();
+    assert_eq!(again.controls, doc.controls[..1]);
+    assert_eq!(again.results, doc.results);
+    // A fixture that is not a check-allowlist 523 fixture is refused, not recorded.
+    let err = gate_measure(&repo(), "M0", &["runtime-import-in-growth"], &in_process).unwrap_err();
+    assert!(
+        err.message.contains("not a check-allowlist control"),
+        "{err}"
+    );
+    let err = gate_measure(&repo(), "M0", &["no-such-fixture"], &in_process).unwrap_err();
+    assert!(err.message.contains("no such planted fixture"), "{err}");
+}
+
+#[test]
+fn gate_measure_control_wrong_code_lowers_verdict() {
+    let wrong = |_: &Path, _: &[String]| -> Result<controls::Output, String> {
+        Ok(controls::Output {
+            exit: 8,
+            stdout: Vec::new(),
+            stderr: b"FFOREST-REF-525 Fixture: crate directory `crates/fforest-carbon`\n".to_vec(),
+        })
+    };
+    let doc = gate_measure(&repo(), "M0", &["early-carbon"], &wrong).unwrap();
+    assert_eq!(
+        (doc.controls[0].expected, doc.controls[0].observed),
+        (523, Some(525))
+    );
+    assert!(doc.results.iter().all(|r| r.2), "{:?}", doc.results);
+    assert_eq!(
+        gates::base_verdict(0, &doc.controls, &doc.results),
+        gates::Verdict::Fail
+    );
+    assert!(
+        gates::lower_verdict(
+            gates::Verdict::Fail,
+            Some(gates::Verdict::Pass),
+            &gates::GateRun::new(Milestone::M0, "repo"),
+            false
+        )
+        .is_err(),
+        "the document cannot raise a Fail"
+    );
+    // A run that refuses nothing, or refuses only something other than the planted item, observes null.
+    let needle = Some("fforest-carbon");
+    assert_eq!(controls::observed("", needle, 0), None);
+    assert_eq!(
+        controls::observed(
+            "FFOREST-REF-523 NotOnAllowlist: crate directory `crates/fforest-carbon` package\n",
+            needle,
+            0
+        ),
+        None
+    );
+    assert_eq!(
+        controls::observed(
+            "FFOREST-REF-523 NotOnAllowlist: `.github/workflows/ci.yml`\n",
+            needle,
+            8
+        ),
+        None
+    );
+    assert_eq!(
+        controls::observed(
+            "x\nFFOREST-REF-523 NotOnAllowlist: crate directory `crates/fforest-carbon`\n",
+            needle,
+            8
+        ),
+        Some(523)
+    );
+    assert_eq!(
+        controls::observed("FFOREST-REF-527 Subset: bad\n", None, 8),
+        Some(527)
+    );
+}
+
+#[test]
+fn gate_measure_doc_is_p8_canonical() {
+    let mut doc = gate_measure(&clean_tree("measure-p8"), "M0", &[], &no_controls).unwrap();
+    doc.controls = vec![
+        gates::Control {
+            fixture: "early-carbon".to_owned(),
+            expected: 523,
+            observed: Some(523),
+            exit: 8,
+            digest: [7; 32],
+        },
+        gates::Control {
+            fixture: "unlisted-bin".to_owned(),
+            expected: 523,
+            observed: None,
+            exit: 0,
+            digest: [9; 32],
+        },
+    ];
+    let bytes = gates::encode_measure_doc(&doc);
+    let value = p8::decode(&bytes).unwrap();
+    assert_eq!(p8::encode(&value).unwrap(), bytes, "canonical P-8");
+    let keys: Vec<&str> = value
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            "controls",
+            "inputs",
+            "n",
+            "n_eff",
+            "results",
+            "synthetic",
+            "thresholds"
+        ]
+    );
+    assert_eq!(gates::parse_measure_doc(&bytes).unwrap(), doc);
+    let text = String::from_utf8(bytes).unwrap();
+    assert!(
+        text.contains("[\"early-carbon\",523,523,8,\"0707"),
+        "{text}"
+    );
+    assert!(
+        text.contains("[\"unlisted-bin\",523,null,0,\"0909"),
+        "{text}"
+    );
+    assert!(
+        text.contains(
+            "\"thresholds\":[[\"outside_allowlist\",\"0\"],[\"max_main_crates\",\"12\"]]"
+        ),
+        "{text}"
+    );
+    // The summary line names no path and no refusal code.
+    let line = controls::summary("check-allowlist", &doc);
+    assert!(
+        !line.contains("FFOREST-REF-") && !line.contains('/'),
+        "{line}"
+    );
+    assert!(
+        line.contains("early-carbon observed 523 (expected 523) exit 8"),
+        "{line}"
+    );
+}
+
+#[test]
+fn gate_measure_uses_active_row() {
+    let (mut file, _) = at_m1();
+    let m1 = row_mut(&mut file, Milestone::M1);
+    m1.crates
+        .get_mut(&ClosureId::Main)
+        .unwrap()
+        .retain(|c| c != "fforest-verify");
+    m1.kinds.remove("fforest-verify");
+    m1.max_main_crates = Some(11);
+    let root = tree(
+        "measure-m1",
+        &M01_MAIN,
+        &["fforest-geo", "fforest-ingest"],
+        &[("xtask", "xtask")],
+        &file,
+    );
+    fs::create_dir_all(root.join("docs/adr")).unwrap();
+    fs::write(root.join("docs/adr/m1.md"), M1_ADR).unwrap();
+    let m0 = gate_measure(&root, "M0", &[], &no_controls).unwrap();
+    let m1 = gate_measure(&root, "M1", &[], &no_controls).unwrap();
+    assert_eq!(measured(&m0, "members_outside"), ("0".to_owned(), true));
+    assert_eq!(
+        m0.thresholds[1],
+        ("max_main_crates".to_owned(), "12".to_owned())
+    );
+    assert_eq!(measured(&m1, "members_outside"), ("1".to_owned(), false));
+    assert_eq!(
+        m1.thresholds[1],
+        ("max_main_crates".to_owned(), "11".to_owned())
+    );
+    assert_eq!(measured(&m1, "main_crates"), ("11".to_owned(), true));
+    assert!(gate_measure(&root, "M9", &[], &no_controls).is_err());
+}

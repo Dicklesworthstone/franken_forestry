@@ -19,6 +19,7 @@ use crate::p8::{self, Value as J};
 use crate::sha256;
 use crate::toml;
 
+pub mod controls;
 pub mod seed;
 
 /// derive_key context of FMT-GATE-1 row digests (`definition`).
@@ -1158,33 +1159,69 @@ pub fn measurements_doc(
                 .map(|(p, d)| J::Array(vec![J::str(p), J::str(hex(d))]))
                 .collect(),
         ),
-        J::Array(
-            thresholds
-                .iter()
-                .map(|(a, b)| J::Array(vec![J::str(a), J::str(b)]))
-                .collect(),
-        ),
-        J::Array(
-            controls
-                .iter()
-                .map(|c| {
-                    J::Array(vec![
-                        J::str(&c.fixture),
-                        J::Int(i128::from(c.expected)),
-                        c.observed.map_or(J::Null, |o| J::Int(i128::from(o))),
-                        J::Int(i128::from(c.exit)),
-                        J::str(hex(&c.digest)),
-                    ])
-                })
-                .collect(),
-        ),
-        J::Array(
-            results
-                .iter()
-                .map(|(a, b, met)| J::Array(vec![J::str(a), J::str(b), J::Bool(*met)]))
-                .collect(),
-        ),
+        J::Array(thresholds.iter().map(pair_json).collect()),
+        J::Array(controls.iter().map(control_json).collect()),
+        J::Array(results.iter().map(result_json).collect()),
     ]))
+}
+
+/// `[fixture, expected, observed or null, exit, digest hex]`, the encoding [`controls_of`] reads.
+fn control_json(c: &Control) -> J {
+    J::Array(vec![
+        J::str(&c.fixture),
+        J::Int(i128::from(c.expected)),
+        c.observed.map_or(J::Null, |o| J::Int(i128::from(o))),
+        J::Int(i128::from(c.exit)),
+        J::str(hex(&c.digest)),
+    ])
+}
+
+fn result_json((name, value, met): &(String, String, bool)) -> J {
+    J::Array(vec![J::str(name), J::str(value), J::Bool(*met)])
+}
+
+fn pair_json((a, b): &(String, String)) -> J {
+    J::Array(vec![J::str(a), J::str(b)])
+}
+
+/// The measurement document's canonical P-8 bytes, the inverse of [`parse_measure_doc`]: every required field, and an
+/// optional field only when it is set. Checks write their `$FFOREST_GATE_MEASURE` document with it (BD-023..BD-026).
+pub fn encode_measure_doc(doc: &MeasureDoc) -> Vec<u8> {
+    let ratio = |r: Option<Ratio>| r.map_or(J::Null, |r| J::str(r.to_string()));
+    let mut fields = vec![
+        (
+            "controls",
+            J::Array(doc.controls.iter().map(control_json).collect()),
+        ),
+        ("inputs", J::Array(doc.inputs.iter().map(J::str).collect())),
+        ("n", J::Int(i128::from(doc.n))),
+        ("n_eff", ratio(doc.n_eff)),
+        (
+            "results",
+            J::Array(doc.results.iter().map(result_json).collect()),
+        ),
+        ("synthetic", J::Bool(doc.synthetic)),
+        (
+            "thresholds",
+            J::Array(doc.thresholds.iter().map(pair_json).collect()),
+        ),
+    ];
+    if doc.alpha_run.is_some() {
+        fields.push(("alpha_run", ratio(doc.alpha_run)));
+    }
+    if let Some(p) = &doc.applicability_evidence {
+        fields.push(("applicability_evidence", J::str(p)));
+    }
+    if !doc.dispositions.is_empty() {
+        fields.push((
+            "dispositions",
+            J::Array(doc.dispositions.iter().map(pair_json).collect()),
+        ));
+    }
+    if let Some(v) = doc.verdict {
+        fields.push(("verdict", J::str(v.name())));
+    }
+    p8_bytes(&J::object(fields))
 }
 
 struct Execution {
@@ -1693,7 +1730,8 @@ fn read_repo_file(repo: &Path, path: &str, what: &str) -> Result<Vec<u8>, GateEr
     fs::read(repo.join(p)).map_err(|e| rejected(format!("{what} `{path}`: {e}")))
 }
 
-fn exit_code(status: &ExitStatus) -> i32 {
+/// A process exit as an integer: its code, or 128 + the signal number on Unix.
+pub fn exit_code(status: &ExitStatus) -> i32 {
     if let Some(code) = status.code() {
         return code;
     }

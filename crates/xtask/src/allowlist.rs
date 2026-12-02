@@ -10,11 +10,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::gates::Milestone;
+use crate::gates::{self, MeasureDoc, Milestone, controls};
 use crate::toml::{self, Table, Value};
 use crate::{p8, sha256};
 
@@ -1449,30 +1450,202 @@ pub fn scope_status(root: &Path) -> Result<ScopeStatus, AllowError> {
     })
 }
 
+// ------------------------------------------------------------------------------------------------ GATE-SCOPE-01
+
+/// GATE-SCOPE-01's planted controls (BD-023, §31.10), in record order; each refuses FFOREST-REF-523 with exit 8. The
+/// slot-12 and slot-13 fixtures set `active = "M1"` and are not controls of the M0 record.
+pub const GATE_CONTROLS: [&str; 5] = [
+    "early-carbon",
+    "m3-verb-handler",
+    "unlisted-bin",
+    "github-workflows",
+    "early-authd",
+];
+
+/// What lies outside a row (INV-SCOPE-1), counted by the rules [`evaluate`] refuses with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Outside {
+    /// Workspace members the row does not list in their own closure.
+    pub members: usize,
+    /// Crate directories that are not workspace members (each refuses, listed or not).
+    pub crate_dirs: usize,
+    /// Bin targets not on the row's `bins`.
+    pub bins: usize,
+    /// FMT-VERBPLACE-1 defects once the verbs directory exists: a missing or unreadable manifest counts one, else each
+    /// missing, extra, stale or wrongly built row.
+    pub verbs: usize,
+}
+
+/// Count what lies outside `row` in `inv`.
+pub fn outside(row: &MilestoneAllowlist, inv: &Inventory) -> Outside {
+    let bins: BTreeSet<(&str, &str)> = row
+        .bins
+        .iter()
+        .map(|(c, b)| (c.as_str(), b.as_str()))
+        .collect();
+    let member_dirs: BTreeSet<&str> = inv.packages.iter().map(|p| p.dir.as_str()).collect();
+    let verbs = if inv.verbs_dir {
+        match inv.placement.as_deref().map(read_placement) {
+            None | Some(Err(_)) => 1,
+            Some(Ok(rows)) => {
+                let mut defects = Vec::new();
+                placement_rules(&rows, &inv.verbs, row.verb_milestone_ceiling, &mut defects);
+                defects.len()
+            }
+        }
+    } else {
+        0
+    };
+    Outside {
+        members: inv
+            .packages
+            .iter()
+            .filter(|p| row.closure_of(&p.name) != Some(p.closure))
+            .count(),
+        crate_dirs: inv
+            .crate_dirs
+            .iter()
+            .filter(|d| !member_dirs.contains(d.dir.as_str()))
+            .count(),
+        bins: inv
+            .packages
+            .iter()
+            .map(|p| {
+                p.bins
+                    .iter()
+                    .filter(|b| !bins.contains(&(p.name.as_str(), b.as_str())))
+                    .count()
+            })
+            .sum(),
+        verbs,
+    }
+}
+
+/// The repository files GATE-SCOPE-01 reads: the allowlist, the verb registry, each present closure's workspace
+/// manifest and the placement manifest when it exists (sorted; the recorder hashes and stores each).
+pub fn measure_inputs(root: &Path) -> Vec<String> {
+    let mut inputs = vec![ALLOWLIST_TOML.to_owned()];
+    for closure in ClosureId::ALL {
+        if let Some(rel) = closure.root() {
+            let manifest = if rel.is_empty() {
+                "Cargo.toml".to_owned()
+            } else {
+                format!("{rel}/Cargo.toml")
+            };
+            if root.join(&manifest).is_file() {
+                inputs.push(manifest);
+            }
+        }
+    }
+    for rel in [VERBS_TOML, PLACEMENT_TOML] {
+        if root.join(rel).is_file() {
+            inputs.push(rel.to_owned());
+        }
+    }
+    inputs.sort();
+    inputs.dedup();
+    inputs
+}
+
+/// GATE-SCOPE-01's measurement document (BD-023; B3D-WP-00-12 (2)). The tree at `root` is checked against the row of
+/// milestone `active`; `results` count the members, crate directories, bins and verb placements outside it (each met
+/// at 0), the Main members against `max_main_crates` and the row's kind for `xtask` (met iff Tooling); `thresholds`
+/// are `outside_allowlist` 0 and the row's cap. Each of `fixtures` is a control run through `invoke` on a planted
+/// scratch copy, expecting 523. `n` 1, `n_eff` null, `synthetic` false.
+pub fn gate_measure(
+    root: &Path,
+    active: &str,
+    fixtures: &[&str],
+    invoke: &controls::Invoke<'_>,
+) -> Result<MeasureDoc, AllowError> {
+    let active = Milestone::parse(active)
+        .ok_or_else(|| io_error(format!("gate measure: `{active}` is not a milestone")))?;
+    let bytes = fs::read(root.join(ALLOWLIST_TOML))
+        .map_err(|e| io_error(format!("`{ALLOWLIST_TOML}`: {e}")))?;
+    let mut file = parse_allowlist(ALLOWLIST_TOML, &bytes)?;
+    file.active = active;
+    let row = file.row(active).cloned().ok_or_else(|| {
+        not_on_allowlist(format!(
+            "active = \"{active}\" has no [[allow]] row (B3D-WP-00-03 (1))"
+        ))
+    })?;
+    let inv = inventory(root, &file)?;
+    let read = |rel: &str| repo_file(root, rel);
+    let outcome = evaluate(&file, &inv, &read);
+    let out = outside(&row, &inv);
+    let main = outcome.main.len();
+    let xtask_kind = inv
+        .packages
+        .iter()
+        .any(|p| p.name == "xtask" && p.closure == ClosureId::Main)
+        .then(|| row.kinds.get("xtask"))
+        .flatten();
+    let count = |name: &str, n: usize| (name.to_owned(), n.to_string(), n == 0);
+    let specs: Vec<(&str, u16)> = fixtures.iter().map(|f| (*f, REFUSAL_CODE)).collect();
+    let controls = controls::run(root, "check-allowlist", &specs, invoke).map_err(io_error)?;
+    Ok(MeasureDoc {
+        inputs: measure_inputs(root),
+        thresholds: vec![
+            ("outside_allowlist".to_owned(), "0".to_owned()),
+            (
+                "max_main_crates".to_owned(),
+                row.max_main_crates
+                    .map_or_else(|| "none".to_owned(), |c| c.to_string()),
+            ),
+        ],
+        results: vec![
+            count("members_outside", out.members),
+            count("crate_dirs_outside", out.crate_dirs),
+            count("bins_outside", out.bins),
+            count("verbs_outside", out.verbs),
+            (
+                "main_crates".to_owned(),
+                main.to_string(),
+                row.max_main_crates.is_none_or(|c| main <= usize::from(c)),
+            ),
+            (
+                "xtask_kind".to_owned(),
+                xtask_kind.map_or_else(|| "absent".to_owned(), |k| k.name().to_owned()),
+                xtask_kind == Some(&ArtifactKind::Tooling),
+            ),
+        ],
+        controls,
+        n: 1,
+        n_eff: None,
+        synthetic: false,
+        ..MeasureDoc::default()
+    })
+}
+
+/// Under `xtask gate record`: measure the tree (controls run as child processes of this executable) and write the
+/// document to `path`; returns the summary line.
+fn measure_command(root: &Path, active: Milestone, path: &Path) -> Result<String, AllowError> {
+    let exe = std::env::current_exe()
+        .map_err(|e| io_error(format!("gate measure: the running xtask: {e}")))?;
+    let invoke = controls::spawn(&exe, "check-allowlist");
+    let doc = gate_measure(root, active.name(), &GATE_CONTROLS, &invoke)?;
+    controls::write(path, &doc).map_err(io_error)?;
+    Ok(controls::summary("check-allowlist", &doc))
+}
+
 // ------------------------------------------------------------------------------------------------ CLI
 
-/// `xtask check-allowlist [--root DIR]`: 0 clean (warnings allowed), 8 on any 523 or 527, 5 on an unreadable input
-/// or failed tool, 2 usage.
-pub fn check_command(args: &[String]) -> u8 {
-    let root = match args {
-        [] => PathBuf::from("."),
-        [flag, dir] if flag == "--root" => PathBuf::from(dir),
-        _ => {
-            eprintln!("usage: xtask check-allowlist [--root DIR]");
-            return 2;
-        }
-    };
-    match check(&root) {
+/// What `check-allowlist` prints for a check result: (exit, stdout, stderr). Controls run in-process through it in
+/// unit tests; the binary prints it unchanged.
+pub fn report(result: &Result<Outcome, AllowError>) -> (u8, String, String) {
+    let (mut out, mut err) = (String::new(), String::new());
+    let code = match result {
         Err(e) => {
-            eprintln!("{e}");
+            let _ = writeln!(err, "{e}");
             e.exit()
         }
         Ok(o) => {
             for w in &o.warnings {
-                eprintln!("check-allowlist: warning: {w}");
+                let _ = writeln!(err, "check-allowlist: warning: {w}");
             }
             if o.refusals.is_empty() {
-                println!(
+                let _ = writeln!(
+                    out,
                     "check-allowlist: ok: active {}, {} main crates (cap {}), {} ingest crates, {} experimental",
                     o.active,
                     o.main.len(),
@@ -1483,11 +1656,44 @@ pub fn check_command(args: &[String]) -> u8 {
                 0
             } else {
                 for r in &o.refusals {
-                    eprintln!("{r}");
+                    let _ = writeln!(err, "{r}");
                 }
                 EXIT_CODE
             }
         }
+    };
+    (code, out, err)
+}
+
+/// `xtask check-allowlist [--root DIR]`: 0 clean (warnings allowed), 8 on any 523 or 527, 5 on an unreadable input
+/// or failed tool, 2 usage. With `FFOREST_GATE_MEASURE` set (under `xtask gate record`, BD-023) it also writes
+/// GATE-SCOPE-01's measurement document for the file's `active` row, adding one summary line to stderr; an input it
+/// cannot read leaves no document (the recorder then refuses 240).
+pub fn check_command(args: &[String]) -> u8 {
+    let root = match args {
+        [] => PathBuf::from("."),
+        [flag, dir] if flag == "--root" => PathBuf::from(dir),
+        _ => {
+            eprintln!("usage: xtask check-allowlist [--root DIR]");
+            return 2;
+        }
+    };
+    let result = check(&root);
+    let (code, out, err) = report(&result);
+    print!("{out}");
+    eprint!("{err}");
+    match (std::env::var_os(gates::MEASURE_ENV), &result) {
+        (Some(path), Ok(o)) => match measure_command(&root, o.active, Path::new(&path)) {
+            Ok(line) => {
+                eprintln!("{line}");
+                code
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                if code == 0 { e.exit() } else { code }
+            }
+        },
+        _ => code,
     }
 }
 

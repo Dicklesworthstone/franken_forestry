@@ -7,6 +7,8 @@ on:
       - "crates/fforest-core/**"
       - "crates/fforest-market/**"
       - "crates/fforest-growth/**"
+      - "crates/fforest-runtime/**"
+      - "crates/fforest-gym/**"
       - "crates/fforest-verify/**"
       - "crates/fforest-claim/**"
       - "crates/fforest-landbase/**"
@@ -65,3 +67,7 @@ jobs:
         run: |
           cargo run --locked -p fforest-verify --example monitors_probe
           cargo run --locked -p fforest-verify --example drift_probe
+      - name: Test supervised replicate execution
+        run: cargo test --locked -p fforest-runtime --test replicates
+      - name: Run replicated annual growth integration
+        run: cargo run --locked -p fforest-gym --example growth_run

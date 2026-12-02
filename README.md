@@ -7,7 +7,7 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > certified discounting, edition-aware measurements, temporal queries, publication snapshots, checked conversion-card
 > execution, durable content-addressed storage and journals, anchored projections, evidence composition, exact negative-survey inference,
 > scoped causal effects, exact inventory transitions, seasonal road routing, haul economics, fleet throughput, capacity-constrained wood allocation, exact cut-pattern optimization, conserving timber custody, cohort-age degradation, exact market clearing, recurring-rotation valuation and finite-law forecast scoring. A registry-generated `fforest` binary can inspect
-> and verify retained ledger/CAS data without modifying it. Biological growth models, network clearing, runtime and gym execution remain
+> and verify retained ledger/CAS data without modifying it. Calibrated biological growth models, network clearing, runtime admission gates and full gym execution remain
 > unfinished; there is no end-to-end forestry simulation yet. The reviewed plan and
 > [br](https://github.com/Dicklesworthstone/beads_rust) beads define the remaining work. Formal milestone and bead
 > completion still require their full acceptance evidence (§0.4).
@@ -85,7 +85,19 @@ Simulation draws now bind realization space, replicate, process family, member, 
 occurrence. They can be accessed in any order without changing another entity's draws. The shared kernel
 controller charges stand-years and solver iterations before work, preserves both counters when a mixed charge
 fails, and keeps cancellation or exhaustion latched for that invocation. Kernels publish only complete results.
-The controls are pure library APIs; the asupersync replicate scheduler and sealed gym remain pending.
+The controls are pure library APIs. The [runtime crate](crates/fforest-runtime/CONTRACT.md) now owns a private
+asupersync executor and supervises one drained blocking task per replicate. Each task receives its own derived
+seed, logical time and work budget. Complete results are returned in logical replicate order only after all
+submitted work and its child region retire. Child cancellation leaves the parent available for a full restart;
+root cancellation closes further admission. Cancellation is cooperative, and a timed shutdown reports any
+unfinished resources.
+
+The supplied `growth_run` example connects this executor to atomic stand advancement over 30 annual steps,
+two stands and 16 replicates. It compares one and four workers, reversed stand order, complete restart, an
+insufficient work budget and pre-cancellation. Its biological terms are synthetic. The runtime's 16 regressions
+and this example are included in CI; local compilation was stopped inside the pinned upstream dependency by
+the host memory limit before our runtime crate compiled. Runtime admission certificates, durable checkpoints,
+the sealed gym and calibrated biological models remain pending.
 
 The [ledger crate](crates/fforest-ledger/CONTRACT.md) provides durable CAS storage, framed append-only journals,
 anchored rebuildable projections and read-only verification of committed history and its transitive evidence.
@@ -409,6 +421,7 @@ cargo run -p fforest-growth --example inventory_probe
 cargo run -p fforest-growth --example stand_projection
 cargo run -p fforest-growth --example regeneration_cycle
 cargo run -p fforest-growth --example forest_cycle
+cargo run -p fforest-gym --example growth_run
 cargo run -p fforest-market --example haul_probe
 cargo run -p fforest-market --example allocation_probe
 cargo run -p fforest-market --example allocation_custody_probe

@@ -1,39 +1,158 @@
 # fforest-runtime contract
 
-Status: planned (§0.4). Version: none yet. Determinism: stated by the owner bead.
+Status: implemented supervised replicate execution slice of BD-072/BD-073.
+Layer: S1. Closure: main. The owner remains the only forestry crate with a
+direct asupersync dependency.
 
-## Purpose, layer, closure and unlock
+## Purpose and dependency
 
-Owns (§31.4 atlas): sole asupersync owner; regions, budgets, cancel. Layer: S1 state/runtime (§31.5). Closure: main. Unlocked at M0.
+Execute pure `fforest-core::kernelctl::Kernel` values in supervised child
+regions using exactly `asupersync = "=0.7.0"`, default features disabled,
+and `slim-runtime-profile`. The latter enables upstream `runtime-core` and
+`native-runtime`; no macros, test-internals, service protocols or alternate
+executor are enabled by this crate.
 
-## Ownership and exclusions
+A private native runtime and private `Cx` own scheduling. A successful batch
+opens one child region and submits one `spawn_blocking_drained` task per
+replicate. Synchronous kernels execute on the native runtime's bounded blocking
+pool. No task is created per stand, tree, draw or solver iteration. Runtime
+worker and blocking-worker maxima are explicit constructor input; logical
+`KernelCtl.now` always comes from the plan, never a clock.
 
-Planned: the owner bead fills this section when it builds the code.
+## Public API and ownership
 
-## Public types and formats
+- `Runtime::new(workers)` constructs the backend; zero workers is an error.
+  Clones share the same parent root. `stats()` reports observed region opens,
+  task submissions and successful region closes; it is not a fabricated live
+  task count. `is_quiescent()` asks the backend about actual tasks and I/O.
+- `ReplicatePlan` carries dense IDs, a seed root, per-replicate logical budget,
+  logical time and requested determinism class.
+- `run_replicates(&Runtime, &ReplicatePlan, &K, &Input)` clones a clonable kernel
+  and input once, then shares them immutably.
+- `run_replicates_shared` accepts `Arc<K>` and `Arc<Input>`, so large or
+  non-clonable inputs need no contents clone. Both forms require
+  `K: Send + Sync + 'static`, `Input: Send + Sync + 'static`, and
+  `Out: Send + 'static`. These are safe native task ownership bounds, not a
+  requirement for leaked allocations.
+- `run_replicates_with_cancel` adds a `BatchCancellation` handle to the shared
+  form. The handle is single-use; clones refer to the same batch. Cancelling
+  that child leaves the parent available for another run with a fresh handle.
+- `Runtime::cancel()` requests actual root shutdown and permanently closes
+  new admission. `shutdown(bound)` waits up to a host duration and returns
+  the native root's quiescence result and unfinished-resource counts.
+  A timeout retains work and is never presented as successful cleanup.
 
-Planned: the owner bead fills this section when it builds the code.
+All backend types, including contexts, regions, handles and errors, remain
+private. Kernels receive only the core `KernelCtl` and its `CancelProbe`.
+The runtime does not wrap backend values in `catch_unwind`.
 
-## Invariants and guards
+## Admission, work and publication
 
-Planned: the owner bead fills this section when it builds the code.
+Before opening any region, `validate_plan` requires at least one ID, exactly
+`0..n-1` in ascending order, and a budget with at least one nonzero dimension.
+Invalid plans return catalogue refusal 110/exit 2. A reused cancellation handle
+is also a pre-admission usage refusal. A pre-cancelled batch opens no region.
 
-## Refusals
+Each submitted task receives its own derived seed, the exact plan time,
+requested class and work allowance. The native scheduling budget is infinite;
+the forestry budget counts logical stand-years and solver iterations through
+the kernel's one core `WorkMeter`. Kernels must charge before work and poll at
+bounded step boundaries. The adapter also checks cancellation immediately
+before and after the kernel call, and before publishing the complete batch.
 
-Planned: the owner bead fills this section when it builds the code.
+Submission stops if cancellation is observed. A cancellation racing backend
+admission remains a cancellation result. Every already submitted task is joined
+through the drained blocking handle, including its closure and capture
+destruction. The child region then closes through the native quiescence
+protocol. Joining and closing have no cancellation shortcut.
 
-## No claims
+Join results are consumed in ascending `ReplicateId` order. This prevents an
+observed higher-ID failure from cancelling an unobserved lower-ID failure.
+Only after all handles retire, the child closes, and the final cancellation gate
+passes does the caller receive the complete sorted vector. A cancellation
+request accepted before the publication gate suppresses output; a later
+request cannot revoke a completed result. No replicate output is written to
+a ledger, filesystem, world slab or other durable sink by this crate.
 
-Planned: the owner bead fills this section when it builds the code.
+A non-cooperative synchronous kernel can keep a drain waiting: the runtime
+does not forcibly terminate a closure or silently detach its memory.
+`shutdown(bound)` can report that the root is still draining, while the owning
+run remains responsible for joining its children.
 
-## Stack, lifts and analogues
+## Error semantics
 
-Planned: the owner bead fills this section when it builds the code.
+`RuntimeRefusal::Plan` preserves usage refusal 110/exit 2.
+`Kernel { at, refusal }` preserves the lowest failing kernel's original
+catalogue code and exit. `Budget { done }` and `Cancelled { done }` use exit 4
+and contain sorted completed IDs only; they never return output values.
+Budget exhaustion takes precedence over generic cancellation once all results
+are accounted for.
 
-## Verbs and gates
+Backend admission, task panic and lifecycle faults are distinct
+`Execution { at, stage, message }` values with exit 8. This adds no domain
+refusal catalogue row and never disguises a backend fault as a successful or
+certified run. Such failures take precedence over domain stops. Submitted
+children are still joined; a failed close is reported rather than claiming
+quiescence. A task panic is obtained from the backend's task result, with no
+forestry unwind wrapper.
 
-Planned: the owner bead fills this section when it builds the code.
+## Exact replicate-key format and goldens
+
+`replicate_key(root, ReplicateId(n))` uses BLAKE3 derive-key context
+`FFOREST-PHILOX-1/replicate` over exactly 20 bytes:
+
+1. root.seed as u64 little endian;
+2. root.kernel as u32 little endian;
+3. root.tile as u32 little endian;
+4. n as u32 little endian.
+
+There is no version prefix. The first eight digest bytes become the seed and
+the next four become the tile, both little endian. The kernel word is retained
+from the root. Identity-specific draws are composed only by core
+`kernelctl::draw_key`; the runtime has no duplicate draw composition or
+mutable RNG stream.
+
+For root `{ seed: 0x0123456789abcdef, kernel: 0x10203040, tile: 0x55667788 }`:
+
+| Replicate | Derived seed | Derived tile | Retained kernel |
+|---|---|---|---|
+| 0 | `0x181f6c30b7619f9d` | `0x57912d16` | `0x10203040` |
+| 1 | `0xc7edb9735f4d2a06` | `0xd18c4e04` | `0x10203040` |
+| 2 | `0xfea60f9beebdaa3d` | `0x45f5c93d` | `0x10203040` |
+| 3 | `0x5da752e2f6d7af8e` | `0x7f8ac866` | `0x10203040` |
+
+These constants were independently derived with a short-input BLAKE3
+compression implementation cross-checked against the standard empty digest
+and core's existing named gate seed-root golden. The Rust regression also
+reconstructs every fixed-field preimage directly through the admitted core hash.
+
+## Regression coverage and remaining limits
+
+`tests/replicates.rs` covers pre-admission validation, context propagation,
+one task per successful replicate, 10,000 distinct keyed streams, exact key
+goldens, deliberately reversed completion, equality across one and four
+workers, charging before work, lowest-ID refusal selection, discarded partial
+outputs, cooperative cancellation at several step boundaries, cancellation
+during admission, parent reuse, restart equality, task panic retirement, and
+root shutdown with closed future admission.
+
+The 16 regressions and the supplied 30-year `fforest-gym/examples/growth_run.rs`
+integration are registered in CI. Local full-build and metadata-only checks
+were stopped by the host memory limit inside the pinned upstream `asupersync`
+crate, before this crate compiled. Exact public signatures, error variants and
+ownership bounds were checked against the cached crates.io 0.7.0 source; that
+static review is not compilation or passing execution evidence.
+
+This is a native orchestration implementation, not completion of the entire
+BD-072/073/074 gate family. It does not supply the sealer's authenticated local
+socket, entropy API, wallclock API, LabRuntime schedule exploration, durable
+checkpoint record, graph-attestation certificates, benchmark claims or a gym
+WorldSpec interpreter. Determinism classes are passed unchanged; the kernel
+and its evidence remain responsible for satisfying them. Restart repeats the
+whole caller-owned plan and input; completed IDs are diagnostic data, not an
+incremental checkpoint protocol.
 
 ## Split or retirement
 
-No split planned through M4 (§31.4).
+No split planned through M4 (§31.4). Pure controls, identity draws and work
+meters remain in core; no K-layer crate may depend on this runtime.

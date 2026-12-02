@@ -3,3 +3,8 @@ name = "fforest-gym"
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
+
+[dev-dependencies]
+fforest-core = { path = "../fforest-core" }
+fforest-growth = { path = "../fforest-growth" }
+fforest-runtime = { path = "../fforest-runtime" }

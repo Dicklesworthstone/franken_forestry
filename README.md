@@ -383,6 +383,13 @@ available at the knowledge date, with scenario draws and carry treatment consist
 cash rounds once after certified discounting. The example values the same $100,000 receipt at $100,000 today
 or $99,201.18 after 60 days at a supplied 5% annual rate. This is a conditional calculation, not an admitted appraisal.
 
+`CashSet::merge_checked` joins admitted contract receipts and explicit scenario expenses while retaining every
+original source, currency scale, scenario draw, evidence limit and availability time, even for zero-cash holds.
+Nested unions cannot repeat a contract snapshot, payment occurrence or expense contribution. Equal amounts from
+distinct receipts still add. Alternative projections of the same physical wood conflict, and projected sale
+proceeds cannot be mixed with actual contract payments without a separate disjoint-contribution proof.
+Missing terminal inventory value remains explicit after aggregation.
+
 The owner-capture bridge now carries a physical improvement through its declared party allocation to owner
 receipts and six explicit cost/risk categories. Checked S0 `ValueBridge` records conserve total surplus and
 owner cash exactly; pure transfers add no surplus. `capture_value` can calculate unit savings against an exact

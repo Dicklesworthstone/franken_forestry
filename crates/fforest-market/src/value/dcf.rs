@@ -21,6 +21,9 @@ use fforest_core::{
 };
 use std::{collections::BTreeSet, fmt};
 
+mod merge;
+pub use merge::{CashAdmission, CashAdmissionKind, CashMergeProof, MAX_CASH_MERGE_PARENTS};
+
 pub const MAX_DCF_ROWS: usize = 65_536;
 pub const MAX_DCF_BYTES: usize = 16 * 1024 * 1024;
 
@@ -76,6 +79,8 @@ pub struct CashSet {
     replay_evidence: Option<EvidenceClass>,
     scenario_projection: Option<ScenarioAdmission>,
     admitted_scale: Option<u8>,
+    replay_contract: Option<fforest_core::ids::ContractId>,
+    merged: Option<CashMergeProof>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -83,6 +88,10 @@ struct ScenarioAdmission {
     projection: Digest32,
     available_at: ForestTime,
     evidence: EvidenceClass,
+    draw: ScenarioDrawId,
+    kind: CashAdmissionKind,
+    exclusive_sources: Vec<Digest32>,
+    declaration: Option<ValueSource>,
 }
 impl CashSet {
     /// Inputs are validated at valuation, not authenticated by this constructor.
@@ -95,6 +104,8 @@ impl CashSet {
             replay_evidence: None,
             scenario_projection: None,
             admitted_scale: None,
+            replay_contract: None,
+            merged: None,
         }
     }
     /// Only actual Advance/Payment receipts become cash. Invoices, recognized
@@ -144,6 +155,8 @@ impl CashSet {
             replay_evidence: Some(report.evidence().clone()),
             scenario_projection: None,
             admitted_scale: Some(report.currency_scale()),
+            replay_contract: Some(report.contract().clone()),
+            merged: None,
         })
     }
     /// Internal checked bridges freeze the monetary scale and retain overall
@@ -156,6 +169,8 @@ impl CashSet {
         available_at: ForestTime,
         evidence: EvidenceClass,
         currency_scale: u8,
+        draw: ScenarioDrawId,
+        exclusive_sources: Vec<Digest32>,
     ) -> Self {
         Self {
             basis,
@@ -167,8 +182,14 @@ impl CashSet {
                 projection,
                 available_at,
                 evidence,
+                draw,
+                kind: CashAdmissionKind::ScenarioProjection,
+                exclusive_sources,
+                declaration: None,
             }),
             admitted_scale: Some(currency_scale),
+            replay_contract: None,
+            merged: None,
         }
     }
     pub fn basis(&self) -> &DcfBasis {
@@ -423,6 +444,9 @@ pub fn discounted_cash_flow(
     if let Some(projection) = &cash.scenario_projection {
         check_available(projection.available_at, request.as_known_at)?;
     }
+    if let Some(merged) = &cash.merged {
+        check_available(merged.available_at(), request.as_known_at)?;
+    }
     if request.rate.basis != basis.money {
         return Err(invalid(
             refusal::code(117),
@@ -452,7 +476,7 @@ pub fn discounted_cash_flow(
     }
     let mut consumed = BTreeSet::new();
     let mut realized = BTreeSet::new();
-    let mut scenario = None;
+    let mut scenario = cash.admitted_scenario_draw();
     let mut carry_rows = 0;
     let mut class = evidence::meet(&EvidenceClass::Derived, &request.rate_source.class);
     if let Some(replay_evidence) = &cash.replay_evidence {
@@ -460,6 +484,9 @@ pub fn discounted_cash_flow(
     }
     if let Some(projection) = &cash.scenario_projection {
         class = evidence::meet(&class, &projection.evidence);
+    }
+    if let Some(merged) = &cash.merged {
+        class = evidence::meet(&class, merged.evidence());
     }
     if request.rate.source == RateSource::Assumed {
         class = evidence::meet(&class, &EvidenceClass::Assumed);
@@ -558,7 +585,18 @@ pub fn discounted_cash_flow(
     terminal_rows.sort_by(|a, b| a.0.cmp(&b.0));
     // Keep existing supplied/contract v1 records byte-compatible. Projected
     // cash uses explicit v2 diagnostics and never occupies contract-replay slots.
-    let (method, input_domain, result_domain) = if cash.scenario_projection.is_some() {
+    let (method, input_domain, result_domain) = if cash.merged.is_some()
+        || cash
+            .scenario_projection
+            .as_ref()
+            .is_some_and(|p| p.kind == CashAdmissionKind::ScenarioCosts)
+    {
+        (
+            "dated-cash-dcf-v3",
+            "fforest-market/value/dated-cash-inputs-v3",
+            "fforest-market/value/dated-cash-result-v3",
+        )
+    } else if cash.scenario_projection.is_some() {
         (
             "dated-cash-dcf-v2",
             "fforest-market/value/dated-cash-inputs-v2",
@@ -612,6 +650,28 @@ pub fn discounted_cash_flow(
                 ("currency_scale", cash.admitted_scale.to_value()),
             ]),
         ));
+        if projection.kind == CashAdmissionKind::ScenarioCosts {
+            fields.push((
+                "scenario_cost_source".into(),
+                obj([
+                    ("draw", projection.draw.to_value()),
+                    (
+                        "declaration",
+                        projection
+                            .declaration
+                            .as_ref()
+                            .map_or(Value::Null, source_value),
+                    ),
+                    ("exclusive_sources", projection.exclusive_sources.to_value()),
+                ]),
+            ));
+        }
+    }
+    if let Some(merged) = &cash.merged {
+        let Value::Object(fields) = &mut input_value else {
+            unreachable!("DCF input is constructed as an object")
+        };
+        fields.push(("cash_merge".into(), merge::admission_value(merged)));
     }
     let input_bytes = bounded_encode(&input_value)?;
     let inputs = Digest32::derive(input_domain, &input_bytes);

@@ -324,3 +324,38 @@ The projection is all-or-none and bounded by cut/product/payment/action/carry ro
 canonical bytes and one shared exact work budget. It is a functional physical-to-value slice of BD-181/203;
 their full admission gates remain open. Tests: `cargo test -p fforest-market --test physical_cash`.
 Example: `cargo run -p fforest-market --example physical_cash_probe`.
+
+## Checked cash unions and supplied episode expenses
+
+`dcf::CashSet::merge_checked` combines checked contract replays, physical cash projections and supplied
+scenario expense sets on one identical complete world, total-cash support, currency version/scale and
+economic basis. It refuses raw `CashSet::supplied` parents. The union retains every original leaf's source
+identity, kind, evidence, availability, scenario draw, exclusive contribution keys and canonical cash-row
+digest, even when a leaf has no cash. Parent order and nested grouping yield the same immutable union.
+`merge_proof()` exposes the complete canonical union, original admissions and digest. Evidence meets all
+parents and rows; availability is their latest bound. DCF v3 retains this provenance and its frozen scale.
+Existing supplied/contract v1 and physical projection v2 record layouts remain unchanged.
+
+Duplicate original admissions, cumulative snapshots of the same contract, repeated realized receipt
+occurrences, and overlapping declared expense contributions refuse. A union containing both projected sale
+proceeds and actual contract cash also refuses, including through nesting: no cross-lane disjoint-contribution
+proof exists, so the same wood cannot count first as forecast receipts and again as payment. Contract cash
+may combine with explicit scenario expenses; physical projections may combine across disjoint lists.
+Distinct payments or expenses with
+equal amounts remain additive. Physical projections conservatively reserve their complete world/tree-list
+source: repricing or rebuilding the same physical wood cannot add a second version, and disjoint time
+intervals on one list are not inferred. Different source references are not authenticated or independently
+proved semantically disjoint by this kernel.
+
+`CashSet::scenario_costs` admits explicit nonpositive Operating/Carry rows in a Sim world. Every row uses the
+retained draw and monetary coordinate and has its own stable economic-contribution source identity; this is
+not a shared price-document reference. The driver owns complete action/interval coverage and linkage to the
+physical trajectory. The aggregate declaration and every line's source/availability are retained, and evidence
+is capped at Assumed. No payment, invoice, right disposal or actual receipt is fabricated. `empty_scenario`
+uses the same admission for a deliberate zero-cash hold, preserving source, draw, scale and availability.
+An empty parent therefore cannot erase weak evidence, admit a different terminal draw or become known early.
+
+The merge is bounded by 1,024 immediate parents, 4,096 original admissions, 65,536 cash rows, source rosters,
+16MiB canonical output and a caller-lowered admission-work budget. Errors return no partial set. No union or
+expense constructor adds terminal inventory value; an operating-only DCF remains PartialValue until its
+declared residual rights are separately covered. Focused regressions: `cargo test -p fforest-market --test cash_merge`.

@@ -768,6 +768,21 @@ pub fn project_regime_cash(
             request.as_known_at,
             class.clone(),
             scale,
+            request.draw,
+            vec![Digest32::derive(
+                "fforest-market/value/physical-cash-list-source-v1",
+                &canonical::encode(&fforest_core::canonical::obj([
+                    ("world", spec.context.world.to_value()),
+                    (
+                        "list",
+                        fforest_core::canonical::obj([
+                            ("realization", spec.context.list.realization.to_value()),
+                            ("particle", spec.context.list.particle.to_value()),
+                            ("stand", spec.context.list.stand.to_value()),
+                        ]),
+                    ),
+                ]))?,
+            )],
         ),
         cuts: projected,
         carry,

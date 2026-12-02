@@ -1,7 +1,8 @@
 # fforest-growth contract
 
 Status: partial implementation (§0.4), exact-input inventory, packed stands, supplied member
-advancement and physical harvests (BD-150/155/164/181), with the INV-GROW-2 witness guard.
+advancement, physical harvests and age-one establishment (BD-150/155/164/181), with the
+INV-GROW-2 witness guard.
 Version: inventory-transition-v1 local audit records. Determinism: exact bounded fractions,
 canonical cell/booking ordering and exact interpretation of finite IEEE-754 witness inputs.
 
@@ -19,7 +20,7 @@ and flows. State validates numerical per-product StepWitness conservation indepe
 the exact inventory identity. The caller supplies biological quantities; the crate does not
 invent coefficients or estimate growth.
 
-Calibrated growth families, regeneration, fitting, response
+Calibrated growth families, regeneration models, fitting, response
 cards, assimilation, evidence-ledger integration and model-output quantization remain pending.
 The cards boundary is still planned. This slice does not close BD-150/159/164/165.
 
@@ -102,6 +103,57 @@ owns chronological sequencing and real growth-calendar boundaries, including no-
 whose record digest does not change. This physical kernel does not implement response cards,
 regime legality, regeneration, calibrated yield or full BD-155/BD-181 acceptance.
 
+### Planting and first-year establishment (BD-155)
+
+prepare_planting stages one established cohort per supplied PlantingEntry. SurvivalTable
+validates every row, including unused rows, and selects by species group, site-prep class
+and stock. A stock-specific row overrides the same group's None fallback. Without declared
+groups, keys are canonical decimal species codes. Missing species, prep or stock coverage
+refuses NoResponseCard (143); duplicate row keys and ambiguous species groups are malformed
+inputs. Distinct planting actions, including different stock of the same species, retain
+separate records and doses. All survival fractions and age-one geometry are supplied;
+there are no built-in biological coefficients.
+
+This operation inserts the result of an already elapsed first establishment year. It does
+not insert future survivors at the planting instant. PlantingRequest retains an earlier
+planted_at and a later context.from, with explicit planted_on and established_on civil dates
+on consecutive GrowthCalendar boundaries. The caller resolves the site-zone mapping of
+those dates to instants; UTC dates and 365-day durations are never substituted. The supplied
+stock geometry describes age-one survivors at establishment. Existing retained trees must
+already have been advanced to that later boundary. Subsequent BoundFiveYearTerms begin there
+and apply their own mortality once; the survival table is not applied to existing records.
+
+New record IDs use (entry year - 1900) * 65536 + canonical batch index. Supported entry years
+are 1900 through 18283, with at most 65536 cohorts in one list/year batch. PackedOrigin retains
+the planting-year offset from 1900; record identity uses the year the cohort enters the slab.
+Batch order follows species and DBH bits, with stable Plant action index as the tie breaker.
+Existing records, including harvested or zero-survival records, remain present. An occupied
+entry-year namespace refuses another batch, so failed establishment cannot be replayed into
+extra surviving trees. Cross-year or imported-state event deduplication still belongs to the
+caller and its event ledger.
+
+PreparedPlanting holds an immutable preview and the exact opening digest. Commit checks the
+same world, Landbase, growth calendar, time, stand and realization context and unchanged
+opening, then uses the slab's atomic add_records rebuild. It bounds the cohort count, affected
+stand size and full-world rebuild. The world limit is rechecked at commit because another stand
+may have gained cohorts after preparation. A refusal leaves the complete slab unchanged.
+
+Reports retain intervention identity, planting and survival source/evidence declarations,
+selected survival rows, original planted density, establishment loss, expected survivors and
+stored f32 survivors. Storage differences, including underflow, remain separate from biological
+loss. The local FFOREST-GROWTH-SURVIVAL-TABLE-1 identity binds the entire supplied table and its
+sources; FFOREST-GROWTH-PLANTING-INPUT-1 binds the request, table and opening. These are local
+audit identities, not the complete GrowthCard reader, frozen belief format or ledger authority.
+
+The regression suite specifies mixed-stock and species matching, malformed and missing rows,
+canonical rebuilds, date boundaries, record-ID exhaustion, duplicate batches including zero
+survival, stale openings, resource refusal, packing effects and final-harvest/replant/growth
+continuity. The synthetic example is
+`cargo run -p fforest-growth --example regeneration_cycle`: 100 trees/ac are harvested;
+500 planted seedlings yield 400 supplied age-one survivors, followed by 360 after the next
+year's supplied mortality. Natural ingrowth, time-zero planting and first-year growth,
+calibrated survival cards, site-zone admission and full BD-155 acceptance remain pending.
+
 ## Public types and formats
 
 Inventory exports AgeProductCell, InventoryContext, InventoryPeriod, InventoryStock,
@@ -113,6 +165,9 @@ Harvest exports HarvestRequest, HarvestPrescription, ResidualTarget, WasteDispos
 HarvestLimits, PreparedHarvest, HarvestReport and prepare_harvest. Projection advancement
 returns StandAdvance with the biological projection, closing context/digest, stored totals
 and per-record TreePackingAdjustment values.
+Regeneration exports StockClass, PlantingEvidence, SpeciesGroup, SurvivalRow, SurvivalTable,
+PlantingEntry, PlantingSpec, PlantingLimits, PlantingRequest, EstablishedCohort, PlantingSummary,
+PlantingReport, PreparedPlanting, PlantingError, record_id_for and prepare_planting.
 
 Inventory audit bytes use canonical P-8 JSON and BLAKE3 derive-key contexts
 FFOREST-GROWTH-INVENTORY-STATE-1, FFOREST-GROWTH-INVENTORY-INPUT-1 and

@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! Forest inventory accounting, packed stands, supplied growth and harvests.
+//! Forest inventory accounting, packed stands, supplied growth, harvests and planting.
 //!
 //! The caller supplies admitted physical quantities and their world, Landbase
 //! and calendar context. These kernels advance supplied member terms and cutting
@@ -9,4 +9,5 @@
 pub mod harvest;
 pub mod inventory;
 pub mod projection;
+pub mod regen;
 pub mod state;

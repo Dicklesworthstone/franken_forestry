@@ -129,6 +129,14 @@ reporting f32 storage effects separately. The continuity test starts with 100 tr
 remaining 60 with 15 deaths, then harvests only 45 survivors. Earlier removals never reappear. These are supplied
 physical prescriptions and member terms; treatment authority, taper and product-volume estimation remain pending.
 
+Planting now extends that sequence through first-year establishment. A supplied survival table selects species,
+site preparation and stock-specific rows, while distinct planting actions retain distinct cohorts. Establishment
+occurs at the explicit next growth-year boundary, with age-one geometry and survival applied once. Staged additions
+reject stale openings and duplicate entry-year batches and report storage rounding separately from biological losses.
+The synthetic `regeneration_cycle` example harvests 100 trees/ac, establishes 400 survivors from 500 planted seedlings,
+and advances those survivors to 360 trees/ac the following year. Survival and growth coefficients remain caller-supplied;
+calibrated regeneration and natural ingrowth are still pending.
+
 The [landbase routing kernel](crates/fforest-landbase/CONTRACT.md) searches an explicitly supplied road graph using exact
 integer millimetres. Each month selects its own available shortest path; equal distances are resolved by the full
 edge sequence, and identical monthly winners merge into one season mask. Routes retain exact road-class totals and
@@ -290,6 +298,7 @@ cargo run -p fforest-claim --example causal_probe
 cargo run -p fforest-landbase --example landbase_routes_probe
 cargo run -p fforest-growth --example inventory_probe
 cargo run -p fforest-growth --example stand_projection
+cargo run -p fforest-growth --example regeneration_cycle
 cargo run -p fforest-market --example haul_probe
 cargo run -p fforest-market --example allocation_probe
 cargo run -p fforest-market --example allocation_custody_probe

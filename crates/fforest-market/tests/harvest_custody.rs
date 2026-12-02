@@ -302,7 +302,7 @@ fn selected_lot_drives_acceptance_invoice_actual_cash_and_dated_value() {
     assert_eq!(result.invoiced.cash_report().totals().actual_cash.mantissa, 0);
     assert_eq!(result.paid.totals().actual_cash.mantissa, 10_000_000);
     assert_eq!(result.paid.receipts().len(), 1);
-    assert_eq!(result.paid.receipts()[0].cash().at, at(61));
+    assert_eq!(result.paid.receipts()[0].cash().settlement_at, at(61));
     assert_eq!(result.value.total().amount.mantissa, 9_920_118);
     assert_eq!(result.ingress.retained_waste().fraction(), &WideFrac::integer(1000));
 }

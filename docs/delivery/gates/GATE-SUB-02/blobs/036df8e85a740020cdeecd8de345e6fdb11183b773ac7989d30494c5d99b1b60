@@ -1,0 +1,133 @@
+[[foundation]]
+id = "FF-AS-00"
+repo = "asupersync"
+posture = "Consume"
+closure = "Main"
+crates = ["asupersync", "asupersync-*"]
+features = ["slim-runtime-profile"]
+confined_to = ["fforest-runtime"]
+licence_text_header = "MIT License (with OpenAI/Anthropic Rider)"
+exit_condition = "permanent"
+[foundation.pin]
+kind = "CratesIo"
+exact = "=0.7.0"
+[[foundation]]
+id = "FF-SCI-00"
+repo = "frankenscipy"
+posture = "Consume"
+closure = "Main"
+crates = ["fsci-*"]
+features = []
+confined_to = []
+licence_text_header = "MIT License (with OpenAI/Anthropic Rider)"
+exit_condition = "permanent"
+[foundation.pin]
+kind = "CratesIo"
+exact = "=0.5.1"
+[[foundation]]
+id = "FF-SCI-00"
+repo = "frankenscipy"
+posture = "Consume"
+closure = "Ingest"
+crates = ["fsci-*"]
+features = []
+confined_to = []
+licence_text_header = "MIT License (with OpenAI/Anthropic Rider)"
+exit_condition = "GATE-INT-FSQL-01"
+[foundation.pin]
+kind = "CratesIo"
+exact = "=0.5.1"
+[[foundation]]
+id = "FF-NX-00"
+repo = "franken_networkx"
+posture = "Consume"
+closure = "Main"
+crates = ["fnx-*"]
+features = []
+confined_to = ["fforest-market::woodflow", "fforest-market::market"]
+licence_text_header = "MIT License (with OpenAI/Anthropic Rider)"
+exit_condition = "permanent"
+[foundation.pin]
+kind = "CratesIo"
+exact = "=0.4.1"
+[[foundation]]
+id = "FF-FK-00"
+repo = "asupersync"
+posture = "Pattern"
+closure = "Main"
+crates = ["franken-kernel", "franken-evidence", "franken-decision"]
+features = []
+confined_to = []
+licence_text_header = "MIT License (with OpenAI/Anthropic Rider)"
+exit_condition = "none"
+[foundation.pin]
+kind = "CratesIo"
+exact = "=0.7.0"
+[[foundation]]
+id = "FF-SQL-00"
+repo = "frankensqlite"
+posture = "Consume"
+closure = "Ingest"
+crates = ["fsqlite", "fsqlite-*"]
+features = []
+confined_to = ["fforest-geo::gpkg", "fforest-ingest::sources"]
+licence_text_header = "MIT License (with OpenAI/Anthropic Rider)"
+exit_condition = "GATE-INT-FSQL-01"
+[foundation.pin]
+kind = "CratesIo"
+exact = "=0.5.1"
+[[foundation]]
+id = "FF-SIM-00"
+repo = "frankensim"
+posture = "Lift"
+closure = "Main"
+crates = ["fs-*"]
+features = []
+confined_to = []
+licence_text_header = "MIT License (with OpenAI/Anthropic Rider)"
+exit_condition = "permanent"
+[foundation.pin]
+kind = "Export"
+[[foundation.pin.revs]]
+name = "frankensim"
+[foundation.pin.revs.pin]
+commit = "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+tree = "a74928e5e67135f4d5436ccd67fbb3fb20f8fc0b"
+[foundation.pin.revs.pin.retrieval]
+kind = "RemoteRef"
+remote = "https://github.com/Dicklesworthstone/frankensim.git"
+refname = "refs/heads/main"
+[[foundation]]
+id = "FF-SIM-00"
+repo = "frankensim"
+posture = "Lift"
+closure = "Ingest"
+crates = ["fs-*"]
+features = []
+confined_to = []
+licence_text_header = "MIT License (with OpenAI/Anthropic Rider)"
+exit_condition = "GATE-INT-FSQL-01"
+[foundation.pin]
+kind = "Export"
+[[foundation.pin.revs]]
+name = "frankensim"
+[foundation.pin.revs.pin]
+commit = "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+tree = "a74928e5e67135f4d5436ccd67fbb3fb20f8fc0b"
+[foundation.pin.revs.pin.retrieval]
+kind = "RemoteRef"
+remote = "https://github.com/Dicklesworthstone/frankensim.git"
+refname = "refs/heads/main"
+[[foundation]]
+id = "FF-MCP-00"
+repo = "fastmcp_rust"
+posture = "Consume"
+closure = "Mcp"
+crates = ["fastmcp-rust", "fastmcp-*"]
+features = []
+confined_to = ["fforest-mcp"]
+licence_text_header = "MIT License (with OpenAI/Anthropic Rider)"
+exit_condition = "UA-FMCP-1"
+[foundation.pin]
+kind = "CratesIo"
+exact = "=0.14.0"

@@ -43,7 +43,7 @@ jobs:
       - name: Test deterministic draws and bounded execution
         run: cargo test --locked -p fforest-core --test random_identity --test kernel_control --test value_bridge
       - name: Test bounded growth batches and stand continuity
-        run: cargo test --locked -p fforest-growth --test projection_batch --test partial_cycle --test regen
+        run: cargo test --locked -p fforest-growth --test projection_batch --test partial_cycle --test regen --test cycle
       - name: Test exact harvest timing and dated cash integration
         run: cargo test --locked -p fforest-market --test timing --test dated_dcf --test owner_capture
       - name: Run the harvest-timing known-answer example
@@ -53,6 +53,7 @@ jobs:
       - name: Run establishment and basket examples
         run: |
           cargo run --locked -p fforest-growth --example regeneration_cycle
+          cargo run --locked -p fforest-growth --example forest_cycle
           cargo run --locked -p fforest-market --example basket_probe
       - name: Run physical harvest to cash integration
         run: cargo run --locked -p fforest-market --example harvest_cash_probe

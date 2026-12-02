@@ -6,6 +6,7 @@
 //! prescriptions. They do not authenticate evidence, fit biological coefficients,
 //! authorize treatments or write a ledger.
 
+pub mod cycle;
 pub mod harvest;
 pub mod inventory;
 pub mod projection;

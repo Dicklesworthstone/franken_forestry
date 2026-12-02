@@ -293,6 +293,57 @@ selection, partial and zero-density cohorts, explicit retention, small residuals
 openings, packing effects, stale context rejection, untouched neighboring stands and atomic
 late-record failures. These tests use supplied synthetic terms and prescriptions.
 
+
+## Atomic annual stand cycles (partial BD-155 / BD-181)
+
+`cycle::advance_cycle_batch` combines physical cutting, supplied member terms and age-one
+establishment into one annual transaction over any requested subset of a `WorldTreeSlab`.
+It stages every opening-boundary cut first, evaluates each requested list in canonical
+(realization, particle, stand) order against the same complete post-cut world, advances retained
+trees, prepares all establishment cohorts, then merges the additions. The slab and requested
+logical clocks publish together only after every operation and the final cancellation poll
+succeed. A later stand failure leaves both original objects unchanged.
+
+`CycleClock` binds the entire packed slab digest and a complete canonical roster of per-list
+`DatedStepContext` entries. Empty and zero-change stands still advance their logical boundary.
+Each requested opening must equal `KernelCtl::now`; each closing date must be the next civil
+year boundary for that calendar, and its instant must move forward. The caller supplies the
+civil-date-to-instant mapping; the kernel assumes neither a 365-day year nor an implicit UTC
+site calendar. Unrequested lists keep their boundaries and records, allowing independent stands
+to be at different years. World and Landbase must be common across the complete clock roster.
+
+Outside slab mutation invalidates the clock binding. `CycleClock::new` is an explicit trusted
+import/resynchronization boundary: the caller establishes the actual dates and history.
+Constructing a clock or matching a content digest certifies neither historical treatment
+authority nor a ledger receipt.
+
+A callback supplies freshly bound `BoundFiveYearTerms` after all cuts. It must be pure; the
+transaction covers the slab and clock, not I/O or external callback side effects. Bound-context
+and exact post-cut opening checks remain enforced by projection. Supplied terms select the member;
+the control seed does not invent an ensemble or calibrated response.
+
+Optional establishment retains the opening planting instant/date and closing establishment
+context/date. Supplied first-year survival is applied once; age-one geometry enters after
+retained-tree growth and mortality. New trees are not grown for that already elapsed year or
+given retained-tree mortality a second time. Later cycles need freshly evaluated terms for all
+then-present records. Time-zero seedling geometry and natural ingrowth remain separate work.
+
+Successful reports expose read-only growth/planting results and optional `CommittedHarvest`
+receipts. They retain actual pre-cut geometry and removals and feed market
+`buck_committed_harvest` without cutting the closing stand again. The cycle does not infer
+product volume from basal area or create inventory entries, a StepWitness, treatment legality
+or financial value.
+
+One shared control meter charges one stand-year per requested list before biological work;
+solver iterations are unused. Cancellation is cooperative at admission, between phase operations,
+before/after each callback and before publication. Whole-world list/record limits bound staging
+copies; requested-list/new-cohort limits bound batch size. Each planting request's world-record
+cap is checked against all batch additions. These bounds are not byte-exact memory or wall-clock
+limits. Native projection arithmetic reports `DeterministicPerIsa` and rejects stronger requests.
+
+Run `cargo test -p fforest-growth --test cycle` and
+`cargo run -p fforest-growth --example forest_cycle` for the synthetic regression assertions.
+
 ## Split or retirement
 
 At M2 inventory moves to fforest-belief and cards to fforest-cards with their contracts (§31.4).

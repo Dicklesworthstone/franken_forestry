@@ -261,6 +261,26 @@ pub struct PreparedPlanting {
 impl PreparedPlanting {
     pub fn preview(&self) -> &PlantingReport { &self.report }
 
+    /// Internal all-stand transaction seam. Every batch member is checked on
+    /// the same retained-tree closing world before one combined slab rebuild.
+    pub(crate) fn into_batch_parts(
+        self,
+        slab: &WorldTreeSlab,
+        context: &StepContext,
+        total_new_records: usize,
+    ) -> Result<(PlantingReport, Vec<TreeRecord>), PlantingError> {
+        if context != &self.report.request.context { return Err(PlantingError::ContextMismatch); }
+        let stand = slab.stand(&context.list).ok_or(PlantingError::UnknownStand)?;
+        if stand.record_digest() != self.report.opening { return Err(PlantingError::OpeningChanged); }
+        if total_new_records < self.records.len() {
+            return Err(PlantingError::ResourceLimit {
+                resource: "batch additions", requested: self.records.len(), limit: total_new_records,
+            });
+        }
+        check_world_limit(slab, total_new_records, self.report.request.limits.max_world_records)?;
+        Ok((self.report, self.records))
+    }
+
     /// Refuses a changed context or opening. The retained record IDs enforce
     /// one cohort batch per list and entry year, even if survival was zero.
     /// This is not a global event ledger: callers retain event identity and

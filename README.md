@@ -164,6 +164,15 @@ The synthetic `regeneration_cycle` example harvests 100 trees/ac, establishes 40
 and advances those survivors to 360 trees/ac the following year. Survival and growth coefficients remain caller-supplied;
 calibrated regeneration and natural ingrowth are still pending.
 
+The [annual-cycle kernel](crates/fforest-growth/src/cycle.rs) now joins boundary cuts, retained-tree
+growth and age-one establishment across multiple stands. Every member evaluation sees the same
+post-cut world. All stand records and their logical clocks advance together, so a late failure
+or cancellation cannot leave only part of the requested forest a year older. New seedlings enter
+after the retained-tree mortality step. The clock also rejects a repeated old-boundary update,
+including when a stand is empty or its biological state does not change. Successful cut receipts
+feed the existing bucking and custody chain without removing trees a second time. Growth and
+survival terms remain supplied inputs; the `forest_cycle` example exercises two consecutive years.
+
 The [landbase routing kernel](crates/fforest-landbase/CONTRACT.md) searches an explicitly supplied road graph using exact
 integer millimetres. Each month selects its own available shortest path; equal distances are resolved by the full
 edge sequence, and identical monthly winners merge into one season mask. Routes retain exact road-class totals and
@@ -390,6 +399,7 @@ cargo run -p fforest-landbase --example landbase_routes_probe
 cargo run -p fforest-growth --example inventory_probe
 cargo run -p fforest-growth --example stand_projection
 cargo run -p fforest-growth --example regeneration_cycle
+cargo run -p fforest-growth --example forest_cycle
 cargo run -p fforest-market --example haul_probe
 cargo run -p fforest-market --example allocation_probe
 cargo run -p fforest-market --example allocation_custody_probe

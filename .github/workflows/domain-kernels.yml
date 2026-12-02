@@ -41,6 +41,8 @@ jobs:
         run: rustup toolchain install nightly-2026-08-31 --profile minimal --component rustfmt --component clippy
       - name: Test deterministic draws and bounded execution
         run: cargo test --locked -p fforest-core --test random_identity --test kernel_control
+      - name: Test bounded growth batches and stand continuity
+        run: cargo test --locked -p fforest-growth --test projection_batch --test partial_cycle --test regen
       - name: Test exact harvest timing and dated cash integration
         run: cargo test --locked -p fforest-market --test timing --test dated_dcf
       - name: Run the harvest-timing known-answer example

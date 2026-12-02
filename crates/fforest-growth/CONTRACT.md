@@ -80,6 +80,35 @@ Run `cargo run -p fforest-growth --example stand_projection` for a synthetic one
 stand projection with both TPA and basal-area flows. FVS-SN fitting, parity, volume
 equations and gate completion remain pending.
 
+### Budgeted stand projection batches (§12.4, §30.8, BD-041)
+
+`projection_batch::project_batch` evaluates supplied `BoundFiveYearTerms` for distinct tree lists with one shared
+`KernelCtl` work meter. It orders requests by the full (realization, particle, stand) key, rejects duplicate lists
+and requires every opening `StepContext.from` to equal the caller's logical `now`. Invalid year counts are rejected
+before biological work. Each admitted stand spends its requested 1–5 growth years before calling the existing
+projection; solver iterations remain unused. Bound contexts, unchanged opening digests and declared partial-cycle
+laws retain the original projection checks and errors.
+
+Only the complete canonical vector is returned. A later projection error, exhausted shared budget or cancellation
+discards all staged outputs, and the borrowed slab is never changed. Cancellation is polled at admission, before
+each stand and immediately before publication, including an empty batch. One stand call is not interrupted between
+tree records. Stop step counts denote charged stand requests; the work allowance bounds logical stand-years, not
+elapsed time or memory. Success reports actual determinism, charged stand-years and remaining allowance.
+
+The existing projection uses native square-root and transcendental functions. This adapter therefore admits
+`DeterministicPerIsa` or weaker requirements and explicitly refuses `Exact` and `BitwisePortable`. It reports the
+actual `DeterministicPerIsa` guarantee even when the caller permits `ThreadVariant`, without changing `KernelCtl`.
+Terms already identify the member, so the seed is unused. The batch checks opening instants without inferring civil
+growth-year dates, merging world contexts into a certificate, advancing slabs or implementing runtime checkpoints.
+Portable math and cancellable per-record projection remain future work.
+
+Public types: `StandProjectionRequest`, `ProjectionBatch`, `ProjectionBatchError`,
+`PROJECTION_DETERMINISM` and `project_batch`.
+`cargo test -p fforest-growth --test projection_batch` covers direct-project equality and known answers, canonical
+ordering, aggregate exhaustion, charge-before-projection, stale later opening, duplicate versus distinct
+particle/realization keys, logical time, unchanged refusal semantics, all N+2 cancellation polls, truthful
+determinism and empty batches. Source review is complete; compilation is tracked by the domain-kernels CI job.
+
 ### Boundary harvests (ADR-REG-05, BD-181)
 
 prepare_harvest stages physical removals from one listed stand. From-below prescriptions target

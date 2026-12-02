@@ -129,6 +129,13 @@ synthetic one-year example, 100 trees per acre at 10 inches become 80 survivors 
 12 inches. Stand basal area rises from 54.54 to 62.83 square feet per acre even as tree count
 falls. The example supplies its own coefficients. [Growth contract](crates/fforest-growth/CONTRACT.md)
 
+The [batch projection adapter](crates/fforest-growth/src/projection_batch.rs) evaluates multiple stands under one
+shared work budget. It charges growth years before each stand, preserves canonical list order and returns a result
+only after the whole batch and its final cancellation check succeed. Duplicate lists, stale bindings and mismatched
+logical times refuse; the slab remains unchanged. The adapter reports the existing kernel's per-ISA determinism
+and rejects requests for a stronger portable or exact guarantee. It does not provide runtime scheduling or atomic
+multi-stand state advancement.
+
 Boundary harvests now debit the packed stand itself. They support thinning from below to residual tree density
 or basal area, proportional removal, and final harvest with explicit retention and waste disposition. Prepared
 cuts are bound to the opening records and commit atomically; their outputs retain the removed trees' geometry

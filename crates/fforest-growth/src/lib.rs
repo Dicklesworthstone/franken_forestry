@@ -9,5 +9,6 @@
 pub mod harvest;
 pub mod inventory;
 pub mod projection;
+pub mod projection_batch;
 pub mod regen;
 pub mod state;

@@ -137,6 +137,15 @@ reclassification before any exact inventory commit. The exact inventory path req
 raw engine floats must first pass an explicit recorded quantization. These operations check supplied stocks and
 flows; they do not generate biological growth or establish model calibration.
 
+The [supplied growth-family posterior](crates/fforest-growth/src/inventory/posterior.rs) combines a frozen
+model roster, exact prior weights and caller-supplied per-condition log likelihoods. Every model uses the same
+eligible support: harvested conditions and declared holdout lineages cannot leak into training, and missing
+support remains distinct from a genuine zero likelihood. County predictions mix the admitted members' supplied
+normal laws analytically, retaining their parameter uncertainty and explicit variance inflation. The known-answer
+example yields weights 0.880797/0.119203, mean 0.238406 ft³/ac/year and an 80% model interval
+[-1.208418, 1.806017]. These are conditional, uncalibrated model predictions. FIA likelihood evaluation,
+biological parameter fitting and empirical coverage calibration remain separate work.
+
 The stand projection takes tree records and a member's supplied five-year growth and mortality
 terms. It projects diameter, height and surviving trees per acre for one to five years. The report
 accounts for gross basal-area growth and subtracts mortality at the grown diameter. In the
@@ -471,6 +480,7 @@ cargo test -p fforest-growth
 cargo test -p fforest-market
 cargo test -p fforest-verify
 cargo test -p fforest-gym --test policy
+cargo test -p fforest-growth --test growth_posterior
 cargo test -p fforest-cli
 cargo run -p fforest-claim --example claim_probe
 cargo run -p fforest-claim --example causal_probe
@@ -481,6 +491,7 @@ cargo run -p fforest-growth --example regeneration_cycle
 cargo run -p fforest-growth --example forest_cycle
 cargo run -p fforest-runtime --example growth_run
 cargo run -p fforest-gym --example policy_probe
+cargo run -p fforest-growth --example growth_posterior_probe
 cargo run -p fforest-market --example haul_probe
 cargo run -p fforest-market --example allocation_probe
 cargo run -p fforest-market --example allocation_custody_probe

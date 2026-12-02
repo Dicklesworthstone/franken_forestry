@@ -392,6 +392,68 @@ limits. Native projection arithmetic reports `DeterministicPerIsa` and rejects s
 Run `cargo test -p fforest-growth --test cycle` and
 `cargo run -p fforest-growth --example forest_cycle` for the synthetic regression assertions.
 
+## Supplied growth-family posterior and prediction (partial BD-846)
+
+`inventory::posterior::update_supplied_posterior` combines exact model priors
+with caller-supplied growth, mortality and ingrowth log likelihoods. It admits
+one complete member roster on every plot-pair condition. Every row binds its
+county, lineage, observation interval, model digest, source availability and the
+same population/likelihood-definition/merchantable-volume-edition contract.
+Neither locations nor raw ingest keys are accepted.
+
+A training lineage that appears in the supplied holdout manifest refuses 717,
+even if its condition would otherwise be excluded. Any Removed stem or treatment
+code 10 excludes the entire condition. Unsupported scores carry explicit reasons;
+one unsupported member excludes that condition for every member. Retained models
+are therefore compared on the same conditions. Duplicate condition keys, aliased
+pair intervals, mismatched metadata and missing/duplicate member scores refuse.
+All source and numeric checks apply even to excluded and zero-prior entries.
+
+Posterior normalization uses the pinned deterministic exponential/logarithm lift
+with a common likelihood shift before applying priors. This avoids underflow
+and preserves unequal priors under an enormous common log-likelihood offset.
+A declared zero likelihood is distinct from unsupported evidence. If every
+positive-prior member has zero likelihood, no posterior is returned. No retained
+conditions produces explicitly prior-only weights and empty predictive support.
+
+`SuppliedPosterior::predict` admits one normal prediction for every frozen member,
+including zero-weight members. Model, training-cut, contract, county and forecast
+interval must match. It predicts only in counties represented by retained common
+support. Means and residual standard deviations have the fixed target units net
+merchantable cubic feet per acre per growth year. Inflation factors and their
+source records remain separate inputs. The 80% model interval is the analytic
+mixture's 10th and 90th percentiles, using the deterministic erfc CDF and 200
+bisections over the plan's mean/ten-standard-deviation bracket. It neither
+averages component quantiles nor estimates quantiles from 64 world draws.
+
+The returned brackets bound a numerically evaluated CDF quantile, not a certified
+outward interval. The 80% probability is a model statement, not a guarantee of
+empirical coverage. Output evidence is capped at ModelledUncalibrated and meets
+all value and selection sources through the existing K0 claim evidence meet.
+Unavailable inputs refuse 108. Forecasts cannot precede their posterior's logical
+as-of time. Sources, input-row digests, exclusions, model priors, weights,
+prediction coordinates and actual charged work are bound into immutable P-8
+receipts. Source authentication and durable publication remain caller-owned.
+
+Both entry points share one logical solver meter through their substeps and final
+publication gate; they charge before score operations and CDF evaluations. The
+implementation reports BitwisePortable numerical execution through the admitted
+math lift and refuses Exact. Hard shape limits are 64 members, 100,000 conditions,
+1,000,000 score entries and 100,000 holdout lineages; declarations can lower them.
+Member identifiers are capped at 128 bytes. These are operation/shape bounds,
+not byte-exact memory or elapsed-time guarantees. Cancelled or exhausted runs
+return no posterior or predictive record, and never modify supplied inputs.
+
+This slice does not compute latent-endpoint EIV, mortality or ingrowth likelihoods,
+fit biological coefficients or variance inflation, ingest or authenticate FIA,
+implement the full FMT-BELIEF-1 family schema, or establish calibrated/preferred
+family status. Tests in `growth_posterior.rs` and the `growth_posterior_probe`
+example include the plan's weights (0.880797, 0.119203) and analytic interval
+[-1.2084, 1.8060] on synthetic supplied data.
+All 24 posterior regression tests and the example passed on the pinned
+nightly-2026-08-31 compiler. This records execution of the supplied-input slice;
+it does not close the FIA fitting, calibration or full BD-846 acceptance work.
+
 ## Split or retirement
 
 At M2 inventory moves to fforest-belief and cards to fforest-cards with their contracts (§31.4).

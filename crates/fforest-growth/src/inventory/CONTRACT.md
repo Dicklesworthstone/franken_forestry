@@ -1,20 +1,41 @@
 # fforest-growth::inventory contract
 
-Status: partial implementation (§0.4), BD-164 exact admitted-input roll-forward.
-Version: inventory-transition-v1 local audit records. Determinism: exact fractions and canonical order.
+Status: partial implementation (§0.4), BD-164 exact admitted-input roll-forward and the
+supplied-score posterior/prediction slice of BD-846.
+The transition contract below uses inventory-transition-v1 local audit records,
+exact fractions and canonical order; the separate posterior module is described below.
 
 ## Purpose, layer, closure and unlock
 
 Boundary module of fforest-growth (§31.6) owning inventory and belief state. Layer: K1 forest/hazard,
-inside fforest-growth (§31.5). Closure: main. Unlocked at M0. The current pure kernel depends only on
-fforest-core; it does not read or write a ledger or authenticate evidence.
+inside fforest-growth (§31.5). Closure: main. Unlocked at M0. The transition kernel uses
+fforest-core; the posterior module additionally uses the K0 fforest-claim evidence meet.
+Neither reads or writes a ledger or authenticates evidence.
 
 ## Ownership and exclusions
 
 Implements ADR-GROW-08 at stand × five-year age class × ProductClass granularity. A complete
 opening roster, explicit interval, admitted growth/mortality, signed remeasurement, realized
 harvest history and paired reclassification reconcile against independently supplied closing
-stocks. BeliefSpec, EvidenceCut, realization draws, assimilation and regime contrasts are pending.
+stocks. BeliefSpec, EvidenceCut, realization draws, full observation-model assimilation
+and regime contrasts are pending.
+
+## Supplied posterior module
+
+`inventory::posterior` separately combines supplied growth/mortality/ingrowth likelihoods
+over a common condition roster, with held-out lineage refusal and cutting exclusions.
+Its immutable posterior predicts county-supported net merchantable ft³/ac/year through
+analytic normal-mixture quantiles, retaining model/source/target/interval bindings and
+bounded logical work. It does not alter physical inventory stocks or synthesize a growth
+term, and its numerical execution uses the pinned deterministic math lift rather than
+the transition kernel's exact fractions. Evidence is capped at ModelledUncalibrated and
+weakened by every value and selection source. The complete inputs, refusal behavior,
+resource limits and tested numerical scope are in the [growth contract](../../CONTRACT.md).
+
+This supplied-score update does not implement FIA likelihood evaluation, biological
+fitting, variance calibration, the complete FMT-BELIEF-1 family schema or the authoritative
+observation-model assimilation pipeline. No empirical coverage or preferred-family claim
+follows from its model-probability interval.
 
 ## Public types and formats
 
@@ -72,9 +93,12 @@ Negative physical inventory stocks or flows expose FFOREST-REF-711.
 
 ## No claims
 
-No biological forecast, calibration, source authentication, disclosure-grade inventory,
-assimilation, ledger commit, authority to act or passing gate. Automatic model-output
-quantization, residual allocation and the frozen belief format are not implemented.
+The inventory transition kernel makes no biological forecast. The separate posterior
+module provides only the supplied-input, uncalibrated predictions described above.
+Neither establishes calibration, source authentication, disclosure-grade inventory,
+full observation-model assimilation, a ledger commit, authority to act or a passing gate.
+Automatic model-output quantization, residual allocation and the frozen belief format
+are not implemented.
 
 ## Stack, lifts and analogues
 

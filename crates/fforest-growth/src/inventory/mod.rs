@@ -11,6 +11,7 @@
 //! are local derived records, not the complete FMT-BELIEF-1 persisted schema.
 
 mod audit;
+pub mod posterior;
 mod transition;
 
 pub use crate::state::PRODUCTS;

@@ -48,6 +48,10 @@ jobs:
         run: cargo test --locked -p fforest-growth --test projection_batch --test partial_cycle --test regen --test cycle
       - name: Test atomic slab publication
         run: cargo test --locked -p fforest-growth --lib state::slab::batch_tests
+      - name: Test supplied growth-family posterior and prediction
+        run: cargo test --locked -p fforest-growth --test growth_posterior
+      - name: Run the supplied growth-family known answer
+        run: cargo run --locked -p fforest-growth --example growth_posterior_probe
       - name: Test exact harvest timing and dated cash integration
         run: cargo test --locked -p fforest-market --test timing --test dated_dcf --test harvest_path --test owner_capture --test physical_regime --test harvest_stock --test price_replay --test physical_cash
       - name: Run the harvest timing and cash-path examples

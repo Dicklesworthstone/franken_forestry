@@ -667,7 +667,7 @@ impl Kernel for ParkedBatch {
 
     fn run(&self, ctl: &KernelCtl<'_>, _: &()) -> Result<(), KernelStop> {
         self.started.send(()).unwrap();
-        let (_, timeout) = self
+        let (released, timeout) = self
             .released
             .1
             .wait_timeout_while(
@@ -680,6 +680,8 @@ impl Kernel for ParkedBatch {
             !timeout.timed_out(),
             "another batch must return before this batch is released"
         );
+        assert!(*released);
+        drop(released);
         ctl.meter().checkpoint()
     }
 }

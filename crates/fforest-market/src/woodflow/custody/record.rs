@@ -335,7 +335,7 @@ impl CustodyState {
         for row in &self.exits {
             exits.push(exit(row, &mut budget)?);
         }
-        encode(obj([
+        let mut fields = vec![
             ("version", 1_u8.to_value()),
             ("method", Value::str("supplied-custody-state-v1")),
             (
@@ -354,7 +354,15 @@ impl CustodyState {
             ("history", Value::Array(history)),
             ("exits", Value::Array(exits)),
             ("evidence", self.evidence.to_value()),
-        ]))
+        ];
+        if !self.harvest_receipts.is_empty() {
+            let mut receipts = Vec::new();
+            for receipt in self.harvest_receipts.values() {
+                receipts.push(budget.value(canonical::decode(&receipt.bytes)?)?);
+            }
+            fields.push(("harvest_receipts", Value::Array(receipts)));
+        }
+        encode(obj(fields))
     }
     pub fn digest(&self) -> Result<Digest32, HaulError> {
         Ok(Digest32::derive(

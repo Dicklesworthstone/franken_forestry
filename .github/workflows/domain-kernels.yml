@@ -49,11 +49,13 @@ jobs:
       - name: Run the harvest-timing known-answer example
         run: cargo run --locked -p fforest-market --example timing_probe
       - name: Test baskets and forestry monitors
-        run: cargo test --locked -p fforest-market --test basket --test harvest_bucking -p fforest-verify --test forestry_monitors --test drift
+        run: cargo test --locked -p fforest-market --test basket --test harvest_bucking --test harvest_custody -p fforest-verify --test forestry_monitors --test drift
       - name: Run establishment and basket examples
         run: |
           cargo run --locked -p fforest-growth --example regeneration_cycle
           cargo run --locked -p fforest-market --example basket_probe
+      - name: Run physical harvest to cash integration
+        run: cargo run --locked -p fforest-market --example harvest_cash_probe
       - name: Run forecast and drift monitor examples
         run: |
           cargo run --locked -p fforest-verify --example monitors_probe

@@ -13,6 +13,7 @@ mod degrade;
 mod delivery_invoicing;
 mod fleet_allocation;
 pub mod harvest_bucking;
+mod harvest_custody;
 mod haul;
 mod record;
 mod truck;
@@ -24,6 +25,7 @@ pub use custody::*;
 pub use degrade::*;
 pub use delivery_invoicing::*;
 pub use fleet_allocation::*;
+pub use harvest_custody::*;
 pub use haul::{assess_routes, evaluate_haul};
 pub use truck::{HaulCycleMinutes, PayloadRule, TruckCapacity, TruckSchedule, truck_capacity};
 

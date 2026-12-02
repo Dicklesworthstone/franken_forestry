@@ -403,6 +403,27 @@ impl CustodyExit {
     }
 }
 
+/// Immutable receipt for source-bound harvested outputs. Positive commercial
+/// lots enter active custody; retained waste stays a separate measured residue
+/// in these bytes and cannot be invoiced as a sale lot by this bridge.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CustodyHarvestReceipt {
+    pub(in crate::woodflow) occurrence: Digest32,
+    pub(in crate::woodflow) harvest: Digest32,
+    pub(in crate::woodflow) bucking: Digest32,
+    pub(in crate::woodflow) retained_waste: MeasuredQty,
+    pub(in crate::woodflow) bytes: Vec<u8>,
+    pub(in crate::woodflow) digest: Digest32,
+}
+impl CustodyHarvestReceipt {
+    pub fn occurrence(&self) -> Digest32 { self.occurrence }
+    pub fn harvest(&self) -> Digest32 { self.harvest }
+    pub fn bucking(&self) -> Digest32 { self.bucking }
+    pub fn retained_waste(&self) -> &MeasuredQty { &self.retained_waste }
+    pub fn p8_bytes(&self) -> &[u8] { &self.bytes }
+    pub fn digest(&self) -> Digest32 { self.digest }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CustodyState {
     context: CustodyContext,
@@ -413,6 +434,7 @@ pub struct CustodyState {
     seen_lots: BTreeSet<LotId>,
     seen_events: BTreeSet<Digest32>,
     history: Vec<CustodyEvent>,
+    harvest_receipts: BTreeMap<Digest32, CustodyHarvestReceipt>,
     exits: Vec<CustodyExit>,
     evidence: EvidenceClass,
 }
@@ -493,12 +515,96 @@ impl CustodyState {
             active,
             seen_events: BTreeSet::new(),
             history: Vec::new(),
+            harvest_receipts: BTreeMap::new(),
             exits: Vec::new(),
             evidence: class,
         };
         events::check_cohorts(&result, registry, work)?;
         result.p8_bytes()?;
         Ok(result)
+    }
+    /// Ingress is crate-private: only the source-bound harvest adapter supplies
+    /// this receipt. Existing history, exits and retired IDs remain intact.
+    pub(in crate::woodflow) fn receive_harvest_inner(
+        &self,
+        receipt: CustodyHarvestReceipt,
+        at: ForestTime,
+        as_of: ForestTime,
+        lots: &[CustodyLot],
+        class: &EvidenceClass,
+        registry: &UnitRegistry,
+        work: &mut WorkBudget,
+    ) -> Result<Self, HaulError> {
+        self.context.validate(registry)?;
+        source(&HaulEvidence {
+            source: fforest_core::ids::EvidenceRef { digest: receipt.harvest },
+            class: class.clone(),
+        })?;
+        if at < self.at || as_of < self.as_of || at > as_of {
+            return Err(HaulError::new(
+                210, "custody.harvest.time",
+                "harvest ingress cannot regress custody time or availability",
+            ));
+        }
+        if self.harvest_receipts.contains_key(&receipt.occurrence) {
+            return Err(HaulError::new(
+                218, "custody.harvest.occurrence",
+                "physical opening already entered this custody history",
+            ));
+        }
+        if self.harvest_receipts.len() >= MAX_CUSTODY_LOTS
+            || self.origins.len().checked_add(lots.len()).is_none_or(|n| n > MAX_CUSTODY_LOTS)
+            || self.seen_lots.len().checked_add(lots.len()).is_none_or(|n| n > MAX_CUSTODY_LOTS)
+        {
+            return Err(limit("custody.harvest.roster"));
+        }
+        self.context.quantity(&receipt.retained_waste, registry, false)?;
+        if receipt.bytes.len() > MAX_CUSTODY_RECORD_BYTES
+            || Digest32::derive("FFOREST-HARVEST-CUSTODY-INGRESS-1", &receipt.bytes) != receipt.digest
+        {
+            return Err(HaulError::new(
+                218, "custody.harvest.receipt", "harvest ingress bytes and identity disagree",
+            ));
+        }
+        canonical::decode(&receipt.bytes)?;
+        record::opening_preflight(lots)?;
+        events::check_cohorts(self, registry, work)?;
+        let mut next = self.clone();
+        next.at = at;
+        next.as_of = as_of;
+        for lot in lots {
+            if lot.world != self.context.world {
+                return Err(world_error());
+            }
+            self.context.quantity(&lot.quantity, registry, true)?;
+            if lot.cohorts.len() != 1 || lot.cohorts[0].origin != lot.id
+                || !lot.tickets.is_empty() || lot.created_at != at
+                || lot.state_valid_from != at || lot.cohorts[0].cut_at != at
+                || lot.cohorts[0].available_at > as_of
+            {
+                return Err(HaulError::new(
+                    218, "custody.harvest.lot", "harvest ingress requires original known-at cut lots",
+                ));
+            }
+            if !next.seen_lots.insert(lot.id) {
+                return Err(HaulError::new(
+                    218, "custody.harvest.lot", "harvest lot identity has already existed",
+                ));
+            }
+            next.origins.insert(lot.id, lot.clone());
+            next.active.insert(lot.id, lot.clone());
+            next.evidence = evidence::meet(&next.evidence, &lot.evidence);
+        }
+        next.evidence = evidence::meet(&next.evidence, class);
+        next.harvest_receipts.insert(receipt.occurrence, receipt);
+        events::check_cohorts(&next, registry, work)?;
+        next.p8_bytes()?;
+        Ok(next)
+    }
+    /// Retained source fences survive splits, merges, delivery and disposal.
+    /// Independent history roots still require durable ledger deduplication.
+    pub fn harvest_receipts(&self) -> &BTreeMap<Digest32, CustodyHarvestReceipt> {
+        &self.harvest_receipts
     }
     pub fn context(&self) -> &CustodyContext {
         &self.context

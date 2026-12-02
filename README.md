@@ -149,6 +149,13 @@ The same bucking optimizer accepts that receipt without cutting the living stand
 preserves its original tree geometry, exact expansion weights and result identity. Failed
 profile attempts leave the receipt available for retry; stock admission still controls duplicate use.
 
+Selected bucking outputs now enter custody directly from that committed harvest. Commercial
+quantities are copied exactly once; explicit waste stays separate. A retained physical-opening
+record blocks duplicate stock even if an alternative profile, price or landing is supplied, and
+survives splitting or delivery of the lots. The `harvest_cash_probe` example follows a selected
+lot through accepted delivery, invoicing, explicit payment and dated valuation. Acceptance creates
+an invoice; cash appears only when the payment event is supplied.
+
 Planting now extends that sequence through first-year establishment. A supplied survival table selects species,
 site preparation and stock-specific rows, while distinct planting actions retain distinct cohorts. Establishment
 occurs at the explicit next growth-year boundary, with age-one geometry and survival applied once. Staged additions
@@ -389,6 +396,7 @@ cargo run -p fforest-market --example allocation_custody_probe
 cargo run -p fforest-market --example bucking_probe
 cargo run -p fforest-market --example bucking_quota_probe
 cargo run -p fforest-market --example harvest_bucking_probe
+cargo run -p fforest-market --example harvest_cash_probe
 cargo run -p fforest-market --example custody_probe
 cargo run -p fforest-market --example degrade_probe
 cargo run -p fforest-market --example market_clearing_probe

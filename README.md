@@ -294,6 +294,14 @@ cash earned during a projection from the value of the forest remaining at the ho
 the plan’s 100,000-acre, 30-year comparison of pay-as-cut and capacity-limited delivered sales from supplied prices,
 costs and yields.
 
+The [dated-cash DCF kernel](crates/fforest-market/src/value/dcf.rs) extends valuation to actual settlement dates,
+supplied scenario cash and explicit horizon continuation marks. Contract imports retain receipts and replay
+availability, including when no payment has occurred. Declared rights scopes prevent a disposal from also
+receiving continuation value; missing scopes remain an explicit partial value. Cash, rates and marks must be
+available at the knowledge date, with scenario draws and carry treatment consistent throughout. Combined signed
+cash rounds once after certified discounting. The example values the same $100,000 receipt at $100,000 today
+or $99,201.18 after 60 days at a supplied 5% annual rate. This is a conditional calculation, not an admitted appraisal.
+
 The [forecast scoring kernel](crates/fforest-verify/CONTRACT.md) admits finite predictive laws with exact probabilities
 and provides CRPS, Brier and interval scores, randomized PIT and central coverage checks. Auction scores combine the
 published status with the conditional normalized price. Unpublished results remain Missing; outcomes outside the
@@ -343,6 +351,7 @@ cargo run -p fforest-market --example market_clearing_probe
 cargo run -p fforest-market --example price_process_probe
 cargo run -p fforest-core --example money_probe
 cargo run -p fforest-market --example lev_probe
+cargo run -p fforest-market --example dated_dcf_probe
 cargo run -p fforest-verify --example scores_probe
 cargo run -p fforest-verify --example monitors_probe
 bash e2e/wp01_measurand.sh

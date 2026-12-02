@@ -79,8 +79,7 @@ the future command missing-argument handler owns 147.
 
 No physical yield, thinning response, appraisal, external FA admission, spatial resolution or authenticated source
 evidence is provided. The annual-period identity does not schedule civil dates. No ContinuationSpec, arbitrary
-terminal-value credential, confirmation-policy admission, ledger posting, general dated-cash DCF service or registered
-verb is provided by this slice. KA-1b's undebited-thin fixture cannot serve as a physical RegimeColumn.
+terminal-value credential, confirmation-policy admission, ledger posting or registered verb is provided by the recurring-rotation slice. KA-1b's undebited-thin fixture cannot serve as a physical RegimeColumn.
 BD-202/203, GATE-VAL-01 and milestone completion remain open.
 
 ## Stack, lifts and analogues
@@ -101,3 +100,39 @@ The example is not an M1 registered verb. GATE-VAL-01 still needs growth, DCF/co
 ## Split or retirement
 
 At M2 this boundary becomes fforest-value (K4); move this contract with it.
+
+## Dated cash and explicit continuation (BD-203 slice)
+
+`value::dcf::discounted_cash_flow` values a supplied `CashSet` over explicit settlement dates and a declared
+horizon. It reuses S0 certified discounting: integer annual horizons remain exact, fractional/continuous
+horizons retain outward proof bounds, and the combined signed cash plus terminal marks rounds only once.
+Separately displayed operating and continuation amounts may differ by a cent from their rounded sum.
+
+`CashSet::from_contract` binds the immutable cash replay, complete world, total-cash support and admitted currency
+scale. It imports only actual advance/payment receipts, never invoices, recognition, due dates or unpaid amounts.
+A contract total cannot be relabeled as a per-acre amount. The replay as-of is a conservative availability bound.
+Replay availability and aggregate source evidence remain binding even when the report contains no receipts.
+Supplied scenario cash can explicitly retain its own checked per-denominator basis.
+
+Every request names the money/rate basis, knowledge time, rate availability, settlement horizon and carry choice.
+Included carry requires dated nonpositive Carry rows, including an explicit zero when appropriate; no calendar
+or annual expense is inferred. Continuation marks must match the horizon and carry treatment. All monetary
+definitions are admitted before arithmetic, and results retain source evidence without improving its class.
+Scenario cash and scenario-specific terminal marks must use one ScenarioDrawId; distinct outcomes are valued
+separately. Duplicate scenario rows are retained, while duplicate actual receipt occurrences refuse.
+
+The caller supplies a nonempty roster of disjoint accounting rights scopes. Disposal cash extinguishes its
+scopes; a terminal mark can cover a remaining scope once. Overlapping disposals/marks return registered code185.
+Missing scopes yield PartialValue, or registered code190 when complete coverage is required. These two local
+error variants report their catalogued codes and exit3 without claiming a completed S0 Refusal envelope.
+Coverage means only coverage of the supplied roster, never legal title validation or a verified asset appraisal.
+
+Canonical diagnostic inputs/results bind all raw rows, admitted definitions, world/support, knowledge and
+settlement dates, source identities, marks, carry, rate, rounding and discount proofs. Reordering rows has no
+effect; source/date/definition changes do. Limits cover rows, rights, canonical bytes and one shared arithmetic
+work budget. Failure returns no partial valuation; DiscountError retains available proof bounds.
+
+The supplied continuation is not a registered ConfirmationTask policy or FMT-CAPPROG-1 ValueOpinion. Full
+BD-203, common-draw tornado/return decomposition, CLI reachability and formal gate evidence remain open.
+Focused validation: `cargo test -p fforest-market --test dated_dcf`; synthetic demonstration:
+`cargo run -p fforest-market --example dated_dcf_probe` (the same $100,000 settled now vs after60days).

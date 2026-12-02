@@ -18,7 +18,16 @@ policy-to-env dependency direction. These modules do not read files, clocks,
 environment variables, network services, runtime state or sealed-world data.
 Closure: main.
 
-## Supplied policy decision kernel
+## Ownership and exclusions
+
+Owns the supplied policy kernel, the annual environment projection, the bounded
+paired comparisons and the episode operating-cash adapter described below. It
+does not own claim admission, feasibility rules, authority or financial balances
+(the driver and the supplied providers), physical growth (fforest-growth),
+custody, contracts and valuation (fforest-market), or the sealed environment,
+policy registration and arena (planned in this crate, not implemented).
+
+### Supplied policy decision kernel
 
 policy::check(PolicyProgram, CheckContext) admits a bounded, topological,
 typed DAG and freezes its actor channel schema, quantity coordinates, money
@@ -33,41 +42,7 @@ It does not establish that a claim is true, a schedule is due, a reservation
 exists, a financial or physical action is feasible, or an actor has authority.
 Consumers must perform those admissions before executing an intent.
 
-## Deterministic evaluation and transactions
-
-- Operands name strictly earlier nodes. Every node, including unreachable
-  nodes, is checked. Scalar types retain money unit/basis and quantity unit;
-  every quantity unit has one explicit admitted measurand/basis binding.
-  Cmp, Add, and Sub require identical scalar coordinates; addition and
-  subtraction require numeric kinds. Mul is Ratio times numeric; Div is
-  numeric divided by Ratio, or identical numeric coordinates yielding Ratio.
-- Select is lazy. Its untaken branch does not read observations, evaluate
-  arithmetic, stage effects or consume runtime visits. And and Or are
-  eager in this supplied semantics version.
-- Values and decoded effect intents are memoized once per epoch. Every
-  actual tree-expanded visit is nevertheless charged, including repeated
-  visits to a shared DAG node and all hook execution. Memoization never
-  discounts the evaluation budget.
-- Explicit tier ordering is Company, Ownership, Stand, independent of enum
-  declaration order. Writes take effect after an entry succeeds, in node
-  index order. A distinct State node first read in a later tier sees those
-  writes; an already evaluated shared State node retains its memoized value.
-  An effect node commits at most once in the complete epoch.
-- A refusal discards that entry's pending actions and writes before invoking
-  a declared hook. A hook may reuse a memoized intent whose earlier staging
-  was discarded. Missing hooks return UnsupportedAction(code); cycles
-  and exhausted work return ineligible 624.
-- The entire decision runs against a cloned private state. A failure in the
-  last tier, arithmetic, hook, state bound or receipt encoding publishes no
-  partial batch and leaves the caller's complete state and epoch unchanged.
-  A successful decision swaps the state exactly once.
-- This supplied API accepts one complete decision per distinct ForestTime;
-  duplicate and reordered times refuse with unchanged state. The caller must
-  supply all due tiers in that call. The annual environment supplies exactly
-  one such decision per opening boundary. Same-date event/phase multiplexing
-  and full DecisionEpoch ordering are separate work.
-
-## Actor projection and domain
+### Actor projection and domain
 
 ChannelSpec declares a kind, access class and optional domain axis.
 Only Actor channels may be read by a DAG or supplied in an ActorFrame.
@@ -87,77 +62,7 @@ Every validity-box axis must bind uniquely to an actor channel with the same
 measurand or code class. A point outside every box invokes the 605 hook.
 An empty box is unconstrained; an empty list of boxes admits no point.
 
-## Exact arithmetic and limits
-
-No arithmetic uses floating point or an implicit conversion. S0 exact values
-retain admitted quantity bases; money retains the immutable accounting-unit
-version, scale and economic basis. Ratio scaling of quantity can add exact
-decimal places, preserving at least the input's declared scale; a fraction
-with a denominator other than powers of two and five refuses. Money scaling
-must produce integral minor units. Overflow, zero divisors and results needing
-rounding refuse 612 instead of approximating.
-
-The plan ceilings are 4,096 stored DAG nodes and tree-expanded nodes per
-entry, depth 64, 16,384 runtime visits per epoch per tier (hooks included),
-and 65,536 canonical bytes of BoundedState. Declarations may lower these
-ceilings. The state's own max_bytes can tighten its bound. Exact multiword
-arithmetic has a fixed additional work ceiling of 2^24 per complete epoch.
-
-The supplied boundary also bounds stored operand edges at 65,536, channels
-at 4,096, quantity bindings at 256, aggregate domain axes/code entries at
-4,096, scalar/identifier text at 1,024 bytes, and encoded program bytes at
-4 MiB. Child lists are bounded before copying, including unreachable nodes.
-State kind/schema checks and the canonical state-byte limit are rechecked
-before any successful state transition becomes visible.
-
-## Typed action projection
-
-wire::TierAction represents Stand, Sell, Reserve, Measure and Abstain
-intents. Supported Stand actions use the §15.4 fields: SitePrep, Plant,
-Herbicide, Fertilize, Thin, Prune, Defer(Age/Date), FinalHarvest, Regenerate
-and Retain. SpeciesCode is a data-only FIA integer tag in this supplied
-projection, pending the planned common S0 FIA DTO.
-
-Sell supports LumpSumStanding, PayAsCut, Delivered, Auction, Negotiated,
-LongTermSupply and CostPlusProposed. Reserve uses the existing S0
-ProductClass and exact quantity; action feasibility and product qualification
-are downstream responsibilities.
-Reserve does not infer a product-to-quantity-basis contract; the execution
-boundary must admit that exact binding, including mass or log-scale bases
-when applicable.
-
-Emit arguments follow field declaration order. IDs, codes and enum tags
-are Scalar::Id; integer numeric fields and vector lengths are integral
-Scalar::Ratio. A vector is a literal length followed by its items; an
-Option is a literal Bool presence flag followed by its value when present.
-Enum tags, vector lengths and Option-presence flags must be literal nodes
-so action shape and arity are checked before execution. Value fields can be
-dynamic expressions. Dates use canonical ForestTime microsecond text in Id.
-Age windows, integer field ranges, repeated stands and nonpositive reservation
-quantities are checked before publishing a batch. Unsupported Observed and
-PriceBand defer triggers refuse 612 pending their observation/interval
-contracts; there is no generic action escape hatch.
-
-## Identities and public boundaries
-
-The authoritative FMT-POLICY-1 versioned binary format, .pol parser, policy
-registration, CAS publication and GATE-GYM-KA-01 freeze are not implemented
-by this slice. Their existing format contracts are unchanged.
-
-Checked supplied inputs use FFOREST-SUPPLIED-POLICY-1 over their P-8
-projection. Context definitions and interpreter identity are included.
-The planned interpreter identity uses the two little-endian u16 version
-fields under FMT-POLICY-1/interpreter; state schemas use the P-8 list of
-slot kinds under FMT-POLICY-1/state-schema.
-
-The runtime state digest additionally binds policy identity, slots and last
-epoch. Decision identity uses FFOREST-SUPPLIED-POLICY-1/decision and binds
-the policy, time, rung, opening/closing state digests, canonical actor
-observations and claim references, all per-tier visit counts, handled
-refusals and emitted declaration-order arguments. None is a certificate,
-registered policy, ledger event, calibrated claim or permission grant.
-
-## Supplied annual environment
+### Supplied annual environment
 
 env::AnnualEnvironment owns a complete WorldTreeSlab, its digest-bound
 CycleClock, private controller state, current ActorFrame, management stand
@@ -184,7 +89,7 @@ running callbacks, consuming work, or advancing clocks. ExternalTruncation
 keeps the bootstrap flag; AbsorbingEnd removes it. Absorption is a trusted
 supplied environment input, not an action or an inferred land sale.
 
-### Feasibility and executable actions
+#### Feasibility and executable actions
 
 Every non-abstention intent requires seven explicit, ordered supplied results:
 Units, GreenUp, Smz, Aac, Capacity, Cash and Authority. Every result binds an
@@ -221,7 +126,7 @@ Preparation must precede planting, and retention must precede the cut it
 governs. Existing growth kernels admit actual tree geometry, density,
 species support, biological context and supplied survival terms.
 
-### Atomicity, obligations and resource limits
+#### Atomicity, obligations and resource limits
 
 The whole annual operation runs against one private snapshot. Policy state,
 tree removals, mortality/growth, age-one establishment, clocks, management
@@ -248,7 +153,7 @@ refuses the whole transition; reaching the deadline exactly still permits
 planting at that boundary. A later Regenerate action may tighten a deadline
 but cannot postpone it. Original obligation identity/source are retained.
 
-### Discovery checkpoints and supplied traces
+#### Discovery checkpoints and supplied traces
 
 checkpoint and restore are opaque in-process Discovery operations.
 Evaluation mode refuses both with 622. Checkpoints contain the entire owned
@@ -283,7 +188,135 @@ checked policy through two annual steps and reproduces its trace after
 restoration using explicitly synthetic growth, survival and guard inputs.
 Execution results belong to the test run, not to these source declarations.
 
-## Refusals and validation
+### Supplied bounded comparisons
+
+`score` implements the fixed-n raw paired-mean `bounded-mean-1` numerical
+kernel: exact alpha spending arithmetic, caller-reviewed whole-domain support,
+outward logarithm/square-root bounds, approximation-aware paired contrasts and
+the complete required-comparison intersection. See
+[`score/CONTRACT.md`](src/score/CONTRACT.md) for its trusted review boundary,
+one-sided error semantics, resource limits and pending durable/sealed integration.
+
+### Policy episode to operating cash
+
+`score::episode` connects complete annual policy traces and immutable harvest
+receipts to checked custody, delivery invoices, explicit payments and declared
+expenses. It produces dated partial operating PV and a conservative money
+enclosure while retaining all terminal stock and obligations unvalued. Its
+native terminal summaries require DeterministicPerIsa; financial arithmetic
+remains exact/outward. See
+[`episode/CONTRACT.md`](src/score/episode/CONTRACT.md) for complete joins, limits,
+known-answer examples and the boundary before full owner-value scoring.
+
+## Public types and formats
+
+### Typed action projection
+
+wire::TierAction represents Stand, Sell, Reserve, Measure and Abstain
+intents. Supported Stand actions use the §15.4 fields: SitePrep, Plant,
+Herbicide, Fertilize, Thin, Prune, Defer(Age/Date), FinalHarvest, Regenerate
+and Retain. SpeciesCode is a data-only FIA integer tag in this supplied
+projection, pending the planned common S0 FIA DTO.
+
+Sell supports LumpSumStanding, PayAsCut, Delivered, Auction, Negotiated,
+LongTermSupply and CostPlusProposed. Reserve uses the existing S0
+ProductClass and exact quantity; action feasibility and product qualification
+are downstream responsibilities.
+Reserve does not infer a product-to-quantity-basis contract; the execution
+boundary must admit that exact binding, including mass or log-scale bases
+when applicable.
+
+Emit arguments follow field declaration order. IDs, codes and enum tags
+are Scalar::Id; integer numeric fields and vector lengths are integral
+Scalar::Ratio. A vector is a literal length followed by its items; an
+Option is a literal Bool presence flag followed by its value when present.
+Enum tags, vector lengths and Option-presence flags must be literal nodes
+so action shape and arity are checked before execution. Value fields can be
+dynamic expressions. Dates use canonical ForestTime microsecond text in Id.
+Age windows, integer field ranges, repeated stands and nonpositive reservation
+quantities are checked before publishing a batch. Unsupported Observed and
+PriceBand defer triggers refuse 612 pending their observation/interval
+contracts; there is no generic action escape hatch.
+
+### Identities and public boundaries
+
+The authoritative FMT-POLICY-1 versioned binary format, .pol parser, policy
+registration, CAS publication and GATE-GYM-KA-01 freeze are not implemented
+by this slice. Their existing format contracts are unchanged.
+
+Checked supplied inputs use FFOREST-SUPPLIED-POLICY-1 over their P-8
+projection. Context definitions and interpreter identity are included.
+The planned interpreter identity uses the two little-endian u16 version
+fields under FMT-POLICY-1/interpreter; state schemas use the P-8 list of
+slot kinds under FMT-POLICY-1/state-schema.
+
+The runtime state digest additionally binds policy identity, slots and last
+epoch. Decision identity uses FFOREST-SUPPLIED-POLICY-1/decision and binds
+the policy, time, rung, opening/closing state digests, canonical actor
+observations and claim references, all per-tier visit counts, handled
+refusals and emitted declaration-order arguments. None is a certificate,
+registered policy, ledger event, calibrated claim or permission grant.
+
+## Invariants and guards
+
+### Deterministic evaluation and transactions
+
+- Operands name strictly earlier nodes. Every node, including unreachable
+  nodes, is checked. Scalar types retain money unit/basis and quantity unit;
+  every quantity unit has one explicit admitted measurand/basis binding.
+  Cmp, Add, and Sub require identical scalar coordinates; addition and
+  subtraction require numeric kinds. Mul is Ratio times numeric; Div is
+  numeric divided by Ratio, or identical numeric coordinates yielding Ratio.
+- Select is lazy. Its untaken branch does not read observations, evaluate
+  arithmetic, stage effects or consume runtime visits. And and Or are
+  eager in this supplied semantics version.
+- Values and decoded effect intents are memoized once per epoch. Every
+  actual tree-expanded visit is nevertheless charged, including repeated
+  visits to a shared DAG node and all hook execution. Memoization never
+  discounts the evaluation budget.
+- Explicit tier ordering is Company, Ownership, Stand, independent of enum
+  declaration order. Writes take effect after an entry succeeds, in node
+  index order. A distinct State node first read in a later tier sees those
+  writes; an already evaluated shared State node retains its memoized value.
+  An effect node commits at most once in the complete epoch.
+- A refusal discards that entry's pending actions and writes before invoking
+  a declared hook. A hook may reuse a memoized intent whose earlier staging
+  was discarded. Missing hooks return UnsupportedAction(code); cycles
+  and exhausted work return ineligible 624.
+- The entire decision runs against a cloned private state. A failure in the
+  last tier, arithmetic, hook, state bound or receipt encoding publishes no
+  partial batch and leaves the caller's complete state and epoch unchanged.
+  A successful decision swaps the state exactly once.
+- This supplied API accepts one complete decision per distinct ForestTime;
+  duplicate and reordered times refuse with unchanged state. The caller must
+  supply all due tiers in that call. The annual environment supplies exactly
+  one such decision per opening boundary. Same-date event/phase multiplexing
+  and full DecisionEpoch ordering are separate work.
+
+### Exact arithmetic and limits
+
+No arithmetic uses floating point or an implicit conversion. S0 exact values
+retain admitted quantity bases; money retains the immutable accounting-unit
+version, scale and economic basis. Ratio scaling of quantity can add exact
+decimal places, preserving at least the input's declared scale; a fraction
+with a denominator other than powers of two and five refuses. Money scaling
+must produce integral minor units. Overflow, zero divisors and results needing
+rounding refuse 612 instead of approximating.
+
+The plan ceilings are 4,096 stored DAG nodes and tree-expanded nodes per
+entry, depth 64, 16,384 runtime visits per epoch per tier (hooks included),
+and 65,536 canonical bytes of BoundedState. Declarations may lower these
+ceilings. The state's own max_bytes can tighten its bound. Exact multiword
+arithmetic has a fixed additional work ceiling of 2^24 per complete epoch.
+
+The supplied boundary also bounds stored operand edges at 65,536, channels
+at 4,096, quantity bindings at 256, aggregate domain axes/code entries at
+4,096, scalar/identifier text at 1,024 bytes, and encoded program bytes at
+4 MiB. Child lists are bounded before copying, including unreachable nodes.
+State kind/schema checks and the canonical state-byte limit are rechecked
+before any successful state transition becomes visible.
+
+## Refusals
 
 The returned PolicyError carries a registered, non-retired RefusalCode reference.
 It does not construct a completed S0 Refusal envelope; gym teaching/driver
@@ -304,25 +337,30 @@ binding and state byte ceilings. examples/policy_probe.rs demonstrates a
 threshold decision that emits one FinalHarvest intent and remembers it.
 Execution results belong to the test run, not to these source declarations.
 
-## Supplied bounded comparisons
+## No claims
 
-`score` implements the fixed-n raw paired-mean `bounded-mean-1` numerical
-kernel: exact alpha spending arithmetic, caller-reviewed whole-domain support,
-outward logarithm/square-root bounds, approximation-aware paired contrasts and
-the complete required-comparison intersection. See
-[`score/CONTRACT.md`](src/score/CONTRACT.md) for its trusted review boundary,
-one-sided error semantics, resource limits and pending durable/sealed integration.
+Passing the tests under tests/ (policy, annual_env, bounded_comparison,
+discounted_enclosure, episode_cash) shows only that these supplied kernels
+behave as specified on supplied inputs. It does not show that a supplied claim, schedule, reservation, feasibility
+result or authority is true (the driver admits those); a sealed environment,
+process isolation or non-leak proof; the authoritative FMT-POLICY-1 or
+FMT-GYMTRACE-1 formats, policy registration or the GATE-GYM-KA-01 freeze;
+calibrated growth or WorldSpec production; or a full owner-value score.
+Receipts, digests and trace roots are not certificates, registered policies,
+ledger events or permission grants.
 
-## Policy episode to operating cash
+## Stack, lifts and analogues
 
-`score::episode` connects complete annual policy traces and immutable harvest
-receipts to checked custody, delivery invoices, explicit payments and declared
-expenses. It produces dated partial operating PV and a conservative money
-enclosure while retaining all terminal stock and obligations unvalued. Its
-native terminal summaries require DeterministicPerIsa; financial arithmetic
-remains exact/outward. See
-[`episode/CONTRACT.md`](src/score/episode/CONTRACT.md) for complete joins, limits,
-known-answer examples and the boundary before full owner-value scoring.
+Uses fforest-core, fforest-growth and fforest-market by path; no franken-stack
+crate directly, and no lift or analogue row.
+
+## Verbs and gates
+
+Serves no CLI verb yet. Library entry points: policy::check,
+CheckedPolicy::bind and CheckedPolicy::decide, env::AnnualEnvironment (step,
+checkpoint, restore), score bounded-mean-1 and score::episode; examples
+policy_probe, annual_policy, bounded_comparison_probe and episode_cash. The
+GATE-GYM-* rows of registries/gates.toml will measure it; none is recorded.
 
 ## Split or retirement
 

@@ -20,7 +20,7 @@ harvest history and paired reclassification reconcile against independently supp
 stocks. BeliefSpec, EvidenceCut, realization draws, full observation-model assimilation
 and regime contrasts are pending.
 
-## Supplied posterior module
+### Supplied posterior module
 
 `inventory::posterior` separately combines supplied growth/mortality/ingrowth likelihoods
 over a common condition roster, with held-out lineage refusal and cutting exclusions.

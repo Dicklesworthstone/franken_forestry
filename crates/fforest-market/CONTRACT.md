@@ -31,6 +31,15 @@ Full market simulation, price processes,
 growth-to-cash compilation, sales and scheduling remain planned. Numerical contracts are in src/value/CONTRACT.md
 and src/woodflow/CONTRACT.md; market response behavior is in src/market/CONTRACT.md.
 
+### Checked cash aggregation
+
+Checked cash aggregation: `value::dcf::CashSet::merge_checked` retains the complete provenance, scale,
+availability and evidence of contract, physical-projection and supplied-expense parents, including empty
+hold paths. Nested overlap and repeated accounting contributions refuse; equal independent amounts remain
+additive. `scenario_costs` and `empty_scenario` provide explicitly supplied Sim expenses without inventing
+actual receipts or terminal inventory value. The precise scope and limits are in `src/value/CONTRACT.md`;
+regressions are in `tests/cash_merge.rs`.
+
 ## Public types and formats
 
 value exports RotationCash, RotationSchedule, mandatory Carry, CashBasis, checked CashDenominator,
@@ -128,15 +137,6 @@ Market: partial_eq and own_impact; run cargo run -p fforest-market --example mar
 Run cargo test -p fforest-market and cargo run -p fforest-market --example lev_probe.
 The tests cover 100 exact oracle answers, optimal rotations, flips, cancellation, rounding, evidence, bases and
 metamorphic invariants. M1 value verbs, full continuation admission and GATE-VAL-01 remain planned.
-
-## Checked cash aggregation
-
-Checked cash aggregation: `value::dcf::CashSet::merge_checked` retains the complete provenance, scale,
-availability and evidence of contract, physical-projection and supplied-expense parents, including empty
-hold paths. Nested overlap and repeated accounting contributions refuse; equal independent amounts remain
-additive. `scenario_costs` and `empty_scenario` provide explicitly supplied Sim expenses without inventing
-actual receipts or terminal inventory value. The precise scope and limits are in `src/value/CONTRACT.md`;
-regressions are in `tests/cash_merge.rs`.
 
 ## Split or retirement
 

@@ -29,6 +29,219 @@ law. It applies V(age,state) = max(cut, beta * (E[V_next] - carry)), with forced
 Bare-land continuation enters exactly once, on cutting; a held year pays carry at year end. Yield rows describe
 alternative stopping ages, not sequential removals. The price law is stationary across annual steps.
 
+### Dated cash and explicit continuation (BD-203 slice)
+
+`value::dcf::discounted_cash_flow` values a supplied `CashSet` over explicit settlement dates and a declared
+horizon. It reuses S0 certified discounting: integer annual horizons remain exact, fractional/continuous
+horizons retain outward proof bounds, and the combined signed cash plus terminal marks rounds only once.
+Separately displayed operating and continuation amounts may differ by a cent from their rounded sum.
+
+`CashSet::from_contract` binds the immutable cash replay, complete world, total-cash support and admitted currency
+scale. It imports only actual advance/payment receipts, never invoices, recognition, due dates or unpaid amounts.
+A contract total cannot be relabeled as a per-acre amount. The replay as-of is a conservative availability bound.
+Replay availability and aggregate source evidence remain binding even when the report contains no receipts.
+Supplied scenario cash can explicitly retain its own checked per-denominator basis.
+
+Every request names the money/rate basis, knowledge time, rate availability, settlement horizon and carry choice.
+Included carry requires dated nonpositive Carry rows, including an explicit zero when appropriate; no calendar
+or annual expense is inferred. Continuation marks must match the horizon and carry treatment. All monetary
+definitions are admitted before arithmetic, and results retain source evidence without improving its class.
+Scenario cash and scenario-specific terminal marks must use one ScenarioDrawId; distinct outcomes are valued
+separately. Duplicate scenario rows are retained, while duplicate actual receipt occurrences refuse.
+
+The caller supplies a nonempty roster of disjoint accounting rights scopes. Disposal cash extinguishes its
+scopes; a terminal mark can cover a remaining scope once. Overlapping disposals/marks return registered code185.
+Missing scopes yield PartialValue, or registered code190 when complete coverage is required. These two local
+error variants report their catalogued codes and exit3 without claiming a completed S0 Refusal envelope.
+Coverage means only coverage of the supplied roster, never legal title validation or a verified asset appraisal.
+
+Canonical diagnostic inputs/results bind all raw rows, admitted definitions, world/support, knowledge and
+settlement dates, source identities, marks, carry, rate, rounding and discount proofs. Reordering rows has no
+effect; source/date/definition changes do. Limits cover rows, rights, canonical bytes and one shared arithmetic
+work budget. Failure returns no partial valuation; DiscountError retains available proof bounds.
+
+The supplied continuation is not a registered ConfirmationTask policy or FMT-CAPPROG-1 ValueOpinion. Full
+BD-203, common-draw tornado/return decomposition, CLI reachability and formal gate evidence remain open.
+Focused validation: `cargo test -p fforest-market --test dated_dcf`; synthetic demonstration:
+`cargo run -p fforest-market --example dated_dcf_probe` (the same $100,000 settled now vs after60days).
+
+### Owner capture and actual receipts (§20.3)
+
+`capture::capture_value` computes the checked S0 ValueBridge for one declared lever and baseline. Physical
+surplus is exact unit improvement times quantity/quoted denominator, with complete quantity admission and
+one aggregate HalfEven export. Aggregate physical output cannot acquire a per-acre label without an explicit
+normalization. Fixed-stumpage no-pass-through, delivered capture, fractional sharing and supplied party
+allocations retain their distinct assumptions. A sharing allocation rounds the owner once and gives the
+exact minor-unit residual to the other party, conserving every cent.
+
+Owner cash is mandatory and separate from allocation: either an explicitly sourced scenario amount or the
+actual-receipt difference between two immutable contract replays on the same world, through date and money
+basis. Unpaid invoices and recognition create no cash. Even empty reports retain replay availability and
+evidence. Contract totals cannot be relabeled per denominator. All source dates must be available at the
+knowledge time. Physical evidence remains separate from capture/cash/cost evidence; overall evidence is their
+meet with a Derived ceiling. The record retains all assumptions, source identities, admitted money/quantity
+definitions and rounding inputs. Costs are signed changes against the baseline, including explicit savings.
+
+This is a bounded conditional calculation, not source authentication, a payment or an admitted contract.
+It does not certify nonoverlapping headroom across different levers or claim to complete BD-700/203.
+Tests: `cargo test -p fforest-market --test owner_capture`. Example: `owner_capture_probe`.
+
+### Executing finite harvest policies and reconciling cash (BD-209/203 integration)
+
+`value::timing::path::evaluate_harvest_path` solves the declared finite-state timing problem and executes its
+adaptive policy alongside the strongest fixed harvest age selected from the opening state's expected values.
+The caller chooses how adaptive cut/hold ties and best-fixed-age ties are resolved. Terminal cutting remains
+mandatory. Each policy cuts once; its decision trace ends at that cut. Its future realized prices never select
+an earlier action or the fixed benchmark. The result reports expected policy values separately from realized
+path values: realized adaptive-minus-fixed gains can be negative even when the expected gain is positive.
+
+A complete path contains exactly one dated state for every admitted age. Every state, source availability and
+positive-probability transition is checked, including points after both policies have stopped. The policy must
+be available at opening. Opening is the rate valuation date; each later date must be an exact integer number
+of years from opening and exactly one year from its predecessor under the rate's own day-count convention.
+Leap years are therefore accepted under an agreeing convention, never silently treated as 365-day periods.
+Full-path validation is author-side work, not an actor observation view or a sealed-world isolation boundary.
+
+The replay emits signed exact harvest and carry cash. Holding incurs carry at the next annual decision date;
+cutting incurs no additional holding-year charge. Bare land, including an unrounded `LevValue`, enters once
+as a continuation at cutting. Operating PV, continuation PV and their total retain exact rational values,
+complete cash support/denominator, source evidence and the original scenario draw. Input/results bind the
+policy law, full path, both tie choices, dates and references. Limits share the solver's bounded state/age/arc
+and canonical-record sizes and one aggregate exact-arithmetic budget.
+
+`HarvestPathComparison::to_dcf` provides the executable accounting bridge. It exports cash and the bare-land
+mark to integer Money using explicit HalfEven rounding, preserves every rounding record, then invokes the
+existing dated DCF with a caller-supplied world, rights roster and continuation identity. An immediate cut
+with included carry exports an explicit zero carry row. Cash density remains cash density: no per-acre amount
+becomes total cash. The export reports the exact discounted quantization effect separately from the original
+unrounded policy path value. The complete replay record is conservatively available only after all its source
+observations; an early cut cannot backdate knowledge of a proof containing later prices.
+
+This evaluates a supplied fully observed finite law. It does not map continuous PriceProcess samples to grid
+states, establish calibration, execute physical harvesting, admit continuation rights, or complete BD-209's
+continuous crossed-enclosure certificate. Scenario identities are supplied, not a joint ScenarioIndex receipt.
+The focused target is `cargo test -p fforest-market --test harvest_path`; the end-to-end demonstration is
+`cargo run -p fforest-market --example harvest_path_probe`. Tests cover exhaustive small-path expectation
+replay, future-path independence, negative realized gains, explicit ties, annual dates, carry/continuation,
+exact LEV, DCF quantization, full-path refusal and canonical evidence retention. Validation in the authoring
+session passed all 12 harvest-path tests, alongside all 13 timing and 21 dated-DCF regression tests.
+
+### Observable price-policy replay (§19.2/§20.2/§20.3)
+
+`price_replay::replay_price_policies` freezes complete dated hold/cut/threshold rule tables, derives one
+logical-identity draw key through core rand/KernelCtl, generates one common price path, and values every
+policy on that same path. All opportunities, quantities, costs, source dates and policy declarations are
+admitted before simulation. Generated outcomes require a Sim world. The explicit day-count mapping must
+match the price process's exact step; no implicit calendar conversion or fractional process step is supplied.
+
+Threshold decisions see only the newest effective quote whose release date has arrived. A missing quote
+causes a threshold rule to hold, and a late older release cannot overwrite a newer visible price. Declared
+cuts remain explicit. `HarvestRule::OneStep` retains the exact existing timing crossing and its direction;
+rounding a crossing for display never changes the executed rule. The policy result separately records the
+visible decision quote and the actual same-date scenario price used to fix sale proceeds, even if that
+execution price was not yet observable. Future prices, latent regimes, counters and random keys cannot enter
+the internal decision function.
+
+The supplied opening Money retains its exact fraction, including across a zero-volatility martingale's
+identity transitions. Genuinely generated prices retain the exact fraction of their computed binary64 bits.
+That distinction is explicit in price diagnostics. Settlement multiplies the unrounded price by admitted
+yield/price denominator, then rounds the aggregate cash once. Cutting cost, interval holding expenses,
+settlement lag and a supplied residual mark with rights disjoint from timber all enter the existing DCF.
+When carry is Included, the first opportunity must be at the valuation origin so no initial holding interval
+silently disappears. The last opportunity has no further interval and requires zero holding cost.
+
+Cash source identities bind the complete frozen inputs, common price-path digest and individual policy.
+Receipts retain this source preimage, complete decisions, settlement, cash lines, continuation rights,
+discount certificates and separate input/result identities. Evidence is the meet of the supplied sources
+with the scenario calculation ceiling. One control meter and one shared exact arithmetic allowance cover
+price admission, all policy decisions, aggregate settlement and all DCF calls; failure returns no partial
+policy result. Explicit bounds also cover steps, opportunities, policies, rights and canonical record size.
+
+This is an author-side conditional replay. Its full report includes future diagnostics and is not a sealed
+agent observation surface. It does not authenticate policy-freeze timestamps, source availability or a seed
+commitment, fit a price law, optimize a continuous-price policy, issue a timing enclosure, or register a
+ConfirmationTask. Full BD-198/203/209 and their admission gates remain open.
+
+Tests: `cargo test -p fforest-market --test price_replay`. Example:
+`cargo run -p fforest-market --example price_policy_replay` emits two supplied policies under all four price
+families, keeping their common scenario draw and realized cash/PV separate from a calibration claim.
+
+### Physical trajectory to scenario owner cash (§20.3)
+
+`physical_cash::project_regime_cash` joins a `CompiledPhysicalRegime`, every nonzero committed cut's immutable
+`HarvestBuckingReport`, explicit per-product owner prices and dated payment shares. Every cut must match its
+complete physical report exactly, including world, list, date, source, opening and removal records. All-waste
+cuts remain explicit and retain zero projected payments. The supplied stand area must use the admitted acre
+coordinate, and every lineage's exact removed density times that common area must equal represented stems.
+No support-to-stand association, ownership or spatial area is inferred.
+
+Selected optimal arc quantities already contain cohort expansion. The bridge sums them by product without
+another weight multiplication, checks product/price quantity coordinates and positive denominators, and
+requires exactly one explicit owner rate for each selected sale product. Waste is excluded from sale revenue.
+The optimizer's gross or netback is never substituted for owner proceeds. Exact product proceeds are summed
+before one HalfEven aggregate sale export. Positive payment shares must sum exactly to one; rounding their
+cumulative targets and taking successive differences conserves the rounded sale amount without losing cents.
+
+Every scheduled action requires one explicit nonnegative expense, including a deliberate zero. Its declared
+payment may precede the action, such as a seedling prepayment, but must remain within the regime opening and
+financial horizon. Sale payments cannot precede the associated cut. Included carry requires an explicit row
+for every physical boundary interval and any terminal-to-payment-horizon tail; exclusion requires a source.
+No annualization, default free intervention or silent missing holding interval is supplied.
+
+Only Sim trajectories are accepted, on total cash support with no per-denominator relabeling. Every source
+must be available at the projection knowledge cutoff, which cannot precede the physical compiler's retained
+knowledge time. All proceeds and expenses are Scenario/Operating or Scenario/Carry. Ordinary harvest revenue
+does not dispose of land or future timber rights. The resulting immutable `CashSet` can enter existing DCF;
+its caller still supplies terminal marks, declared rights, rate and valuation horizon. No invoice, scale
+ticket, actual receipt, contract admission, title, calibrated forecast or complete value opinion is created.
+
+Checked scenario cash freezes its admitted currency scale and retains aggregate source identity, availability
+and evidence separately from contract replay. DCF rejects a changed same-code/version currency scale rather
+than reinterpreting calculated minor units. Projection-bearing DCF records explicitly use v2 diagnostics;
+ordinary supplied cash and actual contract replay retain their existing v1 record bytes. Even a pure hold or
+zero-proceeds trajectory retains projection provenance and evidence. The exact input preimage, product joins,
+cost roster, payment allocation, rounding records and complete output cash remain available for replay.
+
+The projection is all-or-none and bounded by cut/product/payment/action/carry rosters, selected arc count,
+canonical bytes and one shared exact work budget. It is a functional physical-to-value slice of BD-181/203;
+their full admission gates remain open. Tests: `cargo test -p fforest-market --test physical_cash`.
+Example: `cargo run -p fforest-market --example physical_cash_probe`.
+
+### Checked cash unions and supplied episode expenses
+
+`dcf::CashSet::merge_checked` combines checked contract replays, physical cash projections and supplied
+scenario expense sets on one identical complete world, total-cash support, currency version/scale and
+economic basis. It refuses raw `CashSet::supplied` parents. The union retains every original leaf's source
+identity, kind, evidence, availability, scenario draw, exclusive contribution keys and canonical cash-row
+digest, even when a leaf has no cash. Parent order and nested grouping yield the same immutable union.
+`merge_proof()` exposes the complete canonical union, original admissions and digest. Evidence meets all
+parents and rows; availability is their latest bound. DCF v3 retains this provenance and its frozen scale.
+Existing supplied/contract v1 and physical projection v2 record layouts remain unchanged.
+
+Duplicate original admissions, cumulative snapshots of the same contract, repeated realized receipt
+occurrences, and overlapping declared expense contributions refuse. A union containing both projected sale
+proceeds and actual contract cash also refuses, including through nesting: no cross-lane disjoint-contribution
+proof exists, so the same wood cannot count first as forecast receipts and again as payment. Contract cash
+may combine with explicit scenario expenses; physical projections may combine across disjoint lists.
+Distinct payments or expenses with
+equal amounts remain additive. Physical projections conservatively reserve their complete world/tree-list
+source: repricing or rebuilding the same physical wood cannot add a second version, and disjoint time
+intervals on one list are not inferred. Different source references are not authenticated or independently
+proved semantically disjoint by this kernel.
+
+`CashSet::scenario_costs` admits explicit nonpositive Operating/Carry rows in a Sim world. Every row uses the
+retained draw and monetary coordinate and has its own stable economic-contribution source identity; this is
+not a shared price-document reference. The driver owns complete action/interval coverage and linkage to the
+physical trajectory. The aggregate declaration and every line's source/availability are retained, and evidence
+is capped at Assumed. No payment, invoice, right disposal or actual receipt is fabricated. `empty_scenario`
+uses the same admission for a deliberate zero-cash hold, preserving source, draw, scale and availability.
+An empty parent therefore cannot erase weak evidence, admit a different terminal draw or become known early.
+
+The merge is bounded by 1,024 immediate parents, 4,096 original admissions, 65,536 cash rows, source rosters,
+16MiB canonical output and a caller-lowered admission-work budget. Errors return no partial set. No union or
+expense constructor adds terminal inventory value; an operating-only DCF remains PartialValue until its
+declared residual rights are separately covered. Focused regressions: `cargo test -p fforest-market --test cash_merge`.
+
 ## Public types and formats
 
 RotationCash, RotationSchedule and Carry hold the schedule. CashBasis binds SupportRef and an optional checked
@@ -146,216 +359,3 @@ because the execution environment repeatedly disconnected. No passing timing run
 ## Split or retirement
 
 At M2 this boundary becomes fforest-value (K4); move this contract with it.
-
-## Dated cash and explicit continuation (BD-203 slice)
-
-`value::dcf::discounted_cash_flow` values a supplied `CashSet` over explicit settlement dates and a declared
-horizon. It reuses S0 certified discounting: integer annual horizons remain exact, fractional/continuous
-horizons retain outward proof bounds, and the combined signed cash plus terminal marks rounds only once.
-Separately displayed operating and continuation amounts may differ by a cent from their rounded sum.
-
-`CashSet::from_contract` binds the immutable cash replay, complete world, total-cash support and admitted currency
-scale. It imports only actual advance/payment receipts, never invoices, recognition, due dates or unpaid amounts.
-A contract total cannot be relabeled as a per-acre amount. The replay as-of is a conservative availability bound.
-Replay availability and aggregate source evidence remain binding even when the report contains no receipts.
-Supplied scenario cash can explicitly retain its own checked per-denominator basis.
-
-Every request names the money/rate basis, knowledge time, rate availability, settlement horizon and carry choice.
-Included carry requires dated nonpositive Carry rows, including an explicit zero when appropriate; no calendar
-or annual expense is inferred. Continuation marks must match the horizon and carry treatment. All monetary
-definitions are admitted before arithmetic, and results retain source evidence without improving its class.
-Scenario cash and scenario-specific terminal marks must use one ScenarioDrawId; distinct outcomes are valued
-separately. Duplicate scenario rows are retained, while duplicate actual receipt occurrences refuse.
-
-The caller supplies a nonempty roster of disjoint accounting rights scopes. Disposal cash extinguishes its
-scopes; a terminal mark can cover a remaining scope once. Overlapping disposals/marks return registered code185.
-Missing scopes yield PartialValue, or registered code190 when complete coverage is required. These two local
-error variants report their catalogued codes and exit3 without claiming a completed S0 Refusal envelope.
-Coverage means only coverage of the supplied roster, never legal title validation or a verified asset appraisal.
-
-Canonical diagnostic inputs/results bind all raw rows, admitted definitions, world/support, knowledge and
-settlement dates, source identities, marks, carry, rate, rounding and discount proofs. Reordering rows has no
-effect; source/date/definition changes do. Limits cover rows, rights, canonical bytes and one shared arithmetic
-work budget. Failure returns no partial valuation; DiscountError retains available proof bounds.
-
-The supplied continuation is not a registered ConfirmationTask policy or FMT-CAPPROG-1 ValueOpinion. Full
-BD-203, common-draw tornado/return decomposition, CLI reachability and formal gate evidence remain open.
-Focused validation: `cargo test -p fforest-market --test dated_dcf`; synthetic demonstration:
-`cargo run -p fforest-market --example dated_dcf_probe` (the same $100,000 settled now vs after60days).
-
-## Owner capture and actual receipts (§20.3)
-
-`capture::capture_value` computes the checked S0 ValueBridge for one declared lever and baseline. Physical
-surplus is exact unit improvement times quantity/quoted denominator, with complete quantity admission and
-one aggregate HalfEven export. Aggregate physical output cannot acquire a per-acre label without an explicit
-normalization. Fixed-stumpage no-pass-through, delivered capture, fractional sharing and supplied party
-allocations retain their distinct assumptions. A sharing allocation rounds the owner once and gives the
-exact minor-unit residual to the other party, conserving every cent.
-
-Owner cash is mandatory and separate from allocation: either an explicitly sourced scenario amount or the
-actual-receipt difference between two immutable contract replays on the same world, through date and money
-basis. Unpaid invoices and recognition create no cash. Even empty reports retain replay availability and
-evidence. Contract totals cannot be relabeled per denominator. All source dates must be available at the
-knowledge time. Physical evidence remains separate from capture/cash/cost evidence; overall evidence is their
-meet with a Derived ceiling. The record retains all assumptions, source identities, admitted money/quantity
-definitions and rounding inputs. Costs are signed changes against the baseline, including explicit savings.
-
-This is a bounded conditional calculation, not source authentication, a payment or an admitted contract.
-It does not certify nonoverlapping headroom across different levers or claim to complete BD-700/203.
-Tests: `cargo test -p fforest-market --test owner_capture`. Example: `owner_capture_probe`.
-
-## Executing finite harvest policies and reconciling cash (BD-209/203 integration)
-
-`value::timing::path::evaluate_harvest_path` solves the declared finite-state timing problem and executes its
-adaptive policy alongside the strongest fixed harvest age selected from the opening state's expected values.
-The caller chooses how adaptive cut/hold ties and best-fixed-age ties are resolved. Terminal cutting remains
-mandatory. Each policy cuts once; its decision trace ends at that cut. Its future realized prices never select
-an earlier action or the fixed benchmark. The result reports expected policy values separately from realized
-path values: realized adaptive-minus-fixed gains can be negative even when the expected gain is positive.
-
-A complete path contains exactly one dated state for every admitted age. Every state, source availability and
-positive-probability transition is checked, including points after both policies have stopped. The policy must
-be available at opening. Opening is the rate valuation date; each later date must be an exact integer number
-of years from opening and exactly one year from its predecessor under the rate's own day-count convention.
-Leap years are therefore accepted under an agreeing convention, never silently treated as 365-day periods.
-Full-path validation is author-side work, not an actor observation view or a sealed-world isolation boundary.
-
-The replay emits signed exact harvest and carry cash. Holding incurs carry at the next annual decision date;
-cutting incurs no additional holding-year charge. Bare land, including an unrounded `LevValue`, enters once
-as a continuation at cutting. Operating PV, continuation PV and their total retain exact rational values,
-complete cash support/denominator, source evidence and the original scenario draw. Input/results bind the
-policy law, full path, both tie choices, dates and references. Limits share the solver's bounded state/age/arc
-and canonical-record sizes and one aggregate exact-arithmetic budget.
-
-`HarvestPathComparison::to_dcf` provides the executable accounting bridge. It exports cash and the bare-land
-mark to integer Money using explicit HalfEven rounding, preserves every rounding record, then invokes the
-existing dated DCF with a caller-supplied world, rights roster and continuation identity. An immediate cut
-with included carry exports an explicit zero carry row. Cash density remains cash density: no per-acre amount
-becomes total cash. The export reports the exact discounted quantization effect separately from the original
-unrounded policy path value. The complete replay record is conservatively available only after all its source
-observations; an early cut cannot backdate knowledge of a proof containing later prices.
-
-This evaluates a supplied fully observed finite law. It does not map continuous PriceProcess samples to grid
-states, establish calibration, execute physical harvesting, admit continuation rights, or complete BD-209's
-continuous crossed-enclosure certificate. Scenario identities are supplied, not a joint ScenarioIndex receipt.
-The focused target is `cargo test -p fforest-market --test harvest_path`; the end-to-end demonstration is
-`cargo run -p fforest-market --example harvest_path_probe`. Tests cover exhaustive small-path expectation
-replay, future-path independence, negative realized gains, explicit ties, annual dates, carry/continuation,
-exact LEV, DCF quantization, full-path refusal and canonical evidence retention. Validation in the authoring
-session passed all 12 harvest-path tests, alongside all 13 timing and 21 dated-DCF regression tests.
-
-## Observable price-policy replay (§19.2/§20.2/§20.3)
-
-`price_replay::replay_price_policies` freezes complete dated hold/cut/threshold rule tables, derives one
-logical-identity draw key through core rand/KernelCtl, generates one common price path, and values every
-policy on that same path. All opportunities, quantities, costs, source dates and policy declarations are
-admitted before simulation. Generated outcomes require a Sim world. The explicit day-count mapping must
-match the price process's exact step; no implicit calendar conversion or fractional process step is supplied.
-
-Threshold decisions see only the newest effective quote whose release date has arrived. A missing quote
-causes a threshold rule to hold, and a late older release cannot overwrite a newer visible price. Declared
-cuts remain explicit. `HarvestRule::OneStep` retains the exact existing timing crossing and its direction;
-rounding a crossing for display never changes the executed rule. The policy result separately records the
-visible decision quote and the actual same-date scenario price used to fix sale proceeds, even if that
-execution price was not yet observable. Future prices, latent regimes, counters and random keys cannot enter
-the internal decision function.
-
-The supplied opening Money retains its exact fraction, including across a zero-volatility martingale's
-identity transitions. Genuinely generated prices retain the exact fraction of their computed binary64 bits.
-That distinction is explicit in price diagnostics. Settlement multiplies the unrounded price by admitted
-yield/price denominator, then rounds the aggregate cash once. Cutting cost, interval holding expenses,
-settlement lag and a supplied residual mark with rights disjoint from timber all enter the existing DCF.
-When carry is Included, the first opportunity must be at the valuation origin so no initial holding interval
-silently disappears. The last opportunity has no further interval and requires zero holding cost.
-
-Cash source identities bind the complete frozen inputs, common price-path digest and individual policy.
-Receipts retain this source preimage, complete decisions, settlement, cash lines, continuation rights,
-discount certificates and separate input/result identities. Evidence is the meet of the supplied sources
-with the scenario calculation ceiling. One control meter and one shared exact arithmetic allowance cover
-price admission, all policy decisions, aggregate settlement and all DCF calls; failure returns no partial
-policy result. Explicit bounds also cover steps, opportunities, policies, rights and canonical record size.
-
-This is an author-side conditional replay. Its full report includes future diagnostics and is not a sealed
-agent observation surface. It does not authenticate policy-freeze timestamps, source availability or a seed
-commitment, fit a price law, optimize a continuous-price policy, issue a timing enclosure, or register a
-ConfirmationTask. Full BD-198/203/209 and their admission gates remain open.
-
-Tests: `cargo test -p fforest-market --test price_replay`. Example:
-`cargo run -p fforest-market --example price_policy_replay` emits two supplied policies under all four price
-families, keeping their common scenario draw and realized cash/PV separate from a calibration claim.
-
-## Physical trajectory to scenario owner cash (§20.3)
-
-`physical_cash::project_regime_cash` joins a `CompiledPhysicalRegime`, every nonzero committed cut's immutable
-`HarvestBuckingReport`, explicit per-product owner prices and dated payment shares. Every cut must match its
-complete physical report exactly, including world, list, date, source, opening and removal records. All-waste
-cuts remain explicit and retain zero projected payments. The supplied stand area must use the admitted acre
-coordinate, and every lineage's exact removed density times that common area must equal represented stems.
-No support-to-stand association, ownership or spatial area is inferred.
-
-Selected optimal arc quantities already contain cohort expansion. The bridge sums them by product without
-another weight multiplication, checks product/price quantity coordinates and positive denominators, and
-requires exactly one explicit owner rate for each selected sale product. Waste is excluded from sale revenue.
-The optimizer's gross or netback is never substituted for owner proceeds. Exact product proceeds are summed
-before one HalfEven aggregate sale export. Positive payment shares must sum exactly to one; rounding their
-cumulative targets and taking successive differences conserves the rounded sale amount without losing cents.
-
-Every scheduled action requires one explicit nonnegative expense, including a deliberate zero. Its declared
-payment may precede the action, such as a seedling prepayment, but must remain within the regime opening and
-financial horizon. Sale payments cannot precede the associated cut. Included carry requires an explicit row
-for every physical boundary interval and any terminal-to-payment-horizon tail; exclusion requires a source.
-No annualization, default free intervention or silent missing holding interval is supplied.
-
-Only Sim trajectories are accepted, on total cash support with no per-denominator relabeling. Every source
-must be available at the projection knowledge cutoff, which cannot precede the physical compiler's retained
-knowledge time. All proceeds and expenses are Scenario/Operating or Scenario/Carry. Ordinary harvest revenue
-does not dispose of land or future timber rights. The resulting immutable `CashSet` can enter existing DCF;
-its caller still supplies terminal marks, declared rights, rate and valuation horizon. No invoice, scale
-ticket, actual receipt, contract admission, title, calibrated forecast or complete value opinion is created.
-
-Checked scenario cash freezes its admitted currency scale and retains aggregate source identity, availability
-and evidence separately from contract replay. DCF rejects a changed same-code/version currency scale rather
-than reinterpreting calculated minor units. Projection-bearing DCF records explicitly use v2 diagnostics;
-ordinary supplied cash and actual contract replay retain their existing v1 record bytes. Even a pure hold or
-zero-proceeds trajectory retains projection provenance and evidence. The exact input preimage, product joins,
-cost roster, payment allocation, rounding records and complete output cash remain available for replay.
-
-The projection is all-or-none and bounded by cut/product/payment/action/carry rosters, selected arc count,
-canonical bytes and one shared exact work budget. It is a functional physical-to-value slice of BD-181/203;
-their full admission gates remain open. Tests: `cargo test -p fforest-market --test physical_cash`.
-Example: `cargo run -p fforest-market --example physical_cash_probe`.
-
-## Checked cash unions and supplied episode expenses
-
-`dcf::CashSet::merge_checked` combines checked contract replays, physical cash projections and supplied
-scenario expense sets on one identical complete world, total-cash support, currency version/scale and
-economic basis. It refuses raw `CashSet::supplied` parents. The union retains every original leaf's source
-identity, kind, evidence, availability, scenario draw, exclusive contribution keys and canonical cash-row
-digest, even when a leaf has no cash. Parent order and nested grouping yield the same immutable union.
-`merge_proof()` exposes the complete canonical union, original admissions and digest. Evidence meets all
-parents and rows; availability is their latest bound. DCF v3 retains this provenance and its frozen scale.
-Existing supplied/contract v1 and physical projection v2 record layouts remain unchanged.
-
-Duplicate original admissions, cumulative snapshots of the same contract, repeated realized receipt
-occurrences, and overlapping declared expense contributions refuse. A union containing both projected sale
-proceeds and actual contract cash also refuses, including through nesting: no cross-lane disjoint-contribution
-proof exists, so the same wood cannot count first as forecast receipts and again as payment. Contract cash
-may combine with explicit scenario expenses; physical projections may combine across disjoint lists.
-Distinct payments or expenses with
-equal amounts remain additive. Physical projections conservatively reserve their complete world/tree-list
-source: repricing or rebuilding the same physical wood cannot add a second version, and disjoint time
-intervals on one list are not inferred. Different source references are not authenticated or independently
-proved semantically disjoint by this kernel.
-
-`CashSet::scenario_costs` admits explicit nonpositive Operating/Carry rows in a Sim world. Every row uses the
-retained draw and monetary coordinate and has its own stable economic-contribution source identity; this is
-not a shared price-document reference. The driver owns complete action/interval coverage and linkage to the
-physical trajectory. The aggregate declaration and every line's source/availability are retained, and evidence
-is capped at Assumed. No payment, invoice, right disposal or actual receipt is fabricated. `empty_scenario`
-uses the same admission for a deliberate zero-cash hold, preserving source, draw, scale and availability.
-An empty parent therefore cannot erase weak evidence, admit a different terminal draw or become known early.
-
-The merge is bounded by 1,024 immediate parents, 4,096 original admissions, 65,536 cash rows, source rosters,
-16MiB canonical output and a caller-lowered admission-work budget. Errors return no partial set. No union or
-expense constructor adds terminal inventory value; an operating-only DCF remains PartialValue until its
-declared residual rights are separately covered. Focused regressions: `cargo test -p fforest-market --test cash_merge`.

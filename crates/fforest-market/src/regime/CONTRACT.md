@@ -56,7 +56,12 @@ No calibrated growth, treatment authority, legal regime admission, observed trig
 automatic merchandising, owner cash, solver certificate or registered CLI verb is supplied here. BD-180/181 and their full
 gates remain open. No beads are closed by this partial physical integration.
 
-## Verbs and checks
+## Stack, lifts and analogues
+
+Uses fforest-core, fforest-claim and fforest-growth; no franken-stack crate directly,
+and no lift or analogue row.
+
+## Verbs and gates
 
 `cargo test -p fforest-market --test physical_regime` covers continuous thin/grow/cut/plant/grow accounting,
 fresh residual callbacks, mixed-stock establishment, repeated cuts, downstream merchandising without another

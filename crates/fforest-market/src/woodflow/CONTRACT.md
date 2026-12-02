@@ -53,6 +53,43 @@ contract admission, pricing feeds and dispatch remain separate work. Direct Buck
 caller-qualified product identities; the optional merchandising compiler performs supplied-fact qualification.
 These kernels do not complete BD-193 or BD-197.
 
+### Committed harvest selections into custody
+
+`receive_harvest_custody` connects one immutable `HarvestBuckingReport` to an existing custody
+history. The bridge copies already cohort-weighted selected quantities exactly once. Positive
+commercial arcs become original cut-source lots at the supplied landing, retaining product,
+selected destination, physical source, original cut clock and profile/stem/arc lineage. A
+selected destination establishes neither a haul route nor dispatch, acceptance or payment.
+
+Selected explicit waste stays in measured residue rows in the retained ingress receipt, separate
+from commercial stock. The supplied harvest waste disposition does not execute burning, sale,
+loss or removal. Commercial plus retained-waste quantity equals all selected measured outputs
+exactly. This equality does not establish whole-tree fibre balance or convert unmeasured kerf,
+bark or recovery into stock. A waste-only selection still retains its source fence.
+
+An immutable receipt binds the complete physical harvest, including opening/closing, prescription,
+source, removals and context, and the bucking result. A separate context/opening fence prevents
+another price/profile selection or conflicting prescription over that same physical opening
+from adding stock again. Changing landing or availability cannot bypass it. The fence and
+residue receipt survive subsequent splits, merges, deliveries and disposals, even after all
+commercial stock has left. Distinct later cuts append new origins without deleting existing
+custody history or restarting old clocks.
+
+Ingress validates the full world and quantity coordinate, requires chronological physical time
+and availability, rechecks conservation, and publishes a new immutable state only after complete
+success. Durable uniqueness across independent history roots remains the ledger's responsibility.
+These local diagnostic receipts do not claim FMT-LOT-1 or institutional admission.
+
+The `harvest_cash_probe` example links a selected commercial lot to explicit accepted delivery,
+invoice, actual payment and dated DCF. Its synthetic 50 trees/ac on 20 acres yields 2,000 supplied
+commercial tonnes and 1,000 retained-waste tonnes. One 1,000-tonne delivery at a supplied
+$100/tonne produces a $100,000 invoice and initially zero cash. An explicit receipt 60 days later
+has an expected $99,201.18 PV at the supplied 5% annual Act/365 rate. The unsold commercial lot
+remains at the landing and the waste remains separate.
+
+Run `cargo test -p fforest-market --test harvest_custody` and
+`cargo run -p fforest-market --example harvest_cash_probe` for these regression assertions.
+
 ## Public types and formats
 
 The harvest_bucking module connects physical cuts to the supplied merchandising compiler and exact DP.
@@ -483,44 +520,6 @@ exact normalized ranks, deterministic ties, break-even and tiny-negative margins
 effective dates, seasonal gaps, final headroom rounding, fractional fills, deferred stock, duplicates,
 context checks on skipped routes, conflicting unit landings, canonical identity, evidence limitations and bounded
 work/input records.
-
-
-## Committed harvest selections into custody
-
-`receive_harvest_custody` connects one immutable `HarvestBuckingReport` to an existing custody
-history. The bridge copies already cohort-weighted selected quantities exactly once. Positive
-commercial arcs become original cut-source lots at the supplied landing, retaining product,
-selected destination, physical source, original cut clock and profile/stem/arc lineage. A
-selected destination establishes neither a haul route nor dispatch, acceptance or payment.
-
-Selected explicit waste stays in measured residue rows in the retained ingress receipt, separate
-from commercial stock. The supplied harvest waste disposition does not execute burning, sale,
-loss or removal. Commercial plus retained-waste quantity equals all selected measured outputs
-exactly. This equality does not establish whole-tree fibre balance or convert unmeasured kerf,
-bark or recovery into stock. A waste-only selection still retains its source fence.
-
-An immutable receipt binds the complete physical harvest, including opening/closing, prescription,
-source, removals and context, and the bucking result. A separate context/opening fence prevents
-another price/profile selection or conflicting prescription over that same physical opening
-from adding stock again. Changing landing or availability cannot bypass it. The fence and
-residue receipt survive subsequent splits, merges, deliveries and disposals, even after all
-commercial stock has left. Distinct later cuts append new origins without deleting existing
-custody history or restarting old clocks.
-
-Ingress validates the full world and quantity coordinate, requires chronological physical time
-and availability, rechecks conservation, and publishes a new immutable state only after complete
-success. Durable uniqueness across independent history roots remains the ledger's responsibility.
-These local diagnostic receipts do not claim FMT-LOT-1 or institutional admission.
-
-The `harvest_cash_probe` example links a selected commercial lot to explicit accepted delivery,
-invoice, actual payment and dated DCF. Its synthetic 50 trees/ac on 20 acres yields 2,000 supplied
-commercial tonnes and 1,000 retained-waste tonnes. One 1,000-tonne delivery at a supplied
-$100/tonne produces a $100,000 invoice and initially zero cash. An explicit receipt 60 days later
-has an expected $99,201.18 PV at the supplied 5% annual Act/365 rate. The unsold commercial lot
-remains at the landing and the waste remains separate.
-
-Run `cargo test -p fforest-market --test harvest_custody` and
-`cargo run -p fforest-market --example harvest_cash_probe` for these regression assertions.
 
 ## Split or retirement
 

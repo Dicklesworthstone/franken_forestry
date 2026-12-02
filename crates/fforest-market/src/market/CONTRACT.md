@@ -47,7 +47,7 @@ The caller supplies the authority snapshot; the kernel does not look up standard
 Physical-only product rows may use ProductRegistry::new; rows referring to quality standards use
 new_with_standards. Substitution SKU references must resolve but never waive qualification.
 
-## Supplied basket concentration and Layer-1 shocks
+### Supplied basket concentration and Layer-1 shocks
 
 `basket::analyze_basket` joins an explicit outlet roster and product-specific historical receipts to
 immutable `HaulEconomics`/`RouteAssessment` pairs for one unit, product and operational instant. The UTC
@@ -111,6 +111,82 @@ caller assumptions. Tests in `tests/basket.rs` define the plan fringe answer, fa
 facility-wide closures, revised availability, curtailment, residue separation, missing data,
 unknown reachability, route integration, historical timing, canonical permutations, common mass
 scaling, context refusals and work-budget exhaustion.
+
+### Supplied price processes (§19.7–19.9, BD-198 numerical slice)
+
+`process::PriceProcess` checks a `PriceProcessSpec`, opening Money, complete PriceBasis, WorldConditionId
+and declared ProcessEvidence against MarketContext. OU half-life and model steps are positive exact
+YearFractions, retained in input identity and only approximated for numerical evaluation. Volatility,
+transition probabilities and seasonal multipliers are exact Ratios. All prices/levels must be positive
+and share the opening money's complete version, accounting scale and economic basis. Seasonal multipliers
+must be positive and sum to exactly four; no approximate equality or silent normalization is used.
+
+The four laws follow §19.7. Log-OU uses kappa=ln(2)/half_life and rho=exp(-kappa*step).
+LongRunLogMedian(m) targets ln(m); LongRunArithmeticMean(mu) targets ln(mu)-sigma²/(4*kappa).
+`expm1` preserves OU innovation variance for small steps. The price-level NearRandomWalk applies
+-sigma²*step/2 to its log drift. RegimeShift first switches using the current regime's stay probability,
+then samples the chosen level times exp(sigma*z-sigma²/2). Seasonal samples the explicitly selected quarter
+with the same corrected level multiplier and advances the quarter modulo four. Regime/seasonal sigma is
+per sampled level, not per square-root year. The supplied regime step is retained as time metadata; it
+does not rescale the stated per-step transition probabilities. No price is clipped or floored. A zero,
+nonfinite or otherwise unrepresentable computed price returns a domain error with no partial path.
+
+`SuppliedDrawKey` is an explicitly supplied seed/tile/kernel tuple. Counter s maps to
+Philox4x32-10([s low,s high,tile,kernel],[seed low,seed high]), matching core's lift golden word layout.
+One block is used per step. Normal input is (out[0]+0.5)/2^32, transformed with pinned Acklam coefficients
+and two Newton steps through lifted det::ln/sqrt/erfc/exp. Regime switching compares out[1]'s exact
+midpoint rational to p_stay with u128 arithmetic, without first rounding that threshold to binary64.
+No additional draw, rejection loop, ISA transcendental, clock, filesystem or network is used.
+
+`ProcessState` privately binds the model identity and supplied key, unrounded price and log, counter,
+regime/next quarter and previous effective date. `start`, `advance` and `path` never recurse on exported
+Money cents. Whole and resumed paths agree bit for bit under the same inputs. Effective dates must
+strictly increase, including across resumed paths. Every supplied PriceRelease retains its effective
+date, availability date and source. A generated realization cannot be released before its effective
+date; future announcements belong to the separate MarketEvent layer. `as_known_at` exposes only released
+price/date/source views, including when publication order differs from effective order. The view's
+accessors and Debug omit draw keys, counters, hidden regime and continuation state.
+
+Process prices remain conditional uncalibrated scenarios. Evidence meets Assumed with the supplied
+source class; neither deterministic evaluation nor exact output representation strengthens it.
+`stationary_mean` and `stationary_log_median` report analytic continuous-law moments for OU. A mean anchor
+of $21.50 has median $20.88850556; a median anchor of $21.50 has mean $22.12939546 at half-life 2 and sigma
+0.20. The finite uniform grid and binary64 arithmetic approximate those laws; their samples are not
+asserted to satisfy an exact continuous Gaussian distribution or exact martingale identity.
+
+`export` checks model/context identity and uses one explicit HalfEven monetary export. The supplied opening
+retains exact Money provenance, which survives only true identity transitions of a zero-volatility
+NearRandomWalk. It therefore preserves ordinary monetary threshold ties and exact opening-price proceeds.
+Generated prices use the exact fraction of their computed binary64 bits; matching the opening's bits never
+invents exact monetary provenance. The resulting PriceExport retains condition, denominator and the exact
+fraction beside rounded Money. This fraction is not an exact analytic price forecast. Internal settlement
+consumers share the same admission and arithmetic meter while multiplying before the aggregate export.
+
+Canonical diagnostic process inputs retain all exact parameter declarations, opening money, admitted
+money definition/scale, full price-denominator admission, world condition, source and evidence. Diagnostic
+path records additionally retain release sources/clocks, draw words and unrounded states. Path v2 records
+and their hash domain explicitly bind optional exact-opening provenance; process input identity remains v1.
+There is no implicit reinterpretation of existing v1 path bytes. Input records
+are bounded to 1 MiB, paths to at most 65,536 steps (callers can lower this limit), and canonical path
+records to 64 MiB, checked incrementally while encoding. Exact admission/export arithmetic uses the S0
+WorkBudget; fixed-cost floating transitions use the explicit step bound. Counter exhaustion refuses.
+These author-side diagnostics contain the supplied key. They must not be used as sealed-gym agent
+receipts; the restricted released view does not establish an OS-process isolation boundary.
+
+Completed S0 errors cover 109 definition changes, 115/116 money mismatches, 121 export policy,
+210 invalid domains/nonrepresentable numerical output, 218 mismatched model/state or malformed metadata,
+and 242 resource exhaustion. `require_martingale_control` produces typed MissingMartingaleControl with
+registered code 178 and qual:admin guidance when a timing-sensitive supplied roster omits NearRandomWalk.
+The 178 catalogue row remains incomplete upstream; this helper does not fabricate a full Refusal envelope.
+
+Module tests cover the published OU moments and cent exports, known Random123 output, Normal tails,
+continuous-law midpoint quadrature, a fixed-key 20,000-draw OU moment, regime-switch word independence,
+exact switch thresholds, sigma-zero behavior, full/resumed replay, source/clock/scale mutations, visibility,
+unrepresentable prices and input/step/counter limits. `cargo run -p fforest-market --example
+price_process_probe` emits all four families (both OU anchors), dated scenario prices and control failures.
+Linux tests do not establish the separate aarch64-darwin portability gate. Kernel registry admission,
+KernelCtl/identity/replicate key derivation, full EventClock/FMT-MKTOBS-1 codecs, ConfirmationTask freeze,
+KA-12's timing optimizer, forecast registration and sealed-world wiring remain outside this slice.
 
 ## Public types and formats
 
@@ -236,79 +312,3 @@ values. This is a library example, not a registered verb. GATE-MKT-03 and all fo
 
 Market remains in fforest-market at the M2 split (§31.4). Network clearing can consume these exact contexts
 after its separately specified admission. Retain this contract with the numeric boundary.
-
-## Supplied price processes (§19.7–19.9, BD-198 numerical slice)
-
-`process::PriceProcess` checks a `PriceProcessSpec`, opening Money, complete PriceBasis, WorldConditionId
-and declared ProcessEvidence against MarketContext. OU half-life and model steps are positive exact
-YearFractions, retained in input identity and only approximated for numerical evaluation. Volatility,
-transition probabilities and seasonal multipliers are exact Ratios. All prices/levels must be positive
-and share the opening money's complete version, accounting scale and economic basis. Seasonal multipliers
-must be positive and sum to exactly four; no approximate equality or silent normalization is used.
-
-The four laws follow §19.7. Log-OU uses kappa=ln(2)/half_life and rho=exp(-kappa*step).
-LongRunLogMedian(m) targets ln(m); LongRunArithmeticMean(mu) targets ln(mu)-sigma²/(4*kappa).
-`expm1` preserves OU innovation variance for small steps. The price-level NearRandomWalk applies
--sigma²*step/2 to its log drift. RegimeShift first switches using the current regime's stay probability,
-then samples the chosen level times exp(sigma*z-sigma²/2). Seasonal samples the explicitly selected quarter
-with the same corrected level multiplier and advances the quarter modulo four. Regime/seasonal sigma is
-per sampled level, not per square-root year. The supplied regime step is retained as time metadata; it
-does not rescale the stated per-step transition probabilities. No price is clipped or floored. A zero,
-nonfinite or otherwise unrepresentable computed price returns a domain error with no partial path.
-
-`SuppliedDrawKey` is an explicitly supplied seed/tile/kernel tuple. Counter s maps to
-Philox4x32-10([s low,s high,tile,kernel],[seed low,seed high]), matching core's lift golden word layout.
-One block is used per step. Normal input is (out[0]+0.5)/2^32, transformed with pinned Acklam coefficients
-and two Newton steps through lifted det::ln/sqrt/erfc/exp. Regime switching compares out[1]'s exact
-midpoint rational to p_stay with u128 arithmetic, without first rounding that threshold to binary64.
-No additional draw, rejection loop, ISA transcendental, clock, filesystem or network is used.
-
-`ProcessState` privately binds the model identity and supplied key, unrounded price and log, counter,
-regime/next quarter and previous effective date. `start`, `advance` and `path` never recurse on exported
-Money cents. Whole and resumed paths agree bit for bit under the same inputs. Effective dates must
-strictly increase, including across resumed paths. Every supplied PriceRelease retains its effective
-date, availability date and source. A generated realization cannot be released before its effective
-date; future announcements belong to the separate MarketEvent layer. `as_known_at` exposes only released
-price/date/source views, including when publication order differs from effective order. The view's
-accessors and Debug omit draw keys, counters, hidden regime and continuation state.
-
-Process prices remain conditional uncalibrated scenarios. Evidence meets Assumed with the supplied
-source class; neither deterministic evaluation nor exact output representation strengthens it.
-`stationary_mean` and `stationary_log_median` report analytic continuous-law moments for OU. A mean anchor
-of $21.50 has median $20.88850556; a median anchor of $21.50 has mean $22.12939546 at half-life 2 and sigma
-0.20. The finite uniform grid and binary64 arithmetic approximate those laws; their samples are not
-asserted to satisfy an exact continuous Gaussian distribution or exact martingale identity.
-
-`export` checks model/context identity and uses one explicit HalfEven monetary export. The supplied opening
-retains exact Money provenance, which survives only true identity transitions of a zero-volatility
-NearRandomWalk. It therefore preserves ordinary monetary threshold ties and exact opening-price proceeds.
-Generated prices use the exact fraction of their computed binary64 bits; matching the opening's bits never
-invents exact monetary provenance. The resulting PriceExport retains condition, denominator and the exact
-fraction beside rounded Money. This fraction is not an exact analytic price forecast. Internal settlement
-consumers share the same admission and arithmetic meter while multiplying before the aggregate export.
-
-Canonical diagnostic process inputs retain all exact parameter declarations, opening money, admitted
-money definition/scale, full price-denominator admission, world condition, source and evidence. Diagnostic
-path records additionally retain release sources/clocks, draw words and unrounded states. Path v2 records
-and their hash domain explicitly bind optional exact-opening provenance; process input identity remains v1.
-There is no implicit reinterpretation of existing v1 path bytes. Input records
-are bounded to 1 MiB, paths to at most 65,536 steps (callers can lower this limit), and canonical path
-records to 64 MiB, checked incrementally while encoding. Exact admission/export arithmetic uses the S0
-WorkBudget; fixed-cost floating transitions use the explicit step bound. Counter exhaustion refuses.
-These author-side diagnostics contain the supplied key. They must not be used as sealed-gym agent
-receipts; the restricted released view does not establish an OS-process isolation boundary.
-
-Completed S0 errors cover 109 definition changes, 115/116 money mismatches, 121 export policy,
-210 invalid domains/nonrepresentable numerical output, 218 mismatched model/state or malformed metadata,
-and 242 resource exhaustion. `require_martingale_control` produces typed MissingMartingaleControl with
-registered code 178 and qual:admin guidance when a timing-sensitive supplied roster omits NearRandomWalk.
-The 178 catalogue row remains incomplete upstream; this helper does not fabricate a full Refusal envelope.
-
-Module tests cover the published OU moments and cent exports, known Random123 output, Normal tails,
-continuous-law midpoint quadrature, a fixed-key 20,000-draw OU moment, regime-switch word independence,
-exact switch thresholds, sigma-zero behavior, full/resumed replay, source/clock/scale mutations, visibility,
-unrepresentable prices and input/step/counter limits. `cargo run -p fforest-market --example
-price_process_probe` emits all four families (both OU anchors), dated scenario prices and control failures.
-Linux tests do not establish the separate aarch64-darwin portability gate. Kernel registry admission,
-KernelCtl/identity/replicate key derivation, full EventClock/FMT-MKTOBS-1 codecs, ConfirmationTask freeze,
-KA-12's timing optimizer, forecast registration and sealed-world wiring remain outside this slice.

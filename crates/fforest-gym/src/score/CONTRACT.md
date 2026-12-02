@@ -6,7 +6,14 @@ arithmetic, random sampling, ledger writes, proof authentication or promotion.
 The separate [episode adapter](episode/CONTRACT.md) joins supplied physical
 execution and market cash to a partial operating endpoint.
 
-## Frozen design and trusted review
+## Purpose, layer, closure and unlock
+
+The `fforest-gym::score` module (K4, §31.5): the numerical kernel named in the status
+above. Closure and unlock are the parent [fforest-gym contract](../../CONTRACT.md)'s.
+
+## Ownership and exclusions
+
+### Frozen design and trusted review
 
 `check_bounded_mean` admits an immutable `BoundedMean` from a supplied
 `BoundedMeanSpec`, an explicit `AlphaSpending` allocation and `ReviewedSupport`.
@@ -27,7 +34,32 @@ the module does not load, authenticate or independently prove a referenced artif
 The observed range, a fitted normal law and a Monte Carlo percentile are never
 substituted for the whole-domain support proof.
 
-## Exact spending and outward bounds
+## Public types and formats
+
+### Discounted score export
+
+`discounted_enclosure` converts a core `DiscountOutcome` proof enclosure into
+score money. Discount records retain exact or outward rational values in major
+currency units. The adapter decodes their canonical fractions, multiplies by
+the admitted `10^scale`, floors the lower endpoint and ceilings the upper.
+Negative values use the same outward directions. The displayed rounded amount
+never replaces the enclosure, and a score endpoint outside i128 refuses rather
+than saturating. Even an exactly discounted rational can need two adjacent minor
+units to enclose it.
+
+The adapter checks the registered money basis and scale, matching result/record
+mantissas, ordered endpoints, valid rounding and the core invariant that both
+endpoints prove the recorded displayed amount. It consumes the caller's bounded
+exact work. These checks establish local record consistency, not authenticity
+of the public DTO or its cash/rate inputs. An integrating driver computes the
+valuation itself and retains its complete source bindings alongside the score.
+Seven regressions cover signed exact and irrational values, all nine display
+rounding rules, admitted scale extremes, malformed/mutated records, cancellation
+of false precision between paired arms and work/range refusals.
+
+## Invariants and guards
+
+### Exact spending and outward bounds
 
 The pure allocation retains a task-ledger identity, total `0 < alpha < 1` and
 positive u64 index `i`. Its one-sided allowance is exactly
@@ -59,50 +91,7 @@ wrong bound side has probability at most `alpha_i`. These two sides together are
 not a two-sided interval with coverage `1-alpha_i`; their union has the ordinary
 bound `2*alpha_i`. None of these numerical decisions issues a promotion receipt.
 
-## Discounted score export
-
-`discounted_enclosure` converts a core `DiscountOutcome` proof enclosure into
-score money. Discount records retain exact or outward rational values in major
-currency units. The adapter decodes their canonical fractions, multiplies by
-the admitted `10^scale`, floors the lower endpoint and ceilings the upper.
-Negative values use the same outward directions. The displayed rounded amount
-never replaces the enclosure, and a score endpoint outside i128 refuses rather
-than saturating. Even an exactly discounted rational can need two adjacent minor
-units to enclose it.
-
-The adapter checks the registered money basis and scale, matching result/record
-mantissas, ordered endpoints, valid rounding and the core invariant that both
-endpoints prove the recorded displayed amount. It consumes the caller's bounded
-exact work. These checks establish local record consistency, not authenticity
-of the public DTO or its cash/rate inputs. An integrating driver computes the
-valuation itself and retains its complete source bindings alongside the score.
-Seven regressions cover signed exact and irrational values, all nine display
-rounding rules, admitted scale extremes, malformed/mutated records, cancellation
-of false precision between paired arms and work/range refusals.
-
-## Cluster admission, failures and complete comparison families
-
-Evaluation requires exactly the frozen number of clusters, dense ordinals
-`0..n-1`, unique paired-cluster identities, the immutable design digest, availability
-between freeze time and evaluation time, matching money coordinates, ordered
-enclosures and complete containment inside proved support. A cluster is the
-independent paired unit, not a tree, agent arm or correlated within-episode sample.
-
-An observed breach returns `PremiseBreach` with no numerical bounds. The report
-retains the opened allocation and the first canonical breach category; it claims
-no complete audit of rejected input bytes. No offending row is clipped, dropped
-or silently replaced. Resource and cancellation failures return no report and do
-not modify the checked design or allocation.
-
-`assess_required_comparisons` requires a nonempty, unique, complete supplied
-roster, one report for every named design and a common task, candidate, frozen
-history/time, allocation and coordinate. Every required comparison must clear
-its own threshold. An adverse condition or comparator cannot be averaged away.
-This is the intersection-union numerical rule, with no additional multiplicity
-factor for that all-required claim. Completeness and applicability of the frozen
-roster remain the task controller's obligation.
-
-## Resources, records and reproducibility
+### Resources, records and reproducibility
 
 The supported ceilings are 100,000 clusters, 1,024 required comparisons, 32-byte
 accounting-unit names and 64MiB canonical records. Unit names are bounded before
@@ -133,3 +122,48 @@ Sealed world generation, empirical calibration, authenticated proof review,
 durable alpha allocation, eligible baseline production, complete owner-value scoring,
 promotion and authority remain separate integration work. This slice does not
 close the whole BD-730 acceptance gate.
+
+## Refusals
+
+### Cluster admission, failures and complete comparison families
+
+Evaluation requires exactly the frozen number of clusters, dense ordinals
+`0..n-1`, unique paired-cluster identities, the immutable design digest, availability
+between freeze time and evaluation time, matching money coordinates, ordered
+enclosures and complete containment inside proved support. A cluster is the
+independent paired unit, not a tree, agent arm or correlated within-episode sample.
+
+An observed breach returns `PremiseBreach` with no numerical bounds. The report
+retains the opened allocation and the first canonical breach category; it claims
+no complete audit of rejected input bytes. No offending row is clipped, dropped
+or silently replaced. Resource and cancellation failures return no report and do
+not modify the checked design or allocation.
+
+`assess_required_comparisons` requires a nonempty, unique, complete supplied
+roster, one report for every named design and a common task, candidate, frozen
+history/time, allocation and coordinate. Every required comparison must clear
+its own threshold. An adverse condition or comparator cannot be averaged away.
+This is the intersection-union numerical rule, with no additional multiplicity
+factor for that all-required claim. Completeness and applicability of the frozen
+roster remain the task controller's obligation.
+
+## No claims
+
+Its reports are inspectable numerical receipts, not the sealed `ComparisonRecord` format or
+a ledger publication. Sealed world generation, empirical calibration, authenticated proof review,
+durable alpha allocation, eligible baseline production, complete owner-value scoring, promotion
+and authority are not supplied, and the whole BD-730 acceptance gate is not closed (see Resources,
+records and reproducibility).
+
+## Stack, lifts and analogues
+
+Depends only on S0 fforest-core; no franken-stack crate, lift or analogue row.
+
+## Verbs and gates
+
+Serves no CLI verb. tests/bounded_comparison.rs and examples/bounded_comparison_probe.rs
+exercise it; the parent's GATE-GYM-* rows will measure it, and none is recorded.
+
+## Split or retirement
+
+Follows the parent fforest-gym contract.

@@ -246,6 +246,10 @@ from = "fforest-growth::inventory"
 to = "fforest-growth"
 
 [[edge]]
+from = "fforest-gym"
+to = "fforest-market::value"
+
+[[edge]]
 from = "fforest-gym::baselines"
 to = "fforest-gym::env"
 
@@ -372,6 +376,10 @@ to = "fforest-market::contracts"
 [[edge]]
 from = "fforest-market::woodflow"
 to = "fforest-market::market"
+
+[[edge]]
+from = "fforest-verify::monitors"
+to = "fforest-verify::scores"
 
 [[edge]]
 from = "fforest-woodflow"

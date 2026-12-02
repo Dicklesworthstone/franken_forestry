@@ -4,7 +4,7 @@ Status: implemented supervised replicate execution slice of BD-072/BD-073.
 Layer: S1. Closure: main. The owner remains the only forestry crate with a
 direct asupersync dependency.
 
-## Purpose and dependency
+## Purpose, layer, closure and unlock
 
 Execute pure `fforest-core::kernelctl::Kernel` values in supervised child
 regions using exactly `asupersync = "=0.7.0"`, default features disabled,
@@ -19,7 +19,9 @@ pool. No task is created per stand, tree, draw or solver iteration. Runtime
 worker and blocking-worker maxima are explicit constructor input; logical
 `KernelCtl.now` always comes from the plan, never a clock.
 
-## Public API and ownership
+## Ownership and exclusions
+
+### Public API and ownership
 
 - `Runtime::new(workers)` constructs the backend; zero workers is an error.
   Clones share the same parent root. `stats()` reports observed region opens,
@@ -46,7 +48,41 @@ All backend types, including contexts, regions, handles and errors, remain
 private. Kernels receive only the core `KernelCtl` and its `CancelProbe`.
 The runtime does not wrap backend values in `catch_unwind`.
 
-## Admission, work and publication
+## Public types and formats
+
+### Exact replicate-key format and goldens
+
+`replicate_key(root, ReplicateId(n))` uses BLAKE3 derive-key context
+`FFOREST-PHILOX-1/replicate` over exactly 20 bytes:
+
+1. root.seed as u64 little endian;
+2. root.kernel as u32 little endian;
+3. root.tile as u32 little endian;
+4. n as u32 little endian.
+
+There is no version prefix. The first eight digest bytes become the seed and
+the next four become the tile, both little endian. The kernel word is retained
+from the root. Identity-specific draws are composed only by core
+`kernelctl::draw_key`; the runtime has no duplicate draw composition or
+mutable RNG stream.
+
+For root `{ seed: 0x0123456789abcdef, kernel: 0x10203040, tile: 0x55667788 }`:
+
+| Replicate | Derived seed | Derived tile | Retained kernel |
+|---|---|---|---|
+| 0 | `0x181f6c30b7619f9d` | `0x57912d16` | `0x10203040` |
+| 1 | `0xc7edb9735f4d2a06` | `0xd18c4e04` | `0x10203040` |
+| 2 | `0xfea60f9beebdaa3d` | `0x45f5c93d` | `0x10203040` |
+| 3 | `0x5da752e2f6d7af8e` | `0x7f8ac866` | `0x10203040` |
+
+These constants were independently derived with a short-input BLAKE3
+compression implementation cross-checked against the standard empty digest
+and core's existing named gate seed-root golden. The Rust regression also
+reconstructs every fixed-field preimage directly through the admitted core hash.
+
+## Invariants and guards
+
+### Admission, work and publication
 
 Before opening any region, `validate_plan` requires at least one ID, exactly
 `0..n-1` in ascending order, and a budget with at least one nonzero dimension.
@@ -93,7 +129,9 @@ does not forcibly terminate a closure or silently detach its memory.
 `shutdown(bound)` can report that the root is still draining, while the owning
 run remains responsible for joining its children.
 
-## Error semantics
+## Refusals
+
+### Error semantics
 
 `RuntimeRefusal::Plan` preserves usage refusal 110/exit 2.
 `Kernel { at, refusal }` preserves the lowest failing kernel's original
@@ -112,37 +150,9 @@ forestry unwind wrapper.
 `ExecutionStage::IdleDrain` identifies unresolved otherwise-idle parent
 bookkeeping after the submitted batch work and child scopes have finished.
 
-## Exact replicate-key format and goldens
+## No claims
 
-`replicate_key(root, ReplicateId(n))` uses BLAKE3 derive-key context
-`FFOREST-PHILOX-1/replicate` over exactly 20 bytes:
-
-1. root.seed as u64 little endian;
-2. root.kernel as u32 little endian;
-3. root.tile as u32 little endian;
-4. n as u32 little endian.
-
-There is no version prefix. The first eight digest bytes become the seed and
-the next four become the tile, both little endian. The kernel word is retained
-from the root. Identity-specific draws are composed only by core
-`kernelctl::draw_key`; the runtime has no duplicate draw composition or
-mutable RNG stream.
-
-For root `{ seed: 0x0123456789abcdef, kernel: 0x10203040, tile: 0x55667788 }`:
-
-| Replicate | Derived seed | Derived tile | Retained kernel |
-|---|---|---|---|
-| 0 | `0x181f6c30b7619f9d` | `0x57912d16` | `0x10203040` |
-| 1 | `0xc7edb9735f4d2a06` | `0xd18c4e04` | `0x10203040` |
-| 2 | `0xfea60f9beebdaa3d` | `0x45f5c93d` | `0x10203040` |
-| 3 | `0x5da752e2f6d7af8e` | `0x7f8ac866` | `0x10203040` |
-
-These constants were independently derived with a short-input BLAKE3
-compression implementation cross-checked against the standard empty digest
-and core's existing named gate seed-root golden. The Rust regression also
-reconstructs every fixed-field preimage directly through the admitted core hash.
-
-## Regression coverage and remaining limits
+### Regression coverage and remaining limits
 
 `tests/replicates.rs` covers pre-admission validation, context propagation,
 one task per successful replicate, 10,000 distinct keyed streams, exact key
@@ -181,6 +191,18 @@ WorldSpec interpreter. Determinism classes are passed unchanged; the kernel
 and its evidence remain responsible for satisfying them. Restart repeats the
 whole caller-owned plan and input; completed IDs are diagnostic data, not an
 incremental checkpoint protocol.
+
+## Stack, lifts and analogues
+
+Uses `asupersync = "=0.7.0"` (default features off, `slim-runtime-profile`; stack row
+FF-AS-00) and fforest-core; fforest-growth only as a dev-dependency for the growth_run example.
+No lift or analogue row.
+
+## Verbs and gates
+
+Serves no CLI verb. Library: `Runtime`, `ReplicatePlan`, `run_replicates`,
+`run_replicates_shared` and `run_replicates_with_cancel`; tests/replicates.rs and the growth_run
+example exercise it. The BD-072/073/074 gate family will measure it; none is recorded.
 
 ## Split or retirement
 

@@ -5,7 +5,14 @@ The pure K4 adapter joins existing annual environment, K1 physical harvest and
 K3 custody/contract/dated-value APIs. It performs no I/O, payment submission,
 ledger mutation, calibration, sealing, terminal appraisal or promotion.
 
-## Endpoint and complete physical trace
+## Purpose, layer, closure and unlock
+
+The `fforest-gym::score::episode` adapter (K4, §31.5) named in the status above.
+Closure and unlock are the parent [fforest-gym contract](../../../CONTRACT.md)'s.
+
+## Ownership and exclusions
+
+### Endpoint and complete physical trace
 
 `evaluate_operating_cash` accepts an ended Sim `AnnualEnvironment`, its complete
 ordered `StepReceipt` chain and a supplied `OperatingCashEndpoint`. Only
@@ -25,7 +32,7 @@ insufficient. Final custody must retain precisely those ingress receipts and
 original lots, in the same world at the physical horizon. The adapter reads
 committed cuts and never removes trees again.
 
-## Accepted delivery, invoice and explicit payment
+### Accepted delivery, invoice and explicit payment
 
 An `EpisodeContract` joins the delivery-invoicing report to its final cumulative
 `CashReport`. The invoicing report must name the exact final custody snapshot.
@@ -42,7 +49,27 @@ are outside this bridge. Uninvoiced deliveries and unpaid principal/holdback
 remain visible in terminal inventory. Report availability is retrospective and
 separate from each actor's decision-time observation.
 
-## Explicit costs, dates and conservative monetary bounds
+## Public types and formats
+
+### Partial value and terminal inventory
+
+No terminal mark is accepted. Every supplied residual right remains
+`ValueCoverage::PartialValue`, even when the operating cash is positive.
+`operating_enclosure()` describes only the declared operating endpoint. It is
+not a bound on total ownership value and cannot, by itself, justify promotion.
+
+The report separately retains the exact terminal forest/clock/custody digests,
+per-stand physical stock summaries, active unsold lots with exact quantities,
+uninvoiced delivered-event identities, open invoice principal and holdback,
+and all regeneration obligation identities/statuses. These are unvalued assets
+and requirements; their absence from operating cash is explicit. A hard open
+regeneration requirement is not assigned an invented price. Stock-sensitive
+feasible continuation, once-only terminal liability assignment, full requirement
+assessment and absorption/disposition scoring remain separate work.
+
+## Invariants and guards
+
+### Explicit costs, dates and conservative monetary bounds
 
 Every applied non-abstention action needs an explicit nonnegative `ActionExpense`,
 including zero. Its stable economic contribution identity binds the environment,
@@ -60,23 +87,7 @@ DCF discounts signed cash at its actual settlement dates and rounds the total
 once. `discounted_enclosure` exports the original major-unit proof bounds to
 minor-unit score bounds with outward endpoint rounding.
 
-## Partial value and terminal inventory
-
-No terminal mark is accepted. Every supplied residual right remains
-`ValueCoverage::PartialValue`, even when the operating cash is positive.
-`operating_enclosure()` describes only the declared operating endpoint. It is
-not a bound on total ownership value and cannot, by itself, justify promotion.
-
-The report separately retains the exact terminal forest/clock/custody digests,
-per-stand physical stock summaries, active unsold lots with exact quantities,
-uninvoiced delivered-event identities, open invoice principal and holdback,
-and all regeneration obligation identities/statuses. These are unvalued assets
-and requirements; their absence from operating cash is explicit. A hard open
-regeneration requirement is not assigned an invented price. Stock-sensitive
-feasible continuation, once-only terminal liability assignment, full requirement
-assessment and absorption/disposition scoring remain separate work.
-
-## Determinism, resources and receipts
+### Determinism, resources and receipts
 
 All monetary arithmetic and interval exports remain exact/outward. The complete
 report also calculates native floating terminal density summaries, so its
@@ -109,3 +120,28 @@ costs and $700 carry = $152,300 partial operating PV. Without payment, the same
 $160,000 invoice produces only -$7,700 cash and remains a receivable. The example
 retains 376.2 trees/ac and an unsold 1,600-tonne lot unvalued; its broad one-cluster
 paired comparison is Inconclusive.
+
+## Refusals
+
+Exact and BitwisePortable requests refuse before the main work reservation, and any
+failure returns no report and leaves environment, custody and contract objects unchanged (see
+Determinism, resources and receipts).
+
+## No claims
+
+No I/O, payment submission, ledger mutation, calibration, sealing, terminal appraisal or
+promotion; its records are supplied execution receipts, not the authoritative sealed score format.
+
+## Stack, lifts and analogues
+
+Uses the gym annual environment and the fforest-growth and fforest-market APIs named in the
+status above; no franken-stack crate directly, and no lift or analogue row.
+
+## Verbs and gates
+
+Serves no CLI verb. tests/episode_cash.rs and the episode_cash example exercise it; the
+parent's GATE-GYM-* rows will measure it, and none is recorded.
+
+## Split or retirement
+
+Follows the parent fforest-gym contract.

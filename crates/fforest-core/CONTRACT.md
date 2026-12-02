@@ -237,6 +237,19 @@ The BD-042 additions are exported from `units`:
   in `MappingIndex`; `Interval<ExactQty>::new_exact` and its canonical codec; the checked
   inner-u16 P-8 codec for `SeasonMask`.
 
+### Owner-capture accounting records (BD-700 slice)
+
+`data_contract::{CaptureParty, CaptureMechanism, CaptureCosts, ValueBridge}` now provide the checked S0
+owner-capture record. `ValueBridge::new(ValueBridgeInput)` sorts unique parties; strict P-8 decoding preserves
+order and rejects unsorted records. Party splits sum exactly to total surplus, the Landowner split equals
+owner allocation, and owner cash minus the six signed baseline-relative cost changes equals net value.
+All amounts retain one currency/version and economic basis, including zero costs. Duplicate parties and
+identity residuals refuse 101 with a locator naming the failed balance; overflow refuses 111, mismatched
+money refuses 115/116, and noncanonical wire order refuses 218. Fields are immutable after validation.
+`ClaimRef` and `EvidenceRef` have strict canonical field codecs. These records admit neither physical truth,
+contract authority, source evidence nor accounting-unit registries. The other BD-700 DTO groups remain open.
+Focused validation: `cargo test -p fforest-core --test value_bridge`.
+
 ## Invariants and guards
 
 All civil days have exactly 86,400 seconds. Dates use the proleptic Gregorian calendar.
@@ -409,16 +422,3 @@ constitute a completed BD-042 gate, registered conversion command or empirical v
 ## Split or retirement
 
 At M2 the authz boundary moves to fforest-authz with its contract (§31.4).
-
-## Owner-capture accounting records (BD-700 slice)
-
-`data_contract::{CaptureParty, CaptureMechanism, CaptureCosts, ValueBridge}` now provide the checked S0
-owner-capture record. `ValueBridge::new(ValueBridgeInput)` sorts unique parties; strict P-8 decoding preserves
-order and rejects unsorted records. Party splits sum exactly to total surplus, the Landowner split equals
-owner allocation, and owner cash minus the six signed baseline-relative cost changes equals net value.
-All amounts retain one currency/version and economic basis, including zero costs. Duplicate parties and
-identity residuals refuse 101 with a locator naming the failed balance; overflow refuses 111, mismatched
-money refuses 115/116, and noncanonical wire order refuses 218. Fields are immutable after validation.
-`ClaimRef` and `EvidenceRef` have strict canonical field codecs. These records admit neither physical truth,
-contract authority, source evidence nor accounting-unit registries. The other BD-700 DTO groups remain open.
-Focused validation: `cargo test -p fforest-core --test value_bridge`.

@@ -107,7 +107,8 @@ Public types: `StandProjectionRequest`, `ProjectionBatch`, `ProjectionBatchError
 `cargo test -p fforest-growth --test projection_batch` covers direct-project equality and known answers, canonical
 ordering, aggregate exhaustion, charge-before-projection, stale later opening, duplicate versus distinct
 particle/realization keys, logical time, unchanged refusal semantics, all N+2 cancellation polls, truthful
-determinism and empty batches. Source review is complete; compilation is tracked by the domain-kernels CI job.
+determinism and empty batches. Source review is complete; compilation was tracked by the domain-kernels GitHub Actions job, which was removed
+under ADR-SCOPE-05 (owner ruling, 2026-12-02).
 
 ### Atomic advancement of multiple stands (ADR-GROW-07, BD-041/150/155)
 
@@ -237,6 +238,118 @@ continuity. The synthetic example is
 year's supplied mortality. Natural ingrowth, time-zero planting and first-year growth,
 calibrated survival cards, site-zone admission and full BD-155 acceptance remain pending.
 
+### Atomic annual stand cycles (partial BD-155 / BD-181)
+
+`cycle::advance_cycle_batch` combines physical cutting, supplied member terms and age-one
+establishment into one annual transaction over any requested subset of a `WorldTreeSlab`.
+It stages every opening-boundary cut first, evaluates each requested list in canonical
+(realization, particle, stand) order against the same complete post-cut world, advances retained
+trees, prepares all establishment cohorts, then merges the additions. The slab and requested
+logical clocks publish together only after every operation and the final cancellation poll
+succeed. A later stand failure leaves both original objects unchanged.
+
+`CycleClock` binds the entire packed slab digest and a complete canonical roster of per-list
+`DatedStepContext` entries. Empty and zero-change stands still advance their logical boundary.
+Each requested opening must equal `KernelCtl::now`; each closing date must be the next civil
+year boundary for that calendar, and its instant must move forward. The caller supplies the
+civil-date-to-instant mapping; the kernel assumes neither a 365-day year nor an implicit UTC
+site calendar. Unrequested lists keep their boundaries and records, allowing independent stands
+to be at different years. World and Landbase must be common across the complete clock roster.
+
+Outside slab mutation invalidates the clock binding. `CycleClock::new` is an explicit trusted
+import/resynchronization boundary: the caller establishes the actual dates and history.
+Constructing a clock or matching a content digest certifies neither historical treatment
+authority nor a ledger receipt.
+
+A callback supplies freshly bound `BoundFiveYearTerms` after all cuts. It must be pure; the
+transaction covers the slab and clock, not I/O or external callback side effects. Bound-context
+and exact post-cut opening checks remain enforced by projection. Supplied terms select the member;
+the control seed does not invent an ensemble or calibrated response.
+
+Optional establishment retains the opening planting instant/date and closing establishment
+context/date. Supplied first-year survival is applied once; age-one geometry enters after
+retained-tree growth and mortality. New trees are not grown for that already elapsed year or
+given retained-tree mortality a second time. Later cycles need freshly evaluated terms for all
+then-present records. Time-zero seedling geometry and natural ingrowth remain separate work.
+
+Successful reports expose read-only growth/planting results and optional `CommittedHarvest`
+receipts. They retain actual pre-cut geometry and removals and feed market
+`buck_committed_harvest` without cutting the closing stand again. The cycle does not infer
+product volume from basal area or create inventory entries, a StepWitness, treatment legality
+or financial value.
+
+One shared control meter charges one stand-year per requested list before biological work;
+solver iterations are unused. Cancellation is cooperative at admission, between phase operations,
+before/after each callback and before publication. Whole-world list/record limits bound staging
+copies; requested-list/new-cohort limits bound batch size. Each planting request's world-record
+cap is checked against all batch additions. These bounds are not byte-exact memory or wall-clock
+limits. Native projection arithmetic reports `DeterministicPerIsa` and rejects stronger requests.
+
+Run `cargo test -p fforest-growth --test cycle` and
+`cargo run -p fforest-growth --example forest_cycle` for the synthetic regression assertions.
+
+### Supplied growth-family posterior and prediction (partial BD-846)
+
+`inventory::posterior::update_supplied_posterior` combines exact model priors
+with caller-supplied growth, mortality and ingrowth log likelihoods. It admits
+one complete member roster on every plot-pair condition. Every row binds its
+county, lineage, observation interval, model digest, source availability and the
+same population/likelihood-definition/merchantable-volume-edition contract.
+Neither locations nor raw ingest keys are accepted.
+
+A training lineage that appears in the supplied holdout manifest refuses 717,
+even if its condition would otherwise be excluded. Any Removed stem or treatment
+code 10 excludes the entire condition. Unsupported scores carry explicit reasons;
+one unsupported member excludes that condition for every member. Retained models
+are therefore compared on the same conditions. Duplicate condition keys, aliased
+pair intervals, mismatched metadata and missing/duplicate member scores refuse.
+All source and numeric checks apply even to excluded and zero-prior entries.
+
+Posterior normalization uses the pinned deterministic exponential/logarithm lift
+with a common likelihood shift before applying priors. This avoids underflow
+and preserves unequal priors under an enormous common log-likelihood offset.
+A declared zero likelihood is distinct from unsupported evidence. If every
+positive-prior member has zero likelihood, no posterior is returned. No retained
+conditions produces explicitly prior-only weights and empty predictive support.
+
+`SuppliedPosterior::predict` admits one normal prediction for every frozen member,
+including zero-weight members. Model, training-cut, contract, county and forecast
+interval must match. It predicts only in counties represented by retained common
+support. Means and residual standard deviations have the fixed target units net
+merchantable cubic feet per acre per growth year. Inflation factors and their
+source records remain separate inputs. The 80% model interval is the analytic
+mixture's 10th and 90th percentiles, using the deterministic erfc CDF and 200
+bisections over the plan's mean/ten-standard-deviation bracket. It neither
+averages component quantiles nor estimates quantiles from 64 world draws.
+
+The returned brackets bound a numerically evaluated CDF quantile, not a certified
+outward interval. The 80% probability is a model statement, not a guarantee of
+empirical coverage. Output evidence is capped at ModelledUncalibrated and meets
+all value and selection sources through the existing K0 claim evidence meet.
+Unavailable inputs refuse 108. Forecasts cannot precede their posterior's logical
+as-of time. Sources, input-row digests, exclusions, model priors, weights,
+prediction coordinates and actual charged work are bound into immutable P-8
+receipts. Source authentication and durable publication remain caller-owned.
+
+Both entry points share one logical solver meter through their substeps and final
+publication gate; they charge before score operations and CDF evaluations. The
+implementation reports BitwisePortable numerical execution through the admitted
+math lift and refuses Exact. Hard shape limits are 64 members, 100,000 conditions,
+1,000,000 score entries and 100,000 holdout lineages; declarations can lower them.
+Member identifiers are capped at 128 bytes. These are operation/shape bounds,
+not byte-exact memory or elapsed-time guarantees. Cancelled or exhausted runs
+return no posterior or predictive record, and never modify supplied inputs.
+
+This slice does not compute latent-endpoint EIV, mortality or ingrowth likelihoods,
+fit biological coefficients or variance inflation, ingest or authenticate FIA,
+implement the full FMT-BELIEF-1 family schema, or establish calibrated/preferred
+family status. Tests in `growth_posterior.rs` and the `growth_posterior_probe`
+example include the plan's weights (0.880797, 0.119203) and analytic interval
+[-1.2084, 1.8060] on synthetic supplied data.
+All 24 posterior regression tests and the example passed on the pinned
+nightly-2026-08-31 compiler. This records execution of the supplied-input slice;
+it does not close the FIA fitting, calibration or full BD-846 acceptance work.
+
 ## Public types and formats
 
 Inventory exports AgeProductCell, InventoryContext, InventoryPeriod, InventoryStock,
@@ -341,118 +454,6 @@ selection, partial and zero-density cohorts, explicit retention, small residuals
 openings, packing effects, stale context rejection, untouched neighboring stands and atomic
 late-record failures. These tests use supplied synthetic terms and prescriptions.
 
-
-## Atomic annual stand cycles (partial BD-155 / BD-181)
-
-`cycle::advance_cycle_batch` combines physical cutting, supplied member terms and age-one
-establishment into one annual transaction over any requested subset of a `WorldTreeSlab`.
-It stages every opening-boundary cut first, evaluates each requested list in canonical
-(realization, particle, stand) order against the same complete post-cut world, advances retained
-trees, prepares all establishment cohorts, then merges the additions. The slab and requested
-logical clocks publish together only after every operation and the final cancellation poll
-succeed. A later stand failure leaves both original objects unchanged.
-
-`CycleClock` binds the entire packed slab digest and a complete canonical roster of per-list
-`DatedStepContext` entries. Empty and zero-change stands still advance their logical boundary.
-Each requested opening must equal `KernelCtl::now`; each closing date must be the next civil
-year boundary for that calendar, and its instant must move forward. The caller supplies the
-civil-date-to-instant mapping; the kernel assumes neither a 365-day year nor an implicit UTC
-site calendar. Unrequested lists keep their boundaries and records, allowing independent stands
-to be at different years. World and Landbase must be common across the complete clock roster.
-
-Outside slab mutation invalidates the clock binding. `CycleClock::new` is an explicit trusted
-import/resynchronization boundary: the caller establishes the actual dates and history.
-Constructing a clock or matching a content digest certifies neither historical treatment
-authority nor a ledger receipt.
-
-A callback supplies freshly bound `BoundFiveYearTerms` after all cuts. It must be pure; the
-transaction covers the slab and clock, not I/O or external callback side effects. Bound-context
-and exact post-cut opening checks remain enforced by projection. Supplied terms select the member;
-the control seed does not invent an ensemble or calibrated response.
-
-Optional establishment retains the opening planting instant/date and closing establishment
-context/date. Supplied first-year survival is applied once; age-one geometry enters after
-retained-tree growth and mortality. New trees are not grown for that already elapsed year or
-given retained-tree mortality a second time. Later cycles need freshly evaluated terms for all
-then-present records. Time-zero seedling geometry and natural ingrowth remain separate work.
-
-Successful reports expose read-only growth/planting results and optional `CommittedHarvest`
-receipts. They retain actual pre-cut geometry and removals and feed market
-`buck_committed_harvest` without cutting the closing stand again. The cycle does not infer
-product volume from basal area or create inventory entries, a StepWitness, treatment legality
-or financial value.
-
-One shared control meter charges one stand-year per requested list before biological work;
-solver iterations are unused. Cancellation is cooperative at admission, between phase operations,
-before/after each callback and before publication. Whole-world list/record limits bound staging
-copies; requested-list/new-cohort limits bound batch size. Each planting request's world-record
-cap is checked against all batch additions. These bounds are not byte-exact memory or wall-clock
-limits. Native projection arithmetic reports `DeterministicPerIsa` and rejects stronger requests.
-
-Run `cargo test -p fforest-growth --test cycle` and
-`cargo run -p fforest-growth --example forest_cycle` for the synthetic regression assertions.
-
-## Supplied growth-family posterior and prediction (partial BD-846)
-
-`inventory::posterior::update_supplied_posterior` combines exact model priors
-with caller-supplied growth, mortality and ingrowth log likelihoods. It admits
-one complete member roster on every plot-pair condition. Every row binds its
-county, lineage, observation interval, model digest, source availability and the
-same population/likelihood-definition/merchantable-volume-edition contract.
-Neither locations nor raw ingest keys are accepted.
-
-A training lineage that appears in the supplied holdout manifest refuses 717,
-even if its condition would otherwise be excluded. Any Removed stem or treatment
-code 10 excludes the entire condition. Unsupported scores carry explicit reasons;
-one unsupported member excludes that condition for every member. Retained models
-are therefore compared on the same conditions. Duplicate condition keys, aliased
-pair intervals, mismatched metadata and missing/duplicate member scores refuse.
-All source and numeric checks apply even to excluded and zero-prior entries.
-
-Posterior normalization uses the pinned deterministic exponential/logarithm lift
-with a common likelihood shift before applying priors. This avoids underflow
-and preserves unequal priors under an enormous common log-likelihood offset.
-A declared zero likelihood is distinct from unsupported evidence. If every
-positive-prior member has zero likelihood, no posterior is returned. No retained
-conditions produces explicitly prior-only weights and empty predictive support.
-
-`SuppliedPosterior::predict` admits one normal prediction for every frozen member,
-including zero-weight members. Model, training-cut, contract, county and forecast
-interval must match. It predicts only in counties represented by retained common
-support. Means and residual standard deviations have the fixed target units net
-merchantable cubic feet per acre per growth year. Inflation factors and their
-source records remain separate inputs. The 80% model interval is the analytic
-mixture's 10th and 90th percentiles, using the deterministic erfc CDF and 200
-bisections over the plan's mean/ten-standard-deviation bracket. It neither
-averages component quantiles nor estimates quantiles from 64 world draws.
-
-The returned brackets bound a numerically evaluated CDF quantile, not a certified
-outward interval. The 80% probability is a model statement, not a guarantee of
-empirical coverage. Output evidence is capped at ModelledUncalibrated and meets
-all value and selection sources through the existing K0 claim evidence meet.
-Unavailable inputs refuse 108. Forecasts cannot precede their posterior's logical
-as-of time. Sources, input-row digests, exclusions, model priors, weights,
-prediction coordinates and actual charged work are bound into immutable P-8
-receipts. Source authentication and durable publication remain caller-owned.
-
-Both entry points share one logical solver meter through their substeps and final
-publication gate; they charge before score operations and CDF evaluations. The
-implementation reports BitwisePortable numerical execution through the admitted
-math lift and refuses Exact. Hard shape limits are 64 members, 100,000 conditions,
-1,000,000 score entries and 100,000 holdout lineages; declarations can lower them.
-Member identifiers are capped at 128 bytes. These are operation/shape bounds,
-not byte-exact memory or elapsed-time guarantees. Cancelled or exhausted runs
-return no posterior or predictive record, and never modify supplied inputs.
-
-This slice does not compute latent-endpoint EIV, mortality or ingrowth likelihoods,
-fit biological coefficients or variance inflation, ingest or authenticate FIA,
-implement the full FMT-BELIEF-1 family schema, or establish calibrated/preferred
-family status. Tests in `growth_posterior.rs` and the `growth_posterior_probe`
-example include the plan's weights (0.880797, 0.119203) and analytic interval
-[-1.2084, 1.8060] on synthetic supplied data.
-All 24 posterior regression tests and the example passed on the pinned
-nightly-2026-08-31 compiler. This records execution of the supplied-input slice;
-it does not close the FIA fitting, calibration or full BD-846 acceptance work.
 
 ## Split or retirement
 

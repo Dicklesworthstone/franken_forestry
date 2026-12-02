@@ -4,6 +4,7 @@
 //! admission, money basis, and caller-selected world condition. These kernels
 //! do not fit curves, admit quotes, or establish calibrated market responses.
 
+pub mod basket;
 pub mod clearing;
 pub mod products;
 pub mod response;

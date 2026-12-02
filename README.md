@@ -243,6 +243,14 @@ it subtracts baseline flow once and retains the prescribed zero-price floor. Eve
 carries an explicit world-condition identity and `NotCalibrated`. These are calculations on supplied scenarios,
 with no fitted elasticity, inferred market curve, executable quote or settlement transaction.
 
+The supplied basket analyzer now joins those haul routes to product-specific historical receipts and dated mill
+operations. It groups outlet aliases by physical facility and computes exact concentration bounds while retaining
+omitted fringe mass. Unknown receipts, fringe and reachability remain explicit; an absent route cannot silently
+turn a basket into a monopoly. Closure and residue-loss scenarios return before/after snapshots at fixed prices,
+with every alias of the affected mill treated consistently. Availability checks apply before event revisions,
+including the availability of alias mappings, and receipt windows cannot extend beyond the operational date.
+These are receipt-share diagnostics; verified capacity and calibrated price responses remain pending.
+
 The [contract cash kernel](crates/fforest-market/src/contracts/CONTRACT.md) replays supplied lump-sum standing,
 pay-as-cut and delivered invoices, advances, partial payments and holdback releases. Scale or acceptance creates
 an invoice, while only an explicit receipt creates cash at its actual date. Recognition is a separate supplied

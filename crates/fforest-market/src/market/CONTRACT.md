@@ -2,7 +2,8 @@
 
 Status: exact single-market clearing and supplied OwnImpact kernels exist as a numeric slice of BD-200;
 supplied product qualification and standard supersession implement a functional slice of BD-703.
-Full BD-200/BD-703, their codecs, registered verbs and formal §0.4 completion remain open.
+Supplied reachable-buyer concentration and fixed-price closure scenarios implement a slice of BD-199.
+Full BD-199/BD-200/BD-703, their codecs, registered verbs and formal §0.4 completion remain open.
 Version: supplied-market-response-v1. Determinism: exact rational arithmetic, no floating fallback.
 
 ## Purpose, layer, closure and unlock
@@ -26,7 +27,7 @@ Baseline price/flow and total flow are nonnegative; basket volume is positive. L
 the scenario price. The prescribed zero floor is the only clamp. Member order and duplicates remain
 visible. No central member, default grid, fitted scalar, average price or estimated elasticity is selected.
 
-Network clearing, haul arcs, bidder behavior, contract/settlement events, basket admission, market-event
+Network clearing, haul arcs, bidder behavior, contract/settlement events, promoted basket admission, fully admitted market-event
 replay, curve fitting and calibrated forecasts remain outside this slice. The one-curve kernel has no
 unused network quantity-step parameter. BD-208 owns the discretized MinCostWelfare network solver.
 
@@ -43,6 +44,71 @@ Grading/treatment/certification authority is separate from UnitRegistry's log-sc
 The caller supplies the authority snapshot; the kernel does not look up standards or infer an edition.
 Physical-only product rows may use ProductRegistry::new; rows referring to quality standards use
 new_with_standards. Substitution SKU references must resolve but never waive qualification.
+
+## Supplied basket concentration and Layer-1 shocks
+
+`basket::analyze_basket` joins an explicit outlet roster and product-specific historical receipts to
+immutable `HaulEconomics`/`RouteAssessment` pairs for one unit, product and operational instant. The UTC
+month selects each route. The route must bind the same node, unit, product, economics digest and common
+network compilation. Exact nonnegative margin and an economically feasible path are both required;
+a rounded economic radius cannot make a negative exact margin eligible. Missing assessments, route
+gaps, outside-roster nodes, uneconomic routes, unopened mills and closures remain distinct states.
+Missing, outside-roster, unattached or mixed-basis routes for positive or unknown receipt mass produce
+`UnknownReachability`, never a concentration bound that silently excludes a possible buyer. Known
+seasonal closures and disconnected supplied paths remain explicit exclusions. A declared zero receipt
+mass cannot change the receipt-share HHI even when its route is unknown.
+
+Each receipt identifies its product, complete admitted measurement coordinate, historical window,
+availability and evidence. All included quantities use the same window and measurement definition,
+and that historical window must end by both the operational instant and the knowledge cutoff.
+A missing or unavailable receipt produces `MissingReceipts`; no zero is imputed. Facilities sharing a
+`facility_group` are summed before squaring shares. Outputs always state `share_basis: receipts`.
+Historical receipts are never promoted to rated or practical capacity, utilization, spare headroom or
+a capacity envelope. Verified-capacity concentration requires a future admission boundary.
+
+`FringeReceipts` retains omitted mass for the same unit/product/window and a supplied cap per physical
+fringe facility. The caller declares fringe facilities reachable at the operational instant and
+disjoint from retained facility groups; the cap applies after alias grouping. Unknown affiliation,
+reachability or omitted mass must use `None`, yielding `UnknownFringe`, even when retained mass is zero.
+An explicit zero fringe is required to declare no omitted reachable mass. Positive fringe requires a
+positive cap. HHI bounds include all fringe mass in the denominator. The lower bound atomizes its
+squared shares; the upper packs it into whole capped facilities plus an exact residual. No facility-count
+loop or floating arithmetic is used. Five retained facilities of 100 with 150 fringe capped at 100 give
+retained-only 2,000 and exact bounds 200,000/169 through 250,000/169. A fully listed fringe of three 50s
+gives 230,000/169, inside the interval. No positive known mass yields `NoPositiveMass`, not HHI zero.
+
+Events support open, close, residue loss and half-open curtailment spans. The named node selects its
+physical facility group, and the operation applies to every known alias. Aliases must agree on their
+initial opening date; operations before that date refuse. Both the event and its target node's
+identity/group declaration must be available before supersession and effective-time evaluation.
+A future alias-to-facility mapping cannot transmit an otherwise known event to a known alias. A known revision can correct an earlier event's date;
+an unavailable revision cannot suppress a known event. Revision chains must be acyclic, unambiguous,
+availability-ordered and confined to one node. Contradictory same-time open/close changes refuse;
+corroborating reports retain both source identities.
+Overlapping curtailments take their minimum supplied factor. A partial curtailment retains original
+historical receipts; factor zero removes the outlet. Reopening the mill does not silently restore a
+lost residue outlet. Residue treatment is an explicitly supplied product role.
+
+`basket::stress_layer_one` applies a supplied mill-closure or residue-loss counterfactual to the
+target's entire physical facility, including every known alias, in an immutable basket report. It returns before/after snapshots while leaving the baseline unchanged.
+Prices and original receipts remain fixed; no OwnImpact or clearing response runs. A residue-loss
+shock changes only a residue-role basket. Unknown targets refuse, and scenario evidence is met with
+Assumed. The result retains `pricing_layer: 1`, its baseline identity and the exact shock.
+
+All supplied rows, including excluded or unavailable rows, are structurally validated before a result
+is released. Rosters are bounded at 256 outlets/routes and 1,024 events, individual diagnostic records
+at 256 KiB, and complete inputs at 16 MiB. One shared S0 WorkBudget bounds arithmetic. Canonical input
+identities retain complete supplied sources, measurement definitions, routes, economics, events and
+fringe; permutations do not change results. Audit bytes contain all supplied inputs and are not an
+agent-safe projection of sealed or unavailable information.
+
+These are supplied-input diagnostics, not FMT-MILLU-1 decoding, an authenticated mill universe,
+FMT-MKTOBS-1 admission, a verified capacity model, booking authority, fitted market power, a price
+forecast or formal BD-199 completion. Anonymous fringe reachability and affiliation are explicit
+caller assumptions. Tests in `tests/basket.rs` define the plan fringe answer, facility grouping,
+facility-wide closures, revised availability, curtailment, residue separation, missing data,
+unknown reachability, route integration, historical timing, canonical permutations, common mass
+scaling, context refusals and work-budget exhaustion.
 
 ## Public types and formats
 

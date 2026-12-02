@@ -6,6 +6,7 @@
 
 pub mod basket;
 pub mod clearing;
+pub mod process;
 pub mod products;
 pub mod response;
 

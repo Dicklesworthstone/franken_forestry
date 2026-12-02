@@ -251,6 +251,14 @@ with every alias of the affected mill treated consistently. Availability checks 
 including the availability of alias mappings, and receipt windows cannot extend beyond the operational date.
 These are receipt-share diagnostics; verified capacity and calibrated price responses remain pending.
 
+The [price-process kernel](crates/fforest-market/src/market/process/mod.rs) advances checked log-OU,
+price-level martingale, two-regime and seasonal scenarios. OU parameters explicitly distinguish a long-run
+arithmetic mean from a log-median. Paths use deterministic Philox draws and math, retain unrounded state,
+and replay identically across stop/resume boundaries. Each realized price has an effective and availability
+time; the released view omits the draw key and hidden state. Monetary export rounds only on request.
+These are supplied world conditions, with retained source evidence; calibrated forecasts, sealed-gym
+admission and harvest-timing optimization remain separate work.
+
 The [contract cash kernel](crates/fforest-market/src/contracts/CONTRACT.md) replays supplied lump-sum standing,
 pay-as-cut and delivered invoices, advances, partial payments and holdback releases. Scale or acceptance creates
 an invoice, while only an explicit receipt creates cash at its actual date. Recognition is a separate supplied
@@ -323,6 +331,7 @@ cargo run -p fforest-market --example bucking_quota_probe
 cargo run -p fforest-market --example custody_probe
 cargo run -p fforest-market --example degrade_probe
 cargo run -p fforest-market --example market_clearing_probe
+cargo run -p fforest-market --example price_process_probe
 cargo run -p fforest-core --example money_probe
 cargo run -p fforest-market --example lev_probe
 cargo run -p fforest-verify --example scores_probe

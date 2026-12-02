@@ -335,9 +335,23 @@ impl CustodyState {
         for row in &self.exits {
             exits.push(exit(row, &mut budget)?);
         }
+        // Existing supplied openings and receive_harvest_custody snapshots keep
+        // their exact v1 bytes. The additional stock-admission history selects
+        // v2; mixed histories retain both receipts through later replay.
+        let has_harvests = !self.harvest_admissions.is_empty();
         let mut fields = vec![
-            ("version", 1_u8.to_value()),
-            ("method", Value::str("supplied-custody-state-v1")),
+            (
+                "version",
+                (if has_harvests { 2_u8 } else { 1_u8 }).to_value(),
+            ),
+            (
+                "method",
+                Value::str(if has_harvests {
+                    "supplied-custody-state-v2"
+                } else {
+                    "supplied-custody-state-v1"
+                }),
+            ),
             (
                 "label",
                 Value::str(
@@ -362,11 +376,23 @@ impl CustodyState {
             }
             fields.push(("harvest_receipts", Value::Array(receipts)));
         }
+        if has_harvests {
+            let mut admissions = Vec::with_capacity(self.harvest_admissions.len());
+            for receipt in self.harvest_admissions.values() {
+                budget.charge(receipt.p8_bytes().len())?;
+                admissions.push(canonical::decode(receipt.p8_bytes())?);
+            }
+            fields.push(("harvest_admissions", Value::Array(admissions)));
+        }
         encode(obj(fields))
     }
     pub fn digest(&self) -> Result<Digest32, HaulError> {
         Ok(Digest32::derive(
-            "fforest-market/woodflow/custody-state-v1",
+            if self.harvest_admissions.is_empty() {
+                "fforest-market/woodflow/custody-state-v1"
+            } else {
+                "fforest-market/woodflow/custody-state-v2"
+            },
             &self.p8_bytes()?,
         ))
     }

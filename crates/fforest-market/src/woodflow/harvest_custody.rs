@@ -8,6 +8,7 @@
 use super::{
     BuckDestination, CustodyHarvestReceipt, CustodyLocation, CustodyLot, CustodyStage,
     CustodyState, CutLotInput, HaulError, HaulEvidence, MAX_CUSTODY_LOTS,
+    custody::harvest::forest_boundary_identity,
     harvest_bucking::HarvestBuckingReport,
 };
 use crate::market::products::{quantity_record, same_coordinate};
@@ -242,7 +243,8 @@ pub fn receive_harvest_custody(
     if count > MAX_CUSTODY_LOTS {
         return Err(error(242, "harvest.custody.rows", "selected outputs exceed 4096 rows"));
     }
-    let shape = count + h.removals.len() + request.opening.origin_lots().len();
+    let shape = count + h.removals.len() + request.opening.origin_lots().len()
+        + request.opening.harvest_ingress_count();
     let remaining = work_limit.checked_sub(shape as u64)
         .ok_or_else(|| error(242, "harvest.custody.work", "work exhausted by selected roster"))?;
     let mut work = WorkBudget::new(remaining)?;
@@ -386,6 +388,9 @@ pub fn receive_harvest_custody(
     let ingress = Digest32::derive("FFOREST-HARVEST-CUSTODY-INGRESS-1", &bytes);
     let receipt = CustodyHarvestReceipt {
         occurrence,
+        forest_boundary: forest_boundary_identity(request.harvest)?,
+        opening_records: Digest32(h.opening.0),
+        closing_records: Digest32(h.closing.0),
         harvest,
         bucking: request.harvest.digest(),
         retained_waste: retained_waste.clone(),

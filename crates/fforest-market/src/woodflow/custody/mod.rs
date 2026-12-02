@@ -6,6 +6,7 @@
 //! value are separate: aging, rejection and scale evidence never erase stock.
 
 mod events;
+pub mod harvest;
 mod record;
 
 pub(super) use events::replay_custody_with_budget;
@@ -409,6 +410,11 @@ impl CustodyExit {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CustodyHarvestReceipt {
     pub(in crate::woodflow) occurrence: Digest32,
+    // These immutable markers are already bound by physical_report in bytes.
+    // Both harvest admission APIs consult them before admitting another cut.
+    pub(in crate::woodflow) forest_boundary: Digest32,
+    pub(in crate::woodflow) opening_records: Digest32,
+    pub(in crate::woodflow) closing_records: Digest32,
     pub(in crate::woodflow) harvest: Digest32,
     pub(in crate::woodflow) bucking: Digest32,
     pub(in crate::woodflow) retained_waste: MeasuredQty,
@@ -436,6 +442,7 @@ pub struct CustodyState {
     history: Vec<CustodyEvent>,
     harvest_receipts: BTreeMap<Digest32, CustodyHarvestReceipt>,
     exits: Vec<CustodyExit>,
+    harvest_admissions: BTreeMap<Digest32, harvest::HarvestStockReceipt>,
     evidence: EvidenceClass,
 }
 impl CustodyState {
@@ -517,11 +524,62 @@ impl CustodyState {
             history: Vec::new(),
             harvest_receipts: BTreeMap::new(),
             exits: Vec::new(),
+            harvest_admissions: BTreeMap::new(),
             evidence: class,
         };
         events::check_cohorts(&result, registry, work)?;
         result.p8_bytes()?;
         Ok(result)
+    }
+    pub(in crate::woodflow) fn harvest_ingress_count(&self) -> usize {
+        self.harvest_receipts
+            .len()
+            .saturating_add(self.harvest_admissions.len())
+    }
+    /// Both stock adapters spend one shared physical opening. A later cut at
+    /// this exact forest boundary must continue the previously admitted tail.
+    pub(in crate::woodflow) fn check_harvest_boundary(
+        &self,
+        forest_boundary: Digest32,
+        opening_records: Digest32,
+    ) -> Result<(), HaulError> {
+        let stock = self.harvest_admissions.values().map(|r| {
+            (
+                r.forest_boundary(),
+                r.opening_records(),
+                r.closing_records(),
+            )
+        });
+        let ingress = self
+            .harvest_receipts
+            .values()
+            .map(|r| (r.forest_boundary, r.opening_records, r.closing_records));
+        let mut boundary_seen = false;
+        let mut follows_residual = false;
+        for (boundary, opening, closing) in stock.chain(ingress) {
+            if boundary != forest_boundary {
+                continue;
+            }
+            boundary_seen = true;
+            if opening == opening_records {
+                return Err(HaulError::new(
+                    218,
+                    "custody.harvest.opening_spent",
+                    "this forest opening already entered custody through a harvest adapter",
+                ));
+            }
+            follows_residual |= closing == opening_records;
+        }
+        // Every earlier closing in the single chain is already a spent
+        // opening. An unused matching closing is therefore the current tail.
+        if boundary_seen && !follows_residual {
+            return Err(HaulError::new(
+                218,
+                "custody.harvest.residual",
+                "a cut at this forest boundary must continue the previously admitted residual records",
+            ));
+        }
+        Ok(())
     }
     /// Ingress is crate-private: only the source-bound harvest adapter supplies
     /// this receipt. Existing history, exits and retired IDs remain intact.
@@ -540,6 +598,7 @@ impl CustodyState {
             source: fforest_core::ids::EvidenceRef { digest: receipt.harvest },
             class: class.clone(),
         })?;
+        self.check_harvest_boundary(receipt.forest_boundary, receipt.opening_records)?;
         if at < self.at || as_of < self.as_of || at > as_of {
             return Err(HaulError::new(
                 210, "custody.harvest.time",
@@ -552,7 +611,7 @@ impl CustodyState {
                 "physical opening already entered this custody history",
             ));
         }
-        if self.harvest_receipts.len() >= MAX_CUSTODY_LOTS
+        if self.harvest_ingress_count() >= MAX_CUSTODY_LOTS
             || self.origins.len().checked_add(lots.len()).is_none_or(|n| n > MAX_CUSTODY_LOTS)
             || self.seen_lots.len().checked_add(lots.len()).is_none_or(|n| n > MAX_CUSTODY_LOTS)
         {
@@ -632,6 +691,11 @@ impl CustodyState {
     }
     pub fn exits(&self) -> &[CustodyExit] {
         &self.exits
+    }
+    /// Physical cuts already admitted into this history, including cuts whose
+    /// lots have since been split, merged, delivered or disposed.
+    pub fn harvest_admissions(&self) -> &BTreeMap<Digest32, harvest::HarvestStockReceipt> {
+        &self.harvest_admissions
     }
     pub fn evidence(&self) -> &EvidenceClass {
         &self.evidence

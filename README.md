@@ -265,6 +265,13 @@ or exhausted budget leaves standing stock intact. The synthetic 20-acre example 
 yielding 1,000 represented stems and an exact $29,000 optimum versus $23,000 greedy result. Supplied taper,
 product definitions and prices retain their evidence limits; no calibrated taper or custody transfer is implied.
 
+`admit_harvest_stock` carries the selected committed bucking pattern into custody. It copies exact weighted
+quantities into traceable lots, preserves cut dates and tree/profile/arc lineage, and keeps positive waste on
+hand under an explicit product identity. Price changes cannot admit the same physical cut again. Alternative
+cuts from one opening also cannot both create stock; successive cuts must follow the prior residual at that
+boundary. These guards survive delivery, disposal, splitting and merging. The immutable transition conserves
+each product exactly and returns no next state on failure.
+
 The supplied-arc bucking optimizer chooses a complete path through a stem's declared cut graph. Exact dynamic
 programming accounts for downstream cuts; on the plan's six-arc example it returns $29 where greedy returns $23.
 Waste requires an explicit arc. Stem weights multiply quantity and money exactly, each stem has one pattern per
@@ -439,6 +446,7 @@ cargo run -p fforest-market --example bucking_probe
 cargo run -p fforest-market --example bucking_quota_probe
 cargo run -p fforest-market --example harvest_bucking_probe
 cargo run -p fforest-market --example harvest_cash_probe
+cargo run -p fforest-market --example harvest_stock_probe
 cargo run -p fforest-market --example physical_rotation
 cargo run -p fforest-market --example custody_probe
 cargo run -p fforest-market --example degrade_probe

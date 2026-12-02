@@ -4,7 +4,7 @@ Status: partial implementation of BD-191, BD-192, BD-193, BD-194, BD-197 and BD-
 monthly-haul-assessment-v1, whole-trip-truck-capacity-v1, fixed-stock-allocation-v1, supplied-arc-bucking-v1,
 supplied-custody-v1, supplied-degradation-v1, allocation-custody-v1, supplied-quota-bucking-v1 and
 supplied-bucking-quotas-v1, dated-fleet-period-throughput-v1, supplied-log-merchandising-v1 and
-delivered-custody-invoicing-v1 and supplied-harvest-bucking-v1.
+delivered-custody-invoicing-v1, supplied-harvest-bucking-v1 and supplied-harvest-stock-v1.
 Arithmetic is exact and pure.
 
 ## Purpose, layer, closure and unlock
@@ -110,6 +110,40 @@ stems, with exact $29,000 DP versus $23,000 greedy netback and zero residual tre
 cover exact partial-cohort packing, stale and cross-world cuts, missing/duplicate profiles, geometry,
 unit changes, complete tops/waste coverage, resource failures and canonical reordered inputs.
 All fixture economics and profiles are Assumed. Full BD-207 and its acceptance gate remain open.
+
+### Committed harvest to custody stock
+
+`custody::harvest::admit_harvest_stock` admits only an immutable `HarvestBuckingReport`. Each selected optimal
+arc becomes a source lot with its already weighted exact quantity; acreage and removed tree density are
+never multiplied a second time. The retained line binds the record, stem, original profile, chosen pattern,
+arc, product, proposed destination and original physical cut date. A proposed destination is not a delivery.
+Positive waste needs an explicit supplied product identity and stays on hand until a later disposal event;
+zero-quantity waste remains in the admission receipt without creating an artificial lot.
+
+The transition appends to an immutable custody opening and preserves original cohorts, retired lot identities,
+source clocks, event history and delivery/disposal exits. Per-product opening plus admitted stock must equal
+closing stock exactly. Every validation, chronology, accounting or resource failure returns no next state.
+One shared exact work allowance covers the bounded transition and its conservation checks.
+
+Physical-cut identity is independent of prices, profile evidence, acreage and landing. Admissions also retain
+their physical boundary and consumed opening/closing digests. A second use of an opening or an alternative
+same-boundary fork refuses; a genuine successive cut may start from the previous admitted residual closing.
+These guards survive splits, merges, deliveries and disposals, including after all source lots have exited.
+They protect the supplied history, not arbitrary fabricated fresh openings or separate history branches.
+The boundary guard is shared with `receive_harvest_custody`: changing admission APIs cannot spend an opening
+twice, and valid successive residual cuts may pass through either API. The two waste treatments stay explicit:
+that API retains unproductized residue separately, while this admission requires a supplied waste product for
+positive waste placed into on-hand stock. Both receipt histories remain intact through subsequent replay.
+
+States created solely from supplied openings or `receive_harvest_custody` retain their existing v1 bytes and
+identity. The first `admit_harvest_stock` selects explicit v2 state serialization; mixed states retain both
+immutable harvest receipt histories through later custody replay.
+These are local canonical diagnostic records, not admitted FMT-LOT-1, legal title, field-operation evidence,
+verified grades or delivery authority. No biological taper or mass estimate is inferred from geometry.
+
+Tests: `cargo test -p fforest-market --test harvest_stock`. Example:
+`cargo run -p fforest-market --example harvest_stock_probe` admits selected output, delivers a source lot,
+retains the remainder and demonstrates refusal of a second admission of the physical cut.
 
 The bucking::merchandising module exports LogCandidate, CandidatePrice, WasteCut, MerchandisingStem,
 CandidateDecision, MerchandisingReport and compile_merchandising. LogCandidate provides usable geometry,

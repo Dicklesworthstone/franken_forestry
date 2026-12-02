@@ -1,0 +1,7 @@
+# BD-024 planted fixture `layer-qualified-back-edge` (layout: crates/xtask/src/planted.rs).
+description = "fforest-growth (K1) names fforest_ledger::ledger::LedgerRecord (S1) by a fully qualified path, no `use` (FFOREST-REF-524: layer order)."
+owner_bead = "BD-005"
+check = "check-layers"
+code = 524
+exit = 8
+needle = "`fforest-growth` (K1) imports `fforest-ledger::ledger::LedgerRecord` (S1) via path"

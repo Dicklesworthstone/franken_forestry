@@ -1,0 +1,6 @@
+@@ old
+[dependencies]
+@@ new
+[dependencies]
+fforest-value = { path = "../fforest-value" }
+@@ end

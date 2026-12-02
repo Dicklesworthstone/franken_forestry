@@ -1,0 +1,7 @@
+# BD-024 planted fixture `layer-alias-reexport` (layout: crates/xtask/src/planted.rs).
+description = "fforest-growth (K1) reaches fforest-ledger (S1) through `use fforest_ledger as l;` and a `pub use` re-export chain (shim, then the crate root) (FFOREST-REF-524: aliases resolve to their target)."
+owner_bead = "BD-005"
+check = "check-layers"
+code = 524
+exit = 8
+needle = "(S1) via alias"

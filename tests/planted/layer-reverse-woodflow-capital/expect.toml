@@ -1,0 +1,8 @@
+# BD-024 planted fixture `layer-reverse-woodflow-capital` (layout: crates/xtask/src/planted.rs).
+description = "In the full-graph fixture, fforest-woodflow (K2, M2) depends on and imports fforest-capital (K4, M4): the reverse of `woodflow < capital` (FFOREST-REF-524). Checked with `check-layers --full-graph`; the tree itself is unchanged."
+owner_bead = "BD-005"
+check = "check-layers"
+code = 524
+exit = 8
+needle = "`fforest-woodflow` (K2) imports `fforest-capital::Capital` (K4) via use"
+args = ["--full-graph", "crates/xtask/tests/fixtures/layers/full_graph"]

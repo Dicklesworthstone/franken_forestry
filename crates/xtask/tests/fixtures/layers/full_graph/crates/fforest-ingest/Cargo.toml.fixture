@@ -1,0 +1,20 @@
+[package]
+name = "fforest-ingest"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "fforest-ingest"
+path = "src/bin/fforest-ingest.rs"
+
+[dependencies]
+fforest-authz = { path = "../fforest-authz" }
+fforest-belief = { path = "../fforest-belief" }
+fforest-cards = { path = "../fforest-cards" }
+fforest-claim = { path = "../fforest-claim" }
+fforest-core = { path = "../fforest-core" }
+fforest-growth = { path = "../fforest-growth" }
+fforest-hazard = { path = "../fforest-hazard" }
+fforest-landbase = { path = "../fforest-landbase" }
+fforest-obligations = { path = "../fforest-obligations" }

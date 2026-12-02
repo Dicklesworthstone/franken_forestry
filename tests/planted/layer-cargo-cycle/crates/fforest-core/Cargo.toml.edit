@@ -1,0 +1,8 @@
+@@ old
+publish.workspace = true
+@@ new
+publish.workspace = true
+
+[dev-dependencies]
+fforest-claim = { path = "../fforest-claim" }
+@@ end

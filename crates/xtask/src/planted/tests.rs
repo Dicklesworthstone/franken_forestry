@@ -30,7 +30,7 @@ type Listed = (
     Option<&'static str>,
 );
 
-const LISTED: [Listed; 27] = [
+const LISTED: [Listed; 33] = [
     (
         "fsqlite-in-main",
         "BD-011",
@@ -163,6 +163,50 @@ const LISTED: [Listed; 27] = [
         None,
     ),
     ("slot-13", "BD-004", "check-allowlist", Some(523), None),
+    // BD-024: GATE-LAYER-01's controls (§31.10, the bead's planted layer fixtures; the reverse ones run with
+    // `check-layers --full-graph`).
+    (
+        "layer-qualified-back-edge",
+        "BD-005",
+        "check-layers",
+        Some(524),
+        None,
+    ),
+    (
+        "layer-alias-reexport",
+        "BD-005",
+        "check-layers",
+        Some(524),
+        None,
+    ),
+    (
+        "layer-cargo-cycle",
+        "BD-005",
+        "check-layers",
+        Some(524),
+        None,
+    ),
+    (
+        "layer-reverse-regime-schedule",
+        "BD-005",
+        "check-layers",
+        Some(524),
+        None,
+    ),
+    (
+        "layer-reverse-schedule-value",
+        "BD-005",
+        "check-layers",
+        Some(524),
+        None,
+    ),
+    (
+        "layer-reverse-woodflow-capital",
+        "BD-005",
+        "check-layers",
+        Some(524),
+        None,
+    ),
     (
         "runtime-import-in-growth",
         "BD-005",

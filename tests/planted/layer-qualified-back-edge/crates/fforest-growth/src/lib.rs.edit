@@ -1,0 +1,8 @@
+@@ old
+pub mod state;
+@@ new
+pub mod state;
+
+/// Planted (BD-024): a K1 -> S1 back-edge through a fully qualified path, no `use`.
+pub fn planted_record(_: fforest_ledger::ledger::LedgerRecord) {}
+@@ end

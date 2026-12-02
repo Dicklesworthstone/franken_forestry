@@ -1,0 +1,13 @@
+[package]
+name = "fforest-hazard"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+fforest-authz = { path = "../fforest-authz" }
+fforest-cards = { path = "../fforest-cards" }
+fforest-claim = { path = "../fforest-claim" }
+fforest-core = { path = "../fforest-core" }
+fforest-growth = { path = "../fforest-growth" }
+fforest-landbase = { path = "../fforest-landbase" }

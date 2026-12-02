@@ -1,0 +1,7 @@
+@@ old
+pub struct Woodflow;
+@@ new
+use fforest_capital::Capital;
+
+pub struct Woodflow;
+@@ end

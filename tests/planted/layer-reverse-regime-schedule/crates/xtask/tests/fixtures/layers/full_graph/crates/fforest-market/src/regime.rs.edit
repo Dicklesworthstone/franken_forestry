@@ -1,0 +1,7 @@
+@@ old
+pub struct MarketRegime;
+@@ new
+use fforest_schedule::Schedule;
+
+pub struct MarketRegime;
+@@ end

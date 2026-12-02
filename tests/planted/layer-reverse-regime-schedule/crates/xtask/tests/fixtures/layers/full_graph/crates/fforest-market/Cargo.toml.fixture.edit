@@ -1,0 +1,6 @@
+@@ old
+[dependencies]
+@@ new
+[dependencies]
+fforest-schedule = { path = "../fforest-schedule" }
+@@ end

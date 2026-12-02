@@ -1,0 +1,6 @@
+@@ old
+[dependencies]
+@@ new
+[dependencies]
+fforest-ledger = { path = "../fforest-ledger" }
+@@ end

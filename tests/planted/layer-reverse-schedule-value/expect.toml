@@ -1,0 +1,8 @@
+# BD-024 planted fixture `layer-reverse-schedule-value` (layout: crates/xtask/src/planted.rs).
+description = "In the full-graph fixture, fforest-schedule (K3) depends on and imports fforest-value (K4): the reverse of `schedule < value` (FFOREST-REF-524). Checked with `check-layers --full-graph`; the tree itself is unchanged."
+owner_bead = "BD-005"
+check = "check-layers"
+code = 524
+exit = 8
+needle = "`fforest-schedule` (K3) imports `fforest-value::Value` (K4) via use"
+args = ["--full-graph", "crates/xtask/tests/fixtures/layers/full_graph"]

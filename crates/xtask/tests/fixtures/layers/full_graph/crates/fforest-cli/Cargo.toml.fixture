@@ -1,0 +1,39 @@
+[package]
+name = "fforest-cli"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "fforest"
+path = "src/bin/fforest.rs"
+
+[dependencies]
+fforest-acctpack = { path = "../fforest-acctpack" }
+fforest-authd = { path = "../fforest-authd" }
+fforest-authz = { path = "../fforest-authz" }
+fforest-belief = { path = "../fforest-belief" }
+fforest-bench-pnwbc = { path = "../fforest-bench-pnwbc" }
+fforest-capital = { path = "../fforest-capital" }
+fforest-carbon = { path = "../fforest-carbon" }
+fforest-cards = { path = "../fforest-cards" }
+fforest-claim = { path = "../fforest-claim" }
+fforest-core = { path = "../fforest-core" }
+fforest-effects = { path = "../fforest-effects" }
+fforest-fa-bridge = { path = "../fforest-fa-bridge" }
+fforest-field = { path = "../fforest-field" }
+fforest-growth = { path = "../fforest-growth" }
+fforest-gym = { path = "../fforest-gym" }
+fforest-hazard = { path = "../fforest-hazard" }
+fforest-landbase = { path = "../fforest-landbase" }
+fforest-ledger = { path = "../fforest-ledger" }
+fforest-market = { path = "../fforest-market" }
+fforest-mill = { path = "../fforest-mill" }
+fforest-obligations = { path = "../fforest-obligations" }
+fforest-runtime = { path = "../fforest-runtime" }
+fforest-schedule = { path = "../fforest-schedule" }
+fforest-score = { path = "../fforest-score" }
+fforest-simbridge = { path = "../fforest-simbridge" }
+fforest-value = { path = "../fforest-value" }
+fforest-verify = { path = "../fforest-verify" }
+fforest-woodflow = { path = "../fforest-woodflow" }

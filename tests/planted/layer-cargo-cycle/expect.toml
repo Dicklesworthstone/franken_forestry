@@ -1,0 +1,7 @@
+# BD-024 planted fixture `layer-cargo-cycle` (layout: crates/xtask/src/planted.rs).
+description = "fforest-core (S0) gains a dev-dependency on fforest-claim (K0), which depends on fforest-core: a Cargo cycle through a test edge (FFOREST-REF-524: S0 depends on std only)."
+owner_bead = "BD-005"
+check = "check-layers"
+code = 524
+exit = 8
+needle = "dev dependency `fforest-core` (S0) → `fforest-claim` (K0)"

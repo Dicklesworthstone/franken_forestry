@@ -1323,3 +1323,349 @@ fn module_tree_follows_mod_declarations() {
     .collect();
     assert_eq!(got, want);
 }
+
+// ------------------------------------------------------------------------------------------------ GATE-LAYER-01 (BD-024)
+
+/// A control run in-process: `check-layers <args>` in the scratch tree, printed exactly as the binary prints it.
+fn in_process(scratch: &Path, args: &[String]) -> Result<controls::Output, String> {
+    let (code, out, err) = run(args, scratch);
+    Ok(controls::Output {
+        exit: i32::from(code),
+        stdout: out.into_bytes(),
+        stderr: err.into_bytes(),
+    })
+}
+
+fn no_controls(_: &Path, _: &[String]) -> Result<controls::Output, String> {
+    panic!("no control runs without fixtures")
+}
+
+/// A fresh repository-relative graph path under `target/` for one measurement.
+fn graph_out(tag: &str) -> PathBuf {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("clock after 1970")
+        .as_nanos();
+    PathBuf::from(format!(
+        "target/gate-layer-test/{tag}-{}-{nanos}/layergraph.json",
+        std::process::id()
+    ))
+}
+
+/// The full-graph fixture, materialized, with each `(file, old, new)` applied (the old text occurs once), checked
+/// against the committed registry.
+fn full_graph_with(edits: &[(&str, &str, &str)]) -> Outcome {
+    let reg = load_registry(&repo()).expect("layers.toml");
+    let dir = materialize(&repo(), &repo().join(FULL_GRAPH)).expect("materialize");
+    for (rel, old, new) in edits {
+        let p = dir.join(rel);
+        let text = fs::read_to_string(&p).expect("fixture file");
+        assert_eq!(text.matches(old).count(), 1, "{rel}: {old:?}");
+        fs::write(&p, text.replacen(old, new, 1)).expect("edit");
+    }
+    let pkgs = packages(&dir).expect("cargo metadata of the full graph");
+    let read = |rel: &str| fs::read_to_string(dir.join(rel)).ok();
+    evaluate(&reg, &pkgs, &read)
+}
+
+fn add_dep(krate: &str, dep: &str) -> (String, &'static str, String) {
+    (
+        format!("crates/{krate}/Cargo.toml"),
+        "[dependencies]\n",
+        format!("[dependencies]\n{dep} = {{ path = \"../{dep}\" }}\n"),
+    )
+}
+
+/// How to bring the full-graph fixture back in line with registries/layers.toml. Until it is rerun after a [[module]]
+/// or [[edge]] change, full_m0_m4_graph_zero_findings fails: a new row or order is not exercised, or a removed one
+/// leaves an edge check-layers refuses.
+const REGEN: &str = "the full-graph fixture is stale against registries/layers.toml: regenerate it with \
+                     `python3 -I crates/xtask/tests/fixtures/layers/gen_full_graph.py` and commit it with the change";
+
+#[test]
+fn full_m0_m4_graph_zero_findings() {
+    let o = check_full_graph(&repo(), &repo().join(FULL_GRAPH)).expect("the full graph checks");
+    assert_eq!(lines(&o), Vec::<String>::new(), "{REGEN}");
+    let reg = load_registry(&repo()).expect("layers.toml");
+    let packages: BTreeSet<&str> = o.graph.targets.iter().map(|t| t.krate.as_str()).collect();
+    let crate_rows: BTreeSet<&str> = reg
+        .modules
+        .iter()
+        .map(|m| m.path.as_str())
+        .filter(|p| !p.contains("::"))
+        .collect();
+    assert_eq!(
+        packages, crate_rows,
+        "one stub crate per package row; {REGEN}"
+    );
+    // Every [[module]] row is an endpoint of some module edge, and every [[edge]] order is exercised.
+    for m in &reg.modules {
+        assert!(
+            o.graph.edges.iter().any(|e| e.via != "cargo"
+                && [&e.from, &e.to]
+                    .iter()
+                    .any(|p| reg.row(p).is_some_and(|r| r.path == m.path))),
+            "row {} is in no module edge; {REGEN}",
+            m.path
+        );
+    }
+    for r in &reg.edges {
+        assert!(
+            o.graph
+                .edges
+                .iter()
+                .any(|e| e.via != "cargo" && within(&e.from, &r.from) && within(&e.to, &r.to)),
+            "[[edge]] {} -> {} is not exercised; {REGEN}",
+            r.from,
+            r.to
+        );
+    }
+    // The orders the bead names, and the layers the table lets each depend on.
+    for (from, to) in [
+        ("fforest-schedule", "fforest-market::regime"),
+        ("fforest-value", "fforest-schedule"),
+        ("fforest-capital", "fforest-woodflow"),
+        ("fforest-capital", "fforest-value"),
+        ("fforest-woodflow", "fforest-market::contracts"),
+        ("fforest-market::regime::slate", "fforest-market::regime"),
+        ("fforest-gym::seal", "fforest-gym::arena"),
+        ("fforest-gym::fforest-sealer", "fforest-value"),
+    ] {
+        assert!(
+            o.graph.edges.iter().any(|e| e.via != "cargo"
+                && reg.row(&e.from).is_some_and(|r| r.path == from)
+                && within(&e.to, to)
+                && e.verdict == "allowed"),
+            "no allowed edge {from} -> {to}"
+        );
+    }
+    assert!(o.graph.edges.iter().all(|e| e.verdict == "allowed"));
+    // Metamorphic: an allowed edge the crate order leaves out (market::value K4 -> schedule K3) keeps 0 findings.
+    let (f, old, new) = add_dep("fforest-market", "fforest-schedule");
+    let o = full_graph_with(&[
+        (&f, old, &new),
+        (
+            "crates/fforest-market/src/value.rs",
+            "pub struct MarketValue;",
+            "use fforest_schedule::Schedule;\n\npub struct MarketValue;",
+        ),
+    ]);
+    clean(&o);
+    assert_eq!(
+        edge(
+            &o,
+            "fforest-market::value",
+            "fforest-schedule::Schedule",
+            "use"
+        )
+        .verdict,
+        "allowed"
+    );
+}
+
+#[test]
+fn layer_graph_edge_verdict_524_on_back_edge() {
+    // Reversing each named order flips the full graph to 524; the reversed edge carries verdict 524.
+    for (krate, dep, file, anchor, import, from, to) in [
+        (
+            "fforest-market",
+            "fforest-schedule",
+            "crates/fforest-market/src/regime.rs",
+            "pub struct MarketRegime;",
+            "use fforest_schedule::Schedule;",
+            "fforest-market::regime",
+            "fforest-schedule::Schedule",
+        ),
+        (
+            "fforest-schedule",
+            "fforest-value",
+            "crates/fforest-schedule/src/lib.rs",
+            "pub struct Schedule;",
+            "use fforest_value::Value;",
+            "fforest-schedule",
+            "fforest-value::Value",
+        ),
+        (
+            "fforest-woodflow",
+            "fforest-capital",
+            "crates/fforest-woodflow/src/lib.rs",
+            "pub struct Woodflow;",
+            "use fforest_capital::Capital;",
+            "fforest-woodflow",
+            "fforest-capital::Capital",
+        ),
+    ] {
+        let (f, old, new) = add_dep(krate, dep);
+        let added = format!("{import}\n\n{anchor}");
+        let o = full_graph_with(&[(&f, old, &new), (file, anchor, &added)]);
+        let (nf, nt) = (format!("`{from}`"), format!("imports `{to}`"));
+        has_524(&o, &[nf.as_str(), nt.as_str(), "via use"]);
+        assert_eq!(edge(&o, from, to, "use").verdict, "524", "{from} -> {to}");
+    }
+}
+
+#[test]
+fn layer_graph_sorted_and_p8_canonical() {
+    let o = check_full_graph(&repo(), &repo().join(FULL_GRAPH)).expect("the full graph checks");
+    let bytes = encode_graph(&o.graph);
+    let v = p8::decode(&bytes).expect("canonical P-8");
+    assert_eq!(p8::encode(&v).expect("encode"), bytes);
+    for w in o.graph.edges.windows(2) {
+        assert!(
+            (&w[0].from, &w[0].to, &w[0].via) < (&w[1].from, &w[1].to, &w[1].via),
+            "{w:?}"
+        );
+    }
+    for w in o.graph.targets.windows(2) {
+        assert!(w[0] < w[1], "{w:?}");
+    }
+    for e in &o.graph.edges {
+        assert!(VIAS.contains(&e.via.as_str()), "{e:?}");
+    }
+    let vias: BTreeSet<&str> = o.graph.edges.iter().map(|e| e.via.as_str()).collect();
+    assert!(
+        ["cargo", "use", "reexport"]
+            .iter()
+            .all(|v| vias.contains(v)),
+        "{vias:?}"
+    );
+    for t in &o.graph.targets {
+        for f in ["default", "all"] {
+            assert!(
+                o.graph
+                    .targets
+                    .iter()
+                    .any(
+                        |u| (&u.krate, &u.kind, &u.target) == (&t.krate, &t.kind, &t.target)
+                            && u.features == f
+                    ),
+                "{t:?} lacks {f}"
+            );
+        }
+    }
+    let kinds: BTreeSet<&str> = o.graph.targets.iter().map(|t| t.kind.as_str()).collect();
+    assert_eq!(kinds, ["bin", "lib"].into_iter().collect());
+}
+
+#[test]
+fn gate_measure_binds_layer_graph_digest() {
+    let out = graph_out("digest");
+    let doc =
+        gate_measure(&repo(), Path::new(FULL_GRAPH), &[], &out, &no_controls).expect("measure");
+    let bytes = fs::read(repo().join(&out)).expect("the written graph");
+    let shown = out.to_string_lossy().into_owned();
+    assert_eq!(
+        doc.results[2],
+        (
+            "layer_graph".to_owned(),
+            graph_digest(&bytes).to_hex(),
+            true
+        )
+    );
+    assert_eq!(
+        doc.results[1],
+        ("full_graph_findings".to_owned(), "0".to_owned(), true)
+    );
+    let tree = check(&repo()).expect("the tree checks");
+    assert_eq!(
+        doc.results[0],
+        (
+            "findings".to_owned(),
+            tree.refusals.len().to_string(),
+            tree.refusals.is_empty()
+        )
+    );
+    assert_eq!(encode_graph(&tree.graph), bytes, "the graph is the tree's");
+    assert_eq!(
+        doc.thresholds,
+        vec![("back_edges".to_owned(), "0".to_owned())]
+    );
+    for input in [
+        LAYERS_TOML,
+        "Cargo.toml",
+        "ingest/Cargo.toml",
+        "crates/xtask/tests/fixtures/layers/full_graph/Cargo.toml.fixture",
+        shown.as_str(),
+    ] {
+        assert!(
+            doc.inputs.iter().any(|i| i == input),
+            "{input} not in {:?}",
+            doc.inputs
+        );
+    }
+    let mut sorted = doc.inputs.clone();
+    sorted.sort();
+    assert_eq!(sorted, doc.inputs);
+    assert_eq!((doc.n, doc.n_eff, doc.synthetic), (1, None, false));
+    assert!(doc.controls.is_empty());
+    let p8_doc = gates::encode_measure_doc(&doc);
+    assert_eq!(gates::parse_measure_doc(&p8_doc).expect("parses"), doc);
+    // Metamorphic: measuring the same tree again gives the same graph digest.
+    let again = gate_measure(
+        &repo(),
+        Path::new(FULL_GRAPH),
+        &[],
+        &graph_out("digest-again"),
+        &no_controls,
+    )
+    .expect("measure");
+    assert_eq!(again.results[2], doc.results[2]);
+}
+
+#[test]
+fn gate_measure_controls_in_order() {
+    let doc = gate_measure(
+        &repo(),
+        Path::new(FULL_GRAPH),
+        &GATE_CONTROLS,
+        &graph_out("controls"),
+        &in_process,
+    )
+    .expect("measure");
+    let got: Vec<(&str, i64, Option<i64>, i64)> = doc
+        .controls
+        .iter()
+        .map(|c| (c.fixture.as_str(), c.expected, c.observed, c.exit))
+        .collect();
+    let want: Vec<(&str, i64, Option<i64>, i64)> = GATE_CONTROLS
+        .iter()
+        .map(|f| (*f, 524, Some(524), 8))
+        .collect();
+    assert_eq!(got, want);
+    let digests: BTreeSet<[u8; 32]> = doc.controls.iter().map(|c| c.digest).collect();
+    assert_eq!(
+        digests.len(),
+        GATE_CONTROLS.len(),
+        "each control's output differs"
+    );
+    assert_eq!(
+        doc.results[1],
+        ("full_graph_findings".to_owned(), "0".to_owned(), true)
+    );
+    // A planted fixture of another check is refused, not recorded.
+    let err = gate_measure(
+        &repo(),
+        Path::new(FULL_GRAPH),
+        &["early-carbon"],
+        &graph_out("controls-wrong"),
+        &in_process,
+    )
+    .expect_err("an allowlist fixture");
+    assert!(err.message.contains("not a check-layers control"), "{err}");
+}
+
+#[test]
+fn full_graph_flag_checks_the_fixture() {
+    let base = repo();
+    let args: Vec<String> = ["--full-graph", FULL_GRAPH].map(str::to_owned).to_vec();
+    let (code, out, err) = run(&args, &base);
+    assert_eq!((code, err.as_str()), (0, ""), "{out}");
+    assert!(
+        out.starts_with(&format!(
+            "check-layers: ok (full graph {FULL_GRAPH}): 34 packages"
+        )),
+        "{out}"
+    );
+    let (code, _, err) = run(&["--full-graph".to_owned()], &base);
+    assert_eq!(code, 2, "{err}");
+}

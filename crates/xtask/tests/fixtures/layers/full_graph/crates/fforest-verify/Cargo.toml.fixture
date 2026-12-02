@@ -1,0 +1,27 @@
+[package]
+name = "fforest-verify"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+fforest-acctpack = { path = "../fforest-acctpack" }
+fforest-authz = { path = "../fforest-authz" }
+fforest-belief = { path = "../fforest-belief" }
+fforest-bench-pnwbc = { path = "../fforest-bench-pnwbc" }
+fforest-capital = { path = "../fforest-capital" }
+fforest-carbon = { path = "../fforest-carbon" }
+fforest-cards = { path = "../fforest-cards" }
+fforest-claim = { path = "../fforest-claim" }
+fforest-core = { path = "../fforest-core" }
+fforest-field = { path = "../fforest-field" }
+fforest-growth = { path = "../fforest-growth" }
+fforest-gym = { path = "../fforest-gym" }
+fforest-hazard = { path = "../fforest-hazard" }
+fforest-landbase = { path = "../fforest-landbase" }
+fforest-market = { path = "../fforest-market" }
+fforest-mill = { path = "../fforest-mill" }
+fforest-obligations = { path = "../fforest-obligations" }
+fforest-schedule = { path = "../fforest-schedule" }
+fforest-value = { path = "../fforest-value" }
+fforest-woodflow = { path = "../fforest-woodflow" }

@@ -1,0 +1,12 @@
+@@ old
+pub mod state;
+@@ new
+pub mod state;
+pub mod planted_shim;
+
+pub use planted_shim::GrowthLedgerRecord;
+use fforest_ledger as l;
+
+/// Planted (BD-024): a K1 -> S1 back-edge through a crate alias.
+pub fn planted_record(_: l::ledger::LedgerRecord) {}
+@@ end

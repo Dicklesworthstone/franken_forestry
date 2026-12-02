@@ -31,12 +31,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::allowlist::ClosureId;
 use crate::blake3::{self, ContentHash};
+use crate::gates::{self, MeasureDoc, controls};
 use crate::{p8, toml};
 
 pub const LAYERS_TOML: &str = "registries/layers.toml";
@@ -1729,57 +1731,250 @@ pub fn check(root: &Path) -> Result<Outcome, LayersError> {
     Ok(evaluate(&reg, &pkgs, &read))
 }
 
-/// `xtask check-layers [--root DIR] [--graph PATH]`: 0 clean, 8 on any 524 (the graph is still written), 5 on an
-/// unreadable input, 2 usage.
-pub fn check_command(args: &[String]) -> u8 {
-    let (mut root, mut graph) = (PathBuf::from("."), None);
+// ------------------------------------------------------------------------------------------------ full graph
+
+/// The complete §31.5 M0–M4 graph fixture (BD-024): one stub crate per package row, its boundary modules as modules,
+/// and every import the table allows under one acyclic crate order. Its manifests are stored as `Cargo.toml.fixture`,
+/// so no stub is a crate directory of the checked tree (INV-SCOPE-1); [`check_full_graph`] materializes it.
+pub const FULL_GRAPH: &str = "crates/xtask/tests/fixtures/layers/full_graph";
+/// Where [`check_full_graph`] materializes the fixture, under the checked root (ignored build output, left in place).
+pub const FULL_GRAPH_SCRATCH: &str = "target/layers-full-graph";
+/// Where GATE-LAYER-01's measurement mode writes the tree's FMT-LAYERGRAPH-1 graph (B3D-WP-00F-6).
+pub const GATE_GRAPH: &str = "target/gate/GATE-LAYER-01/layergraph.json";
+/// GATE-LAYER-01's planted controls (BD-024), in record order; each refuses FFOREST-REF-524 with exit 8. The three
+/// `layer-reverse-*` fixtures edit the full-graph fixture and check it with `--full-graph`; the others edit the tree.
+pub const GATE_CONTROLS: [&str; 7] = [
+    "layer-qualified-back-edge",
+    "layer-alias-reexport",
+    "layer-cargo-cycle",
+    "layer-reverse-regime-schedule",
+    "layer-reverse-schedule-value",
+    "layer-reverse-woodflow-capital",
+    "runtime-import-in-growth",
+];
+
+/// Copy the fixture at `fixture` to a fresh directory under `<root>/target/layers-full-graph/`, each `*.fixture` file
+/// under its name without the suffix; returns the directory.
+pub fn materialize(root: &Path, fixture: &Path) -> Result<PathBuf, LayersError> {
+    let base = root.join(FULL_GRAPH_SCRATCH);
+    fs::create_dir_all(&base).map_err(|e| io_error(format!("`{}`: {e}", base.display())))?;
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    let mut dir = None;
+    for n in 0..1000u32 {
+        let d = base.join(format!("{}-{nanos}-{n}", std::process::id()));
+        match fs::create_dir(&d) {
+            Ok(()) => {
+                dir = Some(d);
+                break;
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(io_error(format!("`{}`: {e}", d.display()))),
+        }
+    }
+    let dir = dir.ok_or_else(|| io_error(format!("`{FULL_GRAPH_SCRATCH}`: no free directory")))?;
+    let files = crate::planted::files_under(fixture);
+    if files.is_empty() {
+        return Err(io_error(format!(
+            "full-graph fixture `{}` holds no files",
+            fixture.display()
+        )));
+    }
+    for rel in files {
+        let to = dir.join(rel.strip_suffix(".fixture").unwrap_or(&rel));
+        if let Some(parent) = to.parent() {
+            fs::create_dir_all(parent)
+                .map_err(|e| io_error(format!("`{}`: {e}", parent.display())))?;
+        }
+        fs::copy(fixture.join(&rel), &to).map_err(|e| io_error(format!("`{rel}`: {e}")))?;
+    }
+    Ok(dir)
+}
+
+/// Check the full-graph fixture at `fixture` against `<root>/registries/layers.toml`. Refusals name the fixture's own
+/// relative paths.
+pub fn check_full_graph(root: &Path, fixture: &Path) -> Result<Outcome, LayersError> {
+    let reg = load_registry(root)?;
+    let dir = materialize(root, fixture)?;
+    let pkgs = packages(&dir)?;
+    let read = |rel: &str| fs::read_to_string(dir.join(rel)).ok();
+    Ok(evaluate(&reg, &pkgs, &read))
+}
+
+// ------------------------------------------------------------------------------------------------ GATE-LAYER-01
+
+/// The repository files GATE-LAYER-01 reads: the registry, each present closure's workspace manifest, the full-graph
+/// fixture's workspace manifest and the written graph (sorted; the recorder hashes and stores each, which is how the
+/// graph becomes a GATE-LAYER-01 evidence blob).
+pub fn measure_inputs(root: &Path, full_graph: &Path, graph_out: &Path) -> Vec<String> {
+    let slash = |p: &Path| p.to_string_lossy().replace('\\', "/");
+    let mut inputs = vec![
+        LAYERS_TOML.to_owned(),
+        format!("{}/Cargo.toml.fixture", slash(full_graph)),
+        slash(graph_out),
+    ];
+    for closure in ClosureId::ALL {
+        if let Some(rel) = closure.root() {
+            let manifest = if rel.is_empty() {
+                "Cargo.toml".to_owned()
+            } else {
+                format!("{rel}/Cargo.toml")
+            };
+            if root.join(&manifest).is_file() {
+                inputs.push(manifest);
+            }
+        }
+    }
+    inputs.sort();
+    inputs.dedup();
+    inputs
+}
+
+/// GATE-LAYER-01's measurement document (BD-024; B3D-WP-00-12 (2), B3D-WP-00F-6). The tree at `root` is checked and its
+/// resolved graph written to `graph_out` (relative to `root`); the full-graph fixture at `full_graph` (relative to
+/// `root`) is checked against the same registry; each of `fixtures` is a control run through `invoke`, expecting 524.
+/// `results` are `findings` and `full_graph_findings` (met at 0) and `layer_graph`, the graph's
+/// derive_key("FMT-LAYERGRAPH-1") digest; `thresholds` `back_edges` 0; `n` 1, `n_eff` null, `synthetic` false.
+pub fn gate_measure(
+    root: &Path,
+    full_graph: &Path,
+    fixtures: &[&str],
+    graph_out: &Path,
+    invoke: &controls::Invoke<'_>,
+) -> Result<MeasureDoc, LayersError> {
+    let tree = check(root)?;
+    let digest = write_graph(&tree.graph, &root.join(graph_out))?;
+    let full = check_full_graph(root, &root.join(full_graph))?;
+    let specs: Vec<(&str, u16)> = fixtures.iter().map(|f| (*f, REFUSAL_CODE)).collect();
+    let controls = controls::run(root, "check-layers", &specs, invoke).map_err(io_error)?;
+    let count = |name: &str, n: usize| (name.to_owned(), n.to_string(), n == 0);
+    Ok(MeasureDoc {
+        inputs: measure_inputs(root, full_graph, graph_out),
+        thresholds: vec![("back_edges".to_owned(), "0".to_owned())],
+        results: vec![
+            count("findings", tree.refusals.len()),
+            count("full_graph_findings", full.refusals.len()),
+            ("layer_graph".to_owned(), digest.to_hex(), true),
+        ],
+        controls,
+        n: 1,
+        n_eff: None,
+        synthetic: false,
+        ..MeasureDoc::default()
+    })
+}
+
+// ------------------------------------------------------------------------------------------------ CLI
+
+/// What `check-layers <args>` prints, with relative paths taken from `base`: (exit, stdout, stderr). The binary prints
+/// it unchanged; unit tests run controls in-process through it.
+pub fn run(args: &[String], base: &Path) -> (u8, String, String) {
+    let (mut root, mut graph, mut full) = (base.to_path_buf(), None, None);
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match (a.as_str(), it.next()) {
-            ("--root", Some(v)) => root = PathBuf::from(v),
-            ("--graph", Some(v)) => graph = Some(PathBuf::from(v)),
+            ("--root", Some(v)) => root = base.join(v),
+            ("--graph", Some(v)) => graph = Some((v.clone(), base.join(v))),
+            ("--full-graph", Some(v)) => full = Some((v.clone(), base.join(v))),
             _ => {
-                eprintln!("usage: xtask check-layers [--root DIR] [--graph PATH]");
-                return 2;
+                return (
+                    2,
+                    String::new(),
+                    "usage: xtask check-layers [--root DIR] [--graph PATH] [--full-graph DIR]\n"
+                        .to_owned(),
+                );
             }
         }
     }
-    let o = match check(&root) {
-        Ok(o) => o,
-        Err(e) => {
-            eprintln!("{e}");
-            return e.exit();
-        }
+    let (mut out, mut err) = (String::new(), String::new());
+    let o = match &full {
+        None => check(&root),
+        Some((_, dir)) => check_full_graph(&root, dir),
     };
-    if let Some(path) = &graph {
+    let o = match o {
+        Ok(o) => o,
+        Err(e) => return (e.exit(), out, format!("{e}\n")),
+    };
+    if let Some((shown, path)) = &graph {
         match write_graph(&o.graph, path) {
-            Ok(d) => println!(
-                "check-layers: graph {} ({} edges, {} targets) derive_key({GRAPH_DOMAIN}) {}",
-                path.display(),
-                o.graph.edges.len(),
-                o.graph.targets.len(),
-                d.to_hex()
-            ),
-            Err(e) => {
-                eprintln!("{e}");
-                return e.exit();
+            Ok(d) => {
+                let _ = writeln!(
+                    out,
+                    "check-layers: graph {shown} ({} edges, {} targets) derive_key({GRAPH_DOMAIN}) {}",
+                    o.graph.edges.len(),
+                    o.graph.targets.len(),
+                    d.to_hex()
+                );
             }
+            Err(e) => return (e.exit(), out, format!("{e}\n")),
         }
     }
+    let what = full
+        .as_ref()
+        .map_or_else(String::new, |(shown, _)| format!(" (full graph {shown})"));
     if o.refusals.is_empty() {
-        println!(
-            "check-layers: ok: {} packages, {} targets, {} cargo edges, {} module edges, 0 violations",
+        let _ = writeln!(
+            out,
+            "check-layers: ok{what}: {} packages, {} targets, {} cargo edges, {} module edges, 0 violations",
             o.packages,
             o.graph.targets.len() / 2,
             o.cargo_edges,
             o.module_edges
         );
-        0
+        (0, out, err)
     } else {
         for r in &o.refusals {
-            eprintln!("{r}");
+            let _ = writeln!(err, "{r}");
         }
-        EXIT_CODE
+        (EXIT_CODE, out, err)
+    }
+}
+
+/// Under `xtask gate record`: measure the tree (controls run as child processes of this executable) and write the
+/// document to `path`; returns the summary line.
+fn measure_command(root: &Path, path: &Path) -> Result<String, LayersError> {
+    let exe = std::env::current_exe()
+        .map_err(|e| io_error(format!("gate measure: the running xtask: {e}")))?;
+    let invoke = controls::spawn(&exe, "check-layers");
+    let doc = gate_measure(
+        root,
+        Path::new(FULL_GRAPH),
+        &GATE_CONTROLS,
+        Path::new(GATE_GRAPH),
+        &invoke,
+    )?;
+    controls::write(path, &doc).map_err(io_error)?;
+    Ok(controls::summary("check-layers", &doc))
+}
+
+/// `xtask check-layers [--root DIR] [--graph PATH] [--full-graph DIR]`: 0 clean, 8 on any 524 (the graph is still
+/// written), 5 on an unreadable input, 2 usage. `--full-graph DIR` checks the full-graph fixture at DIR (materialized
+/// under `<root>/target/`) against `<root>/registries/layers.toml` instead of the tree. With `FFOREST_GATE_MEASURE` set
+/// (under `xtask gate record`, BD-024) a tree check also writes GATE-LAYER-01's measurement document, adding one
+/// summary line to stderr; an input it cannot read leaves no document (the recorder then refuses 240).
+pub fn check_command(args: &[String]) -> u8 {
+    let (code, out, err) = run(args, Path::new("."));
+    print!("{out}");
+    eprint!("{err}");
+    let root = args
+        .iter()
+        .position(|a| a == "--root")
+        .and_then(|i| args.get(i + 1))
+        .map_or_else(|| PathBuf::from("."), PathBuf::from);
+    let measured = code != 2 && code != 5 && !args.iter().any(|a| a == "--full-graph");
+    match std::env::var_os(gates::MEASURE_ENV).filter(|_| measured) {
+        Some(path) => match measure_command(&root, Path::new(&path)) {
+            Ok(line) => {
+                eprintln!("{line}");
+                code
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                if code == 0 { e.exit() } else { code }
+            }
+        },
+        None => code,
     }
 }
 

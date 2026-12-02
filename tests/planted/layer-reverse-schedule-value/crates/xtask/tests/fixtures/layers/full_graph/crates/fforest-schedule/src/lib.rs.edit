@@ -1,0 +1,7 @@
+@@ old
+pub struct Schedule;
+@@ new
+use fforest_value::Value;
+
+pub struct Schedule;
+@@ end

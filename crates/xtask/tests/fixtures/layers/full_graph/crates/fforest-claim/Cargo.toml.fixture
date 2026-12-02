@@ -1,0 +1,8 @@
+[package]
+name = "fforest-claim"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+fforest-core = { path = "../fforest-core" }

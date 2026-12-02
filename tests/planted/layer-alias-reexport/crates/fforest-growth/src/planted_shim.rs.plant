@@ -1,0 +1,2 @@
+//! Planted (BD-024): a K1 -> S1 back-edge through a renamed re-export, re-exported again at the crate root.
+pub use fforest_ledger::ledger::LedgerRecord as GrowthLedgerRecord;

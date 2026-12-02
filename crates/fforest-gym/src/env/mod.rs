@@ -343,6 +343,7 @@ impl<E> StepError<E> {
 
 #[derive(Debug)]
 pub struct StepReceipt {
+    environment: Digest32,
     opening: Digest32,
     closing: Digest32,
     decision: Digest32,
@@ -356,6 +357,10 @@ pub struct StepReceipt {
     trace: Digest32,
 }
 impl StepReceipt {
+    /// Initial environment identity already bound into the supplied step bytes.
+    pub fn environment_binding(&self) -> Digest32 {
+        self.environment
+    }
     pub fn opening(&self) -> Digest32 {
         self.opening
     }
@@ -547,6 +552,9 @@ impl<S: Clone> AnnualEnvironment<S> {
     }
     pub fn binding(&self) -> Digest32 {
         self.binding
+    }
+    pub fn policy_identity(&self) -> Digest32 {
+        self.policy
     }
 
     pub fn checkpoint(&self) -> Result<Checkpoint<S>, RefusalCode> {
@@ -809,6 +817,7 @@ impl<S: Clone> AnnualEnvironment<S> {
             chain.extend_from_slice(&digest.0);
             staged.trace = Digest32::derive("FFOREST-SUPPLIED-ENV-1/trace", &chain);
             let receipt = StepReceipt {
+                environment: self.binding,
                 opening,
                 closing,
                 decision: decision.source,

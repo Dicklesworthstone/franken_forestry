@@ -1,8 +1,10 @@
 # Supplied bounded comparison contract
 
 Status: the fixed-n `bounded-mean-1` numerical kernel from §27.9, partial BD-730.
-This pure K4 module depends only on S0 core. It performs no I/O, native floating
+The numerical bounded/discounted modules depend only on S0 core. They perform no I/O, native floating
 arithmetic, random sampling, ledger writes, proof authentication or promotion.
+The separate [episode adapter](episode/CONTRACT.md) joins supplied physical
+execution and market cash to a partial operating endpoint.
 
 ## Frozen design and trusted review
 
@@ -128,6 +130,6 @@ degeneracy. `examples/bounded_comparison_probe.rs` demonstrates the difference
 between a point gain and a gain whose approximation enclosure crosses zero.
 
 Sealed world generation, empirical calibration, authenticated proof review,
-durable alpha allocation, eligible baseline production, actual owner-cash scoring,
+durable alpha allocation, eligible baseline production, complete owner-value scoring,
 promotion and authority remain separate integration work. This slice does not
 close the whole BD-730 acceptance gate.

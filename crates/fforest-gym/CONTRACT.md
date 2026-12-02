@@ -1,7 +1,8 @@
 # fforest-gym contract
 
-Status: supplied policy decision kernel and annual policy-to-forest environment
-implemented (partial BD-231/233/234, §27.4). The sealed environment,
+Status: supplied policies, annual forest execution, partial operating-cash
+valuation and bounded paired comparisons implemented (partial BD-231/233/234/239/730).
+The sealed environment,
 authoritative policy/trace formats and arena remain planned.
 
 ## Purpose, layer, closure and unlock
@@ -10,7 +11,9 @@ Owns (§31.4 atlas): sealed worlds, env, policies, baselines, scores, arena;
 the future fforest-sealer bin uses a separate OS user (INV-P1).
 The implemented wire, policy, env and score modules are pure K4. The wire and
 policy value layer uses S0 fforest-core; env composes the K1 fforest-growth
-annual cycle. A policy adapter implements env::Controller, preserving the
+annual cycle. The episode operating-cash adapter also composes K3 fforest-market
+custody, contract replay and dated valuation; the numerical comparisons use S0.
+A policy adapter implements env::Controller, preserving the
 policy-to-env dependency direction. These modules do not read files, clocks,
 environment variables, network services, runtime state or sealed-world data.
 Closure: main.
@@ -309,6 +312,17 @@ outward logarithm/square-root bounds, approximation-aware paired contrasts and
 the complete required-comparison intersection. See
 [`score/CONTRACT.md`](src/score/CONTRACT.md) for its trusted review boundary,
 one-sided error semantics, resource limits and pending durable/sealed integration.
+
+## Policy episode to operating cash
+
+`score::episode` connects complete annual policy traces and immutable harvest
+receipts to checked custody, delivery invoices, explicit payments and declared
+expenses. It produces dated partial operating PV and a conservative money
+enclosure while retaining all terminal stock and obligations unvalued. Its
+native terminal summaries require DeterministicPerIsa; financial arithmetic
+remains exact/outward. See
+[`episode/CONTRACT.md`](src/score/episode/CONTRACT.md) for complete joins, limits,
+known-answer examples and the boundary before full owner-value scoring.
 
 ## Split or retirement
 

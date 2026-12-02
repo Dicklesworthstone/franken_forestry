@@ -1,0 +1,111 @@
+# Supplied episode operating-cash contract
+
+Status: a functional policy-to-operating-cash slice of §27.9 / BD-239.
+The pure K4 adapter joins existing annual environment, K1 physical harvest and
+K3 custody/contract/dated-value APIs. It performs no I/O, payment submission,
+ledger mutation, calibration, sealing, terminal appraisal or promotion.
+
+## Endpoint and complete physical trace
+
+`evaluate_operating_cash` accepts an ended Sim `AnnualEnvironment`, its complete
+ordered `StepReceipt` chain and a supplied `OperatingCashEndpoint`. Only
+ExternalTruncation is supported. The endpoint declares total-cash support,
+rights, currency version/scale, economic basis, scenario draw, opening-time
+discount rate and source/availability. It cannot accept a caller terminal mark
+or relabel total contract cash as per-acre or per-share value. The horizon comes
+from the completed environment. Opening-time declarations remain trusted input
+facts; this API does not authenticate when a driver froze them.
+
+Every step must belong to the same initial environment and extend the exact
+trace chain. The final observation, live slab and stand clock must equal the
+supplied ending environment. Every nonzero physical cut needs exactly one
+matching immutable `HarvestBuckingReport` and `HarvestCustodyReport`. The whole
+original removal report must match; matching only a source label or total is
+insufficient. Final custody must retain precisely those ingress receipts and
+original lots, in the same world at the physical horizon. The adapter reads
+committed cuts and never removes trees again.
+
+## Accepted delivery, invoice and explicit payment
+
+An `EpisodeContract` joins the delivery-invoicing report to its final cumulative
+`CashReport`. The invoicing report must name the exact final custody snapshot.
+Each accepted delivery can be invoiced at most once, and only one final replay
+per contract is accepted. Later replay must preserve the frozen canonical
+contract, product and money declarations and the entire original event history
+as an unchanged prefix. Its through-time and knowledge time cannot move backward.
+Every invoice preserves its issuance facts, evidence and rounding proofs.
+
+Only unique explicit InvoicePayment receipts tied to those accepted-delivery
+invoices enter operating cash. An invoice, due date, recognized revenue or open
+receivable does not create cash. Advances and re-authored contract histories
+are outside this bridge. Uninvoiced deliveries and unpaid principal/holdback
+remain visible in terminal inventory. Report availability is retrospective and
+separate from each actor's decision-time observation.
+
+## Explicit costs, dates and conservative monetary bounds
+
+Every applied non-abstention action needs an explicit nonnegative `ActionExpense`,
+including zero. Its stable economic contribution identity binds the environment,
+step, tier and action ordinal independently of the declared amount. Costs may
+be prepaid but their settlement must stay inside the episode. Included carry
+requires exactly one explicit cost per annual interval, paid at its closing;
+exclusion requires a source available at opening. Missing, duplicate, foreign,
+future-known or differently denominated costs refuse.
+
+The adapter builds a checked scenario expense set and joins it to checked actual
+contract receipts with `CashSet::merge_checked`. This preserves scale, draw,
+evidence, availability and source lineage, including a zero-receipt hold policy.
+Evidence remains at most Assumed for these supplied expense declarations.
+DCF discounts signed cash at its actual settlement dates and rounds the total
+once. `discounted_enclosure` exports the original major-unit proof bounds to
+minor-unit score bounds with outward endpoint rounding.
+
+## Partial value and terminal inventory
+
+No terminal mark is accepted. Every supplied residual right remains
+`ValueCoverage::PartialValue`, even when the operating cash is positive.
+`operating_enclosure()` describes only the declared operating endpoint. It is
+not a bound on total ownership value and cannot, by itself, justify promotion.
+
+The report separately retains the exact terminal forest/clock/custody digests,
+per-stand physical stock summaries, active unsold lots with exact quantities,
+uninvoiced delivered-event identities, open invoice principal and holdback,
+and all regeneration obligation identities/statuses. These are unvalued assets
+and requirements; their absence from operating cash is explicit. A hard open
+regeneration requirement is not assigned an invented price. Stock-sensitive
+feasible continuation, once-only terminal liability assignment, full requirement
+assessment and absorption/disposition scoring remain separate work.
+
+## Determinism, resources and receipts
+
+All monetary arithmetic and interval exports remain exact/outward. The complete
+report also calculates native floating terminal density summaries, so its
+declared guarantee is `EPISODE_DETERMINISM = DeterministicPerIsa`. Exact and
+BitwisePortable requests refuse before the main work reservation. The report
+exposes and canonically binds its actual class.
+
+Ceilings bound 4,096 annual steps, 256 cuts, 256 contracts, 64 rights, 65,536 joined
+rows and 32MiB of admitted input/output bytes. Joined rows include terminal
+physical records, even for a hold forest. Logical row work is reserved before
+the joins, with cancellation checks between phases and at final publication.
+Each called exact-arithmetic kernel has a bounded caller-lowered work ceiling;
+this adapter does not claim one shared limb counter across those dependencies.
+Any failure returns no report and leaves environment, custody and contract
+objects unchanged.
+
+Canonical records use `FFOREST-SUPPLIED-OPERATING-CASH-1`. They bind environment,
+policy, complete trace, endpoint, physical/custody/invoice/payment identities,
+expense and carry declarations, complete DCF input/output records, conservative
+operating bounds, terminal inventory and determinism. They are supplied
+execution receipts, not the authoritative sealed score format.
+
+`tests/episode_cash.rs` exercises complete and unpaid payment paths, delayed
+settlement, unvalued terminal assets, source/context tampering, omitted/repeated
+physical and financial contributions, cost completeness, temporal availability,
+all cancellation polls, row budget, replay identity and determinism admission.
+The runnable `episode_cash` example executes both cut/replant and hold policies.
+Its synthetic zero-rate known answer is $160,000 received minus $7,000 action
+costs and $700 carry = $152,300 partial operating PV. Without payment, the same
+$160,000 invoice produces only -$7,700 cash and remains a receivable. The example
+retains 376.2 trees/ac and an unsold 1,600-tonne lot unvalued; its broad one-cluster
+paired comparison is Inconclusive.

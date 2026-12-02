@@ -7,3 +7,4 @@ publish.workspace = true
 [dependencies]
 fforest-core = { path = "../fforest-core" }
 fforest-growth = { path = "../fforest-growth" }
+fforest-market = { path = "../fforest-market" }

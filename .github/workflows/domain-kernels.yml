@@ -74,11 +74,12 @@ jobs:
           cargo run --locked -p fforest-verify --example monitors_probe
           cargo run --locked -p fforest-verify --example drift_probe
       - name: Test management decisions and atomic annual environments
-        run: cargo test --locked -p fforest-gym --test policy --test annual_env
+        run: cargo test --locked -p fforest-gym --test policy --test annual_env --test episode_cash
       - name: Run the supplied management policy example
         run: |
           cargo run --locked -p fforest-gym --example policy_probe
           cargo run --locked -p fforest-gym --example annual_policy
+          cargo run --locked -p fforest-gym --example episode_cash
       - name: Test conservative raw paired-mean comparisons
         run: cargo test --locked -p fforest-gym --test bounded_comparison --test discounted_enclosure
       - name: Run the bounded comparison known answer

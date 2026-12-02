@@ -3,6 +3,7 @@
 
 mod bounded;
 mod discounted;
+pub mod episode;
 mod record;
 
 pub use bounded::*;

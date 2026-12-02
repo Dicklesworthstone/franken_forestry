@@ -503,6 +503,20 @@ displayed rounded amounts, and refuses overflowing endpoints.
 The example uses explicitly synthetic proof admission. Durable alpha spending, authenticated proof review,
 sealed confirmation and promotion remain pending.
 
+The [episode operating-cash adapter](crates/fforest-gym/src/score/episode/CONTRACT.md) now connects the
+checked policy's complete annual trace to immutable cuts, merchandising, custody, accepted deliveries,
+invoices and explicit payments. It checks the complete source chain, retains the original contract history,
+requires every action cost and holding interval, and discounts payments at their actual settlement dates.
+No second harvest or conversion of an unpaid invoice into cash occurs.
+
+The `episode_cash` example receives $160,000 from an explicitly supplied payment and deducts $7,000 in
+action expenses plus $700 carry, giving $152,300 in partial operating PV at the supplied zero rate.
+Without that payment it reports -$7,700 cash and retains the $160,000 receivable. The ending forest,
+unsold wood, unpaid invoices and regeneration obligations stay visible and unvalued. The example also runs
+a hold policy and feeds the paired operating-cash interval into the bounded comparison, which returns
+Inconclusive with its broad one-cluster fixture. Stock-sensitive continuation and complete owner-value
+scoring remain unfinished.
+
 Run the implemented APIs with the pinned Rust toolchain:
 
 ```bash
@@ -513,7 +527,7 @@ cargo test -p fforest-landbase
 cargo test -p fforest-growth
 cargo test -p fforest-market
 cargo test -p fforest-verify
-cargo test -p fforest-gym --test policy --test annual_env --test bounded_comparison
+cargo test -p fforest-gym --test policy --test annual_env --test bounded_comparison --test discounted_enclosure --test episode_cash
 cargo test -p fforest-growth --test growth_posterior
 cargo test -p fforest-cli
 cargo run -p fforest-claim --example claim_probe
@@ -527,6 +541,7 @@ cargo run -p fforest-runtime --example growth_run
 cargo run -p fforest-gym --example policy_probe
 cargo run -p fforest-gym --example annual_policy
 cargo run -p fforest-gym --example bounded_comparison_probe
+cargo run -p fforest-gym --example episode_cash
 cargo run -p fforest-growth --example growth_posterior_probe
 cargo run -p fforest-market --example haul_probe
 cargo run -p fforest-market --example allocation_probe

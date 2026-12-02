@@ -1788,10 +1788,19 @@ fn l04_real_tree_steps(log: &mut Log, target_dir: &Path) {
         .output()
         .expect("cargo metadata");
     let meta = String::from_utf8_lossy(&out.stdout);
-    let fs_crates: Vec<&str> = meta
-        .split("\"name\":\"")
+    // Package names only. In format-version 1 a package object opens `{"name":"<package>","version":"`; target and
+    // dependency objects carry a `"name"` too, and asupersync's test targets (`fs_copy`, `fs_uring`, …) are not
+    // FrankenSim packages. fforest-verify is found by the same scan, so a scan that matched nothing fails the step.
+    let packages: Vec<&str> = meta
+        .split("{\"name\":\"")
         .skip(1)
-        .filter_map(|s| s.split('"').next())
+        .filter_map(|s| s.split_once("\",\"version\":\"").map(|(n, _)| n))
+        .filter(|n| !n.contains('"'))
+        .collect();
+    let verify_listed = packages.contains(&"fforest-verify");
+    let fs_crates: Vec<&str> = packages
+        .iter()
+        .copied()
         .filter(|n| n.starts_with("fs-") || n.starts_with("fs_"))
         .collect();
     log.step(
@@ -1799,11 +1808,11 @@ fn l04_real_tree_steps(log: &mut Log, target_dir: &Path) {
         &repo().join("Cargo.lock"),
         "`cargo metadata --locked --offline` of the workspace lists fforest-verify and no `fs-*` (FrankenSim) package",
         &format!(
-            "exit {:?}; fforest-verify listed {}; fs-* packages {fs_crates:?}",
+            "exit {:?}; {} packages; fforest-verify listed {verify_listed}; fs-* packages {fs_crates:?}",
             out.status.code(),
-            meta.contains("\"name\":\"fforest-verify\"")
+            packages.len()
         ),
-        out.status.success() && meta.contains("\"name\":\"fforest-verify\"") && fs_crates.is_empty(),
+        out.status.success() && verify_listed && fs_crates.is_empty(),
         out.status.code(),
     );
 }

@@ -1,6 +1,6 @@
 //! Projection and atomic advancement from supplied five-year model terms (ADR-GROW-07).
 
-use crate::state::{SlabError, StandView, TreeListKey, WorldTreeSlab};
+use crate::state::{SlabError, StandView, TreeListKey, TreeRecord, WorldTreeSlab};
 use fforest_core::canonical::Canonical;
 use fforest_core::ids::{LandbaseId, MemberId, WorldKind};
 use fforest_core::lift::hash::ContentHash;
@@ -170,44 +170,11 @@ impl BoundFiveYearTerms {
             return Err(ProjectionError::InvalidEndBoundary);
         }
         let projection = self.project(slab, context, years)?;
-        let stand = slab
-            .stand(&context.list)
-            .ok_or(ProjectionError::UnknownStand)?;
-        let mut records = Vec::with_capacity(projection.trees.len());
-        let mut packing = Vec::with_capacity(projection.trees.len());
-        let mut stored_tpa = Sum::default();
-        let mut stored_ba = Sum::default();
-        let mut tpa_rounding = Sum::default();
-        let mut ba_rounding = Sum::default();
-        for (mut record, tree) in stand.records().zip(&projection.trees) {
-            record.dbh_in = tree.dbh_in as f32;
-            record.ht_ft = tree.ht_ft as f32;
-            record.tpa = tree.surviving_tpa as f32;
-            let dbh = f64::from(record.dbh_in);
-            let tpa = f64::from(record.tpa);
-            let adjustment = TreePackingAdjustment {
-                rec_id: record.rec_id,
-                dbh_in: dbh - tree.dbh_in,
-                ht_ft: f64::from(record.ht_ft) - tree.ht_ft,
-                tpa: tpa - tree.surviving_tpa,
-            };
-            const K: f64 = std::f64::consts::PI / 576.;
-            stored_tpa.add(tpa);
-            stored_ba.add(K * dbh * dbh * tpa);
-            tpa_rounding.add(adjustment.tpa);
-            // Difference of squares preserves a small packing effect that a
-            // subtraction of two stand-scale basal areas could lose.
-            ba_rounding.add(K * adjustment.dbh_in * (dbh + tree.dbh_in) * tree.surviving_tpa);
-            ba_rounding.add(K * dbh * dbh * adjustment.tpa);
-            records.push(record);
-            packing.push(adjustment);
-        }
-        let storage = StandStorageSummary {
-            closing_tpa: stored_tpa.total(),
-            closing_ba_ft2_ac: stored_ba.total(),
-            tpa_rounding: tpa_rounding.total(),
-            ba_rounding_ft2_ac: ba_rounding.total(),
-        };
+        let PackedProjection {
+            records,
+            storage,
+            packing,
+        } = pack_projection(slab, &projection)?;
         let closing = slab
             .replace_records(&context.list, self.opening, records)
             .map_err(ProjectionError::Storage)?;
@@ -221,6 +188,73 @@ impl BoundFiveYearTerms {
             packing,
         })
     }
+}
+
+/// Shared by single-stand and atomic batch advancement. This is deliberately
+/// crate-private: mutable public reports are never accepted as commit inputs.
+pub(crate) struct PackedProjection {
+    pub records: Vec<TreeRecord>,
+    pub storage: StandStorageSummary,
+    pub packing: Vec<TreePackingAdjustment>,
+}
+
+pub(crate) fn pack_projection(
+    slab: &WorldTreeSlab,
+    projection: &StandProjection,
+) -> Result<PackedProjection, ProjectionError> {
+    let stand = slab
+        .stand(&projection.context.list)
+        .ok_or(ProjectionError::UnknownStand)?;
+    if stand.record_digest() != projection.opening {
+        return Err(ProjectionError::OpeningChanged);
+    }
+    if stand
+        .record_ids()
+        .iter()
+        .copied()
+        .ne(projection.trees.iter().map(|tree| tree.rec_id))
+    {
+        return Err(ProjectionError::RecordRosterMismatch);
+    }
+    let mut records = Vec::with_capacity(projection.trees.len());
+    let mut packing = Vec::with_capacity(projection.trees.len());
+    let mut stored_tpa = Sum::default();
+    let mut stored_ba = Sum::default();
+    let mut tpa_rounding = Sum::default();
+    let mut ba_rounding = Sum::default();
+    for (mut record, tree) in stand.records().zip(&projection.trees) {
+        record.dbh_in = tree.dbh_in as f32;
+        record.ht_ft = tree.ht_ft as f32;
+        record.tpa = tree.surviving_tpa as f32;
+        let dbh = f64::from(record.dbh_in);
+        let tpa = f64::from(record.tpa);
+        let adjustment = TreePackingAdjustment {
+            rec_id: record.rec_id,
+            dbh_in: dbh - tree.dbh_in,
+            ht_ft: f64::from(record.ht_ft) - tree.ht_ft,
+            tpa: tpa - tree.surviving_tpa,
+        };
+        const K: f64 = std::f64::consts::PI / 576.;
+        stored_tpa.add(tpa);
+        stored_ba.add(K * dbh * dbh * tpa);
+        tpa_rounding.add(adjustment.tpa);
+        // Difference of squares preserves a small packing effect that a
+        // subtraction of two stand-scale basal areas could lose.
+        ba_rounding.add(K * adjustment.dbh_in * (dbh + tree.dbh_in) * tree.surviving_tpa);
+        ba_rounding.add(K * dbh * dbh * adjustment.tpa);
+        records.push(record);
+        packing.push(adjustment);
+    }
+    Ok(PackedProjection {
+        records,
+        storage: StandStorageSummary {
+            closing_tpa: stored_tpa.total(),
+            closing_ba_ft2_ac: stored_ba.total(),
+            tpa_rounding: tpa_rounding.total(),
+            ba_rounding_ft2_ac: ba_rounding.total(),
+        },
+        packing,
+    })
 }
 
 #[derive(Debug, PartialEq)]

@@ -133,8 +133,11 @@ The [batch projection adapter](crates/fforest-growth/src/projection_batch.rs) ev
 shared work budget. It charges growth years before each stand, preserves canonical list order and returns a result
 only after the whole batch and its final cancellation check succeed. Duplicate lists, stale bindings and mismatched
 logical times refuse; the slab remains unchanged. The adapter reports the existing kernel's per-ISA determinism
-and rejects requests for a stronger portable or exact guarantee. It does not provide runtime scheduling or atomic
-multi-stand state advancement.
+and rejects requests for a stronger portable or exact guarantee. `advance_batch` also applies those projections to
+the live slab: every opening, roster and packed record is validated before a final cancellation gate and an
+infallible commit of all affected stands. Late failure leaves the complete slab unchanged; successful results retain
+the closing contexts and explicit storage adjustments needed for the next period. This is in-memory atomicity,
+not a durable transaction or a calibrated biological model.
 
 Boundary harvests now debit the packed stand itself. They support thinning from below to residual tree density
 or basal area, proportional removal, and final harvest with explicit retention and waste disposition. Prepared

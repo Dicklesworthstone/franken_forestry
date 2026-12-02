@@ -8,7 +8,8 @@ use fforest_growth::projection::{
     BoundFiveYearTerms, FiveYearTerms, PartialCycleLaw, ProjectionError, StepContext,
 };
 use fforest_growth::projection_batch::{
-    PROJECTION_DETERMINISM, ProjectionBatchError, StandProjectionRequest, project_batch,
+    PROJECTION_DETERMINISM, ProjectionBatchError, StandAdvanceRequest, StandProjectionRequest,
+    advance_batch, project_batch,
 };
 use fforest_growth::state::{PackedOrigin, TreeListKey, TreeOrigin, TreeRecord, WorldTreeSlab};
 use std::cell::Cell;
@@ -131,10 +132,8 @@ fn complete_batch_matches_stand_kernel_and_has_canonical_order() {
     let f = Fixture::two_stands();
     let before = f.slab.digest();
     let control = ctl(&NeverCancel, 10);
-    let forward = project_batch(&control, &f.slab, &[f.request(0, 1), f.request(1, 2)])
-        .unwrap();
-    let reverse = project_batch(&control, &f.slab, &[f.request(1, 2), f.request(0, 1)])
-        .unwrap();
+    let forward = project_batch(&control, &f.slab, &[f.request(0, 1), f.request(1, 2)]).unwrap();
+    let reverse = project_batch(&control, &f.slab, &[f.request(1, 2), f.request(0, 1)]).unwrap();
     assert_eq!(forward, reverse);
     assert_eq!(forward.charged_stand_years, 3);
     assert_eq!(
@@ -423,4 +422,433 @@ fn empty_batch_spends_nothing_and_still_checks_cancellation() {
         }))
     );
     assert_eq!(probe.polls.get(), 2);
+}
+
+fn advance_request<'a>(
+    contexts: &'a [StepContext],
+    terms: &'a [BoundFiveYearTerms],
+    index: usize,
+    years: u8,
+    to: ForestTime,
+) -> StandAdvanceRequest<'a> {
+    StandAdvanceRequest {
+        terms: &terms[index],
+        context: &contexts[index],
+        years,
+        to,
+    }
+}
+
+#[test]
+fn atomic_advance_matches_individual_steps_and_preserves_other_stands() {
+    let mut f = Fixture::with_keys(vec![key(0, 0, "a"), key(0, 0, "b"), key(0, 0, "c")]);
+    f.terms[0] = BoundFiveYearTerms::bind(
+        &f.slab,
+        f.contexts[0].clone(),
+        MemberId::new("synthetic").unwrap(),
+        LAW,
+        vec![FiveYearTerms {
+            dds_in2: 0.3,
+            bark_ratio: 1.,
+            height_increment_ft: 0.7,
+            mortality_probability: 0.3,
+            ..terms()
+        }],
+    )
+    .unwrap();
+    let mut sequential = WorldTreeSlab::new(
+        f.slab
+            .keys()
+            .iter()
+            .map(|key| (key.clone(), f.slab.stand(key).unwrap().records().collect()))
+            .collect(),
+    )
+    .unwrap();
+    let unaffected: Vec<_> = f
+        .slab
+        .stand(&f.contexts[2].list)
+        .unwrap()
+        .records()
+        .collect();
+    let original = f
+        .slab
+        .stand(&f.contexts[0].list)
+        .unwrap()
+        .records()
+        .next()
+        .unwrap();
+    // Different explicit endpoints stay with their own request after sorting.
+    let to_a = ForestTime::EPOCH.checked_add_days(366).unwrap();
+    let to_b = ForestTime::EPOCH.checked_add_days(731).unwrap();
+    let expected_a = f.terms[0]
+        .advance(&mut sequential, &f.contexts[0], 1, to_a)
+        .unwrap();
+    let expected_b = f.terms[1]
+        .advance(&mut sequential, &f.contexts[1], 2, to_b)
+        .unwrap();
+    let result = advance_batch(
+        &ctl(&NeverCancel, 8),
+        &mut f.slab,
+        &[
+            advance_request(&f.contexts, &f.terms, 1, 2, to_b),
+            advance_request(&f.contexts, &f.terms, 0, 1, to_a),
+        ],
+    )
+    .unwrap();
+    assert_eq!(result.advances, vec![expected_a, expected_b]);
+    assert_eq!(f.slab.digest(), sequential.digest());
+    assert_eq!(result.charged_stand_years, 3);
+    assert_eq!(
+        result.remaining_budget,
+        WorkBudget {
+            stand_years: 5,
+            solver_iters: 7
+        }
+    );
+    assert_eq!(result.determinism, DeterminismClass::DeterministicPerIsa);
+    assert_ne!(result.advances[0].storage.tpa_rounding, 0.);
+    let stored = f
+        .slab
+        .stand(&f.contexts[0].list)
+        .unwrap()
+        .records()
+        .next()
+        .unwrap();
+    assert_eq!(
+        stored,
+        TreeRecord {
+            dbh_in: stored.dbh_in,
+            ht_ft: stored.ht_ft,
+            tpa: stored.tpa,
+            ..original
+        }
+    );
+    assert_eq!(
+        f.slab
+            .stand(&f.contexts[2].list)
+            .unwrap()
+            .records()
+            .collect::<Vec<_>>(),
+        unaffected
+    );
+}
+
+#[test]
+fn advancement_late_projection_overflow_keeps_all_openings() {
+    let mut f = Fixture::two_stands();
+    f.terms[1] = BoundFiveYearTerms::bind(
+        &f.slab,
+        f.contexts[1].clone(),
+        MemberId::new("overflow-fixture").unwrap(),
+        LAW,
+        vec![FiveYearTerms {
+            dds_in2: f32::MAX,
+            bark_ratio: f32::MIN_POSITIVE,
+            ..terms()
+        }],
+    )
+    .unwrap();
+    let before = f.slab.digest();
+    let to = ForestTime::from_micros(1);
+    assert_eq!(
+        advance_batch(
+            &ctl(&NeverCancel, 2),
+            &mut f.slab,
+            &[
+                advance_request(&f.contexts, &f.terms, 1, 1, to),
+                advance_request(&f.contexts, &f.terms, 0, 1, to),
+            ],
+        ),
+        Err(ProjectionBatchError::Projection {
+            list: f.contexts[1].list.clone(),
+            error: ProjectionError::OutsideSlabRange(9, "dbh_in"),
+        })
+    );
+    assert_eq!(f.slab.digest(), before);
+}
+
+#[test]
+fn advancement_late_stale_opening_and_context_mismatch_are_atomic() {
+    let mut f = Fixture::two_stands();
+    let to = ForestTime::from_micros(1);
+    let mut wrong = f.contexts[1].clone();
+    wrong.landbase = LandbaseId(Digest32([99; 32]));
+    let before = f.slab.digest();
+    assert_eq!(
+        advance_batch(
+            &ctl(&NeverCancel, 2),
+            &mut f.slab,
+            &[
+                advance_request(&f.contexts, &f.terms, 0, 1, to),
+                StandAdvanceRequest {
+                    terms: &f.terms[1],
+                    context: &wrong,
+                    years: 1,
+                    to,
+                },
+            ],
+        ),
+        Err(ProjectionBatchError::Projection {
+            list: f.contexts[1].list.clone(),
+            error: ProjectionError::ContextMismatch,
+        })
+    );
+    assert_eq!(f.slab.digest(), before);
+    f.slab
+        .add_records(vec![(f.contexts[1].list.clone(), vec![tree(10, 1.)])])
+        .unwrap();
+    let before = f.slab.digest();
+    assert_eq!(
+        advance_batch(
+            &ctl(&NeverCancel, 2),
+            &mut f.slab,
+            &[
+                advance_request(&f.contexts, &f.terms, 0, 1, to),
+                advance_request(&f.contexts, &f.terms, 1, 1, to),
+            ],
+        ),
+        Err(ProjectionBatchError::Projection {
+            list: f.contexts[1].list.clone(),
+            error: ProjectionError::OpeningChanged,
+        })
+    );
+    assert_eq!(f.slab.digest(), before);
+}
+
+#[test]
+fn advancement_preflight_checks_endpoints_duplicates_and_logical_time() {
+    let mut f = Fixture::two_stands();
+    let before = f.slab.digest();
+    let to = ForestTime::from_micros(1);
+    for invalid_to in [ForestTime::EPOCH, ForestTime::from_micros(-1)] {
+        assert_eq!(
+            advance_batch(
+                &ctl(&NeverCancel, 0),
+                &mut f.slab,
+                &[
+                    advance_request(&f.contexts, &f.terms, 0, 1, to),
+                    advance_request(&f.contexts, &f.terms, 1, 1, invalid_to),
+                ],
+            ),
+            Err(ProjectionBatchError::Projection {
+                list: f.contexts[1].list.clone(),
+                error: ProjectionError::InvalidEndBoundary,
+            })
+        );
+    }
+    let duplicate = advance_request(&f.contexts, &f.terms, 0, 1, to);
+    assert_eq!(
+        advance_batch(&ctl(&NeverCancel, 0), &mut f.slab, &[duplicate, duplicate]),
+        Err(ProjectionBatchError::DuplicateStand(
+            f.contexts[0].list.clone()
+        ))
+    );
+    let mut control = ctl(&NeverCancel, 0);
+    control.now = ForestTime::from_micros(1);
+    assert_eq!(
+        advance_batch(&control, &mut f.slab, &[duplicate]),
+        Err(ProjectionBatchError::LogicalTimeMismatch {
+            list: f.contexts[0].list.clone(),
+            now: control.now,
+            from: ForestTime::EPOCH,
+        })
+    );
+    assert_eq!(f.slab.digest(), before);
+}
+
+#[test]
+fn advancement_uses_one_budget_and_can_retry_from_unchanged_opening() {
+    let mut f = Fixture::two_stands();
+    let before = f.slab.digest();
+    let to = ForestTime::from_micros(1);
+    let requests = [
+        advance_request(&f.contexts, &f.terms, 1, 2, to),
+        advance_request(&f.contexts, &f.terms, 0, 1, to),
+    ];
+    for (allowance, at_step) in [(0, 0), (2, 1)] {
+        assert_eq!(
+            advance_batch(&ctl(&NeverCancel, allowance), &mut f.slab, &requests),
+            Err(ProjectionBatchError::Stopped(KernelStop::BudgetExhausted {
+                at_step
+            }))
+        );
+        assert_eq!(f.slab.digest(), before);
+    }
+    let result = advance_batch(&ctl(&NeverCancel, 3), &mut f.slab, &requests).unwrap();
+    assert_eq!(result.advances.len(), 2);
+    assert_eq!(result.charged_stand_years, 3);
+    assert_eq!(result.remaining_budget.stand_years, 0);
+    assert_ne!(f.slab.digest(), before);
+}
+
+#[test]
+fn advancement_cancels_at_every_boundary_including_after_all_staging() {
+    let mut f = Fixture::two_stands();
+    let before = f.slab.digest();
+    let to = ForestTime::from_micros(1);
+    let requests = [
+        advance_request(&f.contexts, &f.terms, 1, 2, to),
+        advance_request(&f.contexts, &f.terms, 0, 1, to),
+    ];
+    for (stop_at, at_step) in [(1, 0), (2, 0), (3, 1), (4, 2)] {
+        let probe = CancelOnPoll::new(stop_at);
+        assert_eq!(
+            advance_batch(&ctl(&probe, 3), &mut f.slab, &requests),
+            Err(ProjectionBatchError::Stopped(KernelStop::Cancelled {
+                at_step
+            }))
+        );
+        assert_eq!(probe.polls.get(), stop_at);
+        assert_eq!(f.slab.digest(), before);
+    }
+    let probe = CancelOnPoll::new(usize::MAX);
+    let result = advance_batch(&ctl(&probe, 3), &mut f.slab, &requests).unwrap();
+    assert_eq!(probe.polls.get(), requests.len() + 2);
+    assert_eq!(result.advances.len(), 2);
+    assert_ne!(f.slab.digest(), before);
+}
+
+#[test]
+fn advancement_rebinds_from_returned_closing_context_and_digest() {
+    let mut f = Fixture::two_stands();
+    let to = ForestTime::EPOCH.checked_add_days(366).unwrap();
+    let first = advance_batch(
+        &ctl(&NeverCancel, 2),
+        &mut f.slab,
+        &[
+            advance_request(&f.contexts, &f.terms, 0, 1, to),
+            advance_request(&f.contexts, &f.terms, 1, 1, to),
+        ],
+    )
+    .unwrap();
+    let closing = f.slab.digest();
+    assert_eq!(
+        advance_batch(
+            &ctl(&NeverCancel, 2),
+            &mut f.slab,
+            &[advance_request(&f.contexts, &f.terms, 0, 1, to)],
+        ),
+        Err(ProjectionBatchError::Projection {
+            list: f.contexts[0].list.clone(),
+            error: ProjectionError::OpeningChanged,
+        })
+    );
+    assert_eq!(f.slab.digest(), closing);
+    let contexts: Vec<_> = first
+        .advances
+        .iter()
+        .map(|step| step.closing_context.clone())
+        .collect();
+    let fresh: Vec<_> = contexts
+        .iter()
+        .map(|context| {
+            BoundFiveYearTerms::bind(
+                &f.slab,
+                context.clone(),
+                MemberId::new("re-evaluated").unwrap(),
+                LAW,
+                vec![FiveYearTerms {
+                    dds_in2: 0.,
+                    height_increment_ft: 0.,
+                    mortality_probability: 1. - 0.9_f64.powi(5),
+                    ..terms()
+                }],
+            )
+            .unwrap()
+        })
+        .collect();
+    let next = to.checked_add_days(365).unwrap();
+    let mut control = ctl(&NeverCancel, 2);
+    control.now = to;
+    let second = advance_batch(
+        &control,
+        &mut f.slab,
+        &[
+            advance_request(&contexts, &fresh, 0, 1, next),
+            advance_request(&contexts, &fresh, 1, 1, next),
+        ],
+    )
+    .unwrap();
+    for i in 0..2 {
+        assert_eq!(
+            second.advances[i].projection.opening,
+            first.advances[i].closing
+        );
+        assert_eq!(second.advances[i].closing_context.from, next);
+        assert_eq!(second.advances[i].storage.closing_tpa, 72. * (i + 1) as f64);
+    }
+}
+
+#[test]
+fn advancement_does_not_commit_edited_reports_or_claim_portable_math() {
+    let mut f = Fixture::two_stands();
+    let before = f.slab.digest();
+    let mut edited = project_batch(&ctl(&NeverCancel, 1), &f.slab, &[f.request(0, 1)]).unwrap();
+    edited.projections[0].trees[0].surviving_tpa = 9000.;
+    edited.projections[0].trees[0].dbh_in = 99.;
+    let request = advance_request(&f.contexts, &f.terms, 0, 1, ForestTime::from_micros(1));
+    for required in [DeterminismClass::Exact, DeterminismClass::BitwisePortable] {
+        let mut control = ctl(&NeverCancel, 1);
+        control.determinism = required;
+        assert_eq!(
+            advance_batch(&control, &mut f.slab, &[request]),
+            Err(ProjectionBatchError::UnsupportedDeterminism {
+                required,
+                available: DeterminismClass::DeterministicPerIsa,
+            })
+        );
+        assert_eq!(f.slab.digest(), before);
+    }
+    let mut control = ctl(&NeverCancel, 1);
+    control.determinism = DeterminismClass::ThreadVariant;
+    let result = advance_batch(&control, &mut f.slab, &[request]).unwrap();
+    assert_eq!(result.determinism, DeterminismClass::DeterministicPerIsa);
+    assert_eq!(control.determinism, DeterminismClass::ThreadVariant);
+    assert_ne!(result.advances[0].projection, edited.projections[0]);
+    assert_eq!(result.advances[0].storage.closing_tpa, 80.);
+}
+
+#[test]
+fn empty_advancement_batches_and_empty_list_steps_have_explicit_costs() {
+    let ctx = context(key(0, 0, "empty"));
+    let mut slab = WorldTreeSlab::new(vec![(ctx.list.clone(), vec![])]).unwrap();
+    let before = slab.digest();
+    let control = ctl(&NeverCancel, 0);
+    let empty = advance_batch(&control, &mut slab, &[]).unwrap();
+    assert!(empty.advances.is_empty());
+    assert_eq!(empty.remaining_budget, control.budget);
+    assert_eq!(empty.charged_stand_years, 0);
+    let probe = CancelOnPoll::new(2);
+    assert_eq!(
+        advance_batch(&ctl(&probe, 0), &mut slab, &[]),
+        Err(ProjectionBatchError::Stopped(KernelStop::Cancelled {
+            at_step: 0
+        }))
+    );
+    assert_eq!(slab.digest(), before);
+    let member = BoundFiveYearTerms::bind(
+        &slab,
+        ctx.clone(),
+        MemberId::new("empty").unwrap(),
+        LAW,
+        vec![],
+    )
+    .unwrap();
+    let to = ForestTime::from_micros(1);
+    let result = advance_batch(
+        &ctl(&NeverCancel, 1),
+        &mut slab,
+        &[StandAdvanceRequest {
+            terms: &member,
+            context: &ctx,
+            years: 1,
+            to,
+        }],
+    )
+    .unwrap();
+    assert_eq!(result.charged_stand_years, 1);
+    assert!(result.advances[0].projection.trees.is_empty());
+    assert_eq!(result.advances[0].storage.closing_tpa, 0.);
+    assert_eq!(result.advances[0].closing_context.from, to);
+    assert_eq!(slab.digest(), before);
 }

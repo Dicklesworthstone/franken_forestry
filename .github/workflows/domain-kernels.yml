@@ -44,6 +44,8 @@ jobs:
         run: cargo test --locked -p fforest-core --test random_identity --test kernel_control --test value_bridge
       - name: Test bounded growth batches and stand continuity
         run: cargo test --locked -p fforest-growth --test projection_batch --test partial_cycle --test regen --test cycle
+      - name: Test atomic slab publication
+        run: cargo test --locked -p fforest-growth --lib state::slab::batch_tests
       - name: Test exact harvest timing and dated cash integration
         run: cargo test --locked -p fforest-market --test timing --test dated_dcf --test owner_capture
       - name: Run the harvest-timing known-answer example

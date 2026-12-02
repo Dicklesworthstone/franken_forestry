@@ -109,6 +109,54 @@ ordering, aggregate exhaustion, charge-before-projection, stale later opening, d
 particle/realization keys, logical time, unchanged refusal semantics, all N+2 cancellation polls, truthful
 determinism and empty batches. Source review is complete; compilation is tracked by the domain-kernels CI job.
 
+### Atomic advancement of multiple stands (ADR-GROW-07, BD-041/150/155)
+
+`projection_batch::advance_batch` applies supplied member terms to multiple live lists with
+one shared work meter. It uses the same canonical admission and projection path as `project_batch`,
+then the same f32 packing and storage-adjustment arithmetic as single-stand `advance`.
+Every requested list advances or the complete slab remains unchanged. The API computes its own
+projections from bound terms; caller-edited public projection reports cannot be committed.
+
+Each `StandAdvanceRequest` includes an explicit ending `ForestTime`. All opening instants
+must equal `KernelCtl.now`, and each ending must be later than its opening. Different requests
+may retain different endings. These checks do not prove that an ending spans the requested
+number of site-calendar growth years: the caller resolves each boundary and retains the returned
+closing context. No 365-day conversion or shared civil-calendar mapping is inferred.
+
+After projecting and packing each stand, the slab validates every affected opening digest,
+complete record roster and stored value. It prepares closing digests in canonical list order
+and holds an exclusive borrow until commit. The final cancellation poll occurs after all
+validation, allocation and report preparation. A refusal, exhausted budget or cancellation
+before that point discards the staged records. Once live writes begin there are no further
+polls or fallible operations, so cancellation cannot leave the first stands advanced and the
+later stands unchanged. This is atomic at the function boundary; it is not a durable transaction.
+
+Only affected records are staged. Record IDs, offsets, non-growth metadata and neighboring lists
+remain unchanged, including zero-density records and listed empty stands. Success returns one
+`StandAdvance` per request, with its biological projection, actual stored closing digest,
+closing context and explicit f32 storage adjustments. Those adjustments remain separate from
+growth and mortality. An empty batch spends no work; stepping a listed empty stand still spends
+its requested stand-years and returns its supplied closing boundary.
+
+The original work meter remains active through the final gate. Every stand spends its requested
+years before projection, packing never recharges or renews the allowance, and successful execution
+polls cancellation N + 2 times for N requests. As with read-only batches, native math admits
+`DeterministicPerIsa` or weaker requirements and refuses `Exact` and `BitwisePortable`.
+Cancellation is cooperative between complete stand projection/packing steps; logical work units
+do not bound memory or wall time. There is no authoritative slab event clock, so no-op replay
+prevention and chronological treatment sequencing remain caller-owned.
+
+Public additions are `StandAdvanceRequest`, `StandAdvanceBatch` and `advance_batch`.
+The projection-batch tests cover parity with individual advances, storage effects and unaffected
+stands, explicit endpoints, late overflow/staleness/context mismatch, duplicate and time admission,
+aggregate budget refusal, cancellation through the final gate, honest determinism and rebinding
+the next period from returned closing contexts. Internal slab tests check late invalid replacements,
+changed rosters, duplicate or missing destinations, canonical zero storage and dropping a fully
+validated batch without mutation.
+
+Pinned-toolchain verification passes 19 projection-batch integration tests, 11 partial-cycle tests,
+12 regeneration tests and the four internal slab batch tests. This does not close the broader beads.
+
 ### Boundary harvests (ADR-REG-05, BD-181)
 
 prepare_harvest stages physical removals from one listed stand. From-below prescriptions target

@@ -1,12 +1,16 @@
-//! Read-only, all-or-nothing batches of supplied-term stand projections.
+//! All-or-nothing batches of supplied-term stand projections and advancement.
 //!
 //! This connects the existing projection kernel to the caller's logical clock,
-//! work allowance and cooperative cancellation probe. It does not evaluate a
-//! biological model, advance tree slabs, or provide runtime persistence.
+//! work allowance and cooperative cancellation probe. Advancement validates every
+//! affected slice before mutation. No biological model or runtime persistence is
+//! provided here.
 
-use crate::projection::{BoundFiveYearTerms, ProjectionError, StandProjection, StepContext};
-use crate::state::{TreeListKey, WorldTreeSlab};
-use fforest_core::kernelctl::{DeterminismClass, KernelCtl, KernelStop, WorkBudget};
+use crate::projection::{
+    BoundFiveYearTerms, PackedProjection, ProjectionError, StandAdvance, StandProjection,
+    StepContext, pack_projection,
+};
+use crate::state::{RecordReplacement, SlabError, TreeListKey, WorldTreeSlab};
+use fforest_core::kernelctl::{DeterminismClass, KernelCtl, KernelStop, WorkBudget, WorkMeter};
 use fforest_core::time::ForestTime;
 
 /// The existing projection uses native square root and transcendental functions.
@@ -22,6 +26,17 @@ pub struct StandProjectionRequest<'a> {
     pub years: u8,
 }
 
+/// One supplied-term advance to an explicit caller-resolved growth boundary.
+/// `to > context.from` is checked; mapping `years` to site-calendar dates remains
+/// the caller's responsibility, just as for `BoundFiveYearTerms::advance`.
+#[derive(Clone, Copy)]
+pub struct StandAdvanceRequest<'a> {
+    pub terms: &'a BoundFiveYearTerms,
+    pub context: &'a StepContext,
+    pub years: u8,
+    pub to: ForestTime,
+}
+
 /// Published only after every stand succeeds and the final cancellation poll.
 #[derive(Debug, PartialEq)]
 pub struct ProjectionBatch {
@@ -32,6 +47,17 @@ pub struct ProjectionBatch {
     /// Sum of the requested growth years, charged once for each distinct list.
     pub charged_stand_years: u64,
     /// Unused allowance; this kernel never spends solver iterations.
+    pub remaining_budget: WorkBudget,
+}
+
+/// Returned only after every requested list has been committed atomically.
+#[derive(Debug, PartialEq)]
+pub struct StandAdvanceBatch {
+    /// Biological estimates, storage adjustments and closing contexts, in full
+    /// canonical `TreeListKey` order. Each stand retains its own explicit `to`.
+    pub advances: Vec<StandAdvance>,
+    pub determinism: DeterminismClass,
+    pub charged_stand_years: u64,
     pub remaining_budget: WorkBudget,
 }
 
@@ -51,6 +77,8 @@ pub enum ProjectionBatchError {
         list: TreeListKey,
         error: ProjectionError,
     },
+    /// A replacement could not be validated; no affected list was written.
+    Storage(SlabError),
     Stopped(KernelStop),
 }
 
@@ -84,6 +112,126 @@ pub fn project_batch(
     slab: &WorldTreeSlab,
     requests: &[StandProjectionRequest<'_>],
 ) -> Result<ProjectionBatch, ProjectionBatchError> {
+    let mut meter = ctl.meter();
+    let ordered = admit_requests(ctl, &mut meter, requests)?;
+    let mut projections = Vec::with_capacity(ordered.len());
+    for index in ordered {
+        projections.push(project_one(&mut meter, slab, requests[index])?);
+    }
+    meter.checkpoint()?;
+    let remaining_budget = meter.remaining();
+    Ok(ProjectionBatch {
+        projections,
+        determinism: PROJECTION_DETERMINISM,
+        charged_stand_years: ctl.budget.stand_years - remaining_budget.stand_years,
+        remaining_budget,
+    })
+}
+
+/// Compute and commit every requested stand, or leave the entire slab unchanged.
+///
+/// This uses the same admission, projection and work meter as `project_batch`,
+/// then the same f32 packing and storage accounting as single-stand `advance`.
+/// Invalid closing boundaries are rejected before projecting any stand. Public
+/// mutable projection reports are never accepted as commit inputs.
+///
+/// All record rosters, opening digests and packed values are validated before
+/// the final cancellation poll. An exclusive slab borrow then protects those
+/// validated slices until an infallible commit; cancellation is not polled once
+/// live writes begin. This is atomic at the API boundary, not durable storage or
+/// a hardware transaction. Only affected records are staged, not a whole-world
+/// copy. Memory use is not bounded by the logical stand-year allowance.
+///
+/// Polls occur at admission, before each stand projection/packing step, and just
+/// before commit (N + 2 for N successful requests). Stops use the same meter and
+/// charged-stand count throughout; packing never renews or recharges the budget.
+///
+/// Keep each returned closing context for the next step and re-evaluate terms
+/// against that opening. The slab stores no authoritative event clock: no-op
+/// replay prevention and site-calendar mapping remain caller responsibilities.
+pub fn advance_batch(
+    ctl: &KernelCtl<'_>,
+    slab: &mut WorldTreeSlab,
+    requests: &[StandAdvanceRequest<'_>],
+) -> Result<StandAdvanceBatch, ProjectionBatchError> {
+    let mut meter = ctl.meter();
+    let projection_requests: Vec<_> = requests
+        .iter()
+        .map(|request| StandProjectionRequest {
+            terms: request.terms,
+            context: request.context,
+            years: request.years,
+        })
+        .collect();
+    let ordered = admit_requests(ctl, &mut meter, &projection_requests)?;
+    for &index in &ordered {
+        let request = &requests[index];
+        if request.to <= request.context.from {
+            return Err(ProjectionBatchError::Projection {
+                list: request.context.list.clone(),
+                error: ProjectionError::InvalidEndBoundary,
+            });
+        }
+    }
+
+    let mut packed = Vec::with_capacity(ordered.len());
+    let mut replacements = Vec::with_capacity(ordered.len());
+    for index in ordered {
+        let projection = project_one(&mut meter, slab, projection_requests[index])?;
+        let PackedProjection {
+            records,
+            storage,
+            packing,
+        } = pack_projection(slab, &projection).map_err(|error| {
+            ProjectionBatchError::Projection {
+                list: projection.context.list.clone(),
+                error,
+            }
+        })?;
+        replacements.push(RecordReplacement {
+            key: projection.context.list.clone(),
+            opening: projection.opening,
+            records,
+        });
+        packed.push((projection, requests[index].to, storage, packing));
+    }
+    let staged = slab
+        .prepare_record_batch(replacements)
+        .map_err(ProjectionBatchError::Storage)?;
+    // Allocate reports and clone their contexts before the last cancellation
+    // checkpoint. The live writes below cannot fail or return a partial batch.
+    let advances = packed
+        .into_iter()
+        .zip(staged.closing().iter().copied())
+        .map(|((projection, to, storage, packing), closing)| {
+            let mut closing_context = projection.context.clone();
+            closing_context.from = to;
+            StandAdvance {
+                projection,
+                closing_context,
+                closing,
+                storage,
+                packing,
+            }
+        })
+        .collect();
+    let remaining_budget = meter.remaining();
+    let result = StandAdvanceBatch {
+        advances,
+        determinism: PROJECTION_DETERMINISM,
+        charged_stand_years: ctl.budget.stand_years - remaining_budget.stand_years,
+        remaining_budget,
+    };
+    meter.checkpoint()?;
+    staged.commit();
+    Ok(result)
+}
+
+fn admit_requests(
+    ctl: &KernelCtl<'_>,
+    meter: &mut WorkMeter<'_>,
+    requests: &[StandProjectionRequest<'_>],
+) -> Result<Vec<usize>, ProjectionBatchError> {
     if !PROJECTION_DETERMINISM.satisfies(ctl.determinism) {
         return Err(ProjectionBatchError::UnsupportedDeterminism {
             required: ctl.determinism,
@@ -91,18 +239,18 @@ pub fn project_batch(
         });
     }
 
-    let mut meter = ctl.meter();
     meter.checkpoint()?;
-    let mut ordered: Vec<_> = requests.iter().collect();
-    ordered.sort_unstable_by(|a, b| a.context.list.cmp(&b.context.list));
+    let mut ordered: Vec<_> = (0..requests.len()).collect();
+    ordered.sort_unstable_by(|&a, &b| requests[a].context.list.cmp(&requests[b].context.list));
     for pair in ordered.windows(2) {
-        if pair[0].context.list == pair[1].context.list {
+        if requests[pair[0]].context.list == requests[pair[1]].context.list {
             return Err(ProjectionBatchError::DuplicateStand(
-                pair[0].context.list.clone(),
+                requests[pair[0]].context.list.clone(),
             ));
         }
     }
-    for request in &ordered {
+    for &index in &ordered {
+        let request = &requests[index];
         if request.context.from != ctl.now {
             return Err(ProjectionBatchError::LogicalTimeMismatch {
                 list: request.context.list.clone(),
@@ -118,25 +266,20 @@ pub fn project_batch(
         }
     }
 
-    let mut projections = Vec::with_capacity(ordered.len());
-    for request in ordered {
-        meter.step_stand_years(u64::from(request.years))?;
-        projections.push(
-            request
-                .terms
-                .project(slab, request.context, request.years)
-                .map_err(|error| ProjectionBatchError::Projection {
-                    list: request.context.list.clone(),
-                    error,
-                })?,
-        );
-    }
-    meter.checkpoint()?;
-    let remaining_budget = meter.remaining();
-    Ok(ProjectionBatch {
-        projections,
-        determinism: PROJECTION_DETERMINISM,
-        charged_stand_years: ctl.budget.stand_years - remaining_budget.stand_years,
-        remaining_budget,
-    })
+    Ok(ordered)
+}
+
+fn project_one(
+    meter: &mut WorkMeter<'_>,
+    slab: &WorldTreeSlab,
+    request: StandProjectionRequest<'_>,
+) -> Result<StandProjection, ProjectionBatchError> {
+    meter.step_stand_years(u64::from(request.years))?;
+    request
+        .terms
+        .project(slab, request.context, request.years)
+        .map_err(|error| ProjectionBatchError::Projection {
+            list: request.context.list.clone(),
+            error,
+        })
 }

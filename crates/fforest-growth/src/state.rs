@@ -5,6 +5,7 @@
 //! 711 commit identity. All finite IEEE-754 inputs are interpreted exactly.
 
 mod slab;
+pub(crate) use slab::RecordReplacement;
 pub use slab::{
     PackedOrigin, SlabError, StandDensity, StandView, TreeListKey, TreeOrigin, TreeRecord,
     WorldTreeSlab,

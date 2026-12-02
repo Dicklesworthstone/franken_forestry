@@ -1,5 +1,8 @@
 //! Packed tree lists in canonical (realization, particle, stand, record) order.
 
+#[cfg(test)]
+mod batch_tests;
+
 use fforest_core::ids::StandId;
 use fforest_core::lift::hash::{ContentHash, DomainHasher};
 use std::cmp::Ordering;
@@ -245,6 +248,46 @@ pub struct WorldTreeSlab {
     columns: Columns,
 }
 
+/// Kernel-owned replacement; public projection reports are not commit inputs.
+pub(crate) struct RecordReplacement {
+    pub key: TreeListKey,
+    pub opening: ContentHash,
+    pub records: Vec<TreeRecord>,
+}
+
+/// All validation and allocation precede this token. Its exclusive slab borrow
+/// prevents a changed opening between validation and the infallible commit.
+pub(crate) struct PreparedRecordBatch<'a> {
+    slab: &'a mut WorldTreeSlab,
+    replacements: Vec<(usize, Vec<TreeRecord>)>,
+    closing: Vec<ContentHash>,
+}
+
+impl PreparedRecordBatch<'_> {
+    /// Digests in canonical list order, ready before any live record is written.
+    pub(crate) fn closing(&self) -> &[ContentHash] {
+        &self.closing
+    }
+
+    /// No allocation, validation, cancellation poll or fallible operation may
+    /// follow the first write. Dropping the token instead leaves the slab intact.
+    pub(crate) fn commit(self) {
+        for (start, records) in self.replacements {
+            for (i, row) in records.into_iter().enumerate() {
+                let i = start + i;
+                self.slab.columns.species[i] = row.species;
+                self.slab.columns.origin[i] = row.origin;
+                self.slab.columns.dbh_in[i] = row.dbh_in;
+                self.slab.columns.ht_ft[i] = row.ht_ft;
+                self.slab.columns.tpa[i] = row.tpa;
+                self.slab.columns.cr_pct[i] = row.cr_pct;
+                self.slab.columns.defect[i] = row.defect;
+                self.slab.columns.damage[i] = row.damage;
+            }
+        }
+    }
+}
+
 fn prepare(
     lists: &mut [(TreeListKey, Vec<TreeRecord>)],
     mut count: usize,
@@ -329,41 +372,57 @@ impl WorldTreeSlab {
         opening: ContentHash,
         records: Vec<TreeRecord>,
     ) -> Result<ContentHash, SlabError> {
-        let index = self
-            .keys
-            .binary_search(key)
-            .map_err(|_| SlabError::UnknownList(key.clone()))?;
-        let prior = self.view_at(index);
-        if prior.record_digest() != opening {
-            return Err(SlabError::OpeningChanged(key.clone()));
-        }
-        let mut replacement = [(key.clone(), records)];
-        prepare(&mut replacement, 0)?;
-        let [(_, records)] = replacement;
-        if prior
-            .record_ids()
-            .iter()
-            .copied()
-            .ne(records.iter().map(|row| row.rec_id))
-        {
-            return Err(SlabError::RecordRosterMismatch(key.clone()));
-        }
-        let closing = TreeRecord::slice_digest(&records);
-        let start = self.offsets[index] as usize;
-        // No fallible operation follows the first write. The equal roster check
-        // above also proves every column index is in bounds.
-        for (i, row) in records.into_iter().enumerate() {
-            let i = start + i;
-            self.columns.species[i] = row.species;
-            self.columns.origin[i] = row.origin;
-            self.columns.dbh_in[i] = row.dbh_in;
-            self.columns.ht_ft[i] = row.ht_ft;
-            self.columns.tpa[i] = row.tpa;
-            self.columns.cr_pct[i] = row.cr_pct;
-            self.columns.defect[i] = row.defect;
-            self.columns.damage[i] = row.damage;
-        }
+        let staged = self.prepare_record_batch(vec![RecordReplacement {
+            key: key.clone(),
+            opening,
+            records,
+        }])?;
+        let closing = staged.closing()[0];
+        staged.commit();
         Ok(closing)
+    }
+
+    /// Validate every affected opening and replacement before exposing a commit
+    /// token. Roster equality proves all final column indices are in bounds and
+    /// keeps offsets, record identities and unaffected lists unchanged.
+    pub(crate) fn prepare_record_batch(
+        &mut self,
+        mut replacements: Vec<RecordReplacement>,
+    ) -> Result<PreparedRecordBatch<'_>, SlabError> {
+        replacements.sort_unstable_by(|a, b| a.key.cmp(&b.key));
+        if let Some(pair) = replacements.windows(2).find(|p| p[0].key == p[1].key) {
+            return Err(SlabError::DuplicateList(pair[0].key.clone()));
+        }
+        let mut ready = Vec::with_capacity(replacements.len());
+        let mut closing = Vec::with_capacity(replacements.len());
+        for replacement in replacements {
+            let index = self
+                .keys
+                .binary_search(&replacement.key)
+                .map_err(|_| SlabError::UnknownList(replacement.key.clone()))?;
+            let prior = self.view_at(index);
+            if prior.record_digest() != replacement.opening {
+                return Err(SlabError::OpeningChanged(replacement.key));
+            }
+            let mut list = [(replacement.key, replacement.records)];
+            prepare(&mut list, 0)?;
+            let [(key, records)] = list;
+            if prior
+                .record_ids()
+                .iter()
+                .copied()
+                .ne(records.iter().map(|row| row.rec_id))
+            {
+                return Err(SlabError::RecordRosterMismatch(key));
+            }
+            closing.push(TreeRecord::slice_digest(&records));
+            ready.push((self.offsets[index] as usize, records));
+        }
+        Ok(PreparedRecordBatch {
+            slab: self,
+            replacements: ready,
+            closing,
+        })
     }
 
     /// Merge new cohorts in one sequential rebuild. A late ID collision leaves

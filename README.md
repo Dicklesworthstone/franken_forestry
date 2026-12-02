@@ -144,6 +144,11 @@ reporting f32 storage effects separately. The continuity test starts with 100 tr
 remaining 60 with 15 deaths, then harvests only 45 survivors. Earlier removals never reappear. These are supplied
 physical prescriptions and member terms; treatment authority, taper and product-volume estimation remain pending.
 
+A committed cut can also return an immutable removal receipt for later merchandising.
+The same bucking optimizer accepts that receipt without cutting the living stand again, and
+preserves its original tree geometry, exact expansion weights and result identity. Failed
+profile attempts leave the receipt available for retry; stock admission still controls duplicate use.
+
 Planting now extends that sequence through first-year establishment. A supplied survival table selects species,
 site preparation and stock-specific rows, while distinct planting actions retain distinct cohorts. Establishment
 occurs at the explicit next growth-year boundary, with age-one geometry and survival applied once. Staged additions

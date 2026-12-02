@@ -3,7 +3,9 @@
 //! Profiles describe the exact opening tree records; they do not evaluate a
 //! biological taper law. The bridge derives cohort weights from the prepared
 //! cut, checks the entire supplied profile roster, compiles/optimizes the logs,
-//! and only then commits the physical removal. No failed call debits the slab.
+//! and only then commits the physical removal. Alternatively, an immutable
+//! committed-removal receipt can be merchandised after an annual cycle without
+//! cutting again. No failed call debits the slab.
 
 mod record;
 
@@ -32,7 +34,7 @@ use fforest_core::{
     units::{EvidenceClass, MeasUnit, MeasuredQty, QuantityKind, Ratio, UnitRegistry},
 };
 use fforest_growth::{
-    harvest::{HarvestError, HarvestReport, PreparedHarvest},
+    harvest::{CommittedHarvest, HarvestError, HarvestReport, PreparedHarvest},
     projection::StepContext,
     state::{TreeRecord, WorldTreeSlab},
 };
@@ -366,7 +368,73 @@ pub fn buck_harvest(
     economics: &BuckingContext<'_>,
     work_limit: u64,
 ) -> Result<HarvestBuckingReport, HaulError> {
-    let preview = harvest.preview();
+    let compiled = compile_harvest(
+        harvest.preview(), context, batch, products, economics, work_limit,
+    )?;
+    // First mutation, last fallible operation. PreparedHarvest checks the actual
+    // opening records again before writing any slab column.
+    let harvest = harvest.commit(slab, context).map_err(harvest_error)?;
+    Ok(compiled.finish(harvest))
+}
+
+/// Merchandise a previously committed physical removal without cutting again.
+///
+/// The constructor-private receipt can come from a boundary cut or an atomic
+/// annual cycle. Profiles still bind its original context and opening records,
+/// even if the living stand has since grown or been replanted. The same compile
+/// and optimization path as `buck_harvest` preserves its exact identities.
+///
+/// Borrowing the receipt permits retries and comparison of supplied profiles.
+/// Only a successful result contains saleable output. This method does not
+/// create custody stock; custody admission must fence reuse of the physical
+/// removal independently of the chosen profile or price alternative.
+pub fn buck_committed_harvest(
+    harvest: &CommittedHarvest,
+    context: &StepContext,
+    batch: HarvestProfileBatch,
+    products: &ProductRegistry,
+    economics: &BuckingContext<'_>,
+    work_limit: u64,
+) -> Result<HarvestBuckingReport, HaulError> {
+    let compiled = compile_harvest(
+        harvest.report(), context, batch, products, economics, work_limit,
+    )?;
+    Ok(compiled.finish(harvest.report().clone()))
+}
+
+struct CompiledHarvest {
+    merchandising: MerchandisingReport,
+    bucking: BuckingReport,
+    lineage: Vec<HarvestStemLineage>,
+    inputs: Digest32,
+    input_bytes: Vec<u8>,
+    digest: Digest32,
+    work_used: u64,
+}
+
+impl CompiledHarvest {
+    fn finish(self, harvest: HarvestReport) -> HarvestBuckingReport {
+        HarvestBuckingReport {
+            harvest,
+            merchandising: self.merchandising,
+            bucking: self.bucking,
+            lineage: self.lineage,
+            inputs: self.inputs,
+            input_bytes: self.input_bytes,
+            digest: self.digest,
+            work_used: self.work_used,
+        }
+    }
+}
+
+fn compile_harvest(
+    preview: &HarvestReport,
+    context: &StepContext,
+    batch: HarvestProfileBatch,
+    products: &ProductRegistry,
+    economics: &BuckingContext<'_>,
+    work_limit: u64,
+) -> Result<CompiledHarvest, HaulError> {
     record::check_context(context)?;
     record::check_context(&batch.context)?;
     if context.world != preview.context.world || batch.context.world != context.world {
@@ -589,11 +657,7 @@ pub fn buck_harvest(
     }
     let inputs = Digest32::derive("FFOREST-HARVEST-BUCKING-INPUT-1", &input_bytes);
     let digest = record::result(inputs, &bucking)?;
-    // First mutation, last fallible operation. PreparedHarvest checks the actual
-    // opening records again before writing any slab column.
-    let harvest = harvest.commit(slab, context).map_err(harvest_error)?;
-    Ok(HarvestBuckingReport {
-        harvest,
+    Ok(CompiledHarvest {
         merchandising,
         bucking,
         lineage,

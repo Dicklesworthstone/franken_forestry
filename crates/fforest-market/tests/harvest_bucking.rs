@@ -482,3 +482,104 @@ fn even_all_measured_input_declarations_produce_at_most_derived_evidence() {
         &EvidenceClass::Derived
     );
 }
+
+#[test]
+fn committed_cut_and_atomic_cut_share_exact_bucking_identity() {
+    let f = Fixture::new();
+    let mut atomic_slab = slab(vec![tree(1, 50.), tree(2, 20.)]);
+    let cut = final_cut(&atomic_slab);
+    let batch = f.batch(&cut);
+    let atomic = run(&f, &mut atomic_slab, cut, batch).unwrap();
+
+    let mut separate_slab = slab(vec![tree(1, 50.), tree(2, 20.)]);
+    let cut = final_cut(&separate_slab);
+    let batch = f.batch(&cut);
+    let committed = cut.commit_receipt(&mut separate_slab, &context()).unwrap();
+    let after_cut = separate_slab.digest();
+    let separate = buck_committed_harvest(
+        &committed,
+        &context(),
+        batch,
+        &f.products,
+        &f.economics(),
+        DEFAULT_WORK_LIMIT,
+    ).unwrap();
+
+    assert_eq!(separate.inputs_p8(), atomic.inputs_p8());
+    assert_eq!(separate.digest(), atomic.digest());
+    assert_eq!(separate.harvest(), committed.report());
+    assert_eq!(separate.work_used(), atomic.work_used());
+    assert_eq!(separate_slab.digest(), after_cut);
+    assert_eq!(separate_slab.digest(), atomic_slab.digest());
+}
+
+#[test]
+fn committed_cut_survives_profile_failure_and_remains_retryable() {
+    let f = Fixture::new();
+    let mut s = slab(vec![tree(1, 50.)]);
+    let cut = final_cut(&s);
+    let good = f.batch(&cut);
+    let mut bad = f.batch(&cut);
+    bad.profiles[0].opening.ht_ft += 1.;
+    let committed = cut.commit_receipt(&mut s, &context()).unwrap();
+    let after_cut = s.digest();
+    assert_eq!(
+        buck_committed_harvest(
+            &committed, &context(), bad, &f.products, &f.economics(), DEFAULT_WORK_LIMIT,
+        ).unwrap_err().code().0,
+        214
+    );
+    let output = buck_committed_harvest(
+        &committed, &context(), good, &f.products, &f.economics(), DEFAULT_WORK_LIMIT,
+    ).unwrap();
+    assert_eq!(output.harvest().summary.removed_tpa, 50.);
+    assert_eq!(s.digest(), after_cut);
+}
+
+#[test]
+fn committed_cut_keeps_original_removal_after_later_stand_changes() {
+    let f = Fixture::new();
+    let mut s = slab(vec![tree(1, 100.)]);
+    let cut = prepare(
+        &s,
+        HarvestPrescription::Proportional { removal_permille: 400 },
+    );
+    let batch = f.batch(&cut);
+    let committed = cut.commit_receipt(&mut s, &context()).unwrap();
+    assert_eq!(s.stand(&context().list).unwrap().trees_per_acre(), &[60.]);
+    final_cut(&s).commit(&mut s, &context()).unwrap();
+    let later = s.digest();
+    let output = buck_committed_harvest(
+        &committed, &context(), batch, &f.products, &f.economics(), DEFAULT_WORK_LIMIT,
+    ).unwrap();
+    assert_eq!(output.lineage()[0].represented_stems(), Ratio::new(800, 1).unwrap());
+    assert_eq!(output.harvest().summary.removed_tpa, 40.);
+    assert_eq!(s.stand(&context().list).unwrap().trees_per_acre(), &[0.]);
+    assert_eq!(s.digest(), later);
+}
+
+#[test]
+fn stale_or_wrong_context_cut_cannot_mint_a_committed_receipt() {
+    use fforest_growth::harvest::HarvestError;
+    let mut s = slab(vec![tree(1, 50.)]);
+    let stale = final_cut(&s);
+    prepare(
+        &s,
+        HarvestPrescription::Proportional { removal_permille: 200 },
+    ).commit(&mut s, &context()).unwrap();
+    let after_cut = s.digest();
+    assert_eq!(
+        stale.commit_receipt(&mut s, &context()).unwrap_err(),
+        HarvestError::OpeningChanged,
+    );
+    assert_eq!(s.digest(), after_cut);
+
+    let cut = final_cut(&s);
+    let mut wrong = context();
+    wrong.list.particle += 1;
+    assert_eq!(
+        cut.commit_receipt(&mut s, &wrong).unwrap_err(),
+        HarvestError::ContextMismatch,
+    );
+    assert_eq!(s.digest(), after_cut);
+}

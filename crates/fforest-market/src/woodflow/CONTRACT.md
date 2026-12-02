@@ -63,6 +63,14 @@ profile, pricing, resource or stale-opening failures leave every stand unchanged
 HarvestReport is never accepted as evidence of a debit. The returned HarvestBuckingReport retains
 the committed physical report and immutable merchandising/bucking results behind shared getters.
 
+buck_committed_harvest borrows a growth::CommittedHarvest created only by a successful physical
+commit. It runs the identical profile compiler and optimizer, retaining the same input and result
+identities, without reading or modifying the current stand. A cut from an earlier boundary remains
+bound to its original geometry after subsequent growth or planting. An invalid profile leaves the
+receipt available for retry. Multiple profile alternatives remain calculations; custody ingestion
+must fence the physical occurrence so alternatives cannot create the same timber twice. The receipt
+does not attest persistent storage or treatment authority.
+
 Each nonzero removed record needs exactly one HarvestStemProfile with the identical opening TreeRecord.
 The batch binds the full world, Landbase, calendar, date, stand, realization, particle and opening digest.
 The bridge derives represented stems as (exact opening f32 TPA - exact residual f32 TPA) times an

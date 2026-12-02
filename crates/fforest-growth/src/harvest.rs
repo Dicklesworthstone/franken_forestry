@@ -109,7 +109,7 @@ pub struct HarvestSummary {
     pub ba_rounding_ft2_ac: f64,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct HarvestReport {
     pub context: StepContext,
     pub prescription: HarvestPrescription,
@@ -124,6 +124,33 @@ pub struct HarvestReport {
     pub packing: Vec<HarvestPackingAdjustment>,
 }
 
+/// An immutable physical-removal receipt created only by a successful slab commit.
+///
+/// Consumers can inspect the retained report or discard this wrapper, but cannot
+/// turn a caller-constructed report into proof that this kernel committed a cut.
+/// This is an in-process construction guarantee, not a durable event, authority
+/// check, or permission to ingest the same removal into more than one history.
+///
+/// ```compile_fail
+/// use fforest_growth::harvest::CommittedHarvest;
+/// let forged = CommittedHarvest { report: todo!() };
+/// ```
+#[derive(Debug, PartialEq)]
+pub struct CommittedHarvest {
+    report: HarvestReport,
+}
+
+impl CommittedHarvest {
+    pub fn report(&self) -> &HarvestReport {
+        &self.report
+    }
+
+    /// Recover the editable report. It cannot be wrapped again by a caller.
+    pub fn into_report(self) -> HarvestReport {
+        self.report
+    }
+}
+
 /// The staged records and report cannot be edited between preparation and commit.
 #[derive(Debug)]
 pub struct PreparedHarvest {
@@ -134,6 +161,17 @@ pub struct PreparedHarvest {
 impl PreparedHarvest {
     pub fn preview(&self) -> &HarvestReport {
         &self.report
+    }
+
+    /// Commit a cut and retain a constructor-private receipt for downstream
+    /// merchandising. An error returns no receipt and changes no slab records.
+    pub fn commit_receipt(
+        self,
+        slab: &mut WorldTreeSlab,
+        context: &StepContext,
+    ) -> Result<CommittedHarvest, HarvestError> {
+        self.commit(slab, context)
+            .map(|report| CommittedHarvest { report })
     }
 
     /// Commit only against the same supplied context and exact opening records.

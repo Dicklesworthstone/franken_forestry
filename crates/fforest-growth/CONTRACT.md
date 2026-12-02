@@ -132,6 +132,12 @@ owns chronological sequencing and real growth-calendar boundaries, including no-
 whose record digest does not change. This physical kernel does not implement response cards,
 regime legality, regeneration, calibrated yield or full BD-155/BD-181 acceptance.
 
+PreparedHarvest::commit_receipt additionally returns a constructor-private CommittedHarvest.
+Its report is readable but cannot be replaced. This lets downstream merchandising consume a
+previously applied cut without accepting a caller-constructed HarvestReport or cutting again.
+The existing commit/report API remains available. This is an in-process origin guarantee;
+persistent event uniqueness and authority still belong to the driver.
+
 ### Planting and first-year establishment (BD-155)
 
 prepare_planting stages one established cohort per supplied PlantingEntry. SurvivalTable

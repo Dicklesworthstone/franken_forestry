@@ -57,6 +57,27 @@ wrong bound side has probability at most `alpha_i`. These two sides together are
 not a two-sided interval with coverage `1-alpha_i`; their union has the ordinary
 bound `2*alpha_i`. None of these numerical decisions issues a promotion receipt.
 
+## Discounted score export
+
+`discounted_enclosure` converts a core `DiscountOutcome` proof enclosure into
+score money. Discount records retain exact or outward rational values in major
+currency units. The adapter decodes their canonical fractions, multiplies by
+the admitted `10^scale`, floors the lower endpoint and ceilings the upper.
+Negative values use the same outward directions. The displayed rounded amount
+never replaces the enclosure, and a score endpoint outside i128 refuses rather
+than saturating. Even an exactly discounted rational can need two adjacent minor
+units to enclose it.
+
+The adapter checks the registered money basis and scale, matching result/record
+mantissas, ordered endpoints, valid rounding and the core invariant that both
+endpoints prove the recorded displayed amount. It consumes the caller's bounded
+exact work. These checks establish local record consistency, not authenticity
+of the public DTO or its cash/rate inputs. An integrating driver computes the
+valuation itself and retains its complete source bindings alongside the score.
+Seven regressions cover signed exact and irrational values, all nine display
+rounding rules, admitted scale extremes, malformed/mutated records, cancellation
+of false precision between paired arms and work/range refusals.
+
 ## Cluster admission, failures and complete comparison families
 
 Evaluation requires exactly the frozen number of clusters, dense ordinals

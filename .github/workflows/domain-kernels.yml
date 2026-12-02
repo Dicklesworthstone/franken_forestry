@@ -80,7 +80,7 @@ jobs:
           cargo run --locked -p fforest-gym --example policy_probe
           cargo run --locked -p fforest-gym --example annual_policy
       - name: Test conservative raw paired-mean comparisons
-        run: cargo test --locked -p fforest-gym --test bounded_comparison
+        run: cargo test --locked -p fforest-gym --test bounded_comparison --test discounted_enclosure
       - name: Run the bounded comparison known answer
         run: cargo run --locked -p fforest-gym --example bounded_comparison_probe
       - name: Test supervised replicate execution

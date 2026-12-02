@@ -490,6 +490,9 @@ paired interval: an apparent $5/ac gain with $4/ac uncertainty in each arm becom
 unsupported positive conclusion. Breached sample, support or coordinate premises return no numerical bounds.
 Every frozen required condition and comparator must clear; a favorable average cannot hide a failing condition.
 The record binds the candidate, task, frozen history, units, allocation, proof admission and complete valid input.
+`discounted_enclosure` carries exact or outward discounted-cash bounds into score money, converting the declared
+currency scale and rounding endpoints outward. It preserves sub-cent uncertainty instead of comparing only
+displayed rounded amounts, and refuses overflowing endpoints.
 The example uses explicitly synthetic proof admission. Durable alpha spending, authenticated proof review,
 sealed confirmation and promotion remain pending.
 

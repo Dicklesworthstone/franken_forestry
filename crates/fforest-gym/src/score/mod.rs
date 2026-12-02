@@ -2,6 +2,8 @@
 //! sealed-world receipt, proof review or allocation of a statistical budget.
 
 mod bounded;
+mod discounted;
 mod record;
 
 pub use bounded::*;
+pub use discounted::discounted_enclosure;

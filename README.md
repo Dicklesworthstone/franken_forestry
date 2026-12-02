@@ -188,6 +188,16 @@ including when a stand is empty or its biological state does not change. Success
 feed the existing bucking and custody chain without removing trees a second time. Growth and
 survival terms remain supplied inputs; the `forest_cycle` example exercises two consecutive years.
 
+The [physical regime compiler](crates/fforest-market/src/regime/physical.rs) joins annual growth, thinning,
+final harvest and planting in one explicit dated trajectory. Each growth request sees the actual residual
+stand and intervention history; planted cohorts establish once at the next supplied site boundary. Declared
+plant-by requirements can block a trajectory and remain visible when due beyond the horizon. Results retain
+all supplied terms, sources, removals, establishment events and terminal records. The input slab remains
+unchanged even on a late failure. Each removal retains an immutable committed receipt that can feed the
+existing merchandising API after the trajectory finishes, without another cut. This is a physical compilation
+on supplied laws, with no inferred legal
+permission, calibrated treatment response, product yield or monetary value.
+
 The [landbase routing kernel](crates/fforest-landbase/CONTRACT.md) searches an explicitly supplied road graph using exact
 integer millimetres. Each month selects its own available shortest path; equal distances are resolved by the full
 edge sequence, and identical monthly winners merge into one season mask. Routes retain exact road-class totals and
@@ -429,6 +439,7 @@ cargo run -p fforest-market --example bucking_probe
 cargo run -p fforest-market --example bucking_quota_probe
 cargo run -p fforest-market --example harvest_bucking_probe
 cargo run -p fforest-market --example harvest_cash_probe
+cargo run -p fforest-market --example physical_rotation
 cargo run -p fforest-market --example custody_probe
 cargo run -p fforest-market --example degrade_probe
 cargo run -p fforest-market --example market_clearing_probe

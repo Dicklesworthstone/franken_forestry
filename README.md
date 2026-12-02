@@ -282,6 +282,14 @@ with finite-law CRPS on the registered support. Missing, void and redacted slots
 and receive the worst registered difference. The result includes their separate counts, the weighted
 mean loss difference and the bounded input for one race update. [Forecast scoring contract](crates/fforest-verify/CONTRACT.md)
 
+Forestry `PairwiseRace` now folds those score units into an ordered one-sided betting process. `BlockPair` monitors
+coverage with separate up/down arms and exact weighted block rosters; missing, void and redacted observations contribute
+zero to both arms without leaving the denominator. Both retain the first numerical threshold crossing, reject repeated
+or skipped update ordinals, and commit only complete successful folds. Canonical `NullContract` records bind the supplied
+null and explicit caller proof admission. Diagnostic paths remain diagnostic, and caller admission is not proof verification
+or a calibration certificate. The `monitors_probe` example connects raw binary forecasts and supplied coverage histories
+to these monitor APIs.
+
 Run the implemented APIs with the pinned Rust toolchain:
 
 ```bash
@@ -310,6 +318,7 @@ cargo run -p fforest-market --example market_clearing_probe
 cargo run -p fforest-core --example money_probe
 cargo run -p fforest-market --example lev_probe
 cargo run -p fforest-verify --example scores_probe
+cargo run -p fforest-verify --example monitors_probe
 bash e2e/wp01_measurand.sh
 bash e2e/wp01_stamps.sh
 ```

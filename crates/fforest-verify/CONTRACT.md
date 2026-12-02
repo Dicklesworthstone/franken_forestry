@@ -1,6 +1,6 @@
 # fforest-verify contract
 
-Status: partial implementation (§0.4), including a useful finite-law portion of BD-273.
+Status: partial implementation (§0.4), including finite-law scores (BD-273) and forestry race/coverage monitors (BD-274).
 Determinism: exact bounded rational probabilities and rational scores; fixed-order IEEE-754
 basic arithmetic for scalar projections. No platform transcendental functions are used: the lifted
 `monitors::eproc` calls only L-02's deterministic `fforest_core::lift::det`.
@@ -18,10 +18,11 @@ scoring. It depends only on S0 `fforest-core` and std. It reads no ledger, files
 environment or random source.
 
 `monitors::eproc` is the L-04 lift of FrankenSim's anytime-valid inference module (see Stack, lifts and
-analogues). The forestry monitors built on it (`monitors::PairwiseRace`, BD-274; `monitors::DriftMonitor`,
-BD-650), continuous distribution scores, the floored log diagnostic, the complete `ScoringRule` codec,
-forecast admission, settlement receipts and the testpit/gate layers remain pending. This does not close
-BD-273 or any milestone.
+analogues). The forestry `monitors::PairwiseRace` and `monitors::BlockPair` now fold frozen
+forecast-score and coverage units with explicit null contracts and conservative missingness (partial BD-274).
+`monitors::DriftMonitor` (BD-650), the other forestry monitor variants, continuous distribution scores,
+the floored log diagnostic, the complete `ScoringRule` codec, forecast admission, settlement receipts
+and the testpit/gate layers remain pending. This does not close BD-273, BD-274 or any milestone.
 
 ## Public types and formats
 
@@ -152,6 +153,71 @@ truth-minimizing probability grids, extreme probabilities, range breaches, exact
 central coverage, interval penalties, missing-slot extrema and the distinct auction outcomes.
 `cargo run -p fforest-verify --example scores_probe` demonstrates driver-projected scoring.
 Registered forecast verbs, FMT-FCST-2 admission and gate evidence remain pending.
+
+## Forestry moment monitor integration (partial BD-274)
+
+The monitors::forestry module owns NullContract, the forestry PairwiseRace,
+BlockPair, and an exact BlockRoster. FMT-NULL-1 uses the plan's eleven named
+P-8 fields and hash domain, with reduced Ratio strings and retained review
+references. It checks the exact field set, monitor kind, basis and alpha.
+Diagnostic contracts have null alpha; other bases require alpha strictly
+between zero and one. A monitor freezes a validated copy and digest, so
+subsequent caller edits cannot change its path.
+
+The one-sided race consumes existing RaceInput results, preserving their exact
+raw difference, slot counts and RaceEstimand. Its advance_forecasts adapter
+evaluates a ForecastRaceUnit on the supplied raw outcomes before folding once.
+The adapter uses the same outcome for both forecasts and preserves all unresolved
+slots. A PerSlot race remains a statement about normalized differences; the raw
+mean is descriptive. The lower-level advance requires already scored inputs;
+it checks the bounds, counts and estimand but does not reconstruct a study.
+
+BlockRoster freezes distinct forecast IDs and positive exact weights. It requires
+exactly one explicit observation per ID and evaluates in ID order. Missing, Void
+and Redacted slots remain in the weight denominator and contribute zero to both
+arms. The down observations are exact complements of the resolved observations,
+computed before aggregation; they are not 1 - x_up. A block with no resolved
+slots is (0,0) and still advances. Empty blocks and roster substitutions refuse.
+BlockPair constructs separate up/down nulls from the exact m and 1-m.
+
+Both monitor types accept only the next zero-based ordinal. Duplicate/skipped
+ordinals, invalid inputs, scoring failures, arithmetic exhaustion and non-finite
+states refuse before any fold is committed. State has no persistence codec:
+folding the original ordered inputs recreates the same floating path. Numerical
+crossings retain their first ordinal even if wealth subsequently falls. There is
+no implicit rearm or reset, and no alpha allocation is invented. Two-arm wealth
+uses a stable log-space mixture, avoiding overflow on long successful paths.
+
+Rational observations project down to binary64, and each exact null mean projects
+up, using integer comparisons against the binary64 significand. Alpha projects
+down. An interior null that projects to an endpoint refuses before the lifted
+constructor can panic. Exact inputs and consumed scalar projections are retained
+in each step. The lifted deterministic log-wealth computation remains ordinary
+floating arithmetic, not a certified outward enclosure or a finite-precision
+proof of the nominal error guarantee.
+
+ProofAdmission::DiagnosticOnly always produces a diagnostic path, even when a
+review reference is present. ReviewedConditionalMoments explicitly records the
+caller's admission of the exact contract digest and requires a retained review
+reference and the ConditionalMoments basis. ProofBacked records that caller
+decision; this module does not authenticate or inspect the referenced proof,
+verify its study bindings, attest pre-registration, admit a resolution, issue
+calibration evidence, or grant authority. A mere document pointer or numerical
+crossing therefore supplies no authoritative evidence. The caller must bind the
+frozen study's estimand, weights, spans, update calendar and proof to
+order_and_scope before using the kernel.
+
+The tests target the plan's coverage known answers: at mean 4/5 and observed
+coverage 1/2, e is approximately 26.534139352797673 after 24 units and
+103.44663880868332 after 32, first crossing 100 at the 32nd unit. Tests cover
+real frozen Brier forecasts, conservative missingness, exact weighted blocks,
+ordinal refusal atomicity, refold equality, contract binding, directed projection
+and long log-space paths. The monitors_probe example supplies synthetic forecast
+and coverage histories with diagnostic labels. These tests and the example have
+not yet been executed: the shared execution environment became unavailable before
+this change could compile. This does not complete the other BD-274 monitor
+variants, FMT-SETTLE-2, ledger publication, forecast admission, proof verification,
+or milestone acceptance.
 
 ## Split or retirement
 

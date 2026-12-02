@@ -47,9 +47,11 @@ jobs:
       - name: Test atomic slab publication
         run: cargo test --locked -p fforest-growth --lib state::slab::batch_tests
       - name: Test exact harvest timing and dated cash integration
-        run: cargo test --locked -p fforest-market --test timing --test dated_dcf --test owner_capture
-      - name: Run the harvest-timing known-answer example
-        run: cargo run --locked -p fforest-market --example timing_probe
+        run: cargo test --locked -p fforest-market --test timing --test dated_dcf --test harvest_path --test owner_capture
+      - name: Run the harvest timing and cash-path examples
+        run: |
+          cargo run --locked -p fforest-market --example timing_probe
+          cargo run --locked -p fforest-market --example harvest_path_probe
       - name: Test baskets and forestry monitors
         run: cargo test --locked -p fforest-market --test basket --test harvest_bucking --test harvest_custody -p fforest-verify --test forestry_monitors --test drift
       - name: Run establishment and basket examples

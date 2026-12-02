@@ -203,3 +203,43 @@ definitions and rounding inputs. Costs are signed changes against the baseline, 
 This is a bounded conditional calculation, not source authentication, a payment or an admitted contract.
 It does not certify nonoverlapping headroom across different levers or claim to complete BD-700/203.
 Tests: `cargo test -p fforest-market --test owner_capture`. Example: `owner_capture_probe`.
+
+## Executing finite harvest policies and reconciling cash (BD-209/203 integration)
+
+`value::timing::path::evaluate_harvest_path` solves the declared finite-state timing problem and executes its
+adaptive policy alongside the strongest fixed harvest age selected from the opening state's expected values.
+The caller chooses how adaptive cut/hold ties and best-fixed-age ties are resolved. Terminal cutting remains
+mandatory. Each policy cuts once; its decision trace ends at that cut. Its future realized prices never select
+an earlier action or the fixed benchmark. The result reports expected policy values separately from realized
+path values: realized adaptive-minus-fixed gains can be negative even when the expected gain is positive.
+
+A complete path contains exactly one dated state for every admitted age. Every state, source availability and
+positive-probability transition is checked, including points after both policies have stopped. The policy must
+be available at opening. Opening is the rate valuation date; each later date must be an exact integer number
+of years from opening and exactly one year from its predecessor under the rate's own day-count convention.
+Leap years are therefore accepted under an agreeing convention, never silently treated as 365-day periods.
+Full-path validation is author-side work, not an actor observation view or a sealed-world isolation boundary.
+
+The replay emits signed exact harvest and carry cash. Holding incurs carry at the next annual decision date;
+cutting incurs no additional holding-year charge. Bare land, including an unrounded `LevValue`, enters once
+as a continuation at cutting. Operating PV, continuation PV and their total retain exact rational values,
+complete cash support/denominator, source evidence and the original scenario draw. Input/results bind the
+policy law, full path, both tie choices, dates and references. Limits share the solver's bounded state/age/arc
+and canonical-record sizes and one aggregate exact-arithmetic budget.
+
+`HarvestPathComparison::to_dcf` provides the executable accounting bridge. It exports cash and the bare-land
+mark to integer Money using explicit HalfEven rounding, preserves every rounding record, then invokes the
+existing dated DCF with a caller-supplied world, rights roster and continuation identity. An immediate cut
+with included carry exports an explicit zero carry row. Cash density remains cash density: no per-acre amount
+becomes total cash. The export reports the exact discounted quantization effect separately from the original
+unrounded policy path value. The complete replay record is conservatively available only after all its source
+observations; an early cut cannot backdate knowledge of a proof containing later prices.
+
+This evaluates a supplied fully observed finite law. It does not map continuous PriceProcess samples to grid
+states, establish calibration, execute physical harvesting, admit continuation rights, or complete BD-209's
+continuous crossed-enclosure certificate. Scenario identities are supplied, not a joint ScenarioIndex receipt.
+The focused target is `cargo test -p fforest-market --test harvest_path`; the end-to-end demonstration is
+`cargo run -p fforest-market --example harvest_path_probe`. Tests cover exhaustive small-path expectation
+replay, future-path independence, negative realized gains, explicit ties, annual dates, carry/continuation,
+exact LEV, DCF quantization, full-path refusal and canonical evidence retention. Validation in the authoring
+session passed all 12 harvest-path tests, alongside all 13 timing and 21 dated-DCF regression tests.

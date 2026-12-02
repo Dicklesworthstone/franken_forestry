@@ -8,6 +8,8 @@
 //! year end only when holding. No biological response, calibration or authority
 //! to harvest is established by this numerical boundary.
 
+pub mod path;
+
 use super::{
     Carry, CashBasis, ExactCashValue, LevValue, ValuationError, ValuationEvidence, evidence, record,
 };

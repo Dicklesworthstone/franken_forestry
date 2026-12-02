@@ -358,6 +358,12 @@ fixed-age choice. Future realized prices never enter an earlier decision. A mart
 law; fixed continuation can still create option value. These are exact conditional calculations on a supplied finite
 law, marked `NotCalibrated`; continuous-price enclosures and operational harvest authority remain separate work.
 
+The [harvest-path evaluator](crates/fforest-market/src/value/timing/path.rs) now executes that policy against a
+complete supplied price path, comparing it with a fixed cutting age chosen before future prices are observed.
+It returns dated harvest and carry cash, a separate exact continuation mark, and both expected and realized gains.
+Calendar dates must match the solver's annual discount convention. Its DCF bridge retains explicit cash-rounding
+records and the resulting valuation difference, preserving per-acre support and the full replay's knowledge date.
+
 The [forecast scoring kernel](crates/fforest-verify/CONTRACT.md) admits finite predictive laws with exact probabilities
 and provides CRPS, Brier and interval scores, randomized PIT and central coverage checks. Auction scores combine the
 published status with the conditional normalized price. Unpublished results remain Missing; outcomes outside the
@@ -420,6 +426,7 @@ cargo run -p fforest-market --example lev_probe
 cargo run -p fforest-market --example dated_dcf_probe
 cargo run -p fforest-market --example owner_capture_probe
 cargo run -p fforest-market --example timing_probe
+cargo run -p fforest-market --example harvest_path_probe
 cargo run -p fforest-verify --example scores_probe
 cargo run -p fforest-verify --example monitors_probe
 cargo run -p fforest-verify --example drift_probe

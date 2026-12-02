@@ -1,10 +1,10 @@
 # fforest-market::woodflow contract
 
-Status: partial implementation of BD-191, BD-192, BD-193, BD-194 and BD-197 (§0.4). Versions: exact-haul-v1,
+Status: partial implementation of BD-191, BD-192, BD-193, BD-194, BD-197 and BD-207 (§0.4). Versions: exact-haul-v1,
 monthly-haul-assessment-v1, whole-trip-truck-capacity-v1, fixed-stock-allocation-v1, supplied-arc-bucking-v1,
 supplied-custody-v1, supplied-degradation-v1, allocation-custody-v1, supplied-quota-bucking-v1 and
 supplied-bucking-quotas-v1, dated-fleet-period-throughput-v1, supplied-log-merchandising-v1 and
-delivered-custody-invoicing-v1.
+delivered-custody-invoicing-v1 and supplied-harvest-bucking-v1.
 Arithmetic is exact and pure.
 
 ## Purpose, layer, closure and unlock
@@ -54,6 +54,54 @@ caller-qualified product identities; the optional merchandising compiler perform
 These kernels do not complete BD-193 or BD-197.
 
 ## Public types and formats
+
+The harvest_bucking module connects physical cuts to the supplied merchandising compiler and exact DP.
+Its buck_harvest consumes a growth::PreparedHarvest, a complete StepContext, a HarvestProfileBatch,
+product registrations and the admitted economics context. It validates and optimizes every profile
+before committing the prepared cut. The first slab mutation is the last fallible operation; all
+profile, pricing, resource or stale-opening failures leave every stand unchanged. A public mutable
+HarvestReport is never accepted as evidence of a debit. The returned HarvestBuckingReport retains
+the committed physical report and immutable merchandising/bucking results behind shared getters.
+
+Each nonzero removed record needs exactly one HarvestStemProfile with the identical opening TreeRecord.
+The batch binds the full world, Landbase, calendar, date, stand, realization, particle and opening digest.
+The bridge derives represented stems as (exact opening f32 TPA - exact residual f32 TPA) times an
+exact admitted acre area (FMT-UNITS-1 unit 9). It does not round a requested cut share or expand a
+cohort into individual trees. A reduced weight outside Ratio's bounds refuses 218. The lineage
+retains both the exact removed density and the weighted stem count. Stand/profile evidence is
+combined with product, price and scale evidence by the existing meet operations, with a Derived
+ceiling for the calculated result.
+
+Profiles supply ordered inside-bark stations from zero to the Floor-to-mm full tree height, with
+non-increasing diameters. Candidate species and usable endpoint diameters must match those stations;
+diameters above breast height cannot exceed packed outside-bark DBH. Imperial interpretation uses
+the registered ft-to-m and in-to-ft constants, checked against the stable packed-growth convention.
+The existing merchandising compiler checks trim/kerf, product qualification, all price/quantity
+definitions and a complete path. The full height must be covered with declared commercial or waste
+arcs. Waste quantity and cost remain supplied; geometry never invents mass, yield or a free waste path.
+
+This first bridge supports only zero packed damage and defect codes; nonzero codes refuse 210 until
+a decoder/card law exists. It does not generate taper, render log-scale rules, admit biological
+validity boxes, authenticate species mappings, create a custody lot, assert a verified grade, authorize
+a treatment, or expose the full BD-207 --from-belief CLI. Sources and geometry are explicit declarations.
+Local canonical bridge identities bind the physical opening/closing, cut prescription, area, sources,
+profile geometry, exact expansions and the complete merchandising request. They are not FMT-LOT-1.
+
+Bridge refusals: 110 for a cut with no physical removal; 218 for absent/incomplete or invalid
+removed-stock coverage; 160 for
+duplicate profile records; 214 for stale/mismatched cut bindings; 308 for complete-world mismatch;
+210 for unsupported or inconsistent geometry/defects; 107/109/121 for area or conversion admission;
+218 for malformed exact expansion; 242 for resource limits. Compiler/DP refusals retain their codes.
+The request shares one work budget across bridge arithmetic, merchandising and optimization, with
+at most 256 removed records, 2,048 stations per record, 16,384 total stations/candidate rows and a
+32 MiB bridge input record. Any exhausted limit produces no result and no physical cut.
+
+Run cargo test -p fforest-market --test harvest_bucking and cargo run -p fforest-market --example
+harvest_bucking_probe. The synthetic 50 trees/ac on 20 acres produces one weighted cohort of 1,000
+stems, with exact $29,000 DP versus $23,000 greedy netback and zero residual trees. Tests additionally
+cover exact partial-cohort packing, stale and cross-world cuts, missing/duplicate profiles, geometry,
+unit changes, complete tops/waste coverage, resource failures and canonical reordered inputs.
+All fixture economics and profiles are Assumed. Full BD-207 and its acceptance gate remain open.
 
 The bucking::merchandising module exports LogCandidate, CandidatePrice, WasteCut, MerchandisingStem,
 CandidateDecision, MerchandisingReport and compile_merchandising. LogCandidate provides usable geometry,

@@ -12,6 +12,7 @@ pub mod custody;
 mod degrade;
 mod delivery_invoicing;
 mod fleet_allocation;
+pub mod harvest_bucking;
 mod haul;
 mod record;
 mod truck;

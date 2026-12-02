@@ -196,6 +196,14 @@ must cover the complete stem. Competing products become alternatives in one cutt
 counted twice. The integration reproduces the plan's $29 optimum versus $23 greedy result and the $52 shared
 quota result. Taper, per-log quantities and price components remain supplied inputs.
 
+`buck_harvest` now connects a prepared growth-kernel harvest to that merchandising and bucking path.
+It binds supplied inside-bark profiles to the complete removed-tree roster, validates full stem geometry,
+and derives represented stems from the exact change in stored trees per acre and the stand's admitted area.
+Qualification and optimization complete before the harvest debits the stand; a failed profile, stale opening
+or exhausted budget leaves standing stock intact. The synthetic 20-acre example removes 50 trees per acre,
+yielding 1,000 represented stems and an exact $29,000 optimum versus $23,000 greedy result. Supplied taper,
+product definitions and prices retain their evidence limits; no calibrated taper or custody transfer is implied.
+
 The supplied-arc bucking optimizer chooses a complete path through a stem's declared cut graph. Exact dynamic
 programming accounts for downstream cuts; on the plan's six-arc example it returns $29 where greedy returns $23.
 Waste requires an explicit arc. Stem weights multiply quantity and money exactly, each stem has one pattern per
@@ -328,6 +336,7 @@ cargo run -p fforest-market --example allocation_probe
 cargo run -p fforest-market --example allocation_custody_probe
 cargo run -p fforest-market --example bucking_probe
 cargo run -p fforest-market --example bucking_quota_probe
+cargo run -p fforest-market --example harvest_bucking_probe
 cargo run -p fforest-market --example custody_probe
 cargo run -p fforest-market --example degrade_probe
 cargo run -p fforest-market --example market_clearing_probe

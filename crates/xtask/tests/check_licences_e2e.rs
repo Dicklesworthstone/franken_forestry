@@ -278,7 +278,9 @@ fn steps() -> Vec<Step> {
                 }
                 sha256::hex(&b)
             },
-            expect: Expect::Clean("check-licences: ok: 0 external packages"),
+            expect: Expect::Clean(
+                "check-licences: ok: 179 external packages, 1 rider crates, 1 archive rows, 0 findings",
+            ),
         },
         internal_step(
             "internal_clean_held_row",

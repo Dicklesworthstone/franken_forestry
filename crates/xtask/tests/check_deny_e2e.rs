@@ -274,8 +274,9 @@ fn check_deny_e2e() {
                     .any(|l| l.starts_with("check-deny: ") && l.contains(x))
             });
         if s.name == "real_tree" {
-            pass &=
-                summary.contains("0 duplicated crate names, 0 skips (0 proved), 0 rider crates");
+            pass &= summary
+                .contains("9 duplicated crate names, 9 skips (9 proved), 1 rider crates")
+                && stdout.lines().any(|l| l.starts_with("rider asupersync@0.7.0 "));
         }
         if s.name == "cargo_deny_never_invoked" {
             pass &= marker_len() == before;

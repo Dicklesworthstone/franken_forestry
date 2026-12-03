@@ -502,6 +502,8 @@ fn gate_record_e2e() {
     );
 
     assert!(e.failed.is_empty(), "failed steps: {:?}", e.failed);
+    let _ = fs::remove_dir_all(&repo);
+    let _ = fs::remove_dir_all(&custody);
 }
 
 /// `xtask gate check` is a format check: it runs in a directory that is not a git repository (a build runner's copy
@@ -550,4 +552,5 @@ fn gate_check_needs_no_git() {
         .unwrap();
     assert_eq!(out.status.code(), Some(8));
     assert!(String::from_utf8_lossy(&out.stderr).starts_with("FFOREST-REF-240 GateRecordRejected"));
+    let _ = fs::remove_dir_all(&dir);
 }

@@ -371,7 +371,9 @@ fn check_layers_e2e() {
             json_str(&expected),
             json_str(&observed),
         );
-        if !pass {
+        if pass {
+            let _ = fs::remove_dir_all(&tree);
+        } else {
             failed.push(format!(
                 "{name}: exit {code}\nstdout:\n{stdout}\nstderr:\n{stderr}"
             ));

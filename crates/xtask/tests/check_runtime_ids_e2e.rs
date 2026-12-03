@@ -446,4 +446,5 @@ fn check_runtime_ids_e2e() {
         "failed steps:\n{}",
         log.failed.join("\n")
     );
+    let _ = fs::remove_dir_all(&run);
 }

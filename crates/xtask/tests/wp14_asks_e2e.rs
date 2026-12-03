@@ -135,4 +135,5 @@ fn wp14_asks_e2e() {
     );
 
     log.finish();
+    let _ = fs::remove_dir_all(&run);
 }

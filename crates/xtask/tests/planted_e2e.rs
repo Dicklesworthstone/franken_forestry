@@ -102,10 +102,34 @@ struct Run {
 }
 
 fn xtask(args: &[String]) -> Run {
-    let out = Command::new(BIN).args(args).output().expect("xtask");
+    use std::io::BufRead;
+    use std::process::Stdio;
+    let mut child = Command::new(BIN)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn xtask");
+    let mut stderr = String::new();
+    if let Some(pipe) = child.stderr.take() {
+        let mut reader = std::io::BufReader::new(pipe);
+        let mut line = String::new();
+        while reader.read_line(&mut line).unwrap_or(0) > 0 {
+            if line.starts_with("planted: pass ")
+                || line.starts_with("planted: FAIL ")
+                || line.starts_with("planted: timing ")
+            {
+                eprint!("{line}");
+            }
+            stderr.push_str(&line);
+            line.clear();
+        }
+    }
+    let status = child.wait().expect("wait xtask");
     Run {
-        exit: out.status.code().unwrap_or(-1),
-        stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
+        exit: status.code().unwrap_or(-1),
+        stderr,
     }
 }
 
@@ -357,4 +381,5 @@ fn planted_e2e() {
         );
     }
     assert!(log.failed.is_empty(), "failed steps: {:?}", log.failed);
+    let _ = fs::remove_dir_all(&tmp);
 }

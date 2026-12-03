@@ -652,6 +652,7 @@ fn gate_sub_02_e2e() {
         "failed steps:\n{}",
         log.failed.join("\n")
     );
+    let _ = fs::remove_dir_all(&run);
 }
 
 fn sha256_free_hex(d: &[u8; 32]) -> String {

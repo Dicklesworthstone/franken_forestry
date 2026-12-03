@@ -387,7 +387,11 @@ fn closure_crossings_e2e() {
             json_str(&expected),
             json_str(&observed),
         );
-        if !pass {
+        if pass {
+            if step.root != repo() {
+                let _ = fs::remove_dir_all(&step.root);
+            }
+        } else {
             failed.push(step.name);
         }
     }

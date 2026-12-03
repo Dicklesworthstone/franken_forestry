@@ -455,7 +455,9 @@ fn check_caps_e2e() {
             json_str(&expected),
             json_str(&observed),
         );
-        if !pass {
+        if pass {
+            let _ = fs::remove_dir_all(&tree);
+        } else {
             failed.push(name);
         }
     }

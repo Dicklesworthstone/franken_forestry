@@ -640,4 +640,5 @@ fn wp00_exit_e2e() {
 
     let _ = sha256::hex(b"ok");
     log.finish();
+    let _ = fs::remove_dir_all(&run);
 }

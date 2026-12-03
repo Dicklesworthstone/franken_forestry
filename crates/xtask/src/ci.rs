@@ -1188,6 +1188,8 @@ pub fn run(ctx: &Ctx, steps: &[Step]) -> Result<Ran, Refusal> {
                                             if t.starts_with("planted: pass ")
                                                 || t.starts_with("planted: FAIL ")
                                                 || t.starts_with("planted: timing ")
+                                                || t.starts_with("Running ")
+                                                || t.starts_with("Finished ")
                                                 || t.starts_with("test ")
                                             {
                                                 eprintln!("ci-live: {t}");

@@ -2,17 +2,20 @@
 //! the "clone" is the tree's files committed into a new repository), with a fixture `registries/hosts.toml` holding a
 //! `local` and a `build` row for the running os/arch and the tracker export as `.beads/issues.jsonl`.
 //!
-//! Commit c0 is that tree, c1 an empty commit on it. (1) `xtask ci` as the local host: exit 0, one receipt in c1's
-//! note binding c1, its tree, `xtask ci`, the toolchain, Cargo.lock's and the running binary's SHA-256 and the host,
-//! with every step of the B3D-WP-00-22 order and a timing per closure. (2) Again as the build host: exit 0, a second
-//! receipt. (3) `xtask ci compare c1`: the two agree on every bound field (host and timings aside). (4) An
-//! unregistered host: 240, no receipt. (5) A dirtied tree: 240, no receipt. (6) `verify-receipt c0 c1`: 0. (7) c2, an
-//! empty commit without a note: `verify-receipt c1 c2` refuses 240 naming c2. (8) c3 on c2 plants one fixture per
-//! check family whose refusal a ci step raises (tests/planted: `github-workflows`, `retired-crate-prefix`,
-//! `unreachable-pin`, `runtime-import-in-growth`, `env-var-in-growth-families`, `two-asupersync-ids-in-closure`,
-//! `feature-in-growth`) all at once; `xtask ci` exits nonzero with the first failing step's exit, and each owning
-//! step's line carries its owning code. (9) `verify-receipt c2 c3`: 240, no passing receipt. (10) The repository
-//! holds no `.github/workflows`.
+//! Commit c0 is that tree, c1 an empty commit on it. (1) `xtask ci` as the local host: exit 0, one receipt in c1's note
+//! binding c1, its tree, `xtask ci`, the toolchain, Cargo.lock's SHA-256, the SHA-256 of the canonical xtask that
+//! `xtask ci` built from the clone (target/ci/xtask) and the host, with every step of the B3D-WP-00-22 order and a
+//! timing per closure. (1b) The canonical xtask built from a second copy of the tree at another path has the same
+//! SHA-256; (1c, planted) a plain `cargo build -p xtask` of the two copies does not. (2) Again as the build host: exit
+//! 0, a second receipt. (3) `xtask ci compare c1`: the two agree on every bound field (host and timings aside). (4) An
+//! unregistered host: 240, no receipt. (5) A dirtied tree: 240, no receipt. (6) `verify-receipt c0 c1`: 0, the digest
+//! re-derived by rebuilding c1's `git archive` export; (6b, planted) the receipts rewritten to bind another xtask
+//! digest: 240 naming both digests, then the note is restored. (7) c2, an empty commit without a note: `verify-receipt
+//! c1 c2` refuses 240 naming c2. (8) c3 on c2 plants one fixture per check family whose refusal a ci step raises
+//! (tests/planted: `github-workflows`, `retired-crate-prefix`, `unreachable-pin`, `runtime-import-in-growth`,
+//! `env-var-in-growth-families`, `two-asupersync-ids-in-closure`, `feature-in-growth`) all at once; `xtask ci` exits
+//! nonzero with the first failing step's exit, and each owning step's line carries its owning code. (9) `verify-receipt
+//! c2 c3`: 240, no passing receipt. (10) The repository holds no `.github/workflows`.
 //!
 //! Ignored by a plain `cargo test`: `xtask ci` runs `cargo test --locked` in the main workspace, which would run this
 //! test again. `bash e2e/xtask_ci.sh` runs it with `--ignored` and collects the `XTASK-CI-E2E <json>` lines into
@@ -293,7 +296,6 @@ fn xtask_ci_e2e() {
     let base = temp("run");
     let (dir, target) = (base.join("clone"), base.join("target"));
     let (files, c0, c1) = clone(&root, &dir);
-    let bin = fs::read(BIN).expect("the xtask binary");
     let tree = git(&dir, &["rev-parse", "HEAD^{tree}"]);
     let lock = sha256::hex(&fs::read(dir.join("Cargo.lock")).expect("Cargo.lock"));
     let want: Vec<String> = ci::steps(&dir).into_iter().map(|s| s.name).collect();
@@ -306,6 +308,13 @@ fn xtask_ci_e2e() {
     // (1) Local host.
     let a = xtask(&dir, &["ci"], Some("e2e-local"), &target);
     let ra = receipts(&dir, &c1);
+    // `xtask ci` built the clone's canonical xtask first; the receipt binds that binary, not the one under test.
+    let canonical = fs::read(
+        dir.join(ci::XTASK_BUILD_DIR)
+            .join("debug")
+            .join(format!("xtask{}", std::env::consts::EXE_SUFFIX)),
+    )
+    .unwrap_or_default();
     let ok_a = a.exit == 0
         && ra.len() == 1
         && ra.first().is_some_and(|r| {
@@ -316,7 +325,8 @@ fn xtask_ci_e2e() {
                 && h.argv == ["xtask", "ci"]
                 && h.toolchain.starts_with("rustc ")
                 && h.cargo_lock_sha256 == lock
-                && h.xtask_sha256 == sha256::hex(&bin)
+                && !canonical.is_empty()
+                && h.xtask_sha256 == sha256::hex(&canonical)
                 && h.host == "e2e-local"
                 && names == want
                 && names[..3] == ["check-allowlist", "check-layers", "check-contracts"]
@@ -342,8 +352,8 @@ fn xtask_ci_e2e() {
         "ci_local_host_exit_0_note_written",
         &input_a,
         "exit 0; one receipt in c1's refs/notes/fforest-ci note binding c1, its tree, [xtask, ci], rustc toolchain, \
-         Cargo.lock and running-binary SHA-256, host e2e-local; steps in B3D-WP-00-22 order (gate checks first, \
-         check-artifacts included, no schedule, planted last); closures main and ingest, RFC 3339 UTC Z",
+         Cargo.lock and canonical-xtask SHA-256 (target/ci/xtask), host e2e-local; steps in B3D-WP-00-22 order \
+         (gate checks first, check-artifacts included, no schedule, planted last); closures main and ingest, RFC 3339 UTC Z",
         &format!(
             "exit {}; {} receipt(s); {}; {}",
             a.exit,
@@ -355,14 +365,52 @@ fn xtask_ci_e2e() {
         Some(a.exit),
     );
 
-    // Observation only (no verdict): the main workspace's cargo test step built xtask from the clone at another
-    // path; whether its digest equals the binary under test says whether a rebuild can re-derive xtask_sha256.
-    let rebuilt = fs::read(target.join("debug").join("xtask")).ok();
-    eprintln!(
-        "ci e2e: xtask sha256: running {}; rebuilt from the clone {:?}; equal {}",
-        sha256::hex(&bin),
-        rebuilt.as_ref().map(|b| sha256::hex(b)),
-        rebuilt.as_ref().is_some_and(|b| *b == bin)
+    // (1b) The canonical build does not depend on where the tree is: a second copy of the same tree, at a path of
+    // another length, builds the byte-identical xtask the receipt binds.
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_owned());
+    let dir2 = base.join("second-copy-of-the-tree-at-a-longer-path");
+    clone(&root, &dir2);
+    let second = ci::build_xtask(&cargo, &dir2).and_then(|p| {
+        fs::read(&p)
+            .map(|b| sha256::hex(&b))
+            .map_err(|e| e.to_string())
+    });
+    let bound = ra
+        .first()
+        .map_or_else(String::new, |r| r.header.xtask_sha256.clone());
+    log.step(
+        "canonical_xtask_is_path_independent",
+        &bound,
+        "the canonical xtask built from a second copy of the tree at another path has the SHA-256 the c1 receipt binds",
+        &format!("receipt {bound}; second copy {second:?}"),
+        !bound.is_empty() && second.as_deref() == Ok(bound.as_str()),
+        None,
+    );
+
+    // (1c) Planted: a plain dev build (debug info on) of the two copies differs, so (1b) detects a path in the bytes.
+    let plain = |d: &Path| -> Option<String> {
+        let t = d.join("target").join("plain-dev");
+        let ok = Command::new(&cargo)
+            .args(["build", "-q", "-p", "xtask", "--locked"])
+            .current_dir(d)
+            .env("CARGO_TARGET_DIR", &t)
+            .status()
+            .ok()?
+            .success();
+        let bin = t
+            .join("debug")
+            .join(format!("xtask{}", std::env::consts::EXE_SUFFIX));
+        ok.then(|| fs::read(bin).ok().map(|b| sha256::hex(&b)))
+            .flatten()
+    };
+    let (p1, p2) = (plain(&dir), plain(&dir2));
+    log.step(
+        "plain_dev_build_embeds_its_path",
+        &bound,
+        "planted: a plain `cargo build -p xtask` (debug info on) of the two copies gives two different SHA-256s",
+        &format!("first copy {p1:?}; second copy {p2:?}"),
+        p1.is_some() && p2.is_some() && p1 != p2,
+        None,
     );
 
     // (2) Build host, same commit.
@@ -454,15 +502,81 @@ fn xtask_ci_e2e() {
     log.step(
         "verify_receipt_passing_chain_0",
         &sha256::hex(&before),
-        "`xtask ci verify-receipt c0 c1` exits 0 (c1 has passing receipts from registered hosts)",
+        "`xtask ci verify-receipt c0 c1` exits 0: c1 has passing receipts from registered hosts, and the canonical \
+         xtask rebuilt from c1's `git archive` export (under .git/fforest-ci/verify/) re-derives their xtask SHA-256",
         &format!(
             "exit {}; {}{}",
             v.exit,
             tail(&v.stdout, 1),
             tail(&v.stderr, 1)
         ),
-        v.exit == 0 && v.stdout.contains("ok: 1 commits"),
+        v.exit == 0
+            && v.stdout.contains("ok: 1 commits")
+            && v.stdout.contains("whose xtask SHA-256 re-derives here"),
         Some(v.exit),
+    );
+
+    // (6b) Planted: c1's receipts rewritten to bind another xtask digest; verify-receipt refuses, then the note is
+    // restored byte for byte.
+    let original = note(&dir, &c1);
+    let forged = ci::decode(&original).map(|rs| {
+        rs.into_iter()
+            .map(|mut r| {
+                r.header.xtask_sha256 = "e".repeat(64);
+                ci::encode(&r).unwrap_or_default()
+            })
+            .collect::<Vec<_>>()
+            .concat()
+    });
+    let set = |bytes: &[u8]| {
+        let f = base.join(format!("note-{}.ndjson", sha256::hex(bytes)));
+        fs::write(&f, bytes).expect("note file");
+        let blob = git(
+            &dir,
+            &["hash-object", "-w", "--", f.to_str().expect("utf-8")],
+        );
+        git(
+            &dir,
+            &[
+                "notes",
+                "--ref",
+                ci::NOTES_REF,
+                "add",
+                "-f",
+                "-C",
+                &blob,
+                &c1,
+            ],
+        );
+    };
+    let (exit, err) = match &forged {
+        Ok(bytes) => {
+            set(bytes);
+            let f = xtask(&dir, &["ci", "verify-receipt", &c0, &c1], None, &target);
+            set(&original);
+            (f.exit, f.stderr)
+        }
+        Err(e) => (-1, format!("decode: {e}")),
+    };
+    log.step(
+        "forged_xtask_digest_refuses_240",
+        &forged
+            .as_ref()
+            .map_or_else(|_| String::new(), |b| sha256::hex(b)),
+        "planted: c1's receipts bind xtask eee…e; `verify-receipt c0 c1` exits 8 with FFOREST-REF-240 \"binds xtask \
+         eee…e, the canonical build of c1 here is <the real digest>\"; the note is restored",
+        &format!(
+            "exit {exit}; {}; restored {}",
+            tail(&err, 1),
+            note(&dir, &c1) == original
+        ),
+        exit == 8
+            && err.contains(&format!(
+                "binds xtask {}, the canonical build of {c1} here is {bound}",
+                "e".repeat(64)
+            ))
+            && note(&dir, &c1) == original,
+        Some(exit),
     );
 
     // (7) c2 has no note.

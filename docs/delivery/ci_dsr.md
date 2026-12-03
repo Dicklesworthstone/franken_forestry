@@ -49,11 +49,29 @@ its Cargo.lock.
 Each run keeps the stdout and stderr of every step, plus its receipt, under `target/ci/<commit>/run-<n>-<host>/`
 (`n` counts the receipts already in the commit's note).
 
-## Known gap: the xtask digest across hosts
+## The xtask digest: canonical build and re-derivation
 
-Every receipt binds the SHA-256 of the running xtask binary, and `compare` treats it as a bound field. Two hosts
-agree on it only when they build byte-identical xtask binaries: the same os/arch and toolchain, and a build that does
-not embed its checkout path. A plain `cargo run` debug build does embed it (observed in the BD-021 e2e: the running
-binary and one rebuilt from the clone differ). Until a reproducible build recipe exists, register a build host with the
-local host's os/arch and expect `compare` to report the xtask digest when checkout paths differ. `verify-receipt`
-checks the digest's form but does not rebuild xtask to re-derive it (BD-021 stays open for that clause).
+Every receipt binds the SHA-256 of the xtask binary that ran its steps, and `compare` treats it as a bound field.
+`xtask ci` first builds the checkout's canonical xtask (`ci::build_xtask`): `cargo build -p xtask --locked` into
+`target/ci/xtask` with `profile.dev.debug=0`, `strip=true` and `incremental=false`, `CARGO_ENCODED_RUSTFLAGS` set
+empty (no rustflags from the environment or any cargo config) and `CARGO_INCREMENTAL`/`CARGO_BUILD_TARGET` removed. It
+runs every xtask step with that binary and binds its digest. A plain dev build embeds its checkout and target paths
+through debug info; the canonical build does not, so one tree builds the same bytes at any path (ci_e2e step
+`canonical_xtask_is_path_independent`, with the planted `plain_dev_build_embeds_its_path` showing the plain build
+does differ).
+
+`xtask ci verify-receipt` re-derives the digest. For each commit it rebuilds the canonical xtask from a
+`git archive` export kept under `<git dir>/fforest-ci/verify/<tree>/` (reused on later runs). Every receipt from a
+registered host of the verifier's own os/arch whose toolchain is the verifier's must bind that digest, or the
+update is refused with 240 naming both digests. A commit passes only with a passing receipt whose digest re-derived
+there. Receipts from another os/arch or toolchain, or ones the rebuild failed for, are listed as not re-derivable and
+do not count.
+
+Limits:
+- Bytes still depend on the platform's linker and C runtime objects, so two hosts of one os/arch agree only when
+  those match. When they don't, `compare` reports the xtask digest.
+- The default branch's pre-receive host must be able to build xtask with the same toolchain as a passing receipt
+  of its own os/arch.
+- On this macOS machine, rch builds only on Linux workers and refuses a foreign artifact (RCH-E327). The one darwin
+  worker, mminiold, failed with `mkdir: /data` on 2026-12-02. A local macOS `xtask ci` therefore needs a darwin
+  worker or a local build, which is an owner decision.

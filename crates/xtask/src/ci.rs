@@ -19,6 +19,11 @@
 //! commit's note, so the receipts of several hosts for one commit sit in one note and never enter the tree.
 //! `xtask ci compare <commit>` checks that they agree on every bound field except host and the closure timings;
 //! `xtask ci verify-receipt <old> <new>` is the default branch's pre-receive gate.
+//!
+//! Before any step, `xtask ci` builds the checkout's canonical xtask ([`build_xtask`]: no debug info, stripped, no
+//! incremental state, no rustflags, so the bytes do not depend on the checkout or target path) and runs every xtask
+//! step with it; the header binds that binary's SHA-256. `verify-receipt` rebuilds it at each commit ([`rebuild_at`],
+//! from a `git archive` export) and requires the digest of a same-platform, same-toolchain receipt to match.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -877,6 +882,162 @@ fn append_note(repo: &Path, commit: &str, receipt: &[u8], scratch: &Path) -> Res
     Ok(())
 }
 
+// ------------------------------------------------------------------------------------------------ the canonical xtask
+
+/// The canonical xtask build's target directory, under the source root it builds.
+pub const XTASK_BUILD_DIR: &str = "target/ci/xtask";
+
+/// The `cargo` arguments of the canonical xtask build: the dev profile with no debug info, symbols stripped and no
+/// incremental state. Debug info is what carries the checkout and target paths into a plain dev binary (DWARF
+/// `comp_dir`; on macOS the object-file stabs), so without it the bytes depend only on the tree, the toolchain and
+/// the platform's linker and C runtime.
+pub const XTASK_BUILD_ARGS: &[&str] = &[
+    "build",
+    "-q",
+    "-p",
+    "xtask",
+    "--locked",
+    "--config",
+    "profile.dev.debug=0",
+    "--config",
+    "profile.dev.strip=true",
+    "--config",
+    "profile.dev.incremental=false",
+];
+
+/// Build the canonical xtask of the source tree at `src` into `src/`[`XTASK_BUILD_DIR`] and return the binary's
+/// path. `CARGO_ENCODED_RUSTFLAGS` is set empty, which outranks `RUSTFLAGS` and every `build`/`target` rustflags
+/// config, so no flag from the environment or a cargo config reaches rustc; `CARGO_INCREMENTAL` and
+/// `CARGO_BUILD_TARGET` are removed. `xtask ci` runs and binds this binary; `verify-receipt` rebuilds it at a commit
+/// to re-derive a receipt's `xtask_sha256` (BD-021).
+pub fn build_xtask(cargo: &str, src: &Path) -> Result<PathBuf, String> {
+    let target = src.join(XTASK_BUILD_DIR);
+    let shown = format!("{cargo} {}", XTASK_BUILD_ARGS.join(" "));
+    let out = Command::new(cargo)
+        .args(XTASK_BUILD_ARGS)
+        .current_dir(src)
+        .env("CARGO_TARGET_DIR", &target)
+        .env("CARGO_ENCODED_RUSTFLAGS", "")
+        .env_remove("RUSTFLAGS")
+        .env_remove("CARGO_INCREMENTAL")
+        .env_remove("CARGO_BUILD_TARGET")
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("cannot run `{shown}`: {e}"))?;
+    if !out.status.success() {
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        let last = stderr
+            .lines()
+            .rev()
+            .find(|l| !l.trim().is_empty())
+            .unwrap_or("");
+        return Err(format!(
+            "`{shown}` in {} exited {}: {}",
+            src.display(),
+            out.status
+                .code()
+                .map_or_else(|| "on a signal".to_owned(), |c| c.to_string()),
+            last.trim()
+        ));
+    }
+    let bin = target
+        .join("debug")
+        .join(format!("xtask{}", std::env::consts::EXE_SUFFIX));
+    if bin.is_file() {
+        Ok(bin)
+    } else {
+        Err(format!("`{shown}` left no {}", bin.display()))
+    }
+}
+
+/// The canonical xtask rebuilt at a commit on this machine: the toolchain it was built with (the checkout's
+/// `rustc --version`) and the binary's SHA-256.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Rebuilt {
+    pub toolchain: String,
+    pub xtask_sha256: String,
+}
+
+/// Write `commit`'s tree into the empty directory `to` (`git archive` piped to `tar -x`).
+fn export_tree(repo: &Path, commit: &str, to: &Path) -> Result<(), String> {
+    let mut archive = Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(["archive", "--format=tar", commit])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("cannot run git archive: {e}"))?;
+    let tar_in = archive
+        .stdout
+        .take()
+        .ok_or_else(|| "git archive has no stdout".to_owned())?;
+    let tar = Command::new("tar")
+        .args(["-x", "-f", "-", "-C"])
+        .arg(to)
+        .stdin(tar_in)
+        .output()
+        .map_err(|e| format!("cannot run tar: {e}"))?;
+    let archived = archive
+        .wait_with_output()
+        .map_err(|e| format!("git archive: {e}"))?;
+    if !archived.status.success() {
+        return Err(format!(
+            "git archive {commit}: {}",
+            String::from_utf8_lossy(&archived.stderr).trim()
+        ));
+    }
+    if !tar.status.success() {
+        return Err(format!(
+            "tar -x into {}: {}",
+            to.display(),
+            String::from_utf8_lossy(&tar.stderr).trim()
+        ));
+    }
+    Ok(())
+}
+
+/// Rebuild the canonical xtask of `commit`: its tree is exported once to `<git dir>/fforest-ci/verify/<tree>/` (kept,
+/// with a `<tree>.exported` marker beside it, so later runs reuse the export and its target directory; an export
+/// without its marker was interrupted and is never reused), then built with [`build_xtask`].
+pub fn rebuild_at(repo: &Path, commit: &str, tools: &Tools) -> Result<Rebuilt, String> {
+    let tree = git_line(repo, &["rev-parse", &format!("{commit}^{{tree}}")])?;
+    let git_dir = git_line(repo, &["rev-parse", "--absolute-git-dir"])?;
+    let base = Path::new(&git_dir).join("fforest-ci").join("verify");
+    let src = base.join(&tree);
+    let marker = base.join(format!("{tree}.exported"));
+    if !marker.is_file() {
+        if src.exists() {
+            return Err(format!(
+                "{} exists without {}: an interrupted export, never reused",
+                src.display(),
+                marker.display()
+            ));
+        }
+        fs::create_dir_all(&src).map_err(|e| format!("{}: {e}", src.display()))?;
+        export_tree(repo, commit, &src)?;
+        fs::write(&marker, format!("{commit}\n"))
+            .map_err(|e| format!("{}: {e}", marker.display()))?;
+    }
+    let toolchain = tools
+        .command(&tools.toolchain)
+        .ok_or_else(|| "no toolchain command".to_owned())?
+        .current_dir(&src)
+        .stdin(Stdio::null())
+        .output()
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+        .filter(|t| !t.is_empty())
+        .ok_or_else(|| format!("cannot read the toolchain in {}", src.display()))?;
+    let bin = build_xtask(&tools.cargo, &src)?;
+    let bytes = fs::read(&bin).map_err(|e| format!("{}: {e}", bin.display()))?;
+    Ok(Rebuilt {
+        toolchain,
+        xtask_sha256: sha256::hex(&bytes),
+    })
+}
+
 // ------------------------------------------------------------------------------------------------ the run
 
 /// Where and as whom a run happens.
@@ -1081,12 +1242,36 @@ fn is_zero_id(s: &str) -> bool {
     (s.len() == 40 || s.len() == 64) && s.bytes().all(|b| b == b'0')
 }
 
-/// The default branch's pre-receive gate (B3D-WP-00-22): every commit the update `<old>..<new>` adds to the
-/// first-parent chain needs, in its note under `notes`, a passing receipt from a host registered in hosts.toml (read
-/// at `<old>`, or at `<new>` when `<old>` is all zeros), and every receipt in the note must bind that commit, its tree
-/// and its Cargo.lock SHA-256 and be internally consistent; otherwise 240 naming the commit. Returns the commits
-/// checked, oldest first.
+/// The default branch's pre-receive gate (B3D-WP-00-22) on this machine: [`verify_with`] re-deriving xtask digests
+/// with [`rebuild_at`] and the current tools.
 pub fn verify(repo: &Path, old: &str, new: &str, notes: &str) -> Result<Vec<String>, Refusal> {
+    let tools = Tools::current().map_err(unwritable)?;
+    verify_with(
+        repo,
+        old,
+        new,
+        notes,
+        (std::env::consts::OS, std::env::consts::ARCH),
+        &|c: &str| rebuild_at(repo, c, &tools),
+    )
+}
+
+/// Every commit the update `<old>..<new>` adds to the first-parent chain needs, in its note under `notes`, a passing
+/// receipt from a host registered in hosts.toml (read at `<old>`, or at `<new>` when `<old>` is all zeros) whose
+/// xtask SHA-256 re-derives here; every receipt in the note must bind that commit, its tree and its Cargo.lock
+/// SHA-256 and be internally consistent; otherwise 240 naming the commit. Re-derivation (`rederive`, at most once per
+/// commit) applies to every receipt from a registered host of this machine's `platform` (os, arch): when the rebuild
+/// used the receipt's toolchain, a different digest refuses 240; a receipt of another platform or toolchain, or one
+/// the rebuild failed for, is not re-derivable here and does not count as passing. Returns the commits checked,
+/// oldest first.
+pub fn verify_with(
+    repo: &Path,
+    old: &str,
+    new: &str,
+    notes: &str,
+    platform: (&str, &str),
+    rederive: &dyn Fn(&str) -> Result<Rebuilt, String>,
+) -> Result<Vec<String>, Refusal> {
     let new_id =
         commit_id(repo, new).ok_or_else(|| rejected(format!("<new> `{new}` is not a commit")))?;
     let old_id = if is_zero_id(old) {
@@ -1153,16 +1338,45 @@ pub fn verify(repo: &Path, old: &str, new: &str, notes: &str) -> Result<Vec<Stri
             }
             consistent(r).map_err(|e| rejected(format!("commit {c}: receipt {n}: {e}")))?;
         }
-        let passing = receipts
-            .iter()
-            .any(|r| r.close.exit == 0 && hosts.iter().any(|h| h.id == r.header.host));
+        let mut rebuilt: Option<Result<Rebuilt, String>> = None;
+        let mut passing = false;
+        let mut seen = Vec::new();
+        for (i, r) in receipts.iter().enumerate() {
+            let (h, n) = (&r.header, i + 1);
+            let at = format!("host {} exit {}", h.host, r.close.exit);
+            let Some(row) = hosts.iter().find(|x| x.id == h.host) else {
+                seen.push(format!("{at}: not registered"));
+                continue;
+            };
+            if (row.os.as_str(), row.arch.as_str()) != platform {
+                seen.push(format!(
+                    "{at}: built on {}/{}, not re-derivable on {}/{}",
+                    row.os, row.arch, platform.0, platform.1
+                ));
+                continue;
+            }
+            match rebuilt.get_or_insert_with(|| rederive(c)) {
+                Err(e) => seen.push(format!(
+                    "{at}: the canonical xtask cannot be rebuilt here ({e})"
+                )),
+                Ok(b) if b.toolchain != h.toolchain => seen.push(format!(
+                    "{at}: toolchain `{}`, this machine builds with `{}`",
+                    h.toolchain, b.toolchain
+                )),
+                Ok(b) if b.xtask_sha256 != h.xtask_sha256 => {
+                    return Err(rejected(format!(
+                        "commit {c}: receipt {n} (host {}) binds xtask {}, the canonical build of {c} here is {}",
+                        h.host, h.xtask_sha256, b.xtask_sha256
+                    )));
+                }
+                Ok(_) if r.close.exit == 0 => passing = true,
+                Ok(_) => seen.push(at),
+            }
+        }
         if !passing {
-            let seen: Vec<String> = receipts
-                .iter()
-                .map(|r| format!("host {} exit {}", r.header.host, r.close.exit))
-                .collect();
             return Err(rejected(format!(
-                "commit {c} has no passing receipt from a host registered in {} ({})",
+                "commit {c} has no passing receipt from a host registered in {} whose xtask SHA-256 re-derives \
+                 here ({})",
                 gates::HOSTS_TOML,
                 seen.join("; ")
             )));
@@ -1202,9 +1416,18 @@ fn run_command() -> u8 {
         Ok(r) => r,
         Err(e) => return refuse(&gate(e)),
     };
-    let tools = match Tools::current() {
+    let mut tools = match Tools::current() {
         Ok(t) => t,
         Err(e) => return refuse(&unwritable(e)),
+    };
+    // The steps run, and the receipt binds, the canonical xtask of this checkout, which `verify-receipt` re-derives.
+    tools.xtask = match build_xtask(&tools.cargo, &repo) {
+        Ok(b) => b,
+        Err(e) => {
+            return refuse(&rejected(format!(
+                "cannot build the canonical xtask, so no step runs: {e}"
+            )));
+        }
     };
     let ctx = Ctx {
         repo: repo.clone(),
@@ -1248,7 +1471,7 @@ fn verify_command(args: &[String]) -> u8 {
     match verify(Path::new("."), old, new, notes) {
         Ok(commits) => {
             println!(
-                "ci verify-receipt: ok: {} commits on {new}'s first-parent chain since {old}, each with a passing receipt from a registered host",
+                "ci verify-receipt: ok: {} commits on {new}'s first-parent chain since {old}, each with a passing receipt from a registered host whose xtask SHA-256 re-derives here",
                 commits.len()
             );
             0

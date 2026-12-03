@@ -731,13 +731,156 @@ fn union_merged_notes_decode() {
 
 // ------------------------------------------------------------------------------------------------ verify-receipt
 
+/// What a canonical rebuild of any fixture commit gives on this machine: [`ctx`]'s toolchain and fake xtask bytes.
+/// The real rebuild ([`rebuild_at`]) needs a real workspace; crates/xtask/tests/ci_e2e.rs runs it.
+fn fixture_rebuilt(_: &str) -> Result<Rebuilt, String> {
+    Ok(Rebuilt {
+        toolchain: "rustc 1.0.0-fixture".to_owned(),
+        xtask_sha256: sha256::hex(b"fake xtask binary\n"),
+    })
+}
+
+fn vfy(repo: &Path, old: &str, new: &str, notes: &str) -> Result<Vec<String>, Refusal> {
+    verify_with(repo, old, new, notes, (OS, ARCH), &fixture_rebuilt)
+}
+
 fn verify_err(repo: &Path, old: &str, new: &str, needle: &str) {
-    let e = verify(repo, old, new, NOTES_REF).expect_err("a refusal");
+    let e = vfy(repo, old, new, NOTES_REF).expect_err("a refusal");
+    refusal_240(&e, needle);
+}
+
+fn refusal_240(e: &Refusal, needle: &str) {
     assert_eq!(e.exit, 8);
     assert!(
         e.line.starts_with("FFOREST-REF-240 GateRecordRejected: ") && e.line.contains(needle),
         "{e:?}"
     );
+}
+
+/// c0, then c1 with a passing receipt from local-1 (this machine's os/arch).
+fn one_passing_receipt(tag: &str) -> (PathBuf, String, String) {
+    let (repo, c0) = fixture(tag, 0);
+    let c1 = commit(&repo, "c1");
+    run(&ctx(&repo, Some("local-1")), &passing_steps()).expect("c1 run");
+    (repo, c0, c1)
+}
+
+#[test]
+fn verify_receipt_xtask_digest_mismatch_refuses_240() {
+    let (repo, c0, c1) = one_passing_receipt("verify-xtask-mismatch");
+    let other = sha256::hex(b"another xtask\n");
+    let e = verify_with(&repo, &c0, &c1, NOTES_REF, (OS, ARCH), &|_: &str| {
+        Ok(Rebuilt {
+            toolchain: "rustc 1.0.0-fixture".to_owned(),
+            xtask_sha256: other.clone(),
+        })
+    })
+    .expect_err("a refusal");
+    refusal_240(
+        &e,
+        &format!(
+            "commit {c1}: receipt 1 (host local-1) binds xtask {}, the canonical build of {c1} here is {other}",
+            sha256::hex(b"fake xtask binary\n")
+        ),
+    );
+}
+
+#[test]
+fn verify_receipt_failing_receipt_with_other_xtask_refuses_240() {
+    // Re-derivation covers every same-platform receipt, not only passing ones.
+    let (repo, c0) = fixture("verify-failing-xtask", 0);
+    let c1 = commit(&repo, "c1");
+    run(&ctx(&repo, Some("local-1")), &[step("check-a", "exit 8")]).expect("a failing run");
+    let e = verify_with(&repo, &c0, &c1, NOTES_REF, (OS, ARCH), &|_: &str| {
+        Ok(Rebuilt {
+            toolchain: "rustc 1.0.0-fixture".to_owned(),
+            xtask_sha256: "0".repeat(64),
+        })
+    })
+    .expect_err("a refusal");
+    refusal_240(&e, "binds xtask");
+}
+
+#[test]
+fn verify_receipt_other_toolchain_is_not_counted() {
+    let (repo, c0, c1) = one_passing_receipt("verify-other-toolchain");
+    let e = verify_with(&repo, &c0, &c1, NOTES_REF, (OS, ARCH), &|_: &str| {
+        Ok(Rebuilt {
+            toolchain: "rustc 9.9.9-other".to_owned(),
+            xtask_sha256: sha256::hex(b"another xtask\n"),
+        })
+    })
+    .expect_err("a refusal");
+    refusal_240(
+        &e,
+        &format!(
+            "commit {c1} has no passing receipt from a host registered in registries/hosts.toml whose xtask \
+             SHA-256 re-derives here (host local-1 exit 0: toolchain `rustc 1.0.0-fixture`, this machine builds \
+             with `rustc 9.9.9-other`)"
+        ),
+    );
+}
+
+#[test]
+fn verify_receipt_other_platform_is_not_rederived() {
+    let (repo, c0, c1) = one_passing_receipt("verify-other-platform");
+    let calls = std::cell::Cell::new(0);
+    let e = verify_with(&repo, &c0, &c1, NOTES_REF, ("plan9", ARCH), &|c: &str| {
+        calls.set(calls.get() + 1);
+        fixture_rebuilt(c)
+    })
+    .expect_err("a refusal");
+    refusal_240(
+        &e,
+        &format!("host local-1 exit 0: built on {OS}/{ARCH}, not re-derivable on plan9/{ARCH}"),
+    );
+    assert_eq!(calls.get(), 0, "no rebuild for another platform's receipts");
+}
+
+#[test]
+fn verify_receipt_rebuild_failure_is_not_counted() {
+    let (repo, c0, c1) = one_passing_receipt("verify-rebuild-fails");
+    let e = verify_with(&repo, &c0, &c1, NOTES_REF, (OS, ARCH), &|_: &str| {
+        Err("cargo build exited 101".to_owned())
+    })
+    .expect_err("a refusal");
+    refusal_240(
+        &e,
+        "host local-1 exit 0: the canonical xtask cannot be rebuilt here (cargo build exited 101)",
+    );
+}
+
+#[test]
+fn verify_receipt_rebuilds_once_per_commit() {
+    let (repo, c0, c1) = one_passing_receipt("verify-once");
+    run(&ctx(&repo, Some("build-1")), &passing_steps()).expect("second receipt on c1");
+    let c2 = commit(&repo, "c2");
+    run(&ctx(&repo, Some("local-1")), &passing_steps()).expect("c2 run");
+    let asked = std::cell::RefCell::new(Vec::new());
+    let ok = verify_with(&repo, &c0, &c2, NOTES_REF, (OS, ARCH), &|c: &str| {
+        asked.borrow_mut().push(c.to_owned());
+        fixture_rebuilt(c)
+    });
+    assert_eq!(ok, Ok(vec![c1.clone(), c2.clone()]));
+    assert_eq!(
+        *asked.borrow(),
+        [c1, c2],
+        "one rebuild per commit, oldest first"
+    );
+}
+
+#[test]
+fn canonical_build_args_drop_debug_info_and_incremental_state() {
+    let args = XTASK_BUILD_ARGS.join(" ");
+    for needed in [
+        "build -q -p xtask --locked",
+        "--config profile.dev.debug=0",
+        "--config profile.dev.strip=true",
+        "--config profile.dev.incremental=false",
+    ] {
+        assert!(args.contains(needed), "{args}");
+    }
+    assert_eq!(XTASK_BUILD_DIR, "target/ci/xtask");
 }
 
 #[test]
@@ -748,18 +891,18 @@ fn verify_receipt_accepts_passing_chain() {
     let c2 = commit(&repo, "c2");
     run(&ctx(&repo, Some("build-1")), &passing_steps()).expect("c2 run");
     assert_eq!(
-        verify(&repo, &c0, &c2, NOTES_REF),
+        vfy(&repo, &c0, &c2, NOTES_REF),
         Ok(vec![c1.clone(), c2.clone()])
     );
-    assert_eq!(verify(&repo, &c1, &c2, NOTES_REF), Ok(vec![c2.clone()]));
+    assert_eq!(vfy(&repo, &c1, &c2, NOTES_REF), Ok(vec![c2.clone()]));
     // The pre-receive hook passes the pushed notes commit rather than the ref.
     let notes_tip = g(&repo, &["rev-parse", NOTES_REF]);
     assert_eq!(
-        verify(&repo, &c0, &c2, &notes_tip),
+        vfy(&repo, &c0, &c2, &notes_tip),
         Ok(vec![c1.clone(), c2.clone()])
     );
     // Nothing added: nothing to check.
-    assert_eq!(verify(&repo, &c2, &c2, NOTES_REF), Ok(Vec::new()));
+    assert_eq!(vfy(&repo, &c2, &c2, NOTES_REF), Ok(Vec::new()));
     // A branch creation (old all zeros) checks the whole chain, commit 1 included, which has no receipt.
     verify_err(
         &repo,
@@ -796,7 +939,7 @@ fn verify_receipt_failing_receipt_refuses_240() {
     );
     // A passing receipt from another registered host for the same commit makes it acceptable.
     run(&ctx(&repo, Some("build-1")), &passing_steps()).expect("a passing run");
-    assert_eq!(verify(&repo, &c0, &c1, NOTES_REF), Ok(vec![c1]));
+    assert_eq!(vfy(&repo, &c0, &c1, NOTES_REF), Ok(vec![c1]));
 }
 
 #[test]
@@ -872,7 +1015,7 @@ fn verify_receipt_unregistered_host_refuses_240() {
     let mut r2 = ran2.receipt.clone();
     r2.header.host = "ghost".to_owned();
     set_note(&repo, &c2, &encode(&r2).expect("encode"));
-    assert_eq!(verify(&repo, &c1, &c2, NOTES_REF), Ok(vec![c2]));
+    assert_eq!(vfy(&repo, &c1, &c2, NOTES_REF), Ok(vec![c2]));
 }
 
 #[test]
@@ -898,7 +1041,7 @@ fn verify_receipt_checks_first_parent_only() {
     );
     let merge = g(&repo, &["rev-parse", "HEAD"]);
     run(&ctx(&repo, Some("local-1")), &passing_steps()).expect("merge run");
-    assert_eq!(verify(&repo, &c0, &merge, NOTES_REF), Ok(vec![c1, merge]));
+    assert_eq!(vfy(&repo, &c0, &merge, NOTES_REF), Ok(vec![c1, merge]));
     assert_eq!(note(&repo, &side), None);
 }
 

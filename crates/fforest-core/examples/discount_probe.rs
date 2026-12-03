@@ -30,7 +30,7 @@ fn emit(
         ("expected", Value::String(expected.into())),
         (
             "input_sha256",
-            Value::String(sha256::hex(&sha256::hash(input.as_bytes()))),
+            Value::String(sha256::sha256(input.as_bytes()).to_string()),
         ),
         ("observed", Value::String(observed.into())),
         ("step", Value::String(step.into())),
@@ -202,9 +202,9 @@ fn main() {
         "one_plus_r_nonpositive_210",
         "r=-1/1_annual",
         "FFOREST-REF-210 exit=3 detail contains 1 + r > 0",
-        &format!("{} exit={} detail={}", dom_err.code(), dom_err.error.refusal.exit_code(), dom_err.error.detail),
+        &format!("{} exit={} detail={}", dom_err.code(), dom_err.error.refusal.exit().0, dom_err.error.detail),
         dom_ok,
-        dom_err.error.refusal.exit_code(),
+        dom_err.error.refusal.exit().0,
     );
 
     // 6. Adversarial / exhausted work budget refuses FFOREST-REF-242 (exit 3) with no posting.
@@ -224,12 +224,12 @@ fn main() {
         &format!(
             "{} exit={} work={}/{}",
             exh.code(),
-            exh.error.refusal.exit_code(),
+            exh.error.refusal.exit().0,
             exh.work_used,
             exh.work_limit
         ),
         exh_ok,
-        exh.error.refusal.exit_code(),
+        exh.error.refusal.exit().0,
     );
 
     // 7. Actual i128 overflow at ledger boundary refuses FFOREST-REF-111 (not 242).
@@ -249,11 +249,11 @@ fn main() {
         &format!(
             "{} exit={} has_last_bounds={}",
             ovf.code(),
-            ovf.error.refusal.exit_code(),
+            ovf.error.refusal.exit().0,
             ovf.last_bounds.is_some()
         ),
         ovf_ok,
-        ovf.error.refusal.exit_code(),
+        ovf.error.refusal.exit().0,
     );
 
     // 8. Settled-cash FMT-DISCOUNT-1 record & FMT-DISCOUNT-1/inputs domain digest.

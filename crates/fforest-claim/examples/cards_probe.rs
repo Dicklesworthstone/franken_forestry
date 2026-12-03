@@ -7,7 +7,7 @@
 
 use fforest_claim::EvidenceClass;
 use fforest_claim::claim::evidence::{above_assumed, compare, meet};
-use fforest_core::ids::{AoaId, Digest32, MethodEditionId};
+use fforest_core::ids::{AoaId, CodeClassId, CodeId, Digest32, MethodEditionId};
 use fforest_core::sha256::sha256;
 use fforest_core::units::{
     AxisBound, AxisFailureKind, AxisKey, AxisValue, BasisSet, BoxPoint, CardForm, ConversionCard,
@@ -140,7 +140,7 @@ fn run_batch() -> bool {
         let card = ConversionCard::from_p8(bytes).expect("golden card decodes");
         let re = card.p8_bytes();
         let sha = hex(&re);
-        let cref = card.card_ref().to_string();
+        let cref = card.card_ref().0.to_string();
         if re.as_slice() != *bytes || sha != *want_sha {
             all_rt = false;
         }
@@ -178,7 +178,7 @@ fn run_batch() -> bool {
     .check()
     .is_err();
     let inv_range_err = ValidityBox::new(vec![(
-        AxisKey::Code("x".into()),
+        AxisKey::Code(CodeClassId("x".into())),
         AxisBound::Range {
             lo: ExactQty::new(10, 0, MeasUnit(5)),
             hi: ExactQty::new(5, 0, MeasUnit(5)),
@@ -187,12 +187,12 @@ fn run_batch() -> bool {
     .is_err();
     let dup_axis_err = ValidityBox::new(vec![
         (
-            AxisKey::Code("species".into()),
-            AxisBound::Codes(["a".into()].into_iter().collect()),
+            AxisKey::Code(CodeClassId("species".into())),
+            AxisBound::Codes([CodeId("a".into())].into_iter().collect()),
         ),
         (
-            AxisKey::Code("species".into()),
-            AxisBound::Codes(["b".into()].into_iter().collect()),
+            AxisKey::Code(CodeClassId("species".into())),
+            AxisBound::Codes([CodeId("b".into())].into_iter().collect()),
         ),
     ])
     .is_err();
@@ -214,14 +214,14 @@ fn run_batch() -> bool {
     let f_miss = curve_card.validity().check(&empty_pt).unwrap_err();
     let mut bad_pt: BoxPoint = BTreeMap::new();
     bad_pt.insert(
-        AxisKey::Code("species".into()),
-        AxisValue::Code("spruce-other".into()),
+        AxisKey::Code(CodeClassId("species".into())),
+        AxisValue::Code(CodeId("spruce-other".into())),
     );
     let f_out = curve_card.validity().check(&bad_pt).unwrap_err();
     let box_ok = f_miss.kind == AxisFailureKind::Missing
-        && f_miss.axis == AxisKey::Code("species".into())
+        && f_miss.axis == AxisKey::Code(CodeClassId("species".into()))
         && f_out.kind == AxisFailureKind::Outside
-        && f_out.axis == AxisKey::Code("species".into());
+        && f_out.axis == AxisKey::Code(CodeClassId("species".into()));
     ok &= emit(
         "validity_box_missing_and_outside_axis",
         GOLDEN_CURVE,

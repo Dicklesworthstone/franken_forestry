@@ -17,8 +17,8 @@ while :; do
   attempt=$((attempt + 1))
   set +e
   CARGO_PROFILE_DEV_DEBUG=line-tables-only \
-    cargo run --locked --offline -q -j 1 -p fforest-core --example time_probe -- --all \
-    >"$RAW_OUT" 2>"$RAW_ERR"
+    cargo run --locked --offline -q -j 1 -p fforest-core --example time_probe \
+    <<<"all" >"$RAW_OUT" 2>"$RAW_ERR"
   rc=$?
   set -e
   case "$rc" in 0|8|101) break ;; esac

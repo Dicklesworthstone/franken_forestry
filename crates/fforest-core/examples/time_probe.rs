@@ -238,14 +238,16 @@ fn run_step(step: &str) -> bool {
 }
 
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let steps: Vec<&str> = match args.as_slice() {
-        [flag] if flag == "--all" => ALL_STEPS.to_vec(),
-        [step] => vec![step.as_str()],
-        _ => {
-            eprintln!("usage: time_probe <step|--all>");
-            std::process::exit(2);
-        }
+    use std::io::Read;
+    let mut input = String::new();
+    std::io::stdin()
+        .read_to_string(&mut input)
+        .expect("read step request from stdin");
+    let trimmed = input.trim();
+    let steps: Vec<&str> = if trimmed.is_empty() || trimmed == "all" || trimmed == "--all" {
+        ALL_STEPS.to_vec()
+    } else {
+        trimmed.lines().map(str::trim).filter(|s| !s.is_empty()).collect()
     };
     let mut all_ok = true;
     for step in steps {

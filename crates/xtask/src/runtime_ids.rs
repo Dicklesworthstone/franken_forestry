@@ -24,8 +24,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::gates::{self, MeasureDoc, controls};
 use crate::stack::{self, ClosureId, FoundationRow, GitObjectId, Pin};
-use crate::{deny, p8, pins, toml};
+use crate::{deny, p8, pins, planted, toml};
 
 pub const RUNTIME: &str = "asupersync";
 /// Cargo's crates.io source strings (git index and sparse index).
@@ -643,7 +644,134 @@ pub fn json_report(o: &Outcome) -> Vec<u8> {
     .unwrap_or_default()
 }
 
+/// GATE-FA-02's planted negative controls in record order (BD-500; B3D-WP-16-01, -02), each refusing
+/// FFOREST-REF-563 (exit 8): `fa-core` in `fforest-market`, exact `fa`, an FF-FA-00 repository source under a non-fa
+/// name, `fa-sync` in `ingest/Cargo.lock`, a transitive `fa-util` edge, and normalised `fa_core` and `FA-core`.
+pub const GATE_CONTROLS: [&str; 7] = [
+    "fa-dash-in-market",
+    "fa-exact-name",
+    "fa-repo-source",
+    "fa-in-ingest-lock",
+    "fa-transitive",
+    "fa-underscore-name",
+    "fa-uppercase-name",
+];
+
+/// Positive lookalike fixture (packages `fast-float` and `faust`, which must exit 0 with no 563).
+pub const LOOKALIKE_FIXTURE: &str = "crates/xtask/tests/fixtures/runtime_ids/fa_lookalike_clean";
+
+/// The measurement's inputs, sorted: `franken-stack.lock`, every participating workspace's `Cargo.lock`, and the
+/// positive lookalike fixture files.
+pub fn measure_inputs(root: &Path) -> Vec<String> {
+    let mut inputs = vec![stack::LOCK.to_owned()];
+    for ws in &WORKSPACES {
+        let dir = root.join(ws.dir);
+        if dir.join("Cargo.toml").is_file() && dir.join("Cargo.lock").is_file() {
+            let rel = if ws.dir == "." {
+                "Cargo.lock".to_owned()
+            } else {
+                format!("{}/Cargo.lock", ws.dir)
+            };
+            inputs.push(rel);
+        }
+    }
+    let lookalike_dir = root.join(LOOKALIKE_FIXTURE);
+    if lookalike_dir.is_dir() {
+        for rel in planted::files_under(&lookalike_dir) {
+            inputs.push(format!("{LOOKALIKE_FIXTURE}/{rel}"));
+        }
+    }
+    inputs.sort();
+    inputs.dedup();
+    inputs
+}
+
+/// Run the positive lookalike fixture (`fast-float` and `faust`) in a scratch copy of `root` and return whether
+/// `check-runtime-ids` exited 0 with no FFOREST-REF-563 refusal.
+pub fn run_lookalike_clean(root: &Path, invoke: &controls::Invoke<'_>) -> Result<bool, LoadError> {
+    let root = fs::canonicalize(root).map_err(|e| LoadError(format!("{}: {e}", root.display())))?;
+    let fx_dir = root.join(LOOKALIKE_FIXTURE);
+    let fx = planted::load_fixture_dir(&fx_dir, "fa_lookalike_clean").map_err(LoadError)?;
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    let scratch = root
+        .join("target/gate-controls-lookalike")
+        .join(format!("fa-lookalike-{}-{nanos}", std::process::id()));
+    planted::copy_tree(&root, &scratch).map_err(LoadError)?;
+    let subst = planted::build_origin(&fx, &scratch.with_extension("origin")).map_err(LoadError)?;
+    planted::apply(&fx, &scratch, &subst).map_err(LoadError)?;
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_owned());
+    for ws in &fx.expect.relock {
+        planted::relock_tree(&cargo, &scratch, ws, None).map_err(LoadError)?;
+    }
+    planted::commit_all(&scratch, true, "gate control fa_lookalike_clean").map_err(LoadError)?;
+    let ran = invoke(&scratch, &[]).map_err(LoadError)?;
+    let mut both = ran.stdout;
+    both.extend_from_slice(&ran.stderr);
+    let text = String::from_utf8_lossy(&both);
+    let has_563 = planted::codes(&text).contains(&FA_LINK);
+    Ok(ran.exit == 0 && !has_563)
+}
+
+/// GATE-FA-02's measurement document (BD-500; B3D-WP-00-12 (2), B3D-WP-16-01, -02): counts FA packages per
+/// participating workspace, verifies the `fast-float`/`faust` lookalike fixture passes cleanly, and executes the
+/// planted negative controls (each expected to refuse FFOREST-REF-563, exit 8).
+pub fn gate_measure(
+    root: &Path,
+    fixtures: &[&str],
+    invoke: &controls::Invoke<'_>,
+) -> Result<MeasureDoc, LoadError> {
+    let o = check(root, None)?;
+    let mut results: Vec<(String, String, bool)> = Vec::new();
+    let mut locks_scanned = 0u64;
+    for r in &o.reports {
+        if r.ids.is_none() {
+            continue;
+        }
+        locks_scanned += 1;
+        let fa_count = o
+            .findings
+            .iter()
+            .filter(|f| f.workspace == r.workspace && f.code == FA_LINK)
+            .count();
+        results.push((
+            format!("fa_packages:{}", r.workspace),
+            fa_count.to_string(),
+            fa_count == 0,
+        ));
+    }
+    let lookalike_ok = run_lookalike_clean(root, invoke)?;
+    results.push((
+        "fa_lookalike_clean".to_owned(),
+        if lookalike_ok { "pass" } else { "fail" }.to_owned(),
+        lookalike_ok,
+    ));
+    let specs: Vec<(&str, u16)> = fixtures.iter().map(|f| (*f, FA_LINK)).collect();
+    let controls = controls::run(root, "check-runtime-ids", &specs, invoke).map_err(LoadError)?;
+    Ok(MeasureDoc {
+        inputs: measure_inputs(root),
+        thresholds: vec![("fa_packages_max".to_owned(), "0".to_owned())],
+        results,
+        controls,
+        n: locks_scanned,
+        n_eff: None,
+        synthetic: false,
+        ..MeasureDoc::default()
+    })
+}
+
+fn measure_command(root: &Path, path: &Path) -> Result<String, LoadError> {
+    let exe = std::env::current_exe()
+        .map_err(|e| LoadError(format!("gate measure: the running xtask: {e}")))?;
+    let invoke = controls::spawn(&exe, "check-runtime-ids");
+    let doc = gate_measure(root, &GATE_CONTROLS, &invoke)?;
+    controls::write(path, &doc).map_err(LoadError)?;
+    Ok(controls::summary("check-runtime-ids", &doc))
+}
+
 /// `xtask check-runtime-ids [--root DIR] [--metadata-dir DIR] [--json]`.
+/// With `FFOREST_GATE_MEASURE` set (under `xtask gate record`, BD-500), also writes GATE-FA-02's measurement document.
 pub fn check_command(args: &[String]) -> u8 {
     let (mut root, mut metadata_dir, mut json) = (PathBuf::from("."), None, false);
     let mut it = args.iter();
@@ -698,7 +826,17 @@ pub fn check_command(args: &[String]) -> u8 {
     for f in &o.findings {
         eprintln!("{f}");
     }
-    if o.findings.is_empty() { 0 } else { 8 }
+    let code = if o.findings.is_empty() { 0 } else { 8 };
+    if let Some(path) = std::env::var_os(gates::MEASURE_ENV) {
+        match measure_command(&root, Path::new(&path)) {
+            Ok(line) => eprintln!("{line}"),
+            Err(e) => {
+                eprintln!("check-runtime-ids: {e}");
+                return if code == 0 { 5 } else { code };
+            }
+        }
+    }
+    code
 }
 
 #[cfg(test)]

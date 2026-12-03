@@ -1,0 +1,8 @@
+# BD-500 planted fixture `fa-transitive` (GATE-FA-02, INV-ACCT-1; layout: crates/xtask/src/planted.rs).
+description = "fforest-core depends on timber-helper which depends on fa-util, proving transitive closure detection (FFOREST-REF-563 FaLinkRefused, exit 8)."
+owner_bead = "BD-500"
+check = "check-runtime-ids"
+code = 563
+exit = 8
+needle = "fa-util"
+relock = [""]

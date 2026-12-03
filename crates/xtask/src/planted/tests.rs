@@ -305,6 +305,55 @@ const LISTED: [Listed; 50] = [
         Some(519),
         None,
     ),
+    (
+        "fa-dash-in-market",
+        "BD-500",
+        "check-runtime-ids",
+        Some(563),
+        None,
+    ),
+    (
+        "fa-exact-name",
+        "BD-500",
+        "check-runtime-ids",
+        Some(563),
+        None,
+    ),
+    (
+        "fa-repo-source",
+        "BD-500",
+        "check-runtime-ids",
+        Some(563),
+        None,
+    ),
+    (
+        "fa-in-ingest-lock",
+        "BD-500",
+        "check-runtime-ids",
+        Some(563),
+        None,
+    ),
+    (
+        "fa-transitive",
+        "BD-500",
+        "check-runtime-ids",
+        Some(563),
+        None,
+    ),
+    (
+        "fa-underscore-name",
+        "BD-500",
+        "check-runtime-ids",
+        Some(563),
+        None,
+    ),
+    (
+        "fa-uppercase-name",
+        "BD-500",
+        "check-runtime-ids",
+        Some(563),
+        None,
+    ),
 ];
 
 /// The positive controls: the clean tree, and xtask passing as Tooling.

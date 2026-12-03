@@ -699,3 +699,235 @@ fn property_id_count_and_unrelated_package_metamorphic() {
         assert_eq!(run(&MAIN, &g2, admitted).1, f, "round {round}");
     }
 }
+
+// ------------------------------------------------------------------------------------------------ GATE-FA-02 (BD-500)
+
+fn repo() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn in_process_check(scratch: &Path, args: &[String]) -> Result<controls::Output, String> {
+    let mut metadata_dir: Option<PathBuf> = None;
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        if a == "--metadata-dir"
+            && let Some(d) = it.next()
+        {
+            metadata_dir = Some(scratch.join(d));
+        }
+    }
+    match check(scratch, metadata_dir.as_deref()) {
+        Ok(o) => {
+            let mut stdout = Vec::new();
+            let mut stderr = Vec::new();
+            for r in &o.reports {
+                match &r.ids {
+                    None => stdout
+                        .extend_from_slice(format!("check-runtime-ids: {}: {}\n", r.workspace, r.rule).as_bytes()),
+                    Some(ids) => stdout.extend_from_slice(
+                        format!(
+                            "check-runtime-ids: {}: {} asupersync id(s) [{}]; row {} ({}); {}\n",
+                            r.workspace,
+                            ids.len(),
+                            ids.iter()
+                                .map(ToString::to_string)
+                                .collect::<Vec<_>>()
+                                .join(", "),
+                            r.row,
+                            r.rule,
+                            if r.refusals == 0 { "ok" } else { "refused" }
+                        )
+                        .as_bytes(),
+                    ),
+                }
+            }
+            for f in &o.findings {
+                stderr.extend_from_slice(format!("{f}\n").as_bytes());
+            }
+            Ok(controls::Output {
+                exit: if o.findings.is_empty() { 0 } else { 8 },
+                stdout,
+                stderr,
+            })
+        }
+        Err(e) => Ok(controls::Output {
+            exit: 5,
+            stdout: Vec::new(),
+            stderr: format!("check-runtime-ids: {e}\n").into_bytes(),
+        }),
+    }
+}
+
+#[test]
+fn gate_fa_02_fa_dash_in_market_refuses_563() {
+    let g = main_one()
+        .member(path("fforest-market"), &[path("fa-core")])
+        .node(path("fa-core"), &[], &[]);
+    let (_, f) = run(&MAIN, &g, false);
+    assert!(
+        f.iter().any(|x| x.code == FA_LINK
+            && x.message.contains("fforest-market")
+            && x.message.contains("fa-core")),
+        "{f:?}"
+    );
+}
+
+#[test]
+fn gate_fa_02_fa_exact_name_refuses_563() {
+    let g = main_one()
+        .member(path("fforest-core"), &[path("fa")])
+        .node(path("fa"), &[], &[]);
+    let (_, f) = run(&MAIN, &g, false);
+    assert!(
+        f.iter()
+            .any(|x| x.code == FA_LINK && x.message.contains("fa 0.1.0")),
+        "{f:?}"
+    );
+}
+
+#[test]
+fn gate_fa_02_fa_repo_source_refuses_563() {
+    let books = git("books-ledger", "0.1.0", "https://github.com/x/franken_fa");
+    let g = main_one()
+        .member(path("fforest-core"), std::slice::from_ref(&books))
+        .node(books, &[], &[]);
+    let (_, f) = run(&MAIN, &g, false);
+    assert!(
+        f.iter().any(|x| x.code == FA_LINK
+            && x.message.contains("books-ledger")
+            && x.message.contains("from the FA repository")),
+        "{f:?}"
+    );
+}
+
+#[test]
+fn gate_fa_02_fa_in_ingest_lock_refuses_563() {
+    let g = ingest_ok()
+        .member(path("fforest-ingest"), &[path("fa-sync")])
+        .node(path("fa-sync"), &[], &[]);
+    let (_, f) = run(&INGEST, &g, false);
+    assert!(
+        f.iter().any(|x| x.code == FA_LINK
+            && x.workspace == "ingest"
+            && x.message.contains("fa-sync")),
+        "{f:?}"
+    );
+}
+
+#[test]
+fn gate_fa_02_fa_transitive_refuses_563() {
+    let g = main_one()
+        .member(path("fforest-core"), &[path("timber-helper")])
+        .node(path("timber-helper"), &[path("fa-util")], &[])
+        .node(path("fa-util"), &[], &[]);
+    let (_, f) = run(&MAIN, &g, false);
+    assert!(
+        f.iter().any(|x| x.code == FA_LINK
+            && x.message.contains("fa-util")
+            && x.message.contains("timber-helper")),
+        "{f:?}"
+    );
+}
+
+#[test]
+fn gate_fa_02_lookalike_names_pass() {
+    let g = main_one()
+        .member(path("fforest-core"), &[path("fast-float"), path("faust")])
+        .node(path("fast-float"), &[], &[])
+        .node(path("faust"), &[], &[]);
+    let (_, f) = run(&MAIN, &g, false);
+    assert!(f.is_empty(), "{f:?}");
+}
+
+#[test]
+fn normalised_fa_names_refuse_563() {
+    for name in ["fa_core", "FA-core", "FA_CORE", "Fa"] {
+        let g = main_one()
+            .member(path("fforest-core"), &[path(name)])
+            .node(path(name), &[], &[]);
+        let (_, f) = run(&MAIN, &g, false);
+        assert!(
+            f.iter().any(|x| x.code == FA_LINK && x.message.contains(name)),
+            "{name}: {f:?}"
+        );
+    }
+}
+
+#[test]
+fn prop_fa_match_is_name_or_source() {
+    let mut rng = Rng(0x5000_fa02_b3d1_6020);
+    let alphabet: &[u8] = b"abcfFA-_01";
+    let fa_repo = "franken_fa";
+    for _ in 0..250 {
+        let len = 1 + (rng.below(10) as usize);
+        let mut name = String::with_capacity(len);
+        for _ in 0..len {
+            name.push(alphabet[rng.below(alphabet.len() as u64) as usize] as char);
+        }
+        let from_fa_repo = rng.below(5) == 0;
+        let source = if from_fa_repo {
+            Some(format!("git+https://github.com/org/{fa_repo}.git#0123456789abcdef0123456789abcdef01234567"))
+        } else if rng.below(2) == 0 {
+            Some(CRATES_IO[0].to_owned())
+        } else {
+            None
+        };
+        let norm = name.to_lowercase().replace('_', "-");
+        let want = norm == "fa" || norm.starts_with("fa-") || from_fa_repo;
+        let pkg = PkgId {
+            name: name.clone(),
+            version: "0.1.0".to_owned(),
+            source,
+        };
+        let g = main_one()
+            .member(path("fforest-core"), std::slice::from_ref(&pkg))
+            .node(pkg, &[], &[]);
+        let (_, f) = run(&MAIN, &g, false);
+        let got = f.iter().any(|x| x.code == FA_LINK);
+        assert_eq!(got, want, "name={name:?} from_fa_repo={from_fa_repo}");
+    }
+}
+
+#[test]
+fn fa02_slot_registered_before_run() {
+    let bytes = fs::read(repo().join(gates::GATES_TOML)).expect("gates.toml");
+    let rows = gates::parse_gates(gates::GATES_TOML, &bytes).expect("parse gates.toml");
+    let row = rows.iter().find(|g| g.id == "GATE-FA-02").expect("GATE-FA-02");
+    assert_eq!(row.claim, gates::ClaimType::Discipline);
+    assert!(row.arms.is_empty());
+    assert!(row.alpha.is_none());
+    assert!(row.operating_curve.is_empty());
+    assert_eq!(
+        row.runs,
+        vec![gates::GateRun::new(gates::Milestone::M0, "repo")]
+    );
+}
+
+#[test]
+fn gate_fa_02_clean_tree_zero_fa_packages() {
+    let o = check(&repo(), None).expect("check repo");
+    assert!(o.findings.is_empty(), "{:?}", o.findings);
+    assert!(o.reports.iter().any(|r| r.workspace == "main" && r.ids.is_some()));
+}
+
+#[test]
+fn gate_fa_02_measure_document_canonical() {
+    let doc1 = gate_measure(&repo(), &GATE_CONTROLS, &in_process_check).expect("measure 1");
+    let doc2 = gate_measure(&repo(), &GATE_CONTROLS, &in_process_check).expect("measure 2");
+    assert_eq!(doc1.controls.len(), GATE_CONTROLS.len());
+    assert!(
+        doc1.controls
+            .iter()
+            .all(|c| c.expected == i64::from(FA_LINK) && c.observed == Some(i64::from(FA_LINK)) && c.exit == 8),
+        "{:#?}",
+        doc1.controls
+    );
+    assert!(doc1.results.iter().all(|(_, _, met)| *met), "{:#?}", doc1.results);
+    assert_eq!(
+        gates::encode_measure_doc(&doc1),
+        gates::encode_measure_doc(&doc2),
+        "measurement document must be byte-identical across re-runs"
+    );
+    let encoded = gates::encode_measure_doc(&doc1);
+    assert!(p8::decode(&encoded).is_ok(), "measurement doc must be P-8 canonical");
+}

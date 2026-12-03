@@ -1,0 +1,16 @@
+{
+  "packages": [
+    {"id": "path+file:///workspace/ingest/crates/fforest-geo#0.0.0", "name": "fforest-geo", "version": "0.0.0", "source": null},
+    {"id": "path+file:///workspace/ingest/crates/fforest-ingest#0.0.0", "name": "fforest-ingest", "version": "0.0.0", "source": null}
+  ],
+  "workspace_members": [
+    "path+file:///workspace/ingest/crates/fforest-geo#0.0.0",
+    "path+file:///workspace/ingest/crates/fforest-ingest#0.0.0"
+  ],
+  "resolve": {
+    "nodes": [
+      {"id": "path+file:///workspace/ingest/crates/fforest-geo#0.0.0", "dependencies": [], "features": []},
+      {"id": "path+file:///workspace/ingest/crates/fforest-ingest#0.0.0", "dependencies": [], "features": []}
+    ]
+  }
+}

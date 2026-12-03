@@ -191,6 +191,19 @@ pub struct Fixture {
 /// A fixture that could not be read: its id and why.
 pub type Malformed = (String, String);
 
+/// Load one fixture directory at `dir` under identifier `id`.
+pub fn load_fixture_dir(dir: &Path, id: &str) -> Result<Fixture, String> {
+    let file = format!("{}/expect.toml", dir.display());
+    let bytes = fs::read(dir.join("expect.toml")).map_err(|e| format!("{file}: {e}"))?;
+    let expect = parse_expect(&file, &bytes)?;
+    overlay_files(dir)?;
+    Ok(Fixture {
+        id: id.to_owned(),
+        dir: dir.to_path_buf(),
+        expect,
+    })
+}
+
 /// The fixtures under `root/tests/planted`, sorted by id.
 pub fn load_fixtures(root: &Path) -> Result<Vec<Result<Fixture, Malformed>>, String> {
     let base = root.join(DIR);
@@ -783,6 +796,37 @@ pub struct Runner {
     pub beads: PathBuf,
 }
 
+/// Rewrite `tree/<ws>/Cargo.lock` offline via `cargo metadata --offline` after applying a fixture overlay.
+pub fn relock_tree(
+    cargo: &str,
+    tree: &Path,
+    ws: &str,
+    cargo_home: Option<&Path>,
+) -> Result<(), String> {
+    let mut cmd = Command::new(cargo);
+    cmd.args([
+        "metadata",
+        "--offline",
+        "--format-version",
+        "1",
+        "--manifest-path",
+    ])
+    .arg(tree.join(ws).join("Cargo.toml"))
+    .current_dir(tree);
+    if let Some(h) = cargo_home {
+        cmd.env("CARGO_HOME", h);
+    }
+    let out = cmd.output().map_err(|e| format!("relock {ws:?}: {e}"))?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "relock {ws:?}: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        ))
+    }
+}
+
 /// Share historical git objects from `root` with a freshly initialized `scratch` repository so
 /// `xtask check-close-reasons` -> `gates::verify_record` can resolve historical gate-record commits (`git show
 /// <commit>:...`) without altering `scratch`'s HEAD or working tree. Uses `.git/objects/info/alternates` when
@@ -898,28 +942,7 @@ impl Runner {
     }
 
     fn relock(&self, tree: &Path, ws: &str, cargo_home: Option<&Path>) -> Result<(), String> {
-        let mut cmd = Command::new(&self.cargo);
-        cmd.args([
-            "metadata",
-            "--offline",
-            "--format-version",
-            "1",
-            "--manifest-path",
-        ])
-        .arg(tree.join(ws).join("Cargo.toml"))
-        .current_dir(tree);
-        if let Some(h) = cargo_home {
-            cmd.env("CARGO_HOME", h);
-        }
-        let out = cmd.output().map_err(|e| format!("relock {ws:?}: {e}"))?;
-        if out.status.success() {
-            Ok(())
-        } else {
-            Err(format!(
-                "relock {ws:?}: {}",
-                String::from_utf8_lossy(&out.stderr).trim()
-            ))
-        }
+        relock_tree(&self.cargo, tree, ws, cargo_home)
     }
 
     /// Prepare a fixture's scratch tree; returns (tree, CARGO_HOME, substitutions).

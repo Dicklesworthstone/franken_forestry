@@ -1,0 +1,12 @@
+@@ old
+members = [
+    "crates/fforest-geo",
+    "crates/fforest-ingest",
+]
+@@ new
+members = [
+    "crates/fforest-geo",
+    "crates/fforest-ingest",
+]
+exclude = ["planted-vendor"]
+@@ end

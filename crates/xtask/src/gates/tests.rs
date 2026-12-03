@@ -1091,8 +1091,10 @@ fn assert_rows(wants: &[Want<'_>]) {
 /// Run slots a run bead registered after commit 1 with `xtask gate record <GATE> --register <row.toml>` (B3D-LEAD-09
 /// (4), B3D-WP-00F-a), as (gate, milestone, scope, bead). The seed tests read the committed file, so on a row seeded
 /// without a slot these are the only slots they accept.
-const REGISTERED_BY_RUN_BEADS: [(&str, Milestone, &str, &str); 1] =
-    [("GATE-LIFT-01", Milestone::M0, "repo", "BD-446")];
+const REGISTERED_BY_RUN_BEADS: [(&str, Milestone, &str, &str); 2] = [
+    ("GATE-LIFT-01", Milestone::M0, "repo", "BD-446"),
+    ("GATE-FA-02", Milestone::M0, "repo", "BD-500"),
+];
 
 fn registered_slots(id: &str) -> Vec<GateRun> {
     REGISTERED_BY_RUN_BEADS

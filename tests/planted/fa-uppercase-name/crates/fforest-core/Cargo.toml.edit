@@ -1,0 +1,8 @@
+@@ old
+publish.workspace = true
+@@ new
+publish.workspace = true
+
+[dependencies]
+FA-core = { path = "../../planted-vendor/FA-core" }
+@@ end

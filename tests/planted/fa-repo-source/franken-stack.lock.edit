@@ -1,0 +1,32 @@
+@@ old
+exit_condition = "UA-FMCP-1"
+[foundation.pin]
+kind = "CratesIo"
+exact = "=0.14.0"
+@@ new
+exit_condition = "UA-FMCP-1"
+[foundation.pin]
+kind = "CratesIo"
+exact = "=0.14.0"
+[[foundation]]
+id = "FF-FA-00"
+repo = "franken_accounting"
+posture = "Worker"
+closure = "ExternalFa"
+crates = []
+features = []
+confined_to = []
+licence_text_header = "MIT License (with OpenAI/Anthropic Rider)"
+exit_condition = "permanent"
+[foundation.pin]
+kind = "GitRev"
+fallback = "none"
+[foundation.pin.pin]
+commit = "0123456789abcdef0123456789abcdef01234567"
+tree = "fedcba9876543210fedcba9876543210fedcba98"
+tag = "untagged"
+[foundation.pin.pin.retrieval]
+kind = "RemoteRef"
+remote = "https://github.com/Dicklesworthstone/franken_accounting.git"
+refname = "refs/heads/main"
+@@ end

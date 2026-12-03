@@ -128,6 +128,10 @@ pub fn run(
         planted::copy_tree(root, &scratch)?;
         let subst = planted::build_origin(fx, &dir.join(format!("{id}.origin")))?;
         planted::apply(fx, &scratch, &subst)?;
+        let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_owned());
+        for ws in &e.relock {
+            planted::relock_tree(&cargo, &scratch, ws, None)?;
+        }
         planted::commit_all(&scratch, true, &format!("gate control {id}"))?;
         let args: Vec<String> = e
             .args

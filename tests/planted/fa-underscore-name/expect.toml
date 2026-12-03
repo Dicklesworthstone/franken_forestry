@@ -1,0 +1,8 @@
+# BD-500 planted fixture `fa-underscore-name` (GATE-FA-02, B3D-WP-16-02; layout: crates/xtask/src/planted.rs).
+description = "fforest-core depends on a stub path crate named fa_core (normalised underscore maps to fa-, refusing FFOREST-REF-563, exit 8)."
+owner_bead = "BD-500"
+check = "check-runtime-ids"
+code = 563
+exit = 8
+needle = "fa_core"
+relock = [""]

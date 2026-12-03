@@ -1,0 +1,6 @@
+@@ old
+fforest-growth = { path = "../fforest-growth" }
+@@ new
+fforest-growth = { path = "../fforest-growth" }
+fa-core = { path = "../../planted-vendor/fa-core" }
+@@ end

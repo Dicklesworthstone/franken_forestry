@@ -1,0 +1,8 @@
+# BD-500 planted fixture `fa-dash-in-market` (GATE-FA-02, INV-ACCT-1; layout: crates/xtask/src/planted.rs).
+description = "fforest-market depends on a stub path crate named fa-core (FFOREST-REF-563 FaLinkRefused, exit 8)."
+owner_bead = "BD-500"
+check = "check-runtime-ids"
+code = 563
+exit = 8
+needle = "fa-core"
+relock = [""]

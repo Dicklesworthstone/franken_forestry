@@ -1,0 +1,8 @@
+@@ old
+publish.workspace = true
+@@ new
+publish.workspace = true
+
+[dependencies]
+timber-helper = { path = "../../planted-vendor/timber-helper" }
+@@ end

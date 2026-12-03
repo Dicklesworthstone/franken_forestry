@@ -1,0 +1,8 @@
+# BD-500 planted fixture `fa-in-ingest-lock` (GATE-FA-02, INV-ACCT-1; layout: crates/xtask/src/planted.rs).
+description = "ingest/Cargo.lock depends on a stub path crate named fa-sync, proving every workspace lock is scanned (FFOREST-REF-563 FaLinkRefused, exit 8)."
+owner_bead = "BD-500"
+check = "check-runtime-ids"
+code = 563
+exit = 8
+needle = "fa-sync"
+relock = ["ingest"]

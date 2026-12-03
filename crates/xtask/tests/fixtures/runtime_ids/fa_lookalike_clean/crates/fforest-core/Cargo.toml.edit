@@ -1,0 +1,9 @@
+@@ old
+publish.workspace = true
+@@ new
+publish.workspace = true
+
+[dependencies]
+fast-float = { path = "../../planted-vendor/fast-float" }
+faust = { path = "../../planted-vendor/faust" }
+@@ end

@@ -1,0 +1,6 @@
+# BD-500 positive lookalike fixture `fa_lookalike_clean` (GATE-FA-02): fast-float and faust must not trigger FFOREST-REF-563.
+description = "fforest-core depends on fast-float and faust (prefix without dash): check-runtime-ids exits 0 with no 563."
+owner_bead = "BD-500"
+check = "check-runtime-ids"
+exit = 0
+relock = [""]

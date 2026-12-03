@@ -1,0 +1,20 @@
+{
+  "packages": [
+    {"id": "path+file:///workspace/crates/fforest-core#0.0.0", "name": "fforest-core", "version": "0.0.0", "source": null},
+    {"id": "path+file:///workspace/crates/fforest-runtime#0.0.0", "name": "fforest-runtime", "version": "0.0.0", "source": null},
+    {"id": "registry+https://github.com/rust-lang/crates.io-index#asupersync@0.7.0", "name": "asupersync", "version": "0.7.0", "source": "registry+https://github.com/rust-lang/crates.io-index"},
+    {"id": "git+https://github.com/Dicklesworthstone/franken_accounting.git#0123456789abcdef0123456789abcdef01234567#books-ledger@0.1.0", "name": "books-ledger", "version": "0.1.0", "source": "git+https://github.com/Dicklesworthstone/franken_accounting.git#0123456789abcdef0123456789abcdef01234567"}
+  ],
+  "workspace_members": [
+    "path+file:///workspace/crates/fforest-core#0.0.0",
+    "path+file:///workspace/crates/fforest-runtime#0.0.0"
+  ],
+  "resolve": {
+    "nodes": [
+      {"id": "path+file:///workspace/crates/fforest-core#0.0.0", "dependencies": ["git+https://github.com/Dicklesworthstone/franken_accounting.git#0123456789abcdef0123456789abcdef01234567#books-ledger@0.1.0"], "features": []},
+      {"id": "path+file:///workspace/crates/fforest-runtime#0.0.0", "dependencies": ["registry+https://github.com/rust-lang/crates.io-index#asupersync@0.7.0"], "features": []},
+      {"id": "registry+https://github.com/rust-lang/crates.io-index#asupersync@0.7.0", "dependencies": [], "features": ["native-runtime", "runtime-core", "slim-runtime-profile"]},
+      {"id": "git+https://github.com/Dicklesworthstone/franken_accounting.git#0123456789abcdef0123456789abcdef01234567#books-ledger@0.1.0", "dependencies": [], "features": []}
+    ]
+  }
+}

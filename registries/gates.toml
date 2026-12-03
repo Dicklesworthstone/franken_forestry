@@ -196,6 +196,9 @@ owner = "25.7"
 threshold = "Discipline: 0 FA packages in any forestry `Cargo.lock`; planted negative caught"
 arms = []
 operating_curve = []
+[[gate.runs]]
+milestone = "M0"
+scope = "repo"
 [[gate]]
 id = "GATE-FA-03"
 claim = "Security"

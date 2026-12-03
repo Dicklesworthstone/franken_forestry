@@ -379,8 +379,8 @@ fn main() {
     // 14. daycount ActAct ISDA 2027-11-01 -> 2028-03-01 == 7371/22265
     let yf14 = DayCount::ActAct
         .year_fraction_dates(
-            CivilDate::from_ymd(2027, 11, 1).unwrap(),
-            CivilDate::from_ymd(2028, 3, 1).unwrap(),
+            CivilDate::new(2027, 11, 1).unwrap(),
+            CivilDate::new(2028, 3, 1).unwrap(),
         )
         .unwrap();
     let ok14 = yf14.num() == 7371 && yf14.den() == 22265;

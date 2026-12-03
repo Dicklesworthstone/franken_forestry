@@ -381,7 +381,7 @@ mod tests {
     fn day_count_default_and_kats() {
         assert_eq!(DayCount::default(), DayCount::Act365Fixed);
         let d = |y: i32, m: u8, day: u8| {
-            crate::time::CivilDate::from_ymd(y, m, day).unwrap()
+            crate::time::CivilDate::new(y, m, day).unwrap()
         };
         assert_eq!(
             DayCount::ActAct

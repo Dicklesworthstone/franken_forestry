@@ -531,12 +531,13 @@ fn wp00_declarations_clean() {
             i.display()
         );
     }
-    // The A01 fix holds on the real graph: the standalone gate recorder writes the records the exit and gate runs read.
+    // The A01 fix holds on the real graph: the standalone gate recorder writes the records the exit and gate runs read,
+    // and BD-021's FMT-CIRECEIPT-1 reaches its active consumer (moved from BD-023 to BD-029 under the 2026-12-02
+    // 'record now, dsr later' owner ruling, and to BD-330 under the 2026-12-03 'Proceed on code' owner ruling).
     for (p, c) in [
         ("BD-007", "BD-009"),
         ("BD-007", "BD-029"),
         ("BD-004", "BD-002"),
-        ("BD-021", "BD-023"),
     ] {
         assert!(
             o.impl_edges
@@ -545,6 +546,12 @@ fn wp00_declarations_clean() {
             "no impl edge {p} -> {c}"
         );
     }
+    assert!(
+        o.impl_edges
+            .iter()
+            .any(|e| e.producer == "BD-021" && matches!(e.consumer.as_str(), "BD-029" | "BD-330")),
+        "no impl edge BD-021 -> BD-029|BD-330"
+    );
 }
 
 /// Metamorphic: on a random DAG where a producer is not the consumer's ancestor (nor its descendant), the check

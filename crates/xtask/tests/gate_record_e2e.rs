@@ -502,8 +502,8 @@ fn gate_record_e2e() {
     );
 
     assert!(e.failed.is_empty(), "failed steps: {:?}", e.failed);
-    let _ = fs::remove_dir_all(&repo);
-    let _ = fs::remove_dir_all(&custody);
+    let _ = fs::remove_dir_all(&e.repo);
+    let _ = fs::remove_dir_all(&e.custody);
 }
 
 /// `xtask gate check` is a format check: it runs in a directory that is not a git repository (a build runner's copy

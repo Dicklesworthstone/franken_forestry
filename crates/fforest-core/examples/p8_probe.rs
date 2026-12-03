@@ -163,7 +163,7 @@ fn run_step(name: &str) -> Result<Vec<u8>, String> {
             Ok(bytes)
         }
         "year_fraction" => {
-            let yf = YearFraction::new(3, 4).map_err(|e| format!("{e:?}"))?;
+            let yf = YearFraction::new_checked(3, 4).map_err(|e| format!("{e:?}"))?;
             let bytes = to_bytes(&yf).map_err(|e| e.to_string())?;
             let back: YearFraction = from_bytes(&bytes).map_err(|e| e.to_string())?;
             if back != yf {

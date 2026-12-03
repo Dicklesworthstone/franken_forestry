@@ -155,7 +155,7 @@ fn main() {
     let a = Input::extensive(stand("s1"));
     let b = Input::extensive(stand("s2"));
     let r1 = check(&[a.op(), b.op()], SupportOp::Sum, Some(&owner), &atoms, None);
-    let ok1 = matches!(r1, Ok(CheckOk::Lawful(ref l)) if l.coverage().is_some_and(|c| c.total_area_cm2() == 30_000));
+    let ok1 = matches!(r1, Ok(CheckOk::Lawful(ref l)) if l.coverage().is_some_and(|c| c.area_cm2() == 30_000));
     ok &= emit(
         "units_to_union_extensive_disjoint",
         "s1+s2->ownership",
@@ -430,13 +430,13 @@ fn main() {
     // 19. SealedWorld mixed with non-SealedWorld -> 102
     let mut sw = Input::extensive(SpatialSupport::SealedWorld {
         family: FamilyDigest(Digest32([3; 32])),
-        draw: DrawId(1),
+        draw: DrawId(Digest32([1; 32])),
     });
     sw.support = sup(
         None,
         SpatialSupport::SealedWorld {
             family: FamilyDigest(Digest32([3; 32])),
-            draw: DrawId(1),
+            draw: DrawId(Digest32([1; 32])),
         },
     );
     let reg_target = sup(None, SpatialSupport::Region(RegionId("se".into())));

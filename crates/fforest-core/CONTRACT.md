@@ -250,6 +250,17 @@ money refuses 115/116, and noncanonical wire order refuses 218. Fields are immut
 contract authority, source evidence nor accounting-unit registries. The other BD-700 DTO groups remain open.
 Focused validation: `cargo test -p fforest-core --test value_bridge`.
 
+### Evidence outcomes and kill assessments (BD-733)
+
+`fforest_core::evidence_outcome` defines the six exact §36.1 `EvidenceOutcome` variants (`ConfirmedUseful`,
+`ConfirmedHarmful`, `PracticallyEquivalent`, `InsufficientEvidence`, `BlockedByData`, `InvalidMechanism`),
+`KillAssessment` (addressed under `FMT-GATEREC-1/kill-assessment`), `BandEvidence` (addressed under
+`FMT-GATEREC-1/support`), `default_practical_band` (`[-1/20, +1/20]`), `classify`, and `EvidenceOutcome::consequence` /
+`blocks_evidence_use`. Evaluation order is fixed: instrument/mechanism validity (`InvalidMechanism`) first, source
+adequacy (`BlockedByData` when `!controls_usable || !data_available`) second, then exact rational comparison against
+the closed frozen practical band (`lo > band.hi` Useful, `hi < band.lo` Harmful, contained Equivalent, else
+InsufficientEvidence). Persisted gate–kill–closure association checks belong to `fforest-verify::gates` (BD-270).
+
 ## Invariants and guards
 
 All civil days have exactly 86,400 seconds. Dates use the proleptic Gregorian calendar.

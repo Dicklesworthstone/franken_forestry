@@ -956,14 +956,16 @@ fn rules_for(
             out.push(format!("s0k-io: {why}"));
         }
     }
-    if krate == CLAIM_PKG && segs.len() >= 2 {
-        let (ty, func) = (segs[segs.len() - 2], segs[segs.len() - 1]);
-        for (t, fun, ok) in CAPABILITY {
-            if ty == t && func == fun && !within_any(module, ok) {
-                out.push(format!(
-                    "capability-path: {t}::{fun} only in {}",
-                    ok.join(", ")
-                ));
+    if krate == CLAIM_PKG {
+        let mut rev = canonical.rsplit("::");
+        if let (Some(func), Some(ty)) = (rev.next(), rev.next()) {
+            for (t, fun, ok) in CAPABILITY {
+                if ty == *t && func == *fun && !within_any(module, ok) {
+                    out.push(format!(
+                        "capability-path: {t}::{fun} only in {}",
+                        ok.join(", ")
+                    ));
+                }
             }
         }
     }

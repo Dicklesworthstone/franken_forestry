@@ -59,6 +59,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
   re-run returns the prior record), per-move NoOp/RePin with verified GATE-SUB-01/LIFT-01/CARD-01a records, STACK-AMEND
   draft on RePin: lib 572 (+32 probe tests), e2e substrate_probe 11/11. Bead closed (solo re-run, disclosed)
   Post-close fix 0172de7: only an earlier quarter's record feeds RetargetedTag history (same-quarter re-runs re-derive)
+- [x] BD-023 GATE-SCOPE-01: check-allowlist measurement mode + shared gate-controls runner (c281f48); record
+  4e1fbb61… run 1 Pass on mac-arm64-01 at 0fa28ea (5 planted controls observe 523); e2e 9/9. Outside dsr (owner ruling)
+- [~] BD-024 GATE-LAYER-01 code on branch bd-023-026-gates (1156d9a); its record stays Fail until BD-199 moves the
+  market::basket -> woodflow back-edge. BD-025/026 (contracts, registries; both green on main) in progress
+- [x] check-close-reasons: a gate= close needs a verdict that closes its run (0fa28ea; §36.1)
 - [~] BD-027 GATE-SUB-02 code done: `drift::gate_measure` (quarter, at, probe re-derived, moves, undecided_moves,
   repin_without_three_gates), `substrate-probe --record` writes it under `xtask gate record`, recorder clean-checkout
   admits new docs/delivery/drift/ files: lib 577 (+3 measure, +1 gates), e2e gate_sub_02 11/11 (step 10

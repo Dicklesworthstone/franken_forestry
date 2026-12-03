@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{Doc, REFUSAL_CODE, RegError, missing};
+use super::{Doc, RegError, missing};
 use crate::toml::{self, Table, Value};
 
 pub const REGISTRY: &str = "registries/upstream_asks.toml";
@@ -99,7 +99,7 @@ fn decode_err(id: &str, field: &str, detail: impl Into<String>) -> RegError {
     }
 }
 
-fn subset_err(v: toml::Violation) -> RegError {
+fn subset_err(v: toml::SubsetViolation) -> RegError {
     RegError {
         code: Some(toml::REFUSAL_CODE),
         message: v.to_string(),
@@ -220,9 +220,31 @@ pub fn decode_asks(file: &str, bytes: &[u8]) -> Result<Vec<AskRow>, Vec<RegError
             errs.push(decode_err("<root>", k, "unknown top-level key (expected `[[ask]]`)"));
         }
     }
-    let Some(tables) = doc.root.get("ask").and_then(Value::as_tables) else {
-        errs.push(decode_err("<root>", "ask", "missing `[[ask]]` array of tables"));
-        return Err(errs);
+    let tables: Vec<&Table> = match doc.root.get("ask") {
+        Some(Value::Array(items)) => {
+            let mut out = Vec::with_capacity(items.len());
+            for item in items {
+                match item {
+                    Value::Table(t) => out.push(t),
+                    _ => {
+                        errs.push(decode_err(
+                            "<root>",
+                            "ask",
+                            "`[[ask]]` entry must be a table",
+                        ));
+                    }
+                }
+            }
+            out
+        }
+        _ => {
+            errs.push(decode_err(
+                "<root>",
+                "ask",
+                "missing `[[ask]]` array of tables",
+            ));
+            return Err(errs);
+        }
     };
     let mut rows = Vec::with_capacity(tables.len());
     let mut seen = BTreeSet::new();

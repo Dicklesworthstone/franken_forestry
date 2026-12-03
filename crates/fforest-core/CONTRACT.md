@@ -349,6 +349,13 @@ edition changes and duplicate registration to the existing FFOREST-REF-113 bound
 check returns the specific missing/outside axis; the consuming guard owns its
 FFOREST-REF-210 rendering. These DTOs do not independently perform a claim-read guard.
 
+`Refusal::unbudgeted_unknowns` (BD-048) constructs a deterministic FFOREST-REF-490 (exit 3)
+refusal with locator `uu/<reason>/<family>` and `fix_hint` naming the missing or inadmissible
+term and the default form for that `MeasurandFamily`. For `unregistered_refclass`, `fix_cmd`
+proposes the BD-051 refclass-list verb only when that verb is registered in the active
+`VerbTable`; otherwise it requires `<term_author>` input. Decoding reconstructs and validates
+every field from the locator against the active `VerbTable`.
+
 ## No claims
 
 These primitives do not claim calibrated forestry predictions, economic value, an admitted runtime

@@ -1,0 +1,4 @@
+# FMT-REFCLASS-1 floor fixture: World h_min = 1/10 (0.10)
+[[uu_floor]]
+family = "World"
+h_min = "1/10"

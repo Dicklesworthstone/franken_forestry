@@ -7,8 +7,13 @@
 //! external randomness, or certifies an input.
 pub mod absence;
 pub mod claim;
+pub mod guards;
 pub mod measurand;
 pub mod uu;
 
 pub use claim::{Claim, ClaimCard, ClaimDraft, EpistemicStatus, EvidenceClass, TransformCap};
-pub use uu::UuTerm;
+pub use guards::{DecisionUse, check_uu, check_uu_with_verbs};
+pub use uu::{
+    FloorTable, RefClassLoadError, RefClassRegistry, RefClassRow, UuFloorRow, UuTerm,
+    catch_all_debit, refclass_list_json, refclass_show_json,
+};

@@ -19,6 +19,7 @@ mod codec;
 mod commands;
 mod conservation;
 mod rows;
+mod uu;
 pub use conservation::{ConservationContext, ConservationKind};
 #[cfg(test)]
 mod tests;
@@ -313,6 +314,18 @@ impl Refusal {
         Self::at(REF_108, availability::locator(record, available, decision)?)
     }
 
+    /// G-UU (BD-048, §7.5) with validated reason and measurand-family context.
+    /// Decoding reconstructs teaching text and repair command/input needs deterministically.
+    pub fn unbudgeted_unknowns(
+        reason: &str,
+        family: &str,
+        verbs: &VerbTable,
+    ) -> Result<Self, RefusalError> {
+        let loc = Locator::new(uu::locator(reason, family)?)?;
+        let why = RegistryRef(format!("registries/refusals.toml#{REF_490}"));
+        Self::builder_with(REF_490, loc, why, verbs)?.build()
+    }
+
     pub fn at(code: RefusalCode, where_: impl Into<String>) -> Result<Self, RefusalError> {
         Self::builder_at(code, where_)?.build()
     }
@@ -483,13 +496,22 @@ impl RefusalBuilder<'_> {
             ));
         }
         let resolved = commands::resolve_row(self.row, &self.held, self.verbs)?;
-        let mut requires_input = resolved.requires_input;
+        let (uu_fix_cmd, uu_needs) = match uu::repair(self.row.code, &self.where_, self.verbs)? {
+            Some((cmd, needs)) => (Some(cmd), Some(needs)),
+            None => (None, None),
+        };
+        let mut requires_input = uu_needs.unwrap_or(resolved.requires_input);
         if let Some((role, verb)) = self.role {
             requires_input.push(InputNeed::Role { role, verb });
         }
         let teaching = context_teaching(self.row.code, &self.where_)?;
         let (what, fix_hint) =
             teaching.unwrap_or_else(|| (self.row.what.clone(), resolved.fix_hint));
+        let fix_cmd = if let Some(cmd) = uu_fix_cmd {
+            cmd
+        } else {
+            self.typo.or(resolved.fix_cmd)
+        };
         let refusal = Refusal {
             code: self.row.code,
             retryable: self.row.retryable,
@@ -498,7 +520,7 @@ impl RefusalBuilder<'_> {
             where_: self.where_,
             why: self.why,
             stale_refs: self.stale_refs,
-            fix_cmd: self.typo.or(resolved.fix_cmd),
+            fix_cmd,
             requires_input,
             fix_hint,
             alternatives: resolved.alternatives,
@@ -519,7 +541,10 @@ fn context_teaching(
     if let Some(teaching) = calendar::teaching(code, where_)? {
         return Ok(Some(teaching));
     }
-    conservation::teaching(code, where_)
+    if let Some(teaching) = conservation::teaching(code, where_)? {
+        return Ok(Some(teaching));
+    }
+    uu::teaching(code, where_)
 }
 
 // Existing ID errors carry no original input locator. Preserve a fixed,

@@ -1,0 +1,7 @@
+# FMT-REFCLASS-1 (§7.4, BD-048): reference-class eps rows ([[refclass]]) and
+# catch-all family floor rows ([[uu_floor]]), in the §30.6 TOML subset.
+#
+# OPEN-CLAIM-2 fail-closed default (M0): no seed reference classes are admitted
+# here yet (seeding belongs to §10 and §14 by M1). With an empty [[refclass]]
+# set, G-UU admits FlipMargin only and refuses RefClass, CatchAll and
+# NotDecisionRelevant with FFOREST-REF-490.

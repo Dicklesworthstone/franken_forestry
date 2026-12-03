@@ -10,7 +10,7 @@ the kernels read no ledger, clock, files, network, environment or randomness.
 
 ## Ownership and exclusions
 
-Implemented portions of BD-042/043/044/045/046/047:
+Implemented portions of BD-042/043/044/045/046/047/048:
 
 - `claim` (`Claim`, `ClaimDraft`, `TransformCap`, `EpistemicStatus`), `claim::card` (`ClaimCard`),
   `claim::codec` (`FMT-CLAIM-2`, `FMT-CLAIM-1`, `DecodedClaim`, `LegacyClaimV1`, `LegacyRepresentationV1`,
@@ -18,6 +18,11 @@ Implemented portions of BD-042/043/044/045/046/047:
   `claim_id_v2`, `claim_id_v1`, `cas_edges_root`), and `uu` (`UuTerm`, data-only): immutable content-addressed
   claims with constructor-only NL-2 `evidence` and `enclosure_certified` mark, canonical binary codecs,
   read-only legacy v1 preservation, and crate-private card assembly (BD-044).
+- `uu` (`UuTerm`, `RefClassRow`, `UuFloorRow`, `RefClassRegistry`, `FloorTable`, `catch_all_debit`,
+  `refclass_list_json`, `refclass_show_json`) and `guards::uu` (`DecisionUse`, `check_uu`, `check_uu_with_verbs`):
+  all checks on `UuTerm` (declared data-only by BD-044) and `FlipMargin`/`FlipBound`/`NotStated` (declared in S0
+  `fforest-core::units` by BD-042), FMT-REFCLASS-1 `registries/refclass.toml` loaders, exact §10.6 catch-all floor
+  debit arithmetic, OPEN-CLAIM-2 fail-closed seedless mode, and the G-UU guard raising FFOREST-REF-490 (BD-048).
 - `claim::evidence`: the exact NL-2 meet, partial comparison, conversion ceiling and Value/Selection/Audit class projection.
 - `claim::interval`: immutable typed interval regions, semantic-kind guards and strict P-8 DTO round trips.
 - `claim::state`: dated immutable state projections, explicit state facts and NL-5 conjunction.
@@ -34,10 +39,9 @@ Implemented portions of BD-042/043/044/045/046/047:
 - `absence`: A0–A4 classification for an already split footprint; exact negative-survey Bayes updates; explicit
   repeat-visit joint laws; occupancy transitions/bounds; separate clearance sensitivity, coverage and expiry checks.
 
-Full `Color` assessment composition (`FMT-ASSESS-1`, capability-backed `ClaimCard::render`), BD-048 `UuTerm`
-constructor/registry checks (`FMT-REFCLASS-1`), BD-050's complete NL-1…NL-14 `derive` engine, ledger-backed
-provenance storage, authority signatures and geometric atom generation remain pending. `StateAssessment` is
-explicitly a narrower projection, not a substitute for full `ClaimAssessment`.
+Full `Color` assessment composition (`FMT-ASSESS-1`, capability-backed `ClaimCard::render`), BD-050's complete
+NL-1…NL-14 `derive` engine, ledger-backed provenance storage, authority signatures and geometric atom generation
+remain pending. `StateAssessment` is explicitly a narrower projection, not a substitute for full `ClaimAssessment`.
 The standalone family-transform and causal-identification checks are implemented; their integration into
 BD-050's `derive` engine remains pending.
 
@@ -71,6 +75,23 @@ returns `DecodedClaim::V1(LegacyClaimV1)` keeping the `FMT-CLAIM-1` id and byte-
 scope, one-sided ends and level verbatim. `uu::UuTerm`, `MeasurandFamily`, `AbsenceClass`, `KnowledgeState`,
 `CalibrationFlag` and `NotCalibReason` expose their declaration-order FMT-CLAIM-2 tags data-only here
 (B3D-WP-01a-40, -47).
+
+### Unknown-unknown terms, FMT-REFCLASS-1 and G-UU (BD-048)
+
+`uu` owns every check on `UuTerm` (declared data-only by BD-044) and on the S0 `NotStated`/`FlipMargin`/`FlipBound`
+types (declared in `fforest-core::units` by BD-042; `NotStated` is zero-sized with no numeric conversion and P-8
+form `{}`). `RefClassRow` and `UuFloorRow` define the FMT-REFCLASS-1 registry (`registries/refclass.toml`), parsed
+through S0 `fforest-core::registry` (§30.6 TOML subset; outside-subset syntax refuses `527`). `RefClassRegistry::load`
+and `FloorTable::load` validate the whole file atomically: `RefClassRow.eps` in `(0, 1)` canonical lowest-terms
+`Ratio`, `error_q` as three finite single-unit non-decreasing canonical `ExactQty` strings, unique `id`, and
+`UuFloorRow.h_min` in `[1/20, 1)` keyed by `MeasurandFamily` tag (`1/20` default when absent); any malformed row
+refuses `218` and loads nothing. `catch_all_debit(h0, h_min)` computes `(h0 + h_min)/2` in exact rationals and
+refuses `490` if below `h_min`. `guards::uu::check_uu` enforces INV-CLAIM-2 and G-UU over the five §7.4
+`DecisionUse` consumers (`DecisionCard`, `PlanCertificate`, `EffectReceipt`, `Gate`, `RenderDecisionGrade`),
+raising `FFOREST-REF-490` (exit 3) for missing/multiple terms, unregistered `RefClassId`, narrower `eps`, `h0` below
+family floor or `>= 1`, `FlipMargin.decision` mismatch, or non-`FlipMargin` terms in OPEN-CLAIM-2 seedless mode
+(`registries/refclass.toml` ships seedless at M0). `refclass_list_json` and `refclass_show_json` serve the future
+BD-051 `claim refclass` verbs (`110`, exit 2 on unknown id).
 
 `claim::color::compose_all` projects supplied `Color` DTOs without minting an assessment. Estimated
 absorbs and discards unsupported output dispersion. Validated inputs intersect every regime axis;
@@ -247,6 +268,11 @@ kind: a Confidence interval cannot satisfy a Prediction request. FMT-CLAIM-1/2 d
 tags, count-bombs exceeding remaining input, non-finite floats, `-0.0` bit patterns, unreduced ratios, and
 unsorted or duplicate sets/edges. `Claim::new` refuses 110 (exit 2) for mismatched `TransformCap`, inputs not
 in provenance edges, missing Value/Selection inputs, mixed/missing spill payloads, and unit/shape mismatches.
+G-UU (`guards::uu::check_uu`, `catch_all_debit`) refuses FFOREST-REF-490 (exit 3) for unbudgeted or inadmissible
+unknown-unknown terms (`fix_cmd = fforest claim refclass list` for unregistered `RefClassId` when the verb row is
+registered, else null with `requires_input` naming `<term_author>`); FMT-REFCLASS-1 loads refuse FFOREST-REF-527
+(exit 8) outside the §30.6 TOML subset and FFOREST-REF-218 (exit 8) on malformed rows; `refclass_show_json` refuses
+FFOREST-REF-110 (exit 2) on unknown `RefClassId`.
 
 ## No claims
 
@@ -265,7 +291,9 @@ No transcendental math is needed or invented. Core canonical JSON and domain-sep
 Runnable API demonstrations: `cargo run -p fforest-claim --example claim_probe` and
 `cargo run -p fforest-claim --example claim_codec_probe` (pure stdin/stdout NDJSON probe; E2E driver
 `bash e2e/wp01_claim_codec.sh`, goldens in `tests/golden/claim_codec/` with `SHA256SUMS`, mutated corpus in
-`crates/fforest-claim/tests/fixtures/claim_codec/mutated/`).
+`crates/fforest-claim/tests/fixtures/claim_codec/mutated/`) and
+`cargo run -p fforest-claim --example uu_probe` (E2E driver `bash e2e/claim_uu.sh > target/e2e/claim_uu.ndjson`
+over `tests/fixtures/uu/`).
 Tests: `cargo test -p fforest-claim` and `cargo test -p fforest-core units::evidence`.
 Evidence regression tests include all 81 representative meet pairs and all 729 triples, with distinct transferred
 AOA identities, plus comparison and empty-fold behavior. The known-answer survey fixture gives 3/38 after a negative

@@ -142,7 +142,7 @@ impl VerbTable {
         self.ceiling
     }
 
-    fn available(&self, name: &str) -> Result<&VerbSpec, RefusalError> {
+    pub(super) fn available(&self, name: &str) -> Result<&VerbSpec, RefusalError> {
         let verb = self
             .get(name)
             .ok_or_else(|| invalid("fix_cmd", "repair verb is not registered"))?;
@@ -630,7 +630,11 @@ pub(super) fn validate_refusal(refusal: &Refusal, verbs: &VerbTable) -> Result<(
     }
     let held = recover_held(refusal, row, verbs)?;
     let resolved = resolve_row(row, &held, verbs)?;
-    let mut expected_needs = resolved.requires_input;
+    let uu_repair = super::uu::repair(refusal.code, &refusal.where_, verbs)?;
+    let mut expected_needs = match &uu_repair {
+        Some((_, needs)) => needs.clone(),
+        None => resolved.requires_input,
+    };
     if refusal.code == REF_330 {
         let roles: Vec<_> = refusal
             .requires_input
@@ -662,6 +666,10 @@ pub(super) fn validate_refusal(refusal: &Refusal, verbs: &VerbTable) -> Result<(
             "repair guidance does not match the catalogue and current verb registry",
         ));
     }
+    let expected_fix_cmd = match uu_repair {
+        Some((cmd, _)) => cmd,
+        None => resolved.fix_cmd,
+    };
     if refusal.code == REF_110 && refusal.fix_cmd.is_some() {
         let command = refusal.fix_cmd.as_ref().expect("present");
         validate_command(command, verbs)?;
@@ -671,7 +679,7 @@ pub(super) fn validate_refusal(refusal: &Refusal, verbs: &VerbTable) -> Result<(
                 "argument-error repair must name one admitted flag",
             ));
         }
-    } else if refusal.fix_cmd != resolved.fix_cmd {
+    } else if refusal.fix_cmd != expected_fix_cmd {
         return Err(invalid(
             "fix_cmd",
             "repair command does not match the catalogue and current verb registry",

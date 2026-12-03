@@ -140,6 +140,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
   from `golden_gen/run.sh L-04`; L-01..L-03 regenerate byte-identical. e2e 19/19 (artifact 6c11d6d5…). Closed on a
   re-run with check-lifts `verified`: 19/19 (19ad6333…), after graph_no_fs_crates was narrowed to package names
   (asupersync's `fs_*` test targets had tripped its name scan)
+- [x] BD-445 L-06 Sobol/Owen lift (ea7ed47): fs-rand qmc.rs 30–31, 47–217 → fforest-core::lift::qmc (2 patches: header and
+  exclusions; Owen re-key onto lift::philox in the origin's word layout); golden Sobol d=1–10 × 10^4 and 16 Owen seeds
+  × 1,088 points vs origin.json; e2e 15/15 with check-lifts `verified` (artifact 3cdcaf28…). Code by a forked agent
 - [x] FF-SIM-00 (Lift, Main) and (Lift, Ingest) stack rows: Export `frankensim` @ f2cc89fb, tree a74928e5, RemoteRef
   refs/heads/main (owner-approved 2026-12-01). Data/Worker rows stay withheld (constellation revs [U]); FF-FA-00 still
   unpushed (M4). Real-tree check-lifts/check-pins now need the network (offline: `unchecked`, exit 5)

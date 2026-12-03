@@ -86,15 +86,17 @@ by the origin crates at the FF-SIM-00 pin (L-01: 10^4 inputs plus the official t
 the Random123 known answers), and `xtask/golden_gen` regenerates them
 ([`a319f86`](https://github.com/Dicklesworthstone/franken_forestry/commit/a319f86)). L-01 and L-08 also drop the
 origin's `#[ignore]`d timing test, whose `Instant::now` check-caps refuses in S0
-([`969e681`](https://github.com/Dicklesworthstone/franken_forestry/commit/969e681)). Both beads stay open: their rows
-are `candidate` until FF-SIM-00 has a stack row (owner).
+([`969e681`](https://github.com/Dicklesworthstone/franken_forestry/commit/969e681)). With the FF-SIM-00 stack row
+([`7166b38`](https://github.com/Dicklesworthstone/franken_forestry/commit/7166b38)), check-lifts verifies both rows
+against the fetched origin, and both beads are closed on retained e2e runs
+([`b8908cf`](https://github.com/Dicklesworthstone/franken_forestry/commit/b8908cf)).
 
 **Deterministic math lift (BD-441).** L-02 lifts FrankenSim's fs-math `det` (with `det/extended`), `eft`, `dd` and
 `payne` into `fforest-core::lift`: nine registered patches, the header plus 19 `crate::` path-prefix rewrites. Its
 golden compares 10^4 left-to-right `Dd` sums and `sin`/`cos`/`tan` of 10^4 arguments (5,000 above 2^20, on the
 Payne–Hanek path) bitwise with origin outputs generated at the pin
 ([`205b2e4`](https://github.com/Dicklesworthstone/franken_forestry/commit/205b2e4)). `e2e/wp14_lift_l02.sh` runs 22
-steps, including 11 planted copies that refuse FFOREST-REF-519. The row stays `candidate` for the same owner reason.
+steps, including 11 planted copies that refuse FFOREST-REF-519. Verified and closed like L-01 and L-03.
 
 **E-process monitors lift (BD-443).** L-04 lifts FrankenSim's fs-eproc (`lib.rs`, `bernoulli.rs`, `hardening.rs`)
 into `fforest-verify::monitors::eproc`. It uses seven registered patches: headers, `fs_math::det` → `lift::det`,
@@ -103,7 +105,17 @@ into `fforest-verify::monitors::eproc`. It uses seven registered patches: header
 pairwise races, Gaussian and Bernoulli mixture confidence sequences, drift monitors and coverage claims; 154,176
 observations) and the e-value combinators bitwise with origin outputs generated at the pin
 ([`6be7971`](https://github.com/Dicklesworthstone/franken_forestry/commit/6be7971)). `e2e/wp14_lift_l04.sh` runs 19
-steps, nine of them planted copies that refuse FFOREST-REF-519. The row stays `candidate`.
+steps, nine of them planted copies that refuse FFOREST-REF-519. Verified and closed
+([`290f5db`](https://github.com/Dicklesworthstone/franken_forestry/commit/290f5db)), after its graph step was narrowed
+to package names (asupersync's `fs_*` test targets had tripped a name scan).
+
+**Sobol and Owen lift (BD-445).** L-06 lifts the Sobol and Owen-scramble part of FrankenSim's fs-rand `qmc.rs` (lines
+30–31 and 47–217) into `fforest-core::lift::qmc`, with two registered patches: the header with the excluded lines
+removed, and the Owen re-key (B3D-WP-14-05) that replaces the origin's `StreamKey` draw with a direct `lift::philox`
+call in the origin's word layout, so scrambled points equal the origin's bitwise at every seed. Its golden compares
+`Sobol::new(d)` for d = 1–10 (10^4 points each) and 16 Owen seeds of 1,088 points each bitwise with origin outputs
+generated at the pin ([`ea7ed47`](https://github.com/Dicklesworthstone/franken_forestry/commit/ea7ed47)).
+`e2e/wp14_lift_l06.sh` runs 15 steps.
 
 **FF-SIM-00 stack rows.** The FrankenSim pin `f2cc89fb` is now on FrankenSim's `main` on GitHub, so
 `franken-stack.lock` gains FF-SIM-00's (Lift, Main) and (Lift, Ingest) rows. Each has an Export pin `frankensim` with

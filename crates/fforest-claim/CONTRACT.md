@@ -91,6 +91,19 @@ or absent proof refuses 119, false returns an explicit ReEstimate outcome with n
 and true permits subsequent coverage checks on the destination Landbase. The returned evidence
 is an input ceiling, not a newly admitted Claim, estimator, conservation certificate or authority.
 
+### Change-of-support table (BD-043)
+
+| From → to | Lawful when | Result (code if refused) |
+|---|---|---|
+| Units → union | Disjoint atoms, same time/basis; extensive sum, intensive weights | class ≤ inputs |
+| Stand → cells | Registered conserving `DisaggregationRule` (OPEN-SUP-1) | meet(input, rule); else 102 |
+| Plots → stand | Design- or model-based estimator with variance | `Derived`; model ≤ model (NL-13) |
+| `FuzzedPoint` < coarse | Never | 120 |
+| FIA plot ↔ imagery/lidar/pixel/parcel | Never | P5B 252 (exit 7), never 120 |
+| FIA trees across EVALIDs / no EVALID | Never | P5B 257, never 102 |
+| Stand quantiles → ownership quantile | Never; joint draws on r only | §21 (FFOREST-REF-123), raised here at K0 |
+| Landbase A → B | Amendment map proving unchanged support/measurand, else re-estimate | ≤ inputs; 119 without map |
+
 `check_conservation` computes sum(inputs) minus sum(outputs) in bounded exact rational arithmetic,
 with no intermediate i128 narrowing or rounding. The absolute residual must be at most the explicit
 nonnegative tolerance; equality passes. Every input/output must share the tolerance's complete

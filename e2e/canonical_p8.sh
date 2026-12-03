@@ -97,7 +97,7 @@ run_accept "fmt_settle_drive" "STEP:fmt_settle" "exit 0, P-8 roundtrip" '"resolu
 run_accept "footprint_exact_golden" "STEP:footprint_exact" "exit 0, ExactFaces P-8 roundtrip" '"ExactFaces":{"faces":"33'
 run_accept "footprint_envelope_golden" "STEP:footprint_envelope" "exit 0, ConservativeEnvelope P-8 roundtrip" '"area_slack_cm2":4200'
 run_accept "principal_id_golden" "STEP:principal_id" "exit 0, PrincipalId::of derivation" '"model_id":"'
-run_accept "forest_time_golden" "STEP:forest_time" "exit 0, ForestTime P-8 roundtrip" "bytes=1735689600"
+run_accept "forest_time_golden" "STEP:forest_time" "exit 0, ForestTime P-8 roundtrip" "bytes=1735689600000000"
 run_accept "year_fraction_golden" "STEP:year_fraction" "exit 0, YearFraction P-8 roundtrip" '{"den":4,"num":"3"}'
 
 # 3. 12 non-canonical / malformed rejection cases (each must refuse FFOREST-REF-218, exit 8).

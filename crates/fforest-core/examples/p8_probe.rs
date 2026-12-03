@@ -154,7 +154,7 @@ fn run_step(name: &str) -> Result<Vec<u8>, String> {
             encode(&v).map_err(|e| e.to_string())
         }
         "forest_time" => {
-            let t = ForestTime::from_unix_secs(1_735_689_600);
+            let t = ForestTime::from_micros(1_735_689_600_000_000);
             let bytes = to_bytes(&t).map_err(|e| e.to_string())?;
             let back: ForestTime = from_bytes(&bytes).map_err(|e| e.to_string())?;
             if back != t {

@@ -61,8 +61,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
   Post-close fix 0172de7: only an earlier quarter's record feeds RetargetedTag history (same-quarter re-runs re-derive)
 - [x] BD-023 GATE-SCOPE-01: check-allowlist measurement mode + shared gate-controls runner (c281f48); record
   4e1fbb61… run 1 Pass on mac-arm64-01 at 0fa28ea (5 planted controls observe 523); e2e 9/9. Outside dsr (owner ruling)
-- [~] BD-024 GATE-LAYER-01 code on branch bd-023-026-gates (1156d9a); its record stays Fail until BD-199 moves the
-  market::basket -> woodflow back-edge. BD-025/026 (contracts, registries; both green on main) in progress
+- [x] BD-024 GATE-LAYER-01: check-layers measurement mode, M0-M4 full-graph fixture + generator (67ea528); owner §31.5
+  amendment market::basket after woodflow (548afca); record fa18aa2e… run 1 Pass at 548afca (7 controls observe 524)
+- [~] BD-025/026 (contracts, registries; both green on main) and BD-446 GATE-LIFT-01 (owner dropped the BD-270 edge)
 - [x] check-close-reasons: a gate= close needs a verdict that closes its run (0fa28ea; §36.1)
 - [~] BD-027 GATE-SUB-02 code done: `drift::gate_measure` (quarter, at, probe re-derived, moves, undecided_moves,
   repin_without_three_gates), `substrate-probe --record` writes it under `xtask gate record`, recorder clean-checkout

@@ -793,4 +793,5 @@ fn gate_lift_01_e2e() {
     );
 
     log.finish();
+    let _ = fs::remove_dir_all(&run_dir);
 }

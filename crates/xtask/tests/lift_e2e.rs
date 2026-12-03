@@ -899,6 +899,7 @@ fn lift_l01_e2e() {
     );
     fixture(&mut log, "L-01", &run, &target_dir);
     finish(&log);
+    let _ = fs::remove_dir_all(&run);
 }
 
 #[test]
@@ -957,6 +958,7 @@ fn lift_l03_e2e() {
         out.status.code(),
     );
     finish(&log);
+    let _ = fs::remove_dir_all(&run);
 }
 
 // ----------------------------------------------------------------------------------------------- L-02 (BD-441)
@@ -1455,6 +1457,7 @@ fn lift_l02_e2e() {
     l02_real_tree_steps(&mut log, &target_dir);
     l02_fixture(&mut log, &run, &target_dir);
     finish(&log);
+    let _ = fs::remove_dir_all(&run);
 }
 
 // ----------------------------------------------------------------------------------------------- L-04 (BD-443)
@@ -2031,6 +2034,7 @@ fn lift_l04_e2e() {
     l04_real_tree_steps(&mut log, &target_dir);
     l04_fixture(&mut log, &run, &target_dir);
     finish(&log);
+    let _ = fs::remove_dir_all(&run);
 }
 
 // ----------------------------------------------------------------------------------------------- L-06 (BD-445)
@@ -2648,4 +2652,5 @@ fn lift_l06_e2e() {
     l06_real_tree_steps(&mut log, &target_dir);
     l06_fixture(&mut log, &run, &target_dir);
     finish(&log);
+    let _ = fs::remove_dir_all(&run);
 }

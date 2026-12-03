@@ -129,12 +129,16 @@ fn xtask(dir: &Path, args: &[&str], host: Option<&str>, target: &Path) -> Out {
     use std::io::BufRead;
     use std::process::Stdio;
     fs::create_dir_all(target).expect("mkdir target");
+    let inner_tmp = target.parent().unwrap_or(target).join("inner-tmp");
+    let _ = fs::remove_dir_all(&inner_tmp);
+    fs::create_dir_all(&inner_tmp).expect("mkdir inner-tmp");
     let out_tmp = target.join("ci-e2e-stdout.tmp");
     let out_file = fs::File::create(&out_tmp).expect("create stdout tmp");
     let mut c = Command::new(BIN);
     c.args(args)
         .current_dir(dir)
         .env("CARGO_TARGET_DIR", target)
+        .env("TMPDIR", &inner_tmp)
         .env("CARGO_PROFILE_DEV_DEBUG", "0")
         .env("CARGO_INCREMENTAL", "0")
         .env_remove("FFOREST_HOST")
@@ -164,6 +168,8 @@ fn xtask(dir: &Path, args: &[&str], host: Option<&str>, target: &Path) -> Out {
     let status = child.wait().expect("wait xtask");
     let stdout = fs::read_to_string(&out_tmp).unwrap_or_default();
     let _ = fs::remove_file(&out_tmp);
+    let _ = fs::remove_dir_all(&inner_tmp);
+    let _ = fs::remove_dir_all(dir.join("target/e2e"));
     eprintln!("ci e2e: done xtask {args:?} as {host:?}: exit {:?}", status.code());
     Out {
         exit: status.code().unwrap_or(-1),
@@ -771,4 +777,5 @@ fn xtask_ci_e2e() {
     );
 
     assert!(log.failed.is_empty(), "failed steps: {:?}", log.failed);
+    let _ = fs::remove_dir_all(&base);
 }

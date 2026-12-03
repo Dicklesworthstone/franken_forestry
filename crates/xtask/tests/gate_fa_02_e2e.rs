@@ -218,4 +218,5 @@ fn gate_fa_02_e2e() {
     );
 
     log.finish();
+    let _ = fs::remove_dir_all(&run);
 }

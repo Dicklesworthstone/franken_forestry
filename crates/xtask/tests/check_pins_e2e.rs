@@ -659,4 +659,5 @@ fn check_pins_e2e() {
         }
     }
     assert!(failed.is_empty(), "failed steps:\n{}", failed.join("\n"));
+    let _ = fs::remove_dir_all(&run);
 }

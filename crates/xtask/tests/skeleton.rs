@@ -11,6 +11,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use xtask::p8::{self, Value};
+use xtask::stack::{self, ClosureId, FoundationRow, Pin, Posture};
+use xtask::toml;
 
 const MAIN: [&str; 11] = [
     "xtask",
@@ -147,8 +149,59 @@ fn assert_member(dir: &Path, name: &str) {
     }
 }
 
+/// Does `pattern` (a `franken-stack.lock` crate entry such as `"asupersync"` or `"asupersync-*"`) match `dep`?
+fn crate_pattern_matches(pattern: &str, dep: &str) -> bool {
+    match pattern.strip_suffix('*') {
+        Some(prefix) => dep.starts_with(prefix),
+        None => dep == pattern,
+    }
+}
+
+/// An external dependency is permitted in a workspace member only when `franken-stack.lock` carries a `Consume`
+/// foundation row for this closure that names the crate, confines it to `member`, pins the exact `req`, disables
+/// default features, and lists every enabled feature.
+fn is_admitted_external(
+    rows: &[FoundationRow],
+    closure: ClosureId,
+    member: &str,
+    dependency: &Value,
+) -> bool {
+    let Some(dep_name) = dependency.get("name").and_then(Value::as_str) else {
+        return false;
+    };
+    let Some(req) = dependency.get("req").and_then(Value::as_str) else {
+        return false;
+    };
+    if dependency.get("uses_default_features") != Some(&Value::Bool(false)) {
+        return false;
+    }
+    let Some(req_features) = dependency.get("features").and_then(Value::as_array) else {
+        return false;
+    };
+    rows.iter().any(|row| {
+        row.posture == Posture::Consume
+            && row.closure == Some(closure)
+            && row
+                .crates
+                .iter()
+                .any(|pat| crate_pattern_matches(pat, dep_name))
+            && row
+                .confined_to
+                .iter()
+                .any(|c| c == member || c.starts_with(&format!("{member}::")))
+            && matches!(&row.pin, Pin::CratesIo { exact } if exact == req)
+            && req_features
+                .iter()
+                .all(|f| f.as_str().is_some_and(|s| row.features.iter().any(|rf| rf == s)))
+    })
+}
+
 /// Use Cargo's complete manifest interpretation, including build/dev/target-specific dependencies.
-fn assert_internal_dependencies_and_bins(root: &Path) {
+fn assert_internal_dependencies_and_bins(
+    root: &Path,
+    closure: ClosureId,
+    admitted: &[FoundationRow],
+) {
     let output = Command::new(env!("CARGO"))
         .args([
             "metadata",
@@ -196,15 +249,17 @@ fn assert_internal_dependencies_and_bins(root: &Path) {
             .and_then(Value::as_array)
             .expect("dependencies")
         {
-            assert_eq!(
-                dependency.get("source"),
-                Some(&Value::Null),
-                "{name}: external dependency {dependency:?}"
-            );
+            if dependency.get("source") != Some(&Value::Null) {
+                assert!(
+                    is_admitted_external(admitted, closure, name, dependency),
+                    "{name}: unadmitted external dependency {dependency:?}"
+                );
+                continue;
+            }
             let path = dependency
                 .get("path")
                 .and_then(Value::as_str)
-                .expect("every dependency must have a local workspace path");
+                .expect("every internal dependency must have a local workspace path");
             assert!(
                 member_dirs.contains(&Path::new(path).canonicalize().expect("dependency path")),
                 "{name}: dependency outside this workspace: {path}"
@@ -275,10 +330,14 @@ fn main_runs() {
 #[test]
 fn workspace_layout() {
     let root = repo_root();
+    let lock_bytes = fs::read(root.join(stack::LOCK)).expect("franken-stack.lock");
+    let admitted = stack::decode(&toml::parse(stack::LOCK, &lock_bytes).expect("subset"))
+        .expect("franken-stack.lock decodes")
+        .foundations;
     assert_workspace_root(&root, &MAIN);
     assert_workspace_root(&root.join("ingest"), &INGEST);
-    assert_internal_dependencies_and_bins(&root);
-    assert_internal_dependencies_and_bins(&root.join("ingest"));
+    assert_internal_dependencies_and_bins(&root, ClosureId::Main, &admitted);
+    assert_internal_dependencies_and_bins(&root.join("ingest"), ClosureId::Ingest, &admitted);
     let manifest = read(&root.join("Cargo.toml"));
     assert_eq!(
         toml_array(&manifest, "exclude"),

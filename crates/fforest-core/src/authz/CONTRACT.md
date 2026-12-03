@@ -21,6 +21,7 @@ Boundary module of `fforest-core` (§31.6) owning S0 authorization, confidential
 - `Label { tier, tenants, funds, walls, ndas, licences, ocap, basket_sides, statutory }` with `Label::public()` (identity element) and `Label::join(&self, other) -> Result<Label, LicenceJoinError>`.
 - Re-exports: `LicenceSet`, `Untrusted`.
 - `FMT-RATIFY-1` wire types (BD-813): `PlanDigest`, `Signature`, `AnchoredTime`, `HumanRoot` (decode-only in S0), `PlanLineRef` (CLI `<plan>@<v>#<line>` and `derive_key("FMT-RATIFY-1/plan-line")`), and `Ratification` (`derive_key("FMT-RATIFY-1")`).
+- `FMT-REALELIG-1` wire types and pure eligibility checker (BD-734): `RealEligibility` (`RealSourceData`, `RealOutcomeClaim`, `RealAction`), `EligibilityVerdict` (`Eligible`, `Denied(RefusalCode)`), `EligibilitySubject`, `EligibilityScope` (`derive_key("FMT-REALELIG-1/scope")`), `EligibilityDecision` (`derive_key("FMT-REALELIG-1")`), `EligibilityUse`, `check_eligibility`, and `check_eligibility_traced` (codes 308, 319, 325, 213, 114 in strict step order 0..=7).
 
 ## Invariants and guards
 

@@ -5,7 +5,13 @@
 
 use std::collections::BTreeSet;
 
+pub mod eligibility;
 pub mod ratify;
+pub use eligibility::{
+    EligibilityDecision, EligibilityScope, EligibilitySubject, EligibilityUse, EligibilityVerdict,
+    FMT_REALELIG_DOMAIN, FMT_REALELIG_SCOPE_DOMAIN, RealEligibility, check_eligibility,
+    check_eligibility_traced,
+};
 pub use ratify::{
     AnchoredTime, FMT_RATIFY_DOMAIN, FMT_RATIFY_PLAN_LINE_DOMAIN, HumanRoot, PlanDigest,
     PlanLineRef, Ratification, Signature,

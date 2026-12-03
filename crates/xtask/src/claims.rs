@@ -473,10 +473,8 @@ fn scan_params(params_toks: &[Token]) -> Vec<(String, String)> {
         }
         // Receiver (`self`, `&self`, `&mut self`, `mut self`, `self: ...`).
         if param.iter().all(|t| {
-            matches!(
-                &t.tok,
-                Tok::Punct('&') | Tok::Ident(s) if s == "mut" || s == "self"
-            )
+            matches!(&t.tok, Tok::Punct('&'))
+                || matches!(&t.tok, Tok::Ident(s) if s == "mut" || s == "self")
         }) {
             continue;
         }

@@ -16,6 +16,7 @@ use fforest_landbase::Landbase;
 use crate::Market;
 use crate::contracts::MarketContracts;
 use crate::market::MarketMarket;
+use crate::market::basket::MarketMarketBasket;
 use crate::regime::MarketRegime;
 use crate::woodflow::MarketWoodflow;
 use fforest_obligations::Obligations;

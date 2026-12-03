@@ -30,6 +30,7 @@ use fforest_ledger::Ledger;
 use fforest_market::Market;
 use fforest_market::contracts::MarketContracts;
 use fforest_market::market::MarketMarket;
+use fforest_market::market::basket::MarketMarketBasket;
 use fforest_market::regime::MarketRegime;
 use fforest_market::regime::rows::MarketRegimeRows;
 use fforest_market::regime::slate::MarketRegimeSlate;

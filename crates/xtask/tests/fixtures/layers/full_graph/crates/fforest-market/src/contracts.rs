@@ -12,6 +12,7 @@ use fforest_growth::state::GrowthState;
 use fforest_hazard::Hazard;
 use fforest_landbase::Landbase;
 use crate::market::MarketMarket;
+use crate::market::basket::MarketMarketBasket;
 use fforest_obligations::Obligations;
 
 pub struct MarketContracts;

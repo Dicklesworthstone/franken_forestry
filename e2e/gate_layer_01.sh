@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# BD-024 e2e: GATE-LAYER-01 through the real recorder on a fixture checkout of this repository (its clean tree in a
-# fresh repository, with a fixture registries/hosts.toml row for the running machine; made clean under check-layers by
-# dropping the market::basket same-layer import of woodflow, which the base tree carries and check-layers refuses 524
-# (BD-199), as the step text says): the seeded run is (M0, repo);
+# BD-024 e2e: GATE-LAYER-01 through the real recorder on a fixture checkout of this repository (its tree as it is, in
+# a fresh repository, with a fixture registries/hosts.toml row for the running machine): the seeded run is (M0, repo);
 # `xtask gate record GATE-LAYER-01 --milestone M0 --scope repo --bead BD-024 -- xtask check-layers` exits 0 with a Pass
 # export whose measurement binds 0 findings on the tree and on the complete §31.5 M0-M4 full-graph fixture, the tree's
 # FMT-LAYERGRAPH-1 graph as an evidence blob (its derive_key digest the layer_graph result; every target kind at

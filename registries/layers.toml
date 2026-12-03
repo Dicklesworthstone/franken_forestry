@@ -1,8 +1,9 @@
 # registries/layers.toml (FMT-LAYER-1, BD-005), §30.6 TOML; rows sorted by path, then by (from, to).
 # One [[module]] per crate and boundary module of the §31.5 layer table (M0-M1 and the M2-M4 unlocks alike); the
 # longest module prefix applies. Each [[edge]] is a same-layer order the table states (an order the layers alone
-# leave open): market < contracts < woodflow, belief -> growth, hazard -> growth::state, value < capital, the gym
-# order wire < env < policy < gen < baselines < score (each after value) and the `seal` re-export of `arena::seal`.
+# leave open): market < contracts < woodflow < market::basket (owner amendment 2026-12-02), belief -> growth,
+# hazard -> growth::state, value < capital, the gym order wire < env < policy < gen < baselines < score (each after
+# value) and the `seal` re-export of `arena::seal`.
 # Any other same-layer import needs its owning bead to add a row here. Checked by `xtask check-layers` (524).
 
 [[module]]
@@ -143,6 +144,10 @@ layer = "K2"
 
 [[module]]
 path = "fforest-market::market"
+layer = "K2"
+
+[[module]]
+path = "fforest-market::market::basket"
 layer = "K2"
 
 [[module]]
@@ -368,6 +373,14 @@ to = "fforest-growth::state"
 [[edge]]
 from = "fforest-market::contracts"
 to = "fforest-market::market"
+
+[[edge]]
+from = "fforest-market::market::basket"
+to = "fforest-market::market"
+
+[[edge]]
+from = "fforest-market::market::basket"
+to = "fforest-market::woodflow"
 
 [[edge]]
 from = "fforest-market::woodflow"

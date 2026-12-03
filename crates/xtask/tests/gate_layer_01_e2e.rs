@@ -181,32 +181,6 @@ impl Log {
     }
 }
 
-/// Edits the fixture checkout makes so that its clean run is genuinely clean: (path, statement, replacement). The base
-/// tree carries a same-layer import with no `[[edge]]` row in registries/layers.toml, which check-layers refuses 524:
-/// `fforest-market::market::basket` -> `fforest-market::woodflow` (K2; layers.toml orders woodflow after market, as
-/// §31.5's `market < contracts < woodflow` does; BD-199). The checkout drops that import statement (the check reads,
-/// it does not compile) and reports the edit; neither the check nor layers.toml is told anything. When the tree no
-/// longer carries the statement exactly once, the e2e fails and says so: once BD-199 is fixed, delete `REPAIRS` (and
-/// its loop in `checkout`) so the clean run records the tree as it is.
-const REPAIRS: [(&str, &str, &str); 1] = [(
-    "crates/fforest-market/src/market/basket.rs",
-    "use crate::woodflow::{EconomicReach, HaulEconomics, MonthlyHaul, RouteAssessment};\n",
-    "// e2e fixture checkout: base-tree same-layer import of crate::woodflow removed (check-layers 524).\n",
-)];
-
-/// One [`REPAIRS`] edit of `text`; panics, telling the maintainer what to do, unless `statement` occurs exactly once.
-fn repair(rel: &str, text: &str, statement: &str, replacement: &str) -> String {
-    let found = text.matches(statement).count();
-    assert_eq!(
-        found, 1,
-        "REPAIRS is stale: {rel} carries the statement {statement:?} {found} times, not once. If BD-199 is fixed \
-         (fforest-market::market::basket no longer imports crate::woodflow), delete REPAIRS and its loop in `checkout` \
-         in crates/xtask/tests/gate_layer_01_e2e.rs so the clean run records the tree as it is; otherwise bring the \
-         statement in line with the file"
-    );
-    text.replace(statement, replacement)
-}
-
 /// The working tree's files: `git ls-files` (tracked plus untracked-unignored) where there is a repository, else every
 /// file; less `target` directories, hidden top-level directories other than `.github` (tool state, a build runner's
 /// scratch) and `e2e/logs/`. Unlike a planted scratch tree it keeps `tests/planted/`, which the controls read.
@@ -247,10 +221,10 @@ fn tree_files(root: &Path) -> Vec<String> {
     out
 }
 
-/// The fixture checkout: this repository's tree with the [`REPAIRS`] edits (large files hard-linked as
-/// `planted::copy_tree` does) and a fixture hosts.toml row for the running machine, committed into a fresh repository
-/// on `main`. Returns the file count and the repaired paths.
-fn checkout(at: &Path) -> (usize, Vec<String>) {
+/// The fixture checkout: this repository's tree as it is (large files hard-linked as `planted::copy_tree` does) and a
+/// fixture hosts.toml row for the running machine, committed into a fresh repository on `main`. Returns the file
+/// count.
+fn checkout(at: &Path) -> usize {
     let src = repo();
     let mut n = 0;
     for rel in tree_files(&src) {
@@ -269,15 +243,6 @@ fn checkout(at: &Path) -> (usize, Vec<String>) {
         }
         n += 1;
     }
-    let mut repaired = Vec::new();
-    for (rel, statement, replacement) in REPAIRS {
-        let path = at.join(rel);
-        let text = fs::read_to_string(&path).unwrap_or_default();
-        // replace_file renames over the destination, so a hard link to the source tree is never written through.
-        planted::replace_file(&path, repair(rel, &text, statement, replacement).as_bytes())
-            .expect("repair the checkout");
-        repaired.push(rel.to_owned());
-    }
     planted::replace_file(
         &at.join(gates::HOSTS_TOML),
         format!(
@@ -291,7 +256,7 @@ fn checkout(at: &Path) -> (usize, Vec<String>) {
     .expect("hosts.toml");
     planted::commit_all(at, true, "e2e: the working tree, fixture hosts")
         .expect("commit the checkout");
-    (n, repaired)
+    n
 }
 
 /// The decoded measurement blob `["measurements", inputs, thresholds, controls, results]` an export names.
@@ -411,9 +376,9 @@ fn gate_layer_01_e2e() {
         pass,
     );
 
-    // The fixture checkout (see `REPAIRS`), so the clean run is clean.
+    // The fixture checkout: the tree as it is.
     let root = run.join("forest");
-    let (copied, repaired) = checkout(&root);
+    let copied = checkout(&root);
     assert!(copied > 100, "the checkout holds the tree ({copied} files)");
     let gate_dir = root.join(gates::EXPORT_DIR).join(GATE);
     let scratch = root.join(gates::controls::SCRATCH);
@@ -449,12 +414,8 @@ fn gate_layer_01_e2e() {
     log.emit(
         "clean_record_pass",
         &export_bytes,
-        &format!(
-            "on the fixture checkout (the tree with the same-layer import statement of {repaired:?} removed, which \
-             refuses 524 on the base tree with no [[edge]] row, BD-199): exit 0; `gate record: GATE-LAYER-01 run 1 \
-             Pass <id>`; one export: verdict Pass, bead BD-024, M0, scope repo, command [xtask, check-layers]; \
-             findings 0"
-        ),
+        "on the fixture checkout (the tree as it is): exit 0; `gate record: GATE-LAYER-01 run 1 Pass <id>`; one export: \
+         verdict Pass, bead BD-024, M0, scope repo, command [xtask, check-layers]; findings 0",
         &r,
         pass,
     );
@@ -710,16 +671,4 @@ fn gate_layer_01_e2e() {
         "failed steps:\n{}",
         log.failed.join("\n")
     );
-}
-
-/// The loud path of [`REPAIRS`]: a tree without the statement (BD-199 fixed) fails the e2e with the maintainer's
-/// instruction instead of silently recording a checkout nobody needs to edit.
-#[test]
-#[should_panic(expected = "REPAIRS is stale")]
-fn repairs_fail_loudly_once_the_statement_is_gone() {
-    let (rel, statement, replacement) = REPAIRS[0];
-    let fixed = fs::read_to_string(repo().join(rel))
-        .expect("the repaired file")
-        .replace(statement, "");
-    repair(rel, &fixed, statement, replacement);
 }

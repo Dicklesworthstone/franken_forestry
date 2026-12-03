@@ -1,5 +1,7 @@
 //! Full-graph stub (BD-024): `fforest-market::market` (K2).
 
+pub mod basket;
+
 use fforest_authz::Authz;
 use fforest_belief::Belief;
 use fforest_cards::Cards;

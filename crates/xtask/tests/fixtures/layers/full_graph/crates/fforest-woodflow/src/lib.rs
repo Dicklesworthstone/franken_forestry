@@ -14,6 +14,7 @@ use fforest_hazard::Hazard;
 use fforest_landbase::Landbase;
 use fforest_market::contracts::MarketContracts;
 use fforest_market::market::MarketMarket;
+use fforest_market::market::basket::MarketMarketBasket;
 use fforest_obligations::Obligations;
 
 pub struct Woodflow;

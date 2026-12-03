@@ -2715,10 +2715,9 @@ pub fn command_at(
     }
 }
 
-/// `xtask check-lifts [--root DIR] [--origin DIR] [--offline] [--json] [--lift ID]...`: 0 clean, 8 on any 519/525/529,
-/// 5 when an origin or golden could not be reached or an input is unreadable, 2 usage. With `FFOREST_GATE_MEASURE` set
-/// (under `xtask gate record`, BD-446) it also writes GATE-LIFT-01's measurement document for the allowlist's active
-/// milestone ([`command_at`]); its controls run as child processes of this executable.
+/// Per `(workspace manifest, crate)`: the compiled lib test executable and its manifest dir, or None.
+type ExeCache = std::cell::RefCell<BTreeMap<(PathBuf, String), Option<(PathBuf, PathBuf)>>>;
+
 /// Compile the `--lib` test executable for `(manifest, krate)` once and return `(exe, manifest_dir)` (or None if
 /// Cargo's JSON output yields no lib test artifact, in which case callers fall back to [`cargo_golden`]).
 fn build_lib_test_exe(manifest: &Path, krate: &str) -> Result<Option<(PathBuf, PathBuf)>, Check> {
@@ -2798,6 +2797,10 @@ fn build_lib_test_exe(manifest: &Path, krate: &str) -> Result<Option<(PathBuf, P
     Ok(None)
 }
 
+/// `xtask check-lifts [--root DIR] [--origin DIR] [--offline] [--json] [--lift ID]...`: 0 clean, 8 on any 519/525/529,
+/// 5 when an origin or golden could not be reached or an input is unreadable, 2 usage. With `FFOREST_GATE_MEASURE` set
+/// (under `xtask gate record`, BD-446) it also writes GATE-LIFT-01's measurement document for the allowlist's active
+/// milestone ([`command_at`]); its controls run as child processes of this executable.
 pub fn check_command(args: &[String]) -> u8 {
     let measure = std::env::var_os(gates::MEASURE_ENV).map(PathBuf::from);
     let exe = std::env::current_exe().map_err(|e| e.to_string());
@@ -2812,8 +2815,7 @@ pub fn check_command(args: &[String]) -> u8 {
         Some(s) => s,
         None => &missing,
     };
-    let exe_cache: std::cell::RefCell<BTreeMap<(PathBuf, String), Option<(PathBuf, PathBuf)>>> =
-        std::cell::RefCell::new(BTreeMap::new());
+    let exe_cache: ExeCache = std::cell::RefCell::new(BTreeMap::new());
     let cached_golden = |manifest: &Path, krate: &str, golden: &str, extra: &[&str]| {
         let key = (manifest.to_path_buf(), krate.to_owned());
         let cached = if let Some(hit) = exe_cache.borrow().get(&key) {

@@ -1088,7 +1088,7 @@ impl Runner {
             runs.push(r);
         }
         let total_ms: u128 = timings.iter().map(|(_, m)| *m).sum();
-        timings.sort_by(|a, b| b.1.cmp(&a.1));
+        timings.sort_by_key(|t| std::cmp::Reverse(t.1));
         let top: Vec<String> = timings
             .iter()
             .take(5)

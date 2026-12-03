@@ -117,8 +117,13 @@ impl Huffman {
         let mut fast = [0u32; 1 << FAST_BITS];
         let mut code: u32 = 0;
         let mut idx: usize = 0;
-        for len in 1..=(FAST_BITS as usize) {
-            let cnt = usize::from(count[len]);
+        for (len, &c) in count
+            .iter()
+            .enumerate()
+            .take(FAST_BITS as usize + 1)
+            .skip(1)
+        {
+            let cnt = usize::from(c);
             let step = 1usize << len;
             for _ in 0..cnt {
                 let sym = u32::from(symbol[idx]);

@@ -161,10 +161,11 @@ pub(crate) fn longest_within<'a>(
     if bytes.len() >= 2 {
         let mut i = bytes.len() - 2;
         loop {
-            if bytes[i] == b':' && bytes[i + 1] == b':' {
-                if let Some((k, v)) = map.get_key_value(&path[..i]) {
-                    return Some((k.as_str(), v.as_str()));
-                }
+            if bytes[i] == b':'
+                && bytes[i + 1] == b':'
+                && let Some((k, v)) = map.get_key_value(&path[..i])
+            {
+                return Some((k.as_str(), v.as_str()));
             }
             if i == 0 {
                 break;

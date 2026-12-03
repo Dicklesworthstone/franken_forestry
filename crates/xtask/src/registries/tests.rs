@@ -1028,8 +1028,14 @@ fn report_prints_what_check_command_printed() {
     for (g, m) in &o.pending {
         pending.push_str(&format!("pending {g} {m}\n"));
     }
+    let asks_suffix = o.asks.as_ref().map_or_else(String::new, |a| {
+        format!(
+            "; asks: {} expected, {} present, {} omitted, {} extra",
+            a.expected, a.present, a.omitted, a.extra
+        )
+    });
     let ok = format!(
-        "check-registries: ok: {} App. H.1 rows, {} register lines, {} gate rows ({} §36 gates pending)\n",
+        "check-registries: ok: {} App. H.1 rows, {} register lines, {} gate rows ({} §36 gates pending){asks_suffix}\n",
         o.h1_rows,
         o.register_lines,
         o.gate_rows,

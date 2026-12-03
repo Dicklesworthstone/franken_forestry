@@ -1,0 +1,6 @@
+PaidProprietarySeries
+TmsRepublishedExtension
+ExchangeMarketDataNoLic
+ShareAlikeDatabaseTaint
+NonCommercialPlatformTos
+RestrictedProvincialLicence

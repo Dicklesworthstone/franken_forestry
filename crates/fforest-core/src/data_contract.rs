@@ -3,7 +3,12 @@
 //! These are data-only tags and canonical codecs. They grant no permission
 //! to ingest, retain or export a document; admission belongs to the data lane.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use crate::canonical::{Canonical, Error, Value, obj, require_fields, variant};
+use crate::ids::{Digest32, Sha256};
+use crate::time::Days;
+use crate::units::Ratio;
 
 mod capture;
 pub use capture::{CaptureCosts, CaptureMechanism, CaptureParty, ValueBridge, ValueBridgeInput};
@@ -181,5 +186,414 @@ impl Canonical for LicenceTier {
             }
             _ => Err(Error::new(0, "unknown licence tier")),
         }
+    }
+}
+
+/// Permitted downstream operations for a source obligation (§33.4, BD-030).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum AllowedUse {
+    Ingest,
+    Fit,
+    Derive,
+    PublicRelease,
+    RawRedistribute,
+}
+
+impl AllowedUse {
+    pub const ALL: [Self; 5] = [
+        Self::Ingest,
+        Self::Fit,
+        Self::Derive,
+        Self::PublicRelease,
+        Self::RawRedistribute,
+    ];
+}
+
+tags!(AllowedUse {
+    Ingest,
+    Fit,
+    Derive,
+    PublicRelease,
+    RawRedistribute
+});
+
+/// Attribution notice attached to an open-licence source (§33.4, BD-030).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct NoticeEntry {
+    pub source_id: String,
+    pub licence_id: String,
+    pub text: String,
+    pub change_note: Option<String>,
+}
+
+/// Per-source licence terms and obligations (§33.4, BD-030).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SourceObligation {
+    pub terms_sha256: Sha256,
+    pub terms_version: String,
+    pub tier: LicenceTierKey,
+    pub uses: BTreeSet<AllowedUse>,
+    pub isolation: Option<(IsolationBoundary, usize)>,
+    pub notice: Option<NoticeEntry>,
+    pub entitlement: Option<Digest32>,
+    pub lineage: Vec<String>,
+}
+
+/// Error returned when two `SourceObligation` entries for the same source disagree on immutable terms
+/// (§33.4, B3D-WP-03-66; callers surface this as FFOREST-REF-276).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LicenceJoinError {
+    ConflictingObligation { source_id: String },
+}
+
+impl std::fmt::Display for LicenceJoinError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::ConflictingObligation { source_id } => {
+                write!(f, "conflicting source obligation for `{source_id}`")
+            }
+        }
+    }
+}
+
+impl std::error::Error for LicenceJoinError {}
+
+/// Join-semilattice of licence tiers and per-source obligations (§33.4, BD-030; INV-DATA-1).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LicenceSet {
+    pub tiers: BTreeSet<LicenceTierKey>,
+    pub sources: BTreeMap<String, SourceObligation>,
+}
+
+impl LicenceSet {
+    pub fn empty() -> Self {
+        Self::default()
+    }
+
+    /// Join two licence sets: union tiers, union sources by source id, intersecting `uses` and
+    /// unioning sorted `lineage` when a source id appears in both with identical immutable terms.
+    /// Returns `ConflictingObligation` if any immutable term differs.
+    pub fn join(&self, other: &Self) -> Result<Self, LicenceJoinError> {
+        let mut tiers: BTreeSet<LicenceTierKey> = self.tiers.union(&other.tiers).copied().collect();
+        let mut sources = self.sources.clone();
+        for (source_id, rhs) in &other.sources {
+            tiers.insert(rhs.tier);
+            match sources.get_mut(source_id) {
+                None => {
+                    sources.insert(source_id.clone(), rhs.clone());
+                }
+                Some(lhs) => {
+                    if lhs.terms_sha256 != rhs.terms_sha256
+                        || lhs.terms_version != rhs.terms_version
+                        || lhs.tier != rhs.tier
+                        || lhs.isolation != rhs.isolation
+                        || lhs.notice != rhs.notice
+                        || lhs.entitlement != rhs.entitlement
+                    {
+                        return Err(LicenceJoinError::ConflictingObligation {
+                            source_id: source_id.clone(),
+                        });
+                    }
+                    lhs.uses = lhs.uses.intersection(&rhs.uses).copied().collect();
+                    let mut merged: BTreeSet<String> = lhs.lineage.iter().cloned().collect();
+                    merged.extend(rhs.lineage.iter().cloned());
+                    lhs.lineage = merged.into_iter().collect();
+                }
+            }
+        }
+        for s in sources.values() {
+            tiers.insert(s.tier);
+        }
+        Ok(Self { tiers, sources })
+    }
+
+    /// Intersection of `uses` over all sources (or all uses when no source constrains it and not T4-banned).
+    pub fn allowed_uses(&self) -> BTreeSet<AllowedUse> {
+        if self.has_t4_banned() {
+            return BTreeSet::new();
+        }
+        let mut it = self.sources.values();
+        let Some(first) = it.next() else {
+            return AllowedUse::ALL.into_iter().collect();
+        };
+        let mut acc = first.uses.clone();
+        for s in it {
+            acc = acc.intersection(&s.uses).copied().collect();
+        }
+        acc
+    }
+
+    /// INV-DATA-1: T4Banned is absorbing for PublicCore.
+    pub fn has_t4_banned(&self) -> bool {
+        self.tiers.contains(&LicenceTierKey::T4)
+            || self.sources.values().any(|s| s.tier == LicenceTierKey::T4)
+    }
+}
+
+/// Wrapper marking imported untrusted payloads (INV-AUTH-8; data only, BD-030).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Untrusted<T>(pub T);
+
+/// ECOMAP07 MAP_UNIT_SYMBOL, e.g. `"232Fb"` (B3D-WP-04-02, BD-030).
+///
+/// ```compile_fail
+/// use fforest_core::data_contract::{EcoUnitCode, FvsSnEcoUnit};
+/// fn take_fvs(_: FvsSnEcoUnit) {}
+/// take_fvs(EcoUnitCode("232Fb".into()));
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct EcoUnitCode(pub String);
+
+/// Checked FVS-SN ecological unit key (B3D-WP-04-03, BD-030).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct FvsSnEcoUnit(pub String);
+
+/// Regional slope thresholds in permille (§33.4, B3D-WP-04-102, BD-030).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TerrainThresholds {
+    pub region: String,
+    pub edition: String,
+    pub max_slope_permille: [u16; 3],
+}
+
+/// Low-bits-first packed damage tag: bits 0–7 hazard, 8–15 severity, 16–31 flags (BD-030).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct PackedDamage(pub u32);
+
+impl PackedDamage {
+    pub const fn pack(hazard: u8, severity: u8, flags: u16) -> Self {
+        Self((hazard as u32) | ((severity as u32) << 8) | ((flags as u32) << 16))
+    }
+
+    pub const fn hazard(self) -> u8 {
+        (self.0 & 0xff) as u8
+    }
+
+    pub const fn severity(self) -> u8 {
+        ((self.0 >> 8) & 0xff) as u8
+    }
+
+    pub const fn flags(self) -> u16 {
+        ((self.0 >> 16) & 0xffff) as u16
+    }
+}
+
+/// Parametric stress shift over exact S0 `Ratio` and `Days` (BD-030, B3D-WP-01a-03).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HazardShift {
+    HeavierFireSizeTail { xi_delta: Ratio },
+    TrendFamily { k: Ratio },
+    CrossRegionCorrelation { rho: Ratio },
+    SalvageMarketShock { price_drop: Ratio, lag: Days },
+    SurveyCollapse { q_scale: Ratio },
+    IndependentDraws,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ob(tier: LicenceTierKey, uses: &[AllowedUse], lineage: &[&str]) -> SourceObligation {
+        SourceObligation {
+            terms_sha256: Sha256([0x11; 32]),
+            terms_version: "2026-01".into(),
+            tier,
+            uses: uses.iter().copied().collect(),
+            isolation: None,
+            notice: None,
+            entitlement: None,
+            lineage: lineage.iter().map(|s| (*s).to_owned()).collect(),
+        }
+    }
+
+    #[test]
+    fn licence_join_union_by_source() {
+        let mut a = LicenceSet::empty();
+        a.sources.insert(
+            "fia".into(),
+            ob(LicenceTierKey::T1, &[AllowedUse::Ingest, AllowedUse::Fit], &["a"]),
+        );
+        let mut b = LicenceSet::empty();
+        b.sources.insert(
+            "usfs".into(),
+            ob(LicenceTierKey::T2, &[AllowedUse::Ingest, AllowedUse::Derive], &["b"]),
+        );
+        let j = a.join(&b).unwrap();
+        assert_eq!(j.sources.len(), 2);
+        assert!(j.tiers.contains(&LicenceTierKey::T1));
+        assert!(j.tiers.contains(&LicenceTierKey::T2));
+    }
+
+    #[test]
+    fn allowed_uses_intersection() {
+        let mut a = LicenceSet::empty();
+        a.sources.insert(
+            "s1".into(),
+            ob(
+                LicenceTierKey::T1,
+                &[AllowedUse::Ingest, AllowedUse::Fit, AllowedUse::Derive],
+                &[],
+            ),
+        );
+        a.sources.insert(
+            "s2".into(),
+            ob(
+                LicenceTierKey::T2,
+                &[AllowedUse::Ingest, AllowedUse::Derive, AllowedUse::PublicRelease],
+                &[],
+            ),
+        );
+        assert_eq!(
+            a.allowed_uses(),
+            BTreeSet::from([AllowedUse::Ingest, AllowedUse::Derive])
+        );
+    }
+
+    #[test]
+    fn same_source_merge_intersects_uses_unions_lineage() {
+        let mut a = LicenceSet::empty();
+        a.sources.insert(
+            "s1".into(),
+            ob(
+                LicenceTierKey::T2,
+                &[AllowedUse::Ingest, AllowedUse::Fit],
+                &["z", "a"],
+            ),
+        );
+        let mut b = LicenceSet::empty();
+        b.sources.insert(
+            "s1".into(),
+            ob(
+                LicenceTierKey::T2,
+                &[AllowedUse::Ingest, AllowedUse::Derive],
+                &["m", "a"],
+            ),
+        );
+        let j = a.join(&b).unwrap();
+        let merged = &j.sources["s1"];
+        assert_eq!(merged.uses, BTreeSet::from([AllowedUse::Ingest]));
+        assert_eq!(merged.lineage, vec!["a", "m", "z"]);
+    }
+
+    #[test]
+    fn same_source_conflict_each_field() {
+        let base = ob(LicenceTierKey::T2, &[AllowedUse::Ingest], &[]);
+        let mut diffs = Vec::new();
+        let mut d1 = base.clone();
+        d1.terms_sha256 = Sha256([0x22; 32]);
+        diffs.push(d1);
+        let mut d2 = base.clone();
+        d2.terms_version = "2026-02".into();
+        diffs.push(d2);
+        let mut d3 = base.clone();
+        d3.tier = LicenceTierKey::T3;
+        diffs.push(d3);
+        let mut d4 = base.clone();
+        d4.isolation = Some((IsolationBoundary::SubprocessOnly, 128));
+        diffs.push(d4);
+        let mut d5 = base.clone();
+        d5.notice = Some(NoticeEntry {
+            source_id: "s1".into(),
+            licence_id: "CC-BY-4.0".into(),
+            text: "attr".into(),
+            change_note: None,
+        });
+        diffs.push(d5);
+        let mut d6 = base.clone();
+        d6.entitlement = Some(Digest32([0xaa; 32]));
+        diffs.push(d6);
+
+        let mut left = LicenceSet::empty();
+        left.sources.insert("s1".into(), base);
+        for d in diffs {
+            let mut right = LicenceSet::empty();
+            right.sources.insert("s1".into(), d);
+            assert_eq!(
+                left.join(&right).unwrap_err(),
+                LicenceJoinError::ConflictingObligation {
+                    source_id: "s1".into(),
+                }
+            );
+        }
+    }
+
+    #[test]
+    fn t4_survives_join() {
+        let mut a = LicenceSet::empty();
+        a.tiers.insert(LicenceTierKey::T1);
+        let mut b = LicenceSet::empty();
+        b.tiers.insert(LicenceTierKey::T4);
+        let j = a.join(&b).unwrap();
+        assert!(j.has_t4_banned());
+        assert!(j.allowed_uses().is_empty());
+    }
+
+    #[test]
+    fn authz_reexports_licence_set_and_untrusted() {
+        let _: crate::authz::LicenceSet = LicenceSet::empty();
+        let u: crate::authz::Untrusted<u8> = Untrusted(7);
+        assert_eq!(u.0, 7);
+    }
+
+    #[test]
+    fn packed_damage_low_bits_first() {
+        let p = PackedDamage::pack(0x12, 0x34, 0x5678);
+        assert_eq!(p.0, 0x5678_3412);
+        assert_eq!((p.hazard(), p.severity(), p.flags()), (0x12, 0x34, 0x5678));
+    }
+
+    #[test]
+    fn hazard_shift_over_ratio() {
+        let r = Ratio::new(1, 4).unwrap();
+        let s = HazardShift::SalvageMarketShock {
+            price_drop: r,
+            lag: Days(30),
+        };
+        assert_eq!(
+            s,
+            HazardShift::SalvageMarketShock {
+                price_drop: Ratio::new(2, 8).unwrap(),
+                lag: Days(30),
+            }
+        );
+    }
+
+    #[test]
+    fn ban_reason_six_variants_golden() {
+        let golden = include_str!("../tests/golden/data_contract/ban_reason.txt");
+        let names: Vec<&str> = [
+            BanReason::PaidProprietarySeries,
+            BanReason::TmsRepublishedExtension,
+            BanReason::ExchangeMarketDataNoLic,
+            BanReason::ShareAlikeDatabaseTaint,
+            BanReason::NonCommercialPlatformTos,
+            BanReason::RestrictedProvincialLicence,
+        ]
+        .iter()
+        .map(|b| match b.to_value() {
+            Value::Str(s) => match s.as_str() {
+                "PaidProprietarySeries" => "PaidProprietarySeries",
+                "TmsRepublishedExtension" => "TmsRepublishedExtension",
+                "ExchangeMarketDataNoLic" => "ExchangeMarketDataNoLic",
+                "ShareAlikeDatabaseTaint" => "ShareAlikeDatabaseTaint",
+                "NonCommercialPlatformTos" => "NonCommercialPlatformTos",
+                "RestrictedProvincialLicence" => "RestrictedProvincialLicence",
+                _ => unreachable!(),
+            },
+            _ => unreachable!(),
+        })
+        .collect();
+        let want: Vec<&str> = golden.lines().collect();
+        assert_eq!(names, want);
+    }
+
+    #[test]
+    fn terrain_thresholds_construct() {
+        let t = TerrainThresholds {
+            region: "PNW".into(),
+            edition: "2026".into(),
+            max_slope_permille: [300, 500, 800],
+        };
+        assert_eq!(t.max_slope_permille, [300, 500, 800]);
     }
 }

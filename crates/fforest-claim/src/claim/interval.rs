@@ -2,6 +2,7 @@
 //! (ADR-CLAIM-08). These are interval DTO bytes, not a FMT-CLAIM body.
 use fforest_core::canonical::{Canonical, Error, Value, obj, require_fields, variant};
 use fforest_core::ids::Digest32;
+use fforest_core::refusal::{REF_110, REF_218, Refusal};
 use fforest_core::time::TimeInterval;
 use fforest_core::units::{ExactQty, MeasUnit, Ratio};
 use std::{cmp::Ordering, fmt};
@@ -69,6 +70,18 @@ pub struct IntervalMetadata {
     pub scope: IntervalScope,
 }
 
+/// Typed, purpose-preserving interval region (ADR-CLAIM-08).
+///
+/// No conversion exists between interval kinds: a Confidence interval cannot be
+/// relabelled or coerced into a Prediction interval.
+///
+/// ```compile_fail
+/// use fforest_claim::claim::ClaimInterval;
+/// fn coerce(conf_interval: ClaimInterval) -> ClaimInterval {
+///     let p: ClaimInterval = conf_interval.into_prediction();
+///     p
+/// }
+/// ```
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ClaimInterval {
     ends: IntervalEnds,
@@ -109,6 +122,15 @@ impl fmt::Display for IntervalError {
     }
 }
 impl std::error::Error for IntervalError {}
+
+impl IntervalError {
+    pub fn data_refusal(&self) -> Refusal {
+        Refusal::at(REF_218, "claim.interval").expect("fixed canonical-data refusal")
+    }
+    pub fn usage_refusal(&self) -> Refusal {
+        Refusal::at(REF_110, "claim.interval").expect("fixed argument-shape refusal")
+    }
+}
 
 impl ClaimInterval {
     pub fn new(
@@ -158,12 +180,45 @@ impl ClaimInterval {
     pub fn metadata(&self) -> &IntervalMetadata {
         &self.metadata
     }
+    pub fn target(&self) -> Digest32 {
+        self.metadata.target
+    }
+    pub fn population(&self) -> Digest32 {
+        self.metadata.population
+    }
+    pub fn horizon(&self) -> TimeInterval {
+        self.metadata.horizon
+    }
+    pub fn conditioning(&self) -> Digest32 {
+        self.metadata.conditioning
+    }
+    pub fn method(&self) -> Digest32 {
+        self.metadata.method
+    }
+    pub fn scope(&self) -> IntervalScope {
+        self.metadata.scope
+    }
     pub fn unit(&self) -> MeasUnit {
         match self.ends {
             IntervalEnds::Closed { lo, .. } | IntervalEnds::Lower(lo) | IntervalEnds::Upper(lo) => {
                 lo.unit
             }
         }
+    }
+    /// Exact decimal membership test in the interval's unit; one-sided variants
+    /// extend to ±∞.
+    pub fn contains(&self, value: ExactQty) -> Result<bool, IntervalError> {
+        if value.unit != self.unit() {
+            return Err(IntervalError::WrongUnit);
+        }
+        Ok(match self.ends {
+            IntervalEnds::Closed { lo, hi } => {
+                compare_decimal(lo, value) != Ordering::Greater
+                    && compare_decimal(value, hi) != Ordering::Greater
+            }
+            IntervalEnds::Lower(lo) => compare_decimal(lo, value) != Ordering::Greater,
+            IntervalEnds::Upper(hi) => compare_decimal(value, hi) != Ordering::Greater,
+        })
     }
     pub fn require(&self, expected: IntervalKind) -> Result<&Self, IntervalError> {
         if self.kind == expected {
@@ -175,12 +230,15 @@ impl ClaimInterval {
             })
         }
     }
+    pub fn require_refusal(&self, expected: IntervalKind) -> Result<&Self, Refusal> {
+        self.require(expected).map_err(|e| e.usage_refusal())
+    }
 }
 
 // Structural ordering of raw same-unit decimal endpoints only, not physical
 // arithmetic or unit admission. Lexicographic significands avoid overflow at
 // i128 extrema and scale 255, with no conversion through floating point.
-fn compare_decimal(a: ExactQty, b: ExactQty) -> Ordering {
+pub(crate) fn compare_decimal(a: ExactQty, b: ExactQty) -> Ordering {
     match a.mantissa.signum().cmp(&b.mantissa.signum()) {
         Ordering::Equal => (),
         other => return other,
@@ -419,5 +477,283 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn closed_requires_ordered_ends() {
+        assert!(
+            ClaimInterval::new(
+                IntervalEnds::Closed {
+                    lo: q(10, 0),
+                    hi: q(10, 0),
+                },
+                IntervalKind::Enclosure,
+                None,
+                meta(),
+                MeasUnit(1),
+            )
+            .is_ok()
+        );
+        assert_eq!(
+            ClaimInterval::new(
+                IntervalEnds::Closed {
+                    lo: q(11, 0),
+                    hi: q(10, 0),
+                },
+                IntervalKind::Enclosure,
+                None,
+                meta(),
+                MeasUnit(1),
+            ),
+            Err(IntervalError::Inverted)
+        );
+    }
+
+    #[test]
+    fn ends_must_be_in_claim_unit() {
+        let wrong = ExactQty::new(10, 0, MeasUnit(2));
+        for ends in [
+            IntervalEnds::Closed { lo: wrong, hi: q(20, 0) },
+            IntervalEnds::Closed { lo: q(5, 0), hi: wrong },
+            IntervalEnds::Lower(wrong),
+            IntervalEnds::Upper(wrong),
+        ] {
+            assert_eq!(
+                ClaimInterval::new(ends, IntervalKind::Enclosure, None, meta(), MeasUnit(1)),
+                Err(IntervalError::WrongUnit)
+            );
+        }
+    }
+
+    #[test]
+    fn one_sided_extend_to_infinity() {
+        let lo = ClaimInterval::new(
+            IntervalEnds::Lower(q(5, 0)),
+            IntervalKind::Enclosure,
+            None,
+            meta(),
+            MeasUnit(1),
+        )
+        .unwrap();
+        assert_eq!(lo.contains(q(1_000_000_000, 0)), Ok(true));
+        assert_eq!(lo.contains(q(5, 0)), Ok(true));
+        assert_eq!(lo.contains(q(4, 0)), Ok(false));
+
+        let hi = ClaimInterval::new(
+            IntervalEnds::Upper(q(5, 0)),
+            IntervalKind::Enclosure,
+            None,
+            meta(),
+            MeasUnit(1),
+        )
+        .unwrap();
+        assert_eq!(hi.contains(q(-1_000_000_000, 0)), Ok(true));
+        assert_eq!(hi.contains(q(5, 0)), Ok(true));
+        assert_eq!(hi.contains(q(6, 0)), Ok(false));
+    }
+
+    #[test]
+    fn confidence_needs_level_in_open_unit_interval() {
+        let ends = IntervalEnds::Closed {
+            lo: q(1, 0),
+            hi: q(2, 0),
+        };
+        for bad in [None, Some(Ratio::ZERO), Some(Ratio::ONE)] {
+            assert_eq!(
+                ClaimInterval::new(ends, IntervalKind::Confidence, bad, meta(), MeasUnit(1)),
+                Err(IntervalError::MissingOrInvalidLevel)
+            );
+        }
+        assert!(
+            ClaimInterval::new(
+                ends,
+                IntervalKind::Confidence,
+                Some(Ratio::new(4, 5).unwrap()),
+                meta(),
+                MeasUnit(1),
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn enclosure_rejects_level() {
+        let ends = IntervalEnds::Closed {
+            lo: q(1180, 0),
+            hi: q(1240, 0),
+        };
+        assert_eq!(
+            ClaimInterval::new(
+                ends,
+                IntervalKind::Enclosure,
+                Some(Ratio::new(4, 5).unwrap()),
+                meta(),
+                MeasUnit(1),
+            ),
+            Err(IntervalError::UnexpectedLevel)
+        );
+    }
+
+    #[test]
+    fn manski_partial_identification_rejects_level() {
+        let ends = IntervalEnds::Closed {
+            lo: q(0, 0),
+            hi: q(100, 0),
+        };
+        assert_eq!(
+            ClaimInterval::new(
+                ends,
+                IntervalKind::PartialIdentification,
+                Some(Ratio::new(19, 20).unwrap()),
+                meta(),
+                MeasUnit(1),
+            ),
+            Err(IntervalError::UnexpectedLevel)
+        );
+        assert!(
+            ClaimInterval::new(
+                ends,
+                IntervalKind::PartialIdentification,
+                None,
+                meta(),
+                MeasUnit(1),
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn joint_region_needs_level() {
+        let ends = IntervalEnds::Closed {
+            lo: q(10, 0),
+            hi: q(20, 0),
+        };
+        assert_eq!(
+            ClaimInterval::new(ends, IntervalKind::JointRegion, None, meta(), MeasUnit(1)),
+            Err(IntervalError::MissingOrInvalidLevel)
+        );
+        assert_eq!(
+            ClaimInterval::new(
+                ends,
+                IntervalKind::JointRegion,
+                Some(Ratio::ONE),
+                meta(),
+                MeasUnit(1),
+            ),
+            Err(IntervalError::MissingOrInvalidLevel)
+        );
+        assert!(
+            ClaimInterval::new(
+                ends,
+                IntervalKind::JointRegion,
+                Some(Ratio::new(19, 20).unwrap()),
+                meta(),
+                MeasUnit(1),
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn shape_error_codes() {
+        use crate::claim::representation::ClaimShapeError;
+        let err = ClaimInterval::new(
+            IntervalEnds::Closed {
+                lo: q(20, 0),
+                hi: q(10, 0),
+            },
+            IntervalKind::Enclosure,
+            None,
+            meta(),
+            MeasUnit(1),
+        )
+        .unwrap_err();
+        let shape: ClaimShapeError = err.into();
+        let data = shape.data_refusal();
+        let usage = shape.usage_refusal();
+        assert_eq!(data.code().0, 218);
+        assert_eq!(data.exit().0, 8);
+        assert_eq!(usage.code().0, 110);
+        assert_eq!(usage.exit().0, 2);
+    }
+
+    #[test]
+    fn quantiles_rules() {
+        use crate::claim::representation::Representation;
+        assert!(
+            Representation::Quantiles(vec![(0.1, 1.0), (0.5, 1.0), (0.9, 3.0)])
+                .check()
+                .is_ok()
+        );
+        for bad in [
+            vec![(0.5, 1.0), (0.5, 2.0)],
+            vec![(0.6, 1.0), (0.5, 2.0)],
+            vec![(0.0, 1.0)],
+            vec![(1.0, 1.0)],
+            vec![(0.1, 3.0), (0.9, 2.0)],
+        ] {
+            assert!(Representation::Quantiles(bad).check().is_err());
+        }
+    }
+
+    #[test]
+    fn code_class_table_membership() {
+        use crate::claim::representation::{CodeClass, CodeClassTable};
+        use fforest_core::ids::{CodeClassId, CodeId};
+        use std::collections::BTreeSet;
+
+        let cls = CodeClassId::new("site_class").unwrap();
+        let ok_code = CodeId::new("I").unwrap();
+        let bad_code = CodeId::new("IX").unwrap();
+        let other_cls = CodeClassId::new("hazard").unwrap();
+        let table =
+            CodeClassTable::new(vec![(cls.clone(), BTreeSet::from([ok_code.clone()]))]).unwrap();
+        assert!(CodeClass::new(cls.clone(), ok_code.clone(), &table).is_ok());
+
+        let unknown_cls = CodeClass::new(other_cls, ok_code, &table).unwrap_err();
+        assert_eq!(unknown_cls.data_refusal().code().0, 218);
+        assert_eq!(unknown_cls.usage_refusal().code().0, 110);
+
+        let outside = CodeClass::new(cls, bad_code, &table).unwrap_err();
+        assert_eq!(outside.data_refusal().code().0, 218);
+        assert_eq!(outside.usage_refusal().code().0, 110);
+    }
+
+    #[test]
+    fn require_rejects_confidence_as_prediction() {
+        let all = [
+            (IntervalKind::Enclosure, None),
+            (IntervalKind::PartialIdentification, None),
+            (IntervalKind::Confidence, Some(Ratio::new(4, 5).unwrap())),
+            (IntervalKind::Prediction, Some(Ratio::new(4, 5).unwrap())),
+            (IntervalKind::Credible, Some(Ratio::new(4, 5).unwrap())),
+            (IntervalKind::JointRegion, Some(Ratio::new(4, 5).unwrap())),
+        ];
+        for (kind, level) in all {
+            let iv = ClaimInterval::new(
+                IntervalEnds::Closed {
+                    lo: q(1, 0),
+                    hi: q(2, 0),
+                },
+                kind,
+                level,
+                meta(),
+                MeasUnit(1),
+            )
+            .unwrap();
+            for (wanted, _) in all {
+                if kind == wanted {
+                    assert_eq!(iv.require(wanted), Ok(&iv));
+                } else {
+                    assert_eq!(
+                        iv.require(wanted),
+                        Err(IntervalError::KindMismatch {
+                            expected: wanted,
+                            actual: kind,
+                        })
+                    );
+                }
+            }
+        }
     }
 }

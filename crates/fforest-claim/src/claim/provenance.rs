@@ -314,6 +314,24 @@ impl ProvenanceNode {
         Ok(PreparedProvenance { node, spill })
     }
 
+    pub(crate) fn from_decoded_parts(
+        edges: Vec<ProvenanceEdge>,
+        cas_edges: Option<Digest32>,
+        transform: Digest32,
+        human_acts: Vec<HumanActId>,
+        docs: Vec<DocRef>,
+    ) -> Result<Self, ProvenanceError> {
+        let node = Self {
+            edges,
+            cas_edges,
+            transform,
+            human_acts,
+            docs,
+        };
+        node.check_shape()?;
+        Ok(node)
+    }
+
     pub fn inline_edges(&self) -> &[ProvenanceEdge] {
         &self.edges
     }

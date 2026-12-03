@@ -67,6 +67,50 @@ fn all_five_normative_zero_payload_goldens() {
 }
 
 #[test]
+fn five_golden_roots() {
+    let small_cases = [
+        (
+            0usize,
+            "299109d14365c27f34dcef9501631fdc3f6c8a9cfc06b62e67ca789468bda43d",
+        ),
+        (
+            1,
+            "a6f97302a5c93efe4df75f1988b951537022c17b3cd8b7685023f53e5467570b",
+        ),
+        (
+            CHUNK_SIZE,
+            "b54eedea1b9f54ac167f710017b0f12c6704fe928e491753bfd76293867fd097",
+        ),
+        (
+            CHUNK_SIZE + 1,
+            "0f4eb5848b4648240006754cc9203d52abf4df3c95a0c54e46affa5a2759fc5b",
+        ),
+    ];
+    for (len, expected) in small_cases {
+        let payload = vec![0u8; len];
+        assert_eq!(root(&payload).unwrap().to_string(), expected);
+    }
+    // 100 MiB all-zero root through Builder + direct root() agreement.
+    let hundred_mib = vec![0u8; 104_857_600];
+    assert_eq!(
+        root(&hundred_mib).unwrap().to_string(),
+        "d37aa69ac31ed3512003c7b9a385e43f2303095020ef2d96aca246e5928c9e7f"
+    );
+
+    // 65-edge provenance spill payload = 65 * 33 = 2,145 B -> one leaf under level-1 parent.
+    let spill = vec![0xA5u8; 65 * 33];
+    let (plan, _) = memory_plan(&spill);
+    assert_eq!(plan.object.len, 2_145);
+    assert_eq!(plan.object.chunks.len(), 1);
+    assert_eq!(plan.nodes.len(), 1);
+    let root_node = Node::decode(&plan.nodes[0].bytes).unwrap();
+    assert_eq!(root_node.level(), 1);
+    assert_eq!(root_node.len(), 2_145);
+    assert_eq!(root_node.children(), &[plan.object.chunks[0]]);
+    assert_eq!(root(&spill).unwrap(), plan.object.root);
+}
+
+#[test]
 fn empty_and_single_leaf_have_exact_unwrapped_node_bodies() {
     let empty = Builder::new().finish().unwrap();
     assert_eq!(empty.nodes.len(), 1);

@@ -261,6 +261,14 @@ adequacy (`BlockedByData` when `!controls_usable || !data_available`) second, th
 the closed frozen practical band (`lo > band.hi` Useful, `hi < band.lo` Harmful, contained Equivalent, else
 InsufficientEvidence). Persisted gate–kill–closure association checks belong to `fforest-verify::gates` (BD-270).
 
+### FMT-CAS-1 pure framing (`cas::root`, BD-044 / B3D-LEAD-21b)
+
+`fforest_core::cas::root(payload: &[u8]) -> Result<Digest32, CasError>` computes the FMT-CAS-1 Merkle root for an
+in-memory payload with no store or I/O (4 MiB leaves hashed under `FMT-CAS-1/leaf`; level-grouped fanout-16 parent
+nodes hashed under `FMT-CAS-1/node`, with a single leaf wrapped under a level-1 parent). Verified against all five
+normative §12.4 all-zero payload roots (0 B, 1 B, 4 MiB, 4 MiB + 1 B, 100 MiB) and the 2,145-byte 65-edge spill
+layout in `fforest_core::cas::tests::five_golden_roots`.
+
 ## Invariants and guards
 
 All civil days have exactly 86,400 seconds. Dates use the proleptic Gregorian calendar.

@@ -12,6 +12,12 @@ the kernels read no ledger, clock, files, network, environment or randomness.
 
 Implemented portions of BD-042/043/044/045/046/047:
 
+- `claim` (`Claim`, `ClaimDraft`, `TransformCap`, `EpistemicStatus`), `claim::card` (`ClaimCard`),
+  `claim::codec` (`FMT-CLAIM-2`, `FMT-CLAIM-1`, `DecodedClaim`, `LegacyClaimV1`, `LegacyRepresentationV1`,
+  `DescriptiveInterval`, `encode_v2`, `decode`, `decode_with_table`, `decode_verified`, `encode_v1`,
+  `claim_id_v2`, `claim_id_v1`, `cas_edges_root`), and `uu` (`UuTerm`, data-only): immutable content-addressed
+  claims with constructor-only NL-2 `evidence` and `enclosure_certified` mark, canonical binary codecs,
+  read-only legacy v1 preservation, and crate-private card assembly (BD-044).
 - `claim::evidence`: the exact NL-2 meet, partial comparison, conversion ceiling and Value/Selection/Audit class projection.
 - `claim::interval`: immutable typed interval regions, semantic-kind guards and strict P-8 DTO round trips.
 - `claim::state`: dated immutable state projections, explicit state facts and NL-5 conjunction.
@@ -28,14 +34,43 @@ Implemented portions of BD-042/043/044/045/046/047:
 - `absence`: A0–A4 classification for an already split footprint; exact negative-survey Bayes updates; explicit
   repeat-visit joint laws; occupancy transitions/bounds; separate clearance sensitivity, coverage and expiry checks.
 
-The full immutable `Claim`, FMT-CLAIM-1/2, `Color`, FMT-ASSESS-1 and capability-backed assessment construction
-remain pending. `StateAssessment` is explicitly a narrower projection, not a substitute for those objects.
-The standalone family-transform and causal-identification checks are implemented; their integration
-into full Claim admission remains pending. Geometric atom generation, calibration verification, UU terms,
-ledger-backed provenance storage, authority signatures and the complete NL-1…NL-14 derivation engine
-are not implemented here.
+Full `Color` assessment composition (`FMT-ASSESS-1`, capability-backed `ClaimCard::render`), BD-048 `UuTerm`
+constructor/registry checks (`FMT-REFCLASS-1`), BD-050's complete NL-1…NL-14 `derive` engine, ledger-backed
+provenance storage, authority signatures and geometric atom generation remain pending. `StateAssessment` is
+explicitly a narrower projection, not a substitute for full `ClaimAssessment`.
+The standalone family-transform and causal-identification checks are implemented; their integration into
+BD-050's `derive` engine remains pending.
 
 ## Public types and formats
+
+### Immutable claims and FMT-CLAIM-1 / FMT-CLAIM-2 codecs (BD-044)
+
+`Claim` carries all 22 §7.4 fields with `evidence` and `enclosure_certified` private (read-only accessors,
+no `&mut self` methods, no setters, no `with_*` builders). `Claim::new(draft: ClaimDraft, inputs: &[&Claim],
+cap: TransformCap)` is the only constructor: it verifies `cap.transform() == draft.provenance.transform()`,
+authenticates the complete edge roster (inline ≤ 64 or CAS-spilled ≥ 65 via `provenance_spill`), sets
+`evidence` from NL-2 (`meet(meet_all(Value|Selection inputs), cap.ceiling)` or `cap.ceiling` for leaves;
+Audit edges do not affect class), copies `enclosure_certified` from `cap` (B3D-WP-01a-70), validates
+representation units and sub-DTOs, and computes `id = claim_id_v2(&body)`. `TransformCap::assertion(transform)`
+is the only public mint (`Assertion`, `enclosure_certified = false`). `Claim::verify` and `codec::encode_v2`
+re-derive `ClaimId` over the canonical body and refuse 218 on any local field mutation.
+
+`FMT-CLAIM-2` (`b"FFCLM\0\x02\x00"` + 21 non-`id` fields in exact §7.4 DTO order) uses fixed-width LE integers,
+16-byte LE two's-complement `i128`, `u8` 0/1 `bool`, `u32le` counts checked against remaining bytes before
+allocation, declaration-order `u8` tags for enums and `Option` (`level` always carries an explicit presence
+tag), IEEE-754 binary64 LE bits (refusing NaN/±inf, writing `-0.0` as `+0.0`, refusing `-0.0` bits on decode),
+`ExactQty` (`i128` + `u8` + `u32le`), FMT-ANCHOR-1 bytes for `Replay` anchors without linking `fforest-ledger`,
+and `enclosure_certified` (`u8` 0/1) immediately after `evidence` so `ClaimId` (`BLAKE3 derive_key("FMT-CLAIM-2")`)
+covers it. `FMT-CLAIM-1` (`b"FFCLM\0\x01\x00"`) omits `enclosure_certified` and carries untyped
+`DescriptiveInterval` (`lo`, `hi` in claim unit) with no conversion to `ClaimInterval`; `decode`/`decode_with_table`
+returns `DecodedClaim::V1(LegacyClaimV1)` keeping the `FMT-CLAIM-1` id and byte-identical `encode_v1` output.
+`codec::cas_edges_root` calls S0 `fforest_core::cas::root` over canonical sorted unique 33-byte edge records.
+
+`ClaimCard` has private fields and a crate-private assembler `ClaimCard::assemble(&Claim, KnowledgeState)`
+(B3D-WP-01a-56); `range` is `Some` exclusively for `Representation::Interval` and preserves target, kind,
+scope, one-sided ends and level verbatim. `uu::UuTerm`, `MeasurandFamily`, `AbsenceClass`, `KnowledgeState`,
+`CalibrationFlag` and `NotCalibReason` expose their declaration-order FMT-CLAIM-2 tags data-only here
+(B3D-WP-01a-40, -47).
 
 `claim::color::compose_all` projects supplied `Color` DTOs without minting an assessment. Estimated
 absorbs and discards unsupported output dispersion. Validated inputs intersect every regime axis;
@@ -205,8 +240,13 @@ admitted joint-law/spatial integration exists. A successful projection is not an
 Survey failures expose typed `AbsenceError` with FFOREST-REF-122, including unsupported or missing joint laws,
 bad scope, insufficient sensitivity/coverage, impossible observations, expiry and arithmetic overflow. The future
 driver builds the full catalogue-backed envelope; no synthetic success is returned for a failed calculation.
-Interval construction exposes typed shape errors; decoding errors use canonical refusal 218. A consumer must
-request the interval's exact kind: a Confidence interval cannot satisfy a Prediction request.
+Interval construction exposes typed shape errors (`ClaimShapeError` / `IntervalError`), rendering 218/exit 8
+at decode boundaries and 110/exit 2 at verb-argument boundaries. A consumer must request the interval's exact
+kind: a Confidence interval cannot satisfy a Prediction request. FMT-CLAIM-1/2 decoding refuses FFOREST-REF-218
+(exit 8) for magic/version mismatch, id mismatch, local mutation, truncation, trailing bytes, unknown/ambiguous
+tags, count-bombs exceeding remaining input, non-finite floats, `-0.0` bit patterns, unreduced ratios, and
+unsorted or duplicate sets/edges. `Claim::new` refuses 110 (exit 2) for mismatched `TransformCap`, inputs not
+in provenance edges, missing Value/Selection inputs, mixed/missing spill payloads, and unit/shape mismatches.
 
 ## No claims
 
@@ -222,7 +262,10 @@ No transcendental math is needed or invented. Core canonical JSON and domain-sep
 
 ## Verbs and gates
 
-Runnable API demonstration: `cargo run -p fforest-claim --example claim_probe`.
+Runnable API demonstrations: `cargo run -p fforest-claim --example claim_probe` and
+`cargo run -p fforest-claim --example claim_codec_probe` (pure stdin/stdout NDJSON probe; E2E driver
+`bash e2e/wp01_claim_codec.sh`, goldens in `tests/golden/claim_codec/` with `SHA256SUMS`, mutated corpus in
+`crates/fforest-claim/tests/fixtures/claim_codec/mutated/`).
 Tests: `cargo test -p fforest-claim` and `cargo test -p fforest-core units::evidence`.
 Evidence regression tests include all 81 representative meet pairs and all 729 triples, with distinct transferred
 AOA identities, plus comparison and empty-fold behavior. The known-answer survey fixture gives 3/38 after a negative

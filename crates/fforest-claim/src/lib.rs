@@ -1,11 +1,14 @@
 #![forbid(unsafe_code)]
-//! Pure epistemic kernels: evidence meets, typed intervals, state assessment,
-//! contract calibration inheritance and exact negative-survey inference.
+//! Pure epistemic kernels: immutable content-addressed claims, FMT-CLAIM-1/2
+//! binary codecs, evidence meets, typed intervals, state assessment,
+//! contract calibration inheritance, and exact negative-survey inference.
 //!
-//! These are composable parts of §7, not a complete Claim/FMT-CLAIM-2 store.
-//! No operation reads a ledger, a clock or external data, or certifies an input.
+//! No operation reads a ledger, a clock, files, network, environment or
+//! external randomness, or certifies an input.
 pub mod absence;
 pub mod claim;
 pub mod measurand;
+pub mod uu;
 
-pub use claim::EvidenceClass;
+pub use claim::{Claim, ClaimCard, ClaimDraft, EpistemicStatus, EvidenceClass, TransformCap};
+pub use uu::UuTerm;

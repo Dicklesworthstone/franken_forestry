@@ -5,7 +5,7 @@
 //! Category decoding requires the same caller-owned class table as construction;
 //! there is deliberately no context-free `Canonical` decoder for a category.
 
-use super::interval::ClaimInterval;
+use super::interval::{ClaimInterval, IntervalError};
 use fforest_core::canonical::{self, Canonical, Error, Value, obj, require_fields, variant};
 use fforest_core::ids::{CodeClassId, CodeId, Digest32, ProjectionPolicyId, RealizationSpaceId};
 use fforest_core::refusal::{REF_110, REF_218, Refusal};
@@ -18,6 +18,7 @@ use std::fmt;
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ClaimShapeError {
     Canonical(Error),
+    Interval(IntervalError),
     DuplicateCodeClass(CodeClassId),
     UnknownCodeClass(CodeClassId),
     CodeOutsideClass {
@@ -48,10 +49,16 @@ impl From<Error> for ClaimShapeError {
         Self::Canonical(value)
     }
 }
+impl From<IntervalError> for ClaimShapeError {
+    fn from(value: IntervalError) -> Self {
+        Self::Interval(value)
+    }
+}
 impl fmt::Display for ClaimShapeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Canonical(e) => e.fmt(f),
+            Self::Interval(e) => e.fmt(f),
             Self::DuplicateCodeClass(id) => write!(f, "duplicate code class {}", id.0),
             Self::UnknownCodeClass(id) => write!(f, "unknown code class {}", id.0),
             Self::CodeOutsideClass { class, code } => {
@@ -204,6 +211,22 @@ impl CodeClass {
 
 /// The seven representation forms of §7.4. Shape validation does not turn a
 /// statistical summary into a calibrated law or read an ensemble artifact.
+///
+/// A `Representation::Category` cannot be converted into a probability or
+/// numeric value (INV-CLAIM-3):
+///
+/// ```compile_fail
+/// use fforest_claim::claim::representation::{CodeClass, Representation};
+/// fn as_prob(r: Representation) -> f64 {
+///     match r {
+///         Representation::Category(cc) => {
+///             let p: f64 = cc.into();
+///             p
+///         }
+///         _ => 0.0,
+///     }
+/// }
+/// ```
 #[derive(Clone, Debug, PartialEq)]
 pub enum Representation {
     Closed(DistSpec),

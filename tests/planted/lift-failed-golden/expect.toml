@@ -1,0 +1,8 @@
+# BD-446 planted fixture `lift-failed-golden` (layout: crates/xtask/src/planted.rs).
+description = "L-03's golden lift::golden::l03_philox_matches_origin pins origin.json's BLAKE3 one hex digit off the committed corpus, so the golden fails while the replay is clean: the row's golden result is unmet and the lift stays unadmitted (FFOREST-REF-519 LiftDrift; GATE-LIFT-01 control, BD-446). Checked with `check-lifts --lift L-03`, which runs the real golden through cargo."
+owner_bead = "BD-017"
+check = "check-lifts"
+code = 519
+exit = 8
+needle = "L-03 golden `lift::golden::l03_philox_matches_origin`: the golden failed"
+args = ["--lift", "L-03"]

@@ -15,8 +15,17 @@
 //! check-pins'). A row whose unlock milestone is active must be cited by its target's CONTRACT.md (525).
 //!
 //! Registry defects refuse 519 (529 for an abbreviated or non-hex git id, P-10). Mirrors are filled, never deleted.
+//!
+//! `--lift <id>` (repeatable) checks only the named rows (a planted control isolates its row with it).
+//!
+//! With `FFOREST_GATE_MEASURE` set (under `xtask gate record`), the check also writes GATE-LIFT-01's measurement
+//! document (BD-446, [`gate_measure`]): for every lift unlocked at the allowlist's active milestone, one result per
+//! §31.7 check (pin, origin blob ids, patch names, zero-fuzz replay, header, excluded lines, golden, golden case count
+//! against its registered denominator, origin generator, and the B3D-WP-14-03/-05 supporting tests), the files those
+//! checks read as inputs, and the planted controls in [`GATE_CONTROLS`]. A measured lift whose pin is not retrievable
+//! (P-10 Unverified, or no FMT-STACK-1 row) is refused 529 there: the record is Fail (B3D-WP-02a-28).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -25,11 +34,11 @@ use std::time::{Duration, Instant};
 
 use crate::allowlist::{self, ClosureId};
 use crate::contracts::{Citation, CitationSource};
-use crate::gates::Milestone;
+use crate::gates::{self, MeasureDoc, Milestone, controls};
 use crate::pins::{self, Check, Git};
 use crate::stack::{self, FoundationRow, GitObjectId, GitPin, Retrieval};
 use crate::toml::{self, Table, Value};
-use crate::{blake3, p8, sha256};
+use crate::{blake3, p8, planted, sha256};
 
 pub const REGISTRY: &str = "registries/lifts.toml";
 pub const PATCHES: &str = "registries/lift_patches";
@@ -1001,6 +1010,29 @@ pub fn replay(
     patches: &[Vec<u8>],
     excluded: &[(u32, u32)],
 ) -> Result<(String, Vec<u8>), String> {
+    let (target, lines) = replay_lines(origin, patches)?;
+    if let Some(n) = surviving(&lines, excluded).first() {
+        return Err(survivor_message(*n));
+    }
+    Ok((target, lines.into_iter().flat_map(|(l, _)| l).collect()))
+}
+
+fn survivor_message(n: u32) -> String {
+    format!("origin line {n} lies in an excluded range but survives the patches")
+}
+
+/// The origin line numbers inside `excluded` that survive in `lines`, in file order.
+pub fn surviving(lines: &[Line], excluded: &[(u32, u32)]) -> Vec<u32> {
+    lines
+        .iter()
+        .filter_map(|(_, o)| *o)
+        .filter(|n| excluded.iter().any(|r| r.0 <= *n && *n <= r.1))
+        .collect()
+}
+
+/// [`replay`] without the excluded-range rule: the target path every patch names, and the patched lines with the
+/// origin line each came from.
+pub fn replay_lines(origin: &[u8], patches: &[Vec<u8>]) -> Result<(String, Vec<Line>), String> {
     let mut lines = origin_lines(origin);
     let mut target: Option<String> = None;
     for (k, bytes) in patches.iter().enumerate() {
@@ -1021,16 +1053,7 @@ pub fn replay(
     if target.starts_with('/') || target.split('/').any(|s| s == ".." || s.is_empty()) {
         return Err(format!("target path `{target}` is not repository-relative"));
     }
-    if let Some(n) = lines
-        .iter()
-        .filter_map(|(_, o)| *o)
-        .find(|n| excluded.iter().any(|r| r.0 <= *n && *n <= r.1))
-    {
-        return Err(format!(
-            "origin line {n} lies in an excluded range but survives the patches"
-        ));
-    }
-    Ok((target, lines.into_iter().flat_map(|(l, _)| l).collect()))
+    Ok((target, lines))
 }
 
 /// The four header lines check-lifts rebuilds from a row (§31.7, B3D-WP-00-19).
@@ -1187,8 +1210,10 @@ fn origin_pin<'r>(rows: &'r [FoundationRow], origin: &str, rev: &GitObjectId) ->
 
 // ------------------------------------------------------------------------------------------------ goldens
 
-/// Runs a golden: `(workspace manifest, crate, golden test name)`.
-pub type GoldenFn<'a> = &'a dyn Fn(&Path, &str, &str) -> Result<(), Check>;
+/// Runs one test of a crate: `(workspace manifest, crate, test name, extra libtest arguments)`. `Ok` carries the run's
+/// output when exactly that test ran and passed ([`golden_verdict`]); a passing test's own stdout is in it
+/// (`--show-output`), which is where a golden's `GOLDEN-CASES` line comes from.
+pub type GoldenFn<'a> = &'a dyn Fn(&Path, &str, &str, &[&str]) -> Result<String, Check>;
 
 /// The verdict on `cargo test … -- --exact <golden>` output: exactly one test ran, and it passed.
 pub fn golden_verdict(success: bool, output: &str, golden: &str) -> Result<(), String> {
@@ -1292,17 +1317,24 @@ fn run_with_deadline(mut cmd: Command, deadline: Duration) -> Result<(bool, Stri
     ))
 }
 
-/// The real golden: `cargo test -p <crate> --locked --manifest-path <ws> -- --exact <golden>`. `cargo` is resolved
-/// on PATH, never from `$CARGO` (an absolute toolchain path): on a workstation that is the rch shim, on a build worker
-/// the worker's own cargo.
-pub fn cargo_golden(manifest: &Path, krate: &str, golden: &str) -> Result<(), Check> {
+/// The real golden: `cargo test -p <crate> --locked --manifest-path <ws> -- --exact <golden> --show-output <extra…>`.
+/// `cargo` is resolved on PATH, never from `$CARGO` (an absolute toolchain path): on a workstation that is the rch
+/// shim, on a build worker the worker's own cargo.
+pub fn cargo_golden(
+    manifest: &Path,
+    krate: &str,
+    golden: &str,
+    extra: &[&str],
+) -> Result<String, Check> {
     let mut cmd = Command::new("cargo");
     cmd.args(["test", "-p", krate, "--locked", "--manifest-path"])
         .arg(manifest)
-        .args(["--", "--exact", golden]);
+        .args(["--", "--exact", golden, "--show-output"])
+        .args(extra);
     let (ok, output) = run_with_deadline(cmd, GOLDEN_DEADLINE)
         .map_err(|e| Check::Unchecked(format!("cargo test for the golden: {e}")))?;
-    golden_verdict(ok, &output, golden).map_err(Check::Refused)
+    golden_verdict(ok, &output, golden).map_err(Check::Refused)?;
+    Ok(output)
 }
 
 // ------------------------------------------------------------------------------------------------ the check
@@ -1324,6 +1356,48 @@ pub struct GeneratorRow {
     pub met: bool,
 }
 
+/// What one `[[lift.file]]`'s checks observed (GATE-LIFT-01's per-file results, BD-446). A check after one that failed
+/// is not evaluated and reads as not holding.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct FileMeasure {
+    /// The repository-root origin path.
+    pub path: String,
+    /// The row's patch names, in order.
+    pub edits: Vec<String>,
+    /// The target path the first patch names (`+++ b/<path>`), when that patch reads and parses.
+    pub target: Option<String>,
+    /// How many of `edits` exist and hash to their names.
+    pub patches_named: usize,
+    /// The blob id at `rev:path` in the origin objects, when the path resolves.
+    pub blob: Option<String>,
+    /// `blob` is the row's blob id.
+    pub blob_ok: bool,
+    /// Origin lines inside `excluded_ranges` that survive the patches, when the patches applied.
+    pub survivors: Option<usize>,
+    /// The replayed bytes equal the target file.
+    pub replay_ok: bool,
+    /// The target's four header lines equal the ones rebuilt from the row.
+    pub header_ok: bool,
+}
+
+/// What GATE-LIFT-01 measures of one judged lift row (BD-446).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Measured {
+    pub id: String,
+    pub unlock: Milestone,
+    /// `crate::module`.
+    pub target: String,
+    /// The golden test name.
+    pub golden: String,
+    /// The FMT-STACK-1 row and Retrieval that pin the origin (`FF-SIM-00 RemoteRef`), or why none does.
+    pub pin: String,
+    /// The pin is retrievable and its objects were read from the mirror it filled.
+    pub pin_ok: bool,
+    pub files: Vec<FileMeasure>,
+    /// The golden's output when it ran exactly once and passed, or why it did not pass; None when it was not run.
+    pub golden_run: Option<Result<String, String>>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Outcome {
     pub lifts: Vec<LiftStatus>,
@@ -1332,6 +1406,8 @@ pub struct Outcome {
     pub patches: usize,
     pub notes: Vec<String>,
     pub findings: Vec<Finding>,
+    /// One per judged lift, in registry order.
+    pub measured: Vec<Measured>,
 }
 
 impl Outcome {
@@ -1353,17 +1429,39 @@ pub struct Options<'a> {
     pub golden: GoldenFn<'a>,
 }
 
-/// Replay one file of `row` from `objects`; the findings (519) of any difference.
+/// The parts of a file's measurement that need no origin objects: its patches and the target the first one names.
+fn file_skeleton(root: &Path, f: &LiftFile) -> FileMeasure {
+    let read = |e: &String| fs::read(root.join(PATCHES).join(format!("{e}.patch"))).ok();
+    FileMeasure {
+        path: f.path.clone(),
+        edits: f.edits.clone(),
+        target: f
+            .edits
+            .first()
+            .and_then(read)
+            .and_then(|b| parse_patch(&b).ok())
+            .map(|p| p.new_path),
+        patches_named: f
+            .edits
+            .iter()
+            .filter(|e| read(e).is_some_and(|b| sha256::hex(&b) == **e))
+            .count(),
+        ..FileMeasure::default()
+    }
+}
+
+/// Replay one file of `row` from `objects`; the findings (519) of any difference, and what each check observed.
 fn replay_file(
     root: &Path,
     objects: &Path,
     git: &Git,
     row: &LiftRow,
     f: &LiftFile,
-) -> Vec<Finding> {
+) -> (Vec<Finding>, FileMeasure) {
     let rev = pins::hex_id(&row.rev);
     let at = format!("{} `{}` @ {rev}", row.id, f.path);
     let drift = |m: String| vec![finding(LIFT_DRIFT, &at, m)];
+    let mut m = file_skeleton(root, f);
     let blob = match git_text(
         git,
         objects,
@@ -1376,21 +1474,25 @@ fn replay_file(
     ) {
         Ok(b) => b,
         Err(_) => {
-            return drift(format!(
+            let d = drift(format!(
                 "`{}` does not resolve at {rev} (a repository-root path, B3D-WP-14-01)",
                 f.path
             ));
+            return (d, m);
         }
     };
+    m.blob = Some(blob.clone());
     let want = pins::hex_id(&f.blob);
     if blob != want {
-        return drift(format!(
+        let d = drift(format!(
             "the origin file is blob {blob} at the pin, the row says {want}: an origin byte changed"
         ));
+        return (d, m);
     }
+    m.blob_ok = true;
     let origin = match git_bytes(git, objects, &["cat-file", "blob", &blob]) {
         Ok(b) => b,
-        Err(e) => return drift(format!("cannot read blob {blob}: {e}")),
+        Err(e) => return (drift(format!("cannot read blob {blob}: {e}")), m),
     };
     let licence = match git_bytes(
         git,
@@ -1398,7 +1500,7 @@ fn replay_file(
         &["cat-file", "blob", &format!("{rev}:LICENSE")],
     ) {
         Ok(b) => sha256::hex(&b),
-        Err(_) => return drift(format!("the origin has no LICENSE at {rev}")),
+        Err(_) => return (drift(format!("the origin has no LICENSE at {rev}")), m),
     };
     let mut patches = Vec::new();
     for e in &f.edits {
@@ -1406,22 +1508,30 @@ fn replay_file(
         match fs::read(&p) {
             Ok(b) if sha256::hex(&b) == *e => patches.push(b),
             Ok(b) => {
-                return drift(format!(
+                let d = drift(format!(
                     "patch `{PATCHES}/{e}.patch` has SHA-256 {}: its bytes do not hash to its name",
                     sha256::hex(&b)
                 ));
+                return (d, m);
             }
             Err(err) => {
-                return drift(format!(
+                let d = drift(format!(
                     "patch `{PATCHES}/{e}.patch` cannot be read ({err})"
                 ));
+                return (d, m);
             }
         }
     }
-    let (target, bytes) = match replay(&origin, &patches, &f.excluded_ranges) {
+    let (target, lines) = match replay_lines(&origin, &patches) {
         Ok(x) => x,
-        Err(m) => return drift(m),
+        Err(e) => return (drift(e), m),
     };
+    let survivors = surviving(&lines, &f.excluded_ranges);
+    m.survivors = Some(survivors.len());
+    if let Some(n) = survivors.first() {
+        return (drift(survivor_message(*n)), m);
+    }
+    let bytes: Vec<u8> = lines.into_iter().flat_map(|(l, _)| l).collect();
     let mut out = Vec::new();
     match fs::read(root.join(&target)) {
         Ok(have) => {
@@ -1431,9 +1541,12 @@ fn replay_file(
                     &at,
                     format!("`{target}` differs from the replayed origin at byte {off}: re-lift at the pin, or record the change as a new patch"),
                 ));
+            } else {
+                m.replay_ok = true;
             }
             let text = String::from_utf8_lossy(&have);
             let lines: Vec<&str> = text.split('\n').take(4).collect();
+            let before = out.len();
             for (k, want) in header(
                 &row.origin,
                 &f.path,
@@ -1457,6 +1570,7 @@ fn replay_file(
                     ));
                 }
             }
+            m.header_ok = out.len() == before;
         }
         Err(e) => out.push(finding(
             LIFT_DRIFT,
@@ -1464,7 +1578,16 @@ fn replay_file(
             format!("target file `{target}` cannot be read ({e})"),
         )),
     }
-    out
+    (out, m)
+}
+
+/// The Retrieval kind of a pin, as FMT-STACK-1 spells it.
+fn retrieval_kind(pin: &GitPin) -> &'static str {
+    match pin.retrieval {
+        Retrieval::RemoteRef { .. } => "RemoteRef",
+        Retrieval::Bundle { .. } => "Bundle",
+        Retrieval::Unverified => "Unverified",
+    }
 }
 
 /// Judge one lift row: its pin, replay of each file and its golden.
@@ -1473,7 +1596,7 @@ fn judge_lift(
     rows: &[FoundationRow],
     row: &LiftRow,
     opts: &Options,
-) -> (LiftStatus, Vec<Finding>) {
+) -> (LiftStatus, Vec<Finding>, Measured) {
     let rev = pins::hex_id(&row.rev);
     let status = |s: &'static str, note: String| LiftStatus {
         id: row.id.clone(),
@@ -1481,19 +1604,32 @@ fn judge_lift(
         status: s,
         note,
     };
+    let mut measured = Measured {
+        id: row.id.clone(),
+        unlock: row.unlock,
+        target: row.target.clone(),
+        golden: row.golden.clone(),
+        pin: String::new(),
+        pin_ok: false,
+        files: row.files.iter().map(|f| file_skeleton(root, f)).collect(),
+        golden_run: None,
+    };
     let (base, objects, mut note): (&'static str, Option<PathBuf>, String) = match origin_pin(
         rows,
         &row.origin,
         &row.rev,
     ) {
-        PinMatch::NoRow => (
-            "candidate",
-            opts.origin.clone(),
-            format!(
-                "no FMT-STACK-1 row for repo `{}` yet (FF-SIM-00 waits on the owner's commit and tree ids, B3D-WP-00-31)",
-                row.origin
-            ),
-        ),
+        PinMatch::NoRow => {
+            measured.pin = format!("no FMT-STACK-1 row for `{}`", row.origin);
+            (
+                "candidate",
+                opts.origin.clone(),
+                format!(
+                    "no FMT-STACK-1 row for repo `{}` yet (FF-SIM-00 waits on the owner's commit and tree ids, B3D-WP-00-31)",
+                    row.origin
+                ),
+            )
+        }
         PinMatch::Mismatch(seen) => {
             let f = finding(
                 LIFT_DRIFT,
@@ -1504,40 +1640,63 @@ fn judge_lift(
                     seen.join(", ")
                 ),
             );
-            return (status("refused", "rev is not the pin".into()), vec![f]);
+            measured.pin = format!("{rev} is not a FMT-STACK-1 pin of `{}`", row.origin);
+            return (
+                status("refused", "rev is not the pin".into()),
+                vec![f],
+                measured,
+            );
         }
-        PinMatch::Found(r, pin) if matches!(pin.retrieval, Retrieval::Unverified) => (
-            "candidate",
-            opts.origin.clone(),
-            format!(
-                "{} is a P-10 Unverified pin (local unpublished commit)",
-                r.id
-            ),
-        ),
+        PinMatch::Found(r, pin) if matches!(pin.retrieval, Retrieval::Unverified) => {
+            measured.pin = format!("{} Unverified", r.id);
+            (
+                "candidate",
+                opts.origin.clone(),
+                format!(
+                    "{} is a P-10 Unverified pin (local unpublished commit)",
+                    r.id
+                ),
+            )
+        }
         PinMatch::Found(r, pin) => {
             let mirror = root.join(ORIGINS).join(format!("{}.git", row.origin));
+            measured.pin = format!("{} {}", r.id, retrieval_kind(pin));
             match fill_mirror(&opts.git, root, &mirror, pin) {
-                Ok(()) => ("verified", Some(mirror), format!("{} retrievable", r.id)),
-                Err(Check::Unchecked(m)) => return (status("unchecked", m), vec![]),
+                Ok(()) => {
+                    measured.pin_ok = true;
+                    ("verified", Some(mirror), format!("{} retrievable", r.id))
+                }
+                Err(Check::Unchecked(m)) => {
+                    measured.pin.push_str(" (unreachable)");
+                    return (status("unchecked", m), vec![], measured);
+                }
                 Err(Check::Refused(m)) => {
+                    measured.pin.push_str(" (unretrievable)");
                     let f = finding(UNRETRIEVABLE, format!("{} @ {rev} ({})", row.id, r.id), m);
-                    return (status("refused", "origin unretrievable".into()), vec![f]);
+                    return (
+                        status("refused", "origin unretrievable".into()),
+                        vec![f],
+                        measured,
+                    );
                 }
             }
         }
     };
     let Some(objects) = objects else {
         note.push_str("; origin objects unavailable (pass --origin <clone> to replay)");
-        return (status(base, note), vec![]);
+        return (status(base, note), vec![], measured);
     };
     let mut findings = Vec::new();
-    for f in &row.files {
-        findings.extend(replay_file(root, &objects, &opts.git, row, f));
+    for (k, f) in row.files.iter().enumerate() {
+        let (found, m) = replay_file(root, &objects, &opts.git, row, f);
+        findings.extend(found);
+        measured.files[k] = m;
     }
     if !findings.is_empty() {
         return (
             status("refused", "bytes drifted; golden not run".into()),
             findings,
+            measured,
         );
     }
     let krate = row.target.split("::").next().unwrap_or("");
@@ -1547,21 +1706,30 @@ fn judge_lift(
             &row.id,
             format!("target crate `{krate}` is not in the tree, so the golden cannot run"),
         );
-        return (status("refused", "no target crate".into()), vec![f]);
+        return (
+            status("refused", "no target crate".into()),
+            vec![f],
+            measured,
+        );
     };
-    match (opts.golden)(&root.join(&ws).join("Cargo.toml"), krate, &row.golden) {
-        Ok(()) => {
+    match (opts.golden)(&root.join(&ws).join("Cargo.toml"), krate, &row.golden, &[]) {
+        Ok(output) => {
+            measured.golden_run = Some(Ok(output));
             note.push_str(&format!(
                 "; replayed {} files, header and golden `{}` agree",
                 row.files.len(),
                 row.golden
             ));
-            (status(base, note), vec![])
+            (status(base, note), vec![], measured)
         }
-        Err(Check::Unchecked(m)) => (status("unchecked", m), vec![]),
+        Err(Check::Unchecked(m)) => {
+            measured.golden_run = Some(Err(m.clone()));
+            (status("unchecked", m), vec![], measured)
+        }
         Err(Check::Refused(m)) => {
+            measured.golden_run = Some(Err(m.clone()));
             let f = finding(LIFT_DRIFT, format!("{} golden `{}`", row.id, row.golden), m);
-            (status("refused", "golden failed".into()), vec![f])
+            (status("refused", "golden failed".into()), vec![f], measured)
         }
     }
 }
@@ -1666,6 +1834,19 @@ pub fn evaluate(
     active: Milestone,
     opts: &Options,
 ) -> Outcome {
+    evaluate_rows(root, registry_bytes, stack_bytes, active, opts, &[])
+}
+
+/// [`evaluate`] over only the `[[lift]]` rows named in `only` (every row when it is empty). Citations are judged over
+/// the whole registry either way.
+pub fn evaluate_rows(
+    root: &Path,
+    registry_bytes: &[u8],
+    stack_bytes: &[u8],
+    active: Milestone,
+    opts: &Options,
+    only: &[String],
+) -> Outcome {
     let mut o = Outcome::default();
     let reg = match parse(registry_bytes) {
         Ok(r) => r,
@@ -1686,11 +1867,16 @@ pub fn evaluate(
             return o;
         }
     };
-    for row in &reg.lifts {
-        let (st, f) = judge_lift(root, &rows, row, opts);
+    for row in reg
+        .lifts
+        .iter()
+        .filter(|r| only.is_empty() || only.contains(&r.id))
+    {
+        let (st, f, m) = judge_lift(root, &rows, row, opts);
         o.patches += row.files.iter().map(|f| f.edits.len()).sum::<usize>();
         o.lifts.push(st);
         o.findings.extend(f);
+        o.measured.push(m);
         if let Some((g, f)) = judge_generator(root, row) {
             o.generators.push(g);
             o.findings.extend(f);
@@ -1804,32 +1990,565 @@ pub fn json_report(o: &Outcome) -> Vec<u8> {
     .unwrap_or_default()
 }
 
-/// `xtask check-lifts [--root DIR] [--origin DIR] [--offline] [--json]`: 0 clean, 8 on any 519/525/529, 5 when an
-/// origin or golden could not be reached or an input is unreadable, 2 usage.
-pub fn check_command(args: &[String]) -> u8 {
-    let mut root = PathBuf::from(".");
-    let (mut json, mut git, mut origin) = (false, Git::default(), None);
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        match (a.as_str(), it.as_slice().first()) {
-            ("--json", _) => json = true,
-            ("--offline", _) => git.allow_protocol = Some("file".to_owned()),
-            ("--root", Some(v)) => {
-                root = PathBuf::from(v);
-                it.next();
+// ------------------------------------------------------------------------------------------------ GATE-LIFT-01 (BD-446)
+
+/// GATE-LIFT-01's planted controls in record order (BD-446 item 3), each refused 519 with exit 8: a one-byte drift in
+/// each M0 lift's target (L-01, L-02, L-03, L-04, L-06, L-08), a row whose blob id is not the origin's at the pin, an
+/// L-04 patch that keeps origin line 506 of the excluded 506–842, a header edit, and a failing L-03 golden.
+pub const GATE_CONTROLS: [&str; 10] = [
+    "lift-drift-l01",
+    "lift-drift-l02",
+    "lift-drift-l03",
+    "lift-drift-l04",
+    "lift-drift-l06",
+    "lift-drift-l08",
+    "lift-altered-origin-blob",
+    "lift-excluded-line-survives",
+    "lift-header-edit",
+    "lift-failed-golden",
+];
+
+/// The line a golden prints after its last comparison: `GOLDEN-CASES <lift id> <label>=<count> …`, `cases` being what
+/// the record's `n` sums.
+pub const CASES_MARKER: &str = "GOLDEN-CASES ";
+
+/// Each M0 golden's registered denominators (§31.7 Golden column; B3D-WP-14-03, -04, -05), as its `GOLDEN-CASES` labels
+/// in sorted order. L-01 and L-08: the official BLAKE3 vectors (35 in the vendored file; L-08's 19 b3sum vectors in
+/// hash and derive_key mode) and 10⁴ inputs. L-02: 10⁴ fixed-order `Dd` sums and 10⁴ trig arguments, 5,000 above 2²⁰.
+/// L-03: 16 keys × 10⁴ draws. L-04: 10³ paths. L-06: dims 1–10 × 10⁴ unscrambled points, and the Owen scramble at the
+/// 16 corpus seeds, 1,088 points each.
+pub const DENOMINATORS: [(&str, &str); 6] = [
+    ("L-01", "cases=10035 inputs=10000 official_vectors=35"),
+    (
+        "L-02",
+        "cases=20000 sum_vectors=10000 trig_args=10000 trig_args_above_trig_domain=5000",
+    ),
+    ("L-03", "cases=160000 draws_per_key=10000 keys=16"),
+    ("L-04", "cases=1000 paths=1000"),
+    (
+        "L-06",
+        "cases=117408 dims=10 owen_points_per_seed=1088 owen_seeds=16 points=10000",
+    ),
+    ("L-08", "b3sum_vectors=19 cases=10019 inputs=10000"),
+];
+
+/// Tests the measurement runs besides a row's golden, once at each of [`THREAD_COUNTS`]: (lift, result name, test,
+/// the marker of the line it prints, which must agree between the runs). B3D-WP-14-03: the L-02 sum golden is `Dd`
+/// accumulated left to right. B3D-WP-14-05: the Owen scramble's own-seed output is stable (two runs and one lane
+/// against four inside the test, and its digest of all 16 corpus streams equal across the two process runs).
+pub const SUPPORTING: [(&str, &str, &str, Option<&str>); 2] = [
+    (
+        "L-02",
+        "sum_dd_left_to_right",
+        "lift::golden::l02_sum_golden_dd_left_to_right",
+        None,
+    ),
+    (
+        "L-06",
+        "owen_own_seed_stable",
+        "lift::golden::l06_owen_own_seed_stable",
+        Some("L06-OWEN-STABLE "),
+    ),
+];
+
+/// The libtest thread counts each supporting test runs at.
+pub const THREAD_COUNTS: [&str; 2] = ["1", "4"];
+
+/// GATE-LIFT-01's thresholds, each a count of unmet per-lift results (met at 0); the per-lift registered denominators
+/// follow them as `<lift id>/golden_cases`.
+pub const THRESHOLDS: [&str; 9] = [
+    "unretrievable_pins",
+    "unmatched_blobs",
+    "unnamed_patches",
+    "replay_mismatches",
+    "header_mismatches",
+    "surviving_excluded_lines",
+    "golden_mismatches",
+    "generator_mismatches",
+    "supporting_failures",
+];
+
+/// A lift's registered denominators ([`DENOMINATORS`]).
+pub fn registered(id: &str) -> Option<&'static str> {
+    DENOMINATORS.iter().find(|(l, _)| *l == id).map(|(_, d)| *d)
+}
+
+/// The `GOLDEN-CASES <id> …` line of a golden's output as `<label>=<count>` items in label order, or why there is none.
+pub fn golden_cases(output: &str, id: &str) -> Result<String, String> {
+    let lines: Vec<&str> = output
+        .lines()
+        .filter_map(|l| {
+            l.trim()
+                .strip_prefix(CASES_MARKER)?
+                .strip_prefix(id)?
+                .strip_prefix(' ')
+        })
+        .collect();
+    let [line] = lines.as_slice() else {
+        return Err(if lines.is_empty() {
+            format!("no `{CASES_MARKER}{id}` line in the golden's output")
+        } else {
+            format!("{} `{CASES_MARKER}{id}` lines", lines.len())
+        });
+    };
+    let mut labels = BTreeMap::new();
+    for item in line.split_whitespace() {
+        let (k, v) = item
+            .split_once('=')
+            .filter(|(k, v)| {
+                !k.is_empty()
+                    && !v.is_empty()
+                    && v.bytes().all(|b| b.is_ascii_digit())
+                    && k.bytes()
+                        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+            })
+            .ok_or_else(|| format!("`{item}` is not <label>=<count>"))?;
+        if labels.insert(k, v).is_some() {
+            return Err(format!("label `{k}` appears twice"));
+        }
+    }
+    if !labels.contains_key("cases") {
+        return Err("no `cases=` label".to_owned());
+    }
+    Ok(labels
+        .iter()
+        .map(|(k, v)| format!("{k}={v}"))
+        .collect::<Vec<_>>()
+        .join(" "))
+}
+
+/// The `cases=` count of a [`golden_cases`] value (0 when absent).
+pub fn cases_of(labels: &str) -> u64 {
+    labels
+        .split_whitespace()
+        .find_map(|i| i.strip_prefix("cases=")?.parse().ok())
+        .unwrap_or(0)
+}
+
+fn status_of<'o>(o: &'o Outcome, id: &str) -> Option<&'o str> {
+    o.lifts.iter().find(|l| l.id == id).map(|l| l.status)
+}
+
+/// The judged lifts GATE-LIFT-01 measures at `active`: those unlocked at or before it, by id.
+pub fn measured_rows(o: &Outcome, active: Milestone) -> Vec<&Measured> {
+    let mut rows: Vec<&Measured> = o.measured.iter().filter(|m| m.unlock <= active).collect();
+    rows.sort_by(|a, b| a.id.cmp(&b.id));
+    rows
+}
+
+/// Under GATE-LIFT-01 a measured lift whose origin pin is not retrievable (P-10 Unverified, or no FMT-STACK-1 row) is
+/// refused 529: the record is Fail until B3D-WP-02a-28's owner action, and an `--origin` replay stays a candidate.
+pub fn gate_findings(o: &Outcome, active: Milestone) -> Vec<Finding> {
+    measured_rows(o, active)
+        .into_iter()
+        .filter(|m| status_of(o, &m.id) == Some("candidate"))
+        .map(|m| {
+            finding(
+                UNRETRIEVABLE,
+                format!("{} ({})", m.id, m.pin),
+                "GATE-LIFT-01 cannot pass at an origin pin that is not retrievable (P-10): the record is Fail \
+                 until the owner action of B3D-WP-02a-28, and an --origin replay stays a candidate",
+            )
+        })
+        .collect()
+}
+
+/// The repository-relative golden corpus directory of a measured lift, when it has one.
+fn golden_dir(root: &Path, m: &Measured) -> Option<String> {
+    let (dir, _) = crate_location(root, m.target.split("::").next()?)?;
+    let rel = format!("{dir}/{GOLDEN_DIR}/{}", m.id);
+    root.join(&rel).is_dir().then_some(rel)
+}
+
+fn repo_relative(p: &str) -> bool {
+    !p.is_empty()
+        && !p.starts_with('/')
+        && !p.split('/').any(|s| s == ".." || s == "." || s.is_empty())
+}
+
+/// The measurement's inputs, sorted: registries/lifts.toml, franken-stack.lock (the pin's Retrieval) and
+/// registries/allowlist.toml (the active milestone), then for each measured lift every patch, every target file and
+/// every file of its golden corpus (`inputs.json`, `origin.json`, `generator.json` and its vector files; B3D-WP-14-04,
+/// B3D-WP-14-60). The recorder hashes each with plain BLAKE3 and stores it as a blob.
+pub fn measure_inputs(root: &Path, o: &Outcome, active: Milestone) -> Vec<String> {
+    let mut v: Vec<String> = [REGISTRY, stack::LOCK, allowlist::ALLOWLIST_TOML]
+        .iter()
+        .map(|s| (*s).to_owned())
+        .collect();
+    for m in measured_rows(o, active) {
+        for f in &m.files {
+            for e in &f.edits {
+                let p = format!("{PATCHES}/{e}.patch");
+                if root.join(&p).is_file() {
+                    v.push(p);
+                }
             }
-            ("--origin", Some(v)) => {
-                origin = Some(PathBuf::from(v));
-                it.next();
+            if let Some(t) = &f.target
+                && repo_relative(t)
+                && root.join(t).is_file()
+            {
+                v.push(t.clone());
             }
-            _ => {
-                eprintln!(
-                    "usage: xtask check-lifts [--root DIR] [--origin DIR] [--offline] [--json]"
-                );
-                return 2;
+        }
+        if let Some(dir) = golden_dir(root, m) {
+            for name in planted::files_under(&root.join(&dir)) {
+                v.push(format!("{dir}/{name}"));
             }
         }
     }
+    v.sort();
+    v.dedup();
+    v
+}
+
+/// The printed lines of a test's output that start with `marker`, the marker removed.
+fn marker_lines(output: &str, marker: &str) -> Vec<String> {
+    output
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix(marker))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// A supporting test's result: run at each of [`THREAD_COUNTS`]; met when every run passed and they printed the same
+/// marker line (exactly one each when the test has a marker).
+fn supporting_result(
+    root: &Path,
+    m: &Measured,
+    opts: &Options,
+    test: &str,
+    marker: Option<&str>,
+) -> (String, bool) {
+    if !matches!(m.golden_run, Some(Ok(_))) {
+        return ("not run: the golden did not pass".to_owned(), false);
+    }
+    let krate = m.target.split("::").next().unwrap_or("");
+    let Some((_, ws)) = crate_location(root, krate) else {
+        return (format!("target crate `{krate}` is not in the tree"), false);
+    };
+    let manifest = root.join(ws).join("Cargo.toml");
+    let mut seen: Vec<Vec<String>> = Vec::new();
+    for t in THREAD_COUNTS {
+        match (opts.golden)(&manifest, krate, test, &["--test-threads", t]) {
+            Ok(out) => seen.push(marker.map_or_else(Vec::new, |mk| marker_lines(&out, mk))),
+            Err(Check::Refused(e) | Check::Unchecked(e)) => {
+                return (format!("{test} at --test-threads {t}: {e}"), false);
+            }
+        }
+    }
+    let threads = THREAD_COUNTS.join(" and ");
+    match marker {
+        None => (format!("{test} passed at --test-threads {threads}"), true),
+        Some(mk) => {
+            let first = &seen[0];
+            if first.len() == 1 && seen.iter().all(|s| s == first) {
+                (first[0].clone(), true)
+            } else {
+                (
+                    format!(
+                        "`{}` lines at --test-threads {threads}: {seen:?}",
+                        mk.trim()
+                    ),
+                    false,
+                )
+            }
+        }
+    }
+}
+
+/// One measured lift's results in order (pin, origin_blobs, patches_named, replay, header, excluded_lines, golden,
+/// golden_cases, origin_generator when the lift has a corpus, then its supporting tests), and the golden cases it
+/// compared.
+pub fn lift_results(
+    root: &Path,
+    o: &Outcome,
+    m: &Measured,
+    opts: &Options,
+) -> (Vec<(String, String, bool)>, u64) {
+    let id = &m.id;
+    let row = |name: &str, value: String, met: bool| (format!("{id}/{name}"), value, met);
+    let files = &m.files;
+    let every = |p: &dyn Fn(&FileMeasure) -> bool| !files.is_empty() && files.iter().all(p);
+    let count = |p: &dyn Fn(&FileMeasure) -> bool| files.iter().filter(|f| p(f)).count();
+    let n = files.len();
+    let blobs = files
+        .iter()
+        .map(|f| format!("{}={}", f.path, f.blob.as_deref().unwrap_or("not read")))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let survivors = if every(&|f| f.survivors.is_some()) {
+        files
+            .iter()
+            .filter_map(|f| f.survivors)
+            .sum::<usize>()
+            .to_string()
+    } else {
+        "not replayed".to_owned()
+    };
+    let (cases, cases_met, compared) = match &m.golden_run {
+        Some(Ok(out)) => match golden_cases(out, id) {
+            Ok(v) => {
+                let c = cases_of(&v);
+                let met = registered(id) == Some(v.as_str());
+                (v, met, c)
+            }
+            Err(e) => (e, false, 0),
+        },
+        Some(Err(_)) => ("the golden did not pass".to_owned(), false, 0),
+        None => ("the golden did not run".to_owned(), false, 0),
+    };
+    let mut out = vec![
+        row("pin", m.pin.clone(), m.pin_ok),
+        row("origin_blobs", blobs, every(&|f| f.blob_ok)),
+        row(
+            "patches_named",
+            format!(
+                "{}/{}",
+                files.iter().map(|f| f.patches_named).sum::<usize>(),
+                files.iter().map(|f| f.edits.len()).sum::<usize>()
+            ),
+            every(&|f| f.patches_named == f.edits.len()),
+        ),
+        row(
+            "replay",
+            format!("{}/{n}", count(&|f| f.replay_ok)),
+            every(&|f| f.replay_ok),
+        ),
+        row(
+            "header",
+            format!("{}/{n}", count(&|f| f.header_ok)),
+            every(&|f| f.header_ok),
+        ),
+        row(
+            "excluded_lines",
+            survivors,
+            every(&|f| f.survivors == Some(0)),
+        ),
+        row(
+            "golden",
+            m.golden.clone(),
+            matches!(m.golden_run, Some(Ok(_))),
+        ),
+        row("golden_cases", cases, cases_met),
+    ];
+    let generator = format!("{id}/origin_generator");
+    if let Some(g) = o.generators.iter().find(|g| g.id == generator) {
+        out.push((g.id.clone(), g.stdout_blake3.clone(), g.met));
+    }
+    for (lift, name, test, marker) in SUPPORTING {
+        if lift == id.as_str() {
+            let (value, met) = supporting_result(root, m, opts, test, marker);
+            out.push(row(name, value, met));
+        }
+    }
+    (out, compared)
+}
+
+/// Give a control's scratch tree the clean run's origin mirrors through git alternates: a control reads the objects the
+/// clean run fetched (and verified at the pin) instead of fetching the origin again. A scratch mirror already there is
+/// left alone; nothing is deleted.
+pub fn seed_mirrors(git: &Git, root: &Path, scratch: &Path) -> Result<(), String> {
+    let Ok(entries) = fs::read_dir(root.join(ORIGINS)) else {
+        return Ok(());
+    };
+    let mut mirrors: Vec<PathBuf> = entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.join("HEAD").is_file())
+        .collect();
+    mirrors.sort();
+    for from in mirrors {
+        let Some(name) = from.file_name() else {
+            continue;
+        };
+        let to = scratch.join(ORIGINS).join(name);
+        if to.join("HEAD").is_file() {
+            continue;
+        }
+        let objects = fs::canonicalize(from.join("objects"))
+            .map_err(|e| format!("{}: {e}", from.join("objects").display()))?;
+        let format = git_text(git, &from, &["rev-parse", "--show-object-format"])
+            .unwrap_or_else(|_| "sha1".to_owned());
+        fs::create_dir_all(&to).map_err(|e| format!("{}: {e}", to.display()))?;
+        git_text(
+            git,
+            &to,
+            &[
+                "init",
+                "--quiet",
+                "--bare",
+                &format!("--object-format={format}"),
+            ],
+        )?;
+        let info = to.join("objects").join("info");
+        fs::create_dir_all(&info).map_err(|e| format!("{}: {e}", info.display()))?;
+        fs::write(info.join("alternates"), format!("{}\n", objects.display()))
+            .map_err(|e| format!("{}: {e}", info.display()))?;
+    }
+    Ok(())
+}
+
+/// GATE-LIFT-01's measurement document (BD-446; B3D-WP-00-12 (2)) from the clean run's outcome `o` at `active`:
+/// [`measure_inputs`], [`THRESHOLDS`] and each measured lift's registered denominators, [`lift_results`] per measured
+/// lift by id, the planted `fixtures` as controls (each applied to a scratch copy and checked by `invoke`, with the clean
+/// run's origin mirrors, [`seed_mirrors`]), `n` the golden cases compared, `n_eff` null and `synthetic` false. A
+/// measured lift left `unchecked` (an origin or golden that could not be reached) measures nothing: no document.
+pub fn gate_measure(
+    root: &Path,
+    o: &Outcome,
+    active: Milestone,
+    opts: &Options,
+    fixtures: &[&str],
+    invoke: &controls::Invoke<'_>,
+) -> Result<MeasureDoc, String> {
+    let rows = measured_rows(o, active);
+    if rows.is_empty() {
+        return Err(format!(
+            "no [[lift]] row unlocks at or before {active}: nothing to measure"
+        ));
+    }
+    let unchecked: Vec<&str> = rows
+        .iter()
+        .filter(|m| status_of(o, &m.id) == Some("unchecked"))
+        .map(|m| m.id.as_str())
+        .collect();
+    if !unchecked.is_empty() {
+        return Err(format!(
+            "{} unchecked (an origin or golden could not be reached), which measures nothing",
+            unchecked.join(", ")
+        ));
+    }
+    let mut results = Vec::new();
+    let mut n = 0;
+    for m in &rows {
+        let (r, compared) = lift_results(root, o, m, opts);
+        results.extend(r);
+        n += compared;
+    }
+    let mut thresholds: Vec<(String, String)> = THRESHOLDS
+        .iter()
+        .map(|t| ((*t).to_owned(), "0".to_owned()))
+        .collect();
+    for m in &rows {
+        thresholds.push((
+            format!("{}/golden_cases", m.id),
+            registered(&m.id).unwrap_or("none registered").to_owned(),
+        ));
+    }
+    let specs: Vec<(&str, u16)> = fixtures.iter().map(|f| (*f, LIFT_DRIFT)).collect();
+    let seeded = |scratch: &Path, args: &[String]| {
+        seed_mirrors(&opts.git, root, scratch)?;
+        invoke(scratch, args)
+    };
+    let controls = controls::run(root, "check-lifts", &specs, &seeded)?;
+    Ok(MeasureDoc {
+        inputs: measure_inputs(root, o, active),
+        thresholds,
+        results,
+        controls,
+        n,
+        n_eff: None,
+        synthetic: false,
+        ..MeasureDoc::default()
+    })
+}
+
+/// [`controls::spawn`] for check-lifts with `CARGO_TARGET_DIR` at the scratch tree's own `target/`: a golden a control
+/// runs is built from the scratch's sources, never a test binary another tree left in a shared target directory (cargo
+/// gives the same layout the same package hash).
+fn spawn_isolated(
+    exe: &Path,
+) -> impl Fn(&Path, &[String]) -> Result<controls::Output, String> + '_ {
+    move |scratch: &Path, args: &[String]| {
+        let out = Command::new(exe)
+            .arg("check-lifts")
+            .args(args)
+            .current_dir(scratch)
+            .env_remove(gates::MEASURE_ENV)
+            .env("CARGO_TARGET_DIR", scratch.join("target"))
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|e| format!("cannot run `{}`: {e}", exe.display()))?;
+        Ok(controls::Output {
+            exit: gates::exit_code(&out.status),
+            stdout: out.stdout,
+            stderr: out.stderr,
+        })
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ the command
+
+pub const USAGE: &str =
+    "usage: xtask check-lifts [--root DIR] [--origin DIR] [--offline] [--json] [--lift ID]...";
+
+/// `check-lifts` arguments.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Args {
+    pub root: PathBuf,
+    pub json: bool,
+    /// `--offline`: git may use the file protocol only.
+    pub offline: bool,
+    pub origin: Option<PathBuf>,
+    /// `--lift`: check only these rows.
+    pub only: Vec<String>,
+}
+
+pub fn parse_args(args: &[String]) -> Option<Args> {
+    let mut a = Args {
+        root: PathBuf::from("."),
+        json: false,
+        offline: false,
+        origin: None,
+        only: Vec::new(),
+    };
+    let mut it = args.iter();
+    while let Some(x) = it.next() {
+        match (x.as_str(), it.as_slice().first()) {
+            ("--json", _) => a.json = true,
+            ("--offline", _) => a.offline = true,
+            ("--root", Some(v)) => {
+                a.root = PathBuf::from(v);
+                it.next();
+            }
+            ("--origin", Some(v)) => {
+                a.origin = Some(PathBuf::from(v));
+                it.next();
+            }
+            ("--lift", Some(v)) => {
+                a.only.push(v.clone());
+                it.next();
+            }
+            _ => return None,
+        }
+    }
+    Some(a)
+}
+
+/// What check-lifts prints for an outcome: (exit, stdout, stderr).
+pub fn render(o: &Outcome, json: bool) -> (u8, String, String) {
+    let out = if json {
+        format!("{}\n", String::from_utf8_lossy(&json_report(o)))
+    } else {
+        report(o)
+    };
+    let err = o
+        .findings
+        .iter()
+        .map(|f| format!("check-lifts: {f}\n"))
+        .collect();
+    (o.exit(), out, err)
+}
+
+/// Read the check's inputs under `a.root` and judge them: (exit, stdout, stderr) as check-lifts prints them, with the
+/// outcome and the active milestone when the inputs loaded. Under GATE-LIFT-01 (`gate`) a measured lift whose pin is
+/// not retrievable is also refused 529 ([`gate_findings`]).
+pub fn run(
+    a: &Args,
+    opts: &Options,
+    gate: bool,
+) -> (u8, String, String, Option<(Outcome, Milestone)>) {
+    let root = &a.root;
     let read = |rel: &str| {
         fs::read(root.join(rel))
             .map_err(|e| format!("check-lifts: `{}`: {e}", root.join(rel).display()))
@@ -1841,35 +2560,117 @@ pub fn check_command(args: &[String]) -> u8 {
     ) {
         (Ok(a), Ok(b), Ok(c)) => (a, b, c),
         (a, b, c) => {
-            for e in [a.err(), b.err(), c.err()].into_iter().flatten() {
-                eprintln!("{e}");
-            }
-            return 5;
+            let err = [a.err(), b.err(), c.err()]
+                .into_iter()
+                .flatten()
+                .map(|e| format!("{e}\n"))
+                .collect();
+            return (5, String::new(), err, None);
         }
     };
     let active = match allowlist::parse_allowlist(allowlist::ALLOWLIST_TOML, &allow) {
         Ok(f) => f.active,
-        Err(e) => {
-            eprintln!("check-lifts: {e}");
-            return e.exit();
-        }
+        Err(e) => return (e.exit(), String::new(), format!("check-lifts: {e}\n"), None),
     };
-    let golden = cargo_golden;
+    if let Ok(reg) = parse(&registry)
+        && let Some(id) = a
+            .only
+            .iter()
+            .find(|id| !reg.lifts.iter().any(|l| l.id == **id))
+    {
+        return (
+            2,
+            String::new(),
+            format!("check-lifts: --lift {id}: no [[lift]] row has this id\n{USAGE}\n"),
+            None,
+        );
+    }
+    let mut o = evaluate_rows(root, &registry, &stack_bytes, active, opts, &a.only);
+    if gate {
+        o.findings.extend(gate_findings(&o, active));
+    }
+    let (code, out, err) = render(&o, a.json);
+    (code, out, err, Some((o, active)))
+}
+
+/// check-lifts over `args` with `golden` running the goldens: (exit, stdout, stderr). With `measure` set (the
+/// `FFOREST_GATE_MEASURE` path) it also writes GATE-LIFT-01's measurement document there, the planted `fixtures`
+/// checked by `invoke`, and adds one summary line to stderr; a run that leaves a measured lift `unchecked`, or narrows
+/// the check with `--lift`, writes none (the recorder then refuses 240) and exits nonzero.
+pub fn command_at(
+    args: &[String],
+    measure: Option<&Path>,
+    golden: GoldenFn,
+    invoke: &controls::Invoke<'_>,
+    fixtures: &[&str],
+) -> (u8, String, String) {
+    let Some(a) = parse_args(args) else {
+        return (2, String::new(), format!("{USAGE}\n"));
+    };
+    let mut git = Git::default();
+    if a.offline {
+        git.allow_protocol = Some("file".to_owned());
+    }
     let opts = Options {
         git,
-        origin,
-        golden: &golden,
+        origin: a.origin.clone(),
+        golden,
     };
-    let o = evaluate(&root, &registry, &stack_bytes, active, &opts);
-    if json {
-        println!("{}", String::from_utf8_lossy(&json_report(&o)));
+    let (code, out, mut err, checked) = run(&a, &opts, measure.is_some());
+    let (Some(path), Some((o, active))) = (measure, checked) else {
+        return (code, out, err);
+    };
+    let measured = if a.only.is_empty() {
+        gate_measure(&a.root, &o, active, &opts, fixtures, invoke).and_then(|doc| {
+            controls::write(path, &doc)?;
+            Ok(controls::summary("check-lifts", &doc))
+        })
     } else {
-        print!("{}", report(&o));
+        Err("--lift narrows the check, and GATE-LIFT-01 measures every unlocked lift".to_owned())
+    };
+    match measured {
+        Ok(line) => {
+            err.push_str(&line);
+            err.push('\n');
+            (code, out, err)
+        }
+        Err(e) => {
+            err.push_str(&format!(
+                "check-lifts: gate measure: {e}; no measurement document\n"
+            ));
+            (if code == 0 { 5 } else { code }, out, err)
+        }
     }
-    for f in &o.findings {
-        eprintln!("check-lifts: {f}");
-    }
-    o.exit()
+}
+
+/// `xtask check-lifts [--root DIR] [--origin DIR] [--offline] [--json] [--lift ID]...`: 0 clean, 8 on any 519/525/529,
+/// 5 when an origin or golden could not be reached or an input is unreadable, 2 usage. With `FFOREST_GATE_MEASURE` set
+/// (under `xtask gate record`, BD-446) it also writes GATE-LIFT-01's measurement document for the allowlist's active
+/// milestone ([`command_at`]); its controls run as child processes of this executable.
+pub fn check_command(args: &[String]) -> u8 {
+    let measure = std::env::var_os(gates::MEASURE_ENV).map(PathBuf::from);
+    let exe = std::env::current_exe().map_err(|e| e.to_string());
+    let spawn = exe.as_deref().ok().map(spawn_isolated);
+    let missing = |_: &Path, _: &[String]| -> Result<controls::Output, String> {
+        Err(format!(
+            "the running xtask cannot be located: {}",
+            exe.as_ref().err().map_or("", String::as_str)
+        ))
+    };
+    let invoke: &controls::Invoke<'_> = match &spawn {
+        Some(s) => s,
+        None => &missing,
+    };
+    let (code, out, err) = command_at(
+        args,
+        measure.as_deref(),
+        &cargo_golden,
+        invoke,
+        &GATE_CONTROLS,
+    );
+    print!("{out}");
+    eprint!("{err}");
+    code
 }
 
 #[cfg(test)]

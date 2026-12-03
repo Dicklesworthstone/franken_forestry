@@ -1088,12 +1088,27 @@ fn assert_rows(wants: &[Want<'_>]) {
     }
 }
 
+/// Run slots a run bead registered after commit 1 with `xtask gate record <GATE> --register <row.toml>` (B3D-LEAD-09
+/// (4), B3D-WP-00F-a), as (gate, milestone, scope, bead). The seed tests read the committed file, so on a row seeded
+/// without a slot these are the only slots they accept.
+const REGISTERED_BY_RUN_BEADS: [(&str, Milestone, &str, &str); 1] =
+    [("GATE-LIFT-01", Milestone::M0, "repo", "BD-446")];
+
+fn registered_slots(id: &str) -> Vec<GateRun> {
+    REGISTERED_BY_RUN_BEADS
+        .iter()
+        .filter(|r| r.0 == id)
+        .map(|r| GateRun::new(r.1, r.2))
+        .collect()
+}
+
 fn assert_unslotted(ids: &[&str]) {
     let rows = committed();
     for id in ids {
-        assert!(
-            find(&rows, id).runs.is_empty(),
-            "{id} has a run slot at commit 1"
+        assert_eq!(
+            find(&rows, id).runs,
+            registered_slots(id),
+            "{id} has a run slot at commit 1, or one no run bead registered"
         );
     }
 }
@@ -1141,7 +1156,7 @@ fn seed_wp00_five() {
     assert_plain(&five.iter().map(|w| w.0).collect::<Vec<_>>());
     let slotted: Vec<&str> = rows
         .iter()
-        .filter(|r| !r.runs.is_empty())
+        .filter(|r| !r.runs.is_empty() && r.runs != registered_slots(&r.id))
         .map(|r| r.id.as_str())
         .collect();
     assert_eq!(

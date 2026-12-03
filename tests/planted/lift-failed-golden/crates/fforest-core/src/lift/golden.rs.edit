@@ -1,0 +1,5 @@
+@@ old
+const L03_ORIGIN_B3: &str = "ef8b26023171f00077a0ad378517ac5e560477a80dc6ce708cf9ce0033b630ec";
+@@ new
+const L03_ORIGIN_B3: &str = "ef8b26023171f00077a0ad378517ac5e560477a80dc6ce708cf9ce0033b630ed";
+@@ end

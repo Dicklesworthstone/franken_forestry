@@ -1,0 +1,8 @@
+# BD-446 planted fixture `lift-excluded-line-survives` (layout: crates/xtask/src/planted.rs).
+description = "L-04's third crates/fs-eproc/src/lib.rs patch is replaced by one that keeps origin line 506 (`#[cfg(test)]`) as context, and the row names it (59d01c3c92571bee1e228cf8b3be67195cc561207e3ef1f111667492cdf88fda): an origin line inside the excluded range 506–842 survives the patches (FFOREST-REF-519 LiftDrift; GATE-LIFT-01 control, BD-446). Checked with `check-lifts --lift L-04`."
+owner_bead = "BD-017"
+check = "check-lifts"
+code = 519
+exit = 8
+needle = "origin line 506 lies in an excluded range but survives the patches"
+args = ["--lift", "L-04"]

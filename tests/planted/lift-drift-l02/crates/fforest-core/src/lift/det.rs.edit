@@ -1,0 +1,5 @@
+@@ old
+pub const TANH_ULP_BUDGET: u64 = 5;
+@@ new
+pub const TANH_ULP_BUDGET: u64 = 6;
+@@ end

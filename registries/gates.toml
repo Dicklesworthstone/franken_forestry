@@ -480,6 +480,9 @@ owner = "31.10"
 threshold = "lifts equal origin"
 arms = []
 operating_curve = []
+[[gate.runs]]
+milestone = "M0"
+scope = "repo"
 [[gate]]
 id = "GATE-LIVE-01"
 claim = "Reconciliation"

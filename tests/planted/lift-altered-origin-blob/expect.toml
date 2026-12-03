@@ -1,0 +1,8 @@
+# BD-446 planted fixture `lift-altered-origin-blob` (layout: crates/xtask/src/planted.rs).
+description = "L-03's row pins crates/fs-rand/src/philox.rs as blob bff6d92486d892cf35346bdbeb8404bcc4dfb854, one hex digit off the blob bff6d92486d892cf35346bdbeb8404bcc4dfb853 the file is at the FF-SIM-00 pin: the origin bytes the row records are not the pin's (FFOREST-REF-519 LiftDrift; GATE-LIFT-01 control, BD-446). Checked with `check-lifts --lift L-03`."
+owner_bead = "BD-017"
+check = "check-lifts"
+code = 519
+exit = 8
+needle = "the row says bff6d92486d892cf35346bdbeb8404bcc4dfb854: an origin byte changed"
+args = ["--lift", "L-03"]

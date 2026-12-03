@@ -1,0 +1,5 @@
+@@ old
+    pub const ONE: Self = Self(1.0);
+@@ new
+    pub const ONE: Self = Self(2.0);
+@@ end

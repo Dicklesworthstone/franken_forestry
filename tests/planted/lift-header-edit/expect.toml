@@ -1,0 +1,8 @@
+# BD-446 planted fixture `lift-header-edit` (layout: crates/xtask/src/planted.rs).
+description = "The third provenance header line of L-01's target crates/fforest-core/src/lift/hash.rs is edited to name L-01 and L-08, so it no longer equals the line rebuilt from the row (FFOREST-REF-519 LiftDrift; GATE-LIFT-01 control, BD-446). Checked with `check-lifts --lift L-01`."
+owner_bead = "BD-017"
+check = "check-lifts"
+code = 519
+exit = 8
+needle = "`crates/fforest-core/src/lift/hash.rs` header line 3 is"
+args = ["--lift", "L-01"]

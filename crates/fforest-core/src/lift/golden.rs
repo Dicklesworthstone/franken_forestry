@@ -254,8 +254,8 @@ fn ctr(base: [u32; 4], j: u32) -> [u32; 4] {
 // ------------------------------------------------------------------------------------------------------------- L-01
 
 /// Every case of the official BLAKE3 `test_vectors.json` (vendored beside the corpus): the first 32 bytes of the
-/// `hash` and `derive_key` outputs. The keyed column is skipped: the lift has no keyed mode.
-fn l01_official_vectors() {
+/// `hash` and `derive_key` outputs. The keyed column is skipped: the lift has no keyed mode. Returns the cases compared.
+fn l01_official_vectors() -> usize {
     let text = file("L-01", "test_vectors.json");
     assert_eq!(
         hash_bytes(text.as_bytes()).to_hex(),
@@ -290,13 +290,14 @@ fn l01_official_vectors() {
         cases += 1;
     }
     assert_eq!(cases, 35, "the official file has 35 cases");
+    cases
 }
 
 /// The row's golden: the official vectors, and every corpus input's `hash_bytes` and `hash_domain` equal to the
 /// origin's at the pin, with the three files' digests pinned.
 #[test]
 fn l01_blake3_matches_origin() {
-    l01_official_vectors();
+    let vectors = l01_official_vectors();
     let inputs = file("L-01", "inputs.json");
     let origin = file("L-01", "origin.json");
     assert_eq!(
@@ -330,6 +331,12 @@ fn l01_blake3_matches_origin() {
             x.len()
         );
     }
+    // What the golden compared, for GATE-LIFT-01's registered denominators (`xtask check-lifts`, BD-446).
+    println!(
+        "GOLDEN-CASES L-01 cases={} inputs={} official_vectors={vectors}",
+        vectors + corpus.len(),
+        corpus.len()
+    );
 }
 
 #[test]
@@ -472,6 +479,12 @@ fn l03_philox_matches_origin() {
         }
         assert_eq!(h.finalize().to_hex(), digests[k], "key {k}: 10,000 blocks");
     }
+    // What the golden compared, for GATE-LIFT-01's registered denominators (`xtask check-lifts`, BD-446).
+    println!(
+        "GOLDEN-CASES L-03 cases={} draws_per_key={DRAWS} keys={}",
+        keys.len() * DRAWS as usize,
+        keys.len()
+    );
 }
 
 #[test]
@@ -756,6 +769,14 @@ fn l02_det_matches_origin() {
         assert_eq!(cos(x).to_bits(), c[i], "cos, argument {i} ({x:e})");
         assert_eq!(tan(x).to_bits(), t[i], "tan, argument {i} ({x:e})");
     }
+    // What the golden compared, for GATE-LIFT-01's registered denominators (`xtask check-lifts`, BD-446).
+    println!(
+        "GOLDEN-CASES L-02 cases={} sum_vectors={} trig_args={} trig_args_above_trig_domain={}",
+        vectors.len() + args.len(),
+        vectors.len(),
+        args.len(),
+        args.iter().filter(|x| x.abs() > TRIG_DOMAIN).count()
+    );
 }
 
 #[test]
@@ -1121,9 +1142,10 @@ fn l06_check_leading_pair(pts: &[f64]) {
 
 /// (a) `Sobol::new(d).points(10,000)` for d = 1..=10 against the origin's digests (and point 9,999 of d = 10 in full),
 /// with the origin's two unscrambled stratification fixtures run on the same points.
-fn l06_unscrambled_matches(origin: &str) {
+fn l06_unscrambled_matches(origin: &str) -> usize {
     let want = hexes(origin, "unscrambled_blake3");
     assert_eq!(want.len(), MAX_SOBOL_DIM);
+    let mut dims = 0;
     for d in 1..=MAX_SOBOL_DIM {
         let pts = Sobol::new(d).points(L06_POINTS);
         assert_eq!(pts.len(), d * L06_POINTS as usize);
@@ -1143,7 +1165,9 @@ fn l06_unscrambled_matches(origin: &str) {
             );
             l06_check_per_dimension(&pts, d, 8);
         }
+        dims += 1;
     }
+    dims
 }
 
 /// (b) The origin's `owen_preserves_net_and_replays` and `caller_selected_owen_scramble_reuses_directions_exactly`,
@@ -1239,9 +1263,16 @@ fn l06_sobol_matches_origin() {
         L06_ORIGIN_B3,
         "origin.json digest"
     );
-    l06_unscrambled_matches(&origin);
+    let dims = l06_unscrambled_matches(&origin);
     l06_owen_fixtures_match(&origin);
-    l06_scrambled_matches(&origin);
+    let streams = l06_scrambled_matches(&origin);
+    let per_seed = streams.first().map_or(0, |s| s.len() / MAX_SOBOL_DIM);
+    // What the golden compared, for GATE-LIFT-01's registered denominators (`xtask check-lifts`, BD-446).
+    println!(
+        "GOLDEN-CASES L-06 cases={} dims={dims} owen_points_per_seed={per_seed} owen_seeds={} points={L06_POINTS}",
+        dims * L06_POINTS as usize + streams.len() * per_seed,
+        streams.len()
+    );
 }
 
 /// The origin test on the lifted generator, whose first 10⁴ points of `Sobol::new(10)` are the origin's.

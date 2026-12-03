@@ -1057,7 +1057,7 @@ pub fn probe_519(git: &Git) -> ProbeResult {
         Ok(x) => x,
         Err(e) => return ProbeResult::Unchecked(format!("check-lifts probe fixture: {e}")),
     };
-    let golden = |_: &Path, _: &str, _: &str| -> Result<(), Check> {
+    let golden = |_: &Path, _: &str, _: &str, _: &[&str]| -> Result<String, Check> {
         Err(Check::Unchecked("the probe runs no golden".into()))
     };
     let opts = lifts::Options {

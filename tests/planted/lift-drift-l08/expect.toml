@@ -1,0 +1,8 @@
+# BD-446 planted fixture `lift-drift-l08` (layout: crates/xtask/src/planted.rs).
+description = "One byte of L-08's lifted target crates/xtask/src/blake3.rs changed (the first IV word), so the zero-fuzz replay of the origin at the FF-SIM-00 pin no longer equals the target bytes (FFOREST-REF-519 LiftDrift; GATE-LIFT-01 control, BD-446). Checked with `check-lifts --lift L-08`."
+owner_bead = "BD-017"
+check = "check-lifts"
+code = 519
+exit = 8
+needle = "`crates/xtask/src/blake3.rs` differs from the replayed origin"
+args = ["--lift", "L-08"]

@@ -30,7 +30,7 @@ type Listed = (
     Option<&'static str>,
 );
 
-const LISTED: [Listed; 40] = [
+const LISTED: [Listed; 50] = [
     (
         "fsqlite-in-main",
         "BD-011",
@@ -275,6 +275,34 @@ const LISTED: [Listed; 40] = [
         "BD-008",
         "check-registries",
         Some(528),
+        None,
+    ),
+    ("lift-drift-l01", "BD-017", "check-lifts", Some(519), None),
+    ("lift-drift-l02", "BD-017", "check-lifts", Some(519), None),
+    ("lift-drift-l03", "BD-017", "check-lifts", Some(519), None),
+    ("lift-drift-l04", "BD-017", "check-lifts", Some(519), None),
+    ("lift-drift-l06", "BD-017", "check-lifts", Some(519), None),
+    ("lift-drift-l08", "BD-017", "check-lifts", Some(519), None),
+    (
+        "lift-altered-origin-blob",
+        "BD-017",
+        "check-lifts",
+        Some(519),
+        None,
+    ),
+    (
+        "lift-excluded-line-survives",
+        "BD-017",
+        "check-lifts",
+        Some(519),
+        None,
+    ),
+    ("lift-header-edit", "BD-017", "check-lifts", Some(519), None),
+    (
+        "lift-failed-golden",
+        "BD-017",
+        "check-lifts",
+        Some(519),
         None,
     ),
 ];

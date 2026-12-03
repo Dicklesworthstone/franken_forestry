@@ -143,6 +143,13 @@ fn golden_l08() {
     blake3_official_vectors();
     blake3_derive_key_vectors();
     blake3_vs_b3sum_10k();
+    // What the golden compared, for GATE-LIFT-01's registered denominators (`xtask check-lifts`, BD-446).
+    let inputs = crate::testkit::random_inputs().len();
+    println!(
+        "GOLDEN-CASES L-08 b3sum_vectors={} cases={} inputs={inputs}",
+        VECTORS.len(),
+        VECTORS.len() + inputs
+    );
 }
 
 #[test]

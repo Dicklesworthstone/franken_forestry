@@ -244,8 +244,8 @@ fn remote(o: &Origin) -> Retrieval {
     }
 }
 
-fn ok_golden(_: &Path, _: &str, _: &str) -> Result<(), Check> {
-    Ok(())
+fn ok_golden(_: &Path, _: &str, _: &str, _: &[&str]) -> Result<String, Check> {
+    Ok(String::new())
 }
 
 fn opts<'a>(golden: GoldenFn<'a>, origin: Option<PathBuf>) -> Options<'a> {
@@ -682,10 +682,10 @@ fn golden_pass_reported() {
     assert_eq!(golden_verdict(true, ONE_OK, "tests::golden"), Ok(()));
     let t = tree(remote);
     let seen = std::cell::RefCell::new(Vec::new());
-    let g = |m: &Path, k: &str, n: &str| {
+    let g = |m: &Path, k: &str, n: &str, _: &[&str]| {
         seen.borrow_mut()
             .push((m.to_path_buf(), k.to_owned(), n.to_owned()));
-        Ok(())
+        Ok(String::new())
     };
     let o = run(&t, &g);
     assert_eq!(
@@ -711,7 +711,8 @@ fn golden_failure_refuses_519() {
         Err("the golden failed: test tests::golden ... FAILED".into())
     );
     let t = tree(remote);
-    let g = |_: &Path, _: &str, _: &str| Err(Check::Refused("the golden failed".into()));
+    let g =
+        |_: &Path, _: &str, _: &str, _: &[&str]| Err(Check::Refused("the golden failed".into()));
     let o = run(&t, &g);
     has(&o, 519, "L-01 golden `tests::golden`: the golden failed");
 }
@@ -743,7 +744,7 @@ fn golden_two_tests_ran_refuses_519() {
 #[test]
 fn golden_unreachable_is_unchecked_not_pass() {
     let t = tree(remote);
-    let g = |_: &Path, _: &str, _: &str| {
+    let g = |_: &Path, _: &str, _: &str, _: &[&str]| {
         Err(Check::Unchecked(
             "cargo test for the golden: timed out after 900s".into(),
         ))
@@ -1016,7 +1017,7 @@ fn real_registry_offline_is_unchecked_and_never_passes() {
         allowlist::parse_allowlist(allowlist::ALLOWLIST_TOML, &read(allowlist::ALLOWLIST_TOML))
             .expect("allowlist")
             .active;
-    let golden = |_: &Path, _: &str, _: &str| -> Result<(), Check> {
+    let golden = |_: &Path, _: &str, _: &str, _: &[&str]| -> Result<String, Check> {
         Err(Check::Refused(
             "no golden runs without origin objects".into(),
         ))
@@ -2237,4 +2238,1204 @@ fn l06_generator_mismatch_unmet_519() {
     assert_eq!(row.id, "L-06/origin_generator");
     assert!(!row.met);
     assert_eq!(f.expect("a finding").code, LIFT_DRIFT);
+}
+
+// ------------------------------------------------------------------------------------------- GATE-LIFT-01 (BD-446)
+
+/// What each fixture golden prints after its comparisons (the registered denominators of L-01, L-02 and L-06), labels
+/// out of order on purpose: the measurement sorts them.
+const FIXTURE_CASES: &str = "GOLDEN-CASES L-01 official_vectors=35 inputs=10000 cases=10035\n\
+GOLDEN-CASES L-02 trig_args_above_trig_domain=5000 sum_vectors=10000 trig_args=10000 cases=20000\n\
+GOLDEN-CASES L-06 cases=117408 points=10000 dims=10 owen_seeds=16 owen_points_per_seed=1088\n";
+
+/// The marker line `l06_owen_own_seed_stable` prints, as a fixture golden repeats it.
+const OWEN_MARKER: &str =
+    "L06-OWEN-STABLE {\"seeds\":16,\"points_per_seed\":1088,\"blake3\":\"ab\"}";
+
+/// A golden that passes with libtest's `--show-output` shape and the fixture case lines, unless the tree it builds
+/// holds `crates/fixture-lift/GOLDEN_FAILS` (a planted failing golden). It logs each call's test and extra arguments.
+fn cases_golden<'a>(
+    calls: &'a std::cell::RefCell<Vec<(String, Vec<String>)>>,
+    owen: &'a dyn Fn(&[&str]) -> String,
+) -> impl Fn(&Path, &str, &str, &[&str]) -> Result<String, Check> + 'a {
+    move |manifest: &Path, _: &str, test: &str, extra: &[&str]| {
+        calls.borrow_mut().push((
+            test.to_owned(),
+            extra.iter().map(|s| (*s).to_owned()).collect(),
+        ));
+        let root = manifest.parent().unwrap_or(Path::new("."));
+        if root.join("crates/fixture-lift/GOLDEN_FAILS").is_file() {
+            return Err(Check::Refused(format!(
+                "the golden failed: test {test} ... FAILED"
+            )));
+        }
+        Ok(format!(
+            "running 1 test\ntest {test} ... ok\n\nsuccesses:\n\n---- {test} stdout ----\n{FIXTURE_CASES}{}\n\n\
+             successes:\n    {test}\n\ntest result: ok. 1 passed; 0 failed\n",
+            owen(extra)
+        ))
+    }
+}
+
+fn same_owen(_: &[&str]) -> String {
+    OWEN_MARKER.to_owned()
+}
+
+/// A fixture tree for GATE-LIFT-01: one origin, one `[[lift]]` row per `(id, unlock)` with its own target
+/// `crates/fixture-lift/src/lifted_<k>.rs` and golden `tests::golden_<k>`, the check's input files on disk
+/// (registries/lifts.toml, franken-stack.lock, the real registries/allowlist.toml), a contract citing every id, and an
+/// L-01 golden corpus whose generator.json is met.
+fn gate_tree(rows: &[(&str, Milestone)], retrieval: impl FnOnce(&Origin) -> Retrieval) -> Tree {
+    let origin = Origin::new();
+    let root = tmp("gate");
+    let mut reg = LiftRegistry::default();
+    for (k, (id, unlock)) in rows.iter().enumerate() {
+        let target = format!("crates/fixture-lift/src/lifted_{k}.rs");
+        let p = patch1(&origin.commit, id).replace(TARGET, &target);
+        let hex = place_patch(&root, &p);
+        write(&root.join(&target), replayed(&[p]));
+        let mut row = lift_row(&origin, &origin.blob(PATH_A), vec![hex]);
+        row.id = (*id).to_owned();
+        row.golden = format!("tests::golden_{k}");
+        row.unlock = *unlock;
+        reg.lifts.push(row);
+    }
+    write(
+        &root.join("crates/fixture-lift/Cargo.toml"),
+        "[package]\nname = \"fixture-lift\"\n",
+    );
+    let ids: Vec<&str> = rows.iter().map(|r| r.0).collect();
+    write(
+        &root.join("crates/fixture-lift/CONTRACT.md"),
+        format!(
+            "## Stack, lifts and analogues\n\nLifts {}.\n",
+            ids.join(", ")
+        ),
+    );
+    let corpus = root
+        .join("crates/fixture-lift")
+        .join(GOLDEN_DIR)
+        .join("L-01");
+    let origin_json = b"{\"hash_bytes\":[]}";
+    write(&corpus.join("inputs.json"), "{}");
+    write(&corpus.join("origin.json"), origin_json);
+    write(
+        &corpus.join("generator.json"),
+        generator_json(&blake3::hash_bytes(origin_json).to_hex()),
+    );
+    let r = retrieval(&origin);
+    let stack = lock(&[fsim_row(git_pin(&origin.commit, &origin.tree, r))]);
+    write(&root.join(REGISTRY), registry_bytes(&reg));
+    write(&root.join(stack::LOCK), &stack);
+    write(
+        &root.join(allowlist::ALLOWLIST_TOML),
+        fs::read(repo().join(allowlist::ALLOWLIST_TOML)).expect("allowlist"),
+    );
+    Tree {
+        root,
+        origin,
+        reg,
+        stack,
+    }
+}
+
+/// Plant `tests/planted/<id>/` in a fixture tree: a check-lifts 519 control with `needle`, `--lift lift`, and its overlay
+/// files `(path, text)`.
+fn plant(root: &Path, id: &str, lift: &str, needle: &str, overlay: &[(&str, String)]) {
+    let dir = root.join(planted::DIR).join(id);
+    write(
+        &dir.join("expect.toml"),
+        format!(
+            "description = \"fixture control {id}\"\nowner_bead = \"BD-017\"\ncheck = \"check-lifts\"\ncode = 519\n\
+             exit = 8\nneedle = \"{needle}\"\nargs = [\"--lift\", \"{lift}\"]\n"
+        ),
+    );
+    for (rel, text) in overlay {
+        write(&dir.join(rel), text);
+    }
+}
+
+fn edit_spec(old: &str, new: &str) -> String {
+    format!("@@ old\n{old}\n@@ new\n{new}\n@@ end\n")
+}
+
+/// The fixture counterparts of GATE-LIFT-01's controls on lift `id` of a [`gate_tree`] whose row `k` it is: a one-byte
+/// target drift, an altered blob id, a patch keeping excluded origin line 5, a header edit and a failing golden.
+fn plant_controls(t: &Tree, k: usize) -> Vec<&'static str> {
+    let row = &t.reg.lifts[k];
+    let id = row.id.as_str();
+    let target = format!("crates/fixture-lift/src/lifted_{k}.rs");
+    plant(
+        &t.root,
+        "fx-drift",
+        id,
+        &format!("`{target}` differs from the replayed origin"),
+        &[(&format!("{target}.edit"), edit_spec("    42", "    43"))],
+    );
+    let blob = pins::hex_id(&row.files[0].blob);
+    let altered = format!(
+        "{}{}",
+        &blob[..39],
+        if blob.ends_with('0') { "1" } else { "0" }
+    );
+    plant(
+        &t.root,
+        "fx-blob",
+        id,
+        &format!("the row says {altered}: an origin byte changed"),
+        &[(
+            "registries/lifts.toml.edit",
+            format!(
+                "@@ after\nid = \"{id}\"\n{}",
+                edit_spec(
+                    &format!("blob = \"{blob}\""),
+                    &format!("blob = \"{altered}\"")
+                )
+            ),
+        )],
+    );
+    let p = fs::read_to_string(
+        t.root
+            .join(PATCHES)
+            .join(format!("{}.patch", row.files[0].edits[0])),
+    )
+    .expect("patch");
+    let kept = p
+        .replace("@@ -1,6 +1,9 @@", "@@ -1,6 +1,10 @@")
+        .replace("-// excluded:", " // excluded:");
+    let kept_hex = sha256::hex(kept.as_bytes());
+    plant(
+        &t.root,
+        "fx-excluded",
+        id,
+        "origin line 5 lies in an excluded range but survives the patches",
+        &[
+            (&format!("{PATCHES}/{kept_hex}.patch.plant"), kept),
+            (
+                "registries/lifts.toml.edit",
+                edit_spec(
+                    &format!("\"{}\"", row.files[0].edits[0]),
+                    &format!("\"{kept_hex}\""),
+                ),
+            ),
+        ],
+    );
+    plant(
+        &t.root,
+        "fx-header",
+        id,
+        &format!("`{target}` header line 3 is"),
+        &[(
+            &format!("{target}.edit"),
+            edit_spec(
+                &format!("//! Changes: registries/lifts.toml {id}"),
+                &format!("//! Changes: registries/lifts.toml {id}, L-99"),
+            ),
+        )],
+    );
+    plant(
+        &t.root,
+        "fx-golden",
+        id,
+        &format!("{id} golden `{}`: the golden failed", row.golden),
+        &[(
+            "crates/fixture-lift/GOLDEN_FAILS.plant",
+            "planted\n".to_owned(),
+        )],
+    );
+    vec![
+        "fx-drift",
+        "fx-blob",
+        "fx-excluded",
+        "fx-header",
+        "fx-golden",
+    ]
+}
+
+/// Controls run in-process: check-lifts over the scratch tree with the same golden, offline (file:// only).
+fn in_process<'a>(
+    golden: GoldenFn<'a>,
+) -> impl Fn(&Path, &[String]) -> Result<controls::Output, String> + 'a {
+    move |scratch: &Path, args: &[String]| {
+        let mut full = vec![
+            "--root".to_owned(),
+            scratch.display().to_string(),
+            "--offline".to_owned(),
+        ];
+        full.extend(args.iter().cloned());
+        let none = |_: &Path, _: &[String]| -> Result<controls::Output, String> {
+            Err("a control runs no controls".into())
+        };
+        let (code, out, err) = command_at(&full, None, golden, &none, &[]);
+        Ok(controls::Output {
+            exit: i32::from(code),
+            stdout: out.into_bytes(),
+            stderr: err.into_bytes(),
+        })
+    }
+}
+
+/// check-lifts over a fixture tree as the recorder runs it (offline, `FFOREST_GATE_MEASURE` = `<root>/measure.json`):
+/// (exit, stdout, stderr, the document's bytes when one was written).
+fn measure(t: &Tree, golden: GoldenFn, fixtures: &[&str]) -> (u8, String, String, Option<Vec<u8>>) {
+    let doc = t.root.join("measure.json");
+    let args = vec![
+        "--root".to_owned(),
+        t.root.display().to_string(),
+        "--offline".to_owned(),
+    ];
+    let invoke = in_process(golden);
+    let (code, out, err) = command_at(&args, Some(&doc), golden, &invoke, fixtures);
+    (code, out, err, fs::read(&doc).ok())
+}
+
+fn doc_of(bytes: &Option<Vec<u8>>) -> MeasureDoc {
+    gates::parse_measure_doc(bytes.as_deref().expect("a measurement document")).expect("parses")
+}
+
+fn result<'d>(doc: &'d MeasureDoc, name: &str) -> &'d (String, String, bool) {
+    doc.results
+        .iter()
+        .find(|r| r.0 == name)
+        .unwrap_or_else(|| panic!("no result {name}: {:#?}", doc.results))
+}
+
+#[test]
+fn measure_doc_written_when_env_set() {
+    let t = gate_tree(&[("L-01", Milestone::M0)], remote);
+    let calls = std::cell::RefCell::new(Vec::new());
+    let g = cases_golden(&calls, &same_owen);
+    let (code, out, err, bytes) = measure(&t, &g, &[]);
+    assert_eq!(code, 0, "{out}{err}");
+    let doc = doc_of(&bytes);
+    assert_eq!((doc.n, doc.n_eff, doc.synthetic), (10_035, None, false));
+    assert!(doc.results.iter().all(|r| r.2), "{:#?}", doc.results);
+    assert_eq!(
+        gates::base_verdict(0, &doc.controls, &doc.results),
+        gates::Verdict::Pass
+    );
+    // The check's own output is the plain run's, plus one summary line.
+    let plain = command_at(
+        &[
+            "--root".to_owned(),
+            t.root.display().to_string(),
+            "--offline".to_owned(),
+        ],
+        None,
+        &g,
+        &|_: &Path, _: &[String]| Err("unused".to_owned()),
+        &[],
+    );
+    assert_eq!(out, plain.1);
+    assert!(err.starts_with(&plain.2));
+    assert_eq!(err.lines().count(), plain.2.lines().count() + 1);
+    assert!(
+        err.lines()
+            .last()
+            .unwrap_or("")
+            .starts_with("check-lifts: gate measure: L-01/pin FF-SIM-00 RemoteRef")
+    );
+}
+
+#[test]
+fn measure_doc_absent_without_env() {
+    let t = gate_tree(&[("L-01", Milestone::M0)], remote);
+    let calls = std::cell::RefCell::new(Vec::new());
+    let g = cases_golden(&calls, &same_owen);
+    let args = vec![
+        "--root".to_owned(),
+        t.root.display().to_string(),
+        "--offline".to_owned(),
+    ];
+    let (code, out, err) = command_at(&args, None, &g, &in_process(&g), &["fx-drift"]);
+    assert_eq!(code, 0, "{out}{err}");
+    assert!(!t.root.join("measure.json").exists());
+    assert!(!t.root.join(controls::SCRATCH).exists(), "no control ran");
+    // Exactly the goldens ran, none of the supporting tests.
+    assert_eq!(calls.borrow().len(), 1);
+    let (_, rendered, _) = {
+        let o = evaluate(
+            &t.root,
+            &registry_bytes(&t.reg),
+            &t.stack,
+            Milestone::M0,
+            &opts(&g, None),
+        );
+        render(&o, false)
+    };
+    assert_eq!(out, rendered);
+}
+
+#[test]
+fn measure_doc_is_canonical_p8() {
+    let t = gate_tree(&[("L-01", Milestone::M0)], remote);
+    let calls = std::cell::RefCell::new(Vec::new());
+    let g = cases_golden(&calls, &same_owen);
+    let (_, _, _, bytes) = measure(&t, &g, &[]);
+    let bytes = bytes.expect("a document");
+    let v = p8::decode(&bytes).expect("P-8");
+    assert_eq!(p8::encode(&v).expect("encodes"), bytes);
+    assert_eq!(
+        gates::encode_measure_doc(&doc_of(&Some(bytes.clone()))),
+        bytes
+    );
+}
+
+#[test]
+fn measure_results_one_row_per_check_per_lift() {
+    // L-02 and L-01 unlock at M0 (measured, by id); L-05 unlocks at M1 (judged, not measured at M0).
+    let t = gate_tree(
+        &[
+            ("L-02", Milestone::M0),
+            ("L-05", Milestone::M1),
+            ("L-01", Milestone::M0),
+        ],
+        remote,
+    );
+    let calls = std::cell::RefCell::new(Vec::new());
+    let g = cases_golden(&calls, &same_owen);
+    let (code, out, err, bytes) = measure(&t, &g, &[]);
+    assert_eq!(code, 0, "{out}{err}");
+    let doc = doc_of(&bytes);
+    let names: Vec<&str> = doc.results.iter().map(|r| r.0.as_str()).collect();
+    let checks = [
+        "pin",
+        "origin_blobs",
+        "patches_named",
+        "replay",
+        "header",
+        "excluded_lines",
+        "golden",
+        "golden_cases",
+    ];
+    let mut want: Vec<String> = checks.iter().map(|c| format!("L-01/{c}")).collect();
+    want.push("L-01/origin_generator".to_owned());
+    want.extend(checks.iter().map(|c| format!("L-02/{c}")));
+    want.push("L-02/sum_dd_left_to_right".to_owned());
+    assert_eq!(names, want);
+    assert!(doc.results.iter().all(|r| r.2), "{:#?}", doc.results);
+    let blob = t.origin.blob(PATH_A);
+    assert_eq!(
+        result(&doc, "L-01/origin_blobs").1,
+        format!("{PATH_A}={blob}")
+    );
+    assert_eq!(result(&doc, "L-01/replay").1, "1/1");
+    assert_eq!(result(&doc, "L-02/excluded_lines").1, "0");
+    assert_eq!(
+        result(&doc, "L-01/golden_cases").1,
+        "cases=10035 inputs=10000 official_vectors=35"
+    );
+    // Thresholds: the nine counts, then each measured lift's registered denominators.
+    let th: Vec<&str> = doc.thresholds.iter().map(|t| t.0.as_str()).collect();
+    assert_eq!(&th[..9], &THRESHOLDS[..]);
+    assert_eq!(&th[9..], ["L-01/golden_cases", "L-02/golden_cases"]);
+    assert_eq!(doc.thresholds[9].1, registered("L-01").expect("L-01"));
+}
+
+#[test]
+fn measure_inputs_list_every_patch_and_target() {
+    let t = gate_tree(&[("L-01", Milestone::M0), ("L-02", Milestone::M0)], remote);
+    let calls = std::cell::RefCell::new(Vec::new());
+    let g = cases_golden(&calls, &same_owen);
+    let doc = doc_of(&measure(&t, &g, &[]).3);
+    let mut want = vec![
+        REGISTRY.to_owned(),
+        stack::LOCK.to_owned(),
+        allowlist::ALLOWLIST_TOML.to_owned(),
+        "crates/fixture-lift/src/lifted_0.rs".to_owned(),
+        "crates/fixture-lift/src/lifted_1.rs".to_owned(),
+        format!("crates/fixture-lift/{GOLDEN_DIR}/L-01/generator.json"),
+        format!("crates/fixture-lift/{GOLDEN_DIR}/L-01/inputs.json"),
+        format!("crates/fixture-lift/{GOLDEN_DIR}/L-01/origin.json"),
+    ];
+    for row in &t.reg.lifts {
+        want.push(format!("{PATCHES}/{}.patch", row.files[0].edits[0]));
+    }
+    want.sort();
+    assert_eq!(doc.inputs, want);
+    assert!(doc.inputs.iter().all(|p| t.root.join(p).is_file()));
+}
+
+#[test]
+fn measure_inputs_list_golden_files() {
+    let t = gate_tree(&[("L-01", Milestone::M0)], remote);
+    // A vector file beside the corpus is an input too.
+    write(
+        &t.root
+            .join("crates/fixture-lift")
+            .join(GOLDEN_DIR)
+            .join("L-01/test_vectors.json"),
+        "{}",
+    );
+    let calls = std::cell::RefCell::new(Vec::new());
+    let g = cases_golden(&calls, &same_owen);
+    let doc = doc_of(&measure(&t, &g, &[]).3);
+    for name in [
+        "generator.json",
+        "inputs.json",
+        "origin.json",
+        "test_vectors.json",
+    ] {
+        let p = format!("crates/fixture-lift/{GOLDEN_DIR}/L-01/{name}");
+        assert!(doc.inputs.contains(&p), "{p} not in {:?}", doc.inputs);
+    }
+}
+
+#[test]
+fn measure_n_equals_sum_of_denominators() {
+    let t = gate_tree(
+        &[
+            ("L-01", Milestone::M0),
+            ("L-02", Milestone::M0),
+            ("L-06", Milestone::M0),
+        ],
+        remote,
+    );
+    let calls = std::cell::RefCell::new(Vec::new());
+    let g = cases_golden(&calls, &same_owen);
+    let doc = doc_of(&measure(&t, &g, &[]).3);
+    let sum: u64 = ["L-01", "L-02", "L-06"]
+        .iter()
+        .map(|id| cases_of(registered(id).expect("registered")))
+        .sum();
+    assert_eq!((doc.n, sum), (10_035 + 20_000 + 117_408, doc.n));
+    for id in ["L-01", "L-02", "L-06"] {
+        let r = result(&doc, &format!("{id}/golden_cases"));
+        assert!(r.2 && Some(r.1.as_str()) == registered(id), "{r:?}");
+    }
+}
+
+#[test]
+fn golden_cases_at_another_denominator_unmet() {
+    let t = gate_tree(&[("L-01", Milestone::M0)], remote);
+    let short = |manifest: &Path, _: &str, test: &str, _: &[&str]| -> Result<String, Check> {
+        let _ = manifest;
+        Ok(format!(
+            "running 1 test\ntest {test} ... ok\nGOLDEN-CASES L-01 cases=9035 inputs=9000 official_vectors=35\n"
+        ))
+    };
+    let (_, _, _, bytes) = measure(&t, &short, &[]);
+    let doc = doc_of(&bytes);
+    let r = result(&doc, "L-01/golden_cases");
+    assert_eq!(
+        (r.1.as_str(), r.2),
+        ("cases=9035 inputs=9000 official_vectors=35", false)
+    );
+    // The compared cases still count; the verdict is Fail.
+    assert_eq!(doc.n, 9035);
+    assert_eq!(
+        gates::base_verdict(0, &doc.controls, &doc.results),
+        gates::Verdict::Fail
+    );
+    // No line, two lines, or a malformed label: unmet, never a pass.
+    for (out, why) in [
+        ("running 1 test\n", "no `GOLDEN-CASES L-01` line"),
+        (
+            "GOLDEN-CASES L-01 cases=1\nGOLDEN-CASES L-01 cases=1\n",
+            "2 `GOLDEN-CASES L-01` lines",
+        ),
+        ("GOLDEN-CASES L-01 cases=x\n", "is not <label>=<count>"),
+        ("GOLDEN-CASES L-01 inputs=1\n", "no `cases=` label"),
+    ] {
+        assert!(
+            golden_cases(out, "L-01").expect_err(why).contains(why),
+            "{why}"
+        );
+    }
+    assert_eq!(
+        golden_cases(
+            "  GOLDEN-CASES L-02 b=2 cases=3 a=1\nGOLDEN-CASES L-020 cases=9\n",
+            "L-02"
+        ),
+        Ok("a=1 b=2 cases=3".to_owned())
+    );
+}
+
+#[test]
+fn measure_generator_results_row() {
+    let t = gate_tree(&[("L-01", Milestone::M0)], remote);
+    let calls = std::cell::RefCell::new(Vec::new());
+    let g = cases_golden(&calls, &same_owen);
+    let doc = doc_of(&measure(&t, &g, &[]).3);
+    let r = result(&doc, "L-01/origin_generator");
+    assert_eq!(r.1, blake3::hash_bytes(b"{\"hash_bytes\":[]}").to_hex());
+    assert!(r.2);
+    assert!(doc.inputs.contains(&format!(
+        "crates/fixture-lift/{GOLDEN_DIR}/L-01/generator.json"
+    )));
+    // A generator.json whose stdout_blake3 is not origin.json's: unmet, 519, Fail.
+    write(
+        &t.root
+            .join("crates/fixture-lift")
+            .join(GOLDEN_DIR)
+            .join("L-01/generator.json"),
+        generator_json(&"0".repeat(64)),
+    );
+    let (code, _, err, bytes) = measure(&t, &g, &[]);
+    let doc = doc_of(&bytes);
+    assert_eq!(code, EXIT_CODE);
+    assert!(err.contains(
+        "FFOREST-REF-519 LiftDrift: crates/fixture-lift/tests/golden/lift/L-01/generator.json"
+    ));
+    assert!(!result(&doc, "L-01/origin_generator").2);
+    assert_eq!(
+        gates::base_verdict(i32::from(code), &doc.controls, &doc.results),
+        gates::Verdict::Fail
+    );
+}
+
+#[test]
+fn measure_blob_read_by_full_path() {
+    let mut t = gate_tree(&[("L-01", Milestone::M0)], remote);
+    // A short label, not the repository-root `crates/…` path at rev: it does not resolve.
+    t.reg.lifts[0].files[0].path = "fs-a/src/lib.rs".into();
+    write(&t.root.join(REGISTRY), registry_bytes(&t.reg));
+    let calls = std::cell::RefCell::new(Vec::new());
+    let g = cases_golden(&calls, &same_owen);
+    let (code, _, err, bytes) = measure(&t, &g, &[]);
+    assert_eq!(code, EXIT_CODE);
+    assert!(
+        err.contains("`fs-a/src/lib.rs` does not resolve at"),
+        "{err}"
+    );
+    let doc = doc_of(&bytes);
+    let r = result(&doc, "L-01/origin_blobs");
+    assert_eq!((r.1.as_str(), r.2), ("fs-a/src/lib.rs=not read", false));
+    for check in ["replay", "header", "golden", "golden_cases"] {
+        assert!(!result(&doc, &format!("L-01/{check}")).2, "{check}");
+    }
+    assert_eq!(result(&doc, "L-01/excluded_lines").1, "not replayed");
+    // The full path reads the blob (the clean tree's own measurement).
+    let t = gate_tree(&[("L-01", Milestone::M0)], remote);
+    let doc = doc_of(&measure(&t, &g, &[]).3);
+    assert!(result(&doc, "L-01/origin_blobs").2);
+}
+
+#[test]
+fn control_fixtures_observe_519_and_hold() {
+    let t = gate_tree(&[("L-01", Milestone::M0)], remote);
+    let fixtures = plant_controls(&t, 0);
+    let calls = std::cell::RefCell::new(Vec::new());
+    let g = cases_golden(&calls, &same_owen);
+    let (code, out, err, bytes) = measure(&t, &g, &fixtures);
+    assert_eq!(code, 0, "{out}{err}");
+    let doc = doc_of(&bytes);
+    let shape: Vec<(&str, i64, Option<i64>, i64)> = doc
+        .controls
+        .iter()
+        .map(|c| (c.fixture.as_str(), c.expected, c.observed, c.exit))
+        .collect();
+    assert_eq!(
+        shape,
+        fixtures
+            .iter()
+            .map(|f| (*f, 519, Some(519), 8))
+            .collect::<Vec<_>>()
+    );
+    // Each digest is the BLAKE3 of the retained log, which names the planted defect.
+    let runs: Vec<PathBuf> = fs::read_dir(t.root.join(controls::SCRATCH))
+        .expect("control runs")
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    assert_eq!(runs.len(), 1);
+    for c in &doc.controls {
+        let log = fs::read(runs[0].join(format!("{}.log", c.fixture))).expect("log");
+        assert_eq!(blake3::hash_bytes(&log).0, c.digest, "{}", c.fixture);
+    }
+    // Each control scratch borrowed the clean run's mirror instead of fetching.
+    let alt = runs[0]
+        .join("fx-drift")
+        .join(ORIGINS)
+        .join("frankensim.git/objects/info/alternates");
+    let objects =
+        fs::canonicalize(t.root.join(ORIGINS).join("frankensim.git/objects")).expect("mirror");
+    assert_eq!(
+        fs::read_to_string(alt).expect("alternates"),
+        format!("{}\n", objects.display())
+    );
+    assert_eq!(
+        gates::base_verdict(0, &doc.controls, &doc.results),
+        gates::Verdict::Pass
+    );
+}
+
+#[test]
+fn control_excluded_line_observes_519() {
+    let t = gate_tree(&[("L-01", Milestone::M0)], remote);
+    plant_controls(&t, 0);
+    let calls = std::cell::RefCell::new(Vec::new());
+    let g = cases_golden(&calls, &same_owen);
+    let doc = doc_of(&measure(&t, &g, &["fx-excluded"]).3);
+    assert_eq!(doc.controls[0].observed, Some(519));
+    let runs: Vec<PathBuf> = fs::read_dir(t.root.join(controls::SCRATCH))
+        .expect("control runs")
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    let log = fs::read_to_string(runs[0].join("fx-excluded.log")).expect("log");
+    // The only refusal is the surviving line: the planted patch is well formed and hashes to its name.
+    let refusals: Vec<&str> = log.lines().filter(|l| l.contains("FFOREST-REF-")).collect();
+    assert_eq!(refusals.len(), 1, "{log}");
+    assert!(
+        refusals[0].contains("origin line 5 lies in an excluded range but survives the patches")
+    );
+}
+
+#[test]
+fn control_altered_blob_observes_519() {
+    let t = gate_tree(&[("L-01", Milestone::M0)], remote);
+    plant_controls(&t, 0);
+    let calls = std::cell::RefCell::new(Vec::new());
+    let g = cases_golden(&calls, &same_owen);
+    let doc = doc_of(&measure(&t, &g, &["fx-blob"]).3);
+    assert_eq!(
+        (doc.controls[0].observed, doc.controls[0].exit),
+        (Some(519), 8)
+    );
+}
+
+#[test]
+fn control_failed_golden_makes_fail() {
+    let t = gate_tree(&[("L-01", Milestone::M0)], remote);
+    plant_controls(&t, 0);
+    let calls = std::cell::RefCell::new(Vec::new());
+    let g = cases_golden(&calls, &same_owen);
+    // As a control of the clean record: the failing golden is observed (519, exit 8).
+    let doc = doc_of(&measure(&t, &g, &["fx-golden"]).3);
+    assert_eq!(
+        (doc.controls[0].observed, doc.controls[0].exit),
+        (Some(519), 8)
+    );
+    // In a tree where the golden fails: its results are unmet, the record is Fail, and the lift is refused (not
+    // admitted).
+    write(
+        &t.root.join("crates/fixture-lift/GOLDEN_FAILS"),
+        "planted\n",
+    );
+    let (code, out, err, bytes) = measure(&t, &g, &[]);
+    assert_eq!(code, EXIT_CODE);
+    assert!(
+        out.contains("lift L-01 fixture-lift::lifted refused: golden failed"),
+        "{out}"
+    );
+    assert!(
+        err.contains("FFOREST-REF-519 LiftDrift: L-01 golden `tests::golden_0`: the golden failed")
+    );
+    let doc = doc_of(&bytes);
+    let r = result(&doc, "L-01/golden");
+    assert_eq!((r.1.as_str(), r.2), ("tests::golden_0", false));
+    assert_eq!(
+        result(&doc, "L-01/golden_cases").1,
+        "the golden did not pass"
+    );
+    assert_eq!(doc.n, 0);
+    assert!(result(&doc, "L-01/replay").2, "the bytes still replay");
+    assert_eq!(
+        gates::base_verdict(i32::from(code), &doc.controls, &doc.results),
+        gates::Verdict::Fail
+    );
+}
+
+#[test]
+fn verdict_pass_when_all_met() {
+    let t = gate_tree(&[("L-01", Milestone::M0), ("L-06", Milestone::M0)], remote);
+    let fixtures = plant_controls(&t, 0);
+    let calls = std::cell::RefCell::new(Vec::new());
+    let g = cases_golden(&calls, &same_owen);
+    let (code, _, _, bytes) = measure(&t, &g, &fixtures);
+    let doc = doc_of(&bytes);
+    assert_eq!(
+        gates::base_verdict(i32::from(code), &doc.controls, &doc.results),
+        gates::Verdict::Pass
+    );
+}
+
+#[test]
+fn verdict_fail_on_unmet_result() {
+    let t = gate_tree(&[("L-01", Milestone::M0)], remote);
+    // One byte of the target drifted in the measured tree itself.
+    let target = t.root.join("crates/fixture-lift/src/lifted_0.rs");
+    let text = fs::read_to_string(&target).expect("target");
+    write(&target, text.replace("    42", "    24"));
+    let calls = std::cell::RefCell::new(Vec::new());
+    let g = cases_golden(&calls, &same_owen);
+    let (code, _, _, bytes) = measure(&t, &g, &[]);
+    let doc = doc_of(&bytes);
+    assert_eq!(code, EXIT_CODE);
+    assert!(!result(&doc, "L-01/replay").2);
+    assert!(result(&doc, "L-01/header").2, "the header still agrees");
+    assert!(
+        !result(&doc, "L-01/golden").2,
+        "a drifted lift runs no golden"
+    );
+    assert_eq!(calls.borrow().len(), 0);
+    assert_eq!(
+        gates::base_verdict(i32::from(code), &doc.controls, &doc.results),
+        gates::Verdict::Fail
+    );
+}
+
+#[test]
+fn verdict_fail_on_control_miss() {
+    let t = gate_tree(&[("L-01", Milestone::M0)], remote);
+    plant_controls(&t, 0);
+    // A planted change check-lifts does not read: its run exits 0 and observes nothing.
+    plant(
+        &t.root,
+        "fx-miss",
+        "L-01",
+        "differs from the replayed origin",
+        &[(
+            "crates/fixture-lift/CONTRACT.md.edit",
+            edit_spec("Lifts L-01.", "Lifts L-01 (fixture)."),
+        )],
+    );
+    let calls = std::cell::RefCell::new(Vec::new());
+    let g = cases_golden(&calls, &same_owen);
+    let (code, _, _, bytes) = measure(&t, &g, &["fx-drift", "fx-miss"]);
+    let doc = doc_of(&bytes);
+    assert_eq!(code, 0);
+    assert!(doc.results.iter().all(|r| r.2));
+    assert_eq!(
+        doc.controls
+            .iter()
+            .map(|c| (c.observed, c.exit))
+            .collect::<Vec<_>>(),
+        [(Some(519), 8), (None, 0)]
+    );
+    assert_eq!(
+        gates::base_verdict(0, &doc.controls, &doc.results),
+        gates::Verdict::Fail
+    );
+}
+
+#[test]
+fn unverified_pin_records_fail_529() {
+    let t = gate_tree(&[("L-01", Milestone::M0)], |_| Retrieval::Unverified);
+    let calls = std::cell::RefCell::new(Vec::new());
+    let g = cases_golden(&calls, &same_owen);
+    let (code, out, err, bytes) = measure(&t, &g, &[]);
+    assert_eq!(code, EXIT_CODE, "{out}{err}");
+    assert!(
+        err.contains("FFOREST-REF-529 PinUnretrievable: L-01 (FF-SIM-00 Unverified): GATE-LIFT-01 cannot pass"),
+        "{err}"
+    );
+    let doc = doc_of(&bytes);
+    let pin = result(&doc, "L-01/pin");
+    assert_eq!((pin.1.as_str(), pin.2), ("FF-SIM-00 Unverified", false));
+    assert_eq!(
+        gates::base_verdict(i32::from(code), &doc.controls, &doc.results),
+        gates::Verdict::Fail
+    );
+    // A development replay from --origin is still a candidate: the bytes may agree, the record cannot pass.
+    let doc_path = t.root.join("measure-origin.json");
+    let args = vec![
+        "--root".to_owned(),
+        t.root.display().to_string(),
+        "--offline".to_owned(),
+        "--origin".to_owned(),
+        t.origin.work.display().to_string(),
+    ];
+    let (code, _, err) = command_at(&args, Some(&doc_path), &g, &in_process(&g), &[]);
+    assert_eq!(code, EXIT_CODE);
+    assert!(err.contains("FFOREST-REF-529"), "{err}");
+    let doc = doc_of(&fs::read(&doc_path).ok());
+    assert!(result(&doc, "L-01/replay").2 && !result(&doc, "L-01/pin").2);
+    // Without the measurement variable the candidate is not refused (529 is check-pins').
+    let plain = command_at(&args, None, &g, &in_process(&g), &[]);
+    assert_eq!(plain.0, 0, "{}", plain.2);
+}
+
+#[test]
+fn unchecked_lift_writes_no_document() {
+    let t = gate_tree(&[("L-01", Milestone::M0)], remote);
+    let g = |_: &Path, _: &str, _: &str, _: &[&str]| -> Result<String, Check> {
+        Err(Check::Unchecked(
+            "cargo test for the golden: timed out after 900s".into(),
+        ))
+    };
+    let (code, _, err, bytes) = measure(&t, &g, &[]);
+    assert_eq!(code, 5);
+    assert!(bytes.is_none());
+    assert!(
+        err.contains("check-lifts: gate measure: L-01 unchecked"),
+        "{err}"
+    );
+}
+
+#[test]
+fn lift_flag_checks_only_named_rows() {
+    let t = gate_tree(&[("L-01", Milestone::M0), ("L-02", Milestone::M0)], remote);
+    let calls = std::cell::RefCell::new(Vec::new());
+    let g = cases_golden(&calls, &same_owen);
+    let base = vec![
+        "--root".to_owned(),
+        t.root.display().to_string(),
+        "--offline".to_owned(),
+    ];
+    let with = |extra: &[&str]| {
+        let mut a = base.clone();
+        a.extend(extra.iter().map(|s| (*s).to_owned()));
+        a
+    };
+    let none =
+        |_: &Path, _: &[String]| -> Result<controls::Output, String> { Err("unused".into()) };
+    let (code, out, _) = command_at(&with(&["--lift", "L-02"]), None, &g, &none, &[]);
+    assert_eq!(code, 0);
+    assert!(
+        out.contains("lift L-02 fixture-lift::lifted verified")
+            && !out.contains("lift L-01 fixture-lift::lifted verified")
+            && out.contains("1 lifts (1 verified"),
+        "{out}"
+    );
+    assert_eq!(calls.borrow().len(), 1);
+    let (code, _, err) = command_at(&with(&["--lift", "L-77"]), None, &g, &none, &[]);
+    assert_eq!(code, 2);
+    assert!(err.contains("--lift L-77: no [[lift]] row has this id"));
+    // A measurement never narrows: --lift with the variable set writes no document.
+    let doc = t.root.join("narrow.json");
+    let (code, _, err) = command_at(&with(&["--lift", "L-02"]), Some(&doc), &g, &none, &[]);
+    assert_eq!(code, 5);
+    assert!(!doc.exists());
+    assert!(err.contains("--lift narrows the check"), "{err}");
+}
+
+#[test]
+fn l02_sum_result_is_dd_left_to_right() {
+    let t = gate_tree(&[("L-02", Milestone::M0)], remote);
+    let calls = std::cell::RefCell::new(Vec::new());
+    let g = cases_golden(&calls, &same_owen);
+    let doc = doc_of(&measure(&t, &g, &[]).3);
+    let r = result(&doc, "L-02/sum_dd_left_to_right");
+    assert!(r.2, "{r:?}");
+    assert_eq!(
+        r.1,
+        "lift::golden::l02_sum_golden_dd_left_to_right passed at --test-threads 1 and 4"
+    );
+    let ran: Vec<(String, Vec<String>)> = calls.borrow().clone();
+    assert_eq!(
+        ran[1..],
+        [
+            (
+                "lift::golden::l02_sum_golden_dd_left_to_right".to_owned(),
+                vec!["--test-threads".to_owned(), "1".to_owned()]
+            ),
+            (
+                "lift::golden::l02_sum_golden_dd_left_to_right".to_owned(),
+                vec!["--test-threads".to_owned(), "4".to_owned()]
+            ),
+        ]
+    );
+    // When the supporting test fails, its row is unmet.
+    let failing = |m: &Path, k: &str, test: &str, extra: &[&str]| -> Result<String, Check> {
+        if test.ends_with("l02_sum_golden_dd_left_to_right") {
+            return Err(Check::Refused(format!(
+                "the golden failed: test {test} ... FAILED"
+            )));
+        }
+        cases_golden(&calls, &same_owen)(m, k, test, extra)
+    };
+    let doc = doc_of(&measure(&t, &failing, &[]).3);
+    let r = result(&doc, "L-02/sum_dd_left_to_right");
+    assert!(
+        !r.2 && r.1.contains("at --test-threads 1: the golden failed"),
+        "{r:?}"
+    );
+}
+
+#[test]
+fn owen_own_seed_stable_two_runs_two_thread_counts() {
+    let t = gate_tree(&[("L-06", Milestone::M0)], remote);
+    let calls = std::cell::RefCell::new(Vec::new());
+    let g = cases_golden(&calls, &same_owen);
+    let doc = doc_of(&measure(&t, &g, &[]).3);
+    let r = result(&doc, "L-06/owen_own_seed_stable");
+    assert_eq!(
+        (r.1.as_str(), r.2),
+        (OWEN_MARKER.trim_start_matches("L06-OWEN-STABLE "), true)
+    );
+    let threads: Vec<Vec<String>> = calls
+        .borrow()
+        .iter()
+        .filter(|c| c.0 == "lift::golden::l06_owen_own_seed_stable")
+        .map(|c| c.1.clone())
+        .collect();
+    assert_eq!(threads, [["--test-threads", "1"], ["--test-threads", "4"]]);
+    // A digest that differs between the thread counts, or a missing line, is unmet.
+    let drift = |extra: &[&str]| {
+        if extra.contains(&"4") {
+            OWEN_MARKER.replace("\"ab\"", "\"cd\"")
+        } else {
+            OWEN_MARKER.to_owned()
+        }
+    };
+    let calls2 = std::cell::RefCell::new(Vec::new());
+    let g2 = cases_golden(&calls2, &drift);
+    let doc = doc_of(&measure(&t, &g2, &[]).3);
+    assert!(!result(&doc, "L-06/owen_own_seed_stable").2);
+    let blank = |_: &[&str]| String::new();
+    let calls3 = std::cell::RefCell::new(Vec::new());
+    let g3 = cases_golden(&calls3, &blank);
+    let doc = doc_of(&measure(&t, &g3, &[]).3);
+    assert!(!result(&doc, "L-06/owen_own_seed_stable").2);
+}
+
+/// The registered denominators are §31.7's, label for label (stated here, not read from the module under test), and
+/// `n` at M0 is their `cases` sum.
+#[test]
+fn denominators_are_section_31_7() {
+    assert_eq!(
+        DENOMINATORS.map(|(id, d)| (id, d)),
+        [
+            ("L-01", "cases=10035 inputs=10000 official_vectors=35"),
+            (
+                "L-02",
+                "cases=20000 sum_vectors=10000 trig_args=10000 trig_args_above_trig_domain=5000"
+            ),
+            ("L-03", "cases=160000 draws_per_key=10000 keys=16"),
+            ("L-04", "cases=1000 paths=1000"),
+            (
+                "L-06",
+                "cases=117408 dims=10 owen_points_per_seed=1088 owen_seeds=16 points=10000"
+            ),
+            ("L-08", "b3sum_vectors=19 cases=10019 inputs=10000"),
+        ]
+    );
+    for (id, d) in DENOMINATORS {
+        // Each is already in the sorted form golden_cases gives.
+        assert_eq!(
+            golden_cases(&format!("GOLDEN-CASES {id} {d}"), id).as_deref(),
+            Ok(d)
+        );
+    }
+    assert_eq!(
+        DENOMINATORS.iter().map(|(_, d)| cases_of(d)).sum::<u64>(),
+        318_462
+    );
+    // Every M0 lift of the real registry has a denominator, and nothing else does.
+    let ids: BTreeSet<String> = real_registry()
+        .lifts
+        .iter()
+        .filter(|l| l.unlock == Milestone::M0)
+        .map(|l| l.id.clone())
+        .collect();
+    assert_eq!(
+        ids,
+        DENOMINATORS
+            .iter()
+            .map(|(id, _)| (*id).to_owned())
+            .collect()
+    );
+}
+
+/// The real GATE-LIFT-01 fixtures: each listed control exists under tests/planted/, names check-lifts, 519 and exit 8,
+/// isolates one M0 row with `--lift`, and its overlay applies to the real tree.
+#[test]
+fn gate_controls_are_real_fixtures() {
+    let fixtures = planted::load_fixtures(&repo()).expect("tests/planted");
+    for (id, lift) in GATE_CONTROLS.iter().zip([
+        "L-01", "L-02", "L-03", "L-04", "L-06", "L-08", "L-03", "L-04", "L-01", "L-03",
+    ]) {
+        let fx = fixtures
+            .iter()
+            .find_map(|f| f.as_ref().ok().filter(|f| f.id == *id))
+            .unwrap_or_else(|| panic!("no fixture {id}"));
+        let e = &fx.expect;
+        assert_eq!(
+            (e.check.as_str(), e.code, e.exit, e.pending.as_deref()),
+            ("check-lifts", Some(519), 8, None),
+            "{id}"
+        );
+        assert_eq!(e.args, ["--lift", lift], "{id}");
+        assert!(e.needle.is_some(), "{id}");
+        for rel in planted::overlay_files(&fx.dir).expect("overlay") {
+            if let Some(target) = rel.strip_suffix(".edit") {
+                let spec = fs::read_to_string(fx.dir.join(&rel)).expect("edit");
+                let edits = planted::parse_edits(&spec).expect("parses");
+                let old = fs::read_to_string(repo().join(target)).expect(target);
+                planted::apply_edits(&old, &edits).unwrap_or_else(|e| panic!("{id} {rel}: {e}"));
+            }
+        }
+    }
+}
+
+/// Each drift control changes exactly one byte of its lift's registered target, and nothing else.
+fn drift_changes_one_target_byte(lift: &str, target: &str) {
+    let id = format!("lift-drift-{}", lift.to_lowercase().replace('-', ""));
+    let dir = repo().join(planted::DIR).join(&id);
+    assert_eq!(
+        planted::overlay_files(&dir).expect("overlay"),
+        [format!("{target}.edit")],
+        "{id}"
+    );
+    let spec = fs::read_to_string(dir.join(format!("{target}.edit"))).expect("edit");
+    let old = fs::read(repo().join(target)).expect(target);
+    let new = planted::apply_edits(
+        &String::from_utf8(old.clone()).expect("utf-8"),
+        &planted::parse_edits(&spec).expect("parses"),
+    )
+    .expect("applies");
+    assert_eq!(old.len(), new.len(), "{id}");
+    assert_eq!(
+        old.iter()
+            .zip(new.as_bytes())
+            .filter(|(a, b)| a != b)
+            .count(),
+        1,
+        "{id}"
+    );
+    // The target is the one the row's first patch writes.
+    let row = real_lift(lift);
+    let first = fs::read(
+        repo()
+            .join(PATCHES)
+            .join(format!("{}.patch", row.files[0].edits[0])),
+    )
+    .expect("patch");
+    assert_eq!(parse_patch(&first).expect("parses").new_path, target);
+    // Its needle is the refusal a one-byte change of that target gives.
+    let fx = planted::load_fixtures(&repo())
+        .expect("fixtures")
+        .into_iter()
+        .flatten()
+        .find(|f| f.id == id)
+        .expect("fixture");
+    assert_eq!(
+        fx.expect.needle.as_deref(),
+        Some(format!("`{target}` differs from the replayed origin").as_str())
+    );
+}
+
+#[test]
+fn drift_fixture_l01_changes_one_target_byte() {
+    drift_changes_one_target_byte("L-01", "crates/fforest-core/src/lift/hash.rs");
+}
+
+#[test]
+fn drift_fixture_l02_changes_one_target_byte() {
+    drift_changes_one_target_byte("L-02", "crates/fforest-core/src/lift/det.rs");
+}
+
+#[test]
+fn drift_fixture_l03_changes_one_target_byte() {
+    drift_changes_one_target_byte("L-03", "crates/fforest-core/src/lift/philox.rs");
+}
+
+#[test]
+fn drift_fixture_l04_changes_one_target_byte() {
+    drift_changes_one_target_byte("L-04", "crates/fforest-verify/src/monitors/eproc.rs");
+}
+
+#[test]
+fn drift_fixture_l06_changes_one_target_byte() {
+    drift_changes_one_target_byte("L-06", "crates/fforest-core/src/lift/qmc.rs");
+}
+
+#[test]
+fn drift_fixture_l08_changes_one_target_byte() {
+    drift_changes_one_target_byte("L-08", "crates/xtask/src/blake3.rs");
+}
+
+/// The excluded-line control's patch is L-04's third lib.rs patch with origin line 506 kept as context, named by its
+/// SHA-256, and replayed it leaves exactly that excluded line (L-04's lib.rs excludes 506–842).
+#[test]
+fn excluded_line_fixture_keeps_origin_line_506() {
+    let dir = repo()
+        .join(planted::DIR)
+        .join("lift-excluded-line-survives");
+    let row = real_lift("L-04");
+    let file = &row.files[0];
+    assert_eq!(file.excluded_ranges, [(506, 842)]);
+    let third = &file.edits[2];
+    let plants: Vec<String> = planted::overlay_files(&dir)
+        .expect("overlay")
+        .into_iter()
+        .filter(|r| r.ends_with(".patch.plant"))
+        .collect();
+    let [plant] = plants.as_slice() else {
+        panic!("one planted patch: {plants:?}")
+    };
+    let bytes = fs::read(dir.join(plant)).expect("patch");
+    let name = plant
+        .strip_prefix(&format!("{PATCHES}/"))
+        .and_then(|p| p.strip_suffix(".patch.plant"))
+        .expect("a lift_patches path");
+    assert_eq!(sha256::hex(&bytes), name);
+    let real =
+        parse_patch(&fs::read(repo().join(PATCHES).join(format!("{third}.patch"))).expect("third"))
+            .expect("parses");
+    let planted_patch = parse_patch(&bytes).expect("parses");
+    assert_eq!(real.hunks.len(), 1);
+    assert_eq!(
+        (
+            planted_patch.hunks[0].old_len,
+            planted_patch.hunks[0].new_len
+        ),
+        (real.hunks[0].old_len, real.hunks[0].new_len + 1)
+    );
+    // Applied after patches 1 and 2 to lines numbered by origin, the kept line is origin line 506 and only it.
+    let numbered: Vec<Line> = (1..=900u32)
+        .map(|n| {
+            let text = planted_patch.hunks[0]
+                .lines
+                .iter()
+                .filter(|(t, _)| *t != b'+')
+                .nth((n as usize).wrapping_sub(503))
+                .filter(|_| (503..=842).contains(&n))
+                .map_or_else(|| format!("line {n}\n").into_bytes(), |(_, l)| l.clone());
+            (text, Some(n))
+        })
+        .collect();
+    // Patch 3 sees the header's four extra lines: origin line n is its line n + 4.
+    let mut shifted = vec![(b"h\n".to_vec(), None); 4];
+    shifted.extend(numbered);
+    let out = apply(&shifted, &planted_patch).expect("the planted patch applies with zero fuzz");
+    assert_eq!(surviving(&out, &file.excluded_ranges), [506]);
+    let out = apply(&shifted, &real).expect("the registered patch applies");
+    assert!(surviving(&out, &file.excluded_ranges).is_empty());
+}
+
+/// B3D-WP-00F-a: GATE-LIFT-01's committed row is the row BD-007 seeded plus the (M0, repo) slot, and it is exactly what
+/// `--register` writes over the seeded file.
+#[test]
+fn register_m0_slot_before_first_record() {
+    let committed = fs::read(repo().join(gates::GATES_TOML)).expect("gates.toml");
+    let rows = gates::parse_gates(gates::GATES_TOML, &committed).expect("parses");
+    let row = rows
+        .iter()
+        .find(|r| r.id == "GATE-LIFT-01")
+        .expect("the row")
+        .clone();
+    assert_eq!(row.runs, [gates::GateRun::new(Milestone::M0, "repo")]);
+    assert_eq!(
+        (row.claim, row.owner.as_str(), row.threshold.as_str()),
+        (gates::ClaimType::Discipline, "31.10", "lifts equal origin")
+    );
+    assert!(row.arms.is_empty() && row.alpha.is_none() && row.operating_curve.is_empty());
+    // The seeded file (the slot removed) registered with the row gives the committed bytes, outcome RunsAppended.
+    let mut seeded = rows.clone();
+    seeded
+        .iter_mut()
+        .find(|r| r.id == "GATE-LIFT-01")
+        .expect("row")
+        .runs
+        .clear();
+    let base = tmp("register");
+    let path = base.join(gates::GATES_TOML);
+    write(&path, gates::to_toml(&seeded));
+    assert_eq!(
+        gates::to_toml(&rows),
+        committed,
+        "the committed file is canonical"
+    );
+    assert_eq!(
+        gates::register(&path, &row),
+        Ok(gates::RegisterOutcome::RunsAppended(vec![
+            gates::GateRun::new(Milestone::M0, "repo")
+        ]))
+    );
+    assert_eq!(fs::read(&path).expect("written"), committed);
+    // Registering it again is a duplicate (240).
+    assert_eq!(gates::register(&path, &row).map_err(|e| e.code), Err(240));
 }

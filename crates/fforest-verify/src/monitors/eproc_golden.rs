@@ -532,6 +532,8 @@ fn l04_paths_match_origin() {
             .join(",")
     );
     assert_eq!(json, origin, "origin.json bytes");
+    // What the golden compared, for GATE-LIFT-01's registered denominators (`xtask check-lifts`, BD-446).
+    println!("GOLDEN-CASES L-04 cases={} paths={}", got.len(), got.len());
 }
 
 #[test]

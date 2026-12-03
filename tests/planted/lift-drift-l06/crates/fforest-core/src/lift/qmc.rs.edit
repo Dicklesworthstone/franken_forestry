@@ -1,0 +1,5 @@
+@@ old
+const BITS: u32 = 32;
+@@ new
+const BITS: u32 = 33;
+@@ end

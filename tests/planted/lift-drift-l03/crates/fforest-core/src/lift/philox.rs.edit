@@ -1,0 +1,5 @@
+@@ old
+const M0: u32 = 0xD251_1F53;
+@@ new
+const M0: u32 = 0xD251_1F54;
+@@ end

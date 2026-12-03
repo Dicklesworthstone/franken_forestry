@@ -995,9 +995,10 @@ fn dirty_receipt_rejected_240() {
 fn verify_receipt_unregistered_host_refuses_240() {
     let (repo, c0) = fixture("verify-host", 0);
     // c1 registers its own host `ghost`; hosts.toml is read at <old>, so that row does not count for this update.
-    let hosts = hosts_toml(
-        "\n[[host]]\nid = \"ghost\"\nkind = \"build\"\nos = \"linux\"\narch = \"x86_64\"\n",
-    );
+    // `ghost` is this machine's os/arch, so once registered its receipts re-derive here (the test runs on any host).
+    let hosts = hosts_toml(&format!(
+        "\n[[host]]\nid = \"ghost\"\nkind = \"build\"\nos = \"{OS}\"\narch = \"{ARCH}\"\n"
+    ));
     write(&repo, gates::HOSTS_TOML, &hosts);
     let c1 = commit(&repo, "c1 adds host ghost");
     let ran = run(&ctx(&repo, Some("local-1")), &passing_steps()).expect("c1 run");

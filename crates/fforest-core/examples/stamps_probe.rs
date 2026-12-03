@@ -42,18 +42,19 @@ fn stamp(cell: u16, seq: u64, available_hi: i64, tag: &str) -> TemporalStamp {
     }
 }
 
-fn main() {
-    let mut request = Vec::new();
-    std::io::stdin()
-        .read_to_end(&mut request)
-        .expect("probe request on stdin");
-    let request_value = canonical::decode(&request).expect("canonical probe request");
-    canonical::require_fields(&request_value, &["step"]).expect("probe request fields");
-    let step = request_value
-        .get("step")
-        .and_then(Value::as_str)
-        .expect("probe step string")
-        .to_owned();
+const ALL_STEPS: [&str; 9] = [
+    "as_of_no_leak_fixture",
+    "lookahead_refuses_108",
+    "as_published_one_vintage",
+    "absent_cell_excluded",
+    "for_period_boundaries",
+    "snapshot_id_golden",
+    "snapshot_witness_invariant",
+    "docref_golden_stored",
+    "docref_golden_reference_only",
+];
+
+fn run_step(step: &str, request_value: Value) -> bool {
     let records = [
         stamp(1, 1, 10, "v1"),
         stamp(1, 2, 11, "v2"),
@@ -68,8 +69,7 @@ fn main() {
     };
     let snapshot_bytes = include_bytes!("../tests/golden/snapshot/snapshot_witness_null.json");
     let snapshot = Snapshot::from_p8(snapshot_bytes).unwrap();
-    let (input, expected, observed, exit_code): (Vec<u8>, String, String, u8) = match step.as_str()
-    {
+    let (input, expected, observed, exit_code): (Vec<u8>, String, String, u8) = match step {
         "as_of_no_leak_fixture" => {
             let result = as_of_decision(&records, at(10), &anchor);
             let pass = result.records == vec![&records[0]];
@@ -202,7 +202,35 @@ fn main() {
         "{}",
         String::from_utf8(canonical::encode(&output).unwrap()).unwrap()
     );
-    if !pass {
+    pass
+}
+
+fn main() {
+    let mut request = Vec::new();
+    std::io::stdin()
+        .read_to_end(&mut request)
+        .expect("probe request on stdin");
+    let trimmed = String::from_utf8_lossy(&request);
+    let trimmed = trimmed.trim();
+    let ok = if trimmed.is_empty() || trimmed == "all" || trimmed == "--all" {
+        let mut all_ok = true;
+        for step in ALL_STEPS {
+            if !run_step(step, obj([("step", Value::str(step))])) {
+                all_ok = false;
+            }
+        }
+        all_ok
+    } else {
+        let request_value = canonical::decode(&request).expect("canonical probe request");
+        canonical::require_fields(&request_value, &["step"]).expect("probe request fields");
+        let step = request_value
+            .get("step")
+            .and_then(Value::as_str)
+            .expect("probe step string")
+            .to_owned();
+        run_step(&step, request_value)
+    };
+    if !ok {
         std::process::exit(8);
     }
 }

@@ -7,13 +7,18 @@
 //! boundaries. Every other `CONTRACT.md` in the tree (and the template) is checked too. Citations resolve through
 //! one [`CitationSource`] per kind (B3D-WP-00-06): BD-003 registers [`RefusalCodes`]; BD-017 adds lift and analogue
 //! ids ([`lifts::LiftIds`]); BD-018 adds verb names to [`sources`].
+//!
+//! With `FFOREST_GATE_MEASURE` set (under `xtask gate record`), the check also writes GATE-CONTRACT-01's measurement
+//! document (BD-025, [`gate_measure`]).
 
 use std::collections::BTreeSet;
 use std::fmt;
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::allowlist::{self, AllowFile, ClosureId};
+use crate::gates::{self, MeasureDoc, Milestone, controls};
 use crate::lifts;
 use crate::refusals;
 use crate::toml;
@@ -372,9 +377,10 @@ pub fn contract_files(root: &Path) -> Vec<String> {
     out
 }
 
-/// The result of a check: the required inventory, the contracts checked and every refusal.
+/// The result of a check: the row it checked, the required inventory, the contracts checked and every refusal.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Outcome {
+    pub active: Milestone,
     pub inventory: Vec<String>,
     pub checked: Vec<String>,
     pub refusals: Vec<ContractError>,
@@ -382,14 +388,23 @@ pub struct Outcome {
 
 /// Run the check over the tree at `root`.
 pub fn check(root: &Path) -> Result<Outcome, ContractError> {
+    check_as(root, None)
+}
+
+/// [`check`] against the row of milestone `active` instead of the allowlist's own `active` when one is given
+/// (GATE-CONTRACT-01 measures a named row).
+pub fn check_as(root: &Path, active: Option<Milestone>) -> Result<Outcome, ContractError> {
     let bytes = fs::read(root.join(allowlist::ALLOWLIST_TOML))
         .map_err(|e| io_error(format!("`{}`: {e}", allowlist::ALLOWLIST_TOML)))?;
-    let file = allowlist::parse_allowlist(allowlist::ALLOWLIST_TOML, &bytes).map_err(|e| {
+    let mut file = allowlist::parse_allowlist(allowlist::ALLOWLIST_TOML, &bytes).map_err(|e| {
         ContractError {
             code: e.code,
             message: e.to_string(),
         }
     })?;
+    if let Some(m) = active {
+        file.active = m;
+    }
     let sources = sources(root)?;
     let inventory = inventory(&file)?;
     let mut refusals = Vec::new();
@@ -412,14 +427,153 @@ pub fn check(root: &Path) -> Result<Outcome, ContractError> {
         refusals.extend(check_text(rel, &text, &sources));
     }
     Ok(Outcome {
+        active: file.active,
         inventory,
         checked,
         refusals,
     })
 }
 
+// ------------------------------------------------------------------------------------------------ gate measure
+
+/// GATE-CONTRACT-01's planted controls, in record order (BD-025 item 3): a boundary contract missing a heading, then a
+/// contract citing a refusal code with no registry row; each is refused 525.
+pub const GATE_CONTROLS: [&str; 2] = ["contract-missing-heading", "contract-unknown-refusal"];
+
+/// The registries the check reads (BD-025 item 4).
+const MEASURED_REGISTRIES: [&str; 4] = [
+    allowlist::ALLOWLIST_TOML,
+    refusals::REGISTRY,
+    verbs::REGISTRY,
+    lifts::REGISTRY,
+];
+
+/// The measurement's inputs: the four registries and each inventory contract that exists, sorted. The recorder hashes
+/// each with plain BLAKE3 and stores it as a blob.
+pub fn measure_inputs(root: &Path, inventory: &[String]) -> Vec<String> {
+    let mut inputs: Vec<String> = MEASURED_REGISTRIES
+        .iter()
+        .map(|r| (*r).to_owned())
+        .chain(inventory.iter().filter(|p| root.join(p).is_file()).cloned())
+        .collect();
+    inputs.sort();
+    inputs.dedup();
+    inputs
+}
+
+/// How many of the nine headings `text` lacks (the defect [`check_text`] reports as `missing heading`).
+pub fn missing_headings(text: &str) -> usize {
+    let hs = headings(text);
+    HEADINGS
+        .iter()
+        .filter(|want| !hs.iter().any(|h| h.text == **want))
+        .count()
+}
+
+/// How many citations in `text` no source resolves (the defect [`check_text`] reports as `dangling ... citation`).
+pub fn dangling_citations(text: &str, sources: &[Box<dyn CitationSource>]) -> usize {
+    sources
+        .iter()
+        .map(|s| s.citations(text).iter().filter(|c| !s.resolves(c)).count())
+        .sum()
+}
+
+/// GATE-CONTRACT-01's measurement document (BD-025; B3D-WP-00-12 (2)). The tree at `root` is checked against the row
+/// of milestone `active`. `results`: `contracts`, the inventory contracts present (met when every one of the row's
+/// inventory is), then `missing_headings` and `dangling_citations` over every contract checked (each met at 0). The
+/// other heading defects (duplicate, reordered, extra) refuse 525 and so show in the check's exit. `controls`: each
+/// fixture applied to a scratch copy and checked by `invoke`.
+pub fn gate_measure(
+    root: &Path,
+    active: &str,
+    fixtures: &[&str],
+    invoke: &controls::Invoke<'_>,
+) -> Result<MeasureDoc, ContractError> {
+    let milestone = Milestone::parse(active)
+        .ok_or_else(|| io_error(format!("gate measure: `{active}` is not a milestone")))?;
+    let outcome = check_as(root, Some(milestone))?;
+    let sources = sources(root)?;
+    let (mut missing, mut dangling) = (0, 0);
+    for rel in &outcome.checked {
+        let text =
+            fs::read_to_string(root.join(rel)).map_err(|e| io_error(format!("`{rel}`: {e}")))?;
+        missing += missing_headings(&text);
+        dangling += dangling_citations(&text, &sources);
+    }
+    let present = outcome
+        .inventory
+        .iter()
+        .filter(|p| root.join(p).is_file())
+        .count();
+    let count = |name: &str, n: usize| (name.to_owned(), n.to_string(), n == 0);
+    let specs: Vec<(&str, u16)> = fixtures.iter().map(|f| (*f, REFUSAL_CODE)).collect();
+    let controls = controls::run(root, "check-contracts", &specs, invoke).map_err(io_error)?;
+    Ok(MeasureDoc {
+        inputs: measure_inputs(root, &outcome.inventory),
+        thresholds: vec![
+            ("missing_headings".to_owned(), "0".to_owned()),
+            ("dangling_citations".to_owned(), "0".to_owned()),
+        ],
+        results: vec![
+            (
+                "contracts".to_owned(),
+                present.to_string(),
+                present == outcome.inventory.len(),
+            ),
+            count("missing_headings", missing),
+            count("dangling_citations", dangling),
+        ],
+        controls,
+        n: 1,
+        n_eff: None,
+        synthetic: false,
+        ..MeasureDoc::default()
+    })
+}
+
+/// Under `xtask gate record`: measure the tree (controls run as child processes of this executable) and write the
+/// document to `path`; returns the summary line.
+fn measure_command(root: &Path, active: Milestone, path: &Path) -> Result<String, ContractError> {
+    let exe = std::env::current_exe()
+        .map_err(|e| io_error(format!("gate measure: the running xtask: {e}")))?;
+    let invoke = controls::spawn(&exe, "check-contracts");
+    let doc = gate_measure(root, active.name(), &GATE_CONTROLS, &invoke)?;
+    controls::write(path, &doc).map_err(io_error)?;
+    Ok(controls::summary("check-contracts", &doc))
+}
+
+/// What `check-contracts` prints for a check result: (exit, stdout, stderr). Controls run in-process through it in
+/// unit tests; the binary prints it unchanged.
+pub fn report(result: &Result<Outcome, ContractError>) -> (u8, String, String) {
+    let (mut out, mut err) = (String::new(), String::new());
+    let code = match result {
+        Err(e) => {
+            let _ = writeln!(err, "{e}");
+            e.exit()
+        }
+        Ok(o) if o.refusals.is_empty() => {
+            let _ = writeln!(
+                out,
+                "check-contracts: ok: {} inventory contracts, {} contracts checked",
+                o.inventory.len(),
+                o.checked.len()
+            );
+            0
+        }
+        Ok(o) => {
+            for r in &o.refusals {
+                let _ = writeln!(err, "{r}");
+            }
+            EXIT_CODE
+        }
+    };
+    (code, out, err)
+}
+
 /// `xtask check-contracts [--root DIR]`: 0 clean, 8 on any 525 (or a 523/527 reading the allowlist), 5 on an
-/// unreadable input, 2 usage.
+/// unreadable input, 2 usage. With `FFOREST_GATE_MEASURE` set (under `xtask gate record`, BD-025) it also writes
+/// GATE-CONTRACT-01's measurement document for the allowlist's `active` row, adding one summary line to stderr; an
+/// input it cannot read leaves no document (the recorder then refuses 240).
 pub fn check_command(args: &[String]) -> u8 {
     let root = match args {
         [] => PathBuf::from("."),
@@ -429,25 +583,22 @@ pub fn check_command(args: &[String]) -> u8 {
             return 2;
         }
     };
-    match check(&root) {
-        Err(e) => {
-            eprintln!("{e}");
-            e.exit()
-        }
-        Ok(o) if o.refusals.is_empty() => {
-            println!(
-                "check-contracts: ok: {} inventory contracts, {} contracts checked",
-                o.inventory.len(),
-                o.checked.len()
-            );
-            0
-        }
-        Ok(o) => {
-            for r in &o.refusals {
-                eprintln!("{r}");
+    let result = check(&root);
+    let (code, out, err) = report(&result);
+    print!("{out}");
+    eprint!("{err}");
+    match (std::env::var_os(gates::MEASURE_ENV), &result) {
+        (Some(path), Ok(o)) => match measure_command(&root, o.active, Path::new(&path)) {
+            Ok(line) => {
+                eprintln!("{line}");
+                code
             }
-            EXIT_CODE
-        }
+            Err(e) => {
+                eprintln!("{e}");
+                if code == 0 { e.exit() } else { code }
+            }
+        },
+        _ => code,
     }
 }
 

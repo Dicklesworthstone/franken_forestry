@@ -1,0 +1,7 @@
+# BD-025 planted fixture `contract-missing-heading` (layout: crates/xtask/src/planted.rs).
+description = "The fforest-market::regime boundary contract lacks its `## No claims` heading (FFOREST-REF-525: a contract lacks a heading)."
+owner_bead = "BD-003"
+check = "check-contracts"
+code = 525
+exit = 8
+needle = "crates/fforest-market/src/regime/CONTRACT.md: missing heading `## No claims`"

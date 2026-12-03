@@ -413,3 +413,274 @@ fn property_any_non_identity_permutation_refuses() {
         }
     }
 }
+
+// ------------------------------------------------------------------------------------------------ gate measure (BD-025)
+
+/// A control run in-process: the scratch copy checked as the binary would, printed text and exit included.
+fn in_process(scratch: &Path, args: &[String]) -> Result<controls::Output, String> {
+    assert!(args.is_empty(), "{args:?}");
+    let (code, out, err) = report(&check(scratch));
+    Ok(controls::Output {
+        exit: i32::from(code),
+        stdout: out.into_bytes(),
+        stderr: err.into_bytes(),
+    })
+}
+
+fn no_controls(_: &Path, _: &[String]) -> Result<controls::Output, String> {
+    panic!("no control runs without fixtures")
+}
+
+fn owned3(items: &[(&str, &str, bool)]) -> Vec<(String, String, bool)> {
+    items
+        .iter()
+        .map(|(a, b, c)| ((*a).to_owned(), (*b).to_owned(), *c))
+        .collect()
+}
+
+fn thresholds() -> Vec<(String, String)> {
+    vec![
+        ("missing_headings".to_owned(), "0".to_owned()),
+        ("dangling_citations".to_owned(), "0".to_owned()),
+    ]
+}
+
+#[test]
+fn gate_measure_clean_counts() {
+    let doc = gate_measure(&tree("measure-clean", &[]), "M0", &[], &no_controls).unwrap();
+    assert_eq!(
+        doc.results,
+        owned3(&[
+            ("contracts", "20", true),
+            ("missing_headings", "0", true),
+            ("dangling_citations", "0", true),
+        ])
+    );
+    assert_eq!(doc.thresholds, thresholds());
+    let mut inputs: Vec<String> = [
+        allowlist::ALLOWLIST_TOML,
+        refusals::REGISTRY,
+        crate::verbs::REGISTRY,
+        crate::lifts::REGISTRY,
+    ]
+    .into_iter()
+    .chain(M0_PATHS)
+    .map(str::to_owned)
+    .collect();
+    inputs.sort();
+    assert_eq!(doc.inputs, inputs);
+    assert!(doc.controls.is_empty());
+    assert_eq!((doc.n, doc.n_eff, doc.synthetic), (1, None, false));
+    // Each defect moves its own count: an absent inventory contract, a dropped heading and two unknown codes.
+    let root = tree(
+        "measure-defects",
+        &["crates/fforest-market/src/value/CONTRACT.md"],
+    );
+    edit(&root, "crates/fforest-market/src/regime/CONTRACT.md", |t| {
+        t.replacen("## No claims\n", "", 1)
+    });
+    edit(&root, "crates/fforest-core/src/authz/CONTRACT.md", |t| {
+        t.replacen(
+            "## Refusals\n",
+            "## Refusals\n\nFFOREST-REF-999 and FFOREST-REF-998.\n",
+            1,
+        )
+    });
+    let doc = gate_measure(&root, "M0", &[], &no_controls).unwrap();
+    assert_eq!(
+        doc.results,
+        owned3(&[
+            ("contracts", "19", false),
+            ("missing_headings", "1", false),
+            ("dangling_citations", "2", false),
+        ])
+    );
+    assert!(
+        !doc.inputs
+            .contains(&"crates/fforest-market/src/value/CONTRACT.md".to_owned())
+    );
+    assert_eq!(
+        gates::base_verdict(8, &doc.controls, &doc.results),
+        gates::Verdict::Fail
+    );
+    let err = gate_measure(&root, "M9", &[], &no_controls).unwrap_err();
+    assert!(err.message.contains("`M9` is not a milestone"), "{err}");
+}
+
+#[test]
+fn gate_measure_controls_in_order() {
+    let doc = gate_measure(&repo(), "M0", &GATE_CONTROLS, &in_process).unwrap();
+    let got: Vec<(&str, i64, Option<i64>, i64)> = doc
+        .controls
+        .iter()
+        .map(|c| (c.fixture.as_str(), c.expected, c.observed, c.exit))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("contract-missing-heading", 525, Some(525), 8),
+            ("contract-unknown-refusal", 525, Some(525), 8),
+        ]
+    );
+    assert_ne!(doc.controls[0].digest, doc.controls[1].digest);
+    let clean = gate_measure(&tree("measure-verdict", &[]), "M0", &[], &no_controls).unwrap();
+    assert_eq!(
+        gates::base_verdict(0, &doc.controls, &clean.results),
+        gates::Verdict::Pass
+    );
+    // Metamorphic: a second run of a control over the same tree observes the same output, digest included.
+    let again = gate_measure(&repo(), "M0", &["contract-unknown-refusal"], &in_process).unwrap();
+    assert_eq!(again.controls, doc.controls[1..]);
+    // A fixture that is not a check-contracts 525 fixture is refused, not recorded.
+    let err = gate_measure(&repo(), "M0", &["early-carbon"], &in_process).unwrap_err();
+    assert!(
+        err.message.contains("not a check-contracts control"),
+        "{err}"
+    );
+    let err = gate_measure(&repo(), "M0", &["no-such-fixture"], &in_process).unwrap_err();
+    assert!(err.message.contains("no such planted fixture"), "{err}");
+}
+
+#[test]
+fn gate_measure_control_wrong_code_fails_record() {
+    // A control whose run refuses the planted item with 528, not 525, makes the record Fail.
+    let wrong = |_: &Path, _: &[String]| -> Result<controls::Output, String> {
+        Ok(controls::Output {
+            exit: 8,
+            stdout: Vec::new(),
+            stderr: b"FFOREST-REF-528 RegistryCitationMissing: \
+                      crates/fforest-market/src/regime/CONTRACT.md: missing heading `## No claims`\n"
+                .to_vec(),
+        })
+    };
+    let doc = gate_measure(&repo(), "M0", &["contract-missing-heading"], &wrong).unwrap();
+    assert_eq!(
+        (doc.controls[0].expected, doc.controls[0].observed),
+        (525, Some(528))
+    );
+    let clean = gate_measure(&tree("measure-wrong", &[]), "M0", &[], &no_controls).unwrap();
+    assert!(clean.results.iter().all(|r| r.2), "{:?}", clean.results);
+    assert_eq!(
+        gates::base_verdict(0, &doc.controls, &clean.results),
+        gates::Verdict::Fail
+    );
+    // A control whose run exits 0 observes null and fails the record too.
+    let silent = |_: &Path, _: &[String]| -> Result<controls::Output, String> {
+        Ok(controls::Output {
+            exit: 0,
+            stdout: b"check-contracts: ok: 20 inventory contracts, 20 contracts checked\n".to_vec(),
+            stderr: Vec::new(),
+        })
+    };
+    let doc = gate_measure(&repo(), "M0", &["contract-unknown-refusal"], &silent).unwrap();
+    assert_eq!(doc.controls[0].observed, None);
+    assert_eq!(
+        gates::base_verdict(0, &doc.controls, &clean.results),
+        gates::Verdict::Fail
+    );
+}
+
+#[test]
+fn gate_measure_inventory_from_active_row() {
+    // An extra boundary on the active row raises the inventory to 21: `contracts` stays 20 and is not met, and the
+    // check refuses the missing contract.
+    let root = tree("measure-row", &[]);
+    let path = root.join(allowlist::ALLOWLIST_TOML);
+    let mut file = allowlist::parse_allowlist("t", &fs::read(&path).unwrap()).unwrap();
+    let row0 = file
+        .rows
+        .iter_mut()
+        .find(|r| r.milestone == Milestone::M0)
+        .unwrap();
+    row0.boundaries.push("fforest-core::ids".to_owned());
+    row0.boundaries.sort();
+    fs::write(&path, allowlist::to_toml(&file)).unwrap();
+    assert_eq!(inventory(&file).unwrap().len(), 21);
+    let doc = gate_measure(&root, "M0", &[], &no_controls).unwrap();
+    assert_eq!(
+        doc.results[0],
+        ("contracts".to_owned(), "20".to_owned(), false)
+    );
+    let (code, _, err) = report(&check(&root));
+    assert_eq!(code, 8);
+    assert!(
+        err.contains("crates/fforest-core/src/ids/CONTRACT.md: missing contract"),
+        "{err}"
+    );
+}
+
+#[test]
+fn gate_measure_doc_is_p8_canonical() {
+    let mut doc = gate_measure(&tree("measure-p8", &[]), "M0", &[], &no_controls).unwrap();
+    doc.controls = vec![
+        gates::Control {
+            fixture: "contract-missing-heading".to_owned(),
+            expected: 525,
+            observed: Some(525),
+            exit: 8,
+            digest: [7; 32],
+        },
+        gates::Control {
+            fixture: "contract-unknown-refusal".to_owned(),
+            expected: 525,
+            observed: None,
+            exit: 0,
+            digest: [9; 32],
+        },
+    ];
+    let bytes = gates::encode_measure_doc(&doc);
+    let value = crate::p8::decode(&bytes).unwrap();
+    assert_eq!(crate::p8::encode(&value).unwrap(), bytes, "canonical P-8");
+    let keys: Vec<&str> = value
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            "controls",
+            "inputs",
+            "n",
+            "n_eff",
+            "results",
+            "synthetic",
+            "thresholds"
+        ]
+    );
+    assert_eq!(gates::parse_measure_doc(&bytes).unwrap(), doc);
+    let text = String::from_utf8(bytes).unwrap();
+    for needle in [
+        "[\"contract-missing-heading\",525,525,8,\"0707",
+        "[\"contract-unknown-refusal\",525,null,0,\"0909",
+        "\"thresholds\":[[\"missing_headings\",\"0\"],[\"dangling_citations\",\"0\"]]",
+        "\"results\":[[\"contracts\",\"20\",true],[\"missing_headings\",\"0\",true],[\"dangling_citations\",\"0\",true]]",
+    ] {
+        assert!(text.contains(needle), "{needle} not in {text}");
+    }
+}
+
+#[test]
+fn report_prints_what_check_command_printed() {
+    // The ok line and the refusal lines are the pre-BD-025 output, byte for byte.
+    let root = tree("report", &[]);
+    assert_eq!(
+        report(&check(&root)),
+        (
+            0,
+            "check-contracts: ok: 20 inventory contracts, 21 contracts checked\n".to_owned(),
+            String::new()
+        )
+    );
+    edit(&root, "crates/fforest-market/src/regime/CONTRACT.md", |t| {
+        t.replacen("## No claims\n", "", 1)
+    });
+    let (code, out, err) = report(&check(&root));
+    assert_eq!((code, out.as_str()), (8, ""));
+    assert_eq!(
+        err,
+        "FFOREST-REF-525 ContractIncomplete: crates/fforest-market/src/regime/CONTRACT.md: missing heading \
+         `## No claims`\n"
+    );
+}

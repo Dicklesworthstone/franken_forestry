@@ -1,0 +1,7 @@
+# BD-025 planted fixture `contract-unknown-refusal` (layout: crates/xtask/src/planted.rs).
+description = "The fforest-core::authz boundary contract cites FFOREST-REF-999, which has no row in registries/refusals.toml (FFOREST-REF-525: a contract cites an unknown code)."
+owner_bead = "BD-003"
+check = "check-contracts"
+code = 525
+exit = 8
+needle = "dangling refusal citation `FFOREST-REF-999`"

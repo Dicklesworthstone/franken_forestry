@@ -30,7 +30,7 @@ type Listed = (
     Option<&'static str>,
 );
 
-const LISTED: [Listed; 33] = [
+const LISTED: [Listed; 35] = [
     (
         "fsqlite-in-main",
         "BD-011",
@@ -226,6 +226,20 @@ const LISTED: [Listed; 33] = [
         "BD-002",
         "check-names",
         Some(523),
+        None,
+    ),
+    (
+        "contract-missing-heading",
+        "BD-003",
+        "check-contracts",
+        Some(525),
+        None,
+    ),
+    (
+        "contract-unknown-refusal",
+        "BD-003",
+        "check-contracts",
+        Some(525),
         None,
     ),
 ];

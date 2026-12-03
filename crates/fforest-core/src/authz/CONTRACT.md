@@ -17,15 +17,15 @@ Boundary module of `fforest-core` (§31.6) owning S0 authorization, confidential
 
 - `WorldKind::{Real { tenant }, Shadow { tenant }, Sim { scenario }, Replay { anchor }}` with `WorldKind::join(&self, other) -> Option<Self>`.
 - `TruthCommitment::{Sealed, Unsealed}` (`Sealed` joins only with `Sealed`).
-- `SubjectScope`, `LabelTier` (`Public < Internal < Confidential < Mnpi < Sovereign`), `PossessionMode`, `BasketSide`, `StatutoryFlag`, `OcapEntry`.
-- `Label { tier, scopes, licences, statutory, ocaps }` with `Label::public()` (identity element) and `Label::join(&self, other) -> Result<Label, LicenceJoinError>`.
+- `SubjectScope`, `LabelTier` (`Public < Internal < Venture < Mnpi`), `PossessionMode`, `BasketSide`, `StatutoryFlag`, `OcapEntry`.
+- `Label { tier, tenants, funds, walls, ndas, licences, ocap, basket_sides, statutory }` with `Label::public()` (identity element) and `Label::join(&self, other) -> Result<Label, LicenceJoinError>`.
 - Re-exports: `LicenceSet`, `Untrusted`.
 - No standalone wire format in BD-030 (BD-813 adds FMT-RATIFY-1 here).
 
 ## Invariants and guards
 
 - INV-P3: `WorldKind::join` is strict equality; `Shadow { t }` and `Real { t }` return `None`.
-- NL-7 / NL-14: `Label::join` takes the maximum `LabelTier`, unions `scopes`, `statutory`, and `ocaps`, and joins `licences` without dropping sovereign or `T4Banned` obligations; conflicting obligations for the same source ID return `Err(LicenceJoinError::ConflictingObligation { source_id })` rather than picking a side.
+- NL-7 / NL-14: `Label::join` takes the maximum `LabelTier`, unions `tenants`, `funds`, `walls`, `ndas`, `ocap`, `basket_sides`, and `statutory`, and joins `licences` without dropping sovereignty (`ocap`) or `T4Banned` obligations; conflicting obligations for the same source ID return `Err(LicenceJoinError::ConflictingObligation { source_id })` rather than picking a side.
 - INV-AUTH-8: `Untrusted<T>` carries raw untrusted data and confers no verification or authority.
 - INV-CX-1: zero `std::{fs,net,env,time}` or runtime imports.
 

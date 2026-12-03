@@ -918,18 +918,24 @@ fn fixture_touches_pins_or_lifts(fx: &Fixture) -> bool {
         rel.contains("franken-stack.lock")
             || rel.contains("lifts.toml")
             || rel.starts_with("patches/")
+            || rel.starts_with("registries/lift_patches/")
     })
 }
 
-fn fixture_touches_lifts_or_code(fx: &Fixture) -> bool {
-    if fixture_touches_pins_or_lifts(fx) {
-        return true;
-    }
+fn fixture_touches_lift_crates(fx: &Fixture) -> bool {
     files_under(&fx.dir).iter().any(|rel| {
-        rel.starts_with("crates/fforest-core/")
-            || rel.starts_with("crates/xtask/")
-            || rel.contains("Cargo.toml")
-            || rel.contains("Cargo.lock")
+        let in_lift_crate = |prefix: &str| {
+            rel.strip_prefix(prefix).is_some_and(|rest| {
+                rest.starts_with("src/")
+                    || rest.starts_with("Cargo.toml")
+                    || rest.starts_with("tests/golden/")
+            })
+        };
+        in_lift_crate("crates/fforest-core/")
+            || in_lift_crate("crates/fforest-verify/")
+            || in_lift_crate("crates/xtask/")
+            || rel.starts_with("Cargo.lock.")
+            || rel.starts_with("rust-toolchain.toml")
     })
 }
 
@@ -994,7 +1000,7 @@ impl Runner {
 
     /// Prepare a fixture's scratch tree; returns (tree, CARGO_HOME, substitutions).
     pub fn prepare(&self, fx: &Fixture) -> Result<(PathBuf, Option<PathBuf>, Subst), String> {
-        let reuse_work = !fixture_touches_lifts_or_code(fx) && fx.expect.relock.is_empty();
+        let reuse_work = !fixture_touches_lift_crates(fx);
         let tree = if reuse_work {
             let w = self.scratch.join("_work");
             let _ = fs::remove_dir_all(&w);
@@ -1053,7 +1059,7 @@ impl Runner {
             }
         };
         let target = self.scratch.join(format!("{}.target", fx.id));
-        let lifts_target = if fixture_touches_lifts_or_code(fx) {
+        let lifts_target = if fixture_touches_lift_crates(fx) {
             target.clone()
         } else {
             self.scratch.join("_lifts_target")
@@ -1107,17 +1113,14 @@ impl Runner {
             }
         }
         let outcome = judge(fx, &runs);
-        // Keep `<id>.log` always; remove bulky scratch trees and targets on Pass so repeated
-        // `xtask planted` runs inside `xtask ci` stay bounded in disk and inode usage.
-        if outcome.status == Status::Pass {
-            let _ = fs::remove_dir_all(&tree);
-            let _ = fs::remove_dir_all(&target);
-            let _ = fs::remove_dir_all(self.scratch.join(format!("{}.origin", fx.id)));
-            if let Some(h) = home {
-                let _ = fs::remove_dir_all(h);
-            }
-        } else if tree.file_name().is_some_and(|n| n == "_work") {
-            let _ = fs::rename(&tree, self.scratch.join(&fx.id));
+        // Keep `<id>.log` always; always remove bulky scratch trees and per-fixture targets so
+        // repeated `xtask planted` runs (including planted failing trees in `ci_e2e`) stay bounded
+        // in disk and inode usage.
+        let _ = fs::remove_dir_all(&tree);
+        let _ = fs::remove_dir_all(&target);
+        let _ = fs::remove_dir_all(self.scratch.join(format!("{}.origin", fx.id)));
+        if let Some(h) = home {
+            let _ = fs::remove_dir_all(h);
         }
         outcome
     }

@@ -141,7 +141,7 @@ fn xtask(dir: &Path, args: &[&str], host: Option<&str>, target: &Path) -> Out {
         .env("TMPDIR", &inner_tmp)
         .env("CARGO_PROFILE_DEV_DEBUG", "0")
         .env("CARGO_INCREMENTAL", "0")
-        .env("CARGO_BUILD_JOBS", "2")
+        .env("CARGO_BUILD_JOBS", "4")
         .env("RUST_TEST_THREADS", "2")
         .env_remove("FFOREST_HOST")
         .stdin(Stdio::null())

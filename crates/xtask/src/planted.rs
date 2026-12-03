@@ -952,7 +952,6 @@ impl Runner {
                 if argv.first().map(String::as_str) == Some("check-lifts") {
                     c.env("CARGO_TARGET_DIR", target)
                         .env("CARGO_PROFILE_DEV_DEBUG", "0")
-                        .env("CARGO_PROFILE_DEV_OPT_LEVEL", "2")
                         .env("CARGO_INCREMENTAL", "0");
                 }
                 c
@@ -1071,6 +1070,15 @@ impl Runner {
             let t0 = std::time::Instant::now();
             let r = self.execute(&s, &tree, home.as_deref(), step_target);
             let ms = t0.elapsed().as_millis();
+            if std::env::var_os("XTASK_PLANTED_TIMING").is_some() {
+                eprintln!(
+                    "planted-timing: {} | {} | exit={} | {}ms",
+                    fx.id,
+                    r.step.label(),
+                    r.exit,
+                    ms
+                );
+            }
             log.push_str(&format!(
                 "==== {} (exit {}, {}ms)\n{}\n",
                 r.step.label(),

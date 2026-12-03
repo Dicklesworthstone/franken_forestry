@@ -8,13 +8,14 @@
 use std::io::{self, Read};
 use std::process::ExitCode;
 
-use fforest_core::canonical::{from_bytes, to_bytes};
+use fforest_core::canonical::{Value, encode, from_bytes, obj, to_bytes};
 use fforest_core::ids::{Digest32, IdError, RegistryRef, RoleId, TypedId, VerbId};
 use fforest_core::refusal::{
     ArgName, Locator, Milestone, REF_214, REF_218, REF_224, REF_238, REF_244, REF_245, REF_246,
-    REF_247, REF_248, REF_304, REF_308, REF_329, REF_330, Refusal, StaleRef, VerbKind,
-    VerbSpec, VerbTable,
+    REF_247, REF_248, REF_304, REF_308, REF_329, REF_330, Refusal, StaleRef, VerbKind, VerbSpec,
+    VerbTable,
 };
+use fforest_core::sha256::sha256;
 
 fn probe(code: &str) -> Result<Refusal, String> {
     match code {
@@ -79,6 +80,61 @@ fn probe(code: &str) -> Result<Refusal, String> {
     }
 }
 
+const REFUSALS_TOML: &[u8] = include_bytes!("../../../registries/refusals.toml");
+
+fn run_all() -> ExitCode {
+    let reg_sha = sha256(REFUSALS_TOML).to_hex();
+    let cases: [(&str, &str, u8, &str, &str); 14] = [
+        ("probe_110_exit_2", "110", 2, "\"code\":\"FFOREST-REF-110\"", "exit 2, FFOREST-REF-110"),
+        ("probe_214_retryable", "214", 6, "\"retryable\":true", "exit 6, retryable true, stale_refs nonempty"),
+        ("probe_238_exit_6", "238", 6, "\"retryable\":false", "exit 6, FFOREST-REF-238 retryable false"),
+        ("probe_218_exit_8", "218", 8, "\"code\":\"FFOREST-REF-218\"", "exit 8, FFOREST-REF-218"),
+        ("probe_245_exit_5", "245", 5, "\"code\":\"FFOREST-REF-245\"", "exit 5, FFOREST-REF-245"),
+        ("probe_246_exit_8", "246", 8, "\"code\":\"FFOREST-REF-246\"", "exit 8, FFOREST-REF-246"),
+        ("probe_244_exit_3", "244", 3, "\"code\":\"FFOREST-REF-244\"", "exit 3, FFOREST-REF-244"),
+        ("probe_247_exit_7", "247", 7, "\"code\":\"FFOREST-REF-247\"", "exit 7, FFOREST-REF-247"),
+        ("probe_248_exit_3", "248", 3, "\"code\":\"FFOREST-REF-248\"", "exit 3, FFOREST-REF-248"),
+        ("probe_304_exit_7_null_fix", "304", 7, "\"fix_cmd\":null", "exit 7, FFOREST-REF-304 null fix_cmd at M0"),
+        ("probe_308_exit_7_null_fix", "308", 7, "\"fix_cmd\":null", "exit 7, FFOREST-REF-308 null fix_cmd at M0"),
+        ("probe_329_exit_7_null_fix", "329", 7, "\"fix_cmd\":null", "exit 7, FFOREST-REF-329 null fix_cmd at M0"),
+        ("probe_330_requires_role", "330", 7, "\"Role\":{", "exit 7, FFOREST-REF-330 requires_input Role"),
+        ("probe_224_requires_input", "224", 3, "\"--baseline\"", "exit 3, FFOREST-REF-224 four InputNeed::Arg entries"),
+    ];
+    let mut failed = false;
+    for (step, code, want_rc, needle, expected) in cases {
+        let (rc, obs, ok) = match probe(code) {
+            Ok(refusal) => match to_bytes(&refusal) {
+                Ok(bytes) => {
+                    let rt_ok = from_bytes::<Refusal>(&bytes).ok().as_ref() == Some(&refusal);
+                    let text = String::from_utf8_lossy(&bytes).into_owned();
+                    let exit = refusal.exit().0;
+                    let pass = rt_ok && exit == want_rc && text.contains(needle);
+                    (exit, text, pass)
+                }
+                Err(e) => (8, format!("encode error: {e}"), false),
+            },
+            Err(e) => (2, e, false),
+        };
+        if !ok {
+            failed = true;
+        }
+        let line = obj([
+            ("bead", Value::str("BD-040")),
+            ("exit_code", Value::Int(i128::from(rc))),
+            ("expected", Value::str(expected)),
+            ("input_sha256", Value::str(&reg_sha)),
+            ("observed", Value::str(obs)),
+            ("step", Value::str(step)),
+            ("verdict", Value::str(if ok { "pass" } else { "fail" })),
+        ]);
+        println!(
+            "{}",
+            String::from_utf8(encode(&line).expect("encode")).expect("utf8")
+        );
+    }
+    if failed { ExitCode::from(8) } else { ExitCode::SUCCESS }
+}
+
 fn main() -> ExitCode {
     let mut input = String::new();
     if io::stdin().read_to_string(&mut input).is_err() {
@@ -86,6 +142,9 @@ fn main() -> ExitCode {
         return ExitCode::from(5);
     }
     let code = input.trim();
+    if code.is_empty() || code == "all" || code == "--all" {
+        return run_all();
+    }
     match probe(code) {
         Ok(refusal) => {
             let bytes = match to_bytes(&refusal) {

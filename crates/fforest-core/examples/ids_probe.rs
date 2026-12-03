@@ -15,6 +15,7 @@ use fforest_core::ids::{
     Anchor, AnchorError, CELL_EVID, CELL_FCST, CELL_OBL, Digest32, IdError, IdGrammar, LedgerCell,
     Sha256, TenantId, expect_kind, load_id_rows, parse_typed, resolve_digest_prefix,
 };
+use fforest_core::canonical::{Value, encode, obj};
 use fforest_core::refusal::RefusalCode;
 use fforest_core::sha256::sha256;
 
@@ -246,13 +247,63 @@ fn run_step(step: &str) -> (u8, String) {
     }
 }
 
+fn run_all() -> ExitCode {
+    let cases: [(&str, u8, &str, &str); 19] = [
+        ("parse_each_kind", 0, "parsed=22", "exit 0, all 22 prefixed id kinds parsed"),
+        ("wrong_kind", 2, "FFOREST-REF-110", "exit 2, FFOREST-REF-110 on wrong kind"),
+        ("short_digest", 2, "FFOREST-REF-110", "exit 2, FFOREST-REF-110 on 11-digit digest"),
+        ("ambiguous_digest", 2, "FFOREST-REF-110", "exit 2, FFOREST-REF-110 on ambiguous 12-digit prefix"),
+        ("ids_toml_dup_prefix", 8, "FFOREST-REF-218", "exit 8, FFOREST-REF-218 on duplicate prefix"),
+        ("ids_toml_explain_without_prefix", 8, "FFOREST-REF-218", "exit 8, FFOREST-REF-218 on explain without prefix"),
+        ("anchor_golden_empty", 0, "empty=00000000", "exit 0, empty FMT-ANCHOR-1 is 00000000"),
+        ("anchor_golden_sorted", 0, "len=130", "exit 0, 3-row sorted FMT-ANCHOR-1 is 130 bytes"),
+        ("anchor_reject_order", 8, "FFOREST-REF-218", "exit 8, FFOREST-REF-218 on unsorted anchor"),
+        ("anchor_reject_duplicate", 8, "FFOREST-REF-218", "exit 8, FFOREST-REF-218 on duplicate cell"),
+        ("anchor_reject_short", 8, "FFOREST-REF-218", "exit 8, FFOREST-REF-218 on short anchor"),
+        ("anchor_reject_trailing", 8, "FFOREST-REF-218", "exit 8, FFOREST-REF-218 on trailing bytes"),
+        ("anchor_reject_cell0", 8, "FFOREST-REF-218", "exit 8, FFOREST-REF-218 on cell 0"),
+        ("ledger_cell_unlisted_cli", 2, "FFOREST-REF-110", "exit 2, FFOREST-REF-110 on unlisted LedgerCell 9"),
+        ("sha256_fips_abc", 0, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "exit 0, FIPS 180-4 sha256(abc)"),
+        ("world_join_table", 0, "Shadow+Real=None", "exit 0, NL-10 WorldKind join table"),
+        ("label_join", 0, "tier=Mnpi statutory=2", "exit 0, Label::join semilattice"),
+        ("licence_conflict", 7, "ConflictingObligation(s1)", "exit 7, ConflictingObligation on mismatched terms"),
+        ("l01_vector", 0, "2cc39783c223154fea8dfb7c1b1660f2ac2dcbd1c1de8277b0b0dd39b7e50d7d", "exit 0, L-01 BLAKE3 derive_key vector"),
+    ];
+    let mut failed = false;
+    for (step, want_rc, needle, expected) in cases {
+        let (rc, msg) = run_step(step);
+        let ok = rc == want_rc && msg.contains(needle);
+        if !ok {
+            failed = true;
+        }
+        let line = obj([
+            ("bead", Value::str("BD-030")),
+            ("exit_code", Value::Int(i128::from(rc))),
+            ("expected", Value::str(expected)),
+            ("input_sha256", Value::str(sha256(step.as_bytes()).to_hex())),
+            ("observed", Value::str(msg)),
+            ("step", Value::str(step)),
+            ("verdict", Value::str(if ok { "pass" } else { "fail" })),
+        ]);
+        println!(
+            "{}",
+            String::from_utf8(encode(&line).expect("encode")).expect("utf8")
+        );
+    }
+    if failed { ExitCode::from(8) } else { ExitCode::SUCCESS }
+}
+
 fn main() -> ExitCode {
     let mut input = String::new();
     if io::stdin().read_to_string(&mut input).is_err() {
         eprintln!("ids_probe: stdin read failed");
         return ExitCode::from(5);
     }
-    let (code, msg) = run_step(input.trim());
+    let trimmed = input.trim();
+    if trimmed.is_empty() || trimmed == "all" || trimmed == "--all" {
+        return run_all();
+    }
+    let (code, msg) = run_step(trimmed);
     if code == 0 {
         println!("{msg}");
     } else {

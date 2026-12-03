@@ -403,6 +403,7 @@ fn xtask_ci_e2e() {
             .args(["build", "-q", "-p", "xtask", "--locked"])
             .current_dir(d)
             .env("CARGO_TARGET_DIR", &t)
+            .env_remove("CARGO_PROFILE_DEV_DEBUG")
             .status()
             .ok()?
             .success();

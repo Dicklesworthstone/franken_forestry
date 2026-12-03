@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! Supervised, all-or-nothing execution of pure forestry kernels.
 //!
 //! This crate is the only forestry owner of the pinned asynchronous runtime.
@@ -28,8 +29,6 @@
 //! ```compile_fail
 //! let _ = fforest_runtime::asupersync::Cx::for_testing();
 //! ```
-
-#![forbid(unsafe_code)]
 
 mod engine;
 mod sealer;

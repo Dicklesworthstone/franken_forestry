@@ -16,7 +16,7 @@ attempt=0
 while :; do
   attempt=$((attempt + 1))
   set +e
-  CARGO_PROFILE_DEV_DEBUG=line-tables-only \
+  CARGO_PROFILE_DEV_DEBUG=line-tables-only RCH_ALLOW_FOREIGN_ARTIFACTS=1 \
     cargo run --locked --offline -q -j 1 -p fforest-core --example time_probe \
     <<<"all" >"$RAW_OUT" 2>"$RAW_ERR"
   rc=$?

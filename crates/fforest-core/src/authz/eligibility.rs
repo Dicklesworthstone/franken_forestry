@@ -241,12 +241,12 @@ pub fn check_eligibility_traced(
     u: &EligibilityUse<'_>,
 ) -> (EligibilityVerdict, Vec<RefusalCode>) {
     let mut failures = Vec::new();
-    let mut push = |code: u16| failures.push(refusal::code(code));
-
     // Step 0: recorded Denied verdict propagates first.
     if let EligibilityVerdict::Denied(code) = d.verdict {
         failures.push(code);
     }
+
+    let mut push = |code: u16| failures.push(refusal::code(code));
 
     // Step 1: world check.
     match d.kind {

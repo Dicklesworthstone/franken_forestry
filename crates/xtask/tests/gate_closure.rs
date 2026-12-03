@@ -8,7 +8,9 @@
 //! Not covered: the bead's `fail_with_fired_kill_and_verified_fallback_closes`. BD-007's closure has no input that
 //! verifies a kill's fallback (the record carries `dispositions` only; the fallback is verified "only once that bead
 //! passes", which BD-007 leaves to BD-733), so every fired kill's fallback is unverified here and that run stays open.
-//! The exhaustive property below runs over the dimensions the command can be given, fallback verified = false.
+//! The exhaustive property below runs over the dimensions the command can be given, fallback verified = false. That
+//! test and the property's verified-fallback arm belong to BD-733 (owner ruling 2026-12-02). The latest record of a
+//! run decides (owner ruling 2026-12-02; `later_record_decides`).
 
 mod closure_fixture;
 
@@ -187,6 +189,39 @@ fn unverified_record_ignored() {
         "Pass",
         "open",
         "record fails verification: ",
+    );
+}
+
+#[test]
+fn later_record_decides() {
+    // Owner ruling 2026-12-02: the latest record (highest run) of a run decides. A Pass closes run 1; a later
+    // Pending record of the same (gate, milestone, scope), made at the next commit, reopens the run and is the one
+    // the line names.
+    let fx = Fixture::new("latest", &[row_for(GATE, Case::new(Verdict::Pass))]);
+    let first = Fixture::id_of(&fx.make(GATE, Case::new(Verdict::Pass)));
+    assert_line(
+        &fx.closure("M0"),
+        &first,
+        "Pass",
+        "closed",
+        "Pass record verifies",
+    );
+    let ran = fx.record(GATE, "repo", Case::new(Verdict::Pending));
+    assert_eq!(ran.code, 0, "{} / {}", ran.stdout, ran.stderr);
+    let second = Fixture::id_of(&fx.export_of(GATE, &ran));
+    assert_ne!(first, second);
+    let c = fx.closure("M0");
+    assert_eq!(c.code, 0, "{} / {}", c.stdout, c.stderr);
+    let ls = lines(&c.stdout).expect("canonical P-8 closure lines");
+    assert_eq!(ls.len(), 1, "{}", c.stdout);
+    assert_eq!(field(&ls[0], "record").as_deref(), Some(second.as_str()));
+    assert_eq!(ls[0].get("run"), Some(&J::Int(2)));
+    assert_eq!(field(&ls[0], "verdict").as_deref(), Some("Pending"));
+    assert_eq!(
+        field(&ls[0], "state").as_deref(),
+        Some("open"),
+        "{}",
+        c.stdout
     );
 }
 

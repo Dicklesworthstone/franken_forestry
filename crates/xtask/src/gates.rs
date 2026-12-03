@@ -1954,8 +1954,19 @@ pub fn record(req: &RecordRequest) -> Result<RecordOutcome, GateError> {
         .map_err(|e| rejected(format!("cannot read Cargo.lock: {e}")))?;
     let ran = execute(&req.repo, &req.argv)?;
     let doc_bytes = ran.doc.ok_or_else(|| {
+        // Name what the check said: without it a check that failed before measuring (a control scratch copy that
+        // could not be made, say) leaves nothing to diagnose.
+        let err = String::from_utf8_lossy(&ran.stderr);
+        let mut tail: Vec<&str> = err.lines().rev().filter(|l| !l.trim().is_empty()).take(5).collect();
+        tail.reverse();
         rejected(format!(
-            "the check wrote no measurement document at ${MEASURE_ENV}; nothing written"
+            "the check wrote no measurement document at ${MEASURE_ENV}; nothing written (the check exited {}{})",
+            ran.exit,
+            if tail.is_empty() {
+                String::new()
+            } else {
+                format!("; its stderr ends: {}", tail.join(" | "))
+            }
         ))
     })?;
     let doc = parse_measure_doc(&doc_bytes)?;

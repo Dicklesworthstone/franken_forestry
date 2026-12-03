@@ -612,4 +612,121 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn tc_to_tco2e_round_trip_and_rules() {
+        let reg = UnitRegistry::embedded().unwrap();
+        let row = reg.constant("tc-to-tco2e").expect("tc-to-tco2e row");
+        assert_eq!(row.from, MeasUnit(19));
+        assert_eq!(row.to, MeasUnit(20));
+        assert_eq!(row.factor, crate::units::Ratio::new(11, 3).unwrap());
+        let ed = row.rule_edition.clone().expect("edition required");
+        let with_rule: BasisSet = [BasisTag::Rule(ed)].into_iter().collect();
+        let no_rule = BasisSet::new();
+
+        // 3 tC -> 11 tCO2e exact, and back to 3 tC exact.
+        let tc = ExactQty::new(3, 0, MeasUnit(19));
+        let co2 = reg
+            .convert_exact(tc, &with_rule, "tc-to-tco2e", 0, None)
+            .expect("exact with edition");
+        assert_eq!(co2.value, ExactQty::new(11, 0, MeasUnit(20)));
+        assert!(co2.rounding.is_none());
+        let back = reg
+            .invert_exact(co2.value, &with_rule, "tc-to-tco2e", 0, None)
+            .expect("exact inverse");
+        assert_eq!(back.value, tc);
+
+        // Missing Rule basis refuses 107.
+        assert_eq!(
+            reg.convert_exact(tc, &no_rule, "tc-to-tco2e", 0, None),
+            Err(UnitsError::UndeclaredUnitOrBasis)
+        );
+
+        // Combining tC + tCO2e refuses 109.
+        let a = reg.bind_exact(tc, with_rule.clone()).unwrap();
+        let b = reg.bind_exact(co2.value, with_rule).unwrap();
+        assert_eq!(a.checked_add(&b), Err(UnitsError::UnregisteredConversion));
+    }
+
+    #[test]
+    fn p8_exact_scale_golden() {
+        use crate::canonical;
+        use crate::units::{BasisTag, QtySpec};
+        let q = ExactQty::new(3048, 4, MeasUnit(5));
+        let bytes = canonical::to_bytes(&q).unwrap();
+        assert_eq!(
+            bytes.as_slice(),
+            include_bytes!("../../../tests/golden/units/exact_qty.json").as_slice()
+        );
+        let decoded: ExactQty = canonical::from_bytes(&bytes).unwrap();
+        assert_eq!(decoded, q);
+
+        let spec = QtySpec {
+            unit: MeasUnit(7),
+            bases: [BasisTag::Green, BasisTag::OutsideBark]
+                .into_iter()
+                .collect(),
+            scale: Some(4),
+        };
+        let sbytes = canonical::to_bytes(&spec).unwrap();
+        assert_eq!(
+            sbytes.as_slice(),
+            include_bytes!("../../../tests/golden/units/exact_qtyspec.json").as_slice()
+        );
+        let sdecoded: QtySpec = canonical::from_bytes(&sbytes).unwrap();
+        assert_eq!(sdecoded, spec);
+    }
+
+    #[test]
+    fn constant_roundtrip_within_one_unit_10k() {
+        let reg = UnitRegistry::embedded().unwrap();
+        let mut s: u64 = 0x517c_c1b7_2722_0a95;
+        let mut next = || -> u64 {
+            s ^= s << 13;
+            s ^= s >> 7;
+            s ^= s << 17;
+            s
+        };
+        let cases: &[(&str, BasisSet)] = &[
+            ("ft-to-m", BasisSet::new()),
+            ("lb-to-kg", MassGreen::tags()),
+            ("in-to-ft", BasisSet::new()),
+            (
+                "mbf-to-bf",
+                [
+                    BasisTag::Rule(RuleEditionId("doyle.v1".into())),
+                    BasisTag::Merch(MerchSpecId("logs.16ft".into())),
+                ]
+                .into_iter()
+                .collect(),
+            ),
+            (
+                "tc-to-tco2e",
+                [BasisTag::Rule(RuleEditionId("ipcc-ar6-molar-44-12".into()))]
+                    .into_iter()
+                    .collect(),
+            ),
+        ];
+        for (cid, bases) in cases {
+            let row = reg.constant(cid).expect("constant row");
+            for i in 0..2_000_u32 {
+                let scale = (i % 13) as u8;
+                let mag = (next() % 1_000_000) as i128;
+                let mantissa = if next() & 1 == 0 { mag } else { -mag };
+                let src = ExactQty::new(mantissa, scale, row.from);
+                let r = policy(RoundingRule::HalfEven, scale);
+                let fwd = reg
+                    .convert_exact(src, bases, cid, scale, Some(&r))
+                    .expect("forward");
+                let rev = reg
+                    .invert_exact(fwd.value, bases, cid, scale, Some(&r))
+                    .expect("inverse");
+                let dev = (rev.value.mantissa - src.mantissa).abs();
+                assert!(
+                    dev <= 1,
+                    "constant {cid} scale {scale} mantissa {mantissa} deviated by {dev}"
+                );
+            }
+        }
+    }
 }

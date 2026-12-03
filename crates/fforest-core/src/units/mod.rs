@@ -9,8 +9,10 @@ mod cards;
 mod color;
 mod evidence;
 mod exact;
+mod import;
 mod known;
 mod validity;
+pub use import::{ImportedQty, MissingDecl, Unregistered};
 pub use application::{
     CardApplyError, CardBinding, CardBook, CardEvaluation, MeasuredQty, apply_card,
     check_registered,

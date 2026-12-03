@@ -147,3 +147,10 @@ id = "in-to-ft"
 from = 7
 to = 6
 factor = "1/12"
+
+[[constant]]
+id = "tc-to-tco2e"
+from = 19
+to = 20
+factor = "11/3"
+rule_edition = "ipcc-ar6-molar-44-12"

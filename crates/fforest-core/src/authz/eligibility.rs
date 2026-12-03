@@ -80,9 +80,10 @@ impl Canonical for EligibilityVerdict {
             .as_int()
             .and_then(|v| u16::try_from(v).ok())
             .ok_or_else(|| CanonicalError::new(0, "invalid Denied refusal code"))?;
-        let code = refusal::row(RefusalCode(raw))
-            .map(|r| r.code)
-            .ok_or_else(|| CanonicalError::new(0, "unregistered Denied refusal code"))?;
+        let code = RefusalCode::parse(&format!("FFOREST-REF-{raw:03}"))
+            .ok()
+            .filter(|c| !c.is_retired())
+            .ok_or_else(|| CanonicalError::new(0, "unregistered or retired Denied refusal code"))?;
         Ok(Self::Denied(code))
     }
 }

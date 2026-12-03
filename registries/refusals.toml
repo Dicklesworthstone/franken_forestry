@@ -1729,7 +1729,12 @@ retired_by = []
 code = "FFOREST-REF-319"
 name = "Use restriction"
 exit = 7
+retryable = false
 owner = "28.14"
+docs = "robot-docs#FFOREST-REF-319"
+what = "Use restriction"
+fix_hint = "Obtain a current, verified, in-scope RealEligibility decision matching the tenant, purpose, and subject before use."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]
@@ -1771,7 +1776,12 @@ retired_by = []
 code = "FFOREST-REF-325"
 name = "Real world closed"
 exit = 7
+retryable = false
 owner = "28.14"
+docs = "robot-docs#FFOREST-REF-325"
+what = "Real world closed"
+fix_hint = "Open deployment and obtain a current, verified, in-scope RealAction eligibility decision before releasing a real-world effect."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]

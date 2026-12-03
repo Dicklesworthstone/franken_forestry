@@ -5,7 +5,7 @@ pub const OWNED_CODES: &[u16] = &[
     101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 113, 114, 115, 116, 117, 118, 119, 120,
     121, 122, 123, 160, 161, 165, 167, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222,
     223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241,
-    242, 243, 244, 245, 246, 247, 248, 257, 304, 308, 329, 330, 490, 491, 492, 701, 711,
+    242, 243, 244, 245, 246, 247, 248, 257, 304, 308, 319, 325, 329, 330, 490, 491, 492, 701, 711,
 ];
 pub(super) const REGISTERED_CODES: &[u16] = &[
     101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 113, 114, 115, 116, 117, 118, 119, 120,
@@ -98,6 +98,8 @@ pub const REF_248: RefusalCode = RefusalCode(248);
 pub const REF_257: RefusalCode = RefusalCode(257);
 pub const REF_304: RefusalCode = RefusalCode(304);
 pub const REF_308: RefusalCode = RefusalCode(308);
+pub const REF_319: RefusalCode = RefusalCode(319);
+pub const REF_325: RefusalCode = RefusalCode(325);
 pub const REF_329: RefusalCode = RefusalCode(329);
 pub const REF_330: RefusalCode = RefusalCode(330);
 pub const REF_490: RefusalCode = RefusalCode(490);
@@ -1124,6 +1126,36 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             docs: DocAnchor("robot-docs#FFOREST-REF-308".into()),
             what: "WorldMismatch: world mismatch or implicit Real".into(),
             fix_hint: "Pass an explicit --world binding and inspect the registered world.".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
+            code: RefusalCode(319),
+            name: "Use restriction".into(),
+            exit: ExitCode(7),
+            retryable: false,
+            retry_after_s: None,
+            owner: "28.14".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-319".into()),
+            what: "Use restriction".into(),
+            fix_hint: "Obtain a current, verified, in-scope RealEligibility decision matching the tenant, purpose, and subject before use.".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
+            code: RefusalCode(325),
+            name: "Real world closed".into(),
+            exit: ExitCode(7),
+            retryable: false,
+            retry_after_s: None,
+            owner: "28.14".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-325".into()),
+            what: "Real world closed".into(),
+            fix_hint: "Open deployment and obtain a current, verified, in-scope RealAction eligibility decision before releasing a real-world effect.".into(),
             alternatives: Vec::new(),
             alt_exits: vec![],
             retired_by: vec![],

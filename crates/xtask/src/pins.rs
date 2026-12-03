@@ -23,8 +23,8 @@
 //! never an error by itself; `admitted` on it is refused. When a RemoteRef cannot be reached for network reasons the
 //! row is reported `unchecked` and the run exits 5 with no refusal code: it never passes.
 //!
-//! Temporary clones and repositories go under the OS temp directory (`fforest-xtask-pins/`) and are left for the OS to
-//! clear: this tool deletes nothing.
+//! Temporary clones and repositories go under the OS temp directory (`fforest-xtask-pins/`) and are removed as soon
+//! as each verification finishes so repeated `xtask planted` runs stay bounded in disk usage.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -725,20 +725,35 @@ impl Git {
         commit: &str,
         tree: &str,
     ) -> Result<(), Check> {
+        struct TempDirGuard(PathBuf);
+        impl Drop for TempDirGuard {
+            fn drop(&mut self) {
+                let _ = fs::remove_dir_all(&self.0);
+            }
+        }
         let dir = self.fresh_dir("clone").map_err(Check::Refused)?;
-        let out = self
-            .cmd()
-            .args([
-                "clone",
-                "--quiet",
-                "--bare",
-                "--no-local",
-                "--no-hardlinks",
-                remote,
-            ])
-            .arg(&dir)
-            .output()
-            .map_err(|e| Check::Refused(format!("git clone: {e}")))?;
+        let _guard = TempDirGuard(dir.clone());
+        let http = remote.starts_with("https://") || remote.starts_with("http://");
+        let clone = |blobless: bool| {
+            let mut args = vec!["clone", "--quiet", "--bare", "--no-local", "--no-hardlinks"];
+            if blobless {
+                args.push("--filter=blob:none");
+            }
+            args.push(remote);
+            self.cmd()
+                .args(&args)
+                .arg(&dir)
+                .output()
+                .map_err(|e| Check::Refused(format!("git clone: {e}")))
+        };
+        let mut out = clone(http)?;
+        if http && !out.status.success() {
+            let err = String::from_utf8_lossy(&out.stderr);
+            if err.to_ascii_lowercase().contains("filter") {
+                let _ = fs::remove_dir_all(&dir);
+                out = clone(false)?;
+            }
+        }
         if !out.status.success() {
             let err = String::from_utf8_lossy(&out.stderr).trim().to_owned();
             return Err(if network_failure(remote, &err) {
@@ -782,6 +797,12 @@ impl Git {
         tree: &str,
         sha256_format: bool,
     ) -> Result<(), Check> {
+        struct TempDirGuard(PathBuf);
+        impl Drop for TempDirGuard {
+            fn drop(&mut self) {
+                let _ = fs::remove_dir_all(&self.0);
+            }
+        }
         let bytes = fs::read(file).map_err(|e| {
             Check::Refused(format!(
                 "bundle `{}` cannot be read ({e}); the lead places the owner's bundle there",
@@ -796,6 +817,7 @@ impl Git {
             )));
         }
         let dir = self.fresh_dir("bundle").map_err(Check::Refused)?;
+        let _guard = TempDirGuard(dir.clone());
         let format = if sha256_format {
             "--object-format=sha256"
         } else {
@@ -856,6 +878,8 @@ pub fn judge_git_pins(
 ) -> (Vec<Finding>, Vec<PinStatus>) {
     let mut findings = Vec::new();
     let mut statuses = Vec::new();
+    let mut remote_cache: BTreeMap<(String, String, String, String), Result<(), Check>> =
+        BTreeMap::new();
     for r in rows {
         if let Pin::GitRev { pin, fallback } = &r.pin {
             if pin.tag.as_deref().is_none_or(|t| t.trim().is_empty()) {
@@ -905,7 +929,16 @@ pub fn judge_git_pins(
                         Ok(())
                     }
                     Retrieval::RemoteRef { remote, refname } => {
-                        git.remote_ref(remote, refname, &commit, &tree)
+                        let key = (
+                            remote.clone(),
+                            refname.clone(),
+                            commit.clone(),
+                            tree.clone(),
+                        );
+                        remote_cache
+                            .entry(key)
+                            .or_insert_with(|| git.remote_ref(remote, refname, &commit, &tree))
+                            .clone()
                     }
                     Retrieval::Bundle { sha256: s, .. } => {
                         let hex: String = s.0.iter().map(|b| format!("{b:02x}")).collect();

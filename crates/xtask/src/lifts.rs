@@ -1137,7 +1137,23 @@ pub fn fill_mirror(git: &Git, root: &Path, mirror: &Path, pin: &GitPin) -> Resul
     match &pin.retrieval {
         Retrieval::RemoteRef { remote, refname } => {
             let spec = format!("+{refname}:{refname}");
-            git_text(git, mirror, &["fetch", "--quiet", remote, &spec]).map_err(|e| {
+            let http = remote.starts_with("https://") || remote.starts_with("http://");
+            let fetched = if http {
+                match git_text(
+                    git,
+                    mirror,
+                    &["fetch", "--quiet", "--filter=blob:none", remote, &spec],
+                ) {
+                    Ok(s) => Ok(s),
+                    Err(e) if e.to_ascii_lowercase().contains("filter") => {
+                        git_text(git, mirror, &["fetch", "--quiet", remote, &spec])
+                    }
+                    Err(e) => Err(e),
+                }
+            } else {
+                git_text(git, mirror, &["fetch", "--quiet", remote, &spec])
+            };
+            fetched.map_err(|e| {
                 if pins::network_failure(remote, &e) {
                     Check::Unchecked(format!("{remote} could not be reached ({e})"))
                 } else {

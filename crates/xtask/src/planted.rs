@@ -919,6 +919,18 @@ fn fixture_touches_pins_or_lifts(fx: &Fixture) -> bool {
     })
 }
 
+fn fixture_touches_lifts_or_code(fx: &Fixture) -> bool {
+    if fixture_touches_pins_or_lifts(fx) {
+        return true;
+    }
+    files_under(&fx.dir).iter().any(|rel| {
+        rel.starts_with("crates/fforest-core/")
+            || rel.starts_with("crates/xtask/")
+            || rel.contains("Cargo.toml")
+            || rel.contains("Cargo.lock")
+    })
+}
+
 fn copy_tree_raw(from: &Path, to: &Path) -> Result<(), String> {
     for rel in files_under(from) {
         link_into(&from.join(&rel), &to.join(&rel))?;
@@ -1005,10 +1017,18 @@ impl Runner {
         // Seed already-fetched bare lift-origin mirrors into the ignored target/lifts/origins dir when the fixture
         // does not touch stack pins, lifts.toml, or patches/, avoiding 50+ redundant network clones while keeping
         // fill_mirror's commit and retrieval verification intact.
-        let cached_origins = self.root.join("target/lifts/origins");
-        if cached_origins.is_dir() && !fixture_touches_pins_or_lifts(fx) {
-            let dest = tree.join("target/lifts/origins");
-            let _ = copy_tree_raw(&cached_origins, &dest);
+        if !fixture_touches_pins_or_lifts(fx) {
+            let run_origins = self.scratch.join("_lift_origins");
+            let cached_origins = if run_origins.is_dir() {
+                Some(run_origins)
+            } else {
+                let root_origins = self.root.join("target/lifts/origins");
+                root_origins.is_dir().then_some(root_origins)
+            };
+            if let Some(src) = cached_origins {
+                let dest = tree.join("target/lifts/origins");
+                let _ = copy_tree_raw(&src, &dest);
+            }
         }
         Ok((tree, home, subst))
     }
@@ -1024,20 +1044,44 @@ impl Runner {
             }
         };
         let target = self.scratch.join(format!("{}.target", fx.id));
-        let runs: Vec<Ran> = plan(&fx.expect, &subst)
-            .iter()
-            .map(|s| self.execute(s, &tree, home.as_deref(), &target))
-            .collect();
+        let lifts_target = if fixture_touches_lifts_or_code(fx) {
+            target.clone()
+        } else {
+            self.scratch.join("_lifts_target")
+        };
+        let mut runs = Vec::new();
         let mut log = String::new();
-        for r in &runs {
+        for s in plan(&fx.expect, &subst) {
+            let step_target = match &s {
+                Step::Xtask(argv) if argv.first().map(String::as_str) == Some("check-lifts") => {
+                    &lifts_target
+                }
+                _ => &target,
+            };
+            let t0 = std::time::Instant::now();
+            let r = self.execute(&s, &tree, home.as_deref(), step_target);
+            let ms = t0.elapsed().as_millis();
             log.push_str(&format!(
-                "==== {} (exit {})\n{}\n",
+                "==== {} (exit {}, {}ms)\n{}\n",
                 r.step.label(),
                 r.exit,
+                ms,
                 r.output
             ));
+            runs.push(r);
         }
         let _ = fs::write(self.scratch.join(format!("{}.log", fx.id)), log);
+        if !fixture_touches_pins_or_lifts(fx) {
+            let run_origins = self.scratch.join("_lift_origins");
+            let tree_origins = tree.join("target/lifts/origins");
+            let lifts_ok = runs.iter().any(|r| {
+                matches!(&r.step, Step::Xtask(a) if a.first().map(String::as_str) == Some("check-lifts"))
+                    && r.exit == 0
+            });
+            if lifts_ok && !run_origins.is_dir() && tree_origins.is_dir() {
+                let _ = copy_tree_raw(&tree_origins, &run_origins);
+            }
+        }
         let outcome = judge(fx, &runs);
         // Keep `<id>.log` always; remove bulky scratch trees and targets on Pass so repeated
         // `xtask planted` runs inside `xtask ci` stay bounded in disk and inode usage.
@@ -1060,7 +1104,7 @@ pub fn run_all(
     fixtures: Vec<Result<Fixture, Malformed>>,
     closed: &BTreeSet<String>,
 ) -> Vec<Outcome> {
-    fixtures
+    let out = fixtures
         .into_iter()
         .map(|f| {
             let o = match f {
@@ -1078,7 +1122,10 @@ pub fn run_all(
             eprintln!("planted: {} {}", o.status.name(), o.fixture);
             o
         })
-        .collect()
+        .collect();
+    let _ = fs::remove_dir_all(runner.scratch.join("_lifts_target"));
+    let _ = fs::remove_dir_all(runner.scratch.join("_lift_origins"));
+    out
 }
 
 /// `xtask planted [--root DIR] [--only ID]... [--beads PATH] [--out PATH]`: 0 when no fixture fails, 8

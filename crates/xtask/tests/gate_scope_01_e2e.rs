@@ -200,7 +200,13 @@ fn tree_files(root: &Path) -> Vec<String> {
             .filter(|p| !p.is_empty())
             .map(str::to_owned)
             .collect(),
-        None => planted::files_under(root),
+        None => planted::files_under_pruned(root, |d| {
+            let top = d.split('/').next().unwrap_or("");
+            d.split('/').any(|c| c == "target")
+                || (top.starts_with('.') && top != ".github")
+                || d == "e2e/logs"
+                || d.starts_with("e2e/logs/")
+        }),
     };
     let mut out: Vec<String> = all
         .into_iter()

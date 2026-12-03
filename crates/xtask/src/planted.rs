@@ -239,15 +239,19 @@ fn slash(p: &Path) -> String {
     p.to_string_lossy().replace('\\', "/")
 }
 
-/// The files under `dir`, relative and sorted.
-pub fn files_under(dir: &Path) -> Vec<String> {
+/// The files under `dir`, relative and sorted, skipping any directory for which `skip_dir` returns true before
+/// descending into it.
+pub fn files_under_pruned(dir: &Path, mut skip_dir: impl FnMut(&str) -> bool) -> Vec<String> {
     let mut out = Vec::new();
     let mut stack = vec![PathBuf::new()];
     while let Some(rel) = stack.pop() {
         for e in fs::read_dir(dir.join(&rel)).into_iter().flatten().flatten() {
             let child = rel.join(e.file_name());
             if e.file_type().is_ok_and(|t| t.is_dir()) {
-                stack.push(child);
+                let s = slash(&child);
+                if !skip_dir(&s) {
+                    stack.push(child);
+                }
             } else {
                 out.push(slash(&child));
             }
@@ -255,6 +259,11 @@ pub fn files_under(dir: &Path) -> Vec<String> {
     }
     out.sort();
     out
+}
+
+/// The files under `dir`, relative and sorted.
+pub fn files_under(dir: &Path) -> Vec<String> {
+    files_under_pruned(dir, |_| false)
 }
 
 const SPECIAL: [&str; 4] = ["expect.toml", "origin/", "origin-local/", "cargo_home/"];
@@ -309,15 +318,14 @@ pub fn tree_files(root: &Path) -> Vec<String> {
             .filter(|p| !p.is_empty())
             .map(str::to_owned)
             .collect(),
-        None => files_under(root)
-            .into_iter()
-            .filter(|p| {
-                let top = p.split('/').next().unwrap_or("");
-                !p.contains('/')
-                    || (top != "target"
-                        && (!top.starts_with('.') || top == ".beads" || top == ".github"))
-            })
-            .collect(),
+        None => files_under_pruned(root, |d| {
+            let top = d.split('/').next().unwrap_or("");
+            d.split('/').any(|c| c == "target")
+                || (top.starts_with('.') && top != ".beads" && top != ".github")
+                || NOT_COPIED
+                    .iter()
+                    .any(|p| d == p.trim_end_matches('/') || d.starts_with(p))
+        }),
     };
     let mut out: Vec<String> = all
         .into_iter()

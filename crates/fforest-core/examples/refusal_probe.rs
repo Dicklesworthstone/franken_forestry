@@ -17,12 +17,15 @@ use fforest_core::refusal::{
 };
 use fforest_core::sha256::sha256;
 
-fn probe(code: &str) -> Result<Refusal, String> {
+fn probe(code: &str) -> Result<(Refusal, Option<VerbTable>), String> {
     match code {
-        "110" => Ok(Refusal::from(IdError::WrongKind {
-            expected: "ClaimId".into(),
-            got: "ForecastId".into(),
-        })),
+        "110" => Ok((
+            Refusal::from(IdError::WrongKind {
+                expected: "ClaimId".into(),
+                got: "ForecastId".into(),
+            }),
+            None,
+        )),
         "214" => Refusal::builder_at(REF_214, "claim.head")
             .and_then(|b| {
                 b.stale(StaleRef {
@@ -32,17 +35,18 @@ fn probe(code: &str) -> Result<Refusal, String> {
                 })
             })
             .and_then(|b| b.build())
+            .map(|r| (r, None))
             .map_err(|e| e.to_string()),
-        "218" => Refusal::at(REF_218, "canonical").map_err(|e| e.to_string()),
-        "238" => Refusal::at(REF_238, "ledger.head").map_err(|e| e.to_string()),
-        "244" => Refusal::at(REF_244, "ensemble.space").map_err(|e| e.to_string()),
-        "245" => Refusal::at(REF_245, "ledger.store").map_err(|e| e.to_string()),
-        "246" => Refusal::at(REF_246, "determinism.scan").map_err(|e| e.to_string()),
-        "247" => Refusal::at(REF_247, "human_act.verify").map_err(|e| e.to_string()),
-        "248" => Refusal::at(REF_248, "units.efactor").map_err(|e| e.to_string()),
-        "304" => Refusal::at(REF_304, "effect.authority").map_err(|e| e.to_string()),
-        "308" => Refusal::at(REF_308, "world.context").map_err(|e| e.to_string()),
-        "329" => Refusal::at(REF_329, "effect.replay").map_err(|e| e.to_string()),
+        "218" => Refusal::at(REF_218, "canonical").map(|r| (r, None)).map_err(|e| e.to_string()),
+        "238" => Refusal::at(REF_238, "ledger.head").map(|r| (r, None)).map_err(|e| e.to_string()),
+        "244" => Refusal::at(REF_244, "ensemble.space").map(|r| (r, None)).map_err(|e| e.to_string()),
+        "245" => Refusal::at(REF_245, "ledger.store").map(|r| (r, None)).map_err(|e| e.to_string()),
+        "246" => Refusal::at(REF_246, "determinism.scan").map(|r| (r, None)).map_err(|e| e.to_string()),
+        "247" => Refusal::at(REF_247, "human_act.verify").map(|r| (r, None)).map_err(|e| e.to_string()),
+        "248" => Refusal::at(REF_248, "units.efactor").map(|r| (r, None)).map_err(|e| e.to_string()),
+        "304" => Refusal::at(REF_304, "effect.authority").map(|r| (r, None)).map_err(|e| e.to_string()),
+        "308" => Refusal::at(REF_308, "world.context").map(|r| (r, None)).map_err(|e| e.to_string()),
+        "329" => Refusal::at(REF_329, "effect.replay").map(|r| (r, None)).map_err(|e| e.to_string()),
         "330" => Refusal::builder_at(REF_330, "effect.execute")
             .and_then(|b| {
                 b.role_required(
@@ -51,6 +55,7 @@ fn probe(code: &str) -> Result<Refusal, String> {
                 )
             })
             .and_then(|b| b.build())
+            .map(|r| (r, None))
             .map_err(|e| e.to_string()),
         "224" => {
             // Exercise forecast register template with four {x} caller placeholders when verb is registered at M1.
@@ -67,16 +72,36 @@ fn probe(code: &str) -> Result<Refusal, String> {
                 Milestone::M1,
             )
             .map_err(|e| e.to_string())?;
-            Refusal::builder_with(
+            let r = Refusal::builder_with(
                 REF_224,
                 Locator::new("forecast.registration").map_err(|e| e.to_string())?,
                 RegistryRef("registries/refusals.toml#FFOREST-REF-224".into()),
                 &verbs,
             )
             .and_then(|b| b.build())
-            .map_err(|e| e.to_string())
+            .map_err(|e| e.to_string())?;
+            Ok((r, Some(verbs)))
         }
         other => Err(format!("unknown refusal_probe code: {other}")),
+    }
+}
+
+fn encode_and_roundtrip(refusal: &Refusal, verbs: Option<&VerbTable>) -> Result<Vec<u8>, String> {
+    match verbs {
+        Some(v) => {
+            let bytes = refusal.to_canonical_with(v).map_err(|e| format!("encode error: {e}"))?;
+            if Refusal::from_canonical_with(&bytes, v).ok().as_ref() != Some(refusal) {
+                return Err("roundtrip mismatch".into());
+            }
+            Ok(bytes)
+        }
+        None => {
+            let bytes = to_bytes(refusal).map_err(|e| format!("encode error: {e}"))?;
+            if from_bytes::<Refusal>(&bytes).ok().as_ref() != Some(refusal) {
+                return Err("roundtrip mismatch".into());
+            }
+            Ok(bytes)
+        }
     }
 }
 
@@ -103,15 +128,14 @@ fn run_all() -> ExitCode {
     let mut failed = false;
     for (step, code, want_rc, needle, expected) in cases {
         let (rc, obs, ok) = match probe(code) {
-            Ok(refusal) => match to_bytes(&refusal) {
+            Ok((refusal, verbs)) => match encode_and_roundtrip(&refusal, verbs.as_ref()) {
                 Ok(bytes) => {
-                    let rt_ok = from_bytes::<Refusal>(&bytes).ok().as_ref() == Some(&refusal);
                     let text = String::from_utf8_lossy(&bytes).into_owned();
                     let exit = refusal.exit().0;
-                    let pass = rt_ok && exit == want_rc && text.contains(needle);
+                    let pass = exit == want_rc && text.contains(needle);
                     (exit, text, pass)
                 }
-                Err(e) => (8, format!("encode error: {e}"), false),
+                Err(e) => (8, e, false),
             },
             Err(e) => (2, e, false),
         };
@@ -146,21 +170,16 @@ fn main() -> ExitCode {
         return run_all();
     }
     match probe(code) {
-        Ok(refusal) => {
-            let bytes = match to_bytes(&refusal) {
-                Ok(b) => b,
-                Err(e) => {
-                    eprintln!("refusal_probe encode error: {e}");
-                    return ExitCode::from(8);
-                }
-            };
-            if from_bytes::<Refusal>(&bytes).ok().as_ref() != Some(&refusal) {
-                eprintln!("refusal_probe: roundtrip mismatch");
-                return ExitCode::from(8);
+        Ok((refusal, verbs)) => match encode_and_roundtrip(&refusal, verbs.as_ref()) {
+            Ok(bytes) => {
+                println!("{}", String::from_utf8_lossy(&bytes));
+                ExitCode::from(refusal.exit().0)
             }
-            println!("{}", String::from_utf8_lossy(&bytes));
-            ExitCode::from(refusal.exit().0)
-        }
+            Err(e) => {
+                eprintln!("refusal_probe {e}");
+                ExitCode::from(8)
+            }
+        },
         Err(msg) => {
             eprintln!("{msg}");
             ExitCode::from(2)

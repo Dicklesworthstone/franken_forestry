@@ -8,7 +8,7 @@
 //! `registry_validate`).
 #![forbid(unsafe_code)]
 
-use fforest_core::canonical::{self, Canonical};
+use fforest_core::canonical;
 use fforest_core::refusal::{REF_105, REF_109, REF_210, REF_218, Refusal};
 use fforest_core::sha256::sha256;
 use fforest_core::units::{
@@ -227,7 +227,7 @@ fn run_batch() -> bool {
         scale: None,
     };
     let bytes = canonical::to_bytes(&spec).unwrap();
-    let decoded = fforest_core::units::QtySpec::from_bytes(&bytes).unwrap();
+    let decoded: fforest_core::units::QtySpec = canonical::from_bytes(&bytes).unwrap();
     ok &= decoded == spec;
 
     ok

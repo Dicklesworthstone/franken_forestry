@@ -1,0 +1,308 @@
+# registries/upstream_asks.toml (FMT-ASK-1, BD-454), §30.6 TOML subset; each §34.4 range row expands to one row per id.
+# Sorted in §34.4 table order (FSIM, FSCI, FSQL, FMCP, ASUP, FA, SUITE; ascending n within a prefix).
+
+[[ask]]
+id = "UA-FSIM-1"
+target = "frankensim"
+request = "pack P1 (§32.4)"
+anchor = "§32.1"
+fallback = "labelled twin (§32.5)"
+needed = "M1"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FSIM-2"
+target = "frankensim"
+request = "pack P2 (§32.4)"
+anchor = "§32.1"
+fallback = "labelled twin (§32.5)"
+needed = "M1"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FSIM-3"
+target = "frankensim"
+request = "pack P3a (§32.4)"
+anchor = "§32.1"
+fallback = "labelled twin (§32.5)"
+needed = "M1"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FSIM-4"
+target = "frankensim"
+request = "pack P3b (§32.4)"
+anchor = "§32.1"
+fallback = "labelled twin (§32.5)"
+needed = "M2"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FSIM-5"
+target = "frankensim"
+request = "pack P3c (§32.4)"
+anchor = "§32.1"
+fallback = "labelled twin (§32.5); M2 remainder (§32.4 P3c M1–M2)"
+needed = "M1"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FSIM-6"
+target = "frankensim"
+request = "pack P5a (§32.4)"
+anchor = "§32.1"
+fallback = "labelled twin (§32.5); handbook-fitted surfaces on the landed EMC"
+needed = "M2"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FSIM-7"
+target = "frankensim"
+request = "pack P5b (§32.4)"
+anchor = "§32.1"
+fallback = "labelled twin (§32.5); no char contrast"
+needed = "M3"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FSIM-8"
+target = "frankensim"
+request = "schema ask S-1 (§32.6)"
+anchor = "§32.6 FACT column"
+fallback = "§32.6 fail-closed convention"
+needed = "M1"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FSIM-9"
+target = "frankensim"
+request = "schema ask S-2 (§32.6)"
+anchor = "§32.6 FACT column"
+fallback = "§32.6 fail-closed convention"
+needed = "M1"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FSIM-10"
+target = "frankensim"
+request = "schema ask S-3 (§32.6)"
+anchor = "§32.6 FACT column"
+fallback = "§32.6 fail-closed convention"
+needed = "M2"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FSIM-11"
+target = "frankensim"
+request = "schema ask S-4 (§32.6)"
+anchor = "§32.6 FACT column"
+fallback = "§32.6 fail-closed convention"
+needed = "M2"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FSIM-12"
+target = "frankensim"
+request = "reconvergence: GATE-FSIM-01's four conditions"
+anchor = "§30.1; §32.1"
+fallback = "worker closure and lifts"
+needed = "M4"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FSIM-13"
+target = "frankensim"
+request = "Sobol direction numbers beyond 10 dims"
+anchor = "qmc.rs:22,31"
+fallback = "≤ 10 QMC dims, rest keyed Philox"
+needed = "M2"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FSCI-1"
+target = "frankenscipy"
+request = "tagged sparse LP/MILP, warm-started B&B, MILP dual bounds"
+anchor = "v0.5.1 dense inputs/basis (`crates/fsci-opt/src/linprog.rs:208–216,769–781`); §16 owns scale and solver gate"
+fallback = "exact small instances; HiGHS test Oracle; §16 B4-SOLVE"
+needed = "M2"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FSCI-2"
+target = "frankenscipy"
+request = "raise or tile `MAX_RBF_POINTS = 4096`"
+anchor = "`fsci-interpolate/src/lib.rs:6227` (v0.5.1)"
+fallback = "tiled local interpolation; refuse above cap"
+needed = "none"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FSCI-3"
+target = "frankenscipy"
+request = "`license-file` matching its rider `LICENSE`, shipped in each crate"
+anchor = "§30.7"
+fallback = "G-RIDER reads repo `LICENSE` text"
+needed = "M0"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FSQL-1"
+target = "frankensqlite"
+request = "crates.io release on asupersync ^0.7"
+anchor = "§30.1"
+fallback = "separate ingest (ADR-SUB-03)"
+needed = "M2"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FMCP-1"
+target = "fastmcp_rust"
+request = "release on asupersync 0.7.x and the suite toolchain"
+anchor = "§30.1"
+fallback = "MCP closure"
+needed = "M2"
+status = "Drafted"
+
+[[ask]]
+id = "UA-ASUP-1"
+target = "asupersync"
+request = "reconcile IO-capability docs (`README.md:55` vs `:340–343`, ASUP-E009) at a tag"
+anchor = "MOR Part B"
+fallback = "IO only in runtime and V layer"
+needed = "M1"
+status = "Drafted"
+
+[[ask]]
+id = "UA-ASUP-2"
+target = "asupersync"
+request = "feed the 12 of 24 unfed LabRuntime oracles"
+anchor = "E111"
+fallback = "own protocol oracles (INV-CX-5)"
+needed = "M1"
+status = "Drafted"
+
+[[ask]]
+id = "UA-ASUP-3"
+target = "asupersync"
+request = "CPU-bound kernel pattern; spawn cost re-measured on 0.7.x"
+anchor = "E113 at `791a2e356`"
+fallback = "task per replicate; own benchmark"
+needed = "M1"
+status = "Drafted"
+
+[[ask]]
+id = "UA-ASUP-4"
+target = "asupersync"
+request = "a tagged 0.7.x patch when HEAD fixes are needed"
+anchor = "§30.1"
+fallback = "pin `=0.7.0`, no git rev"
+needed = "none"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FA-1"
+target = "FA"
+request = "units (short ton, tonne, MBF, m³, cord, CCF, acre, ha, tCO2e)"
+anchor = "P3C §25.1; E077, E080, E081"
+fallback = "money legs + memo (ADR-ACCT-04)"
+needed = "M4"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FA-2"
+target = "FA"
+request = "custom dimension kinds (tax blocks vs GAAP pools)"
+anchor = "P3C §25.1; E077, E080, E081"
+fallback = "chart-leaf encoding"
+needed = "M4"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FA-3"
+target = "FA"
+request = "cross-book consolidation (translation, CTA, unrealized-profit elimination; same-book exists, §34.3)"
+anchor = "P3C §25.1; E077, E080, E081"
+fallback = "per-entity statements"
+needed = "M4"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FA-4"
+target = "FA"
+request = "authenticated segregation of duties"
+anchor = "P3C §25.1; E077, E080, E081"
+fallback = "release via `fforest-authd`"
+needed = "M4"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FA-5"
+target = "FA"
+request = "close-run cap >16"
+anchor = "P3C §25.1; E077, E080, E081"
+fallback = "two close runs"
+needed = "M4"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FA-6"
+target = "FA"
+request = "units-of-production depletion schedule with supersession"
+anchor = "R4 §10 P1"
+fallback = "computed in §25, posted as money"
+needed = "M4"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FA-7"
+target = "FA"
+request = "fair-value remeasurement, non-currency `Rate` docs (IAS 41) (after UA-FA-6)"
+anchor = "R4 §10 P1"
+fallback = "marks in pack"
+needed = "M4"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FA-8"
+target = "FA"
+request = "doc kinds (cruise, scale ticket, appraisal, deed, permit)"
+anchor = "R4 §10 P1"
+fallback = "generic kind + tag"
+needed = "M4"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FA-9"
+target = "FA"
+request = "Supported read-only same-book outcome lookup returning intent/evidence, entry, retained plan certificate and verifiable same-head absence (wire key + Original batch id)"
+anchor = "§34.3 case 12; OPEN-ACCT-4"
+fallback = "506 held, signed outbox/Workpapers, Real release held"
+needed = "M4"
+status = "Drafted"
+
+[[ask]]
+id = "UA-FA-10"
+target = "FA"
+request = "Native external-subledger detail on Adjusting entries (`b91345bc` extension 30 is Original-only)"
+anchor = "`external_subledger.toml`; §34.3 case 6"
+fallback = "Adjusting stays OPEN-ACCT-6; Workpaper memo only"
+needed = "M4"
+status = "Drafted"
+
+[[ask]]
+id = "UA-SUITE-1"
+target = "suite owners"
+request = "one toolchain (2026-07-06 and 2026-08-25 → 2026-08-31)"
+anchor = "X-B1-7; R5 §7.5 U-7"
+fallback = "a closure per toolchain"
+needed = "none"
+status = "Drafted"
+
+[[ask]]
+id = "UA-SUITE-2"
+target = "owner"
+request = "suite geospatial crate from `fforest-geo` and `fmine-crs`; one CRS registry"
+anchor = "P00-C04"
+fallback = "local `fforest-geo`"
+needed = "M3"
+status = "Drafted"

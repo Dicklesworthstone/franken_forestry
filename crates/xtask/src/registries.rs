@@ -31,6 +31,8 @@ use crate::gates::{self, MeasureDoc, Milestone, controls};
 use crate::refusals;
 use crate::toml;
 
+pub mod asks;
+
 pub const PARTS_DIR: &str = "planning/plan_parts";
 pub const REGISTRIES_DIR: &str = "registries";
 /// FFOREST-REF-528 RegistryCitationMissing (§30.9).
@@ -112,6 +114,8 @@ pub struct Inputs {
     pub refusals: refusals::Registry,
     /// The `registries/gates.toml` row ids.
     pub gate_rows: Vec<String>,
+    /// Raw bytes of `registries/upstream_asks.toml` (FMT-ASK-1, BD-454), when present.
+    pub asks: Option<Vec<u8>>,
 }
 
 // ------------------------------------------------------------------------------------------------ sections
@@ -725,6 +729,8 @@ pub struct Outcome {
     pub pending: Vec<(String, String)>,
     pub refusals: Vec<RegError>,
     pub tally: Tally,
+    /// §34.4 upstream-ask check summary (BD-454) when `registries/upstream_asks.toml` is present.
+    pub asks: Option<asks::AskCheckOutcome>,
 }
 
 /// The rules over loaded inputs.
@@ -909,6 +915,13 @@ pub fn evaluate(inp: &Inputs) -> Outcome {
 
     tally.gate_rows_failed += since(&out, &mut seen);
 
+    let asks_outcome = inp.asks.as_ref().map(|bytes| {
+        let ao = asks::check_asks(&inp.parts, asks::REGISTRY, bytes);
+        out.extend(ao.findings.iter().cloned());
+        ao
+    });
+    tally.catalogue_mismatches += since(&out, &mut seen);
+
     Outcome {
         active: inp.allow.active,
         h1_rows: rows.len(),
@@ -917,6 +930,7 @@ pub fn evaluate(inp: &Inputs) -> Outcome {
         pending,
         refusals: out,
         tally,
+        asks: asks_outcome,
     }
 }
 
@@ -1008,6 +1022,14 @@ pub fn load(root: &Path) -> Result<Inputs, RegError> {
         .into_iter()
         .map(|g| g.id)
         .collect();
+    let asks = {
+        let p = root.join(asks::REGISTRY);
+        if p.is_file() {
+            Some(fs::read(&p).map_err(|e| io_error(format!("`{}`: {e}", asks::REGISTRY)))?)
+        } else {
+            None
+        }
+    };
     Ok(Inputs {
         parts,
         root_plan,
@@ -1017,6 +1039,7 @@ pub fn load(root: &Path) -> Result<Inputs, RegError> {
         allow,
         refusals: refusal_registry,
         gate_rows,
+        asks,
     })
 }
 
@@ -1155,9 +1178,15 @@ pub fn report(result: &Result<Outcome, RegError>) -> (u8, String, String) {
         let _ = writeln!(out, "pending {g} {m}");
     }
     if o.refusals.is_empty() {
+        let asks_suffix = o.asks.as_ref().map_or_else(String::new, |a| {
+            format!(
+                "; asks: {} expected, {} present, {} omitted, {} extra",
+                a.expected, a.present, a.omitted, a.extra
+            )
+        });
         let _ = writeln!(
             out,
-            "check-registries: ok: {} App. H.1 rows, {} register lines, {} gate rows ({} §36 gates pending)",
+            "check-registries: ok: {} App. H.1 rows, {} register lines, {} gate rows ({} §36 gates pending){asks_suffix}",
             o.h1_rows,
             o.register_lines,
             o.gate_rows,

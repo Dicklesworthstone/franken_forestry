@@ -714,7 +714,7 @@ pub fn check_asks(parts: &[Doc], file: &str, bytes: &[u8]) -> AskCheckOutcome {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::registries::load_parts;
+    use crate::registries::{REFUSAL_CODE, load_parts};
     use crate::testkit::splitmix;
     use std::fs;
     use std::path::PathBuf;

@@ -1,0 +1,11 @@
+--- a/crates/fs-math/src/dd.rs
++++ b/crates/fforest-core/src/lift/dd.rs
+@@ -16,7 +16,7 @@
+ //! by construction. Quad-double (the ladder's top rung) is deliberately
+ //! deferred: dd covers every current oracle need (recorded on 6ys.12).
+ 
+-use crate::eft::{quick_two_sum, two_prod, two_sum};
++use crate::lift::eft::{quick_two_sum, two_prod, two_sum};
+ 
+ /// A double-double value: unevaluated sum `hi + lo`, normalized.
+ #[derive(Debug, Clone, Copy, PartialEq, Default)]

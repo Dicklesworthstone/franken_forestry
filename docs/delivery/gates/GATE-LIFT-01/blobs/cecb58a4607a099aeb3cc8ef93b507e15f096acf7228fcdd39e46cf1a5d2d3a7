@@ -1,0 +1,20 @@
+--- a/crates/fs-eproc/src/hardening.rs
++++ b/crates/fforest-verify/src/monitors/eproc/hardening.rs
+@@ -24,7 +24,7 @@
+ //!   to coverage), and admission math reserves the per-claim share up
+ //!   front.
+ 
+-use crate::{BettingEProcess, assert_valid_alpha, combine_average, e_benjamini_hochberg};
++use super::{BettingEProcess, assert_valid_alpha, combine_average, e_benjamini_hochberg};
+ use core::fmt::Write as _;
+ use std::collections::BTreeMap;
+ 
+@@ -222,7 +222,7 @@
+         // Averaging the two e-processes preserves validity under arbitrary
+         // dependence and spends alpha ONCE for this two-sided decision.
+         let log_e = combine_average(&[self.up.log_e_value(), self.down.log_e_value()]);
+-        let drifted = log_e >= -fs_math::det::ln(self.alpha);
++        let drifted = log_e >= -fforest_core::lift::det::ln(self.alpha);
+         if drifted && self.fired_at == 0 {
+             self.fired_at = self.seen;
+         }

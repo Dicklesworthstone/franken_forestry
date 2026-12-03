@@ -1,0 +1,1 @@
+{"archive_tree":"a74928e5e67135f4d5436ccd67fbb3fb20f8fc0b","argv":["bash","crates/xtask/golden_gen/run.sh","L-04"],"stdout_blake3":"6d65b5bfd17763b8568a08db414918b7d13aa2552884d5db4760a9a970f7f564","toolchain":"nightly-2026-07-06"}

@@ -1,0 +1,11 @@
+--- a/crates/fs-eproc/src/lib.rs
++++ b/crates/fforest-verify/src/monitors/eproc.rs
+@@ -33,7 +33,7 @@
+ 
+ use core::fmt;
+ 
+-use fs_math::det;
++use fforest_core::lift::det;
+ 
+ /// Crate version, re-exported for provenance stamping.
+ pub const VERSION: &str = env!("CARGO_PKG_VERSION");

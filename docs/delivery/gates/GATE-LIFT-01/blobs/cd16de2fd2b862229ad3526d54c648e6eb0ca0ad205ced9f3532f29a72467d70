@@ -1,0 +1,115 @@
+--- a/crates/fs-math/src/det.rs
++++ b/crates/fforest-core/src/lift/det.rs
+@@ -160,7 +160,7 @@
+         return f64::NAN;
+     }
+     let (r, quadrant) = if x.abs() > TRIG_DOMAIN {
+-        crate::payne::reduce_pio2_large(x)
++        crate::lift::payne::reduce_pio2_large(x)
+     } else {
+         reduce_pio2(x)
+     };
+@@ -179,7 +179,7 @@
+         return f64::NAN;
+     }
+     let (r, quadrant) = if x.abs() > TRIG_DOMAIN {
+-        crate::payne::reduce_pio2_large(x)
++        crate::lift::payne::reduce_pio2_large(x)
+     } else {
+         reduce_pio2(x)
+     };
+@@ -204,7 +204,7 @@
+         return (f64::NAN, f64::NAN);
+     }
+     let (r, quadrant) = if x.abs() > TRIG_DOMAIN {
+-        crate::payne::reduce_pio2_large(x)
++        crate::lift::payne::reduce_pio2_large(x)
+     } else {
+         reduce_pio2(x)
+     };
+@@ -444,7 +444,7 @@
+         return f64::NAN;
+     }
+     let (r, quadrant) = if x.abs() > TRIG_DOMAIN {
+-        crate::payne::reduce_pio2_large(x)
++        crate::lift::payne::reduce_pio2_large(x)
+     } else {
+         reduce_pio2(x)
+     };
+@@ -589,8 +589,8 @@
+ /// 2/√π and π as double-double values, derived at runtime from exact
+ /// integer-free dd arithmetic (deterministic; avoids hand-transcribed
+ /// low limbs).
+-fn two_over_sqrt_pi_dd() -> crate::dd::Dd {
+-    use crate::dd::Dd;
++fn two_over_sqrt_pi_dd() -> crate::lift::dd::Dd {
++    use crate::lift::dd::Dd;
+     let pi = Dd::from_pair(std::f64::consts::PI, 1.224_646_799_147_353_2e-16);
+     Dd::from_f64(2.0) / pi.sqrt()
+ }
+@@ -600,7 +600,7 @@
+ /// x = 3 the alternating series cancels ~4 digits, which dd absorbs.
+ #[must_use]
+ pub fn erf(x: f64) -> f64 {
+-    use crate::dd::Dd;
++    use crate::lift::dd::Dd;
+     if x.is_nan() {
+         return f64::NAN;
+     }
+@@ -622,7 +622,7 @@
+ /// tail (exact-dd x², Laplace continued fraction).
+ #[must_use]
+ pub fn erfc(x: f64) -> f64 {
+-    use crate::dd::Dd;
++    use crate::lift::dd::Dd;
+     if x.is_nan() {
+         return f64::NAN;
+     }
+@@ -643,7 +643,7 @@
+     if x <= 3.0 {
+         // 1 − erf in dd: the cancellation near x = 3 (erfc ~ 2e-5) is
+         // exactly why the dd sum exists.
+-        (crate::dd::Dd::from_f64(1.0) - erf_dd_small(x)).to_f64()
++        (crate::lift::dd::Dd::from_f64(1.0) - erf_dd_small(x)).to_f64()
+     } else if x >= 27.5 {
+         0.0 // exp(−x²) underflows past every subnormal
+     } else {
+@@ -659,15 +659,15 @@
+ #[doc(hidden)]
+ #[must_use]
+ pub fn erf_both_paths(x: f64) -> (f64, f64) {
+-    use crate::dd::Dd;
++    use crate::lift::dd::Dd;
+     let taylor = erf_dd_small(x).to_f64();
+     let cf = (Dd::from_f64(1.0) - erfc_dd_large(x)).to_f64();
+     (taylor, cf)
+ }
+ 
+ /// dd Taylor sum of erf on [0, 3].
+-fn erf_dd_small(a: f64) -> crate::dd::Dd {
+-    use crate::dd::Dd;
++fn erf_dd_small(a: f64) -> crate::lift::dd::Dd {
++    use crate::lift::dd::Dd;
+     let x = Dd::from_f64(a);
+     let x2 = x * x;
+     let mut term = x; // x^(2k+1)/k! at k = 0
+@@ -689,8 +689,8 @@
+ 
+ /// dd Laplace continued fraction for erfc on x > 3:
+ /// erfc(x) = exp(−x²)/√π · 1/(x + (1/2)/(x + 1/(x + (3/2)/(x + …)))).
+-fn erfc_dd_large(x: f64) -> crate::dd::Dd {
+-    use crate::dd::Dd;
++fn erfc_dd_large(x: f64) -> crate::lift::dd::Dd {
++    use crate::lift::dd::Dd;
+     let xd = Dd::from_f64(x);
+     let mut cf = xd; // innermost tail ≈ x
+     for k in (1..=60i32).rev() {
+@@ -782,7 +782,7 @@
+     }
+     // General path: exp(y·ln x) with the product carried in dd.
+     let lx = ln(x);
+-    let (p_hi, p_lo) = crate::eft::two_prod(y, lx);
++    let (p_hi, p_lo) = crate::lift::eft::two_prod(y, lx);
+     // When the product y·ln(x) itself overflows (|y·ln x| > f64::MAX, i.e. a
+     // huge but finite exponent), p_hi is ±∞ and two_prod's error term
+     // p_lo = fma(y, lx, -p_hi) becomes ∓∞ (finite product + ∓∞). Then

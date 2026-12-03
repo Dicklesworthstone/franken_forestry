@@ -1,0 +1,143 @@
+# FMT-LIFT-1 (§31.7, BD-017): lift and analogue rows, checked by `xtask check-lifts` (FFOREST-REF-519, 525, 529).
+# A lifted file is never edited in place (INV-SCOPE-3): a change is a new patch, a new row, or an analogue.
+# Each edit names registries/lift_patches/<sha256>.patch, applied in order to the origin blob with zero fuzz; the
+# first patch writes the four-line provenance header. Each lift bead adds its own [[lift]] row (BD-440…BD-445, BD-188).
+[[lift]]
+id = "L-08"
+origin = "frankensim"
+rev = "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+target = "xtask::blake3"
+golden = "blake3_b3sum::golden_l08"
+unlock = "M0"
+[[lift.file]]
+path = "crates/fs-blake3/src/lib.rs"
+blob = "5cf0614a86d6ec7cf17a43b0e345ef74a6575a50"
+edits = ["ca6760f8da01c57724c07f85824230710b5c55e037843ef6dc3baf10b746b39b"]
+excluded_ranges = ["29–29", "642–761"]
+# L-01 is byte-identical to the hash bytes retained for L-08. Its source pin stays candidate under FF-SIM-00
+# until the P-10 owner action lands; this row does not assert GATE-LIFT-01 or origin-corpus certification.
+[[lift]]
+id = "L-01"
+origin = "frankensim"
+rev = "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+target = "fforest-core::lift::hash"
+golden = "lift::golden::l01_blake3_matches_origin"
+unlock = "M0"
+[[lift.file]]
+path = "crates/fs-blake3/src/lib.rs"
+blob = "5cf0614a86d6ec7cf17a43b0e345ef74a6575a50"
+edits = ["95b5bad9c9c5b97ac43bcf8d146dec6ca287ead1895ef88626259c1d7ba113f4"]
+excluded_ranges = ["29–29", "642–761"]
+[[lift]]
+id = "L-03"
+origin = "frankensim"
+rev = "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+target = "fforest-core::lift::philox"
+golden = "lift::golden::l03_philox_matches_origin"
+unlock = "M0"
+[[lift.file]]
+path = "crates/fs-rand/src/philox.rs"
+blob = "bff6d92486d892cf35346bdbeb8404bcc4dfb853"
+edits = ["70091eda749da6af70e1a31c09f1c5d981c7df3d86c8cb0fab8a249df5909e03"]
+excluded_ranges = []
+[[lift]]
+id = "L-02"
+origin = "frankensim"
+rev = "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+target = "fforest-core::lift::det"
+golden = "lift::golden::l02_det_matches_origin"
+unlock = "M0"
+[[lift.file]]
+path = "crates/fs-math/src/det.rs"
+blob = "ce83aeb66d3402b14f0c6ec810b4ff37b5621609"
+edits = ["1af48ee737d8d683d01def84e381e392d2af23d55cf519137e6600cb6d00c1ac", "9e84cac950f179c89422e571cb3bec5116e0ce3aa06b66c53ed3c099ddedd4e3"]
+excluded_ranges = []
+[[lift.file]]
+path = "crates/fs-math/src/det/extended.rs"
+blob = "dff073dc98fb5df9205cc4e3b44363c5ba560e65"
+edits = ["40460fc087aa87bfb404a882eb9bcd2a24e70b912a710772acf2aedb1fd84daa", "23860d84dc91ff41735753a93183a52734818894bc9ad4fc17466dd40a002d44"]
+excluded_ranges = []
+[[lift.file]]
+path = "crates/fs-math/src/dd.rs"
+blob = "641afff00e01a304311c39b9fc26379c61f39b04"
+edits = ["4095d7c1e9694a62738ddace76d53e1ec9767bc1ca41d20d39c922506ca9c877", "a74eca165a1a680c892c0b6fa193b0eb46297c5b7063c8073260a74cefc4ee95"]
+excluded_ranges = []
+[[lift.file]]
+path = "crates/fs-math/src/eft.rs"
+blob = "0f537e784003ecbb73c8f0b33f610f34434ea27f"
+edits = ["e5159e3ef32098218778c813f90e807efcbb98e754499067160f593a2e232b47"]
+excluded_ranges = []
+[[lift.file]]
+path = "crates/fs-math/src/payne.rs"
+blob = "4773254f5c49dcdb4f2a2d2aaf120b647664e3f5"
+edits = ["9e8bd167d8106990448ee4641bf6be02c8afe3914ca2795b55cd08bbe99be609", "90e5047a67ba6c5ea269abb26bc1e6ddc49f41348c207eb74babd6f512ceb00e"]
+excluded_ranges = []
+[[lift]]
+id = "L-04"
+origin = "frankensim"
+rev = "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+target = "fforest-verify::monitors::eproc"
+golden = "monitors::eproc_golden::l04_paths_match_origin"
+unlock = "M0"
+[[lift.file]]
+path = "crates/fs-eproc/src/lib.rs"
+blob = "05a630024cd72edc8518f0e1ae3fbf572be6dbff"
+edits = ["6d782bdb6cdb537c75e746cd80b824a944096b76dbf1b72d0fdc18eec0eccb78", "9ea85d9a1653a11869e14fe56978b67544418ba160ebd273b40898db4081c8cc", "8adf1ea5f0e7efaadaa903ae9ac161e0d3c2de15547a2d125c393802f7a4774f"]
+excluded_ranges = ["506–842"]
+[[lift.file]]
+path = "crates/fs-eproc/src/bernoulli.rs"
+blob = "8d30fec41cbd572f3dcd17802b7cfc8ab660494b"
+edits = ["85e866630e205a51d847381c8a00a1868b9e05d2ab93b6558f6e89e293631474", "c347ea2c8a6f3ec0efafc7c4d42ace2e1b6e7fb1729ae12f1439801e084508c6"]
+excluded_ranges = []
+[[lift.file]]
+path = "crates/fs-eproc/src/hardening.rs"
+blob = "fc50a17d49d8c539261206ecf4694c2e1816855c"
+edits = ["81432dd739ed3f5ec0d6e35293194c550c3d2b04d18c17e2ec4efed930b15237", "ab48533f12cd37afaea527fc4aadd9aa31d663c71a9f94249390770c9ed98682"]
+excluded_ranges = []
+[[lift]]
+id = "L-06"
+origin = "frankensim"
+rev = "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+target = "fforest-core::lift::qmc"
+golden = "lift::golden::l06_sobol_matches_origin"
+unlock = "M0"
+[[lift.file]]
+path = "crates/fs-rand/src/qmc.rs"
+blob = "85b397a29245f21ffc314961024bb3fd81645f30"
+edits = ["4d96be387e316a101a828e802548841414ce2a651758fde0a60bd0df34993618", "b0b4baf475c89335ee5315e96d39639d091892cd5af3ea47a946bfd9989500e0"]
+excluded_ranges = ["1–29", "32–46", "218–972"]
+[[analogue]]
+id = "A-01"
+origin = "frankensim"
+pattern = "fs-evidence `color`, `claim_class`, `useful_bound`"
+target = "fforest-claim::claim"
+reason = "fs-qty coupling (ADR-LIFT-03)"
+unlock = "M0"
+[[analogue]]
+id = "A-02"
+origin = "frankensim"
+pattern = "fs_atmo::FlatSiteLogLaw (canopy wind)"
+target = "fforest-hazard::contrast"
+reason = "z0, d capped at 1 m (ADR-LIFT-02)"
+unlock = "M2"
+[[analogue]]
+id = "A-03"
+origin = "frankensim"
+pattern = "fs-voi EVPI and action policies (inventory cruise targeting)"
+target = "fforest-growth::inventory"
+reason = "`lib.rs:449` reaches fs-qty via fs-evidence"
+unlock = "M0"
+[[analogue]]
+id = "A-04"
+origin = "frankensim"
+pattern = "fs-robust CVaR"
+target = "fforest-market::value"
+reason = "reaches fs-qty (X-B1-6)"
+unlock = "M0"
+[[analogue]]
+id = "A-05"
+origin = "frankensim"
+pattern = "fs-assimilate EnSRF"
+target = "none"
+reason = "reaches fs-exec (X-B1-6); not built in phase A (OPEN-GROW-7)"
+unlock = "none"

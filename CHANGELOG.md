@@ -39,6 +39,70 @@ subsequent entries track implementation commits on `main` (there are no versione
 
 ## Unreleased
 
+### WP-00 gate records and the asupersync admission rows (2026-12-02 → 2026-12-03)
+
+**The five WP-00 gate runs are recorded and closed.** Under the owner's "record now, dsr later" ruling, each M0 run
+was recorded on the registered host `mac-arm64-01` by an xtask built locally (the owner-approved exception to rch),
+verified with `xtask gate verify`, and closed by `gate=`:
+- GATE-SCOPE-01 (BD-023, [`e9fae31`](https://github.com/Dicklesworthstone/franken_forestry/commit/e9fae31));
+- GATE-LAYER-01 (BD-024, [`9975b0a`](https://github.com/Dicklesworthstone/franken_forestry/commit/9975b0a));
+- GATE-CONTRACT-01 (BD-025) and GATE-REG-01 (BD-026), both in
+  [`0a02edc`](https://github.com/Dicklesworthstone/franken_forestry/commit/0a02edc);
+- GATE-SUB-02 (BD-027).
+
+`xtask gate closure --milestone M0` reports all five closed by `Pass`. Two owner rulings went with BD-026:
+- the latest record of a (gate, milestone, scope) decides, as BD-007's closure code already did; the test
+  `later_record_decides` covers it;
+- a Fail with a fired kill stays open until BD-733 can verify a fallback.
+
+When a check writes no measurement document, the recorder's refusal now quotes the tail of the check's stderr
+([`56401e2`](https://github.com/Dicklesworthstone/franken_forestry/commit/56401e2)). The first GATE-CONTRACT-01
+attempt had failed with no explanation.
+
+**§31.5 amendment.** `fforest-market::market::basket` is ordered after `woodflow` (owner amendment, 2026-12-02;
+[`548afca`](https://github.com/Dicklesworthstone/franken_forestry/commit/548afca)). The order is now `market <
+contracts < woodflow < market::basket`, so check-layers is clean on main.
+
+**asupersync 0.7.0 admission rows (BD-077).** asupersync reached main through `fforest-runtime` without its
+admission rows. [`041804d`](https://github.com/Dicklesworthstone/franken_forestry/commit/041804d) adds:
+- nine `[[bans.skip]]` rows in `deny.toml`, each with the shortest metadata path and a retire rule;
+- the rider admitted by name;
+- FF-AS-00's resolved features;
+- an `[[archive_licence]]` row binding the `.crate` checksum and the LICENSE member to the upstream tag.
+
+check-deny, check-licences and check-runtime-ids pass again. Still open on BD-077: the GATE-SUB-01 record and
+FF-AS-00 moving to `admitted`. Tests that pinned the old zero-dependency tree were updated
+([`78e241e`](https://github.com/Dicklesworthstone/franken_forestry/commit/78e241e)).
+
+**`xtask ci verify-receipt` re-derives the xtask digest (BD-021).** xtask is built by a canonical recipe, and
+verify-receipt rebuilds it at each commit to check the receipt's SHA-256
+([`75026cb`](https://github.com/Dicklesworthstone/franken_forestry/commit/75026cb)). That commit's message has a
+literal `VALIDATION_PLACEHOLDER` line; the BD-021 bead records what was validated (the xtask unit tests) and what
+was not (its `xtask_ci.sh` e2e, which rch has not admitted). BD-021 stays open for the owner items:
+a second Apple Silicon host and the dsr entry. By owner ruling, BD-029, BD-030 and BD-120 no longer wait on it once
+its code is green, and BD-330 (the M0 freeze) does.
+
+**check-lifts and the build runner.** An rch refusal on the workstation was reported as FFOREST-REF-519 LiftDrift.
+Under `xtask gate record` that would have recorded an infrastructure failure as a Fail. Now any cargo exit other than
+0 or 101, or a signal, is unchecked (exit 5). A lib-test executable that the runner built on a worker falls back to
+`cargo test` (code in [`589241f`](https://github.com/Dicklesworthstone/franken_forestry/commit/589241f), tests in
+[`e7c2820`](https://github.com/Dicklesworthstone/franken_forestry/commit/e7c2820)). Four clippy `-D warnings`
+errors on main were fixed without behaviour change
+([`6f477ba`](https://github.com/Dicklesworthstone/franken_forestry/commit/6f477ba)).
+
+**GATE-LIFT-01 M0 (BD-446).** The M0 lifts are recorded as equal to their FrankenSim origin: run 1 `Pass` on
+`mac-arm64-01` at `6f477ba`, record `a51c7940…`. Six lifts are verified: L-08, L-01, L-02, L-03, L-04 and L-06.
+- 55 of 55 results are met.
+- All ten planted controls observed 519: a one-byte drift per target, an altered origin blob, a surviving excluded
+  line, a header edit and a failing golden.
+- 318,462 golden cases ran, at the §31.7 denominators.
+
+Under an owner ruling the goldens were built and run on that host rather than on rch's Linux workers.
+`check-lifts`' measurement mode and planted controls are in
+[`0a4d459`](https://github.com/Dicklesworthstone/franken_forestry/commit/0a4d459). Deviations are listed in the
+bead's close reason; one of them is that the Owen "two thread counts" check runs at libtest thread counts and in
+partitioned lanes, not as concurrent generation.
+
 ### Implementation begins: M0 workspace, xtask checks and S0 core (2026-11-29 → 2026-12-01)
 
 The first beads on the critical path are implemented. Each closed bead carries real code and tests, an e2e script

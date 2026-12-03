@@ -1,0 +1,30 @@
+L-06 Owen re-key (LEAD DECISION B3D-WP-14-05). fs_rand::Stream and StreamKey are not lifted, so owen_scramble
+draws each node's flip bit from the L-03 lift with the origin's word layout inlined: at the pin,
+Stream::at(StreamKey { seed, kernel: 0x0E11, tile: dim }, idx) is
+philox4x32_10([idx as u32, (idx >> 32) as u32, tile, kernel], [seed as u32, (seed >> 32) as u32])
+(crates/fs-rand/src/lib.rs, encode_stream_position), so the scrambled output equals the origin's bitwise at
+every u64 seed. The u64 signatures stay (owen_scramble, Sobol::scrambled, point_with_owen_scramble).
+
+--- a/crates/fs-rand/src/qmc.rs
++++ b/crates/fforest-core/src/lift/qmc.rs
+@@ -157,11 +157,6 @@
+ /// counter = (bit index, prefix value), key = (seed, dimension). Determinism
+ /// and random access come free; no tree is ever stored.
+ fn owen_scramble(x: u32, seed: u64, dim: u32) -> u32 {
+-    let key = StreamKey {
+-        seed,
+-        kernel: 0x0E11,
+-        tile: dim,
+-    };
+     let mut y = 0u32;
+     for b in 0..BITS {
+         // Prefix = the bits ABOVE position b (b=31 is the most significant).
+@@ -169,7 +164,7 @@
+         let prefix = if b == 0 { 0 } else { x >> (bit_pos + 1) };
+         // Counter encodes (level, prefix) — unique per tree node.
+         let idx = (u64::from(b) << 32) | u64::from(prefix);
+-        let flip = Stream::at(key, idx)[0] & 1;
++        let flip = crate::lift::philox::philox4x32_10([idx as u32, (idx >> 32) as u32, dim, 0x0E11], [seed as u32, (seed >> 32) as u32])[0] & 1;
+         let bit = ((x >> bit_pos) & 1) ^ flip;
+         y |= bit << bit_pos;
+     }

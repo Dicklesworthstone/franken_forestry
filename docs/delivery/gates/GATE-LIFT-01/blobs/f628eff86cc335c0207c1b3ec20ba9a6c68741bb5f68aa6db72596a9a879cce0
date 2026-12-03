@@ -1,0 +1,10 @@
+--- a/crates/fs-math/src/payne.rs
++++ b/crates/fforest-core/src/lift/payne.rs
+@@ -1,3 +1,7 @@
++//! Provenance: frankensim crates/fs-math/src/payne.rs @ f2cc89fb856c8a187c5ff93f786ab399ffb9fa87
++//! Licence: LICENSE sha256 32a82e0a5754e72e51fae44b65a936c831c07376f21c90f5fb9e76897fcc3509
++//! Changes: registries/lifts.toml L-02
++//! Excluded: none
+ //! Payne–Hanek argument reduction (bead r6r5): extends sin/cos/tan
+ //! beyond `TRIG_DOMAIN` = 2²⁰ to ALL finite f64. The engine is 1280
+ //! bits of 2/π stored as u64 limbs; the reduction multiplies the

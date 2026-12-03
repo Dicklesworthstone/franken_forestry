@@ -1,0 +1,20 @@
+--- a/crates/fs-math/src/det/extended.rs
++++ b/crates/fforest-core/src/lift/det/extended.rs
+@@ -4,7 +4,7 @@
+ //! Excluded: none
+ //! Extended trigonometry for cancellation-sensitive physical contractions.
+ 
+-use crate::dd::Dd;
++use crate::lift::dd::Dd;
+ 
+ /// Sine and cosine of an unevaluated two-component angle, retained in DD.
+ ///
+@@ -33,7 +33,7 @@
+         if value.abs() <= 1.0 {
+             (Dd::from_f64(value), 0)
+         } else {
+-            crate::payne::reduce_pio2_large_dd(value)
++            crate::lift::payne::reduce_pio2_large_dd(value)
+         }
+     };
+     let (high, high_quadrant) = reduce(angle.hi);

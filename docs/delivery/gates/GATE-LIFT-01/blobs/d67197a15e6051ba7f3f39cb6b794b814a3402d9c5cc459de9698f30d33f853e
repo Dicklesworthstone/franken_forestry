@@ -1,0 +1,11 @@
+--- a/crates/fs-math/src/payne.rs
++++ b/crates/fforest-core/src/lift/payne.rs
+@@ -18,7 +18,7 @@
+ //! recomputes every limb from integer arithmetic (G5: bit-identical
+ //! on every ISA by construction).
+ 
+-use crate::dd::Dd;
++use crate::lift::dd::Dd;
+ 
+ /// Number of shipped 2/π fraction limbs (1280 bits).
+ pub const PH_LIMBS: usize = 20;

@@ -30,7 +30,7 @@ type Listed = (
     Option<&'static str>,
 );
 
-const LISTED: [Listed; 35] = [
+const LISTED: [Listed; 40] = [
     (
         "fsqlite-in-main",
         "BD-011",
@@ -240,6 +240,41 @@ const LISTED: [Listed; 35] = [
         "BD-003",
         "check-contracts",
         Some(525),
+        None,
+    ),
+    (
+        "reg-plan-row-without-registry-row",
+        "BD-008",
+        "check-registries",
+        Some(528),
+        None,
+    ),
+    (
+        "reg-registry-row-without-citation",
+        "BD-008",
+        "check-registries",
+        Some(528),
+        None,
+    ),
+    (
+        "reg-uncited-literal-path",
+        "BD-008",
+        "check-registries",
+        Some(528),
+        None,
+    ),
+    (
+        "reg-gate-row-without-section-36-gate",
+        "BD-008",
+        "check-registries",
+        Some(528),
+        None,
+    ),
+    (
+        "reg-gate-missing-past-milestone",
+        "BD-008",
+        "check-registries",
+        Some(528),
         None,
     ),
 ];

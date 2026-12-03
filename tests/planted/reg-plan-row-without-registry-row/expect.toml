@@ -1,0 +1,7 @@
+# BD-026 planted fixture `reg-plan-row-without-registry-row` (layout: crates/xtask/src/planted.rs).
+description = "App. I of the root plan lists FFOREST-REF-599, which has no registries/refusals.toml row (FFOREST-REF-528: a plan row without its registry row)."
+owner_bead = "BD-008"
+check = "check-registries"
+code = 528
+exit = 8
+needle = "registries/refusals.toml against App. I of COMPREHENSIVE_PLAN_FOR_FRANKEN_FORESTRY.md: FFOREST-REF-599"

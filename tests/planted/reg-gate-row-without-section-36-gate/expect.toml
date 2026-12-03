@@ -1,0 +1,7 @@
+# BD-026 planted fixture `reg-gate-row-without-section-36-gate` (layout: crates/xtask/src/planted.rs).
+description = "registries/gates.toml has a row GATE-NOPE-01 that is no gate of the §36 register (FFOREST-REF-528: a gate row without its §36 gate)."
+owner_bead = "BD-008"
+check = "check-registries"
+code = 528
+exit = 8
+needle = "`GATE-NOPE-01` is a row of registries/gates.toml but not a gate of the §36 register"

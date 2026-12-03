@@ -548,3 +548,513 @@ fn property_every_h1_row_needs_its_owner_citation() {
         );
     }
 }
+
+// ------------------------------------------------------------------------------------------------ gate measure (BD-026)
+
+/// A control run in-process: the scratch copy checked as the binary would, printed text and exit included.
+fn in_process(scratch: &Path, args: &[String]) -> Result<controls::Output, String> {
+    assert!(args.is_empty(), "{args:?}");
+    let (code, out, err) = report(&check(scratch));
+    Ok(controls::Output {
+        exit: i32::from(code),
+        stdout: out.into_bytes(),
+        stderr: err.into_bytes(),
+    })
+}
+
+fn no_controls(_: &Path, _: &[String]) -> Result<controls::Output, String> {
+    panic!("no control runs without fixtures")
+}
+
+fn tally(
+    one_directional_rows: usize,
+    uncited_paths: usize,
+    catalogue_mismatches: usize,
+    missing_due_registries: usize,
+    gate_rows_failed: usize,
+) -> Tally {
+    Tally {
+        one_directional_rows,
+        uncited_paths,
+        catalogue_mismatches,
+        missing_due_registries,
+        gate_rows_failed,
+    }
+}
+
+fn sum(t: Tally) -> usize {
+    t.one_directional_rows
+        + t.uncited_paths
+        + t.catalogue_mismatches
+        + t.missing_due_registries
+        + t.gate_rows_failed
+}
+
+/// The §36 gates pending at `milestone` with no row, from a clean M0 evaluation of the committed tree.
+fn pending_at(milestone: &str) -> Vec<String> {
+    let o = evaluate(&inputs());
+    clean(&o);
+    o.pending
+        .iter()
+        .filter(|(_, m)| m == milestone)
+        .map(|(g, _)| g.clone())
+        .collect()
+}
+
+#[test]
+fn gate_measure_clean_counts() {
+    let root = repo();
+    let doc = gate_measure(&root, "M0", &[], &no_controls).unwrap();
+    let o = check(&root).unwrap();
+    let mut want: Vec<(String, String, bool)> = THRESHOLDS
+        .iter()
+        .map(|n| ((*n).to_owned(), "0".to_owned(), true))
+        .collect();
+    want.push((
+        "gates_pending".to_owned(),
+        o.pending.len().to_string(),
+        true,
+    ));
+    want.push(("gates_registered".to_owned(), o.gate_rows.to_string(), true));
+    assert_eq!(doc.results, want);
+    assert!(!o.pending.is_empty() && o.gate_rows > 0);
+    assert_eq!(
+        doc.thresholds,
+        [
+            ("one_directional_rows", "0"),
+            ("uncited_paths", "0"),
+            ("catalogue_mismatches", "0"),
+            ("missing_due_registries", "0"),
+            ("gate_rows_failed", "0"),
+        ]
+        .map(|(a, b)| (a.to_owned(), b.to_owned()))
+    );
+    // Inputs: the allowlist, every registry file, the root plan, the parts and every contract, sorted, each a file.
+    let inp = inputs();
+    let mut sorted = doc.inputs.clone();
+    sorted.sort();
+    sorted.dedup();
+    assert_eq!(doc.inputs, sorted);
+    for path in [
+        allowlist::ALLOWLIST_TOML,
+        refusals::REGISTRY,
+        gates::GATES_TOML,
+        refusals::PLAN,
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .chain(inp.registry_files.iter().cloned())
+    .chain(inp.parts.iter().map(|d| d.file.clone()))
+    .chain(inp.contracts.iter().map(|d| d.file.clone()))
+    {
+        assert!(doc.inputs.contains(&path), "{path} not an input");
+    }
+    assert!(doc.inputs.iter().all(|p| root.join(p).is_file()));
+    assert_eq!(
+        doc.inputs.len(),
+        1 + inp.registry_files.len() + inp.parts.len() + inp.contracts.len()
+    );
+    assert!(doc.controls.is_empty());
+    assert_eq!((doc.n, doc.n_eff, doc.synthetic), (1, None, false));
+    assert_eq!(
+        gates::base_verdict(0, &doc.controls, &doc.results),
+        gates::Verdict::Pass
+    );
+    let err = gate_measure(&root, "M9", &[], &no_controls).unwrap_err();
+    assert!(err.message.contains("`M9` is not a milestone"), "{err}");
+    assert_eq!(err.exit(), 5);
+}
+
+type Plant = Box<dyn Fn(&mut Inputs)>;
+
+fn plant(f: impl Fn(&mut Inputs) + 'static) -> Plant {
+    Box::new(f)
+}
+
+fn field(t: &Tally, name: &str) -> usize {
+    match name {
+        "one_directional_rows" => t.one_directional_rows,
+        "uncited_paths" => t.uncited_paths,
+        "catalogue_mismatches" => t.catalogue_mismatches,
+        "missing_due_registries" => t.missing_due_registries,
+        "gate_rows_failed" => t.gate_rows_failed,
+        _ => unreachable!("{name}"),
+    }
+}
+
+#[test]
+fn tally_counts_each_comparison() {
+    // With M1 active over a tree that is clean there, each planted defect moves only its comparison's count, by the
+    // refusals it adds, and planted together the counts add up.
+    let mut base = inputs();
+    base.existing = all_listed(&base);
+    base.gate_rows.extend(pending_at("M0"));
+    base.allow.active = Milestone::M1;
+    let o = evaluate(&base);
+    clean(&o);
+    assert_eq!(o.tally, Tally::default());
+    let header = "| Code | Name and condition | Exit | § |\n|---|---|---|---|\n";
+    let cases: [(&str, Plant); 7] = [
+        (
+            "one_directional_rows",
+            plant(|i| {
+                edit_section(i, "31.5", |l| {
+                    l.replace("registries/layers.toml", "the layer registry")
+                });
+            }),
+        ),
+        (
+            "one_directional_rows",
+            plant(|i| i.registry_files.push("registries/stray.toml".to_owned())),
+        ),
+        (
+            "uncited_paths",
+            plant(|i| {
+                i.contracts.push(Doc {
+                    file: "crates/fforest-core/CONTRACT.md".to_owned(),
+                    text: "# x\n\n## Refusals\n\nreads `registries/unknown.toml`\n".to_owned(),
+                });
+            }),
+        ),
+        (
+            "catalogue_mismatches",
+            plant(move |i| {
+                root_edit(
+                    i,
+                    header,
+                    &format!(
+                        "{header}| FFOREST-REF-599 | PlantedRow: no registry row | 8 | 30.9 |\n"
+                    ),
+                );
+            }),
+        ),
+        (
+            "missing_due_registries",
+            plant(|i| {
+                let p = i.allow.row(Milestone::M0).unwrap().registries[0].clone();
+                i.existing.remove(&p);
+                i.registry_files.retain(|f| *f != p);
+            }),
+        ),
+        (
+            "gate_rows_failed",
+            plant(|i| i.gate_rows.push("GATE-NOPE-01".to_owned())),
+        ),
+        (
+            "gate_rows_failed",
+            plant(|i| i.gate_rows.retain(|g| g != "GATE-REG-01")),
+        ),
+    ];
+    let mut want: BTreeMap<&str, usize> = THRESHOLDS.iter().map(|n| (*n, 0)).collect();
+    let mut all = base.clone();
+    for (name, f) in &cases {
+        let mut one = base.clone();
+        f(&mut one);
+        f(&mut all);
+        let o = evaluate(&one);
+        let n = o.refusals.len();
+        assert!(n > 0, "{name}: nothing refused");
+        assert_eq!(field(&o.tally, name), n, "{name}: {:#?}", lines(&o));
+        assert_eq!(sum(o.tally), n, "{name}: {:?}", o.tally);
+        *want.get_mut(name).unwrap() += n;
+    }
+    let o = evaluate(&all);
+    for name in THRESHOLDS {
+        assert_eq!(
+            field(&o.tally, name),
+            want[name],
+            "{name}: {:#?}",
+            lines(&o)
+        );
+    }
+    assert_eq!(sum(o.tally), o.refusals.len());
+}
+
+#[test]
+fn gate_measure_controls_in_order() {
+    let doc = gate_measure(&repo(), "M0", &GATE_CONTROLS, &in_process).unwrap();
+    let got: Vec<(&str, i64, Option<i64>, i64)> = doc
+        .controls
+        .iter()
+        .map(|c| (c.fixture.as_str(), c.expected, c.observed, c.exit))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("reg-plan-row-without-registry-row", 528, Some(528), 8),
+            ("reg-registry-row-without-citation", 528, Some(528), 8),
+            ("reg-uncited-literal-path", 528, Some(528), 8),
+            ("reg-gate-row-without-section-36-gate", 528, Some(528), 8),
+            ("reg-gate-missing-past-milestone", 528, Some(528), 8),
+        ]
+    );
+    let digests: BTreeSet<[u8; 32]> = doc.controls.iter().map(|c| c.digest).collect();
+    assert_eq!(digests.len(), 5);
+    let clean_doc = gate_measure(&repo(), "M0", &[], &no_controls).unwrap();
+    assert_eq!(
+        gates::base_verdict(0, &doc.controls, &clean_doc.results),
+        gates::Verdict::Pass
+    );
+    // Metamorphic: a second run of a control over the same tree observes the same output, digest included.
+    let again = gate_measure(
+        &repo(),
+        "M0",
+        &["reg-gate-row-without-section-36-gate"],
+        &in_process,
+    )
+    .unwrap();
+    assert_eq!(again.controls, doc.controls[3..4]);
+    // A fixture that is not a check-registries 528 fixture is refused, not recorded.
+    let err = gate_measure(&repo(), "M0", &["early-carbon"], &in_process).unwrap_err();
+    assert!(
+        err.message.contains("not a check-registries control"),
+        "{err}"
+    );
+    let err = gate_measure(&repo(), "M0", &["no-such-fixture"], &in_process).unwrap_err();
+    assert!(err.message.contains("no such planted fixture"), "{err}");
+}
+
+#[test]
+fn gate_measure_control_wrong_code_fails_record() {
+    // A control whose run refuses the planted item with another code makes the record Fail.
+    let wrong = |_: &Path, _: &[String]| -> Result<controls::Output, String> {
+        Ok(controls::Output {
+            exit: 8,
+            stdout: Vec::new(),
+            stderr: "FFOREST-REF-525 ContractIncomplete: `GATE-NOPE-01` is a row of registries/gates.toml but not a \
+                     gate of the §36 register\n"
+                .as_bytes()
+                .to_vec(),
+        })
+    };
+    let doc = gate_measure(
+        &repo(),
+        "M0",
+        &["reg-gate-row-without-section-36-gate"],
+        &wrong,
+    )
+    .unwrap();
+    assert_eq!(
+        (doc.controls[0].expected, doc.controls[0].observed),
+        (528, Some(525))
+    );
+    let clean_doc = gate_measure(&repo(), "M0", &[], &no_controls).unwrap();
+    assert_eq!(
+        gates::base_verdict(0, &doc.controls, &clean_doc.results),
+        gates::Verdict::Fail
+    );
+    // A 528 that does not name the planted item (no needle on the line) observes null and fails the record too.
+    let elsewhere = |_: &Path, _: &[String]| -> Result<controls::Output, String> {
+        Ok(controls::Output {
+            exit: 8,
+            stdout: Vec::new(),
+            stderr: b"FFOREST-REF-528 RegistryCitationMissing: `registries/stray.toml` exists but has no App. H.1 row\n"
+                .to_vec(),
+        })
+    };
+    let doc = gate_measure(
+        &repo(),
+        "M0",
+        &["reg-gate-row-without-section-36-gate"],
+        &elsewhere,
+    )
+    .unwrap();
+    assert_eq!(doc.controls[0].observed, None);
+    assert_eq!(
+        gates::base_verdict(0, &doc.controls, &clean_doc.results),
+        gates::Verdict::Fail
+    );
+}
+
+#[test]
+fn unregistered_gate_pending_at_or_before_milestone() {
+    // An M1 register gate with no row is pending while active is M0 (before) and M1 (at), and fails once M2 is.
+    let gate = pending_at("M1")
+        .into_iter()
+        .next()
+        .expect("an M1 §36 gate without a row");
+    let mut inp = inputs();
+    inp.existing = all_listed(&inp);
+    inp.gate_rows.extend(pending_at("M0"));
+    for active in [Milestone::M0, Milestone::M1] {
+        inp.allow.active = active;
+        let o = evaluate(&inp);
+        clean(&o);
+        assert_eq!(o.tally, Tally::default());
+        assert!(
+            o.pending.contains(&(gate.clone(), "M1".to_owned())),
+            "{active}: {:?}",
+            o.pending
+        );
+    }
+    inp.allow.active = Milestone::M2;
+    let o = evaluate(&inp);
+    has_528(
+        &o,
+        &[
+            &format!("§36 gate `{gate}` (milestone M1"),
+            "M1 has exited (active M2)",
+        ],
+    );
+    assert!(!o.pending.iter().any(|(g, _)| *g == gate));
+    assert_eq!(o.tally.gate_rows_failed, pending_at("M1").len());
+    assert_eq!(sum(o.tally), o.tally.gate_rows_failed);
+}
+
+#[test]
+fn unregistered_gate_fails_528_after_milestone() {
+    // active = M1 and the M0 gate GATE-REG-01 without its row (the reg-gate-missing-past-milestone control, in
+    // memory): it fails 528 with every other M0 gate that has no row, and nothing else is refused.
+    let mut inp = inputs();
+    inp.existing = all_listed(&inp);
+    inp.gate_rows.retain(|g| g != "GATE-REG-01");
+    let o = evaluate(&inp);
+    clean(&o);
+    assert!(
+        o.pending
+            .contains(&("GATE-REG-01".to_owned(), "M0".to_owned()))
+    );
+    inp.allow.active = Milestone::M1;
+    let o = evaluate(&inp);
+    has_528(
+        &o,
+        &[
+            "§36 gate `GATE-REG-01` (milestone M0) has no row in registries/gates.toml",
+            "M0 has exited (active M1)",
+        ],
+    );
+    let m0 = pending_at("M0").len() + 1;
+    assert_eq!(o.tally, tally(0, 0, 0, 0, m0));
+    assert!(!o.pending.iter().any(|(_, m)| m == "M0"));
+}
+
+#[test]
+fn gate_row_without_section_36_gate_fails_528() {
+    // A gates.toml row with no §36 gate fails at every active milestone, pending gates unchanged.
+    let mut inp = inputs();
+    inp.existing = all_listed(&inp);
+    let before = evaluate(&inp).pending;
+    inp.gate_rows.push("GATE-NOPE-01".to_owned());
+    let o = evaluate(&inp);
+    has_528(
+        &o,
+        &["`GATE-NOPE-01` is a row of registries/gates.toml but not a gate of the §36 register"],
+    );
+    assert_eq!(o.tally, tally(0, 0, 0, 0, 1));
+    assert_eq!(o.pending, before);
+    assert_eq!(o.gate_rows, inp.gate_rows.len());
+}
+
+#[test]
+fn due_registry_missing_after_milestone_528() {
+    // A path an M0 row lists may be absent while M0 is active and is refused once M1 is; a path the M1 row lists may
+    // still be absent at M1.
+    let mut inp = inputs();
+    inp.existing = all_listed(&inp);
+    inp.gate_rows.extend(pending_at("M0"));
+    let p0 = inp.allow.row(Milestone::M0).unwrap().registries[0].clone();
+    let p1 = inp.allow.row(Milestone::M1).unwrap().registries[0].clone();
+    for p in [&p0, &p1] {
+        inp.existing.remove(p);
+        inp.registry_files.retain(|f| f != p);
+    }
+    let o = evaluate(&inp);
+    clean(&o);
+    inp.allow.active = Milestone::M1;
+    let o = evaluate(&inp);
+    has_528(&o, &[&format!("`{p0}` is due by M0"), "active M1"]);
+    assert!(!lines(&o).iter().any(|l| l.contains(&format!("`{p1}`"))));
+    assert_eq!(o.tally, tally(0, 0, 0, 1, 0));
+}
+
+#[test]
+fn gate_measure_doc_is_p8_canonical() {
+    let mut doc = gate_measure(&repo(), "M0", &[], &no_controls).unwrap();
+    doc.controls = vec![
+        gates::Control {
+            fixture: "reg-plan-row-without-registry-row".to_owned(),
+            expected: 528,
+            observed: Some(528),
+            exit: 8,
+            digest: [7; 32],
+        },
+        gates::Control {
+            fixture: "reg-gate-missing-past-milestone".to_owned(),
+            expected: 528,
+            observed: None,
+            exit: 0,
+            digest: [9; 32],
+        },
+    ];
+    let bytes = gates::encode_measure_doc(&doc);
+    let value = crate::p8::decode(&bytes).unwrap();
+    assert_eq!(crate::p8::encode(&value).unwrap(), bytes, "canonical P-8");
+    let keys: Vec<&str> = value
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            "controls",
+            "inputs",
+            "n",
+            "n_eff",
+            "results",
+            "synthetic",
+            "thresholds"
+        ]
+    );
+    assert_eq!(gates::parse_measure_doc(&bytes).unwrap(), doc);
+    let text = String::from_utf8(bytes).unwrap();
+    for needle in [
+        "[\"reg-plan-row-without-registry-row\",528,528,8,\"0707",
+        "[\"reg-gate-missing-past-milestone\",528,null,0,\"0909",
+        "\"thresholds\":[[\"one_directional_rows\",\"0\"],[\"uncited_paths\",\"0\"],[\"catalogue_mismatches\",\"0\"],\
+         [\"missing_due_registries\",\"0\"],[\"gate_rows_failed\",\"0\"]]",
+        "[\"gate_rows_failed\",\"0\",true],[\"gates_pending\",",
+    ] {
+        assert!(text.contains(needle), "{needle} not in {text}");
+    }
+}
+
+#[test]
+fn report_prints_what_check_command_printed() {
+    // The pending lines, the ok line and the refusal lines are the pre-BD-026 output, byte for byte.
+    let o = check(&repo()).unwrap();
+    let mut pending = String::new();
+    for (g, m) in &o.pending {
+        pending.push_str(&format!("pending {g} {m}\n"));
+    }
+    let ok = format!(
+        "check-registries: ok: {} App. H.1 rows, {} register lines, {} gate rows ({} §36 gates pending)\n",
+        o.h1_rows,
+        o.register_lines,
+        o.gate_rows,
+        o.pending.len()
+    );
+    assert_eq!(
+        report(&Ok(o.clone())),
+        (0, format!("{pending}{ok}"), String::new())
+    );
+    let mut inp = inputs();
+    inp.gate_rows.push("GATE-NOPE-01".to_owned());
+    let bad = evaluate(&inp);
+    assert_eq!(bad.refusals.len(), 1, "{:#?}", lines(&bad));
+    let line = format!("{}\n", bad.refusals[0]);
+    assert!(
+        line.starts_with("FFOREST-REF-528 RegistryCitationMissing: `GATE-NOPE-01` is a row of"),
+        "{line}"
+    );
+    assert_eq!(report(&Ok(bad)), (8, pending, line));
+    assert_eq!(
+        report(&Err(io_error("`registries`: gone"))),
+        (
+            5,
+            String::new(),
+            "check-registries: `registries`: gone\n".to_owned()
+        )
+    );
+}

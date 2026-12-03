@@ -1,0 +1,7 @@
+# BD-026 planted fixture `reg-uncited-literal-path` (layout: crates/xtask/src/planted.rs).
+description = "The fforest-core contract cites registries/unknown.toml, which has no App. H.1 row (FFOREST-REF-528: an uncatalogued literal registry path)."
+owner_bead = "BD-008"
+check = "check-registries"
+code = 528
+exit = 8
+needle = "`registries/unknown.toml` has no App. H.1 row"

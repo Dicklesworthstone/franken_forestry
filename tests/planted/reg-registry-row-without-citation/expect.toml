@@ -1,0 +1,7 @@
+# BD-026 planted fixture `reg-registry-row-without-citation` (layout: crates/xtask/src/planted.rs).
+description = "§27.4 no longer cites registries/tasks.toml, whose App. H.1 row names §27.4 as its owner (FFOREST-REF-528: a registry row without its owner citation)."
+owner_bead = "BD-008"
+check = "check-registries"
+code = 528
+exit = 8
+needle = "`registries/tasks.toml` is not cited in its owner section §27.4"

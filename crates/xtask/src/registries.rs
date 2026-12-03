@@ -15,15 +15,19 @@
 //!
 //! The bead tables (`GEN:WP-TABLE`, `GEN:CRITPATH`, `GEN:BEADS`) are not registry catalogues and are not compared
 //! (B3D-WP-00-14 (3)). Owner citations come from the parts, never from the root plan or `planning/snapshots/`.
+//!
+//! With `FFOREST_GATE_MEASURE` set (under `xtask gate record`), the check also writes GATE-REG-01's measurement
+//! document (BD-026, [`gate_measure`]): the refusals counted per comparison ([`Tally`]) and five planted controls.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::allowlist::{self, AllowFile};
 use crate::contracts;
-use crate::gates::{self, Milestone};
+use crate::gates::{self, MeasureDoc, Milestone, controls};
 use crate::refusals;
 use crate::toml;
 
@@ -684,20 +688,50 @@ pub fn earliest_milestone(cell: &str) -> Option<Milestone> {
 
 // ------------------------------------------------------------------------------------------------ evaluation
 
+/// The refusals of one check counted by the B3D-WP-00-14 comparison that made them (GATE-REG-01's measured counts,
+/// BD-026). The five counts sum to the number of refusals.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Tally {
+    /// Rows with no counterpart on the other side: an App. H.1 row without its owner-section citation (or an
+    /// unreadable H.1 table), and a file under `registries/` without an H.1 row (rules 1 and 3).
+    pub one_directional_rows: usize,
+    /// Literal `registries/*.toml` paths in the plan parts and `CONTRACT.md` files with no H.1 row (rule 2).
+    pub uncited_paths: usize,
+    /// The root plan's GEN tables against the part registers, and `registries/refusals.toml` against App. I (rule 4).
+    pub catalogue_mismatches: usize,
+    /// Paths due by an exited milestone's allowlist row that are missing (rule 3).
+    pub missing_due_registries: usize,
+    /// `registries/gates.toml` against the §36 register: a row with no gate, or a gate without a row past its
+    /// milestone (rule 4).
+    pub gate_rows_failed: usize,
+}
+
+/// The refusals pushed since `seen`, which moves to the end.
+fn since(out: &[RegError], seen: &mut usize) -> usize {
+    let n = out.len() - *seen;
+    *seen = out.len();
+    n
+}
+
 /// The result of a check.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Outcome {
+    /// The milestone the check treated as active.
+    pub active: Milestone,
     pub h1_rows: usize,
     pub register_lines: usize,
     pub gate_rows: usize,
     /// §36 gates with no `registries/gates.toml` row whose earliest milestone has not exited: (gate, milestone or —).
     pub pending: Vec<(String, String)>,
     pub refusals: Vec<RegError>,
+    pub tally: Tally,
 }
 
 /// The rules over loaded inputs.
 pub fn evaluate(inp: &Inputs) -> Outcome {
     let mut out = Vec::new();
+    let mut tally = Tally::default();
+    let mut seen = 0;
     let secs = sections(&inp.parts);
     let rows = match h1_rows(&inp.parts, &secs) {
         Ok(r) => r,
@@ -747,6 +781,7 @@ pub fn evaluate(inp: &Inputs) -> Outcome {
             )));
         }
     }
+    tally.one_directional_rows += since(&out, &mut seen);
 
     // 2. Literal path → H.1.
     for doc in inp.parts.iter().chain(&inp.contracts) {
@@ -763,6 +798,8 @@ pub fn evaluate(inp: &Inputs) -> Outcome {
         }
     }
 
+    tally.uncited_paths += since(&out, &mut seen);
+
     // 3. H.1 ↔ registry files, and the active allowlist's due paths.
     for f in &inp.registry_files {
         if !catalogued.contains(f.as_str()) {
@@ -772,6 +809,7 @@ pub fn evaluate(inp: &Inputs) -> Outcome {
             )));
         }
     }
+    tally.one_directional_rows += since(&out, &mut seen);
     for row in inp
         .allow
         .rows
@@ -791,6 +829,8 @@ pub fn evaluate(inp: &Inputs) -> Outcome {
             }
         }
     }
+
+    tally.missing_due_registries += since(&out, &mut seen);
 
     // 4a. GEN tables against the part registers.
     let (lines, bad) = register_lines(&inp.parts);
@@ -826,6 +866,8 @@ pub fn evaluate(inp: &Inputs) -> Outcome {
             }
         }
     }
+
+    tally.catalogue_mismatches += since(&out, &mut seen);
 
     // 4c. registries/gates.toml ids against the §36 register.
     let mut pending = Vec::new();
@@ -865,12 +907,16 @@ pub fn evaluate(inp: &Inputs) -> Outcome {
         }
     }
 
+    tally.gate_rows_failed += since(&out, &mut seen);
+
     Outcome {
+        active: inp.allow.active,
         h1_rows: rows.len(),
         register_lines: lines.len(),
         gate_rows: inp.gate_rows.len(),
         pending,
         refusals: out,
+        tally,
     }
 }
 
@@ -976,11 +1022,160 @@ pub fn load(root: &Path) -> Result<Inputs, RegError> {
 
 /// Run the check over the tree at `root`.
 pub fn check(root: &Path) -> Result<Outcome, RegError> {
-    Ok(evaluate(&load(root)?))
+    check_as(root, None)
+}
+
+/// [`check`] with milestone `active` in place of the allowlist's own `active` when one is given (GATE-REG-01 measures
+/// a named milestone).
+pub fn check_as(root: &Path, active: Option<Milestone>) -> Result<Outcome, RegError> {
+    let mut inp = load(root)?;
+    if let Some(m) = active {
+        inp.allow.active = m;
+    }
+    Ok(evaluate(&inp))
+}
+
+// ------------------------------------------------------------------------------------------------ gate measure
+
+/// GATE-REG-01's planted controls in record order (BD-026 item 3), each refused 528: an App. I code with no
+/// refusals.toml row, an H.1 row whose owner section no longer cites its path, a contract citing
+/// `registries/unknown.toml`, a gates.toml row with no §36 gate, and (with M1 active) an M0 gate without its row.
+pub const GATE_CONTROLS: [&str; 5] = [
+    "reg-plan-row-without-registry-row",
+    "reg-registry-row-without-citation",
+    "reg-uncited-literal-path",
+    "reg-gate-row-without-section-36-gate",
+    "reg-gate-missing-past-milestone",
+];
+
+/// GATE-REG-01's thresholds, each met at 0 (BD-026 item 4), in [`Tally`] order.
+pub const THRESHOLDS: [&str; 5] = [
+    "one_directional_rows",
+    "uncited_paths",
+    "catalogue_mismatches",
+    "missing_due_registries",
+    "gate_rows_failed",
+];
+
+/// The measurement's inputs, sorted: every file the check read or catalogued, that is the allowlist, every file under
+/// `registries/`, the root plan, the plan parts and every `CONTRACT.md`. The recorder hashes each with plain BLAKE3
+/// and stores it as a blob.
+pub fn measure_inputs(inp: &Inputs) -> Vec<String> {
+    let mut inputs: Vec<String> = [
+        allowlist::ALLOWLIST_TOML,
+        refusals::REGISTRY,
+        gates::GATES_TOML,
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .chain(inp.registry_files.iter().cloned())
+    .chain([inp.root_plan.file.clone()])
+    .chain(inp.parts.iter().map(|d| d.file.clone()))
+    .chain(inp.contracts.iter().map(|d| d.file.clone()))
+    .collect();
+    inputs.sort();
+    inputs.dedup();
+    inputs
+}
+
+/// GATE-REG-01's measurement document (BD-026; B3D-WP-00-12 (2), B3D-WP-00-14). The tree at `root` is checked with
+/// milestone `active` active. `results`: one count per [`THRESHOLDS`] name (met at 0), then `gates_pending` (§36 gates
+/// without a row before their milestone) and `gates_registered` (the gates.toml rows), both informational and met.
+/// `controls`: each fixture applied to a scratch copy and checked by `invoke`.
+pub fn gate_measure(
+    root: &Path,
+    active: &str,
+    fixtures: &[&str],
+    invoke: &controls::Invoke<'_>,
+) -> Result<MeasureDoc, RegError> {
+    let milestone = Milestone::parse(active)
+        .ok_or_else(|| io_error(format!("gate measure: `{active}` is not a milestone")))?;
+    let mut inp = load(root)?;
+    inp.allow.active = milestone;
+    let o = evaluate(&inp);
+    let t = o.tally;
+    let counts = [
+        t.one_directional_rows,
+        t.uncited_paths,
+        t.catalogue_mismatches,
+        t.missing_due_registries,
+        t.gate_rows_failed,
+    ];
+    let mut results: Vec<(String, String, bool)> = THRESHOLDS
+        .iter()
+        .zip(counts)
+        .map(|(name, n)| ((*name).to_owned(), n.to_string(), n == 0))
+        .collect();
+    results.push((
+        "gates_pending".to_owned(),
+        o.pending.len().to_string(),
+        true,
+    ));
+    results.push(("gates_registered".to_owned(), o.gate_rows.to_string(), true));
+    let specs: Vec<(&str, u16)> = fixtures.iter().map(|f| (*f, REFUSAL_CODE)).collect();
+    let controls = controls::run(root, "check-registries", &specs, invoke).map_err(io_error)?;
+    Ok(MeasureDoc {
+        inputs: measure_inputs(&inp),
+        thresholds: THRESHOLDS
+            .iter()
+            .map(|name| ((*name).to_owned(), "0".to_owned()))
+            .collect(),
+        results,
+        controls,
+        n: 1,
+        n_eff: None,
+        synthetic: false,
+        ..MeasureDoc::default()
+    })
+}
+
+/// Under `xtask gate record`: measure the tree (controls run as child processes of this executable) and write the
+/// document to `path`; returns the summary line.
+fn measure_command(root: &Path, active: Milestone, path: &Path) -> Result<String, RegError> {
+    let exe = std::env::current_exe()
+        .map_err(|e| io_error(format!("gate measure: the running xtask: {e}")))?;
+    let invoke = controls::spawn(&exe, "check-registries");
+    let doc = gate_measure(root, active.name(), &GATE_CONTROLS, &invoke)?;
+    controls::write(path, &doc).map_err(io_error)?;
+    Ok(controls::summary("check-registries", &doc))
+}
+
+/// What `check-registries` prints for a check result: (exit, stdout, stderr). Controls run in-process through it in
+/// unit tests; the binary prints it unchanged.
+pub fn report(result: &Result<Outcome, RegError>) -> (u8, String, String) {
+    let (mut out, mut err) = (String::new(), String::new());
+    let o = match result {
+        Ok(o) => o,
+        Err(e) => {
+            let _ = writeln!(err, "{e}");
+            return (e.exit(), out, err);
+        }
+    };
+    for (g, m) in &o.pending {
+        let _ = writeln!(out, "pending {g} {m}");
+    }
+    if o.refusals.is_empty() {
+        let _ = writeln!(
+            out,
+            "check-registries: ok: {} App. H.1 rows, {} register lines, {} gate rows ({} §36 gates pending)",
+            o.h1_rows,
+            o.register_lines,
+            o.gate_rows,
+            o.pending.len()
+        );
+        (0, out, err)
+    } else {
+        for r in &o.refusals {
+            let _ = writeln!(err, "{r}");
+        }
+        (EXIT_CODE, out, err)
+    }
 }
 
 /// `xtask check-registries [--root DIR]`: 0 clean (pending gates printed), 8 on any 528, 5 on an unreadable input,
-/// 2 usage.
+/// 2 usage. With `FFOREST_GATE_MEASURE` set (under `xtask gate record`, BD-026) it also writes GATE-REG-01's
+/// measurement document for the allowlist's `active` milestone, adding one summary line to stderr; an input it cannot
+/// read leaves no document (the recorder then refuses 240).
 pub fn check_command(args: &[String]) -> u8 {
     let root = match args {
         [] => PathBuf::from("."),
@@ -990,30 +1185,22 @@ pub fn check_command(args: &[String]) -> u8 {
             return 2;
         }
     };
-    let o = match check(&root) {
-        Ok(o) => o,
-        Err(e) => {
-            eprintln!("{e}");
-            return e.exit();
-        }
-    };
-    for (g, m) in &o.pending {
-        println!("pending {g} {m}");
-    }
-    if o.refusals.is_empty() {
-        println!(
-            "check-registries: ok: {} App. H.1 rows, {} register lines, {} gate rows ({} §36 gates pending)",
-            o.h1_rows,
-            o.register_lines,
-            o.gate_rows,
-            o.pending.len()
-        );
-        0
-    } else {
-        for r in &o.refusals {
-            eprintln!("{r}");
-        }
-        EXIT_CODE
+    let result = check(&root);
+    let (code, out, err) = report(&result);
+    print!("{out}");
+    eprint!("{err}");
+    match (std::env::var_os(gates::MEASURE_ENV), &result) {
+        (Some(path), Ok(o)) => match measure_command(&root, o.active, Path::new(&path)) {
+            Ok(line) => {
+                eprintln!("{line}");
+                code
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                if code == 0 { e.exit() } else { code }
+            }
+        },
+        _ => code,
     }
 }
 

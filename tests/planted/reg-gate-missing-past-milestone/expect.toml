@@ -1,0 +1,7 @@
+# BD-026 planted fixture `reg-gate-missing-past-milestone` (layout: crates/xtask/src/planted.rs).
+description = "With the M1 allowlist row active (fixture only; approval docs/adr/ADR-CLOSE-M1.md as in slot-13), the M0 §36 gate GATE-REG-01 has no registries/gates.toml row (FFOREST-REF-528: a gate missing past its milestone). M0's due registries still absent from the tree are refused too; the needle pins the gate line."
+owner_bead = "BD-008"
+check = "check-registries"
+code = 528
+exit = 8
+needle = "§36 gate `GATE-REG-01` (milestone"

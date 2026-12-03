@@ -1,0 +1,17 @@
+@@ old
+[[gate]]
+id = "GATE-REG-01"
+claim = "Discipline"
+owner = "0.5"
+threshold = "registry ↔ plan/catalogue both-direction CI check"
+arms = []
+operating_curve = []
+[[gate.runs]]
+milestone = "M0"
+scope = "repo"
+[[gate]]
+id = "GATE-REG-SEARCH-01"
+@@ new
+[[gate]]
+id = "GATE-REG-SEARCH-01"
+@@ end

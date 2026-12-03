@@ -1,0 +1,5 @@
+@@ old
+Task contracts are `registries/tasks.toml` rows (FMT-TASK-1).
+@@ new
+Task contracts are task-registry rows (FMT-TASK-1).
+@@ end

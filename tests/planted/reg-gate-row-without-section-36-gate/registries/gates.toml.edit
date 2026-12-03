@@ -1,0 +1,14 @@
+@@ old
+[[gate]]
+id = "GATE-OBL-01"
+@@ new
+[[gate]]
+id = "GATE-NOPE-01"
+claim = "Discipline"
+owner = "0.5"
+threshold = "Discipline: planted row with no §36 gate"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-OBL-01"
+@@ end

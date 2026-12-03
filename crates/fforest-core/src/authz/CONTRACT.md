@@ -1,38 +1,51 @@
 # fforest-core::authz contract
 
-Status: planned (§0.4). Version: none yet. Determinism: stated by the owner bead.
+Status: implemented M0 S0 authorization DTO slice (BD-030). Determinism: exact for `WorldKind`, `Label`, and `LicenceSet` joins; no signing or verification keys live in this module.
 
 ## Purpose, layer, closure and unlock
 
-Boundary module of `fforest-core` (§31.6) owning authorization DTOs and checks inside the S0 core. Layer: S0 core, inside `fforest-core` (§31.5). Closure: main. Unlocked at M0.
+Boundary module of `fforest-core` (§31.6) owning S0 authorization, confidentiality-label, and world-isolation DTOs (`WorldKind`, `TruthCommitment`, `SubjectScope`, `LabelTier`, `PossessionMode`, `BasketSide`, `StatutoryFlag`, `OcapEntry`, `Label`, and re-exports of `LicenceSet` and `Untrusted`). Layer: S0 core, inside `fforest-core` (§31.5), std only, `#![forbid(unsafe_code)]`. Closure: main. Unlocked at M0.
 
 ## Ownership and exclusions
 
-Planned: the owner bead fills this section when it builds the code.
+- Owns `WorldKind` and its NL-10 equality join (Sim/Shadow/Replay never join with Real; INV-P3).
+- Owns `TruthCommitment`, `SubjectScope`, `LabelTier`, `PossessionMode`, `BasketSide`, `StatutoryFlag`, `OcapEntry`, and `Label` with `Label::public()` and `Label::join()` (monotone join semilattice over tier, scopes, licences, statutory flags, and ocaps; NL-7, NL-14).
+- Re-exports `LicenceSet` and `Untrusted<T>` from `fforest-core::data_contract` (`Untrusted<T>` is data only; INV-AUTH-8).
+- Excludes all signing keys, verification keys, policy engines, and authority minting (deferred to M2 `fforest-authz` / `fforest-authd`; INV-P1).
 
 ## Public types and formats
 
-Planned: the owner bead fills this section when it builds the code.
+- `WorldKind::{Real { tenant }, Shadow { tenant }, Sim { scenario }, Replay { anchor }}` with `WorldKind::join(&self, other) -> Option<Self>`.
+- `TruthCommitment::{Sealed, Unsealed}` (`Sealed` joins only with `Sealed`).
+- `SubjectScope`, `LabelTier` (`Public < Internal < Confidential < Mnpi < Sovereign`), `PossessionMode`, `BasketSide`, `StatutoryFlag`, `OcapEntry`.
+- `Label { tier, scopes, licences, statutory, ocaps }` with `Label::public()` (identity element) and `Label::join(&self, other) -> Result<Label, LicenceJoinError>`.
+- Re-exports: `LicenceSet`, `Untrusted`.
+- No standalone wire format in BD-030 (BD-813 adds FMT-RATIFY-1 here).
 
 ## Invariants and guards
 
-Planned: the owner bead fills this section when it builds the code.
+- INV-P3: `WorldKind::join` is strict equality; `Shadow { t }` and `Real { t }` return `None`.
+- NL-7 / NL-14: `Label::join` takes the maximum `LabelTier`, unions `scopes`, `statutory`, and `ocaps`, and joins `licences` without dropping sovereign or `T4Banned` obligations; conflicting obligations for the same source ID return `Err(LicenceJoinError::ConflictingObligation { source_id })` rather than picking a side.
+- INV-AUTH-8: `Untrusted<T>` carries raw untrusted data and confers no verification or authority.
+- INV-CX-1: zero `std::{fs,net,env,time}` or runtime imports.
 
 ## Refusals
 
-Planned: the owner bead fills this section when it builds the code.
+- `WorldKind` / scope mismatches surface as FFOREST-REF-114 downstream (BD-051); `Label::join` propagates `LicenceJoinError::ConflictingObligation { source_id }` without attaching a code (callers surface FFOREST-REF-276 ConflictingSourceObligation, exit 7; B3D-WP-03-66).
+- Core ID and FMT-ANCHOR-1 parsing refusals remain FFOREST-REF-110 (exit 2) and FFOREST-REF-218 (exit 8) in `fforest-core::ids`.
 
 ## No claims
 
-Planned: the owner bead fills this section when it builds the code.
+- No M2 authorization policy enforcement (BD-400), no Ed25519 or asymmetric signature verification, and no authority minting (BD-390 / `fforest-authd`).
+- Constructing a `Label` or `WorldKind` value proves nothing about external custody or identity attestation.
 
 ## Stack, lifts and analogues
 
-Planned: the owner bead fills this section when it builds the code.
+Pure Rust `std` only; no external crates. Uses `fforest-core::ids` (L-01 BLAKE3 via `Digest32`) and `fforest-core::data_contract`. No lift or analogue row directly owned by this module.
 
 ## Verbs and gates
 
-Planned: the owner bead fills this section when it builds the code.
+Serves no CLI verb directly. Verified by `cargo test -p fforest-core` (`authz::tests::*`, `authz::label_props::join_semilattice`), `e2e/wp01_ids.sh` (BD-030), `xtask check-contracts` (GATE-CONTRACT-01), and `xtask check-caps`.
 
 ## Split or retirement
 

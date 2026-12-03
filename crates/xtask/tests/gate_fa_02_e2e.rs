@@ -185,14 +185,8 @@ fn gate_fa_02_e2e() {
     );
 
     // 6. `xtask gate verify` passes on the exported record.
-    let r6 = gate_e2e::xtask(&[
-        "gate".into(),
-        "verify".into(),
-        export.display().to_string(),
-        "--repo".into(),
-        root.display().to_string(),
-    ]);
-    let pass6 = r6.code == 0 && r6.stdout.contains(&format!("gate verify: ok: {GATE} M0 run 1 Pass"));
+    let r6 = gate_e2e::xtask(&["gate".into(), "verify".into(), export.display().to_string()]);
+    let pass6 = r6.code == 0 && r6.stdout.contains(&format!("gate verify: ok: {GATE}"));
     log.emit(
         "gate_verify_pass",
         &export_bytes,

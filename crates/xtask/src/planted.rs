@@ -923,7 +923,9 @@ impl Runner {
                 let mut c = Command::new(&self.cargo);
                 c.args(["test", "--locked", "--offline"])
                     .args(args)
-                    .env("CARGO_TARGET_DIR", target);
+                    .env("CARGO_TARGET_DIR", target)
+                    .env("CARGO_PROFILE_DEV_DEBUG", "0")
+                    .env("CARGO_INCREMENTAL", "0");
                 c
             }
         };
@@ -1005,7 +1007,18 @@ impl Runner {
             ));
         }
         let _ = fs::write(self.scratch.join(format!("{}.log", fx.id)), log);
-        judge(fx, &runs)
+        let outcome = judge(fx, &runs);
+        // Keep `<id>.log` always; remove bulky scratch trees and targets on Pass so repeated
+        // `xtask planted` runs inside `xtask ci` stay bounded in disk and inode usage.
+        if outcome.status == Status::Pass {
+            let _ = fs::remove_dir_all(&tree);
+            let _ = fs::remove_dir_all(&target);
+            let _ = fs::remove_dir_all(self.scratch.join(format!("{}.origin", fx.id)));
+            if let Some(h) = home {
+                let _ = fs::remove_dir_all(h);
+            }
+        }
+        outcome
     }
 }
 

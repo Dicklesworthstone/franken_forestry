@@ -80,7 +80,9 @@ fn run_xtask(dir: &Path, args: &[&str], host: Option<&str>, target: Option<&Path
         cmd.env(gates::HOST_ENV, h);
     }
     if let Some(t) = target {
-        cmd.env("CARGO_TARGET_DIR", t);
+        cmd.env("CARGO_TARGET_DIR", t)
+            .env("CARGO_PROFILE_DEV_DEBUG", "0")
+            .env("CARGO_INCREMENTAL", "0");
     }
     let out = cmd.output().expect("run xtask");
     Run {

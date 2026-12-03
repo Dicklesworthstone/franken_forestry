@@ -129,6 +129,8 @@ fn xtask(dir: &Path, args: &[&str], host: Option<&str>, target: &Path) -> Out {
     c.args(args)
         .current_dir(dir)
         .env("CARGO_TARGET_DIR", target)
+        .env("CARGO_PROFILE_DEV_DEBUG", "0")
+        .env("CARGO_INCREMENTAL", "0")
         .env_remove("FFOREST_HOST");
     if let Some(h) = host {
         c.env("FFOREST_HOST", h);
@@ -411,6 +413,8 @@ fn xtask_ci_e2e() {
             .flatten()
     };
     let (p1, p2) = (plain(&dir), plain(&dir2));
+    let _ = fs::remove_dir_all(&dir2);
+    let _ = fs::remove_dir_all(dir.join("target").join("plain-dev"));
     log.step(
         "plain_dev_build_embeds_its_path",
         &bound,

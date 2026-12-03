@@ -11,10 +11,16 @@ use std::process::{Command, ExitCode};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 fn main() -> ExitCode {
+    let base = std::env::temp_dir();
+    let root = if base.as_os_str().len() > 50 && std::path::Path::new("/tmp").is_dir() {
+        std::path::PathBuf::from("/tmp")
+    } else {
+        base
+    };
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    let dir = std::env::temp_dir().join(format!("ffrt-example-{}-{nanos}", std::process::id()));
+        .map_or(0, |d| d.as_nanos()) as u64;
+    let dir = root.join(format!("ffrt-ex-{}-{:x}", std::process::id(), nanos & 0xffff_ffff));
     if let Err(e) = fs::create_dir_all(&dir) {
         eprintln!("peer_uid: mkdir failed: {e}");
         return ExitCode::from(5);

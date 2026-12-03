@@ -156,10 +156,18 @@ fn child_cancel_parent_live() {
 }
 
 fn temp_0700_dir(tag: &str) -> PathBuf {
+    // Unix domain socket paths (sun_path) are capped at ~104-108 bytes on macOS/Linux;
+    // prefer /tmp when TMPDIR is deeply nested (e.g. remote build sandboxes).
+    let base = std::env::temp_dir();
+    let root = if base.as_os_str().len() > 50 && PathBuf::from("/tmp").is_dir() {
+        PathBuf::from("/tmp")
+    } else {
+        base
+    };
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    let dir = std::env::temp_dir().join(format!("ffrt-{tag}-{}-{nanos}", std::process::id()));
+        .map_or(0, |d| d.as_nanos()) as u64;
+    let dir = root.join(format!("ffrt-{tag}-{}-{:x}", std::process::id(), nanos & 0xffff_ffff));
     fs::create_dir_all(&dir).expect("create temp dir");
     fs::set_permissions(&dir, fs::Permissions::from_mode(0o700)).expect("chmod 0700");
     dir

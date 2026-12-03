@@ -651,12 +651,7 @@ impl World<'_> {
     fn rewrite(&self, path: &str) -> String {
         let mut p = path.to_owned();
         for _ in 0..MAX_HOPS {
-            let Some((k, v)) = self
-                .bindings
-                .iter()
-                .filter(|(k, _)| layers::within(&p, k))
-                .max_by_key(|(k, _)| k.len())
-            else {
+            let Some((k, v)) = layers::longest_within(&self.bindings, &p) else {
                 break;
             };
             let next = format!("{v}{}", &p[k.len()..]);

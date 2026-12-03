@@ -149,6 +149,32 @@ pub fn within(path: &str, prefix: &str) -> bool {
             .is_some_and(|r| r.starts_with("::"))
 }
 
+/// Look up the longest key `k` in `map` such that `within(path, k)`.
+pub(crate) fn longest_within<'a>(
+    map: &'a BTreeMap<String, String>,
+    path: &str,
+) -> Option<(&'a str, &'a str)> {
+    if let Some((k, v)) = map.get_key_value(path) {
+        return Some((k.as_str(), v.as_str()));
+    }
+    let bytes = path.as_bytes();
+    if bytes.len() >= 2 {
+        let mut i = bytes.len() - 2;
+        loop {
+            if bytes[i] == b':' && bytes[i + 1] == b':' {
+                if let Some((k, v)) = map.get_key_value(&path[..i]) {
+                    return Some((k.as_str(), v.as_str()));
+                }
+            }
+            if i == 0 {
+                break;
+            }
+            i -= 1;
+        }
+    }
+    None
+}
+
 // ------------------------------------------------------------------------------------------------ FMT-LAYER-1
 
 /// A `[[module]]` row.
@@ -1415,11 +1441,7 @@ fn rewrite(reexports: &BTreeMap<String, String>, path: &str) -> (String, bool) {
     let mut p = path.to_owned();
     let mut changed = false;
     for _ in 0..MAX_HOPS {
-        let Some((k, v)) = reexports
-            .iter()
-            .filter(|(k, _)| within(&p, k))
-            .max_by_key(|(k, _)| k.len())
-        else {
+        let Some((k, v)) = longest_within(reexports, &p) else {
             break;
         };
         let next = format!("{v}{}", &p[k.len()..]);

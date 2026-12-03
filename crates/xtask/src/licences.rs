@@ -459,21 +459,52 @@ fn find_crate(dirs: &[PathBuf], name: &str, version: &str) -> Result<Vec<u8>, Lo
     )))
 }
 
-/// The members of a `.crate` under `<name>-<version>/`, keyed by their path below it.
+/// The licence-relevant members of a `.crate` under `<name>-<version>/`, keyed by their path below it.
+/// Validates every member's normalised path identically to [`members`] without copying unrelated files.
 fn crate_files(
     name: &str,
     version: &str,
     bytes: &[u8],
+    extra: &BTreeSet<&str>,
 ) -> Result<BTreeMap<String, Vec<u8>>, String> {
-    let (format, files) = members(bytes)?;
+    let format = sniff(bytes)
+        .map_err(|f| format!("{f} archives are not read (only tar, tar.gz and zip)"))?;
     if format != Format::TarGz {
         return Err(format!("a `.crate` is a tar.gz, not {format:?}"));
     }
+    let tar = inflate::gunzip(bytes)?;
+    if !is_tar(&tar) {
+        return Err("a gzip stream that holds no tar is not read".to_owned());
+    }
     let root = format!("{name}-{version}/");
-    Ok(files
-        .into_iter()
-        .filter_map(|(n, b)| n.strip_prefix(&root).map(|r| (r.to_owned(), b)))
-        .collect())
+    let mut out = BTreeMap::new();
+    inflate::tar_visit(&tar, |raw_name, body| {
+        let norm = normalise(&raw_name)?;
+        if let Some(rel) = norm.strip_prefix(&root) {
+            let upper = rel.to_ascii_uppercase();
+            let root_licence = !rel.contains('/')
+                && (upper.starts_with("LICENSE") || upper.starts_with("LICENCE"));
+            if rel == "Cargo.toml" || root_licence || extra.contains(rel) {
+                out.insert(rel.to_owned(), body.to_vec());
+            }
+        }
+        Ok(())
+    })?;
+    if let Some(named) = out
+        .get("Cargo.toml")
+        .and_then(|m| license_file(m))
+        .and_then(|p| normalise(&p).ok())
+        && !out.contains_key(&named)
+    {
+        inflate::tar_visit(&tar, |raw_name, body| {
+            let norm = normalise(&raw_name)?;
+            if norm.strip_prefix(&root) == Some(named.as_str()) {
+                out.insert(named.clone(), body.to_vec());
+            }
+            Ok(())
+        })?;
+    }
+    Ok(out)
 }
 
 /// `license-file` in the `[package]` table of a `.crate`'s normalised `Cargo.toml` (a line scan: cargo writes it as
@@ -548,7 +579,19 @@ pub fn internal(
         .map(|p| (p.id(), p))
         .collect();
     let row_ids: BTreeSet<&str> = rows.iter().map(|r| r.package.as_str()).collect();
+    let mut row_members: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for r in rows {
+        if let Disposition::Archive { member_path, .. } = &r.disposition {
+            row_members
+                .entry(r.package.as_str())
+                .or_default()
+                .insert(member_path.as_str());
+        }
+    }
+    let empty_set: BTreeSet<&str> = BTreeSet::new();
     let mut archives: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+    let mut parsed_rows: BTreeMap<String, Result<BTreeMap<String, Vec<u8>>, String>> =
+        BTreeMap::new();
     for (id, p) in &external {
         let bytes = find_crate(dirs, &p.name, &p.version)?;
         let sha = sha256::hex(&bytes);
@@ -560,12 +603,14 @@ pub fn internal(
             ));
             continue;
         }
-        match crate_files(&p.name, &p.version, &bytes) {
+        let extra = row_members.get(id.as_str()).unwrap_or(&empty_set);
+        let res = crate_files(&p.name, &p.version, &bytes, extra);
+        match &res {
             Err(e) => out.findings.push(format!(
                 "`{id}`: its `.crate` is unreadable ({e}), so its licence cannot be checked"
             )),
             Ok(files) => {
-                if let Some((member, _)) = rider_members(&files).first() {
+                if let Some((member, _)) = rider_members(files).first() {
                     out.riders.push((id.clone(), (*member).to_owned()));
                     if !row_ids.contains(id.as_str()) {
                         out.findings.push(format!(
@@ -574,6 +619,9 @@ pub fn internal(
                     }
                 }
             }
+        }
+        if row_ids.contains(id.as_str()) {
+            parsed_rows.insert(id.clone(), res);
         }
         archives.insert(id.clone(), bytes);
     }
@@ -597,7 +645,12 @@ pub fn internal(
             ));
             continue;
         }
-        let files = match crate_files(name, version, &bytes) {
+        let extra = row_members.get(r.package.as_str()).unwrap_or(&empty_set);
+        let files_res = match parsed_rows.get(&r.package) {
+            Some(cached) => cached.clone(),
+            None => crate_files(name, version, &bytes, extra),
+        };
+        let files = match files_res {
             Ok(f) => f,
             Err(e) => {
                 out.findings

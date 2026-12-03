@@ -457,21 +457,26 @@ pub fn has_rider(text: &[u8]) -> bool {
 
 /// The root licence file of a `.crate` archive that carries the rider, if any.
 pub fn rider_licence(name: &str, version: &str, archive: &[u8]) -> Result<Option<String>, String> {
-    let files = inflate::tar_files(&inflate::gunzip(archive)?)?;
+    let tar = inflate::gunzip(archive)?;
     let root = format!("{name}-{version}/");
-    for (path, body) in &files {
+    let mut found: Option<String> = None;
+    inflate::tar_visit(&tar, |path, body| {
+        if found.is_some() {
+            return Ok(());
+        }
         let Some(rel) = path.strip_prefix(&root) else {
-            continue;
+            return Ok(());
         };
         let upper = rel.to_ascii_uppercase();
         if rel.contains('/') || !(upper.starts_with("LICENSE") || upper.starts_with("LICENCE")) {
-            continue;
+            return Ok(());
         }
         if sha256::hex(body) == LICENSE_SHA256 || has_rider(body) {
-            return Ok(Some(rel.to_owned()));
+            found = Some(rel.to_owned());
         }
-    }
-    Ok(None)
+        Ok(())
+    })?;
+    Ok(found)
 }
 
 fn hex32(b: &[u8; 32]) -> String {

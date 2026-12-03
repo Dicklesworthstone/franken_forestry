@@ -29,37 +29,61 @@ const CLORDER: [usize; 19] = [
 struct Bits<'a> {
     data: &'a [u8],
     pos: usize,
-    buf: u32,
+    buf: u64,
     n: u32,
 }
 
 impl Bits<'_> {
-    fn bits(&mut self, need: u32) -> Result<u32, String> {
-        while self.n < need {
-            let b = *self.data.get(self.pos).ok_or("deflate stream ends early")?;
-            self.buf |= u32::from(b) << self.n;
+    #[inline]
+    fn refill(&mut self) {
+        while self.n <= 56 && self.pos < self.data.len() {
+            self.buf |= u64::from(self.data[self.pos]) << self.n;
             self.pos += 1;
             self.n += 8;
         }
+    }
+
+    #[inline]
+    fn bits(&mut self, need: u32) -> Result<u32, String> {
+        if need == 0 {
+            return Ok(0);
+        }
+        if self.n < need {
+            self.refill();
+            if self.n < need {
+                return Err("deflate stream ends early".to_owned());
+            }
+        }
         let v = if need == 32 {
-            self.buf
+            self.buf as u32
         } else {
-            self.buf & ((1u32 << need) - 1)
+            (self.buf & ((1u64 << need) - 1)) as u32
         };
-        self.buf = if need == 32 { 0 } else { self.buf >> need };
+        self.buf >>= need;
         self.n -= need;
         Ok(v)
     }
 
-    /// Drop the bits left in the current byte (a stored block starts on a byte boundary).
+    /// Drop the leftover bits of the current byte and rewind any prefetched whole bytes so `self.pos`
+    /// points at the next unread byte boundary.
     fn align(&mut self) {
+        let drop = self.n & 7;
+        self.buf >>= drop;
+        self.n -= drop;
+        let back = (self.n / 8) as usize;
+        self.pos -= back;
         self.buf = 0;
         self.n = 0;
     }
 }
 
-/// A canonical Huffman code: `count[len]` codes of each length, `symbol` ordered by code.
+const FAST_BITS: u32 = 9;
+const FAST_MASK: u64 = (1u64 << FAST_BITS) - 1;
+
+/// A canonical Huffman code with a 9-bit fast lookup table (`(len << 16) | sym`, 0 when absent)
+/// and canonical fallback for codes of length 10..=15.
 struct Huffman {
+    fast: [u32; 1 << FAST_BITS],
     count: [u16; 16],
     symbol: Vec<u16>,
 }
@@ -90,10 +114,50 @@ impl Huffman {
             }
         }
         count[0] = 0;
-        Ok(Huffman { count, symbol })
+        let mut fast = [0u32; 1 << FAST_BITS];
+        let mut code: u32 = 0;
+        let mut idx: usize = 0;
+        for len in 1..=(FAST_BITS as usize) {
+            let cnt = usize::from(count[len]);
+            let step = 1usize << len;
+            for _ in 0..cnt {
+                let sym = u32::from(symbol[idx]);
+                idx += 1;
+                let rev = (code.reverse_bits() >> (32 - len)) as usize;
+                let entry = ((len as u32) << 16) | sym;
+                let mut slot = rev;
+                while slot < fast.len() {
+                    fast[slot] = entry;
+                    slot += step;
+                }
+                code += 1;
+            }
+            code <<= 1;
+        }
+        Ok(Huffman {
+            fast,
+            count,
+            symbol,
+        })
     }
 
+    #[inline]
     fn decode(&self, b: &mut Bits<'_>) -> Result<u16, String> {
+        if b.n < FAST_BITS {
+            b.refill();
+        }
+        let entry = self.fast[(b.buf & FAST_MASK) as usize];
+        let flen = entry >> 16;
+        if flen != 0 && b.n >= flen {
+            b.buf >>= flen;
+            b.n -= flen;
+            return Ok((entry & 0xffff) as u16);
+        }
+        self.decode_slow(b)
+    }
+
+    #[cold]
+    fn decode_slow(&self, b: &mut Bits<'_>) -> Result<u16, String> {
         let (mut code, mut first, mut index) = (0i32, 0i32, 0i32);
         for len in 1..16 {
             code |= b.bits(1)? as i32;
@@ -135,10 +199,18 @@ fn codes(b: &mut Bits<'_>, out: &mut Vec<u8>, lit: &Huffman, dist: &Huffman) -> 
             if back > out.len() {
                 return Err("distance reaches before the output start".to_owned());
             }
+            if out.len() + len > MAX_OUTPUT {
+                return Err(format!("output exceeds {MAX_OUTPUT} bytes"));
+            }
             let start = out.len() - back;
-            for k in 0..len {
-                let byte = out[start + k];
-                out.push(byte);
+            if back >= len {
+                out.extend_from_within(start..start + len);
+            } else {
+                out.reserve(len);
+                for k in 0..len {
+                    let byte = out[start + k];
+                    out.push(byte);
+                }
             }
         }
         if out.len() > MAX_OUTPUT {
@@ -149,13 +221,17 @@ fn codes(b: &mut Bits<'_>, out: &mut Vec<u8>, lit: &Huffman, dist: &Huffman) -> 
 
 /// Decode a raw DEFLATE stream; returns the output and the number of input bytes consumed.
 pub fn inflate(data: &[u8]) -> Result<(Vec<u8>, usize), String> {
+    inflate_with_capacity(data, 0)
+}
+
+fn inflate_with_capacity(data: &[u8], cap: usize) -> Result<(Vec<u8>, usize), String> {
     let mut b = Bits {
         data,
         pos: 0,
         buf: 0,
         n: 0,
     };
-    let mut out = Vec::new();
+    let mut out = Vec::with_capacity(cap);
     loop {
         let last = b.bits(1)? == 1;
         match b.bits(2)? {
@@ -233,23 +309,37 @@ pub fn inflate(data: &[u8]) -> Result<(Vec<u8>, usize), String> {
             _ => return Err("invalid block type 3".to_owned()),
         }
         if last {
+            b.align();
             return Ok((out, b.pos));
         }
     }
 }
 
+const CRC32_TABLE: [u32; 256] = {
+    let mut t = [0u32; 256];
+    let mut i = 0usize;
+    while i < 256 {
+        let mut c = i as u32;
+        let mut j = 0;
+        while j < 8 {
+            c = if c & 1 == 1 {
+                (c >> 1) ^ 0xEDB8_8320
+            } else {
+                c >> 1
+            };
+            j += 1;
+        }
+        t[i] = c;
+        i += 1;
+    }
+    t
+};
+
 /// CRC-32 (IEEE 802.3, reflected, as gzip uses it).
 pub fn crc32(data: &[u8]) -> u32 {
     let mut crc = !0u32;
     for &byte in data {
-        crc ^= u32::from(byte);
-        for _ in 0..8 {
-            crc = if crc & 1 == 1 {
-                (crc >> 1) ^ 0xEDB8_8320
-            } else {
-                crc >> 1
-            };
-        }
+        crc = (crc >> 8) ^ CRC32_TABLE[((crc ^ u32::from(byte)) & 0xff) as usize];
     }
     !crc
 }
@@ -284,7 +374,18 @@ pub fn gunzip(data: &[u8]) -> Result<Vec<u8>, String> {
         pos += 2;
     }
     let body = data.get(pos..).ok_or("gzip header ends early")?;
-    let (out, used) = inflate(body)?;
+    let cap = if data.len() >= pos + 8 {
+        let sz = u32::from_le_bytes([
+            data[data.len() - 4],
+            data[data.len() - 3],
+            data[data.len() - 2],
+            data[data.len() - 1],
+        ]) as usize;
+        sz.min(8 << 20)
+    } else {
+        0
+    };
+    let (out, used) = inflate_with_capacity(body, cap)?;
     let t = body.get(used..used + 8).ok_or("gzip trailer missing")?;
     let crc = u32::from_le_bytes([t[0], t[1], t[2], t[3]]);
     let size = u32::from_le_bytes([t[4], t[5], t[6], t[7]]);
@@ -322,9 +423,11 @@ fn tar_size(field: &[u8]) -> Result<usize, String> {
     usize::from_str_radix(s, 8).map_err(|_| format!("tar size `{s}` is not octal"))
 }
 
-/// The regular files of a tar archive: (path, bytes), in archive order.
-pub fn tar_files(data: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
-    let mut out = Vec::new();
+/// Visit each regular file of a tar archive in order without copying unselected member bodies.
+pub fn tar_visit<'a>(
+    data: &'a [u8],
+    mut visit: impl FnMut(String, &'a [u8]) -> Result<(), String>,
+) -> Result<(), String> {
     let mut pos = 0;
     let mut long: Option<String> = None;
     while pos + 512 <= data.len() {
@@ -363,7 +466,7 @@ pub fn tar_files(data: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
                         format!("{prefix}/{name}")
                     }
                 });
-                out.push((path, body.to_vec()));
+                visit(path, body)?;
             }
             _ => {
                 long = None;
@@ -371,6 +474,16 @@ pub fn tar_files(data: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
         }
         pos = start + size.div_ceil(512) * 512;
     }
+    Ok(())
+}
+
+/// The regular files of a tar archive: (path, bytes), in archive order.
+pub fn tar_files(data: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let mut out = Vec::new();
+    tar_visit(data, |path, body| {
+        out.push((path, body.to_vec()));
+        Ok(())
+    })?;
     Ok(out)
 }
 

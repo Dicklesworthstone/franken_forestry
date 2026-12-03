@@ -11,7 +11,29 @@ use crate::time::Days;
 use crate::units::Ratio;
 
 mod capture;
+mod fia;
+mod notice;
+mod objective;
+mod qoe;
+mod rights;
+mod treemap;
+
 pub use capture::{CaptureCosts, CaptureMechanism, CaptureParty, ValueBridge, ValueBridgeInput};
+pub use fia::{
+    CauseProtocol, CensoringRecord, DbhProtocol, EvalType, FIA_UNIT_FEET, FIA_UNIT_INCHES,
+    FIA_UNIT_METRES, FIA_UNIT_MM_PER_YEAR, FIA_UNIT_SQFT_PER_ACRE, FIA_UNIT_TREES_PER_ACRE,
+    FMT_FIAPAIR_1_DOMAIN, FiaEpochEntry, FiaHoldoutManifest, FiaPairCond, FiaPairCorpus,
+    FiaPairRow, FiaPairTree, FiaSiteTree, FiaSnapshotRef, FiaTreeStatus, SpeciesCode, StateCode,
+    StemMeasurementProtocol,
+};
+pub use notice::PlanLineStaleNotice;
+pub use objective::{
+    CvarLimit, MandateKind, ObjectiveAmount, ObjectiveDenominator, ObjectiveUnit, ObjectiveValue,
+    RiskBudget, RiskPreference,
+};
+pub use qoe::{QoeCheckReport, QoeFindingKind, QoeFlag, ValuationBasis};
+pub use rights::{IncomeClass, IncomeStream, RightKind, RightsBundle};
+pub use treemap::TreeMapStandPrior;
 
 /// S0 material passed from the sealer to ingest for FMT-MILLKEY-1 (BD-041).
 /// This data type grants no access to sealed worlds. Its file codec and OS
@@ -344,6 +366,21 @@ pub struct Untrusted<T>(pub T);
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EcoUnitCode(pub String);
 
+impl Canonical for EcoUnitCode {
+    fn to_value(&self) -> Value {
+        Value::str(self.0.as_str())
+    }
+    fn from_value(value: &Value) -> Result<Self, Error> {
+        let s = value
+            .as_str()
+            .ok_or_else(|| Error::new(0, "EcoUnitCode must be a string"))?;
+        if !crate::ids::valid_key(s) {
+            return Err(Error::new(0, "invalid EcoUnitCode key"));
+        }
+        Ok(Self(s.to_owned()))
+    }
+}
+
 /// Checked FVS-SN ecological unit key (B3D-WP-04-03, BD-030).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FvsSnEcoUnit(pub String);
@@ -388,6 +425,11 @@ pub enum HazardShift {
     SurveyCollapse { q_scale: Ratio },
     IndependentDraws,
 }
+
+#[cfg(test)]
+mod bd700_tests;
+#[cfg(test)]
+pub mod props;
 
 #[cfg(test)]
 mod tests {

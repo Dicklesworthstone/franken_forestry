@@ -1,7 +1,7 @@
 //! Canonical S0 time forms (§8.5, §10.6, BD-031/BD-058).
 
-use super::{Canonical, Error, Value, obj, require_fields};
-use crate::time::{ForestTime, TimeInterval, YearFraction};
+use super::{Canonical, Error, Value, obj, require_fields, variant};
+use crate::time::{ForestTime, PeriodId, PeriodKind, TimeInterval, YearFraction};
 
 /// ForestTime's persisted form is its exact signed microsecond count.
 pub fn forest_time(value: ForestTime) -> Value {
@@ -52,6 +52,55 @@ impl Canonical for TimeInterval {
         let start = ForestTime::from_value(value.get("start").expect("validated field set"))?;
         let end = ForestTime::from_value(value.get("end").expect("validated field set"))?;
         Self::new(start, end).map_err(|e| Error::new(0, format!("invalid TimeInterval: {e}")))
+    }
+}
+
+impl Canonical for PeriodKind {
+    fn to_value(&self) -> Value {
+        match self {
+            Self::Month(m) => variant("Month", m.to_value()),
+            Self::Quarter(q) => variant("Quarter", q.to_value()),
+            Self::Year => Value::str("Year"),
+        }
+    }
+
+    fn from_value(value: &Value) -> Result<Self, Error> {
+        if value.as_str() == Some("Year") {
+            return Ok(Self::Year);
+        }
+        let fields = value
+            .as_object()
+            .filter(|f| f.len() == 1)
+            .ok_or_else(|| Error::new(0, "PeriodKind must be Year or a one-key variant"))?;
+        let kind = match fields[0].0.as_str() {
+            "Month" => Self::Month(u8::from_value(&fields[0].1)?),
+            "Quarter" => Self::Quarter(u8::from_value(&fields[0].1)?),
+            _ => return Err(Error::new(0, "unknown PeriodKind variant")),
+        };
+        if !kind.is_valid() {
+            return Err(Error::new(0, "invalid PeriodKind value"));
+        }
+        Ok(kind)
+    }
+}
+
+impl Canonical for PeriodId {
+    fn to_value(&self) -> Value {
+        obj([
+            ("kind", self.kind.to_value()),
+            ("year", self.year.to_value()),
+        ])
+    }
+
+    fn from_value(value: &Value) -> Result<Self, Error> {
+        require_fields(value, &["kind", "year"])?;
+        let id = Self {
+            year: u16::from_value(value.get("year").expect("validated field set"))?,
+            kind: PeriodKind::from_value(value.get("kind").expect("validated field set"))?,
+        };
+        id.validate()
+            .map_err(|e| Error::new(0, format!("invalid PeriodId: {e}")))?;
+        Ok(id)
     }
 }
 

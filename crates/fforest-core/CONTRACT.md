@@ -237,18 +237,22 @@ The BD-042 additions are exported from `units`:
   in `MappingIndex`; `Interval<ExactQty>::new_exact` and its canonical codec; the checked
   inner-u16 P-8 codec for `SeasonMask`.
 
-### Owner-capture accounting records (BD-700 slice)
+### S0 `data_contract` DTOs and FMT-FIAPAIR-1 golden reader (BD-700)
 
-`data_contract::{CaptureParty, CaptureMechanism, CaptureCosts, ValueBridge}` now provide the checked S0
-owner-capture record. `ValueBridge::new(ValueBridgeInput)` sorts unique parties; strict P-8 decoding preserves
-order and rejects unsorted records. Party splits sum exactly to total surplus, the Landowner split equals
-owner allocation, and owner cash minus the six signed baseline-relative cost changes equals net value.
-All amounts retain one currency/version and economic basis, including zero costs. Duplicate parties and
-identity residuals refuse 101 with a locator naming the failed balance; overflow refuses 111, mismatched
-money refuses 115/116, and noncanonical wire order refuses 218. Fields are immutable after validation.
-`ClaimRef` and `EvidenceRef` have strict canonical field codecs. These records admit neither physical truth,
-contract authority, source evidence nor accounting-unit registries. The other BD-700 DTO groups remain open.
-Focused validation: `cargo test -p fforest-core --test value_bridge`.
+`data_contract` provides all seven S0 wire DTO groups with strict P-8 canonical JSON codecs and frozen goldens under `tests/golden/data_contract/`:
+
+1. **Owner-capture `ValueBridge` (§20.3, §20.8):** `CaptureParty` (5 variants), `CaptureMechanism` (8 variants), `CaptureCosts` (6 signed baseline-relative changes) and `ValueBridge` (`ValueBridge::new(ValueBridgeInput)`). Enforces both rules exactly on `i128` mantissas:
+   - **No double-counted transfer price:** each `CaptureParty` appears at most once in `party_splits` (sorted in declaration order; `ValueBridge::new` sorts unique parties, while P-8 decode rejects unsorted bytes with `218` and never re-sorts), `Σ party_splits == total_surplus`, and the `Landowner` split equals `owner_allocation` (0 when absent).
+   - **Exact net-capture identity:** `owner_cash − Σ costs_and_risk == net_after_costs_and_risk`.
+   A duplicate party or residual refuses `101` (`ConservationResidual`, exit 8) naming the residual; overflow refuses `111`, mixed currency refuses `116`, and mismatched money basis/unit version refuses `115`. `capture_evidence` stays separate from physical evidence.
+2. **Objective and risk (§20.8, B3D-WP-01b-23, B3D-WP-07a-84):** `MandateKind` (5 variants), `ObjectiveDenominator`, `ObjectiveUnit`, `ObjectiveAmount`, `ObjectiveValue`, `RiskBudget`, `CvarLimit` (type alias of `RiskBudget`), and `RiskPreference` (`MinimaxVsStatusQuo` | `WeightedFamily { weights, grant }`). Comparing `ObjectiveValue`s checks amount/denominator variant equality first (`105` `BasisMismatch`), then every remaining `ObjectiveUnit` field (`mandate`, `horizon`, `basis`, denominator parameters `ref_shares`/`split_factor`/`acres`), refusing `117` (`DiscountBasisMismatch`) naming both units.
+3. **Quality of earnings (§26.8):** `ValuationBasis` (5 variants), `QoeFindingKind` (5 variants; only `Misclassification`/`PolicyBreach` refuse 198 downstream in G-QOE-1), `QoeFlag`, and `QoeCheckReport` (exact 9 slots, `class` in `1..=9` matching `slot + 1`, empty slot = clear).
+4. **Rights (§22.6, B3D-WP-01b-24, B3D-WP-20-62):** `RightKind` (12 variants), `IncomeClass` (3 variants), `RightsBundle`, and `IncomeStream` (`terms_floor_class()` returns `Some(EvidenceClass::Assertion)` when `instrument` is `None`).
+5. **FIA pair-corpus block & `FMT-FIAPAIR-1` S0 golden reader (§14.4, B3D-WP-05a-01/-03/-41/-42, B3D-WP-05b-02, B3D-LEAD-10/-13):** `SpeciesCode`, `StateCode`, `EvalType`, `FiaSnapshotRef`, `FiaSiteTree`, `FiaPairCond`, `FiaTreeStatus`, `CensoringRecord`, `CauseProtocol`, `DbhProtocol`, `StemMeasurementProtocol`, `FiaPairTree`, `FiaPairRow`, `FiaEpochEntry`, `FiaHoldoutManifest`, and `FiaPairCorpus`. Construction and P-8 decode enforce (`218` on violation): `prev_dbh.is_none() == (status == Ingrowth)`, fixed `QtyValue` units (DBH in inches `MeasUnit(7)`, heights & `si_ft` in feet `MeasUnit(6)`, `tpa` in trees/ac `MeasUnit(1001)`, `condition_ba` in ft²/ac `MeasUnit(1002)`, `water_mm_y` in mm/yr `MeasUnit(1003)`, `ExceptionalHeight.height_m` in metres `MeasUnit(5)`), strictly state-sorted `snapshots` whose P-8 SHA-256 equals `snapshot_sha256`, unique `(StateCode, EvalType)` EVALIDs, `manifest_digest = BLAKE3 derive_key("FMT-FIAPAIR-1")` over P-8 bytes omitting `manifest_digest`, and `FiaPairCorpus::digest` over corpus P-8 bytes. `id` and `lineage` are opaque 32-byte digests; S0 holds no ingest key.
+6. **TreeMap stand prior (B3D-WP-05a-65):** `TreeMapStandPrior` with strictly `tm_id`-sorted duplicate-free `mix` and `lists` and finite `f32` `tpa` encoded as exact `f64` widening (refuses `218` otherwise).
+7. **Obligation stale notice (§23.4, B3D-WP-11a-65):** `PlanLineStaleNotice { unit, requirement, event, unit_epoch, at }`.
+
+These DTOs carry validation and canonical codecs only; they admit neither physical truth, contract authority, source evidence, accounting-unit registries, nor FIA ingest keys. Validation: `cargo test -p fforest-core data_contract`, `cargo test -p fforest-core --test value_bridge`, and `bash e2e/data_contract.sh > target/e2e/data_contract.ndjson`.
 
 ### Evidence outcomes and kill assessments (BD-733)
 

@@ -10,8 +10,8 @@ use fforest_core::{
     },
     canonical::{self, Value, obj},
     ids::{
-        AnchorRef, ClaimId, Digest32, PersonId, Principal, RoleId, TenantId, TruthCommitment,
-        WorldId,
+        Anchor, AnchorPoint, AnchorRef, CELL_EVID, ClaimId, Digest32, FamilyDigest, HostId,
+        PersonId, Principal, RoleId, TenantId, TruthCommitment, WorldId,
     },
     refusal,
     sha256::sha256,
@@ -61,12 +61,19 @@ fn main() {
     let w_real = WorldKind::Real { tenant: t("p-alpha") };
     let w_shadow = WorldKind::Shadow { tenant: t("p-alpha") };
     let w_shadow_other = WorldKind::Shadow { tenant: t("p-beta") };
+    let anchor = Anchor::new(vec![(CELL_EVID, 1, Digest32([0xaa; 32]))]).unwrap();
     let w_replay = WorldKind::Replay {
-        as_of: AnchorRef(Digest32([0xaa; 32])),
+        as_of: AnchorRef::new(AnchorPoint::new(ForestTime::EPOCH, anchor, None)),
     };
     let w_sim = WorldKind::Sim {
-        world: WorldId::new("W-0001").unwrap(),
-        truth: TruthCommitment::Unsealed,
+        world: WorldId("W-0001".into()),
+        truth: TruthCommitment::new(
+            FamilyDigest(Digest32([1; 32])),
+            Digest32([2; 32]),
+            vec![],
+            HostId::new("sealer-1").unwrap(),
+        )
+        .unwrap(),
     };
 
     let sc_data = EligibilityScope {

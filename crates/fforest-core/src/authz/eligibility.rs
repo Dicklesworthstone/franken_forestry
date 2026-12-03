@@ -337,7 +337,10 @@ pub fn check_eligibility(d: &EligibilityDecision, u: &EligibilityUse<'_>) -> Eli
 mod tests {
     use super::*;
     use crate::{
-        ids::{AnchorRef, PersonId, RoleId, WorldId},
+        ids::{
+            Anchor, AnchorPoint, AnchorRef, CELL_EVID, FamilyDigest, HostId, PersonId, RoleId,
+            TruthCommitment, WorldId,
+        },
         time::ForestTime,
     };
 
@@ -355,14 +358,21 @@ mod tests {
         }
     }
     fn replay() -> WorldKind {
+        let anchor = Anchor::new(vec![(CELL_EVID, 1, Digest32([0xaa; 32]))]).unwrap();
         WorldKind::Replay {
-            as_of: AnchorRef(Digest32([0xaa; 32])),
+            as_of: AnchorRef::new(AnchorPoint::new(ForestTime::EPOCH, anchor, None)),
         }
     }
     fn sim() -> WorldKind {
         WorldKind::Sim {
-            world: WorldId::new("W-0001").unwrap(),
-            truth: crate::ids::TruthCommitment::Unsealed,
+            world: WorldId("W-0001".into()),
+            truth: TruthCommitment::new(
+                FamilyDigest(Digest32([1; 32])),
+                Digest32([2; 32]),
+                vec![],
+                HostId::new("sealer-1").unwrap(),
+            )
+            .unwrap(),
         }
     }
     fn human() -> Principal {

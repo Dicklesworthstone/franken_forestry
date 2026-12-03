@@ -73,12 +73,7 @@ impl Unregistered {
     pub fn refusal(&self, op: &str) -> Refusal {
         let missing: Vec<&str> = self.missing.iter().map(|m| m.as_str()).collect();
         let locator = format!("units.import.{op}.missing[{}]", missing.join(","));
-        let mut r = Refusal::at(REF_107, &locator).expect("registered refusal 107");
-        r.fix_hint = format!(
-            "Declare missing {} in the §33 import dialect before {op} (OPEN-UNIT-2: undeclared foot refuses 107).",
-            missing.join(", ")
-        );
-        r
+        Refusal::at(REF_107, &locator).expect("registered refusal 107")
     }
 }
 
@@ -91,9 +86,7 @@ pub enum ImportedQty {
 
 fn units_err_to_refusal(err: UnitsError, op: &str) -> Refusal {
     let code = err.code().unwrap_or(REF_107);
-    let mut r = Refusal::at(code, &format!("units.import.{op}")).expect("registered unit refusal");
-    r.fix_hint = err.to_string();
-    r
+    Refusal::at(code, &format!("units.import.{op}")).expect("registered unit refusal")
 }
 
 impl ImportedQty {
@@ -212,10 +205,10 @@ mod tests {
             unreg.convert(&reg, "lb-to-kg", 2, Some(&rounding)).unwrap_err(),
             unreg.to_typed::<Mass, MassGreen>(&reg).unwrap_err(),
         ] {
-            assert_eq!(err.code, REF_107);
+            assert_eq!(err.code(), REF_107);
             assert_eq!(err.exit().0, 3);
-            assert!(err.where_.0.contains("basis"), "{}", err.where_.0);
-            assert!(err.where_.0.contains("support"), "{}", err.where_.0);
+            assert!(err.where_().as_str().contains("basis"), "{}", err.where_().as_str());
+            assert!(err.where_().as_str().contains("support"), "{}", err.where_().as_str());
         }
     }
 
@@ -229,10 +222,10 @@ mod tests {
             bases: BasisSet::new(),
         });
         let err = foot.checked_add(&metres, &reg).unwrap_err();
-        assert_eq!(err.code, REF_107);
+        assert_eq!(err.code(), REF_107);
         assert_eq!(err.exit().0, 3);
-        assert!(err.where_.0.contains("unit"), "{}", err.where_.0);
+        assert!(err.where_().as_str().contains("unit"), "{}", err.where_().as_str());
         let err2 = foot.to_typed::<Length, Unbased>(&reg).unwrap_err();
-        assert_eq!(err2.code, REF_107);
+        assert_eq!(err2.code(), REF_107);
     }
 }

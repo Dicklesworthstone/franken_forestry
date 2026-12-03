@@ -167,8 +167,13 @@ fn run_batch() -> bool {
         "combine_unregistered_107",
         in5,
         "FFOREST-REF-107 exit=3 viewable=true",
-        &format!("FFOREST-REF-{} exit={} where={} viewable={viewable5}", e5.code.0, e5.exit().0, e5.where_.0),
-        viewable5 && e5.code.0 == 107 && e5.exit().0 == 3,
+        &format!(
+            "FFOREST-REF-{} exit={} where={} viewable={viewable5}",
+            e5.code().0,
+            e5.exit().0,
+            e5.where_().as_str()
+        ),
+        viewable5 && e5.code().0 == 107 && e5.exit().0 == 3,
         e5.exit().0,
     );
 
@@ -185,8 +190,13 @@ fn run_batch() -> bool {
         "combine_undeclared_foot_107",
         in6,
         "FFOREST-REF-107 exit=3 where contains unit",
-        &format!("FFOREST-REF-{} exit={} where={}", e6.code.0, e6.exit().0, e6.where_.0),
-        e6.code.0 == 107 && e6.exit().0 == 3 && e6.where_.0.contains("unit"),
+        &format!(
+            "FFOREST-REF-{} exit={} where={}",
+            e6.code().0,
+            e6.exit().0,
+            e6.where_().as_str()
+        ),
+        e6.code().0 == 107 && e6.exit().0 == 3 && e6.where_().as_str().contains("unit"),
         e6.exit().0,
     );
 

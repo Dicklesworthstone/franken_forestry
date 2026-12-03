@@ -656,7 +656,7 @@ mod tests {
         let bytes = canonical::to_bytes(&q).unwrap();
         assert_eq!(
             bytes.as_slice(),
-            include_bytes!("../../../tests/golden/units/exact_qty.json").as_slice()
+            include_bytes!("../../tests/golden/units/exact_qty.json").as_slice()
         );
         let decoded: ExactQty = canonical::from_bytes(&bytes).unwrap();
         assert_eq!(decoded, q);
@@ -671,7 +671,7 @@ mod tests {
         let sbytes = canonical::to_bytes(&spec).unwrap();
         assert_eq!(
             sbytes.as_slice(),
-            include_bytes!("../../../tests/golden/units/exact_qtyspec.json").as_slice()
+            include_bytes!("../../tests/golden/units/exact_qtyspec.json").as_slice()
         );
         let sdecoded: QtySpec = canonical::from_bytes(&sbytes).unwrap();
         assert_eq!(sdecoded, spec);

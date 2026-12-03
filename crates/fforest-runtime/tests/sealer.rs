@@ -57,6 +57,7 @@ impl Kernel for SpinUntilCancelled {
     }
 }
 
+#[derive(Clone)]
 struct QuickKernel;
 
 impl Kernel for QuickKernel {

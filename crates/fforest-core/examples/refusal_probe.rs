@@ -9,10 +9,10 @@ use std::io::{self, Read};
 use std::process::ExitCode;
 
 use fforest_core::canonical::{from_bytes, to_bytes};
-use fforest_core::ids::{Digest32, IdError, RoleId, TypedId, VerbId};
+use fforest_core::ids::{Digest32, IdError, RegistryRef, RoleId, TypedId, VerbId};
 use fforest_core::refusal::{
     ArgName, Locator, Milestone, REF_214, REF_218, REF_224, REF_238, REF_244, REF_245, REF_246,
-    REF_247, REF_248, REF_304, REF_308, REF_329, REF_330, Refusal, RegistryRef, StaleRef, VerbKind,
+    REF_247, REF_248, REF_304, REF_308, REF_329, REF_330, Refusal, StaleRef, VerbKind,
     VerbSpec, VerbTable,
 };
 
@@ -20,7 +20,7 @@ fn probe(code: &str) -> Result<Refusal, String> {
     match code {
         "110" => Ok(Refusal::from(IdError::WrongKind {
             expected: "ClaimId".into(),
-            actual: "ForecastId".into(),
+            got: "ForecastId".into(),
         })),
         "214" => Refusal::builder_at(REF_214, "claim.head")
             .and_then(|b| {

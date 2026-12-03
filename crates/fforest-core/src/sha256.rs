@@ -222,4 +222,58 @@ mod tests {
             assert_eq!(h.finalize(), expected);
         }
     }
+
+    #[test]
+    fn shasum_capture_10k() {
+        use crate::canonical::decode;
+        use crate::lift::hash::hash_bytes;
+
+        const CAPTURE: &str = include_str!("../tests/fixtures/sha256/capture.ndjson");
+        const ORACLE: &str = include_str!("../tests/fixtures/sha256/capture.oracle.json");
+
+        let oracle = decode(ORACLE.as_bytes()).expect("capture.oracle.json must be canonical P-8");
+        assert_eq!(
+            oracle.get("bead").and_then(|v| v.as_str()),
+            Some("BD-030"),
+            "FMT-ORACLE-1 bead must be BD-030"
+        );
+        assert_eq!(
+            oracle
+                .get("oracle")
+                .and_then(|v| v.get("Tool"))
+                .and_then(|v| v.get("row"))
+                .and_then(|v| v.as_str()),
+            Some("FF-ORA-SHASUM"),
+            "FMT-ORACLE-1 oracle row must be FF-ORA-SHASUM"
+        );
+        let tool_sha = oracle
+            .get("tool_sha256")
+            .and_then(|v| v.as_str())
+            .expect("tool_sha256 present");
+        assert_eq!(tool_sha.len(), 64);
+        assert!(tool_sha.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
+        assert_eq!(
+            oracle.get("outputs").and_then(|v| v.as_str()),
+            Some(hash_bytes(CAPTURE.as_bytes()).to_hex().as_str()),
+            "FMT-ORACLE-1 outputs digest must match capture.ndjson"
+        );
+
+        let mut count = 0usize;
+        let mut buf = Vec::with_capacity(10_000);
+        for (idx, line) in CAPTURE.lines().enumerate() {
+            let row = decode(line.as_bytes()).expect("capture.ndjson line must be canonical P-8");
+            assert_eq!(row.get("k").and_then(|v| v.as_int()), Some(idx as i128));
+            let want = row
+                .get("sha256")
+                .and_then(|v| v.as_str())
+                .expect("sha256 field");
+            buf.clear();
+            for j in 0..idx {
+                buf.push(((idx + 31 * j) & 0xff) as u8);
+            }
+            assert_eq!(sha256(&buf).to_hex(), want, "mismatch at k={idx}");
+            count += 1;
+        }
+        assert_eq!(count, 10_000);
+    }
 }

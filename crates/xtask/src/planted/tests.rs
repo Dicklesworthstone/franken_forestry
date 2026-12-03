@@ -30,7 +30,7 @@ type Listed = (
     Option<&'static str>,
 );
 
-const LISTED: [Listed; 50] = [
+const LISTED: [Listed; 57] = [
     (
         "fsqlite-in-main",
         "BD-011",

@@ -5,6 +5,12 @@
 
 use std::collections::BTreeSet;
 
+pub mod ratify;
+pub use ratify::{
+    AnchoredTime, FMT_RATIFY_DOMAIN, FMT_RATIFY_PLAN_LINE_DOMAIN, HumanRoot, PlanDigest,
+    PlanLineRef, Ratification, Signature,
+};
+
 pub use crate::data_contract::{
     AllowedUse, BanReason, IsolationBoundary, LicenceJoinError, LicenceSet, LicenceTier,
     LicenceTierKey, NoticeEntry, SourceObligation, Untrusted,

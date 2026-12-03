@@ -1,6 +1,6 @@
 # fforest-core::authz contract
 
-Status: implemented M0 S0 authorization DTO slice (BD-030). Determinism: exact for `WorldKind`, `Label`, and `LicenceSet` joins; no signing or verification keys live in this module.
+Status: implemented M0 S0 authorization DTO and ratification wire slice (BD-030, BD-813). Determinism: exact for `WorldKind`, `Label`, `LicenceSet`, and `FMT-RATIFY-1` P-8 codecs; no signing or verification keys live in this module.
 
 ## Purpose, layer, closure and unlock
 
@@ -20,7 +20,7 @@ Boundary module of `fforest-core` (§31.6) owning S0 authorization, confidential
 - `SubjectScope`, `LabelTier` (`Public < Internal < Venture < Mnpi`), `PossessionMode`, `BasketSide`, `StatutoryFlag`, `OcapEntry`.
 - `Label { tier, tenants, funds, walls, ndas, licences, ocap, basket_sides, statutory }` with `Label::public()` (identity element) and `Label::join(&self, other) -> Result<Label, LicenceJoinError>`.
 - Re-exports: `LicenceSet`, `Untrusted`.
-- No standalone wire format in BD-030 (BD-813 adds FMT-RATIFY-1 here).
+- `FMT-RATIFY-1` wire types (BD-813): `PlanDigest`, `Signature`, `AnchoredTime`, `HumanRoot` (decode-only in S0), `PlanLineRef` (CLI `<plan>@<v>#<line>` and `derive_key("FMT-RATIFY-1/plan-line")`), and `Ratification` (`derive_key("FMT-RATIFY-1")`).
 
 ## Invariants and guards
 
@@ -36,7 +36,7 @@ Boundary module of `fforest-core` (§31.6) owning S0 authorization, confidential
 
 ## No claims
 
-- No M2 authorization policy enforcement (BD-400), no Ed25519 or asymmetric signature verification, and no authority minting (BD-390 / `fforest-authd`).
+- No M2 authorization policy enforcement (BD-400), no Ed25519 or asymmetric signature verification, no signing or verification key material, and no authority minting (BD-390 / `fforest-authd`; INV-P1, OPEN-AUTH-1, LEAD DECISION B3D-LEAD-06). `HumanRoot` has no public constructor in S0.
 - Constructing a `Label` or `WorldKind` value proves nothing about external custody or identity attestation.
 
 ## Stack, lifts and analogues

@@ -201,13 +201,15 @@ fn run_batch() -> bool {
     );
 
     // 7. roundtrip over all 5 committed constants (including tc-to-tco2e): max deviation <= 1 unit
+    // Intermediate scale carries extra digits where 10^extra >= ceil(den/num) for contractive factors.
     let in7 = include_bytes!("../../../registries/units.toml");
-    let cases: &[(&str, BasisSet)] = &[
-        ("ft-to-m", BasisSet::new()),
-        ("lb-to-kg", MassGreen::tags()),
-        ("in-to-ft", BasisSet::new()),
+    let cases: &[(&str, u8, BasisSet)] = &[
+        ("ft-to-m", 1, BasisSet::new()),
+        ("lb-to-kg", 1, MassGreen::tags()),
+        ("in-to-ft", 2, BasisSet::new()),
         (
             "mbf-to-bf",
+            0,
             [
                 BasisTag::Rule(RuleEditionId("doyle.v1".into())),
                 BasisTag::Merch(MerchSpecId("logs.16ft".into())),
@@ -217,6 +219,7 @@ fn run_batch() -> bool {
         ),
         (
             "tc-to-tco2e",
+            0,
             [BasisTag::Rule(RuleEditionId("ipcc-ar6-molar-44-12".into()))]
                 .into_iter()
                 .collect(),
@@ -224,14 +227,20 @@ fn run_batch() -> bool {
     ];
     let mut max_dev: i128 = 0;
     let mut checked_total: usize = 0;
-    for (cid, bases) in cases {
+    for (cid, extra, bases) in cases {
         let row = reg.constant(cid).expect("constant");
         for scale in 0..=8_u8 {
-            let r = policy(RoundingRule::HalfEven, scale);
+            let mid_scale = scale + *extra;
+            let rf = policy(RoundingRule::HalfEven, mid_scale);
+            let rr = policy(RoundingRule::HalfEven, scale);
             for mantissa in [-1000_i128, -3, -1, 0, 1, 3, 12, 1000] {
                 let src = ExactQty::new(mantissa, scale, row.from);
-                let fwd = reg.convert_exact(src, bases, cid, scale, Some(&r)).unwrap();
-                let rev = reg.invert_exact(fwd.value, bases, cid, scale, Some(&r)).unwrap();
+                let fwd = reg
+                    .convert_exact(src, bases, cid, mid_scale, Some(&rf))
+                    .unwrap();
+                let rev = reg
+                    .invert_exact(fwd.value, bases, cid, scale, Some(&rr))
+                    .unwrap();
                 let dev = (rev.value.mantissa - src.mantissa).abs();
                 if dev > max_dev {
                     max_dev = dev;

@@ -687,12 +687,16 @@ mod tests {
             s ^= s << 17;
             s
         };
-        let cases: &[(&str, BasisSet)] = &[
-            ("ft-to-m", BasisSet::new()),
-            ("lb-to-kg", MassGreen::tags()),
-            ("in-to-ft", BasisSet::new()),
+        // For contractive factors (factor < 1), inverting a rounded intermediate scales forward
+        // rounding error by den/num; carrying `extra` digits where 10^extra >= ceil(den/num)
+        // bounds total round-trip deviation strictly to <= 1 unit at the declared source scale.
+        let cases: &[(&str, u8, BasisSet)] = &[
+            ("ft-to-m", 1, BasisSet::new()),
+            ("lb-to-kg", 1, MassGreen::tags()),
+            ("in-to-ft", 2, BasisSet::new()),
             (
                 "mbf-to-bf",
+                0,
                 [
                     BasisTag::Rule(RuleEditionId("doyle.v1".into())),
                     BasisTag::Merch(MerchSpecId("logs.16ft".into())),
@@ -702,24 +706,27 @@ mod tests {
             ),
             (
                 "tc-to-tco2e",
+                0,
                 [BasisTag::Rule(RuleEditionId("ipcc-ar6-molar-44-12".into()))]
                     .into_iter()
                     .collect(),
             ),
         ];
-        for (cid, bases) in cases {
+        for (cid, extra, bases) in cases {
             let row = reg.constant(cid).expect("constant row");
             for i in 0..2_000_u32 {
                 let scale = (i % 13) as u8;
+                let mid_scale = scale + *extra;
                 let mag = (next() % 1_000_000) as i128;
                 let mantissa = if next() & 1 == 0 { mag } else { -mag };
                 let src = ExactQty::new(mantissa, scale, row.from);
-                let r = policy(RoundingRule::HalfEven, scale);
+                let rf = policy(RoundingRule::HalfEven, mid_scale);
+                let rr = policy(RoundingRule::HalfEven, scale);
                 let fwd = reg
-                    .convert_exact(src, bases, cid, scale, Some(&r))
+                    .convert_exact(src, bases, cid, mid_scale, Some(&rf))
                     .expect("forward");
                 let rev = reg
-                    .invert_exact(fwd.value, bases, cid, scale, Some(&r))
+                    .invert_exact(fwd.value, bases, cid, scale, Some(&rr))
                     .expect("inverse");
                 let dev = (rev.value.mantissa - src.mantissa).abs();
                 assert!(

@@ -2680,6 +2680,83 @@ pub fn command_at(
 /// 5 when an origin or golden could not be reached or an input is unreadable, 2 usage. With `FFOREST_GATE_MEASURE` set
 /// (under `xtask gate record`, BD-446) it also writes GATE-LIFT-01's measurement document for the allowlist's active
 /// milestone ([`command_at`]); its controls run as child processes of this executable.
+/// Compile the `--lib` test executable for `(manifest, krate)` once and return `(exe, manifest_dir)` (or None if
+/// Cargo's JSON output yields no lib test artifact, in which case callers fall back to [`cargo_golden`]).
+fn build_lib_test_exe(manifest: &Path, krate: &str) -> Result<Option<(PathBuf, PathBuf)>, Check> {
+    let mut cmd = Command::new("cargo");
+    cmd.args([
+        "test",
+        "--lib",
+        "--no-run",
+        "-p",
+        krate,
+        "--locked",
+        "--message-format=json",
+        "--manifest-path",
+    ])
+    .arg(manifest)
+    .env("CARGO_PROFILE_DEV_DEBUG", "0")
+    .env("CARGO_INCREMENTAL", "0");
+    let (ok, output) = run_with_deadline(cmd, GOLDEN_DEADLINE)
+        .map_err(|e| Check::Unchecked(format!("cargo test --no-run for the golden: {e}")))?;
+    if !ok {
+        let mut msg = String::new();
+        for line in output.lines() {
+            if let Ok(v) = p8::parse_lenient(line.as_bytes())
+                && v.get("reason").and_then(p8::Value::as_str) == Some("compiler-message")
+                && let Some(r) = v
+                    .get("message")
+                    .and_then(|m| m.get("rendered"))
+                    .and_then(p8::Value::as_str)
+            {
+                msg.push_str(r);
+            }
+        }
+        let detail = if msg.is_empty() { output } else { msg };
+        let tail: Vec<&str> = detail
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .rev()
+            .take(4)
+            .collect();
+        let tail: String = tail.into_iter().rev().collect::<Vec<_>>().join(" | ");
+        return Err(Check::Refused(format!(
+            "cargo test failed before the golden ran: {tail}"
+        )));
+    }
+    for line in output.lines() {
+        let Ok(v) = p8::parse_lenient(line.as_bytes()) else {
+            continue;
+        };
+        if v.get("reason").and_then(p8::Value::as_str) != Some("compiler-artifact") {
+            continue;
+        }
+        let is_test = v
+            .get("profile")
+            .and_then(|p| p.get("test"))
+            .and_then(|b| matches!(b, p8::Value::Bool(true)).then_some(true))
+            .unwrap_or(false);
+        let is_lib = v
+            .get("target")
+            .and_then(|t| t.get("kind"))
+            .and_then(p8::Value::as_array)
+            .is_some_and(|ks| ks.iter().any(|k| k.as_str() == Some("lib")));
+        if is_test
+            && is_lib
+            && let Some(exe) = v.get("executable").and_then(p8::Value::as_str)
+        {
+            let mdir = v
+                .get("manifest_path")
+                .and_then(p8::Value::as_str)
+                .and_then(|p| Path::new(p).parent())
+                .map(Path::to_path_buf)
+                .unwrap_or_else(|| manifest.parent().unwrap_or(Path::new(".")).to_path_buf());
+            return Ok(Some((PathBuf::from(exe), mdir)));
+        }
+    }
+    Ok(None)
+}
+
 pub fn check_command(args: &[String]) -> u8 {
     let measure = std::env::var_os(gates::MEASURE_ENV).map(PathBuf::from);
     let exe = std::env::current_exe().map_err(|e| e.to_string());
@@ -2694,10 +2771,39 @@ pub fn check_command(args: &[String]) -> u8 {
         Some(s) => s,
         None => &missing,
     };
+    let exe_cache: std::cell::RefCell<BTreeMap<(PathBuf, String), Option<(PathBuf, PathBuf)>>> =
+        std::cell::RefCell::new(BTreeMap::new());
+    let cached_golden = |manifest: &Path, krate: &str, golden: &str, extra: &[&str]| {
+        let key = (manifest.to_path_buf(), krate.to_owned());
+        let cached = if let Some(hit) = exe_cache.borrow().get(&key) {
+            hit.clone()
+        } else {
+            let built = build_lib_test_exe(manifest, krate)?;
+            exe_cache.borrow_mut().insert(key, built.clone());
+            built
+        };
+        if let Some((bin, mdir)) = cached {
+            let mut cmd = Command::new(&bin);
+            cmd.args(["--exact", golden, "--show-output"])
+                .args(extra)
+                .current_dir(&mdir)
+                .env("CARGO_MANIFEST_DIR", &mdir);
+            let (ok, output) = run_with_deadline(cmd, GOLDEN_DEADLINE)
+                .map_err(|e| Check::Unchecked(format!("golden test binary: {e}")))?;
+            return match golden_verdict(ok, &output, golden) {
+                Ok(()) => Ok(output),
+                Err(ref msg) if ok && msg.starts_with("no test ran:") => {
+                    cargo_golden(manifest, krate, golden, extra)
+                }
+                Err(msg) => Err(Check::Refused(msg)),
+            };
+        }
+        cargo_golden(manifest, krate, golden, extra)
+    };
     let (code, out, err) = command_at(
         args,
         measure.as_deref(),
-        &cargo_golden,
+        &cached_golden,
         invoke,
         &GATE_CONTROLS,
     );

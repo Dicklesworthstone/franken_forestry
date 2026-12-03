@@ -124,32 +124,51 @@ fn tail(s: &str, n: usize) -> String {
 }
 
 /// `xtask <args>` in `dir`, as `host` (FFOREST_HOST unset for None), inner cargo builds in `target`.
+/// Streams `ci: [`, `ci-live: `, and `FFOREST-REF-` lines live to stderr (no threads) so long runs keep SSH alive.
 fn xtask(dir: &Path, args: &[&str], host: Option<&str>, target: &Path) -> Out {
+    use std::io::BufRead;
+    use std::process::Stdio;
+    fs::create_dir_all(target).expect("mkdir target");
+    let out_tmp = target.join("ci-e2e-stdout.tmp");
+    let out_file = fs::File::create(&out_tmp).expect("create stdout tmp");
     let mut c = Command::new(BIN);
     c.args(args)
         .current_dir(dir)
         .env("CARGO_TARGET_DIR", target)
         .env("CARGO_PROFILE_DEV_DEBUG", "0")
         .env("CARGO_INCREMENTAL", "0")
-        .env_remove("FFOREST_HOST");
+        .env_remove("FFOREST_HOST")
+        .stdin(Stdio::null())
+        .stdout(Stdio::from(out_file))
+        .stderr(Stdio::piped());
     if let Some(h) = host {
         c.env("FFOREST_HOST", h);
     }
-    let out = c.output().expect("run xtask");
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    eprintln!(
-        "ci e2e: xtask {args:?} as {host:?}: exit {:?}\n{}",
-        out.status.code(),
-        stderr
-            .lines()
-            .filter(|l| l.starts_with("ci: [") || l.starts_with("FFOREST-REF-"))
-            .collect::<Vec<_>>()
-            .join("\n")
-    );
+    eprintln!("ci e2e: start xtask {args:?} as {host:?}");
+    let mut child = c.spawn().expect("spawn xtask");
+    let mut stderr = String::new();
+    if let Some(pipe) = child.stderr.take() {
+        let mut reader = std::io::BufReader::new(pipe);
+        let mut line = String::new();
+        while reader.read_line(&mut line).unwrap_or(0) > 0 {
+            if line.starts_with("ci: [")
+                || line.starts_with("ci-live: ")
+                || line.starts_with("FFOREST-REF-")
+            {
+                eprint!("{line}");
+            }
+            stderr.push_str(&line);
+            line.clear();
+        }
+    }
+    let status = child.wait().expect("wait xtask");
+    let stdout = fs::read_to_string(&out_tmp).unwrap_or_default();
+    let _ = fs::remove_file(&out_tmp);
+    eprintln!("ci e2e: done xtask {args:?} as {host:?}: exit {:?}", status.code());
     Out {
-        exit: out.status.code().unwrap_or(-1),
-        stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
-        stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
+        exit: status.code().unwrap_or(-1),
+        stdout,
+        stderr,
     }
 }
 

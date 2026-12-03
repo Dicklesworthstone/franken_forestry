@@ -1031,11 +1031,11 @@ impl Runner {
             let cached_origins = if run_origins.is_dir() {
                 Some(run_origins)
             } else {
-                let root_origins = self.root.join("target/lifts/origins");
+                let root_origins = self.root.join(crate::lifts::ORIGINS);
                 root_origins.is_dir().then_some(root_origins)
             };
             if let Some(src) = cached_origins {
-                let dest = tree.join("target/lifts/origins");
+                let dest = tree.join(crate::lifts::ORIGINS);
                 let _ = copy_tree_raw(&src, &dest);
             }
         }
@@ -1097,7 +1097,7 @@ impl Runner {
         let _ = fs::write(self.scratch.join(format!("{}.log", fx.id)), log);
         if !fixture_touches_pins_or_lifts(fx) {
             let run_origins = self.scratch.join("_lift_origins");
-            let tree_origins = tree.join("target/lifts/origins");
+            let tree_origins = tree.join(crate::lifts::ORIGINS);
             let lifts_ok = runs.iter().any(|r| {
                 matches!(&r.step, Step::Xtask(a) if a.first().map(String::as_str) == Some("check-lifts"))
                     && r.exit == 0

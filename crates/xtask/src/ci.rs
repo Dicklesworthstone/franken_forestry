@@ -1148,8 +1148,66 @@ pub fn run(ctx: &Ctx, steps: &[Step]) -> Result<Ran, Refusal> {
     let mut closures: Vec<Timing> = Vec::new();
     for (i, s) in steps.iter().enumerate() {
         let start = crate::drift::probe::now_utc();
+        let stem = dir.join(format!("{:02}-{}", i + 1, file_name(&s.name)));
+        let stream_stderr = s.name == "planted" || s.name.starts_with("cargo-test-");
         let (exit, stdout, stderr) = match ctx.tools.command(&s.argv) {
             None => (-1, Vec::new(), b"ci: a step with an empty argv\n".to_vec()),
+            Some(mut cmd) if stream_stderr => {
+                let out_path = stem.with_extension("stdout");
+                match fs::File::create(&out_path) {
+                    Err(e) => (
+                        -1,
+                        Vec::new(),
+                        format!("ci: cannot create {}: {e}\n", out_path.display()).into_bytes(),
+                    ),
+                    Ok(out_file) => match cmd
+                        .current_dir(repo)
+                        .stdin(Stdio::null())
+                        .stdout(Stdio::from(out_file))
+                        .stderr(Stdio::piped())
+                        .spawn()
+                    {
+                        Err(e) => (
+                            -1,
+                            Vec::new(),
+                            format!("ci: cannot run `{}`: {e}\n", s.argv.join(" ")).into_bytes(),
+                        ),
+                        Ok(mut child) => {
+                            let mut err_buf = Vec::new();
+                            if let Some(pipe) = child.stderr.take() {
+                                use std::io::BufRead;
+                                let mut reader = std::io::BufReader::new(pipe);
+                                let mut line = Vec::new();
+                                loop {
+                                    line.clear();
+                                    match reader.read_until(b'\n', &mut line) {
+                                        Ok(0) | Err(_) => break,
+                                        Ok(_) => {
+                                            let text = String::from_utf8_lossy(&line);
+                                            let t = text.trim();
+                                            if t.starts_with("planted: pass ")
+                                                || t.starts_with("planted: FAIL ")
+                                                || t.starts_with("planted: timing ")
+                                                || t.starts_with("test ")
+                                            {
+                                                eprintln!("ci-live: {t}");
+                                            }
+                                            err_buf.extend_from_slice(&line);
+                                        }
+                                    }
+                                }
+                            }
+                            let code = child
+                                .wait()
+                                .ok()
+                                .and_then(|st| st.code())
+                                .unwrap_or(-1);
+                            let out_buf = fs::read(&out_path).unwrap_or_default();
+                            (code, out_buf, err_buf)
+                        }
+                    },
+                }
+            }
             Some(mut cmd) => match cmd.current_dir(repo).stdin(Stdio::null()).output() {
                 Ok(o) => (o.status.code().unwrap_or(-1), o.stdout, o.stderr),
                 Err(e) => (
@@ -1170,7 +1228,6 @@ pub fn run(ctx: &Ctx, steps: &[Step]) -> Result<Ran, Refusal> {
                 }),
             }
         }
-        let stem = dir.join(format!("{:02}-{}", i + 1, file_name(&s.name)));
         for (ext, bytes) in [("stdout", &stdout), ("stderr", &stderr)] {
             let p = stem.with_extension(ext);
             fs::write(&p, bytes).map_err(|e| unwritable(format!("{}: {e}", p.display())))?;

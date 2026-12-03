@@ -934,8 +934,7 @@ fn rules_for(
                 o.is_use
                     || match &o.call {
                         Some(arg) => local_fixture_arg(arg),
-                        None => segs
-                            .last()
+                        None => last_seg
                             .is_some_and(|s| s.starts_with(char::is_uppercase)),
                     }
             }
@@ -960,7 +959,7 @@ fn rules_for(
         let mut rev = canonical.rsplit("::");
         if let (Some(func), Some(ty)) = (rev.next(), rev.next()) {
             for (t, fun, ok) in CAPABILITY {
-                if ty == *t && func == *fun && !within_any(module, ok) {
+                if ty == t && func == fun && !within_any(module, ok) {
                     out.push(format!(
                         "capability-path: {t}::{fun} only in {}",
                         ok.join(", ")

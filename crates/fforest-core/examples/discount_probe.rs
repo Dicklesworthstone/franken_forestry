@@ -25,16 +25,16 @@ fn emit(
     exit_code: u8,
 ) -> bool {
     let line = canonical::encode(&obj([
-        ("bead", Value::String("BD-653".into())),
-        ("exit_code", Value::Int(i64::from(exit_code))),
-        ("expected", Value::String(expected.into())),
+        ("bead", Value::str("BD-653")),
+        ("exit_code", Value::Int(i128::from(exit_code))),
+        ("expected", Value::str(expected)),
         (
             "input_sha256",
-            Value::String(sha256::sha256(input.as_bytes()).to_string()),
+            Value::str(sha256::sha256(input.as_bytes()).to_string()),
         ),
-        ("observed", Value::String(observed.into())),
-        ("step", Value::String(step.into())),
-        ("verdict", Value::String(if ok { "pass" } else { "fail" }.into())),
+        ("observed", Value::str(observed)),
+        ("step", Value::str(step)),
+        ("verdict", Value::str(if ok { "pass" } else { "fail" })),
     ]))
     .expect("valid probe ndjson");
     println!("{}", String::from_utf8(line).expect("utf-8"));

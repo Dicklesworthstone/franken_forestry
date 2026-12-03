@@ -1,0 +1,5 @@
+# Pinned copies of franken_accounting registries at revision b91345bc593669140b3b748cac98781b3ece8c92 (local only; P-10 pending).
+# Re-checked at M4 by BD-751 (B3D-WP-01a-30).
+64677c165bd34e8bde15c83c8c279671269c8005bcd2c367f45a187037c4ab21  rounding_laws.toml  rev=b91345bc593669140b3b748cac98781b3ece8c92  local only; P-10 pending
+72c91175cf9c67ed828126555c71a4ade12267461d0a0981404f7e5b0441ee8c  conversion_laws.toml  rev=b91345bc593669140b3b748cac98781b3ece8c92  local only; P-10 pending
+f4c90ea9b45af5a3adc9c6ccb5b9e97e9a00e3e7c5574384613a9d6bcd12dbe3  units.toml  rev=b91345bc593669140b3b748cac98781b3ece8c92  local only; P-10 pending

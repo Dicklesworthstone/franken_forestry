@@ -163,14 +163,19 @@ fn run_batch() -> bool {
         r#"{"axes":[]}"#,
     );
     let bad_descending = table_str.replace(
-        r#"[{"mantissa":"9","scale":0,"unit":7},{"mantissa":"81","scale":0,"unit":8}],[{"mantissa":"10","scale":0,"unit":7},{"mantissa":"100","scale":0,"unit":8}]"#,
-        r#"[{"mantissa":"10","scale":0,"unit":7},{"mantissa":"100","scale":0,"unit":8}],[{"mantissa":"9","scale":0,"unit":7},{"mantissa":"81","scale":0,"unit":8}]"#,
+        r#"[{"mantissa":"9","scale":0,"unit":21},{"mantissa":"81","scale":0,"unit":21}],[{"mantissa":"10","scale":0,"unit":21},{"mantissa":"100","scale":0,"unit":21}]"#,
+        r#"[{"mantissa":"10","scale":0,"unit":21},{"mantissa":"100","scale":0,"unit":21}],[{"mantissa":"9","scale":0,"unit":21},{"mantissa":"81","scale":0,"unit":21}]"#,
     );
     let bad_dup_knot = curve_str.replace(r#"[[0,0],[1,0.123]]"#, r#"[[0,0],[0,0.123]]"#);
     let bad_nan_knot = curve_str.replace(r#"[[0,0],[1,0.123]]"#, r#"[[0,"NaN"],[1,0.123]]"#);
-    let decode_rejects_ok = [&bad_empty_box, &bad_descending, &bad_dup_knot, &bad_nan_knot]
-        .iter()
-        .all(|s| ConversionCard::from_p8(s.as_bytes()).is_err());
+    let mutated_all = bad_empty_box != curve_str
+        && bad_descending != table_str
+        && bad_dup_knot != curve_str
+        && bad_nan_knot != curve_str;
+    let decode_rejects_ok = mutated_all
+        && [&bad_empty_box, &bad_descending, &bad_dup_knot, &bad_nan_knot]
+            .iter()
+            .all(|s| ConversionCard::from_p8(s.as_bytes()).is_err());
     let neg_sd_err = DistSpec::Normal {
         mu: 0.0,
         sd: -1e-300,

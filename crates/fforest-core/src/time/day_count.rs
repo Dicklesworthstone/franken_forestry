@@ -19,8 +19,9 @@ use super::{
 use std::fmt;
 
 /// Rate-accrual convention, re-exported from the money module (§8.4).
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub enum DayCount {
+    #[default]
     Act365Fixed,
     Act360,
     Act366,

@@ -7,6 +7,8 @@ mod amount;
 mod basis;
 mod codec;
 pub mod discount;
+pub mod fa_laws;
+pub mod fx;
 pub mod post;
 pub mod wide;
 pub use crate::time::DayCount;
@@ -18,6 +20,10 @@ pub use amount::{DatedCash, FaUnitRef, FaUnitScales, Money, MoneyRoundingRecord}
 pub use basis::{Financing, MoneyBasis, MoneyBasisBook, MoneyBasisId, PriceLevel, TaxBasis};
 pub use discount::{
     Compounding, DiscountBounds, DiscountOutcome, DiscountRecord, RateClaim, RateSource,
+};
+pub use fx::{
+    DiscoveryEstimate, FxClaim, FxRateTypeId, discover_continuous, rebase_fx,
+    round_interval_outward,
 };
 
 /// Catalogue-backed failure plus the offending input details. No money is

@@ -295,10 +295,171 @@ impl Canonical for DecayLaw {
     }
 }
 
+/// Zero-sized marker: a [`FlipMargin`] carries no probability (BD-042; B3D-WP-01a-40).
+///
+/// ```compile_fail
+/// use fforest_core::units::NotStated;
+/// let _p: f64 = NotStated.into();
+/// ```
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
+pub struct NotStated;
+
+impl Canonical for NotStated {
+    fn to_value(&self) -> Value {
+        Value::Object(Vec::new())
+    }
+    fn from_value(v: &Value) -> Result<Self, Error> {
+        if v.as_object().is_some_and(|f| f.is_empty()) {
+            Ok(Self)
+        } else {
+            Err(Error::new(0, "NotStated must be empty object {}"))
+        }
+    }
+}
+
+/// Bound on a [`FlipMargin`] (BD-042 data-only; checks belong to BD-048).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum FlipBound {
+    Unbounded,
+    Bounded {
+        ceiling: ExactQty,
+        source: crate::snapshot::DocRef,
+    },
+    Joint {
+        proof: Digest32,
+    },
+}
+
+impl Canonical for FlipBound {
+    fn to_value(&self) -> Value {
+        match self {
+            Self::Unbounded => Value::str("Unbounded"),
+            Self::Bounded { ceiling, source } => variant(
+                "Bounded",
+                obj([
+                    ("ceiling", ceiling.to_value()),
+                    ("source", source.to_value()),
+                ]),
+            ),
+            Self::Joint { proof } => variant("Joint", obj([("proof", proof.to_value())])),
+        }
+    }
+    fn from_value(v: &Value) -> Result<Self, Error> {
+        if v.as_str() == Some("Unbounded") {
+            return Ok(Self::Unbounded);
+        }
+        let f = v
+            .as_object()
+            .filter(|x| x.len() == 1)
+            .ok_or_else(|| Error::new(0, "FlipBound needs one variant"))?;
+        match f[0].0.as_str() {
+            "Bounded" => {
+                require_fields(&f[0].1, &["ceiling", "source"])?;
+                Ok(Self::Bounded {
+                    ceiling: ExactQty::from_value(f[0].1.get("ceiling").expect("checked"))?,
+                    source: crate::snapshot::DocRef::from_value(
+                        f[0].1.get("source").expect("checked"),
+                    )?,
+                })
+            }
+            "Joint" => {
+                require_fields(&f[0].1, &["proof"])?;
+                Ok(Self::Joint {
+                    proof: Digest32::from_value(f[0].1.get("proof").expect("checked"))?,
+                })
+            }
+            _ => Err(Error::new(0, "unknown FlipBound")),
+        }
+    }
+}
+
+/// Decision-specific flip margin carrying no probability (BD-042 data-only; B3D-WP-01a-40).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FlipMargin {
+    decision: Digest32,
+    margin: ExactQty,
+    bound: FlipBound,
+    p: NotStated,
+}
+
+impl FlipMargin {
+    pub const fn new(decision: Digest32, margin: ExactQty, bound: FlipBound) -> Self {
+        Self {
+            decision,
+            margin,
+            bound,
+            p: NotStated,
+        }
+    }
+    pub const fn decision(&self) -> Digest32 {
+        self.decision
+    }
+    pub const fn margin(&self) -> ExactQty {
+        self.margin
+    }
+    pub const fn bound(&self) -> &FlipBound {
+        &self.bound
+    }
+    pub const fn p(&self) -> NotStated {
+        self.p
+    }
+}
+
+impl Canonical for FlipMargin {
+    fn to_value(&self) -> Value {
+        obj([
+            ("bound", self.bound.to_value()),
+            ("decision", self.decision.to_value()),
+            ("margin", self.margin.to_value()),
+            ("p", self.p.to_value()),
+        ])
+    }
+    fn from_value(v: &Value) -> Result<Self, Error> {
+        require_fields(v, &["bound", "decision", "margin", "p"])?;
+        let _ = NotStated::from_value(v.get("p").expect("checked"))?;
+        Ok(Self::new(
+            Digest32::from_value(v.get("decision").expect("checked"))?,
+            ExactQty::from_value(v.get("margin").expect("checked"))?,
+            FlipBound::from_value(v.get("bound").expect("checked"))?,
+        ))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::{canonical, units::MeasUnit};
+
+    #[test]
+    fn flip_types_data_only() {
+        assert_eq!(std::mem::size_of::<NotStated>(), 0);
+        let d = Digest32([0x11; 32]);
+        let m = ExactQty::new(-25, 1, MeasUnit(5));
+        let bounds = [
+            FlipBound::Unbounded,
+            FlipBound::Bounded {
+                ceiling: ExactQty::new(100, 0, MeasUnit(5)),
+                source: crate::snapshot::DocRef::ReferenceOnly {
+                    locator: crate::ids::Url::parse("urn:fixture:flip-bound").unwrap(),
+                    sha256: crate::ids::Sha256([0x33; 32]),
+                    licence: crate::data_contract::LicenceTier::T1PublicDomain,
+                },
+            },
+            FlipBound::Joint {
+                proof: Digest32([0x22; 32]),
+            },
+        ];
+        for bound in bounds {
+            let fm = FlipMargin::new(d, m, bound.clone());
+            assert_eq!(fm.decision(), d);
+            assert_eq!(fm.margin(), m);
+            assert_eq!(fm.bound(), &bound);
+            assert_eq!(fm.p(), NotStated);
+            let bytes = canonical::to_bytes(&fm).unwrap();
+            assert!(std::str::from_utf8(&bytes).unwrap().contains("\"p\":{}"));
+            assert_eq!(canonical::from_bytes::<FlipMargin>(&bytes).unwrap(), fm);
+        }
+    }
 
     #[test]
     fn every_distribution_roundtrips_without_computing_a_density() {

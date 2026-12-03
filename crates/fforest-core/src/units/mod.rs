@@ -23,7 +23,9 @@ pub use boardfeet::{
 };
 pub use cards::{CardError, CardForm, CardSupport, ConversionCard, MeasurandMapping, ProductClass};
 pub use color::Color;
-pub use evidence::{DecayLaw, DistSpec, DistSpecError, EvidenceClass};
+pub use evidence::{
+    DecayLaw, DistSpec, DistSpecError, EvidenceClass, FlipBound, FlipMargin, NotStated,
+};
 pub use known::{Known, UnknownWhy};
 pub use validity::{
     AxisBound, AxisFailure, AxisFailureKind, AxisKey, AxisValue, BoxError, BoxPoint, ValidityBox,

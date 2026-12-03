@@ -754,6 +754,105 @@ fn golden_unreachable_is_unchecked_not_pass() {
     assert_eq!((o.lifts[0].status, o.exit()), ("unchecked", 5));
 }
 
+/// A stand-in `cargo` (a shell script given as the program) for [`cargo_golden_via`]: the real spawn, wait and output
+/// capture run, only the program differs.
+fn stand_in_cargo(tag: &str, body: &str) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let p = tmp(tag).join("cargo");
+    write(&p, format!("#!/bin/sh\n{body}\n"));
+    fs::set_permissions(&p, fs::Permissions::from_mode(0o755)).expect("chmod");
+    p
+}
+
+fn golden_via(cargo: &Path) -> Result<String, Check> {
+    cargo_golden_via(
+        cargo.as_os_str(),
+        Path::new("Cargo.toml"),
+        "fixture-lift",
+        "tests::golden",
+        &[],
+    )
+}
+
+#[test]
+fn golden_build_runner_refusal_is_unchecked_not_drift() {
+    // The rch refusal observed on mac-arm64-01 on 2026-12-03, which check-lifts used to report as 519 LiftDrift.
+    let rch = stand_in_cargo(
+        "runner-102",
+        "echo '[RCH] remote required; refusing local fallback (no admissible workers: insufficient_total_slots=4)' >&2\nexit 102",
+    );
+    match golden_via(&rch) {
+        Err(Check::Unchecked(m)) => {
+            assert!(
+                m.starts_with("the build runner stopped the golden's cargo (exit 102): cargo test failed before the golden ran: ")
+                    && m.contains("[RCH] remote required"),
+                "{m}"
+            );
+        }
+        other => panic!("want Unchecked, got {other:?}"),
+    }
+    let killed = stand_in_cargo("runner-signal", "kill -9 $$");
+    match golden_via(&killed) {
+        Err(Check::Unchecked(m)) => assert!(
+            m.starts_with("the build runner stopped the golden's cargo (signal): "),
+            "{m}"
+        ),
+        other => panic!("want Unchecked, got {other:?}"),
+    }
+    // Unchecked rows exit 5 and raise no finding (golden_unreachable_is_unchecked_not_pass).
+    let t = tree(remote);
+    let g = |_: &Path, _: &str, _: &str, _: &[&str]| golden_via(&rch);
+    let o = run(&t, &g);
+    assert!(o.findings.is_empty(), "{:?}", o.findings);
+    assert_eq!((o.lifts[0].status, o.exit()), ("unchecked", 5));
+}
+
+#[test]
+fn golden_cargo_build_error_still_refuses_519() {
+    let broken = stand_in_cargo(
+        "cargo-101",
+        "echo 'error[E0425]: cannot find value `x`' >&2\necho 'error: could not compile `fixture-lift`' >&2\nexit 101",
+    );
+    match golden_via(&broken) {
+        Err(Check::Refused(m)) => assert!(
+            m.starts_with("cargo test failed before the golden ran: ")
+                && m.contains("could not compile `fixture-lift`"),
+            "{m}"
+        ),
+        other => panic!("want Refused, got {other:?}"),
+    }
+    let t = tree(remote);
+    let g = |_: &Path, _: &str, _: &str, _: &[&str]| golden_via(&broken);
+    let o = run(&t, &g);
+    has(
+        &o,
+        519,
+        "L-01 golden `tests::golden`: cargo test failed before the golden ran",
+    );
+    // A passing stand-in run is still a pass through the same path.
+    let passing = stand_in_cargo("cargo-0", &format!("printf '%s' '{ONE_OK}'"));
+    assert_eq!(golden_via(&passing).expect("pass"), ONE_OK);
+}
+
+#[test]
+fn cargo_failed_classifies_exits() {
+    let m = || "m".to_owned();
+    assert_eq!(cargo_failed(Some(101), m()), Check::Refused("m".into()));
+    assert_eq!(cargo_failed(Some(0), m()), Check::Refused("m".into()));
+    for c in [1, 2, 102, 103, 120, 124, 137] {
+        assert_eq!(
+            cargo_failed(Some(c), m()),
+            Check::Unchecked(format!(
+                "the build runner stopped the golden's cargo (exit {c}): m"
+            ))
+        );
+    }
+    assert_eq!(
+        cargo_failed(None, m()),
+        Check::Unchecked("the build runner stopped the golden's cargo (signal): m".into())
+    );
+}
+
 // ------------------------------------------------------------------------------------------------ origins
 
 #[test]

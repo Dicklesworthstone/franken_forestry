@@ -236,9 +236,9 @@ fn export(work: &Path, rev: &str, dir: &Path) {
         .output()
         .expect("archive");
     assert!(archive.status.success());
+    // `--ignore-zeros`: read to EOF, so macOS bsdtar does not exit before the archive's padding is written (EPIPE).
     let mut tar = Command::new("tar")
-        .arg("-x")
-        .arg("-C")
+        .args(["-x", "--ignore-zeros", "-C"])
         .arg(dir)
         .stdin(Stdio::piped())
         .spawn()

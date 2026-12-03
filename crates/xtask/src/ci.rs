@@ -965,7 +965,9 @@ pub struct Rebuilt {
     pub xtask_sha256: String,
 }
 
-/// Write `commit`'s tree into the empty directory `to` (`git archive` piped to `tar -x`).
+/// Write `commit`'s tree into the empty directory `to` (`git archive` piped to `tar -x`). `--ignore-zeros` makes tar
+/// read its input to EOF: without it, macOS bsdtar can stop at the end-of-archive blocks, leaving git's record
+/// padding unread, and git then dies of SIGPIPE (exit 141) after a complete extraction, which would fail the export.
 fn export_tree(repo: &Path, commit: &str, to: &Path) -> Result<(), String> {
     let mut archive = Command::new("git")
         .arg("-C")
@@ -981,7 +983,7 @@ fn export_tree(repo: &Path, commit: &str, to: &Path) -> Result<(), String> {
         .take()
         .ok_or_else(|| "git archive has no stdout".to_owned())?;
     let tar = Command::new("tar")
-        .args(["-x", "-f", "-", "-C"])
+        .args(["-x", "--ignore-zeros", "-f", "-", "-C"])
         .arg(to)
         .stdin(tar_in)
         .output()
@@ -1199,11 +1201,7 @@ pub fn run(ctx: &Ctx, steps: &[Step]) -> Result<Ran, Refusal> {
                                     }
                                 }
                             }
-                            let code = child
-                                .wait()
-                                .ok()
-                                .and_then(|st| st.code())
-                                .unwrap_or(-1);
+                            let code = child.wait().ok().and_then(|st| st.code()).unwrap_or(-1);
                             let out_buf = fs::read(&out_path).unwrap_or_default();
                             (code, out_buf, err_buf)
                         }

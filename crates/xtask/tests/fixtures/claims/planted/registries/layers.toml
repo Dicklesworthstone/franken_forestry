@@ -1,0 +1,4 @@
+# Planted INV-UNIT-1 fixture (BD-032): K1 crate with bare f64 mass parameter.
+[[module]]
+path = "fforest-growth"
+layer = "K1"

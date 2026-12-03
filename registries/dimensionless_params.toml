@@ -1,0 +1,519 @@
+# registries/dimensionless_params.toml (BD-032; §8.6 INV-UNIT-1, App. H.1, B3D-WP-01a-20, B3D-LEAD-01).
+# Reviewed exemptions for bare f64/f32 parameters in public S0/K functions and methods.
+# Checked by `xtask check-claims` (exit 8 on any unexempted bare float param or stale row).
+
+[[param]]
+path = "fforest-core::canonical::float"
+fn_name = "format_f64"
+param = "value"
+reason = "P-8 canonical JSON IEEE 754 binary64 serializer operates on raw finite f64 scalars"
+
+[[param]]
+path = "fforest-core::lift::dd"
+fn_name = "Dd::from_f64"
+param = "x"
+reason = "Double-double dimensionless floating-point constructor (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::dd"
+fn_name = "Dd::from_pair"
+param = "hi"
+reason = "Double-double dimensionless high-part constructor (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::dd"
+fn_name = "Dd::from_pair"
+param = "lo"
+reason = "Double-double dimensionless low-part constructor (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::det"
+fn_name = "acos"
+param = "x"
+reason = "Deterministic elementary transcendental function on dimensionless argument (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::det"
+fn_name = "asin"
+param = "x"
+reason = "Deterministic elementary transcendental function on dimensionless argument (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::det"
+fn_name = "atan"
+param = "x"
+reason = "Deterministic elementary transcendental function on dimensionless argument (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::det"
+fn_name = "atan2"
+param = "x"
+reason = "Deterministic two-argument arctangent dimensionless x-coordinate (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::det"
+fn_name = "atan2"
+param = "y"
+reason = "Deterministic two-argument arctangent dimensionless y-coordinate (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::det"
+fn_name = "cos"
+param = "x"
+reason = "Deterministic elementary trigonometric function on dimensionless radians (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::det"
+fn_name = "erf"
+param = "x"
+reason = "Deterministic Gauss error function on dimensionless real argument (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::det"
+fn_name = "erf_both_paths"
+param = "x"
+reason = "Deterministic error-function diagnostic comparing double-double paths on dimensionless real (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::det"
+fn_name = "erfc"
+param = "x"
+reason = "Deterministic complementary error function on dimensionless real argument (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::det"
+fn_name = "exp"
+param = "x"
+reason = "Deterministic exponential function on dimensionless real argument (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::det"
+fn_name = "expm1"
+param = "x"
+reason = "Deterministic exp(x)-1 function on dimensionless real argument (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::det"
+fn_name = "hypot"
+param = "x"
+reason = "Deterministic Euclidean norm dimensionless first coordinate (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::det"
+fn_name = "hypot"
+param = "y"
+reason = "Deterministic Euclidean norm dimensionless second coordinate (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::det"
+fn_name = "ln"
+param = "x"
+reason = "Deterministic natural logarithm on dimensionless positive real argument (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::det"
+fn_name = "pow"
+param = "x"
+reason = "Deterministic power function dimensionless base (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::det"
+fn_name = "pow"
+param = "y"
+reason = "Deterministic power function dimensionless exponent (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::det"
+fn_name = "pow_ulp_budget"
+param = "x"
+reason = "Deterministic power ULP budget query dimensionless base (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::det"
+fn_name = "pow_ulp_budget"
+param = "y"
+reason = "Deterministic power ULP budget query dimensionless exponent (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::det"
+fn_name = "powi"
+param = "x"
+reason = "Deterministic integer-power function dimensionless base (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::det"
+fn_name = "sin"
+param = "x"
+reason = "Deterministic elementary trigonometric function on dimensionless radians (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::det"
+fn_name = "sin_cos"
+param = "x"
+reason = "Deterministic sine/cosine pair on dimensionless radians (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::det"
+fn_name = "sqrt"
+param = "x"
+reason = "Deterministic square root on dimensionless real argument (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::det"
+fn_name = "tan"
+param = "x"
+reason = "Deterministic elementary tangent function on dimensionless radians (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::det"
+fn_name = "tanh"
+param = "x"
+reason = "Deterministic hyperbolic tangent on dimensionless real argument (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::eft"
+fn_name = "quick_two_sum"
+param = "a"
+reason = "Error-free transformation dimensionless first IEEE 754 operand (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::eft"
+fn_name = "quick_two_sum"
+param = "b"
+reason = "Error-free transformation dimensionless second IEEE 754 operand (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::eft"
+fn_name = "two_prod"
+param = "a"
+reason = "Error-free transformation dimensionless first IEEE 754 operand (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::eft"
+fn_name = "two_prod"
+param = "b"
+reason = "Error-free transformation dimensionless second IEEE 754 operand (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::eft"
+fn_name = "two_sum"
+param = "a"
+reason = "Error-free transformation dimensionless first IEEE 754 operand (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::eft"
+fn_name = "two_sum"
+param = "b"
+reason = "Error-free transformation dimensionless second IEEE 754 operand (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::payne"
+fn_name = "reduce_pio2_large"
+param = "x"
+reason = "Payne-Hanek trigonometric range reduction on dimensionless radians (lift L-02)"
+
+[[param]]
+path = "fforest-core::lift::qmc"
+fn_name = "Sobol::point"
+param = "out"
+reason = "Sobol quasi-Monte Carlo output buffer on the dimensionless unit hypercube [0,1)^d (lift L-06)"
+
+[[param]]
+path = "fforest-core::lift::qmc"
+fn_name = "Sobol::point_with_owen_scramble"
+param = "out"
+reason = "Owen-scrambled Sobol output buffer on the dimensionless unit hypercube [0,1)^d (lift L-06)"
+
+[[param]]
+path = "fforest-core::units::application"
+fn_name = "MeasuredQty::from_f64"
+param = "value"
+reason = "Checked boundary constructor that pairs the raw IEEE 754 scalar with required MeasUnit and MeasurandId"
+
+[[param]]
+path = "fforest-core::units::bound"
+fn_name = "UnitRegistry::exact_from_f64"
+param = "value"
+reason = "Checked boundary constructor that binds a raw IEEE 754 scalar to required MeasUnit, BasisSet, and Rounding"
+
+[[param]]
+path = "fforest-verify::monitors::drift"
+fn_name = "DriftMonitor::tie_range"
+param = "value"
+reason = "Dimensionless rank-test residual scalar for anytime-valid exchangeability drift monitoring"
+
+[[param]]
+path = "fforest-verify::monitors::eproc"
+fn_name = "BettingEProcess::new"
+param = "null_mean"
+reason = "Dimensionless bounded null mean in [0,1] for betting e-process (lift L-07)"
+
+[[param]]
+path = "fforest-verify::monitors::eproc"
+fn_name = "BettingEProcess::observe"
+param = "x"
+reason = "Dimensionless bounded observation in [0,1] for betting e-process (lift L-07)"
+
+[[param]]
+path = "fforest-verify::monitors::eproc"
+fn_name = "BettingEProcess::rejects_at"
+param = "alpha"
+reason = "Dimensionless significance level in (0,1] for betting e-process rejection test (lift L-07)"
+
+[[param]]
+path = "fforest-verify::monitors::eproc"
+fn_name = "GaussianMixtureCs::e_value_for"
+param = "m"
+reason = "Dimensionless candidate mean for sub-Gaussian mixture confidence sequence (lift L-07)"
+
+[[param]]
+path = "fforest-verify::monitors::eproc"
+fn_name = "GaussianMixtureCs::new"
+param = "alpha"
+reason = "Dimensionless miscoverage level in (0,1) for mixture confidence sequence (lift L-07)"
+
+[[param]]
+path = "fforest-verify::monitors::eproc"
+fn_name = "GaussianMixtureCs::new"
+param = "rho"
+reason = "Dimensionless prior variance parameter for Gaussian mixture confidence sequence (lift L-07)"
+
+[[param]]
+path = "fforest-verify::monitors::eproc"
+fn_name = "GaussianMixtureCs::new"
+param = "sigma"
+reason = "Dimensionless sub-Gaussian scale parameter for confidence sequence (lift L-07)"
+
+[[param]]
+path = "fforest-verify::monitors::eproc"
+fn_name = "GaussianMixtureCs::observe"
+param = "x"
+reason = "Dimensionless standardized observation for Gaussian mixture confidence sequence (lift L-07)"
+
+[[param]]
+path = "fforest-verify::monitors::eproc"
+fn_name = "LossSpan::new"
+param = "span"
+reason = "Dimensionless positive upper bound on pairwise proper-score loss differences"
+
+[[param]]
+path = "fforest-verify::monitors::eproc"
+fn_name = "PairwiseRace::a_beats_b"
+param = "alpha"
+reason = "Dimensionless significance level in (0,1] for pairwise sequential e-process test"
+
+[[param]]
+path = "fforest-verify::monitors::eproc"
+fn_name = "PairwiseRace::observe"
+param = "loss_a"
+reason = "Dimensionless proper-score loss of challenger model A in pairwise sequential race"
+
+[[param]]
+path = "fforest-verify::monitors::eproc"
+fn_name = "PairwiseRace::observe"
+param = "loss_b"
+reason = "Dimensionless proper-score loss of baseline model B in pairwise sequential race"
+
+[[param]]
+path = "fforest-verify::monitors::eproc"
+fn_name = "combine_average"
+param = "log_e"
+reason = "Dimensionless log e-values combined by arithmetic mean (lift L-07)"
+
+[[param]]
+path = "fforest-verify::monitors::eproc"
+fn_name = "combine_product"
+param = "log_e"
+reason = "Dimensionless log e-values combined by product under independence (lift L-07)"
+
+[[param]]
+path = "fforest-verify::monitors::eproc"
+fn_name = "e_benjamini_hochberg"
+param = "alpha"
+reason = "Dimensionless FDR target level in (0,1] for e-BH multiple-testing procedure (lift L-07)"
+
+[[param]]
+path = "fforest-verify::monitors::eproc"
+fn_name = "e_benjamini_hochberg"
+param = "log_e"
+reason = "Dimensionless log e-values for e-BH multiple-testing selection (lift L-07)"
+
+[[param]]
+path = "fforest-verify::monitors::eproc"
+fn_name = "e_to_p"
+param = "log_e"
+reason = "Dimensionless log e-value converted to valid p-value min(1, 1/E) (lift L-07)"
+
+[[param]]
+path = "fforest-verify::monitors::eproc::bernoulli"
+fn_name = "BernoulliMixtureCs::log_e_value"
+param = "probability"
+reason = "Dimensionless Bernoulli probability parameter in [0,1] for beta-binomial mixture CS"
+
+[[param]]
+path = "fforest-verify::monitors::eproc::bernoulli"
+fn_name = "BernoulliMixtureCs::new"
+param = "alpha"
+reason = "Dimensionless miscoverage level in (0,1) for Bernoulli confidence sequence"
+
+[[param]]
+path = "fforest-verify::monitors::eproc::hardening"
+fn_name = "CoverageClaim::new"
+param = "alpha"
+reason = "Dimensionless miscoverage level in (0,1) for coverage claim monitor"
+
+[[param]]
+path = "fforest-verify::monitors::eproc::hardening"
+fn_name = "DriftMonitor::new"
+param = "alpha"
+reason = "Dimensionless significance level in (0,1) for conformal martingale drift monitor"
+
+[[param]]
+path = "fforest-verify::monitors::eproc::hardening"
+fn_name = "DriftMonitor::new"
+param = "train"
+reason = "Dimensionless calibration residuals initializing conformal martingale drift monitor"
+
+[[param]]
+path = "fforest-verify::monitors::eproc::hardening"
+fn_name = "DriftMonitor::observe"
+param = "x"
+reason = "Dimensionless standardized test residual for conformal martingale drift monitor"
+
+[[param]]
+path = "fforest-verify::monitors::eproc::hardening"
+fn_name = "MondrianConformal::add"
+param = "abs_residual"
+reason = "Dimensionless non-conformity absolute residual score in Mondrian conformal bucket"
+
+[[param]]
+path = "fforest-verify::monitors::eproc::hardening"
+fn_name = "MondrianConformal::band"
+param = "alpha"
+reason = "Dimensionless miscoverage level in (0,1) for bucket conformal quantile"
+
+[[param]]
+path = "fforest-verify::monitors::eproc::hardening"
+fn_name = "MondrianConformal::marginal_band"
+param = "alpha"
+reason = "Dimensionless miscoverage level in (0,1) for marginal conformal quantile"
+
+[[param]]
+path = "fforest-verify::monitors::eproc::hardening"
+fn_name = "admission_alpha"
+param = "total_budget"
+reason = "Dimensionless total alpha budget for harmonic admission-level allocation"
+
+[[param]]
+path = "fforest-verify::monitors::eproc::hardening"
+fn_name = "fcr_flag"
+param = "budget_alpha"
+reason = "Dimensionless FCR alpha budget for selective coverage alerting"
+
+[[param]]
+path = "fforest-verify::scores"
+fn_name = "ScoreDomain::contains"
+param = "value"
+reason = "Dimensionless scalar outcome checked against unit-stripped scoring domain"
+
+[[param]]
+path = "fforest-verify::scores"
+fn_name = "ScoreDomain::new"
+param = "hi"
+reason = "Dimensionless upper endpoint of unit-stripped proper-scoring domain"
+
+[[param]]
+path = "fforest-verify::scores"
+fn_name = "ScoreDomain::new"
+param = "lo"
+reason = "Dimensionless lower endpoint of unit-stripped proper-scoring domain"
+
+[[param]]
+path = "fforest-verify::scores"
+fn_name = "skill"
+param = "mean_baseline"
+reason = "Dimensionless baseline mean proper score in skill-score ratio"
+
+[[param]]
+path = "fforest-verify::scores"
+fn_name = "skill"
+param = "mean_score"
+reason = "Dimensionless candidate mean proper score in skill-score ratio"
+
+[[param]]
+path = "fforest-verify::scores::auction"
+fn_name = "PriceObservation::new"
+param = "normalizer"
+reason = "Common-unit price normalizer dividing raw auction price into a dimensionless ratio"
+
+[[param]]
+path = "fforest-verify::scores::auction"
+fn_name = "PriceObservation::new"
+param = "price"
+reason = "Raw auction price normalized immediately by `normalizer` in identical units before scoring"
+
+[[param]]
+path = "fforest-verify::scores::finite"
+fn_name = "FiniteLaw::coverage"
+param = "y"
+reason = "Dimensionless standardized outcome evaluated against discrete forecast distribution"
+
+[[param]]
+path = "fforest-verify::scores::finite"
+fn_name = "FiniteLaw::covers"
+param = "y"
+reason = "Dimensionless standardized outcome checked for central-interval coverage"
+
+[[param]]
+path = "fforest-verify::scores::finite"
+fn_name = "FiniteLaw::crps"
+param = "y"
+reason = "Dimensionless standardized outcome evaluated by Continuous Ranked Probability Score"
+
+[[param]]
+path = "fforest-verify::scores::finite"
+fn_name = "FiniteLaw::crps_normalized"
+param = "y"
+reason = "Dimensionless standardized outcome evaluated by domain-normalized CRPS"
+
+[[param]]
+path = "fforest-verify::scores::finite"
+fn_name = "FiniteLaw::dirac"
+param = "at"
+reason = "Dimensionless point-mass location for discrete scoring distribution"
+
+[[param]]
+path = "fforest-verify::scores::finite"
+fn_name = "FiniteLaw::ensemble"
+param = "members"
+reason = "Dimensionless equal-weight ensemble members for discrete proper scoring"
+
+[[param]]
+path = "fforest-verify::scores::finite"
+fn_name = "FiniteLaw::pit"
+param = "y"
+reason = "Dimensionless standardized outcome for randomized probability integral transform"
+
+[[param]]
+path = "fforest-verify::scores::interval"
+fn_name = "IntervalForecast::covers"
+param = "y"
+reason = "Dimensionless standardized outcome checked against central prediction interval"
+
+[[param]]
+path = "fforest-verify::scores::interval"
+fn_name = "IntervalForecast::new"
+param = "hi"
+reason = "Dimensionless upper endpoint of central prediction interval for Winkler scoring"
+
+[[param]]
+path = "fforest-verify::scores::interval"
+fn_name = "IntervalForecast::new"
+param = "lo"
+reason = "Dimensionless lower endpoint of central prediction interval for Winkler scoring"
+
+[[param]]
+path = "fforest-verify::scores::interval"
+fn_name = "IntervalForecast::score"
+param = "y"
+reason = "Dimensionless standardized outcome evaluated by proper Winkler interval score"

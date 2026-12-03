@@ -1,0 +1,4 @@
+# Stale allowlist row fixture (BD-032).
+[[module]]
+path = "fforest-growth"
+layer = "K1"

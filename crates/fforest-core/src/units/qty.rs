@@ -208,6 +208,16 @@ impl Repr for ExactQty {
 /// use fforest_core::units::{Qty,Volume,VolSolid,VolStacked};
 /// let invalid = Qty::<Volume,VolSolid>::new(1.0).unwrap() + Qty::<Volume,VolStacked>::new(1.0).unwrap();
 /// ```
+/// ```compile_fail
+/// use fforest_core::units::{Dim,QuantityKind};
+/// struct MyDim;
+/// impl Dim for MyDim { const KIND: QuantityKind = QuantityKind::Mass; }
+/// ```
+/// ```compile_fail
+/// use fforest_core::units::{GreenTons,OvenDryTons};
+/// let green = GreenTons::new(1.0).unwrap();
+/// let _ovendry: OvenDryTons = green.into();
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Qty<D: Dim, B: Basis, R: Repr = f64> {
     v: R,
@@ -484,5 +494,56 @@ mod tests {
             Err(UnitsError::UnregisteredConversion)
         );
         assert_eq!(a.checked_sub(same).unwrap().value().mantissa, 0);
+    }
+
+    #[test]
+    fn no_cross_basis_output_10k() {
+        let reg = UnitRegistry::embedded().unwrap();
+        let bases_pool: [BasisSet; 6] = [
+            MassGreen::tags(),
+            MassOvenDry::tags(),
+            [BasisTag::AtMoisture].into_iter().collect(),
+            VolSolid::tags(),
+            VolStacked::tags(),
+            [BasisTag::WetBasis].into_iter().collect(),
+        ];
+        let units_pool = [
+            MeasUnit(1),
+            MeasUnit(2),
+            MeasUnit(3),
+            MeasUnit(11),
+            MeasUnit(12),
+        ];
+        let mut s: u64 = 0x9e37_79b9_7f4a_7c15;
+        let mut next = || -> u64 {
+            s ^= s << 13;
+            s ^= s >> 7;
+            s ^= s << 17;
+            s
+        };
+        for _ in 0..10_000 {
+            let a = QtyValue {
+                v: ((next() % 1000) as f64) * 0.25,
+                unit: units_pool[(next() as usize) % units_pool.len()],
+                bases: bases_pool[(next() as usize) % bases_pool.len()].clone(),
+            };
+            let b = QtyValue {
+                v: ((next() % 1000) as f64) * 0.25,
+                unit: units_pool[(next() as usize) % units_pool.len()],
+                bases: bases_pool[(next() as usize) % bases_pool.len()].clone(),
+            };
+            if let Ok(sum) = a.checked_add(&b, &reg) {
+                assert_eq!(sum.bases, a.bases);
+                assert_eq!(sum.bases, b.bases);
+                assert_eq!(sum.unit, a.unit);
+                assert_eq!(sum.unit, b.unit);
+            }
+            if let Ok(diff) = a.checked_sub(&b, &reg) {
+                assert_eq!(diff.bases, a.bases);
+                assert_eq!(diff.bases, b.bases);
+                assert_eq!(diff.unit, a.unit);
+                assert_eq!(diff.unit, b.unit);
+            }
+        }
     }
 }

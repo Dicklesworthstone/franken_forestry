@@ -174,6 +174,13 @@ pub const CHECKS: &[CiStep] = &[
         consumes: &["FMT-VERBS-1", "FMT-ALLOW-1", "reg:refusals"],
     },
     CiStep {
+        name: "check-claims",
+        bead: "BD-032",
+        argv: &["check-claims"],
+        produces: &[],
+        consumes: &["FMT-LAYER-1"],
+    },
+    CiStep {
         name: "check-artifacts",
         bead: "BD-626",
         argv: &["check-artifacts"],

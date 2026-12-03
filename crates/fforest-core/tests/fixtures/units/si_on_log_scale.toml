@@ -1,0 +1,8 @@
+# Planted FMT-UNITS-1 fixture (BD-032): LogScaleBoardFeet illegally assigned an SI factor.
+version = 1
+
+[[unit]]
+id = 1
+dimension = "LogScaleBoardFeet"
+si = "18435447/7812500000"
+bases = []

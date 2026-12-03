@@ -1,0 +1,6 @@
+# Stale row fixture: names a parameter that no longer exists in fforest-growth.
+[[param]]
+path = "fforest-growth"
+fn_name = "retired_weight"
+param = "p"
+reason = "retired function; stale row must fail check-claims with exit 8"

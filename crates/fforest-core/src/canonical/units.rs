@@ -428,7 +428,10 @@ mod tests {
         };
         golden(
             spec.clone(),
-            r#"{"bases":["Green","OutsideBark"],"scale":null,"unit":7}"#,
+            std::str::from_utf8(include_bytes!(
+                "../../tests/golden/units/qtyspec.json"
+            ))
+            .unwrap(),
         );
         golden(
             QtySpec {
@@ -443,7 +446,10 @@ mod tests {
                 unit: MeasUnit(5),
                 bases: BasisSet::new(),
             },
-            r#"{"bases":[],"unit":5,"v":0.3048}"#,
+            std::str::from_utf8(include_bytes!(
+                "../../tests/golden/units/qtyvalue.json"
+            ))
+            .unwrap(),
         );
         for bad in [
             r#"{"bases":[],"unit":5}"#,

@@ -40,6 +40,7 @@ mod blake3_b3sum;
 pub mod capabilities;
 pub mod caps;
 pub mod ci;
+pub mod claims;
 pub mod close_reasons;
 pub mod contracts;
 pub mod crossings;

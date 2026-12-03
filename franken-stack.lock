@@ -4,7 +4,7 @@ repo = "asupersync"
 posture = "Consume"
 closure = "Main"
 crates = ["asupersync", "asupersync-*"]
-features = ["slim-runtime-profile"]
+features = ["native-runtime", "runtime-core", "slim-runtime-profile"]
 confined_to = ["fforest-runtime"]
 licence_text_header = "MIT License (with OpenAI/Anthropic Rider)"
 exit_condition = "permanent"
@@ -131,3 +131,11 @@ exit_condition = "UA-FMCP-1"
 [foundation.pin]
 kind = "CratesIo"
 exact = "=0.14.0"
+[[archive_licence]]
+package = "asupersync@0.7.0"
+archive_sha256 = "dd9be531765145b804069bc42322f736ef5b03e73717f0ff139110126eca7bf2"
+repo_licence_sha256 = "32a82e0a5754e72e51fae44b65a936c831c07376f21c90f5fb9e76897fcc3509"
+manifest_licence = "LicenseRef-MIT-OpenAI-Anthropic-Rider"
+disposition = "archive"
+member_path = "LICENSE"
+member_sha256 = "32a82e0a5754e72e51fae44b65a936c831c07376f21c90f5fb9e76897fcc3509"

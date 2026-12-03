@@ -3,6 +3,16 @@
 //! Annual integer horizons and perfect rational roots are exact. Other annual
 //! and continuous horizons use the outward dyadic log/exp construction in §8.4.
 //! A failed proof returns no amount and retains the last bounds and work usage.
+//!
+//! A deterministic `f64` from [`crate::lift::det::exp`] cannot become a
+//! postable [`Money`] value (`det_exp_not_posting`):
+//!
+//! ```compile_fail
+//! use fforest_core::lift::det;
+//! use fforest_core::money::Money;
+//! let approx: f64 = det::exp(-0.05);
+//! let _posted: Money = approx.into();
+//! ```
 use super::{
     DatedCash, DayCount, FaUnitScales, Money, MoneyBasisBook, MoneyBasisId, MoneyError, Rounding,
     amount::checked_rounding,

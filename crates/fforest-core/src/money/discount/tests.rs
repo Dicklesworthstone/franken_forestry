@@ -187,6 +187,44 @@ fn canonical_records_bind_method_inputs_and_proof() {
     forged.work_used = forged.work_limit + 1;
     assert!(canonical::to_bytes(&forged).is_err());
 }
+#[test]
+fn discount_inputs_digest_matches_p8_domain() {
+    let (book, basis, fa, usd) = fixture();
+    let cash = Money::from_minor_units(100_000, usd, basis, &book, &fa).unwrap();
+    let rate = RateClaim {
+        value: Ratio::new(1, 20).unwrap(),
+        basis,
+        valuation_at: ForestTime::EPOCH,
+        compounding: Compounding::Annual,
+        day_count: DayCount::Act365Fixed,
+        source: RateSource::Assumed,
+    };
+    let flows = [DatedCash {
+        amount: cash,
+        settlement_at: ForestTime::EPOCH.checked_add_days(365 * 30).unwrap(),
+    }];
+    let r = rounding();
+    let outcome = discount(&flows, &rate, &book, &fa, Some(&r), DEFAULT_WORK_LIMIT).unwrap();
+    assert_eq!(outcome.amount.mantissa, 23_138);
+    assert_eq!(outcome.record.work_limit, DEFAULT_WORK_LIMIT);
+    let expected_inputs_json = canonical::encode(&obj([
+        ("as_of", rate.valuation_at.to_value()),
+        (
+            "legs",
+            Value::Array(vec![obj([
+                ("amount", flows[0].amount.to_value()),
+                ("at", flows[0].settlement_at.to_value()),
+            ])]),
+        ),
+        ("rate", rate.to_value()),
+        ("rounding", r.to_value()),
+    ]))
+    .unwrap();
+    assert_eq!(
+        outcome.record.inputs,
+        Digest32::derive("FMT-DISCOUNT-1/inputs", &expected_inputs_json)
+    );
+}
 fn fixture() -> (MoneyBasisBook, MoneyBasisId, FaUnitScales, FaUnitRef) {
     let mut book = MoneyBasisBook::default();
     let basis = book

@@ -251,11 +251,24 @@ pub fn tree_files(root: &Path) -> Vec<String> {
 
 /// The fixture checkout: this repository's tree as it is (large files hard-linked as `planted::copy_tree` does) with a
 /// fixture hosts.toml row for the running machine (`# e2e fixture hosts (<bead>)`), committed into a fresh repository
-/// on `main`. Returns the file count.
+/// on `main`. Prior committed exports under `docs/delivery/gates/` are omitted so a gate-recording e2e tests run 1
+/// cleanly even after the real M0 records land. Returns the file count.
 pub fn checkout(at: &Path, bead: &str) -> usize {
+    checkout_inner(at, bead, false)
+}
+
+/// Like [`checkout`], keeping `docs/delivery/gates/` (for `wp00_exit_e2e` whose `xtask ci` verifies closed gate beads).
+pub fn checkout_with_gates(at: &Path, bead: &str) -> usize {
+    checkout_inner(at, bead, true)
+}
+
+fn checkout_inner(at: &Path, bead: &str, keep_gates: bool) -> usize {
     let src = repo();
     let mut n = 0;
     for rel in tree_files(&src) {
+        if !keep_gates && rel.starts_with("docs/delivery/gates/") {
+            continue;
+        }
         let dest = at.join(&rel);
         fs::create_dir_all(dest.parent().expect("parent")).expect("mkdir");
         let name = rel.rsplit('/').next().unwrap_or(&rel);

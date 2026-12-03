@@ -213,6 +213,7 @@ fn tree_files(root: &Path) -> Vec<String> {
             !p.split('/').any(|c| c == "target")
                 && !(p.contains('/') && top.starts_with('.') && top != ".github")
                 && !p.starts_with("e2e/logs/")
+                && !p.starts_with("docs/delivery/gates/")
                 && root.join(p).is_file()
         })
         .collect();

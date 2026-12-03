@@ -293,7 +293,7 @@ fn wp00_exit_e2e() {
 
     // Prepare fixture checkout + registered host + shared historical objects for steps 3, 4, 6.
     let work = run.join("work");
-    let copied = gate_e2e::checkout(&work, BEAD);
+    let copied = gate_e2e::checkout_with_gates(&work, BEAD);
     assert!(copied > 100, "fixture checkout copied {copied} files");
     fs::create_dir_all(work.join(".beads")).expect("mkdir .beads");
     fs::write(work.join(artifacts::ISSUES), &tracker_bytes).expect("write tracker");

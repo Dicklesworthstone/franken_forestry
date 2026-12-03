@@ -51,6 +51,9 @@ fn main() {
         eprintln!("cannot read stdin");
         std::process::exit(5);
     }
+    if input.iter().all(|b| b.is_ascii_whitespace()) {
+        std::process::exit(if run_batch() { 0 } else { 8 });
+    }
     let result = if input.len() > 65_536 {
         Err(Refusal::from(Error::new(0, "probe input exceeds 64 KiB")))
     } else {
@@ -70,6 +73,70 @@ fn main() {
         std::process::exit(5);
     }
     std::process::exit(i32::from(exit));
+}
+
+fn run_batch() -> bool {
+    use fforest_core::sha256::sha256;
+    let golden = include_bytes!("../tests/golden/units/measurand_plain.json");
+    let cases: &[(&str, &str, &[u8], u8)] = &[
+        ("encode", "encode", include_bytes!("../tests/fixtures/measurand/encode.json"), 0),
+        ("compare", "compare", include_bytes!("../tests/fixtures/measurand/compare.json"), 0),
+        ("mapped", "mix", include_bytes!("../tests/fixtures/measurand/mapped.json"), 0),
+        ("unmapped", "mix", include_bytes!("../tests/fixtures/measurand/unmapped.json"), 3),
+        ("kind_change", "register", include_bytes!("../tests/fixtures/measurand/kind_change.json"), 3),
+    ];
+    let mut all_ok = true;
+    for (step, op, payload, want_exit) in cases {
+        let req = canonical::encode(&obj([
+            ("input", canonical::decode(payload).expect("fixture json")),
+            ("op", Value::str(*op)),
+        ]))
+        .expect("encode request");
+        let (val, exit) = match request(&req) {
+            Ok(v) => (v, 0_u8),
+            Err(r) => (r.to_value(), r.exit().0),
+        };
+        let enc = canonical::encode(&val).expect("encode result");
+        let (expected_s, observed_s, ok) = match *step {
+            "encode" => (
+                core::str::from_utf8(golden).unwrap().to_owned(),
+                String::from_utf8_lossy(&enc).into_owned(),
+                enc.as_slice() == golden && exit == *want_exit,
+            ),
+            "compare" => (
+                r#"{"equal":false}"#.to_owned(),
+                String::from_utf8_lossy(&enc).into_owned(),
+                enc.as_slice() == br#"{"equal":false}"# && exit == *want_exit,
+            ),
+            "mapped" => {
+                let want = format!(r#"{{"card":"{}","status":"Mapped"}}"#, "11".repeat(32));
+                let obs = String::from_utf8_lossy(&enc).into_owned();
+                let pass = obs == want && exit == *want_exit;
+                (want, obs, pass)
+            }
+            _ => {
+                let code = val
+                    .get("code")
+                    .and_then(|v| String::from_value(v).ok())
+                    .unwrap_or_default();
+                let pass = code == "FFOREST-REF-113" && exit == *want_exit;
+                ("FFOREST-REF-113".to_owned(), code, pass)
+            }
+        };
+        all_ok &= ok;
+        let line = canonical::encode(&obj([
+            ("bead", Value::str("BD-034")),
+            ("exit_code", Value::Int(i128::from(exit))),
+            ("expected", Value::str(expected_s)),
+            ("input_sha256", Value::str(sha256(&req).to_string())),
+            ("observed", Value::str(observed_s)),
+            ("step", Value::str(*step)),
+            ("verdict", Value::str(if ok { "pass" } else { "fail" })),
+        ]))
+        .expect("encode ndjson");
+        println!("{}", core::str::from_utf8(&line).unwrap());
+    }
+    all_ok
 }
 
 // S0 examples use stdin/stdout only, like the kernel they exercise. The

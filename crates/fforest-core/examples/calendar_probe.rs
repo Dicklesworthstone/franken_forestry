@@ -68,6 +68,9 @@ fn main() {
     if io::stdin().take(65_537).read_to_end(&mut bytes).is_err() {
         std::process::exit(5);
     }
+    if bytes.iter().all(|b| b.is_ascii_whitespace()) {
+        std::process::exit(if run_batch() { 0 } else { 8 });
+    }
     let result = if bytes.len() > 65_536 {
         Err(Refusal::from(Error::new(0, "probe input exceeds 64 KiB")))
     } else {
@@ -87,4 +90,87 @@ fn main() {
         std::process::exit(5);
     }
     std::process::exit(i32::from(exit));
+}
+
+fn run_batch() -> bool {
+    use fforest_core::sha256::sha256;
+    let cases: &[(&str, &str, u8, &str)] = &[
+        (
+            "ttpt_leap",
+            r#"{"calendar":{"periods":"Bimonthly","source":"ttpt"},"date":{"day":29,"month":2,"year":2024},"op":"reporting"}"#,
+            0,
+            r#"{"days":60,"period":{"end":{"day":29,"month":2,"year":2024},"source":"ttpt","start":{"day":1,"month":1,"year":2024}}}"#,
+        ),
+        (
+            "ldaf_century",
+            r#"{"calendar":{"periods":"Quarterly","source":"ldaf"},"date":{"day":28,"month":2,"year":1900},"op":"reporting"}"#,
+            0,
+            r#"{"days":90,"period":{"end":{"day":31,"month":3,"year":1900},"source":"ldaf","start":{"day":1,"month":1,"year":1900}}}"#,
+        ),
+        (
+            "growth_ticks",
+            r#"{"calendar":{"region":"fixture-gulf-south","year_boundary":{"day":1,"month":3}},"from":{"day":28,"month":2,"year":2023},"op":"growth","to":{"day":1,"month":3,"year":2025}}"#,
+            0,
+            r#"{"ticks":[{"day":1,"month":3,"year":2023},{"day":1,"month":3,"year":2024},{"day":1,"month":3,"year":2025}]}"#,
+        ),
+        (
+            "whole_period_union",
+            r#"{"calendar":{"Reporting":{"periods":"Bimonthly","source":"ttpt"}},"declared":{"Dates":{"end":{"day":30,"month":4,"year":2024},"start":{"day":1,"month":1,"year":2024}}},"op":"boundary"}"#,
+            0,
+            r#"{"aligned":true}"#,
+        ),
+        (
+            "foreign_boundary",
+            r#"{"calendar":{"Reporting":{"periods":"Quarterly","source":"ldaf"}},"declared":{"Dates":{"end":{"day":29,"month":2,"year":2024},"start":{"day":1,"month":1,"year":2024}}},"op":"boundary"}"#,
+            3,
+            "FFOREST-REF-118",
+        ),
+        (
+            "partial_growth_year",
+            r#"{"calendar":{"Growth":{"region":"fixture-gulf-south","year_boundary":{"day":1,"month":3}}},"declared":{"Dates":{"end":{"day":27,"month":2,"year":2025},"start":{"day":1,"month":3,"year":2024}}},"op":"boundary"}"#,
+            3,
+            "FFOREST-REF-118",
+        ),
+        (
+            "invalid_leap_boundary",
+            r#"{"calendar":{"region":"fixture-gulf-south","year_boundary":{"day":29,"month":2}},"from":{"day":1,"month":1,"year":2023},"op":"growth","to":{"day":1,"month":1,"year":2025}}"#,
+            8,
+            "FFOREST-REF-218",
+        ),
+        (
+            "bounded_output",
+            r#"{"calendar":{"region":"fixture-gulf-south","year_boundary":{"day":1,"month":3}},"from":{"day":1,"month":1,"year":-10000},"op":"growth","to":{"day":1,"month":1,"year":10000}}"#,
+            2,
+            "FFOREST-REF-110",
+        ),
+    ];
+    let mut all_ok = true;
+    for (step, raw, want_exit, want) in cases {
+        let (val, exit) = match request(raw.as_bytes()) {
+            Ok(v) => (v, 0_u8),
+            Err(r) => (r.to_value(), r.exit().0),
+        };
+        let enc = canonical::encode(&val).expect("encode result");
+        let obs = if want.starts_with("FFOREST-REF-") {
+            val.get("code")
+                .and_then(|v| String::from_value(v).ok())
+                .unwrap_or_default()
+        } else {
+            String::from_utf8_lossy(&enc).into_owned()
+        };
+        let ok = obs == *want && exit == *want_exit;
+        all_ok &= ok;
+        let line = canonical::encode(&obj([
+            ("bead", Value::str("BD-038")),
+            ("exit_code", Value::Int(i128::from(exit))),
+            ("expected", Value::str(*want)),
+            ("input_sha256", Value::str(sha256(raw.as_bytes()).to_string())),
+            ("observed", Value::str(obs)),
+            ("step", Value::str(*step)),
+            ("verdict", Value::str(if ok { "pass" } else { "fail" })),
+        ]))
+        .expect("encode ndjson");
+        println!("{}", core::str::from_utf8(&line).unwrap());
+    }
+    all_ok
 }

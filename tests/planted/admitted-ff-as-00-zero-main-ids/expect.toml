@@ -5,3 +5,4 @@ check = "check-runtime-ids"
 code = 515
 exit = 8
 needle = "main resolves no asupersync id"
+relock = [""]

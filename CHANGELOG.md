@@ -1,7 +1,7 @@
 # Changelog
 
-All notable changes to FrankenForestry are recorded here. The project is in its planning stage: the deliverables are a
-design plan, a br bead graph and the evidence and tooling behind them. There is no code and there are no versions yet.
+All notable changes to FrankenForestry are recorded here. Early entries cover the planning stage (R0–R9 and B0–B3);
+subsequent entries track implementation commits on `main` (there are no versioned releases yet).
 
 ## Scope and method
 

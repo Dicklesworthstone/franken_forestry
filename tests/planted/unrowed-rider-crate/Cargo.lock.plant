@@ -1,0 +1,51 @@
+version = 4
+
+[[package]]
+name = "fforest-claim"
+version = "0.0.0"
+
+[[package]]
+name = "fforest-cli"
+version = "0.0.0"
+
+[[package]]
+name = "fforest-core"
+version = "0.0.0"
+
+[[package]]
+name = "fforest-growth"
+version = "0.0.0"
+
+[[package]]
+name = "fforest-gym"
+version = "0.0.0"
+
+[[package]]
+name = "fforest-landbase"
+version = "0.0.0"
+
+[[package]]
+name = "fforest-ledger"
+version = "0.0.0"
+
+[[package]]
+name = "fforest-market"
+version = "0.0.0"
+
+[[package]]
+name = "fforest-runtime"
+version = "0.0.0"
+
+[[package]]
+name = "fforest-verify"
+version = "0.0.0"
+
+[[package]]
+name = "xtask"
+version = "0.0.0"
+
+[[package]]
+name = "rider-fixture"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "26ad406141ad181aadeaff582bfc7f30fc8bca1ec983afda4fd442d3384bfb11"

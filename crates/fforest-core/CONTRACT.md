@@ -382,8 +382,9 @@ The goldens (`lift::golden`, forestry's own) compare each lift with origin outpu
 corpora under `tests/golden/lift/<id>/` (`crates/xtask/golden_gen/`). L-02's covers 10⁴ left-to-right `Dd` sums and
 `sin`, `cos`, `tan` of 10⁴ arguments, 5,000 of them above 2²⁰, bitwise. L-06's covers the unscrambled points of
 `Sobol::new(d)`, d = 1–10, 10⁴ each, the origin's stratification fixtures and the Owen-scrambled points at 16 drawn
-seeds, compared through BLAKE3 over every coordinate's f64 bits. While FF-SIM-00 is not a retrievable P-10 pin
-the rows stay `candidate`; no origin-corpus certification or GATE-LIFT-01 pass is asserted.
+seeds, compared through BLAKE3 over every coordinate's f64 bits. With FF-SIM-00 retrievable via its P-10
+RemoteRef pin (`franken-stack.lock`, `7166b38`), `xtask check-lifts` verifies L-01, L-02, L-03 and L-06
+against the pinned origin blobs; GATE-LIFT-01 closure is tracked by BD-446.
 
 ## Verbs and gates
 

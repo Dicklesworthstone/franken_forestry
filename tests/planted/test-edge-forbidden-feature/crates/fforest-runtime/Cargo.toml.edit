@@ -1,8 +1,8 @@
 @@ old
-publish.workspace = true
-@@ new
-publish.workspace = true
-
 [dev-dependencies]
+fforest-growth = { path = "../fforest-growth" }
+@@ new
+[dev-dependencies]
+fforest-growth = { path = "../fforest-growth" }
 asupersync = { version = "=0.7.0", default-features = false, features = ["nightly-outcome-try"] }
 @@ end

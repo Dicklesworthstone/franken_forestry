@@ -98,7 +98,8 @@ two stands and 16 replicates. It compares one and four workers, reversed stand o
 insufficient work budget and pre-cancellation. Its biological terms are synthetic. The example now belongs to
 the runtime crate, so pure gym policy and environment tests do not build the native executor. The runtime
 drains the native retirement epilogue for the last active caller while preserving independent concurrent batches.
-[GitHub CI](https://github.com/Dicklesworthstone/franken_forestry/actions/runs/46929251949/job/143632885509)
+A historical [GitHub CI run](https://github.com/Dicklesworthstone/franken_forestry/actions/runs/46929251949/job/143632885509)
+(from before `.github/workflows/` was removed under ADR-SCOPE-05; CI is `xtask ci` via `dsr`)
 passed all 18 runtime regressions and the complete supplied growth example, including identical digests across
 worker counts, stand order and restart. Runtime admission certificates, durable checkpoints,
 the sealed gym and calibrated biological models remain pending.

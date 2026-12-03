@@ -812,19 +812,20 @@ fn both_515_arms_planted() {
     assert!(v070.contains("name = \"asupersync\"\nversion = \"0.7.0\""));
     assert!(v060.contains("name = \"asupersync\"\nversion = \"0.6.0\""));
     assert_eq!(two.expect.relock, [""]);
-    // The admitted arm: applied to the clean franken-stack.lock, the FF-AS-00 row decodes as admitted, and main
-    // resolves no asupersync id (the clean Cargo.lock has none).
+    // The admitted arm: applied to the clean tree, franken-stack.lock's FF-AS-00 row decodes as admitted while
+    // fforest-runtime drops its asupersync dependency and main relocks offline with zero asupersync ids.
     let adm = fixture("admitted-ff-as-00-zero-main-ids");
     let lock = applied(&adm, stack::LOCK);
     let doc = toml::parse(stack::LOCK, lock.as_bytes()).expect("subset");
     let rows = stack::decode(&doc).expect("decodes").foundations;
     let as00 = rows.iter().find(|r| r.id == "FF-AS-00").expect("FF-AS-00");
     assert!(as00.admitted.is_some(), "the fixture admits FF-AS-00");
+    let rt_manifest = applied(&adm, "crates/fforest-runtime/Cargo.toml");
     assert!(
-        !fs::read_to_string(repo().join("Cargo.lock"))
-            .expect("lock")
-            .contains("name = \"asupersync\"")
+        !rt_manifest.contains("asupersync"),
+        "the fixture removes asupersync from fforest-runtime:\n{rt_manifest}"
     );
+    assert_eq!(adm.expect.relock, [""]);
     for f in [&two, &adm] {
         assert_eq!(
             (f.expect.code, f.expect.check.as_str()),
@@ -859,14 +860,18 @@ fn forbidden_feature_fixture_enables_nightly_outcome_try() {
     let f = fixture("test-edge-forbidden-feature");
     assert_eq!(f.expect.pending.as_deref(), Some("BD-750"));
     let manifest = applied(&f, "crates/fforest-runtime/Cargo.toml");
-    let dev = manifest
-        .split("[dev-dependencies]")
-        .nth(1)
+    let (before_dev, dev) = manifest
+        .split_once("[dev-dependencies]")
         .expect("a dev-dependencies table");
     assert!(dev.contains("asupersync = { version = \"=0.7.0\", default-features = false, features = [\"nightly-outcome-try\"] }"), "{manifest}");
     assert!(
-        !manifest.contains("[dependencies]"),
-        "the edge is test-only"
+        !before_dev.contains("nightly-outcome-try"),
+        "the forbidden feature edge is test-only:\n{manifest}"
+    );
+    assert_eq!(
+        manifest.matches("[dev-dependencies]").count(),
+        1,
+        "valid TOML with one [dev-dependencies] table:\n{manifest}"
     );
 }
 

@@ -266,8 +266,9 @@ monitors and coverage claims; 1 to 300 observations each) and compares each path
 outputs, plus the e-value arithmetic over the paths' ends, bitwise with `tests/golden/lift/L-04/origin.json`,
 which `crates/xtask/golden_gen/` generated at the pin from `inputs.json` (SeedRoot domain
 "GATE-LIFT-01/L-04/v1"). Because every e-value goes through L-02, it checks both lifts together; a
-mismatch first needs L-02's golden checked. While FF-SIM-00 is not a retrievable P-10 pin the row stays
-`candidate`; no GATE-LIFT-01 pass is asserted.
+mismatch first needs L-02's golden checked. With FF-SIM-00 retrievable via its P-10 RemoteRef pin
+(`franken-stack.lock`, `7166b38`), `xtask check-lifts` verifies L-04 against the pinned origin blobs;
+GATE-LIFT-01 closure is tracked by BD-446.
 
 ## Verbs and gates
 

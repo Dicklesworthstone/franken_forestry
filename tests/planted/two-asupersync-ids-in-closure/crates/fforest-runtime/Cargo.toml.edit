@@ -1,9 +1,6 @@
 @@ old
-publish.workspace = true
+asupersync = { version = "=0.7.0", default-features = false, features = ["slim-runtime-profile"] }
 @@ new
-publish.workspace = true
-
-[dependencies]
 asupersync = { path = "../../planted-vendor/asupersync-070" }
 asupersync-old = { package = "asupersync", path = "../../planted-vendor/asupersync-060" }
 @@ end

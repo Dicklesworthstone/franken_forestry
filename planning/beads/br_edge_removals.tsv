@@ -1,0 +1,9 @@
+child	dep	reason
+BD-023	BD-021	Owner ruling 2026-12-02 ('record now, dsr later'): gate record made outside dsr; BD-029/BD-330 carry the dsr CI requirement.
+BD-024	BD-021	Owner ruling 2026-12-02 ('record now, dsr later'): gate record made outside dsr; BD-029/BD-330 carry the dsr CI requirement.
+BD-025	BD-021	Owner ruling 2026-12-02 ('record now, dsr later'): gate record made outside dsr; BD-029/BD-330 carry the dsr CI requirement.
+BD-026	BD-021	Owner ruling 2026-12-02 ('record now, dsr later'): gate record made outside dsr; BD-029/BD-330 carry the dsr CI requirement.
+BD-440	BD-021	Owner ruling 2026-12-02 ('record now, dsr later'): lift verified outside dsr; re-run on dsr once wired.
+BD-441	BD-021	Owner ruling 2026-12-02 ('record now, dsr later'): lift verified outside dsr; re-run on dsr once wired.
+BD-442	BD-021	Owner ruling 2026-12-02 ('record now, dsr later'): lift verified outside dsr; re-run on dsr once wired.
+BD-446	BD-270	Owner ruling 2026-12-02 ('Drop the edge'): xtask gate verify (BD-007) and check-close-reasons (BD-009) verify GATE-LIFT-01's record; BD-270 re-verifies on S0 schema.

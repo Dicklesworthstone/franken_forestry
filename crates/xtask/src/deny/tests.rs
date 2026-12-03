@@ -433,16 +433,14 @@ fn same_version_from_two_sources_refuses_518() {
 }
 
 #[test]
-fn real_wp00_lock_zero_skips() {
-    let read = |f: &str| {
-        fs::read(repo().join(f))
-            .map_err(|e| format!("{f}: {e}"))
-            .expect("real input readable")
-    };
+fn zero_skips_lock_skips_loaders() {
+    let lock = "version = 4\n\n[[package]]\nname = \"fforest-core\"\nversion = \"0.0.0\"\n";
+    let deny = "[bans]\nmultiple-versions = \"deny\"\n\n[licenses]\nrider = []\n";
+    let stack = clean("franken-stack.lock");
     let o = run(
-        (LOCK, &read(LOCK)),
-        (DENY, &read(DENY)),
-        (stack::LOCK, &read(stack::LOCK)),
+        (LOCK, lock.as_bytes()),
+        (DENY, deny.as_bytes()),
+        (stack::LOCK, stack.as_bytes()),
         // Neither source may be consulted: a call fails the load or adds a refusal, and both are asserted below.
         &|| {
             Err(LoadError {
@@ -452,18 +450,58 @@ fn real_wp00_lock_zero_skips() {
         },
         &|p| {
             Err(format!(
-                "the WP-00 lock has no external package, yet {} was looked up",
+                "a workspace-only lock has no external package, yet {} was looked up",
                 p.id()
             ))
         },
     )
-    .expect("the real inputs load");
+    .expect("workspace-only inputs load");
     assert!(o.refusals.is_empty(), "{:#?}", o.refusals);
     assert_eq!(
         (o.external, o.duplicates.len(), o.skips, o.riders.len()),
         (0, 0, 0, 0)
     );
-    assert!(o.packages >= 11, "the 11 workspace members");
+    assert_eq!(o.packages, 1);
+}
+
+#[test]
+fn real_lock_skips_and_rider_rows_align() {
+    let read = |f: &str| {
+        fs::read(repo().join(f))
+            .map_err(|e| format!("{f}: {e}"))
+            .expect("real input readable")
+    };
+    let pkgs = parse_lock(LOCK, &read(LOCK)).expect("real Cargo.lock parses");
+    let (deny, form_refusals) = parse_deny(DENY, &read(DENY)).expect("real deny.toml parses");
+    assert!(form_refusals.is_empty(), "{form_refusals:#?}");
+    let doc = toml::parse(stack::LOCK, &read(stack::LOCK)).expect("real franken-stack.lock subset");
+    let rows = stack::decode(&doc)
+        .expect("real franken-stack.lock decodes")
+        .archive_licences;
+    let dups = duplicates(&pkgs);
+    assert!(pkgs.len() >= 11, "the 11 workspace members");
+    assert_eq!(
+        deny.skips.len(),
+        dups.len(),
+        "every duplicate crate name in Cargo.lock has one [[bans.skip]]"
+    );
+    for (name, ids) in &dups {
+        let skip = deny
+            .skips
+            .iter()
+            .find(|s| s.name.as_deref() == Some(name.as_str()))
+            .unwrap_or_else(|| panic!("missing skip for duplicate `{name}`"));
+        assert!(skip.form_ok, "skip for `{name}` is well-formed");
+        let mut s_ids = skip.ids.clone();
+        s_ids.sort();
+        assert_eq!(s_ids, *ids, "skip ids match Cargo.lock for `{name}`");
+    }
+    for rider in &deny.rider {
+        assert!(
+            rows.iter().any(|r| r.package.starts_with(&format!("{rider}@"))),
+            "admitted rider `{rider}` has an [[archive_licence]] row"
+        );
+    }
 }
 
 #[test]

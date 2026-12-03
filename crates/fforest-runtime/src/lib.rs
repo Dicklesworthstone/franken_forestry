@@ -12,15 +12,33 @@
 //!
 //! The runtime preserves the requested determinism class; it cannot prove a
 //! kernel obeys that class. No certificate or durable checkpoint is produced.
+//!
+//! ## Runtime encapsulation guarantees (BD-072)
+//!
+//! `Runtime.cx` and every `asupersync` type stay private to this crate:
+//!
+//! ```compile_fail
+//! let rt = fforest_runtime::Runtime::new(1).unwrap();
+//! let _cx = &rt.cx;
+//! ```
+//!
+//! The sealer-facing safe APIs (`UnixListener`, `UnixStream`, `entropy`,
+//! `wall_clock`) expose no `asupersync` types or modules:
+//!
+//! ```compile_fail
+//! let _ = fforest_runtime::asupersync::Cx::for_testing();
+//! ```
 
 #![forbid(unsafe_code)]
 
 mod engine;
+mod sealer;
 
 pub use engine::{
     BatchCancellation, Runtime, RuntimeBuildError, RuntimeStats, ShutdownReport, run_replicates,
     run_replicates_shared, run_replicates_with_cancel,
 };
+pub use sealer::{UnixListener, UnixStream, entropy, wall_clock};
 
 use fforest_core::ids::Digest32;
 use fforest_core::kernelctl::{DeterminismClass, WorkBudget};

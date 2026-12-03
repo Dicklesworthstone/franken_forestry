@@ -43,6 +43,17 @@ worker and blocking-worker maxima are explicit constructor input; logical
   new admission. `shutdown(bound)` waits up to a host duration and returns
   the native root's quiescence result and unfinished-resource counts.
   A timeout retains work and is never presented as successful cleanup.
+- Narrow sealer-facing OS boundary APIs (BD-072; LEAD DECISION B3D-WP-02b-04;
+  consumer: **BD-081** `fforest-sealer` in layer E):
+  - `UnixListener::bind(path: &Path) -> Result<UnixListener, Refusal>` and
+    `UnixListener::accept(&self) -> Result<(UnixStream, u32), Refusal>` (reads
+    kernel peer UID safely via `asupersync::net::unix::UnixStream::peer_cred`,
+    zero `unsafe` in forestry);
+  - `UnixStream` implementing `std::io::Read + std::io::Write`;
+  - `entropy(buf: &mut [u8]) -> Result<(), Refusal>` (`asupersync::util::OsEntropy`,
+    `getrandom`-backed; empty buffer succeeds);
+  - `wall_clock() -> ForestTime` (host `SystemTime::now()` as signed `i64` µs).
+  No `asupersync` type appears in any public signature.
 
 All backend types, including contexts, regions, handles and errors, remain
 private. Kernels receive only the core `KernelCtl` and its `CancelProbe`.
@@ -183,13 +194,13 @@ output. Local compilation was still killed inside the pinned upstream
 CI job supplies the native execution evidence. These results cover the
 declared supplied workload and lifecycle regressions, not the full gate family.
 
-This is a native orchestration implementation, not completion of the entire
-BD-072/073/074 gate family. It does not supply the sealer's authenticated local
-socket, entropy API, wallclock API, LabRuntime schedule exploration, durable
-checkpoint record, graph-attestation certificates, benchmark claims or a gym
-WorldSpec interpreter. Determinism classes are passed unchanged; the kernel
-and its evidence remain responsible for satisfying them. Restart repeats the
-whole caller-owned plan and input; completed IDs are diagnostic data, not an
+This is a native orchestration and sealer-boundary implementation, not
+completion of the entire BD-073/074/077 gate family. It does not supply
+LabRuntime schedule exploration (BD-074), durable checkpoint records,
+graph-attestation certificates, benchmark claims or a gym WorldSpec
+interpreter. Determinism classes are passed unchanged; the kernel and its
+evidence remain responsible for satisfying them. Restart repeats the whole
+caller-owned plan and input; completed IDs are diagnostic data, not an
 incremental checkpoint protocol.
 
 ## Stack, lifts and analogues
@@ -201,8 +212,10 @@ No lift or analogue row.
 ## Verbs and gates
 
 Serves no CLI verb. Library: `Runtime`, `ReplicatePlan`, `run_replicates`,
-`run_replicates_shared` and `run_replicates_with_cancel`; tests/replicates.rs and the growth_run
-example exercise it. The BD-072/073/074 gate family will measure it; none is recorded.
+`run_replicates_shared`, `run_replicates_with_cancel`, plus the narrow BD-081
+sealer APIs (`UnixListener`, `UnixStream`, `entropy`, `wall_clock`);
+`tests/replicates.rs`, `tests/sealer.rs`, `examples/{growth_run,regions,peer_uid}.rs`,
+and `e2e/runtime_graph.sh` exercise it. The BD-077 GATE-SUB-01 gate will admit FF-AS-00.
 
 ## Split or retirement
 

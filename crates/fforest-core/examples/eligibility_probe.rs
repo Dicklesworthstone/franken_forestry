@@ -66,7 +66,7 @@ fn main() {
         as_of: AnchorRef::new(AnchorPoint::new(ForestTime::EPOCH, anchor, None)),
     };
     let w_sim = WorldKind::Sim {
-        world: WorldId("W-0001".into()),
+        world: WorldId(Digest32([0x01; 32])),
         truth: TruthCommitment::new(
             FamilyDigest(Digest32([1; 32])),
             Digest32([2; 32]),

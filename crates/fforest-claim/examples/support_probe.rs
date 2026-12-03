@@ -196,14 +196,14 @@ fn main() {
         0,
     );
 
-    // 4. Intensive Sum -> 103
+    // 4. Intensive Sum -> 102 (must use weighted mean with declared WeightKind)
     let e4 = check(&[ia.op(), ib.op()], SupportOp::Sum, Some(&owner), &atoms, None).unwrap_err();
     ok &= emit(
-        "intensive_sum_refused_103",
+        "intensive_sum_refused_102",
         "intensive_sum",
-        "FFOREST-REF-103 exit=3",
+        "FFOREST-REF-102 exit=3",
         &format!("{} exit={}", e4.0.code(), e4.0.exit().0),
-        e4.0.code().0 == 103,
+        e4.0.code().0 == 102,
         e4.0.exit().0,
     );
 
@@ -305,7 +305,7 @@ fn main() {
         e10.exit().0,
     );
 
-    // 11. FuzzedPoint aggregated below coarse support (to Stand) -> 120
+    // 11. FuzzedPoint aggregated below coarse support (to Stand) -> 120 (with valid EVALID)
     let fp = SpatialSupport::fuzzed_point(
         CoarseSupport::grid(&ok_grid, 7),
         Some(&ok_grid),
@@ -314,7 +314,10 @@ fn main() {
     )
     .unwrap();
     let mut f_in = Input::extensive(fp.clone());
-    f_in.support = sup(Some(lb(1)), fp);
+    f_in.support = sup(Some(lb(1)), fp.clone());
+    f_in.additivity = Additivity::Population {
+        evalid: EvalId("AL-2022".into()),
+    };
     let stand_target = sup(Some(lb(1)), stand("s1"));
     let e11 = check(&[f_in.op()], SupportOp::Sum, Some(&stand_target), &atoms, None).unwrap_err();
     ok &= emit(
@@ -326,16 +329,19 @@ fn main() {
         e11.0.exit().0,
     );
 
-    // 12. FuzzedPoint -> Parcel (imagery/lidar/pixel/parcel confidentiality wall) -> P5B 252 exit 7, never 120
+    // 12. FuzzedPoint without EVALID refuses P5B 257 (never 102); FuzzedPoint -> Parcel refuses 120 at K0
+    let mut f_no_eval = Input::extensive(fp.clone());
+    f_no_eval.support = sup(Some(lb(1)), fp);
+    let e12a = check(&[f_no_eval.op()], SupportOp::Sum, Some(&stand_target), &atoms, None).unwrap_err();
     let parcel_target = sup(Some(lb(1)), SpatialSupport::Parcel(ParcelId("p1".into())));
-    let e12 = check(&[f_in.op()], SupportOp::Join, Some(&parcel_target), &atoms, None).unwrap_err();
+    let e12b = check(&[f_in.op()], SupportOp::Join, Some(&parcel_target), &atoms, None).unwrap_err();
     ok &= emit(
-        "fia_plot_parcel_252_exit_7",
-        "FuzzedPoint->Parcel",
-        "FFOREST-REF-252 exit=7",
-        &format!("{} exit={}", e12.0.code(), e12.0.exit().0),
-        e12.0.code().0 == 252 && e12.0.exit().0 == 7,
-        e12.0.exit().0,
+        "fia_no_evalid_257_and_parcel_below_coarse_120",
+        "FuzzedPoint_no_evalid+FuzzedPoint->Parcel",
+        "no_evalid=257 parcel=120",
+        &format!("no_evalid={} parcel={}", e12a.0.code().0, e12b.0.code().0),
+        e12a.0.code().0 == 257 && e12b.0.code().0 == 120,
+        e12a.0.exit().0,
     );
 
     // 13. FIA trees across mixed EVALIDs -> P5B 257, never 102

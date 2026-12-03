@@ -908,6 +908,24 @@ fn write_tree(from: &Path, to: &Path) -> Result<(), String> {
     Ok(())
 }
 
+fn fixture_touches_pins_or_lifts(fx: &Fixture) -> bool {
+    if fx.expect.check == "check-pins" || fx.expect.check == "check-lifts" {
+        return true;
+    }
+    files_under(&fx.dir).iter().any(|rel| {
+        rel.contains("franken-stack.lock")
+            || rel.contains("lifts.toml")
+            || rel.starts_with("patches/")
+    })
+}
+
+fn copy_tree_raw(from: &Path, to: &Path) -> Result<(), String> {
+    for rel in files_under(from) {
+        link_into(&from.join(&rel), &to.join(&rel))?;
+    }
+    Ok(())
+}
+
 impl Runner {
     /// Run one step in `tree`. A cargo step builds into `target` (the fixture's own directory under the scratch
     /// run): cargo gives a workspace package the same artifact hash in every checkout, so a planted tree built into
@@ -917,6 +935,11 @@ impl Runner {
             Step::Xtask(argv) => {
                 let mut c = Command::new(&self.xtask);
                 c.args(argv);
+                if argv.first().map(String::as_str) == Some("check-lifts") {
+                    c.env("CARGO_TARGET_DIR", target)
+                        .env("CARGO_PROFILE_DEV_DEBUG", "0")
+                        .env("CARGO_INCREMENTAL", "0");
+                }
                 c
             }
             Step::CargoTest(args) => {
@@ -979,6 +1002,14 @@ impl Runner {
         }
         commit_all(&tree, true, &format!("planted fixture {}", fx.id))?;
         attach_history(&self.root, &tree)?;
+        // Seed already-fetched bare lift-origin mirrors into the ignored target/lifts/origins dir when the fixture
+        // does not touch stack pins, lifts.toml, or patches/, avoiding 50+ redundant network clones while keeping
+        // fill_mirror's commit and retrieval verification intact.
+        let cached_origins = self.root.join("target/lifts/origins");
+        if cached_origins.is_dir() && !fixture_touches_pins_or_lifts(fx) {
+            let dest = tree.join("target/lifts/origins");
+            let _ = copy_tree_raw(&cached_origins, &dest);
+        }
         Ok((tree, home, subst))
     }
 

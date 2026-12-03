@@ -365,7 +365,7 @@ mod tests {
     }
     fn sim() -> WorldKind {
         WorldKind::Sim {
-            world: WorldId("W-0001".into()),
+            world: WorldId(Digest32([0x01; 32])),
             truth: TruthCommitment::new(
                 FamilyDigest(Digest32([1; 32])),
                 Digest32([2; 32]),

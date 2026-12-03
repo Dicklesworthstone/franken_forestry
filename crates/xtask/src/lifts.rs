@@ -1317,7 +1317,8 @@ fn run_with_deadline(mut cmd: Command, deadline: Duration) -> Result<(bool, Stri
     ))
 }
 
-/// The real golden: `cargo test -p <crate> --locked --manifest-path <ws> -- --exact <golden> --show-output <extra…>`.
+/// The real golden: `cargo test --lib -p <crate> --locked --manifest-path <ws> -- --exact <golden> --show-output <extra…>`,
+/// falling back to all crate targets if `--lib` compiles cleanly with 0 matching tests.
 /// `cargo` is resolved on PATH, never from `$CARGO` (an absolute toolchain path): on a workstation that is the rch
 /// shim, on a build worker the worker's own cargo.
 pub fn cargo_golden(
@@ -1326,15 +1327,31 @@ pub fn cargo_golden(
     golden: &str,
     extra: &[&str],
 ) -> Result<String, Check> {
-    let mut cmd = Command::new("cargo");
-    cmd.args(["test", "-p", krate, "--locked", "--manifest-path"])
-        .arg(manifest)
-        .args(["--", "--exact", golden, "--show-output"])
-        .args(extra);
-    let (ok, output) = run_with_deadline(cmd, GOLDEN_DEADLINE)
-        .map_err(|e| Check::Unchecked(format!("cargo test for the golden: {e}")))?;
-    golden_verdict(ok, &output, golden).map_err(Check::Refused)?;
-    Ok(output)
+    let run = |lib_only: bool| -> Result<(bool, String), Check> {
+        let mut cmd = Command::new("cargo");
+        cmd.arg("test");
+        if lib_only {
+            cmd.arg("--lib");
+        }
+        cmd.args(["-p", krate, "--locked", "--manifest-path"])
+            .arg(manifest)
+            .args(["--", "--exact", golden, "--show-output"])
+            .args(extra)
+            .env("CARGO_PROFILE_DEV_DEBUG", "0")
+            .env("CARGO_INCREMENTAL", "0");
+        run_with_deadline(cmd, GOLDEN_DEADLINE)
+            .map_err(|e| Check::Unchecked(format!("cargo test for the golden: {e}")))
+    };
+    let (ok, output) = run(true)?;
+    match golden_verdict(ok, &output, golden) {
+        Ok(()) => Ok(output),
+        Err(ref msg) if ok && msg.starts_with("no test ran:") => {
+            let (ok2, output2) = run(false)?;
+            golden_verdict(ok2, &output2, golden).map_err(Check::Refused)?;
+            Ok(output2)
+        }
+        Err(msg) => Err(Check::Refused(msg)),
+    }
 }
 
 // ------------------------------------------------------------------------------------------------ the check

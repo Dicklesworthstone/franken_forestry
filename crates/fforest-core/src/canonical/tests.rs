@@ -515,3 +515,112 @@ fn bigint_value_variants_always_quote_and_normalize_to_strings() {
         assert_eq!(from_bytes::<u128>(&bytes).unwrap(), value);
     }
 }
+
+#[test]
+fn golden_sha256_uses_core_sha256() {
+    let digest = crate::sha256::sha256(GOLDEN);
+    assert_eq!(
+        digest.to_hex(),
+        "920109c9f96a160cf4866ee3d446e1ef5f03d856323067474fba24241210bb83"
+    );
+}
+
+#[test]
+fn footprint_ref_p8_goldens() {
+    use crate::ids::{Digest32, FootprintGranularity, FootprintRef, LandbaseId};
+    let lb = LandbaseId(Digest32([0x11; 32]));
+    let atoms = Digest32([0x22; 32]);
+    let faces = Digest32([0x33; 32]);
+    let exact = FootprintRef {
+        landbase: lb,
+        atoms,
+        granularity: FootprintGranularity::ExactFaces { faces },
+    };
+    let exact_bytes = to_bytes(&exact).unwrap();
+    let want_exact = format!(
+        "{{\"atoms\":\"{}\",\"granularity\":{{\"ExactFaces\":{{\"faces\":\"{}\"}}}},\"landbase\":\"{}\"}}",
+        atoms.to_hex(),
+        faces.to_hex(),
+        lb.0.to_hex()
+    );
+    assert_eq!(exact_bytes, want_exact.as_bytes());
+    assert_eq!(from_bytes::<FootprintRef>(&exact_bytes).unwrap(), exact);
+
+    let env = FootprintRef {
+        landbase: lb,
+        atoms,
+        granularity: FootprintGranularity::ConservativeEnvelope {
+            faces,
+            area_slack_cm2: 4200,
+        },
+    };
+    let env_bytes = to_bytes(&env).unwrap();
+    let want_env = format!(
+        "{{\"atoms\":\"{}\",\"granularity\":{{\"ConservativeEnvelope\":{{\"area_slack_cm2\":4200,\"faces\":\"{}\"}}}},\"landbase\":\"{}\"}}",
+        atoms.to_hex(),
+        faces.to_hex(),
+        lb.0.to_hex()
+    );
+    assert_eq!(env_bytes, want_env.as_bytes());
+    assert_eq!(from_bytes::<FootprintRef>(&env_bytes).unwrap(), env);
+
+    // Uppercase hex digest refuses 218.
+    let bad_upper = want_exact.replacen("11", "AA", 1);
+    assert_eq!(
+        from_bytes::<FootprintRef>(bad_upper.as_bytes())
+            .unwrap_err()
+            .code(),
+        218
+    );
+}
+
+#[test]
+fn principal_id_golden() {
+    use crate::ids::{
+        BaselineId, Digest32, InstitutionId, ModelId, PersonId, Principal, PrincipalId, RoleId,
+        SemVer, SeriesId, SessionId,
+    };
+    let cases = [
+        Principal::Model {
+            id: ModelId::new("fvs-sn").unwrap(),
+            version: SemVer {
+                major: 1,
+                minor: 2,
+                patch: 3,
+            },
+        },
+        Principal::Agent {
+            program: "codex".into(),
+            model: "gpt-5".into(),
+            version: "2026.11".into(),
+            session: SessionId::new("sess-1").unwrap(),
+        },
+        Principal::Human {
+            person: PersonId::new("alice").unwrap(),
+            role: RoleId::new("forester").unwrap(),
+        },
+        Principal::Reference {
+            institution: InstitutionId::new("usfs").unwrap(),
+            series: SeriesId::new("gtr-282").unwrap(),
+        },
+        Principal::Baseline {
+            id: BaselineId::new("b0").unwrap(),
+        },
+    ];
+    let mut ids = BTreeSet::new();
+    for p in &cases {
+        let bytes = to_bytes(p).unwrap();
+        let pid = PrincipalId::of(p).unwrap();
+        assert_eq!(pid.0, Digest32::derive("PrincipalId", &bytes));
+        assert!(ids.insert(pid));
+    }
+    let mutated = Principal::Model {
+        id: ModelId::new("fvs-sn").unwrap(),
+        version: SemVer {
+            major: 1,
+            minor: 2,
+            patch: 4,
+        },
+    };
+    assert_ne!(PrincipalId::of(&mutated).unwrap(), PrincipalId::of(&cases[0]).unwrap());
+}

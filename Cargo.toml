@@ -22,3 +22,9 @@ publish = false
 
 [profile.dev.package.xtask]
 opt-level = 2
+
+[profile.dev.package.fforest-core]
+opt-level = 1
+
+[profile.dev.package.fforest-verify]
+opt-level = 1

@@ -1,0 +1,460 @@
+# fforest-growth contract
+
+Status: partial implementation (§0.4), exact-input inventory, packed stands, supplied member
+advancement, physical harvests and age-one establishment (BD-150/155/164/181), with the
+INV-GROW-2 witness guard.
+Version: inventory-transition-v1 local audit records. Determinism: exact bounded fractions,
+canonical cell/booking ordering and exact interpretation of finite IEEE-754 witness inputs.
+
+## Purpose, layer, closure and unlock
+
+Owns (§31.4 atlas): growth families, belief, card reader; modules state, families, inventory,
+regen, fit and cards. Layer: K1 forest/hazard (§31.5). Closure: main. Unlocked at M0.
+The implemented inventory and state slices depend only on fforest-core and std. They perform
+no I/O, clock access, source authentication, randomness or ledger writes.
+
+## Ownership and exclusions
+
+Inventory implements a pure biological-capital roll-forward over explicit admitted stocks
+and flows. State validates numerical per-product StepWitness conservation independently of
+the exact inventory identity. The caller supplies biological quantities; the crate does not
+invent coefficients or estimate growth.
+
+Calibrated growth families, regeneration models, fitting, response
+cards, assimilation, evidence-ledger integration and model-output quantization remain pending.
+The cards boundary is still planned. This slice does not close BD-150/159/164/165.
+
+### Stand tree lists (BD-150, ADR-GROW-12)
+
+WorldTreeSlab takes an explicit roster keyed by realization, particle and StandId.
+It stores records in nine fixed-width columns (27 bytes of payload per tree) with
+u32 CSR offsets. StandView borrows one list. Its density calculation returns TPA,
+basal area in ft²/ac (π/576 × DBH² × TPA for DBH in inches) and basal area of
+strictly larger trees for each record. Empty listed stands are distinguishable from
+absent lists. Heights use feet. Callers own stand identity, measurement protocol,
+species and defect/damage cards, and all source validation.
+
+Construction and add_records canonicalize lists and IDs. Staged cohort additions
+merge in one second-buffer rebuild and swap only on success. The slab refuses duplicate
+lists or IDs, absent destinations, invalid crown percentages, negative or nonfinite
+tree measurements and u32 record-count overflow. Origin packs a 14-bit cohort and
+a planted, natural or ingrowth tag. The local FFOREST-GROWTH-TREE-SLAB-1 digest
+binds the roster, IDs and all packed record fields independently of insertion order.
+This slice has no biological coefficients, per-stand slack optimization, calibrated
+ingrowth timing or checkpoint format. It does not close BD-150.
+
+### Five-year member projections (ADR-GROW-07, BD-155)
+
+BoundFiveYearTerms binds complete per-record inputs to one MemberId, WorldKind,
+LandbaseId, growth calendar and opening time, list key and opening record digest.
+Inputs are five-year inside-bark squared diameter growth in square inches, a
+dimensionless inside/outside bark ratio, height increment in feet and five-year
+mortality probability. The supplying member evaluates these after applicable
+boundary treatments. The binding validates the roster, ranges and finite values.
+The caller owns member/source admission and the site's actual growth-year dates.
+
+A projection for Δt whole years uses τ = Δt/5, adds τ times the five-year
+inside-bark diameter increment divided by bark ratio to outside-bark DBH, adds
+τ times the height increment, and compounds survival over τ. Stable logarithmic
+and increment forms preserve small losses and small diameter increments. The
+full five-year endpoint needs no partial law. Requests for 1–4 years require
+CompoundSurvivalLinearIncrements (PartialCycleUndeclared, plan refusal 702).
+Inputs bound to another context or stale opening are rejected. Returned f64
+values are physical estimates conditional on the supplied terms. Each new annual
+opening needs freshly evaluated terms, including its density and competition.
+Read-only projection does not insert ingrowth. BoundFiveYearTerms::advance computes its own
+projection, stages f32 diameter, height and surviving-TPA storage, and commits the affected
+list only after validating the complete replacement. It takes the caller's explicit closing
+ForestTime and returns a closing context; growth-year dates are never inferred as 365-day spans.
+Storage changes are reported separately from biological growth and mortality. Posting
+volumes still requires an independent product witness and inventory reconciliation.
+StandStepSummary reports opening, mortality and closing expected tree density (trees/ac),
+and opening, gross growth, mortality and closing outside-bark basal area (ft²/ac).
+Summation follows canonical record order with compensated accumulation. Growth applies
+to opening TPA; mortality uses the projected DBH after growth. Each flow is computed
+directly; closing balances opening + gross growth − mortality to floating-point
+precision. Basal area measures stem cross-sectional area at breast height. Estimating
+merchantable timber volume requires height, taper and product rules.
+
+Run `cargo run -p fforest-growth --example stand_projection` for a synthetic one-year
+stand projection with both TPA and basal-area flows. FVS-SN fitting, parity, volume
+equations and gate completion remain pending.
+
+### Budgeted stand projection batches (§12.4, §30.8, BD-041)
+
+`projection_batch::project_batch` evaluates supplied `BoundFiveYearTerms` for distinct tree lists with one shared
+`KernelCtl` work meter. It orders requests by the full (realization, particle, stand) key, rejects duplicate lists
+and requires every opening `StepContext.from` to equal the caller's logical `now`. Invalid year counts are rejected
+before biological work. Each admitted stand spends its requested 1–5 growth years before calling the existing
+projection; solver iterations remain unused. Bound contexts, unchanged opening digests and declared partial-cycle
+laws retain the original projection checks and errors.
+
+Only the complete canonical vector is returned. A later projection error, exhausted shared budget or cancellation
+discards all staged outputs, and the borrowed slab is never changed. Cancellation is polled at admission, before
+each stand and immediately before publication, including an empty batch. One stand call is not interrupted between
+tree records. Stop step counts denote charged stand requests; the work allowance bounds logical stand-years, not
+elapsed time or memory. Success reports actual determinism, charged stand-years and remaining allowance.
+
+The existing projection uses native square-root and transcendental functions. This adapter therefore admits
+`DeterministicPerIsa` or weaker requirements and explicitly refuses `Exact` and `BitwisePortable`. It reports the
+actual `DeterministicPerIsa` guarantee even when the caller permits `ThreadVariant`, without changing `KernelCtl`.
+Terms already identify the member, so the seed is unused. The batch checks opening instants without inferring civil
+growth-year dates, merging world contexts into a certificate, advancing slabs or implementing runtime checkpoints.
+Portable math and cancellable per-record projection remain future work.
+
+Public types: `StandProjectionRequest`, `ProjectionBatch`, `ProjectionBatchError`,
+`PROJECTION_DETERMINISM` and `project_batch`.
+`cargo test -p fforest-growth --test projection_batch` covers direct-project equality and known answers, canonical
+ordering, aggregate exhaustion, charge-before-projection, stale later opening, duplicate versus distinct
+particle/realization keys, logical time, unchanged refusal semantics, all N+2 cancellation polls, truthful
+determinism and empty batches. Source review is complete; compilation was tracked by the domain-kernels GitHub Actions job, which was removed
+under ADR-SCOPE-05 (owner ruling, 2026-12-02).
+
+### Atomic advancement of multiple stands (ADR-GROW-07, BD-041/150/155)
+
+`projection_batch::advance_batch` applies supplied member terms to multiple live lists with
+one shared work meter. It uses the same canonical admission and projection path as `project_batch`,
+then the same f32 packing and storage-adjustment arithmetic as single-stand `advance`.
+Every requested list advances or the complete slab remains unchanged. The API computes its own
+projections from bound terms; caller-edited public projection reports cannot be committed.
+
+Each `StandAdvanceRequest` includes an explicit ending `ForestTime`. All opening instants
+must equal `KernelCtl.now`, and each ending must be later than its opening. Different requests
+may retain different endings. These checks do not prove that an ending spans the requested
+number of site-calendar growth years: the caller resolves each boundary and retains the returned
+closing context. No 365-day conversion or shared civil-calendar mapping is inferred.
+
+After projecting and packing each stand, the slab validates every affected opening digest,
+complete record roster and stored value. It prepares closing digests in canonical list order
+and holds an exclusive borrow until commit. The final cancellation poll occurs after all
+validation, allocation and report preparation. A refusal, exhausted budget or cancellation
+before that point discards the staged records. Once live writes begin there are no further
+polls or fallible operations, so cancellation cannot leave the first stands advanced and the
+later stands unchanged. This is atomic at the function boundary; it is not a durable transaction.
+
+Only affected records are staged. Record IDs, offsets, non-growth metadata and neighboring lists
+remain unchanged, including zero-density records and listed empty stands. Success returns one
+`StandAdvance` per request, with its biological projection, actual stored closing digest,
+closing context and explicit f32 storage adjustments. Those adjustments remain separate from
+growth and mortality. An empty batch spends no work; stepping a listed empty stand still spends
+its requested stand-years and returns its supplied closing boundary.
+
+The original work meter remains active through the final gate. Every stand spends its requested
+years before projection, packing never recharges or renews the allowance, and successful execution
+polls cancellation N + 2 times for N requests. As with read-only batches, native math admits
+`DeterministicPerIsa` or weaker requirements and refuses `Exact` and `BitwisePortable`.
+Cancellation is cooperative between complete stand projection/packing steps; logical work units
+do not bound memory or wall time. There is no authoritative slab event clock, so no-op replay
+prevention and chronological treatment sequencing remain caller-owned.
+
+Public additions are `StandAdvanceRequest`, `StandAdvanceBatch` and `advance_batch`.
+The projection-batch tests cover parity with individual advances, storage effects and unaffected
+stands, explicit endpoints, late overflow/staleness/context mismatch, duplicate and time admission,
+aggregate budget refusal, cancellation through the final gate, honest determinism and rebinding
+the next period from returned closing contexts. Internal slab tests check late invalid replacements,
+changed rosters, duplicate or missing destinations, canonical zero storage and dropping a fully
+validated batch without mutation.
+
+Pinned-toolchain verification passes 19 projection-batch integration tests, 11 partial-cycle tests,
+12 regeneration tests and the four internal slab batch tests. This does not close the broader beads.
+
+### Boundary harvests (ADR-REG-05, BD-181)
+
+prepare_harvest stages physical removals from one listed stand. From-below prescriptions target
+residual trees per acre or basal area, proportional prescriptions remove a declared permille,
+and final harvest retains an explicit permille. Equal diameters are ordered by record ID;
+a partial final cohort is permitted. Targets at or above opening stock are explicit no-ops.
+HarvestLimits checks the affected record count before allocating the staged output.
+Every request retains its StepContext, supplied source
+and explicit WasteDisposition. These declarations do not establish legal treatment authority.
+
+PreparedHarvest binds the complete opening record digest. Commit rejects a changed opening or
+context and swaps a validated replacement atomically. All non-density record fields and the
+other stands remain unchanged; fully removed records retain zero TPA. RemovedTree retains
+the original record, actual stored residual and removed density, so a later final cut reads
+the residual stand rather than counting the thinning again. Removed density and basal area
+are physical stand outputs, not merchantable product quantities or inventory bookings.
+
+Member terms bound before a state-changing harvest become stale. Recompute them on the
+residual stand before advancing growth. The slab has no authoritative event clock: the caller
+owns chronological sequencing and real growth-calendar boundaries, including no-op operations
+whose record digest does not change. This physical kernel does not implement response cards,
+regime legality, regeneration, calibrated yield or full BD-155/BD-181 acceptance.
+
+PreparedHarvest::commit_receipt additionally returns a constructor-private CommittedHarvest.
+Its report is readable but cannot be replaced. This lets downstream merchandising consume a
+previously applied cut without accepting a caller-constructed HarvestReport or cutting again.
+The existing commit/report API remains available. This is an in-process origin guarantee;
+persistent event uniqueness and authority still belong to the driver.
+
+### Planting and first-year establishment (BD-155)
+
+prepare_planting stages one established cohort per supplied PlantingEntry. SurvivalTable
+validates every row, including unused rows, and selects by species group, site-prep class
+and stock. A stock-specific row overrides the same group's None fallback. Without declared
+groups, keys are canonical decimal species codes. Missing species, prep or stock coverage
+refuses NoResponseCard (143); duplicate row keys and ambiguous species groups are malformed
+inputs. Distinct planting actions, including different stock of the same species, retain
+separate records and doses. All survival fractions and age-one geometry are supplied;
+there are no built-in biological coefficients.
+
+This operation inserts the result of an already elapsed first establishment year. It does
+not insert future survivors at the planting instant. PlantingRequest retains an earlier
+planted_at and a later context.from, with explicit planted_on and established_on civil dates
+on consecutive GrowthCalendar boundaries. The caller resolves the site-zone mapping of
+those dates to instants; UTC dates and 365-day durations are never substituted. The supplied
+stock geometry describes age-one survivors at establishment. Existing retained trees must
+already have been advanced to that later boundary. Subsequent BoundFiveYearTerms begin there
+and apply their own mortality once; the survival table is not applied to existing records.
+
+New record IDs use (entry year - 1900) * 65536 + canonical batch index. Supported entry years
+are 1900 through 18283, with at most 65536 cohorts in one list/year batch. PackedOrigin retains
+the planting-year offset from 1900; record identity uses the year the cohort enters the slab.
+Batch order follows species and DBH bits, with stable Plant action index as the tie breaker.
+Existing records, including harvested or zero-survival records, remain present. An occupied
+entry-year namespace refuses another batch, so failed establishment cannot be replayed into
+extra surviving trees. Cross-year or imported-state event deduplication still belongs to the
+caller and its event ledger.
+
+PreparedPlanting holds an immutable preview and the exact opening digest. Commit checks the
+same world, Landbase, growth calendar, time, stand and realization context and unchanged
+opening, then uses the slab's atomic add_records rebuild. It bounds the cohort count, affected
+stand size and full-world rebuild. The world limit is rechecked at commit because another stand
+may have gained cohorts after preparation. A refusal leaves the complete slab unchanged.
+
+Reports retain intervention identity, planting and survival source/evidence declarations,
+selected survival rows, original planted density, establishment loss, expected survivors and
+stored f32 survivors. Storage differences, including underflow, remain separate from biological
+loss. The local FFOREST-GROWTH-SURVIVAL-TABLE-1 identity binds the entire supplied table and its
+sources; FFOREST-GROWTH-PLANTING-INPUT-1 binds the request, table and opening. These are local
+audit identities, not the complete GrowthCard reader, frozen belief format or ledger authority.
+
+The regression suite specifies mixed-stock and species matching, malformed and missing rows,
+canonical rebuilds, date boundaries, record-ID exhaustion, duplicate batches including zero
+survival, stale openings, resource refusal, packing effects and final-harvest/replant/growth
+continuity. The synthetic example is
+`cargo run -p fforest-growth --example regeneration_cycle`: 100 trees/ac are harvested;
+500 planted seedlings yield 400 supplied age-one survivors, followed by 360 after the next
+year's supplied mortality. Natural ingrowth, time-zero planting and first-year growth,
+calibrated survival cards, site-zone admission and full BD-155 acceptance remain pending.
+
+### Atomic annual stand cycles (partial BD-155 / BD-181)
+
+`cycle::advance_cycle_batch` combines physical cutting, supplied member terms and age-one
+establishment into one annual transaction over any requested subset of a `WorldTreeSlab`.
+It stages every opening-boundary cut first, evaluates each requested list in canonical
+(realization, particle, stand) order against the same complete post-cut world, advances retained
+trees, prepares all establishment cohorts, then merges the additions. The slab and requested
+logical clocks publish together only after every operation and the final cancellation poll
+succeed. A later stand failure leaves both original objects unchanged.
+
+`CycleClock` binds the entire packed slab digest and a complete canonical roster of per-list
+`DatedStepContext` entries. Empty and zero-change stands still advance their logical boundary.
+Each requested opening must equal `KernelCtl::now`; each closing date must be the next civil
+year boundary for that calendar, and its instant must move forward. The caller supplies the
+civil-date-to-instant mapping; the kernel assumes neither a 365-day year nor an implicit UTC
+site calendar. Unrequested lists keep their boundaries and records, allowing independent stands
+to be at different years. World and Landbase must be common across the complete clock roster.
+
+Outside slab mutation invalidates the clock binding. `CycleClock::new` is an explicit trusted
+import/resynchronization boundary: the caller establishes the actual dates and history.
+Constructing a clock or matching a content digest certifies neither historical treatment
+authority nor a ledger receipt.
+
+A callback supplies freshly bound `BoundFiveYearTerms` after all cuts. It must be pure; the
+transaction covers the slab and clock, not I/O or external callback side effects. Bound-context
+and exact post-cut opening checks remain enforced by projection. Supplied terms select the member;
+the control seed does not invent an ensemble or calibrated response.
+
+Optional establishment retains the opening planting instant/date and closing establishment
+context/date. Supplied first-year survival is applied once; age-one geometry enters after
+retained-tree growth and mortality. New trees are not grown for that already elapsed year or
+given retained-tree mortality a second time. Later cycles need freshly evaluated terms for all
+then-present records. Time-zero seedling geometry and natural ingrowth remain separate work.
+
+Successful reports expose read-only growth/planting results and optional `CommittedHarvest`
+receipts. They retain actual pre-cut geometry and removals and feed market
+`buck_committed_harvest` without cutting the closing stand again. The cycle does not infer
+product volume from basal area or create inventory entries, a StepWitness, treatment legality
+or financial value.
+
+One shared control meter charges one stand-year per requested list before biological work;
+solver iterations are unused. Cancellation is cooperative at admission, between phase operations,
+before/after each callback and before publication. Whole-world list/record limits bound staging
+copies; requested-list/new-cohort limits bound batch size. Each planting request's world-record
+cap is checked against all batch additions. These bounds are not byte-exact memory or wall-clock
+limits. Native projection arithmetic reports `DeterministicPerIsa` and rejects stronger requests.
+
+Run `cargo test -p fforest-growth --test cycle` and
+`cargo run -p fforest-growth --example forest_cycle` for the synthetic regression assertions.
+
+### Supplied growth-family posterior and prediction (partial BD-846)
+
+`inventory::posterior::update_supplied_posterior` combines exact model priors
+with caller-supplied growth, mortality and ingrowth log likelihoods. It admits
+one complete member roster on every plot-pair condition. Every row binds its
+county, lineage, observation interval, model digest, source availability and the
+same population/likelihood-definition/merchantable-volume-edition contract.
+Neither locations nor raw ingest keys are accepted.
+
+A training lineage that appears in the supplied holdout manifest refuses 717,
+even if its condition would otherwise be excluded. Any Removed stem or treatment
+code 10 excludes the entire condition. Unsupported scores carry explicit reasons;
+one unsupported member excludes that condition for every member. Retained models
+are therefore compared on the same conditions. Duplicate condition keys, aliased
+pair intervals, mismatched metadata and missing/duplicate member scores refuse.
+All source and numeric checks apply even to excluded and zero-prior entries.
+
+Posterior normalization uses the pinned deterministic exponential/logarithm lift
+with a common likelihood shift before applying priors. This avoids underflow
+and preserves unequal priors under an enormous common log-likelihood offset.
+A declared zero likelihood is distinct from unsupported evidence. If every
+positive-prior member has zero likelihood, no posterior is returned. No retained
+conditions produces explicitly prior-only weights and empty predictive support.
+
+`SuppliedPosterior::predict` admits one normal prediction for every frozen member,
+including zero-weight members. Model, training-cut, contract, county and forecast
+interval must match. It predicts only in counties represented by retained common
+support. Means and residual standard deviations have the fixed target units net
+merchantable cubic feet per acre per growth year. Inflation factors and their
+source records remain separate inputs. The 80% model interval is the analytic
+mixture's 10th and 90th percentiles, using the deterministic erfc CDF and 200
+bisections over the plan's mean/ten-standard-deviation bracket. It neither
+averages component quantiles nor estimates quantiles from 64 world draws.
+
+The returned brackets bound a numerically evaluated CDF quantile, not a certified
+outward interval. The 80% probability is a model statement, not a guarantee of
+empirical coverage. Output evidence is capped at ModelledUncalibrated and meets
+all value and selection sources through the existing K0 claim evidence meet.
+Unavailable inputs refuse 108. Forecasts cannot precede their posterior's logical
+as-of time. Sources, input-row digests, exclusions, model priors, weights,
+prediction coordinates and actual charged work are bound into immutable P-8
+receipts. Source authentication and durable publication remain caller-owned.
+
+Both entry points share one logical solver meter through their substeps and final
+publication gate; they charge before score operations and CDF evaluations. The
+implementation reports BitwisePortable numerical execution through the admitted
+math lift and refuses Exact. Hard shape limits are 64 members, 100,000 conditions,
+1,000,000 score entries and 100,000 holdout lineages; declarations can lower them.
+Member identifiers are capped at 128 bytes. These are operation/shape bounds,
+not byte-exact memory or elapsed-time guarantees. Cancelled or exhausted runs
+return no posterior or predictive record, and never modify supplied inputs.
+
+This slice does not compute latent-endpoint EIV, mortality or ingrowth likelihoods,
+fit biological coefficients or variance inflation, ingest or authenticate FIA,
+implement the full FMT-BELIEF-1 family schema, or establish calibrated/preferred
+family status. Tests in `growth_posterior.rs` and the `growth_posterior_probe`
+example include the plan's weights (0.880797, 0.119203) and analytic interval
+[-1.2084, 1.8060] on synthetic supplied data.
+All 24 posterior regression tests and the example passed on the pinned
+nightly-2026-08-31 compiler. This records execution of the supplied-input slice;
+it does not close the FIA fitting, calibration or full BD-846 acceptance work.
+
+## Public types and formats
+
+Inventory exports AgeProductCell, InventoryContext, InventoryPeriod, InventoryStock,
+InventoryState, CellChange, Remeasurement, HarvestBooking, Reclassification, InventoryBatch,
+RollForward, DrainReport, GrowthToDrain, InventoryTransition, InventoryLimits and advance_inventory.
+State exports ProductVec, StepWitness and ValidatedStepWitness. Product order is Sawlog,
+ChipNSaw, Panelwood, Pulpwood, Pelletwood and Biomass.
+Harvest exports HarvestRequest, HarvestPrescription, ResidualTarget, WasteDisposition,
+HarvestLimits, PreparedHarvest, HarvestReport and prepare_harvest. Projection advancement
+returns StandAdvance with the biological projection, closing context/digest, stored totals
+and per-record TreePackingAdjustment values.
+Regeneration exports StockClass, PlantingEvidence, SpeciesGroup, SurvivalRow, SurvivalTable,
+PlantingEntry, PlantingSpec, PlantingLimits, PlantingRequest, EstablishedCohort, PlantingSummary,
+PlantingReport, PreparedPlanting, PlantingError, record_id_for and prepare_planting.
+
+Inventory audit bytes use canonical P-8 JSON and BLAKE3 derive-key contexts
+FFOREST-GROWTH-INVENTORY-STATE-1, FFOREST-GROWTH-INVENTORY-INPUT-1 and
+FFOREST-GROWTH-INVENTORY-TRANSITION-1. They bind the complete world, Landbase version, calendar,
+explicit time boundaries, age/product granularity, admitted method/unit/basis metadata and
+exact fractions. Input identity includes inactive and out-of-period history and source references.
+These are derived local audit exports, not the complete frozen FMT-BELIEF-1 schema or authority.
+
+## Invariants and guards
+
+Each cell satisfies exactly: closing = opening + growth - mortality - realized harvest
++ signed remeasurement + reclass_in - reclass_out. Closing stock is independently supplied.
+Only explicit remeasurement is signed; all stocks and physical flows are nonnegative.
+No residual plug, implicit conversion or rounding is permitted.
+
+MeasuredQty retains an admitted method edition, basis, full unit definition and exact fraction.
+Only extensive Mass, Volume and Carbon with an SI definition enter. Log-scale/nominal and
+intensive quantities are excluded. Binary64-origin values are refused even if integer-valued.
+The caller first quantizes an engine float under an explicit logged rule, retains that record,
+and then admits the exact result. Automatic model-flow quantization remains future work.
+
+Inputs share one WorldKind, LandbaseId and GrowthCalendar. Explicit ForestTime endpoints form a
+nonempty half-open interval and continue the opening state's boundary. Site-zone mapping and
+source availability are caller-owned; the kernel never treats an annual interval as 365 days.
+
+Harvest corrections form nonbranching acyclic chains with explicit predecessors. Repeated
+booking IDs are errors, never silently deduplicated. Distinct IDs count separately even if their
+source matches; a source may allocate quantities to multiple cells. Only live leaves dated inside
+the interval contribute harvest. Every supplied historical row is validated.
+Every supersession edge crossing the opening boundary refuses and requires a rebuild from the
+earliest affected period. Current-to-future corrections are permitted. Revisions entirely before
+the opening still require caller-owned assurance that the supplied opening has been rebuilt.
+
+Reclassification creates both legs between age/product cells of the same stand. Both cells must
+be in the opening roster, including zero-valued destinations. Every cell has exactly one change.
+Cross-stand acquisition/disposition needs separate future flows. All cells reconcile before a
+next state or report is returned. Drain is realized harvest only; mortality remains separate.
+Ratios stay at stand/age/product granularity and zero harvest returns NoDrain.
+
+StepWitness requires finite nonnegative terms and absolute residual divided by the largest stock
+or flow no greater than 1/1,000,000. With all five flows zero, opening and closing must be exactly
+equal, even for large nonzero stocks. Exact binary fractions prevent cancellation, overflow or
+subnormal underflow from hiding a residual. This numerical tolerance is distinct from the exact
+inventory identity.
+Reclassification in/out sums also match exactly across products of the stand; a one-sided
+reclassification cannot create stock while passing the per-product numerical checks.
+
+InventoryLimits bounds cell, history and transfer counts before graph construction. WorkBudget
+bounds exact multiword arithmetic. Exhaustion returns a typed error and no partial state.
+
+## Refusals
+
+FFOREST-REF-711 is the exact identity or booking/transfer failure (exit 3).
+FFOREST-REF-701 is a numerical witness failure, including nonfinite or negative inputs and
+unexplained no-flow stock changes (exit 8). Neither falls back to generic 101.
+Context mismatches use 114 (world), 119 (Landbase) and 118 (calendar/period continuity).
+
+InventoryError also names malformed/missing/duplicate cells, unsupported dimensions,
+unquantized binary origins, negative quantities, incompatible measurement contexts,
+changed unit definitions and resource/arithmetic limits. No numerical substitute is returned.
+
+## No claims
+
+No biological growth model, source admission, calibration, observed-world authenticity, forecast
+skill, disclosure-grade inventory, ledger posting, frozen belief codec or gate completion.
+Exactness establishes accounting identity over supplied quantities, not empirical accuracy.
+No price or carbon protocol enters growth. Tests and the probe are synthetic arithmetic fixtures.
+
+## Stack, lifts and analogues
+
+Uses core MeasuredQty, WideFrac, WorkBudget, unit and method admission, world/time/calendar and
+identifier types, canonical JSON, BLAKE3 and specialized conservation refusal envelopes.
+Algorithms use std ordered collections.
+
+## Verbs and gates
+
+cargo test -p fforest-growth covers independently supplied closing-stock known answers,
+10,000 deterministic integer-oracle worlds, exact fractions, large cancellation, unbooked flows,
+correction graphs, repeated bookings, paired transfers, context guards, metadata-bound audit
+identity, resource limits, atomic failures and numerical witness edge cases.
+
+cargo run -p fforest-growth --example inventory_probe demonstrates a synthetic two-cell annual
+roll-forward, harvest drain and a missing-harvest refusal. No registered fforest command is added.
+BD-165 gate records and full model-output integration remain pending.
+
+Boundary harvest and partial-cycle tests exercise thin/grow/final-cut continuity, deterministic
+selection, partial and zero-density cohorts, explicit retention, small residuals under extreme
+openings, packing effects, stale context rejection, untouched neighboring stands and atomic
+late-record failures. These tests use supplied synthetic terms and prescriptions.
+
+
+## Split or retirement
+
+At M2 inventory moves to fforest-belief and cards to fforest-cards with their contracts (§31.4).

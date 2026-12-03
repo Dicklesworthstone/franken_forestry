@@ -1,0 +1,8 @@
+# registries/card_conventions.toml: FMT-CARDCONV-1 card-pack conventions (§32.5, §32.10, BD-022), §30.6 TOML subset.
+# A dimensional moisture axis uses a cited row here, else FFOREST-REF-531 at law use. The Sitka dry-basis row is
+# the first law fixture; it does not certify every pack's law domain. Basis is one dotted string (B3D-WP-00-16).
+[[convention]]
+pack = "spruce-sitka-fpl-gtr282"
+axis = "moisture_content"
+basis = "Moisture.DryBasis"
+citation = "spruce-sitka-fpl-gtr282/manifest.tsv:10"

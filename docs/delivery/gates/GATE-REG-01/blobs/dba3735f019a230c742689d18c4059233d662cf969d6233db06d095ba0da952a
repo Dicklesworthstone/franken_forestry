@@ -1,0 +1,743 @@
+# registries/gates.toml: FMT-GATE-1 gate definitions (§36.1, BD-007), §30.6 TOML subset.
+# Commit 1 holds the rows `xtask gate seed` recomputes from the plan (B3D-LEAD-09 (4)); run beads add rows and run
+# slots only through `xtask gate record <GATE> --register <row.toml>`. GateDef has no argv: each gate record carries
+# its command. A row's `definition` is derive_key("FMT-GATE-1", P-8 JSON of the row, runs included).
+[[gate]]
+id = "GATE-ACCT-01"
+claim = "KnownAnswer"
+owner = "25.7"
+threshold = "KnownAnswer: KA-ACCT-1…6 exact to cents with §25.7 refusal cases"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-ACCT-02"
+claim = "KnownAnswer"
+owner = "25.7"
+threshold = "KnownAnswer: nine QoE classes: 20/20 and 0/20 unambiguous; ≥ 134/142, ≤ 8/142 perturbed"
+arms = []
+alpha = "1/20"
+operating_curve = [["0.98 caught / 0.02 false per arm, 18 independent arms", "479/500"], ["0.98/0.02 under any dependence (lower bound)", "957/1000"], ["13.9% error rate", "1/20"], ["0.90/0.10 (upper bound)", "6/125"]]
+[[gate]]
+id = "GATE-ANCHOR-01"
+claim = "Security"
+owner = "12.6"
+threshold = "Security: receipts precede availability; planted attacks ineligible (M0)"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-AUTH-01"
+claim = "Security"
+owner = "28.16"
+threshold = "Security: same-machine authority red team (M2)"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-AUTH-02"
+claim = "Discipline"
+owner = "28.16"
+threshold = "Discipline: plan-line atomicity under order and restart; lease reclaim (M2)"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-AUTH-RECOVERY-01"
+claim = "Discipline"
+owner = "28.16"
+threshold = "Discipline: clean-host authority recovery and spend continuity (M2)"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-CAL-01"
+claim = "KnownAnswer"
+owner = "10.9"
+threshold = "KnownAnswer: 500 worlds per challenge, one hidden slot, exact binomial, foil leg (M1)"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-CAL-02"
+claim = "KnownAnswer"
+owner = "10.9"
+threshold = "KnownAnswer: 2,000 null worlds; ≤ 83 alarmed; sharpness loss < 10% (M1)"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-CARB-01"
+claim = "Parity"
+owner = "22.9"
+threshold = "Parity: v5.1 matches §22.9 oracle cases. Mixed or unadmitted render refuses 125"
+arms = ["KILL-CARB-RENDER"]
+operating_curve = []
+[[gate]]
+id = "GATE-CARB-02"
+claim = "KnownAnswer"
+owner = "22.9"
+threshold = "KnownAnswer: the gap's production paired SE ≤ max(10% of it, 4% of credits); N from pilot"
+arms = ["KILL-CARB-CFBRANCH"]
+operating_curve = []
+[[gate]]
+id = "GATE-CARB-03"
+claim = "KnownAnswer"
+owner = "22.9"
+threshold = "KnownAnswer: 50/50 IID + 6/6 fixed conflicts refuse 124; 20/20 IID + 6/6 fixed controls pass"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-CARD-01a"
+claim = "KnownAnswer"
+owner = "32.13"
+threshold = "KnownAnswer: M0 offline card checks"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-CARD-01b"
+claim = "Parity"
+owner = "32.13"
+threshold = "Parity: M2 card claims and law points equal FrankenSim"
+arms = ["KILL-SUB-CARDS"]
+operating_curve = []
+[[gate]]
+id = "GATE-CONTRACT-01"
+claim = "Discipline"
+owner = "31.10"
+threshold = "contract headings and citations"
+arms = []
+operating_curve = []
+[[gate.runs]]
+milestone = "M0"
+scope = "repo"
+[[gate]]
+id = "GATE-DATA-01"
+claim = "Security"
+owner = "33.10"
+threshold = "Security: CI compliance gate: T1–T4 firewall, PII/de-fuzz, NOTICE, conservation, and planted negative controls (M0)"
+arms = ["KILL-DATA-03"]
+operating_curve = []
+[[gate]]
+id = "GATE-DATA-02"
+claim = "Discipline"
+owner = "33.10"
+threshold = "Discipline: M0 Week-1 federal mirror completeness by fforest-mirror, terms_sha256, and perturbation checks (M0)"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-DATA-03"
+claim = "Discipline"
+owner = "33.10"
+threshold = "Discipline: MVC-0 zero-drop quarantine, EVALID, AnalogMillUniverse conservation (271), consumer sources, month-3 oracle Landbase (M0/M1)"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-DATA-04"
+claim = "Discipline"
+owner = "33.10"
+threshold = "Discipline: supply-side resolution gate: cadence capture, first-pub snapshots, external anchor, 0 cross-domain pools (M2; M4 re-checks it inside GATE-LIVE-01's M4 report)"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-DEC-01"
+claim = "KnownAnswer"
+owner = "26.12"
+threshold = "KnownAnswer: ≤4/36 failing configs and 0 false feasible; admitted price modes only"
+arms = ["KILL-DEC-1"]
+operating_curve = [["configuration success 0.95", "121/125"], ["0.80", "127/1000"], ["0.75", "17/500"]]
+[[gate]]
+id = "GATE-DEC-02"
+claim = "KnownAnswer"
+owner = "26.12"
+threshold = "KnownAnswer: M2 DecisionCard known answers (decoy, LOO, VOI = 0, Indeterminate, unadmitted quote)"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-DEC-03"
+claim = "Discipline"
+owner = "26.12"
+threshold = "Discipline: M2 digest graph: 20/20 mutations refused"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-DEC-04"
+claim = "KnownAnswer"
+owner = "26.12"
+threshold = "Alias of GATE-ACCT-02 at M4, which owns pass rule and counts; §26 supplies fixtures"
+alias_of = "GATE-ACCT-02"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-DET-01"
+claim = "Discipline"
+owner = "12.6"
+threshold = "Discipline: equal output and trace digests across ISAs, parallelism, resume (M1)"
+arms = ["KILL-DET-1"]
+operating_curve = []
+[[gate]]
+id = "GATE-EFFECT-01"
+claim = "Discipline"
+owner = "28.16"
+threshold = "Discipline: deterministic dispatch fault injection (M2)"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-ENV-01"
+claim = "Discipline"
+owner = "29.12"
+threshold = "Discipline: envelopes valid per §11.4; stdout and fix_cmd checks (M1)"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-FA-01"
+claim = "Discipline"
+owner = "34.3"
+threshold = "Discipline: FA acceptance record per pin"
+arms = ["KILL-FA-BRIDGE"]
+operating_curve = []
+[[gate]]
+id = "GATE-FA-02"
+claim = "Discipline"
+owner = "25.7"
+threshold = "Discipline: 0 FA packages in any forestry `Cargo.lock`; planted negative caught"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-FA-03"
+claim = "Security"
+owner = "25.7"
+threshold = "Security: 0 duplicate entries, lost or over-cap parts over the fault × phase matrix"
+arms = []
+alpha = "1/20"
+operating_curve = [["p = 0.015 failed-draw rate, 200 IID draws", "487/10000"], ["p = 0", "1/1"]]
+[[gate]]
+id = "GATE-FCST-01"
+claim = "Discipline"
+owner = "10.9"
+threshold = "Discipline: three lane families by week 6, witnessed, zero late acceptances; due resolver SLA"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-FCST-02"
+claim = "Discipline"
+owner = "10.9"
+threshold = "Discipline: 100% strict FIA due-roster registrations; sensitivity addendum at publication (M1)"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-FCST-03"
+claim = "Reconciliation"
+owner = "10.9"
+threshold = "Reconciliation: raw n ≥ n_req; ≤ 38/2,000 full-horizon null alarms at archive ρ limit (M3)"
+arms = ["KILL-FCST-1"]
+operating_curve = []
+[[gate]]
+id = "GATE-FSIM-01"
+claim = "Discipline"
+owner = "32.13"
+threshold = "Discipline: simbridge admission"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-GEO-01"
+claim = "KnownAnswer"
+owner = "13.8"
+threshold = "Coverage conservation known answers, M1, grace to month 9"
+arms = ["KILL-GEO-1"]
+operating_curve = []
+[[gate]]
+id = "GATE-GEO-02"
+claim = "Parity"
+owner = "13.8"
+threshold = "CRS parity ≤ 1 mm against a lab-lane oracle, M1, grace to month 9"
+arms = ["KILL-GEO-1"]
+operating_curve = []
+[[gate]]
+id = "GATE-GEO-03"
+claim = "Parity"
+owner = "13.8"
+threshold = "Per-stand area parity ≤ 1e-6 against oracle Landbase by month 9"
+arms = ["KILL-GEO-1"]
+operating_curve = []
+[[gate]]
+id = "GATE-GROW-CONTRAST-01"
+claim = "Reconciliation"
+owner = "14.8"
+threshold = "Stratified certified-sign share ≥ 0.88, M2"
+arms = ["KILL-GROW-CONTRAST"]
+operating_curve = []
+[[gate]]
+id = "GATE-GROW-COST-01a"
+claim = "Performance"
+owner = "14.8"
+threshold = "Kernel terms: c_rec ≤ 100 ns, c_buck ≤ 2 µs, t_table ≤ 4.68 s, ≤ 32 B; slice ≤ 120 s, M0"
+arms = ["KILL-GROW-COST"]
+operating_curve = []
+[[gate]]
+id = "GATE-GROW-COST-01b"
+claim = "Performance"
+owner = "14.8"
+threshold = "Single-stand study ≤ 1 s; actor rollout ≤ 10 s on 36 cores, M1"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-GROW-FIAEST-01"
+claim = "Parity"
+owner = "14.8"
+threshold = "FIA estimation parity with EVALIDator on 16 totals and SEs; 4 planted cases, M1"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-GROW-FS2-HOLDOUT-01"
+claim = "Reconciliation"
+owner = "14.8"
+threshold = "Separate OR/WA (M-FIA-West) & BC (M-FIA-BC) held-out coverage and paired skill, M3"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-GROW-FS2-ORACLE-01"
+claim = "Parity"
+owner = "14.8"
+threshold = "M-FVS-PN/WC & M-ORG parity (40 PNW stands); unqualified taxon → 716, M3"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-GROW-HOLDOUT-01"
+claim = "Reconciliation"
+owner = "14.8"
+threshold = "Lag-aware FIA coverage band, stratified by Daymet P − PET weather epochs, M1"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-GROW-NULL-01"
+claim = "Reconciliation"
+owner = "14.8"
+threshold = "MAE reduction vs null > 10% with named LIMBO, M1"
+arms = ["KILL-FF-GROWTH"]
+operating_curve = []
+[[gate]]
+id = "GATE-GROW-ORACLE-01"
+claim = "Parity"
+owner = "14.8"
+threshold = "M-FVS-SN parity incl. DGCONS, regent.f and the annual law; ceiling fixture out of box, M0"
+arms = ["KILL-GROW-LIFT"]
+operating_curve = []
+[[gate]]
+id = "GATE-GROW-RECON-01"
+claim = "KnownAnswer"
+owner = "14.8"
+threshold = "Cruise, growth and conversion-bias identifiability probes, M1"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-GROW-RECOVER-01"
+claim = "KnownAnswer"
+owner = "14.8"
+threshold = "Parameter recovery ≥ 90/100 inside the joint χ²_k 2-SE region, M0"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-GROW-ROLL-01"
+claim = "KnownAnswer"
+owner = "14.8"
+threshold = "Roll-forward identity and planted unbooked flows, M1"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-GROW-SBC-01"
+claim = "KnownAnswer"
+owner = "14.8"
+threshold = "Simulation-based calibration of assimilation, M0"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-GROW-SKILL-01"
+claim = "Reconciliation"
+owner = "14.8"
+threshold = "Held-out CRPS/MAE skill vs null and inflated single, M1"
+arms = ["KILL-GROW-FAMILY"]
+operating_curve = []
+[[gate]]
+id = "GATE-GROW-VOI-01"
+claim = "KnownAnswer"
+owner = "14.8"
+threshold = "VoiEstimate within 2.576·SE of exact EVSI in ≥ 97/100 menus; EVPI, 714, weight-free, ESS, M2"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-GYM-BASE-01"
+claim = "KnownAnswer"
+owner = "27.20"
+threshold = "KnownAnswer: paired objective competence and oracle regret bound (M1)"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-GYM-COST-01"
+claim = "Performance"
+owner = "27.20"
+threshold = "Performance: fixed 475-cluster workload ≤ 27.23 core-h; else KILL-GROW-COST (M2)"
+arms = ["KILL-GROW-COST", "KILL-GYM-3"]
+operating_curve = []
+[[gate]]
+id = "GATE-GYM-FAM-01"
+claim = "RobustValue"
+owner = "27.20"
+threshold = "RobustValue: 20 seeded planted flips; fires at ≥ 11 (M1)"
+arms = ["KILL-GYM-FAM"]
+operating_curve = []
+[[gate]]
+id = "GATE-GYM-FOIL-01"
+claim = "Discipline"
+owner = "27.20"
+threshold = "Discipline: foils ≤ reference before every campaign"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-GYM-KA-01"
+claim = "KnownAnswer"
+owner = "27.20"
+threshold = "KnownAnswer: KA-1a, KA-2…KA-12 BitwisePortable (M1)"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-GYM-PAIR-01"
+claim = "Discipline"
+owner = "27.20"
+threshold = "Discipline: unpaired/paired variance ratio ≥ 2 (M1)"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-GYM-POSCTL-01"
+claim = "KnownAnswer"
+owner = "27.20"
+threshold = "KnownAnswer: planted control promoted ≥ 13/20 (M1, M2)"
+arms = ["KILL-GYM-7"]
+operating_curve = []
+[[gate]]
+id = "GATE-GYM-POWER-01"
+claim = "Discipline"
+owner = "27.20"
+threshold = "Discipline: bounded-mean witness, power and workload at quoted index (M1)"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-GYM-PX-01"
+claim = "Discipline"
+owner = "27.20"
+threshold = "Discipline: reachable PX and foils refused 20/20; NC-1 ≤ 1/20 (M1, M2)"
+arms = ["KILL-GYM-7"]
+operating_curve = []
+[[gate]]
+id = "GATE-GYM-SURR-01"
+claim = "Parity"
+owner = "27.20"
+threshold = "Parity: fallback surrogate agreement, only if KILL-GROW-LIFT fires (M1)"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-GYM-TV-01"
+claim = "KnownAnswer"
+owner = "27.20"
+threshold = "KnownAnswer: terminal accounting, coupling and continuation gap (M1)"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-INT-FSQL-02"
+claim = "Parity"
+owner = "30.11"
+threshold = "Parity: fsqlite reads FIADB equal to sqlite3, in budget"
+arms = ["KILL-SUB-FSQL"]
+operating_curve = []
+[[gate]]
+id = "GATE-LAYER-01"
+claim = "Discipline"
+owner = "31.10"
+threshold = "no layer back-edges"
+arms = []
+operating_curve = []
+[[gate.runs]]
+milestone = "M0"
+scope = "repo"
+[[gate]]
+id = "GATE-LB-04"
+claim = "KnownAnswer"
+owner = "13.8"
+threshold = "Terrain, bearings and opening fixtures by month 9"
+arms = ["KILL-GEO-1"]
+operating_curve = []
+[[gate]]
+id = "GATE-LEAK-01"
+claim = "Security"
+owner = "28.16"
+threshold = "Security: differential leak test (M2)"
+arms = ["KILL-DATA-03"]
+operating_curve = []
+[[gate]]
+id = "GATE-LEDGER-01"
+claim = "Discipline"
+owner = "12.6"
+threshold = "Discipline: crash at every commit boundary; 218 on committed corruption (M0)"
+arms = ["KILL-LEDGER-1"]
+operating_curve = []
+[[gate]]
+id = "GATE-LIFT-01"
+claim = "Discipline"
+owner = "31.10"
+threshold = "lifts equal origin"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-LIVE-01"
+claim = "Reconciliation"
+owner = "10.9"
+threshold = "Reconciliation: per-lane prospective roster, power report and 0 overclaims"
+arms = ["KILL-FCST-1"]
+operating_curve = []
+[[gate]]
+id = "GATE-MILL-01"
+claim = "KnownAnswer"
+owner = "18.13"
+threshold = "KnownAnswer: M2 mill known answers: §18.5's 16 cells, binding stage, option KA; 12/12 refusals"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-MILL-02"
+claim = "Reconciliation"
+owner = "18.13"
+threshold = "Reconciliation: M3 kiln (= B4-KILN) after OPEN-MILL-1: ≥ 17/20 within ±2 pp, mass closure 20/20"
+arms = ["KILL-MILL-1"]
+operating_curve = [["0.95 within tolerance", "123/125"], ["0.65", "11/250"]]
+[[gate]]
+id = "GATE-MILL-03"
+claim = "KnownAnswer"
+owner = "18.13"
+threshold = "KnownAnswer: M2 balance: MechanicalDrying & ReactiveStoichiometric closures, recycle loop, 12/12 refusals"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-MKT-01"
+claim = "Reconciliation"
+owner = "19.13"
+threshold = "Reconciliation: M4 TTPT monitor: ≥10 eligible releases, ≥90% roster resolved; report missed cadence"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-MKT-02"
+claim = "Reconciliation"
+owner = "19.13"
+threshold = "Reconciliation: M4 market recheck of GATE-FCST-03's registered auction-lane status"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-MKT-03"
+claim = "KnownAnswer"
+owner = "19.13"
+threshold = "KnownAnswer: M1 observable forecast vs CausalEventDesign test (ADR-FCST-06 informative/multinomial null)"
+arms = ["KILL-MKT-1"]
+operating_curve = []
+[[gate]]
+id = "GATE-OBL-01"
+claim = "KnownAnswer"
+owner = "23.7"
+threshold = "KnownAnswer: 12/12 eligible → `ReliefPending`, 0 of 48 others, on three seeds"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-OBL-02"
+claim = "KnownAnswer"
+owner = "23.7"
+threshold = "KnownAnswer: ≥ 50 planted priced/crossing plans refused (408/409); 20/20 lawful controls pass"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-OBL-03"
+claim = "Discipline"
+owner = "23.7"
+threshold = "Discipline: ≥ 95% of FS-1 synthetic requirement × unit cells get a state"
+arms = ["KILL-OBL-1"]
+operating_curve = []
+[[gate]]
+id = "GATE-OPEX-01"
+claim = "Performance"
+owner = "2"
+threshold = "Performance: fixed Shadow window; certified model-bound UB ≤ 0.5, zero breaches and review Pass (M3)"
+arms = ["KILL-OPEX-1"]
+operating_curve = []
+[[gate]]
+id = "GATE-ORACLE-01"
+claim = "Discipline"
+owner = "35.2"
+threshold = "Discipline: no oracle (FVS, HiGHS, GDAL, PROJ) in production or CI graphs; fixtures carry capture records"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-PARITY-01"
+claim = "Discipline"
+owner = "29.12"
+threshold = "Discipline: surfaces and per-principal results equal (M1, M3)"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-REG-01"
+claim = "Discipline"
+owner = "0.5"
+threshold = "registry ↔ plan/catalogue both-direction CI check"
+arms = []
+operating_curve = []
+[[gate.runs]]
+milestone = "M0"
+scope = "repo"
+[[gate]]
+id = "GATE-REG-SEARCH-01"
+claim = "KnownAnswer"
+owner = "15.8"
+threshold = "Regime search: T* on the table, holdout de-biasing, near ties, 143/139 counts, M1"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-REVIEW-01"
+claim = "Discipline"
+owner = "28.16"
+threshold = "Discipline: ratifier test on clean, ambiguous, defective plans"
+arms = ["KILL-AUTH-RATIFY"]
+operating_curve = []
+[[gate]]
+id = "GATE-RISK-ABS-01"
+claim = "KnownAnswer"
+owner = "21.9"
+threshold = "KnownAnswer: 0/200 IID guard misses; 20/20 lawful A2 controls pass; 0 lineage leaks (619)"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-RISK-BACKBONE-01"
+claim = "Reconciliation"
+owner = "21.9"
+threshold = "Reconciliation: k registered means and lag covariances, each in its (1 − 0.05/k) block CI"
+arms = ["KILL-RISK-BACKBONE"]
+operating_curve = []
+[[gate]]
+id = "GATE-RISK-TAIL-01"
+claim = "KnownAnswer"
+owner = "21.9"
+threshold = "KnownAnswer: G-RISK-2 refuses all ≥ 50 planted marginal-sum requests"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-SCHED-YIELD-01"
+claim = "KnownAnswer"
+owner = "16.8"
+threshold = "Sustained-yield bracket holds the enumerated h* within 2^-20·U_0, 6/6, M2"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-SCOPE-01"
+claim = "Discipline"
+owner = "31.10"
+threshold = "allowlist check"
+arms = []
+operating_curve = []
+[[gate.runs]]
+milestone = "M0"
+scope = "repo"
+[[gate]]
+id = "GATE-SCORE-01"
+claim = "KnownAnswer"
+owner = "28.16"
+threshold = "KnownAnswer: variance-tree exactness; planted joint matrix (M2)"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-SEAL-01"
+claim = "Security"
+owner = "27.20"
+threshold = "Security: toy and full sealer assurance, scoped per run"
+arms = ["KILL-GYM-SEAL"]
+operating_curve = []
+[[gate]]
+id = "GATE-SLICE-01"
+claim = "KnownAnswer"
+owner = "40.1"
+threshold = "KnownAnswer: owner decision slice: exact KA card, independent comparison, source trace, labels (M1–M4)"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-SOV-01"
+claim = "Security"
+owner = "23.7"
+threshold = "Security: 0 untokened sovereign joins over 10⁵ fuzzed provenance DAGs (M3)"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-SUB-01"
+claim = "Discipline"
+owner = "30.11"
+threshold = "substrate checks on every candidate revision"
+arms = ["KILL-SUB-RUNTIME"]
+operating_curve = []
+[[gate]]
+id = "GATE-SUB-02"
+claim = "Discipline"
+owner = "30.11"
+threshold = "quarterly drift record"
+arms = []
+operating_curve = []
+[[gate.runs]]
+milestone = "M0"
+scope = "quarterly"
+[[gate]]
+id = "GATE-VAL-01"
+claim = "KnownAnswer"
+owner = "20.12"
+threshold = "KnownAnswer: M1 value known answers in exact rationals; 12/12 refusals"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-VAL-02"
+claim = "KnownAnswer"
+owner = "20.12"
+threshold = "KnownAnswer: M4 capital program: 1,000 resamples, shadow KA, Infeasible/Blocked, 8/8 refusals"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-VALUE-01"
+claim = "RobustValue"
+owner = "2"
+threshold = "RobustValue: eight bounded mean contrasts; futility first, then all lower bounds > 0 (M2)"
+arms = ["KILL-VALUE-1"]
+operating_curve = []
+[[gate]]
+id = "GATE-WOOD-01"
+claim = "KnownAnswer"
+owner = "17.13"
+threshold = "KnownAnswer: M1 woodflow known answers: 36/36 exact, 36/36 planted refusals"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-WOOD-02"
+claim = "KnownAnswer"
+owner = "17.13"
+threshold = "KnownAnswer: M3 separability at fixed prices: 24 instances, 0 false feasibility"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-WOOD-03"
+claim = "Reconciliation"
+owner = "17.13"
+threshold = "Reconciliation: Dispatch (= B4-DISPATCH; conditional on OPEN-WOOD-1, NotApplicable if unadmitted): ≥ 21/24 in 95% intervals"
+arms = []
+operating_curve = [["nominal IID coverage 0.95", "97/100"], ["0.80", "33/125"], ["0.70", "21/500"]]
+[[gate]]
+id = "GATE-WOOD-04"
+claim = "Discipline"
+owner = "17.13"
+threshold = "Discipline: Reservation atomicity (conditional on OPEN-WOOD-1, NotApplicable if unadmitted): 24 schedules, 0 double/deadlock"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-WOOD-05"
+claim = "Discipline"
+owner = "17.13"
+threshold = "Discipline: Executable-machinery admission (conditional on OPEN-WOOD-1): Shadow/MVC-2 feed on ≥ 24 windows"
+arms = []
+operating_curve = []
+[[gate]]
+id = "GATE-WORKER-01"
+claim = "Discipline"
+owner = "32.13"
+threshold = "Discipline: reproducible worker surfaces"
+arms = ["KILL-SUB-WORKER"]
+operating_curve = []

@@ -1,0 +1,1129 @@
+# FMT-IDS-1 (BD-030): distinct S0 types, canonical storage and CLI dispatch.
+# Optional prefix/explain fields are omitted, since the TOML subset has no null.
+
+[[id]]
+type_name = "AccessEventId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "AccountId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "ActionClassId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "AgentId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "AnalysisRegionId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "AoaId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "AssetRef"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "BaselineId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "BasketId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "BeadId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "BenchmarkCaseId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "BlockId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "BoundaryId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "BoundRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "BranchRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "BuildDigest"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "BuildId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "BundleId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "CalibRecordId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "CampaignId"
+storage = "digest"
+grammar = "hex"
+prefix = "CAMP"
+explain = "gym campaign status"
+
+[[id]]
+type_name = "CanonicalTermsDigest"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "CapacityPathId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "CardId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "CardRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "CaseId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "CashPathRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "CertRef"
+storage = "digest"
+grammar = "hex"
+prefix = "CERT"
+explain = "schedule explain"
+
+[[id]]
+type_name = "CharterId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "ClaimId"
+storage = "digest"
+grammar = "hex"
+prefix = "C"
+explain = "claim why"
+
+[[id]]
+type_name = "ClimateDrawRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "ClusterId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "CodeClassId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "CodeId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "ColumnRef"
+storage = "string"
+grammar = "key"
+prefix = "COL"
+explain = "forest regime explain"
+
+[[id]]
+type_name = "ConditionId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "ContinuationDigest"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "ContractId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "ContractorId"
+storage = "string"
+grammar = "key"
+prefix = "CTR"
+
+[[id]]
+type_name = "ControllerDigest"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "CorpusId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "CorridorRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "CoverageRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "CoverClassId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "CurveRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "DecisionCardRef"
+storage = "digest"
+grammar = "hex"
+prefix = "CARD"
+explain = "decision inspect"
+
+[[id]]
+type_name = "DisturbancePathId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "DrawId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "DrawKey"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "EdgeId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "EffectDigest"
+storage = "digest"
+grammar = "hex"
+prefix = "EFF"
+explain = "effect show"
+
+[[id]]
+type_name = "EnergyRef"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "EntityGraphRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "EntityId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "EstimatorId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "EvalId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "EvaluatorId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "EventId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "EventRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "EvidenceCutId"
+storage = "digest"
+grammar = "hex"
+prefix = "CUT"
+
+[[id]]
+type_name = "ExposureRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "ExternalOpeningId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "FamilyDigest"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "FilerId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "ForecastId"
+storage = "digest"
+grammar = "hex"
+prefix = "FC"
+
+[[id]]
+type_name = "ForecastRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "FormatId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "FundId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "GateId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "GateRecordRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "GateRef"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "GradeId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "GridId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "GrowthFamilyId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "HostId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "HumanActId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "HumanId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "InputManifestDigest"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "InstitutionId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "InterpreterDigest"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "InterventionId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "JobId"
+storage = "string"
+grammar = "key"
+prefix = "JOB"
+explain = "job status"
+
+[[id]]
+type_name = "JustificationId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "KernelId"
+storage = "string"
+grammar = "slug"
+
+[[id]]
+type_name = "KernelRef"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "KeyId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "KillId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "KillSwitchRef"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "LandbaseId"
+storage = "digest"
+grammar = "hex"
+prefix = "LB"
+
+[[id]]
+type_name = "LaneId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "LoadId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "LossRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "MandateId"
+storage = "digest"
+grammar = "hex"
+prefix = "M"
+
+[[id]]
+type_name = "MarketEventRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "MarketNodeId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "MeasurementId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "MemberId"
+storage = "string"
+grammar = "slug"
+
+[[id]]
+type_name = "MethodEditionId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "MetricRef"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "MetricsRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "MixRuleId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "ModelId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "ModellingDecisionRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "MonitorRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "NationId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "NdaId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "NodeId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "NodeRef"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "ObligationId"
+storage = "digest"
+grammar = "hex"
+prefix = "OBL"
+
+[[id]]
+type_name = "ObligationRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "ObsModelRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "OccurrenceId"
+storage = "digest"
+grammar = "hex"
+prefix = "OCC"
+explain = "effect show"
+
+[[id]]
+type_name = "OutletRef"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "OwnershipId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "ParamVecRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "ParcelId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "PartyId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "PermitId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "PersonId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "PlanDigest"
+storage = "digest"
+grammar = "hex"
+prefix = "PLAN"
+explain = "plan show"
+
+[[id]]
+type_name = "PlanLineId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "PlotId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "PolicyDigest"
+storage = "digest"
+grammar = "hex"
+prefix = "POL"
+
+[[id]]
+type_name = "PolicyRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "PortfolioId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "PrincipalId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "PriorSetRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "ProductEnvelopeRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "ProjectId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "ProjectionPolicyId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "ProvenanceRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "QtpId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "QuantityId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "QuestionId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "QuoteBookId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "RampRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "RatePathId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "RealizationIdx"
+storage = "u32"
+grammar = "uint"
+
+[[id]]
+type_name = "RealizationSetId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "RealizationSpaceId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "ReceiptRef"
+storage = "digest"
+grammar = "hex"
+prefix = "REC"
+explain = "gym receipt show"
+
+[[id]]
+type_name = "RecipientRef"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "RecourseRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "RefClassId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "RefClassRef"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "RefusalRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "RegimeColumnRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "RegimeContrastRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "RegimeId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "RegimePathId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "RegionId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "RegionRef"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "RegistryRef"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "ReleaseId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "RequirementId"
+storage = "digest"
+grammar = "hex"
+prefix = "REQ"
+
+[[id]]
+type_name = "RequirementRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "ReservationId"
+storage = "string"
+grammar = "key"
+prefix = "RSV"
+
+[[id]]
+type_name = "ResolverId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "RightsBundleRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "RoleId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "RoundingSiteId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "RowRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "RuleId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "SaleId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "ScaleTicketRef"
+storage = "string"
+grammar = "key"
+prefix = "TKT"
+
+[[id]]
+type_name = "ScenarioDrawId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "ScenarioFamilyRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "ScenarioIndexRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "ScenarioPathRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "ScheduleId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "SchemaId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "SectionId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "SectionRef"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "SeedPlanId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "SemanticsDigest"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "SeriesId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "ServiceId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "SessionId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "SignatureActId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "SlateDigest"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "SmzId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "SnapshotDigest"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "SnapshotId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "SoilComponentId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "SourceId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "SourceRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "SpecHash"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "SpecId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "SpeciesId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "StageId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "StandId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "StandSliceRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "StateId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "StreamId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "StudyId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "SubjectRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "SupportRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "SurfaceRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "SurveyId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "TallyRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "TaskContractDigest"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "TaxRuleId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "TenantId"
+storage = "string"
+grammar = "slug"
+prefix = "TEN"
+
+[[id]]
+type_name = "TerrainClassId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "TornadoRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "TractId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "TrancheId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "TransferId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "TypedId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "UnitColumnRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "UntrustedRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "UuTermRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "ValueChangeRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "VerbId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "VintageSplitId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "WallId"
+storage = "string"
+grammar = "key"
+
+[[id]]
+type_name = "WcModelRef"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "WeightsDigest"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "WitnessDigest"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
+type_name = "WorldId"
+storage = "digest"
+grammar = "hex"
+prefix = "W"

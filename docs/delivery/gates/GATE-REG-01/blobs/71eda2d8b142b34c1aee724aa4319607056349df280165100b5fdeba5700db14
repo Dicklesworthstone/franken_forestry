@@ -1,0 +1,70 @@
+# registries/mirror_identity.toml (FMT-MIRROR-ID-1, BD-098), §30.6 TOML; publisher unique
+#
+# OWNER-SET. Every `user_agent` is UNSET (the key is absent) because only the owner can supply the contact identity
+# each publisher is shown. An unset contact leaves that publisher's rows Pending/268 with no request made.
+# Do not put a person's name, email address or phone number in this repository; the owner sets these on the data
+# host only, or uses an organisational contact string they are willing to publish.
+#
+# For each publisher the owner sets:
+#   user_agent = "..."            # declared User-Agent sent to that publisher
+#   redirect_hosts = ["..."]      # exact hosts a redirect may reach (a redirect anywhere else is not followed and the
+#                                 # row is Pending/268). Empty here: no redirect is followed until the owner lists hosts.
+#   max_requests_per_s = N        # optional aggregate cap per publisher; unset means 1 request per second
+#
+# `publisher` is the <publisher> prefix of the source_id in registries/m0_week1_mirror.toml.
+
+[[contact]]
+publisher = "usfs"
+redirect_hosts = []
+
+[[contact]]
+publisher = "landfire"
+redirect_hosts = []
+
+[[contact]]
+publisher = "nrcs"
+redirect_hosts = []
+
+[[contact]]
+publisher = "epa"
+redirect_hosts = []
+
+[[contact]]
+publisher = "tamu"
+redirect_hosts = []
+
+[[contact]]
+publisher = "ldaf"
+redirect_hosts = []
+
+[[contact]]
+publisher = "wadnr"
+redirect_hosts = []
+
+[[contact]]
+publisher = "bcgov"
+redirect_hosts = []
+
+[[contact]]
+publisher = "bls"
+redirect_hosts = []
+
+[[contact]]
+publisher = "census"
+redirect_hosts = []
+
+[[contact]]
+publisher = "fred"
+redirect_hosts = []
+
+[[contact]]
+publisher = "eia"
+redirect_hosts = []
+
+[[contact]]
+publisher = "ornl"
+redirect_hosts = []
+
+[[contact]]
+publisher = "prism"
+redirect_hosts = []

@@ -8,8 +8,8 @@
 #                                           per id, one chain from a workspace member, every hop an edge of
 #                                           `cargo metadata --locked --format-version 1 --all-features`
 #   retire = "remove when ..."              the retirement rule
-# A missing, unproved or surplus skip refuses FFOREST-REF-518 (exit 8). The WP-00 lock has no external package, so
-# there are no duplicates and no skips. BD-077 (FF-AS-00 admission) enumerates the admitted lock's skips with this check.
+# A missing, unproved or surplus skip refuses FFOREST-REF-518 (exit 8). The skips below are the admitted FF-AS-00
+# lock's (BD-077; asupersync =0.7.0 through fforest-runtime). Each path is the shortest chain in that metadata.
 #
 # [licenses] Rider crates are admitted by crate name. A rider crate's .crate archive carries the 73-line MIT +
 # OpenAI/Anthropic rider LICENSE; it is identified by those bytes, never by the manifest licence field. Each archive
@@ -19,5 +19,77 @@
 [bans]
 multiple-versions = "deny"
 
+[[bans.skip]]
+ids = ["block-buffer@0.10.4", "block-buffer@0.12.1"]
+paths = [
+    "fforest-runtime@0.0.0 -> asupersync@0.7.0 -> nkeys@0.4.5 -> ed25519-dalek@2.2.0 -> curve25519-dalek@4.1.3 -> digest@0.10.7 -> block-buffer@0.10.4",
+    "fforest-runtime@0.0.0 -> asupersync@0.7.0 -> aes-gcm@0.11.1 -> cipher@0.5.2 -> block-buffer@0.12.1",
+]
+retire = "remove when asupersync's nkeys 0.4 dependency (ed25519-dalek 2, curve25519-dalek 4, signatory, pkcs8) moves to the RustCrypto digest 0.11 generation, or asupersync drops nkeys"
+
+[[bans.skip]]
+ids = ["const-oid@0.10.3", "const-oid@0.9.6"]
+paths = [
+    "fforest-runtime@0.0.0 -> asupersync@0.7.0 -> hmac@0.13.0 -> digest@0.11.3 -> const-oid@0.10.3",
+    "fforest-runtime@0.0.0 -> asupersync@0.7.0 -> nkeys@0.4.5 -> signatory@0.27.1 -> pkcs8@0.10.2 -> der@0.7.10 -> const-oid@0.9.6",
+]
+retire = "remove when asupersync's nkeys 0.4 dependency (ed25519-dalek 2, curve25519-dalek 4, signatory, pkcs8) moves to the RustCrypto digest 0.11 generation, or asupersync drops nkeys"
+
+[[bans.skip]]
+ids = ["cpufeatures@0.2.17", "cpufeatures@0.3.1"]
+paths = [
+    "fforest-runtime@0.0.0 -> asupersync@0.7.0 -> nkeys@0.4.5 -> ed25519-dalek@2.2.0 -> curve25519-dalek@4.1.3 -> cpufeatures@0.2.17",
+    "fforest-runtime@0.0.0 -> asupersync@0.7.0 -> sha1@0.11.0 -> cpufeatures@0.3.1",
+]
+retire = "remove when asupersync's nkeys 0.4 dependency (ed25519-dalek 2, curve25519-dalek 4, signatory, pkcs8) moves to the RustCrypto digest 0.11 generation, or asupersync drops nkeys"
+
+[[bans.skip]]
+ids = ["crypto-common@0.1.7", "crypto-common@0.2.2"]
+paths = [
+    "fforest-runtime@0.0.0 -> asupersync@0.7.0 -> nkeys@0.4.5 -> ed25519-dalek@2.2.0 -> curve25519-dalek@4.1.3 -> digest@0.10.7 -> crypto-common@0.1.7",
+    "fforest-runtime@0.0.0 -> asupersync@0.7.0 -> aes-gcm@0.11.1 -> aead@0.6.1 -> crypto-common@0.2.2",
+]
+retire = "remove when asupersync's nkeys 0.4 dependency (ed25519-dalek 2, curve25519-dalek 4, signatory, pkcs8) moves to the RustCrypto digest 0.11 generation, or asupersync drops nkeys"
+
+[[bans.skip]]
+ids = ["digest@0.10.7", "digest@0.11.3"]
+paths = [
+    "fforest-runtime@0.0.0 -> asupersync@0.7.0 -> nkeys@0.4.5 -> ed25519-dalek@2.2.0 -> curve25519-dalek@4.1.3 -> digest@0.10.7",
+    "fforest-runtime@0.0.0 -> asupersync@0.7.0 -> hmac@0.13.0 -> digest@0.11.3",
+]
+retire = "remove when asupersync's nkeys 0.4 dependency (ed25519-dalek 2, curve25519-dalek 4, signatory, pkcs8) moves to the RustCrypto digest 0.11 generation, or asupersync drops nkeys"
+
+[[bans.skip]]
+ids = ["getrandom@0.2.17", "getrandom@0.4.3"]
+paths = [
+    "fforest-runtime@0.0.0 -> asupersync@0.7.0 -> nkeys@0.4.5 -> getrandom@0.2.17",
+    "fforest-runtime@0.0.0 -> asupersync@0.7.0 -> getrandom@0.4.3",
+]
+retire = "remove when asupersync's nkeys 0.4 dependency moves to getrandom 0.4 and rand_core 0.10, or asupersync drops nkeys"
+
+[[bans.skip]]
+ids = ["rand_core@0.10.1", "rand_core@0.6.4"]
+paths = [
+    "fforest-runtime@0.0.0 -> asupersync@0.7.0 -> getrandom@0.4.3 -> rand_core@0.10.1",
+    "fforest-runtime@0.0.0 -> asupersync@0.7.0 -> nkeys@0.4.5 -> rand@0.8.8 -> rand_core@0.6.4",
+]
+retire = "remove when asupersync's nkeys 0.4 dependency moves to getrandom 0.4 and rand_core 0.10, or asupersync drops nkeys"
+
+[[bans.skip]]
+ids = ["sha2@0.10.9", "sha2@0.11.3"]
+paths = [
+    "fforest-runtime@0.0.0 -> asupersync@0.7.0 -> nkeys@0.4.5 -> ed25519-dalek@2.2.0 -> sha2@0.10.9",
+    "fforest-runtime@0.0.0 -> asupersync@0.7.0 -> sha2@0.11.3",
+]
+retire = "remove when asupersync's nkeys 0.4 dependency (ed25519-dalek 2, curve25519-dalek 4, signatory, pkcs8) moves to the RustCrypto digest 0.11 generation, or asupersync drops nkeys"
+
+[[bans.skip]]
+ids = ["syn@2.0.119", "syn@3.0.10"]
+paths = [
+    "fforest-runtime@0.0.0 -> asupersync@0.7.0 -> prost@0.14.6 -> prost-derive@0.14.6 -> syn@2.0.119",
+    "fforest-runtime@0.0.0 -> asupersync@0.7.0 -> pin-project@1.2.0 -> pin-project-internal@1.2.0 -> syn@3.0.10",
+]
+retire = "remove when asupersync's prost-derive moves to syn 3, or its pin-project-internal returns to syn 2"
+
 [licenses]
-rider = []
+rider = ["asupersync"]

@@ -1354,6 +1354,7 @@ pub fn cargo_golden(
             .args(["--", "--exact", golden, "--show-output"])
             .args(extra)
             .env("CARGO_PROFILE_DEV_DEBUG", "0")
+            .env("CARGO_PROFILE_DEV_OPT_LEVEL", "2")
             .env("CARGO_INCREMENTAL", "0");
         run_with_deadline(cmd, GOLDEN_DEADLINE)
             .map_err(|e| Check::Unchecked(format!("cargo test for the golden: {e}")))

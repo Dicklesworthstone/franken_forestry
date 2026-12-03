@@ -345,13 +345,15 @@ pub fn copy_tree(root: &Path, to: &Path) -> Result<usize, String> {
             fs::create_dir_all(parent).map_err(|e| format!("{rel}: {e}"))?;
         }
         let name = rel.rsplit('/').next().unwrap_or(rel);
-        let big = fs::metadata(&src).is_ok_and(|m| m.len() >= LINK_MIN);
-        let linked = big
-            && name != "Cargo.toml"
-            && name != "Cargo.lock"
-            && fs::hard_link(&src, &dest).is_ok();
+        let linked =
+            name != "Cargo.toml" && name != "Cargo.lock" && fs::hard_link(&src, &dest).is_ok();
         if !linked {
             fs::copy(&src, &dest).map_err(|e| format!("{rel}: {e}"))?;
+            if let Ok(mtime) = fs::metadata(&src).and_then(|m| m.modified())
+                && let Ok(f) = fs::File::options().write(true).open(&dest)
+            {
+                let _ = f.set_modified(mtime);
+            }
         }
     }
     Ok(files.len())
@@ -950,6 +952,7 @@ impl Runner {
                 if argv.first().map(String::as_str) == Some("check-lifts") {
                     c.env("CARGO_TARGET_DIR", target)
                         .env("CARGO_PROFILE_DEV_DEBUG", "0")
+                        .env("CARGO_PROFILE_DEV_OPT_LEVEL", "2")
                         .env("CARGO_INCREMENTAL", "0");
                 }
                 c
@@ -992,7 +995,14 @@ impl Runner {
 
     /// Prepare a fixture's scratch tree; returns (tree, CARGO_HOME, substitutions).
     pub fn prepare(&self, fx: &Fixture) -> Result<(PathBuf, Option<PathBuf>, Subst), String> {
-        let tree = self.scratch.join(&fx.id);
+        let reuse_work = !fixture_touches_lifts_or_code(fx) && fx.expect.relock.is_empty();
+        let tree = if reuse_work {
+            let w = self.scratch.join("_work");
+            let _ = fs::remove_dir_all(&w);
+            w
+        } else {
+            self.scratch.join(&fx.id)
+        };
         copy_tree(&self.root, &tree)?;
         let same =
             fs::canonicalize(&self.beads).ok() == fs::canonicalize(self.root.join(BEADS)).ok();
@@ -1092,6 +1102,8 @@ impl Runner {
             if let Some(h) = home {
                 let _ = fs::remove_dir_all(h);
             }
+        } else if tree.file_name().is_some_and(|n| n == "_work") {
+            let _ = fs::rename(&tree, self.scratch.join(&fx.id));
         }
         outcome
     }

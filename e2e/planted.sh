@@ -16,9 +16,12 @@ mkdir -p "$LOG_DIR"
 LOG="$LOG_DIR/planted.ndjson"
 BUILD_DIR="$ROOT/target/e2e-build"
 FIXTURES=$(find tests/planted -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')
-# A build runner may not sync .beads/, so the tracker export also travels as e2e/logs/tracker/issues.jsonl.
+# A build runner may not sync .beads/ or .git/, so stage tracker export and git history bundle.
 mkdir -p e2e/logs/tracker
 cp .beads/issues.jsonl e2e/logs/tracker/issues.jsonl
+if [ -d .git ]; then
+  git bundle create e2e/logs/tracker/history.bundle HEAD >/dev/null 2>&1
+fi
 
 # cargo test exits 0 (pass) or 101 (a failed test). Any other code is the build runner's (rch worker selection,
 # transfer or disk-budget refusals), so retry it, at most 3 attempts in all; the attempt count is logged.

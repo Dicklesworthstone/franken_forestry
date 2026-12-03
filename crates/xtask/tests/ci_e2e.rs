@@ -247,6 +247,7 @@ fn clone(root: &Path, to: &Path) -> (usize, String, String) {
     git(to, &["init", "-q", "-b", "main"]);
     git(to, &["config", "user.name", "ci-e2e"]);
     git(to, &["config", "user.email", "fixture@example.invalid"]);
+    planted::attach_history(root, to).expect("attach history");
     let c0 = commit(to, "c0: the working tree, fixture hosts, tracker export");
     let c1 = commit(to, "c1");
     (files.len(), c0, c1)

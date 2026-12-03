@@ -42,6 +42,9 @@ pub const DIR: &str = "tests/planted";
 pub const RESULTS: &str = "target/planted/results.ndjson";
 pub const SCRATCH: &str = "target/planted/scratch";
 pub const BEADS: &str = ".beads/issues.jsonl";
+/// Staged git history bundle written by e2e scripts when running under rch (which omits `.git`), so scratch
+/// repositories can resolve historical gate-record commits during `xtask check-close-reasons`.
+pub const HISTORY_BUNDLE: &str = "e2e/logs/tracker/history.bundle";
 pub const EXIT: u8 = 8;
 pub const LOAD_EXIT: u8 = 5;
 /// Tracked archives no check reads (planning history, review rounds, MOR runs), left out of scratch trees.
@@ -780,6 +783,57 @@ pub struct Runner {
     pub beads: PathBuf,
 }
 
+/// Share historical git objects from `root` with a freshly initialized `scratch` repository so
+/// `xtask check-close-reasons` -> `gates::verify_record` can resolve historical gate-record commits (`git show
+/// <commit>:...`) without altering `scratch`'s HEAD or working tree. Uses `.git/objects/info/alternates` when
+/// `root/.git` exists locally, or fetches `root/e2e/logs/tracker/history.bundle` when staged for remote rch workers.
+pub fn attach_history(root: &Path, scratch: &Path) -> Result<(), String> {
+    if root.join(".git").exists() {
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(root)
+            .args(["rev-parse", "--absolute-git-dir"])
+            .output()
+            .map_err(|e| format!("git rev-parse --absolute-git-dir: {e}"))?;
+        if out.status.success() {
+            let git_dir = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+            let objects = Path::new(&git_dir).join("objects");
+            if objects.is_dir() {
+                let alt = scratch
+                    .join(".git")
+                    .join("objects")
+                    .join("info")
+                    .join("alternates");
+                if let Some(p) = alt.parent() {
+                    fs::create_dir_all(p).map_err(|e| format!("{}: {e}", p.display()))?;
+                }
+                fs::write(&alt, format!("{}\n", objects.display()))
+                    .map_err(|e| format!("{}: {e}", alt.display()))?;
+                return Ok(());
+            }
+        }
+    }
+    let bundle = root.join(HISTORY_BUNDLE);
+    if bundle.is_file() {
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(scratch)
+            .args(["fetch", "-q"])
+            .arg(&bundle)
+            .arg("HEAD:refs/xtask-history/HEAD")
+            .output()
+            .map_err(|e| format!("git fetch history bundle: {e}"))?;
+        if !out.status.success() {
+            return Err(format!(
+                "git fetch {}: {}",
+                bundle.display(),
+                String::from_utf8_lossy(&out.stderr).trim()
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Put `from` at `to` (hard link, else copy) through a rename, so an existing `to` is replaced, never written.
 fn link_into(from: &Path, to: &Path) -> Result<(), String> {
     if let Some(parent) = to.parent() {
@@ -891,6 +945,7 @@ impl Runner {
             self.relock(&tree, ws, home.as_deref())?;
         }
         commit_all(&tree, true, &format!("planted fixture {}", fx.id))?;
+        attach_history(&self.root, &tree)?;
         Ok((tree, home, subst))
     }
 

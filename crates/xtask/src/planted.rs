@@ -1059,6 +1059,7 @@ impl Runner {
             self.scratch.join("_lifts_target")
         };
         let mut runs = Vec::new();
+        let mut timings: Vec<(String, u128)> = Vec::new();
         let mut log = String::new();
         for s in plan(&fx.expect, &subst) {
             let step_target = match &s {
@@ -1070,15 +1071,7 @@ impl Runner {
             let t0 = std::time::Instant::now();
             let r = self.execute(&s, &tree, home.as_deref(), step_target);
             let ms = t0.elapsed().as_millis();
-            if std::env::var_os("XTASK_PLANTED_TIMING").is_some() {
-                eprintln!(
-                    "planted-timing: {} | {} | exit={} | {}ms",
-                    fx.id,
-                    r.step.label(),
-                    r.exit,
-                    ms
-                );
-            }
+            timings.push((r.step.label(), ms));
             log.push_str(&format!(
                 "==== {} (exit {}, {}ms)\n{}\n",
                 r.step.label(),
@@ -1088,6 +1081,19 @@ impl Runner {
             ));
             runs.push(r);
         }
+        let total_ms: u128 = timings.iter().map(|(_, m)| *m).sum();
+        timings.sort_by(|a, b| b.1.cmp(&a.1));
+        let top: Vec<String> = timings
+            .iter()
+            .take(5)
+            .map(|(l, m)| format!("{l}={m}ms"))
+            .collect();
+        eprintln!(
+            "planted: timing {} total={}ms [{}]",
+            fx.id,
+            total_ms,
+            top.join(", ")
+        );
         let _ = fs::write(self.scratch.join(format!("{}.log", fx.id)), log);
         if !fixture_touches_pins_or_lifts(fx) {
             let run_origins = self.scratch.join("_lift_origins");

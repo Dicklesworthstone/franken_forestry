@@ -734,10 +734,14 @@ impl Git {
         let dir = self.fresh_dir("clone").map_err(Check::Refused)?;
         let _guard = TempDirGuard(dir.clone());
         let http = remote.starts_with("https://") || remote.starts_with("http://");
-        let clone = |blobless: bool| {
+        let branch_ref = refname.starts_with("refs/heads/");
+        let clone = |filter: Option<&str>| {
             let mut args = vec!["clone", "--quiet", "--bare", "--no-local", "--no-hardlinks"];
-            if blobless {
-                args.push("--filter=blob:none");
+            if let Some(f) = filter {
+                args.push(f);
+            }
+            if http && branch_ref {
+                args.push("--no-tags");
             }
             args.push(remote);
             self.cmd()
@@ -746,12 +750,20 @@ impl Git {
                 .output()
                 .map_err(|e| Check::Refused(format!("git clone: {e}")))
         };
-        let mut out = clone(http)?;
+        let mut out = clone(http.then_some("--filter=tree:0"))?;
         if http && !out.status.success() {
             let err = String::from_utf8_lossy(&out.stderr);
             if err.to_ascii_lowercase().contains("filter") {
                 let _ = fs::remove_dir_all(&dir);
-                out = clone(false)?;
+                out = clone(Some("--filter=blob:none"))?;
+                if !out.status.success()
+                    && String::from_utf8_lossy(&out.stderr)
+                        .to_ascii_lowercase()
+                        .contains("filter")
+                {
+                    let _ = fs::remove_dir_all(&dir);
+                    out = clone(None)?;
+                }
             }
         }
         if !out.status.success() {

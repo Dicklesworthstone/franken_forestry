@@ -1277,7 +1277,11 @@ pub fn golden_verdict(success: bool, output: &str, golden: &str) -> Result<(), S
     Ok(())
 }
 
-fn run_with_deadline(mut cmd: Command, deadline: Duration) -> Result<(bool, String), String> {
+/// Runs `cmd` to completion within `deadline`: `(exit code, None when a signal ended it; combined output)`.
+fn run_with_deadline(
+    mut cmd: Command,
+    deadline: Duration,
+) -> Result<(Option<i32>, String), String> {
     // stdout and stderr go to one temporary log rather than two pipes: draining two pipes needs reader threads,
     // which INV-CX-1 leaves to fforest-runtime (xtask is scanned by check-caps).
     let nanos = std::time::SystemTime::now()
@@ -1327,10 +1331,23 @@ fn run_with_deadline(mut cmd: Command, deadline: Duration) -> Result<(bool, Stri
     };
     let output = fs::read(&log).map_err(|e| format!("{}: {e}", log.display()))?;
     let _ = fs::remove_file(&log);
-    Ok((
-        status.success(),
-        String::from_utf8_lossy(&output).into_owned(),
-    ))
+    Ok((status.code(), String::from_utf8_lossy(&output).into_owned()))
+}
+
+/// A golden's `cargo` run that did not pass. Cargo itself exits 0 or 101 (a build error or a failed test), so `msg`
+/// is a refusal (519). Any other exit, or death by a signal, comes from the build runner (rch worker selection,
+/// admission, transfer or disk-budget refusals; a worker's OOM kill): the golden was never reached, so the row is
+/// unchecked (exit 5), never drift. The e2e scripts apply the same rule to their own cargo runs.
+pub fn cargo_failed(code: Option<i32>, msg: String) -> Check {
+    match code {
+        Some(0 | 101) => Check::Refused(msg),
+        Some(c) => Check::Unchecked(format!(
+            "the build runner stopped the golden's cargo (exit {c}): {msg}"
+        )),
+        None => Check::Unchecked(format!(
+            "the build runner stopped the golden's cargo (signal): {msg}"
+        )),
+    }
 }
 
 /// The real golden: `cargo test --lib -p <crate> --locked --manifest-path <ws> -- --exact <golden> --show-output <extra…>`,
@@ -1343,11 +1360,31 @@ pub fn cargo_golden(
     golden: &str,
     extra: &[&str],
 ) -> Result<String, Check> {
-    let run = |lib_only: bool| -> Result<(bool, String), Check> {
-        let mut cmd = Command::new("cargo");
+    cargo_golden_via(
+        std::ffi::OsStr::new("cargo"),
+        manifest,
+        krate,
+        golden,
+        extra,
+    )
+}
+
+/// [`cargo_golden`] with the `cargo` program named (tests run a stand-in that exits like a build runner).
+pub fn cargo_golden_via(
+    cargo: &std::ffi::OsStr,
+    manifest: &Path,
+    krate: &str,
+    golden: &str,
+    extra: &[&str],
+) -> Result<String, Check> {
+    let run = |lib_only: bool| -> Result<(Option<i32>, String), Check> {
+        let mut cmd = Command::new(cargo);
         cmd.arg("test");
         if lib_only {
             cmd.arg("--lib");
+        }
+        if krate == "xtask" {
+            cmd.args(["--config", "profile.dev.package.xtask.opt-level=0"]);
         }
         cmd.args(["-p", krate, "--locked", "--manifest-path"])
             .arg(manifest)
@@ -1358,15 +1395,17 @@ pub fn cargo_golden(
         run_with_deadline(cmd, GOLDEN_DEADLINE)
             .map_err(|e| Check::Unchecked(format!("cargo test for the golden: {e}")))
     };
-    let (ok, output) = run(true)?;
+    let (code, output) = run(true)?;
+    let ok = code == Some(0);
     match golden_verdict(ok, &output, golden) {
         Ok(()) => Ok(output),
         Err(ref msg) if ok && msg.starts_with("no test ran:") => {
-            let (ok2, output2) = run(false)?;
-            golden_verdict(ok2, &output2, golden).map_err(Check::Refused)?;
+            let (code2, output2) = run(false)?;
+            golden_verdict(code2 == Some(0), &output2, golden)
+                .map_err(|m| cargo_failed(code2, m))?;
             Ok(output2)
         }
-        Err(msg) => Err(Check::Refused(msg)),
+        Err(msg) => Err(cargo_failed(code, msg)),
     }
 }
 
@@ -2684,10 +2723,11 @@ pub fn command_at(
 /// Cargo's JSON output yields no lib test artifact, in which case callers fall back to [`cargo_golden`]).
 fn build_lib_test_exe(manifest: &Path, krate: &str) -> Result<Option<(PathBuf, PathBuf)>, Check> {
     let mut cmd = Command::new("cargo");
+    cmd.args(["test", "--lib", "--no-run"]);
+    if krate == "xtask" {
+        cmd.args(["--config", "profile.dev.package.xtask.opt-level=0"]);
+    }
     cmd.args([
-        "test",
-        "--lib",
-        "--no-run",
         "-p",
         krate,
         "--locked",
@@ -2697,9 +2737,9 @@ fn build_lib_test_exe(manifest: &Path, krate: &str) -> Result<Option<(PathBuf, P
     .arg(manifest)
     .env("CARGO_PROFILE_DEV_DEBUG", "0")
     .env("CARGO_INCREMENTAL", "0");
-    let (ok, output) = run_with_deadline(cmd, GOLDEN_DEADLINE)
+    let (code, output) = run_with_deadline(cmd, GOLDEN_DEADLINE)
         .map_err(|e| Check::Unchecked(format!("cargo test --no-run for the golden: {e}")))?;
-    if !ok {
+    if code != Some(0) {
         let mut msg = String::new();
         for line in output.lines() {
             if let Ok(v) = p8::parse_lenient(line.as_bytes())
@@ -2720,9 +2760,10 @@ fn build_lib_test_exe(manifest: &Path, krate: &str) -> Result<Option<(PathBuf, P
             .take(4)
             .collect();
         let tail: String = tail.into_iter().rev().collect::<Vec<_>>().join(" | ");
-        return Err(Check::Refused(format!(
-            "cargo test failed before the golden ran: {tail}"
-        )));
+        return Err(cargo_failed(
+            code,
+            format!("cargo test failed before the golden ran: {tail}"),
+        ));
     }
     for line in output.lines() {
         let Ok(v) = p8::parse_lenient(line.as_bytes()) else {
@@ -2782,14 +2823,17 @@ pub fn check_command(args: &[String]) -> u8 {
             exe_cache.borrow_mut().insert(key, built.clone());
             built
         };
-        if let Some((bin, mdir)) = cached {
+        // Under rch on a workstation the build ran on a worker, so the executable it reports is not on this machine:
+        // run the golden through `cargo test` instead, as the runner routes it.
+        if let Some((bin, mdir)) = cached.filter(|(bin, _)| bin.is_file()) {
             let mut cmd = Command::new(&bin);
             cmd.args(["--exact", golden, "--show-output"])
                 .args(extra)
                 .current_dir(&mdir)
                 .env("CARGO_MANIFEST_DIR", &mdir);
-            let (ok, output) = run_with_deadline(cmd, GOLDEN_DEADLINE)
+            let (code, output) = run_with_deadline(cmd, GOLDEN_DEADLINE)
                 .map_err(|e| Check::Unchecked(format!("golden test binary: {e}")))?;
+            let ok = code == Some(0);
             return match golden_verdict(ok, &output, golden) {
                 Ok(()) => Ok(output),
                 Err(ref msg) if ok && msg.starts_with("no test ran:") => {

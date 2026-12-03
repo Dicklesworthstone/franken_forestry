@@ -1000,7 +1000,7 @@ impl Runner {
 
     /// Prepare a fixture's scratch tree; returns (tree, CARGO_HOME, substitutions).
     pub fn prepare(&self, fx: &Fixture) -> Result<(PathBuf, Option<PathBuf>, Subst), String> {
-        let reuse_work = !fixture_touches_lift_crates(fx);
+        let reuse_work = !fixture_touches_lift_crates(fx) && fx.expect.relock.is_empty();
         let tree = if reuse_work {
             let w = self.scratch.join("_work");
             let _ = fs::remove_dir_all(&w);
@@ -1059,7 +1059,7 @@ impl Runner {
             }
         };
         let target = self.scratch.join(format!("{}.target", fx.id));
-        let lifts_target = if fixture_touches_lift_crates(fx) {
+        let lifts_target = if fixture_touches_lift_crates(fx) || !fx.expect.relock.is_empty() {
             target.clone()
         } else {
             self.scratch.join("_lifts_target")

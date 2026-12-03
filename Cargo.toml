@@ -19,3 +19,6 @@ exclude = ["ingest", "worker-fsim", "mcp", "experimental"]
 edition = "2024"
 version = "0.0.0"
 publish = false
+
+[profile.dev.package.xtask]
+opt-level = 2

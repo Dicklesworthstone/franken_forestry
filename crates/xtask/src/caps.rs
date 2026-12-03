@@ -30,6 +30,7 @@
 //! the module that defines it); `Self::` paths and method-call syntax are not resolved; a bare name brought in only
 //! by a glob import is resolved when it is called or capitalised. Exit 5 on an unreadable input, 2 on usage.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::fs;
@@ -542,10 +543,17 @@ fn join_path(base: &str, rest: &[String]) -> String {
 
 struct World<'a> {
     targets: Vec<Scanned<'a>>,
+    local_crates: BTreeSet<String>,
     /// Module path → (target, module index).
     index: BTreeMap<String, (usize, usize)>,
+    /// Per (target, module): first named non-glob `use` binding name → index in `m.uses`.
+    named_uses: Vec<Vec<BTreeMap<String, usize>>>,
+    /// Per (target, module): resolved glob target module paths (precomputed once per pass).
+    globs: Vec<Vec<Vec<String>>>,
     /// `module::name` of every named `use` → its resolved target.
     bindings: BTreeMap<String, String>,
+    /// Memoized `resolve_ident(ti, mi, name, 0, None)` during the occurrence pass.
+    ident_cache: RefCell<BTreeMap<(usize, usize, String), Option<String>>>,
 }
 
 impl World<'_> {
@@ -565,21 +573,128 @@ impl World<'_> {
 
     fn external(&self, path: &str) -> bool {
         let krate = path.split("::").next().unwrap_or("");
-        !self.targets.iter().any(|t| t.pkg.name == krate)
+        !self.local_crates.contains(krate)
     }
 
-    /// Resolve `segs` written in module `m` of target `t`.
-    fn resolve(
+    fn precompute_globs(&mut self) {
+        self.globs.clear();
+        let mut all = Vec::with_capacity(self.targets.len());
+        for ti in 0..self.targets.len() {
+            let mlen = self.targets[ti].modules.len();
+            let mut t_globs = Vec::with_capacity(mlen);
+            for mi in 0..mlen {
+                let mut mg = Vec::new();
+                for u in &self.targets[ti].modules[mi].uses {
+                    if u.glob
+                        && let Some(g) = self.resolve(ti, mi, &u.segs, 1, None, false)
+                    {
+                        mg.push(g);
+                    }
+                }
+                t_globs.push(mg);
+            }
+            all.push(t_globs);
+        }
+        self.globs = all;
+    }
+
+    /// Resolve a single non-keyword identifier `name` in `(ti, mi)`.
+    fn resolve_ident(
         &self,
-        t: &Scanned<'_>,
-        m: &Module,
-        segs: &[String],
+        ti: usize,
+        mi: usize,
+        name: &str,
         depth: u8,
         skip: Option<&str>,
+        use_cache: bool,
     ) -> Option<String> {
         if depth > MAX_HOPS {
             return None;
         }
+        if use_cache && depth == 0 && skip.is_none() {
+            let key = (ti, mi, name.to_owned());
+            if let Some(hit) = self.ident_cache.borrow().get(&key) {
+                return hit.clone();
+            }
+            let computed = self.resolve_ident_uncached(ti, mi, name, 0, None, true);
+            self.ident_cache
+                .borrow_mut()
+                .insert(key, computed.clone());
+            return computed;
+        }
+        self.resolve_ident_uncached(ti, mi, name, depth, skip, use_cache)
+    }
+
+    fn resolve_ident_uncached(
+        &self,
+        ti: usize,
+        mi: usize,
+        name: &str,
+        depth: u8,
+        skip: Option<&str>,
+        use_cache: bool,
+    ) -> Option<String> {
+        let t = &self.targets[ti];
+        let m = &t.modules[mi];
+        if skip != Some(name)
+            && let Some(&ui) = self.named_uses[ti][mi].get(name)
+        {
+            return self.resolve(ti, mi, &m.uses[ui].segs, depth + 1, Some(name), use_cache);
+        }
+        if m.children.contains(name) || m.items.contains(name) {
+            return Some(format!("{}::{name}", m.path));
+        }
+        if let Some(p) = t.externs.get(name) {
+            return Some(p.clone());
+        }
+        let globs_storage: Vec<String>;
+        let globs: &[String] = if !self.globs.is_empty() {
+            &self.globs[ti][mi]
+        } else {
+            globs_storage = m
+                .uses
+                .iter()
+                .filter(|u| u.glob)
+                .filter_map(|u| self.resolve(ti, mi, &u.segs, depth + 1, None, false))
+                .collect();
+            &globs_storage
+        };
+        if let Some(g) = globs
+            .iter()
+            .find(|g| !self.external(g) && self.defines(g, name))
+        {
+            return Some(format!("{g}::{name}"));
+        }
+        // A name a local glob target itself brings in through its own globs.
+        for g in globs.iter().filter(|g| !self.external(g)) {
+            if let Some(&(gti, gmi)) = self.index.get(g.as_str())
+                && let Some(p) =
+                    self.resolve_ident(gti, gmi, name, depth + 1, None, use_cache)
+            {
+                return Some(p);
+            }
+        }
+        globs
+            .iter()
+            .find(|g| self.external(g))
+            .map(|g| format!("{g}::{name}"))
+    }
+
+    /// Resolve `segs` written in module `(ti, mi)`.
+    fn resolve(
+        &self,
+        ti: usize,
+        mi: usize,
+        segs: &[String],
+        depth: u8,
+        skip: Option<&str>,
+        use_cache: bool,
+    ) -> Option<String> {
+        if depth > MAX_HOPS {
+            return None;
+        }
+        let t = &self.targets[ti];
+        let m = &t.modules[mi];
         let (head, rest) = segs.split_first()?;
         match head.as_str() {
             "::" => {
@@ -601,49 +716,9 @@ impl World<'_> {
                 }
                 Some(join_path(&path, rest))
             }
-            name => {
-                if skip != Some(name)
-                    && let Some(u) = m
-                        .uses
-                        .iter()
-                        .find(|u| !u.glob && u.bind.as_deref() == Some(name))
-                {
-                    let p = self.resolve(t, m, &u.segs, depth + 1, Some(name))?;
-                    return Some(join_path(&p, rest));
-                }
-                if m.children.contains(name) || m.items.contains(name) {
-                    return Some(join_path(&format!("{}::{name}", m.path), rest));
-                }
-                if let Some(p) = t.externs.get(name) {
-                    return Some(join_path(p, rest));
-                }
-                // Glob imports: a local module that defines the name first, else an external glob.
-                let globs: Vec<String> = m
-                    .uses
-                    .iter()
-                    .filter(|u| u.glob)
-                    .filter_map(|u| self.resolve(t, m, &u.segs, depth + 1, None))
-                    .collect();
-                if let Some(g) = globs
-                    .iter()
-                    .find(|g| !self.external(g) && self.defines(g, name))
-                {
-                    return Some(join_path(&format!("{g}::{name}"), rest));
-                }
-                // A name a local glob target itself brings in through its own globs.
-                for g in globs.iter().filter(|g| !self.external(g)) {
-                    if let Some((ti, mi)) = self.index.get(g.as_str())
-                        && let gt = &self.targets[*ti]
-                        && let Some(p) = self.resolve(gt, &gt.modules[*mi], segs, depth + 1, None)
-                    {
-                        return Some(p);
-                    }
-                }
-                globs
-                    .iter()
-                    .find(|g| self.external(g))
-                    .map(|g| join_path(&format!("{g}::{name}"), rest))
-            }
+            name => self
+                .resolve_ident(ti, mi, name, depth, skip, use_cache)
+                .map(|p| join_path(&p, rest)),
         }
     }
 
@@ -820,22 +895,16 @@ fn rules_for(
     o: &Occ,
     inputs: &Inputs<'_>,
     prov: &BTreeSet<String>,
+    as_crates: &[&str],
 ) -> Vec<String> {
     let mut out = Vec::new();
     let krate = canonical.split("::").next().unwrap_or("");
-    let segs: Vec<&str> = canonical.split("::").collect();
+    let last_seg = canonical.rsplit("::").next();
     let runtime = layers::within(module, RUNTIME_PKG);
-    let as_crates: Vec<&str> = inputs
-        .rows
-        .iter()
-        .filter(|r| r.id == "FF-AS-00")
-        .flat_map(|r| r.crates.iter().map(String::as_str))
-        .chain(["asupersync"])
-        .collect();
     if !runtime {
         if as_crates.iter().any(|c| pins::crate_matches(c, krate)) {
             out.push("runtime-only: asupersync paths belong to fforest-runtime (take KernelCtl; submit a ReplicatePlan)".to_owned());
-        } else if segs.last() == Some(&"open_child_region") {
+        } else if last_seg == Some("open_child_region") {
             out.push("runtime-only: open_child_region belongs to fforest-runtime".to_owned());
         } else if THREAD.iter().any(|p| layers::within(canonical, p)) {
             out.push("runtime-only: threads are spawned by fforest-runtime (spawn from an FF-ORA runner)".to_owned());
@@ -932,8 +1001,12 @@ pub fn evaluate(inputs: &Inputs<'_>, read: &dyn Fn(&str) -> Option<String>) -> O
         .collect();
     let mut world = World {
         targets: Vec::new(),
+        local_crates: BTreeSet::new(),
         index: BTreeMap::new(),
+        named_uses: Vec::new(),
+        globs: Vec::new(),
         bindings: BTreeMap::new(),
+        ident_cache: RefCell::new(BTreeMap::new()),
     };
     let mut findings = BTreeSet::new();
     for p in inputs.packages {
@@ -987,65 +1060,85 @@ pub fn evaluate(inputs: &Inputs<'_>, read: &dyn Fn(&str) -> Option<String>) -> O
         }
     }
     for (ti, t) in world.targets.iter().enumerate() {
+        world.local_crates.insert(t.pkg.name.clone());
+        let mut t_named = Vec::with_capacity(t.modules.len());
         for (mi, m) in t.modules.iter().enumerate() {
             world.index.entry(m.path.clone()).or_insert((ti, mi));
+            let mut m_named = BTreeMap::new();
+            for (ui, u) in m.uses.iter().enumerate() {
+                if !u.glob
+                    && let Some(bind) = u.bind.as_deref()
+                {
+                    m_named.entry(bind.to_owned()).or_insert(ui);
+                }
+            }
+            t_named.push(m_named);
         }
+        world.named_uses.push(t_named);
     }
+    world.precompute_globs();
     let mut bindings = BTreeMap::new();
-    for t in &world.targets {
-        for m in &t.modules {
+    for (ti, t) in world.targets.iter().enumerate() {
+        for (mi, m) in t.modules.iter().enumerate() {
             for u in m.uses.iter().filter(|u| !u.glob) {
                 let Some(bind) = u.bind.as_deref().filter(|b| *b != "_") else {
                     continue;
                 };
-                if let Some(target) = world.resolve(t, m, &u.segs, 0, Some(bind)) {
+                if let Some(target) = world.resolve(ti, mi, &u.segs, 0, Some(bind), false) {
                     bindings.insert(format!("{}::{bind}", m.path), target);
                 }
             }
         }
     }
     world.bindings = bindings;
+    world.precompute_globs();
+
+    let as_crates: Vec<&str> = inputs
+        .rows
+        .iter()
+        .filter(|r| r.id == "FF-AS-00")
+        .flat_map(|r| r.crates.iter().map(String::as_str))
+        .chain(["asupersync"])
+        .collect();
 
     let mut files = BTreeSet::new();
     let mut occurrences = 0;
     let no_lock = BTreeMap::new();
     let mut provs: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    for t in &world.targets {
+    for (ti, t) in world.targets.iter().enumerate() {
         let ws = workspace_of(&t.pkg.manifest);
         let prov = provs
             .entry(ws.clone())
             .or_insert_with(|| providers(inputs.locks.get(&ws).unwrap_or(&no_lock), inputs.rows))
             .clone();
-        for m in &t.modules {
+        for (mi, m) in t.modules.iter().enumerate() {
             files.insert(m.file.clone());
             let layer = inputs.registry.row(&m.path).map(|r| r.layer);
+            let m_named = &world.named_uses[ti][mi];
             for o in &m.occs {
                 let resolved = if o.bare {
                     let name = o.segs[0].as_str();
-                    let named = m
-                        .uses
-                        .iter()
-                        .any(|u| !u.glob && u.bind.as_deref() == Some(name));
+                    let named = m_named.contains_key(name);
                     let local = m.children.contains(name) || m.items.contains(name);
                     let glob_ok = o.call.is_some() || name.starts_with(char::is_uppercase);
                     if local || !(named || glob_ok) || t.externs.contains_key(name) && !named {
                         continue;
                     }
-                    world.resolve(t, m, &o.segs, 0, None)
+                    world.resolve(ti, mi, &o.segs, 0, None, true)
                 } else if o.is_use {
                     let skip = m
                         .uses
                         .iter()
                         .find(|u| u.segs == o.segs && u.line == o.line)
                         .and_then(|u| u.bind.as_deref());
-                    world.resolve(t, m, &o.segs, 0, skip)
+                    world.resolve(ti, mi, &o.segs, 0, skip, true)
                 } else {
-                    world.resolve(t, m, &o.segs, 0, None)
+                    world.resolve(ti, mi, &o.segs, 0, None, true)
                 };
                 let Some(resolved) = resolved else { continue };
                 occurrences += 1;
                 let canonical = world.rewrite(&resolved);
-                let rules = rules_for(&canonical, &m.path, layer, o, inputs, &prov);
+                let rules = rules_for(&canonical, &m.path, layer, o, inputs, &prov, &as_crates);
                 if !rules.is_empty() {
                     findings.insert(Finding {
                         file: m.file.clone(),

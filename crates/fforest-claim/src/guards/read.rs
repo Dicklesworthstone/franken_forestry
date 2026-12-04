@@ -16,7 +16,7 @@ use fforest_core::refusal::{
     REF_102, REF_105, REF_109, REF_110, REF_113, REF_212, REF_236, Refusal,
 };
 use fforest_core::units::{
-    DistSpec, EvidenceClass, ExactQty, MeasUnit, QuantityKind, RuleEditionId,
+    DistSpec, EvidenceClass, ExactQty, MeasUnit, QuantityKind, Ratio, RuleEditionId,
 };
 
 use crate::claim::assess::ClaimAssessment;
@@ -577,17 +577,21 @@ fn erfc_nonneg(x: f64) -> f64 {
     poly * (-x * x).exp()
 }
 
-/// Two-sided standard-normal tail probability `P(|Z| >= z_abs) = erfc(z_abs / sqrt(2))`.
-pub fn normal_two_sided_p(z_abs: f64) -> f64 {
+/// Internal binary64 helper for two-sided standard-normal tail probability.
+fn normal_two_sided_p_f64(z_abs: f64) -> f64 {
     if !z_abs.is_finite() || z_abs <= 0.0 {
         return 1.0;
     }
     erfc_nonneg(z_abs / std::f64::consts::SQRT_2)
 }
 
-/// Exact two-sided Gaussian false-conflict rate at difference threshold `d`
-/// under `Var(a - b) = sigma_a^2 + sigma_b^2 - 2 * cov_ab`.
-pub fn gaussian_false_conflict_rate(
+/// Two-sided standard-normal tail probability `P(|Z| >= z_abs) = erfc(z_abs / sqrt(2))`
+/// taking a typed dimensionless [`Ratio`] (INV-UNIT-1).
+pub fn normal_two_sided_p(z_abs: Ratio) -> f64 {
+    normal_two_sided_p_f64(z_abs.as_f64())
+}
+
+fn gaussian_false_conflict_rate_f64(
     diff_threshold: f64,
     sigma_a: f64,
     sigma_b: f64,
@@ -611,7 +615,30 @@ pub fn gaussian_false_conflict_rate(
     if sd == 0.0 {
         return Some(if diff_threshold > 0.0 { 0.0 } else { 1.0 });
     }
-    Some(normal_two_sided_p(diff_threshold / sd))
+    Some(normal_two_sided_p_f64(diff_threshold / sd))
+}
+
+/// Exact two-sided Gaussian false-conflict rate at typed `diff_threshold`
+/// under a [`JointErrorLaw::JointGaussian`] (`Var(a - b) = sigma_a^2 + sigma_b^2 - 2 * cov_ab`,
+/// INV-UNIT-1).
+pub fn gaussian_false_conflict_rate(
+    diff_threshold: ExactQty,
+    law: &JointErrorLaw,
+) -> Option<f64> {
+    match law {
+        JointErrorLaw::JointGaussian {
+            sigma_a,
+            sigma_b,
+            cov_ab,
+            ..
+        } => gaussian_false_conflict_rate_f64(
+            exact_qty_to_f64(diff_threshold),
+            *sigma_a,
+            *sigma_b,
+            *cov_ab,
+        ),
+        _ => None,
+    }
 }
 
 fn exact_qty_to_wide(q: ExactQty, work: &mut WorkBudget) -> Result<WideFrac, Refusal> {
@@ -913,7 +940,7 @@ pub fn joint_difference(
             let sd = var.max(0.0).sqrt();
             let threshold = (*z_alpha) * sd;
             let diff = pa - pb;
-            let p_val = gaussian_false_conflict_rate(diff.abs(), *sigma_a, *sigma_b, *cov_ab);
+            let p_val = gaussian_false_conflict_rate_f64(diff.abs(), *sigma_a, *sigma_b, *cov_ab);
             if diff.abs() > threshold {
                 Ok(ConflictVerdict::Conflict(conflict_refusal()))
             } else {

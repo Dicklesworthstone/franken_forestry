@@ -384,7 +384,14 @@ fn handle(line: &str) -> Value {
             // ADR-CLAIM-09 70t/50t/0.6% KAT & ADR-CLAIM-05 236 check
             let sigma_a = 30.0 / NORMAL_Z_95;
             let sigma_b = 40.0 / NORMAL_Z_95;
-            let p70 = gaussian_false_conflict_rate(70.0, sigma_a, sigma_b, 0.0).unwrap();
+            let law70 = JointErrorLaw::JointGaussian {
+                sigma_a,
+                sigma_b,
+                cov_ab: 0.0,
+                z_alpha: NORMAL_Z_95,
+            };
+            let p70 = gaussian_false_conflict_rate(ExactQty::new(70, 0, MeasUnit(1)), &law70)
+                .unwrap();
             let b71 = wire_claim(
                 real_a(),
                 QuantityKind::Mass,

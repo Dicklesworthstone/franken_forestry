@@ -1155,7 +1155,13 @@ fn joint_difference_false_conflict_0_6pct() {
     // two-sided false conflict rate is ≈ 0.006 (0.6%).
     let sigma_a = 30.0 / NORMAL_Z_95;
     let sigma_b = 40.0 / NORMAL_Z_95;
-    let p = gaussian_false_conflict_rate(70.0, sigma_a, sigma_b, 0.0).unwrap();
+    let law = JointErrorLaw::JointGaussian {
+        sigma_a,
+        sigma_b,
+        cov_ab: 0.0,
+        z_alpha: NORMAL_Z_95,
+    };
+    let p = gaussian_false_conflict_rate(ExactQty::new(70, 0, MeasUnit(1)), &law).unwrap();
     assert!(
         (p - 0.00607).abs() < 0.0005,
         "expected ~0.6% false conflict rate at 70 t, got {p}"

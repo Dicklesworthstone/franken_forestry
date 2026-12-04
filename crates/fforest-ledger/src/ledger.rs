@@ -14,6 +14,8 @@ use std::fmt;
 pub const FORMAT_VERSION: u16 = 1;
 pub const HEAD_BYTES: usize = 56;
 
+#[path = "ledger/guard.rs"]
+pub mod guard;
 #[path = "ledger/store.rs"]
 pub mod store;
 #[path = "ledger/worlds.rs"]

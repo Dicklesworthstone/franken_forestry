@@ -1026,6 +1026,7 @@ impl CellJournal {
             .values()
             .flat_map(|record| std::iter::once(record.body).chain(record.cites.iter().copied()))
             .collect();
+        let superseded = crate::ledger::guard::superseded_map(anchored);
         let mut verified = BTreeSet::new();
         let mut cited_records = BTreeMap::new();
         for record in records {
@@ -1042,8 +1043,8 @@ impl CellJournal {
                 self.ensure_cas_durable(&cas, record.body)?;
             }
             for &cite in &record.cites {
-                if let Some(record) = anchored.get(&cite) {
-                    cited_records.insert(cite, record.clone());
+                if let Some(target_record) = anchored.get(&cite) {
+                    cited_records.insert(cite, target_record.clone());
                     continue;
                 }
                 if !visible_roots.contains(&cite) {
@@ -1066,7 +1067,24 @@ impl CellJournal {
                 }
             }
         }
-        self.ensure_record_dependencies(cited_records)
+        self.ensure_record_dependencies(cited_records)?;
+        for record in records {
+            for &cite in &record.cites {
+                if let Some(&superseding) = superseded.get(&cite) {
+                    return Err(StoreError::refused_at(
+                        214,
+                        6,
+                        format!("ledger.cites.{}", cite.to_hex()),
+                        format!(
+                            "dependency {} was superseded at the supplied anchor by {}",
+                            cite.to_hex(),
+                            superseding.to_hex()
+                        ),
+                    ));
+                }
+            }
+        }
+        Ok(())
     }
 
     fn read_head(&self) -> Result<Option<CommittedHead>, StoreError> {

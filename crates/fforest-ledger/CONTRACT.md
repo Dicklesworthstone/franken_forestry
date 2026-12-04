@@ -21,10 +21,12 @@ and v2 `fforest_verify::forecast::SegmentKey`.
 `witness` owns `FMT-WITNESS-1` witness receipts, `GitReceive` Ed25519 token verification,
 `WitnessKeys` loading, offline verification (`verify_offline`), and `gate_eligible` (`FFOREST-REF-225`)
 (BD-068, OPEN-AUTH-10).
+`humanact` owns `fforest_ledger::humanact::verify`, the sole capability-gated mint of `VerifiedHumanAct`,
+checking `registries/human_keys.toml` (`FFOREST-REF-247` / `325`) (BD-063, B3D-WP-02b-26).
 
 Projection state lives only in memory. The framework does not write a database, persist a cache, import
-previously exported state, or delete any storage. Domain-specific semantic admission, HumanAct
-signature verification, replay execution and forecast-registry policy are separate work.
+previously exported state, or delete any storage. Domain-specific semantic admission, replay execution
+and forecast-registry policy are separate work.
 
 ## Public types and formats
 
@@ -135,6 +137,27 @@ These are disposable derived bytes, not a new authoritative ledger format.
   `tenant`), refusing `FFOREST-REF-308` (`WorldMismatch`, exit 7) naming both worlds before any mutation. Opening
   without an explicit `WorldKind` (`open_optional(..., None, ...)` / `require_explicit_world(None)`) refuses `308`.
 
+### G-LEDGER guard and `humanact::verify` (BD-063)
+
+- `ledger::guard`: `check_commit_at_anchor`, `check_commit_on_disk`, `load_anchored_records`, `superseded_map`.
+  Resolves `LedgerRecord.cites` strictly at the supplied `Anchor` (never wall-clock now) without decoding any
+  record body, and never repairs missing or corrupt bytes in place. Refusal order: integrity (`FFOREST-REF-218`,
+  exit 8), then references (`FFOREST-REF-217`, exit 6) and stale basis (`FFOREST-REF-214`, exit 6, populating
+  `Refusal.stale_refs`), then expected-head fence (`FFOREST-REF-238`, exit 6).
+- `humanact`: `HumanKeys::load` (parsing `registries/human_keys.toml` under §30.6 TOML subset), `HumanActBody`,
+  `signing_bytes_for`, `verify`, `verify_from_cas`. `humanact::verify` is the sole permitted mint site of
+  `fforest_claim::claim::assess::VerifiedHumanAct` (`xtask check-caps`). Real-world acts refuse
+  `FFOREST-REF-325` (exit 7) before key lookup until OPEN-AUTH-1 closes; any other check failure refuses
+  `FFOREST-REF-247` (exit 7).
+- `FMT-LEDGER-1/humanact` signing-bytes golden (synthetic seed `[0x55;32]`, pub
+  `c6822637c7d310ec57627be00ba259d253749f4aaf644470cffbe53a35f73242`, `key_id`
+  `b4c1ece898ece24e24e601232f95c6a18971689a0dd669e6d78218537c21c389`, `scope = [0xAA;32]`, `subject = [0xBB;32]`,
+  `effective = 1772323200000000` µs, `act = "approve-fixture-case"`):
+  - message (`FMT-LEDGER-1/humanact\0` || P-8 `{act,effective,scope,subject}`):
+    `464d542d4c45444745522d312f68756d616e616374007b22616374223a22617070726f76652d666978747572652d63617365222c22656666656374697665223a313737323332333230303030303030302c2273636f7065223a2261616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161222c227375626a656374223a2262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262227d`
+  - Ed25519 signature:
+    `c3db98f14ecf4190cc06ac16b3b24201d168b7331d1f0845b6c20c8c9455726f8d11d5a9692b788d2b4bcf01fdb538239624b3899f9f1de030b29089a75eb101`
+
 `CasStore::open` does not create files, including when its base is absent.
 `verify`, `verify_tree`, `get` and `reachable` verify FMT-CAS-1 hashes and framing
 without locks, writes, fsync or repairs. `verify_tree` returns both `CasObject`
@@ -202,7 +225,11 @@ failures are explicit projection API errors, not invented catalogue refusals.
 
 Corrupt or missing committed content, malformed headers, wrong worlds and
 digest mismatches return FFOREST-REF-218 / exit 8. New unresolved commit
-citations return 217 / exit 6; stale heads return 238 / exit 6. Insufficient
+citations return FFOREST-REF-217 / exit 6; citations superseded at the anchor
+return FFOREST-REF-214 / exit 6 with `stale_refs` naming the superseded
+dependency; stale heads return FFOREST-REF-238 / exit 6. Unverified HumanAct
+records return FFOREST-REF-247 / exit 7, and Real-world HumanActs return
+FFOREST-REF-325 / exit 7 until OPEN-AUTH-1 closes. Insufficient
 determinism class, ThreadVariant certification, unlisted kernels, or class-cap
 violations return FFOREST-REF-220 / exit 3; unwitnessed or gate-ineligible non-Sim
 receipts (including `HarnessVirtual`, unadmitted `Rfc3161Tsa`, `at.hi >= earliest_available_lo`,
@@ -238,7 +265,8 @@ opens Real operation.
 ## Stack, lifts and analogues
 
 Std-only S1 code consuming S0 identifiers, canonical JSON, time, refusal metadata, CAS/hash framing,
-and K4 `fforest-verify::forecast` (`SegmentKey`, `StoredSegment`; §31.5 permits S1 -> K0..K4).
+K0 `fforest-claim` (`VerifiedHumanAct`, capability-gated to `fforest-ledger::humanact`), and
+K4 `fforest-verify::forecast` (`SegmentKey`, `StoredSegment`; §31.5 permits S1 -> K0..K4).
 No new external dependency, runtime, clock, random generator, thread or process is introduced.
 
 ## Verbs and gates

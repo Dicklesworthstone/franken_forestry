@@ -2,6 +2,7 @@
 
 pub mod cas;
 mod ed25519;
+pub mod humanact;
 pub mod ledger;
 pub mod principal;
 pub mod projection;

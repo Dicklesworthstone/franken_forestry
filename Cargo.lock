@@ -511,6 +511,7 @@ dependencies = [
 name = "fforest-ledger"
 version = "0.0.0"
 dependencies = [
+ "fforest-claim",
  "fforest-core",
  "fforest-verify",
 ]

@@ -1,0 +1,13 @@
+# registries/human_keys.toml (§12.4, App. H.1, BD-063, B3D-WP-02b-26; §30.6 TOML subset).
+# One [[key]] row per Human HumanAct signing key; the owner supplies real rows.
+# Until the owner populates rows, every HumanAct against the shipped registry refuses FFOREST-REF-247 (exit 7),
+# and every Real-world HumanAct refuses FFOREST-REF-325 (exit 7) until OPEN-AUTH-1 closes.
+#
+# Schema:
+# [[key]]
+# person = "<PersonId>"                 # Principal::Human person matching HumanAct.actor
+# key_id = "<64 hex>"                   # SHA-256(public_key); equals HumanAct.key
+# public_key = "<64 hex>"               # 32-byte Ed25519 public key
+# worlds = ["Sim", "Replay", "Shadow"]  # permitted WorldKind names (Real refuses 325)
+# not_before = "<RFC 3339 UTC, Z>"      # half-open validity window [not_before, not_after)
+# not_after = "<RFC 3339 UTC, Z>"

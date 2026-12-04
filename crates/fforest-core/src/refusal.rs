@@ -12,6 +12,7 @@ use crate::ids::{
     AnchorError, Digest32, IdError, IdRegistryError, RegistryRef, RoleId, TypedId, VerbId,
 };
 
+mod absence;
 mod availability;
 mod calendar;
 mod catalogue;
@@ -542,6 +543,9 @@ fn context_teaching(
         return Ok(Some(teaching));
     }
     if let Some(teaching) = conservation::teaching(code, where_)? {
+        return Ok(Some(teaching));
+    }
+    if let Some(teaching) = absence::teaching(code, where_)? {
         return Ok(Some(teaching));
     }
     uu::teaching(code, where_)

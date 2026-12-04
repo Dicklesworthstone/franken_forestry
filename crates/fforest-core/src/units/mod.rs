@@ -312,4 +312,21 @@ mod tests {
         assert!(Interval::new(1.0, f64::NAN).is_err());
         assert!(Interval::new(1, 1).unwrap().contains(&1));
     }
+    #[test]
+    fn decay_law_variants() {
+        use crate::canonical::{from_bytes, to_bytes};
+        use crate::time::Days;
+        for law in [
+            DecayLaw::StepAfterSeasons(0),
+            DecayLaw::StepAfterSeasons(1),
+            DecayLaw::StepAfterSeasons(3),
+            DecayLaw::LinearToZero(Days(0)),
+            DecayLaw::LinearToZero(Days(90)),
+        ] {
+            let bytes = to_bytes(&law).unwrap();
+            assert_eq!(from_bytes::<DecayLaw>(&bytes).unwrap(), law);
+        }
+        assert!(from_bytes::<DecayLaw>(br#"{"Exponential":1}"#).is_err());
+        assert!(from_bytes::<DecayLaw>(br#"{"StepAfterSeasons":-1}"#).is_err());
+    }
 }

@@ -2,13 +2,19 @@
 //! Geometry, observation-model admission and calendars remain the caller's
 //! responsibility. No historical posterior is erased when clearance expires.
 
+use crate::claim::interval::{ClaimInterval, IntervalEnds, IntervalKind, IntervalMetadata};
+use crate::claim::representation::Representation;
 use crate::claim::state::AbsenceClass;
+use crate::claim::support::{Support, SupportAtoms};
 use fforest_core::canonical::{self, Canonical, Error, Value, obj, require_fields};
-use fforest_core::ids::Digest32;
-use fforest_core::refusal::RefusalCode;
-use fforest_core::time::{ForestTime, TimeInterval};
-use fforest_core::units::{DecayLaw, Interval, Ratio};
+use fforest_core::ids::{CellId, Digest32};
+use fforest_core::refusal::{REF_122, REF_218, Refusal, RefusalCode};
+use fforest_core::time::{ForestTime, GrowthCalendar, TimeInterval};
+use fforest_core::units::{DecayLaw, ExactQty, Interval, Known, MeasUnit, Ratio};
 use std::{collections::BTreeMap, fmt};
+
+/// Dimensionless unit `1` in `registries/units.toml`.
+pub const DIMENSIONLESS_UNIT: MeasUnit = MeasUnit(21);
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum AbsenceError {
@@ -27,10 +33,43 @@ pub enum AbsenceError {
     SurveyNotComplete,
     InvalidExpiry,
     PositiveDetection,
+    ModelDigestMismatch,
+    UnknownCoverage,
 }
 impl AbsenceError {
     pub const fn code(&self) -> RefusalCode {
         RefusalCode(122)
+    }
+
+    pub fn locator(&self) -> String {
+        match self {
+            Self::Probability { field } => format!("absence/probability/{field}"),
+            Self::UninformativeSensitivity => "absence/uninformative_sensitivity".into(),
+            Self::ImpossibleObservation => "absence/impossible_observation".into(),
+            Self::ArithmeticOverflow => "absence/overflow".into(),
+            Self::JointLawMissing { group } => format!("absence/joint_law_missing/{group}"),
+            Self::DuplicateJointLaw { group } => format!("absence/duplicate_joint_law/{group}"),
+            Self::InconsistentGroup { group } => format!("absence/inconsistent_group/{group}"),
+            Self::UnsupportedExtent => "absence/unsupported_extent".into(),
+            Self::InvalidCoverage => "absence/invalid_coverage".into(),
+            Self::InsufficientCoverage => "absence/insufficient_coverage".into(),
+            Self::InsufficientSensitivity => "absence/insufficient_sensitivity".into(),
+            Self::Expired => "absence/expired".into(),
+            Self::SurveyNotComplete => "absence/survey_not_complete".into(),
+            Self::InvalidExpiry => "absence/invalid_expiry".into(),
+            Self::PositiveDetection => "absence/positive_detection".into(),
+            Self::ModelDigestMismatch => "absence/model_digest_mismatch".into(),
+            Self::UnknownCoverage => "absence/unknown_coverage".into(),
+        }
+    }
+
+    pub fn to_refusal(&self) -> Refusal {
+        Refusal::at(REF_122, self.locator()).expect("registered G-ABS 122 locator")
+    }
+}
+impl From<AbsenceError> for Refusal {
+    fn from(value: AbsenceError) -> Self {
+        value.to_refusal()
     }
 }
 impl fmt::Display for AbsenceError {
@@ -51,6 +90,8 @@ impl fmt::Display for AbsenceError {
             Self::SurveyNotComplete=>f.write_str("clearance cannot use a survey whose observation window has not ended"),
             Self::InvalidExpiry=>f.write_str("clearance expiry must follow the observation window"),
             Self::PositiveDetection=>f.write_str("a positive detection cannot establish absence clearance"),
+            Self::ModelDigestMismatch=>f.write_str("observation model digest does not match SurveyLikelihood.observation_model"),
+            Self::UnknownCoverage=>f.write_str("integer cm^2 coverage atoms are unknown; unknown coverage never clears"),
         }
     }
 }
@@ -376,6 +417,15 @@ pub struct ClearancePolicy {
     pub decay: DecayLaw,
 }
 impl ClearancePolicy {
+    pub fn new(q_min: Ratio, min_coverage: Ratio, decay: DecayLaw) -> Result<Self, AbsenceError> {
+        let c = Self {
+            q_min,
+            min_coverage,
+            decay,
+        };
+        c.check()?;
+        Ok(c)
+    }
     pub fn with_default_q_min(min_coverage: Ratio, decay: DecayLaw) -> Result<Self, AbsenceError> {
         let c = Self {
             q_min: Ratio::new(1, 2).expect("constant"),
@@ -389,6 +439,364 @@ impl ClearancePolicy {
         probability(self.q_min, "q_min")?;
         probability(self.min_coverage, "min_coverage")
     }
+}
+
+impl Canonical for ClearancePolicy {
+    fn to_value(&self) -> Value {
+        obj([
+            ("decay", self.decay.to_value()),
+            ("min_coverage", self.min_coverage.to_value()),
+            ("q_min", self.q_min.to_value()),
+        ])
+    }
+    fn from_value(v: &Value) -> Result<Self, Error> {
+        require_fields(v, &["decay", "min_coverage", "q_min"])?;
+        Self::new(
+            Ratio::from_value(v.get("q_min").expect("checked field"))?,
+            Ratio::from_value(v.get("min_coverage").expect("checked field"))?,
+            DecayLaw::from_value(v.get("decay").expect("checked field"))?,
+        )
+        .map_err(|e| Error::new(0, e.to_string()))
+    }
+}
+
+/// Strict P-8 decoder for [`ClearancePolicy`] (refuses 218 if `min_coverage` is missing or invalid).
+pub fn decode_clearance_policy(bytes: &[u8]) -> Result<ClearancePolicy, Refusal> {
+    canonical::from_bytes::<ClearancePolicy>(bytes)
+        .map_err(|_| Refusal::at(REF_218, "absence.clearance_policy").expect("registered 218"))
+}
+
+/// FMT-SURVEYLIK-1 negative-survey likelihood record (§7.4, BD-047).
+/// Historical likelihood and footprint survive unchanged after clearance expiry.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SurveyLikelihood {
+    observed: TimeInterval,
+    footprint: Support,
+    effort: Digest32,
+    observation_model: Digest32,
+    transition_model: Option<Digest32>,
+    clearance_expires: ForestTime,
+}
+
+impl SurveyLikelihood {
+    pub fn new(
+        observed: TimeInterval,
+        footprint: Support,
+        effort: Digest32,
+        observation_model: Digest32,
+        transition_model: Option<Digest32>,
+        clearance_expires: ForestTime,
+    ) -> Result<Self, Refusal> {
+        if clearance_expires <= observed.end() {
+            return Err(AbsenceError::InvalidExpiry.to_refusal());
+        }
+        canonical::to_bytes(&footprint)
+            .map_err(|_| Refusal::at(REF_218, "surveylik.footprint").expect("registered 218"))?;
+        Ok(Self {
+            observed,
+            footprint,
+            effort,
+            observation_model,
+            transition_model,
+            clearance_expires,
+        })
+    }
+
+    pub const fn observed(&self) -> TimeInterval {
+        self.observed
+    }
+    pub fn footprint(&self) -> &Support {
+        &self.footprint
+    }
+    pub const fn effort(&self) -> Digest32 {
+        self.effort
+    }
+    pub const fn observation_model(&self) -> Digest32 {
+        self.observation_model
+    }
+    pub const fn transition_model(&self) -> Option<Digest32> {
+        self.transition_model
+    }
+    pub const fn clearance_expires(&self) -> ForestTime {
+        self.clearance_expires
+    }
+}
+
+impl Canonical for SurveyLikelihood {
+    fn to_value(&self) -> Value {
+        obj([
+            ("clearance_expires", self.clearance_expires.to_value()),
+            ("effort", self.effort.to_value()),
+            ("footprint", self.footprint.to_value()),
+            ("observation_model", self.observation_model.to_value()),
+            ("observed", self.observed.to_value()),
+            ("transition_model", self.transition_model.to_value()),
+        ])
+    }
+
+    fn from_value(v: &Value) -> Result<Self, Error> {
+        require_fields(
+            v,
+            &[
+                "clearance_expires",
+                "effort",
+                "footprint",
+                "observation_model",
+                "observed",
+                "transition_model",
+            ],
+        )?;
+        let observed = TimeInterval::from_value(v.get("observed").expect("checked field"))?;
+        let footprint = Support::from_value(v.get("footprint").expect("checked field"))?;
+        let effort = Digest32::from_value(v.get("effort").expect("checked field"))?;
+        let observation_model =
+            Digest32::from_value(v.get("observation_model").expect("checked field"))?;
+        let transition_model =
+            Option::<Digest32>::from_value(v.get("transition_model").expect("checked field"))?;
+        let clearance_expires =
+            ForestTime::from_value(v.get("clearance_expires").expect("checked field"))?;
+        if clearance_expires <= observed.end() {
+            return Err(Error::new(
+                0,
+                "SurveyLikelihood clearance_expires must be strictly after observed.end",
+            ));
+        }
+        Ok(Self {
+            observed,
+            footprint,
+            effort,
+            observation_model,
+            transition_model,
+            clearance_expires,
+        })
+    }
+}
+
+/// FMT-SURVEYLIK-1 P-8 JSON v1 codec and digest (`BLAKE3 derive_key("FMT-SURVEYLIK-1")`).
+pub mod surveylik {
+    use super::*;
+
+    pub fn encode(s: &SurveyLikelihood) -> Vec<u8> {
+        canonical::to_bytes(s).expect("validated SurveyLikelihood encodes canonically")
+    }
+
+    pub fn decode(bytes: &[u8]) -> Result<SurveyLikelihood, Refusal> {
+        canonical::from_bytes::<SurveyLikelihood>(bytes)
+            .map_err(|_| Refusal::at(REF_218, "surveylik.decode").expect("registered 218"))
+    }
+
+    pub fn digest(s: &SurveyLikelihood) -> Digest32 {
+        Digest32::derive("FMT-SURVEYLIK-1", &encode(s))
+    }
+}
+
+/// Default operational clearance expiry (B3D-WP-01a-54 (3), OPEN-CLAIM-1 / OPEN-RISK-2):
+/// the first `GrowthCalendar::year_boundary` midnight UTC strictly after `observed.end()`.
+pub fn default_expiry(observed: &TimeInterval, cal: &GrowthCalendar) -> Result<ForestTime, Refusal> {
+    let (end_date, _) = observed.end().to_civil();
+    let this_year_boundary = cal.year_boundary().in_year(end_date.year());
+    let this_year_time = ForestTime::from_civil(this_year_boundary, 0)
+        .ok_or_else(|| AbsenceError::InvalidExpiry.to_refusal())?;
+    if this_year_time > observed.end() {
+        return Ok(this_year_time);
+    }
+    let next_year = end_date
+        .year()
+        .checked_add(1)
+        .ok_or_else(|| AbsenceError::InvalidExpiry.to_refusal())?;
+    let next_year_boundary = cal.year_boundary().in_year(next_year);
+    ForestTime::from_civil(next_year_boundary, 0)
+        .ok_or_else(|| AbsenceError::InvalidExpiry.to_refusal())
+}
+
+/// Manski [0, 1] partial-identification occupancy interval for A4 or no-transition occupancy
+/// (B3D-WP-01a-74 (1), B3D-WP-01a-54 (2)): `PartialIdentification`, `Closed { 0, 1 }` in
+/// dimensionless unit `1` (`MeasUnit(21)`), `level: None`.
+pub fn a4_occupancy_interval(meta: IntervalMetadata) -> Result<ClaimInterval, Refusal> {
+    ClaimInterval::new(
+        IntervalEnds::Closed {
+            lo: ExactQty::new(0, 0, DIMENSIONLESS_UNIT),
+            hi: ExactQty::new(1, 0, DIMENSIONLESS_UNIT),
+        },
+        IntervalKind::PartialIdentification,
+        None,
+        meta,
+        DIMENSIONLESS_UNIT,
+    )
+    .map_err(|_| Refusal::at(REF_218, "absence.a4_interval").expect("registered 218"))
+}
+
+/// A4 occupancy claim representation (`Representation::Interval` of `a4_occupancy_interval`).
+pub fn a4_occupancy_representation(meta: IntervalMetadata) -> Result<Representation, Refusal> {
+    Ok(Representation::Interval(a4_occupancy_interval(meta)?))
+}
+
+fn ratio_to_outward_exact(r: Ratio, ceil: bool) -> ExactQty {
+    if r == Ratio::ZERO {
+        return ExactQty::new(0, 0, DIMENSIONLESS_UNIT);
+    }
+    if r == Ratio::ONE {
+        return ExactQty::new(1, 0, DIMENSIONLESS_UNIT);
+    }
+    const SCALE: u8 = 9;
+    const FACTOR: u128 = 1_000_000_000;
+    let num = u128::try_from(r.num()).expect("probability in [0, 1]");
+    let den = u128::from(r.den());
+    let scaled = num * FACTOR;
+    let m = if ceil {
+        scaled.div_ceil(den)
+    } else {
+        scaled / den
+    };
+    ExactQty::new(m as i128, SCALE, DIMENSIONLESS_UNIT)
+}
+
+/// Build the `ClaimInterval` for present occupancy given survey-time posterior `p`
+/// and optional `OccupancyTransition`. With `None`, returns `PartialIdentification`
+/// `Closed { 0, 1 }` in unit `1` (`MeasUnit(21)`) with `level: None` (B3D-WP-01a-54 (2)).
+pub fn present_occupancy_interval(
+    p: Ratio,
+    transition: Option<&OccupancyTransition>,
+    meta: IntervalMetadata,
+) -> Result<ClaimInterval, Refusal> {
+    let bounds = present_occupancy(p, transition).map_err(|e| e.to_refusal())?;
+    let lo = ratio_to_outward_exact(*bounds.lo(), false);
+    let hi = ratio_to_outward_exact(*bounds.hi(), true);
+    ClaimInterval::new(
+        IntervalEnds::Closed { lo, hi },
+        IntervalKind::PartialIdentification,
+        None,
+        meta,
+        DIMENSIONLESS_UNIT,
+    )
+    .map_err(|_| Refusal::at(REF_218, "absence.present_occupancy_interval").expect("registered 218"))
+}
+
+fn collect_atoms(
+    atoms: &dyn SupportAtoms,
+    support: &Support,
+) -> Result<(BTreeMap<(CellId, u16), u32>, u64), Refusal> {
+    let Some(landbase) = support.landbase else {
+        return Err(AbsenceError::UnsupportedExtent.to_refusal());
+    };
+    let Known::Is(rows) = atoms.atoms(landbase, &support.space, &support.time) else {
+        return Err(AbsenceError::UnknownCoverage.to_refusal());
+    };
+    let mut map = BTreeMap::new();
+    let mut total = 0_u64;
+    for (cell, idx, area) in rows {
+        if map.insert((cell, idx), area).is_some() {
+            return Err(AbsenceError::InvalidCoverage.to_refusal());
+        }
+        total = total
+            .checked_add(u64::from(area))
+            .ok_or_else(|| AbsenceError::ArithmeticOverflow.to_refusal())?;
+    }
+    Ok((map, total))
+}
+
+/// Split a partial-unit negative survey by exact integer cm² atoms (B3 §21.5):
+/// returns the surveyed partition classified by `facts` (e.g. `A2`) and the
+/// unsurveyed remainder classified `A0`, each with its exact integer cm² area.
+pub fn classify_partial_unit(
+    facts: &EffortFacts,
+    surveyed: &Support,
+    unit: &Support,
+    remainder: &Support,
+    atoms: &dyn SupportAtoms,
+) -> Result<Vec<(Support, AbsenceClass, u64)>, Refusal> {
+    if unit.landbase.is_none()
+        || surveyed.landbase != unit.landbase
+        || remainder.landbase != unit.landbase
+    {
+        return Err(AbsenceError::UnsupportedExtent.to_refusal());
+    }
+    let (unit_map, unit_area) = collect_atoms(atoms, unit)?;
+    let (surv_map, surv_area) = collect_atoms(atoms, surveyed)?;
+    let (rem_map, rem_area) = collect_atoms(atoms, remainder)?;
+    if unit_area == 0 {
+        return Err(AbsenceError::InvalidCoverage.to_refusal());
+    }
+    // Verify surveyed and remainder are disjoint and partition unit exactly.
+    for (key, area) in &surv_map {
+        if rem_map.contains_key(key) || unit_map.get(key) != Some(area) {
+            return Err(AbsenceError::InvalidCoverage.to_refusal());
+        }
+    }
+    for (key, area) in &rem_map {
+        if unit_map.get(key) != Some(area) {
+            return Err(AbsenceError::InvalidCoverage.to_refusal());
+        }
+    }
+    if surv_map.len() + rem_map.len() != unit_map.len()
+        || surv_area.checked_add(rem_area) != Some(unit_area)
+    {
+        return Err(AbsenceError::InvalidCoverage.to_refusal());
+    }
+    let surveyed_class = classify(facts).map_err(|e| e.to_refusal())?;
+    let mut out = Vec::new();
+    if surv_area > 0 {
+        out.push((surveyed.clone(), surveyed_class, surv_area));
+    }
+    if rem_area > 0 {
+        out.push((remainder.clone(), AbsenceClass::A0, rem_area));
+    }
+    Ok(out)
+}
+
+/// Full G-ABS (FFOREST-REF-122) clearance check binding `SurveyLikelihood`,
+/// `ObservationModel`, `ClearancePolicy`, target `unit`, decision time `at`,
+/// season match, observation kind, and exact `SupportAtoms` integer cm² coverage.
+#[allow(clippy::too_many_arguments)]
+pub fn clearance_survey(
+    s: &SurveyLikelihood,
+    m: &ObservationModel,
+    c: &ClearancePolicy,
+    unit: &Support,
+    at: ForestTime,
+    in_season: bool,
+    observation: SurveyObservation,
+    atoms: &dyn SupportAtoms,
+) -> Result<ClearanceOk, Refusal> {
+    m.check().map_err(|e| e.to_refusal())?;
+    c.check().map_err(|e| e.to_refusal())?;
+    let expected_digest = m
+        .digest()
+        .map_err(|_| AbsenceError::ModelDigestMismatch.to_refusal())?;
+    if s.observation_model() != expected_digest {
+        return Err(AbsenceError::ModelDigestMismatch.to_refusal());
+    }
+    if !in_season || s.footprint().landbase != unit.landbase {
+        return Err(AbsenceError::UnsupportedExtent.to_refusal());
+    }
+    let (unit_map, unit_area) = collect_atoms(atoms, unit)?;
+    let (surv_map, _) = collect_atoms(atoms, s.footprint())?;
+    if unit_area == 0 {
+        return Err(AbsenceError::InvalidCoverage.to_refusal());
+    }
+    let mut overlap_cm2 = 0_u64;
+    for (key, unit_atom_area) in &unit_map {
+        if let Some(surv_atom_area) = surv_map.get(key) {
+            if surv_atom_area != unit_atom_area {
+                return Err(AbsenceError::InvalidCoverage.to_refusal());
+            }
+            overlap_cm2 = overlap_cm2
+                .checked_add(u64::from(*unit_atom_area))
+                .ok_or_else(|| AbsenceError::ArithmeticOverflow.to_refusal())?;
+        }
+    }
+    if overlap_cm2 == 0 {
+        return Err(AbsenceError::UnsupportedExtent.to_refusal());
+    }
+    let coverage = Coverage::new(overlap_cm2, unit_area).map_err(|e| e.to_refusal())?;
+    let facts = ClearanceFacts {
+        observed: s.observed(),
+        clearance_expires: s.clearance_expires(),
+        extent_and_season_match: in_season && overlap_cm2 > 0,
+        observation,
+        coverage,
+    };
+    clearance(&facts, m, c, at).map_err(|e| e.to_refusal())
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -498,241 +906,6 @@ pub fn clearance(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    fn r(n: i64, d: i64) -> Ratio {
-        Ratio::new(n, d).unwrap()
-    }
-    fn m(q: Ratio) -> ObservationModel {
-        ObservationModel::new(q, Ratio::ZERO, None).unwrap()
-    }
-    #[test]
-    fn known_answers_are_exact_not_rounded() {
-        assert_eq!(
-            posterior_after_negative(r(1, 2), &m(r(2, 5))).unwrap(),
-            r(3, 8)
-        );
-        let past = posterior_after_negative(r(3, 10), &m(r(4, 5))).unwrap();
-        assert_eq!(past, r(3, 38));
-        assert_eq!(propagate(past, Ratio::ZERO, r(1, 5)).unwrap(), r(5, 19));
-        assert_eq!(
-            present_occupancy(past, None).unwrap().into_endpoints(),
-            (Ratio::ZERO, Ratio::ONE)
-        );
-    }
-    #[test]
-    fn repeat_visits_need_the_declared_joint_law() {
-        let group = Digest32([1; 32]);
-        let mut a = m(r(2, 5));
-        a.correlated_group = Some(group);
-        let visits = [a.clone(), a];
-        assert_eq!(
-            posterior_repeats(r(1, 2), &visits, &[]),
-            Err(AbsenceError::JointLawMissing { group })
-        );
-        assert_eq!(
-            posterior_repeats(
-                r(1, 2),
-                &visits,
-                &[JointLawRow {
-                    group,
-                    law: JointLaw::PerfectDependence
-                }]
-            )
-            .unwrap(),
-            r(3, 8)
-        );
-        assert_eq!(
-            posterior_repeats(
-                r(1, 2),
-                &visits,
-                &[JointLawRow {
-                    group,
-                    law: JointLaw::Independent
-                }]
-            )
-            .unwrap(),
-            r(9, 34)
-        );
-        let mut bad = visits.clone();
-        bad[1].f = r(1, 10);
-        assert!(matches!(
-            posterior_repeats(
-                r(1, 2),
-                &bad,
-                &[JointLawRow {
-                    group,
-                    law: JointLaw::Independent
-                }]
-            ),
-            Err(AbsenceError::InconsistentGroup { .. })
-        ));
-    }
-    #[test]
-    fn impossible_observations_and_uninformative_surveys_are_not_zero() {
-        assert_eq!(
-            posterior_after_negative(Ratio::ONE, &m(Ratio::ONE)),
-            Err(AbsenceError::ImpossibleObservation)
-        );
-        assert_eq!(
-            posterior_after_negative(r(1, 2), &m(Ratio::ZERO)),
-            Err(AbsenceError::UninformativeSensitivity)
-        );
-        assert_eq!(
-            posterior_after_negative(r(1, 2), &m(Ratio::ONE)).unwrap(),
-            Ratio::ZERO
-        );
-        assert!(ObservationModel::new(r(3, 2), Ratio::ZERO, None).is_err());
-    }
-    #[test]
-    fn exact_odds_cancel_before_bounded_storage() {
-        let model = ObservationModel::new(r(1, i64::MAX), r(1, i64::MAX), None).unwrap();
-        assert_eq!(posterior_after_negative(r(1, 2), &model).unwrap(), r(1, 2));
-        for a in 0..=5 {
-            for q in 1..=5 {
-                for f in 0..=5 {
-                    let pn = a * (5 - q);
-                    let an = (5 - a) * (5 - f);
-                    let got = posterior_after_negative(
-                        r(a, 5),
-                        &ObservationModel::new(r(q, 5), r(f, 5), None).unwrap(),
-                    );
-                    if pn + an == 0 {
-                        assert_eq!(got, Err(AbsenceError::ImpossibleObservation));
-                    } else {
-                        assert_eq!(got.unwrap(), r(pn, pn + an));
-                    }
-                }
-            }
-        }
-    }
-    #[test]
-    fn transition_bounds_enclose_every_parameter_corner() {
-        let t = OccupancyTransition {
-            colonization: Interval::new(r(1, 10), r(2, 5)).unwrap(),
-            extinction: Interval::new(r(1, 20), r(1, 4)).unwrap(),
-        };
-        let bounds = present_occupancy(r(3, 8), Some(&t)).unwrap();
-        for e in [*t.extinction.lo(), *t.extinction.hi()] {
-            for c in [*t.colonization.lo(), *t.colonization.hi()] {
-                assert!(bounds.contains(&propagate(r(3, 8), e, c).unwrap()));
-            }
-        }
-        assert_ne!(t.digest().unwrap(), m(r(3, 8)).digest().unwrap());
-        // The final result is simple even though multiplying the intermediate
-        // probability denominator by two would overflow Ratio storage.
-        assert_eq!(
-            propagate(Ratio::from_parts(1, u64::MAX).unwrap(), r(1, 2), r(1, 2)).unwrap(),
-            r(1, 2)
-        );
-    }
-
-    #[test]
-    fn clearance_refuses_future_positive_impossible_and_uncovered_surveys() {
-        let policy =
-            ClearancePolicy::with_default_q_min(Ratio::ZERO, DecayLaw::StepAfterSeasons(1))
-                .unwrap();
-        let mut facts = ClearanceFacts {
-            observed: TimeInterval::new(ForestTime::from_micros(1), ForestTime::from_micros(2))
-                .unwrap(),
-            clearance_expires: ForestTime::from_micros(10),
-            extent_and_season_match: true,
-            observation: SurveyObservation::NoDetection,
-            coverage: Coverage::new(1, 1).unwrap(),
-        };
-        assert_eq!(
-            clearance(&facts, &m(r(4, 5)), &policy, ForestTime::from_micros(1)),
-            Err(AbsenceError::SurveyNotComplete)
-        );
-        facts.observation = SurveyObservation::SubThresholdDetection;
-        assert_eq!(
-            clearance(&facts, &m(r(4, 5)), &policy, ForestTime::from_micros(2)),
-            Err(AbsenceError::PositiveDetection)
-        );
-        facts.observation = SurveyObservation::NoDetection;
-        let impossible = ObservationModel::new(Ratio::ONE, Ratio::ONE, None).unwrap();
-        assert_eq!(
-            clearance(&facts, &impossible, &policy, ForestTime::from_micros(2)),
-            Err(AbsenceError::ImpossibleObservation)
-        );
-        facts.coverage = Coverage::new(0, 1).unwrap();
-        assert_eq!(
-            clearance(&facts, &m(r(4, 5)), &policy, ForestTime::from_micros(2)),
-            Err(AbsenceError::InsufficientCoverage)
-        );
-    }
-
-    #[test]
-    fn observation_codec_is_strict_and_binding() {
-        let first = m(r(2, 5));
-        let bytes = canonical::to_bytes(&first).unwrap();
-        assert_eq!(
-            canonical::from_bytes::<ObservationModel>(&bytes).unwrap(),
-            first
-        );
-        assert_ne!(first.digest().unwrap(), m(r(3, 5)).digest().unwrap());
-        assert!(
-            canonical::from_bytes::<ObservationModel>(
-                br#"{"correlated_group":null,"f":"0/1","q":"2/4"}"#
-            )
-            .is_err()
-        );
-        let invalid = ObservationModel {
-            q: r(2, 1),
-            f: Ratio::ZERO,
-            correlated_group: None,
-        };
-        assert!(canonical::to_bytes(&invalid).is_err());
-    }
-    #[test]
-    fn low_sensitivity_informs_belief_but_never_clears() {
-        let model = m(r(2, 5));
-        let past = posterior_after_negative(r(1, 2), &model).unwrap();
-        let policy =
-            ClearancePolicy::with_default_q_min(Ratio::ONE, DecayLaw::StepAfterSeasons(1)).unwrap();
-        let mut facts = ClearanceFacts {
-            observed: TimeInterval::new(ForestTime::from_micros(1), ForestTime::from_micros(2))
-                .unwrap(),
-            clearance_expires: ForestTime::from_micros(10),
-            extent_and_season_match: true,
-            observation: SurveyObservation::NoDetection,
-            coverage: Coverage::new(1, 1).unwrap(),
-        };
-        assert_eq!(
-            clearance(&facts, &model, &policy, ForestTime::from_micros(3)),
-            Err(AbsenceError::InsufficientSensitivity)
-        );
-        assert!(clearance(&facts, &m(r(1, 2)), &policy, ForestTime::from_micros(3)).is_ok());
-        assert_eq!(
-            clearance(&facts, &m(r(1, 2)), &policy, ForestTime::from_micros(10)),
-            Err(AbsenceError::Expired)
-        );
-        assert_eq!(past, r(3, 8));
-        facts.coverage = Coverage::new(9, 10).unwrap();
-        assert_eq!(
-            clearance(&facts, &m(r(1, 2)), &policy, ForestTime::from_micros(3)),
-            Err(AbsenceError::InsufficientCoverage)
-        );
-    }
-    #[test]
-    fn classify_missing_effort_and_unknown_sensitivity_conservatively() {
-        let mut f = EffortFacts {
-            in_extent: false,
-            in_season: true,
-            effort_recorded: true,
-            q_detect: Some(r(4, 5)),
-            observation: SurveyObservation::NoDetection,
-        };
-        assert_eq!(classify(&f).unwrap(), AbsenceClass::A0);
-        f.in_extent = true;
-        f.q_detect = None;
-        assert_eq!(classify(&f).unwrap(), AbsenceClass::A1);
-        f.q_detect = Some(r(4, 5));
-        assert_eq!(classify(&f).unwrap(), AbsenceClass::A2);
-        f.effort_recorded = false;
-        assert_eq!(classify(&f).unwrap(), AbsenceClass::A4);
-        f.effort_recorded = true;
-        f.observation = SurveyObservation::SubThresholdDetection;
-        assert_eq!(classify(&f).unwrap(), AbsenceClass::A3);
-    }
-}
+mod props;
+#[cfg(test)]
+mod tests;

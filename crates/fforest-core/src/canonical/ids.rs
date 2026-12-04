@@ -411,6 +411,39 @@ impl Canonical for LedgerCell {
     }
 }
 
+impl Canonical for TileId {
+    fn to_value(&self) -> Value {
+        obj([("x", self.x.to_value()), ("y", self.y.to_value())])
+    }
+
+    fn from_value(value: &Value) -> Result<Self, Error> {
+        require_fields(value, &["x", "y"])?;
+        Ok(Self {
+            x: i32::from_value(value.get("x").expect("validated field set"))?,
+            y: i32::from_value(value.get("y").expect("validated field set"))?,
+        })
+    }
+}
+
+impl Canonical for CellId {
+    fn to_value(&self) -> Value {
+        obj([
+            ("col", self.col.to_value()),
+            ("row", self.row.to_value()),
+            ("tile", self.tile.to_value()),
+        ])
+    }
+
+    fn from_value(value: &Value) -> Result<Self, Error> {
+        require_fields(value, &["col", "row", "tile"])?;
+        Ok(Self {
+            tile: TileId::from_value(value.get("tile").expect("validated field set"))?,
+            row: u16::from_value(value.get("row").expect("validated field set"))?,
+            col: u16::from_value(value.get("col").expect("validated field set"))?,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

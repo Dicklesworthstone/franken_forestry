@@ -13,7 +13,7 @@
 //! no registered rule or estimator authority is implied by a DTO.
 
 use super::evidence;
-use fforest_core::canonical::{self, Canonical};
+use fforest_core::canonical::{self, Canonical, Error as CanonicalError, Value, obj, require_fields, variant};
 use fforest_core::ids::{
     BasketId, CellId, ClusterId, DocRef, DrawId, EvalId, FamilyDigest, Fips, GridId, LandbaseId,
     MixRuleId, OwnershipId, ParcelId, RegionId, SmzId, StandId, UnitId,
@@ -1033,6 +1033,175 @@ fn check_coverage(
         area_cm2: total,
         input_areas_cm2: input_areas,
     })
+}
+
+impl Canonical for GridSpec {
+    fn to_value(&self) -> Value {
+        obj([
+            ("id", self.id.to_value()),
+            ("side_m", self.side_m.to_value()),
+        ])
+    }
+
+    fn from_value(v: &Value) -> Result<Self, CanonicalError> {
+        require_fields(v, &["id", "side_m"])?;
+        Ok(Self {
+            id: GridId::from_value(v.get("id").expect("checked field"))?,
+            side_m: u32::from_value(v.get("side_m").expect("checked field"))?,
+        })
+    }
+}
+
+impl Canonical for CoarseSupport {
+    fn to_value(&self) -> Value {
+        match self {
+            Self::Grid { grid, cell } => variant(
+                "Grid",
+                obj([("cell", cell.to_value()), ("grid", grid.to_value())]),
+            ),
+            Self::County(fips) => variant("County", fips.to_value()),
+        }
+    }
+
+    fn from_value(v: &Value) -> Result<Self, CanonicalError> {
+        let f = v
+            .as_object()
+            .filter(|x| x.len() == 1)
+            .ok_or_else(|| CanonicalError::new(0, "CoarseSupport needs one variant"))?;
+        match f[0].0.as_str() {
+            "Grid" => {
+                require_fields(&f[0].1, &["cell", "grid"])?;
+                Ok(Self::Grid {
+                    grid: GridId::from_value(f[0].1.get("grid").expect("checked field"))?,
+                    cell: u32::from_value(f[0].1.get("cell").expect("checked field"))?,
+                })
+            }
+            "County" => Fips::from_value(&f[0].1).map(Self::County),
+            _ => Err(CanonicalError::new(0, "unknown CoarseSupport variant")),
+        }
+    }
+}
+
+impl Canonical for FuzzedPoint {
+    fn to_value(&self) -> Value {
+        obj([
+            ("coarse", self.coarse.to_value()),
+            ("grid", self.grid.to_value()),
+            ("radius_m", self.radius_m.to_value()),
+            ("swap_probability_ppm", self.swap_probability_ppm.to_value()),
+        ])
+    }
+
+    fn from_value(v: &Value) -> Result<Self, CanonicalError> {
+        require_fields(v, &["coarse", "grid", "radius_m", "swap_probability_ppm"])?;
+        let coarse = CoarseSupport::from_value(v.get("coarse").expect("checked field"))?;
+        let grid = Option::<GridSpec>::from_value(v.get("grid").expect("checked field"))?;
+        let radius_m = u32::from_value(v.get("radius_m").expect("checked field"))?;
+        let swap_probability_ppm =
+            u32::from_value(v.get("swap_probability_ppm").expect("checked field"))?;
+        Self::new(coarse, grid.as_ref(), radius_m, swap_probability_ppm)
+            .map_err(|e| CanonicalError::new(0, e.to_string()))
+    }
+}
+
+impl Canonical for TemporalSupport {
+    fn to_value(&self) -> Value {
+        match self {
+            Self::Instant(t) => variant("Instant", t.to_value()),
+            Self::Span(s) => variant("Span", s.to_value()),
+            Self::Period(p) => variant("Period", p.to_value()),
+            Self::Atemporal => Value::str("Atemporal"),
+        }
+    }
+
+    fn from_value(v: &Value) -> Result<Self, CanonicalError> {
+        if v.as_str() == Some("Atemporal") {
+            return Ok(Self::Atemporal);
+        }
+        let f = v
+            .as_object()
+            .filter(|x| x.len() == 1)
+            .ok_or_else(|| CanonicalError::new(0, "TemporalSupport needs one variant"))?;
+        match f[0].0.as_str() {
+            "Instant" => ForestTime::from_value(&f[0].1).map(Self::Instant),
+            "Span" => Interval::<ForestTime>::from_value(&f[0].1).map(Self::Span),
+            "Period" => PeriodId::from_value(&f[0].1).map(Self::Period),
+            _ => Err(CanonicalError::new(0, "unknown TemporalSupport variant")),
+        }
+    }
+}
+
+impl Canonical for SpatialSupport {
+    fn to_value(&self) -> Value {
+        match self {
+            Self::Cell(x) => variant("Cell", x.to_value()),
+            Self::Stand(x) => variant("Stand", x.to_value()),
+            Self::Unit(x) => variant("Unit", x.to_value()),
+            Self::Parcel(x) => variant("Parcel", x.to_value()),
+            Self::Smz(x) => variant("Smz", x.to_value()),
+            Self::Ownership(x) => variant("Ownership", x.to_value()),
+            Self::Basket(x) => variant("Basket", x.to_value()),
+            Self::County(x) => variant("County", x.to_value()),
+            Self::Region(x) => variant("Region", x.to_value()),
+            Self::NonSpatial => Value::str("NonSpatial"),
+            Self::FuzzedPoint(x) => variant("FuzzedPoint", x.to_value()),
+            Self::SealedWorld { family, draw } => variant(
+                "SealedWorld",
+                obj([("draw", draw.to_value()), ("family", family.to_value())]),
+            ),
+        }
+    }
+
+    fn from_value(v: &Value) -> Result<Self, CanonicalError> {
+        if v.as_str() == Some("NonSpatial") {
+            return Ok(Self::NonSpatial);
+        }
+        let f = v
+            .as_object()
+            .filter(|x| x.len() == 1)
+            .ok_or_else(|| CanonicalError::new(0, "SpatialSupport needs one variant"))?;
+        match f[0].0.as_str() {
+            "Cell" => CellId::from_value(&f[0].1).map(Self::Cell),
+            "Stand" => StandId::from_value(&f[0].1).map(Self::Stand),
+            "Unit" => UnitId::from_value(&f[0].1).map(Self::Unit),
+            "Parcel" => ParcelId::from_value(&f[0].1).map(Self::Parcel),
+            "Smz" => SmzId::from_value(&f[0].1).map(Self::Smz),
+            "Ownership" => OwnershipId::from_value(&f[0].1).map(Self::Ownership),
+            "Basket" => BasketId::from_value(&f[0].1).map(Self::Basket),
+            "County" => Fips::from_value(&f[0].1).map(Self::County),
+            "Region" => RegionId::from_value(&f[0].1).map(Self::Region),
+            "FuzzedPoint" => FuzzedPoint::from_value(&f[0].1).map(Self::FuzzedPoint),
+            "SealedWorld" => {
+                require_fields(&f[0].1, &["draw", "family"])?;
+                Ok(Self::SealedWorld {
+                    family: FamilyDigest::from_value(f[0].1.get("family").expect("checked field"))?,
+                    draw: DrawId::from_value(f[0].1.get("draw").expect("checked field"))?,
+                })
+            }
+            _ => Err(CanonicalError::new(0, "unknown SpatialSupport variant")),
+        }
+    }
+}
+
+impl Canonical for Support {
+    fn to_value(&self) -> Value {
+        obj([
+            ("cluster", self.cluster.to_value()),
+            ("landbase", self.landbase.to_value()),
+            ("space", self.space.to_value()),
+            ("time", self.time.to_value()),
+        ])
+    }
+
+    fn from_value(v: &Value) -> Result<Self, CanonicalError> {
+        require_fields(v, &["cluster", "landbase", "space", "time"])?;
+        let landbase = Option::<LandbaseId>::from_value(v.get("landbase").expect("checked field"))?;
+        let space = SpatialSupport::from_value(v.get("space").expect("checked field"))?;
+        let time = TemporalSupport::from_value(v.get("time").expect("checked field"))?;
+        let cluster = Option::<ClusterId>::from_value(v.get("cluster").expect("checked field"))?;
+        Self::new(landbase, space, time, cluster)
+            .map_err(|e| CanonicalError::new(0, e.to_string()))
+    }
 }
 
 #[cfg(test)]

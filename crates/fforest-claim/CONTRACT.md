@@ -147,10 +147,30 @@ these standalone bytes are not a full FMT-CLAIM-2 artifact or a certified region
 be supplied explicitly; there is no default "good" assessment. Input state projections must share the same time,
 anchor and policy. Constructing one neither verifies the referenced claim body nor grants calibration or authority.
 
-`ObservationModel` binds q, false-positive rate f and an optional correlated-group digest. `OccupancyTransition`
-binds closed probability intervals for colonization and extinction. Their strict P-8 bytes use the plan's
-`FMT-SURVEYLIK-1/observation` and `/transition` hash domains. They are inputs, not admission capabilities.
-The full FMT-SURVEYLIK-1 record awaits Support/SupportAtoms and calendar integration.
+### Negative evidence, `AbsenceClass` A0–A4, `FMT-SURVEYLIK-1` and G-ABS (BD-047)
+
+| Class | Enters likelihood as | State | Example |
+|---|---|---|---|
+| `A0` Not looked | Nothing | `NotObservable` | Outside 2025 IDS extent |
+| `A1` Zero/unknown sensitivity | No admitted informative likelihood | `NotObservable` | Unqualified aerial survey |
+| `A2` Sensitivity known, none found | `1−q` if present; `1−f` if absent | `Estimated` | Ground beetle survey |
+| `A3` Sub-threshold | Positive point, bounded mark | `Known` | Trap count below outbreak bar |
+| `A4` Unrecorded effort | Manski bounds (`PartialIdentification` `[0, 1]` in unit `1`) | `Unknown` | Cruised with no plots |
+
+`SurveyLikelihood` (`FMT-SURVEYLIK-1` P-8 JSON v1; `surveylik::{encode, decode, digest}` under
+`BLAKE3 derive_key("FMT-SURVEYLIK-1")`) binds `observed: TimeInterval`, canonical `footprint: Support`,
+`effort`, `observation_model` (`FMT-SURVEYLIK-1/observation` over `ObservationModel`), optional
+`transition_model` (`FMT-SURVEYLIK-1/transition` over `OccupancyTransition`), and `clearance_expires`.
+`ClearancePolicy` defaults `q_min = 1/2` (`with_default_q_min`), requires explicit `min_coverage`
+(missing `min_coverage` refuses `218`), and stores S0 `DecayLaw` as clearance metadata only.
+`default_expiry(&observed, &GrowthCalendar)` computes the first `year_boundary` midnight UTC strictly
+after `observed.end()` (B3D-WP-01a-54). `a4_occupancy_interval` and `present_occupancy_interval(_, None, _)`
+return `PartialIdentification` `Closed { 0, 1 }` in dimensionless unit `1` (`MeasUnit(21)`) with `level: None`.
+`classify_partial_unit` splits partial-unit negatives into surveyed `A2` and unsurveyed `A0` partitions by
+exact integer cm² atoms from `SupportAtoms`. `clearance_survey` and `clearance` enforce G-ABS (`FFOREST-REF-122`,
+exit 3) independently of historical belief (`posterior_after_negative`, `posterior_repeats`, `propagate`).
+Frozen goldens live under `tests/golden/absence/` with `SHA256SUMS`; `e2e/wp01_absence.sh` runs `absence_probe`
+across 234 cases including 200 planted A0/A1 cells rendering `not_observable`.
 
 `claim::support::check` consumes caller-supplied `SupportAtoms` and optional `AmendmentProof` facts.
 It admits matching temporal support, additivity, method, unit and basis identities, then proves
@@ -289,9 +309,11 @@ admitted joint-law/spatial integration exists. A successful projection is not an
 
 ## Refusals
 
-Survey failures expose typed `AbsenceError` with FFOREST-REF-122, including unsupported or missing joint laws,
-bad scope, insufficient sensitivity/coverage, impossible observations, expiry and arithmetic overflow. The future
-driver builds the full catalogue-backed envelope; no synthetic success is returned for a failed calculation.
+Survey failures expose typed `AbsenceError` and catalogue-backed `FFOREST-REF-122` (exit 3; `AbsenceError::to_refusal`
+with deterministic `absence/<reason>` teaching locators covering over-precise input overflow, sensitivity `q < q_min`,
+coverage `< min_coverage`, expiry, unsupported extent/season, missing/duplicate/inconsistent correlated groups,
+positive detection, model digest mismatch and unknown coverage); malformed `FMT-SURVEYLIK-1` or `ClearancePolicy`
+bytes refuse `FFOREST-REF-218` (exit 8).
 Interval construction exposes typed shape errors (`ClaimShapeError` / `IntervalError`), rendering 218/exit 8
 at decode boundaries and 110/exit 2 at verb-argument boundaries. A consumer must request the interval's exact
 kind: a Confidence interval cannot satisfy a Prediction request. FMT-CLAIM-1/2 decoding refuses FFOREST-REF-218
@@ -331,11 +353,10 @@ AOA identities, plus comparison and empty-fold behavior. The known-answer survey
 and 5/19 after the stated colonization transition.
 Expired clearance preserves the historical posterior. The future claim command cluster and gate records remain pending.
 
-Validation surface: `cargo test -p fforest-claim measurand` and the crate's compile-fail doctests.
-The known-answer matched outcomes (9,7) and (12,8) give exactly 3. Regression cases cover exhaustive
-family-transform combinations, noncanonical study bytes, unsupported identification, scope mismatches,
-intermediate values beyond i128, fractional means, mixed bases and exhausted arithmetic budgets.
-Full FMT-CLAIM codecs, BranchSpec hashing, registered family verbs and BD-046's gate/e2e evidence remain pending.
+Validation surface: `cargo test -p fforest-claim`, `cargo test -p fforest-core units::tests::decay_law_variants`,
+the crate's compile-fail doctests, `bash e2e/wp01_family.sh`, and `bash e2e/wp01_absence.sh`.
+The known-answer matched outcomes (9,7) and (12,8) give exactly 3; the negative-survey KATs give `3/8`, `3/38`,
+`5/19`, and `9/34` exactly. BD-050's unified NL-1…NL-14 `derive` engine and downstream verb/gate records remain pending.
 
 `cargo run -p fforest-claim --example causal_probe` decodes the frozen matched-pair fixture, admits
 its source-population design, computes `(9-7 + 12-8)/2 = 3` exactly, and demonstrates refusal 104

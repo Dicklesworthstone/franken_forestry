@@ -612,6 +612,23 @@ impl SiteCalendar {
     pub const fn day_boundary(&self) -> DayOffset {
         self.day_boundary
     }
+    /// Resolve `instant` into its site business day using pinned RFC 8536 TZif `zone` bytes.
+    ///
+    /// A local wall-clock time strictly earlier than `self.day_boundary` belongs to the
+    /// preceding local civil day, including across DST spring-forward and fall-back transitions.
+    pub fn business_day_of(
+        &self,
+        instant: super::ForestTime,
+        zone: &super::TzifZone,
+    ) -> Result<CivilDate, TimeError> {
+        let (local_date, local_micros, _) = zone.local_civil(instant)?;
+        let boundary_micros = u64::from(self.day_boundary.seconds()) * 1_000_000;
+        if local_micros < boundary_micros {
+            local_date.checked_add_days(-1).ok_or(TimeError::Overflow)
+        } else {
+            Ok(local_date)
+        }
+    }
 }
 
 impl Canonical for SiteCalendar {

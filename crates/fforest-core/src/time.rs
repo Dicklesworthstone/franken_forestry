@@ -46,6 +46,10 @@ pub use temporal::{
     require_available_by,
 };
 
+#[path = "time/tzif.rs"]
+pub mod tzif;
+pub use tzif::{TzifZone, ZoneInstantInfo};
+
 /// Every UTC civil day has this many microseconds (no leap seconds).
 pub const MICROS_PER_DAY: u64 = 86_400_000_000;
 /// `lcm(360, 365, 366) * MICROS_PER_DAY`, the maximum day-count denominator.
@@ -61,6 +65,7 @@ pub enum TimeError {
     BadDayOfYear { month: u8, day: u8 },
     CustomPeriodsDoNotTile,
     InvalidCalendar,
+    InvalidTzif,
     CalendarBoundaryMismatch,
     DayOffsetOutOfRange { secs: u32 },
     DenominatorOutsideL { den: u64 },
@@ -89,6 +94,7 @@ impl fmt::Display for TimeError {
                 f.write_str("custom periods must tile the civil year exactly once")
             }
             Self::InvalidCalendar => f.write_str("calendar source or region identity is invalid"),
+            Self::InvalidTzif => f.write_str("invalid RFC 8536 TZif v2/v3 time-zone data"),
             Self::CalendarBoundaryMismatch => {
                 f.write_str("period belongs to another source or calendar boundary")
             }
@@ -335,6 +341,22 @@ impl CivilDate {
     pub fn checked_add_days(self, days: i64) -> Option<Self> {
         let days = self.days_from_epoch().checked_add(days)?;
         Self::from_days_from_epoch(days).ok()
+    }
+
+    /// Day of week: `0` = Sunday through `6` = Saturday (proleptic Gregorian).
+    pub fn weekday(self) -> u8 {
+        (self.days_from_epoch() + 4).rem_euclid(7) as u8
+    }
+
+    /// 1-based ordinal day of the Gregorian year (`1..=365`, or `1..=366` in leap years).
+    pub const fn day_of_year(self) -> u16 {
+        const BEFORE_MONTH: [u16; 12] = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+        let leap_adj = if self.month > 2 && is_leap_year(self.year) {
+            1
+        } else {
+            0
+        };
+        BEFORE_MONTH[(self.month - 1) as usize] + leap_adj + self.day as u16
     }
 }
 

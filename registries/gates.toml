@@ -685,6 +685,16 @@ operating_curve = []
 milestone = "M0"
 scope = "quarterly"
 [[gate]]
+id = "GATE-TIME-01"
+claim = "KnownAnswer"
+owner = "8.7"
+threshold = "Calendar and ForestTime KATs; zero as_of leaks (M0). Pass = 100%"
+arms = []
+operating_curve = []
+[[gate.runs]]
+milestone = "M0"
+scope = "time"
+[[gate]]
 id = "GATE-VAL-01"
 claim = "KnownAnswer"
 owner = "20.12"

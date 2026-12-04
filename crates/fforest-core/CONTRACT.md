@@ -23,9 +23,11 @@ requires an explicitly admitted immutable FA unit scale; the external FA pin rem
 
 BD-037 now supplies quad-temporal evidence stamps, anchor-bounded queries, document references
 and immutable publication snapshots.
-BD-038 now supplies checked civil reporting periods, regional growth years and G-TIME-1 boundary
-validation. Pinned site-zone/TZif interpretation remains pending; instant-to-civil mapping is never guessed.
-Ledger I/O, system clocks, time zones, growth models, runtime admission and financial policy stay outside this crate.
+BD-038 now supplies checked civil reporting periods, regional growth years, G-TIME-1 boundary
+validation, and pure RFC 8536 TZif v2/v3 evaluation (`TzifZone`, `ZoneInstantInfo`,
+`SiteCalendar::business_day_of`) over caller-supplied compiled zone bytes; instant-to-civil
+mapping is never guessed and no host timezone database or clock is ever read.
+Ledger I/O, system clocks, growth models, runtime admission and financial policy stay outside this crate.
 
 BD-042 adds checked evidence/distribution DTOs, explicit validity domains and immutable
 conversion cards. BD-035 supplies rule-specific log-scale labels and exact actual/nominal lumber
@@ -142,7 +144,10 @@ and Constant coordinates cannot be inferred from a card's bare numeric coefficie
 registration (`109`), identity (`105` basis/log-rule, `106` method-only, `109` other kind) and the declared
 input range (`210` at `domain.input`), then evaluates constants or exact linear segments with no extrapolation.
 `ZoneRulesRef` and `SiteCalendar` carry pinned IANA tzdata release, zone name, and local `DayOffset`
-boundary as pure P-8 DTOs (§8.5). `CardEvaluation` retains the full binding and CardRef. Table
+boundary as pure P-8 DTOs (§8.5); `TzifZone::parse` evaluates caller-supplied RFC 8536 v2/v3 bytes
+(transitions and POSIX TZ footer) so `SiteCalendar::business_day_of` maps instants to site business
+days across DST without reading host files. `CivilDate::{weekday, day_of_year}` supply pure Gregorian
+weekday (`0..=6`) and ordinal day (`1..=366`). `CardEvaluation` retains the full binding and CardRef. Table
 knots remain exact decimal values; binary64 inputs/curves retain their exact bit values and
 always require a declared, logged rounding policy at decimal export. Work/range exhaustion
 returns typed arithmetic failure without an approximate substitute. Nominal lumber admission

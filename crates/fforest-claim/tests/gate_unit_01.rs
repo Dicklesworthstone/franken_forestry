@@ -1712,9 +1712,11 @@ fn check_gate_row_present() {
         GATES_TOML.contains("id = \"GATE-UNIT-01\""),
         "GATE-UNIT-01 row missing from registries/gates.toml"
     );
-    assert!(GATES_TOML.contains(
-        "threshold = \"Constants, planted refusals, log-rule and rounding KATs (M0). Pass = 100%\""
-    ));
+    assert!(
+        GATES_TOML.contains(
+            "threshold = \"Constants, planted refusals, log-rule and rounding KATs (M0)\""
+        )
+    );
 }
 
 mod gate_unit_01 {

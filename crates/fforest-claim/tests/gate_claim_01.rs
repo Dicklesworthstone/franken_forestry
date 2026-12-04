@@ -144,9 +144,11 @@ fn ton_claim(seed: u8, tons: i128, absence: Option<AbsenceClass>) -> Claim {
 #[test]
 fn gate_row_written_before_run() {
     assert!(GATES_TOML.contains("id = \"GATE-CLAIM-01\""));
-    assert!(GATES_TOML.contains(
-        "threshold = \"NL proptests on ≥ 1e5 DAGs; assessment, reconciliation (M0). Pass = 100%\""
-    ));
+    assert!(
+        GATES_TOML.contains(
+            "threshold = \"NL proptests on ≥ 1e5 DAGs; assessment, reconciliation (M0)\""
+        )
+    );
     let s = canonical::decode(SEEDS_JSON).expect("seeds.json P-8");
     assert_eq!(canonical::encode(&s).unwrap(), SEEDS_JSON);
     let k = canonical::decode(KAT_JSON).expect("reconciliation_kat.json P-8");

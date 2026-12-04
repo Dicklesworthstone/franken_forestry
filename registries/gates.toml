@@ -98,7 +98,7 @@ operating_curve = []
 id = "GATE-CLAIM-01"
 claim = "KnownAnswer"
 owner = "7.6"
-threshold = "NL proptests on ≥ 1e5 DAGs; assessment, reconciliation (M0). Pass = 100%"
+threshold = "NL proptests on ≥ 1e5 DAGs; assessment, reconciliation (M0)"
 arms = []
 operating_curve = []
 [[gate.runs]]
@@ -698,7 +698,7 @@ scope = "quarterly"
 id = "GATE-TIME-01"
 claim = "KnownAnswer"
 owner = "8.7"
-threshold = "Calendar and ForestTime KATs; zero as_of leaks (M0). Pass = 100%"
+threshold = "Calendar and ForestTime KATs; zero as_of leaks (M0)"
 arms = []
 operating_curve = []
 [[gate.runs]]
@@ -708,7 +708,7 @@ scope = "time"
 id = "GATE-UNIT-01"
 claim = "KnownAnswer"
 owner = "8.7"
-threshold = "Constants, planted refusals, log-rule and rounding KATs (M0). Pass = 100%"
+threshold = "Constants, planted refusals, log-rule and rounding KATs (M0)"
 arms = []
 operating_curve = []
 [[gate.runs]]

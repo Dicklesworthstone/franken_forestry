@@ -1228,9 +1228,11 @@ fn check_gate_row_present() {
         GATES_TOML.contains("id = \"GATE-CLAIM-01\""),
         "GATE-CLAIM-01 row missing from registries/gates.toml"
     );
-    assert!(GATES_TOML.contains(
-        "threshold = \"NL proptests on ≥ 1e5 DAGs; assessment, reconciliation (M0). Pass = 100%\""
-    ));
+    assert!(
+        GATES_TOML.contains(
+            "threshold = \"NL proptests on ≥ 1e5 DAGs; assessment, reconciliation (M0)\""
+        )
+    );
 }
 
 #[test]

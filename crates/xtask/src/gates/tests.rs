@@ -1024,9 +1024,27 @@ fn seed_set_is_plan_stated() {
         .map(|l| l.id.clone())
         .chain([seed::SEEDED_ALIAS.0.to_owned()])
         .collect();
+    // A §36 register row the plan does not seed (no stated claim) is written by its run bead before the first run
+    // (BD-053..BD-055); it is admitted only through REGISTERED_BY_RUN_BEADS, with exactly the slots listed there.
+    let by_run_beads: BTreeSet<String> = REGISTERED_BY_RUN_BEADS
+        .iter()
+        .map(|r| r.0.to_owned())
+        .filter(|id| !want.contains(id))
+        .collect();
+    for id in &by_run_beads {
+        assert!(
+            register.iter().any(|l| &l.id == id),
+            "{id}: a run bead's row must be a §36 register line"
+        );
+        assert_eq!(find(&rows, id).runs, registered_slots(id), "{id}");
+    }
     let got: BTreeSet<String> = rows.iter().map(|r| r.id.clone()).collect();
-    assert_eq!(got, want);
+    assert_eq!(got, &want | &by_run_beads);
     let seeded = seed::seed(&plan).unwrap();
+    let rows: Vec<GateDef> = rows
+        .into_iter()
+        .filter(|r| !by_run_beads.contains(&r.id))
+        .collect();
     assert_eq!(seeded.len(), rows.len());
     for (c, s) in rows.iter().zip(&seeded) {
         assert_eq!(c.id, s.id);
@@ -1090,10 +1108,14 @@ fn assert_rows(wants: &[Want<'_>]) {
 
 /// Run slots a run bead registered after commit 1 with `xtask gate record <GATE> --register <row.toml>` (B3D-LEAD-09
 /// (4), B3D-WP-00F-a), as (gate, milestone, scope, bead). The seed tests read the committed file, so on a row seeded
-/// without a slot these are the only slots they accept.
-const REGISTERED_BY_RUN_BEADS: [(&str, Milestone, &str, &str); 2] = [
+/// without a slot, or on a §36 register row the plan does not seed and its run bead writes, these are the only slots
+/// they accept.
+const REGISTERED_BY_RUN_BEADS: [(&str, Milestone, &str, &str); 5] = [
     ("GATE-LIFT-01", Milestone::M0, "repo", "BD-446"),
     ("GATE-FA-02", Milestone::M0, "repo", "BD-500"),
+    ("GATE-TIME-01", Milestone::M0, "time", "BD-053"),
+    ("GATE-UNIT-01", Milestone::M0, "units", "BD-054"),
+    ("GATE-CLAIM-01", Milestone::M0, "claim", "BD-055"),
 ];
 
 fn registered_slots(id: &str) -> Vec<GateRun> {

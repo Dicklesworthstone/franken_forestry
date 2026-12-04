@@ -867,9 +867,9 @@ fn check_gate_row_present() {
         GATES_TOML.contains("id = \"GATE-TIME-01\""),
         "GATE-TIME-01 row missing from registries/gates.toml"
     );
-    assert!(GATES_TOML.contains(
-        "threshold = \"Calendar and ForestTime KATs; zero as_of leaks (M0). Pass = 100%\""
-    ));
+    assert!(
+        GATES_TOML.contains("threshold = \"Calendar and ForestTime KATs; zero as_of leaks (M0)\"")
+    );
 }
 
 fn verify_captures_and_controls() -> (ParsedCapture, ParsedCapture, Vec<Value>) {

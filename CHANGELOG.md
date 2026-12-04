@@ -103,6 +103,29 @@ Under an owner ruling the goldens were built and run on that host rather than on
 bead's close reason; one of them is that the Owen "two thread counts" check runs at libtest thread counts and in
 partitioned lanes, not as concurrent generation.
 
+**The test suite on the registered macOS host.** The first full `cargo test --no-fail-fast` on `mac-arm64-01`
+and follow-up runs (owner-approved local runs, because rch admitted nothing for about 14 hours) found six problems
+that kept `xtask ci` red. Each is fixed:
+- **verify-receipt test.** The test assumed a linux/x86_64 runner; it now uses the running platform
+  ([`c2b3991`](https://github.com/Dicklesworthstone/franken_forestry/commit/c2b3991)).
+- **`git archive | tar -x` SIGPIPE.** macOS bsdtar can stop before git's padding, so a complete extraction failed
+  with SIGPIPE. That affected verify-receipt's rebuild export and two test helpers. tar now reads to EOF with
+  `--ignore-zeros`, shown deterministically with 1 MiB of trailing padding
+  ([`5aaec32`](https://github.com/Dicklesworthstone/franken_forestry/commit/5aaec32)).
+- **Stale planted fixture.** `changed-lift-byte` had been refusing for the wrong reason since the FF-SIM-00 stack
+  rows landed. It now checks the real pin; the owner approved removing three obsolete plants
+  ([`2618189`](https://github.com/Dicklesworthstone/franken_forestry/commit/2618189)).
+- **lift_e2e fixture embeds.** The fixture crate missed BD-700's out-of-crate golden embeds. It now copies every
+  file fforest-core embeds from outside the crate
+  ([`686f8ac`](https://github.com/Dicklesworthstone/franken_forestry/commit/686f8ac)).
+- **Origin mirror race.** check-lifts runs that overlap on one checkout raced `git init` in the shared origin
+  mirror. It is now initialised by atomic rename
+  ([`54dc6ec`](https://github.com/Dicklesworthstone/franken_forestry/commit/54dc6ec)).
+- **Runtime idle drain.** The drain returned on a single true observation of quiescence, which a cancelled batch
+  could falsify for under 30 µs. 2 of 640 cancelled batches were caught non-quiescent at return; with a 1 ms
+  settle window it is 0 of 6,400 batches
+  ([`f986b34`](https://github.com/Dicklesworthstone/franken_forestry/commit/f986b34), BD-073).
+
 ### Implementation begins: M0 workspace, xtask checks and S0 core (2026-11-29 → 2026-12-01)
 
 The first beads on the critical path are implemented. Each closed bead carries real code and tests, an e2e script

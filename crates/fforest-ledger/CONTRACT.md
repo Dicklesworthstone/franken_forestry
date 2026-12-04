@@ -23,6 +23,8 @@ and v2 `fforest_verify::forecast::SegmentKey`.
 (BD-068, OPEN-AUTH-10).
 `humanact` owns `fforest_ledger::humanact::verify`, the sole capability-gated mint of `VerifiedHumanAct`,
 checking `registries/human_keys.toml` (`FFOREST-REF-247` / `325`) (BD-063, B3D-WP-02b-26).
+`intake` owns §36.1 verified gate export and addendum intake (`FMT-GATEREC-1`, `FMT-GATE-1`,
+`FMT-GATEADD-1`, `FMT-LAYERGRAPH-1`) into `CELL-EVID` (`FFOREST-REF-240`) (BD-540).
 
 Projection state lives only in memory. The framework does not write a database, persist a cache, import
 previously exported state, or delete any storage. Domain-specific semantic admission, replay execution
@@ -158,6 +160,18 @@ These are disposable derived bytes, not a new authoritative ledger format.
   - Ed25519 signature:
     `c3db98f14ecf4190cc06ac16b3b24201d168b7331d1f0845b6c20c8c9455726f8d11d5a9692b788d2b4bcf01fdb538239624b3899f9f1de030b29089a75eb101`
 
+### Verified gate export and addendum intake (BD-540)
+
+- `intake`: `import_gate_export`, `import_gate_export_with`, `import_gate_addendum`, `import_all`,
+  `import_all_with`, `TreeSource`, `FsTreeSource`, `MemoryTreeSource`. Re-validates `FMT-GATEREC-1`
+  exports, `FMT-GATE-1` definitions against `registries/gates.toml` and `registries/hosts.toml` at the
+  record's commit, `FMT-LAYERGRAPH-1` blobs for `GATE-LAYER-01`, `Cargo.lock` blobs against
+  `cargo_lock_sha256`, and `FMT-GATEADD-1` addenda using S0 P-8 and BLAKE3 domains before appending to
+  `CELL-EVID` idempotently.
+- Permanent, never-reused `CELL-EVID` `RecordKind::Custom` numbers (B3D-WP-02b-14, B3D-WP-08-10):
+  - `GateRecord`: `Custom(1001)` — body is the verified `FMT-GATEREC-1` record JSON's CAS root.
+  - `GateAddendum`: `Custom(1002)` — body is the verified `FMT-GATEADD-1` addendum JSON's CAS root.
+
 `CasStore::open` does not create files, including when its base is absent.
 `verify`, `verify_tree`, `get` and `reachable` verify FMT-CAS-1 hashes and framing
 without locks, writes, fsync or repairs. `verify_tree` returns both `CasObject`
@@ -229,7 +243,8 @@ citations return FFOREST-REF-217 / exit 6; citations superseded at the anchor
 return FFOREST-REF-214 / exit 6 with `stale_refs` naming the superseded
 dependency; stale heads return FFOREST-REF-238 / exit 6. Unverified HumanAct
 records return FFOREST-REF-247 / exit 7, and Real-world HumanActs return
-FFOREST-REF-325 / exit 7 until OPEN-AUTH-1 closes. Insufficient
+FFOREST-REF-325 / exit 7 until OPEN-AUTH-1 closes. Rejected gate export or
+addendum intake returns FFOREST-REF-240 / exit 8 with nothing appended. Insufficient
 determinism class, ThreadVariant certification, unlisted kernels, or class-cap
 violations return FFOREST-REF-220 / exit 3; unwitnessed or gate-ineligible non-Sim
 receipts (including `HarnessVirtual`, unadmitted `Rfc3161Tsa`, `at.hi >= earliest_available_lo`,

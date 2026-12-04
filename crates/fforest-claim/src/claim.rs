@@ -12,6 +12,7 @@ pub mod color;
 pub mod conservation;
 pub mod evidence;
 pub mod interval;
+pub mod map;
 pub mod provenance;
 pub mod representation;
 pub mod state;
@@ -27,6 +28,10 @@ pub use color::Color;
 pub use evidence::EdgeKind;
 pub use fforest_core::units::EvidenceClass;
 pub use interval::{ClaimInterval, IntervalEnds, IntervalKind, IntervalScope};
+pub use map::{
+    MapOutcome, MapRequest, map, map_edition, map_registered, map_request, map_with_context,
+    units_map_json, units_map_request_json,
+};
 pub use provenance::{
     PreparedProvenance, ProvenanceEdge, ProvenanceError, ProvenanceNode, ResolvedProvenance,
 };
@@ -764,3 +769,8 @@ pub(crate) mod tests {
         assert!(impl_blocks >= 1, "expected at least one impl Claim block");
     }
 }
+
+#[cfg(test)]
+mod map_props;
+#[cfg(test)]
+pub mod nl_props;

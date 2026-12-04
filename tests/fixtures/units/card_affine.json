@@ -1,0 +1,1 @@
+{"card_id":"CARD-AFFINE-NEG2-PLUS5","expect_centre":-15,"expect_half_width":2,"expect_out":[-17,-13],"fixture":"card_affine","from":{"bases":["Green"],"kind":"Mass","method":"scale-in-v1"},"input_interval":[9,11],"table":[[0,5],[20,-35]],"to":{"bases":["OvenDry"],"kind":"Mass","method":"scale-out-v1"},"unit":1}

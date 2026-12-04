@@ -1,0 +1,1 @@
+{"case":"dag_contract_calibration","description":"NL-4: Contract derived claim inherits calibration meet; non-Contract derived claim starts Uncalibrated","expect":{"contract_calibration":"Uncalibrated","nl4_distinct":true,"non_contract_calibration":"Uncalibrated","ok":true},"rule":"contract.v1"}

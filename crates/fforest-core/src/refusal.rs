@@ -9,7 +9,8 @@ use std::fmt;
 use std::sync::LazyLock;
 
 use crate::ids::{
-    AnchorError, Digest32, IdError, IdRegistryError, RegistryRef, RoleId, TypedId, VerbId,
+    AnchorError, Digest32, IdError, IdRegistryError, RealizationSpaceId, RegistryRef, RoleId,
+    TypedId, VerbId,
 };
 
 mod absence;
@@ -19,6 +20,8 @@ mod catalogue;
 mod codec;
 mod commands;
 mod conservation;
+mod domain;
+mod ensemble;
 mod rows;
 mod uu;
 pub use conservation::{ConservationContext, ConservationKind};
@@ -327,6 +330,25 @@ impl Refusal {
         Self::builder_with(REF_490, loc, why, verbs)?.build()
     }
 
+    /// INV-CLAIM-5 (`FFOREST-REF-244`, exit 3; BD-050): ensemble inputs on
+    /// different `RealizationSpaceId`s or misaligned realization index `r`.
+    /// Decoding deterministically reconstructs `what` and `fix_hint` naming
+    /// both space IDs and the first misaligned `r`.
+    pub fn ensemble_space_mismatch(
+        space_a: RealizationSpaceId,
+        space_b: RealizationSpaceId,
+        first_misaligned_r: u64,
+    ) -> Result<Self, RefusalError> {
+        Self::at(REF_244, ensemble::locator(space_a, space_b, first_misaligned_r))
+    }
+
+    /// `FFOREST-REF-210` (`NoClaimInDomain`, exit 3; BD-050) carrying an
+    /// explicit admitted range edge (`domain.<field>/lo=<lo>/hi=<hi>`) so
+    /// `fix_hint` deterministically names the range edge.
+    pub fn domain_range_edge(field: &str, lo: &str, hi: &str) -> Result<Self, RefusalError> {
+        Self::at(REF_210, domain::range_locator(field, lo, hi)?)
+    }
+
     pub fn at(code: RefusalCode, where_: impl Into<String>) -> Result<Self, RefusalError> {
         Self::builder_at(code, where_)?.build()
     }
@@ -546,6 +568,12 @@ fn context_teaching(
         return Ok(Some(teaching));
     }
     if let Some(teaching) = absence::teaching(code, where_)? {
+        return Ok(Some(teaching));
+    }
+    if let Some(teaching) = ensemble::teaching(code, where_)? {
+        return Ok(Some(teaching));
+    }
+    if let Some(teaching) = domain::teaching(code, where_)? {
         return Ok(Some(teaching));
     }
     uu::teaching(code, where_)

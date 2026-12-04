@@ -730,3 +730,32 @@ fn verb_view_rejects_ambiguous_names_bad_flags_and_invalid_milestones() {
     };
     assert!(VerbTable::new(vec![spec.clone(), spec], Milestone::M0).is_err());
 }
+#[test]
+fn ensemble_space_mismatch_244_and_domain_range_edge_210_roundtrip() {
+    use crate::canonical::Canonical;
+    use crate::ids::RealizationSpaceId;
+
+    let a = RealizationSpaceId(Digest32([0x11; 32]));
+    let b = RealizationSpaceId(Digest32([0x22; 32]));
+    let r244 = Refusal::ensemble_space_mismatch(a, b, 7).unwrap();
+    assert_eq!(r244.code(), REF_244);
+    assert_eq!(r244.exit(), ExitCode(3));
+    assert!(r244.fix_hint().contains(&a.0.to_hex()));
+    assert!(r244.fix_hint().contains(&b.0.to_hex()));
+    assert!(r244.fix_hint().contains("r=7"));
+    let v244 = r244.to_value();
+    assert_eq!(Refusal::from_value(&v244).unwrap(), r244);
+
+    let r210 = Refusal::domain_range_edge("input", "0", "20").unwrap();
+    assert_eq!(r210.code(), REF_210);
+    assert_eq!(r210.exit(), ExitCode(3));
+    assert_eq!(r210.where_().as_str(), "domain.input/lo=0/hi=20");
+    assert!(r210.fix_hint().contains("[0, 20]"));
+    let v210 = r210.to_value();
+    assert_eq!(Refusal::from_value(&v210).unwrap(), r210);
+
+    // Plain domain.<axis> keeps default catalogue wording untouched.
+    let plain210 = Refusal::at(REF_210, "domain.species_group").unwrap();
+    assert_eq!(plain210.where_().as_str(), "domain.species_group");
+    assert_eq!(plain210.what(), row(REF_210).unwrap().what);
+}

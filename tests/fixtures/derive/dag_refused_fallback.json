@@ -1,0 +1,1 @@
+{"bounds":[10,40],"case":"dag_refused_fallback","description":"NL-6: Refused input is absorbing without fallback; with IdentificationFallback::ManskiBounds yields PartialIdentification interval","expect":{"state":"Unknown","with_fallback":"PartialIdentification","without_fallback":"Refused"},"fallback":"ManskiBounds"}

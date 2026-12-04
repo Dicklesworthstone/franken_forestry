@@ -10,7 +10,7 @@ the kernels read no ledger, clock, files, network, environment or randomness.
 
 ## Ownership and exclusions
 
-Implemented portions of BD-042/043/044/045/046/047/048:
+Implemented portions of BD-042/043/044/045/046/047/048/049/050:
 
 - `claim` (`Claim`, `ClaimDraft`, `TransformCap`, `EpistemicStatus`), `claim::card` (`ClaimCard`),
   `claim::codec` (`FMT-CLAIM-2`, `FMT-CLAIM-1`, `DecodedClaim`, `LegacyClaimV1`, `LegacyRepresentationV1`,
@@ -40,13 +40,16 @@ Implemented portions of BD-042/043/044/045/046/047/048:
   repeat-visit joint laws; occupancy transitions/bounds; separate clearance sensitivity, coverage and expiry checks.
 - `units_json` (BD-049): the six pure K0 canonical P-8 JSON read functions (`units_show_json`, `units_cards_json`,
   `units_money_show_json`, `units_money_rate_show_json`, `units_time_show_json`, `units_calendar_show_json`)
-  backing the M0 `units` read verbs registered in `registries/verbs.toml` (`units_map_json` belongs to BD-050).
+  backing the M0 `units` read verbs registered in `registries/verbs.toml`.
+- `derive` and `claim::map` (BD-050): the single §7.5 NL-1…NL-14 derivation engine (`derive`, `DeriveInput`,
+  `DeriveSpec`, `VerbScope`, `DesignKind`, `TransformKind`, `IdentificationFallback`, `Transform`,
+  `AssessmentContext`, `Derived`, `check_world_join`, `check_ensemble_join`) and §8.4 Claim-level conversion
+  card mapping (`map`, `map_registered`, `map_request`, `map_edition`, `map_with_context`, `units_map_json`,
+  `units_map_request_json`, `MapOutcome`, `MapRequest`) routed strictly through `derive` over BD-049's
+  `apply_card` / `apply_card_interval`.
 
-Full `Color` assessment composition (`FMT-ASSESS-1`, capability-backed `ClaimCard::render`), BD-050's complete
-NL-1…NL-14 `derive` engine, ledger-backed provenance storage, authority signatures and geometric atom generation
-remain pending. `StateAssessment` is explicitly a narrower projection, not a substitute for full `ClaimAssessment`.
-The standalone family-transform and causal-identification checks are implemented; their integration into
-BD-050's `derive` engine remains pending.
+Read guards (`BD-051`), envelope epistemic fold (`BD-052`), ledger-backed provenance storage, authority
+signatures and geometric atom generation remain pending.
 
 ## Public types and formats
 
@@ -294,6 +297,39 @@ basis fields), `units_money_rate_show_json(&RateClaim, Option<&MoneyBasis>)`, `u
 `units money rate show`, `units time show`, `units calendar show`) are registered in `registries/verbs.toml`
 so `105`/`106`/`109` `fix_cmd` templates resolve to `units cards`; `units map` is backed by BD-050's `map`.
 
+### Derivation engine (`derive`) and §8.4 conversion mapping (`claim::map`) (BD-050)
+
+`derive::derive(spec, inputs, t, verb, attestations, ctx) -> Result<Derived, Refusal>` is the sole public
+constructor of derived `Claim` bodies and derived `ClaimAssessment`s, and the sole caller of `Claim::new`
+for derived claims (B3D-WP-01a-55). No other public function constructs a derived `Claim` or derived
+`ClaimAssessment`:
+- `derive::derive` (sole derived-claim path), `DeriveInput`, `DeriveSpec`, `VerbScope`, `DesignKind`,
+  `TransformKind`, `IdentificationFallback { ManskiBounds, PartialIdentification }`, `Transform`,
+  `AssessmentContext`, `Derived`, `check_world_join`, `check_ensemble_join`.
+- `claim::map::{map, map_registered, map_request, map_edition, map_with_context, units_map_json,
+  units_map_request_json, MapOutcome, MapRequest}` — every card conversion delegates numeric evaluation
+  and 105/106/109/210 checks to S0 `apply_card` / `apply_card_interval` (and exact §8.4 moisture laws)
+  and constructs its output `Claim` exclusively through `derive` with `TransformKind::ConversionCard`
+  (`provenance.transform = card.card_ref().0`, `card.source()` in `docs`, NL-13 class meet, family preserved
+  else `113`, support containment over product/season/input range on `claim.validity` else `210` at
+  `domain.<field>`, interior-knot interval hull, unstated-dispersion cards yielding `Estimated` colour,
+  `units_map_json` unpersisted at M0 for both dry-run modes).
+
+Enforces INV-CLAIM-1 (NL-1…NL-14) and INV-CLAIM-5: NL-1 colour composition over Value/Selection inputs
+(`Verified > Validated > Estimated`, regime intersection, `FMT-ASSESS-1/color-dataset` digest, empty
+intersection or absent `certified_enclosure` -> `Estimated`); NL-2 class meet over Value/Selection inputs
+met with `TransformCap` ceiling minted per `TransformKind` (Audit excluded; distinct `Transferred{aoa}` ->
+`ModelledUncalibrated`); NL-3 `VerifiedHumanAct` matching `verb.scope` appends to `Authority` only; NL-4
+only `Contract` inherits calibration meet; NL-5 nine-state non-upgrading conjunction; NL-6 `Refused`
+absorbing unless `IdentificationFallback` with `PartialIdentification` interval; NL-7 and NL-14 all-edge
+`Label::join` preserving `OcapEntry`, `LicenceSet`, and `StatutoryFlag`; NL-8 no raw `CalibrationFlag`
+parameter (unbound zero receipt refuses `232`); NL-9 §7.4 family transform table (else `113`; never into
+`World`); NL-10 world/scope join (`check_world_join`, else `114` at `world.kind`/`world.instance`/`world.tenant`);
+NL-11 A0/A1 never become A2/A3 (`122`); NL-12 hindcast yields `HindcastOnly`, never `WithinTolerance`;
+NL-13 `ConversionCard` ceiling = `card.evidence()` and `transform = CardRef`; INV-CLAIM-5 ensemble joins
+require shared `RealizationSpaceId` and aligned `r` (else `FFOREST-REF-244`, exit 3, naming both space IDs
+and first misaligned `r`); provenance spills sorted edges to `cas_edges` past 64 inputs.
+
 ## Invariants and guards
 
 Evidence never improves by combining a weaker Value or Selection input, or by applying a weaker transform/card.
@@ -342,6 +378,13 @@ registered, else null with `requires_input` naming `<term_author>`); FMT-REFCLAS
 (exit 8) outside the §30.6 TOML subset and FFOREST-REF-218 (exit 8) on malformed rows; `refclass_show_json` refuses
 FFOREST-REF-110 (exit 2) on unknown `RefClassId`.
 
+`derive` refuses `FFOREST-REF-114` (exit 3) on NL-10 world/instance/tenant/scope mismatch, `FFOREST-REF-113`
+(exit 3) on invalid NL-9 family transitions or non-edition `MeasurandMapping`, `FFOREST-REF-244` (exit 3) on
+INV-CLAIM-5 cross-space or misaligned-`r` ensemble joins (naming both space IDs and first misaligned `r`),
+`FFOREST-REF-210` (exit 3) at `domain.<axis>` / `domain.<field>` on validity-box or support containment failure
+(with range edges in `fix_hint`), `FFOREST-REF-109` (exit 3) on unregistered cards or raw typed-in factors,
+`FFOREST-REF-122` (exit 3) on NL-11 A0/A1 laundering, and `FFOREST-REF-232` (exit 3) on unbound calibration receipts.
+
 ## No claims
 
 No claim of M0 completion, a closed bead, GATE-CLAIM-01, a measured forest stock, calibration, absence in unsurveyed
@@ -369,9 +412,13 @@ and 5/19 after the stated colonization transition.
 Expired clearance preserves the historical posterior. The future claim command cluster and gate records remain pending.
 
 Validation surface: `cargo test -p fforest-claim`, `cargo test -p fforest-core units::tests::decay_law_variants`,
-the crate's compile-fail doctests, `bash e2e/wp01_family.sh`, and `bash e2e/wp01_absence.sh`.
+the crate's compile-fail doctests, `bash e2e/wp01_family.sh`, `bash e2e/wp01_absence.sh`,
+`bash e2e/claim_derive.sh`, and `bash e2e/units_map.sh` (with `claim::nl_props` executing 15 × 100,000
+Philox-generated provenance DAGs).
 The known-answer matched outcomes (9,7) and (12,8) give exactly 3; the negative-survey KATs give `3/8`, `3/38`,
-`5/19`, and `9/34` exactly. BD-050's unified NL-1…NL-14 `derive` engine and downstream verb/gate records remain pending.
+`5/19`, and `9/34` exactly; `map` interior knots `(0,0),(10,130),(20,120)` on `[5,15]` give `[65,130]` and
+moisture `[9/20,11/20]` gives exact rationals `[9/11,11/9]`. Downstream read guards (BD-051), envelope fold
+(BD-052) and gate records remain pending.
 
 `cargo run -p fforest-claim --example causal_probe` decodes the frozen matched-pair fixture, admits
 its source-population design, computes `(9-7 + 12-8)/2 = 3` exactly, and demonstrates refusal 104

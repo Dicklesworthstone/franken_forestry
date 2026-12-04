@@ -1,0 +1,1 @@
+{"card_id":"CARD-MOISTURE-WET-DRY","dispersion":"dirac","evidence":"Measured","fixture":"card_moisture_fixture","from":{"bases":["WetBasis"],"kind":"Dimensionless","method":"mc-wet-v1"},"to":{"bases":["DryBasis"],"kind":"Dimensionless","method":"mc-dry-v1"},"unit":21,"validity_range":[0,95,2]}

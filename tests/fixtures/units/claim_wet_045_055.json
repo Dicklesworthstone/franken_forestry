@@ -1,0 +1,1 @@
+{"expect_exact_ratio":["9/11","11/9"],"fixture":"claim_wet_045_055","interval":{"hi_mantissa":55,"hi_scale":2,"lo_mantissa":45,"lo_scale":2},"measurand":{"bases":["WetBasis"],"kind":"Dimensionless","method":"mc-wet-v1"},"unit":21,"validity_range":[0,95,2]}

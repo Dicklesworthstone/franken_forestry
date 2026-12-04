@@ -1,0 +1,1 @@
+{"card_id":"CARD-INTERIOR-KNOT","expect_out":[65,130],"fixture":"card_interior_knot","from":{"bases":["Green"],"kind":"Mass","method":"scale-in-v1"},"input_interval":[5,15],"table":[[0,0],[10,130],[20,120]],"to":{"bases":["OvenDry"],"kind":"Mass","method":"scale-peak-v1"},"unit":1}

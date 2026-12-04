@@ -160,6 +160,9 @@ definition. Construction and decoding require a nonnegative tolerance and strict
 excess; the exact diagnostic text is regenerated from that context. Ordinary 101 refusals remain
 catalogue-only. The arithmetic balance operation lives in `fforest-claim::claim::conservation`;
 diagnostic unit metadata does not confer fresh registry admission or commit authority.
+`Refusal::ensemble_space_mismatch` (`FFOREST-REF-244`, exit 3; BD-050) and `Refusal::domain_range_edge`
+(`FFOREST-REF-210`, exit 3; BD-050) similarly reconstruct deterministic teaching guidance from validated
+locators (`ensemble/space_a=<hex64>/space_b=<hex64>/r=<u64>` and `domain.<field>/lo=<lo>/hi=<hi>`) on decode.
 
 Money exposes FaUnitRef, FaUnitScales, MoneyBasis/MoneyBasisId/MoneyBasisBook, Money, DatedCash,
 RateClaim and the nine RoundingRule variants with explicit Rounding data.

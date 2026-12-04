@@ -1,0 +1,1 @@
+{"case":"dag_three_level","description":"Three-level DAG: leaves -> intermediate DesignEstimator -> root ExactRenderer(Contract) checking NL-1, NL-2, NL-4, NL-5, NL-9","expect":{"depth":3,"evidence":"Assertion","family":"Contract","ok":true},"rule":"contract.v1","world":{"kind":"Real","tenant":"ten-a"}}

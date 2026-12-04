@@ -7,6 +7,7 @@
 //! external randomness, or certifies an input.
 pub mod absence;
 pub mod claim;
+pub mod derive;
 pub mod guards;
 pub mod measurand;
 pub mod units_json;
@@ -15,8 +16,13 @@ pub mod uu;
 pub use claim::{
     AssessAt, AssessEvidence, Authority, CalibEvidenceKind, CalibrationEvidence, CalibrationFlag,
     Claim, ClaimAssessment, ClaimCard, ClaimDraft, Color, EpistemicStatus, EvidenceClass,
-    KnowledgeState, NotCalibReason, StateFacts, TransformCap, VerifiedHumanAct, assess,
-    claim_scope,
+    KnowledgeState, MapOutcome, MapRequest, NotCalibReason, StateFacts, TransformCap,
+    VerifiedHumanAct, assess, claim_scope, map, map_edition, map_registered, map_request,
+    map_with_context, units_map_json, units_map_request_json,
+};
+pub use derive::{
+    AssessmentContext, DeriveInput, DeriveSpec, Derived, DesignKind, IdentificationFallback,
+    Transform, TransformKind, VerbScope, check_ensemble_join, check_world_join, derive,
 };
 pub use guards::{DecisionUse, check_uu, check_uu_with_verbs};
 pub use units_json::{

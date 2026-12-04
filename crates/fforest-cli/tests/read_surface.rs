@@ -955,4 +955,132 @@ mod handlers {
             assert_refusal(&denied, 330, 7);
         }
     }
+
+    #[test]
+    fn replay_adapter() {
+        use fforest_core::canonical::{self, Canonical};
+        use fforest_core::ids::{CampaignId, CertRef};
+        use fforest_ledger::replay::{
+            DirSealedStatus, KernelCatalog, MemoryReaderIndex, MemoryRetentionIndex,
+            default_m0_kernel_registry, replay_in_store,
+        };
+
+        // Generated dispatch table exposes `ledger replay`.
+        assert!(
+            fforest_cli::verbs::generated::built_verbs()
+                .iter()
+                .any(|v| v.name == "ledger replay")
+        );
+
+        let golden_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../fforest-ledger/tests/golden/replay");
+        let manifest_val =
+            canonical::decode(&fs::read(golden_dir.join("manifest.json")).unwrap()).unwrap();
+        let toy_cert =
+            Digest32::from_value(manifest_val.get("cert_cas_root").unwrap()).unwrap();
+        let one_ulp_cert =
+            Digest32::from_value(manifest_val.get("one_ulp_cert_cas_root").unwrap()).unwrap();
+        let store = golden_dir.to_str().unwrap();
+
+        // 1. CLI stdout for the golden toy certificate equals library P-8 report bytes (+ newline).
+        let bin_match = invoke(
+            &[
+                "ledger",
+                "replay",
+                &toy_cert.to_hex(),
+                "--store",
+                store,
+                "--world",
+                SHADOW,
+            ],
+            None,
+        );
+        assert_eq!(bin_match.exit, 0, "{}", bin_match.stderr);
+        let reg = default_m0_kernel_registry();
+        let catalog = KernelCatalog::m0_default();
+        let lib_report = replay_in_store(
+            &golden_dir,
+            CertRef(toy_cert),
+            None,
+            &MemoryRetentionIndex::new(),
+            &MemoryReaderIndex::new(),
+            &DirSealedStatus::new(golden_dir.join("sealed/status")),
+            &reg,
+            &catalog,
+            None,
+        )
+        .unwrap();
+        let mut expected_bytes = lib_report.to_p8_bytes().unwrap();
+        expected_bytes.push(b'\n');
+        assert_eq!(bin_match.stdout, expected_bytes);
+
+        // 2. One-ulp certificate refuses 219/8 naming toy-bitwise-kernel and BitwisePortable.
+        let bin_div = invoke(
+            &[
+                "ledger",
+                "replay",
+                &one_ulp_cert.to_hex(),
+                "--store",
+                store,
+                "--world",
+                SHADOW,
+            ],
+            None,
+        );
+        assert_refusal(&bin_div, 219, 8);
+        let div_where = machine_output(&bin_div)
+            .get("where")
+            .and_then(Value::as_str)
+            .unwrap()
+            .to_owned();
+        assert!(div_where.contains("kernel=toy-bitwise-kernel"), "{div_where}");
+        assert!(div_where.contains("class=BitwisePortable"), "{div_where}");
+
+        // 3. Absent certificate without --campaign refuses 217/6.
+        let absent_hex = Digest32([0x99; 32]).to_hex();
+        let bin_absent = invoke(
+            &[
+                "ledger",
+                "replay",
+                &absent_hex,
+                "--store",
+                store,
+                "--world",
+                SHADOW,
+            ],
+            None,
+        );
+        assert_refusal(&bin_absent, 217, 6);
+
+        // 4. --campaign dispatches solely to SealedStatus and returns status bytes verbatim.
+        let tmp = TestDir::new();
+        let camp = CampaignId(Digest32([0x55; 32]));
+        let status_dir = tmp.0.join("sealed/status");
+        fs::create_dir_all(&status_dir).unwrap();
+        let status_bytes = canonical::encode(&Value::object([
+            ("campaign", camp.to_value()),
+            ("finalized_replays_matched", Value::Bool(true)),
+            ("status", Value::str("ok")),
+        ]))
+        .unwrap();
+        fs::write(status_dir.join(format!("{}.json", camp.0.to_hex())), &status_bytes).unwrap();
+        let bin_sealed = invoke(
+            &[
+                "ledger",
+                "replay",
+                &absent_hex,
+                "--campaign",
+                &camp.0.to_hex(),
+                "--store",
+                &tmp.argument(),
+                "--world",
+                SHADOW,
+            ],
+            None,
+        );
+        assert_eq!(bin_sealed.exit, 0, "{}", bin_sealed.stderr);
+        let mut expected_sealed = status_bytes;
+        expected_sealed.push(b'\n');
+        assert_eq!(bin_sealed.stdout, expected_sealed);
+    }
 }

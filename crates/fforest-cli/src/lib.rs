@@ -117,6 +117,24 @@ impl From<VerbError> for Failure {
     }
 }
 
+impl From<Refusal> for Failure {
+    fn from(refusal: Refusal) -> Self {
+        let role_required = refusal.requires_input().iter().find_map(|need| match need {
+            fforest_core::refusal::InputNeed::Role { role, verb } => {
+                Some((role.as_str().to_owned(), verb.as_str().to_owned()))
+            }
+            _ => None,
+        });
+        Self {
+            code: Some(refusal.code().0),
+            exit: refusal.exit().0,
+            locator: Some(refusal.where_().as_str().to_owned()),
+            detail: refusal.to_string(),
+            role_required,
+        }
+    }
+}
+
 /// Generated dispatcher role check for `runs_as` (B3D-WP-09-26).
 pub fn check_runs_as(roles: &[&str], verb: &str) -> Result<(), Failure> {
     fforest_ledger::verbs::check_runs_as(roles, verb, &OsGroupChecker).map_err(Failure::from)

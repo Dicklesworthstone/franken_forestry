@@ -5,10 +5,16 @@
 
 use crate::{Failure, Invocation};
 use fforest_core::canonical::Value;
-use fforest_core::ids::{CELL_EVID, Digest32, LedgerCell, TenantId, WorldId, WorldKind};
+use fforest_core::ids::{
+    AnchorRef, CELL_EVID, CampaignId, CertRef, Digest32, LedgerCell, TenantId, WorldId, WorldKind,
+};
 use fforest_core::time::ForestTime;
 use fforest_ledger::humanact::HumanKeys;
 use fforest_ledger::ledger::store::{CellJournal, StorageModel, StoreOptions};
+use fforest_ledger::replay::{
+    DirSealedStatus, KernelCatalog, KernelRegistry, MemoryReaderIndex, MemoryRetentionIndex,
+    default_m0_kernel_registry, load_retention_and_readers, replay_in_store,
+};
 use fforest_ledger::verbs::{
     ALL_CELLS, ActCommitRequest, AnchorRequest, DEFAULT_MAX_BYTES, MAX_RENDER_BYTES,
     OsGroupChecker, act_commit_json, act_digest_json, anchor_json, cas_get_json, cas_verify_json,
@@ -337,4 +343,110 @@ pub fn act_commit(args: &Invocation) -> Result<Value, Failure> {
         },
     )
     .map_err(Failure::from)
+}
+
+fn load_replay_kernels(base: &Path) -> Result<KernelRegistry, Failure> {
+    let candidate = std::env::var("FFOREST_KERNELS_TOML")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            let p = base.join("registries/kernels.toml");
+            p.exists().then_some(p)
+        })
+        .or_else(|| {
+            let p = PathBuf::from("registries/kernels.toml");
+            p.exists().then_some(p)
+        });
+    let Some(path) = candidate else {
+        return Ok(default_m0_kernel_registry());
+    };
+    let bytes = fs::read(&path).map_err(|e| Failure::io(format!("{}: {e}", path.display())))?;
+    let label = path.to_string_lossy();
+    KernelRegistry::parse(&label, &bytes)
+        .map_err(|e| Failure::refused_at(e.code.0, e.exit, e.locator, e.message))
+}
+
+fn load_replay_retention(
+    base: &Path,
+) -> Result<(MemoryRetentionIndex, MemoryReaderIndex), Failure> {
+    let candidate = std::env::var("FFOREST_RETENTION_INDEX")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            let p = base.join("retention/index.json");
+            p.exists().then_some(p)
+        });
+    let Some(path) = candidate else {
+        return Ok((MemoryRetentionIndex::new(), MemoryReaderIndex::new()));
+    };
+    let bytes = fs::read(&path).map_err(|e| Failure::io(format!("{}: {e}", path.display())))?;
+    load_retention_and_readers(&bytes)
+        .map_err(|e| Failure::refused_at(e.code.0, e.exit, e.locator, e.message))
+}
+
+pub fn replay(args: &Invocation) -> Result<Value, Failure> {
+    let raw_cert = args
+        .positionals
+        .first()
+        .ok_or_else(|| Failure::usage("a full certificate digest is required"))?;
+    let cert_ref = CertRef(digest(raw_cert.strip_prefix("CERT-").unwrap_or(raw_cert))?);
+    let base = store_dir(args, false)?;
+    let campaign = match args.flags.get("--campaign") {
+        Some(raw) => Some(CampaignId(digest(raw.strip_prefix("CAMP-").unwrap_or(raw))?)),
+        None => None,
+    };
+
+    let sealed_dir = std::env::var("FFOREST_SEALED_STATUS_DIR")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| base.join("sealed/status"));
+    let sealed = DirSealedStatus::new(sealed_dir);
+
+    // Step 0: with --campaign, dispatch strictly to SealedStatus without reading CAS or cells.
+    if let Some(camp) = campaign.as_ref() {
+        let registry = default_m0_kernel_registry();
+        let catalog = KernelCatalog::m0_default();
+        let retention = MemoryRetentionIndex::new();
+        let readers = MemoryReaderIndex::new();
+        let report = replay_in_store(
+            &base,
+            cert_ref,
+            Some(camp),
+            &retention,
+            &readers,
+            &sealed,
+            &registry,
+            &catalog,
+            None,
+        )?;
+        return report
+            .to_value()
+            .map_err(|e| Failure::refused_at(e.code.0, e.exit, e.locator, e.message));
+    }
+
+    // Validate world binding if committed cells exist, capturing expected Replay AnchorRef.
+    let expected_anchor: Option<AnchorRef> = match world(args, &base)? {
+        WorldKind::Replay { as_of } => Some(as_of),
+        _ => None,
+    };
+    let registry = load_replay_kernels(&base)?;
+    let (retention, readers) = load_replay_retention(&base)?;
+    let catalog = KernelCatalog::m0_default();
+    let report = replay_in_store(
+        &base,
+        cert_ref,
+        None,
+        &retention,
+        &readers,
+        &sealed,
+        &registry,
+        &catalog,
+        expected_anchor.as_ref(),
+    )?;
+    report
+        .to_value()
+        .map_err(|e| Failure::refused_at(e.code.0, e.exit, e.locator, e.message))
 }

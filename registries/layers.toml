@@ -371,6 +371,10 @@ from = "fforest-hazard"
 to = "fforest-growth::state"
 
 [[edge]]
+from = "fforest-ledger"
+to = "fforest-runtime"
+
+[[edge]]
 from = "fforest-market::contracts"
 to = "fforest-market::market"
 

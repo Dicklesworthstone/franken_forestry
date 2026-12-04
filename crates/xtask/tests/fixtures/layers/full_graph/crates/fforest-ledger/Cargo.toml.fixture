@@ -22,6 +22,7 @@ fforest-landbase = { path = "../fforest-landbase" }
 fforest-market = { path = "../fforest-market" }
 fforest-mill = { path = "../fforest-mill" }
 fforest-obligations = { path = "../fforest-obligations" }
+fforest-runtime = { path = "../fforest-runtime" }
 fforest-schedule = { path = "../fforest-schedule" }
 fforest-value = { path = "../fforest-value" }
 fforest-verify = { path = "../fforest-verify" }

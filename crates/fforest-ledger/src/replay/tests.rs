@@ -763,4 +763,855 @@ mod prop {
         }
         assert_eq!(seen.len(), 4 * 4 * 3);
     }
+
+    #[test]
+    fn replay_idempotent() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/replay");
+        let manifest_val =
+            canonical::decode(&fs::read(dir.join("manifest.json")).expect("golden manifest"))
+                .unwrap();
+        let cert_root = Digest32::from_value(manifest_val.get("cert_cas_root").unwrap()).unwrap();
+        let cas = CasStore::open(&dir).unwrap();
+        let reg = default_m0_kernel_registry();
+        let catalog = KernelCatalog::m0_default();
+        let env = ReplayEnv::new(&cas, &reg, &catalog);
+        let ret = MemoryRetentionIndex::new();
+        let readers = MemoryReaderIndex::new();
+        let sealed = MemorySealedStatus::new();
+
+        let r1 = replay_with_env(&env, CertRef(cert_root), None, &ret, &readers, &sealed).unwrap();
+        let r2 = replay_with_env(&env, CertRef(cert_root), None, &ret, &readers, &sealed).unwrap();
+        assert_eq!(r1.outcome, ReplayOutcome::Match);
+        assert_eq!(r1.to_p8_bytes().unwrap(), r2.to_p8_bytes().unwrap());
+    }
+
+    #[test]
+    fn thread_count_invariant() {
+        let dir = scratch_dir("thread_count_invariant");
+        let mut cas = CasStore::open(&dir).unwrap();
+        let input_obj = cas.put_bytes(b"multi-replicate-thread-invariant").unwrap();
+        let mut spec = super::replay::fixture_spec();
+        spec.replicates = (0..16).collect();
+        let sem = semantics_digest(COMMIT_ID, ARITH_PROFILE).unwrap();
+        let reg = default_m0_kernel_registry();
+        let catalog = KernelCatalog::m0_default();
+        let kernels = vec![KernelRef::new("toy-bitwise-kernel").unwrap()];
+
+        let (cert_root, _, _, _) = execute_and_certify(
+            &mut cas,
+            &spec,
+            &[input_obj.root],
+            sem,
+            DeterminismClass::BitwisePortable,
+            &kernels,
+            &reg,
+            &catalog,
+            1,
+        )
+        .unwrap();
+
+        let ret = MemoryRetentionIndex::new();
+        let readers = MemoryReaderIndex::new();
+        let sealed = MemorySealedStatus::new();
+
+        let mut env1 = ReplayEnv::new(&cas, &reg, &catalog);
+        env1.workers = 1;
+        let r1 = replay_with_env(&env1, CertRef(cert_root), None, &ret, &readers, &sealed).unwrap();
+
+        let mut env4 = ReplayEnv::new(&cas, &reg, &catalog);
+        env4.workers = 4;
+        let r4 = replay_with_env(&env4, CertRef(cert_root), None, &ret, &readers, &sealed).unwrap();
+
+        assert_eq!(r1.outcome, ReplayOutcome::Match);
+        assert_eq!(r4.outcome, ReplayOutcome::Match);
+        assert_eq!(r1.to_p8_bytes().unwrap(), r4.to_p8_bytes().unwrap());
+        let _ = fs::remove_dir_all(&dir);
+    }
+}
+
+mod replay {
+    use super::*;
+    use fforest_core::canonical::{self, Canonical, Value};
+    use fforest_core::ids::{Anchor, AnchorPoint, AnchorRef, CELL_EVID, CampaignId};
+    use fforest_core::refusal::Refusal;
+    use fforest_core::time::ForestTime;
+    use std::sync::Arc;
+
+    pub(super) fn fixture_spec() -> ReplaySpec {
+        let anchor =
+            Anchor::new(vec![(CELL_EVID, 1, Digest32([0x11; 32]))]).expect("valid anchor");
+        let anchor_ref = AnchorRef::new(AnchorPoint::new(
+            ForestTime::from_micros(1_700_000_000_000_000),
+            anchor,
+            Some(Digest32([0x22; 32])),
+        ));
+        ReplaySpec {
+            format_version: CERT_FORMAT_VERSION,
+            seed_root: Digest32::derive("BD-067/test-seed", b"fixture-v1"),
+            replicates: vec![0, 1, 2, 3],
+            now: ForestTime::from_micros(1_700_000_000_000_000),
+            budget_stand_years: 100,
+            budget_solver_iters: 100,
+            toolchain: TOOLCHAIN.to_owned(),
+            target_triple: TRIPLE.to_owned(),
+            executable_sha256: Sha256([0xAA; 32]),
+            anchor: anchor_ref,
+        }
+    }
+
+    fn golden_dir() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/replay")
+    }
+
+    fn golden_manifest() -> Value {
+        let bytes = fs::read(golden_dir().join("manifest.json")).expect("checked-in golden manifest");
+        canonical::decode(&bytes).expect("valid P-8 golden manifest")
+    }
+
+    #[test]
+    fn toy_match() {
+        let dir = golden_dir();
+        let manifest = golden_manifest();
+        let cert_root = Digest32::from_value(manifest.get("cert_cas_root").unwrap()).unwrap();
+        let cas = CasStore::open(&dir).unwrap();
+        let reg = default_m0_kernel_registry();
+        let catalog = KernelCatalog::m0_default();
+        let env = ReplayEnv::new(&cas, &reg, &catalog);
+        let ret = MemoryRetentionIndex::new();
+        let readers = MemoryReaderIndex::new();
+        let sealed = MemorySealedStatus::new();
+
+        let report =
+            replay_with_env(&env, CertRef(cert_root), None, &ret, &readers, &sealed).unwrap();
+        assert_eq!(report.outcome, ReplayOutcome::Match);
+        assert_eq!(report.class, Some(DeterminismClass::BitwisePortable));
+        let val = report.to_value().unwrap();
+        assert_eq!(val.get("outcome").and_then(Value::as_str), Some("match"));
+        assert_eq!(
+            val.get("certificate").and_then(Value::as_str),
+            Some(cert_root.to_hex().as_str())
+        );
+        assert_eq!(sealed.call_count(), 0);
+    }
+
+    #[test]
+    fn one_ulp_divergence_219() {
+        let dir = golden_dir();
+        let manifest = golden_manifest();
+        let cert_root = Digest32::from_value(manifest.get("cert_cas_root").unwrap()).unwrap();
+        let cas = CasStore::open(&dir).unwrap();
+        let reg = default_m0_kernel_registry();
+        let mut catalog = KernelCatalog::m0_default();
+        catalog.register(
+            "toy-bitwise-kernel",
+            Arc::new(RuntimeStepKernel(OneUlpDivergentKernel)),
+        );
+        let env = ReplayEnv::new(&cas, &reg, &catalog);
+        let ret = MemoryRetentionIndex::new();
+        let readers = MemoryReaderIndex::new();
+        let sealed = MemorySealedStatus::new();
+
+        let err =
+            replay_with_env(&env, CertRef(cert_root), None, &ret, &readers, &sealed).unwrap_err();
+        assert_eq!(err.code(), RefusalCode(219));
+        assert_eq!(err.exit().0, 8);
+        assert_eq!(
+            parse_divergence_locator(&err),
+            Some(("toy-bitwise-kernel".into(), "BitwisePortable".into()))
+        );
+    }
+
+    #[test]
+    fn first_diverging_kernel_named() {
+        let dir = scratch_dir("first_diverging_kernel");
+        let mut cas = CasStore::open(&dir).unwrap();
+        let input_obj = cas.put_bytes(b"two-kernel-input").unwrap();
+        let spec = fixture_spec();
+        let sem = semantics_digest(COMMIT_ID, ARITH_PROFILE).unwrap();
+        let reg = default_m0_kernel_registry();
+        let good_catalog = KernelCatalog::m0_default();
+        let kernels = vec![
+            KernelRef::new("exact-ledger-replay").unwrap(),
+            KernelRef::new("toy-bitwise-kernel").unwrap(),
+        ];
+
+        let (cert_root, _, _, _) = execute_and_certify(
+            &mut cas,
+            &spec,
+            &[input_obj.root],
+            sem,
+            DeterminismClass::BitwisePortable,
+            &kernels,
+            &reg,
+            &good_catalog,
+            1,
+        )
+        .unwrap();
+
+        // Only the second kernel diverges; first kernel (exact-ledger-replay) still matches.
+        let mut div_catalog = KernelCatalog::m0_default();
+        div_catalog.register(
+            "toy-bitwise-kernel",
+            Arc::new(RuntimeStepKernel(OneUlpDivergentKernel)),
+        );
+        let env = ReplayEnv::new(&cas, &reg, &div_catalog);
+        let err = replay_with_env(
+            &env,
+            CertRef(cert_root),
+            None,
+            &MemoryRetentionIndex::new(),
+            &MemoryReaderIndex::new(),
+            &MemorySealedStatus::new(),
+        )
+        .unwrap_err();
+        assert_eq!(err.code(), RefusalCode(219));
+        assert_eq!(err.exit().0, 8);
+        assert_eq!(
+            parse_divergence_locator(&err),
+            Some(("toy-bitwise-kernel".into(), "BitwisePortable".into()))
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn first_differing_entry_in_order() {
+        let dir = scratch_dir("first_differing_entry");
+        let mut cas = CasStore::open(&dir).unwrap();
+        let input_obj = cas.put_bytes(b"six-step-input").unwrap();
+        let spec = fixture_spec();
+        let sem = semantics_digest(COMMIT_ID, ARITH_PROFILE).unwrap();
+        let reg = default_m0_kernel_registry();
+        let catalog = KernelCatalog::m0_default();
+        // 6-step certificate (indices 0..5). Step 3 is exact-ledger-replay; step 5 is toy-bitwise-kernel.
+        let kernels = vec![
+            KernelRef::new("exact-ledger-replay").unwrap(),
+            KernelRef::new("toy-bitwise-kernel").unwrap(),
+            KernelRef::new("exact-ledger-replay").unwrap(),
+            KernelRef::new("exact-ledger-replay").unwrap(),
+            KernelRef::new("toy-bitwise-kernel").unwrap(),
+            KernelRef::new("toy-bitwise-kernel").unwrap(),
+        ];
+
+        let (orig_root, orig_cert, mut entries, _) = execute_and_certify(
+            &mut cas,
+            &spec,
+            &[input_obj.root],
+            sem,
+            DeterminismClass::BitwisePortable,
+            &kernels,
+            &reg,
+            &catalog,
+            1,
+        )
+        .unwrap();
+
+        // Perturb stored trace entries 3 AND 5 (keeping valid CAS root on a new cert):
+        // 219 MUST name entry 3's kernel and class (first differing in trace order).
+        entries[3].output.0[0] ^= 0x01;
+        entries[5].output.0[0] ^= 0x01;
+        let mod_trace_bytes = encode_trace(&entries).unwrap();
+        let mod_trace_root = cas.put_bytes(&mod_trace_bytes).unwrap().root;
+        let mod_cert = Certificate::new(
+            CertificateDraft {
+                inputs: orig_cert.inputs().to_vec(),
+                semantics: orig_cert.semantics(),
+                build: orig_cert.build(),
+                seed_plan: orig_cert.seed_plan(),
+                class: orig_cert.class(),
+                kernels: orig_cert.kernels().to_vec(),
+                output: orig_cert.output(),
+                trace: mod_trace_root,
+            },
+            &[],
+            &reg,
+        )
+        .unwrap();
+        let mod_cert_root = cas.put_bytes(&mod_cert.encode().unwrap()).unwrap().root;
+
+        let env = ReplayEnv::new(&cas, &reg, &catalog);
+        let err = replay_with_env(
+            &env,
+            CertRef(mod_cert_root),
+            None,
+            &MemoryRetentionIndex::new(),
+            &MemoryReaderIndex::new(),
+            &MemorySealedStatus::new(),
+        )
+        .unwrap_err();
+        assert_eq!(err.code(), RefusalCode(219));
+        assert_eq!(err.exit().0, 8);
+        assert_eq!(
+            parse_divergence_locator(&err),
+            Some(("exact-ledger-replay".into(), "Exact".into()))
+        );
+
+        // Re-execution with one fewer step (5 instead of 6) diverges at the missing step 5.
+        let mut short_env = ReplayEnv::new(&cas, &reg, &catalog);
+        short_env.max_reexecute_steps = Some(5);
+        let err_short = replay_with_env(
+            &short_env,
+            CertRef(orig_root),
+            None,
+            &MemoryRetentionIndex::new(),
+            &MemoryReaderIndex::new(),
+            &MemorySealedStatus::new(),
+        )
+        .unwrap_err();
+        assert_eq!(err_short.code(), RefusalCode(219));
+        assert_eq!(err_short.exit().0, 8);
+        assert_eq!(
+            parse_divergence_locator(&err_short),
+            Some(("toy-bitwise-kernel".into(), "BitwisePortable".into()))
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn trace_root_recomputed() {
+        let dir = scratch_dir("trace_root_recomputed");
+        let mut cas = CasStore::open(&dir).unwrap();
+        let input_obj = cas.put_bytes(b"trace-verify-input").unwrap();
+        let spec = fixture_spec();
+        let sem = semantics_digest(COMMIT_ID, ARITH_PROFILE).unwrap();
+        let reg = default_m0_kernel_registry();
+        let catalog = KernelCatalog::m0_default();
+        let kernels = vec![KernelRef::new("toy-bitwise-kernel").unwrap()];
+
+        let (cert_root, cert, entries, _) = execute_and_certify(
+            &mut cas,
+            &spec,
+            &[input_obj.root],
+            sem,
+            DeterminismClass::BitwisePortable,
+            &kernels,
+            &reg,
+            &catalog,
+            1,
+        )
+        .unwrap();
+        assert_eq!(trace_root(&entries).unwrap(), cert.trace());
+
+        // Flip one byte in the stored trace CAS object on disk -> refuses 218 (exit 8).
+        let trace_hex = cert.trace().to_hex();
+        let trace_path = dir.join("cas").join(&trace_hex[..2]).join(&trace_hex);
+        let mut raw = fs::read(&trace_path).unwrap();
+        raw[0] ^= 0xFF;
+        fs::write(&trace_path, &raw).unwrap();
+
+        let env = ReplayEnv::new(&cas, &reg, &catalog);
+        let err = replay_with_env(
+            &env,
+            CertRef(cert_root),
+            None,
+            &MemoryRetentionIndex::new(),
+            &MemoryReaderIndex::new(),
+            &MemorySealedStatus::new(),
+        )
+        .unwrap_err();
+        assert_eq!(err.code(), RefusalCode(218));
+        assert_eq!(err.exit().0, 8);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn absent_cert_without_campaign_217() {
+        let dir = golden_dir();
+        let cas = CasStore::open(&dir).unwrap();
+        let reg = default_m0_kernel_registry();
+        let catalog = KernelCatalog::m0_default();
+        let env = ReplayEnv::new(&cas, &reg, &catalog);
+        let sealed = MemorySealedStatus::new();
+        let absent = CertRef(Digest32([0x99; 32]));
+
+        let err = replay_with_env(
+            &env,
+            absent,
+            None,
+            &MemoryRetentionIndex::new(),
+            &MemoryReaderIndex::new(),
+            &sealed,
+        )
+        .unwrap_err();
+        assert_eq!(err.code(), RefusalCode(217));
+        assert_eq!(err.exit().0, 6);
+        assert_eq!(sealed.call_count(), 0);
+    }
+
+    #[test]
+    fn campaign_returns_status_only() {
+        let reg = default_m0_kernel_registry();
+        let catalog = KernelCatalog::m0_default();
+        // Deliberately pass cas: None so any CAS read would immediately fail.
+        let env = ReplayEnv {
+            cas: None,
+            registry: &reg,
+            catalog: &catalog,
+            local_target: TRIPLE,
+            workers: 1,
+            expected_anchor: None,
+            max_bytes: DEFAULT_REPLAY_MAX_BYTES,
+            max_reexecute_steps: None,
+        };
+        let camp = CampaignId(Digest32([0x44; 32]));
+        let status_bytes = canonical::encode(&Value::object([
+            ("campaign", camp.to_value()),
+            ("finalized_replays_matched", Value::Bool(true)),
+            ("status", Value::str("ok")),
+        ]))
+        .unwrap();
+        let mut sealed = MemorySealedStatus::new();
+        sealed.insert_ok(camp, status_bytes.clone());
+
+        let report = replay_with_env(
+            &env,
+            CertRef(Digest32([0xEE; 32])),
+            Some(&camp),
+            &MemoryRetentionIndex::new(),
+            &MemoryReaderIndex::new(),
+            &sealed,
+        )
+        .unwrap();
+        assert_eq!(sealed.call_count(), 1);
+        assert_eq!(report.to_p8_bytes().unwrap(), status_bytes);
+        let val = report.to_value().unwrap();
+        assert!(val.get("kernel").is_none());
+        assert!(val.get("class").is_none());
+    }
+
+    #[test]
+    fn retention_interface_drives_243() {
+        let dir = golden_dir();
+        let manifest = golden_manifest();
+        let cert_root = Digest32::from_value(manifest.get("cert_cas_root").unwrap()).unwrap();
+        let input_digest = Digest32::from_value(manifest.get("input_digest").unwrap()).unwrap();
+        let cas = CasStore::open(&dir).unwrap();
+        let reg = default_m0_kernel_registry();
+        let catalog = KernelCatalog::m0_default();
+        let env = ReplayEnv::new(&cas, &reg, &catalog);
+
+        // 1. RetentionIndex returning Unavailable for an input gives 243 naming payload & disposition.
+        let disp_p = Digest32([0xA1; 32]);
+        let mut ret = MemoryRetentionIndex::new();
+        ret.mark_unavailable(input_digest, disp_p);
+        let err_p = replay_with_env(
+            &env,
+            CertRef(cert_root),
+            None,
+            &ret,
+            &MemoryReaderIndex::new(),
+            &MemorySealedStatus::new(),
+        )
+        .unwrap_err();
+        assert_eq!(err_p.code(), RefusalCode(243));
+        assert_eq!(err_p.exit().0, 3);
+        assert_eq!(
+            parse_unavailable_locator(&err_p),
+            Some((input_digest.to_hex(), disp_p))
+        );
+
+        // 2. ReaderIndex returning Unavailable for the format version gives 243 naming format & disposition.
+        let disp_r = Digest32([0xA2; 32]);
+        let mut readers = MemoryReaderIndex::new();
+        readers.mark_unavailable("FMT-CERT-1", 1, disp_r);
+        let err_r = replay_with_env(
+            &env,
+            CertRef(cert_root),
+            None,
+            &MemoryRetentionIndex::new(),
+            &readers,
+            &MemorySealedStatus::new(),
+        )
+        .unwrap_err();
+        assert_eq!(err_r.code(), RefusalCode(243));
+        assert_eq!(err_r.exit().0, 3);
+        assert_eq!(
+            parse_unavailable_locator(&err_r),
+            Some(("FMT-CERT-1@v1".into(), disp_r))
+        );
+    }
+
+    #[test]
+    fn lost_reader_243() {
+        let dir = scratch_dir("lost_reader_243");
+        let mut cas = CasStore::open(&dir).unwrap();
+        // Store a certificate payload carrying archived format version 0 (pre-N-1).
+        let mut archived_cert = vec![0u8, 0u8]; // u16le version 0
+        archived_cert.extend_from_slice(b"archived-pre-n-minus-1-cert-body");
+        let cert_root = cas.put_bytes(&archived_cert).unwrap().root;
+
+        let disp = Digest32([0xB1; 32]);
+        let mut readers = MemoryReaderIndex::new();
+        readers.mark_unavailable("FMT-CERT-1", 0, disp);
+
+        let reg = default_m0_kernel_registry();
+        let catalog = KernelCatalog::m0_default();
+        let env = ReplayEnv::new(&cas, &reg, &catalog);
+        let err = replay_with_env(
+            &env,
+            CertRef(cert_root),
+            None,
+            &MemoryRetentionIndex::new(),
+            &readers,
+            &MemorySealedStatus::new(),
+        )
+        .unwrap_err();
+        assert_eq!(err.code(), RefusalCode(243));
+        assert_eq!(err.exit().0, 3);
+        assert_eq!(
+            parse_unavailable_locator(&err),
+            Some(("FMT-CERT-1@v0".into(), disp))
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn erased_payload_243() {
+        let dir = scratch_dir("erased_payload_243");
+        let mut cas = CasStore::open(&dir).unwrap();
+        let input_obj = cas.put_bytes(b"erasable-payload").unwrap();
+        let spec = fixture_spec();
+        let sem = semantics_digest(COMMIT_ID, ARITH_PROFILE).unwrap();
+        let reg = default_m0_kernel_registry();
+        let catalog = KernelCatalog::m0_default();
+        let kernels = vec![KernelRef::new("toy-bitwise-kernel").unwrap()];
+
+        let (cert_root, cert, _, _) = execute_and_certify(
+            &mut cas,
+            &spec,
+            &[input_obj.root],
+            sem,
+            DeterminismClass::BitwisePortable,
+            &kernels,
+            &reg,
+            &catalog,
+            1,
+        )
+        .unwrap();
+
+        // Erase the payload from CAS and record its tombstone disposition in RetentionIndex.
+        let inp_hex = input_obj.root.to_hex();
+        fs::remove_file(dir.join("cas").join(&inp_hex[..2]).join(&inp_hex)).unwrap();
+        let tombstone = Digest32([0xC1; 32]);
+        let mut ret = MemoryRetentionIndex::new();
+        ret.mark_unavailable(input_obj.root, tombstone);
+
+        let env = ReplayEnv::new(&cas, &reg, &catalog);
+        let err = replay_with_env(
+            &env,
+            CertRef(cert_root),
+            None,
+            &ret,
+            &MemoryReaderIndex::new(),
+            &MemorySealedStatus::new(),
+        )
+        .unwrap_err();
+        assert_eq!(err.code(), RefusalCode(243));
+        assert_eq!(err.exit().0, 3);
+        assert_eq!(
+            parse_unavailable_locator(&err),
+            Some((input_obj.root.to_hex(), tombstone))
+        );
+        // Original certificate commitment remains intact in CAS.
+        let retained = Certificate::decode(&cas.get(cert_root, DEFAULT_REPLAY_MAX_BYTES).unwrap())
+            .unwrap();
+        assert_eq!(retained, cert);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn tampered_input_218() {
+        let dir = scratch_dir("tampered_input_218");
+        let mut cas = CasStore::open(&dir).unwrap();
+        let input_obj = cas.put_bytes(b"tamper-me-input").unwrap();
+        let spec = fixture_spec();
+        let sem = semantics_digest(COMMIT_ID, ARITH_PROFILE).unwrap();
+        let reg = default_m0_kernel_registry();
+        let catalog = KernelCatalog::m0_default();
+        let kernels = vec![KernelRef::new("toy-bitwise-kernel").unwrap()];
+
+        let (cert_root, _, _, _) = execute_and_certify(
+            &mut cas,
+            &spec,
+            &[input_obj.root],
+            sem,
+            DeterminismClass::BitwisePortable,
+            &kernels,
+            &reg,
+            &catalog,
+            1,
+        )
+        .unwrap();
+
+        // Corrupt the leaf blob of the data input on disk.
+        let leaf_hex = input_obj.chunks[0].to_hex();
+        let leaf_path = dir.join("cas").join(&leaf_hex[..2]).join(&leaf_hex);
+        let mut bytes = fs::read(&leaf_path).unwrap();
+        bytes[0] ^= 0x80;
+        fs::write(&leaf_path, &bytes).unwrap();
+        let before = bytes.clone();
+
+        let env = ReplayEnv::new(&cas, &reg, &catalog);
+        let err = replay_with_env(
+            &env,
+            CertRef(cert_root),
+            None,
+            &MemoryRetentionIndex::new(),
+            &MemoryReaderIndex::new(),
+            &MemorySealedStatus::new(),
+        )
+        .unwrap_err();
+        assert_eq!(err.code(), RefusalCode(218));
+        assert_eq!(err.exit().0, 8);
+        // Corrupt bytes are never repaired in place.
+        assert_eq!(fs::read(&leaf_path).unwrap(), before);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn missing_input_217() {
+        let dir = scratch_dir("missing_input_217");
+        let mut cas = CasStore::open(&dir).unwrap();
+        let input_obj = cas.put_bytes(b"dangling-input").unwrap();
+        let spec = fixture_spec();
+        let sem = semantics_digest(COMMIT_ID, ARITH_PROFILE).unwrap();
+        let reg = default_m0_kernel_registry();
+        let catalog = KernelCatalog::m0_default();
+        let kernels = vec![KernelRef::new("toy-bitwise-kernel").unwrap()];
+
+        let (cert_root, _, _, _) = execute_and_certify(
+            &mut cas,
+            &spec,
+            &[input_obj.root],
+            sem,
+            DeterminismClass::BitwisePortable,
+            &kernels,
+            &reg,
+            &catalog,
+            1,
+        )
+        .unwrap();
+
+        // Remove the input root object without any tombstone in RetentionIndex -> 217 (exit 6).
+        let inp_hex = input_obj.root.to_hex();
+        fs::remove_file(dir.join("cas").join(&inp_hex[..2]).join(&inp_hex)).unwrap();
+
+        let env = ReplayEnv::new(&cas, &reg, &catalog);
+        let err = replay_with_env(
+            &env,
+            CertRef(cert_root),
+            None,
+            &MemoryRetentionIndex::new(),
+            &MemoryReaderIndex::new(),
+            &MemorySealedStatus::new(),
+        )
+        .unwrap_err();
+        assert_eq!(err.code(), RefusalCode(217));
+        assert_eq!(err.exit().0, 6);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn anchor_ref_compared_whole() {
+        let dir = scratch_dir("anchor_ref_whole");
+        let mut cas = CasStore::open(&dir).unwrap();
+        let input_obj = cas.put_bytes(b"anchor-whole-input").unwrap();
+        let spec = fixture_spec();
+        let sem = semantics_digest(COMMIT_ID, ARITH_PROFILE).unwrap();
+        let reg = default_m0_kernel_registry();
+        let catalog = KernelCatalog::m0_default();
+        let kernels = vec![KernelRef::new("toy-bitwise-kernel").unwrap()];
+
+        let (cert_root, _, _, _) = execute_and_certify(
+            &mut cas,
+            &spec,
+            &[input_obj.root],
+            sem,
+            DeterminismClass::BitwisePortable,
+            &kernels,
+            &reg,
+            &catalog,
+            1,
+        )
+        .unwrap();
+
+        // Exact matching AnchorRef succeeds.
+        let mut env_ok = ReplayEnv::new(&cas, &reg, &catalog);
+        env_ok.expected_anchor = Some(&spec.anchor);
+        assert_eq!(
+            replay_with_env(
+                &env_ok,
+                CertRef(cert_root),
+                None,
+                &MemoryRetentionIndex::new(),
+                &MemoryReaderIndex::new(),
+                &MemorySealedStatus::new(),
+            )
+            .unwrap()
+            .outcome,
+            ReplayOutcome::Match
+        );
+
+        // Differing as-of timestamp is detected.
+        let diff_at = AnchorRef::new(AnchorPoint::new(
+            ForestTime::from_micros(spec.anchor.at().as_micros() + 1),
+            spec.anchor.anchor().clone(),
+            spec.anchor.witness(),
+        ));
+        let mut env_at = ReplayEnv::new(&cas, &reg, &catalog);
+        env_at.expected_anchor = Some(&diff_at);
+        let err_at = replay_with_env(
+            &env_at,
+            CertRef(cert_root),
+            None,
+            &MemoryRetentionIndex::new(),
+            &MemoryReaderIndex::new(),
+            &MemorySealedStatus::new(),
+        )
+        .unwrap_err();
+        assert_eq!(err_at.code(), RefusalCode(219));
+
+        // Differing optional witness digest is detected.
+        let diff_witness = AnchorRef::new(AnchorPoint::new(
+            spec.anchor.at(),
+            spec.anchor.anchor().clone(),
+            Some(Digest32([0x99; 32])),
+        ));
+        let mut env_w = ReplayEnv::new(&cas, &reg, &catalog);
+        env_w.expected_anchor = Some(&diff_witness);
+        let err_w = replay_with_env(
+            &env_w,
+            CertRef(cert_root),
+            None,
+            &MemoryRetentionIndex::new(),
+            &MemoryReaderIndex::new(),
+            &MemorySealedStatus::new(),
+        )
+        .unwrap_err();
+        assert_eq!(err_w.code(), RefusalCode(219));
+
+        // Absent witness vs present witness is detected.
+        let no_witness = AnchorRef::new(AnchorPoint::new(
+            spec.anchor.at(),
+            spec.anchor.anchor().clone(),
+            None,
+        ));
+        let mut env_nw = ReplayEnv::new(&cas, &reg, &catalog);
+        env_nw.expected_anchor = Some(&no_witness);
+        let err_nw = replay_with_env(
+            &env_nw,
+            CertRef(cert_root),
+            None,
+            &MemoryRetentionIndex::new(),
+            &MemoryReaderIndex::new(),
+            &MemorySealedStatus::new(),
+        )
+        .unwrap_err();
+        assert_eq!(err_nw.code(), RefusalCode(219));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn per_isa_other_target_reports_digest_only() {
+        let dir = scratch_dir("per_isa_other_target");
+        let mut cas = CasStore::open(&dir).unwrap();
+        let input_obj = cas.put_bytes(b"per-isa-input").unwrap();
+        let mut spec = fixture_spec();
+        spec.target_triple = "x86_64-unknown-linux-gnu".to_owned();
+        let sem = semantics_digest(COMMIT_ID, ARITH_PROFILE).unwrap();
+        let reg = default_m0_kernel_registry();
+        let catalog = KernelCatalog::m0_default();
+        let kernels = vec![KernelRef::new("toy-per-isa-kernel").unwrap()];
+
+        let (cert_root, _, _, _) = execute_and_certify(
+            &mut cas,
+            &spec,
+            &[input_obj.root],
+            sem,
+            DeterminismClass::DeterministicPerIsa,
+            &kernels,
+            &reg,
+            &catalog,
+            1,
+        )
+        .unwrap();
+
+        // On another target triple, DeterministicPerIsa verifies stored digests only without re-executing.
+        let empty_catalog = KernelCatalog::new();
+        let mut env = ReplayEnv::new(&cas, &reg, &empty_catalog);
+        env.local_target = "aarch64-apple-darwin";
+        let report = replay_with_env(
+            &env,
+            CertRef(cert_root),
+            None,
+            &MemoryRetentionIndex::new(),
+            &MemoryReaderIndex::new(),
+            &MemorySealedStatus::new(),
+        )
+        .unwrap();
+        assert_eq!(report.outcome, ReplayOutcome::DigestOnly);
+        let val = report.to_value().unwrap();
+        assert_eq!(
+            val.get("outcome").and_then(Value::as_str),
+            Some("digest_only")
+        );
+        assert_eq!(val.get("digest_only"), Some(&Value::Bool(true)));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn sealed_dispatches_to_status() {
+        let reg = default_m0_kernel_registry();
+        let catalog = KernelCatalog::m0_default();
+        let env = ReplayEnv {
+            cas: None,
+            registry: &reg,
+            catalog: &catalog,
+            local_target: TRIPLE,
+            workers: 1,
+            expected_anchor: None,
+            max_bytes: DEFAULT_REPLAY_MAX_BYTES,
+            max_reexecute_steps: None,
+        };
+        let camp_ok = CampaignId(Digest32([0x61; 32]));
+        let camp_div = CampaignId(Digest32([0x62; 32]));
+        let status_ok = canonical::encode(&Value::object([
+            ("campaign", camp_ok.to_value()),
+            ("finalized_replays_matched", Value::Bool(true)),
+            ("status", Value::str("ok")),
+        ]))
+        .unwrap();
+        let sealed_219 = Refusal::at(RefusalCode(219), "sealer.campaign.status").unwrap();
+        let mut sealed = MemorySealedStatus::new();
+        sealed.insert_ok(camp_ok, status_ok.clone());
+        sealed.insert_err(camp_div, sealed_219);
+
+        // Matched sealed campaign returns status bytes only.
+        let r = replay_with_env(
+            &env,
+            CertRef(Digest32([0x10; 32])),
+            Some(&camp_ok),
+            &MemoryRetentionIndex::new(),
+            &MemoryReaderIndex::new(),
+            &sealed,
+        )
+        .unwrap();
+        assert_eq!(r.to_p8_bytes().unwrap(), status_ok);
+
+        // Divergent sealed campaign returns 219 with no kernel, class, or sealed byte.
+        let err = replay_with_env(
+            &env,
+            CertRef(Digest32([0x11; 32])),
+            Some(&camp_div),
+            &MemoryRetentionIndex::new(),
+            &MemoryReaderIndex::new(),
+            &sealed,
+        )
+        .unwrap_err();
+        assert_eq!(err.code(), RefusalCode(219));
+        assert_eq!(err.exit().0, 8);
+        assert!(parse_divergence_locator(&err).is_none());
+        assert!(!err.where_().as_str().contains("kernel"));
+        assert!(!err.where_().as_str().contains("class"));
+        assert_eq!(sealed.call_count(), 2);
+    }
 }

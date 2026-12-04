@@ -816,6 +816,9 @@ impl<'a> BinReader<'a> {
     }
 }
 
+mod engine;
+pub use engine::*;
+
 #[cfg(test)]
 #[path = "replay/tests.rs"]
 mod tests;

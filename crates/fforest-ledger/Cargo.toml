@@ -7,4 +7,5 @@ publish.workspace = true
 [dependencies]
 fforest-claim = { path = "../fforest-claim" }
 fforest-core = { path = "../fforest-core" }
+fforest-runtime = { path = "../fforest-runtime" }
 fforest-verify = { path = "../fforest-verify" }

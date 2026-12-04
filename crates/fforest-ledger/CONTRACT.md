@@ -16,8 +16,11 @@ G-LEDGER's `FFOREST-REF-235` author-principal guard (BD-065).
 `principal` owns the `ExecutionPrincipalIndex` projection (BD-065, ADR-LEDGER-05) over `LedgerRecord.author`
 and v2 `fforest_verify::forecast::SegmentKey`.
 `replay` owns `FMT-CERT-1` compute certificates, determinism-class lattice checks (G-DET,
-`FFOREST-REF-220`), CAS trace root framing, stored-output digest verification, and
-`registries/kernels.toml` parsing (BD-066, ADR-DET-01, INV-DET-1, INV-DET-2).
+`FFOREST-REF-220`), CAS trace root framing, stored-output digest verification,
+`registries/kernels.toml` parsing (BD-066, ADR-DET-01, INV-DET-1, INV-DET-2), and the §12.6
+`fforest ledger replay` execution engine (`replay`, `replay_with_env`, `replay_in_store`,
+`Availability`, `RetentionIndex`, `ReaderIndex`, `SealedStatus`, `ReplaySpec`, `ReplayReport`,
+`KernelCatalog`; BD-067).
 `witness` owns `FMT-WITNESS-1` witness receipts, `GitReceive` Ed25519 token verification,
 `WitnessKeys` loading, offline verification (`verify_offline`), and `gate_eligible` (`FFOREST-REF-225`)
 (BD-068, OPEN-AUTH-10).
@@ -96,6 +99,27 @@ These are disposable derived bytes, not a new authoritative ledger format.
     bytes: `01000200000001010101010101010101010101010101010101010101010101010101010101010202020202020202020202020202020202020202020202020202020202020202ad7fc01ffbf8730f4c929877d89bf06c33298b2010fad6325203f81d5faded9b267dca4bbd5e8d38f3704ee40a121c2e03e47ccb9278452fed5345bf4ad157b95e752bd8177c1da713f5493ca7447ca552b88a54d69c7b651d14778af6a1f436010100000012000000746f792d626974776973652d6b65726e656cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccd9fd1d30c7b67ca13d2b4122e2d133f335a6231170015fbd0f01a3a9003abeaf`
   - DeterministicPerIsa (`toy-per-isa-kernel`, 257 B) `CertRef` (`derive_key("FMT-CERT-1")`): `d9f4af061c82190afbcaecf0a6ab45dc2068c6e5a07803576b1a0d0bc8df0e27`
     bytes: `01000200000001010101010101010101010101010101010101010101010101010101010101010202020202020202020202020202020202020202020202020202020202020202ad7fc01ffbf8730f4c929877d89bf06c33298b2010fad6325203f81d5faded9b267dca4bbd5e8d38f3704ee40a121c2e03e47ccb9278452fed5345bf4ad157b95e752bd8177c1da713f5493ca7447ca552b88a54d69c7b651d14778af6a1f436020100000012000000746f792d7065722d6973612d6b65726e656cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccd9fd1d30c7b67ca13d2b4122e2d133f335a6231170015fbd0f01a3a9003abeaf`
+
+### Replay execution engine and BD-652 / BD-082 seams (BD-067)
+
+- `replay::Availability` (`Available | Unavailable { disposition: Digest32 }`), `RetentionRecord`,
+  `RetentionIndex` (production implementation owned by BD-652), `ReaderIndex` (production
+  implementation owned by BD-652), and `SealedStatus` (production sealer client owned by BD-082).
+- `replay::replay(cert, campaign, idx, readers, sealed)` and `replay_with_env` / `replay_in_store`:
+  - Step 0 (`--campaign <CampaignId>`): dispatches solely to `SealedStatus::status(campaign)` and
+    returns its canonical P-8 bytes without reading CAS, executing kernels, or touching `CELL-GYM`.
+  - Steps 1–2: checks `RetentionIndex` (`243`) and `ReaderIndex` (`243`, including raw `FMT-CERT-1`
+    header version before decode) before declaring `217` on absent objects; refuses `218` on any
+    corrupt CAS object or trace root mismatch without repairing bytes.
+  - Steps 3–6: enforces `DeterministicPerIsa` digest-only reporting on foreign targets, re-executes
+    kernels in certificate order exclusively through `fforest-runtime::run_replicates` (INV-CX-1),
+    compares ordered `TraceEntry` sequences and final output (`219` naming first diverging kernel
+    and class, including missing or extra steps), and compares the whole `AnchorRef` (as-of time,
+    anchor, optional witness).
+- In-memory M0 seams (`MemoryRetentionIndex`, `MemoryReaderIndex`, `MemorySealedStatus`,
+  `DirSealedStatus`) and M0 kernels (`ToyBitwiseKernel`, `ExactLedgerReplayKernel`,
+  `ToyPerIsaKernel`, test-only `OneUlpDivergentKernel`), with checked-in toy golden CAS fixtures
+  under `crates/fforest-ledger/tests/golden/replay/`.
 
 ### Witness receipts (`FMT-WITNESS-1`), `GitReceive` tokens and `gate_eligible` (BD-068)
 

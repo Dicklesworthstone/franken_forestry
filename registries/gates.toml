@@ -695,6 +695,16 @@ operating_curve = []
 milestone = "M0"
 scope = "time"
 [[gate]]
+id = "GATE-UNIT-01"
+claim = "KnownAnswer"
+owner = "8.7"
+threshold = "Constants, planted refusals, log-rule and rounding KATs (M0). Pass = 100%"
+arms = []
+operating_curve = []
+[[gate.runs]]
+milestone = "M0"
+scope = "units"
+[[gate]]
 id = "GATE-VAL-01"
 claim = "KnownAnswer"
 owner = "20.12"

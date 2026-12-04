@@ -10,6 +10,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use xtask::crossings;
 use xtask::p8::{self, Value};
 use xtask::stack::{self, ClosureId, FoundationRow, Pin, Posture};
 use xtask::toml;
@@ -260,8 +261,23 @@ fn assert_internal_dependencies_and_bins(
                 .get("path")
                 .and_then(Value::as_str)
                 .expect("every internal dependency must have a local workspace path");
+            let dir = Path::new(path).canonicalize().expect("dependency path");
+            // §30.5: "Path deps from ingest, worker-fsim and mcp reach only asupersync-free S0/K0 (`fforest-core`,
+            // `-claim`, `-landbase`, §31.5)": the one way out of a sealed workspace is one of those main crates, at its
+            // own `crates/<name>` (check-crossings 522 holds the same line).
+            let dep = dependency
+                .get("name")
+                .and_then(Value::as_str)
+                .expect("dependency name");
+            // crossings::SEALED holds allowlist::ClosureId; `closure` is the stack lock's: same variant names.
+            let sealed = crossings::SEALED
+                .iter()
+                .any(|c| format!("{c:?}") == format!("{closure:?}"));
+            let main_dir = repo_root().join("crates").join(dep).canonicalize().ok();
+            let s0_k0 =
+                sealed && crossings::S0_K0.contains(&dep) && main_dir.as_ref() == Some(&dir);
             assert!(
-                member_dirs.contains(&Path::new(path).canonicalize().expect("dependency path")),
+                member_dirs.contains(&dir) || s0_k0,
                 "{name}: dependency outside this workspace: {path}"
             );
         }

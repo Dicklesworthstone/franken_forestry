@@ -38,7 +38,7 @@ built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
 name = "ledger bundle verify"
 milestone = "M0"
-built = ["locked-name"]
+built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
 name = "ledger cas get"
 milestone = "M0"

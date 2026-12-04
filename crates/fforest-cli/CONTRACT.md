@@ -13,8 +13,9 @@ ledger adapters and the corresponding subset of BD-070/301; the complete owner b
 The dispatcher parses registry-defined leaves, flags, switches (`--dry-run`), world bindings, and
 `runs_as` role gates (`ledger:operator` -> `330` pre-handler). Ledger adapters delegate to
 `fforest-ledger::verbs` for read inspection, role-gated witness anchoring (`anchor`), and
-signature-verified HumanAct commits (`act commit`), and to `fforest-ledger::replay` for
-deterministic replay (`replay`). This crate does not execute effects, mint
+signature-verified HumanAct commits (`act commit`), to `fforest-ledger::replay` for
+deterministic replay (`replay`), and to `fforest-ledger::bundle` for offline `FMT-BUNDLE-1`
+verification (`bundle verify`). This crate does not execute effects, mint
 unverified acts, repair bytes, or run background jobs.
 No dependency on xtask or external parser/runtime libraries is introduced into the product closure.
 
@@ -88,10 +89,10 @@ are checked against their authoritative inputs; no embedded path or clock affect
 
 ## Verbs and gates
 
-Available leaves: `fforest ledger head`, `fforest ledger verify`, `fforest ledger anchor`,
-`fforest ledger cas get`, `fforest ledger cas verify`, `fforest ledger cert show`,
-`fforest ledger replay`, `fforest ledger act digest`, and `fforest ledger act commit`
-(`fforest ledger bundle verify` remains locked until BD-840 lands its adapter). Leaf help
+Available leaves: all ten M0 `ledger` verbs (`fforest ledger head`, `fforest ledger verify`,
+`fforest ledger anchor`, `fforest ledger bundle verify`, `fforest ledger cas get`,
+`fforest ledger cas verify`, `fforest ledger cert show`, `fforest ledger replay`,
+`fforest ledger act digest`, and `fforest ledger act commit`). Leaf help
 supplies the exact syntax.
 
 Integration tests and a parser unit test exercise the public dispatcher, canonical offline

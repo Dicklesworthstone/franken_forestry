@@ -31,6 +31,8 @@ checking `registries/human_keys.toml` (`FFOREST-REF-247` / `325`) (BD-063, B3D-W
 `verbs` owns the BD-070 P-8 JSON backing functions for the M0 `ledger` CLI cluster (`head`,
 `verify`, `anchor`, `cas get`, `cas verify`, `cert show`, `act digest`, `act commit`) and the
 M0 `ledger:operator` OS-group check (`fforest-ledger-operator`, `FFOREST-REF-330`).
+`bundle` owns `FMT-BUNDLE-1` offline, read-only ledger bundle verification (`BundleManifest`,
+`BundleRegistration`, `BundleReport`, `verify_bundle`, `verify_bundle_with`; BD-840).
 
 Projection state lives only in memory. The framework does not write a database, persist a cache, import
 previously exported state, or delete any storage. Domain-specific semantic admission, replay execution
@@ -120,6 +122,24 @@ These are disposable derived bytes, not a new authoritative ledger format.
   `DirSealedStatus`) and M0 kernels (`ToyBitwiseKernel`, `ExactLedgerReplayKernel`,
   `ToyPerIsaKernel`, test-only `OneUlpDivergentKernel`), with checked-in toy golden CAS fixtures
   under `crates/fforest-ledger/tests/golden/replay/`.
+
+### Offline ledger bundles (`FMT-BUNDLE-1`, BD-840)
+
+- `bundle::BundleManifest` (`{ anchors, cert_roots, witness_roots, registrations }`, canonical
+  P-8 `manifest.json`; `BundleId = derive_key("FMT-BUNDLE-1")` over its bytes),
+  `BundleRegistration`, `BundleReport`, `EstablishedAnchor`, `RejectedWitness`, `verify_bundle`,
+  and `verify_bundle_with`.
+- Strictly offline and read-only (zero network imports, zero filesystem writes, never repairs
+  bytes, never trusts keys carried only inside `<bundle>`).
+- Checks in order: (1) canonical P-8 `manifest.json` + every `<bundle>/cas/<hex[0:2]>/<hex>` blob
+  against `FMT-CAS-1/leaf` or `FMT-CAS-1/node` (`218`); (2) `FMT-ANCHOR-1` anchor round-trip
+  (`218`); (3) offline `FMT-WITNESS-1` verification via BD-068's `witness::verify_offline` against
+  trusted `WitnessKeys` (bad tokens/signatures/unknown keys/manifest mismatches establish no
+  anchor); (4) `FMT-CERT-1` decoding, `INV-DET-2`, `registries/kernels.toml` class caps (`220`),
+  and reachability of all `inputs`/`output`/`trace` CAS objects (`218`); (5) registrations via
+  BD-068's `witness::gate_eligible` with `earliest_available_lo = min(TemporalStamp.available.lo)`
+  over the bundle's resolving outcome claims (missing outcome claims or unanchored non-Sim
+  registrations refuse `225/3`; `Sim` is exempt).
 
 ### Witness receipts (`FMT-WITNESS-1`), `GitReceive` tokens and `gate_eligible` (BD-068)
 

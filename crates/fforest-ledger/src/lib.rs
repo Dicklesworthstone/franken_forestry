@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+pub mod bundle;
 pub mod cas;
 mod ed25519;
 pub mod humanact;

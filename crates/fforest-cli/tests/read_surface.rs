@@ -1083,4 +1083,129 @@ mod handlers {
         expected_sealed.push(b'\n');
         assert_eq!(bin_sealed.stdout, expected_sealed);
     }
+
+    #[test]
+    fn bundle_verify_adapter() {
+        use fforest_core::ids::{Anchor, FamilyDigest, HostId, KernelRef, Sha256, TruthCommitment, WorldId};
+        use fforest_core::kernelctl::DeterminismClass;
+        use fforest_ledger::bundle::{BundleManifest, BundleRegistration, verify_bundle};
+        use fforest_ledger::cas::CasStore;
+        use fforest_ledger::replay::{
+            Certificate, CertificateDraft, TraceEntry, build_digest, default_m0_kernel_registry,
+            encode_trace, seed_plan_id, semantics_digest,
+        };
+
+        // Generated dispatch table exposes `ledger bundle verify`.
+        assert!(
+            fforest_cli::verbs::generated::built_verbs()
+                .iter()
+                .any(|v| v.name == "ledger bundle verify")
+        );
+
+        // 1. Clean bundle (anchor + cert + Sim registration): CLI stdout == library P-8 bytes + '\n'.
+        let tmp = TestDir::new();
+        let mut cas = CasStore::open(&tmp.0).unwrap();
+        let head = Anchor::new(vec![(CELL_EVID, 3, Digest32([0x33; 32]))]).unwrap();
+        let inp = cas.put_bytes(b"cli-bundle-in").unwrap().root;
+        let outp = cas.put_bytes(b"cli-bundle-out").unwrap().root;
+        let tr = cas
+            .put_bytes(
+                &encode_trace(&[TraceEntry {
+                    step: 0,
+                    kernel: KernelRef::new("toy-bitwise-kernel").unwrap(),
+                    class: DeterminismClass::BitwisePortable,
+                    output: outp,
+                }])
+                .unwrap(),
+            )
+            .unwrap()
+            .root;
+        let reg = default_m0_kernel_registry();
+        let cert = Certificate::new(
+            CertificateDraft {
+                inputs: vec![inp],
+                semantics: semantics_digest(
+                    "0123456789abcdef0123456789abcdef01234567",
+                    "ieee754-det-v1",
+                )
+                .unwrap(),
+                build: build_digest(
+                    "nightly-2026-08-31",
+                    "x86_64-unknown-linux-gnu",
+                    Sha256([0xAA; 32]),
+                )
+                .unwrap(),
+                seed_plan: seed_plan_id(Digest32([0xBB; 32]), &[0]),
+                class: DeterminismClass::BitwisePortable,
+                kernels: vec![KernelRef::new("toy-bitwise-kernel").unwrap()],
+                output: outp,
+                trace: tr,
+            },
+            &[],
+            &reg,
+        )
+        .unwrap();
+        let cert_root = cas.put_bytes(&cert.encode().unwrap()).unwrap().root;
+        let sim_reg = BundleRegistration {
+            world: WorldKind::Sim {
+                world: WorldId(Digest32([0x12; 32])),
+                truth: TruthCommitment::new(
+                    FamilyDigest(Digest32([0x22; 32])),
+                    Digest32([0x34; 32]),
+                    Vec::new(),
+                    HostId::new("syn-sealer").unwrap(),
+                )
+                .unwrap(),
+            },
+            head: head.clone(),
+            remote: "git.witness.example".to_owned(),
+            outcome_claim_roots: vec![],
+        };
+        let reg_root = cas.put_bytes(&sim_reg.encode_p8().unwrap()).unwrap().root;
+        let manifest = BundleManifest {
+            anchors: vec![head],
+            cert_roots: vec![cert_root],
+            witness_roots: vec![],
+            registrations: vec![reg_root],
+        };
+        fs::write(tmp.0.join("manifest.json"), manifest.encode_p8().unwrap()).unwrap();
+
+        let bpath = tmp.argument();
+        let bin_ok = invoke(
+            &["ledger", "bundle", "verify", &bpath, "--world", SHADOW],
+            None,
+        );
+        assert_eq!(bin_ok.exit, 0, "{}", bin_ok.stderr);
+        let mut lib_bytes = verify_bundle(&tmp.0).unwrap().to_p8_bytes().unwrap();
+        lib_bytes.push(b'\n');
+        assert_eq!(bin_ok.stdout, lib_bytes);
+
+        // 2. Checked-in golden bundle without trusted FFOREST_WITNESS_KEYS fails closed with 225/3.
+        let golden_clean = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../fforest-ledger/tests/golden/bundle/clean");
+        let bin_untrusted = invoke(
+            &[
+                "ledger",
+                "bundle",
+                "verify",
+                golden_clean.to_str().unwrap(),
+                "--world",
+                SHADOW,
+            ],
+            None,
+        );
+        assert_refusal(&bin_untrusted, 225, 3);
+
+        // 3. Flipped CAS byte refuses 218/8.
+        let cert_hex = cert_root.to_hex();
+        let cert_blob = tmp.0.join("cas").join(&cert_hex[..2]).join(&cert_hex);
+        let mut raw = fs::read(&cert_blob).unwrap();
+        raw[0] ^= 0x01;
+        fs::write(&cert_blob, &raw).unwrap();
+        let bin_bad = invoke(
+            &["ledger", "bundle", "verify", &bpath, "--world", SHADOW],
+            None,
+        );
+        assert_refusal(&bin_bad, 218, 8);
+    }
 }

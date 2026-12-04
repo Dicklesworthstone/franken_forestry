@@ -1,0 +1,8 @@
+[[key]]
+remote = "git.witness.example"
+ed25519_pub = "2152f8d19b791d24453242e15f2eab6cb7cffa7b6a5ed30097960e069881db12"
+key_id = "3097e2dee2cb4a34b53840cdb705aed71067c36f68db0e0f559c3f3fa043315f"
+[key.added_by]
+kind = "Human"
+person = "owner-01"
+role = "owner"

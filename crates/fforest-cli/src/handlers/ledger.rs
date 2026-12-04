@@ -450,3 +450,18 @@ pub fn replay(args: &Invocation) -> Result<Value, Failure> {
         .to_value()
         .map_err(|e| Failure::refused_at(e.code.0, e.exit, e.locator, e.message))
 }
+
+pub fn bundle_verify(args: &Invocation) -> Result<Value, Failure> {
+    let bundle_path = args
+        .positionals
+        .first()
+        .ok_or_else(|| Failure::usage("a path to an FMT-BUNDLE-1 directory is required"))?;
+    // Validate world syntax without touching or creating any ledger store.
+    let _ = Selector::parse(
+        args.world
+            .as_deref()
+            .ok_or_else(|| Failure::usage("a world selection is required"))?,
+    )?;
+    let report = fforest_ledger::bundle::verify_bundle(Path::new(bundle_path))?;
+    Ok(report.to_value())
+}

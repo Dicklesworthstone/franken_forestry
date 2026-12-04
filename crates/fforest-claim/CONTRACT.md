@@ -385,6 +385,32 @@ INV-CLAIM-5 cross-space or misaligned-`r` ensemble joins (naming both space IDs 
 (with range edges in `fix_hint`), `FFOREST-REF-109` (exit 3) on unregistered cards or raw typed-in factors,
 `FFOREST-REF-122` (exit 3) on NL-11 A0/A1 laundering, and `FFOREST-REF-232` (exit 3) on unbound calibration receipts.
 
+### §7.5 Claim-read guards, reconciliation guards, and M0 claim reads (BD-051)
+
+- `guards::read`: G-EXEC (`Rendered { Value(ClaimCard), State(KnowledgeState), Refused(Refusal) }`, `render_value`,
+  `require_number` raising `FFOREST-REF-211` exit 3 only when a verb demands a number on a `NotObservable` claim),
+  G-AOA (`AoaVerdict { Inside, Outside, NoTrain }`, `trait AoaSource`, `check_aoa` refusing `FFOREST-REF-212` exit 3
+  fail-closed when no source is supplied or verdict is `Outside`/`NoTrain` for a `Transferred` absolute probability),
+  G-WORLD (`ClaimUse { Combined, CitedOnly }`, `check_world` delegating to BD-050's shared NL-10 table and skipping
+  `114` for `CitedOnly` per B3D-FINAL-02; `WorldRoster` and `parse_world_id` enforcing BD-030 typed-ID prefixes and
+  refusing `FFOREST-REF-110` exit 2 on kind errors), ADR-CLAIM-05 source independence (`DocDigest`, `AncestorRoots`,
+  `SourceSelection`, `collect_value_selection_roots`, `check_independence` refusing `FFOREST-REF-236` exit 3 on shared
+  Value/Selection roots or session-selected source), and ADR-CLAIM-09 joint difference (`JointErrorLaw`,
+  `ConflictVerdict`, `joint_difference`, `gaussian_false_conflict_rate`, `normal_two_sided_p`, refusing
+  `FFOREST-REF-215` exit 3 when outward enclosure difference excludes zero or `a - b` leaves the acceptance region,
+  leaving unquantified assertions `Unvalidated`).
+- `claim::guard`: G-DISC (`Grade { Standard, Disclosure }`, `claim::guard::disclosure(&Claim)`, `disclosure_assessed`,
+  `render_with_grade`), refusing `FFOREST-REF-234` (exit 3) when the claim or any transitive Value/Selection ancestor
+  has class `Assertion` or `Assumed` (Audit-only excluded) or lacks an `Attested` record.
+- Read-move refusals (`fforest-core::refusal`): `FFOREST-REF-104` (separating measurement), `FFOREST-REF-210`
+  (validity-box edge), `FFOREST-REF-211` (observing effort), `FFOREST-REF-213` (calibration lane and resolutions
+  needed), `FFOREST-REF-215` (conflicting claim IDs opening §24 reconciliation), `FFOREST-REF-216` (coarser published
+  aggregate), each exit 3 with concrete move in `fix_hint` and `fix_cmd` null unless registered.
+- `read`: six K0 P-8 JSON functions backing M0 `registries/verbs.toml` rows — `claim_show_json` (`View::{Card, Full}`,
+  `parse_view_flag` with retired `--card` alias), `claim_absence_json`, `claim_refclass_list_json`,
+  `claim_refclass_show_json`, `claim_support_show_json`, and `claim_support_check_json` (dry run only; returns refusal
+  plus lawful `next_actions`, never persists).
+
 ## No claims
 
 No claim of M0 completion, a closed bead, GATE-CLAIM-01, a measured forest stock, calibration, absence in unsurveyed
@@ -413,12 +439,15 @@ Expired clearance preserves the historical posterior. The future claim command c
 
 Validation surface: `cargo test -p fforest-claim`, `cargo test -p fforest-core units::tests::decay_law_variants`,
 the crate's compile-fail doctests, `bash e2e/wp01_family.sh`, `bash e2e/wp01_absence.sh`,
-`bash e2e/claim_derive.sh`, and `bash e2e/units_map.sh` (with `claim::nl_props` executing 15 × 100,000
-Philox-generated provenance DAGs).
+`bash e2e/claim_derive.sh`, `bash e2e/units_map.sh`, and `bash e2e/claim_read.sh` (with `claim::nl_props` executing
+15 × 100,000 Philox-generated provenance DAGs). Registered M0 claim-read verb rows in `registries/verbs.toml`:
+`fforest claim show`, `fforest claim absence`, `fforest claim refclass list`, `fforest claim refclass show`,
+`fforest claim support show`, and `fforest claim support check`.
 The known-answer matched outcomes (9,7) and (12,8) give exactly 3; the negative-survey KATs give `3/8`, `3/38`,
 `5/19`, and `9/34` exactly; `map` interior knots `(0,0),(10,130),(20,120)` on `[5,15]` give `[65,130]` and
-moisture `[9/20,11/20]` gives exact rationals `[9/11,11/9]`. Downstream read guards (BD-051), envelope fold
-(BD-052) and gate records remain pending.
+moisture `[9/20,11/20]` gives exact rationals `[9/11,11/9]`; ADR-CLAIM-09 reconciliation KAT gives 70 t enclosure
+threshold, 50 t independent Gaussian 95% threshold, and ~0.6% false conflict rate at 70 t. Envelope fold (BD-052)
+and gate records remain pending.
 
 `cargo run -p fforest-claim --example causal_probe` decodes the frozen matched-pair fixture, admits
 its source-population design, computes `(9-7 + 12-8)/2 = 3` exactly, and demonstrates refusal 104

@@ -759,3 +759,48 @@ fn ensemble_space_mismatch_244_and_domain_range_edge_210_roundtrip() {
     assert_eq!(plain210.where_().as_str(), "domain.species_group");
     assert_eq!(plain210.what(), row(REF_210).unwrap().what);
 }
+
+#[test]
+fn read_move_refusals_roundtrip() {
+    use crate::canonical::Canonical;
+
+    let r104 = Refusal::non_identifiable("check_cruise").unwrap();
+    assert_eq!(r104.code(), REF_104);
+    assert_eq!(r104.exit(), ExitCode(3));
+    assert!(r104.fix_hint().contains("check_cruise"));
+    assert!(r104.fix_cmd().is_none());
+    assert_eq!(Refusal::from_value(&r104.to_value()).unwrap(), r104);
+
+    let r211 = Refusal::not_observable("plot_survey_q080").unwrap();
+    assert_eq!(r211.code(), REF_211);
+    assert_eq!(r211.exit(), ExitCode(3));
+    assert!(r211.fix_hint().contains("plot_survey_q080"));
+    assert!(r211.fix_cmd().is_none());
+    assert_eq!(Refusal::from_value(&r211.to_value()).unwrap(), r211);
+
+    let r213 = Refusal::calibration_required("pine_yield_se", 4).unwrap();
+    assert_eq!(r213.code(), REF_213);
+    assert_eq!(r213.exit(), ExitCode(3));
+    assert!(r213.fix_hint().contains("pine_yield_se"));
+    assert!(r213.fix_hint().contains("4"));
+    assert!(r213.fix_cmd().is_none());
+    assert_eq!(Refusal::from_value(&r213.to_value()).unwrap(), r213);
+
+    let ca = Digest32([0xaa; 32]);
+    let cb = Digest32([0xbb; 32]);
+    let r215 = Refusal::conflicted_sources(ca, cb).unwrap();
+    assert_eq!(r215.code(), REF_215);
+    assert_eq!(r215.exit(), ExitCode(3));
+    assert!(r215.fix_hint().contains(&ca.to_hex()));
+    assert!(r215.fix_hint().contains(&cb.to_hex()));
+    assert!(r215.fix_hint().contains("reconciliation"));
+    assert!(r215.fix_cmd().is_none());
+    assert_eq!(Refusal::from_value(&r215.to_value()).unwrap(), r215);
+
+    let r216 = Refusal::redacted_input("county_published_total").unwrap();
+    assert_eq!(r216.code(), REF_216);
+    assert_eq!(r216.exit(), ExitCode(3));
+    assert!(r216.fix_hint().contains("county_published_total"));
+    assert!(r216.fix_cmd().is_none());
+    assert_eq!(Refusal::from_value(&r216.to_value()).unwrap(), r216);
+}

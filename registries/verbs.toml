@@ -3,6 +3,203 @@
 # B3D-FINAL-01); `xtask check-verbs --static` checks them. Rows are sorted by name in the §30.6 TOML subset;
 # mappings are subtables ([verb.id_discovery], [verb.mcp], [verb.mcp.excluded]), never inline tables (527).
 [[verb]]
+name = "claim absence"
+aliases = []
+cluster = "claim"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Read-only inspection of absence class, survey extent, detection sensitivity q and decay date; A0/A1 render not_observable (NL-11)."]
+input_schema = "claim.absence.request.v1"
+output_schema = "claim.absence.v1"
+latency_class = "fast_sync"
+default_timeout_s = 10
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114", "FFOREST-REF-122"]
+exits = [0, 2, 3]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest claim absence <subject> --agent <id> --json"]
+mistakes = ["Treating A0/A1 unsurveyed subjects as zero or absent instead of not_observable."]
+dont = ["Extend a partial negative survey beyond its recorded footprint or decay date."]
+next_action = ""
+[verb.mcp]
+profile = "core"
+cluster = "claim"
+[[verb.arg]]
+name = "<subject>"
+grant_flag = false
+[[verb.arg]]
+name = "--agent"
+grant_flag = false
+[[verb]]
+name = "claim refclass list"
+aliases = []
+cluster = "claim"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Read-only listing of registered FMT-REFCLASS-1 reference classes; empty list under OPEN-CLAIM-2 seedless mode admits FlipMargin only."]
+input_schema = "claim.refclass.list.request.v1"
+output_schema = "claim.refclass.list.v1"
+latency_class = "fast_sync"
+default_timeout_s = 10
+pagination_supported = true
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114"]
+exits = [0, 2, 3]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest claim refclass list --json"]
+mistakes = ["Assuming an empty list allows omitting UuTerm on decision-facing claims."]
+dont = ["Supply an unregistered RefClassId instead of FlipMargin when seedless."]
+next_action = ""
+[verb.mcp]
+profile = "core"
+cluster = "claim"
+[[verb]]
+name = "claim refclass show"
+aliases = []
+cluster = "claim"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Read-only lookup of one FMT-REFCLASS-1 row by RefClassId; unknown IDs refuse 110."]
+input_schema = "claim.refclass.show.request.v1"
+output_schema = "claim.refclass.show.v1"
+latency_class = "fast_sync"
+default_timeout_s = 10
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114"]
+exits = [0, 2, 3]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest claim refclass show <id> --json"]
+mistakes = ["Narrowing eps below the registered reference-class row eps."]
+dont = ["Cite an unregistered RefClassId in a UuTerm."]
+next_action = ""
+[verb.id_discovery]
+id = "claim refclass list"
+[verb.mcp]
+profile = "core"
+cluster = "claim"
+[[verb.arg]]
+name = "<id>"
+grant_flag = false
+[[verb]]
+name = "claim show"
+aliases = ["--card"]
+cluster = "claim"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Read-only claim inspection under G-WORLD, G-AOA and G-EXEC; default card view renders ClaimCard and unusable states render state without numbers."]
+input_schema = "claim.show.request.v1"
+output_schema = "claim.show.v1"
+latency_class = "fast_sync"
+default_timeout_s = 10
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114", "FFOREST-REF-210", "FFOREST-REF-211", "FFOREST-REF-212", "FFOREST-REF-216"]
+exits = [0, 2, 3]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest claim show <id> --view card --json", "fforest claim show <id> --as-of <t> --view full --json"]
+mistakes = ["Treating a rendered non-usable state as a numeric estimate or relying on --card instead of --view card."]
+dont = ["Read a Sim or Shadow claim under a Real verb world or ignore OutsideAoa refusals."]
+next_action = ""
+[verb.mcp]
+profile = "core"
+cluster = "claim"
+[[verb.arg]]
+name = "<id>"
+grant_flag = false
+[[verb.arg]]
+name = "--as-of"
+grant_flag = false
+[[verb.arg]]
+name = "--view"
+grant_flag = false
+[[verb]]
+name = "claim support check"
+aliases = []
+cluster = "claim"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Dry-run support and additivity check returning any refusal (101/102/103/119/120) and lawful next_actions; never derives or persists a claim."]
+input_schema = "claim.support.check.request.v1"
+output_schema = "claim.support.check.v1"
+latency_class = "fast_sync"
+default_timeout_s = 10
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-101", "FFOREST-REF-102", "FFOREST-REF-103", "FFOREST-REF-110", "FFOREST-REF-114", "FFOREST-REF-119", "FFOREST-REF-120"]
+exits = [0, 2, 3, 8]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest claim support check <a> <b> --op sum --json", "fforest claim support check <a> <b> --op join --to <support> --json"]
+mistakes = ["Summing Intensive quantities, disaggregating Stand claims to Cells, or joining FuzzedPoint FIA plots below coarse support."]
+dont = ["Treat a dry-run check as a persisted derivation or skip Landbase amendment proofs."]
+next_action = ""
+[verb.mcp]
+profile = "core"
+cluster = "claim"
+[[verb.arg]]
+name = "<a>"
+grant_flag = false
+[[verb.arg]]
+name = "<b>"
+grant_flag = false
+[[verb.arg]]
+name = "--op"
+grant_flag = false
+[[verb.arg]]
+name = "--to"
+grant_flag = false
+[[verb]]
+name = "claim support show"
+aliases = []
+cluster = "claim"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Read-only inspection of a claim's Support, Landbase id, Additivity and cluster metadata."]
+input_schema = "claim.support.show.request.v1"
+output_schema = "claim.support.show.v1"
+latency_class = "fast_sync"
+default_timeout_s = 10
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114"]
+exits = [0, 2, 3]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest claim support show <claim> --json"]
+mistakes = ["Ignoring additivity or Landbase identity before combining claims."]
+dont = ["Assume two claims share a Landbase without inspecting their support."]
+next_action = ""
+[verb.mcp]
+profile = "core"
+cluster = "claim"
+[[verb.arg]]
+name = "<claim>"
+grant_flag = false
+[[verb]]
 name = "ledger cas get"
 aliases = []
 cluster = "ledger"

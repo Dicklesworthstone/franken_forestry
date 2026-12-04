@@ -22,6 +22,15 @@ fn real() -> VerbRegistry {
     parse(REGISTRY, real_text().as_bytes()).expect("the real registry decodes")
 }
 
+const BUILT_CLAIM: [&str; 6] = [
+    "claim absence",
+    "claim refclass list",
+    "claim refclass show",
+    "claim show",
+    "claim support check",
+    "claim support show",
+];
+
 const BUILT_LEDGER: [&str; 4] = [
     "ledger cas get",
     "ledger cas verify",
@@ -538,6 +547,14 @@ fn seven_staged_rows_present_and_valid() {
     assert_eq!(
         reg.verbs
             .iter()
+            .filter(|v| v.cluster == "claim")
+            .map(|v| v.name.as_str())
+            .collect::<Vec<_>>(),
+        BUILT_CLAIM
+    );
+    assert_eq!(
+        reg.verbs
+            .iter()
             .filter(|v| v.cluster == "units")
             .map(|v| v.name.as_str())
             .collect::<Vec<_>>(),
@@ -545,7 +562,7 @@ fn seven_staged_rows_present_and_valid() {
     );
     assert_eq!(
         reg.verbs.len(),
-        STAGED.len() + BUILT_LEDGER.len() + BUILT_UNITS.len()
+        STAGED.len() + BUILT_CLAIM.len() + BUILT_LEDGER.len() + BUILT_UNITS.len()
     );
     assert_eq!(validate(REGISTRY, &reg, &codes()), Vec::new());
     assert_eq!(
@@ -982,7 +999,7 @@ fn real_tree_static_passes_with_three_probes() {
         (o.exit(), o.rows, o.staged),
         (
             0,
-            STAGED.len() + BUILT_LEDGER.len() + BUILT_UNITS.len(),
+            STAGED.len() + BUILT_CLAIM.len() + BUILT_LEDGER.len() + BUILT_UNITS.len(),
             STAGED.len()
         ),
         "{o:#?}"
@@ -997,7 +1014,7 @@ fn real_tree_static_passes_with_three_probes() {
         );
     }
     assert!(report(&o).ends_with(
-        "check-verbs --static: ok: 18 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
+        "check-verbs --static: ok: 24 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
     ));
 }
 

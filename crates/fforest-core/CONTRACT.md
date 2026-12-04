@@ -163,6 +163,9 @@ diagnostic unit metadata does not confer fresh registry admission or commit auth
 `Refusal::ensemble_space_mismatch` (`FFOREST-REF-244`, exit 3; BD-050) and `Refusal::domain_range_edge`
 (`FFOREST-REF-210`, exit 3; BD-050) similarly reconstruct deterministic teaching guidance from validated
 locators (`ensemble/space_a=<hex64>/space_b=<hex64>/r=<u64>` and `domain.<field>/lo=<lo>/hi=<hi>`) on decode.
+`Refusal::non_identifiable` (`FFOREST-REF-104`), `Refusal::not_observable` (`FFOREST-REF-211`),
+`Refusal::calibration_required` (`FFOREST-REF-213`), `Refusal::conflicted_sources` (`FFOREST-REF-215`), and
+`Refusal::redacted_input` (`FFOREST-REF-216`) reconstruct concrete §7.5 repair moves on decode (BD-051).
 
 Money exposes FaUnitRef, FaUnitScales, MoneyBasis/MoneyBasisId/MoneyBasisBook, Money, DatedCash,
 RateClaim and the nine RoundingRule variants with explicit Rounding data.

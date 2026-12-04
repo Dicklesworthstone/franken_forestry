@@ -10,6 +10,7 @@ pub mod claim;
 pub mod derive;
 pub mod guards;
 pub mod measurand;
+pub mod read;
 pub mod units_json;
 pub mod uu;
 
@@ -24,7 +25,17 @@ pub use derive::{
     AssessmentContext, DeriveInput, DeriveSpec, Derived, DesignKind, IdentificationFallback,
     Transform, TransformKind, VerbScope, check_ensemble_join, check_world_join, derive,
 };
-pub use guards::{DecisionUse, check_uu, check_uu_with_verbs};
+pub use guards::{
+    AncestorRoots, AoaSource, AoaVerdict, ClaimUse, ConflictVerdict, DecisionUse, DocDigest,
+    JointErrorLaw, NORMAL_Z_95, Rendered, SourceSelection, WorldRoster, check_aoa,
+    check_independence, check_uu, check_uu_with_verbs, check_world, collect_value_selection_roots,
+    gaussian_false_conflict_rate, is_absolute_probability, joint_difference, normal_two_sided_p,
+    parse_world_id, render_value, require_number,
+};
+pub use read::{
+    View, claim_absence_json, claim_refclass_list_json, claim_refclass_show_json, claim_show_json,
+    claim_support_check_json, claim_support_show_json, parse_view_flag,
+};
 pub use units_json::{
     CalendarShowRef, CardSupportFilter, units_calendar_show_json, units_cards_json,
     units_money_rate_show_json, units_money_show_json, units_show_json, units_time_show_json,

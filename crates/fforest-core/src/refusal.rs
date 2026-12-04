@@ -22,6 +22,7 @@ mod commands;
 mod conservation;
 mod domain;
 mod ensemble;
+mod read_moves;
 mod rows;
 mod uu;
 pub use conservation::{ConservationContext, ConservationKind};
@@ -349,6 +350,49 @@ impl Refusal {
         Self::at(REF_210, domain::range_locator(field, lo, hi)?)
     }
 
+    /// `FFOREST-REF-104` (`NonIdentifiable`, exit 3; §7.5, BD-051) naming the
+    /// separating measurement (such as a check cruise) in `fix_hint`.
+    pub fn non_identifiable(measurement: &str) -> Result<Self, RefusalError> {
+        Self::at(REF_104, read_moves::non_identifiable_locator(measurement)?)
+    }
+
+    /// `FFOREST-REF-211` (`NotObservable`, exit 3; §7.5, BD-051; only when a
+    /// verb demands a number) naming the observing effort in `fix_hint`.
+    pub fn not_observable(effort: &str) -> Result<Self, RefusalError> {
+        Self::at(REF_211, read_moves::not_observable_locator(effort)?)
+    }
+
+    /// `FFOREST-REF-213` (`CalibrationRequired`, exit 3; §7.5, BD-051) naming
+    /// the calibration lane and prospective resolutions still needed.
+    pub fn calibration_required(
+        lane: &str,
+        resolutions_needed: u32,
+    ) -> Result<Self, RefusalError> {
+        Self::at(
+            REF_213,
+            read_moves::calibration_required_locator(lane, resolutions_needed)?,
+        )
+    }
+
+    /// `FFOREST-REF-215` (`ConflictedSources`, exit 3; §7.5, ADR-CLAIM-09,
+    /// BD-051) naming both conflicting claim digests and opening a §24
+    /// reconciliation.
+    pub fn conflicted_sources(
+        claim_a: Digest32,
+        claim_b: Digest32,
+    ) -> Result<Self, RefusalError> {
+        Self::at(
+            REF_215,
+            read_moves::conflicted_sources_locator(&claim_a.to_hex(), &claim_b.to_hex())?,
+        )
+    }
+
+    /// `FFOREST-REF-216` (`RedactedInput`, exit 3; §7.5, BD-051) naming the
+    /// coarser published aggregate that would satisfy the request.
+    pub fn redacted_input(aggregate: &str) -> Result<Self, RefusalError> {
+        Self::at(REF_216, read_moves::redacted_input_locator(aggregate)?)
+    }
+
     pub fn at(code: RefusalCode, where_: impl Into<String>) -> Result<Self, RefusalError> {
         Self::builder_at(code, where_)?.build()
     }
@@ -574,6 +618,9 @@ fn context_teaching(
         return Ok(Some(teaching));
     }
     if let Some(teaching) = domain::teaching(code, where_)? {
+        return Ok(Some(teaching));
+    }
+    if let Some(teaching) = read_moves::teaching(code, where_)? {
         return Ok(Some(teaching));
     }
     uu::teaching(code, where_)

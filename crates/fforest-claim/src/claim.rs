@@ -11,6 +11,7 @@ pub mod codec;
 pub mod color;
 pub mod conservation;
 pub mod evidence;
+pub mod guard;
 pub mod interval;
 pub mod map;
 pub mod provenance;
@@ -27,6 +28,7 @@ pub use card::ClaimCard;
 pub use color::Color;
 pub use evidence::EdgeKind;
 pub use fforest_core::units::EvidenceClass;
+pub use guard::{Grade, disclosure, disclosure_assessed, render_with_grade};
 pub use interval::{ClaimInterval, IntervalEnds, IntervalKind, IntervalScope};
 pub use map::{
     MapOutcome, MapRequest, map, map_edition, map_registered, map_request, map_with_context,

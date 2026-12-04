@@ -29,6 +29,16 @@ const BUILT_LEDGER: [&str; 4] = [
     "ledger verify",
 ];
 
+const BUILT_UNITS: [&str; 7] = [
+    "units calendar show",
+    "units cards",
+    "units map",
+    "units money rate show",
+    "units money show",
+    "units show",
+    "units time show",
+];
+
 fn codes() -> BTreeSet<u16> {
     let bytes = fs::read(repo().join(refusals::REGISTRY)).expect("refusals");
     let doc = toml::parse(refusals::REGISTRY, &bytes).expect("subset");
@@ -525,13 +535,116 @@ fn seven_staged_rows_present_and_valid() {
             .collect::<Vec<_>>(),
         BUILT_LEDGER
     );
-    assert_eq!(reg.verbs.len(), STAGED.len() + BUILT_LEDGER.len());
+    assert_eq!(
+        reg.verbs
+            .iter()
+            .filter(|v| v.cluster == "units")
+            .map(|v| v.name.as_str())
+            .collect::<Vec<_>>(),
+        BUILT_UNITS
+    );
+    assert_eq!(
+        reg.verbs.len(),
+        STAGED.len() + BUILT_LEDGER.len() + BUILT_UNITS.len()
+    );
     assert_eq!(validate(REGISTRY, &reg, &codes()), Vec::new());
     assert_eq!(
         real_text().into_bytes(),
         to_file(&reg),
         "the file is HEADER + its canonical rows"
     );
+}
+
+#[test]
+fn verbs_rows_units() {
+    let reg = real();
+    let unit_rows: Vec<&Verb> = reg.verbs.iter().filter(|v| v.cluster == "units").collect();
+    assert_eq!(unit_rows.len(), 7);
+    assert_eq!(
+        packing_findings(REGISTRY, &reg.verbs, "units"),
+        Vec::new(),
+        "7 units rows must pack cleanly into cluster `units`"
+    );
+    for v in &unit_rows {
+        assert_eq!(v.milestone, Milestone::M0, "row `{}`", v.name);
+        assert_eq!(v.kind, Kind::Read, "row `{}`", v.name);
+        assert_eq!(v.action_class, "", "row `{}`", v.name);
+        assert_eq!(
+            v.worlds,
+            vec![World::Sim, World::Replay, World::Shadow, World::Real],
+            "row `{}`",
+            v.name
+        );
+        assert_eq!(v.latency_class, Latency::FastSync, "row `{}`", v.name);
+        assert_eq!(v.default_timeout_s, 10, "row `{}`", v.name);
+        assert!(!v.batch_stdin_supported, "row `{}`", v.name);
+        assert_eq!(v.idempotency, "", "row `{}`", v.name);
+        assert!(!v.confirm_digest_required, "row `{}`", v.name);
+        assert_eq!(
+            v.pagination_supported,
+            v.name == "units cards",
+            "row `{}`",
+            v.name
+        );
+        assert_eq!(
+            v.dry_run,
+            if v.name == "units map" {
+                DryRun::Available
+            } else {
+                DryRun::NotApplicable
+            },
+            "row `{}`",
+            v.name
+        );
+        assert!(
+            v.refusals.iter().any(|r| r == "FFOREST-REF-110"),
+            "row `{}` must list 110",
+            v.name
+        );
+    }
+    let map_row = unit_rows
+        .iter()
+        .find(|v| v.name == "units map")
+        .expect("units map row");
+    for code in [
+        "FFOREST-REF-105",
+        "FFOREST-REF-106",
+        "FFOREST-REF-107",
+        "FFOREST-REF-109",
+        "FFOREST-REF-110",
+        "FFOREST-REF-113",
+        "FFOREST-REF-210",
+    ] {
+        assert!(
+            map_row.refusals.iter().any(|r| r == code),
+            "units map missing refusal {code}"
+        );
+    }
+    // Verify refusal rows 105, 106 and 109 resolve their fix_cmd to `units cards`.
+    let ref_bytes = fs::read(repo().join(refusals::REGISTRY)).expect("refusals");
+    let ref_doc = toml::parse(refusals::REGISTRY, &ref_bytes).expect("subset");
+    let ref_reg = refusals::decode(&ref_doc).expect("decodes");
+    let verb_names = names(&reg);
+    let cards_row = unit_rows
+        .iter()
+        .find(|v| v.name == "units cards")
+        .expect("units cards row");
+    let cards_flags: BTreeSet<&str> = cards_row.args.iter().map(|a| a.name.as_str()).collect();
+    assert!(cards_flags.contains("--from"));
+    assert!(cards_flags.contains("--to"));
+    for code in [105_u16, 106, 109] {
+        let row = ref_reg
+            .refusals
+            .iter()
+            .find(|r| r.code == code)
+            .expect("refusal row");
+        let cmd = row.fix_cmd.as_deref().expect("fix_cmd present");
+        assert!(
+            cmd.starts_with("fforest units cards "),
+            "code {code} fix_cmd {cmd:?} should point to units cards"
+        );
+        assert!(verb_names.contains("units cards"));
+    }
 }
 
 #[test]
@@ -867,7 +980,11 @@ fn real_tree_static_passes_with_three_probes() {
     );
     assert_eq!(
         (o.exit(), o.rows, o.staged),
-        (0, STAGED.len() + BUILT_LEDGER.len(), STAGED.len()),
+        (
+            0,
+            STAGED.len() + BUILT_LEDGER.len() + BUILT_UNITS.len(),
+            STAGED.len()
+        ),
         "{o:#?}"
     );
     for code in ["probe 519", "probe 523", "probe 525"] {
@@ -880,7 +997,7 @@ fn real_tree_static_passes_with_three_probes() {
         );
     }
     assert!(report(&o).ends_with(
-        "check-verbs --static: ok: 11 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
+        "check-verbs --static: ok: 18 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
     ));
 }
 

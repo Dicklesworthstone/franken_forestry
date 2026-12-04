@@ -130,11 +130,14 @@ can become an `ExactQty`. `Known<T>` distinguishes an observed zero or empty col
 the four explicit unknown reasons; its canonical codec never substitutes a default observation.
 
 `MeasuredQty` retains its method/bases, admitted unit definition and an exact bounded rational.
-`CardBook` must return the requested key and identical card content. `CardBinding` fixes and
-hashes complete input/output coordinate definitions and any log-rule pins; Curve and Constant
-coordinates cannot be inferred from a card's bare numeric coefficients. `apply_card` checks
-registration, identity and the declared input range, then evaluates constants or exact linear
-segments with no extrapolation. `CardEvaluation` retains the full binding and CardRef. Table
+`CardBook` (and in-memory test/probe book `MemCardBook`) must return the requested key and identical
+card content verified by `check_registered` (refusing `109` on absent id or differing `CardRef`).
+`CardBinding` fixes and hashes complete input/output coordinate definitions and any log-rule pins; Curve
+and Constant coordinates cannot be inferred from a card's bare numeric coefficients. `apply_card` checks
+registration (`109`), identity (`105` basis/log-rule, `106` method-only, `109` other kind) and the declared
+input range (`210` at `domain.input`), then evaluates constants or exact linear segments with no extrapolation.
+`ZoneRulesRef` and `SiteCalendar` carry pinned IANA tzdata release, zone name, and local `DayOffset`
+boundary as pure P-8 DTOs (§8.5). `CardEvaluation` retains the full binding and CardRef. Table
 knots remain exact decimal values; binary64 inputs/curves retain their exact bit values and
 always require a declared, logged rounding policy at decimal export. Work/range exhaustion
 returns typed arithmetic failure without an approximate substitute. Nominal lumber admission

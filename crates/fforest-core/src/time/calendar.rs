@@ -3,7 +3,7 @@
 //! tile a civil year once. Growth ticks are streamed, never allocated for an
 //! unbounded span. Site zones and TZif interpretation remain a separate input.
 
-use super::{CivilDate, TimeError, TimeInterval, days_in_month};
+use super::{CivilDate, DayOffset, TimeError, TimeInterval, days_in_month};
 use crate::canonical::{self, Canonical, Error, Value, obj, require_fields};
 use crate::ids::{RegionId, SourceId};
 use crate::refusal::Refusal;
@@ -537,6 +537,93 @@ impl Canonical for AggregatePeriod {
             start: field(dates, "start")?,
             end: field(dates, "end")?,
         })
+    }
+}
+
+/// Pinned IANA time-zone rule identity (§8.5, BD-038/BD-049).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ZoneRulesRef {
+    pub tzdata_release: String,
+    pub zone: String,
+}
+
+impl ZoneRulesRef {
+    pub fn new(
+        tzdata_release: impl Into<String>,
+        zone: impl Into<String>,
+    ) -> Result<Self, TimeError> {
+        let tzdata_release = tzdata_release.into();
+        let zone = zone.into();
+        let valid = |s: &str| {
+            !s.is_empty() && s.trim() == s && !s.chars().any(char::is_control)
+        };
+        if !valid(&tzdata_release) || !valid(&zone) {
+            return Err(TimeError::InvalidCalendar);
+        }
+        Ok(Self {
+            tzdata_release,
+            zone,
+        })
+    }
+}
+
+impl Canonical for ZoneRulesRef {
+    fn to_value(&self) -> Value {
+        obj([
+            ("tzdata_release", self.tzdata_release.to_value()),
+            ("zone", self.zone.to_value()),
+        ])
+    }
+    fn from_value(value: &Value) -> Result<Self, Error> {
+        require_fields(value, &["tzdata_release", "zone"])?;
+        Self::new(
+            field::<String>(value, "tzdata_release")?,
+            field::<String>(value, "zone")?,
+        )
+        .map_err(bad)
+    }
+}
+
+impl Canonical for DayOffset {
+    fn to_value(&self) -> Value {
+        self.seconds().to_value()
+    }
+    fn from_value(value: &Value) -> Result<Self, Error> {
+        let secs = u32::from_value(value)?;
+        Self::new(secs).map_err(bad)
+    }
+}
+
+/// Site calendar pinning zone rules and local day boundary (§8.5, BD-038/BD-049).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SiteCalendar {
+    pub zone: ZoneRulesRef,
+    pub day_boundary: DayOffset,
+}
+
+impl SiteCalendar {
+    pub fn new(zone: ZoneRulesRef, day_boundary: DayOffset) -> Result<Self, TimeError> {
+        canonical::to_bytes(&zone).map_err(|_| TimeError::InvalidCalendar)?;
+        Ok(Self { zone, day_boundary })
+    }
+    pub fn zone(&self) -> &ZoneRulesRef {
+        &self.zone
+    }
+    pub const fn day_boundary(&self) -> DayOffset {
+        self.day_boundary
+    }
+}
+
+impl Canonical for SiteCalendar {
+    fn to_value(&self) -> Value {
+        obj([
+            ("day_boundary", self.day_boundary.to_value()),
+            ("zone", self.zone.to_value()),
+        ])
+    }
+    fn from_value(value: &Value) -> Result<Self, Error> {
+        require_fields(value, &["day_boundary", "zone"])?;
+        Self::new(field(value, "zone")?, field(value, "day_boundary")?).map_err(bad)
     }
 }
 

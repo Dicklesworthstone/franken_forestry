@@ -14,7 +14,7 @@ mod known;
 mod validity;
 pub use import::{ImportedQty, MissingDecl, Unregistered};
 pub use application::{
-    CardApplyError, CardBinding, CardBook, CardEvaluation, MeasuredQty, apply_card,
+    CardApplyError, CardBinding, CardBook, CardEvaluation, MeasuredQty, MemCardBook, apply_card,
     check_registered,
 };
 pub use application_interval::{CardIntervalEvaluation, CardIntervalExport, apply_card_interval};
@@ -282,6 +282,122 @@ pub enum SgBasis {
 pub enum VolumeKind {
     Solid,
     Stacked,
+}
+
+#[cfg(test)]
+mod apply_card_props {
+    use super::*;
+    use crate::ids::{CardId, CodeClassId, CodeId, MethodEditionId, RegionId, Sha256, Url};
+    use crate::lift::philox::philox4x32_10;
+    use crate::money::wide::WorkBudget;
+    use crate::snapshot::DocRef;
+    use crate::time::SeasonMask;
+
+    #[test]
+    fn segmentwise_monotone_and_exact_at_knots() {
+        let registry = UnitRegistry::embedded().unwrap();
+        let u = MeasUnit(21);
+        let d = crate::ids::Digest32::derive("WP01-TEST/apply_card", b"");
+        let key = [
+            u32::from_le_bytes([d.0[0], d.0[1], d.0[2], d.0[3]]),
+            u32::from_le_bytes([d.0[4], d.0[5], d.0[6], d.0[7]]),
+        ];
+        let mut ctr = 0u64;
+        let mut next = || {
+            let block = philox4x32_10([ctr as u32, (ctr >> 32) as u32, 0, 0], key);
+            ctr += 1;
+            block
+        };
+        let m_from = MeasurandId::new(
+            QuantityKind::Dimensionless,
+            MethodEditionId::new("prop.from").unwrap(),
+            BasisSet::new(),
+        )
+        .unwrap();
+        let m_to = MeasurandId::new(
+            QuantityKind::Dimensionless,
+            MethodEditionId::new("prop.to").unwrap(),
+            BasisSet::new(),
+        )
+        .unwrap();
+        let support = CardSupport {
+            species_group: CodeId::new("pine").unwrap(),
+            product: None,
+            region: RegionId::new("us-se").unwrap(),
+            diameter_class: None,
+            season: SeasonMask::ALL_YEAR,
+            mill: None,
+        };
+        let other = ValidityBox::new(vec![(
+            AxisKey::Code(CodeClassId::new("species").unwrap()),
+            AxisBound::Codes([CodeId::new("pine").unwrap()].into_iter().collect()),
+        )])
+        .unwrap();
+        let doc = DocRef::ReferenceOnly {
+            sha256: Sha256([0x33; 32]),
+            locator: Url::parse("urn:test:prop-card").unwrap(),
+            licence: crate::data_contract::LicenceTier::T1PublicDomain,
+        };
+        for case_i in 0..256 {
+            let mut x = -50_i128;
+            let mut rows = Vec::new();
+            for _ in 0..6 {
+                let blk = next();
+                x += i128::from(blk[0] % 15 + 1);
+                let y = i128::from(blk[1] % 1001) - 500;
+                rows.push((ExactQty::new(x, 0, u), ExactQty::new(y, 0, u)));
+            }
+            let card = ConversionCard::new(
+                CardId::new(format!("prop-{case_i}")).unwrap(),
+                m_from.clone(),
+                m_to.clone(),
+                support.clone(),
+                CardForm::Table(rows.clone()),
+                None,
+                EvidenceClass::Derived,
+                other.clone(),
+                doc.clone(),
+            )
+            .unwrap();
+            let binding = CardBinding::new(&card, u, u, &registry).unwrap();
+            let mut book = MemCardBook::new();
+            book.insert(card.clone());
+            let eval = |n: i64, den: u64| {
+                let q = MeasuredQty::from_ratio(
+                    Ratio::from_parts(n, den).unwrap(),
+                    u,
+                    m_from.clone(),
+                    &registry,
+                )
+                .unwrap();
+                apply_card(&card, &q, &binding, &book, &mut WorkBudget::default())
+                    .unwrap()
+                    .quantity()
+                    .ratio()
+                    .unwrap()
+            };
+            for &(kx, ky) in &rows {
+                assert_eq!(
+                    eval(kx.mantissa as i64, 1),
+                    Ratio::from_parts(ky.mantissa as i64, 1).unwrap()
+                );
+            }
+            for seg in rows.windows(2) {
+                let (x0, y0) = (seg[0].0.mantissa, seg[0].1.mantissa);
+                let (x1, y1) = (seg[1].0.mantissa, seg[1].1.mantissa);
+                let mut prev = Ratio::from_parts(y0 as i64, 1).unwrap();
+                for k in 1..=4 {
+                    let cur = eval((4 * x0 + k * (x1 - x0)) as i64, 4);
+                    if y1 >= y0 {
+                        assert!(cur >= prev);
+                    } else {
+                        assert!(cur <= prev);
+                    }
+                    prev = cur;
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]

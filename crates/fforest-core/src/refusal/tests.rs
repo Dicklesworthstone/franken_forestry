@@ -341,13 +341,18 @@ fn envelope_decoder_rejects_tampered_catalogue_fields_and_shapes() {
 }
 #[test]
 fn missing_verbs_and_missing_held_ids_get_specific_teaching_hints() {
-    let missing_verb = Refusal::at(REF_105, "units.basis").unwrap();
+    let missing_verb = Refusal::at(REF_119, "landbase.diff").unwrap();
     assert!(missing_verb.fix_cmd().is_none());
     assert!(
         missing_verb
             .fix_hint()
             .contains("Register the catalogue repair verb")
     );
+    // `units cards` is registered in the M0 embedded registry (BD-049), so REF_105
+    // without held IDs prompts for `<from>, <to>` rather than missing-verb registration.
+    let missing_embedded_ids = Refusal::at(REF_105, "units.basis").unwrap();
+    assert!(missing_embedded_ids.fix_cmd().is_none());
+    assert!(missing_embedded_ids.fix_hint().contains("<from>, <to>"));
     let verbs = verbs(Milestone::M0);
     let missing_ids = builder(REF_105, &verbs).build().unwrap();
     assert!(missing_ids.fix_cmd().is_none());
@@ -392,8 +397,21 @@ fn held_ids_are_explicit_single_tokens_and_template_literals_cannot_change() {
         Refusal::from_canonical_with(&bytes, &verbs).unwrap(),
         refusal
     );
+    // `units cards` is registered at M0 (BD-049), so it round-trips against the embedded registry.
+    assert_eq!(
+        canonical::from_bytes::<Refusal>(&canonical::to_bytes(&refusal).unwrap()).unwrap(),
+        refusal
+    );
+    // A verb registered only in an external table (`landbase diff`, not in embedded M0) must still fail.
+    let external_refusal = builder(REF_119, &verbs)
+        .held("a", TypedId("LB-a".into()))
+        .unwrap()
+        .held("b", TypedId("LB-b".into()))
+        .unwrap()
+        .build()
+        .unwrap();
     assert!(
-        canonical::to_bytes(&refusal).is_err(),
+        canonical::to_bytes(&external_refusal).is_err(),
         "embedded registry must not admit external verbs"
     );
     for input in ["--delete", "{from}", "<from>", "bad\nid"] {

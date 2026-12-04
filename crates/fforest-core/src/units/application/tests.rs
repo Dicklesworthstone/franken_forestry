@@ -965,3 +965,280 @@ fn random_strictly_ascending_tables_have_exact_knots_and_segmentwise_monotone_im
         }
     }
 }
+
+// ---------- BD-049 Named Specification Tests ----------
+
+#[test]
+fn typed_in_factor_109() {
+    let c = table(&[(0, 0), (10, 20)]);
+    let empty = MemCardBook::new();
+    let err = check_registered(&empty, c.id(), &c).unwrap_err();
+    assert_eq!(err.code().0, 109);
+    assert_eq!(err.exit().0, 3);
+    assert!(
+        err.fix_cmd().is_none() || err.fix_cmd().unwrap().verb.as_str() == "units cards",
+        "unexpected fix_cmd: {:?}",
+        err.fix_cmd()
+    );
+}
+
+#[test]
+fn rule1_basis_mismatch_105() {
+    let registry = UnitRegistry::embedded().unwrap();
+    let from = measure(QuantityKind::Mass, "mass.v1", &[BasisTag::Green]);
+    let to = measure(QuantityKind::Mass, "mass.v2", &[BasisTag::OvenDry]);
+    let c = fixture(from, to, CardForm::Constant(exact(1)), other_axis());
+    let binding = CardBinding::new(&c, MeasUnit(1), MeasUnit(2), &registry).unwrap();
+    let wrong_m = measure(QuantityKind::Mass, "mass.v1", &[BasisTag::OvenDry]);
+    let q = MeasuredQty::from_ratio(ratio(1, 1), MeasUnit(1), wrong_m, &registry).unwrap();
+    let registered = book(&c);
+    refused(
+        apply_card(&c, &q, &binding, &registered, &mut WorkBudget::default()).unwrap_err(),
+        105,
+        "quantity.measurand.bases",
+    );
+}
+
+#[test]
+fn rule1_log_rule_mismatch_105() {
+    let pin = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    let text = format!(
+        r#"version = 1
+[[unit]]
+id = 16
+dimension = "LogScaleBoardFeet"
+bases = []
+[[unit]]
+id = 11
+dimension = "Volume"
+si = "1/1"
+bases = []
+[[unit]]
+id = 21
+dimension = "Dimensionless"
+si = "1/1"
+bases = []
+[[rule_edition]]
+id = "fixture-doyle-v1"
+family = "doyle"
+source = "urn:fixture:doyle"
+sha256 = "{pin}"
+[[rule_edition]]
+id = "fixture-scribner-v1"
+family = "scribner"
+source = "urn:fixture:scribner"
+sha256 = "{pin}"
+[[merch_spec]]
+id = "fixture-sawlog"
+rule_edition = "fixture-doyle-v1"
+limits = []
+deductions = []
+[[merch_spec]]
+id = "fixture-scribner-sawlog"
+rule_edition = "fixture-scribner-v1"
+limits = []
+deductions = []
+"#
+    );
+    let registry = UnitRegistry::parse(text.as_bytes()).unwrap();
+    let from = log_measurand();
+    let to = measure(
+        QuantityKind::Volume,
+        "vol.v1",
+        &[BasisTag::Solid, BasisTag::InsideBark],
+    );
+    let c = fixture(from, to, CardForm::Constant(exact(1)), other_axis());
+    let binding = CardBinding::new(&c, MeasUnit(16), MeasUnit(11), &registry).unwrap();
+    let wrong_m = measure(
+        QuantityKind::LogScaleBoardFeet,
+        "fixture-scale-v1",
+        &[
+            BasisTag::Rule(RuleEditionId("fixture-scribner-v1".into())),
+            BasisTag::Merch(MerchSpecId("fixture-scribner-sawlog".into())),
+        ],
+    );
+    let q = MeasuredQty::from_ratio(ratio(1, 1), MeasUnit(16), wrong_m, &registry).unwrap();
+    let registered = book(&c);
+    refused(
+        apply_card(&c, &q, &binding, &registered, &mut WorkBudget::default()).unwrap_err(),
+        105,
+        "quantity.measurand.bases",
+    );
+}
+
+#[test]
+fn rule1_method_only_106() {
+    let registry = UnitRegistry::embedded().unwrap();
+    let c = table(&[(0, 0), (10, 100)]);
+    let binding = CardBinding::new(&c, U, U, &registry).unwrap();
+    let wrong_m = dimensionless("other-method.v2");
+    let q = MeasuredQty::from_ratio(ratio(5, 1), U, wrong_m, &registry).unwrap();
+    let registered = book(&c);
+    refused(
+        apply_card(&c, &q, &binding, &registered, &mut WorkBudget::default()).unwrap_err(),
+        106,
+        "quantity.measurand.method",
+    );
+}
+
+#[test]
+fn rule1_other_kind_109() {
+    let registry = UnitRegistry::embedded().unwrap();
+    let c = table(&[(0, 0), (10, 100)]);
+    let binding = CardBinding::new(&c, U, U, &registry).unwrap();
+    let wrong_m = measure(QuantityKind::Mass, "from", &[BasisTag::Green]);
+    let q = MeasuredQty::from_ratio(ratio(5, 1), MeasUnit(1), wrong_m, &registry).unwrap();
+    let registered = book(&c);
+    refused(
+        apply_card(&c, &q, &binding, &registered, &mut WorkBudget::default()).unwrap_err(),
+        109,
+        "quantity.measurand.kind",
+    );
+}
+
+#[test]
+fn rule5_cardbook_absent_109() {
+    let c = table(&[(0, 0), (10, 100)]);
+    let empty = MemCardBook::new();
+    let err = check_registered(&empty, c.id(), &c).unwrap_err();
+    assert_eq!(err.code().0, 109);
+    assert_eq!(err.exit().0, 3);
+}
+
+#[test]
+fn rule5_cardbook_bytes_differ_109() {
+    let c1 = table(&[(0, 0), (10, 100)]);
+    let c2 = table(&[(0, 0), (10, 101)]);
+    assert_eq!(c1.id(), c2.id());
+    assert_ne!(c1.card_ref(), c2.card_ref());
+    let mut mem = MemCardBook::new();
+    mem.insert(c1);
+    let err = check_registered(&mem, c2.id(), &c2).unwrap_err();
+    assert_eq!(err.code().0, 109);
+    assert_eq!(err.exit().0, 3);
+}
+
+#[test]
+fn rule5_cardbook_registered_ok() {
+    let c = table(&[(0, 0), (10, 100)]);
+    let mut mem = MemCardBook::new();
+    mem.insert(c.clone());
+    check_registered(&mem, c.id(), &c).unwrap();
+}
+
+#[test]
+fn apply_card_moisture_points() {
+    // §8.4 exact moisture law (wet-basis [9/20, 11/20] -> dry-basis [9/11, 11/9]).
+    assert_eq!(
+        crate::units::moisture::dry_from_wet(ratio(9, 20)).unwrap(),
+        ratio(9, 11)
+    );
+    assert_eq!(
+        crate::units::moisture::dry_from_wet(ratio(11, 20)).unwrap(),
+        ratio(11, 9)
+    );
+}
+
+#[test]
+fn apply_card_affine_point() {
+    // aq + b with a = -2, b = 5: at 0 -> 5, at 10 -> -15, at 5 -> -5.
+    let c = table(&[(0, 5), (10, -15)]);
+    assert_eq!(
+        evaluate(&c, 10, 1).unwrap().quantity().ratio().unwrap(),
+        ratio(-15, 1)
+    );
+    assert_eq!(
+        evaluate(&c, 5, 1).unwrap().quantity().ratio().unwrap(),
+        ratio(-5, 1)
+    );
+}
+
+#[test]
+fn apply_card_table_points() {
+    let c = table(&[(9, 81), (10, 100), (11, 121)]);
+    assert_eq!(
+        evaluate(&c, 9, 1).unwrap().quantity().ratio().unwrap(),
+        ratio(81, 1)
+    );
+    assert_eq!(
+        evaluate(&c, 10, 1).unwrap().quantity().ratio().unwrap(),
+        ratio(100, 1)
+    );
+    assert_eq!(
+        evaluate(&c, 11, 1).unwrap().quantity().ratio().unwrap(),
+        ratio(121, 1)
+    );
+}
+
+#[test]
+fn apply_card_piecewise_linear() {
+    let c = table(&[(0, 0), (10, 130), (20, 120)]);
+    assert_eq!(
+        evaluate(&c, 5, 1).unwrap().quantity().ratio().unwrap(),
+        ratio(65, 1)
+    );
+    assert_eq!(
+        evaluate(&c, 10, 1).unwrap().quantity().ratio().unwrap(),
+        ratio(130, 1)
+    );
+    assert_eq!(
+        evaluate(&c, 15, 1).unwrap().quantity().ratio().unwrap(),
+        ratio(125, 1)
+    );
+}
+
+#[test]
+fn apply_card_outside_input_range_210() {
+    // 1. Table [(9,81),(10,100),(11,121)] with no declared range: 12 refuses 210 domain.input; 9 and 11 pass.
+    let c_unbounded = table(&[(9, 81), (10, 100), (11, 121)]);
+    refused(evaluate(&c_unbounded, 12, 1).unwrap_err(), 210, "domain.input");
+    refused(evaluate(&c_unbounded, 8, 1).unwrap_err(), 210, "domain.input");
+    assert_eq!(
+        evaluate(&c_unbounded, 9, 1).unwrap().quantity().ratio().unwrap(),
+        ratio(81, 1)
+    );
+    assert_eq!(
+        evaluate(&c_unbounded, 11, 1).unwrap().quantity().ratio().unwrap(),
+        ratio(121, 1)
+    );
+
+    // 2. Declared range [9, 10] overrides knot span [9, 11]: 21/2 refuses 210 domain.input; 9 and 10 pass.
+    let from = dimensionless("from");
+    let to = dimensionless("to");
+    let v_bounded = ValidityBox::new(vec![(
+        AxisKey::Measurand(from.clone()),
+        AxisBound::Range {
+            lo: exact(9),
+            hi: exact(10),
+        },
+    )])
+    .unwrap();
+    let c_bounded = fixture(
+        from,
+        to,
+        CardForm::Table(vec![
+            (exact(9), exact(81)),
+            (exact(10), exact(100)),
+            (exact(11), exact(121)),
+        ]),
+        v_bounded,
+    );
+    refused(evaluate(&c_bounded, 21, 2).unwrap_err(), 210, "domain.input");
+    refused(evaluate(&c_bounded, 17, 2).unwrap_err(), 210, "domain.input");
+    assert_eq!(
+        evaluate(&c_bounded, 9, 1).unwrap().quantity().ratio().unwrap(),
+        ratio(81, 1)
+    );
+    assert_eq!(
+        evaluate(&c_bounded, 10, 1).unwrap().quantity().ratio().unwrap(),
+        ratio(100, 1)
+    );
+}
+
+#[test]
+fn apply_card_pure() {
+    let c = table(&[(0, 0), (10, 130), (20, 120)]);
+    let r1 = evaluate(&c, 5, 1).unwrap();
+    let r2 = evaluate(&c, 5, 1).unwrap();
+    assert_eq!(r1, r2);
+}

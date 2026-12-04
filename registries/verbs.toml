@@ -364,3 +364,228 @@ cluster = "substrate"
 [[verb.arg]]
 name = "--closure"
 grant_flag = false
+[[verb]]
+name = "units calendar show"
+aliases = []
+cluster = "units"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Read-only calendar metadata; does not load external tzdata files or mutate site definitions."]
+input_schema = "units.calendar.show.request.v1"
+output_schema = "units.calendar.show.v1"
+latency_class = "fast_sync"
+default_timeout_s = 10
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114"]
+exits = [0, 2, 3]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest units calendar show --site us-se --json", "fforest units calendar show --source ttpt --json"]
+mistakes = ["Omitting both --site and --source."]
+dont = ["Assume a 365-day growth year or ignore site day boundaries."]
+next_action = ""
+[verb.mcp]
+profile = "core"
+cluster = "units"
+[[verb.arg]]
+name = "--site"
+grant_flag = false
+[[verb.arg]]
+name = "--source"
+grant_flag = false
+[[verb]]
+name = "units cards"
+aliases = []
+cluster = "units"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Read-only lookup of registered conversion cards and definitional constants; empirical corpus arrives at M2."]
+input_schema = "units.cards.request.v1"
+output_schema = "units.cards.v1"
+latency_class = "fast_sync"
+default_timeout_s = 10
+pagination_supported = true
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114"]
+exits = [0, 2, 3]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest units cards --from <from> --to <to> --json"]
+mistakes = ["Supplying a typed-in numeric conversion factor instead of querying registered cards."]
+dont = ["Treat an empty card list as permission to supply a bare factor."]
+next_action = ""
+[verb.mcp]
+profile = "core"
+cluster = "units"
+[[verb.arg]]
+name = "--from"
+grant_flag = false
+[[verb.arg]]
+name = "--to"
+grant_flag = false
+[[verb.arg]]
+name = "--support"
+grant_flag = false
+[[verb]]
+name = "units map"
+aliases = []
+cluster = "units"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Unpersisted read-only conversion at M0; never raises evidence class (NL-13) or changes measurand family (113)."]
+input_schema = "units.map.request.v1"
+output_schema = "units.map.v1"
+latency_class = "fast_sync"
+default_timeout_s = 10
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-105", "FFOREST-REF-106", "FFOREST-REF-107", "FFOREST-REF-109", "FFOREST-REF-110", "FFOREST-REF-113", "FFOREST-REF-210"]
+exits = [0, 2, 3]
+idempotency = ""
+dry_run = "available"
+confirm_digest_required = false
+examples = ["fforest units map <claim> --card <id> --json", "fforest units map <claim> --card <id> --dry-run --json"]
+mistakes = ["Passing a raw numeric factor or extrapolating outside the card validity box."]
+dont = ["Bypass registered conversion cards or drop unstated-uncertainty Estimated colour."]
+next_action = ""
+[verb.mcp]
+profile = "core"
+cluster = "units"
+[[verb.arg]]
+name = "<claim>"
+grant_flag = false
+[[verb.arg]]
+name = "--card"
+grant_flag = false
+[[verb]]
+name = "units money rate show"
+aliases = []
+cluster = "units"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Read-only inspection of a RateClaim's basis, compounding, day count and source."]
+input_schema = "units.money.rate.show.request.v1"
+output_schema = "units.money.rate.show.v1"
+latency_class = "fast_sync"
+default_timeout_s = 10
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114"]
+exits = [0, 2, 3]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest units money rate show <rate> --json"]
+mistakes = ["Mixing a rate's economic basis with cash flows on another basis."]
+dont = ["Drop compounding or day-count metadata when inspecting a discount rate."]
+next_action = ""
+[verb.mcp]
+profile = "core"
+cluster = "units"
+[[verb.arg]]
+name = "<rate>"
+grant_flag = false
+[[verb]]
+name = "units money show"
+aliases = []
+cluster = "units"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Read-only inspection of a claim's accounting unit (FaUnitRef) and MoneyBasis."]
+input_schema = "units.money.show.request.v1"
+output_schema = "units.money.show.v1"
+latency_class = "fast_sync"
+default_timeout_s = 10
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114"]
+exits = [0, 2, 3]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest units money show <claim> --basis --json"]
+mistakes = ["Comparing nominal and real or pre-tax and after-tax cash flows without checking MoneyBasis."]
+dont = ["Assume currency equality without checking FaUnitRef version and FX claims."]
+next_action = ""
+[verb.mcp]
+profile = "core"
+cluster = "units"
+[[verb.arg]]
+name = "<claim>"
+grant_flag = false
+[[verb.arg]]
+name = "--basis"
+grant_flag = false
+[[verb]]
+name = "units show"
+aliases = []
+cluster = "units"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Read-only inspection of a claim's measurand, unit, bases, QtySpec scale and log-scale metadata."]
+input_schema = "units.show.request.v1"
+output_schema = "units.show.v1"
+latency_class = "fast_sync"
+default_timeout_s = 10
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114"]
+exits = [0, 2, 3]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest units show <claim> --json"]
+mistakes = ["Ignoring moisture or bark basis tags when comparing two claims."]
+dont = ["Strip log-rule edition or merchandising spec metadata from board-foot claims."]
+next_action = ""
+[verb.mcp]
+profile = "core"
+cluster = "units"
+[[verb.arg]]
+name = "<claim>"
+grant_flag = false
+[[verb]]
+name = "units time show"
+aliases = []
+cluster = "units"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Read-only inspection of a claim's TemporalStamp (valid, collected, available, recorded, vintage)."]
+input_schema = "units.time.show.request.v1"
+output_schema = "units.time.show.v1"
+latency_class = "fast_sync"
+default_timeout_s = 10
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114"]
+exits = [0, 2, 3]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest units time show <claim> --json"]
+mistakes = ["Using valid time in place of available time for as-of decision queries."]
+dont = ["Treat recorded or collected timestamps as decision-time availability."]
+next_action = ""
+[verb.mcp]
+profile = "core"
+cluster = "units"
+[[verb.arg]]
+name = "<claim>"
+grant_flag = false

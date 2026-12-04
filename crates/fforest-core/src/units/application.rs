@@ -40,6 +40,28 @@ impl CardBook for BTreeMap<CardId, ConversionCard> {
     }
 }
 
+/// In-memory `CardBook` for M0 tests and probes (BD-049; B3D-WP-01b-04).
+#[derive(Clone, Debug, Default)]
+pub struct MemCardBook(BTreeMap<CardId, ConversionCard>);
+
+impl MemCardBook {
+    pub fn new() -> Self {
+        Self(BTreeMap::new())
+    }
+    pub fn insert(&mut self, card: ConversionCard) -> Option<ConversionCard> {
+        self.0.insert(card.id().clone(), card)
+    }
+    pub fn cards(&self) -> impl Iterator<Item = &ConversionCard> {
+        self.0.values()
+    }
+}
+
+impl CardBook for MemCardBook {
+    fn get(&self, id: &CardId) -> Option<&ConversionCard> {
+        self.0.get(id)
+    }
+}
+
 /// Require both the requested key and the exact FMT-CONVCARD-1 content identity.
 pub fn check_registered(
     book: &dyn CardBook,

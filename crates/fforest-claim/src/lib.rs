@@ -9,6 +9,7 @@ pub mod absence;
 pub mod claim;
 pub mod guards;
 pub mod measurand;
+pub mod units_json;
 pub mod uu;
 
 pub use claim::{
@@ -18,6 +19,10 @@ pub use claim::{
     claim_scope,
 };
 pub use guards::{DecisionUse, check_uu, check_uu_with_verbs};
+pub use units_json::{
+    CalendarShowRef, CardSupportFilter, units_calendar_show_json, units_cards_json,
+    units_money_rate_show_json, units_money_show_json, units_show_json, units_time_show_json,
+};
 pub use uu::{
     FloorTable, RefClassLoadError, RefClassRegistry, RefClassRow, UuFloorRow, UuTerm,
     catch_all_debit, refclass_list_json, refclass_show_json,

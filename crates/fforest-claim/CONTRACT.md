@@ -38,6 +38,9 @@ Implemented portions of BD-042/043/044/045/046/047/048:
 - `measurand`: explicit family transitions, scoped causal identification, canonical study records and exact matched-pair effect arithmetic.
 - `absence`: A0–A4 classification for an already split footprint; exact negative-survey Bayes updates; explicit
   repeat-visit joint laws; occupancy transitions/bounds; separate clearance sensitivity, coverage and expiry checks.
+- `units_json` (BD-049): the six pure K0 canonical P-8 JSON read functions (`units_show_json`, `units_cards_json`,
+  `units_money_show_json`, `units_money_rate_show_json`, `units_time_show_json`, `units_calendar_show_json`)
+  backing the M0 `units` read verbs registered in `registries/verbs.toml` (`units_map_json` belongs to BD-050).
 
 Full `Color` assessment composition (`FMT-ASSESS-1`, capability-backed `ClaimCard::render`), BD-050's complete
 NL-1…NL-14 `derive` engine, ledger-backed provenance storage, authority signatures and geometric atom generation
@@ -278,6 +281,18 @@ mismatched `TransportResult` (naming transport and requested population digests,
 identification carrying a sampling interval. `CausalAdmission::paired_mean` computes exact rational matched-pair
 effects (`(9,7)` and `(12,8)` -> exactly `3`). Frozen goldens live under `tests/golden/measurand/` with
 `SHA256SUMS`; `e2e/wp01_family.sh` exercises `family_probe` across all 37 scenarios.
+
+### Units P-8 JSON read functions (BD-049)
+
+`units_json` exposes six pure K0 read functions returning canonical P-8 JSON bytes (no I/O, clock, or network):
+`units_show_json(&Claim)` (measurand, unit, bases, `QtySpec` scale, and log-scale `rule`/`merch`),
+`units_cards_json(from, to, support_filter, cards, constants)` (sorted matching registered cards and definitional
+constants), `units_money_show_json(&Claim, &FaUnitRef, &MoneyBasis)` (unit, content-addressed `basis_id`, and
+basis fields), `units_money_rate_show_json(&RateClaim, Option<&MoneyBasis>)`, `units_time_show_json(&Claim)`
+(`TemporalStamp`), and `units_calendar_show_json(CalendarShowRef)` (`SiteCalendar`, `ReportingCalendar`, or
+`GrowthCalendar`). The seven M0 `units` leaves (`units show`, `units cards`, `units map`, `units money show`,
+`units money rate show`, `units time show`, `units calendar show`) are registered in `registries/verbs.toml`
+so `105`/`106`/`109` `fix_cmd` templates resolve to `units cards`; `units map` is backed by BD-050's `map`.
 
 ## Invariants and guards
 

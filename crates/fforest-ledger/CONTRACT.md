@@ -18,10 +18,13 @@ and v2 `fforest_verify::forecast::SegmentKey`.
 `replay` owns `FMT-CERT-1` compute certificates, determinism-class lattice checks (G-DET,
 `FFOREST-REF-220`), CAS trace root framing, stored-output digest verification, and
 `registries/kernels.toml` parsing (BD-066, ADR-DET-01, INV-DET-1, INV-DET-2).
+`witness` owns `FMT-WITNESS-1` witness receipts, `GitReceive` Ed25519 token verification,
+`WitnessKeys` loading, offline verification (`verify_offline`), and `gate_eligible` (`FFOREST-REF-225`)
+(BD-068, OPEN-AUTH-10).
 
 Projection state lives only in memory. The framework does not write a database, persist a cache, import
-previously exported state, or delete any storage. Domain-specific semantic admission, signature verification,
-witnesses, replay execution and forecast-registry policy are separate work.
+previously exported state, or delete any storage. Domain-specific semantic admission, HumanAct
+signature verification, replay execution and forecast-registry policy are separate work.
 
 ## Public types and formats
 
@@ -86,6 +89,40 @@ These are disposable derived bytes, not a new authoritative ledger format.
     bytes: `01000200000001010101010101010101010101010101010101010101010101010101010101010202020202020202020202020202020202020202020202020202020202020202ad7fc01ffbf8730f4c929877d89bf06c33298b2010fad6325203f81d5faded9b267dca4bbd5e8d38f3704ee40a121c2e03e47ccb9278452fed5345bf4ad157b95e752bd8177c1da713f5493ca7447ca552b88a54d69c7b651d14778af6a1f436010100000012000000746f792d626974776973652d6b65726e656cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccd9fd1d30c7b67ca13d2b4122e2d133f335a6231170015fbd0f01a3a9003abeaf`
   - DeterministicPerIsa (`toy-per-isa-kernel`, 257 B) `CertRef` (`derive_key("FMT-CERT-1")`): `d9f4af061c82190afbcaecf0a6ab45dc2068c6e5a07803576b1a0d0bc8df0e27`
     bytes: `01000200000001010101010101010101010101010101010101010101010101010101010101010202020202020202020202020202020202020202020202020202020202020202ad7fc01ffbf8730f4c929877d89bf06c33298b2010fad6325203f81d5faded9b267dca4bbd5e8d38f3704ee40a121c2e03e47ccb9278452fed5345bf4ad157b95e752bd8177c1da713f5493ca7447ca552b88a54d69c7b651d14778af6a1f436020100000012000000746f792d7065722d6973612d6b65726e656cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccd9fd1d30c7b67ca13d2b4122e2d133f335a6231170015fbd0f01a3a9003abeaf`
+
+### Witness receipts (`FMT-WITNESS-1`), `GitReceive` tokens and `gate_eligible` (BD-068)
+
+- `witness::WitnessKind` (`GitReceive = 0`, `Rfc3161Tsa = 1`, `HarnessVirtual = 2`), `WitnessReceipt`,
+  `GitReceiveToken`, `WitnessKeyRow`, `WitnessKeys`, `HeadSource`, `LedgerHeadSource`, `BundledHeads`,
+  `encode`, `decode`, `digest`, `head_manifest`, `verify`, `establish_anchor`, `verify_offline`,
+  `gate_eligible`, `prepare_witness_record`.
+- `FMT-WITNESS-1` binary encoding (§12 binary rule): `u16le` version 1, `head` (`FMT-ANCHOR-1` bytes),
+  `manifest` (32 B, `derive_key("FMT-ANCHOR-1")` over `head`), `witness` (`u8` tag), `token` (`u32le` len + bytes),
+  `at` (`lo` `i64le`, `hi` `i64le`, `TimeSource` `u8`, `Option<Digest32>`). `WitnessDigest` =
+  `derive_key("FMT-WITNESS-1")` over receipt bytes.
+- `GitReceive` token layout: `signed_bytes || ed25519_sig (64 B)`, where `signed_bytes` starts with
+  `u16le(1)` followed by `(manifest: 32 B, commit_id: String, refname: String, received: i64le, key_id: Sha256)`
+  with `key_id = SHA-256(ed25519_pub)` and Ed25519 signature over `FMT-WITNESS-1/git-receive\0 || signed_bytes`.
+- Witness key registry (`witness_keys.toml` schema under §30.6 TOML subset; synthetic fixtures only until the owner
+  supplies the real remote key and App. H.1 lists the registry): `[[key]]` rows with `remote`, `ed25519_pub` (64 hex),
+  `key_id` (64 hex, checked equal to `SHA-256(ed25519_pub)` at load; mismatch refuses `218`, non-subset TOML refuses
+  `527`), and `[key.added_by]` (`Principal`). No trust-on-first-use: lookup requires matching `(remote, key_id)`.
+- Offline verification entry point for BD-840:
+  `witness::verify_offline(bytes: &[u8], remote: &str, bundled_heads: &[Anchor], keys: &WitnessKeys) -> Result<WitnessDigest, WitnessError>`
+  (zero network calls, zero ledger writes).
+- Gate eligibility predicate for BD-079, BD-282, BD-840:
+  `witness::gate_eligible(receipt: &WitnessReceipt, head: &Anchor, earliest_available_lo: ForestTime, world: &WorldKind, remote: &str, keys: &WitnessKeys) -> Result<(), WitnessError>`
+  returns `FFOREST-REF-225` (`UnanchoredForGate`, exit 3) unless `GitReceive`, `manifest == head_manifest(head)`,
+  `at.hi < earliest_available_lo`, `(remote, key_id)` is in `keys`, and the Ed25519 signature verifies; `Sim` is exempt.
+- `FMT-WITNESS-1` goldens (synthetic seed `[0x42;32]`, pub `2152f8d19b791d24453242e15f2eab6cb7cffa7b6a5ed30097960e069881db12`,
+  `key_id` `3097e2dee2cb4a34b53840cdb705aed71067c36f68db0e0f559c3f3fa043315f`, anchor `[(CELL_EVID, 3, [0x33;32])]`,
+  manifest `e37158d0618cc6b1b02f344cb1654e0e13228e8d422831aa05832d9467033df0`, commit `0c02079000000000000000000000000000000000`,
+  ref `refs/heads/witness-evid`, received `1780000000000000` µs):
+  - `GitReceive` token: `0100e37158d0618cc6b1b02f344cb1654e0e13228e8d422831aa05832d9467033df0280000003063303230373930303030303030303030303030303030303030303030303030303030303030303017000000726566732f68656164732f7769746e6573732d657669640040b38be65206003097e2dee2cb4a34b53840cdb705aed71067c36f68db0e0f559c3f3fa043315f1696230f41b74a72965fc3d00b08f07349c3398947dc0a0d1c9b3f566724e2e30e0a483e25b3078ba960c057ba698d35f49a3136dd668ae3c32d597088419d0c`
+  - `GitReceive` receipt `WitnessDigest` (`derive_key("FMT-WITNESS-1")`): `d4e6f3be25e9e64504c43e3e024e14b496e2ae4c82a638b8cc9b2860c3399be8`
+    bytes: `010001000000010003000000000000003333333333333333333333333333333333333333333333333333333333333333e37158d0618cc6b1b02f344cb1654e0e13228e8d422831aa05832d9467033df000d10000000100e37158d0618cc6b1b02f344cb1654e0e13228e8d422831aa05832d9467033df0280000003063303230373930303030303030303030303030303030303030303030303030303030303030303017000000726566732f68656164732f7769746e6573732d657669640040b38be65206003097e2dee2cb4a34b53840cdb705aed71067c36f68db0e0f559c3f3fa043315f1696230f41b74a72965fc3d00b08f07349c3398947dc0a0d1c9b3f566724e2e30e0a483e25b3078ba960c057ba698d35f49a3136dd668ae3c32d597088419d0c0040b38be65206000040b38be65206000100`
+  - `HarnessVirtual` receipt `WitnessDigest` (`derive_key("FMT-WITNESS-1")`): `4ab15503f6915a01d636df75492095b054e82f73e0108e856c718e7d36b4220b`
+    bytes: `010001000000010003000000000000003333333333333333333333333333333333333333333333333333333333333333e37158d0618cc6b1b02f344cb1654e0e13228e8d422831aa05832d9467033df002130000006c61622d7669727475616c2d7469636b2d34320040b38be65206004082c28be65206000100`
 
 `CasStore::open` does not create files, including when its base is absent.
 `verify`, `verify_tree`, `get` and `reachable` verify FMT-CAS-1 hashes and framing
@@ -156,8 +193,10 @@ Corrupt or missing committed content, malformed headers, wrong worlds and
 digest mismatches return FFOREST-REF-218 / exit 8. New unresolved commit
 citations return 217 / exit 6; stale heads return 238 / exit 6. Insufficient
 determinism class, ThreadVariant certification, unlisted kernels, or class-cap
-violations return FFOREST-REF-220 / exit 3; TOML outside the §30.6 subset in
-`registries/kernels.toml` returns FFOREST-REF-527 / exit 8. Unsupported
+violations return FFOREST-REF-220 / exit 3; unwitnessed or gate-ineligible non-Sim
+receipts (including `HarnessVirtual`, unadmitted `Rfc3161Tsa`, `at.hi >= earliest_available_lo`,
+or unknown witness remote/key) return FFOREST-REF-225 / exit 3; TOML outside the §30.6 subset in
+`registries/kernels.toml` or witness key registries returns FFOREST-REF-527 / exit 8. Unsupported
 write storage and uncertain durability return 245 / exit 5. Caller allocation
 and world-discovery budgets return exit 4 without inventing a corruption code.
 Other storage and codec refusals preserve their registered codes and exits.
@@ -175,9 +214,13 @@ reader also scans later committed history when validating an older prefix. Per-r
 allocation budgets remain enforced. A reducer's own state-size and computation budget are its responsibility.
 
 Integrity summaries prove the retained explicit bytes checked by the API;
-they do not prove provenance completeness, witness authenticity, HumanAct
+they do not prove provenance completeness, real-remote witness custody, HumanAct
 signatures, calibration, accepted authority history or permission to execute
-an effect. No successful read or local recovery opens Real operation.
+an effect. Witness key fixtures are synthetic only until the owner supplies the
+real remote key (and App. H.1 / allowlist admit the production witness key file),
+and non-Real Ed25519 uses an internal RFC 8032 std implementation until the owner
+pins `FF-ED25519-00` in `franken-stack.lock`. No successful read or local recovery
+opens Real operation.
 
 ## Stack, lifts and analogues
 

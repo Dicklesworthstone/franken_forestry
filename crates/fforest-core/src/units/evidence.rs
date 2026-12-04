@@ -22,6 +22,60 @@ pub enum EvidenceClass {
     Assertion,
 }
 
+/// S0 measurand-family tag (§8.4, §11.4; BD-052).
+/// Declaration order defines canonical ascending set order in `EpistemicFold`.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum FamilyKind {
+    World,
+    Contract,
+    Counterfactual,
+    PopulationEffect,
+    ModelContrast,
+}
+
+impl FamilyKind {
+    pub const ALL: [Self; 5] = [
+        Self::World,
+        Self::Contract,
+        Self::Counterfactual,
+        Self::PopulationEffect,
+        Self::ModelContrast,
+    ];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::World => "World",
+            Self::Contract => "Contract",
+            Self::Counterfactual => "Counterfactual",
+            Self::PopulationEffect => "PopulationEffect",
+            Self::ModelContrast => "ModelContrast",
+        }
+    }
+}
+
+impl fmt::Display for FamilyKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl Canonical for FamilyKind {
+    fn to_value(&self) -> Value {
+        Value::str(self.as_str())
+    }
+
+    fn from_value(v: &Value) -> Result<Self, Error> {
+        match v.as_str() {
+            Some("World") => Ok(Self::World),
+            Some("Contract") => Ok(Self::Contract),
+            Some("Counterfactual") => Ok(Self::Counterfactual),
+            Some("PopulationEffect") => Ok(Self::PopulationEffect),
+            Some("ModelContrast") => Ok(Self::ModelContrast),
+            _ => Err(Error::new(0, "unknown FamilyKind")),
+        }
+    }
+}
+
 impl Canonical for EvidenceClass {
     fn to_value(&self) -> Value {
         match self {

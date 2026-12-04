@@ -8,6 +8,7 @@
 pub mod absence;
 pub mod claim;
 pub mod derive;
+pub mod envelope_summary;
 pub mod guards;
 pub mod measurand;
 pub mod read;
@@ -24,6 +25,13 @@ pub use claim::{
 pub use derive::{
     AssessmentContext, DeriveInput, DeriveSpec, Derived, DesignKind, IdentificationFallback,
     Transform, TransformKind, VerbScope, check_ensemble_join, check_world_join, derive,
+};
+pub use envelope_summary::{
+    CalCertScope, CalibKind, CeilingId, DISCLAIMER, EpistemicFold, FLAG_KEYS, FamilyKind,
+    FoldInputs, NoClaimAllowlist, NoClaimFlags, NoClaimPhrase, NoClaimTemplate, NonDecisionReason,
+    QuarantinedFlagViolation, SealerState, SystemText, TextSegment, UuKind, check_received_flags,
+    check_received_flags_quarantined, claim_required_cal_scope, lint_template, lint_text,
+    summarize, summarize_checked, summarize_for_scope,
 };
 pub use guards::{
     AncestorRoots, AoaSource, AoaVerdict, ClaimUse, ConflictVerdict, DecisionUse, DocDigest,

@@ -413,6 +413,32 @@ INV-CLAIM-5 cross-space or misaligned-`r` ensemble joins (naming both space IDs 
 
 ## No claims
 
+`fforest-claim::envelope_summary` is the sole owner of the zero-sized `NoClaimFlags` struct (INV-ENV-1, ADR-GUARD-04;
+no fields, no setters, compile-fail verified). The six frozen flags are always `false` in §11.4 / §29.6 declaration
+order: `execution_authorized`, `regulatory_compliance_claim`, `certification_conformance_claim`,
+`carbon_verification_claim`, `consultation_adequacy_claim`, and `inventory_disclosure_claim`.
+Frozen §11.4 disclaimer (`DISCLAIMER`): "This output makes no execution authorization, regulatory compliance,
+certification conformance, carbon verification, consultation adequacy or inventory disclosure claim."
+
+- **Epistemic fold (`EpistemicFold`, `FoldInputs`, `SealerState`, `CalCertScope`, `UuKind`, `CalibKind`,
+  `NonDecisionReason`, `summarize`, `summarize_for_scope`, `summarize_checked`)**: folds NL-1/2/5 over envelope `data`
+  in §11.4 FMT-ENV-1 declaration key order without `provenance` (BD-303 appends `DataLaneProvenance`); `None` fold
+  inputs fail closed (`AboveCeiling`, no `WithinTolerance` / `CalibrationInadmissible`, `Unsealed`); empty `data`
+  sets `decision_grade = false` with `EmptyData`, `weakest_class = Assertion`, and `weakest_color = None`;
+  `within_tolerance` matches `CalCertScope` (`BLAKE3 derive_key("FMT-CALCERT-1/scope")` over P-8 `{horizon, metrics,
+  population, segment}`) by exact digest equality even with `FlipMargin`.
+- **G-ENV-1 (`check_received_flags`, `check_received_flags_quarantined`)**: any received `flags` object with a `true`
+  flag, missing key, unknown key, duplicate key, or non-boolean value refuses `FFOREST-REF-233` (`EnvelopeFlagViolation`,
+  exit 8) and marks the received output quarantined.
+- **G-NOCLAIM-1 (`NoClaimAllowlist::load`, `NoClaimTemplate`, `NoClaimPhrase`, `SystemText`, `TextSegment`,
+  `lint_template`, `lint_text`)**: loads `[[phrase]]` and `[[template]]` rows from `registries/noclaim_allowlist.toml`
+  under the §30.6 TOML subset (refusing `FFOREST-REF-527` exit 8 outside subset and `FFOREST-REF-218` exit 8 on
+  malformed rows or `NoClaimTemplate.digest` mismatch against `BLAKE3 derive_key("FMT-ENV-1/noclaim-template")`);
+  scans only `TextSegment::SystemText` after NFC normalization, default case folding, and longest-first `[[phrase]]`
+  masking on UAX #29 word boundaries (entry `-` matches U+002D/U+2010/U+2011; entry space matches any `White_Space`
+  run; quotes in system text exempt nothing), refusing `FFOREST-REF-491` (`NoClaimWording`, exit 3) on the 11 banned
+  entries.
+
 No claim of M0 completion, a closed bead, GATE-CLAIM-01, a measured forest stock, calibration, absence in unsurveyed
 space, biological transition validity, legal clearance, or complete provenance/authority enforcement. Describing
 a distribution does not make it an admitted forecast law; zero-scale continuous DTOs still require future refusal
@@ -439,15 +465,14 @@ Expired clearance preserves the historical posterior. The future claim command c
 
 Validation surface: `cargo test -p fforest-claim`, `cargo test -p fforest-core units::tests::decay_law_variants`,
 the crate's compile-fail doctests, `bash e2e/wp01_family.sh`, `bash e2e/wp01_absence.sh`,
-`bash e2e/claim_derive.sh`, `bash e2e/units_map.sh`, and `bash e2e/claim_read.sh` (with `claim::nl_props` executing
+`bash e2e/claim_derive.sh`, `bash e2e/units_map.sh`, `bash e2e/claim_read.sh`, and `bash e2e/envelope_summary.sh` (with `claim::nl_props` executing
 15 × 100,000 Philox-generated provenance DAGs). Registered M0 claim-read verb rows in `registries/verbs.toml`:
 `fforest claim show`, `fforest claim absence`, `fforest claim refclass list`, `fforest claim refclass show`,
 `fforest claim support show`, and `fforest claim support check`.
 The known-answer matched outcomes (9,7) and (12,8) give exactly 3; the negative-survey KATs give `3/8`, `3/38`,
 `5/19`, and `9/34` exactly; `map` interior knots `(0,0),(10,130),(20,120)` on `[5,15]` give `[65,130]` and
 moisture `[9/20,11/20]` gives exact rationals `[9/11,11/9]`; ADR-CLAIM-09 reconciliation KAT gives 70 t enclosure
-threshold, 50 t independent Gaussian 95% threshold, and ~0.6% false conflict rate at 70 t. Envelope fold (BD-052)
-and gate records remain pending.
+threshold, 50 t independent Gaussian 95% threshold, and ~0.6% false conflict rate at 70 t. Gate records remain pending.
 
 `cargo run -p fforest-claim --example causal_probe` decodes the frozen matched-pair fixture, admits
 its source-population design, computes `(9-7 + 12-8)/2 = 3` exactly, and demonstrates refusal 104

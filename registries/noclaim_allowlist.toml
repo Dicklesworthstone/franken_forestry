@@ -1,0 +1,19 @@
+# G-NOCLAIM-1 allowlist and M0 system-authored templates (§11.5, App. H; BD-052).
+# Parsed through the §30.6 closed TOML subset (outside subset -> FFOREST-REF-527, exit 8).
+# Every [[phrase]] row names its technical object; phrases never target stands, credits, plans or persons.
+# Every [[template]] digest is BLAKE3 derive_key("FMT-ENV-1/noclaim-template") over P-8 {"template","verb"}.
+
+[[phrase]]
+phrase = "digest verified"
+technical_object = "BLAKE3 or SHA-256 content-address digest"
+rationale = "Cryptographic integrity check over stored bytes; makes no carbon, compliance or certification claim."
+
+[[phrase]]
+phrase = "replay matched"
+technical_object = "deterministic ledger replay digest"
+rationale = "Bit-exact replay equality check over ledger records; makes no physical or legal conformance claim."
+
+[[template]]
+verb = "claim show"
+template = "This output makes no execution authorization, regulatory compliance, certification conformance, carbon verification, consultation adequacy or inventory disclosure claim."
+digest = "0932567e8fdf90c99efdff7180a3662d15f1fa75cec9b744eaa25c5b01dd2640"

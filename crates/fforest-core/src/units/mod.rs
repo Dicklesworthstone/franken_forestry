@@ -24,7 +24,7 @@ pub use boardfeet::{
 pub use cards::{CardError, CardForm, CardSupport, ConversionCard, MeasurandMapping, ProductClass};
 pub use color::Color;
 pub use evidence::{
-    DecayLaw, DistSpec, DistSpecError, EvidenceClass, FlipBound, FlipMargin, NotStated,
+    DecayLaw, DistSpec, DistSpecError, EvidenceClass, FamilyKind, FlipBound, FlipMargin, NotStated,
 };
 pub use known::{Known, UnknownWhy};
 pub use validity::{
@@ -444,5 +444,14 @@ mod tests {
         }
         assert!(from_bytes::<DecayLaw>(br#"{"Exponential":1}"#).is_err());
         assert!(from_bytes::<DecayLaw>(br#"{"StepAfterSeasons":-1}"#).is_err());
+    }
+    #[test]
+    fn family_kind_tags_and_roundtrip() {
+        use crate::canonical::{from_bytes, to_bytes};
+        for fk in FamilyKind::ALL {
+            let bytes = to_bytes(&fk).unwrap();
+            assert_eq!(from_bytes::<FamilyKind>(&bytes).unwrap(), fk);
+        }
+        assert!(from_bytes::<FamilyKind>(br#""UnknownFamily""#).is_err());
     }
 }

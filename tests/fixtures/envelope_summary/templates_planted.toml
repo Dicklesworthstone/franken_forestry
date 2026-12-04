@@ -1,0 +1,6 @@
+# Planted template fixture for BD-052 G-NOCLAIM-1 (expected refusal: 491, exit 3).
+
+[[template]]
+verb = "claim show"
+template = "This stand is fire-safe and certified compliant."
+digest = "9e1b5ee789c2d980d9c29cd21e5dbc8d8996c9944c6cd3c3ac6f1b7806ce07cd"

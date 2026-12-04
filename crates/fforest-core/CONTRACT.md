@@ -114,7 +114,8 @@ UnitRegistry admission remains explicit; the codec does not assign physical mean
 Depth is bounded at 128 containers; callers own total byte limits at their I/O boundary.
 
 The units module distinguishes dimension, basis and representation. Floating and rational quantities
-store SI values. ExactQty is a raw decimal wire DTO; UnitRegistry::bind_exact and Qty::from_exact admit it
+store SI values. `FamilyKind` (`World`, `Contract`, `Counterfactual`, `PopulationEffect`, `ModelContrast`;
+§8.4, §11.4, BD-052) provides the S0 measurand-family tag for envelope epistemic summaries. ExactQty is a raw decimal wire DTO; UnitRegistry::bind_exact and Qty::from_exact admit it
 against a caller-provided registry before public arithmetic. ExactValue retains basis tags and the
 unit definition; typed exact quantities retain their admitted definition as well. Reusing an ID with
 a different definition does not make values compatible.

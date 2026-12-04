@@ -218,6 +218,9 @@ pub(super) fn refusal(code: RefusalCode, location: impl Into<String>) -> Refusal
 }
 
 #[cfg(test)]
+mod props;
+
+#[cfg(test)]
 mod tests;
 
 #[cfg(test)]

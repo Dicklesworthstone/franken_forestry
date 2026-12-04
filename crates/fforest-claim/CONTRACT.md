@@ -220,41 +220,44 @@ Audit edges for future label/world joins; `class_inputs` selects Value and Selec
 the existing evidence meet. Resolving bytes does not verify the referenced claim bodies or grant
 authority to derive a claim.
 
-### Measurand families and causal studies (BD-046 partial)
+### Measurand families, NL-9 transforms, `BranchRef::of` and FMT-CAUSAL-1 (BD-046)
 
-`measurand::change_family` checks the exact NL-9 table. World/Contract inputs can render to a named
-Contract rule; cards preserve family; checked causal admission permits World to PopulationEffect;
-World/ModelContrast inputs can enter the named Counterfactual or ModelContrast branch. Other changes,
-including changes back into World, refuse 113. `check_mix` reuses directional method-edition mappings
-and returns their card reference without executing a conversion. It checks kind and basis independently.
-No operation treats a renderer, card or branch DTO as proof of its registration or source authority.
+| Family | Admissible evidence ceiling | Calibration |
+|---|---|---|
+| `World` | `Measured` (observed outcomes) | Own resolved outcomes (NL-4) |
+| `Contract { rule }` | Inputs' NL-2 meet (`<= Measured`) | Inputs' §7.4 calibration meet (NL-4 exception) |
+| `Counterfactual { branch }` | `Derived` on `SealedWorld`; `<= Elicited` on Real (else `104`) | `[NotCalibratable { NeverObserved }]` |
+| `PopulationEffect { evidence }` | `Derived` (Randomized) / `ModelledUncalibrated` (other admitted FMT-CAUSAL-1) | Own resolved outcomes |
+| `ModelContrast { branch }` | `Derived` on `SealedWorld`; `<= ModelledCalibrated` on Real | Own resolved outcomes |
 
-`check_construction` checks supplied family, support, world and class facts. Sealed support requires Sim
-and the same committed family. A nonsealed individual Counterfactual admits only Elicited, Assumed or
-Assertion, with NeverObserved calibration. ModelContrast is at most Derived on sealed support and
-ModelledCalibrated otherwise; the latter is a ceiling and grants no calibration. PopulationEffect needs
-an admission for that exact causal record and cannot exceed its design ceiling. Contract inheritance
-pairs each class with its calibration roster and uses the existing evidence and calibration meets.
-The eventual immutable Claim constructor must still bind all inputs, UU terms, geometry and provenance.
+| NL-9 transform | From | To | Refusal otherwise |
+|---|---|---|---|
+| Pinned `Renderer { rule }` | `World` or `Contract` | `Contract { rule }` (exact match) | `113` |
+| `ConversionCard` | Any family `F` | Same family `F` | `113` |
+| Checked `CausalAdmission` | `World` | `PopulationEffect { evidence }` | `113` |
+| `Branch(BranchRef)` | `World` or `ModelContrast` | `Counterfactual { branch }` or `ModelContrast { branch }` | `113` |
+| Any other pair / any change to `World` | Any | `World` or mismatched family | `113` |
 
-`CausalEvidence` is immutable FMT-CAUSAL-1: exact P-8 named-field bytes, domain-separated BLAKE3 identity,
-strict enum forms and interval-kind preservation. Its uncertainty must name the study's population and
-horizon. Encoding/decoding validates structural data; an unidentified study remains readable without
-becoming an admitted effect. `causal::admit` refuses 104 for unidentified designs, observational assignment
-claiming randomization, unmodelled interference, within-cluster interference with individual assignment,
-missing or mismatched overlap/transport results, and Partial identification carrying a sampling interval.
-Randomized designs have a Derived ceiling; other admitted designs have a ModelledUncalibrated ceiling.
-Overlap and transport facts are supplied and verified upstream; this kernel compares their identities.
-It retains source and requested populations separately and does not manufacture transported intervals.
+`measurand::change_family` enforces the exact NL-9 table above (`FFOREST-REF-113`, exit 3). `check_mix`
+delegates directional method-edition mappings to S0 `check_edition_mix` (B3D-WP-01a-23) and enforces kind/basis
+equality (`105`) and family-mix renderer rules (`113`). `BranchRef::of(&BranchSpec)` (`fforest-core::ids`,
+B3D-WP-01a-51) commits a sealed branch under `BLAKE3 derive_key("BranchRef")` over canonical P-8 `BranchSpec`
+bytes so `DrawKey` never appears in any claim body or golden (`no_drawkey_in_body`).
 
-A causal family transform consumes the private `CausalAdmission` result, not a raw record digest.
-Its matched-pair estimator requires randomized matched blocks, Randomization identification and absent
-or within-cluster interference. Transported targets and exposure mappings need their own estimator.
-The arithmetic consumes `ExactValue` pairs, checks complete admitted unit definitions and bases, and
-preserves exact rational intermediates with the shared work budget. It returns `MeasuredQty`, whose
-explicit decimal export performs the only rounding. Log-scale and nominal lumber inputs need richer
-context and remain refused. No method invents variance estimators, confidence bounds, observation
-provenance or an observed individual missing potential outcome.
+`check_construction` enforces INV-CLAIM-4: `SealedWorld` support requires `WorldKind::Sim` with matching truth
+family (`FFOREST-REF-114`, exit 3); a Real individual `Counterfactual` above `Elicited` refuses `104` (exit 3)
+naming an `Elicited` claim with `FlipMargin` or a `FMT-CAUSAL-1` `PopulationEffect`; `PopulationEffect` requires
+matching `CausalAdmission` (`104`); `ModelContrast` is capped at `Derived` (sealed) or `ModelledCalibrated`
+(Real). `contract_inherit` applies the NL-2 class meet and §7.4 calibration meet.
+
+`CausalEvidence` is immutable `FMT-CAUSAL-1` P-8 JSON v1 (`BLAKE3 derive_key("FMT-CAUSAL-1")`), enforcing
+population/horizon agreement and strict canonical decoding (`218`). `causal::admit` refuses `104` for
+unidentified designs, observational assignment claiming randomization, unmodelled interference, within-cluster
+interference with individual assignment, missing/mismatched `OverlapResult` or `inside == false`, missing or
+mismatched `TransportResult` (naming transport and requested population digests, B3D-WP-01a-72), and `Partial`
+identification carrying a sampling interval. `CausalAdmission::paired_mean` computes exact rational matched-pair
+effects (`(9,7)` and `(12,8)` -> exactly `3`). Frozen goldens live under `tests/golden/measurand/` with
+`SHA256SUMS`; `e2e/wp01_family.sh` exercises `family_probe` across all 37 scenarios.
 
 ## Invariants and guards
 

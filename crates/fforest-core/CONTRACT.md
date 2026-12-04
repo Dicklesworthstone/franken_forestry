@@ -100,6 +100,8 @@ the civil adapter refuses them instead of silently treating them as UTC dates.
 FMT-IDS-1 binds CLI prefixes to distinct types. FMT-ANCHOR-1 stores a little-endian count followed by
 (cell, sequence, 32-byte head) rows. Only ledger cells 1–8 construct; rows must be unique and ascending.
 External Sha256 and internal Digest32 remain different Rust types. Landbase CellId is not LedgerCell.
+`BranchSpec { world, at, intervention, draw }` and `BranchRef::of(&BranchSpec)` (`BLAKE3 derive_key("BranchRef")`
+over canonical P-8 `BranchSpec` bytes; B3D-WP-01a-51, BD-046) keep `DrawKey` outside claim bodies.
 
 P-8 encodes unique object keys in raw UTF-8 byte order, exact native integers, quoted wide integers,
 finite ES2015 binary64 numbers, explicit nulls and lowercase hexadecimal bytes. The Canonical trait

@@ -478,3 +478,142 @@ fn paired_estimator_cannot_silently_ignore_design_or_transport() {
         Err(EstimateError::Unit(UnitsError::UnregisteredConversion))
     );
 }
+
+// --- Named BD-046 causal tests ---
+
+#[test]
+fn fmt_causal_1_round_trip() {
+    let rec = record();
+    let bytes = encode(&rec);
+    let dec = decode(&bytes).unwrap();
+    assert_eq!(dec, rec);
+    assert_eq!(encode(&dec), bytes);
+    assert_eq!(digest(&dec), digest(&rec));
+}
+
+#[test]
+fn paired_mean_kat_is_3() {
+    paired_mean_known_answer_is_exactly_three_and_stays_bound_to_study();
+}
+
+#[test]
+fn randomized_population_effect_is_derived() {
+    let adm = admit(&record(), d(3), None, None).unwrap();
+    assert_eq!(adm.ceiling(), &EvidenceClass::Derived);
+}
+
+#[test]
+fn refuse_104_unidentified() {
+    let mut v = draft();
+    v.identification = Identification::Unidentified;
+    refused(v, "causal.identification.unidentified");
+}
+
+#[test]
+fn refuse_104_randomization_under_observational() {
+    let mut v = draft();
+    v.assignment = Assignment::Observational {
+        unit: AssignUnit::Individual,
+    };
+    v.identification = Identification::Randomization;
+    refused(v, "causal.identification.randomization-needs-randomized-assignment");
+}
+
+#[test]
+fn refuse_104_population_without_transport() {
+    let err = admit(&record(), d(99), None, None).unwrap_err();
+    assert_eq!(err.code(), REF_104);
+    assert_eq!(err.exit().0, 3);
+}
+
+#[test]
+fn refuse_104_outside_overlap() {
+    let mut v = draft();
+    v.assignment = Assignment::Observational {
+        unit: AssignUnit::Individual,
+    };
+    v.identification = Identification::Adjustment {
+        covariates: d(11),
+        overlap: d(12),
+    };
+    let rec = CausalEvidence::new(v).unwrap();
+    let outside = OverlapResult {
+        overlap: d(12),
+        population: d(3),
+        inside: false,
+    };
+    let err = admit(&rec, d(3), Some(&outside), None).unwrap_err();
+    assert_eq!(err.code(), REF_104);
+    assert_eq!(err.exit().0, 3);
+}
+
+#[test]
+fn refuse_104_unmodelled_interference() {
+    let mut v = draft();
+    v.interference = Interference::Unmodelled;
+    refused(v, "causal.interference.unmodelled");
+}
+
+#[test]
+fn refuse_104_within_cluster_without_cluster_units() {
+    let mut v = draft();
+    v.interference = Interference::WithinCluster;
+    refused(v, "causal.interference.within-cluster-needs-cluster-assignment");
+}
+
+#[test]
+fn population_digest_checks() {
+    adjustment_needs_overlap_for_the_requested_population_even_after_transport();
+}
+
+#[test]
+fn transport_result_cases() {
+    let mut v = draft();
+    let t = d(31);
+    let req_pop = d(44);
+    v.transport = Some(t);
+    let rec = CausalEvidence::new(v).unwrap();
+
+    // 1. transport: Some(t) and no TransportResult -> 104 naming both digests.
+    let e1 = admit(&rec, req_pop, None, None).unwrap_err();
+    assert_eq!(e1.code(), REF_104);
+    assert!(e1.where_().0.contains(&t.to_hex()));
+    assert!(e1.where_().0.contains(&req_pop.to_hex()));
+
+    // 2. TransportResult with wrong transport digest -> 104 naming both digests.
+    let bad_t = TransportResult {
+        transport: d(32),
+        population: req_pop,
+    };
+    let e2 = admit(&rec, req_pop, None, Some(&bad_t)).unwrap_err();
+    assert_eq!(e2.code(), REF_104);
+    assert!(e2.where_().0.contains(&t.to_hex()));
+    assert!(e2.where_().0.contains(&req_pop.to_hex()));
+
+    // 3. TransportResult with wrong population -> 104 naming both digests.
+    let bad_p = TransportResult {
+        transport: t,
+        population: d(45),
+    };
+    let e3 = admit(&rec, req_pop, None, Some(&bad_p)).unwrap_err();
+    assert_eq!(e3.code(), REF_104);
+    assert!(e3.where_().0.contains(&t.to_hex()));
+    assert!(e3.where_().0.contains(&req_pop.to_hex()));
+
+    // Matching TransportResult admits.
+    let ok = TransportResult {
+        transport: t,
+        population: req_pop,
+    };
+    assert!(admit(&rec, req_pop, None, Some(&ok)).is_ok());
+}
+
+#[test]
+fn partial_yields_only_partial_identification() {
+    partial_identification_never_acquires_a_confidence_level();
+}
+
+#[test]
+fn noncanonical_p8_refuses_218() {
+    noncanonical_or_extra_fields_refuse_218();
+}

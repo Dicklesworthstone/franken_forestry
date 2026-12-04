@@ -6,7 +6,7 @@
 //! reuses these checks before encoding, including for public tuple wrappers.
 //! Registry membership and digest provenance remain the consuming DTO's job.
 
-use super::{Canonical, Error, Value};
+use super::{Canonical, Error, Value, obj, require_fields};
 use crate::ids::*;
 
 fn wire_text<'a>(value: &'a Value, kind: &str) -> Result<&'a str, Error> {
@@ -191,6 +191,31 @@ digest_newtypes!(
     OccurrenceId,
     CampaignId,
 );
+
+impl Canonical for BranchSpec {
+    fn to_value(&self) -> Value {
+        obj([
+            ("at", self.at.to_value()),
+            ("draw", self.draw.to_value()),
+            ("intervention", self.intervention.to_value()),
+            ("world", self.world.to_value()),
+        ])
+    }
+
+    fn from_value(value: &Value) -> Result<Self, Error> {
+        require_fields(value, &["at", "draw", "intervention", "world"])?;
+        Ok(Self {
+            world: WorldId::from_value(value.get("world").expect("validated field set"))?,
+            at: crate::time::ForestTime::from_value(
+                value.get("at").expect("validated field set"),
+            )?,
+            intervention: InterventionId::from_value(
+                value.get("intervention").expect("validated field set"),
+            )?,
+            draw: DrawKey::from_value(value.get("draw").expect("validated field set"))?,
+        })
+    }
+}
 
 macro_rules! string_newtypes {
     ($($name:ident),+ $(,)?) => {

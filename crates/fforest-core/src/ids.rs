@@ -881,6 +881,27 @@ impl Anchor {
     }
 }
 
+/// §22.6 sealed-branch specification (S0 data type; B3D-WP-01a-51).
+///
+/// The `DrawKey` stays inside the sealer; only [`BranchRef::of`] enters claim
+/// bodies.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct BranchSpec {
+    pub world: WorldId,
+    pub at: crate::time::ForestTime,
+    pub intervention: InterventionId,
+    pub draw: DrawKey,
+}
+
+impl BranchRef {
+    /// Content-address a [`BranchSpec`] under BLAKE3 context `"BranchRef"` over
+    /// its §10.6 P-8 JSON bytes (B3D-WP-01a-51, BD-046).
+    pub fn of(spec: &BranchSpec) -> Self {
+        let bytes = crate::canonical::to_bytes(spec).expect("BranchSpec P-8 encoding succeeds");
+        Self(Digest32::derive("BranchRef", &bytes))
+    }
+}
+
 #[path = "ids/context.rs"]
 mod context;
 pub use context::{AnchorPoint, AnchorRef, ClassCommitment, TruthCommitment, WorldKind};

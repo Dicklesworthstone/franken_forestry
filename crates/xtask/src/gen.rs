@@ -162,9 +162,10 @@ pub fn render(root: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
             continue;
         }
         validate_supported(row)?;
-        if row.runs_as.as_ref().is_some_and(|roles| !roles.is_empty()) {
+        let runs_as: &[String] = row.runs_as.as_deref().unwrap_or(&[]);
+        if runs_as.iter().any(|r| r != "ledger:operator") {
             return Err(format!(
-                "{} requires a role dispatcher that is not built yet",
+                "{} requires a role dispatcher ({runs_as:?}) that is not built yet",
                 row.name
             ));
         }
@@ -198,11 +199,14 @@ pub fn render(root: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
         if matches!(row.kind, verbs::Kind::Read | verbs::Kind::Explain) {
             flags.push("--view".into());
         }
-        let switches: Vec<String> = Vec::new();
+        let mut switches: Vec<String> = Vec::new();
+        if row.dry_run == verbs::DryRun::Available {
+            switches.push("--dry-run".into());
+        }
         table.push_str(&format!(
-            "    VerbDef {{ name: {:?}, aliases: {}, flags: {}, switches: {}, positionals: {}, worlds: {}, help: {:?}, handler: crate::handlers::{}::{} }},\n",
+            "    VerbDef {{ name: {:?}, aliases: {}, flags: {}, switches: {}, positionals: {}, worlds: {}, runs_as: {}, help: {:?}, handler: crate::handlers::{}::{} }},\n",
             row.name, strings(&row.aliases), strings(&flags), strings(&switches), positional_count,
-            strings(row.worlds.iter().map(|w| w.name())), help(row, &flags, &switches)?, row.cluster, method(row),
+            strings(row.worlds.iter().map(|w| w.name())), strings(runs_as), help(row, &flags, &switches)?, row.cluster, method(row),
         ));
     }
     table.push_str("];\n");
@@ -253,16 +257,21 @@ pub fn render(root: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
 }
 
 fn validate_supported(row: &verbs::Verb) -> Result<(), String> {
-    if !matches!(row.kind, verbs::Kind::Read | verbs::Kind::Explain)
-        || row.latency_class == verbs::Latency::AsyncJob
+    if !matches!(
+        row.kind,
+        verbs::Kind::Read | verbs::Kind::Explain | verbs::Kind::Commit | verbs::Kind::Admin
+    ) || row.latency_class == verbs::Latency::AsyncJob
         || row.pagination_supported
         || row.batch_stdin_supported
         || row.confirm_digest_required
-        || row.dry_run != verbs::DryRun::NotApplicable
+        || !matches!(
+            row.dry_run,
+            verbs::DryRun::NotApplicable | verbs::DryRun::Available
+        )
         || !row.action_class.is_empty()
     {
         return Err(format!(
-            "{} needs a command protocol that is not implemented by this M0 read-only dispatcher",
+            "{} needs a command protocol that is not implemented by this M0 dispatcher",
             row.name
         ));
     }

@@ -12,6 +12,7 @@ pub struct VerbDef {
     pub switches: &'static [&'static str],
     pub positionals: usize,
     pub worlds: &'static [&'static str],
+    pub runs_as: &'static [&'static str],
     pub help: &'static str,
     pub handler: fn(&Invocation) -> Result<Value, Failure>,
 }
@@ -144,6 +145,9 @@ fn run_with_environment(args: &[String], env_world: Result<Option<&str>, ()>) ->
             if !verb.worlds.contains(&kind) { return Err(Failure::refused(308, 7, "world kind is outside this command's allowed worlds")); }
             Some(world.to_owned())
         };
+        if !verb.runs_as.is_empty() {
+            crate::check_runs_as(verb.runs_as, verb.name)?;
+        }
         let invocation = Invocation { flags, positionals, world };
         let mut output = Output::value((verb.handler)(&invocation)?);
         if alias { output.stderr.push_str(&format!("deprecated alias; canonical command: {}\n", verb.name)); }

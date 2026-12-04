@@ -217,6 +217,24 @@ const HUMAN_KEY_FIELDS: [&str; 6] = [
 const VALID_WORLDS: [&str; 4] = ["Sim", "Replay", "Shadow", "Real"];
 
 impl HumanKeys {
+    /// Construct a validated `HumanKeys` from pre-built rows (verifying `key_id == SHA-256(public_key)`
+    /// and `not_before < not_after`).
+    pub fn from_rows(rows: Vec<HumanKeyRow>) -> Result<Self, HumanActError> {
+        for row in &rows {
+            if sha256(&row.public_key) != row.key_id {
+                return Err(HumanActError::digest_mismatch(
+                    "HumanKeyRow key_id does not equal SHA-256(public_key)",
+                ));
+            }
+            if row.not_before >= row.not_after {
+                return Err(HumanActError::digest_mismatch(
+                    "HumanKeyRow not_before must be strictly less than not_after",
+                ));
+            }
+        }
+        Ok(Self { rows })
+    }
+
     /// Parse and validate `registries/human_keys.toml` under the §30.6 TOML subset (`527` outside
     /// subset; `218` on schema, `key_id != SHA-256(public_key)`, world name, or window errors).
     pub fn load(toml: &str) -> Result<Self, HumanActError> {
@@ -466,6 +484,89 @@ impl HumanActBody {
             act,
             signature,
         })
+    }
+}
+
+/// Unsigned `HumanAct` body (`ledger.act.body.v1`, B3D-WP-02b-27): canonical P-8 JSON with
+/// exact 6 fields `{act, actor, effective, key, scope, subject}` accepted by `ledger act digest`
+/// and `ledger act commit`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct UnsignedHumanActBody {
+    pub actor: Principal,
+    pub key: Sha256,
+    pub scope: Digest32,
+    pub subject: Digest32,
+    pub effective: ForestTime,
+    pub act: String,
+}
+
+impl UnsignedHumanActBody {
+    /// Encode as canonical P-8 JSON bytes (`ledger.act.body.v1`).
+    pub fn encode_p8(&self) -> Result<Vec<u8>, HumanActError> {
+        let obj = Value::object([
+            ("act", Value::str(&self.act)),
+            ("actor", self.actor.to_value()),
+            ("effective", self.effective.to_value()),
+            ("key", self.key.to_value()),
+            ("scope", self.scope.to_value()),
+            ("subject", self.subject.to_value()),
+        ]);
+        canonical::encode(&obj).map_err(|e| HumanActError::refused(110, 2, "arg.--body", e.to_string()))
+    }
+
+    /// Strictly decode canonical P-8 JSON bytes (`FFOREST-REF-110` / exit 2 on non-canonical or malformed body).
+    pub fn decode_p8(bytes: &[u8]) -> Result<Self, HumanActError> {
+        let bad = |msg: String| HumanActError::refused(110, 2, "arg.--body", msg);
+        let val = canonical::decode(bytes).map_err(|e| bad(e.to_string()))?;
+        let reencoded = canonical::encode(&val).map_err(|e| bad(e.to_string()))?;
+        if reencoded != bytes {
+            return Err(bad("HumanAct body is not canonical P-8 JSON".to_owned()));
+        }
+        let Value::Object(entries) = val else {
+            return Err(bad("HumanAct body must be a P-8 object".to_owned()));
+        };
+        if entries.len() != 6 {
+            return Err(bad("HumanAct body must contain exactly 6 fields".to_owned()));
+        }
+        let get = |k: &str| {
+            entries
+                .iter()
+                .find(|(ek, _)| ek == k)
+                .map(|(_, v)| v)
+                .ok_or_else(|| bad(format!("missing HumanAct field `{k}`")))
+        };
+        let actor = Principal::from_value(get("actor")?).map_err(|e| bad(e.to_string()))?;
+        let key = Sha256::from_value(get("key")?).map_err(|e| bad(e.to_string()))?;
+        let scope = Digest32::from_value(get("scope")?).map_err(|e| bad(e.to_string()))?;
+        let subject = Digest32::from_value(get("subject")?).map_err(|e| bad(e.to_string()))?;
+        let effective = ForestTime::from_value(get("effective")?).map_err(|e| bad(e.to_string()))?;
+        let act = String::from_value(get("act")?).map_err(|e| bad(e.to_string()))?;
+        Ok(Self {
+            actor,
+            key,
+            scope,
+            subject,
+            effective,
+            act,
+        })
+    }
+
+    /// Exact bytes Ed25519 signs: `FMT-LEDGER-1/humanact || 0x00 || P-8({act, effective, scope, subject})`.
+    pub fn signing_bytes(&self) -> Result<Vec<u8>, HumanActError> {
+        signing_bytes_for(self.scope, self.subject, self.effective, &self.act)
+    }
+
+    /// Attach a 64-byte Ed25519 signature to form the signed CAS body for `humanact::verify`.
+    pub fn with_signature(&self, signature: [u8; 64]) -> HumanActBody {
+        HumanActBody {
+            actor: self.actor.clone(),
+            key: self.key,
+            scope: self.scope,
+            subject: self.subject,
+            effective: self.effective,
+            act: self.act.clone(),
+            signature,
+        }
     }
 }
 

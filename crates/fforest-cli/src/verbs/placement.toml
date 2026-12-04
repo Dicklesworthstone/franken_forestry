@@ -24,6 +24,22 @@ name = "claim support show"
 milestone = "M0"
 built = ["locked-name"]
 [[verb]]
+name = "ledger act commit"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "ledger act digest"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "ledger anchor"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "ledger bundle verify"
+milestone = "M0"
+built = ["locked-name"]
+[[verb]]
 name = "ledger cas get"
 milestone = "M0"
 built = ["dispatch", "discovery", "robot-docs"]
@@ -32,9 +48,17 @@ name = "ledger cas verify"
 milestone = "M0"
 built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
+name = "ledger cert show"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
 name = "ledger head"
 milestone = "M0"
 built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "ledger replay"
+milestone = "M0"
+built = ["locked-name"]
 [[verb]]
 name = "ledger verify"
 milestone = "M0"

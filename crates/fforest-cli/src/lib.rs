@@ -1,12 +1,14 @@
 #![forbid(unsafe_code)]
-//! M0 CLI: registry-generated parsing and read-only ledger adapters.
+//! M0 CLI: registry-generated parsing and ledger adapters (BD-070 / BD-301).
 //! Leaf payloads use canonical P-8 JSON; the M1 execution envelope is not built.
 
 pub mod handlers;
 pub mod verbs;
 
 use fforest_core::canonical::{self, Canonical, Value};
+use fforest_core::ids::{RoleId, VerbId};
 use fforest_core::refusal::{Refusal, RefusalCode};
+use fforest_ledger::verbs::{OsGroupChecker, VerbError};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Debug)]
@@ -29,7 +31,9 @@ impl Invocation {
 pub struct Failure {
     pub code: Option<u16>,
     pub exit: u8,
+    pub locator: Option<String>,
     pub detail: String,
+    pub role_required: Option<(String, String)>,
 }
 
 impl Failure {
@@ -37,11 +41,32 @@ impl Failure {
         Self::refused(110, 2, detail)
     }
 
+    pub fn usage_at(locator: impl Into<String>, detail: impl Into<String>) -> Self {
+        Self::refused_at(110, 2, locator, detail)
+    }
+
     pub fn refused(code: u16, exit: u8, detail: impl Into<String>) -> Self {
         Self {
             code: Some(code),
             exit,
+            locator: None,
             detail: detail.into(),
+            role_required: None,
+        }
+    }
+
+    pub fn refused_at(
+        code: u16,
+        exit: u8,
+        locator: impl Into<String>,
+        detail: impl Into<String>,
+    ) -> Self {
+        Self {
+            code: Some(code),
+            exit,
+            locator: Some(locator.into()),
+            detail: detail.into(),
+            role_required: None,
         }
     }
 
@@ -49,7 +74,9 @@ impl Failure {
         Self {
             code: None,
             exit: 5,
+            locator: None,
             detail: detail.into(),
+            role_required: None,
         }
     }
 }
@@ -59,7 +86,9 @@ impl From<fforest_ledger::ledger::store::StoreError> for Failure {
         Self {
             code: error.code().map(|c| c.0),
             exit: error.exit_code(),
+            locator: None,
             detail: error.to_string(),
+            role_required: None,
         }
     }
 }
@@ -69,9 +98,28 @@ impl From<fforest_ledger::cas::StoreError> for Failure {
         Self {
             code: error.code(),
             exit: error.exit_code(),
+            locator: None,
             detail: error.to_string(),
+            role_required: None,
         }
     }
+}
+
+impl From<VerbError> for Failure {
+    fn from(error: VerbError) -> Self {
+        Self {
+            code: error.code.map(|c| c.0),
+            exit: error.exit,
+            locator: Some(error.locator),
+            detail: error.message,
+            role_required: error.role_required,
+        }
+    }
+}
+
+/// Generated dispatcher role check for `runs_as` (B3D-WP-09-26).
+pub fn check_runs_as(roles: &[&str], verb: &str) -> Result<(), Failure> {
+    fforest_ledger::verbs::check_runs_as(roles, verb, &OsGroupChecker).map_err(Failure::from)
 }
 
 #[derive(Debug)]
@@ -106,21 +154,34 @@ impl Output {
 
     pub fn failure(failure: Failure) -> Self {
         let mut stderr = failure.detail + "\n";
+        let locator = failure.locator.as_deref().unwrap_or("fforest.cli");
         let (value, exit) = match failure.code {
-            Some(code) => match Refusal::at(RefusalCode(code), "fforest.cli") {
-                Ok(refusal) => (refusal.to_value(), refusal.exit().0),
-                Err(error) => {
-                    stderr.push_str(&format!("refusal catalogue unavailable: {error}\n"));
-                    (
-                        Value::object([
-                            ("status", Value::str("unavailable")),
-                            ("code", Value::Null),
-                            ("exit", Value::Int(8)),
-                        ]),
-                        8,
-                    )
+            Some(code) => {
+                let built = if code == 330
+                    && let Some((role, verb)) = &failure.role_required
+                {
+                    Refusal::builder_at(RefusalCode(code), locator).and_then(|b| {
+                        b.role_required(RoleId(role.clone()), VerbId(verb.clone()))?
+                            .build()
+                    })
+                } else {
+                    Refusal::at(RefusalCode(code), locator)
+                };
+                match built {
+                    Ok(refusal) => (refusal.to_value(), refusal.exit().0),
+                    Err(error) => {
+                        stderr.push_str(&format!("refusal catalogue unavailable: {error}\n"));
+                        (
+                            Value::object([
+                                ("status", Value::str("unavailable")),
+                                ("code", Value::Null),
+                                ("exit", Value::Int(8)),
+                            ]),
+                            8,
+                        )
+                    }
                 }
-            },
+            }
             None => (
                 Value::object([
                     (

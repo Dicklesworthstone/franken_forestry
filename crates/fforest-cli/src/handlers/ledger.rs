@@ -1,29 +1,22 @@
-//! Inspect retained ledger and CAS bytes without acquiring a writer or repairing storage.
-use crate::{Failure, Invocation};
-use fforest_core::canonical::{Canonical, Value};
-use fforest_core::ids::{
-    Anchor, CELL_CLAIM, CELL_EFFECT, CELL_EVID, CELL_FCST, CELL_GYM, CELL_OBL, CELL_PLAN,
-    CELL_QUAR, Digest32, LedgerCell, TenantId, WorldId, WorldKind,
-};
-use fforest_ledger::cas::CasStore;
-use fforest_ledger::ledger::{
-    CommittedHead,
-    store::{CellJournal, StoreOptions},
-};
-use std::path::Path;
+//! Registry-generated adapters for BD-070's M0 `ledger` verbs.
+//! Read verbs inspect retained ledger/CAS bytes without acquiring a writer or repairing storage.
+//! `anchor` enforces `ledger:operator` (330); `act commit` enforces `--cell` (110) and BD-063's
+//! `humanact::verify` (247; Real 325).
 
-const CELLS: [LedgerCell; 8] = [
-    CELL_EVID,
-    CELL_CLAIM,
-    CELL_FCST,
-    CELL_PLAN,
-    CELL_EFFECT,
-    CELL_QUAR,
-    CELL_GYM,
-    CELL_OBL,
-];
-const DEFAULT_BYTES: u64 = 64 * 1024 * 1024;
-const MAX_RENDER_BYTES: u64 = 64 * 1024 * 1024;
+use crate::{Failure, Invocation};
+use fforest_core::canonical::Value;
+use fforest_core::ids::{CELL_EVID, Digest32, LedgerCell, TenantId, WorldId, WorldKind};
+use fforest_core::time::ForestTime;
+use fforest_ledger::humanact::HumanKeys;
+use fforest_ledger::ledger::store::{CellJournal, StorageModel, StoreOptions};
+use fforest_ledger::verbs::{
+    ALL_CELLS, ActCommitRequest, AnchorRequest, DEFAULT_MAX_BYTES, MAX_RENDER_BYTES,
+    OsGroupChecker, act_commit_json, act_digest_json, anchor_json, cas_get_json, cas_verify_json,
+    cert_show_json, head_json, parse_act_commit_cell, parse_cell, verify_json,
+};
+use fforest_ledger::witness::WitnessKeys;
+use std::fs;
+use std::path::{Path, PathBuf};
 
 enum Selector {
     Sim(WorldId),
@@ -72,6 +65,21 @@ fn digest(value: &str) -> Result<Digest32, Failure> {
     Digest32::from_hex_full(value).map_err(|e| Failure::usage(e.to_string()))
 }
 
+fn store_dir(args: &Invocation, required_flag: bool) -> Result<PathBuf, Failure> {
+    if required_flag {
+        return Ok(PathBuf::from(args.required("--store")?));
+    }
+    if let Some(p) = args.flags.get("--store") {
+        return Ok(PathBuf::from(p));
+    }
+    if let Ok(p) = std::env::var("FFOREST_STORE")
+        && !p.is_empty()
+    {
+        return Ok(PathBuf::from(p));
+    }
+    Ok(PathBuf::from("."))
+}
+
 fn world(args: &Invocation, base: &Path) -> Result<WorldKind, Failure> {
     let selector = Selector::parse(
         args.world
@@ -79,7 +87,7 @@ fn world(args: &Invocation, base: &Path) -> Result<WorldKind, Failure> {
             .ok_or_else(|| Failure::usage("a world selection is required"))?,
     )?;
     let mut found: Option<WorldKind> = None;
-    for cell in CELLS {
+    for cell in ALL_CELLS {
         if let Some(stored) = CellJournal::stored_world(base, cell)? {
             if found.as_ref().is_some_and(|other| other != &stored) {
                 return Err(Failure::refused(
@@ -116,152 +124,32 @@ fn world(args: &Invocation, base: &Path) -> Result<WorldKind, Failure> {
 
 fn cells(args: &Invocation) -> Result<Vec<LedgerCell>, Failure> {
     let Some(value) = args.flags.get("--cell") else {
-        return Ok(CELLS.to_vec());
+        return Ok(ALL_CELLS.to_vec());
     };
-    let cell = match value.as_str() {
-        "CELL-EVID" => CELL_EVID,
-        "CELL-CLAIM" => CELL_CLAIM,
-        "CELL-FCST" => CELL_FCST,
-        "CELL-PLAN" => CELL_PLAN,
-        "CELL-EFFECT" => CELL_EFFECT,
-        "CELL-QUAR" => CELL_QUAR,
-        "CELL-GYM" => CELL_GYM,
-        "CELL-OBL" => CELL_OBL,
-        _ => {
-            let number = value
-                .parse::<u16>()
-                .ok()
-                .filter(|n| (1..=8).contains(n))
-                .ok_or_else(|| Failure::usage("--cell requires 1..8 or a canonical CELL-* name"))?;
-            LedgerCell::new(number).map_err(|e| Failure::usage(e.to_string()))?
-        }
-    };
-    Ok(vec![cell])
+    Ok(vec![parse_cell(value)?])
 }
 
 fn budget(args: &Invocation) -> Result<u64, Failure> {
     args.flags
         .get("--max-bytes")
-        .map_or(Ok(DEFAULT_BYTES), |value| {
+        .map_or(Ok(DEFAULT_MAX_BYTES), |value| {
             value
                 .parse::<u64>()
                 .map_err(|_| Failure::usage("--max-bytes requires an unsigned integer"))
         })
 }
 
-fn head_value(cell: LedgerCell, head: Option<CommittedHead>) -> Value {
-    Value::object([
-        ("cell", cell.to_value()),
-        (
-            "head",
-            head.map_or(Value::Null, |head| {
-                Value::object([
-                    ("epoch", head.epoch().to_value()),
-                    ("seq", head.seq().to_value()),
-                    ("digest", head.digest().to_value()),
-                ])
-            }),
-        ),
-    ])
-}
-
-pub fn head(args: &Invocation) -> Result<Value, Failure> {
-    let base = Path::new(args.required("--store")?);
-    let world = world(args, base)?;
-    let mut rows = Vec::new();
-    let mut heads = Vec::new();
-    for cell in cells(args)? {
-        let journal = CellJournal::open(base, cell, world.clone(), StoreOptions::default())?;
-        let head = journal.head()?;
-        if let Some(head) = head {
-            rows.push((cell, head.seq(), head.digest()));
-        }
-        heads.push(head_value(cell, head));
-    }
-    let anchor = Anchor::new(rows).map_err(|e| Failure::refused(218, 8, e.to_string()))?;
-    Ok(Value::object([
-        ("world", world.to_value()),
-        ("anchor", anchor.to_value()),
-        ("anchor_digest", anchor.digest().to_value()),
-        ("heads", Value::Array(heads)),
-    ]))
-}
-
-pub fn verify(args: &Invocation) -> Result<Value, Failure> {
-    let base = Path::new(args.required("--store")?);
-    let world = world(args, base)?;
-    let limit = budget(args)?;
-    let mut reports = Vec::new();
-    let mut any = false;
-    for cell in cells(args)? {
-        let options = StoreOptions {
-            max_cas_payload_len: limit,
+fn write_options_from_env() -> Result<StoreOptions, Failure> {
+    if let Ok(hex) = std::env::var("FFOREST_STORAGE_EVIDENCE")
+        && !hex.is_empty()
+    {
+        let evidence = digest(&hex)?;
+        return Ok(StoreOptions {
+            storage_model: StorageModel::RecordedExt4LinuxX86_64 { evidence },
             ..StoreOptions::default()
-        };
-        let journal = CellJournal::open(base, cell, world.clone(), options)?;
-        let report = journal.verify()?;
-        any |= report.head.is_some();
-        reports.push(Value::object([
-            ("cell", cell.to_value()),
-            (
-                "head",
-                head_value(cell, report.head)
-                    .get("head")
-                    .cloned()
-                    .unwrap_or(Value::Null),
-            ),
-            ("record_count", report.record_count.to_value()),
-            (
-                "dependency_record_count",
-                report.dependency_record_count.to_value(),
-            ),
-            ("cas_root_count", report.cas_root_count.to_value()),
-            ("cas_object_count", report.cas_object_count.to_value()),
-            ("payload_bytes", report.payload_bytes.to_value()),
-        ]));
+        });
     }
-    Ok(Value::object([
-        ("world", world.to_value()),
-        (
-            "verdict",
-            Value::str(if any { "verified" } else { "empty" }),
-        ),
-        ("cells", Value::Array(reports)),
-    ]))
-}
-
-fn requested_root(store: &CasStore, args: &Invocation) -> Result<Digest32, Failure> {
-    let root = digest(
-        args.positionals
-            .first()
-            .ok_or_else(|| Failure::usage("a full CAS digest is required"))?,
-    )?;
-    // An absent requested object is a stale reference. Missing descendants of an
-    // existing root are retained-data damage and keep the backend's 218/8.
-    if !store.contains(root)? {
-        return Err(Failure::refused(
-            217,
-            6,
-            format!("requested CAS root {root} is absent"),
-        ));
-    }
-    Ok(root)
-}
-
-pub fn cas_verify(args: &Invocation) -> Result<Value, Failure> {
-    let base = Path::new(args.required("--store")?);
-    let world = world(args, base)?;
-    let store = CasStore::open(base)?;
-    let root = requested_root(&store, args)?;
-    let tree = store.verify_tree(root, budget(args)?)?;
-    Ok(Value::object([
-        ("world", world.to_value()),
-        ("verdict", Value::str("verified")),
-        ("root", tree.object.root.to_value()),
-        ("len", tree.object.len.to_value()),
-        ("chunks", tree.object.chunks.to_value()),
-        ("object_count", Value::Int(tree.objects.len() as i128)),
-    ]))
+    Ok(StoreOptions::default())
 }
 
 fn requested_window(args: &Invocation) -> Result<Option<(u64, usize)>, Failure> {
@@ -278,9 +166,11 @@ fn requested_window(args: &Invocation) -> Result<Option<(u64, usize)>, Failure> 
         return Err(Failure {
             code: None,
             exit: 4,
+            locator: None,
             detail: format!(
                 "requested byte window exceeds the {MAX_RENDER_BYTES}-byte render limit"
             ),
+            role_required: None,
         });
     }
     let offset = args.flags.get("--offset").map_or(Ok(0), |value| {
@@ -291,40 +181,160 @@ fn requested_window(args: &Invocation) -> Result<Option<(u64, usize)>, Failure> 
     Ok(Some((offset, length as usize)))
 }
 
+fn parse_seed_hex(hex: &str) -> Result<[u8; 32], Failure> {
+    let d = digest(hex)?;
+    Ok(d.0)
+}
+
+pub fn head(args: &Invocation) -> Result<Value, Failure> {
+    let base = store_dir(args, true)?;
+    let world = world(args, &base)?;
+    let cells = cells(args)?;
+    head_json(&base, &world, &cells).map_err(Failure::from)
+}
+
+pub fn verify(args: &Invocation) -> Result<Value, Failure> {
+    let base = store_dir(args, true)?;
+    let world = world(args, &base)?;
+    let cells = cells(args)?;
+    verify_json(&base, &world, &cells, budget(args)?).map_err(Failure::from)
+}
+
+pub fn cas_verify(args: &Invocation) -> Result<Value, Failure> {
+    let base = store_dir(args, true)?;
+    let world = world(args, &base)?;
+    let root = digest(
+        args.positionals
+            .first()
+            .ok_or_else(|| Failure::usage("a full CAS digest is required"))?,
+    )?;
+    cas_verify_json(&base, &world, root, budget(args)?).map_err(Failure::from)
+}
+
 pub fn cas_get(args: &Invocation) -> Result<Value, Failure> {
-    let base = Path::new(args.required("--store")?);
+    let base = store_dir(args, true)?;
     let window = requested_window(args)?;
     let limit = budget(args)?;
-    let world = world(args, base)?;
-    let store = CasStore::open(base)?;
-    let root = requested_root(&store, args)?;
-    let (offset, length) = window.unwrap_or((0, MAX_RENDER_BYTES as usize));
-    let verify_limit = if window.is_some() {
-        limit
-    } else {
-        limit.min(MAX_RENDER_BYTES)
-    };
-    let (object, bytes) = store.get_range(root, verify_limit, offset, length)?;
-    if offset > object.len {
-        return Err(Failure::usage(
-            "--offset exceeds the verified object length",
-        ));
-    }
+    let world = world(args, &base)?;
+    let root = digest(
+        args.positionals
+            .first()
+            .ok_or_else(|| Failure::usage("a full CAS digest is required"))?,
+    )?;
+    cas_get_json(&base, &world, root, limit, window).map_err(Failure::from)
+}
 
-    let mut fields = vec![
-        ("world", world.to_value()),
-        ("verdict", Value::str("verified")),
-        ("root", root.to_value()),
-        ("len", object.len.to_value()),
-        ("encoding", Value::str("hex")),
-        ("payload", fforest_core::canonical::hex_bytes(&bytes)),
-    ];
-    if window.is_some() {
-        fields.push(("offset", offset.to_value()));
-        fields.push(("returned_len", Value::Int(bytes.len() as i128)));
-        fields.push(("chunk_count", Value::Int(object.chunks.len() as i128)));
-    } else {
-        fields.push(("chunks", object.chunks.to_value()));
-    }
-    Ok(Value::object(fields))
+pub fn cert_show(args: &Invocation) -> Result<Value, Failure> {
+    let base = store_dir(args, false)?;
+    let world = world(args, &base)?;
+    let root = digest(
+        args.positionals
+            .first()
+            .ok_or_else(|| Failure::usage("a full certificate CAS digest is required"))?,
+    )?;
+    cert_show_json(&base, &world, root, DEFAULT_MAX_BYTES).map_err(Failure::from)
+}
+
+pub fn anchor(args: &Invocation) -> Result<Value, Failure> {
+    // Defense in depth: owner guard enforces 330 alongside generated dispatcher.
+    fforest_ledger::verbs::check_operator_role(&OsGroupChecker)?;
+    let base = store_dir(args, false)?;
+    let world = world(args, &base)?;
+    let cell = match args.flags.get("--cell") {
+        Some(c) => parse_cell(c)?,
+        None => CELL_EVID,
+    };
+    let batch_label = args.flags.get("--batch").map(String::as_str);
+    let remote = std::env::var("FFOREST_WITNESS_REMOTE")
+        .map_err(|_| Failure::usage("FFOREST_WITNESS_REMOTE must be set for ledger anchor"))?;
+    let commit_id = std::env::var("FFOREST_WITNESS_COMMIT")
+        .map_err(|_| Failure::usage("FFOREST_WITNESS_COMMIT must be set for ledger anchor"))?;
+    let refname = std::env::var("FFOREST_WITNESS_REF")
+        .map_err(|_| Failure::usage("FFOREST_WITNESS_REF must be set for ledger anchor"))?;
+    let received_us: i64 = std::env::var("FFOREST_WITNESS_RECEIVED")
+        .map_err(|_| Failure::usage("FFOREST_WITNESS_RECEIVED must be set for ledger anchor"))?
+        .parse()
+        .map_err(|_| {
+            Failure::usage("FFOREST_WITNESS_RECEIVED must be an integer microsecond timestamp")
+        })?;
+    let seed_hex = std::env::var("FFOREST_WITNESS_SEED")
+        .map_err(|_| Failure::usage("FFOREST_WITNESS_SEED must be set for ledger anchor"))?;
+    let signer_seed = parse_seed_hex(&seed_hex)?;
+    let keys_path = std::env::var("FFOREST_WITNESS_KEYS")
+        .map_err(|_| Failure::usage("FFOREST_WITNESS_KEYS must be set for ledger anchor"))?;
+    let keys_text =
+        fs::read_to_string(&keys_path).map_err(|e| Failure::io(format!("{keys_path}: {e}")))?;
+    let keys = WitnessKeys::load(&keys_text)
+        .map_err(|e| Failure::from(fforest_ledger::verbs::VerbError::from(e)))?;
+    let options = write_options_from_env()?;
+
+    anchor_json(
+        &base,
+        &world,
+        &AnchorRequest {
+            cell,
+            batch_label,
+            remote: &remote,
+            commit_id: &commit_id,
+            refname: &refname,
+            received: ForestTime::from_micros(received_us),
+            signer_seed,
+            keys: &keys,
+            expected_head: None,
+            options,
+        },
+        &OsGroupChecker,
+    )
+    .map_err(Failure::from)
+}
+
+pub fn act_digest(args: &Invocation) -> Result<Value, Failure> {
+    let body_path = args.required("--body")?;
+    let body_bytes = fs::read(body_path).map_err(|e| Failure::io(format!("{body_path}: {e}")))?;
+    act_digest_json(&body_bytes).map_err(Failure::from)
+}
+
+pub fn act_commit(args: &Invocation) -> Result<Value, Failure> {
+    // Check required --cell FIRST so missing or CELL-GYM always emits 110 with where_ = "arg.--cell".
+    let cell_flag = args.flags.get("--cell").map(String::as_str);
+    let _ = parse_act_commit_cell(cell_flag)?;
+    let body_path = args.required("--body")?;
+    let sig_hex = args.required("--sig")?;
+    let body_bytes = fs::read(body_path).map_err(|e| Failure::io(format!("{body_path}: {e}")))?;
+    let base = store_dir(args, false)?;
+    let world = world(args, &base)?;
+
+    let keys_path = match std::env::var("FFOREST_HUMAN_KEYS") {
+        Ok(p) if !p.is_empty() => PathBuf::from(p),
+        _ => {
+            let store_keys = base.join("registries/human_keys.toml");
+            if store_keys.exists() {
+                store_keys
+            } else {
+                PathBuf::from("registries/human_keys.toml")
+            }
+        }
+    };
+    let keys_text = fs::read_to_string(&keys_path)
+        .map_err(|e| Failure::io(format!("{}: {e}", keys_path.display())))?;
+    let keys = HumanKeys::load(&keys_text)
+        .map_err(|e| Failure::from(fforest_ledger::verbs::VerbError::from(e)))?;
+
+    let dry_run = args.flags.contains_key("--dry-run");
+    let options = write_options_from_env()?;
+
+    act_commit_json(
+        &base,
+        &world,
+        &ActCommitRequest {
+            cell: cell_flag,
+            body_bytes: &body_bytes,
+            sig_hex,
+            keys: &keys,
+            expected_head: None,
+            options,
+            dry_run,
+        },
+    )
+    .map_err(Failure::from)
 }

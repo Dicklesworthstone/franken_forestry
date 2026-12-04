@@ -31,10 +31,16 @@ const BUILT_CLAIM: [&str; 6] = [
     "claim support show",
 ];
 
-const BUILT_LEDGER: [&str; 4] = [
+const BUILT_LEDGER: [&str; 10] = [
+    "ledger act commit",
+    "ledger act digest",
+    "ledger anchor",
+    "ledger bundle verify",
     "ledger cas get",
     "ledger cas verify",
+    "ledger cert show",
     "ledger head",
+    "ledger replay",
     "ledger verify",
 ];
 
@@ -823,9 +829,37 @@ fn verb_args_verb_specific_grant_false() {
                 "derived flag listed on {}",
                 v.name
             );
-            assert_eq!(a.id_kind, None);
+            let expected_id_kind = match (v.name.as_str(), a.name.as_str()) {
+                ("ledger cas get" | "ledger cas verify", "<digest>") => Some("Digest32"),
+                ("ledger cert show", "<digest>") | ("ledger replay", "<certificate>") => {
+                    Some("CertRef")
+                }
+                ("ledger replay", "--campaign") => Some("CampaignId"),
+                _ => None,
+            };
+            assert_eq!(
+                a.id_kind.as_deref(),
+                expected_id_kind,
+                "{} {}",
+                v.name,
+                a.name
+            );
         }
-        assert_eq!(v.runs_as, None);
+        let expected_runs_as: Option<&[&str]> = match v.name.as_str() {
+            "ledger anchor" => Some(&["ledger:operator"]),
+            "ledger act commit" | "ledger act digest" => Some(&[]),
+            _ => None,
+        };
+        let actual_runs_as: Option<Vec<&str>> = v
+            .runs_as
+            .as_ref()
+            .map(|r| r.iter().map(String::as_str).collect());
+        assert_eq!(
+            actual_runs_as.as_deref(),
+            expected_runs_as,
+            "unexpected runs_as on {}",
+            v.name
+        );
     }
     let cc = reg
         .verbs
@@ -1014,7 +1048,7 @@ fn real_tree_static_passes_with_three_probes() {
         );
     }
     assert!(report(&o).ends_with(
-        "check-verbs --static: ok: 24 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
+        "check-verbs --static: ok: 30 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
     ));
 }
 
@@ -1234,4 +1268,318 @@ fn property_row_permutations_parse_and_encode_identically() {
         assert_eq!(set, real().verbs.iter().map(|v| format!("{v:?}")).collect());
         assert_eq!(to_file(&reg), want);
     }
+}
+
+// ------------------------------------------------------------------------------------------------ BD-070 ledger verb row checks
+
+fn real_ledger<'a>(reg: &'a VerbRegistry, name: &str) -> &'a Verb {
+    reg.verbs
+        .iter()
+        .find(|v| v.name == name)
+        .unwrap_or_else(|| panic!("missing ledger row `{name}`"))
+}
+
+#[test]
+fn ledger_rows_present() {
+    let reg = real();
+    let names: Vec<&str> = reg
+        .verbs
+        .iter()
+        .filter(|v| v.cluster == "ledger")
+        .map(|v| v.name.as_str())
+        .collect();
+    assert_eq!(names, BUILT_LEDGER);
+    for name in BUILT_LEDGER {
+        let row = real_ledger(&reg, name);
+        assert_eq!(row.milestone, Milestone::M0, "{name}");
+        assert_eq!(row.cluster, "ledger", "{name}");
+    }
+}
+
+#[test]
+fn ledger_rows_schema_valid() {
+    let reg = real();
+    assert_eq!(validate(REGISTRY, &reg, &codes()), Vec::new());
+    assert_eq!(packing_findings(REGISTRY, &reg.verbs, "ledger"), Vec::new());
+}
+
+#[test]
+fn anchor_is_admin_and_mcp_excluded() {
+    let reg = real();
+    let anchor = real_ledger(&reg, "ledger anchor");
+    assert_eq!(anchor.kind, Kind::Admin);
+    assert_eq!(
+        anchor.mcp,
+        Mcp::Excluded {
+            reason: "admin".to_owned()
+        }
+    );
+}
+
+#[test]
+fn anchor_runs_as_ledger_operator() {
+    let reg = real();
+    let anchor = real_ledger(&reg, "ledger anchor");
+    assert_eq!(anchor.runs_as, Some(vec!["ledger:operator".to_owned()]));
+    assert!(anchor.refusals.iter().any(|r| r == "FFOREST-REF-330"));
+    assert_eq!(real_ledger(&reg, "ledger act commit").runs_as, Some(vec![]));
+    assert_eq!(real_ledger(&reg, "ledger act digest").runs_as, Some(vec![]));
+    for name in [
+        "ledger bundle verify",
+        "ledger cas get",
+        "ledger cas verify",
+        "ledger cert show",
+        "ledger head",
+        "ledger replay",
+        "ledger verify",
+    ] {
+        assert_eq!(real_ledger(&reg, name).runs_as, None, "{name}");
+    }
+}
+
+#[test]
+fn refusals_exist_in_registry() {
+    let reg = real();
+    let doc = toml::parse(
+        refusals::REGISTRY,
+        &fs::read(repo().join(refusals::REGISTRY)).unwrap(),
+    )
+    .unwrap();
+    let cat = refusals::decode(&doc).unwrap();
+    let by_code: BTreeMap<u16, u8> = cat.refusals.iter().map(|r| (r.code, r.exit)).collect();
+    for name in BUILT_LEDGER {
+        let row = real_ledger(&reg, name);
+        assert!(row.exits.contains(&0), "{name} missing exit 0");
+        for r in &row.refusals {
+            let code = refusals::parse_code(r).expect("valid code format");
+            let exit = *by_code.get(&code).expect("registered refusal code");
+            assert!(
+                row.exits.contains(&exit),
+                "{name} refusal {r} requires exit {exit} in {:?}",
+                row.exits
+            );
+        }
+    }
+}
+
+#[test]
+fn id_discovery_for_required_ids() {
+    let reg = real();
+    for name in ["ledger cas get", "ledger cas verify", "ledger cert show"] {
+        let row = real_ledger(&reg, name);
+        assert_eq!(
+            row.id_discovery,
+            vec![("digest".to_owned(), "ledger verify --cell C".to_owned())],
+            "{name}"
+        );
+    }
+    let replay = real_ledger(&reg, "ledger replay");
+    assert_eq!(
+        replay.id_discovery,
+        vec![(
+            "certificate".to_owned(),
+            "ledger verify --cell C".to_owned()
+        )]
+    );
+    let bundle = real_ledger(&reg, "ledger bundle verify");
+    assert!(bundle.id_discovery.is_empty());
+    assert!(bundle.caveats.iter().any(|c| c.contains("FMT-BUNDLE-1")));
+}
+
+#[test]
+fn decided_fields() {
+    let reg = real();
+    let all_four = vec![World::Sim, World::Replay, World::Shadow, World::Real];
+    let cases: [(&str, Kind, &str, &[&str]); 10] = [
+        (
+            "ledger act commit",
+            Kind::Commit,
+            "ledger.act.commit.v1",
+            &[
+                "FFOREST-REF-110",
+                "FFOREST-REF-217",
+                "FFOREST-REF-218",
+                "FFOREST-REF-238",
+                "FFOREST-REF-245",
+                "FFOREST-REF-247",
+                "FFOREST-REF-325",
+            ],
+        ),
+        (
+            "ledger act digest",
+            Kind::Read,
+            "ledger.act.digest.v1",
+            &["FFOREST-REF-110"],
+        ),
+        (
+            "ledger anchor",
+            Kind::Admin,
+            "ledger.anchor.v1",
+            &[
+                "FFOREST-REF-110",
+                "FFOREST-REF-218",
+                "FFOREST-REF-238",
+                "FFOREST-REF-245",
+                "FFOREST-REF-330",
+            ],
+        ),
+        (
+            "ledger bundle verify",
+            Kind::Read,
+            "ledger.bundle.v1",
+            &["FFOREST-REF-110", "FFOREST-REF-218", "FFOREST-REF-225"],
+        ),
+        (
+            "ledger cas get",
+            Kind::Read,
+            "ledger.cas.v1",
+            &["FFOREST-REF-110", "FFOREST-REF-217", "FFOREST-REF-218"],
+        ),
+        (
+            "ledger cas verify",
+            Kind::Read,
+            "ledger.cas.v1",
+            &["FFOREST-REF-110", "FFOREST-REF-217", "FFOREST-REF-218"],
+        ),
+        (
+            "ledger cert show",
+            Kind::Read,
+            "ledger.cert.v1",
+            &["FFOREST-REF-110", "FFOREST-REF-217", "FFOREST-REF-218"],
+        ),
+        (
+            "ledger head",
+            Kind::Read,
+            "ledger.head.v1",
+            &["FFOREST-REF-110", "FFOREST-REF-218"],
+        ),
+        (
+            "ledger replay",
+            Kind::Read,
+            "ledger.replay.v1",
+            &[
+                "FFOREST-REF-110",
+                "FFOREST-REF-217",
+                "FFOREST-REF-218",
+                "FFOREST-REF-219",
+                "FFOREST-REF-243",
+            ],
+        ),
+        (
+            "ledger verify",
+            Kind::Read,
+            "ledger.verify.v1",
+            &["FFOREST-REF-110", "FFOREST-REF-218"],
+        ),
+    ];
+    for (name, kind, out_schema, required_refs) in cases {
+        let row = real_ledger(&reg, name);
+        assert_eq!(row.kind, kind, "{name}");
+        assert_eq!(row.output_schema, out_schema, "{name}");
+        assert_eq!(row.default_timeout_s, 30, "{name}");
+        if name == "ledger act digest" {
+            assert!(row.worlds.is_empty(), "{name}");
+        } else {
+            assert_eq!(row.worlds, all_four, "{name}");
+        }
+        for r in required_refs {
+            assert!(row.refusals.iter().any(|x| x == r), "{name} missing {r}");
+        }
+    }
+}
+
+#[test]
+fn replay_campaign_arg() {
+    let reg = real();
+    let replay = real_ledger(&reg, "ledger replay");
+    let camp = replay
+        .args
+        .iter()
+        .find(|a| a.name == "--campaign")
+        .expect("--campaign arg");
+    assert_eq!(camp.id_kind.as_deref(), Some("CampaignId"));
+    assert!(!camp.grant_flag);
+}
+
+#[test]
+fn bundle_arg_is_path() {
+    let reg = real();
+    let bundle = real_ledger(&reg, "ledger bundle verify");
+    let arg = bundle
+        .args
+        .iter()
+        .find(|a| a.name == "<bundle>")
+        .expect("<bundle> arg");
+    assert_eq!(arg.id_kind, None);
+    assert!(bundle.caveats.iter().any(|c| c.contains("FMT-BUNDLE-1")));
+}
+
+#[test]
+fn act_rows_exact() {
+    let reg = real();
+    let digest = real_ledger(&reg, "ledger act digest");
+    assert_eq!(digest.kind, Kind::Read);
+    assert!(digest.worlds.is_empty());
+    assert_eq!(digest.runs_as, Some(vec![]));
+    assert_eq!(digest.input_schema, "ledger.act.body.v1");
+    assert_eq!(digest.output_schema, "ledger.act.digest.v1");
+    assert_eq!(digest.refusals, vec!["FFOREST-REF-110"]);
+    assert_eq!(digest.exits, vec![0, 2]);
+    assert_eq!(digest.dry_run, DryRun::NotApplicable);
+    assert_eq!(
+        digest.mcp,
+        Mcp::Tool {
+            profile: "gym".to_owned(),
+            cluster: "ledger.read.1".to_owned()
+        }
+    );
+    assert_eq!(digest.args.len(), 1);
+    assert_eq!(digest.args[0].name, "--body");
+
+    let commit = real_ledger(&reg, "ledger act commit");
+    assert_eq!(commit.kind, Kind::Commit);
+    assert_eq!(commit.runs_as, Some(vec![]));
+    assert_eq!(commit.input_schema, "ledger.act.body.v1");
+    assert_eq!(commit.output_schema, "ledger.act.commit.v1");
+    assert_eq!(commit.idempotency, "principal+inputs");
+    assert_eq!(commit.dry_run, DryRun::Available);
+    assert!(!commit.confirm_digest_required);
+    assert_eq!(
+        commit.mcp,
+        Mcp::Excluded {
+            reason: "human signature act".to_owned()
+        }
+    );
+    let arg_names: Vec<&str> = commit.args.iter().map(|a| a.name.as_str()).collect();
+    assert_eq!(arg_names, vec!["--cell", "--body", "--sig"]);
+}
+
+#[test]
+fn mcp_read_clusters() {
+    let reg = real();
+    for name in [
+        "ledger act digest",
+        "ledger bundle verify",
+        "ledger cas get",
+        "ledger cas verify",
+        "ledger cert show",
+        "ledger head",
+        "ledger replay",
+    ] {
+        assert_eq!(
+            real_ledger(&reg, name).mcp,
+            Mcp::Tool {
+                profile: "gym".to_owned(),
+                cluster: "ledger.read.1".to_owned()
+            },
+            "{name}"
+        );
+    }
+    assert_eq!(
+        real_ledger(&reg, "ledger verify").mcp,
+        Mcp::Tool {
+            profile: "gym".to_owned(),
+            cluster: "ledger.read.2".to_owned()
+        }
+    );
 }

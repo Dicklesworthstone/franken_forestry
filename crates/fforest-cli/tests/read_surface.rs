@@ -737,3 +737,222 @@ fn cas_byte_windows_verify_all_leaves_and_keep_absolute_offsets() {
         assert!(machine_output(&result).get("payload").is_none());
     }
 }
+
+mod handlers {
+    use super::*;
+    use fforest_cli::verbs::generated::built_verbs;
+    use fforest_core::ids::{KernelRef, PersonId, Principal, RoleId, Sha256};
+    use fforest_ledger::cas::CasStore;
+    use fforest_ledger::humanact::{UnsignedHumanActBody, synthetic_keypair};
+    use fforest_ledger::replay::{
+        Certificate, CertificateDraft, DeterminismClass, KernelRegistry, TraceEntry, build_digest,
+        encode_trace, seed_plan_id, semantics_digest,
+    };
+    use fforest_ledger::verbs::{
+        ALL_CELLS, DEFAULT_MAX_BYTES, act_digest_json, cas_get_json, cas_verify_json,
+        cert_show_json, head_json, verify_json,
+    };
+
+    #[test]
+    fn ledger_own_adapters() {
+        let names: Vec<&str> = built_verbs().iter().map(|v| v.name).collect();
+        for expected in [
+            "ledger act commit",
+            "ledger act digest",
+            "ledger anchor",
+            "ledger cas get",
+            "ledger cas verify",
+            "ledger cert show",
+            "ledger head",
+            "ledger verify",
+        ] {
+            assert!(
+                names.contains(&expected),
+                "generated table missing BD-070 adapter `{expected}`: {names:?}"
+            );
+        }
+
+        // Verify exact P-8 byte parity between generated bin dispatch and library functions.
+        let dir = TestDir::new();
+        let store = dir.argument();
+        let world_val = WorldKind::Shadow {
+            tenant: TenantId::new("syn-cli-test").unwrap(),
+        };
+
+        // 1. head & verify on empty store
+        let bin_head = invoke(
+            &["ledger", "head", "--store", &store, "--world", SHADOW],
+            None,
+        );
+        assert_eq!(bin_head.exit, 0, "{}", bin_head.stderr);
+        let mut lib_head =
+            canonical::encode(&head_json(&dir.0, &world_val, &ALL_CELLS).unwrap()).unwrap();
+        lib_head.push(b'\n');
+        assert_eq!(bin_head.stdout, lib_head);
+
+        let bin_verify = invoke(
+            &["ledger", "verify", "--store", &store, "--world", SHADOW],
+            None,
+        );
+        assert_eq!(bin_verify.exit, 0, "{}", bin_verify.stderr);
+        let mut lib_verify = canonical::encode(
+            &verify_json(&dir.0, &world_val, &ALL_CELLS, DEFAULT_MAX_BYTES).unwrap(),
+        )
+        .unwrap();
+        lib_verify.push(b'\n');
+        assert_eq!(bin_verify.stdout, lib_verify);
+
+        // 2. cas get, cas verify, cert show on a real FMT-CERT-1 object in CAS
+        let mut cas = CasStore::open(&dir.0).unwrap();
+        let reg_bytes =
+            fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../registries/kernels.toml"))
+                .unwrap();
+        let reg = KernelRegistry::parse("registries/kernels.toml", &reg_bytes).unwrap();
+        let in1 = cas.put_bytes(b"cli-in").unwrap().root;
+        let out1 = cas.put_bytes(b"cli-out").unwrap().root;
+        let trace_bytes = encode_trace(&[TraceEntry {
+            step: 0,
+            kernel: KernelRef::new("toy-bitwise-kernel").unwrap(),
+            class: DeterminismClass::BitwisePortable,
+            output: out1,
+        }])
+        .unwrap();
+        let trace_root = cas.put_bytes(&trace_bytes).unwrap().root;
+        let cert = Certificate::new(
+            CertificateDraft {
+                inputs: vec![in1],
+                semantics: semantics_digest(
+                    "0c02079000000000000000000000000000000000",
+                    "ieee754-det-v1",
+                )
+                .unwrap(),
+                build: build_digest(
+                    "nightly-2026-08-31",
+                    "x86_64-unknown-linux-gnu",
+                    Sha256([0xAA; 32]),
+                )
+                .unwrap(),
+                seed_plan: seed_plan_id(Digest32([0xBB; 32]), &[0]),
+                class: DeterminismClass::BitwisePortable,
+                kernels: vec![KernelRef::new("toy-bitwise-kernel").unwrap()],
+                output: out1,
+                trace: trace_root,
+            },
+            &[],
+            &reg,
+        )
+        .unwrap();
+        let cert_root = cas.put_bytes(&cert.encode().unwrap()).unwrap().root;
+        let cert_hex = cert_root.to_hex();
+
+        let bin_get = invoke(
+            &[
+                "ledger", "cas", "get", &cert_hex, "--store", &store, "--world", SHADOW,
+            ],
+            None,
+        );
+        assert_eq!(bin_get.exit, 0, "{}", bin_get.stderr);
+        let mut lib_get = canonical::encode(
+            &cas_get_json(&dir.0, &world_val, cert_root, DEFAULT_MAX_BYTES, None).unwrap(),
+        )
+        .unwrap();
+        lib_get.push(b'\n');
+        assert_eq!(bin_get.stdout, lib_get);
+
+        let bin_cver = invoke(
+            &[
+                "ledger", "cas", "verify", &cert_hex, "--store", &store, "--world", SHADOW,
+            ],
+            None,
+        );
+        assert_eq!(bin_cver.exit, 0, "{}", bin_cver.stderr);
+        let mut lib_cver = canonical::encode(
+            &cas_verify_json(&dir.0, &world_val, cert_root, DEFAULT_MAX_BYTES).unwrap(),
+        )
+        .unwrap();
+        lib_cver.push(b'\n');
+        assert_eq!(bin_cver.stdout, lib_cver);
+
+        let bin_cert = invoke(
+            &[
+                "ledger", "cert", "show", &cert_hex, "--store", &store, "--world", SHADOW,
+            ],
+            None,
+        );
+        assert_eq!(bin_cert.exit, 0, "{}", bin_cert.stderr);
+        let mut lib_cert = canonical::encode(
+            &cert_show_json(&dir.0, &world_val, cert_root, DEFAULT_MAX_BYTES).unwrap(),
+        )
+        .unwrap();
+        lib_cert.push(b'\n');
+        assert_eq!(bin_cert.stdout, lib_cert);
+
+        // 3. act digest (unbound, no --world required)
+        let (_pk, key_id) = synthetic_keypair(&[0x55; 32]);
+        let unsigned = UnsignedHumanActBody {
+            actor: Principal::Human {
+                person: PersonId::new("owner-01").unwrap(),
+                role: RoleId::new("owner").unwrap(),
+            },
+            key: key_id,
+            scope: Digest32([0xAA; 32]),
+            subject: Digest32([0xBB; 32]),
+            effective: ForestTime::from_micros(1_772_323_200_000_000),
+            act: "approve-fixture-case".to_owned(),
+        };
+        let body_bytes = unsigned.encode_p8().unwrap();
+        let body_file = dir.0.join("act.json");
+        fs::write(&body_file, &body_bytes).unwrap();
+        let body_str = body_file.to_str().unwrap();
+
+        let bin_digest = invoke(&["ledger", "act", "digest", "--body", body_str], None);
+        assert_eq!(bin_digest.exit, 0, "{}", bin_digest.stderr);
+        let mut lib_digest = canonical::encode(&act_digest_json(&body_bytes).unwrap()).unwrap();
+        lib_digest.push(b'\n');
+        assert_eq!(bin_digest.stdout, lib_digest);
+
+        // 4. act commit missing --cell and --cell CELL-GYM refuse 110/2 with where_ == "arg.--cell"
+        let fake_sig = "00".repeat(64);
+        let missing_cell = invoke(
+            &[
+                "ledger", "act", "commit", "--body", body_str, "--sig", &fake_sig, "--world",
+                SHADOW,
+            ],
+            None,
+        );
+        assert_refusal(&missing_cell, 110, 2);
+        assert_eq!(
+            machine_output(&missing_cell)
+                .get("where")
+                .and_then(Value::as_str),
+            Some("arg.--cell")
+        );
+
+        let gym_cell = invoke(
+            &[
+                "ledger", "act", "commit", "--cell", "CELL-GYM", "--body", body_str, "--sig",
+                &fake_sig, "--world", SHADOW,
+            ],
+            None,
+        );
+        assert_refusal(&gym_cell, 110, 2);
+        assert_eq!(
+            machine_output(&gym_cell)
+                .get("where")
+                .and_then(Value::as_str),
+            Some("arg.--cell")
+        );
+
+        // 5. anchor without fforest-ledger-operator group refuses 330/7 pre-handler.
+        if !fforest_ledger::verbs::GroupChecker::in_group(
+            &fforest_ledger::verbs::OsGroupChecker,
+            fforest_ledger::verbs::OPERATOR_GROUP,
+        ) {
+            let denied = invoke(
+                &["ledger", "anchor", "--store", &store, "--world", SHADOW],
+                None,
+            );
+            assert_refusal(&denied, 330, 7);
+        }
+    }
+}

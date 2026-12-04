@@ -200,6 +200,139 @@ cluster = "claim"
 name = "<claim>"
 grant_flag = false
 [[verb]]
+name = "ledger act commit"
+aliases = []
+cluster = "ledger"
+runs_as = []
+milestone = "M0"
+kind = "commit"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["a Real-world act refuses 325 until OPEN-AUTH-1 closes"]
+input_schema = "ledger.act.body.v1"
+output_schema = "ledger.act.commit.v1"
+latency_class = "fast_sync"
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-217", "FFOREST-REF-218", "FFOREST-REF-238", "FFOREST-REF-245", "FFOREST-REF-247", "FFOREST-REF-325"]
+exits = [0, 2, 5, 6, 7, 8]
+idempotency = "principal+inputs"
+dry_run = "available"
+confirm_digest_required = false
+examples = ["fforest ledger act commit --cell CELL-FCST --body act.json --sig <hex>"]
+mistakes = ["passing the signature of another body: the check refuses 247"]
+dont = ["commit an act that the named Human did not sign"]
+next_action = "fforest ledger act commit --cell {cell} --body {body} --sig {sig}"
+[verb.mcp.excluded]
+reason = "human signature act"
+[[verb.arg]]
+name = "--cell"
+grant_flag = false
+[[verb.arg]]
+name = "--body"
+grant_flag = false
+[[verb.arg]]
+name = "--sig"
+grant_flag = false
+[[verb]]
+name = "ledger act digest"
+aliases = []
+cluster = "ledger"
+runs_as = []
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = []
+caveats = ["prints bytes for an offline signer; it signs nothing and writes nothing"]
+input_schema = "ledger.act.body.v1"
+output_schema = "ledger.act.digest.v1"
+latency_class = "fast_sync"
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110"]
+exits = [0, 2]
+idempotency = "none (read)"
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest ledger act digest --body act.json"]
+mistakes = ["editing act.json after printing the bytes: commit verifies the file it is given"]
+dont = ["sign anything other than the printed signing_bytes"]
+next_action = "fforest ledger act digest --body {body}"
+[verb.mcp]
+profile = "gym"
+cluster = "ledger.read.1"
+[[verb.arg]]
+name = "--body"
+grant_flag = false
+[[verb]]
+name = "ledger anchor"
+aliases = []
+cluster = "ledger"
+runs_as = ["ledger:operator"]
+milestone = "M0"
+kind = "admin"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Admin witness anchoring reserved for ledger:operator; agents inspect the committed receipt through read verbs."]
+input_schema = "ledger.anchor.request.v1"
+output_schema = "ledger.anchor.v1"
+latency_class = "fast_sync"
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-218", "FFOREST-REF-238", "FFOREST-REF-245", "FFOREST-REF-330"]
+exits = [0, 2, 5, 6, 7, 8]
+idempotency = "batch"
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest ledger anchor --batch B --store <directory> --world shadow:<tenant>"]
+mistakes = ["Running anchor outside the fforest-ledger-operator group or against a read-only mount."]
+dont = ["Treat a witness anchor as semantic validation of the underlying records."]
+next_action = "fforest ledger head --store <directory> --world <world>"
+[verb.mcp.excluded]
+reason = "admin"
+[[verb.arg]]
+name = "--batch"
+grant_flag = false
+[[verb.arg]]
+name = "--cell"
+grant_flag = false
+[[verb.arg]]
+name = "--store"
+grant_flag = false
+[[verb]]
+name = "ledger bundle verify"
+aliases = []
+cluster = "ledger"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Offline check of FMT-BUNDLE-1 directory (manifest.json plus cas/ tree): digests, certificates and witness tokens; zero network or writes."]
+input_schema = "ledger.bundle.request.v1"
+output_schema = "ledger.bundle.v1"
+latency_class = "bounded_sync"
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-218", "FFOREST-REF-225"]
+exits = [0, 2, 3, 8]
+idempotency = "none (read)"
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest ledger bundle verify <bundle> --world shadow:<tenant>"]
+mistakes = ["Treating a verified bundle as proof of model correctness or trusting a key carried only inside the bundle."]
+dont = ["Repair tampered objects or ignore a missing resolving outcome claim."]
+next_action = ""
+[verb.mcp]
+profile = "gym"
+cluster = "ledger.read.1"
+[[verb.arg]]
+name = "<bundle>"
+grant_flag = false
+[[verb]]
 name = "ledger cas get"
 aliases = []
 cluster = "ledger"
@@ -223,11 +356,14 @@ examples = ["fforest ledger cas get <digest> --store <directory> --world shadow:
 mistakes = ["Omitting --store or a world binding; treating a verified digest as permission to act."]
 dont = ["Repair or rewrite a committed object to make verification pass."]
 next_action = ""
+[verb.id_discovery]
+digest = "ledger verify --cell C"
 [verb.mcp]
 profile = "gym"
-cluster = "ledger"
+cluster = "ledger.read.1"
 [[verb.arg]]
 name = "<digest>"
+id_kind = "Digest32"
 grant_flag = false
 [[verb.arg]]
 name = "--store"
@@ -265,17 +401,56 @@ examples = ["fforest ledger cas verify <digest> --store <directory> --world shad
 mistakes = ["Omitting --store or a world binding; treating a verified digest as permission to act."]
 dont = ["Repair or rewrite a committed object to make verification pass."]
 next_action = ""
+[verb.id_discovery]
+digest = "ledger verify --cell C"
 [verb.mcp]
 profile = "gym"
-cluster = "ledger"
+cluster = "ledger.read.1"
 [[verb.arg]]
 name = "<digest>"
+id_kind = "Digest32"
 grant_flag = false
 [[verb.arg]]
 name = "--store"
 grant_flag = false
 [[verb.arg]]
 name = "--max-bytes"
+grant_flag = false
+[[verb]]
+name = "ledger cert show"
+aliases = []
+cluster = "ledger"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Read-only inspection of an FMT-CERT-1 compute certificate stored in CAS; decoding does not replay or certify correctness."]
+input_schema = "ledger.cert.request.v1"
+output_schema = "ledger.cert.v1"
+latency_class = "fast_sync"
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-217", "FFOREST-REF-218"]
+exits = [0, 2, 6, 8]
+idempotency = "none (read)"
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest ledger cert show <digest> --store <directory> --world shadow:<tenant>"]
+mistakes = ["Treating a stored certificate's existence as proof that replay still matches."]
+dont = ["Accept a ThreadVariant certificate or repair corrupt CAS bytes."]
+next_action = ""
+[verb.id_discovery]
+digest = "ledger verify --cell C"
+[verb.mcp]
+profile = "gym"
+cluster = "ledger.read.1"
+[[verb.arg]]
+name = "<digest>"
+id_kind = "CertRef"
+grant_flag = false
+[[verb.arg]]
+name = "--store"
 grant_flag = false
 [[verb]]
 name = "ledger head"
@@ -303,12 +478,52 @@ dont = ["Repair or rewrite a committed object to make verification pass."]
 next_action = ""
 [verb.mcp]
 profile = "gym"
-cluster = "ledger"
+cluster = "ledger.read.1"
 [[verb.arg]]
 name = "--store"
 grant_flag = false
 [[verb.arg]]
 name = "--cell"
+grant_flag = false
+[[verb]]
+name = "ledger replay"
+aliases = []
+cluster = "ledger"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Re-executes a certified computation or queries sealed campaign status with --campaign; replay match proves reproducibility, not model correctness."]
+input_schema = "ledger.replay.request.v1"
+output_schema = "ledger.replay.v1"
+latency_class = "bounded_sync"
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-217", "FFOREST-REF-218", "FFOREST-REF-219", "FFOREST-REF-243"]
+exits = [0, 2, 3, 6, 8]
+idempotency = "none (read)"
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest ledger replay <certificate> --store <directory> --world shadow:<tenant>", "fforest ledger replay <certificate> --campaign <CampaignId> --world sim:W-<digest>"]
+mistakes = ["Omitting --campaign for a sealed CELL-GYM certificate or re-running at a weaker determinism class after 219."]
+dont = ["Read CELL-GYM directly or mask 219 ReplayDivergence or 243 HistoricalReplayUnavailable."]
+next_action = ""
+[verb.id_discovery]
+certificate = "ledger verify --cell C"
+[verb.mcp]
+profile = "gym"
+cluster = "ledger.read.1"
+[[verb.arg]]
+name = "<certificate>"
+id_kind = "CertRef"
+grant_flag = false
+[[verb.arg]]
+name = "--campaign"
+id_kind = "CampaignId"
+grant_flag = false
+[[verb.arg]]
+name = "--store"
 grant_flag = false
 [[verb]]
 name = "ledger verify"
@@ -336,7 +551,7 @@ dont = ["Repair or rewrite a committed object to make verification pass."]
 next_action = ""
 [verb.mcp]
 profile = "gym"
-cluster = "ledger"
+cluster = "ledger.read.2"
 [[verb.arg]]
 name = "--store"
 grant_flag = false

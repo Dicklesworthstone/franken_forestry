@@ -23,6 +23,7 @@ use super::{
     encode_head, encode_segment_header, record_digest,
 };
 use crate::cas::CasStore;
+use fforest_claim::claim::assess::VerifiedHumanAct;
 use fforest_core::ids::{
     Anchor, CELL_CLAIM, CELL_EFFECT, CELL_EVID, CELL_FCST, CELL_GYM, CELL_OBL, CELL_PLAN,
     CELL_QUAR, Digest32, LedgerCell, WorldKind,
@@ -713,6 +714,62 @@ impl CellJournal {
         anchor: &Anchor,
         records: &[LedgerRecord],
         guard: impl FnOnce(&GuardContext<'_>) -> Result<(), StoreError>,
+        observe: impl FnMut(CommitPoint) -> io::Result<()>,
+    ) -> Result<CommitReceipt, StoreError> {
+        self.append_observed_inner(expected, anchor, records, None, guard, observe)
+    }
+
+    /// Append a single `RecordKind::HumanAct` record authenticated by a `VerifiedHumanAct`
+    /// proof minted solely by `fforest_ledger::humanact::verify` (BD-063 / BD-070).
+    /// Real-world acts still refuse `325` until OPEN-AUTH-1 closes; any proof/record mismatch
+    /// refuses `247`.
+    pub fn append_verified_human_act(
+        &mut self,
+        expected: ExpectedHead,
+        anchor: &Anchor,
+        record: &LedgerRecord,
+        verified: &VerifiedHumanAct,
+        guard: impl FnOnce(&GuardContext<'_>) -> Result<(), StoreError>,
+    ) -> Result<CommitReceipt, StoreError> {
+        if matches!(self.world, WorldKind::Real { .. }) {
+            return Err(StoreError::refused(
+                325,
+                7,
+                "Real HumanAct requires the authority admission path",
+            ));
+        }
+        if record.kind != RecordKind::HumanAct {
+            return Err(StoreError::refused(
+                247,
+                7,
+                "append_verified_human_act requires RecordKind::HumanAct",
+            ));
+        }
+        let rec_digest = record_digest(record)?;
+        if rec_digest != verified.act().0 || record.author.as_ref() != Some(verified.signer()) {
+            return Err(StoreError::refused(
+                247,
+                7,
+                "VerifiedHumanAct proof does not match the HumanAct record digest or author",
+            ));
+        }
+        self.append_observed_inner(
+            expected,
+            anchor,
+            std::slice::from_ref(record),
+            Some(verified),
+            guard,
+            |_| Ok(()),
+        )
+    }
+
+    fn append_observed_inner(
+        &mut self,
+        expected: ExpectedHead,
+        anchor: &Anchor,
+        records: &[LedgerRecord],
+        verified_human_act: Option<&VerifiedHumanAct>,
+        guard: impl FnOnce(&GuardContext<'_>) -> Result<(), StoreError>,
         mut observe: impl FnMut(CommitPoint) -> io::Result<()>,
     ) -> Result<CommitReceipt, StoreError> {
         self.require_storage(false)?;
@@ -757,7 +814,7 @@ impl CellJournal {
         if head.expected() != expected {
             return Err(StoreError::fenced());
         }
-        let frames = self.validate_batch(head, records)?;
+        let frames = self.validate_batch(head, records, verified_human_act)?;
         let anchored = self.anchored_records(anchor)?;
         if let Err(error) = self
             .verify_committed_cas(&snapshot)
@@ -840,6 +897,7 @@ impl CellJournal {
         &self,
         head: CommittedHead,
         records: &[LedgerRecord],
+        verified_human_act: Option<&VerifiedHumanAct>,
     ) -> Result<Vec<Vec<u8>>, StoreError> {
         let mut seq = head.seq();
         let mut prev = head.digest();
@@ -859,19 +917,24 @@ impl CellJournal {
             }
             check_author_required(record, &self.options.author_required_custom_kinds)?;
             if record.kind == RecordKind::HumanAct {
-                return Err(if matches!(self.world, WorldKind::Real { .. }) {
-                    StoreError::refused(
+                if matches!(self.world, WorldKind::Real { .. }) {
+                    return Err(StoreError::refused(
                         325,
                         7,
                         "Real HumanAct requires the authority admission path",
-                    )
-                } else {
-                    StoreError::refused(
+                    ));
+                }
+                let authorized = verified_human_act.is_some_and(|v| {
+                    record_digest(record).ok() == Some(v.act().0)
+                        && record.author.as_ref() == Some(v.signer())
+                });
+                if !authorized {
+                    return Err(StoreError::refused(
                         247,
                         7,
                         "HumanAct requires the dedicated signature verifier",
-                    )
-                });
+                    ));
+                }
             }
             let frame = encode_frame(record)?;
             if frame.len() - 8 > self.options.max_record_bytes {

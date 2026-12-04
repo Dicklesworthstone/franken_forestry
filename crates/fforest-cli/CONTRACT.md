@@ -1,6 +1,6 @@
 # fforest-cli contract
 
-Status: partial M0 implementation (§0.4). Version: M0 read-only surface. Determinism: canonical leaf payloads and registry-generated dispatch.
+Status: partial M0 implementation (§0.4). Version: M0 ledger command surface. Determinism: canonical leaf payloads and registry-generated dispatch.
 
 ## Purpose, layer, closure and unlock
 
@@ -10,9 +10,11 @@ ledger adapters and the corresponding subset of BD-070/301; the complete owner b
 
 ## Ownership and exclusions
 
-The dispatcher parses registry-defined leaves, flags and world bindings. Ledger adapters inspect
-an explicitly selected local store through S1 read APIs. This crate does not append records,
-provision a store, recover or repair bytes, admit storage, execute effects, or run a background job.
+The dispatcher parses registry-defined leaves, flags, switches (`--dry-run`), world bindings, and
+`runs_as` role gates (`ledger:operator` -> `330` pre-handler). Ledger adapters delegate to
+`fforest-ledger::verbs` for read inspection, role-gated witness anchoring (`anchor`), and
+signature-verified HumanAct commits (`act commit`). This crate does not execute effects, mint
+unverified acts, repair bytes, or run background jobs.
 No dependency on xtask or external parser/runtime libraries is introduced into the product closure.
 
 ## Public types and formats
@@ -53,10 +55,12 @@ A read ending past EOF returns the remaining bytes. At EOF it returns an empty w
 An offset past EOF is a usage error. The window response includes total len, offset,
 returned_len and chunk_count. Whole-object reads retain the ordered chunks field. An empty store reports empty, never a fabricated successful nonempty history.
 
-The generator supports only the active M0 read/explain surface. It rejects adapters requiring
-roles, action classes, async jobs, pagination, batch input, confirmation or dry-run protocols
-until those dispatch paths actually exist. M0 unknown/locked leaves use 110; the M1 locked-name
-refusal 322 and the full M1 discovery/envelope surface are not claimed.
+The generator supports the active M0 `read`/`explain`/`commit`/`admin` surface with optional
+`--dry-run` (`dry_run = "available"`) and `ledger:operator` `runs_as` dispatch. It rejects adapters
+requiring `plan`/`prepare`/`execute`, unknown M1/M2 roles, action classes, async jobs, pagination,
+batch input, confirmation or `dry_run = "required"` protocols until those dispatch paths exist. M0
+unknown/locked leaves use 110; the M1 locked-name refusal 322 and the full M1 discovery/envelope
+surface are not claimed.
 
 ## Refusals
 
@@ -83,9 +87,11 @@ are checked against their authoritative inputs; no embedded path or clock affect
 
 ## Verbs and gates
 
-Available leaves: `fforest ledger head`, `fforest ledger verify`, `fforest ledger cas get`,
-and `fforest ledger cas verify`. Each takes --store and a world binding; cell reads accept
---cell, and verification/CAS reads accept --max-bytes. Leaf help supplies the exact syntax.
+Available leaves: `fforest ledger head`, `fforest ledger verify`, `fforest ledger anchor`,
+`fforest ledger cas get`, `fforest ledger cas verify`, `fforest ledger cert show`,
+`fforest ledger act digest`, and `fforest ledger act commit` (`fforest ledger replay` and
+`fforest ledger bundle verify` remain locked until BD-067 and BD-840 land their adapters). Leaf help
+supplies the exact syntax.
 
 Integration tests and a parser unit test exercise the public dispatcher, canonical offline
 ledger/CAS fixtures, all four complete world identities, transitive damage, stale roots, resource

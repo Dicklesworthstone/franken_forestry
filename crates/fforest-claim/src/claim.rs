@@ -4,6 +4,7 @@
 //!
 //! An evidence label is not measurement authority.
 
+pub mod assess;
 pub mod calibration;
 pub mod card;
 pub mod codec;
@@ -16,7 +17,13 @@ pub mod representation;
 pub mod state;
 pub mod support;
 
+pub use assess::{
+    AssessAt, AssessEvidence, Authority, CalibEvidenceKind, CalibrationEvidence, ClaimAssessment,
+    StateFacts, VerifiedHumanAct, assess, claim_scope,
+};
+pub use calibration::{CalibrationFlag, NotCalibReason};
 pub use card::ClaimCard;
+pub use color::Color;
 pub use evidence::EdgeKind;
 pub use fforest_core::units::EvidenceClass;
 pub use interval::{ClaimInterval, IntervalEnds, IntervalKind, IntervalScope};

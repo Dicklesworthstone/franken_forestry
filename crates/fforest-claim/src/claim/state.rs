@@ -2,6 +2,7 @@
 //! full `ClaimAssessment`, a Color, a calibration certificate or FMT-ASSESS-1.
 //! The driver supplies facts read at one anchor; this kernel freezes the result.
 
+use fforest_core::canonical::{Canonical, Error as CanonError, Value};
 use fforest_core::ids::{Anchor, ClaimId, PolicyDigest};
 use fforest_core::time::ForestTime;
 use std::fmt;
@@ -73,6 +74,37 @@ impl KnowledgeState {
             Self::Redacted => "redacted",
             Self::Indeterminate => "indeterminate",
             Self::NotApplicable => "not_applicable",
+        }
+    }
+}
+
+impl Canonical for KnowledgeState {
+    fn to_value(&self) -> Value {
+        Value::str(match self {
+            Self::Known => "Known",
+            Self::Estimated => "Estimated",
+            Self::Unknown => "Unknown",
+            Self::Conflicted => "Conflicted",
+            Self::Stale => "Stale",
+            Self::NotObservable => "NotObservable",
+            Self::Redacted => "Redacted",
+            Self::Indeterminate => "Indeterminate",
+            Self::NotApplicable => "NotApplicable",
+        })
+    }
+
+    fn from_value(value: &Value) -> Result<Self, CanonError> {
+        match value.as_str() {
+            Some("Known") => Ok(Self::Known),
+            Some("Estimated") => Ok(Self::Estimated),
+            Some("Unknown") => Ok(Self::Unknown),
+            Some("Conflicted") => Ok(Self::Conflicted),
+            Some("Stale") => Ok(Self::Stale),
+            Some("NotObservable") => Ok(Self::NotObservable),
+            Some("Redacted") => Ok(Self::Redacted),
+            Some("Indeterminate") => Ok(Self::Indeterminate),
+            Some("NotApplicable") => Ok(Self::NotApplicable),
+            _ => Err(CanonError::new(0, "invalid KnowledgeState")),
         }
     }
 }

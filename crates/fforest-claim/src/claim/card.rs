@@ -6,22 +6,39 @@
 //! `Representation::Interval` and preserves target, kind, scope, one-sided ends
 //! and level byte-for-byte without widening, narrowing or inventing a level.
 
+use super::assess::ClaimAssessment;
 use super::interval::ClaimInterval;
 use super::representation::Representation;
 use super::state::KnowledgeState;
 use super::{Claim, EvidenceClass};
 use crate::uu::UuTerm;
+use fforest_core::canonical::{self, Canonical, obj};
 use fforest_core::ids::ClaimId;
 use fforest_core::units::MeasUnit;
 
 /// Agent-facing summary card (`--view card`, §7.4).
 ///
-/// Private fields prevent forging or mutating card state or interval purpose:
+/// Private fields and a single public builder ([`ClaimCard::render`]) prevent
+/// forging card state or interval purpose:
 ///
 /// ```compile_fail
 /// use fforest_claim::claim::ClaimCard;
 /// fn edit(card: &mut ClaimCard) {
 ///     card.range = None;
+/// }
+/// ```
+///
+/// ```compile_fail
+/// use fforest_claim::claim::{Claim, ClaimCard, KnowledgeState};
+/// fn forge(claim: &Claim) -> ClaimCard {
+///     ClaimCard::assemble(claim, KnowledgeState::Known)
+/// }
+/// ```
+///
+/// ```compile_fail
+/// use fforest_claim::claim::{Claim, ClaimCard, KnowledgeState};
+/// fn forge_new(claim: &Claim) -> ClaimCard {
+///     ClaimCard::new(claim, KnowledgeState::Known)
 /// }
 /// ```
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -35,9 +52,20 @@ pub struct ClaimCard {
 }
 
 impl ClaimCard {
-    /// Crate-private assembler (B3D-WP-01a-56). BD-045 owns the public
-    /// `ClaimCard::render(&Claim, &ClaimAssessment)` constructor.
-    #[allow(dead_code)]
+    /// The sole public `ClaimCard` builder (BD-045; B3D-WP-01a-56).
+    ///
+    /// Takes `state` from `assessment` (never from a caller-supplied value) and
+    /// retains `range` exclusively for `Representation::Interval`.
+    pub fn render(claim: &Claim, assessment: &ClaimAssessment) -> Self {
+        assert_eq!(
+            assessment.claim(),
+            claim.id,
+            "ClaimCard::render requires assessment matching claim.id"
+        );
+        Self::assemble(claim, assessment.state())
+    }
+
+    /// Crate-private assembler (B3D-WP-01a-56).
     pub(crate) fn assemble(claim: &Claim, state: KnowledgeState) -> Self {
         let range = match &claim.repr {
             Representation::Interval(interval) => Some(interval.clone()),
@@ -80,6 +108,21 @@ impl ClaimCard {
 
     pub fn uu(&self) -> Option<&UuTerm> {
         self.uu.as_ref()
+    }
+
+    /// Canonical §10.6 P-8 JSON bytes of this rendered card (encode-only;
+    /// `ClaimCard` exposes no public decoder so [`ClaimCard::render`] remains
+    /// the sole public constructor).
+    pub fn p8_bytes(&self) -> Vec<u8> {
+        let value = obj([
+            ("class", self.class.to_value()),
+            ("id", self.id.to_value()),
+            ("range", self.range.to_value()),
+            ("state", self.state.to_value()),
+            ("unit", self.unit.to_value()),
+            ("uu", self.uu.to_value()),
+        ]);
+        canonical::encode(&value).expect("ClaimCard P-8 encoding always succeeds")
     }
 }
 

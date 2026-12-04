@@ -113,6 +113,21 @@ macro_rules! tags {
     };
 }
 
+/// §33.4 source-row availability partition; K0 maps it to §7.4 `KnowledgeState`
+/// (`Redacted > NotObservable > Emitted`, BD-045 / B3D-WP-01a-71).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RowState {
+    Emitted,
+    Redacted,
+    NotObservable,
+}
+
+tags!(RowState {
+    Emitted,
+    Redacted,
+    NotObservable,
+});
+
 tags!(LicenceTierKey { T1, T2, T3, T4 });
 tags!(IsolationBoundary {
     SubprocessOnly,
@@ -627,6 +642,19 @@ mod tests {
         .collect();
         let want: Vec<&str> = golden.lines().collect();
         assert_eq!(names, want);
+    }
+
+    #[test]
+    fn row_state_roundtrips_all_three() {
+        for state in [
+            RowState::Emitted,
+            RowState::Redacted,
+            RowState::NotObservable,
+        ] {
+            let bytes = crate::canonical::to_bytes(&state).unwrap();
+            assert_eq!(crate::canonical::from_bytes::<RowState>(&bytes).unwrap(), state);
+        }
+        assert!(crate::canonical::from_bytes::<RowState>(br#""Unknown""#).is_err());
     }
 
     #[test]

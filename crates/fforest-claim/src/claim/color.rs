@@ -5,11 +5,37 @@
 //! decoding cannot establish a leaf's Validated status. The future assessment
 //! boundary must authenticate inputs and the transform's certified enclosure.
 
+pub use fforest_core::units::Color;
+
 use fforest_core::canonical::{self, Canonical};
 use fforest_core::ids::{Digest32, EstimatorId};
 use fforest_core::lift::hash::DomainHasher;
-use fforest_core::units::{AxisBound, BoxError, Color, ExactQty, Interval, ValidityBox};
+use fforest_core::units::{AxisBound, BoxError, ExactQty, Interval, ValidityBox};
 use std::collections::{BTreeMap, BTreeSet};
+
+/// NL-1 rank order: `Verified` (3) > `Validated` (2) > `Estimated` (1).
+pub const fn rank(c: &Color) -> u8 {
+    c.rank()
+}
+
+/// Pairwise NL-1 colour composition (BD-045; B3D-WP-01a-50).
+///
+/// Delegates to [`compose_all`] over `[a, b]` and degrades fail-closed to
+/// unbounded `Estimated` if a verified transform enclosure is absent or shared
+/// regime units conflict, so composition never ranks above `min(rank(a), rank(b))`.
+pub fn compose(a: &Color, b: &Color, t: &TransformColor) -> Color {
+    match compose_all(&[a, b], t) {
+        Ok(comp) => comp.into_color(),
+        Err(_) => Color::Estimated {
+            estimator: t
+                .estimator
+                .as_ref()
+                .and_then(|e| EstimatorId::new(e.as_str()).ok())
+                .unwrap_or_else(|| EstimatorId::new("composed").expect("fixed estimator key")),
+            dispersion: None,
+        },
+    }
+}
 
 /// Explicit transform facts used by this projection, not a capability.
 /// No enclosure is inferred from the operands' intervals: doing so would be

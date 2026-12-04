@@ -11,7 +11,12 @@ pub mod guards;
 pub mod measurand;
 pub mod uu;
 
-pub use claim::{Claim, ClaimCard, ClaimDraft, EpistemicStatus, EvidenceClass, TransformCap};
+pub use claim::{
+    AssessAt, AssessEvidence, Authority, CalibEvidenceKind, CalibrationEvidence, CalibrationFlag,
+    Claim, ClaimAssessment, ClaimCard, ClaimDraft, Color, EpistemicStatus, EvidenceClass,
+    KnowledgeState, NotCalibReason, StateFacts, TransformCap, VerifiedHumanAct, assess,
+    claim_scope,
+};
 pub use guards::{DecisionUse, check_uu, check_uu_with_verbs};
 pub use uu::{
     FloorTable, RefClassLoadError, RefClassRegistry, RefClassRow, UuFloorRow, UuTerm,

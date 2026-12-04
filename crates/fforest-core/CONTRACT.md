@@ -76,7 +76,9 @@ This library slice does not close BD-041's complete acceptance or runtime gates.
 `Color` supplies checked Verified, Validated and Estimated DTOs for BD-045. Its P-8 codec validates
 estimator identities and dispersion parameters; closed exact enclosures and validity boxes retain
 their checked shapes. A decoded label authenticates no source evidence or calibration certificate.
-NL-1 composition belongs to `fforest-claim`; capability-backed assessments remain pending.
+`data_contract::RowState` (`Emitted`, `Redacted`, `NotObservable`; §33.4) supplies the S0 source-row
+availability partition mapped by K0 into `KnowledgeState`. NL-1 composition and capability-backed
+assessments live in `fforest-claim`.
 
 The time module exposes ForestTime (signed i64 microseconds from the Unix epoch), CivilDate,
 TimeInterval, YearFraction (reduced i128/u64 with denominator dividing L), YearBasis, Days,

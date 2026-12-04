@@ -307,3 +307,350 @@ fn decimal_endpoint_scale_does_not_make_composition_order_dependent() {
         compose_all(&[&b, &a], &transform()).unwrap()
     );
 }
+
+#[test]
+fn verified_verified_stays_verified() {
+    let a = Color::Verified {
+        enclosure: enclosure(1, 4),
+    };
+    let b = Color::Verified {
+        enclosure: enclosure(2, 5),
+    };
+    let t = TransformColor {
+        estimator: None,
+        certified_enclosure: Some(enclosure(3, 9)),
+    };
+    assert_eq!(
+        compose(&a, &b, &t),
+        Color::Verified {
+            enclosure: enclosure(3, 9)
+        }
+    );
+    assert_eq!(rank(&compose(&a, &b, &t)), 3);
+}
+
+#[test]
+fn validated_regime_intersection() {
+    let a = validated(10, 30, 1);
+    let b = validated(20, 40, 2);
+    let out = compose(&a, &b, &transform());
+    let Color::Validated { regime, .. } = out else {
+        panic!("expected Validated")
+    };
+    assert_eq!(regime, domain(20, 30));
+    assert_eq!(rank(&Color::Validated { regime, dataset: Digest32([0; 32]) }), 2);
+}
+
+#[test]
+fn disjoint_regimes_give_estimated_unbounded() {
+    let a = validated(10, 20, 1);
+    let b = validated(30, 40, 2);
+    assert_eq!(
+        compose(&a, &b, &transform()),
+        Color::Estimated {
+            estimator: EstimatorId::new("composed").unwrap(),
+            dispersion: None,
+        }
+    );
+    assert_eq!(rank(&compose(&a, &b, &transform())), 1);
+}
+
+#[test]
+fn estimated_absorbs() {
+    let v = Color::Verified {
+        enclosure: enclosure(1, 2),
+    };
+    let val = validated(1, 10, 1);
+    let est = estimated();
+    let t = TransformColor {
+        estimator: Some(EstimatorId::new("est.op").unwrap()),
+        certified_enclosure: Some(enclosure(1, 2)),
+    };
+    assert_eq!(
+        compose(&v, &est, &t),
+        Color::Estimated {
+            estimator: EstimatorId::new("est.op").unwrap(),
+            dispersion: None,
+        }
+    );
+    assert_eq!(
+        compose(&val, &est, &t),
+        Color::Estimated {
+            estimator: EstimatorId::new("est.op").unwrap(),
+            dispersion: None,
+        }
+    );
+}
+
+#[test]
+fn validated_only_from_scoped_within_tolerance() {
+    use crate::claim::assess::*;
+    use crate::claim::{Claim, TransformCap, tests::sample_draft};
+    use fforest_core::data_contract::RowState;
+    use fforest_core::ids::{Anchor, CalibRecordId, PolicyDigest};
+    use fforest_core::time::ForestTime;
+    use fforest_core::units::EvidenceClass;
+
+    let draft = sample_draft(MeasUnit(11));
+    let cap = TransformCap::derived(
+        draft.provenance.transform(),
+        EvidenceClass::ModelledUncalibrated,
+        false,
+    );
+    let claim = Claim::new(draft, &[], cap).unwrap();
+    let at = AssessAt {
+        as_of: ForestTime::from_micros(1_700_000_000_000_000),
+        anchor: Anchor::new(vec![]).unwrap(),
+        policy: PolicyDigest(Digest32([1; 32])),
+    };
+    let facts = StateFacts {
+        rows: RowState::Emitted,
+        applicable: true,
+        expires: None,
+        landbase: None,
+        source_revised: false,
+        conflicted: false,
+        straddles: false,
+    };
+    let wrong_scope_cert = CalibrationEvidence::for_test(
+        CalibRecordId(Digest32([9; 32])),
+        CalibEvidenceKind::WithinToleranceCert,
+        Digest32([0xEE; 32]),
+        Digest32([1; 32]),
+        None,
+        None,
+        Some(Digest32([0xCA; 32])),
+    );
+    let out = assess(
+        &claim,
+        at,
+        &[],
+        &AssessEvidence {
+            calibration: &[wrong_scope_cert],
+            acts: &[],
+            facts: &facts,
+        },
+    )
+    .unwrap();
+    assert!(matches!(out.color(), Color::Estimated { .. }));
+}
+
+#[test]
+fn leaf_colour_order() {
+    use crate::claim::assess::*;
+    use crate::claim::{Claim, Representation, TransformCap, tests::sample_draft};
+    use fforest_core::data_contract::RowState;
+    use fforest_core::ids::{Anchor, CalibRecordId, PolicyDigest};
+    use fforest_core::time::ForestTime;
+    use fforest_core::units::EvidenceClass;
+
+    let at = AssessAt {
+        as_of: ForestTime::from_micros(1_700_000_000_000_000),
+        anchor: Anchor::new(vec![]).unwrap(),
+        policy: PolicyDigest(Digest32([1; 32])),
+    };
+    let facts = StateFacts {
+        rows: RowState::Emitted,
+        applicable: true,
+        expires: None,
+        landbase: None,
+        source_revised: false,
+        conflicted: false,
+        straddles: false,
+    };
+
+    // 1. Scope-matched WithinToleranceCert -> Validated (even on certified exact leaf).
+    let d1 = sample_draft(MeasUnit(11));
+    let c1 = Claim::new(
+        d1.clone(),
+        &[],
+        TransformCap::derived(d1.provenance.transform(), EvidenceClass::Measured, true),
+    )
+    .unwrap();
+    let cert = CalibrationEvidence::for_test(
+        CalibRecordId(Digest32([7; 32])),
+        CalibEvidenceKind::WithinToleranceCert,
+        claim_scope(&c1),
+        Digest32([1; 32]),
+        None,
+        None,
+        Some(Digest32([0xAB; 32])),
+    );
+    let a1 = assess(
+        &c1,
+        at.clone(),
+        &[],
+        &AssessEvidence {
+            calibration: &[cert],
+            acts: &[],
+            facts: &facts,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        a1.color(),
+        &Color::Validated {
+            regime: c1.validity.clone(),
+            dataset: Digest32([0xAB; 32]),
+        }
+    );
+
+    // 2. Closed(Dirac) under exact leaf cap (enclosure_certified = true) -> Verified.
+    let mut d2 = sample_draft(MeasUnit(11));
+    let exact_val = ExactQty::new(1200, 0, MeasUnit(11));
+    d2.repr = Representation::Closed(DistSpec::Dirac {
+        at: exact_val,
+        basis: Digest32([0x33; 32]),
+    });
+    let c2 = Claim::new(
+        d2.clone(),
+        &[],
+        TransformCap::derived(d2.provenance.transform(), EvidenceClass::Measured, true),
+    )
+    .unwrap();
+    let a2 = assess(
+        &c2,
+        at.clone(),
+        &[],
+        &AssessEvidence {
+            calibration: &[],
+            acts: &[],
+            facts: &facts,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        a2.color(),
+        &Color::Verified {
+            enclosure: Interval::new_exact(exact_val, exact_val).unwrap(),
+        }
+    );
+
+    // 3. Enclosure interval WITHOUT certified-enclosure mark -> Estimated with dispersion: None.
+    let d3 = sample_draft(MeasUnit(11));
+    let c3 = Claim::new(
+        d3.clone(),
+        &[],
+        TransformCap::derived(d3.provenance.transform(), EvidenceClass::Measured, false),
+    )
+    .unwrap();
+    let a3 = assess(
+        &c3,
+        at.clone(),
+        &[],
+        &AssessEvidence {
+            calibration: &[],
+            acts: &[],
+            facts: &facts,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        a3.color(),
+        &Color::Estimated {
+            estimator: EstimatorId::new("fia.v1").unwrap(),
+            dispersion: None,
+        }
+    );
+
+    // 4. Closed(Normal { mu: 10, sd: 2 }) -> Estimated with that DistSpec and MethodEditionId.
+    let mut d4 = sample_draft(MeasUnit(11));
+    let norm = DistSpec::Normal { mu: 10.0, sd: 2.0 };
+    d4.repr = Representation::Closed(norm.clone());
+    let c4 = Claim::new(
+        d4.clone(),
+        &[],
+        TransformCap::derived(
+            d4.provenance.transform(),
+            EvidenceClass::ModelledUncalibrated,
+            false,
+        ),
+    )
+    .unwrap();
+    let a4 = assess(
+        &c4,
+        at,
+        &[],
+        &AssessEvidence {
+            calibration: &[],
+            acts: &[],
+            facts: &facts,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        a4.color(),
+        &Color::Estimated {
+            estimator: EstimatorId::new("fia.v1").unwrap(),
+            dispersion: Some(norm),
+        }
+    );
+}
+
+#[test]
+fn composed_fields() {
+    let est = estimated();
+    let ver = Color::Verified {
+        enclosure: enclosure(10, 20),
+    };
+    let no_name = TransformColor {
+        estimator: None,
+        certified_enclosure: None,
+    };
+    assert_eq!(
+        compose(&est, &ver, &no_name),
+        Color::Estimated {
+            estimator: EstimatorId::new("composed").unwrap(),
+            dispersion: None,
+        }
+    );
+
+    let v1 = validated(10, 30, 5);
+    let v2 = validated(20, 40, 2);
+    let c12 = compose_all(&[&v1, &v2], &no_name).unwrap();
+    let c21 = compose_all(&[&v2, &v1], &no_name).unwrap();
+    let cdup = compose_all(&[&v1, &v2, &v1], &no_name).unwrap();
+    assert_eq!(c12.color(), c21.color());
+    assert_eq!(c12.color(), cdup.color());
+
+    let d1 = validated(1, 5, 1);
+    let d2 = validated(10, 20, 2);
+    assert_eq!(
+        compose(&d1, &d2, &no_name),
+        Color::Estimated {
+            estimator: EstimatorId::new("composed").unwrap(),
+            dispersion: None,
+        }
+    );
+}
+
+#[test]
+fn box_intersection_union_axes() {
+    let b1 = domain(10, 30);
+    let sp = AxisKey::Code(CodeClassId::new("species").unwrap());
+    let codes_ab = AxisBound::Codes(
+        [CodeId::new("a").unwrap(), CodeId::new("b").unwrap()]
+            .into_iter()
+            .collect(),
+    );
+    let mut b2_axes = domain(20, 40).axes().to_vec();
+    b2_axes.push((sp.clone(), codes_ab.clone()));
+    let b2 = ValidityBox::new(b2_axes).unwrap();
+    let inter = b1.intersection(&b2).unwrap().expect("non-empty intersection");
+    let mut expected = domain(20, 30).axes().to_vec();
+    expected.push((sp.clone(), codes_ab));
+    assert_eq!(inter, ValidityBox::new(expected).unwrap());
+
+    // Shared Codes axis with no common code -> empty box (None).
+    let ca = ValidityBox::new(vec![(
+        sp.clone(),
+        AxisBound::Codes([CodeId::new("a").unwrap()].into_iter().collect()),
+    )])
+    .unwrap();
+    let cb = ValidityBox::new(vec![(
+        sp,
+        AxisBound::Codes([CodeId::new("c").unwrap()].into_iter().collect()),
+    )])
+    .unwrap();
+    assert_eq!(ca.intersection(&cb).unwrap(), None);
+}

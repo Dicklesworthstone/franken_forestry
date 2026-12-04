@@ -93,6 +93,35 @@ family floor or `>= 1`, `FlipMargin.decision` mismatch, or non-`FlipMargin` term
 (`registries/refclass.toml` ships seedless at M0). `refclass_list_json` and `refclass_show_json` serve the future
 BD-051 `claim refclass` verbs (`110`, exit 2 on unknown id).
 
+### Computed `ClaimAssessment`, `FMT-ASSESS-1`, colour and calibration (BD-045)
+
+`claim::assess` owns the dated `ClaimAssessment` (`claim`, `as_of`, `anchor`, `policy`, `color`, `state`,
+`calibration`, `authority`; INV-CLAIM-3, ADR-CLAIM-07). `assess(claim, at, inputs, ev)` is the sole public
+constructor; `ClaimAssessment` exposes getters only, canonical `p8_bytes()` (`FMT-ASSESS-1` P-8 JSON v1),
+and `digest()` (`BLAKE3 derive_key("FMT-ASSESS-1")`), with no public decoder or mutable setters.
+`CalibrationEvidence` (6 `CalibEvidenceKind` variants) and `VerifiedHumanAct` carry private fields and a
+single capability-gated public constructor `::verified(..)` restricted by `xtask check-caps` to
+`fforest-ledger`/`fforest-verify` and `fforest-ledger::humanact` (B3D-WP-01a-49). `StateFacts` carries the
+caller-supplied non-calibration facts (`RowState`, `applicable`, `expires`, `landbase`, `source_revised`,
+`conflicted`, `straddles`) with deliberately no `Default` (B3D-WP-01a-71).
+
+Leaf colour follows B3D-WP-01a-50/70 (`Validated` on a scope-matched unsuspended `WithinToleranceCert`
+with certificate digest, else `Verified` on exact/closed-`Enclosure` representations when
+`claim.enclosure_certified()` is true, else `Estimated` with the measurand's `MethodEditionId` and `Closed`
+dispersion). `claim::color::{compose, compose_all, rank}` enforce NL-1 (`Verified > Validated > Estimated`,
+regime box intersection over union of axes, sorted deduplicated `FMT-ASSESS-1/color-dataset` digest, empty
+intersection degrading to unbounded `Estimated{"composed", None}`). Nine-state derivation enforces
+`Redacted > NotApplicable > NotObservable > Stale > Conflicted > Indeterminate > Unknown > Estimated > Known`
+across `RowState`, `LabelTier::Mnpi`, `AbsenceClass`, `FuzzedPoint`, inclusive expiry (`expires <= as_of`),
+landbase supersession, source revision, ADR-CLAIM-09 conflict, sign straddle / unbounded `FlipMargin`, and
+NL-5 input conjunction. Calibration flags derive solely from `CalibrationEvidence`: `Hindcast` yields only
+`HindcastOnly` and never `WithinTolerance` (NL-12); same-scope `DriftAlarm` suspends `WithinTolerance` and
+`Validated` colour (INV-FCST-7); unbound/hand-entered scores refuse `FFOREST-REF-232` (exit 3; NL-8);
+`Authority` derives solely from `VerifiedHumanAct` without changing evidence class or colour (NL-3).
+`ClaimCard::render(&Claim, &ClaimAssessment)` is the sole public card builder (B3D-WP-01a-56), keeping
+`range` exclusively for `Representation::Interval`. Frozen goldens live under `tests/golden/assessment/`
+with `SHA256SUMS`; `e2e/wp01_assessment.sh` exercises the library probe and capability scenarios.
+
 `claim::color::compose_all` projects supplied `Color` DTOs without minting an assessment. Estimated
 absorbs and discards unsupported output dispersion. Validated inputs intersect every regime axis;
 a disjoint domain degrades to Estimated, and conflicting units refuse even if an earlier pair is
@@ -100,8 +129,7 @@ disjoint. The sorted unique direct-input dataset roster is retained separately a
 FMT-ASSESS-1/color-dataset. Pairwise folds must not substitute intermediate hashes for source datasets.
 An all-Verified composition requires an explicit transform output enclosure; input interval hulls
 cannot establish that enclosure. Tests cover exact endpoints, codes, unit conflicts, malformed labels,
-source ordering, duplicate datasets and exhaustive small-roster rank/permutation laws. This is a
-BD-045 library slice; authenticated leaf assessments and the complete Claim constructor remain pending.
+source ordering, duplicate datasets and exhaustive small-roster rank/permutation laws.
 
 `EvidenceClass` is re-exported from S0 `fforest_core::units`, which also owns checked `DistSpec` and `DecayLaw` DTOs.
 No `Ord` or `PartialOrd` is defined for evidence classes; callers must use the explicit partial comparison/meet.

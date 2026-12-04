@@ -472,6 +472,50 @@ const CORE_XTASK_EMBEDS: &[&str] = &[
     "crates/xtask/src/toml/tests.rs",
 ];
 
+/// Repository paths outside fforest-core that its sources embed with a literal relative `include_bytes!("…")` or
+/// `include_str!("…")` (resolved against the embedding file, `..` applied lexically), other than registries, which
+/// [`tree_parts`] copies itself. They are read from the tree rather than listed, so a new embed (for example
+/// BD-700's goldens under `tests/golden/data_contract/`) cannot leave the fixture crate uncompilable.
+fn outside_core_embeds() -> Vec<String> {
+    let mut out = std::collections::BTreeSet::new();
+    for rel in planted::files_under(&repo().join(CORE_DIR)) {
+        if !rel.ends_with(".rs") {
+            continue;
+        }
+        let Ok(text) = fs::read_to_string(repo().join(CORE_DIR).join(&rel)) else {
+            continue;
+        };
+        let file = format!("{CORE_DIR}/{rel}");
+        let dir: Vec<&str> = file.split('/').collect();
+        let dir = &dir[..dir.len() - 1];
+        for mac in ["include_bytes!(\"", "include_str!(\""] {
+            let mut rest = text.as_str();
+            while let Some(at) = rest.find(mac) {
+                rest = &rest[at + mac.len()..];
+                let Some(end) = rest.find('"') else { break };
+                let mut parts: Vec<&str> = dir.to_vec();
+                for c in rest[..end].split('/') {
+                    match c {
+                        "." | "" => {}
+                        ".." => {
+                            parts.pop();
+                        }
+                        c => parts.push(c),
+                    }
+                }
+                let path = parts.join("/");
+                if !path.starts_with(&format!("{CORE_DIR}/"))
+                    && !path.starts_with("registries/")
+                    && repo().join(&path).is_file()
+                {
+                    out.insert(path);
+                }
+            }
+        }
+    }
+    out.into_iter().collect()
+}
+
 /// A fixture tree: a one-member workspace holding a copy of fforest-core with the `lifts` written into it, their
 /// rows, patches, the FF-SIM-00 lock row and the allowlist.
 fn tree(root: &Path, lifts_w: &[Written], o: &Origin, retrieval: Retrieval) {
@@ -513,6 +557,9 @@ fn tree_parts(
     }
     for rel in CORE_XTASK_EMBEDS {
         write(&root.join(rel), read(&repo().join(rel)));
+    }
+    for rel in outside_core_embeds() {
+        write(&root.join(&rel), read(&repo().join(&rel)));
     }
     write(
         &root.join("Cargo.toml"),

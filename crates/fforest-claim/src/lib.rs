@@ -12,6 +12,7 @@ pub mod envelope_summary;
 pub mod guards;
 pub mod measurand;
 pub mod read;
+pub mod robust;
 pub mod units_json;
 pub mod uu;
 
@@ -43,6 +44,15 @@ pub use guards::{
 pub use read::{
     View, claim_absence_json, claim_refclass_list_json, claim_refclass_show_json, claim_show_json,
     claim_support_check_json, claim_support_show_json, parse_view_flag,
+};
+pub use robust::{
+    AffineTerm, AffineTotal, BoundingCase, CheckedProof, ContrastProvenanceInputs, ContrastRequest,
+    CoverBox, DecisionRobustness, EndpointChoice, ExactBoxInterval, ExpressionTerm,
+    FMT_ROBUST_1_DOMAIN, FMT_ROBUST_1_EXPRESSION_DOMAIN, FMT_ROBUST_1_JOINT_DOMAIN,
+    FMT_ROBUST_1_PROOF_DOMAIN, FiniteMember, JointBoxDomain, NormalizedContrast,
+    NormalizedExpression, Preferred, RobustnessOutcome, VerifiedRobustness, bound_contrast,
+    bound_contrast_finite, bound_contrast_over_boxes, claim_finite_enclosure, compute_box_proof,
+    derive_contrast_claim, normalize_contrast, verify_robustness, verify_robustness_bytes,
 };
 pub use units_json::{
     CalendarShowRef, CardSupportFilter, units_calendar_show_json, units_cards_json,

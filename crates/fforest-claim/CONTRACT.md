@@ -47,9 +47,15 @@ Implemented portions of BD-042/043/044/045/046/047/048/049/050:
   card mapping (`map`, `map_registered`, `map_request`, `map_edition`, `map_with_context`, `units_map_json`,
   `units_map_request_json`, `MapOutcome`, `MapRequest`) routed strictly through `derive` over BD-049's
   `apply_card` / `apply_card_interval`.
+- `guards::read`, `claim::guard`, and `read` (BD-051): G-EXEC, G-AOA, G-WORLD, G-DISC, ADR-CLAIM-05 source
+  independence (`236`), ADR-CLAIM-09 joint difference (`215`), and the six K0 M0 `claim *` P-8 JSON reads.
+- `envelope_summary` (BD-052): §11.4 `EpistemicFold`, sole owner of zero-sized `NoClaimFlags`, `DISCLAIMER`,
+  G-ENV-1 (`233`, quarantined), and G-NOCLAIM-1 (`491`) over `registries/noclaim_allowlist.toml`.
+- `robust` (BD-654): §7.4 ADR-CLAIM-10 decision-specific contrast proof (`DecisionRobustness`, `FMT-ROBUST-1`),
+  provenance-bound affine normalization, exact rational box/cover/finite joint bounding, provenance retention
+  through `derive`, and independent verification (`verify_robustness`, `verify_robustness_bytes`).
 
-Read guards (`BD-051`), envelope epistemic fold (`BD-052`), ledger-backed provenance storage, authority
-signatures and geometric atom generation remain pending.
+Ledger-backed provenance storage, authority signatures and geometric atom generation remain pending.
 
 ## Public types and formats
 
@@ -438,6 +444,15 @@ certification conformance, carbon verification, consultation adequacy or invento
   masking on UAX #29 word boundaries (entry `-` matches U+002D/U+2010/U+2011; entry space matches any `White_Space`
   run; quotes in system text exempt nothing), refusing `FFOREST-REF-491` (`NoClaimWording`, exit 3) on the 11 banned
   entries.
+- **`DecisionRobustness` (`FMT-ROBUST-1`, ADR-CLAIM-10, BD-654) — no probability and no calibration**:
+  `DecisionRobustness` (`BLAKE3 derive_key("FMT-ROBUST-1")` over P-8 JSON with CAS objects under
+  `FMT-ROBUST-1/expression`, `FMT-ROBUST-1/joint-domain`, and `FMT-ROBUST-1/proof`) certifies only symbolic
+  cancellation of provenance-bound shared dependencies or exact outward sign preservation over the registered
+  joint box domain. It supplies **neither a choice probability, nor a confidence level, nor calibration**;
+  its `contrast` is always `IntervalKind::Enclosure` with `level = None`, it carries no probability or calibration
+  field (compile-fail enforced), it never adds a `CalibrationFlag`, and consumers must render it strictly as a
+  robustness statement. Matching numeric amounts alone never identify a dependency, and an unenclosed retained
+  dependency renders `Indeterminate` rather than a certified choice or a refusal.
 
 No claim of M0 completion, a closed bead, GATE-CLAIM-01, a measured forest stock, calibration, absence in unsurveyed
 space, biological transition validity, legal clearance, or complete provenance/authority enforcement. Describing
@@ -465,7 +480,8 @@ Expired clearance preserves the historical posterior. The future claim command c
 
 Validation surface: `cargo test -p fforest-claim`, `cargo test -p fforest-core units::tests::decay_law_variants`,
 the crate's compile-fail doctests, `bash e2e/wp01_family.sh`, `bash e2e/wp01_absence.sh`,
-`bash e2e/claim_derive.sh`, `bash e2e/units_map.sh`, `bash e2e/claim_read.sh`, and `bash e2e/envelope_summary.sh` (with `claim::nl_props` executing
+`bash e2e/claim_derive.sh`, `bash e2e/units_map.sh`, `bash e2e/claim_read.sh`, `bash e2e/envelope_summary.sh`,
+and `bash e2e/robust.sh` (with `claim::nl_props` executing
 15 × 100,000 Philox-generated provenance DAGs). Registered M0 claim-read verb rows in `registries/verbs.toml`:
 `fforest claim show`, `fforest claim absence`, `fforest claim refclass list`, `fforest claim refclass show`,
 `fforest claim support show`, and `fforest claim support check`.

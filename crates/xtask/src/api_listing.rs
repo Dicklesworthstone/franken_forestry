@@ -1345,10 +1345,7 @@ pub fn parse_contract_freeze(
         let mut rest = line;
         while let Some(pos) = rest.find(&prefix) {
             let after = &rest[pos + prefix.len()..];
-            let hex: String = after
-                .chars()
-                .take_while(|c| matches!(c, '0'..='9' | 'a'..='f' | 'A'..='F'))
-                .collect();
+            let hex: String = after.chars().take_while(char::is_ascii_hexdigit).collect();
             found_digests.push(hex);
             rest = after;
         }

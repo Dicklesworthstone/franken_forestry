@@ -353,10 +353,8 @@ fn strip_comments_and_strings(src: &str) -> String {
             }
             while i < bytes.len() {
                 if bytes[i] == b'"' && raw_string_end(bytes, i, hashes) {
-                    for _ in 0..=hashes {
-                        out.push(b' ');
-                        i += 1;
-                    }
+                    out.extend(std::iter::repeat_n(b' ', hashes + 1));
+                    i += hashes + 1;
                     break;
                 }
                 if bytes[i] == b'\n' {
@@ -389,14 +387,14 @@ fn strip_comments_and_strings(src: &str) -> String {
             continue;
         }
         // Char literal 'a' or '\n' (distinguish from lifetime `'a`)
-        if bytes[i] == b'\'' {
-            if let Some(end) = char_literal_end(bytes, i) {
-                while i <= end {
-                    out.push(b' ');
-                    i += 1;
-                }
-                continue;
+        if bytes[i] == b'\''
+            && let Some(end) = char_literal_end(bytes, i)
+        {
+            while i <= end {
+                out.push(b' ');
+                i += 1;
             }
+            continue;
         }
         out.push(bytes[i]);
         i += 1;

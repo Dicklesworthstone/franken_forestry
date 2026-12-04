@@ -16,6 +16,10 @@ use std::time::{Duration, Instant};
 // This bounds backend bookkeeping after all submitted work and child regions
 // have already drained. It is not a deadline for a kernel or a logical clock.
 const IDLE_DRAIN_BOUND: Duration = Duration::from_secs(5);
+/// How long the last active caller must observe uninterrupted native
+/// quiescence before returning: about 35 times the longest transient
+/// measured (under 30 µs), and small next to a batch.
+const QUIESCENCE_SETTLE: Duration = Duration::from_millis(1);
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum RuntimeBuildError {
@@ -207,7 +211,23 @@ impl<'a> BatchActivity<'a> {
         let previously_failed = admission.cleanup_failed;
         admission.cleanup_failed = true;
         let started = Instant::now();
-        while !self.runtime.executor.is_quiescent() {
+        // Quiescence must hold for QUIESCENCE_SETTLE, not for one observation.
+        // The backend can report quiescent while a cancellation effect is
+        // between its bookkeeping tables, then show it live for a moment.
+        // Measured on mac-arm64-01: 2 of 640 cancelled batches were not
+        // quiescent at return, each for under 30 µs, and 0 of 640 completed
+        // batches. Any non-quiescent observation restarts the window.
+        let mut quiet_since: Option<Instant> = None;
+        loop {
+            if self.runtime.executor.is_quiescent() {
+                let since = *quiet_since.get_or_insert_with(Instant::now);
+                if since.elapsed() >= QUIESCENCE_SETTLE {
+                    break;
+                }
+                std::thread::yield_now();
+                continue;
+            }
+            quiet_since = None;
             if started.elapsed() >= IDLE_DRAIN_BOUND {
                 return Err(RuntimeRefusal::Execution {
                     at: None,

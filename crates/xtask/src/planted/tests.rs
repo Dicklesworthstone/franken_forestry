@@ -636,6 +636,16 @@ fn runs_ci_steps_1_2_and_owning_workspace_tests() {
     );
     assert_eq!(
         steps[steps.len() - 2],
+        Step::Xtask(vec!["check-lifts".into(), "--lift".into(), "L-08".into()])
+    );
+    // The owner's args take `{{name}}` substitutions. No committed fixture puts one in args since changed-lift-byte
+    // moved to the real FF-SIM-00 pin, so a placeholder is set here.
+    let placeholder = Expect {
+        args: vec!["--origin".into(), "{{origin}}".into()],
+        ..e.clone()
+    };
+    assert_eq!(
+        plan(&placeholder, &subst)[steps.len() - 2],
         Step::Xtask(vec!["check-lifts".into(), "--origin".into(), "/o".into()])
     );
     assert_eq!(
@@ -989,33 +999,17 @@ fn plants_decode_as_intended() {
     let targets = applied(&f, "registries/distribution_targets.toml");
     assert!(targets.contains(&crate::sha256::hex(&tar)));
     assert!(!String::from_utf8_lossy(&tar).contains("LICENSE"));
-    // changed-lift-byte: the origin file is L-08's pinned blob, and the plant changes an IV word.
+    // changed-lift-byte: the plant changes an IV word of L-08's target. The fixture replays the real FrankenSim origin
+    // at the FF-SIM-00 pin: since the stack rows landed (7166b38) a lift row's rev must be that pin, so it has no
+    // origin plants and no lifts.toml edit.
     let f = fixture("changed-lift-byte");
-    let origin = fs::read(f.dir.join("origin/crates/fs-blake3/src/lib.rs.plant")).expect("origin");
-    let mut header = format!("blob {}\0", origin.len()).into_bytes();
-    header.extend(&origin);
-    assert_eq!(
-        crate::sha1::hex(&header),
-        "5cf0614a86d6ec7cf17a43b0e345ef74a6575a50"
-    );
-    assert_eq!(
-        fs::read(f.dir.join("origin/LICENSE.plant")).expect("licence"),
-        fs::read(repo().join("LICENSE")).expect("LICENSE")
-    );
     assert!(applied(&f, "crates/xtask/src/blake3.rs").contains("0x6A09_E668,"));
-    // Both L-08 and L-01 share the origin revision. The plant must retarget
-    // only L-08 to its fixture origin, leaving every other lift row unchanged.
-    let clean =
-        crate::lifts::parse(&fs::read(repo().join(crate::lifts::REGISTRY)).unwrap()).unwrap();
-    let changed = crate::lifts::parse(applied(&f, crate::lifts::REGISTRY).as_bytes()).unwrap();
-    assert_eq!(clean.lifts.len(), changed.lifts.len());
-    for (original, planted) in clean.lifts.iter().zip(&changed.lifts) {
-        let mut expected = original.clone();
-        if expected.id == "L-08" {
-            expected.rev = crate::lifts::full_id(&"1".repeat(40)).unwrap();
-        }
-        assert_eq!(planted, &expected);
-    }
+    assert!(!f.dir.join("origin").exists());
+    assert!(
+        !f.dir
+            .join(format!("{}.edit", crate::lifts::REGISTRY))
+            .exists()
+    );
 }
 
 #[test]

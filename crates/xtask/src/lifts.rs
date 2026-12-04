@@ -1110,18 +1110,48 @@ fn git_text(git: &Git, dir: &Path, args: &[&str]) -> Result<String, String> {
     git_bytes(git, dir, args).map(|b| String::from_utf8_lossy(&b).trim().to_owned())
 }
 
-/// Fill `mirror` (a bare repository, created if missing) with `pin.commit` from the pin's Retrieval.
+/// Create the bare `mirror`. Several check-lifts runs on one checkout (parallel e2e tests, two agents) share
+/// `target/xtask/origins/<repo>.git`. Running `git init` concurrently in one directory fails in git's template copy
+/// ("cannot copy … File exists"), which surfaced as a 529. So the repository is initialised in a private sibling and
+/// renamed into place. The loser of that race uses the winner's mirror. A directory that exists without `HEAD` (an
+/// interrupted earlier init) is re-initialised in place, as before.
+fn init_mirror(git: &Git, mirror: &Path, format: &str) -> Result<(), Check> {
+    let refused = |p: &Path, e: std::io::Error| Check::Refused(format!("{}: {e}", p.display()));
+    let parent = mirror.parent().unwrap_or(Path::new("."));
+    fs::create_dir_all(parent).map_err(|e| refused(parent, e))?;
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    let name = mirror
+        .file_name()
+        .map_or_else(|| "mirror".to_owned(), |n| n.to_string_lossy().into_owned());
+    let staging = parent.join(format!(".{name}.init-{}-{nanos}", std::process::id()));
+    fs::create_dir_all(&staging).map_err(|e| refused(&staging, e))?;
+    git_text(git, &staging, &["init", "--quiet", "--bare", format]).map_err(Check::Refused)?;
+    if fs::rename(&staging, mirror).is_ok() {
+        return Ok(());
+    }
+    // The staging repository is this process's own and unused; the mirror in place is used instead.
+    let _ = fs::remove_dir_all(&staging);
+    if mirror.join("HEAD").is_file() {
+        return Ok(());
+    }
+    fs::create_dir_all(mirror).map_err(|e| refused(mirror, e))?;
+    git_text(git, mirror, &["init", "--quiet", "--bare", format]).map_err(Check::Refused)?;
+    Ok(())
+}
+
+/// Fill `mirror` (a bare repository, created if missing) with `pin.commit` from the pin's Retrieval. A fetch that
+/// fails while another run fills the same mirror (a ref lock held) still succeeds if the commit is then present.
 pub fn fill_mirror(git: &Git, root: &Path, mirror: &Path, pin: &GitPin) -> Result<(), Check> {
     let commit = pins::hex_id(&pin.commit);
     if !mirror.join("HEAD").is_file() {
-        fs::create_dir_all(mirror)
-            .map_err(|e| Check::Refused(format!("{}: {e}", mirror.display())))?;
         let format = if matches!(pin.commit, GitObjectId::Sha256(_)) {
             "--object-format=sha256"
         } else {
             "--object-format=sha1"
         };
-        git_text(git, mirror, &["init", "--quiet", "--bare", format]).map_err(Check::Refused)?;
+        init_mirror(git, mirror, format)?;
     }
     let present = |g: &Git| {
         git_text(
@@ -1153,6 +1183,13 @@ pub fn fill_mirror(git: &Git, root: &Path, mirror: &Path, pin: &GitPin) -> Resul
             } else {
                 git_text(git, mirror, &["fetch", "--quiet", remote, &spec])
             };
+            let fetched = fetched.or_else(|e| {
+                if present(git) {
+                    Ok(String::new())
+                } else {
+                    Err(e)
+                }
+            });
             fetched.map_err(|e| {
                 if pins::network_failure(remote, &e) {
                     Check::Unchecked(format!("{remote} could not be reached ({e})"))

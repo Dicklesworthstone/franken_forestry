@@ -742,6 +742,44 @@ fn golden_two_tests_ran_refuses_519() {
 }
 
 #[test]
+fn init_mirror_creates_reuses_and_repairs() {
+    let staging_left = |parent: &Path| {
+        fs::read_dir(parent)
+            .expect("parent")
+            .flatten()
+            .any(|e| e.file_name().to_string_lossy().contains(".init-"))
+    };
+    // Missing: created by the staging rename.
+    let parent = tmp("mirror-new");
+    let mirror = parent.join("frankensim.git");
+    init_mirror(&Git::default(), &mirror, "--object-format=sha1").expect("creates");
+    assert!(mirror.join("HEAD").is_file());
+    assert!(!staging_left(&parent));
+    // Another run already made it (the lost race): its repository is kept as it is, and the staging copy is gone.
+    fs::write(mirror.join("description"), "the winner's mirror\n").expect("mark");
+    init_mirror(&Git::default(), &mirror, "--object-format=sha1").expect("reuses");
+    assert_eq!(
+        fs::read_to_string(mirror.join("description")).expect("description"),
+        "the winner's mirror\n"
+    );
+    assert!(!staging_left(&parent));
+    // An empty directory (a bare `create_dir_all` from an older run) is replaced by the staged repository.
+    let parent = tmp("mirror-empty");
+    let mirror = parent.join("frankensim.git");
+    fs::create_dir_all(&mirror).expect("empty dir");
+    init_mirror(&Git::default(), &mirror, "--object-format=sha1").expect("fills");
+    assert!(mirror.join("HEAD").is_file());
+    // An interrupted init (non-empty, no HEAD) is re-initialised in place.
+    let parent = tmp("mirror-partial");
+    let mirror = parent.join("frankensim.git");
+    write(&mirror.join("objects/info/keep"), "");
+    init_mirror(&Git::default(), &mirror, "--object-format=sha1").expect("repairs");
+    assert!(mirror.join("HEAD").is_file());
+    assert!(mirror.join("objects/info/keep").is_file());
+    assert!(!staging_left(&parent));
+}
+
+#[test]
 fn golden_unreachable_is_unchecked_not_pass() {
     let t = tree(remote);
     let g = |_: &Path, _: &str, _: &str, _: &[&str]| {

@@ -43,3 +43,31 @@ built = ["locked-name"]
 name = "substrate status"
 milestone = "M0"
 built = ["locked-name"]
+[[verb]]
+name = "units calendar show"
+milestone = "M0"
+built = ["locked-name"]
+[[verb]]
+name = "units cards"
+milestone = "M0"
+built = ["locked-name"]
+[[verb]]
+name = "units map"
+milestone = "M0"
+built = ["locked-name"]
+[[verb]]
+name = "units money rate show"
+milestone = "M0"
+built = ["locked-name"]
+[[verb]]
+name = "units money show"
+milestone = "M0"
+built = ["locked-name"]
+[[verb]]
+name = "units show"
+milestone = "M0"
+built = ["locked-name"]
+[[verb]]
+name = "units time show"
+milestone = "M0"
+built = ["locked-name"]

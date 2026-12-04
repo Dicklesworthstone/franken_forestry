@@ -1025,7 +1025,7 @@ source = "urn:fixture:doyle"
 sha256 = "{pin}"
 [[rule_edition]]
 id = "fixture-scribner-v1"
-family = "scribner"
+family = "scribner-decimal-c"
 source = "urn:fixture:scribner"
 sha256 = "{pin}"
 [[merch_spec]]

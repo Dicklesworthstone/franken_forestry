@@ -5,4 +5,4 @@ check = "check-runtime-ids"
 code = 563
 exit = 8
 needle = "fa_core"
-relock = [""]
+relock = ["", "ingest"]

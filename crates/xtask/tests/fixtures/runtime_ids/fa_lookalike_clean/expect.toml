@@ -3,4 +3,4 @@ description = "fforest-core depends on fast-float and faust (prefix without dash
 owner_bead = "BD-500"
 check = "check-runtime-ids"
 exit = 0
-relock = [""]
+relock = ["", "ingest"]

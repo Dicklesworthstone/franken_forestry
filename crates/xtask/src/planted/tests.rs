@@ -30,7 +30,7 @@ type Listed = (
     Option<&'static str>,
 );
 
-const LISTED: [Listed; 57] = [
+const LISTED: [Listed; 59] = [
     (
         "fsqlite-in-main",
         "BD-011",
@@ -352,6 +352,20 @@ const LISTED: [Listed; 57] = [
         "BD-500",
         "check-runtime-ids",
         Some(563),
+        None,
+    ),
+    (
+        "det-f64-sin",
+        "BD-066",
+        "check-det",
+        Some(246),
+        None,
+    ),
+    (
+        "det-undeclared-kernel",
+        "BD-066",
+        "check-det",
+        Some(246),
         None,
     ),
 ];

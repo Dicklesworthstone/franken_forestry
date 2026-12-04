@@ -1,0 +1,8 @@
+# BD-066 planted fixture `det-f64-sin` (layout: crates/xtask/src/planted.rs).
+description = "A BitwisePortable kernel (`toy-bitwise-kernel`) calling `f64::sin` outside `lift::det` (FFOREST-REF-246 DeterminismScanViolation, B3D-WP-07a-75)."
+owner_bead = "BD-066"
+check = "check-det"
+code = 246
+exit = 8
+needle = "f64::sin"
+args = ["--root", "."]

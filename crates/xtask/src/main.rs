@@ -4,7 +4,7 @@
 use std::process::ExitCode;
 use xtask::{
     allowlist, api_listing, artifacts, caps, ci, claims, close_reasons, contracts, crossings, deny,
-    drift, features, formats, gates, r#gen, layers, licences, lifts, names, pins, planted,
+    det, drift, features, formats, gates, r#gen, layers, licences, lifts, names, pins, planted,
     refusals, registries, runtime_ids, schedule, stack, verbs,
 };
 
@@ -35,6 +35,7 @@ commands:
   check-lifts     [--root <dir>] [--origin <clone>] [--offline] [--json] [--lift <id>]...
   check-verbs     --static [--root <dir>] [--registry <path>] [--drift-record <path> --drift-probe <path>]
   check-claims    [--root <dir>]
+  check-det       [--root <dir>]
   api-listing     <crate> [--root <dir>] [--json-file <path>] [--digest] | --check [--root <dir>] [<crate>...]
   substrate-probe --host <HostId> [--since <YYYY-MM-DD>] [--root <dir>] [--origin <row>=<clone>]...
                   [--record [--dry-run]]
@@ -72,6 +73,7 @@ fn main() -> ExitCode {
         Some("check-lifts") => lifts::check_command(&args[1..]),
         Some("check-verbs") => verbs::check_command(&args[1..]),
         Some("check-claims") => claims::check_command(&args[1..]),
+        Some("check-det") => det::check_command(&args[1..]),
         Some("api-listing") => api_listing::command(&args[1..]),
         Some("substrate-probe") => drift::probe::command(&args[1..]),
         Some("planted") => planted::check_command(&args[1..]),

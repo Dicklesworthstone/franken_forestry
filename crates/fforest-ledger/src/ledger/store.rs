@@ -2619,6 +2619,10 @@ mod tests {
         );
         let mut signed_human_act = next(genesis, root);
         signed_human_act.kind = RecordKind::HumanAct;
+        signed_human_act.author = Some(fforest_core::ids::Principal::Human {
+            person: fforest_core::ids::PersonId::new("syn-reviewer").unwrap(),
+            role: fforest_core::ids::RoleId::new("forester").unwrap(),
+        });
         assert_eq!(
             code(
                 store

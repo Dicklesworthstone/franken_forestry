@@ -1,0 +1,31 @@
+# registries/kernels.toml (§12.4, §27.14, BD-066; §30.6 TOML subset).
+# Rows sort strictly ascending by `id` (Slug); `id` and `philox` are each unique; `cost_ns_per_unit >= 1`.
+# `class` is the exact `DeterminismClass` variant name (Exact, BitwisePortable, DeterministicPerIsa, ThreadVariant).
+# OPEN-DET-1 default: scalar and fixed-order; a kernel without a row cannot enter a certificate (FFOREST-REF-220).
+
+[[kernel]]
+id = "exact-ledger-replay"
+philox = 1
+class = "Exact"
+isa_math = false
+simd = false
+parallel_reduction = false
+cost_ns_per_unit = 10
+
+[[kernel]]
+id = "toy-bitwise-kernel"
+philox = 1001
+class = "BitwisePortable"
+isa_math = false
+simd = false
+parallel_reduction = false
+cost_ns_per_unit = 100
+
+[[kernel]]
+id = "toy-per-isa-kernel"
+philox = 1002
+class = "DeterministicPerIsa"
+isa_math = true
+simd = false
+parallel_reduction = false
+cost_ns_per_unit = 100

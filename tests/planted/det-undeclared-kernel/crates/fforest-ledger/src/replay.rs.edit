@@ -1,0 +1,14 @@
+@@ old
+#[cfg(test)]
+#[path = "replay/tests.rs"]
+mod tests;
+@@ new
+#[allow(dead_code)]
+fn _planted_undeclared_kernel() -> Option<KernelId> {
+    KernelId::new("unlisted-planted-kernel").ok()
+}
+
+#[cfg(test)]
+#[path = "replay/tests.rs"]
+mod tests;
+@@ end

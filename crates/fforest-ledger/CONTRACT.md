@@ -15,10 +15,13 @@ G-LEDGER's `FFOREST-REF-235` author-principal guard (BD-065).
 `projection` owns disposable views built from the retained journal and verified CAS bodies.
 `principal` owns the `ExecutionPrincipalIndex` projection (BD-065, ADR-LEDGER-05) over `LedgerRecord.author`
 and v2 `fforest_verify::forecast::SegmentKey`.
+`replay` owns `FMT-CERT-1` compute certificates, determinism-class lattice checks (G-DET,
+`FFOREST-REF-220`), CAS trace root framing, stored-output digest verification, and
+`registries/kernels.toml` parsing (BD-066, ADR-DET-01, INV-DET-1, INV-DET-2).
 
 Projection state lives only in memory. The framework does not write a database, persist a cache, import
 previously exported state, or delete any storage. Domain-specific semantic admission, signature verification,
-witnesses, certificates and forecast-registry policy are separate work.
+witnesses, replay execution and forecast-registry policy are separate work.
 
 ## Public types and formats
 
@@ -56,6 +59,33 @@ These are disposable derived bytes, not a new authoritative ledger format.
   (`query_by_principal`, `query_by_session`, `query_by_segment`, `query_all_attributable`). Exact
   `Principal` equality (including `Agent.session`) is preserved; display names are never used as keys,
   and v1 `LegacyAuthorSegment` bodies are never indexed under `SegmentKey`.
+
+### Compute certificates, trace framing and `registries/kernels.toml` (BD-066)
+
+- `replay::Certificate`, `CertificateDraft`, `TraceEntry`, `KernelRow`, `KernelRegistry`,
+  `semantics_digest`, `build_digest`, `seed_plan_id`, `encode_trace`, `decode_trace`, `trace_root`,
+  `class_cap`, `require`, `verify_stored_output`, `resolve_on_target`: re-exports BD-041's S0
+  `fforest_core::kernelctl::DeterminismClass` (`Exact`, `BitwisePortable`, `DeterministicPerIsa`,
+  `ThreadVariant`) without defining a second enum.
+- `FMT-CERT-1` binary encoding (§12 binary rule, `u16le` version 1 prefix, fields in declaration order,
+  `class` as `u8` tag 0..2; `ThreadVariant` refuses `220` in constructor and `218` in decoder).
+- `registries/kernels.toml` uses `[[kernel]]` rows under the §30.6 TOML subset (non-subset TOML refuses
+  `FFOREST-REF-527`; duplicate `id`/`philox`, unsorted `id`, non-Slug `id`, bad `class` spelling, or
+  `cost_ns_per_unit < 1` refuses `FFOREST-REF-218`).
+- `FMT-CERT-1` goldens (inputs `[0x01;32]`, `[0x02;32]`; `commit = 0c02079000000000000000000000000000000000`,
+  `profile = "ieee754-det-v1"`; `toolchain = "nightly-2026-08-31"`, `target = "x86_64-unknown-linux-gnu"`,
+  `exe_sha256 = [0xAA;32]`; `seed_root = [0xBB;32]`, `replicates = [0, 1, 2, 7]`; `output = [0xCC;32]`;
+  trace entries `[(0, "toy-bitwise-kernel", BitwisePortable, [0x10;32]), (1, "toy-bitwise-kernel", BitwisePortable, [0x20;32])]`):
+  - `SemanticsDigest` (`derive_key("FMT-CERT-1/semantics")`): `ad7fc01ffbf8730f4c929877d89bf06c33298b2010fad6325203f81d5faded9b`
+  - `BuildDigest` (`derive_key("FMT-CERT-1/build")`): `267dca4bbd5e8d38f3704ee40a121c2e03e47ccb9278452fed5345bf4ad157b9`
+  - `SeedPlanId` (`derive_key("FMT-CERT-1/seed-plan")`): `5e752bd8177c1da713f5493ca7447ca552b88a54d69c7b651d14778af6a1f436`
+  - Trace `FMT-CAS-1` root (`FMT-CAS-1/leaf` over `u16le(1)` + entries): `d9fd1d30c7b67ca13d2b4122e2d133f335a6231170015fbd0f01a3a9003abeaf`
+  - Exact (`exact-ledger-replay`, 258 B) `CertRef` (`derive_key("FMT-CERT-1")`): `49ccdc0da448f5234d96e99e6e5d53d9e8293464d9a60ac6874f5ac5d9bcd012`
+    bytes: `01000200000001010101010101010101010101010101010101010101010101010101010101010202020202020202020202020202020202020202020202020202020202020202ad7fc01ffbf8730f4c929877d89bf06c33298b2010fad6325203f81d5faded9b267dca4bbd5e8d38f3704ee40a121c2e03e47ccb9278452fed5345bf4ad157b95e752bd8177c1da713f5493ca7447ca552b88a54d69c7b651d14778af6a1f43600010000001300000065786163742d6c65646765722d7265706c6179ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccd9fd1d30c7b67ca13d2b4122e2d133f335a6231170015fbd0f01a3a9003abeaf`
+  - BitwisePortable (`toy-bitwise-kernel`, 257 B) `CertRef` (`derive_key("FMT-CERT-1")`): `815d55c21baab5383847365b1b04d9283538633c029db307aaf7bf10eb7ba6e2`
+    bytes: `01000200000001010101010101010101010101010101010101010101010101010101010101010202020202020202020202020202020202020202020202020202020202020202ad7fc01ffbf8730f4c929877d89bf06c33298b2010fad6325203f81d5faded9b267dca4bbd5e8d38f3704ee40a121c2e03e47ccb9278452fed5345bf4ad157b95e752bd8177c1da713f5493ca7447ca552b88a54d69c7b651d14778af6a1f436010100000012000000746f792d626974776973652d6b65726e656cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccd9fd1d30c7b67ca13d2b4122e2d133f335a6231170015fbd0f01a3a9003abeaf`
+  - DeterministicPerIsa (`toy-per-isa-kernel`, 257 B) `CertRef` (`derive_key("FMT-CERT-1")`): `d9f4af061c82190afbcaecf0a6ab45dc2068c6e5a07803576b1a0d0bc8df0e27`
+    bytes: `01000200000001010101010101010101010101010101010101010101010101010101010101010202020202020202020202020202020202020202020202020202020202020202ad7fc01ffbf8730f4c929877d89bf06c33298b2010fad6325203f81d5faded9b267dca4bbd5e8d38f3704ee40a121c2e03e47ccb9278452fed5345bf4ad157b95e752bd8177c1da713f5493ca7447ca552b88a54d69c7b651d14778af6a1f436020100000012000000746f792d7065722d6973612d6b65726e656cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccd9fd1d30c7b67ca13d2b4122e2d133f335a6231170015fbd0f01a3a9003abeaf`
 
 `CasStore::open` does not create files, including when its base is absent.
 `verify`, `verify_tree`, `get` and `reachable` verify FMT-CAS-1 hashes and framing
@@ -124,7 +154,10 @@ failures are explicit projection API errors, not invented catalogue refusals.
 
 Corrupt or missing committed content, malformed headers, wrong worlds and
 digest mismatches return FFOREST-REF-218 / exit 8. New unresolved commit
-citations return 217 / exit 6; stale heads return 238 / exit 6. Unsupported
+citations return 217 / exit 6; stale heads return 238 / exit 6. Insufficient
+determinism class, ThreadVariant certification, unlisted kernels, or class-cap
+violations return FFOREST-REF-220 / exit 3; TOML outside the §30.6 subset in
+`registries/kernels.toml` returns FFOREST-REF-527 / exit 8. Unsupported
 write storage and uncertain durability return 245 / exit 5. Caller allocation
 and world-discovery budgets return exit 4 without inventing a corruption code.
 Other storage and codec refusals preserve their registered codes and exits.

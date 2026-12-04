@@ -46,6 +46,7 @@ pub mod close_reasons;
 pub mod contracts;
 pub mod crossings;
 pub mod deny;
+pub mod det;
 pub mod drift;
 pub mod features;
 pub mod formats;

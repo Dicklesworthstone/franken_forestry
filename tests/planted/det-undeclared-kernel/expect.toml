@@ -1,0 +1,8 @@
+# BD-066 planted fixture `det-undeclared-kernel` (layout: crates/xtask/src/planted.rs).
+description = "A kernel call referencing `unlisted-planted-kernel`, which has no `[[kernel]]` row in `registries/kernels.toml` (FFOREST-REF-246 DeterminismScanViolation, B3D-WP-07a-75)."
+owner_bead = "BD-066"
+check = "check-det"
+code = 246
+exit = 8
+needle = "unlisted-planted-kernel"
+args = ["--root", "."]

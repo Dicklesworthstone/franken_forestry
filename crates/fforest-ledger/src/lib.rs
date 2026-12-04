@@ -8,6 +8,7 @@ pub mod intake;
 pub mod ledger;
 pub mod principal;
 pub mod projection;
+pub mod recovery;
 pub mod replay;
 pub mod verbs;
 pub mod witness;

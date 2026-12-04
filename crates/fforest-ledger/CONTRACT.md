@@ -33,6 +33,11 @@ checking `registries/human_keys.toml` (`FFOREST-REF-247` / `325`) (BD-063, B3D-W
 M0 `ledger:operator` OS-group check (`fforest-ledger-operator`, `FFOREST-REF-330`).
 `bundle` owns `FMT-BUNDLE-1` offline, read-only ledger bundle verification (`BundleManifest`,
 `BundleRegistration`, `BundleReport`, `verify_bundle`, `verify_bundle_with`; BD-840).
+`recovery` owns `FMT-RECOVERY-1` (`RecoveryManifest`, `RecoveryReceipt`), the synthetic fixture
+backup cipher, the clean-host offline restoration drill, post-cut synthetic authority
+reconciliation, the v1/v2/v3 pre-N−1 archive reader family, the signed tombstone journal, and
+`RestoredRetentionIndex` (production `RetentionIndex` + `ReaderIndex` feeding BD-067's `243`;
+BD-652, ADR-LEDGER-03, ADR-LEDGER-06).
 
 Projection state lives only in memory. The framework does not write a database, persist a cache, import
 previously exported state, or delete any storage. Domain-specific semantic admission, replay execution
@@ -140,6 +145,30 @@ These are disposable derived bytes, not a new authoritative ledger format.
   BD-068's `witness::gate_eligible` with `earliest_available_lo = min(TemporalStamp.available.lo)`
   over the bundle's resolving outcome claims (missing outcome claims or unanchored non-Sim
   registrations refuse `225/3`; `Sim` is exempt).
+
+### `FMT-RECOVERY-1` and clean-host authority restoration (BD-652)
+
+- `recovery::RecoveryManifest` (14 §12.4 fields), `RecoveryReceipt` (6 §12.4 fields),
+  `SignedRecoveryManifest`, `SignedRecoveryReceipt`, `scoped_object_index_digest` (strictly
+  sorted unique digests, `218` on unsorted/duplicate), `SyntheticKeypair` (generated via
+  `fforest-runtime::entropy`, `KeyId = SHA-256(pub)`, confined to `fforest-ledger::recovery`
+  under `FF-ED25519-00`), with distinct BLAKE3 contexts `FMT-RECOVERY-1/manifest` and
+  `FMT-RECOVERY-1/receipt` and Ed25519 signing over `context || NUL || P-8 v1 bytes`.
+- `FixtureCipherKey` / `fixture_encrypt` / `fixture_decrypt` (`FIXTURE-CIPHER-SYNTHETIC-ONLY-M0`,
+  refusing `Real` with `325/7` and wrong key with `241/6` keeping writes closed).
+- `ArchiveRecord` (v1/v2/v3 family; `read_live_archive` accepts N=3 and N−1=2, rejects v1 with
+  `243`; `PinnedV1ArchiveReader` decodes v1 purely with no effect transport).
+- `AuthorityJournal`, `SignedAuthorityJournal`, `ReconciledAuthority` (`Applied`/`Unknown` never
+  resend; expired leases cannot authorize; revoked signing epochs stay revoked; spent α
+  deduplicated by identity; outstanding reservations survive).
+- `TombstoneJournal`, `SignedTombstoneJournal`, `RestoredRetentionIndex` (implements BD-067's
+  `RetentionIndex` and `ReaderIndex`, populating `edition`/`rule`/`class`/`expiry`/`key_epoch`/
+  `erased`, applied before reads so neither cache nor backup can resurrect an erased payload,
+  feeding BD-067's `replay_with_env` for `243/3`).
+- `RestoreSession::restore_offline` (never runs genesis on an empty host; `241/6` on missing CAS
+  reporting world, cut, and missing digests; off-host witness trust-root recovery via BD-068's
+  `verify_offline`; exclusive BD-062 `CellJournal::takeover` only on a signed, gap-free
+  `RecoveryReceipt`; `RecoveryMetrics` RPO/RTO for GATE-LEDGER-01 / BD-078).
 
 ### Witness receipts (`FMT-WITNESS-1`), `GitReceive` tokens and `gate_eligible` (BD-068)
 

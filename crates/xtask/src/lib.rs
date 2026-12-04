@@ -34,6 +34,7 @@ macro_rules! spelled_enum {
 #[rustfmt::skip]
 pub mod blake3;
 pub mod allowlist;
+pub mod api_listing;
 pub mod artifacts;
 #[cfg(test)]
 mod blake3_b3sum;

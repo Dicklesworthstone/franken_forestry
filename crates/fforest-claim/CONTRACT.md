@@ -336,6 +336,1116 @@ NL-13 `ConversionCard` ceiling = `card.evidence()` and `transform = CardRef`; IN
 require shared `RealizationSpaceId` and aligned `r` (else `FFOREST-REF-244`, exit 3, naming both space IDs
 and first misaligned `r`); provenance spills sorted edges to `cas_edges` past 64 inputs.
 
+### Frozen M0 public API (BD-059)
+
+Pinned toolchain rustdoc JSON listing (`xtask api-listing fforest-claim`, B3D-WP-01b-18):
+
+- `api-listing fforest-claim sha256:d92f2862846d4ae9f069a7d8b7627a1b80cd62c95deb1f9638704827d91a53db`
+
+```api-listing
+const fforest_claim::DISCLAIMER const: &str
+const fforest_claim::FLAG_KEYS const: [&str; 6]
+const fforest_claim::FMT_ROBUST_1_DOMAIN const: &str
+const fforest_claim::FMT_ROBUST_1_EXPRESSION_DOMAIN const: &str
+const fforest_claim::FMT_ROBUST_1_JOINT_DOMAIN const: &str
+const fforest_claim::FMT_ROBUST_1_PROOF_DOMAIN const: &str
+const fforest_claim::NORMAL_Z_95 const: f64
+const fforest_claim::absence::DIMENSIONLESS_UNIT const: fforest_core::units::MeasUnit
+const fforest_claim::assess::CLAIM_SCOPE_DOMAIN const: &str
+const fforest_claim::assess::FMT_ASSESS_1_DOMAIN const: &str
+const fforest_claim::claim::assess::CLAIM_SCOPE_DOMAIN const: &str
+const fforest_claim::claim::assess::FMT_ASSESS_1_DOMAIN const: &str
+const fforest_claim::claim::codec::MAGIC_V1 const: [u8; 8]
+const fforest_claim::claim::codec::MAGIC_V2 const: [u8; 8]
+const fforest_claim::claim::provenance::EDGE_BYTES const: usize
+const fforest_claim::claim::provenance::INLINE_EDGE_LIMIT const: usize
+const fforest_claim::envelope_summary::BANNED_ENTRIES const: [(&str, &str); 11]
+const fforest_claim::envelope_summary::CALCERT_SCOPE_DOMAIN const: &str
+const fforest_claim::envelope_summary::DISCLAIMER const: &str
+const fforest_claim::envelope_summary::FLAG_KEYS const: [&str; 6]
+const fforest_claim::envelope_summary::NOCLAIM_TEMPLATE_DIGEST_DOMAIN const: &str
+const fforest_claim::envelope_summary::noclaim::BANNED_ENTRIES const: [(&str, &str); 11]
+const fforest_claim::envelope_summary::noclaim::NOCLAIM_TEMPLATE_DIGEST_DOMAIN const: &str
+const fforest_claim::guards::NORMAL_Z_95 const: f64
+const fforest_claim::guards::read::NORMAL_Z_95 const: f64
+const fforest_claim::robust::FMT_ROBUST_1_DOMAIN const: &str
+const fforest_claim::robust::FMT_ROBUST_1_EXPRESSION_DOMAIN const: &str
+const fforest_claim::robust::FMT_ROBUST_1_JOINT_DOMAIN const: &str
+const fforest_claim::robust::FMT_ROBUST_1_PROOF_DOMAIN const: &str
+const fforest_claim::uu::MEASURAND_FAMILY_TAGS const: [&str; 5]
+enum fforest_claim::AoaVerdict enum { Inside, Outside, NoTrain }
+enum fforest_claim::BoundingCase enum { UnboundedDependency { dep: fforest_core::ids::Digest32 }, BoxWitness { box_index: usize, argmin: alloc::collections::btree::map::BTreeMap<fforest_core::ids::Digest32, fforest_claim::robust::EndpointChoice>, argmax: alloc::collections::btree::map::BTreeMap<fforest_core::ids::Digest32, fforest_claim::robust::EndpointChoice>, lower: fforest_core::units::ratio::Ratio, upper: fforest_core::units::ratio::Ratio }, FiniteMemberWitness { member_index: usize, value: core::option::Option<fforest_core::units::ratio::Ratio>, a_feasible: bool, b_feasible: bool }, InfeasibleBox { box_index: usize, a_feasible: bool, b_feasible: bool } }
+enum fforest_claim::CalendarShowRef enum<'a> { Site(&'a fforest_core::time::calendar::SiteCalendar), Source(&'a fforest_core::time::calendar::ReportingCalendar), Growth(&'a fforest_core::time::calendar::GrowthCalendar) }
+enum fforest_claim::CalibEvidenceKind enum { ProspectiveReceipt, QuietMonitor, Crossing, WithinToleranceCert, DriftAlarm, Hindcast }
+enum fforest_claim::CalibKind enum { ProspectivelyEvaluated, NoDetectedDrift, WithinTolerance, SkillDemonstrated, Uncalibrated, DriftAlarm, HindcastOnly, NotCalibratable }
+enum fforest_claim::CalibrationFlag enum { ProspectivelyEvaluated(fforest_core::ids::CalibRecordId), NoDetectedDrift(fforest_core::ids::CalibRecordId), WithinTolerance(fforest_core::ids::CalibRecordId), SkillDemonstrated { record: fforest_core::ids::CalibRecordId, baseline: fforest_core::ids::ForecastId }, Uncalibrated, DriftAlarm(fforest_core::ids::CalibRecordId), HindcastOnly { split: fforest_core::ids::VintageSplitId }, NotCalibratable { reason: fforest_claim::claim::calibration::NotCalibReason } }
+enum fforest_claim::ClaimUse enum { Combined, CitedOnly }
+enum fforest_claim::Color reexport fforest_core::units::color::Color
+enum fforest_claim::ConflictVerdict enum { Consistent { diff_lo: f64, diff_hi: f64, acceptance_region: core::option::Option<(f64, f64)>, false_conflict_rate: core::option::Option<f64> }, Conflict(fforest_core::refusal::Refusal), Unvalidated { reason: &'static str } }
+enum fforest_claim::DecisionUse enum { DecisionCard(fforest_core::ids::Digest32), PlanCertificate(fforest_core::ids::Digest32), EffectReceipt(fforest_core::ids::Digest32), Gate(fforest_core::ids::GateId), RenderDecisionGrade }
+enum fforest_claim::DesignKind enum { Randomized, Observational, QuasiExperimental }
+enum fforest_claim::DocDigest enum { Cas(fforest_core::ids::Digest32), Sha256(fforest_core::ids::Sha256) }
+enum fforest_claim::EndpointChoice enum { Lo, Hi }
+enum fforest_claim::EpistemicStatus enum { KnownKnown, KnownUnknown, Unmodelled }
+enum fforest_claim::EvidenceClass reexport fforest_core::units::evidence::EvidenceClass
+enum fforest_claim::FamilyKind reexport fforest_core::units::evidence::FamilyKind
+enum fforest_claim::IdentificationFallback enum { ManskiBounds, PartialIdentification }
+enum fforest_claim::JointErrorLaw enum { EnclosureOnly, ExactDeclaredRounding { rounding_tolerance: f64 }, JointGaussian { sigma_a: f64, sigma_b: f64, cov_ab: f64, z_alpha: f64 }, PairedDraws { error_diffs: alloc::vec::Vec<f64>, alpha: f64 }, RegisteredRegion { lo: f64, hi: f64 }, Unquantified }
+enum fforest_claim::KnowledgeState enum { Known, Estimated, Unknown, Conflicted, Stale, NotObservable, Redacted, Indeterminate, NotApplicable }
+enum fforest_claim::MapRequest enum { Card(fforest_core::ids::CardId), RawFactor(fforest_core::units::exact::ExactQty) }
+enum fforest_claim::NonDecisionReason enum { WorldNotReal, EmptyData, StateNotUsable, UuMissing, ClassTooWeak, CalibrationInadmissible, AboveCeiling, Unsealed }
+enum fforest_claim::NotCalibReason enum { HorizonBeyondRecord, NeverObserved, UniqueEvent }
+enum fforest_claim::Preferred enum { A, B }
+enum fforest_claim::RefClassLoadError enum { Subset(fforest_core::registry::SubsetViolation), InvalidData(fforest_core::refusal::Refusal) }
+enum fforest_claim::Rendered enum { Value(fforest_claim::claim::card::ClaimCard), State(fforest_claim::claim::state::KnowledgeState), Refused(fforest_core::refusal::Refusal) }
+enum fforest_claim::RobustnessOutcome enum { Certified { preferred: fforest_claim::robust::Preferred, exact_cancellation: bool, certificate: fforest_claim::robust::DecisionRobustness, expression: fforest_claim::robust::NormalizedExpression, joint_domain: fforest_claim::robust::JointBoxDomain, checked_proof: fforest_claim::robust::CheckedProof }, Indeterminate { enclosure: core::option::Option<(fforest_core::units::ratio::Ratio, fforest_core::units::ratio::Ratio)>, bounding_cases: alloc::vec::Vec<fforest_claim::robust::BoundingCase>, expression: fforest_claim::robust::NormalizedExpression, joint_domain: core::option::Option<fforest_claim::robust::JointBoxDomain>, checked_proof: core::option::Option<fforest_claim::robust::CheckedProof> } }
+enum fforest_claim::SealerState enum { Separated, Absent }
+enum fforest_claim::SourceSelection enum { RegisteredRule { rule: fforest_core::units::RuleEditionId }, AssertionSession { session: fforest_core::ids::Digest32 } }
+enum fforest_claim::TextSegment enum<'a> { SystemText(&'a str), Identifier(&'a str), UntrustedPayload(&'a str), AssertionPayload(&'a str), FlagKey(&'a str), Disclaimer(&'a str) }
+enum fforest_claim::TransformKind enum { ConversionCard(fforest_core::units::cards::ConversionCard), ExactRenderer { rule: fforest_core::units::RuleEditionId }, DesignEstimator, ModelKernel { calibration: core::option::Option<fforest_claim::claim::assess::CalibrationEvidence> }, CausalRecord { record: fforest_core::ids::Digest32, design: fforest_claim::derive::DesignKind }, SealedBranch { branch: fforest_core::ids::BranchRef }, Preserve }
+enum fforest_claim::UuKind enum { RefClass, CatchAll, FlipMargin, NotDecisionRelevant }
+enum fforest_claim::UuTerm enum { RefClass { class: fforest_core::ids::RefClassId, eps: fforest_core::units::ratio::Ratio }, CatchAll { h0: fforest_core::units::ratio::Ratio }, FlipMargin(fforest_core::units::evidence::FlipMargin), NotDecisionRelevant { why: fforest_core::ids::JustificationId } }
+enum fforest_claim::View enum { Card, Full }
+enum fforest_claim::absence::AbsenceError enum { Probability { field: &'static str }, UninformativeSensitivity, ImpossibleObservation, ArithmeticOverflow, JointLawMissing { group: fforest_core::ids::Digest32 }, DuplicateJointLaw { group: fforest_core::ids::Digest32 }, InconsistentGroup { group: fforest_core::ids::Digest32 }, UnsupportedExtent, InvalidCoverage, InsufficientCoverage, InsufficientSensitivity, Expired, SurveyNotComplete, InvalidExpiry, PositiveDetection, ModelDigestMismatch, UnknownCoverage }
+enum fforest_claim::absence::JointLaw enum { PerfectDependence, Independent }
+enum fforest_claim::absence::SurveyObservation enum { NoDetection, SubThresholdDetection }
+enum fforest_claim::assess::CalibEvidenceKind enum { ProspectiveReceipt, QuietMonitor, Crossing, WithinToleranceCert, DriftAlarm, Hindcast }
+enum fforest_claim::claim::AbsenceClass enum { A0, A1, A2, A3, A4 }
+enum fforest_claim::claim::Additivity enum { Extensive { by: fforest_claim::claim::support::ExtBy }, Intensive { weight: fforest_claim::claim::support::WeightKind }, NonAdditive { rule: core::option::Option<fforest_core::ids::MixRuleId> }, Population { evalid: fforest_core::ids::EvalId }, Quantile }
+enum fforest_claim::claim::CalibEvidenceKind enum { ProspectiveReceipt, QuietMonitor, Crossing, WithinToleranceCert, DriftAlarm, Hindcast }
+enum fforest_claim::claim::CalibrationFlag enum { ProspectivelyEvaluated(fforest_core::ids::CalibRecordId), NoDetectedDrift(fforest_core::ids::CalibRecordId), WithinTolerance(fforest_core::ids::CalibRecordId), SkillDemonstrated { record: fforest_core::ids::CalibRecordId, baseline: fforest_core::ids::ForecastId }, Uncalibrated, DriftAlarm(fforest_core::ids::CalibRecordId), HindcastOnly { split: fforest_core::ids::VintageSplitId }, NotCalibratable { reason: fforest_claim::claim::calibration::NotCalibReason } }
+enum fforest_claim::claim::ClaimShapeError enum { Canonical(fforest_core::canonical::Error), Interval(fforest_claim::claim::interval::IntervalError), DuplicateCodeClass(fforest_core::ids::CodeClassId), UnknownCodeClass(fforest_core::ids::CodeClassId), CodeOutsideClass { class: fforest_core::ids::CodeClassId, code: fforest_core::ids::CodeId }, InvalidDistribution(fforest_core::units::evidence::DistSpecError), QuantileProbability { at: usize }, QuantileOrder { at: usize }, NonFiniteQuantile { at: usize }, DecreasingQuantile { at: usize }, WrongUnit { expected: fforest_core::units::MeasUnit, actual: fforest_core::units::MeasUnit } }
+enum fforest_claim::claim::Color reexport fforest_core::units::color::Color
+enum fforest_claim::claim::EdgeKind enum { Value, Selection, Audit }
+enum fforest_claim::claim::EpistemicStatus enum { KnownKnown, KnownUnknown, Unmodelled }
+enum fforest_claim::claim::EvidenceClass reexport fforest_core::units::evidence::EvidenceClass
+enum fforest_claim::claim::Grade enum { Standard, Disclosure }
+enum fforest_claim::claim::IntervalEnds enum { Closed { lo: fforest_core::units::exact::ExactQty, hi: fforest_core::units::exact::ExactQty }, Lower(fforest_core::units::exact::ExactQty), Upper(fforest_core::units::exact::ExactQty) }
+enum fforest_claim::claim::IntervalKind enum { Enclosure, PartialIdentification, Confidence, Prediction, Credible, JointRegion }
+enum fforest_claim::claim::IntervalScope enum { Marginal, Simultaneous { family: fforest_core::ids::Digest32 } }
+enum fforest_claim::claim::KnowledgeState enum { Known, Estimated, Unknown, Conflicted, Stale, NotObservable, Redacted, Indeterminate, NotApplicable }
+enum fforest_claim::claim::MapRequest enum { Card(fforest_core::ids::CardId), RawFactor(fforest_core::units::exact::ExactQty) }
+enum fforest_claim::claim::NotCalibReason enum { HorizonBeyondRecord, NeverObserved, UniqueEvent }
+enum fforest_claim::claim::ProvenanceError enum { Canonical(fforest_core::canonical::Error), Cas(fforest_core::cas::CasError), EdgeLength { bytes: usize }, UnknownEdgeKind { tag: u8 }, DuplicateEdge { at: usize }, OutOfOrder { at: usize }, TooManyInline { count: usize }, MixedStorage, MissingSpill, UnexpectedSpill, SpillTooSmall { count: usize }, SpillDigest { expected: fforest_core::ids::Digest32, actual: fforest_core::ids::Digest32 }, LengthOverflow }
+enum fforest_claim::claim::Representation enum { Closed(fforest_core::units::evidence::DistSpec), Ensemble { space: fforest_core::ids::RealizationSpaceId, artifact: fforest_core::ids::Digest32 }, Quantiles(alloc::vec::Vec<(f64, f64)>), Interval(fforest_claim::claim::interval::ClaimInterval), Category(fforest_claim::claim::representation::CodeClass), Projected { value: fforest_core::units::exact::ExactQty, policy: fforest_core::ids::ProjectionPolicyId }, Refused(fforest_core::refusal::Refusal) }
+enum fforest_claim::claim::assess::CalibEvidenceKind enum { ProspectiveReceipt, QuietMonitor, Crossing, WithinToleranceCert, DriftAlarm, Hindcast }
+enum fforest_claim::claim::calibration::CalibrationFlag enum { ProspectivelyEvaluated(fforest_core::ids::CalibRecordId), NoDetectedDrift(fforest_core::ids::CalibRecordId), WithinTolerance(fforest_core::ids::CalibRecordId), SkillDemonstrated { record: fforest_core::ids::CalibRecordId, baseline: fforest_core::ids::ForecastId }, Uncalibrated, DriftAlarm(fforest_core::ids::CalibRecordId), HindcastOnly { split: fforest_core::ids::VintageSplitId }, NotCalibratable { reason: fforest_claim::claim::calibration::NotCalibReason } }
+enum fforest_claim::claim::calibration::NotCalibReason enum { HorizonBeyondRecord, NeverObserved, UniqueEvent }
+enum fforest_claim::claim::codec::DecodedClaim enum { V2(fforest_claim::claim::Claim), V1(fforest_claim::claim::codec::LegacyClaimV1) }
+enum fforest_claim::claim::codec::LegacyRepresentationV1 enum { Closed(fforest_core::units::evidence::DistSpec), Ensemble { space: fforest_core::ids::RealizationSpaceId, artifact: fforest_core::ids::Digest32 }, Quantiles(alloc::vec::Vec<(f64, f64)>), Interval(fforest_claim::claim::codec::DescriptiveInterval), Category(fforest_claim::claim::representation::CodeClass), Projected { value: fforest_core::units::exact::ExactQty, policy: fforest_core::ids::ProjectionPolicyId }, Refused(fforest_core::refusal::Refusal) }
+enum fforest_claim::claim::color::Color reexport fforest_core::units::color::Color
+enum fforest_claim::claim::color::ColorError enum { NoInputs, InvalidData(fforest_core::canonical::Error), InvalidRegimes(fforest_core::units::validity::BoxError), MissingTransformEnclosure }
+enum fforest_claim::claim::conservation::ConservationError enum { Refused(fforest_core::refusal::Refusal), Arithmetic(fforest_core::money::wide::WideError), Unit(fforest_core::units::UnitsError), NegativeTolerance, UnsupportedQuantityContext(fforest_core::units::QuantityKind), Configuration(fforest_core::refusal::RefusalError) }
+enum fforest_claim::claim::conservation::ConservationKind reexport fforest_core::refusal::conservation::ConservationKind
+enum fforest_claim::claim::evidence::EdgeKind enum { Value, Selection, Audit }
+enum fforest_claim::claim::guard::Grade enum { Standard, Disclosure }
+enum fforest_claim::claim::interval::IntervalEnds enum { Closed { lo: fforest_core::units::exact::ExactQty, hi: fforest_core::units::exact::ExactQty }, Lower(fforest_core::units::exact::ExactQty), Upper(fforest_core::units::exact::ExactQty) }
+enum fforest_claim::claim::interval::IntervalError enum { WrongUnit, Inverted, MissingOrInvalidLevel, UnexpectedLevel, KindMismatch { expected: fforest_claim::claim::interval::IntervalKind, actual: fforest_claim::claim::interval::IntervalKind } }
+enum fforest_claim::claim::interval::IntervalKind enum { Enclosure, PartialIdentification, Confidence, Prediction, Credible, JointRegion }
+enum fforest_claim::claim::interval::IntervalScope enum { Marginal, Simultaneous { family: fforest_core::ids::Digest32 } }
+enum fforest_claim::claim::map::MapRequest enum { Card(fforest_core::ids::CardId), RawFactor(fforest_core::units::exact::ExactQty) }
+enum fforest_claim::claim::provenance::ProvenanceError enum { Canonical(fforest_core::canonical::Error), Cas(fforest_core::cas::CasError), EdgeLength { bytes: usize }, UnknownEdgeKind { tag: u8 }, DuplicateEdge { at: usize }, OutOfOrder { at: usize }, TooManyInline { count: usize }, MixedStorage, MissingSpill, UnexpectedSpill, SpillTooSmall { count: usize }, SpillDigest { expected: fforest_core::ids::Digest32, actual: fforest_core::ids::Digest32 }, LengthOverflow }
+enum fforest_claim::claim::representation::ClaimShapeError enum { Canonical(fforest_core::canonical::Error), Interval(fforest_claim::claim::interval::IntervalError), DuplicateCodeClass(fforest_core::ids::CodeClassId), UnknownCodeClass(fforest_core::ids::CodeClassId), CodeOutsideClass { class: fforest_core::ids::CodeClassId, code: fforest_core::ids::CodeId }, InvalidDistribution(fforest_core::units::evidence::DistSpecError), QuantileProbability { at: usize }, QuantileOrder { at: usize }, NonFiniteQuantile { at: usize }, DecreasingQuantile { at: usize }, WrongUnit { expected: fforest_core::units::MeasUnit, actual: fforest_core::units::MeasUnit } }
+enum fforest_claim::claim::representation::Representation enum { Closed(fforest_core::units::evidence::DistSpec), Ensemble { space: fforest_core::ids::RealizationSpaceId, artifact: fforest_core::ids::Digest32 }, Quantiles(alloc::vec::Vec<(f64, f64)>), Interval(fforest_claim::claim::interval::ClaimInterval), Category(fforest_claim::claim::representation::CodeClass), Projected { value: fforest_core::units::exact::ExactQty, policy: fforest_core::ids::ProjectionPolicyId }, Refused(fforest_core::refusal::Refusal) }
+enum fforest_claim::claim::state::AbsenceClass enum { A0, A1, A2, A3, A4 }
+enum fforest_claim::claim::state::KnowledgeState enum { Known, Estimated, Unknown, Conflicted, Stale, NotObservable, Redacted, Indeterminate, NotApplicable }
+enum fforest_claim::claim::state::SourceState enum { Emitted, NotObservable, Redacted }
+enum fforest_claim::claim::state::ValueState enum { CertifiedEnclosure, Estimated, PartialIdentification, Refused, Unmodelled }
+enum fforest_claim::claim::support::Additivity enum { Extensive { by: fforest_claim::claim::support::ExtBy }, Intensive { weight: fforest_claim::claim::support::WeightKind }, NonAdditive { rule: core::option::Option<fforest_core::ids::MixRuleId> }, Population { evalid: fforest_core::ids::EvalId }, Quantile }
+enum fforest_claim::claim::support::CheckOk enum { Lawful(fforest_claim::claim::support::LawfulSupport), ReEstimate { from: fforest_core::ids::LandbaseId, to: fforest_core::ids::LandbaseId } }
+enum fforest_claim::claim::support::CoarseSupport enum { Grid { grid: fforest_core::ids::GridId, cell: u32 }, County(fforest_core::ids::Fips) }
+enum fforest_claim::claim::support::Combination enum { Carry, Sum { by: fforest_claim::claim::support::ExtBy }, WeightedMean { weight: fforest_claim::claim::support::WeightKind }, Population { evalid: fforest_core::ids::EvalId }, Join }
+enum fforest_claim::claim::support::ExtBy enum { Area, Mass, Volume, Count, Money }
+enum fforest_claim::claim::support::SpatialSupport enum { Cell(fforest_core::ids::CellId), Stand(fforest_core::ids::StandId), Unit(fforest_core::ids::UnitId), Parcel(fforest_core::ids::ParcelId), Smz(fforest_core::ids::SmzId), Ownership(fforest_core::ids::OwnershipId), Basket(fforest_core::ids::BasketId), County(fforest_core::ids::Fips), Region(fforest_core::ids::RegionId), NonSpatial, FuzzedPoint(fforest_claim::claim::support::FuzzedPoint), SealedWorld { family: fforest_core::ids::FamilyDigest, draw: fforest_core::ids::DrawId } }
+enum fforest_claim::claim::support::SupportOp enum { Sum, Mean, Join }
+enum fforest_claim::claim::support::TemporalSupport enum { Instant(fforest_core::time::ForestTime), Span(fforest_core::units::Interval<fforest_core::time::ForestTime>), Period(fforest_core::time::PeriodId), Atemporal }
+enum fforest_claim::claim::support::WeightKind enum { Area, Mass, Volume, Count, Revenue }
+enum fforest_claim::derive::DesignKind enum { Randomized, Observational, QuasiExperimental }
+enum fforest_claim::derive::IdentificationFallback enum { ManskiBounds, PartialIdentification }
+enum fforest_claim::derive::TransformKind enum { ConversionCard(fforest_core::units::cards::ConversionCard), ExactRenderer { rule: fforest_core::units::RuleEditionId }, DesignEstimator, ModelKernel { calibration: core::option::Option<fforest_claim::claim::assess::CalibrationEvidence> }, CausalRecord { record: fforest_core::ids::Digest32, design: fforest_claim::derive::DesignKind }, SealedBranch { branch: fforest_core::ids::BranchRef }, Preserve }
+enum fforest_claim::envelope_summary::AllowlistLoadError enum { Subset(fforest_core::registry::SubsetViolation), InvalidData(fforest_core::refusal::Refusal) }
+enum fforest_claim::envelope_summary::CalibKind enum { ProspectivelyEvaluated, NoDetectedDrift, WithinTolerance, SkillDemonstrated, Uncalibrated, DriftAlarm, HindcastOnly, NotCalibratable }
+enum fforest_claim::envelope_summary::FamilyKind reexport fforest_core::units::evidence::FamilyKind
+enum fforest_claim::envelope_summary::NonDecisionReason enum { WorldNotReal, EmptyData, StateNotUsable, UuMissing, ClassTooWeak, CalibrationInadmissible, AboveCeiling, Unsealed }
+enum fforest_claim::envelope_summary::SealerState enum { Separated, Absent }
+enum fforest_claim::envelope_summary::TextSegment enum<'a> { SystemText(&'a str), Identifier(&'a str), UntrustedPayload(&'a str), AssertionPayload(&'a str), FlagKey(&'a str), Disclaimer(&'a str) }
+enum fforest_claim::envelope_summary::UuKind enum { RefClass, CatchAll, FlipMargin, NotDecisionRelevant }
+enum fforest_claim::envelope_summary::noclaim::AllowlistLoadError enum { Subset(fforest_core::registry::SubsetViolation), InvalidData(fforest_core::refusal::Refusal) }
+enum fforest_claim::envelope_summary::noclaim::TextSegment enum<'a> { SystemText(&'a str), Identifier(&'a str), UntrustedPayload(&'a str), AssertionPayload(&'a str), FlagKey(&'a str), Disclaimer(&'a str) }
+enum fforest_claim::guards::AoaVerdict enum { Inside, Outside, NoTrain }
+enum fforest_claim::guards::ClaimUse enum { Combined, CitedOnly }
+enum fforest_claim::guards::ConflictVerdict enum { Consistent { diff_lo: f64, diff_hi: f64, acceptance_region: core::option::Option<(f64, f64)>, false_conflict_rate: core::option::Option<f64> }, Conflict(fforest_core::refusal::Refusal), Unvalidated { reason: &'static str } }
+enum fforest_claim::guards::DecisionUse enum { DecisionCard(fforest_core::ids::Digest32), PlanCertificate(fforest_core::ids::Digest32), EffectReceipt(fforest_core::ids::Digest32), Gate(fforest_core::ids::GateId), RenderDecisionGrade }
+enum fforest_claim::guards::DocDigest enum { Cas(fforest_core::ids::Digest32), Sha256(fforest_core::ids::Sha256) }
+enum fforest_claim::guards::JointErrorLaw enum { EnclosureOnly, ExactDeclaredRounding { rounding_tolerance: f64 }, JointGaussian { sigma_a: f64, sigma_b: f64, cov_ab: f64, z_alpha: f64 }, PairedDraws { error_diffs: alloc::vec::Vec<f64>, alpha: f64 }, RegisteredRegion { lo: f64, hi: f64 }, Unquantified }
+enum fforest_claim::guards::Rendered enum { Value(fforest_claim::claim::card::ClaimCard), State(fforest_claim::claim::state::KnowledgeState), Refused(fforest_core::refusal::Refusal) }
+enum fforest_claim::guards::SourceSelection enum { RegisteredRule { rule: fforest_core::units::RuleEditionId }, AssertionSession { session: fforest_core::ids::Digest32 } }
+enum fforest_claim::guards::read::AoaVerdict enum { Inside, Outside, NoTrain }
+enum fforest_claim::guards::read::ClaimUse enum { Combined, CitedOnly }
+enum fforest_claim::guards::read::ConflictVerdict enum { Consistent { diff_lo: f64, diff_hi: f64, acceptance_region: core::option::Option<(f64, f64)>, false_conflict_rate: core::option::Option<f64> }, Conflict(fforest_core::refusal::Refusal), Unvalidated { reason: &'static str } }
+enum fforest_claim::guards::read::DocDigest enum { Cas(fforest_core::ids::Digest32), Sha256(fforest_core::ids::Sha256) }
+enum fforest_claim::guards::read::JointErrorLaw enum { EnclosureOnly, ExactDeclaredRounding { rounding_tolerance: f64 }, JointGaussian { sigma_a: f64, sigma_b: f64, cov_ab: f64, z_alpha: f64 }, PairedDraws { error_diffs: alloc::vec::Vec<f64>, alpha: f64 }, RegisteredRegion { lo: f64, hi: f64 }, Unquantified }
+enum fforest_claim::guards::read::Rendered enum { Value(fforest_claim::claim::card::ClaimCard), State(fforest_claim::claim::state::KnowledgeState), Refused(fforest_core::refusal::Refusal) }
+enum fforest_claim::guards::read::SourceSelection enum { RegisteredRule { rule: fforest_core::units::RuleEditionId }, AssertionSession { session: fforest_core::ids::Digest32 } }
+enum fforest_claim::guards::uu::DecisionUse enum { DecisionCard(fforest_core::ids::Digest32), PlanCertificate(fforest_core::ids::Digest32), EffectReceipt(fforest_core::ids::Digest32), Gate(fforest_core::ids::GateId), RenderDecisionGrade }
+enum fforest_claim::map::MapRequest enum { Card(fforest_core::ids::CardId), RawFactor(fforest_core::units::exact::ExactQty) }
+enum fforest_claim::measurand::FamilyTransform enum<'a> { Renderer { rule: &'a fforest_core::units::RuleEditionId }, Card(&'a fforest_core::units::cards::ConversionCard), Causal(&'a fforest_claim::measurand::causal::CausalAdmission), Branch(fforest_core::ids::BranchRef) }
+enum fforest_claim::measurand::MeasurandFamily enum { World, Contract { rule: fforest_core::units::RuleEditionId }, Counterfactual { branch: fforest_core::ids::BranchRef }, PopulationEffect { evidence: fforest_core::ids::Digest32 }, ModelContrast { branch: fforest_core::ids::BranchRef } }
+enum fforest_claim::measurand::causal::AssignUnit enum { Individual, Cluster { clusters: fforest_core::ids::Digest32 } }
+enum fforest_claim::measurand::causal::Assignment enum { Randomized { unit: fforest_claim::measurand::causal::AssignUnit, blocks: core::option::Option<fforest_core::ids::Digest32>, protocol: fforest_core::ids::Digest32 }, Observational { unit: fforest_claim::measurand::causal::AssignUnit } }
+enum fforest_claim::measurand::causal::EstimateError enum { Refused(fforest_core::refusal::Refusal), Arithmetic(fforest_core::money::wide::WideError), Quantity(fforest_core::units::application::CardApplyError), Unit(fforest_core::units::UnitsError), UnsupportedQuantityContext(fforest_core::units::QuantityKind) }
+enum fforest_claim::measurand::causal::Identification enum { Randomization, Adjustment { covariates: fforest_core::ids::Digest32, overlap: fforest_core::ids::Digest32 }, Partial { bounds: fforest_core::ids::Digest32 }, Unidentified }
+enum fforest_claim::measurand::causal::Interference enum { Absent { why: fforest_core::ids::JustificationId }, WithinCluster, Exposure { mapping: fforest_core::ids::Digest32 }, Unmodelled }
+enum fforest_claim::read::View enum { Card, Full }
+enum fforest_claim::robust::BoundingCase enum { UnboundedDependency { dep: fforest_core::ids::Digest32 }, BoxWitness { box_index: usize, argmin: alloc::collections::btree::map::BTreeMap<fforest_core::ids::Digest32, fforest_claim::robust::EndpointChoice>, argmax: alloc::collections::btree::map::BTreeMap<fforest_core::ids::Digest32, fforest_claim::robust::EndpointChoice>, lower: fforest_core::units::ratio::Ratio, upper: fforest_core::units::ratio::Ratio }, FiniteMemberWitness { member_index: usize, value: core::option::Option<fforest_core::units::ratio::Ratio>, a_feasible: bool, b_feasible: bool }, InfeasibleBox { box_index: usize, a_feasible: bool, b_feasible: bool } }
+enum fforest_claim::robust::EndpointChoice enum { Lo, Hi }
+enum fforest_claim::robust::Preferred enum { A, B }
+enum fforest_claim::robust::RobustnessOutcome enum { Certified { preferred: fforest_claim::robust::Preferred, exact_cancellation: bool, certificate: fforest_claim::robust::DecisionRobustness, expression: fforest_claim::robust::NormalizedExpression, joint_domain: fforest_claim::robust::JointBoxDomain, checked_proof: fforest_claim::robust::CheckedProof }, Indeterminate { enclosure: core::option::Option<(fforest_core::units::ratio::Ratio, fforest_core::units::ratio::Ratio)>, bounding_cases: alloc::vec::Vec<fforest_claim::robust::BoundingCase>, expression: fforest_claim::robust::NormalizedExpression, joint_domain: core::option::Option<fforest_claim::robust::JointBoxDomain>, checked_proof: core::option::Option<fforest_claim::robust::CheckedProof> } }
+enum fforest_claim::units_json::CalendarShowRef enum<'a> { Site(&'a fforest_core::time::calendar::SiteCalendar), Source(&'a fforest_core::time::calendar::ReportingCalendar), Growth(&'a fforest_core::time::calendar::GrowthCalendar) }
+enum fforest_claim::uu::RefClassLoadError enum { Subset(fforest_core::registry::SubsetViolation), InvalidData(fforest_core::refusal::Refusal) }
+enum fforest_claim::uu::UuTerm enum { RefClass { class: fforest_core::ids::RefClassId, eps: fforest_core::units::ratio::Ratio }, CatchAll { h0: fforest_core::units::ratio::Ratio }, FlipMargin(fforest_core::units::evidence::FlipMargin), NotDecisionRelevant { why: fforest_core::ids::JustificationId } }
+fn fforest_claim::AffineTerm::from_claim fn(claim: &fforest_claim::claim::Claim, realization: fforest_core::ids::Digest32, expression_id: fforest_core::ids::Digest32, coef: fforest_core::units::ratio::Ratio) -> Self
+fn fforest_claim::AffineTerm::identical_dependency fn(&self, other: &Self) -> bool
+fn fforest_claim::AffineTotal::new fn(constant: fforest_core::units::exact::ExactQty, terms: alloc::vec::Vec<fforest_claim::robust::AffineTerm>) -> Self
+fn fforest_claim::AncestorRoots::extend_from fn(&mut self, other: &Self)
+fn fforest_claim::AoaSource::verdict fn(&self, aoa: fforest_core::ids::AoaId) -> fforest_claim::guards::read::AoaVerdict
+fn fforest_claim::CalCertScope::compute fn(horizon: fforest_core::units::Interval<fforest_core::time::ForestTime>, metrics: &[fforest_core::ids::Digest32], population: fforest_core::ids::Digest32, segment: fforest_core::ids::Digest32) -> Self
+fn fforest_claim::CalCertScope::compute_interval fn(horizon: fforest_core::time::TimeInterval, metrics: &[fforest_core::ids::Digest32], population: fforest_core::ids::Digest32, segment: fforest_core::ids::Digest32) -> Self
+fn fforest_claim::CalCertScope::digest const fn(self) -> fforest_core::ids::Digest32
+fn fforest_claim::CalibKind::as_str const fn(self) -> &'static str
+fn fforest_claim::CalibKind::of_flag fn(flag: &fforest_claim::claim::calibration::CalibrationFlag) -> Self
+fn fforest_claim::CalibrationEvidence::baseline const fn(&self) -> core::option::Option<fforest_core::ids::ForecastId>
+fn fforest_claim::CalibrationEvidence::certificate const fn(&self) -> core::option::Option<fforest_core::ids::Digest32>
+fn fforest_claim::CalibrationEvidence::kind const fn(&self) -> fforest_claim::claim::assess::CalibEvidenceKind
+fn fforest_claim::CalibrationEvidence::record const fn(&self) -> fforest_core::ids::CalibRecordId
+fn fforest_claim::CalibrationEvidence::scope const fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::CalibrationEvidence::segment const fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::CalibrationEvidence::split const fn(&self) -> core::option::Option<fforest_core::ids::VintageSplitId>
+fn fforest_claim::CalibrationEvidence::verified fn(record: fforest_core::ids::CalibRecordId, kind: fforest_claim::claim::assess::CalibEvidenceKind, scope: fforest_core::ids::Digest32, segment: fforest_core::ids::Digest32, baseline: core::option::Option<fforest_core::ids::ForecastId>, split: core::option::Option<fforest_core::ids::VintageSplitId>, certificate: core::option::Option<fforest_core::ids::Digest32>) -> Self
+fn fforest_claim::CheckedProof::digest fn(&self) -> core::result::Result<fforest_core::ids::Digest32, fforest_core::refusal::Refusal>
+fn fforest_claim::CheckedProof::from_p8_bytes fn(bytes: &[u8]) -> core::result::Result<Self, fforest_core::refusal::Refusal>
+fn fforest_claim::CheckedProof::p8_bytes fn(&self) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::Claim::enclosure_certified const fn(&self) -> bool
+fn fforest_claim::Claim::evidence fn(&self) -> &fforest_core::units::evidence::EvidenceClass
+fn fforest_claim::Claim::new fn(draft: fforest_claim::claim::ClaimDraft, inputs: &[&fforest_claim::claim::Claim], cap: fforest_claim::claim::TransformCap) -> core::result::Result<Self, fforest_core::refusal::Refusal>
+fn fforest_claim::Claim::verify fn(&self) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::ClaimAssessment::anchor fn(&self) -> &fforest_core::ids::Anchor
+fn fforest_claim::ClaimAssessment::as_of const fn(&self) -> fforest_core::time::ForestTime
+fn fforest_claim::ClaimAssessment::authority fn(&self) -> &fforest_claim::claim::assess::Authority
+fn fforest_claim::ClaimAssessment::calibration fn(&self) -> &[fforest_claim::claim::calibration::CalibrationFlag]
+fn fforest_claim::ClaimAssessment::claim const fn(&self) -> fforest_core::ids::ClaimId
+fn fforest_claim::ClaimAssessment::color fn(&self) -> &fforest_core::units::color::Color
+fn fforest_claim::ClaimAssessment::digest fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::ClaimAssessment::p8_bytes fn(&self) -> alloc::vec::Vec<u8>
+fn fforest_claim::ClaimAssessment::policy const fn(&self) -> fforest_core::ids::PolicyDigest
+fn fforest_claim::ClaimAssessment::state const fn(&self) -> fforest_claim::claim::state::KnowledgeState
+fn fforest_claim::ClaimCard::class fn(&self) -> &fforest_core::units::evidence::EvidenceClass
+fn fforest_claim::ClaimCard::id const fn(&self) -> fforest_core::ids::ClaimId
+fn fforest_claim::ClaimCard::p8_bytes fn(&self) -> alloc::vec::Vec<u8>
+fn fforest_claim::ClaimCard::range fn(&self) -> core::option::Option<&fforest_claim::claim::interval::ClaimInterval>
+fn fforest_claim::ClaimCard::render fn(claim: &fforest_claim::claim::Claim, assessment: &fforest_claim::claim::assess::ClaimAssessment) -> Self
+fn fforest_claim::ClaimCard::state const fn(&self) -> fforest_claim::claim::state::KnowledgeState
+fn fforest_claim::ClaimCard::unit const fn(&self) -> fforest_core::units::MeasUnit
+fn fforest_claim::ClaimCard::uu fn(&self) -> core::option::Option<&fforest_claim::uu::UuTerm>
+fn fforest_claim::DecisionRobustness::a const fn(&self) -> fforest_core::ids::ClaimRef
+fn fforest_claim::DecisionRobustness::b const fn(&self) -> fforest_core::ids::ClaimRef
+fn fforest_claim::DecisionRobustness::checked_proof const fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::DecisionRobustness::contrast fn(&self) -> &fforest_claim::claim::interval::ClaimInterval
+fn fforest_claim::DecisionRobustness::decision const fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::DecisionRobustness::digest fn(&self) -> core::result::Result<fforest_core::ids::Digest32, fforest_core::refusal::Refusal>
+fn fforest_claim::DecisionRobustness::expression const fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::DecisionRobustness::from_p8_bytes fn(bytes: &[u8]) -> core::result::Result<Self, fforest_core::refusal::Refusal>
+fn fforest_claim::DecisionRobustness::joint_domain const fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::DecisionRobustness::p8_bytes fn(&self) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::DeriveInput::new impl<'a> fforest_claim::derive::DeriveInput<'a> :: const fn(claim: &'a fforest_claim::claim::Claim, assessment: &'a fforest_claim::claim::assess::ClaimAssessment, edge: fforest_claim::claim::evidence::EdgeKind) -> Self
+fn fforest_claim::DeriveInput::with_indices impl<'a> fforest_claim::derive::DeriveInput<'a> :: const fn(self, indices: &'a [u64]) -> Self
+fn fforest_claim::DesignKind::from_assignment const fn(assignment: &fforest_claim::measurand::causal::Assignment) -> Self
+fn fforest_claim::EndpointChoice::as_str const fn(self) -> &'static str
+fn fforest_claim::EpistemicFold::to_env_json fn(&self) -> alloc::vec::Vec<u8>
+fn fforest_claim::ExactBoxInterval::new fn(lo: fforest_core::units::exact::ExactQty, hi: fforest_core::units::exact::ExactQty) -> core::result::Result<Self, fforest_core::refusal::Refusal>
+fn fforest_claim::FloorTable::h_min fn(&self, family_tag: &str) -> fforest_core::units::ratio::Ratio
+fn fforest_claim::FloorTable::load fn(bytes: &[u8]) -> core::result::Result<Self, fforest_claim::uu::RefClassLoadError>
+fn fforest_claim::FloorTable::rows fn(&self) -> alloc::vec::Vec<fforest_claim::uu::UuFloorRow>
+fn fforest_claim::JointBoxDomain::digest fn(&self) -> core::result::Result<fforest_core::ids::Digest32, fforest_core::refusal::Refusal>
+fn fforest_claim::JointBoxDomain::from_claims fn(normalized: &fforest_claim::robust::NormalizedContrast, claims_by_id: &alloc::collections::btree::map::BTreeMap<fforest_core::ids::ClaimId, &fforest_claim::claim::Claim>) -> core::option::Option<Self>
+fn fforest_claim::JointBoxDomain::from_p8_bytes fn(bytes: &[u8]) -> core::result::Result<Self, fforest_core::refusal::Refusal>
+fn fforest_claim::JointBoxDomain::new fn(bounds: alloc::collections::btree::map::BTreeMap<fforest_core::ids::Digest32, fforest_claim::robust::ExactBoxInterval>) -> core::result::Result<Self, fforest_core::refusal::Refusal>
+fn fforest_claim::JointBoxDomain::p8_bytes fn(&self) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::KnowledgeState::as_str const fn(self) -> &'static str
+fn fforest_claim::KnowledgeState::join fn(self, other: Self) -> Self
+fn fforest_claim::KnowledgeState::permits_number const fn(self) -> bool
+fn fforest_claim::NoClaimAllowlist::load fn(bytes: &[u8]) -> core::result::Result<Self, fforest_claim::envelope_summary::noclaim::AllowlistLoadError>
+fn fforest_claim::NoClaimFlags::encode_json fn(&self) -> alloc::vec::Vec<u8>
+fn fforest_claim::NoClaimTemplate::compute_digest fn(verb: &fforest_core::ids::VerbId, template: &str) -> fforest_core::ids::Digest32
+fn fforest_claim::NoClaimTemplate::new fn(verb: fforest_core::ids::VerbId, template: impl core::convert::Into<alloc::string::String>) -> Self
+fn fforest_claim::NonDecisionReason::as_str const fn(self) -> &'static str
+fn fforest_claim::NormalizedExpression::digest fn(&self) -> core::result::Result<fforest_core::ids::Digest32, fforest_core::refusal::Refusal>
+fn fforest_claim::NormalizedExpression::eval_point_exact fn(&self, point: &alloc::collections::btree::map::BTreeMap<fforest_core::ids::Digest32, fforest_core::units::exact::ExactQty>) -> core::result::Result<fforest_core::units::ratio::Ratio, fforest_core::refusal::Refusal>
+fn fforest_claim::NormalizedExpression::from_p8_bytes fn(bytes: &[u8]) -> core::result::Result<Self, fforest_core::refusal::Refusal>
+fn fforest_claim::NormalizedExpression::p8_bytes fn(&self) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::NormalizedExpression::validate fn(&self) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::RefClassLoadError::code fn(&self) -> fforest_core::refusal::RefusalCode
+fn fforest_claim::RefClassLoadError::exit fn(&self) -> fforest_core::refusal::ExitCode
+fn fforest_claim::RefClassRegistry::get fn(&self, id: &fforest_core::ids::RefClassId) -> core::option::Option<&fforest_claim::uu::RefClassRow>
+fn fforest_claim::RefClassRegistry::is_empty fn(&self) -> bool
+fn fforest_claim::RefClassRegistry::list fn(&self) -> &[fforest_claim::uu::RefClassRow]
+fn fforest_claim::RefClassRegistry::load fn(bytes: &[u8]) -> core::result::Result<Self, fforest_claim::uu::RefClassLoadError>
+fn fforest_claim::RefClassRow::validate fn(&self) -> core::result::Result<(), fforest_core::canonical::Error>
+fn fforest_claim::Rendered::is_value const fn(&self) -> bool
+fn fforest_claim::Rendered::to_value fn(&self) -> fforest_core::canonical::Value
+fn fforest_claim::SystemText::from_segments impl<'a> fforest_claim::envelope_summary::noclaim::SystemText<'a> :: fn(segments: alloc::vec::Vec<fforest_claim::envelope_summary::noclaim::TextSegment<'a>>) -> Self
+fn fforest_claim::SystemText::plain impl<'a> fforest_claim::envelope_summary::noclaim::SystemText<'a> :: fn(text: &'a str) -> Self
+fn fforest_claim::TransformCap::assertion fn(transform: fforest_core::ids::Digest32) -> Self
+fn fforest_claim::TransformCap::ceiling fn(&self) -> &fforest_core::units::evidence::EvidenceClass
+fn fforest_claim::TransformCap::enclosure_certified const fn(&self) -> bool
+fn fforest_claim::TransformCap::transform const fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::UuFloorRow::validate fn(&self) -> core::result::Result<(), fforest_core::canonical::Error>
+fn fforest_claim::UuKind::as_str const fn(self) -> &'static str
+fn fforest_claim::UuKind::of_term fn(term: &fforest_claim::uu::UuTerm) -> Self
+fn fforest_claim::VerifiedHumanAct::act const fn(&self) -> fforest_core::ids::HumanActId
+fn fforest_claim::VerifiedHumanAct::scope const fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::VerifiedHumanAct::signer fn(&self) -> &fforest_core::ids::Principal
+fn fforest_claim::VerifiedHumanAct::verified fn(act: fforest_core::ids::HumanActId, signer: fforest_core::ids::Principal, scope: fforest_core::ids::Digest32) -> Self
+fn fforest_claim::absence::AbsenceError::code const fn(&self) -> fforest_core::refusal::RefusalCode
+fn fforest_claim::absence::AbsenceError::locator fn(&self) -> alloc::string::String
+fn fforest_claim::absence::AbsenceError::to_refusal fn(&self) -> fforest_core::refusal::Refusal
+fn fforest_claim::absence::ClearanceOk::at fn(&self) -> fforest_core::time::ForestTime
+fn fforest_claim::absence::ClearanceOk::coverage fn(&self) -> fforest_core::units::ratio::Ratio
+fn fforest_claim::absence::ClearanceOk::expires fn(&self) -> fforest_core::time::ForestTime
+fn fforest_claim::absence::ClearanceOk::sensitivity fn(&self) -> fforest_core::units::ratio::Ratio
+fn fforest_claim::absence::ClearancePolicy::check fn(&self) -> core::result::Result<(), fforest_claim::absence::AbsenceError>
+fn fforest_claim::absence::ClearancePolicy::new fn(q_min: fforest_core::units::ratio::Ratio, min_coverage: fforest_core::units::ratio::Ratio, decay: fforest_core::units::evidence::DecayLaw) -> core::result::Result<Self, fforest_claim::absence::AbsenceError>
+fn fforest_claim::absence::ClearancePolicy::with_default_q_min fn(min_coverage: fforest_core::units::ratio::Ratio, decay: fforest_core::units::evidence::DecayLaw) -> core::result::Result<Self, fforest_claim::absence::AbsenceError>
+fn fforest_claim::absence::Coverage::fraction fn(self) -> core::result::Result<fforest_core::units::ratio::Ratio, fforest_claim::absence::AbsenceError>
+fn fforest_claim::absence::Coverage::new fn(surveyed_cm2: u64, unit_cm2: u64) -> core::result::Result<Self, fforest_claim::absence::AbsenceError>
+fn fforest_claim::absence::ObservationModel::check fn(&self) -> core::result::Result<(), fforest_claim::absence::AbsenceError>
+fn fforest_claim::absence::ObservationModel::digest fn(&self) -> core::result::Result<fforest_core::ids::Digest32, fforest_core::canonical::Error>
+fn fforest_claim::absence::ObservationModel::new fn(q: fforest_core::units::ratio::Ratio, f: fforest_core::units::ratio::Ratio, correlated_group: core::option::Option<fforest_core::ids::Digest32>) -> core::result::Result<Self, fforest_claim::absence::AbsenceError>
+fn fforest_claim::absence::OccupancyTransition::check fn(&self) -> core::result::Result<(), fforest_claim::absence::AbsenceError>
+fn fforest_claim::absence::OccupancyTransition::digest fn(&self) -> core::result::Result<fforest_core::ids::Digest32, fforest_core::canonical::Error>
+fn fforest_claim::absence::SurveyLikelihood::clearance_expires const fn(&self) -> fforest_core::time::ForestTime
+fn fforest_claim::absence::SurveyLikelihood::effort const fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::absence::SurveyLikelihood::footprint fn(&self) -> &fforest_claim::claim::support::Support
+fn fforest_claim::absence::SurveyLikelihood::new fn(observed: fforest_core::time::TimeInterval, footprint: fforest_claim::claim::support::Support, effort: fforest_core::ids::Digest32, observation_model: fforest_core::ids::Digest32, transition_model: core::option::Option<fforest_core::ids::Digest32>, clearance_expires: fforest_core::time::ForestTime) -> core::result::Result<Self, fforest_core::refusal::Refusal>
+fn fforest_claim::absence::SurveyLikelihood::observation_model const fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::absence::SurveyLikelihood::observed const fn(&self) -> fforest_core::time::TimeInterval
+fn fforest_claim::absence::SurveyLikelihood::transition_model const fn(&self) -> core::option::Option<fforest_core::ids::Digest32>
+fn fforest_claim::absence::a4_occupancy_interval fn(meta: fforest_claim::claim::interval::IntervalMetadata) -> core::result::Result<fforest_claim::claim::interval::ClaimInterval, fforest_core::refusal::Refusal>
+fn fforest_claim::absence::a4_occupancy_representation fn(meta: fforest_claim::claim::interval::IntervalMetadata) -> core::result::Result<fforest_claim::claim::representation::Representation, fforest_core::refusal::Refusal>
+fn fforest_claim::absence::classify fn(f: &fforest_claim::absence::EffortFacts) -> core::result::Result<fforest_claim::claim::state::AbsenceClass, fforest_claim::absence::AbsenceError>
+fn fforest_claim::absence::classify_partial_unit fn(facts: &fforest_claim::absence::EffortFacts, surveyed: &fforest_claim::claim::support::Support, unit: &fforest_claim::claim::support::Support, remainder: &fforest_claim::claim::support::Support, atoms: &dyn fforest_claim::claim::support::SupportAtoms) -> core::result::Result<alloc::vec::Vec<(fforest_claim::claim::support::Support, fforest_claim::claim::state::AbsenceClass, u64)>, fforest_core::refusal::Refusal>
+fn fforest_claim::absence::clearance fn(facts: &fforest_claim::absence::ClearanceFacts, m: &fforest_claim::absence::ObservationModel, c: &fforest_claim::absence::ClearancePolicy, at: fforest_core::time::ForestTime) -> core::result::Result<fforest_claim::absence::ClearanceOk, fforest_claim::absence::AbsenceError>
+fn fforest_claim::absence::clearance_survey fn(s: &fforest_claim::absence::SurveyLikelihood, m: &fforest_claim::absence::ObservationModel, c: &fforest_claim::absence::ClearancePolicy, unit: &fforest_claim::claim::support::Support, at: fforest_core::time::ForestTime, in_season: bool, observation: fforest_claim::absence::SurveyObservation, atoms: &dyn fforest_claim::claim::support::SupportAtoms) -> core::result::Result<fforest_claim::absence::ClearanceOk, fforest_core::refusal::Refusal>
+fn fforest_claim::absence::decode_clearance_policy fn(bytes: &[u8]) -> core::result::Result<fforest_claim::absence::ClearancePolicy, fforest_core::refusal::Refusal>
+fn fforest_claim::absence::default_expiry fn(observed: &fforest_core::time::TimeInterval, cal: &fforest_core::time::calendar::GrowthCalendar) -> core::result::Result<fforest_core::time::ForestTime, fforest_core::refusal::Refusal>
+fn fforest_claim::absence::posterior_after_negative fn(prior: fforest_core::units::ratio::Ratio, m: &fforest_claim::absence::ObservationModel) -> core::result::Result<fforest_core::units::ratio::Ratio, fforest_claim::absence::AbsenceError>
+fn fforest_claim::absence::posterior_repeats fn(prior: fforest_core::units::ratio::Ratio, visits: &[fforest_claim::absence::ObservationModel], joint: &[fforest_claim::absence::JointLawRow]) -> core::result::Result<fforest_core::units::ratio::Ratio, fforest_claim::absence::AbsenceError>
+fn fforest_claim::absence::present_occupancy fn(p: fforest_core::units::ratio::Ratio, transition: core::option::Option<&fforest_claim::absence::OccupancyTransition>) -> core::result::Result<fforest_core::units::Interval<fforest_core::units::ratio::Ratio>, fforest_claim::absence::AbsenceError>
+fn fforest_claim::absence::present_occupancy_interval fn(p: fforest_core::units::ratio::Ratio, transition: core::option::Option<&fforest_claim::absence::OccupancyTransition>, meta: fforest_claim::claim::interval::IntervalMetadata) -> core::result::Result<fforest_claim::claim::interval::ClaimInterval, fforest_core::refusal::Refusal>
+fn fforest_claim::absence::propagate fn(p: fforest_core::units::ratio::Ratio, extinction: fforest_core::units::ratio::Ratio, colonization: fforest_core::units::ratio::Ratio) -> core::result::Result<fforest_core::units::ratio::Ratio, fforest_claim::absence::AbsenceError>
+fn fforest_claim::absence::surveylik::decode fn(bytes: &[u8]) -> core::result::Result<fforest_claim::absence::SurveyLikelihood, fforest_core::refusal::Refusal>
+fn fforest_claim::absence::surveylik::digest fn(s: &fforest_claim::absence::SurveyLikelihood) -> fforest_core::ids::Digest32
+fn fforest_claim::absence::surveylik::encode fn(s: &fforest_claim::absence::SurveyLikelihood) -> alloc::vec::Vec<u8>
+fn fforest_claim::assess fn(claim: &fforest_claim::claim::Claim, at: fforest_claim::claim::state::AssessAt, inputs: &[&fforest_claim::claim::assess::ClaimAssessment], ev: &fforest_claim::claim::assess::AssessEvidence<'_>) -> core::result::Result<fforest_claim::claim::assess::ClaimAssessment, fforest_core::refusal::Refusal>
+fn fforest_claim::assess::CalibrationEvidence::baseline const fn(&self) -> core::option::Option<fforest_core::ids::ForecastId>
+fn fforest_claim::assess::CalibrationEvidence::certificate const fn(&self) -> core::option::Option<fforest_core::ids::Digest32>
+fn fforest_claim::assess::CalibrationEvidence::kind const fn(&self) -> fforest_claim::claim::assess::CalibEvidenceKind
+fn fforest_claim::assess::CalibrationEvidence::record const fn(&self) -> fforest_core::ids::CalibRecordId
+fn fforest_claim::assess::CalibrationEvidence::scope const fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::assess::CalibrationEvidence::segment const fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::assess::CalibrationEvidence::split const fn(&self) -> core::option::Option<fforest_core::ids::VintageSplitId>
+fn fforest_claim::assess::CalibrationEvidence::verified fn(record: fforest_core::ids::CalibRecordId, kind: fforest_claim::claim::assess::CalibEvidenceKind, scope: fforest_core::ids::Digest32, segment: fforest_core::ids::Digest32, baseline: core::option::Option<fforest_core::ids::ForecastId>, split: core::option::Option<fforest_core::ids::VintageSplitId>, certificate: core::option::Option<fforest_core::ids::Digest32>) -> Self
+fn fforest_claim::assess::ClaimAssessment::anchor fn(&self) -> &fforest_core::ids::Anchor
+fn fforest_claim::assess::ClaimAssessment::as_of const fn(&self) -> fforest_core::time::ForestTime
+fn fforest_claim::assess::ClaimAssessment::authority fn(&self) -> &fforest_claim::claim::assess::Authority
+fn fforest_claim::assess::ClaimAssessment::calibration fn(&self) -> &[fforest_claim::claim::calibration::CalibrationFlag]
+fn fforest_claim::assess::ClaimAssessment::claim const fn(&self) -> fforest_core::ids::ClaimId
+fn fforest_claim::assess::ClaimAssessment::color fn(&self) -> &fforest_core::units::color::Color
+fn fforest_claim::assess::ClaimAssessment::digest fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::assess::ClaimAssessment::p8_bytes fn(&self) -> alloc::vec::Vec<u8>
+fn fforest_claim::assess::ClaimAssessment::policy const fn(&self) -> fforest_core::ids::PolicyDigest
+fn fforest_claim::assess::ClaimAssessment::state const fn(&self) -> fforest_claim::claim::state::KnowledgeState
+fn fforest_claim::assess::VerifiedHumanAct::act const fn(&self) -> fforest_core::ids::HumanActId
+fn fforest_claim::assess::VerifiedHumanAct::scope const fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::assess::VerifiedHumanAct::signer fn(&self) -> &fforest_core::ids::Principal
+fn fforest_claim::assess::VerifiedHumanAct::verified fn(act: fforest_core::ids::HumanActId, signer: fforest_core::ids::Principal, scope: fforest_core::ids::Digest32) -> Self
+fn fforest_claim::assess::assess fn(claim: &fforest_claim::claim::Claim, at: fforest_claim::claim::state::AssessAt, inputs: &[&fforest_claim::claim::assess::ClaimAssessment], ev: &fforest_claim::claim::assess::AssessEvidence<'_>) -> core::result::Result<fforest_claim::claim::assess::ClaimAssessment, fforest_core::refusal::Refusal>
+fn fforest_claim::assess::claim_scope fn(claim: &fforest_claim::claim::Claim) -> fforest_core::ids::Digest32
+fn fforest_claim::bound_contrast fn(req: &fforest_claim::robust::ContrastRequest, expr: &fforest_claim::robust::NormalizedExpression, domain: &fforest_claim::robust::JointBoxDomain, a_feasible: bool, b_feasible: bool) -> core::result::Result<fforest_claim::robust::RobustnessOutcome, fforest_core::refusal::Refusal>
+fn fforest_claim::bound_contrast_finite fn(req: &fforest_claim::robust::ContrastRequest, expr: &fforest_claim::robust::NormalizedExpression, members: &[fforest_claim::robust::FiniteMember]) -> core::result::Result<fforest_claim::robust::RobustnessOutcome, fforest_core::refusal::Refusal>
+fn fforest_claim::bound_contrast_over_boxes fn(req: &fforest_claim::robust::ContrastRequest, expr: &fforest_claim::robust::NormalizedExpression, cover: &[fforest_claim::robust::CoverBox]) -> core::result::Result<fforest_claim::robust::RobustnessOutcome, fforest_core::refusal::Refusal>
+fn fforest_claim::catch_all_debit fn(h0: &fforest_core::units::ratio::Ratio, h_min: &fforest_core::units::ratio::Ratio) -> core::result::Result<fforest_core::units::ratio::Ratio, fforest_core::refusal::Refusal>
+fn fforest_claim::check_aoa fn(claim: &fforest_claim::claim::Claim, source: core::option::Option<&dyn fforest_claim::guards::read::AoaSource>) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::check_ensemble_join fn(inputs: &[fforest_claim::derive::DeriveInput<'_>]) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::check_independence fn(assertion: &fforest_claim::claim::Claim, source: &fforest_claim::claim::Claim, graph: &alloc::collections::btree::map::BTreeMap<fforest_core::ids::ClaimId, &fforest_claim::claim::Claim>, selection: &fforest_claim::guards::read::SourceSelection, extra_assertion_roots: core::option::Option<&fforest_claim::guards::read::AncestorRoots>, extra_source_roots: core::option::Option<&fforest_claim::guards::read::AncestorRoots>) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::check_received_flags fn(bytes: &[u8]) -> core::result::Result<fforest_claim::envelope_summary::NoClaimFlags, fforest_core::refusal::Refusal>
+fn fforest_claim::check_received_flags_quarantined fn(bytes: &[u8]) -> core::result::Result<fforest_claim::envelope_summary::NoClaimFlags, fforest_claim::envelope_summary::QuarantinedFlagViolation>
+fn fforest_claim::check_uu fn(claim: &fforest_claim::claim::Claim, presented: &[&fforest_claim::uu::UuTerm], use_: &fforest_claim::guards::uu::DecisionUse, refclass: &fforest_claim::uu::RefClassRegistry, floors: &fforest_claim::uu::FloorTable) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::check_uu_with_verbs fn(claim: &fforest_claim::claim::Claim, presented: &[&fforest_claim::uu::UuTerm], use_: &fforest_claim::guards::uu::DecisionUse, refclass: &fforest_claim::uu::RefClassRegistry, floors: &fforest_claim::uu::FloorTable, verbs: &fforest_core::refusal::commands::VerbTable) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::check_world fn(claim: &fforest_claim::claim::Claim, verb_world: &fforest_core::ids::context::WorldKind, use_: fforest_claim::guards::read::ClaimUse) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::check_world_join fn(a: &fforest_core::ids::context::WorldKind, b: &fforest_core::ids::context::WorldKind) -> core::result::Result<fforest_core::ids::context::WorldKind, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::AbsenceClass::state fn(self) -> fforest_claim::claim::state::KnowledgeState
+fn fforest_claim::claim::CalibrationEvidence::baseline const fn(&self) -> core::option::Option<fforest_core::ids::ForecastId>
+fn fforest_claim::claim::CalibrationEvidence::certificate const fn(&self) -> core::option::Option<fforest_core::ids::Digest32>
+fn fforest_claim::claim::CalibrationEvidence::kind const fn(&self) -> fforest_claim::claim::assess::CalibEvidenceKind
+fn fforest_claim::claim::CalibrationEvidence::record const fn(&self) -> fforest_core::ids::CalibRecordId
+fn fforest_claim::claim::CalibrationEvidence::scope const fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::claim::CalibrationEvidence::segment const fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::claim::CalibrationEvidence::split const fn(&self) -> core::option::Option<fforest_core::ids::VintageSplitId>
+fn fforest_claim::claim::CalibrationEvidence::verified fn(record: fforest_core::ids::CalibRecordId, kind: fforest_claim::claim::assess::CalibEvidenceKind, scope: fforest_core::ids::Digest32, segment: fforest_core::ids::Digest32, baseline: core::option::Option<fforest_core::ids::ForecastId>, split: core::option::Option<fforest_core::ids::VintageSplitId>, certificate: core::option::Option<fforest_core::ids::Digest32>) -> Self
+fn fforest_claim::claim::Claim::enclosure_certified const fn(&self) -> bool
+fn fforest_claim::claim::Claim::evidence fn(&self) -> &fforest_core::units::evidence::EvidenceClass
+fn fforest_claim::claim::Claim::new fn(draft: fforest_claim::claim::ClaimDraft, inputs: &[&fforest_claim::claim::Claim], cap: fforest_claim::claim::TransformCap) -> core::result::Result<Self, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::Claim::verify fn(&self) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::claim::ClaimAssessment::anchor fn(&self) -> &fforest_core::ids::Anchor
+fn fforest_claim::claim::ClaimAssessment::as_of const fn(&self) -> fforest_core::time::ForestTime
+fn fforest_claim::claim::ClaimAssessment::authority fn(&self) -> &fforest_claim::claim::assess::Authority
+fn fforest_claim::claim::ClaimAssessment::calibration fn(&self) -> &[fforest_claim::claim::calibration::CalibrationFlag]
+fn fforest_claim::claim::ClaimAssessment::claim const fn(&self) -> fforest_core::ids::ClaimId
+fn fforest_claim::claim::ClaimAssessment::color fn(&self) -> &fforest_core::units::color::Color
+fn fforest_claim::claim::ClaimAssessment::digest fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::claim::ClaimAssessment::p8_bytes fn(&self) -> alloc::vec::Vec<u8>
+fn fforest_claim::claim::ClaimAssessment::policy const fn(&self) -> fforest_core::ids::PolicyDigest
+fn fforest_claim::claim::ClaimAssessment::state const fn(&self) -> fforest_claim::claim::state::KnowledgeState
+fn fforest_claim::claim::ClaimCard::class fn(&self) -> &fforest_core::units::evidence::EvidenceClass
+fn fforest_claim::claim::ClaimCard::id const fn(&self) -> fforest_core::ids::ClaimId
+fn fforest_claim::claim::ClaimCard::p8_bytes fn(&self) -> alloc::vec::Vec<u8>
+fn fforest_claim::claim::ClaimCard::range fn(&self) -> core::option::Option<&fforest_claim::claim::interval::ClaimInterval>
+fn fforest_claim::claim::ClaimCard::render fn(claim: &fforest_claim::claim::Claim, assessment: &fforest_claim::claim::assess::ClaimAssessment) -> Self
+fn fforest_claim::claim::ClaimCard::state const fn(&self) -> fforest_claim::claim::state::KnowledgeState
+fn fforest_claim::claim::ClaimCard::unit const fn(&self) -> fforest_core::units::MeasUnit
+fn fforest_claim::claim::ClaimCard::uu fn(&self) -> core::option::Option<&fforest_claim::uu::UuTerm>
+fn fforest_claim::claim::ClaimInterval::conditioning fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::claim::ClaimInterval::contains fn(&self, value: fforest_core::units::exact::ExactQty) -> core::result::Result<bool, fforest_claim::claim::interval::IntervalError>
+fn fforest_claim::claim::ClaimInterval::ends fn(&self) -> fforest_claim::claim::interval::IntervalEnds
+fn fforest_claim::claim::ClaimInterval::horizon fn(&self) -> fforest_core::time::TimeInterval
+fn fforest_claim::claim::ClaimInterval::kind fn(&self) -> fforest_claim::claim::interval::IntervalKind
+fn fforest_claim::claim::ClaimInterval::level fn(&self) -> core::option::Option<fforest_core::units::ratio::Ratio>
+fn fforest_claim::claim::ClaimInterval::metadata fn(&self) -> &fforest_claim::claim::interval::IntervalMetadata
+fn fforest_claim::claim::ClaimInterval::method fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::claim::ClaimInterval::new fn(ends: fforest_claim::claim::interval::IntervalEnds, kind: fforest_claim::claim::interval::IntervalKind, level: core::option::Option<fforest_core::units::ratio::Ratio>, metadata: fforest_claim::claim::interval::IntervalMetadata, unit: fforest_core::units::MeasUnit) -> core::result::Result<Self, fforest_claim::claim::interval::IntervalError>
+fn fforest_claim::claim::ClaimInterval::population fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::claim::ClaimInterval::require fn(&self, expected: fforest_claim::claim::interval::IntervalKind) -> core::result::Result<&Self, fforest_claim::claim::interval::IntervalError>
+fn fforest_claim::claim::ClaimInterval::require_refusal fn(&self, expected: fforest_claim::claim::interval::IntervalKind) -> core::result::Result<&Self, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::ClaimInterval::scope fn(&self) -> fforest_claim::claim::interval::IntervalScope
+fn fforest_claim::claim::ClaimInterval::target fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::claim::ClaimInterval::unit fn(&self) -> fforest_core::units::MeasUnit
+fn fforest_claim::claim::ClaimShapeError::data_refusal fn(&self) -> fforest_core::refusal::Refusal
+fn fforest_claim::claim::ClaimShapeError::usage_refusal fn(&self) -> fforest_core::refusal::Refusal
+fn fforest_claim::claim::CodeClass::class fn(&self) -> &fforest_core::ids::CodeClassId
+fn fforest_claim::claim::CodeClass::code fn(&self) -> &fforest_core::ids::CodeId
+fn fforest_claim::claim::CodeClass::from_p8 fn(bytes: &[u8], table: &fforest_claim::claim::representation::CodeClassTable) -> core::result::Result<Self, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::CodeClass::new fn(class: fforest_core::ids::CodeClassId, code: fforest_core::ids::CodeId, table: &fforest_claim::claim::representation::CodeClassTable) -> core::result::Result<Self, fforest_claim::claim::representation::ClaimShapeError>
+fn fforest_claim::claim::CodeClass::p8_bytes fn(&self) -> alloc::vec::Vec<u8>
+fn fforest_claim::claim::CodeClassTable::codes fn(&self, class: &fforest_core::ids::CodeClassId) -> core::option::Option<&alloc::collections::btree::set::BTreeSet<fforest_core::ids::CodeId>>
+fn fforest_claim::claim::CodeClassTable::contains fn(&self, class: &fforest_core::ids::CodeClassId, code: &fforest_core::ids::CodeId) -> bool
+fn fforest_claim::claim::CodeClassTable::new fn(rows: alloc::vec::Vec<(fforest_core::ids::CodeClassId, alloc::collections::btree::set::BTreeSet<fforest_core::ids::CodeId>)>) -> core::result::Result<Self, fforest_claim::claim::representation::ClaimShapeError>
+fn fforest_claim::claim::IntervalKind::as_str const fn(self) -> &'static str
+fn fforest_claim::claim::KnowledgeState::as_str const fn(self) -> &'static str
+fn fforest_claim::claim::KnowledgeState::join fn(self, other: Self) -> Self
+fn fforest_claim::claim::KnowledgeState::permits_number const fn(self) -> bool
+fn fforest_claim::claim::PreparedProvenance::into_parts fn(self) -> (fforest_claim::claim::provenance::ProvenanceNode, core::option::Option<alloc::vec::Vec<u8>>)
+fn fforest_claim::claim::PreparedProvenance::node fn(&self) -> &fforest_claim::claim::provenance::ProvenanceNode
+fn fforest_claim::claim::PreparedProvenance::resolve fn(&self) -> core::result::Result<fforest_claim::claim::provenance::ResolvedProvenance<'_>, fforest_claim::claim::provenance::ProvenanceError>
+fn fforest_claim::claim::PreparedProvenance::spill_payload fn(&self) -> core::option::Option<&[u8]>
+fn fforest_claim::claim::ProvenanceEdge::decode fn(bytes: &[u8]) -> core::result::Result<Self, fforest_claim::claim::provenance::ProvenanceError>
+fn fforest_claim::claim::ProvenanceEdge::encode fn(self) -> [u8; 33]
+fn fforest_claim::claim::ProvenanceError::code const fn(&self) -> u16
+fn fforest_claim::claim::ProvenanceError::to_refusal fn(&self) -> fforest_core::refusal::Refusal
+fn fforest_claim::claim::ProvenanceError::usage_refusal fn(&self) -> fforest_core::refusal::Refusal
+fn fforest_claim::claim::ProvenanceNode::cas_edges fn(&self) -> core::option::Option<fforest_core::ids::Digest32>
+fn fforest_claim::claim::ProvenanceNode::docs fn(&self) -> &[fforest_core::snapshot::DocRef]
+fn fforest_claim::claim::ProvenanceNode::from_edges fn(edges: alloc::vec::Vec<fforest_claim::claim::provenance::ProvenanceEdge>, transform: fforest_core::ids::Digest32, human_acts: alloc::vec::Vec<fforest_core::ids::HumanActId>, docs: alloc::vec::Vec<fforest_core::snapshot::DocRef>) -> core::result::Result<fforest_claim::claim::provenance::PreparedProvenance, fforest_claim::claim::provenance::ProvenanceError>
+fn fforest_claim::claim::ProvenanceNode::from_p8 fn(bytes: &[u8]) -> core::result::Result<Self, fforest_claim::claim::provenance::ProvenanceError>
+fn fforest_claim::claim::ProvenanceNode::human_acts fn(&self) -> &[fforest_core::ids::HumanActId]
+fn fforest_claim::claim::ProvenanceNode::inline_edges fn(&self) -> &[fforest_claim::claim::provenance::ProvenanceEdge]
+fn fforest_claim::claim::ProvenanceNode::p8_bytes fn(&self) -> alloc::vec::Vec<u8>
+fn fforest_claim::claim::ProvenanceNode::resolve fn<'a>(&'a self, spill_payload: core::option::Option<&[u8]>) -> core::result::Result<fforest_claim::claim::provenance::ResolvedProvenance<'a>, fforest_claim::claim::provenance::ProvenanceError>
+fn fforest_claim::claim::ProvenanceNode::transform fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::claim::Representation::check fn(&self) -> core::result::Result<(), fforest_claim::claim::representation::ClaimShapeError>
+fn fforest_claim::claim::Representation::check_unit fn(&self, expected: fforest_core::units::MeasUnit) -> core::result::Result<(), fforest_claim::claim::representation::ClaimShapeError>
+fn fforest_claim::claim::Representation::from_p8 fn(bytes: &[u8], table: &fforest_claim::claim::representation::CodeClassTable) -> core::result::Result<Self, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::Representation::p8_bytes fn(&self) -> core::result::Result<alloc::vec::Vec<u8>, fforest_claim::claim::representation::ClaimShapeError>
+fn fforest_claim::claim::ResolvedProvenance::class_inputs impl fforest_claim::claim::provenance::ResolvedProvenance<'_> :: fn(&self) -> impl core::iter::traits::iterator::Iterator<Item = &fforest_claim::claim::provenance::ProvenanceEdge>
+fn fforest_claim::claim::ResolvedProvenance::edges impl fforest_claim::claim::provenance::ResolvedProvenance<'_> :: fn(&self) -> &[fforest_claim::claim::provenance::ProvenanceEdge]
+fn fforest_claim::claim::ResolvedProvenance::node impl fforest_claim::claim::provenance::ResolvedProvenance<'_> :: fn(&self) -> &fforest_claim::claim::provenance::ProvenanceNode
+fn fforest_claim::claim::Support::new fn(landbase: core::option::Option<fforest_core::ids::LandbaseId>, space: fforest_claim::claim::support::SpatialSupport, time: fforest_claim::claim::support::TemporalSupport, cluster: core::option::Option<fforest_core::ids::ClusterId>) -> core::result::Result<Self, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::Support::validate fn(&self) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::claim::TransformCap::assertion fn(transform: fforest_core::ids::Digest32) -> Self
+fn fforest_claim::claim::TransformCap::ceiling fn(&self) -> &fforest_core::units::evidence::EvidenceClass
+fn fforest_claim::claim::TransformCap::enclosure_certified const fn(&self) -> bool
+fn fforest_claim::claim::TransformCap::transform const fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::claim::VerifiedHumanAct::act const fn(&self) -> fforest_core::ids::HumanActId
+fn fforest_claim::claim::VerifiedHumanAct::scope const fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::claim::VerifiedHumanAct::signer fn(&self) -> &fforest_core::ids::Principal
+fn fforest_claim::claim::VerifiedHumanAct::verified fn(act: fforest_core::ids::HumanActId, signer: fforest_core::ids::Principal, scope: fforest_core::ids::Digest32) -> Self
+fn fforest_claim::claim::assess fn(claim: &fforest_claim::claim::Claim, at: fforest_claim::claim::state::AssessAt, inputs: &[&fforest_claim::claim::assess::ClaimAssessment], ev: &fforest_claim::claim::assess::AssessEvidence<'_>) -> core::result::Result<fforest_claim::claim::assess::ClaimAssessment, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::assess::CalibrationEvidence::baseline const fn(&self) -> core::option::Option<fforest_core::ids::ForecastId>
+fn fforest_claim::claim::assess::CalibrationEvidence::certificate const fn(&self) -> core::option::Option<fforest_core::ids::Digest32>
+fn fforest_claim::claim::assess::CalibrationEvidence::kind const fn(&self) -> fforest_claim::claim::assess::CalibEvidenceKind
+fn fforest_claim::claim::assess::CalibrationEvidence::record const fn(&self) -> fforest_core::ids::CalibRecordId
+fn fforest_claim::claim::assess::CalibrationEvidence::scope const fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::claim::assess::CalibrationEvidence::segment const fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::claim::assess::CalibrationEvidence::split const fn(&self) -> core::option::Option<fforest_core::ids::VintageSplitId>
+fn fforest_claim::claim::assess::CalibrationEvidence::verified fn(record: fforest_core::ids::CalibRecordId, kind: fforest_claim::claim::assess::CalibEvidenceKind, scope: fforest_core::ids::Digest32, segment: fforest_core::ids::Digest32, baseline: core::option::Option<fforest_core::ids::ForecastId>, split: core::option::Option<fforest_core::ids::VintageSplitId>, certificate: core::option::Option<fforest_core::ids::Digest32>) -> Self
+fn fforest_claim::claim::assess::ClaimAssessment::anchor fn(&self) -> &fforest_core::ids::Anchor
+fn fforest_claim::claim::assess::ClaimAssessment::as_of const fn(&self) -> fforest_core::time::ForestTime
+fn fforest_claim::claim::assess::ClaimAssessment::authority fn(&self) -> &fforest_claim::claim::assess::Authority
+fn fforest_claim::claim::assess::ClaimAssessment::calibration fn(&self) -> &[fforest_claim::claim::calibration::CalibrationFlag]
+fn fforest_claim::claim::assess::ClaimAssessment::claim const fn(&self) -> fforest_core::ids::ClaimId
+fn fforest_claim::claim::assess::ClaimAssessment::color fn(&self) -> &fforest_core::units::color::Color
+fn fforest_claim::claim::assess::ClaimAssessment::digest fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::claim::assess::ClaimAssessment::p8_bytes fn(&self) -> alloc::vec::Vec<u8>
+fn fforest_claim::claim::assess::ClaimAssessment::policy const fn(&self) -> fforest_core::ids::PolicyDigest
+fn fforest_claim::claim::assess::ClaimAssessment::state const fn(&self) -> fforest_claim::claim::state::KnowledgeState
+fn fforest_claim::claim::assess::VerifiedHumanAct::act const fn(&self) -> fforest_core::ids::HumanActId
+fn fforest_claim::claim::assess::VerifiedHumanAct::scope const fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::claim::assess::VerifiedHumanAct::signer fn(&self) -> &fforest_core::ids::Principal
+fn fforest_claim::claim::assess::VerifiedHumanAct::verified fn(act: fforest_core::ids::HumanActId, signer: fforest_core::ids::Principal, scope: fforest_core::ids::Digest32) -> Self
+fn fforest_claim::claim::assess::assess fn(claim: &fforest_claim::claim::Claim, at: fforest_claim::claim::state::AssessAt, inputs: &[&fforest_claim::claim::assess::ClaimAssessment], ev: &fforest_claim::claim::assess::AssessEvidence<'_>) -> core::result::Result<fforest_claim::claim::assess::ClaimAssessment, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::assess::claim_scope fn(claim: &fforest_claim::claim::Claim) -> fforest_core::ids::Digest32
+fn fforest_claim::claim::calibration::flag_from_unverified_score fn(locator: &str) -> core::result::Result<fforest_claim::claim::calibration::CalibrationFlag, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::calibration::hand_entered_score_refusal fn(locator: &str) -> fforest_core::refusal::Refusal
+fn fforest_claim::claim::calibration::meet fn(inputs: &[&[fforest_claim::claim::calibration::CalibrationFlag]]) -> alloc::vec::Vec<fforest_claim::claim::calibration::CalibrationFlag>
+fn fforest_claim::claim::card::ClaimCard::class fn(&self) -> &fforest_core::units::evidence::EvidenceClass
+fn fforest_claim::claim::card::ClaimCard::id const fn(&self) -> fforest_core::ids::ClaimId
+fn fforest_claim::claim::card::ClaimCard::p8_bytes fn(&self) -> alloc::vec::Vec<u8>
+fn fforest_claim::claim::card::ClaimCard::range fn(&self) -> core::option::Option<&fforest_claim::claim::interval::ClaimInterval>
+fn fforest_claim::claim::card::ClaimCard::render fn(claim: &fforest_claim::claim::Claim, assessment: &fforest_claim::claim::assess::ClaimAssessment) -> Self
+fn fforest_claim::claim::card::ClaimCard::state const fn(&self) -> fforest_claim::claim::state::KnowledgeState
+fn fforest_claim::claim::card::ClaimCard::unit const fn(&self) -> fforest_core::units::MeasUnit
+fn fforest_claim::claim::card::ClaimCard::uu fn(&self) -> core::option::Option<&fforest_claim::uu::UuTerm>
+fn fforest_claim::claim::claim_scope fn(claim: &fforest_claim::claim::Claim) -> fforest_core::ids::Digest32
+fn fforest_claim::claim::codec::DecodedClaim::id fn(&self) -> fforest_core::ids::ClaimId
+fn fforest_claim::claim::codec::DescriptiveInterval::hi const fn(&self) -> fforest_core::units::exact::ExactQty
+fn fforest_claim::claim::codec::DescriptiveInterval::lo const fn(&self) -> fforest_core::units::exact::ExactQty
+fn fforest_claim::claim::codec::DescriptiveInterval::new fn(lo: fforest_core::units::exact::ExactQty, hi: fforest_core::units::exact::ExactQty, unit: fforest_core::units::MeasUnit) -> core::result::Result<Self, fforest_claim::claim::representation::ClaimShapeError>
+fn fforest_claim::claim::codec::DescriptiveInterval::unit const fn(&self) -> fforest_core::units::MeasUnit
+fn fforest_claim::claim::codec::LegacyClaimV1::absence const fn(&self) -> core::option::Option<fforest_claim::claim::state::AbsenceClass>
+fn fforest_claim::claim::codec::LegacyClaimV1::additivity fn(&self) -> &fforest_claim::claim::support::Additivity
+fn fforest_claim::claim::codec::LegacyClaimV1::confidentiality fn(&self) -> &fforest_core::authz::Label
+fn fforest_claim::claim::codec::LegacyClaimV1::determinism const fn(&self) -> fforest_core::kernelctl::DeterminismClass
+fn fforest_claim::claim::codec::LegacyClaimV1::epistemic const fn(&self) -> fforest_claim::claim::EpistemicStatus
+fn fforest_claim::claim::codec::LegacyClaimV1::evidence fn(&self) -> &fforest_core::units::evidence::EvidenceClass
+fn fforest_claim::claim::codec::LegacyClaimV1::family fn(&self) -> &fforest_claim::measurand::MeasurandFamily
+fn fforest_claim::claim::codec::LegacyClaimV1::forecast const fn(&self) -> core::option::Option<fforest_core::ids::ForecastRef>
+fn fforest_claim::claim::codec::LegacyClaimV1::id const fn(&self) -> fforest_core::ids::ClaimId
+fn fforest_claim::claim::codec::LegacyClaimV1::measurand fn(&self) -> &fforest_core::units::measurand::MeasurandId
+fn fforest_claim::claim::codec::LegacyClaimV1::origin fn(&self) -> &fforest_core::ids::Principal
+fn fforest_claim::claim::codec::LegacyClaimV1::provenance fn(&self) -> &fforest_claim::claim::provenance::ProvenanceNode
+fn fforest_claim::claim::codec::LegacyClaimV1::qty fn(&self) -> &fforest_core::units::qty::QtySpec
+fn fforest_claim::claim::codec::LegacyClaimV1::repr fn(&self) -> &fforest_claim::claim::codec::LegacyRepresentationV1
+fn fforest_claim::claim::codec::LegacyClaimV1::subject const fn(&self) -> fforest_core::ids::SubjectRef
+fn fforest_claim::claim::codec::LegacyClaimV1::supersedes const fn(&self) -> core::option::Option<fforest_core::ids::ClaimId>
+fn fforest_claim::claim::codec::LegacyClaimV1::support fn(&self) -> &fforest_claim::claim::support::Support
+fn fforest_claim::claim::codec::LegacyClaimV1::time fn(&self) -> &fforest_core::time::temporal::TemporalStamp
+fn fforest_claim::claim::codec::LegacyClaimV1::uu fn(&self) -> core::option::Option<&fforest_claim::uu::UuTerm>
+fn fforest_claim::claim::codec::LegacyClaimV1::validity fn(&self) -> &fforest_core::units::validity::ValidityBox
+fn fforest_claim::claim::codec::LegacyClaimV1::world fn(&self) -> &fforest_core::ids::context::WorldKind
+fn fforest_claim::claim::codec::cas_edges_root fn(sorted_edges: &[fforest_claim::claim::provenance::ProvenanceEdge]) -> core::result::Result<fforest_core::ids::Digest32, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::codec::claim_id_v1 fn(body_without_id: &[u8]) -> fforest_core::ids::ClaimId
+fn fforest_claim::claim::codec::claim_id_v2 fn(body_without_id: &[u8]) -> fforest_core::ids::ClaimId
+fn fforest_claim::claim::codec::decode fn(bytes: &[u8]) -> core::result::Result<fforest_claim::claim::codec::DecodedClaim, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::codec::decode_absence_class fn(bytes: &[u8]) -> core::result::Result<fforest_claim::claim::state::AbsenceClass, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::codec::decode_calibration_flag fn(bytes: &[u8]) -> core::result::Result<fforest_claim::claim::calibration::CalibrationFlag, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::codec::decode_claim_interval fn(bytes: &[u8], unit: fforest_core::units::MeasUnit) -> core::result::Result<fforest_claim::claim::interval::ClaimInterval, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::codec::decode_dist_spec fn(bytes: &[u8]) -> core::result::Result<fforest_core::units::evidence::DistSpec, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::codec::decode_knowledge_state fn(bytes: &[u8]) -> core::result::Result<fforest_claim::claim::state::KnowledgeState, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::codec::decode_measurand_family fn(bytes: &[u8]) -> core::result::Result<fforest_claim::measurand::MeasurandFamily, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::codec::decode_not_calib_reason fn(bytes: &[u8]) -> core::result::Result<fforest_claim::claim::calibration::NotCalibReason, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::codec::decode_principal fn(bytes: &[u8]) -> core::result::Result<fforest_core::ids::Principal, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::codec::decode_provenance_node fn(bytes: &[u8]) -> core::result::Result<fforest_claim::claim::provenance::ProvenanceNode, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::codec::decode_qty_spec fn(bytes: &[u8]) -> core::result::Result<fforest_core::units::qty::QtySpec, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::codec::decode_uu_term fn(bytes: &[u8]) -> core::result::Result<fforest_claim::uu::UuTerm, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::codec::decode_validity_box fn(bytes: &[u8]) -> core::result::Result<fforest_core::units::validity::ValidityBox, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::codec::decode_verified fn(expected: fforest_core::ids::ClaimId, bytes: &[u8], table: &fforest_claim::claim::representation::CodeClassTable) -> core::result::Result<fforest_claim::claim::codec::DecodedClaim, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::codec::decode_with_table fn(bytes: &[u8], table: &fforest_claim::claim::representation::CodeClassTable) -> core::result::Result<fforest_claim::claim::codec::DecodedClaim, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::codec::decode_world_kind fn(bytes: &[u8]) -> core::result::Result<fforest_core::ids::context::WorldKind, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::codec::encode_absence_class fn(v: fforest_claim::claim::state::AbsenceClass) -> [u8; 1]
+fn fforest_claim::claim::codec::encode_calibration_flag fn(v: &fforest_claim::claim::calibration::CalibrationFlag) -> alloc::vec::Vec<u8>
+fn fforest_claim::claim::codec::encode_claim_interval fn(v: &fforest_claim::claim::interval::ClaimInterval) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::codec::encode_dist_spec fn(v: &fforest_core::units::evidence::DistSpec) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::codec::encode_knowledge_state fn(v: fforest_claim::claim::state::KnowledgeState) -> [u8; 1]
+fn fforest_claim::claim::codec::encode_measurand_family fn(v: &fforest_claim::measurand::MeasurandFamily) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::codec::encode_not_calib_reason fn(v: fforest_claim::claim::calibration::NotCalibReason) -> [u8; 1]
+fn fforest_claim::claim::codec::encode_principal fn(v: &fforest_core::ids::Principal) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::codec::encode_provenance_node fn(v: &fforest_claim::claim::provenance::ProvenanceNode) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::codec::encode_qty_spec fn(spec: &fforest_core::units::qty::QtySpec) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::codec::encode_uu_term fn(v: &fforest_claim::uu::UuTerm) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::codec::encode_v1 fn(c: &fforest_claim::claim::codec::LegacyClaimV1) -> alloc::vec::Vec<u8>
+fn fforest_claim::claim::codec::encode_v2 fn(c: &fforest_claim::claim::Claim) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::codec::encode_validity_box fn(v: &fforest_core::units::validity::ValidityBox) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::codec::encode_world_kind fn(v: &fforest_core::ids::context::WorldKind) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::color::ColorComposition::color fn(&self) -> &fforest_core::units::color::Color
+fn fforest_claim::claim::color::ColorComposition::datasets fn(&self) -> &[fforest_core::ids::Digest32]
+fn fforest_claim::claim::color::ColorComposition::into_color fn(self) -> fforest_core::units::color::Color
+fn fforest_claim::claim::color::compose fn(a: &fforest_core::units::color::Color, b: &fforest_core::units::color::Color, t: &fforest_claim::claim::color::TransformColor) -> fforest_core::units::color::Color
+fn fforest_claim::claim::color::compose_all fn(inputs: &[&fforest_core::units::color::Color], transform: &fforest_claim::claim::color::TransformColor) -> core::result::Result<fforest_claim::claim::color::ColorComposition, fforest_claim::claim::color::ColorError>
+fn fforest_claim::claim::color::rank const fn(c: &fforest_core::units::color::Color) -> u8
+fn fforest_claim::claim::conservation::ConservationBalance::bases fn(&self) -> &fforest_core::units::BasisSet
+fn fforest_claim::claim::conservation::ConservationBalance::input_count fn(&self) -> usize
+fn fforest_claim::claim::conservation::ConservationBalance::kind fn(&self) -> fforest_core::refusal::conservation::ConservationKind
+fn fforest_claim::claim::conservation::ConservationBalance::output_count fn(&self) -> usize
+fn fforest_claim::claim::conservation::ConservationBalance::residual fn(&self) -> &fforest_core::money::wide::WideFrac
+fn fforest_claim::claim::conservation::ConservationBalance::tolerance fn(&self) -> &fforest_core::units::bound::ExactValue
+fn fforest_claim::claim::conservation::ConservationBalance::unit_definition fn(&self) -> &fforest_core::units::unit_registry::UnitRow
+fn fforest_claim::claim::conservation::ConservationError::refusal fn(&self) -> core::option::Option<&fforest_core::refusal::Refusal>
+fn fforest_claim::claim::conservation::check_conservation fn(kind: fforest_core::refusal::conservation::ConservationKind, inputs: &[fforest_core::units::bound::ExactValue], outputs: &[fforest_core::units::bound::ExactValue], tolerance: &fforest_core::units::bound::ExactValue, owner_code: core::option::Option<fforest_core::refusal::RefusalCode>, work: &mut fforest_core::money::wide::WorkBudget) -> core::result::Result<fforest_claim::claim::conservation::ConservationBalance, fforest_claim::claim::conservation::ConservationError>
+fn fforest_claim::claim::conservation::check_conservation_residual fn(kind: fforest_core::refusal::conservation::ConservationKind, residual: &fforest_core::units::bound::ExactValue, tolerance: &fforest_core::units::bound::ExactValue, owner_code: core::option::Option<fforest_core::refusal::RefusalCode>, work: &mut fforest_core::money::wide::WorkBudget) -> core::result::Result<fforest_claim::claim::conservation::ConservationBalance, fforest_claim::claim::conservation::ConservationError>
+fn fforest_claim::claim::disclosure fn(claim: &fforest_claim::claim::Claim) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::claim::disclosure_assessed fn(claim: &fforest_claim::claim::Claim, assessment: &fforest_claim::claim::assess::ClaimAssessment, ancestors: &alloc::collections::btree::map::BTreeMap<fforest_core::ids::ClaimId, &fforest_claim::claim::Claim>) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::claim::evidence::above_assumed fn(c: &fforest_core::units::evidence::EvidenceClass) -> bool
+fn fforest_claim::claim::evidence::compare fn(a: &fforest_core::units::evidence::EvidenceClass, b: &fforest_core::units::evidence::EvidenceClass) -> core::option::Option<core::cmp::Ordering>
+fn fforest_claim::claim::evidence::compose fn<'a>(inputs: impl core::iter::traits::collect::IntoIterator<Item = (fforest_claim::claim::evidence::EdgeKind, &'a fforest_core::units::evidence::EvidenceClass)>, ceiling: &fforest_core::units::evidence::EvidenceClass) -> fforest_core::units::evidence::EvidenceClass
+fn fforest_claim::claim::evidence::meet fn(a: &fforest_core::units::evidence::EvidenceClass, b: &fforest_core::units::evidence::EvidenceClass) -> fforest_core::units::evidence::EvidenceClass
+fn fforest_claim::claim::evidence::meet_all fn<'a>(it: impl core::iter::traits::collect::IntoIterator<Item = &'a fforest_core::units::evidence::EvidenceClass>) -> core::option::Option<fforest_core::units::evidence::EvidenceClass>
+fn fforest_claim::claim::guard::disclosure fn(claim: &fforest_claim::claim::Claim) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::claim::guard::disclosure_assessed fn(claim: &fforest_claim::claim::Claim, assessment: &fforest_claim::claim::assess::ClaimAssessment, ancestors: &alloc::collections::btree::map::BTreeMap<fforest_core::ids::ClaimId, &fforest_claim::claim::Claim>) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::claim::guard::render_with_grade fn(claim: &fforest_claim::claim::Claim, assessment: &fforest_claim::claim::assess::ClaimAssessment, grade: fforest_claim::claim::guard::Grade, ancestors: &alloc::collections::btree::map::BTreeMap<fforest_core::ids::ClaimId, &fforest_claim::claim::Claim>) -> core::result::Result<fforest_claim::guards::read::Rendered, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::interval::ClaimInterval::conditioning fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::claim::interval::ClaimInterval::contains fn(&self, value: fforest_core::units::exact::ExactQty) -> core::result::Result<bool, fforest_claim::claim::interval::IntervalError>
+fn fforest_claim::claim::interval::ClaimInterval::ends fn(&self) -> fforest_claim::claim::interval::IntervalEnds
+fn fforest_claim::claim::interval::ClaimInterval::horizon fn(&self) -> fforest_core::time::TimeInterval
+fn fforest_claim::claim::interval::ClaimInterval::kind fn(&self) -> fforest_claim::claim::interval::IntervalKind
+fn fforest_claim::claim::interval::ClaimInterval::level fn(&self) -> core::option::Option<fforest_core::units::ratio::Ratio>
+fn fforest_claim::claim::interval::ClaimInterval::metadata fn(&self) -> &fforest_claim::claim::interval::IntervalMetadata
+fn fforest_claim::claim::interval::ClaimInterval::method fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::claim::interval::ClaimInterval::new fn(ends: fforest_claim::claim::interval::IntervalEnds, kind: fforest_claim::claim::interval::IntervalKind, level: core::option::Option<fforest_core::units::ratio::Ratio>, metadata: fforest_claim::claim::interval::IntervalMetadata, unit: fforest_core::units::MeasUnit) -> core::result::Result<Self, fforest_claim::claim::interval::IntervalError>
+fn fforest_claim::claim::interval::ClaimInterval::population fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::claim::interval::ClaimInterval::require fn(&self, expected: fforest_claim::claim::interval::IntervalKind) -> core::result::Result<&Self, fforest_claim::claim::interval::IntervalError>
+fn fforest_claim::claim::interval::ClaimInterval::require_refusal fn(&self, expected: fforest_claim::claim::interval::IntervalKind) -> core::result::Result<&Self, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::interval::ClaimInterval::scope fn(&self) -> fforest_claim::claim::interval::IntervalScope
+fn fforest_claim::claim::interval::ClaimInterval::target fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::claim::interval::ClaimInterval::unit fn(&self) -> fforest_core::units::MeasUnit
+fn fforest_claim::claim::interval::IntervalError::data_refusal fn(&self) -> fforest_core::refusal::Refusal
+fn fforest_claim::claim::interval::IntervalError::usage_refusal fn(&self) -> fforest_core::refusal::Refusal
+fn fforest_claim::claim::interval::IntervalKind::as_str const fn(self) -> &'static str
+fn fforest_claim::claim::map fn(claim: &fforest_claim::claim::Claim, card: &fforest_core::units::cards::ConversionCard) -> core::result::Result<fforest_claim::claim::Claim, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::map::map fn(claim: &fforest_claim::claim::Claim, card: &fforest_core::units::cards::ConversionCard) -> core::result::Result<fforest_claim::claim::Claim, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::map::map_edition fn(claim: &fforest_claim::claim::Claim, card: &fforest_core::units::cards::ConversionCard, book: &dyn fforest_core::units::application::CardBook) -> core::result::Result<fforest_claim::claim::Claim, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::map::map_registered fn(claim: &fforest_claim::claim::Claim, card_id: &fforest_core::ids::CardId, book: &dyn fforest_core::units::application::CardBook) -> core::result::Result<fforest_claim::claim::Claim, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::map::map_request fn(claim: &fforest_claim::claim::Claim, request: &fforest_claim::claim::map::MapRequest, book: &dyn fforest_core::units::application::CardBook) -> core::result::Result<fforest_claim::claim::Claim, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::map::map_with_context fn(claim: &fforest_claim::claim::Claim, card: &fforest_core::units::cards::ConversionCard, book: &dyn fforest_core::units::application::CardBook, registry: &fforest_core::units::unit_registry::UnitRegistry, input_assessment: core::option::Option<&fforest_claim::claim::assess::ClaimAssessment>, at: core::option::Option<fforest_claim::claim::state::AssessAt>, facts: core::option::Option<&fforest_claim::claim::assess::StateFacts>, verb_scope: core::option::Option<&fforest_claim::derive::VerbScope>, target_family: core::option::Option<&fforest_claim::measurand::MeasurandFamily>) -> core::result::Result<fforest_claim::claim::map::MapOutcome, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::map::units_map_json fn(claim: &fforest_claim::claim::Claim, card_id: &fforest_core::ids::CardId, book: &dyn fforest_core::units::application::CardBook, dry_run: bool) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::map::units_map_request_json fn(claim: &fforest_claim::claim::Claim, request: &fforest_claim::claim::map::MapRequest, book: &dyn fforest_core::units::application::CardBook, dry_run: bool) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::map_edition fn(claim: &fforest_claim::claim::Claim, card: &fforest_core::units::cards::ConversionCard, book: &dyn fforest_core::units::application::CardBook) -> core::result::Result<fforest_claim::claim::Claim, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::map_registered fn(claim: &fforest_claim::claim::Claim, card_id: &fforest_core::ids::CardId, book: &dyn fforest_core::units::application::CardBook) -> core::result::Result<fforest_claim::claim::Claim, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::map_request fn(claim: &fforest_claim::claim::Claim, request: &fforest_claim::claim::map::MapRequest, book: &dyn fforest_core::units::application::CardBook) -> core::result::Result<fforest_claim::claim::Claim, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::map_with_context fn(claim: &fforest_claim::claim::Claim, card: &fforest_core::units::cards::ConversionCard, book: &dyn fforest_core::units::application::CardBook, registry: &fforest_core::units::unit_registry::UnitRegistry, input_assessment: core::option::Option<&fforest_claim::claim::assess::ClaimAssessment>, at: core::option::Option<fforest_claim::claim::state::AssessAt>, facts: core::option::Option<&fforest_claim::claim::assess::StateFacts>, verb_scope: core::option::Option<&fforest_claim::derive::VerbScope>, target_family: core::option::Option<&fforest_claim::measurand::MeasurandFamily>) -> core::result::Result<fforest_claim::claim::map::MapOutcome, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::provenance::PreparedProvenance::into_parts fn(self) -> (fforest_claim::claim::provenance::ProvenanceNode, core::option::Option<alloc::vec::Vec<u8>>)
+fn fforest_claim::claim::provenance::PreparedProvenance::node fn(&self) -> &fforest_claim::claim::provenance::ProvenanceNode
+fn fforest_claim::claim::provenance::PreparedProvenance::resolve fn(&self) -> core::result::Result<fforest_claim::claim::provenance::ResolvedProvenance<'_>, fforest_claim::claim::provenance::ProvenanceError>
+fn fforest_claim::claim::provenance::PreparedProvenance::spill_payload fn(&self) -> core::option::Option<&[u8]>
+fn fforest_claim::claim::provenance::ProvenanceEdge::decode fn(bytes: &[u8]) -> core::result::Result<Self, fforest_claim::claim::provenance::ProvenanceError>
+fn fforest_claim::claim::provenance::ProvenanceEdge::encode fn(self) -> [u8; 33]
+fn fforest_claim::claim::provenance::ProvenanceError::code const fn(&self) -> u16
+fn fforest_claim::claim::provenance::ProvenanceError::to_refusal fn(&self) -> fforest_core::refusal::Refusal
+fn fforest_claim::claim::provenance::ProvenanceError::usage_refusal fn(&self) -> fforest_core::refusal::Refusal
+fn fforest_claim::claim::provenance::ProvenanceNode::cas_edges fn(&self) -> core::option::Option<fforest_core::ids::Digest32>
+fn fforest_claim::claim::provenance::ProvenanceNode::docs fn(&self) -> &[fforest_core::snapshot::DocRef]
+fn fforest_claim::claim::provenance::ProvenanceNode::from_edges fn(edges: alloc::vec::Vec<fforest_claim::claim::provenance::ProvenanceEdge>, transform: fforest_core::ids::Digest32, human_acts: alloc::vec::Vec<fforest_core::ids::HumanActId>, docs: alloc::vec::Vec<fforest_core::snapshot::DocRef>) -> core::result::Result<fforest_claim::claim::provenance::PreparedProvenance, fforest_claim::claim::provenance::ProvenanceError>
+fn fforest_claim::claim::provenance::ProvenanceNode::from_p8 fn(bytes: &[u8]) -> core::result::Result<Self, fforest_claim::claim::provenance::ProvenanceError>
+fn fforest_claim::claim::provenance::ProvenanceNode::human_acts fn(&self) -> &[fforest_core::ids::HumanActId]
+fn fforest_claim::claim::provenance::ProvenanceNode::inline_edges fn(&self) -> &[fforest_claim::claim::provenance::ProvenanceEdge]
+fn fforest_claim::claim::provenance::ProvenanceNode::p8_bytes fn(&self) -> alloc::vec::Vec<u8>
+fn fforest_claim::claim::provenance::ProvenanceNode::resolve fn<'a>(&'a self, spill_payload: core::option::Option<&[u8]>) -> core::result::Result<fforest_claim::claim::provenance::ResolvedProvenance<'a>, fforest_claim::claim::provenance::ProvenanceError>
+fn fforest_claim::claim::provenance::ProvenanceNode::transform fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::claim::provenance::ResolvedProvenance::class_inputs impl fforest_claim::claim::provenance::ResolvedProvenance<'_> :: fn(&self) -> impl core::iter::traits::iterator::Iterator<Item = &fforest_claim::claim::provenance::ProvenanceEdge>
+fn fforest_claim::claim::provenance::ResolvedProvenance::edges impl fforest_claim::claim::provenance::ResolvedProvenance<'_> :: fn(&self) -> &[fforest_claim::claim::provenance::ProvenanceEdge]
+fn fforest_claim::claim::provenance::ResolvedProvenance::node impl fforest_claim::claim::provenance::ResolvedProvenance<'_> :: fn(&self) -> &fforest_claim::claim::provenance::ProvenanceNode
+fn fforest_claim::claim::provenance::cas_edges_root fn(edges: &[fforest_claim::claim::provenance::ProvenanceEdge]) -> core::result::Result<fforest_core::ids::Digest32, fforest_claim::claim::provenance::ProvenanceError>
+fn fforest_claim::claim::provenance::decode_edges fn(payload: &[u8]) -> core::result::Result<alloc::vec::Vec<fforest_claim::claim::provenance::ProvenanceEdge>, fforest_claim::claim::provenance::ProvenanceError>
+fn fforest_claim::claim::provenance::encode_edges fn(edges: &[fforest_claim::claim::provenance::ProvenanceEdge]) -> core::result::Result<alloc::vec::Vec<u8>, fforest_claim::claim::provenance::ProvenanceError>
+fn fforest_claim::claim::render_with_grade fn(claim: &fforest_claim::claim::Claim, assessment: &fforest_claim::claim::assess::ClaimAssessment, grade: fforest_claim::claim::guard::Grade, ancestors: &alloc::collections::btree::map::BTreeMap<fforest_core::ids::ClaimId, &fforest_claim::claim::Claim>) -> core::result::Result<fforest_claim::guards::read::Rendered, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::representation::ClaimShapeError::data_refusal fn(&self) -> fforest_core::refusal::Refusal
+fn fforest_claim::claim::representation::ClaimShapeError::usage_refusal fn(&self) -> fforest_core::refusal::Refusal
+fn fforest_claim::claim::representation::CodeClass::class fn(&self) -> &fforest_core::ids::CodeClassId
+fn fforest_claim::claim::representation::CodeClass::code fn(&self) -> &fforest_core::ids::CodeId
+fn fforest_claim::claim::representation::CodeClass::from_p8 fn(bytes: &[u8], table: &fforest_claim::claim::representation::CodeClassTable) -> core::result::Result<Self, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::representation::CodeClass::new fn(class: fforest_core::ids::CodeClassId, code: fforest_core::ids::CodeId, table: &fforest_claim::claim::representation::CodeClassTable) -> core::result::Result<Self, fforest_claim::claim::representation::ClaimShapeError>
+fn fforest_claim::claim::representation::CodeClass::p8_bytes fn(&self) -> alloc::vec::Vec<u8>
+fn fforest_claim::claim::representation::CodeClassTable::codes fn(&self, class: &fforest_core::ids::CodeClassId) -> core::option::Option<&alloc::collections::btree::set::BTreeSet<fforest_core::ids::CodeId>>
+fn fforest_claim::claim::representation::CodeClassTable::contains fn(&self, class: &fforest_core::ids::CodeClassId, code: &fforest_core::ids::CodeId) -> bool
+fn fforest_claim::claim::representation::CodeClassTable::new fn(rows: alloc::vec::Vec<(fforest_core::ids::CodeClassId, alloc::collections::btree::set::BTreeSet<fforest_core::ids::CodeId>)>) -> core::result::Result<Self, fforest_claim::claim::representation::ClaimShapeError>
+fn fforest_claim::claim::representation::Representation::check fn(&self) -> core::result::Result<(), fforest_claim::claim::representation::ClaimShapeError>
+fn fforest_claim::claim::representation::Representation::check_unit fn(&self, expected: fforest_core::units::MeasUnit) -> core::result::Result<(), fforest_claim::claim::representation::ClaimShapeError>
+fn fforest_claim::claim::representation::Representation::from_p8 fn(bytes: &[u8], table: &fforest_claim::claim::representation::CodeClassTable) -> core::result::Result<Self, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::representation::Representation::p8_bytes fn(&self) -> core::result::Result<alloc::vec::Vec<u8>, fforest_claim::claim::representation::ClaimShapeError>
+fn fforest_claim::claim::state::AbsenceClass::state fn(self) -> fforest_claim::claim::state::KnowledgeState
+fn fforest_claim::claim::state::KnowledgeState::as_str const fn(self) -> &'static str
+fn fforest_claim::claim::state::KnowledgeState::join fn(self, other: Self) -> Self
+fn fforest_claim::claim::state::KnowledgeState::permits_number const fn(self) -> bool
+fn fforest_claim::claim::state::StateAssessment::at fn(&self) -> &fforest_claim::claim::state::AssessAt
+fn fforest_claim::claim::state::StateAssessment::claim fn(&self) -> fforest_core::ids::ClaimId
+fn fforest_claim::claim::state::StateAssessment::state fn(&self) -> fforest_claim::claim::state::KnowledgeState
+fn fforest_claim::claim::state::assess_state fn(claim: fforest_core::ids::ClaimId, at: fforest_claim::claim::state::AssessAt, facts: &fforest_claim::claim::state::StateFacts, inputs: &[&fforest_claim::claim::state::StateAssessment]) -> core::result::Result<fforest_claim::claim::state::StateAssessment, fforest_claim::claim::state::AssessmentContextMismatch>
+fn fforest_claim::claim::support::AmendmentProof::unchanged fn(&self, from: fforest_core::ids::LandbaseId, to: fforest_core::ids::LandbaseId, unit: &fforest_claim::claim::support::SpatialSupport) -> fforest_core::units::known::Known<bool>
+fn fforest_claim::claim::support::CheckedCoverage::area_cm2 fn(&self) -> u64
+fn fforest_claim::claim::support::CheckedCoverage::atoms fn(&self) -> &alloc::collections::btree::map::BTreeMap<fforest_claim::claim::support::AtomKey, u32>
+fn fforest_claim::claim::support::CheckedCoverage::input_areas_cm2 fn(&self) -> &[u64]
+fn fforest_claim::claim::support::CheckedCoverage::landbase fn(&self) -> fforest_core::ids::LandbaseId
+fn fforest_claim::claim::support::CoarseSupport::grid fn(spec: &fforest_claim::claim::support::GridSpec, cell: u32) -> Self
+fn fforest_claim::claim::support::FuzzedPoint::coarse fn(&self) -> &fforest_claim::claim::support::CoarseSupport
+fn fforest_claim::claim::support::FuzzedPoint::grid fn(&self) -> core::option::Option<&fforest_claim::claim::support::GridSpec>
+fn fforest_claim::claim::support::FuzzedPoint::new fn(coarse: fforest_claim::claim::support::CoarseSupport, grid: core::option::Option<&fforest_claim::claim::support::GridSpec>, radius_m: u32, swap_probability_ppm: u32) -> core::result::Result<Self, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::support::FuzzedPoint::radius_m fn(&self) -> u32
+fn fforest_claim::claim::support::FuzzedPoint::swap_probability_ppm fn(&self) -> u32
+fn fforest_claim::claim::support::LawfulSupport::combination fn(&self) -> &fforest_claim::claim::support::Combination
+fn fforest_claim::claim::support::LawfulSupport::coverage fn(&self) -> core::option::Option<&fforest_claim::claim::support::CheckedCoverage>
+fn fforest_claim::claim::support::LawfulSupport::evidence fn(&self) -> &fforest_core::units::evidence::EvidenceClass
+fn fforest_claim::claim::support::LawfulSupport::target fn(&self) -> core::option::Option<&fforest_claim::claim::support::Support>
+fn fforest_claim::claim::support::SpatialSupport::fuzzed_point fn(coarse: fforest_claim::claim::support::CoarseSupport, grid: core::option::Option<&fforest_claim::claim::support::GridSpec>, radius_m: u32, swap_probability_ppm: u32) -> core::result::Result<Self, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::support::Support::new fn(landbase: core::option::Option<fforest_core::ids::LandbaseId>, space: fforest_claim::claim::support::SpatialSupport, time: fforest_claim::claim::support::TemporalSupport, cluster: core::option::Option<fforest_core::ids::ClusterId>) -> core::result::Result<Self, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::support::Support::validate fn(&self) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::claim::support::SupportAtoms::atoms fn(&self, landbase: fforest_core::ids::LandbaseId, unit: &fforest_claim::claim::support::SpatialSupport, at: &fforest_claim::claim::support::TemporalSupport) -> fforest_core::units::known::Known<alloc::vec::Vec<(fforest_core::ids::CellId, u16, u32)>>
+fn fforest_claim::claim::support::check fn(ops: &[fforest_claim::claim::support::Operand<'_>], op: fforest_claim::claim::support::SupportOp, to: core::option::Option<&fforest_claim::claim::support::Support>, atoms: &dyn fforest_claim::claim::support::SupportAtoms, amend: core::option::Option<&dyn fforest_claim::claim::support::AmendmentProof>) -> core::result::Result<fforest_claim::claim::support::CheckOk, (fforest_core::refusal::Refusal, fforest_claim::claim::support::LawfulPath)>
+fn fforest_claim::claim::units_map_json fn(claim: &fforest_claim::claim::Claim, card_id: &fforest_core::ids::CardId, book: &dyn fforest_core::units::application::CardBook, dry_run: bool) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::claim::units_map_request_json fn(claim: &fforest_claim::claim::Claim, request: &fforest_claim::claim::map::MapRequest, book: &dyn fforest_core::units::application::CardBook, dry_run: bool) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::claim_absence_json fn(claim: &fforest_claim::claim::Claim, assessment: &fforest_claim::claim::assess::ClaimAssessment, verb_world: &fforest_core::ids::context::WorldKind, agent: &fforest_core::ids::AgentId, survey: core::option::Option<&fforest_claim::absence::SurveyLikelihood>, obs_model: core::option::Option<&fforest_claim::absence::ObservationModel>) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::claim_finite_enclosure fn(claim: &fforest_claim::claim::Claim) -> core::option::Option<fforest_claim::robust::ExactBoxInterval>
+fn fforest_claim::claim_refclass_list_json fn(registry: &fforest_claim::uu::RefClassRegistry) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::claim_refclass_show_json fn(registry: &fforest_claim::uu::RefClassRegistry, id: &fforest_core::ids::RefClassId) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::claim_required_cal_scope fn(claim: &fforest_claim::claim::Claim) -> fforest_claim::envelope_summary::CalCertScope
+fn fforest_claim::claim_scope fn(claim: &fforest_claim::claim::Claim) -> fforest_core::ids::Digest32
+fn fforest_claim::claim_show_json fn(claim: &fforest_claim::claim::Claim, assessment: &fforest_claim::claim::assess::ClaimAssessment, verb_world: &fforest_core::ids::context::WorldKind, as_of: core::option::Option<fforest_core::time::ForestTime>, view: fforest_claim::read::View, aoa: core::option::Option<&dyn fforest_claim::guards::read::AoaSource>) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::claim_support_check_json fn(a: &fforest_claim::claim::Claim, b: &fforest_claim::claim::Claim, verb_world: &fforest_core::ids::context::WorldKind, op: fforest_claim::claim::support::SupportOp, to: core::option::Option<&fforest_claim::claim::support::Support>, atoms: &dyn fforest_claim::claim::support::SupportAtoms, amend: core::option::Option<&dyn fforest_claim::claim::support::AmendmentProof>) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::claim_support_show_json fn(claim: &fforest_claim::claim::Claim, verb_world: &fforest_core::ids::context::WorldKind) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::collect_value_selection_roots fn(claim: &fforest_claim::claim::Claim, graph: &alloc::collections::btree::map::BTreeMap<fforest_core::ids::ClaimId, &fforest_claim::claim::Claim>) -> fforest_claim::guards::read::AncestorRoots
+fn fforest_claim::compute_box_proof fn(expr: &fforest_claim::robust::NormalizedExpression, domain: &fforest_claim::robust::JointBoxDomain) -> core::result::Result<core::result::Result<fforest_claim::robust::CheckedProof, alloc::vec::Vec<fforest_core::ids::Digest32>>, fforest_core::refusal::Refusal>
+fn fforest_claim::derive fn(spec: fforest_claim::derive::DeriveSpec, inputs: &[fforest_claim::derive::DeriveInput<'_>], t: &fforest_claim::derive::Transform, verb: &fforest_claim::derive::VerbScope, attestations: &[fforest_claim::claim::assess::VerifiedHumanAct], ctx: &fforest_claim::derive::AssessmentContext<'_>) -> core::result::Result<fforest_claim::derive::Derived, fforest_core::refusal::Refusal>
+fn fforest_claim::derive::DeriveInput::new impl<'a> fforest_claim::derive::DeriveInput<'a> :: const fn(claim: &'a fforest_claim::claim::Claim, assessment: &'a fforest_claim::claim::assess::ClaimAssessment, edge: fforest_claim::claim::evidence::EdgeKind) -> Self
+fn fforest_claim::derive::DeriveInput::with_indices impl<'a> fforest_claim::derive::DeriveInput<'a> :: const fn(self, indices: &'a [u64]) -> Self
+fn fforest_claim::derive::DesignKind::from_assignment const fn(assignment: &fforest_claim::measurand::causal::Assignment) -> Self
+fn fforest_claim::derive::check_ensemble_join fn(inputs: &[fforest_claim::derive::DeriveInput<'_>]) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::derive::check_world_join fn(a: &fforest_core::ids::context::WorldKind, b: &fforest_core::ids::context::WorldKind) -> core::result::Result<fforest_core::ids::context::WorldKind, fforest_core::refusal::Refusal>
+fn fforest_claim::derive::derive fn(spec: fforest_claim::derive::DeriveSpec, inputs: &[fforest_claim::derive::DeriveInput<'_>], t: &fforest_claim::derive::Transform, verb: &fforest_claim::derive::VerbScope, attestations: &[fforest_claim::claim::assess::VerifiedHumanAct], ctx: &fforest_claim::derive::AssessmentContext<'_>) -> core::result::Result<fforest_claim::derive::Derived, fforest_core::refusal::Refusal>
+fn fforest_claim::derive_contrast_claim fn(normalized: &fforest_claim::robust::NormalizedContrast, outcome: &fforest_claim::robust::RobustnessOutcome, prov: &fforest_claim::robust::ContrastProvenanceInputs<'_>) -> core::result::Result<fforest_claim::derive::Derived, fforest_core::refusal::Refusal>
+fn fforest_claim::envelope_summary::AllowlistLoadError::code fn(&self) -> fforest_core::refusal::RefusalCode
+fn fforest_claim::envelope_summary::AllowlistLoadError::exit fn(&self) -> fforest_core::refusal::ExitCode
+fn fforest_claim::envelope_summary::CalCertScope::compute fn(horizon: fforest_core::units::Interval<fforest_core::time::ForestTime>, metrics: &[fforest_core::ids::Digest32], population: fforest_core::ids::Digest32, segment: fforest_core::ids::Digest32) -> Self
+fn fforest_claim::envelope_summary::CalCertScope::compute_interval fn(horizon: fforest_core::time::TimeInterval, metrics: &[fforest_core::ids::Digest32], population: fforest_core::ids::Digest32, segment: fforest_core::ids::Digest32) -> Self
+fn fforest_claim::envelope_summary::CalCertScope::digest const fn(self) -> fforest_core::ids::Digest32
+fn fforest_claim::envelope_summary::CalibKind::as_str const fn(self) -> &'static str
+fn fforest_claim::envelope_summary::CalibKind::of_flag fn(flag: &fforest_claim::claim::calibration::CalibrationFlag) -> Self
+fn fforest_claim::envelope_summary::EpistemicFold::to_env_json fn(&self) -> alloc::vec::Vec<u8>
+fn fforest_claim::envelope_summary::NoClaimAllowlist::load fn(bytes: &[u8]) -> core::result::Result<Self, fforest_claim::envelope_summary::noclaim::AllowlistLoadError>
+fn fforest_claim::envelope_summary::NoClaimFlags::encode_json fn(&self) -> alloc::vec::Vec<u8>
+fn fforest_claim::envelope_summary::NoClaimTemplate::compute_digest fn(verb: &fforest_core::ids::VerbId, template: &str) -> fforest_core::ids::Digest32
+fn fforest_claim::envelope_summary::NoClaimTemplate::new fn(verb: fforest_core::ids::VerbId, template: impl core::convert::Into<alloc::string::String>) -> Self
+fn fforest_claim::envelope_summary::NonDecisionReason::as_str const fn(self) -> &'static str
+fn fforest_claim::envelope_summary::SystemText::from_segments impl<'a> fforest_claim::envelope_summary::noclaim::SystemText<'a> :: fn(segments: alloc::vec::Vec<fforest_claim::envelope_summary::noclaim::TextSegment<'a>>) -> Self
+fn fforest_claim::envelope_summary::SystemText::plain impl<'a> fforest_claim::envelope_summary::noclaim::SystemText<'a> :: fn(text: &'a str) -> Self
+fn fforest_claim::envelope_summary::UuKind::as_str const fn(self) -> &'static str
+fn fforest_claim::envelope_summary::UuKind::of_term fn(term: &fforest_claim::uu::UuTerm) -> Self
+fn fforest_claim::envelope_summary::check_received_flags fn(bytes: &[u8]) -> core::result::Result<fforest_claim::envelope_summary::NoClaimFlags, fforest_core::refusal::Refusal>
+fn fforest_claim::envelope_summary::check_received_flags_quarantined fn(bytes: &[u8]) -> core::result::Result<fforest_claim::envelope_summary::NoClaimFlags, fforest_claim::envelope_summary::QuarantinedFlagViolation>
+fn fforest_claim::envelope_summary::claim_required_cal_scope fn(claim: &fforest_claim::claim::Claim) -> fforest_claim::envelope_summary::CalCertScope
+fn fforest_claim::envelope_summary::lint_template fn(template: &fforest_claim::envelope_summary::noclaim::NoClaimTemplate, allowlist: &fforest_claim::envelope_summary::noclaim::NoClaimAllowlist) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::envelope_summary::lint_text fn(text: &fforest_claim::envelope_summary::noclaim::SystemText<'_>, allowlist: &fforest_claim::envelope_summary::noclaim::NoClaimAllowlist) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::envelope_summary::nfc_case_fold fn(s: &str) -> alloc::vec::Vec<char>
+fn fforest_claim::envelope_summary::noclaim::AllowlistLoadError::code fn(&self) -> fforest_core::refusal::RefusalCode
+fn fforest_claim::envelope_summary::noclaim::AllowlistLoadError::exit fn(&self) -> fforest_core::refusal::ExitCode
+fn fforest_claim::envelope_summary::noclaim::NoClaimAllowlist::load fn(bytes: &[u8]) -> core::result::Result<Self, fforest_claim::envelope_summary::noclaim::AllowlistLoadError>
+fn fforest_claim::envelope_summary::noclaim::NoClaimTemplate::compute_digest fn(verb: &fforest_core::ids::VerbId, template: &str) -> fforest_core::ids::Digest32
+fn fforest_claim::envelope_summary::noclaim::NoClaimTemplate::new fn(verb: fforest_core::ids::VerbId, template: impl core::convert::Into<alloc::string::String>) -> Self
+fn fforest_claim::envelope_summary::noclaim::SystemText::from_segments impl<'a> fforest_claim::envelope_summary::noclaim::SystemText<'a> :: fn(segments: alloc::vec::Vec<fforest_claim::envelope_summary::noclaim::TextSegment<'a>>) -> Self
+fn fforest_claim::envelope_summary::noclaim::SystemText::plain impl<'a> fforest_claim::envelope_summary::noclaim::SystemText<'a> :: fn(text: &'a str) -> Self
+fn fforest_claim::envelope_summary::noclaim::lint_template fn(template: &fforest_claim::envelope_summary::noclaim::NoClaimTemplate, allowlist: &fforest_claim::envelope_summary::noclaim::NoClaimAllowlist) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::envelope_summary::noclaim::lint_text fn(text: &fforest_claim::envelope_summary::noclaim::SystemText<'_>, allowlist: &fforest_claim::envelope_summary::noclaim::NoClaimAllowlist) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::envelope_summary::noclaim::nfc_case_fold fn(s: &str) -> alloc::vec::Vec<char>
+fn fforest_claim::envelope_summary::noclaim::normalize_nfc fn(s: &str) -> alloc::string::String
+fn fforest_claim::envelope_summary::normalize_nfc fn(s: &str) -> alloc::string::String
+fn fforest_claim::envelope_summary::summarize fn(data: &[(&fforest_claim::claim::Claim, &fforest_claim::claim::assess::ClaimAssessment)], world: &fforest_core::ids::context::WorldKind, inputs: &fforest_claim::envelope_summary::FoldInputs) -> fforest_claim::envelope_summary::EpistemicFold
+fn fforest_claim::envelope_summary::summarize_checked fn(data: &[(&fforest_claim::claim::Claim, &fforest_claim::claim::assess::ClaimAssessment)], world: &fforest_core::ids::context::WorldKind, inputs: &fforest_claim::envelope_summary::FoldInputs, required_scope: core::option::Option<fforest_claim::envelope_summary::CalCertScope>, uu_check: (&fforest_claim::uu::RefClassRegistry, &fforest_claim::uu::FloorTable, &fforest_claim::guards::uu::DecisionUse)) -> fforest_claim::envelope_summary::EpistemicFold
+fn fforest_claim::envelope_summary::summarize_for_scope fn(data: &[(&fforest_claim::claim::Claim, &fforest_claim::claim::assess::ClaimAssessment)], world: &fforest_core::ids::context::WorldKind, inputs: &fforest_claim::envelope_summary::FoldInputs, required_scope: fforest_claim::envelope_summary::CalCertScope) -> fforest_claim::envelope_summary::EpistemicFold
+fn fforest_claim::gaussian_false_conflict_rate fn(diff_threshold: fforest_core::units::exact::ExactQty, law: &fforest_claim::guards::read::JointErrorLaw) -> core::option::Option<f64>
+fn fforest_claim::guards::AncestorRoots::extend_from fn(&mut self, other: &Self)
+fn fforest_claim::guards::AoaSource::verdict fn(&self, aoa: fforest_core::ids::AoaId) -> fforest_claim::guards::read::AoaVerdict
+fn fforest_claim::guards::Rendered::is_value const fn(&self) -> bool
+fn fforest_claim::guards::Rendered::to_value fn(&self) -> fforest_core::canonical::Value
+fn fforest_claim::guards::check_aoa fn(claim: &fforest_claim::claim::Claim, source: core::option::Option<&dyn fforest_claim::guards::read::AoaSource>) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::guards::check_independence fn(assertion: &fforest_claim::claim::Claim, source: &fforest_claim::claim::Claim, graph: &alloc::collections::btree::map::BTreeMap<fforest_core::ids::ClaimId, &fforest_claim::claim::Claim>, selection: &fforest_claim::guards::read::SourceSelection, extra_assertion_roots: core::option::Option<&fforest_claim::guards::read::AncestorRoots>, extra_source_roots: core::option::Option<&fforest_claim::guards::read::AncestorRoots>) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::guards::check_uu fn(claim: &fforest_claim::claim::Claim, presented: &[&fforest_claim::uu::UuTerm], use_: &fforest_claim::guards::uu::DecisionUse, refclass: &fforest_claim::uu::RefClassRegistry, floors: &fforest_claim::uu::FloorTable) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::guards::check_uu_with_verbs fn(claim: &fforest_claim::claim::Claim, presented: &[&fforest_claim::uu::UuTerm], use_: &fforest_claim::guards::uu::DecisionUse, refclass: &fforest_claim::uu::RefClassRegistry, floors: &fforest_claim::uu::FloorTable, verbs: &fforest_core::refusal::commands::VerbTable) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::guards::check_world fn(claim: &fforest_claim::claim::Claim, verb_world: &fforest_core::ids::context::WorldKind, use_: fforest_claim::guards::read::ClaimUse) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::guards::collect_value_selection_roots fn(claim: &fforest_claim::claim::Claim, graph: &alloc::collections::btree::map::BTreeMap<fforest_core::ids::ClaimId, &fforest_claim::claim::Claim>) -> fforest_claim::guards::read::AncestorRoots
+fn fforest_claim::guards::gaussian_false_conflict_rate fn(diff_threshold: fforest_core::units::exact::ExactQty, law: &fforest_claim::guards::read::JointErrorLaw) -> core::option::Option<f64>
+fn fforest_claim::guards::is_absolute_probability fn(claim: &fforest_claim::claim::Claim) -> bool
+fn fforest_claim::guards::joint_difference fn(a: &fforest_claim::claim::Claim, b: &fforest_claim::claim::Claim, law: &fforest_claim::guards::read::JointErrorLaw) -> core::result::Result<fforest_claim::guards::read::ConflictVerdict, fforest_core::refusal::Refusal>
+fn fforest_claim::guards::normal_two_sided_p fn(z_abs: fforest_core::units::ratio::Ratio) -> f64
+fn fforest_claim::guards::parse_world_id fn(raw: &str, id_rows: &[fforest_core::ids::IdRow], roster: &fforest_claim::guards::read::WorldRoster) -> core::result::Result<fforest_core::ids::context::WorldKind, fforest_core::refusal::Refusal>
+fn fforest_claim::guards::read::AncestorRoots::extend_from fn(&mut self, other: &Self)
+fn fforest_claim::guards::read::AoaSource::verdict fn(&self, aoa: fforest_core::ids::AoaId) -> fforest_claim::guards::read::AoaVerdict
+fn fforest_claim::guards::read::Rendered::is_value const fn(&self) -> bool
+fn fforest_claim::guards::read::Rendered::to_value fn(&self) -> fforest_core::canonical::Value
+fn fforest_claim::guards::read::check_aoa fn(claim: &fforest_claim::claim::Claim, source: core::option::Option<&dyn fforest_claim::guards::read::AoaSource>) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::guards::read::check_independence fn(assertion: &fforest_claim::claim::Claim, source: &fforest_claim::claim::Claim, graph: &alloc::collections::btree::map::BTreeMap<fforest_core::ids::ClaimId, &fforest_claim::claim::Claim>, selection: &fforest_claim::guards::read::SourceSelection, extra_assertion_roots: core::option::Option<&fforest_claim::guards::read::AncestorRoots>, extra_source_roots: core::option::Option<&fforest_claim::guards::read::AncestorRoots>) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::guards::read::check_world fn(claim: &fforest_claim::claim::Claim, verb_world: &fforest_core::ids::context::WorldKind, use_: fforest_claim::guards::read::ClaimUse) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::guards::read::collect_value_selection_roots fn(claim: &fforest_claim::claim::Claim, graph: &alloc::collections::btree::map::BTreeMap<fforest_core::ids::ClaimId, &fforest_claim::claim::Claim>) -> fforest_claim::guards::read::AncestorRoots
+fn fforest_claim::guards::read::gaussian_false_conflict_rate fn(diff_threshold: fforest_core::units::exact::ExactQty, law: &fforest_claim::guards::read::JointErrorLaw) -> core::option::Option<f64>
+fn fforest_claim::guards::read::is_absolute_probability fn(claim: &fforest_claim::claim::Claim) -> bool
+fn fforest_claim::guards::read::joint_difference fn(a: &fforest_claim::claim::Claim, b: &fforest_claim::claim::Claim, law: &fforest_claim::guards::read::JointErrorLaw) -> core::result::Result<fforest_claim::guards::read::ConflictVerdict, fforest_core::refusal::Refusal>
+fn fforest_claim::guards::read::normal_two_sided_p fn(z_abs: fforest_core::units::ratio::Ratio) -> f64
+fn fforest_claim::guards::read::parse_world_id fn(raw: &str, id_rows: &[fforest_core::ids::IdRow], roster: &fforest_claim::guards::read::WorldRoster) -> core::result::Result<fforest_core::ids::context::WorldKind, fforest_core::refusal::Refusal>
+fn fforest_claim::guards::read::render_value fn(claim: &fforest_claim::claim::Claim, assessment: &fforest_claim::claim::assess::ClaimAssessment) -> fforest_claim::guards::read::Rendered
+fn fforest_claim::guards::read::require_number fn(claim: &fforest_claim::claim::Claim, assessment: &fforest_claim::claim::assess::ClaimAssessment, observing_effort: &str, coarser_aggregate: &str, separating_measurement: &str) -> core::result::Result<fforest_claim::claim::card::ClaimCard, fforest_core::refusal::Refusal>
+fn fforest_claim::guards::render_value fn(claim: &fforest_claim::claim::Claim, assessment: &fforest_claim::claim::assess::ClaimAssessment) -> fforest_claim::guards::read::Rendered
+fn fforest_claim::guards::require_number fn(claim: &fforest_claim::claim::Claim, assessment: &fforest_claim::claim::assess::ClaimAssessment, observing_effort: &str, coarser_aggregate: &str, separating_measurement: &str) -> core::result::Result<fforest_claim::claim::card::ClaimCard, fforest_core::refusal::Refusal>
+fn fforest_claim::guards::uu::check_uu fn(claim: &fforest_claim::claim::Claim, presented: &[&fforest_claim::uu::UuTerm], use_: &fforest_claim::guards::uu::DecisionUse, refclass: &fforest_claim::uu::RefClassRegistry, floors: &fforest_claim::uu::FloorTable) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::guards::uu::check_uu_with_verbs fn(claim: &fforest_claim::claim::Claim, presented: &[&fforest_claim::uu::UuTerm], use_: &fforest_claim::guards::uu::DecisionUse, refclass: &fforest_claim::uu::RefClassRegistry, floors: &fforest_claim::uu::FloorTable, verbs: &fforest_core::refusal::commands::VerbTable) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::is_absolute_probability fn(claim: &fforest_claim::claim::Claim) -> bool
+fn fforest_claim::joint_difference fn(a: &fforest_claim::claim::Claim, b: &fforest_claim::claim::Claim, law: &fforest_claim::guards::read::JointErrorLaw) -> core::result::Result<fforest_claim::guards::read::ConflictVerdict, fforest_core::refusal::Refusal>
+fn fforest_claim::lint_template fn(template: &fforest_claim::envelope_summary::noclaim::NoClaimTemplate, allowlist: &fforest_claim::envelope_summary::noclaim::NoClaimAllowlist) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::lint_text fn(text: &fforest_claim::envelope_summary::noclaim::SystemText<'_>, allowlist: &fforest_claim::envelope_summary::noclaim::NoClaimAllowlist) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::map fn(claim: &fforest_claim::claim::Claim, card: &fforest_core::units::cards::ConversionCard) -> core::result::Result<fforest_claim::claim::Claim, fforest_core::refusal::Refusal>
+fn fforest_claim::map::map fn(claim: &fforest_claim::claim::Claim, card: &fforest_core::units::cards::ConversionCard) -> core::result::Result<fforest_claim::claim::Claim, fforest_core::refusal::Refusal>
+fn fforest_claim::map::map_edition fn(claim: &fforest_claim::claim::Claim, card: &fforest_core::units::cards::ConversionCard, book: &dyn fforest_core::units::application::CardBook) -> core::result::Result<fforest_claim::claim::Claim, fforest_core::refusal::Refusal>
+fn fforest_claim::map::map_registered fn(claim: &fforest_claim::claim::Claim, card_id: &fforest_core::ids::CardId, book: &dyn fforest_core::units::application::CardBook) -> core::result::Result<fforest_claim::claim::Claim, fforest_core::refusal::Refusal>
+fn fforest_claim::map::map_request fn(claim: &fforest_claim::claim::Claim, request: &fforest_claim::claim::map::MapRequest, book: &dyn fforest_core::units::application::CardBook) -> core::result::Result<fforest_claim::claim::Claim, fforest_core::refusal::Refusal>
+fn fforest_claim::map::map_with_context fn(claim: &fforest_claim::claim::Claim, card: &fforest_core::units::cards::ConversionCard, book: &dyn fforest_core::units::application::CardBook, registry: &fforest_core::units::unit_registry::UnitRegistry, input_assessment: core::option::Option<&fforest_claim::claim::assess::ClaimAssessment>, at: core::option::Option<fforest_claim::claim::state::AssessAt>, facts: core::option::Option<&fforest_claim::claim::assess::StateFacts>, verb_scope: core::option::Option<&fforest_claim::derive::VerbScope>, target_family: core::option::Option<&fforest_claim::measurand::MeasurandFamily>) -> core::result::Result<fforest_claim::claim::map::MapOutcome, fforest_core::refusal::Refusal>
+fn fforest_claim::map::units_map_json fn(claim: &fforest_claim::claim::Claim, card_id: &fforest_core::ids::CardId, book: &dyn fforest_core::units::application::CardBook, dry_run: bool) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::map::units_map_request_json fn(claim: &fforest_claim::claim::Claim, request: &fforest_claim::claim::map::MapRequest, book: &dyn fforest_core::units::application::CardBook, dry_run: bool) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::map_edition fn(claim: &fforest_claim::claim::Claim, card: &fforest_core::units::cards::ConversionCard, book: &dyn fforest_core::units::application::CardBook) -> core::result::Result<fforest_claim::claim::Claim, fforest_core::refusal::Refusal>
+fn fforest_claim::map_registered fn(claim: &fforest_claim::claim::Claim, card_id: &fforest_core::ids::CardId, book: &dyn fforest_core::units::application::CardBook) -> core::result::Result<fforest_claim::claim::Claim, fforest_core::refusal::Refusal>
+fn fforest_claim::map_request fn(claim: &fforest_claim::claim::Claim, request: &fforest_claim::claim::map::MapRequest, book: &dyn fforest_core::units::application::CardBook) -> core::result::Result<fforest_claim::claim::Claim, fforest_core::refusal::Refusal>
+fn fforest_claim::map_with_context fn(claim: &fforest_claim::claim::Claim, card: &fforest_core::units::cards::ConversionCard, book: &dyn fforest_core::units::application::CardBook, registry: &fforest_core::units::unit_registry::UnitRegistry, input_assessment: core::option::Option<&fforest_claim::claim::assess::ClaimAssessment>, at: core::option::Option<fforest_claim::claim::state::AssessAt>, facts: core::option::Option<&fforest_claim::claim::assess::StateFacts>, verb_scope: core::option::Option<&fforest_claim::derive::VerbScope>, target_family: core::option::Option<&fforest_claim::measurand::MeasurandFamily>) -> core::result::Result<fforest_claim::claim::map::MapOutcome, fforest_core::refusal::Refusal>
+fn fforest_claim::measurand::causal::Assignment::unit fn(&self) -> &fforest_claim::measurand::causal::AssignUnit
+fn fforest_claim::measurand::causal::CausalAdmission::ceiling fn(&self) -> &fforest_core::units::evidence::EvidenceClass
+fn fforest_claim::measurand::causal::CausalAdmission::evidence_id fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::measurand::causal::CausalAdmission::paired_mean fn(&self, pairs: &[(fforest_core::units::bound::ExactValue, fforest_core::units::bound::ExactValue)], registry: &fforest_core::units::unit_registry::UnitRegistry, work: &mut fforest_core::money::wide::WorkBudget) -> core::result::Result<fforest_claim::measurand::causal::estimate::PairedEffect, fforest_claim::measurand::causal::estimate::EstimateError>
+fn fforest_claim::measurand::causal::CausalAdmission::population fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::measurand::causal::CausalAdmission::record fn(&self) -> &fforest_claim::measurand::causal::CausalEvidence
+fn fforest_claim::measurand::causal::CausalAdmission::source_population fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::measurand::causal::CausalEvidence::assignment fn(&self) -> &fforest_claim::measurand::causal::Assignment
+fn fforest_claim::measurand::causal::CausalEvidence::comparator fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::measurand::causal::CausalEvidence::digest fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::measurand::causal::CausalEvidence::draft fn(&self) -> &fforest_claim::measurand::causal::CausalDraft
+fn fforest_claim::measurand::causal::CausalEvidence::estimator fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::measurand::causal::CausalEvidence::horizon fn(&self) -> fforest_core::time::TimeInterval
+fn fforest_claim::measurand::causal::CausalEvidence::identification fn(&self) -> &fforest_claim::measurand::causal::Identification
+fn fforest_claim::measurand::causal::CausalEvidence::interference fn(&self) -> &fforest_claim::measurand::causal::Interference
+fn fforest_claim::measurand::causal::CausalEvidence::new fn(draft: fforest_claim::measurand::causal::CausalDraft) -> core::result::Result<Self, fforest_core::canonical::Error>
+fn fforest_claim::measurand::causal::CausalEvidence::outcome fn(&self) -> &fforest_core::units::measurand::MeasurandId
+fn fforest_claim::measurand::causal::CausalEvidence::p8_bytes fn(&self) -> alloc::vec::Vec<u8>
+fn fforest_claim::measurand::causal::CausalEvidence::population fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::measurand::causal::CausalEvidence::transport fn(&self) -> core::option::Option<fforest_core::ids::Digest32>
+fn fforest_claim::measurand::causal::CausalEvidence::treatment fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::measurand::causal::CausalEvidence::uncertainty fn(&self) -> &fforest_claim::claim::interval::ClaimInterval
+fn fforest_claim::measurand::causal::EstimateError::refusal fn(&self) -> core::option::Option<&fforest_core::refusal::Refusal>
+fn fforest_claim::measurand::causal::PairedEffect::admission fn(&self) -> &fforest_claim::measurand::causal::CausalAdmission
+fn fforest_claim::measurand::causal::PairedEffect::pair_count fn(&self) -> usize
+fn fforest_claim::measurand::causal::PairedEffect::quantity fn(&self) -> &fforest_core::units::application::MeasuredQty
+fn fforest_claim::measurand::causal::admit fn(record: &fforest_claim::measurand::causal::CausalEvidence, requested_population: fforest_core::ids::Digest32, overlap: core::option::Option<&fforest_claim::measurand::causal::OverlapResult>, transport: core::option::Option<&fforest_claim::measurand::causal::TransportResult>) -> core::result::Result<fforest_claim::measurand::causal::CausalAdmission, fforest_core::refusal::Refusal>
+fn fforest_claim::measurand::causal::decode fn(bytes: &[u8]) -> core::result::Result<fforest_claim::measurand::causal::CausalEvidence, fforest_core::refusal::Refusal>
+fn fforest_claim::measurand::causal::digest fn(record: &fforest_claim::measurand::causal::CausalEvidence) -> fforest_core::ids::Digest32
+fn fforest_claim::measurand::causal::encode fn(record: &fforest_claim::measurand::causal::CausalEvidence) -> alloc::vec::Vec<u8>
+fn fforest_claim::measurand::causal::paired_mean fn(outcome: &fforest_core::units::measurand::MeasurandId, pairs: &[(fforest_core::units::bound::ExactValue, fforest_core::units::bound::ExactValue)], registry: &fforest_core::units::unit_registry::UnitRegistry, work: &mut fforest_core::money::wide::WorkBudget) -> core::result::Result<fforest_core::units::application::MeasuredQty, fforest_claim::measurand::causal::estimate::EstimateError>
+fn fforest_claim::measurand::change_family fn(from: &fforest_claim::measurand::MeasurandFamily, to: &fforest_claim::measurand::MeasurandFamily, via: core::option::Option<fforest_claim::measurand::FamilyTransform<'_>>) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::measurand::check_construction fn(family: &fforest_claim::measurand::MeasurandFamily, support: &fforest_claim::claim::support::Support, world: &fforest_core::ids::context::WorldKind, class: &fforest_core::units::evidence::EvidenceClass, causal: core::option::Option<&fforest_claim::measurand::causal::CausalAdmission>) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::measurand::check_mix fn(a: (&fforest_claim::measurand::MeasurandFamily, &fforest_core::units::measurand::MeasurandId), b: (&fforest_claim::measurand::MeasurandFamily, &fforest_core::units::measurand::MeasurandId), renderer: core::option::Option<&fforest_core::units::RuleEditionId>, mappings: &fforest_core::units::measurand::MappingIndex) -> core::result::Result<fforest_core::units::measurand::EditionMix, fforest_core::refusal::Refusal>
+fn fforest_claim::measurand::contract_inherit fn(inputs: &[fforest_claim::measurand::ContractInput<'_>]) -> (fforest_core::units::evidence::EvidenceClass, alloc::vec::Vec<fforest_claim::claim::calibration::CalibrationFlag>)
+fn fforest_claim::measurand::counterfactual_calibration fn() -> [fforest_claim::claim::calibration::CalibrationFlag; 1]
+fn fforest_claim::measurand::family_cap fn(family: &fforest_claim::measurand::MeasurandFamily, support: &fforest_claim::claim::support::Support) -> fforest_core::units::evidence::EvidenceClass
+fn fforest_claim::normal_two_sided_p fn(z_abs: fforest_core::units::ratio::Ratio) -> f64
+fn fforest_claim::normalize_contrast fn(a: &fforest_claim::robust::AffineTotal, b: &fforest_claim::robust::AffineTotal) -> core::result::Result<fforest_claim::robust::NormalizedContrast, fforest_core::refusal::Refusal>
+fn fforest_claim::parse_view_flag fn(flag: core::option::Option<&str>, card_alias: bool) -> core::result::Result<fforest_claim::read::View, fforest_core::refusal::Refusal>
+fn fforest_claim::parse_world_id fn(raw: &str, id_rows: &[fforest_core::ids::IdRow], roster: &fforest_claim::guards::read::WorldRoster) -> core::result::Result<fforest_core::ids::context::WorldKind, fforest_core::refusal::Refusal>
+fn fforest_claim::read::claim_absence_json fn(claim: &fforest_claim::claim::Claim, assessment: &fforest_claim::claim::assess::ClaimAssessment, verb_world: &fforest_core::ids::context::WorldKind, agent: &fforest_core::ids::AgentId, survey: core::option::Option<&fforest_claim::absence::SurveyLikelihood>, obs_model: core::option::Option<&fforest_claim::absence::ObservationModel>) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::read::claim_refclass_list_json fn(registry: &fforest_claim::uu::RefClassRegistry) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::read::claim_refclass_show_json fn(registry: &fforest_claim::uu::RefClassRegistry, id: &fforest_core::ids::RefClassId) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::read::claim_show_json fn(claim: &fforest_claim::claim::Claim, assessment: &fforest_claim::claim::assess::ClaimAssessment, verb_world: &fforest_core::ids::context::WorldKind, as_of: core::option::Option<fforest_core::time::ForestTime>, view: fforest_claim::read::View, aoa: core::option::Option<&dyn fforest_claim::guards::read::AoaSource>) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::read::claim_support_check_json fn(a: &fforest_claim::claim::Claim, b: &fforest_claim::claim::Claim, verb_world: &fforest_core::ids::context::WorldKind, op: fforest_claim::claim::support::SupportOp, to: core::option::Option<&fforest_claim::claim::support::Support>, atoms: &dyn fforest_claim::claim::support::SupportAtoms, amend: core::option::Option<&dyn fforest_claim::claim::support::AmendmentProof>) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::read::claim_support_show_json fn(claim: &fforest_claim::claim::Claim, verb_world: &fforest_core::ids::context::WorldKind) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::read::parse_view_flag fn(flag: core::option::Option<&str>, card_alias: bool) -> core::result::Result<fforest_claim::read::View, fforest_core::refusal::Refusal>
+fn fforest_claim::refclass_list_json fn(reg: &fforest_claim::uu::RefClassRegistry) -> alloc::vec::Vec<u8>
+fn fforest_claim::refclass_show_json fn(reg: &fforest_claim::uu::RefClassRegistry, id: &fforest_core::ids::RefClassId) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::render_value fn(claim: &fforest_claim::claim::Claim, assessment: &fforest_claim::claim::assess::ClaimAssessment) -> fforest_claim::guards::read::Rendered
+fn fforest_claim::require_number fn(claim: &fforest_claim::claim::Claim, assessment: &fforest_claim::claim::assess::ClaimAssessment, observing_effort: &str, coarser_aggregate: &str, separating_measurement: &str) -> core::result::Result<fforest_claim::claim::card::ClaimCard, fforest_core::refusal::Refusal>
+fn fforest_claim::robust::AffineTerm::from_claim fn(claim: &fforest_claim::claim::Claim, realization: fforest_core::ids::Digest32, expression_id: fforest_core::ids::Digest32, coef: fforest_core::units::ratio::Ratio) -> Self
+fn fforest_claim::robust::AffineTerm::identical_dependency fn(&self, other: &Self) -> bool
+fn fforest_claim::robust::AffineTotal::new fn(constant: fforest_core::units::exact::ExactQty, terms: alloc::vec::Vec<fforest_claim::robust::AffineTerm>) -> Self
+fn fforest_claim::robust::CheckedProof::digest fn(&self) -> core::result::Result<fforest_core::ids::Digest32, fforest_core::refusal::Refusal>
+fn fforest_claim::robust::CheckedProof::from_p8_bytes fn(bytes: &[u8]) -> core::result::Result<Self, fforest_core::refusal::Refusal>
+fn fforest_claim::robust::CheckedProof::p8_bytes fn(&self) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::robust::DecisionRobustness::a const fn(&self) -> fforest_core::ids::ClaimRef
+fn fforest_claim::robust::DecisionRobustness::b const fn(&self) -> fforest_core::ids::ClaimRef
+fn fforest_claim::robust::DecisionRobustness::checked_proof const fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::robust::DecisionRobustness::contrast fn(&self) -> &fforest_claim::claim::interval::ClaimInterval
+fn fforest_claim::robust::DecisionRobustness::decision const fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::robust::DecisionRobustness::digest fn(&self) -> core::result::Result<fforest_core::ids::Digest32, fforest_core::refusal::Refusal>
+fn fforest_claim::robust::DecisionRobustness::expression const fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::robust::DecisionRobustness::from_p8_bytes fn(bytes: &[u8]) -> core::result::Result<Self, fforest_core::refusal::Refusal>
+fn fforest_claim::robust::DecisionRobustness::joint_domain const fn(&self) -> fforest_core::ids::Digest32
+fn fforest_claim::robust::DecisionRobustness::p8_bytes fn(&self) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::robust::EndpointChoice::as_str const fn(self) -> &'static str
+fn fforest_claim::robust::ExactBoxInterval::new fn(lo: fforest_core::units::exact::ExactQty, hi: fforest_core::units::exact::ExactQty) -> core::result::Result<Self, fforest_core::refusal::Refusal>
+fn fforest_claim::robust::JointBoxDomain::digest fn(&self) -> core::result::Result<fforest_core::ids::Digest32, fforest_core::refusal::Refusal>
+fn fforest_claim::robust::JointBoxDomain::from_claims fn(normalized: &fforest_claim::robust::NormalizedContrast, claims_by_id: &alloc::collections::btree::map::BTreeMap<fforest_core::ids::ClaimId, &fforest_claim::claim::Claim>) -> core::option::Option<Self>
+fn fforest_claim::robust::JointBoxDomain::from_p8_bytes fn(bytes: &[u8]) -> core::result::Result<Self, fforest_core::refusal::Refusal>
+fn fforest_claim::robust::JointBoxDomain::new fn(bounds: alloc::collections::btree::map::BTreeMap<fforest_core::ids::Digest32, fforest_claim::robust::ExactBoxInterval>) -> core::result::Result<Self, fforest_core::refusal::Refusal>
+fn fforest_claim::robust::JointBoxDomain::p8_bytes fn(&self) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::robust::NormalizedExpression::digest fn(&self) -> core::result::Result<fforest_core::ids::Digest32, fforest_core::refusal::Refusal>
+fn fforest_claim::robust::NormalizedExpression::eval_point_exact fn(&self, point: &alloc::collections::btree::map::BTreeMap<fforest_core::ids::Digest32, fforest_core::units::exact::ExactQty>) -> core::result::Result<fforest_core::units::ratio::Ratio, fforest_core::refusal::Refusal>
+fn fforest_claim::robust::NormalizedExpression::from_p8_bytes fn(bytes: &[u8]) -> core::result::Result<Self, fforest_core::refusal::Refusal>
+fn fforest_claim::robust::NormalizedExpression::p8_bytes fn(&self) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::robust::NormalizedExpression::validate fn(&self) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_claim::robust::add_term_to_total fn(total: &fforest_claim::robust::AffineTotal, constant_delta: fforest_core::units::exact::ExactQty, term: fforest_claim::robust::AffineTerm) -> core::result::Result<fforest_claim::robust::AffineTotal, fforest_core::refusal::Refusal>
+fn fforest_claim::robust::bound_contrast fn(req: &fforest_claim::robust::ContrastRequest, expr: &fforest_claim::robust::NormalizedExpression, domain: &fforest_claim::robust::JointBoxDomain, a_feasible: bool, b_feasible: bool) -> core::result::Result<fforest_claim::robust::RobustnessOutcome, fforest_core::refusal::Refusal>
+fn fforest_claim::robust::bound_contrast_finite fn(req: &fforest_claim::robust::ContrastRequest, expr: &fforest_claim::robust::NormalizedExpression, members: &[fforest_claim::robust::FiniteMember]) -> core::result::Result<fforest_claim::robust::RobustnessOutcome, fforest_core::refusal::Refusal>
+fn fforest_claim::robust::bound_contrast_over_boxes fn(req: &fforest_claim::robust::ContrastRequest, expr: &fforest_claim::robust::NormalizedExpression, cover: &[fforest_claim::robust::CoverBox]) -> core::result::Result<fforest_claim::robust::RobustnessOutcome, fforest_core::refusal::Refusal>
+fn fforest_claim::robust::claim_finite_enclosure fn(claim: &fforest_claim::claim::Claim) -> core::option::Option<fforest_claim::robust::ExactBoxInterval>
+fn fforest_claim::robust::compute_box_proof fn(expr: &fforest_claim::robust::NormalizedExpression, domain: &fforest_claim::robust::JointBoxDomain) -> core::result::Result<core::result::Result<fforest_claim::robust::CheckedProof, alloc::vec::Vec<fforest_core::ids::Digest32>>, fforest_core::refusal::Refusal>
+fn fforest_claim::robust::derive_contrast_claim fn(normalized: &fforest_claim::robust::NormalizedContrast, outcome: &fforest_claim::robust::RobustnessOutcome, prov: &fforest_claim::robust::ContrastProvenanceInputs<'_>) -> core::result::Result<fforest_claim::derive::Derived, fforest_core::refusal::Refusal>
+fn fforest_claim::robust::normalize_contrast fn(a: &fforest_claim::robust::AffineTotal, b: &fforest_claim::robust::AffineTotal) -> core::result::Result<fforest_claim::robust::NormalizedContrast, fforest_core::refusal::Refusal>
+fn fforest_claim::robust::ratio_to_exact_qty_outward fn(r: fforest_core::units::ratio::Ratio, unit: fforest_core::units::MeasUnit, rule: fforest_core::money::RoundingRule, fallback_scale: u8) -> core::result::Result<fforest_core::units::exact::ExactQty, fforest_core::refusal::Refusal>
+fn fforest_claim::robust::verify_robustness fn(cert: &fforest_claim::robust::DecisionRobustness, a_claim: &fforest_claim::claim::Claim, a_total: &fforest_claim::robust::AffineTotal, b_claim: &fforest_claim::claim::Claim, b_total: &fforest_claim::robust::AffineTotal, expression: &fforest_claim::robust::NormalizedExpression, domain: &fforest_claim::robust::JointBoxDomain, proof: &fforest_claim::robust::CheckedProof, threshold: fforest_core::units::ratio::Ratio) -> core::result::Result<fforest_claim::robust::VerifiedRobustness, fforest_core::refusal::Refusal>
+fn fforest_claim::robust::verify_robustness_bytes fn(cert_bytes: &[u8], a_claim: &fforest_claim::claim::Claim, a_total: &fforest_claim::robust::AffineTotal, b_claim: &fforest_claim::claim::Claim, b_total: &fforest_claim::robust::AffineTotal, expression_bytes: &[u8], domain_bytes: &[u8], proof_bytes: &[u8], threshold: fforest_core::units::ratio::Ratio) -> core::result::Result<fforest_claim::robust::VerifiedRobustness, fforest_core::refusal::Refusal>
+fn fforest_claim::summarize fn(data: &[(&fforest_claim::claim::Claim, &fforest_claim::claim::assess::ClaimAssessment)], world: &fforest_core::ids::context::WorldKind, inputs: &fforest_claim::envelope_summary::FoldInputs) -> fforest_claim::envelope_summary::EpistemicFold
+fn fforest_claim::summarize_checked fn(data: &[(&fforest_claim::claim::Claim, &fforest_claim::claim::assess::ClaimAssessment)], world: &fforest_core::ids::context::WorldKind, inputs: &fforest_claim::envelope_summary::FoldInputs, required_scope: core::option::Option<fforest_claim::envelope_summary::CalCertScope>, uu_check: (&fforest_claim::uu::RefClassRegistry, &fforest_claim::uu::FloorTable, &fforest_claim::guards::uu::DecisionUse)) -> fforest_claim::envelope_summary::EpistemicFold
+fn fforest_claim::summarize_for_scope fn(data: &[(&fforest_claim::claim::Claim, &fforest_claim::claim::assess::ClaimAssessment)], world: &fforest_core::ids::context::WorldKind, inputs: &fforest_claim::envelope_summary::FoldInputs, required_scope: fforest_claim::envelope_summary::CalCertScope) -> fforest_claim::envelope_summary::EpistemicFold
+fn fforest_claim::units_calendar_show_json fn(cal: fforest_claim::units_json::CalendarShowRef<'_>) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::units_cards_json fn(from: &fforest_core::units::measurand::MeasurandId, to: &fforest_core::units::measurand::MeasurandId, support_filter: core::option::Option<&fforest_claim::units_json::CardSupportFilter>, cards: &[fforest_core::units::cards::ConversionCard], constants: &[fforest_core::units::unit_registry::ConstantRow]) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::units_json::units_calendar_show_json fn(cal: fforest_claim::units_json::CalendarShowRef<'_>) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::units_json::units_cards_json fn(from: &fforest_core::units::measurand::MeasurandId, to: &fforest_core::units::measurand::MeasurandId, support_filter: core::option::Option<&fforest_claim::units_json::CardSupportFilter>, cards: &[fforest_core::units::cards::ConversionCard], constants: &[fforest_core::units::unit_registry::ConstantRow]) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::units_json::units_money_rate_show_json fn(rate: &fforest_core::money::discount::RateClaim, resolved_basis: core::option::Option<&fforest_core::money::basis::MoneyBasis>) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::units_json::units_money_show_json fn(claim: &fforest_claim::claim::Claim, unit: &fforest_core::money::amount::FaUnitRef, basis: &fforest_core::money::basis::MoneyBasis) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::units_json::units_show_json fn(claim: &fforest_claim::claim::Claim) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::units_json::units_time_show_json fn(claim: &fforest_claim::claim::Claim) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::units_map_json fn(claim: &fforest_claim::claim::Claim, card_id: &fforest_core::ids::CardId, book: &dyn fforest_core::units::application::CardBook, dry_run: bool) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::units_map_request_json fn(claim: &fforest_claim::claim::Claim, request: &fforest_claim::claim::map::MapRequest, book: &dyn fforest_core::units::application::CardBook, dry_run: bool) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::units_money_rate_show_json fn(rate: &fforest_core::money::discount::RateClaim, resolved_basis: core::option::Option<&fforest_core::money::basis::MoneyBasis>) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::units_money_show_json fn(claim: &fforest_claim::claim::Claim, unit: &fforest_core::money::amount::FaUnitRef, basis: &fforest_core::money::basis::MoneyBasis) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::units_show_json fn(claim: &fforest_claim::claim::Claim) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::units_time_show_json fn(claim: &fforest_claim::claim::Claim) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::uu::FloorTable::h_min fn(&self, family_tag: &str) -> fforest_core::units::ratio::Ratio
+fn fforest_claim::uu::FloorTable::load fn(bytes: &[u8]) -> core::result::Result<Self, fforest_claim::uu::RefClassLoadError>
+fn fforest_claim::uu::FloorTable::rows fn(&self) -> alloc::vec::Vec<fforest_claim::uu::UuFloorRow>
+fn fforest_claim::uu::RefClassLoadError::code fn(&self) -> fforest_core::refusal::RefusalCode
+fn fforest_claim::uu::RefClassLoadError::exit fn(&self) -> fforest_core::refusal::ExitCode
+fn fforest_claim::uu::RefClassRegistry::get fn(&self, id: &fforest_core::ids::RefClassId) -> core::option::Option<&fforest_claim::uu::RefClassRow>
+fn fforest_claim::uu::RefClassRegistry::is_empty fn(&self) -> bool
+fn fforest_claim::uu::RefClassRegistry::list fn(&self) -> &[fforest_claim::uu::RefClassRow]
+fn fforest_claim::uu::RefClassRegistry::load fn(bytes: &[u8]) -> core::result::Result<Self, fforest_claim::uu::RefClassLoadError>
+fn fforest_claim::uu::RefClassRow::validate fn(&self) -> core::result::Result<(), fforest_core::canonical::Error>
+fn fforest_claim::uu::UuFloorRow::validate fn(&self) -> core::result::Result<(), fforest_core::canonical::Error>
+fn fforest_claim::uu::catch_all_debit fn(h0: &fforest_core::units::ratio::Ratio, h_min: &fforest_core::units::ratio::Ratio) -> core::result::Result<fforest_core::units::ratio::Ratio, fforest_core::refusal::Refusal>
+fn fforest_claim::uu::default_h_min fn() -> fforest_core::units::ratio::Ratio
+fn fforest_claim::uu::format_exact_qty fn(q: &fforest_core::units::exact::ExactQty) -> alloc::string::String
+fn fforest_claim::uu::measurand_family_tag const fn(family: &fforest_claim::measurand::MeasurandFamily) -> &'static str
+fn fforest_claim::uu::parse_exact_qty fn(s: &str) -> core::result::Result<fforest_core::units::exact::ExactQty, fforest_core::canonical::Error>
+fn fforest_claim::uu::refclass_list_json fn(reg: &fforest_claim::uu::RefClassRegistry) -> alloc::vec::Vec<u8>
+fn fforest_claim::uu::refclass_show_json fn(reg: &fforest_claim::uu::RefClassRegistry, id: &fforest_core::ids::RefClassId) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_claim::verify_robustness fn(cert: &fforest_claim::robust::DecisionRobustness, a_claim: &fforest_claim::claim::Claim, a_total: &fforest_claim::robust::AffineTotal, b_claim: &fforest_claim::claim::Claim, b_total: &fforest_claim::robust::AffineTotal, expression: &fforest_claim::robust::NormalizedExpression, domain: &fforest_claim::robust::JointBoxDomain, proof: &fforest_claim::robust::CheckedProof, threshold: fforest_core::units::ratio::Ratio) -> core::result::Result<fforest_claim::robust::VerifiedRobustness, fforest_core::refusal::Refusal>
+fn fforest_claim::verify_robustness_bytes fn(cert_bytes: &[u8], a_claim: &fforest_claim::claim::Claim, a_total: &fforest_claim::robust::AffineTotal, b_claim: &fforest_claim::claim::Claim, b_total: &fforest_claim::robust::AffineTotal, expression_bytes: &[u8], domain_bytes: &[u8], proof_bytes: &[u8], threshold: fforest_core::units::ratio::Ratio) -> core::result::Result<fforest_claim::robust::VerifiedRobustness, fforest_core::refusal::Refusal>
+mod fforest_claim::absence mod absence
+mod fforest_claim::absence::surveylik mod surveylik
+mod fforest_claim::assess mod assess
+mod fforest_claim::claim mod claim
+mod fforest_claim::claim::assess mod assess
+mod fforest_claim::claim::calibration mod calibration
+mod fforest_claim::claim::card mod card
+mod fforest_claim::claim::codec mod codec
+mod fforest_claim::claim::color mod color
+mod fforest_claim::claim::conservation mod conservation
+mod fforest_claim::claim::evidence mod evidence
+mod fforest_claim::claim::guard mod guard
+mod fforest_claim::claim::interval mod interval
+mod fforest_claim::claim::map mod map
+mod fforest_claim::claim::provenance mod provenance
+mod fforest_claim::claim::representation mod representation
+mod fforest_claim::claim::state mod state
+mod fforest_claim::claim::support mod support
+mod fforest_claim::derive mod derive
+mod fforest_claim::envelope_summary mod envelope_summary
+mod fforest_claim::envelope_summary::noclaim mod noclaim
+mod fforest_claim::guards mod guards
+mod fforest_claim::guards::read mod read
+mod fforest_claim::guards::uu mod uu
+mod fforest_claim::map mod map
+mod fforest_claim::measurand mod measurand
+mod fforest_claim::measurand::causal mod causal
+mod fforest_claim::read mod read
+mod fforest_claim::robust mod robust
+mod fforest_claim::units_json mod units_json
+mod fforest_claim::uu mod uu
+struct fforest_claim::AffineTerm struct { pub dep: fforest_core::ids::Digest32, pub claim_id: fforest_core::ids::ClaimId, pub realization: fforest_core::ids::Digest32, pub coef: fforest_core::units::ratio::Ratio, pub unit: fforest_core::units::MeasUnit, pub bases: fforest_core::units::BasisSet, pub world: fforest_core::ids::context::WorldKind, pub support: fforest_claim::claim::support::Support, pub timing: fforest_core::time::TimeInterval, pub expression_id: fforest_core::ids::Digest32 }
+struct fforest_claim::AffineTotal struct { pub constant: fforest_core::units::exact::ExactQty, pub terms: alloc::vec::Vec<fforest_claim::robust::AffineTerm> }
+struct fforest_claim::AncestorRoots struct { pub claims: alloc::collections::btree::set::BTreeSet<fforest_core::ids::ClaimId>, pub docs: alloc::collections::btree::set::BTreeSet<fforest_claim::guards::read::DocDigest>, pub sources: alloc::collections::btree::set::BTreeSet<fforest_core::ids::SourceId> }
+struct fforest_claim::AssessAt struct { pub as_of: fforest_core::time::ForestTime, pub anchor: fforest_core::ids::Anchor, pub policy: fforest_core::ids::PolicyDigest }
+struct fforest_claim::AssessEvidence struct<'a> { pub calibration: &'a [fforest_claim::claim::assess::CalibrationEvidence], pub acts: &'a [fforest_claim::claim::assess::VerifiedHumanAct], pub facts: &'a fforest_claim::claim::assess::StateFacts }
+struct fforest_claim::AssessmentContext struct<'a> { pub at: fforest_claim::claim::state::AssessAt, pub facts: &'a fforest_claim::claim::assess::StateFacts, pub own_calibration: &'a [fforest_claim::claim::assess::CalibrationEvidence] }
+struct fforest_claim::Authority struct { pub attestations: alloc::vec::Vec<fforest_core::ids::HumanActId>, pub attested: bool }
+struct fforest_claim::CalCertScope struct(pub fforest_core::ids::Digest32);
+struct fforest_claim::CalibrationEvidence struct { .. }
+struct fforest_claim::CardSupportFilter struct { pub species_group: core::option::Option<fforest_core::ids::CodeId>, pub product: core::option::Option<fforest_core::units::cards::ProductClass>, pub region: core::option::Option<fforest_core::ids::RegionId>, pub season: core::option::Option<fforest_core::time::SeasonMask>, pub mill: core::option::Option<alloc::string::String> }
+struct fforest_claim::CeilingId reexport fforest_core::refusal::CeilingId
+struct fforest_claim::CheckedProof struct { pub argmax: alloc::collections::btree::map::BTreeMap<fforest_core::ids::Digest32, fforest_claim::robust::EndpointChoice>, pub argmin: alloc::collections::btree::map::BTreeMap<fforest_core::ids::Digest32, fforest_claim::robust::EndpointChoice>, pub lower: fforest_core::units::ratio::Ratio, pub upper: fforest_core::units::ratio::Ratio }
+struct fforest_claim::Claim struct { pub id: fforest_core::ids::ClaimId, pub world: fforest_core::ids::context::WorldKind, pub subject: fforest_core::ids::SubjectRef, pub measurand: fforest_core::units::measurand::MeasurandId, pub family: fforest_claim::measurand::MeasurandFamily, pub qty: fforest_core::units::qty::QtySpec, pub support: fforest_claim::claim::support::Support, pub additivity: fforest_claim::claim::support::Additivity, pub repr: fforest_claim::claim::representation::Representation, pub epistemic: fforest_claim::claim::EpistemicStatus, pub absence: core::option::Option<fforest_claim::claim::state::AbsenceClass>, pub uu: core::option::Option<fforest_claim::uu::UuTerm>, pub validity: fforest_core::units::validity::ValidityBox, pub provenance: fforest_claim::claim::provenance::ProvenanceNode, pub confidentiality: fforest_core::authz::Label, pub origin: fforest_core::ids::Principal, pub forecast: core::option::Option<fforest_core::ids::ForecastRef>, pub time: fforest_core::time::temporal::TemporalStamp, pub determinism: fforest_core::kernelctl::DeterminismClass, pub supersedes: core::option::Option<fforest_core::ids::ClaimId>, .. }
+struct fforest_claim::ClaimAssessment struct { .. }
+struct fforest_claim::ClaimCard struct { .. }
+struct fforest_claim::ClaimDraft struct { pub world: fforest_core::ids::context::WorldKind, pub subject: fforest_core::ids::SubjectRef, pub measurand: fforest_core::units::measurand::MeasurandId, pub family: fforest_claim::measurand::MeasurandFamily, pub qty: fforest_core::units::qty::QtySpec, pub support: fforest_claim::claim::support::Support, pub additivity: fforest_claim::claim::support::Additivity, pub repr: fforest_claim::claim::representation::Representation, pub epistemic: fforest_claim::claim::EpistemicStatus, pub absence: core::option::Option<fforest_claim::claim::state::AbsenceClass>, pub uu: core::option::Option<fforest_claim::uu::UuTerm>, pub validity: fforest_core::units::validity::ValidityBox, pub provenance: fforest_claim::claim::provenance::ProvenanceNode, pub provenance_spill: core::option::Option<alloc::vec::Vec<u8>>, pub confidentiality: fforest_core::authz::Label, pub origin: fforest_core::ids::Principal, pub forecast: core::option::Option<fforest_core::ids::ForecastRef>, pub time: fforest_core::time::temporal::TemporalStamp, pub determinism: fforest_core::kernelctl::DeterminismClass, pub supersedes: core::option::Option<fforest_core::ids::ClaimId> }
+struct fforest_claim::ContrastProvenanceInputs struct<'a> { pub a_claim: &'a fforest_claim::claim::Claim, pub a_assessment: &'a fforest_claim::claim::assess::ClaimAssessment, pub b_claim: &'a fforest_claim::claim::Claim, pub b_assessment: &'a fforest_claim::claim::assess::ClaimAssessment, pub dep_roots: &'a [(&'a fforest_claim::claim::Claim, &'a fforest_claim::claim::assess::ClaimAssessment)], pub selection_inputs: &'a [(&'a fforest_claim::claim::Claim, &'a fforest_claim::claim::assess::ClaimAssessment)], pub verb: fforest_claim::derive::VerbScope, pub at: fforest_claim::claim::state::AssessAt, pub base_facts: fforest_claim::claim::assess::StateFacts, pub transform_id: fforest_core::ids::Digest32 }
+struct fforest_claim::ContrastRequest struct { pub decision: fforest_core::ids::Digest32, pub a: fforest_core::ids::ClaimRef, pub b: fforest_core::ids::ClaimRef, pub threshold: fforest_core::units::ratio::Ratio, pub interval_metadata: fforest_claim::claim::interval::IntervalMetadata }
+struct fforest_claim::CoverBox struct { pub domain: fforest_claim::robust::JointBoxDomain, pub a_feasible: bool, pub b_feasible: bool }
+struct fforest_claim::DecisionRobustness struct { .. }
+struct fforest_claim::DeriveInput struct<'a> { pub claim: &'a fforest_claim::claim::Claim, pub assessment: &'a fforest_claim::claim::assess::ClaimAssessment, pub edge: fforest_claim::claim::evidence::EdgeKind, pub ensemble_indices: core::option::Option<&'a [u64]> }
+struct fforest_claim::DeriveSpec struct { pub subject: fforest_core::ids::SubjectRef, pub measurand: fforest_core::units::measurand::MeasurandId, pub family: fforest_claim::measurand::MeasurandFamily, pub qty: fforest_core::units::qty::QtySpec, pub support: fforest_claim::claim::support::Support, pub additivity: fforest_claim::claim::support::Additivity, pub repr: fforest_claim::claim::representation::Representation, pub epistemic: fforest_claim::claim::EpistemicStatus, pub absence: core::option::Option<fforest_claim::claim::state::AbsenceClass>, pub uu: core::option::Option<fforest_claim::uu::UuTerm>, pub validity: fforest_core::units::validity::ValidityBox, pub origin: fforest_core::ids::Principal, pub forecast: core::option::Option<fforest_core::ids::ForecastRef>, pub time: fforest_core::time::temporal::TemporalStamp, pub determinism: fforest_core::kernelctl::DeterminismClass, pub supersedes: core::option::Option<fforest_core::ids::ClaimId>, pub docs: alloc::vec::Vec<fforest_core::snapshot::DocRef> }
+struct fforest_claim::Derived struct { pub claim: fforest_claim::claim::Claim, pub assessment: fforest_claim::claim::assess::ClaimAssessment, pub provenance_spill: core::option::Option<alloc::vec::Vec<u8>> }
+struct fforest_claim::EpistemicFold struct { pub decision_grade: bool, pub active_claim_ceiling: fforest_core::refusal::CeilingId, pub non_decision_reasons: alloc::vec::Vec<fforest_claim::envelope_summary::NonDecisionReason>, pub weakest_class: fforest_core::units::evidence::EvidenceClass, pub weakest_color: core::option::Option<fforest_core::units::color::Color>, pub states: alloc::vec::Vec<fforest_claim::claim::state::KnowledgeState>, pub uu: alloc::vec::Vec<fforest_claim::envelope_summary::UuKind>, pub calibration: alloc::vec::Vec<fforest_claim::envelope_summary::CalibKind>, pub families: alloc::vec::Vec<fforest_core::units::evidence::FamilyKind>, pub absence: alloc::vec::Vec<fforest_claim::claim::state::AbsenceClass> }
+struct fforest_claim::ExactBoxInterval struct { pub lo: fforest_core::units::exact::ExactQty, pub hi: fforest_core::units::exact::ExactQty }
+struct fforest_claim::ExpressionTerm struct { pub coef: fforest_core::units::ratio::Ratio, pub dep: fforest_core::ids::Digest32 }
+struct fforest_claim::FiniteMember struct { pub values: alloc::collections::btree::map::BTreeMap<fforest_core::ids::Digest32, fforest_core::units::exact::ExactQty>, pub a_feasible: bool, pub b_feasible: bool }
+struct fforest_claim::FloorTable struct { .. }
+struct fforest_claim::FoldInputs struct { pub active_ceiling: fforest_core::refusal::CeilingId, pub ceiling_allows: core::option::Option<bool>, pub within_tolerance: core::option::Option<fforest_claim::envelope_summary::CalCertScope>, pub sealer: core::option::Option<fforest_claim::envelope_summary::SealerState> }
+struct fforest_claim::JointBoxDomain struct { pub bounds: alloc::collections::btree::map::BTreeMap<fforest_core::ids::Digest32, fforest_claim::robust::ExactBoxInterval> }
+struct fforest_claim::MapOutcome struct { pub derived: fforest_claim::derive::Derived, pub exact_rational_bounds: core::option::Option<(fforest_core::units::ratio::Ratio, fforest_core::units::ratio::Ratio)> }
+struct fforest_claim::NoClaimAllowlist struct { pub phrases: alloc::vec::Vec<fforest_claim::envelope_summary::noclaim::NoClaimPhrase>, pub templates: alloc::vec::Vec<fforest_claim::envelope_summary::noclaim::NoClaimTemplate> }
+struct fforest_claim::NoClaimFlags struct;
+struct fforest_claim::NoClaimPhrase struct { pub phrase: alloc::string::String, pub technical_object: alloc::string::String, pub rationale: alloc::string::String }
+struct fforest_claim::NoClaimTemplate struct { pub verb: fforest_core::ids::VerbId, pub template: alloc::string::String, pub digest: fforest_core::ids::Digest32 }
+struct fforest_claim::NormalizedContrast struct { pub expression: fforest_claim::robust::NormalizedExpression, pub retained_roots: alloc::vec::Vec<fforest_core::ids::ClaimId>, pub cancelled_roots: alloc::vec::Vec<fforest_core::ids::ClaimId>, pub dep_to_claim: alloc::collections::btree::map::BTreeMap<fforest_core::ids::Digest32, fforest_core::ids::ClaimId>, pub term_meta: alloc::collections::btree::map::BTreeMap<fforest_core::ids::Digest32, fforest_claim::robust::AffineTerm> }
+struct fforest_claim::NormalizedExpression struct { pub constant: fforest_core::units::exact::ExactQty, pub terms: alloc::vec::Vec<fforest_claim::robust::ExpressionTerm> }
+struct fforest_claim::QuarantinedFlagViolation struct { pub refusal: fforest_core::refusal::Refusal, pub quarantined: bool }
+struct fforest_claim::RefClassRegistry struct { .. }
+struct fforest_claim::RefClassRow struct { pub id: fforest_core::ids::RefClassId, pub vintage: alloc::string::String, pub owner: alloc::string::String, pub measurand: fforest_core::ids::Digest32, pub population: fforest_core::ids::Digest32, pub source: fforest_core::ids::Digest32, pub n: u64, pub error_q: [fforest_core::units::exact::ExactQty; 3], pub eps: fforest_core::units::ratio::Ratio }
+struct fforest_claim::StateFacts struct { pub rows: fforest_core::data_contract::RowState, pub applicable: bool, pub expires: core::option::Option<fforest_core::time::ForestTime>, pub landbase: core::option::Option<fforest_core::ids::LandbaseId>, pub source_revised: bool, pub conflicted: bool, pub straddles: bool }
+struct fforest_claim::SystemText struct<'a> { pub segments: alloc::vec::Vec<fforest_claim::envelope_summary::noclaim::TextSegment<'a>> }
+struct fforest_claim::Transform struct { pub digest: fforest_core::ids::Digest32, pub kind: fforest_claim::derive::TransformKind, pub estimator: core::option::Option<fforest_core::ids::EstimatorId>, pub fallback: core::option::Option<fforest_claim::derive::IdentificationFallback>, pub certified_enclosure: core::option::Option<fforest_core::units::Interval<fforest_core::units::exact::ExactQty>> }
+struct fforest_claim::TransformCap struct { .. }
+struct fforest_claim::UuFloorRow struct { pub family: alloc::string::String, pub h_min: fforest_core::units::ratio::Ratio }
+struct fforest_claim::VerbScope struct { pub world: fforest_core::ids::context::WorldKind, pub tenant: core::option::Option<fforest_core::ids::TenantId>, pub scope: fforest_core::ids::Digest32 }
+struct fforest_claim::VerifiedHumanAct struct { .. }
+struct fforest_claim::VerifiedRobustness struct { pub preferred: fforest_claim::robust::Preferred, pub exact_cancellation: bool, pub lower: fforest_core::units::ratio::Ratio, pub upper: fforest_core::units::ratio::Ratio, pub certificate_digest: fforest_core::ids::Digest32 }
+struct fforest_claim::WorldRoster struct { pub sim: alloc::vec::Vec<(fforest_core::ids::WorldId, fforest_core::ids::context::TruthCommitment)>, pub replay: alloc::vec::Vec<fforest_core::ids::context::AnchorRef> }
+struct fforest_claim::absence::ClearanceFacts struct { pub observed: fforest_core::time::TimeInterval, pub clearance_expires: fforest_core::time::ForestTime, pub extent_and_season_match: bool, pub observation: fforest_claim::absence::SurveyObservation, pub coverage: fforest_claim::absence::Coverage }
+struct fforest_claim::absence::ClearanceOk struct { .. }
+struct fforest_claim::absence::ClearancePolicy struct { pub q_min: fforest_core::units::ratio::Ratio, pub min_coverage: fforest_core::units::ratio::Ratio, pub decay: fforest_core::units::evidence::DecayLaw }
+struct fforest_claim::absence::Coverage struct { .. }
+struct fforest_claim::absence::EffortFacts struct { pub in_extent: bool, pub in_season: bool, pub effort_recorded: bool, pub q_detect: core::option::Option<fforest_core::units::ratio::Ratio>, pub observation: fforest_claim::absence::SurveyObservation }
+struct fforest_claim::absence::JointLawRow struct { pub group: fforest_core::ids::Digest32, pub law: fforest_claim::absence::JointLaw }
+struct fforest_claim::absence::ObservationModel struct { pub q: fforest_core::units::ratio::Ratio, pub f: fforest_core::units::ratio::Ratio, pub correlated_group: core::option::Option<fforest_core::ids::Digest32> }
+struct fforest_claim::absence::OccupancyTransition struct { pub colonization: fforest_core::units::Interval<fforest_core::units::ratio::Ratio>, pub extinction: fforest_core::units::Interval<fforest_core::units::ratio::Ratio> }
+struct fforest_claim::absence::SurveyLikelihood struct { .. }
+struct fforest_claim::assess::AssessAt struct { pub as_of: fforest_core::time::ForestTime, pub anchor: fforest_core::ids::Anchor, pub policy: fforest_core::ids::PolicyDigest }
+struct fforest_claim::assess::AssessEvidence struct<'a> { pub calibration: &'a [fforest_claim::claim::assess::CalibrationEvidence], pub acts: &'a [fforest_claim::claim::assess::VerifiedHumanAct], pub facts: &'a fforest_claim::claim::assess::StateFacts }
+struct fforest_claim::assess::Authority struct { pub attestations: alloc::vec::Vec<fforest_core::ids::HumanActId>, pub attested: bool }
+struct fforest_claim::assess::CalibrationEvidence struct { .. }
+struct fforest_claim::assess::ClaimAssessment struct { .. }
+struct fforest_claim::assess::StateFacts struct { pub rows: fforest_core::data_contract::RowState, pub applicable: bool, pub expires: core::option::Option<fforest_core::time::ForestTime>, pub landbase: core::option::Option<fforest_core::ids::LandbaseId>, pub source_revised: bool, pub conflicted: bool, pub straddles: bool }
+struct fforest_claim::assess::VerifiedHumanAct struct { .. }
+struct fforest_claim::claim::AssessAt struct { pub as_of: fforest_core::time::ForestTime, pub anchor: fforest_core::ids::Anchor, pub policy: fforest_core::ids::PolicyDigest }
+struct fforest_claim::claim::AssessEvidence struct<'a> { pub calibration: &'a [fforest_claim::claim::assess::CalibrationEvidence], pub acts: &'a [fforest_claim::claim::assess::VerifiedHumanAct], pub facts: &'a fforest_claim::claim::assess::StateFacts }
+struct fforest_claim::claim::Authority struct { pub attestations: alloc::vec::Vec<fforest_core::ids::HumanActId>, pub attested: bool }
+struct fforest_claim::claim::CalibrationEvidence struct { .. }
+struct fforest_claim::claim::Claim struct { pub id: fforest_core::ids::ClaimId, pub world: fforest_core::ids::context::WorldKind, pub subject: fforest_core::ids::SubjectRef, pub measurand: fforest_core::units::measurand::MeasurandId, pub family: fforest_claim::measurand::MeasurandFamily, pub qty: fforest_core::units::qty::QtySpec, pub support: fforest_claim::claim::support::Support, pub additivity: fforest_claim::claim::support::Additivity, pub repr: fforest_claim::claim::representation::Representation, pub epistemic: fforest_claim::claim::EpistemicStatus, pub absence: core::option::Option<fforest_claim::claim::state::AbsenceClass>, pub uu: core::option::Option<fforest_claim::uu::UuTerm>, pub validity: fforest_core::units::validity::ValidityBox, pub provenance: fforest_claim::claim::provenance::ProvenanceNode, pub confidentiality: fforest_core::authz::Label, pub origin: fforest_core::ids::Principal, pub forecast: core::option::Option<fforest_core::ids::ForecastRef>, pub time: fforest_core::time::temporal::TemporalStamp, pub determinism: fforest_core::kernelctl::DeterminismClass, pub supersedes: core::option::Option<fforest_core::ids::ClaimId>, .. }
+struct fforest_claim::claim::ClaimAssessment struct { .. }
+struct fforest_claim::claim::ClaimCard struct { .. }
+struct fforest_claim::claim::ClaimDraft struct { pub world: fforest_core::ids::context::WorldKind, pub subject: fforest_core::ids::SubjectRef, pub measurand: fforest_core::units::measurand::MeasurandId, pub family: fforest_claim::measurand::MeasurandFamily, pub qty: fforest_core::units::qty::QtySpec, pub support: fforest_claim::claim::support::Support, pub additivity: fforest_claim::claim::support::Additivity, pub repr: fforest_claim::claim::representation::Representation, pub epistemic: fforest_claim::claim::EpistemicStatus, pub absence: core::option::Option<fforest_claim::claim::state::AbsenceClass>, pub uu: core::option::Option<fforest_claim::uu::UuTerm>, pub validity: fforest_core::units::validity::ValidityBox, pub provenance: fforest_claim::claim::provenance::ProvenanceNode, pub provenance_spill: core::option::Option<alloc::vec::Vec<u8>>, pub confidentiality: fforest_core::authz::Label, pub origin: fforest_core::ids::Principal, pub forecast: core::option::Option<fforest_core::ids::ForecastRef>, pub time: fforest_core::time::temporal::TemporalStamp, pub determinism: fforest_core::kernelctl::DeterminismClass, pub supersedes: core::option::Option<fforest_core::ids::ClaimId> }
+struct fforest_claim::claim::ClaimInterval struct { .. }
+struct fforest_claim::claim::CodeClass struct { .. }
+struct fforest_claim::claim::CodeClassTable struct { .. }
+struct fforest_claim::claim::MapOutcome struct { pub derived: fforest_claim::derive::Derived, pub exact_rational_bounds: core::option::Option<(fforest_core::units::ratio::Ratio, fforest_core::units::ratio::Ratio)> }
+struct fforest_claim::claim::PreparedProvenance struct { .. }
+struct fforest_claim::claim::ProvenanceEdge struct { pub input: fforest_core::ids::ClaimId, pub kind: fforest_claim::claim::evidence::EdgeKind }
+struct fforest_claim::claim::ProvenanceNode struct { .. }
+struct fforest_claim::claim::ResolvedProvenance struct<'a> { .. }
+struct fforest_claim::claim::StateFacts struct { pub rows: fforest_core::data_contract::RowState, pub applicable: bool, pub expires: core::option::Option<fforest_core::time::ForestTime>, pub landbase: core::option::Option<fforest_core::ids::LandbaseId>, pub source_revised: bool, pub conflicted: bool, pub straddles: bool }
+struct fforest_claim::claim::Support struct { pub landbase: core::option::Option<fforest_core::ids::LandbaseId>, pub space: fforest_claim::claim::support::SpatialSupport, pub time: fforest_claim::claim::support::TemporalSupport, pub cluster: core::option::Option<fforest_core::ids::ClusterId> }
+struct fforest_claim::claim::TransformCap struct { .. }
+struct fforest_claim::claim::VerifiedHumanAct struct { .. }
+struct fforest_claim::claim::assess::AssessAt struct { pub as_of: fforest_core::time::ForestTime, pub anchor: fforest_core::ids::Anchor, pub policy: fforest_core::ids::PolicyDigest }
+struct fforest_claim::claim::assess::AssessEvidence struct<'a> { pub calibration: &'a [fforest_claim::claim::assess::CalibrationEvidence], pub acts: &'a [fforest_claim::claim::assess::VerifiedHumanAct], pub facts: &'a fforest_claim::claim::assess::StateFacts }
+struct fforest_claim::claim::assess::Authority struct { pub attestations: alloc::vec::Vec<fforest_core::ids::HumanActId>, pub attested: bool }
+struct fforest_claim::claim::assess::CalibrationEvidence struct { .. }
+struct fforest_claim::claim::assess::ClaimAssessment struct { .. }
+struct fforest_claim::claim::assess::StateFacts struct { pub rows: fforest_core::data_contract::RowState, pub applicable: bool, pub expires: core::option::Option<fforest_core::time::ForestTime>, pub landbase: core::option::Option<fforest_core::ids::LandbaseId>, pub source_revised: bool, pub conflicted: bool, pub straddles: bool }
+struct fforest_claim::claim::assess::VerifiedHumanAct struct { .. }
+struct fforest_claim::claim::card::ClaimCard struct { .. }
+struct fforest_claim::claim::codec::DescriptiveInterval struct { .. }
+struct fforest_claim::claim::codec::LegacyClaimV1 struct { .. }
+struct fforest_claim::claim::color::ColorComposition struct { .. }
+struct fforest_claim::claim::color::TransformColor struct { pub estimator: core::option::Option<fforest_core::ids::EstimatorId>, pub certified_enclosure: core::option::Option<fforest_core::units::Interval<fforest_core::units::exact::ExactQty>> }
+struct fforest_claim::claim::conservation::ConservationBalance struct { .. }
+struct fforest_claim::claim::interval::ClaimInterval struct { .. }
+struct fforest_claim::claim::interval::IntervalMetadata struct { pub target: fforest_core::ids::Digest32, pub population: fforest_core::ids::Digest32, pub horizon: fforest_core::time::TimeInterval, pub conditioning: fforest_core::ids::Digest32, pub method: fforest_core::ids::Digest32, pub scope: fforest_claim::claim::interval::IntervalScope }
+struct fforest_claim::claim::map::MapOutcome struct { pub derived: fforest_claim::derive::Derived, pub exact_rational_bounds: core::option::Option<(fforest_core::units::ratio::Ratio, fforest_core::units::ratio::Ratio)> }
+struct fforest_claim::claim::provenance::PreparedProvenance struct { .. }
+struct fforest_claim::claim::provenance::ProvenanceEdge struct { pub input: fforest_core::ids::ClaimId, pub kind: fforest_claim::claim::evidence::EdgeKind }
+struct fforest_claim::claim::provenance::ProvenanceNode struct { .. }
+struct fforest_claim::claim::provenance::ResolvedProvenance struct<'a> { .. }
+struct fforest_claim::claim::representation::CodeClass struct { .. }
+struct fforest_claim::claim::representation::CodeClassTable struct { .. }
+struct fforest_claim::claim::state::AssessAt struct { pub as_of: fforest_core::time::ForestTime, pub anchor: fforest_core::ids::Anchor, pub policy: fforest_core::ids::PolicyDigest }
+struct fforest_claim::claim::state::AssessmentContextMismatch struct;
+struct fforest_claim::claim::state::StateAssessment struct { .. }
+struct fforest_claim::claim::state::StateFacts struct { pub rows: fforest_claim::claim::state::SourceState, pub mnpi: bool, pub applicable: bool, pub sub_support: bool, pub expires: core::option::Option<fforest_core::time::ForestTime>, pub landbase_current: bool, pub source_revised: bool, pub conflicted: bool, pub straddles: bool, pub absence: core::option::Option<fforest_claim::claim::state::AbsenceClass>, pub value: fforest_claim::claim::state::ValueState }
+struct fforest_claim::claim::support::AtomKey struct { pub cell: fforest_core::ids::CellId, pub index: u16 }
+struct fforest_claim::claim::support::CheckedCoverage struct { .. }
+struct fforest_claim::claim::support::DisaggregationRule struct { pub id: fforest_core::units::RuleEditionId, pub measurand: fforest_core::units::measurand::MeasurandId, pub conserves: fforest_claim::claim::support::ExtBy, pub evidence: fforest_core::units::evidence::EvidenceClass, pub source: fforest_core::snapshot::DocRef }
+struct fforest_claim::claim::support::FuzzedPoint struct { .. }
+struct fforest_claim::claim::support::GridSpec struct { pub id: fforest_core::ids::GridId, pub side_m: u32 }
+struct fforest_claim::claim::support::LawfulPath struct { pub steps: alloc::vec::Vec<alloc::string::String>, pub target: core::option::Option<fforest_claim::claim::support::Support> }
+struct fforest_claim::claim::support::LawfulSupport struct { .. }
+struct fforest_claim::claim::support::Operand struct<'a> { pub support: &'a fforest_claim::claim::support::Support, pub additivity: &'a fforest_claim::claim::support::Additivity, pub measurand: &'a fforest_core::units::measurand::MeasurandId, pub unit: fforest_core::units::MeasUnit, pub bases: &'a fforest_core::units::BasisSet, pub evidence: &'a fforest_core::units::evidence::EvidenceClass }
+struct fforest_claim::claim::support::Support struct { pub landbase: core::option::Option<fforest_core::ids::LandbaseId>, pub space: fforest_claim::claim::support::SpatialSupport, pub time: fforest_claim::claim::support::TemporalSupport, pub cluster: core::option::Option<fforest_core::ids::ClusterId> }
+struct fforest_claim::derive::AssessmentContext struct<'a> { pub at: fforest_claim::claim::state::AssessAt, pub facts: &'a fforest_claim::claim::assess::StateFacts, pub own_calibration: &'a [fforest_claim::claim::assess::CalibrationEvidence] }
+struct fforest_claim::derive::DeriveInput struct<'a> { pub claim: &'a fforest_claim::claim::Claim, pub assessment: &'a fforest_claim::claim::assess::ClaimAssessment, pub edge: fforest_claim::claim::evidence::EdgeKind, pub ensemble_indices: core::option::Option<&'a [u64]> }
+struct fforest_claim::derive::DeriveSpec struct { pub subject: fforest_core::ids::SubjectRef, pub measurand: fforest_core::units::measurand::MeasurandId, pub family: fforest_claim::measurand::MeasurandFamily, pub qty: fforest_core::units::qty::QtySpec, pub support: fforest_claim::claim::support::Support, pub additivity: fforest_claim::claim::support::Additivity, pub repr: fforest_claim::claim::representation::Representation, pub epistemic: fforest_claim::claim::EpistemicStatus, pub absence: core::option::Option<fforest_claim::claim::state::AbsenceClass>, pub uu: core::option::Option<fforest_claim::uu::UuTerm>, pub validity: fforest_core::units::validity::ValidityBox, pub origin: fforest_core::ids::Principal, pub forecast: core::option::Option<fforest_core::ids::ForecastRef>, pub time: fforest_core::time::temporal::TemporalStamp, pub determinism: fforest_core::kernelctl::DeterminismClass, pub supersedes: core::option::Option<fforest_core::ids::ClaimId>, pub docs: alloc::vec::Vec<fforest_core::snapshot::DocRef> }
+struct fforest_claim::derive::Derived struct { pub claim: fforest_claim::claim::Claim, pub assessment: fforest_claim::claim::assess::ClaimAssessment, pub provenance_spill: core::option::Option<alloc::vec::Vec<u8>> }
+struct fforest_claim::derive::Transform struct { pub digest: fforest_core::ids::Digest32, pub kind: fforest_claim::derive::TransformKind, pub estimator: core::option::Option<fforest_core::ids::EstimatorId>, pub fallback: core::option::Option<fforest_claim::derive::IdentificationFallback>, pub certified_enclosure: core::option::Option<fforest_core::units::Interval<fforest_core::units::exact::ExactQty>> }
+struct fforest_claim::derive::VerbScope struct { pub world: fforest_core::ids::context::WorldKind, pub tenant: core::option::Option<fforest_core::ids::TenantId>, pub scope: fforest_core::ids::Digest32 }
+struct fforest_claim::envelope_summary::CalCertScope struct(pub fforest_core::ids::Digest32);
+struct fforest_claim::envelope_summary::CeilingId reexport fforest_core::refusal::CeilingId
+struct fforest_claim::envelope_summary::EpistemicFold struct { pub decision_grade: bool, pub active_claim_ceiling: fforest_core::refusal::CeilingId, pub non_decision_reasons: alloc::vec::Vec<fforest_claim::envelope_summary::NonDecisionReason>, pub weakest_class: fforest_core::units::evidence::EvidenceClass, pub weakest_color: core::option::Option<fforest_core::units::color::Color>, pub states: alloc::vec::Vec<fforest_claim::claim::state::KnowledgeState>, pub uu: alloc::vec::Vec<fforest_claim::envelope_summary::UuKind>, pub calibration: alloc::vec::Vec<fforest_claim::envelope_summary::CalibKind>, pub families: alloc::vec::Vec<fforest_core::units::evidence::FamilyKind>, pub absence: alloc::vec::Vec<fforest_claim::claim::state::AbsenceClass> }
+struct fforest_claim::envelope_summary::FoldInputs struct { pub active_ceiling: fforest_core::refusal::CeilingId, pub ceiling_allows: core::option::Option<bool>, pub within_tolerance: core::option::Option<fforest_claim::envelope_summary::CalCertScope>, pub sealer: core::option::Option<fforest_claim::envelope_summary::SealerState> }
+struct fforest_claim::envelope_summary::NoClaimAllowlist struct { pub phrases: alloc::vec::Vec<fforest_claim::envelope_summary::noclaim::NoClaimPhrase>, pub templates: alloc::vec::Vec<fforest_claim::envelope_summary::noclaim::NoClaimTemplate> }
+struct fforest_claim::envelope_summary::NoClaimFlags struct;
+struct fforest_claim::envelope_summary::NoClaimPhrase struct { pub phrase: alloc::string::String, pub technical_object: alloc::string::String, pub rationale: alloc::string::String }
+struct fforest_claim::envelope_summary::NoClaimTemplate struct { pub verb: fforest_core::ids::VerbId, pub template: alloc::string::String, pub digest: fforest_core::ids::Digest32 }
+struct fforest_claim::envelope_summary::QuarantinedFlagViolation struct { pub refusal: fforest_core::refusal::Refusal, pub quarantined: bool }
+struct fforest_claim::envelope_summary::SystemText struct<'a> { pub segments: alloc::vec::Vec<fforest_claim::envelope_summary::noclaim::TextSegment<'a>> }
+struct fforest_claim::envelope_summary::noclaim::NoClaimAllowlist struct { pub phrases: alloc::vec::Vec<fforest_claim::envelope_summary::noclaim::NoClaimPhrase>, pub templates: alloc::vec::Vec<fforest_claim::envelope_summary::noclaim::NoClaimTemplate> }
+struct fforest_claim::envelope_summary::noclaim::NoClaimPhrase struct { pub phrase: alloc::string::String, pub technical_object: alloc::string::String, pub rationale: alloc::string::String }
+struct fforest_claim::envelope_summary::noclaim::NoClaimTemplate struct { pub verb: fforest_core::ids::VerbId, pub template: alloc::string::String, pub digest: fforest_core::ids::Digest32 }
+struct fforest_claim::envelope_summary::noclaim::SystemText struct<'a> { pub segments: alloc::vec::Vec<fforest_claim::envelope_summary::noclaim::TextSegment<'a>> }
+struct fforest_claim::guards::AncestorRoots struct { pub claims: alloc::collections::btree::set::BTreeSet<fforest_core::ids::ClaimId>, pub docs: alloc::collections::btree::set::BTreeSet<fforest_claim::guards::read::DocDigest>, pub sources: alloc::collections::btree::set::BTreeSet<fforest_core::ids::SourceId> }
+struct fforest_claim::guards::WorldRoster struct { pub sim: alloc::vec::Vec<(fforest_core::ids::WorldId, fforest_core::ids::context::TruthCommitment)>, pub replay: alloc::vec::Vec<fforest_core::ids::context::AnchorRef> }
+struct fforest_claim::guards::read::AncestorRoots struct { pub claims: alloc::collections::btree::set::BTreeSet<fforest_core::ids::ClaimId>, pub docs: alloc::collections::btree::set::BTreeSet<fforest_claim::guards::read::DocDigest>, pub sources: alloc::collections::btree::set::BTreeSet<fforest_core::ids::SourceId> }
+struct fforest_claim::guards::read::WorldRoster struct { pub sim: alloc::vec::Vec<(fforest_core::ids::WorldId, fforest_core::ids::context::TruthCommitment)>, pub replay: alloc::vec::Vec<fforest_core::ids::context::AnchorRef> }
+struct fforest_claim::map::MapOutcome struct { pub derived: fforest_claim::derive::Derived, pub exact_rational_bounds: core::option::Option<(fforest_core::units::ratio::Ratio, fforest_core::units::ratio::Ratio)> }
+struct fforest_claim::measurand::ContractInput struct<'a> { pub class: &'a fforest_core::units::evidence::EvidenceClass, pub calibration: &'a [fforest_claim::claim::calibration::CalibrationFlag] }
+struct fforest_claim::measurand::causal::CausalAdmission struct { .. }
+struct fforest_claim::measurand::causal::CausalDraft struct { pub treatment: fforest_core::ids::Digest32, pub comparator: fforest_core::ids::Digest32, pub outcome: fforest_core::units::measurand::MeasurandId, pub population: fforest_core::ids::Digest32, pub horizon: fforest_core::time::TimeInterval, pub assignment: fforest_claim::measurand::causal::Assignment, pub interference: fforest_claim::measurand::causal::Interference, pub estimator: fforest_core::ids::Digest32, pub identification: fforest_claim::measurand::causal::Identification, pub transport: core::option::Option<fforest_core::ids::Digest32>, pub uncertainty: fforest_claim::claim::interval::ClaimInterval }
+struct fforest_claim::measurand::causal::CausalEvidence struct(_);
+struct fforest_claim::measurand::causal::OverlapResult struct { pub overlap: fforest_core::ids::Digest32, pub population: fforest_core::ids::Digest32, pub inside: bool }
+struct fforest_claim::measurand::causal::PairedEffect struct { .. }
+struct fforest_claim::measurand::causal::TransportResult struct { pub transport: fforest_core::ids::Digest32, pub population: fforest_core::ids::Digest32 }
+struct fforest_claim::robust::AffineTerm struct { pub dep: fforest_core::ids::Digest32, pub claim_id: fforest_core::ids::ClaimId, pub realization: fforest_core::ids::Digest32, pub coef: fforest_core::units::ratio::Ratio, pub unit: fforest_core::units::MeasUnit, pub bases: fforest_core::units::BasisSet, pub world: fforest_core::ids::context::WorldKind, pub support: fforest_claim::claim::support::Support, pub timing: fforest_core::time::TimeInterval, pub expression_id: fforest_core::ids::Digest32 }
+struct fforest_claim::robust::AffineTotal struct { pub constant: fforest_core::units::exact::ExactQty, pub terms: alloc::vec::Vec<fforest_claim::robust::AffineTerm> }
+struct fforest_claim::robust::CheckedProof struct { pub argmax: alloc::collections::btree::map::BTreeMap<fforest_core::ids::Digest32, fforest_claim::robust::EndpointChoice>, pub argmin: alloc::collections::btree::map::BTreeMap<fforest_core::ids::Digest32, fforest_claim::robust::EndpointChoice>, pub lower: fforest_core::units::ratio::Ratio, pub upper: fforest_core::units::ratio::Ratio }
+struct fforest_claim::robust::ContrastProvenanceInputs struct<'a> { pub a_claim: &'a fforest_claim::claim::Claim, pub a_assessment: &'a fforest_claim::claim::assess::ClaimAssessment, pub b_claim: &'a fforest_claim::claim::Claim, pub b_assessment: &'a fforest_claim::claim::assess::ClaimAssessment, pub dep_roots: &'a [(&'a fforest_claim::claim::Claim, &'a fforest_claim::claim::assess::ClaimAssessment)], pub selection_inputs: &'a [(&'a fforest_claim::claim::Claim, &'a fforest_claim::claim::assess::ClaimAssessment)], pub verb: fforest_claim::derive::VerbScope, pub at: fforest_claim::claim::state::AssessAt, pub base_facts: fforest_claim::claim::assess::StateFacts, pub transform_id: fforest_core::ids::Digest32 }
+struct fforest_claim::robust::ContrastRequest struct { pub decision: fforest_core::ids::Digest32, pub a: fforest_core::ids::ClaimRef, pub b: fforest_core::ids::ClaimRef, pub threshold: fforest_core::units::ratio::Ratio, pub interval_metadata: fforest_claim::claim::interval::IntervalMetadata }
+struct fforest_claim::robust::CoverBox struct { pub domain: fforest_claim::robust::JointBoxDomain, pub a_feasible: bool, pub b_feasible: bool }
+struct fforest_claim::robust::DecisionRobustness struct { .. }
+struct fforest_claim::robust::ExactBoxInterval struct { pub lo: fforest_core::units::exact::ExactQty, pub hi: fforest_core::units::exact::ExactQty }
+struct fforest_claim::robust::ExpressionTerm struct { pub coef: fforest_core::units::ratio::Ratio, pub dep: fforest_core::ids::Digest32 }
+struct fforest_claim::robust::FiniteMember struct { pub values: alloc::collections::btree::map::BTreeMap<fforest_core::ids::Digest32, fforest_core::units::exact::ExactQty>, pub a_feasible: bool, pub b_feasible: bool }
+struct fforest_claim::robust::JointBoxDomain struct { pub bounds: alloc::collections::btree::map::BTreeMap<fforest_core::ids::Digest32, fforest_claim::robust::ExactBoxInterval> }
+struct fforest_claim::robust::NormalizedContrast struct { pub expression: fforest_claim::robust::NormalizedExpression, pub retained_roots: alloc::vec::Vec<fforest_core::ids::ClaimId>, pub cancelled_roots: alloc::vec::Vec<fforest_core::ids::ClaimId>, pub dep_to_claim: alloc::collections::btree::map::BTreeMap<fforest_core::ids::Digest32, fforest_core::ids::ClaimId>, pub term_meta: alloc::collections::btree::map::BTreeMap<fforest_core::ids::Digest32, fforest_claim::robust::AffineTerm> }
+struct fforest_claim::robust::NormalizedExpression struct { pub constant: fforest_core::units::exact::ExactQty, pub terms: alloc::vec::Vec<fforest_claim::robust::ExpressionTerm> }
+struct fforest_claim::robust::VerifiedRobustness struct { pub preferred: fforest_claim::robust::Preferred, pub exact_cancellation: bool, pub lower: fforest_core::units::ratio::Ratio, pub upper: fforest_core::units::ratio::Ratio, pub certificate_digest: fforest_core::ids::Digest32 }
+struct fforest_claim::units_json::CardSupportFilter struct { pub species_group: core::option::Option<fforest_core::ids::CodeId>, pub product: core::option::Option<fforest_core::units::cards::ProductClass>, pub region: core::option::Option<fforest_core::ids::RegionId>, pub season: core::option::Option<fforest_core::time::SeasonMask>, pub mill: core::option::Option<alloc::string::String> }
+struct fforest_claim::uu::FloorTable struct { .. }
+struct fforest_claim::uu::RefClassRegistry struct { .. }
+struct fforest_claim::uu::RefClassRow struct { pub id: fforest_core::ids::RefClassId, pub vintage: alloc::string::String, pub owner: alloc::string::String, pub measurand: fforest_core::ids::Digest32, pub population: fforest_core::ids::Digest32, pub source: fforest_core::ids::Digest32, pub n: u64, pub error_q: [fforest_core::units::exact::ExactQty; 3], pub eps: fforest_core::units::ratio::Ratio }
+struct fforest_claim::uu::UuFloorRow struct { pub family: alloc::string::String, pub h_min: fforest_core::units::ratio::Ratio }
+trait fforest_claim::AoaSource trait
+trait fforest_claim::claim::support::AmendmentProof trait
+trait fforest_claim::claim::support::SupportAtoms trait
+trait fforest_claim::guards::AoaSource trait
+trait fforest_claim::guards::read::AoaSource trait
+```
+
 ## Invariants and guards
 
 Evidence never improves by combining a weaker Value or Selection input, or by applying a weaker transform/card.

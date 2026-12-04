@@ -1578,11 +1578,7 @@ fn golden_file(id: &str, name: &str) -> Vec<u8> {
     let row = real_lift(id);
     let krate = row.target.split("::").next().expect("a target crate");
     let (dir, _) = crate_location(&repo(), krate).expect("the target crate is in the tree");
-    let p = repo()
-        .join(dir)
-        .join(GOLDEN_DIR)
-        .join(id)
-        .join(name);
+    let p = repo().join(dir).join(GOLDEN_DIR).join(id).join(name);
     fs::read(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
 }
 
@@ -3620,7 +3616,8 @@ fn l05_row_registered() {
         pins::hex_id(&r.rev),
         "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
     );
-    let files: Vec<(&str, String, usize, &[(u32, u32)])> = r
+    // (origin path, blob, patch count, excluded range count): nothing of either file is excluded.
+    let files: Vec<(&str, String, usize, usize)> = r
         .files
         .iter()
         .map(|f| {
@@ -3628,7 +3625,7 @@ fn l05_row_registered() {
                 f.path.as_str(),
                 pins::hex_id(&f.blob),
                 f.edits.len(),
-                f.excluded_ranges.as_slice(),
+                f.excluded_ranges.len(),
             )
         })
         .collect();
@@ -3639,13 +3636,13 @@ fn l05_row_registered() {
                 "crates/fs-ivl/src/expansion.rs",
                 "7122e62394bc54c55ad9d987901c1eb4a33bdfdc".to_owned(),
                 2,
-                &[][..]
+                0
             ),
             (
                 "crates/fs-ivl/src/predicates.rs",
                 "1ff2cf9b5b7231f0b07cd7036ca53cb0785b0aea".to_owned(),
                 2,
-                &[][..]
+                0
             ),
         ]
     );

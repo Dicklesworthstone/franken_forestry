@@ -18,8 +18,8 @@
 //! fixtures, and one BLAKE3 over the drawn corpus so both restatements of the rule provably read the same points.
 
 use super::predicates::{
-    Sign, Stage, incircle, incircle_with_stage, insphere, insphere_with_stage, orient2d, orient2d_sos,
-    orient2d_with_stage, orient3d, orient3d_sos, orient3d_with_stage,
+    Sign, Stage, incircle, incircle_with_stage, insphere, insphere_with_stage, orient2d,
+    orient2d_sos, orient2d_with_stage, orient3d, orient3d_sos, orient3d_with_stage,
 };
 use fforest_core::lift::hash::{Blake3, hash_bytes, hash_domain};
 use fforest_core::lift::philox::philox4x32_10;
@@ -297,12 +297,18 @@ fn call(name: &str, c: &[f64], idx: [u64; 4]) -> String {
             insphere(p3(0), p3(1), p3(2), p3(3), p3(4)),
         ),
         "orient2d_sos" => {
-            return sign_char(orient2d_sos(p2(0), p2(1), p2(2), idx[0], idx[1], idx[2])).to_string();
+            return sign_char(orient2d_sos(p2(0), p2(1), p2(2), idx[0], idx[1], idx[2]))
+                .to_string();
         }
-        "orient3d_sos" => return sign_char(orient3d_sos(p3(0), p3(1), p3(2), p3(3), idx)).to_string(),
+        "orient3d_sos" => {
+            return sign_char(orient3d_sos(p3(0), p3(1), p3(2), p3(3), idx)).to_string();
+        }
         other => panic!("no L-05 predicate {other}"),
     };
-    assert_eq!(plain, s, "{name}({c:?}): the unstaged sign is the staged one");
+    assert_eq!(
+        plain, s,
+        "{name}({c:?}): the unstaged sign is the staged one"
+    );
     format!("{}{}", sign_char(s), stage_char(st))
 }
 

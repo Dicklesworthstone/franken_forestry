@@ -22,6 +22,7 @@ mod commands;
 mod conservation;
 mod domain;
 mod ensemble;
+mod logrule;
 mod read_moves;
 mod rows;
 mod uu;
@@ -350,6 +351,18 @@ impl Refusal {
         Self::at(REF_210, domain::range_locator(field, lo, hi)?)
     }
 
+    /// `FFOREST-REF-109` (`UnregisteredConversion`, exit 3; §8.7, OPEN-UNIT-1,
+    /// BD-036) emitted when rendering an unpinned log-rule edition. Names the
+    /// family and edition in `where_`, explains the `OPEN-UNIT-1` default in
+    /// `fix_hint`, and binds row 109's `fforest units cards --from <from> --to <to>`
+    /// repair command template.
+    pub fn unpinned_log_rule(family: &str, edition: &str) -> Result<Self, RefusalError> {
+        Self::builder_at(REF_109, logrule::locator(family, edition)?)?
+            .held("from", TypedId(format!("logscale-{family}")))?
+            .held("to", TypedId("solid-volume".into()))?
+            .build()
+    }
+
     /// `FFOREST-REF-104` (`NonIdentifiable`, exit 3; §7.5, BD-051) naming the
     /// separating measurement (such as a check cruise) in `fix_hint`.
     pub fn non_identifiable(measurement: &str) -> Result<Self, RefusalError> {
@@ -618,6 +631,9 @@ fn context_teaching(
         return Ok(Some(teaching));
     }
     if let Some(teaching) = domain::teaching(code, where_)? {
+        return Ok(Some(teaching));
+    }
+    if let Some(teaching) = logrule::teaching(code, where_)? {
         return Ok(Some(teaching));
     }
     if let Some(teaching) = read_moves::teaching(code, where_)? {

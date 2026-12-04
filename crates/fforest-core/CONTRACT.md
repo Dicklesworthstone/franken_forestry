@@ -29,7 +29,11 @@ Ledger I/O, system clocks, time zones, growth models, runtime admission and fina
 
 BD-042 adds checked evidence/distribution DTOs, explicit validity domains and immutable
 conversion cards. BD-035 supplies rule-specific log-scale labels and exact actual/nominal lumber
-quantities. BD-049 now supplies registered numeric point images through `apply_card`.
+quantities. BD-036 adds `units::logrule` (`LogDims`, `RendererStatus`, `renderer_status`, `render`)
+enforcing the `OPEN-UNIT-1` fail-closed default (`default governs (not decided)`): every unpinned
+or label-only log-rule edition refuses `FFOREST-REF-109`, the App. D.11 Doyle formula is never
+enabled as a renderer, and `OPEN-UNIT-2` retains its `FFOREST-REF-107` undeclared-foot default.
+BD-049 now supplies registered numeric point images through `apply_card`.
 Evidence-class composition remains in `fforest-claim`; full claim propagation (BD-050) and
 admission of empirical card corpora remain separate work.
 
@@ -471,7 +475,10 @@ BD-042 tests cover distribution parameter and codec boundaries; full-range exact
 intersection membership versus conjunction; three independently written synthetic card goldens;
 changes to every card field changing its digest; directional edition mapping; malformed card
 decoding; singleton forms; and invalid month-bit bypasses. The evidence meet table and algebraic
-laws are tested in `fforest-claim`. These tests exercise the implemented library scope and do not
+laws are tested in `fforest-claim`. BD-036 tests (`units::logrule::tests`) verify agreement with
+`docs/delivery/OPEN-UNIT-1.md` and `docs/delivery/OPEN-UNIT-2.md`, 24-log grid 109 refusals across
+all three log-rule families, App. D.11 formula exclusion, labelled import survival, actual lumber
+independence, and `e2e/wp01_logrules.sh`. These tests exercise the implemented library scope and do not
 constitute a completed BD-042 gate, registered conversion command or empirical validation.
 
 ## Split or retirement

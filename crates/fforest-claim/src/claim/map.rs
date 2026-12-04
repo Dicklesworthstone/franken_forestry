@@ -159,6 +159,25 @@ pub fn map_with_context(
         return Err(Refusal::at(REF_106, "quantity.measurand.method").expect("fixed 106"));
     }
 
+    // OPEN-UNIT-1 fail-closed default (BD-036, §8.7): any recovery mapping
+    // involving `LogScaleBoardFeet` whose `RuleEditionId` is unpinned (including
+    // label-only editions or the embedded registry with no pinned tables)
+    // refuses `FFOREST-REF-109` (`UnregisteredConversion`, exit 3) before any
+    // domain or arithmetic evaluation.
+    for measurand in [&claim.measurand, card.to()] {
+        if measurand.kind == QuantityKind::LogScaleBoardFeet {
+            for tag in &measurand.bases {
+                if let BasisTag::Rule(edition) = tag
+                    && !registry
+                        .rule_edition(edition)
+                        .is_some_and(|row| row.is_pinned())
+                {
+                    return Err(Refusal::at(REF_109, "card.rule_edition").expect("fixed 109"));
+                }
+            }
+        }
+    }
+
     // Validity box containment on every card axis (210 at domain.<axis>).
     check_validity_box_containment(claim, card)?;
 

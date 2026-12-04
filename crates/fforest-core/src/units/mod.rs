@@ -11,6 +11,7 @@ mod evidence;
 mod exact;
 mod import;
 mod known;
+pub mod logrule;
 mod validity;
 pub use import::{ImportedQty, MissingDecl, Unregistered};
 pub use application::{
@@ -27,6 +28,7 @@ pub use evidence::{
     DecayLaw, DistSpec, DistSpecError, EvidenceClass, FamilyKind, FlipBound, FlipMargin, NotStated,
 };
 pub use known::{Known, UnknownWhy};
+pub use logrule::{LogDims, RendererStatus, render as render_log_rule, renderer_status};
 pub use validity::{
     AxisBound, AxisFailure, AxisFailureKind, AxisKey, AxisValue, BoxError, BoxPoint, ValidityBox,
 };

@@ -192,6 +192,30 @@ The shared rational known answers are retained in `tests/golden/scores/crps_kat.
 K1 parity without introducing a dependency from growth into verification. These input kernels
 do not yet encode a frozen FMT-FCST-2 scoring rule.
 
+### Forecast identity, procedure segmentation and v1 exclusion (BD-065)
+
+`fforest_verify::forecast` (K4) owns `ForecasterIdentity`, `CorrectionTag`, `SegmentKey`,
+`LegacyAuthorSegment`, `StoredSegment`, `PoolingMember`, `pooling_rule_digest`,
+`execution_manifest_digest`, and `check_pooling_members` (ADR-LEDGER-05, INV-FCST-5,
+B3D-WP-02a-02/-08/-26, B3D-LEAD-02, B3D-WP-08-39):
+
+- **`FMT-FORECASTER-1` (`ForecasterIdentity`):** canonical P-8 v1 object over all six digest fields
+  (`data_contract`, `fitting_and_update`, `model`, `pooling_rule`, `prompt_and_config`, `tools`);
+  id = `BLAKE3 derive_key("FMT-FORECASTER-1")` over P-8 bytes.
+  - Golden P-8 bytes (all 6 digests repeated `0x11`..`0x66`):
+    `{"data_contract":"5555555555555555555555555555555555555555555555555555555555555555","fitting_and_update":"4444444444444444444444444444444444444444444444444444444444444444","model":"1111111111111111111111111111111111111111111111111111111111111111","pooling_rule":"6666666666666666666666666666666666666666666666666666666666666666","prompt_and_config":"2222222222222222222222222222222222222222222222222222222222222222","tools":"3333333333333333333333333333333333333333333333333333333333333333"}`
+  - Golden id (`FMT-FORECASTER-1`): `33de9919e0205d214c078190e2b446d66bf8cac1a6e50fc8012f9b3cd7bdca02`
+- **`FMT-FORECASTER-1/pooling-rule` (`pooling_rule_digest`, B3D-WP-08-39):**
+  - Golden P-8 bytes: `{"executions":["agent:codex/*"],"null":"7777777777777777777777777777777777777777777777777777777777777777","slots":["ST-0001"]}`
+  - Golden digest: `7192b480b32d551fe5a56e120c6f7ae44a6233bf49b44bbcc25fe31b0a043f12`
+- **`FMT-FORECASTER-1/execution` (`execution_manifest_digest`, B3D-WP-08-39):**
+  - Golden P-8 bytes: `{"forecaster":"33de9919e0205d214c078190e2b446d66bf8cac1a6e50fc8012f9b3cd7bdca02","info_set":"8888888888888888888888888888888888888888888888888888888888888888","session":"sess-0001"}`
+  - Golden digest: `ca13cb844976df63446d8825aeb550e6a18fd0c66c8cd31942c0586a472fda13`
+- **`SegmentKey` & `LegacyAuthorSegment`:** `SegmentKey.procedure` is set from `ForecasterIdentity::id()`
+  (`SegmentKey::for_forecaster`); no conversion from `Principal` or `LegacyAuthorSegment` exists
+  (compile-fail verified). `check_pooling_members` refuses `FFOREST-REF-229` (exit 3), naming the
+  v1 record digest, if and only if any member decodes as `LegacyAuthorSegment`.
+
 ## Invariants and guards
 
 Finite CRPS integrates the constant-CDF segments in O(n) after one O(n log n) admission sort.

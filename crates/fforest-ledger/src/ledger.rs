@@ -68,6 +68,65 @@ impl RecordKind {
             Self::ClaimCommit | Self::Registration | Self::HumanAct
         )
     }
+
+    /// True if this kind requires `LedgerRecord.author` under `custom_required`
+    /// (BD-065, B3D-WP-02a-07: `ClaimCommit`, `Registration`, `HumanAct`, plus any `Custom(n)`
+    /// declared `author_required` in its owner crate's `CONTRACT.md`).
+    pub fn requires_author_with(self, custom_required: &std::collections::BTreeSet<u16>) -> bool {
+        match self {
+            Self::Custom(n) => custom_required.contains(&n),
+            other => other.requires_author(),
+        }
+    }
+
+    /// Human-readable record kind name cited by `FFOREST-REF-235 MissingPrincipal`.
+    pub fn kind_name(self) -> String {
+        match self {
+            Self::ClaimCommit => "ClaimCommit".to_owned(),
+            Self::Supersede => "Supersede".to_owned(),
+            Self::Registration => "Registration".to_owned(),
+            Self::Resolution => "Resolution".to_owned(),
+            Self::HumanAct => "HumanAct".to_owned(),
+            Self::Witness => "Witness".to_owned(),
+            Self::Amend => "Amend".to_owned(),
+            Self::Investigation => "Investigation".to_owned(),
+            Self::Settlement => "Settlement".to_owned(),
+            Self::SnapshotImport => "SnapshotImport".to_owned(),
+            Self::Custom(n) => format!("Custom({n})"),
+        }
+    }
+
+    /// Dotted-locator-safe token for `Refusal` construction.
+    pub fn locator_token(self) -> String {
+        match self {
+            Self::Custom(n) => format!("Custom-{n}"),
+            other => other.kind_name(),
+        }
+    }
+}
+
+/// Extract every `Custom(<u16>)` record-kind number declared `author_required` in a crate's
+/// `CONTRACT.md` (B3D-WP-02a-07, B3D-WP-02b-14).
+pub fn parse_author_required_custom_kinds(contract_md: &str) -> std::collections::BTreeSet<u16> {
+    let mut out = std::collections::BTreeSet::new();
+    for line in contract_md.lines() {
+        if !line.contains("author_required") {
+            continue;
+        }
+        let mut rest = line;
+        while let Some(pos) = rest.find("Custom(") {
+            let after = &rest[pos + "Custom(".len()..];
+            if let Some(end) = after.find(')') {
+                if let Ok(num) = after[..end].trim().parse::<u16>() {
+                    out.insert(num);
+                }
+                rest = &after[end + 1..];
+            } else {
+                break;
+            }
+        }
+    }
+    out
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

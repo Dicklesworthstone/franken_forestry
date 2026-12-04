@@ -10,8 +10,11 @@ Owns (§31.4 atlas): ledger, CAS, segmentation, forecast registry. Layer: S1 sta
 ## Ownership and exclusions
 
 `cas` owns local content-addressed storage. `ledger` owns versioned records, frames, committed heads,
-single-cell journals, expected-head fencing, retained-anchor validation and orphan recovery.
+single-cell journals, expected-head fencing, retained-anchor validation, orphan recovery, and
+G-LEDGER's `FFOREST-REF-235` author-principal guard (BD-065).
 `projection` owns disposable views built from the retained journal and verified CAS bodies.
+`principal` owns the `ExecutionPrincipalIndex` projection (BD-065, ADR-LEDGER-05) over `LedgerRecord.author`
+and v2 `fforest_verify::forecast::SegmentKey`.
 
 Projection state lives only in memory. The framework does not write a database, persist a cache, import
 previously exported state, or delete any storage. Domain-specific semantic admission, signature verification,
@@ -40,6 +43,19 @@ numeric cell order, each row containing `cell` and the reducer's canonical `stat
 named `record-kinds/v1`; its state contains `last_seq` and `kinds`, ordered by FMT-LEDGER-1 kind tag and then
 custom number. Each kind row contains `kind` and positive `count`; the counts sum to `last_seq`.
 These are disposable derived bytes, not a new authoritative ledger format.
+
+### Author-principal guard and `ExecutionPrincipalIndex` (BD-065)
+
+- `RecordKind::requires_author_with`, `RecordKind::kind_name`, `parse_author_required_custom_kinds`,
+  `StoreOptions::author_required_custom_kinds`, and `store::check_author_required`: enforce G-LEDGER's
+  `FFOREST-REF-235` (`MissingPrincipal`, exit 3) leg for `ClaimCommit`, `Registration`, `HumanAct`, and
+  every `Custom(u16)` kind declared `author_required` in its owner crate's `CONTRACT.md`, naming the
+  record kind in the error and `Refusal` locator and leaving the committed head unchanged.
+- `principal::ExecutionPrincipalIndex` (`execution-principals/v1`, implementing `CellProjection`):
+  disposable, anchor-stating projection of `LedgerRecord.author` and optional v2 `SegmentKey` bodies
+  (`query_by_principal`, `query_by_session`, `query_by_segment`, `query_all_attributable`). Exact
+  `Principal` equality (including `Agent.session`) is preserved; display names are never used as keys,
+  and v1 `LegacyAuthorSegment` bodies are never indexed under `SegmentKey`.
 
 `CasStore::open` does not create files, including when its base is absent.
 `verify`, `verify_tree`, `get` and `reachable` verify FMT-CAS-1 hashes and framing
@@ -132,7 +148,8 @@ an effect. No successful read or local recovery opens Real operation.
 
 ## Stack, lifts and analogues
 
-Std-only S1 code consuming S0 identifiers, canonical JSON, time, refusal metadata and CAS/hash framing.
+Std-only S1 code consuming S0 identifiers, canonical JSON, time, refusal metadata, CAS/hash framing,
+and K4 `fforest-verify::forecast` (`SegmentKey`, `StoredSegment`; §31.5 permits S1 -> K0..K4).
 No new external dependency, runtime, clock, random generator, thread or process is introduced.
 
 ## Verbs and gates

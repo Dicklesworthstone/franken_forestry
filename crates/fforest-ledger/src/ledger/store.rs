@@ -74,6 +74,9 @@ pub struct StoreOptions {
     /// Operational allocation limit; not part of FMT-LEDGER-1's wire grammar.
     pub max_record_bytes: usize,
     pub max_cas_payload_len: u64,
+    /// `Custom(u16)` record kinds declared `author_required` in their owner crate's `CONTRACT.md`
+    /// (BD-065, B3D-WP-02a-07).
+    pub author_required_custom_kinds: BTreeSet<u16>,
 }
 
 impl Default for StoreOptions {
@@ -82,6 +85,7 @@ impl Default for StoreOptions {
             storage_model: StorageModel::ReadOnly,
             max_record_bytes: 16 * 1024 * 1024,
             max_cas_payload_len: 1024 * 1024 * 1024,
+            author_required_custom_kinds: BTreeSet::new(),
         }
     }
 }
@@ -91,6 +95,7 @@ pub struct StoreError {
     pub message: String,
     refusal: Option<RefusalCode>,
     exit: u8,
+    locator: Option<String>,
 }
 
 impl StoreError {
@@ -99,6 +104,21 @@ impl StoreError {
             message: message.into(),
             refusal: Some(RefusalCode(code)),
             exit: row(RefusalCode(code)).map_or(exit, |row| row.exit.0),
+            locator: None,
+        }
+    }
+
+    pub fn refused_at(
+        code: u16,
+        exit: u8,
+        locator: impl Into<String>,
+        message: impl Into<String>,
+    ) -> Self {
+        Self {
+            message: message.into(),
+            refusal: Some(RefusalCode(code)),
+            exit: row(RefusalCode(code)).map_or(exit, |row| row.exit.0),
+            locator: Some(locator.into()),
         }
     }
 
@@ -116,9 +136,11 @@ impl StoreError {
     /// is complete. Resource budgets have no refusal code; an incomplete row
     /// is an explicit conversion error, never a fabricated envelope.
     pub fn as_refusal(&self) -> Result<Option<Refusal>, RefusalError> {
-        self.refusal
-            .map(|code| Refusal::at(code, "fforest-ledger::ledger::store"))
-            .transpose()
+        let loc = self
+            .locator
+            .as_deref()
+            .unwrap_or("fforest-ledger::ledger::store");
+        self.refusal.map(|code| Refusal::at(code, loc)).transpose()
     }
 
     fn integrity(message: impl Into<String>) -> Self {
@@ -138,11 +160,33 @@ impl StoreError {
             message: message.into(),
             refusal: None,
             exit: 4,
+            locator: None,
         }
     }
     fn io(context: &str, error: io::Error) -> Self {
         Self::unwritable(format!("{context}: {error}"))
     }
+}
+
+/// G-LEDGER's `FFOREST-REF-235` leg (BD-065, ADR-LEDGER-05, B3D-WP-02a-07): refuses
+/// `FFOREST-REF-235 MissingPrincipal` (exit 3), naming the record kind, whenever an
+/// author-required kind (`ClaimCommit`, `Registration`, `HumanAct`, or a `Custom(u16)` listed
+/// with `author_required` in its owner crate's `CONTRACT.md`) has `author: None`.
+pub fn check_author_required(
+    record: &LedgerRecord,
+    custom_required: &BTreeSet<u16>,
+) -> Result<(), StoreError> {
+    if record.kind.requires_author_with(custom_required) && record.author.is_none() {
+        let kind_name = record.kind.kind_name();
+        let locator = format!("ledger.author.{}", record.kind.locator_token());
+        return Err(StoreError::refused_at(
+            235,
+            3,
+            locator,
+            format!("missing author principal for record kind {kind_name}"),
+        ));
+    }
+    Ok(())
 }
 
 impl From<CodecError> for StoreError {
@@ -813,6 +857,7 @@ impl CellJournal {
                     "batch cell, epoch, sequence or previous digest differs from its expected head",
                 ));
             }
+            check_author_required(record, &self.options.author_required_custom_kinds)?;
             if record.kind == RecordKind::HumanAct {
                 return Err(if matches!(self.world, WorldKind::Real { .. }) {
                     StoreError::refused(
@@ -827,13 +872,6 @@ impl CellJournal {
                         "HumanAct requires the dedicated signature verifier",
                     )
                 });
-            }
-            if record.kind.requires_author() && record.author.is_none() {
-                return Err(StoreError::refused(
-                    235,
-                    3,
-                    "record kind requires an explicit principal",
-                ));
             }
             let frame = encode_frame(record)?;
             if frame.len() - 8 > self.options.max_record_bytes {
@@ -2572,9 +2610,24 @@ mod tests {
         assert_eq!(
             code(
                 store
-                    .append(genesis.expected(), &Anchor::default(), &[missing], |_| Ok(
+                    .append(genesis.expected(), &Anchor::default(), &[missing.clone()], |_| Ok(
                         ()
                     ))
+                    .unwrap_err()
+            ),
+            Some(235)
+        );
+        let mut signed_human_act = next(genesis, root);
+        signed_human_act.kind = RecordKind::HumanAct;
+        assert_eq!(
+            code(
+                store
+                    .append(
+                        genesis.expected(),
+                        &Anchor::default(),
+                        &[signed_human_act],
+                        |_| Ok(())
+                    )
                     .unwrap_err()
             ),
             Some(247)

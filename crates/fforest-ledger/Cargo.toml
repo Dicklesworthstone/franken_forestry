@@ -6,3 +6,4 @@ publish.workspace = true
 
 [dependencies]
 fforest-core = { path = "../fforest-core" }
+fforest-verify = { path = "../fforest-verify" }

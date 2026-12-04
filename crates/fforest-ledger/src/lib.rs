@@ -2,4 +2,5 @@
 
 pub mod cas;
 pub mod ledger;
+pub mod principal;
 pub mod projection;

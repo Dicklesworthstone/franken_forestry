@@ -95,6 +95,16 @@ threshold = "Parity: M2 card claims and law points equal FrankenSim"
 arms = ["KILL-SUB-CARDS"]
 operating_curve = []
 [[gate]]
+id = "GATE-CLAIM-01"
+claim = "KnownAnswer"
+owner = "7.6"
+threshold = "NL proptests on ≥ 1e5 DAGs; assessment, reconciliation (M0). Pass = 100%"
+arms = []
+operating_curve = []
+[[gate.runs]]
+milestone = "M0"
+scope = "claim"
+[[gate]]
 id = "GATE-CONTRACT-01"
 claim = "Discipline"
 owner = "31.10"

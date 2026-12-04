@@ -16,6 +16,9 @@ pub mod robust;
 pub mod units_json;
 pub mod uu;
 
+#[cfg(test)]
+mod gate_claim_01;
+
 pub use claim::{
     AssessAt, AssessEvidence, Authority, CalibEvidenceKind, CalibrationEvidence, CalibrationFlag,
     Claim, ClaimAssessment, ClaimCard, ClaimDraft, Color, EpistemicStatus, EvidenceClass,

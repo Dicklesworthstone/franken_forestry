@@ -16,6 +16,8 @@ pub const HEAD_BYTES: usize = 56;
 
 #[path = "ledger/store.rs"]
 pub mod store;
+#[path = "ledger/worlds.rs"]
+pub mod worlds;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CodecError {

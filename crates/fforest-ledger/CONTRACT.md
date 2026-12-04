@@ -124,6 +124,17 @@ These are disposable derived bytes, not a new authoritative ledger format.
   - `HarnessVirtual` receipt `WitnessDigest` (`derive_key("FMT-WITNESS-1")`): `4ab15503f6915a01d636df75492095b054e82f73e0108e856c718e7d36b4220b`
     bytes: `010001000000010003000000000000003333333333333333333333333333333333333333333333333333333333333333e37158d0618cc6b1b02f344cb1654e0e13228e8d422831aa05832d9467033df002130000006c61622d7669727475616c2d7469636b2d34320040b38be65206004082c28be65206000100`
 
+### World-kind segregation (`INV-LEDGER-5`, BD-069)
+
+- `ledger::worlds`: sealed marker types `Sim`, `Replay`, `Shadow`, `Real` (`WorldMarker`), `Segment<W>`,
+  `Ledger<W>`, `check_world_match`, `decode_segment_header_exact`, `decode_segment_raw`, `require_explicit_world`.
+- Compile-time segregation: `Ledger<Real>::import_segment` accepts only `Segment<Real>`, with no conversion from
+  `Segment<Sim>`, `Segment<Replay>`, or `Segment<Shadow>` (verified by `compile_fail` doctests).
+- Runtime segregation: untyped segment bytes decode header/frames first (`FFOREST-REF-218` exit 8 on malformed
+  bytes or out-of-range tags), then compare the full `WorldKind` (including `world`, `truth`, `as_of`, and
+  `tenant`), refusing `FFOREST-REF-308` (`WorldMismatch`, exit 7) naming both worlds before any mutation. Opening
+  without an explicit `WorldKind` (`open_optional(..., None, ...)` / `require_explicit_world(None)`) refuses `308`.
+
 `CasStore::open` does not create files, including when its base is absent.
 `verify`, `verify_tree`, `get` and `reachable` verify FMT-CAS-1 hashes and framing
 without locks, writes, fsync or repairs. `verify_tree` returns both `CasObject`
@@ -195,7 +206,9 @@ citations return 217 / exit 6; stale heads return 238 / exit 6. Insufficient
 determinism class, ThreadVariant certification, unlisted kernels, or class-cap
 violations return FFOREST-REF-220 / exit 3; unwitnessed or gate-ineligible non-Sim
 receipts (including `HarnessVirtual`, unadmitted `Rfc3161Tsa`, `at.hi >= earliest_available_lo`,
-or unknown witness remote/key) return FFOREST-REF-225 / exit 3; TOML outside the §30.6 subset in
+or unknown witness remote/key) return FFOREST-REF-225 / exit 3; cross-world
+segment merges and missing explicit `WorldKind` (implicit Real) return
+FFOREST-REF-308 / exit 7; TOML outside the §30.6 subset in
 `registries/kernels.toml` or witness key registries returns FFOREST-REF-527 / exit 8. Unsupported
 write storage and uncertain durability return 245 / exit 5. Caller allocation
 and world-discovery budgets return exit 4 without inventing a corruption code.

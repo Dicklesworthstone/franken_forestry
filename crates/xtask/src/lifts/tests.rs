@@ -794,11 +794,23 @@ fn golden_unreachable_is_unchecked_not_pass() {
 
 /// A stand-in `cargo` (a shell script given as the program) for [`cargo_golden_via`]: the real spawn, wait and output
 /// capture run, only the program differs.
+///
+/// A child `sh` writes and chmods the script, so no descriptor of this process ever has it open for writing: another
+/// test thread's fork would inherit such a descriptor, and exec of the script then fails with ETXTBSY ("Text file
+/// busy", os error 26; 1 of 6 `lifts::` runs on a Linux rch worker, 2026-12-04).
 fn stand_in_cargo(tag: &str, body: &str) -> PathBuf {
-    use std::os::unix::fs::PermissionsExt;
     let p = tmp(tag).join("cargo");
-    write(&p, format!("#!/bin/sh\n{body}\n"));
-    fs::set_permissions(&p, fs::Permissions::from_mode(0o755)).expect("chmod");
+    let st = std::process::Command::new("/bin/sh")
+        .args([
+            "-c",
+            r#"printf '#!/bin/sh\n%s\n' "$2" > "$1" && chmod 755 "$1""#,
+            "sh",
+        ])
+        .arg(&p)
+        .arg(body)
+        .status()
+        .expect("sh");
+    assert!(st.success(), "writing the stand-in cargo: {st}");
     p
 }
 

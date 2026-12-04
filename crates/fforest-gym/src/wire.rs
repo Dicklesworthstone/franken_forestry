@@ -1,8 +1,19 @@
-//! Data-only supplied policy inputs and typed action intents (§27.4).
+//! Data-only supplied policy inputs, typed action intents, and M0 sealer socket wire (§27.4, §27.7).
 //!
-//! These records are an in-process kernel boundary, not the authoritative
-//! FMT-POLICY-1 binary format. Claims, action feasibility and permissions must
-//! already be admitted by the caller. An emitted intent executes no action.
+//! The supplied policy/action records are an in-process kernel boundary, not the
+//! authoritative FMT-POLICY-1 binary format. Claims, action feasibility and
+//! permissions must already be admitted by the caller. An emitted intent
+//! executes no action.
+//!
+//! The M0 sealer socket wire (`FMT-CREQ-1`, `FMT-RECEIPT-1`, `FMT-TRANSCRIPT-1`,
+//! and §27.7 u32le frames; BD-865) is frozen below using S0 types only and §12
+//! versioned canonical bytes.
+
+mod sealer;
+pub use sealer::*;
+
+#[cfg(test)]
+mod tests;
 
 use fforest_core::{
     ids::{ClaimRef, MarketNodeId, MeasurementId, Principal, SchemaId, StandId},

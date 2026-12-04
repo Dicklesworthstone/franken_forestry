@@ -1,9 +1,9 @@
 # fforest-gym contract
 
-Status: supplied policies, annual forest execution, partial operating-cash
-valuation and bounded paired comparisons implemented (partial BD-231/233/234/239/730).
-The sealed environment,
-authoritative policy/trace formats and arena remain planned.
+Status: M0 sealer socket wire (BD-865), supplied policies, annual forest execution,
+partial operating-cash valuation and bounded paired comparisons implemented (partial
+BD-231/233/234/239/730). The sealed environment, authoritative policy/trace formats
+and arena remain planned.
 
 ## Purpose, layer, closure and unlock
 
@@ -210,6 +210,27 @@ known-answer examples and the boundary before full owner-value scoring.
 
 ## Public types and formats
 
+### M0 sealer socket wire (BD-865)
+
+`fforest-gym::wire` (layer K4, importing S0 `fforest-core` types only) freezes the M0
+sealer socket wire (§27.4, §27.7, B3D-WP-02a-01/-09, B3D-WP-02b-01/-02/-03,
+B3D-LEAD-02/-05): `Quote`, `QuoteBody`, `QuoteId`, `CampaignId`, `EndpointId`, `Budget`,
+`Tightening`, `ConfirmationRequest` (`FMT-CREQ-1`), `EstimateRequest`, `Disposition`,
+`Reason`, `ReceiptCore`, `SealerAttestation`, `Receipt` (`FMT-RECEIPT-1`),
+`TranscriptRoot`, `TranscriptEntry` (`FMT-TRANSCRIPT-1`), `TranscriptHead`,
+`CommitResult`, `CallKind`, `SealerRequest`, and `SealerReply`.
+
+All persisted binary encodings use the §12 binary rule (u16le version 1, fields in
+declaration order, fixed-width LE integers, checked UTF-8, lowest-terms `Ratio`, u8
+tags; noncanonical, short, trailing, or unknown-version bytes refuse `FFOREST-REF-218`).
+Domain-separated digests use `FMT-CREQ-1/quote`, `FMT-CREQ-1/request` (excluding
+`quote`), `FMT-RECEIPT-1/core`, and `FMT-TRANSCRIPT-1/entry` (with `root_0 = [0; 32]`).
+Signing preimages use `FMT-TRANSCRIPT-1/head\0` and `FMT-RECEIPT-1/attestation\0`
+(Receipt bytes minus `sealer.sig`). Socket frames use a u32le length prefix capped at
+1 MiB (`1_048_576` bytes; longer refuses `FFOREST-REF-110`), call tags `0..=3`, reply
+status `0` (result) or `1` (P-8 JSON of S0 `Refusal`). Golden fixtures live under
+`tests/golden/wire/`.
+
 ### Typed action projection
 
 wire::TierAction represents Stand, Sell, Reserve, Measure and Abstain
@@ -356,11 +377,11 @@ crate directly, and no lift or analogue row.
 
 ## Verbs and gates
 
-Serves no CLI verb yet. Library entry points: policy::check,
-CheckedPolicy::bind and CheckedPolicy::decide, env::AnnualEnvironment (step,
-checkpoint, restore), score bounded-mean-1 and score::episode; examples
-policy_probe, annual_policy, bounded_comparison_probe and episode_cash. The
-GATE-GYM-* rows of registries/gates.toml will measure it; none is recorded.
+Serves no CLI verb yet. Library entry points: wire M0 sealer socket codecs/frames (BD-865),
+policy::check, CheckedPolicy::bind and CheckedPolicy::decide, env::AnnualEnvironment
+(step, checkpoint, restore), score bounded-mean-1 and score::episode; examples
+wire_probe, policy_probe, annual_policy, bounded_comparison_probe and episode_cash. The
+GATE-SEAL-01 and GATE-GYM-* rows of registries/gates.toml will measure it; none is recorded.
 
 ## Split or retirement
 

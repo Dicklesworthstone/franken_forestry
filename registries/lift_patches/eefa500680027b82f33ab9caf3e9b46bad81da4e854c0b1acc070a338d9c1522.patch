@@ -1,0 +1,11 @@
+--- a/crates/fs-ivl/src/predicates.rs
++++ b/ingest/crates/fforest-geo/src/vector/predicates.rs
+@@ -38,7 +38,7 @@
+ //! Determinism: straight-line IEEE arithmetic — cross-ISA bit-deterministic
+ //! by construction.
+ 
+-use crate::expansion::{
++use super::expansion::{
+     diff_expansion, estimate, expansion_diff, expansion_product, expansion_sign,
+     fast_expansion_sum_zeroelim, prod_diff, two_diff,
+ };

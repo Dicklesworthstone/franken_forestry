@@ -4,21 +4,22 @@
 # that export with the export's own rust-toolchain channel, and gen.rs writes origin.json to stdout. The script then
 # writes generator.json {argv, toolchain, stdout_blake3, archive_tree} beside it.
 #
-# usage: FRANKENSIM_GIT_DIR=<clone holding the pin> bash crates/xtask/golden_gen/run.sh <L-01|L-02|L-03|L-04|L-06>
+# usage: FRANKENSIM_GIT_DIR=<clone holding the pin> bash crates/xtask/golden_gen/run.sh <L-01|L-02|L-03|L-04|L-05|L-06>
 # The clone path is read from the environment so the recorded argv names no local path.
 set -euo pipefail
 
-lift=${1:?usage: FRANKENSIM_GIT_DIR=<clone> bash crates/xtask/golden_gen/run.sh <L-01|L-02|L-03|L-04|L-06>}
-# The corpus lives in the lift's target crate.
+lift=${1:?usage: FRANKENSIM_GIT_DIR=<clone> bash crates/xtask/golden_gen/run.sh <L-01|L-02|L-03|L-04|L-05|L-06>}
+# The corpus lives in the lift's target crate (its directory under the repository root).
 case "$lift" in
-  L-01 | L-02 | L-03 | L-06) crate=fforest-core ;;
-  L-04) crate=fforest-verify ;;
+  L-01 | L-02 | L-03 | L-06) crate=crates/fforest-core ;;
+  L-04) crate=crates/fforest-verify ;;
+  L-05) crate=ingest/crates/fforest-geo ;;
   *) echo "run.sh: no generator for $lift" >&2; exit 2 ;;
 esac
 src=${FRANKENSIM_GIT_DIR:?FRANKENSIM_GIT_DIR names a FrankenSim clone holding the pin}
 root=$(git rev-parse --show-toplevel)
 here="$root/crates/xtask/golden_gen"
-dir="$root/crates/$crate/tests/golden/lift/$lift"
+dir="$root/$crate/tests/golden/lift/$lift"
 [ -f "$dir/inputs.json" ] || { echo "run.sh: $dir/inputs.json is missing (the forestry side draws it first)" >&2; exit 2; }
 
 # The row's pin, read from registries/lifts.toml: the `rev` of the [[lift]] table whose id is $lift.
@@ -35,7 +36,7 @@ mkdir "$scratch/export" "$scratch/build"
 git -C "$src" archive --format=tar "$pin" -- rust-toolchain.toml Cargo.toml crates/fs-rand/src \
   crates/fs-blake3/src crates/fs-math/src/det.rs crates/fs-math/src/det/extended.rs crates/fs-math/src/dd.rs \
   crates/fs-math/src/eft.rs crates/fs-math/src/payne.rs crates/fs-eproc/src/lib.rs crates/fs-eproc/src/bernoulli.rs \
-  crates/fs-eproc/src/hardening.rs |
+  crates/fs-eproc/src/hardening.rs crates/fs-ivl/src/expansion.rs crates/fs-ivl/src/predicates.rs |
   tar -x -C "$scratch/export"
 archive_tree=$(git -C "$src" rev-parse "$pin^{tree}")
 toolchain=$(awk -F'"' '/^channel[[:space:]]*=/ { print $2; exit }' "$scratch/export/rust-toolchain.toml")
@@ -58,10 +59,14 @@ CARGO_PKG_VERSION=$version rc --crate-type rlib --crate-name fs_eproc --cfg 'fea
 # only fs_math::det).
 CARGO_PKG_VERSION=$version rc --crate-type rlib --crate-name fs_rand -L "$scratch/build" \
   --extern fs_math="$scratch/build/libfs_math.rlib" "$scratch/export/crates/fs-rand/src/lib.rs"
+# L-05: fs-ivl's two lifted files, unchanged, under a crate root that declares only them (expansion reads fs_math::eft).
+printf 'pub mod expansion;\npub mod predicates;\n' >"$scratch/export/crates/fs-ivl/src/l05_root.rs"
+rc --crate-type rlib --crate-name fs_ivl -L "$scratch/build" --extern fs_math="$scratch/build/libfs_math.rlib" \
+  "$scratch/export/crates/fs-ivl/src/l05_root.rs"
 rc --crate-type bin --crate-name gen -L "$scratch/build" \
   --extern philox="$scratch/build/libphilox.rlib" --extern fs_blake3="$scratch/build/libfs_blake3.rlib" \
   --extern fs_math="$scratch/build/libfs_math.rlib" --extern fs_eproc="$scratch/build/libfs_eproc.rlib" \
-  --extern fs_rand="$scratch/build/libfs_rand.rlib" "$here/gen.rs"
+  --extern fs_rand="$scratch/build/libfs_rand.rlib" --extern fs_ivl="$scratch/build/libfs_ivl.rlib" "$here/gen.rs"
 
 "$scratch/build/gen" "$lift" "$dir/inputs.json" >"$dir/origin.json"
 digest=$(b3sum --no-names "$dir/origin.json")

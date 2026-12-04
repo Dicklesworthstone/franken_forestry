@@ -106,6 +106,23 @@ path = "crates/fs-rand/src/qmc.rs"
 blob = "85b397a29245f21ffc314961024bb3fd81645f30"
 edits = ["4d96be387e316a101a828e802548841414ce2a651758fde0a60bd0df34993618", "b0b4baf475c89335ee5315e96d39639d091892cd5af3ea47a946bfd9989500e0"]
 excluded_ranges = ["1–29", "32–46", "218–972"]
+[[lift]]
+id = "L-05"
+origin = "frankensim"
+rev = "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+target = "fforest-geo::vector::predicates"
+golden = "vector::golden::l05_predicates_match_origin"
+unlock = "M1"
+[[lift.file]]
+path = "crates/fs-ivl/src/expansion.rs"
+blob = "7122e62394bc54c55ad9d987901c1eb4a33bdfdc"
+edits = ["1166ececc125791f7c668b421d60931caf85aa81b6d7c0e7bbc114f4649b71fc", "ce6efba7ddc83bd99c986d7516a6d22ea5ee2a677d15ad0b48ce91398790d293"]
+excluded_ranges = []
+[[lift.file]]
+path = "crates/fs-ivl/src/predicates.rs"
+blob = "1ff2cf9b5b7231f0b07cd7036ca53cb0785b0aea"
+edits = ["6c623b0c99266aa593cb3c89a2858b3e1b1e2132b3a18f606ac9babc67225094", "eefa500680027b82f33ab9caf3e9b46bad81da4e854c0b1acc070a338d9c1522"]
+excluded_ranges = []
 [[analogue]]
 id = "A-01"
 origin = "frankensim"

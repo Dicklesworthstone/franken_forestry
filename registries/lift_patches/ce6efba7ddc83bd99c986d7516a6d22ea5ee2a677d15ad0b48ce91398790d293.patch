@@ -1,0 +1,11 @@
+--- a/crates/fs-ivl/src/expansion.rs
++++ b/ingest/crates/fforest-geo/src/vector/predicates/expansion.rs
+@@ -28,7 +28,7 @@
+ //! Determinism: pure +,−,×,`mul_add` — cross-ISA bit-deterministic by
+ //! construction.
+ 
+-use fs_math::eft::{quick_two_sum, two_prod, two_sum};
++use fforest_core::lift::eft::{quick_two_sum, two_prod, two_sum};
+ 
+ /// Exact difference: `(d, tail)` with `d = fl(a−b)` and `d + tail = a - b`
+ /// exactly (Shewchuk's Two-Diff, via [`two_sum`] on the negation).

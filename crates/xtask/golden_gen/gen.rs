@@ -1,10 +1,10 @@
 //! Origin-side golden generator for the §31.7 lifts L-01 (fs-blake3), L-02 (fs-math det, dd, eft, payne), L-03
-//! (fs-rand philox), L-04 (fs-eproc) and L-06 (fs-rand qmc), B3D-WP-14-04 and B3D-WP-14-60. std only; not a
-//! workspace member. `run.sh` builds it with rustc against the origin crates compiled from a `git archive` export of
-//! the FF-SIM-00 pin, on the pin's own rust-toolchain channel, and it writes the lift's `origin.json` (canonical P-8
-//! JSON) to stdout.
+//! (fs-rand philox), L-04 (fs-eproc), L-05 (fs-ivl predicates and expansion) and L-06 (fs-rand qmc), B3D-WP-14-04 and
+//! B3D-WP-14-60. std only; not a workspace member. `run.sh` builds it with rustc against the origin crates compiled
+//! from a `git archive` export of the FF-SIM-00 pin, on the pin's own rust-toolchain channel, and it writes the lift's
+//! `origin.json` (canonical P-8 JSON) to stdout.
 //!
-//! usage: gen <L-01|L-02|L-03|L-04|L-06> <inputs.json>
+//! usage: gen <L-01|L-02|L-03|L-04|L-05|L-06> <inputs.json>
 //!
 //! The draw rule (the forestry golden re-derives `inputs.json` with the lifted code and must get the same bytes):
 //! - `seed` and `tile` are the first 12 bytes, little-endian, of BLAKE3 derive_key("FFOREST-SEEDROOT-1") over the
@@ -28,6 +28,10 @@
 //!   `Sobol::new(10).point_with_owen_scramble` at points 0..1,024 then its 64 indices (with point 0 in full); and the
 //!   origin test fixtures `Sobol::scrambled(4, 0xA11CE)` points 0..128 and `Sobol::scrambled(4, 0xB0B)` points 0..64,
 //!   with `Sobol::new(6).point_with_owen_scramble` under 0x4655_4c4c_5041_5448 at its seven indices in full.
+//! - L-05: predicate p (orient2d, incircle, orient3d, insphere, orient2d_sos, orient3d_sos) case i (i < `cases`)
+//!   reads draws (p + 1)·2^32 + 5i … + 5i + 4 (`l05_case` gives the points). origin.json holds the sign (and stage)
+//!   characters of every case and of the origin's fixtures (inputs.json lists their f64 bits), and one BLAKE3 over
+//!   the drawn corpus.
 
 use std::io::Write;
 
@@ -541,10 +545,195 @@ fn l06(text: &str) -> String {
     )
 }
 
+/// L-05's origin fixtures in inputs.json key order: (key, predicate, points per call, dimension).
+const L05_FIXTURES: [(&str, &str, usize, usize); 9] = [
+    ("circle_in", "incircle", 4, 2),
+    ("circle_out", "incircle", 4, 2),
+    ("cocircular", "incircle", 4, 2),
+    ("collinear", "orient2d", 3, 2),
+    ("coplanar", "orient3d", 4, 3),
+    ("cospherical", "insphere", 5, 3),
+    ("sphere_base", "orient3d", 4, 3),
+    ("sphere_in", "insphere", 5, 3),
+    ("sphere_out", "insphere", 5, 3),
+];
+/// L-05's drawn predicates in corpus order: (origin.json key, points per call, dimension). Predicate p's case i reads
+/// the 20 words of draws (p + 1)·2^32 + 5i … + 5i + 4.
+const L05_PREDICATES: [(&str, usize, usize); 6] = [
+    ("orient2d", 3, 2),
+    ("incircle", 4, 2),
+    ("orient3d", 4, 3),
+    ("insphere", 5, 3),
+    ("orient2d_sos", 3, 2),
+    ("orient3d_sos", 4, 3),
+];
+
+/// The lattice points of x² + y² = 65² (36) or x² + y² + z² = 3² (30), x then y then z ascending.
+fn l05_shell(dim: usize) -> Vec<Vec<i64>> {
+    let (r, n) = if dim == 2 { (65i64, 4225) } else { (3, 9) };
+    let mut out = Vec::new();
+    for x in -r..=r {
+        for y in -r..=r {
+            if dim == 2 {
+                if x * x + y * y == n {
+                    out.push(vec![x, y]);
+                }
+            } else {
+                for z in -r..=r {
+                    if x * x + y * y + z * z == n {
+                        out.push(vec![x, y, z]);
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// An exactly degenerate integer configuration from case words (the forestry golden's `l05_degenerate`, restated):
+/// with `l(k) = w[k] % 41 − 20` and `s(k) = w[k] % 7 − 3`, three collinear points a, b, a + s(4)(b − a); four coplanar
+/// points a, b, c, a + s(9)(b − a) + s(10)(c − a); four points of the radius-65 circle (`l05_shell`, point w[k] % 36)
+/// translated by (l(8), l(9)); five points of the radius-3 sphere (point w[k] % 30) translated by (l(10), l(11), l(12)).
+fn l05_degenerate(w: &[u32; 20], pts: usize, dim: usize) -> Vec<i64> {
+    let l = |k: usize| i64::from((w[k] % 41) as i32 - 20);
+    let s = |k: usize| i64::from((w[k] % 7) as i32 - 3);
+    match (pts, dim) {
+        (3, 2) => {
+            let (a, b, t) = ([l(0), l(1)], [l(2), l(3)], s(4));
+            vec![a[0], a[1], b[0], b[1], a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]
+        }
+        (4, 3) => {
+            let (a, b, c) = ([l(0), l(1), l(2)], [l(3), l(4), l(5)], [l(6), l(7), l(8)]);
+            let (u, v) = (s(9), s(10));
+            let mut out = [a, b, c].concat();
+            out.extend((0..3).map(|j| a[j] + u * (b[j] - a[j]) + v * (c[j] - a[j])));
+            out
+        }
+        _ => {
+            let shell = l05_shell(dim);
+            let at = if dim == 2 { 8 } else { 10 };
+            let mut out = Vec::new();
+            for &wk in &w[..pts] {
+                let p = &shell[wk as usize % shell.len()];
+                out.extend((0..dim).map(|j| p[j] + l(at + j)));
+            }
+            out
+        }
+    }
+}
+
+/// Case i's points (the forestry golden's `l05_case`, restated). Cases i ≡ 0, 1 (mod 4) are lattice points, coordinate
+/// k being `w[k] % 41 − 20`; i ≡ 2 is `l05_degenerate` with each nonzero coordinate of the last point moved
+/// `w[15] % 5 − 2` ulps (its f64 bits plus that), so a fifth stay degenerate and the rest sit one or two ulps off it,
+/// inside the float filters' error bounds; i ≡ 3 is the float `(w[k] as i32)·2^−31`. The SoS indices are
+/// `w[16 + k] << 2 | k`, distinct by construction.
+fn l05_case(w: &[u32; 20], i: u64, pts: usize, dim: usize) -> (Vec<f64>, [u64; 4]) {
+    let mut c: Vec<f64> = match i % 4 {
+        2 => l05_degenerate(w, pts, dim).into_iter().map(|x| x as f64).collect(),
+        3 => w[..pts * dim].iter().map(|&x| f64::from(x as i32) / 2_147_483_648.0).collect(),
+        _ => w[..pts * dim].iter().map(|&x| f64::from((x % 41) as i32 - 20)).collect(),
+    };
+    if i % 4 == 2 {
+        let ulps = i64::from((w[15] % 5) as i32 - 2);
+        for x in &mut c[(pts - 1) * dim..] {
+            if *x != 0.0 {
+                *x = f64::from_bits(x.to_bits().wrapping_add_signed(ulps));
+            }
+        }
+    }
+    let idx = [0, 1, 2, 3].map(|k: usize| (u64::from(w[16 + k]) << 2) | k as u64);
+    (c, idx)
+}
+
+fn l05_sign(s: fs_ivl::predicates::Sign) -> char {
+    use fs_ivl::predicates::Sign;
+    match s {
+        Sign::Negative => '-',
+        Sign::Zero => '0',
+        Sign::Positive => '+',
+    }
+}
+
+fn l05_stage(s: fs_ivl::predicates::Stage) -> char {
+    use fs_ivl::predicates::Stage;
+    match s {
+        Stage::Filtered => 'F',
+        Stage::Adaptive => 'A',
+        Stage::Exact => 'E',
+    }
+}
+
+/// One predicate call on flat coordinates: its sign and stage characters (a SoS call has no stage).
+fn l05_call(name: &str, c: &[f64], idx: [u64; 4]) -> String {
+    use fs_ivl::predicates as p;
+    let p2 = |k: usize| [c[2 * k], c[2 * k + 1]];
+    let p3 = |k: usize| [c[3 * k], c[3 * k + 1], c[3 * k + 2]];
+    let (s, st) = match name {
+        "orient2d" => p::orient2d_with_stage(p2(0), p2(1), p2(2)),
+        "incircle" => p::incircle_with_stage(p2(0), p2(1), p2(2), p2(3)),
+        "orient3d" => p::orient3d_with_stage(p3(0), p3(1), p3(2), p3(3)),
+        "insphere" => p::insphere_with_stage(p3(0), p3(1), p3(2), p3(3), p3(4)),
+        "orient2d_sos" => return l05_sign(p::orient2d_sos(p2(0), p2(1), p2(2), idx[0], idx[1], idx[2])).to_string(),
+        "orient3d_sos" => return l05_sign(p::orient3d_sos(p3(0), p3(1), p3(2), p3(3), idx)).to_string(),
+        other => fail(&format!("no L-05 predicate {other}")),
+    };
+    format!("{}{}", l05_sign(s), l05_stage(st))
+}
+
+/// L-05 (fs-ivl predicates and expansion): the origin's sign (and stage) per fixture and per drawn case, and one
+/// BLAKE3 over the drawn corpus (each coordinate's f64 bits, then each SoS call's four indices, little-endian, in case
+/// order) so the two restatements of the draw rule are checked to read the same points.
+fn l05(text: &str) -> String {
+    let s = Stream::from_inputs(text);
+    let cases = match ints_after(text, "cases").as_slice() {
+        [n] => *n,
+        _ => fail("L-05 inputs.json wants one `cases`"),
+    };
+    let mut fixtures = String::new();
+    for (key, pred, pts, dim) in L05_FIXTURES {
+        let bits = ints_after(text, key);
+        if bits.len() != pts * dim {
+            fail(&format!("fixture `{key}` holds {} numbers, want {}", bits.len(), pts * dim));
+        }
+        let c: Vec<f64> = bits.iter().map(|&b| f64::from_bits(b)).collect();
+        fixtures.push_str(&l05_call(pred, &c, [0; 4]));
+    }
+    let mut corpus = fs_blake3::Blake3::new();
+    let mut fields = Vec::new();
+    for (p, (name, pts, dim)) in L05_PREDICATES.iter().enumerate() {
+        let base = (p as u64 + 1) << 32;
+        let mut out = String::new();
+        for i in 0..cases {
+            let mut w = [0u32; 20];
+            for d in 0..5 {
+                w[4 * d..4 * d + 4].copy_from_slice(&s.draw(base + 5 * i + d as u64));
+            }
+            let (c, idx) = l05_case(&w, i, *pts, *dim);
+            for x in &c {
+                corpus.update(&x.to_bits().to_le_bytes());
+            }
+            if name.ends_with("_sos") {
+                for k in &idx[..*pts] {
+                    corpus.update(&k.to_le_bytes());
+                }
+            }
+            out.push_str(&l05_call(name, &c, idx));
+        }
+        fields.push((*name, out));
+    }
+    fields.sort();
+    let body: Vec<String> = fields.iter().map(|(k, v)| format!("\"{k}\":\"{v}\"")).collect();
+    format!(
+        "{{\"corpus_blake3\":\"{}\",\"fixtures\":\"{fixtures}\",{}}}",
+        corpus.finalize().to_hex(),
+        body.join(",")
+    )
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [lift, inputs] = args.as_slice() else {
-        fail("usage: gen <L-01|L-02|L-03|L-04|L-06> <inputs.json>")
+        fail("usage: gen <L-01|L-02|L-03|L-04|L-05|L-06> <inputs.json>")
     };
     let text = std::fs::read_to_string(inputs).unwrap_or_else(|e| fail(&format!("{inputs}: {e}")));
     let out = match lift.as_str() {
@@ -552,6 +741,7 @@ fn main() {
         "L-02" => l02(&text),
         "L-03" => l03(&text),
         "L-04" => l04(&text),
+        "L-05" => l05(&text),
         "L-06" => l06(&text),
         other => fail(&format!("no generator for {other}")),
     };

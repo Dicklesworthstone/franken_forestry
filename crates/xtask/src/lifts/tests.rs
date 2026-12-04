@@ -1178,13 +1178,14 @@ fn real_registry_offline_is_unchecked_and_never_passes() {
             ("L-03", "unchecked"),
             ("L-02", "unchecked"),
             ("L-04", "unchecked"),
-            ("L-06", "unchecked")
+            ("L-06", "unchecked"),
+            ("L-05", "unchecked")
         ]
     );
     assert_eq!(o.exit(), 5);
     assert!(
         report(&o)
-            .contains("6 lifts (0 verified, 0 candidate, 6 unchecked), 5 analogues, 21 patches"),
+            .contains("7 lifts (0 verified, 0 candidate, 7 unchecked), 5 analogues, 25 patches"),
         "{}",
         report(&o)
     );
@@ -1199,7 +1200,7 @@ fn real_lock_pins_every_lift_at_the_frankensim_remote_ref() {
         .expect("decodes")
         .foundations;
     let reg = real_registry();
-    assert_eq!(reg.lifts.len(), 6);
+    assert_eq!(reg.lifts.len(), 7);
     for l in &reg.lifts {
         let PinMatch::Found(row, pin) = origin_pin(&rows, &l.origin, &l.rev) else {
             panic!("{}: no FMT-STACK-1 pin for its rev", l.id);
@@ -1219,7 +1220,7 @@ fn real_lock_pins_every_lift_at_the_frankensim_remote_ref() {
             "a74928e5e67135f4d5436ccd67fbb3fb20f8fc0b"
         );
     }
-    for id in ["L-01", "L-02", "L-03", "L-04", "L-06"] {
+    for id in ["L-01", "L-02", "L-03", "L-04", "L-05", "L-06"] {
         assert!(
             String::from_utf8_lossy(&golden_file(id, "generator.json"))
                 .contains("\"archive_tree\":\"a74928e5e67135f4d5436ccd67fbb3fb20f8fc0b\""),
@@ -1576,9 +1577,9 @@ fn real_lift(id: &str) -> LiftRow {
 fn golden_file(id: &str, name: &str) -> Vec<u8> {
     let row = real_lift(id);
     let krate = row.target.split("::").next().expect("a target crate");
+    let (dir, _) = crate_location(&repo(), krate).expect("the target crate is in the tree");
     let p = repo()
-        .join("crates")
-        .join(krate)
+        .join(dir)
         .join(GOLDEN_DIR)
         .join(id)
         .join(name);
@@ -3575,4 +3576,143 @@ fn register_m0_slot_before_first_record() {
     assert_eq!(fs::read(&path).expect("written"), committed);
     // Registering it again is a duplicate (240).
     assert_eq!(gates::register(&path, &row).map_err(|e| e.code), Err(240));
+}
+
+// ----------------------------------------------------------------------------------------------- L-05 (BD-444)
+
+/// L-05's files in row order: origin path, target path, the one line its second patch rewrites (origin, target).
+const L05_FILES: [(&str, &str, &str, &str); 2] = [
+    (
+        "crates/fs-ivl/src/expansion.rs",
+        "ingest/crates/fforest-geo/src/vector/predicates/expansion.rs",
+        "use fs_math::eft::{quick_two_sum, two_prod, two_sum};\n",
+        "use fforest_core::lift::eft::{quick_two_sum, two_prod, two_sum};\n",
+    ),
+    (
+        "crates/fs-ivl/src/predicates.rs",
+        "ingest/crates/fforest-geo/src/vector/predicates.rs",
+        "use crate::expansion::{\n",
+        "use super::expansion::{\n",
+    ),
+];
+
+/// One L-05 file at the pin: its target with the registered patches undone, last first.
+fn l05_origin(f: &LiftFile, target: &str) -> Vec<Vec<u8>> {
+    let mut lines = origin_lines(&fs::read(repo().join(target)).expect("target"));
+    for p in file_patches(f).iter().rev() {
+        lines = apply(&lines, &reversed(&parse_patch(p).expect("parses"))).expect("applies");
+    }
+    lines.into_iter().map(|(l, _)| l).collect()
+}
+
+#[test]
+fn l05_row_registered() {
+    let r = real_lift("L-05");
+    assert_eq!(
+        (r.target.as_str(), r.golden.as_str(), r.unlock),
+        (
+            "fforest-geo::vector::predicates",
+            "vector::golden::l05_predicates_match_origin",
+            Milestone::M1
+        )
+    );
+    assert_eq!(
+        pins::hex_id(&r.rev),
+        "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+    );
+    let files: Vec<(&str, String, usize, &[(u32, u32)])> = r
+        .files
+        .iter()
+        .map(|f| {
+            (
+                f.path.as_str(),
+                pins::hex_id(&f.blob),
+                f.edits.len(),
+                f.excluded_ranges.as_slice(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        files,
+        [
+            (
+                "crates/fs-ivl/src/expansion.rs",
+                "7122e62394bc54c55ad9d987901c1eb4a33bdfdc".to_owned(),
+                2,
+                &[][..]
+            ),
+            (
+                "crates/fs-ivl/src/predicates.rs",
+                "1ff2cf9b5b7231f0b07cd7036ca53cb0785b0aea".to_owned(),
+                2,
+                &[][..]
+            ),
+        ]
+    );
+    // The ingest closure holds the target crate (§30.5).
+    assert_eq!(
+        crate_location(&repo(), "fforest-geo"),
+        Some(("ingest/crates/fforest-geo".to_owned(), "ingest".to_owned()))
+    );
+}
+
+/// Each target undone through its two patches (last first) is the blob the row pins, and replaying them forward gives
+/// the target back, the four-line header first.
+#[test]
+fn l05_targets_replay_from_origin_blobs() {
+    let r = real_lift("L-05");
+    for (f, (origin_path, target, _, _)) in r.files.iter().zip(L05_FILES) {
+        assert_eq!(f.path, origin_path);
+        let origin: Vec<u8> = l05_origin(f, target).concat();
+        let mut object = format!("blob {}\0", origin.len()).into_bytes();
+        object.extend_from_slice(&origin);
+        assert_eq!(
+            crate::sha1::hex(&object),
+            pins::hex_id(&f.blob),
+            "{origin_path}"
+        );
+        let bytes_now = fs::read(repo().join(target)).expect("target");
+        let (path, bytes) = replay(&origin, &file_patches(f), &f.excluded_ranges).expect("replay");
+        assert_eq!(path, target);
+        assert_eq!(first_difference(&bytes, &bytes_now), None, "{target}");
+        let h = header(
+            "frankensim",
+            &f.path,
+            &pins::hex_id(&r.rev),
+            "32a82e0a5754e72e51fae44b65a936c831c07376f21c90f5fb9e76897fcc3509",
+            "L-05",
+            &f.excluded_ranges,
+        );
+        let text = String::from_utf8(bytes_now).expect("utf-8");
+        assert_eq!(
+            text.lines().take(4).collect::<Vec<_>>(),
+            h.iter().map(String::as_str).collect::<Vec<_>>()
+        );
+        assert_eq!(h[3], "//! Excluded: none");
+    }
+}
+
+/// B3D-WP-14-02: after the header, each target is its origin with exactly one line changed, a path prefix
+/// (`fs_math::eft` to `fforest_core::lift::eft`; `crate::expansion` to `super::expansion`).
+#[test]
+fn l05_patches_change_one_prefix_each() {
+    let r = real_lift("L-05");
+    for (f, (_, target, old, new)) in r.files.iter().zip(L05_FILES) {
+        let origin = l05_origin(f, target);
+        let now = fs::read(repo().join(target)).expect("target");
+        let now: Vec<&[u8]> = now.split_inclusive(|&b| b == b'\n').collect();
+        assert_eq!(now.len(), 4 + origin.len(), "{target}");
+        let differing: Vec<(&[u8], &[u8])> = origin
+            .iter()
+            .zip(&now[4..])
+            .filter(|(o, t)| o != t)
+            .map(|(o, t)| (o.as_slice(), *t))
+            .collect();
+        assert_eq!(differing, [(old.as_bytes(), new.as_bytes())], "{target}");
+    }
+}
+
+#[test]
+fn l05_golden_files_p8_canonical() {
+    golden_files_p8_canonical("L-05");
 }

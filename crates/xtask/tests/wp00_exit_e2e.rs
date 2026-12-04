@@ -61,7 +61,8 @@ fn git_cmd(dir: &Path, args: &[&str]) -> Run {
 fn git_ok(dir: &Path, args: &[&str]) -> String {
     let r = git_cmd(dir, args);
     assert_eq!(
-        r.code, 0,
+        r.code,
+        0,
         "git {args:?} in {} failed:\nstdout: {}\nstderr: {}",
         dir.display(),
         r.stdout,
@@ -193,7 +194,16 @@ fn write_raw_note(dir: &Path, commit: &str, content: &str) {
     let blob = String::from_utf8_lossy(&out.stdout).trim().to_owned();
     git_ok(
         dir,
-        &["notes", "--ref", ci::NOTES_REF, "add", "-f", "-C", &blob, commit],
+        &[
+            "notes",
+            "--ref",
+            ci::NOTES_REF,
+            "add",
+            "-f",
+            "-C",
+            &blob,
+            commit,
+        ],
     );
 }
 
@@ -389,7 +399,10 @@ fn wp00_exit_e2e() {
     fs::write(sched_dir.join(artifacts::ISSUES), &tracker_bytes).expect("sched tracker");
     git_ok(&sched_dir, &["init", "-q", "-b", "main"]);
     git_ok(&sched_dir, &["add", "-A"]);
-    git_ok(&sched_dir, &["commit", "-q", "--no-gpg-sign", "-m", "sched"]);
+    git_ok(
+        &sched_dir,
+        &["commit", "-q", "--no-gpg-sign", "-m", "sched"],
+    );
     let sched_ok_run = run_xtask(
         &sched_dir,
         &["schedule", "--root", sched_dir.to_str().expect("utf8")],
@@ -444,7 +457,14 @@ fn wp00_exit_e2e() {
     git_ok(&work, &["checkout", "-q", "-B", "case-none", &c0]);
     git_ok(
         &work,
-        &["commit", "-q", "--allow-empty", "--no-gpg-sign", "-m", "no-receipt"],
+        &[
+            "commit",
+            "-q",
+            "--allow-empty",
+            "--no-gpg-sign",
+            "-m",
+            "no-receipt",
+        ],
     );
     let c_none = git_ok(&work, &["rev-parse", "HEAD"]);
     let p_none = push_ref(&work, &bare, &format!("{c_none}:refs/heads/main"));
@@ -462,13 +482,29 @@ fn wp00_exit_e2e() {
     git_ok(&work, &["checkout", "-q", "-B", "case-dirty", &c0]);
     git_ok(
         &work,
-        &["commit", "-q", "--allow-empty", "--no-gpg-sign", "-m", "dirty-receipt"],
+        &[
+            "commit",
+            "-q",
+            "--allow-empty",
+            "--no-gpg-sign",
+            "-m",
+            "dirty-receipt",
+        ],
     );
     let c_dirty = git_ok(&work, &["rev-parse", "HEAD"]);
-    let dirt_marker = work.join("wp00_dirty_probe.tmp");
-    fs::write(&dirt_marker, b"dirty\n").expect("write dirty marker");
+    // Dirty a tracked file. .gitignore cannot hide that, but it did hide the earlier untracked
+    // `wp00_dirty_probe.tmp` marker (`*.tmp` is ignored), so `xtask ci` saw a clean tree and ran in full.
+    let dirt_path = work.join("Cargo.toml");
+    let original = fs::read(&dirt_path).expect("read Cargo.toml");
+    let mut dirtied = original.clone();
+    dirtied.extend_from_slice(b"\n# wp00 exit e2e: dirty-tree probe\n");
+    fs::write(&dirt_path, &dirtied).expect("dirty Cargo.toml");
+    assert!(
+        !git_ok(&work, &["status", "--porcelain"]).is_empty(),
+        "the dirty-tree probe must make the checkout dirty"
+    );
     let ci_dirty = run_xtask(&work, &["ci"], Some("wp00-local"), Some(&ci_target));
-    fs::remove_file(&dirt_marker).expect("remove dirty marker");
+    fs::write(&dirt_path, &original).expect("restore Cargo.toml");
     let dirty_note = good_note_str
         .replace(&c1, &c_dirty)
         .replace("\"host\":", "\"dirty\":true,\"host\":");
@@ -491,7 +527,14 @@ fn wp00_exit_e2e() {
     git_ok(&work, &["checkout", "-q", "-B", "case-wrong-tree", &c0]);
     git_ok(
         &work,
-        &["commit", "-q", "--allow-empty", "--no-gpg-sign", "-m", "wrong-tree"],
+        &[
+            "commit",
+            "-q",
+            "--allow-empty",
+            "--no-gpg-sign",
+            "-m",
+            "wrong-tree",
+        ],
     );
     let c_wrong = git_ok(&work, &["rev-parse", "HEAD"]);
     let wrong_tree = "0".repeat(40);
@@ -514,7 +557,14 @@ fn wp00_exit_e2e() {
     git_ok(&work, &["checkout", "-q", "-B", "case-unreg-host", &c0]);
     git_ok(
         &work,
-        &["commit", "-q", "--allow-empty", "--no-gpg-sign", "-m", "unregistered-host"],
+        &[
+            "commit",
+            "-q",
+            "--allow-empty",
+            "--no-gpg-sign",
+            "-m",
+            "unregistered-host",
+        ],
     );
     let c_unreg = git_ok(&work, &["rev-parse", "HEAD"]);
     let unreg_note = good_note_str
@@ -534,7 +584,11 @@ fn wp00_exit_e2e() {
 
     // 6e. pre_receive_passing_receipt_lands
     let push_notes = push_ref(&work, &bare, "+refs/notes/fforest-ci:refs/notes/fforest-ci");
-    assert_eq!(push_notes.code, 0, "push notes failed: {}", push_notes.stderr);
+    assert_eq!(
+        push_notes.code, 0,
+        "push notes failed: {}",
+        push_notes.stderr
+    );
     let p_pass = push_ref(&work, &bare, &format!("{c1}:refs/heads/main"));
     let bare_head = git_ok(&bare, &["rev-parse", "refs/heads/main"]);
     let ok_pass = p_pass.code == 0 && bare_head == c1;

@@ -34,6 +34,10 @@ use crate::pins;
 use crate::sha256;
 use crate::toml::{self, Value};
 
+pub mod agreements;
+
+use agreements::{AgreementLine, CivilDate, ZERO_AGREEMENTS_LINE};
+
 /// The owner-set constants, relative to the repository root.
 pub const FILE: &str = "registries/schedule.toml";
 /// The §40.8 agreement register.
@@ -775,6 +779,11 @@ fn whole(s: &str) -> Option<u32> {
 
 /// Build the model: decode the tracker, apply defaults and labels, add agreement nodes, refit.
 pub fn build(cfg: &Config, inp: &Inputs<'_>) -> Result<Model, Refusal> {
+    build_as_of(cfg, inp, None)
+}
+
+/// Build the model with an optional explicit UTC civil `as_of` override (days since 1970-01-01).
+pub fn build_as_of(cfg: &Config, inp: &Inputs<'_>, as_of: Option<i64>) -> Result<Model, Refusal> {
     let file = inp.tracker_file;
     let issues = artifacts::parse_issues(file, inp.tracker).map_err(|e| Refusal {
         exit: e.exit,
@@ -805,7 +814,11 @@ pub fn build(cfg: &Config, inp: &Inputs<'_>) -> Result<Model, Refusal> {
             );
         }
     }
-    let now = latest.map_or(0.0, day);
+    let now = match as_of {
+        Some(days) => (days - inp.day0) as f64,
+        None => latest.map_or(0.0, day),
+    };
+    let as_of_days = as_of.unwrap_or_else(|| inp.day0 + day_of(now));
     let mut errs = Vec::new();
     let mut rows = Vec::new();
     let mut unestimated_beads = Vec::new();
@@ -957,14 +970,15 @@ pub fn build(cfg: &Config, inp: &Inputs<'_>) -> Result<Model, Refusal> {
         deps.sort();
         deps.dedup();
         let requested = (p.requested - inp.day0) as f64;
-        let elapsed = now - requested;
+        let elapsed = (as_of_days - p.requested) as f64;
+        let due_days = p.requested + i64::from(p.lead_time_days.1);
         agreements.push(Agreement {
             id: p.id.clone(),
             requested,
             lead_time_days: p.lead_time_days,
             ratified: p.ratified,
             elapsed,
-            late: !p.ratified && elapsed >= f64::from(p.lead_time_days.1),
+            late: !p.ratified && as_of_days > due_days,
             dependents: deps,
         });
     }
@@ -1338,6 +1352,8 @@ pub struct Report {
     pub bottleneck: Vec<(String, u32)>,
     pub late: Vec<LateRow>,
     pub ratified: Vec<String>,
+    /// All §40.8 agreement-clock rows (on time, late, and ratified), sorted by `(due, id)` (BD-623).
+    pub agreements: Vec<AgreementLine>,
     pub refits: Vec<Refit>,
     pub not_refit: Vec<(Class, usize, usize)>,
     pub unestimated_beads: Vec<String>,
@@ -1449,6 +1465,8 @@ pub fn simulate(m: &Model, cfg: &Config) -> Report {
         .filter_map(|c| shares.get(c).map(|&n| (c.to_owned(), n)))
         .collect();
     bottleneck.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    let as_of = CivilDate::from_days(m.day0 + day_of(m.now));
+    let agreements = agreements::from_model(&m.agreements, m.day0, as_of, &late_rows);
     Report {
         seed: cfg.seed,
         runs: cfg.runs,
@@ -1464,6 +1482,7 @@ pub fn simulate(m: &Model, cfg: &Config) -> Report {
             .filter(|a| a.ratified)
             .map(|a| a.id.clone())
             .collect(),
+        agreements,
         refits: m.refits.clone(),
         not_refit: m.not_refit.clone(),
         unestimated_beads: m.unestimated_beads.clone(),
@@ -1519,6 +1538,33 @@ pub fn render_text(r: &Report) -> String {
         "schedule: forecast bottleneck resource (largest queue wait on the realised critical path), share of runs: {}",
         shares.join(", ")
     ));
+    if r.agreements.is_empty() {
+        out.push(format!("schedule: forecast {ZERO_AGREEMENTS_LINE}"));
+    } else {
+        for a in &r.agreements {
+            let shifts = if a.p90_shift_days.is_empty() {
+                String::new()
+            } else {
+                let s: Vec<String> = a
+                    .p90_shift_days
+                    .iter()
+                    .map(|(dep, d)| format!("{dep} {d:+}d"))
+                    .collect();
+                format!("; p90_shift {}", s.join(", "))
+            };
+            out.push(format!(
+                "schedule: forecast agreement {}: status {}, requested {}, due {}, lead_time_days [{}, {}], elapsed {}d, dependents [{}]{shifts}",
+                a.id,
+                a.status_label(),
+                a.requested,
+                a.due,
+                a.p50,
+                a.p90,
+                a.elapsed_days,
+                a.dependents.join(", "),
+            ));
+        }
+    }
     for l in &r.late {
         let deps: Vec<String> = l
             .dependents
@@ -1700,6 +1746,50 @@ pub fn render_json(r: &Report) -> p8::Value {
         ),
         ("ratified_agreements", strs(&r.ratified)),
         (
+            "agreements",
+            p8::Value::Array(
+                r.agreements
+                    .iter()
+                    .map(|a| {
+                        p8::Value::object([
+                            ("id", p8::Value::str(a.id.as_str())),
+                            ("requested", p8::Value::str(a.requested.to_iso())),
+                            ("p50", int(a.p50)),
+                            ("p90", int(a.p90)),
+                            ("due", p8::Value::str(a.due.to_iso())),
+                            ("ratified", p8::Value::Bool(a.ratified)),
+                            ("late", p8::Value::Bool(a.late)),
+                            ("status", p8::Value::str(a.status_label())),
+                            ("elapsed_days", int(a.elapsed_days)),
+                            ("dependents", strs(&a.dependents)),
+                            (
+                                "p90_shift_days",
+                                p8::Value::Array(
+                                    a.p90_shift_days
+                                        .iter()
+                                        .map(|(dep, d)| {
+                                            p8::Value::object([
+                                                ("id", p8::Value::str(dep.as_str())),
+                                                ("shift_days", int(*d)),
+                                            ])
+                                        })
+                                        .collect(),
+                                ),
+                            ),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ),
+        (
+            "agreements_note",
+            if r.agreements.is_empty() {
+                p8::Value::str(ZERO_AGREEMENTS_LINE)
+            } else {
+                p8::Value::Null
+            },
+        ),
+        (
             "refit",
             p8::Value::Array(
                 r.refits
@@ -1738,6 +1828,11 @@ fn read_optional(path: &Path) -> Result<Option<Vec<u8>>, Refusal> {
 
 /// Load every input under `root` and produce the report.
 pub fn report(root: &Path) -> Result<Report, Refusal> {
+    report_as_of(root, None)
+}
+
+/// Load every input under `root` with an optional explicit `as_of` UTC civil date (days since epoch).
+pub fn report_as_of(root: &Path, as_of: Option<i64>) -> Result<Report, Refusal> {
     let bytes = fs::read(root.join(FILE)).map_err(|e| unreadable(format!("{FILE}: {e}")))?;
     let cfg = parse_config(FILE, &bytes)?;
     let tracker_path = artifacts::tracker_export(root);
@@ -1756,7 +1851,7 @@ pub fn report(root: &Path) -> Result<Report, Refusal> {
         |_| tracker_path.display().to_string(),
         |p| p.display().to_string(),
     );
-    let model = build(
+    let model = build_as_of(
         &cfg,
         &Inputs {
             tracker_file: &file,
@@ -1765,14 +1860,16 @@ pub fn report(root: &Path) -> Result<Report, Refusal> {
             capabilities: &caps,
             day0,
         },
+        as_of,
     )?;
     Ok(simulate(&model, &cfg))
 }
 
-/// `xtask schedule [--root DIR] [--json]`: 0 with the report on stdout; 8 with refusal lines (a missing or malformed
-/// constant, label, edge kind or partner row); 5 when an input cannot be read; 2 usage.
+/// `xtask schedule [--root DIR] [--as-of YYYY-MM-DD] [--json]`: 0 with the report on stdout; 8 with refusal lines
+/// (a missing or malformed constant, label, edge kind or partner row); 5 when an input cannot be read; 2 usage.
 pub fn check_command(args: &[String]) -> u8 {
     let mut root = PathBuf::from(".");
+    let mut as_of: Option<i64> = None;
     let mut json = false;
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -1781,17 +1878,24 @@ pub fn check_command(args: &[String]) -> u8 {
             "--root" => match it.next() {
                 Some(v) => root = PathBuf::from(v),
                 None => {
-                    eprintln!("usage: xtask schedule [--root DIR] [--json]");
+                    eprintln!("usage: xtask schedule [--root DIR] [--as-of YYYY-MM-DD] [--json]");
+                    return 2;
+                }
+            },
+            "--as-of" => match it.next().and_then(|v| CivilDate::parse(v)) {
+                Some(d) => as_of = Some(d.days()),
+                None => {
+                    eprintln!("usage: xtask schedule [--root DIR] [--as-of YYYY-MM-DD] [--json]");
                     return 2;
                 }
             },
             _ => {
-                eprintln!("usage: xtask schedule [--root DIR] [--json]");
+                eprintln!("usage: xtask schedule [--root DIR] [--as-of YYYY-MM-DD] [--json]");
                 return 2;
             }
         }
     }
-    match report(&root) {
+    match report_as_of(&root, as_of) {
         Ok(r) => {
             if json {
                 match p8::encode(&render_json(&r)) {

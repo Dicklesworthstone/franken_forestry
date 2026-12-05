@@ -314,7 +314,9 @@ fn step_order_matches_31_10() {
             "check-lifts",
             "check-verbs",
             "check-claims",
+            "check-partners",
             "check-artifacts",
+            "check-programs",
             "cargo-test-main",
             "cargo-test-ingest",
             "planted",
@@ -342,9 +344,9 @@ fn check_artifacts_is_a_step() {
         .iter()
         .position(|x| x.name == "check-artifacts")
         .expect("check-artifacts");
-    // BD-626's place: after every earlier registered check (highest registering bead), before the cargo test steps.
-    assert_eq!(s[i - 1].name, "check-claims");
-    assert_eq!(s[i + 1].name, "cargo-test-main");
+    // BD-626's place: after BD-620 check-partners and before BD-635 check-programs.
+    assert_eq!(s[i - 1].name, "check-partners");
+    assert_eq!(s[i + 1].name, "check-programs");
 }
 
 #[test]
@@ -396,7 +398,9 @@ fn registered_later_step_takes_bead_position() {
     let at = |n: &str| names.iter().position(|x| *x == n).expect(n);
     assert_eq!(at("wp08-power-kat"), at("check-claims") + 1);
     assert_eq!(at("wp08-planted-exploits"), at("check-claims") + 2);
-    assert_eq!(at("check-artifacts"), at("check-claims") + 3);
+    assert_eq!(at("check-partners"), at("check-claims") + 3);
+    assert_eq!(at("check-artifacts"), at("check-claims") + 4);
+    assert_eq!(at("check-programs"), at("check-claims") + 5);
     // A cargo row runs its own command line, not `xtask cargo …`.
     let kat = Step::of(ordered[at("wp08-power-kat")]);
     assert_eq!(

@@ -116,6 +116,8 @@ pub struct Inputs {
     pub gate_rows: Vec<String>,
     /// Raw bytes of `registries/upstream_asks.toml` (FMT-ASK-1, BD-454), when present.
     pub asks: Option<Vec<u8>>,
+    /// Raw bytes of `registries/programs.toml` (§5.3, BD-635), when present.
+    pub programs: Option<Vec<u8>>,
 }
 
 // ------------------------------------------------------------------------------------------------ sections
@@ -920,6 +922,9 @@ pub fn evaluate(inp: &Inputs) -> Outcome {
         out.extend(ao.findings.iter().cloned());
         ao
     });
+    if let Some(bytes) = inp.programs.as_ref() {
+        out.extend(crate::programs::check_plan_table_parity(&inp.parts, bytes));
+    }
     tally.catalogue_mismatches += since(&out, &mut seen);
 
     Outcome {
@@ -1030,6 +1035,14 @@ pub fn load(root: &Path) -> Result<Inputs, RegError> {
             None
         }
     };
+    let programs = {
+        let p = root.join(crate::programs::FILE);
+        if p.is_file() {
+            Some(fs::read(&p).map_err(|e| io_error(format!("`{}`: {e}", crate::programs::FILE)))?)
+        } else {
+            None
+        }
+    };
     Ok(Inputs {
         parts,
         root_plan,
@@ -1040,6 +1053,7 @@ pub fn load(root: &Path) -> Result<Inputs, RegError> {
         refusals: refusal_registry,
         gate_rows,
         asks,
+        programs,
     })
 }
 

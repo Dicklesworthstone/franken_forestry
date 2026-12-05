@@ -1,0 +1,162 @@
+# FMT-PROGRAMS-1 (§5.3, ADR-EXPAND-01, BD-635): expansion program register (A-J)
+# in the §30.6 TOML subset. Checked by `xtask check-programs` and compared both ways
+# against the §5.3 table by GATE-REG-01 (`xtask check-registries`).
+#
+# Programs stay `UnqualifiedResearch` until a qualified gate admits an output.
+# Experiment beads append `[[outcome]]` rows (never edit prior rows):
+#   [[outcome]]
+#   program = "A"
+#   experiment = "..."
+#   outcome = "ConfirmedUseful" | "ConfirmedHarmful" | "PracticallyEquivalent" |
+#             "InsufficientEvidence" | "BlockedByData" | "InvalidMechanism"
+#   evidence_ref = "gate=<64hex>" | "output=<16..64hex> command=[\"...\", ...]"
+
+[[program]]
+id = "A"
+bridge_stage = "physical"
+first_experiment = "Preregistered multi-site trial or historical design-based analysis of thinning, fertilisation, genetics and regeneration."
+acceptance = "Returns an identified average effect with an honest population boundary; interference and transportability are checked; never presented as an individual counterfactual."
+evidence_class = "Assumed"
+track = "UnqualifiedResearch"
+real_eligibility = []
+target = "M3"
+depends = ["BD-439", "BD-634", "BD-635", "BD-692"]
+stop_on = ["ConfirmedHarmful", "InvalidMechanism"]
+park_on = ["InsufficientEvidence", "BlockedByData"]
+reentry = ""
+beads = ["BD-636"]
+
+[[program]]
+id = "B"
+bridge_stage = "physical"
+first_experiment = "Held-out recoverable product mix and margin prediction with recovery uncertainty across one stem set dispatched among poles, veneer, sawlogs, panels and pulp."
+acceptance = "Shows when better bucking raises total owner value and when it only moves rent from logger to owner or from forest to mill."
+evidence_class = "Assumed"
+track = "UnqualifiedResearch"
+real_eligibility = []
+target = "M3"
+depends = ["BD-229", "BD-389", "BD-635"]
+stop_on = ["ConfirmedHarmful", "InvalidMechanism"]
+park_on = ["InsufficientEvidence", "BlockedByData"]
+reentry = ""
+beads = ["BD-637"]
+
+[[program]]
+id = "C"
+bridge_stage = "owner_cash"
+first_experiment = "Evaluate budgeted two-stage VoiPortfolio on GATE-GROW-VOI-01 (7) pinned fixtures P1-P6."
+acceptance = "Picks exact optimum on P1-P5 with net within 2.576*SE, buys scale-check over re-cruise on P6, and explains each result's value path."
+evidence_class = "Assumed"
+track = "UnqualifiedResearch"
+real_eligibility = []
+target = "M3"
+depends = ["BD-189", "BD-348", "BD-389", "BD-634", "BD-635"]
+stop_on = ["ConfirmedHarmful", "InvalidMechanism"]
+park_on = ["InsufficientEvidence", "BlockedByData"]
+reentry = ""
+beads = ["BD-638"]
+
+[[program]]
+id = "D"
+bridge_stage = "total_surplus"
+first_experiment = "Reviewed specification of a small exact three-owner cooperative Analog-SabinePine-01 case (Program D specification)."
+acceptance = "Reviewed specification enumerating all 7 coalitions and 5 partitions with Shapley/core/nucleolus allocation; no build bead exists until it passes."
+evidence_class = "Assumed"
+track = "UnqualifiedResearch"
+real_eligibility = []
+target = "M3"
+depends = ["BD-389", "BD-635"]
+stop_on = ["ConfirmedHarmful", "InvalidMechanism"]
+park_on = ["InsufficientEvidence", "BlockedByData"]
+reentry = ""
+beads = ["BD-639"]
+
+[[program]]
+id = "E"
+bridge_stage = "owner_allocation"
+first_experiment = "Compare two legally specified contracts on the same physical flow and buyer-response family with bargaining, risk, verification and transaction costs."
+acceptance = "Mechanism gain survives several buyer-response families including adversarial buyers; signing stays outside the optimiser."
+evidence_class = "Assumed"
+track = "UnqualifiedResearch"
+real_eligibility = []
+target = "M3"
+depends = ["BD-229", "BD-348", "BD-389", "BD-635"]
+stop_on = ["ConfirmedHarmful", "InvalidMechanism"]
+park_on = ["InsufficientEvidence", "BlockedByData"]
+reentry = ""
+beads = ["BD-640"]
+
+[[program]]
+id = "F"
+bridge_stage = "net_after_costs_and_risk"
+first_experiment = "Test an operationally attractive acquisition or harvest against real covenant and liquidity constraints under alternative capital structures."
+acceptance = "Rejected for a real covenant or liquidity constraint and resolved by another contract or capital structure without creating total value; CVaR form declared and dated waterfall checked."
+evidence_class = "Assumed"
+track = "UnqualifiedResearch"
+real_eligibility = []
+target = "M4"
+depends = ["BD-389", "BD-419", "BD-522", "BD-635"]
+stop_on = ["ConfirmedHarmful", "InvalidMechanism"]
+park_on = ["InsufficientEvidence", "BlockedByData"]
+reentry = ""
+beads = ["BD-641"]
+
+[[program]]
+id = "G"
+bridge_stage = "physical"
+first_experiment = "Compare regeneration portfolios under jointly plausible climate and mortality families with failure, replanting and the value of waiting for evidence."
+acceptance = "Reports both robust and exploratory regeneration allocations across climate and mortality families."
+evidence_class = "Assumed"
+track = "UnqualifiedResearch"
+real_eligibility = []
+target = "M3"
+depends = ["BD-221", "BD-635", "BD-689", "BD-690"]
+stop_on = ["ConfirmedHarmful", "InvalidMechanism"]
+park_on = ["InsufficientEvidence", "BlockedByData"]
+reentry = ""
+beads = ["BD-642"]
+
+[[program]]
+id = "H"
+bridge_stage = "physical"
+first_experiment = "Offer fuel-treatment and no-treatment UnitColumns (with §21.5 fuel strata) to the §16 ScheduleProblem."
+acceptance = "Paired net value is > 0 on one registered fixture and < 0 on another while keeping BD-180 Action enum untouched."
+evidence_class = "Assumed"
+track = "UnqualifiedResearch"
+real_eligibility = []
+target = "M4"
+depends = ["BD-189", "BD-389", "BD-499", "BD-635"]
+stop_on = ["ConfirmedHarmful", "InvalidMechanism"]
+park_on = ["InsufficientEvidence", "BlockedByData"]
+reentry = ""
+beads = ["BD-691", "BD-895", "BD-643"]
+
+[[program]]
+id = "I"
+bridge_stage = "none"
+first_experiment = "Reconcile one disclosed public company's dated cash and share bridge with reverse valuation on the read-only plane."
+acceptance = "Every fact is bound to accession, period, entity, segment, unit and first availability; modelled estimates stay visibly separate and no invented behaviour is attached to a real company."
+evidence_class = "Assumed"
+track = "UnqualifiedResearch"
+real_eligibility = []
+target = "M2"
+depends = ["BD-119", "BD-229", "BD-349", "BD-635"]
+stop_on = ["ConfirmedHarmful", "InvalidMechanism"]
+park_on = ["InsufficientEvidence", "BlockedByData"]
+reentry = ""
+beads = ["BD-644"]
+
+[[program]]
+id = "J"
+bridge_stage = "none"
+first_experiment = "Run the specification and statistical-contract compiler and permanent adversary across broad generators."
+acceptance = "Compiler rejects M08, M05 and M03; adversary rediscovers M01, M04, EC-04, FS-14A and M10 and finds one new small failing case or useful policy missed by the fixed suite."
+evidence_class = "Assumed"
+track = "UnqualifiedResearch"
+real_eligibility = []
+target = "M2"
+depends = ["BD-189", "BD-269", "BD-299", "BD-349", "BD-635"]
+stop_on = ["ConfirmedHarmful", "InvalidMechanism"]
+park_on = ["InsufficientEvidence", "BlockedByData"]
+reentry = ""
+beads = ["BD-645", "BD-646", "BD-647"]

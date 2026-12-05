@@ -1,0 +1,26 @@
+# FMT-PARTNERS-1 (§40.8, BD-620): partner agreement register in the §30.6 TOML subset.
+# Checked by `xtask check-partners` (exit 8 on violation) and consumed by `xtask schedule`.
+#
+# M0 default (OPEN-PARTNER-1): zero [[partner]] rows are committed here. The owner supplies
+# every row and ratifies it via docs/adr/OPEN-PARTNER-1.md (first partner) or
+# docs/delivery/decisions/<YYYY-MM-DD>-partner-<id>.json (later partners).
+#
+# Schema (18 required keys per [[partner]] row):
+#   [[partner]]
+#   id = "partner-slug"                   # unique; real names only in owner-ratified rows
+#   data_scope = "..."                    # stands, periods and record kinds covered
+#   terms = "<64 lowercase hex>"          # SHA-256 of the signed terms
+#   licence_tier = "T1" | "T2" | "T3" | "T4"
+#   labels = ["Public" | "Internal" | "Venture" | "Mnpi"]
+#   worlds = ["Sim" | "Replay" | "Shadow" | "Real"]
+#   retention = "P5Y"                     # ISO 8601 duration
+#   erasure = "..."                       # erasure policy and contact role
+#   expires = "YYYY-MM-DD"                # civil expiry date
+#   real_source_data = false              # bool
+#   real_outcome_claim = false            # bool
+#   real_action = false                   # bool
+#   granted = []                          # subset of ["RealSourceData", "RealOutcomeClaim", "RealAction"]
+#   requested = "YYYY-MM-DD"              # agreement clock start date
+#   lead_time_days = [30, 90]             # [p50, p90] integers with 0 < p50 <= p90
+#   dependents = ["BD-621"]               # bead plan ids or registries/capabilities.toml ids
+#   ratified = false                      # only owner-ratified rows are live (OPEN-PARTNER-1)

@@ -545,7 +545,10 @@ dependencies = [
 name = "fforest-verify"
 version = "0.0.0"
 dependencies = [
+ "fforest-claim",
  "fforest-core",
+ "fforest-ledger",
+ "fforest-runtime",
 ]
 
 [[package]]

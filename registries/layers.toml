@@ -431,6 +431,10 @@ from = "fforest-market::woodflow"
 to = "fforest-market::market"
 
 [[edge]]
+from = "fforest-verify::gates"
+to = "fforest-verify::testpit"
+
+[[edge]]
 from = "fforest-verify::monitors"
 to = "fforest-verify::scores"
 

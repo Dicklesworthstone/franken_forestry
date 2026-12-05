@@ -45,6 +45,7 @@ use crate::Verify;
 use crate::forecast::VerifyForecast;
 use crate::monitors::VerifyMonitors;
 use crate::scores::VerifyScores;
+use crate::testpit::VerifyTestpit;
 use fforest_woodflow::Woodflow;
 
 pub struct VerifyGates;

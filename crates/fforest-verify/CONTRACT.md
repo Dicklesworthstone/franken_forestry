@@ -230,6 +230,37 @@ B3D-WP-02a-02/-08/-26, B3D-LEAD-02, B3D-WP-08-39):
 - **Ratchet rule:** Zero `FFOREST-SUPPLIED-*` domains exist in `fforest-verify`, and `xtask
   check-formats` forbids introducing any.
 
+### Gate revalidation and addenda (BD-270, `t-layer`)
+
+`gates` (layer T, `#[cfg(feature = "t-layer")]`, default off) implements the §36.1 standing
+revalidator and projections over S0 `fforest-core::assurance` wire codecs with zero `fforest-ledger`
+library dependency (B3D-WP-08-94) and zero direct `std::process::Command` calls (`INV-CX-1`; git
+lookups delegate to `testpit::git`). Public entry points: `revalidate_record`,
+`revalidate_imported`, `revalidate_kill_export`, `project_gate`, `project_kill`,
+`project_closure`, `verify_addendum`, `export_addendum`, and `verify_registered_prior`.
+Derive-key contexts enforced: `"FMT-GATE-1"`, `"FMT-GATEREC-1"`, `"FMT-GATEREC-1/kill-assessment"`,
+`"FMT-GATEREC-1/support"`, `"FMT-GATEADD-1"`, and `"FMT-ADVCASE-1"`. Closure resolves aliases to
+their owner row, honours `EvidenceOutcome::blocks_evidence_use()` (`InvalidMechanism` leaves
+dependent runs open), closes required runs only on revalidated `Pass`, predeclared `NotApplicable`
+with present evidence, or `Fail` with a `ConfirmedHarmful` armed kill and verified fallback, and
+refuses forged/incomplete proofs (`240`) and synthetic `Reconciliation` records (`259`).
+
+### Oracle capture testpit (BD-271, `t-layer`)
+
+`testpit` (layer T, `#[cfg(feature = "t-layer")]`, default off) verifies content-addressed
+`FMT-ORACLE-1` captures against `franken-stack.lock` (`FF-ORA-*` rows) and `registries/sources.toml`,
+enumerates roots exclusively from `crates/fforest-verify/tests/fixtures/roots.json` (`oracle` vs
+`planted`), enforces the exact 7-key `MANIFEST.json` contract (`capture`, `harness`, `id`, `inputs`,
+`outputs`, `seeds`, `supersedes`) and `seeds.json` (`seed_root`, `replicates`), and replays candidate
+harnesses without ever executing an oracle tool. Check order: (1) Missing (`CaptureError::Missing`,
+exit 8, no code; oracle roots only), (2) Canonical/digest (`218`, exit 8), (3) Tool/Published
+`tool_sha256` shape (`CaptureError::Malformed`, exit 8, no code), (4) Self-oracle/repro check
+(`CaptureError::SelfOracle`, exit 8, no code), (5) Pinned tool version + SHA-256 (`526`, exit 6),
+(6) Inputs digest (`218`, exit 8), (7) Outputs digest (`218`, exit 8), (8) Regeneration reviewer and
+retained superseded file (`CaptureError::UnreviewedRegeneration`, exit 8, no code); unlisted files in
+fixture directories report `CaptureError::Unlisted` (exit 8, no code). Probe exit precedence:
+`8 > 6 > 2 > 0`.
+
 ## Invariants and guards
 
 Finite CRPS integrates the constant-CDF segments in O(n) after one O(n log n) admission sort.

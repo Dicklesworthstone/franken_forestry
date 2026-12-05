@@ -5,10 +5,33 @@ version.workspace = true
 publish.workspace = true
 
 [dependencies]
+fforest-claim = { path = "../fforest-claim" }
 fforest-core = { path = "../fforest-core" }
+
+[dev-dependencies]
+fforest-ledger = { path = "../fforest-ledger" }
+fforest-runtime = { path = "../fforest-runtime" }
 
 # fs-eproc's feature, kept so the lifted `#[cfg(feature = "conformal-hardening")] pub mod hardening;` stays byte for
 # byte; on by default, so `monitors::eproc::hardening` always builds (B3D-WP-08-07).
+# `t-layer` (default off) enables layer-T `gates` and `testpit` verification tooling (BD-270, BD-271).
 [features]
 default = ["conformal-hardening"]
 conformal-hardening = []
+t-layer = []
+
+[[example]]
+name = "gates_probe"
+required-features = ["t-layer"]
+
+[[example]]
+name = "testpit_probe"
+required-features = ["t-layer"]
+
+[[test]]
+name = "gate_addendum_humanact"
+required-features = ["t-layer"]
+
+[[test]]
+name = "testpit_seeded_replay"
+required-features = ["t-layer"]

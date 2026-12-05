@@ -213,9 +213,17 @@ impl StandView<'_> {
 
     /// BAL is in record order and excludes *all* records tied at the focal DBH.
     pub fn density(&self) -> StandDensity {
+        self.density_in_order(&self.descending_size())
+    }
+
+    pub(crate) fn descending_size(&self) -> Vec<usize> {
         let mut by_size: Vec<_> = (0..self.rec_id.len()).collect();
         by_size
             .sort_unstable_by(|&i, &j| self.dbh_in[j].total_cmp(&self.dbh_in[i]).then(i.cmp(&j)));
+        by_size
+    }
+
+    pub(crate) fn density_in_order(&self, by_size: &[usize]) -> StandDensity {
         let mut result = StandDensity {
             trees_per_acre: 0.0,
             basal_area_ft2_ac: 0.0,

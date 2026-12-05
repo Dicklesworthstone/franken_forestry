@@ -43,6 +43,25 @@ binds the roster, IDs and all packed record fields independently of insertion or
 This slice has no biological coefficients, per-stand slack optimization, calibrated
 ingrowth timing or checkpoint format. It does not close BD-150.
 
+### Stand competition and supplied species equations (partial BD-169)
+
+The families module accepts caller-supplied, site-conditioned coefficients for each
+live species. After a boundary cut, the annual cycle can bind the same model to the residual
+stand. Log five-year inside-bark DDS and log annual mortality hazard each have their own
+coefficients on log DBH (in), DBH², log crown fraction, relative height, stand BA and BA of
+strictly larger trees (ft²/ac). Relative height uses the mean height of the 40 largest trees/ac
+or all available trees. Cohorts tied at the cutoff share selection in proportion to their TPA.
+Every species contributes to competition. Zero-density records keep their geometry.
+
+Five-year height gain is the difference on the supplied Wykoff curve evaluated at opening
+and projected DBH. The projection compounds the annual hazard directly for the requested
+duration, preserving annual survivors when five-year mortality rounds to one. Each live
+record requires a species row and must fall inside its supplied opening DBH and stand BA
+ranges. Undefined selected predictors and unrepresentable increments refuse the binding.
+The caller selects the site and folds its fixed covariates into the intercepts. The forest_cycle
+example uses illustrative coefficients. FIA fitting, source/validity certification,
+natural ingrowth, and calibrated biological claims remain open.
+
 ### Five-year member projections (ADR-GROW-07, BD-155)
 
 BoundFiveYearTerms binds complete per-record inputs to one MemberId, WorldKind,

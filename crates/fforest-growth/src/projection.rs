@@ -54,7 +54,21 @@ pub struct BoundFiveYearTerms {
     law: Option<PartialCycleLaw>,
     context: StepContext,
     opening: ContentHash,
-    rows: Vec<FiveYearTerms>,
+    rows: Vec<MemberTerms>,
+}
+
+pub(crate) struct MemberTerms {
+    pub rec_id: u32,
+    pub dds_in2: f32,
+    pub bark_ratio: f32,
+    pub height_increment_ft: f32,
+    pub mortality: MortalityLaw,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum MortalityLaw {
+    FiveYearProbability(f64),
+    AnnualHazard(f64),
 }
 
 impl BoundFiveYearTerms {
@@ -63,7 +77,24 @@ impl BoundFiveYearTerms {
         context: StepContext,
         member: MemberId,
         law: Option<PartialCycleLaw>,
-        mut rows: Vec<FiveYearTerms>,
+        rows: Vec<FiveYearTerms>,
+    ) -> Result<Self, ProjectionError> {
+        let rows = rows.into_iter().map(|r| MemberTerms {
+            rec_id: r.rec_id,
+            dds_in2: r.dds_in2,
+            bark_ratio: r.bark_ratio,
+            height_increment_ft: r.height_increment_ft,
+            mortality: MortalityLaw::FiveYearProbability(r.mortality_probability),
+        }).collect();
+        Self::bind_rows(slab, context, member, law, rows)
+    }
+
+    pub(crate) fn bind_rows(
+        slab: &WorldTreeSlab,
+        context: StepContext,
+        member: MemberId,
+        law: Option<PartialCycleLaw>,
+        mut rows: Vec<MemberTerms>,
     ) -> Result<Self, ProjectionError> {
         WorldKind::from_value(&context.world.to_value())
             .map_err(|_| ProjectionError::InvalidContext)?;
@@ -83,6 +114,11 @@ impl BoundFiveYearTerms {
             return Err(ProjectionError::RecordRosterMismatch);
         }
         for row in &rows {
+            if let MortalityLaw::AnnualHazard(rate) = row.mortality
+                && (!rate.is_finite() || rate < 0.0)
+            {
+                return Err(ProjectionError::InvalidTerm(row.rec_id, "annual_hazard"));
+            }
             for (field, value) in [
                 ("dds_in2", row.dds_in2),
                 ("height_increment_ft", row.height_increment_ft),
@@ -94,7 +130,9 @@ impl BoundFiveYearTerms {
             if !(row.bark_ratio > 0.0 && row.bark_ratio <= 1.0) {
                 return Err(ProjectionError::InvalidTerm(row.rec_id, "bark_ratio"));
             }
-            if !(0.0..=1.0).contains(&row.mortality_probability) {
+            if let MortalityLaw::FiveYearProbability(p5) = row.mortality
+                && !(0.0..=1.0).contains(&p5)
+            {
                 return Err(ProjectionError::InvalidTerm(
                     row.rec_id,
                     "mortality_probability",
@@ -367,25 +405,27 @@ impl StandTotals {
     }
 }
 
+/// Five-year inside-bark diameter increment from squared inside-bark growth.
+pub(crate) fn inside_bark_increment(dbh: f64, ratio: f64, dds: f64) -> f64 {
+    let dib = dbh * ratio;
+    if dds == 0. {
+        0.
+    } else {
+        dds / ((dib * dib + dds).sqrt() + dib)
+    }
+}
+
 fn project_tree(
     stand: &StandView<'_>,
     i: usize,
-    row: &FiveYearTerms,
+    row: &MemberTerms,
     years: u8,
     totals: &mut StandTotals,
 ) -> Result<ProjectedTree, ProjectionError> {
     let tau = f64::from(years) / 5.;
     let dbh = f64::from(stand.diameters_in()[i]);
     let ratio = f64::from(row.bark_ratio);
-    let dib = dbh * ratio;
-    let dds = f64::from(row.dds_in2);
-    // Rationalizing sqrt(DIB² + DDS) - DIB avoids cancellation at small increments.
-    let dg5 = if dds == 0. {
-        0.
-    } else {
-        dds / ((dib * dib + dds).sqrt() + dib)
-    };
-    let diameter_growth = tau * dg5 / ratio;
+    let diameter_growth = tau * inside_bark_increment(dbh, ratio, f64::from(row.dds_in2)) / ratio;
     let dbh_in = dbh + diameter_growth;
     let ht_ft = f64::from(stand.heights_ft()[i]) + tau * f64::from(row.height_increment_ft);
     for (field, value) in [("dbh_in", dbh_in), ("ht_ft", ht_ft)] {
@@ -393,14 +433,22 @@ fn project_tree(
             return Err(ProjectionError::OutsideSlabRange(row.rec_id, field));
         }
     }
-    let p5 = row.mortality_probability;
     let opening_tpa = f64::from(stand.trees_per_acre()[i]);
-    let tiny = years < 5 && p5 <= f64::EPSILON / 2.;
-    let (survival, mortality) = if years == 5 || p5 == 1. || tiny {
-        (1. - p5, p5)
-    } else {
-        let log_survival = tau * (-p5).ln_1p();
-        (log_survival.exp(), -log_survival.exp_m1())
+    let (survival, mortality, tiny) = match row.mortality {
+        MortalityLaw::AnnualHazard(rate) => {
+            // Preserve survivors when the implied five-year death probability rounds to one.
+            let log_survival = -f64::from(years) * rate;
+            (log_survival.exp(), -log_survival.exp_m1(), false)
+        }
+        MortalityLaw::FiveYearProbability(p5) => {
+            let tiny = years < 5 && p5 <= f64::EPSILON / 2.;
+            if years == 5 || p5 == 1. || tiny {
+                (1. - p5, p5, tiny)
+            } else {
+                let log_survival = tau * (-p5).ln_1p();
+                (log_survival.exp(), -log_survival.exp_m1(), false)
+            }
+        }
     };
     let split = |stock: f64| {
         if tiny {

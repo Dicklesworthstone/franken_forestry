@@ -7,6 +7,7 @@
 //! authorize treatments or write a ledger.
 
 pub mod cycle;
+pub mod families;
 pub mod harvest;
 pub mod inventory;
 pub mod projection;

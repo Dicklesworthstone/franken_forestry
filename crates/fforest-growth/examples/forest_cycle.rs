@@ -13,10 +13,9 @@ use fforest_growth::cycle::{
     AnnualCycleRequest, CycleClock, CycleLimits, DatedStepContext,
     Establishment, GrowthBoundary, advance_cycle_batch,
 };
+use fforest_growth::families::{SiteGrowthModel, SpeciesGrowth, TreeEquation};
 use fforest_growth::harvest::{HarvestLimits, HarvestPrescription, HarvestRequest, WasteDisposition};
-use fforest_growth::projection::{
-    BoundFiveYearTerms, FiveYearTerms, PartialCycleLaw, ProjectionError, StepContext,
-};
+use fforest_growth::projection::StepContext;
 use fforest_growth::regen::{
     PlantingEntry, PlantingEvidence, PlantingLimits, PlantingRequest, PlantingSpec,
     StockClass, SurvivalRow, SurvivalTable,
@@ -51,23 +50,21 @@ fn request<'a>(name: &str, year: i32) -> AnnualCycleRequest<'a> {
         harvest: None, establishment: None,
     }
 }
-fn terms(slab: &WorldTreeSlab, ctx: &StepContext) -> Result<BoundFiveYearTerms, ProjectionError> {
-    let rows = slab.stand(&ctx.list).ok_or(ProjectionError::UnknownStand)?
-        .records().map(|r| FiveYearTerms {
-            rec_id: r.rec_id,
-            // Synthetic five-year gain: one inch DBH, five feet height.
-            dds_in2: 2. * r.dbh_in + 1.,
-            bark_ratio: 1.,
-            height_increment_ft: 5.,
-            // Synthetic annual survival .9 under the explicitly declared law.
-            mortality_probability: 1. - 0.9_f64.powi(5),
-        }).collect();
-    BoundFiveYearTerms::bind(
-        slab, ctx.clone(), MemberId::new("synthetic-only").unwrap(),
-        Some(PartialCycleLaw::CompoundSurvivalLinearIncrements), rows,
-    )
-}
 fn main() {
+    // Illustrative coefficients only. Higher opening BA reduces diameter gain,
+    // and the Wykoff curve converts that new diameter to a height increment.
+    let model = SiteGrowthModel::new(MemberId::new("synthetic-site").unwrap(), vec![
+        SpeciesGrowth {
+            species: 131,
+            dbh_in: [0.0, 60.0],
+            stand_ba_ft2_ac: [0.0, 500.0],
+            bark_ratio: 0.9,
+            log_dds: TreeEquation { intercept: 30.0_f64.ln(), basal_area: -0.005, ..Default::default() },
+            log_annual_hazard: TreeEquation { intercept: (-0.9_f64.ln()).ln(), ..Default::default() },
+            height_b0: 4.8,
+            height_b1: -8.0,
+        }
+    ]).unwrap();
     let north = context("north", 2029);
     let south = context("south", 2029);
     let record = TreeRecord {
@@ -122,7 +119,7 @@ fn main() {
     };
     let first = advance_cycle_batch(
         &control, &mut slab, &mut clock,
-        vec![request("south", 2029), planted], CycleLimits::default(), terms,
+        vec![request("south", 2029), planted], CycleLimits::default(), |slab, ctx| model.bind(slab, ctx),
     ).unwrap();
     let north_first = &first.stands()[0];
     println!("Synthetic inputs: annual retained-tree survival=.9; first-year establishment survival=.8.");
@@ -130,6 +127,11 @@ fn main() {
         "2029 north cut: {:.1} trees/ac removed; {:.1} retained.",
         north_first.harvest().unwrap().report().summary.removed_tpa,
         north_first.harvest().unwrap().report().summary.residual_tpa,
+    );
+    println!(
+        "Retained north cohort after one growth year: {:.3} in DBH, {:.3} ft height.",
+        north_first.growth().projection.trees[0].dbh_in,
+        north_first.growth().projection.trees[0].ht_ft,
     );
     println!(
         "2030 north: {:.1} surviving retained + {:.1} age-one = {:.1} trees/ac.",
@@ -143,7 +145,7 @@ fn main() {
     control.now = at(2030);
     let second = advance_cycle_batch(
         &control, &mut slab, &mut clock,
-        vec![request("north", 2030), request("south", 2030)], CycleLimits::default(), terms,
+        vec![request("north", 2030), request("south", 2030)], CycleLimits::default(), |slab, ctx| model.bind(slab, ctx),
     ).unwrap();
     println!(
         "2031 north: {:.1}; south: {:.1} trees/ac (fresh member terms; no repeated first-year loss).",

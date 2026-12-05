@@ -63,10 +63,20 @@ It weights each slope by the covered square centimetres of its cell in the
 selection's union. P50 and p90 are integer nearest ranks, with equal slopes
 aggregated at their common value. Selecting a harvest unit's stands in one
 call preserves shared faces exactly once. Any missing coverage or terrain
-yields Unknown. The reported source is Dem10Sparse only when every covered
-cell used the 10 m subgrid. A caller may obtain the nominal M0 Sim class from
-p90. Classifying a real operation still requires its terrain rule edition and
-slope-error bounds.
+yields Unknown. The reported source is the coarsest contributing cell source. A caller may obtain the nominal M0 Sim class from
+p90. The decision-time `terrain_class` uses the approved region/edition thresholds
+and the caller's manifest slope error. Without an edition, only Sim may use
+350/500/700 ‰. Values at a boundary, including at zero error, and values
+within the error band on either side inside the supported range are
+Indeterminate. Nominal p90 above the upper limit is outside the supported range.
+
+`CoverageIndex::require_terrain_class` applies this rule to the coverage union
+and distinguishes missing evidence or an indeterminate classification (136)
+from a known above-ceiling class for the scheduler. A cable candidate with an
+edition-specific subgrid requirement also needs a matching manifest and fine
+terrain in every covered cell. Error 138 retains the distinct tiles requiring
+an amendment. A NativeFine source states its spacing in decimetres. The
+caller admits the terrain, manifest and edition for the selected region.
 
 ## Public types and formats
 

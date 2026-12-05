@@ -17,4 +17,7 @@ pub use network::{
     RouteRead, RouteTables, UnitAccess, compile_routes, route_search,
 };
 
-pub use terrain::{CellSlope, TerrainClass, TerrainProfile, TerrainSource};
+pub use terrain::{
+    CellSlope, TerrainBlock, TerrainClass, TerrainProfile, TerrainRead, TerrainRule, TerrainSource,
+    terrain_class,
+};

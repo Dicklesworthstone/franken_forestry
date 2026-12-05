@@ -562,3 +562,180 @@ fn harvest_unit_terrain_counts_faces_once_at_exact_rank() {
         })
     );
 }
+
+fn terrain_sim() -> fforest_core::ids::WorldKind {
+    use fforest_core::ids::{
+        ClassCommitment, Digest32, FamilyDigest, HostId, TruthCommitment, WorldId, WorldKind,
+    };
+    let d = Digest32([1; 32]);
+    WorldKind::Sim {
+        world: WorldId(d),
+        truth: TruthCommitment::new(
+            FamilyDigest(d),
+            d,
+            vec![ClassCommitment::new("stress", d)],
+            HostId::new("sealer-1").unwrap(),
+        )
+        .unwrap(),
+    }
+}
+
+#[test]
+fn terrain_decision_checks_error_on_both_sides_of_each_boundary() {
+    use fforest_core::data_contract::TerrainThresholds;
+    use fforest_core::ids::{TenantId, WorldKind};
+    use fforest_landbase::{TerrainClass::*, TerrainRead, terrain_class};
+    let sim = terrain_sim();
+    for (p90, class) in [
+        (0, Ground),
+        (349, Ground),
+        (351, GroundSteep),
+        (499, GroundSteep),
+        (501, CableCandidate),
+        (699, CableCandidate),
+    ] {
+        assert_eq!(
+            terrain_class(Known::Is(p90), 0, &sim, None),
+            Known::Is(TerrainRead::Class(class))
+        );
+    }
+    for p90 in [350, 500, 700] {
+        assert_eq!(
+            terrain_class(Known::Is(p90), 0, &sim, None),
+            Known::Is(TerrainRead::Indeterminate)
+        );
+    }
+    for p90 in [340, 345, 355, 360, 495, 505] {
+        assert_eq!(
+            terrain_class(Known::Is(p90), 10, &sim, None),
+            Known::Is(TerrainRead::Indeterminate)
+        );
+    }
+    assert_eq!(
+        terrain_class(Known::Is(701), 0, &sim, None),
+        Known::Unknown(UnknownWhy::NoEvidence)
+    );
+    let real = WorldKind::Real {
+        tenant: TenantId::new("test").unwrap(),
+    };
+    let edition = TerrainThresholds {
+        region: "test".into(),
+        edition: "v1".into(),
+        max_slope_permille: [300, 450, 650],
+    };
+    assert_eq!(
+        terrain_class(Known::Is(320), 0, &real, None),
+        Known::Unknown(UnknownWhy::NoEvidence)
+    );
+    assert_eq!(
+        terrain_class(Known::Is(320), 0, &real, Some(&edition)),
+        Known::Is(TerrainRead::Class(GroundSteep))
+    );
+    let invalid = TerrainThresholds {
+        max_slope_permille: [500, 350, 650],
+        ..edition
+    };
+    assert_eq!(
+        terrain_class(Known::Is(320), 0, &sim, Some(&invalid)),
+        Known::Unknown(UnknownWhy::NoEvidence)
+    );
+}
+
+#[test]
+fn cable_guard_checks_each_covered_tile_and_distinguishes_above_ceiling() {
+    use fforest_landbase::{CellSlope, TerrainBlock, TerrainClass, TerrainRule, TerrainSource};
+    let dict = CoverageDictionaries::new(layers()).unwrap();
+    let west = table(&[atom(WEST, 0, 0, 1, 0, CELL)]);
+    let east = table(&[atom(EAST, 0, 0, 1, 0, CELL)]);
+    let index = CoverageIndex::decode(
+        1024,
+        &dict,
+        &[
+            input(WEST, &west, CELL.into()),
+            input(EAST, &east, CELL.into()),
+        ],
+    )
+    .unwrap();
+    let sim = terrain_sim();
+    let rule = TerrainRule {
+        world: &sim,
+        approved: None,
+        slope_err_permille: 0,
+        manifest_subgrid_m: Some(10),
+        cable_subgrid_m: Some(10),
+    };
+    let read = |p90, east_source, rule| {
+        index.require_terrain_class(
+            &[stand("S1")],
+            |cell| {
+                Known::Is(CellSlope {
+                    slope_permille: p90,
+                    source: if cell.tile == EAST {
+                        east_source
+                    } else {
+                        TerrainSource::Dem10Sparse
+                    },
+                })
+            },
+            rule,
+        )
+    };
+    assert_eq!(
+        read(600, TerrainSource::NativeFine { res_dm: 100 }, rule),
+        Ok(TerrainClass::CableCandidate)
+    );
+    for source in [
+        TerrainSource::Dem30,
+        TerrainSource::NativeFine { res_dm: 101 },
+        TerrainSource::NativeFine { res_dm: 0 },
+    ] {
+        let block = read(600, source, rule).unwrap_err();
+        assert_eq!(block, TerrainBlock::MissingSubgrid { tiles: vec![EAST] });
+        assert_eq!(block.code().0, 138);
+    }
+    assert_eq!(
+        read(
+            600,
+            TerrainSource::Dem10Sparse,
+            TerrainRule {
+                manifest_subgrid_m: None,
+                ..rule
+            }
+        ),
+        Err(TerrainBlock::MissingSubgrid {
+            tiles: vec![WEST, EAST]
+        })
+    );
+    assert_eq!(
+        read(
+            600,
+            TerrainSource::Dem30,
+            TerrainRule {
+                cable_subgrid_m: None,
+                ..rule
+            }
+        ),
+        Ok(TerrainClass::CableCandidate)
+    );
+    assert_eq!(
+        read(300, TerrainSource::Dem30, rule),
+        Ok(TerrainClass::Ground)
+    );
+    assert_eq!(
+        read(500, TerrainSource::Dem30, rule),
+        Err(TerrainBlock::Indeterminate)
+    );
+    assert_eq!(
+        read(701, TerrainSource::Dem30, rule),
+        Ok(TerrainClass::Unknown)
+    );
+    let missing = index
+        .require_terrain_class(
+            &[stand("missing")],
+            |_| panic!("no terrain for missing coverage"),
+            rule,
+        )
+        .unwrap_err();
+    assert_eq!(missing, TerrainBlock::MissingEvidence);
+    assert_eq!(missing.code().0, 136);
+}

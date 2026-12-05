@@ -1,8 +1,10 @@
 //! Area-weighted terrain summaries over conserved Landbase faces (§13.4).
 use crate::{CoverageIndex, UnitRef};
-use fforest_core::ids::CellId;
+use fforest_core::data_contract::TerrainThresholds;
+use fforest_core::ids::{CellId, TileId, WorldKind};
+use fforest_core::refusal::RefusalCode;
 use fforest_core::units::{Known, UnknownWhy};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Caller-admitted terrain for one analysis cell. Slope is rise/run × 1,000.
 /// The resolution describes the source actually used for that cell.
@@ -17,6 +19,30 @@ pub struct CellSlope {
 pub enum TerrainSource {
     Dem30,
     Dem10Sparse,
+    NativeFine { res_dm: u16 },
+}
+
+impl TerrainSource {
+    // The second field breaks ties consistently when two source kinds claim
+    // the same native spacing. Do not treat an unspecified spacing as fine.
+    fn spacing(self) -> (u16, u8) {
+        match self {
+            Self::Dem30 => (300, 2),
+            Self::Dem10Sparse => (100, 1),
+            Self::NativeFine { res_dm: 0 } => (u16::MAX, 0),
+            Self::NativeFine { res_dm } => (res_dm, 0),
+        }
+    }
+
+    fn meets_subgrid(self, need_m: u16) -> bool {
+        match self {
+            Self::Dem30 => false,
+            Self::Dem10Sparse => need_m >= 10,
+            Self::NativeFine { res_dm } => {
+                res_dm > 0 && u32::from(res_dm) <= u32::from(need_m) * 10
+            }
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -34,15 +60,147 @@ pub struct TerrainProfile {
     pub source: TerrainSource,
 }
 
+pub const SIM_THRESHOLDS: [u16; 3] = [350, 500, 700];
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TerrainRead {
+    Class(TerrainClass),
+    Indeterminate,
+}
+
+fn slope_class(p90: u16, [ground, steep, cable]: [u16; 3]) -> TerrainClass {
+    if p90 <= ground {
+        TerrainClass::Ground
+    } else if p90 <= steep {
+        TerrainClass::GroundSteep
+    } else if p90 <= cable {
+        TerrainClass::CableCandidate
+    } else {
+        TerrainClass::Unknown
+    }
+}
+
 impl TerrainProfile {
-    /// Nominal storage class for the M0 Sim default. A decision-time rule
-    /// must use its approved edition and the tile's slope uncertainty.
+    /// Nominal storage class for the M0 Sim default. Use the decision-time
+    /// read for scheduling, where thresholds and their error band matter.
     pub fn nominal_sim_class(&self) -> TerrainClass {
-        match self.slope_p90_permille {
-            0..=350 => TerrainClass::Ground,
-            351..=500 => TerrainClass::GroundSteep,
-            501..=700 => TerrainClass::CableCandidate,
-            _ => TerrainClass::Unknown,
+        slope_class(self.slope_p90_permille, SIM_THRESHOLDS)
+    }
+}
+
+fn classify(
+    p90: Known<u16>,
+    err_permille: u16,
+    world: &WorldKind,
+    approved: Option<&TerrainThresholds>,
+) -> Known<TerrainRead> {
+    let Known::Is(p90) = p90 else {
+        return Known::Unknown(UnknownWhy::NoEvidence);
+    };
+    let bounds = match approved {
+        Some(t)
+            if !t.region.trim().is_empty()
+                && !t.edition.trim().is_empty()
+                && t.max_slope_permille
+                    .windows(2)
+                    .all(|pair| pair[0] < pair[1]) =>
+        {
+            t.max_slope_permille
+        }
+        None if matches!(world, WorldKind::Sim { .. }) => SIM_THRESHOLDS,
+        _ => return Known::Unknown(UnknownWhy::NoEvidence),
+    };
+    let nominal = slope_class(p90, bounds);
+    if nominal != TerrainClass::Unknown && bounds.iter().any(|&b| p90.abs_diff(b) <= err_permille) {
+        Known::Is(TerrainRead::Indeterminate)
+    } else {
+        Known::Is(TerrainRead::Class(nominal))
+    }
+}
+
+/// Classify an area-weighted p90 with an admitted slope-error bound, in ‰.
+/// Approval and geographic applicability of the supplied edition are upstream.
+pub fn terrain_class(
+    p90: Known<u16>,
+    err_permille: u16,
+    world: &WorldKind,
+    approved: Option<&TerrainThresholds>,
+) -> Known<TerrainRead> {
+    match classify(p90, err_permille, world, approved) {
+        Known::Is(TerrainRead::Class(TerrainClass::Unknown)) => {
+            Known::Unknown(UnknownWhy::NoEvidence)
+        }
+        read => read,
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum TerrainBlock {
+    MissingEvidence,
+    Indeterminate,
+    MissingSubgrid { tiles: Vec<TileId> },
+}
+
+impl TerrainBlock {
+    pub fn code(&self) -> RefusalCode {
+        match self {
+            Self::MissingEvidence | Self::Indeterminate => RefusalCode(136),
+            Self::MissingSubgrid { .. } => RefusalCode(138),
+        }
+    }
+}
+
+/// Inputs from the manifest and the applicable operation edition.
+#[derive(Clone, Copy, Debug)]
+pub struct TerrainRule<'a> {
+    pub world: &'a WorldKind,
+    pub approved: Option<&'a TerrainThresholds>,
+    pub slope_err_permille: u16,
+    pub manifest_subgrid_m: Option<u16>,
+    pub cable_subgrid_m: Option<u16>,
+}
+
+impl CoverageIndex<'_> {
+    /// Read a stand or the coverage union of a harvest unit's stands. A known
+    /// slope above the edition's ceiling gives TerrainClass::Unknown so the
+    /// scheduler can distinguish an over-ceiling unit from missing evidence.
+    pub fn require_terrain_class(
+        &self,
+        units: &[UnitRef],
+        mut lookup: impl FnMut(CellId) -> Known<CellSlope>,
+        rule: TerrainRule<'_>,
+    ) -> Result<TerrainClass, TerrainBlock> {
+        let mut missing_tiles = BTreeSet::new();
+        let profile = self.terrain_profile(units, |cell| {
+            let slope = lookup(cell);
+            if let (Known::Is(s), Some(need)) = (&slope, rule.cable_subgrid_m)
+                && (need == 0
+                    || rule.manifest_subgrid_m != Some(need)
+                    || !s.source.meets_subgrid(need))
+            {
+                missing_tiles.insert(cell.tile);
+            }
+            slope
+        });
+        let Known::Is(profile) = profile else {
+            return Err(TerrainBlock::MissingEvidence);
+        };
+        match classify(
+            Known::Is(profile.slope_p90_permille),
+            rule.slope_err_permille,
+            rule.world,
+            rule.approved,
+        ) {
+            Known::Unknown(_) => Err(TerrainBlock::MissingEvidence),
+            Known::Is(TerrainRead::Indeterminate) => Err(TerrainBlock::Indeterminate),
+            Known::Is(TerrainRead::Class(TerrainClass::CableCandidate))
+                if !missing_tiles.is_empty() =>
+            {
+                Err(TerrainBlock::MissingSubgrid {
+                    tiles: missing_tiles.into_iter().collect(),
+                })
+            }
+            Known::Is(TerrainRead::Class(class)) => Ok(class),
         }
     }
 }
@@ -63,14 +221,14 @@ impl CoverageIndex<'_> {
         };
         let mut weights = BTreeMap::<u16, u128>::new();
         let mut total = 0_u128;
-        let mut source = TerrainSource::Dem10Sparse;
+        let mut source: Option<TerrainSource> = None;
         for covered in cells {
             let slope = match lookup(covered.cell) {
                 Known::Is(slope) => slope,
                 Known::Unknown(why) => return Known::Unknown(why),
             };
-            if slope.source == TerrainSource::Dem30 {
-                source = TerrainSource::Dem30;
+            if source.is_none_or(|coarsest| slope.source.spacing() > coarsest.spacing()) {
+                source = Some(slope.source);
             }
             let area = u128::from(covered.area_cm2);
             *weights.entry(slope.slope_permille).or_default() += area;
@@ -91,7 +249,7 @@ impl CoverageIndex<'_> {
                 return Known::Is(TerrainProfile {
                     slope_p50_permille: median.expect("positive median rank is at most p90 rank"),
                     slope_p90_permille: slope,
-                    source,
+                    source: source.expect("positive area has a terrain source"),
                 });
             }
         }

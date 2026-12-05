@@ -1,0 +1,25 @@
+   Compiling xtask v0.0.0 (/data/projects/franken_forestry/crates/xtask)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.49s
+     Running unittests src/lib.rs (.rch-target/debug/build/xtask/61cda3009f704a0e/out/xtask-61cda3009f704a0e)
+
+running 17 tests
+test formats::tests::clean_s0_format_passes ... ok
+test formats::tests::deterministic_output ... ok
+test formats::tests::format_field_fastmcp_and_fa_types_refuse_520 ... ok
+test formats::tests::format_field_fs_crate_type_refuses_520 ... ok
+test formats::tests::fmt_id_pattern ... ok
+test formats::tests::format_field_fsqlite_type_refuses_520 ... ok
+test formats::tests::format_field_asupersync_type_refuses_520 ... ok
+test formats::tests::doc_attribute_and_split_docs_count ... ok
+test formats::tests::glob_import_from_sibling_refuses_520 ... ok
+test formats::tests::nested_generic_sibling_type_refuses_520 ... ok
+test formats::tests::supplied_domain_ratchet_allows_frozen_legacy_and_shrinking ... ok
+test formats::tests::type_without_fmt_doc_comment_not_a_format ... ok
+test formats::tests::s1_store_format_sibling_type_refuses_520 ... ok
+test formats::tests::reached_type_without_doc_comment_still_checked_520 ... ok
+test formats::tests::supplied_domain_ratchet_refuses_new_unregistered_domain ... ok
+test formats::tests::reached_across_crates_520 ... ok
+test formats::tests::repo_supplied_domains_match_ratchet ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 1057 filtered out; finished in 0.39s
+

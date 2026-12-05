@@ -1,0 +1,69 @@
+check-generated: ok: 4 deterministic artifacts
+MCP substrate bucket: 6 rows (≤ 7 keep cluster `substrate`)
+probe 519 `substrate lift verify` (check-lifts, a lift target with one changed byte; listed in its refusals): observed: FFOREST-REF-519 LiftDrift: L-01 `crates/fs-probe/src/lib.rs` @ ed994cb22069de9711f9cd5891139b20a27c8258: `probe-lift/src/lifted.rs` differs from the replayed origin at byte 305: re-lift at the pin, or record the change as a new patch
+probe 523 `substrate scope status` (check-allowlist, a later milestone's crate planted in the workspace; the build-time check behind it): observed: FFOREST-REF-523 NotOnAllowlist: workspace member `fforest-authd` (Main closure) is not on the M0 row
+probe 525 `substrate crate contract` (check-contracts, a contract missing one heading; listed in its refusals): observed: FFOREST-REF-525 ContractIncomplete: probe/CONTRACT.md: missing heading `## Split or retirement`
+check-verbs --static: ok: 30 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.16s
+     Running unittests src/lib.rs (.rch-target/debug/build/fforest-cli/19639495a6cc210c/out/fforest_cli-19639495a6cc210c)
+
+running 1 test
+test verbs::generated::parser::tests::invalid_environment_only_matters_when_world_fallback_is_used ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (.rch-target/debug/build/fforest-cli/0d55a567bf6b0b21/out/fforest-0d55a567bf6b0b21)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/m0_verbs.rs (.rch-target/debug/build/fforest-cli/f4872951d46a5bca/out/m0_verbs-f4872951d46a5bca)
+
+running 5 tests
+test built_verbs_exposes_all_28_wired_m0_leaves_and_keeps_2_locked ... ok
+test claim_absence_refclass_and_support_verbs ... ok
+test claim_show_parity_views_card_alias_world_aoa_and_g_exec_redaction ... ok
+test substrate_all_five_read_verbs_inspect_live_registries ... ok
+test units_all_seven_m0_verbs_and_raw_factor_109_refusal ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/read_surface.rs (.rch-target/debug/build/fforest-cli/9f5ccd085ee02abb/out/read_surface-9f5ccd085ee02abb)
+
+running 15 tests
+test cas_get_and_verify_return_canonical_results_without_writes ... ok
+test generated_help_exposes_built_commands_and_omits_unavailable_names ... ok
+test empty_store_inspection_does_not_provision_a_ledger_or_cas ... ok
+test ledger_verification_checks_retained_evidence_and_never_repairs_it ... ok
+test missing_requested_cas_root_is_dangling_but_missing_child_is_corruption ... ok
+test malformed_arguments_refuse_before_any_store_access ... ok
+test selected_world_is_checked_against_stored_identity_in_every_cell ... ok
+test world_binding_uses_valid_selection_and_requires_explicit_real ... ok
+test cas_payload_budget_and_corruption_have_distinct_failures ... ok
+test offline_committed_fixture_is_readable_without_recovery_or_tail_changes ... ok
+test selectors_preserve_complete_world_metadata_from_committed_headers ... ok
+test handlers::replay_adapter ... ok
+test cas_byte_windows_verify_all_leaves_and_keep_absolute_offsets ... ok
+test handlers::ledger_own_adapters ... ok
+test handlers::bundle_verify_adapter ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+   Doc-tests fforest_cli
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.06s
+     Running unittests src/lib.rs (.rch-target/debug/build/xtask/61cda3009f704a0e/out/xtask-61cda3009f704a0e)
+
+running 3 tests
+test r#gen::tests::generator_does_not_advertise_unimplemented_protocols ... ok
+test r#gen::tests::committed_surface_matches_registry_and_adapters ... ok
+test r#gen::tests::generation_has_no_host_path_or_clock_inputs ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 1071 filtered out; finished in 0.06s
+
+unknown closure `Bogus`; expected Main, Ingest, or Mcp

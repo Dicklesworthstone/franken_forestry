@@ -17,7 +17,7 @@ use fforest_core::{
     canonical,
     ids::{Digest32, Principal},
     money::{FaUnitScales, Money, MoneyBasisBook},
-    refusal::RefusalCode,
+    refusal::{self, REF_110, REF_111, REF_319, REF_330, Refusal, RefusalCode},
     time::ForestTime,
     units::{
         AxisBound, AxisKey, BasisTag, ExactQty, ExactValue, MeasUnit, MeasurandId, UnitRegistry,
@@ -64,6 +64,46 @@ impl PolicyError {
     fn ineligible(mut self) -> Self {
         self.kind = FailureKind::Ineligible;
         self
+    }
+
+    /// Convert this policy error into a deterministic, catalogue-backed S0
+    /// [`Refusal`] with its exact spine exit code (never exit 1). If `self.code`
+    /// is already owned in the refusal catalogue, it is emitted directly;
+    /// otherwise an owned M0 fallback code is emitted while preserving the
+    /// target M2 `refNNN` code in the locator.
+    pub fn to_refusal(&self) -> Refusal {
+        let seg = sanitize_segment(self.field);
+        let where_ = format!("gym.policy.{seg}.ref{:03}", self.code.0);
+        if refusal::row(self.code).is_some() && !self.code.is_retired() && self.code != REF_330 {
+            return Refusal::at(self.code, where_).expect("owned policy refusal");
+        }
+        let fallback = if self.code.0 == 624 {
+            REF_111
+        } else {
+            match self.kind {
+                FailureKind::Ineligible => REF_319,
+                FailureKind::InvalidPolicy | FailureKind::UnsupportedAction => REF_110,
+            }
+        };
+        Refusal::at(fallback, where_).expect("owned M0 policy fallback refusal")
+    }
+}
+
+fn sanitize_segment(raw: &str) -> String {
+    let cleaned: String = raw
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if cleaned.is_empty() {
+        "field".to_owned()
+    } else {
+        cleaned
     }
 }
 impl fmt::Display for PolicyError {
@@ -628,13 +668,13 @@ pub fn check(
     let mut stored_edges = 0_usize;
     for i in 0..checked.program.dag.len() {
         let node = &checked.program.dag[i];
-        if let Node::Emit { args, .. } | Node::Seq(args) = node {
-            if args.len() > limits.dag_nodes as usize {
-                return Err(exhausted(
-                    "dag",
-                    "node argument list exceeds the declared node limit",
-                ));
-            }
+        if let Node::Emit { args, .. } | Node::Seq(args) = node
+            && args.len() > limits.dag_nodes as usize
+        {
+            return Err(exhausted(
+                "dag",
+                "node argument list exceeds the declared node limit",
+            ));
         }
         let children = children(node);
         stored_edges = stored_edges.saturating_add(children.len());
@@ -852,4 +892,33 @@ fn infer(policy: &CheckedPolicy, node: &Node) -> Result<NodeType, PolicyError> {
             .map(|i| ty(*i).clone())
             .unwrap_or(NodeType::Effect),
     })
+}
+
+#[cfg(test)]
+mod refusal_adapter_tests {
+    use super::*;
+
+    #[test]
+    fn policy_error_maps_to_owned_refusal() {
+        let cases = [
+            invalid("program", "invalid policy"),
+            exhausted("budget", "step limit"),
+            error(612, "tier", "ineligible").ineligible(),
+            PolicyError {
+                code: RefusalCode(615),
+                kind: FailureKind::UnsupportedAction,
+                field: "action.kind",
+                detail: "unsupported",
+            },
+            error(108, "channel", "lookahead"),
+        ];
+        for err in cases {
+            let r = err.to_refusal();
+            let entry = refusal::row(r.code()).expect("catalogue row exists");
+            assert_eq!(r.exit(), entry.exit);
+            assert_ne!(r.exit().0, 1);
+            assert!(!r.code().is_retired());
+            assert!(r.where_().as_str().contains(&format!("ref{:03}", err.code().0)));
+        }
+    }
 }

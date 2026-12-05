@@ -205,3 +205,36 @@ fn deterministic_output() {
         Vec::new()
     );
 }
+
+#[test]
+fn supplied_domain_ratchet_allows_frozen_legacy_and_shrinking() {
+    assert!(
+        LEGACY_SUPPLIED_DOMAINS.windows(2).all(|w| w[0] < w[1]),
+        "LEGACY_SUPPLIED_DOMAINS must stay strictly sorted for binary_search"
+    );
+    let legacy = ws(&[(
+        "fforest-gym",
+        &[("policy.rs", "const D: &str = \"FFOREST-SUPPLIED-POLICY-1\";\n")],
+    )]);
+    assert_eq!(check_supplied_domains(&legacy), Vec::<String>::new());
+    let retired = ws(&[("fforest-gym", &[("policy.rs", "const D: &str = \"FMT-POLICY-1\";\n")])]);
+    assert_eq!(check_supplied_domains(&retired), Vec::<String>::new());
+}
+
+#[test]
+fn supplied_domain_ratchet_refuses_new_unregistered_domain() {
+    let bad_dom = concat!("FFOREST-", "SUPPLIED-NEW-UNREGISTERED-1");
+    let src = format!("const BAD: &str = \"{bad_dom}\";\n");
+    let tree = ws(&[("fforest-market", &[("new.rs", &src)])]);
+    let violations = check_supplied_domains(&tree);
+    assert_eq!(violations.len(), 1, "{violations:#?}");
+    assert!(violations[0].contains(bad_dom));
+    assert!(violations[0].contains("crates/fforest-market/src/new.rs:1"));
+}
+
+#[test]
+fn repo_supplied_domains_match_ratchet() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let (code, lines) = run(&root);
+    assert_eq!(code, 0, "repo check-formats failed:\n{}", lines.join("\n"));
+}

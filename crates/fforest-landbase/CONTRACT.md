@@ -93,6 +93,19 @@ binds that compilation identity and the exact RouteProvenance fields, so reusing
 attachments cannot silently reuse another input's reference. These bytes are diagnostic records, not the
 registered binary FMT-LB-1 tables, root or source-admission credentials.
 
+### Convergence to authoritative formats
+
+- **Existing pure kernels:** `coverage` (`CoverageError`, `AreaError`), `terrain`, and `network`
+  (`RoadNetwork`, `RouteTables`, `RouteError`) with local diagnostic hashes
+  `fforest-landbase/network/{graph,compile-inputs,provenance}-v1`.
+- **Target authoritative B3 formats & beads:** `FMT-LB-1` binary tables/root and `LandbaseView`
+  (`BD-120..128`, `BD-132`; refusal block `131..138`).
+- **Refusal adapter:** `RouteError::to_refusal(&self) -> fforest_core::refusal::Refusal` maps every
+  variant deterministically to an owned S0 `FFOREST-REF-nnn` code with exact spine exit code
+  (never exit 1).
+- **Ratchet rule:** No new unregistered `FFOREST-SUPPLIED-*` digest domains may be added; future
+  WP-04 beads wrap and persist these exact kernels under `FMT-LB-1` rather than duplicating them.
+
 ## Invariants and guards
 
 Every edge has a positive u64 millimetre length and a valid 12-bit season mask. A zero season mask means

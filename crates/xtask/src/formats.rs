@@ -563,6 +563,74 @@ pub fn evaluate(ix: &Index) -> (usize, Vec<Finding>) {
     (roots.len(), out.into_iter().collect())
 }
 
+/// Legacy unregistered `FFOREST-SUPPLIED-*` digest domains frozen at M0 (`ff-czrf`).
+/// Existing domains may shrink/retire as owning B3 `FMT-*` codecs replace them;
+/// adding any new unregistered `FFOREST-SUPPLIED-*` literal in product crates
+/// fails `check-formats` with exit 8.
+pub const LEGACY_SUPPLIED_DOMAINS: &[&str] = &[
+    "FFOREST-SUPPLIED-BASKET-1/inputs",
+    "FFOREST-SUPPLIED-DEGRADE-RULE-1",
+    "FFOREST-SUPPLIED-ENV-1/action",
+    "FFOREST-SUPPLIED-ENV-1/binding",
+    "FFOREST-SUPPLIED-ENV-1/checkpoint",
+    "FFOREST-SUPPLIED-ENV-1/plant-by",
+    "FFOREST-SUPPLIED-ENV-1/seed",
+    "FFOREST-SUPPLIED-ENV-1/state",
+    "FFOREST-SUPPLIED-ENV-1/step",
+    "FFOREST-SUPPLIED-ENV-1/trace",
+    "FFOREST-SUPPLIED-GROWTH-POSTERIOR-1",
+    "FFOREST-SUPPLIED-GROWTH-PREDICTION-1",
+    "FFOREST-SUPPLIED-GROWTH-SCORE-1",
+    "FFOREST-SUPPLIED-HARVEST-PROFILE-1",
+    "FFOREST-SUPPLIED-LOG-FACTS-1",
+    "FFOREST-SUPPLIED-OPERATING-CASH-1/action-expense",
+    "FFOREST-SUPPLIED-OPERATING-CASH-1/carry-expense",
+    "FFOREST-SUPPLIED-OPERATING-CASH-1/endpoint",
+    "FFOREST-SUPPLIED-OPERATING-CASH-1/expenses",
+    "FFOREST-SUPPLIED-OPERATING-CASH-1/report",
+    "FFOREST-SUPPLIED-POLICY-1",
+    "FFOREST-SUPPLIED-POLICY-1/decision",
+    "FFOREST-SUPPLIED-POLICY-1/state",
+    "FFOREST-SUPPLIED-POLICY-PROBE/observation",
+    "FFOREST-SUPPLIED-PRICE-PATH-2",
+    "FFOREST-SUPPLIED-PRICE-PROCESS-1",
+    "FFOREST-SUPPLIED-PRODUCT-1",
+    "FFOREST-SUPPLIED-PRODUCT-REGISTRY-1",
+];
+
+/// Scan product crate sources for unregistered `FFOREST-SUPPLIED-*` string literals
+/// outside [`LEGACY_SUPPLIED_DOMAINS`] (strict non-growth ratchet, `ff-czrf`).
+pub fn check_supplied_domains(workspaces: &[Workspace]) -> Vec<String> {
+    let mut violations = BTreeSet::new();
+    for m in workspaces.iter().flat_map(|w| &w.members) {
+        if m.name == "xtask" {
+            continue;
+        }
+        for (file, text) in &m.sources {
+            for (idx, line) in text.lines().enumerate() {
+                let mut rest = line;
+                while let Some(pos) = rest.find("\"FFOREST-SUPPLIED-") {
+                    let after_open = &rest[pos + 1..];
+                    let end = after_open
+                        .find(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '/')))
+                        .unwrap_or(after_open.len());
+                    let domain = &after_open[..end];
+                    if !domain.is_empty() && LEGACY_SUPPLIED_DOMAINS.binary_search(&domain).is_err()
+                    {
+                        violations.insert(format!(
+                            "unregistered supplied domain `{domain}` at {file}:{}: \
+                             use a registered FMT-* codec instead of adding a new FFOREST-SUPPLIED-* domain",
+                            idx + 1
+                        ));
+                    }
+                    rest = &after_open[end..];
+                }
+            }
+        }
+    }
+    violations.into_iter().collect()
+}
+
 /// `check-formats` over the tree at `root`: (exit code, stdout lines).
 pub fn run(root: &Path) -> (u8, Vec<String>) {
     let workspaces = match crossings::load_workspaces(root) {
@@ -571,14 +639,17 @@ pub fn run(root: &Path) -> (u8, Vec<String>) {
     };
     let ix = index(&workspaces);
     let (formats, findings) = evaluate(&ix);
+    let supplied_violations = check_supplied_domains(&workspaces);
     let mut lines: Vec<String> = findings.iter().map(Finding::line).collect();
-    let verdict = if findings.is_empty() { "ok" } else { "refused" };
+    lines.extend(supplied_violations.iter().cloned());
+    let total = findings.len() + supplied_violations.len();
+    let verdict = if total == 0 { "ok" } else { "refused" };
     lines.push(format!(
         "check-formats: {verdict}: {} types, {formats} persisted-format types, {} findings",
         ix.defs.len(),
-        findings.len()
+        total
     ));
-    (if findings.is_empty() { 0 } else { EXIT }, lines)
+    (if total == 0 { 0 } else { EXIT }, lines)
 }
 
 /// `xtask check-formats [--root DIR]`: 0 clean, 8 on any 520, 5 unreadable, 2 usage.

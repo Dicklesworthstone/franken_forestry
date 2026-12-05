@@ -12,7 +12,7 @@ pub use slab::{
 };
 
 use fforest_core::money::wide::{WideError, WideFrac, WideInt, WorkBudget};
-use fforest_core::refusal::{REF_701, Refusal, RefusalError};
+use fforest_core::refusal::{REF_218, REF_701, Refusal, RefusalError};
 use fforest_core::units::ProductClass;
 use std::cmp::Ordering;
 use std::fmt;
@@ -58,6 +58,7 @@ pub struct StepWitness {
     pub closing: ProductVec,
 }
 impl StepWitness {
+    #[allow(clippy::result_large_err)]
     pub fn validate(&self, work: &mut WorkBudget) -> Result<ValidatedStepWitness, StepError> {
         let fields = [
             ("opening", &self.opening),
@@ -215,6 +216,24 @@ impl StepError {
             _ => None,
         }
     }
+
+    /// Convert any step witness failure into a deterministic, catalogue-backed
+    /// S0 [`Refusal`] with its exact spine exit code (never exit 1).
+    pub fn to_refusal(&self) -> Refusal {
+        if let Some(existing) = self.refusal() {
+            return existing.clone();
+        }
+        match self {
+            Self::Residual { refusal, .. }
+            | Self::NonFinite { refusal, .. }
+            | Self::Negative { refusal, .. }
+            | Self::UnbalancedReclassification { refusal, .. } => refusal.clone(),
+            Self::Arithmetic(err) => err.refusal(),
+            Self::Configuration(_) => {
+                Refusal::at(REF_218, "growth.step.configuration").expect("owned refusal")
+            }
+        }
+    }
 }
 impl From<WideError> for StepError {
     fn from(value: WideError) -> Self {
@@ -238,6 +257,7 @@ impl fmt::Display for StepError {
 }
 impl std::error::Error for StepError {}
 
+#[allow(clippy::result_large_err)]
 fn residual_error(
     product: ProductClass,
     residual: WideFrac,
@@ -449,5 +469,44 @@ mod tests {
             witness().validate(&mut WorkBudget::new(0).unwrap()),
             Err(StepError::Arithmetic(_))
         ));
+    }
+
+    #[test]
+    fn every_step_error_variant_maps_to_owned_refusal() {
+        let r701 = Refusal::at(REF_701, "growth.step.test").unwrap();
+        let cases = [
+            StepError::NonFinite {
+                product: ProductClass::Sawlog,
+                field: "opening",
+                refusal: r701.clone(),
+            },
+            StepError::Negative {
+                product: ProductClass::Sawlog,
+                field: "removals",
+                refusal: r701.clone(),
+            },
+            StepError::Residual {
+                product: ProductClass::Sawlog,
+                residual: WideFrac::integer(1),
+                maximum: WideFrac::integer(10),
+                refusal: r701.clone(),
+            },
+            StepError::UnbalancedReclassification {
+                residual: WideFrac::integer(1),
+                refusal: r701,
+            },
+            StepError::Arithmetic(WideError::DivisionByZero),
+            StepError::Configuration(RefusalError {
+                field: "code".into(),
+                message: "bad".into(),
+            }),
+        ];
+        for err in cases {
+            let refusal = err.to_refusal();
+            let entry = fforest_core::refusal::row(refusal.code()).expect("catalogue row exists");
+            assert_eq!(refusal.exit(), entry.exit);
+            assert_ne!(refusal.exit().0, 1);
+            assert!(!refusal.code().is_retired());
+        }
     }
 }

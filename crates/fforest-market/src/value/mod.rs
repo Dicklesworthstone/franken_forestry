@@ -345,6 +345,10 @@ impl ValuationError {
     pub fn code(&self) -> RefusalCode {
         self.refusal.code()
     }
+    /// Return the catalogue-backed S0 [`Refusal`] carried by this valuation error.
+    pub fn to_refusal(&self) -> Refusal {
+        self.refusal.clone()
+    }
 }
 impl From<MoneyError> for ValuationError {
     fn from(error: MoneyError) -> Self {
@@ -373,3 +377,26 @@ impl fmt::Display for ValuationError {
     }
 }
 impl std::error::Error for ValuationError {}
+
+#[cfg(test)]
+mod refusal_adapter_tests {
+    use super::*;
+
+    #[test]
+    fn valuation_error_maps_to_owned_refusal() {
+        let cases = [
+            ValuationError::new(refusal::code(107), "value.denominator", "bad unit"),
+            ValuationError::new(refusal::code(110), "value.denominator", "non-positive"),
+            ValuationError::new(refusal::code(117), "value.rate", "rate mismatch"),
+            ValuationError::from(WideError::DivisionByZero),
+            ValuationError::from(fforest_core::canonical::Error::new(0, "bad p8")),
+        ];
+        for err in cases {
+            let refusal = err.to_refusal();
+            let entry = refusal::row(refusal.code()).expect("catalogue row exists");
+            assert_eq!(refusal.exit(), entry.exit);
+            assert_ne!(refusal.exit().0, 1);
+            assert!(!refusal.code().is_retired());
+        }
+    }
+}

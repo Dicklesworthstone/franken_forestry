@@ -68,6 +68,24 @@ ImpactElasticityFamily and ImpactResult. Exact results retain their inputs, phys
 mandatory WorldConditionId with NotCalibrated. Explicit exports retain the original exact result and rounding
 records; they are not persisted market-observation or ResponseFamily codecs.
 
+### Convergence to authoritative formats
+
+- **Existing pure kernels:** `woodflow` (`HaulError`, `BuckingReport`, `CustodyTransition`,
+  `AllocationReport`), `market` (`ClearResult`, `OwnImpact`), `contracts`, `value`
+  (`LevValue`, `ValuationError`, `timing`, `dcf`, `price_replay`), and `regime`.
+- **Frozen legacy `FFOREST-SUPPLIED-*` domains (8, ratcheted by `xtask check-formats`):**
+  `FFOREST-SUPPLIED-BASKET-1/inputs`, `FFOREST-SUPPLIED-DEGRADE-RULE-1`,
+  `FFOREST-SUPPLIED-HARVEST-PROFILE-1`, `FFOREST-SUPPLIED-LOG-FACTS-1`,
+  `FFOREST-SUPPLIED-PRICE-PATH-2`, `FFOREST-SUPPLIED-PRICE-PROCESS-1`,
+  `FFOREST-SUPPLIED-PRODUCT-1`, and `FFOREST-SUPPLIED-PRODUCT-REGISTRY-1`.
+- **Target authoritative B3 formats & beads:** `FMT-REGIME-1`, `FMT-OFFER-1`, `FMT-LOT-1`,
+  `FMT-CAPPROG-1`, and §17–20 contracts (`BD-180..229`; refusal block `160..199`).
+- **Refusal adapters:** `HaulError::to_refusal(&self) -> Refusal` and
+  `ValuationError::to_refusal(&self) -> Refusal` return their embedded catalogue-backed S0
+  `Refusal` envelopes with exact spine exit codes (never exit 1).
+- **Ratchet rule:** Legacy `FFOREST-SUPPLIED-*` domains may only retire as WP-06 B3 codecs land;
+  no new `FFOREST-SUPPLIED-*` domain is permitted.
+
 ## Invariants and guards
 
 All money, including zero cash/carry, must share the rate's economic basis and one admitted currency version/scale.

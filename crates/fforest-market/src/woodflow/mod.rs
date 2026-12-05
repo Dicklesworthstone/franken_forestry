@@ -359,6 +359,7 @@ impl RouteCost {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub enum MonthlyHaul {
     Priced {
         month: u8,
@@ -480,6 +481,10 @@ impl HaulError {
     pub fn code(&self) -> RefusalCode {
         self.refusal.code()
     }
+    /// Return the catalogue-backed S0 [`Refusal`] carried by this woodflow error.
+    pub fn to_refusal(&self) -> Refusal {
+        self.refusal.clone()
+    }
 }
 impl fmt::Display for HaulError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -530,3 +535,27 @@ impl From<CardApplyError> for HaulError {
 // Implementation bounds, not forestry assumptions or limits on lawful haul.
 pub const MAX_HAUL_LEGS: usize = 256;
 pub const MAX_HAUL_INPUT_BYTES: usize = 1_048_576;
+
+#[cfg(test)]
+mod refusal_adapter_tests {
+    use super::*;
+
+    #[test]
+    fn haul_error_maps_to_owned_refusal() {
+        let cases = [
+            HaulError::new(107, "haul.denominator", "bad unit"),
+            HaulError::new(110, "haul.denominator", "non-positive"),
+            HaulError::new(115, "haul.money.context", "basis mismatch"),
+            HaulError::from(WideError::DivisionByZero),
+            HaulError::from(fforest_core::canonical::Error::new(0, "bad p8")),
+            HaulError::from(UnitsError::UndeclaredUnitOrBasis),
+        ];
+        for err in cases {
+            let refusal = err.to_refusal();
+            let entry = refusal::row(refusal.code()).expect("catalogue row exists");
+            assert_eq!(refusal.exit(), entry.exit);
+            assert_ne!(refusal.exit().0, 1);
+            assert!(!refusal.code().is_retired());
+        }
+    }
+}

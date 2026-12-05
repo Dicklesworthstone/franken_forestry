@@ -14,6 +14,7 @@ pub use search::{RoadNetwork, route_search};
 
 use fforest_core::{
     ids::{AoaId, CellId, Digest32, EdgeId, MarketNodeId, NodeId, ProvenanceRef, UnitId},
+    refusal::{REF_107, REF_110, REF_111, REF_218, Refusal},
     time::SeasonMask,
     units::{EvidenceClass, ExactQty},
 };
@@ -270,6 +271,36 @@ pub enum RouteError {
     },
     Encoding(String),
 }
+impl RouteError {
+    /// Convert this local routing error into a deterministic, catalogue-backed
+    /// S0 [`Refusal`] with its exact spine exit code (never exit 1).
+    pub fn to_refusal(&self) -> Refusal {
+        let (code, where_) = match self {
+            Self::InvalidIdentifier { .. } => (REF_110, "landbase.route.invalid_identifier"),
+            Self::InvalidMonth { .. } => (REF_110, "landbase.route.invalid_month"),
+            Self::InvalidSeason { .. } => (REF_110, "landbase.route.invalid_season"),
+            Self::NonPositiveLength { .. } => (REF_110, "landbase.route.non_positive_length"),
+            Self::DuplicateEdge { .. } => (REF_110, "landbase.route.duplicate_edge"),
+            Self::UnknownEdgeAttribute { .. } => (REF_110, "landbase.route.unknown_edge_attribute"),
+            Self::DuplicateEdgeAttribute { .. } => {
+                (REF_110, "landbase.route.duplicate_edge_attribute")
+            }
+            Self::DuplicateUnit { .. } => (REF_110, "landbase.route.duplicate_unit"),
+            Self::DuplicateAccess { .. } => (REF_110, "landbase.route.duplicate_access"),
+            Self::UnknownAccessUnit { .. } => (REF_110, "landbase.route.unknown_access_unit"),
+            Self::DuplicateMarket { .. } => (REF_110, "landbase.route.duplicate_market"),
+            Self::DuplicateAttach { .. } => (REF_110, "landbase.route.duplicate_attach"),
+            Self::UnknownAttachMarket { .. } => (REF_110, "landbase.route.unknown_attach_market"),
+            Self::DuplicateNodeCell { .. } => (REF_110, "landbase.route.duplicate_node_cell"),
+            Self::MissingNodeCell { .. } => (REF_110, "landbase.route.missing_node_cell"),
+            Self::LengthOverflow => (REF_111, "landbase.route.length_overflow"),
+            Self::ResourceLimit { .. } => (REF_111, "landbase.route.resource_limit"),
+            Self::MissingDistanceBasis { .. } => (REF_107, "landbase.route.missing_distance_basis"),
+            Self::Encoding(_) => (REF_218, "landbase.route.encoding"),
+        };
+        Refusal::at(code, where_).expect("owned landbase route refusal")
+    }
+}
 impl fmt::Display for RouteError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "route input or arithmetic error: {self:?}")
@@ -323,3 +354,66 @@ fn month_check(month: u8) -> Result<(), RouteError> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod refusal_adapter_tests {
+    use super::*;
+    use fforest_core::refusal::row;
+
+    #[test]
+    fn every_route_error_variant_maps_to_owned_refusal() {
+        let edge = EdgeId("E-1".into());
+        let unit = UnitId(1);
+        let node = NodeId("N-1".into());
+        let market = MarketNodeId("M-1".into());
+        let cases = [
+            RouteError::InvalidIdentifier {
+                kind: "node",
+                value: "bad".into(),
+            },
+            RouteError::InvalidMonth { month: 0 },
+            RouteError::InvalidSeason {
+                edge: edge.clone(),
+                mask: 0,
+            },
+            RouteError::NonPositiveLength { edge: edge.clone() },
+            RouteError::DuplicateEdge { edge: edge.clone() },
+            RouteError::UnknownEdgeAttribute {
+                attribute: "one_way",
+                edge: edge.clone(),
+            },
+            RouteError::DuplicateEdgeAttribute {
+                attribute: "one_way",
+                edge,
+            },
+            RouteError::DuplicateUnit { unit },
+            RouteError::DuplicateAccess { unit },
+            RouteError::UnknownAccessUnit { unit },
+            RouteError::DuplicateMarket {
+                node: market.clone(),
+            },
+            RouteError::DuplicateAttach {
+                node: market.clone(),
+            },
+            RouteError::UnknownAttachMarket {
+                node: market.clone(),
+            },
+            RouteError::DuplicateNodeCell { node: node.clone() },
+            RouteError::MissingNodeCell { node },
+            RouteError::LengthOverflow,
+            RouteError::ResourceLimit {
+                resource: "edges",
+                limit: 1,
+            },
+            RouteError::MissingDistanceBasis { unit, node: market },
+            RouteError::Encoding("bad p8".into()),
+        ];
+        for err in cases {
+            let refusal = err.to_refusal();
+            let entry = row(refusal.code()).expect("catalogue row exists");
+            assert_eq!(refusal.exit(), entry.exit);
+            assert_ne!(refusal.exit().0, 1);
+            assert!(!refusal.code().is_retired());
+        }
+    }
+}

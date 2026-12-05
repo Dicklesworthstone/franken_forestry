@@ -12,7 +12,10 @@ use crate::wire::{ActorFrame, DecisionTier, TierAction};
 use fforest_core::{
     ids::{Digest32, WorldKind},
     kernelctl::{DeterminismClass, KernelCtl, KernelStop, WorkBudget},
-    refusal::RefusalCode,
+    refusal::{
+        self, REF_110, REF_111, REF_118, REF_210, REF_218, REF_242, REF_308, REF_330, REF_701,
+        Refusal, RefusalCode,
+    },
     time::ForestTime,
 };
 use fforest_growth::{
@@ -49,6 +52,38 @@ pub struct ControllerFailure {
     pub field: &'static str,
     pub detail: &'static str,
 }
+impl ControllerFailure {
+    /// Convert this controller failure into a deterministic, catalogue-backed
+    /// S0 [`Refusal`] with its exact spine exit code (never exit 1).
+    pub fn to_refusal(&self) -> Refusal {
+        let seg = sanitize_locator_segment(self.field);
+        let where_ = format!("gym.env.controller.{seg}.ref{:03}", self.code.0);
+        if refusal::row(self.code).is_some() && !self.code.is_retired() && self.code != REF_330 {
+            return Refusal::at(self.code, where_).expect("owned controller refusal");
+        }
+        let fallback = if self.code.0 == 624 { REF_111 } else { REF_110 };
+        Refusal::at(fallback, where_).expect("owned M0 controller fallback refusal")
+    }
+}
+
+fn sanitize_locator_segment(raw: &str) -> String {
+    let cleaned: String = raw
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if cleaned.is_empty() {
+        "field".to_owned()
+    } else {
+        cleaned
+    }
+}
+
 impl fmt::Display for ControllerFailure {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{} at {}: {}", self.code, self.field, self.detail)
@@ -303,6 +338,35 @@ pub enum EnvInitError {
     Encoding,
 }
 
+impl EnvInitError {
+    /// Convert this environment initialization error into a deterministic,
+    /// catalogue-backed S0 [`Refusal`] with its exact spine exit code (never exit 1).
+    pub fn to_refusal(&self) -> Refusal {
+        match self {
+            Self::EmptyWorld => {
+                Refusal::at(REF_110, "gym.env.init.empty_world").expect("owned refusal")
+            }
+            Self::Roster => Refusal::at(REF_110, "gym.env.init.roster").expect("owned refusal"),
+            Self::ClockBinding => {
+                Refusal::at(REF_110, "gym.env.init.clock_binding").expect("owned refusal")
+            }
+            Self::MixedBoundary => {
+                Refusal::at(REF_110, "gym.env.init.mixed_boundary").expect("owned refusal")
+            }
+            Self::World => Refusal::at(REF_308, "gym.env.init.world").expect("owned refusal"),
+            Self::InvalidStand => {
+                Refusal::at(REF_110, "gym.env.init.invalid_stand").expect("owned refusal")
+            }
+            Self::InvalidHorizon => {
+                Refusal::at(REF_110, "gym.env.init.invalid_horizon").expect("owned refusal")
+            }
+            Self::Limit(_) => Refusal::at(REF_111, "gym.env.init.limit").expect("owned refusal"),
+            Self::Observation(err) => err.to_refusal(),
+            Self::Encoding => Refusal::at(REF_218, "gym.env.init.encoding").expect("owned refusal"),
+        }
+    }
+}
+
 #[derive(Debug)]
 pub enum StepFailure<E> {
     Controller(ControllerFailure),
@@ -337,6 +401,47 @@ impl<E> StepError<E> {
             StepFailure::Infeasible { code, .. } => Some(*code),
             StepFailure::RegenerationOverdue { .. } => Some(RefusalCode(141)),
             _ => None,
+        }
+    }
+
+    /// Convert this step failure into a deterministic, catalogue-backed S0
+    /// [`Refusal`] with its exact spine exit code (never exit 1).
+    pub fn to_refusal(&self) -> Refusal {
+        match &self.failure {
+            StepFailure::Controller(err) | StepFailure::Observation(err) => err.to_refusal(),
+            StepFailure::Invalid(_) => {
+                Refusal::at(REF_110, "gym.env.step.invalid.ref612").expect("owned refusal")
+            }
+            StepFailure::Resource(_) => {
+                Refusal::at(REF_111, "gym.env.step.resource.ref624").expect("owned refusal")
+            }
+            StepFailure::Infeasible { code, .. } => {
+                let where_ = format!("gym.env.step.infeasible.ref{:03}", code.0);
+                if refusal::row(*code).is_some() && !code.is_retired() && *code != REF_330 {
+                    Refusal::at(*code, where_).expect("owned infeasible refusal")
+                } else {
+                    Refusal::at(REF_210, where_).expect("owned fallback refusal")
+                }
+            }
+            StepFailure::RegenerationOverdue { .. } => {
+                let code = RefusalCode(141);
+                let where_ = "gym.env.step.regeneration_overdue.ref141";
+                if refusal::row(code).is_some() && !code.is_retired() {
+                    Refusal::at(code, where_).expect("owned regen refusal")
+                } else {
+                    Refusal::at(REF_118, where_).expect("owned fallback refusal")
+                }
+            }
+            StepFailure::Growth(_) => {
+                Refusal::at(REF_701, "gym.env.step.growth").expect("owned refusal")
+            }
+            StepFailure::Stopped(KernelStop::Refused(r)) => r.clone(),
+            StepFailure::Stopped(
+                KernelStop::Cancelled { .. } | KernelStop::BudgetExhausted { .. },
+            ) => Refusal::at(REF_242, "gym.env.step.stopped").expect("owned refusal"),
+            StepFailure::Encoding => {
+                Refusal::at(REF_218, "gym.env.step.encoding").expect("owned refusal")
+            }
         }
     }
 }
@@ -402,6 +507,7 @@ pub struct FinalObservation {
     pub trace_root: Digest32,
 }
 #[derive(Debug)]
+#[allow(clippy::large_enum_variant)]
 pub enum Transition {
     Advanced(StepReceipt),
     Ended(FinalObservation),
@@ -901,4 +1007,92 @@ fn admit_frame<C: Controller>(
         }
     }
     controller.validate_frame(frame)
+}
+
+#[cfg(test)]
+mod refusal_adapter_tests {
+    use super::*;
+
+    #[test]
+    fn every_env_init_and_step_error_maps_to_owned_refusal() {
+        let cf612 = ControllerFailure {
+            code: RefusalCode(612),
+            field: "observations",
+            detail: "duplicate",
+        };
+        let cf108 = ControllerFailure {
+            code: RefusalCode(108),
+            field: "observations",
+            detail: "lookahead",
+        };
+        assert_eq!(cf108.to_refusal().code(), RefusalCode(108));
+
+        let init_cases = [
+            EnvInitError::EmptyWorld,
+            EnvInitError::Roster,
+            EnvInitError::ClockBinding,
+            EnvInitError::MixedBoundary,
+            EnvInitError::World,
+            EnvInitError::InvalidStand,
+            EnvInitError::InvalidHorizon,
+            EnvInitError::Limit("stands"),
+            EnvInitError::Observation(cf612.clone()),
+            EnvInitError::Encoding,
+        ];
+        for err in init_cases {
+            let r = err.to_refusal();
+            let entry = refusal::row(r.code()).expect("catalogue row exists");
+            assert_eq!(r.exit(), entry.exit);
+            assert_ne!(r.exit().0, 1);
+            assert!(!r.code().is_retired());
+        }
+
+        let step_cases: [StepError<()>; 8] = [
+            StepError {
+                failure: StepFailure::Controller(cf612.clone()),
+                actions: Vec::new(),
+            },
+            StepError {
+                failure: StepFailure::Invalid("bad"),
+                actions: Vec::new(),
+            },
+            StepError {
+                failure: StepFailure::Resource("budget"),
+                actions: Vec::new(),
+            },
+            StepError {
+                failure: StepFailure::Infeasible {
+                    code: RefusalCode(620),
+                    detail: "guard",
+                },
+                actions: Vec::new(),
+            },
+            StepError {
+                failure: StepFailure::RegenerationOverdue {
+                    obligation: Digest32([9; 32]),
+                    due_at: ForestTime::from_micros(0),
+                },
+                actions: Vec::new(),
+            },
+            StepError {
+                failure: StepFailure::Observation(cf108),
+                actions: Vec::new(),
+            },
+            StepError {
+                failure: StepFailure::Stopped(KernelStop::BudgetExhausted { at_step: 1 }),
+                actions: Vec::new(),
+            },
+            StepError {
+                failure: StepFailure::Encoding,
+                actions: Vec::new(),
+            },
+        ];
+        for err in step_cases {
+            let r = err.to_refusal();
+            let entry = refusal::row(r.code()).expect("catalogue row exists");
+            assert_eq!(r.exit(), entry.exit);
+            assert_ne!(r.exit().0, 1);
+            assert!(!r.code().is_retired());
+        }
+    }
 }

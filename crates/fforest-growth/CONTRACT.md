@@ -372,6 +372,22 @@ explicit time boundaries, age/product granularity, admitted method/unit/basis me
 exact fractions. Input identity includes inactive and out-of-period history and source references.
 These are derived local audit exports, not the complete frozen FMT-BELIEF-1 schema or authority.
 
+### Convergence to authoritative formats
+
+- **Existing pure kernels:** `state` (`WorldTreeSlab`, `StepWitness`, `StepError`), `projection`,
+  `harvest`, `regen`, `cycle`, and `inventory` (`InventoryState`, `InventoryTransition`,
+  `InventoryError`, `posterior`).
+- **Frozen legacy `FFOREST-SUPPLIED-*` domains (3, ratcheted by `xtask check-formats`):**
+  `FFOREST-SUPPLIED-GROWTH-{POSTERIOR,PREDICTION,SCORE}-1` (plus local `FFOREST-GROWTH-*` audit
+  digests).
+- **Target authoritative B3 formats & beads:** `FMT-BELIEF-1`, `FMT-FIT-1`, and `FMT-GROWTH-*`
+  (`BD-150..167`, `BD-846`; refusal block `700..799`, including live `REF_701` and `REF_711`).
+- **Refusal adapters:** `InventoryError::to_refusal(&self) -> Refusal` and
+  `StepError::to_refusal(&self) -> Refusal` preserve embedded `701`/`711` envelopes and map all
+  remaining variants deterministically to owned S0 `FFOREST-REF-nnn` codes (never exit 1).
+- **Ratchet rule:** Legacy `FFOREST-SUPPLIED-GROWTH-*` domains may only shrink as WP-05 B3 codecs
+  replace them; no new `FFOREST-SUPPLIED-*` domain is permitted.
+
 ## Invariants and guards
 
 Each cell satisfies exactly: closing = opening + growth - mortality - realized harvest

@@ -216,6 +216,20 @@ B3D-WP-02a-02/-08/-26, B3D-LEAD-02, B3D-WP-08-39):
   (compile-fail verified). `check_pooling_members` refuses `FFOREST-REF-229` (exit 3), naming the
   v1 record digest, if and only if any member decodes as `LegacyAuthorSegment`.
 
+### Convergence to authoritative formats
+
+- **Existing pure kernels:** `scores` (`ScoreError`, `FiniteLaw`, `IntervalForecast`,
+  `AuctionForecast`, `ForecastRaceUnit`) and `monitors` (`drift`, `forestry`, `eproc`), alongside
+  authoritative M0 `forecast` (`FMT-FORECASTER-1`, `BD-065`) and `rng` (`BD-046`).
+- **Target authoritative B3 formats & beads:** `FMT-FCST-1/2`, `FMT-SETTLE-2`, `FMT-NULL-1`, and
+  `FMT-RANKAUDIT-1` (`BD-273..282`, `BD-650`; refusal block `221..248`).
+- **Refusal adapter:** `ScoreError::to_refusal(&self) -> Refusal` maps every variant
+  deterministically to an owned S0 `FFOREST-REF-nnn` code (including `REF_231` for
+  `LossSpanExceeded`, `REF_239` for `InvalidLaw`, `REF_210` for `OutsideSupport`, `REF_221` for
+  `RosterMismatch`, and `REF_105` for `NormalizerMismatch`, never exit 1).
+- **Ratchet rule:** Zero `FFOREST-SUPPLIED-*` domains exist in `fforest-verify`, and `xtask
+  check-formats` forbids introducing any.
+
 ## Invariants and guards
 
 Finite CRPS integrates the constant-CDF segments in O(n) after one O(n log n) admission sort.

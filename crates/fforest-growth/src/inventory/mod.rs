@@ -19,7 +19,10 @@ use crate::state::product_index;
 use fforest_core::canonical::{self, Canonical};
 use fforest_core::ids::{Digest32, LandbaseId, StandId, WorldKind};
 use fforest_core::money::wide::{WideError, WideFrac};
-use fforest_core::refusal::{REF_711, Refusal, RefusalCode, RefusalError};
+use fforest_core::refusal::{
+    REF_107, REF_110, REF_111, REF_118, REF_214, REF_218, REF_711, Refusal, RefusalCode,
+    RefusalError,
+};
 use fforest_core::time::{ForestTime, GrowthCalendar, TimeError, TimeInterval};
 use fforest_core::units::{CardApplyError, MeasuredQty, ProductClass, QuantityKind, UnitRegistry};
 use std::cmp::Ordering;
@@ -400,6 +403,66 @@ impl InventoryError {
             _ => None,
         }
     }
+
+    /// Convert any inventory failure into a deterministic, catalogue-backed
+    /// S0 [`Refusal`] with its exact spine exit code (never exit 1).
+    pub fn to_refusal(&self) -> Refusal {
+        if let Some(existing) = self.refusal() {
+            return existing.clone();
+        }
+        match self {
+            Self::Refused(r)
+            | Self::Balance { refusal: r, .. }
+            | Self::NegativeQuantity { refusal: r, .. } => r.clone(),
+            Self::InvalidStand => {
+                Refusal::at(REF_110, "growth.inventory.invalid_stand").expect("owned refusal")
+            }
+            Self::MissingCell(_) => {
+                Refusal::at(REF_110, "growth.inventory.missing_cell").expect("owned refusal")
+            }
+            Self::DuplicateCell(_) => {
+                Refusal::at(REF_110, "growth.inventory.duplicate_cell").expect("owned refusal")
+            }
+            Self::MissingChange(_) => {
+                Refusal::at(REF_110, "growth.inventory.missing_change").expect("owned refusal")
+            }
+            Self::UnsupportedQuantity(_) => {
+                Refusal::at(REF_107, "growth.inventory.unsupported_quantity")
+                    .expect("owned refusal")
+            }
+            Self::UnquantizedBinary64 { .. } => {
+                Refusal::at(REF_107, "growth.inventory.unquantized_binary64")
+                    .expect("owned refusal")
+            }
+            Self::QuantityContext { .. } => {
+                Refusal::at(REF_107, "growth.inventory.quantity_context").expect("owned refusal")
+            }
+            Self::RegistryDefinitionChanged => {
+                Refusal::at(REF_214, "growth.inventory.registry_changed").expect("owned refusal")
+            }
+            Self::Limit { .. } => {
+                Refusal::at(REF_111, "growth.inventory.limit").expect("owned refusal")
+            }
+            Self::Arithmetic(err) => err.refusal(),
+            Self::Quantity(err) => match err {
+                CardApplyError::Refused(r) => r.clone(),
+                CardApplyError::Arithmetic(w) => w.refusal(),
+                CardApplyError::Quantity(u) => {
+                    Refusal::at(u.code().unwrap_or(REF_107), "growth.inventory.quantity")
+                        .expect("owned refusal")
+                }
+            },
+            Self::Time(_) => {
+                Refusal::at(REF_118, "growth.inventory.time").expect("owned refusal")
+            }
+            Self::Canonical(_) => {
+                Refusal::at(REF_218, "growth.inventory.canonical").expect("owned refusal")
+            }
+            Self::Configuration(_) => {
+                Refusal::at(REF_218, "growth.inventory.configuration").expect("owned refusal")
+            }
+        }
+    }
 }
 impl fmt::Display for InventoryError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -535,3 +598,64 @@ pub(crate) fn quantity_like(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod refusal_adapter_tests {
+    use super::*;
+    use fforest_core::refusal::row;
+    use fforest_core::units::UnitsError;
+
+    #[test]
+    fn every_inventory_error_variant_maps_to_owned_refusal() {
+        let cell = AgeProductCell {
+            stand: StandId::new("S-1").unwrap(),
+            age_class: 1,
+            product: ProductClass::Sawlog,
+        };
+        let r711 = Refusal::at(REF_711, "growth.inventory.test").unwrap();
+        let cases = [
+            InventoryError::Refused(r711.clone()),
+            InventoryError::Balance {
+                cell: cell.clone(),
+                refusal: r711.clone(),
+            },
+            InventoryError::InvalidStand,
+            InventoryError::MissingCell(cell.clone()),
+            InventoryError::DuplicateCell(cell.clone()),
+            InventoryError::MissingChange(cell.clone()),
+            InventoryError::UnsupportedQuantity(QuantityKind::Length),
+            InventoryError::UnquantizedBinary64 { field: "opening" },
+            InventoryError::NegativeQuantity {
+                field: "growth",
+                refusal: r711.clone(),
+            },
+            InventoryError::QuantityContext {
+                cell,
+                field: "closing",
+            },
+            InventoryError::RegistryDefinitionChanged,
+            InventoryError::Limit {
+                resource: "cells",
+                requested: 2,
+                limit: 1,
+            },
+            InventoryError::Arithmetic(WideError::DivisionByZero),
+            InventoryError::Quantity(CardApplyError::Refused(r711)),
+            InventoryError::Quantity(CardApplyError::Arithmetic(WideError::DivisionByZero)),
+            InventoryError::Quantity(CardApplyError::Quantity(UnitsError::UndeclaredUnitOrBasis)),
+            InventoryError::Time(TimeError::EmptyInterval),
+            InventoryError::Canonical(canonical::Error::new(0, "bad")),
+            InventoryError::Configuration(RefusalError {
+                field: "code".into(),
+                message: "bad".into(),
+            }),
+        ];
+        for err in cases {
+            let refusal = err.to_refusal();
+            let entry = row(refusal.code()).expect("catalogue row exists");
+            assert_eq!(refusal.exit(), entry.exit);
+            assert_ne!(refusal.exit().0, 1);
+            assert!(!refusal.code().is_retired());
+        }
+    }
+}

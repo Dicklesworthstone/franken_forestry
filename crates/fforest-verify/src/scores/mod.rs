@@ -30,7 +30,10 @@ pub use rational::{
 };
 pub use unit::{ForecastPair, ForecastRaceUnit, RaceResult, RaceScaling};
 
-use fforest_core::units::Ratio;
+use fforest_core::{
+    refusal::{REF_105, REF_110, REF_111, REF_210, REF_221, REF_231, REF_239, Refusal},
+    units::Ratio,
+};
 use std::fmt;
 
 /// Upper bound on one supplied empirical roster, before zero-weight atoms or
@@ -52,6 +55,29 @@ pub enum ScoreError {
     RaceSlotLimit,
     RosterMismatch,
     LossSpanExceeded,
+}
+
+impl ScoreError {
+    /// Convert this scoring error into a deterministic, catalogue-backed S0
+    /// [`Refusal`] with its exact spine exit code (never exit 1).
+    pub fn to_refusal(&self) -> Refusal {
+        let (code, where_) = match self {
+            Self::InvalidLaw(_) => (REF_239, "verify.score.invalid_law"),
+            Self::InvalidObservation(_) => (REF_110, "verify.score.invalid_observation"),
+            Self::NonFinite => (REF_111, "verify.score.non_finite"),
+            Self::ArithmeticOverflow => (REF_111, "verify.score.arithmetic_overflow"),
+            Self::AtomLimit => (REF_111, "verify.score.atom_limit"),
+            Self::InvalidLevel => (REF_110, "verify.score.invalid_level"),
+            Self::ZeroWidth => (REF_110, "verify.score.zero_width"),
+            Self::OutsideSupport => (REF_210, "verify.score.outside_support"),
+            Self::NormalizerMismatch => (REF_105, "verify.score.normalizer_mismatch"),
+            Self::UnsupportedForm => (REF_110, "verify.score.unsupported_form"),
+            Self::RaceSlotLimit => (REF_111, "verify.score.race_slot_limit"),
+            Self::RosterMismatch => (REF_221, "verify.score.roster_mismatch"),
+            Self::LossSpanExceeded => (REF_231, "verify.score.loss_span_exceeded"),
+        };
+        Refusal::at(code, where_).expect("owned verify score refusal")
+    }
 }
 
 impl fmt::Display for ScoreError {
@@ -209,3 +235,37 @@ fn div(a: Ratio, b: Ratio) -> Result<Ratio, ScoreError> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod refusal_adapter_tests {
+    use super::*;
+    use fforest_core::refusal::row;
+
+    #[test]
+    fn every_score_error_variant_maps_to_owned_refusal() {
+        let cases = [
+            ScoreError::InvalidLaw("empty"),
+            ScoreError::InvalidObservation("negative"),
+            ScoreError::NonFinite,
+            ScoreError::ArithmeticOverflow,
+            ScoreError::AtomLimit,
+            ScoreError::InvalidLevel,
+            ScoreError::ZeroWidth,
+            ScoreError::OutsideSupport,
+            ScoreError::NormalizerMismatch,
+            ScoreError::UnsupportedForm,
+            ScoreError::RaceSlotLimit,
+            ScoreError::RosterMismatch,
+            ScoreError::LossSpanExceeded,
+        ];
+        for err in cases {
+            let refusal = err.to_refusal();
+            let entry = row(refusal.code()).expect("catalogue row exists");
+            assert_eq!(refusal.exit(), entry.exit);
+            assert_ne!(refusal.exit().0, 1);
+            assert!(!refusal.code().is_retired());
+        }
+        assert_eq!(ScoreError::LossSpanExceeded.to_refusal().code(), REF_231);
+        assert_eq!(ScoreError::InvalidLaw("x").to_refusal().code(), REF_239);
+    }
+}

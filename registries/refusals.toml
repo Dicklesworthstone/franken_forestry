@@ -1708,7 +1708,12 @@ retired_by = []
 code = "FFOREST-REF-316"
 name = "Receipt kind carries no release authority"
 exit = 7
+retryable = false
 owner = "28.14"
+docs = "robot-docs#FFOREST-REF-316"
+what = "Receipt kind carries no release authority"
+fix_hint = "Use a qualified release artifact; an UnqualifiedResearch output is never an authority input."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]

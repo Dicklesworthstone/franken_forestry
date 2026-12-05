@@ -300,7 +300,7 @@ layout in `fforest_core::cas::tests::five_golden_roots`.
 
 Pinned toolchain rustdoc JSON listing (`xtask api-listing fforest-core`, B3D-WP-01b-18):
 
-- `api-listing fforest-core sha256:feb49b69d48a25ef1ad0cf644e37a14010b0a022dcc94122fbc5d43e0ccdd29f`
+- `api-listing fforest-core sha256:903a32eabaeb242bc550281adffc1a6969a028f105b9e2ccb7ee44efbe173e04`
 
 ```api-listing
 const fforest_core::authz::AllowedUse::ALL const: [Self; 5]
@@ -433,6 +433,7 @@ const fforest_core::refusal::REF_248 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_257 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_304 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_308 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_316 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_319 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_325 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_329 const: fforest_core::refusal::RefusalCode
@@ -479,6 +480,8 @@ enum fforest_core::canonical::Value enum { Null, Bool(bool), Int(i128), BigInt(i
 enum fforest_core::card_conventions::RegistryError enum { Subset(fforest_core::registry::SubsetViolation), Malformed { row: core::option::Option<usize>, reason: alloc::string::String } }
 enum fforest_core::cas::CasError enum { Node(&'static str), LeafLength(usize), NonFinalShortLeaf, DigestMismatch { expected: fforest_core::ids::Digest32, actual: fforest_core::ids::Digest32 }, LengthMismatch { expected: u64, actual: u64 }, LengthOverflow }
 enum fforest_core::cas::VerifyError enum<E> { Integrity(fforest_core::cas::CasError), Load(E), PayloadLimit { len: u64, limit: u64 } }
+enum fforest_core::claim::Track enum { Qualified, UnqualifiedResearch }
+enum fforest_core::claim::track::Track enum { Qualified, UnqualifiedResearch }
 enum fforest_core::data_contract::AllowedUse enum { Ingest, Fit, Derive, PublicRelease, RawRedistribute }
 enum fforest_core::data_contract::BanReason enum { PaidProprietarySeries, TmsRepublishedExtension, ExchangeMarketDataNoLic, ShareAlikeDatabaseTaint, NonCommercialPlatformTos, RestrictedProvincialLicence }
 enum fforest_core::data_contract::CaptureMechanism enum { FixedStumpage, DeliveredSale, CompetitiveBid, QualityRevelation, ContingentIndex, SharingContract, MillPartnership, Integration }
@@ -694,6 +697,22 @@ fn fforest_core::cas::root_level fn(len: u64) -> u8
 fn fforest_core::cas::verify_leaf fn(expected: fforest_core::ids::Digest32, bytes: &[u8]) -> core::result::Result<(), fforest_core::cas::CasError>
 fn fforest_core::cas::verify_node fn(expected: fforest_core::ids::Digest32, bytes: &[u8]) -> core::result::Result<fforest_core::cas::Node, fforest_core::cas::CasError>
 fn fforest_core::cas::verify_tree fn<E, F>(root: fforest_core::ids::Digest32, max_payload_len: u64, resolver: F) -> core::result::Result<fforest_core::cas::VerifiedTree, fforest_core::cas::VerifyError<E>> where F: core::ops::function::FnMut(fforest_core::ids::Digest32, usize) -> core::result::Result<alloc::vec::Vec<u8>, E>
+fn fforest_core::claim::Track::as_str const fn(self) -> &'static str
+fn fforest_core::claim::Track::from_p8_object fn(value: &fforest_core::canonical::Value) -> core::result::Result<Self, fforest_core::canonical::Error>
+fn fforest_core::claim::Track::parse fn(raw: &str) -> core::result::Result<Self, fforest_core::canonical::Error>
+fn fforest_core::claim::TrackRecord::new fn(track: fforest_core::claim::track::Track, kind: impl core::convert::Into<alloc::string::String>, subject: impl core::convert::Into<alloc::string::String>) -> Self
+fn fforest_core::claim::admit_as_authority_input fn(input: fforest_core::claim::track::Track) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_core::claim::admit_as_gate_evidence fn(input: fforest_core::claim::track::Track, gate_is_research: bool) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_core::claim::admit_realized fn(world: &fforest_core::ids::context::WorldKind) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_core::claim::track::Track::as_str const fn(self) -> &'static str
+fn fforest_core::claim::track::Track::from_p8_object fn(value: &fforest_core::canonical::Value) -> core::result::Result<Self, fforest_core::canonical::Error>
+fn fforest_core::claim::track::Track::parse fn(raw: &str) -> core::result::Result<Self, fforest_core::canonical::Error>
+fn fforest_core::claim::track::TrackRecord::new fn(track: fforest_core::claim::track::Track, kind: impl core::convert::Into<alloc::string::String>, subject: impl core::convert::Into<alloc::string::String>) -> Self
+fn fforest_core::claim::track::admit_as_authority_input fn(input: fforest_core::claim::track::Track) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_core::claim::track::admit_as_gate_evidence fn(input: fforest_core::claim::track::Track, gate_is_research: bool) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_core::claim::track::admit_realized fn(world: &fforest_core::ids::context::WorldKind) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_core::claim::track::track_banner const fn(t: fforest_core::claim::track::Track) -> &'static str
+fn fforest_core::claim::track_banner const fn(t: fforest_core::claim::track::Track) -> &'static str
 fn fforest_core::data_contract::CaptureCosts::amounts fn(&self) -> [&fforest_core::money::amount::Money; 6]
 fn fforest_core::data_contract::DbhProtocol::check fn(self) -> core::result::Result<Self, fforest_core::refusal::Refusal>
 fn fforest_core::data_contract::DbhProtocol::validate fn(&self) -> core::result::Result<(), fforest_core::canonical::Error>
@@ -1620,6 +1639,8 @@ mod fforest_core::authz::ratify mod ratify
 mod fforest_core::canonical mod canonical
 mod fforest_core::card_conventions mod card_conventions
 mod fforest_core::cas mod cas
+mod fforest_core::claim mod claim
+mod fforest_core::claim::track mod track
 mod fforest_core::data_contract mod data_contract
 mod fforest_core::evidence_outcome mod evidence_outcome
 mod fforest_core::ids mod ids
@@ -1685,6 +1706,8 @@ struct fforest_core::cas::CasObject struct { pub root: fforest_core::ids::Digest
 struct fforest_core::cas::EncodedNode struct { pub digest: fforest_core::ids::Digest32, pub bytes: alloc::vec::Vec<u8> }
 struct fforest_core::cas::Node struct { .. }
 struct fforest_core::cas::VerifiedTree struct { pub object: fforest_core::cas::CasObject, pub objects: alloc::collections::btree::set::BTreeSet<fforest_core::ids::Digest32> }
+struct fforest_core::claim::TrackRecord struct { pub kind: alloc::string::String, pub subject: alloc::string::String, pub track: fforest_core::claim::track::Track }
+struct fforest_core::claim::track::TrackRecord struct { pub kind: alloc::string::String, pub subject: alloc::string::String, pub track: fforest_core::claim::track::Track }
 struct fforest_core::data_contract::CaptureCosts struct { pub implementation: fforest_core::money::amount::Money, pub transaction: fforest_core::money::amount::Money, pub working_capital: fforest_core::money::amount::Money, pub financing: fforest_core::money::amount::Money, pub inventory_exposure: fforest_core::money::amount::Money, pub counterparty_risk: fforest_core::money::amount::Money }
 struct fforest_core::data_contract::CauseProtocol struct { pub cause_code: fforest_core::units::known::Known<u16>, pub status_edition: alloc::string::String }
 struct fforest_core::data_contract::EcoUnitCode struct(pub alloc::string::String);
@@ -2142,6 +2165,21 @@ type fforest_core::units::GreenTons type = fforest_core::units::qty::Qty<fforest
 type fforest_core::units::OvenDryTons type = fforest_core::units::qty::Qty<fforest_core::units::qty::Mass, fforest_core::units::qty::MassOvenDry>
 ```
 
+### Research-track label (BD-600, ADR-TRACK-01, B3D-WP-18-03/-04)
+
+Additive post-freeze S0 addition to `fforest-core::claim`:
+- `Track { Qualified, UnqualifiedResearch }` (no `Default`; P-8 JSON and §30.6 TOML exact spellings
+  `"Qualified"` and `"UnqualifiedResearch"`, frozen golden at `tests/golden/track.json`).
+- `TrackRecord { kind, subject, track }` pinning the top-level `"track"` key (missing or unknown
+  `"track"` fails decode naming `track`).
+- `track_banner(Track) -> &'static str`: `"QUALIFIED"` for `Qualified` and
+  `"UNQUALIFIED RESEARCH: no authority, not gate evidence for a qualified scope"` for
+  `UnqualifiedResearch`.
+- Pure predicates: `admit_as_gate_evidence(Track, bool)` (240 exit 8 when `UnqualifiedResearch`
+  is offered to a non-research gate; research gates such as `GATE-SLICE-01` pass),
+  `admit_as_authority_input(Track)` (316 exit 7 for `UnqualifiedResearch`), and
+  `admit_realized(&WorldKind)` (114 exit 3 for `Sim` or `Replay`).
+
 ## Invariants and guards
 
 All civil days have exactly 86,400 seconds. Dates use the proleptic Gregorian calendar.
@@ -2225,6 +2263,11 @@ proposes the BD-051 refclass-list verb only when that verb is registered in the 
 `VerbTable`; otherwise it requires `<term_author>` input. Decoding reconstructs and validates
 every field from the locator against the active `VerbTable`.
 
+`claim::track` (BD-600, B3D-WP-18-03) refuses `FFOREST-REF-114` (exit 3) when `Sim` or `Replay`
+is offered as realized, `FFOREST-REF-240` (exit 8) when `UnqualifiedResearch` is offered as gate
+evidence to a non-research gate, and `FFOREST-REF-316` (exit 7) when `UnqualifiedResearch` is
+offered as an authority input.
+
 ## No claims
 
 These primitives do not claim calibrated forestry predictions, economic value, an admitted runtime
@@ -2241,6 +2284,9 @@ is empirically valid. No card corpus is seeded here; the three card goldens are 
 dimensionless fixtures. Unit references are checked for same-unit consistency, not silently
 admitted through a global registry. This slice supplies no sampler, numeric `apply_card`, `Claim`,
 `TransformCap`, calibration or decision-grade output.
+
+A `Track` value asserts nothing about model quality, calibration, or economic merit; only an
+admitted gate record qualifies an output.
 
 ## Stack, lifts and analogues
 

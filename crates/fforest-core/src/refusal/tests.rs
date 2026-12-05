@@ -82,10 +82,10 @@ fn generated_rows_equal_the_checked_catalogue() {
     let parsed =
         parse_owned_catalogue(include_str!("../../../../registries/refusals.toml")).unwrap();
     assert_eq!(parsed, catalogue());
-    assert_eq!(parsed.len(), 77);
+    assert_eq!(parsed.len(), 78);
     assert_eq!(
         parsed.iter().filter(|r| r.retired_by.is_empty()).count(),
-        76
+        77
     );
     assert_eq!(
         parsed
@@ -637,7 +637,7 @@ fn role_need_is_explicit_and_stale_evidence_preserves_digests() {
         .build()
         .unwrap();
     assert!(refusal.retryable());
-    assert_eq!(refusal.stale_refs(), &[stale.clone()]);
+    assert_eq!(refusal.stale_refs(), std::slice::from_ref(&stale));
     assert_eq!(
         canonical::from_bytes::<Refusal>(&canonical::to_bytes(&refusal).unwrap()).unwrap(),
         refusal

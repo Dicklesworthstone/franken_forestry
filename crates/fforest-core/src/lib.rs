@@ -5,6 +5,7 @@ pub mod authz;
 pub mod canonical;
 pub mod card_conventions;
 pub mod cas;
+pub mod claim;
 pub mod data_contract;
 pub mod evidence_outcome;
 pub mod ids;

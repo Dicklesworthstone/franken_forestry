@@ -25,7 +25,7 @@ Boundary module of `fforest-core` (§31.6) owning S0 authorization, confidential
 
 ### Frozen M0 public API slice (BD-059)
 
-Frozen as part of `fforest-core`'s M0 public API listing (`xtask api-listing fforest-core`, `api-listing fforest-core sha256:feb49b69d48a25ef1ad0cf644e37a14010b0a022dcc94122fbc5d43e0ccdd29f`); this module slice has 108 items (`sha256:90822df17391fbd31690df41b1527d2f279faeed9fb06c7a47b81061ebd8c744`):
+Frozen as part of `fforest-core`'s M0 public API listing (`xtask api-listing fforest-core`, `api-listing fforest-core sha256:903a32eabaeb242bc550281adffc1a6969a028f105b9e2ccb7ee44efbe173e04`); this module slice has 108 items (`sha256:90822df17391fbd31690df41b1527d2f279faeed9fb06c7a47b81061ebd8c744`):
 
 ```api-listing
 const fforest_core::authz::AllowedUse::ALL const: [Self; 5]

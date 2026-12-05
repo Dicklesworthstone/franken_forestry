@@ -609,9 +609,11 @@ pub(super) fn validate_refusal(refusal: &Refusal, verbs: &VerbTable) -> Result<(
     let expected_what = teaching
         .as_ref()
         .map_or(row.what.as_str(), |(what, _)| what);
+    let expected_retry_after_s =
+        super::dynamic_retry_after_s(inner.code, &inner.where_)?.or(row.retry_after_s);
     if inner.what != expected_what
         || inner.retryable != row.retryable
-        || inner.retry_after_s != row.retry_after_s
+        || inner.retry_after_s != expected_retry_after_s
         || inner.docs != row.docs
     {
         return Err(invalid(

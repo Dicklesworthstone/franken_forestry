@@ -619,11 +619,13 @@ impl RefusalBuilder<'_> {
         } else {
             self.typo.or(resolved.fix_cmd)
         };
+        let retry_after_s =
+            dynamic_retry_after_s(self.row.code, &self.where_)?.or(self.row.retry_after_s);
         let refusal = Refusal {
             inner: Box::new(RefusalInner {
                 code: self.row.code,
                 retryable: self.row.retryable,
-                retry_after_s: self.row.retry_after_s,
+                retry_after_s,
                 what,
                 where_: self.where_,
                 why: self.why,
@@ -638,6 +640,31 @@ impl RefusalBuilder<'_> {
         commands::validate_refusal(&refusal, self.verbs)?;
         Ok(refusal)
     }
+}
+
+pub(super) fn dynamic_retry_after_s(
+    code: RefusalCode,
+    where_: &Locator,
+) -> Result<Option<u32>, RefusalError> {
+    if code != RefusalCode(629) {
+        return Ok(None);
+    }
+    let mut found: Option<u32> = None;
+    for seg in where_.as_str().split('.') {
+        if let Some(raw) = seg.strip_prefix("retry_after_s=") {
+            if found.is_some() {
+                return Err(invalid("retry_after_s", "duplicate retry_after_s segment"));
+            }
+            let secs: u32 = raw
+                .parse()
+                .map_err(|_| invalid("retry_after_s", "expected canonical u32 seconds"))?;
+            if secs.to_string() != raw {
+                return Err(invalid("retry_after_s", "expected canonical u32 seconds"));
+            }
+            found = Some(secs);
+        }
+    }
+    Ok(found)
 }
 
 fn context_teaching(

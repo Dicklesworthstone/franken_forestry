@@ -215,8 +215,8 @@ pub(super) fn validate_row(row: &RefusalRow) -> Result<(), RefusalError> {
     let expected_exit = match row.code.0 {
         110 => 2,
         245 => 5,
-        214 | 217 | 223 | 227 | 238 | 241 => 6,
-        247 | 304 | 308 | 316 | 319 | 325 | 329 | 330 => 7,
+        214 | 217 | 223 | 227 | 238 | 241 | 625 | 626 | 627 | 629 => 6,
+        247 | 304 | 308 | 316 | 319 | 325 | 329 | 330 | 618 => 7,
         101 | 165 | 218 | 219 | 233 | 240 | 246 | 701 => 8,
         711 => 3,
         _ => 3,
@@ -227,10 +227,11 @@ pub(super) fn validate_row(row: &RefusalRow) -> Result<(), RefusalError> {
             "exit differs from the fixed code-to-exit mapping",
         ));
     }
-    if row.retryable != (row.code == REF_214) || row.retry_after_s.is_some() {
+    let expected_retryable = row.code == REF_214 || row.code == RefusalCode(629);
+    if row.retryable != expected_retryable || row.retry_after_s.is_some() {
         return Err(invalid(
             "retryable",
-            "completed rows only retry 214 and have no retry delay",
+            "completed rows only retry 214/629 and have no static retry delay",
         ));
     }
     if row.what != row.name {

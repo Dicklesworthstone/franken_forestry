@@ -82,10 +82,10 @@ fn generated_rows_equal_the_checked_catalogue() {
     let parsed =
         parse_owned_catalogue(include_str!("../../../../registries/refusals.toml")).unwrap();
     assert_eq!(parsed, catalogue());
-    assert_eq!(parsed.len(), 78);
+    assert_eq!(parsed.len(), 84);
     assert_eq!(
         parsed.iter().filter(|r| r.retired_by.is_empty()).count(),
-        77
+        83
     );
     assert_eq!(
         parsed
@@ -93,7 +93,7 @@ fn generated_rows_equal_the_checked_catalogue() {
             .filter(|r| r.retryable)
             .map(|r| r.code)
             .collect::<Vec<_>>(),
-        [REF_214]
+        [REF_214, RefusalCode(629)]
     );
     assert_eq!(
         row(RefusalCode(227)).unwrap().retired_by,
@@ -658,6 +658,21 @@ fn role_need_is_explicit_and_stale_evidence_preserves_digests() {
         })
         .is_err()
     );
+    let refusal629 = Refusal::at(
+        RefusalCode(629),
+        "sealer.receipt.not_released.retry_after_s=2",
+    )
+    .unwrap();
+    assert_eq!(refusal629.exit(), ExitCode(6));
+    assert!(refusal629.retryable());
+    assert_eq!(refusal629.retry_after_s(), Some(2));
+    assert_eq!(
+        canonical::from_bytes::<Refusal>(&canonical::to_bytes(&refusal629).unwrap()).unwrap(),
+        refusal629
+    );
+    let mut tampered629 = refusal629.to_value();
+    replace(&mut tampered629, "retry_after_s", Value::Int(99));
+    assert_rejected(&tampered629);
 }
 #[test]
 fn existing_core_errors_have_safe_structured_conversions() {

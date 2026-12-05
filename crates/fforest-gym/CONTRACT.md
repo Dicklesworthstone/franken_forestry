@@ -185,6 +185,42 @@ checked policy through two annual steps and reproduces its trace after
 restoration using explicitly synthetic growth, survival and guard inputs.
 Execution results belong to the test run, not to these source declarations.
 
+### BL-6 micro-basket ownership schedule
+
+`baselines::solve_micro_basket` exhausts the hold-or-final-cut alternatives for
+each supplied stand (partial BD-238, §27.8). The objective maximizes total
+incremental opening PV over hold, in whole USD cents on the supplied money
+basis. Alternative values include the supplied economics of any replanting.
+The driver supplies whole merchantable cubic metres for each stand/period
+alternative, inclusive period bounds, an optional maximum change between
+consecutive periods and undirected adjacency pairs with a minimum separation
+in annual periods. A separation of one prevents same-period harvests. Each
+alternative represents a cut already considered eligible in that period.
+Source and availability bind the assumptions before the first decision.
+
+The result retains the canonical stand choices, annual totals, objective,
+examined and feasible counts, problem digest and controller identity. The
+problem, solution and controller state each use the FMT-CAS-1 root of a
+canonical P-8 object containing `kind`, `version` (1) and `body`. Their
+respective kinds are `MicroBasketProblem`, `MicroBasketSolution` and
+`MicroBasketControllerState`. The solution cites its problem and the
+controller state cites its schedule and next period. Ties
+select the lexicographically first stand-id-ordered roster with hold before
+cuts and earlier periods first. Exhausting a problem with no feasible roster
+returns its digest and count. The kernel reserves one solver iteration per
+roster up front and polls cancellation during enumeration. Limits are 16
+stands, 16 periods and one million rosters.
+
+The schedule implements `env::Controller` and requires consecutive ownership
+epochs. It proposes a final cut in the supplied age window with on-site slash
+and optionally a same-epoch bare-root CMC replant. Environment guards, actual
+tree removals, survival, and obligation checks run at execution. Forecast
+volume and incremental PV remain supplied planning quantities. This controller
+covers local discovery; the registered frozen slate, multi-draw schedule
+checker, M2 face topology and realized cash scoring have separate contracts.
+Run `cargo run -p fforest-gym --example micro_basket` to solve the two-stand
+case and advance both selected cuts through the annual forest environment.
+
 ### Supplied bounded comparisons
 
 `score` implements the fixed-n raw paired-mean `bounded-mean-1` numerical

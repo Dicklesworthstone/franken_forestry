@@ -263,6 +263,27 @@ pub struct NoticeEntry {
     pub change_note: Option<String>,
 }
 
+impl Canonical for NoticeEntry {
+    fn to_value(&self) -> Value {
+        obj([
+            ("change_note", self.change_note.to_value()),
+            ("licence_id", self.licence_id.to_value()),
+            ("source_id", self.source_id.to_value()),
+            ("text", self.text.to_value()),
+        ])
+    }
+
+    fn from_value(value: &Value) -> Result<Self, Error> {
+        require_fields(value, &["change_note", "licence_id", "source_id", "text"])?;
+        Ok(Self {
+            change_note: read(value, "change_note")?,
+            licence_id: read(value, "licence_id")?,
+            source_id: read(value, "source_id")?,
+            text: read(value, "text")?,
+        })
+    }
+}
+
 /// Per-source licence terms and obligations (§33.4, BD-030).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SourceObligation {
@@ -274,6 +295,63 @@ pub struct SourceObligation {
     pub notice: Option<NoticeEntry>,
     pub entitlement: Option<Digest32>,
     pub lineage: Vec<String>,
+}
+
+impl Canonical for SourceObligation {
+    fn to_value(&self) -> Value {
+        let isolation = match self.isolation {
+            None => Value::Null,
+            Some((boundary, max_bytes)) => {
+                Value::Array(vec![boundary.to_value(), (max_bytes as u64).to_value()])
+            }
+        };
+        obj([
+            ("entitlement", self.entitlement.to_value()),
+            ("isolation", isolation),
+            ("lineage", self.lineage.to_value()),
+            ("notice", self.notice.to_value()),
+            ("terms_sha256", self.terms_sha256.to_value()),
+            ("terms_version", self.terms_version.to_value()),
+            ("tier", self.tier.to_value()),
+            ("uses", self.uses.to_value()),
+        ])
+    }
+
+    fn from_value(value: &Value) -> Result<Self, Error> {
+        require_fields(
+            value,
+            &[
+                "entitlement",
+                "isolation",
+                "lineage",
+                "notice",
+                "terms_sha256",
+                "terms_version",
+                "tier",
+                "uses",
+            ],
+        )?;
+        let isolation = match value.get("isolation").expect("validated") {
+            Value::Null => None,
+            Value::Array(items) if items.len() == 2 => {
+                let boundary = IsolationBoundary::from_value(&items[0])?;
+                let max_bytes = usize::try_from(u64::from_value(&items[1])?)
+                    .map_err(|_| Error::new(0, "isolation max_verbatim_bytes exceeds usize"))?;
+                Some((boundary, max_bytes))
+            }
+            _ => return Err(Error::new(0, "isolation must be null or [boundary, bytes]")),
+        };
+        Ok(Self {
+            terms_sha256: read(value, "terms_sha256")?,
+            terms_version: read(value, "terms_version")?,
+            tier: read(value, "tier")?,
+            uses: read(value, "uses")?,
+            isolation,
+            notice: read(value, "notice")?,
+            entitlement: read(value, "entitlement")?,
+            lineage: read(value, "lineage")?,
+        })
+    }
 }
 
 /// Error returned when two `SourceObligation` entries for the same source disagree on immutable terms
@@ -300,6 +378,39 @@ impl std::error::Error for LicenceJoinError {}
 pub struct LicenceSet {
     pub tiers: BTreeSet<LicenceTierKey>,
     pub sources: BTreeMap<String, SourceObligation>,
+}
+
+impl Canonical for LicenceSet {
+    fn to_value(&self) -> Value {
+        let sources = Value::Object(
+            self.sources
+                .iter()
+                .map(|(k, v)| (k.clone(), v.to_value()))
+                .collect(),
+        );
+        obj([("sources", sources), ("tiers", self.tiers.to_value())])
+    }
+
+    fn from_value(value: &Value) -> Result<Self, Error> {
+        require_fields(value, &["sources", "tiers"])?;
+        let tiers = BTreeSet::<LicenceTierKey>::from_value(value.get("tiers").expect("validated"))?;
+        let raw_sources = value
+            .get("sources")
+            .expect("validated")
+            .as_object()
+            .ok_or_else(|| Error::new(0, "LicenceSet.sources must be an object"))?;
+        let mut sources = BTreeMap::new();
+        for (k, v) in raw_sources {
+            if !crate::ids::valid_key(k) {
+                return Err(Error::new(0, "invalid source id in LicenceSet.sources"));
+            }
+            let ob = SourceObligation::from_value(v)?;
+            if sources.insert(k.clone(), ob).is_some() {
+                return Err(Error::new(0, "duplicate source id in LicenceSet.sources"));
+            }
+        }
+        Ok(Self { tiers, sources })
+    }
 }
 
 impl LicenceSet {

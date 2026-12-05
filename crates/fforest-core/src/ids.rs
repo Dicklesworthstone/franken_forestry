@@ -379,6 +379,37 @@ pub enum Milestone {
     M3,
     M4,
 }
+impl Milestone {
+    pub const ALL: &'static [Self] = &[Self::M0, Self::M1, Self::M2, Self::M3, Self::M4];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::M0 => "M0",
+            Self::M1 => "M1",
+            Self::M2 => "M2",
+            Self::M3 => "M3",
+            Self::M4 => "M4",
+        }
+    }
+}
+impl fmt::Display for Milestone {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+impl FromStr for Milestone {
+    type Err = IdError;
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "M0" => Ok(Self::M0),
+            "M1" => Ok(Self::M1),
+            "M2" => Ok(Self::M2),
+            "M3" => Ok(Self::M3),
+            "M4" => Ok(Self::M4),
+            _ => Err(bad("Milestone")),
+        }
+    }
+}
 pub type GateRecordId = Digest32;
 
 #[derive(Clone, Debug, Eq, PartialEq)]

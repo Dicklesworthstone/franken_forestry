@@ -143,7 +143,7 @@ fn run_batch() -> bool {
         0,
     );
 
-    // 5. registry_validate on embedded registry -> ok (21 seeded units including kg C, tC, tCO2e)
+    // 5. registry_validate on embedded registry -> ok (30 seeded units: 21 core + 9 BD-449 card SI rows)
     let emb_bytes = include_bytes!("../../../registries/units.toml");
     let count5 = reg.units().count();
     let obs5 = format!(
@@ -152,14 +152,14 @@ fn run_batch() -> bool {
         reg.row(MeasUnit(19)).and_then(|r| r.si).map(|r| r.to_string()),
         reg.row(MeasUnit(20)).and_then(|r| r.si).map(|r| r.to_string()),
     );
-    let pass5 = count5 == 21
+    let pass5 = count5 == 30
         && reg.row(MeasUnit(18)).and_then(|r| r.si) == Some(Ratio::ONE)
         && reg.row(MeasUnit(19)).and_then(|r| r.si) == Some(Ratio::new(1000, 1).unwrap())
         && reg.row(MeasUnit(20)).is_some_and(|r| r.si.is_none());
     ok &= emit(
         "registry_validate_embedded",
         emb_bytes,
-        "ok units=21 with Carbon kg C=1/1, tC=1000/1, tCO2e=none",
+        "ok units=30 with Carbon kg C=1/1, tC=1000/1, tCO2e=none",
         &obs5,
         pass5,
         0,

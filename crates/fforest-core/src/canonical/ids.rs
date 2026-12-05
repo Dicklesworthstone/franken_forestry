@@ -547,6 +547,53 @@ impl super::Canonical for crate::ids::FootprintRef {
     }
 }
 
+impl Canonical for Milestone {
+    fn to_value(&self) -> Value {
+        Value::str(self.as_str())
+    }
+
+    fn from_value(value: &Value) -> Result<Self, Error> {
+        wire_text(value, "Milestone")?
+            .parse()
+            .map_err(|_| invalid("Milestone"))
+    }
+}
+
+impl Canonical for OracleId {
+    fn to_value(&self) -> Value {
+        match self {
+            Self::Tool { row } => super::variant("Tool", obj([("row", row.to_value())])),
+            Self::Published { source } => {
+                super::variant("Published", obj([("source", source.to_value())]))
+            }
+        }
+    }
+
+    fn from_value(value: &Value) -> Result<Self, Error> {
+        let fields = value
+            .as_object()
+            .filter(|f| f.len() == 1)
+            .ok_or_else(|| Error::new(0, "OracleId must be a one-key variant object"))?;
+        let (tag, payload) = &fields[0];
+        match tag.as_str() {
+            "Tool" => {
+                require_fields(payload, &["row"])?;
+                let row = String::from_value(payload.get("row").expect("validated"))?;
+                if !valid_key(&row) {
+                    return Err(invalid("OracleId::Tool.row"));
+                }
+                Ok(Self::Tool { row })
+            }
+            "Published" => {
+                require_fields(payload, &["source"])?;
+                let source = SourceId::from_value(payload.get("source").expect("validated"))?;
+                Ok(Self::Published { source })
+            }
+            _ => Err(Error::new(0, "unknown OracleId variant")),
+        }
+    }
+}
+
 impl crate::ids::PrincipalId {
     /// §12.4 / B3D-WP-01a-18: BLAKE3 `derive_key("PrincipalId")` over the P-8 canonical Principal bytes.
     pub fn of(principal: &crate::ids::Principal) -> Result<Self, super::Error> {

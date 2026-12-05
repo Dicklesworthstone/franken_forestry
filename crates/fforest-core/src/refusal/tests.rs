@@ -82,10 +82,10 @@ fn generated_rows_equal_the_checked_catalogue() {
     let parsed =
         parse_owned_catalogue(include_str!("../../../../registries/refusals.toml")).unwrap();
     assert_eq!(parsed, catalogue());
-    assert_eq!(parsed.len(), 84);
+    assert_eq!(parsed.len(), 96);
     assert_eq!(
         parsed.iter().filter(|r| r.retired_by.is_empty()).count(),
-        83
+        95
     );
     assert_eq!(
         parsed
@@ -200,7 +200,7 @@ fn writer_fence_golden_bytes_preserve_the_wire_contract() {
 }
 #[test]
 fn no_unknown_incomplete_or_retired_envelope_can_be_emitted() {
-    for code in [112, 227, 258, 999, 0, 1000] {
+    for code in [112, 227, 260, 999, 0, 1000] {
         assert!(
             Refusal::at(RefusalCode(code), "argument").is_err(),
             "{code}"

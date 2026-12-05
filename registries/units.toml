@@ -124,6 +124,60 @@ dimension = "Dimensionless"
 si = "1/1"
 bases = []
 
+[[unit]]
+id = 22
+dimension = "Stress"
+si = "1/1"
+bases = []
+
+[[unit]]
+id = 23
+dimension = "Density"
+si = "1/1"
+bases = []
+
+[[unit]]
+id = 24
+dimension = "Force"
+si = "1/1"
+bases = []
+
+[[unit]]
+id = 25
+dimension = "EnergyDensity"
+si = "1/1"
+bases = []
+
+[[unit]]
+id = 26
+dimension = "SpecificHeat"
+si = "1/1"
+bases = []
+
+[[unit]]
+id = 27
+dimension = "ThermalConductivity"
+si = "1/1"
+bases = []
+
+[[unit]]
+id = 28
+dimension = "Temperature"
+si = "1/1"
+bases = []
+
+[[unit]]
+id = 29
+dimension = "InvTemp"
+si = "1/1"
+bases = []
+
+[[unit]]
+id = 30
+dimension = "InvTemp2"
+si = "1/1"
+bases = []
+
 [[constant]]
 id = "ft-to-m"
 from = 6

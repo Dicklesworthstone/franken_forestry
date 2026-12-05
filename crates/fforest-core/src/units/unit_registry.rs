@@ -561,7 +561,7 @@ mod tests {
     #[test]
     fn seeded_catalogue_has_exact_definitions() {
         let r = UnitRegistry::embedded().unwrap();
-        assert_eq!(r.units().count(), 21);
+        assert_eq!(r.units().count(), 30);
         for (i, u) in r.units().enumerate() {
             assert_eq!(u.id, MeasUnit(i as u32 + 1));
         }

@@ -296,13 +296,36 @@ nodes hashed under `FMT-CAS-1/node`, with a single leaf wrapped under a level-1 
 normative §12.4 all-zero payload roots (0 B, 1 B, 4 MiB, 4 MiB + 1 B, 100 MiB) and the 2,145-byte 65-edge spill
 layout in `fforest_core::cas::tests::five_golden_roots`.
 
+### Assurance wire codecs (BD-270, BD-271, BD-449)
+
+`assurance` supplies the pure S0 persisted wire types and canonical P-8 codecs for `FMT-GATE-1`
+(`ClaimType`, `Verdict`, `GitObjectId`, `GateRun`, `GateDef`, `parse_gates_toml`, `check_gate_registry`),
+`FMT-GATEREC-1` (`GateMeasurementRecord`), `FMT-GATEADD-1` (`GateAddendum`), `FMT-ORACLE-1`
+(`OracleCaptureRecord`, `oracle_manifest_digest`, `oracle_inputs_digest`, `oracle_outputs_digest`),
+and `FMT-CARDPIN-1` (`CardPin`, `CardPinFile`), alongside `Canonical` implementations for `Milestone`,
+`OracleId`, `NoticeEntry`, `SourceObligation`, and `LicenceSet` (B3D-WP-08-08, B3D-LEAD-21a).
+`registries/units.toml` appends the nine SI-coherent card units (`22..=30`, `si = "1/1"`) for Stress,
+Density, Force, EnergyDensity, SpecificHeat, ThermalConductivity, Temperature, InvTemp, and InvTemp2.
+S0 holds only wire decoding and hashing; gate revalidation, projections, and oracle capture replay
+live in T `fforest-verify::{gates,testpit}`.
+
 ### Frozen M0 public API (BD-059)
 
 Pinned toolchain rustdoc JSON listing (`xtask api-listing fforest-core`, B3D-WP-01b-18):
 
-- `api-listing fforest-core sha256:903a32eabaeb242bc550281adffc1a6969a028f105b9e2ccb7ee44efbe173e04`
+- `api-listing fforest-core sha256:4d80ca8efd592a9b4dd729a502704d03e068ac66efba07116e321947b871c549`
 
 ```api-listing
+const fforest_core::assurance::ClaimType::ALL const: &'static [Self]
+const fforest_core::assurance::FMT_CARDPIN_DOMAIN const: &str
+const fforest_core::assurance::FMT_CARDPIN_FILE_DOMAIN const: &str
+const fforest_core::assurance::FMT_GATEADD_DOMAIN const: &str
+const fforest_core::assurance::FMT_GATEREC_DOMAIN const: &str
+const fforest_core::assurance::FMT_GATE_DOMAIN const: &str
+const fforest_core::assurance::FMT_ORACLE_DOMAIN const: &str
+const fforest_core::assurance::FMT_ORACLE_INPUTS_DOMAIN const: &str
+const fforest_core::assurance::FMT_ORACLE_OUTPUTS_DOMAIN const: &str
+const fforest_core::assurance::Verdict::ALL const: &'static [Self]
 const fforest_core::authz::AllowedUse::ALL const: [Self; 5]
 const fforest_core::authz::FMT_RATIFY_DOMAIN const: &str
 const fforest_core::authz::FMT_RATIFY_PLAN_LINE_DOMAIN const: &str
@@ -344,6 +367,7 @@ const fforest_core::ids::CELL_GYM const: fforest_core::ids::LedgerCell
 const fforest_core::ids::CELL_OBL const: fforest_core::ids::LedgerCell
 const fforest_core::ids::CELL_PLAN const: fforest_core::ids::LedgerCell
 const fforest_core::ids::CELL_QUAR const: fforest_core::ids::LedgerCell
+const fforest_core::ids::Milestone::ALL const: &'static [Self]
 const fforest_core::kernelctl::WorkBudget::ZERO const: Self
 const fforest_core::lift::det::ASIN_ULP_BUDGET const: u64
 const fforest_core::lift::det::ATAN_ULP_BUDGET const: u64
@@ -431,6 +455,8 @@ const fforest_core::refusal::REF_246 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_247 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_248 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_257 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_258 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_259 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_304 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_308 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_316 const: fforest_core::refusal::RefusalCode
@@ -441,6 +467,16 @@ const fforest_core::refusal::REF_330 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_490 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_491 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_492 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_526 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_527 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_529 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_530 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_531 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_532 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_533 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_537 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_538 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_539 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_701 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_711 const: fforest_core::refusal::RefusalCode
 const fforest_core::registry::EXIT_CODE const: i32
@@ -459,6 +495,9 @@ const fforest_core::units::LogRule::FAMILY const: &'static str
 const fforest_core::units::QuantityKind::ALL const: &'static [Self]
 const fforest_core::units::Ratio::ONE const: Self
 const fforest_core::units::Ratio::ZERO const: Self
+enum fforest_core::assurance::ClaimType enum { Discipline, Security, Parity, KnownAnswer, RobustValue, Reconciliation, Performance }
+enum fforest_core::assurance::GitObjectId enum { Sha1([u8; 20]), Sha256([u8; 32]) }
+enum fforest_core::assurance::Verdict enum { Pass, Fail, Indeterminate, Pending, NotApplicable }
 enum fforest_core::authz::AllowedUse enum { Ingest, Fit, Derive, PublicRelease, RawRedistribute }
 enum fforest_core::authz::BanReason enum { PaidProprietarySeries, TmsRepublishedExtension, ExchangeMarketDataNoLic, ShareAlikeDatabaseTaint, NonCommercialPlatformTos, RestrictedProvincialLicence }
 enum fforest_core::authz::BasketSide enum { Buy, Sell }
@@ -586,6 +625,37 @@ enum fforest_core::units::UnitsError enum { ZeroDenominator, Overflow, NonCanoni
 enum fforest_core::units::UnknownWhy enum { NoEvidence, NoCrosswalkRow, OutsideMirror, Unrecorded }
 enum fforest_core::units::VolumeKind enum { Solid, Stacked }
 enum fforest_core::units::logrule::RendererStatus enum { Pinned { sha256: fforest_core::ids::Sha256 }, Unpinned }
+fn fforest_core::assurance::CardPin::digest fn(&self) -> core::result::Result<fforest_core::ids::Digest32, fforest_core::canonical::Error>
+fn fforest_core::assurance::CardPin::digest_of_bytes fn(bytes: &[u8]) -> fforest_core::ids::Digest32
+fn fforest_core::assurance::CardPin::from_p8 fn(bytes: &[u8]) -> core::result::Result<Self, fforest_core::canonical::Error>
+fn fforest_core::assurance::CardPin::to_p8 fn(&self) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::canonical::Error>
+fn fforest_core::assurance::CardPinFile::file_digest fn(raw_bytes: &[u8]) -> fforest_core::ids::Digest32
+fn fforest_core::assurance::ClaimType::as_str const fn(self) -> &'static str
+fn fforest_core::assurance::GateAddendum::digest fn(&self) -> core::result::Result<fforest_core::ids::Digest32, fforest_core::canonical::Error>
+fn fforest_core::assurance::GateAddendum::digest_of_bytes fn(bytes: &[u8]) -> fforest_core::ids::Digest32
+fn fforest_core::assurance::GateAddendum::from_p8 fn(bytes: &[u8]) -> core::result::Result<Self, fforest_core::canonical::Error>
+fn fforest_core::assurance::GateAddendum::to_p8 fn(&self) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::canonical::Error>
+fn fforest_core::assurance::GateDef::definition_digest fn(&self) -> core::result::Result<fforest_core::ids::Digest32, fforest_core::canonical::Error>
+fn fforest_core::assurance::GateDef::from_p8 fn(bytes: &[u8]) -> core::result::Result<Self, fforest_core::canonical::Error>
+fn fforest_core::assurance::GateDef::to_p8 fn(&self) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::canonical::Error>
+fn fforest_core::assurance::GateMeasurementRecord::from_p8 fn(bytes: &[u8]) -> core::result::Result<Self, fforest_core::canonical::Error>
+fn fforest_core::assurance::GateMeasurementRecord::id fn(&self) -> core::result::Result<fforest_core::ids::GateRecordId, fforest_core::canonical::Error>
+fn fforest_core::assurance::GateMeasurementRecord::id_of_bytes fn(bytes: &[u8]) -> fforest_core::ids::GateRecordId
+fn fforest_core::assurance::GateMeasurementRecord::to_p8 fn(&self) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::canonical::Error>
+fn fforest_core::assurance::GateRun::slot fn(&self) -> (fforest_core::ids::Milestone, &str)
+fn fforest_core::assurance::GitObjectId::parse fn(s: &str) -> core::option::Option<Self>
+fn fforest_core::assurance::GitObjectId::to_hex fn(self) -> alloc::string::String
+fn fforest_core::assurance::OracleCaptureRecord::from_p8 fn(bytes: &[u8]) -> core::result::Result<Self, fforest_core::canonical::Error>
+fn fforest_core::assurance::OracleCaptureRecord::has_valid_tool_sha_shape fn(&self) -> bool
+fn fforest_core::assurance::OracleCaptureRecord::id fn(&self) -> core::result::Result<fforest_core::ids::Digest32, fforest_core::canonical::Error>
+fn fforest_core::assurance::OracleCaptureRecord::id_of_bytes fn(bytes: &[u8]) -> fforest_core::ids::Digest32
+fn fforest_core::assurance::OracleCaptureRecord::to_p8 fn(&self) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::canonical::Error>
+fn fforest_core::assurance::Verdict::as_str const fn(self) -> &'static str
+fn fforest_core::assurance::check_gate_registry fn(rows: &[fforest_core::assurance::GateDef]) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_core::assurance::oracle_inputs_digest fn(entries: &[(&str, fforest_core::ids::Sha256)]) -> core::result::Result<fforest_core::ids::Digest32, fforest_core::canonical::Error>
+fn fforest_core::assurance::oracle_manifest_digest fn(domain: &'static str, entries: &[(&str, fforest_core::ids::Sha256)]) -> core::result::Result<fforest_core::ids::Digest32, fforest_core::canonical::Error>
+fn fforest_core::assurance::oracle_outputs_digest fn(entries: &[(&str, fforest_core::ids::Sha256)]) -> core::result::Result<fforest_core::ids::Digest32, fforest_core::canonical::Error>
+fn fforest_core::assurance::parse_gates_toml fn(file: &str, bytes: &[u8]) -> core::result::Result<alloc::vec::Vec<fforest_core::assurance::GateDef>, fforest_core::refusal::Refusal>
 fn fforest_core::authz::ClassCommitment::digest fn(&self) -> fforest_core::ids::Digest32
 fn fforest_core::authz::ClassCommitment::id fn(&self) -> &str
 fn fforest_core::authz::ClassCommitment::new fn(id: impl core::convert::Into<alloc::string::String>, digest: fforest_core::ids::Digest32) -> Self
@@ -909,6 +979,7 @@ fn fforest_core::ids::MethodEditionId::as_str fn(&self) -> &str
 fn fforest_core::ids::MethodEditionId::new fn(value: impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, fforest_core::ids::IdError>
 fn fforest_core::ids::MetricRef::as_str fn(&self) -> &str
 fn fforest_core::ids::MetricRef::new fn(value: impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, fforest_core::ids::IdError>
+fn fforest_core::ids::Milestone::as_str const fn(self) -> &'static str
 fn fforest_core::ids::MixRuleId::as_str fn(&self) -> &str
 fn fforest_core::ids::MixRuleId::new fn(value: impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, fforest_core::ids::IdError>
 fn fforest_core::ids::ModelId::as_str fn(&self) -> &str
@@ -1633,6 +1704,7 @@ fn fforest_core::units::moisture::oven_dry_from_green fn<R: fforest_core::units:
 fn fforest_core::units::moisture::wet_from_dry fn(mc_db: fforest_core::units::ratio::Ratio) -> core::result::Result<fforest_core::units::ratio::Ratio, fforest_core::units::UnitsError>
 fn fforest_core::units::render_log_rule fn<R: fforest_core::units::qty::LogRule>(edition: &fforest_core::units::RuleEditionId, _merch: &fforest_core::units::MerchSpecId, _log: &fforest_core::units::logrule::LogDims, reg: &fforest_core::units::unit_registry::UnitRegistry) -> core::result::Result<fforest_core::units::boardfeet::LogScaleBoardFeet<R>, fforest_core::refusal::Refusal>
 fn fforest_core::units::renderer_status fn(edition: &fforest_core::units::RuleEditionId, reg: &fforest_core::units::unit_registry::UnitRegistry) -> fforest_core::units::logrule::RendererStatus
+mod fforest_core::assurance mod assurance
 mod fforest_core::authz mod authz
 mod fforest_core::authz::eligibility mod eligibility
 mod fforest_core::authz::ratify mod ratify
@@ -1670,6 +1742,13 @@ mod fforest_core::time::tzif mod tzif
 mod fforest_core::units mod units
 mod fforest_core::units::logrule mod logrule
 mod fforest_core::units::moisture mod moisture
+struct fforest_core::assurance::CardPin struct { pub fsim_rev: alloc::string::String, pub files: alloc::vec::Vec<fforest_core::assurance::CardPinFile> }
+struct fforest_core::assurance::CardPinFile struct { pub path: alloc::string::String, pub git_blob_hex: alloc::string::String, pub digest: fforest_core::ids::Digest32, pub rows: alloc::vec::Vec<u32> }
+struct fforest_core::assurance::GateAddendum struct { pub prior: fforest_core::ids::GateRecordId, pub study: fforest_core::ids::Digest32, pub new_evidence: fforest_core::ids::Digest32, pub checked_at: fforest_core::authz::ratify::AnchoredTime, pub verdict: fforest_core::assurance::Verdict, pub assessment: fforest_core::ids::Digest32, pub approved_by: fforest_core::ids::Principal }
+struct fforest_core::assurance::GateDef struct { pub id: fforest_core::ids::GateId, pub claim: fforest_core::assurance::ClaimType, pub owner: fforest_core::ids::SectionRef, pub runs: alloc::vec::Vec<fforest_core::assurance::GateRun>, pub threshold: alloc::string::String, pub alias_of: core::option::Option<fforest_core::ids::GateId>, pub arms: alloc::vec::Vec<fforest_core::ids::KillId>, pub alpha: core::option::Option<fforest_core::units::ratio::Ratio>, pub operating_curve: alloc::vec::Vec<(alloc::string::String, fforest_core::units::ratio::Ratio)> }
+struct fforest_core::assurance::GateMeasurementRecord struct { pub gate: fforest_core::ids::GateId, pub definition: fforest_core::ids::Digest32, pub scope: alloc::string::String, pub milestone: fforest_core::ids::Milestone, pub run: u32, pub alpha_run: core::option::Option<fforest_core::units::ratio::Ratio>, pub command: alloc::vec::Vec<alloc::string::String>, pub exit_code: i32, pub inputs: alloc::vec::Vec<fforest_core::ids::Digest32>, pub outputs: fforest_core::ids::Digest32, pub commit: fforest_core::assurance::GitObjectId, pub tree: fforest_core::assurance::GitObjectId, pub xtask_sha256: fforest_core::ids::Sha256, pub cargo_lock_sha256: fforest_core::ids::Sha256, pub host: fforest_core::ids::HostId, pub measurements: fforest_core::ids::Digest32, pub n: u64, pub n_eff: core::option::Option<fforest_core::units::ratio::Ratio>, pub synthetic: bool, pub verdict: fforest_core::assurance::Verdict, pub applicability_evidence: core::option::Option<fforest_core::ids::Digest32>, pub dispositions: alloc::vec::Vec<(fforest_core::ids::KillId, fforest_core::ids::Digest32)>, pub bead: fforest_core::ids::BeadId }
+struct fforest_core::assurance::GateRun struct { pub milestone: fforest_core::ids::Milestone, pub scope: alloc::string::String, pub applicability: core::option::Option<alloc::string::String> }
+struct fforest_core::assurance::OracleCaptureRecord struct { pub oracle: fforest_core::ids::OracleId, pub tool_sha256: core::option::Option<fforest_core::ids::Sha256>, pub version: alloc::string::String, pub platform: alloc::string::String, pub inputs: fforest_core::ids::Digest32, pub outputs: fforest_core::ids::Digest32, pub command: alloc::string::String, pub captured_by: fforest_core::ids::Principal, pub reviewed_by: core::option::Option<fforest_core::ids::Principal>, pub captured_at: fforest_core::time::ForestTime, pub licence: fforest_core::data_contract::LicenceSet, pub bead: fforest_core::ids::BeadId }
 struct fforest_core::authz::AnchoredTime struct { pub at: fforest_core::time::ForestTime, pub witness: core::option::Option<fforest_core::ids::Digest32> }
 struct fforest_core::authz::ClassCommitment struct { .. }
 struct fforest_core::authz::EligibilityDecision struct { pub kind: fforest_core::authz::eligibility::RealEligibility, pub scope: fforest_core::ids::Digest32, pub world: fforest_core::ids::context::WorldKind, pub basis: fforest_core::ids::Digest32, pub approved_by: fforest_core::ids::Principal, pub expires_at: fforest_core::authz::ratify::AnchoredTime, pub verdict: fforest_core::authz::eligibility::EligibilityVerdict }

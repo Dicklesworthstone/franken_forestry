@@ -16,6 +16,7 @@ use fforest_growth::inventory::GrowthInventory;
 use fforest_growth::state::GrowthState;
 use fforest_gym::Gym;
 use fforest_gym::arena::GymArena;
+use fforest_gym::arena::seal::GymArenaSeal;
 use fforest_gym::baselines::GymBaselines;
 use fforest_gym::env::GymEnv;
 use fforest_gym::gen::GymGen;

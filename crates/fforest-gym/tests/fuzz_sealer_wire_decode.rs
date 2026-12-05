@@ -7,8 +7,8 @@
 use fforest_gym::wire::{
     Budget, CallKind, CommitResult, ConfirmationRequest, Disposition, EstimateRequest, Quote,
     QuoteBody, Reason, Receipt, ReceiptCore, SealerAttestation, Tightening, TranscriptEntry,
-    TranscriptHead, decode_canonical_f64, decode_frame, decode_reply_frame, decode_request_frame,
-    parse_p8_ratio,
+    TranscriptHead, decode_canonical_f64_bits, decode_frame, decode_reply_frame,
+    decode_request_frame, parse_p8_ratio,
 };
 
 const FUZZ_INPUTS: u64 = 1_000_000;
@@ -92,7 +92,7 @@ fn fuzz_sealer_wire_decode_one_million_inputs_zero_panics() {
                 let _ = decode_frame(slice);
                 if len >= 8 {
                     let b: [u8; 8] = slice[..8].try_into().unwrap();
-                    let _ = decode_canonical_f64(b);
+                    let _ = decode_canonical_f64_bits(b);
                 }
                 if let Ok(s) = std::str::from_utf8(slice) {
                     let _ = parse_p8_ratio(s);

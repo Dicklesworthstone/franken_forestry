@@ -121,6 +121,12 @@ impl Fixture {
             .collect()
     }
 }
+
+impl Default for Fixture {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 static NEVER: NeverCancel = NeverCancel;
 pub fn control(iterations: u64) -> KernelCtl<'static> {
     KernelCtl {

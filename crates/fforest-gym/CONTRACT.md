@@ -1,9 +1,9 @@
 # fforest-gym contract
 
-Status: M0 sealer socket wire (BD-865), supplied policies, annual forest execution,
-partial operating-cash valuation and bounded paired comparisons implemented (partial
-BD-231/233/234/239/730). The sealed environment, authoritative policy/trace formats
-and arena remain planned.
+Status: M0 sealer socket wire (BD-865), arena in-process type seal (BD-084), supplied policies,
+annual forest execution, partial operating-cash valuation and bounded paired comparisons
+implemented (partial BD-231/233/234/239/730). The sealer binary, toy world, and authoritative
+policy/trace formats remain planned.
 
 ## Purpose, layer, closure and unlock
 
@@ -231,6 +231,13 @@ Signing preimages use `FMT-TRANSCRIPT-1/head\0` and `FMT-RECEIPT-1/attestation\0
 status `0` (result) or `1` (P-8 JSON of S0 `Refusal`). Golden fixtures live under
 `tests/golden/wire/`.
 
+### In-process type seal (BD-084)
+
+`fforest-gym::arena::seal` (layer E, re-exported at `fforest-gym::seal`, B3D-WP-02b-02) exposes
+opaque `SealKey` and `SealedTruth<T>` whose `mint` and `open` are `pub(in crate::arena)`. See
+[`arena/CONTRACT.md`](src/arena/CONTRACT.md) for the compile_fail doctests, positive twins,
+same-seed intrusion tests, wire non-leak tests, and the ADR-GYM-04 process-boundary caveat.
+
 ### Typed action projection
 
 wire::TierAction represents Stand, Sell, Reserve, Measure and Abstain
@@ -277,6 +284,25 @@ the policy, time, rung, opening/closing state digests, canonical actor
 observations and claim references, all per-tier visit counts, handled
 refusals and emitted declaration-order arguments. None is a certificate,
 registered policy, ledger event, calibrated claim or permission grant.
+
+### Convergence to authoritative formats
+
+- **Existing pure kernels:** `policy` (`CheckedPolicy`, `PolicyError`), `env`
+  (`AnnualEnvironment`, `ControllerFailure`, `EnvInitError`, `StepError`), and `score`
+  (`episode`, `bounded`), alongside M0 authoritative slices `wire` (`BD-865`) and `arena::seal`
+  (`BD-084`).
+- **Frozen legacy `FFOREST-SUPPLIED-*` domains (16, ratcheted by `xtask check-formats`):**
+  `FFOREST-SUPPLIED-ENV-1/{action,binding,checkpoint,plant-by,seed,state,step,trace}`,
+  `FFOREST-SUPPLIED-OPERATING-CASH-1/{action-expense,carry-expense,endpoint,expenses,report}`,
+  and `FFOREST-SUPPLIED-POLICY-1{,/decision,/state}`.
+- **Target authoritative B3 formats & beads:** `FMT-POLICY-1`, `FMT-GYMTRACE-1`, and
+  `FMT-WORLDSPEC-1` (`BD-230..249`; refusal block `601..629`).
+- **Refusal adapters:** `PolicyError::to_refusal`, `ControllerFailure::to_refusal`,
+  `EnvInitError::to_refusal`, and `StepError::to_refusal` emit owned S0 `Refusal` envelopes
+  directly once a target `601..629` code is promoted to owned, and deterministically emit an owned
+  M0 fallback code carrying `refNNN` in the locator prior to M2 promotion (never exit 1).
+- **Ratchet rule:** Legacy `FFOREST-SUPPLIED-*` domains may only retire as WP-07 B3 codecs land;
+  no new `FFOREST-SUPPLIED-*` domain is permitted.
 
 ## Invariants and guards
 

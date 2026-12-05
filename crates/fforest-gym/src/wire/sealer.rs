@@ -389,8 +389,11 @@ pub enum SealerReply {
 // §12 binary encoder / decoder primitives (B3D-WP-02a-01)
 // ---------------------------------------------------------------------------
 
-/// Encode an `f64` under the §12 binary rule: NaN and ±∞ refuse `218`; `-0.0` encodes as `+0.0`.
-pub fn encode_canonical_f64(value: f64) -> Result<[u8; 8], Refusal> {
+/// Encode IEEE-754 little-endian `f64` bits under the §12 binary rule: NaN and ±∞ refuse `218`;
+/// `-0.0` bits normalize to `+0.0` bits. Exposed via `u64` bit patterns so no bare `f64` crosses
+/// the crate's public boundary (`check-claims`).
+pub fn encode_canonical_f64_bits(bits: u64) -> Result<[u8; 8], Refusal> {
+    let value = f64::from_bits(bits);
     if !value.is_finite() {
         return Err(refuse_218("gym.wire.f64.nonfinite"));
     }
@@ -398,8 +401,9 @@ pub fn encode_canonical_f64(value: f64) -> Result<[u8; 8], Refusal> {
     Ok(normalized.to_bits().to_le_bytes())
 }
 
-/// Decode an `f64` under the §12 binary rule: NaN, ±∞, and raw `-0.0` bits refuse `218`.
-pub fn decode_canonical_f64(bytes: [u8; 8]) -> Result<f64, Refusal> {
+/// Decode IEEE-754 little-endian `f64` bits under the §12 binary rule: NaN, ±∞, and raw `-0.0`
+/// bits refuse `218`. Returns canonical finite IEEE-754 `u64` bits.
+pub fn decode_canonical_f64_bits(bytes: [u8; 8]) -> Result<u64, Refusal> {
     let bits = u64::from_le_bytes(bytes);
     if bits == (-0.0_f64).to_bits() {
         return Err(refuse_218("gym.wire.f64.negative_zero"));
@@ -408,7 +412,19 @@ pub fn decode_canonical_f64(bytes: [u8; 8]) -> Result<f64, Refusal> {
     if !val.is_finite() {
         return Err(refuse_218("gym.wire.f64.nonfinite"));
     }
-    Ok(val)
+    Ok(bits)
+}
+
+/// Encode an `f64` under the §12 binary rule: NaN and ±∞ refuse `218`; `-0.0` encodes as `+0.0`.
+#[allow(dead_code)]
+pub(crate) fn encode_canonical_f64(value: f64) -> Result<[u8; 8], Refusal> {
+    encode_canonical_f64_bits(value.to_bits())
+}
+
+/// Decode an `f64` under the §12 binary rule: NaN, ±∞, and raw `-0.0` bits refuse `218`.
+#[allow(dead_code)]
+pub(crate) fn decode_canonical_f64(bytes: [u8; 8]) -> Result<f64, Refusal> {
+    decode_canonical_f64_bits(bytes).map(f64::from_bits)
 }
 
 #[derive(Default)]
@@ -702,11 +718,10 @@ impl<'a> Decoder<'a> {
 
     fn vec_count(&mut self, min_elem_bytes: usize) -> Result<usize, Refusal> {
         let count = self.u32()? as usize;
-        let max_possible = if min_elem_bytes == 0 {
-            self.remaining()
-        } else {
-            self.remaining() / min_elem_bytes
-        };
+        let max_possible = self
+            .remaining()
+            .checked_div(min_elem_bytes)
+            .unwrap_or(self.remaining());
         if count > max_possible {
             return Err(refuse_218("gym.wire.short_vec"));
         }

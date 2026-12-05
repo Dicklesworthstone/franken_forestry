@@ -101,8 +101,8 @@ fn build_bundle() -> GoldenBundle {
         mem_mib: 4_096,
     };
     let tightening = Tightening {
-        min_effect: Some(usd(250_00)),
-        ni_margin: Some(usd(50_00)),
+        min_effect: Some(usd(25_000)),
+        ni_margin: Some(usd(5_000)),
         endpoints: vec![
             EndpointId::new("npv-after-tax").unwrap(),
             EndpointId::new("min-ending-stock").unwrap(),
@@ -426,8 +426,10 @@ fn collect_goldens(b: &GoldenBundle) -> Vec<(&'static str, Vec<u8>, String)> {
     ]
 }
 
+type CorruptChecker = fn(&[u8]) -> Result<(), Refusal>;
+
 fn verify_one(name: &str, bytes: &[u8], expected_digest: &str) -> Result<(), String> {
-    let (reencoded, actual_digest, check_corrupt): (Vec<u8>, String, fn(&[u8]) -> Result<(), Refusal>) =
+    let (reencoded, actual_digest, check_corrupt): (Vec<u8>, String, CorruptChecker) =
         match name {
             "budget" => {
                 let v = Budget::from_canonical(bytes).map_err(|e| e.to_string())?;

@@ -87,6 +87,10 @@ path = "fforest-gym::arena"
 layer = "E"
 
 [[module]]
+path = "fforest-gym::arena::seal"
+layer = "E"
+
+[[module]]
 path = "fforest-gym::baselines"
 layer = "K4"
 
@@ -253,6 +257,10 @@ to = "fforest-growth"
 [[edge]]
 from = "fforest-gym"
 to = "fforest-market::value"
+
+[[edge]]
+from = "fforest-gym::arena"
+to = "fforest-gym::arena::seal"
 
 [[edge]]
 from = "fforest-gym::baselines"

@@ -1,5 +1,7 @@
 //! Full-graph stub (BD-024): `fforest-gym::arena` (E).
 
+pub mod seal;
+
 use fforest_acctpack::Acctpack;
 use fforest_authz::Authz;
 use fforest_belief::Belief;
@@ -15,6 +17,7 @@ use fforest_growth::cards::GrowthCards;
 use fforest_growth::inventory::GrowthInventory;
 use fforest_growth::state::GrowthState;
 use crate::Gym;
+use crate::arena::seal::GymArenaSeal;
 use crate::baselines::GymBaselines;
 use crate::env::GymEnv;
 use crate::gen::GymGen;

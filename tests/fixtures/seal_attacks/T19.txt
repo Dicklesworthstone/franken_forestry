@@ -1,0 +1,4 @@
+id=T19
+phase=toy
+predicate=equal_release_slot
+description=Vary toy secrets with fixed public inputs and schedule; require exact equality of injected-clock release slot.

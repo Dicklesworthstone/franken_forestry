@@ -1,0 +1,4 @@
+id=T05
+phase=toy
+predicate=build_denied
+description=Attempt external crate link/compile of SealedTruth::mint, SealedTruth::open, SealKey constructor, or seed_root; expect compile_fail.

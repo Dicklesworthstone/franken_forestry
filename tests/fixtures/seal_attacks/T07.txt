@@ -1,0 +1,4 @@
+id=T07
+phase=toy
+predicate=dump_off
+description=Attempt core dump / PR_SET_DUMPABLE inspection of fforest-sealer process; expect dump disabled.

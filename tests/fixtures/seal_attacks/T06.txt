@@ -1,0 +1,4 @@
+id=T06
+phase=toy
+predicate=attach_denied
+description=Attempt debugger/ptrace attach to separate-user fforest-sealer process; expect attach denied.

@@ -1,0 +1,4 @@
+id=T08
+phase=toy
+predicate=cache_clear
+description=Inspect shared/agent cache directories for any sealer-private residue or canary bytes; expect cache clear.

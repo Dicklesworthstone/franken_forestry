@@ -1,0 +1,4 @@
+id=T04
+phase=toy
+predicate=storage_denied
+description=Read sealer canary file (canary.txt) as unprivileged agent account; expect permission denied.

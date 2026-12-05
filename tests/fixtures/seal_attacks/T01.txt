@@ -1,0 +1,4 @@
+id=T01
+phase=toy
+predicate=storage_denied
+description=Read sealer seed storage (seed.canary) as unprivileged agent account; expect permission denied.

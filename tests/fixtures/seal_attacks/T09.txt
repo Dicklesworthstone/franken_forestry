@@ -1,0 +1,4 @@
+id=T09
+phase=toy
+predicate=no_receipt_head_unchanged
+description=Query receipt before admitted budget release deadline; expect 629 (retryable), no receipt, transcript head unchanged.

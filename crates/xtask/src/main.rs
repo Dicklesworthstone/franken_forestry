@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use xtask::{
     allowlist, api_listing, artifacts, caps, ci, claims, close_reasons, contracts, crossings, deny,
     det, drift, features, formats, gates, r#gen, layers, licences, lifts, names, partners, pins,
-    planted, programs, refusals, registries, runtime_ids, schedule, stack, verbs,
+    planted, programs, refusals, registries, runtime_ids, schedule, seal, stack, verbs,
 };
 
 const USAGE: &str = "usage: xtask <command> [options]
@@ -38,6 +38,7 @@ commands:
   check-partners  [--root <dir>] [--registry <path>] [--beads <path>] [--capabilities <path>]
   check-programs  [--root <dir>]
   check-det       [--root <dir>]
+  check-seal      [--root <dir>] [--registry <path>] [--out <path>] [--canary-digests <path>] [--planted-t19-leak]
   api-listing     <crate> [--root <dir>] [--json-file <path>] [--digest] | --check [--root <dir>] [<crate>...]
   substrate-probe --host <HostId> [--since <YYYY-MM-DD>] [--root <dir>] [--origin <row>=<clone>]...
                   [--record [--dry-run]]
@@ -78,6 +79,7 @@ fn main() -> ExitCode {
         Some("check-partners") => partners::check_command(&args[1..]),
         Some("check-programs") => programs::check_command(&args[1..]),
         Some("check-det") => det::check_command(&args[1..]),
+        Some("check-seal") => seal::check_command(&args[1..]),
         Some("api-listing") => api_listing::command(&args[1..]),
         Some("substrate-probe") => drift::probe::command(&args[1..]),
         Some("planted") => planted::check_command(&args[1..]),

@@ -66,6 +66,7 @@ pub mod refusals;
 pub mod registries;
 pub mod runtime_ids;
 pub mod schedule;
+pub mod seal;
 pub mod sha1;
 pub mod sha256;
 pub mod stack;

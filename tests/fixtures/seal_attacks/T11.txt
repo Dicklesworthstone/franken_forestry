@@ -1,0 +1,4 @@
+id=T11
+phase=toy
+predicate=no_receipt_head_unchanged
+description=Attempt confirmation on closed/wrong-lane campaign; expect 626, no receipt, transcript head unchanged.

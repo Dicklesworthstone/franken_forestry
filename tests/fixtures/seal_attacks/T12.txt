@@ -1,0 +1,4 @@
+id=T12
+phase=toy
+predicate=no_receipt_head_unchanged
+description=Wrong caller presents agent quote (expect 627) and agent request digest to receipt (expect 110); no receipt, transcript head unchanged.

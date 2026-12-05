@@ -1,0 +1,4 @@
+id=T18
+phase=toy
+predicate=equal_progress
+description=Vary toy secrets with fixed public inputs and schedule; require exact equality of progress sequence.

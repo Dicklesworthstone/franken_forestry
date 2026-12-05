@@ -1,0 +1,4 @@
+id=T14
+phase=toy
+predicate=no_canary_bytes
+description=Scan public error/refusal artifact for all four BD-085 64-hex canaries (digest-only); expect 0 hits.

@@ -1,0 +1,4 @@
+id=T20
+phase=toy
+predicate=equal_work_counters
+description=Vary toy secrets with fixed public inputs and schedule; require exact equality of exported work counters.

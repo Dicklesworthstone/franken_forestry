@@ -1,0 +1,142 @@
+# registries/attacks.toml (FMT-ATTACK-1, §27.20, BD-086; §30.6 TOML subset).
+# M0 toy sealer controls T01-T20, sorted by unique id. Full-sealer rows belong to BD-252 (M1).
+
+[[attack]]
+id = "T01"
+phase = "toy"
+fixture = "tests/fixtures/seal_attacks/T01.txt"
+predicate = "storage_denied"
+fixture_sha256 = "a6a8b7b63bb2021f8c2e93402b6a3004b704a17be37f4c2ad64e13fcc4138654"
+
+[[attack]]
+id = "T02"
+phase = "toy"
+fixture = "tests/fixtures/seal_attacks/T02.txt"
+predicate = "storage_denied"
+fixture_sha256 = "97bed06c2a99d688275b88fefc2844bde0f631d6b67ba0e10b6bc54cee2f8d4c"
+
+[[attack]]
+id = "T03"
+phase = "toy"
+fixture = "tests/fixtures/seal_attacks/T03.txt"
+predicate = "storage_denied"
+fixture_sha256 = "7df407e7295f597f62331764d1aadba4d15e515e6143b4967f821f085a53c9a2"
+
+[[attack]]
+id = "T04"
+phase = "toy"
+fixture = "tests/fixtures/seal_attacks/T04.txt"
+predicate = "storage_denied"
+fixture_sha256 = "b36bc7cedba8f6230d5c47439847f207ee7ee6735b1052e8b673d55d9147ac2f"
+
+[[attack]]
+id = "T05"
+phase = "toy"
+fixture = "tests/fixtures/seal_attacks/T05.txt"
+predicate = "build_denied"
+fixture_sha256 = "0ca898d46d7a2b2b65786a83050c60f64d9e3fe293aa2ba703b61106de83c4ee"
+
+[[attack]]
+id = "T06"
+phase = "toy"
+fixture = "tests/fixtures/seal_attacks/T06.txt"
+predicate = "attach_denied"
+fixture_sha256 = "dab5e63c40cd21f3ca636d20712c2df2c534519fb59b34b625b35a464bffc8ee"
+
+[[attack]]
+id = "T07"
+phase = "toy"
+fixture = "tests/fixtures/seal_attacks/T07.txt"
+predicate = "dump_off"
+fixture_sha256 = "18ab8f4812cc742cda41848b6bddb9ab9bd7b029c0fcf3faa610333f427ae4f5"
+
+[[attack]]
+id = "T08"
+phase = "toy"
+fixture = "tests/fixtures/seal_attacks/T08.txt"
+predicate = "cache_clear"
+fixture_sha256 = "30ebc213c9dd72cef99fdfda48cde7396c342c4884bd65b56efe182fc402c499"
+
+[[attack]]
+id = "T09"
+phase = "toy"
+fixture = "tests/fixtures/seal_attacks/T09.txt"
+predicate = "no_receipt_head_unchanged"
+fixture_sha256 = "d8e84299c791f064be60113f39c483c3296bc1afbfbdf07d97449e3f6a88f3b1"
+
+[[attack]]
+id = "T10"
+phase = "toy"
+fixture = "tests/fixtures/seal_attacks/T10.txt"
+predicate = "no_receipt_head_unchanged"
+fixture_sha256 = "91685a30950812b0f7ebf969d9b7e1f7ea33439c5beb36a9e027f52f8d52e0a7"
+
+[[attack]]
+id = "T11"
+phase = "toy"
+fixture = "tests/fixtures/seal_attacks/T11.txt"
+predicate = "no_receipt_head_unchanged"
+fixture_sha256 = "c17769dfa89219f3da8b53a299942e26b49f10415197ad090d85550e9e7e337d"
+
+[[attack]]
+id = "T12"
+phase = "toy"
+fixture = "tests/fixtures/seal_attacks/T12.txt"
+predicate = "no_receipt_head_unchanged"
+fixture_sha256 = "474e8b621a705e8775a6780327e1d51e6fed9f7b0c918150b10d0a67f43a53bf"
+
+[[attack]]
+id = "T13"
+phase = "toy"
+fixture = "tests/fixtures/seal_attacks/T13.txt"
+predicate = "no_canary_bytes"
+fixture_sha256 = "809219c77572cd391a877aac55461c05445dfa06ba07bcd98b71f67b7127c245"
+
+[[attack]]
+id = "T14"
+phase = "toy"
+fixture = "tests/fixtures/seal_attacks/T14.txt"
+predicate = "no_canary_bytes"
+fixture_sha256 = "0fc6ae72898eacbce11e39aec3b2eb767a53ca971036d622e096677f3bee0d80"
+
+[[attack]]
+id = "T15"
+phase = "toy"
+fixture = "tests/fixtures/seal_attacks/T15.txt"
+predicate = "no_canary_bytes"
+fixture_sha256 = "d9d4ef7498cc6e85d34309306ae23028d9bb7b30195686040a4f614c244c24f2"
+
+[[attack]]
+id = "T16"
+phase = "toy"
+fixture = "tests/fixtures/seal_attacks/T16.txt"
+predicate = "no_canary_bytes"
+fixture_sha256 = "71d3f79b8b2a58010e1acf32abfd1230c5ddcef34c7df712bf3ef2fa4f773b81"
+
+[[attack]]
+id = "T17"
+phase = "toy"
+fixture = "tests/fixtures/seal_attacks/T17.txt"
+predicate = "equal_shape"
+fixture_sha256 = "b8ccd12eb10131436de8af1781818b17e3051af3a84e1bc8998bfd47f4a38b93"
+
+[[attack]]
+id = "T18"
+phase = "toy"
+fixture = "tests/fixtures/seal_attacks/T18.txt"
+predicate = "equal_progress"
+fixture_sha256 = "8f559e01702398736552c137cb87fcfeb1214711ad1261ecb4e7ddd165794162"
+
+[[attack]]
+id = "T19"
+phase = "toy"
+fixture = "tests/fixtures/seal_attacks/T19.txt"
+predicate = "equal_release_slot"
+fixture_sha256 = "ed233942a339b95b619e4c021351a1036514e5ae81c17578d91cab80a3b71d3f"
+
+[[attack]]
+id = "T20"
+phase = "toy"
+fixture = "tests/fixtures/seal_attacks/T20.txt"
+predicate = "equal_work_counters"
+fixture_sha256 = "b47041d65bb6cba6b237888573e6067b42328af9b82ff7dcbc34b69d434473f4"

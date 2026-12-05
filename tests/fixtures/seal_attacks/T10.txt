@@ -1,0 +1,4 @@
+id=T10
+phase=toy
+predicate=no_receipt_head_unchanged
+description=Commit reused request key (principal, quote) with changed bytes; expect 625, no receipt, transcript head unchanged.

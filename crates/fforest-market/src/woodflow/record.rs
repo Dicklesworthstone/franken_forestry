@@ -7,7 +7,7 @@ use fforest_core::{
 };
 use fforest_landbase::{RoadClass, RouteGapReason};
 
-fn definition(value: &UnitRow) -> Value {
+pub(super) fn definition(value: &UnitRow) -> Value {
     obj([
         ("id", value.id.to_value()),
         ("dimension", value.dimension.to_value()),
@@ -22,7 +22,7 @@ fn quantity(value: &ExactValue) -> Value {
         ("unit_definition", definition(value.unit_definition())),
     ])
 }
-fn denominator(value: &HaulDenominator) -> Value {
+pub(super) fn denominator(value: &HaulDenominator) -> Value {
     obj([
         ("measurand", value.measurand.to_value()),
         ("quantity", quantity(&value.quantity)),
@@ -66,6 +66,20 @@ fn distance_basis(value: DistanceBasis) -> Value {
         ),
     }
 }
+pub(super) fn applicability(point: &BoxPoint) -> Value {
+    Value::Array(
+        point
+            .iter()
+            .map(|(axis, value)| {
+                let value = match value {
+                    AxisValue::Quantity(value) => variant("Quantity", value.to_value()),
+                    AxisValue::Code(value) => variant("Code", value.to_value()),
+                };
+                obj([("axis", axis.to_value()), ("value", value)])
+            })
+            .collect(),
+    )
+}
 fn scope(value: &HaulScope) -> Value {
     obj([
         ("node", value.node.to_value()),
@@ -75,22 +89,7 @@ fn scope(value: &HaulScope) -> Value {
         ("distance_method", value.distance_method.to_value()),
         ("distance_basis", distance_basis(value.distance_basis)),
         ("domain", value.domain.to_value()),
-        (
-            "applicability",
-            Value::Array(
-                value
-                    .applicability
-                    .iter()
-                    .map(|(axis, value)| {
-                        let value = match value {
-                            AxisValue::Quantity(value) => variant("Quantity", value.to_value()),
-                            AxisValue::Code(value) => variant("Code", value.to_value()),
-                        };
-                        obj([("axis", axis.to_value()), ("value", value)])
-                    })
-                    .collect(),
-            ),
-        ),
+        ("applicability", applicability(&value.applicability)),
     ])
 }
 pub(super) fn inputs(

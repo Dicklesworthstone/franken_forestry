@@ -16,7 +16,10 @@ fn decimal(value: ExactQty, work: &mut WorkBudget) -> Result<WideFrac, HaulError
     )?)
 }
 
-fn denominator(value: &HaulDenominator, registry: &UnitRegistry) -> Result<(), HaulError> {
+pub(super) fn denominator(
+    value: &HaulDenominator,
+    registry: &UnitRegistry,
+) -> Result<(), HaulError> {
     value.measurand.validate()?;
     let q = value.quantity.value();
     if registry.row(q.unit) != Some(value.quantity.unit_definition()) {

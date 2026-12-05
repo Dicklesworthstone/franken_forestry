@@ -15,6 +15,7 @@ mod fleet_allocation;
 pub mod harvest_bucking;
 mod harvest_custody;
 mod haul;
+pub mod logging;
 mod record;
 mod truck;
 

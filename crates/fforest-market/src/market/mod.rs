@@ -30,6 +30,16 @@ use fforest_core::{
 };
 use std::fmt;
 
+/// Physical logging-system family shared by operations and scheduling (§17.5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SystemKind {
+    FellerBuncherSkidder,
+    HarvesterForwarder,
+    Cable,
+    Tethered,
+    InWoodsChipping,
+}
+
 /// Caller-admitted definitions. No embedded currency, quantity, or economic
 /// default is substituted for one of these inputs.
 #[derive(Clone, Copy, Debug)]

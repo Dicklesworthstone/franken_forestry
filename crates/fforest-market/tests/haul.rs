@@ -1044,3 +1044,155 @@ fn independent_python_fraction_oracles_match_radius_freight_and_margin() {
         );
     }
 }
+
+mod machine_cost {
+    use super::*;
+    use fforest_core::units::Ratio;
+    use fforest_market::market::{MarketContext, SystemKind};
+    use fforest_market::woodflow::logging::*;
+
+    fn ratio(n: i64, d: i64) -> Ratio {
+        Ratio::new(n, d).unwrap()
+    }
+
+    fn context(f: &Fixture) -> MarketContext<'_> {
+        MarketContext {
+            quantities: &f.registry,
+            money_bases: &f.bases,
+            currency_units: &f.currencies,
+        }
+    }
+
+    fn fixture(f: &Fixture) -> (LoggingSystemCard, LoggingCostInputs) {
+        let rate = |cents| f.rate(cents, "supplied").amount;
+        let mut machinery = f.rate(0, "machine").evidence;
+        machinery.class = EvidenceClass::Measured;
+        let mut prices = f.rate(0, "wage-and-fuel").evidence;
+        prices.class = EvidenceClass::Measured;
+        (
+            LoggingSystemCard {
+                kind: SystemKind::FellerBuncherSkidder,
+                domain: f.input().scope.domain,
+                per: f.denom(1, 0, 3, &f.mass),
+                machines: vec![MachineRate {
+                    machine: MachineKind::FellerBuncher,
+                    ownership_per_smh: rate(6000),
+                    repair_per_smh: rate(1500),
+                    fuel_us_gallons_per_smh: ratio(5, 1),
+                    crew_hours_per_smh: Ratio::ONE,
+                    output_per_productive_hour: ratio(25, 1),
+                    utilization: ratio(4, 5),
+                    evidence: machinery,
+                }],
+            },
+            LoggingCostInputs {
+                diesel_per_us_gallon: rate(400),
+                wage_per_crew_hour: rate(2500),
+                fringe_share: ratio(2, 5),
+                evidence: prices,
+            },
+        )
+    }
+
+    #[test]
+    fn machine_rate_ka_enters_netback_with_band_and_provenance() {
+        let f = Fixture::new();
+        let (card, prices) = fixture(&f);
+        let mut netback = f.input();
+        let ctx = context(&f);
+        let result = system_rate(
+            &card,
+            &prices,
+            &netback.scope.applicability,
+            &ctx,
+            DEFAULT_WORK_LIMIT,
+        )
+        .unwrap();
+        // (60 + 5*4 + 25*1.4 + 15) / (25*0.8) = 6.50
+        assert_eq!(result.central().fraction(), &frac(13, 2));
+        assert_eq!(result.low().fraction(), &frac(39, 8));
+        assert_eq!(result.high().fraction(), &frac(65, 8));
+        assert_eq!(result.evidence().class, EvidenceClass::ModelledUncalibrated);
+        let (logging, receipt) = result.haul_rate(&ctx, DEFAULT_WORK_LIMIT).unwrap();
+        assert_eq!(receipt.output.mantissa, 650);
+        assert_eq!(&logging.evidence, result.evidence());
+        netback.logging = logging;
+        // Mill 40 less stumpage 15, logging 6.50, handling 1, margin 1, fixed freight 2.
+        assert_eq!(
+            f.eval(&netback).unwrap().before_distance().fraction(),
+            &frac(29, 2)
+        );
+    }
+
+    #[test]
+    fn system_uses_each_throughput_and_rounds_only_after_summing() {
+        let f = Fixture::new();
+        let (mut card, prices) = fixture(&f);
+        let point = f.input().scope.applicability;
+        let ctx = context(&f);
+        let m = &mut card.machines[0];
+        m.fuel_us_gallons_per_smh = Ratio::ZERO;
+        m.crew_hours_per_smh = Ratio::ZERO;
+        m.utilization = Ratio::ONE;
+        m.ownership_per_smh.mantissa = 1;
+        m.repair_per_smh.mantissa = 0;
+        m.output_per_productive_hour = ratio(2, 1);
+        let mut other = m.clone();
+        other.machine = MachineKind::Skidder;
+        other.ownership_per_smh.mantissa = 2;
+        other.output_per_productive_hour = ratio(5, 1);
+        other.evidence.class = EvidenceClass::Assumed;
+        card.machines.push(other);
+        let result = system_rate(&card, &prices, &point, &ctx, DEFAULT_WORK_LIMIT).unwrap();
+        // Half a cent plus 2/5 of a cent rounds once to one cent.
+        assert_eq!(result.central().fraction(), &frac(9, 1000));
+        assert_eq!(
+            result
+                .haul_rate(&ctx, DEFAULT_WORK_LIMIT)
+                .unwrap()
+                .0
+                .amount
+                .mantissa,
+            1
+        );
+        assert_eq!(result.evidence().class, EvidenceClass::Assumed);
+        card.machines.reverse();
+        assert_eq!(
+            result,
+            system_rate(&card, &prices, &point, &ctx, DEFAULT_WORK_LIMIT).unwrap()
+        );
+        card.machines[1].evidence.source = f.rate(0, "other-source").evidence.source;
+        let rebound = system_rate(&card, &prices, &point, &ctx, DEFAULT_WORK_LIMIT).unwrap();
+        assert_eq!(result.central(), rebound.central());
+        assert_ne!(result.evidence().source, rebound.evidence().source);
+    }
+
+    #[test]
+    fn outside_region_unavailable_throughput_and_incompatible_zero_cost_refuse() {
+        let f = Fixture::new();
+        let (mut card, mut prices) = fixture(&f);
+        let ctx = context(&f);
+        let point = f.input().scope.applicability;
+        let region = AxisKey::Code(CodeClassId::new("region").unwrap());
+        let bc = [(region, AxisValue::Code(CodeId::new("BC").unwrap()))]
+            .into_iter()
+            .collect();
+        let check = |c: &LoggingSystemCard, p: &LoggingCostInputs, q: &BoxPoint| {
+            system_rate(c, p, q, &ctx, DEFAULT_WORK_LIMIT)
+                .unwrap_err()
+                .code()
+                .0
+        };
+        assert_eq!(check(&card, &prices, &bc), 210);
+        assert_eq!(check(&card, &prices, &BoxPoint::new()), 210);
+        card.machines[0].utilization = Ratio::ZERO;
+        assert_eq!(check(&card, &prices, &point), 110);
+        card.machines[0].utilization = ratio(5, 4);
+        assert_eq!(check(&card, &prices, &point), 110);
+        card.machines[0].utilization = Ratio::ONE;
+        prices.wage_per_crew_hour.unit.code = "CAD".into();
+        prices.wage_per_crew_hour.mantissa = 0;
+        card.machines[0].crew_hours_per_smh = Ratio::ZERO;
+        assert_eq!(check(&card, &prices, &point), 116);
+    }
+}

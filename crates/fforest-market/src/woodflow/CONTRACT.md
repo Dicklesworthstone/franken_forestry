@@ -1,6 +1,6 @@
 # fforest-market::woodflow contract
 
-Status: partial implementation of BD-191, BD-192, BD-193, BD-194, BD-197 and BD-207 (§0.4). Versions: exact-haul-v1,
+Status: partial implementation of BD-191, BD-192, BD-193, BD-194, BD-195, BD-197 and BD-207 (§0.4). Versions: exact-haul-v1,
 monthly-haul-assessment-v1, whole-trip-truck-capacity-v1, fixed-stock-allocation-v1, supplied-arc-bucking-v1,
 supplied-custody-v1, supplied-degradation-v1, allocation-custody-v1, supplied-quota-bucking-v1 and
 supplied-bucking-quotas-v1, dated-fleet-period-throughput-v1, supplied-log-merchandising-v1 and
@@ -52,6 +52,32 @@ in market::products. Its partner registry-file loader, FreightCard, admitted mar
 contract admission, pricing feeds and dispatch remain separate work. Direct BuckArc inputs retain
 caller-qualified product identities; the optional merchandising compiler performs supplied-fact qualification.
 These kernels do not complete BD-193 or BD-197.
+
+### Logging costs at a supplied operating point (§17.5)
+
+`woodflow::logging::system_rate` costs a logging chain from the supplied productivity
+of each machine in an explicit regional validity box. Each machine's ownership, repair,
+fuel and fringe-loaded labour expense per scheduled hour is divided by that machine's
+productive output per hour times utilization. Output counts the card's explicit mass
+denominator. The system sum and its ±25% sensitivity endpoints stay in exact major currency
+per denominator. `LoggingCost::haul_rate` rounds the central rate once, HalfEven, for
+`NetbackInputs.logging` and returns the rounding receipt. Each rate retains the monetary
+basis, denominator, measurement method and digest of the canonical operating inputs.
+
+All cost entries, including zeros, must use compatible currencies and economic bases.
+A missing or inapplicable region refuses 210. Prices and physical input magnitudes must be
+nonnegative, sampled productivity must be positive, and utilization must be in (0, 1].
+Reordering machines preserves the digest. Duplicate machine rows represent repeated stages.
+Measured input declarations are capped at ModelledUncalibrated, and weaker evidence follows
+the inputs. The sensitivity endpoints quantify a scenario around a supplied price, without
+establishing empirical coverage. Source capture, fitted productivity curves and the regional
+prior still require independent evidence.
+
+The §17.5 known answer puts $130 per scheduled hour over 20 green short tons per scheduled
+hour, yielding $6.50/t. Run `cargo test -p fforest-market --test haul machine_cost` to
+exercise the netback, mixed-throughput, evidence, rounding and refusal cases.
+The `haul_probe` example compares this cost with a supplied $10/t case. On the same
+60-mile winter route, the remaining margin moves from −$2.20/t to +$1.30/t.
 
 ### Committed harvest selections into custody
 

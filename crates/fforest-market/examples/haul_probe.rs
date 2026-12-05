@@ -2,8 +2,8 @@
 //! Neither fixture prices nor graph facts establish lawful access or booking.
 use fforest_core::{
     ids::{
-        AoaId, CellId, Digest32, EdgeId, EvidenceRef, MarketNodeId, MethodEditionId, NodeId,
-        RoundingSiteId, TileId, UnitId,
+        AoaId, CellId, CodeClassId, CodeId, Digest32, EdgeId, EvidenceRef, MarketNodeId,
+        MethodEditionId, NodeId, RoundingSiteId, TileId, UnitId,
     },
     money::{
         FaUnitRef, FaUnitScales, Financing, Money, MoneyBasis, MoneyBasisBook, PriceLevel,
@@ -11,15 +11,21 @@ use fforest_core::{
     },
     time::SeasonMask,
     units::{
-        BasisSet, BasisTag, BoxPoint, EvidenceClass, ExactQty, MeasUnit, MeasurandId, QuantityKind,
-        UnitRegistry, ValidityBox,
+        AxisBound, AxisKey, AxisValue, BasisSet, BasisTag, BoxPoint, EvidenceClass, ExactQty,
+        MeasUnit, MeasurandId, QuantityKind, Ratio, UnitRegistry, ValidityBox,
     },
 };
 use fforest_landbase::{
     DistanceBasis, MarketAttach, NetworkEdge, NodeCell, RoadClass, RoadNetwork, RouteEvidence,
     RouteInputs, UnitAccess, compile_routes,
 };
-use fforest_market::woodflow::*;
+use fforest_market::{
+    market::{MarketContext, SystemKind},
+    woodflow::{
+        logging::{LoggingCostInputs, LoggingSystemCard, MachineKind, MachineRate, system_rate},
+        *,
+    },
+};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let registry = UnitRegistry::embedded()?;
@@ -218,5 +224,79 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("economic inputs: {}", economics.inputs());
     println!("seasonal route assessment: {}", report.digest()?);
     println!("closed-road assessment: {}", closed.digest()?);
+    // Compare the same network and prices with a machine-built logging cost.
+    let region = AxisKey::Code(CodeClassId::new("region")?);
+    let south = CodeId::new("south")?;
+    let context = MarketContext {
+        quantities: &registry,
+        money_bases: &bases,
+        currency_units: &currencies,
+    };
+    let amount = |cents| Money::from_minor_units(cents, usd.clone(), basis, &bases, &currencies);
+    let card = LoggingSystemCard {
+        kind: SystemKind::FellerBuncherSkidder,
+        domain: ValidityBox::new(vec![(
+            region.clone(),
+            AxisBound::Codes([south.clone()].into_iter().collect()),
+        )])?,
+        per: ton.clone(),
+        machines: vec![MachineRate {
+            machine: MachineKind::FellerBuncher,
+            ownership_per_smh: amount(6000)?,
+            repair_per_smh: amount(1500)?,
+            fuel_us_gallons_per_smh: Ratio::new(5, 1)?,
+            crew_hours_per_smh: Ratio::ONE,
+            output_per_productive_hour: Ratio::new(25, 1)?,
+            utilization: Ratio::new(4, 5)?,
+            evidence: rate(0, "machine-rate-scenario")?.evidence,
+        }],
+    };
+    let prices = LoggingCostInputs {
+        diesel_per_us_gallon: amount(400)?,
+        wage_per_crew_hour: amount(2500)?,
+        fringe_share: Ratio::new(2, 5)?,
+        evidence: rate(0, "diesel-and-wage-scenario")?.evidence,
+    };
+    let mut alternative = input;
+    alternative
+        .scope
+        .applicability
+        .insert(region, AxisValue::Code(south));
+    let cost = system_rate(
+        &card,
+        &prices,
+        &alternative.scope.applicability,
+        &context,
+        DEFAULT_WORK_LIMIT,
+    )?;
+    alternative.logging = cost.haul_rate(&context, DEFAULT_WORK_LIMIT)?.0;
+    let alternate_haul = evaluate_haul(
+        &alternative,
+        &registry,
+        &bases,
+        &currencies,
+        DEFAULT_WORK_LIMIT,
+    )?;
+    let alternate_report = assess_routes(
+        &alternate_haul,
+        &tables,
+        UnitId(1),
+        SeasonMask(0x0fff),
+        &registry,
+        DEFAULT_WORK_LIMIT,
+    )?;
+    assert_eq!(alternative.logging.amount.mantissa, 650);
+    assert_eq!(alternate_report.feasible_months(), SeasonMask(0x0fff));
+    let MonthlyHaul::Priced { cost: winter, .. } = &alternate_report.months()[6] else {
+        panic!("fixture winter route");
+    };
+    let winter_margin = winter
+        .remaining_margin()
+        .round(&rounding, &bases, &currencies, DEFAULT_WORK_LIMIT)?
+        .0;
+    assert_eq!(winter_margin.mantissa, 130);
+    println!(
+        "At $6.50/ton logging cost, the 60-mile winter route clears the required margin by $1.30/ton."
+    );
     Ok(())
 }

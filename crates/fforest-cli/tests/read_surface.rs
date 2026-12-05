@@ -174,14 +174,21 @@ fn generated_help_exposes_built_commands_and_omits_unavailable_names() {
     assert_eq!(output.exit, 0, "{}", output.stderr);
     let help = std::str::from_utf8(&output.stdout).unwrap();
     for name in [
+        "claim show",
+        "claim refclass list",
         "ledger head",
         "ledger verify",
         "ledger cas get",
         "ledger cas verify",
+        "substrate status",
+        "substrate scope status",
+        "units show",
+        "units cards",
     ] {
         assert!(help.contains(name), "missing {name} in {help}");
     }
-    assert!(!help.contains("substrate status"), "{help}");
+    assert!(!help.contains("substrate drift record"), "{help}");
+    assert!(!help.contains("substrate lift verify"), "{help}");
     let leaf_help = invoke(&["ledger", "cas", "get", "--help"], None);
     assert_eq!(leaf_help.exit, 0, "{}", leaf_help.stderr);
     assert!(
@@ -189,7 +196,8 @@ fn generated_help_exposes_built_commands_and_omits_unavailable_names() {
             .unwrap()
             .contains("--store")
     );
-    assert_refusal(&invoke(&["substrate", "status"], None), 110, 2);
+    assert_refusal(&invoke(&["substrate", "drift", "record"], None), 110, 2);
+    assert_refusal(&invoke(&["substrate", "lift", "verify"], None), 110, 2);
 }
 
 #[test]
@@ -419,7 +427,9 @@ fn selectors_preserve_complete_world_metadata_from_committed_headers() {
             .unwrap();
         let bytes: Vec<u8> = hex
             .as_bytes()
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
             .collect();
         let (header, used) = decode_segment_header_prefix(&bytes).unwrap();

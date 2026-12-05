@@ -475,6 +475,7 @@ dependencies = [
 name = "fforest-cli"
 version = "0.0.0"
 dependencies = [
+ "fforest-claim",
  "fforest-core",
  "fforest-ledger",
 ]

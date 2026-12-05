@@ -170,8 +170,10 @@ pub fn render(root: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
             ));
         }
         let mut flags = Vec::new();
+        let mut switches: Vec<String> = Vec::new();
         let mut positional_count = 0;
         let mut seen = BTreeSet::new();
+        let is_read = matches!(row.kind, verbs::Kind::Read | verbs::Kind::Explain);
         for arg in &row.args {
             if !seen.insert(&arg.name) {
                 return Err(format!("{} has duplicate arguments", row.name));
@@ -181,31 +183,48 @@ pub fn render(root: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
                 "--ndjson",
                 "--world",
                 "--color",
-                "--view",
                 "--help",
                 "--dry-run",
                 "--from-stdin",
+                "--limit",
+                "--cursor",
             ]
             .contains(&arg.name.as_str())
+                || (arg.name == "--view" && !is_read)
             {
                 return Err(format!("{} redeclares a derived flag", row.name));
             }
             if arg.name.starts_with('<') {
                 positional_count += 1;
+            } else if arg.name == "--basis" {
+                switches.push(arg.name.clone());
             } else {
                 flags.push(arg.name.clone());
             }
         }
-        if matches!(row.kind, verbs::Kind::Read | verbs::Kind::Explain) {
+        if is_read && !flags.iter().any(|f| f == "--view") {
             flags.push("--view".into());
         }
-        let mut switches: Vec<String> = Vec::new();
+        if row.pagination_supported {
+            flags.push("--limit".into());
+            flags.push("--cursor".into());
+        }
         if row.dry_run == verbs::DryRun::Available {
             switches.push("--dry-run".into());
         }
+        let mut cmd_aliases = Vec::new();
+        for alias in &row.aliases {
+            if alias.starts_with("--") {
+                if !switches.iter().any(|s| s == alias) {
+                    switches.push(alias.clone());
+                }
+            } else {
+                cmd_aliases.push(alias.clone());
+            }
+        }
         table.push_str(&format!(
             "    VerbDef {{ name: {:?}, aliases: {}, flags: {}, switches: {}, positionals: {}, worlds: {}, runs_as: {}, help: {:?}, handler: crate::handlers::{}::{} }},\n",
-            row.name, strings(&row.aliases), strings(&flags), strings(&switches), positional_count,
+            row.name, strings(&cmd_aliases), strings(&flags), strings(&switches), positional_count,
             strings(row.worlds.iter().map(|w| w.name())), strings(runs_as), help(row, &flags, &switches)?, row.cluster, method(row),
         ));
     }
@@ -257,11 +276,12 @@ pub fn render(root: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
 }
 
 fn validate_supported(row: &verbs::Verb) -> Result<(), String> {
+    let is_read = matches!(row.kind, verbs::Kind::Read | verbs::Kind::Explain);
     if !matches!(
         row.kind,
         verbs::Kind::Read | verbs::Kind::Explain | verbs::Kind::Commit | verbs::Kind::Admin
     ) || row.latency_class == verbs::Latency::AsyncJob
-        || row.pagination_supported
+        || (row.pagination_supported && !is_read)
         || row.batch_stdin_supported
         || row.confirm_digest_required
         || !matches!(
@@ -365,18 +385,26 @@ mod tests {
             .find(|v| v.name == "ledger head")
             .unwrap();
         assert!(validate_supported(base).is_ok());
-        for flag in 0..7 {
+        for flag in 0..8 {
             let mut row = base.clone();
             match flag {
                 0 => row.kind = verbs::Kind::Execute,
-                1 => row.latency_class = verbs::Latency::AsyncJob,
-                2 => row.pagination_supported = true,
-                3 => row.batch_stdin_supported = true,
-                4 => row.confirm_digest_required = true,
-                5 => row.dry_run = verbs::DryRun::Required,
+                1 => row.kind = verbs::Kind::Prepare,
+                2 => row.latency_class = verbs::Latency::AsyncJob,
+                3 => {
+                    row.kind = verbs::Kind::Commit;
+                    row.pagination_supported = true;
+                }
+                4 => row.batch_stdin_supported = true,
+                5 => row.confirm_digest_required = true,
+                6 => row.dry_run = verbs::DryRun::Required,
                 _ => row.action_class = "purchase".into(),
             }
-            assert!(validate_supported(&row).is_err());
+            assert!(validate_supported(&row).is_err(), "flag case {flag}");
         }
+        // Read pagination is supported in M0 and emits --limit / --cursor.
+        let mut paginated_read = base.clone();
+        paginated_read.pagination_supported = true;
+        assert!(validate_supported(&paginated_read).is_ok());
     }
 }

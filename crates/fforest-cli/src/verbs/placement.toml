@@ -2,27 +2,27 @@
 [[verb]]
 name = "claim absence"
 milestone = "M0"
-built = ["locked-name"]
+built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
 name = "claim refclass list"
 milestone = "M0"
-built = ["locked-name"]
+built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
 name = "claim refclass show"
 milestone = "M0"
-built = ["locked-name"]
+built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
 name = "claim show"
 milestone = "M0"
-built = ["locked-name"]
+built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
 name = "claim support check"
 milestone = "M0"
-built = ["locked-name"]
+built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
 name = "claim support show"
 milestone = "M0"
-built = ["locked-name"]
+built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
 name = "ledger act commit"
 milestone = "M0"
@@ -66,11 +66,11 @@ built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
 name = "substrate crate contract"
 milestone = "M0"
-built = ["locked-name"]
+built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
 name = "substrate drift"
 milestone = "M0"
-built = ["locked-name"]
+built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
 name = "substrate drift record"
 milestone = "M0"
@@ -78,7 +78,7 @@ built = ["locked-name"]
 [[verb]]
 name = "substrate lift list"
 milestone = "M0"
-built = ["locked-name"]
+built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
 name = "substrate lift verify"
 milestone = "M0"
@@ -86,36 +86,36 @@ built = ["locked-name"]
 [[verb]]
 name = "substrate scope status"
 milestone = "M0"
-built = ["locked-name"]
+built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
 name = "substrate status"
 milestone = "M0"
-built = ["locked-name"]
+built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
 name = "units calendar show"
 milestone = "M0"
-built = ["locked-name"]
+built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
 name = "units cards"
 milestone = "M0"
-built = ["locked-name"]
+built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
 name = "units map"
 milestone = "M0"
-built = ["locked-name"]
+built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
 name = "units money rate show"
 milestone = "M0"
-built = ["locked-name"]
+built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
 name = "units money show"
 milestone = "M0"
-built = ["locked-name"]
+built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
 name = "units show"
 milestone = "M0"
-built = ["locked-name"]
+built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
 name = "units time show"
 milestone = "M0"
-built = ["locked-name"]
+built = ["dispatch", "discovery", "robot-docs"]

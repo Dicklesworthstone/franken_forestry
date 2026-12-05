@@ -72,6 +72,17 @@ fn validate_display(flags: &BTreeMap<String, String>) -> Result<(), Failure> {
     if flags.get("--view").is_some_and(|v| !["card", "full"].contains(&v.as_str())) {
         return Err(Failure::usage("--view requires card or full"));
     }
+    if let Some(limit) = flags.get("--limit") {
+        let parsed = limit.parse::<usize>().ok().filter(|n| *n >= 1);
+        if parsed.is_none() {
+            return Err(Failure::usage("--limit requires a positive integer"));
+        }
+    }
+    if let Some(cursor) = flags.get("--cursor")
+        && cursor.parse::<usize>().is_err()
+    {
+        return Err(Failure::usage("--cursor requires a non-negative integer"));
+    }
     Ok(())
 }
 
@@ -104,10 +115,11 @@ fn run_with_environment(args: &[String], env_world: Result<Option<&str>, ()>) ->
         for verb in VERBS {
             for name in std::iter::once(&verb.name).chain(verb.aliases.iter()) {
                 let words: Vec<_> = name.split(' ').collect();
-                if rest.len() >= words.len() && rest.iter().zip(&words).all(|(a, b)| a.as_str() == *b) {
-                    if matched.as_ref().is_none_or(|(_, length, _)| *length < words.len()) {
-                        matched = Some((verb, words.len(), *name != verb.name));
-                    }
+                if rest.len() >= words.len()
+                    && rest.iter().zip(&words).all(|(a, b)| a.as_str() == *b)
+                    && matched.as_ref().is_none_or(|(_, length, _)| *length < words.len())
+                {
+                    matched = Some((verb, words.len(), *name != verb.name));
                 }
             }
         }
@@ -148,9 +160,11 @@ fn run_with_environment(args: &[String], env_world: Result<Option<&str>, ()>) ->
         if !verb.runs_as.is_empty() {
             crate::check_runs_as(verb.runs_as, verb.name)?;
         }
+        let used_card_alias = verb.name == "claim show" && flags.contains_key("--card");
         let invocation = Invocation { flags, positionals, world };
         let mut output = Output::value((verb.handler)(&invocation)?);
         if alias { output.stderr.push_str(&format!("deprecated alias; canonical command: {}\n", verb.name)); }
+        if used_card_alias { output.stderr.push_str("deprecated flag alias --card; use --view card\n"); }
         Ok(output)
     })();
     result.unwrap_or_else(Output::failure)

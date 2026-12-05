@@ -629,3 +629,131 @@ fn exact_enumeration_checks_finite_null_families_without_fitted_normality() {
         assert_ne!(cmp(&false_clears, design.allowance()), Ordering::Greater);
     }
 }
+
+#[test]
+fn ka8_invalid_loss_keeps_the_full_mean_and_cannot_clear_a_threshold() {
+    let f = Fixture::new();
+    let design = f.checked(&f.spec(2, -100, 1, 0), 1);
+    let drawn = [id(41), id(42)];
+    let mut outcomes = vec![
+        ClusterResult {
+            ordinal: 1,
+            cluster: drawn[1],
+            design: design.digest(),
+            available_at: control(0).now,
+            end: ClusterEnd::Completed,
+            score: Some(f.enclosure(1, 1)),
+        },
+        ClusterResult {
+            ordinal: 0,
+            cluster: drawn[0],
+            design: design.digest(),
+            available_at: control(0).now,
+            end: ClusterEnd::CandidateUnsupported {
+                refusal: fforest_core::refusal::RefusalCode(605),
+            },
+            score: Some(f.enclosure(-100, -100)),
+        },
+    ];
+    let evaluate = |rows: &[ClusterResult]| {
+        design.evaluate_outcomes(&control(4), &drawn, rows, DEFAULT_WORK_LIMIT)
+    };
+    let invalid = evaluate(&outcomes).unwrap();
+    assert_eq!(
+        invalid.digest(),
+        fforest_core::cas::root(invalid.p8_bytes()).unwrap()
+    );
+    let payload = canonical::decode(invalid.p8_bytes()).unwrap();
+    assert_eq!(
+        payload.get("kind").and_then(|v| v.as_str()),
+        Some("FixedRosterReport")
+    );
+    assert_eq!(payload.get("version").and_then(|v| v.as_int()), Some(1));
+    assert_eq!(
+        invalid.decision(),
+        &RosterDecision::Ineligible(fforest_core::refusal::RefusalCode(612))
+    );
+    assert_eq!(invalid.drawn_clusters(), 2);
+    assert_eq!(
+        invalid.diagnostic_mean(),
+        Some((&frac(-99, 2), &frac(-99, 2)))
+    );
+    assert!(invalid.numerical().is_none());
+    outcomes.reverse();
+    assert_eq!(evaluate(&outcomes).unwrap().p8_bytes(), invalid.p8_bytes());
+    outcomes[0].score = None;
+    let unknown = evaluate(&outcomes).unwrap();
+    assert!(unknown.diagnostic_mean().is_none());
+    assert_eq!(unknown.decision(), invalid.decision());
+    assert_ne!(unknown.digest(), invalid.digest());
+    outcomes[0].end = ClusterEnd::StudyFault { evidence: id(43) };
+    assert_eq!(
+        evaluate(&outcomes).unwrap().decision(),
+        &RosterDecision::InconclusiveStudyFault
+    );
+    assert!(evaluate(&outcomes[1..]).is_err());
+    outcomes[0].cluster = id(44);
+    assert!(evaluate(&outcomes).is_err());
+}
+
+#[test]
+fn executed_fallback_uses_both_clusters_and_flows_through_the_existing_iut() {
+    use fforest_core::refusal::RefusalCode;
+    let f = Fixture::new();
+    let design = f.checked(&f.spec(2, 50, 50, 0), 1);
+    let raw = f.rows(&design, 50, 50);
+    let drawn: Vec<_> = raw.iter().map(|r| r.cluster).collect();
+    let mut outcomes: Vec<_> = raw
+        .iter()
+        .map(|r| ClusterResult {
+            ordinal: r.ordinal,
+            cluster: r.cluster,
+            design: r.design,
+            available_at: r.available_at,
+            score: Some(r.score.clone()),
+            end: ClusterEnd::Completed,
+        })
+        .collect();
+    outcomes[0].end = ClusterEnd::ScoredFallback {
+        trigger: RefusalCode(605),
+        receipt: id(55),
+    };
+    let report = design
+        .evaluate_outcomes(&control(4), &drawn, &outcomes, DEFAULT_WORK_LIMIT)
+        .unwrap();
+    let numeric = report.numerical().unwrap();
+    let previous = design
+        .evaluate(&control(2), &raw, DEFAULT_WORK_LIMIT)
+        .unwrap();
+    assert_eq!(numeric.digest(), previous.digest());
+    assert_eq!(report.diagnostic_mean(), Some((&frac(50, 1), &frac(50, 1))));
+    assert_eq!(
+        assess_required_comparisons(&[design.digest()], &[numeric]).unwrap(),
+        RequiredComparisons::AllCleared
+    );
+    assert!(matches!(
+        design.evaluate_outcomes(&control(3), &drawn, &outcomes, DEFAULT_WORK_LIMIT),
+        Err(BoundedError::Stopped(KernelStop::BudgetExhausted { .. }))
+    ));
+    outcomes[0].score = None;
+    assert!(
+        design
+            .evaluate_outcomes(&control(4), &drawn, &outcomes, DEFAULT_WORK_LIMIT)
+            .is_err()
+    );
+    outcomes[0].end = ClusterEnd::CandidateUnsupported {
+        refusal: RefusalCode(605),
+    };
+    outcomes[1].end = ClusterEnd::StudyFault { evidence: id(57) };
+    let both = design
+        .evaluate_outcomes(&control(2), &drawn, &outcomes, DEFAULT_WORK_LIMIT)
+        .unwrap();
+    assert_eq!(both.decision(), &RosterDecision::InconclusiveStudyFault);
+    assert!(both.numerical().is_none());
+    outcomes[1].available_at = control(0).now.checked_add_days(1).unwrap();
+    assert!(
+        design
+            .evaluate_outcomes(&control(2), &drawn, &outcomes, DEFAULT_WORK_LIMIT)
+            .is_err()
+    );
+}

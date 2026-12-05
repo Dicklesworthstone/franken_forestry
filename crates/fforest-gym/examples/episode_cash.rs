@@ -56,14 +56,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         96,
         DEFAULT_WORK_LIMIT,
     )?;
-    let comparison = design.evaluate(
+    let drawn = [id(75)];
+    let comparison = design.evaluate_outcomes(
         &fixture::control(),
-        &[PairedCluster {
+        &drawn,
+        &[ClusterResult {
             ordinal: 0,
-            cluster: id(75),
+            cluster: drawn[0],
             design: design.digest(),
             available_at: at(2031),
-            score: pair,
+            end: ClusterEnd::Completed,
+            score: Some(pair),
         }],
         DEFAULT_WORK_LIMIT,
     )?;

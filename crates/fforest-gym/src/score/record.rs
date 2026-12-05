@@ -6,7 +6,7 @@ use fforest_core::{
     money::wide::WideFrac,
 };
 
-fn fraction(value: &WideFrac) -> Value {
+pub(super) fn fraction(value: &WideFrac) -> Value {
     Value::str(
         value
             .to_bytes()
@@ -21,7 +21,7 @@ fn interval(value: &RationalBounds) -> Value {
         ("upper", fraction(&value.upper)),
     ])
 }
-fn score(value: &ScoreEnclosure) -> Value {
+pub(super) fn score(value: &ScoreEnclosure) -> Value {
     obj([
         ("lower", value.lower.to_value()),
         ("upper", value.upper.to_value()),
@@ -72,7 +72,7 @@ fn statement(spec: &BoundedMeanSpec) -> Value {
         ("clusters", Value::Int(spec.clusters.into())),
     ])
 }
-fn encode(value: Value) -> Result<Vec<u8>, BoundedError> {
+pub(super) fn encode(value: Value) -> Result<Vec<u8>, BoundedError> {
     let bytes = canonical::encode(&value)
         .map_err(|_| invalid(218, "score.record", "canonical encoding failed"))?;
     if bytes.len() > MAX_COMPARISON_RECORD_BYTES {

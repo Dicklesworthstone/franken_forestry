@@ -91,6 +91,31 @@ wrong bound side has probability at most `alpha_i`. These two sides together are
 not a two-sided interval with coverage `1-alpha_i`; their union has the ordinary
 bound `2*alpha_i`. None of these numerical decisions issues a promotion receipt.
 
+### Original draw roster and F-4
+
+`BoundedMean::evaluate_outcomes` accepts the original ordered draw identities
+and one result for every ordinal. The caller retains the original draw roster
+and supplies the cause of each end. The kernel checks time, design, identity,
+score coordinates and completeness before it evaluates eligibility. It requires
+an actual paired score for completed arms and for an executed fallback that
+cites its trigger and receipt. Fully scored eligible draws feed the existing
+bounded comparison and intersection-union rule.
+
+An unsupported candidate yields Ineligible(612). A study fault on either arm
+makes the request Inconclusive, including when both fault types occur.
+The report binds every end and original ordinal and retains the full count.
+Where every raw contribution is known, the report includes their exact mean
+interval over that count. An unknown contribution leaves the diagnostic absent.
+For KA-8, contributions −100 and +1, with the loss out of domain, retain
+the diagnostic mean −49.5 and return Ineligible(612). A blocked roster exposes
+no numerical report to the comparison rule. No draw is replaced.
+
+Admission charges one logical iteration per draw. An eligible numerical
+evaluation consumes another iteration per draw from the remaining budget.
+The complete report's digest is the FMT-CAS-1 root of its canonical P-8 bytes.
+The object carries `kind = FixedRosterReport`, `version = 1`, and the checked
+design's allocation by reference.
+
 ### Resources, records and reproducibility
 
 The supported ceilings are 100,000 clusters, 1,024 required comparisons, 32-byte

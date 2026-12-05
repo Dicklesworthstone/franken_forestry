@@ -1,0 +1,12 @@
+frankensim.matdb-manifest.v3
+pack_id	hemlock-western-fpl-gtr282-twin
+redistribution	permitted	United States Government work (USDA Forest Service Forest Products Laboratory); public domain in the United States; retain report number, chapter, table numbers, pages, and URL
+citation	Senalik & Farber (2021), Wood Handbook FPL-GTR-282 Ch. 5 Tables 5-3a (p. 5-7, Hemlock/Western) and 5-13 (p. 5-34, Hemlock, western) https://research.fs.usda.gov/download/treesearch/62244.pdf
+license	Work-of-the-US-Government-Public-Use-Permitted
+source	primary	properties.tsv	material-tsv-v1
+twin_of	UA-FSIM-3
+axis	moisture_content	moisture_content	moisture-dry-mass
+axis	clear_specimen	clear_specimen	dimensional
+property	modulus_of_elasticity_bending	modulus_of_elasticity_bending	dimensional
+property	moisture_law_green_bending_modulus	moisture_law_green_bending_modulus	dimensional
+property	moisture_law_intersection_moisture_content	moisture_law_intersection_moisture_content	moisture-dry-mass

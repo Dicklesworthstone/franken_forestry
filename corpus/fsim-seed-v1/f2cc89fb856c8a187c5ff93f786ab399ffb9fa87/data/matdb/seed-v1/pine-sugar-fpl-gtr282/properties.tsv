@@ -1,0 +1,79 @@
+frankensim.matdb-source.v1
+observation	wood-shrinkage	Sugar pine clear wood, green-to-ovendry directional change	FPL-GTR-282 Chapter 4, Table 4-3, Pine/Sugar, p. 4-8, and Equation (4-9), p. 4-10; https://research.fs.usda.gov/download/treesearch/62243.pdf	Radial and tangential species averages are percentages of the green dimension, independent of the existing volumetric shrinkage. Their 0-30 percent moisture applicability is for the uniform-moisture approximation S(M)=S0*(1-M/0.30), not measurements at every moisture. The existing fiber-saturation parameter of 30 percent is an explicit source-authorized approximation, not a species measurement. The model assumes a sufficiently small piece without significant moisture gradients. The source's general shrinkage coefficient of variation of about 15 percent is not per-value uncertainty. No longitudinal strain is inferred from the independent directional and volumetric averages; no drying rate, graded-lumber qualification or temperature dependence is supplied.
+scalar	shrinkage-radial	wood-shrinkage	radial_shrinkage_green_to_ovendry	2.9	%	constant
+uncertainty	shrinkage-radial	unstated	-	-	-	-
+validity	shrinkage-radial	moisture_content	0	30	%
+validity	shrinkage-radial	clear_specimen	1	1	1
+validity	shrinkage-radial	engineering_reference_model	1	1	1
+validity	shrinkage-radial	source_test_temperature_known	0	0	1
+scalar	shrinkage-tangential	wood-shrinkage	tangential_shrinkage_green_to_ovendry	5.6	%	constant
+uncertainty	shrinkage-tangential	unstated	-	-	-	-
+validity	shrinkage-tangential	moisture_content	0	30	%
+validity	shrinkage-tangential	clear_specimen	1	1	1
+validity	shrinkage-tangential	engineering_reference_model	1	1	1
+validity	shrinkage-tangential	source_test_temperature_known	0	0	1
+observation	wh-clear-wood	Sugar pine (Pinus lambertiana) clear straight-grained specimens	FPL-GTR-282 chapter 5 tabulated averages (static bending MOE; compression-derived elastic ratios; experimentally determined Poisson ratios)	Average clear straight-grained small-specimen values at approximately 12 percent moisture content; the elastic-ratio and Poisson tables derive from samples of a few species; Table 5-2 gives no nu_RL or nu_TL for sugar pine, so none is stated here; moisture-content adjustment parameters: green bending MOE 7100 MPa (Table 5-3a, green row), the Pg of Equation (5-3), valid below Mp; Mp = 25 percent (not in Table 5-13; the chapter text: "for other species, Mp = 25 may be assumed"); volumetric shrinkage green to ovendry 7.9 percent (Table 4-3) and fiber saturation point 30 percent ("If MCfs is not known, 30% MC can be used as an approximation", Equation (4-9) text), valid below it
+scalar	et-over-el	wh-clear-wood	et_over_el	0.087	1	constant
+uncertainty	et-over-el	unstated	-	-	-	-
+validity	et-over-el	moisture_content	12	12	%
+scalar	er-over-el	wh-clear-wood	er_over_el	0.131	1	constant
+uncertainty	er-over-el	unstated	-	-	-	-
+validity	er-over-el	moisture_content	12	12	%
+scalar	glr-over-el	wh-clear-wood	glr_over_el	0.124	1	constant
+uncertainty	glr-over-el	unstated	-	-	-	-
+validity	glr-over-el	moisture_content	12	12	%
+scalar	glt-over-el	wh-clear-wood	glt_over_el	0.113	1	constant
+uncertainty	glt-over-el	unstated	-	-	-	-
+validity	glt-over-el	moisture_content	12	12	%
+scalar	grt-over-el	wh-clear-wood	grt_over_el	0.019	1	constant
+uncertainty	grt-over-el	unstated	-	-	-	-
+validity	grt-over-el	moisture_content	12	12	%
+scalar	nu-lr	wh-clear-wood	nu_lr	0.356	1	constant
+uncertainty	nu-lr	unstated	-	-	-	-
+validity	nu-lr	moisture_content	12	12	%
+scalar	nu-lt	wh-clear-wood	nu_lt	0.349	1	constant
+uncertainty	nu-lt	unstated	-	-	-	-
+validity	nu-lt	moisture_content	12	12	%
+scalar	nu-rt	wh-clear-wood	nu_rt	0.428	1	constant
+uncertainty	nu-rt	unstated	-	-	-	-
+validity	nu-rt	moisture_content	12	12	%
+scalar	nu-tr	wh-clear-wood	nu_tr	0.358	1	constant
+uncertainty	nu-tr	unstated	-	-	-	-
+validity	nu-tr	moisture_content	12	12	%
+scalar	moe-bending	wh-clear-wood	modulus_of_elasticity_bending	8200	MPa	constant
+uncertainty	moe-bending	unstated	-	-	-	-
+validity	moe-bending	moisture_content	12	12	%
+scalar	young-modulus-longitudinal	wh-clear-wood	young_modulus_longitudinal	9020.0	MPa	constant
+uncertainty	young-modulus-longitudinal	unstated	-	-	-	-
+validity	young-modulus-longitudinal	moisture_content	12	12	%
+scalar	specific-gravity	wh-clear-wood	specific_gravity	0.36	1	constant
+uncertainty	specific-gravity	unstated	-	-	-	-
+validity	specific-gravity	moisture_content	12	12	%
+scalar	density-12pct	wh-clear-wood	density	403.2	kg/m3	constant
+uncertainty	density-12pct	unstated	-	-	-	-
+validity	density-12pct	moisture_content	12	12	%
+scalar	moe-green	wh-clear-wood	moisture_law_green_bending_modulus	7100	MPa	constant
+uncertainty	moe-green	unstated	-	-	-	-
+validity	moe-green	moisture_content	0	25	%
+scalar	mp-intersection	wh-clear-wood	moisture_law_intersection_moisture_content	25	%	constant
+uncertainty	mp-intersection	unstated	-	-	-	-
+validity	mp-intersection	moisture_content	0	25	%
+scalar	shrinkage-volumetric	wh-clear-wood	volumetric_shrinkage_green_to_ovendry	7.9	%	constant
+uncertainty	shrinkage-volumetric	unstated	-	-	-	-
+validity	shrinkage-volumetric	moisture_content	0	30	%
+scalar	fiber-saturation	wh-clear-wood	fiber_saturation_moisture_content	30	%	constant
+uncertainty	fiber-saturation	unstated	-	-	-	-
+validity	fiber-saturation	moisture_content	0	30	%
+observation	wood-thermal	Sugar pine clear wood at fixed 12 percent dry-basis moisture content	FPL-GTR-282 Chapter 4, equations (4-17)-(4-20), https://research.fs.usda.gov/download/treesearch/62243.pdf	Engineering correlations, not additional species measurements. Cp in J/(kg K) is 1000*((0.1031+0.003867*T+4.18*0.12)/1.12+12*(-0.06191+0.000236*T-0.000133*12)); its fixed-moisture dependence is affine in absolute T over 280-420 K, so linear interpolation reproduces this model. Transverse conductivity at 297.15 K is G12*(0.1941+0.004064*12)+0.01864 using this bundle's G12=0.36. The source restricts conductivity to G12>0.3 and MC<25 percent and reports actual conductivity may differ by 20 percent; this is not a statistical confidence interval. No longitudinal conductivity, drying, phase change, pressure dependence, or graded-lumber qualification is supplied.
+curve	heat-capacity-12pct	wood-thermal	specific_heat_capacity	temperature	K	J/kg/K	280:1537.5487142857143,420:2417.4037142857143	linear
+uncertainty	heat-capacity-12pct	unstated	-	-	-	-
+validity	heat-capacity-12pct	temperature	280	420	K
+validity	heat-capacity-12pct	moisture_content	12	12	%
+validity	heat-capacity-12pct	engineering_reference_model	1	1	1
+validity	heat-capacity-12pct	source_pressure_known	0	0	1
+scalar	conductivity-transverse-12pct	wood-thermal	thermal_conductivity_transverse	0.10607248	W/m/K	constant
+uncertainty	conductivity-transverse-12pct	unstated	-	-	-	-
+validity	conductivity-transverse-12pct	temperature	297.15	297.15	K
+validity	conductivity-transverse-12pct	moisture_content	12	12	%
+validity	conductivity-transverse-12pct	engineering_reference_model	1	1	1
+validity	conductivity-transverse-12pct	source_pressure_known	0	0	1

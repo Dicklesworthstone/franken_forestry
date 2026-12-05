@@ -1,0 +1,19 @@
+frankensim.matdb-manifest.v3
+pack_id	pine-loblolly-fpl-gtr282-twin
+redistribution	permitted	United States Government work (USDA Forest Service: FPL-GTR-282, NRS-38, WO-GTR-104); public domain in the United States; retain report numbers, tables, pages, and URLs
+citation	Senalik & Farber (2021), Wood Handbook FPL-GTR-282 Ch. 5 Tables 5-3a (p. 5-7) & 5-13 (p. 5-34) https://research.fs.usda.gov/download/treesearch/62244.pdf; Miles & Smith (2009), USDA FS Research Note NRS-38 Tables 1A (p. 11) & 3 (p. 20) https://research.fs.usda.gov/download/treesearch/34185.pdf; Westfall et al. (2024), USDA FS WO-GTR-104 p. 22 & Table S10a (SPCD 131) https://doi.org/10.2737/WO-GTR-104-Supp1
+license	Work-of-the-US-Government-Public-Use-Permitted
+source	primary	properties.tsv	material-tsv-v1
+twin_of	UA-FSIM-1
+twin_of	UA-FSIM-2
+twin_of	UA-FSIM-3
+axis	moisture_content	moisture_content	moisture-dry-mass
+axis	clear_specimen	clear_specimen	dimensional
+property	specific_gravity_basic	specific_gravity_basic	dimensional
+property	dry_wood_carbon_mass_fraction	dry_wood_carbon_mass_fraction	dimensional
+property	bark_specific_gravity_basic	bark_specific_gravity_basic	dimensional
+property	bark_volume_fraction	bark_volume_fraction	dimensional
+property	bark_carbon_mass_fraction	bark_carbon_mass_fraction	dimensional
+property	modulus_of_elasticity_bending	modulus_of_elasticity_bending	dimensional
+property	moisture_law_green_bending_modulus	moisture_law_green_bending_modulus	dimensional
+property	moisture_law_intersection_moisture_content	moisture_law_intersection_moisture_content	moisture-dry-mass

@@ -1,0 +1,7 @@
+frankensim.matdb-manifest.v3
+pack_id	spruce-sitka-fpl-gtr282
+redistribution	permitted	US Gov public domain
+citation	FPL-GTR-282 Table 5-3a p. 5-7
+license	Work-of-the-US-Government-Public-Use-Permitted
+source	primary	properties.tsv	material-tsv-v1
+axis	moisture_content	moisture_content	wet-mass

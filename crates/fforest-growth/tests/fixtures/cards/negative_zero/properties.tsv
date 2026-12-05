@@ -1,0 +1,5 @@
+frankensim.matdb-source.v1
+observation	wh-clear-wood	Sitka clear wood	FPL-GTR-282 Table 5-3a	-
+scalar	moe-bending	wh-clear-wood	modulus_of_elasticity_bending	-0	MPa	constant
+uncertainty	moe-bending	unstated	-	-	-	-
+validity	moe-bending	moisture_content	12	12	%

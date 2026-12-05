@@ -44,6 +44,13 @@ const BUILT_LEDGER: [&str; 10] = [
     "ledger verify",
 ];
 
+const BUILT_SUBSTRATE_CARDS: [&str; 4] = [
+    "substrate ask list",
+    "substrate card explain",
+    "substrate card show",
+    "substrate card verify",
+];
+
 const BUILT_UNITS: [&str; 7] = [
     "units calendar show",
     "units cards",
@@ -454,7 +461,7 @@ fn decided() -> Vec<Verb> {
     record.mcp = Mcp::Excluded {
         reason: DRIFT_RECORD_EXCLUDED.into(),
     };
-    vec![
+    let mut staged_rows = vec![
         row(
             "substrate crate contract",
             r,
@@ -528,19 +535,37 @@ fn decided() -> Vec<Verb> {
             "",
             "fforest substrate status --closure <id> --json",
         ),
-    ]
+    ];
+    // Recomputed §29.4 MCP packing for 10 MCP substrate rows (BD-821): first 7 -> substrate.read.1, rest -> substrate.read.2.
+    for v in &mut staged_rows {
+        if let Mcp::Tool { cluster, .. } = &mut v.mcp {
+            *cluster = match v.name.as_str() {
+                "substrate crate contract" | "substrate drift" | "substrate lift list" => {
+                    "substrate.read.1".into()
+                }
+                _ => "substrate.read.2".into(),
+            };
+        }
+    }
+    staged_rows
 }
 
 #[test]
 fn seven_staged_rows_present_and_valid() {
     let reg = real();
+    let mut expected_substrate: Vec<&str> = STAGED
+        .iter()
+        .chain(BUILT_SUBSTRATE_CARDS.iter())
+        .copied()
+        .collect();
+    expected_substrate.sort();
     assert_eq!(
         reg.verbs
             .iter()
             .filter(|v| v.cluster == "substrate")
             .map(|v| v.name.as_str())
             .collect::<Vec<_>>(),
-        STAGED
+        expected_substrate
     );
     assert_eq!(
         reg.verbs
@@ -568,7 +593,11 @@ fn seven_staged_rows_present_and_valid() {
     );
     assert_eq!(
         reg.verbs.len(),
-        STAGED.len() + BUILT_CLAIM.len() + BUILT_LEDGER.len() + BUILT_UNITS.len()
+        STAGED.len()
+            + BUILT_SUBSTRATE_CARDS.len()
+            + BUILT_CLAIM.len()
+            + BUILT_LEDGER.len()
+            + BUILT_UNITS.len()
     );
     assert_eq!(validate(REGISTRY, &reg, &codes()), Vec::new());
     assert_eq!(
@@ -576,6 +605,53 @@ fn seven_staged_rows_present_and_valid() {
         to_file(&reg),
         "the file is HEADER + its canonical rows"
     );
+}
+
+#[test]
+fn verbs_rows_four_m0_card_ask_and_b3d_14_10() {
+    let reg = real();
+    for (name, kind, out_schema, lat, next_act) in [
+        ("substrate ask list", Kind::Read, "FMT-ASK-1", Latency::FastSync, ""),
+        (
+            "substrate card explain",
+            Kind::Explain,
+            "substrate card explain",
+            Latency::FastSync,
+            "fforest substrate ask list --repo frankensim",
+        ),
+        (
+            "substrate card show",
+            Kind::Read,
+            "substrate card show",
+            Latency::FastSync,
+            "",
+        ),
+        (
+            "substrate card verify",
+            Kind::Read,
+            "FMT-GATEREC-1",
+            Latency::BoundedSync,
+            "",
+        ),
+    ] {
+        let v = reg
+            .verbs
+            .iter()
+            .find(|v| v.name == name)
+            .unwrap_or_else(|| panic!("missing BD-821 row `{name}`"));
+        assert_eq!(v.milestone, Milestone::M0);
+        assert_eq!(v.kind, kind);
+        assert_eq!(v.output_schema, out_schema);
+        assert_eq!(v.latency_class, lat);
+        assert_eq!(v.next_action, next_act);
+        assert_eq!(
+            v.mcp,
+            Mcp::Tool {
+                profile: "core".into(),
+                cluster: "substrate.read.1".into()
+            }
+        );
+    }
 }
 
 #[test]
@@ -713,33 +789,40 @@ fn lift_list_output_schema_is_fmt_lift_1() {
 
 #[test]
 fn mcp_cluster_recomputed_from_packing() {
-    // Six MCP substrate rows today (drift record is excluded): one more keeps the bucket at 7; two more split it.
-    let one = row_text("substrate host list", "substrate", "");
-    assert!(
-        validate_with(&one).is_empty(),
-        "7 MCP rows keep `substrate`"
-    );
-    let two = format!("{one}{}", row_text("substrate host show", "substrate", ""));
-    let f = validate_with(&two);
-    assert_eq!(
-        f.len(),
-        8,
-        "every MCP substrate row is stale once the bucket holds 8: {f:#?}"
-    );
+    // Live registry has 10 MCP substrate rows (> 7): any row keeping unsplit `substrate` is stale.
+    let stale = row_text("substrate host list", "substrate", "");
+    let f = validate_with(&stale);
+    assert_eq!(f.len(), 1, "unsplit `substrate` row is stale: {f:#?}");
     has(
         &f,
         218,
-        "verb `substrate status`: [verb.mcp] cluster is `substrate`, but the MCP `substrate` bucket holds 8 rows (> 7)",
+        "verb `substrate host list`: [verb.mcp] cluster is `substrate`, but the MCP `substrate` bucket holds 11 rows (> 7)",
     );
-    // At ≤ 7 the packing gives exactly `substrate`.
-    let t = replace_real_row(
-        "substrate crate contract",
-        "profile = \"core\"\ncluster = \"substrate\"",
-        "profile = \"core\"\ncluster = \"substrate.read\"",
-    );
-    let reg = parse("fixture.toml", t.as_bytes()).expect("decodes");
+    // On a 6-row staged subset (≤ 7), the packing gives exactly `substrate` and rejects `substrate.read`.
+    let mut staged_only = real();
+    staged_only
+        .verbs
+        .retain(|v| !BUILT_SUBSTRATE_CARDS.contains(&v.name.as_str()));
+    for v in &mut staged_only.verbs {
+        if v.cluster == "substrate"
+            && let Mcp::Tool { cluster, .. } = &mut v.mcp
+        {
+            *cluster = "substrate".into();
+        }
+    }
+    assert_eq!(validate("fixture.toml", &staged_only, &codes()), Vec::new());
+    if let Some(v) = staged_only
+        .verbs
+        .iter_mut()
+        .find(|v| v.name == "substrate crate contract")
+    {
+        v.mcp = Mcp::Tool {
+            profile: "core".into(),
+            cluster: "substrate.read".into(),
+        };
+    }
     has(
-        &validate("fixture.toml", &reg, &codes()),
+        &validate("fixture.toml", &staged_only, &codes()),
         218,
         "verb `substrate crate contract`: [verb.mcp] cluster is `substrate.read`; the §29.4 packing of the 6 MCP `substrate` rows (≤ 7) gives `substrate`",
     );
@@ -751,15 +834,22 @@ fn substrate_reads_profile_core() {
     let reads: Vec<&Verb> = reg
         .verbs
         .iter()
-        .filter(|v| v.cluster == "substrate" && v.kind == Kind::Read)
+        .filter(|v| {
+            v.cluster == "substrate" && matches!(v.kind, Kind::Read | Kind::Explain)
+        })
         .collect();
-    assert_eq!(reads.len(), 6);
-    for v in reads {
+    assert_eq!(reads.len(), 10);
+    for (idx, v) in reads.iter().enumerate() {
+        let want_cluster = if idx < 7 {
+            "substrate.read.1"
+        } else {
+            "substrate.read.2"
+        };
         assert_eq!(
             v.mcp,
             Mcp::Tool {
                 profile: "core".into(),
-                cluster: "substrate".into()
+                cluster: want_cluster.into()
             },
             "{}",
             v.name
@@ -781,7 +871,7 @@ fn drift_record_mcp_excluded() {
         .iter()
         .filter(|v| v.cluster == "substrate" && matches!(v.mcp, Mcp::Tool { .. }))
         .count();
-    assert_eq!(bucket, 6, "drift record is left out of the packing");
+    assert_eq!(bucket, 10, "drift record is left out of the packing");
 }
 
 #[test]
@@ -1033,7 +1123,11 @@ fn real_tree_static_passes_with_three_probes() {
         (o.exit(), o.rows, o.staged),
         (
             0,
-            STAGED.len() + BUILT_CLAIM.len() + BUILT_LEDGER.len() + BUILT_UNITS.len(),
+            STAGED.len()
+                + BUILT_SUBSTRATE_CARDS.len()
+                + BUILT_CLAIM.len()
+                + BUILT_LEDGER.len()
+                + BUILT_UNITS.len(),
             STAGED.len()
         ),
         "{o:#?}"
@@ -1048,7 +1142,7 @@ fn real_tree_static_passes_with_three_probes() {
         );
     }
     assert!(report(&o).ends_with(
-        "check-verbs --static: ok: 30 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
+        "check-verbs --static: ok: 34 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
     ));
 }
 

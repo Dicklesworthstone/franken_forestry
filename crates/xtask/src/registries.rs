@@ -71,6 +71,11 @@ impl fmt::Display for RegError {
                 "FFOREST-REF-528 RegistryCitationMissing: {}",
                 self.message
             ),
+            Some(asks::CARD_ROW_MALFORMED) => write!(
+                f,
+                "FFOREST-REF-539 CardRowMalformed: {}",
+                self.message
+            ),
             _ => f.write_str(&self.message),
         }
     }
@@ -118,6 +123,8 @@ pub struct Inputs {
     pub asks: Option<Vec<u8>>,
     /// Raw bytes of `registries/programs.toml` (§5.3, BD-635), when present.
     pub programs: Option<Vec<u8>>,
+    /// Twin manifests under `corpus/twins/*/manifest.tsv` (BD-451, B3D-WP-14-62).
+    pub twin_manifests: Vec<Doc>,
 }
 
 // ------------------------------------------------------------------------------------------------ sections
@@ -920,6 +927,7 @@ pub fn evaluate(inp: &Inputs) -> Outcome {
     let asks_outcome = inp.asks.as_ref().map(|bytes| {
         let ao = asks::check_asks(&inp.parts, asks::REGISTRY, bytes);
         out.extend(ao.findings.iter().cloned());
+        out.extend(asks::check_twin_of(bytes, &inp.twin_manifests));
         ao
     });
     if let Some(bytes) = inp.programs.as_ref() {
@@ -1043,6 +1051,7 @@ pub fn load(root: &Path) -> Result<Inputs, RegError> {
             None
         }
     };
+    let twin_manifests = load_twin_manifests(root)?;
     Ok(Inputs {
         parts,
         root_plan,
@@ -1054,7 +1063,35 @@ pub fn load(root: &Path) -> Result<Inputs, RegError> {
         gate_rows,
         asks,
         programs,
+        twin_manifests,
     })
+}
+
+/// Read every `corpus/twins/*/manifest.tsv` in sorted order (BD-451, B3D-WP-14-62).
+pub fn load_twin_manifests(root: &Path) -> Result<Vec<Doc>, RegError> {
+    let dir = root.join("corpus/twins");
+    if !dir.is_dir() {
+        return Ok(Vec::new());
+    }
+    let mut dirs: Vec<String> = fs::read_dir(&dir)
+        .map_err(|e| io_error(format!("`corpus/twins`: {e}")))?
+        .filter_map(Result::ok)
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    dirs.sort();
+    let mut out = Vec::new();
+    for d in dirs {
+        let rel = format!("corpus/twins/{d}/manifest.tsv");
+        let full = root.join(&rel);
+        if full.is_file() {
+            out.push(Doc {
+                text: read(root, &rel)?,
+                file: rel,
+            });
+        }
+    }
+    Ok(out)
 }
 
 /// Run the check over the tree at `root`.

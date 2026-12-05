@@ -3,9 +3,9 @@
 
 use std::process::ExitCode;
 use xtask::{
-    allowlist, api_listing, artifacts, caps, ci, claims, close_reasons, contracts, crossings, deny,
-    det, drift, features, formats, gates, r#gen, layers, licences, lifts, names, partners, pins,
-    planted, programs, refusals, registries, runtime_ids, schedule, seal, stack, verbs,
+    allowlist, api_listing, artifacts, caps, cards, ci, claims, close_reasons, contracts, crossings,
+    deny, det, drift, features, formats, gates, r#gen, layers, licences, lifts, names, partners,
+    pins, planted, programs, refusals, registries, runtime_ids, schedule, seal, stack, verbs,
 };
 
 const USAGE: &str = "usage: xtask <command> [options]
@@ -46,6 +46,7 @@ commands:
   schedule        [--root <dir>] [--json]   (§41.2 forecast; not a ci step)
   ci              [verify-receipt [--notes <rev>] <old> <new> | compare <commit>]   ($FFOREST_HOST names this host)
   gate            record | verify | closure | seed | check (see `xtask gate`)
+  cards           sync | verify --pin <rev> [--origin <git-dir>] [--root <dir>]
 ";
 
 fn main() -> ExitCode {
@@ -86,6 +87,7 @@ fn main() -> ExitCode {
         Some("schedule") => schedule::check_command(&args[1..]),
         Some("ci") => ci::command(&args[1..]),
         Some("gate") => gates::command(&args[1..]),
+        Some("cards") => cards::command(&args[1..]),
         Some("help" | "--help" | "-h") => {
             print!("{USAGE}");
             0

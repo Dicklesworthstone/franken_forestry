@@ -8,10 +8,16 @@
 //! `substrate drift record` (`kind = "prepare"`, xtask-only) and
 //! `substrate lift verify` (git origin replay) intentionally remain locked.
 
-use crate::handlers::{repo_root, store_root, validate_selector_against_store};
+use crate::handlers::{parse_p8_value, repo_root, store_root, validate_selector_against_store};
 use crate::{Failure, Invocation};
+use fforest_core::assurance::{CardPin, GitObjectId};
 use fforest_core::canonical::{self, Value, obj};
+use fforest_core::card_conventions::load_card_conventions;
 use fforest_core::registry::{self, Table, Value as TomlValue};
+use fforest_growth::cards::{
+    ACTIVE_FF_SIM_REV, CardCorpus, asks as card_asks, read_pinned, verbs as card_verbs,
+};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -413,4 +419,226 @@ pub fn drift(args: &Invocation) -> Result<Value, Failure> {
         ),
         ("source", Value::str("docs/delivery/drift")),
     ]))
+}
+
+// --------------------------------------------------------------------------- M0 Card & Ask leaves (BD-821)
+
+fn active_fsim_pin(root_dir: &Path) -> String {
+    let lock_path = root_dir.join("franken-stack.lock");
+    if let Ok(root) = parse_toml_file(&lock_path)
+        && let Ok(foundations) = table_array(&root, "foundation")
+    {
+        for row in foundations {
+            if req_str(row, "id") == "FF-SIM-00"
+                && let Some(TomlValue::Table(pin)) = row.get("pin")
+                && let Some(TomlValue::Array(revs)) = pin.get("revs")
+            {
+                for rev_item in revs {
+                    if let TomlValue::Table(rev_row) = rev_item
+                        && req_str(rev_row, "name") == "frankensim"
+                        && let Some(TomlValue::Table(rev_pin)) = rev_row.get("pin")
+                        && let Some(TomlValue::Str(commit)) = rev_pin.get("commit")
+                    {
+                        return commit.clone();
+                    }
+                }
+            }
+        }
+    }
+    ACTIVE_FF_SIM_REV.to_owned()
+}
+
+fn collect_cache_files(
+    base: &Path,
+    dir: &Path,
+    out: &mut BTreeMap<String, Vec<u8>>,
+) -> Result<(), Failure> {
+    let entries = fs::read_dir(dir).map_err(|e| Failure::io(format!("{}: {e}", dir.display())))?;
+    for entry in entries {
+        let entry = entry.map_err(|e| Failure::io(format!("{}: {e}", dir.display())))?;
+        let path = entry.path();
+        let meta = fs::symlink_metadata(&path)
+            .map_err(|e| Failure::io(format!("{}: {e}", path.display())))?;
+        if meta.file_type().is_symlink() {
+            return Err(Failure::refused(
+                530,
+                6,
+                format!("symlink in card cache refused: {}", path.display()),
+            ));
+        }
+        if meta.is_dir() {
+            collect_cache_files(base, &path, out)?;
+        } else if meta.is_file() {
+            let rel = path
+                .strip_prefix(base)
+                .map_err(|e| Failure::io(format!("{}: {e}", path.display())))?;
+            let rel_posix = rel.to_string_lossy().replace('\\', "/");
+            if rel_posix == "cardpin.json" {
+                continue;
+            }
+            let bytes =
+                fs::read(&path).map_err(|e| Failure::io(format!("{}: {e}", path.display())))?;
+            out.insert(rel_posix, bytes);
+        }
+    }
+    Ok(())
+}
+
+struct PinBundle {
+    cardpin_bytes: Vec<u8>,
+    cached_files: BTreeMap<String, Vec<u8>>,
+    conv_bytes: Vec<u8>,
+}
+
+fn load_pin_bundle(root_dir: &Path, pin_rev: &str) -> Result<PinBundle, Failure> {
+    let cache_dir = root_dir.join("corpus/fsim-seed-v1").join(pin_rev);
+    let cardpin_path = cache_dir.join("cardpin.json");
+    if !cardpin_path.is_file() {
+        return Err(Failure::refused(
+            530,
+            6,
+            format!("missing cardpin.json at {}", cardpin_path.display()),
+        ));
+    }
+    let cardpin_bytes = fs::read(&cardpin_path)
+        .map_err(|e| Failure::io(format!("{}: {e}", cardpin_path.display())))?;
+    let mut cached_files = BTreeMap::new();
+    collect_cache_files(&cache_dir, &cache_dir, &mut cached_files)?;
+
+    let conv_path = root_dir.join("registries/card_conventions.toml");
+    let conv_bytes = fs::read(&conv_path)
+        .map_err(|e| Failure::io(format!("{}: {e}", conv_path.display())))?;
+    Ok(PinBundle {
+        cardpin_bytes,
+        cached_files,
+        conv_bytes,
+    })
+}
+
+fn load_card_corpus(root_dir: &Path) -> Result<CardCorpus, Failure> {
+    let pin_rev = active_fsim_pin(root_dir);
+    let bundle = load_pin_bundle(root_dir, &pin_rev)?;
+    let pin = CardPin::from_p8(&bundle.cardpin_bytes)
+        .map_err(|e| Failure::refused(530, 6, format!("invalid cardpin.json: {e}")))?;
+    let convs = load_card_conventions(&bundle.conv_bytes)
+        .map_err(|e| Failure::refused(527, 8, format!("card_conventions.toml: {e}")))?;
+    let mut corpus = read_pinned(&pin, &bundle.cached_files, &convs).map_err(Failure::from)?;
+
+    let twins_dir = root_dir.join("corpus/twins");
+    if twins_dir.is_dir() {
+        let mut dirs: Vec<PathBuf> = fs::read_dir(&twins_dir)
+            .map_err(|e| Failure::io(format!("{}: {e}", twins_dir.display())))?
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.is_dir())
+            .collect();
+        dirs.sort();
+        for tdir in dirs {
+            let Some(twin_id) = tdir.file_name().and_then(|s| s.to_str()) else {
+                continue;
+            };
+            let manifest_path = tdir.join("manifest.tsv");
+            let props_path = tdir.join("properties.tsv");
+            if !manifest_path.is_file() || !props_path.is_file() {
+                continue;
+            }
+            let manifest = fs::read(&manifest_path)
+                .map_err(|e| Failure::io(format!("{}: {e}", manifest_path.display())))?;
+            let props = fs::read(&props_path)
+                .map_err(|e| Failure::io(format!("{}: {e}", props_path.display())))?;
+            let mut src = BTreeMap::new();
+            src.insert("properties.tsv".to_owned(), props);
+            corpus
+                .insert_twin(twin_id, &manifest, &src, &convs)
+                .map_err(Failure::from)?;
+        }
+    }
+    Ok(corpus)
+}
+
+pub fn ask_list(args: &Invocation) -> Result<Value, Failure> {
+    let base = store_root(args);
+    let _ = validate_selector_against_store(args, &base)?;
+    let repo = args.required("--repo")?;
+    let root_dir = repo_root();
+    let asks_path = root_dir.join("registries/upstream_asks.toml");
+    let asks_bytes =
+        fs::read(&asks_path).map_err(|e| Failure::io(format!("{}: {e}", asks_path.display())))?;
+    let p8_bytes = card_asks::ask_list(&asks_bytes, repo).map_err(Failure::from)?;
+    parse_p8_value(&p8_bytes)
+}
+
+pub fn card_show(args: &Invocation) -> Result<Value, Failure> {
+    let base = store_root(args);
+    let _ = validate_selector_against_store(args, &base)?;
+    let species = args.positionals.first().ok_or_else(|| {
+        Failure::usage("missing <species>; see fforest substrate card show --help")
+    })?;
+    let property = args.required("--property")?;
+    let root_dir = repo_root();
+    let corpus = load_card_corpus(&root_dir)?;
+    let p8_bytes = card_verbs::card_show(&corpus, species, property).map_err(Failure::from)?;
+    parse_p8_value(&p8_bytes)
+}
+
+pub fn card_explain(args: &Invocation) -> Result<Value, Failure> {
+    let base = store_root(args);
+    let _ = validate_selector_against_store(args, &base)?;
+    let species = args.positionals.first().ok_or_else(|| {
+        Failure::usage("missing <species>; see fforest substrate card explain --help")
+    })?;
+    let law_name = args.required("--law")?;
+    let root_dir = repo_root();
+    let corpus = load_card_corpus(&root_dir)?;
+    let asks_path = root_dir.join("registries/upstream_asks.toml");
+    let asks_bytes =
+        fs::read(&asks_path).map_err(|e| Failure::io(format!("{}: {e}", asks_path.display())))?;
+    let p8_bytes = card_verbs::card_explain(&corpus, &asks_bytes, species, law_name)
+        .map_err(Failure::from)?;
+    parse_p8_value(&p8_bytes)
+}
+
+pub fn card_verify(args: &Invocation) -> Result<Value, Failure> {
+    let base = store_root(args);
+    let _ = validate_selector_against_store(args, &base)?;
+    let pin_rev = args.required("--pin")?;
+    if GitObjectId::parse(pin_rev).is_none() {
+        return Err(Failure::refused(
+            529,
+            8,
+            format!("--pin `{pin_rev}` is not a full 40- or 64-char git object id"),
+        ));
+    }
+    let root_dir = repo_root();
+    let bundle = load_pin_bundle(&root_dir, pin_rev)?;
+
+    let mut exported_records = Vec::new();
+    let gate_dir = root_dir.join("docs/delivery/gates/GATE-CARD-01a");
+    if gate_dir.is_dir() {
+        let mut files: Vec<PathBuf> = fs::read_dir(&gate_dir)
+            .map_err(|e| Failure::io(format!("{}: {e}", gate_dir.display())))?
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.extension().is_some_and(|e| e == "json"))
+            .collect();
+        files.sort();
+        for path in files {
+            let stem = path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("")
+                .to_owned();
+            let raw =
+                fs::read(&path).map_err(|e| Failure::io(format!("{}: {e}", path.display())))?;
+            exported_records.push((stem, raw));
+        }
+    }
+
+    let p8_bytes = card_verbs::card_verify(
+        pin_rev,
+        &bundle.cardpin_bytes,
+        &bundle.cached_files,
+        &bundle.conv_bytes,
+        &exported_records,
+    )
+    .map_err(Failure::from)?;
+    parse_p8_value(&p8_bytes)
 }

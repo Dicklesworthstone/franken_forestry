@@ -1,0 +1,4 @@
+frankensim.matdb-source.v1
+observation	wh-clear-wood	Sitka clear wood	FPL-GTR-282 Table 5-3a	-
+scalar	temp-c	wh-clear-wood	temperature	300	K	constant
+uncertainty	temp-c	absolute	0.5	K	0.95	1

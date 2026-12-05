@@ -1,0 +1,32 @@
+frankensim.matdb-source.v1
+observation	p1-basic-sg	Loblolly pine (Pinus taeda) green clear wood specimens	UA-FSIM-1: FPL-GTR-282 Ch. 5 Table 5-3a, p. 5-7, Pine/Loblolly Green row (corroborated by NRS-38 Table 1A p. 11)	Ovendry wood mass divided by green wood volume (Basic SG); species average; per-value statistical uncertainty is not printed in Table 5-3a so uncertainty remains unstated.
+scalar	sg-basic	p1-basic-sg	specific_gravity_basic	0.47	1	constant
+uncertainty	sg-basic	unstated	-	-	-	-
+validity	sg-basic	clear_specimen	1	1	1
+observation	p2-bark-nrs38	Loblolly pine (Pinus taeda, FIA SPCD 131) stem bark and wood	UA-FSIM-2: Miles & Smith (2009), USDA FS Research Note NRS-38 Table 1A p. 11 and Table 3 p. 20	Bark specific gravity is ovendry bark mass per green bark volume (Basic); bark volume fraction is green bark volume as percent of green wood volume; no per-value statistical CI printed.
+scalar	bark-sg-basic	p2-bark-nrs38	bark_specific_gravity_basic	0.33	1	constant
+uncertainty	bark-sg-basic	unstated	-	-	-	-
+validity	bark-sg-basic	clear_specimen	1	1	1
+scalar	bark-vol-frac	p2-bark-nrs38	bark_volume_fraction	16.6	%	constant
+uncertainty	bark-vol-frac	unstated	-	-	-	-
+validity	bark-vol-frac	clear_specimen	1	1	1
+observation	p2-carbon-wo104	Loblolly pine (Pinus taeda, FIA SPCD 131) live stem woody biomass	UA-FSIM-2: Westfall et al. (2024), USDA FS WO-GTR-104 p. 22 and Table S10a (fia_wood_c_frac_live.csv, SPCD 131)	Dry-mass carbon fraction of live Pinus taeda woody stem biomass; FIA NSVB applies this Table S10a fraction uniformly across live stem wood and bark (no separate bark-only chemical assay tabulated in WO-GTR-104).
+scalar	wood-carbon-frac	p2-carbon-wo104	dry_wood_carbon_mass_fraction	47.655	%	constant
+uncertainty	wood-carbon-frac	unstated	-	-	-	-
+validity	wood-carbon-frac	clear_specimen	1	1	1
+scalar	bark-carbon-frac	p2-carbon-wo104	bark_carbon_mass_fraction	47.655	%	constant
+uncertainty	bark-carbon-frac	unstated	-	-	-	-
+validity	bark-carbon-frac	clear_specimen	1	1	1
+observation	p3a-moisture-law	Loblolly pine (Pinus taeda) clear straight-grained bending specimens	UA-FSIM-3: FPL-GTR-282 Ch. 5 Table 5-3a p. 5-7 (12% and Green bending MOE) and Table 5-13 p. 5-34 (Mp intersection moisture content)	Species averages for clear small specimens in static bending; Mp = 21% dry-basis MC below which Eq. 5-3 applies; per-value uncertainty unstated.
+scalar	moe-bending-12	p3a-moisture-law	modulus_of_elasticity_bending	12300	MPa	constant
+uncertainty	moe-bending-12	unstated	-	-	-	-
+validity	moe-bending-12	moisture_content	12	12	%
+validity	moe-bending-12	clear_specimen	1	1	1
+scalar	moe-green	p3a-moisture-law	moisture_law_green_bending_modulus	9700	MPa	constant
+uncertainty	moe-green	unstated	-	-	-	-
+validity	moe-green	moisture_content	0	21	%
+validity	moe-green	clear_specimen	1	1	1
+scalar	mp-intersection	p3a-moisture-law	moisture_law_intersection_moisture_content	21	%	constant
+uncertainty	mp-intersection	unstated	-	-	-	-
+validity	mp-intersection	moisture_content	0	21	%
+validity	mp-intersection	clear_specimen	1	1	1

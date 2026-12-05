@@ -178,7 +178,7 @@ fn verbs_static_e2e() {
         "real_tree_static",
         &st,
         0,
-        "check-verbs --static: ok: 30 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked",
+        "check-verbs --static: ok: 34 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked",
         reg.clone(),
     ));
     steps.push(step("probe_519_observed", &st, 0, "probe 519 `substrate lift verify` (check-lifts, a lift target with one changed byte; listed in its refusals): observed: FFOREST-REF-519 LiftDrift", reg.clone()));
@@ -236,7 +236,7 @@ fn verbs_static_e2e() {
                 row_text("substrate host list", "substrate", "M0", "core"),
                 row_text("substrate host show", "substrate", "M0", "core")
             ),
-            "the MCP `substrate` bucket holds 8 rows (> 7)",
+            "the MCP `substrate` bucket holds 12 rows (> 7)",
         ),
     ];
     for (name, text, needle) in cases {

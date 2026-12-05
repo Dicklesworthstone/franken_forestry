@@ -246,9 +246,9 @@ fn write_claim(dir: &TestDir, name: &str, claim: &Claim) -> String {
 }
 
 #[test]
-fn built_verbs_exposes_all_28_wired_m0_leaves_and_keeps_2_locked() {
+fn built_verbs_exposes_all_32_wired_m0_leaves_and_keeps_2_locked() {
     let names: Vec<&str> = built_verbs().iter().map(|v| v.name).collect();
-    assert_eq!(names.len(), 28, "expected 28 wired M0 verbs: {names:?}");
+    assert_eq!(names.len(), 32, "expected 32 wired M0 verbs: {names:?}");
     for wired in [
         "claim absence",
         "claim refclass list",
@@ -256,6 +256,10 @@ fn built_verbs_exposes_all_28_wired_m0_leaves_and_keeps_2_locked() {
         "claim show",
         "claim support check",
         "claim support show",
+        "substrate ask list",
+        "substrate card explain",
+        "substrate card show",
+        "substrate card verify",
         "substrate crate contract",
         "substrate drift",
         "substrate lift list",
@@ -886,6 +890,192 @@ fn substrate_all_five_read_verbs_inspect_live_registries() {
     assert_refusal(
         &invoke(
             &["substrate", "drift", "--since", "not-a-date", "--world", SHADOW],
+            None,
+        ),
+        110,
+        2,
+    );
+}
+
+#[test]
+fn substrate_card_and_ask_m0_verbs_end_to_end() {
+    // 1. substrate ask list --repo frankensim --json (13 Drafted rows in register order)
+    let asks = invoke(
+        &[
+            "substrate",
+            "ask",
+            "list",
+            "--repo",
+            "frankensim",
+            "--world",
+            SHADOW,
+            "--json",
+        ],
+        None,
+    );
+    assert_eq!(asks.exit, 0, "{}", asks.stderr);
+    let asks_val = machine_output(&asks);
+    let rows = asks_val.get("asks").and_then(Value::as_array).unwrap();
+    assert_eq!(rows.len(), 13);
+    assert_eq!(rows[0].get("id").and_then(Value::as_str), Some("UA-FSIM-1"));
+
+    // 2. substrate card show Sitka MOE --json (si 1.08e10 Pa, line 49, unit MPa)
+    let show = invoke(
+        &[
+            "substrate",
+            "card",
+            "show",
+            "spruce-sitka-fpl-gtr282",
+            "--property",
+            "modulus_of_elasticity_bending",
+            "--world",
+            SHADOW,
+            "--json",
+        ],
+        None,
+    );
+    assert_eq!(show.exit, 0, "{}", show.stderr);
+    let show_val = machine_output(&show);
+    assert_eq!(show_val.get("unit").and_then(Value::as_str), Some("MPa"));
+    assert_eq!(
+        show_val
+            .get("source")
+            .and_then(|s| s.get("line"))
+            .and_then(Value::as_int),
+        Some(49)
+    );
+
+    // 2b. substrate card show unlanded species refuses 537 (exit 6) as P-8 Refusal
+    assert_refusal(
+        &invoke(
+            &[
+                "substrate",
+                "card",
+                "show",
+                "unlanded-pine-fpl-gtr282",
+                "--property",
+                "specific_gravity_basic",
+                "--world",
+                SHADOW,
+                "--json",
+            ],
+            None,
+        ),
+        537,
+        6,
+    );
+
+    // 2c. substrate card show twin pack returns Downstream source
+    let show_twin = invoke(
+        &[
+            "substrate",
+            "card",
+            "show",
+            "pine-loblolly-fpl-gtr282-twin",
+            "--property",
+            "specific_gravity_basic",
+            "--world",
+            SHADOW,
+            "--json",
+        ],
+        None,
+    );
+    assert_eq!(show_twin.exit, 0, "{}", show_twin.stderr);
+    let twin_val = machine_output(&show_twin);
+    assert_eq!(
+        twin_val.get("basis").and_then(Value::as_str),
+        Some("Gravity.Basic")
+    );
+    assert_eq!(
+        twin_val
+            .get("source")
+            .and_then(|s| s.get("kind"))
+            .and_then(Value::as_str),
+        Some("Downstream")
+    );
+
+    // 3. substrate card explain loblolly --law wood_moisture --json (exit 0, Eq4_9 complete, Eq5_3 missing, 3 joined asks)
+    let explain = invoke(
+        &[
+            "substrate",
+            "card",
+            "explain",
+            "pine-loblolly-fpl-gtr282",
+            "--law",
+            "wood_moisture",
+            "--world",
+            SHADOW,
+            "--json",
+        ],
+        None,
+    );
+    assert_eq!(explain.exit, 0, "{}", explain.stderr);
+    let exp_val = machine_output(&explain);
+    assert_eq!(
+        exp_val.get("next_action").and_then(Value::as_str),
+        Some("fforest substrate ask list --repo frankensim")
+    );
+    assert_eq!(
+        exp_val.get("twin_id").and_then(Value::as_str),
+        Some("pine-loblolly-fpl-gtr282-twin")
+    );
+    assert_eq!(
+        exp_val.get("asks").and_then(Value::as_array).unwrap().len(),
+        3
+    );
+
+    // 4. substrate card verify --pin <active rev> --json (exit 0, 36 packs)
+    let verify = invoke(
+        &[
+            "substrate",
+            "card",
+            "verify",
+            "--pin",
+            "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87",
+            "--world",
+            SHADOW,
+            "--json",
+        ],
+        None,
+    );
+    assert_eq!(verify.exit, 0, "{}", verify.stderr);
+    let ver_val = machine_output(&verify);
+    assert_eq!(ver_val.get("pack_count"), Some(&Value::Int(36)));
+    assert_eq!(
+        ver_val.get("status").and_then(Value::as_str),
+        Some("no record")
+    );
+
+    // 4b. abbreviated rev refuses 529 (exit 8) and unknown flag refuses 110 (exit 2)
+    assert_refusal(
+        &invoke(
+            &[
+                "substrate",
+                "card",
+                "verify",
+                "--pin",
+                "f2cc89fb",
+                "--world",
+                SHADOW,
+                "--json",
+            ],
+            None,
+        ),
+        529,
+        8,
+    );
+    assert_refusal(
+        &invoke(
+            &[
+                "substrate",
+                "ask",
+                "list",
+                "--bogus-flag",
+                "x",
+                "--world",
+                SHADOW,
+                "--json",
+            ],
             None,
         ),
         110,

@@ -1,0 +1,14 @@
+frankensim.matdb-source.v1
+observation	p3a-moisture-law	Coast Douglas-fir (Pseudotsuga menziesii) clear straight-grained bending specimens	UA-FSIM-3: FPL-GTR-282 Ch. 5 Table 5-3a p. 5-7 (12% and Green bending MOE) and Table 5-13 p. 5-34 (Mp intersection moisture content)	Species averages for clear small specimens in static bending; Mp = 24% dry-basis MC; uncertainty unstated.
+scalar	moe-bending-12	p3a-moisture-law	modulus_of_elasticity_bending	13400	MPa	constant
+uncertainty	moe-bending-12	unstated	-	-	-	-
+validity	moe-bending-12	moisture_content	12	12	%
+validity	moe-bending-12	clear_specimen	1	1	1
+scalar	moe-green	p3a-moisture-law	moisture_law_green_bending_modulus	10800	MPa	constant
+uncertainty	moe-green	unstated	-	-	-	-
+validity	moe-green	moisture_content	0	24	%
+validity	moe-green	clear_specimen	1	1	1
+scalar	mp-intersection	p3a-moisture-law	moisture_law_intersection_moisture_content	24	%	constant
+uncertainty	mp-intersection	unstated	-	-	-	-
+validity	mp-intersection	moisture_content	0	24	%
+validity	mp-intersection	clear_specimen	1	1	1

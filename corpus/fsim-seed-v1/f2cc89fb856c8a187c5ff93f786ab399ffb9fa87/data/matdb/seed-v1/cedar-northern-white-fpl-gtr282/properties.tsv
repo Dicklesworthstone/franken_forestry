@@ -1,0 +1,139 @@
+frankensim.matdb-source.v1
+observation	wood-shrinkage	Northern white cedar clear wood, green-to-ovendry dimensional change	FPL-GTR-282 Chapter 4, Table 4-3, Cedar/Northern white, p. 4-8; https://research.fs.usda.gov/download/treesearch/62243.pdf	Radial, tangential and volumetric shrinkage are separate tabulated species averages, expressed as percentages of the green dimension or volume. They are total green-to-ovendry parameters, not measured shrinkage at every moisture content. The 0-30 percent moisture applicability permits their use in the approximate Equation (4-9) model with the separately declared 30 percent fiber-saturation approximation. The source reports about 15 percent coefficient of variation for shrinkage generally, not per-value uncertainty; uncertainty remains Unstated. No longitudinal shrinkage, same-specimen covariance, graded-lumber qualification or temperature dependence is supplied.
+observation	wood-moisture-model	Northern white cedar clear wood with prescribed uniform dry-basis moisture content	FPL-GTR-282 Chapter 4, Equation (4-9) and accompanying text, p. 4-10; https://research.fs.usda.gov/download/treesearch/62243.pdf	The source permits 30 percent moisture as an approximation when the fiber saturation point is unknown; this value is an explicit engineering assumption, not a measured species-specific fiber saturation point. Below fiber saturation, S(M)=S0*(1-M/0.30), with moisture and shrinkage as fractions. The linear approximation assumes a sufficiently small piece without significant moisture gradients. The existing density at 12 percent remains its independent reference observation; prescribed-moisture density must account separately for water mass and the independently tabulated volumetric shrinkage. No moisture transport, drying rate or coupled thermal-density law is supplied.
+scalar	shrinkage-radial	wood-shrinkage	radial_shrinkage_green_to_ovendry	2.2	%	constant
+uncertainty	shrinkage-radial	unstated	-	-	-	-
+validity	shrinkage-radial	moisture_content	0	30	%
+validity	shrinkage-radial	clear_specimen	1	1	1
+validity	shrinkage-radial	engineering_reference_model	1	1	1
+validity	shrinkage-radial	source_test_temperature_known	0	0	1
+scalar	shrinkage-tangential	wood-shrinkage	tangential_shrinkage_green_to_ovendry	4.9	%	constant
+uncertainty	shrinkage-tangential	unstated	-	-	-	-
+validity	shrinkage-tangential	moisture_content	0	30	%
+validity	shrinkage-tangential	clear_specimen	1	1	1
+validity	shrinkage-tangential	engineering_reference_model	1	1	1
+validity	shrinkage-tangential	source_test_temperature_known	0	0	1
+scalar	shrinkage-volumetric	wood-shrinkage	volumetric_shrinkage_green_to_ovendry	7.2	%	constant
+uncertainty	shrinkage-volumetric	unstated	-	-	-	-
+validity	shrinkage-volumetric	moisture_content	0	30	%
+validity	shrinkage-volumetric	clear_specimen	1	1	1
+validity	shrinkage-volumetric	engineering_reference_model	1	1	1
+validity	shrinkage-volumetric	source_test_temperature_known	0	0	1
+scalar	fiber-saturation	wood-moisture-model	fiber_saturation_moisture_content	30	%	constant
+uncertainty	fiber-saturation	unstated	-	-	-	-
+validity	fiber-saturation	moisture_content	0	30	%
+validity	fiber-saturation	clear_specimen	1	1	1
+validity	fiber-saturation	engineering_reference_model	1	1	1
+validity	fiber-saturation	source_test_temperature_known	0	0	1
+observation	wh-strength	Northern white cedar, clear straight-grained small specimens, air-dried to 12 percent moisture content	FPL-GTR-282 Table 5-3a, Cedar/Northern white, 12% row; definitions in chapter 5 and table footnotes	Species averages, distinct from Atlantic white and western red cedar; not graded lumber or structural design allowables. Specific gravity uses ovendry mass divided by volume at 12% moisture; density = 1000 * 0.31 * 1.12 = 347.2 kg/m3. Bending MOE includes shear deflection at span/depth 14; longitudinal modulus is the source's approximate 10% correction, 1.1 * 5500 = 6050 MPa. MOR is a bending failure index, not uniaxial tensile strength. Compression perpendicular is stress at proportional limit, not ultimate strength. Shear and perpendicular tension average radial and tangential tests. Side hardness is modified-Janka force for half-diameter penetration of an 11.28 mm ball, not pressure. Temperature and per-value uncertainty are unspecified. No moisture/temperature/grade extrapolation, heat capacity, conductivity or loss law is supplied.
+observation	wh-ratios	Northern white cedar, samples at approximately 12 percent moisture content	FPL-GTR-282 Tables 5-1 and 5-2, Cedar/northern white	Separately tabulated species averages, not a common specimen or measured covariance with Table 5-3a. L is along grain, R radial, T tangential; first Poisson subscript is applied stress and second lateral strain. Printed ratios need not satisfy exact reciprocity. Missing nu_RL and nu_TL are not fabricated; no isotropic reduction or confidence interval is inferred.
+scalar	density-12pct	wh-strength	density	347.2	kg/m3	constant
+uncertainty	density-12pct	unstated	-	-	-	-
+validity	density-12pct	moisture_content	12	12	%
+validity	density-12pct	clear_specimen	1	1	1
+validity	density-12pct	source_test_temperature_known	0	0	1
+scalar	specific-gravity	wh-strength	specific_gravity	0.31	1	constant
+uncertainty	specific-gravity	unstated	-	-	-	-
+validity	specific-gravity	moisture_content	12	12	%
+validity	specific-gravity	clear_specimen	1	1	1
+validity	specific-gravity	source_test_temperature_known	0	0	1
+scalar	moe-bending	wh-strength	modulus_of_elasticity_bending	5500	MPa	constant
+uncertainty	moe-bending	unstated	-	-	-	-
+validity	moe-bending	moisture_content	12	12	%
+validity	moe-bending	clear_specimen	1	1	1
+validity	moe-bending	source_test_temperature_known	0	0	1
+scalar	young-modulus-longitudinal	wh-strength	young_modulus_longitudinal	6050	MPa	constant
+uncertainty	young-modulus-longitudinal	unstated	-	-	-	-
+validity	young-modulus-longitudinal	moisture_content	12	12	%
+validity	young-modulus-longitudinal	clear_specimen	1	1	1
+validity	young-modulus-longitudinal	source_test_temperature_known	0	0	1
+scalar	et-over-el	wh-ratios	et_over_el	0.081	1	constant
+uncertainty	et-over-el	unstated	-	-	-	-
+validity	et-over-el	moisture_content	12	12	%
+validity	et-over-el	clear_specimen	1	1	1
+validity	et-over-el	source_test_temperature_known	0	0	1
+scalar	er-over-el	wh-ratios	er_over_el	0.183	1	constant
+uncertainty	er-over-el	unstated	-	-	-	-
+validity	er-over-el	moisture_content	12	12	%
+validity	er-over-el	clear_specimen	1	1	1
+validity	er-over-el	source_test_temperature_known	0	0	1
+scalar	glr-over-el	wh-ratios	glr_over_el	0.210	1	constant
+uncertainty	glr-over-el	unstated	-	-	-	-
+validity	glr-over-el	moisture_content	12	12	%
+validity	glr-over-el	clear_specimen	1	1	1
+validity	glr-over-el	source_test_temperature_known	0	0	1
+scalar	glt-over-el	wh-ratios	glt_over_el	0.187	1	constant
+uncertainty	glt-over-el	unstated	-	-	-	-
+validity	glt-over-el	moisture_content	12	12	%
+validity	glt-over-el	clear_specimen	1	1	1
+validity	glt-over-el	source_test_temperature_known	0	0	1
+scalar	grt-over-el	wh-ratios	grt_over_el	0.015	1	constant
+uncertainty	grt-over-el	unstated	-	-	-	-
+validity	grt-over-el	moisture_content	12	12	%
+validity	grt-over-el	clear_specimen	1	1	1
+validity	grt-over-el	source_test_temperature_known	0	0	1
+scalar	nu-lr	wh-ratios	nu_lr	0.337	1	constant
+uncertainty	nu-lr	unstated	-	-	-	-
+validity	nu-lr	moisture_content	12	12	%
+validity	nu-lr	clear_specimen	1	1	1
+validity	nu-lr	source_test_temperature_known	0	0	1
+scalar	nu-lt	wh-ratios	nu_lt	0.340	1	constant
+uncertainty	nu-lt	unstated	-	-	-	-
+validity	nu-lt	moisture_content	12	12	%
+validity	nu-lt	clear_specimen	1	1	1
+validity	nu-lt	source_test_temperature_known	0	0	1
+scalar	nu-rt	wh-ratios	nu_rt	0.458	1	constant
+uncertainty	nu-rt	unstated	-	-	-	-
+validity	nu-rt	moisture_content	12	12	%
+validity	nu-rt	clear_specimen	1	1	1
+validity	nu-rt	source_test_temperature_known	0	0	1
+scalar	nu-tr	wh-ratios	nu_tr	0.345	1	constant
+uncertainty	nu-tr	unstated	-	-	-	-
+validity	nu-tr	moisture_content	12	12	%
+validity	nu-tr	clear_specimen	1	1	1
+validity	nu-tr	source_test_temperature_known	0	0	1
+scalar	bending-mor	wh-strength	bending_mor	45000	kPa	constant
+uncertainty	bending-mor	unstated	-	-	-	-
+validity	bending-mor	moisture_content	12	12	%
+validity	bending-mor	clear_specimen	1	1	1
+validity	bending-mor	source_test_temperature_known	0	0	1
+scalar	compression-parallel	wh-strength	compression_parallel_maximum	27300	kPa	constant
+uncertainty	compression-parallel	unstated	-	-	-	-
+validity	compression-parallel	moisture_content	12	12	%
+validity	compression-parallel	clear_specimen	1	1	1
+validity	compression-parallel	source_test_temperature_known	0	0	1
+scalar	compression-perpendicular	wh-strength	compression_perpendicular_proportional_limit	2100	kPa	constant
+uncertainty	compression-perpendicular	unstated	-	-	-	-
+validity	compression-perpendicular	moisture_content	12	12	%
+validity	compression-perpendicular	clear_specimen	1	1	1
+validity	compression-perpendicular	source_test_temperature_known	0	0	1
+scalar	shear-parallel	wh-strength	shear_parallel_maximum	5900	kPa	constant
+uncertainty	shear-parallel	unstated	-	-	-	-
+validity	shear-parallel	moisture_content	12	12	%
+validity	shear-parallel	clear_specimen	1	1	1
+validity	shear-parallel	source_test_temperature_known	0	0	1
+scalar	tension-perpendicular	wh-strength	tension_perpendicular_maximum	1700	kPa	constant
+uncertainty	tension-perpendicular	unstated	-	-	-	-
+validity	tension-perpendicular	moisture_content	12	12	%
+validity	tension-perpendicular	clear_specimen	1	1	1
+validity	tension-perpendicular	source_test_temperature_known	0	0	1
+scalar	side-hardness	wh-strength	side_hardness	1400	N	constant
+uncertainty	side-hardness	unstated	-	-	-	-
+validity	side-hardness	moisture_content	12	12	%
+validity	side-hardness	clear_specimen	1	1	1
+validity	side-hardness	source_test_temperature_known	0	0	1
+observation	wood-thermal	Northern white cedar clear wood at fixed 12 percent dry-basis moisture content	FPL-GTR-282 Chapter 4, equations (4-17)-(4-20), pp. 4-13 to 4-14; https://research.fs.usda.gov/download/treesearch/62243.pdf	Engineering correlations, not additional species measurements or graded-lumber data. Cp in J/(kg K) is 1000*((0.1031+0.003867*T+4.18*0.12)/1.12+12*(-0.06191+0.000236*T-0.000133*12)); its fixed-moisture dependence is affine in absolute T over 280-420 K, so linear interpolation reproduces this model. Transverse conductivity at 297.15 K is G12*(0.1941+0.004064*12)+0.01864 using this bundle's ovendry-mass/volume-at-12-percent G12=0.31. The conductivity correlation requires G12>0.3 and MC<25 percent; the source reports actual conductivity may differ by 20 percent, which is not a statistical confidence interval. No longitudinal conductivity, moisture evolution, drying, phase change, pressure dependence, thermal-density law or temperature extension of the mechanical measurements is supplied.
+curve	heat-capacity-12pct	wood-thermal	specific_heat_capacity	temperature	K	J/kg/K	280:1537.5487142857143,420:2417.4037142857143	linear
+uncertainty	heat-capacity-12pct	unstated	-	-	-	-
+validity	heat-capacity-12pct	temperature	280	420	K
+validity	heat-capacity-12pct	moisture_content	12	12	%
+validity	heat-capacity-12pct	clear_specimen	1	1	1
+validity	heat-capacity-12pct	engineering_reference_model	1	1	1
+validity	heat-capacity-12pct	source_pressure_known	0	0	1
+scalar	conductivity-transverse-12pct	wood-thermal	thermal_conductivity_transverse	0.09392908	W/m/K	constant
+uncertainty	conductivity-transverse-12pct	unstated	-	-	-	-
+validity	conductivity-transverse-12pct	temperature	297.15	297.15	K
+validity	conductivity-transverse-12pct	moisture_content	12	12	%
+validity	conductivity-transverse-12pct	clear_specimen	1	1	1
+validity	conductivity-transverse-12pct	engineering_reference_model	1	1	1
+validity	conductivity-transverse-12pct	source_pressure_known	0	0	1

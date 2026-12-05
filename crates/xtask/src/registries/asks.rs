@@ -10,6 +10,8 @@ use crate::toml::{self, Table, Value};
 pub const REGISTRY: &str = "registries/upstream_asks.toml";
 /// FFOREST-REF-218 DigestMismatch (decode refusal for semantically invalid FMT-ASK-1 rows, B3D-WP-14-40).
 pub const DECODE_REFUSAL: u16 = 218;
+/// FFOREST-REF-539 CardRowMalformed (`twin_of` check, BD-451, B3D-WP-14-62).
+pub const CARD_ROW_MALFORMED: u16 = 539;
 
 const ALLOWED_REPOS: [&str; 7] = ["FSIM", "FSCI", "FSQL", "FMCP", "ASUP", "FA", "SUITE"];
 const ALLOWED_NEEDED: [&str; 6] = ["M0", "M1", "M2", "M3", "M4", "none"];
@@ -711,6 +713,79 @@ pub fn check_asks(parts: &[Doc], file: &str, bytes: &[u8]) -> AskCheckOutcome {
     }
 }
 
+/// BD-451 / B3D-WP-14-62: verify every `twin_of <ask id>` row in `corpus/twins/*/manifest.tsv`
+/// names a registered FMT-ASK-1 row of `registries/upstream_asks.toml`, refusing FFOREST-REF-539
+/// (exit 8) with `(twin pack, manifest path, line, field twin_of)` otherwise.
+pub fn check_twin_of(asks_bytes: &[u8], twin_manifests: &[Doc]) -> Vec<RegError> {
+    if twin_manifests.is_empty() {
+        return Vec::new();
+    }
+    let Ok(rows) = decode_asks(REGISTRY, asks_bytes) else {
+        return Vec::new();
+    };
+    let valid_ids: BTreeSet<&str> = rows.iter().map(|r| r.id.as_str()).collect();
+    let mut findings = Vec::new();
+    for doc in twin_manifests {
+        let dir_pack = doc
+            .file
+            .strip_prefix("corpus/twins/")
+            .and_then(|rest| rest.split('/').next())
+            .unwrap_or(&doc.file);
+        let mut pack_id = dir_pack.to_owned();
+        for line in doc.text.lines() {
+            let trimmed = line.strip_suffix('\r').unwrap_or(line);
+            if let Some(rest) = trimmed.strip_prefix("pack_id\t")
+                && !rest.is_empty()
+            {
+                pack_id = rest.to_owned();
+                break;
+            }
+        }
+        let mut prev: Option<String> = None;
+        for (idx, raw_line) in doc.text.lines().enumerate() {
+            let line = raw_line.strip_suffix('\r').unwrap_or(raw_line);
+            let cols: Vec<&str> = line.split('\t').collect();
+            if cols.first().copied() != Some("twin_of") {
+                continue;
+            }
+            let line_no = idx + 1;
+            if cols.len() != 2 || cols[1].trim().is_empty() {
+                findings.push(RegError {
+                    code: Some(CARD_ROW_MALFORMED),
+                    message: format!(
+                        "({pack_id}, {}, {line_no}, twin_of): malformed twin_of row",
+                        doc.file
+                    ),
+                });
+                continue;
+            }
+            let ask_id = cols[1];
+            if !valid_ids.contains(ask_id) {
+                findings.push(RegError {
+                    code: Some(CARD_ROW_MALFORMED),
+                    message: format!(
+                        "({pack_id}, {}, {line_no}, twin_of): `{ask_id}` names no FMT-ASK-1 row in {REGISTRY}",
+                        doc.file
+                    ),
+                });
+            }
+            if let Some(ref p) = prev
+                && p.as_str() >= ask_id
+            {
+                findings.push(RegError {
+                    code: Some(CARD_ROW_MALFORMED),
+                    message: format!(
+                        "({pack_id}, {}, {line_no}, twin_of): `{ask_id}` is unsorted or duplicate after `{p}`",
+                        doc.file
+                    ),
+                });
+            }
+            prev = Some(ask_id.to_owned());
+        }
+    }
+    findings
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1045,5 +1120,28 @@ mod tests {
                 .collect();
             assert_eq!(extras, vec![extra_id.as_str()]);
         }
+    }
+
+    #[test]
+    fn twin_of_names_fmt_ask_1_row_and_unknown_refuses_539() {
+        let reg = real_register();
+        let good = Doc {
+            file: "corpus/twins/pine-loblolly-fpl-gtr282-twin/manifest.tsv".to_owned(),
+            text: "frankensim.matdb-manifest.v3\npack_id\tpine-loblolly-fpl-gtr282-twin\ntwin_of\tUA-FSIM-1\ntwin_of\tUA-FSIM-2\ntwin_of\tUA-FSIM-3\n".to_owned(),
+        };
+        assert!(check_twin_of(reg.as_bytes(), &[good]).is_empty());
+
+        let bad = Doc {
+            file: "corpus/twins/pine-loblolly-fpl-gtr282-twin/manifest.tsv".to_owned(),
+            text: "frankensim.matdb-manifest.v3\npack_id\tpine-loblolly-fpl-gtr282-twin\ntwin_of\tUA-FSIM-999\n".to_owned(),
+        };
+        let errs = check_twin_of(reg.as_bytes(), &[bad]);
+        assert_eq!(errs.len(), 1);
+        assert_eq!(errs[0].code, Some(CARD_ROW_MALFORMED));
+        assert_eq!(errs[0].exit(), 8);
+        let msg = errs[0].to_string();
+        assert!(msg.contains("pine-loblolly-fpl-gtr282-twin"), "{msg}");
+        assert!(msg.contains("corpus/twins/pine-loblolly-fpl-gtr282-twin/manifest.tsv"), "{msg}");
+        assert!(msg.contains(", 3, twin_of"), "{msg}");
     }
 }

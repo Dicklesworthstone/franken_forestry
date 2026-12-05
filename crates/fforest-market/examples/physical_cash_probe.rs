@@ -265,10 +265,11 @@ pub fn merchandise(
         .iter()
         .map(|removed| {
             let mut profile = market.profile(removed.opening);
-            // The synthetic fixture has exact whole-foot heights. Use a supplied
-            // integer-mm top within the source height; this is not a taper model.
-            assert_eq!(removed.opening.ht_ft.fract(), 0.0);
-            let top = (removed.opening.ht_ft as u32) * 1524 / 5;
+            // A foot is 1524 fifths of a millimetre. The widening f32
+            // product is exact; integer division gives the required floor.
+            let fifths = f64::from(removed.opening.ht_ft) * 1524.0;
+            assert!(fifths >= 0.0 && fifths < 5.0 * (f64::from(u32::MAX) + 1.0));
+            let top = (fifths as u64 / 5) as u32;
             profile.stations.last_mut().unwrap().height_mm = top;
             profile.waste[0].to_mm = top;
             if all_waste {
@@ -328,6 +329,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     println!(
         "Only supplied scenario proceeds: no invoice, actual receipt or owner-price inference from netbacks."
+    );
+    let site = physical_fixture::Fixture::new().compile_site(&physical_fixture::site_draw())?;
+    let site_fixture = Fixture::from_physical(site);
+    let site_cash = site_fixture.project()?;
+    let rate = Ratio::new(1, 20)?;
+    let site_value = site_fixture.value(&site_cash, &site_fixture.market.currencies, rate)?;
+    let baseline = fixture.value(&projection, &fixture.market.currencies, rate)?;
+    assert_eq!(
+        site_cash.cuts()[0].gross().mantissa,
+        projection.cuts()[0].gross().mantissa
+    );
+    assert!(site_cash.cuts()[1].gross().mantissa > projection.cuts()[1].gross().mantissa);
+    assert!(site_value.total().amount.mantissa > baseline.total().amount.mantissa);
+    println!(
+        "With the same prices and actions, site-model survival changes final-cut proceeds from {} to {} cents and 5% DCF from {} to {} cents.",
+        projection.cuts()[1].gross().mantissa,
+        site_cash.cuts()[1].gross().mantissa,
+        baseline.total().amount.mantissa,
+        site_value.total().amount.mantissa
     );
     println!("Projection: {}", projection.digest());
     Ok(())

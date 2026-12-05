@@ -15,6 +15,25 @@ boundaries, scheduled actions and a callback supplying fresh five-year growth te
 actual post-treatment stand, all prior interventions, its current context, seed and knowledge date. No extra
 thinning-release multiplier, natural ingrowth, taper, yield or price is inferred.
 
+### Site-conditioned physical rotations
+
+`compile_site_regime` freezes one set of species coefficients and support limits for the supplied
+site. Each annual step calls `SiteGrowthModel::bind` on the staged stand after all preceding
+interventions. Diameter competition and annual mortality hazard therefore respond to the residual
+density. Established seedlings join the following growth interval. A missing live species,
+out-of-support predictor, future source, expired work budget or invalid intervention prevents a
+completed trajectory. The caller's stand is immutable.
+
+Site-model receipts retain the canonical coefficients once in species order, their declared source
+and availability, and each interval's opening, model member, projection and packed closing. Growth
+evidence is capped at ModelledUncalibrated. Input and treatment evidence can lower that ceiling.
+The supplied-per-record compiler retains its original receipt encoding. Either trajectory can
+supply committed cuts to the existing merchandising and dated owner-cash calculations.
+
+`physical_cash_probe` holds actions, area, unit prices, settlement timing and the terminal mark
+fixed and compares the resulting final-harvest proceeds and 5% DCF across both growth inputs.
+The values are conditional on the supplied biological and financial assumptions.
+
 ## Public types and formats
 
 PhysicalRegimeSpec, SiteBoundary, ScheduledAction, PhysicalAction, PhysicalSource and SuppliedGrowthTerms

@@ -12,6 +12,8 @@
 //! calibrated growth, product yield, timber price or monetary value is inferred.
 
 mod audit;
+mod site_growth;
+pub use site_growth::{SiteGrowthDraw, compile_site_regime};
 
 use fforest_claim::claim::evidence;
 use fforest_core::{
@@ -160,6 +162,12 @@ pub struct GrowthReceipt {
 #[derive(Debug)]
 pub enum PhysicalEvent {
     Growth(GrowthReceipt),
+    SiteGrowth {
+        from: SiteBoundary,
+        to: SiteBoundary,
+        source: PhysicalSource,
+        advance: StandAdvance,
+    },
     Harvest {
         action: ScheduledAction,
         /// Retains the constructor-private proof that this removal committed
@@ -176,6 +184,7 @@ impl PhysicalEvent {
     pub fn at(&self) -> ForestTime {
         match self {
             Self::Growth(r) => r.to.at,
+            Self::SiteGrowth { to, .. } => to.at,
             Self::Harvest { report, .. } => report.report().context.from,
             Self::Establishment { report, .. } => report.request.context.from,
         }
@@ -291,6 +300,7 @@ pub enum PhysicalCompileError {
     ResourceLimit(&'static str),
     UnsupportedDeterminism,
     Growth(ProjectionError),
+    SiteGrowth(fforest_growth::families::ModelError),
     Harvest(HarvestError),
     Planting(PlantingError),
     Storage(SlabError),
@@ -348,6 +358,47 @@ pub fn compile_physical_regime<F>(
 where
     F: FnMut(&GrowthQuery<'_>, StandView<'_>) -> Result<SuppliedGrowthTerms, PhysicalCompileError>,
 {
+    compile_with_growth(slab, spec, survival, ctl, None, |query, staged| {
+        let stand = staged.stand(&query.context.list).expect("staged stand");
+        let mut supplied = growth(query, stand)?;
+        available(&supplied.source, query.as_known_at)?;
+        if supplied.rows.len() != stand.record_ids().len() {
+            return Err(PhysicalCompileError::Growth(
+                ProjectionError::RecordRosterMismatch,
+            ));
+        }
+        supplied.rows.sort_unstable_by_key(|row| row.rec_id);
+        let bound = BoundFiveYearTerms::bind(
+            staged,
+            query.context.clone(),
+            supplied.member.clone(),
+            supplied.partial_cycle,
+            supplied.rows.clone(),
+        )
+        .map_err(PhysicalCompileError::Growth)?;
+        Ok((bound, GrowthInput::Terms(supplied)))
+    })
+}
+
+enum GrowthInput {
+    Terms(SuppliedGrowthTerms),
+    Site(PhysicalSource),
+}
+
+fn compile_with_growth<F>(
+    slab: &WorldTreeSlab,
+    spec: &PhysicalRegimeSpec,
+    survival: Option<SuppliedSurvival<'_>>,
+    ctl: &KernelCtl<'_>,
+    draw: Option<canonical::Value>,
+    mut growth: F,
+) -> Result<CompiledPhysicalRegime, PhysicalCompileError>
+where
+    F: FnMut(
+        &GrowthQuery<'_>,
+        &WorldTreeSlab,
+    ) -> Result<(BoundFiveYearTerms, GrowthInput), PhysicalCompileError>,
+{
     validate(spec, ctl)?;
     let mut meter = ctl.meter();
     meter.checkpoint().map_err(PhysicalCompileError::Control)?;
@@ -381,7 +432,7 @@ where
             let stand = staged.stand(&context.list).expect("staged stand");
             charge(&mut record_work, stand.record_ids().len(), spec.limits)?;
             let from = spec.boundaries[index - 1];
-            let mut supplied = growth(
+            let (bound, input) = growth(
                 &GrowthQuery {
                     context: &context,
                     from,
@@ -390,34 +441,31 @@ where
                     seed: ctl.seed,
                     as_known_at: ctl.now,
                 },
-                stand,
-            )?;
-            available(&supplied.source, ctl.now)?;
-            if supplied.rows.len() != stand.record_ids().len() {
-                return Err(PhysicalCompileError::Growth(
-                    ProjectionError::RecordRosterMismatch,
-                ));
-            }
-            supplied.rows.sort_unstable_by_key(|row| row.rec_id);
-            let bound = BoundFiveYearTerms::bind(
                 &staged,
-                context.clone(),
-                supplied.member.clone(),
-                supplied.partial_cycle,
-                supplied.rows.clone(),
-            )
-            .map_err(PhysicalCompileError::Growth)?;
+            )?;
             let advance = bound
                 .advance(&mut staged, &context, 1, boundary.at)
                 .map_err(PhysicalCompileError::Growth)?;
             context = advance.closing_context.clone();
-            class = evidence::meet(&class, &supplied.source.class);
-            events.push(PhysicalEvent::Growth(GrowthReceipt {
-                from,
-                to: boundary,
-                supplied,
-                advance,
-            }));
+            let source = match &input {
+                GrowthInput::Terms(supplied) => &supplied.source,
+                GrowthInput::Site(source) => source,
+            };
+            class = evidence::meet(&class, &source.class);
+            events.push(match input {
+                GrowthInput::Terms(supplied) => PhysicalEvent::Growth(GrowthReceipt {
+                    from,
+                    to: boundary,
+                    supplied,
+                    advance,
+                }),
+                GrowthInput::Site(source) => PhysicalEvent::SiteGrowth {
+                    from,
+                    to: boundary,
+                    source,
+                    advance,
+                },
+            });
         }
 
         if let Some(planting) = pending.take() {
@@ -568,7 +616,7 @@ where
         bytes: Vec::new(),
         digest: Digest32([0; 32]),
     };
-    result.bytes = audit::encode(&result, survival, ctl)?;
+    result.bytes = audit::encode(&result, survival, ctl, draw)?;
     result.digest = Digest32::derive("FFOREST-PHYSICAL-REGIME-1", &result.bytes);
     meter.checkpoint().map_err(PhysicalCompileError::Control)?;
     Ok(result)

@@ -9,10 +9,18 @@ pub(super) fn encode(
     result: &CompiledPhysicalRegime,
     survival: Option<SuppliedSurvival<'_>>,
     ctl: &KernelCtl<'_>,
+    draw: Option<Value>,
 ) -> Result<Vec<u8>, PhysicalCompileError> {
     let spec = &result.spec;
-    let value = obj([
-        ("method", Value::str("supplied-physical-regime-v1")),
+    let mut fields = vec![
+        (
+            "method",
+            Value::str(if draw.is_some() {
+                "site-model-physical-regime-v1"
+            } else {
+                "supplied-physical-regime-v1"
+            }),
+        ),
         (
             "scope",
             Value::str("conditional physical trajectory; no legality or calibration admission"),
@@ -77,8 +85,11 @@ pub(super) fn encode(
         ),
         ("evidence", result.evidence.to_value()),
         ("record_work", result.record_work.to_value()),
-    ]);
-    let bytes = canonical::encode(&value).map_err(PhysicalCompileError::Audit)?;
+    ];
+    if let Some(draw) = draw {
+        fields.push(("site_growth_draw", draw));
+    }
+    let bytes = canonical::encode(&obj(fields)).map_err(PhysicalCompileError::Audit)?;
     if bytes.len() > MAX_RECEIPT_BYTES {
         return Err(PhysicalCompileError::ResourceLimit("receipt bytes"));
     }
@@ -108,7 +119,7 @@ fn context_value(context: &StepContext) -> Value {
     ])
 }
 
-fn source_value(source: &PhysicalSource) -> Value {
+pub(super) fn source_value(source: &PhysicalSource) -> Value {
     obj([
         ("reference", source.reference.to_value()),
         ("class", source.class.to_value()),
@@ -216,111 +227,143 @@ fn tree_value(tree: &TreeRecord) -> Value {
     ])
 }
 
+fn growth_value(
+    kind: &'static str,
+    from: SiteBoundary,
+    to: SiteBoundary,
+    advance: &StandAdvance,
+    source: &PhysicalSource,
+    partial_cycle: Option<PartialCycleLaw>,
+    mut fields: Vec<(&'static str, Value)>,
+) -> Value {
+    let summary = advance.projection.summary;
+    let storage = advance.storage;
+    fields.extend([
+        ("kind", Value::str(kind)),
+        ("from", boundary_value(&from)),
+        ("to", boundary_value(&to)),
+        ("member", advance.projection.member.to_value()),
+        (
+            "partial_cycle",
+            partial_cycle.map_or(Value::Null, |_| {
+                Value::str("CompoundSurvivalLinearIncrements")
+            }),
+        ),
+        ("source", source_value(source)),
+        ("opening", digest(advance.projection.opening)),
+        ("closing", digest(advance.closing)),
+        (
+            "trees",
+            Value::Array(
+                advance
+                    .projection
+                    .trees
+                    .iter()
+                    .map(|r| {
+                        obj([
+                            ("rec_id", r.rec_id.to_value()),
+                            ("dbh_in", r.dbh_in.to_value()),
+                            ("ht_ft", r.ht_ft.to_value()),
+                            ("surviving_tpa", r.surviving_tpa.to_value()),
+                            ("mortality_tpa", r.mortality_tpa.to_value()),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ),
+        (
+            "summary",
+            obj([
+                ("opening_tpa", summary.opening_tpa.to_value()),
+                ("mortality_tpa", summary.mortality_tpa.to_value()),
+                ("closing_tpa", summary.closing_tpa.to_value()),
+                ("opening_ba_ft2_ac", summary.opening_ba_ft2_ac.to_value()),
+                (
+                    "gross_growth_ba_ft2_ac",
+                    summary.gross_growth_ba_ft2_ac.to_value(),
+                ),
+                (
+                    "mortality_ba_ft2_ac",
+                    summary.mortality_ba_ft2_ac.to_value(),
+                ),
+                ("closing_ba_ft2_ac", summary.closing_ba_ft2_ac.to_value()),
+            ]),
+        ),
+        (
+            "storage",
+            obj([
+                ("closing_tpa", storage.closing_tpa.to_value()),
+                ("closing_ba_ft2_ac", storage.closing_ba_ft2_ac.to_value()),
+                ("tpa_rounding", storage.tpa_rounding.to_value()),
+                ("ba_rounding_ft2_ac", storage.ba_rounding_ft2_ac.to_value()),
+            ]),
+        ),
+        (
+            "packing",
+            Value::Array(
+                advance
+                    .packing
+                    .iter()
+                    .map(|p| {
+                        obj([
+                            ("rec_id", p.rec_id.to_value()),
+                            ("dbh_in", p.dbh_in.to_value()),
+                            ("ht_ft", p.ht_ft.to_value()),
+                            ("tpa", p.tpa.to_value()),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ),
+    ]);
+    obj(fields)
+}
+
 fn event_value(event: &PhysicalEvent) -> Value {
     match event {
-        PhysicalEvent::Growth(g) => {
-            let summary = g.advance.projection.summary;
-            let storage = g.advance.storage;
-            obj([
-                ("kind", Value::str("Growth")),
-                ("from", boundary_value(&g.from)),
-                ("to", boundary_value(&g.to)),
-                ("member", g.supplied.member.to_value()),
-                (
-                    "partial_cycle",
-                    g.supplied.partial_cycle.map_or(Value::Null, |_| {
-                        Value::str("CompoundSurvivalLinearIncrements")
-                    }),
+        PhysicalEvent::Growth(g) => growth_value(
+            "Growth",
+            g.from,
+            g.to,
+            &g.advance,
+            &g.supplied.source,
+            g.supplied.partial_cycle,
+            vec![(
+                "terms",
+                Value::Array(
+                    g.supplied
+                        .rows
+                        .iter()
+                        .map(|r| {
+                            obj([
+                                ("rec_id", r.rec_id.to_value()),
+                                ("dds_in2", f64::from(r.dds_in2).to_value()),
+                                ("bark_ratio", f64::from(r.bark_ratio).to_value()),
+                                (
+                                    "height_increment_ft",
+                                    f64::from(r.height_increment_ft).to_value(),
+                                ),
+                                ("mortality_probability", r.mortality_probability.to_value()),
+                            ])
+                        })
+                        .collect(),
                 ),
-                ("source", source_value(&g.supplied.source)),
-                ("opening", digest(g.advance.projection.opening)),
-                ("closing", digest(g.advance.closing)),
-                (
-                    "terms",
-                    Value::Array(
-                        g.supplied
-                            .rows
-                            .iter()
-                            .map(|r| {
-                                obj([
-                                    ("rec_id", r.rec_id.to_value()),
-                                    ("dds_in2", f64::from(r.dds_in2).to_value()),
-                                    ("bark_ratio", f64::from(r.bark_ratio).to_value()),
-                                    (
-                                        "height_increment_ft",
-                                        f64::from(r.height_increment_ft).to_value(),
-                                    ),
-                                    ("mortality_probability", r.mortality_probability.to_value()),
-                                ])
-                            })
-                            .collect(),
-                    ),
-                ),
-                (
-                    "trees",
-                    Value::Array(
-                        g.advance
-                            .projection
-                            .trees
-                            .iter()
-                            .map(|r| {
-                                obj([
-                                    ("rec_id", r.rec_id.to_value()),
-                                    ("dbh_in", r.dbh_in.to_value()),
-                                    ("ht_ft", r.ht_ft.to_value()),
-                                    ("surviving_tpa", r.surviving_tpa.to_value()),
-                                    ("mortality_tpa", r.mortality_tpa.to_value()),
-                                ])
-                            })
-                            .collect(),
-                    ),
-                ),
-                (
-                    "summary",
-                    obj([
-                        ("opening_tpa", summary.opening_tpa.to_value()),
-                        ("mortality_tpa", summary.mortality_tpa.to_value()),
-                        ("closing_tpa", summary.closing_tpa.to_value()),
-                        ("opening_ba_ft2_ac", summary.opening_ba_ft2_ac.to_value()),
-                        (
-                            "gross_growth_ba_ft2_ac",
-                            summary.gross_growth_ba_ft2_ac.to_value(),
-                        ),
-                        (
-                            "mortality_ba_ft2_ac",
-                            summary.mortality_ba_ft2_ac.to_value(),
-                        ),
-                        ("closing_ba_ft2_ac", summary.closing_ba_ft2_ac.to_value()),
-                    ]),
-                ),
-                (
-                    "storage",
-                    obj([
-                        ("closing_tpa", storage.closing_tpa.to_value()),
-                        ("closing_ba_ft2_ac", storage.closing_ba_ft2_ac.to_value()),
-                        ("tpa_rounding", storage.tpa_rounding.to_value()),
-                        ("ba_rounding_ft2_ac", storage.ba_rounding_ft2_ac.to_value()),
-                    ]),
-                ),
-                (
-                    "packing",
-                    Value::Array(
-                        g.advance
-                            .packing
-                            .iter()
-                            .map(|p| {
-                                obj([
-                                    ("rec_id", p.rec_id.to_value()),
-                                    ("dbh_in", p.dbh_in.to_value()),
-                                    ("ht_ft", p.ht_ft.to_value()),
-                                    ("tpa", p.tpa.to_value()),
-                                ])
-                            })
-                            .collect(),
-                    ),
-                ),
-            ])
-        }
+            )],
+        ),
+        PhysicalEvent::SiteGrowth {
+            from,
+            to,
+            source,
+            advance,
+        } => growth_value(
+            "SiteGrowth",
+            *from,
+            *to,
+            advance,
+            source,
+            Some(PartialCycleLaw::CompoundSurvivalLinearIncrements),
+            Vec::new(),
+        ),
         PhysicalEvent::Harvest { action, report } => {
             let report = report.report();
             let s = report.summary;

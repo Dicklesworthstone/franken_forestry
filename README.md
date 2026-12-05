@@ -199,8 +199,9 @@ post-cut world. All stand records and their logical clocks advance together, so 
 or cancellation cannot leave only part of the requested forest a year older. New seedlings enter
 after the retained-tree mortality step. The clock also rejects a repeated old-boundary update,
 including when a stand is empty or its biological state does not change. Successful cut receipts
-feed the existing bucking and custody chain without removing trees a second time. Growth and
-survival terms remain supplied inputs; the `forest_cycle` example exercises two consecutive years.
+feed the existing bucking and custody chain without removing trees a second time. In the `forest_cycle`
+example, species coefficients and the trees left after thinning determine diameter growth, height growth
+and mortality at each boundary. The two-year run uses synthetic coefficients and supplied planting survival.
 
 The [physical regime compiler](crates/fforest-market/src/regime/physical.rs) joins annual growth, thinning,
 final harvest and planting in one explicit dated trajectory. Each growth request sees the actual residual
@@ -211,6 +212,11 @@ unchanged even on a late failure. Each removal retains an immutable committed re
 existing merchandising API after the trajectory finishes, without another cut. This is a physical compilation
 on supplied laws, with no inferred legal
 permission, calibrated treatment response, product yield or monetary value.
+
+The `physical_cash_probe` example runs the same 20-acre rotation with two growth assumptions
+through merchandising and discounted cash flow. With identical actions, prices and payment dates,
+the supplied tree increments give $25,920.00 in final-harvest proceeds. The example's site-conditioned
+coefficients give $29,894.70. Both calculations retain the growth assumption used.
 
 The [landbase routing kernel](crates/fforest-landbase/CONTRACT.md) searches an explicitly supplied road graph using exact
 integer millimetres. Each month selects its own available shortest path; equal distances are resolved by the full
@@ -225,6 +231,10 @@ product prices and freight costs. Loaded, empty-return, backhaul, loading, queue
 own units and evidence. Fixed charges and distance rates produce an exact netback and economic reach, with a single
 HalfEven export to millimetres. Each month's actual route retains its distance, costs, remaining margin and any
 closure or connectivity gap. Prices for one product or season never silently determine another's reach.
+
+The `haul_probe` example calculates a logging rate from machine costs and output per productive hour.
+At $6.50 per green short ton the 60-mile winter route has $1.30/t of margin. Reserving five of the
+crew's eight hours on another property leaves capacity for 60 tons at that rate.
 
 Fleet throughput uses a supplied jurisdiction/season payload rule and separate driving, mill-queue and woods-loading
 minutes. It counts complete trips per truck per day, so partial trips cannot pool across trucks or days. The plan's
@@ -518,6 +528,14 @@ a hold policy and feeds the paired operating-cash interval into the bounded comp
 Inconclusive with its broad one-cluster fixture. Stock-sensitive continuation and complete owner-value
 scoring remain unfinished.
 
+The `micro_basket` example considers nine hold-or-cut schedules across two stands. Two satisfy the
+period-volume and green-up constraints. The controller executes the selected cuts and replants in the
+annual environment. The $2,000 incremental present value uses the example's supplied alternatives.
+
+When scoring multiple draws, `BoundedMean::evaluate_outcomes` requires one outcome per original draw.
+In the KA-8 case the candidate cannot complete the draw worth −100. Keeping both −100 and +1 gives a
+diagnostic mean of −49.5 and an ineligible comparison.
+
 Run the implemented APIs with the pinned Rust toolchain:
 
 ```bash
@@ -541,6 +559,7 @@ cargo run -p fforest-growth --example forest_cycle
 cargo run -p fforest-runtime --example growth_run
 cargo run -p fforest-gym --example policy_probe
 cargo run -p fforest-gym --example annual_policy
+cargo run -p fforest-gym --example micro_basket
 cargo run -p fforest-gym --example bounded_comparison_probe
 cargo run -p fforest-gym --example episode_cash
 cargo run -p fforest-growth --example growth_posterior_probe

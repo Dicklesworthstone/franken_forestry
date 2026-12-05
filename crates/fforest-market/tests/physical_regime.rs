@@ -698,3 +698,91 @@ fn floating_growth_does_not_claim_exact_or_portable_determinism() {
         ));
     }
 }
+
+#[test]
+fn site_model_rebinds_after_thinning_and_seedling_establishment() {
+    let f = Fixture::new();
+    let mut draw = fixture::site_draw();
+    draw.source.class = EvidenceClass::Measured;
+    let regime = f.compile_site(&draw).unwrap();
+    let mut openings = Vec::new();
+    for event in regime.events() {
+        if let PhysicalEvent::SiteGrowth {
+            advance, source, ..
+        } = event
+        {
+            let flow = advance.projection.summary;
+            // Independent annual survival from this interval's actual opening BA.
+            let hazard = (-4.0 + 0.01 * flow.opening_ba_ft2_ac).exp();
+            close(flow.closing_tpa, flow.opening_tpa * (-hazard).exp());
+            assert_eq!(source.class, EvidenceClass::ModelledUncalibrated);
+            openings.push(flow.opening_tpa);
+        }
+    }
+    assert_eq!(openings.len(), 4);
+    close(openings[0], 80.0);
+    close(openings[2], 0.0);
+    close(openings[3], 480.0);
+    assert_eq!(regime.evidence(), &EvidenceClass::Assumed);
+    let record = canonical::decode(regime.p8_bytes()).unwrap();
+    assert_eq!(
+        record.get("method").unwrap().as_str(),
+        Some("site-model-physical-regime-v1")
+    );
+    assert!(record.get("site_growth_draw").is_some());
+
+    let legacy = f.compile().unwrap();
+    let old_record = canonical::decode(legacy.p8_bytes()).unwrap();
+    assert_eq!(
+        old_record.get("method").unwrap().as_str(),
+        Some("supplied-physical-regime-v1")
+    );
+    assert!(old_record.get("site_growth_draw").is_none());
+}
+
+#[test]
+fn site_draw_is_order_independent_and_binds_unused_species_and_availability() {
+    let f = Fixture::new();
+    let original = f.slab.digest();
+    let mut draw = fixture::site_draw();
+    let base = f.compile_site(&draw).unwrap();
+    let mut unused = draw.species[0];
+    unused.species = 999;
+    draw.species.push(unused);
+    let extended = f.compile_site(&draw).unwrap();
+    assert_eq!(extended.terminal(), base.terminal());
+    assert_ne!(extended.digest(), base.digest());
+    draw.species.reverse();
+    assert_eq!(f.compile_site(&draw).unwrap().digest(), extended.digest());
+    draw.source.available_at = at(2030);
+    assert!(matches!(
+        f.compile_site(&draw),
+        Err(PhysicalCompileError::SourceUnavailable(_))
+    ));
+    draw.source.available_at = at(2029);
+    draw.species.pop();
+    assert!(matches!(
+        f.compile_site(&draw),
+        Err(PhysicalCompileError::SiteGrowth(
+            fforest_growth::families::ModelError::MissingSpecies { species: 131, .. }
+        ))
+    ));
+    assert_eq!(f.slab.digest(), original);
+}
+
+#[test]
+fn site_regime_preserves_annual_hazard_after_five_year_probability_saturates() {
+    let mut f = Fixture::new();
+    f.spec.actions.clear();
+    f.spec.boundaries.truncate(2);
+    let mut draw = fixture::site_draw();
+    let coeff = &mut draw.species[0].log_annual_hazard;
+    coeff.intercept = 9.0_f64.ln();
+    coeff.basal_area = 0.0;
+    // Converting this law to the legacy five-year probability would kill
+    // the entire stand in year one, since 1 - exp(-45) rounds to 1.
+    assert_eq!(1.0 - (-45.0_f64).exp(), 1.0);
+    let regime = f.compile_site(&draw).unwrap();
+    assert!(live(&regime) > 0.0);
+    close(live(&regime), 100.0 * (-9.0_f64).exp());
+}

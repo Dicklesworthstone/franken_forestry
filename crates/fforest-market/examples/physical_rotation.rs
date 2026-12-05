@@ -11,6 +11,7 @@ use fforest_core::{
     units::EvidenceClass,
 };
 use fforest_growth::{
+    families::{SpeciesGrowth, TreeEquation},
     harvest::{HarvestPrescription, WasteDisposition},
     projection::{FiveYearTerms, PartialCycleLaw, StepContext},
     regen::{PlantingEvidence, StockClass, SurvivalRow, SurvivalTable},
@@ -175,6 +176,21 @@ impl Fixture {
             cancel,
         }
     }
+    pub fn compile_site(
+        &self,
+        draw: &SiteGrowthDraw,
+    ) -> Result<CompiledPhysicalRegime, PhysicalCompileError> {
+        compile_site_regime(
+            &self.slab,
+            &self.spec,
+            Some(SuppliedSurvival {
+                table: &self.survival,
+                available_at: at(2029),
+            }),
+            &self.control(&NeverCancel),
+            draw,
+        )
+    }
     pub fn compile(&self) -> Result<CompiledPhysicalRegime, PhysicalCompileError> {
         compile_physical_regime(
             &self.slab,
@@ -192,6 +208,32 @@ impl Fixture {
 impl Default for Fixture {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// Assumed coefficients for demonstrating the effect of residual competition.
+pub fn site_draw() -> SiteGrowthDraw {
+    SiteGrowthDraw {
+        member: MemberId::new("synthetic-site-equations").unwrap(),
+        source: source(31),
+        species: vec![SpeciesGrowth {
+            species: 131,
+            bark_ratio: 1.0,
+            dbh_in: [0.0, 60.0],
+            stand_ba_ft2_ac: [0.0, 500.0],
+            log_dds: TreeEquation {
+                intercept: 2.0,
+                basal_area: -0.01,
+                ..TreeEquation::default()
+            },
+            log_annual_hazard: TreeEquation {
+                intercept: -4.0,
+                basal_area: 0.01,
+                ..TreeEquation::default()
+            },
+            height_b0: 4.0,
+            height_b1: -6.0,
+        }],
     }
 }
 
@@ -218,7 +260,7 @@ pub fn supplied_terms(
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let fixture = Fixture::new();
-    let result = fixture.compile()?;
+    let result = fixture.compile_site(&site_draw())?;
     println!("Supplied synthetic physical trajectory; growth and survival are uncalibrated.");
     for event in result.events() {
         match event {
@@ -234,6 +276,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 g.advance.projection.summary.opening_tpa,
                 g.advance.projection.summary.mortality_tpa,
                 g.advance.storage.closing_tpa
+            ),
+            PhysicalEvent::SiteGrowth { to, advance, .. } => println!(
+                "{} site-model growth: {:.3} opening trees/ac, {:.3} mortality, {:.3} stored survivors",
+                to.on.year(),
+                advance.projection.summary.opening_tpa,
+                advance.projection.summary.mortality_tpa,
+                advance.storage.closing_tpa,
             ),
             PhysicalEvent::Establishment { report, .. } => println!(
                 "{} establishment: {:.3} planted, {:.3} age-one survivors/ac",

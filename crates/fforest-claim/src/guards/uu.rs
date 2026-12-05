@@ -53,10 +53,10 @@ pub fn check_uu_with_verbs(
             None => return Err(refuse_uu("missing", family, verbs)),
         },
         [single] => {
-            if let Some(body) = claim.uu.as_ref() {
-                if body != *single {
-                    return Err(refuse_uu("multiple", family, verbs));
-                }
+            if let Some(body) = claim.uu.as_ref()
+                && body != *single
+            {
+                return Err(refuse_uu("multiple", family, verbs));
             }
             single
         }

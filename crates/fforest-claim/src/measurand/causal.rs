@@ -270,17 +270,16 @@ pub fn admit(
     if let Identification::Adjustment {
         overlap: expected, ..
     } = record.identification()
-    {
-        if !overlap.is_some_and(|result| {
+        && !overlap.is_some_and(|result| {
             result.overlap == *expected
                 && result.population == requested_population
                 && result.inside
-        }) {
-            return Err(refusal(
-                REF_104,
-                format!("causal.overlap.requested={requested_population}.overlap={expected}",),
-            ));
-        }
+        })
+    {
+        return Err(refusal(
+            REF_104,
+            format!("causal.overlap.requested={requested_population}.overlap={expected}",),
+        ));
     }
     let ceiling = if matches!(record.assignment(), Assignment::Randomized { .. }) {
         EvidenceClass::Derived

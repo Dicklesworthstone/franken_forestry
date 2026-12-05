@@ -3,7 +3,7 @@
 mod contract_fixture;
 #[allow(dead_code)]
 #[path = "../examples/physical_cash_probe.rs"]
-mod physical_fixture;
+mod physical_cash_fixture;
 
 use contract_fixture::{Fixture, at, id};
 use fforest_core::{
@@ -362,7 +362,7 @@ fn even_empty_scenarios_cannot_mix_draws_or_accept_an_unrelated_terminal_draw() 
         source: c.source(764, EvidenceClass::Assumed),
     };
     assert_eq!(
-        c.value(&a, 0, true, &[mark.clone()], &c.f.currencies)
+        c.value(&a, 0, true, std::slice::from_ref(&mark), &c.f.currencies)
             .unwrap_err()
             .code()
             .0,
@@ -538,7 +538,7 @@ fn explicit_carry_costs_survive_merge_and_require_the_existing_dcf_carry_choice(
 
 #[test]
 fn same_physical_wood_cannot_be_added_twice_under_alternative_owner_prices() {
-    let mut f = physical_fixture::Fixture::new();
+    let mut f = physical_cash_fixture::Fixture::new();
     let original = f.project().unwrap();
     f.sales[0].prices[0].amount = f.market.money(2_000);
     let repriced = f.project().unwrap();
@@ -559,7 +559,7 @@ fn same_physical_wood_cannot_be_added_twice_under_alternative_owner_prices() {
 
 #[test]
 fn projected_sale_and_actual_contract_receipts_cannot_double_count_across_lanes() {
-    let f = physical_fixture::Fixture::new();
+    let f = physical_cash_fixture::Fixture::new();
     let projected = f.project().unwrap();
     let contract = Fixture::new();
     let mut terms = contract.terms();

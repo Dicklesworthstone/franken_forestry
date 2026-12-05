@@ -72,7 +72,7 @@ impl DayCount {
         start: ForestTime,
         end: ForestTime,
     ) -> Result<YearFraction, DayCountError> {
-        self.from_parts(start.to_civil(), end.to_civil())
+        self.accrue_parts(start.to_civil(), end.to_civil())
     }
 
     /// Exact accrual between midnights, over the complete i32-year date range.
@@ -84,10 +84,10 @@ impl DayCount {
         start: CivilDate,
         end: CivilDate,
     ) -> Result<YearFraction, DayCountError> {
-        self.from_parts((start, 0), (end, 0))
+        self.accrue_parts((start, 0), (end, 0))
     }
 
-    fn from_parts(
+    fn accrue_parts(
         self,
         start: (CivilDate, u64),
         end: (CivilDate, u64),

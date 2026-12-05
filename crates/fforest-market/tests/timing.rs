@@ -296,8 +296,7 @@ fn dynamic_policy_matches_all_policies_and_paths_on_24_independent_worlds() {
         let states = f.states(&oracle.prices.map(|p| p * 100));
         let years = f.years(&oracle.yields);
         let mut arcs = Vec::new();
-        for from in 0..2 {
-            let p = oracle.low_probability[from];
+        for (from, &p) in oracle.low_probability.iter().enumerate() {
             arcs.extend([arc(from as u8, 0, p.0 as i64, p.1 as u64), arc(from as u8, 1, (p.1 - p.0) as i64, p.1 as u64)]);
         }
         let result = f.solve(&states, &arcs, &years);

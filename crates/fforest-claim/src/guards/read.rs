@@ -48,6 +48,7 @@ pub const NORMAL_Z_95: f64 = 1.959_963_984_540_054;
 /// [`Rendered::State`] with no numeric field. G-EXEC raises no refusal of its
 /// own; a `Refused` representation carries its existing [`Refusal`].
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub enum Rendered {
     Value(ClaimCard),
     State(KnowledgeState),

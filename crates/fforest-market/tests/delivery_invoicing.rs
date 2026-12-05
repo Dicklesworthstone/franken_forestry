@@ -316,7 +316,7 @@ fn duplicate_sources_remain_duplicates_after_a_snapshot_or_invoice_identity_chan
             &f,
             &advanced,
             &f.terms(),
-            &[again.clone()],
+            std::slice::from_ref(&again),
             first.generated_events()
         )
         .unwrap_err()
@@ -357,7 +357,7 @@ fn renamed_ancestor_aggregate_and_changed_prior_invoice_sources_are_refused() {
     let second = instruction(&f, 2, 502);
     let mut renamed = first.generated_events()[0].clone();
     renamed.source_id = id(999_999);
-    assert!(bill(&f, &state, &f.terms(), &[second.clone()], &[renamed]).is_err());
+    assert!(bill(&f, &state, &f.terms(), std::slice::from_ref(&second), &[renamed]).is_err());
     for change in 0..4 {
         let mut bad = first.generated_events()[0].clone();
         let ContractAction::IssueInvoice {
@@ -392,7 +392,7 @@ fn renamed_ancestor_aggregate_and_changed_prior_invoice_sources_are_refused() {
             }
         }
         assert_eq!(
-            bill(&f, &state, &f.terms(), &[second.clone()], &[bad])
+            bill(&f, &state, &f.terms(), std::slice::from_ref(&second), &[bad])
                 .unwrap_err()
                 .code()
                 .0,
@@ -594,13 +594,13 @@ fn resource_limits_precede_history_copies_and_budget_is_shared() {
         *lots = vec![LotId(id(901)); MAX_INVOICE_LOTS + 1];
     }
     assert_eq!(
-        bill(&f, &state, &terms, &[one.clone()], &[large])
+        bill(&f, &state, &terms, std::slice::from_ref(&one), &[large])
             .unwrap_err()
             .code()
             .0,
         242
     );
-    let good = bill(&f, &state, &terms, &[one.clone()], &[]).unwrap();
+    let good = bill(&f, &state, &terms, std::slice::from_ref(&one), &[]).unwrap();
     assert!(good.work_used() > good.cash_report().work_used());
     let error = invoice_deliveries(
         &DeliveryInvoicingRequest {
@@ -609,7 +609,7 @@ fn resource_limits_precede_history_copies_and_budget_is_shared() {
             outlet: &NodeRef::new("mill").unwrap(),
             outlet_evidence: &proof(700),
             prior_events: &[],
-            invoices: &[one.clone()],
+            invoices: std::slice::from_ref(&one),
             through: at(10),
             as_of: at(10),
         },

@@ -235,7 +235,8 @@ fn exhaustive(start: u32, top: u32, arcs: &[(u32, u32, i128)]) -> (i128, Vec<Dig
 #[test]
 fn twelve_explicit_dags_match_independent_exhaustive_values_and_paths() {
     let f = Fixture::new();
-    let fixtures: Vec<(u32, u32, Vec<(u32, u32, i128)>)> = vec![
+    type BuckingFixture = (u32, u32, Vec<(u32, u32, i128)>);
+    let fixtures: Vec<BuckingFixture> = vec![
         (
             0,
             4,
@@ -377,7 +378,7 @@ fn full_path_ties_and_destinations_products_and_arc_ids_are_canonical() {
 fn negative_complete_paths_are_not_replaced_by_an_implicit_zero_sink() {
     let f = Fixture::new();
     let stem = f.stem(10, 0, 2, &[(0, 1, -100), (1, 2, -100), (0, 2, -300)]);
-    let r = f.run(&[stem.clone()]);
+    let r = f.run(std::slice::from_ref(&stem));
     assert_eq!(r.by_draw()[0].optimal.fraction(), &WideFrac::integer(-2));
     let mut waste = f.input(99, 0, 2, 0);
     waste.destination = None;
@@ -538,13 +539,13 @@ fn immutable_unit_and_accounting_definitions_are_rechecked_at_use_and_export() {
         ..f.context()
     };
     assert_eq!(
-        optimize_bucking(&[stem.clone()], &context, DEFAULT_WORK_LIMIT)
+        optimize_bucking(std::slice::from_ref(&stem), &context, DEFAULT_WORK_LIMIT)
             .unwrap_err()
             .code()
             .0,
         109
     );
-    let r = f.run(&[stem.clone()]);
+    let r = f.run(std::slice::from_ref(&stem));
     let currency = FaUnitScales::from_rows([(f.usd.clone(), 3)]).unwrap();
     let context = BuckingContext {
         currency_units: &currency,
@@ -680,7 +681,7 @@ fn all_selection_evidence_is_retained_and_influences_pattern_identity() {
     let mut loser = stem.arcs[1].input().clone();
     loser.evidence.class = EvidenceClass::Assumed;
     stem.arcs[1] = BuckArc::new(loser.clone(), &f.context()).unwrap();
-    let r = f.run(&[stem.clone()]);
+    let r = f.run(std::slice::from_ref(&stem));
     assert_eq!(r.stems()[0].optimal().evidence(), &EvidenceClass::Assumed);
     assert!(
         r.stems()[0]
@@ -732,7 +733,7 @@ fn resources_duplicate_arcs_bounds_and_nonpositive_weight_refuse_atomically() {
     let f = Fixture::new();
     let stem = f.stem(10, 0, 1, &[(0, 1, 100)]);
     assert_eq!(
-        optimize_bucking(&[stem.clone()], &f.context(), 0)
+        optimize_bucking(std::slice::from_ref(&stem), &f.context(), 0)
             .unwrap_err()
             .code()
             .0,
@@ -826,7 +827,7 @@ fn positive_value_scaling_preserves_pattern_and_new_destination_cannot_reduce_it
         3,
         &[(0, 1, 100), (1, 3, 200), (0, 2, 250), (2, 3, 40)],
     );
-    let before = f.run(&[stem.clone()]);
+    let before = f.run(std::slice::from_ref(&stem));
     for arc in &mut stem.arcs {
         let mut input = arc.input().clone();
         input.netback = f.money(input.netback.mantissa * 7);
@@ -870,7 +871,7 @@ fn canonical_byte_budget_counts_every_repeated_arc_before_expansion() {
 fn identical_draw_numbers_in_distinct_world_conditions_have_distinct_identity() {
     let f = Fixture::new();
     let stem = f.stem(10, 0, 1, &[(0, 1, 100)]);
-    let before = f.run(&[stem.clone()]);
+    let before = f.run(std::slice::from_ref(&stem));
     let context = BuckingContext {
         condition: WorldConditionId(id(90_001)),
         ..f.context()

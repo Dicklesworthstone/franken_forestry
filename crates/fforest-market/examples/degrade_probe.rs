@@ -167,6 +167,12 @@ impl Scenario {
     }
 }
 
+impl Default for Scenario {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let s = Scenario::new();
     let lot = s.lot(1, s.cut_at, 400, CustodyStage::Landing);

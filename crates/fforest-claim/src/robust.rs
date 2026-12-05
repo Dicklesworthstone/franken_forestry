@@ -132,22 +132,22 @@ pub fn ratio_to_exact_qty_outward(
     let mut d = r.den();
     let mut twos = 0_u8;
     let mut fives = 0_u8;
-    while d % 2 == 0 {
+    while d.is_multiple_of(2) {
         d /= 2;
         twos = twos.saturating_add(1);
     }
-    while d % 5 == 0 {
+    while d.is_multiple_of(5) {
         d /= 5;
         fives = fives.saturating_add(1);
     }
     if d == 1 {
         let scale = twos.max(fives);
-        if scale <= 38 {
-            if let Some(p10) = pow10_u128(scale) {
-                let factor = p10 / u128::from(r.den());
-                if let Some(m) = i128::from(r.num()).checked_mul(factor as i128) {
-                    return Ok(ExactQty::new(m, scale, unit));
-                }
+        if scale <= 38
+            && let Some(p10) = pow10_u128(scale)
+        {
+            let factor = p10 / u128::from(r.den());
+            if let Some(m) = i128::from(r.num()).checked_mul(factor as i128) {
+                return Ok(ExactQty::new(m, scale, unit));
             }
         }
     }
@@ -966,6 +966,7 @@ pub enum BoundingCase {
 
 /// Result of bounding a contrast over a registered joint domain.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub enum RobustnessOutcome {
     Certified {
         preferred: Preferred,
@@ -1561,8 +1562,8 @@ pub fn derive_contrast_claim(
     }
     // Selection inputs of both totals -> Selection edges (retained unconditionally).
     for &(c, a) in prov.selection_inputs {
-        if !seen.contains_key(&c.id) {
-            seen.insert(c.id, EdgeKind::Selection);
+        if let std::collections::btree_map::Entry::Vacant(e) = seen.entry(c.id) {
+            e.insert(EdgeKind::Selection);
             inputs.push(DeriveInput::new(c, a, EdgeKind::Selection));
         }
     }
@@ -1579,8 +1580,8 @@ pub fn derive_contrast_claim(
         EdgeKind::Value
     };
     for &(c, a) in [(prov.a_claim, prov.a_assessment), (prov.b_claim, prov.b_assessment)].iter() {
-        if !seen.contains_key(&c.id) {
-            seen.insert(c.id, total_edge);
+        if let std::collections::btree_map::Entry::Vacant(e) = seen.entry(c.id) {
+            e.insert(total_edge);
             inputs.push(DeriveInput::new(c, a, total_edge));
         }
     }

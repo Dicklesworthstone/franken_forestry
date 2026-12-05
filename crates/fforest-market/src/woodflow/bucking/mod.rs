@@ -619,6 +619,7 @@ fn solve(
     Ok(choices)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn replay(
     stem: &SuppliedStem,
     condition: WorldConditionId,

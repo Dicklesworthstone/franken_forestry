@@ -19,6 +19,7 @@ pub struct TreeMapStandPrior {
     /// `(tm_id, area_cm2)`, strictly sorted by `tm_id`, no duplicates.
     pub mix: Vec<(u32, u32)>,
     /// Per `tm_id` (strictly sorted by `tm_id`, no duplicates): `(species, 1-in DBH class, tpa)`.
+    #[allow(clippy::type_complexity)]
     pub lists: Vec<(u32, Vec<(SpeciesCode, u8, f32)>)>,
 }
 

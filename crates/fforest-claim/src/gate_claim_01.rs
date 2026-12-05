@@ -1,15 +1,15 @@
 //! GATE-CLAIM-01 (M0, BD-055, §7.6):
 //! - (A) NL-1…NL-14 + INV-CLAIM-5 on ≥ 100,000 random provenance DAGs each (1.5M total)
-//!       using BD-050's live `claim::nl_props` Philox4x32-10 generator & pinned `seeds.json`.
+//!   using BD-050's live `claim::nl_props` Philox4x32-10 generator & pinned `seeds.json`.
 //! - (B) Compile_fail doctest inventory verified by `cargo test -p fforest-claim --doc`.
 //! - (C) INV-CLAIM-3 / ADR-CLAIM-07 immutability across resolution, adoption (`#[cfg(test)]`
-//!       verified act), and survey expiry (`StateFacts.expires <= as_of`, B3D-WP-01a-71).
+//!   verified act), and survey expiry (`StateFacts.expires <= as_of`, B3D-WP-01a-71).
 //! - (D) Cross-instance joins (all 7 planted world/instance/anchor/tenant/verb mismatches -> 114).
 //! - (E) ADR-CLAIM-05 / ADR-CLAIM-09 reconciliation calling BD-051's `check_independence` (236)
-//!       and `joint_difference` (215): own source, session-selected source, exclusion, shared,
-//!       anticorrelated, skew, heteroscedastic, 70t/50t/0.6% KAT, unquantified, swap symmetry.
+//!   and `joint_difference` (215): own source, session-selected source, exclusion, shared,
+//!   anticorrelated, skew, heteroscedastic, 70t/50t/0.6% KAT, unquantified, swap symmetry.
 //! - (F) ADR-CLAIM-10 `DecisionRobustness` (BD-654): `12+u vs 10+u = 2`, independent `u, v`,
-//!       and `3 - 2u - 2v` joint reversal at `(1, 1)`.
+//!   and `3 - 2u - 2v` joint reversal at `(1, 1)`.
 //!
 //! Pure K0 test module: reads fixtures via `include_bytes!`/`include_str!`, zero I/O or env reads.
 
@@ -132,6 +132,7 @@ fn interval_meta() -> IntervalMetadata {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn make_claim(
     seed: u8,
     world: WorldKind,

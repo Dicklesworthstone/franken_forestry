@@ -285,7 +285,7 @@ fn canonical_compose(base: char, comb: char) -> Option<char> {
         let s = 0xAC00 + ((b - 0x1100) * 21 + (c - 0x1161)) * 28;
         return char::from_u32(s);
     }
-    if (0xAC00..=0xD7A3).contains(&b) && (b - 0xAC00) % 28 == 0 && (0x11A8..=0x11C2).contains(&c) {
+    if (0xAC00..=0xD7A3).contains(&b) && (b - 0xAC00).is_multiple_of(28) && (0x11A8..=0x11C2).contains(&c) {
         return char::from_u32(b + (c - 0x11A7));
     }
 
@@ -395,11 +395,11 @@ pub fn normalize_nfc(s: &str) -> String {
         let ccc = combining_class(ch);
         if let Some(si) = starter_idx {
             let blocked = last_ccc != 0 && last_ccc >= ccc;
-            if !blocked {
-                if let Some(composed) = canonical_compose(out[si], ch) {
-                    out[si] = composed;
-                    continue;
-                }
+            if !blocked
+                && let Some(composed) = canonical_compose(out[si], ch)
+            {
+                out[si] = composed;
+                continue;
             }
         }
         if ccc == 0 {

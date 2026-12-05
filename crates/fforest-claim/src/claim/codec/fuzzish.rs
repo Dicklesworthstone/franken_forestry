@@ -158,7 +158,7 @@ fn checked_in_mutated_corpus_matches_sha256_and_never_panics() {
         let h = v.get("hex").and_then(Value::as_str).unwrap();
         let sha = v.get("sha256").and_then(Value::as_str).unwrap();
         let mut raw = Vec::with_capacity(h.len() / 2);
-        for pair in h.as_bytes().chunks_exact(2) {
+        for pair in h.as_bytes().as_chunks::<2>().0 {
             let nibble = |b: u8| match b {
                 b'0'..=b'9' => b - b'0',
                 b'a'..=b'f' => b - b'a' + 10,

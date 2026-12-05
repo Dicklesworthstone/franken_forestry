@@ -1645,9 +1645,12 @@ impl RestoreSession {
                 ));
             }
             // If level >= 1 node (9-byte header + 32-byte child digests), verify children exist too.
-            if as_node == root && raw.len() >= cas::HEADER_SIZE && (raw.len() - cas::HEADER_SIZE) % 32 == 0 {
-                for chunk in raw[cas::HEADER_SIZE..].chunks_exact(32) {
-                    let child = Digest32(chunk.try_into().unwrap());
+            if as_node == root
+                && raw.len() >= cas::HEADER_SIZE
+                && (raw.len() - cas::HEADER_SIZE).is_multiple_of(32)
+            {
+                for chunk in raw[cas::HEADER_SIZE..].as_chunks::<32>().0 {
+                    let child = Digest32(*chunk);
                     let ch = child.to_hex();
                     let crel = format!("cas/{}/{ch}", &ch[..2]);
                     if !inner.files.contains_key(&crel) {

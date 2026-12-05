@@ -583,6 +583,7 @@ impl CustodyState {
     }
     /// Ingress is crate-private: only the source-bound harvest adapter supplies
     /// this receipt. Existing history, exits and retired IDs remain intact.
+    #[allow(clippy::too_many_arguments)]
     pub(in crate::woodflow) fn receive_harvest_inner(
         &self,
         receipt: CustodyHarvestReceipt,

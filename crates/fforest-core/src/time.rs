@@ -486,7 +486,7 @@ impl YearFraction {
         }
         let common = gcd((num.unsigned_abs() % u128::from(den)) as u64, den);
         let den = den / common;
-        if L % den != 0 {
+        if !L.is_multiple_of(den) {
             return Err(TimeError::DenominatorOutsideL { den });
         }
         // den/common is positive, including when num is zero (then den = 1).

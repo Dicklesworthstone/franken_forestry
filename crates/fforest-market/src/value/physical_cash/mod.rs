@@ -324,10 +324,10 @@ pub fn project_regime_cash(
 
     let mut physical_cuts = BTreeMap::new();
     for event in request.regime.events() {
-        if let PhysicalEvent::Harvest { action, report } = event {
-            if !report.report().removals.is_empty() {
-                physical_cuts.insert(action.event, report.report());
-            }
+        if let PhysicalEvent::Harvest { action, report } = event
+            && !report.report().removals.is_empty()
+        {
+            physical_cuts.insert(action.event, report.report());
         }
     }
     let mut cuts: Vec<_> = request.cuts.iter().collect();

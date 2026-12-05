@@ -108,9 +108,11 @@ impl Input {
     }
 }
 
+type AtomRow = (LandbaseId, SpatialSupport, Known<Vec<(CellId, u16, u32)>>);
+
 #[derive(Default)]
 struct Atoms {
-    rows: Vec<(LandbaseId, SpatialSupport, Known<Vec<(CellId, u16, u32)>>)>,
+    rows: Vec<AtomRow>,
 }
 impl Atoms {
     fn add(&mut self, landbase: LandbaseId, space: SpatialSupport, rows: Vec<(CellId, u16, u32)>) {
@@ -467,7 +469,7 @@ fn main() {
     let mut work = WorkBudget::default();
     let bal_ok = check_conservation(
         ConservationKind::Mass,
-        &[v_in.clone()],
+        std::slice::from_ref(&v_in),
         &[v_out_ok],
         &tol,
         None,

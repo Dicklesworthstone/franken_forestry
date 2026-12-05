@@ -50,6 +50,7 @@ pub enum SaleForm {
 /// A fixed supplied monetary amount, or a monetary rate per an explicit,
 /// positive admitted quantity. No observation is converted into an offer.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub enum ContractPrice {
     LumpSum {
         amount: Money,
@@ -94,6 +95,7 @@ pub enum MeasurementSource {
 /// Supplied billable facts, not authentication of a ticket, physical delivery
 /// or institutional acceptance. One operational occurrence is invoiced once.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub enum InvoiceBasis {
     Closing {
         at: ForestTime,
@@ -108,6 +110,7 @@ pub enum InvoiceBasis {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub enum ContractAction {
     /// Actual supplied cash received; it becomes unapplied advance credit.
     Advance { cash: Money },

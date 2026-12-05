@@ -115,3 +115,4 @@ removed. When the owner answers, the lead records the answer under the item, wit
 ## Repository
 
 - **git init and the first commit.** The project is not yet a git repository.
+  - Status update (2026-12-04, reality check `ff-0r08`): repository initialized on `main` (mirrored to `master` and `origin/main`, 320+ commits landed). Original queue entry retained above per append-only rule.

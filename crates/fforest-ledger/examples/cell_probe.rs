@@ -122,7 +122,7 @@ fn main() {
     let anc_a = Anchor::new(vec![(CELL_EVID, 1, dig_a)]).unwrap();
     let bb = cas1.put_bytes(b"record-B").unwrap().root;
     let rec_b = mk(2, dig_a, bb, vec![dig_a], RecordKind::Resolution, None);
-    let ok1 = check_commit_on_disk(&d1_dir, &world, &anc_a, &[rec_b.clone()], &StoreOptions::default()).is_ok();
+    let ok1 = check_commit_on_disk(&d1_dir, &world, &anc_a, std::slice::from_ref(&rec_b), &StoreOptions::default()).is_ok();
     let dig_b = record_digest(&rec_b).unwrap();
     flush(&d1_dir, &world, &[rec_a.clone(), rec_b.clone()]);
     let anc_b = Anchor::new(vec![(CELL_EVID, 2, dig_b)]).unwrap();

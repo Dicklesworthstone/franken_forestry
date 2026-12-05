@@ -1,10 +1,7 @@
 #[allow(dead_code)]
-#[path = "../examples/harvest_bucking_probe/fixture.rs"]
-mod fixture;
-
-#[allow(dead_code)]
 #[path = "../examples/harvest_cash_probe.rs"]
 mod cash_probe;
+use cash_probe::fixture;
 
 use fforest_core::{
     canonical,

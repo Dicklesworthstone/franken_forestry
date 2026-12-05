@@ -174,13 +174,13 @@ fn make_random_claim(seed: [u32; 4]) -> (Claim, ClaimAssessment) {
     };
     let claim = Claim::new(draft, &[], TransformCap::derived(tf, ev, enc)).unwrap();
     let facts = StateFacts {
-        rows: if (seed[2] >> 16) % 5 == 0 {
+        rows: if (seed[2] >> 16).is_multiple_of(5) {
             RowState::NotObservable
         } else {
             RowState::Emitted
         },
         applicable: true,
-        expires: if (seed[2] >> 20) % 5 == 0 {
+        expires: if (seed[2] >> 20).is_multiple_of(5) {
             Some(t0)
         } else {
             None

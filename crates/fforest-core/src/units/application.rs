@@ -320,10 +320,10 @@ impl CardBinding {
         let output = admitted_unit(registry, output, card.to(), "card.output.unit")?;
         require_pinned_log_rule(registry, card.from())?;
         require_pinned_log_rule(registry, card.to())?;
-        if let Some((lo, _)) = input_range(card) {
-            if lo.unit != input.unit.id {
-                return Err(refusal(REF_109, "card.input.unit").into());
-            }
+        if let Some((lo, _)) = input_range(card)
+            && lo.unit != input.unit.id
+        {
+            return Err(refusal(REF_109, "card.input.unit").into());
         }
         let coefficient = match card.form() {
             CardForm::Constant(factor) => {
@@ -626,10 +626,10 @@ fn require_pinned_log_rule(
 ) -> Result<(), CardApplyError> {
     if measurand.kind == QuantityKind::LogScaleBoardFeet {
         for basis in &measurand.bases {
-            if let BasisTag::Rule(id) = basis {
-                if !registry.rule_edition(id).is_some_and(|row| row.is_pinned()) {
-                    return Err(refusal(REF_109, "card.rule_edition").into());
-                }
+            if let BasisTag::Rule(id) = basis
+                && !registry.rule_edition(id).is_some_and(|row| row.is_pinned())
+            {
+                return Err(refusal(REF_109, "card.rule_edition").into());
             }
         }
     }

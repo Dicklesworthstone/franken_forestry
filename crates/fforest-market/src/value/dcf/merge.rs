@@ -309,6 +309,7 @@ impl CashSet {
     ///
     /// The aggregate source is supplied provenance, not payment authority.
     /// Evidence is capped at Assumed and all availability bounds are retained.
+    #[allow(clippy::too_many_arguments)]
     pub fn scenario_costs(
         basis: DcfBasis,
         draw: ScenarioDrawId,
@@ -531,10 +532,10 @@ fn check_basis(
     if basis.unit.code.len() > 32 {
         return Err(limit_error());
     }
-    if let WorldKind::Replay { as_of } = &basis.world {
-        if as_of.anchor().rows().len() > MAX_CASH_MERGE_PARENTS {
-            return Err(limit_error());
-        }
+    if let WorldKind::Replay { as_of } = &basis.world
+        && as_of.anchor().rows().len() > MAX_CASH_MERGE_PARENTS
+    {
+        return Err(limit_error());
     }
     crate::contracts::check_world(&basis.world)?;
     Money::from_minor_units(0, basis.unit.clone(), basis.money, bases, units)?;
@@ -544,10 +545,10 @@ fn check_line_shape(row: &CashLine) -> Result<(), DcfError> {
     if row.cash.amount.unit.code.len() > 32 {
         return Err(limit_error());
     }
-    if let CashPurpose::Disposal { rights } = &row.purpose {
-        if rights.len() > MAX_DCF_ROWS {
-            return Err(limit_error());
-        }
+    if let CashPurpose::Disposal { rights } = &row.purpose
+        && rights.len() > MAX_DCF_ROWS
+    {
+        return Err(limit_error());
     }
     Ok(())
 }

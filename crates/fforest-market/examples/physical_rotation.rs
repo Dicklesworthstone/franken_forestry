@@ -189,6 +189,12 @@ impl Fixture {
     }
 }
 
+impl Default for Fixture {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 pub fn supplied_terms(
     _query: &GrowthQuery<'_>,
     stand: StandView<'_>,

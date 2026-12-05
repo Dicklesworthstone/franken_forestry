@@ -415,8 +415,10 @@ impl WideInt {
             return Err(WideError::InvalidEncoding);
         }
         let limbs: Vec<_> = bytes[3..len]
-            .chunks_exact(4)
-            .map(|v| u32::from_le_bytes(v.try_into().expect("four bytes")))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|v| u32::from_le_bytes(*v))
             .collect();
         if limbs.last() == Some(&0) {
             return Err(WideError::InvalidEncoding);

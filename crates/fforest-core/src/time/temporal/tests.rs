@@ -301,7 +301,7 @@ fn as_of_no_leak_and_monotone_for_ten_thousand_random_record_sets() {
         }
         let mut rows = Vec::new();
         for cell in 1..=8 {
-            if random(&mut seed) % 3 != 0 {
+            if !random(&mut seed).is_multiple_of(3) {
                 rows.push((cell, random(&mut seed) % 100));
             }
         }

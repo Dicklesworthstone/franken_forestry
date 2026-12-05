@@ -53,7 +53,7 @@ pub(super) fn teaching(
         }
     }
     let mut bytes = Vec::with_capacity(hex.len() / 2);
-    for pair in hex.as_bytes().chunks_exact(2) {
+    for pair in hex.as_bytes().as_chunks::<2>().0 {
         bytes.push((nibble(pair[0])? << 4) | nibble(pair[1])?);
     }
     let value: Value = canonical::from_bytes(&bytes)

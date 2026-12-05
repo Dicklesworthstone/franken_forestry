@@ -24,7 +24,7 @@ pub(super) fn locator(
     )
 }
 
-fn parse_locator<'a>(where_: &'a Locator) -> Result<Option<(&'a str, &'a str, u64)>, RefusalError> {
+fn parse_locator(where_: &Locator) -> Result<Option<(&str, &str, u64)>, RefusalError> {
     let Some(tail) = where_.as_str().strip_prefix(PREFIX) else {
         return Ok(None);
     };

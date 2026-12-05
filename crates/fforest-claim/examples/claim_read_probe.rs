@@ -110,6 +110,7 @@ fn at_now() -> AssessAt {
 /// Build an Assertion claim, then decode an FMT-CLAIM-2 wire fixture with
 /// requested `EvidenceClass` and `enclosure_certified` using public `codec::decode`
 /// (zero capability-gated constructors).
+#[allow(clippy::too_many_arguments)]
 fn wire_claim(
     world: WorldKind,
     kind: QuantityKind,

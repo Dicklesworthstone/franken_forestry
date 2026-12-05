@@ -80,7 +80,7 @@ fn refused(code: RefusalCode, fields: &[&str]) -> BoardFeetError {
     BoardFeetError::Refused(Refusal::at(code, location).expect("complete board-foot refusal row"))
 }
 
-fn unit<'a>(value: ExactQty, registry: &'a UnitRegistry) -> Result<&'a UnitRow, BoardFeetError> {
+fn unit(value: ExactQty, registry: &UnitRegistry) -> Result<&UnitRow, BoardFeetError> {
     registry
         .row(value.unit)
         .ok_or_else(|| refused(REF_107, &["unit", &value.unit.0.to_string()]))

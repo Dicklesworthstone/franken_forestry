@@ -502,21 +502,20 @@ where
                         .map_err(PhysicalCompileError::Harvest)?;
                     if matches!(prescription, HarvestPrescription::FinalHarvest { .. })
                         && report.report().summary.removed_tpa > 0.0
+                        && let Some(rule) = &spec.plant_by
                     {
-                        if let Some(rule) = &spec.plant_by {
-                            class = evidence::meet(&class, &rule.source.class);
-                            let due_at = boundary
-                                .at
-                                .checked_add_days(i64::from(rule.within_days))
-                                .ok_or(PhysicalCompileError::InvalidPlantByWindow)?;
-                            obligations.push(PlantByObligation {
-                                harvest: action.event,
-                                created_at: boundary.at,
-                                due_at,
-                                requirement: rule.source.clone(),
-                                status: PlantByStatus::PendingAtHorizon,
-                            });
-                        }
+                        class = evidence::meet(&class, &rule.source.class);
+                        let due_at = boundary
+                            .at
+                            .checked_add_days(i64::from(rule.within_days))
+                            .ok_or(PhysicalCompileError::InvalidPlantByWindow)?;
+                        obligations.push(PlantByObligation {
+                            harvest: action.event,
+                            created_at: boundary.at,
+                            due_at,
+                            requirement: rule.source.clone(),
+                            status: PlantByStatus::PendingAtHorizon,
+                        });
                     }
                     events.push(PhysicalEvent::Harvest {
                         action: action.clone(),

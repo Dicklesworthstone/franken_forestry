@@ -234,10 +234,10 @@ impl super::UnitRegistry {
         }
         let unit = self.row(from).ok_or(UnitsError::UndeclaredUnitOrBasis)?;
         super::unit_registry::validate_bases(unit, bases)?;
-        if let Some(edition) = &row.rule_edition {
-            if !bases.contains(&super::BasisTag::Rule(edition.clone())) {
-                return Err(UnitsError::UndeclaredUnitOrBasis);
-            }
+        if let Some(edition) = &row.rule_edition
+            && !bases.contains(&super::BasisTag::Rule(edition.clone()))
+        {
+            return Err(UnitsError::UndeclaredUnitOrBasis);
         }
         if let Some(r) = rounding {
             r.validate()?;

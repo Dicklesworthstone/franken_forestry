@@ -366,12 +366,11 @@ impl BatchLease {
             .state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if self.cancellation.is_cancelled() {
-            if let Err(error) =
+        if self.cancellation.is_cancelled()
+            && let Err(error) =
                 region.cancel(CancelReason::user("forestry cancelled before admission"))
-            {
-                state.backend_error = Some(error.to_string());
-            }
+        {
+            state.backend_error = Some(error.to_string());
         }
         state.region = Some(region);
     }
@@ -652,14 +651,14 @@ where
             }
         }
         let (requested, cancel_error) = lease.finish();
-        if let Some(message) = cancel_error {
-            if execution_error.is_none() {
-                execution_error = Some(RuntimeRefusal::Execution {
-                    at: None,
-                    stage: ExecutionStage::CancelRegion,
-                    message,
-                });
-            }
+        if let Some(message) = cancel_error
+            && execution_error.is_none()
+        {
+            execution_error = Some(RuntimeRefusal::Execution {
+                at: None,
+                stage: ExecutionStage::CancelRegion,
+                message,
+            });
         }
         if let Some(error) = execution_error {
             return Err(error);

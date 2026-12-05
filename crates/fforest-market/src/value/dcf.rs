@@ -133,7 +133,7 @@ impl CashSet {
                 cash: receipt.cash().clone(),
                 available_at: report.as_of(),
                 source: ValueSource {
-                    reference: receipt.evidence().source.clone(),
+                    reference: receipt.evidence().source,
                     class: evidence::meet(report.evidence(), &receipt.evidence().class),
                 },
                 tag: CashTag::Realized {
@@ -162,6 +162,7 @@ impl CashSet {
     /// Internal checked bridges freeze the monetary scale and retain overall
     /// projection provenance independently of individual cash rows. The bridge
     /// admits its Sim world, scenario tags, sources and amounts before calling.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn admitted_scenario(
         basis: DcfBasis,
         lines: Vec<CashLine>,

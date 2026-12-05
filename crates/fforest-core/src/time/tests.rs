@@ -578,11 +578,7 @@ mod forest_time_props {
     fn order_is_integer_order() {
         let mut rng = Rng(0x5eed_0031);
         for i in 0..10_000 {
-            let a = if i < EDGES.len() {
-                EDGES[i]
-            } else {
-                rng.next() as i64
-            };
+            let a = EDGES.get(i).copied().unwrap_or_else(|| rng.next() as i64);
             let b = rng.next() as i64;
             let c = rng.next() as i64;
             assert_eq!(at(a).cmp(&at(b)), a.cmp(&b));

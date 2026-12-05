@@ -582,9 +582,9 @@ award, an unpublished result and an out-of-roster withdrawal while scoring a del
 The [core contract](crates/fforest-core/CONTRACT.md) records the implemented scope and remaining integration work.
 These APIs support the remaining claim and domain implementations; they do not yet close M0.
 
-### Inspect a retained store
+### Inspect retained stores, claims, units, and substrate registries
 
-The first four CLI leaves are generated from the verb registry and only read existing bytes:
+Twenty-eight of the thirty M0 CLI leaves registered in [`registries/verbs.toml`](registries/verbs.toml) are generated from the verb registry and wired in `fforest-cli` (`ledger *`: 10 verbs, `claim *`: 6 verbs, `units *`: 7 verbs, `substrate *`: 5 read-only verbs; `substrate drift record` and `substrate lift verify` remain locked pending xtask/origin-replay paths):
 
 ```bash
 cargo run -p fforest-cli --bin fforest -- --help
@@ -593,6 +593,10 @@ cargo run -p fforest-cli --bin fforest -- ledger verify --store /path/to/store -
 cargo run -p fforest-cli --bin fforest -- ledger cas verify FULL_DIGEST --store /path/to/store --world shadow:tenant --json
 cargo run -p fforest-cli --bin fforest -- ledger cas get FULL_DIGEST --store /path/to/store --world shadow:tenant --json
 cargo run -p fforest-cli --bin fforest -- ledger cas get FULL_DIGEST --store /path/to/store --world shadow:tenant --offset 4096 --length 256 --json
+cargo run -p fforest-cli --bin fforest -- claim refclass list --world shadow:tenant --json
+cargo run -p fforest-cli --bin fforest -- units cards --from Mass:scale.v1:Green --to Mass:scale.v1:OvenDry --world shadow:tenant --json
+cargo run -p fforest-cli --bin fforest -- substrate status --closure Main --world shadow:tenant --json
+cargo run -p fforest-cli --bin fforest -- substrate scope status --world shadow:tenant --json
 ```
 
 Use the actual stored world and full lowercase digest. `--cell 1` or a canonical name such as `CELL-EVID`
@@ -697,13 +701,10 @@ default.
 The gym and its calibration run on free US and Canadian government data, catalogued with licence tiers in Appendices
 E and F:
 
-- **US:** FIADB and EVALIDator, TreeMap 2023, BIGMAP, LANDFIRE, MTBS, LCMS, 3DEP lidar, SSURGO, NHDPlus HR, PAD-US,
-  NOAA storm and HURDAT2 records, Daymet, PRISM and gridMET, and the US Drought Monitor.
-- **Markets and filings:** Texas A&M timber price reports, Louisiana LDAF quarterly reports, WA DNR trust sales,
-  Census and BLS series, USITC trade data, and SEC EDGAR / SEDAR+ filings.
-- **Canada:** the National Forest Inventory, SCANFI, CanLaD, CWFIS fire data, and from BC the VRI, RESULTS, BEC/SIBEC
-  and Harvest Billing System, along with TIPSY, VDYP and TASS. Ontario FRI and Quebec SIEF inventories and CBM-CFS3
-  are also covered.
+- **US (active M0–M4 ingest beads):** FIADB and EVALIDator, TreeMap 2023, BIGMAP, LANDFIRE, MTBS, LCMS, 3DEP lidar, SSURGO, NHDPlus HR, Daymet, and PRISM.
+- **Markets and filings (active M0–M4 ingest beads):** Texas A&M timber price reports, Louisiana LDAF quarterly reports, WA DNR trust sales, Census and BLS series, USITC trade data, and SEC EDGAR / SEDAR+ filings.
+- **Canada (active M0–M4 ingest beads):** SCANFI, CanLaD, CWFIS fire data, and from BC the VRI, RESULTS, BEC/SIBEC, along with TIPSY, VDYP and TASS.
+- **Appendix E reference catalogue (un-beaded as of M0):** PAD-US, NOAA storm and HURDAT2 records, gridMET, the US Drought Monitor, Canada's National Forest Inventory, BC Harvest Billing System, Ontario FRI, Quebec SIEF, and CBM-CFS3 are catalogued in Appendix E for future extension and do not yet carry M0–M4 implementation beads.
 
 Paid series appear only as optional, licence-gated inputs. No result depends on them.
 

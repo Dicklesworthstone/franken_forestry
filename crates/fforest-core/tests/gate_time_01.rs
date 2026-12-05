@@ -704,7 +704,7 @@ fn run_as_of_no_leak_lags() -> (usize, usize, usize, usize, Refusal) {
         for &(_lane, lag_us) in &lags {
             let avail_hi = valid_t.checked_add_micros(lag_us).unwrap();
             // Exercise both exact point bounds and straddling uncertainty bounds [avail_hi - 10s, avail_hi].
-            let avail_lo = if seq % 3 == 0 {
+            let avail_lo = if seq.is_multiple_of(3) {
                 avail_hi.checked_sub_micros(10_000_000).unwrap()
             } else {
                 avail_hi

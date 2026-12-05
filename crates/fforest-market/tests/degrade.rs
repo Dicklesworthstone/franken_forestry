@@ -248,7 +248,7 @@ fn stage_move_and_mixed_clock_merge_preserve_original_cohorts() {
 fn yard_snapshot_cannot_apply_its_rule_before_arrival() {
     let s = Scenario::new();
     let lot = s.lot(1, s.cut_at, 100, CustodyStage::Landing);
-    let opening = s.opening(&[lot.clone()], s.cut_at);
+    let opening = s.opening(std::slice::from_ref(&lot), s.cut_at);
     let at = after(s.cut_at, 20);
     let yard = NodeRef::new("yard").unwrap();
     let next = replay(
@@ -308,7 +308,7 @@ fn yard_snapshot_cannot_apply_its_rule_before_arrival() {
 fn returning_to_a_location_does_not_restore_its_old_snapshot_boundary() {
     let s = Scenario::new();
     let lot = s.lot(1, s.cut_at, 100, CustodyStage::Landing);
-    let opening = s.opening(&[lot.clone()], s.cut_at);
+    let opening = s.opening(std::slice::from_ref(&lot), s.cut_at);
     let outward = after(s.cut_at, 20);
     let returned = after(s.cut_at, 21);
     let yard = NodeRef::new("yard").unwrap();
@@ -376,7 +376,7 @@ fn returning_to_a_location_does_not_restore_its_old_snapshot_boundary() {
 fn split_then_merge_does_not_make_a_newer_cohort() {
     let s = Scenario::new();
     let lot = s.lot(1, s.cut_at, 100, CustodyStage::Landing);
-    let opening = s.opening(&[lot.clone()], s.cut_at);
+    let opening = s.opening(std::slice::from_ref(&lot), s.cut_at);
     let at = after(s.cut_at, 20);
     let next = replay(
         &s,

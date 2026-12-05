@@ -939,7 +939,8 @@ fn independent_python_fraction_oracles_match_radius_freight_and_margin() {
     // freight=Fraction(l,100)*Fraction(d,1609344); margin=Fraction(m,100)-freight
     // Columns: m, l, d, radius numerator/denominator, round(radius*1000),
     // freight numerator/denominator, margin numerator/denominator.
-    let cases: [(i128, i128, u64, i128, i128, i128, i128, i128, i128, i128); 24] = [
+    type HaulCase = (i128, i128, u64, i128, i128, i128, i128, i128, i128, i128);
+    let cases: [HaulCase; 24] = [
         (
             116, 24, 2034604, 972312, 125, 7778496, 46241, 152400, 130543, 152400,
         ),

@@ -524,14 +524,12 @@ fn headroom(
                     start,
                     end_exclusive,
                     shifts,
-                } if start <= day && day < end_exclusive => {
-                    if curtailed.replace(shifts).is_some() {
-                        return Err(HaulError::new(
-                            218,
-                            "allocation.outlet.curtailment",
-                            "overlapping known curtailments need explicit upstream resolution",
-                        ));
-                    }
+                } if start <= day && day < end_exclusive && curtailed.replace(shifts).is_some() => {
+                    return Err(HaulError::new(
+                        218,
+                        "allocation.outlet.curtailment",
+                        "overlapping known curtailments need explicit upstream resolution",
+                    ));
                 }
                 _ => {}
             }

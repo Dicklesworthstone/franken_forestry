@@ -22,6 +22,7 @@ fn frac(n: i128, d: i128) -> WideFrac {
 fn amount(value: &MeasuredQty, expected: i128) {
     assert_eq!(value.fraction(), &WideFrac::integer(expected));
 }
+#[allow(clippy::too_many_arguments)]
 fn split(
     f: &Fixture,
     event: u64,
@@ -319,7 +320,7 @@ fn mixed_cohort_split_requires_explicit_conserving_attribution() {
 fn stage_moves_preserve_quantity_source_and_causal_start() {
     let f = Fixture::new();
     let initial = f.lot(1, 100, 0);
-    let opening = f.state(&[initial.clone()], 10);
+    let opening = f.state(std::slice::from_ref(&initial), 10);
     assert_eq!(initial.state_valid_from(), day(1));
     let result = f
         .replay(

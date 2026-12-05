@@ -962,7 +962,7 @@ fn evaluate_representation(
                 return Ok((
                     Representation::Projected {
                         value: out_qty,
-                        policy: policy.clone(),
+                        policy: *policy,
                     },
                     Some((r_out, r_out)),
                     Some(out_qty.scale),
@@ -987,7 +987,7 @@ fn evaluate_representation(
             Ok((
                 Representation::Projected {
                     value: out_qty,
-                    policy: policy.clone(),
+                    policy: *policy,
                 },
                 rat,
                 Some(out_qty.scale),

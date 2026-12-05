@@ -172,6 +172,7 @@ fn range_box(axis_name: &str, lo: i128, hi: i128, unit: MeasUnit) -> ValidityBox
     .unwrap()
 }
 
+#[allow(clippy::too_many_arguments)]
 fn make_leaf_full(
     tag: u8,
     world: WorldKind,
@@ -396,7 +397,8 @@ fn nl1_weakest_colour() {
     let est1 = leaf_estimated(5, EvidenceClass::ModelledUncalibrated, at.clone());
     let est2 = leaf_estimated(6, EvidenceClass::Assumed, at.clone());
 
-    let pairs: [(&(Claim, ClaimAssessment), &(Claim, ClaimAssessment), u8); 9] = [
+    type LeafPair<'a> = (&'a (Claim, ClaimAssessment), &'a (Claim, ClaimAssessment), u8);
+    let pairs: [LeafPair<'_>; 9] = [
         (&v1, &v2, 3),     // Verified + Verified -> Verified (rank 3)
         (&v1, &val1, 2),   // Verified + Validated -> Validated (rank 2)
         (&v1, &est1, 1),   // Verified + Estimated -> Estimated (rank 1)
@@ -1255,7 +1257,7 @@ fn nl3_attestation_authority_only() {
         &[DeriveInput::new(&inp.0, &inp.1, EdgeKind::Value)],
         &sample_transform(TransformKind::Preserve, None),
         &verb,
-        &[act.clone()],
+        std::slice::from_ref(&act),
         &ctx,
     )
     .unwrap();

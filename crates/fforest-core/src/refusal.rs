@@ -283,8 +283,15 @@ fn live_row(code: RefusalCode) -> Result<&'static RefusalRow, RefusalError> {
 
 /// An admitted refusal. Catalogue-derived fields are read-only, so callers
 /// cannot accidentally change a code's exit, retry policy or teaching text.
-#[derive(Clone, Debug, Eq, PartialEq)]
+///
+/// The payload is boxed so `Result<T, Refusal>` stays compact on the stack.
+#[derive(Clone, Eq, PartialEq)]
 pub struct Refusal {
+    inner: Box<RefusalInner>,
+}
+
+#[derive(Clone, Eq, PartialEq)]
+struct RefusalInner {
     code: RefusalCode,
     retryable: bool,
     retry_after_s: Option<u32>,
@@ -297,6 +304,26 @@ pub struct Refusal {
     fix_hint: String,
     alternatives: Vec<CommandRef>,
     docs: DocAnchor,
+}
+
+impl fmt::Debug for Refusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let inner = self.inner.as_ref();
+        f.debug_struct("Refusal")
+            .field("code", &inner.code)
+            .field("retryable", &inner.retryable)
+            .field("retry_after_s", &inner.retry_after_s)
+            .field("what", &inner.what)
+            .field("where_", &inner.where_)
+            .field("why", &inner.why)
+            .field("stale_refs", &inner.stale_refs)
+            .field("fix_cmd", &inner.fix_cmd)
+            .field("requires_input", &inner.requires_input)
+            .field("fix_hint", &inner.fix_hint)
+            .field("alternatives", &inner.alternatives)
+            .field("docs", &inner.docs)
+            .finish()
+    }
 }
 
 impl Refusal {
@@ -452,43 +479,43 @@ impl Refusal {
         })
     }
     pub fn code(&self) -> RefusalCode {
-        self.code
+        self.inner.code
     }
     pub fn exit(&self) -> ExitCode {
-        row(self.code).expect("admitted refusal row").exit
+        row(self.inner.code).expect("admitted refusal row").exit
     }
     pub fn retryable(&self) -> bool {
-        self.retryable
+        self.inner.retryable
     }
     pub fn retry_after_s(&self) -> Option<u32> {
-        self.retry_after_s
+        self.inner.retry_after_s
     }
     pub fn what(&self) -> &str {
-        &self.what
+        &self.inner.what
     }
     pub fn where_(&self) -> &Locator {
-        &self.where_
+        &self.inner.where_
     }
     pub fn why(&self) -> &RegistryRef {
-        &self.why
+        &self.inner.why
     }
     pub fn stale_refs(&self) -> &[StaleRef] {
-        &self.stale_refs
+        &self.inner.stale_refs
     }
     pub fn fix_cmd(&self) -> Option<&CommandRef> {
-        self.fix_cmd.as_ref()
+        self.inner.fix_cmd.as_ref()
     }
     pub fn requires_input(&self) -> &[InputNeed] {
-        &self.requires_input
+        &self.inner.requires_input
     }
     pub fn fix_hint(&self) -> &str {
-        &self.fix_hint
+        &self.inner.fix_hint
     }
     pub fn alternatives(&self) -> &[CommandRef] {
-        &self.alternatives
+        &self.inner.alternatives
     }
     pub fn docs(&self) -> &DocAnchor {
-        &self.docs
+        &self.inner.docs
     }
 
     /// Encode against an explicitly admitted verb registry/milestone.
@@ -508,7 +535,7 @@ impl fmt::Display for Refusal {
         write!(
             f,
             "{} at {}: {}. {}",
-            self.code, self.where_.0, self.what, self.fix_hint
+            self.inner.code, self.inner.where_.0, self.inner.what, self.inner.fix_hint
         )
     }
 }
@@ -593,18 +620,20 @@ impl RefusalBuilder<'_> {
             self.typo.or(resolved.fix_cmd)
         };
         let refusal = Refusal {
-            code: self.row.code,
-            retryable: self.row.retryable,
-            retry_after_s: self.row.retry_after_s,
-            what,
-            where_: self.where_,
-            why: self.why,
-            stale_refs: self.stale_refs,
-            fix_cmd,
-            requires_input,
-            fix_hint,
-            alternatives: resolved.alternatives,
-            docs: self.row.docs.clone(),
+            inner: Box::new(RefusalInner {
+                code: self.row.code,
+                retryable: self.row.retryable,
+                retry_after_s: self.row.retry_after_s,
+                what,
+                where_: self.where_,
+                why: self.why,
+                stale_refs: self.stale_refs,
+                fix_cmd,
+                requires_input,
+                fix_hint,
+                alternatives: resolved.alternatives,
+                docs: self.row.docs.clone(),
+            }),
         };
         commands::validate_refusal(&refusal, self.verbs)?;
         Ok(refusal)

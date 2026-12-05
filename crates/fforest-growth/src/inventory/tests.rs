@@ -838,7 +838,7 @@ fn count_and_arithmetic_resource_limits_fail_closed() {
 #[test]
 fn rollforward_identity_exact_on_ten_thousand_independent_integer_worlds() {
     let registry = UnitRegistry::embedded().unwrap();
-    let mut seed = 0x5eed_164_u64;
+    let mut seed = 0x05ee_d164_u64;
     for _ in 0..10_000 {
         // Synthetic arithmetic inputs only. The independent integer oracle
         // below supplies closing stock; it is not a biological growth law.

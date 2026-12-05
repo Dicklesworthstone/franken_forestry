@@ -80,19 +80,18 @@ impl PiecewiseCurve {
                 ));
             }
             let quantity = basis.quantity(quantity, context.quantities, &mut work)?;
-            if let Some(previous) = admitted.last() {
-                if previous
+            if let Some(previous) = admitted.last()
+                && previous
                     .quantity
                     .fraction()
                     .cmp(quantity.fraction(), &mut work)?
                     != Ordering::Less
-                {
-                    return Err(MarketError::at(
-                        refusal::code(218),
-                        "market.curve.quantity",
-                        "quantity knots must be strictly increasing",
-                    ));
-                }
+            {
+                return Err(MarketError::at(
+                    refusal::code(218),
+                    "market.curve.quantity",
+                    "quantity knots must be strictly increasing",
+                ));
             }
             // Check every price, including zero and knots beyond an apparent
             // early equilibrium. No branch can hide a malformed later knot.
@@ -145,6 +144,7 @@ impl PiecewiseCurve {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[allow(clippy::large_enum_variant)]
 pub enum ClearOutcome {
     Cleared {
         q: MeasuredQty,

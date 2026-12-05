@@ -365,7 +365,7 @@ fn recognition_is_bounded_and_requires_an_existing_invoice() {
         },
     );
     assert_eq!(
-        f.replay(&f.terms(), &[recognition.clone()])
+        f.replay(&f.terms(), std::slice::from_ref(&recognition))
             .unwrap_err()
             .code()
             .0,
@@ -632,7 +632,7 @@ fn lump_sum_needs_no_fabricated_product_and_cannot_be_invoiced_per_load_or_twice
     let report = replay_contract_cash(
         &CashReplayRequest {
             terms: &terms,
-            events: &[first.clone()],
+            events: std::slice::from_ref(&first),
             through: at(1),
             as_of: at(1),
         },
@@ -725,7 +725,7 @@ fn resource_limits_and_late_overflow_produce_no_partial_cash_report() {
         replay_contract_cash(
             &CashReplayRequest {
                 terms: &terms,
-                events: &[event.clone()],
+                events: std::slice::from_ref(&event),
                 through: at(365),
                 as_of: at(365)
             },

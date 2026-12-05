@@ -218,7 +218,7 @@ fn delivered<'a>(
         || source.at != exit.at()
         || route != exit.route()
         || Some(acceptance) != exit.acceptance()
-        || &source.world != &request.terms.world
+        || source.world != request.terms.world
         || exit.lot().world() != &request.terms.world
     {
         return Err(HaulError::new(

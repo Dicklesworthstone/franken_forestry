@@ -455,27 +455,24 @@ impl ProductRegistry {
                 if let Some(previous) = edition_edges.insert(
                     sku.use_spec.edition.clone(),
                     sku.use_spec.supersedes.clone(),
-                ) {
-                    if previous != sku.use_spec.supersedes {
-                        return Err(ProductError::new(
-                            218,
-                            "products.supersedes",
-                            "one edition has conflicting supersession declarations",
-                        ));
-                    }
+                ) && previous != sku.use_spec.supersedes
+                {
+                    return Err(ProductError::new(
+                        218,
+                        "products.supersedes",
+                        "one edition has conflicting supersession declarations",
+                    ));
                 }
-                if let Some(old) = &sku.use_spec.supersedes {
-                    if let Some(other) =
+                if let Some(old) = &sku.use_spec.supersedes
+                    && let Some(other) =
                         superseded.insert(old.clone(), sku.use_spec.edition.clone())
-                    {
-                        if other != sku.use_spec.edition {
-                            return Err(ProductError::new(
-                                218,
-                                "products.supersedes",
-                                "ambiguous replacement editions",
-                            ));
-                        }
-                    }
+                    && other != sku.use_spec.edition
+                {
+                    return Err(ProductError::new(
+                        218,
+                        "products.supersedes",
+                        "ambiguous replacement editions",
+                    ));
                 }
             }
             names.insert(row.name.clone(), id);
@@ -587,17 +584,16 @@ impl ProductRegistry {
         let product = self.products.get(&id).ok_or_else(|| {
             ProductError::new(218, "products.id", "unknown product content identity")
         })?;
-        if let Some(sku) = &product.spec().sku {
-            if std::iter::once(&sku.use_spec.edition)
+        if let Some(sku) = &product.spec().sku
+            && std::iter::once(&sku.use_spec.edition)
                 .chain(&sku.use_spec.certification)
                 .any(|id| self.superseded.contains_key(id))
-            {
-                return Err(ProductError::new(
-                    214,
-                    "products.edition",
-                    "product cites a superseded standard edition",
-                ));
-            }
+        {
+            return Err(ProductError::new(
+                214,
+                "products.edition",
+                "product cites a superseded standard edition",
+            ));
         }
         Ok(product)
     }
@@ -869,17 +865,16 @@ pub fn spec_current<'a>(
     spec: &RegisteredProduct,
     products: &'a ProductRegistry,
 ) -> Result<&'a RegisteredProduct, ProductError> {
-    if let Some(sku) = &spec.spec().sku {
-        if std::iter::once(&sku.use_spec.edition)
+    if let Some(sku) = &spec.spec().sku
+        && std::iter::once(&sku.use_spec.edition)
             .chain(&sku.use_spec.certification)
             .any(|id| products.superseded.contains_key(id))
-        {
-            return Err(ProductError::new(
-                214,
-                "products.edition",
-                "product cites a superseded standard edition",
-            ));
-        }
+    {
+        return Err(ProductError::new(
+            214,
+            "products.edition",
+            "product cites a superseded standard edition",
+        ));
     }
     products.spec_current(spec.id())
 }
@@ -898,7 +893,7 @@ fn bounded(s: &str, field: &str) -> Result<(), ProductError> {
     }
     Ok(())
 }
-fn strings(values: &mut Vec<String>, field: &str) -> Result<(), ProductError> {
+fn strings(values: &mut [String], field: &str) -> Result<(), ProductError> {
     if values.len() > MAX_ITEMS {
         return Err(ProductError::new(242, field, "list exceeds 64 items"));
     }
@@ -911,7 +906,7 @@ fn strings(values: &mut Vec<String>, field: &str) -> Result<(), ProductError> {
     }
     Ok(())
 }
-fn species(values: &mut Vec<SpeciesId>) -> Result<(), ProductError> {
+fn species(values: &mut [SpeciesId]) -> Result<(), ProductError> {
     if values.len() > MAX_ITEMS {
         return Err(ProductError::new(
             242,

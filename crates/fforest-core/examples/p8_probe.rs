@@ -3,6 +3,7 @@
 //! Reads raw input from stdin:
 //! - `STEP:<name>` runs a built-in golden/drive/DTO step and prints canonical JSON + `sha256=<hex>`;
 //! - any other bytes are decoded as P-8, re-encoded, verified byte-identical, and printed with `sha256=<hex>`.
+//!
 //! Decode/encode failures print `FFOREST-REF-218 ...` to stderr and exit 8.
 #![forbid(unsafe_code)]
 

@@ -164,10 +164,10 @@ fn public_search_matches_all_simple_paths_on_two_thousand_small_graphs() {
                 4 => 1 << (sequence.next() % 12),
                 _ => 0x0fff,
             });
-            if sequence.next() % 3 == 0 {
+            if sequence.next().is_multiple_of(3) {
                 one_way.push(row.id.clone());
             }
-            if sequence.next() % 2 == 0 {
+            if sequence.next().is_multiple_of(2) {
                 off_property.push(row.id.clone());
             }
             edges.push(row);

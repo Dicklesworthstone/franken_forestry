@@ -2,7 +2,7 @@
 //! cargo run -p fforest-market --example harvest_cash_probe
 #[allow(dead_code)]
 #[path = "harvest_bucking_probe/fixture.rs"]
-mod fixture;
+pub mod fixture;
 
 use fforest_core::{
     ids::{ContractId, EvidenceRef, NodeRef, RightsBundleRef, RoundingSiteId, SupportRef},

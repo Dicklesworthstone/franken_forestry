@@ -491,10 +491,10 @@ fn family_codec_checks_rule_keys_and_rejects_extra_draw_keys() {
     assert!(canonical::to_bytes(&wrong).is_err());
     expect_code(change_family(&wrong, &wrong, None), 218);
     let mut value = families()[2].to_value();
-    if let Value::Object(outer) = &mut value {
-        if let Value::Object(fields) = &mut outer[0].1 {
-            fields.push(("draw".into(), d(88).to_value()));
-        }
+    if let Value::Object(outer) = &mut value
+        && let Value::Object(fields) = &mut outer[0].1
+    {
+        fields.push(("draw".into(), d(88).to_value()));
     }
     assert!(MeasurandFamily::from_value(&value).is_err());
 }

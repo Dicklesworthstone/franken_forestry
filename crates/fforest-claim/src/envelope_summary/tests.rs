@@ -92,6 +92,7 @@ fn at_now() -> AssessAt {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn make_claim_full(
     world: WorldKind,
     ev: EvidenceClass,

@@ -144,6 +144,12 @@ impl Fixture {
     }
 }
 
+impl Default for Fixture {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let f = Fixture::new();
     let opening = f.state(&[f.lot(1, 1000, 0)], 1);

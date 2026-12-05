@@ -67,6 +67,7 @@ pub struct BuckQuota {
 /// Complete exact optimum or proved infeasibility. Resource exhaustion is a
 /// separate error. The usage vector follows the returned canonical quota order.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub enum QuotaOutcome {
     Optimal {
         patterns: Vec<BuckPattern>,

@@ -460,18 +460,17 @@ pub fn update_supplied_posterior(
                 return Err(PosteriorError::PairMetadataMismatch);
             }
         }
-        if let Some(previous) = lineages.insert(row.lineage, &row.county) {
-            if previous != &row.county {
-                return Err(PosteriorError::PairMetadataMismatch);
-            }
+        if let Some(previous) = lineages.insert(row.lineage, &row.county)
+            && previous != &row.county
+        {
+            return Err(PosteriorError::PairMetadataMismatch);
         }
         if let Some(previous) = pair_intervals.insert(
             (row.lineage, row.observed_from, row.observed_through),
             row.pair,
-        ) {
-            if previous != row.pair {
-                return Err(PosteriorError::PairMetadataMismatch);
-            }
+        ) && previous != row.pair
+        {
+            return Err(PosteriorError::PairMetadataMismatch);
         }
         if row.scores.len() != priors.len() {
             return Err(PosteriorError::MemberRoster);
@@ -521,7 +520,7 @@ pub fn update_supplied_posterior(
             ConditionDisposition::CommonSupportExcluded(missing)
         } else {
             used += 1;
-            counties.insert(row.county.clone());
+            counties.insert(row.county);
             for (sum, score) in sums.iter_mut().zip(&scores) {
                 charge(&mut meter, 1)?;
                 match (&mut *sum, &score.likelihood) {
@@ -552,7 +551,7 @@ pub fn update_supplied_posterior(
             pair: row.pair,
             condition: row.condition,
             lineage: row.lineage,
-            county: row.county.clone(),
+            county: row.county,
             input: Digest32::derive("FFOREST-SUPPLIED-GROWTH-SCORE-1", &bytes),
             disposition,
         });
@@ -561,10 +560,10 @@ pub fn update_supplied_posterior(
     let mut max: Option<f64> = None;
     for (prior, sum) in priors.iter().zip(&sums) {
         charge(&mut meter, 1)?;
-        if let Some(value) = sum {
-            if prior.prior > Ratio::ZERO {
-                max = Some(max.map_or(*value, |x| x.max(*value)));
-            }
+        if let Some(value) = sum
+            && prior.prior > Ratio::ZERO
+        {
+            max = Some(max.map_or(*value, |x| x.max(*value)));
         }
     }
     let max = max.ok_or(PosteriorError::ZeroPredictiveEvidence)?;
@@ -747,7 +746,7 @@ impl SuppliedPosterior {
             return Err(PosteriorError::Malformed("forecast interval"));
         }
         if self.counties.binary_search(&request.county).is_err() {
-            return Err(PosteriorError::UnsupportedCounty(request.county.clone()));
+            return Err(PosteriorError::UnsupportedCounty(request.county));
         }
         if request.members.len() != self.members.len() {
             return Err(PosteriorError::MemberRoster);
@@ -857,7 +856,7 @@ impl SuppliedPosterior {
         let mut result = PredictiveMixture {
             posterior: self.digest,
             contract: request.contract.clone(),
-            county: request.county.clone(),
+            county: request.county,
             as_of: request.as_of,
             available_at: available,
             from: request.from,

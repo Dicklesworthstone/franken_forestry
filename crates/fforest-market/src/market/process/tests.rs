@@ -864,7 +864,7 @@ fn context_source_clock_and_key_are_bound_and_budgets_are_enforced() {
 fn timing_control_is_explicit_and_returns_the_registered_code_and_role() {
     let f = Fixture::new();
     let ou = f.ou(false, ratio(1, 5));
-    let error = require_martingale_control(true, &[ou.clone()], Some("value timing")).unwrap_err();
+    let error = require_martingale_control(true, std::slice::from_ref(&ou), Some("value timing")).unwrap_err();
     assert_eq!(error.code(), Some(RefusalCode(178)));
     assert_eq!(error.required_role(), Some("qual:admin"));
     assert!(

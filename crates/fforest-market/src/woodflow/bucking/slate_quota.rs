@@ -655,6 +655,7 @@ fn solve_joint(
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn replay_joint(
     slates: &[PreparedSlate<'_>],
     quotas: &[AdmittedQuota<'_>],

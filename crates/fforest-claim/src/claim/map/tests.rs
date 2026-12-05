@@ -211,6 +211,7 @@ fn closed_interval_repr(lo: ExactQty, hi: ExactQty, unit: MeasUnit) -> Represent
     Representation::Interval(ci)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn mass_card(
     id: &str,
     from: MeasurandId,

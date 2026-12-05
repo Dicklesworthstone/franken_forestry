@@ -150,16 +150,15 @@ fn color_never_above_weaker() {
         // Every disjoint-regime Validated pair gives Estimated with dispersion: None.
         if let (Color::Validated { regime: ra, .. }, Color::Validated { regime: rb, .. }) =
             (&a, &b)
+            && ra.intersection(rb).unwrap().is_none()
         {
-            if ra.intersection(rb).unwrap().is_none() {
-                assert_eq!(
-                    ab,
-                    Color::Estimated {
-                        estimator: EstimatorId::new("composed").unwrap(),
-                        dispersion: None,
-                    }
-                );
-            }
+            assert_eq!(
+                ab,
+                Color::Estimated {
+                    estimator: EstimatorId::new("composed").unwrap(),
+                    dispersion: None,
+                }
+            );
         }
 
         // Also test triples over every iteration.

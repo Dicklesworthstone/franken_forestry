@@ -231,6 +231,12 @@ impl Fixture {
     }
 }
 
+impl Default for Fixture {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let f = Fixture::new();
     let mut terms = f.terms();

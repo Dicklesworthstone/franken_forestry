@@ -73,13 +73,13 @@ impl CycleClock {
                 return Err(CycleClockError::InvalidCivilBoundary(entry.context.list.clone()));
             }
         }
-        if let Some(first) = entries.first() {
-            if entries.iter().any(|entry|
+        if let Some(first) = entries.first()
+            && entries.iter().any(|entry| {
                 entry.context.world != first.context.world
                     || entry.context.landbase != first.context.landbase
-            ) {
-                return Err(CycleClockError::MixedWorldOrLandbase);
-            }
+            })
+        {
+            return Err(CycleClockError::MixedWorldOrLandbase);
         }
         let slab_digest = slab.digest();
         let digest = clock_digest(slab_digest, &entries)?;
@@ -393,12 +393,16 @@ where
     meter.checkpoint()?;
     staged.add_records(additions).map_err(CycleError::Storage)?;
     for state in &working {
-        if let Some(establishment) = &state.establishment {
-            if staged.stand(&state.closing.context.list).expect("unchanged roster").record_digest()
+        if let Some(establishment) = &state.establishment
+            && staged
+                .stand(&state.closing.context.list)
+                .expect("unchanged roster")
+                .record_digest()
                 != establishment.closing
-            {
-                return Err(CycleError::StagedClosingMismatch(state.closing.context.list.clone()));
-            }
+        {
+            return Err(CycleError::StagedClosingMismatch(
+                state.closing.context.list.clone(),
+            ));
         }
     }
 

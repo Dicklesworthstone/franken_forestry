@@ -672,10 +672,12 @@ pub fn present_occupancy_interval(
     .map_err(|_| Refusal::at(REF_218, "absence.present_occupancy_interval").expect("registered 218"))
 }
 
+type AtomCounts = (BTreeMap<(CellId, u16), u32>, u64);
+
 fn collect_atoms(
     atoms: &dyn SupportAtoms,
     support: &Support,
-) -> Result<(BTreeMap<(CellId, u16), u32>, u64), Refusal> {
+) -> Result<AtomCounts, Refusal> {
     let Some(landbase) = support.landbase else {
         return Err(AbsenceError::UnsupportedExtent.to_refusal());
     };

@@ -184,19 +184,20 @@ impl Canonical for RefusalRow {
 
 impl Canonical for Refusal {
     fn to_value(&self) -> Value {
+        let inner = self.inner.as_ref();
         obj([
-            ("code", self.code.to_value()),
-            ("retryable", self.retryable.to_value()),
-            ("retry_after_s", self.retry_after_s.to_value()),
-            ("what", self.what.to_value()),
-            ("where", self.where_.to_value()),
-            ("why", self.why.to_value()),
-            ("stale_refs", self.stale_refs.to_value()),
-            ("fix_cmd", self.fix_cmd.to_value()),
-            ("requires_input", self.requires_input.to_value()),
-            ("fix_hint", self.fix_hint.to_value()),
-            ("alternatives", self.alternatives.to_value()),
-            ("docs", self.docs.to_value()),
+            ("code", inner.code.to_value()),
+            ("retryable", inner.retryable.to_value()),
+            ("retry_after_s", inner.retry_after_s.to_value()),
+            ("what", inner.what.to_value()),
+            ("where", inner.where_.to_value()),
+            ("why", inner.why.to_value()),
+            ("stale_refs", inner.stale_refs.to_value()),
+            ("fix_cmd", inner.fix_cmd.to_value()),
+            ("requires_input", inner.requires_input.to_value()),
+            ("fix_hint", inner.fix_hint.to_value()),
+            ("alternatives", inner.alternatives.to_value()),
+            ("docs", inner.docs.to_value()),
         ])
     }
     fn from_value(value: &Value) -> Result<Self, Error> {
@@ -222,18 +223,20 @@ fn read_refusal(value: &Value, verbs: &VerbTable) -> Result<Refusal, Error> {
         ],
     )?;
     let refusal = Refusal {
-        code: read(value, "code")?,
-        retryable: read(value, "retryable")?,
-        retry_after_s: read(value, "retry_after_s")?,
-        what: read(value, "what")?,
-        where_: read(value, "where")?,
-        why: read(value, "why")?,
-        stale_refs: read(value, "stale_refs")?,
-        fix_cmd: read(value, "fix_cmd")?,
-        requires_input: read(value, "requires_input")?,
-        fix_hint: read(value, "fix_hint")?,
-        alternatives: read(value, "alternatives")?,
-        docs: read(value, "docs")?,
+        inner: Box::new(super::RefusalInner {
+            code: read(value, "code")?,
+            retryable: read(value, "retryable")?,
+            retry_after_s: read(value, "retry_after_s")?,
+            what: read(value, "what")?,
+            where_: read(value, "where")?,
+            why: read(value, "why")?,
+            stale_refs: read(value, "stale_refs")?,
+            fix_cmd: read(value, "fix_cmd")?,
+            requires_input: read(value, "requires_input")?,
+            fix_hint: read(value, "fix_hint")?,
+            alternatives: read(value, "alternatives")?,
+            docs: read(value, "docs")?,
+        }),
     };
     commands::validate_refusal(&refusal, verbs).map_err(err)?;
     Ok(refusal)

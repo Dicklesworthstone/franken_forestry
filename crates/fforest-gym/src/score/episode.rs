@@ -451,14 +451,14 @@ pub fn evaluate_operating_cash<S: Clone>(
         let stand = &step.growth().stands()[0];
         intervals.push((stand.opening().context.from, stand.closing().context.from));
         for stand in step.growth().stands() {
-            if let Some(cut) = stand.harvest().filter(|h| !h.report().removals.is_empty()) {
-                if cuts.insert(cut.report().source, cut.report()).is_some() {
-                    return Err(invalid(
-                        218,
-                        "episode.harvest",
-                        "physical cut occurrence appears twice",
-                    ));
-                }
+            if let Some(cut) = stand.harvest().filter(|h| !h.report().removals.is_empty())
+                && cuts.insert(cut.report().source, cut.report()).is_some()
+            {
+                return Err(invalid(
+                    218,
+                    "episode.harvest",
+                    "physical cut occurrence appears twice",
+                ));
             }
         }
         for action in step.actions() {

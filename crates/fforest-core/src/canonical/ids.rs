@@ -444,6 +444,117 @@ impl Canonical for CellId {
     }
 }
 
+impl super::Canonical for crate::ids::ClaimRef {
+    fn to_value(&self) -> super::Value {
+        super::obj([
+            ("id", self.id.to_value()),
+            ("assessment", self.assessment.to_value()),
+        ])
+    }
+    fn from_value(value: &super::Value) -> Result<Self, super::Error> {
+        super::require_fields(value, &["id", "assessment"])?;
+        Ok(Self {
+            id: crate::ids::ClaimId::from_value(value.get("id").expect("checked fields"))?,
+            assessment: Option::<crate::ids::Digest32>::from_value(
+                value.get("assessment").expect("checked fields"),
+            )?,
+        })
+    }
+}
+
+impl super::Canonical for crate::ids::EvidenceRef {
+    fn to_value(&self) -> super::Value {
+        super::obj([("digest", self.digest.to_value())])
+    }
+    fn from_value(value: &super::Value) -> Result<Self, super::Error> {
+        super::require_fields(value, &["digest"])?;
+        Ok(Self {
+            digest: crate::ids::Digest32::from_value(value.get("digest").expect("checked fields"))?,
+        })
+    }
+}
+
+impl super::Canonical for crate::ids::FootprintGranularity {
+    fn to_value(&self) -> super::Value {
+        match self {
+            Self::ExactFaces { faces } => {
+                super::variant("ExactFaces", super::obj([("faces", faces.to_value())]))
+            }
+            Self::ConservativeEnvelope {
+                faces,
+                area_slack_cm2,
+            } => super::variant(
+                "ConservativeEnvelope",
+                super::obj([
+                    ("area_slack_cm2", area_slack_cm2.to_value()),
+                    ("faces", faces.to_value()),
+                ]),
+            ),
+        }
+    }
+
+    fn from_value(value: &super::Value) -> Result<Self, super::Error> {
+        let fields = value
+            .as_object()
+            .filter(|f| f.len() == 1)
+            .ok_or_else(|| super::Error::new(0, "FootprintGranularity must be a one-key variant object"))?;
+        let (tag, payload) = &fields[0];
+        match tag.as_str() {
+            "ExactFaces" => {
+                super::require_fields(payload, &["faces"])?;
+                Ok(Self::ExactFaces {
+                    faces: crate::ids::Digest32::from_value(
+                        payload.get("faces").expect("checked fields"),
+                    )?,
+                })
+            }
+            "ConservativeEnvelope" => {
+                super::require_fields(payload, &["area_slack_cm2", "faces"])?;
+                Ok(Self::ConservativeEnvelope {
+                    faces: crate::ids::Digest32::from_value(
+                        payload.get("faces").expect("checked fields"),
+                    )?,
+                    area_slack_cm2: u64::from_value(
+                        payload.get("area_slack_cm2").expect("checked fields"),
+                    )?,
+                })
+            }
+            _ => Err(super::Error::new(0, "unknown FootprintGranularity variant")),
+        }
+    }
+}
+
+impl super::Canonical for crate::ids::FootprintRef {
+    fn to_value(&self) -> super::Value {
+        super::obj([
+            ("atoms", self.atoms.to_value()),
+            ("granularity", self.granularity.to_value()),
+            ("landbase", self.landbase.to_value()),
+        ])
+    }
+
+    fn from_value(value: &super::Value) -> Result<Self, super::Error> {
+        super::require_fields(value, &["atoms", "granularity", "landbase"])?;
+        Ok(Self {
+            landbase: crate::ids::LandbaseId::from_value(
+                value.get("landbase").expect("checked fields"),
+            )?,
+            atoms: crate::ids::Digest32::from_value(value.get("atoms").expect("checked fields"))?,
+            granularity: crate::ids::FootprintGranularity::from_value(
+                value.get("granularity").expect("checked fields"),
+            )?,
+        })
+    }
+}
+
+impl crate::ids::PrincipalId {
+    /// §12.4 / B3D-WP-01a-18: BLAKE3 `derive_key("PrincipalId")` over the P-8 canonical Principal bytes.
+    pub fn of(principal: &crate::ids::Principal) -> Result<Self, super::Error> {
+        let bytes = super::to_bytes(principal)?;
+        Ok(Self(crate::ids::Digest32::derive("PrincipalId", &bytes)))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -634,115 +745,5 @@ mod tests {
                 218
             );
         }
-    }
-}
-impl super::Canonical for crate::ids::ClaimRef {
-    fn to_value(&self) -> super::Value {
-        super::obj([
-            ("id", self.id.to_value()),
-            ("assessment", self.assessment.to_value()),
-        ])
-    }
-    fn from_value(value: &super::Value) -> Result<Self, super::Error> {
-        super::require_fields(value, &["id", "assessment"])?;
-        Ok(Self {
-            id: crate::ids::ClaimId::from_value(value.get("id").expect("checked fields"))?,
-            assessment: Option::<crate::ids::Digest32>::from_value(
-                value.get("assessment").expect("checked fields"),
-            )?,
-        })
-    }
-}
-
-impl super::Canonical for crate::ids::EvidenceRef {
-    fn to_value(&self) -> super::Value {
-        super::obj([("digest", self.digest.to_value())])
-    }
-    fn from_value(value: &super::Value) -> Result<Self, super::Error> {
-        super::require_fields(value, &["digest"])?;
-        Ok(Self {
-            digest: crate::ids::Digest32::from_value(value.get("digest").expect("checked fields"))?,
-        })
-    }
-}
-
-impl super::Canonical for crate::ids::FootprintGranularity {
-    fn to_value(&self) -> super::Value {
-        match self {
-            Self::ExactFaces { faces } => {
-                super::variant("ExactFaces", super::obj([("faces", faces.to_value())]))
-            }
-            Self::ConservativeEnvelope {
-                faces,
-                area_slack_cm2,
-            } => super::variant(
-                "ConservativeEnvelope",
-                super::obj([
-                    ("area_slack_cm2", area_slack_cm2.to_value()),
-                    ("faces", faces.to_value()),
-                ]),
-            ),
-        }
-    }
-
-    fn from_value(value: &super::Value) -> Result<Self, super::Error> {
-        let fields = value
-            .as_object()
-            .filter(|f| f.len() == 1)
-            .ok_or_else(|| super::Error::new(0, "FootprintGranularity must be a one-key variant object"))?;
-        let (tag, payload) = &fields[0];
-        match tag.as_str() {
-            "ExactFaces" => {
-                super::require_fields(payload, &["faces"])?;
-                Ok(Self::ExactFaces {
-                    faces: crate::ids::Digest32::from_value(
-                        payload.get("faces").expect("checked fields"),
-                    )?,
-                })
-            }
-            "ConservativeEnvelope" => {
-                super::require_fields(payload, &["area_slack_cm2", "faces"])?;
-                Ok(Self::ConservativeEnvelope {
-                    faces: crate::ids::Digest32::from_value(
-                        payload.get("faces").expect("checked fields"),
-                    )?,
-                    area_slack_cm2: u64::from_value(
-                        payload.get("area_slack_cm2").expect("checked fields"),
-                    )?,
-                })
-            }
-            _ => Err(super::Error::new(0, "unknown FootprintGranularity variant")),
-        }
-    }
-}
-
-impl super::Canonical for crate::ids::FootprintRef {
-    fn to_value(&self) -> super::Value {
-        super::obj([
-            ("atoms", self.atoms.to_value()),
-            ("granularity", self.granularity.to_value()),
-            ("landbase", self.landbase.to_value()),
-        ])
-    }
-
-    fn from_value(value: &super::Value) -> Result<Self, super::Error> {
-        super::require_fields(value, &["atoms", "granularity", "landbase"])?;
-        Ok(Self {
-            landbase: crate::ids::LandbaseId::from_value(
-                value.get("landbase").expect("checked fields"),
-            )?,
-            atoms: crate::ids::Digest32::from_value(value.get("atoms").expect("checked fields"))?,
-            granularity: crate::ids::FootprintGranularity::from_value(
-                value.get("granularity").expect("checked fields"),
-            )?,
-        })
-    }
-}
-
-impl crate::ids::PrincipalId {
-    /// §12.4 / B3D-WP-01a-18: BLAKE3 `derive_key("PrincipalId")` over the P-8 canonical Principal bytes.
-    pub fn of(principal: &crate::ids::Principal) -> Result<Self, super::Error> {
-        let bytes = super::to_bytes(principal)?;
-        Ok(Self(crate::ids::Digest32::derive("PrincipalId", &bytes)))
     }
 }

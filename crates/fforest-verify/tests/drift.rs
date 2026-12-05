@@ -7,7 +7,7 @@ use fforest_core::snapshot::DocRef;
 use fforest_core::units::{Interval, Ratio};
 use fforest_verify::monitors::drift::{
     DiagnosticReason, DriftError, DriftLimits, DriftMonitor, DriftObservation,
-    DriftRecord, DriftRegistration, DriftStep, DriftValidity, FixtureKey,
+    DriftRegistration, DriftStep, DriftValidity, FixtureKey,
     MAX_AUDIT_BYTES, MAX_WORDS_PER_DRAW, RandomnessKind, RankAudit,
     RankProofAdmission, SelectionAdmission, draw_rank, fixture_key, material_blob,
     material_words, replay,

@@ -78,7 +78,7 @@ impl Rng {
 
     fn next_digest(&mut self) -> Digest32 {
         let mut b = [0u8; 32];
-        for chunk in b.chunks_exact_mut(8) {
+        for chunk in b.as_chunks_mut::<8>().0 {
             chunk.copy_from_slice(&self.next_u64().to_le_bytes());
         }
         Digest32(b)

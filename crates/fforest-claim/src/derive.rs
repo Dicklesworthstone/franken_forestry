@@ -127,6 +127,7 @@ impl DesignKind {
 /// Transform authority kind governing cap minting (B3D-WP-01a-55) and NL-9
 /// family transitions (B3D-WP-01a-52).
 #[derive(Clone, Debug, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub enum TransformKind {
     /// Empirical conversion card: ceiling `card.evidence()`, `transform = card.card_ref().0` (NL-13).
     ConversionCard(ConversionCard),

@@ -393,6 +393,7 @@ impl LawfulSupport {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub enum CheckOk {
     Lawful(LawfulSupport),
     /// No carried value, geometry or evidence class accompanies this outcome.
@@ -484,6 +485,7 @@ fn fuzzy_allows(point: &FuzzedPoint, target: &SpatialSupport) -> bool {
 /// marginal Quantile operands onto an aggregate support therefore refuses 123.
 /// A Sum or Mean of quantiles refuses 103. An absent target leaves the union
 /// unnamed; it never invents a Stand, ownership, cluster or Landbase identity.
+#[allow(clippy::result_large_err)]
 pub fn check(
     ops: &[Operand<'_>],
     op: SupportOp,
@@ -652,19 +654,17 @@ pub fn check(
     // all-fuzzed Population sum cannot hide the conflict behind a Region.
     let mut grids = BTreeMap::new();
     for support in ops.iter().map(|operand| operand.support).chain(to) {
-        if let SpatialSupport::FuzzedPoint(point) = &support.space {
-            if let Some(grid) = point.grid() {
-                if let Some(side_m) = grids.insert(grid.id.clone(), grid.side_m) {
-                    if side_m != grid.side_m {
-                        return Err(fail(
-                            REF_120,
-                            &format!("conflicting-grid-definition.{}", component(&grid.id.0)),
-                            "Supply one consistent grid definition for each GridId.",
-                            to,
-                        ));
-                    }
-                }
-            }
+        if let SpatialSupport::FuzzedPoint(point) = &support.space
+            && let Some(grid) = point.grid()
+            && let Some(side_m) = grids.insert(grid.id.clone(), grid.side_m)
+            && side_m != grid.side_m
+        {
+            return Err(fail(
+                REF_120,
+                &format!("conflicting-grid-definition.{}", component(&grid.id.0)),
+                "Supply one consistent grid definition for each GridId.",
+                to,
+            ));
         }
     }
 
@@ -900,6 +900,7 @@ pub fn check(
     lawful(combination, Some(coverage))
 }
 
+#[allow(clippy::result_large_err)]
 fn read_atoms(
     source: &dyn SupportAtoms,
     landbase: LandbaseId,
@@ -943,6 +944,7 @@ fn read_atoms(
     Ok((map, total))
 }
 
+#[allow(clippy::result_large_err)]
 fn check_coverage(
     ops: &[Operand<'_>],
     op: SupportOp,

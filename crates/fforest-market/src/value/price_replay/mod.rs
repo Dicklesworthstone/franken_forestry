@@ -99,6 +99,7 @@ pub struct HarvestEconomics {
 /// retains the entire source timing result. It does not assert that the
 /// supplied affine timing law is the true law of the simulated price process.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[allow(clippy::large_enum_variant)]
 pub enum HarvestRule {
     Hold,
     Cut,
@@ -1088,11 +1089,11 @@ fn decide(
     }
 }
 
-fn actual_price<'a>(
-    path: &'a PricePath,
+fn actual_price(
+    path: &PricePath,
     opening: PriceRelease,
     at: ForestTime,
-) -> Option<(&'a ProcessPrice, PriceRelease)> {
+) -> Option<(&ProcessPrice, PriceRelease)> {
     if at == opening.effective_at {
         return Some((path.opening().price(), opening));
     }

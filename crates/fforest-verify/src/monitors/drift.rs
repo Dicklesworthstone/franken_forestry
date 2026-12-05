@@ -318,12 +318,14 @@ pub fn material_words(bytes: &[u8]) -> Result<Vec<u64>, DriftError> {
     if bytes.len() > MAX_WORDS_PER_DRAW * 8 {
         return Err(DriftError::ResourceLimit("random material is too large"));
     }
-    if bytes.len() % 8 != 0 {
+    if !bytes.len().is_multiple_of(8) {
         return Err(DriftError::InvalidInput("random material is not a sequence of u64 words"));
     }
     Ok(bytes
-        .chunks_exact(8)
-        .map(|word| u64::from_le_bytes(word.try_into().expect("eight-byte chunk")))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|word| u64::from_le_bytes(*word))
         .collect())
 }
 
@@ -495,10 +497,10 @@ impl DriftMonitor {
                 if contract.validity_review.is_none() {
                     return Err(DriftError::MissingReview);
                 }
-                if let SelectionAdmission::Reviewed { missingness } = selection {
-                    if missingness != contract.missingness {
-                        return Err(DriftError::AdmissionMismatch);
-                    }
+                if let SelectionAdmission::Reviewed { missingness } = selection
+                    && missingness != contract.missingness
+                {
+                    return Err(DriftError::AdmissionMismatch);
                 }
                 (DriftValidity::ProofBacked, selection)
             }
@@ -600,24 +602,24 @@ impl DriftMonitor {
         observation: DriftObservation,
         words: &[u64],
     ) -> Result<DriftStep, DriftError> {
-        if let Some(last) = &self.last {
-            if last.record.ordinal == ordinal {
-                let expected_material = if matches!(observation, DriftObservation::Residual(_)) {
-                    Some(material_blob(words)?)
-                } else {
-                    if !words.is_empty() {
-                        return Err(DriftError::ReplayDivergence("absent observation gained random words"));
-                    }
-                    None
-                };
-                if last.record.settlement != settlement
-                    || last.record.observation != observation
-                    || last.record.material != expected_material
-                {
-                    return Err(DriftError::ReplayDivergence("changed input on retry"));
+        if let Some(last) = &self.last
+            && last.record.ordinal == ordinal
+        {
+            let expected_material = if matches!(observation, DriftObservation::Residual(_)) {
+                Some(material_blob(words)?)
+            } else {
+                if !words.is_empty() {
+                    return Err(DriftError::ReplayDivergence("absent observation gained random words"));
                 }
-                return Ok(last.clone());
+                None
+            };
+            if last.record.settlement != settlement
+                || last.record.observation != observation
+                || last.record.material != expected_material
+            {
+                return Err(DriftError::ReplayDivergence("changed input on retry"));
             }
+            return Ok(last.clone());
         }
         self.check_ordinal(ordinal)?;
         let (rank, audit, material) = match observation {
@@ -681,14 +683,14 @@ impl DriftMonitor {
         if record.registration != self.binding {
             return Err(DriftError::ReplayDivergence("registration binding differs"));
         }
-        if let Some(last) = &self.last {
-            if last.record.ordinal == record.ordinal {
-                return if last.record == *record {
-                    Ok(last.clone())
-                } else {
-                    Err(DriftError::ReplayDivergence("changed replay on retry"))
-                };
-            }
+        if let Some(last) = &self.last
+            && last.record.ordinal == record.ordinal
+        {
+            return if last.record == *record {
+                Ok(last.clone())
+            } else {
+                Err(DriftError::ReplayDivergence("changed replay on retry"))
+            };
         }
         self.check_ordinal(record.ordinal)?;
         let mut validity = self.validity;

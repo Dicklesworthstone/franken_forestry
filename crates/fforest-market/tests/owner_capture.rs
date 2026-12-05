@@ -3,7 +3,7 @@
 mod fixture;
 
 use fforest_core::{
-    canonical::{self, Canonical, Value},
+    canonical::{self, Value},
     data_contract::{CaptureCosts, CaptureMechanism, CaptureParty as Party, ValueBridge},
     ids::{ClaimId, ClaimRef, EvidenceRef, RoundingSiteId, ScenarioDrawId, SupportRef},
     money::{Money, Rounding, RoundingRule, wide::DEFAULT_WORK_LIMIT},

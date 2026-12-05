@@ -55,13 +55,14 @@ pub fn render<R: LogRule>(
     _log: &LogDims,
     reg: &UnitRegistry,
 ) -> Result<LogScaleBoardFeet<R>, Refusal> {
-    if let Some(row) = reg.rule_edition(edition) {
-        if row.family != R::FAMILY {
-            return Err(
-                Refusal::at(REF_106, format!("units.logrule.family.{}.{}", R::FAMILY, row.family))
-                    .expect("registered 106 refusal"),
-            );
-        }
+    if let Some(row) = reg.rule_edition(edition)
+        && row.family != R::FAMILY
+    {
+        return Err(Refusal::at(
+            REF_106,
+            format!("units.logrule.family.{}.{}", R::FAMILY, row.family),
+        )
+        .expect("registered 106 refusal"));
     }
     // Under OPEN-UNIT-1 Branch B (default governs, not decided), no log-rule
     // tables are compiled into S0. Refuse 109 fail-closed without attempting

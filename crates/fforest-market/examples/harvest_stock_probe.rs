@@ -1,6 +1,7 @@
 //! Synthetic physical cut -> selected logs -> custody -> accepted delivery.
 //! All geometry, quantities, prices and operational declarations are Assumed.
 
+#[allow(dead_code)]
 #[path = "harvest_bucking_probe/fixture.rs"]
 mod profile;
 pub use profile::{Fixture, context, id, tree};

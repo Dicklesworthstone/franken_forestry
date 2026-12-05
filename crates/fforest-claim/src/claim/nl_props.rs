@@ -350,6 +350,7 @@ fn all_evidence_classes() -> [EvidenceClass; 9] {
     ]
 }
 
+#[allow(clippy::too_many_arguments)]
 fn make_leaf(
     idx: u32,
     world: WorldKind,
@@ -686,7 +687,7 @@ fn build_initial_frontier(rule: NlRule) -> Vec<DagNode> {
         let (world, family, repr, enc, absence, label, calib, ens_r) = match rule {
             NlRule::Nl1 => {
                 let cal = if iu % 3 == 1 { make_calib(1 + (iu % 2)) } else { vec![] };
-                let enc = iu % 3 == 0;
+                let enc = iu.is_multiple_of(3);
                 (
                     base_world.clone(),
                     MeasurandFamily::World,
@@ -709,7 +710,7 @@ fn build_initial_frontier(rule: NlRule) -> Vec<DagNode> {
                 None,
             ),
             NlRule::Nl6 => {
-                let r = if iu % 3 == 0 {
+                let r = if iu.is_multiple_of(3) {
                     Representation::Refused(Refusal::at(REF_210, "domain.input").unwrap())
                 } else {
                     projected_repr(i128::from(10 + i))
@@ -719,7 +720,7 @@ fn build_initial_frontier(rule: NlRule) -> Vec<DagNode> {
                     MeasurandFamily::World,
                     r,
                     false,
-                    if iu % 3 == 0 { Some(AbsenceClass::A4) } else { None },
+                    if iu.is_multiple_of(3) { Some(AbsenceClass::A4) } else { None },
                     Label::public(),
                     vec![],
                     None,
@@ -793,12 +794,12 @@ fn build_initial_frontier(rule: NlRule) -> Vec<DagNode> {
                 )
             }
             NlRule::InvClaim5 => {
-                let space = if iu % 4 == 0 {
+                let space = if iu.is_multiple_of(4) {
                     RealizationSpaceId(d(0xE2))
                 } else {
                     RealizationSpaceId(d(0xE1))
                 };
-                let r_vec = if iu % 5 == 0 {
+                let r_vec = if iu.is_multiple_of(5) {
                     vec![0, 1, 3]
                 } else {
                     vec![0, 1, 2]
@@ -821,7 +822,7 @@ fn build_initial_frontier(rule: NlRule) -> Vec<DagNode> {
                 base_world.clone(),
                 MeasurandFamily::World,
                 projected_repr(i128::from(10 + i)),
-                iu % 2 == 0,
+                iu.is_multiple_of(2),
                 None,
                 sample_label(iu),
                 make_calib(iu),

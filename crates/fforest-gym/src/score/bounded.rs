@@ -156,6 +156,7 @@ pub struct ReviewedSupport {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub enum RadiusProof {
     ProvedSingleton,
     Outward {
@@ -424,10 +425,10 @@ impl BoundedMean {
             } else {
                 None
             };
-            if let Some(fault) = fault {
-                if breach.is_none() {
-                    breach = Some((fault, Some(row.ordinal)));
-                }
+            if let Some(fault) = fault
+                && breach.is_none()
+            {
+                breach = Some((fault, Some(row.ordinal)));
             }
             if breach.is_none() {
                 sum_lo = sum_lo.add(&WideFrac::integer(row.score.lower.mantissa), &mut work)?;

@@ -248,14 +248,14 @@ impl UnitRegistry {
                     "a convention or nominal tally cannot acquire a physical SI factor without a conversion card",
                 ));
             }
-            if let (Some(a), Some(b)) = (source.si, target.si) {
-                if a.checked_div(b) != Some(factor) {
-                    return Err(error(
-                        &label,
-                        "factor",
-                        "constant disagrees with the unit definitions",
-                    ));
-                }
+            if let (Some(a), Some(b)) = (source.si, target.si)
+                && a.checked_div(b) != Some(factor)
+            {
+                return Err(error(
+                    &label,
+                    "factor",
+                    "constant disagrees with the unit definitions",
+                ));
             }
             let row = ConstantRow {
                 id: key.to_owned(),

@@ -334,14 +334,14 @@ pub fn assess_routes(
         ));
     }
     scope(&economics.scope, registry)?;
-    if let Some(radius) = &economics.radius {
-        if registry.row(radius.unit()) != Some(radius.unit_definition()) {
-            return Err(HaulError::new(
-                109,
-                "haul.radius.unit",
-                "radius unit definition changed",
-            ));
-        }
+    if let Some(radius) = &economics.radius
+        && registry.row(radius.unit()) != Some(radius.unit_definition())
+    {
+        return Err(HaulError::new(
+            109,
+            "haul.radius.unit",
+            "radius unit definition changed",
+        ));
     }
     let mut work = WorkBudget::new(work_limit)?;
     let mut feasible = SeasonMask(0);

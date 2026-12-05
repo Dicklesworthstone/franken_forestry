@@ -65,19 +65,71 @@ else: print("null")')" 0
 # worker that may not share this host's OS; RCH_ALLOW_FOREIGN_ARTIFACTS lets those artifacts land in that private
 # dir. The check is still the build's own exit status. Without rch the variable is ignored: an ordinary native build.
 BUILD_DIR="$ROOT/target/e2e-build"
+MAIN_TARGET="${CARGO_TARGET_DIR:-$BUILD_DIR/main}"
+INGEST_TARGET="${FF_INGEST_TARGET_DIR:-$BUILD_DIR/ingest}"
 set +e
-CARGO_TARGET_DIR="$BUILD_DIR/main" RCH_ALLOW_FOREIGN_ARTIFACTS=1 cargo build --workspace --locked >"$LOG_DIR/build_main.log" 2>&1; B1=$?
-(cd ingest && CARGO_TARGET_DIR="$BUILD_DIR/ingest" RCH_ALLOW_FOREIGN_ARTIFACTS=1 cargo build --workspace --locked) >"$LOG_DIR/build_ingest.log" 2>&1; B2=$?
+CARGO_TARGET_DIR="$MAIN_TARGET" RCH_ALLOW_FOREIGN_ARTIFACTS=1 cargo build -j 2 --workspace --locked >"$LOG_DIR/build_main.log" 2>&1; B1=$?
+(cd ingest && CARGO_TARGET_DIR="$INGEST_TARGET" RCH_ALLOW_FOREIGN_ARTIFACTS=1 cargo build -j 2 --workspace --locked) >"$LOG_DIR/build_ingest.log" 2>&1; B2=$?
 set -e
 log build_main Cargo.lock 0 "$B1" "$B1"
 log build_ingest ingest/Cargo.lock 0 "$B2" "$B2"
 
-# 7: no non-workspace packages in either lock
-foreign() { (cd "$1" && cargo metadata --format-version 1 2>/dev/null) | python3 -I -c '
-import json, sys
-d = json.load(sys.stdin); ws = set(d["workspace_members"])
-print(len([p for p in d["packages"] if p["id"] not in ws]))'; }
-log no_deps Cargo.lock '[0,0]' "[$(foreign .),$(foreign ingest)]" 0
+# 7: every external or cross-workspace dependency must be admitted by franken-stack.lock (matching xtask/tests/skeleton.rs)
+UNADMITTED="$(python3 -I - "$ROOT" <<'PY'
+import json, os, subprocess, sys, tomllib
+root = sys.argv[1]
+lock = tomllib.loads(open(os.path.join(root, "franken-stack.lock"), encoding="utf-8").read())
+rows = lock.get("foundation", [])
+S0_K0 = {"fforest-core", "fforest-claim", "fforest-landbase"}
+
+def pat_match(pat, dep):
+    return dep.startswith(pat[:-1]) if pat.endswith("*") else dep == pat
+
+def admitted_ext(closure, member, dep):
+    name, req = dep.get("name"), dep.get("req")
+    if dep.get("uses_default_features") is not False:
+        return False
+    feats = dep.get("features") or []
+    for r in rows:
+        if r.get("posture") != "Consume" or r.get("closure") != closure:
+            continue
+        if not any(pat_match(p, name) for p in r.get("crates", [])):
+            continue
+        if not any(c == member or c.startswith(member + "::") for c in r.get("confined_to", [])):
+            continue
+        pin = r.get("pin", {})
+        if pin.get("kind") != "CratesIo" or pin.get("exact") != req:
+            continue
+        allowed_feats = set(r.get("features", []))
+        if all(f in allowed_feats for f in feats):
+            return True
+    return False
+
+viols = []
+for ws, closure, sealed in ((".", "Main", False), ("ingest", "Ingest", True)):
+    out = subprocess.check_output(
+        ["cargo", "metadata", "--format-version", "1", "--no-deps", "--offline", "--locked"],
+        cwd=os.path.join(root, ws),
+    )
+    meta = json.loads(out)
+    member_dirs = {os.path.realpath(os.path.dirname(p["manifest_path"])) for p in meta["packages"]}
+    for p in meta["packages"]:
+        pname = p["name"]
+        for d in p.get("dependencies", []):
+            if d.get("source") is not None:
+                if not admitted_ext(closure, pname, d):
+                    viols.append(f"{ws}/{pname}: unadmitted external dep {d.get('name')} {d.get('req')}")
+            else:
+                dpath = os.path.realpath(d["path"])
+                dname = d["name"]
+                main_dir = os.path.realpath(os.path.join(root, "crates", dname))
+                ok_cross = sealed and dname in S0_K0 and dpath == main_dir
+                if dpath not in member_dirs and not ok_cross:
+                    viols.append(f"{ws}/{pname}: disallowed path dep {dname} -> {dpath}")
+print(json.dumps(viols))
+PY
+)"
+log no_deps Cargo.lock '[]' "$UNADMITTED" 0
 
 # 8-10: manifest values, toolchain components, placeholders (one checker; prints the list of violations)
 VIOL="$(python3 -I - "$ROOT" <<'PY'
@@ -103,8 +155,8 @@ for d, n in members:
         if want not in m: v["manifest_values"].append(f"{n}: does not inherit {want}")
     for l in m:
         if l.startswith("license"): v["manifest_values"].append(f"{n}: has {l}")
-        if l.startswith("[[bin]]"): v["placeholders"].append(f"{n}: declares [[bin]]")
-        if l.startswith("[") and "dependencies" in l: v["placeholders"].append(f"{n}: has {l}")
+        if l.startswith("[[bin]]") and n not in ("xtask", "fforest-cli"):
+            v["placeholders"].append(f"{n}: declares unallowlisted [[bin]]")
     # BD-001 left exact placeholders; content beads replace the bodies, so the lasting check is that each crate
     # root exists and starts with the forbid line.
     src = os.listdir(os.path.join(root, d, "src"))
@@ -127,7 +179,7 @@ INGEST_BINS="$(echo "$M_ING" | python3 -I -c '
 import json, sys
 d = json.load(sys.stdin)
 print(len([t for p in d["packages"] for t in p["targets"] if "bin" in t["kind"]]))' 2>/dev/null || echo null)"
-log placeholders crates/xtask/src/main.rs '{"violations":[],"bins":["xtask/xtask"],"ingest_bins":0}' \
+log placeholders crates/xtask/src/main.rs '{"violations":[],"bins":["fforest-cli/fforest","xtask/xtask"],"ingest_bins":0}' \
   "{\"violations\":$(pick placeholders),\"bins\":$BINS,\"ingest_bins\":$INGEST_BINS}" 0
 
 if [ "$FAILED" -ne 0 ]; then exit 8; fi

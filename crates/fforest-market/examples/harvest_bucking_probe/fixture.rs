@@ -300,3 +300,9 @@ impl Fixture {
         }
     }
 }
+
+impl Default for Fixture {
+    fn default() -> Self {
+        Self::new()
+    }
+}

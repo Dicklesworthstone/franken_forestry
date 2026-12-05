@@ -41,7 +41,7 @@ fn next_u32(stream: u32, step: &mut u32) -> u32 {
 
 fn rand_digest(stream: u32, step: &mut u32) -> Digest32 {
     let mut bytes = [0u8; 32];
-    for chunk in bytes.chunks_exact_mut(4) {
+    for chunk in bytes.as_chunks_mut::<4>().0 {
         chunk.copy_from_slice(&next_u32(stream, step).to_le_bytes());
     }
     Digest32(bytes)
@@ -308,7 +308,7 @@ mod prop {
             for _ in 0..len {
                 let rec_id = rand_digest(trial, &mut step);
                 // ~12% chance per member of being legacy v1 -> healthy mix of clean & legacy requests.
-                let is_legacy = (next_u32(trial, &mut step) % 8) == 0;
+                let is_legacy = next_u32(trial, &mut step).is_multiple_of(8);
                 let segment = if is_legacy {
                     has_legacy = true;
                     let raw = LegacyAuthorSegment(rand_digest(trial, &mut step)).p8_bytes();

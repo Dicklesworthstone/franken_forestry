@@ -31,20 +31,20 @@ pub struct CardSupportFilter {
 impl CardSupportFilter {
     fn matches(&self, card: &ConversionCard) -> bool {
         let sup = card.support();
-        if let Some(ref sp) = self.species_group {
-            if &sup.species_group != sp {
-                return false;
-            }
+        if let Some(ref sp) = self.species_group
+            && &sup.species_group != sp
+        {
+            return false;
         }
-        if let Some(prod) = self.product {
-            if sup.product != Some(prod) {
-                return false;
-            }
+        if let Some(prod) = self.product
+            && sup.product != Some(prod)
+        {
+            return false;
         }
-        if let Some(ref reg) = self.region {
-            if &sup.region != reg {
-                return false;
-            }
+        if let Some(ref reg) = self.region
+            && &sup.region != reg
+        {
+            return false;
         }
         if let Some(mask) = self.season {
             // Filter season must be covered by the card's supported season mask.
@@ -52,10 +52,10 @@ impl CardSupportFilter {
                 return false;
             }
         }
-        if let Some(ref mill) = self.mill {
-            if sup.mill.as_deref() != Some(mill.as_str()) {
-                return false;
-            }
+        if let Some(ref mill) = self.mill
+            && sup.mill.as_deref() != Some(mill.as_str())
+        {
+            return false;
         }
         true
     }
@@ -340,7 +340,13 @@ mod tests {
             rule_edition: None,
         };
         let two_bytes =
-            units_cards_json(&from, &to, None, &[c_b.clone(), c_a.clone()], &[constant.clone()])
+            units_cards_json(
+                &from,
+                &to,
+                None,
+                &[c_b.clone(), c_a.clone()],
+                std::slice::from_ref(&constant),
+            )
                 .unwrap();
         let tv = assert_p8_canonical(&two_bytes);
         let Value::Array(arr) = tv.get("cards").unwrap() else {

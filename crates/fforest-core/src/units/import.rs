@@ -86,7 +86,7 @@ pub enum ImportedQty {
 
 fn units_err_to_refusal(err: UnitsError, op: &str) -> Refusal {
     let code = err.code().unwrap_or(REF_107);
-    Refusal::at(code, &format!("units.import.{op}")).expect("registered unit refusal")
+    Refusal::at(code, format!("units.import.{op}")).expect("registered unit refusal")
 }
 
 impl ImportedQty {

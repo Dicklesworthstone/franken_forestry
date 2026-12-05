@@ -341,6 +341,12 @@ impl Scenario {
     }
 }
 
+impl Default for Scenario {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let scenario = Scenario::new();
     let report = scenario.allocate()?;

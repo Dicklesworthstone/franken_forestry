@@ -133,13 +133,12 @@ pub fn compose_all(
     for color in inputs {
         if let Color::Validated { regime, .. } = color {
             for (axis, bound) in regime.axes() {
-                if let AxisBound::Range { lo, .. } = bound {
-                    if units
+                if let AxisBound::Range { lo, .. } = bound
+                    && units
                         .insert(axis, lo.unit)
                         .is_some_and(|unit| unit != lo.unit)
-                    {
-                        conflicts.insert(axis.clone());
-                    }
+                {
+                    conflicts.insert(axis.clone());
                 }
             }
         }

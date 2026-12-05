@@ -86,7 +86,7 @@ fn decode_hex(s: &str) -> Result<[u8; 32], IdError> {
         if b <= b'9' { b - b'0' } else { b - b'a' + 10 }
     }
     let mut out = [0; 32];
-    for (i, pair) in s.as_bytes().chunks_exact(2).enumerate() {
+    for (i, pair) in s.as_bytes().as_chunks::<2>().0.iter().enumerate() {
         out[i] = nibble(pair[0]) * 16 + nibble(pair[1]);
     }
     Ok(out)
@@ -628,14 +628,13 @@ pub fn load_id_rows(toml: &str) -> Result<Vec<IdRow>, IdRegistryError> {
                 "explain must be nonempty and requires a prefix",
             ));
         }
-        if let Some(p) = &prefix {
-            if !p
+        if let Some(p) = &prefix
+            && (!p
                 .bytes()
                 .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
-                || !prefixes.insert(p.clone())
-            {
-                return Err(registry_error(format!("invalid or duplicate prefix {p}")));
-            }
+                || !prefixes.insert(p.clone()))
+        {
+            return Err(registry_error(format!("invalid or duplicate prefix {p}")));
         }
         rows.push(IdRow {
             type_name,
@@ -864,7 +863,7 @@ impl Anchor {
             });
         }
         let mut rows = Vec::with_capacity(count);
-        for row in bytes[4..].chunks_exact(42) {
+        for row in bytes[4..].as_chunks::<42>().0 {
             let n = u16::from_le_bytes(row[..2].try_into().expect("two bytes"));
             if n == 0 {
                 return Err(AnchorError::ReservedCell0);

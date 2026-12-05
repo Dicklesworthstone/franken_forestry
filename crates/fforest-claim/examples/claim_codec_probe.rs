@@ -46,7 +46,7 @@ fn decode_hex(s: &str) -> Result<Vec<u8>, String> {
     }
     let mut out = Vec::with_capacity(s.len() / 2);
     let bytes = s.as_bytes();
-    for pair in bytes.chunks_exact(2) {
+    for pair in bytes.as_chunks::<2>().0 {
         let hi = nibble(pair[0]).ok_or_else(|| "bad hex nibble".to_owned())?;
         let lo = nibble(pair[1]).ok_or_else(|| "bad hex nibble".to_owned())?;
         out.push((hi << 4) | lo);
@@ -208,9 +208,8 @@ fn handle_request(line: &str, table: &CodeClassTable) -> String {
                                 "Credible" => IntervalKind::Credible,
                                 "JointRegion" => IntervalKind::JointRegion,
                                 _ => {
-                                    return format!(
-                                        "{{\"error\":\"unknown require_kind\",\"ok\":false}}"
-                                    );
+                                    return "{\"error\":\"unknown require_kind\",\"ok\":false}"
+                                        .to_string();
                                 }
                             };
                             if let Err(r) = iv.require_refusal(target_kind) {

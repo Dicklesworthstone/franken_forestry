@@ -239,6 +239,7 @@ impl HhiBounds {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub enum ReceiptConcentration {
     Bounded(HhiBounds),
     /// Potential positive or unknown receipt mass has unresolved reachability.
@@ -444,14 +445,14 @@ fn admit_events<'a>(
                 "operations cannot precede the facility's declared initial opening",
             ));
         }
-        if let BasketEffect::Curtail { end_exclusive, factor } = event.effect {
-            if end_exclusive <= event.effective_at || factor < Ratio::ZERO || factor > Ratio::ONE {
-                return Err(err(
-                    110,
-                    "basket.curtailment",
-                    "curtailment needs a nonempty span and a factor in [0,1]",
-                ));
-            }
+        if let BasketEffect::Curtail { end_exclusive, factor } = event.effect
+            && (end_exclusive <= event.effective_at || factor < Ratio::ZERO || factor > Ratio::ONE)
+        {
+            return Err(err(
+                110,
+                "basket.curtailment",
+                "curtailment needs a nonempty span and a factor in [0,1]",
+            ));
         }
     }
     let mut successors = BTreeSet::new();

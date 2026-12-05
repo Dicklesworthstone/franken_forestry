@@ -41,7 +41,7 @@ pub(super) fn locator(reason: &str, family: &str) -> Result<String, RefusalError
     Ok(format!("{PREFIX}{reason}/{family}"))
 }
 
-fn parse_locator<'a>(where_: &'a Locator) -> Result<Option<(&'a str, &'a str)>, RefusalError> {
+fn parse_locator(where_: &Locator) -> Result<Option<(&str, &str)>, RefusalError> {
     let Some(tail) = where_.as_str().strip_prefix(PREFIX) else {
         return Ok(None);
     };
@@ -123,11 +123,13 @@ pub(super) fn teaching(
     Ok(Some((what, fix_hint)))
 }
 
+pub(super) type UuRepair = (Option<CommandRef>, Vec<InputNeed>);
+
 pub(super) fn repair(
     code: RefusalCode,
     where_: &Locator,
     verbs: &VerbTable,
-) -> Result<Option<(Option<CommandRef>, Vec<InputNeed>)>, RefusalError> {
+) -> Result<Option<UuRepair>, RefusalError> {
     if code != REF_490 {
         return Ok(None);
     }

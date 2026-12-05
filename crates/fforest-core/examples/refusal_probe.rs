@@ -29,7 +29,7 @@ fn probe(code: &str) -> Result<(Refusal, Option<VerbTable>), String> {
         "214" => Refusal::builder_at(REF_214, "claim.head")
             .and_then(|b| {
                 b.stale(StaleRef {
-                    id: TypedId::new(&format!("C-{}", "11".repeat(32))).expect("valid typed id"),
+                    id: TypedId::new(format!("C-{}", "11".repeat(32))).expect("valid typed id"),
                     expected: Digest32([0x11; 32]),
                     current: Digest32([0x22; 32]),
                 })

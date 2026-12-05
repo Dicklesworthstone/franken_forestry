@@ -614,7 +614,7 @@ fn cycle_complete_realization_particle_stand_key_selects_independent_lists() {
     let mut b = a.clone(); b.list.particle = 2;
     let mut c = a.clone(); c.list.realization = 4;
     // Same stand label is legal in separate realization/particle lists.
-    let contexts = vec![a.clone(), b.clone(), c.clone()];
+    let contexts = [a.clone(), b.clone(), c.clone()];
     let mut slab = WorldTreeSlab::new(contexts.iter().enumerate().map(|(i, ctx)|
         (ctx.list.clone(), vec![tree(1, 10. * (i as f32 + 1.))])
     ).collect()).unwrap();

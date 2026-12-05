@@ -73,9 +73,11 @@ fn operands(inputs: &[Input]) -> Vec<Operand<'_>> {
     inputs.iter().map(Input::operand).collect()
 }
 
+type AtomRow = (LandbaseId, SpatialSupport, Known<Vec<(CellId, u16, u32)>>);
+
 #[derive(Default)]
 struct Atoms {
-    rows: Vec<(LandbaseId, SpatialSupport, Known<Vec<(CellId, u16, u32)>>)>,
+    rows: Vec<AtomRow>,
     reads: RefCell<Vec<LandbaseId>>,
 }
 impl Atoms {

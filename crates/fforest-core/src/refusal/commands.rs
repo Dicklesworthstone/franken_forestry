@@ -534,7 +534,7 @@ fn recover_held(
     let Some((verb, args)) = split_template(template, verbs)? else {
         return Ok(held);
     };
-    if let Some(command) = &refusal.fix_cmd {
+    if let Some(command) = &refusal.inner.fix_cmd {
         if command.verb != verb.name || command.argv.len() != args.len() {
             return Err(invalid(
                 "fix_cmd",
@@ -572,6 +572,7 @@ fn recover_held(
         let prefix = format!("{} Supply held IDs for ", row.fix_hint);
         let suffix = " before using this repair command.";
         if let Some(list) = refusal
+            .inner
             .fix_hint
             .strip_prefix(&prefix)
             .and_then(|s| s.strip_suffix(suffix))
@@ -602,27 +603,28 @@ fn recover_held(
 }
 
 pub(super) fn validate_refusal(refusal: &Refusal, verbs: &VerbTable) -> Result<(), RefusalError> {
-    let row = live_row(refusal.code)?;
-    let teaching = super::context_teaching(refusal.code, &refusal.where_)?;
+    let inner = refusal.inner.as_ref();
+    let row = live_row(inner.code)?;
+    let teaching = super::context_teaching(inner.code, &inner.where_)?;
     let expected_what = teaching
         .as_ref()
         .map_or(row.what.as_str(), |(what, _)| what);
-    if refusal.what != expected_what
-        || refusal.retryable != row.retryable
-        || refusal.retry_after_s != row.retry_after_s
-        || refusal.docs != row.docs
+    if inner.what != expected_what
+        || inner.retryable != row.retryable
+        || inner.retry_after_s != row.retry_after_s
+        || inner.docs != row.docs
     {
         return Err(invalid(
             "refusal",
             "catalogue teaching text, docs and retry policy are immutable",
         ));
     }
-    Locator::new(refusal.where_.0.clone())?;
-    if !why_ok(refusal.why.as_str()) {
+    Locator::new(inner.where_.0.clone())?;
+    if !why_ok(inner.why.as_str()) {
         return Err(invalid("why", "expected registries/file.toml#key"));
     }
     let mut stale = BTreeSet::new();
-    for reference in &refusal.stale_refs {
+    for reference in &inner.stale_refs {
         validate_stale(reference)?;
         if !stale.insert(reference.id.0.clone()) {
             return Err(invalid("stale_refs", "duplicate stale ID"));
@@ -630,13 +632,13 @@ pub(super) fn validate_refusal(refusal: &Refusal, verbs: &VerbTable) -> Result<(
     }
     let held = recover_held(refusal, row, verbs)?;
     let resolved = resolve_row(row, &held, verbs)?;
-    let uu_repair = super::uu::repair(refusal.code, &refusal.where_, verbs)?;
+    let uu_repair = super::uu::repair(inner.code, &inner.where_, verbs)?;
     let mut expected_needs = match &uu_repair {
         Some((_, needs)) => needs.clone(),
         None => resolved.requires_input,
     };
-    if refusal.code == REF_330 {
-        let roles: Vec<_> = refusal
+    if inner.code == REF_330 {
+        let roles: Vec<_> = inner
             .requires_input
             .iter()
             .filter(|n| matches!(n, InputNeed::Role { .. }))
@@ -657,9 +659,9 @@ pub(super) fn validate_refusal(refusal: &Refusal, verbs: &VerbTable) -> Result<(
     let expected_hint = teaching
         .as_ref()
         .map_or(resolved.fix_hint.as_str(), |(_, hint)| hint);
-    if refusal.requires_input != expected_needs
-        || refusal.fix_hint != expected_hint
-        || refusal.alternatives != resolved.alternatives
+    if inner.requires_input != expected_needs
+        || inner.fix_hint != expected_hint
+        || inner.alternatives != resolved.alternatives
     {
         return Err(invalid(
             "refusal",
@@ -670,8 +672,9 @@ pub(super) fn validate_refusal(refusal: &Refusal, verbs: &VerbTable) -> Result<(
         Some((cmd, _)) => cmd,
         None => resolved.fix_cmd,
     };
-    if refusal.code == REF_110 && refusal.fix_cmd.is_some() {
-        let command = refusal.fix_cmd.as_ref().expect("present");
+    if inner.code == REF_110
+        && let Some(command) = inner.fix_cmd.as_ref()
+    {
         validate_command(command, verbs)?;
         if command.argv.len() != 1 || !command.argv[0].0.starts_with("--") {
             return Err(invalid(
@@ -679,7 +682,7 @@ pub(super) fn validate_refusal(refusal: &Refusal, verbs: &VerbTable) -> Result<(
                 "argument-error repair must name one admitted flag",
             ));
         }
-    } else if refusal.fix_cmd != expected_fix_cmd {
+    } else if inner.fix_cmd != expected_fix_cmd {
         return Err(invalid(
             "fix_cmd",
             "repair command does not match the catalogue and current verb registry",

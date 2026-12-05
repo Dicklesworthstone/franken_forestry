@@ -200,13 +200,13 @@ impl ConversionCard {
         CardId::from_value(&self.id.to_value())?;
         self.from.validate()?;
         self.to.validate()?;
-        if let Some(diameter) = &self.support.diameter_class {
-            if !matches!(
+        if let Some(diameter) = &self.support.diameter_class
+            && !matches!(
                 diameter.lo().cmp_value(diameter.hi()),
                 Ok(Ordering::Less | Ordering::Equal)
-            ) {
-                return Err(CardError::InvertedDiameter);
-            }
+            )
+        {
+            return Err(CardError::InvertedDiameter);
         }
         CardSupport::from_value(&self.support.to_value())?;
         DocRef::from_value(&self.source.to_value())?;

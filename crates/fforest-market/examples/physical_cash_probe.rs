@@ -236,6 +236,12 @@ impl Fixture {
     }
 }
 
+impl Default for Fixture {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Reconstruct merchandising only from the immutable original cut. The
 /// supplied candidates use two sale logs per represented stem, plus waste.
 pub fn merchandise(

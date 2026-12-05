@@ -228,6 +228,7 @@ impl CodeClass {
 /// }
 /// ```
 #[derive(Clone, Debug, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub enum Representation {
     Closed(DistSpec),
     Ensemble {

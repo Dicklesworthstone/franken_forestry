@@ -544,7 +544,9 @@ pub fn read_hex_bytes(value: &Value) -> Result<Vec<u8>, Error> {
         return Err(Error::new(0, "odd hex length"));
     }
     text.as_bytes()
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|pair| {
             let hi = lower_hex(pair[0]).ok_or_else(|| Error::new(0, "invalid lowercase hex"))?;
             let lo = lower_hex(pair[1]).ok_or_else(|| Error::new(0, "invalid lowercase hex"))?;

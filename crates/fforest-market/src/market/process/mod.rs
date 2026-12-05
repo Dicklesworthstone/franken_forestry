@@ -785,14 +785,13 @@ pub fn require_martingale_control(
     processes: &[PriceProcess],
     verb: Option<&str>,
 ) -> Result<(), ProcessError> {
-    if let Some(verb) = verb {
-        if verb.is_empty()
+    if let Some(verb) = verb
+        && (verb.is_empty()
             || verb.len() > 1024
             || verb.trim() != verb
-            || verb.chars().any(char::is_control)
-        {
-            return Err(mismatch("invalid timing verb description"));
-        }
+            || verb.chars().any(char::is_control))
+    {
+        return Err(mismatch("invalid timing verb description"));
     }
     if timing_sensitive && !processes.iter().any(PriceProcess::is_martingale_control) {
         return Err(ProcessError::MissingMartingaleControl {

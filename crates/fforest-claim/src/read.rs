@@ -36,13 +36,13 @@ pub enum View {
 /// Parse `--view card|full` or the retired `--card` alias (§7.6).
 pub fn parse_view_flag(flag: Option<&str>, card_alias: bool) -> Result<View, Refusal> {
     if card_alias {
-        if let Some(v) = flag {
-            if v != "card" {
-                return Err(
-                    Refusal::at(REF_110, "claim.show.view_conflict")
-                        .expect("registered 110 refusal"),
-                );
-            }
+        if let Some(v) = flag
+            && v != "card"
+        {
+            return Err(
+                Refusal::at(REF_110, "claim.show.view_conflict")
+                    .expect("registered 110 refusal"),
+            );
         }
         return Ok(View::Card);
     }
@@ -135,12 +135,12 @@ pub fn claim_show_json(
                 .expect("registered 110 refusal"),
         );
     }
-    if let Some(t) = as_of {
-        if assessment.as_of() != t {
-            return Err(
-                Refusal::at(REF_110, "claim.show.as_of_mismatch").expect("registered 110 refusal"),
-            );
-        }
+    if let Some(t) = as_of
+        && assessment.as_of() != t
+    {
+        return Err(
+            Refusal::at(REF_110, "claim.show.as_of_mismatch").expect("registered 110 refusal"),
+        );
     }
 
     // G-WORLD and G-AOA before rendering.

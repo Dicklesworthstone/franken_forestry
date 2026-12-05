@@ -169,15 +169,17 @@ impl Node {
         if bytes.len() < HEADER_SIZE || bytes.len() > MAX_NODE_SIZE {
             return Err(CasError::Node("body length is outside the node bounds"));
         }
-        if (bytes.len() - HEADER_SIZE) % 32 != 0 {
+        if !(bytes.len() - HEADER_SIZE).is_multiple_of(32) {
             return Err(CasError::Node(
                 "body has a truncated digest or trailing bytes",
             ));
         }
         let len = u64::from_le_bytes(bytes[1..9].try_into().expect("checked header"));
         let children = bytes[9..]
-            .chunks_exact(32)
-            .map(|chunk| Digest32(chunk.try_into().expect("exact digest width")))
+            .as_chunks::<32>()
+            .0
+            .iter()
+            .map(|chunk| Digest32(*chunk))
             .collect();
         Self::new(bytes[0], len, children)
     }

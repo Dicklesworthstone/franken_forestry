@@ -205,22 +205,26 @@ pub fn encode_edges(edges: &[ProvenanceEdge]) -> Result<Vec<u8>, ProvenanceError
 /// Check every record before allocating the returned roster. Callers bound
 /// total input bytes at their I/O boundary.
 pub fn decode_edges(payload: &[u8]) -> Result<Vec<ProvenanceEdge>, ProvenanceError> {
-    if payload.len() % EDGE_BYTES != 0 {
+    if !payload.len().is_multiple_of(EDGE_BYTES) {
         return Err(ProvenanceError::EdgeLength {
             bytes: payload.len(),
         });
     }
     let mut previous = None;
-    for (at, bytes) in payload.chunks_exact(EDGE_BYTES).enumerate() {
-        let next = ProvenanceEdge::decode(bytes)?;
+    for (at, bytes) in payload.as_chunks::<EDGE_BYTES>().0.iter().enumerate() {
+        let next = ProvenanceEdge::decode(bytes.as_slice())?;
         if let Some(prior) = previous {
             check_next(prior, next, at)?;
         }
         previous = Some(next);
     }
     Ok(payload
-        .chunks_exact(EDGE_BYTES)
-        .map(|bytes| ProvenanceEdge::decode(bytes).expect("records validated before allocation"))
+        .as_chunks::<EDGE_BYTES>()
+        .0
+        .iter()
+        .map(|bytes| {
+            ProvenanceEdge::decode(bytes.as_slice()).expect("records validated before allocation")
+        })
         .collect())
 }
 

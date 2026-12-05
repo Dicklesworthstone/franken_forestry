@@ -69,6 +69,7 @@ pub struct LoggingCost {
     central: ExactHaulAmount,
     low: ExactHaulAmount,
     high: ExactHaulAmount,
+    crew_hours_per_output: WideFrac,
     evidence: HaulEvidence,
     inputs: Vec<u8>,
 }
@@ -82,6 +83,11 @@ impl LoggingCost {
     }
     pub fn high(&self) -> &ExactHaulAmount {
         &self.high
+    }
+    /// Sum of scheduled crew-hours needed across the machine chain for one
+    /// explicit output denominator, independent of wage or contractor availability.
+    pub fn crew_hours_per_output(&self) -> &WideFrac {
+        &self.crew_hours_per_output
     }
     pub fn evidence(&self) -> &HaulEvidence {
         &self.evidence
@@ -293,6 +299,7 @@ pub fn system_rate(
         .collect::<Result<Vec<_>, HaulError>>()?;
     rows.sort_by(|a, b| a.0.cmp(&b.0));
 
+    let mut crew_hours_per_output = WideFrac::integer(0);
     let mut total_minor = WideFrac::integer(0);
     let mut class = evidence::meet(&EvidenceClass::ModelledUncalibrated, &prices.evidence.class);
     for (_, m) in &rows {
@@ -316,6 +323,8 @@ pub fn system_rate(
             .add(&labour, &mut work)?;
         let throughput = WideFrac::from_ratio(m.output_per_productive_hour)
             .mul(&WideFrac::from_ratio(m.utilization), &mut work)?;
+        let crew = WideFrac::from_ratio(m.crew_hours_per_smh).div(&throughput, &mut work)?;
+        crew_hours_per_output = crew_hours_per_output.add(&crew, &mut work)?;
         total_minor = total_minor.add(&hourly.div(&throughput, &mut work)?, &mut work)?;
         class = evidence::meet(&class, &m.evidence.class);
     }
@@ -374,6 +383,7 @@ pub fn system_rate(
         central,
         low,
         high,
+        crew_hours_per_output,
         inputs,
         evidence: HaulEvidence {
             source: EvidenceRef { digest },

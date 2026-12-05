@@ -8,6 +8,7 @@
 mod allocation;
 mod allocation_custody;
 pub mod bucking;
+pub mod crew;
 pub mod custody;
 mod degrade;
 mod delivery_invoicing;

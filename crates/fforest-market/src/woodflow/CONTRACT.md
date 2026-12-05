@@ -79,6 +79,27 @@ exercise the netback, mixed-throughput, evidence, rounding and refusal cases.
 The `haul_probe` example compares this cost with a supplied $10/t case. On the same
 60-mile winter route, the remaining margin moves from −$2.20/t to +$1.30/t.
 
+### Contractor capacity across ownerships (§17.5)
+
+`crew::crew_capacity` compares one contractor's gross crew-hours for a half-open operating
+window with the supplied world's booking table. Every overlapping reservation on that contractor
+debits its full hours once across all ownerships. A reservation ending at the window start or
+starting at its end consumes zero. A referenced reservation missing from that contractor's table
+makes capacity unknown. Solvency `Exited` prevents assignment. Active and stressed contractors
+use the same supplied capacity and system cost until a declared change occurs.
+
+The result identifies overlapping reservations and retains the cost source, output denominator,
+request, sorted world bookings and evidence. For a working crew, divide the exact remaining hours
+by the sum of crew-hours per output unit across all machines in the checked logging system. A chain
+with zero labour demand has no finite labour-based ceiling. This bounds production for one request.
+A caller supplying overlapping alternatives must reserve hours before treating their outputs as
+simultaneously achievable. No move-in schedule or contractor financing model is assumed.
+
+The $6.50/t fixture consumes one crew-hour per 20 green short tons. Five hours committed on another
+ownership leave a three-hour, 60-ton ceiling in an eight-hour request. Booking the last three hours
+removes the crew from availability while its cost rate stays $6.50/t. The `machine_cost` tests
+also cover half-open boundaries, other contractors, unresolved commitments, exit and duplicate IDs.
+
 ### Committed harvest selections into custody
 
 `receive_harvest_custody` connects one immutable `HarvestBuckingReport` to an existing custody

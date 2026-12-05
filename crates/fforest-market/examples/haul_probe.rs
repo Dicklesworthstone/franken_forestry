@@ -298,5 +298,63 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!(
         "At $6.50/ton logging cost, the 60-mile winter route clears the required margin by $1.30/ton."
     );
+    // The now-economic winter route still needs crew time on this ownership.
+    use fforest_core::{
+        ids::{ContractorId, OwnershipId, ReservationId},
+        time::{ForestTime, TimeInterval},
+    };
+    use fforest_market::woodflow::crew::{
+        BookingTable, CrewAvailability, CrewBooking, CrewWindow, Solvency, crew_capacity,
+    };
+    let contractor = ContractorId::new("probe-crew")?;
+    let window = TimeInterval::new(
+        ForestTime::EPOCH,
+        ForestTime::EPOCH.checked_add_days(1).unwrap(),
+    )?;
+    let world = Digest32::derive("haul-probe", b"winter-crew-scenario");
+    let booking = CrewBooking {
+        id: ReservationId::new("west-booking")?,
+        contractor: contractor.clone(),
+        ownership: OwnershipId::new("west")?,
+        window,
+        hours: Ratio::new(5, 1)?,
+    };
+    let request = CrewWindow {
+        world,
+        contractor,
+        ownership: OwnershipId::new("east")?,
+        window,
+        gross_hours: Ratio::new(8, 1)?,
+        solvency: Solvency::Active,
+        commitments: [booking.id.clone()].into_iter().collect(),
+        evidence: HaulEvidence {
+            source: EvidenceRef {
+                digest: Digest32::derive("haul-probe", b"crew-schedule"),
+            },
+            class: EvidenceClass::Assumed,
+        },
+    };
+    let table = BookingTable {
+        world,
+        bookings: vec![booking],
+        evidence: HaulEvidence {
+            source: EvidenceRef {
+                digest: Digest32::derive("haul-probe", b"regional-bookings"),
+            },
+            class: EvidenceClass::Assumed,
+        },
+    };
+    let capacity = crew_capacity(&request, &table, &cost, DEFAULT_WORK_LIMIT)?;
+    let CrewAvailability::Available {
+        max_output: Some(maximum),
+        ..
+    } = capacity.availability()
+    else {
+        panic!("fixture requires positive crew capacity")
+    };
+    assert_eq!(maximum, &fforest_core::money::wide::WideFrac::integer(60));
+    println!(
+        "With five of eight crew-hours reserved on the west property, the east property can cut at most 60 green short tons."
+    );
     Ok(())
 }

@@ -1195,4 +1195,126 @@ mod machine_cost {
         card.machines[0].crew_hours_per_smh = Ratio::ZERO;
         assert_eq!(check(&card, &prices, &point), 116);
     }
+
+    #[test]
+    fn booked_crew_unavailable_not_cheaper() {
+        use fforest_core::ids::{ContractorId, OwnershipId, ReservationId};
+        use fforest_core::time::{ForestTime, TimeInterval};
+        use fforest_market::woodflow::crew::*;
+
+        let f = Fixture::new();
+        let (card, prices) = fixture(&f);
+        let ctx = context(&f);
+        let cost = system_rate(
+            &card,
+            &prices,
+            &f.input().scope.applicability,
+            &ctx,
+            DEFAULT_WORK_LIMIT,
+        )
+        .unwrap();
+        assert_eq!(cost.crew_hours_per_output(), &frac(1, 20));
+        let contractor = ContractorId::new("crew-a").unwrap();
+        let owner = |id: &str| OwnershipId::new(id).unwrap();
+        let reservation = |id: &str| ReservationId::new(id).unwrap();
+        let window = |a, b| {
+            TimeInterval::new(ForestTime::from_micros(a), ForestTime::from_micros(b)).unwrap()
+        };
+        let world = Digest32::derive("crew-test", b"world-1");
+        let mut request = CrewWindow {
+            world,
+            contractor: contractor.clone(),
+            ownership: owner("east"),
+            window: window(10, 20),
+            gross_hours: ratio(8, 1),
+            solvency: Solvency::Stressed,
+            commitments: Default::default(),
+            evidence: f.rate(0, "hours").evidence,
+        };
+        let mut table = BookingTable {
+            world,
+            bookings: vec![],
+            evidence: f.rate(0, "roster").evidence,
+        };
+        let capacity = |r: &CrewWindow, t: &BookingTable| {
+            crew_capacity(r, t, &cost, DEFAULT_WORK_LIMIT).unwrap()
+        };
+        let available = |n| CrewAvailability::Available {
+            hours: frac(n, 1),
+            max_output: Some(frac(n * 20, 1)),
+        };
+        assert_eq!(capacity(&request, &table).availability(), &available(8));
+        let booking = |id, start, end, hours| CrewBooking {
+            id: reservation(id),
+            contractor: contractor.clone(),
+            ownership: owner("west"),
+            window: window(start, end),
+            hours: ratio(hours, 1),
+        };
+        // A partially overlapping reservation on the other property consumes
+        // its full five hours. Neither edge-touching window consumes hours.
+        table.bookings = vec![
+            booking("west", 7, 13, 5),
+            booking("after", 20, 30, 10),
+            booking("before", 1, 10, 7),
+        ];
+        let report = capacity(&request, &table);
+        assert_eq!(report.availability(), &available(3));
+        assert_eq!(report.overlapping_commitments(), &[reservation("west")]);
+        assert_eq!(report.cost_source(), &cost.evidence().source);
+        assert_eq!(report.output_unit(), cost.central().per());
+        assert_eq!(report.evidence().class, EvidenceClass::Assumed);
+        table.bookings.reverse();
+        assert_eq!(report, capacity(&request, &table));
+
+        request.commitments.insert(reservation("unknown"));
+        assert_eq!(
+            capacity(&request, &table).availability(),
+            &CrewAvailability::UnknownCommitment(reservation("unknown"))
+        );
+        let mut unrelated = booking("unknown", 10, 20, 3);
+        unrelated.contractor = ContractorId::new("different").unwrap();
+        table.bookings.push(unrelated);
+        assert_eq!(
+            capacity(&request, &table).availability(),
+            &CrewAvailability::UnknownCommitment(reservation("unknown"))
+        );
+        request.commitments.clear();
+        assert_eq!(capacity(&request, &table).availability(), &available(3));
+        table.bookings.push(booking("also-west", 10, 20, 3));
+        assert_eq!(
+            capacity(&request, &table).availability(),
+            &CrewAvailability::Booked
+        );
+        request.solvency = Solvency::Exited;
+        assert_eq!(
+            capacity(&request, &table).availability(),
+            &CrewAvailability::Exited
+        );
+        assert_eq!(
+            cost.haul_rate(&ctx, DEFAULT_WORK_LIMIT)
+                .unwrap()
+                .0
+                .amount
+                .mantissa,
+            650
+        );
+        table.bookings.push(booking("also-west", 12, 14, 2));
+        assert_eq!(
+            crew_capacity(&request, &table, &cost, DEFAULT_WORK_LIMIT)
+                .unwrap_err()
+                .code()
+                .0,
+            218
+        );
+        table.bookings.pop();
+        table.world = Digest32::derive("crew-test", b"other-world");
+        assert_eq!(
+            crew_capacity(&request, &table, &cost, DEFAULT_WORK_LIMIT)
+                .unwrap_err()
+                .code()
+                .0,
+            218
+        );
+    }
 }

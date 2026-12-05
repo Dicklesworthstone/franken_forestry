@@ -87,6 +87,10 @@ path = "fforest-gym::arena"
 layer = "E"
 
 [[module]]
+path = "fforest-gym::arena::probe"
+layer = "E"
+
+[[module]]
 path = "fforest-gym::arena::seal"
 layer = "E"
 
@@ -105,6 +109,14 @@ layer = "E"
 [[module]]
 path = "fforest-gym::gen"
 layer = "K4"
+
+[[module]]
+path = "fforest-gym::millkey"
+layer = "E"
+
+[[module]]
+path = "fforest-gym::peer"
+layer = "E"
 
 [[module]]
 path = "fforest-gym::policy"
@@ -261,6 +273,22 @@ to = "fforest-market::value"
 [[edge]]
 from = "fforest-gym::arena"
 to = "fforest-gym::arena::seal"
+
+[[edge]]
+from = "fforest-gym::arena"
+to = "fforest-gym::millkey"
+
+[[edge]]
+from = "fforest-gym::arena"
+to = "fforest-gym::peer"
+
+[[edge]]
+from = "fforest-gym::arena::probe"
+to = "fforest-gym::arena"
+
+[[edge]]
+from = "fforest-gym::arena::probe"
+to = "fforest-gym::peer"
 
 [[edge]]
 from = "fforest-gym::baselines"

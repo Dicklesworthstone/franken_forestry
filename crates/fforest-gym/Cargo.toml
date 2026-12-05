@@ -4,7 +4,14 @@ edition.workspace = true
 version.workspace = true
 publish.workspace = true
 
+[[bin]]
+name = "fforest-sealer"
+path = "src/bin/fforest-sealer.rs"
+
 [dependencies]
+fforest-claim = { path = "../fforest-claim" }
 fforest-core = { path = "../fforest-core" }
 fforest-growth = { path = "../fforest-growth" }
+fforest-ledger = { path = "../fforest-ledger" }
 fforest-market = { path = "../fforest-market" }
+fforest-runtime = { path = "../fforest-runtime" }

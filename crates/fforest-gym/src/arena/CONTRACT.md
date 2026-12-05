@@ -1,6 +1,6 @@
 # fforest-gym::arena contract
 
-Status: partial M0 implementation (BD-084 type seal implemented; sealer process/toy world remain BD-080/BD-085). Version: M0 type seal. Determinism: keyed BLAKE3 derivation for arena-private commitments.
+Status: M0 arena implementation complete (BD-080 layout, BD-081 socket protocol, BD-082 `CELL-GYM` 0600 & in-service sealed replay, BD-083 separation probe `arena::probe`, BD-084 type seal `arena::seal`, BD-085 toy deterministic world & four planted canaries `arena::toy`). Version: M0 toy sealer. Determinism: keyed BLAKE3 derivation, RFC 8032 Ed25519 signing, and `BitwisePortable` toy kernel certified under `FMT-CERT-1`.
 
 ## Purpose, layer, closure and unlock
 
@@ -8,7 +8,7 @@ Boundary module of `fforest-gym` (§31.6) owning the arena and its in-process ty
 
 ## Ownership and exclusions
 
-Owns the arena-private in-process type seal (`SealKey` and `SealedTruth<T>`) whose `mint` and `open` methods carry `pub(in crate::arena)` visibility so no code outside `fforest-gym::arena` can mint, open, or inspect sealed inner bytes. Does not own OS user/process isolation (`fforest-sealer`, BD-080), the toy deterministic world or canaries (BD-085), or K4 wire types (`fforest-gym::wire`, BD-865).
+Owns the arena-private in-process type seal (`SealKey` and `SealedTruth<T>` whose `mint` and `open` carry `pub(in crate::arena)` visibility), sealer host layout and `sealer_principals.toml` validation (`arena::layout`), pure-Rust RFC 8032 Ed25519 campaign/attestation signing (`arena::crypto`), the BD-085 toy deterministic world (`toy-bitwise-kernel`) and four 0600 planted canaries (`arena::toy`), the BD-081/082 socket protocol (`0..=4`), `CELL-GYM` 0600 persistence, in-service sealed replay (`arena::protocol`), and the BD-083 P1–P5 separation probe and confirmation guard (`arena::probe`). Does not own K4 wire codecs (`fforest-gym::wire`, BD-865) or OS kernel credential/entropy/clock primitives (`fforest-runtime`, S1).
 
 ## Public types and formats
 
@@ -35,7 +35,7 @@ A Rust type seal is an in-process developer guard against accidental forestry-co
 
 ## Stack, lifts and analogues
 
-Uses `fforest-core` (`Digest32`, L-03 `philox4x32_10` in property tests) and K4 `fforest-gym::wire` in tests. Zero external dependencies, `#![forbid(unsafe_code)]`.
+Uses `fforest-core`, `fforest-claim`, `fforest-ledger` (`CELL-GYM`, `CasStore`, BD-067 `replay`), `fforest-runtime` (Unix sockets, peer credentials, OS entropy, wall clock), and K4 `fforest-gym::wire`. Zero external dependencies, `#![forbid(unsafe_code)]`.
 
 ## Verbs and gates
 

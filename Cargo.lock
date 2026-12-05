@@ -477,6 +477,7 @@ version = "0.0.0"
 dependencies = [
  "fforest-claim",
  "fforest-core",
+ "fforest-gym",
  "fforest-ledger",
 ]
 
@@ -496,9 +497,12 @@ dependencies = [
 name = "fforest-gym"
 version = "0.0.0"
 dependencies = [
+ "fforest-claim",
  "fforest-core",
  "fforest-growth",
+ "fforest-ledger",
  "fforest-market",
+ "fforest-runtime",
 ]
 
 [[package]]

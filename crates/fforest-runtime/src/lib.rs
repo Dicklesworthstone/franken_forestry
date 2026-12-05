@@ -37,7 +37,7 @@ pub use engine::{
     BatchCancellation, Runtime, RuntimeBuildError, RuntimeStats, ShutdownReport, run_replicates,
     run_replicates_shared, run_replicates_with_cancel,
 };
-pub use sealer::{UnixListener, UnixStream, entropy, wall_clock};
+pub use sealer::{UnixListener, UnixStream, entropy, own_uid, peer_uid, wall_clock};
 
 use fforest_core::ids::Digest32;
 use fforest_core::kernelctl::{DeterminismClass, WorkBudget};

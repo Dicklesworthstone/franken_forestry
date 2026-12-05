@@ -312,16 +312,26 @@ fn assert_internal_dependencies_and_bins(
                     .get("src_path")
                     .and_then(Value::as_str)
                     .expect("binary source");
+                let expected_src = match name {
+                    "fforest-gym" => member.join("src/bin/fforest-sealer.rs"),
+                    _ => member.join("src/main.rs"),
+                };
                 assert_eq!(
                     Path::new(path).canonicalize().unwrap(),
-                    member.join("src/main.rs").canonicalize().unwrap(),
+                    expected_src.canonicalize().unwrap(),
                     "{name}: binary source"
+                );
+                let text = read(Path::new(path));
+                assert!(
+                    text.starts_with(FORBID),
+                    "{name}: binary source {path} must start with the forbid line"
                 );
             }
         }
         let expected: &[&str] = match name {
             "xtask" => &["xtask"],
             "fforest-cli" => &["fforest"],
+            "fforest-gym" => &["fforest-sealer"],
             _ => &[],
         };
         assert_eq!(binaries, expected, "{name}: permitted binaries");

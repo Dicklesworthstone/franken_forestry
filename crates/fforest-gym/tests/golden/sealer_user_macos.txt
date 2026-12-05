@@ -1,0 +1,19 @@
+sealer role plan: user=fforest-sealer group=fforest-sealer client_group=fforest-sealer-clients os=Darwin dry_run=1
+layout: store=/usr/local/var/fforest-sealer/store (0700 fforest-sealer:fforest-sealer) scratch=/usr/local/var/fforest-sealer/scratch (0700 fforest-sealer:fforest-sealer) sock_dir=/usr/local/var/run/fforest-sealer/sock (0750 fforest-sealer:fforest-sealer-clients; socket 0660)
+would run: dscl . -create /Groups/fforest-sealer
+would run: dscl . -create /Groups/fforest-sealer PrimaryGroupID \<free-system-id\>
+would run: dscl . -create /Groups/fforest-sealer-clients
+would run: dscl . -create /Groups/fforest-sealer-clients PrimaryGroupID \<free-client-gid\>
+would run: dscl . -create /Users/fforest-sealer
+would run: dscl . -create /Users/fforest-sealer UniqueID \<free-system-id\>
+would run: dscl . -create /Users/fforest-sealer PrimaryGroupID \<free-system-id\>
+would run: dscl . -create /Users/fforest-sealer UserShell /usr/bin/false
+would run: dscl . -create /Users/fforest-sealer NFSHomeDirectory /var/empty
+would run: dscl . -create /Users/fforest-sealer RealName FrankenForestry\ sealer\ role
+would run: dscl . -create /Users/fforest-sealer IsHidden 1
+would run: install -d -o fforest-sealer -g fforest-sealer -m 0700 /usr/local/var/fforest-sealer
+would run: install -d -o fforest-sealer -g fforest-sealer -m 0700 /usr/local/var/fforest-sealer/store
+would run: install -d -o fforest-sealer -g fforest-sealer -m 0700 /usr/local/var/fforest-sealer/scratch
+would run: install -d -o fforest-sealer -g fforest-sealer-clients -m 0750 /usr/local/var/run/fforest-sealer
+would run: install -d -o fforest-sealer -g fforest-sealer-clients -m 0750 /usr/local/var/run/fforest-sealer/sock
+dry run: nothing was changed

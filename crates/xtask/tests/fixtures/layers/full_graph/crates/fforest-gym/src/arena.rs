@@ -1,5 +1,6 @@
 //! Full-graph stub (BD-024): `fforest-gym::arena` (E).
 
+pub mod probe;
 pub mod seal;
 
 use fforest_acctpack::Acctpack;
@@ -21,6 +22,8 @@ use crate::arena::seal::GymArenaSeal;
 use crate::baselines::GymBaselines;
 use crate::env::GymEnv;
 use crate::gen::GymGen;
+use crate::millkey::GymMillkey;
+use crate::peer::GymPeer;
 use crate::policy::GymPolicy;
 use crate::score::GymScore;
 use crate::wire::GymWire;

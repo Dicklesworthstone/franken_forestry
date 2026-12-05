@@ -18,6 +18,8 @@ use crate::Gym;
 use crate::baselines::GymBaselines;
 use crate::env::GymEnv;
 use crate::gen::GymGen;
+use crate::millkey::GymMillkey;
+use crate::peer::GymPeer;
 use crate::policy::GymPolicy;
 use crate::score::GymScore;
 use crate::wire::GymWire;

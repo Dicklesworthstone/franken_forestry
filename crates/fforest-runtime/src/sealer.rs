@@ -56,6 +56,68 @@ impl Write for UnixStream {
     }
 }
 
+#[cfg(unix)]
+impl UnixStream {
+    /// Connect to a local Unix domain socket at `path` and read the server's
+    /// kernel-authenticated effective UID before any bytes are exchanged.
+    pub fn connect(path: &Path) -> Result<(UnixStream, u32), Refusal> {
+        if path.as_os_str().is_empty() {
+            return Err(usage_refusal("runtime.unix_stream.connect"));
+        }
+        let std_stream =
+            net::UnixStream::connect(path).map_err(|_| io_refusal("runtime.unix_stream.connect"))?;
+        let uid = peer_uid(&std_stream)?;
+        // `asupersync::net::unix::UnixStream::from_std` sets O_NONBLOCK on the shared kernel
+        // open file description; restore blocking mode for synchronous Read/Write callers.
+        std_stream
+            .set_nonblocking(false)
+            .map_err(|_| io_refusal("runtime.unix_stream.connect"))?;
+        Ok((UnixStream { inner: std_stream }, uid))
+    }
+
+    /// Create a connected local Unix stream pair (useful for deterministic in-process tests).
+    pub fn pair() -> Result<(UnixStream, UnixStream), Refusal> {
+        let (a, b) = net::UnixStream::pair().map_err(|_| io_refusal("runtime.unix_stream.pair"))?;
+        Ok((UnixStream { inner: a }, UnixStream { inner: b }))
+    }
+
+    /// Read the kernel-authenticated effective UID of this stream's peer.
+    pub fn peer_uid(&self) -> Result<u32, Refusal> {
+        peer_uid(&self.inner)
+    }
+}
+
+/// Read the kernel-authenticated effective UID of the peer attached to `stream`
+/// (`SO_PEERCRED` on Linux, `getpeereid` on macOS/BSD) with zero `unsafe` code.
+#[cfg(unix)]
+pub fn peer_uid(stream: &net::UnixStream) -> Result<u32, Refusal> {
+    let cloned = stream
+        .try_clone()
+        .map_err(|_| io_refusal("runtime.unix_stream.peer_cred"))?;
+    let async_stream = asupersync::net::unix::UnixStream::from_std(cloned)
+        .map_err(|_| io_refusal("runtime.unix_stream.peer_cred"))?;
+    let cred = async_stream
+        .peer_cred()
+        .map_err(|_| io_refusal("runtime.unix_stream.peer_cred"))?;
+    drop(async_stream);
+    // Restore blocking mode on the shared open file description because `from_std` enables
+    // O_NONBLOCK on the duplicated descriptor.
+    stream
+        .set_nonblocking(false)
+        .map_err(|_| io_refusal("runtime.unix_stream.peer_cred"))?;
+    Ok(cred.uid)
+}
+
+/// Return the kernel-authenticated effective UID of the current process using a
+/// local anonymous Unix socket pair (`SO_PEERCRED` on Linux, `getpeereid` on macOS/BSD)
+/// with zero `unsafe` code and zero external credential crates outside `fforest-runtime`.
+#[cfg(unix)]
+#[must_use]
+pub fn own_uid() -> u32 {
+    let (a, _b) = net::UnixStream::pair().expect("OS anonymous unix socketpair");
+    peer_uid(&a).expect("kernel peer credentials on anonymous unix socketpair")
+}
+
 /// Local Unix domain socket listener returning peer OS credentials on [`accept`](Self::accept).
 ///
 /// Backed by `asupersync::net::unix::UnixStream::peer_cred` (`SO_PEERCRED` on Linux,

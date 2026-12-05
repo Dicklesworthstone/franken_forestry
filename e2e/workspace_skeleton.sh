@@ -155,7 +155,7 @@ for d, n in members:
         if want not in m: v["manifest_values"].append(f"{n}: does not inherit {want}")
     for l in m:
         if l.startswith("license"): v["manifest_values"].append(f"{n}: has {l}")
-        if l.startswith("[[bin]]") and n not in ("xtask", "fforest-cli"):
+        if l.startswith("[[bin]]") and n not in ("xtask", "fforest-cli", "fforest-gym"):
             v["placeholders"].append(f"{n}: declares unallowlisted [[bin]]")
     # BD-001 left exact placeholders; content beads replace the bodies, so the lasting check is that each crate
     # root exists and starts with the forbid line.
@@ -165,6 +165,10 @@ for d, n in members:
     for f in ("main.rs", "lib.rs"):
         if f in src and not open(os.path.join(root, d, "src", f), encoding="utf-8").read().startswith(FORBID):
             v["placeholders"].append(f"{n}: {f} does not start with the forbid line")
+    if n == "fforest-gym":
+        sealer_src = os.path.join(root, d, "src", "bin", "fforest-sealer.rs")
+        if not os.path.isfile(sealer_src) or not open(sealer_src, encoding="utf-8").read().startswith(FORBID):
+            v["placeholders"].append("fforest-gym: src/bin/fforest-sealer.rs missing or lacks forbid line")
 print(json.dumps(v))
 PY
 )"
@@ -179,7 +183,7 @@ INGEST_BINS="$(echo "$M_ING" | python3 -I -c '
 import json, sys
 d = json.load(sys.stdin)
 print(len([t for p in d["packages"] for t in p["targets"] if "bin" in t["kind"]]))' 2>/dev/null || echo null)"
-log placeholders crates/xtask/src/main.rs '{"violations":[],"bins":["fforest-cli/fforest","xtask/xtask"],"ingest_bins":0}' \
+log placeholders crates/xtask/src/main.rs '{"violations":[],"bins":["fforest-cli/fforest","fforest-gym/fforest-sealer","xtask/xtask"],"ingest_bins":0}' \
   "{\"violations\":$(pick placeholders),\"bins\":$BINS,\"ingest_bins\":$INGEST_BINS}" 0
 
 if [ "$FAILED" -ne 0 ]; then exit 8; fi

@@ -5,6 +5,8 @@ pub mod arena;
 pub mod baselines;
 pub mod env;
 pub mod gen;
+pub mod millkey;
+pub mod peer;
 pub mod policy;
 pub mod score;
 pub mod wire;

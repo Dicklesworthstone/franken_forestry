@@ -1,0 +1,11 @@
+sealer role plan: user=fforest-sealer group=fforest-sealer client_group=fforest-sealer-clients os=Linux dry_run=1
+layout: store=/var/lib/fforest-sealer/store (0700 fforest-sealer:fforest-sealer) scratch=/var/lib/fforest-sealer/scratch (0700 fforest-sealer:fforest-sealer) sock_dir=/run/fforest-sealer/sock (0750 fforest-sealer:fforest-sealer-clients; socket 0660)
+would run: groupadd --system fforest-sealer
+would run: groupadd --system fforest-sealer-clients
+would run: useradd --system --gid fforest-sealer --home-dir /var/empty --no-create-home --shell /usr/sbin/nologin fforest-sealer
+would run: install -d -o fforest-sealer -g fforest-sealer -m 0700 /var/lib/fforest-sealer
+would run: install -d -o fforest-sealer -g fforest-sealer -m 0700 /var/lib/fforest-sealer/store
+would run: install -d -o fforest-sealer -g fforest-sealer -m 0700 /var/lib/fforest-sealer/scratch
+would run: install -d -o fforest-sealer -g fforest-sealer-clients -m 0750 /run/fforest-sealer
+would run: install -d -o fforest-sealer -g fforest-sealer-clients -m 0750 /run/fforest-sealer/sock
+dry run: nothing was changed

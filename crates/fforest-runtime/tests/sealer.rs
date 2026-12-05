@@ -265,3 +265,41 @@ fn no_catch_unwind_over_asupersync() {
         "catch_unwind must never wrap asupersync values in fforest-runtime: {hits:?}"
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn connect_stream_stays_blocking_after_peer_uid() {
+    let dir = std::env::temp_dir().join(format!(
+        "fforest-rt-blocking-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir_all(&dir).expect("create temp dir");
+    let sock = dir.join("sealer.sock");
+    let listener = UnixListener::bind(&sock).expect("bind unix socket");
+    let srv = std::thread::spawn(move || {
+        let (mut stream, peer_uid) = listener.accept().expect("accept");
+        let mut req = [0u8; 4];
+        stream.read_exact(&mut req).expect("read req");
+        assert_eq!(&req, b"ping");
+        // Delay before replying so a wrongly nonblocking client socket would fail with WouldBlock.
+        std::thread::sleep(Duration::from_millis(50));
+        stream.write_all(b"pong").expect("write reply");
+        stream.flush().expect("flush reply");
+        peer_uid
+    });
+    let (mut client, srv_uid) = fforest_runtime::UnixStream::connect(&sock).expect("connect");
+    client.write_all(b"ping").expect("write req");
+    client.flush().expect("flush req");
+    let mut rep = [0u8; 4];
+    client
+        .read_exact(&mut rep)
+        .expect("blocking read waits for delayed server reply");
+    assert_eq!(&rep, b"pong");
+    let client_uid = srv.join().expect("server thread");
+    assert_eq!(srv_uid, client_uid);
+    let _ = fs::remove_dir_all(&dir);
+}

@@ -4,16 +4,20 @@
 //! `humanact::verify` (247; Real 325).
 
 use crate::{Failure, Invocation};
-use fforest_core::canonical::Value;
+use fforest_core::canonical::{self, Canonical, Value};
 use fforest_core::ids::{
     AnchorRef, CELL_EVID, CampaignId, CertRef, Digest32, LedgerCell, TenantId, WorldId, WorldKind,
 };
+use fforest_core::refusal::{REF_218, Refusal};
 use fforest_core::time::ForestTime;
+use fforest_gym::arena::layout::SealerLayout;
+use fforest_gym::arena::protocol::SealerClient;
+use fforest_gym::wire::CampaignId as WireCampaignId;
 use fforest_ledger::humanact::HumanKeys;
 use fforest_ledger::ledger::store::{CellJournal, StorageModel, StoreOptions};
 use fforest_ledger::replay::{
     DirSealedStatus, KernelCatalog, KernelRegistry, MemoryReaderIndex, MemoryRetentionIndex,
-    default_m0_kernel_registry, load_retention_and_readers, replay_in_store,
+    SealedStatus, default_m0_kernel_registry, load_retention_and_readers, replay_in_store,
 };
 use fforest_ledger::verbs::{
     ALL_CELLS, ActCommitRequest, AnchorRequest, DEFAULT_MAX_BYTES, MAX_RENDER_BYTES,
@@ -386,6 +390,30 @@ fn load_replay_retention(
         .map_err(|e| Failure::refused_at(e.code.0, e.exit, e.locator, e.message))
 }
 
+/// Live Unix-socket [`SealedStatus`] adapter (`BD-082`): sends `status(CampaignId)` over
+/// BD-081's sealer socket and returns ONLY the public status result (`match` or redacted `219/8`)
+/// without ever reading `CELL-GYM` or adding a fifth socket call.
+#[cfg(unix)]
+struct SocketSealedStatus {
+    layout: SealerLayout,
+}
+
+#[cfg(unix)]
+impl SealedStatus for SocketSealedStatus {
+    fn status(&self, campaign: &CampaignId) -> Result<Vec<u8>, Refusal> {
+        let client = SealerClient::new(self.layout.clone());
+        let head = client.status(WireCampaignId(campaign.0))?;
+        let val = Value::object([
+            ("campaign", campaign.0.to_value()),
+            ("entries", Value::Int(i128::from(head.entries))),
+            ("outcome", Value::str("match")),
+            ("root", head.root.0.to_value()),
+        ]);
+        canonical::encode(&val)
+            .map_err(|_| Refusal::at(REF_218, "replay.sealed.status.encode").expect("218"))
+    }
+}
+
 pub fn replay(args: &Invocation) -> Result<Value, Failure> {
     let raw_cert = args
         .positionals
@@ -403,7 +431,7 @@ pub fn replay(args: &Invocation) -> Result<Value, Failure> {
         .filter(|s| !s.is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(|| base.join("sealed/status"));
-    let sealed = DirSealedStatus::new(sealed_dir);
+    let dir_sealed = DirSealedStatus::new(sealed_dir);
 
     // Step 0: with --campaign, dispatch strictly to SealedStatus without reading CAS or cells.
     if let Some(camp) = campaign.as_ref() {
@@ -411,13 +439,40 @@ pub fn replay(args: &Invocation) -> Result<Value, Failure> {
         let catalog = KernelCatalog::m0_default();
         let retention = MemoryRetentionIndex::new();
         let readers = MemoryReaderIndex::new();
+        #[cfg(unix)]
+        let sock_sealed = match std::env::var("FFOREST_SEALER_SOCK_DIR")
+            .ok()
+            .filter(|s| !s.is_empty())
+        {
+            Some(sock_dir) => {
+                let service_uid = std::env::var("FFOREST_SEALER_UID")
+                    .ok()
+                    .and_then(|s| s.parse::<u32>().ok())
+                    .ok_or_else(|| {
+                        Failure::usage(
+                            "FFOREST_SEALER_UID must be set to a u32 when FFOREST_SEALER_SOCK_DIR is set",
+                        )
+                    })?;
+                let mut layout = SealerLayout::host_default(service_uid);
+                layout.set_sock_dir(PathBuf::from(sock_dir));
+                Some(SocketSealedStatus { layout })
+            }
+            None => None,
+        };
+        #[cfg(unix)]
+        let sealed_ref: &dyn SealedStatus = match sock_sealed.as_ref() {
+            Some(s) => s,
+            None => &dir_sealed,
+        };
+        #[cfg(not(unix))]
+        let sealed_ref: &dyn SealedStatus = &dir_sealed;
         let report = replay_in_store(
             &base,
             cert_ref,
             Some(camp),
             &retention,
             &readers,
-            &sealed,
+            sealed_ref,
             &registry,
             &catalog,
             None,
@@ -441,7 +496,7 @@ pub fn replay(args: &Invocation) -> Result<Value, Failure> {
         None,
         &retention,
         &readers,
-        &sealed,
+        &dir_sealed,
         &registry,
         &catalog,
         expected_anchor.as_ref(),

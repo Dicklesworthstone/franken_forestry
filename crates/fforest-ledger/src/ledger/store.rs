@@ -260,6 +260,7 @@ pub struct CellJournal {
     cell: LedgerCell,
     world: WorldKind,
     options: StoreOptions,
+    sealer_owned: bool,
     quarantined: bool,
     #[cfg(test)]
     rollover_bytes: u64,
@@ -351,6 +352,55 @@ impl CellJournal {
             cell,
             world,
             options,
+            sealer_owned: false,
+            quarantined: false,
+            #[cfg(test)]
+            rollover_bytes: SEGMENT_ROLLOVER_BYTES,
+            #[cfg(test)]
+            cas_mountinfo: None,
+        })
+    }
+
+    /// Open the sealer-owned `CELL_GYM` (`LedgerCell 7`) inside a private `0700` sealer store
+    /// (BD-082; ADR-LEDGER-04, INV-LEDGER-4, INV-LEDGER-5).
+    ///
+    /// Refuses `Real` worlds (`245`), non-directory/symlink store roots (`245`), and on Unix
+    /// any store directory whose mode is not strictly `0700` (`245`). Every subdirectory created
+    /// under this journal uses creation-time mode `0700`, and every file (`writer.lock`, segments,
+    /// temporary heads, committed head) uses creation-time mode `0600`.
+    pub fn open_sealer(
+        base: impl AsRef<Path>,
+        world: WorldKind,
+        options: StoreOptions,
+    ) -> Result<Self, StoreError> {
+        if matches!(world, WorldKind::Real { .. }) {
+            return Err(StoreError::unwritable(
+                "CELL_GYM cannot store Real worlds (INV-LEDGER-5)",
+            ));
+        }
+        let raw = base.as_ref();
+        let meta = fs::symlink_metadata(raw)
+            .map_err(|e| StoreError::io("inspect sealer journal base", e))?;
+        if !meta.is_dir() || meta.file_type().is_symlink() {
+            return Err(StoreError::unwritable(
+                "sealer journal base must be a non-symlink directory",
+            ));
+        }
+        #[cfg(unix)]
+        if meta.mode() & 0o777 != 0o700 {
+            return Err(StoreError::unwritable(
+                "sealer journal base must have mode 0700 (ADR-LEDGER-04)",
+            ));
+        }
+        let base =
+            fs::canonicalize(raw).map_err(|e| StoreError::io("canonicalize sealer base", e))?;
+        encode_segment_header(&world)?;
+        Ok(Self {
+            base,
+            cell: CELL_GYM,
+            world,
+            options,
+            sealer_owned: true,
             quarantined: false,
             #[cfg(test)]
             rollover_bytes: SEGMENT_ROLLOVER_BYTES,
@@ -410,7 +460,7 @@ impl CellJournal {
     }
 
     fn require_storage(&self, allow_quarantined: bool) -> Result<(), StoreError> {
-        if self.cell == CELL_GYM {
+        if self.cell == CELL_GYM && !self.sealer_owned {
             return Err(StoreError::unwritable(
                 "CELL_GYM requires the dedicated sealer-owned writer",
             ));
@@ -2259,6 +2309,69 @@ mod tests {
         let mut sealed = CellJournal::open(&dir.0, CELL_GYM, world(), options()).unwrap();
         assert_eq!(code(sealed.genesis().unwrap_err()), Some(245));
         assert!(!dir.0.join("ledger").exists());
+    }
+
+    #[test]
+    fn sealer_owned_cell_gym_creates_0700_dirs_and_0600_files() {
+        let dir = TestDir::new();
+        // Real world is always refused (INV-LEDGER-5).
+        let real_world = WorldKind::Real {
+            tenant: TenantId::new("real-co").unwrap(),
+        };
+        assert_eq!(
+            code(
+                CellJournal::open_sealer(&dir.0, real_world, options())
+                    .err()
+                    .expect("real world refused")
+            ),
+            Some(245)
+        );
+        // Non-0700 base directory is refused on Unix.
+        #[cfg(unix)]
+        {
+            fs::set_permissions(&dir.0, fs::Permissions::from_mode(0o755)).unwrap();
+            assert_eq!(
+                code(
+                    CellJournal::open_sealer(&dir.0, world(), options())
+                        .err()
+                        .expect("non-0700 refused")
+                ),
+                Some(245)
+            );
+            fs::set_permissions(&dir.0, fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        let mut gym = CellJournal::open_sealer(&dir.0, world(), options()).unwrap();
+        assert_eq!(gym.cell(), CELL_GYM);
+        if gym.require_storage(false).is_err() {
+            return;
+        }
+        let head = gym.genesis().unwrap();
+        assert_eq!(head.seq(), 0);
+        let mut cas = CasStore::open(&dir.0).unwrap();
+        let body = cas.put_bytes(b"sealed-gym-payload").unwrap().root;
+        let rec = next(head, body);
+        let receipt = gym
+            .append(head.expected(), &Anchor::new(vec![]).unwrap(), &[rec], |_| Ok(()))
+            .unwrap();
+        assert_eq!(receipt.head.seq(), 1);
+        #[cfg(unix)]
+        {
+            for d in [
+                dir.0.join("ledger"),
+                dir.0.join("ledger/7"),
+                dir.0.join("ledger/7/segments"),
+                dir.0.join("ledger/7/orphans"),
+            ] {
+                assert_eq!(fs::metadata(&d).unwrap().mode() & 0o777, 0o700);
+            }
+            for f in [
+                dir.0.join("ledger/7/writer.lock"),
+                dir.0.join("ledger/7/head"),
+                dir.0.join("ledger/7/segments/00000000000000000001.seg"),
+            ] {
+                assert_eq!(fs::metadata(&f).unwrap().mode() & 0o777, 0o600);
+            }
+        }
     }
 
     #[test]

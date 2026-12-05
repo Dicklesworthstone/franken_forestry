@@ -1,9 +1,6 @@
 # fforest-gym contract
 
-Status: M0 sealer socket wire (BD-865), arena in-process type seal (BD-084), supplied policies,
-annual forest execution, partial operating-cash valuation and bounded paired comparisons
-implemented (partial BD-231/233/234/239/730). The sealer binary, toy world, and authoritative
-policy/trace formats remain planned.
+Status: M0 sealer stack implemented — sealer socket wire (BD-865), separate-OS-user `fforest-sealer` binary + `peer` + `FMT-MILLKEY-1` (BD-080), socket protocol + tag-4 `mill_key` (BD-081), `CELL-GYM` 0600 ownership + in-service sealed replay + `campaign open|close` (BD-082), separation probe library `arena::probe` (BD-083), in-process type seal `arena::seal` (BD-084), and toy deterministic world + four planted canaries `arena::toy` (BD-085) — alongside supplied policies, annual forest execution, partial operating-cash valuation, and bounded paired comparisons (partial BD-231/233/234/239/730). Authoritative M1 policy/trace/worldspec formats remain planned.
 
 ## Purpose, layer, closure and unlock
 
@@ -238,6 +235,26 @@ opaque `SealKey` and `SealedTruth<T>` whose `mint` and `open` are `pub(in crate:
 [`arena/CONTRACT.md`](src/arena/CONTRACT.md) for the compile_fail doctests, positive twins,
 same-seed intrusion tests, wire non-leak tests, and the ADR-GYM-04 process-boundary caveat.
 
+### M0 sealer binary, peer credentials, `FMT-MILLKEY-1`, and `CELL-GYM` Custom record kinds (BD-080..085)
+
+- `fforest-gym::peer` (layer E): wraps `fforest-runtime`'s safe OS credential boundary
+  (`own_uid`, `peer_uid`, `role_required` emitting `FFOREST-REF-330`, exit 7) with
+  `#![forbid(unsafe_code)]`.
+- `fforest-gym::millkey` (layer E): owns `FMT-MILLKEY-1` (`MillScope`, `scope_digest` under
+  `FMT-MILLKEY-1/scope`, `derive_rank_key` under `FMT-MILLKEY-1/rank`, P-8 canonical encode/decode,
+  and creation-time mode `0400` custody writer `write_custody`).
+- `fforest-gym::arena` (`layout`, `crypto`, `toy`, `protocol`, `probe`, layer E) and the
+  `fforest-sealer` binary (`src/bin/fforest-sealer.rs`, layer E): implement §27.7 socket calls
+  `0` estimate, `1` commit, `2` receipt, `3` status, and `4` `mill_key` (`fforest-mirror` only),
+  `campaign open|close` administration, `CELL-GYM` (`LedgerCell(7)`) mode `0600` persistence,
+  in-service sealed replay (`219/8` redacted on divergence), P1–P5 separation probe (`618/7`
+  when absent, `NonDecisionReason::Unsealed` score labelling), and the BD-085 toy deterministic
+  world (`toy-bitwise-kernel`) with four 64-hex planted canaries (seed, world, scratch, canary file).
+- **`CELL-GYM` `RecordKind::Custom(u16)` numbers** (never reused; `B3D-WP-02b-06(d)`, `B3D-WP-02b-14`):
+  - `Custom(701)`: sealer-private campaign record (contract digest, `principals_digest`, open/closed state).
+  - `Custom(702)`: single-batch durable quote consumption (`(peer_uid, QuoteId)`) + `TranscriptEntry::Admitted`.
+  - `Custom(703)`: campaign transcript events (`Opened`, `Finalized`, `Closed`) + in-service sealed replay verdict.
+
 ### Typed action projection
 
 wire::TierAction represents Stand, Sell, Reserve, Measure and Abstain
@@ -398,16 +415,20 @@ ledger events or permission grants.
 
 ## Stack, lifts and analogues
 
-Uses fforest-core, fforest-growth and fforest-market by path; no franken-stack
-crate directly, and no lift or analogue row.
+Uses `fforest-core`, `fforest-claim`, `fforest-growth`, `fforest-market`, `fforest-ledger`, and
+`fforest-runtime` by path (layer E modules only reach S1 `fforest-ledger` and `fforest-runtime`;
+K4 modules remain pure); no external franken-stack crate directly, and no lift or analogue row.
 
 ## Verbs and gates
 
-Serves no CLI verb yet. Library entry points: wire M0 sealer socket codecs/frames (BD-865),
-policy::check, CheckedPolicy::bind and CheckedPolicy::decide, env::AnnualEnvironment
-(step, checkpoint, restore), score bounded-mean-1 and score::episode; examples
-wire_probe, policy_probe, annual_policy, bounded_comparison_probe and episode_cash. The
-GATE-SEAL-01 and GATE-GYM-* rows of registries/gates.toml will measure it; none is recorded.
+The `fforest-sealer` binary serves host-local sealer administration and socket execution (`serve`,
+`campaign open|close`, `check-layout`, `client`, `millkey-fixture`), and `fforest ledger replay
+--campaign` queries `status` through `SealerClient`. Library entry points: `wire` M0 sealer socket
+codecs/frames (BD-865), `peer`, `millkey`, `arena::{layout,probe,protocol,seal,toy}`, `policy::check`,
+`CheckedPolicy::bind`/`decide`, `env::AnnualEnvironment`, `score` `bounded-mean-1`, and
+`score::episode`; examples `wire_probe`, `policy_probe`, `annual_policy`,
+`bounded_comparison_probe`, and `episode_cash`. `GATE-SEAL-01` (`registries/attacks.toml`,
+`xtask check-seal`) and `GATE-GYM-*` rows of `registries/gates.toml` measure it.
 
 ## Split or retirement
 

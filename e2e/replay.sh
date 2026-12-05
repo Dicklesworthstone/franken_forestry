@@ -15,6 +15,8 @@ mkdir -p "$(dirname "$LOG_PATH")"
 FFOREST_BIN="${FFOREST_BIN:-}"
 if [[ -z "$FFOREST_BIN" ]]; then
   for cand in \
+    "${CARGO_TARGET_DIR:-$ROOT/target}/debug/fforest" \
+    "$ROOT/.rch-target/debug/fforest" \
     "$ROOT/target/debug/fforest" \
     "$ROOT/target/release/fforest"
   do
@@ -210,6 +212,121 @@ if [[ "$RC6" -eq 0 && "$OUT6" == "$EXPECTED_STATUS" ]]; then
   emit_line "campaign_status_only" "status_only exit=0" "status_only exit=$RC6" "pass" "$RC6" "sealed_status" "null"
 else
   emit_line "campaign_status_only" "status_only exit=0" "rc=$RC6 out=$OUT6" "fail" "$RC6" "error" "null"
+fi
+
+# BD-082 live-sealer sealed replay steps (when fforest-sealer binary is available alongside fforest).
+SEALER_BIN="${FFOREST_SEALER_BIN:-}"
+if [[ -z "$SEALER_BIN" ]]; then
+  for cand in "${CARGO_TARGET_DIR:-$ROOT/target}/debug/fforest-sealer" "$ROOT/.rch-target/debug/fforest-sealer" "$ROOT/target/debug/fforest-sealer" "$ROOT/target/release/fforest-sealer"; do
+    if [[ -x "$cand" ]]; then
+      SEALER_BIN="$cand"
+      break
+    fi
+  done
+fi
+if [[ -n "$SEALER_BIN" && -x "$SEALER_BIN" ]]; then
+  emit_bd082() {
+    local step="$1" expected="$2" observed="$3" verdict="$4" exit_code="$5" outcome="$6" code_json="$7"
+    local ts line
+    ts="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+    line="$(python3 - "$ts" "$step" "$MANIFEST_SHA" "$expected" "$observed" "$verdict" "$exit_code" "$outcome" "$code_json" <<'PY'
+import json, sys
+ts, step, sha, exp, obs, verd, ec, outc, code_s = sys.argv[1:10]
+code_v = None if code_s == "null" else int(code_s)
+print(json.dumps({
+    "ts": ts,
+    "bead": "BD-082",
+    "step": step,
+    "input_sha256": sha,
+    "expected": exp,
+    "observed": obs,
+    "verdict": verd,
+    "exit_code": int(ec),
+    "outcome": outc,
+    "code": code_v,
+    "exit": int(ec),
+}, sort_keys=True, separators=(",", ":")))
+PY
+)"
+    echo "$line" | tee -a "$LOG_PATH"
+    if [[ "$verdict" != "pass" ]]; then
+      ALL_OK=0
+    fi
+  }
+
+  UID_NOW="$(id -u)"
+  SWORK="$ROOT/target/e2e/work-replay-bd082-$$"
+  rm -rf "$SWORK"
+  mkdir -p -m 0700 "$SWORK/store_ok" "$SWORK/scratch_ok" "$SWORK/store_div" "$SWORK/scratch_div"
+  mkdir -p -m 0750 "$SWORK/sock_ok" "$SWORK/sock_div"
+  chmod 0700 "$SWORK/store_ok" "$SWORK/scratch_ok" "$SWORK/store_div" "$SWORK/scratch_div"
+  chmod 0750 "$SWORK/sock_ok" "$SWORK/sock_div"
+  cat > "$SWORK/principals.toml" <<TOML
+sealer_uid = $UID_NOW
+
+[[principal]]
+name = "fforest-agent-test"
+uid = $UID_NOW
+TOML
+  CONTRACT82="8282828282828282828282828282828282828282828282828282828282828282"
+  CAND82="8383838383838383838383838383838383838383838383838383838383838383"
+
+  # 7. Live sealer with clean sealed replay -> `fforest ledger replay --campaign` returns match (exit 0).
+  "$SEALER_BIN" serve --store "$SWORK/store_ok" --scratch "$SWORK/scratch_ok" --sock-dir "$SWORK/sock_ok" \
+    --principals "$SWORK/principals.toml" --open-contract "$CONTRACT82" --max-requests 4 > "$SWORK/ok.out" 2> "$SWORK/ok.err" &
+  PID_OK=$!
+  for _ in $(seq 1 50); do [[ -S "$SWORK/sock_ok/sealer.sock" && -s "$SWORK/ok.out" ]] && break; sleep 0.1; done
+  CAMP_OK="$(python3 - "$SWORK/ok.out" <<'PY'
+import json, sys; print(json.loads(open(sys.argv[1]).readline())["campaign"])
+PY
+)"
+  Q_OK="$("$SEALER_BIN" client estimate "$CAMP_OK" "$CONTRACT82" "$CAND82" --sock-dir "$SWORK/sock_ok" --service-uid "$UID_NOW")"
+  QID_OK="$(python3 - "$Q_OK" <<'PY'
+import json, sys; print(json.loads(sys.argv[1])["quote_id"])
+PY
+)"
+  "$SEALER_BIN" client commit "$CAMP_OK" "$CONTRACT82" "$CAND82" "$QID_OK" 1 --sock-dir "$SWORK/sock_ok" --service-uid "$UID_NOW" >/dev/null
+  OUT7="$(FFOREST_SEALER_SOCK_DIR="$SWORK/sock_ok" FFOREST_SEALER_UID="$UID_NOW" "$FFOREST_BIN" ledger replay "$ABSENT_CERT" --campaign "$CAMP_OK" --store "$WORK/sealed_only" --world "$WORLD" 2>"$WORK/err7")"
+  RC7=$?
+  kill "$PID_OK" 2>/dev/null || true; wait "$PID_OK" 2>/dev/null || true
+  if [[ "$RC7" -eq 0 && "$OUT7" == *'"outcome":"match"'* ]]; then
+    emit_bd082 "live_sealed_replay_match" "outcome=match exit=0" "rc=$RC7" "pass" "$RC7" "match" "null"
+  else
+    emit_bd082 "live_sealed_replay_match" "outcome=match exit=0" "rc=$RC7 out=$OUT7" "fail" "$RC7" "error" "null"
+  fi
+
+  # 8. Live sealer with planted 1-ulp divergence -> `fforest ledger replay --campaign` refuses 219/8 REDACTED.
+  "$SEALER_BIN" serve --store "$SWORK/store_div" --scratch "$SWORK/scratch_div" --sock-dir "$SWORK/sock_div" \
+    --principals "$SWORK/principals.toml" --open-contract "$CONTRACT82" --planted-divergent --max-requests 4 > "$SWORK/div.out" 2> "$SWORK/div.err" &
+  PID_DIV=$!
+  for _ in $(seq 1 50); do [[ -S "$SWORK/sock_div/sealer.sock" && -s "$SWORK/div.out" ]] && break; sleep 0.1; done
+  CAMP_DIV="$(python3 - "$SWORK/div.out" <<'PY'
+import json, sys; print(json.loads(open(sys.argv[1]).readline())["campaign"])
+PY
+)"
+  Q_DIV="$("$SEALER_BIN" client estimate "$CAMP_DIV" "$CONTRACT82" "$CAND82" --sock-dir "$SWORK/sock_div" --service-uid "$UID_NOW")"
+  QID_DIV="$(python3 - "$Q_DIV" <<'PY'
+import json, sys; print(json.loads(sys.argv[1])["quote_id"])
+PY
+)"
+  "$SEALER_BIN" client commit "$CAMP_DIV" "$CONTRACT82" "$CAND82" "$QID_DIV" 1 --sock-dir "$SWORK/sock_div" --service-uid "$UID_NOW" >/dev/null
+  OUT8="$(FFOREST_SEALER_SOCK_DIR="$SWORK/sock_div" FFOREST_SEALER_UID="$UID_NOW" "$FFOREST_BIN" ledger replay "$ABSENT_CERT" --campaign "$CAMP_DIV" --store "$WORK/sealed_only" --world "$WORLD" 2>"$WORK/err8")"
+  RC8=$?
+  kill "$PID_DIV" 2>/dev/null || true; wait "$PID_DIV" 2>/dev/null || true
+  REDACTED_OK="$(python3 - "$OUT8" <<'PY'
+import json, sys
+raw = sys.argv[1]
+d = json.loads(raw)
+leaks = [tok for tok in ["toy-bitwise-kernel", "BitwisePortable", "DeterministicPerIsa", "Exact", "ThreadVariant"] if tok in raw]
+print("ok" if d.get("code") == "FFOREST-REF-219" and not leaks else f"leaks:{leaks}")
+PY
+)"
+  if [[ "$RC8" -eq 8 && "$REDACTED_OK" == "ok" ]]; then
+    emit_bd082 "live_sealed_replay_divergent_219_redacted" "code=219 exit=8 redacted" "rc=$RC8" "pass" "$RC8" "divergence" "219"
+  else
+    emit_bd082 "live_sealed_replay_divergent_219_redacted" "code=219 exit=8 redacted" "rc=$RC8 out=$OUT8 red=$REDACTED_OK" "fail" "$RC8" "error" "219"
+  fi
+  rm -rf "$SWORK"
 fi
 
 if [[ "$ALL_OK" -eq 1 ]]; then

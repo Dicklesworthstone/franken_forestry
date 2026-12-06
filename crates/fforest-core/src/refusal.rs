@@ -22,6 +22,7 @@ mod commands;
 mod conservation;
 mod domain;
 mod ensemble;
+mod forecast;
 mod logrule;
 mod read_moves;
 mod rows;
@@ -573,10 +574,10 @@ impl RefusalBuilder<'_> {
         Ok(self)
     }
     pub fn role_required(mut self, role: RoleId, verb: VerbId) -> Result<Self, RefusalError> {
-        if self.row.code != REF_330 {
+        if !matches!(self.row.code, REF_330 | REF_258 | REF_270) {
             return Err(invalid(
                 "requires_input",
-                "role needs belong to refusal 330",
+                "role needs belong to refusals 330, 258, or 270",
             ));
         }
         RoleId::new(role.0.clone()).map_err(|_| invalid("role", "invalid role ID"))?;
@@ -693,6 +694,9 @@ fn context_teaching(
         return Ok(Some(teaching));
     }
     if let Some(teaching) = read_moves::teaching(code, where_)? {
+        return Ok(Some(teaching));
+    }
+    if let Some(teaching) = forecast::teaching(code, where_)? {
         return Ok(Some(teaching));
     }
     uu::teaching(code, where_)

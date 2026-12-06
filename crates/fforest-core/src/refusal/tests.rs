@@ -82,10 +82,10 @@ fn generated_rows_equal_the_checked_catalogue() {
     let parsed =
         parse_owned_catalogue(include_str!("../../../../registries/refusals.toml")).unwrap();
     assert_eq!(parsed, catalogue());
-    assert_eq!(parsed.len(), 96);
+    assert_eq!(parsed.len(), 98);
     assert_eq!(
         parsed.iter().filter(|r| r.retired_by.is_empty()).count(),
-        95
+        97
     );
     assert_eq!(
         parsed

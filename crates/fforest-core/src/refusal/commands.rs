@@ -639,24 +639,32 @@ pub(super) fn validate_refusal(refusal: &Refusal, verbs: &VerbTable) -> Result<(
         Some((_, needs)) => needs.clone(),
         None => resolved.requires_input,
     };
-    if inner.code == REF_330 {
+    if matches!(inner.code, REF_330 | REF_258 | REF_270) {
         let roles: Vec<_> = inner
             .requires_input
             .iter()
             .filter(|n| matches!(n, InputNeed::Role { .. }))
             .collect();
-        if roles.len() != 1 {
+        if inner.code == REF_330 && roles.len() != 1 {
             return Err(invalid(
                 "requires_input",
                 "RoleRequired needs exactly one explicit role and verb",
             ));
         }
-        let InputNeed::Role { role, verb } = roles[0] else {
-            unreachable!()
-        };
-        RoleId::new(role.0.clone()).map_err(|_| invalid("role", "invalid role ID"))?;
-        validate_verb_name(verb.as_str())?;
-        expected_needs.push(roles[0].clone());
+        if roles.len() > 1 {
+            return Err(invalid(
+                "requires_input",
+                "at most one explicit role and verb may be attached",
+            ));
+        }
+        if let Some(role_need) = roles.first() {
+            let InputNeed::Role { role, verb } = role_need else {
+                unreachable!()
+            };
+            RoleId::new(role.0.clone()).map_err(|_| invalid("role", "invalid role ID"))?;
+            validate_verb_name(verb.as_str())?;
+            expected_needs.push((*role_need).clone());
+        }
     }
     let expected_hint = teaching
         .as_ref()

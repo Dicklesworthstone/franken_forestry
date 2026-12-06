@@ -38,6 +38,13 @@ backup cipher, the clean-host offline restoration drill, post-cut synthetic auth
 reconciliation, the v1/v2/v3 pre-N−1 archive reader family, the signed tombstone journal, and
 `RestoredRetentionIndex` (production `RetentionIndex` + `ReaderIndex` feeding BD-067's `243`;
 BD-652, ADR-LEDGER-03, ADR-LEDGER-06).
+`forecast_registry` owns S1 `CELL-FCST` forecast & study registration (`FcstRegistry`,
+`RegistrationBatch`, `ForecastView`, `FcstIndexProjection`; BD-277, BD-278, BD-279), main-side
+`FMT-SNAP-1` snapshot import & witness read-join (`import_snapshot`, `snapshot`,
+`first_publication`, `SnapshotIndexProjection`; BD-880), same-transaction baseline validation and
+Dirac/Reference helpers (`baselines`; BD-279), `FMT-RESOLVE-1` mirrored-only outcome resolution
+and `CELL-CLAIM` leaf commits via `TransformCap::leaf` (`resolve`; BD-281), and `INV-FCST-6`
+witness gate eligibility (`eligibility::batch_eligibility`; BD-282).
 
 Projection state lives only in memory. The framework does not write a database, persist a cache, import
 previously exported state, or delete any storage. Domain-specific semantic admission, replay execution
@@ -248,6 +255,16 @@ These are disposable derived bytes, not a new authoritative ledger format.
   - `GateRecord`: `Custom(1001)` — body is the verified `FMT-GATEREC-1` record JSON's CAS root.
   - `GateAddendum`: `Custom(1002)` — body is the verified `FMT-GATEADD-1` addendum JSON's CAS root.
 
+### Forecast registry, snapshot import, resolution and witness eligibility (BD-277, BD-880, BD-278, BD-279, BD-281, BD-282)
+
+- Permanent, never-reused `CELL-FCST` `RecordKind::Custom` numbers (B3D-WP-08-51, BD-277):
+  - `StudyRegistration`: `Custom(1)` — `author_required`; body is the canonical `FMT-STUDY-1` CAS root committed by `Principal::Human` (`330` on non-Human).
+- `forecast_registry`: `FcstRegistry`, `RegistrationBatch` (deliberately no `recorded` field), `ForecastView` (private `gate_eligible`, no setter), `FcstIndexProjection` (BD-064 disposable projection), `prior_cap` (sole Elicited leaf mint via `TransformCap::leaf`), `amend_forecast` (`223`), `scored_candidate` (`221` on bare `ForecastRecord` without `StudyRecord`).
+- `forecast_registry::snapshot_import`: `StagedSnapshotBundle`, `ImportOutcome`, `SnapshotReadView`, `ImportedSnapshot`, `WitnessSubmitter`, `WitnessOutage`, `LocalGitReceiveSubmitter`, `import_snapshot`, `snapshot`, `first_publication`, `SnapshotIndexProjection`. Check order: `218` (malformed P-8, `witness != null`, blob SHA-256 mismatch) → `330` (non-`Human` or role != `fforest-mirror`) → `258` (unpinned `SnapshotId` or unregistered `source`) → dedupe by `SnapshotId` → append `RecordKind::SnapshotImport` → optional witness submit. Read-join returns `witness: Some(digest)` from the first verified covering `WitnessReceipt` without mutating the `SnapshotImport` record.
+- `forecast_registry::baselines`: `check_same_tx_baselines` (INV-FCST-4, `224` on missing/external/non-pairable baseline), `build_persistence_dirac`, `build_seasonal_naive_dirac`, `store_reference_basis`.
+- `forecast_registry::resolve`: `SnapshotOutcomeRow`, `SnapshotPayload`, `ResolveReport`, `resolve` (compile-time no outcome-value parameter, §10.9), `resolve_observed`, `verify_outcome_claim_origin` (`256`), `auction_status_table`, `load_question_resolutions`. Resolves solely from mirrored `SnapshotImport` records under the forecast's frozen `OutcomeVintageRule`, commits outcome `ClaimCommit` to `CELL-CLAIM` via `TransformCap::leaf` preserving `First`'s `published` as `TemporalStamp.available`, and commits `Restated(k)` records while returning `FFOREST-REF-270` (`stale_refs` + mirror-role `requires_input`).
+- `forecast_registry::eligibility`: `Eligibility` (`Eligible`, `Exempt`, `Ineligible`), `BatchEligibilityReport`, `InfoSetSnapshots`, `batch_eligibility` (reusing BD-068's `witness::gate_eligible`, enforcing `225` on missing/late/tampered/overlapping receipts, `info_set` input-cut violations, outcome-cut violations, `Replay` batches, and exempting `Sim`).
+
 ### M0 ledger CLI backing functions (BD-070)
 
 - `humanact::UnsignedHumanActBody` (`ledger.act.body.v1`), `CellJournal::append_verified_human_act`
@@ -367,8 +384,10 @@ opens Real operation.
 ## Stack, lifts and analogues
 
 Std-only S1 code consuming S0 identifiers, canonical JSON, time, refusal metadata, CAS/hash framing,
-K0 `fforest-claim` (`VerifiedHumanAct`, capability-gated to `fforest-ledger::humanact`), and
-K4 `fforest-verify::forecast` (`SegmentKey`, `StoredSegment`; §31.5 permits S1 -> K0..K4).
+K0 `fforest-claim` (`VerifiedHumanAct`, capability-gated to `fforest-ledger::humanact`; `TransformCap::leaf`,
+capability-gated to `fforest-ledger`), and
+K4 `fforest-verify::{forecast, scores}` (`SegmentKey`, `StoredSegment`, `ForecastRecord`, `StudyRecord`,
+`Resolution`, `ScoringRule`, `counts`, `pairable`; §31.5 permits S1 -> K0..K4).
 No new external dependency, runtime, clock, random generator, thread or process is introduced.
 
 ## Verbs and gates

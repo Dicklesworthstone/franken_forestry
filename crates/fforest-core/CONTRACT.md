@@ -309,11 +309,22 @@ Density, Force, EnergyDensity, SpecificHeat, ThermalConductivity, Temperature, I
 S0 holds only wire decoding and hashing; gate revalidation, projections, and oracle capture replay
 live in T `fforest-verify::{gates,testpit}`.
 
+### Forecast resolver contracts and P5B refusals (BD-277, BD-281)
+
+`data_contract::resolver` supplies the pure S0 DTOs and admission checks shared between K4
+`fforest-verify::forecast` and S1 `fforest-ledger::forecast_registry`: `OutcomeVintageRule`
+(`FirstPublicationHashed`, `FinalRevisionAtHorizon { lag_days }`), `Cadence` (`periods_per_year`),
+`ResolverSourceSpec`, `EvidenceMethod`, `ProductRecord`, `admits_measured`, and
+`admits_measured_product` (enforcing `G-DATA-OBS` / `FFOREST-REF-256`, exit 3).
+`refusal` adds `REF_256` (`ModelPriorAsObservation`, exit 3) and `REF_270` (`VintageRevisionConflict`,
+exit 6, supporting optional `RefusalBuilder::role_required`), plus deterministic `refusal::forecast`
+teaching reconstruction for codes `221`, `224`, `239`, and `270`.
+
 ### Frozen M0 public API (BD-059)
 
 Pinned toolchain rustdoc JSON listing (`xtask api-listing fforest-core`, B3D-WP-01b-18):
 
-- `api-listing fforest-core sha256:4d80ca8efd592a9b4dd729a502704d03e068ac66efba07116e321947b871c549`
+- `api-listing fforest-core sha256:a077849889acf7c194fe8eda18de25a34f7adc74317fa40680d8a74d83f48d53`
 
 ```api-listing
 const fforest_core::assurance::ClaimType::ALL const: &'static [Self]
@@ -454,9 +465,11 @@ const fforest_core::refusal::REF_245 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_246 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_247 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_248 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_256 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_257 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_258 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_259 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_270 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_304 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_308 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_316 const: fforest_core::refusal::RefusalCode
@@ -523,11 +536,13 @@ enum fforest_core::claim::Track enum { Qualified, UnqualifiedResearch }
 enum fforest_core::claim::track::Track enum { Qualified, UnqualifiedResearch }
 enum fforest_core::data_contract::AllowedUse enum { Ingest, Fit, Derive, PublicRelease, RawRedistribute }
 enum fforest_core::data_contract::BanReason enum { PaidProprietarySeries, TmsRepublishedExtension, ExchangeMarketDataNoLic, ShareAlikeDatabaseTaint, NonCommercialPlatformTos, RestrictedProvincialLicence }
+enum fforest_core::data_contract::Cadence enum { Monthly, Bimonthly, Quarterly, Annual }
 enum fforest_core::data_contract::CaptureMechanism enum { FixedStumpage, DeliveredSale, CompetitiveBid, QualityRevelation, ContingentIndex, SharingContract, MillPartnership, Integration }
 enum fforest_core::data_contract::CaptureParty enum { Landowner, Logger, Hauler, Mill, Buyer }
 enum fforest_core::data_contract::CensoringRecord enum { Uncensored, IntervalDetected { lo_y: fforest_core::units::ratio::Ratio, hi_y: fforest_core::units::ratio::Ratio }, TimedRemoval { removal_y: fforest_core::units::ratio::Ratio }, UntimedRemoval, MissingStatus }
 enum fforest_core::data_contract::DbhProtocol enum { FiaBreastHeight4_5Ft, BcBreastHeight1_3m, RootCollar, ExceptionalHeight { height_m: fforest_core::units::qty::QtyValue } }
 enum fforest_core::data_contract::EvalType enum { ExpCurr, ExpGrow, ExpMort, ExpRemv }
+enum fforest_core::data_contract::EvidenceMethod enum { DirectMeasurement, AdministrativeReport, DesignBasedEstimate, SensorRetrieval, ModelBasedEstimate, ExpertPrior }
 enum fforest_core::data_contract::FiaTreeStatus enum { Survivor, Dead, Removed, Unmatched, Ingrowth }
 enum fforest_core::data_contract::HazardShift enum { HeavierFireSizeTail { xi_delta: fforest_core::units::ratio::Ratio }, TrendFamily { k: fforest_core::units::ratio::Ratio }, CrossRegionCorrelation { rho: fforest_core::units::ratio::Ratio }, SalvageMarketShock { price_drop: fforest_core::units::ratio::Ratio, lag: fforest_core::time::Days }, SurveyCollapse { q_scale: fforest_core::units::ratio::Ratio }, IndependentDraws }
 enum fforest_core::data_contract::IncomeClass enum { Recurring, Optional, FiniteMonetization }
@@ -538,6 +553,7 @@ enum fforest_core::data_contract::LicenceTierKey enum { T1, T2, T3, T4 }
 enum fforest_core::data_contract::MandateKind enum { Reit, Timo, Family, Crown, Asset }
 enum fforest_core::data_contract::ObjectiveAmount enum { Currency(fforest_core::money::amount::Money), RatioVal(fforest_core::units::ratio::Ratio) }
 enum fforest_core::data_contract::ObjectiveDenominator enum { AggregateEquity, InitialCohortShare { ref_shares: fforest_core::units::exact::ExactQty, split_factor: fforest_core::units::ratio::Ratio }, PerAcre { acres: fforest_core::units::exact::ExactQty }, ReturnRatio }
+enum fforest_core::data_contract::OutcomeVintageRule enum { FirstPublicationHashed, FinalRevisionAtHorizon { lag_days: u32 } }
 enum fforest_core::data_contract::QoeFindingKind enum { Diagnostic, Misclassification, PolicyBreach, ModelUnknown, EvidenceFailure }
 enum fforest_core::data_contract::RightKind enum { Timber, Carbon, Easement, Hbu, Recreation, Hunting, Mineral, Water, Mitigation, Solar, Wind, TowerUtility }
 enum fforest_core::data_contract::RiskPreference enum { MinimaxVsStatusQuo, WeightedFamily { weights: fforest_core::ids::WeightsDigest, grant: fforest_core::ids::Digest32 } }
@@ -783,6 +799,7 @@ fn fforest_core::claim::track::admit_as_gate_evidence fn(input: fforest_core::cl
 fn fforest_core::claim::track::admit_realized fn(world: &fforest_core::ids::context::WorldKind) -> core::result::Result<(), fforest_core::refusal::Refusal>
 fn fforest_core::claim::track::track_banner const fn(t: fforest_core::claim::track::Track) -> &'static str
 fn fforest_core::claim::track_banner const fn(t: fforest_core::claim::track::Track) -> &'static str
+fn fforest_core::data_contract::Cadence::periods_per_year const fn(self) -> usize
 fn fforest_core::data_contract::CaptureCosts::amounts fn(&self) -> [&fforest_core::money::amount::Money; 6]
 fn fforest_core::data_contract::DbhProtocol::check fn(self) -> core::result::Result<Self, fforest_core::refusal::Refusal>
 fn fforest_core::data_contract::DbhProtocol::validate fn(&self) -> core::result::Result<(), fforest_core::canonical::Error>
@@ -828,6 +845,7 @@ fn fforest_core::data_contract::QoeCheckReport::validate fn(&self) -> core::resu
 fn fforest_core::data_contract::QoeFindingKind::refuses_recurring_198 const fn(self) -> bool
 fn fforest_core::data_contract::QoeFlag::refuses_recurring_198 const fn(&self) -> bool
 fn fforest_core::data_contract::QoeFlag::validate fn(&self) -> core::result::Result<(), fforest_core::canonical::Error>
+fn fforest_core::data_contract::ResolverSourceSpec::validate fn(&self) -> core::result::Result<(), fforest_core::canonical::Error>
 fn fforest_core::data_contract::RiskPreference::p8_bytes fn(&self) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::canonical::Error>
 fn fforest_core::data_contract::StateCode::as_str fn(&self) -> core::result::Result<&str, fforest_core::canonical::Error>
 fn fforest_core::data_contract::StateCode::new fn(code: &str) -> core::result::Result<Self, fforest_core::refusal::Refusal>
@@ -849,6 +867,8 @@ fn fforest_core::data_contract::ValueBridge::owner_cash fn(&self) -> &fforest_co
 fn fforest_core::data_contract::ValueBridge::party_splits fn(&self) -> &[(fforest_core::data_contract::capture::CaptureParty, fforest_core::money::amount::Money)]
 fn fforest_core::data_contract::ValueBridge::physical fn(&self) -> fforest_core::ids::ClaimRef
 fn fforest_core::data_contract::ValueBridge::total_surplus fn(&self) -> &fforest_core::money::amount::Money
+fn fforest_core::data_contract::admits_measured fn(method: fforest_core::data_contract::resolver::EvidenceMethod) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_core::data_contract::admits_measured_product fn(product: &fforest_core::data_contract::resolver::ProductRecord) -> core::result::Result<(), fforest_core::refusal::Refusal>
 fn fforest_core::evidence_outcome::EvidenceOutcome::as_str const fn(self) -> &'static str
 fn fforest_core::evidence_outcome::EvidenceOutcome::blocks_evidence_use const fn(self) -> bool
 fn fforest_core::evidence_outcome::EvidenceOutcome::consequence const fn(self) -> &'static str
@@ -1807,8 +1827,10 @@ struct fforest_core::data_contract::ObjectiveUnit struct { pub mandate: fforest_
 struct fforest_core::data_contract::ObjectiveValue struct { pub amount: fforest_core::data_contract::objective::ObjectiveAmount, pub unit: fforest_core::data_contract::objective::ObjectiveUnit }
 struct fforest_core::data_contract::PackedDamage struct(pub u32);
 struct fforest_core::data_contract::PlanLineStaleNotice struct { pub unit: fforest_core::ids::UnitId, pub requirement: fforest_core::ids::RequirementId, pub event: fforest_core::ids::EventId, pub unit_epoch: u64, pub at: fforest_core::time::ForestTime }
+struct fforest_core::data_contract::ProductRecord struct { pub product_id: alloc::string::String, pub source_key: alloc::string::String, pub method: fforest_core::data_contract::resolver::EvidenceMethod, pub measurand: fforest_core::units::measurand::MeasurandId, pub evalid: core::option::Option<fforest_core::ids::EvalId> }
 struct fforest_core::data_contract::QoeCheckReport struct { pub entity: fforest_core::ids::EntityId, pub period: fforest_core::time::PeriodId, pub rules_version: fforest_core::units::RuleEditionId, pub basis: fforest_core::money::basis::MoneyBasisId, pub window: fforest_core::units::Interval<fforest_core::time::ForestTime>, pub classes: [alloc::vec::Vec<fforest_core::data_contract::qoe::QoeFlag>; 9], pub pack: fforest_core::ids::Digest32 }
 struct fforest_core::data_contract::QoeFlag struct { pub class: u8, pub kind: fforest_core::data_contract::qoe::QoeFindingKind, pub basis: fforest_core::data_contract::qoe::ValuationBasis, pub metric: fforest_core::ids::ClaimRef, pub threshold: fforest_core::ids::ClaimRef, pub rules_version: fforest_core::units::RuleEditionId }
+struct fforest_core::data_contract::ResolverSourceSpec struct { pub source_key: alloc::string::String, pub stream_id: alloc::string::String, pub region_domain: alloc::string::String, pub cluster_unit: alloc::string::String, pub unit_basis: alloc::string::String, pub outcome_vintage_rule: fforest_core::data_contract::resolver::OutcomeVintageRule, pub expected_lag_days: (u32, u32), pub cadence: fforest_core::data_contract::resolver::Cadence, pub prior_rho: core::option::Option<(f64, f64)> }
 struct fforest_core::data_contract::RightsBundle struct { pub parcel: fforest_core::ids::ParcelId, pub as_of: fforest_core::time::ForestTime, pub rights: alloc::vec::Vec<(fforest_core::data_contract::rights::RightKind, fforest_core::ids::FootprintRef, fforest_core::time::TimeInterval, core::option::Option<fforest_core::snapshot::DocRef>)> }
 struct fforest_core::data_contract::RiskBudget struct { pub alpha: fforest_core::units::ratio::Ratio, pub max_loss: fforest_core::data_contract::objective::ObjectiveValue, pub cohort_ref_shares: core::option::Option<fforest_core::units::exact::ExactQty> }
 struct fforest_core::data_contract::SourceObligation struct { pub terms_sha256: fforest_core::ids::Sha256, pub terms_version: alloc::string::String, pub tier: fforest_core::data_contract::LicenceTierKey, pub uses: alloc::collections::btree::set::BTreeSet<fforest_core::data_contract::AllowedUse>, pub isolation: core::option::Option<(fforest_core::data_contract::IsolationBoundary, usize)>, pub notice: core::option::Option<fforest_core::data_contract::NoticeEntry>, pub entitlement: core::option::Option<fforest_core::ids::Digest32>, pub lineage: alloc::vec::Vec<alloc::string::String> }

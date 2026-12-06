@@ -68,8 +68,9 @@ pub enum EpistemicStatus {
 /// The only public constructor is [`TransformCap::assertion`], which caps
 /// evidence at `Assertion` and sets `enclosure_certified = false`.
 ///
-/// Struct literals and `TransformCap::leaf` are unreachable from downstream
-/// crates:
+/// Struct literals are unreachable from downstream crates (while `TransformCap::leaf`
+/// is capability-gated by `xtask check-caps` strictly to `fforest-ingest`, `fforest-ledger`,
+/// and `fforest-landbase::coverage`, B3D-WP-01a-55):
 ///
 /// ```compile_fail
 /// use fforest_claim::claim::TransformCap;
@@ -80,13 +81,6 @@ pub enum EpistemicStatus {
 ///     ceiling: EvidenceClass::Measured,
 ///     enclosure_certified: true,
 /// };
-/// ```
-///
-/// ```compile_fail
-/// use fforest_claim::claim::TransformCap;
-/// use fforest_core::ids::Digest32;
-/// use fforest_core::units::EvidenceClass;
-/// let _ = TransformCap::leaf(Digest32([0; 32]), EvidenceClass::Measured, true);
 /// ```
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TransformCap {
@@ -120,11 +114,10 @@ impl TransformCap {
         }
     }
 
-    /// Leaf capability constructor (B3D-WP-01a-55, B3D-WP-01a-70). Remains
-    /// crate-private until WP-02/WP-03 ingest/ledger leaf callers land under
+    /// Leaf capability constructor (B3D-WP-01a-55, B3D-WP-01a-70). Permitted only in
+    /// `fforest-ingest`, `fforest-ledger`, and `fforest-landbase::coverage` under
     /// `xtask check-caps` enforcement.
-    #[allow(dead_code)]
-    pub(crate) fn leaf(
+    pub fn leaf(
         transform: Digest32,
         ceiling: EvidenceClass,
         enclosure_certified: bool,

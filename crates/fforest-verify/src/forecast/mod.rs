@@ -1,9 +1,39 @@
 //! §10.6 forecast procedure identity (`FMT-FORECASTER-1`), structural segmentation
-//! (`SegmentKey`, `CorrectionTag`), and v1 legacy-author exclusion (`LegacyAuthorSegment`,
-//! `FFOREST-REF-229`; BD-065, ADR-LEDGER-05, INV-FCST-5).
+//! (`SegmentKey`, `CorrectionTag`), v1 legacy-author exclusion (`LegacyAuthorSegment`,
+//! `FFOREST-REF-229`; BD-065, ADR-LEDGER-05, INV-FCST-5), `ForecastRecord` (`FMT-FCST-1/2`,
+//! BD-277), `StudyRecord` (`FMT-STUDY-1`, BD-277), strict/availability rules & wording (BD-278),
+//! baseline pairing (BD-279), and `Resolution` (`FMT-RESOLVE-1`, BD-281).
 //!
-//! Pure K4 kernel: std and `fforest-core` only; reads no ledger, files, clocks, network,
-//! environment, or randomness.
+//! Pure K4 kernel: `fforest-core`, `fforest-claim`, `crate::scores`, and `std` only; reads no
+//! ledger, files, clocks, network, environment, or external randomness.
+
+pub mod pairing;
+pub mod record;
+pub mod resolution;
+pub mod rules;
+pub mod study;
+
+pub use pairing::{
+    PairingObservation, is_baseline_author, pairable, paired_difference, parse_baseline_cli_token,
+};
+pub use record::{
+    FORMAT_FCST_V1, FORMAT_FCST_V1_SEGMENT, FORMAT_FCST_V2, FORMAT_QUESTION, ForecastRecord,
+    ForecastRecordSansWorld, ForecastRecordV1, PUBLIC_TENANT, Question, RegistrationRule,
+    V1AuthorSegmentBody, decode_v1, decode_v2, decode_v2_for_question, decode_v2_with_codes,
+    decode_without_world, encode_v1, encode_v2, encode_without_world, forecast_id, forecast_id_v1,
+    public_real_world, public_tenant, question_id, require_predictive_law,
+    require_predictive_law_for_record,
+};
+pub use resolution::{
+    FORMAT_RESOLVE, Resolution, ResolutionKind, SnapshotView, decode_resolution, encode_resolution,
+    order_release, resolution_id, scoring_choice, unpinned_snapshot_refusal, void_for_status,
+};
+pub use rules::{RuleWording, counts, rule_wording};
+pub use study::{
+    FORMAT_METRIC, FORMAT_STUDY, FORMAT_STUDY_RECORD, LanePower, MetricStatistic, StudyPurpose,
+    StudyRecord, TestRegime, UpdateDesign, assign_update_units, decode_study, encode_study,
+    study_id, study_record_digest,
+};
 
 use fforest_core::canonical::{self, Canonical, Value};
 use fforest_core::ids::{ClaimId, Digest32, LaneId, RegionId};
@@ -383,8 +413,6 @@ pub struct PoolingMember {
 /// Runtime wall around v1 author segments (BD-065, B3D-WP-02a-26): refuses
 /// `FFOREST-REF-229 PooledProcedures` (exit 3), naming the offending v1 record digest, if and only
 /// if at least one member decodes as [`LegacyAuthorSegment`].
-///
-/// Full cross-procedure/correction segment compatibility checks live in BD-280.
 pub fn check_pooling_members(members: &[PoolingMember]) -> Result<Vec<SegmentKey>, Refusal> {
     let mut keys = Vec::with_capacity(members.len());
     for member in members {
@@ -399,6 +427,94 @@ pub fn check_pooling_members(members: &[PoolingMember]) -> Result<Vec<SegmentKey
         }
     }
     Ok(keys)
+}
+
+/// BD-278 INV-FCST-1 property test directly in `fforest_verify::forecast` so
+/// `cargo test -p fforest-verify forecast::register_before_resolve` selects it.
+#[cfg(test)]
+#[test]
+fn register_before_resolve() {
+    use fforest_core::lift::philox::philox4x32_10;
+    use fforest_core::time::{ForestTime, TimeBounds, TimeEvidence, TimeSource};
+    use fforest_core::units::Interval;
+
+    let key_bytes = Digest32::derive("WP08-TEST/register-before-resolve", b"").0;
+    let key = [
+        u32::from_le_bytes(key_bytes[0..4].try_into().unwrap()),
+        u32::from_le_bytes(key_bytes[4..8].try_into().unwrap()),
+    ];
+
+    let mk_bounds = |lo: i64, hi: i64, source: TimeSource| {
+        TimeBounds::new(
+            ForestTime::from_micros(lo),
+            ForestTime::from_micros(hi),
+            TimeEvidence {
+                source,
+                receipt: None,
+            },
+        )
+        .unwrap()
+    };
+
+    for i in 0u64..10_000 {
+        let w0 = philox4x32_10([i as u32, (i >> 32) as u32, 0, 0], key);
+        let w1 = philox4x32_10([i as u32, (i >> 32) as u32, 1, 0], key);
+
+        let v_lo = i64::from(w0[0] % 100_000);
+        let v_hi = v_lo + 1 + i64::from(w0[1] % 20_000);
+        let a_lo = i64::from(w0[2] % 100_000);
+        let a_hi = a_lo + i64::from(w0[3] % 5_000);
+
+        let (r_lo, r_hi) = match i % 12 {
+            // Quarter of cases force exact boundaries and overlaps:
+            0 => (a_lo - i64::from(w1[0] % 500), a_lo), // recorded.hi == available.lo
+            1 => (v_lo - i64::from(w1[0] % 500), v_lo), // recorded.hi == valid.lo
+            2 => {
+                // overlap: recorded.lo < available.lo <= recorded.hi
+                let lo = a_lo - 1 - i64::from(w1[0] % 500);
+                let hi = a_lo + i64::from(w1[1] % 500);
+                (lo, hi)
+            }
+            _ => {
+                let lo = i64::from(w1[0] % 100_000);
+                let hi = lo + i64::from(w1[1] % 5_000);
+                (lo, hi)
+            }
+        };
+
+        let valid =
+            Interval::new(ForestTime::from_micros(v_lo), ForestTime::from_micros(v_hi)).unwrap();
+        let available = mk_bounds(a_lo, a_hi, TimeSource::Publisher);
+        let recorded = mk_bounds(r_lo, r_hi, TimeSource::Witness);
+
+        let avail_ok = counts(RegistrationRule::Availability, valid, available, recorded);
+        let strict_ok = counts(RegistrationRule::Strict, valid, available, recorded);
+
+        assert_eq!(avail_ok, recorded.hi < available.lo);
+        assert_eq!(
+            strict_ok,
+            recorded.hi < available.lo && recorded.hi < *valid.lo()
+        );
+        // Strict never counts where availability does not.
+        if strict_ok {
+            assert!(avail_ok);
+        }
+
+        // Monotonicity: moving recorded later never turns a non-count into a count.
+        let shift = 1 + i64::from(w1[2] % 10_000);
+        let later = mk_bounds(r_lo + shift, r_hi + shift, TimeSource::Witness);
+        if !avail_ok {
+            assert!(!counts(
+                RegistrationRule::Availability,
+                valid,
+                available,
+                later
+            ));
+        }
+        if !strict_ok {
+            assert!(!counts(RegistrationRule::Strict, valid, available, later));
+        }
+    }
 }
 
 #[cfg(test)]
@@ -497,7 +613,6 @@ mod tests {
         fn subcontext_pooling_rule_golden() {
             let got = pooling_rule_digest(POOLING_P8.as_bytes()).unwrap();
             assert_eq!(got.to_string(), POOLING_ID);
-            // Non-canonical JSON must refuse 218.
             assert!(pooling_rule_digest(b"{ \"a\": 1 }").is_err());
         }
 
@@ -591,7 +706,10 @@ mod tests {
             let legacy = LegacyAuthorSegment(raw_digest);
             let bytes = legacy.p8_bytes();
             let decoded = StoredSegment::from_p8(&bytes).unwrap();
-            assert_eq!(decoded, StoredSegment::LegacyV1(LegacyAuthorSegment(raw_digest)));
+            assert_eq!(
+                decoded,
+                StoredSegment::LegacyV1(LegacyAuthorSegment(raw_digest))
+            );
             assert_eq!(LegacyAuthorSegment::from_p8(&bytes).unwrap().0, raw_digest);
         }
 
@@ -614,11 +732,9 @@ mod tests {
                 })
                 .collect();
 
-            // 9 v2 members alone succeed.
             let accepted = check_pooling_members(&members).unwrap();
             assert_eq!(accepted.len(), 9);
 
-            // Adding 1 legacy v1 member refuses FFOREST-REF-229, exit 3, naming the v1 record.
             let legacy_rec = d(0xEE);
             members.push(PoolingMember {
                 record: legacy_rec,

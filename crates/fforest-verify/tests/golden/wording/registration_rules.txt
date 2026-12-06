@@ -1,0 +1,4 @@
+strict=foresight
+availability_before_valid=projection
+availability_at_valid=nowcast
+availability_after_valid=nowcast

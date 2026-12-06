@@ -22,10 +22,14 @@ environment or random source.
 analogues). The forestry `monitors::PairwiseRace` and `monitors::BlockPair` now fold frozen
 forecast-score and coverage units with explicit null contracts and conservative missingness (partial BD-274).
 `monitors::DriftMonitor` adds sequential randomized ranks, conservative wealth enclosures and
-strict random-material audit replay (partial BD-650). Other forestry monitor variants, continuous
-distribution scores, the floored log diagnostic, the complete `ScoringRule` codec, forecast admission,
-settlement receipts and the testpit/gate layers remain pending. This does not close BD-273, BD-274,
-BD-650 or any milestone.
+strict random-material audit replay (partial BD-650).
+`scores::rule` adds the frozen `ScoringRule` codec (`LossSpan`, `SlotWeights`, `Span`, `ScoringRule`),
+and `forecast::{record, study, rules, pairing, resolution}` add `FMT-FCST-1/2`, `FMT-STUDY-1`,
+`FMT-RESOLVE-1`, `counts`/`rule_wording` (ADR-FCST-02), `pairable`/`paired_difference` (ADR-FCST-01),
+and `order_release`/`scoring_choice`/`void_for_status` (ADR-FCST-03; partial BD-277/278/279/281).
+Other forestry monitor variants, continuous distribution scores, the floored log diagnostic,
+settlement receipts, and external BD-116 bootchain oracle vectors remain pending. This does not
+close BD-273, BD-274, BD-277..282, BD-650 or any milestone.
 
 ### Forestry moment monitor integration (partial BD-274)
 
@@ -215,6 +219,16 @@ B3D-WP-02a-02/-08/-26, B3D-LEAD-02, B3D-WP-08-39):
   (`SegmentKey::for_forecaster`); no conversion from `Principal` or `LegacyAuthorSegment` exists
   (compile-fail verified). `check_pooling_members` refuses `FFOREST-REF-229` (exit 3), naming the
   v1 record digest, if and only if any member decodes as `LegacyAuthorSegment`.
+
+### Forecast records, studies, registration rules, pairing and resolution (BD-277, BD-278, BD-279, BD-281)
+
+- **`scores::rule`:** `LossSpan` (strictly positive `Ratio`, zero bare `f64` API parameters), `SlotWeights`, `Span`, `ScoringRule` (`Crps`, `Brier`, `Interval`, `Log`, `AuctionOutcome`), plus P-8 `Canonical` codecs for `AuctionStatus`, `StatusSet`, and `PriceNorm`.
+- **`forecast::record` (`FMT-FCST-1/2`, BD-277):** `PUBLIC_TENANT`, `public_tenant()`, `public_real_world()`, `RegistrationRule`, `Question` / `question_id` (`derive_key("FMT-QUESTION-1")`), `ForecastRecord` (`encode_v2`/`decode_v2`/`decode_v2_with_codes`/`decode_v2_for_question`), `ForecastRecordV1` (`encode_v1`/`decode_v1`), `ForecastRecordSansWorld` (`encode_without_world`/`decode_without_world`), `forecast_id` (`derive_key("FMT-FCST-2")`), `forecast_id_v1` (`derive_key("FMT-FCST-1")`), and `require_predictive_law` / `require_predictive_law_for_record` (`FFOREST-REF-239`, rejecting bare `Projected`, zero-scale distributions, missing `Dirac` CAS basis, and invalid `AuctionOutcome` `status_p`).
+- **`forecast::study` (`FMT-STUDY-1`, BD-277):** `UpdateDesign`, `TestRegime`, `MetricStatistic`, `LanePower`, `StudyPurpose`, `StudyRecord`, `study_id` (`derive_key("FMT-STUDY-1")`), `study_record_digest`, `encode_study`, `decode_study`, and `assign_update_units`.
+- **`forecast::rules` (ADR-FCST-02, BD-278):** `counts` (INV-FCST-1, `recorded.hi < available.lo` and for `Strict` also `recorded.hi < valid.lo`) and `rule_wording` (`Foresight`, `Projection`, `Nowcast`; golden in `tests/golden/wording/registration_rules.txt`).
+- **`forecast::pairing` (ADR-FCST-01, BD-279):** `is_baseline_author`, `parse_baseline_cli_token`, `pairable` (`FFOREST-REF-224`), `PairingObservation`, and `paired_difference` (`d = S(B, y) - S(F, y)` via L-02 `fforest_core::lift::det` and `scores`).
+- **`forecast::resolution` (`FMT-RESOLVE-1`, ADR-FCST-03, BD-281):** `ResolutionKind`, `Resolution`, `encode_resolution`, `decode_resolution`, `resolution_id` (`derive_key("FMT-RESOLVE-1")`), `SnapshotView`, `order_release`, `scoring_choice`, `void_for_status`, and `unpinned_snapshot_refusal`.
+  - Golden (`tests/golden/resolution/resolution_v1.{json,id}`): `8cc740e2c111f9f4741d0b2ba77cb2bb450c38f4be81c863d6bb29f853c22d26`.
 
 ### Convergence to authoritative formats
 

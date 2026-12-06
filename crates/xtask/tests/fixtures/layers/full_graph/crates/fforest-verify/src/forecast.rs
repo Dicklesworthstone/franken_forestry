@@ -24,6 +24,7 @@ use fforest_market::woodflow::MarketWoodflow;
 use fforest_mill::Mill;
 use fforest_obligations::Obligations;
 use fforest_schedule::Schedule;
+use crate::scores::VerifyScores;
 use fforest_woodflow::Woodflow;
 
 pub struct VerifyForecast;

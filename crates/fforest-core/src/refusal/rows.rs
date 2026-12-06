@@ -5,9 +5,9 @@ pub const OWNED_CODES: &[u16] = &[
     101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 113, 114, 115, 116, 117, 118, 119, 120,
     121, 122, 123, 160, 161, 165, 167, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221,
     222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240,
-    241, 242, 243, 244, 245, 246, 247, 248, 257, 258, 259, 304, 308, 316, 319, 325, 329, 330, 490,
-    491, 492, 526, 527, 529, 530, 531, 532, 533, 537, 538, 539, 613, 618, 625, 626, 627, 629, 701,
-    711,
+    241, 242, 243, 244, 245, 246, 247, 248, 256, 257, 258, 259, 270, 304, 308, 316, 319, 325, 329,
+    330, 490, 491, 492, 526, 527, 529, 530, 531, 532, 533, 537, 538, 539, 613, 618, 625, 626, 627,
+    629, 701, 711,
 ];
 pub(super) const REGISTERED_CODES: &[u16] = &[
     101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 113, 114, 115, 116, 117, 118, 119, 120,
@@ -97,9 +97,11 @@ pub const REF_245: RefusalCode = RefusalCode(245);
 pub const REF_246: RefusalCode = RefusalCode(246);
 pub const REF_247: RefusalCode = RefusalCode(247);
 pub const REF_248: RefusalCode = RefusalCode(248);
+pub const REF_256: RefusalCode = RefusalCode(256);
 pub const REF_257: RefusalCode = RefusalCode(257);
 pub const REF_258: RefusalCode = RefusalCode(258);
 pub const REF_259: RefusalCode = RefusalCode(259);
+pub const REF_270: RefusalCode = RefusalCode(270);
 pub const REF_304: RefusalCode = RefusalCode(304);
 pub const REF_308: RefusalCode = RefusalCode(308);
 pub const REF_316: RefusalCode = RefusalCode(316);
@@ -1101,6 +1103,21 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             retired_by: vec![],
         },
         RefusalRow {
+            code: RefusalCode(256),
+            name: "ModelPriorAsObservation (exit 3): model-based, imputed or simulated product promoted to Measured claim".into(),
+            exit: ExitCode(3),
+            retryable: false,
+            retry_after_s: None,
+            owner: "33.6".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-256".into()),
+            what: "ModelPriorAsObservation (exit 3): model-based, imputed or simulated product promoted to Measured claim".into(),
+            fix_hint: "Re-bind to an admitted observation source (DirectMeasurement, AdministrativeReport, DesignBasedEstimate, or SensorRetrieval); inspect fforest data catalog --role observation.".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
             code: RefusalCode(257),
             name: "FiaEvalidAggregationError (exit 3): FIADB query without EVALID or summing across EVALIDs".into(),
             exit: ExitCode(3),
@@ -1141,6 +1158,21 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             docs: DocAnchor("robot-docs#FFOREST-REF-259".into()),
             what: "SyntheticFixtureInRealGate (exit 8): synthetic: true or Transferred Landbase in real gate".into(),
             fix_hint: "Re-run the Reconciliation or real gate against non-synthetic mirrored observations rather than synthetic or transferred fixtures.".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
+            code: RefusalCode(270),
+            name: "VintageRevisionConflict (exit 6): retroactive source revision conflicts with bound OutcomeVintageRule".into(),
+            exit: ExitCode(6),
+            retryable: false,
+            retry_after_s: None,
+            owner: "33.6".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-270".into()),
+            what: "VintageRevisionConflict (exit 6): retroactive source revision conflicts with bound OutcomeVintageRule".into(),
+            fix_hint: "Resolve on bound snapshot_sha256; log revision separately.".into(),
             alternatives: Vec::new(),
             alt_exits: vec![],
             retired_by: vec![],

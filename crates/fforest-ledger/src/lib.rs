@@ -3,6 +3,7 @@
 pub mod bundle;
 pub mod cas;
 mod ed25519;
+pub mod forecast_registry;
 pub mod humanact;
 pub mod intake;
 pub mod ledger;

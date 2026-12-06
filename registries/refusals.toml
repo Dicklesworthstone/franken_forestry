@@ -1438,7 +1438,12 @@ retired_by = []
 code = "FFOREST-REF-256"
 name = "ModelPriorAsObservation (exit 3): model-based, imputed or simulated product promoted to Measured claim"
 exit = 3
+retryable = false
 owner = "33.6"
+docs = "robot-docs#FFOREST-REF-256"
+what = "ModelPriorAsObservation (exit 3): model-based, imputed or simulated product promoted to Measured claim"
+fix_hint = "Re-bind to an admitted observation source (DirectMeasurement, AdministrativeReport, DesignBasedEstimate, or SensorRetrieval); inspect fforest data catalog --role observation."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]
@@ -1552,7 +1557,12 @@ retired_by = []
 code = "FFOREST-REF-270"
 name = "VintageRevisionConflict (exit 6): retroactive source revision conflicts with bound OutcomeVintageRule"
 exit = 6
+retryable = false
 owner = "33.6"
+docs = "robot-docs#FFOREST-REF-270"
+what = "VintageRevisionConflict (exit 6): retroactive source revision conflicts with bound OutcomeVintageRule"
+fix_hint = "Resolve on bound snapshot_sha256; log revision separately."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]

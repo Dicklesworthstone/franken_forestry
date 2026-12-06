@@ -336,11 +336,19 @@ NL-13 `ConversionCard` ceiling = `card.evidence()` and `transform = CardRef`; IN
 require shared `RealizationSpaceId` and aligned `r` (else `FFOREST-REF-244`, exit 3, naming both space IDs
 and first misaligned `r`); provenance spills sorted edges to `cas_edges` past 64 inputs.
 
+### Capability-gated leaf mint and canonical representation codec (BD-277, BD-281)
+
+`TransformCap::leaf` is exported strictly for capability-gated S1/ingest leaf claim minting
+(`fforest-ingest`, `fforest-ledger`, `fforest-landbase::coverage`; enforced by `xtask check-caps`,
+B3D-WP-01a-55). `claim::representation::Representation::{to_canonical_value, from_canonical_value}`
+exposes the checked P-8 `Value` codec for K4 `FMT-FCST-2` forecast records without duplicating the
+representation serializer.
+
 ### Frozen M0 public API (BD-059)
 
 Pinned toolchain rustdoc JSON listing (`xtask api-listing fforest-claim`, B3D-WP-01b-18):
 
-- `api-listing fforest-claim sha256:d92f2862846d4ae9f069a7d8b7627a1b80cd62c95deb1f9638704827d91a53db`
+- `api-listing fforest-claim sha256:904f2a4395cfe21a3c9424d2f18e467e561c46dd7a506bfd876395b2b287f98e`
 
 ```api-listing
 const fforest_claim::DISCLAIMER const: &str
@@ -598,6 +606,7 @@ fn fforest_claim::SystemText::plain impl<'a> fforest_claim::envelope_summary::no
 fn fforest_claim::TransformCap::assertion fn(transform: fforest_core::ids::Digest32) -> Self
 fn fforest_claim::TransformCap::ceiling fn(&self) -> &fforest_core::units::evidence::EvidenceClass
 fn fforest_claim::TransformCap::enclosure_certified const fn(&self) -> bool
+fn fforest_claim::TransformCap::leaf fn(transform: fforest_core::ids::Digest32, ceiling: fforest_core::units::evidence::EvidenceClass, enclosure_certified: bool) -> Self
 fn fforest_claim::TransformCap::transform const fn(&self) -> fforest_core::ids::Digest32
 fn fforest_claim::UuFloorRow::validate fn(&self) -> core::result::Result<(), fforest_core::canonical::Error>
 fn fforest_claim::UuKind::as_str const fn(self) -> &'static str
@@ -764,8 +773,10 @@ fn fforest_claim::claim::ProvenanceNode::resolve fn<'a>(&'a self, spill_payload:
 fn fforest_claim::claim::ProvenanceNode::transform fn(&self) -> fforest_core::ids::Digest32
 fn fforest_claim::claim::Representation::check fn(&self) -> core::result::Result<(), fforest_claim::claim::representation::ClaimShapeError>
 fn fforest_claim::claim::Representation::check_unit fn(&self, expected: fforest_core::units::MeasUnit) -> core::result::Result<(), fforest_claim::claim::representation::ClaimShapeError>
+fn fforest_claim::claim::Representation::from_canonical_value fn(value: &fforest_core::canonical::Value, table: &fforest_claim::claim::representation::CodeClassTable) -> core::result::Result<Self, fforest_claim::claim::representation::ClaimShapeError>
 fn fforest_claim::claim::Representation::from_p8 fn(bytes: &[u8], table: &fforest_claim::claim::representation::CodeClassTable) -> core::result::Result<Self, fforest_core::refusal::Refusal>
 fn fforest_claim::claim::Representation::p8_bytes fn(&self) -> core::result::Result<alloc::vec::Vec<u8>, fforest_claim::claim::representation::ClaimShapeError>
+fn fforest_claim::claim::Representation::to_canonical_value fn(&self) -> core::result::Result<fforest_core::canonical::Value, fforest_claim::claim::representation::ClaimShapeError>
 fn fforest_claim::claim::ResolvedProvenance::class_inputs impl fforest_claim::claim::provenance::ResolvedProvenance<'_> :: fn(&self) -> impl core::iter::traits::iterator::Iterator<Item = &fforest_claim::claim::provenance::ProvenanceEdge>
 fn fforest_claim::claim::ResolvedProvenance::edges impl fforest_claim::claim::provenance::ResolvedProvenance<'_> :: fn(&self) -> &[fforest_claim::claim::provenance::ProvenanceEdge]
 fn fforest_claim::claim::ResolvedProvenance::node impl fforest_claim::claim::provenance::ResolvedProvenance<'_> :: fn(&self) -> &fforest_claim::claim::provenance::ProvenanceNode
@@ -774,6 +785,7 @@ fn fforest_claim::claim::Support::validate fn(&self) -> core::result::Result<(),
 fn fforest_claim::claim::TransformCap::assertion fn(transform: fforest_core::ids::Digest32) -> Self
 fn fforest_claim::claim::TransformCap::ceiling fn(&self) -> &fforest_core::units::evidence::EvidenceClass
 fn fforest_claim::claim::TransformCap::enclosure_certified const fn(&self) -> bool
+fn fforest_claim::claim::TransformCap::leaf fn(transform: fforest_core::ids::Digest32, ceiling: fforest_core::units::evidence::EvidenceClass, enclosure_certified: bool) -> Self
 fn fforest_claim::claim::TransformCap::transform const fn(&self) -> fforest_core::ids::Digest32
 fn fforest_claim::claim::VerifiedHumanAct::act const fn(&self) -> fforest_core::ids::HumanActId
 fn fforest_claim::claim::VerifiedHumanAct::scope const fn(&self) -> fforest_core::ids::Digest32
@@ -969,8 +981,10 @@ fn fforest_claim::claim::representation::CodeClassTable::contains fn(&self, clas
 fn fforest_claim::claim::representation::CodeClassTable::new fn(rows: alloc::vec::Vec<(fforest_core::ids::CodeClassId, alloc::collections::btree::set::BTreeSet<fforest_core::ids::CodeId>)>) -> core::result::Result<Self, fforest_claim::claim::representation::ClaimShapeError>
 fn fforest_claim::claim::representation::Representation::check fn(&self) -> core::result::Result<(), fforest_claim::claim::representation::ClaimShapeError>
 fn fforest_claim::claim::representation::Representation::check_unit fn(&self, expected: fforest_core::units::MeasUnit) -> core::result::Result<(), fforest_claim::claim::representation::ClaimShapeError>
+fn fforest_claim::claim::representation::Representation::from_canonical_value fn(value: &fforest_core::canonical::Value, table: &fforest_claim::claim::representation::CodeClassTable) -> core::result::Result<Self, fforest_claim::claim::representation::ClaimShapeError>
 fn fforest_claim::claim::representation::Representation::from_p8 fn(bytes: &[u8], table: &fforest_claim::claim::representation::CodeClassTable) -> core::result::Result<Self, fforest_core::refusal::Refusal>
 fn fforest_claim::claim::representation::Representation::p8_bytes fn(&self) -> core::result::Result<alloc::vec::Vec<u8>, fforest_claim::claim::representation::ClaimShapeError>
+fn fforest_claim::claim::representation::Representation::to_canonical_value fn(&self) -> core::result::Result<fforest_core::canonical::Value, fforest_claim::claim::representation::ClaimShapeError>
 fn fforest_claim::claim::state::AbsenceClass::state fn(self) -> fforest_claim::claim::state::KnowledgeState
 fn fforest_claim::claim::state::KnowledgeState::as_str const fn(self) -> &'static str
 fn fforest_claim::claim::state::KnowledgeState::join fn(self, other: Self) -> Self

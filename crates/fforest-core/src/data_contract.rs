@@ -15,6 +15,7 @@ mod fia;
 mod notice;
 mod objective;
 mod qoe;
+mod resolver;
 mod rights;
 mod treemap;
 
@@ -32,6 +33,10 @@ pub use objective::{
     RiskBudget, RiskPreference,
 };
 pub use qoe::{QoeCheckReport, QoeFindingKind, QoeFlag, ValuationBasis};
+pub use resolver::{
+    Cadence, EvidenceMethod, OutcomeVintageRule, ProductRecord, ResolverSourceSpec,
+    admits_measured, admits_measured_product,
+};
 pub use rights::{IncomeClass, IncomeStream, RightKind, RightsBundle};
 pub use treemap::TreeMapStandPrior;
 

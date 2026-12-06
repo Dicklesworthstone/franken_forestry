@@ -16,6 +16,7 @@ mod finite;
 mod interval;
 mod race;
 mod rational;
+mod rule;
 mod unit;
 
 pub use auction::{
@@ -28,6 +29,7 @@ pub use race::{MAX_RACE_SLOTS, RaceEstimand, RaceInput, RaceObservation, RaceRos
 pub use rational::{
     PairedLossBounds, brier_pair_bounds, crps_exact, crps_pair_bounds_exact, interval_score_exact,
 };
+pub use rule::{LossSpan, ScoringRule, SlotWeights, Span};
 pub use unit::{ForecastPair, ForecastRaceUnit, RaceResult, RaceScaling};
 
 use fforest_core::{

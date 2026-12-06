@@ -309,6 +309,22 @@ impl Representation {
         Ok(canonical::encode(&self.to_value())?)
     }
 
+    /// Checked P-8 canonical [`Value`] representation for embedding inside
+    /// higher-layer P-8 formats such as `FMT-FCST-2` (BD-277).
+    pub fn to_canonical_value(&self) -> Result<Value, ClaimShapeError> {
+        self.check()?;
+        Ok(self.to_value())
+    }
+
+    /// Decode a [`Representation`] from a parsed P-8 [`Value`], verifying
+    /// `Category` membership against `table`.
+    pub fn from_canonical_value(
+        value: &Value,
+        table: &CodeClassTable,
+    ) -> Result<Self, ClaimShapeError> {
+        Self::from_value(value, table)
+    }
+
     /// Decode structural data, checking Category membership against the
     /// supplied table. Call `check_unit` when attaching it to a claim.
     /// This P-8 view is not the FMT-CLAIM-1/2 binary body codec.

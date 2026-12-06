@@ -66,13 +66,29 @@ impl RefusalCode {
 
 /// Select a completed, live code at compile time.
 ///
-/// Unknown and retired codes do not compile in const expressions.
+/// Unknown, row-less and retired codes do not compile in const expressions, while
+/// live completed data-lane codes (`275`, `276`, `410`, `553`) compile cleanly:
 ///
+/// ```
+/// const REVOKED: fforest_core::refusal::RefusalCode = fforest_core::refusal::code(275);
+/// const CONFLICT: fforest_core::refusal::RefusalCode = fforest_core::refusal::code(276);
+/// assert_eq!(REVOKED, fforest_core::refusal::REF_275);
+/// assert_eq!(CONFLICT, fforest_core::refusal::REF_276);
+/// ```
 /// ~~~compile_fail
 /// const INVALID: fforest_core::refusal::RefusalCode = fforest_core::refusal::code(112);
 /// ~~~
 /// ~~~compile_fail
 /// const RETIRED: fforest_core::refusal::RefusalCode = fforest_core::refusal::code(227);
+/// ~~~
+/// ~~~compile_fail
+/// const UNREGISTERED_277: fforest_core::refusal::RefusalCode = fforest_core::refusal::code(277);
+/// ~~~
+/// ~~~compile_fail
+/// const ROWLESS_556: fforest_core::refusal::RefusalCode = fforest_core::refusal::code(556);
+/// ~~~
+/// ~~~compile_fail
+/// const RETIRED_263: fforest_core::refusal::RefusalCode = fforest_core::refusal::code(263);
 /// ~~~
 pub const fn code(n: u16) -> RefusalCode {
     let mut i = 0;

@@ -21,7 +21,7 @@ use fforest_claim::claim::codec::{DecodedClaim, decode_with_table};
 use fforest_claim::claim::representation::{CodeClass, CodeClassTable, Representation};
 use fforest_claim::claim::support::{SpatialSupport, TemporalSupport};
 use fforest_core::data_contract::{
-    Cadence, EvidenceMethod, OutcomeVintageRule, ProductRecord, ResolverSourceSpec, RowState,
+    Cadence, EvidenceMethod, OutcomeVintageRule, OutcomeProductRecord, ResolverSourceSpec, RowState,
 };
 use fforest_core::ids::{
     Anchor, AnchorPoint, AnchorRef, BaselineId, CELL_FCST, CodeClassId, CodeId, Digest32, EvalId,
@@ -1224,7 +1224,7 @@ fn bd278_register_rules_222_cases() {
         rows: vec![SnapshotOutcomeRow {
             series: q.series.clone(),
             valid: q.target,
-            product: ProductRecord {
+            product: OutcomeProductRecord {
                 product_id: "ttpt-obs".into(),
                 source_key: "tx.tfs.ttpt".into(),
                 method: EvidenceMethod::AdministrativeReport,
@@ -1248,7 +1248,7 @@ fn bd278_register_rules_222_cases() {
         rows: vec![SnapshotOutcomeRow {
             series: SeriesId("other-series".into()),
             valid: q.target,
-            product: ProductRecord {
+            product: OutcomeProductRecord {
                 product_id: "ttpt-obs".into(),
                 source_key: "tx.tfs.ttpt".into(),
                 method: EvidenceMethod::AdministrativeReport,
@@ -1795,7 +1795,7 @@ fn bd281_resolution_georgia_restatement_void_and_guards() {
             rows: vec![SnapshotOutcomeRow {
                 series: ga_q.series.clone(),
                 valid: ga_q.target,
-                product: ProductRecord {
+                product: OutcomeProductRecord {
                     product_id: "ga-fia-evalid".into(),
                     source_key: "usfs.fia".into(),
                     method,
@@ -1941,7 +1941,7 @@ fn bd281_non_obs_256_agent_256_void_and_award_priced() {
         rows: vec![SnapshotOutcomeRow {
             series: q_model.series.clone(),
             valid: q_model.target,
-            product: ProductRecord {
+            product: OutcomeProductRecord {
                 product_id: "treemap-imputed".into(),
                 source_key: "tx.tfs.ttpt".into(),
                 method: EvidenceMethod::ModelBasedEstimate,
@@ -2001,7 +2001,7 @@ fn bd281_non_obs_256_agent_256_void_and_award_priced() {
         rows: vec![SnapshotOutcomeRow {
             series: q_agent.series.clone(),
             valid: q_agent.target,
-            product: ProductRecord {
+            product: OutcomeProductRecord {
                 product_id: "ttpt-admin".into(),
                 source_key: "tx.tfs.ttpt".into(),
                 method: EvidenceMethod::AdministrativeReport,
@@ -2058,7 +2058,7 @@ fn bd281_non_obs_256_agent_256_void_and_award_priced() {
         rows: vec![SnapshotOutcomeRow {
             series: q_no.series.clone(),
             valid: q_no.target,
-            product: ProductRecord {
+            product: OutcomeProductRecord {
                 product_id: "ids-sensor".into(),
                 source_key: "tx.tfs.ttpt".into(),
                 method: EvidenceMethod::SensorRetrieval,
@@ -2162,7 +2162,7 @@ fn bd281_non_obs_256_agent_256_void_and_award_priced() {
             rows: vec![SnapshotOutcomeRow {
                 series: q_lot.series.clone(),
                 valid: q_lot.target,
-                product: ProductRecord {
+                product: OutcomeProductRecord {
                     product_id: "bcts-lot".into(),
                     source_key: "tx.tfs.ttpt".into(),
                     method: EvidenceMethod::AdministrativeReport,
@@ -2263,7 +2263,7 @@ fn bd281_final_revision_at_horizon_preserves_first_availability() {
             rows: vec![SnapshotOutcomeRow {
                 series: q.series.clone(),
                 valid: q.target,
-                product: ProductRecord {
+                product: OutcomeProductRecord {
                     product_id: "ga-lag".into(),
                     source_key: "usfs.fia".into(),
                     method: EvidenceMethod::AdministrativeReport,
@@ -2447,7 +2447,7 @@ fn bd282_eligibility_real_shadow_replay_sim_and_attacks() {
         rows: vec![SnapshotOutcomeRow {
             series: q.series.clone(),
             valid: q.target,
-            product: ProductRecord {
+            product: OutcomeProductRecord {
                 product_id: "ttpt-obs".into(),
                 source_key: "tx.tfs.ttpt".into(),
                 method: EvidenceMethod::AdministrativeReport,

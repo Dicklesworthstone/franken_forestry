@@ -17,6 +17,7 @@ pub use ratify::{
     PlanLineRef, Ratification, Signature,
 };
 
+use crate::canonical::{Canonical, Error as CanonicalError, Value, obj, require_fields, variant};
 pub use crate::data_contract::{
     AllowedUse, BanReason, IsolationBoundary, LicenceJoinError, LicenceSet, LicenceTier,
     LicenceTierKey, NoticeEntry, SourceObligation, Untrusted,
@@ -104,6 +105,210 @@ impl Label {
                 .cloned()
                 .collect(),
             statutory: self.statutory.union(&other.statutory).copied().collect(),
+        })
+    }
+}
+
+impl Canonical for LabelTier {
+    fn to_value(&self) -> Value {
+        Value::str(match self {
+            Self::Public => "Public",
+            Self::Internal => "Internal",
+            Self::Venture => "Venture",
+            Self::Mnpi => "Mnpi",
+        })
+    }
+
+    fn from_value(value: &Value) -> Result<Self, CanonicalError> {
+        match value.as_str() {
+            Some("Public") => Ok(Self::Public),
+            Some("Internal") => Ok(Self::Internal),
+            Some("Venture") => Ok(Self::Venture),
+            Some("Mnpi") => Ok(Self::Mnpi),
+            _ => Err(CanonicalError::new(0, "invalid LabelTier")),
+        }
+    }
+}
+
+impl Canonical for BasketSide {
+    fn to_value(&self) -> Value {
+        Value::str(match self {
+            Self::Buy => "Buy",
+            Self::Sell => "Sell",
+        })
+    }
+
+    fn from_value(value: &Value) -> Result<Self, CanonicalError> {
+        match value.as_str() {
+            Some("Buy") => Ok(Self::Buy),
+            Some("Sell") => Ok(Self::Sell),
+            _ => Err(CanonicalError::new(0, "invalid BasketSide")),
+        }
+    }
+}
+
+impl Canonical for StatutoryFlag {
+    fn to_value(&self) -> Value {
+        Value::str(match self {
+            Self::FiaTpoProtected => "FiaTpoProtected",
+            Self::ParcelPiiStripped => "ParcelPiiStripped",
+            Self::RealEntityAnalog => "RealEntityAnalog",
+        })
+    }
+
+    fn from_value(value: &Value) -> Result<Self, CanonicalError> {
+        match value.as_str() {
+            Some("FiaTpoProtected") => Ok(Self::FiaTpoProtected),
+            Some("ParcelPiiStripped") => Ok(Self::ParcelPiiStripped),
+            Some("RealEntityAnalog") => Ok(Self::RealEntityAnalog),
+            _ => Err(CanonicalError::new(0, "invalid StatutoryFlag")),
+        }
+    }
+}
+
+impl Canonical for SubjectScope {
+    fn to_value(&self) -> Value {
+        obj([
+            ("basket", self.basket.to_value()),
+            ("tracts", self.tracts.to_value()),
+            ("units", self.units.to_value()),
+        ])
+    }
+
+    fn from_value(value: &Value) -> Result<Self, CanonicalError> {
+        require_fields(value, &["basket", "tracts", "units"])?;
+        Ok(Self {
+            units: Vec::<UnitId>::from_value(value.get("units").expect("checked"))?,
+            tracts: Vec::<TractId>::from_value(value.get("tracts").expect("checked"))?,
+            basket: Option::<BasketId>::from_value(value.get("basket").expect("checked"))?,
+        })
+    }
+}
+
+impl Canonical for PossessionMode {
+    fn to_value(&self) -> Value {
+        match self {
+            Self::Custodial => Value::str("Custodial"),
+            Self::ReferenceOnly { hash, locator } => variant(
+                "ReferenceOnly",
+                obj([("hash", hash.to_value()), ("locator", locator.to_value())]),
+            ),
+        }
+    }
+
+    fn from_value(value: &Value) -> Result<Self, CanonicalError> {
+        if value.as_str() == Some("Custodial") {
+            return Ok(Self::Custodial);
+        }
+        let fields = value
+            .as_object()
+            .filter(|f| f.len() == 1)
+            .ok_or_else(|| CanonicalError::new(0, "invalid PossessionMode"))?;
+        match fields[0].0.as_str() {
+            "ReferenceOnly" => {
+                require_fields(&fields[0].1, &["hash", "locator"])?;
+                Ok(Self::ReferenceOnly {
+                    hash: Digest32::from_value(fields[0].1.get("hash").expect("checked"))?,
+                    locator: String::from_value(fields[0].1.get("locator").expect("checked"))?,
+                })
+            }
+            _ => Err(CanonicalError::new(0, "unknown PossessionMode variant")),
+        }
+    }
+}
+
+impl Canonical for OcapEntry {
+    fn to_value(&self) -> Value {
+        obj([
+            ("agreement", self.agreement.to_value()),
+            ("mode", self.mode.to_value()),
+            ("nation", self.nation.to_value()),
+            ("rights", self.rights.to_value()),
+            ("scope", self.scope.to_value()),
+        ])
+    }
+
+    fn from_value(value: &Value) -> Result<Self, CanonicalError> {
+        require_fields(value, &["agreement", "mode", "nation", "rights", "scope"])?;
+        Ok(Self {
+            nation: NationId::from_value(value.get("nation").expect("checked"))?,
+            agreement: Option::<Digest32>::from_value(value.get("agreement").expect("checked"))?,
+            mode: PossessionMode::from_value(value.get("mode").expect("checked"))?,
+            scope: SubjectScope::from_value(value.get("scope").expect("checked"))?,
+            rights: BTreeSet::<String>::from_value(value.get("rights").expect("checked"))?,
+        })
+    }
+}
+
+impl Canonical for Label {
+    fn to_value(&self) -> Value {
+        let basket_sides = Value::Array(
+            self.basket_sides
+                .iter()
+                .map(|(b, s)| Value::Array(vec![b.to_value(), s.to_value()]))
+                .collect(),
+        );
+        obj([
+            ("basket_sides", basket_sides),
+            ("funds", self.funds.to_value()),
+            ("licences", self.licences.to_value()),
+            ("ndas", self.ndas.to_value()),
+            ("ocap", self.ocap.to_value()),
+            ("statutory", self.statutory.to_value()),
+            ("tenants", self.tenants.to_value()),
+            ("tier", self.tier.to_value()),
+            ("walls", self.walls.to_value()),
+        ])
+    }
+
+    fn from_value(value: &Value) -> Result<Self, CanonicalError> {
+        require_fields(
+            value,
+            &[
+                "basket_sides",
+                "funds",
+                "licences",
+                "ndas",
+                "ocap",
+                "statutory",
+                "tenants",
+                "tier",
+                "walls",
+            ],
+        )?;
+        let raw_pairs = value
+            .get("basket_sides")
+            .and_then(Value::as_array)
+            .ok_or_else(|| CanonicalError::new(0, "Label.basket_sides must be an array"))?;
+        let mut pairs = Vec::with_capacity(raw_pairs.len());
+        for item in raw_pairs {
+            let pair = item
+                .as_array()
+                .filter(|p| p.len() == 2)
+                .ok_or_else(|| CanonicalError::new(0, "basket_sides entry must be [basket, side]"))?;
+            pairs.push((
+                BasketId::from_value(&pair[0])?,
+                BasketSide::from_value(&pair[1])?,
+            ));
+        }
+        if pairs.windows(2).any(|w| w[0] >= w[1]) {
+            return Err(CanonicalError::new(
+                0,
+                "Label.basket_sides must be unique and ascending by Ord",
+            ));
+        }
+        Ok(Self {
+            tier: LabelTier::from_value(value.get("tier").expect("checked"))?,
+            tenants: BTreeSet::<TenantId>::from_value(value.get("tenants").expect("checked"))?,
+            funds: BTreeSet::<FundId>::from_value(value.get("funds").expect("checked"))?,
+            walls: BTreeSet::<WallId>::from_value(value.get("walls").expect("checked"))?,
+            ndas: BTreeSet::<NdaId>::from_value(value.get("ndas").expect("checked"))?,
+            licences: LicenceSet::from_value(value.get("licences").expect("checked"))?,
+            ocap: BTreeSet::<OcapEntry>::from_value(value.get("ocap").expect("checked"))?,
+            basket_sides: pairs.into_iter().collect(),
+            statutory: BTreeSet::<StatutoryFlag>::from_value(
+                value.get("statutory").expect("checked"),
+            )?,
         })
     }
 }

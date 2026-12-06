@@ -1,14 +1,26 @@
-//! §33.4 resolver source specification, outcome vintage rules, and G-DATA-OBS
-//! observation admission (`OutcomeVintageRule`, `Cadence`, `ResolverSourceSpec`,
-//! `EvidenceMethod`, `ProductRecord`, `admits_measured`; BD-096/BD-108/BD-281).
+//! §33.4 resolver source specification, outcome vintage rules, product records, and
+//! G-DATA-OBS observation admission (`OutcomeVintageRule`, `Cadence`, `ResolverSourceSpec`,
+//! `EvidenceMethod`, `NativeSupport`, `ProductRecord`, `OutcomeProductRecord`,
+//! `admits_measured`, `admits_measured_product`, `admits_measured_outcome`;
+//! BD-090 / BD-096 / BD-108 / BD-281).
 //!
 //! Pure S0 data-contract types and canonical P-8 codecs: no I/O, no ledger access,
 //! and no placeholder resolver rows.
 
+use std::collections::BTreeSet;
+
 use crate::canonical::{Canonical, Error, Value, obj, require_fields, variant};
-use crate::ids::EvalId;
-use crate::refusal::{REF_256, Refusal};
+use crate::ids::{Digest32, EvalId};
+use crate::refusal::{REF_218, REF_256, Refusal};
 use crate::units::MeasurandId;
+
+fn trimmed_nonempty(value: &str) -> bool {
+    !value.is_empty() && value.trim() == value && !value.chars().any(char::is_control)
+}
+
+fn ref218(where_: &str) -> Refusal {
+    Refusal::at(REF_218, where_).expect("owned refusal 218")
+}
 
 /// §33.4 outcome vintage rule frozen into each `ForecastRecord` at registration.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -115,13 +127,14 @@ pub struct ResolverSourceSpec {
     pub expected_lag_days: (u32, u32),
     /// Release cadence.
     pub cadence: Cadence,
-    /// Optional intracluster correlation range prior `[lo, hi]`, `ASSUMED` until measured.
+    /// Optional intracluster correlation range prior `[lo, hi]` in `[0, 1]`, `ASSUMED` until measured.
     pub prior_rho: Option<(f64, f64)>,
 }
 
 impl ResolverSourceSpec {
-    /// Validate structural invariants (non-empty keys, ordered lag window, finite ordered `prior_rho`).
-    pub fn validate(&self) -> Result<(), Error> {
+    /// Validate structural invariants (non-empty keys, ordered lag window, finite ordered `prior_rho` in `[0, 1]`).
+    /// Refuses `FFOREST-REF-218` (exit 8) on any violation (§33.4, B3D-WP-03-20).
+    pub fn validate(&self) -> Result<(), Refusal> {
         for (field, value) in [
             ("source_key", &self.source_key),
             ("stream_id", &self.stream_id),
@@ -129,23 +142,17 @@ impl ResolverSourceSpec {
             ("cluster_unit", &self.cluster_unit),
             ("unit_basis", &self.unit_basis),
         ] {
-            if value.is_empty() || value.trim() != value || value.chars().any(char::is_control) {
-                return Err(Error::new(0, format!("invalid ResolverSourceSpec.{field}")));
+            if !trimmed_nonempty(value) {
+                return Err(ref218(&format!("data_contract.resolver_spec.{field}")));
             }
         }
         if self.expected_lag_days.0 > self.expected_lag_days.1 {
-            return Err(Error::new(
-                0,
-                "ResolverSourceSpec.expected_lag_days must satisfy lo <= hi",
-            ));
+            return Err(ref218("data_contract.resolver_spec.expected_lag_days"));
         }
         if let Some((lo, hi)) = self.prior_rho
-            && (!lo.is_finite() || !hi.is_finite() || lo > hi || lo < -1.0 || hi > 1.0)
+            && (!lo.is_finite() || !hi.is_finite() || lo < 0.0 || hi > 1.0 || lo > hi)
         {
-            return Err(Error::new(
-                0,
-                "ResolverSourceSpec.prior_rho must be finite and ordered within [-1, 1]",
-            ));
+            return Err(ref218("data_contract.resolver_spec.prior_rho"));
         }
         Ok(())
     }
@@ -217,7 +224,8 @@ impl Canonical for ResolverSourceSpec {
             cadence: Cadence::from_value(value.get("cadence").expect("checked"))?,
             prior_rho,
         };
-        spec.validate()?;
+        spec.validate()
+            .map_err(|_| Error::new(0, "invalid ResolverSourceSpec"))?;
         Ok(spec)
     }
 }
@@ -228,47 +236,165 @@ impl Canonical for ResolverSourceSpec {
 pub enum EvidenceMethod {
     /// Direct physical measurement of the claimed measurand.
     DirectMeasurement,
-    /// Administrative report of the claimed measurand itself (e.g. reported price or receipt).
-    AdministrativeReport,
-    /// Registered design-based population estimate (one pinned EVALID).
-    DesignBasedEstimate,
     /// Direct sensor retrieval of the retrieved quantity itself.
     SensorRetrieval,
-    /// Model-based, imputed, or simulated estimate (e.g. TreeMap, FSim, NIDRM, GEDI L4A/L4B):
-    /// never admitted as `Measured` (`FFOREST-REF-256`).
+    /// Registered design-based population estimate (one pinned EVALID).
+    DesignBasedEstimate,
+    /// Model-based estimate (e.g. GEDI L4A/L4B, NSVB): never admitted as `Measured` (`256`).
     ModelBasedEstimate,
-    /// Expert elicitation or judgment prior: never admitted as `Measured` (`FFOREST-REF-256`).
-    ExpertPrior,
+    /// Spatial imputation (e.g. TreeMap 30 m): never admitted as `Measured` (`256`).
+    Imputation,
+    /// Administrative report of the claimed measurand itself (e.g. reported price or receipt).
+    AdministrativeReport,
+    /// Simulation output (e.g. FSim, FVS): never admitted as `Measured` (`256`).
+    Simulation,
 }
 
 impl Canonical for EvidenceMethod {
     fn to_value(&self) -> Value {
         Value::str(match self {
             Self::DirectMeasurement => "DirectMeasurement",
-            Self::AdministrativeReport => "AdministrativeReport",
-            Self::DesignBasedEstimate => "DesignBasedEstimate",
             Self::SensorRetrieval => "SensorRetrieval",
+            Self::DesignBasedEstimate => "DesignBasedEstimate",
             Self::ModelBasedEstimate => "ModelBasedEstimate",
-            Self::ExpertPrior => "ExpertPrior",
+            Self::Imputation => "Imputation",
+            Self::AdministrativeReport => "AdministrativeReport",
+            Self::Simulation => "Simulation",
         })
     }
 
     fn from_value(value: &Value) -> Result<Self, Error> {
         match value.as_str() {
             Some("DirectMeasurement") => Ok(Self::DirectMeasurement),
-            Some("AdministrativeReport") => Ok(Self::AdministrativeReport),
-            Some("DesignBasedEstimate") => Ok(Self::DesignBasedEstimate),
             Some("SensorRetrieval") => Ok(Self::SensorRetrieval),
+            Some("DesignBasedEstimate") => Ok(Self::DesignBasedEstimate),
             Some("ModelBasedEstimate") => Ok(Self::ModelBasedEstimate),
-            Some("ExpertPrior") => Ok(Self::ExpertPrior),
+            Some("Imputation") => Ok(Self::Imputation),
+            Some("AdministrativeReport") => Ok(Self::AdministrativeReport),
+            Some("Simulation") => Ok(Self::Simulation),
             _ => Err(Error::new(0, "unknown EvidenceMethod variant")),
         }
     }
 }
 
-/// §33.4 product metadata record checked by G-DATA-OBS (`admits_measured_product`).
-#[derive(Clone, Debug, Eq, PartialEq)]
+/// §33.4 native spatial support as published (FS-02; metres).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NativeSupport {
+    pub cell_m: f64,
+    pub positional_rmse_m: Option<f64>,
+}
+
+impl NativeSupport {
+    pub fn validate(&self) -> Result<(), Refusal> {
+        if !self.cell_m.is_finite() || self.cell_m <= 0.0 {
+            return Err(ref218("data_contract.native_support.cell_m"));
+        }
+        if let Some(rmse) = self.positional_rmse_m
+            && (!rmse.is_finite() || rmse < 0.0)
+        {
+            return Err(ref218("data_contract.native_support.positional_rmse_m"));
+        }
+        Ok(())
+    }
+}
+
+impl Canonical for NativeSupport {
+    fn to_value(&self) -> Value {
+        obj([
+            ("cell_m", self.cell_m.to_value()),
+            ("positional_rmse_m", self.positional_rmse_m.to_value()),
+        ])
+    }
+
+    fn from_value(value: &Value) -> Result<Self, Error> {
+        require_fields(value, &["cell_m", "positional_rmse_m"])?;
+        let out = Self {
+            cell_m: f64::from_value(value.get("cell_m").expect("checked"))?,
+            positional_rmse_m: Option::<f64>::from_value(
+                value.get("positional_rmse_m").expect("checked"),
+            )?,
+        };
+        out.validate()
+            .map_err(|_| Error::new(0, "invalid NativeSupport"))?;
+        Ok(out)
+    }
+}
+
+/// §33.4 per-product metadata record in `DataSourceRecord` and `SourceRow` (ADR-DATA-06, BD-090).
+#[derive(Clone, Debug, PartialEq)]
 pub struct ProductRecord {
+    pub product_id: String,
+    pub fields: Vec<String>,
+    pub method: EvidenceMethod,
+    /// Instrument, retrieval or model error and covariance card CAS digest.
+    pub error_model: Option<Digest32>,
+    /// Calibration/training source ids; shared ids are one line of evidence (`273`).
+    pub lineage: BTreeSet<String>,
+    pub native: Option<NativeSupport>,
+}
+
+impl ProductRecord {
+    pub fn validate(&self) -> Result<(), Refusal> {
+        if !trimmed_nonempty(&self.product_id) {
+            return Err(ref218("data_contract.product.product_id"));
+        }
+        if self.fields.iter().any(|f| !trimmed_nonempty(f)) {
+            return Err(ref218("data_contract.product.fields"));
+        }
+        if self.lineage.iter().any(|id| !trimmed_nonempty(id)) {
+            return Err(ref218("data_contract.product.lineage"));
+        }
+        if let Some(native) = &self.native {
+            native.validate()?;
+        }
+        Ok(())
+    }
+}
+
+impl Canonical for ProductRecord {
+    fn to_value(&self) -> Value {
+        obj([
+            ("error_model", self.error_model.to_value()),
+            ("fields", self.fields.to_value()),
+            ("lineage", self.lineage.to_value()),
+            ("method", self.method.to_value()),
+            ("native", self.native.to_value()),
+            ("product_id", self.product_id.to_value()),
+        ])
+    }
+
+    fn from_value(value: &Value) -> Result<Self, Error> {
+        require_fields(
+            value,
+            &[
+                "error_model",
+                "fields",
+                "lineage",
+                "method",
+                "native",
+                "product_id",
+            ],
+        )?;
+        let out = Self {
+            product_id: String::from_value(value.get("product_id").expect("checked"))?,
+            fields: Vec::<String>::from_value(value.get("fields").expect("checked"))?,
+            method: EvidenceMethod::from_value(value.get("method").expect("checked"))?,
+            error_model: Option::<Digest32>::from_value(
+                value.get("error_model").expect("checked"),
+            )?,
+            lineage: BTreeSet::<String>::from_value(value.get("lineage").expect("checked"))?,
+            native: Option::<NativeSupport>::from_value(value.get("native").expect("checked"))?,
+        };
+        out.validate()
+            .map_err(|_| Error::new(0, "invalid ProductRecord"))?;
+        Ok(out)
+    }
+}
+
+/// Forecast-resolution outcome row product descriptor checked by `admits_measured_outcome`
+/// (`fforest-ledger::forecast_registry::resolve`, BD-281).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct OutcomeProductRecord {
     pub product_id: String,
     pub source_key: String,
     pub method: EvidenceMethod,
@@ -277,7 +403,7 @@ pub struct ProductRecord {
     pub evalid: Option<EvalId>,
 }
 
-impl Canonical for ProductRecord {
+impl Canonical for OutcomeProductRecord {
     fn to_value(&self) -> Value {
         obj([
             ("evalid", self.evalid.to_value()),
@@ -315,15 +441,23 @@ pub fn admits_measured(method: EvidenceMethod) -> Result<(), Refusal> {
         EvidenceMethod::ModelBasedEstimate => {
             Err(Refusal::at(REF_256, "data.obs.model_based_estimate").expect("owned refusal 256"))
         }
-        EvidenceMethod::ExpertPrior => {
-            Err(Refusal::at(REF_256, "data.obs.expert_prior").expect("owned refusal 256"))
+        EvidenceMethod::Imputation => {
+            Err(Refusal::at(REF_256, "data.obs.imputation").expect("owned refusal 256"))
+        }
+        EvidenceMethod::Simulation => {
+            Err(Refusal::at(REF_256, "data.obs.simulation").expect("owned refusal 256"))
         }
     }
 }
 
-/// G-DATA-OBS check over a complete [`ProductRecord`]: calls [`admits_measured`] and additionally
-/// requires a registered `evalid` when `method == EvidenceMethod::DesignBasedEstimate`.
+/// G-DATA-OBS check over a §33.4 [`ProductRecord`].
 pub fn admits_measured_product(product: &ProductRecord) -> Result<(), Refusal> {
+    admits_measured(product.method)
+}
+
+/// G-DATA-OBS check over a forecast-outcome [`OutcomeProductRecord`]: calls [`admits_measured`]
+/// and additionally requires a registered `evalid` when `method == EvidenceMethod::DesignBasedEstimate`.
+pub fn admits_measured_outcome(product: &OutcomeProductRecord) -> Result<(), Refusal> {
     admits_measured(product.method)?;
     if product.method == EvidenceMethod::DesignBasedEstimate && product.evalid.is_none() {
         return Err(
@@ -373,13 +507,14 @@ mod tests {
         }
         for bad in [
             EvidenceMethod::ModelBasedEstimate,
-            EvidenceMethod::ExpertPrior,
+            EvidenceMethod::Imputation,
+            EvidenceMethod::Simulation,
         ] {
             let r = admits_measured(bad).unwrap_err();
             assert_eq!(r.code(), REF_256);
             assert_eq!(r.exit().0, 3);
         }
-        let prod = ProductRecord {
+        let prod = OutcomeProductRecord {
             product_id: "ga-fia-grm".into(),
             source_key: "usfs.fia".into(),
             method: EvidenceMethod::DesignBasedEstimate,
@@ -390,7 +525,7 @@ mod tests {
             },
             evalid: None,
         };
-        assert_eq!(admits_measured_product(&prod).unwrap_err().code(), REF_256);
+        assert_eq!(admits_measured_outcome(&prod).unwrap_err().code(), REF_256);
     }
 
     #[test]

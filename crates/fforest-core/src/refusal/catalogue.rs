@@ -87,7 +87,12 @@ pub fn parse_owned_catalogue(source: &str) -> Result<Vec<RefusalRow>, RefusalErr
                 Some(Value::Str(v)) => Some(v.clone()),
                 _ => return Err(invalid("fix_cmd", "expected string or omitted field")),
             },
-            docs: DocAnchor::new(string(table, "docs")?)?,
+            docs: match (code.0, table.get("docs")) {
+                // B3D-FINAL-10: BD-092 completes 410 at M0 without `docs`; BD-485 adds `docs` at M3.
+                (410, None) => DocAnchor("robot-docs#FFOREST-REF-410".into()),
+                (_, Some(Value::Str(s))) => DocAnchor::new(s.as_str())?,
+                _ => return Err(invalid("docs", "expected a string")),
+            },
             what: string(table, "what")?.into(),
             fix_hint: string(table, "fix_hint")?.into(),
             alternatives: strings(table, "alternatives")?,
@@ -214,10 +219,12 @@ pub(super) fn validate_row(row: &RefusalRow) -> Result<(), RefusalError> {
     }
     let expected_exit = match row.code.0 {
         110 => 2,
-        245 => 5,
+        245 | 268 | 553 => 5,
         214 | 217 | 223 | 227 | 238 | 241 | 258 | 270 | 526 | 530 | 537 | 625 | 626 | 627 | 629 => 6,
-        247 | 304 | 308 | 316 | 319 | 325 | 329 | 330 | 618 => 7,
-        101 | 165 | 218 | 219 | 233 | 240 | 246 | 259 | 527 | 529 | 539 | 701 => 8,
+        247 | 251 | 252 | 253 | 264 | 265 | 266 | 269 | 274 | 275 | 276 | 304 | 308 | 316 | 319
+        | 325 | 329 | 330 | 410 | 618 => 7,
+        101 | 165 | 218 | 219 | 233 | 240 | 246 | 259 | 261 | 267 | 271 | 272 | 527 | 529 | 539
+        | 701 => 8,
         531 | 532 | 533 | 538 | 711 => 3,
         _ => 3,
     };
@@ -227,14 +234,15 @@ pub(super) fn validate_row(row: &RefusalRow) -> Result<(), RefusalError> {
             "exit differs from the fixed code-to-exit mapping",
         ));
     }
-    let expected_retryable = row.code == REF_214 || row.code == RefusalCode(629);
+    let expected_retryable = matches!(row.code.0, 214 | 268 | 553 | 629);
     if row.retryable != expected_retryable || row.retry_after_s.is_some() {
         return Err(invalid(
             "retryable",
-            "completed rows only retry 214/629 and have no static retry delay",
+            "completed rows only retry 214/268/553/629 and have no static retry delay",
         ));
     }
-    if row.what != row.name {
+    let is_data_lane = matches!(row.code.0, 251..=262 | 264..=276 | 553);
+    if !is_data_lane && row.what != row.name {
         return Err(invalid(
             "what",
             "what must use the catalogue condition text",
@@ -253,19 +261,44 @@ pub(super) fn validate_row(row: &RefusalRow) -> Result<(), RefusalError> {
         221 | 224 => Some(
             "fforest forecast register --question {question} --dist {dist} --rule {rule} --baseline {baseline}",
         ),
+        251 => Some("fforest data catalog --proxy-for <source>"),
+        253 => Some("fforest data notice --corpus <id>"),
+        254 => Some("fforest data corpus audit --manifest <p> --check-gaps"),
+        256 => Some("fforest data catalog --role observation"),
         257 => Some("fforest data corpus audit --manifest <p> --check-evalid"),
+        258 | 262 | 268 | 270 => Some("fforest data resolver list --domain <r>"),
+        259 | 267 | 271 | 272 => Some("fforest data verify --corpus <id>"),
+        260 => Some("fforest field dialect list"),
+        261 | 265 => Some("fforest data quarantine --file <p> --dialect <id> --source <id>"),
+        264 | 274 => Some("fforest data license-check --corpus <id>"),
+        273 => Some("fforest data catalog --source <id>"),
         304 => Some("fforest effect request-authority <digest> --card"),
         308 => Some("fforest world show"),
         329 => Some("fforest effect status <digest>"),
+        553 => Some("fforest doctor --json"),
         _ => None,
     };
-    if row.fix_cmd.as_deref() != expected_template || !row.alternatives.is_empty() {
+    let expected_alternatives: &[&str] = match row.code.0 {
+        260 => &["fforest field dialect propose"],
+        _ => &[],
+    };
+    if row.fix_cmd.as_deref() != expected_template
+        || row.alternatives.len() != expected_alternatives.len()
+        || row
+            .alternatives
+            .iter()
+            .zip(expected_alternatives)
+            .any(|(actual, expected)| actual != expected)
+    {
         return Err(invalid(
             "fix_cmd",
             "templates differ from the completed catalogue contract",
         ));
     }
     if let Some(template) = &row.fix_cmd {
+        commands::validate_template_syntax(template)?;
+    }
+    for template in &row.alternatives {
         commands::validate_template_syntax(template)?;
     }
     let mut exits = BTreeSet::new();

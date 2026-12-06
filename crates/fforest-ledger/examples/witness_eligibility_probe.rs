@@ -5,7 +5,7 @@
 use fforest_claim::claim::representation::Representation;
 use fforest_claim::claim::support::{SpatialSupport, Support, TemporalSupport};
 use fforest_core::data_contract::{
-    Cadence, EvidenceMethod, OutcomeVintageRule, ProductRecord, ResolverSourceSpec, RowState,
+    Cadence, EvidenceMethod, OutcomeVintageRule, OutcomeProductRecord, ResolverSourceSpec, RowState,
 };
 use fforest_core::ids::{
     Anchor, AnchorPoint, AnchorRef, BaselineId, CELL_FCST, Digest32, FamilyDigest, HostId,
@@ -221,7 +221,7 @@ fn import_snap(reg: &mut FcstRegistry, q: &Question, release: &str, published: F
         rows: vec![SnapshotOutcomeRow {
             series: q.series.clone(),
             valid: q.target,
-            product: ProductRecord {
+            product: OutcomeProductRecord {
                 product_id: format!("ttpt-{release}"),
                 source_key: "tx.tfs.ttpt".into(),
                 method: EvidenceMethod::AdministrativeReport,

@@ -447,7 +447,9 @@ pub(super) fn resolve_row(
         let resolved = resolve_template(template, held, verbs)?;
         out.fix_cmd = resolved.command;
         out.requires_input = resolved.requires_input;
-        if let Some(reason) = resolved.reason {
+        if let Some(reason) = resolved.reason
+            && !out.fix_hint.ends_with(&reason)
+        {
             out.fix_hint.push(' ');
             out.fix_hint.push_str(&reason);
         }
@@ -462,7 +464,9 @@ pub(super) fn resolve_row(
                 out.requires_input.push(need);
             }
         }
-        if let Some(reason) = resolved.reason {
+        if let Some(reason) = resolved.reason
+            && !out.fix_hint.ends_with(&reason)
+        {
             out.fix_hint.push(' ');
             out.fix_hint.push_str(&reason);
         }
@@ -639,7 +643,10 @@ pub(super) fn validate_refusal(refusal: &Refusal, verbs: &VerbTable) -> Result<(
         Some((_, needs)) => needs.clone(),
         None => resolved.requires_input,
     };
-    if matches!(inner.code, REF_330 | REF_258 | REF_270) {
+    if matches!(
+        inner.code,
+        REF_330 | REF_258 | REF_267 | REF_269 | REF_270 | REF_274 | REF_410
+    ) {
         let roles: Vec<_> = inner
             .requires_input
             .iter()

@@ -1,0 +1,33 @@
+# App. I data-lane refusal rows (BD-092 fixture): 26 live (251..=262, 264..=276, 553) + 4 tombstones (263, 551, 552, 554) + P3C 410.
+# code	name	exit	owner	retired_by
+FFOREST-REF-251	BannedSourceT4 (exit 7): T4 paid, TMS-tainted, ODbL, uncommercial Earth Engine, or SK SFVI source rejected from the public core	7	33.6	
+FFOREST-REF-252	StatutoryConfidentialityJoin (exit 7): 7 U.S.C. § 2276 FIA de-fuzz, TPO inversion, or NWOS disclosure	7	33.6	
+FFOREST-REF-253	MissingAttributionOrTermsHash (exit 7): T2 export without NOTICE or missing terms_sha256	7	33.6	
+FFOREST-REF-254	AbsenceCoercedToZero (exit 3): missing coverage or redacted cell coerced to numeric zero	3	33.6	
+FFOREST-REF-255	SinglePixelImputationClaim (exit 3): single 30 m TreeMap pixel treated as observed truth	3	33.6	
+FFOREST-REF-256	ModelPriorAsObservation (exit 3): model-based, imputed or simulated product promoted to Measured claim	3	33.6	
+FFOREST-REF-257	FiaEvalidAggregationError (exit 3): FIADB query without EVALID or summing across EVALIDs	3	33.6	
+FFOREST-REF-258	SnapshotUnpinned (exit 6): unpinned snapshot_sha256, incompatible FiaPairCorpus/GRM volume-edition join (absorbs P2 227, P3A 713), or Week-1 release ≠ admitted vintage_tag	6	33.6	
+FFOREST-REF-259	SyntheticFixtureInRealGate (exit 8): synthetic: true or Transferred Landbase in real gate	8	33.6	
+FFOREST-REF-260	UnregisteredDialect (exit 3): inbound file lacks row in registries/dialects.toml	3	33.6	
+FFOREST-REF-261	QuarantineRowDrop (exit 8): quarantine dropped rows or violated row-conservation identity; unit/log-rule pooling is P2 105/106	8	33.6	
+FFOREST-REF-262	CrossDomainCalibrationPool (exit 3): calibration pools streams across distinct regions	3	33.6	
+FFOREST-REF-263	Retired: UnderpoweredCalibrationClaim → P2 §10.8 FFOREST-REF-226 LanePowerInsufficient	3	33.6	FFOREST-REF-226
+FFOREST-REF-264	T3BoundaryBreach (exit 7): in-process GPL/TIPSY link or raw copyrighted T3 export	7	33.6	
+FFOREST-REF-265	ParcelPiiUnstripped (exit 7): parcel owner name or mailing-address token detected after quarantine	7	33.6	
+FFOREST-REF-266	RealEntityAttribution (exit 7): synthetic artifact or AnalogMillUniverse names real company or Nation (absorbs retired P3C 411)	7	33.6	
+FFOREST-REF-267	MissingRegisteredArtifact (exit 8): mirrored file or corpus member absent from CAS (blocks stand-in; replaces 551)	8	33.6	
+FFOREST-REF-268	ResolverEndpointUnavailable (exit 5): scheduled resolver fetch failed or exceeded retry budget (replaces 554)	5	33.6	
+FFOREST-REF-269	RiderConditionUnmet (exit 7): release omits/alters LICENSE:12–62 or targets off distribution_targets.toml (P5A G-RIDER)	7	33.6	
+FFOREST-REF-270	VintageRevisionConflict (exit 6): retroactive source revision conflicts with bound OutcomeVintageRule	6	33.6	
+FFOREST-REF-271	MillUniverseNotConserved (exit 8): analog receipts miss TPO receipts by > 0.1%, county frame exceeds CBP, or fringe mass is lost (§33.8)	8	33.6	
+FFOREST-REF-272	MillEventMalformed (exit 8): registries/mill_events.toml unknown key, bad date/shifts, missing hash, or conflict	8	33.6	
+FFOREST-REF-273	NonIndependentConfirmation (exit 3): products with intersecting lineage counted as independent confirmation	3	33.6	
+FFOREST-REF-274	EntitlementScopeViolation (exit 7): tenant-overlay use outside a valid entitlement, or overlay bytes in a public build	7	33.6	
+FFOREST-REF-275	SourceRevoked (exit 7): input closure holds a KILL-DATA-03 tombstoned source or digest	7	33.6	
+FFOREST-REF-276	ConflictingSourceObligation (exit 7): LicenceSet join of unequal obligations for one source id	7	33.6	
+FFOREST-REF-410	SovereignDataWithoutAgreement (G-SOV-1)	7	23.5	
+FFOREST-REF-551	Retired: MissingRegisteredArtifact → FFOREST-REF-267	8	33.6	FFOREST-REF-267
+FFOREST-REF-552	Retired: ArtifactDigestMismatch → P2 §12.5 FFOREST-REF-218 DigestMismatch	8	33.6	FFOREST-REF-218
+FFOREST-REF-553	OracleLanePreprocessorFailure (exit 5): Month 0–2 external GIS oracle, FVS or pinned sqlite3 subprocess failure	5	33.6	
+FFOREST-REF-554	Retired: ResolverEndpointUnavailable → FFOREST-REF-268	5	33.6	FFOREST-REF-268

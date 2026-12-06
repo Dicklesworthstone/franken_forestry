@@ -18,7 +18,7 @@ use crate::ledger::RecordKind;
 use crate::witness;
 use fforest_claim::claim::representation::{CodeClassTable, Representation};
 use fforest_core::canonical::{self, Canonical, Value, obj};
-use fforest_core::data_contract::{Cadence, ResolverSourceSpec, admits_measured_product};
+use fforest_core::data_contract::{Cadence, ResolverSourceSpec, admits_measured_outcome};
 use fforest_core::ids::{
     BaselineId, CELL_FCST, Digest32, ForecastId, InputManifestDigest, InstitutionId, LaneId,
     Principal, QuestionId, SeriesId,
@@ -737,7 +737,7 @@ pub fn resolve(reg: &mut FcstRegistry, req: &ResolveRequest) -> Result<Vec<u8>, 
         if matches!(row.origin, Principal::Agent { .. }) {
             return Err(Refusal::at(REF_256, "forecast.resolve.agent_origin_forbidden").expect("256"));
         }
-        admits_measured_product(&row.product)?;
+        admits_measured_outcome(&row.product)?;
     }
 
     let confirm_digest = resolve_confirm_digest(&req.question, expected.digest, chosen_imp.id.0);
@@ -887,7 +887,7 @@ mod tests {
     };
     use fforest_claim::claim::support::{SpatialSupport, Support, TemporalSupport};
     use fforest_core::data_contract::{
-        Cadence, EvidenceMethod, OutcomeVintageRule, ProductRecord, ResolverSourceSpec, RowState,
+        Cadence, EvidenceMethod, OutcomeVintageRule, OutcomeProductRecord, ResolverSourceSpec, RowState,
     };
     use fforest_core::ids::{
         MethodEditionId, ModelId, PersonId, RegionId, ReleaseId, ResolverId, RoleId, SemVer,
@@ -1636,7 +1636,7 @@ mod tests {
             rows: vec![SnapshotOutcomeRow {
                 series: q1.series.clone(),
                 valid: q1.target,
-                product: ProductRecord {
+                product: OutcomeProductRecord {
                     product_id: "ttpt-pine-saw".into(),
                     source_key: q1.source.as_str().into(),
                     method: EvidenceMethod::AdministrativeReport,

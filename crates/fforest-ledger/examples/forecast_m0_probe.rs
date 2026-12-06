@@ -8,7 +8,7 @@ use fforest_claim::claim::representation::Representation;
 use fforest_claim::claim::support::{SpatialSupport, Support, TemporalSupport};
 use fforest_core::canonical::{self, Canonical, Value, obj};
 use fforest_core::data_contract::{
-    Cadence, EvidenceMethod, OutcomeVintageRule, ProductRecord, ResolverSourceSpec, RowState,
+    Cadence, EvidenceMethod, OutcomeVintageRule, OutcomeProductRecord, ResolverSourceSpec, RowState,
 };
 use fforest_core::ids::{
     BaselineId, Digest32, InputManifestDigest, LaneId, MethodEditionId, ModelId, PersonId,
@@ -635,7 +635,7 @@ fn main() -> ExitCode {
                 rows: vec![SnapshotOutcomeRow {
                     series: q1.series.clone(),
                     valid: q1.target,
-                    product: ProductRecord {
+                    product: OutcomeProductRecord {
                         product_id: "ttpt-pine-saw".into(),
                         source_key: q1.source.as_str().into(),
                         method: EvidenceMethod::AdministrativeReport,

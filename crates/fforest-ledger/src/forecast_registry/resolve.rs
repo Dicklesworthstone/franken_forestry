@@ -29,7 +29,7 @@ use fforest_claim::claim::{Claim, ClaimDraft, EpistemicStatus, TransformCap};
 use fforest_claim::measurand::MeasurandFamily;
 use fforest_core::authz::Label;
 use fforest_core::canonical::{self, Canonical, Error as CanonicalError, Value, obj, require_fields};
-use fforest_core::data_contract::{ProductRecord, RowState, admits_measured_product};
+use fforest_core::data_contract::{OutcomeProductRecord, RowState, admits_measured_outcome};
 use fforest_core::ids::{
     CELL_CLAIM, CELL_FCST, CodeClassId, CodeId, Digest32, Principal, QuestionId, RoleId,
     SeriesId, SnapshotId, SubjectRef, TypedId, VerbId,
@@ -75,7 +75,7 @@ fn auction_status_str(st: AuctionStatus) -> &'static str {
 pub struct SnapshotOutcomeRow {
     pub series: SeriesId,
     pub valid: TimeInterval,
-    pub product: ProductRecord,
+    pub product: OutcomeProductRecord,
     pub row_state: RowState,
     pub value: Option<ExactQty>,
     pub auction_status: Option<AuctionStatus>,
@@ -115,7 +115,7 @@ impl Canonical for SnapshotOutcomeRow {
         Ok(Self {
             series: SeriesId::from_value(value.get("series").expect("checked"))?,
             valid: TimeInterval::from_value(value.get("valid").expect("checked"))?,
-            product: ProductRecord::from_value(value.get("product").expect("checked"))?,
+            product: OutcomeProductRecord::from_value(value.get("product").expect("checked"))?,
             row_state: RowState::from_value(value.get("row_state").expect("checked"))?,
             value: Option::<ExactQty>::from_value(value.get("value").expect("checked"))?,
             auction_status: Option::<AuctionStatus>::from_value(
@@ -435,14 +435,14 @@ fn build_resolution_and_claims(
         return Err(unpinned_snapshot_refusal("resolve.missing_series_row"));
     };
 
-    // Step 6: G-DATA-OBS check (256) on origin, source_key, and ProductRecord.
+    // Step 6: G-DATA-OBS check (256) on origin, source_key, and OutcomeProductRecord.
     if matches!(row.origin, Principal::Agent { .. }) {
         return Err(Refusal::at(REF_256, "resolve.agent_supplied_outcome").expect("256"));
     }
     if row.product.source_key != question.source.as_str() {
         return Err(Refusal::at(REF_256, "resolve.source_key_mismatch").expect("256"));
     }
-    admits_measured_product(&row.product)?;
+    admits_measured_outcome(&row.product)?;
 
     let qid = question_id(question);
     let next_claim_seq = reg

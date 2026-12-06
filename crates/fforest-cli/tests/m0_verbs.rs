@@ -1090,7 +1090,7 @@ fn substrate_card_and_ask_m0_verbs_end_to_end() {
 #[test]
 fn forecast_m0_adapters_call_verbs() {
     use fforest_core::data_contract::{
-        Cadence, EvidenceMethod, OutcomeVintageRule, ProductRecord, ResolverSourceSpec,
+        Cadence, EvidenceMethod, OutcomeVintageRule, OutcomeProductRecord, ResolverSourceSpec,
     };
     use fforest_core::ids::{InputManifestDigest, PersonId, ReleaseId, RoleId, SeriesId, SessionId};
     use fforest_core::sha256::sha256;
@@ -1345,7 +1345,7 @@ fn forecast_m0_adapters_call_verbs() {
         rows: vec![SnapshotOutcomeRow {
             series: SeriesId("tx.ttpt.pine_saw".into()),
             valid: TimeInterval::new(t(30), t(90)).unwrap(),
-            product: ProductRecord {
+            product: OutcomeProductRecord {
                 product_id: "ttpt-pine-saw".into(),
                 source_key: "tx.tfs.ttpt".into(),
                 method: EvidenceMethod::AdministrativeReport,

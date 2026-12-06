@@ -1,0 +1,1 @@
+{"contract_sha256":"cce563c2a4a94bfff9f7bff8b2c8fe413c349194009d76cdc54d5190884c209d","from":{"day":1,"month":1,"year":2026},"tenant":"tenant-alpha","until":null,"uses":["Ingest","Fit","Derive"]}

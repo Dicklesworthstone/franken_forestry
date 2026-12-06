@@ -1,0 +1,1 @@
+{"cadence":"Bimonthly","cluster_unit":"release_epoch","expected_lag_days":[46,72],"outcome_vintage_rule":"FirstPublicationHashed","prior_rho":[0.05,0.25],"region_domain":"us-south-tx-east","source_key":"tx.tfs.ttpt","stream_id":"tx.ttpt.pine_saw","unit_basis":"USD/green_short_ton"}

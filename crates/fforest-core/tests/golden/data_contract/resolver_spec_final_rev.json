@@ -1,0 +1,1 @@
+{"cadence":"Quarterly","cluster_unit":"business_area_quarter","expected_lag_days":[15,45],"outcome_vintage_rule":{"FinalRevisionAtHorizon":{"lag_days":90}},"prior_rho":null,"region_domain":"us-pnw-wa-west","source_key":"wa.dnr.sales","stream_id":"wa.dnr.auction","unit_basis":"USD/MBF_Scribner"}

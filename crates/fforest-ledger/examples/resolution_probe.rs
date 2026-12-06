@@ -7,7 +7,7 @@ use fforest_claim::claim::codec::{DecodedClaim, decode_with_table};
 use fforest_claim::claim::representation::Representation;
 use fforest_claim::claim::support::{SpatialSupport, Support, TemporalSupport};
 use fforest_core::data_contract::{
-    Cadence, EvidenceMethod, OutcomeVintageRule, ProductRecord, ResolverSourceSpec, RowState,
+    Cadence, EvidenceMethod, OutcomeVintageRule, OutcomeProductRecord, ResolverSourceSpec, RowState,
 };
 use fforest_core::ids::{
     BaselineId, Digest32, EvalId, InputManifestDigest, LaneId, MethodEditionId, PersonId,
@@ -212,7 +212,7 @@ fn scalar_blob(
         rows: vec![SnapshotOutcomeRow {
             series: q.series.clone(),
             valid: q.target,
-            product: ProductRecord {
+            product: OutcomeProductRecord {
                 product_id: "ga-fia-grm".into(),
                 source_key: "usfs.fia".into(),
                 method,
@@ -503,7 +503,7 @@ fn main() {
                 rows: vec![SnapshotOutcomeRow {
                     series: q_auc.series.clone(),
                     valid: q_auc.target,
-                    product: ProductRecord {
+                    product: OutcomeProductRecord {
                         product_id: "ga-auc".into(),
                         source_key: "usfs.fia".into(),
                         method: EvidenceMethod::AdministrativeReport,

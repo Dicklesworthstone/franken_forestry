@@ -7,11 +7,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::canonical::{Canonical, Error, Value, obj, require_fields, variant};
 use crate::ids::{Digest32, Sha256};
+use crate::refusal::{REF_218, REF_276, Refusal, RefusalCode};
 use crate::time::Days;
 use crate::units::Ratio;
 
 mod capture;
 mod fia;
+mod lane;
 mod notice;
 mod objective;
 mod qoe;
@@ -27,6 +29,12 @@ pub use fia::{
     FiaPairRow, FiaPairTree, FiaSiteTree, FiaSnapshotRef, FiaTreeStatus, SpeciesCode, StateCode,
     StemMeasurementProtocol,
 };
+pub use lane::{
+    CoverageMask, DataLaneProvenance, DataSourceRecord, EmittedCell, EmittedRow, Entitlement,
+    IngestLeafResult, MirrorReceipt, MvcTier, NoticeBundle, NoticeLine, ProductPolicy,
+    QuarantineReport, SourceRow, ValidationCorpusManifest, decode, decode_sources_toml,
+    decode_terrain_thresholds_toml, encode,
+};
 pub use notice::PlanLineStaleNotice;
 pub use objective::{
     CvarLimit, MandateKind, ObjectiveAmount, ObjectiveDenominator, ObjectiveUnit, ObjectiveValue,
@@ -34,8 +42,9 @@ pub use objective::{
 };
 pub use qoe::{QoeCheckReport, QoeFindingKind, QoeFlag, ValuationBasis};
 pub use resolver::{
-    Cadence, EvidenceMethod, OutcomeVintageRule, ProductRecord, ResolverSourceSpec,
-    admits_measured, admits_measured_product,
+    Cadence, EvidenceMethod, NativeSupport, OutcomeProductRecord, OutcomeVintageRule,
+    ProductRecord, ResolverSourceSpec, admits_measured, admits_measured_outcome,
+    admits_measured_product,
 };
 pub use rights::{IncomeClass, IncomeStream, RightKind, RightsBundle};
 pub use treemap::TreeMapStandPrior;
@@ -366,6 +375,13 @@ pub enum LicenceJoinError {
     ConflictingObligation { source_id: String },
 }
 
+impl LicenceJoinError {
+    /// S0 refusal code carried by `ConflictingObligation` (`FFOREST-REF-276`, B3D-WP-03-61).
+    pub const fn code(&self) -> RefusalCode {
+        REF_276
+    }
+}
+
 impl std::fmt::Display for LicenceJoinError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -487,6 +503,16 @@ impl LicenceSet {
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Untrusted<T>(pub T);
 
+impl<T: Canonical> Canonical for Untrusted<T> {
+    fn to_value(&self) -> Value {
+        self.0.to_value()
+    }
+
+    fn from_value(value: &Value) -> Result<Self, Error> {
+        T::from_value(value).map(Self)
+    }
+}
+
 /// ECOMAP07 MAP_UNIT_SYMBOL, e.g. `"232Fb"` (B3D-WP-04-02, BD-030).
 ///
 /// ```compile_fail
@@ -524,6 +550,67 @@ pub struct TerrainThresholds {
     pub max_slope_permille: [u16; 3],
 }
 
+impl TerrainThresholds {
+    /// Enforce strictly ascending `[ground, steep, cable]` slope thresholds (`ground < steep < cable`),
+    /// refusing `FFOREST-REF-218` (exit 8) otherwise (BD-090, B3D-WP-03-20, B3D-WP-04-102).
+    pub fn validate(&self) -> Result<(), Refusal> {
+        let ok_str = |s: &str| !s.is_empty() && s.trim() == s && !s.chars().any(char::is_control);
+        if !ok_str(&self.region) || !ok_str(&self.edition) {
+            return Err(
+                Refusal::at(REF_218, "data_contract.terrain_thresholds.label")
+                    .expect("owned refusal 218"),
+            );
+        }
+        let [ground, steep, cable] = self.max_slope_permille;
+        if !(ground < steep && steep < cable) {
+            return Err(
+                Refusal::at(REF_218, "data_contract.terrain_thresholds.slope_order")
+                    .expect("owned refusal 218"),
+            );
+        }
+        Ok(())
+    }
+}
+
+impl Canonical for TerrainThresholds {
+    fn to_value(&self) -> Value {
+        obj([
+            ("edition", self.edition.to_value()),
+            (
+                "max_slope_permille",
+                Value::Array(
+                    self.max_slope_permille
+                        .iter()
+                        .map(Canonical::to_value)
+                        .collect(),
+                ),
+            ),
+            ("region", self.region.to_value()),
+        ])
+    }
+
+    fn from_value(value: &Value) -> Result<Self, Error> {
+        require_fields(value, &["edition", "max_slope_permille", "region"])?;
+        let raw = value
+            .get("max_slope_permille")
+            .and_then(Value::as_array)
+            .filter(|a| a.len() == 3)
+            .ok_or_else(|| Error::new(0, "max_slope_permille must be a 3-element array"))?;
+        let out = Self {
+            region: read(value, "region")?,
+            edition: read(value, "edition")?,
+            max_slope_permille: [
+                u16::from_value(&raw[0])?,
+                u16::from_value(&raw[1])?,
+                u16::from_value(&raw[2])?,
+            ],
+        };
+        out.validate()
+            .map_err(|_| Error::new(0, "TerrainThresholds must satisfy ground < steep < cable"))?;
+        Ok(out)
+    }
+}
+
 /// Low-bits-first packed damage tag: bits 0–7 hazard, 8–15 severity, 16–31 flags (BD-030).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PackedDamage(pub u32);
@@ -557,6 +644,8 @@ pub enum HazardShift {
     IndependentDraws,
 }
 
+#[cfg(test)]
+mod bd090_tests;
 #[cfg(test)]
 mod bd700_tests;
 #[cfg(test)]

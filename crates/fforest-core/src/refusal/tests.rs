@@ -82,10 +82,10 @@ fn generated_rows_equal_the_checked_catalogue() {
     let parsed =
         parse_owned_catalogue(include_str!("../../../../registries/refusals.toml")).unwrap();
     assert_eq!(parsed, catalogue());
-    assert_eq!(parsed.len(), 98);
+    assert_eq!(parsed.len(), 120);
     assert_eq!(
         parsed.iter().filter(|r| r.retired_by.is_empty()).count(),
-        97
+        119
     );
     assert_eq!(
         parsed
@@ -93,7 +93,7 @@ fn generated_rows_equal_the_checked_catalogue() {
             .filter(|r| r.retryable)
             .map(|r| r.code)
             .collect::<Vec<_>>(),
-        [REF_214, RefusalCode(629)]
+        [REF_214, REF_268, REF_553, RefusalCode(629)]
     );
     assert_eq!(
         row(RefusalCode(227)).unwrap().retired_by,
@@ -168,7 +168,7 @@ fn support_guards_keep_lawful_recovery_without_unbuilt_commands() {
             "domain.quantile",
             "joint draws on (RealizationSetId, r)",
         ),
-        (REF_257, "domain.evalid", "one explicit EVALID"),
+        (REF_257, "domain.evalid", "pin one `EVALID`"),
     ] {
         let refusal = Refusal::at(code, location).unwrap();
         assert_eq!(refusal.exit(), ExitCode(3));
@@ -200,7 +200,7 @@ fn writer_fence_golden_bytes_preserve_the_wire_contract() {
 }
 #[test]
 fn no_unknown_incomplete_or_retired_envelope_can_be_emitted() {
-    for code in [112, 227, 260, 999, 0, 1000] {
+    for code in [112, 227, 263, 277, 301, 551, 552, 554, 556, 999, 0, 1000] {
         assert!(
             Refusal::at(RefusalCode(code), "argument").is_err(),
             "{code}"
@@ -818,4 +818,77 @@ fn read_move_refusals_roundtrip() {
     assert!(r216.fix_hint().contains("county_published_total"));
     assert!(r216.fix_cmd().is_none());
     assert_eq!(Refusal::from_value(&r216.to_value()).unwrap(), r216);
+}
+
+#[test]
+fn data_codes_exit_from_row() {
+    use crate::canonical::{from_bytes, to_bytes};
+
+    // Every live data-lane code (251..=276 except retired 263, plus 553) and P3C 410
+    // inherits exit, retryable, retry_after_s, what and docs directly from its catalogue row.
+    let live_data: [RefusalCode; 27] = [
+        REF_251, REF_252, REF_253, REF_254, REF_255, REF_256, REF_257, REF_258, REF_259, REF_260,
+        REF_261, REF_262, REF_264, REF_265, REF_266, REF_267, REF_268, REF_269, REF_270, REF_271,
+        REF_272, REF_273, REF_274, REF_275, REF_276, REF_410, REF_553,
+    ];
+    for c in live_data {
+        let r_row = row(c).expect("completed data-lane or 410 row");
+        assert!(r_row.retired_by.is_empty(), "{c} must be live");
+        let built = Refusal::at(c, "data.lane.check").unwrap();
+        assert_eq!(built.code(), r_row.code);
+        assert_eq!(built.exit(), r_row.exit);
+        assert_eq!(built.retryable(), r_row.retryable);
+        assert_eq!(built.retry_after_s(), r_row.retry_after_s);
+        assert_eq!(built.what(), r_row.what);
+        assert_eq!(built.docs(), &r_row.docs);
+        assert!(built.fix_hint().starts_with(&r_row.fix_hint));
+        let bytes = to_bytes(&built).unwrap();
+        assert_eq!(from_bytes::<Refusal>(&bytes).unwrap(), built);
+    }
+
+    // Check specific BD-092 assertions (exits & retryability derived from catalogue row).
+    let r260 = Refusal::at(code(260), "quarantine.dialect").unwrap();
+    assert_eq!(r260.exit(), row(REF_260).unwrap().exit);
+    assert_eq!(r260.exit().0, 3);
+    assert!(!r260.retryable());
+
+    let r272 = Refusal::at(code(272), "mill_events.row").unwrap();
+    assert_eq!(r272.exit(), row(REF_272).unwrap().exit);
+    assert_eq!(r272.exit().0, 8);
+    assert!(!r272.retryable());
+
+    for c in [code(251), code(275), code(276), code(410)] {
+        let built = Refusal::at(c, "data.authz").unwrap();
+        assert_eq!(built.exit(), row(c).unwrap().exit);
+        assert_eq!(built.exit().0, 7);
+        assert!(!built.retryable());
+        assert_eq!(built.retry_after_s(), None);
+    }
+    assert_eq!(
+        Refusal::at(REF_410, "sovereign.token").unwrap().fix_hint(),
+        "the owner obtains a Nation-issued token"
+    );
+
+    for c in [code(268), code(553)] {
+        let built = Refusal::at(c, "data.io").unwrap();
+        assert_eq!(built.exit(), row(c).unwrap().exit);
+        assert_eq!(built.exit().0, 5);
+        assert!(built.retryable());
+        assert_eq!(built.retry_after_s(), None);
+    }
+
+    for c in [code(258), code(270)] {
+        let built = Refusal::at(c, "data.vintage").unwrap();
+        assert_eq!(built.exit(), row(c).unwrap().exit);
+        assert_eq!(built.exit().0, 6);
+        assert!(!built.retryable());
+        assert_eq!(built.retry_after_s(), None);
+    }
+
+    // Tombstones 263, 551, 552, 554 remain retired and can never be emitted.
+    for retired in [263, 551, 552, 554] {
+        let parsed = RefusalCode::parse(&format!("FFOREST-REF-{retired:03}")).unwrap();
+        assert!(parsed.is_retired());
+        assert!(Refusal::at(parsed, "data.retired").is_err());
+    }
 }

@@ -178,10 +178,35 @@ pub fn mirror_leaf_with(
         return Err(ref_at(REF_267, "ingest.mirror.missing_manifest_file"));
     }
     if flags.contains_key("--verify-only") {
-        let _source_filter = flags.get("--source");
-        return verify_week1_manifest(Path::new(manifest_p), staging, false);
+        let source_filter = flags.get("--source").map(String::as_str);
+        return verify_week1_manifest_filtered(Path::new(manifest_p), staging, false, source_filter);
     }
-    // Live HTTP mirroring belongs to BD-098; fail closed with retryable 268 instead of inventing data.
+    // Live HTTP mirror capture requires owner-set FMT-MIRROR-ID-1 contact rows and pinned
+    // FF-ORA curl/bsdtar descriptors. Validate manifest first and check contact availability so
+    // an unset publisher fails closed with retryable 268 (INV-DATA-6, B3D-WP-03-30).
+    let manifest_bytes = fs::read(manifest_p)
+        .map_err(|_| ref_at(REF_267, "ingest.mirror.missing_manifest_file"))?;
+    let rows = crate::mirror::decode_week1_manifest_toml(&manifest_bytes)?;
+    let id_path = staging.join("registries").join("mirror_identity.toml");
+    let contacts = if id_path.is_file() {
+        let raw_id =
+            fs::read(&id_path).map_err(|_| ref_at(REF_267, "ingest.mirror.identity_read"))?;
+        crate::mirror::decode_mirror_identity_toml(&raw_id)?
+    } else {
+        Vec::new()
+    };
+    let source_filter = flags.get("--source").map(String::as_str);
+    for row in rows.iter().filter(|r| {
+        source_filter.is_none_or(|f| r.source_id == f || r.source_id.starts_with(&format!("{f}.")))
+    }) {
+        let has_ua = crate::mirror::resolve_contact(&contacts, &row.source_id)
+            .and_then(crate::mirror::MirrorContact::configured_user_agent)
+            .is_some();
+        if !has_ua {
+            return Err(ref_at(REF_268, "ingest.mirror.unset_publisher_contact"));
+        }
+    }
+    // Without pinned FF-ORA tool paths wired by the host mirror runner, fail closed retryable 268.
     Err(ref_at(REF_268, "ingest.mirror.fetch_not_configured"))
 }
 
@@ -234,6 +259,16 @@ pub fn verify_week1_manifest(
     staging: &Path,
     perturb_check: bool,
 ) -> Result<Vec<(String, Digest32)>, Refusal> {
+    verify_week1_manifest_filtered(manifest_path, staging, perturb_check, None)
+}
+
+/// Variant of [`verify_week1_manifest`] supporting optional `--source <id>` filtering.
+pub fn verify_week1_manifest_filtered(
+    manifest_path: &Path,
+    staging: &Path,
+    perturb_check: bool,
+    source_filter: Option<&str>,
+) -> Result<Vec<(String, Digest32)>, Refusal> {
     let raw = fs::read(manifest_path)
         .map_err(|_| ref_at(REF_267, "ingest.verify.manifest_unreadable"))?;
     let doc = fforest_core::registry::parse("week1_manifest.toml", &raw)
@@ -251,6 +286,12 @@ pub fn verify_week1_manifest(
         let Some(fforest_core::registry::Value::Str(sid)) = t.get("source_id") else {
             return Err(ref_at(REF_218, "ingest.verify.source_id"));
         };
+        if let Some(f) = source_filter
+            && sid != f
+            && !sid.starts_with(&format!("{f}."))
+        {
+            continue;
+        }
         let Some(fforest_core::registry::Value::Str(release)) = t.get("release") else {
             return Err(ref_at(REF_218, "ingest.verify.release"));
         };
@@ -292,27 +333,46 @@ pub fn verify_week1_manifest(
             return Err(ref_at(REF_218, "ingest.verify.content_mismatch"));
         }
         if perturb_check {
-            // Flip 1 byte in memory -> must diverge (218 check).
-            let mut scratch = blob.clone();
-            if scratch.is_empty() {
-                scratch.push(0x01);
-            } else {
-                scratch[0] ^= 0x01;
-            }
-            let flip_err = if sha256(&scratch) != receipt.content_sha256 {
-                REF_218
-            } else {
-                return Err(ref_at(REF_218, "ingest.verify.perturb_failed"));
+            // Exercise scratch-only BD-098 perturbation checker over an isolated CAS copy.
+            let probe_root = staging
+                .join("scratch")
+                .join(format!("perturb-{}-{}", sid, release));
+            let _ = fs::remove_dir_all(&probe_root);
+            let probe_store = IngestCasStore::new(probe_root.join("mirror"));
+            let cas_root = probe_store.put_bytes(&blob)?;
+            let reg = crate::mirror::RegisteredObject {
+                label: format!("{sid}.{release}"),
+                cas_root,
+                content_sha256: receipt.content_sha256,
+                terms_root: None,
+                terms_sha256: None,
+                max_bytes: (blob.len() as u64).saturating_add(64),
+                scheduled_fetch_failed: false,
             };
-            // Hide 1 member check -> absence yields 267.
-            let missing_check = !staging
-                .join("mirror")
-                .join("week1")
-                .join("blobs")
-                .join(format!("{sid}__{release}.hidden_probe"))
-                .exists();
-            if flip_err != REF_218 || !missing_check {
+            let results =
+                crate::mirror::perturb_check(&probe_store, &[reg], &probe_root.join("cases"));
+            let _ = fs::remove_dir_all(&probe_root);
+            let flip_ok = results.iter().any(|r| {
+                r.case == crate::mirror::PerturbCase::FlipByte && r.code == REF_218 && r.exit.0 == 8
+            });
+            let hide_ok = results.iter().any(|r| {
+                r.case == crate::mirror::PerturbCase::HideMember
+                    && r.code == REF_267
+                    && r.exit.0 == 8
+            });
+            let fail_ok = results.iter().any(|r| {
+                r.case == crate::mirror::PerturbCase::FailScheduledFetch
+                    && r.code == REF_268
+                    && r.exit.0 == 5
+            });
+            if !flip_ok {
+                return Err(ref_at(REF_218, "ingest.verify.perturb_failed"));
+            }
+            if !hide_ok {
                 return Err(ref_at(REF_267, "ingest.verify.perturb_hide_failed"));
+            }
+            if !fail_ok {
+                return Err(ref_at(REF_268, "ingest.verify.perturb_fetch_failed"));
             }
         }
         staged.push(stage_p8_bytes(staging, "FMT-DATASRC-1", &rbytes)?);

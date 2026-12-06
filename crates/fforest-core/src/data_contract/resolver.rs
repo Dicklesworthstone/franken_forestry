@@ -11,8 +11,11 @@ use std::collections::BTreeSet;
 
 use crate::canonical::{Canonical, Error, Value, obj, require_fields, variant};
 use crate::ids::{Digest32, EvalId};
-use crate::refusal::{REF_218, REF_256, Refusal};
+use crate::refusal::{REF_218, REF_256, REF_527, Refusal};
+use crate::registry::{self, Value as TomlValue};
 use crate::units::MeasurandId;
+
+use super::licence_check::locator_segment;
 
 fn trimmed_nonempty(value: &str) -> bool {
     !value.is_empty() && value.trim() == value && !value.chars().any(char::is_control)
@@ -468,6 +471,237 @@ pub fn admits_measured_outcome(product: &OutcomeProductRecord) -> Result<(), Ref
     Ok(())
 }
 
+const RESOLVER_KEYS: &[&str] = &[
+    "stream_id",
+    "source_key",
+    "region_domain",
+    "cluster_unit",
+    "unit_basis",
+    "outcome_vintage_rule",
+    "expected_lag_days",
+    "cadence",
+    "prior_rho",
+];
+
+fn ref218_row(file: &str, row: usize, key: &str) -> Refusal {
+    Refusal::at(
+        REF_218,
+        format!(
+            "resolvers.{}.row_{row}.{}",
+            locator_segment(file),
+            locator_segment(key)
+        ),
+    )
+    .expect("owned refusal 218 with valid locator")
+}
+
+/// Decode `registries/resolvers.toml` (`FMT-RESOLVER-1`, §33.4, `BD-108`) over the §30.6
+/// TOML subset, returning rows sorted ascending by `stream_id`.
+///
+/// - TOML outside the §30.6 subset refuses `FFOREST-REF-527` (exit 8).
+/// - Any semantic/schema violation (unknown key/tag, duplicate `stream_id`, missing `source_key`
+///   when `known_source_keys` is `Some`, inverted `expected_lag_days`, `prior_rho` outside `[0, 1]`
+///   or inverted, or `FinalRevisionAtHorizon` at M0 per B3D-WP-03-46) refuses `FFOREST-REF-218`
+///   (exit 8), naming `file`, `row_<idx>`, and `key` in `where_`.
+/// - Pure S0 (no `std::fs`); computes no power, `n_req`, or forecast eligibility.
+pub fn decode_resolvers_toml(
+    file: &str,
+    bytes: &[u8],
+    known_source_keys: Option<&BTreeSet<String>>,
+) -> Result<Vec<ResolverSourceSpec>, Refusal> {
+    let doc = registry::parse(file, bytes).map_err(|e| {
+        Refusal::at(
+            REF_527,
+            format!("resolvers.{}.line_{}", locator_segment(file), e.line),
+        )
+        .expect("owned refusal 527")
+    })?;
+
+    for (k, _) in &doc.root.entries {
+        if k != "resolver" {
+            return Err(ref218_row(file, 0, k));
+        }
+    }
+
+    let Some(raw_rows) = doc.root.get("resolver") else {
+        return Ok(Vec::new());
+    };
+    let TomlValue::Array(items) = raw_rows else {
+        return Err(ref218_row(file, 0, "resolver"));
+    };
+
+    let mut seen = BTreeSet::new();
+    let mut out = Vec::with_capacity(items.len());
+
+    for (idx, item) in items.iter().enumerate() {
+        let TomlValue::Table(t) = item else {
+            return Err(ref218_row(file, idx, "resolver"));
+        };
+        for (k, _) in &t.entries {
+            if !RESOLVER_KEYS.contains(&k.as_str()) {
+                return Err(ref218_row(file, idx, k));
+            }
+        }
+        let req_str = |key: &str| -> Result<String, Refusal> {
+            match t.get(key) {
+                Some(TomlValue::Str(s)) if trimmed_nonempty(s) => Ok(s.clone()),
+                _ => Err(ref218_row(file, idx, key)),
+            }
+        };
+
+        let stream_id = req_str("stream_id")?;
+        if !seen.insert(stream_id.clone()) {
+            return Err(ref218_row(file, idx, "stream_id"));
+        }
+        let source_key = req_str("source_key")?;
+        if let Some(known) = known_source_keys
+            && !known.contains(&source_key)
+        {
+            return Err(ref218_row(file, idx, "source_key"));
+        }
+        let region_domain = req_str("region_domain")?;
+        let cluster_unit = req_str("cluster_unit")?;
+        let unit_basis = req_str("unit_basis")?;
+
+        let rule_s = req_str("outcome_vintage_rule")?;
+        let outcome_vintage_rule = match rule_s.as_str() {
+            "FirstPublicationHashed" => OutcomeVintageRule::FirstPublicationHashed,
+            // B3D-WP-03-46: FinalRevisionAtHorizon is refused 218 until a plan edit pins its citation.
+            _ => return Err(ref218_row(file, idx, "outcome_vintage_rule")),
+        };
+
+        let cadence_s = req_str("cadence")?;
+        let cadence = match cadence_s.as_str() {
+            "Monthly" => Cadence::Monthly,
+            "Bimonthly" => Cadence::Bimonthly,
+            "Quarterly" => Cadence::Quarterly,
+            "Annual" => Cadence::Annual,
+            _ => return Err(ref218_row(file, idx, "cadence")),
+        };
+
+        let expected_lag_days = match t.get("expected_lag_days") {
+            Some(TomlValue::Array(pair)) if pair.len() == 2 => {
+                let lo = match &pair[0] {
+                    TomlValue::Int(n) => {
+                        u32::try_from(*n).map_err(|_| ref218_row(file, idx, "expected_lag_days"))?
+                    }
+                    _ => return Err(ref218_row(file, idx, "expected_lag_days")),
+                };
+                let hi = match &pair[1] {
+                    TomlValue::Int(n) => {
+                        u32::try_from(*n).map_err(|_| ref218_row(file, idx, "expected_lag_days"))?
+                    }
+                    _ => return Err(ref218_row(file, idx, "expected_lag_days")),
+                };
+                if lo > hi {
+                    return Err(ref218_row(file, idx, "expected_lag_days"));
+                }
+                (lo, hi)
+            }
+            _ => return Err(ref218_row(file, idx, "expected_lag_days")),
+        };
+
+        let prior_rho = match t.get("prior_rho") {
+            None => None,
+            Some(TomlValue::Array(pair)) if pair.len() == 2 => {
+                let num = |v: &TomlValue| -> Result<f64, Refusal> {
+                    match *v {
+                        TomlValue::Float(f) => Ok(f),
+                        TomlValue::Int(n) => Ok(n as f64),
+                        _ => Err(ref218_row(file, idx, "prior_rho")),
+                    }
+                };
+                let lo = num(&pair[0])?;
+                let hi = num(&pair[1])?;
+                if !lo.is_finite() || !hi.is_finite() || lo < 0.0 || hi > 1.0 || lo > hi {
+                    return Err(ref218_row(file, idx, "prior_rho"));
+                }
+                Some((lo, hi))
+            }
+            _ => return Err(ref218_row(file, idx, "prior_rho")),
+        };
+
+        let spec = ResolverSourceSpec {
+            source_key,
+            stream_id,
+            region_domain,
+            cluster_unit,
+            unit_basis,
+            outcome_vintage_rule,
+            expected_lag_days,
+            cadence,
+            prior_rho,
+        };
+        spec.validate()
+            .map_err(|_| ref218_row(file, idx, "resolver"))?;
+        out.push(spec);
+    }
+
+    out.sort_by(|a, b| a.stream_id.cmp(&b.stream_id));
+    Ok(out)
+}
+
+/// Canonical §30.6 TOML encoding of `ResolverSourceSpec` rows sorted by `stream_id`.
+/// Refuses `FFOREST-REF-218` on `FinalRevisionAtHorizon` or duplicate/invalid rows.
+pub fn encode_resolvers_toml(rows: &[ResolverSourceSpec]) -> Result<String, Refusal> {
+    let mut sorted = rows.to_vec();
+    sorted.sort_by(|a, b| a.stream_id.cmp(&b.stream_id));
+    let mut seen = BTreeSet::new();
+    let mut tables = Vec::with_capacity(sorted.len());
+    for (idx, r) in sorted.iter().enumerate() {
+        r.validate()?;
+        if !seen.insert(r.stream_id.as_str()) {
+            return Err(ref218_row("resolvers.toml", idx, "stream_id"));
+        }
+        let rule = match r.outcome_vintage_rule {
+            OutcomeVintageRule::FirstPublicationHashed => "FirstPublicationHashed",
+            OutcomeVintageRule::FinalRevisionAtHorizon { .. } => {
+                return Err(ref218_row("resolvers.toml", idx, "outcome_vintage_rule"));
+            }
+        };
+        let cadence = match r.cadence {
+            Cadence::Monthly => "Monthly",
+            Cadence::Bimonthly => "Bimonthly",
+            Cadence::Quarterly => "Quarterly",
+            Cadence::Annual => "Annual",
+        };
+        let mut entries = vec![
+            ("stream_id".to_owned(), TomlValue::Str(r.stream_id.clone())),
+            ("source_key".to_owned(), TomlValue::Str(r.source_key.clone())),
+            ("region_domain".to_owned(), TomlValue::Str(r.region_domain.clone())),
+            ("cluster_unit".to_owned(), TomlValue::Str(r.cluster_unit.clone())),
+            ("unit_basis".to_owned(), TomlValue::Str(r.unit_basis.clone())),
+            ("outcome_vintage_rule".to_owned(), TomlValue::Str(rule.to_owned())),
+            (
+                "expected_lag_days".to_owned(),
+                TomlValue::Array(vec![
+                    TomlValue::Int(i64::from(r.expected_lag_days.0)),
+                    TomlValue::Int(i64::from(r.expected_lag_days.1)),
+                ]),
+            ),
+            ("cadence".to_owned(), TomlValue::Str(cadence.to_owned())),
+        ];
+        if let Some((lo, hi)) = r.prior_rho {
+            entries.push((
+                "prior_rho".to_owned(),
+                TomlValue::Array(vec![TomlValue::Float(lo), TomlValue::Float(hi)]),
+            ));
+        }
+        tables.push(TomlValue::Table(registry::Table { entries }));
+    }
+    let doc = registry::Document {
+        root: registry::Table {
+            entries: if tables.is_empty() {
+                Vec::new()
+            } else {
+                vec![("resolver".to_owned(), TomlValue::Array(tables))]
+            },
+        },
+    };
+    let bytes = registry::to_canonical(&doc);
+    String::from_utf8(bytes).map_err(|_| ref218("data_contract.resolvers.utf8"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -545,5 +779,139 @@ mod tests {
         let decoded: ResolverSourceSpec = from_bytes(&bytes).unwrap();
         assert_eq!(decoded, spec);
         assert_eq!(spec.cadence.periods_per_year(), 6);
+    }
+
+    const SAMPLE_RESOLVERS: &str = r#"
+[[resolver]]
+stream_id = "wa.dnr.auction"
+source_key = "wa.dnr.sales"
+region_domain = "pnw-west"
+cluster_unit = "sale_quarter"
+unit_basis = "USD/MBF_Scribner"
+outcome_vintage_rule = "FirstPublicationHashed"
+expected_lag_days = [14, 45]
+cadence = "Monthly"
+
+[[resolver]]
+stream_id = "tx.ttpt.pine_saw"
+source_key = "tx.tfs.ttpt"
+region_domain = "us-south-tx"
+cluster_unit = "release_epoch"
+unit_basis = "USD/green_short_ton"
+outcome_vintage_rule = "FirstPublicationHashed"
+expected_lag_days = [46, 72]
+cadence = "Bimonthly"
+prior_rho = [0.05, 0.25]
+"#;
+
+    #[test]
+    fn resolvers_toml_roundtrip() {
+        let rows = decode_resolvers_toml("resolvers.toml", SAMPLE_RESOLVERS.as_bytes(), None).unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].stream_id, "tx.ttpt.pine_saw");
+        assert_eq!(rows[1].stream_id, "wa.dnr.auction");
+        let re_encoded = encode_resolvers_toml(&rows).unwrap();
+        let rows2 = decode_resolvers_toml("resolvers.toml", re_encoded.as_bytes(), None).unwrap();
+        assert_eq!(rows2, rows);
+        assert_eq!(encode_resolvers_toml(&rows2).unwrap(), re_encoded);
+    }
+
+    #[test]
+    fn unknown_tag_rejected() {
+        let bad = SAMPLE_RESOLVERS.replace("Bimonthly", "Weekly");
+        let e = decode_resolvers_toml("bad.toml", bad.as_bytes(), None).unwrap_err();
+        assert_eq!(e.code(), REF_218);
+        assert_eq!(e.exit().0, 8);
+    }
+
+    #[test]
+    fn unknown_key_rejected() {
+        let bad = format!("{SAMPLE_RESOLVERS}power = 0.8\n");
+        let e = decode_resolvers_toml("bad.toml", bad.as_bytes(), None).unwrap_err();
+        assert_eq!(e.code(), REF_218);
+        assert!(e.where_().as_str().contains("power"));
+    }
+
+    #[test]
+    fn inverted_lag_rejected() {
+        let bad = SAMPLE_RESOLVERS.replace("[46, 72]", "[72, 46]");
+        let e = decode_resolvers_toml("bad.toml", bad.as_bytes(), None).unwrap_err();
+        assert_eq!(e.code(), REF_218);
+        assert!(e.where_().as_str().contains("expected_lag_days"));
+    }
+
+    #[test]
+    fn prior_rho_out_of_range_rejected() {
+        let bad = SAMPLE_RESOLVERS.replace("[0.05, 0.25]", "[0.05, 1.3]");
+        let e = decode_resolvers_toml("bad.toml", bad.as_bytes(), None).unwrap_err();
+        assert_eq!(e.code(), REF_218);
+        assert!(e.where_().as_str().contains("prior_rho"));
+    }
+
+    #[test]
+    fn duplicate_stream_id_rejected() {
+        let bad = SAMPLE_RESOLVERS.replace("wa.dnr.auction", "tx.ttpt.pine_saw");
+        let e = decode_resolvers_toml("dup.toml", bad.as_bytes(), None).unwrap_err();
+        assert_eq!(e.code(), REF_218);
+        assert!(e.where_().as_str().contains("stream_id"));
+    }
+
+    #[test]
+    fn no_eligibility_computed() {
+        let rows = decode_resolvers_toml("resolvers.toml", SAMPLE_RESOLVERS.as_bytes(), None).unwrap();
+        let json = String::from_utf8(to_bytes(&rows[0]).unwrap()).unwrap();
+        for forbidden in ["power", "n_req", "eligible", "eligibility"] {
+            assert!(!json.contains(forbidden));
+        }
+    }
+
+    #[test]
+    fn semantic_errors_218() {
+        let bad = SAMPLE_RESOLVERS.replace("[0.05, 0.25]", "[0.05, 1.3]");
+        let e = decode_resolvers_toml("fx_res.toml", bad.as_bytes(), None).unwrap_err();
+        assert_eq!(e.code(), REF_218);
+        let w = e.where_().as_str();
+        assert!(w.contains("fx_res.toml") && w.contains("row_1") && w.contains("prior_rho"));
+    }
+
+    #[test]
+    fn outside_subset_527() {
+        let inline = b"[[resolver]]\noutcome_vintage_rule = { FinalRevisionAtHorizon = 30 }\n";
+        let e = decode_resolvers_toml("inline.toml", inline, None).unwrap_err();
+        assert_eq!(e.code(), REF_527);
+        assert_eq!(e.exit().0, 8);
+    }
+
+    #[test]
+    fn source_key_without_row_218() {
+        let known = BTreeSet::from(["tx.tfs.ttpt".to_owned()]);
+        let e = decode_resolvers_toml("res.toml", SAMPLE_RESOLVERS.as_bytes(), Some(&known))
+            .unwrap_err();
+        assert_eq!(e.code(), REF_218);
+        assert!(e.where_().as_str().contains("source_key"));
+    }
+
+    #[test]
+    fn final_revision_row_218() {
+        let bad = SAMPLE_RESOLVERS.replace("FirstPublicationHashed", "FinalRevisionAtHorizon");
+        let e = decode_resolvers_toml("res.toml", bad.as_bytes(), None).unwrap_err();
+        assert_eq!(e.code(), REF_218);
+        assert!(e.where_().as_str().contains("outcome_vintage_rule"));
+    }
+
+    #[test]
+    fn m0_rows_complete_only() {
+        // Committed `registries/resolvers.toml` holds zero placeholder rows while §10 owner values are pending (B3D-WP-03-11).
+        let raw = include_bytes!("../../../../registries/resolvers.toml");
+        let rows = decode_resolvers_toml("registries/resolvers.toml", raw, None).unwrap();
+        for r in &rows {
+            assert!(r.prior_rho.is_none(), "M0 rows omit unmeasured prior_rho");
+            if r.stream_id == "tx.ttpt.pine_saw" {
+                assert_eq!(r.expected_lag_days, (46, 72));
+            }
+            if r.stream_id.contains("ldaf") {
+                assert_eq!(r.expected_lag_days, (58, 150));
+            }
+        }
     }
 }

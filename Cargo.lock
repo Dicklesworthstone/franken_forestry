@@ -480,6 +480,7 @@ dependencies = [
  "fforest-growth",
  "fforest-gym",
  "fforest-ledger",
+ "fforest-runtime",
 ]
 
 [[package]]

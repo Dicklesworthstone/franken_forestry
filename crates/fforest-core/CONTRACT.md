@@ -335,7 +335,7 @@ P-8 goldens and `SHA256SUMS` under `tests/golden/data_contract/`.
 
 Pinned toolchain rustdoc JSON listing (`xtask api-listing fforest-core`, B3D-WP-01b-18):
 
-- `api-listing fforest-core sha256:917ffb8f10b00bb2e7e5932edbb835caa4f15efd5fb0e0a7a96127fb5595f952`
+- `api-listing fforest-core sha256:15a134668815df73fdf1264adcde156fbb26fa6751ab677c684130a96e85bbba`
 
 ```api-listing
 const fforest_core::assurance::ClaimType::ALL const: &'static [Self]
@@ -597,6 +597,9 @@ enum fforest_core::data_contract::RiskPreference enum { MinimaxVsStatusQuo, Weig
 enum fforest_core::data_contract::RowState enum { Emitted, Redacted, NotObservable }
 enum fforest_core::data_contract::ValuationBasis enum { BookHistoricalCost, ManagementEconomicValue, TaxTimberBasis, ReplacementCost, NetRealizableValue }
 enum fforest_core::data_contract::licence_check::ExportKind enum { RawBytes, Facts }
+enum fforest_core::data_contract::resolver::Cadence enum { Monthly, Bimonthly, Quarterly, Annual }
+enum fforest_core::data_contract::resolver::EvidenceMethod enum { DirectMeasurement, SensorRetrieval, DesignBasedEstimate, ModelBasedEstimate, Imputation, AdministrativeReport, Simulation }
+enum fforest_core::data_contract::resolver::OutcomeVintageRule enum { FirstPublicationHashed, FinalRevisionAtHorizon { lag_days: u32 } }
 enum fforest_core::evidence_outcome::EvidenceOutcome enum { ConfirmedUseful, ConfirmedHarmful, PracticallyEquivalent, InsufficientEvidence, BlockedByData, InvalidMechanism }
 enum fforest_core::ids::AnchorError enum { Duplicate { cell: u16 }, OutOfOrder { at_row: usize }, ReservedCell0, UnlistedCell { n: u16 }, Short { need: usize, have: usize }, Trailing { extra: usize }, CountMismatch }
 enum fforest_core::ids::DocRef enum { Stored { cas: fforest_core::ids::Digest32, locator: fforest_core::ids::Url, licence: fforest_core::data_contract::LicenceTier }, ReferenceOnly { sha256: fforest_core::ids::Sha256, locator: fforest_core::ids::Url, licence: fforest_core::data_contract::LicenceTier } }
@@ -839,6 +842,8 @@ fn fforest_core::claim::track::admit_realized fn(world: &fforest_core::ids::cont
 fn fforest_core::claim::track::track_banner const fn(t: fforest_core::claim::track::Track) -> &'static str
 fn fforest_core::claim::track_banner const fn(t: fforest_core::claim::track::Track) -> &'static str
 fn fforest_core::data_contract::Cadence::periods_per_year const fn(self) -> usize
+fn fforest_core::data_contract::CallerClearance::permits fn(&self, label: &fforest_core::authz::Label) -> bool
+fn fforest_core::data_contract::CallerClearance::public fn() -> Self
 fn fforest_core::data_contract::CaptureCosts::amounts fn(&self) -> [&fforest_core::money::amount::Money; 6]
 fn fforest_core::data_contract::CoverageMask::validate fn(&self) -> core::result::Result<(), fforest_core::refusal::Refusal>
 fn fforest_core::data_contract::DataLaneProvenance::empty fn() -> Self
@@ -941,12 +946,16 @@ fn fforest_core::data_contract::check_notice fn(manifest: &fforest_core::data_co
 fn fforest_core::data_contract::check_source_rows fn(rows: &[fforest_core::data_contract::lane::SourceRow], status: &alloc::collections::btree::map::BTreeMap<alloc::string::String, char>) -> core::result::Result<(), fforest_core::refusal::Refusal>
 fn fforest_core::data_contract::check_use fn(set: &fforest_core::data_contract::LicenceSet, policy: &fforest_core::data_contract::lane::ProductPolicy, ents: &[fforest_core::data_contract::lane::Entitlement], on: fforest_core::time::CivilDate, use_kind: fforest_core::data_contract::AllowedUse) -> core::result::Result<(), fforest_core::refusal::Refusal>
 fn fforest_core::data_contract::decode fn<T: fforest_core::canonical::Canonical>(bytes: &[u8]) -> core::result::Result<T, fforest_core::refusal::Refusal>
+fn fforest_core::data_contract::decode_resolvers_toml fn(file: &str, bytes: &[u8], known_source_keys: core::option::Option<&alloc::collections::btree::set::BTreeSet<alloc::string::String>>) -> core::result::Result<alloc::vec::Vec<fforest_core::data_contract::resolver::ResolverSourceSpec>, fforest_core::refusal::Refusal>
 fn fforest_core::data_contract::decode_sources_toml fn(bytes: &[u8]) -> core::result::Result<alloc::vec::Vec<fforest_core::data_contract::lane::SourceRow>, fforest_core::refusal::Refusal>
 fn fforest_core::data_contract::decode_terrain_thresholds_toml fn(bytes: &[u8]) -> core::result::Result<fforest_core::data_contract::TerrainThresholds, fforest_core::refusal::Refusal>
 fn fforest_core::data_contract::encode fn<T: fforest_core::canonical::Canonical>(value: &T) -> core::result::Result<alloc::vec::Vec<u8>, fforest_core::refusal::Refusal>
+fn fforest_core::data_contract::encode_resolvers_toml fn(rows: &[fforest_core::data_contract::resolver::ResolverSourceSpec]) -> core::result::Result<alloc::string::String, fforest_core::refusal::Refusal>
 fn fforest_core::data_contract::entitlement_digest fn(contract_sha256: &fforest_core::ids::Sha256) -> fforest_core::ids::Digest32
 fn fforest_core::data_contract::entitlement_valid fn(entitlement: &fforest_core::data_contract::lane::Entitlement, tenant: &str, d: fforest_core::time::CivilDate) -> bool
+fn fforest_core::data_contract::fold_provenance fn(inputs: &[fforest_core::data_contract::provenance::AdmittedInput], clearance: &fforest_core::data_contract::provenance::CallerClearance) -> core::result::Result<fforest_core::data_contract::lane::DataLaneProvenance, fforest_core::refusal::Refusal>
 fn fforest_core::data_contract::independent_groups fn(products: &[&fforest_core::data_contract::resolver::ProductRecord]) -> alloc::vec::Vec<alloc::collections::btree::set::BTreeSet<alloc::string::String>>
+fn fforest_core::data_contract::is_decision_grade fn(provenance: &fforest_core::data_contract::lane::DataLaneProvenance, has_inputs: bool) -> bool
 fn fforest_core::data_contract::join_manifest_provenance fn(inputs: &[(&fforest_core::data_contract::LicenceSet, &fforest_core::authz::Label, bool)]) -> core::result::Result<(fforest_core::data_contract::LicenceSet, fforest_core::authz::Label, bool), fforest_core::refusal::Refusal>
 fn fforest_core::data_contract::join_sets fn(a: &fforest_core::data_contract::LicenceSet, b: &fforest_core::data_contract::LicenceSet) -> core::result::Result<fforest_core::data_contract::LicenceSet, fforest_core::refusal::Refusal>
 fn fforest_core::data_contract::licence_check::admit fn(rec: &fforest_core::data_contract::lane::DataSourceRecord, policy: &fforest_core::data_contract::lane::ProductPolicy, ents: &[fforest_core::data_contract::lane::Entitlement], on: fforest_core::time::CivilDate) -> core::result::Result<fforest_core::data_contract::LicenceSet, fforest_core::refusal::Refusal>
@@ -959,6 +968,7 @@ fn fforest_core::data_contract::licence_check::join_manifest_provenance fn(input
 fn fforest_core::data_contract::licence_check::join_sets fn(a: &fforest_core::data_contract::LicenceSet, b: &fforest_core::data_contract::LicenceSet) -> core::result::Result<fforest_core::data_contract::LicenceSet, fforest_core::refusal::Refusal>
 fn fforest_core::data_contract::licence_check::verbatim_scan fn(member_bytes: &[u8], custody_text: &[u8], max_verbatim_bytes: usize) -> core::result::Result<(), fforest_core::refusal::Refusal>
 fn fforest_core::data_contract::licence_check::verify_export fn(manifest: &fforest_core::data_contract::lane::ValidationCorpusManifest, export: &fforest_core::data_contract::licence_check::ExportBundle, notice: core::option::Option<&fforest_core::data_contract::lane::NoticeBundle>, notice_txt: core::option::Option<&[u8]>, ents: &[fforest_core::data_contract::lane::Entitlement]) -> core::result::Result<fforest_core::data_contract::licence_check::ExportReceipt, fforest_core::refusal::Refusal>
+fn fforest_core::data_contract::mvc_tier_rank const fn(tier: fforest_core::data_contract::lane::MvcTier) -> u8
 fn fforest_core::data_contract::notice_bundle::TermsIndex::get fn(&self, source_id: &str) -> core::option::Option<&fforest_core::data_contract::notice_bundle::TermsEntry>
 fn fforest_core::data_contract::notice_bundle::TermsIndex::insert fn(&mut self, source_id: impl core::convert::Into<alloc::string::String>, entry: fforest_core::data_contract::notice_bundle::TermsEntry) -> core::option::Option<fforest_core::data_contract::notice_bundle::TermsEntry>
 fn fforest_core::data_contract::notice_bundle::TermsIndex::new fn() -> Self
@@ -972,8 +982,22 @@ fn fforest_core::data_contract::obs_guard::admits_stand_prior fn(product: &ffore
 fn fforest_core::data_contract::obs_guard::check_independent_confirmations fn(products: &[&fforest_core::data_contract::resolver::ProductRecord], claimed_confirmations: usize) -> core::result::Result<alloc::vec::Vec<alloc::collections::btree::set::BTreeSet<alloc::string::String>>, fforest_core::refusal::Refusal>
 fn fforest_core::data_contract::obs_guard::independent_groups fn(products: &[&fforest_core::data_contract::resolver::ProductRecord]) -> alloc::vec::Vec<alloc::collections::btree::set::BTreeSet<alloc::string::String>>
 fn fforest_core::data_contract::obs_guard::require_real fn(manifest: &fforest_core::data_contract::lane::ValidationCorpusManifest, landbases: &[fforest_core::data_contract::obs_guard::LandbaseProvenance]) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_core::data_contract::provenance::CallerClearance::permits fn(&self, label: &fforest_core::authz::Label) -> bool
+fn fforest_core::data_contract::provenance::CallerClearance::public fn() -> Self
+fn fforest_core::data_contract::provenance::fold fn(inputs: &[fforest_core::data_contract::provenance::AdmittedInput], clearance: &fforest_core::data_contract::provenance::CallerClearance) -> core::result::Result<fforest_core::data_contract::lane::DataLaneProvenance, fforest_core::refusal::Refusal>
+fn fforest_core::data_contract::provenance::is_decision_grade fn(provenance: &fforest_core::data_contract::lane::DataLaneProvenance, has_inputs: bool) -> bool
+fn fforest_core::data_contract::provenance::mvc_tier_rank const fn(tier: fforest_core::data_contract::lane::MvcTier) -> u8
 fn fforest_core::data_contract::render_notice_txt fn(entries: &[fforest_core::data_contract::lane::NoticeLine]) -> alloc::vec::Vec<u8>
 fn fforest_core::data_contract::require_real fn(manifest: &fforest_core::data_contract::lane::ValidationCorpusManifest, landbases: &[fforest_core::data_contract::obs_guard::LandbaseProvenance]) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_core::data_contract::resolver::Cadence::periods_per_year const fn(self) -> usize
+fn fforest_core::data_contract::resolver::NativeSupport::validate fn(&self) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_core::data_contract::resolver::ProductRecord::validate fn(&self) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_core::data_contract::resolver::ResolverSourceSpec::validate fn(&self) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_core::data_contract::resolver::admits_measured fn(method: fforest_core::data_contract::resolver::EvidenceMethod) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_core::data_contract::resolver::admits_measured_outcome fn(product: &fforest_core::data_contract::resolver::OutcomeProductRecord) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_core::data_contract::resolver::admits_measured_product fn(product: &fforest_core::data_contract::resolver::ProductRecord) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_core::data_contract::resolver::decode_resolvers_toml fn(file: &str, bytes: &[u8], known_source_keys: core::option::Option<&alloc::collections::btree::set::BTreeSet<alloc::string::String>>) -> core::result::Result<alloc::vec::Vec<fforest_core::data_contract::resolver::ResolverSourceSpec>, fforest_core::refusal::Refusal>
+fn fforest_core::data_contract::resolver::encode_resolvers_toml fn(rows: &[fforest_core::data_contract::resolver::ResolverSourceSpec]) -> core::result::Result<alloc::string::String, fforest_core::refusal::Refusal>
 fn fforest_core::data_contract::verbatim_scan fn(member_bytes: &[u8], custody_text: &[u8], max_verbatim_bytes: usize) -> core::result::Result<(), fforest_core::refusal::Refusal>
 fn fforest_core::data_contract::verify_export fn(manifest: &fforest_core::data_contract::lane::ValidationCorpusManifest, export: &fforest_core::data_contract::licence_check::ExportBundle, notice: core::option::Option<&fforest_core::data_contract::lane::NoticeBundle>, notice_txt: core::option::Option<&[u8]>, ents: &[fforest_core::data_contract::lane::Entitlement]) -> core::result::Result<fforest_core::data_contract::licence_check::ExportReceipt, fforest_core::refusal::Refusal>
 fn fforest_core::evidence_outcome::EvidenceOutcome::as_str const fn(self) -> &'static str
@@ -1844,6 +1868,8 @@ mod fforest_core::data_contract mod data_contract
 mod fforest_core::data_contract::licence_check mod licence_check
 mod fforest_core::data_contract::notice_bundle mod notice_bundle
 mod fforest_core::data_contract::obs_guard mod obs_guard
+mod fforest_core::data_contract::provenance mod provenance
+mod fforest_core::data_contract::resolver mod resolver
 mod fforest_core::evidence_outcome mod evidence_outcome
 mod fforest_core::ids mod ids
 mod fforest_core::kernelctl mod kernelctl
@@ -1917,6 +1943,8 @@ struct fforest_core::cas::Node struct { .. }
 struct fforest_core::cas::VerifiedTree struct { pub object: fforest_core::cas::CasObject, pub objects: alloc::collections::btree::set::BTreeSet<fforest_core::ids::Digest32> }
 struct fforest_core::claim::TrackRecord struct { pub kind: alloc::string::String, pub subject: alloc::string::String, pub track: fforest_core::claim::track::Track }
 struct fforest_core::claim::track::TrackRecord struct { pub kind: alloc::string::String, pub subject: alloc::string::String, pub track: fforest_core::claim::track::Track }
+struct fforest_core::data_contract::AdmittedInput struct { pub synthetic: bool, pub mvc_tier: core::option::Option<fforest_core::data_contract::lane::MvcTier>, pub licences: fforest_core::data_contract::LicenceSet, pub confidentiality: fforest_core::authz::Label, pub notice_bundle: core::option::Option<fforest_core::data_contract::lane::NoticeBundle>, pub notice_digest: core::option::Option<fforest_core::ids::Sha256>, pub coverage_gaps: alloc::vec::Vec<fforest_core::data_contract::provenance::GapMaskRef> }
+struct fforest_core::data_contract::CallerClearance struct { pub max_tier: fforest_core::authz::LabelTier, pub tenants: alloc::collections::btree::set::BTreeSet<fforest_core::ids::TenantId>, pub funds: alloc::collections::btree::set::BTreeSet<fforest_core::ids::FundId>, pub walls: alloc::collections::btree::set::BTreeSet<fforest_core::ids::WallId>, pub ndas: alloc::collections::btree::set::BTreeSet<fforest_core::ids::NdaId> }
 struct fforest_core::data_contract::CaptureCosts struct { pub implementation: fforest_core::money::amount::Money, pub transaction: fforest_core::money::amount::Money, pub working_capital: fforest_core::money::amount::Money, pub financing: fforest_core::money::amount::Money, pub inventory_exposure: fforest_core::money::amount::Money, pub counterparty_risk: fforest_core::money::amount::Money }
 struct fforest_core::data_contract::CauseProtocol struct { pub cause_code: fforest_core::units::known::Known<u16>, pub status_edition: alloc::string::String }
 struct fforest_core::data_contract::CoverageMask struct { pub source_id: alloc::string::String, pub product_id: core::option::Option<alloc::string::String>, pub crs: alloc::string::String, pub covered: alloc::vec::Vec<alloc::string::String> }
@@ -1937,6 +1965,7 @@ struct fforest_core::data_contract::FiaPairTree struct { pub species: fforest_co
 struct fforest_core::data_contract::FiaSiteTree struct { pub species: fforest_core::data_contract::fia::SpeciesCode, pub dbh: fforest_core::units::qty::QtyValue, pub ht: fforest_core::units::qty::QtyValue, pub age_at_dbh_y: u16 }
 struct fforest_core::data_contract::FiaSnapshotRef struct { pub state: fforest_core::data_contract::fia::StateCode, pub source: fforest_core::ids::SourceId, pub release: alloc::string::String, pub content_sha256: fforest_core::ids::Sha256 }
 struct fforest_core::data_contract::FvsSnEcoUnit struct(pub alloc::string::String);
+struct fforest_core::data_contract::GapMaskRef struct { pub digest: fforest_core::ids::Digest32, pub label: fforest_core::authz::Label }
 struct fforest_core::data_contract::IncomeStream struct { pub right: fforest_core::data_contract::rights::RightKind, pub class: fforest_core::data_contract::rights::IncomeClass, pub terms: fforest_core::ids::ClaimRef, pub inputs: alloc::vec::Vec<fforest_core::ids::ClaimRef>, pub instrument: core::option::Option<fforest_core::snapshot::DocRef> }
 struct fforest_core::data_contract::IngestLeafResult struct { pub leaf: alloc::string::String, pub staged: alloc::vec::Vec<(alloc::string::String, fforest_core::ids::Digest32)>, pub refusal: core::option::Option<fforest_core::refusal::Refusal> }
 struct fforest_core::data_contract::LandbaseProvenance struct { pub landbase_id: alloc::string::String, pub synthetic: bool, pub transferred: bool }
@@ -1980,6 +2009,13 @@ struct fforest_core::data_contract::notice_bundle::TermsEntry struct { pub licen
 struct fforest_core::data_contract::notice_bundle::TermsIndex struct { pub entries: alloc::collections::btree::map::BTreeMap<alloc::string::String, fforest_core::data_contract::notice_bundle::TermsEntry> }
 struct fforest_core::data_contract::obs_guard::LandbaseProvenance struct { pub landbase_id: alloc::string::String, pub synthetic: bool, pub transferred: bool }
 struct fforest_core::data_contract::obs_guard::ObservationClaim struct<'a> { pub measurand: &'a fforest_core::units::measurand::MeasurandId, pub single_pixel_stand_truth: bool, pub evalid: core::option::Option<&'a fforest_core::ids::EvalId>, pub multiple_evalids: bool }
+struct fforest_core::data_contract::provenance::AdmittedInput struct { pub synthetic: bool, pub mvc_tier: core::option::Option<fforest_core::data_contract::lane::MvcTier>, pub licences: fforest_core::data_contract::LicenceSet, pub confidentiality: fforest_core::authz::Label, pub notice_bundle: core::option::Option<fforest_core::data_contract::lane::NoticeBundle>, pub notice_digest: core::option::Option<fforest_core::ids::Sha256>, pub coverage_gaps: alloc::vec::Vec<fforest_core::data_contract::provenance::GapMaskRef> }
+struct fforest_core::data_contract::provenance::CallerClearance struct { pub max_tier: fforest_core::authz::LabelTier, pub tenants: alloc::collections::btree::set::BTreeSet<fforest_core::ids::TenantId>, pub funds: alloc::collections::btree::set::BTreeSet<fforest_core::ids::FundId>, pub walls: alloc::collections::btree::set::BTreeSet<fforest_core::ids::WallId>, pub ndas: alloc::collections::btree::set::BTreeSet<fforest_core::ids::NdaId> }
+struct fforest_core::data_contract::provenance::GapMaskRef struct { pub digest: fforest_core::ids::Digest32, pub label: fforest_core::authz::Label }
+struct fforest_core::data_contract::resolver::NativeSupport struct { pub cell_m: f64, pub positional_rmse_m: core::option::Option<f64> }
+struct fforest_core::data_contract::resolver::OutcomeProductRecord struct { pub product_id: alloc::string::String, pub source_key: alloc::string::String, pub method: fforest_core::data_contract::resolver::EvidenceMethod, pub measurand: fforest_core::units::measurand::MeasurandId, pub evalid: core::option::Option<fforest_core::ids::EvalId> }
+struct fforest_core::data_contract::resolver::ProductRecord struct { pub product_id: alloc::string::String, pub fields: alloc::vec::Vec<alloc::string::String>, pub method: fforest_core::data_contract::resolver::EvidenceMethod, pub error_model: core::option::Option<fforest_core::ids::Digest32>, pub lineage: alloc::collections::btree::set::BTreeSet<alloc::string::String>, pub native: core::option::Option<fforest_core::data_contract::resolver::NativeSupport> }
+struct fforest_core::data_contract::resolver::ResolverSourceSpec struct { pub source_key: alloc::string::String, pub stream_id: alloc::string::String, pub region_domain: alloc::string::String, pub cluster_unit: alloc::string::String, pub unit_basis: alloc::string::String, pub outcome_vintage_rule: fforest_core::data_contract::resolver::OutcomeVintageRule, pub expected_lag_days: (u32, u32), pub cadence: fforest_core::data_contract::resolver::Cadence, pub prior_rho: core::option::Option<(f64, f64)> }
 struct fforest_core::evidence_outcome::BandEvidence struct { pub interval: fforest_core::units::Interval<fforest_core::units::ratio::Ratio>, pub band: fforest_core::units::Interval<fforest_core::units::ratio::Ratio>, pub controls_usable: bool, pub mechanism_valid: bool, pub data_available: bool }
 struct fforest_core::evidence_outcome::KillAssessment struct { pub kill: fforest_core::ids::KillId, pub outcome: fforest_core::evidence_outcome::EvidenceOutcome, pub support: fforest_core::ids::Digest32, pub material_band: core::option::Option<fforest_core::ids::Digest32>, pub additional_evidence_cost: core::option::Option<fforest_core::money::amount::Money>, pub research_option_value: core::option::Option<fforest_core::money::amount::Money>, pub disposition: fforest_core::ids::Digest32, pub reentry: core::option::Option<fforest_core::ids::Digest32> }
 struct fforest_core::evidence_outcome::ParseEvidenceOutcomeError struct(pub alloc::string::String);

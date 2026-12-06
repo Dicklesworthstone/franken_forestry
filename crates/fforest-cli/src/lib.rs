@@ -2,6 +2,7 @@
 //! M0 CLI: registry-generated parsing and ledger adapters (BD-070 / BD-301).
 //! Leaf payloads use canonical P-8 JSON; the M1 execution envelope is not built.
 
+pub mod data;
 pub mod handlers;
 pub mod verbs;
 
@@ -14,6 +15,53 @@ use std::collections::BTreeMap;
 
 thread_local! {
     static TEST_ENV_OVERRIDES: RefCell<Option<BTreeMap<String, String>>> = const { RefCell::new(None) };
+    /// Thread-local injected `(actual_euid, mirror_account_uid)` for `fforest-mirror` role tests
+    /// (B3D-WP-03-48: no env var or CLI flag may assert the mirror role).
+    static TEST_MIRROR_UIDS: RefCell<Option<(u32, u32)>> = const { RefCell::new(None) };
+}
+
+/// Run `f` with injected `(actual_euid, expected_mirror_uid)` for testing `runs_as = ["fforest-mirror"]`
+/// without mutating process state or introducing an env-var role bypass (B3D-WP-03-48).
+pub fn with_test_mirror_uid<R>(
+    actual_euid: u32,
+    expected_mirror_uid: u32,
+    f: impl FnOnce() -> R,
+) -> R {
+    struct Guard(Option<(u32, u32)>);
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            TEST_MIRROR_UIDS.with(|cell| {
+                *cell.borrow_mut() = self.0.take();
+            });
+        }
+    }
+    let prev = TEST_MIRROR_UIDS.with(|cell| {
+        cell.borrow_mut()
+            .replace((actual_euid, expected_mirror_uid))
+    });
+    let _guard = Guard(prev);
+    f()
+}
+
+/// True iff the calling process's effective UID equals the local `fforest-mirror` OS account UID
+/// (or matches the active thread-local test injection; B3D-WP-03-48). Fails closed otherwise.
+pub fn caller_is_mirror() -> bool {
+    if let Some((actual, expected)) = TEST_MIRROR_UIDS.with(|c| *c.borrow()) {
+        return actual == expected;
+    }
+    let Ok(passwd) = std::fs::read_to_string("/etc/passwd") else {
+        return false;
+    };
+    let Some(mirror_uid) = passwd.lines().find_map(|line| {
+        let mut parts = line.split(':');
+        let name = parts.next()?;
+        let _pw = parts.next()?;
+        let uid = parts.next()?.parse::<u32>().ok()?;
+        (name == "fforest-mirror").then_some(uid)
+    }) else {
+        return false;
+    };
+    fforest_runtime::own_uid() == mirror_uid
 }
 
 /// Read an environment variable, consulting any active thread-local test scope first so
@@ -170,8 +218,14 @@ impl From<Refusal> for Failure {
     }
 }
 
-/// Generated dispatcher role check for `runs_as` (B3D-WP-09-26).
+/// Generated dispatcher role check for `runs_as` (B3D-WP-09-26, B3D-WP-03-48).
 pub fn check_runs_as(roles: &[&str], verb: &str) -> Result<(), Failure> {
+    if roles.is_empty() {
+        return Ok(());
+    }
+    if roles.contains(&"fforest-mirror") && caller_is_mirror() {
+        return Ok(());
+    }
     fforest_ledger::verbs::check_runs_as(roles, verb, &OsGroupChecker).map_err(Failure::from)
 }
 

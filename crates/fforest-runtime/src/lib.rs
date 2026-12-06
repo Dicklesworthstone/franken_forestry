@@ -51,12 +51,14 @@
 mod engine;
 pub mod lab;
 mod sealer;
+mod subprocess;
 
 pub use engine::{
     BatchCancellation, Runtime, RuntimeBuildError, RuntimeStats, ShutdownReport, run_replicates,
     run_replicates_shared, run_replicates_with_cancel,
 };
 pub use sealer::{UnixListener, UnixStream, entropy, own_uid, peer_uid, wall_clock};
+pub use subprocess::{SubprocessOutput, run_subprocess};
 
 use fforest_core::ids::Digest32;
 use fforest_core::kernelctl::{DeterminismClass, WorkBudget};

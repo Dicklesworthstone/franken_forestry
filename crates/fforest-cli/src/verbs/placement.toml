@@ -24,6 +24,46 @@ name = "claim support show"
 milestone = "M0"
 built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
+name = "data catalog"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "data corpus audit"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "data corpus build"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "data license-check"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "data mirror"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "data notice"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "data quarantine"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "data resolver list"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "data resolver snapshot"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "data verify"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
 name = "forecast due"
 milestone = "M0"
 built = ["dispatch", "discovery", "robot-docs"]

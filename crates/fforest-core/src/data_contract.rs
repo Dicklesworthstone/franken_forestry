@@ -19,8 +19,9 @@ mod notice;
 pub mod notice_bundle;
 mod objective;
 pub mod obs_guard;
+pub mod provenance;
 mod qoe;
-mod resolver;
+pub mod resolver;
 mod rights;
 mod treemap;
 
@@ -55,11 +56,15 @@ pub use obs_guard::{
     LandbaseProvenance, ObservationClaim, admits_measured_field, admits_stand_prior,
     check_independent_confirmations, independent_groups, require_real,
 };
+pub use provenance::{
+    AdmittedInput, CallerClearance, GapMaskRef, fold as fold_provenance, is_decision_grade,
+    mvc_tier_rank,
+};
 pub use qoe::{QoeCheckReport, QoeFindingKind, QoeFlag, ValuationBasis};
 pub use resolver::{
     Cadence, EvidenceMethod, NativeSupport, OutcomeProductRecord, OutcomeVintageRule,
     ProductRecord, ResolverSourceSpec, admits_measured, admits_measured_outcome,
-    admits_measured_product,
+    admits_measured_product, decode_resolvers_toml, encode_resolvers_toml,
 };
 pub use rights::{IncomeClass, IncomeStream, RightKind, RightsBundle};
 pub use treemap::TreeMapStandPrior;

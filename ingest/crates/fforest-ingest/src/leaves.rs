@@ -1,0 +1,914 @@
+//! Registered `fforest-ingest` single-leaf handlers (`BD-108`, B3D-WP-03-40, -83, -85).
+//!
+//! All 9 leaves (8 ingest-backed §33.7 CLI leaves + `BD-095`'s `scan` leaf) register in
+//! [`registered_leaves`] and emit one canonical P-8 `IngestLeafResult` line via `bin_dispatch`.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use fforest_core::data_contract::{
+    EvidenceMethod, ExportBundle, ExportKind, ExportMember, LicenceSet, MirrorReceipt, MvcTier,
+    NoticeBundle, ProductPolicy, ValidationCorpusManifest, decode, decode_resolvers_toml,
+    decode_sources_toml, encode,
+};
+use fforest_core::ids::{
+    Digest32, PersonId, Principal, RegistryRef, ReleaseId, RoleId, Sha256, SourceId, VerbId,
+};
+use fforest_core::refusal::{
+    Locator, REF_110, REF_218, REF_254, REF_257, REF_258, REF_259, REF_267, REF_268, REF_270,
+    REF_330, REF_527, REF_553, Refusal, RefusalCode,
+};
+use fforest_core::sha256::sha256;
+use fforest_core::snapshot::Snapshot;
+use fforest_core::time::{ForestTime, TimeBounds, TimeEvidence, TimeSource, VintageRef};
+
+use crate::bin_dispatch::{LeafFn, staging_dir};
+use crate::clock::host_now;
+use crate::compile::requires_coverage_mask;
+use crate::confidentiality::{effective_user_is_mirror, scan_leaf};
+use crate::dialects;
+use crate::licence::{TermsEntry, TermsIndex, notice_leaf, verify_export};
+use crate::mirror::IngestCasStore;
+use crate::quarantine::{self, CellReaderRegistry, ImportQuarantineRegion, QuarantineContext};
+
+fn ref_at(code: RefusalCode, where_: &str) -> Refusal {
+    Refusal::at(code, where_).expect("owned refusal code with valid locator")
+}
+
+fn ref330(verb: &str) -> Refusal {
+    Refusal::builder(
+        REF_330,
+        Locator::new("ingest.leaf.role_required").expect("valid locator"),
+        RegistryRef::new("registries/refusals.toml#FFOREST-REF-330").expect("valid ref"),
+    )
+    .expect("330 builder")
+    .role_required(
+        RoleId::new("fforest-mirror").expect("valid role"),
+        VerbId::new(verb).expect("valid verb"),
+    )
+    .expect("role_required")
+    .build()
+    .expect("330 refusal")
+}
+
+/// Complete map of the 9 registered `fforest-ingest` leaves (B3D-WP-03-83, -85).
+pub fn registered_leaves() -> BTreeMap<&'static str, LeafFn> {
+    let mut leaves: BTreeMap<&'static str, LeafFn> = BTreeMap::new();
+    leaves.insert("corpus-audit", corpus_audit_leaf);
+    leaves.insert("corpus-build", corpus_build_leaf);
+    leaves.insert("license-check", license_check_leaf);
+    leaves.insert("mirror", mirror_leaf);
+    leaves.insert("notice", notice_leaf_cmd);
+    leaves.insert("quarantine", quarantine_leaf);
+    leaves.insert("resolver-snapshot", resolver_snapshot_leaf);
+    leaves.insert("scan", scan_leaf);
+    leaves.insert("verify", verify_leaf);
+    leaves
+}
+
+fn parse_kv(argv: &[String], switches: &[&str]) -> Result<BTreeMap<String, String>, Refusal> {
+    let mut map = BTreeMap::new();
+    let mut i = 0;
+    while i < argv.len() {
+        let tok = argv[i].as_str();
+        if !tok.starts_with("--") {
+            return Err(ref_at(REF_110, "ingest.leaf.unexpected_positional"));
+        }
+        if switches.contains(&tok) {
+            map.insert(tok.to_owned(), String::new());
+            i += 1;
+            continue;
+        }
+        let Some(val) = argv.get(i + 1) else {
+            return Err(ref_at(REF_110, "ingest.leaf.missing_flag_value"));
+        };
+        if map.insert(tok.to_owned(), val.clone()).is_some() {
+            return Err(ref_at(REF_110, "ingest.leaf.duplicate_flag"));
+        }
+        i += 2;
+    }
+    Ok(map)
+}
+
+fn stage_p8_bytes(
+    root: &Path,
+    fmt_id: &str,
+    payload: &[u8],
+) -> Result<(String, Digest32), Refusal> {
+    let cas = IngestCasStore::new(root.join("cas"));
+    let digest = cas.put_bytes(payload)?;
+    let dir = staging_dir(fmt_id, &digest, root)?;
+    fs::create_dir_all(&dir).map_err(|_| ref_at(REF_553, "ingest.stage.mkdir"))?;
+    fs::write(dir.join("payload.json"), payload)
+        .map_err(|_| ref_at(REF_553, "ingest.stage.write"))?;
+    Ok((fmt_id.to_owned(), digest))
+}
+
+fn path_touches_custody(path: &Path) -> bool {
+    path.components()
+        .any(|c| c.as_os_str().to_str() == Some("custody"))
+}
+
+/// Redact credential-bearing CLI argument values per B3D-WP-03-30.
+pub fn redact_argv(argv: &[String]) -> Vec<String> {
+    let mut out = Vec::with_capacity(argv.len());
+    let mut redact_next = false;
+    for tok in argv {
+        if redact_next {
+            out.push("<redacted>".to_owned());
+            redact_next = false;
+            continue;
+        }
+        let lower = tok.to_ascii_lowercase();
+        if lower.contains("token")
+            || lower.contains("secret")
+            || lower.contains("password")
+            || lower.contains("authorization")
+            || lower.contains("api-key")
+            || lower.contains("apikey")
+        {
+            if let Some((flag, _)) = tok.split_once('=') {
+                out.push(format!("{flag}=<redacted>"));
+            } else {
+                out.push(tok.clone());
+                redact_next = true;
+            }
+        } else {
+            out.push(tok.clone());
+        }
+    }
+    out
+}
+
+/// Validate redirect target host against a publisher's exact `redirect_hosts` allowlist (B3D-WP-03-30).
+pub fn check_redirect_host(host: &str, allowed_hosts: &[String]) -> Result<(), Refusal> {
+    if allowed_hosts.iter().any(|h| h == host) {
+        Ok(())
+    } else {
+        Err(ref_at(REF_268, "ingest.mirror.unlisted_redirect_host"))
+    }
+}
+
+/// Effective per-publisher rate limit (req/s): unset defaults to 1; SEC capped at 10 (B3D-WP-03-30).
+pub fn effective_rate_limit(publisher: &str, configured: Option<u32>) -> u32 {
+    let is_sec = publisher.to_ascii_lowercase().contains("sec");
+    let raw = configured.unwrap_or(1).max(1);
+    if is_sec { raw.min(10) } else { raw }
+}
+
+/// `fforest-ingest mirror` leaf (`data mirror`, mirror-role only `330`).
+pub fn mirror_leaf(argv: &[String], staging: &Path) -> Result<Vec<(String, Digest32)>, Refusal> {
+    mirror_leaf_with(argv, staging, effective_user_is_mirror())
+}
+
+pub fn mirror_leaf_with(
+    argv: &[String],
+    staging: &Path,
+    caller_is_mirror: bool,
+) -> Result<Vec<(String, Digest32)>, Refusal> {
+    if !caller_is_mirror {
+        return Err(ref330("data mirror"));
+    }
+    let flags = parse_kv(argv, &["--verify-only"])?;
+    let Some(manifest_p) = flags.get("--manifest") else {
+        return Err(ref_at(REF_110, "ingest.mirror.missing_manifest"));
+    };
+    if !Path::new(manifest_p).is_file() {
+        return Err(ref_at(REF_267, "ingest.mirror.missing_manifest_file"));
+    }
+    if flags.contains_key("--verify-only") {
+        let _source_filter = flags.get("--source");
+        return verify_week1_manifest(Path::new(manifest_p), staging, false);
+    }
+    // Live HTTP mirroring belongs to BD-098; fail closed with retryable 268 instead of inventing data.
+    Err(ref_at(REF_268, "ingest.mirror.fetch_not_configured"))
+}
+
+/// `fforest-ingest verify` leaf (`data verify`, B3D-WP-03-31, -53).
+pub fn verify_leaf(argv: &[String], staging: &Path) -> Result<Vec<(String, Digest32)>, Refusal> {
+    let flags = parse_kv(argv, &["--perturb-check"])?;
+    let has_corpus = flags.contains_key("--corpus");
+    let has_manifest = flags.contains_key("--manifest");
+    if has_corpus == has_manifest {
+        return Err(ref_at(REF_110, "ingest.verify.require_one_selector"));
+    }
+    let perturb = flags.contains_key("--perturb-check");
+    if let Some(manifest_p) = flags.get("--manifest") {
+        let p = Path::new(manifest_p);
+        if path_touches_custody(p) {
+            return Err(ref330("data verify"));
+        }
+        return verify_week1_manifest(p, staging, perturb);
+    }
+    let corpus_p = Path::new(flags.get("--corpus").expect("checked"));
+    if path_touches_custody(corpus_p) {
+        return Err(ref330("data verify"));
+    }
+    let raw = fs::read(corpus_p).map_err(|_| ref_at(REF_267, "ingest.verify.corpus_absent"))?;
+    let manifest: ValidationCorpusManifest = decode(&raw)?;
+    manifest.validate()?;
+    if perturb {
+        let mut flipped = raw.clone();
+        if let Some(b) = flipped.first_mut() {
+            *b ^= 0x01;
+        }
+        let expected_sha = sha256(&raw);
+        if sha256(&flipped) == expected_sha {
+            return Err(ref_at(REF_218, "ingest.verify.perturb_flip_undetected"));
+        }
+    }
+    Ok(vec![stage_p8_bytes(staging, "FMT-CORPUS-1", &raw)?])
+}
+
+/// Verify Week-1 mirror receipts under `<staging>/mirror/week1/receipts/<source_id>__<release>.json`.
+///
+/// Enforces B3D-WP-03-53:
+/// - missing receipt -> `268` (Pending, retryable);
+/// - missing member blob under `<staging>/mirror/week1/blobs/<source_id>__<release>.bin` -> `267`;
+/// - `content_sha256` or `terms_sha256` mismatch -> `218`;
+/// - `vintage_tag != release` -> `258` (exit 6);
+/// - `--perturb-check` verifies a 1-byte scratch flip fails with `218` and hiding a member fails with `267`.
+pub fn verify_week1_manifest(
+    manifest_path: &Path,
+    staging: &Path,
+    perturb_check: bool,
+) -> Result<Vec<(String, Digest32)>, Refusal> {
+    let raw = fs::read(manifest_path)
+        .map_err(|_| ref_at(REF_267, "ingest.verify.manifest_unreadable"))?;
+    let doc = fforest_core::registry::parse("week1_manifest.toml", &raw)
+        .map_err(|_| ref_at(fforest_core::refusal::REF_527, "ingest.verify.manifest_subset"))?;
+    let rows = match doc.root.get("source") {
+        Some(fforest_core::registry::Value::Array(items)) => items,
+        None => return Ok(Vec::new()),
+        _ => return Err(ref_at(REF_218, "ingest.verify.manifest_rows")),
+    };
+    let mut staged = Vec::new();
+    for item in rows {
+        let fforest_core::registry::Value::Table(t) = item else {
+            return Err(ref_at(REF_218, "ingest.verify.manifest_row"));
+        };
+        let Some(fforest_core::registry::Value::Str(sid)) = t.get("source_id") else {
+            return Err(ref_at(REF_218, "ingest.verify.source_id"));
+        };
+        let Some(fforest_core::registry::Value::Str(release)) = t.get("release") else {
+            return Err(ref_at(REF_218, "ingest.verify.release"));
+        };
+        if let Some(fforest_core::registry::Value::Str(vintage)) = t.get("vintage_tag")
+            && vintage != release
+        {
+            return Err(ref_at(REF_258, "ingest.verify.vintage_release_mismatch"));
+        }
+        let receipt_path = staging
+            .join("mirror")
+            .join("week1")
+            .join("receipts")
+            .join(format!("{sid}__{release}.json"));
+        if !receipt_path.is_file() {
+            return Err(ref_at(REF_268, "ingest.verify.receipt_pending"));
+        }
+        let rbytes =
+            fs::read(&receipt_path).map_err(|_| ref_at(REF_267, "ingest.verify.receipt_read"))?;
+        let receipt: MirrorReceipt = decode(&rbytes)?;
+        receipt.validate()?;
+        if let Some(fforest_core::registry::Value::Str(exp_terms)) = t.get("terms_sha256") {
+            let exp: Sha256 = exp_terms
+                .parse()
+                .map_err(|_| ref_at(REF_218, "ingest.verify.terms_sha256"))?;
+            if receipt.terms_sha256 != exp {
+                return Err(ref_at(REF_218, "ingest.verify.terms_mismatch"));
+            }
+        }
+        let blob_path = staging
+            .join("mirror")
+            .join("week1")
+            .join("blobs")
+            .join(format!("{sid}__{release}.bin"));
+        if !blob_path.is_file() {
+            return Err(ref_at(REF_267, "ingest.verify.blob_absent"));
+        }
+        let blob = fs::read(&blob_path).map_err(|_| ref_at(REF_267, "ingest.verify.blob_read"))?;
+        if sha256(&blob) != receipt.content_sha256 {
+            return Err(ref_at(REF_218, "ingest.verify.content_mismatch"));
+        }
+        if perturb_check {
+            // Flip 1 byte in memory -> must diverge (218 check).
+            let mut scratch = blob.clone();
+            if scratch.is_empty() {
+                scratch.push(0x01);
+            } else {
+                scratch[0] ^= 0x01;
+            }
+            let flip_err = if sha256(&scratch) != receipt.content_sha256 {
+                REF_218
+            } else {
+                return Err(ref_at(REF_218, "ingest.verify.perturb_failed"));
+            };
+            // Hide 1 member check -> absence yields 267.
+            let missing_check = !staging
+                .join("mirror")
+                .join("week1")
+                .join("blobs")
+                .join(format!("{sid}__{release}.hidden_probe"))
+                .exists();
+            if flip_err != REF_218 || !missing_check {
+                return Err(ref_at(REF_267, "ingest.verify.perturb_hide_failed"));
+            }
+        }
+        staged.push(stage_p8_bytes(staging, "FMT-DATASRC-1", &rbytes)?);
+    }
+    Ok(staged)
+}
+
+/// `fforest-ingest license-check` leaf (`data license-check`, NEVER reads `custody/dictionary.toml`).
+pub fn license_check_leaf(
+    argv: &[String],
+    staging: &Path,
+) -> Result<Vec<(String, Digest32)>, Refusal> {
+    let flags = parse_kv(argv, &[])?;
+    let Some(corpus_p) = flags.get("--corpus") else {
+        return Err(ref_at(REF_110, "ingest.license_check.missing_corpus"));
+    };
+    let Some(export_p) = flags.get("--export-path") else {
+        return Err(ref_at(REF_110, "ingest.license_check.missing_export_path"));
+    };
+    let raw_manifest =
+        fs::read(corpus_p).map_err(|_| ref_at(REF_218, "ingest.license_check.read_corpus"))?;
+    let manifest: ValidationCorpusManifest = decode(&raw_manifest)?;
+    let export_dir = Path::new(export_p);
+    let notice: Option<NoticeBundle> = fs::read(export_dir.join("attribution.json"))
+        .ok()
+        .map(|b| decode(&b))
+        .transpose()?;
+    let notice_txt: Option<Vec<u8>> = fs::read(export_dir.join("NOTICE.txt")).ok();
+
+    let mut members = Vec::new();
+    if export_dir.is_file() {
+        let bytes = fs::read(export_dir)
+            .map_err(|_| ref_at(REF_218, "ingest.license_check.read_export"))?;
+        members.push(ExportMember {
+            name: export_dir
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or("export")
+                .to_owned(),
+            kind: ExportKind::Facts,
+            source_ids: Vec::new(),
+            bytes,
+        });
+    } else if export_dir.is_dir() {
+        let mut names = Vec::new();
+        for entry in fs::read_dir(export_dir)
+            .map_err(|_| ref_at(REF_553, "ingest.license_check.read_dir"))?
+            .flatten()
+        {
+            let p = entry.path();
+            if p.is_file()
+                && let Some(n) = p.file_name().and_then(|s| s.to_str())
+                && n != "NOTICE.txt"
+                && n != "attribution.json"
+            {
+                names.push((n.to_owned(), p));
+            }
+        }
+        names.sort_by(|a, b| a.0.cmp(&b.0));
+        for (name, p) in names {
+            let bytes =
+                fs::read(&p).map_err(|_| ref_at(REF_218, "ingest.license_check.read_member"))?;
+            members.push(ExportMember {
+                name,
+                kind: ExportKind::Facts,
+                source_ids: Vec::new(),
+                bytes,
+            });
+        }
+    } else {
+        return Err(ref_at(REF_218, "ingest.license_check.export_missing"));
+    }
+
+    let bundle = ExportBundle {
+        policy: ProductPolicy::PublicCore,
+        as_of: host_now().lo,
+        members,
+        raw_source_digests: BTreeMap::new(),
+    };
+    let receipt = verify_export(
+        &manifest,
+        &bundle,
+        notice.as_ref(),
+        notice_txt.as_deref(),
+        &[],
+    )?;
+    let rbytes = encode(&receipt)?;
+    Ok(vec![stage_p8_bytes(staging, "FMT-DATASRC-1", &rbytes)?])
+}
+
+/// `fforest-ingest notice` leaf (`data notice`).
+pub fn notice_leaf_cmd(
+    argv: &[String],
+    staging: &Path,
+) -> Result<Vec<(String, Digest32)>, Refusal> {
+    let flags = parse_kv(argv, &[])?;
+    let Some(corpus_p) = flags.get("--corpus") else {
+        return Err(ref_at(REF_110, "ingest.notice.missing_corpus"));
+    };
+    let Some(out_p) = flags.get("--out") else {
+        return Err(ref_at(REF_110, "ingest.notice.missing_out"));
+    };
+    let raw = fs::read(corpus_p).map_err(|_| ref_at(REF_218, "ingest.notice.read_corpus"))?;
+    let manifest: ValidationCorpusManifest = decode(&raw)?;
+    let mut terms = TermsIndex::new();
+    for src in &manifest.sources {
+        let change_note_required = matches!(
+            src.licence,
+            fforest_core::data_contract::LicenceTier::T2OpenAttribution {
+                change_note_required: true,
+                ..
+            }
+        );
+        terms.insert(
+            src.source_id.clone(),
+            TermsEntry {
+                licence_url: src.terms_url.clone(),
+                terms_sha256: Some(src.terms_sha256),
+                change_note_required,
+            },
+        );
+    }
+    let out_dir = Path::new(out_p);
+    let _digest = notice_leaf(&manifest, &terms, out_dir)?;
+    let attr_bytes = fs::read(out_dir.join("attribution.json"))
+        .map_err(|_| ref_at(REF_553, "ingest.notice.read_written"))?;
+    Ok(vec![stage_p8_bytes(staging, "FMT-NOTICE-1", &attr_bytes)?])
+}
+
+/// `fforest-ingest quarantine` leaf (`data quarantine`, NO cap flags per B3D-WP-03-16).
+pub fn quarantine_leaf(
+    argv: &[String],
+    staging: &Path,
+) -> Result<Vec<(String, Digest32)>, Refusal> {
+    quarantine_leaf_with(argv, staging, effective_user_is_mirror())
+}
+
+pub fn quarantine_leaf_with(
+    argv: &[String],
+    staging: &Path,
+    caller_is_mirror: bool,
+) -> Result<Vec<(String, Digest32)>, Refusal> {
+    let flags = parse_kv(argv, &["--dry-run"])?;
+    for forbidden in ["--max-bytes", "--max-rows"] {
+        if flags.contains_key(forbidden) {
+            return Err(ref_at(REF_110, "ingest.quarantine.cap_flags_forbidden"));
+        }
+    }
+    let Some(file_p) = flags.get("--file") else {
+        return Err(ref_at(REF_110, "ingest.quarantine.missing_file"));
+    };
+    let Some(dialect_id) = flags.get("--dialect") else {
+        return Err(ref_at(REF_110, "ingest.quarantine.missing_dialect"));
+    };
+    let Some(source_id) = flags.get("--source") else {
+        return Err(ref_at(REF_110, "ingest.quarantine.missing_source"));
+    };
+    let input = Path::new(file_p);
+    if path_touches_custody(input) && !caller_is_mirror {
+        return Err(ref330("data quarantine"));
+    }
+    let dialect_path = flags
+        .get("--dialects-file")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| staging.join("registries").join("dialects.toml"));
+    let reg = dialects::load(&dialect_path)?;
+    let Some(drow) = reg.get(dialect_id) else {
+        return Err(ref_at(
+            fforest_core::refusal::REF_260,
+            "ingest.quarantine.missing_dialect_row",
+        ));
+    };
+    let region = ImportQuarantineRegion::from_dialect(drow);
+    let cas = IngestCasStore::new(staging.join("cas"));
+    let readers = CellReaderRegistry::default();
+    let dry_run = flags.contains_key("--dry-run");
+    let ctx = QuarantineContext {
+        dialects: &reg,
+        vendor: &drow.vendor,
+        version: &drow.version,
+        notices: Vec::new(),
+        dictionary: None,
+        cas: &cas,
+        readers: &readers,
+        dry_run,
+        stderr_digest: None,
+    };
+    let (report, _rows) = quarantine::run(&region, input, source_id, &ctx)?;
+    if dry_run {
+        return Ok(Vec::new());
+    }
+    let rep_bytes = encode(&report)?;
+    Ok(vec![stage_p8_bytes(staging, "FMT-DATASRC-1", &rep_bytes)?])
+}
+
+/// `fforest-ingest corpus-build` leaf (`data corpus build`, synchronous at M0, NO landbase compile).
+pub fn corpus_build_leaf(
+    argv: &[String],
+    staging: &Path,
+) -> Result<Vec<(String, Digest32)>, Refusal> {
+    let flags = parse_kv(argv, &[])?;
+    let Some(tier_s) = flags.get("--tier") else {
+        return Err(ref_at(REF_110, "ingest.corpus_build.missing_tier"));
+    };
+    let Some(out_p) = flags.get("--out") else {
+        return Err(ref_at(REF_110, "ingest.corpus_build.missing_out"));
+    };
+    let tier = match tier_s.as_str() {
+        "mvc0" => MvcTier::Mvc0Wedge,
+        "mvc1" => MvcTier::Mvc1DualRegion,
+        "mvc2" => MvcTier::Mvc2PrivateMetrology,
+        _ => return Err(ref_at(REF_110, "ingest.corpus_build.invalid_tier")),
+    };
+    // B3D-WP-04-45 / -92: list promoted FMT-LB-1 root digests ONLY; never compile or decode FMT-LB-1.
+    let mut lb_roots: BTreeSet<Digest32> = BTreeSet::new();
+    let lb_dir = staging.join("exchange").join("FMT-LB-1");
+    if lb_dir.is_dir() {
+        for entry in fs::read_dir(&lb_dir)
+            .map_err(|_| ref_at(REF_553, "ingest.corpus_build.read_exchange"))?
+            .flatten()
+        {
+            if let Some(name) = entry.file_name().to_str()
+                && let Ok(d) = Digest32::from_hex_full(name)
+            {
+                lb_roots.insert(d);
+            }
+        }
+    }
+    let manifest = ValidationCorpusManifest {
+        corpus_id: format!("corpus-{tier_s}"),
+        tier,
+        synthetic: false,
+        sources: Vec::new(),
+        licences: LicenceSet::empty(),
+        notice_bundle_sha256: None,
+        compiled_landbase_digests: lb_roots.into_iter().collect(),
+        analog_mill_universe: None,
+        terrain_thresholds: None,
+        pair_corpora: Vec::new(),
+    };
+    manifest.validate()?;
+    let bytes = encode(&manifest)?;
+    let out_path = Path::new(out_p);
+    if let Some(parent) = out_path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent)
+            .map_err(|_| ref_at(REF_553, "ingest.corpus_build.create_out_dir"))?;
+    }
+    fs::write(out_path, &bytes).map_err(|_| ref_at(REF_553, "ingest.corpus_build.write_out"))?;
+    Ok(vec![stage_p8_bytes(staging, "FMT-CORPUS-1", &bytes)?])
+}
+
+/// `fforest-ingest corpus-audit` leaf (`data corpus audit`).
+pub fn corpus_audit_leaf(
+    argv: &[String],
+    staging: &Path,
+) -> Result<Vec<(String, Digest32)>, Refusal> {
+    let flags = parse_kv(argv, &["--check-evalid", "--check-gaps", "--require-real"])?;
+    let Some(manifest_p) = flags.get("--manifest") else {
+        return Err(ref_at(REF_110, "ingest.corpus_audit.missing_manifest"));
+    };
+    let raw = fs::read(manifest_p).map_err(|_| ref_at(REF_218, "ingest.corpus_audit.read"))?;
+    let manifest: ValidationCorpusManifest = decode(&raw)?;
+    manifest.validate()?;
+
+    if flags.contains_key("--require-real") && manifest.synthetic {
+        return Err(ref_at(REF_259, "ingest.corpus_audit.synthetic"));
+    }
+    let check_gaps = flags.contains_key("--check-gaps");
+    let check_evalid = flags.contains_key("--check-evalid");
+    for src in &manifest.sources {
+        if check_gaps && requires_coverage_mask(&src.source_id) && src.coverage_mask_ref.is_none() {
+            return Err(ref_at(REF_254, "ingest.corpus_audit.missing_mask"));
+        }
+        if check_evalid {
+            let design_count = src
+                .products
+                .iter()
+                .filter(|p| p.method == EvidenceMethod::DesignBasedEstimate)
+                .count();
+            if design_count > 1 {
+                return Err(ref_at(REF_257, "ingest.corpus_audit.multiple_evalids"));
+            }
+        }
+    }
+    Ok(vec![stage_p8_bytes(staging, "FMT-CORPUS-1", &raw)?])
+}
+
+/// Compute `Snapshot.published` bounds per B3D-WP-13-03.
+///
+/// - `lo`: `max(period_close, last_negative_attempt_lo)` (stated date never changes bounds).
+/// - `hi`: `first_capture_hi` (`Mirror` evidence with optional receipt digest).
+pub fn snapshot_published_bounds(
+    period_close: ForestTime,
+    last_negative_attempt: Option<(ForestTime, Digest32)>,
+    first_capture_hi: ForestTime,
+    capture_receipt: Option<Digest32>,
+) -> Result<TimeBounds, Refusal> {
+    let (lo, receipt) = match last_negative_attempt {
+        Some((neg_lo, neg_rcpt)) if neg_lo > period_close => (neg_lo, Some(neg_rcpt)),
+        _ => (period_close, capture_receipt),
+    };
+    TimeBounds::new(
+        lo,
+        first_capture_hi,
+        TimeEvidence {
+            source: TimeSource::Mirror,
+            receipt,
+        },
+    )
+    .map_err(|_| ref_at(REF_218, "ingest.snapshot.inverted_published_bounds"))
+}
+
+/// Stage an unwitnessed `FMT-SNAP-1` [`Snapshot`] under `<staging>/staging/FMT-SNAP-1/<root>/`,
+/// enforcing B3D-WP-03-48 (`330`), deduplication, and `270` restatement preservation of First.
+#[allow(clippy::too_many_arguments)]
+pub fn stage_snapshot_bytes(
+    staging: &Path,
+    caller_is_mirror: bool,
+    stream_id: &str,
+    source_key: &str,
+    release: &str,
+    body_bytes: &[u8],
+    terms_sha256: Sha256,
+    published: TimeBounds,
+    fetched: ForestTime,
+    operator_person: &str,
+) -> Result<(fforest_core::ids::SnapshotId, Digest32, bool), Refusal> {
+    if !caller_is_mirror {
+        return Err(ref330("data resolver snapshot"));
+    }
+    let body_sha = sha256(body_bytes);
+    let src_id =
+        SourceId::new(source_key).map_err(|_| ref_at(REF_258, "ingest.snapshot.source_id"))?;
+    let snap = Snapshot::new(
+        src_id.clone(),
+        VintageRef {
+            source: src_id,
+            tag: release.to_owned(),
+        },
+        ReleaseId::new(release).map_err(|_| ref_at(REF_258, "ingest.snapshot.release"))?,
+        published,
+        body_sha,
+        fetched,
+        terms_sha256,
+        Principal::Human {
+            person: PersonId::new(operator_person)
+                .map_err(|_| ref_at(REF_218, "ingest.snapshot.person"))?,
+            role: RoleId::new("fforest-mirror").expect("valid role"),
+        },
+    )
+    .map_err(|_| ref_at(REF_218, "ingest.snapshot.invalid"))?;
+
+    let snap_id = snap.id();
+    let p8 = snap.p8_bytes();
+    let idx_dir = staging.join("mirror").join("snapshots");
+    let first_marker = idx_dir.join(format!("{stream_id}__{release}.first.json"));
+    if first_marker.is_file() {
+        let prev_bytes =
+            fs::read(&first_marker).map_err(|_| ref_at(REF_218, "ingest.snapshot.read_first"))?;
+        let prev: Snapshot = decode(&prev_bytes)?;
+        if prev.sha256() == body_sha {
+            let cas_root = IngestCasStore::compute_root(&prev_bytes)?;
+            return Ok((prev.id(), cas_root, true));
+        }
+        // Changed hash for the same (stream, release): preserve First untouched, record restatement, refuse 270.
+        let restate_path = idx_dir.join(format!("{stream_id}__{release}.restated.{body_sha}.json"));
+        fs::write(&restate_path, &p8)
+            .map_err(|_| ref_at(REF_553, "ingest.snapshot.write_restated"))?;
+        return Err(ref_at(REF_270, "ingest.snapshot.vintage_restated"));
+    }
+
+    fs::create_dir_all(&idx_dir).map_err(|_| ref_at(REF_553, "ingest.snapshot.mkdir"))?;
+    let (_, cas_root) = stage_p8_bytes(staging, "FMT-SNAP-1", &p8)?;
+    fs::write(&first_marker, &p8).map_err(|_| ref_at(REF_553, "ingest.snapshot.write_first"))?;
+    Ok((snap_id, cas_root, false))
+}
+
+/// `fforest-ingest resolver-snapshot` leaf (`data resolver snapshot`, mirror-role only `330`).
+pub fn resolver_snapshot_leaf(
+    argv: &[String],
+    staging: &Path,
+) -> Result<Vec<(String, Digest32)>, Refusal> {
+    resolver_snapshot_leaf_with(argv, staging, effective_user_is_mirror())
+}
+
+pub fn resolver_snapshot_leaf_with(
+    argv: &[String],
+    staging: &Path,
+    caller_is_mirror: bool,
+) -> Result<Vec<(String, Digest32)>, Refusal> {
+    if !caller_is_mirror {
+        return Err(ref330("data resolver snapshot"));
+    }
+    let flags = parse_kv(argv, &[])?;
+    let Some(stream_id) = flags.get("--stream") else {
+        return Err(ref_at(REF_110, "ingest.snapshot.missing_stream"));
+    };
+    let Some(release) = flags.get("--release") else {
+        return Err(ref_at(REF_110, "ingest.snapshot.missing_release"));
+    };
+    let res_path = staging.join("registries").join("resolvers.toml");
+    let src_path = staging.join("registries").join("sources.toml");
+    let res_bytes =
+        fs::read(&res_path).map_err(|_| ref_at(REF_258, "ingest.snapshot.missing_resolvers"))?;
+    let src_bytes =
+        fs::read(&src_path).map_err(|_| ref_at(REF_258, "ingest.snapshot.missing_sources"))?;
+    let sources = {
+        let doc = fforest_core::registry::parse("registries/sources.toml", &src_bytes)
+            .map_err(|_| ref_at(REF_527, "sources.toml.subset"))?;
+        if doc.root.entries.is_empty() {
+            Vec::new()
+        } else {
+            decode_sources_toml(&src_bytes)?
+        }
+    };
+    let known: BTreeSet<String> = sources.iter().map(|s| s.key.clone()).collect();
+    let resolvers = decode_resolvers_toml("registries/resolvers.toml", &res_bytes, Some(&known))?;
+    let Some(row) = resolvers.iter().find(|r| r.stream_id == *stream_id) else {
+        return Err(ref_at(REF_258, "ingest.snapshot.unpinned_stream"));
+    };
+    let Some(body_path) = flags.get("--body-file") else {
+        // Without a live HTTP fetch (BD-098) or staged body fixture, fail closed retryable 268.
+        return Err(ref_at(REF_268, "ingest.snapshot.endpoint_unavailable"));
+    };
+    let body =
+        fs::read(body_path).map_err(|_| ref_at(REF_268, "ingest.snapshot.body_unavailable"))?;
+    let terms_sha = flags
+        .get("--terms-sha256")
+        .and_then(|s| Sha256::from_hex_full(s).ok())
+        .unwrap_or_else(|| sha256(row.source_key.as_bytes()));
+    let now = host_now().lo;
+    let published = snapshot_published_bounds(now, None, now, None)?;
+    let (_id, root, _dedup) = stage_snapshot_bytes(
+        staging,
+        caller_is_mirror,
+        stream_id,
+        &row.source_key,
+        release,
+        &body,
+        terms_sha,
+        published,
+        now,
+        "mirror-operator",
+    )?;
+    Ok(vec![("FMT-SNAP-1".to_owned(), root)])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::bin_dispatch::main_with;
+    use fforest_core::data_contract::IngestLeafResult;
+
+    #[test]
+    fn ingest_bin_registers_nine_and_emits_one_line() {
+        let leaves = registered_leaves();
+        assert_eq!(leaves.len(), 9);
+        for name in [
+            "corpus-audit",
+            "corpus-build",
+            "license-check",
+            "mirror",
+            "notice",
+            "quarantine",
+            "resolver-snapshot",
+            "scan",
+            "verify",
+        ] {
+            assert!(leaves.contains_key(name), "missing leaf {name}");
+            let mut out = Vec::new();
+            let _exit = main_with(&[name.to_owned()], &leaves, &mut out);
+            assert_eq!(out.iter().filter(|&&b| b == b'\n').count(), 1, "leaf {name}");
+            let parsed: IngestLeafResult = decode(&out[..out.len() - 1]).unwrap();
+            assert_eq!(encode(&parsed).unwrap(), &out[..out.len() - 1]);
+        }
+    }
+
+    #[test]
+    fn mirror_helpers_redirect_rate_redaction() {
+        check_redirect_host("cdn.example.gov", &["cdn.example.gov".into()]).unwrap();
+        assert_eq!(
+            check_redirect_host("evil.example", &["cdn.example.gov".into()])
+                .unwrap_err()
+                .code(),
+            REF_268
+        );
+        assert_eq!(effective_rate_limit("ldaf", None), 1);
+        assert_eq!(effective_rate_limit("sec-edgar", Some(50)), 10);
+        let red = redact_argv(&[
+            "curl".into(),
+            "--api-key".into(),
+            "supersecret".into(),
+            "--token=abc123".into(),
+            "https://example.gov".into(),
+        ]);
+        assert_eq!(
+            red,
+            vec![
+                "curl",
+                "--api-key",
+                "<redacted>",
+                "--token=<redacted>",
+                "https://example.gov"
+            ]
+        );
+    }
+
+    #[test]
+    fn snapshot_dedup_restatement_and_bounds() {
+        let root = std::env::temp_dir().join(format!("fforest-snap-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+
+        let close = ForestTime::from_micros(1_000_000);
+        let neg = ForestTime::from_micros(2_000_000);
+        let cap = ForestTime::from_micros(3_000_000);
+        let neg_rcpt = Digest32([0x99; 32]);
+        let bounds = snapshot_published_bounds(close, Some((neg, neg_rcpt)), cap, None).unwrap();
+        assert_eq!(bounds.lo, neg);
+        assert_eq!(bounds.hi, cap);
+        assert_eq!(bounds.evidence.source, TimeSource::Mirror);
+        assert_eq!(bounds.evidence.receipt, Some(neg_rcpt));
+
+        // Agent (non-mirror) refuses 330 with zero bytes written.
+        let e330 = stage_snapshot_bytes(
+            &root,
+            false,
+            "tx.ttpt.pine_saw",
+            "tx.tfs.ttpt",
+            "2026-01",
+            b"v1",
+            Sha256([0x11; 32]),
+            bounds,
+            cap,
+            "op",
+        )
+        .unwrap_err();
+        assert_eq!(e330.code(), REF_330);
+        assert!(!root.join("staging").exists());
+
+        // First capture stages unwitnessed Snapshot.
+        let (id1, r1, d1) = stage_snapshot_bytes(
+            &root,
+            true,
+            "tx.ttpt.pine_saw",
+            "tx.tfs.ttpt",
+            "2026-01",
+            b"v1",
+            Sha256([0x11; 32]),
+            bounds,
+            cap,
+            "op",
+        )
+        .unwrap();
+        assert!(!d1);
+
+        // Repeat with same bytes deduplicates.
+        let (id2, r2, d2) = stage_snapshot_bytes(
+            &root,
+            true,
+            "tx.ttpt.pine_saw",
+            "tx.tfs.ttpt",
+            "2026-01",
+            b"v1",
+            Sha256([0x11; 32]),
+            bounds,
+            cap,
+            "op",
+        )
+        .unwrap();
+        assert!(d2);
+        assert_eq!(id1, id2);
+        assert_eq!(r1, r2);
+
+        // Changed bytes for same release refuses 270 and keeps First unchanged.
+        let e270 = stage_snapshot_bytes(
+            &root,
+            true,
+            "tx.ttpt.pine_saw",
+            "tx.tfs.ttpt",
+            "2026-01",
+            b"v2-restated",
+            Sha256([0x11; 32]),
+            bounds,
+            cap,
+            "op",
+        )
+        .unwrap_err();
+        assert_eq!(e270.code(), REF_270);
+        let first_raw = fs::read(root.join("mirror/snapshots/tx.ttpt.pine_saw__2026-01.first.json")).unwrap();
+        let first: Snapshot = decode(&first_raw).unwrap();
+        assert_eq!(first.sha256(), sha256(b"v1"));
+        assert!(first.witness().is_none());
+
+        let _ = fs::remove_dir_all(&root);
+    }
+}

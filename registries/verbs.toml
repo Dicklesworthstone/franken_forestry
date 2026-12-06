@@ -200,6 +200,354 @@ cluster = "claim"
 name = "<claim>"
 grant_flag = false
 [[verb]]
+name = "data catalog"
+aliases = []
+cluster = "data"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = []
+caveats = ["Read-only inspection of registries/sources.toml SourceRow entries with per-product EvidenceMethod (no source-level observation flag, B3D-WP-03-01, -02)."]
+input_schema = "data.catalog.request.v1"
+output_schema = "data.catalog.v1"
+latency_class = "fast_sync"
+default_timeout_s = 10
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-218", "FFOREST-REF-527"]
+exits = [0, 2, 8]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest data catalog --json", "fforest data catalog --proxy-for <source> --json", "fforest data catalog --role observation --json"]
+mistakes = ["Treating a source-level label as permission to admit a ModelBasedEstimate product as Measured."]
+dont = ["Infer T1PublicDomain from a .gov URL without checking the pinned SourceRow licence."]
+next_action = ""
+[verb.mcp]
+profile = "core"
+cluster = "data.core"
+[[verb.arg]]
+name = "--region"
+grant_flag = false
+[[verb.arg]]
+name = "--role"
+grant_flag = false
+[[verb.arg]]
+name = "--tier"
+grant_flag = false
+[[verb.arg]]
+name = "--proxy-for"
+grant_flag = false
+[[verb.arg]]
+name = "--source"
+grant_flag = false
+[[verb]]
+name = "data corpus audit"
+aliases = []
+cluster = "data"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = []
+caveats = ["Runs through fforest-ingest (B3D-WP-03-40) to audit an FMT-CORPUS-1 manifest's per-product EvidenceMethod, EVALID pinning, and mandatory coverage masks."]
+input_schema = "data.corpus.audit.request.v1"
+output_schema = "FMT-DATASRC-1"
+latency_class = "bounded_sync"
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-218", "FFOREST-REF-254", "FFOREST-REF-255", "FFOREST-REF-256", "FFOREST-REF-257", "FFOREST-REF-259", "FFOREST-REF-273", "FFOREST-REF-553"]
+exits = [0, 2, 3, 5, 8]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest data corpus audit --manifest <p> --check-evalid --check-gaps --json"]
+mistakes = ["Pooling multiple FIA EVALIDs or treating unflown IDS / >51.6N GEDI cells as zero."]
+dont = ["Promote a synthetic or Transferred oracle-lane manifest to a real-data gate (259)."]
+next_action = ""
+[verb.mcp]
+profile = "core"
+cluster = "data.corpus"
+[[verb.arg]]
+name = "--manifest"
+grant_flag = false
+[[verb.arg]]
+name = "--check-evalid"
+grant_flag = false
+[[verb.arg]]
+name = "--check-gaps"
+grant_flag = false
+[[verb]]
+name = "data corpus build"
+aliases = []
+cluster = "data"
+milestone = "M0"
+kind = "prepare"
+action_class = ""
+worlds = []
+caveats = ["Synchronous at M0 (no --wait/--async until M1, B3D-WP-09-78); runs through fforest-ingest and lists promoted FMT-LB-1 Landbase roots without compiling Landbases (B3D-WP-04-45, -92)."]
+input_schema = "data.corpus.build.request.v1"
+output_schema = "FMT-CORPUS-1"
+latency_class = "bounded_sync"
+default_timeout_s = 60
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-218", "FFOREST-REF-251", "FFOREST-REF-253", "FFOREST-REF-254", "FFOREST-REF-276", "FFOREST-REF-553"]
+exits = [0, 2, 3, 5, 7, 8]
+idempotency = "tier+sources"
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest data corpus build --tier mvc0 --out <manifest> --json"]
+mistakes = ["Expecting data corpus build to run landbase compile or select held-out draws (INV-DATA-7)."]
+dont = ["Admit T4Banned sources into a PublicCore MVC manifest (251)."]
+next_action = "fforest data corpus audit --manifest <p> --check-evalid --check-gaps"
+[verb.mcp]
+profile = "core"
+cluster = "data.corpus"
+[[verb.arg]]
+name = "--tier"
+grant_flag = false
+[[verb.arg]]
+name = "--out"
+grant_flag = false
+[[verb]]
+name = "data license-check"
+aliases = []
+cluster = "data"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = []
+caveats = ["Runs detached G-DATA-LIC / FMT-NOTICE-1 export verification via fforest-ingest without ever opening custody/dictionary.toml (B3D-WP-03-06, -60)."]
+input_schema = "data.license_check.request.v1"
+output_schema = "FMT-DATASRC-1"
+latency_class = "bounded_sync"
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-218", "FFOREST-REF-251", "FFOREST-REF-252", "FFOREST-REF-253", "FFOREST-REF-264", "FFOREST-REF-265", "FFOREST-REF-266", "FFOREST-REF-274", "FFOREST-REF-276", "FFOREST-REF-553"]
+exits = [0, 2, 5, 7, 8]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest data license-check --corpus <id> --export-path <p> --json"]
+mistakes = ["Checking LicenceSet.tiers instead of per-source LicenceSet.sources obligations."]
+dont = ["Export raw T3 files or verbatim excerpts above max_verbatim_bytes (264)."]
+next_action = ""
+[verb.mcp]
+profile = "core"
+cluster = "data.core"
+[[verb.arg]]
+name = "--corpus"
+grant_flag = false
+[[verb.arg]]
+name = "--export-path"
+grant_flag = false
+[[verb]]
+name = "data mirror"
+aliases = []
+cluster = "data"
+runs_as = ["fforest-mirror"]
+milestone = "M0"
+kind = "admin"
+action_class = ""
+worlds = []
+caveats = ["Mirror-role only (effective uid == fforest-mirror, else 330 with zero bytes written, B3D-WP-03-48); honours FMT-MIRROR-ID-1 redirect_hosts, rate caps, and credential redaction (B3D-WP-03-30)."]
+input_schema = "data.mirror.request.v1"
+output_schema = "FMT-DATASRC-1"
+latency_class = "bounded_sync"
+default_timeout_s = 60
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-218", "FFOREST-REF-251", "FFOREST-REF-253", "FFOREST-REF-267", "FFOREST-REF-268", "FFOREST-REF-330", "FFOREST-REF-527", "FFOREST-REF-553"]
+exits = [0, 2, 5, 7, 8]
+idempotency = "source+release"
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest data mirror --manifest <toml> --source <id> --verify-only --json"]
+mistakes = ["Invoking data mirror as an agent account instead of fforest-mirror (330)."]
+dont = ["Follow redirects outside the publisher's exact FMT-MIRROR-ID-1 redirect_hosts list (268)."]
+next_action = "fforest data verify --manifest <toml>"
+[verb.mcp.excluded]
+reason = "mirror role (INV-DATA-9)"
+[[verb.arg]]
+name = "--manifest"
+grant_flag = false
+[[verb.arg]]
+name = "--source"
+grant_flag = false
+[[verb.arg]]
+name = "--verify-only"
+grant_flag = false
+[[verb]]
+name = "data notice"
+aliases = []
+cluster = "data"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = []
+caveats = ["Generates deterministic FMT-NOTICE-1 NOTICE.txt (LF-only, no BOM) and P-8 attribution.json for all T2 sources via fforest-ingest; notice_digest is SHA-256 of attribution.json (B3D-WP-03-18, -62)."]
+input_schema = "data.notice.request.v1"
+output_schema = "FMT-NOTICE-1"
+latency_class = "fast_sync"
+default_timeout_s = 15
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-218", "FFOREST-REF-253", "FFOREST-REF-553"]
+exits = [0, 2, 5, 7, 8]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest data notice --corpus <id> --out <dir> --json"]
+mistakes = ["Confusing NoticeBundle.notice_txt SHA-256 with notice_digest (P-8 NoticeBundle JSON SHA-256)."]
+dont = ["Export a T2 or T2+T3 dataset with a missing, stale, or change-note-deficient NOTICE bundle (253)."]
+next_action = ""
+[verb.mcp]
+profile = "core"
+cluster = "data.core"
+[[verb.arg]]
+name = "--corpus"
+grant_flag = false
+[[verb.arg]]
+name = "--out"
+grant_flag = false
+[[verb]]
+name = "data quarantine"
+aliases = []
+cluster = "data"
+milestone = "M0"
+kind = "prepare"
+action_class = ""
+worlds = []
+caveats = ["Runs ImportQuarantineRegion inside fforest-ingest; takes max_bytes and max_rows solely from the bound FMT-DIALECT-1 row (no cap flags, B3D-WP-03-16). Reading custody/ paths requires fforest-mirror (330)."]
+input_schema = "data.quarantine.request.v1"
+output_schema = "FMT-DATASRC-1"
+latency_class = "bounded_sync"
+default_timeout_s = 60
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-105", "FFOREST-REF-106", "FFOREST-REF-110", "FFOREST-REF-218", "FFOREST-REF-260", "FFOREST-REF-261", "FFOREST-REF-265", "FFOREST-REF-330", "FFOREST-REF-527", "FFOREST-REF-553"]
+exits = [0, 2, 3, 5, 7, 8]
+idempotency = "input_sha256+dialect"
+dry_run = "available"
+confirm_digest_required = false
+examples = ["fforest data quarantine --file <p> --dialect <id> --source <id> --json", "fforest data quarantine --file <p> --dialect <id> --source <id> --dry-run --json"]
+mistakes = ["Inferring column units from CSV headers or coercing suppressed '*' / absence 'NA' tokens to zero."]
+dont = ["Skip malformed records or interpolate Untrusted<String> free text into commands or SQL."]
+next_action = ""
+[verb.mcp]
+profile = "core"
+cluster = "data.core"
+[[verb.arg]]
+name = "--file"
+grant_flag = false
+[[verb.arg]]
+name = "--dialect"
+grant_flag = false
+[[verb.arg]]
+name = "--source"
+grant_flag = false
+[[verb]]
+name = "data resolver list"
+aliases = []
+cluster = "data"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = []
+caveats = ["Read-only listing of complete FMT-RESOLVER-1 rows matching exactly one --domain (two or more domains refuse 262 before any row is read, B3D-WP-03-46); computes no eligibility or power."]
+input_schema = "data.resolver.list.request.v1"
+output_schema = "data.resolver.list.v1"
+latency_class = "fast_sync"
+default_timeout_s = 10
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-218", "FFOREST-REF-262", "FFOREST-REF-527"]
+exits = [0, 2, 3, 8]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest data resolver list --domain <region> --json"]
+mistakes = ["Passing comma-separated or repeated --domain flags to pool across calibration domains (262)."]
+dont = ["Treat expected_lag_days scheduling windows as authoritative Snapshot available timestamps."]
+next_action = ""
+[verb.mcp]
+profile = "core"
+cluster = "data.resolver"
+[[verb.arg]]
+name = "--domain"
+grant_flag = false
+[[verb]]
+name = "data resolver snapshot"
+aliases = []
+cluster = "data"
+runs_as = ["fforest-mirror"]
+milestone = "M0"
+kind = "admin"
+action_class = ""
+worlds = []
+caveats = ["Mirror-role only (effective uid == fforest-mirror, else 330 with zero staged bytes, B3D-WP-03-48); stages an unwitnessed FMT-SNAP-1 Snapshot under staging/FMT-SNAP-1/<root>/ without touching any ledger."]
+input_schema = "data.resolver.snapshot.request.v1"
+output_schema = "FMT-SNAP-1"
+latency_class = "bounded_sync"
+default_timeout_s = 60
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-218", "FFOREST-REF-258", "FFOREST-REF-268", "FFOREST-REF-270", "FFOREST-REF-330", "FFOREST-REF-527", "FFOREST-REF-553"]
+exits = [0, 2, 5, 6, 7, 8]
+idempotency = "stream+release"
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest data resolver snapshot --stream <id> --release <label> --json"]
+mistakes = ["Overwriting a First snapshot when a publisher restates bytes for the same release (270 preserves First)."]
+dont = ["Attach a witness inside ingest; only main (BD-880) imports and witnesses into CELL-FCST."]
+next_action = ""
+[verb.mcp.excluded]
+reason = "mirror role (INV-DATA-9)"
+[[verb.arg]]
+name = "--stream"
+grant_flag = false
+[[verb.arg]]
+name = "--release"
+grant_flag = false
+[[verb]]
+name = "data verify"
+aliases = []
+cluster = "data"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = []
+caveats = ["Accepts exactly one of --corpus or --manifest (B3D-WP-03-53); recomputes T1/T2 digests and verifies Week-1 receipts and optional --perturb-check (218 flip, 267 hide) without opening custody/ (B3D-WP-03-31)."]
+input_schema = "data.verify.request.v1"
+output_schema = "FMT-DATASRC-1"
+latency_class = "bounded_sync"
+default_timeout_s = 60
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-218", "FFOREST-REF-258", "FFOREST-REF-259", "FFOREST-REF-267", "FFOREST-REF-268", "FFOREST-REF-271", "FFOREST-REF-272", "FFOREST-REF-527", "FFOREST-REF-553"]
+exits = [0, 2, 5, 6, 8]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest data verify --corpus <id> --json", "fforest data verify --manifest <toml> --perturb-check --json"]
+mistakes = ["Passing both --corpus and --manifest together or omitting receipt release vs vintage_tag checks (258)."]
+dont = ["Open custody/ bytes as an agent; verify protected objects through mirror-role --verify-only receipts."]
+next_action = ""
+[verb.mcp]
+profile = "core"
+cluster = "data.core"
+[[verb.arg]]
+name = "--corpus"
+grant_flag = false
+[[verb.arg]]
+name = "--manifest"
+grant_flag = false
+[[verb.arg]]
+name = "--perturb-check"
+grant_flag = false
+[[verb]]
 name = "forecast due"
 aliases = []
 cluster = "forecast"

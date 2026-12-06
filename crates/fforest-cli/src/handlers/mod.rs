@@ -1,5 +1,6 @@
 //! Read-only adapters and M0 verb handlers. Every public leaf is registered in verbs.toml.
 pub mod claim;
+pub mod data;
 pub mod forecast;
 pub mod ledger;
 pub mod substrate;

@@ -61,7 +61,8 @@ worker and blocking-worker maxima are explicit constructor input; logical
   - `UnixStream` implementing `std::io::Read + std::io::Write`;
   - `entropy(buf: &mut [u8]) -> Result<(), Refusal>` (`asupersync::util::OsEntropy`,
     `getrandom`-backed; empty buffer succeeds);
-  - `wall_clock() -> ForestTime` (host `SystemTime::now()` as signed `i64` µs).
+  - `wall_clock() -> ForestTime` (host `SystemTime::now()` as signed `i64` µs);
+  - `run_subprocess(program: &Path, args: &[String], cwd: Option<&Path>) -> Result<SubprocessOutput, Refusal>` (shell-free helper invocation for `fforest-cli` → `fforest-ingest` under INV-CX-1, B3D-WP-03-40; maps spawn failures to `FFOREST-REF-553`).
   No `asupersync` type appears in any public signature.
 
 All backend types, including contexts, regions, handles and errors, remain

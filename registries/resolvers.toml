@@ -1,0 +1,4 @@
+# registries/resolvers.toml (FMT-RESOLVER-1, §33.4, B3D-WP-03-11), §30.6 TOML subset.
+# Launch streams (tx.ttpt.pine_saw, LDAF quarterly, BLS WPU0811, wa.dnr.auction, bc.bcts.auction,
+# ga.fia.plot_grm) require verified §10 owner values (region_domain, cluster_unit, unit_basis, and
+# remaining lags) before rows are added; incomplete streams get no placeholder row.

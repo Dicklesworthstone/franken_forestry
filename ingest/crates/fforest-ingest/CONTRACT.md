@@ -44,7 +44,7 @@ Emits catalogue-backed refusals from `registries/refusals.toml`: `105` (`BasisMi
 
 ## Verbs and gates
 
-- Binary `fforest-ingest` provides the single-leaf dispatcher (`scan` registered; remaining §33.7 data-lane CLI verbs register in `registries/verbs.toml` under `BD-108`).
+- Binary `fforest-ingest` provides the single-leaf dispatcher registering all 9 leaves (`corpus-audit`, `corpus-build`, `license-check`, `mirror`, `notice`, `quarantine`, `resolver-snapshot`, `scan`, `verify`; `BD-108`, B3D-WP-03-83, -85).
 - Enforces controls tested by `GATE-DATA-01` (`BD-109`), `check-allowlist`, `check-caps`, `check-contracts`, `check-crossings`, `check-features`, `check-layers`, `check-names`, and `check-refusals`.
 
 ## Split or retirement

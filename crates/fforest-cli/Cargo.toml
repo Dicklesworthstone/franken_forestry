@@ -10,6 +10,7 @@ fforest-core = { path = "../fforest-core" }
 fforest-growth = { path = "../fforest-growth" }
 fforest-gym = { path = "../fforest-gym" }
 fforest-ledger = { path = "../fforest-ledger" }
+fforest-runtime = { path = "../fforest-runtime" }
 
 [[bin]]
 name = "fforest"

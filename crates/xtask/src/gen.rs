@@ -19,7 +19,12 @@ fn strings(values: impl IntoIterator<Item = impl AsRef<str>>) -> String {
     format!("&[{}]", values.join(", "))
 }
 fn method(verb: &verbs::Verb) -> String {
-    verb.name.split(' ').skip(1).collect::<Vec<_>>().join("_")
+    verb.name
+        .split(' ')
+        .skip(1)
+        .collect::<Vec<_>>()
+        .join("_")
+        .replace('-', "_")
 }
 fn adapter(root: &Path, verb: &verbs::Verb) -> bool {
     let file = root.join(format!(
@@ -163,7 +168,10 @@ pub fn render(root: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
         }
         validate_supported(row)?;
         let runs_as: &[String] = row.runs_as.as_deref().unwrap_or(&[]);
-        if runs_as.iter().any(|r| r != "ledger:operator") {
+        if runs_as
+            .iter()
+            .any(|r| !matches!(r.as_str(), "ledger:operator" | "fforest-mirror"))
+        {
             return Err(format!(
                 "{} requires a role dispatcher ({runs_as:?}) that is not built yet",
                 row.name
@@ -196,7 +204,10 @@ pub fn render(root: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
             }
             if arg.name.starts_with('<') {
                 positional_count += 1;
-            } else if arg.name == "--basis" {
+            } else if matches!(
+                arg.name.as_str(),
+                "--basis" | "--verify-only" | "--perturb-check" | "--check-evalid" | "--check-gaps"
+            ) {
                 switches.push(arg.name.clone());
             } else {
                 flags.push(arg.name.clone());
@@ -285,7 +296,11 @@ fn validate_supported(row: &verbs::Verb) -> Result<(), String> {
                 .any(|a| a.name == "--confirm" && !a.grant_flag));
     if !matches!(
         row.kind,
-        verbs::Kind::Read | verbs::Kind::Explain | verbs::Kind::Commit | verbs::Kind::Admin
+        verbs::Kind::Read
+            | verbs::Kind::Explain
+            | verbs::Kind::Prepare
+            | verbs::Kind::Commit
+            | verbs::Kind::Admin
     ) || row.latency_class == verbs::Latency::AsyncJob
         || (row.pagination_supported && !is_read)
         || row.batch_stdin_supported
@@ -395,7 +410,7 @@ mod tests {
             let mut row = base.clone();
             match flag {
                 0 => row.kind = verbs::Kind::Execute,
-                1 => row.kind = verbs::Kind::Prepare,
+                1 => row.kind = verbs::Kind::Plan,
                 2 => row.latency_class = verbs::Latency::AsyncJob,
                 3 => {
                     row.kind = verbs::Kind::Commit;

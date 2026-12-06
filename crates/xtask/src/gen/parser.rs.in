@@ -138,6 +138,9 @@ fn run_with_environment(args: &[String], env_world: Result<Option<&str>, ()>) ->
                     else if verb.switches.contains(&name) { Some(false) }
                     else { None }
                 }).ok_or_else(|| Failure::usage(format!("unknown flag {name}; see this command's --help")))?;
+                if verb.name == "data resolver list" && name == "--domain" && flags.contains_key("--domain") {
+                    return Err(Failure::refused_at(262, 3, "data.resolver.list.domain", "multiple --domain flags refused; query exactly one domain"));
+                }
                 insert_flag(args, &mut index, &mut flags, takes_value)?;
             } else { positionals.push(token.clone()); }
             index += 1;

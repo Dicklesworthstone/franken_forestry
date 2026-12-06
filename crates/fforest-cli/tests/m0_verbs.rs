@@ -246,9 +246,9 @@ fn write_claim(dir: &TestDir, name: &str, claim: &Claim) -> String {
 }
 
 #[test]
-fn built_verbs_exposes_all_36_wired_m0_leaves_and_keeps_2_locked() {
+fn built_verbs_exposes_all_46_wired_m0_leaves_and_keeps_2_locked() {
     let names: Vec<&str> = built_verbs().iter().map(|v| v.name).collect();
-    assert_eq!(names.len(), 36, "expected 36 wired M0 verbs: {names:?}");
+    assert_eq!(names.len(), 46, "expected 46 wired M0 verbs: {names:?}");
     for wired in [
         "claim absence",
         "claim refclass list",
@@ -256,6 +256,16 @@ fn built_verbs_exposes_all_36_wired_m0_leaves_and_keeps_2_locked() {
         "claim show",
         "claim support check",
         "claim support show",
+        "data catalog",
+        "data corpus audit",
+        "data corpus build",
+        "data license-check",
+        "data mirror",
+        "data notice",
+        "data quarantine",
+        "data resolver list",
+        "data resolver snapshot",
+        "data verify",
         "forecast due",
         "forecast ledger",
         "forecast register",

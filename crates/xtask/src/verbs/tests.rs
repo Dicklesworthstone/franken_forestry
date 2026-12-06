@@ -61,6 +61,19 @@ const BUILT_UNITS: [&str; 7] = [
     "units time show",
 ];
 
+const BUILT_DATA: [&str; 10] = [
+    "data catalog",
+    "data corpus audit",
+    "data corpus build",
+    "data license-check",
+    "data mirror",
+    "data notice",
+    "data quarantine",
+    "data resolver list",
+    "data resolver snapshot",
+    "data verify",
+];
+
 const BUILT_FORECAST: [&str; 4] = [
     "forecast due",
     "forecast ledger",
@@ -601,6 +614,14 @@ fn seven_staged_rows_present_and_valid() {
     assert_eq!(
         reg.verbs
             .iter()
+            .filter(|v| v.cluster == "data")
+            .map(|v| v.name.as_str())
+            .collect::<Vec<_>>(),
+        BUILT_DATA
+    );
+    assert_eq!(
+        reg.verbs
+            .iter()
             .filter(|v| v.cluster == "forecast")
             .map(|v| v.name.as_str())
             .collect::<Vec<_>>(),
@@ -613,6 +634,7 @@ fn seven_staged_rows_present_and_valid() {
             + BUILT_CLAIM.len()
             + BUILT_LEDGER.len()
             + BUILT_UNITS.len()
+            + BUILT_DATA.len()
             + BUILT_FORECAST.len()
     );
     assert_eq!(validate(REGISTRY, &reg, &codes()), Vec::new());
@@ -952,6 +974,7 @@ fn verb_args_verb_specific_grant_false() {
             );
         }
         let expected_runs_as: Option<&[&str]> = match v.name.as_str() {
+            "data mirror" | "data resolver snapshot" => Some(&["fforest-mirror"]),
             "ledger anchor" => Some(&["ledger:operator"]),
             "ledger act commit" | "ledger act digest" => Some(&[]),
             _ => None,
@@ -1144,6 +1167,7 @@ fn real_tree_static_passes_with_three_probes() {
                 + BUILT_CLAIM.len()
                 + BUILT_LEDGER.len()
                 + BUILT_UNITS.len()
+                + BUILT_DATA.len()
                 + BUILT_FORECAST.len(),
             STAGED.len()
         ),
@@ -1159,7 +1183,7 @@ fn real_tree_static_passes_with_three_probes() {
         );
     }
     assert!(report(&o).ends_with(
-        "check-verbs --static: ok: 38 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
+        "check-verbs --static: ok: 48 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
     ));
 }
 

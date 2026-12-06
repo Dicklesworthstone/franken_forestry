@@ -1,6 +1,6 @@
 # fforest-cli contract
 
-Status: partial M0 implementation (§0.4). Version: M0 command surface (36/38 M0 verbs wired). Determinism: canonical leaf payloads and registry-generated dispatch.
+Status: partial M0 implementation (§0.4). Version: M0 command surface (46/48 M0 verbs wired). Determinism: canonical leaf payloads and registry-generated dispatch.
 
 ## Purpose, layer, closure and unlock
 
@@ -10,9 +10,15 @@ ledger adapters and the corresponding subset of BD-070/301; the complete owner b
 
 ## Ownership and exclusions
 
-The dispatcher parses registry-defined leaves, flags, switches (`--dry-run`, `--basis`, `--card`),
+The dispatcher parses registry-defined leaves, flags, switches (`--dry-run`, `--basis`, `--card`,
+`--verify-only`, `--perturb-check`, `--check-evalid`, `--check-gaps`),
 read pagination (`--limit`, `--cursor`), world bindings, and `runs_as` role gates
-(`ledger:operator` -> `330` pre-handler). Ledger adapters delegate to `fforest-ledger::verbs` for
+(`ledger:operator` and effective-UID `fforest-mirror` -> `330` pre-handler). Data-lane adapters
+(`handlers::data`, `BD-108`) run `data catalog` and `data resolver list` directly in `main` and
+delegate the eight ingest-backed leaves (`mirror`, `verify`, `license-check`, `notice`,
+`quarantine`, `corpus build`, `corpus audit`, `resolver snapshot`) to the isolated `fforest-ingest`
+helper binary through `fforest-runtime::run_subprocess`, storing and rechecking the single P-8
+`IngestLeafResult` line without linking `ingest/` (B3D-WP-03-40, B3D-LEAD-15c-2, -3). Ledger adapters delegate to `fforest-ledger::verbs` for
 read inspection, role-gated witness anchoring (`anchor`), and signature-verified HumanAct commits
 (`act commit`), to `fforest-ledger::replay` for deterministic replay (`replay`), and to
 `fforest-ledger::bundle` for offline `FMT-BUNDLE-1` verification (`bundle verify`), and
@@ -23,8 +29,9 @@ adapters delegate to K0 `fforest-claim::{read,units_json,claim}` without fabrica
 bypassing `assess`, G-WORLD, G-AOA, G-EXEC, or G-UNIT-3. Substrate read adapters inspect committed
 registries (`franken-stack.lock`, `registries/allowlist.toml`, `registries/lifts.toml`,
 `crates/*/CONTRACT.md`, `docs/delivery/drift/`) via `fforest-core::registry` with zero dependency on
-`xtask`. This crate does not execute effects, mint unverified acts, repair bytes, spawn processes,
-or run background jobs. `substrate drift record` (`prepare`, xtask-only) and `substrate lift verify`
+`xtask`. This crate does not execute effects, mint unverified acts, repair bytes, call
+`std::process::Command` directly (delegating isolated helper execution strictly through
+`fforest-runtime::run_subprocess`), or run background jobs. `substrate drift record` (`prepare`, xtask-only) and `substrate lift verify`
 (git origin replay) remain locked.
 No dependency on xtask or external parser/runtime libraries is introduced into the product closure.
 

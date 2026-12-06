@@ -14,8 +14,11 @@ use crate::units::Ratio;
 mod capture;
 mod fia;
 mod lane;
+pub mod licence_check;
 mod notice;
+pub mod notice_bundle;
 mod objective;
+pub mod obs_guard;
 mod qoe;
 mod resolver;
 mod rights;
@@ -35,10 +38,22 @@ pub use lane::{
     QuarantineReport, SourceRow, ValidationCorpusManifest, decode, decode_sources_toml,
     decode_terrain_thresholds_toml, encode,
 };
+pub use licence_check::{
+    ExportBundle, ExportKind, ExportMember, ExportReceipt, admit, admit_with_change_note,
+    check_source_rows, check_use, entitlement_digest, entitlement_valid, join_manifest_provenance,
+    join_sets, verbatim_scan, verify_export,
+};
 pub use notice::PlanLineStaleNotice;
+pub use notice_bundle::{
+    TermsEntry, TermsIndex, build_notice, check_notice, notice_digest, render_notice_txt,
+};
 pub use objective::{
     CvarLimit, MandateKind, ObjectiveAmount, ObjectiveDenominator, ObjectiveUnit, ObjectiveValue,
     RiskBudget, RiskPreference,
+};
+pub use obs_guard::{
+    LandbaseProvenance, ObservationClaim, admits_measured_field, admits_stand_prior,
+    check_independent_confirmations, independent_groups, require_real,
 };
 pub use qoe::{QoeCheckReport, QoeFindingKind, QoeFlag, ValuationBasis};
 pub use resolver::{

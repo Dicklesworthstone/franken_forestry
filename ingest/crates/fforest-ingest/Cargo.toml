@@ -3,3 +3,10 @@ name = "fforest-ingest"
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
+
+[[bin]]
+name = "fforest-ingest"
+path = "src/main.rs"
+
+[dependencies]
+fforest-core = { path = "../../../crates/fforest-core" }

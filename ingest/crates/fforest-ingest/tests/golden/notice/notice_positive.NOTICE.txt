@@ -1,0 +1,15 @@
+Source: fx.ccby.a.2026
+Licence: CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/
+Terms-SHA256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+Synthetic Dataset A contributors.
+Changes: resampled to 30 m
+
+Source: fx.copernicus.s2.2026
+Licence: Copernicus https://dataspace.copernicus.eu/terms
+Terms-SHA256: cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+contains modified Copernicus Sentinel data 2026
+
+Source: fx.oglbc.b.2025
+Licence: OGL-BC https://www2.gov.bc.ca/gov/content/data/open-data/open-government-licence-bc
+Terms-SHA256: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+Contains information licensed under the Open Government Licence - British Columbia.

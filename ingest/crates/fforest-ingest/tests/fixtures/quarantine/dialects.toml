@@ -1,0 +1,66 @@
+# Synthetic test fixture dialect registry (FMT-DIALECT-1, BD-097, §30.6 TOML subset).
+# Live `registries/dialects.toml` rows for real sources are authored by BD-100/103/104/487.
+
+[[dialect]]
+dialect_id = "fx.ldaf.quarterly.v1"
+source_id = "ldaf.quarterly"
+vendor = "LDAF"
+version = "2026-q1"
+container = "csv"
+cells = "plain"
+vintage = "2026q1"
+absence = ["NA"]
+suppressed = ["*"]
+max_bytes = 65536
+max_rows = 1000
+
+[[dialect.column]]
+source = "area"
+role = "id"
+
+[[dialect.column]]
+source = "product"
+role = "text"
+
+[[dialect.column]]
+source = "price"
+role = "qty"
+kind = "Price"
+method = "ldaf.stumpage.v1"
+unit = 3
+bases = ["Green"]
+support = "Region"
+
+[[dialect.column]]
+source = "owner_name"
+role = "pii"
+
+[[dialect]]
+dialect_id = "fx.sqlite.probe.v1"
+source_id = "usfs.fiadb.tx"
+vendor = "USFS"
+version = "2025-sqlite"
+container = "csv"
+cells = "sqlite-literal"
+vintage = "2025"
+absence = ["NULL"]
+suppressed = []
+max_bytes = 65536
+max_rows = 1000
+
+[[dialect.column]]
+source = "row_id"
+role = "id"
+
+[[dialect.column]]
+source = "dia"
+role = "qty"
+kind = "Length"
+method = "fia.dbh.v1"
+unit = 7
+bases = ["OutsideBark"]
+support = "FuzzedPoint"
+
+[[dialect.column]]
+source = "raw_blob"
+role = "bytes"

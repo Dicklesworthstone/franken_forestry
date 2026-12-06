@@ -1,0 +1,77 @@
+# Synthetic test fixture: App. F.2 T4Banned families under PublicCore (BD-093, B3D-WP-03-17).
+# §30.6 TOML subset only. Every row MUST refuse FFOREST-REF-251 (exit 7) at admit under PublicCore.
+
+[[family]]
+source_id = "fx.tms.south.2026"
+label = "TimberMart-South"
+ban_reason = "PaidProprietarySeries"
+
+[[family]]
+source_id = "fx.f2m.index.2026"
+label = "Forest2Market"
+ban_reason = "PaidProprietarySeries"
+
+[[family]]
+source_id = "fx.rl.lumber.2026"
+label = "Random Lengths"
+ban_reason = "PaidProprietarySeries"
+
+[[family]]
+source_id = "fx.forisk.wood.2026"
+label = "Forisk"
+ban_reason = "PaidProprietarySeries"
+
+[[family]]
+source_id = "fx.risi.pulp.2026"
+label = "Fastmarkets RISI"
+ban_reason = "PaidProprietarySeries"
+
+[[family]]
+source_id = "fx.ncreif.timber.2026"
+label = "NCREIF Timberland"
+ban_reason = "PaidProprietarySeries"
+
+[[family]]
+source_id = "fx.regrid.parcels.2026"
+label = "Regrid"
+ban_reason = "PaidProprietarySeries"
+
+[[family]]
+source_id = "fx.hmr.hardwood.2026"
+label = "Hardwood Market Report"
+ban_reason = "PaidProprietarySeries"
+
+[[family]]
+source_id = "fx.argus.biomass.2026"
+label = "Argus"
+ban_reason = "PaidProprietarySeries"
+
+[[family]]
+source_id = "fx.ptaeda4.model.2026"
+label = "PTAEDA4"
+ban_reason = "PaidProprietarySeries"
+
+[[family]]
+source_id = "fx.msstate.tms_ext.2026"
+label = "MS State / UADA / LSU AgCenter TMS-carrying issue"
+ban_reason = "TmsRepublishedExtension"
+
+[[family]]
+source_id = "fx.cme.lumber.2026"
+label = "CME Lumber Futures"
+ban_reason = "ExchangeMarketDataNoLic"
+
+[[family]]
+source_id = "fx.osm.roads.2026"
+label = "OpenStreetMap ODbL"
+ban_reason = "ShareAlikeDatabaseTaint"
+
+[[family]]
+source_id = "fx.gee.noncomm.2026"
+label = "Earth Engine (non-commercial ToS)"
+ban_reason = "NonCommercialPlatformTos"
+
+[[family]]
+source_id = "fx.sk.sfvi.2026"
+label = "Saskatchewan SFVI"
+ban_reason = "RestrictedProvincialLicence"

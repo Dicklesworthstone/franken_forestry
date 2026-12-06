@@ -1,8 +1,6 @@
 @@ old
-publish.workspace = true
+fforest-core = { path = "../../../crates/fforest-core" }
 @@ new
-publish.workspace = true
-
-[dependencies]
+fforest-core = { path = "../../../crates/fforest-core" }
 fa-sync = { path = "../../planted-vendor/fa-sync" }
 @@ end

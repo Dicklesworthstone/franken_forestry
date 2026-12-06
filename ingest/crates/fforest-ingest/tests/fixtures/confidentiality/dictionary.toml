@@ -1,0 +1,28 @@
+# Synthetic test dictionary ONLY (BD-095, §30.6 TOML subset).
+# Never put real parcel-owner names, real addresses, or real-entity custody strings here;
+# production `custody/dictionary.toml` is owner-managed and readable solely by `fforest-mirror`.
+
+[[entry]]
+text = "Acme Timber Co"
+class = "entity"
+
+[[entry]]
+text = "North Ridge Forestry Group"
+class = "entity"
+
+[[entry]]
+text = "Jane Example"
+class = "parcel"
+
+[[entry]]
+text = "742 Evergreen Terrace"
+class = "parcel"
+
+[[field]]
+name = "mail_addr"
+
+[[field]]
+name = "owner_addr"
+
+[[field]]
+name = "parcel_coord_exact"

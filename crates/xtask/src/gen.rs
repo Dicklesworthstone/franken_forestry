@@ -277,13 +277,19 @@ pub fn render(root: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
 
 fn validate_supported(row: &verbs::Verb) -> Result<(), String> {
     let is_read = matches!(row.kind, verbs::Kind::Read | verbs::Kind::Explain);
+    let confirm_supported = !row.confirm_digest_required
+        || (row.kind == verbs::Kind::Commit
+            && row
+                .args
+                .iter()
+                .any(|a| a.name == "--confirm" && !a.grant_flag));
     if !matches!(
         row.kind,
         verbs::Kind::Read | verbs::Kind::Explain | verbs::Kind::Commit | verbs::Kind::Admin
     ) || row.latency_class == verbs::Latency::AsyncJob
         || (row.pagination_supported && !is_read)
         || row.batch_stdin_supported
-        || row.confirm_digest_required
+        || !confirm_supported
         || !matches!(
             row.dry_run,
             verbs::DryRun::NotApplicable | verbs::DryRun::Available
@@ -406,5 +412,16 @@ mod tests {
         let mut paginated_read = base.clone();
         paginated_read.pagination_supported = true;
         assert!(validate_supported(&paginated_read).is_ok());
+        // Commit confirmation digest is supported in M0 only when bound to --confirm (grant_flag=false).
+        let mut confirm_commit = base.clone();
+        confirm_commit.kind = verbs::Kind::Commit;
+        confirm_commit.confirm_digest_required = true;
+        assert!(validate_supported(&confirm_commit).is_err());
+        confirm_commit.args.push(verbs::Arg {
+            name: "--confirm".into(),
+            id_kind: None,
+            grant_flag: false,
+        });
+        assert!(validate_supported(&confirm_commit).is_ok());
     }
 }

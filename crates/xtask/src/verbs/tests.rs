@@ -61,6 +61,13 @@ const BUILT_UNITS: [&str; 7] = [
     "units time show",
 ];
 
+const BUILT_FORECAST: [&str; 4] = [
+    "forecast due",
+    "forecast ledger",
+    "forecast register",
+    "forecast resolve",
+];
+
 fn codes() -> BTreeSet<u16> {
     let bytes = fs::read(repo().join(refusals::REGISTRY)).expect("refusals");
     let doc = toml::parse(refusals::REGISTRY, &bytes).expect("subset");
@@ -592,12 +599,21 @@ fn seven_staged_rows_present_and_valid() {
         BUILT_UNITS
     );
     assert_eq!(
+        reg.verbs
+            .iter()
+            .filter(|v| v.cluster == "forecast")
+            .map(|v| v.name.as_str())
+            .collect::<Vec<_>>(),
+        BUILT_FORECAST
+    );
+    assert_eq!(
         reg.verbs.len(),
         STAGED.len()
             + BUILT_SUBSTRATE_CARDS.len()
             + BUILT_CLAIM.len()
             + BUILT_LEDGER.len()
             + BUILT_UNITS.len()
+            + BUILT_FORECAST.len()
     );
     assert_eq!(validate(REGISTRY, &reg, &codes()), Vec::new());
     assert_eq!(
@@ -1127,7 +1143,8 @@ fn real_tree_static_passes_with_three_probes() {
                 + BUILT_SUBSTRATE_CARDS.len()
                 + BUILT_CLAIM.len()
                 + BUILT_LEDGER.len()
-                + BUILT_UNITS.len(),
+                + BUILT_UNITS.len()
+                + BUILT_FORECAST.len(),
             STAGED.len()
         ),
         "{o:#?}"
@@ -1142,7 +1159,7 @@ fn real_tree_static_passes_with_three_probes() {
         );
     }
     assert!(report(&o).ends_with(
-        "check-verbs --static: ok: 34 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
+        "check-verbs --static: ok: 38 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
     ));
 }
 

@@ -897,10 +897,39 @@ pub fn gate_eligible(
     remote: &str,
     keys: &WitnessKeys,
 ) -> Result<(), WitnessError> {
+    let expected_manifest = head_manifest(head);
+    gate_eligible_for_manifest(
+        receipt.witness,
+        receipt.manifest,
+        expected_manifest,
+        &receipt.token,
+        receipt.at,
+        earliest_available_lo,
+        world,
+        remote,
+        keys,
+    )
+}
+
+/// Core gate eligibility predicate (B3D-WP-02b-12, B3D-WP-03-09, B3D-WP-08-65) shared by both
+/// `FMT-WITNESS-1` head receipts (`expected_manifest = head_manifest(head)`) and `FMT-BOOTCHAIN-1`
+/// `BootReceipt`s (`expected_manifest = derive_key("FMT-BOOTCHAIN-1/receipt", [head_seq, head, info_sets])`).
+#[allow(clippy::too_many_arguments)]
+pub fn gate_eligible_for_manifest(
+    witness: WitnessKind,
+    manifest: Digest32,
+    expected_manifest: Digest32,
+    token_bytes: &[u8],
+    at: TimeBounds,
+    earliest_available_lo: ForestTime,
+    world: &WorldKind,
+    remote: &str,
+    keys: &WitnessKeys,
+) -> Result<(), WitnessError> {
     if matches!(world, WorldKind::Sim { .. }) {
         return Ok(());
     }
-    match receipt.witness {
+    match witness {
         WitnessKind::GitReceive => {}
         WitnessKind::HarnessVirtual => {
             return Err(WitnessError::unanchored_for_gate(
@@ -915,36 +944,34 @@ pub fn gate_eligible(
             ));
         }
     }
-    let expected_manifest = head_manifest(head);
-    if receipt.manifest != expected_manifest {
+    if manifest != expected_manifest {
         return Err(WitnessError::unanchored_for_gate(
             "gate",
             format!(
-                "receipt manifest {} differs from committed head digest {expected_manifest}",
-                receipt.manifest
+                "receipt manifest {manifest} differs from expected manifest {expected_manifest}",
             ),
         ));
     }
-    if receipt.at.lo > receipt.at.hi || receipt.at.lo != receipt.at.hi {
+    if at.lo > at.hi || at.lo != at.hi {
         return Err(WitnessError::unanchored_for_gate(
             "gate",
             "GitReceive receipt time bounds must be a valid point [received, received]",
         ));
     }
-    if receipt.at.hi >= earliest_available_lo {
+    if at.hi >= earliest_available_lo {
         return Err(WitnessError::unanchored_for_gate(
             "gate",
             format!(
                 "receipt at.hi ({}) is not strictly before earliest_available_lo ({})",
-                receipt.at.hi.as_micros(),
+                at.hi.as_micros(),
                 earliest_available_lo.as_micros()
             ),
         ));
     }
-    let token = GitReceiveToken::decode(&receipt.token).map_err(|e| {
+    let token = GitReceiveToken::decode(token_bytes).map_err(|e| {
         WitnessError::unanchored_for_gate("gate", format!("invalid GitReceive token: {}", e.message))
     })?;
-    if token.manifest != receipt.manifest || token.received != receipt.at.lo {
+    if token.manifest != manifest || token.received != at.lo {
         return Err(WitnessError::unanchored_for_gate(
             "gate",
             "GitReceive token manifest or receive time disagrees with receipt",

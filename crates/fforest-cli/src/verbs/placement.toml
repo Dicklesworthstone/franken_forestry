@@ -24,6 +24,22 @@ name = "claim support show"
 milestone = "M0"
 built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
+name = "forecast due"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "forecast ledger"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "forecast register"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "forecast resolve"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
 name = "ledger act commit"
 milestone = "M0"
 built = ["dispatch", "discovery", "robot-docs"]

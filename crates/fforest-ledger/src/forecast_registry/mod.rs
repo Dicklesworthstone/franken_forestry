@@ -6,9 +6,11 @@
 //! projections, and the `Elicited` leaf capability mint (`B3D-WP-01a-55`).
 
 pub mod baselines;
+pub mod bootchain;
 pub mod eligibility;
 pub mod resolve;
 pub mod snapshot_import;
+pub mod verbs;
 
 #[cfg(test)]
 mod tests;
@@ -39,6 +41,21 @@ use fforest_verify::forecast::{
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::{Path, PathBuf};
+
+/// Decode either a plain `FMT-FCST-2` `Registration` CAS body or a `FMT-BOOTCHAIN-1`
+/// [`bootchain::BootRegistrationBinding`] CAS body committed by [`bootchain::import`].
+pub fn decode_registration_body(
+    bytes: &[u8],
+) -> Result<(ForecastId, ForecastRecord, Option<bootchain::BootRegistrationBinding>), Refusal> {
+    if let Some(binding) = bootchain::try_decode_boot_registration(bytes)? {
+        let fid = binding.forecast_id;
+        let rec = binding.record.clone();
+        return Ok((fid, rec, Some(binding)));
+    }
+    let rec = decode_v2(bytes)?;
+    let fid = forecast_id(bytes);
+    Ok((fid, rec, None))
+}
 
 /// Permanent, never-reused `CELL-FCST` `RecordKind::Custom` number for `FMT-STUDY-1`
 /// `StudyRegistration` records (`author_required`, Human only; listed in
@@ -692,10 +709,10 @@ impl FcstRegistry {
             let bytes = cas
                 .get(rec.body, 16 * 1024 * 1024)
                 .map_err(|_| Refusal::at(REF_218, "forecast.view.cas_body").expect("218"))?;
-            if forecast_id(&bytes) != id {
+            let (fid, parsed, _) = decode_registration_body(&bytes)?;
+            if fid != id {
                 continue;
             }
-            let parsed = decode_v2(&bytes)?;
             let dig = record_digest(&rec)
                 .map_err(|_| Refusal::at(REF_218, "forecast.view.rec_digest").expect("218"))?;
             let elig_report =
@@ -830,9 +847,8 @@ impl CellProjection for FcstIndexProjection {
         }
         match record.kind {
             RecordKind::Registration => {
-                let fcst = decode_v2(body)
+                let (fid, fcst, _) = decode_registration_body(body)
                     .map_err(|e| ProjectionError::Reducer(format!("invalid forecast body: {e}")))?;
-                let fid = forecast_id(body);
                 state.by_forecast_id.entry(fid).or_insert(record.seq);
                 state
                     .by_question

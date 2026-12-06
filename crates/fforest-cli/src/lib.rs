@@ -9,7 +9,42 @@ use fforest_core::canonical::{self, Canonical, Value};
 use fforest_core::ids::{RoleId, VerbId};
 use fforest_core::refusal::{Refusal, RefusalCode};
 use fforest_ledger::verbs::{OsGroupChecker, VerbError};
+use std::cell::RefCell;
 use std::collections::BTreeMap;
+
+thread_local! {
+    static TEST_ENV_OVERRIDES: RefCell<Option<BTreeMap<String, String>>> = const { RefCell::new(None) };
+}
+
+/// Read an environment variable, consulting any active thread-local test scope first so
+/// parallel in-process CLI tests never touch process-global environment state (`forbid(unsafe_code)`).
+pub(crate) fn env_var(key: &str) -> Option<String> {
+    TEST_ENV_OVERRIDES.with(|cell| {
+        if let Some(ref map) = *cell.borrow() {
+            return map.get(key).cloned();
+        }
+        std::env::var(key).ok()
+    })
+}
+
+/// Run `f` with a thread-local environment override map (restored even on unwind).
+pub fn with_test_env<R>(vars: &[(&str, &str)], f: impl FnOnce() -> R) -> R {
+    struct Guard(Option<BTreeMap<String, String>>);
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            TEST_ENV_OVERRIDES.with(|cell| {
+                *cell.borrow_mut() = self.0.take();
+            });
+        }
+    }
+    let map: BTreeMap<String, String> = vars
+        .iter()
+        .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+        .collect();
+    let prev = TEST_ENV_OVERRIDES.with(|cell| cell.borrow_mut().replace(map));
+    let _guard = Guard(prev);
+    f()
+}
 
 #[derive(Clone, Debug)]
 pub struct Invocation {

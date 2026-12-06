@@ -246,9 +246,9 @@ fn write_claim(dir: &TestDir, name: &str, claim: &Claim) -> String {
 }
 
 #[test]
-fn built_verbs_exposes_all_32_wired_m0_leaves_and_keeps_2_locked() {
+fn built_verbs_exposes_all_36_wired_m0_leaves_and_keeps_2_locked() {
     let names: Vec<&str> = built_verbs().iter().map(|v| v.name).collect();
-    assert_eq!(names.len(), 32, "expected 32 wired M0 verbs: {names:?}");
+    assert_eq!(names.len(), 36, "expected 36 wired M0 verbs: {names:?}");
     for wired in [
         "claim absence",
         "claim refclass list",
@@ -256,6 +256,10 @@ fn built_verbs_exposes_all_32_wired_m0_leaves_and_keeps_2_locked() {
         "claim show",
         "claim support check",
         "claim support show",
+        "forecast due",
+        "forecast ledger",
+        "forecast register",
+        "forecast resolve",
         "substrate ask list",
         "substrate card explain",
         "substrate card show",
@@ -1081,4 +1085,382 @@ fn substrate_card_and_ask_m0_verbs_end_to_end() {
         110,
         2,
     );
+}
+
+#[test]
+fn forecast_m0_adapters_call_verbs() {
+    use fforest_core::data_contract::{
+        Cadence, EvidenceMethod, OutcomeVintageRule, ProductRecord, ResolverSourceSpec,
+    };
+    use fforest_core::ids::{InputManifestDigest, PersonId, ReleaseId, RoleId, SeriesId, SessionId};
+    use fforest_core::sha256::sha256;
+    use fforest_core::snapshot::Snapshot;
+    use fforest_core::time::{TimeInterval, VintageRef};
+    use fforest_ledger::forecast_registry::FcstRegistry;
+    use fforest_ledger::forecast_registry::eligibility::InfoSetSnapshots;
+    use fforest_ledger::forecast_registry::resolve::{SnapshotOutcomeRow, SnapshotPayload};
+    use fforest_ledger::forecast_registry::snapshot_import::{
+        LocalGitReceiveSubmitter, MIRROR_ROLE, StagedSnapshotBundle, import_snapshot,
+    };
+    use fforest_ledger::forecast_registry::verbs::{
+        DueRequest, LedgerRequest, RegisterRequest, ResolveRequest, commit_study_json, due, ledger,
+        parse_baseline_token, parse_question_arg, parse_rule_arg, question_id_of, register,
+        resolve, resolve_question_arg, save_store_questions, save_store_resolvers,
+    };
+    use fforest_ledger::ledger::store::{StorageModel, StoreOptions};
+    use fforest_ledger::witness::{WitnessKeyRow, WitnessKeys, synthetic_keypair};
+    use std::collections::BTreeMap;
+
+    // Place store under target/ so Linux rch workers put it on admitted ext4.
+    let store_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(2)
+        .unwrap()
+        .join("target")
+        .join("fforest-cli-forecast-parity")
+        .join(format!(
+            "p-{}-{}",
+            std::process::id(),
+            NEXT_DIR.fetch_add(1, Ordering::Relaxed)
+        ));
+    let _ = fs::remove_dir_all(&store_dir);
+    fs::create_dir_all(&store_dir).unwrap();
+
+    let t = |days: i64| ForestTime::from_micros((1_767_225_600 + days * 86_400) * 1_000_000);
+    let evidence_hex = Digest32([0xee; 32]).to_hex();
+    let write_opts = StoreOptions {
+        storage_model: StorageModel::RecordedExt4LinuxX86_64 {
+            evidence: Digest32([0xee; 32]),
+        },
+        ..StoreOptions::default()
+    };
+    let public_world = WorldKind::Real {
+        tenant: TenantId::new("public").unwrap(),
+    };
+    let seed = [0x33u8; 32];
+    let (pubkey, key_id) = synthetic_keypair(&seed);
+    let owner = Principal::Human {
+        person: PersonId("owner".into()),
+        role: RoleId("owner".into()),
+    };
+    let keys = WitnessKeys::from_rows(vec![WitnessKeyRow {
+        remote: "origin".into(),
+        ed25519_pub: pubkey,
+        key_id,
+        added_by: owner.clone(),
+    }])
+    .unwrap();
+    let resolver = ResolverSourceSpec {
+        source_key: "tx.tfs.ttpt".into(),
+        stream_id: "tx.ttpt.pine_saw".into(),
+        region_domain: "tx-east".into(),
+        cluster_unit: "release_epoch".into(),
+        unit_basis: "USD/green_short_ton".into(),
+        outcome_vintage_rule: OutcomeVintageRule::FirstPublicationHashed,
+        expected_lag_days: (46, 72),
+        cadence: Cadence::Bimonthly,
+        prior_rho: None,
+    };
+    save_store_resolvers(&store_dir, std::slice::from_ref(&resolver)).unwrap();
+
+    let mut reg = FcstRegistry::open(&store_dir, public_world.clone(), write_opts.clone()).unwrap();
+    reg.register_resolver(resolver.clone()).unwrap();
+    reg.set_witness_config("origin", keys.clone());
+    let clock_t = t(10);
+    let clock_bounds = TimeBounds::new(
+        clock_t,
+        clock_t,
+        TimeEvidence {
+            source: TimeSource::Mirror,
+            receipt: None,
+        },
+    )
+    .unwrap();
+    reg.set_ledger_clock(clock_bounds);
+
+    let q_json = format!(
+        "{{\"series\":\"tx.ttpt.pine_saw\",\"source\":\"tx.tfs.ttpt\",\"target\":{{\"end\":{},\"start\":{}}}}}",
+        t(90).as_micros(),
+        t(30).as_micros()
+    );
+    let q_arg = parse_question_arg(&q_json).unwrap();
+    let qid = question_id_of(&q_arg);
+    let q_spec = resolve_question_arg(&q_arg, &BTreeMap::new()).unwrap();
+    let mut known_qs = BTreeMap::new();
+    known_qs.insert(qid, q_spec.clone());
+    save_store_questions(&store_dir, &known_qs).unwrap();
+
+    let study_json = format!(
+        "{{\"calendar\":[{},{}],\"clusters\":[[\"release_epoch\",1]],\"design\":\"QuarterMerge\",\"domain\":null,\"estimand\":{{\"bases\":[],\"kind\":\"Price\",\"method\":\"ttpt-v1\"}},\"family\":\"World\",\"hindcast_weight\":\"0/1\",\"horizon\":30,\"lane\":\"ttpt.pine_saw\",\"power\":null,\"purpose\":\"Calibration\",\"regime\":\"AnytimeValid\",\"region\":\"tx-east\",\"resolver\":\"tx.ttpt.pine_saw\",\"roster\":[[{},\"{}\"]],\"scoring\":{{\"Crps\":{{\"span\":{{\"Constant\":100}},\"weights\":\"Equal\"}}}},\"support\":{{\"cluster\":null,\"landbase\":null,\"space\":{{\"Region\":\"tx-east\"}},\"time\":{{\"Span\":{{\"hi\":{},\"lo\":{}}}}}}},\"tolerances\":[],\"version\":1,\"vintage\":\"FirstPublicationHashed\"}}",
+        t(10).as_micros(),
+        t(40).as_micros(),
+        t(10).as_micros(),
+        qid.0.to_hex(),
+        t(90).as_micros(),
+        t(30).as_micros(),
+    );
+    commit_study_json(&mut reg, study_json.as_bytes(), owner).unwrap();
+
+    let dist_json = r#"{"Closed":{"Normal":{"mu":32,"sd":2}}}"#;
+    let info_hex = Digest32::derive("FMT-BOOTCHAIN-1/info", b"[]").to_hex();
+    let proc_hex = Digest32([0x44; 32]).to_hex();
+    let store_str = store_dir.to_str().unwrap().to_owned();
+    let clock_us = clock_t.as_micros().to_string();
+    let env_vars = [
+        ("FFOREST_STORE", store_str.as_str()),
+        ("FFOREST_STORAGE_EVIDENCE", evidence_hex.as_str()),
+        ("FFOREST_PRINCIPAL", "agent:fforest-cli:test:1:sess-parity"),
+        ("FFOREST_INFO_SET", info_hex.as_str()),
+        ("FFOREST_PROCEDURE", proc_hex.as_str()),
+        ("FFOREST_LEDGER_CLOCK_US", clock_us.as_str()),
+    ];
+
+    // 1. forecast register (--dry-run first, then live commit) exact P-8 byte parity with verbs::register.
+    let cli_reg_dry = fforest_cli::with_test_env(&env_vars, || {
+        invoke(
+            &[
+                "forecast",
+                "register",
+                "--question",
+                &q_json,
+                "--dist",
+                dist_json,
+                "--rule",
+                "strict",
+                "--baseline",
+                "persistence",
+                "--dry-run",
+                "--world",
+                "real:public",
+                "--json",
+            ],
+            None,
+        )
+    });
+    assert_eq!(cli_reg_dry.exit, 0, "{}", cli_reg_dry.stderr);
+
+    let caller = Principal::Agent {
+        program: "fforest-cli".into(),
+        model: "test".into(),
+        version: "1".into(),
+        session: SessionId("sess-parity".into()),
+    };
+    let lib_reg_req = RegisterRequest {
+        question: q_arg.clone(),
+        dist_json: dist_json.into(),
+        rule: parse_rule_arg("strict").unwrap(),
+        baseline: Some(
+            parse_baseline_token(
+                "persistence",
+                ExactQty::new(1, 0, MeasUnit(1)),
+                &SeriesId("tx.ttpt.pine_saw".into()),
+            )
+            .unwrap(),
+        ),
+        lead: None,
+        procedure: Digest32([0x44; 32]),
+        info_set: InputManifestDigest(Digest32::derive("FMT-BOOTCHAIN-1/info", b"[]")),
+        status_p: None,
+        dry_run: true,
+        known_questions: known_qs.clone(),
+    };
+    let lib_reg_dry = register(&mut reg, &lib_reg_req, Some(caller.clone())).unwrap();
+    assert_eq!(cli_reg_dry.stdout.strip_suffix(b"\n").unwrap(), lib_reg_dry.as_slice());
+
+    // Live commit via CLI adapter, then verify idempotent library call returns identical bytes.
+    let cli_reg = fforest_cli::with_test_env(&env_vars, || {
+        invoke(
+            &[
+                "forecast",
+                "register",
+                "--question",
+                &q_json,
+                "--dist",
+                dist_json,
+                "--rule",
+                "strict",
+                "--baseline",
+                "persistence",
+                "--world",
+                "real:public",
+                "--json",
+            ],
+            None,
+        )
+    });
+    assert_eq!(cli_reg.exit, 0, "{}", cli_reg.stderr);
+    let mut lib_reg_live_req = lib_reg_req;
+    lib_reg_live_req.dry_run = false;
+    let lib_reg_live = register(&mut reg, &lib_reg_live_req, Some(caller)).unwrap();
+    assert_eq!(cli_reg.stdout.strip_suffix(b"\n").unwrap(), lib_reg_live.as_slice());
+
+    // 2. forecast due exact P-8 byte parity with verbs::due.
+    let now_us = t(100).as_micros().to_string();
+    let cli_due = fforest_cli::with_test_env(&env_vars, || {
+        invoke(
+            &[
+                "forecast",
+                "due",
+                "--now",
+                &now_us,
+                "--world",
+                "real:public",
+                "--json",
+            ],
+            None,
+        )
+    });
+    assert_eq!(cli_due.exit, 0, "{}", cli_due.stderr);
+    let lib_due = due(
+        &reg,
+        &DueRequest {
+            now: t(100),
+            lane: None,
+            auction_lot_dates: BTreeMap::new(),
+            info_sets: InfoSetSnapshots::default(),
+        },
+    )
+    .unwrap();
+    assert_eq!(cli_due.stdout.strip_suffix(b"\n").unwrap(), lib_due.as_slice());
+
+    // 3. forecast ledger exact P-8 byte parity with verbs::ledger.
+    let cli_led = fforest_cli::with_test_env(&env_vars, || {
+        invoke(&["forecast", "ledger", "--world", "real:public", "--json"], None)
+    });
+    assert_eq!(cli_led.exit, 0, "{}", cli_led.stderr);
+    let lib_led = ledger(
+        &reg,
+        &LedgerRequest {
+            lane: None,
+            question: None,
+            known_questions: known_qs.clone(),
+            info_sets: InfoSetSnapshots::default(),
+        },
+    )
+    .unwrap();
+    assert_eq!(cli_led.stdout.strip_suffix(b"\n").unwrap(), lib_led.as_slice());
+
+    // 4. forecast resolve (--dry-run + --confirm) exact P-8 byte parity with verbs::resolve.
+    let payload = SnapshotPayload {
+        rows: vec![SnapshotOutcomeRow {
+            series: SeriesId("tx.ttpt.pine_saw".into()),
+            valid: TimeInterval::new(t(30), t(90)).unwrap(),
+            product: ProductRecord {
+                product_id: "ttpt-pine-saw".into(),
+                source_key: "tx.tfs.ttpt".into(),
+                method: EvidenceMethod::AdministrativeReport,
+                measurand: MeasurandId::new(
+                    QuantityKind::Price,
+                    MethodEditionId::new("ttpt-v1").unwrap(),
+                    BasisSet::new(),
+                )
+                .unwrap(),
+                evalid: None,
+            },
+            row_state: RowState::Emitted,
+            value: Some(ExactQty::new(33, 0, MeasUnit(1))),
+            auction_status: None,
+            auction_price: None,
+            origin: Principal::Human {
+                person: PersonId("mirror".into()),
+                role: RoleId(MIRROR_ROLE.into()),
+            },
+        }],
+    };
+    let blob = payload.p8_bytes().unwrap();
+    let pub_bounds = TimeBounds::new(
+        t(100),
+        t(100),
+        TimeEvidence {
+            source: TimeSource::Mirror,
+            receipt: None,
+        },
+    )
+    .unwrap();
+    let snap = Snapshot::new(
+        SourceId("tx.tfs.ttpt".into()),
+        VintageRef {
+            source: SourceId("tx.tfs.ttpt".into()),
+            tag: "2026-04".into(),
+        },
+        ReleaseId("2026-04".into()),
+        pub_bounds,
+        sha256(&blob),
+        t(100),
+        sha256(b"terms-v1"),
+        Principal::Human {
+            person: PersonId("mirror".into()),
+            role: RoleId(MIRROR_ROLE.into()),
+        },
+    )
+    .unwrap();
+    let snap_id = snap.id();
+    let bundle = StagedSnapshotBundle {
+        snapshot_bytes: snap.p8_bytes(),
+        publisher_blob: blob,
+        mirror_receipt: None,
+    };
+    let submitter = LocalGitReceiveSubmitter {
+        seed,
+        commit_id: "0123456789abcdef0123456789abcdef01234567".into(),
+        refname: "refs/heads/snap".into(),
+        received: t(100),
+    };
+    let h = reg.expected_head().unwrap();
+    import_snapshot(&mut reg, &bundle, snap_id, h, &submitter).unwrap();
+
+    let cli_res_dry = fforest_cli::with_test_env(&env_vars, || {
+        invoke(
+            &[
+                "forecast",
+                "resolve",
+                "--question",
+                &q_json,
+                "--dry-run",
+                "--world",
+                "real:public",
+                "--json",
+            ],
+            None,
+        )
+    });
+    assert_eq!(cli_res_dry.exit, 0, "{}", cli_res_dry.stderr);
+    let lib_res_dry = resolve(
+        &mut reg,
+        &ResolveRequest {
+            question: q_spec.clone(),
+            dry_run: true,
+            confirm: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(cli_res_dry.stdout.strip_suffix(b"\n").unwrap(), lib_res_dry.as_slice());
+
+    let confirm_hex = machine_output(&cli_res_dry)
+        .get("confirm_digest")
+        .and_then(Value::as_str)
+        .unwrap()
+        .to_owned();
+    let cli_res_commit = fforest_cli::with_test_env(&env_vars, || {
+        invoke(
+            &[
+                "forecast",
+                "resolve",
+                "--question",
+                &q_json,
+                "--confirm",
+                &confirm_hex,
+                "--world",
+                "real:public",
+                "--json",
+            ],
+            None,
+        )
+    });
+    assert_eq!(cli_res_commit.exit, 0, "{}", cli_res_commit.stderr);
+    let res_val = machine_output(&cli_res_commit);
+    assert_eq!(res_val.get("dry_run"), Some(&Value::Bool(false)));
+    assert!(res_val.get("resolution").is_some());
+
+    let _ = fs::remove_dir_all(&store_dir);
 }

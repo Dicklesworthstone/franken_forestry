@@ -200,6 +200,161 @@ cluster = "claim"
 name = "<claim>"
 grant_flag = false
 [[verb]]
+name = "forecast due"
+aliases = []
+cluster = "forecast"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Lists registered unresolved forecasts whose target.end <= now with expected_available lag intervals; lags schedule work and never fill available (§8.5)."]
+input_schema = "forecast.due.in.v1"
+output_schema = "forecast.due.out.v1"
+latency_class = "fast_sync"
+default_timeout_s = 10
+pagination_supported = true
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-217", "FFOREST-REF-218", "FFOREST-REF-308"]
+exits = [0, 2, 5, 6, 7, 8]
+idempotency = "none (read)"
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest forecast due --world real:public --json", "fforest forecast due --lane ttpt.pine_saw --world real:public --json"]
+mistakes = ["Treating expected_available as an authoritative outcome available timestamp."]
+dont = ["Write expected_available bounds into any Snapshot or Claim available field."]
+next_action = "fforest forecast resolve --question {question} --dry-run"
+[verb.id_discovery]
+lane = "fforest forecast ledger"
+[verb.mcp]
+profile = "gym"
+cluster = "forecast.read"
+[[verb.arg]]
+name = "--lane"
+grant_flag = false
+[[verb.arg]]
+name = "--now"
+grant_flag = false
+[[verb]]
+name = "forecast ledger"
+aliases = []
+cluster = "forecast"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Read-only listing of registered forecasts with witness receipts and gate eligibility joined and computed at read time, never stored."]
+input_schema = "forecast.ledger.in.v1"
+output_schema = "forecast.ledger.out.v1"
+latency_class = "fast_sync"
+default_timeout_s = 10
+pagination_supported = true
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-217", "FFOREST-REF-218", "FFOREST-REF-225", "FFOREST-REF-308"]
+exits = [0, 2, 3, 5, 6, 7, 8]
+idempotency = "none (read)"
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest forecast ledger --world real:public --json", "fforest forecast ledger --lane ttpt.pine_saw --world real:public --json"]
+mistakes = ["Treating an unwitnessed or 225-ineligible forecast as gate-counting."]
+dont = ["Store or overwrite read-time gate eligibility on the ledger."]
+next_action = "fforest forecast due"
+[verb.id_discovery]
+question = "fforest forecast ledger"
+[verb.mcp]
+profile = "gym"
+cluster = "forecast.read"
+[[verb.arg]]
+name = "--lane"
+grant_flag = false
+[[verb.arg]]
+name = "--question"
+grant_flag = false
+[[verb]]
+name = "forecast register"
+aliases = []
+cluster = "forecast"
+milestone = "M0"
+kind = "commit"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Irreversible CELL-FCST registration commit; requires a predictive distribution (bare numbers refuse 239), same-transaction baseline (224), and prospective timing before availability or valid start (222)."]
+input_schema = "forecast.register.in.v1"
+output_schema = "forecast.register.out.v1"
+latency_class = "bounded_sync"
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-218", "FFOREST-REF-221", "FFOREST-REF-222", "FFOREST-REF-223", "FFOREST-REF-224", "FFOREST-REF-235", "FFOREST-REF-238", "FFOREST-REF-239", "FFOREST-REF-308"]
+exits = [0, 2, 3, 5, 6, 7, 8]
+idempotency = "study+question+procedure"
+dry_run = "available"
+confirm_digest_required = false
+examples = ["fforest forecast register --question <q> --dist <f> --rule strict --baseline persistence --world real:public --json", "fforest forecast register --question <q> --dist <f> --rule availability --baseline seasonal --lead 30 --world real:public --dry-run --json"]
+mistakes = ["Passing a bare point number or zero-scale distribution (239), omitting a same-transaction baseline (224), or registering at or after availability (222)."]
+dont = ["Attempt to amend a registered forecast (223) or register live auction lots without status_p (239)."]
+next_action = "fforest forecast ledger --question {question}"
+[verb.id_discovery]
+question = "fforest forecast due"
+[verb.mcp]
+profile = "gym"
+cluster = "forecast.act"
+[[verb.arg]]
+name = "--question"
+grant_flag = false
+[[verb.arg]]
+name = "--dist"
+grant_flag = false
+[[verb.arg]]
+name = "--rule"
+grant_flag = false
+[[verb.arg]]
+name = "--baseline"
+grant_flag = false
+[[verb.arg]]
+name = "--lead"
+grant_flag = false
+[[verb.dangerous]]
+cmd = "fforest forecast register --question <q> --dist <f> --rule strict --baseline persistence --world real:public"
+safe = "fforest forecast register --question <q> --dist <f> --rule strict --baseline persistence --world real:public --dry-run"
+[[verb]]
+name = "forecast resolve"
+aliases = []
+cluster = "forecast"
+milestone = "M0"
+kind = "commit"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Resolves due forecast slots strictly from mirrored FMT-SNAP-1 snapshots in CELL-FCST; never accepts caller-supplied outcome values (256). Requires --confirm <digest> from --dry-run."]
+input_schema = "forecast.resolve.in.v1"
+output_schema = "forecast.resolve.out.v1"
+latency_class = "bounded_sync"
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-218", "FFOREST-REF-221", "FFOREST-REF-238", "FFOREST-REF-256", "FFOREST-REF-258", "FFOREST-REF-270", "FFOREST-REF-308"]
+exits = [0, 2, 3, 5, 6, 7, 8]
+idempotency = "forecast+snapshot"
+dry_run = "available"
+confirm_digest_required = true
+examples = ["fforest forecast resolve --question <q> --dry-run --world real:public --json", "fforest forecast resolve --question <q> --confirm <digest> --world real:public --json"]
+mistakes = ["Supplying an unmirrored or unpinned snapshot (256/258) or omitting --confirm <digest> when committing."]
+dont = ["Pass agent-sourced values as outcomes or overwrite an already scored first-publication resolution (270)."]
+next_action = "fforest forecast ledger --question {question}"
+[verb.id_discovery]
+question = "fforest forecast due"
+[verb.mcp]
+profile = "gym"
+cluster = "forecast.act"
+[[verb.arg]]
+name = "--question"
+grant_flag = false
+[[verb.arg]]
+name = "--confirm"
+grant_flag = false
+[[verb.dangerous]]
+cmd = "fforest forecast resolve --question <q> --confirm <digest> --world real:public"
+safe = "fforest forecast resolve --question <q> --dry-run --world real:public"
+[[verb]]
 name = "ledger act commit"
 aliases = []
 cluster = "ledger"

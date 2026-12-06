@@ -1,6 +1,6 @@
 # fforest-cli contract
 
-Status: partial M0 implementation (§0.4). Version: M0 command surface (32/34 M0 verbs wired). Determinism: canonical leaf payloads and registry-generated dispatch.
+Status: partial M0 implementation (§0.4). Version: M0 command surface (36/38 M0 verbs wired). Determinism: canonical leaf payloads and registry-generated dispatch.
 
 ## Purpose, layer, closure and unlock
 
@@ -15,7 +15,10 @@ read pagination (`--limit`, `--cursor`), world bindings, and `runs_as` role gate
 (`ledger:operator` -> `330` pre-handler). Ledger adapters delegate to `fforest-ledger::verbs` for
 read inspection, role-gated witness anchoring (`anchor`), and signature-verified HumanAct commits
 (`act commit`), to `fforest-ledger::replay` for deterministic replay (`replay`), and to
-`fforest-ledger::bundle` for offline `FMT-BUNDLE-1` verification (`bundle verify`). Claim and units
+`fforest-ledger::bundle` for offline `FMT-BUNDLE-1` verification (`bundle verify`), and
+`fforest-ledger::forecast_registry::verbs` for M0 forecast registration, due listing, mirrored
+resolution with `--dry-run`/`--confirm`, and read-time witness-joined ledger listing (`forecast *`;
+BD-289). Claim and units
 adapters delegate to K0 `fforest-claim::{read,units_json,claim}` without fabricating claims or
 bypassing `assess`, G-WORLD, G-AOA, G-EXEC, or G-UNIT-3. Substrate read adapters inspect committed
 registries (`franken-stack.lock`, `registries/allowlist.toml`, `registries/lifts.toml`,
@@ -64,12 +67,14 @@ An offset past EOF is a usage error. The window response includes total len, off
 returned_len and chunk_count. Whole-object reads retain the ordered chunks field. An empty store reports empty, never a fabricated successful nonempty history.
 
 The generator supports the active M0 `read`/`explain`/`commit`/`admin` surface with optional
-`--dry-run` (`dry_run = "available"`), read-only pagination (`--limit`/`--cursor` on `Read`/`Explain`
-verbs with `pagination_supported = true`), switch flags (`--basis`, `--card`), and `ledger:operator`
-`runs_as` dispatch. It rejects adapters requiring `plan`/`prepare`/`execute`, unknown M1/M2 roles,
-action classes, async jobs, non-read pagination, batch input, confirmation or `dry_run = "required"`
-protocols until those dispatch paths exist. M0 unknown/locked leaves use 110; the M1 locked-name
-refusal 322 and the full M1 discovery/envelope surface are not claimed.
+`--dry-run` (`dry_run = "available"`), commit confirmation digests bound to `--confirm`
+(`confirm_digest_required = true` with `grant_flag = false`), read-only pagination
+(`--limit`/`--cursor` on `Read`/`Explain` verbs with `pagination_supported = true`), switch flags
+(`--basis`, `--card`), and `ledger:operator` `runs_as` dispatch. It rejects adapters requiring
+`plan`/`prepare`/`execute`, unknown M1/M2 roles, action classes, async jobs, non-read pagination,
+batch input, unbound confirmation or `dry_run = "required"` protocols until those dispatch paths
+exist. M0 unknown/locked leaves use 110; the M1 locked-name refusal 322 and the full M1
+discovery/envelope surface are not claimed.
 
 ## Refusals
 
@@ -97,20 +102,21 @@ are checked against their authoritative inputs; no embedded path or clock affect
 
 ## Verbs and gates
 
-Available leaves (32/34 M0 verbs): all ten M0 `ledger` verbs (`fforest ledger head`,
+Available leaves (36/38 M0 verbs): all ten M0 `ledger` verbs (`fforest ledger head`,
 `fforest ledger verify`, `fforest ledger anchor`, `fforest ledger bundle verify`,
 `fforest ledger cas get`, `fforest ledger cas verify`, `fforest ledger cert show`,
-`fforest ledger replay`, `fforest ledger act digest`, `fforest ledger act commit`), all six M0
-`claim` verbs (`fforest claim show`, `fforest claim absence`, `fforest claim refclass list`,
-`fforest claim refclass show`, `fforest claim support show`, `fforest claim support check`), all
-seven M0 `units` verbs (`fforest units show`, `fforest units time show`,
-`fforest units calendar show`, `fforest units money show`, `fforest units money rate show`,
-`fforest units cards`, `fforest units map`), and nine M0 read-only `substrate` verbs
-(`fforest substrate ask list`, `fforest substrate card explain`, `fforest substrate card show`,
-`fforest substrate card verify`, `fforest substrate status`, `fforest substrate scope status`,
-`fforest substrate crate contract`, `fforest substrate lift list`, `fforest substrate drift`).
-Two M0 verbs (`substrate drift record`, `substrate lift verify`) remain locked. Leaf help supplies
-the exact syntax.
+`fforest ledger replay`, `fforest ledger act digest`, `fforest ledger act commit`), all four M0
+`forecast` verbs (`fforest forecast due`, `fforest forecast ledger`, `fforest forecast register`,
+`fforest forecast resolve`), all six M0 `claim` verbs (`fforest claim show`, `fforest claim absence`,
+`fforest claim refclass list`, `fforest claim refclass show`, `fforest claim support show`,
+`fforest claim support check`), all seven M0 `units` verbs (`fforest units show`,
+`fforest units time show`, `fforest units calendar show`, `fforest units money show`,
+`fforest units money rate show`, `fforest units cards`, `fforest units map`), and nine M0
+read-only `substrate` verbs (`fforest substrate ask list`, `fforest substrate card explain`,
+`fforest substrate card show`, `fforest substrate card verify`, `fforest substrate status`,
+`fforest substrate scope status`, `fforest substrate crate contract`,
+`fforest substrate lift list`, `fforest substrate drift`). Two M0 verbs (`substrate drift record`,
+`substrate lift verify`) remain locked. Leaf help supplies the exact syntax.
 
 Integration tests and a parser unit test exercise the public dispatcher, canonical offline
 ledger/CAS fixtures, all four complete world identities, transitive damage, stale roots, resource

@@ -1,5 +1,6 @@
 //! Read-only adapters and M0 verb handlers. Every public leaf is registered in verbs.toml.
 pub mod claim;
+pub mod forecast;
 pub mod ledger;
 pub mod substrate;
 pub mod units;
@@ -67,7 +68,7 @@ pub(crate) fn store_root(args: &Invocation) -> PathBuf {
     if let Some(p) = args.flags.get("--store") {
         return PathBuf::from(p);
     }
-    if let Ok(p) = std::env::var("FFOREST_STORE")
+    if let Some(p) = crate::env_var("FFOREST_STORE")
         && !p.is_empty()
     {
         return PathBuf::from(p);

@@ -43,8 +43,10 @@ BD-652, ADR-LEDGER-03, ADR-LEDGER-06).
 `FMT-SNAP-1` snapshot import & witness read-join (`import_snapshot`, `snapshot`,
 `first_publication`, `SnapshotIndexProjection`; BD-880), same-transaction baseline validation and
 Dirac/Reference helpers (`baselines`; BD-279), `FMT-RESOLVE-1` mirrored-only outcome resolution
-and `CELL-CLAIM` leaf commits via `TransformCap::leaf` (`resolve`; BD-281), and `INV-FCST-6`
-witness gate eligibility (`eligibility::batch_eligibility`; BD-282).
+and `CELL-CLAIM` leaf commits via `TransformCap::leaf` (`resolve`; BD-281), `INV-FCST-6`
+witness gate eligibility (`eligibility::batch_eligibility`; BD-282), `FMT-BOOTCHAIN-1` reader
+and atomic bootstrap chain import (`bootchain`; BD-289), and the four canonical P-8 JSON S1 M0
+forecast verb backing functions (`verbs::{register, due, resolve, ledger}`; BD-289).
 
 Projection state lives only in memory. The framework does not write a database, persist a cache, import
 previously exported state, or delete any storage. Domain-specific semantic admission, replay execution
@@ -263,7 +265,9 @@ These are disposable derived bytes, not a new authoritative ledger format.
 - `forecast_registry::snapshot_import`: `StagedSnapshotBundle`, `ImportOutcome`, `SnapshotReadView`, `ImportedSnapshot`, `WitnessSubmitter`, `WitnessOutage`, `LocalGitReceiveSubmitter`, `import_snapshot`, `snapshot`, `first_publication`, `SnapshotIndexProjection`. Check order: `218` (malformed P-8, `witness != null`, blob SHA-256 mismatch) → `330` (non-`Human` or role != `fforest-mirror`) → `258` (unpinned `SnapshotId` or unregistered `source`) → dedupe by `SnapshotId` → append `RecordKind::SnapshotImport` → optional witness submit. Read-join returns `witness: Some(digest)` from the first verified covering `WitnessReceipt` without mutating the `SnapshotImport` record.
 - `forecast_registry::baselines`: `check_same_tx_baselines` (INV-FCST-4, `224` on missing/external/non-pairable baseline), `build_persistence_dirac`, `build_seasonal_naive_dirac`, `store_reference_basis`.
 - `forecast_registry::resolve`: `SnapshotOutcomeRow`, `SnapshotPayload`, `ResolveReport`, `resolve` (compile-time no outcome-value parameter, §10.9), `resolve_observed`, `verify_outcome_claim_origin` (`256`), `auction_status_table`, `load_question_resolutions`. Resolves solely from mirrored `SnapshotImport` records under the forecast's frozen `OutcomeVintageRule`, commits outcome `ClaimCommit` to `CELL-CLAIM` via `TransformCap::leaf` preserving `First`'s `published` as `TemporalStamp.available`, and commits `Restated(k)` records while returning `FFOREST-REF-270` (`stale_refs` + mirror-role `requires_input`).
-- `forecast_registry::eligibility`: `Eligibility` (`Eligible`, `Exempt`, `Ineligible`), `BatchEligibilityReport`, `InfoSetSnapshots`, `batch_eligibility` (reusing BD-068's `witness::gate_eligible`, enforcing `225` on missing/late/tampered/overlapping receipts, `info_set` input-cut violations, outcome-cut violations, `Replay` batches, and exempting `Sim`).
+- `forecast_registry::eligibility`: `Eligibility` (`Eligible`, `Exempt`, `Ineligible`), `BatchEligibilityReport`, `InfoSetSnapshots`, `batch_eligibility` (reusing BD-068's `witness::gate_eligible` and `witness::gate_eligible_for_manifest`, enforcing `225` on missing/late/tampered/overlapping receipts, `info_set` input-cut violations, outcome-cut violations, `Replay` batches, and exempting `Sim`).
+- `forecast_registry::bootchain` (BD-289): `BootLine`, `BootBody`, `BootRecord`, `BootReceipt`, `BootRegistrationBinding`, `ArchiveInputs`, `IdMappingRow`, `verify_archive_drill`, `line_digest`, `info_set_digest`, `receipt_info_sets_digest`, `bootreceipt_manifest`, `encode_boot_line`, `decode_boot_line`, `import`, `import_observed` (enforcing `218` on noncanonical/gap/broken-prev/rehash/bad-signature/archive-mismatch with zero commits, `225` on INV-FCST-1 or unsnapshotted info-sets retaining bytes in CAS, `224` on cross-batch baselines, and atomic one-tx-per-batch commits keeping original `BootReceipt.at` bounds).
+- `forecast_registry::verbs` (BD-289): canonical P-8 JSON S1 leaf functions `register`, `due`, `resolve`, `ledger`, plus `commit_study_json`, `resolve_confirm_digest`, and typed CLI parsers/sidecars.
 
 ### M0 ledger CLI backing functions (BD-070)
 

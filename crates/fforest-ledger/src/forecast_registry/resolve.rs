@@ -16,7 +16,7 @@
 //! ```
 
 use super::snapshot_import::{ImportedSnapshot, first_publication, list_imported_snapshots};
-use super::{FcstRegistry, map_store_err_to_refusal};
+use super::{FcstRegistry, decode_registration_body, map_store_err_to_refusal};
 use crate::cas::CasStore;
 use crate::ledger::store::CommitPoint;
 use crate::ledger::{ExpectedHead, LedgerRecord, RecordKind, record_digest};
@@ -41,7 +41,7 @@ use fforest_core::refusal::{
 use fforest_core::time::{RecordRef, TemporalStamp, TimeInterval};
 use fforest_core::units::{DistSpec, EvidenceClass, ExactQty, MeasUnit, QtySpec, ValidityBox};
 use fforest_verify::forecast::{
-    ForecastRecord, Question, Resolution, ResolutionKind, decode_resolution, decode_v2,
+    ForecastRecord, Question, Resolution, ResolutionKind, decode_resolution,
     encode_resolution, order_release, question_id, resolution_id, scoring_choice,
     unpinned_snapshot_refusal, void_for_status,
 };
@@ -828,7 +828,7 @@ fn find_governing_forecast(
         let Ok(bytes) = cas.get(rec.body, 16 * 1024 * 1024) else {
             continue;
         };
-        if let Ok(fcst) = decode_v2(&bytes)
+        if let Ok((_, fcst, _)) = decode_registration_body(&bytes)
             && fcst.question == qid
         {
             return Ok(Some(fcst));

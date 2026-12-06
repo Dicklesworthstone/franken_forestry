@@ -1,0 +1,8 @@
+# BD-076 planted fixture `kernel-asupersync-import-516` (layout: crates/xtask/src/planted.rs).
+description = "K1 kernel crate fforest-growth imports asupersync::Cx (FFOREST-REF-516, exit 8). asupersync is a path stand-in under planted-vendor/ (offline)."
+owner_bead = "BD-076"
+check = "check-caps"
+code = 516
+exit = 8
+needle = "asupersync::Cx::current"
+relock = [""]

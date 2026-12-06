@@ -10,3 +10,7 @@ asupersync = { version = "=0.7.0", default-features = false, features = ["slim-r
 
 [dev-dependencies]
 fforest-growth = { path = "../fforest-growth" }
+
+[[bench]]
+name = "spawn_cost"
+harness = false

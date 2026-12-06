@@ -438,6 +438,34 @@ fn never_named_franken_kernel_cx_refuses_522() {
 }
 
 #[test]
+fn aliased_never_named_refuses_522() {
+    for (src, path) in [
+        ("use fs_exec as fx;\npub fn h(_: &fx::Cx) {}\n", "fs_exec::Cx"),
+        (
+            "use fsqlite_types::cx as fcx;\npub fn i(_: &fcx::Cx) {}\n",
+            "fsqlite_types::cx::Cx",
+        ),
+        (
+            "use franken_kernel as fk;\nuse fk::Cx as K;\n",
+            "franken_kernel::Cx",
+        ),
+    ] {
+        let mut w = clean();
+        member_mut(&mut w, ClosureId::Ingest, "fforest-ingest").sources = vec![(
+            "ingest/crates/fforest-ingest/src/lib.rs".to_owned(),
+            format!("// header\n{src}"),
+        )];
+        only(
+            &evaluate(&w, &as_set()),
+            522,
+            &format!(
+                "`ingest/crates/fforest-ingest/src/lib.rs:3` names `{path}`, an INV-CX-4 never-named path"
+            ),
+        );
+    }
+}
+
+#[test]
 fn never_named_skips_comments_literals_and_other_cx() {
     let src = "// franken_kernel::Cx\n/* fs_exec::Cx */\nconst S: &str = \"franken_evidence\";\n\
                use asupersync::Cx;\nfn f(_: &crate::franken_kernel::Cx) {}\nuse franken_kernel::Other;\n";

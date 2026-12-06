@@ -1,0 +1,7 @@
+@@ old
+#![forbid(unsafe_code)]
+@@ new
+#![forbid(unsafe_code)]
+use fs_exec as fx;
+pub fn bad_alias(_: &fx::Cx) {}
+@@ end

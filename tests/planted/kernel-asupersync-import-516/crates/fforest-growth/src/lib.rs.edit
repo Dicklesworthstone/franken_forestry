@@ -1,0 +1,8 @@
+@@ old
+#![forbid(unsafe_code)]
+@@ new
+#![forbid(unsafe_code)]
+pub fn bad_kernel_cx() {
+    let _ = asupersync::Cx::current();
+}
+@@ end

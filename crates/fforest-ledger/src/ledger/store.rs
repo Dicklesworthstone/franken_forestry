@@ -1382,7 +1382,38 @@ impl CellJournal {
                     .map_err(|e| StoreError::io("sync recovered prefix", e))?;
             }
         }
-        sync_dir(&self.segments_dir())
+        sync_dir(&self.segments_dir())?;
+        // Archive and remove any uncommitted `head.tmp.*` staging files left by a crash
+        // before atomic head rename (INV-CX-5: 0 uncommitted heads after recovery).
+        let cell_dir = self.cell_dir();
+        if cell_dir.is_dir() {
+            let mut removed_temp_head = false;
+            let entries = fs::read_dir(&cell_dir)
+                .map_err(|e| StoreError::io("scan cell dir for uncommitted head temps", e))?;
+            for entry in entries {
+                let entry = entry.map_err(|e| StoreError::io("read cell dir entry", e))?;
+                let name = entry.file_name();
+                if !name.to_string_lossy().starts_with("head.tmp.") {
+                    continue;
+                }
+                let path = entry.path();
+                let meta = fs::symlink_metadata(&path)
+                    .map_err(|e| StoreError::io("inspect uncommitted head temp", e))?;
+                if !meta.file_type().is_file() {
+                    continue;
+                }
+                if meta.len() > 0 {
+                    self.archive_tail(&path, 0, meta.len())?;
+                }
+                fs::remove_file(&path)
+                    .map_err(|e| StoreError::io("remove archived uncommitted head temp", e))?;
+                removed_temp_head = true;
+            }
+            if removed_temp_head {
+                sync_dir(&cell_dir)?;
+            }
+        }
+        Ok(())
     }
 
     fn archive_tail(&self, path: &Path, offset: u64, len: u64) -> Result<(), StoreError> {

@@ -1,0 +1,6 @@
+@@ old
+[dependencies]
+@@ new
+[dependencies]
+asupersync = { path = "../../planted-vendor/asupersync" }
+@@ end

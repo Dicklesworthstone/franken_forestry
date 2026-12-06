@@ -474,22 +474,78 @@ pub fn is_fa(p: &LockPackage) -> bool {
 }
 
 /// Never-named paths in one Rust source: (line, the path as named).
+/// Resolves `use` aliases (e.g. `use fs_exec as fx; fx::Cx` or `use fsqlite_types::cx as c; c::Cx`)
+/// up to 8 hops so alias-obfuscated INV-CX-4 references are caught alongside direct paths.
 pub fn never_named(src: &str) -> Vec<(usize, String)> {
+    use std::collections::BTreeMap;
+
     let toks = layers::lex(src);
+    let mut aliases: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let clean = |segs: &[String]| -> Vec<String> {
+        segs.iter()
+            .filter(|s| s.as_str() != "::")
+            .cloned()
+            .collect()
+    };
+
+    // Pass 1: collect all `use` bindings in this file so aliases declared anywhere in the
+    // module resolve both earlier and later qualified paths and chained `use` items.
+    let mut i = 0;
+    while i < toks.len() {
+        if let Tok::Ident(k) = &toks[i].tok
+            && k == "use"
+        {
+            let mut uses = Vec::new();
+            let mut j = i + 1;
+            layers::use_tree(&toks, &mut j, &[], false, &mut uses);
+            for u in &uses {
+                let target = clean(&u.segs);
+                if let Some(bind) = &u.bind
+                    && bind != "_"
+                    && !target.is_empty()
+                    && !matches!(target[0].as_str(), "crate" | "self" | "super")
+                    && !(target.len() == 1 && target[0] == *bind)
+                {
+                    aliases.entry(bind.clone()).or_insert(target);
+                }
+            }
+            i = j.max(i + 1);
+        } else {
+            i += 1;
+        }
+    }
+
+    let expand = |raw: &[String]| -> Vec<String> {
+        let mut cur = clean(raw);
+        for _ in 0..8 {
+            let Some(head) = cur.first() else {
+                break;
+            };
+            let Some(prefix) = aliases.get(head) else {
+                break;
+            };
+            if prefix.first() == Some(head) {
+                break;
+            }
+            let mut next = prefix.clone();
+            next.extend_from_slice(&cur[1..]);
+            cur = next;
+        }
+        cur
+    };
+
     let mut out = Vec::new();
     let hit = |segs: &[String], line: usize, out: &mut Vec<(usize, String)>| {
-        let segs: Vec<&str> = segs
-            .iter()
-            .map(String::as_str)
-            .filter(|s| *s != "::")
-            .collect();
+        let resolved = expand(segs);
+        let refs: Vec<&str> = resolved.iter().map(String::as_str).collect();
         if let Some(n) = NEVER_NAMED
             .iter()
-            .find(|n| segs.len() >= n.len() && segs[..n.len()] == ***n)
+            .find(|n| refs.len() >= n.len() && refs[..n.len()] == ***n)
         {
             out.push((line, n.join("::")));
         }
     };
+
     let mut i = 0;
     while i < toks.len() {
         let t: &Token = &toks[i];

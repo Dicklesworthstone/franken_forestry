@@ -1,6 +1,8 @@
 # fforest-runtime contract
 
-Status: implemented supervised replicate execution slice of BD-072/BD-073.
+Status: implemented supervised replicate execution, INV-CX-5 LabRuntime protocol harness,
+INV-CX-3 fixed-order determinism & spawn-cost benchmark, and INV-CX-2/INV-CX-4 conformance
+slices of BD-072/BD-073/BD-074/BD-075/BD-076.
 Layer: S1. Closure: main. The owner remains the only forestry crate with a
 direct asupersync dependency.
 
@@ -43,6 +45,13 @@ worker and blocking-worker maxima are explicit constructor input; logical
   new admission. `shutdown(bound)` waits up to a host duration and returns
   the native root's quiescence result and unfinished-resource counts.
   A timeout retains work and is never presented as successful cleanup.
+- Deterministic INV-CX-5 `LabRuntime` protocol harness (`pub mod lab`; BD-074):
+  - `LabBatchSpec`, `LabBatchReport`, `run_lab_replicates`, `ASUPERSYNC_VERSION`,
+    `ASUPERSYNC_PACKAGE_ID`.
+  - Runs seeded `asupersync::lab::LabRuntime` schedules (`0..=999`) with mid-unit
+    cancellation, explicit child-region close, and direct live-scope/quiescence checks.
+  - No `asupersync` type appears in any public signature; production `engine::run_replicates*`
+    never imports or calls `lab`.
 - Narrow sealer-facing OS boundary APIs (BD-072; LEAD DECISION B3D-WP-02b-04;
   consumer: **BD-081** `fforest-sealer` in layer E):
   - `UnixListener::bind(path: &Path) -> Result<UnixListener, Refusal>` and
@@ -194,11 +203,10 @@ output. Local compilation was still killed inside the pinned upstream
 CI job supplies the native execution evidence. These results cover the
 declared supplied workload and lifecycle regressions, not the full gate family.
 
-This is a native orchestration and sealer-boundary implementation, not
-completion of the entire BD-073/074/077 gate family. It does not supply
-LabRuntime schedule exploration (BD-074), durable checkpoint records,
-graph-attestation certificates, benchmark claims or a gym WorldSpec
-interpreter. Determinism classes are passed unchanged; the kernel and its
+This implements the native orchestration, sealer boundary, LabRuntime protocol harness
+(BD-074), fixed-order/spawn-cost verification (BD-075), and INV-CX-2/INV-CX-4 conformance
+checks (BD-076); GATE-SUB-01 (BD-077) and GATE-LEDGER-01 (BD-078) gate records remain
+separate gate beads. Determinism classes are passed unchanged; the kernel and its
 evidence remain responsible for satisfying them. Restart repeats the whole
 caller-owned plan and input; completed IDs are diagnostic data, not an
 incremental checkpoint protocol.
@@ -212,10 +220,12 @@ No lift or analogue row.
 ## Verbs and gates
 
 Serves no CLI verb. Library: `Runtime`, `ReplicatePlan`, `run_replicates`,
-`run_replicates_shared`, `run_replicates_with_cancel`, plus the narrow BD-081
-sealer APIs (`UnixListener`, `UnixStream`, `entropy`, `wall_clock`);
-`tests/replicates.rs`, `tests/sealer.rs`, `examples/{growth_run,regions,peer_uid}.rs`,
-and `e2e/runtime_graph.sh` exercise it. The BD-077 GATE-SUB-01 gate will admit FF-AS-00.
+`run_replicates_shared`, `run_replicates_with_cancel`, `lab::{LabBatchSpec, LabBatchReport,
+run_lab_replicates}`, plus the narrow BD-081 sealer APIs (`UnixListener`, `UnixStream`,
+`entropy`, `wall_clock`); `tests/{replicates,sealer,labruntime_protocol,fixed_order,conformance}.rs`,
+`benches/spawn_cost.rs`, `examples/{growth_run,regions,peer_uid}.rs`, and
+`e2e/{runtime_graph,labruntime,fixed_order,conformance}.sh` exercise it. The BD-077
+GATE-SUB-01 gate will admit FF-AS-00.
 
 ## Split or retirement
 

@@ -1,0 +1,6 @@
+@@ old
+#![forbid(unsafe_code)]
+@@ new
+#![forbid(unsafe_code)]
+use fsqlite_types::cx::Cx;
+@@ end

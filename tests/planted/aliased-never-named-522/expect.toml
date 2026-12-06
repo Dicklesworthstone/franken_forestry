@@ -1,0 +1,7 @@
+# BD-076 planted fixture `aliased-never-named-522` (layout: crates/xtask/src/planted.rs).
+description = "INV-CX-4 aliased never-named sibling path `use fs_exec as fx; fx::Cx` planted in fforest-growth (FFOREST-REF-522, exit 8)."
+owner_bead = "BD-076"
+check = "check-crossings"
+code = 522
+exit = 8
+needle = "fs_exec::Cx"

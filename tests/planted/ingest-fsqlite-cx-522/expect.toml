@@ -1,0 +1,7 @@
+# BD-076 planted fixture `ingest-fsqlite-cx-522` (layout: crates/xtask/src/planted.rs).
+description = "INV-CX-4 never-named `use fsqlite_types::cx::Cx;` planted in ingest/crates/fforest-ingest (FFOREST-REF-522, exit 8)."
+owner_bead = "BD-076"
+check = "check-crossings"
+code = 522
+exit = 8
+needle = "fsqlite_types::cx::Cx"

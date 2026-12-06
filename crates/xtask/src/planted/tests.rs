@@ -30,7 +30,7 @@ type Listed = (
     Option<&'static str>,
 );
 
-const LISTED: [Listed; 59] = [
+const LISTED: [Listed; 63] = [
     (
         "fsqlite-in-main",
         "BD-011",
@@ -366,6 +366,34 @@ const LISTED: [Listed; 59] = [
         "BD-066",
         "check-det",
         Some(246),
+        None,
+    ),
+    (
+        "never-named-path-522",
+        "BD-076",
+        "check-crossings",
+        Some(522),
+        None,
+    ),
+    (
+        "aliased-never-named-522",
+        "BD-076",
+        "check-crossings",
+        Some(522),
+        None,
+    ),
+    (
+        "ingest-fsqlite-cx-522",
+        "BD-076",
+        "check-crossings",
+        Some(522),
+        None,
+    ),
+    (
+        "kernel-asupersync-import-516",
+        "BD-076",
+        "check-caps",
+        Some(516),
         None,
     ),
 ];

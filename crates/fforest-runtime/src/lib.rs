@@ -29,8 +29,27 @@
 //! ```compile_fail
 //! let _ = fforest_runtime::asupersync::Cx::for_testing();
 //! ```
+//!
+//! ## Kernel boundary encapsulation (BD-076 / INV-CX-2)
+//!
+//! A pure forestry `Kernel` sees only `fforest_core::kernelctl::KernelCtl` and cannot
+//! name `asupersync::Cx` or reach any backend runtime handle through this crate:
+//!
+//! ```compile_fail
+//! use fforest_core::kernelctl::{Kernel, KernelCtl, KernelStop};
+//! struct BadKernel;
+//! impl Kernel for BadKernel {
+//!     type Input = ();
+//!     type Out = ();
+//!     fn run(&self, ctl: &KernelCtl<'_>, _input: &()) -> Result<(), KernelStop> {
+//!         let _cx: &asupersync::Cx = ctl.cx();
+//!         Ok(())
+//!     }
+//! }
+//! ```
 
 mod engine;
+pub mod lab;
 mod sealer;
 
 pub use engine::{

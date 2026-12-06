@@ -1,4 +1,4 @@
-//! Thin M0 adapters for the ten §33.7 `fforest data` CLI verbs (`BD-108`, B3D-LEAD-15c-2).
+//! Thin M0 adapters for the twelve `fforest data` CLI verbs (`BD-108` + `BD-117`, B3D-LEAD-15c-2).
 //!
 //! Every `pub fn` in this file corresponds 1-to-1 to a canonical `[[verb]]` row in
 //! `registries/verbs.toml` (`xtask gen verbs` enforces exact adapter parity). Helper logic
@@ -18,6 +18,14 @@ pub fn corpus_audit(args: &Invocation) -> Result<Value, Failure> {
 
 pub fn corpus_build(args: &Invocation) -> Result<Value, Failure> {
     crate::data::corpus_build(args)
+}
+
+pub fn exchange_promote(args: &Invocation) -> Result<Value, Failure> {
+    crate::data::exchange::promote_cli(args)
+}
+
+pub fn exchange_withdraw(args: &Invocation) -> Result<Value, Failure> {
+    crate::data::exchange::withdraw_cli(args)
 }
 
 pub fn license_check(args: &Invocation) -> Result<Value, Failure> {

@@ -21,6 +21,13 @@ use crate::registry::{self, Table as TomlTable, Value as TomlValue};
 use crate::time::ForestTime;
 use crate::units::Ratio;
 
+pub mod crossings;
+
+pub use crossings::{
+    CROSSINGS_PATH, ClosureId, CrossingError, CrossingRow, decode_crossings_toml,
+    is_disk_crossing_to_main, listed_exchange_formats,
+};
+
 /// BLAKE3 `derive_key` domain for `FMT-GATE-1` gate definition row digests (`definition`).
 pub const FMT_GATE_DOMAIN: &str = "FMT-GATE-1";
 /// BLAKE3 `derive_key` domain for `FMT-GATEREC-1` gate records and execution/measurement blobs.
@@ -1335,5 +1342,55 @@ argv = [\"xtask\", \"check-all\"]
         let mut bad_rev = pin;
         bad_rev.fsim_rev = "f2cc89fb".into();
         assert_eq!(bad_rev.to_p8().unwrap_err().code(), 218);
+    }
+
+    #[test]
+    fn crossings_s0_decoder_golden() {
+        // B3D-LEAD-21a: S0 FMT-CROSS-1 decoder reads registries/crossings.toml to exact
+        // §30.8 ClosureId variants matching xtask check-crossings and frozen P-8 golden.
+        const CROSSINGS_TOML: &[u8] = include_bytes!("../../../registries/crossings.toml");
+        const CROSSINGS_GOLDEN: &[u8] =
+            include_bytes!("../tests/golden/crossings/crossings_s0.json");
+
+        let rows = decode_crossings_toml(CROSSINGS_TOML).expect("decode registries/crossings.toml");
+        assert_eq!(rows.len(), 16);
+
+        let encoded = canonical::to_bytes(&rows).expect("canonical encode");
+        assert_eq!(encoded.as_slice(), CROSSINGS_GOLDEN);
+        assert_eq!(
+            sha256(&encoded).to_hex(),
+            "7810421115cbecf1e40aba3eae9dbf3daad79225c3529f994f3726295386f592"
+        );
+        let roundtrip: Vec<CrossingRow> = canonical::from_bytes(&encoded).expect("roundtrip");
+        assert_eq!(roundtrip, rows);
+
+        let disk = listed_exchange_formats(&rows);
+        for expected in [
+            "FMT-LB-1",
+            "FMT-CORPUS-1",
+            "FMT-DATASRC-1",
+            "FMT-NOTICE-1",
+            "FMT-MILLU-1",
+            "FMT-SNAP-1",
+            "FMT-FIAPAIR-1",
+            "FMT-BCCORPUS-1",
+            "FMT-SURF-1",
+            "FMT-CARDPARITY-1",
+            "FMT-PRESALE-1",
+        ] {
+            assert!(disk.contains(expected), "missing disk format {expected}");
+        }
+        // Process/pipe crossings and Main -> Ingest outbound rows are NOT exchange/ disk formats.
+        for excluded in ["FMT-FAINTENT-1", "FF-FA-00", "FMT-ENV-1", "FMT-MILLKEY-1"] {
+            assert!(!disk.contains(excluded), "unexpected disk format {excluded}");
+        }
+
+        // Duplicate (crossing, from, to) and unknown ClosureId refuse 522; inline tables 527.
+        let dup = b"[[crossing]]\ncrossing = \"a\"\nfrom = \"Ingest\"\nto = \"Main\"\nformats = [\"FMT-LB-1\"]\nowner = \"x\"\n[[crossing]]\ncrossing = \"a\"\nfrom = \"Ingest\"\nto = \"Main\"\nformats = [\"FMT-LB-1\"]\nowner = \"x\"\n";
+        assert_eq!(decode_crossings_toml(dup).unwrap_err().code, 522);
+        let bad_closure = b"[[crossing]]\ncrossing = \"a\"\nfrom = \"Unknown\"\nto = \"Main\"\nformats = [\"FMT-LB-1\"]\nowner = \"x\"\n";
+        assert_eq!(decode_crossings_toml(bad_closure).unwrap_err().code, 522);
+        let inline = b"crossing = [{ crossing = \"a\" }]\n";
+        assert_eq!(decode_crossings_toml(inline).unwrap_err().code, 527);
     }
 }

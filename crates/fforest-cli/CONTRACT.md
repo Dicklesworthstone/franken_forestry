@@ -1,6 +1,6 @@
 # fforest-cli contract
 
-Status: partial M0 implementation (§0.4). Version: M0 command surface (46/48 M0 verbs wired). Determinism: canonical leaf payloads and registry-generated dispatch.
+Status: partial M0 implementation (§0.4). Version: M0 command surface (48/50 M0 verbs wired). Determinism: canonical leaf payloads and registry-generated dispatch.
 
 ## Purpose, layer, closure and unlock
 
@@ -14,7 +14,12 @@ The dispatcher parses registry-defined leaves, flags, switches (`--dry-run`, `--
 `--verify-only`, `--perturb-check`, `--check-evalid`, `--check-gaps`),
 read pagination (`--limit`, `--cursor`), world bindings, and `runs_as` role gates
 (`ledger:operator` and effective-UID `fforest-mirror` -> `330` pre-handler). Data-lane adapters
-(`handlers::data`, `BD-108`) run `data catalog` and `data resolver list` directly in `main` and
+(`handlers::data`, `BD-108` + `BD-117`) run `data catalog` and `data resolver list` directly in `main`,
+enforce mirror-role G-XCHG disk-crossing promotion (`data exchange promote`, reading `registries/crossings.toml`
+through S0 `fforest-core::assurance`, verifying `FMT-CAS-1` roots via S0 `fforest-core::cas`, running
+`fforest-ingest scan` through `fforest-runtime::run_subprocess`, and installing atomically with a P-8
+`PromoteReceipt` written last) and revocation (`data exchange withdraw`, appending chained P-8
+`FMT-DATATOMB-1` lines to `mirror/tombstones.ndjson` and moving entries to `withdrawn/`), and
 delegate the eight ingest-backed leaves (`mirror`, `verify`, `license-check`, `notice`,
 `quarantine`, `corpus build`, `corpus audit`, `resolver snapshot`) to the isolated `fforest-ingest`
 helper binary through `fforest-runtime::run_subprocess`, storing and rechecking the single P-8

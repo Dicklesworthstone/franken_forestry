@@ -12,6 +12,7 @@ use crate::time::Days;
 use crate::units::Ratio;
 
 mod capture;
+pub mod exchange;
 mod fia;
 mod lane;
 pub mod licence_check;
@@ -26,6 +27,12 @@ mod rights;
 mod treemap;
 
 pub use capture::{CaptureCosts, CaptureMechanism, CaptureParty, ValueBridge, ValueBridgeInput};
+pub use exchange::{
+    AnalogFringe, AnalogMillEvent, AnalogMillNode, AnalogMillUniverse, FMT_DATATOMB_1_DOMAIN,
+    MillEventKind, MillEventRevision, MillJurisdiction, PROMOTE_CHECKS, PresaleManifest,
+    PromoteReceipt, TombstoneCause, TombstoneLine, TombstoneTarget, format_utc_second,
+    is_valid_utc_second, is_valid_ymd_date, verify_tombstone_journal,
+};
 pub use fia::{
     CauseProtocol, CensoringRecord, DbhProtocol, EvalType, FIA_UNIT_FEET, FIA_UNIT_INCHES,
     FIA_UNIT_METRES, FIA_UNIT_MM_PER_YEAR, FIA_UNIT_SQFT_PER_ACRE, FIA_UNIT_TREES_PER_ACRE,

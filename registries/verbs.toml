@@ -311,6 +311,81 @@ grant_flag = false
 name = "--out"
 grant_flag = false
 [[verb]]
+name = "data exchange promote"
+aliases = []
+cluster = "data"
+runs_as = ["fforest-mirror"]
+milestone = "M0"
+kind = "admin"
+action_class = ""
+worlds = []
+caveats = ["Mirror-role only (effective uid == fforest-mirror, else 330 with zero bytes opened or written, B3D-WP-03-48); enforces G-XCHG over INV-SUB-1 disk crossings listed in registries/crossings.toml, runs fforest-ingest scan via fforest-runtime before atomic same-FS install with P-8 PromoteReceipt written last (B3D-WP-03-49, -66, -73, -83, -03F-14)."]
+input_schema = "data.exchange.promote.request.v1"
+output_schema = "FMT-DATASRC-1"
+latency_class = "bounded_sync"
+default_timeout_s = 60
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-218", "FFOREST-REF-251", "FFOREST-REF-253", "FFOREST-REF-264", "FFOREST-REF-265", "FFOREST-REF-266", "FFOREST-REF-267", "FFOREST-REF-275", "FFOREST-REF-330", "FFOREST-REF-518", "FFOREST-REF-522", "FFOREST-REF-527", "FFOREST-REF-553"]
+exits = [0, 2, 5, 7, 8]
+idempotency = "format_id+digest"
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest data exchange promote FMT-CORPUS-1 <digest> --json"]
+mistakes = ["Invoking data exchange promote as an agent account (330) or promoting process/pipe crossings like FMT-ENV-1 or FMT-FAINTENT-1 (522)."]
+dont = ["Stage symlinks, FIFOs, or unverified digests under exchange/ without running G-XCHG (218)."]
+next_action = ""
+[verb.mcp.excluded]
+reason = "mirror role (INV-DATA-9)"
+[[verb.arg]]
+name = "<format_id>"
+grant_flag = false
+[[verb.arg]]
+name = "<digest>"
+grant_flag = false
+[[verb]]
+name = "data exchange withdraw"
+aliases = []
+cluster = "data"
+runs_as = ["fforest-mirror"]
+milestone = "M0"
+kind = "admin"
+action_class = ""
+worlds = []
+caveats = ["Mirror-role only (effective uid == fforest-mirror, else 330 with zero journal or exchange changes, B3D-WP-03-48); accepts <format-id> <digest> or --source <source-id> (with --cause ExcludedTerms|ProtectedLinkage and --evidence <file>), appends chained P-8 FMT-DATATOMB-1 line(s) to mirror/tombstones.ndjson, then moves withdrawn entry directories (with receipts) to withdrawn/<format-id>/<digest>/ so subsequent reads refuse 275 SourceRevoked (B3D-WP-03-57, -68, -74, -78)."]
+input_schema = "data.exchange.withdraw.request.v1"
+output_schema = "FMT-DATATOMB-1"
+latency_class = "bounded_sync"
+default_timeout_s = 60
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-218", "FFOREST-REF-267", "FFOREST-REF-275", "FFOREST-REF-330"]
+exits = [0, 2, 7, 8]
+idempotency = "target+cause+evidence"
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest data exchange withdraw FMT-MILLU-1 <digest> --cause ProtectedLinkage --evidence <file> --json", "fforest data exchange withdraw --source <source_id> --cause ExcludedTerms --evidence <file> --json"]
+mistakes = ["Supplying both --source and positional <format-id> <digest>, or omitting --cause / --evidence."]
+dont = ["Delete or rewrite earlier lines in mirror/tombstones.ndjson; the journal is append-only and hash-chained."]
+next_action = ""
+[verb.mcp.excluded]
+reason = "mirror role (INV-DATA-9)"
+[[verb.arg]]
+name = "<format_id>"
+grant_flag = false
+[[verb.arg]]
+name = "<digest>"
+grant_flag = false
+[[verb.arg]]
+name = "--source"
+grant_flag = false
+[[verb.arg]]
+name = "--cause"
+grant_flag = false
+[[verb.arg]]
+name = "--evidence"
+grant_flag = false
+[[verb]]
 name = "data license-check"
 aliases = []
 cluster = "data"

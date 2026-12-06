@@ -842,13 +842,41 @@ pub fn scan_leaf_with(
     let dict = load_dictionary(dict_path)?;
 
     let staged_dir = crate::bin_dispatch::staging_dir(fmt_id, &digest, staging)?;
-    let payload_path = staged_dir.join("payload.txt");
-    let raw = fs::read_to_string(&payload_path)
+    let rd = fs::read_dir(&staged_dir)
         .map_err(|_| ref_at(REF_218, "data.conf.scan_leaf.payload"))?;
+    let mut names: Vec<String> = Vec::new();
+    for entry in rd {
+        let entry = entry.map_err(|_| ref_at(REF_218, "data.conf.scan_leaf.payload"))?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name == "receipt.json" {
+            continue;
+        }
+        let meta = fs::symlink_metadata(entry.path())
+            .map_err(|_| ref_at(REF_218, "data.conf.scan_leaf.payload"))?;
+        if !meta.file_type().is_file() {
+            return Err(ref_at(REF_218, "data.conf.scan_leaf.non_regular"));
+        }
+        names.push(name);
+    }
+    names.sort();
+    if names.is_empty() {
+        return Err(ref_at(REF_218, "data.conf.scan_leaf.payload"));
+    }
+    let mut text_lines: Vec<String> = Vec::new();
+    for name in &names {
+        let raw_bytes = fs::read(staged_dir.join(name))
+            .map_err(|_| ref_at(REF_218, "data.conf.scan_leaf.payload"))?;
+        if let Ok(text) = String::from_utf8(raw_bytes) {
+            for line in text.lines() {
+                text_lines.push(line.to_owned());
+            }
+        }
+    }
     let res = scan(
-        raw.lines()
+        text_lines
+            .iter()
             .enumerate()
-            .map(|(i, line)| (i as u64 + 1, line)),
+            .map(|(i, line)| (i as u64 + 1, line.as_str())),
         &dict,
     );
     let row_tag = if res.redacted_row_ids.is_empty() {

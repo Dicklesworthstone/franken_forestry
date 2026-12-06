@@ -178,7 +178,7 @@ fn verbs_static_e2e() {
         "real_tree_static",
         &st,
         0,
-        "check-verbs --static: ok: 48 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked",
+        "check-verbs --static: ok: 50 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked",
         reg.clone(),
     ));
     steps.push(step("probe_519_observed", &st, 0, "probe 519 `substrate lift verify` (check-lifts, a lift target with one changed byte; listed in its refusals): observed: FFOREST-REF-519 LiftDrift", reg.clone()));

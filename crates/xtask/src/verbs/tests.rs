@@ -61,10 +61,12 @@ const BUILT_UNITS: [&str; 7] = [
     "units time show",
 ];
 
-const BUILT_DATA: [&str; 10] = [
+const BUILT_DATA: [&str; 12] = [
     "data catalog",
     "data corpus audit",
     "data corpus build",
+    "data exchange promote",
+    "data exchange withdraw",
     "data license-check",
     "data mirror",
     "data notice",
@@ -974,7 +976,10 @@ fn verb_args_verb_specific_grant_false() {
             );
         }
         let expected_runs_as: Option<&[&str]> = match v.name.as_str() {
-            "data mirror" | "data resolver snapshot" => Some(&["fforest-mirror"]),
+            "data exchange promote"
+            | "data exchange withdraw"
+            | "data mirror"
+            | "data resolver snapshot" => Some(&["fforest-mirror"]),
             "ledger anchor" => Some(&["ledger:operator"]),
             "ledger act commit" | "ledger act digest" => Some(&[]),
             _ => None,
@@ -1183,7 +1188,7 @@ fn real_tree_static_passes_with_three_probes() {
         );
     }
     assert!(report(&o).ends_with(
-        "check-verbs --static: ok: 48 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
+        "check-verbs --static: ok: 50 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
     ));
 }
 

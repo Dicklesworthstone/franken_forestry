@@ -147,7 +147,8 @@ fn run_with_environment(args: &[String], env_world: Result<Option<&str>, ()>) ->
         }
         validate_display(&flags)?;
         if wants_help { return Ok(Output::text(verb.help)); }
-        if positionals.len() != verb.positionals { return Err(Failure::usage("missing or extra positional argument; see this command's --help")); }
+        let expected_positionals = if verb.name == "data exchange withdraw" && flags.contains_key("--source") { 0 } else { verb.positionals };
+        if positionals.len() != expected_positionals { return Err(Failure::usage("missing or extra positional argument; see this command's --help")); }
         let world = if verb.worlds.is_empty() { None } else {
             let world = match flags.get("--world") {
                 Some(world) => Some(world.as_str()),

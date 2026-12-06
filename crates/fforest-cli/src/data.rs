@@ -13,6 +13,8 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+pub mod exchange;
+
 use fforest_core::canonical::{Canonical, Value};
 use fforest_core::cas::{Builder, CHUNK_SIZE};
 use fforest_core::data_contract::{
@@ -754,12 +756,18 @@ cadence = "Monthly"
                 _ => None,
             })
             .collect();
-        assert_eq!(data_rows.len(), 10);
+        assert_eq!(data_rows.len(), 12);
         for t in data_rows {
             let Some(TomlValue::Str(name)) = t.get("name") else {
                 panic!("missing name");
             };
-            let is_mirror_admin = matches!(name.as_str(), "data mirror" | "data resolver snapshot");
+            let is_mirror_admin = matches!(
+                name.as_str(),
+                "data exchange promote"
+                    | "data exchange withdraw"
+                    | "data mirror"
+                    | "data resolver snapshot"
+            );
             if is_mirror_admin {
                 assert_eq!(t.get("kind"), Some(&TomlValue::Str("admin".into())));
                 assert_eq!(
@@ -802,6 +810,8 @@ cadence = "Monthly"
                 "data catalog",
                 "data corpus audit",
                 "data corpus build",
+                "data exchange promote",
+                "data exchange withdraw",
                 "data license-check",
                 "data mirror",
                 "data notice",

@@ -36,6 +36,14 @@ name = "data corpus build"
 milestone = "M0"
 built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
+name = "data exchange promote"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "data exchange withdraw"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
 name = "data license-check"
 milestone = "M0"
 built = ["dispatch", "discovery", "robot-docs"]

@@ -6,6 +6,9 @@
 //! forestry or sealed-harness admission. Unvalued working assets and unsupported
 //! states prevent a total-value bound; legal duties remain separate from money.
 
+mod guarded;
+pub use guarded::{GuardedEpisodeValue, evaluate_guarded_episode_value};
+
 #[path = "terminal/reader.rs"]
 mod reader;
 mod record;
@@ -452,6 +455,7 @@ pub enum TerminalError {
     },
     Episode(EpisodeCashError),
     Continuation(ContinuationError),
+    Requirements(crate::env::requirements::RequirementError),
     Score(BoundedError),
     Discount(DiscountError),
     Money(MoneyError),
@@ -471,6 +475,7 @@ impl TerminalError {
             Self::Invalid { code, .. } => *code,
             Self::Episode(e) => e.code(),
             Self::Continuation(e) => e.code(),
+            Self::Requirements(e) => e.code(),
             Self::Score(e) => e.code(),
             Self::Discount(e) => e.code(),
             Self::Money(e) => e.code(),
@@ -496,6 +501,7 @@ macro_rules! from_error {
 }
 from_error!(EpisodeCashError, Episode);
 from_error!(ContinuationError, Continuation);
+from_error!(crate::env::requirements::RequirementError, Requirements);
 from_error!(BoundedError, Score);
 from_error!(DiscountError, Discount);
 from_error!(MoneyError, Money);

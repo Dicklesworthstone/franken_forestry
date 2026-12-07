@@ -27,6 +27,16 @@ Unsold timber, uninvoiced deliveries and receivables remain explicit unvalued
 assets. Any such asset prevents a total ownership bound. No cash is invented
 from delivery, invoice issuance or an open receivable.
 
+`evaluate_guarded_episode_value` also audits the complete constructor-private
+guarded history against the actual ending environment. Its ordered receipts
+must equal those used for operating cash, and both reports must bind the same
+environment, trace and handoff. Audit, join and valuation share one logical
+budget. The resulting `GuardedEpisodeValue::compliant_total` is available only
+when value coverage is complete and every supplied requirement is Compliant.
+Paying or pricing a future planting provision cannot turn an unresolved hard
+duty into compliance. Retrospective reporting derives the audit boundary from
+the actual ending environment; it never accepts a caller-selected horizon.
+
 ## Public types and formats
 
 `FrozenEpisodeValuation`, `StandContinuation` and `FrozenRegenerationCost` form
@@ -112,6 +122,9 @@ No CLI verb. `tests/episode_value.rs` exercises actual-state valuation, dates,
 missing assets/proofs/costs, species changes, evidence timing, budget and final
 cancellation. Module tests cover exact stock conversion and overlapping duties
 sharing one provision. Parent gym gate rows remain unrecorded.
+`tests/guarded_episode_value.rs` additionally exercises the actual-rule/value
+association, foreign or incomplete history, pending duties, later reporting,
+shared budgets and final-publication cancellation.
 
 ## Split or retirement
 

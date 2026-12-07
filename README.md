@@ -550,6 +550,9 @@ including packed residual stock, and preserve independent cash and authority ref
 guarded receipt links each assessment to its committed step; the audit checks the complete history
 against the current forest. Missing topology/history/rules and still-pending planting remain
 Indeterminate. These explicitly supplied rules do not interpret law or grant external authority.
+`evaluate_guarded_episode_value` joins that audit to the exact same monetary episode and shares one
+work budget across both. Its `compliant_total()` stays unavailable while a hard duty is unresolved,
+even if a future planting provision has already been included in the monetary accounting.
 
 The `micro_basket` example considers nine hold-or-cut schedules across two stands. Two satisfy the
 period-volume and green-up constraints. The controller executes the selected cuts and replants in the

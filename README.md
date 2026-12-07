@@ -568,6 +568,18 @@ replace execution costs or omit a payment used to finance work. Pending capacity
 horizon withhold complete terminal value until a continuation can account for them. Ownership sales
 and measurements remain separate unfinished actions.
 
+The [paired episode evaluator](crates/fforest-gym/src/score/terminal/paired/CONTRACT.md) now
+compares two actual policy histories under one frozen valuation and common opening conditions,
+including identical canonical opening observations.
+It joins original dated cash, once-only liabilities and terminal bounds before discount rounding.
+Common terminal uncertainty cancels only when the full physical handoff, management setup, duties
+and commercial state agree; equal table coordinates or equal displayed values are insufficient.
+Different handoffs retain both arms' uncertainty: a $5 estimated gain with $4 uncertainty in each
+arm yields [-$3,$13]. The guarded path exposes `compliant_contrast()` only when both complete
+histories satisfy the same supplied requirements. Missing value coverage in either arm withholds
+the contrast. These supplied-model comparisons do not yet execute a feasible continuation rollout
+or qualify a policy for sealed promotion.
+
 The `micro_basket` example considers nine hold-or-cut schedules across two stands. Two satisfy the
 period-volume and green-up constraints. The controller executes the selected cuts and replants in the
 annual environment. The $2,000 incremental present value uses the example's supplied alternatives.

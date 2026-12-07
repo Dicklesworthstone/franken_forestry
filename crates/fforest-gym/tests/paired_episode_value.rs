@@ -1,0 +1,900 @@
+#[path = "../examples/episode_cash/fixture.rs"]
+mod fixture;
+#[path = "fixtures/guarded_episode.rs"]
+mod guarded_fixture;
+
+use fforest_core::{
+    canonical,
+    ids::{Digest32, MemberId, ScenarioDrawId},
+    kernelctl::{CancelProbe, KernelCtl},
+    money::{DatedCash, discount::discount, wide::DEFAULT_WORK_LIMIT},
+    units::Ratio,
+};
+use fforest_growth::{
+    cycle::{CycleClock, DatedStepContext},
+    projection::{BoundFiveYearTerms, FiveYearTerms, PartialCycleLaw, ProjectionError},
+    state::{PackedOrigin, TreeOrigin, WorldTreeSlab},
+};
+use fforest_gym::{
+    env::*,
+    score::{
+        continuation::*,
+        discounted_enclosure,
+        episode::{ActionExpense, ActionExpenseKey, OperatingCashRequest},
+        terminal::*,
+    },
+    wire::{
+        Action, ActorFrame, DecisionTier, RetentionKind, SitePrepKind, TierAction, WastePolicy,
+    },
+};
+use fforest_market::value::dcf::CarryTreatment;
+use fixture::{Run, at, control, evidence, forest, id, market};
+use guarded_fixture::GuardedRun;
+use std::cell::Cell;
+
+struct RetainPolicy {
+    source: u8,
+    retain: Option<u16>,
+}
+impl Controller for RetainPolicy {
+    type State = u32;
+    fn identity(&self) -> Digest32 {
+        id(self.source)
+    }
+    fn bind(&self) -> u32 {
+        0
+    }
+    fn state_digest(&self, state: &u32) -> Result<Digest32, ControllerFailure> {
+        let mut bytes = [self.source; 32];
+        bytes[..4].copy_from_slice(&state.to_le_bytes());
+        Ok(Digest32(bytes))
+    }
+    fn validate_frame(&self, _: &ActorFrame) -> Result<(), ControllerFailure> {
+        Ok(())
+    }
+    fn decide(
+        &self,
+        state: &mut u32,
+        frame: &ActorFrame,
+        _: &[DecisionTier],
+    ) -> Result<ControllerDecision, ControllerFailure> {
+        *state += 1;
+        let actions = if frame.at == at(2029) {
+            self.retain
+                .map(|share_permille| ProposedAction {
+                    tier: DecisionTier::Stand,
+                    ordinal: 0,
+                    action: TierAction::Stand {
+                        stand: forest::key("north").stand,
+                        action: Action::Retain {
+                            share_permille,
+                            kind: RetentionKind::Dispersed,
+                        },
+                    },
+                })
+                .into_iter()
+                .collect()
+        } else {
+            vec![]
+        };
+        Ok(ControllerDecision {
+            source: id(self.source.wrapping_add(1)),
+            actions,
+        })
+    }
+}
+
+/// Actual annual kernels with a deliberately simple, disclosed model. In the
+/// height-response variant, a Retain intent changes height growth while leaving
+/// age and density untouched. Both policies use the identical callback/recipe.
+struct PairRun {
+    cash: Run,
+    environment: AnnualEnvironment<u32>,
+    steps: Vec<StepReceipt>,
+    expenses: Vec<ActionExpense>,
+}
+impl PairRun {
+    fn new(retain: Option<u16>, height_response: bool, cost: i128, rate: Ratio) -> Self {
+        Self::with_inputs(retain, height_response, cost, rate, 100.0, 42, 30, None)
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn with_inputs(
+        retain: Option<u16>,
+        height_response: bool,
+        cost: i128,
+        rate: Ratio,
+        initial_tpa: f32,
+        seed: u64,
+        initial_age: u16,
+        initial_frame: Option<ActorFrame>,
+    ) -> Self {
+        let cash = Run::new(false, false, 61, rate);
+        let policy = RetainPolicy {
+            source: if retain.is_some() { 171 } else { 173 },
+            retain,
+        };
+        let context = cash.steps[0].growth().stands()[0].opening().context.clone();
+        let mut tree = market::tree(1, initial_tpa);
+        tree.origin = PackedOrigin::new(TreeOrigin::Planted, 100).unwrap();
+        let slab = WorldTreeSlab::new(vec![(context.list.clone(), vec![tree])]).unwrap();
+        let clock = CycleClock::new(
+            &slab,
+            vec![DatedStepContext {
+                context: context.clone(),
+                on: forest::date(2029),
+            }],
+        )
+        .unwrap();
+        let mut environment = AnnualEnvironment::new(
+            &policy,
+            slab,
+            clock,
+            initial_frame.unwrap_or_else(|| forest::frame(2029, initial_age)),
+            EnvironmentSpec {
+                source: id(42),
+                mode: EnvMode::Discovery,
+                horizon: forest::boundary(2031),
+                stands: vec![StandSetup {
+                    list: context.list,
+                    rotation_age_y: initial_age,
+                    site_prep: SitePrepKind::None,
+                    retention_permille: 0,
+                    thin_waste: WastePolicy::LeaveOnSite,
+                    plant_by: Some(PlantByRule {
+                        within_days: 366,
+                        source: id(43),
+                    }),
+                }],
+                limits: EnvLimits::default(),
+            },
+        )
+        .unwrap();
+        let survival = forest::survival();
+        let mut steps = Vec::new();
+        for year in [2029, 2030] {
+            let mut ctl = forest::control(year, 1);
+            ctl.seed.seed = seed;
+            let outcome = environment
+                .step(
+                    &ctl,
+                    &policy,
+                    forest::request(year, &survival),
+                    forest::allow,
+                    |slab, context, actions| {
+                        if !height_response || actions.is_empty() {
+                            return forest::terms(slab, context, actions);
+                        }
+                        BoundFiveYearTerms::bind(
+                            slab,
+                            context.clone(),
+                            MemberId::new("synthetic-growth").unwrap(),
+                            Some(PartialCycleLaw::CompoundSurvivalLinearIncrements),
+                            slab.stand(&context.list)
+                                .ok_or(ProjectionError::UnknownStand)?
+                                .records()
+                                .map(|tree| FiveYearTerms {
+                                    rec_id: tree.rec_id,
+                                    dds_in2: 2. * tree.dbh_in + 1.,
+                                    bark_ratio: 1.,
+                                    height_increment_ft: 10.,
+                                    mortality_probability: 1. - 0.9_f64.powi(5),
+                                })
+                                .collect(),
+                        )
+                    },
+                    forest::observe,
+                )
+                .unwrap();
+            let Transition::Advanced(step) = outcome else {
+                panic!("annual step")
+            };
+            steps.push(step);
+        }
+        let expenses = steps
+            .iter()
+            .flat_map(|step| {
+                step.actions().iter().map(|action| ActionExpense {
+                    action: ActionExpenseKey {
+                        step: step.digest(),
+                        tier: action.proposed.tier,
+                        ordinal: action.proposed.ordinal,
+                    },
+                    at: at(2029),
+                    amount: cash.market.money(cost),
+                    source: evidence(175),
+                    available_at: at(2029),
+                })
+            })
+            .collect();
+        Self {
+            cash,
+            environment,
+            steps,
+            expenses,
+        }
+    }
+    fn with_request<T>(&self, f: impl FnOnce(&OperatingCashRequest<'_, u32>) -> T) -> T {
+        let steps: Vec<_> = self.steps.iter().collect();
+        self.cash.with_request(|request| {
+            f(&OperatingCashRequest {
+                environment: &self.environment,
+                steps: &steps,
+                harvests: request.harvests,
+                custody: request.custody,
+                contracts: request.contracts,
+                action_expenses: &self.expenses,
+                carry: request.carry,
+                endpoint: request.endpoint,
+                report_at: request.report_at,
+            })
+        })
+    }
+}
+
+fn frozen(run: &Run, margin: i128, review: bool) -> FrozenEpisodeValuation {
+    let context = run.steps[0].growth().stands()[0].opening().context.clone();
+    let mut ctl = control();
+    ctl.now = at(2029);
+    let spec = ContinuationSpec {
+        header: ContinuationHeader {
+            source: evidence(91),
+            context: stand_continuation_context(&context, &[131]).unwrap(),
+            known_at: at(2029),
+            rate: run.endpoint.rate.clone(),
+            unit: run.endpoint.basis.unit.clone(),
+            scale: run.endpoint.rounding.scale,
+            basis: run.endpoint.basis.money,
+            carry: CarryTreatment::Included,
+        },
+        axes: vec![ContinuationAxis {
+            kind: AxisKind::TreesPerAcre,
+            knots: [0, 500].map(|v| Ratio::new(v, 1).unwrap()).to_vec(),
+            direction: AxisDirection::Increasing,
+        }],
+        // A flat synthetic stand value isolates common-state cancellation from
+        // money differences and exposes the full independent error margins.
+        corners: vec![run.market.money(10_000), run.market.money(10_000)],
+        corner_kind: CornerKind::Exact,
+        separable: true,
+    };
+    let error = run.market.money(margin);
+    let witness = review.then(|| ReviewedContinuationError {
+        statement: spec.error_statement(&error).unwrap(),
+        artifact: id(92),
+        max_abs_error: error,
+    });
+    let table = FrozenContinuation::new(
+        &ctl,
+        spec,
+        witness,
+        &run.market.bases,
+        &run.market.currencies,
+        DEFAULT_WORK_LIMIT,
+    )
+    .unwrap();
+    FrozenEpisodeValuation::new(
+        &ctl,
+        run.endpoint.clone(),
+        CarryTreatment::Included,
+        vec![StandContinuation {
+            list: context.list.clone(),
+            physical_context: context,
+            supported_species: vec![131],
+            rights: run.endpoint.rights.clone(),
+            table,
+            regeneration_cost: Some(FrozenRegenerationCost {
+                amount: run.market.money(200_000),
+                source: evidence(93),
+                known_at: at(2029),
+            }),
+        }],
+        evidence(94),
+        at(2029),
+        &run.market.bases,
+        &run.market.currencies,
+    )
+    .unwrap()
+}
+
+fn pair(
+    a: &PairRun,
+    b: &PairRun,
+    recipe: &FrozenEpisodeValuation,
+    ctl: &KernelCtl<'_>,
+) -> Result<PairedEpisodeValue, TerminalError> {
+    a.with_request(|a_request| {
+        b.with_request(|b_request| {
+            evaluate_paired_episode_value(
+                ctl,
+                a_request,
+                b_request,
+                recipe,
+                &a.cash.market.bases,
+                &a.cash.market.currencies,
+                &a.cash.market.units,
+                DEFAULT_WORK_LIMIT,
+            )
+        })
+    })
+}
+fn bounds(report: &PairedEpisodeValue) -> (i128, i128) {
+    let interval = report.contrast().unwrap().enclosure();
+    (interval.lower.mantissa, interval.upper.mantissa)
+}
+fn guarded_pair(
+    a: &GuardedRun,
+    b: &GuardedRun,
+    recipe: &FrozenEpisodeValuation,
+) -> Result<PairedEpisodeValue, TerminalError> {
+    a.with_request(|a_request, a_history| {
+        b.with_request(|b_request, b_history| {
+            evaluate_guarded_paired_episode_value(
+                &control(),
+                a_request,
+                b_request,
+                recipe,
+                PairedRequirementHistory {
+                    rules: &a.rules,
+                    history: a_history,
+                },
+                PairedRequirementHistory {
+                    rules: &b.rules,
+                    history: b_history,
+                },
+                &a.cash.market.bases,
+                &a.cash.market.currencies,
+                &a.cash.market.units,
+                DEFAULT_WORK_LIMIT,
+            )
+        })
+    })
+}
+
+#[test]
+fn different_policies_with_identical_full_handoff_cancel_common_mark_error() {
+    let candidate = PairRun::new(None, false, 0, Ratio::ZERO);
+    let comparator = PairRun::new(Some(0), false, 500, Ratio::ZERO);
+    assert_ne!(
+        candidate.environment.policy_identity(),
+        comparator.environment.policy_identity()
+    );
+    assert_ne!(
+        candidate.environment.trace_root(),
+        comparator.environment.trace_root()
+    );
+    let recipe = frozen(&candidate.cash, 400, true);
+    let before = (
+        candidate.environment.checkpoint().unwrap().digest(),
+        comparator.environment.checkpoint().unwrap().digest(),
+    );
+    let report = pair(&candidate, &comparator, &recipe, &control()).unwrap();
+    assert_eq!(bounds(&report), (500, 500));
+    assert_eq!(
+        report.stand_comparisons()[0].method,
+        PairedStandMethod::CancelledIdenticalHandoff
+    );
+    assert_eq!(
+        report.stand_comparisons()[0]
+            .comparator_deduction_minor
+            .as_ref()
+            .unwrap()
+            .to_i128()
+            .unwrap(),
+        0
+    );
+    assert!(report.compliant_contrast().is_none());
+    assert_eq!(
+        before,
+        (
+            candidate.environment.checkpoint().unwrap().digest(),
+            comparator.environment.checkpoint().unwrap().digest()
+        )
+    );
+}
+
+#[test]
+fn equal_age_stock_and_cell_do_not_cancel_different_packed_height() {
+    let candidate = PairRun::new(None, true, 0, Ratio::ZERO);
+    let comparator = PairRun::new(Some(0), true, 500, Ratio::ZERO);
+    let recipe = frozen(&candidate.cash, 400, true);
+    let report = pair(&candidate, &comparator, &recipe, &control()).unwrap();
+    let a = &report.candidate().operating().terminal_inventory().stands[0];
+    let b = &report.comparator().operating().terminal_inventory().stands[0];
+    assert_eq!(a.management_age_y, b.management_age_y);
+    assert_eq!(a.trees_per_acre, b.trees_per_acre);
+    assert_eq!(a.basal_area_ft2_ac, b.basal_area_ft2_ac);
+    assert_ne!(
+        candidate.environment.slab().digest(),
+        comparator.environment.slab().digest()
+    );
+    assert_eq!(
+        report.stand_comparisons()[0].method,
+        PairedStandMethod::BoundedDifferentHandoff
+    );
+    // +$5 cash, $4 unknown continuation error per arm => [-$3, +$13].
+    assert_eq!(bounds(&report), (-300, 1300));
+    assert_eq!(
+        report.stand_comparisons()[0]
+            .comparator_deduction_minor
+            .as_ref()
+            .unwrap()
+            .to_i128()
+            .unwrap(),
+        800
+    );
+}
+
+#[test]
+fn same_packed_trees_with_different_management_setup_do_not_cancel() {
+    let candidate = PairRun::new(None, false, 0, Ratio::ZERO);
+    let comparator = PairRun::new(Some(250), false, 500, Ratio::ZERO);
+    assert_eq!(
+        candidate.environment.slab().digest(),
+        comparator.environment.slab().digest()
+    );
+    let report = pair(
+        &candidate,
+        &comparator,
+        &frozen(&candidate.cash, 400, true),
+        &control(),
+    )
+    .unwrap();
+    assert_eq!(bounds(&report), (-300, 1300));
+    assert_ne!(
+        report.stand_comparisons()[0].candidate_handoff,
+        report.stand_comparisons()[0].comparator_handoff
+    );
+}
+
+#[test]
+fn signed_cash_is_discounted_before_one_outward_rounding() {
+    let rate = Ratio::new(1, 20).unwrap();
+    let candidate = PairRun::new(None, false, 0, rate);
+    let mut comparator = PairRun::new(Some(0), false, 1, rate);
+    comparator.expenses[0].at = at(2030);
+    let recipe = frozen(&candidate.cash, 400, true);
+    let report = pair(&candidate, &comparator, &recipe, &control()).unwrap();
+    let direct = discount(
+        &[DatedCash {
+            amount: candidate.cash.market.money(1),
+            settlement_at: at(2030),
+        }],
+        &recipe.endpoint().rate,
+        &candidate.cash.market.bases,
+        &candidate.cash.market.currencies,
+        Some(&recipe.endpoint().rounding),
+        DEFAULT_WORK_LIMIT,
+    )
+    .unwrap();
+    let expected = discounted_enclosure(
+        &direct,
+        &candidate.cash.market.bases,
+        &candidate.cash.market.currencies,
+        &mut fforest_core::money::wide::WorkBudget::default(),
+    )
+    .unwrap();
+    assert_eq!(report.contrast().unwrap().enclosure(), &expected);
+    assert_eq!(bounds(&report), (0, 1));
+}
+
+#[test]
+fn self_comparison_cancels_fractional_discount_error_exactly() {
+    let run = PairRun::new(None, false, 0, Ratio::new(1, 20).unwrap());
+    let recipe = frozen(&run.cash, 400, true);
+    let report = pair(&run, &run, &recipe, &control()).unwrap();
+    assert_eq!(bounds(&report), (0, 0));
+}
+
+#[test]
+fn reversing_pair_reverses_full_conservative_interval() {
+    let a = PairRun::new(None, true, 0, Ratio::ZERO);
+    let b = PairRun::new(Some(0), true, 500, Ratio::ZERO);
+    let recipe = frozen(&a.cash, 400, true);
+    let forward = pair(&a, &b, &recipe, &control()).unwrap();
+    let reverse = pair(&b, &a, &recipe, &control()).unwrap();
+    let (lo, hi) = bounds(&forward);
+    assert_eq!(bounds(&reverse), (-hi, -lo));
+}
+
+#[test]
+fn foreign_opening_forest_setup_or_random_stream_cannot_be_paired() {
+    let run = PairRun::new(None, false, 0, Ratio::ZERO);
+    let recipe = frozen(&run.cash, 400, true);
+    for other in [
+        PairRun::with_inputs(None, false, 0, Ratio::ZERO, 200.0, 42, 30, None),
+        PairRun::with_inputs(None, false, 0, Ratio::ZERO, 100.0, 43, 30, None),
+        PairRun::with_inputs(None, false, 0, Ratio::ZERO, 100.0, 42, 31, None),
+    ] {
+        assert_eq!(
+            pair(&run, &other, &recipe, &control())
+                .unwrap_err()
+                .code()
+                .0,
+            218
+        );
+    }
+}
+
+#[test]
+fn different_opening_observation_with_same_forest_spec_and_seed_refuses() {
+    let run = PairRun::new(None, false, 0, Ratio::ZERO);
+    let other = PairRun::with_inputs(
+        None,
+        false,
+        0,
+        Ratio::ZERO,
+        100.0,
+        42,
+        30,
+        Some(forest::frame(2029, 31)),
+    );
+    assert_eq!(
+        run.environment.specification(),
+        other.environment.specification()
+    );
+    assert_eq!(
+        run.steps[0].growth().opening_slab(),
+        other.steps[0].growth().opening_slab()
+    );
+    assert_eq!(
+        run.steps[0].growth().opening_clock(),
+        other.steps[0].growth().opening_clock()
+    );
+    assert_eq!(
+        run.environment.slab().digest(),
+        other.environment.slab().digest()
+    );
+    assert_eq!(
+        run.environment.observation(),
+        other.environment.observation()
+    );
+    assert_ne!(
+        run.environment.opening_observation(),
+        other.environment.opening_observation()
+    );
+    assert_eq!(
+        pair(&run, &other, &frozen(&run.cash, 0, true), &control())
+            .unwrap_err()
+            .code()
+            .0,
+        218
+    );
+}
+
+#[test]
+fn foreign_draw_or_frozen_endpoint_refuses() {
+    let run = PairRun::new(None, false, 0, Ratio::ZERO);
+    let mut other = PairRun::new(None, false, 0, Ratio::ZERO);
+    let recipe = frozen(&run.cash, 0, true);
+    other.cash.endpoint.draw = ScenarioDrawId(id(225));
+    assert_eq!(
+        pair(&run, &other, &recipe, &control())
+            .unwrap_err()
+            .code()
+            .0,
+        218
+    );
+    other.cash.endpoint = run.cash.endpoint.clone();
+    other.cash.endpoint.rate.value = Ratio::new(1, 20).unwrap();
+    assert_eq!(
+        pair(&run, &other, &recipe, &control())
+            .unwrap_err()
+            .code()
+            .0,
+        218
+    );
+}
+
+#[test]
+fn incomplete_or_reordered_cash_history_refuses() {
+    let a = PairRun::new(None, false, 0, Ratio::ZERO);
+    let b = PairRun::new(Some(0), false, 0, Ratio::ZERO);
+    let recipe = frozen(&a.cash, 0, true);
+    a.with_request(|candidate| {
+        b.with_request(|comparator| {
+            let reversed: Vec<_> = comparator.steps.iter().rev().copied().collect();
+            for steps in [&comparator.steps[..1], reversed.as_slice()] {
+                let changed = OperatingCashRequest {
+                    steps,
+                    ..comparator.clone()
+                };
+                let code = evaluate_paired_episode_value(
+                    &control(),
+                    candidate,
+                    &changed,
+                    &recipe,
+                    &a.cash.market.bases,
+                    &a.cash.market.currencies,
+                    &a.cash.market.units,
+                    DEFAULT_WORK_LIMIT,
+                )
+                .unwrap_err()
+                .code()
+                .0;
+                assert!([218, 612].contains(&code));
+            }
+        })
+    });
+}
+
+#[test]
+fn missing_continuation_proof_does_not_become_a_zero_pair() {
+    let run = PairRun::new(None, false, 0, Ratio::ZERO);
+    let report = pair(&run, &run, &frozen(&run.cash, 0, false), &control()).unwrap();
+    assert!(report.contrast().is_none());
+    assert_eq!(
+        report.stand_comparisons()[0].method,
+        PairedStandMethod::MissingBounds
+    );
+    assert!(
+        report.stand_comparisons()[0]
+            .comparator_deduction_minor
+            .is_none()
+    );
+}
+
+#[test]
+fn unsold_assets_or_receivables_in_either_arm_withhold_contrast() {
+    let hold = Run::new(false, false, 61, Ratio::ZERO);
+    let cut = Run::new(true, false, 61, Ratio::ZERO);
+    let recipe = frozen(&hold, 0, true);
+    hold.with_request(|hold_request| {
+        cut.with_request(|cut_request| {
+            for (a, b) in [(hold_request, cut_request), (cut_request, hold_request)] {
+                let report = evaluate_paired_episode_value(
+                    &control(),
+                    a,
+                    b,
+                    &recipe,
+                    &hold.market.bases,
+                    &hold.market.currencies,
+                    &hold.market.units,
+                    DEFAULT_WORK_LIMIT,
+                )
+                .unwrap();
+                assert!(report.contrast().is_none());
+            }
+        })
+    });
+}
+
+#[test]
+fn guarded_pair_uses_equal_rules_across_different_environment_bindings() {
+    let hold = GuardedRun::new(false, false, 366);
+    let cut = GuardedRun::new(true, true, 366);
+    let recipe = frozen(&hold.cash, 0, true);
+    assert_ne!(hold.rules.environment(), cut.rules.environment());
+    assert_eq!(hold.rules.rules(), cut.rules.rules());
+    let report = guarded_pair(&hold, &cut, &recipe).unwrap();
+    assert!(report.candidate_requirements().unwrap().is_compliant());
+    assert!(report.comparator_requirements().unwrap().is_compliant());
+    assert!(report.compliant_contrast().is_some());
+    let a = report
+        .candidate()
+        .total()
+        .unwrap()
+        .enclosure()
+        .lower
+        .mantissa;
+    let b = report
+        .comparator()
+        .total()
+        .unwrap()
+        .enclosure()
+        .upper
+        .mantissa;
+    assert_eq!(bounds(&report), (a - b, a - b));
+}
+
+#[test]
+fn a_priced_pending_duty_on_either_arm_blocks_compliant_contrast() {
+    let hold = GuardedRun::new(false, false, 2000);
+    let cut = GuardedRun::new(true, false, 2000);
+    let recipe = frozen(&hold.cash, 0, true);
+    for (a, b) in [(&hold, &cut), (&cut, &hold)] {
+        let report = guarded_pair(a, b, &recipe).unwrap();
+        assert!(report.contrast().is_some());
+        assert!(report.compliant_contrast().is_none());
+        assert!(
+            !report.candidate_requirements().unwrap().is_compliant()
+                || !report.comparator_requirements().unwrap().is_compliant()
+        );
+        let a = report
+            .candidate()
+            .total()
+            .unwrap()
+            .enclosure()
+            .lower
+            .mantissa;
+        let b = report
+            .comparator()
+            .total()
+            .unwrap()
+            .enclosure()
+            .upper
+            .mantissa;
+        assert_eq!(bounds(&report), (a - b, a - b));
+    }
+}
+
+#[test]
+fn different_normalized_requirements_cannot_qualify_a_pair() {
+    let a = GuardedRun::new(false, false, 366);
+    let b = GuardedRun::new(false, false, 367);
+    let recipe = frozen(&a.cash, 0, true);
+    assert_eq!(guarded_pair(&a, &b, &recipe).unwrap_err().code().0, 218);
+}
+
+#[test]
+fn guarded_pair_does_not_borrow_missing_or_foreign_history() {
+    let a = GuardedRun::new(false, false, 366);
+    let b = GuardedRun::new(true, true, 366);
+    let recipe = frozen(&a.cash, 0, true);
+    a.with_request(|candidate, history| {
+        b.with_request(|comparator, _| {
+            let error = evaluate_guarded_paired_episode_value(
+                &control(),
+                candidate,
+                comparator,
+                &recipe,
+                PairedRequirementHistory {
+                    rules: &a.rules,
+                    history,
+                },
+                PairedRequirementHistory {
+                    rules: &b.rules,
+                    history,
+                },
+                &a.cash.market.bases,
+                &a.cash.market.currencies,
+                &a.cash.market.units,
+                DEFAULT_WORK_LIMIT,
+            )
+            .unwrap_err();
+            assert_eq!(error.code().0, 612);
+        })
+    });
+}
+
+#[test]
+fn pair_replay_binds_order_conditions_and_discount_proofs() {
+    let a = PairRun::new(None, false, 0, Ratio::ZERO);
+    let b = PairRun::new(Some(0), false, 500, Ratio::ZERO);
+    let recipe = frozen(&a.cash, 400, true);
+    let report = pair(&a, &b, &recipe, &control()).unwrap();
+    let decoded = canonical::decode(report.p8_bytes()).unwrap();
+    assert_eq!(
+        decoded.get("kind").unwrap().as_str(),
+        Some("SuppliedPairedEpisodeValue")
+    );
+    a.with_request(|candidate| {
+        b.with_request(|comparator| {
+            let replay = |bytes: &[u8]| {
+                replay_paired_episode_value(
+                    &control(),
+                    bytes,
+                    candidate,
+                    comparator,
+                    &recipe,
+                    &a.cash.market.bases,
+                    &a.cash.market.currencies,
+                    &a.cash.market.units,
+                    DEFAULT_WORK_LIMIT,
+                )
+            };
+            assert_eq!(replay(report.p8_bytes()).unwrap().digest(), report.digest());
+            let mut changed = report.p8_bytes().to_vec();
+            *changed.last_mut().unwrap() = b' ';
+            assert_eq!(replay(&changed).unwrap_err().code().0, 218);
+            assert_eq!(
+                replay_paired_episode_value(
+                    &control(),
+                    report.p8_bytes(),
+                    comparator,
+                    candidate,
+                    &recipe,
+                    &a.cash.market.bases,
+                    &a.cash.market.currencies,
+                    &a.cash.market.units,
+                    DEFAULT_WORK_LIMIT,
+                )
+                .unwrap_err()
+                .code()
+                .0,
+                218
+            );
+        })
+    });
+}
+
+#[test]
+fn guarded_pair_replay_preserves_compliance_qualification() {
+    let a = GuardedRun::new(false, false, 366);
+    let b = GuardedRun::new(true, true, 366);
+    let recipe = frozen(&a.cash, 0, true);
+    let report = guarded_pair(&a, &b, &recipe).unwrap();
+    a.with_request(|candidate, a_history| {
+        b.with_request(|comparator, b_history| {
+            let replay = replay_guarded_paired_episode_value(
+                &control(),
+                report.p8_bytes(),
+                candidate,
+                comparator,
+                &recipe,
+                PairedRequirementHistory {
+                    rules: &a.rules,
+                    history: a_history,
+                },
+                PairedRequirementHistory {
+                    rules: &b.rules,
+                    history: b_history,
+                },
+                &a.cash.market.bases,
+                &a.cash.market.currencies,
+                &a.cash.market.units,
+                DEFAULT_WORK_LIMIT,
+            )
+            .unwrap();
+            assert_eq!(replay.digest(), report.digest());
+            assert!(replay.compliant_contrast().is_some());
+        })
+    });
+}
+
+#[test]
+fn both_evaluations_and_pair_join_share_one_logical_budget() {
+    let run = PairRun::new(None, false, 0, Ratio::ZERO);
+    let recipe = frozen(&run.cash, 0, true);
+    let ctl = control();
+    let report = pair(&run, &run, &recipe, &ctl).unwrap();
+    assert!(
+        report.remaining_budget().solver_iters
+            < report.comparator().remaining_budget().solver_iters
+    );
+    assert!(
+        report.comparator().remaining_budget().solver_iters
+            < report.candidate().remaining_budget().solver_iters
+    );
+    let used = ctl.budget.solver_iters - report.remaining_budget().solver_iters;
+    let mut limited = ctl;
+    limited.budget.solver_iters = used - 1;
+    assert_eq!(
+        pair(&run, &run, &recipe, &limited).unwrap_err().code().0,
+        624
+    );
+    limited.budget.solver_iters = used;
+    assert!(pair(&run, &run, &recipe, &limited).is_ok());
+}
+
+struct AtPoll {
+    seen: Cell<usize>,
+    stop: usize,
+}
+impl CancelProbe for AtPoll {
+    fn requested(&self) -> bool {
+        let seen = self.seen.get() + 1;
+        self.seen.set(seen);
+        seen >= self.stop
+    }
+}
+
+#[test]
+fn final_pair_publication_cancellation_returns_no_report_or_mutation() {
+    let run = PairRun::new(None, false, 0, Ratio::ZERO);
+    let recipe = frozen(&run.cash, 0, true);
+    let before = run.environment.checkpoint().unwrap().digest();
+    let count = AtPoll {
+        seen: Cell::new(0),
+        stop: usize::MAX,
+    };
+    let mut ctl = control();
+    ctl.cancel = &count;
+    assert!(pair(&run, &run, &recipe, &ctl).is_ok());
+    let stop = AtPoll {
+        seen: Cell::new(0),
+        stop: count.seen.get(),
+    };
+    ctl.cancel = &stop;
+    assert_eq!(pair(&run, &run, &recipe, &ctl).unwrap_err().code().0, 624);
+    assert_eq!(run.environment.checkpoint().unwrap().digest(), before);
+}

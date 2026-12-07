@@ -42,6 +42,16 @@ Paying or pricing a future planting provision cannot turn an unresolved hard
 duty into compliance. Retrospective reporting derives the audit boundary from
 the actual ending environment; it never accepts a caller-selected horizon.
 
+`evaluate_paired_episode_value` and its guarded counterpart recompute both
+actual episodes against one frozen recipe, common opening state and observations,
+and annual model/random conventions. They difference the original dated cash, future
+provisions and conservative terminal endpoints before one discount rounding.
+Only complete identical handoffs cancel shared terminal uncertainty; equal
+stock aggregates or table cells alone do not. Both-arm coverage is required for
+a contrast, and both compliant requirement audits are required for
+`compliant_contrast`. See [`paired/CONTRACT.md`](paired/CONTRACT.md) for the
+handoff identity, uncertainty deduction and byte-exact replay contract.
+
 ## Public types and formats
 
 `FrozenEpisodeValuation`, `StandContinuation` and `FrozenRegenerationCost` form

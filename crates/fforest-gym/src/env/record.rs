@@ -1,4 +1,5 @@
-//! Supplied-environment identities. These are not FMT-GYMTRACE-1 wire bytes.
+//! Supplied annual identities and a bounded opening-observation commitment.
+//! Annual step receipts are not the persisted FMT-GYMTRACE-1 format.
 use super::*;
 use crate::wire::*;
 use fforest_core::canonical::{self, Canonical, Value, obj};
@@ -52,6 +53,17 @@ fn frame(frame: &ActorFrame) -> Value {
             ),
         ),
     ])
+}
+pub(super) fn opening_observation(value: &ActorFrame) -> Result<Digest32, canonical::Error> {
+    digest(
+        "FMT-GYMTRACE-1",
+        &obj([
+            ("format", Value::str("FMT-GYMTRACE-1")),
+            ("version", 1_u16.to_value()),
+            ("kind", Value::str("SuppliedOpeningObservation")),
+            ("observation", frame(value)),
+        ]),
+    )
 }
 pub(super) fn list(key: &TreeListKey) -> Value {
     obj([

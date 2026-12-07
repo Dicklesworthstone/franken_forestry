@@ -283,6 +283,20 @@ See [`continuation/CONTRACT.md`](src/score/continuation/CONTRACT.md) and
 [`terminal/CONTRACT.md`](src/score/terminal/CONTRACT.md). These supplied-model
 results do not establish calibrated continuation, sealed feasibility or promotion.
 
+### Paired actual episode value
+
+`score::terminal` recomputes candidate and comparator episodes against one frozen
+recipe and shared opening forest, management setup, canonical opening
+observations, annual schedule and model/random conventions. It differences original dated cash and future provisions
+before discount rounding. Identical complete stand handoffs cancel shared
+terminal uncertainty; different handoffs retain both enclosures and an exact
+comparator-width diagnostic. The guarded path joins both complete requirement
+histories and grants `compliant_contrast` only when both audits are Compliant.
+Missing coverage in either arm withholds the contrast. Canonical replay rechecks
+the actual inputs and complete paired result under one shared logical budget.
+See [`paired/CONTRACT.md`](src/score/terminal/paired/CONTRACT.md). This is supplied
+model accounting; feasible tail execution and sealed admission remain pending.
+
 ### Computed harvest requirements
 
 `env::requirements` freezes explicit topology, preopening harvest history and

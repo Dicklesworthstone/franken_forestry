@@ -310,6 +310,7 @@ pub struct AnnualEnvironment<S> {
     spec: EnvironmentSpec,
     policy: Digest32,
     binding: Digest32,
+    opening_observation: Digest32,
     state: Snapshot<S>,
 }
 /// Opaque, in-process discovery checkpoint. It includes the complete physical
@@ -610,6 +611,8 @@ impl<S: Clone> AnnualEnvironment<S> {
             return Err(EnvInitError::InvalidHorizon);
         }
         admit_frame(controller, &observation, at.at).map_err(EnvInitError::Observation)?;
+        let opening_observation =
+            record::opening_observation(&observation).map_err(|_| EnvInitError::Encoding)?;
         let policy_state = controller.bind();
         let controller_digest = controller
             .state_digest(&policy_state)
@@ -635,6 +638,7 @@ impl<S: Clone> AnnualEnvironment<S> {
             spec,
             policy,
             binding,
+            opening_observation,
             state,
         })
     }
@@ -649,6 +653,11 @@ impl<S: Clone> AnnualEnvironment<S> {
     }
     pub fn observation(&self) -> &ActorFrame {
         &self.state.observation
+    }
+    /// Canonical commitment to the actual initial actor frame, independent of
+    /// policy identity. Later action-dependent observations may differ.
+    pub fn opening_observation(&self) -> Digest32 {
+        self.opening_observation
     }
     pub fn stands(&self) -> &[StandSetup] {
         &self.state.stands

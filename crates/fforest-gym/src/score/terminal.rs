@@ -8,6 +8,13 @@
 
 mod guarded;
 pub use guarded::{GuardedEpisodeValue, evaluate_guarded_episode_value};
+mod paired;
+pub use paired::{
+    MAX_PAIRED_VALUE_RECORD_BYTES, PairedEpisodeValue, PairedRequirementHistory,
+    PairedStandComparison, PairedStandMethod, evaluate_guarded_paired_episode_value,
+    evaluate_paired_episode_value, replay_guarded_paired_episode_value,
+    replay_paired_episode_value,
+};
 
 #[path = "terminal/reader.rs"]
 mod reader;

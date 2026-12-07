@@ -1,2 +1,527 @@
-# registries/dialects.toml (FMT-DIALECT-1), §30.6 TOML subset (BD-097).
-# Real source and field dialect rows are appended by BD-100, BD-103, BD-104, and BD-487.
+# registries/dialects.toml (FMT-DIALECT-1), §30.6 TOML subset (BD-097, BD-100, B3D-WP-03-16, -55, -87).
+# Authoritative FIADB v9.x NSVB-2023 table dialect rows for both reader paths (BD-100 fsqlite path
+# and BD-905 sqlite3 sqlite-literal export path). TTPT/LDAF/other source rows remain owned by
+# BD-103, BD-104, and BD-487.
+#
+# Notes:
+# - PLOT.LAT and PLOT.LON carry role = "pii" so perturbed coordinates are stripped from any CSV
+#   quarantine export and never leave ingest (ADR-DATA-05, INV-DATA-2).
+# - Volume/biomass/carbon qty columns carry method = "fia.nsvb.vol.2023" (B3D-WP-03-87 source of
+#   FiadbPin.volume_edition).
+
+[[dialect]]
+dialect_id = "fia.fiadb.pop_eval.v2023nsvb"
+source_id = "fia.fiadb.tx"
+vendor = "USFS-FIA"
+version = "fiadb-9.x-nsvb-2023"
+container = "csv"
+cells = "sqlite-literal"
+vintage = "nsvb-2023"
+time_zone = "UTC"
+absence = ["NULL"]
+suppressed = []
+max_bytes = 67108864
+max_rows = 100000
+
+[[dialect.column]]
+source = "CN"
+role = "id"
+
+[[dialect.column]]
+source = "EVAL_GRP_CN"
+role = "id"
+
+[[dialect.column]]
+source = "EVALID"
+role = "id"
+
+[[dialect.column]]
+source = "STATECD"
+role = "id"
+
+[[dialect.column]]
+source = "EVAL_DESCR"
+role = "text"
+
+[[dialect.column]]
+source = "START_INVYR"
+role = "id"
+
+[[dialect.column]]
+source = "END_INVYR"
+role = "id"
+
+[[dialect.column]]
+source = "MODIFIED_DATE"
+role = "time"
+
+[[dialect]]
+dialect_id = "fia.fiadb.pop_eval_typ.v2023nsvb"
+source_id = "fia.fiadb.tx"
+vendor = "USFS-FIA"
+version = "fiadb-9.x-nsvb-2023"
+container = "csv"
+cells = "sqlite-literal"
+vintage = "nsvb-2023"
+absence = ["NULL"]
+suppressed = []
+max_bytes = 33554432
+max_rows = 100000
+
+[[dialect.column]]
+source = "CN"
+role = "id"
+
+[[dialect.column]]
+source = "EVAL_CN"
+role = "id"
+
+[[dialect.column]]
+source = "EVAL_TYP"
+role = "id"
+
+[[dialect]]
+dialect_id = "fia.fiadb.pop_estn_unit.v2023nsvb"
+source_id = "fia.fiadb.tx"
+vendor = "USFS-FIA"
+version = "fiadb-9.x-nsvb-2023"
+container = "csv"
+cells = "sqlite-literal"
+vintage = "nsvb-2023"
+absence = ["NULL"]
+suppressed = []
+max_bytes = 67108864
+max_rows = 250000
+
+[[dialect.column]]
+source = "CN"
+role = "id"
+
+[[dialect.column]]
+source = "EVAL_CN"
+role = "id"
+
+[[dialect.column]]
+source = "ESTN_UNIT"
+role = "id"
+
+[[dialect.column]]
+source = "AREA_USED"
+role = "qty"
+kind = "Area"
+method = "fia.fiadb.area.v2023"
+unit = 9
+bases = []
+support = "Region"
+
+[[dialect]]
+dialect_id = "fia.fiadb.pop_stratum.v2023nsvb"
+source_id = "fia.fiadb.tx"
+vendor = "USFS-FIA"
+version = "fiadb-9.x-nsvb-2023"
+container = "csv"
+cells = "sqlite-literal"
+vintage = "nsvb-2023"
+absence = ["NULL"]
+suppressed = []
+max_bytes = 134217728
+max_rows = 500000
+
+[[dialect.column]]
+source = "CN"
+role = "id"
+
+[[dialect.column]]
+source = "ESTN_UNIT_CN"
+role = "id"
+
+[[dialect.column]]
+source = "EVALID"
+role = "id"
+
+[[dialect.column]]
+source = "STRATUMCD"
+role = "id"
+
+[[dialect.column]]
+source = "EXPNS"
+role = "qty"
+kind = "Area"
+method = "fia.fiadb.expns.v2023"
+unit = 9
+bases = []
+support = "Region"
+
+[[dialect.column]]
+source = "ADJ_FACTOR_SUBP"
+role = "qty"
+kind = "Rate"
+method = "fia.fiadb.adj.v2023"
+unit = 21
+bases = []
+support = "Region"
+
+[[dialect.column]]
+source = "ADJ_FACTOR_MICR"
+role = "qty"
+kind = "Rate"
+method = "fia.fiadb.adj.v2023"
+unit = 21
+bases = []
+support = "Region"
+
+[[dialect.column]]
+source = "ADJ_FACTOR_MACR"
+role = "qty"
+kind = "Rate"
+method = "fia.fiadb.adj.v2023"
+unit = 21
+bases = []
+support = "Region"
+
+[[dialect]]
+dialect_id = "fia.fiadb.pop_plot_stratum_assgn.v2023nsvb"
+source_id = "fia.fiadb.tx"
+vendor = "USFS-FIA"
+version = "fiadb-9.x-nsvb-2023"
+container = "csv"
+cells = "sqlite-literal"
+vintage = "nsvb-2023"
+absence = ["NULL"]
+suppressed = []
+max_bytes = 536870912
+max_rows = 5000000
+
+[[dialect.column]]
+source = "CN"
+role = "id"
+
+[[dialect.column]]
+source = "STRATUM_CN"
+role = "id"
+
+[[dialect.column]]
+source = "PLT_CN"
+role = "id"
+
+[[dialect.column]]
+source = "EVALID"
+role = "id"
+
+[[dialect.column]]
+source = "STATECD"
+role = "id"
+
+[[dialect.column]]
+source = "INVYR"
+role = "id"
+
+[[dialect]]
+dialect_id = "fia.fiadb.plot.v2023nsvb"
+source_id = "fia.fiadb.tx"
+vendor = "USFS-FIA"
+version = "fiadb-9.x-nsvb-2023"
+container = "csv"
+cells = "sqlite-literal"
+vintage = "nsvb-2023"
+absence = ["NULL"]
+suppressed = []
+max_bytes = 536870912
+max_rows = 2000000
+
+[[dialect.column]]
+source = "CN"
+role = "id"
+
+[[dialect.column]]
+source = "PREV_PLT_CN"
+role = "id"
+
+[[dialect.column]]
+source = "STATECD"
+role = "id"
+
+[[dialect.column]]
+source = "UNITCD"
+role = "id"
+
+[[dialect.column]]
+source = "COUNTYCD"
+role = "id"
+
+[[dialect.column]]
+source = "PLOT"
+role = "id"
+
+[[dialect.column]]
+source = "INVYR"
+role = "id"
+
+[[dialect.column]]
+source = "MEASYEAR"
+role = "id"
+
+[[dialect.column]]
+source = "MEASMON"
+role = "id"
+
+[[dialect.column]]
+source = "MEASDAY"
+role = "id"
+
+[[dialect.column]]
+source = "PLOT_STATUS_CD"
+role = "id"
+
+[[dialect.column]]
+source = "REMPER"
+role = "qty"
+kind = "Rate"
+method = "fia.fiadb.remper.v2023"
+unit = 21
+bases = []
+support = "FuzzedPoint"
+
+[[dialect.column]]
+source = "LAT"
+role = "pii"
+
+[[dialect.column]]
+source = "LON"
+role = "pii"
+
+[[dialect]]
+dialect_id = "fia.fiadb.cond.v2023nsvb"
+source_id = "fia.fiadb.tx"
+vendor = "USFS-FIA"
+version = "fiadb-9.x-nsvb-2023"
+container = "csv"
+cells = "sqlite-literal"
+vintage = "nsvb-2023"
+absence = ["NULL"]
+suppressed = []
+max_bytes = 536870912
+max_rows = 4000000
+
+[[dialect.column]]
+source = "CN"
+role = "id"
+
+[[dialect.column]]
+source = "PLT_CN"
+role = "id"
+
+[[dialect.column]]
+source = "CONDID"
+role = "id"
+
+[[dialect.column]]
+source = "COND_STATUS_CD"
+role = "id"
+
+[[dialect.column]]
+source = "STDORGCD"
+role = "id"
+
+[[dialect.column]]
+source = "FORTYPCD"
+role = "id"
+
+[[dialect.column]]
+source = "OWNGRPCD"
+role = "id"
+
+[[dialect.column]]
+source = "STDAGE"
+role = "qty"
+kind = "Count"
+method = "fia.fiadb.stdage.v2023"
+unit = 21
+bases = []
+support = "FuzzedPoint"
+
+[[dialect.column]]
+source = "SITECLCD"
+role = "id"
+
+[[dialect.column]]
+source = "CONDPROP_UNADJ"
+role = "qty"
+kind = "Rate"
+method = "fia.fiadb.condprop.v2023"
+unit = 21
+bases = []
+support = "FuzzedPoint"
+
+[[dialect.column]]
+source = "BALIVE"
+role = "qty"
+kind = "Area"
+method = "fia.fiadb.balive.v2023"
+unit = 9
+bases = []
+support = "FuzzedPoint"
+
+[[dialect]]
+dialect_id = "fia.fiadb.tree.v2023nsvb"
+source_id = "fia.fiadb.tx"
+vendor = "USFS-FIA"
+version = "fiadb-9.x-nsvb-2023"
+container = "csv"
+cells = "sqlite-literal"
+vintage = "nsvb-2023"
+absence = ["NULL"]
+suppressed = []
+max_bytes = 1073741824
+max_rows = 20000000
+
+[[dialect.column]]
+source = "CN"
+role = "id"
+
+[[dialect.column]]
+source = "PLT_CN"
+role = "id"
+
+[[dialect.column]]
+source = "PREV_TRE_CN"
+role = "id"
+
+[[dialect.column]]
+source = "CONDID"
+role = "id"
+
+[[dialect.column]]
+source = "SUBP"
+role = "id"
+
+[[dialect.column]]
+source = "TREE"
+role = "id"
+
+[[dialect.column]]
+source = "STATUSCD"
+role = "id"
+
+[[dialect.column]]
+source = "SPCD"
+role = "id"
+
+[[dialect.column]]
+source = "DIA"
+role = "qty"
+kind = "Length"
+method = "fia.dbh.v1"
+unit = 7
+bases = ["OutsideBark"]
+support = "FuzzedPoint"
+
+[[dialect.column]]
+source = "HT"
+role = "qty"
+kind = "Length"
+method = "fia.ht.v1"
+unit = 6
+bases = []
+support = "FuzzedPoint"
+
+[[dialect.column]]
+source = "TPA_UNADJ"
+role = "qty"
+kind = "Rate"
+method = "fia.tpa.v1"
+unit = 21
+bases = []
+support = "FuzzedPoint"
+
+[[dialect.column]]
+source = "VOLCFNET"
+role = "qty"
+kind = "Volume"
+method = "fia.nsvb.vol.2023"
+unit = 11
+bases = ["InsideBark", "Solid"]
+support = "FuzzedPoint"
+
+[[dialect.column]]
+source = "DRYBIO_AG"
+role = "qty"
+kind = "Mass"
+method = "fia.nsvb.vol.2023"
+unit = 2
+bases = ["OvenDry"]
+support = "FuzzedPoint"
+
+[[dialect.column]]
+source = "CARBON_AG"
+role = "qty"
+kind = "Carbon"
+method = "fia.nsvb.vol.2023"
+unit = 18
+bases = ["OvenDry"]
+support = "FuzzedPoint"
+
+[[dialect]]
+dialect_id = "fia.fiadb.tree_grm_component.v2023nsvb"
+source_id = "fia.fiadb.tx"
+vendor = "USFS-FIA"
+version = "fiadb-9.x-nsvb-2023"
+container = "csv"
+cells = "sqlite-literal"
+vintage = "nsvb-2023"
+absence = ["NULL"]
+suppressed = []
+max_bytes = 1073741824
+max_rows = 20000000
+
+[[dialect.column]]
+source = "CN"
+role = "id"
+
+[[dialect.column]]
+source = "TRE_CN"
+role = "id"
+
+[[dialect.column]]
+source = "PLT_CN"
+role = "id"
+
+[[dialect.column]]
+source = "COMPONENT"
+role = "text"
+
+[[dialect.column]]
+source = "SUBP_TPAGROW_UNADJ"
+role = "qty"
+kind = "Rate"
+method = "fia.grm.tpa.v2023"
+unit = 21
+bases = []
+support = "FuzzedPoint"
+
+[[dialect.column]]
+source = "SUBP_TPAMORT_UNADJ"
+role = "qty"
+kind = "Rate"
+method = "fia.grm.tpa.v2023"
+unit = 21
+bases = []
+support = "FuzzedPoint"
+
+[[dialect.column]]
+source = "SUBP_TPAREMV_UNADJ"
+role = "qty"
+kind = "Rate"
+method = "fia.grm.tpa.v2023"
+unit = 21
+bases = []
+support = "FuzzedPoint"
+
+[[dialect.column]]
+source = "VOLCFNET_GROW"
+role = "qty"
+kind = "Volume"
+method = "fia.nsvb.vol.2023"
+unit = 11
+bases = ["InsideBark", "Solid"]
+support = "FuzzedPoint"

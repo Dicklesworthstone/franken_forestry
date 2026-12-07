@@ -31,6 +31,27 @@ use crate::dialects;
 use crate::licence::{TermsEntry, TermsIndex, notice_leaf, verify_export};
 use crate::mirror::IngestCasStore;
 use crate::quarantine::{self, CellReaderRegistry, ImportQuarantineRegion, QuarantineContext};
+use crate::revoke::check_input_closure_not_revoked;
+use crate::sources::fiadb::check_manifest_fiadb_pins;
+
+fn check_manifest_not_revoked(
+    staging: &Path,
+    manifest: &ValidationCorpusManifest,
+) -> Result<(), Refusal> {
+    let mut sources: Vec<&str> = manifest
+        .sources
+        .iter()
+        .map(|s| s.source_id.as_str())
+        .collect();
+    sources.extend(manifest.licences.sources.keys().map(String::as_str));
+    let mut digests: Vec<Digest32> = Vec::new();
+    digests.extend(manifest.compiled_landbase_digests.iter().copied());
+    digests.extend(manifest.pair_corpora.iter().copied());
+    if let Some(mill_root) = manifest.analog_mill_universe {
+        digests.push(mill_root);
+    }
+    check_input_closure_not_revoked(staging, &sources, &digests)
+}
 
 fn ref_at(code: RefusalCode, where_: &str) -> Refusal {
     Refusal::at(code, where_).expect("owned refusal code with valid locator")
@@ -395,6 +416,7 @@ pub fn license_check_leaf(
     let raw_manifest =
         fs::read(corpus_p).map_err(|_| ref_at(REF_218, "ingest.license_check.read_corpus"))?;
     let manifest: ValidationCorpusManifest = decode(&raw_manifest)?;
+    check_manifest_not_revoked(staging, &manifest)?;
     let export_dir = Path::new(export_p);
     let notice: Option<NoticeBundle> = fs::read(export_dir.join("attribution.json"))
         .ok()
@@ -534,6 +556,7 @@ pub fn quarantine_leaf_with(
     if path_touches_custody(input) && !caller_is_mirror {
         return Err(ref330("data quarantine"));
     }
+    check_input_closure_not_revoked(staging, &[source_id], &[])?;
     let dialect_path = flags
         .get("--dialects-file")
         .map(PathBuf::from)
@@ -630,6 +653,11 @@ pub fn corpus_audit_leaf(
         verify_promoted_roots: false,
     };
     let _report = audit_corpus_bytes(&raw, None, audit_flags, &[])?;
+    let manifest: ValidationCorpusManifest = decode(&raw)?;
+    check_manifest_not_revoked(staging, &manifest)?;
+    if audit_flags.check_evalid {
+        check_manifest_fiadb_pins(&manifest)?;
+    }
     Ok(vec![stage_p8_bytes(staging, "FMT-CORPUS-1", &raw)?])
 }
 
@@ -939,6 +967,122 @@ mod tests {
         let first: Snapshot = decode(&first_raw).unwrap();
         assert_eq!(first.sha256(), sha256(b"v1"));
         assert!(first.witness().is_none());
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn leaves_enforce_kill_data_03_tombstone_275_and_evalid_pin_258() {
+        use crate::revoke::TombstoneJournal;
+        use fforest_core::authz::Label;
+        use fforest_core::data_contract::{DataSourceRecord, LicenceTier, TombstoneCause, TombstoneTarget};
+        use fforest_core::refusal::REF_275;
+
+        let root = std::env::temp_dir().join(format!("fforest-leaf-wire-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+
+        let t = ForestTime::from_micros(1_700_000_000_000_000);
+        let bounds = TimeBounds::new(
+            t,
+            t,
+            TimeEvidence {
+                source: TimeSource::Mirror,
+                receipt: None,
+            },
+        )
+        .unwrap();
+
+        // Corpus referencing a FIADB source with placeholder "latest" fails --check-evalid (258).
+        let latest_manifest = ValidationCorpusManifest {
+            corpus_id: "mvc0-2026-12-07".into(),
+            tier: MvcTier::Mvc0Wedge,
+            synthetic: true,
+            sources: vec![DataSourceRecord {
+                source_id: "fia.fiadb.tx".into(),
+                canonical_url: "https://example.gov/fiadb".into(),
+                retrieved: bounds,
+                content_sha256: sha256(b"tx"),
+                terms_url: "https://example.gov/terms".into(),
+                terms_sha256: sha256(b"terms"),
+                vintage_tag: "latest".into(),
+                products: vec![],
+                coverage_mask_ref: None,
+                licence: LicenceTier::T1PublicDomain,
+                confidentiality: Label::public(),
+                mvc_tier: MvcTier::Mvc0Wedge,
+                dialect_id: "fia.fiadb.tree.v2023nsvb".into(),
+            }],
+            licences: LicenceSet::empty(),
+            notice_bundle_sha256: None,
+            compiled_landbase_digests: vec![],
+            analog_mill_universe: None,
+            terrain_thresholds: None,
+            pair_corpora: vec![],
+        };
+        let latest_path = root.join("latest.json");
+        fs::write(&latest_path, encode(&latest_manifest).unwrap()).unwrap();
+        let e258 = corpus_audit_leaf(
+            &[
+                "--manifest".into(),
+                latest_path.to_string_lossy().into_owned(),
+                "--check-evalid".into(),
+            ],
+            &root,
+        )
+        .unwrap_err();
+        assert_eq!(e258.code(), REF_258);
+
+        // Tombstoning fia.fiadb.tx causes corpus-audit, license-check, and quarantine to refuse 275.
+        let mut journal = TombstoneJournal::load(&root).unwrap();
+        journal
+            .append_idempotent(
+                &root,
+                TombstoneTarget::Source("fia.fiadb.tx".into()),
+                TombstoneCause::ExcludedTerms,
+                sha256(b"counsel-terms-record"),
+                Some(4201),
+                4201,
+                t,
+            )
+            .unwrap();
+
+        let e275_audit = corpus_audit_leaf(
+            &["--manifest".into(), latest_path.to_string_lossy().into_owned()],
+            &root,
+        )
+        .unwrap_err();
+        assert_eq!(e275_audit.code(), REF_275);
+        assert_eq!(e275_audit.exit().0, 7);
+
+        let export_file = root.join("export.txt");
+        fs::write(&export_file, b"facts").unwrap();
+        let e275_lic = license_check_leaf(
+            &[
+                "--corpus".into(),
+                latest_path.to_string_lossy().into_owned(),
+                "--export-path".into(),
+                export_file.to_string_lossy().into_owned(),
+            ],
+            &root,
+        )
+        .unwrap_err();
+        assert_eq!(e275_lic.code(), REF_275);
+
+        let e275_quar = quarantine_leaf_with(
+            &[
+                "--file".into(),
+                export_file.to_string_lossy().into_owned(),
+                "--dialect".into(),
+                "fia.fiadb.tree.v2023nsvb".into(),
+                "--source".into(),
+                "fia.fiadb.tx".into(),
+            ],
+            &root,
+            false,
+        )
+        .unwrap_err();
+        assert_eq!(e275_quar.code(), REF_275);
 
         let _ = fs::remove_dir_all(&root);
     }

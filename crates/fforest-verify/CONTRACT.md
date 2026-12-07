@@ -285,6 +285,33 @@ B3D-WP-03-14, -58, -79, B3D-WP-10-42):
   Fired cases emit `EvidenceOutcome::BlockedByData`. Owner W. LA thresholds (`OPEN-DATA-1`) and
   real `BD-099`/`BD-103` inputs remain pending; drill assessments stay marked synthetic.
 
+### Public-data firewall compliance battery (`GATE-DATA-01`, BD-109, `t-layer`)
+
+`gates::data01` (layer T, `#[cfg(feature = "t-layer")]`, default off) implements the pure
+deterministic `GATE-DATA-01` evaluator and frozen control table (§33.10, B3D-WP-03-06, -17, -23,
+-29, -51, -60, -62, -63, -76, -77, B3D-WP-03F-10, B3D-WP-00F-2, -00F-a) with zero `std::fs` I/O
+(never opens `custody/` or reads `custody/dictionary.toml`):
+
+- `ControlTable`, `ControlSpec`, `ExpectedOutcome`, `ObservedOutcome`, `canonical_control_table`:
+  freezes and hashes all 15 registered negative-control refusal codes (`251` across all six
+  `BanReason`s incl. SK SFVI `RestrictedProvincialLicence`, `252` de-fuzz + TPO below-cell + TPO
+  differencing + TPO redacted backfill, `253` P-8 `NoticeBundle` SHA-256, `254`, `255`, `256`,
+  `259`, `260`, `261`, `264` raw T3 + `FMT-ORALIC-1` + S0 `verbatim_scan`, `265`, `266`, `273`,
+  `274` `from`/`until`/`until+1`, `410` against `BD-092`'s M0 row) plus paired positive and
+  uncertain-hold controls, sorted by `(expected_code, fixture_sha256, id)`.
+- `evaluate_gate_data_01`, `ScanReceipt`, `RealLaneInput`, `RealLaneCounters`: enforces exact code
+  and exit matching, refusal-envelope protected-token leak scanning (`INV-DATA-2`), receipt-only
+  `protected_text_hits` summing, `synthetic = true` whenever real-lane inputs are empty or
+  synthetic (`INV-DATA-6`), deterministic `FMT-GATEREC-1` `measurements` and `outputs` digests,
+  and `(KILL-DATA-03, KillAssessment)` `ConfirmedHarmful` disposition on real-lane linkage or
+  excluded-terms triggers.
+- `register_run_slot_in_memory`, `verify_seeded_gate_def`, `verify_ref_410_m0_row`,
+  `run_over_cap_verbatim_control`, `check_tpo_control`, `check_dictionary_control`: verify the
+  seeded `registries/gates.toml` `GATE-DATA-01` row (`claim = Security`, `arms = ["KILL-DATA-03"]`,
+  refusing duplicates, `argv`, or non-`runs` mutations with `240` exit 8). No canonical M0 gate
+  record is filed while owner `custody/dictionary.toml` and non-synthetic Week-1 mirrors remain
+  pending.
+
 ### Oracle capture testpit (BD-271, `t-layer`)
 
 `testpit` (layer T, `#[cfg(feature = "t-layer")]`, default off) verifies content-addressed

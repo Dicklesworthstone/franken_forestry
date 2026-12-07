@@ -7,6 +7,7 @@
 
 mod actions;
 pub mod commerce;
+pub mod continuation;
 mod record;
 pub mod requirements;
 
@@ -311,6 +312,7 @@ pub struct AnnualEnvironment<S> {
     policy: Digest32,
     binding: Digest32,
     opening_observation: Digest32,
+    continuation: Option<std::sync::Arc<continuation::ContinuationHandoff>>,
     state: Snapshot<S>,
 }
 /// Opaque, in-process discovery checkpoint. It includes the complete physical
@@ -639,6 +641,7 @@ impl<S: Clone> AnnualEnvironment<S> {
             policy,
             binding,
             opening_observation,
+            continuation: None,
             state,
         })
     }
@@ -658,6 +661,11 @@ impl<S: Clone> AnnualEnvironment<S> {
     /// policy identity. Later action-dependent observations may differ.
     pub fn opening_observation(&self) -> Digest32 {
         self.opening_observation
+    }
+    /// Opaque proof that this environment starts from an actual completed
+    /// episode. It remains attached throughout the reference continuation.
+    pub fn continuation(&self) -> Option<&continuation::ContinuationHandoff> {
+        self.continuation.as_deref()
     }
     pub fn stands(&self) -> &[StandSetup] {
         &self.state.stands

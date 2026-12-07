@@ -283,6 +283,20 @@ See [`continuation/CONTRACT.md`](src/score/continuation/CONTRACT.md) and
 [`terminal/CONTRACT.md`](src/score/terminal/CONTRACT.md). These supplied-model
 results do not establish calibrated continuation, sealed feasibility or promotion.
 
+### Reference continuation execution
+
+`env::continuation` freezes a reference controller, later annual horizon and
+additional commercial terms before the original episode starts. At external
+truncation it creates a new lineage-bound environment from the actual physical
+and economic handoff. Forest, management, clock, current observations, balance,
+reservations, payment replay history and duties survive; the new reference
+controller starts with its own state and trace. The original stays ended.
+`env::requirements::ContinuationRequirements` derives the child's prehistory
+from checked original history, preserving green-up and every substantive rule.
+Unknown earlier history remains unknown outside the observed interval. This
+supplied execution path is distinct from sealed continuation admission.
+See [`continuation/CONTRACT.md`](src/env/continuation/CONTRACT.md).
+
 ### Paired actual episode value
 
 `score::terminal` recomputes candidate and comparator episodes against one frozen

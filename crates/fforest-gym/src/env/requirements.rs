@@ -1,5 +1,8 @@
 //! Frozen supplied harvest requirements checked against complete annual batches.
 //! The declarations are assumptions; they do not interpret law or grant authority.
+mod continuation;
+pub use continuation::{ContinuationRequirements, MAX_CONTINUATION_REQUIREMENT_BYTES};
+
 use super::*;
 use crate::wire::Action;
 use fforest_core::{

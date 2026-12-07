@@ -1,8 +1,11 @@
 //! Owned cash and capacity for supplied annual operating decisions.
 //! Charges, credits and reservations publish with the physical transaction.
 //! Supplied terms do not establish title, legal authority or bank settlement.
+mod continuation;
 mod record;
 use super::*;
+pub use continuation::CommercialContinuationTerms;
+pub(super) use continuation::FrozenContinuationBook;
 use fforest_core::{
     canonical::{self, Canonical},
     ids::{ContractId, MarketNodeId},
@@ -360,11 +363,12 @@ impl<S: Clone> AnnualEnvironment<S> {
             || self.state.ended.is_some()
             || self.state.commerce.is_some()
             || self.state.trace != self.binding
+            || self.continuation.is_some()
         {
             return Err(invalid(
                 612,
                 "commerce.attach",
-                "commercial terms attach only to a pristine environment",
+                "commercial terms attach only to a pristine original environment",
             ));
         }
         self.state.commerce = Some(CommerceState::freeze(
@@ -468,10 +472,21 @@ impl<S: Clone> AnnualEnvironment<S> {
 impl CommerceState {
     fn freeze<S: Clone>(
         env: &AnnualEnvironment<S>,
+        spec: CommercialBookSpec,
+        bases: &MoneyBasisBook,
+        scales: &FaUnitScales,
+        quantities: &UnitRegistry,
+    ) -> Result<Self, CommerceError> {
+        Self::freeze_for_horizon(env, spec, bases, scales, quantities, env.spec.horizon)
+    }
+
+    fn freeze_for_horizon<S: Clone>(
+        env: &AnnualEnvironment<S>,
         mut spec: CommercialBookSpec,
         bases: &MoneyBasisBook,
         scales: &FaUnitScales,
         quantities: &UnitRegistry,
+        horizon: GrowthBoundary,
     ) -> Result<Self, CommerceError> {
         let opening = env.boundary().at;
         source(&spec.source, spec.available_at, opening)?;
@@ -490,7 +505,7 @@ impl CommerceState {
         for cost in &spec.action_costs {
             source(&cost.source, cost.available_at, opening)?;
             validate_money(&cost.amount, &spec.opening_cash, bases, scales)?;
-            if cost.window.end() <= opening || cost.window.start() >= env.spec.horizon.at {
+            if cost.window.end() <= opening || cost.window.start() >= horizon.at {
                 return Err(invalid(
                     108,
                     "commerce.cost",
@@ -552,7 +567,7 @@ impl CommerceState {
                 for row in rows.iter() {
                     source(&row.source, row.available_at, opening)?;
                     validate_money(&row.amount, &spec.opening_cash, bases, scales)?;
-                    if row.from != next || row.to <= row.from || row.to > env.spec.horizon.at {
+                    if row.from != next || row.to <= row.from || row.to > horizon.at {
                         return Err(invalid(
                             108,
                             "commerce.carry",
@@ -561,7 +576,7 @@ impl CommerceState {
                     }
                     next = row.to;
                 }
-                if next != env.spec.horizon.at {
+                if next != horizon.at {
                     return Err(invalid(
                         607,
                         "commerce.carry",

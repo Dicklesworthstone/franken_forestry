@@ -568,6 +568,15 @@ replace execution costs or omit a payment used to finance work. Pending capacity
 horizon withhold complete terminal value until a continuation can account for them. Ownership sales
 and measurements remain separate unfinished actions.
 
+The [reference continuation executor](crates/fforest-gym/src/env/continuation/CONTRACT.md)
+forks an externally truncated episode into a separately traced reference run. Its policy,
+later horizon and additional commercial terms are frozen before the original first decision.
+The child inherits the actual forest, management, clock, final observation, cash, reservations,
+payment history and planting duties. Future quotes extend the original account without replacing
+its cash or commitments. `ContinuationRequirements` derives the child's harvest history from the
+complete guarded source trace, so green-up, retention and annual limits survive the handoff.
+The original episode remains ended and unchanged; the child advances through the same annual kernels.
+
 The [paired episode evaluator](crates/fforest-gym/src/score/terminal/paired/CONTRACT.md) now
 compares two actual policy histories under one frozen valuation and common opening conditions,
 including identical canonical opening observations.

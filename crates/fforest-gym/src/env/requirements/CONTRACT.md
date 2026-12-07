@@ -42,11 +42,19 @@ an assessment when one was completed. RequirementAudit checks the current receip
 chain and reports pending or overdue planting without erasing obligations at the
 horizon.
 
-These checked structures are in-memory values only. They introduce no new
-persisted format, codec or digest namespace, and do not pretend to be
-FMT-GYMTRACE-1 or legal evidence. Full normalized immutable rule equality binds
-history, and existing StepReceipt identities authenticate actual transitions.
-No public constructor for GuardedStep or HarvestAssessment is exposed.
+GuardedStep, HarvestAssessment and RequirementAudit remain checked in-memory
+values. Full normalized immutable rule equality binds history, and existing
+StepReceipt identities authenticate actual transitions. No public constructor
+for GuardedStep or HarvestAssessment is exposed.
+
+ContinuationRequirements derives a new checked rule binding from the complete
+source audit and an opaque actual continuation handoff. Its canonical binding
+record uses the registered FMT-GYMTRACE-1 family with version 1 and explicit
+SuppliedContinuationRequirements / SuppliedContinuationCutHistory kinds. It
+commits the original and derived normalized rules, source history, exact source
+snapshot and child opening. Record bytes cannot construct an audit or establish
+legal authority. The original checked rules and audit remain available for a
+subsequent shared-budget valuation audit.
 
 ## Invariants and guards
 
@@ -78,6 +86,23 @@ kernel work and the bounded exact-arithmetic meter govern assessment work.
 A future open planting obligation is Indeterminate in an audit. It may remain open
 while a future legal decision can still satisfy it; a step crossing its deadline
 without planting refuses before growth. Ending does not discharge it.
+
+### Continuation history
+
+Derivation requires an actual externally truncated source and its pristine
+lineage-bound child. It validates every guarded source step against the exact
+handoff, retains original pre-episode clearcuts and appends every actual nonzero
+final cut, including full-stock thinning. The same adjacency, green-up, annual
+cut limit, residual basal-area and reforestation rules govern the reference
+policy. Crossing the horizon cannot erase a nearby cut or create a fresh legal
+allowance. Inherited planting duties retain their identities and deadlines.
+
+When pre-episode history was unknown, derived coverage begins only at the
+source's actual opening. The executed interval can eventually cover a green-up
+window, but cannot establish absence of older cuts. Source findings remain
+visible even when later execution satisfies a pending duty. Row and encoded
+workspace bounds are checked before cloning rule/history data; derivation and
+audit share one remaining logical budget and poll cancellation before returning.
 
 ## Refusals
 
@@ -119,6 +144,9 @@ pending and satisfied planting, independent authority checks, checkpoint replay,
 cancellation and work exhaustion. Existing annual_env tests protect the unguarded
 step API. Repository static checks still apply; this slice alone is not evidence
 for a sealed evaluation or a full plan gate.
+The continuation_requirements fixtures additionally test inherited actual and
+pre-episode cuts, incomplete historical coverage, retained simultaneous limits,
+exact source/child lineage, full source-history order, budget and cancellation.
 
 ## Split or retirement
 

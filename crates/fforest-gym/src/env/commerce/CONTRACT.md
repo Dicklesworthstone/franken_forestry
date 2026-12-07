@@ -33,7 +33,7 @@ is inferred.
 
 CommercialBookSpec contains CommercialActionCost, CommercialCarry,
 CapacityWindow and OpeningReservation inputs. AnnualEnvironment::with_commerce
-attaches them only to a pristine opening and changes its initial binding.
+attaches them only to a pristine original opening and changes its initial binding.
 CommerceState exposes immutable balance and pending-reservation views.
 
 CommercialStepInput holds complete current CashReport replays.
@@ -107,6 +107,23 @@ ceilings bound inputs and records. Exact arithmetic refuses overflow. All
 canonical row orders and logical action ordinals are deterministic.
 Retained reservations, credits and replay watermarks are charged before the
 owned snapshot is cloned, including steps with no new cash reports.
+
+### Frozen future terms and inherited accounts
+
+CommercialContinuationTerms appends future action prices, included carry and
+capacity windows for env::continuation. Freeze occurs before the original first
+decision, using the same money and quantity definitions. Old rows are retained;
+new rows cannot rewrite an interval before H, overlap an existing quote/window,
+change a node/product's basis or switch carry treatment. Included carry must
+cover the complete original-plus-tail interval.
+
+The actual handoff balance, reservation identities/times, credited occurrences
+and replay watermarks are inherited unchanged. The original payment lower bound
+is retained, so historical cumulative reports can be checked without crediting
+old payments again. No original opening cash is added at the fork. A continuation
+cannot attach a replacement account through with_commerce. See
+[`continuation/CONTRACT.md`](../continuation/CONTRACT.md) for the opaque source
+binding and reference-execution rules.
 
 ## Refusals
 

@@ -6,6 +6,7 @@
 //! value are separate: aging, rejection and scale evidence never erase stock.
 
 mod events;
+mod extension;
 pub mod harvest;
 mod record;
 
@@ -417,6 +418,10 @@ pub struct CustodyHarvestReceipt {
     pub(in crate::woodflow) closing_records: Digest32,
     pub(in crate::woodflow) harvest: Digest32,
     pub(in crate::woodflow) bucking: Digest32,
+    // Cached from the immutable ingress bytes for bounded ancestry checks.
+    // They do not add fields or change any existing canonical record.
+    pub(in crate::woodflow) cut_at: ForestTime,
+    pub(in crate::woodflow) lots: BTreeSet<LotId>,
     pub(in crate::woodflow) retained_waste: MeasuredQty,
     pub(in crate::woodflow) bytes: Vec<u8>,
     pub(in crate::woodflow) digest: Digest32,
@@ -425,6 +430,7 @@ impl CustodyHarvestReceipt {
     pub fn occurrence(&self) -> Digest32 { self.occurrence }
     pub fn harvest(&self) -> Digest32 { self.harvest }
     pub fn bucking(&self) -> Digest32 { self.bucking }
+    pub fn cut_at(&self) -> ForestTime { self.cut_at }
     pub fn retained_waste(&self) -> &MeasuredQty { &self.retained_waste }
     pub fn p8_bytes(&self) -> &[u8] { &self.bytes }
     pub fn digest(&self) -> Digest32 { self.digest }

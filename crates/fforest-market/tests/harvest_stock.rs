@@ -16,6 +16,34 @@ use fforest_market::woodflow::{
 use fixture::*;
 
 #[test]
+fn custody_extension_requires_post_boundary_cut_on_the_stock_admission_path() {
+    let f = Fixture::new();
+    let previous = opening(&f);
+    for cut_day in [0, 1] {
+        let cut = harvest(
+            &f,
+            vec![tree(1, 50.)],
+            day(cut_day),
+            HarvestPrescription::FinalHarvest { retention_permille: 0 },
+            |_| {},
+        );
+        let admitted = admit_harvest_stock(
+            &previous, &cut, &request(), &f.units, DEFAULT_WORK_LIMIT,
+        ).unwrap();
+        let later = replay_custody(
+            admitted.next_state(), &batch(3, vec![]), &f.units, DEFAULT_WORK_LIMIT,
+        ).unwrap().into_next_state();
+        if cut_day == 0 {
+            assert_eq!(later.check_replay_extension(&previous, DEFAULT_WORK_LIMIT)
+                .unwrap_err().code().0, 210);
+        } else {
+            assert!(later.check_replay_extension(&previous, DEFAULT_WORK_LIMIT).is_ok());
+        }
+        assert!(later.check_replay_extension(admitted.next_state(), DEFAULT_WORK_LIMIT).is_ok());
+    }
+}
+
+#[test]
 fn selected_optimal_arcs_become_exact_landing_stock_once_without_reweighting() {
     let f = Fixture::new();
     let cut = final_harvest(&f);

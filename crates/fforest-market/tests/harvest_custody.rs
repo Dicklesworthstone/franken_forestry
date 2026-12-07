@@ -195,6 +195,7 @@ fn later_harvest_retains_prior_delivery_history_and_source_clocks() {
     assert_eq!(next.state().exits(), delivered.exits());
     assert_eq!(next.state().origin_lots().len(), 4);
     assert_eq!(next.commercial_quantity().fraction(), &WideFrac::integer(1000));
+    assert!(next.state().check_replay_extension(&delivered, DEFAULT_WORK_LIMIT).is_ok());
     for lot in next.state().active_lots().values() {
         assert_eq!(lot.cohorts()[0].cut_at(), at(2));
     }
@@ -227,6 +228,66 @@ fn waste_only_output_never_creates_sale_lots_and_always_keeps_source_fence() {
         assert_eq!(result.retained_waste(), result.selected_quantity());
         assert_eq!(code(receive(&f, result.state(), &h)), 218);
     }
+}
+
+#[test]
+fn custody_extension_checks_harvest_time_even_when_no_sale_lot_exists() {
+    let f = Fixture::new();
+    let previous = empty(&f, 0);
+    for cut_day in [0, 1] {
+        let h = cut(&f, &mut fixture::slab(vec![fixture::tree(1, 50.)]), cut_day,
+            HarvestPrescription::FinalHarvest { retention_permille: 0 },
+            |batch| {
+                let profile = &mut batch.profiles[0];
+                profile.logs.clear();
+                profile.prices.clear();
+                profile.waste[0].from_mm = 0;
+                profile.waste[0].quantity = f.quantity(3);
+            },
+        );
+        let ingress = receive(&f, &previous, &h).unwrap();
+        assert!(ingress.state().origin_lots().is_empty());
+        assert_eq!(ingress.state().harvest_receipts()[&ingress.occurrence()].cut_at(), at(cut_day));
+        let later = replay_custody(ingress.state(), &CustodyBatch {
+            world: previous.context().world().clone(),
+            through: at(3), as_of: at(3), events: vec![],
+        }, &f.units, DEFAULT_WORK_LIMIT).unwrap().into_next_state();
+        if cut_day == 0 {
+            assert_eq!(later.check_replay_extension(&previous, DEFAULT_WORK_LIMIT)
+                .unwrap_err().code().0, 210);
+        } else {
+            assert!(later.check_replay_extension(&previous, DEFAULT_WORK_LIMIT).is_ok());
+        }
+        assert!(later.check_replay_extension(ingress.state(), DEFAULT_WORK_LIMIT).is_ok());
+        assert_eq!(empty(&f, 3).check_replay_extension(ingress.state(), DEFAULT_WORK_LIMIT)
+            .unwrap_err().code().0, 218);
+    }
+}
+
+#[test]
+fn custody_extension_retains_exact_harvest_ingress_even_after_all_lots_exit() {
+    let f = Fixture::new();
+    let h = final_cut(&f, vec![fixture::tree(1, 50.)]);
+    let ingress = receive(&f, &empty(&f, 0), &h).unwrap();
+    let previous = deliver_all(&f, ingress.state());
+    let advanced = replay_custody(&previous, &CustodyBatch {
+        world: previous.context().world().clone(),
+        through: at(3), as_of: at(3), events: vec![],
+    }, &f.units, DEFAULT_WORK_LIMIT).unwrap().into_next_state();
+    let used = advanced.check_replay_extension(&previous, DEFAULT_WORK_LIMIT).unwrap();
+    assert_eq!(advanced.check_replay_extension(&previous, used - 1).unwrap_err().code().0, 242);
+    assert_eq!(empty(&f, 3).check_replay_extension(&previous, DEFAULT_WORK_LIMIT)
+        .unwrap_err().code().0, 218);
+
+    let changed = receive_harvest_custody(&HarvestCustodyRequest {
+        opening: &empty(&f, 0), harvest: &h, landing: &NodeRef::new("landing").unwrap(),
+        available_at: at(0), as_of: at(0), evidence: &HaulEvidence {
+            source: EvidenceRef { digest: id(199) }, class: EvidenceClass::Assumed,
+        },
+    }, &f.units, DEFAULT_WORK_LIMIT).unwrap();
+    assert_eq!(changed.state().origin_lots(), ingress.state().origin_lots());
+    assert_eq!(changed.state().check_replay_extension(ingress.state(), DEFAULT_WORK_LIMIT)
+        .unwrap_err().code().0, 218);
 }
 
 #[test]

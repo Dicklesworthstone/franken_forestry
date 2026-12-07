@@ -39,6 +39,12 @@ money declarations, the entire earlier event sequence as an exact prefix, and ev
 receipt unchanged. Both through and as-of boundaries must be monotone. This shared check
 does not itself select cash, authenticate payments or impose a consumer's future-cash cutoff.
 
+`later.check_continuation_extension(previous, work_limit)` additionally partitions a closed
+accounting horizon: every appended event must occur strictly after the earlier through date.
+This includes invoice and recognition events that create no cash. Original events at the
+boundary remain in the retained prefix. Canonical input bytes are budgeted before decoding;
+the returned comparison work charge can be retained by a composing consumer.
+
 ## Invariants and guards
 
 Measured invoicing uses exact price × quantity / explicit positive price denominator. The full
@@ -102,6 +108,8 @@ and atomic failures. The net-0/net-60 fixture has equal invoiced/recognized amou
 actual-date cash PV. No registered command or full BD-191 completion is claimed.
 `contract_cash_extension` also exercises exact cumulative replay ancestry and its checked
 future-receipt bridge into value, including partial installments and holdback releases.
+`contract_continuation_extension` exercises subsequent invoices on the same contract,
+noncash backfill refusal, exact boundary retention and bounded continuation admission.
 
 ## Split or retirement
 

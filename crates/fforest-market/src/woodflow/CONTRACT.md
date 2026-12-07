@@ -137,6 +137,28 @@ remains at the landing and the waste remains separate.
 Run `cargo test -p fforest-market --test harvest_custody` and
 `cargo run -p fforest-market --example harvest_cash_probe` for these regression assertions.
 
+### Custody continuation across a closed boundary
+
+`later.check_replay_extension(previous, work_limit)` checks cumulative ancestry between
+constructor-private custody states. It retains the exact physical coordinate, every original
+source lot, both harvest-admission histories, the full ordered event and exit prefixes, and
+retired identities. Physical time and availability cannot regress; inherited evidence cannot
+be strengthened. New events, original stock and cuts must occur strictly after the earlier
+snapshot, so an event at the closed horizon cannot be accounted for again in its continuation.
+
+Every added origin must be covered exactly by a new checked harvest ingress or stock admission.
+Replacing the opening with old stock plus newly seeded quantity is refused. Waste-only cuts
+also retain and check their original cut time even though they create no commercial lot.
+The private receipt caches read these facts from the same immutable harvest outputs already
+bound by the existing canonical bytes; no prior record format or digest changes.
+
+The result reports bounded comparison work across custody rows, nested cohort/ticket/child
+rows and 64-byte blocks of retained ingress records. Failure publishes no partial result and
+changes neither state. Private constructors and per-origin conservation establish this supplied
+physical ancestry; the check does not establish ownership, route or acceptance authority,
+persistent uniqueness across independent histories, or invoice/cash settlement. Run
+`cargo test -p fforest-market --test custody_extension --test harvest_custody --test harvest_stock`.
+
 ## Public types and formats
 
 The harvest_bucking module connects physical cuts to the supplied merchandising compiler and exact DP.

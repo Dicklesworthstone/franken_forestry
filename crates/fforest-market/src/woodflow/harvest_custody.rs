@@ -393,6 +393,8 @@ pub fn receive_harvest_custody(
         closing_records: Digest32(h.closing.0),
         harvest,
         bucking: request.harvest.digest(),
+        cut_at,
+        lots: new_lots.iter().map(CustodyLot::id).collect(),
         retained_waste: retained_waste.clone(),
         bytes,
         digest: ingress,

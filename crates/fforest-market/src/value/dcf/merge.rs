@@ -27,6 +27,7 @@ pub struct CashAdmission {
     exclusive_sources: Vec<Digest32>,
     rows: usize,
     cash: Digest32,
+    extension: Option<ContractCashExtension>,
 }
 impl CashAdmission {
     pub fn kind(&self) -> CashAdmissionKind {
@@ -56,6 +57,9 @@ impl CashAdmission {
     /// Digest of this leaf's sorted canonical cash rows, including multiplicity.
     pub fn cash_digest(&self) -> Digest32 {
         self.cash
+    }
+    pub fn contract_extension(&self) -> Option<&ContractCashExtension> {
+        self.extension.as_ref()
     }
 }
 
@@ -130,6 +134,7 @@ impl CashSet {
         let scale = units.scale(&basis.unit)?;
         let mut row_count = 0usize;
         let mut leaf_count = 0usize;
+        let mut extension_bytes = 0usize;
         for parent in parents {
             if &parent.basis != basis {
                 return Err(merge_error(
@@ -155,10 +160,30 @@ impl CashSet {
             row_count = row_count.saturating_add(parent.lines.len());
             leaf_count =
                 leaf_count.saturating_add(parent.merged.as_ref().map_or(1, |m| m.parents.len()));
+            if let Some(merged) = &parent.merged {
+                for leaf in &merged.parents {
+                    extension_bytes = extension_bytes.saturating_add(
+                        leaf.extension
+                            .as_ref()
+                            .map_or(0, |proof| proof.p8_bytes().len()),
+                    );
+                }
+            } else {
+                extension_bytes = extension_bytes.saturating_add(
+                    parent
+                        .replay_extension
+                        .as_ref()
+                        .map_or(0, |proof| proof.p8_bytes().len()),
+                );
+            }
         }
         if row_count > MAX_DCF_ROWS
             || leaf_count > MAX_CASH_ADMISSIONS
-            || (row_count + leaf_count) as u64 > work_limit
+            || extension_bytes > MAX_DCF_BYTES
+            || row_count
+                .saturating_add(leaf_count)
+                .saturating_add(extension_bytes) as u64
+                > work_limit
         {
             return Err(limit_error());
         }
@@ -282,7 +307,9 @@ impl CashSet {
                 Value::Array(ordered.iter().map(|(_, row)| line_value(row)).collect()),
             ),
         ]))?;
-        proof.work_used = (shape as u64).saturating_add(proof.bytes.len() as u64);
+        proof.work_used = (shape as u64)
+            .saturating_add(extension_bytes as u64)
+            .saturating_add(proof.bytes.len() as u64);
         if proof.work_used > work_limit {
             return Err(limit_error());
         }
@@ -296,6 +323,7 @@ impl CashSet {
             scenario_projection: None,
             admitted_scale: Some(scale),
             replay_contract: None,
+            replay_extension: None,
             merged: Some(proof),
         })
     }
@@ -403,6 +431,7 @@ impl CashSet {
             replay_available_at: None,
             replay_evidence: None,
             replay_contract: None,
+            replay_extension: None,
             merged: None,
             admitted_scale: Some(scale),
             scenario_projection: Some(ScenarioAdmission {
@@ -472,6 +501,7 @@ fn leaf_admission(cash: &CashSet) -> Result<CashAdmission, DcfError> {
             exclusive_sources: source.exclusive_sources.clone(),
             rows: cash.lines.len(),
             cash: Digest32([0; 32]),
+            extension: None,
         }
     } else if let (Some(reference), Some(contract), Some(available_at), Some(evidence)) = (
         cash.replay,
@@ -492,6 +522,7 @@ fn leaf_admission(cash: &CashSet) -> Result<CashAdmission, DcfError> {
             )],
             rows: cash.lines.len(),
             cash: Digest32([0; 32]),
+            extension: cash.replay_extension.clone(),
         }
     } else {
         return Err(merge_error(
@@ -567,7 +598,7 @@ fn kind_value(kind: CashAdmissionKind) -> Value {
     })
 }
 fn leaf_value(value: &CashAdmission) -> Value {
-    obj([
+    let mut result = obj([
         ("kind", kind_value(value.kind)),
         ("reference", value.reference.to_value()),
         (
@@ -580,7 +611,17 @@ fn leaf_value(value: &CashAdmission) -> Value {
         ("exclusive_sources", value.exclusive_sources.to_value()),
         ("row_count", Value::Int(value.rows as i128)),
         ("cash", value.cash.to_value()),
-    ])
+    ]);
+    if let Some(extension) = &value.extension {
+        let Value::Object(fields) = &mut result else {
+            unreachable!("cash admission is constructed as an object")
+        };
+        fields.push((
+            "contract_cash_extension".into(),
+            extension::admission_value(extension),
+        ));
+    }
+    result
 }
 fn provenance_value(value: &CashMergeProof) -> Value {
     obj([

@@ -295,6 +295,16 @@ pub(super) struct ContinuationCashContext<'a> {
     pub valuation_at: ForestTime,
     pub opening: ForestTime,
     pub parent_receipts: BTreeMap<(ContractId, Digest32), &'a CashReceipt>,
+    pub parent_contracts: BTreeMap<ContractId, ContinuationContract<'a>>,
+    pub parent_invoices: BTreeMap<Digest32, ContractId>,
+    pub parent_deliveries: BTreeMap<Digest32, ContractId>,
+}
+
+/// These reports have already passed the complete source custody/cash join.
+/// A tail may collect the same invoices but cannot replace their provenance.
+pub(super) struct ContinuationContract<'a> {
+    pub invoicing: &'a DeliveryInvoicingReport,
+    pub cash: &'a CashReport,
 }
 
 /// A pure checked join: no forest, custody, contract or environment mutation.
@@ -641,9 +651,19 @@ pub(super) fn evaluate_operating_cash_scoped<S: Clone>(
     let mut receivables = Vec::new();
     for c in request.contracts {
         meter.checkpoint()?;
-        let admitted = c.invoicing.cash_report();
-        record::check_replay_extension(admitted, c.cash)?;
-        if c.invoicing.custody() != custody_digest
+        let inherited =
+            continuation.and_then(|context| context.parent_contracts.get(c.cash.contract()));
+        let admitted = inherited.map_or(c.invoicing.cash_report(), |parent| parent.cash);
+        if let Some(parent) = inherited
+            && (c.invoicing.digest() != parent.invoicing.digest() || c.cash.through() != horizon)
+        {
+            return Err(invalid(
+                218,
+                "episode.contract.inherited",
+                "inherited invoices require their original custody admission and a complete final replay",
+            ));
+        }
+        if (inherited.is_none() && c.invoicing.custody() != custody_digest)
             || !contract_ids.insert(c.cash.contract().clone())
             || c.cash.contract() != admitted.contract()
             || c.cash.world() != &endpoint.basis.world
@@ -662,6 +682,7 @@ pub(super) fn evaluate_operating_cash_scoped<S: Clone>(
                 "foreign, duplicate, incomplete or differently denominated contract replay",
             ));
         }
+        record::check_replay_extension(admitted, c.cash)?;
         let initial: BTreeMap<_, _> = admitted
             .invoices()
             .iter()
@@ -676,7 +697,17 @@ pub(super) fn evaluate_operating_cash_scoped<S: Clone>(
                 )
             })?;
             if !same_invoice(old, invoice)
-                || !delivered.contains(&invoice.operational_source())
+                || (inherited.is_none() && !delivered.contains(&invoice.operational_source()))
+                || continuation.is_some_and(|context| {
+                    context
+                        .parent_invoices
+                        .get(&invoice.invoice())
+                        .is_some_and(|owner| owner != c.cash.contract())
+                        || context
+                            .parent_deliveries
+                            .get(&invoice.operational_source())
+                            .is_some_and(|owner| owner != c.cash.contract())
+                })
                 || !invoices.insert(invoice.invoice())
                 || !invoiced_deliveries.insert(invoice.operational_source())
                 || invoice.advance_offset().mantissa != 0
@@ -705,11 +736,13 @@ pub(super) fn evaluate_operating_cash_scoped<S: Clone>(
             .collect();
         let mut retained = BTreeSet::new();
         for receipt in c.cash.receipts() {
+            let linked = receipt.invoice().and_then(|invoice| initial.get(&invoice));
             if receipt.kind() != CashReceiptKind::InvoicePayment
-                || !receipt.invoice().is_some_and(|i| initial.contains_key(&i))
-                || !receipt
-                    .operational_source()
-                    .is_some_and(|d| delivered.contains(&d))
+                || !linked.is_some_and(|invoice| {
+                    receipt.operational_source() == Some(invoice.operational_source())
+                        && (inherited.is_some()
+                            || delivered.contains(&invoice.operational_source()))
+                })
                 || !receipt_sources.insert(receipt.source_id())
             {
                 return Err(invalid(
@@ -736,12 +769,18 @@ pub(super) fn evaluate_operating_cash_scoped<S: Clone>(
                 "later replay omitted an already admitted payment",
             ));
         }
-        cash_sets.push(CashSet::from_contract(
-            c.cash,
-            endpoint.basis.cash.clone(),
-            bases,
-            units,
-        )?);
+        cash_sets.push(if let Some(parent) = inherited {
+            CashSet::from_contract_extension(
+                parent.cash,
+                c.cash,
+                endpoint.basis.cash.clone(),
+                bases,
+                units,
+                work_limit,
+            )?
+        } else {
+            CashSet::from_contract(c.cash, endpoint.basis.cash.clone(), bases, units)?
+        });
     }
     let mut expense_rows = Vec::new();
     let mut supplied_actions = BTreeSet::new();

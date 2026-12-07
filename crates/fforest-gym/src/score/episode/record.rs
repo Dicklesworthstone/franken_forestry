@@ -316,34 +316,13 @@ pub(super) fn check_replay_extension(
     original: &CashReport,
     later: &CashReport,
 ) -> Result<(), EpisodeCashError> {
-    let old = decoded(original.inputs_p8())?;
-    let new = decoded(later.inputs_p8())?;
-    for field in ["version", "method", "terms", "products", "money"] {
-        if old.get(field).is_none() || old.get(field) != new.get(field) {
-            return Err(invalid(
-                214,
-                "episode.contract",
-                "later cash replay changed its frozen contract or registry declaration",
-            ));
-        }
-    }
-    let (Some(Value::Array(prior)), Some(Value::Array(events))) =
-        (old.get("events"), new.get("events"))
-    else {
-        return Err(invalid(
-            218,
+    later.check_replay_extension(original).map_err(|error| {
+        invalid(
+            error.code().0,
             "episode.contract",
-            "checked replay has no canonical event history",
-        ));
-    };
-    if !events.starts_with(prior) {
-        return Err(invalid(
-            214,
-            "episode.contract",
-            "later cash replay must retain the complete original event prefix",
-        ));
-    }
-    Ok(())
+            "later cash replay must retain the original terms, definitions, event prefix and receipts",
+        )
+    })
 }
 pub(super) fn report<S: Clone>(
     report: &OperatingCashReport,

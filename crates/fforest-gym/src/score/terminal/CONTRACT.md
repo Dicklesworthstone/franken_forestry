@@ -60,8 +60,11 @@ date price all dated cash. The source and tail preserve declared growth,
 observation, survival and random conventions. Original handoff marks and future
 provisions are not added to the final result: only actual cash, the tail's final
 mark and its remaining provisions contribute. A finite trajectory alone cannot
-create a complete continuation bound. Unsupported source working assets refuse;
-unsupported final assets, reservations or table coverage withhold the total.
+create a complete continuation bound. Source unsold wood and uninvoiced deliveries
+refuse. Fully invoiced receivables carry through exact original contract/event
+prefixes, with only new receipts after the handoff entering tail revenue. Every
+open original contract must remain represented. Unpaid final balances, unsupported
+final assets, reservations or table coverage withhold the total.
 The guarded entry point freshly audits both histories using the derived
 ContinuationRequirements and resolves only exact inherited pending duties
 fulfilled on time. See [`continued/CONTRACT.md`](continued/CONTRACT.md).

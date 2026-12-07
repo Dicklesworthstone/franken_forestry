@@ -11,7 +11,9 @@ use crate::env::{
         RequirementReason, RequirementStatus,
     },
 };
+use crate::score::episode::ContinuationContract;
 use fforest_core::canonical::{self, Canonical, Value, obj};
+use fforest_market::value::dcf::CashTag;
 
 pub const MAX_CONTINUED_VALUE_RECORD_BYTES: usize = 64 * 1024 * 1024;
 
@@ -251,14 +253,11 @@ fn evaluate<S: Clone, T: Clone>(
         work_limit,
     )?;
     let inventory = source.terminal_inventory();
-    if !inventory.unsold_wood.is_empty()
-        || !inventory.uninvoiced_deliveries.is_empty()
-        || !inventory.receivables.is_empty()
-    {
+    if !inventory.unsold_wood.is_empty() || !inventory.uninvoiced_deliveries.is_empty() {
         return Err(invalid(
             190,
             "continued.source.assets",
-            "cross-handoff custody and unsettled working assets need an explicit supported extension",
+            "cross-handoff unsold stock and uninvoiced deliveries need an explicit supported extension",
         ));
     }
     let context_ctl = KernelCtl {
@@ -434,24 +433,44 @@ fn cash_context<'a, S: Clone, T: Clone>(
     let rows = source
         .contracts
         .iter()
-        .map(|c| c.cash.receipts().len())
+        .map(|c| c.cash.receipts().len() + c.cash.invoices().len())
         .sum::<usize>();
     meter.step_solver_iters((rows + source.contracts.len() + tail.contracts.len()) as u64)?;
-    let source_contracts: BTreeSet<_> =
-        source.contracts.iter().map(|c| c.cash.contract()).collect();
-    if tail
-        .contracts
-        .iter()
-        .any(|c| source_contracts.contains(c.cash.contract()))
-    {
-        return Err(invalid(
-            218,
-            "continued.contracts",
-            "this continuation path requires distinct source and tail contract histories",
-        ));
-    }
+    let tail_contracts: BTreeSet<_> = tail.contracts.iter().map(|c| c.cash.contract()).collect();
     let mut parent_receipts = BTreeMap::new();
+    let mut parent_contracts = BTreeMap::new();
+    let mut parent_invoices = BTreeMap::new();
+    let mut parent_deliveries = BTreeMap::new();
     for contract in source.contracts {
+        meter.checkpoint()?;
+        if contract
+            .cash
+            .invoices()
+            .iter()
+            .any(|invoice| invoice.open_principal().mantissa != 0 || invoice.held().mantissa != 0)
+            && !tail_contracts.contains(contract.cash.contract())
+        {
+            return Err(invalid(
+                218,
+                "continued.receivables",
+                "every outstanding source contract requires a complete final replay",
+            ));
+        }
+        parent_contracts.insert(
+            contract.cash.contract().clone(),
+            ContinuationContract {
+                invoicing: contract.invoicing,
+                cash: contract.cash,
+            },
+        );
+        for invoice in contract.cash.invoices() {
+            meter.checkpoint()?;
+            parent_invoices.insert(invoice.invoice(), contract.cash.contract().clone());
+            parent_deliveries.insert(
+                invoice.operational_source(),
+                contract.cash.contract().clone(),
+            );
+        }
         for receipt in contract.cash.receipts() {
             meter.checkpoint()?;
             if parent_receipts
@@ -484,6 +503,9 @@ fn cash_context<'a, S: Clone, T: Clone>(
         valuation_at: handoff.parent_opening().at,
         opening: handoff.boundary().at,
         parent_receipts,
+        parent_contracts,
+        parent_invoices,
+        parent_deliveries,
     })
 }
 
@@ -682,7 +704,11 @@ fn join(
         .chain(tail.operating().cash().lines())
     {
         meter.checkpoint()?;
-        if !seen.insert(line.source.reference.digest) {
+        let contribution = match line.tag {
+            CashTag::Realized { occurrence } => (0_u8, None, occurrence),
+            CashTag::Scenario { draw } => (1_u8, Some(draw), line.source.reference.digest),
+        };
+        if !seen.insert(contribution) {
             return Err(invalid(
                 218,
                 "continued.cash",

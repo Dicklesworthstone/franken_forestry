@@ -42,6 +42,31 @@ A contract total cannot be relabeled as a per-acre amount. The replay as-of is a
 Replay availability and aggregate source evidence remain binding even when the report contains no receipts.
 Supplied scenario cash can explicitly retain its own checked per-denominator basis.
 
+`CashSet::from_contract_extension` imports only new actual receipts from a later cumulative
+contract replay that retains the entire original canonical history and admitted definitions.
+Every original receipt remains exact. Newly introduced receipt occurrences must settle strictly
+after the original report's through boundary; an omitted historical or exact-boundary payment
+cannot be relabeled as continuation revenue. The original report's already-counted receipts,
+including payments exactly at the boundary, do not enter the returned set again. Invoice due
+dates still create no cash; actual late installments and holdback releases retain their dates.
+
+The constructor-private `ContractCashExtension` proof binds both replay and input digests,
+contract, complete world/support/money coordinate, cutoff and later boundaries, retained
+receipt count and selected source-occurrence IDs. `contract_extension()` exposes this proof
+on a direct CashSet and on each original CashAdmission after a checked union. The registered
+FMT-CAPPROG-1 family uses explicit version1/kind SuppliedContractCashExtension for this supplied
+diagnostic. Direct extension DCF uses existing v3 records with conditional provenance;
+ordinary unextended DCF and merge record bytes remain unchanged. Empty extensions retain
+their later knowledge time and weakest replay evidence. Documentary EvidenceRefs may repeat;
+distinct actual source-occurrence IDs remain separate payments.
+
+Checked unions retain their conservative whole-contract exclusivity: an original full replay
+and its extension cannot both enter one union, nor can overlapping extensions. A consumer
+joining original and future cash must retain the checked ancestry and combine the admitted
+dated legs explicitly. This bridge admits no forecast payment, new valuation premise,
+terminal mark or payment authority. Admission charges both input records, inspected receipts
+and proof bytes; nested unions bound extension metadata before cloning or serialization.
+
 Every request names the money/rate basis, knowledge time, rate availability, settlement horizon and carry choice.
 Included carry requires dated nonpositive Carry rows, including an explicit zero when appropriate; no calendar
 or annual expense is inferred. Continuation marks must match the horizon and carry treatment. All monetary
@@ -257,8 +282,9 @@ cash density; a caller must retain its support/denominator and explicitly conver
 admission as total postable cash. Monetary export alone does not authorize a ledger posting.
 
 Diagnostic P-8 bytes include all sorted raw cash rows, rate, scale, full MoneyBasis, support/denominator,
-provenance, exact intermediate/result fractions and work usage. Domain-separated hashes are numerical identities,
-not registered Claim/FMT-CAPPROG-1 IDs. There is no context-free decoder admitting an external result as a valuation.
+provenance, exact intermediate/result fractions and work usage. Existing valuation hashes are numerical identities,
+not registered Claim or ValueOpinion credentials. The explicit supplied contract-extension proof described above
+uses its registered format family. There is no context-free decoder admitting an external result as a valuation.
 
 compare_rotations returns all exact optimal indices. terminal_cash_to_match gives signed additional terminal
 cash on every candidate rotation: (target LEV - candidate LEV) * ((1+r)^T - 1).
@@ -318,6 +344,8 @@ the solver never inserts a free abandonment payoff. Exact ties remain explicit b
 121 rounding policy error; 210 nonpositive rate or continuous compounding; 218 malformed canonical input/method;
 242 work, row or limb exhaustion. All use completed S0 constructors. Carry omission is unrepresentable here;
 the future command missing-argument handler owns 147.
+Contract extensions also preserve shared replay refusals: 108 for backwards report dates or newly introduced
+receipts at/before the inherited cutoff, and 214 for rewritten original terms, registry declarations or event history.
 
 ## No claims
 
@@ -352,6 +380,10 @@ carry-shift invariance, exact LEV continuation, complete policy enumeration and 
 matched fixed-age comparisons, positive and zero martingale option-value controls, canonical replay and admission
 failures. `cargo run -p fforest-market --example timing_probe` exercises the plan's $18/$25 cut/hold decisions and a
 three-age conditional policy worth $17.50/ac versus $15/ac for its strongest fixed-age alternative.
+
+`cargo test -p fforest-market --test contract_cash_extension` covers actual future installments, exact-boundary
+receipt exclusion, genuinely late settlement, retained history and money definitions, empty/evidence provenance,
+conditional DCF records, nested checked unions, conservative contract exclusivity and admission budgets.
 
 Validation status: timing tests and the example have been added but were not executed in the authoring session
 because the execution environment repeatedly disconnected. No passing timing run or portability gate is claimed.

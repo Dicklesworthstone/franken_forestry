@@ -6,6 +6,7 @@
 //! supplied instruction. There is no legal acceptance, title, tax, bank action
 //! or complete SaleContract state machine here.
 
+mod extension;
 mod record;
 
 use crate::market::products::{ProductError, ProductRegistry, quantity_record, same_coordinate};

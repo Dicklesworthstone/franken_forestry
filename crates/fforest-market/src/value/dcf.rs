@@ -23,6 +23,8 @@ use std::{collections::BTreeSet, fmt};
 
 mod merge;
 pub use merge::{CashAdmission, CashAdmissionKind, CashMergeProof, MAX_CASH_MERGE_PARENTS};
+mod extension;
+pub use extension::ContractCashExtension;
 
 pub const MAX_DCF_ROWS: usize = 65_536;
 pub const MAX_DCF_BYTES: usize = 16 * 1024 * 1024;
@@ -80,6 +82,7 @@ pub struct CashSet {
     scenario_projection: Option<ScenarioAdmission>,
     admitted_scale: Option<u8>,
     replay_contract: Option<fforest_core::ids::ContractId>,
+    replay_extension: Option<ContractCashExtension>,
     merged: Option<CashMergeProof>,
 }
 
@@ -105,6 +108,7 @@ impl CashSet {
             scenario_projection: None,
             admitted_scale: None,
             replay_contract: None,
+            replay_extension: None,
             merged: None,
         }
     }
@@ -156,6 +160,7 @@ impl CashSet {
             scenario_projection: None,
             admitted_scale: Some(report.currency_scale()),
             replay_contract: Some(report.contract().clone()),
+            replay_extension: None,
             merged: None,
         })
     }
@@ -190,6 +195,7 @@ impl CashSet {
             }),
             admitted_scale: Some(currency_scale),
             replay_contract: None,
+            replay_extension: None,
             merged: None,
         }
     }
@@ -587,6 +593,7 @@ pub fn discounted_cash_flow(
     // Keep existing supplied/contract v1 records byte-compatible. Projected
     // cash uses explicit v2 diagnostics and never occupies contract-replay slots.
     let (method, input_domain, result_domain) = if cash.merged.is_some()
+        || cash.replay_extension.is_some()
         || cash
             .scenario_projection
             .as_ref()
@@ -673,6 +680,15 @@ pub fn discounted_cash_flow(
             unreachable!("DCF input is constructed as an object")
         };
         fields.push(("cash_merge".into(), merge::admission_value(merged)));
+    }
+    if let Some(extension) = &cash.replay_extension {
+        let Value::Object(fields) = &mut input_value else {
+            unreachable!("DCF input is constructed as an object")
+        };
+        fields.push((
+            "contract_cash_extension".into(),
+            extension::admission_value(extension),
+        ));
     }
     let input_bytes = bounded_encode(&input_value)?;
     let inputs = Digest32::derive(input_domain, &input_bytes);

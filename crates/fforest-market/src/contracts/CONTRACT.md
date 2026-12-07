@@ -33,6 +33,12 @@ input/result identities and weakest evidence. cashflows returns core DatedCash v
 actual receipt dates for the existing S0 discount routine. These canonical diagnostic records
 are not the complete frozen FMT-OFFER-1/FMT-LOT-1 schemas or authenticated financial postings.
 
+`later.check_replay_extension(previous)` checks ancestry between two constructor-private
+cumulative CashReports. It requires the same canonical version, method, terms, product and
+money declarations, the entire earlier event sequence as an exact prefix, and every earlier
+receipt unchanged. Both through and as-of boundaries must be monotone. This shared check
+does not itself select cash, authenticate payments or impose a consumer's future-cash cutoff.
+
 ## Invariants and guards
 
 Measured invoicing uses exact price × quantity / explicit positive price denominator. The full
@@ -60,12 +66,17 @@ advance cannot fund an earlier invoice by a hidden reordering.
 
 The complete replay is staged. A late invalid event returns no partial result. Input counts,
 metadata and canonical bytes are bounded, and arithmetic uses the existing WorkBudget.
+Extension checking retains those constructor-enforced bounds. Event-prefix equality includes
+old occurrence IDs, amounts, dates, evidence and equal-time order; matching totals cannot
+replace it. A later replay may add actual payments without rewriting the original obligations.
 
 ## Refusals
 
 Existing completed refusal codes cover malformed terms, chronology, duplicate occurrences,
 context changes, incompatible quantities/money, resource limits and conservation failures.
 Per-load actions under lump-sum standing refuse 160; stale product editions refuse 214.
+Replay extensions use 108 for backwards report boundaries, 214 for changed declarations or
+event prefixes, 115 for changed money definitions and 218 for missing or changed receipt identity.
 This slice does not invent legal-transition, title, tax or contract-authority decisions.
 
 ## No claims
@@ -89,6 +100,8 @@ Library validation exercises source-form guards, invoice and holdback rounding, 
 partial payments, shared advances, overpayments, duplicate receipts, chronology, context guards
 and atomic failures. The net-0/net-60 fixture has equal invoiced/recognized amounts and different
 actual-date cash PV. No registered command or full BD-191 completion is claimed.
+`contract_cash_extension` also exercises exact cumulative replay ancestry and its checked
+future-receipt bridge into value, including partial installments and holdback releases.
 
 ## Split or retirement
 

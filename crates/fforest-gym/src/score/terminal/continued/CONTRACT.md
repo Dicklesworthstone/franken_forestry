@@ -16,11 +16,14 @@ state inheritance. Requirements continuation owns proven pre-handoff clearcut
 history. This boundary recomputes both cash histories, checks their linkage,
 and constructs exact dated value and optional supplied-rule qualification.
 
-The initial supported financial scope requires no unsold wood, uninvoiced
-deliveries or receivables at the source handoff. Source and tail contract ids
-must be disjoint. Cross-handoff custody, invoice extension, sales and arbitrary
-working-asset appraisal remain separate unfinished integrations. An inherited
-cash balance is spendable state, never new revenue.
+The supported financial scope requires no unsold wood or uninvoiced deliveries
+at the source handoff. Fully delivered and invoiced source receivables may be
+collected through exact cumulative contract replays in the tail. Those inherited
+contracts cannot add invoices, change their original custody admission or create
+advances. New tail contracts still require the tail's own actual custody history.
+Cross-handoff physical stock and arbitrary working-asset appraisal remain
+separate unfinished integrations. An inherited cash balance is spendable state,
+never new revenue.
 
 ## Public types and formats
 
@@ -62,7 +65,19 @@ provision. Exact already-scored source payment receipts, including at H, may
 fund tail decisions once without entering tail revenue. Inherited credited
 receipts must match checked source cash. Tail expenses remain bound to actual
 commercial charges, and tail cash cannot predate its opening. Duplicate cash
-contribution identities across the handoff refuse.
+contribution identities across the handoff refuse. Actual cash is identified by
+its realized occurrence, while scenario expenses retain their draw and unique
+contribution source. Several independent payments may cite the same documentary
+evidence without becoming the same occurrence.
+
+Every source contract with open principal or held funds must have a final tail
+replay. It preserves the original immutable terms, registry definitions, complete
+ordered event prefix, invoice roster, custody/invoicing proof and prior receipts.
+Only newly introduced receipts strictly after H enter tail revenue; H payments
+already counted in source remain funding-only. The checked cash-extension
+admission binds both replays and the cutoff even when no new payment occurs.
+New invoices or advances on an inherited contract refuse. Remaining final open
+principal or holdback stays visible as a receivable and withholds a total.
 
 Combine original dated source and tail cash with final tail table endpoints
 and only final outstanding future planting provisions before one outward
@@ -89,8 +104,10 @@ returns no report and mutates no source, tail, controller or financial state.
 
 ## Refusals
 
-Foreign handoffs, changed conventions, overlapping contract histories,
-duplicate cash or replay differences use FFOREST-REF-218. Unjoined/nested tails,
+Foreign handoffs, changed conventions, omitted outstanding source contracts,
+duplicate cash or replay differences use FFOREST-REF-218. Changed inherited
+invoice/contract provenance uses 214; newly introduced pre-cutoff cash uses 108.
+Unjoined/nested tails,
 incomplete histories or endpoints use 612. Unsupported inherited working assets
 use 190. Time/basis/resource failures use the existing 108/115/624 families.
 Child physical, requirement, monetary and cancellation refusals propagate.
@@ -114,6 +131,9 @@ external runtime, lift, registry id or actor-side value input.
 No CLI verb. `tests/continued_episode_value.rs` exercises real inherited tails,
 cash at the handoff, once-only regeneration, retained commercial commitments,
 common models, requirement linkage, missing coverage, replay and bounded work.
+`tests/continued_receivables.rs` exercises actual later settlement, retained
+partial balances, exact replay extensions, once-only funding and occurrence
+identity across the handoff.
 The parent gym/terminal gates and sealed admission remain separate.
 
 ## Split or retirement

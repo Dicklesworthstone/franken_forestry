@@ -49,6 +49,29 @@ are outside this bridge. Uninvoiced deliveries and unpaid principal/holdback
 remain visible in terminal inventory. Report availability is retrospective and
 separate from each actor's decision-time observation.
 
+### Inherited receivables in a checked continuation
+
+The continued evaluator may supply a private context for fully invoiced source
+receivables. It first recomputes the complete original operating history. The
+tail must retain every original contract with unpaid principal or holdback and
+must use the exact original delivery-invoicing report. Original accepted-delivery
+provenance remains tied to the source custody snapshot; fresh tail contracts
+still require their own complete tail custody joins.
+
+A checked contract extension preserves immutable terms, money definitions,
+the entire event prefix, original invoice facts and all prior receipts. It may
+not introduce new inherited invoices or advance credit. Only new receipt
+occurrences settling strictly after the source horizon enter tail cash. Parent
+payments, including those at the handoff, can finance later work without entering
+revenue twice. Distinct payment occurrences may share documentary evidence.
+Unpaid final principal and holdback remain in terminal receivables and prevent
+complete value. Unsold source wood and uninvoiced deliveries remain unsupported.
+
+The market cash-extension proof binds both checked report digests and the
+partition boundary, and survives checked merges and DCF records. This scoped
+path is available only through the lineage-checked continued evaluator; a child
+environment cannot be scored independently as a fresh ordinary episode.
+
 ## Public types and formats
 
 ### Partial value and terminal inventory

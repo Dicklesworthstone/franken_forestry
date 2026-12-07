@@ -584,8 +584,11 @@ cash at their real dates from the original valuation date, then adds only the fi
 remaining future duties. An interim planting provision is replaced by actual tail planting expense,
 never charged alongside it. Previously scored payments may fund later work without becoming revenue
 again. Both guarded histories are re-audited; only an exact inherited pending duty fulfilled on time
-can resolve its earlier finding. Unsupported final marks remain incomplete. This first continuation
-path requires source working assets to be settled and source/tail contract histories to be distinct.
+can resolve its earlier finding. Unsupported final marks remain incomplete. Previously unpaid,
+fully invoiced deliveries can settle during the continuation: the original contract and event
+history stay fixed, and only new payment occurrences enter tail cash. Outstanding inherited
+invoices must remain in the final account; an unpaid balance keeps total value incomplete.
+Unsold wood and deliveries not yet invoiced remain outside this continuation path.
 
 The [paired episode evaluator](crates/fforest-gym/src/score/terminal/paired/CONTRACT.md) now
 compares two actual policy histories under one frozen valuation and common opening conditions,

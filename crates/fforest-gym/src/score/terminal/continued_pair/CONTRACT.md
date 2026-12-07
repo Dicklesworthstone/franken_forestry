@@ -46,8 +46,11 @@ The adapter first applies original paired admission to the two original
 requests. Both actual continued values are then recomputed under one remaining
 logical budget. Each child validates its opaque inherited state, original
 economic dates, immutable receipt conventions and complete financial history.
-Nested continuations and inherited unsold, uninvoiced or receivable assets are
-outside the current continued evaluator's supported scope.
+Nested continuations and inherited unsold or uninvoiced wood are outside the
+current continued evaluator's supported scope. Fully invoiced receivables retain
+their original immutable contract history through the child adapter; only newly
+received post-handoff cash enters the tail. Unpaid final balances prevent complete
+monetary coverage in that arm.
 
 Both original and tail dated cash streams are signed and combined before final
 outward rounding. Only final tail marks and remaining final planting provisions

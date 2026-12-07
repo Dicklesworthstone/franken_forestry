@@ -307,8 +307,11 @@ combined before discount rounding, with only the final tail mark and remaining
 provisions. Source handoff marks and provisional liabilities are not added.
 The guarded variant freshly audits both histories under one remaining budget;
 only the same inherited pending duty fulfilled on time can resolve its source
-finding. Unsupported source working assets refuse, and unsupported final coverage
-withholds total value. This remains a supplied reference policy and final model.
+finding. Fully invoiced source receivables can continue through exact cumulative
+contract replays; only new post-handoff receipts enter tail revenue. Every open
+source contract must remain represented, and final unpaid balances withhold total
+value. Source unsold wood and uninvoiced deliveries remain unsupported. This
+remains a supplied reference policy and final model.
 See [`continued/CONTRACT.md`](src/score/terminal/continued/CONTRACT.md).
 
 ### Paired actual episode value

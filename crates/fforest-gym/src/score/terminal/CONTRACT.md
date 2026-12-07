@@ -27,6 +27,14 @@ Unsold timber, uninvoiced deliveries and receivables remain explicit unvalued
 assets. Any such asset prevents a total ownership bound. No cash is invented
 from delivery, invoice issuance or an open receivable.
 
+Unapplied customer advances remain explicit per-contract obligations and also
+prevent a complete total. Their actual receipts enter dated operating cash
+once, and later invoice offsets reduce the available credit without another
+cashflow. A residual credit balance is neither ignored nor assigned an inferred
+refund date, remedy or zero value. Fully applying that credit clears only this
+represented obligation; the supplied model makes no claim of complete legal
+performance under a real-world contract.
+
 An attached commercial account's unexpired capacity reservations remain
 explicitly unvalued commitments. They prevent a complete total because the
 current separable forest tables do not evaluate that constrained continuation.
@@ -61,9 +69,12 @@ observation, survival and random conventions. Original handoff marks and future
 provisions are not added to the final result: only actual cash, the tail's final
 mark and its remaining provisions contribute. A finite trajectory alone cannot
 create a complete continuation bound. Source unsold wood and uninvoiced deliveries
-refuse. Fully invoiced receivables carry through exact original contract/event
-prefixes, with only new receipts after the handoff entering tail revenue. Every
-open original contract must remain represented. Unpaid final balances, unsupported
+carry through checked exact cumulative custody. Original receivables and customer
+advance credit carry through exact original contract/event prefixes, with only
+new receipts after the handoff entering tail revenue. Refreshed inherited invoices
+must bind that cumulative custody and may consume available advance credit.
+Every original contract with an unpaid balance or unapplied advance must remain
+represented. Unpaid final balances, remaining advance obligations, unsupported
 final assets, reservations or table coverage withhold the total.
 The guarded entry point freshly audits both histories using the derived
 ContinuationRequirements and resolves only exact inherited pending duties

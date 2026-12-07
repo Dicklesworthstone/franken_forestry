@@ -2,6 +2,7 @@
 //! Version and kind separate these payloads within the registered gym domain.
 use super::*;
 use fforest_core::canonical::{Value, obj};
+use fforest_market::contracts::CashReceiptKind;
 
 fn encode(value: Value) -> Result<Vec<u8>, CommerceError> {
     let bytes = canonical::encode(&value).map_err(|_| {
@@ -233,7 +234,7 @@ pub(super) fn spec(
     ]))
 }
 pub(super) fn state(value: &CommerceState) -> Result<Digest32, CommerceError> {
-    digest(obj([
+    let mut fields = vec![
         ("version", 1_u16.to_value()),
         ("kind", Value::str("CommercialAccountState")),
         ("binding", value.frozen.digest.to_value()),
@@ -263,7 +264,31 @@ pub(super) fn state(value: &CommerceState) -> Result<Digest32, CommerceError> {
                     .collect(),
             ),
         ),
-    ]))
+    ];
+    // Accounts without actual funding keep their existing record bytes.
+    // Each retained opaque digest commits the complete immutable replay whose
+    // actual inputs remain available for checked runtime and scoring joins.
+    if !value.funding_reports.is_empty() {
+        fields.push((
+            "funded_reports",
+            Value::Array(
+                value
+                    .funding_reports
+                    .iter()
+                    .map(|(contract, report)| {
+                        obj([
+                            ("contract", contract.to_value()),
+                            ("report", report.digest().to_value()),
+                            ("inputs", report.inputs().to_value()),
+                            ("through", report.through().to_value()),
+                            ("as_of", report.as_of().to_value()),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ));
+    }
+    digest(obj(fields))
 }
 pub(super) fn reservation_id(
     decision: Digest32,

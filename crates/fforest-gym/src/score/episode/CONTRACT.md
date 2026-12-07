@@ -32,7 +32,7 @@ insufficient. Final custody must retain precisely those ingress receipts and
 original lots, in the same world at the physical horizon. The adapter reads
 committed cuts and never removes trees again.
 
-### Accepted delivery, invoice and explicit payment
+### Accepted delivery, invoice and actual contract cash
 
 An `EpisodeContract` joins the delivery-invoicing report to its final cumulative
 `CashReport`. The invoicing report must name the exact final custody snapshot.
@@ -42,18 +42,25 @@ contract, product and money declarations and the entire original event history
 as an unchanged prefix. Its through-time and knowledge time cannot move backward.
 Every invoice preserves its issuance facts, evidence and rounding proofs.
 
-Only unique explicit InvoicePayment receipts tied to those accepted-delivery
-invoices enter operating cash. An invoice, due date, recognized revenue or open
-receivable does not create cash. Advances and re-authored contract histories
-are outside this bridge. Uninvoiced deliveries and unpaid principal/holdback
-remain visible in terminal inventory. Report availability is retrospective and
-separate from each actor's decision-time observation.
+Unique actual Advance receipts and InvoicePayment receipts tied to those
+accepted-delivery invoices enter operating cash at their original settlement
+dates. An invoice, due date, recognized revenue or open receivable does not
+create cash. Invoice advance offsets consume the contract's available customer
+credit and reduce principal; they create no second receipt. Market conservation
+and exact event-prefix checks prevent overapplication or rewritten history.
+`reconcile_delivery_contract` admits a contract with no new invoices, including
+an advance-only history with empty custody, while preserving the same context,
+delivery and prior-invoice guards. Uninvoiced deliveries, unpaid principal/holdback
+and unapplied customer credit remain explicit in terminal inventory. Report
+availability is retrospective and separate from each actor's decision-time
+observation.
 
 ### Inherited receivables in a checked continuation
 
-The continued evaluator may supply a private context for fully invoiced source
-receivables. It first recomputes the complete original operating history. The
-tail must retain every original contract with unpaid principal or holdback.
+The continued evaluator may supply a private context for source receivables
+and customer advances. It first recomputes the complete original operating
+history. The tail must retain every original contract with unpaid principal,
+holdback or unapplied advance credit, even when no source wood or invoice exists.
 Collecting the original invoices may use the exact original delivery-invoicing
 report. Additional invoices require a refreshed delivery-invoicing report bound
 to the checked cumulative custody snapshot and extending the complete original
@@ -63,14 +70,14 @@ tail contracts still require their own complete tail custody joins.
 A checked contract extension preserves immutable terms, money definitions,
 the entire event prefix, original invoice facts and all prior receipts. New
 invoices may bill retained, previously uninvoiced deliveries on that same
-contract; advance credit remains unsupported. Every appended invoice, payment
-and recognition event must occur strictly after the source horizon, with the
+contract and apply its actual available advance credit. Every appended invoice,
+advance, payment and recognition event must occur strictly after the source horizon, with the
 entire financial extension checked under the remaining work budget. Only new
 receipt occurrences enter tail cash. Parent
-payments, including those at the handoff, can finance later work without entering
-revenue twice. Distinct payment occurrences may share documentary evidence.
-Unpaid final principal and holdback remain in terminal receivables and prevent
-complete value.
+cash receipts, including those at the handoff, can finance later work without
+entering revenue twice. Distinct occurrences may share documentary evidence.
+Unpaid final principal and holdback remain in terminal receivables; residual
+advance credit remains a customer obligation. Either prevents complete value.
 
 The market cash-extension proof binds both checked report digests and the
 partition boundary, and survives checked merges and DCF records. This scoped
@@ -101,7 +108,9 @@ receivables remain visible and withhold complete terminal value.
 
 When the source has no outstanding physical stock or uninvoiced delivery, an
 independent tail custody history remains supported. Reusing any source lot or
-ingress identity instead selects the cumulative extension checks. H ingress
+ingress identity instead selects the cumulative extension checks. A refreshed
+inherited invoicing admission also requires cumulative custody, so an
+advance-only empty source cannot supply an unproved later first invoice. H ingress
 chains must be unique, complete and connected; equal dates alone supply no
 ordering proof. Other same-H custody effects still need a supported ordering
 path and remain refused here.
@@ -118,8 +127,11 @@ not a bound on total ownership value and cannot, by itself, justify promotion.
 The report separately retains the exact terminal forest/clock/custody digests,
 per-stand physical stock summaries, active unsold lots with exact quantities,
 uninvoiced delivered-event identities, open invoice principal and holdback,
-and all regeneration obligation identities/statuses. These are unvalued assets
-and requirements; their absence from operating cash is explicit. A hard open
+per-contract unapplied advance balances,
+and all regeneration obligation identities/statuses. These are unvalued assets,
+customer obligations and requirements; their absence from operating cash is
+explicit. Customer credit is not assigned an inferred refund date, remedy or
+zero terminal value. A hard open
 regeneration requirement is not assigned an invented price. Stock-sensitive
 feasible continuation, once-only terminal liability assignment, full requirement
 assessment and absorption/disposition scoring remain separate work.
@@ -140,9 +152,12 @@ When an environment owns an `env::commerce` account, these declarations must
 equal the charges committed by its complete commercial step history: action
 identity, amount, settlement date, evidence and availability all match. Carry
 exclusion or interval charges must also match. The final book digest must equal
-the ending environment's account, and every credited payment must occur
-unchanged in an accepted episode contract replay. A payment that financed work
-cannot disappear from the retrospective score. Opening endowed cash is not
+the ending environment's account, and every credited cash receipt must occur
+unchanged in an accepted episode contract replay. For every actually funded contract,
+the complete retained funding report must be an exact prefix of the accepted
+final replay, preserving the original terms, price and event history. Cash that
+financed work cannot disappear or be attached to rewritten terms in the
+retrospective score. Opening endowed cash is not
 operating revenue. `recorded_commercial_costs` provides bounded, immutable
 expense/carry views for constructing a request; the evaluator independently
 checks the complete trace and custody joins.
@@ -177,6 +192,8 @@ policy, complete trace, endpoint, physical/custody/invoice/payment identities,
 expense and carry declarations, complete DCF input/output records, conservative
 operating bounds, terminal inventory and determinism. They are supplied
 execution receipts, not the authoritative sealed score format.
+The `unapplied_advances` inventory field is present only when customer credit
+remains, preserving ordinary no-credit record bytes.
 
 `tests/episode_cash.rs` exercises complete and unpaid payment paths, delayed
 settlement, unvalued terminal assets, source/context tampering, omitted/repeated

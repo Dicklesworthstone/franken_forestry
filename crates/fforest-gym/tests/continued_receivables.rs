@@ -293,7 +293,7 @@ fn changed_contract_terms_or_missing_original_payment_prefix_are_refused() {
 }
 
 #[test]
-fn inherited_contracts_cannot_add_invoices_or_turn_advances_into_sale_cash() {
+fn inherited_contracts_require_linked_invoices_and_retain_new_advance_obligations() {
     for advance in [false, true] {
         let mut run = ReceivableRun::new(ReceivableOptions::default());
         let mut events = run.later_events[0].clone();
@@ -321,10 +321,24 @@ fn inherited_contracts_cannot_add_invoices_or_turn_advances_into_sale_cash() {
             action,
         });
         run.later[0] = run.replay(&run.terms[0], &events, at(2033));
-        assert_eq!(
-            run.evaluate(false).unwrap_err().code().0,
-            if advance { 218 } else { 214 }
-        );
+        if advance {
+            let value = run.evaluate(false).unwrap();
+            assert!(value.total().is_none());
+            let obligations = &value
+                .tail()
+                .operating()
+                .terminal_inventory()
+                .unapplied_advances;
+            assert_eq!(obligations.len(), 1);
+            assert_eq!(obligations[0].unapplied.mantissa, 1);
+            assert_eq!(received(value.tail().operating()), gross(&run) + 1);
+            assert!(value.tail().incomplete().iter().any(|reason| matches!(
+                reason,
+                IncompleteValue::UnappliedAdvances { contracts: 1 }
+            )));
+        } else {
+            assert_eq!(run.evaluate(false).unwrap_err().code().0, 214);
+        }
     }
 }
 

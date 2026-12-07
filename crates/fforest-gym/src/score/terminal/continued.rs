@@ -449,7 +449,21 @@ fn cash_context<'a, S: Clone, T: Clone>(
     // An independent empty/new-stock tail remains valid when every source
     // physical asset was already delivered/disposed and invoiced. Any retained
     // physical identity instead requires the complete cumulative history.
+    // A refreshed inherited contract may issue its first invoice in the tail
+    // after an advance-only source with empty custody. That first sale still
+    // needs a checked physical extension from the exact source snapshot.
+    let source_admissions: BTreeMap<_, _> = source
+        .contracts
+        .iter()
+        .map(|contract| (contract.cash.contract(), contract.invoicing.digest()))
+        .collect();
+    let refreshed_contract = tail.contracts.iter().any(|later| {
+        source_admissions
+            .get(later.cash.contract())
+            .is_some_and(|earlier| *earlier != later.invoicing.digest())
+    });
     let cumulative_custody = custody_required
+        || refreshed_contract
         || tail
             .custody
             .seen_lot_ids()
@@ -479,17 +493,16 @@ fn cash_context<'a, S: Clone, T: Clone>(
     let mut parent_deliveries = BTreeMap::new();
     for contract in source.contracts {
         meter.checkpoint()?;
-        if contract
-            .cash
-            .invoices()
-            .iter()
-            .any(|invoice| invoice.open_principal().mantissa != 0 || invoice.held().mantissa != 0)
+        if (contract.cash.totals().unapplied_advance.mantissa != 0
+            || contract.cash.invoices().iter().any(|invoice| {
+                invoice.open_principal().mantissa != 0 || invoice.held().mantissa != 0
+            }))
             && !tail_contracts.contains(contract.cash.contract())
         {
             return Err(invalid(
                 218,
                 "continued.receivables",
-                "every outstanding source contract requires a complete final replay",
+                "every source contract with unpaid invoices or unapplied advances requires a complete final replay",
             ));
         }
         parent_contracts.insert(

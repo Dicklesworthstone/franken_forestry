@@ -112,6 +112,10 @@ fn incomplete(value: &IncompleteValue) -> Value {
             ("kind", Value::str("UnvaluedReceivables")),
             ("count", (*invoices as u64).to_value()),
         ]),
+        IncompleteValue::UnappliedAdvances { contracts } => obj([
+            ("kind", Value::str("UnvaluedAdvanceObligations")),
+            ("count", (*contracts as u64).to_value()),
+        ]),
         IncompleteValue::PendingReservations { reservations } => obj([
             ("kind", Value::str("UnvaluedCapacityCommitments")),
             ("count", (*reservations as u64).to_value()),

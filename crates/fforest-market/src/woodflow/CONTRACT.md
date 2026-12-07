@@ -308,6 +308,12 @@ supplies invoice identifiers, issue/availability dates, advance offset and evide
 delivery's lot, quantity or product. DeliveryInvoicingReport retains generated invoice-only events, immutable
 DeliveryInvoiceLinks and the exact CashReport, with source and result identities bound together.
 
+`reconcile_delivery_contract` accepts the same request with an empty new-invoice roster.
+It binds a complete supplied financial history to the current custody snapshot without
+generating invoices or cash. An advance-only history can therefore precede all deliveries:
+its actual receipt remains cash and its unapplied credit remains an explicit contract balance.
+`invoice_deliveries` still requires at least one new invoice and retains its existing bytes.
+
 DegradeRule binds edition, product, stage, causal UTC cut season, quantity denominator, exact threshold/rate curve,
 evidence and either SimOnly or one complete WorldKind. DegradationReport retains every original cohort and one
 OriginalProduct exact factor, explicit lower-product Reprice, Expired or Indeterminate outcome per cohort.
@@ -334,6 +340,15 @@ outlet, product and full quantity/money contexts must agree. Input shapes are bo
 and adapter validation and contract replay share the supplied work limit. A refusal returns no partial
 invoices. The adapter creates neither recognition nor cash; only explicit prior financial events
 can supply those effects. Cross-contract and persistent duplicate detection still require a ledger.
+
+Reconciliation runs the same delivered-sale, measured-price, world, snapshot, quantity/money
+and prior-invoice physical checks. It preserves the supplied events exactly, so rebinding an
+advance or payment cannot create another receipt. Because no new invoice can carry an evidence
+ceiling, reconciliation refuses a prior invoiced history whose cash-replay evidence exceeds
+its checked delivery/outlet evidence. An advance-only history has no physical-delivery ceiling
+to infer. Existing invoice-derived histories reconcile with their original event prefixes.
+These checks do not establish full delivery promises, contractual performance, bank verification,
+refund timing, escrow rights or legal discharge; those are outside the supplied contract model.
 
 The merchandising compiler requires usable length + trim + kerf to equal the consumed stem interval.
 Every supplied candidate, price and waste row is validated, including unused or ineligible alternatives.

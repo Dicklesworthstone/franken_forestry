@@ -152,6 +152,13 @@ pub struct TerminalReceivable {
     pub held: Money,
     pub due_at: ForestTime,
 }
+/// Actual customer cash still awaiting a delivery-backed invoice application.
+/// No refund date, legal remedy or value for this obligation is inferred.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TerminalAdvance {
+    pub contract: ContractId,
+    pub unapplied: Money,
+}
 #[derive(Clone, Debug, PartialEq)]
 pub struct TerminalInventory {
     pub at: ForestTime,
@@ -162,6 +169,7 @@ pub struct TerminalInventory {
     pub unsold_wood: Vec<TerminalWoodLot>,
     pub uninvoiced_deliveries: Vec<Digest32>,
     pub receivables: Vec<TerminalReceivable>,
+    pub unapplied_advances: Vec<TerminalAdvance>,
     pub regeneration: Vec<PlantByObligation>,
 }
 
@@ -542,7 +550,7 @@ pub(super) fn evaluate_operating_cash_scoped<S: Clone>(
     }
     // Costs and funding already committed by the annual commercial kernel
     // cannot be replaced by cheaper or unrelated retrospective scoring inputs.
-    commerce::validate(request, continuation, &mut meter)?;
+    commerce::validate(request, continuation, &mut meter, work_limit)?;
     if request.custody.context().world() != &endpoint.basis.world
         || request.custody.at() != horizon
         || request.custody.as_of() > request.report_at
@@ -661,6 +669,7 @@ pub(super) fn evaluate_operating_cash_scoped<S: Clone>(
     let mut contract_ids = BTreeSet::new();
     let mut cash_sets = Vec::new();
     let mut receivables = Vec::new();
+    let mut unapplied_advances = Vec::new();
     for c in request.contracts {
         meter.checkpoint()?;
         let inherited =
@@ -774,12 +783,11 @@ pub(super) fn evaluate_operating_cash_scoped<S: Clone>(
                 })
                 || !invoices.insert(invoice.invoice())
                 || !invoiced_deliveries.insert(invoice.operational_source())
-                || invoice.advance_offset().mantissa != 0
             {
                 return Err(invalid(
                     214,
                     "episode.invoice",
-                    "invoice is detached, changed, duplicated or uses unsupported advance credit",
+                    "invoice is detached, changed or duplicated",
                 ));
             }
             if invoice.open_principal().mantissa != 0 || invoice.held().mantissa != 0 {
@@ -793,6 +801,12 @@ pub(super) fn evaluate_operating_cash_scoped<S: Clone>(
                 });
             }
         }
+        if c.cash.totals().unapplied_advance.mantissa != 0 {
+            unapplied_advances.push(TerminalAdvance {
+                contract: c.cash.contract().clone(),
+                unapplied: c.cash.totals().unapplied_advance.clone(),
+            });
+        }
         let prior_receipts: BTreeMap<_, _> = admitted
             .receipts()
             .iter()
@@ -801,18 +815,21 @@ pub(super) fn evaluate_operating_cash_scoped<S: Clone>(
         let mut retained = BTreeSet::new();
         for receipt in c.cash.receipts() {
             let linked = receipt.invoice().and_then(|invoice| initial.get(&invoice));
-            if receipt.kind() != CashReceiptKind::InvoicePayment
-                || !linked.is_some_and(|invoice| {
+            let admitted_receipt = match receipt.kind() {
+                CashReceiptKind::Advance => {
+                    receipt.invoice().is_none() && receipt.operational_source().is_none()
+                }
+                CashReceiptKind::InvoicePayment => linked.is_some_and(|invoice| {
                     receipt.operational_source() == Some(invoice.operational_source())
                         && (inherited.is_some()
                             || delivered.contains(&invoice.operational_source()))
-                })
-                || !receipt_sources.insert(receipt.source_id())
-            {
+                }),
+            };
+            if !admitted_receipt || !receipt_sources.insert(receipt.source_id()) {
                 return Err(invalid(
                     218,
                     "episode.payment",
-                    "payments require unique occurrences and an accepted-delivery invoice",
+                    "cash requires unique occurrences and either an actual advance or an accepted-delivery invoice payment",
                 ));
             }
             if let Some(old) = prior_receipts.get(&receipt.source_id()) {
@@ -1040,9 +1057,13 @@ pub(super) fn evaluate_operating_cash_scoped<S: Clone>(
             .copied()
             .collect(),
         receivables,
+        unapplied_advances,
         regeneration: env.obligations().to_vec(),
     };
     inventory.receivables.sort_by_key(|r| r.invoice);
+    inventory
+        .unapplied_advances
+        .sort_by(|a, b| a.contract.cmp(&b.contract));
     let mut result = OperatingCashReport {
         environment: env.binding(),
         policy: env.policy_identity(),

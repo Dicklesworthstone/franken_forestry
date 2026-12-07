@@ -195,6 +195,7 @@ pub(super) fn validate<S: Clone>(
     request: &OperatingCashRequest<'_, S>,
     continuation: Option<&ContinuationCashContext<'_>>,
     meter: &mut WorkMeter<'_>,
+    work_limit: u64,
 ) -> Result<(), EpisodeCashError> {
     let present = request.steps.iter().any(|step| step.commerce().is_some());
     let book = match (request.environment.commerce(), present) {
@@ -319,6 +320,42 @@ pub(super) fn validate<S: Clone>(
             }
         }
     }
+    if book.funded_reports().next().is_some() {
+        meter.step_solver_iters(request.contracts.len() as u64)?;
+        let current: BTreeMap<_, _> = request
+            .contracts
+            .iter()
+            .map(|contract| (contract.cash.contract(), contract.cash))
+            .collect();
+        for funded in book.funded_reports() {
+            meter.checkpoint()?;
+            let later = current
+                .get(funded.contract())
+                .copied()
+                .or_else(|| {
+                    continuation
+                        .and_then(|parent| parent.parent_contracts.get(funded.contract()))
+                        .map(|contract| contract.cash)
+                })
+                .ok_or_else(|| {
+                    invalid(
+                        218,
+                        "episode.commerce.funding_history",
+                        "every funded contract needs a checked final financial replay",
+                    )
+                })?;
+            // A parent can cover an unchanged inherited funding report. A new
+            // tail report cannot fall back to an older parent: complete prefix
+            // and monotone through/as-of admission refuse that substitution.
+            let used = record::check_replay_extension(
+                funded,
+                later,
+                work_limit.min(meter.remaining().solver_iters),
+            )?;
+            meter.step_solver_iters(used)?;
+        }
+    }
+
     meter.checkpoint()?;
     Ok(())
 }

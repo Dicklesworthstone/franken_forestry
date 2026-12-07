@@ -15,7 +15,7 @@ use fforest_core::{
     units::{ExactValue, ProductClass, QuantityKind, UnitRegistry},
 };
 use fforest_market::{
-    contracts::{CashReceipt, CashReceiptKind, CashReport},
+    contracts::{CashReceipt, CashReport},
     value::dcf::ValueSource,
 };
 use std::{collections::BTreeMap, sync::Arc};
@@ -152,6 +152,11 @@ pub struct CommerceState {
     credits: BTreeMap<Digest32, CommercialCredit>,
     credit_sources: BTreeMap<Digest32, Digest32>,
     report_times: BTreeMap<ContractId, (ForestTime, ForestTime)>,
+    // Retain the exact declarations/history used to fund operations from the
+    // first credited report. A later first advance must not reset terms from
+    // an earlier invoice payment. Annual clones share immutable reports.
+    funding_reports: BTreeMap<ContractId, Arc<CashReport>>,
+    funding_report_bytes: usize,
     at: ForestTime,
     digest: Digest32,
 }
@@ -160,6 +165,8 @@ impl CommerceState {
     /// history remains work even when this decision brings no additional reports.
     pub(super) fn retained_work(&self) -> u64 {
         (self.reservations.len() + self.credits.len() + self.report_times.len()) as u64
+            + self.funding_reports.len() as u64
+            + self.funding_report_bytes as u64
     }
     pub fn balance(&self) -> &Money {
         &self.balance
@@ -169,6 +176,12 @@ impl CommerceState {
     }
     pub fn credited_receipts(&self) -> impl Iterator<Item = &CommercialCredit> {
         self.credits.values()
+    }
+    /// Latest exact replay retained for every contract that funded this account.
+    /// Final scoring must extend these declarations and events, including
+    /// terms established by invoice payments before any later advance.
+    pub fn funded_reports(&self) -> impl Iterator<Item = &CashReport> {
+        self.funding_reports.values().map(Arc::as_ref)
     }
     pub fn at(&self) -> ForestTime {
         self.at
@@ -714,11 +727,78 @@ impl CommerceState {
             credits: BTreeMap::new(),
             credit_sources: BTreeMap::new(),
             report_times: BTreeMap::new(),
+            funding_reports: BTreeMap::new(),
+            funding_report_bytes: 0,
             at: opening,
             digest: Digest32::default(),
         };
         state.digest = record::state(&state)?;
         Ok(state)
+    }
+
+    fn retain_funding_report(
+        &mut self,
+        report: &CashReport,
+        meter: &mut WorkMeter<'_>,
+    ) -> Result<(), CommerceError> {
+        let previous = self.funding_reports.get(report.contract());
+        if previous.is_none() && report.receipts().is_empty() {
+            return Ok(());
+        }
+        let bytes = report
+            .inputs_p8()
+            .len()
+            .checked_add(report.p8_bytes().len())
+            .ok_or_else(|| {
+                invalid(
+                    624,
+                    "commerce.funding_history",
+                    "funded report size overflow",
+                )
+            })?;
+        let old_bytes = previous.map_or(0, |old| old.inputs_p8().len() + old.p8_bytes().len());
+        let retained = self
+            .funding_report_bytes
+            .checked_sub(old_bytes)
+            .and_then(|total| total.checked_add(bytes))
+            .filter(|total| *total <= MAX_COMMERCIAL_BYTES)
+            .ok_or_else(|| {
+                invalid(
+                    624,
+                    "commerce.funding_history",
+                    "retained funding reports exceed byte ceiling",
+                )
+            })?;
+        if previous.is_none() && self.funding_reports.len() >= MAX_COMMERCIAL_CAPACITIES {
+            return Err(invalid(
+                624,
+                "commerce.funding_history",
+                "funded contract history exceeds row ceiling",
+            ));
+        }
+        if let Some(previous) = previous {
+            let compared = (previous.inputs_p8().len() as u64)
+                .saturating_add(report.inputs_p8().len() as u64)
+                .saturating_mul(2)
+                .saturating_add(previous.receipts().len() as u64)
+                .saturating_add(report.receipts().len() as u64);
+            meter.step_solver_iters(compared)?;
+            report.check_replay_extension(previous).map_err(|error| {
+                invalid(
+                    error.code().0,
+                    "commerce.funding_history",
+                    "a funded contract must retain its original declarations, events and receipts",
+                )
+            })?;
+        }
+        // Reserve retained input/result bytes before cloning any report. The
+        // caller stages this whole account, so a later failure discards both
+        // this checkpoint and provisional cash/physical changes.
+        meter.step_solver_iters(bytes as u64)?;
+        self.funding_reports
+            .insert(report.contract().clone(), Arc::new(report.clone()));
+        self.funding_report_bytes = retained;
+        Ok(())
     }
 
     fn credit(
@@ -813,15 +893,13 @@ impl CommerceState {
                     ));
                 }
             }
+            self.retain_funding_report(report, meter)?;
             for receipt in report.receipts() {
                 meter.checkpoint()?;
-                if receipt.kind() != CashReceiptKind::InvoicePayment {
-                    return Err(invalid(
-                        606,
-                        "commerce.credits",
-                        "only actual invoice payment receipts fund this operating account",
-                    ));
-                }
+                // Both variants are actual cash, produced only by the checked
+                // contract replay. Invoice applications consume advance credit
+                // inside that replay; they never produce another receipt or
+                // debit this spendable balance a second time.
                 if receipt.event() == Digest32::default()
                     || receipt.source_id() == Digest32::default()
                     || receipt.evidence().source.digest == Digest32::default()
@@ -838,7 +916,7 @@ impl CommerceState {
                     return Err(invalid(
                         108,
                         "commerce.credits",
-                        "payment is outside the already available episode interval",
+                        "cash receipt is outside the already available episode interval",
                     ));
                 }
                 if let Some(old) = self.credits.get(&receipt.event()) {

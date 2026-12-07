@@ -256,12 +256,37 @@ fn delivered<'a>(
 
 /// Append new delivery-derived invoices and run the existing exact contract
 /// replay. No partial events or financial report are returned on refusal.
-/// A nonempty new-invoice roster is required; use replay_contract_cash directly
-/// for a replay containing only previously supplied events.
+/// A nonempty new-invoice roster is required; use reconcile_delivery_contract
+/// to bind previously supplied financial events to a current custody snapshot.
 pub fn invoice_deliveries(
     request: &DeliveryInvoicingRequest<'_>,
     context: &ContractContext<'_>,
     work_limit: u64,
+) -> Result<DeliveryInvoicingReport, HaulError> {
+    evaluate_delivery_contract(request, context, work_limit, true)
+}
+
+/// Reconcile a complete supplied delivered-sale history without issuing a new
+/// invoice. `invoices` must be empty. Every prior invoice must still match an
+/// exact accepted delivery retained in the supplied custody snapshot.
+///
+/// Actual advances may precede every delivery: their receipts and unapplied
+/// credit remain explicit in the checked cash report, with no generated cash,
+/// invoice or physical effect. This binds supplied history to custody, not
+/// full contractual performance, signed authority or bank reconciliation.
+pub fn reconcile_delivery_contract(
+    request: &DeliveryInvoicingRequest<'_>,
+    context: &ContractContext<'_>,
+    work_limit: u64,
+) -> Result<DeliveryInvoicingReport, HaulError> {
+    evaluate_delivery_contract(request, context, work_limit, false)
+}
+
+fn evaluate_delivery_contract(
+    request: &DeliveryInvoicingRequest<'_>,
+    context: &ContractContext<'_>,
+    work_limit: u64,
+    append_invoices: bool,
 ) -> Result<DeliveryInvoicingReport, HaulError> {
     WorkBudget::new(work_limit)?;
     let total_events = request
@@ -269,11 +294,18 @@ pub fn invoice_deliveries(
         .len()
         .checked_add(request.invoices.len())
         .ok_or_else(|| limit("event roster overflow"))?;
-    if request.invoices.is_empty() {
+    if append_invoices && request.invoices.is_empty() {
         return Err(HaulError::new(
             110,
             "delivery.invoicing.invoices",
             "supply at least one new delivery invoice",
+        ));
+    }
+    if !append_invoices && !request.invoices.is_empty() {
+        return Err(HaulError::new(
+            110,
+            "delivery.reconciliation.invoices",
+            "reconciliation cannot issue invoices; use invoice_deliveries for new instructions",
         ));
     }
     if total_events > MAX_CONTRACT_EVENTS || request.invoices.len() > MAX_CONTRACT_INVOICES {
@@ -351,6 +383,8 @@ pub fn invoice_deliveries(
     )
     .map_err(contract_error)?;
     let prior_work = prior.work_used();
+    let prior_class = prior.evidence().clone();
+    let has_prior_invoices = !prior.invoices().is_empty();
     let replay_budget = replay_budget
         .checked_sub(prior_work)
         .filter(|n| *n > 0)
@@ -418,6 +452,19 @@ pub fn invoice_deliveries(
             }
             billed_lots.insert(exit.lot().id());
             prior_physical_class = evidence::meet(&prior_physical_class, exit.lot().evidence());
+        }
+    }
+    if !append_invoices && has_prior_invoices {
+        let ceiling = evidence::meet(&prior_physical_class, &request.outlet_evidence.class);
+        if evidence::meet(&prior_class, &ceiling) != prior_class {
+            // Appending an invoice carries this ceiling into its generated
+            // event. Reconciliation has no new event and must preserve the
+            // complete original prefix, so it refuses an overstated history.
+            return Err(HaulError::new(
+                214,
+                "delivery.reconciliation.evidence",
+                "prior financial history exceeds its checked physical delivery evidence",
+            ));
         }
     }
     let mut generated = Vec::with_capacity(request.invoices.len());

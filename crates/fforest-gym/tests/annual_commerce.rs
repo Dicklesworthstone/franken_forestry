@@ -484,7 +484,10 @@ fn retained_cash_history_is_metered_without_new_cash_input() {
         StepFailure::Stopped(KernelStop::BudgetExhausted { .. })
     ));
     unchanged(&funded, before);
-    control.budget.solver_iters = 2;
+    // One receipt, one watermark, and the immutable report whose declarations
+    // and complete financial history funded the account must all be retained.
+    control.budget.solver_iters =
+        3 + report.inputs_p8().len() as u64 + report.p8_bytes().len() as u64;
     let receipt = take(advance(&mut funded, &control).unwrap());
     assert_eq!(receipt.remaining_budget().solver_iters, 0);
     assert!(receipt.commerce().unwrap().credits().is_empty());

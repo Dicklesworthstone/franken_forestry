@@ -180,6 +180,46 @@ fn bill(
     )
 }
 
+fn reconcile(
+    f: &Fixture,
+    state: &CustodyState,
+    terms: &ContractTerms,
+    prior: &[ContractEvent],
+) -> Result<DeliveryInvoicingReport, HaulError> {
+    reconcile_delivery_contract(
+        &DeliveryInvoicingRequest {
+            custody: state,
+            terms,
+            outlet: &NodeRef::new("mill").unwrap(),
+            outlet_evidence: &proof(700),
+            prior_events: prior,
+            invoices: &[],
+            through: at(10),
+            as_of: at(10),
+        },
+        &f.context(),
+        DEFAULT_WORK_LIMIT,
+    )
+}
+
+fn empty_custody(f: &Fixture) -> CustodyState {
+    CustodyState::new(
+        CustodyContext::new(
+            f.terms().world,
+            MeasUnit(4),
+            f.measure.clone(),
+            &f.quantities,
+        )
+        .unwrap(),
+        at(0),
+        at(0),
+        &[],
+        &f.quantities,
+        DEFAULT_WORK_LIMIT,
+    )
+    .unwrap()
+}
+
 #[test]
 fn accepted_custody_drives_exact_invoice_with_no_retyped_quantity_or_cash() {
     let f = Fixture::new();
@@ -357,7 +397,16 @@ fn renamed_ancestor_aggregate_and_changed_prior_invoice_sources_are_refused() {
     let second = instruction(&f, 2, 502);
     let mut renamed = first.generated_events()[0].clone();
     renamed.source_id = id(999_999);
-    assert!(bill(&f, &state, &f.terms(), std::slice::from_ref(&second), &[renamed]).is_err());
+    assert!(
+        bill(
+            &f,
+            &state,
+            &f.terms(),
+            std::slice::from_ref(&second),
+            &[renamed]
+        )
+        .is_err()
+    );
     for change in 0..4 {
         let mut bad = first.generated_events()[0].clone();
         let ContractAction::IssueInvoice {
@@ -392,10 +441,16 @@ fn renamed_ancestor_aggregate_and_changed_prior_invoice_sources_are_refused() {
             }
         }
         assert_eq!(
-            bill(&f, &state, &f.terms(), std::slice::from_ref(&second), &[bad])
-                .unwrap_err()
-                .code()
-                .0,
+            bill(
+                &f,
+                &state,
+                &f.terms(),
+                std::slice::from_ref(&second),
+                &[bad]
+            )
+            .unwrap_err()
+            .code()
+            .0,
             218
         );
     }
@@ -643,4 +698,417 @@ fn later_invoice_failure_returns_no_partial_result_and_preserves_custody() {
     second.advance_offset = f.money(1); // no actual advance was supplied
     assert!(bill(&f, &state, &f.terms(), &[first, second], &[]).is_err());
     assert_eq!(state.digest().unwrap(), before);
+}
+
+#[test]
+fn advance_only_history_binds_empty_custody_without_inventing_an_invoice_or_delivery() {
+    let f = Fixture::new();
+    let state = empty_custody(&f);
+    let terms = f.terms();
+    let prior = [f.event(
+        1,
+        0,
+        ContractAction::Advance {
+            cash: f.money(1000),
+        },
+    )];
+    let report = reconcile_delivery_contract(
+        &DeliveryInvoicingRequest {
+            custody: &state,
+            terms: &terms,
+            outlet: &NodeRef::new("mill").unwrap(),
+            // No invoice depends on this future outlet association yet.
+            outlet_evidence: &ContractEvidence {
+                class: EvidenceClass::Assertion,
+                ..proof(700)
+            },
+            prior_events: &prior,
+            invoices: &[],
+            through: at(10),
+            as_of: at(10),
+        },
+        &f.context(),
+        DEFAULT_WORK_LIMIT,
+    )
+    .unwrap();
+    assert_eq!(report.custody(), state.digest().unwrap());
+    assert!(report.generated_events().is_empty());
+    assert!(report.links().is_empty());
+    assert!(report.cash_report().invoices().is_empty());
+    assert!(state.active_lots().is_empty() && state.exits().is_empty());
+    let cash = report.cash_report();
+    assert_eq!(cash.evidence(), &EvidenceClass::Assumed);
+    assert_eq!(cash.totals().actual_cash, f.money(1000));
+    assert_eq!(cash.totals().unapplied_advance, f.money(1000));
+    assert_eq!(cash.totals().advances_applied, f.money(0));
+    assert_eq!(cash.receipts().len(), 1);
+    assert_eq!(cash.receipts()[0].kind(), CashReceiptKind::Advance);
+    assert!(cash.receipts()[0].invoice().is_none());
+    assert!(cash.receipts()[0].operational_source().is_none());
+    assert_eq!(cash.cashflows()[0].settlement_at, at(0));
+    let direct = replay_contract_cash(
+        &CashReplayRequest {
+            terms: &terms,
+            events: &prior,
+            through: at(10),
+            as_of: at(10),
+        },
+        &f.context(),
+        DEFAULT_WORK_LIMIT,
+    )
+    .unwrap();
+    assert_eq!(cash.p8_bytes(), direct.p8_bytes());
+    assert_eq!(cash.inputs_p8(), direct.inputs_p8());
+    assert_eq!(
+        bill(&f, &state, &terms, &[], &prior).unwrap_err().code().0,
+        110
+    );
+}
+
+#[test]
+fn reconciled_advance_remains_one_cash_receipt_when_later_consumed_by_an_invoice() {
+    let f = Fixture::new();
+    let terms = f.terms();
+    let prior = [f.event(
+        1,
+        0,
+        ContractAction::Advance {
+            cash: f.money(1000),
+        },
+    )];
+    let opening = reconcile(&f, &empty_custody(&f), &terms, &prior).unwrap();
+    let state = custody(&f, Second::Rejected);
+    let mut new = instruction(&f, 1, 501);
+    new.advance_offset = f.money(1000);
+    let billed = bill(&f, &state, &terms, &[new], &prior).unwrap();
+    let mut events = prior.to_vec();
+    events.extend_from_slice(billed.generated_events());
+    let checked = reconcile(&f, &state, &terms, &events).unwrap();
+    assert_eq!(
+        checked.cash_report().cashflows(),
+        opening.cash_report().cashflows()
+    );
+    assert_eq!(checked.cash_report().totals().actual_cash, f.money(1000));
+    assert_eq!(
+        checked.cash_report().totals().advances_applied,
+        f.money(1000)
+    );
+    assert_eq!(checked.cash_report().totals().unapplied_advance, f.money(0));
+    assert_eq!(
+        checked.cash_report().totals().open_principal,
+        f.money(59_000)
+    );
+    assert_eq!(
+        checked.cash_report().p8_bytes(),
+        billed.cash_report().p8_bytes()
+    );
+    assert!(checked.generated_events().is_empty() && checked.links().is_empty());
+}
+
+#[test]
+fn existing_invoices_and_payments_reconcile_without_regenerating_their_events() {
+    let f = Fixture::new();
+    let state = custody(&f, Second::Delivered);
+    let terms = f.terms();
+    let billed = bill(&f, &state, &terms, &[instruction(&f, 1, 501)], &[]).unwrap();
+    let mut events = billed.generated_events().to_vec();
+    events.push(f.event(
+        2,
+        6,
+        ContractAction::Payment {
+            invoice: id(10_001),
+            principal: f.money(60_000),
+            holdback_release: f.money(0),
+        },
+    ));
+    let report = reconcile(&f, &state, &terms, &events).unwrap();
+    assert!(report.generated_events().is_empty() && report.links().is_empty());
+    assert_eq!(report.cash_report().invoices().len(), 1);
+    assert_eq!(report.cash_report().receipts().len(), 1);
+    assert_eq!(report.cash_report().totals().open_principal, f.money(0));
+    let direct = replay_contract_cash(
+        &CashReplayRequest {
+            terms: &terms,
+            events: &events,
+            through: at(10),
+            as_of: at(10),
+        },
+        &f.context(),
+        DEFAULT_WORK_LIMIT,
+    )
+    .unwrap();
+    assert_eq!(report.cash_report(), &direct);
+}
+
+#[test]
+fn rebind_to_a_later_custody_snapshot_adds_no_cash_or_financial_events() {
+    let f = Fixture::new();
+    let state = empty_custody(&f);
+    let terms = f.terms();
+    let prior = [f.event(
+        1,
+        0,
+        ContractAction::Advance {
+            cash: f.money(1000),
+        },
+    )];
+    let original = reconcile(&f, &state, &terms, &prior).unwrap();
+    let later = replay_custody(
+        &state,
+        &CustodyBatch {
+            world: terms.world.clone(),
+            through: at(20),
+            as_of: at(20),
+            events: vec![],
+        },
+        &f.quantities,
+        DEFAULT_WORK_LIMIT,
+    )
+    .unwrap()
+    .into_next_state();
+    let rebound = reconcile_delivery_contract(
+        &DeliveryInvoicingRequest {
+            custody: &later,
+            terms: &terms,
+            outlet: &NodeRef::new("mill").unwrap(),
+            outlet_evidence: &proof(700),
+            prior_events: &prior,
+            invoices: &[],
+            through: at(20),
+            as_of: at(20),
+        },
+        &f.context(),
+        DEFAULT_WORK_LIMIT,
+    )
+    .unwrap();
+    assert_ne!(rebound.custody(), original.custody());
+    assert_ne!(rebound.digest(), original.digest());
+    assert_eq!(
+        rebound.cash_report().receipts(),
+        original.cash_report().receipts()
+    );
+    assert_eq!(
+        rebound.cash_report().cashflows(),
+        original.cash_report().cashflows()
+    );
+    assert_eq!(
+        rebound.cash_report().totals(),
+        original.cash_report().totals()
+    );
+    assert!(rebound.generated_events().is_empty() && rebound.links().is_empty());
+    rebound
+        .cash_report()
+        .check_continuation_extension(original.cash_report(), DEFAULT_WORK_LIMIT)
+        .unwrap();
+}
+
+#[test]
+fn reconciliation_rechecks_every_prior_invoice_against_exact_retained_delivery() {
+    let f = Fixture::new();
+    let state = custody(&f, Second::Delivered);
+    let terms = f.terms();
+    let billed = bill(&f, &state, &terms, &[instruction(&f, 1, 501)], &[]).unwrap();
+    for mutation in 0..3 {
+        let mut prior = billed.generated_events().to_vec();
+        if mutation == 0 {
+            prior[0].source_id = id(999);
+        } else if let ContractAction::IssueInvoice {
+            basis: InvoiceBasis::Measured { quantity, kind, .. },
+            ..
+        } = &mut prior[0].action
+        {
+            if mutation == 1 {
+                *quantity = f.quantity(601);
+            } else {
+                *kind = MeasurementSource::Scale;
+            }
+        }
+        assert_eq!(
+            reconcile(&f, &state, &terms, &prior).unwrap_err().code().0,
+            [210, 218, 160][mutation]
+        );
+    }
+    let second = bill(&f, &state, &terms, &[instruction(&f, 2, 502)], &[]).unwrap();
+    assert_eq!(
+        reconcile(
+            &f,
+            &custody(&f, Second::Rejected),
+            &terms,
+            second.generated_events()
+        )
+        .unwrap_err()
+        .code()
+        .0,
+        210
+    );
+}
+
+#[test]
+fn reconciliation_keeps_world_price_form_snapshot_and_context_guards_without_invoices() {
+    let f = Fixture::new();
+    let state = empty_custody(&f);
+    let prior = [f.event(
+        1,
+        0,
+        ContractAction::Advance {
+            cash: f.money(1000),
+        },
+    )];
+    let mut terms = f.terms();
+    terms.world = WorldKind::Shadow {
+        tenant: TenantId::new("foreign").unwrap(),
+    };
+    assert_eq!(
+        reconcile(&f, &state, &terms, &prior).unwrap_err().code().0,
+        114
+    );
+    terms = f.terms();
+    terms.form = SaleForm::PayAsCut;
+    assert_eq!(
+        reconcile(&f, &state, &terms, &prior).unwrap_err().code().0,
+        160
+    );
+    terms = f.terms();
+    terms.price = ContractPrice::LumpSum {
+        amount: f.money(1000),
+    };
+    assert_eq!(
+        reconcile(&f, &state, &terms, &prior).unwrap_err().code().0,
+        160
+    );
+    terms = f.terms();
+    terms.available_at = at(11);
+    assert_eq!(
+        reconcile(&f, &state, &terms, &prior).unwrap_err().code().0,
+        108
+    );
+    let terms = f.terms();
+    let closed = custody(&f, Second::Delivered);
+    for (through, as_of) in [(at(2), at(10)), (at(10), at(2))] {
+        assert_eq!(
+            reconcile_delivery_contract(
+                &DeliveryInvoicingRequest {
+                    custody: &closed,
+                    terms: &terms,
+                    outlet: &NodeRef::new("mill").unwrap(),
+                    outlet_evidence: &proof(700),
+                    prior_events: &prior,
+                    invoices: &[],
+                    through,
+                    as_of,
+                },
+                &f.context(),
+                DEFAULT_WORK_LIMIT
+            )
+            .unwrap_err()
+            .code()
+            .0,
+            108
+        );
+    }
+    let wrong_money = [f.event(
+        1,
+        0,
+        ContractAction::Advance {
+            cash: Money::from_minor_units(
+                1000,
+                FaUnitRef {
+                    code: "CAD".into(),
+                    version: 0,
+                },
+                f.basis,
+                &f.bases,
+                &f.currencies,
+            )
+            .unwrap(),
+        },
+    )];
+    assert!(reconcile(&f, &state, &terms, &wrong_money).is_err());
+}
+
+#[test]
+fn reconciliation_refuses_new_invoice_instructions_and_exhausted_work_atomically() {
+    let f = Fixture::new();
+    let state = custody(&f, Second::Delivered);
+    let terms = f.terms();
+    let before = state.digest().unwrap();
+    let invoices = [instruction(&f, 1, 501)];
+    assert_eq!(
+        reconcile_delivery_contract(
+            &DeliveryInvoicingRequest {
+                custody: &state,
+                terms: &terms,
+                outlet: &NodeRef::new("mill").unwrap(),
+                outlet_evidence: &proof(700),
+                prior_events: &[],
+                invoices: &invoices,
+                through: at(10),
+                as_of: at(10),
+            },
+            &f.context(),
+            DEFAULT_WORK_LIMIT
+        )
+        .unwrap_err()
+        .code()
+        .0,
+        110
+    );
+    let billed = bill(&f, &state, &terms, &invoices, &[]).unwrap();
+    let checked = reconcile(&f, &state, &terms, billed.generated_events()).unwrap();
+    assert_eq!(
+        reconcile_delivery_contract(
+            &DeliveryInvoicingRequest {
+                custody: &state,
+                terms: &terms,
+                outlet: &NodeRef::new("mill").unwrap(),
+                outlet_evidence: &proof(700),
+                prior_events: billed.generated_events(),
+                invoices: &[],
+                through: at(10),
+                as_of: at(10),
+            },
+            &f.context(),
+            checked.work_used() - 1
+        )
+        .unwrap_err()
+        .code()
+        .0,
+        242
+    );
+    assert_eq!(state.digest().unwrap(), before);
+    let again = bill(&f, &state, &terms, &invoices, &[]).unwrap();
+    assert_eq!(again.p8_bytes(), billed.p8_bytes());
+    assert_eq!(again.inputs_p8(), billed.inputs_p8());
+}
+
+#[test]
+fn reconciliation_preserves_financial_prefix_or_refuses_overstated_delivery_evidence() {
+    let f = Fixture::new();
+    let state = custody_with(
+        &f,
+        Second::Delivered,
+        f.measure.clone(),
+        EvidenceClass::Assertion,
+    );
+    let terms = f.terms();
+    let billed = bill(&f, &state, &terms, &[instruction(&f, 1, 501)], &[]).unwrap();
+    let checked = reconcile(&f, &state, &terms, billed.generated_events()).unwrap();
+    assert_eq!(checked.cash_report().evidence(), &EvidenceClass::Assertion);
+    assert_eq!(
+        checked.cash_report().inputs_p8(),
+        billed.cash_report().inputs_p8()
+    );
+    let mut overstated = billed.generated_events().to_vec();
+    overstated[0].evidence.class = EvidenceClass::Assumed;
+    assert_eq!(
+        reconcile(&f, &state, &terms, &overstated)
+            .unwrap_err()
+            .code()
+            .0,
+        214
+    );
+    // The existing append-invoice path still carries its physical ceiling in
+    // its new generated event, preserving its established behavior and bytes.
+    let appended = bill(&f, &state, &terms, &[instruction(&f, 2, 502)], &overstated).unwrap();
+    assert_eq!(appended.cash_report().evidence(), &EvidenceClass::Assertion);
 }

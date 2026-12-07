@@ -249,7 +249,7 @@ fn inventory(
             ("quantity", quantity_record(&l.quantity, registry)?),
         ]));
     }
-    Ok(obj([
+    let mut fields = vec![
         ("at", value.at.to_value()),
         ("forest", value.forest.to_value()),
         ("clock", value.clock.to_value()),
@@ -306,7 +306,26 @@ fn inventory(
             "regeneration",
             Value::Array(value.regeneration.iter().map(obligation).collect()),
         ),
-    ]))
+    ];
+    // Preserve the existing canonical records when no customer credit remains.
+    if !value.unapplied_advances.is_empty() {
+        fields.push((
+            "unapplied_advances",
+            Value::Array(
+                value
+                    .unapplied_advances
+                    .iter()
+                    .map(|advance| {
+                        obj([
+                            ("contract", advance.contract.to_value()),
+                            ("unapplied", advance.unapplied.to_value()),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ));
+    }
+    Ok(obj(fields))
 }
 fn decoded(bytes: &[u8]) -> Result<Value, EpisodeCashError> {
     canonical::decode(bytes)

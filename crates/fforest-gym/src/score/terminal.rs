@@ -378,6 +378,10 @@ pub enum IncompleteValue {
     Receivables {
         invoices: usize,
     },
+    /// Customer cash remains unapplied, with no assumed refund date or remedy.
+    UnappliedAdvances {
+        contracts: usize,
+    },
     /// Capacity commitments affect feasible continuation and are not priced by
     /// the current separable supplied forest tables.
     PendingReservations {
@@ -775,6 +779,11 @@ fn evaluate_episode_value_scoped<S: Clone>(
     if !inventory.receivables.is_empty() {
         incomplete.push(IncompleteValue::Receivables {
             invoices: inventory.receivables.len(),
+        });
+    }
+    if !inventory.unapplied_advances.is_empty() {
+        incomplete.push(IncompleteValue::UnappliedAdvances {
+            contracts: inventory.unapplied_advances.len(),
         });
     }
     if let Some(book) = request.environment.commerce()

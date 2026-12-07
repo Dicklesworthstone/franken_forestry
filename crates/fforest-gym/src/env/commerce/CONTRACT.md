@@ -16,11 +16,12 @@ Every expense is a supplied nonnegative total, including an explicit zero.
 Action costs settle at the opening decision; included carry settles at the
 closing boundary. Opening capital is a liquidity endowment, not episode income.
 
-The slice admits only actual InvoicePayment receipts from checked contract cash
-replays. Invoices, recognition, due dates and advances supply no funding here.
-The receipts are supplied occurrences, not bank authentication. The episode
-scorer separately ties credited occurrences to its physical custody, delivery,
-invoicing and payment chain.
+The slice admits actual Advance and InvoicePayment receipts from checked
+contract cash replays. Invoices, recognition and due dates supply no funding.
+Applying an invoice advance offset creates no receipt and does not debit cash
+again. The receipts are supplied occurrences, not bank authentication. The
+episode scorer separately ties credited occurrences and retained funded
+contract histories to its accepted custody, delivery, invoicing and cash chain.
 
 Reserve consumes the current declared node/product capacity window. It does not
 harvest, transport, deliver, invoice or transfer ownership. Sell and Measure
@@ -34,7 +35,8 @@ is inferred.
 CommercialBookSpec contains CommercialActionCost, CommercialCarry,
 CapacityWindow and OpeningReservation inputs. AnnualEnvironment::with_commerce
 attaches them only to a pristine original opening and changes its initial binding.
-CommerceState exposes immutable balance and pending-reservation views.
+CommerceState exposes immutable balance, pending-reservation and retained
+funding-report views.
 
 CommercialStepInput holds complete current CashReport replays.
 step_with_commerce uses a four-argument observer that can deliver the staged
@@ -53,6 +55,9 @@ registered FMT-GYMTRACE-1 digest domain. There is no restore-from-untrusted-byte
 API or new persisted format. The records do not claim the complete plan's
 eight-variant gym event trace. Discovery checkpoint/restore clones and binds the
 entire private account; evaluation-mode checkpoint restrictions stay intact.
+The funding-history cache is serialized only when actual cash has been admitted,
+preserving empty and unfunded account records. Both advance-funded and
+invoice-funded account digests bind their complete retained cash reports.
 
 ## Invariants and guards
 
@@ -74,6 +79,11 @@ reconciliation. A receipt event and its source occurrence are credited only once
 across contracts. Repeated unchanged historical receipts remain valid and add
 zero cash. A contract replay cannot retreat in time, change or omit any
 previously credited receipt, or reuse an occurrence under another contract.
+After an actual receipt funds a contract, the account retains its checked immutable
+CashReport. Later funding reports must extend its complete canonical inputs and
+event prefix, including when they contain no new receipt. Retrospective episode
+cash must likewise extend the retained funded report. An unchanged cash amount
+cannot substitute a different contract price, money definition or prior history.
 
 ### Exact practical capacity
 
@@ -105,8 +115,9 @@ scan is needed at each decision. Logical work charges cover input/history rows,
 quote candidates and capacity scans. Explicit capacity, cost, history and byte
 ceilings bound inputs and records. Exact arithmetic refuses overflow. All
 canonical row orders and logical action ordinals are deterministic.
-Retained reservations, credits and replay watermarks are charged before the
-owned snapshot is cloned, including steps with no new cash reports.
+Retained reservations, credits, replay watermarks and funding histories
+are charged before the owned snapshot is cloned, including steps with no new
+cash reports. Exact prefix comparisons use the remaining bounded work budget.
 
 ### Frozen future terms and inherited accounts
 
@@ -117,8 +128,8 @@ new rows cannot rewrite an interval before H, overlap an existing quote/window,
 change a node/product's basis or switch carry treatment. Included carry must
 cover the complete original-plus-tail interval.
 
-The actual handoff balance, reservation identities/times, credited occurrences
-and replay watermarks are inherited unchanged. The original payment lower bound
+The actual handoff balance, reservation identities/times, credited occurrences,
+funding histories and replay watermarks are inherited unchanged. The original payment lower bound
 is retained, so historical cumulative reports can be checked without crediting
 old payments again. No original opening cash is added at the fork. A continuation
 cannot attach a replacement account through with_commerce. See
@@ -157,7 +168,10 @@ No CLI or MCP verb. tests/annual_commerce.rs exercises actual growth and
 commercial commits, complete-batch overbooking, inherited commitments, exact
 scales and units, cash timing and replay integrity, actor feedback, raw-step
 bypass, checkpoint replay, atomic observation/cancellation failure and composed
-harvest guards. Existing annual, requirement and score suites remain regression
+harvest guards. `tests/continued_advances.rs` exercises actual zero-endowment
+source and tail operations funded by customer advances before delivery, followed
+by once-only cash scoring and invoice credit application. Existing annual,
+requirement and score suites remain regression
 checks. Broader gate and bead acceptance remains open.
 
 ## Split or retirement

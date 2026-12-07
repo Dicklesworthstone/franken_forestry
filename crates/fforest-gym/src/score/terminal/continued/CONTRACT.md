@@ -16,14 +16,14 @@ state inheritance. Requirements continuation owns proven pre-handoff clearcut
 history. This boundary recomputes both cash histories, checks their linkage,
 and constructs exact dated value and optional supplied-rule qualification.
 
-The supported financial scope requires no unsold wood or uninvoiced deliveries
-at the source handoff. Fully delivered and invoiced source receivables may be
-collected through exact cumulative contract replays in the tail. Those inherited
-contracts cannot add invoices, change their original custody admission or create
-advances. New tail contracts still require the tail's own actual custody history.
-Cross-handoff physical stock and arbitrary working-asset appraisal remain
-separate unfinished integrations. An inherited cash balance is spendable state,
-never new revenue.
+Unsold source wood and uninvoiced accepted deliveries can cross the handoff
+through an exact cumulative custody extension. Fully delivered and invoiced
+source receivables may be collected through exact cumulative contract replays
+in the tail. Those inherited contracts cannot add invoices, change their original
+custody admission or create advances. Fresh tail contracts can bill the retained
+accepted deliveries or later accepted deliveries of inherited stock. Arbitrary
+working-asset appraisal remains separate work. An inherited cash balance is
+spendable state, never new revenue.
 
 ## Public types and formats
 
@@ -58,6 +58,22 @@ receipt must match the source's first convention. Later model substitution is
 refused; heterogeneous frozen schedules are not inferred. Providers remain
 trusted supplied implementations, not authenticated sealer models.
 
+### Custody across the handoff
+
+Source unsold lots or uninvoiced accepted exits require a cumulative physical
+history. Any source lot or ingress identity retained by the tail also selects
+this path. The bounded market extension check preserves the original immutable
+origin and harvest receipts, the complete ordered event and exit prefixes, and
+retired IDs. New origins, physical events and harvest ingresses must be strictly
+after H. The tail preserves the original cohort clocks through delivery, split,
+merge and disposal; an equal-volume replacement or history reset refuses.
+
+The already evaluated source cuts plus the actual tail cuts cover the final
+ingress/origin roster exactly once. A completely disposed/delivered and invoiced
+source may instead precede a disjoint fresh tail custody history, preserving the
+existing receivable-only continuation path. New physical work exactly at H
+requires a future explicit same-time ordering proof and is outside this scope.
+
 ### Once-only accounting and terminal coverage
 
 Recompute source operating cash without applying a source-handoff table or
@@ -78,6 +94,13 @@ already counted in source remain funding-only. The checked cash-extension
 admission binds both replays and the cutoff even when no new payment occurs.
 New invoices or advances on an inherited contract refuse. Remaining final open
 principal or holdback stays visible as a receivable and withholds a total.
+
+Fresh tail contracts on inherited custody may invoice old uninvoiced delivery
+exits, or actual later deliveries of old stock. Their invoice, payment and
+recognition occurrences must be strictly after H. Source invoice coverage is
+retained even when a fully settled source contract is omitted from the tail.
+Only actual payments add cash; actual disposal adds none. Any final unsold stock,
+uninvoiced delivery or open receivable leaves value incomplete.
 
 Combine original dated source and tail cash with final tail table endpoints
 and only final outstanding future planting provisions before one outward
@@ -107,9 +130,10 @@ returns no report and mutates no source, tail, controller or financial state.
 Foreign handoffs, changed conventions, omitted outstanding source contracts,
 duplicate cash or replay differences use FFOREST-REF-218. Changed inherited
 invoice/contract provenance uses 214; newly introduced pre-cutoff cash uses 108.
-Unjoined/nested tails,
-incomplete histories or endpoints use 612. Unsupported inherited working assets
-use 190. Time/basis/resource failures use the existing 108/115/624 families.
+Unjoined/nested tails, incomplete histories or endpoints use 612. Detached or
+rewritten custody histories use 218; newly introduced physical or financial
+events at or before H use the child time refusals. Time/basis/resource failures
+use the existing 108/115/624 families.
 Child physical, requirement, monetary and cancellation refusals propagate.
 Missing final support returns an inspectable incomplete result, never zero.
 
@@ -134,10 +158,13 @@ common models, requirement linkage, missing coverage, replay and bounded work.
 `tests/continued_receivables.rs` exercises actual later settlement, retained
 partial balances, exact replay extensions, once-only funding and occurrence
 identity across the handoff.
+`tests/continued_inventory.rs` carries unsold and uninvoiced physical assets,
+settles them through actual tail events, retains missing coverage, and checks
+once-only source coverage and dated discounting.
 The parent gym/terminal gates and sealed admission remain separate.
 
 ## Split or retirement
 
-Moves with terminal. Future custody extensions and registered model schedules
+Moves with terminal. Future same-time custody ordering and registered model schedules
 must preserve these handoff, timing and once-only invariants before widening
 the supported financial or qualifying domain.

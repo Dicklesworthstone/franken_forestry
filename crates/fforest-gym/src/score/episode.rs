@@ -294,6 +294,9 @@ impl From<KernelStop> for EpisodeCashError {
 pub(super) struct ContinuationCashContext<'a> {
     pub valuation_at: ForestTime,
     pub opening: ForestTime,
+    /// Present only after the cumulative tail passed the immutable custody
+    /// extension check against the already evaluated source snapshot.
+    pub parent_custody: Option<&'a CustodyState>,
     pub parent_receipts: BTreeMap<(ContractId, Digest32), &'a CashReceipt>,
     pub parent_contracts: BTreeMap<ContractId, ContinuationContract<'a>>,
     pub parent_invoices: BTreeMap<Digest32, ContractId>,
@@ -390,7 +393,8 @@ pub(super) fn evaluate_operating_cash_scoped<S: Clone>(
     for c in request.contracts {
         rows = rows
             .saturating_add(c.cash.invoices().len())
-            .saturating_add(c.cash.receipts().len());
+            .saturating_add(c.cash.receipts().len())
+            .saturating_add(c.cash.recognitions().len());
         input_bytes = input_bytes
             .saturating_add(c.cash.p8_bytes().len())
             .saturating_add(c.invoicing.p8_bytes().len())
@@ -559,8 +563,15 @@ pub(super) fn evaluate_operating_cash_scoped<S: Clone>(
     }
     let custody_digest = request.custody.digest()?;
     let mut harvest_sources = BTreeSet::new();
-    let mut origin_lots = BTreeSet::new();
-    let mut ingresses = BTreeSet::new();
+    let parent_custody = continuation.and_then(|context| context.parent_custody);
+    let mut origin_lots: BTreeSet<_> = parent_custody
+        .into_iter()
+        .flat_map(|custody| custody.origin_lots().keys().copied())
+        .collect();
+    let mut ingresses: BTreeSet<_> = parent_custody
+        .into_iter()
+        .flat_map(|custody| custody.harvest_receipts().keys().copied())
+        .collect();
     for h in request.harvests {
         meter.checkpoint()?;
         let source = h.bucking.harvest().source;
@@ -633,7 +644,7 @@ pub(super) fn evaluate_operating_cash_scoped<S: Clone>(
         return Err(invalid(
             218,
             "episode.harvest",
-            "cut/ingress/origin-stock rosters must cover the episode exactly",
+            "source plus current cut/ingress/origin-stock rosters must cover custody exactly",
         ));
     }
     let delivered: BTreeSet<_> = request
@@ -653,6 +664,28 @@ pub(super) fn evaluate_operating_cash_scoped<S: Clone>(
         meter.checkpoint()?;
         let inherited =
             continuation.and_then(|context| context.parent_contracts.get(c.cash.contract()));
+        if let Some(context) =
+            continuation.filter(|context| context.parent_custody.is_some() && inherited.is_none())
+            && (c
+                .cash
+                .invoices()
+                .iter()
+                .any(|invoice| invoice.issued_at() <= context.opening)
+                || c.cash
+                    .receipts()
+                    .iter()
+                    .any(|receipt| receipt.cash().settlement_at <= context.opening)
+                || c.cash
+                    .recognitions()
+                    .iter()
+                    .any(|recognition| recognition.at() <= context.opening))
+        {
+            return Err(invalid(
+                108,
+                "episode.contract.cutoff",
+                "new contracts on inherited custody require financial occurrences strictly after the source horizon",
+            ));
+        }
         let admitted = inherited.map_or(c.invoicing.cash_report(), |parent| parent.cash);
         if let Some(parent) = inherited
             && (c.invoicing.digest() != parent.invoicing.digest() || c.cash.through() != horizon)
@@ -923,6 +956,12 @@ pub(super) fn evaluate_operating_cash_scoped<S: Clone>(
         valuation_at: endpoint.rate.valuation_at,
         valuation_rule: endpoint_digest,
     };
+    // A fully settled source contract need not be replayed solely to cover its
+    // old delivered exit in cumulative custody. The checked source already
+    // admitted these invoices; retaining that coverage creates no tail cash.
+    if let Some(context) = continuation.filter(|context| context.parent_custody.is_some()) {
+        invoiced_deliveries.extend(context.parent_deliveries.keys().copied());
+    }
     let mut inventory = TerminalInventory {
         at: horizon,
         forest: Digest32(env.slab().digest().0),

@@ -409,7 +409,7 @@ fn real_handoff_payments_are_counted_once_while_both_tails_use_inherited_funding
 }
 
 #[test]
-fn inherited_working_assets_in_either_source_are_refused_instead_of_erased() {
+fn inherited_working_assets_in_either_source_require_matching_tail_custody() {
     let cut = ContinuedRun::new(Options {
         cut: true,
         source_plant: true,
@@ -424,7 +424,7 @@ fn inherited_working_assets_in_either_source_are_refused_instead_of_erased() {
                 .unwrap_err()
                 .code()
                 .0,
-            190
+            218
         );
     }
 }

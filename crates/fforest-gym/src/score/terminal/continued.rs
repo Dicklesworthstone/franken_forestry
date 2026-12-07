@@ -252,20 +252,22 @@ fn evaluate<S: Clone, T: Clone>(
         quantities,
         work_limit,
     )?;
-    let inventory = source.terminal_inventory();
-    if !inventory.unsold_wood.is_empty() || !inventory.uninvoiced_deliveries.is_empty() {
-        return Err(invalid(
-            190,
-            "continued.source.assets",
-            "cross-handoff unsold stock and uninvoiced deliveries need an explicit supported extension",
-        ));
-    }
     let context_ctl = KernelCtl {
         budget: source.remaining_budget(),
         ..*ctl
     };
     meter = context_ctl.meter();
-    let cash_context = cash_context(source_request, tail_request, handoff, &mut meter)?;
+    let inventory = source.terminal_inventory();
+    let custody_required =
+        !inventory.unsold_wood.is_empty() || !inventory.uninvoiced_deliveries.is_empty();
+    let cash_context = cash_context(
+        source_request,
+        tail_request,
+        handoff,
+        custody_required,
+        &mut meter,
+        work_limit,
+    )?;
     let requirements = if let Some(history) = history {
         let audit_ctl = KernelCtl {
             budget: meter.remaining(),
@@ -428,7 +430,9 @@ fn cash_context<'a, S: Clone, T: Clone>(
     source: &'a OperatingCashRequest<'a, S>,
     tail: &OperatingCashRequest<'_, T>,
     handoff: &ContinuationHandoff,
+    custody_required: bool,
     meter: &mut WorkMeter<'_>,
+    work_limit: u64,
 ) -> Result<ContinuationCashContext<'a>, TerminalError> {
     let rows = source
         .contracts
@@ -436,6 +440,37 @@ fn cash_context<'a, S: Clone, T: Clone>(
         .map(|c| c.cash.receipts().len() + c.cash.invoices().len())
         .sum::<usize>();
     meter.step_solver_iters((rows + source.contracts.len() + tail.contracts.len()) as u64)?;
+    meter.step_solver_iters(
+        (tail.custody.seen_lot_ids().len() + tail.custody.harvest_receipts().len()) as u64,
+    )?;
+    // An independent empty/new-stock tail remains valid when every source
+    // physical asset was already delivered/disposed and invoiced. Any retained
+    // physical identity instead requires the complete cumulative history.
+    let cumulative_custody = custody_required
+        || tail
+            .custody
+            .seen_lot_ids()
+            .iter()
+            .any(|id| source.custody.seen_lot_ids().contains(id))
+        || tail
+            .custody
+            .harvest_receipts()
+            .keys()
+            .any(|id| source.custody.harvest_receipts().contains_key(id));
+    let parent_custody = if cumulative_custody {
+        meter.checkpoint()?;
+        let used = tail
+            .custody
+            .check_replay_extension(
+                source.custody,
+                work_limit.min(meter.remaining().solver_iters),
+            )
+            .map_err(EpisodeCashError::from)?;
+        meter.step_solver_iters(used)?;
+        Some(source.custody)
+    } else {
+        None
+    };
     let tail_contracts: BTreeSet<_> = tail.contracts.iter().map(|c| c.cash.contract()).collect();
     let mut parent_receipts = BTreeMap::new();
     let mut parent_contracts = BTreeMap::new();
@@ -502,6 +537,7 @@ fn cash_context<'a, S: Clone, T: Clone>(
     Ok(ContinuationCashContext {
         valuation_at: handoff.parent_opening().at,
         opening: handoff.boundary().at,
+        parent_custody,
         parent_receipts,
         parent_contracts,
         parent_invoices,

@@ -439,7 +439,7 @@ fn finite_execution_without_final_continuation_proof_never_becomes_a_total() {
 }
 
 #[test]
-fn unsupported_inherited_working_assets_are_refused_instead_of_dropped() {
+fn inherited_working_assets_cannot_be_dropped_into_an_empty_tail() {
     let run = ContinuedRun::new(Options {
         cut: true,
         tail_plant: true,
@@ -452,7 +452,7 @@ fn unsupported_inherited_working_assets_are_refused_instead_of_dropped() {
             .unwrap_err()
             .code()
             .0,
-        190
+        218
     );
 }
 

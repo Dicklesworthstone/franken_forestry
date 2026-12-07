@@ -65,12 +65,35 @@ occurrences settling strictly after the source horizon enter tail cash. Parent
 payments, including those at the handoff, can finance later work without entering
 revenue twice. Distinct payment occurrences may share documentary evidence.
 Unpaid final principal and holdback remain in terminal receivables and prevent
-complete value. Unsold source wood and uninvoiced deliveries remain unsupported.
+complete value.
 
 The market cash-extension proof binds both checked report digests and the
 partition boundary, and survives checked merges and DCF records. This scoped
 path is available only through the lineage-checked continued evaluator; a child
 environment cannot be scored independently as a fresh ordinary episode.
+
+### Inherited physical inventory
+
+Unsold source lots and accepted but uninvoiced deliveries require a cumulative
+tail custody snapshot. The market extension check preserves every source
+origin, cut-ingress receipt, retired identity, event and exit. New physical
+events and harvest ingresses must occur strictly after H. Source cohorts retain
+their original cut, availability and state-validity clocks; they are never
+reseeded as fresh stock. The source's already checked ingress/origin roster and
+the tail's actual new cuts must together cover final custody exactly once.
+
+Source wood can remain in custody, be explicitly disposed, or be accepted and
+invoiced under a fresh tail contract. A pre-H accepted delivery can likewise be
+invoiced after H. New contract invoices, receipts and recognition events must
+occur strictly after H. Original settled contracts need not be replayed only
+to cover their old accepted exits: the source invoice coverage remains checked
+and contributes no new revenue. Final unsold lots, uninvoiced deliveries and
+receivables remain visible and withhold complete terminal value.
+
+When the source has no outstanding physical stock or uninvoiced delivery, an
+independent tail custody history remains supported. Reusing any source lot or
+ingress identity instead selects the cumulative extension checks. This scope
+does not yet order new physical cuts exactly at H after source closing events.
 
 ## Public types and formats
 
@@ -160,6 +183,11 @@ operating and terminal valuation. It covers reservation costs and paid carry,
 settled timber cash funding later work, expense/evidence substitution, omitted
 or changed credited payments, bounded cost extraction, and unexpired capacity
 commitments withholding complete terminal value.
+
+`tests/continued_inventory.rs` exercises real inherited lots and delayed
+invoicing, once-only settled source coverage, explicit disposal, missing final
+coverage, retained cohort clocks, history loss, cutoff events and original-date
+discounting through the checked continuation evaluator.
 
 ## Refusals
 

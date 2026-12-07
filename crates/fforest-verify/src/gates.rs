@@ -4,6 +4,8 @@
 //! Layer T library code never depends on S1 (`fforest-ledger`; B3D-WP-08-94) and never spawns
 //! `std::process::Command` directly (`INV-CX-1`): git lookups delegate to `crate::testpit::git`.
 
+pub mod kill_data;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};

@@ -259,6 +259,32 @@ dependent runs open), closes required runs only on revalidated `Pass`, predeclar
 with present evidence, or `Fail` with a `ConfirmedHarmful` armed kill and verified fallback, and
 refuses forged/incomplete proofs (`240`) and synthetic `Reconciliation` records (`259`).
 
+### Data-lane kill-switch predicates and drills (BD-112, `t-layer`)
+
+`gates::kill_data` (layer T, `#[cfg(feature = "t-layer")]`, default off) implements pure exact
+predicates and synthetic drill assessment builders for `KILL-DATA-01` and `KILL-DATA-02` (§33.10,
+B3D-WP-03-14, -58, -79, B3D-WP-10-42):
+
+- `KILL-DATA-01` (`OpenData1QueryLog`, `LaThresholds`, `TtptRedactedShare`, `evaluate_kd01`,
+  `evaluate_kd01_on_releases`): exact integer bounds (`C < 20 || P < 200` → pooled Gulf South
+  `TX,LA,MS,AL` with `EvidenceClass::Transferred`; W. LA below Data Lead thresholds when supplied,
+  else `Untested`, → East TX only; TTPT suspended with verified `FMT-SNAP-1` notice snapshot or
+  strict `2 * redacted > denominator` over `Redacted / (Emitted + Redacted + NotObservable)` `qty`
+  cells of registered product × region rows in each of the last two expected consecutive issues →
+  frozen Replay snapshot with current prices `Indeterminate` and structural `LdafRole::ValidationOnly`,
+  no LDAF swap; archived releases accepted at `M0`; `Pending/268` counts as neither suspended nor
+  Redacted). Requires provisional `OPEN-DATA-1` query log carrying `sqlite3` version and SHA-256.
+  Fired cases emit `EvidenceOutcome::BlockedByData` `KillAssessment` hashed under
+  `"FMT-GATEREC-1/kill-assessment"`.
+- `KILL-DATA-02` (`calendar_month_age`, `OfficialHaltClaim`, `evaluate_kd02`): exact calendar-month
+  difference `12 * (y2 - y1) + (m2 - m1)` on `CivilDate` ignoring day of month (`2024-01-31` →
+  `2026-01-30` is `24`, `→ 2026-02-01` is `25`), strict `> 24` in `>= 3` registered FIA states or
+  official halt substantiated by an `FMT-SNAP-1` notice snapshot. Operational trigger stays off
+  (`operational_fired == false`) before `M2`; fallback freezes the vintage, sets
+  `AvailabilityTimeOnly`, and caps post-freeze claims to `EvidenceClass::ModelledUncalibrated`.
+  Fired cases emit `EvidenceOutcome::BlockedByData`. Owner W. LA thresholds (`OPEN-DATA-1`) and
+  real `BD-099`/`BD-103` inputs remain pending; drill assessments stay marked synthetic.
+
 ### Oracle capture testpit (BD-271, `t-layer`)
 
 `testpit` (layer T, `#[cfg(feature = "t-layer")]`, default off) verifies content-addressed

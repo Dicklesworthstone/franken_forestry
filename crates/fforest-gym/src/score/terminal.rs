@@ -22,6 +22,12 @@ pub use continued::{
     evaluate_guarded_continued_episode_value, replay_continued_episode_value,
     replay_guarded_continued_episode_value,
 };
+mod continued_pair;
+pub use continued_pair::{
+    MAX_PAIRED_CONTINUED_VALUE_RECORD_BYTES, PairedContinuedEpisodeValue,
+    evaluate_guarded_paired_continued_episode_value, evaluate_paired_continued_episode_value,
+    replay_guarded_paired_continued_episode_value, replay_paired_continued_episode_value,
+};
 
 #[path = "terminal/reader.rs"]
 mod reader;

@@ -66,6 +66,19 @@ The guarded entry point freshly audits both histories using the derived
 ContinuationRequirements and resolves only exact inherited pending duties
 fulfilled on time. See [`continued/CONTRACT.md`](continued/CONTRACT.md).
 
+### Paired executed continuations
+
+The paired continued evaluator recomputes two original episodes and their
+reference tails. Both original openings and declared dynamics must agree, as
+must the normalized reference recipe, future terms and final horizon. It joins
+all original dated cash and only final marks and provisions before rounding.
+Shared terminal uncertainty cancels only for complete identical final handoffs;
+otherwise both arms' bounds remain. Missing coverage in either arm withholds
+the contrast. The guarded variant requires the same original normalized rules
+and compliant audits across all four histories. Actual inherited harvest
+histories may differ. Replay rechecks the full result on one remaining budget.
+See [`continued_pair/CONTRACT.md`](continued_pair/CONTRACT.md).
+
 ## Public types and formats
 
 `FrozenEpisodeValuation`, `StandContinuation` and `FrozenRegenerationCost` form

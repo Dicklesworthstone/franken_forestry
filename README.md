@@ -598,6 +598,15 @@ arm yields [-$3,$13]. The guarded path exposes `compliant_contrast()` only when 
 histories satisfy the same supplied requirements. Missing value coverage in either arm withholds
 the contrast. These supplied-model comparisons do not qualify a policy for sealed promotion.
 
+The [paired continuation evaluator](crates/fforest-gym/src/score/terminal/continued_pair/CONTRACT.md)
+extends that comparison through both policies' actual reference runs. It requires the same original
+opening conditions, frozen reference policy, future commercial terms, final horizon and dynamics.
+Both original and continuation cash histories enter the difference at their real dates; only the
+final forest marks and remaining planting costs enter terminal value. Full final-state equality is
+required to cancel common uncertainty. The guarded comparison re-audits all four histories under
+the same original harvest rules, allowing each policy's actual cuts to produce its own inherited
+history. A missing final bound or unresolved hard duty keeps the qualified contrast unavailable.
+
 The `micro_basket` example considers nine hold-or-cut schedules across two stands. Two satisfy the
 period-volume and green-up constraints. The controller executes the selected cuts and replants in the
 annual environment. The $2,000 incremental present value uses the example's supplied alternatives.

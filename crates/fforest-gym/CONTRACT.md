@@ -323,7 +323,22 @@ histories and grants `compliant_contrast` only when both audits are Compliant.
 Missing coverage in either arm withholds the contrast. Canonical replay rechecks
 the actual inputs and complete paired result under one shared logical budget.
 See [`paired/CONTRACT.md`](src/score/terminal/paired/CONTRACT.md). This is supplied
-model accounting; feasible tail execution and sealed admission remain pending.
+model accounting; sealed admission remains pending.
+
+### Paired value through executed continuations
+
+`evaluate_paired_continued_episode_value` applies the comparison to two original
+episodes and their actual inherited-state reference tails. Original opening
+conditions, continuation recipe, reference controller, final horizon and dynamics
+must agree. The evaluator recomputes each joined episode, then differences all
+original dated cash and only final provisions and forest marks before rounding.
+Only complete identical final handoffs cancel terminal uncertainty. Both arms
+must have complete final coverage. The guarded variant also requires identical
+original normalized harvest rules and re-audits all four histories; derived
+child harvest histories may differ with the actual policies' actions. A qualified
+contrast requires both continued reports to be compliant. The whole operation
+shares one remaining logical budget and supports byte-exact replay.
+See [`continued_pair/CONTRACT.md`](src/score/terminal/continued_pair/CONTRACT.md).
 
 ### Computed harvest requirements
 

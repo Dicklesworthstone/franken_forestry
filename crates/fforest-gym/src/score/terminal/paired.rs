@@ -271,7 +271,7 @@ pub fn evaluate_guarded_paired_episode_value<C: Clone, B: Clone>(
     )
 }
 
-fn check_pair<C: Clone, B: Clone>(
+pub(super) fn check_pair<C: Clone, B: Clone>(
     ctl: &KernelCtl<'_>,
     candidate: &OperatingCashRequest<'_, C>,
     comparator: &OperatingCashRequest<'_, B>,
@@ -605,7 +605,7 @@ fn join_pair<C: Clone, B: Clone>(
     Ok(report)
 }
 
-fn group_obligations(
+pub(super) fn group_obligations(
     obligations: &[PlantByObligation],
 ) -> BTreeMap<TreeListKey, Vec<&PlantByObligation>> {
     let mut map = BTreeMap::<TreeListKey, Vec<&PlantByObligation>>::new();
@@ -618,7 +618,7 @@ fn group_obligations(
 /// Preserve the full i128 monetary domain while reversing a comparator leg.
 /// +2^127 is represented by two same-date legs, which the core kernel groups
 /// in wide integers before discounting; no intermediate display rounding occurs.
-fn append_signed(into: &mut Vec<DatedCash>, flow: &DatedCash, reverse: bool) {
+pub(super) fn append_signed(into: &mut Vec<DatedCash>, flow: &DatedCash, reverse: bool) {
     let mut row = flow.clone();
     if reverse && row.amount.mantissa == i128::MIN {
         row.amount.mantissa = i128::MAX;
@@ -628,6 +628,18 @@ fn append_signed(into: &mut Vec<DatedCash>, flow: &DatedCash, reverse: bool) {
         row.amount.mantissa = -row.amount.mantissa;
     }
     into.push(row);
+}
+
+/// Share the exact packed-state, management, duty and commercial identity with
+/// comparisons whose final handoff follows an actual reference continuation.
+pub(super) fn handoff<S: Clone>(
+    request: &OperatingCashRequest<'_, S>,
+    rule: &StandContinuation,
+    conditions: Digest32,
+    obligations: &[&PlantByObligation],
+    meter: &mut WorkMeter<'_>,
+) -> Result<Digest32, TerminalError> {
+    record::handoff(request, rule, conditions, obligations, meter)
 }
 
 #[allow(clippy::too_many_arguments)]

@@ -776,6 +776,9 @@ impl ValidationCorpusManifest {
         }
         for src in &self.sources {
             src.validate()?;
+            if src.mvc_tier > self.tier {
+                return Err(ref218("data_contract.corpus_manifest.source_above_tier"));
+            }
         }
         if let Some(tt) = &self.terrain_thresholds {
             tt.validate()?;

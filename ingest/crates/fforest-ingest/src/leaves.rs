@@ -8,7 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use fforest_core::data_contract::{
-    EvidenceMethod, ExportBundle, ExportKind, ExportMember, LicenceSet, MirrorReceipt, MvcTier,
+    ExportBundle, ExportKind, ExportMember, LicenceSet, MirrorReceipt, MvcTier,
     NoticeBundle, ProductPolicy, ValidationCorpusManifest, decode, decode_resolvers_toml,
     decode_sources_toml, encode,
 };
@@ -16,7 +16,7 @@ use fforest_core::ids::{
     Digest32, PersonId, Principal, RegistryRef, ReleaseId, RoleId, Sha256, SourceId, VerbId,
 };
 use fforest_core::refusal::{
-    Locator, REF_110, REF_218, REF_254, REF_257, REF_258, REF_259, REF_267, REF_268, REF_270,
+    Locator, REF_110, REF_218, REF_258, REF_267, REF_268, REF_270,
     REF_330, REF_527, REF_553, Refusal, RefusalCode,
 };
 use fforest_core::sha256::sha256;
@@ -25,7 +25,7 @@ use fforest_core::time::{ForestTime, TimeBounds, TimeEvidence, TimeSource, Vinta
 
 use crate::bin_dispatch::{LeafFn, staging_dir};
 use crate::clock::host_now;
-use crate::compile::requires_coverage_mask;
+use crate::compile::corpus::{CorpusAuditFlags, audit_corpus_bytes, corpus_id_for, list_promoted_landbase_roots};
 use crate::confidentiality::{effective_user_is_mirror, scan_leaf};
 use crate::dialects;
 use crate::licence::{TermsEntry, TermsIndex, notice_leaf, verify_export};
@@ -587,28 +587,15 @@ pub fn corpus_build_leaf(
         _ => return Err(ref_at(REF_110, "ingest.corpus_build.invalid_tier")),
     };
     // B3D-WP-04-45 / -92: list promoted FMT-LB-1 root digests ONLY; never compile or decode FMT-LB-1.
-    let mut lb_roots: BTreeSet<Digest32> = BTreeSet::new();
-    let lb_dir = staging.join("exchange").join("FMT-LB-1");
-    if lb_dir.is_dir() {
-        for entry in fs::read_dir(&lb_dir)
-            .map_err(|_| ref_at(REF_553, "ingest.corpus_build.read_exchange"))?
-            .flatten()
-        {
-            if let Some(name) = entry.file_name().to_str()
-                && let Ok(d) = Digest32::from_hex_full(name)
-            {
-                lb_roots.insert(d);
-            }
-        }
-    }
+    let compiled_landbase_digests = list_promoted_landbase_roots(staging)?;
     let manifest = ValidationCorpusManifest {
-        corpus_id: format!("corpus-{tier_s}"),
+        corpus_id: corpus_id_for(tier, &[]),
         tier,
         synthetic: false,
         sources: Vec::new(),
         licences: LicenceSet::empty(),
         notice_bundle_sha256: None,
-        compiled_landbase_digests: lb_roots.into_iter().collect(),
+        compiled_landbase_digests,
         analog_mill_universe: None,
         terrain_thresholds: None,
         pair_corpora: Vec::new(),
@@ -636,29 +623,13 @@ pub fn corpus_audit_leaf(
         return Err(ref_at(REF_110, "ingest.corpus_audit.missing_manifest"));
     };
     let raw = fs::read(manifest_p).map_err(|_| ref_at(REF_218, "ingest.corpus_audit.read"))?;
-    let manifest: ValidationCorpusManifest = decode(&raw)?;
-    manifest.validate()?;
-
-    if flags.contains_key("--require-real") && manifest.synthetic {
-        return Err(ref_at(REF_259, "ingest.corpus_audit.synthetic"));
-    }
-    let check_gaps = flags.contains_key("--check-gaps");
-    let check_evalid = flags.contains_key("--check-evalid");
-    for src in &manifest.sources {
-        if check_gaps && requires_coverage_mask(&src.source_id) && src.coverage_mask_ref.is_none() {
-            return Err(ref_at(REF_254, "ingest.corpus_audit.missing_mask"));
-        }
-        if check_evalid {
-            let design_count = src
-                .products
-                .iter()
-                .filter(|p| p.method == EvidenceMethod::DesignBasedEstimate)
-                .count();
-            if design_count > 1 {
-                return Err(ref_at(REF_257, "ingest.corpus_audit.multiple_evalids"));
-            }
-        }
-    }
+    let audit_flags = CorpusAuditFlags {
+        check_evalid: flags.contains_key("--check-evalid"),
+        check_gaps: flags.contains_key("--check-gaps"),
+        require_real: flags.contains_key("--require-real"),
+        verify_promoted_roots: false,
+    };
+    let _report = audit_corpus_bytes(&raw, None, audit_flags, &[])?;
     Ok(vec![stage_p8_bytes(staging, "FMT-CORPUS-1", &raw)?])
 }
 

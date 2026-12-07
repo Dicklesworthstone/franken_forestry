@@ -5,9 +5,10 @@
 //!   quarantine `Redacted` without re-deciding it.
 //! - Re-exports pure S0 G-DATA-OBS (`255`, `256`, `273`) and G-DATA-SYNTH (`259`) guards from
 //!   `fforest_core::data_contract::obs_guard`.
-//! - `mill_events` (`FMT-MILLEVT-1` validator, `272`) and `mills` (`FMT-MILLU-1` 6-step builder,
-//!   `BD-105`).
+//! - `mill_events` (`FMT-MILLEVT-1` validator, `272`), `mills` (`FMT-MILLU-1` 6-step builder,
+//!   `BD-105`), and `corpus` (`FMT-CORPUS-1` MVC-0 public-only compiler/auditor, `BD-107`).
 
+pub mod corpus;
 pub mod mill_events;
 pub mod mills;
 

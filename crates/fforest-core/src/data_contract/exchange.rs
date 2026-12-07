@@ -487,54 +487,34 @@ impl Canonical for PresaleManifest {
 
 // ----------------------------------------------------------------------------- FMT-MILLU-1
 
-/// Uppercase two-letter jurisdiction postal code for analog mills (§33.8).
+/// Uppercase two-letter jurisdiction postal code for analog mills (§33.8, B3D-WP-03-45).
+///
+/// P-8 encoding: one-key object whose value is the two ASCII bytes in lowercase hex,
+/// so `MillJurisdiction::Us(*b"TX")` encodes as `{"Us":"5458"}`.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum MillJurisdiction {
     Us([u8; 2]),
     Canada([u8; 2]),
 }
 
-impl MillJurisdiction {
-    fn check_code(code: [u8; 2]) -> Result<String, Error> {
-        if !code.iter().all(u8::is_ascii_uppercase) {
-            return Err(Error::new(
-                0,
-                "mill jurisdiction postal code must be uppercase ASCII",
-            ));
-        }
-        Ok(String::from_utf8(code.to_vec()).expect("ascii"))
-    }
-
-    fn parse_code(s: &str) -> Result<[u8; 2], Error> {
-        let b = s.as_bytes();
-        if b.len() != 2 || !b.iter().all(u8::is_ascii_uppercase) {
-            return Err(Error::new(
-                0,
-                "mill jurisdiction postal code must be 2 uppercase ASCII letters",
-            ));
-        }
-        Ok([b[0], b[1]])
-    }
-}
-
 impl Canonical for MillJurisdiction {
     fn to_value(&self) -> Value {
         match *self {
-            Self::Us(c) => obj([(
-                "Us",
-                Value::str(Self::check_code(c).unwrap_or_else(|_| "XX".into())),
-            )]),
-            Self::Canada(c) => obj([(
-                "Canada",
-                Value::str(Self::check_code(c).unwrap_or_else(|_| "XX".into())),
-            )]),
+            Self::Us(c) => obj([("Us", canonical::hex_bytes(&c))]),
+            Self::Canada(c) => obj([("Canada", canonical::hex_bytes(&c))]),
         }
     }
 
     fn from_value(value: &Value) -> Result<Self, Error> {
         let (tag, payload) = decode_variant(value)?;
-        let s = String::from_value(payload)?;
-        let code = Self::parse_code(&s)?;
+        let raw = canonical::read_hex_bytes(payload)?;
+        if raw.len() != 2 || !raw.iter().all(u8::is_ascii_uppercase) {
+            return Err(Error::new(
+                0,
+                "mill jurisdiction postal code must be 2 uppercase ASCII bytes in lowercase hex",
+            ));
+        }
+        let code = [raw[0], raw[1]];
         match tag {
             "Us" => Ok(Self::Us(code)),
             "Canada" => Ok(Self::Canada(code)),
@@ -802,7 +782,7 @@ impl AnalogMillUniverse {
     /// - non-`Announced` events must name `supersedes: Some(_)`;
     /// - `shifts`, if present, must be `>= 1`.
     pub fn validate(&self) -> Result<(), Refusal> {
-        if self.version == 0 || self.id.is_empty() || self.wedge.is_empty() {
+        if self.version != 1 || self.id.is_empty() || self.wedge.is_empty() {
             return Err(ref218("millu.header"));
         }
         let mut node_ids = BTreeSet::new();

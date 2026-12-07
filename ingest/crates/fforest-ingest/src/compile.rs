@@ -5,6 +5,11 @@
 //!   quarantine `Redacted` without re-deciding it.
 //! - Re-exports pure S0 G-DATA-OBS (`255`, `256`, `273`) and G-DATA-SYNTH (`259`) guards from
 //!   `fforest_core::data_contract::obs_guard`.
+//! - `mill_events` (`FMT-MILLEVT-1` validator, `272`) and `mills` (`FMT-MILLU-1` 6-step builder,
+//!   `BD-105`).
+
+pub mod mill_events;
+pub mod mills;
 
 use fforest_core::data_contract::{
     CoverageMask, DataSourceRecord, EmittedCell, EmittedRow, RowState,

@@ -899,3 +899,193 @@ mod tests {
         assert_eq!(t.max_slope_permille, [300, 500, 800]);
     }
 }
+
+#[cfg(test)]
+mod mill {
+    mod tests {
+        use crate::authz::{Label, StatutoryFlag};
+        use crate::canonical;
+        use crate::data_contract::{
+            AnalogFringe, AnalogMillEvent, AnalogMillNode, AnalogMillUniverse, LicenceSet,
+            MillEventKind, MillEventRevision, MillJurisdiction, decode, encode,
+        };
+        use crate::ids::{CellId, Digest32, TileId};
+        use crate::refusal::REF_218;
+        use crate::time::{CivilDate, ForestTime};
+        use crate::units::{EvidenceClass, ExactQty, MeasUnit, ProductClass};
+
+        fn sample_cell() -> CellId {
+            CellId {
+                tile: TileId { y: 31, x: -94 },
+                row: 4,
+                col: 9,
+            }
+        }
+
+        #[test]
+        fn millu_roundtrip() {
+            let mut label = Label::public();
+            label.statutory.insert(StatutoryFlag::RealEntityAnalog);
+            label.statutory.insert(StatutoryFlag::FiaTpoProtected);
+
+            let node_a = AnalogMillNode {
+                id: "Analog-Mill-01".into(),
+                kind: ProductClass::Sawlog,
+                haul_cell: sample_cell(),
+                facility_group: "Analog-Mill-01".into(),
+                receipts: ExactQty::new(500_000, 0, MeasUnit(21)),
+                receipt_year: 2025,
+                receipt_class: EvidenceClass::Derived,
+                capacity: Some(ExactQty::new(750_000, 0, MeasUnit(21))),
+                capacity_class: EvidenceClass::Measured,
+                opened_at: None,
+                residue_outlets: vec!["Analog-Mill-02".into()],
+            };
+            let node_b = AnalogMillNode {
+                id: "Analog-Mill-02".into(),
+                kind: ProductClass::Pulpwood,
+                haul_cell: sample_cell(),
+                facility_group: "Analog-Mill-02".into(),
+                receipts: ExactQty::new(600_000, 0, MeasUnit(21)),
+                receipt_year: 2025,
+                receipt_class: EvidenceClass::Assumed,
+                capacity: None,
+                capacity_class: EvidenceClass::Assumed,
+                opened_at: None,
+                residue_outlets: Vec::new(),
+            };
+            let fringe = AnalogFringe {
+                kind: ProductClass::Sawlog,
+                haul_cell: sample_cell(),
+                remainder: ExactQty::new(150_000, 0, MeasUnit(21)),
+                facilities: 3,
+                cap: ExactQty::new(100_000, 0, MeasUnit(21)),
+            };
+            let ev1 = AnalogMillEvent {
+                node: "Analog-Mill-01".into(),
+                kind: MillEventKind::Curtail,
+                at: ForestTime::from_micros(1_767_225_600_000_000),
+                document: CivilDate::new(2025, 12, 15).unwrap(),
+                available: ForestTime::from_micros(1_765_843_200_000_000),
+                revision: MillEventRevision::Announced,
+                supersedes: None,
+                shifts: Some(1),
+                end: Some(ForestTime::from_micros(1_769_904_000_000_000)),
+                evidence: Digest32([0x11; 32]),
+            };
+            let ev2 = AnalogMillEvent {
+                node: "Analog-Mill-01".into(),
+                kind: MillEventKind::Resume,
+                at: ForestTime::from_micros(1_769_904_000_000_000),
+                document: CivilDate::new(2026, 1, 20).unwrap(),
+                available: ForestTime::from_micros(1_768_953_600_000_000),
+                revision: MillEventRevision::Revised,
+                supersedes: Some(Digest32([0x11; 32])),
+                shifts: None,
+                end: None,
+                evidence: Digest32([0x22; 32]),
+            };
+
+            let univ = AnalogMillUniverse {
+                version: 1,
+                id: "millu-tx-la-2026".into(),
+                wedge: "Analog-SabinePine-01".into(),
+                as_of: ForestTime::from_micros(1_772_323_200_000_000),
+                nodes: vec![node_a, node_b],
+                fringe: vec![fringe],
+                out_of_radius: vec![(
+                    ProductClass::Sawlog,
+                    ExactQty::new(40_000, 0, MeasUnit(21)),
+                )],
+                events: vec![ev1, ev2],
+                sources: LicenceSet::empty(),
+                label,
+            };
+            univ.validate().unwrap();
+
+            let bytes = encode(&univ).unwrap();
+            let back: AnalogMillUniverse = decode(&bytes).unwrap();
+            assert_eq!(back, univ);
+            assert_eq!(encode(&back).unwrap(), bytes);
+
+            // Non-canonical JSON (extra whitespace / reordered keys) refuses 218.
+            let mut spaced = bytes.clone();
+            spaced.push(b' ');
+            assert_eq!(
+                decode::<AnalogMillUniverse>(&spaced).unwrap_err().code(),
+                REF_218
+            );
+            let reordered = br#"{"wedge":"x","version":1}"#;
+            assert_eq!(
+                decode::<AnalogMillUniverse>(reordered).unwrap_err().code(),
+                REF_218
+            );
+
+            // Unsorted nodes and unsorted events refuse 218 on validate.
+            let mut bad_nodes = univ.clone();
+            bad_nodes.nodes.reverse();
+            assert_eq!(bad_nodes.validate().unwrap_err().code(), REF_218);
+
+            let mut bad_events = univ;
+            bad_events.events.reverse();
+            assert_eq!(bad_events.validate().unwrap_err().code(), REF_218);
+        }
+
+        #[test]
+        fn millu_capacity_none_is_null() {
+            let node = AnalogMillNode {
+                id: "Analog-Mill-01".into(),
+                kind: ProductClass::Sawlog,
+                haul_cell: sample_cell(),
+                facility_group: "Analog-Mill-01".into(),
+                receipts: ExactQty::new(100_000, 0, MeasUnit(21)),
+                receipt_year: 2025,
+                receipt_class: EvidenceClass::Assumed,
+                capacity: None,
+                capacity_class: EvidenceClass::Assumed,
+                opened_at: None,
+                residue_outlets: Vec::new(),
+            };
+            let bytes = encode(&node).unwrap();
+            let text = std::str::from_utf8(&bytes).unwrap();
+            assert!(text.contains(r#""capacity":null"#), "got: {text}");
+            let back: AnalogMillNode = decode(&bytes).unwrap();
+            assert_eq!(back.capacity, None);
+            assert_eq!(back.receipts.mantissa, 100_000);
+        }
+
+        #[test]
+        fn jurisdiction_hex() {
+            // B3D-WP-03-45: lowercase hex of the two uppercase ASCII postal bytes.
+            let tx = MillJurisdiction::Us(*b"TX");
+            let tx_bytes = canonical::to_bytes(&tx).unwrap();
+            assert_eq!(std::str::from_utf8(&tx_bytes).unwrap(), r#"{"Us":"5458"}"#);
+            assert_eq!(decode::<MillJurisdiction>(&tx_bytes).unwrap(), tx);
+
+            let bc = MillJurisdiction::Canada(*b"BC");
+            let bc_bytes = canonical::to_bytes(&bc).unwrap();
+            assert_eq!(
+                std::str::from_utf8(&bc_bytes).unwrap(),
+                r#"{"Canada":"4243"}"#
+            );
+            assert_eq!(decode::<MillJurisdiction>(&bc_bytes).unwrap(), bc);
+
+            // Reject array, uppercase hex, raw ASCII postal string, and lowercase decoded letters with 218.
+            for bad in [
+                br#"{"Us":[84,88]}"#.as_slice(),
+                br#"{"Us":"545A"}"#.as_slice(),
+                br#"{"Us":"TX"}"#.as_slice(),
+                br#"{"Us":"7478"}"#.as_slice(),
+                br#"{"Us":"54"}"#.as_slice(),
+                br#"{"Us":"545859"}"#.as_slice(),
+            ] {
+                assert_eq!(
+                    decode::<MillJurisdiction>(bad).unwrap_err().code(),
+                    REF_218,
+                    "expected 218 for {}",
+                    String::from_utf8_lossy(bad)
+                );
+            }
+        }
+    }
+}

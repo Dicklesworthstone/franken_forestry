@@ -4,7 +4,10 @@
 //! trees, unsold wood, receivables and obligations remain visible and unvalued.
 //! There is no terminal-mark input, total-owner-value claim or promotion API.
 
+mod commerce;
 mod record;
+
+pub use commerce::{RecordedCommercialCosts, recorded_commercial_costs};
 
 use super::{
     BoundedError, ScoreCoordinate, ScoreEnclosure, ScoreNormalization, discounted_enclosure,
@@ -491,6 +494,9 @@ pub fn evaluate_operating_cash<S: Clone>(
             "annual trace does not close at the supplied environment",
         ));
     }
+    // Costs and funding already committed by the annual commercial kernel
+    // cannot be replaced by cheaper or unrelated retrospective scoring inputs.
+    commerce::validate(request, &mut meter)?;
     if request.custody.context().world() != &endpoint.basis.world
         || request.custody.at() != horizon
         || request.custody.as_of() > request.report_at

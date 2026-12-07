@@ -357,6 +357,11 @@ pub enum IncompleteValue {
     Receivables {
         invoices: usize,
     },
+    /// Capacity commitments affect feasible continuation and are not priced by
+    /// the current separable supplied forest tables.
+    PendingReservations {
+        reservations: usize,
+    },
 }
 
 #[derive(Debug)]
@@ -722,6 +727,13 @@ pub fn evaluate_episode_value<S: Clone>(
     if !inventory.receivables.is_empty() {
         incomplete.push(IncompleteValue::Receivables {
             invoices: inventory.receivables.len(),
+        });
+    }
+    if let Some(book) = request.environment.commerce()
+        && !book.pending_reservations().is_empty()
+    {
+        incomplete.push(IncompleteValue::PendingReservations {
+            reservations: book.pending_reservations().len(),
         });
     }
     if liability_cash.is_empty() {

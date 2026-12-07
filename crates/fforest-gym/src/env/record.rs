@@ -225,7 +225,16 @@ pub(super) fn action(value: &TierAction) -> Value {
         // Unsupported effect families never reach a successful step receipt.
         // Their full typed intents remain in the error's ActionLog.
         TierAction::Sell { .. } => Value::str("UnsupportedSell"),
-        TierAction::Reserve { .. } => Value::str("UnsupportedReserve"),
+        TierAction::Reserve {
+            node,
+            product,
+            volume,
+        } => obj([
+            ("kind", Value::str("Reserve")),
+            ("node", node.to_value()),
+            ("product", product.to_value()),
+            ("volume", volume.to_value()),
+        ]),
         TierAction::Measure { .. } => Value::str("UnsupportedMeasure"),
     }
 }
@@ -266,7 +275,7 @@ fn obligation(value: &PlantByObligation) -> Value {
     ])
 }
 fn snapshot_value<S>(state: &Snapshot<S>) -> Value {
-    obj([
+    let mut value = obj([
         ("slab", Digest32(state.slab.digest().0).to_value()),
         ("clock", state.clock.digest().to_value()),
         ("controller", state.controller_digest.to_value()),
@@ -282,7 +291,12 @@ fn snapshot_value<S>(state: &Snapshot<S>) -> Value {
             "obligations",
             Value::Array(state.obligations.iter().map(obligation).collect()),
         ),
-    ])
+    ]);
+    if let (Some(book), Value::Object(fields)) = (&state.commerce, &mut value) {
+        fields.push(("commerce".into(), book.digest().to_value()));
+        fields.sort_by(|a, b| a.0.cmp(&b.0));
+    }
+    value
 }
 pub(super) fn snapshot<S>(state: &Snapshot<S>) -> Result<Digest32, canonical::Error> {
     digest("FFOREST-SUPPLIED-ENV-1/state", &snapshot_value(state))
@@ -396,6 +410,7 @@ pub(super) fn step<S>(
     cycle: &CycleBatchReport,
     state: &Snapshot<S>,
     request: &AnnualStep<'_>,
+    commerce: Option<&commerce::CommercialStepReceipt>,
     ctl: &KernelCtl<'_>,
 ) -> Result<Vec<u8>, canonical::Error> {
     let mut seed = Vec::with_capacity(16);
@@ -403,7 +418,7 @@ pub(super) fn step<S>(
     seed.extend_from_slice(&ctl.seed.kernel.to_le_bytes());
     seed.extend_from_slice(&ctl.seed.tile.to_le_bytes());
     let seed_commit = Digest32::derive("FFOREST-SUPPLIED-ENV-1/seed", &seed);
-    canonical::encode(&obj([
+    let mut value = obj([
         ("version", 1_u16.to_value()),
         ("binding", binding.to_value()),
         ("policy", policy.to_value()),
@@ -464,5 +479,10 @@ pub(super) fn step<S>(
             ),
         ),
         ("final_state", snapshot_value(state)),
-    ]))
+    ]);
+    if let (Some(commerce), Value::Object(fields)) = (commerce, &mut value) {
+        fields.push(("commerce".into(), commerce.digest().to_value()));
+        fields.sort_by(|a, b| a.0.cmp(&b.0));
+    }
+    canonical::encode(&value)
 }

@@ -6,6 +6,7 @@
 //! module is neither a sealed process nor a Real-world authority boundary.
 
 mod actions;
+pub mod commerce;
 mod record;
 pub mod requirements;
 
@@ -259,6 +260,7 @@ struct Snapshot<S> {
     epochs: u32,
     ended: Option<EndKind>,
     trace: Digest32,
+    commerce: Option<commerce::CommerceState>,
 }
 impl<S: Clone> Clone for Snapshot<S> {
     fn clone(&self) -> Self {
@@ -287,6 +289,7 @@ impl<S: Clone> Clone for Snapshot<S> {
             epochs: self.epochs,
             ended: self.ended,
             trace: self.trace,
+            commerce: self.commerce.clone(),
         }
     }
 }
@@ -455,6 +458,7 @@ pub struct StepReceipt {
     decision: Digest32,
     actions: Vec<ActionLog>,
     growth: CycleBatchReport,
+    commerce: Option<commerce::CommercialStepReceipt>,
     observation: ActorFrame,
     ended: Option<EndKind>,
     remaining: WorkBudget,
@@ -481,6 +485,9 @@ impl StepReceipt {
     }
     pub fn growth(&self) -> &CycleBatchReport {
         &self.growth
+    }
+    pub fn commerce(&self) -> Option<&commerce::CommercialStepReceipt> {
+        self.commerce.as_ref()
     }
     pub fn observation(&self) -> &ActorFrame {
         &self.observation
@@ -620,6 +627,7 @@ impl<S: Clone> AnnualEnvironment<S> {
             epochs: 0,
             ended: None,
             trace: Digest32::default(),
+            commerce: None,
         };
         let binding = record::binding(&spec, policy, &state).map_err(|_| EnvInitError::Encoding)?;
         state.trace = binding;
@@ -659,6 +667,10 @@ impl<S: Clone> AnnualEnvironment<S> {
     }
     pub fn binding(&self) -> Digest32 {
         self.binding
+    }
+    /// The frozen episode setup, including initial stand management state.
+    pub fn specification(&self) -> &EnvironmentSpec {
+        &self.spec
     }
     pub fn policy_identity(&self) -> Digest32 {
         self.policy
@@ -713,7 +725,7 @@ impl<S: Clone> AnnualEnvironment<S> {
         request: AnnualStep<'_>,
         admit: A,
         growth: G,
-        observe: O,
+        mut observe: O,
     ) -> Result<Transition, StepError<E>>
     where
         C: Controller<State = S>,
@@ -729,10 +741,11 @@ impl<S: Clone> AnnualEnvironment<S> {
             ctl,
             controller,
             request,
+            None,
             admit,
             |_, _, _, _| Ok(None),
             growth,
-            observe,
+            |slab, clock, stands, _| observe(slab, clock, stands),
         )
     }
 
@@ -745,6 +758,7 @@ impl<S: Clone> AnnualEnvironment<S> {
         ctl: &KernelCtl<'_>,
         controller: &C,
         request: AnnualStep<'_>,
+        commerce_input: Option<commerce::CommercialStepInput<'_>>,
         mut admit: A,
         mut batch_admit: B,
         mut growth: G,
@@ -764,6 +778,7 @@ impl<S: Clone> AnnualEnvironment<S> {
             &WorldTreeSlab,
             &CycleClock,
             &[StandSetup],
+            Option<&commerce::CommerceState>,
         ) -> Result<ActorFrame, ControllerFailure>,
     {
         if let Some(end) = self.state.ended {
@@ -840,6 +855,11 @@ impl<S: Clone> AnnualEnvironment<S> {
                 solver_iters: 0,
             };
             meter.charge(charge).map_err(StepFailure::Stopped)?;
+            if let Some(book) = &self.state.commerce {
+                meter
+                    .step_solver_iters(book.retained_work())
+                    .map_err(StepFailure::Stopped)?;
+            }
             let opening = record::snapshot(&self.state).map_err(|_| StepFailure::Encoding)?;
             let mut staged = self.state.clone();
             let mut decision = controller
@@ -881,6 +901,15 @@ impl<S: Clone> AnnualEnvironment<S> {
                 actions::check_guards(log, ctl.now)?;
                 meter.checkpoint().map_err(StepFailure::Stopped)?;
             }
+            let commerce = commerce::prepare(
+                &mut staged,
+                &mut logs,
+                decision.source,
+                request.closing,
+                commerce_input,
+                &mut meter,
+            )
+            .map_err(commerce::CommerceError::step_failure)?;
             let prepared = actions::prepare(
                 &mut staged,
                 &mut logs,
@@ -950,8 +979,13 @@ impl<S: Clone> AnnualEnvironment<S> {
             staged.controller_digest = controller
                 .state_digest(&staged.controller)
                 .map_err(StepFailure::Controller)?;
-            staged.observation = observe(&staged.slab, &staged.clock, &staged.stands)
-                .map_err(StepFailure::Observation)?;
+            staged.observation = observe(
+                &staged.slab,
+                &staged.clock,
+                &staged.stands,
+                staged.commerce.as_ref(),
+            )
+            .map_err(StepFailure::Observation)?;
             admit_frame(controller, &staged.observation, staged.at.at)
                 .map_err(StepFailure::Observation)?;
             staged.ended = if request.absorbing_at_closing {
@@ -976,6 +1010,7 @@ impl<S: Clone> AnnualEnvironment<S> {
                 &cycle,
                 &staged,
                 &request,
+                commerce.as_ref(),
                 ctl,
             )
             .map_err(|_| StepFailure::Encoding)?;
@@ -994,6 +1029,7 @@ impl<S: Clone> AnnualEnvironment<S> {
                 decision: decision.source,
                 actions: logs.clone(),
                 growth: cycle,
+                commerce,
                 observation: staged.observation.clone(),
                 ended: staged.ended,
                 remaining: meter.remaining(),

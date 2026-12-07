@@ -141,6 +141,13 @@ pub(super) fn prepare<S, E>(
             if matches!(log.proposed.action, TierAction::Abstain { .. }) {
                 continue;
             }
+            // The owned book has already checked and staged this reservation.
+            // Its effect is capacity commitment, not a physical harvest.
+            if staged.commerce.is_some()
+                && matches!(log.proposed.action, TierAction::Reserve { .. })
+            {
+                continue;
+            }
             return Err(fail(
                 log,
                 "this annual physical environment does not execute Sell, Reserve or Measure",

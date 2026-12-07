@@ -79,6 +79,17 @@ requires exactly one explicit cost per annual interval, paid at its closing;
 exclusion requires a source available at opening. Missing, duplicate, foreign,
 future-known or differently denominated costs refuse.
 
+When an environment owns an `env::commerce` account, these declarations must
+equal the charges committed by its complete commercial step history: action
+identity, amount, settlement date, evidence and availability all match. Carry
+exclusion or interval charges must also match. The final book digest must equal
+the ending environment's account, and every credited payment must occur
+unchanged in an accepted episode contract replay. A payment that financed work
+cannot disappear from the retrospective score. Opening endowed cash is not
+operating revenue. `recorded_commercial_costs` provides bounded, immutable
+expense/carry views for constructing a request; the evaluator independently
+checks the complete trace and custody joins.
+
 The adapter builds a checked scenario expense set and joins it to checked actual
 contract receipts with `CashSet::merge_checked`. This preserves scale, draw,
 evidence, availability and source lineage, including a zero-receipt hold policy.
@@ -120,6 +131,12 @@ costs and $700 carry = $152,300 partial operating PV. Without payment, the same
 $160,000 invoice produces only -$7,700 cash and remains a receivable. The example
 retains 376.2 trees/ac and an unsold 1,600-tonne lot unvalued; its broad one-cluster
 paired comparison is Inconclusive.
+
+`tests/commercial_episode_cash.rs` joins actual commercial forest execution to
+operating and terminal valuation. It covers reservation costs and paid carry,
+settled timber cash funding later work, expense/evidence substitution, omitted
+or changed credited payments, bounded cost extraction, and unexpired capacity
+commitments withholding complete terminal value.
 
 ## Refusals
 

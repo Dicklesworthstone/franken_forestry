@@ -115,9 +115,11 @@ The executable subset is deliberately finite:
   a final cut or against an existing open obligation. It cannot extend a
   deadline. Abstain remains an explicit no-op in the action log.
 
-All other treatments, unsupported geometries, Sell, Reserve and Measure
-refuse. No intent is silently dropped and no cash, revenue, reservation,
-measurement or authority effect is fabricated. Within each tier the declared
+All other treatments, unsupported geometries, Sell and Measure refuse.
+Reserve requires the explicitly attached commercial account described below;
+the original physical-only entry point still refuses it. No intent is silently
+dropped and no cash, revenue, measurement or authority effect is fabricated.
+Within each tier the declared
 execution order is preserved; tiers execute Company, Ownership, Stand.
 Preparation must precede planting, and retention must precede the cut it
 governs. Existing growth kernels admit actual tree geometry, density,
@@ -240,6 +242,29 @@ native terminal summaries require DeterministicPerIsa; financial arithmetic
 remains exact/outward. See
 [`episode/CONTRACT.md`](src/score/episode/CONTRACT.md) for complete joins, limits,
 known-answer examples and the boundary before full owner-value scoring.
+
+### Cash and capacity in annual execution
+
+`env::commerce` attaches an immutable operating book before the first decision.
+It owns the opening cash balance, exact action prices, explicit carry treatment,
+practical capacity windows and inherited reservations. `step_with_commerce`
+executes Reserve intents and advances that account with the same atomic forest,
+controller, observation and receipt transaction. Complete-batch reservations
+must fit practical capacity; all action costs and the closing carry payment
+must fit funds already available at the opening. Only unique actual invoice
+payment receipts can add funds. Future receipts, recognized revenue, unpaid
+invoices and repeated credits cannot finance the current decision.
+
+The commercial observer receives the staged closing account. Discovery
+checkpoints retain its balance, pending reservations and credited history;
+the raw physical step cannot bypass an attached account. The composed
+`step_with_requirements_and_commerce` also enforces the frozen harvest rules.
+`score::episode::recorded_commercial_costs` reconstructs the committed costs,
+and scoring checks their amounts, dates and evidence plus every credited
+payment against the checked episode cash. Unexpired capacity commitments at
+the horizon prevent a total terminal value under the current separable tables.
+This slice does not execute ownership sales, measurements or external payments.
+See [`commerce/CONTRACT.md`](src/env/commerce/CONTRACT.md).
 
 ### Frozen continuation and terminal accounting
 

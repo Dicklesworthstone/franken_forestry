@@ -27,6 +27,11 @@ Unsold timber, uninvoiced deliveries and receivables remain explicit unvalued
 assets. Any such asset prevents a total ownership bound. No cash is invented
 from delivery, invoice issuance or an open receivable.
 
+An attached commercial account's unexpired capacity reservations remain
+explicitly unvalued commitments. They prevent a complete total because the
+current separable forest tables do not evaluate that constrained continuation.
+Expiry is determined by the actual annual environment at its handoff boundary.
+
 `evaluate_guarded_episode_value` also audits the complete constructor-private
 guarded history against the actual ending environment. Its ordered receipts
 must equal those used for operating cash, and both reports must bind the same

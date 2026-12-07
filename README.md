@@ -554,6 +554,20 @@ Indeterminate. These explicitly supplied rules do not interpret law or grant ext
 work budget across both. Its `compliant_total()` stays unavailable while a hard duty is unresolved,
 even if a future planting provision has already been included in the monetary accounting.
 
+The [annual commercial account](crates/fforest-gym/src/env/commerce/CONTRACT.md) now executes
+`Reserve` against exact practical capacity and maintains spendable cash across decisions.
+It checks the full simultaneous batch, includes inherited reservations, and charges explicit action
+costs and annual carry. Only unique settled invoice payments available by the decision can fund work.
+Cash, reservations, forest, controller state and the next observation publish together and survive
+discovery checkpoint/restore. `step_with_requirements_and_commerce` combines this with the computed
+harvest constraints; an attached account cannot be bypassed through the original step API.
+
+Operating scoring checks the same committed costs, carry and credited payments.
+`recorded_commercial_costs` builds the matching expense inputs, so retrospective scoring cannot
+replace execution costs or omit a payment used to finance work. Pending capacity commitments at the
+horizon withhold complete terminal value until a continuation can account for them. Ownership sales
+and measurements remain separate unfinished actions.
+
 The `micro_basket` example considers nine hold-or-cut schedules across two stands. Two satisfy the
 period-volume and green-up constraints. The controller executes the selected cuts and replants in the
 annual environment. The $2,000 incremental present value uses the example's supplied alternatives.

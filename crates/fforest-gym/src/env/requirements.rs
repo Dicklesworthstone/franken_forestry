@@ -706,7 +706,7 @@ impl<S: Clone> AnnualEnvironment<S> {
         requirements: RequirementContext<'_>,
         admit: A,
         growth: G,
-        observe: O,
+        mut observe: O,
     ) -> Result<GuardedTransition, GuardedStepError<E>>
     where
         C: Controller<State = S>,
@@ -718,12 +718,48 @@ impl<S: Clone> AnnualEnvironment<S> {
             &[StandSetup],
         ) -> Result<ActorFrame, ControllerFailure>,
     {
+        self.step_with_requirement_admission(
+            ctl,
+            controller,
+            request,
+            requirements,
+            None,
+            admit,
+            growth,
+            |slab, clock, stands, _| observe(slab, clock, stands),
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn step_with_requirement_admission<C, E, A, G, O>(
+        &mut self,
+        ctl: &KernelCtl<'_>,
+        controller: &C,
+        request: AnnualStep<'_>,
+        requirements: RequirementContext<'_>,
+        commerce: Option<commerce::CommercialStepInput<'_>>,
+        admit: A,
+        growth: G,
+        observe: O,
+    ) -> Result<GuardedTransition, GuardedStepError<E>>
+    where
+        C: Controller<State = S>,
+        A: FnMut(&ActorFrame, &ProposedAction) -> [ActionCheck; 7],
+        G: FnMut(&WorldTreeSlab, &StepContext, &[ActionLog]) -> Result<BoundFiveYearTerms, E>,
+        O: FnMut(
+            &WorldTreeSlab,
+            &CycleClock,
+            &[StandSetup],
+            Option<&commerce::CommerceState>,
+        ) -> Result<ActorFrame, ControllerFailure>,
+    {
         let mut assessment = None;
         let closing = request.closing;
         let result = self.step_with_batch_admission(
             ctl,
             controller,
             request,
+            commerce,
             admit,
             |env, logs, requests, meter| {
                 let report = requirements

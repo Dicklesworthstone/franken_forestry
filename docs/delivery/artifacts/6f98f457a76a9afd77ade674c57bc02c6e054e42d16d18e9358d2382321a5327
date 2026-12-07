@@ -1,0 +1,279 @@
+{
+  "base_commit": "4f079cf264317965dcf918c9e8d8087600fac96d",
+  "base_tree": "ab2c7e9e51e2caa968b931c5fe6829889761d074",
+  "captured_at_utc": "2026-12-07T22:45:09.675415+00:00",
+  "limitations": "This supplemental evidence reuses the stated native-market and selected-gym test coverage; it does not claim a new test execution, a full native gym/workspace Cargo pass, or validation of the owner-provided data gate beyond the required static checks.",
+  "owner_changes": [
+    {
+      "bytes": 17541739,
+      "path": ".beads/issues.jsonl",
+      "sha256": "4474ceaaad8b7529e4946a9c379aade42db82fb8c8c8b75b1142fbc07072fd16"
+    },
+    {
+      "bytes": 31895,
+      "path": "crates/fforest-verify/CONTRACT.md",
+      "sha256": "1dbfacca9c76ec49e4ad6df5dbff9a817cc2c6bf54bc95b02c1cddfe00ccb3f4"
+    },
+    {
+      "bytes": 98932,
+      "path": "crates/fforest-verify/src/gates.rs",
+      "sha256": "ee1a55b3556e103de24841129c288ba74f922aa953a5781b919e587028a4f297"
+    },
+    {
+      "bytes": 70498,
+      "path": "crates/fforest-verify/src/gates/data01.rs",
+      "sha256": "4b334f67cedd31b3ef20d6c425057827d9a55e890aeb70a312fefa77c47d4e1c"
+    },
+    {
+      "bytes": 4657,
+      "path": "e2e/data_gate01.sh",
+      "sha256": "99c32eda8ca502096f5affdbe0605cc7cf91265a4ce2e1d0c77f9d2ff780ebfa"
+    }
+  ],
+  "preserved_test_artifact": "docs/delivery/artifacts/9f0264812f0efe6072c23d39f67565656f99ce3f7cb8b536a503ba29d1e54fbb",
+  "preserved_test_artifact_sha256": "4a16ad0002d490939b273843704f80e1a44ab78752279d2b4620794fa2e75f71",
+  "prior_parent": "c650181525fd12cc7bf07d1f2ce7e55b02a7a7e7",
+  "required_static_checks": {
+    "checker_binary_sha256": "d02d264748fff837e6cd61a4ca605adccaca1696d5de5a79548bea5c770e3abc",
+    "checks_failed": 0,
+    "checks_passed": 18,
+    "commands": [
+      {
+        "args": [
+          "/workspace/scratch/80a76447b36a/forestry_build_cache_current/cargo-target/debug/xtask",
+          "check-allowlist"
+        ],
+        "check": "allowlist",
+        "exit_code": 0,
+        "log_sha256": "0b387be1dc5b82da995f24cb815a9cfa3d172636fadb23ac35b222cfaa5ce015",
+        "output_summary": "check-allowlist: ok: active M0, 11 main crates (cap 12), 2 ingest crates, 0 experimental",
+        "seconds": 0.044203996658325195
+      },
+      {
+        "args": [
+          "/workspace/scratch/80a76447b36a/forestry_build_cache_current/cargo-target/debug/xtask",
+          "check-artifacts"
+        ],
+        "check": "artifacts",
+        "exit_code": 0,
+        "log_sha256": "9cd29ac98ce32f45b4f693e6d6256dd5221c079698533ba995c3cdc5e3a1df3d",
+        "output_summary": "undeclared open (607): BD-030 BD-031 BD-033 BD-034 BD-035 BD-036 BD-037 BD-038 BD-039 BD-040 BD-041 BD-042 BD-043 BD-044 BD-045 BD-046 BD-047 BD-048 BD-049 BD-050 BD-051 BD-052 BD-053 BD-054 BD-055 BD-056 BD-057 BD-058 BD-059 BD-060 BD-061 BD-062 BD-063 BD-064 BD-065 BD-066 BD-067 BD-068 BD-069 BD-070 BD-071 BD-072 BD-073 BD-074 BD-075 BD-076 BD-077 BD-078 BD-079 BD-080 BD-081 BD-082 BD-083 BD-084 BD-085 BD-086 BD-087 BD-088 BD-089 BD-090 BD-091 BD-092 BD-093 BD-094 BD-095 BD-096 BD-097 BD-098 BD-099 BD-100 BD-101 BD-102 BD-103 BD-104 BD-105 BD-106 BD-107 BD-108 BD-109 BD-110 BD-111 BD-112 BD-113 BD-114 BD-115 BD-116 BD-117 BD-118 BD-119 BD-120 BD-121 BD-122 BD-123 BD-124 BD-126 BD-127 BD-128 BD-130 BD-131 BD-132 BD-134 BD-135 BD-136 BD-137 BD-138 BD-139 BD-140 BD-141 BD-142 BD-143 BD-144 BD-145 BD-146 BD-149 BD-150 BD-151 BD-152 BD-153 BD-154 BD-155 BD-156 BD-157 BD-158 BD-159 BD-160 BD-161 BD-162 BD-163 BD-164 BD-165 BD-166 BD-167 BD-168 BD-169 BD-170 BD-171 BD-172 BD-173 BD-174 BD-175 BD-176 BD-177 BD-178 BD-179 BD-180 BD-181 BD-182 BD-183 BD-184 BD-185 BD-186 BD-187 BD-188 BD-189 BD-190 BD-191 BD-192 BD-193 BD-194 BD-195 BD-196 BD-197 BD-198 BD-199 BD-200 BD-201 BD-202 BD-203 BD-204 BD-205 BD-206 BD-207 BD-208 BD-209 BD-210 BD-211 BD-212 BD-213 BD-214 BD-215 BD-216 BD-217 BD-218 BD-219 BD-220 BD-221 BD-222 BD-223 BD-224 BD-225 BD-226 BD-227 BD-228 BD-229 BD-230 BD-231 BD-233 BD-234 BD-235 BD-236 BD-237 BD-238 BD-239 BD-240 BD-241 BD-242 BD-243 BD-244 BD-245 BD-246 BD-247 BD-248 BD-250 BD-251 BD-252 BD-253 BD-254 BD-255 BD-256 BD-257 BD-258 BD-259 BD-260 BD-261 BD-262 BD-263 BD-264 BD-265 BD-266 BD-267 BD-269 BD-270 BD-271 BD-272 BD-273 BD-274 BD-275 BD-276 BD-277 BD-278 BD-279 BD-280 BD-281 BD-282 BD-283 BD-284 BD-285 BD-286 BD-287 BD-288 BD-289 BD-290 BD-291 BD-292 BD-293 BD-294 BD-295 BD-296 BD-297 BD-299 BD-300 BD-301 BD-302 BD-303 BD-304 BD-305 BD-306 BD-307 BD-308 BD-309 BD-310 BD-311 BD-312 BD-313 BD-314 BD-315 BD-316 BD-320 BD-321 BD-329 BD-330 BD-331 BD-332 BD-333 BD-334 BD-335 BD-336 BD-337 BD-338 BD-339 BD-340 BD-341 BD-342 BD-343 BD-344 BD-345 BD-346 BD-347 BD-348 BD-349 BD-350 BD-351 BD-352 BD-353 BD-354 BD-355 BD-356 BD-357 BD-358 BD-359 BD-360 BD-361 BD-362 BD-363 BD-364 BD-365 BD-366 BD-367 BD-368 BD-369 BD-370 BD-371 BD-372 BD-373 BD-374 BD-375 BD-376 BD-377 BD-378 BD-379 BD-380 BD-381 BD-382 BD-383 BD-384 BD-385 BD-386 BD-387 BD-388 BD-389 BD-390 BD-391 BD-392 BD-393 BD-394 BD-395 BD-396 BD-397 BD-398 BD-399 BD-400 BD-401 BD-402 BD-403 BD-404 BD-405 BD-406 BD-407 BD-410 BD-411 BD-412 BD-413 BD-414 BD-415 BD-416 BD-417 BD-418 BD-419 BD-420 BD-421 BD-422 BD-423 BD-424 BD-425 BD-426 BD-427 BD-428 BD-429 BD-430 BD-431 BD-432 BD-433 BD-434 BD-435 BD-436 BD-437 BD-439 BD-444 BD-447 BD-448 BD-449 BD-450 BD-451 BD-452 BD-453 BD-454 BD-455 BD-456 BD-457 BD-458 BD-459 BD-460 BD-461 BD-462 BD-463 BD-464 BD-465 BD-466 BD-467 BD-468 BD-469 BD-470 BD-471 BD-472 BD-473 BD-474 BD-475 BD-476 BD-477 BD-478 BD-479 BD-480 BD-481 BD-482 BD-483 BD-484 BD-485 BD-486 BD-487 BD-488 BD-489 BD-490 BD-491 BD-492 BD-493 BD-494 BD-495 BD-496 BD-497 BD-498 BD-499 BD-501 BD-502 BD-503 BD-504 BD-505 BD-506 BD-507 BD-508 BD-509 BD-510 BD-511 BD-512 BD-513 BD-514 BD-515 BD-516 BD-517 BD-518 BD-519 BD-520 BD-521 BD-522 BD-523 BD-524 BD-525 BD-526 BD-527 BD-528 BD-529 BD-540 BD-541 BD-542 BD-543 BD-544 BD-560 BD-580 BD-581 BD-582 BD-583 BD-600 BD-601 BD-602 BD-603 BD-604 BD-605 BD-606 BD-607 BD-608 BD-609 BD-610 BD-611 BD-619 BD-621 BD-622 BD-623 BD-624 BD-625 BD-634 BD-636 BD-637 BD-638 BD-639 BD-640 BD-641 BD-642 BD-643 BD-644 BD-645 BD-646 BD-647 BD-649 BD-650 BD-651 BD-652 BD-653 BD-654 BD-670 BD-671 BD-672 BD-673 BD-674 BD-675 BD-676 BD-677 BD-678 BD-679 BD-680 BD-681 BD-682 BD-683 BD-689 BD-690 BD-691 BD-692 BD-700 BD-701 BD-702 BD-703 BD-730 BD-731 BD-732 BD-733 BD-734 BD-735 BD-750 BD-751 BD-770 BD-780 BD-781 BD-800 BD-801 BD-802 BD-803 BD-804 BD-805 BD-806 BD-810 BD-811 BD-812 BD-813 BD-820 BD-821 BD-822 BD-823 BD-824 BD-840 BD-845 BD-846 BD-847 BD-860 BD-865 BD-880 BD-881 BD-882 BD-885 BD-886 BD-887 BD-895 BD-900 BD-905 BD-906 BD-907 BD-908 BD-909 BD-910 WP-00 WP-01 WP-02 WP-03 WP-04 WP-05 WP-06 WP-07 WP-08 WP-09 WP-10 WP-11 WP-12 WP-13 WP-14 WP-15 WP-16 WP-17 WP-18 WP-19 WP-20\ncheck-artifacts: ok: 652 beads (45 declared, 607 undeclared open), 22 check-table rows, 74 implementation edges; blocks edges: technical 3, epistemic 0, legal 0, sequencing 0, none 2272; 2231 unexplained (62 between declared beads)",
+        "seconds": 0.09718728065490723
+      },
+      {
+        "args": [
+          "/workspace/scratch/80a76447b36a/forestry_build_cache_current/cargo-target/debug/xtask",
+          "check-caps"
+        ],
+        "check": "caps",
+        "exit_code": 0,
+        "log_sha256": "fac4793282bf45643ff51db7b80966e910639a08561dad295abb48bab516adb8",
+        "output_summary": "check-caps: ok: 13 packages, 757 files, 145788 resolved paths, 0 findings",
+        "seconds": 0.7245981693267822
+      },
+      {
+        "args": [
+          "/workspace/scratch/80a76447b36a/forestry_build_cache_current/cargo-target/debug/xtask",
+          "check-contracts"
+        ],
+        "check": "contracts",
+        "exit_code": 0,
+        "log_sha256": "95fd09b05c0d6bf94835a8fe68f828445c7c2d55e05612e80dd2c61cfbfaace0",
+        "output_summary": "check-contracts: ok: 20 inventory contracts, 33 contracts checked",
+        "seconds": 0.020032167434692383
+      },
+      {
+        "args": [
+          "/workspace/scratch/80a76447b36a/forestry_build_cache_current/cargo-target/debug/xtask",
+          "check-crossings"
+        ],
+        "check": "crossings",
+        "exit_code": 0,
+        "log_sha256": "79716b7174053a0a013f92db49ecad63b22ec382c673613ec6adbdc9d8cd6b62",
+        "output_summary": "check-crossings: ok: 16 crossing rows; workspaces [main, ingest], 13 crates, 908 files; 0 findings",
+        "seconds": 0.3399653434753418
+      },
+      {
+        "args": [
+          "/workspace/scratch/80a76447b36a/forestry_build_cache_current/cargo-target/debug/xtask",
+          "check-deny"
+        ],
+        "check": "deny",
+        "exit_code": 0,
+        "log_sha256": "290fccde35d4fa023fde1b61b7e0a8c67bb70125338db6c0c9da14ee6ac81c5f",
+        "output_summary": "rider asupersync@0.7.0 dd9be531765145b804069bc42322f736ef5b03e73717f0ff139110126eca7bf2 LICENSE\ncheck-deny: ok: ./Cargo.lock: 190 packages (179 external), 9 duplicated crate names, 9 skips (9 proved), 1 rider crates; cargo-deny not run",
+        "seconds": 2.2551026344299316
+      },
+      {
+        "args": [
+          "/workspace/scratch/80a76447b36a/forestry_build_cache_current/cargo-target/debug/xtask",
+          "check-features"
+        ],
+        "check": "features",
+        "exit_code": 0,
+        "log_sha256": "8518a8f058cae8cfff1047fdec7bde7e53010991e94530bbcf38bae08178f3ad",
+        "output_summary": "check-features: ok: 13 forestry packages, 751 .rs files, 0 #![feature] gates",
+        "seconds": 0.1436448097229004
+      },
+      {
+        "args": [
+          "/workspace/scratch/80a76447b36a/forestry_build_cache_current/cargo-target/debug/xtask",
+          "check-formats"
+        ],
+        "check": "formats",
+        "exit_code": 0,
+        "log_sha256": "8c1c02fc61324014c42879e8efd796eb47882d4a61acd04d24fda44568c22a85",
+        "output_summary": "check-formats: ok: 2520 types, 139 persisted-format types, 0 findings",
+        "seconds": 0.3801541328430176
+      },
+      {
+        "args": [
+          "/workspace/scratch/80a76447b36a/forestry_build_cache_current/cargo-target/debug/xtask",
+          "check-generated"
+        ],
+        "check": "generated",
+        "exit_code": 0,
+        "log_sha256": "296ad414f598e0cfab8cc972fa7024ee10f73d083ecff526d4d178a0d59bf4c1",
+        "output_summary": "check-generated: ok: 4 deterministic artifacts",
+        "seconds": 0.012902975082397461
+      },
+      {
+        "args": [
+          "/workspace/scratch/80a76447b36a/forestry_build_cache_current/cargo-target/debug/xtask",
+          "check-layers"
+        ],
+        "check": "layers",
+        "exit_code": 0,
+        "log_sha256": "41f7320e86d1685b5fff65f8e82b0294bd8ea16050174dfde3fcf72a0b9f74ee",
+        "output_summary": "check-layers: ok: 13 packages, 237 targets, 32 cargo edges, 15435 module edges, 0 violations",
+        "seconds": 0.38155341148376465
+      },
+      {
+        "args": [
+          "/workspace/scratch/80a76447b36a/forestry_build_cache_current/cargo-target/debug/xtask",
+          "check-licences"
+        ],
+        "check": "licences",
+        "exit_code": 0,
+        "log_sha256": "c5ba118410855d994404274896a7f92fa1a1152a6b6511faa1c6dc76c4eac3b5",
+        "output_summary": "check-licences: ok: 179 external packages, 1 rider crates, 1 archive rows, 0 findings",
+        "seconds": 2.2344987392425537
+      },
+      {
+        "args": [
+          "/workspace/scratch/80a76447b36a/forestry_build_cache_current/cargo-target/debug/xtask",
+          "check-names"
+        ],
+        "check": "names",
+        "exit_code": 0,
+        "log_sha256": "d69def1e0f466e2843652579977ac28cbcb8cbc93333c9a9c9d2eaea8848ee56",
+        "output_summary": "check-names: ok: 13 packages, 4 bins, 983 files scanned",
+        "seconds": 0.10016250610351562
+      },
+      {
+        "args": [
+          "/workspace/scratch/80a76447b36a/forestry_build_cache_current/cargo-target/debug/xtask",
+          "check-refusals"
+        ],
+        "check": "refusals",
+        "exit_code": 0,
+        "log_sha256": "f9b4f831a3cf026810a022232e1656be772cea35d55fcf1d40ae7abe670dea6f",
+        "output_summary": "check-refusals: ok: registries/refusals.toml matches crates/xtask/tests/fixtures/refusals/appendix_i.tsv",
+        "seconds": 0.0057373046875
+      },
+      {
+        "args": [
+          "/workspace/scratch/80a76447b36a/forestry_build_cache_current/cargo-target/debug/xtask",
+          "check-registries"
+        ],
+        "check": "registries",
+        "exit_code": 0,
+        "log_sha256": "8397e80073e415a7f60be4107cba2ad7001446beec67ed06d094310f4be96847",
+        "output_summary": "pending GATE-WEDGE-01 M0\ncheck-registries: ok: 53 App. H.1 rows, 1348 register lines, 106 gate rows (17 \u00a736 gates pending); asks: 34 expected, 34 present, 0 omitted, 0 extra",
+        "seconds": 0.036810874938964844
+      },
+      {
+        "args": [
+          "/workspace/scratch/80a76447b36a/forestry_build_cache_current/cargo-target/debug/xtask",
+          "check-runtime-ids"
+        ],
+        "check": "runtime-ids",
+        "exit_code": 0,
+        "log_sha256": "fd62954223d6111581ff25092599dbfeab1f4e3a62c943c8d155fadd42cc8e01",
+        "output_summary": "check-runtime-ids: worker-fsim: not participating (no Cargo.toml)\ncheck-runtime-ids: experimental: not participating (no Cargo.toml)",
+        "seconds": 0.1494612693786621
+      },
+      {
+        "args": [
+          "/workspace/scratch/80a76447b36a/forestry_build_cache_current/cargo-target/debug/xtask",
+          "check-stack"
+        ],
+        "check": "stack",
+        "exit_code": 0,
+        "log_sha256": "91a296c19a94b212a39654fcba9ba4b5ca68196cccf96a6d5c9f5d80d0d0aaff",
+        "output_summary": "check-stack: note: unknown: FF-MCP-00 (Consume, Mcp): licence_ruling null until OPEN-SUB-RIDER is ruled\ncheck-stack: ok: franken-stack.lock: 9 rows (9 candidate, 0 admitted), 1 archive_licence rows",
+        "seconds": 0.003435850143432617
+      },
+      {
+        "args": [
+          "/workspace/scratch/80a76447b36a/forestry_build_cache_current/cargo-target/debug/xtask",
+          "check-verbs",
+          "--static"
+        ],
+        "check": "verbs",
+        "exit_code": 0,
+        "log_sha256": "a657a33af22ec3a5029c64fc6ca890805eaa2d6496509b937c3c19455b5ab714",
+        "output_summary": "probe 525 `substrate crate contract` (check-contracts, a contract missing one heading; listed in its refusals): observed: FFOREST-REF-525 ContractIncomplete: probe/CONTRACT.md: missing heading `## Split or retirement`\ncheck-verbs --static: ok: 50 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked",
+        "seconds": 0.02556610107421875
+      },
+      {
+        "args": [
+          "/workspace/scratch/80a76447b36a/forestry_build_cache_current/cargo-target/debug/xtask",
+          "check-close-reasons"
+        ],
+        "check": "close-reasons",
+        "exit_code": 0,
+        "log_sha256": "9d8d7926d9a95f807a97aa42a064dc59c93578dce9d91e2a7bc33cb04e0c1d5d",
+        "output_summary": "check-close-reasons: pass ff-x1dw (no plan BeadId): docs/delivery/artifacts/a6ef9d00274a1eaac8a9ff4821fb01372c93ab88dc0d5a517b212b77505dbdeb from bash e2e/reality_check_bridge.sh\ncheck-close-reasons: 652 rows, 39 closed: 39 pass, 0 failures; 613 open rows unchecked",
+        "seconds": 0.1651136875152588
+      }
+    ],
+    "phase": "rebased candidate before retaining this supplemental artifact",
+    "source_changes": [],
+    "source_stable": true
+  },
+  "reused_test_evidence": {
+    "all_compiled_source_files_unchanged": true,
+    "all_other_worktree_files_unchanged": true,
+    "compiled_source_file_count": 494,
+    "compiled_source_manifest_sha256": "cfdcdf60f40e24df25fecf215af51e6ec49ab08d9493acb41f1a3c12e91bac48",
+    "native_market_tests_passed": 545,
+    "reason": "All compiled source/configuration files and every other pre-existing worktree file outside the five listed owner paths are byte-identical to the retained tested candidate.",
+    "selected_gym_tests_passed": 259,
+    "tests_rerun_for_rebase": false
+  },
+  "scope": "Revalidation of the exact already-tested fourth candidate after disjoint owner changes advanced main.",
+  "source_file_changes": {
+    ".beads/issues.jsonl": {
+      "after": "4474ceaaad8b7529e4946a9c379aade42db82fb8c8c8b75b1142fbc07072fd16",
+      "before": "dceaa3f89ed9d80d94958dd02916c3ec272c3a35e1c852e188fce360a849efab"
+    },
+    "crates/fforest-verify/CONTRACT.md": {
+      "after": "1dbfacca9c76ec49e4ad6df5dbff9a817cc2c6bf54bc95b02c1cddfe00ccb3f4",
+      "before": "6aa91b0323a353a9420a8e6a86b4d704c27bfb700ff72e85f4b8ce6bb7b02640"
+    },
+    "crates/fforest-verify/src/gates.rs": {
+      "after": "ee1a55b3556e103de24841129c288ba74f922aa953a5781b919e587028a4f297",
+      "before": "5cad5663e2c68581ec2451f34bdd52d11144a5ada2799589770bb84b2d99da23"
+    },
+    "crates/fforest-verify/src/gates/data01.rs": {
+      "after": "4b334f67cedd31b3ef20d6c425057827d9a55e890aeb70a312fefa77c47d4e1c",
+      "before": null
+    },
+    "e2e/data_gate01.sh": {
+      "after": "99c32eda8ca502096f5affdbe0605cc7cf91265a4ce2e1d0c77f9d2ff780ebfa",
+      "before": null
+    }
+  },
+  "version": 1
+}

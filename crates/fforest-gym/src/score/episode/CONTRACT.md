@@ -81,8 +81,12 @@ environment cannot be scored independently as a fresh ordinary episode.
 
 Unsold source lots and accepted but uninvoiced deliveries require a cumulative
 tail custody snapshot. The market extension check preserves every source
-origin, cut-ingress receipt, retired identity, event and exit. New physical
-events and harvest ingresses must occur strictly after H. Source cohorts retain
+origin, cut-ingress receipt, retired identity, event and exit. New ordinary
+custody events must occur strictly after H. A new actual child cut at H can
+enter through a complete chain of immutable harvest-ingress reports starting
+at the exact source custody digest; each opening/closing pair proves its
+order after source closing. The ordinary cut join independently checks each
+report against a real child removal. Source cohorts retain
 their original cut, availability and state-validity clocks; they are never
 reseeded as fresh stock. The source's already checked ingress/origin roster and
 the tail's actual new cuts must together cover final custody exactly once.
@@ -97,8 +101,10 @@ receivables remain visible and withhold complete terminal value.
 
 When the source has no outstanding physical stock or uninvoiced delivery, an
 independent tail custody history remains supported. Reusing any source lot or
-ingress identity instead selects the cumulative extension checks. This scope
-does not yet order new physical cuts exactly at H after source closing events.
+ingress identity instead selects the cumulative extension checks. H ingress
+chains must be unique, complete and connected; equal dates alone supply no
+ordering proof. Other same-H custody effects still need a supported ordering
+path and remain refused here.
 
 ## Public types and formats
 
@@ -197,7 +203,8 @@ discounting through the checked continuation evaluator.
 with additional delivered stock, preserving old receipts while collecting old
 and new invoices, refusing changed histories or terms, and retaining unpaid
 balances. `tests/continued_inventory_harvest.rs` combines inherited stock with
-an actual new reference-policy harvest and checks exact combined cut coverage.
+an actual new reference-policy harvest, including an exactly ordered cut at H,
+and checks exact combined cut coverage and disconnected or duplicated chains.
 
 ## Refusals
 

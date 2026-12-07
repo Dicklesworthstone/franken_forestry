@@ -1,6 +1,7 @@
 //! Value an actual reference-policy continuation from an opaque inherited state.
 //! A finite rollout never supplies its own terminal amount or an optimal bound.
 
+mod custody;
 mod record;
 
 use super::*;
@@ -265,6 +266,7 @@ fn evaluate<S: Clone, T: Clone>(
         tail_request,
         handoff,
         custody_required,
+        inventory.custody,
         &mut meter,
         work_limit,
     )?;
@@ -431,6 +433,7 @@ fn cash_context<'a, S: Clone, T: Clone>(
     tail: &OperatingCashRequest<'_, T>,
     handoff: &ContinuationHandoff,
     custody_required: bool,
+    source_custody_digest: Digest32,
     meter: &mut WorkMeter<'_>,
     work_limit: u64,
 ) -> Result<ContinuationCashContext<'a>, TerminalError> {
@@ -458,15 +461,13 @@ fn cash_context<'a, S: Clone, T: Clone>(
             .keys()
             .any(|id| source.custody.harvest_receipts().contains_key(id));
     let parent_custody = if cumulative_custody {
-        meter.checkpoint()?;
-        let used = tail
-            .custody
-            .check_replay_extension(
-                source.custody,
-                work_limit.min(meter.remaining().solver_iters),
-            )
-            .map_err(EpisodeCashError::from)?;
-        meter.step_solver_iters(used)?;
+        custody::check_extension(
+            source.custody,
+            source_custody_digest,
+            tail,
+            meter,
+            work_limit,
+        )?;
         Some(source.custody)
     } else {
         None

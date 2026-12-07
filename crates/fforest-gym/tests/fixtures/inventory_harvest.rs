@@ -32,11 +32,15 @@ use fforest_market::{
     },
 };
 
-struct HarvestReference;
+struct HarvestReference {
+    cut_year: i32,
+    identity: u8,
+    retention: Option<u16>,
+}
 impl Controller for HarvestReference {
     type State = u32;
     fn identity(&self) -> Digest32 {
-        id(219)
+        id(self.identity)
     }
     fn bind(&self) -> u32 {
         0
@@ -54,8 +58,15 @@ impl Controller for HarvestReference {
         _: &[DecisionTier],
     ) -> Result<ControllerDecision, ControllerFailure> {
         *state += 1;
-        let actions = if frame.at == at(2032) {
-            vec![
+        let actions = if frame.at == at(self.cut_year) {
+            let mut actions = Vec::new();
+            if let Some(share_permille) = self.retention {
+                actions.push(Action::Retain {
+                    share_permille,
+                    kind: RetentionKind::Dispersed,
+                });
+            }
+            actions.extend([
                 Action::FinalHarvest {
                     window: AgeWindow {
                         min_y: 0,
@@ -68,18 +79,19 @@ impl Controller for HarvestReference {
                     tpa: 500,
                     stock: StockClass::BareRootOpenPollinated,
                 },
-            ]
-            .into_iter()
-            .enumerate()
-            .map(|(ordinal, action)| ProposedAction {
-                tier: DecisionTier::Stand,
-                ordinal: ordinal as u32,
-                action: TierAction::Stand {
-                    stand: forest::key("north").stand,
-                    action,
-                },
-            })
-            .collect()
+            ]);
+            actions
+                .into_iter()
+                .enumerate()
+                .map(|(ordinal, action)| ProposedAction {
+                    tier: DecisionTier::Stand,
+                    ordinal: ordinal as u32,
+                    action: TierAction::Stand {
+                        stand: forest::key("north").stand,
+                        action,
+                    },
+                })
+                .collect()
         } else {
             vec![]
         };
@@ -128,16 +140,29 @@ pub(crate) struct HarvestInventoryRun {
 }
 impl HarvestInventoryRun {
     pub(crate) fn new() -> Self {
+        Self::with_cut_year(2032)
+    }
+
+    pub(crate) fn with_cut_year(cut_year: i32) -> Self {
+        Self::with_reference(cut_year, if cut_year == 2032 { 219 } else { 224 }, None)
+    }
+
+    pub(crate) fn with_reference(cut_year: i32, identity: u8, retention: Option<u16>) -> Self {
+        assert!([2031, 2032].contains(&cut_year));
         let mut run = ContinuedRun::new(Options {
             cut: true,
             source_plant: false,
-            // The shared helper constructs a temporary tail before this
-            // fixture replaces it with the separately frozen harvest policy.
+            // The shared helper builds an initial complete tail before this
+            // fixture replaces it with the newly frozen harvesting reference.
             tail_plant: true,
             settled: false,
             ..Options::default()
         });
-        let reference = HarvestReference;
+        let reference = HarvestReference {
+            cut_year,
+            identity,
+            retention,
+        };
         let opening = source_opening(&run);
         assert_eq!(opening.binding(), run.source.binding());
         let plan = FrozenContinuation::freeze(
@@ -205,6 +230,10 @@ impl HarvestInventoryRun {
                         action: Action::Plant { .. },
                         ..
                     } => 200_000,
+                    TierAction::Stand {
+                        action: Action::Retain { .. },
+                        ..
+                    } => 0,
                     _ => continue,
                 };
                 expenses.push(ActionExpense {
@@ -213,7 +242,7 @@ impl HarvestInventoryRun {
                         tier: action.proposed.tier,
                         ordinal: action.proposed.ordinal,
                     },
-                    at: at(2032),
+                    at: at(cut_year),
                     amount: run.base.market.money(amount),
                     source: evidence(223),
                     available_at: at(2029),

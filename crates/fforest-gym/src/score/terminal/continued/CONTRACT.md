@@ -66,15 +66,25 @@ Source unsold lots or uninvoiced accepted exits require a cumulative physical
 history. Any source lot or ingress identity retained by the tail also selects
 this path. The bounded market extension check preserves the original immutable
 origin and harvest receipts, the complete ordered event and exit prefixes, and
-retired IDs. New origins, physical events and harvest ingresses must be strictly
-after H. The tail preserves the original cohort clocks through delivery, split,
-merge and disposal; an equal-volume replacement or history reset refuses.
+retired IDs. New ordinary custody effects must be strictly after H. The tail
+preserves the original cohort clocks through delivery, split, merge and disposal;
+an equal-volume replacement or history reset refuses.
+
+A real first child cut may occur exactly at H. Its constructor-private
+HarvestCustodyReport must belong to a complete, unique opening-to-closing chain
+beginning at the checked source custody digest. The bounded report records bind
+those identities without repeatedly serializing cumulative stock. Each report
+must describe its declared H cut, and normal tail admission independently ties
+it to the actual child removal. The strict market extension then starts from
+the last proven H ingress, preserving every source and H-cut fence. Missing,
+duplicated, branched or disconnected chains refuse; extra same-H delivery,
+movement or other custody effects still lack supported ordering and refuse.
 
 The already evaluated source cuts plus the actual tail cuts cover the final
 ingress/origin roster exactly once. A completely disposed/delivered and invoiced
 source may instead precede a disjoint fresh tail custody history, preserving the
-existing receivable-only continuation path. New physical work exactly at H
-requires a future explicit same-time ordering proof and is outside this scope.
+existing receivable-only continuation path. No time equality by itself supplies
+an ordering or harvest-ancestry proof.
 
 ### Once-only accounting and terminal coverage
 
@@ -172,11 +182,12 @@ once-only source coverage and dated discounting.
 same inherited contract, original payment retention, incomplete new receivables,
 and financial cutoff/history/terms refusals. `tests/continued_inventory_harvest.rs`
 joins actual new tail cuts with original harvested stock and rejects missing or
-duplicated physical ingress.
+duplicated physical ingress. It also exercises exact H-cut ordering, altered
+opening snapshots, unsupported H delivery, and foreign child-cut substitution.
 The parent gym/terminal gates and sealed admission remain separate.
 
 ## Split or retirement
 
-Moves with terminal. Future same-time custody ordering and registered model schedules
+Moves with terminal. Further same-time custody ordering and registered model schedules
 must preserve these handoff, timing and once-only invariants before widening
 the supported financial or qualifying domain.

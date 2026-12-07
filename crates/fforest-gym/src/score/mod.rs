@@ -2,6 +2,7 @@
 //! sealed-world receipt, proof review or allocation of a statistical budget.
 
 mod bounded;
+pub mod continuation;
 mod discounted;
 pub mod episode;
 mod outcomes;

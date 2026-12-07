@@ -52,6 +52,20 @@ a contrast, and both compliant requirement audits are required for
 `compliant_contrast`. See [`paired/CONTRACT.md`](paired/CONTRACT.md) for the
 handoff identity, uncertainty deduction and byte-exact replay contract.
 
+### Executed reference continuation
+
+The continued evaluator recomputes original operating cash and the actual
+lineage-bound reference tail. One unchanged endpoint and original valuation
+date price all dated cash. The source and tail preserve declared growth,
+observation, survival and random conventions. Original handoff marks and future
+provisions are not added to the final result: only actual cash, the tail's final
+mark and its remaining provisions contribute. A finite trajectory alone cannot
+create a complete continuation bound. Unsupported source working assets refuse;
+unsupported final assets, reservations or table coverage withhold the total.
+The guarded entry point freshly audits both histories using the derived
+ContinuationRequirements and resolves only exact inherited pending duties
+fulfilled on time. See [`continued/CONTRACT.md`](continued/CONTRACT.md).
+
 ## Public types and formats
 
 `FrozenEpisodeValuation`, `StandContinuation` and `FrozenRegenerationCost` form

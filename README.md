@@ -541,7 +541,8 @@ share one provision at their earliest deadline; an already paid planting action 
 Open legal duties remain outstanding independently of monetary provisions. Unvalued timber,
 deliveries or receivables prevent a total owner-value bound. The synthetic hold regression has $2,592
 terminal continuation and $700 carry, yielding $1,892 at zero discount; this is a supplied model,
-not calibrated forestry. Feasible-rollout fallback, working-asset appraisal and sealed scoring remain pending.
+not calibrated forestry. Inherited-state reference execution and valuation are described below;
+working-asset appraisal and sealed scoring remain pending.
 
 [Computed harvest requirements](crates/fforest-gym/src/env/requirements/CONTRACT.md) now guard
 whole annual action batches: adjacent clearcuts, annual clearcut count, exact residual basal-area
@@ -577,6 +578,15 @@ its cash or commitments. `ContinuationRequirements` derives the child's harvest 
 complete guarded source trace, so green-up, retention and annual limits survive the handoff.
 The original episode remains ended and unchanged; the child advances through the same annual kernels.
 
+The [continued episode evaluator](crates/fforest-gym/src/score/terminal/continued/CONTRACT.md)
+joins the checked original cash history to that actual reference run. It discounts original and tail
+cash at their real dates from the original valuation date, then adds only the final forest mark and
+remaining future duties. An interim planting provision is replaced by actual tail planting expense,
+never charged alongside it. Previously scored payments may fund later work without becoming revenue
+again. Both guarded histories are re-audited; only an exact inherited pending duty fulfilled on time
+can resolve its earlier finding. Unsupported final marks remain incomplete. This first continuation
+path requires source working assets to be settled and source/tail contract histories to be distinct.
+
 The [paired episode evaluator](crates/fforest-gym/src/score/terminal/paired/CONTRACT.md) now
 compares two actual policy histories under one frozen valuation and common opening conditions,
 including identical canonical opening observations.
@@ -586,8 +596,7 @@ and commercial state agree; equal table coordinates or equal displayed values ar
 Different handoffs retain both arms' uncertainty: a $5 estimated gain with $4 uncertainty in each
 arm yields [-$3,$13]. The guarded path exposes `compliant_contrast()` only when both complete
 histories satisfy the same supplied requirements. Missing value coverage in either arm withholds
-the contrast. These supplied-model comparisons do not yet execute a feasible continuation rollout
-or qualify a policy for sealed promotion.
+the contrast. These supplied-model comparisons do not qualify a policy for sealed promotion.
 
 The `micro_basket` example considers nine hold-or-cut schedules across two stands. Two satisfy the
 period-volume and green-up constraints. The controller executes the selected cuts and replants in the

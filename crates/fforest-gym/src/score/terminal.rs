@@ -15,6 +15,13 @@ pub use paired::{
     evaluate_paired_episode_value, replay_guarded_paired_episode_value,
     replay_paired_episode_value,
 };
+mod continued;
+pub use continued::{
+    ContinuedEpisodeValue, ContinuedRequirementHistory, ContinuedRequirementReport,
+    MAX_CONTINUED_VALUE_RECORD_BYTES, evaluate_continued_episode_value,
+    evaluate_guarded_continued_episode_value, replay_continued_episode_value,
+    replay_guarded_continued_episode_value,
+};
 
 #[path = "terminal/reader.rs"]
 mod reader;
@@ -27,8 +34,9 @@ use super::{
     },
     discounted_enclosure,
     episode::{
-        EPISODE_DETERMINISM, EpisodeCarry, EpisodeCashError, OperatingCashEndpoint,
-        OperatingCashReport, OperatingCashRequest, evaluate_operating_cash,
+        ContinuationCashContext, EPISODE_DETERMINISM, EpisodeCarry, EpisodeCashError,
+        OperatingCashEndpoint, OperatingCashReport, OperatingCashRequest, evaluate_operating_cash,
+        evaluate_operating_cash_scoped,
     },
 };
 use crate::env::{PlantByObligation, PlantByStatus};
@@ -467,6 +475,7 @@ pub enum TerminalError {
     },
     Episode(EpisodeCashError),
     Continuation(ContinuationError),
+    Execution(crate::env::continuation::ContinuationError),
     Requirements(crate::env::requirements::RequirementError),
     Score(BoundedError),
     Discount(DiscountError),
@@ -487,6 +496,7 @@ impl TerminalError {
             Self::Invalid { code, .. } => *code,
             Self::Episode(e) => e.code(),
             Self::Continuation(e) => e.code(),
+            Self::Execution(e) => e.code(),
             Self::Requirements(e) => e.code(),
             Self::Score(e) => e.code(),
             Self::Discount(e) => e.code(),
@@ -513,6 +523,7 @@ macro_rules! from_error {
 }
 from_error!(EpisodeCashError, Episode);
 from_error!(ContinuationError, Continuation);
+from_error!(crate::env::continuation::ContinuationError, Execution);
 from_error!(crate::env::requirements::RequirementError, Requirements);
 from_error!(BoundedError, Score);
 from_error!(DiscountError, Discount);
@@ -532,6 +543,22 @@ pub fn evaluate_episode_value<S: Clone>(
     quantities: &UnitRegistry,
     work_limit: u64,
 ) -> Result<EpisodeValueReport, TerminalError> {
+    evaluate_episode_value_scoped(
+        ctl, request, frozen, bases, scales, quantities, work_limit, None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn evaluate_episode_value_scoped<S: Clone>(
+    ctl: &KernelCtl<'_>,
+    request: &OperatingCashRequest<'_, S>,
+    frozen: &FrozenEpisodeValuation,
+    bases: &MoneyBasisBook,
+    scales: &FaUnitScales,
+    quantities: &UnitRegistry,
+    work_limit: u64,
+    continuation: Option<&ContinuationCashContext<'_>>,
+) -> Result<EpisodeValueReport, TerminalError> {
     if request.endpoint != &frozen.endpoint {
         return Err(invalid(
             218,
@@ -550,7 +577,15 @@ pub fn evaluate_episode_value<S: Clone>(
             "operating and continuation carry conventions differ",
         ));
     }
-    let operating = evaluate_operating_cash(ctl, request, bases, scales, quantities, work_limit)?;
+    let operating = evaluate_operating_cash_scoped(
+        ctl,
+        request,
+        bases,
+        scales,
+        quantities,
+        work_limit,
+        continuation,
+    )?;
     let child_ctl = KernelCtl {
         budget: operating.remaining_budget(),
         ..*ctl

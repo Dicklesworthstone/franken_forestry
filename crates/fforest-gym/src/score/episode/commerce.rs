@@ -193,6 +193,7 @@ fn collect_costs(
 
 pub(super) fn validate<S: Clone>(
     request: &OperatingCashRequest<'_, S>,
+    continuation: Option<&ContinuationCashContext<'_>>,
     meter: &mut WorkMeter<'_>,
 ) -> Result<(), EpisodeCashError> {
     let present = request.steps.iter().any(|step| step.commerce().is_some());
@@ -306,11 +307,14 @@ pub(super) fn validate<S: Clone>(
                     "a settled receipt funded the commercial account more than once",
                 ));
             }
-            if !matches!(payments.get(&key), Some(actual) if *actual == &credit.receipt) {
+            let actual = payments.get(&key).copied().or_else(|| {
+                continuation.and_then(|context| context.parent_receipts.get(&key).copied())
+            });
+            if actual != Some(&credit.receipt) {
                 return Err(invalid(
                     218,
                     "episode.commerce.credits",
-                    "every credited payment must occur unchanged in checked episode cash",
+                    "every credited payment must occur unchanged in checked episode or parent cash",
                 ));
             }
         }

@@ -29,7 +29,7 @@ use fforest_core::{
 };
 use fforest_growth::state::TreeListKey;
 use fforest_market::{
-    contracts::{CashReceiptKind, CashReport, InvoiceRecord},
+    contracts::{CashReceipt, CashReceiptKind, CashReport, InvoiceRecord},
     value::dcf::{
         CarryTreatment, CashLine, CashPurpose, CashSet, CashTag, DcfBasis, DcfError, DcfRequest,
         DcfValuation, ValueSource, discounted_cash_flow,
@@ -288,6 +288,15 @@ impl From<KernelStop> for EpisodeCashError {
     }
 }
 
+/// Available only to the checked parent/continuation join. Exact parent
+/// payments may fund a later decision without becoming revenue a second time.
+/// The original valuation date remains fixed across the physical handoff.
+pub(super) struct ContinuationCashContext<'a> {
+    pub valuation_at: ForestTime,
+    pub opening: ForestTime,
+    pub parent_receipts: BTreeMap<(ContractId, Digest32), &'a CashReceipt>,
+}
+
 /// A pure checked join: no forest, custody, contract or environment mutation.
 /// It cannot turn a due date, recognized revenue, invoice or remaining asset
 /// into cash. All terminal rights deliberately remain PartialValue in DCF.
@@ -298,6 +307,18 @@ pub fn evaluate_operating_cash<S: Clone>(
     units: &FaUnitScales,
     quantities: &UnitRegistry,
     work_limit: u64,
+) -> Result<OperatingCashReport, EpisodeCashError> {
+    evaluate_operating_cash_scoped(ctl, request, bases, units, quantities, work_limit, None)
+}
+
+pub(super) fn evaluate_operating_cash_scoped<S: Clone>(
+    ctl: &KernelCtl<'_>,
+    request: &OperatingCashRequest<'_, S>,
+    bases: &MoneyBasisBook,
+    units: &FaUnitScales,
+    quantities: &UnitRegistry,
+    work_limit: u64,
+    continuation: Option<&ContinuationCashContext<'_>>,
 ) -> Result<OperatingCashReport, EpisodeCashError> {
     let mut meter = ctl.meter();
     meter.checkpoint()?;
@@ -311,6 +332,13 @@ pub fn evaluate_operating_cash<S: Clone>(
     let mut arithmetic = WorkBudget::new(work_limit)?;
     let env = request.environment;
     let endpoint = request.endpoint;
+    if env.continuation().is_some() != continuation.is_some() {
+        return Err(invalid(
+            612,
+            "episode.continuation",
+            "a continued environment requires its checked parent cash and handoff",
+        ));
+    }
     if request.steps.is_empty()
         || request.steps.len() > MAX_EPISODE_STEPS
         || request.harvests.len() > MAX_EPISODE_CUTS
@@ -397,10 +425,13 @@ pub fn evaluate_operating_cash<S: Clone>(
     let horizon = env.boundary().at;
     let first = request.steps[0];
     let opening = first.growth().stands()[0].opening().context.from;
+    let valuation_at = continuation.map_or(opening, |context| context.valuation_at);
     if request.report_at < horizon
         || endpoint.available_at > opening
         || endpoint.rate_available_at > opening
-        || endpoint.rate.valuation_at != opening
+        || endpoint.rate.valuation_at != valuation_at
+        || continuation
+            .is_some_and(|context| context.opening != opening || context.valuation_at >= opening)
         || endpoint.basis.cash.per.is_some()
         || endpoint.basis.unit.code.len() > 32
         || !matches!(endpoint.basis.world, WorldKind::Sim { .. })
@@ -496,7 +527,7 @@ pub fn evaluate_operating_cash<S: Clone>(
     }
     // Costs and funding already committed by the annual commercial kernel
     // cannot be replaced by cheaper or unrelated retrospective scoring inputs.
-    commerce::validate(request, &mut meter)?;
+    commerce::validate(request, continuation, &mut meter)?;
     if request.custody.context().world() != &endpoint.basis.world
         || request.custody.at() != horizon
         || request.custody.as_of() > request.report_at

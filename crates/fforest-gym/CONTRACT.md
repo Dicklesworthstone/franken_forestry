@@ -297,6 +297,20 @@ Unknown earlier history remains unknown outside the observed interval. This
 supplied execution path is distinct from sealed continuation admission.
 See [`continuation/CONTRACT.md`](src/env/continuation/CONTRACT.md).
 
+### Value through an executed continuation
+
+`score::terminal::evaluate_continued_episode_value` joins an original episode to
+its actual frozen-reference tail. It rechecks the opaque handoff, complete cash
+histories, common dynamics and original rate anchor. Exact parent payments may
+fund the tail without entering revenue twice. Original and tail dated cash are
+combined before discount rounding, with only the final tail mark and remaining
+provisions. Source handoff marks and provisional liabilities are not added.
+The guarded variant freshly audits both histories under one remaining budget;
+only the same inherited pending duty fulfilled on time can resolve its source
+finding. Unsupported source working assets refuse, and unsupported final coverage
+withholds total value. This remains a supplied reference policy and final model.
+See [`continued/CONTRACT.md`](src/score/terminal/continued/CONTRACT.md).
+
 ### Paired actual episode value
 
 `score::terminal` recomputes candidate and comparator episodes against one frozen

@@ -1,0 +1,123 @@
+# Actual continued episode-value contract
+
+Status: Implemented supplied-model slice. Version: 1. Determinism: DeterministicPerIsa.
+
+## Purpose, layer, closure and unlock
+
+The K4 adapter values the actual reference-policy tail of an opaque inherited
+annual environment, advancing §27.9 / BD-239. It combines original operating
+cash, actual continuation cash, and the final physical state's supported mark
+and liabilities. Parent gym/terminal closure applies; the broad bead stays open.
+
+## Ownership and exclusions
+
+Environment continuation owns the frozen reference policy, exact handoff and
+state inheritance. Requirements continuation owns proven pre-handoff clearcut
+history. This boundary recomputes both cash histories, checks their linkage,
+and constructs exact dated value and optional supplied-rule qualification.
+
+The initial supported financial scope requires no unsold wood, uninvoiced
+deliveries or receivables at the source handoff. Source and tail contract ids
+must be disjoint. Cross-handoff custody, invoice extension, sales and arbitrary
+working-asset appraisal remain separate unfinished integrations. An inherited
+cash balance is spendable state, never new revenue.
+
+## Public types and formats
+
+`evaluate_continued_episode_value` and its guarded counterpart return a
+constructor-private `ContinuedEpisodeValue`. It retains checked source operating
+cash, actual tail terminal value, immutable handoff/plan/recipe identities,
+original-rate cash and total discount proofs, and the remaining logical budget.
+`ContinuedRequirementHistory` supplies an opaque derived requirement object and
+both complete guarded histories. `ContinuedRequirementReport` preserves the
+original and final audits, resolved inherited duties and unresolved findings.
+
+The registered `FMT-CAPPROG-1` family uses version 1 and the explicit kind
+`SuppliedContinuedEpisodeValue`. Referenced child records must be retained with
+the referencing record and remain accessible through the report. Both replay
+entry points recompute actual inputs and demand full byte equality. Recorded
+bytes alone cannot create value or requirement qualification.
+
+## Invariants and guards
+
+### Actual inherited handoff
+
+The tail's constructor-private lineage must match the source environment,
+policy, trace, complete snapshot and actual boundary. Its first receipt opens
+at the exact inherited forest, clock and commercial state. A freshly created
+similar environment cannot substitute for this fork. The frozen original
+endpoint, money basis, rights, rate and valuation date apply to both segments.
+The final table/cost recipe must already be declared before the source opens.
+
+Current scope uses one declared growth, observation, survival, random-stream
+and determinism convention throughout both histories. Every immutable annual
+receipt must match the source's first convention. Later model substitution is
+refused; heterogeneous frozen schedules are not inferred. Providers remain
+trusted supplied implementations, not authenticated sealer models.
+
+### Once-only accounting and terminal coverage
+
+Recompute source operating cash without applying a source-handoff table or
+provision. Exact already-scored source payment receipts, including at H, may
+fund tail decisions once without entering tail revenue. Inherited credited
+receipts must match checked source cash. Tail expenses remain bound to actual
+commercial charges, and tail cash cannot predate its opening. Duplicate cash
+contribution identities across the handoff refuse.
+
+Combine original dated source and tail cash with final tail table endpoints
+and only final outstanding future planting provisions before one outward
+discount rounding. Neither rounded segment totals nor the opening balance
+are added. A source provision replaced by actual tail planting is not charged
+again. A finite rollout alone supplies no infinite-horizon bound: unsupported
+final tables, working assets, liabilities or reservations withhold the total.
+
+### Hard requirements and bounded work
+
+The guarded path re-audits both complete histories under one remaining budget.
+Only a source `OutstandingPlanting` finding tied to the exact inherited open
+duty can cease blocking after that same duty is physically fulfilled on time.
+The original audit remains intact. Other source unknowns or violations stay
+blocking, and the tail audit must also be Compliant. Monetary provisions never
+satisfy physical requirements; the raw evaluator grants no compliant accessor.
+
+The source match, convention inspection, both audits, cash/terminal evaluations
+and final join share one logical budget. Existing per-episode ceilings apply,
+with a 64 MiB combined evidence/record ceiling and bounded final joins. Native
+forest summaries retain per-ISA determinism; exact monetary proofs use the
+existing caller-lowered arithmetic limit. Cancellation before publication
+returns no report and mutates no source, tail, controller or financial state.
+
+## Refusals
+
+Foreign handoffs, changed conventions, overlapping contract histories,
+duplicate cash or replay differences use FFOREST-REF-218. Unjoined/nested tails,
+incomplete histories or endpoints use 612. Unsupported inherited working assets
+use 190. Time/basis/resource failures use the existing 108/115/624 families.
+Child physical, requirement, monetary and cancellation refusals propagate.
+Missing final support returns an inspectable incomplete result, never zero.
+
+## No claims
+
+No optimal-policy upper bound, sampled expectation certificate, registered
+feasible rollout, calibrated biological model, complete network/working-capital
+valuation, statutory legal admission, sealed evaluation, promotion or broad
+BD-239 closure. This is actual supplied execution with an explicit final model.
+
+## Stack, lifts and analogues
+
+Uses existing environment/requirements continuation, episode admission, terminal
+tables, core canonical records and exact discount kernels. No new dependency,
+external runtime, lift, registry id or actor-side value input.
+
+## Verbs and gates
+
+No CLI verb. `tests/continued_episode_value.rs` exercises real inherited tails,
+cash at the handoff, once-only regeneration, retained commercial commitments,
+common models, requirement linkage, missing coverage, replay and bounded work.
+The parent gym/terminal gates and sealed admission remain separate.
+
+## Split or retirement
+
+Moves with terminal. Future custody extensions and registered model schedules
+must preserve these handoff, timing and once-only invariants before widening
+the supported financial or qualifying domain.

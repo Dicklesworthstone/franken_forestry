@@ -7,6 +7,7 @@
 
 mod actions;
 mod record;
+pub mod requirements;
 
 use crate::wire::{ActorFrame, DecisionTier, TierAction};
 use fforest_core::{
@@ -710,13 +711,54 @@ impl<S: Clone> AnnualEnvironment<S> {
         ctl: &KernelCtl<'_>,
         controller: &C,
         request: AnnualStep<'_>,
+        admit: A,
+        growth: G,
+        observe: O,
+    ) -> Result<Transition, StepError<E>>
+    where
+        C: Controller<State = S>,
+        A: FnMut(&ActorFrame, &ProposedAction) -> [ActionCheck; 7],
+        G: FnMut(&WorldTreeSlab, &StepContext, &[ActionLog]) -> Result<BoundFiveYearTerms, E>,
+        O: FnMut(
+            &WorldTreeSlab,
+            &CycleClock,
+            &[StandSetup],
+        ) -> Result<ActorFrame, ControllerFailure>,
+    {
+        self.step_with_batch_admission(
+            ctl,
+            controller,
+            request,
+            admit,
+            |_, _, _, _| Ok(None),
+            growth,
+            observe,
+        )
+    }
+
+    /// The optional batch guard reads the exact decoded physical requests. It
+    /// runs against the unchanged opening before any harvest or growth commits.
+    /// The ordinary step API retains its original per-action admission order.
+    #[allow(clippy::too_many_arguments)]
+    fn step_with_batch_admission<C, E, A, B, G, O>(
+        &mut self,
+        ctl: &KernelCtl<'_>,
+        controller: &C,
+        request: AnnualStep<'_>,
         mut admit: A,
+        mut batch_admit: B,
         mut growth: G,
         mut observe: O,
     ) -> Result<Transition, StepError<E>>
     where
         C: Controller<State = S>,
         A: FnMut(&ActorFrame, &ProposedAction) -> [ActionCheck; 7],
+        B: FnMut(
+            &Self,
+            &[ActionLog],
+            &[fforest_growth::cycle::AnnualCycleRequest<'_>],
+            &mut fforest_core::kernelctl::WorkMeter<'_>,
+        ) -> Result<Option<requirements::RequiredBatch>, StepFailure<E>>,
         G: FnMut(&WorldTreeSlab, &StepContext, &[ActionLog]) -> Result<BoundFiveYearTerms, E>,
         O: FnMut(
             &WorldTreeSlab,
@@ -858,6 +900,29 @@ impl<S: Clone> AnnualEnvironment<S> {
                 request.closing,
                 request.survival,
             )?;
+            if let Some(batch) = batch_admit(self, &logs, &requests, &mut meter)? {
+                if batch.checks.len() != logs.len() {
+                    return Err(StepFailure::Invalid("batch guard action roster"));
+                }
+                for (log, required) in logs.iter_mut().zip(&batch.checks) {
+                    if matches!(log.proposed.action, TierAction::Abstain { .. }) {
+                        continue;
+                    }
+                    requirements::merge_checks(&mut log.checks, required);
+                }
+                let mut refused = None;
+                for log in &mut logs {
+                    if let Err(error) = actions::check_guards(log, ctl.now) {
+                        if refused.is_none() {
+                            refused = Some(error);
+                        }
+                    }
+                    meter.checkpoint().map_err(StepFailure::Stopped)?;
+                }
+                if let Some(error) = refused {
+                    return Err(error);
+                }
+            }
             let cycle = advance_cycle_batch(
                 &child_ctl,
                 &mut staged.slab,

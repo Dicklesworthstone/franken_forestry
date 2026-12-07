@@ -19,9 +19,11 @@ and constructs exact dated value and optional supplied-rule qualification.
 Unsold source wood and uninvoiced accepted deliveries can cross the handoff
 through an exact cumulative custody extension. Fully delivered and invoiced
 source receivables may be collected through exact cumulative contract replays
-in the tail. Those inherited contracts cannot add invoices, change their original
-custody admission or create advances. Fresh tail contracts can bill the retained
-accepted deliveries or later accepted deliveries of inherited stock. Arbitrary
+in the tail. An inherited contract can additionally invoice retained deliveries
+through a refreshed custody admission that extends its complete original cash
+history. Its original terms and payment history remain unchanged; advances
+remain unsupported. Fresh tail contracts can also bill retained accepted
+deliveries or later accepted deliveries of inherited stock. Arbitrary
 working-asset appraisal remains separate work. An inherited cash balance is
 spendable state, never new revenue.
 
@@ -88,12 +90,17 @@ evidence without becoming the same occurrence.
 
 Every source contract with open principal or held funds must have a final tail
 replay. It preserves the original immutable terms, registry definitions, complete
-ordered event prefix, invoice roster, custody/invoicing proof and prior receipts.
+ordered event prefix, original invoice facts, custody provenance and prior receipts.
 Only newly introduced receipts strictly after H enter tail revenue; H payments
 already counted in source remain funding-only. The checked cash-extension
 admission binds both replays and the cutoff even when no new payment occurs.
-New invoices or advances on an inherited contract refuse. Remaining final open
-principal or holdback stays visible as a receivable and withholds a total.
+New invoices on an inherited contract require a refreshed delivery-invoicing
+report bound to final cumulative custody. Both the refreshed admission and the
+final cash replay must extend the complete source cash history. Every new
+financial event, including recognition without cash, must occur strictly after
+H. This admits later billing under the original contract without losing prior
+payments, changing terms, or inventing delivered stock. Advances refuse.
+Remaining final open principal or holdback stays visible and withholds a total.
 
 Fresh tail contracts on inherited custody may invoice old uninvoiced delivery
 exits, or actual later deliveries of old stock. Their invoice, payment and
@@ -161,6 +168,11 @@ identity across the handoff.
 `tests/continued_inventory.rs` carries unsold and uninvoiced physical assets,
 settles them through actual tail events, retains missing coverage, and checks
 once-only source coverage and dated discounting.
+`tests/continued_inventory_contract.rs` exercises refreshed invoicing on the
+same inherited contract, original payment retention, incomplete new receivables,
+and financial cutoff/history/terms refusals. `tests/continued_inventory_harvest.rs`
+joins actual new tail cuts with original harvested stock and rejects missing or
+duplicated physical ingress.
 The parent gym/terminal gates and sealed admission remain separate.
 
 ## Split or retirement

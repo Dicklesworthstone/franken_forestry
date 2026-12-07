@@ -315,14 +315,43 @@ fn decoded(bytes: &[u8]) -> Result<Value, EpisodeCashError> {
 pub(super) fn check_replay_extension(
     original: &CashReport,
     later: &CashReport,
-) -> Result<(), EpisodeCashError> {
+    work_limit: u64,
+) -> Result<u64, EpisodeCashError> {
+    let used = (original.inputs_p8().len() as u64)
+        .saturating_add(later.inputs_p8().len() as u64)
+        .saturating_mul(2)
+        .saturating_add(original.receipts().len() as u64)
+        .saturating_add(later.receipts().len() as u64);
+    if used > work_limit {
+        return Err(invalid(
+            242,
+            "episode.contract.work",
+            "contract ancestry exceeds the remaining replay comparison budget",
+        ));
+    }
     later.check_replay_extension(original).map_err(|error| {
         invalid(
             error.code().0,
             "episode.contract",
             "later cash replay must retain the original terms, definitions, event prefix and receipts",
         )
-    })
+    })?;
+    Ok(used)
+}
+pub(super) fn check_continuation_extension(
+    original: &CashReport,
+    later: &CashReport,
+    work_limit: u64,
+) -> Result<u64, EpisodeCashError> {
+    later
+        .check_continuation_extension(original, work_limit)
+        .map_err(|error| {
+            invalid(
+                error.code().0,
+                "episode.contract.continuation",
+                "continued invoicing and cash must retain original declarations and history with new events strictly after the handoff",
+            )
+        })
 }
 pub(super) fn report<S: Clone>(
     report: &OperatingCashReport,

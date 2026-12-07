@@ -53,15 +53,20 @@ separate from each actor's decision-time observation.
 
 The continued evaluator may supply a private context for fully invoiced source
 receivables. It first recomputes the complete original operating history. The
-tail must retain every original contract with unpaid principal or holdback and
-must use the exact original delivery-invoicing report. Original accepted-delivery
-provenance remains tied to the source custody snapshot; fresh tail contracts
-still require their own complete tail custody joins.
+tail must retain every original contract with unpaid principal or holdback.
+Collecting the original invoices may use the exact original delivery-invoicing
+report. Additional invoices require a refreshed delivery-invoicing report bound
+to the checked cumulative custody snapshot and extending the complete original
+cash history. Original accepted-delivery provenance remains retained; fresh
+tail contracts still require their own complete tail custody joins.
 
 A checked contract extension preserves immutable terms, money definitions,
-the entire event prefix, original invoice facts and all prior receipts. It may
-not introduce new inherited invoices or advance credit. Only new receipt
-occurrences settling strictly after the source horizon enter tail cash. Parent
+the entire event prefix, original invoice facts and all prior receipts. New
+invoices may bill retained, previously uninvoiced deliveries on that same
+contract; advance credit remains unsupported. Every appended invoice, payment
+and recognition event must occur strictly after the source horizon, with the
+entire financial extension checked under the remaining work budget. Only new
+receipt occurrences enter tail cash. Parent
 payments, including those at the handoff, can finance later work without entering
 revenue twice. Distinct payment occurrences may share documentary evidence.
 Unpaid final principal and holdback remain in terminal receivables and prevent
@@ -83,8 +88,8 @@ reseeded as fresh stock. The source's already checked ingress/origin roster and
 the tail's actual new cuts must together cover final custody exactly once.
 
 Source wood can remain in custody, be explicitly disposed, or be accepted and
-invoiced under a fresh tail contract. A pre-H accepted delivery can likewise be
-invoiced after H. New contract invoices, receipts and recognition events must
+invoiced under a fresh or checked inherited contract. A pre-H accepted delivery
+can likewise be invoiced after H. New contract invoices, receipts and recognition events must
 occur strictly after H. Original settled contracts need not be replayed only
 to cover their old accepted exits: the source invoice coverage remains checked
 and contributes no new revenue. Final unsold lots, uninvoiced deliveries and
@@ -188,6 +193,11 @@ commitments withholding complete terminal value.
 invoicing, once-only settled source coverage, explicit disposal, missing final
 coverage, retained cohort clocks, history loss, cutoff events and original-date
 discounting through the checked continuation evaluator.
+`tests/continued_inventory_contract.rs` extends an existing supplied contract
+with additional delivered stock, preserving old receipts while collecting old
+and new invoices, refusing changed histories or terms, and retaining unpaid
+balances. `tests/continued_inventory_harvest.rs` combines inherited stock with
+an actual new reference-policy harvest and checks exact combined cut coverage.
 
 ## Refusals
 

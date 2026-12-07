@@ -304,7 +304,8 @@ pub(super) struct ContinuationCashContext<'a> {
 }
 
 /// These reports have already passed the complete source custody/cash join.
-/// A tail may collect the same invoices but cannot replace their provenance.
+/// A tail may collect old invoices or append invoices for additional retained
+/// deliveries, while preserving the complete original financial history.
 pub(super) struct ContinuationContract<'a> {
     pub invoicing: &'a DeliveryInvoicingReport,
     pub cash: &'a CashReport,
@@ -686,17 +687,25 @@ pub(super) fn evaluate_operating_cash_scoped<S: Clone>(
                 "new contracts on inherited custody require financial occurrences strictly after the source horizon",
             ));
         }
-        let admitted = inherited.map_or(c.invoicing.cash_report(), |parent| parent.cash);
+        let refreshed =
+            inherited.is_some_and(|parent| c.invoicing.digest() != parent.invoicing.digest());
+        let admitted = if refreshed {
+            c.invoicing.cash_report()
+        } else {
+            inherited.map_or(c.invoicing.cash_report(), |parent| parent.cash)
+        };
         if let Some(parent) = inherited
-            && (c.invoicing.digest() != parent.invoicing.digest() || c.cash.through() != horizon)
+            && ((c.invoicing.digest() != parent.invoicing.digest()
+                && (parent_custody.is_none() || c.invoicing.custody() != custody_digest))
+                || c.cash.through() != horizon)
         {
             return Err(invalid(
                 218,
                 "episode.contract.inherited",
-                "inherited invoices require their original custody admission and a complete final replay",
+                "refreshed inherited invoicing requires checked cumulative custody and a complete final replay",
             ));
         }
-        if (inherited.is_none() && c.invoicing.custody() != custody_digest)
+        if ((inherited.is_none() || refreshed) && c.invoicing.custody() != custody_digest)
             || !contract_ids.insert(c.cash.contract().clone())
             || c.cash.contract() != admitted.contract()
             || c.cash.world() != &endpoint.basis.world
@@ -715,7 +724,28 @@ pub(super) fn evaluate_operating_cash_scoped<S: Clone>(
                 "foreign, duplicate, incomplete or differently denominated contract replay",
             ));
         }
-        record::check_replay_extension(admitted, c.cash)?;
+        if let Some(parent) = inherited {
+            if refreshed {
+                let used = record::check_continuation_extension(
+                    parent.cash,
+                    admitted,
+                    work_limit.min(meter.remaining().solver_iters),
+                )?;
+                meter.step_solver_iters(used)?;
+            }
+            let used = record::check_continuation_extension(
+                parent.cash,
+                c.cash,
+                work_limit.min(meter.remaining().solver_iters),
+            )?;
+            meter.step_solver_iters(used)?;
+        }
+        let replay_work = record::check_replay_extension(
+            admitted,
+            c.cash,
+            work_limit.min(meter.remaining().solver_iters),
+        )?;
+        meter.step_solver_iters(replay_work)?;
         let initial: BTreeMap<_, _> = admitted
             .invoices()
             .iter()
@@ -730,7 +760,8 @@ pub(super) fn evaluate_operating_cash_scoped<S: Clone>(
                 )
             })?;
             if !same_invoice(old, invoice)
-                || (inherited.is_none() && !delivered.contains(&invoice.operational_source()))
+                || ((inherited.is_none() || refreshed)
+                    && !delivered.contains(&invoice.operational_source()))
                 || continuation.is_some_and(|context| {
                     context
                         .parent_invoices
@@ -803,14 +834,23 @@ pub(super) fn evaluate_operating_cash_scoped<S: Clone>(
             ));
         }
         cash_sets.push(if let Some(parent) = inherited {
-            CashSet::from_contract_extension(
+            let cash = CashSet::from_contract_extension(
                 parent.cash,
                 c.cash,
                 endpoint.basis.cash.clone(),
                 bases,
                 units,
-                work_limit,
-            )?
+                work_limit.min(meter.remaining().solver_iters),
+            )?;
+            let extension = cash.contract_extension().ok_or_else(|| {
+                invalid(
+                    218,
+                    "episode.contract.extension",
+                    "continued cash lacks its immutable source and cutoff proof",
+                )
+            })?;
+            meter.step_solver_iters(extension.work_used())?;
+            cash
         } else {
             CashSet::from_contract(c.cash, endpoint.basis.cash.clone(), bases, units)?
         });

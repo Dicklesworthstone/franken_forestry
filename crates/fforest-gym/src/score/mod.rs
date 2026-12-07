@@ -7,6 +7,7 @@ mod discounted;
 pub mod episode;
 mod outcomes;
 mod record;
+pub mod terminal;
 
 pub use bounded::*;
 pub use discounted::discounted_enclosure;

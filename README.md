@@ -525,8 +525,31 @@ action expenses plus $700 carry, giving $152,300 in partial operating PV at the 
 Without that payment it reports -$7,700 cash and retains the $160,000 receivable. The ending forest,
 unsold wood, unpaid invoices and regeneration obligations stay visible and unvalued. The example also runs
 a hold policy and feeds the paired operating-cash interval into the bounded comparison, which returns
-Inconclusive with its broad one-cluster fixture. Stock-sensitive continuation and complete owner-value
-scoring remain unfinished.
+Inconclusive with its broad one-cluster fixture.
+
+The [frozen continuation evaluator](crates/fforest-gym/src/score/continuation/CONTRACT.md)
+now checks exact grid corners and every axis edge, binds the supplied true-value error premise,
+and returns conservative cell bounds widened by that error. Missing review, unsupported stock,
+Monte Carlo corners or coupled states require fallback and produce no invented value.
+Its typed `FMT-CAPPROG-1` codec rechecks restored tables and rejects changed certification or proofs.
+
+The [terminal episode evaluator](crates/fforest-gym/src/score/terminal/CONTRACT.md) derives table
+coordinates from the actual ending forest, including management age and stock. The frozen table must
+cover the actual live species. It combines cash, horizon continuation and future planting costs at
+their real dates before rounding the total once. Multiple open duties fulfilled by one planting action
+share one provision at their earliest deadline; an already paid planting action is not charged again.
+Open legal duties remain outstanding independently of monetary provisions. Unvalued timber,
+deliveries or receivables prevent a total owner-value bound. The synthetic hold regression has $2,592
+terminal continuation and $700 carry, yielding $1,892 at zero discount; this is a supplied model,
+not calibrated forestry. Feasible-rollout fallback, working-asset appraisal and sealed scoring remain pending.
+
+[Computed harvest requirements](crates/fforest-gym/src/env/requirements/CONTRACT.md) now guard
+whole annual action batches: adjacent clearcuts, annual clearcut count, exact residual basal-area
+retention and enforceable reforestation deadlines. They use the actual physical harvest preview,
+including packed residual stock, and preserve independent cash and authority refusals. A private
+guarded receipt links each assessment to its committed step; the audit checks the complete history
+against the current forest. Missing topology/history/rules and still-pending planting remain
+Indeterminate. These explicitly supplied rules do not interpret law or grant external authority.
 
 The `micro_basket` example considers nine hold-or-cut schedules across two stands. Two satisfy the
 period-volume and green-up constraints. The controller executes the selected cuts and replants in the

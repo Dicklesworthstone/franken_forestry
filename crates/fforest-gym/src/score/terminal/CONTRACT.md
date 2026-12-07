@@ -1,0 +1,119 @@
+# Supplied episode forest-value contract
+
+## Purpose, layer, closure and unlock
+
+`fforest-gym::score::terminal` is a K4 supplied-model slice of §27.9 / BD-239.
+It joins checked operating cash to stock-sensitive frozen forest continuation
+and future regeneration provisions. Closure and unlock follow the parent gym
+contract; BD-239 remains incomplete.
+
+## Ownership and exclusions
+
+The evaluator reads an ended annual Sim environment and its complete operating
+cash evidence through `score::episode`. It accepts no caller terminal amount or
+horizon. Actual ending stock, management age and handoff date determine queries.
+The frozen recipe partitions all declared forest rights into disjoint stands.
+Each table must share the exact rate, total-money basis, currency version/scale
+and carry convention of the operating endpoint.
+
+Each continuation statement binds world, landbase, calendar, tree-list identity
+and a bounded supported live-species roster. Actual live species are checked at
+the ending slab; changing species through planting cannot silently reuse an
+inapplicable table. Species membership is an applicability guard, not evidence
+of a calibrated biological model. Source-specific site and model assumptions
+remain the responsibility of the supplied reviewed statement.
+
+Unsold timber, uninvoiced deliveries and receivables remain explicit unvalued
+assets. Any such asset prevents a total ownership bound. No cash is invented
+from delivery, invoice issuance or an open receivable.
+
+## Public types and formats
+
+`FrozenEpisodeValuation`, `StandContinuation` and `FrozenRegenerationCost` form
+the immutable author-side recipe. Recipe, table, endpoint, discount-rate and
+cost evidence must exist by recipe freeze, no later than the opening decision.
+This checks declared times; it does not authenticate them or create a sealer.
+
+`EpisodeValueReport` retains operating evidence, each physical stand query,
+fallback reasons, obligation accounting, unique future planting provisions,
+discount proofs, conservative monetary bounds and the remaining logical budget.
+The registered §20.8 `FMT-CAPPROG-1` continuation family uses version 1 and
+explicit `SuppliedEpisodeValuation` / `SuppliedEpisodeValue` kinds. It binds the
+actual trace, forest/clock/custody handoff and recipe, and embeds child records.
+These kinds cannot be decoded as a complete ValueOpinion or sealed receipt.
+`FrozenEpisodeValuation::from_p8` checks exact field sets, restores and rechecks
+every table on a shared remaining budget, re-admits the recipe and demands
+byte-identical re-encoding. `replay_episode_value` recomputes the actual episode
+and compares the full recorded result; report bytes alone cannot create a score.
+
+## Invariants and guards
+
+### Actual stock and conservative value
+
+Queries use actual terminal age, density and/or basal area as required by the
+table. Native floating stock summaries convert exactly into bounded rational
+coordinates; unrepresentable values remain unsupported, never clamped. Missing
+error review, unsupported stock/species or uncertified table direction returns
+an incomplete result without a forest or total bound as applicable.
+
+Cash, continuation at the actual horizon and future costs at their due dates
+are discounted on the same frozen rate. The total discounts original signed
+cash and both mark endpoints before one final rounding; it never sums rounded
+component displays. Monetary proof bounds export outward to minor units.
+
+### Obligations and once-only costs
+
+A satisfied duty refers to its actual planting action, whose explicit expense
+is already required by operating-cash admission. It receives no future charge.
+Open duties on one stand share one future planting provision because the annual
+environment's planting transition fulfils all open duties on that stand. The
+expense occurs once at their earliest original due date. Every duty retains its
+own deadline/status and references the shared provision, preventing downstream
+double counting. Missing costs remain explicit and prevent total scoring.
+An outstanding duty remains legally outstanding even when its cost is provided.
+The evaluator does not discharge duties or certify general feasibility.
+
+### Resources and atomicity
+
+Recipes admit at most 4,096 stands, 64 disjoint rights, 256 supported species per
+stand and 32MiB of continuation records. The operating endpoint's row ceilings
+also apply. Table queries share the remaining episode logical work budget, and
+reading actual live-species records is charged. Exact-arithmetic dependencies
+each retain their bounded caller-lowered limb-work ceiling. Cancellation is
+checked between phases and at publication. Failure returns no report and
+mutates no physical, custody, contract or controller state.
+
+Native stock summaries retain `DeterministicPerIsa`; exact and portable
+determinism claims remain refused. Monetary arithmetic is exact/outward.
+
+## Refusals
+
+Foreign endpoints, roster/context changes, duplicate rights/duties and changed
+species applicability statements refuse with 218. Inconsistent monetary bases
+use 115; unavailable freeze-time evidence uses 108; overdue open planting uses
+606; bounded resource or cancellation failures remain explicit. Continuation,
+operating-cash and exact-arithmetic refusals propagate without fabricated bounds.
+
+## No claims
+
+No calibrated forestry continuation, feasible-rollout fallback, coupled
+landscape value, working-asset appraisal, absorption/disposition endpoint,
+authenticated freeze, sealed harness, promotion or complete BD-239 closure.
+The tests' continuation surfaces are explicit synthetic assumptions.
+
+## Stack, lifts and analogues
+
+Uses existing K4 episode/continuation/environment APIs, K1 physical state and
+K0 exact money/canonical records. No new external dependency, lift or analogue.
+
+## Verbs and gates
+
+No CLI verb. `tests/episode_value.rs` exercises actual-state valuation, dates,
+missing assets/proofs/costs, species changes, evidence timing, budget and final
+cancellation. Module tests cover exact stock conversion and overlapping duties
+sharing one provision. Parent gym gate rows remain unrecorded.
+
+## Split or retirement
+
+Follows the parent gym contract. A future sealed endpoint may reuse this pure
+accounting path after supplying authenticated continuation and asset coverage.

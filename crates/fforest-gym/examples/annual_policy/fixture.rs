@@ -269,6 +269,9 @@ fn emit(dag: &mut Vec<Node>, values: Vec<Scalar>) -> u32 {
     index
 }
 pub fn policy() -> CheckedPolicy {
+    policy_with_planting(true)
+}
+pub fn policy_with_planting(planting: bool) -> CheckedPolicy {
     let mut dag = vec![
         Node::State(0),
         Node::Obs(ChannelId("age_years".into())),
@@ -308,7 +311,11 @@ pub fn policy() -> CheckedPolicy {
     let remember = dag.len() as u32;
     dag.push(Node::SetState(0, yes));
     let perform = dag.len() as u32;
-    dag.push(Node::Seq(vec![retain, harvest, plant, remember]));
+    dag.push(Node::Seq(if planting {
+        vec![retain, harvest, plant, remember]
+    } else {
+        vec![retain, harvest, remember]
+    }));
     let hold = dag.len() as u32;
     dag.push(Node::Seq(vec![]));
     let ready = dag.len() as u32;

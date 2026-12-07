@@ -118,8 +118,22 @@ impl Run {
     /// One synthetic Sim world; true means checked cut+plant policy, false hold.
     /// pay=false intentionally leaves the full delivered invoice unpaid.
     pub fn new(cut: bool, pay: bool, payment_day: i64, rate: Ratio) -> Self {
+        Self::with_regeneration(cut, pay, payment_day, rate, true, 366)
+    }
+    pub fn with_regeneration(
+        cut: bool,
+        pay: bool,
+        payment_day: i64,
+        rate: Ratio,
+        plant: bool,
+        plant_by_days: u32,
+    ) -> Self {
         let market = market::Fixture::new();
-        let policy = if cut { forest::policy() } else { hold_policy() };
+        let policy = if cut {
+            forest::policy_with_planting(plant)
+        } else {
+            hold_policy()
+        };
         let mut context = forest::context("north", 2029);
         context.world = WorldKind::Sim {
             world: WorldId(id(40)),
@@ -158,7 +172,7 @@ impl Run {
                     retention_permille: 0,
                     thin_waste: WastePolicy::LeaveOnSite,
                     plant_by: Some(PlantByRule {
-                        within_days: 366,
+                        within_days: plant_by_days,
                         source: id(43),
                     }),
                 }],

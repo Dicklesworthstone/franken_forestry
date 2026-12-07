@@ -241,6 +241,36 @@ remains exact/outward. See
 [`episode/CONTRACT.md`](src/score/episode/CONTRACT.md) for complete joins, limits,
 known-answer examples and the boundary before full owner-value scoring.
 
+### Frozen continuation and terminal accounting
+
+`score::continuation` admits stock-sensitive exact-corner tables, checks every
+declared axis edge and binds an explicitly reviewed uniform error statement.
+Unsupported, coupled or uncertified queries return a fallback requirement.
+Its registered `FMT-CAPPROG-1` table codec supports validated restoration rather
+than trusting cached certification. `score::terminal` applies the same frozen
+recipe to the actual terminal stand age, stock and supported live species. It
+combines original dated cash, terminal continuation and once-only future
+planting costs using exact/outward discount proofs. Open duties on one stand
+share one planting provision at their earliest deadline; satisfied duties stay
+in actual operating cash. Missing asset coverage or cost/proof evidence prevents
+a total-value bound. Recipe restoration and evaluation replay recheck inputs.
+See [`continuation/CONTRACT.md`](src/score/continuation/CONTRACT.md) and
+[`terminal/CONTRACT.md`](src/score/terminal/CONTRACT.md). These supplied-model
+results do not establish calibrated continuation, sealed feasibility or promotion.
+
+### Computed harvest requirements
+
+`env::requirements` freezes explicit topology, preopening harvest history and
+per-stand rules. It previews the complete physical action batch to enforce
+green-up, annual clearcut limits, exact residual basal-area retention and
+timely planting before the annual transaction commits. Independent supplied
+cash/capacity/authority checks remain binding. Constructor-private guarded
+receipts prove that every step was checked under the same immutable rules;
+auditing validates the full chain against the actual current environment.
+Missing evidence and pending planting remain Indeterminate. This is an
+in-memory supplied-rule API, not a new persisted legal-requirement format.
+See [`requirements/CONTRACT.md`](src/env/requirements/CONTRACT.md).
+
 ## Public types and formats
 
 ### M0 sealer socket wire (BD-865)

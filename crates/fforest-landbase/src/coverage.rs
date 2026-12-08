@@ -1,12 +1,21 @@
 //! FMT-LB-1 coverage atom tables for the M0 30 m grid, §13.4–13.5.
-use crate::manifest::{LandbaseTypeError, UNIT_SQUARE_METRE, check_exact_qty};
+use crate::manifest::{
+    LandbaseArtifact, LandbaseTypeError, Producer, UNIT_SQUARE_METRE, aoa_for_landbase,
+    check_exact_qty, producer_token, ref134, sanitize_token, unit_ref_label,
+};
+use fforest_core::canonical::{Canonical, Error as CanonicalError, Value, obj, require_fields};
 use fforest_core::ids::{
-    CellId, EdgeId, EvidenceRef, ExternalOpeningId, FootprintRef, ParcelId, SmzId,
+    CellId, EdgeId, EvidenceRef, ExternalOpeningId, FootprintRef, LandbaseId, ParcelId, SmzId,
     SoilComponentId, StandId, TileId, UnitId, valid_key,
 };
+use fforest_core::refusal::{REF_130, Refusal};
 use fforest_core::time::ForestTime;
 use fforest_core::units::{EvidenceClass, ExactQty, Known, RuleEditionId, UnknownWhy};
-use std::{array, collections::BTreeSet, fmt};
+use std::{
+    array,
+    collections::{BTreeMap, BTreeSet},
+    fmt,
+};
 
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum UnitRef {
@@ -19,7 +28,7 @@ pub enum UnitRef {
 }
 
 impl UnitRef {
-    fn layer_and_name(&self) -> (usize, &str) {
+    pub(crate) fn layer_and_name(&self) -> (usize, &str) {
         match self {
             Self::Stand(id) => (0, id.as_str()),
             Self::Parcel(id) => (1, id.as_str()),
@@ -536,4 +545,462 @@ pub struct HarvestUnit {
     pub id: UnitId,
     pub stands: Vec<StandId>,
     pub area: AreaGis,
+}
+
+// ---------------------------------------------------------------------------
+// Canonical P-8 impls for LandbaseAmendment trailer types (BD-121)
+// ---------------------------------------------------------------------------
+
+impl Canonical for FaceId {
+    fn to_value(&self) -> Value {
+        Value::Int(i128::from(self.0))
+    }
+
+    fn from_value(value: &Value) -> Result<Self, CanonicalError> {
+        Ok(Self(u64::from_value(value)?))
+    }
+}
+
+impl Canonical for UnitRef {
+    fn to_value(&self) -> Value {
+        let (kind, id) = match self {
+            Self::Stand(s) => ("Stand", s.as_str()),
+            Self::Parcel(s) => ("Parcel", s.as_str()),
+            Self::Smz(s) => ("Smz", s.as_str()),
+            Self::Soil(s) => ("Soil", s.as_str()),
+            Self::Road(s) => ("Road", s.as_str()),
+            Self::ExternalOpening(s) => ("ExternalOpening", s.as_str()),
+        };
+        obj([("id", Value::str(id)), ("kind", Value::str(kind))])
+    }
+
+    fn from_value(value: &Value) -> Result<Self, CanonicalError> {
+        require_fields(value, &["id", "kind"])?;
+        let kind = String::from_value(value.get("kind").expect("validated"))?;
+        let id = String::from_value(value.get("id").expect("validated"))?;
+        let err = |_| CanonicalError::new(0, "invalid UnitRef identifier");
+        match kind.as_str() {
+            "Stand" => StandId::new(id).map(Self::Stand).map_err(err),
+            "Parcel" => ParcelId::new(id).map(Self::Parcel).map_err(err),
+            "Smz" => SmzId::new(id).map(Self::Smz).map_err(err),
+            "Soil" => SoilComponentId::new(id).map(Self::Soil).map_err(err),
+            "Road" => EdgeId::new(id).map(Self::Road).map_err(err),
+            "ExternalOpening" => ExternalOpeningId::new(id)
+                .map(Self::ExternalOpening)
+                .map_err(err),
+            _ => Err(CanonicalError::new(0, "unknown UnitRef kind")),
+        }
+    }
+}
+
+impl Canonical for AgentCode {
+    fn to_value(&self) -> Value {
+        self.0.to_value()
+    }
+
+    fn from_value(value: &Value) -> Result<Self, CanonicalError> {
+        Ok(Self(String::from_value(value)?))
+    }
+}
+
+impl Canonical for OpeningKind {
+    fn to_value(&self) -> Value {
+        match self {
+            Self::VerifiedClearcut => obj([("kind", Value::str("VerifiedClearcut"))]),
+            Self::VerifiedPartialCut => obj([("kind", Value::str("VerifiedPartialCut"))]),
+            Self::VerifiedSalvage => obj([("kind", Value::str("VerifiedSalvage"))]),
+            Self::NaturalDisturbance { agent } => obj([
+                ("agent", agent.to_value()),
+                ("kind", Value::str("NaturalDisturbance")),
+            ]),
+            Self::LcmsFastLossInferred => obj([("kind", Value::str("LcmsFastLossInferred"))]),
+            Self::LandfireDisturbanceInferred => {
+                obj([("kind", Value::str("LandfireDisturbanceInferred"))])
+            }
+        }
+    }
+
+    fn from_value(value: &Value) -> Result<Self, CanonicalError> {
+        let kind = String::from_value(
+            value
+                .get("kind")
+                .ok_or_else(|| CanonicalError::new(0, "OpeningKind missing kind"))?,
+        )?;
+        match kind.as_str() {
+            "VerifiedClearcut" => {
+                require_fields(value, &["kind"])?;
+                Ok(Self::VerifiedClearcut)
+            }
+            "VerifiedPartialCut" => {
+                require_fields(value, &["kind"])?;
+                Ok(Self::VerifiedPartialCut)
+            }
+            "VerifiedSalvage" => {
+                require_fields(value, &["kind"])?;
+                Ok(Self::VerifiedSalvage)
+            }
+            "NaturalDisturbance" => {
+                require_fields(value, &["agent", "kind"])?;
+                Ok(Self::NaturalDisturbance {
+                    agent: AgentCode::from_value(value.get("agent").expect("validated"))?,
+                })
+            }
+            "LcmsFastLossInferred" => {
+                require_fields(value, &["kind"])?;
+                Ok(Self::LcmsFastLossInferred)
+            }
+            "LandfireDisturbanceInferred" => {
+                require_fields(value, &["kind"])?;
+                Ok(Self::LandfireDisturbanceInferred)
+            }
+            _ => Err(CanonicalError::new(0, "unknown OpeningKind")),
+        }
+    }
+}
+
+impl Canonical for OpeningRecord {
+    fn to_value(&self) -> Value {
+        obj([
+            ("evidence", self.evidence.to_value()),
+            ("footprint", self.footprint.to_value()),
+            ("kind", self.kind.to_value()),
+            ("opened_at", self.opened_at.to_value()),
+            ("unit", self.unit.to_value()),
+        ])
+    }
+
+    fn from_value(value: &Value) -> Result<Self, CanonicalError> {
+        require_fields(
+            value,
+            &["evidence", "footprint", "kind", "opened_at", "unit"],
+        )?;
+        Ok(Self {
+            unit: UnitRef::from_value(value.get("unit").expect("validated"))?,
+            footprint: FootprintRef::from_value(value.get("footprint").expect("validated"))?,
+            opened_at: Known::<ForestTime>::from_value(value.get("opened_at").expect("validated"))?,
+            kind: OpeningKind::from_value(value.get("kind").expect("validated"))?,
+            evidence: EvidenceRef::from_value(value.get("evidence").expect("validated"))?,
+        })
+    }
+}
+
+// ---------------------------------------------------------------------------
+// BD-122: INV-LB-1 conservation & INV-LB-2 area-role checks (B3D-WP-04-25)
+// ---------------------------------------------------------------------------
+
+/// Compute the outward projection-distortion error bound (`B3D-WP-04-25`) in `m²` at scale `4`
+/// (mantissa integer cm²): `ceil(A * ((10^6 + p)^2 - 10^12) / 10^12)` in `u128` arithmetic.
+///
+/// # Panics
+/// Panics only if `area` is negative, not in `m²` scale `4`, or exceeds `u64::MAX` cm².
+pub fn area_bound(area: &ExactQty, projection_ppm: u32) -> ExactQty {
+    assert_eq!(area.unit, UNIT_SQUARE_METRE, "area_bound expects m²");
+    assert_eq!(area.scale, 4, "area_bound expects scale 4 (cm² mantissa)");
+    let a_cm2 = u64::try_from(area.mantissa).expect("non-negative u64 cm² area");
+    let b_cm2 = projection_bound_cm2(a_cm2, projection_ppm).expect("projection bound fits in u64");
+    ExactQty::new(i128::from(b_cm2), 4, UNIT_SQUARE_METRE)
+}
+
+/// Verify that an [`AreaGis`] evidence class matches the artifact's [`Producer`] and pinned
+/// [`LandbaseId`] (`INV-LB-2`, `INV-LB-8`, `B3D-WP-04-25`, `-101`).
+///
+/// Refuses `FFOREST-REF-134` (`AreaClassMerge`, exit 3) on deed classes (`Assertion`, `Elicited`),
+/// producer/class mismatches, or a `Transferred` AOA belonging to another artifact.
+pub fn check_area_gis_class(
+    producer: &Producer,
+    landbase_id: &LandbaseId,
+    class: &EvidenceClass,
+) -> Result<(), Refusal> {
+    match (producer, class) {
+        (Producer::FforestGeo { .. }, EvidenceClass::Derived) => Ok(()),
+        (Producer::ExternalOracle { .. }, EvidenceClass::Transferred { aoa }) => {
+            if *aoa == aoa_for_landbase(landbase_id) {
+                Ok(())
+            } else {
+                Err(ref134("wrong_oracle_aoa"))
+            }
+        }
+        (_, EvidenceClass::Assertion) => Err(ref134("assertion_substituted_for_area_gis")),
+        (_, EvidenceClass::Elicited) => Err(ref134("elicited_substituted_for_area_gis")),
+        (Producer::FforestGeo { .. }, EvidenceClass::Transferred { .. }) => {
+            Err(ref134("transferred_area_under_fforest_geo"))
+        }
+        (Producer::ExternalOracle { .. }, EvidenceClass::Derived) => {
+            Err(ref134("derived_area_under_external_oracle"))
+        }
+        _ => Err(ref134("disallowed_evidence_class_for_area_gis")),
+    }
+}
+
+pub(crate) fn check_area_gis_bound(
+    unit_label: &str,
+    area: &AreaGis,
+    projection_ppm: u32,
+    prod: &str,
+) -> Result<(), Refusal> {
+    let a_cm2 = u64::try_from(area.area.mantissa).map_err(|_| {
+        ref130_area_bound(unit_label, 0, u64::MAX, prod)
+    })?;
+    let expected = projection_bound_cm2(a_cm2, projection_ppm)
+        .map_err(|_| ref130_area_bound(unit_label, u64::MAX, 0, prod))?;
+    let found = u64::try_from(area.bound.mantissa)
+        .map_err(|_| ref130_area_bound(unit_label, expected, u64::MAX, prod))?;
+    if area.bound.unit != UNIT_SQUARE_METRE || area.bound.scale != 4 || found != expected {
+        return Err(ref130_area_bound(unit_label, expected, found, prod));
+    }
+    Ok(())
+}
+
+fn ref130_c1(cell: CellId, expected: u64, found: u64, prod: &str) -> Refusal {
+    Refusal::at(
+        REF_130,
+        format!(
+            "landbase.130/C1/tile={},{}/cell={},{}/expected={expected}/found={found}/producer={prod}",
+            cell.tile.y, cell.tile.x, cell.row, cell.col
+        ),
+    )
+    .expect("built-in REF_130 C1 locator")
+}
+
+fn ref130_c2(cell: CellId, expected: u64, found: u64, prod: &str) -> Refusal {
+    Refusal::at(
+        REF_130,
+        format!(
+            "landbase.130/C2/tile={},{}/cell={},{}/expected={expected}/found={found}/producer={prod}",
+            cell.tile.y, cell.tile.x, cell.row, cell.col
+        ),
+    )
+    .expect("built-in REF_130 C2 locator")
+}
+
+fn ref130_c3(unit_label: &str, expected: u64, found: u64, prod: &str) -> Refusal {
+    let tok = sanitize_token(unit_label);
+    Refusal::at(
+        REF_130,
+        format!(
+            "landbase.130/C3/unit={tok}/expected={expected}/found={found}/producer={prod}"
+        ),
+    )
+    .expect("built-in REF_130 C3 locator")
+}
+
+fn ref130_c4(tile: TileId, expected: u64, found: u64, prod: &str) -> Refusal {
+    Refusal::at(
+        REF_130,
+        format!(
+            "landbase.130/C4/tile={},{}/expected={expected}/found={found}/producer={prod}",
+            tile.y, tile.x
+        ),
+    )
+    .expect("built-in REF_130 C4 locator")
+}
+
+fn ref130_area_bound(unit_label: &str, expected: u64, found: u64, prod: &str) -> Refusal {
+    let tok = sanitize_token(unit_label);
+    Refusal::at(
+        REF_130,
+        format!(
+            "landbase.130/area_bound/unit={tok}/expected={expected}/found={found}/producer={prod}"
+        ),
+    )
+    .expect("built-in REF_130 area_bound locator")
+}
+
+/// Check `INV-LB-1` integer-cm² conservation (`C1`–`C4`) on a structurally decoded
+/// [`LandbaseArtifact`] (`BD-122`; shared with producer stage-10 seal).
+///
+/// Reports the first failure in canonical order (tiles ascending, cells ascending, units
+/// ascending) as `FFOREST-REF-130` (exit 8) naming the identity (`C1`–`C4`), expected and found
+/// integer cm², tile/cell locator, and `manifest.producer`.
+pub fn check_inv_lb1(a: &LandbaseArtifact) -> Result<(), Refusal> {
+    let prod = producer_token(&a.manifest.producer);
+    let cell_side_cm = u64::from(a.manifest.cell_m) * 100;
+    let expected_cell_cm2 = cell_side_cm
+        .checked_mul(cell_side_cm)
+        .ok_or_else(|| ref130_c4(TileId { y: 0, x: 0 }, 0, 0, &prod))?;
+    let t = &a.tables;
+
+    let mut actual_cov = t.coverage.iter().peekable();
+    let mut unit_totals = BTreeMap::<UnitRef, u64>::new();
+    let mut tile_totals = Vec::<(TileId, u64)>::with_capacity(t.atoms.len());
+
+    // C1 (cell conservation), C2 (unit-per-cell coverage), and per-cell C4 (layer union).
+    for group in &t.atoms {
+        if group.atoms.is_empty() {
+            return Err(ref130_c4(group.tile, expected_cell_cm2, 0, &prod));
+        }
+        let mut tile_sum: u64 = 0;
+        for faces in group.atoms.chunk_by(|x, y| x.cell == y.cell) {
+            let cell = faces[0].cell;
+            if faces.iter().all(|f| f.slots == [0; 6]) {
+                return Err(ref130_c1(cell, expected_cell_cm2, 0, &prod));
+            }
+            let cell_sum: u64 = faces.iter().map(|f| u64::from(f.area_cm2)).sum();
+            if cell_sum != expected_cell_cm2 {
+                return Err(ref130_c1(cell, expected_cell_cm2, cell_sum, &prod));
+            }
+            tile_sum = tile_sum
+                .checked_add(cell_sum)
+                .ok_or_else(|| ref130_c4(group.tile, u64::MAX, tile_sum, &prod))?;
+
+            // C4 per-cell per-layer union identity: sum(slot_k != 0) == cell_area - sum(slot_k == 0).
+            for layer in 0..6 {
+                let occupied: u64 = faces
+                    .iter()
+                    .filter(|f| f.slots[layer] != 0)
+                    .map(|f| u64::from(f.area_cm2))
+                    .sum();
+                let empty: u64 = faces
+                    .iter()
+                    .filter(|f| f.slots[layer] == 0)
+                    .map(|f| u64::from(f.area_cm2))
+                    .sum();
+                if occupied != expected_cell_cm2.saturating_sub(empty) {
+                    return Err(ref130_c4(
+                        group.tile,
+                        expected_cell_cm2.saturating_sub(empty),
+                        occupied,
+                        &prod,
+                    ));
+                }
+            }
+
+            // C2: expected positive (cell, unit) coverage rows.
+            let mut expected_cov = BTreeMap::<UnitRef, u64>::new();
+            for face in faces.iter().filter(|f| f.area_cm2 > 0) {
+                let area = u64::from(face.area_cm2);
+                for id in &t.dict_stand[face.slots[0] as usize] {
+                    *expected_cov.entry(UnitRef::Stand(id.clone())).or_default() += area;
+                }
+                for id in &t.dict_parcel[face.slots[1] as usize] {
+                    *expected_cov.entry(UnitRef::Parcel(id.clone())).or_default() += area;
+                }
+                for id in &t.dict_smz[face.slots[2] as usize] {
+                    *expected_cov.entry(UnitRef::Smz(id.clone())).or_default() += area;
+                }
+                for id in &t.dict_soil[face.slots[3] as usize] {
+                    *expected_cov.entry(UnitRef::Soil(id.clone())).or_default() += area;
+                }
+                for id in &t.dict_road[face.slots[4] as usize] {
+                    *expected_cov.entry(UnitRef::Road(id.clone())).or_default() += area;
+                }
+                for id in &t.dict_external_opening[face.slots[5] as usize] {
+                    *expected_cov
+                        .entry(UnitRef::ExternalOpening(id.clone()))
+                        .or_default() += area;
+                }
+            }
+            // Reject any stray coverage row strictly before this cell.
+            if let Some(row) = actual_cov.peek()
+                && row.cell < cell
+            {
+                return Err(ref130_c2(row.cell, 0, u64::from(row.area_cm2), &prod));
+            }
+            for (unit, exp_sum) in expected_cov {
+                match actual_cov.peek() {
+                    Some(row) if row.cell == cell && row.unit == unit => {
+                        let found = u64::from(row.area_cm2);
+                        if found != exp_sum || found == 0 {
+                            return Err(ref130_c2(cell, exp_sum, found, &prod));
+                        }
+                        actual_cov.next();
+                    }
+                    Some(row) if row.cell == cell && row.unit < unit => {
+                        return Err(ref130_c2(cell, 0, u64::from(row.area_cm2), &prod));
+                    }
+                    _ => return Err(ref130_c2(cell, exp_sum, 0, &prod)),
+                }
+                if matches!(unit, UnitRef::Stand(_) | UnitRef::Parcel(_)) {
+                    let tot = unit_totals.entry(unit).or_default();
+                    *tot = tot
+                        .checked_add(exp_sum)
+                        .ok_or_else(|| ref130_c4(group.tile, u64::MAX, *tot, &prod))?;
+                }
+            }
+            if let Some(row) = actual_cov.peek()
+                && row.cell == cell
+            {
+                return Err(ref130_c2(cell, 0, u64::from(row.area_cm2), &prod));
+            }
+        }
+        tile_totals.push((group.tile, tile_sum));
+    }
+
+    if let Some(extra) = actual_cov.next() {
+        return Err(ref130_c2(extra.cell, 0, u64::from(extra.area_cm2), &prod));
+    }
+
+    // C3: Stand and Parcel `areas` totals match Σ matching atoms.
+    let mut area_iter = t.areas.iter().peekable();
+    for (unit, &exp_cm2) in &unit_totals {
+        let label = unit_ref_label(unit);
+        match area_iter.peek() {
+            Some(row) if &row.unit == unit => {
+                let found = u64::try_from(row.area.area.mantissa).unwrap_or(u64::MAX);
+                if found != exp_cm2 {
+                    return Err(ref130_c3(&label, exp_cm2, found, &prod));
+                }
+                area_iter.next();
+            }
+            Some(row) if &row.unit < unit => {
+                let extra_label = unit_ref_label(&row.unit);
+                let found = u64::try_from(row.area.area.mantissa).unwrap_or(u64::MAX);
+                return Err(ref130_c3(&extra_label, 0, found, &prod));
+            }
+            _ => return Err(ref130_c3(&label, exp_cm2, 0, &prod)),
+        }
+    }
+    if let Some(extra) = area_iter.next() {
+        let extra_label = unit_ref_label(&extra.unit);
+        let found = u64::try_from(extra.area.area.mantissa).unwrap_or(u64::MAX);
+        return Err(ref130_c3(&extra_label, 0, found, &prod));
+    }
+
+    // C3: Each HarvestUnit's AreaGis equals the exact Σ over its constituent stands (counting
+    // shared faces once via atom sets).
+    for hu in &t.harvest_units {
+        let label = format!("Unit:{}", hu.id.0);
+        let stand_set: BTreeSet<&str> = hu.stands.iter().map(StandId::as_str).collect();
+        let matching: Vec<bool> = t
+            .dict_stand
+            .iter()
+            .map(|set| set.iter().any(|s| stand_set.contains(s.as_str())))
+            .collect();
+        let mut exp_cm2: u64 = 0;
+        for group in &t.atoms {
+            for atom in &group.atoms {
+                if matching[atom.slots[0] as usize] {
+                    exp_cm2 = exp_cm2
+                        .checked_add(u64::from(atom.area_cm2))
+                        .ok_or_else(|| ref130_c3(&label, u64::MAX, exp_cm2, &prod))?;
+                }
+            }
+        }
+        let found = u64::try_from(hu.area.area.mantissa).unwrap_or(u64::MAX);
+        if found != exp_cm2 {
+            return Err(ref130_c3(&label, exp_cm2, found, &prod));
+        }
+    }
+
+    // C4: One tile_sums row per stored tile matching recomputed u64 Σ stored atom areas.
+    let mut ts_iter = t.tile_sums.iter().peekable();
+    for (tile, exp_sum) in tile_totals {
+        match ts_iter.peek() {
+            Some(row) if row.tile == tile => {
+                if row.area_cm2 != exp_sum {
+                    return Err(ref130_c4(tile, exp_sum, row.area_cm2, &prod));
+                }
+                ts_iter.next();
+            }
+            Some(row) if row.tile < tile => {
+                return Err(ref130_c4(row.tile, 0, row.area_cm2, &prod));
+            }
+            _ => return Err(ref130_c4(tile, exp_sum, 0, &prod)),
+        }
+    }
+    if let Some(extra) = ts_iter.next() {
+        return Err(ref130_c4(extra.tile, 0, extra.area_cm2, &prod));
+    }
+
+    Ok(())
 }

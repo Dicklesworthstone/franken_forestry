@@ -1,6 +1,6 @@
 # fforest-landbase contract
 
-Status: partial implementation (§0.4), `BD-120` complete 5-module §13.4 coordinate-free public types, `BD-130` `manifest::require_certifiable` (`B3D-WP-04-44`), `BD-121/122` coverage atoms, `BD-126` area-weighted terrain, and `BD-128` network kernel. Version: monthly-distance-routes-v1.
+Status: partial implementation (§0.4), `BD-120` complete 5-module §13.4 coordinate-free public types, `BD-121` 34-table canonical `FMT-LB-1` binary codec & BLAKE3 root, `BD-122` `load`/`Landbase`/`INV-LB-1`/`INV-LB-2` & completed §13.6 refusal rows, `BD-130` `manifest::require_certifiable` (`B3D-WP-04-44`), `BD-126` area-weighted terrain, and `BD-128` network kernel. Version: fmt-lb1-v1.
 Determinism: checked integer millimetres, full edge-sequence ordering and canonical sorted inputs.
 
 ## Purpose, layer, closure and unlock
@@ -18,7 +18,7 @@ NodeCell rows and market haul cells. Missing unit access or invalid market attac
 Unattached gap; every graph node must have exactly one NodeCell row. Duplicate/conflicting rows and
 references to units or markets outside the explicit rosters refuse before any output is returned.
 
-The full Landbase DTO family, source compilation, loader, binary FMT-LB-1 seal, LandbaseView, geometry,
+Source compilation (`fforest-geo` and oracle-lane recipe/converter), `LandbaseView` methods (`BD-132`), geometry,
 network snapping and scientific/source admission remain pending. No view or authority is fabricated.
 
 ### Coverage atoms and area unions
@@ -110,7 +110,13 @@ Exact five modules (no sixth), all public types re-exported at the crate root al
 - `coverage`: `UnitRef`, `CoverageAtom`, `Coverage`, `FaceId(pub u64)`, `FaceIncidence`, `Adjacency` (`bearing_ddeg: Option<u16>`, `a != b`), `OpeningKind`, `AgentCode`, `OpeningRecord`, `ExternalOpening` (`id`, `footprint`, `area: ExactQty` m² scale 4, `opened_at`, `kind`; zero owner/parcel identity), `HarvestUnit`, `AreaGis` (m² scale 4), plus `CoverageIndex` and `reconcile` helpers.
 - `terrain`: `CellTerrain` (`new` rejects flat aspect or missing sloped aspect or `>= 3600` ddeg), `UnitTerrain`, `StandSite` (`Known<EcoUnitCode>`), `TerrainClass`, `TerrainSource`, `ResolutionCertificate`, plus `TerrainProfile`, `TerrainRead`, `terrain_class`.
 - `network`: `NetworkEdge`, `RoadClass` (`FromStr`/`Display`/`Canonical` accepting strictly `Paved`, `AllWeather`, `DryWeather`, `Native`, `Closed`), `DistanceBasis`, `MarketAttach`, `RouteClaim` (`validate_units` / `new` enforcing `m` scale 3), plus route compilation and Dijkstra search.
-- `amend`: `LandbaseAmendment`, `AmendOp` (7 ordered variants), `AmendmentFaceMap`.
+- `amend`: `LandbaseAmendment`, `AmendOp` (7 ordered variants), `AmendmentFaceMap` (with canonical P-8 JSON impls for the trailer stored outside the `FMT-LB-1` root preimage).
+
+### `FMT-LB-1` 34-table binary codec & `load` (`BD-121`, `BD-122`)
+
+- `manifest`: `encode`, `encode_structural`, `decode`, `root`, `try_root`, `root_from_digests`, `compute_table_digests`, `TABLE_KEYS` (34 frozen byte-sorted keys), `Tables`, `LandbaseArtifact`, `Sealed`, `Knownness`, `FootprintRow`, `TileAtomGroup`, `TileSumRow`, `AreaRow`, `Formation`, `UnitFormation`, `UnitShape`, `RouteProvenanceRow`, `StageReceipt`, `Direction`, `TransformStep`, `TransformReceipt`, `CertificateRow`, `FuelConnectivity`, `StreamCrossing`, `FaceOrderKey`, `canonical_face_order`, `footprint_atoms_digest`, `footprint_faces_digest`, `aoa_for_landbase`, `Landbase`, and `load(bytes, &expected)`. Every table digest is computed via `fforest_core::cas::root` (`FMT-CAS-1`); every tagged field is zero-padded to its widest arm (`B3D-WP-04-100`); every one of the 34 keys is present even when empty.
+- `coverage`: `check_inv_lb1` (`C1`–`C4` integer cm², `u64` tile sums), `area_bound` (`ceil(A * ((10^6 + p)^2 - 10^12) / 10^12)` via `u128`), and `check_area_gis_class` (`FFOREST-REF-134` on deed classes, producer mismatch, or wrong `aoa`). Neither `Landbase` nor `LandbaseView` exposes `area_legal` (`INV-LB-2`).
+- Goldens under `tests/golden/fmt_lb1/` (`table_keys.txt`, `lb1_min.bin`, `lb1_min.root.hex`, `lb1_min_amended.bin`). Probes: `examples/lb1_probe.rs` (`e2e/landbase_fmt_lb1.sh`) and `examples/load_probe.rs` (`e2e/landbase_load.sh`).
 
 S0 handles (`CellId`, `TileId`, `UnitId`, `LandbaseId`, `FootprintRef`, `FootprintGranularity`, `EcoUnitCode`, `FvsSnEcoUnit`) are consumed from `fforest-core` and never redefined (`B3D-WP-04-02/-03`).
 

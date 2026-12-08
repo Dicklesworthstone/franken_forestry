@@ -55,6 +55,28 @@
 //! ```compile_fail
 //! let _ = fforest_landbase::UnitTerrain::default();
 //! ```
+//!
+//! Retired §13.6 codes `133` and `137` have no constant (`B3D-WP-04-09`, `BD-122`):
+//!
+//! ```compile_fail
+//! let _ = fforest_core::refusal::REF_133;
+//! ```
+//! ```compile_fail
+//! let _ = fforest_core::refusal::REF_137;
+//! ```
+//!
+//! Neither [`Landbase`] nor [`LandbaseView`] exposes `area_legal` (`INV-LB-2`, `B3D-WP-04-25`):
+//!
+//! ```compile_fail
+//! fn check(lb: &fforest_landbase::Landbase, u: &fforest_landbase::UnitRef) {
+//!     let _ = lb.area_legal(u);
+//! }
+//! ```
+//! ```compile_fail
+//! fn check<V: fforest_landbase::LandbaseView>(v: &V, u: &fforest_landbase::UnitRef) {
+//!     let _ = v.area_legal(u);
+//! }
+//! ```
 
 pub mod amend;
 pub mod coverage;
@@ -67,13 +89,22 @@ pub use amend::{AmendOp, AmendmentFaceMap, LandbaseAmendment};
 pub use coverage::{
     Adjacency, AgentCode, AreaError, AreaGis, CellCoverage, Coverage, CoverageAtom,
     CoverageDictionaries, CoverageError, CoverageIndex, ExternalOpening, FaceId, FaceIncidence,
-    HarvestUnit, OpeningKind, OpeningRecord, TileAtoms, UnitArea, UnitRef, projection_bound_cm2,
+    HarvestUnit, OpeningKind, OpeningRecord, TileAtoms, UnitArea, UnitRef, area_bound,
+    check_area_gis_class, check_inv_lb1, projection_bound_cm2,
 };
 
 pub use manifest::{
-    CrsCode, FMT_LB1_MANIFEST_DOMAIN, LandbaseManifest, LandbaseTypeError, LocalMetricSpec,
-    Producer, SourceInput, TRANSFERRED_ORACLE_LABEL, UNIT_METRE, UNIT_SQUARE_METRE, VerticalRef,
-    Vintage, require_certifiable, require_certifiable_producer, require_certifiable_with_id,
+    AreaRow, CertificateRow, CrsCode, Direction, FMT_LB1_AOA_DOMAIN,
+    FMT_LB1_FOOTPRINT_ATOMS_DOMAIN, FMT_LB1_FOOTPRINT_FACES_DOMAIN, FMT_LB1_MAGIC,
+    FMT_LB1_MANIFEST_DOMAIN, FMT_LB1_ROOT_DOMAIN, FMT_LB1_TRANSFORM_DOMAIN, FMT_LB1_VERSION,
+    FaceOrderKey, FootprintRow, Formation, FuelConnectivity, Knownness, Landbase, LandbaseArtifact,
+    LandbaseManifest, LandbaseTypeError, LocalMetricSpec, Producer, RouteProvenanceRow, Sealed,
+    SourceInput, StageReceipt, StreamCrossing, TABLE_KEYS, TRANSFERRED_ORACLE_LABEL, Tables,
+    TileAtomGroup, TileSumRow, TransformReceipt, TransformStep, UNIT_METRE, UNIT_SQUARE_METRE,
+    UnitFormation, UnitShape, VerticalRef, Vintage, aoa_for_landbase, canonical_face_order,
+    compute_table_digests, decode, encode, encode_structural, footprint_atoms_digest,
+    footprint_faces_digest, load, require_certifiable, require_certifiable_producer,
+    require_certifiable_with_id, root, root_from_digests, try_root,
 };
 
 pub use network::{

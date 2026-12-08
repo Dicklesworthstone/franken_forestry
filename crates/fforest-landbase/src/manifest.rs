@@ -465,3 +465,30 @@ pub fn require_certifiable_with_id(
 pub fn require_certifiable(m: &LandbaseManifest) -> Result<(), Refusal> {
     require_certifiable_producer(&m.producer, LandbaseId(m.manifest_digest()))
 }
+
+pub(crate) fn producer_token(producer: &Producer) -> String {
+    match producer {
+        Producer::FforestGeo { version } => sanitize_token(&format!("FforestGeo:{version}")),
+        Producer::ExternalOracle { tool, version } => {
+            sanitize_token(&format!("ExternalOracle:{tool}:{version}"))
+        }
+    }
+}
+
+mod codec;
+mod loader;
+
+pub(crate) use codec::{ref134, sanitize_token};
+pub(crate) use loader::unit_ref_label;
+
+pub use codec::{
+    AreaRow, CertificateRow, Direction, FMT_LB1_AOA_DOMAIN, FMT_LB1_FOOTPRINT_ATOMS_DOMAIN,
+    FMT_LB1_FOOTPRINT_FACES_DOMAIN, FMT_LB1_MAGIC, FMT_LB1_ROOT_DOMAIN, FMT_LB1_TRANSFORM_DOMAIN,
+    FMT_LB1_VERSION, FaceOrderKey, FootprintRow, Formation, FuelConnectivity, Knownness,
+    LandbaseArtifact, RouteProvenanceRow, Sealed, StageReceipt, StreamCrossing, TABLE_KEYS, Tables,
+    TileAtomGroup, TileSumRow, TransformReceipt, TransformStep, UnitFormation, UnitShape,
+    aoa_for_landbase, canonical_face_order, compute_table_digests, decode, encode,
+    encode_structural, footprint_atoms_digest, footprint_faces_digest, root, root_from_digests,
+    try_root,
+};
+pub use loader::{Landbase, load};

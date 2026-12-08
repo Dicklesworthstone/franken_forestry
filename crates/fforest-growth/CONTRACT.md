@@ -206,6 +206,49 @@ previously applied cut without accepting a caller-constructed HarvestReport or c
 The existing commit/report API remains available. This is an in-process origin guarantee;
 persistent event uniqueness and authority still belong to the driver.
 
+### Exact physical harvest use (partial BD-181/231, §27.5 F5)
+
+`PreparedHarvest::exact_use` and `CommittedHarvest::exact_use` derive immutable
+`ExactHarvestUse` proofs from the kernel's private removal report. Each actual
+stored f32 opening and residual density is decoded as an exact binary fraction;
+the difference is summed in canonical record order and multiplied by a supplied
+positive, exact `MeasuredQty` of stand acres. Neither f64 report summaries,
+requested removals nor packing adjustments determine consumed stock. This retains
+tiny residuals under extreme openings and subnormal removals without rounding.
+
+The result reports actual removed-record count, removed trees per acre and
+represented stems as exact wide fractions. `treated_stand_acres` is the whole
+supplied stand area iff any stock was actually removed, otherwise zero. Repeated
+nonzero treatments each charge that area. This metric is not unique geographic
+acreage, a spatial cut footprint, merchantable-volume AAC, biomass or product yield.
+Fractional represented stems retain the expected-cohort interpretation of TPA.
+
+Area must use the embedded acre definition (unit 9), Area kind and no foreign
+basis tags; its method edition is retained unchanged. Both the supplied registry
+and the quantity's retained definition must match. Binary64-origin areas refuse
+121, nonpositive areas 110, foreign coordinates 107 and changed definitions 109.
+The caller still admits the actual stand area and source; matching unit metadata
+does not establish measurement accuracy or treatment authority.
+
+The local P-8 proof and `FFOREST-HARVEST-USE-1` digest bind the complete StepContext,
+source, opening and closing record digests, prescription, waste declaration,
+area definition/method/fraction and derived metrics. No public HarvestReport can
+construct a proof. A prepared proof is an admission preview, not evidence that a
+cut executed; the physical commit still checks the unchanged opening and context.
+Resource-window admission, annual continuity and replay prevention belong to the
+driver. A committed receipt can be quantified without cutting the stand again.
+
+One caller work allowance covers removed-row traversal, a conservative bounded
+canonical-output allowance and actual multiword arithmetic. Success exposes used
+and remaining work; the digest is independent of available budget. Exhaustion or
+oversized input returns 242 without consuming the preparation or changing a slab.
+Shape limits are one million removed rows, 1,024 bytes per context/method label,
+256 Sim classes and a one-MiB canonical-proof allowance. These are logical work
+and shape bounds, not elapsed-time guarantees. No new dependency or persistent
+authority format is introduced. `cargo test -p fforest-growth --test harvest_use`
+exercises physical known answers, exact endpoint edge cases, area/registry
+admission, complete binding, shared budgets, stale previews and sequential cuts.
+
 ### Planting and first-year establishment (BD-155)
 
 prepare_planting stages one established cohort per supplied PlantingEntry. SurvivalTable

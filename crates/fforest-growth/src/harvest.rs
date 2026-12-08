@@ -13,6 +13,9 @@ use fforest_core::ids::{Digest32, WorldKind};
 use fforest_core::lift::hash::ContentHash;
 use fforest_core::time::GrowthCalendar;
 
+mod quantify;
+pub use quantify::{ExactHarvestUse, HarvestUseError};
+
 const BA_FACTOR: f64 = std::f64::consts::PI / 576.;
 
 #[derive(Clone, Copy, Debug, PartialEq)]

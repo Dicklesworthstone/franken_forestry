@@ -6,7 +6,9 @@
 
 pub mod data01;
 pub mod data02;
+pub mod data03;
 pub mod kill_data;
+pub mod wp03_exit;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;

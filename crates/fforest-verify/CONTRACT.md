@@ -354,6 +354,11 @@ retained superseded file (`CaptureError::UnreviewedRegeneration`, exit 8, no cod
 fixture directories report `CaptureError::Unlisted` (exit 8, no code). Probe exit precedence:
 `8 > 6 > 2 > 0`.
 
+### Data-lane gate evaluators (`gates::{data01,data02,data03,kill_data,wp03_exit}`, `t-layer`)
+
+- `gates::data03` (`BD-111`, M1 `GATE-DATA-03`): evaluates the oracle-lane Landbase leg (`Producer::ExternalOracle`, `EvidenceClass::Transferred` per INV-LB-8, unresolved `553` refusal, month-3 timely deadline per `B3D-WP-03-50`), pure `require_certifiable` refusing `FFOREST-REF-259` (exit 8) naming `LandbaseId` and `"Transferred oracle-lane Landbase"` (pending direct import of `fforest_landbase::manifest::require_certifiable` once `BD-130` lands), the later promoted `FMT-CORPUS-1` MVC-0 manifest leg (`compiled_landbase_digests` binding per `B3D-WP-03-47`, `synthetic == false` else `259`, 0 T4 / 0 CHM-lidar, `rows_dropped == 0` conservation `261`, EVALID `257` & vintage pins, `mill_universe_2county` KAT root binding, `FMT-COVMASK-1` decode per `B3D-WP-03-19`), independent `GATE-GROW-ORACLE-01` reference, Fail trial-replay fallback disposition, M1 run-slot registration guard (`register_run_slot_in_memory`, `240/8`), and M1 unarmed `KILL-DATA-03` `KillAssessment` (`B3D-WP-10-07`).
+- `gates::wp03_exit` (`BD-119`, M0 WP-03 closure): binds `GATE-DATA-01/02` (`B3D-WP-03-56` pass rule) and `GATE-INT-FSQL-02` + `BD-905` fallback pass, enforces the 11-row §33.10 scope disposition table (`GATE-DATA-03` naming `"Month 3 Landbase"`, `KILL-DATA-02` predicate-only), derives the `source -> consumer` map (manifest membership union `resolvers.toml` `source_key` rows) covering frozen `source_consumers.csv` or explicit retired entries (`B3D-WP-03-54`), checks two-account protected custody (`B3D-WP-03-31`), `FF-SQL-00` `admitted` + `GATE-SUB-01` revalidation (`B3D-WP-03-26`), zero silent stand-ins, `KILL-DATA-01` predicates (`Pending/268` counts neither; LA `Untested` until owner thresholds exist, `B3D-WP-03-58`), `KILL-DATA-02` boundary dates `2024-01-31 -> 2026-01-30` / `2026-02-01` (`B3D-WP-03-79`), `KILL-DATA-03` source form (`B3D-WP-03-78`), over-cap promote `264` with unchanged `exchange/` (`B3D-WP-03-77`), custody-only VAL isolation (`B3D-WP-03-75`), `BD-116` info-set snapshot coverage (`B3D-WP-03-80`), and deterministic P-8 closure encoding.
+
 ## Invariants and guards
 
 Finite CRPS integrates the constant-CDF segments in O(n) after one O(n log n) admission sort.
@@ -438,7 +443,7 @@ GATE-LIFT-01 closure is tracked by BD-446.
 truth-minimizing probability grids, extreme probabilities, range breaches, exact PIT ties,
 central coverage, interval penalties, missing-slot extrema and the distinct auction outcomes.
 `cargo run -p fforest-verify --example scores_probe` demonstrates driver-projected scoring.
-Registered forecast verbs, FMT-FCST-2 admission and gate evidence remain pending.
+Registered forecast verbs, FMT-FCST-2 admission and gate evidence remain pending. Canonical `GATE-DATA-01..03` records, M1 unarmed `KILL-DATA-03` export, and `docs/delivery/wp03_m0_closure.json` remain pending live captures, owner inputs (`OPEN-DATA-1` LA thresholds, `custody/dictionary.toml`), `BD-130`/`BD-149`, and `BD-189`.
 
 ## Split or retirement
 

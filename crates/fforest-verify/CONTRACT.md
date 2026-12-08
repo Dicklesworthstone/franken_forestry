@@ -312,6 +312,32 @@ deterministic `GATE-DATA-01` evaluator and frozen control table (§33.10, B3D-WP
   record is filed while owner `custody/dictionary.toml` and non-synthetic Week-1 mirrors remain
   pending.
 
+### Week-1 mirror completeness and perturbation gate (GATE-DATA-02, BD-110, `t-layer`)
+
+`gates::data02` (layer T, `#[cfg(feature = "t-layer")]`, default off) implements the pure
+deterministic `GATE-DATA-02` evaluator, Week-1 manifest/consumer parsers, and scratch perturbation
+drill (§33.10, B3D-WP-03-31, -33, -34, -51, -53, -54, -56, B3D-WP-00F-2, -00F-a) with zero
+filesystem I/O (never opens `custody/` or performs outbound fetches):
+
+- `parse_week1_manifest` (`FMT-MIRROR-WEEK1-1`, §30.6 TOML subset; `527` on out-of-subset syntax,
+  `218` on schema/key/duplicate/hex errors), `week1_receipt_path`
+  (`mirror/week1/receipts/<source_id>__<release>.json`), and `parse_source_consumers_csv`
+  (`docs/delivery/data/source_consumers.csv`, `source_key,consumer,use`, hashing raw bytes directly
+  into `inputs_digest`).
+- `evaluate_gate_data_02`, `Week1Snapshot`, `RowEvidence`, `StoredObject`, `RoleVerifyReceipt`,
+  `RowDisposition`, `CountingSummary`, `HeldDisposition`: assigns exactly one disposition per row
+  (`Verified`, `Missing` `267/8`, `Tampered` `218/8`, `VintageMismatch` `258/6` against admitted
+  `DataSourceRecord.vintage_tag`, `Pending` `268/5` for missing receipt, fetch failure, unset
+  `FMT-MIRROR-ID-1` contact, or `B3D-WP-03-34` terms change), enforces
+  `verified + missing + tampered + vintage_mismatch + pending == manifest_len`, emits held
+  dispositions per affected consumer without serializing T3 payload or raw header bytes, and sets
+  `Verdict::Pass` iff zero `267`/`218`/`258` rows, all non-Verified rows are held `Pending/268`,
+  zero outbound fetches occurred, and all three perturbation controls pass (`run_scratch_perturbation_drill`).
+- `verify_seeded_gate_def` plus re-exported `register_run_slot_in_memory` verify the seeded
+  `GATE-DATA-02` row (`claim = Discipline`, `arms = []`, `runs = []`, refusing duplicates, `argv`,
+  or non-`runs` mutations with `240` exit 8). No canonical M0 record is filed while owner Week-1
+  manifest rows and captures remain pending.
+
 ### Oracle capture testpit (BD-271, `t-layer`)
 
 `testpit` (layer T, `#[cfg(feature = "t-layer")]`, default off) verifies content-addressed

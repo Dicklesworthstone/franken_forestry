@@ -1,0 +1,105 @@
+# Draft M0 Week-2 source-to-consumer map (BD-110, B3D-WP-03-54).
+# Columns: source_key,consumer,use
+# STATUS: DRAFT until registries/m0_week1_mirror.toml rows are activated and frozen at M0 Week 2.
+# SHA-256 of these exact bytes enters GATE-DATA-02 inputs; BD-119 replaces with the derived map.
+source_key,consumer,use
+bcgov.bcts,BD-104,BCTS auction admission and FMT-PRESALE-1 pre-sale snapshot classification
+bcgov.bcts,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+bcgov.bcts,BD-114,Week-1 mirror sub-exit capture bundle
+bcgov.bcts,BD-116,Week-2 bootstrap auction forecast registrar fixture
+bcgov.bcts,BD-289,M0 auction baseline forecast registration
+bcgov.bcts,BD-290,KILL-FCST-2 pre-sale species/grade breakdown audit
+bcgov.bcts,GATE-FCST-01,M0 forecast clock baseline eligibility
+bcgov.cam,BD-104,Coast Appraisal Manual capture kept distinct from IAM
+bcgov.cam,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+bcgov.iam,BD-104,BC 2026 Interior Appraisal Manual bottom-up cost proxy
+bcgov.iam,BD-107,MVC-0 validation corpus manifest membership
+bcgov.iam,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+bls.ppi_wpu0811,BD-104,BLS WPU0811 softwood lumber PPI publisher first-release pin
+bls.ppi_wpu0811,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+bls.ppi_wpu0811,BD-116,Week-2 bootstrap PPI forecast registrar fixture
+bls.ppi_wpu0811,BD-289,M0 PPI baseline forecast registration
+bls.ppi_wpu0811,GATE-FCST-01,M0 forecast clock baseline eligibility
+census.bps,BD-104,Building Permits Survey publisher first-release pin
+census.bps,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+census.cbp,BD-104,County Business Patterns MVC-0 driver admission (B3D-WP-03-42)
+census.cbp,BD-105,AnalogMillUniverse county mill framing input
+census.cbp,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+census.nrc,BD-104,New Residential Construction publisher first-release pin
+census.nrc,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+eia.63c,BD-104,Monthly EIA-63C pellet plant driver admission (B3D-WP-03-42)
+eia.63c,BD-105,AnalogMillUniverse pellet capacity and non-TPO allocation weights
+eia.63c,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+eia.diesel,BD-104,EIA PADD 3 weekly diesel haul-cost driver
+eia.diesel,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+epa.frs_echo,BD-104,EPA FRS/ECHO NAICS 321/322 driver admission (B3D-WP-03-42)
+epa.frs_echo,BD-105,AnalogMillUniverse mill seed registry
+epa.frs_echo,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+epa.ghgrp_aa,BD-102,EPA GHGRP subpart AA pulp and paper facility emissions mirror
+epa.ghgrp_aa,BD-105,AnalogMillUniverse pulp mill seed registry
+epa.ghgrp_aa,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+epa.ghgrp_reconsideration,BD-102,At-risk GHGRP repeal proposal snapshot (2025-09-16)
+epa.ghgrp_reconsideration,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+fred.houst,BD-104,Comparison-only HOUST series (never scores forecasts)
+fred.houst,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+landfire.conus,BD-101,LANDFIRE 2025 CONUS Final fuels and vegetation raster
+landfire.conus,BD-107,MVC-0 validation corpus manifest membership
+landfire.conus,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+ldaf.quarterly,BD-103,Louisiana LDAF quarterly stumpage VAL-only PDF mirror
+ldaf.quarterly,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+ldaf.quarterly,BD-112,KILL-DATA-01 Southern data availability monitoring
+ldaf.quarterly,BD-114,Week-1 mirror sub-exit capture bundle
+ldaf.quarterly,BD-428,VAL-only Southern price plausibility stream
+nrcs.sda,BD-101,NRCS Soil Data Access query service root snapshot
+nrcs.sda,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+nrcs.ssurgo,BD-101,Wedge SSURGO soil survey areas mirror
+nrcs.ssurgo,BD-107,MVC-0 validation corpus manifest membership
+nrcs.ssurgo,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+ornl.bt23,BD-104,DOE Billion-Ton 2023 modelled harvest and chipping cost driver
+ornl.bt23,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+ornl.daymet,BD-104,Daymet V4 R1 gridded climate driver
+ornl.daymet,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+prism.800m,BD-104,PRISM 800 m CONUS climate driver (T3 pending raw redistribution terms)
+prism.800m,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+tamu.ttpt,BD-103,East TX TTPT primary bimonthly stumpage anchor mirror
+tamu.ttpt,BD-107,MVC-0 validation corpus manifest membership
+tamu.ttpt,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+tamu.ttpt,BD-112,KILL-DATA-01 consecutive-issue redaction monitoring
+tamu.ttpt,BD-114,Week-1 mirror sub-exit capture bundle
+tamu.ttpt,BD-116,Week-2 bootstrap TTPT price registrar fixture
+tamu.ttpt,BD-289,M0 TTPT baseline forecast registration
+tamu.ttpt,GATE-FCST-01,M0 forecast clock baseline eligibility
+tamu.ttpt,GATE-WEDGE-01,Sole primary Southern wedge price anchor
+usfs.fiadb,BD-099,State FIADB SQLite and POP_EVAL Week-1 capture (TX LA AL MS GA OR WA)
+usfs.fiadb,BD-100,EVALID-aware FIADB inventory query and MODIFIED_DATE snapshot guard
+usfs.fiadb,BD-107,MVC-0 validation corpus manifest membership
+usfs.fiadb,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+usfs.fiadb,BD-112,KILL-DATA-01/02 plot density and >24 mo state lag drills
+usfs.fiadb,BD-113,GATE-INT-FSQL-02 fsqlite parity verification
+usfs.fiadb,BD-114,Week-1 mirror sub-exit capture bundle
+usfs.fiadb,GATE-WEDGE-01,Southern wedge remeasured FIA plots
+usfs.ids,BD-102,Pre-2025 USFS Insect and Disease Survey layers and extents
+usfs.ids,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+usfs.lcms,BD-101,USFS LCMS v2025-11 land-cover and disturbance change layer
+usfs.lcms,BD-107,MVC-0 validation corpus manifest membership
+usfs.lcms,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+usfs.rda,BD-102,USFS Research Data Archive loblolly trial captures (>= 2 trials)
+usfs.rda,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+usfs.tpo,BD-102,USFS Timber Products Output confidential aggregate mirror
+usfs.tpo,BD-105,AnalogMillUniverse regional consumption cross-check
+usfs.tpo,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+usfs.treemap,BD-101,TreeMap 2023 imputed stand prior raster (RDS-2026-0038)
+usfs.treemap,BD-107,MVC-0 validation corpus manifest membership
+usfs.treemap,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+usfs.treesearch,BD-102,USFS Treesearch archival forestry reference items
+usfs.treesearch,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+wadnr.auction_results,BD-104,WA DNR auction results admission and pre-sale classification
+wadnr.auction_results,BD-110,GATE-DATA-02 Week-2 mirror completeness verification
+wadnr.auction_results,BD-114,Week-1 mirror sub-exit capture bundle
+wadnr.auction_results,BD-116,Week-2 bootstrap auction forecast registrar fixture
+wadnr.auction_results,BD-289,M0 auction baseline forecast registration
+wadnr.auction_results,BD-290,KILL-FCST-2 pre-sale species/grade breakdown audit
+wadnr.auction_results,GATE-FCST-01,M0 forecast clock baseline eligibility
+woody.cogen,BD-104,Woody co-gen facility list MVC-0 driver admission (B3D-WP-03-42)
+woody.cogen,BD-105,AnalogMillUniverse biomass facility seed registry
+woody.cogen,BD-110,GATE-DATA-02 Week-2 mirror completeness verification

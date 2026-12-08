@@ -1,6 +1,6 @@
 # fforest-landbase contract
 
-Status: partial implementation (§0.4), BD-121/122 coverage atoms and BD-128 network kernel. Version: monthly-distance-routes-v1.
+Status: partial implementation (§0.4), `BD-120` complete 5-module §13.4 coordinate-free public types, `BD-130` `manifest::require_certifiable` (`B3D-WP-04-44`), `BD-121/122` coverage atoms, `BD-126` area-weighted terrain, and `BD-128` network kernel. Version: monthly-distance-routes-v1.
 Determinism: checked integer millimetres, full edge-sequence ordering and canonical sorted inputs.
 
 ## Purpose, layer, closure and unlock
@@ -103,6 +103,17 @@ binds that compilation identity and the exact RouteProvenance fields, so reusing
 attachments cannot silently reuse another input's reference. These bytes are diagnostic records, not the
 registered binary FMT-LB-1 tables, root or source-admission credentials.
 
+### Five-module §13.4 coordinate-free DTO family (`BD-120`, `B3D-WP-04-01`, `BD-130` partial)
+
+Exact five modules (no sixth), all public types re-exported at the crate root alongside empty `pub trait LandbaseView {}` (`B3D-WP-04-13`; methods added in `BD-132`):
+- `manifest`: `LandbaseManifest` (`tolerances: [u32; 4]` per `B3D-FINAL-04`; sole holder of `CrsCode` and `grid_origin_mm` under `INV-LB-6`; canonical P-8 JSON and `FMT-LB-1/manifest` BLAKE3 digest), `SourceInput` (`sha256: Sha256`), `Vintage`, `Producer` (`FforestGeo`, `ExternalOracle`), `CrsCode`, `VerticalRef`, `LocalMetricSpec`, `LandbaseTypeError`, `require_certifiable`, `require_certifiable_with_id`, `require_certifiable_producer` (`B3D-WP-04-44`, refusing `FFOREST-REF-259` exit 8 for `ExternalOracle` and returning `Ok(())` for `FforestGeo`).
+- `coverage`: `UnitRef`, `CoverageAtom`, `Coverage`, `FaceId(pub u64)`, `FaceIncidence`, `Adjacency` (`bearing_ddeg: Option<u16>`, `a != b`), `OpeningKind`, `AgentCode`, `OpeningRecord`, `ExternalOpening` (`id`, `footprint`, `area: ExactQty` m² scale 4, `opened_at`, `kind`; zero owner/parcel identity), `HarvestUnit`, `AreaGis` (m² scale 4), plus `CoverageIndex` and `reconcile` helpers.
+- `terrain`: `CellTerrain` (`new` rejects flat aspect or missing sloped aspect or `>= 3600` ddeg), `UnitTerrain`, `StandSite` (`Known<EcoUnitCode>`), `TerrainClass`, `TerrainSource`, `ResolutionCertificate`, plus `TerrainProfile`, `TerrainRead`, `terrain_class`.
+- `network`: `NetworkEdge`, `RoadClass` (`FromStr`/`Display`/`Canonical` accepting strictly `Paved`, `AllWeather`, `DryWeather`, `Native`, `Closed`), `DistanceBasis`, `MarketAttach`, `RouteClaim` (`validate_units` / `new` enforcing `m` scale 3), plus route compilation and Dijkstra search.
+- `amend`: `LandbaseAmendment`, `AmendOp` (7 ordered variants), `AmendmentFaceMap`.
+
+S0 handles (`CellId`, `TileId`, `UnitId`, `LandbaseId`, `FootprintRef`, `FootprintGranularity`, `EcoUnitCode`, `FvsSnEcoUnit`) are consumed from `fforest-core` and never redefined (`B3D-WP-04-02/-03`).
+
 ### Convergence to authoritative formats
 
 - **Existing pure kernels:** `coverage` (`CoverageError`, `AreaError`), `terrain`, and `network`
@@ -149,11 +160,13 @@ An exhausted bound returns ResourceLimit with no partial result.
 RouteError names invalid identifiers/months/seasons, nonpositive lengths, duplicate keys, unlisted metadata
 references, missing NodeCell rows, u64 length overflow, missing zero-edge distance basis and resource exhaustion.
 Unavailable routes are successful typed RouteGap data: Closed, Unattached, NoPath or MixedBasis.
-The caller/consumer owns the completed refusal envelope; no invented catalogue code is assigned here.
+The caller/consumer owns the completed refusal envelope; no invented catalogue code is assigned here. Refusal codes raised by this crate family (§13.6, App. I): `130` (`LandbaseNotConserved`, exit 8), `131` (`InvalidGeometry`, 3), `132` (`UnregisteredCrs`, 3), `134` (`AreaClassMerge`, 3), `135` (`AmendmentBaseStale`, 6), `136` (`TopologyUnknown`, 3), `138` (`TerrainSubgridMissing`, 3), `157` (`VerticalReferenceMismatch`, 3), and `259` (`SyntheticFixtureInRealGate`, exit 8, raised by `manifest::require_certifiable` on `Producer::ExternalOracle`). Retired `133` and `137` are never emitted.
 
 ## No claims
 
-No full BD-120/121/122/128 closure, GATE-LB-04, sealed Landbase, geographic/source certification, transit time,
+It is not a GIS: no runtime reprojection, geodesic buffering, 3D topology or road design. Area is certified only from `fforest-geo` after GATE-GEO-01…03. Legal area is never derived from GIS. TreeMap and LANDFIRE attributes are not claimed correct at a cell; TreeMap is valid only in aggregate (E255). Exact 30 m coverage removes rasterization error only, not sub-cell resolution error (ADR-LB-01; FS-02). No FIA plot location is recovered or approximated (E278). No harvest cause is inferred from LCMS or LANDFIRE loss, and no neighbouring owner is identified (§13.10).
+
+No full BD-120/121/122/128/130 closure, `xtask check-coords` clean-tree gate, GATE-LB-04, sealed Landbase, geographic/source certification, transit time,
 truck suitability, axle-limit check, legal access permission, road upgrade, economic radius or booking approval.
 BD-128 explicitly limits M0 eligibility to class and season; vehicle/axle/access checks enter through §17.5/17.6.
 The synthetic probe and tests are distance fixtures, not forestry observations or source authority.

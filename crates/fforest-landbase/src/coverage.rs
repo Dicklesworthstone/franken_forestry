@@ -1,11 +1,14 @@
 //! FMT-LB-1 coverage atom tables for the M0 30 m grid, §13.4–13.5.
+use crate::manifest::{LandbaseTypeError, UNIT_SQUARE_METRE, check_exact_qty};
 use fforest_core::ids::{
-    CellId, EdgeId, ExternalOpeningId, ParcelId, SmzId, SoilComponentId, StandId, TileId, valid_key,
+    CellId, EdgeId, EvidenceRef, ExternalOpeningId, FootprintRef, ParcelId, SmzId,
+    SoilComponentId, StandId, TileId, UnitId, valid_key,
 };
-use fforest_core::units::{Known, UnknownWhy};
+use fforest_core::time::ForestTime;
+use fforest_core::units::{EvidenceClass, ExactQty, Known, RuleEditionId, UnknownWhy};
 use std::{array, collections::BTreeSet, fmt};
 
-#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum UnitRef {
     Stand(StandId),
     Parcel(ParcelId),
@@ -98,8 +101,8 @@ impl CoverageDictionaries {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub struct FaceId(u64);
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct FaceId(pub u64);
 
 impl FaceId {
     pub fn new(cell: CellId, idx: u16) -> Result<Self, CoverageError> {
@@ -359,3 +362,178 @@ fn check_tile_area(input: &TileAtoms<'_>, atoms: &[CoverageAtom]) -> Result<(), 
 
 mod reconcile;
 pub use reconcile::{AreaError, Coverage, UnitArea, projection_bound_cm2};
+
+fn check_optional_bearing(bearing_ddeg: Option<u16>) -> Result<(), LandbaseTypeError> {
+    if let Some(b) = bearing_ddeg
+        && b >= 3600
+    {
+        return Err(LandbaseTypeError::AngleOutOfRange(b));
+    }
+    Ok(())
+}
+
+/// Disturbance agent code (§13.4, §21; re-exported at `fforest_landbase::AgentCode`).
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct AgentCode(pub String);
+
+/// Evidence-typed opening cause (§13.4; cause is evidence, never inference, `INV-LB-10`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum OpeningKind {
+    VerifiedClearcut,
+    VerifiedPartialCut,
+    VerifiedSalvage,
+    NaturalDisturbance { agent: AgentCode },
+    LcmsFastLossInferred,
+    LandfireDisturbanceInferred,
+}
+
+/// On-property opening history record attached strictly before `horizon_start` (§13.4).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct OpeningRecord {
+    pub unit: UnitRef,
+    pub footprint: FootprintRef,
+    pub opened_at: Known<ForestTime>,
+    pub kind: OpeningKind,
+    pub evidence: EvidenceRef,
+}
+
+/// Off-property opening record within the adjacency gap band (§13.4, `B3D-WP-04-21`, `-04`).
+///
+/// Field order: `id`, `footprint`, `area` (m², scale 4 = integer cm²), `opened_at`, `kind`.
+/// Carries **no** parcel, owner, or neighbour identity (`INV-DATA-2`, `INV-LB-10`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ExternalOpening {
+    pub id: ExternalOpeningId,
+    pub footprint: FootprintRef,
+    pub area: ExactQty,
+    pub opened_at: Known<ForestTime>,
+    pub kind: OpeningKind,
+}
+
+impl ExternalOpening {
+    /// Construct after verifying `area` is `ExactQty` in `m²` (`MeasUnit(8)`) at scale `4`.
+    pub fn new(
+        id: ExternalOpeningId,
+        footprint: FootprintRef,
+        area: ExactQty,
+        opened_at: Known<ForestTime>,
+        kind: OpeningKind,
+    ) -> Result<Self, LandbaseTypeError> {
+        check_exact_qty("ExternalOpening.area", &area, UNIT_SQUARE_METRE, 4)?;
+        Ok(Self {
+            id,
+            footprint,
+            area,
+            opened_at,
+            kind,
+        })
+    }
+}
+
+/// Unit-level topology adjacency row (§13.4, `B3D-WP-04-73`).
+///
+/// `bearing_ddeg` is the true-north bearing of `a`'s outward normal in decidegrees (`0..3600`),
+/// or `None` when the summed outward normal is zero (never a sentinel `0`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Adjacency {
+    pub a: UnitRef,
+    pub b: UnitRef,
+    pub shared_edge_mm: u64,
+    pub corner_contact: bool,
+    pub gap_mm: u64,
+    pub bearing_ddeg: Option<u16>,
+}
+
+impl Adjacency {
+    pub fn new(
+        a: UnitRef,
+        b: UnitRef,
+        shared_edge_mm: u64,
+        corner_contact: bool,
+        gap_mm: u64,
+        bearing_ddeg: Option<u16>,
+    ) -> Result<Self, LandbaseTypeError> {
+        if a == b {
+            return Err(LandbaseTypeError::SelfAdjacency);
+        }
+        check_optional_bearing(bearing_ddeg)?;
+        Ok(Self {
+            a,
+            b,
+            shared_edge_mm,
+            corner_contact,
+            gap_mm,
+            bearing_ddeg,
+        })
+    }
+}
+
+/// Connected-face topology incidence row (`FS-01`, §13.4, `B3D-WP-04-73`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FaceIncidence {
+    pub a: FaceId,
+    pub b: FaceId,
+    pub shared_edge_mm: u64,
+    pub corner_contact: bool,
+    pub gap_mm: u64,
+    pub bearing_ddeg: Option<u16>,
+    pub edition: RuleEditionId,
+}
+
+impl FaceIncidence {
+    pub fn new(
+        a: FaceId,
+        b: FaceId,
+        shared_edge_mm: u64,
+        corner_contact: bool,
+        gap_mm: u64,
+        bearing_ddeg: Option<u16>,
+        edition: RuleEditionId,
+    ) -> Result<Self, LandbaseTypeError> {
+        if a == b {
+            return Err(LandbaseTypeError::SelfAdjacency);
+        }
+        check_optional_bearing(bearing_ddeg)?;
+        Ok(Self {
+            a,
+            b,
+            shared_edge_mm,
+            corner_contact,
+            gap_mm,
+            bearing_ddeg,
+            edition,
+        })
+    }
+}
+
+/// Sealed GIS area fact (`m²`, scale 4 = integer cm²; `INV-LB-2`, `B3D-WP-04-25`).
+///
+/// Stores a geometric fact and its projection error bound, never a `Claim` body or deed area.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AreaGis {
+    pub area: ExactQty,
+    pub bound: ExactQty,
+    pub class: EvidenceClass,
+}
+
+impl AreaGis {
+    pub fn new(
+        area: ExactQty,
+        bound: ExactQty,
+        class: EvidenceClass,
+    ) -> Result<Self, LandbaseTypeError> {
+        check_exact_qty("AreaGis.area", &area, UNIT_SQUARE_METRE, 4)?;
+        check_exact_qty("AreaGis.bound", &bound, UNIT_SQUARE_METRE, 4)?;
+        Ok(Self { area, bound, class })
+    }
+}
+
+/// Artifact-scoped harvest unit composed of one or more stands (§13.4, `B3D-WP-04-25`).
+///
+/// `area` is the `area_gis` fact, never a `Claim` or legal acreage.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct HarvestUnit {
+    pub id: UnitId,
+    pub stands: Vec<StandId>,
+    pub area: AreaGis,
+}

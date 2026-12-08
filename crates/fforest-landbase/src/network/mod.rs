@@ -12,13 +12,15 @@ mod search;
 pub use compile::compile_routes;
 pub use search::{RoadNetwork, route_search};
 
+use crate::manifest::{LandbaseTypeError, UNIT_METRE, check_exact_qty};
 use fforest_core::{
+    canonical::{Canonical, Error as CanonicalError, Value},
     ids::{AoaId, CellId, Digest32, EdgeId, MarketNodeId, NodeId, ProvenanceRef, UnitId},
     refusal::{REF_107, REF_110, REF_111, REF_218, Refusal},
     time::SeasonMask,
     units::{EvidenceClass, ExactQty},
 };
-use std::{collections::BTreeMap, fmt};
+use std::{collections::BTreeMap, fmt, str::FromStr};
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum DistanceBasis {
@@ -28,13 +30,68 @@ pub enum DistanceBasis {
 }
 
 /// Declaration order is also the canonical class-mix order.
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+///
+/// Exact P-8 / `FromStr` spellings: `Paved`, `AllWeather`, `DryWeather`, `Native`, `Closed`.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum RoadClass {
     Paved,
     AllWeather,
     DryWeather,
     Native,
     Closed,
+}
+
+impl RoadClass {
+    pub const ALL: [Self; 5] = [
+        Self::Paved,
+        Self::AllWeather,
+        Self::DryWeather,
+        Self::Native,
+        Self::Closed,
+    ];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Paved => "Paved",
+            Self::AllWeather => "AllWeather",
+            Self::DryWeather => "DryWeather",
+            Self::Native => "Native",
+            Self::Closed => "Closed",
+        }
+    }
+}
+
+impl fmt::Display for RoadClass {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl FromStr for RoadClass {
+    type Err = LandbaseTypeError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "Paved" => Ok(Self::Paved),
+            "AllWeather" => Ok(Self::AllWeather),
+            "DryWeather" => Ok(Self::DryWeather),
+            "Native" => Ok(Self::Native),
+            "Closed" => Ok(Self::Closed),
+            other => Err(LandbaseTypeError::UnknownRoadClass(other.to_owned())),
+        }
+    }
+}
+
+impl Canonical for RoadClass {
+    fn to_value(&self) -> Value {
+        Value::str(self.as_str())
+    }
+
+    fn from_value(value: &Value) -> Result<Self, CanonicalError> {
+        let s = String::from_value(value)?;
+        s.parse()
+            .map_err(|_| CanonicalError::new(0, "invalid RoadClass spelling"))
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -77,6 +134,41 @@ pub struct RouteClaim {
     pub class_mix: Vec<(RoadClass, ExactQty)>,
     pub season: SeasonMask,
     pub provenance: ProvenanceRef,
+}
+
+impl RouteClaim {
+    /// Construct after verifying `distance` and every `class_mix` quantity use `m` (`MeasUnit(5)`)
+    /// at scale `3` (`B3D-WP-04-04`).
+    pub fn new(
+        from: UnitId,
+        to: MarketNodeId,
+        distance: ExactQty,
+        distance_basis: DistanceBasis,
+        class_mix: Vec<(RoadClass, ExactQty)>,
+        season: SeasonMask,
+        provenance: ProvenanceRef,
+    ) -> Result<Self, LandbaseTypeError> {
+        let claim = Self {
+            from,
+            to,
+            distance,
+            distance_basis,
+            class_mix,
+            season,
+            provenance,
+        };
+        claim.validate_units()?;
+        Ok(claim)
+    }
+
+    /// Check `B3D-WP-04-04` exact unit/scale bounds (`m`, scale `3`).
+    pub fn validate_units(&self) -> Result<(), LandbaseTypeError> {
+        check_exact_qty("RouteClaim.distance", &self.distance, UNIT_METRE, 3)?;
+        for (_, qty) in &self.class_mix {
+            check_exact_qty("RouteClaim.class_mix", qty, UNIT_METRE, 3)?;
+        }
+        Ok(())
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

@@ -1,9 +1,10 @@
 //! Area-weighted terrain summaries over conserved Landbase faces (§13.4).
+use crate::manifest::LandbaseTypeError;
 use crate::{CoverageIndex, UnitRef};
-use fforest_core::data_contract::TerrainThresholds;
-use fforest_core::ids::{CellId, TileId, WorldKind};
+use fforest_core::data_contract::{EcoUnitCode, TerrainThresholds};
+use fforest_core::ids::{CellId, StandId, TileId, WorldKind};
 use fforest_core::refusal::RefusalCode;
-use fforest_core::units::{Known, UnknownWhy};
+use fforest_core::units::{Known, Ratio, UnknownWhy};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Caller-admitted terrain for one analysis cell. Slope is rise/run × 1,000.
@@ -255,4 +256,80 @@ impl CoverageIndex<'_> {
         }
         unreachable!("positive cell weights sum to the final rank")
     }
+}
+
+/// Per-process native resolution certificate (`FS-02`, §13.4).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ResolutionCertificate {
+    pub process: String,
+    pub source_product: String,
+    pub native_support_dm: u16,
+    pub analysis_cell_m: u16,
+    pub positional_err_mm: u32,
+    pub aggregation_err: Ratio,
+    pub decision_sensitive: bool,
+}
+
+/// Per-cell compiled terrain record (§13.4).
+///
+/// Flat cells (`slope_permille == 0`) carry `aspect_ddeg == None`; sloped cells
+/// (`slope_permille > 0`) carry `aspect_ddeg == Some(a)` with `a < 3600` decidegrees.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct CellTerrain {
+    pub cell: CellId,
+    pub elev_dm: i32,
+    pub slope_permille: u16,
+    pub aspect_ddeg: Option<u16>,
+}
+
+impl CellTerrain {
+    pub fn new(
+        cell: CellId,
+        elev_dm: i32,
+        slope_permille: u16,
+        aspect_ddeg: Option<u16>,
+    ) -> Result<Self, LandbaseTypeError> {
+        match (slope_permille, aspect_ddeg) {
+            (0, None) => Ok(Self {
+                cell,
+                elev_dm,
+                slope_permille,
+                aspect_ddeg,
+            }),
+            (0, Some(a)) => Err(LandbaseTypeError::FlatCellHasAspect(a)),
+            (s, None) => Err(LandbaseTypeError::SlopedCellMissingAspect(s)),
+            (_, Some(a)) if a >= 3600 => Err(LandbaseTypeError::AngleOutOfRange(a)),
+            (_, Some(_)) => Ok(Self {
+                cell,
+                elev_dm,
+                slope_permille,
+                aspect_ddeg,
+            }),
+        }
+    }
+}
+
+/// Per-unit compiled terrain summary (§13.4). Never implements `Default` (`INV-LB-7`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct UnitTerrain {
+    pub unit: UnitRef,
+    pub slope_p50_permille: u16,
+    pub slope_p90_permille: u16,
+    pub class: TerrainClass,
+    pub source: TerrainSource,
+}
+
+/// Area-weighted stand site inputs consumed by growth families (§13.4, §14, `ADR-LB-04`).
+///
+/// Carries sine/cosine slope-aspect components (never a scalar mean aspect) and the raw
+/// ECOMAP07 subsection symbol (`Known<EcoUnitCode>`, `B3D-WP-04-03`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct StandSite {
+    pub stand: StandId,
+    pub slope_permille: u16,
+    pub slope_cos_aspect_permille: i16,
+    pub slope_sin_aspect_permille: i16,
+    pub aspect_ddeg: Option<u16>,
+    pub eco_unit: Known<EcoUnitCode>,
+    pub elev_dm: i32,
 }

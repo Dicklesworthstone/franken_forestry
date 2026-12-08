@@ -1,0 +1,5 @@
+Paved
+AllWeather
+DryWeather
+Native
+Closed

@@ -42,6 +42,13 @@ an assessment when one was completed. RequirementAudit checks the current receip
 chain and reports pending or overdue planting without erasing obligations at the
 horizon.
 
+step_with_requirements_observed preserves the same checked history and assessment
+while passing the complete read-only staged ObservationState to a trusted
+observer. It composes optional commercial input and physical resources without
+opening another admission path. The resulting ActorFrame is checked before
+publishing the guarded transaction; resource/cash observations are explicit
+selected channels and never an automatic actor privilege.
+
 GuardedStep, HarvestAssessment and RequirementAudit remain checked in-memory
 values. Full normalized immutable rule equality binds history, and existing
 StepReceipt identities authenticate actual transitions. No public constructor

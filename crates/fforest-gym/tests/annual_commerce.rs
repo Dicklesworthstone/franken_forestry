@@ -892,7 +892,7 @@ fn independent_authority_failure_and_logical_budget_exhaustion_remain_atomic() {
     unchanged(&e, before);
 }
 
-fn rules(env: &AnnualEnvironment<State>, retention: u16) -> CheckedHarvestRequirements {
+fn rules<S: Clone>(env: &AnnualEnvironment<S>, retention: u16) -> CheckedHarvestRequirements {
     CheckedHarvestRequirements::freeze(
         HarvestRequirementSpec {
             source: id(90),
@@ -990,5 +990,414 @@ fn harvest_requirements_and_commercial_effects_share_one_atomic_transition() {
             .audit(&ctl(2030), &e, &[&receipt])
             .unwrap()
             .is_compliant()
+    );
+}
+
+fn feedback_thin(name: &str, residual: u16) -> ProposedAction {
+    ProposedAction {
+        tier: DecisionTier::Stand,
+        ordinal: 0,
+        action: TierAction::Stand {
+            stand: key(name).stand,
+            action: Action::Thin {
+                kind: ThinKind::FromBelow,
+                target: ThinTarget::ResidualTpa(residual),
+                window: AgeWindow {
+                    min_y: 0,
+                    max_y: 100,
+                },
+            },
+        },
+    }
+}
+struct PhysicalFeedback;
+impl Controller for PhysicalFeedback {
+    type State = (u32, bool);
+    fn identity(&self) -> fforest_core::ids::Digest32 {
+        id(130)
+    }
+    fn bind(&self) -> Self::State {
+        (0, false)
+    }
+    fn state_digest(
+        &self,
+        state: &Self::State,
+    ) -> Result<fforest_core::ids::Digest32, ControllerFailure> {
+        let mut bytes = state.0.to_le_bytes().to_vec();
+        bytes.push(u8::from(state.1));
+        Ok(fforest_core::ids::Digest32::derive(
+            "observed-commercial-policy-state",
+            &bytes,
+        ))
+    }
+    fn validate_frame(&self, _: &ActorFrame) -> Result<(), ControllerFailure> {
+        Ok(())
+    }
+    fn decide(
+        &self,
+        state: &mut Self::State,
+        frame: &ActorFrame,
+        _: &[DecisionTier],
+    ) -> Result<ControllerDecision, ControllerFailure> {
+        let ready = frame.observations.iter().any(|observation| {
+            observation.channel.0 == "can_treat_south"
+                && observation.value == Some(Scalar::Bool(true))
+        });
+        let actions = if state.0 == 0 {
+            vec![feedback_thin("north", 80)]
+        } else if ready {
+            vec![feedback_thin("south", 20)]
+        } else {
+            vec![]
+        };
+        state.0 += 1;
+        state.1 = ready;
+        Ok(ControllerDecision {
+            source: id(131),
+            actions,
+        })
+    }
+}
+fn physical_resources<S: Clone>(
+    env: AnnualEnvironment<S>,
+    fixture: &Fixture,
+    capacity: i64,
+) -> AnnualEnvironment<S> {
+    use fforest_core::{
+        ids::MethodEditionId,
+        units::{MeasurandId, MeasuredQty, QuantityKind},
+    };
+    use fforest_gym::env::harvest_resources::*;
+    let stand_areas = [("north", 2), ("south", 3)]
+        .into_iter()
+        .map(|(name, acres)| HarvestStandArea {
+            stand: key(name).stand,
+            acres: MeasuredQty::from_ratio(
+                Ratio::new(acres, 1).unwrap(),
+                MeasUnit(9),
+                MeasurandId::new(
+                    QuantityKind::Area,
+                    MethodEditionId::new("feedback-area-v1").unwrap(),
+                    Default::default(),
+                )
+                .unwrap(),
+                &fixture.quantities,
+            )
+            .unwrap(),
+        })
+        .collect();
+    env.with_harvest_resources(
+        HarvestResourceSpec {
+            source: id(132),
+            available_at: at(2029),
+            stand_areas,
+            resources: vec![HarvestResource {
+                id: id(133),
+                kind: HarvestResourceKind::Capacity,
+                metric: HarvestMetric::TreatedStandArea,
+                stands: vec![key("north").stand, key("south").stand],
+                windows: vec![HarvestResourceWindow {
+                    id: id(134),
+                    window: interval(2029, 2031),
+                    limit: Ratio::new(capacity, 1).unwrap(),
+                    opening_used: None,
+                }],
+            }],
+        },
+        &fixture.quantities,
+        DEFAULT_WORK_LIMIT,
+    )
+    .unwrap()
+}
+fn feedback_env(fixture: &Fixture, capacity: i64) -> AnnualEnvironment<(u32, bool)> {
+    let priced = [feedback_thin("north", 80), feedback_thin("south", 20)];
+    let env = environment(&PhysicalFeedback, EnvMode::Discovery, 2031, false)
+        .with_commerce(
+            book(fixture, &priced, 100, 40, 5, 1000),
+            &fixture.bases,
+            &fixture.currencies,
+            &fixture.quantities,
+        )
+        .unwrap();
+    physical_resources(env, fixture, capacity)
+}
+fn feedback_frame(state: ObservationState<'_>) -> Result<ActorFrame, ControllerFailure> {
+    use fforest_core::money::wide::{WideFrac, WorkBudget};
+    let physical = state.harvest_resources().unwrap();
+    let commerce = state.commerce().unwrap();
+    assert_eq!(physical.at(), state.boundary().at);
+    assert_eq!(commerce.at(), state.boundary().at);
+    assert!(
+        state
+            .clock()
+            .entries()
+            .iter()
+            .all(|entry| entry.context.from == state.boundary().at)
+    );
+    let current = physical.current_window(id(133));
+    let remaining = current.map(|window| {
+        physical
+            .remaining(window.id, DEFAULT_WORK_LIMIT)
+            .unwrap()
+            .unwrap()
+    });
+    let allowed = remaining.is_some_and(|remaining| {
+        !remaining
+            .cmp(&WideFrac::integer(3), &mut WorkBudget::default())
+            .unwrap()
+            .is_lt()
+    }) && commerce.balance().mantissa >= 45;
+    let mut frame = observe_commerce(state.slab(), state.clock(), state.stands(), commerce)?;
+    frame.observations.push(ActorObservation {
+        channel: ChannelId("can_treat_south".into()),
+        claim: frame.observations[0].claim.clone(),
+        available_at: frame.at,
+        value: Some(Scalar::Bool(allowed)),
+    });
+    Ok(frame)
+}
+
+#[test]
+fn observed_resources_and_cash_drive_next_year_under_complete_harvest_requirements() {
+    use fforest_core::money::wide::WideFrac;
+    let fixture = Fixture::new();
+    for (capacity, next_cut, closing_cash) in [(2, false, 50), (5, true, 10)] {
+        let mut env = feedback_env(&fixture, capacity);
+        let frozen = rules(&env, 0);
+        let opening = env.observation_state();
+        assert_eq!(opening.boundary(), boundary(2029));
+        assert_eq!(
+            opening
+                .harvest_resources()
+                .unwrap()
+                .remaining(id(134), DEFAULT_WORK_LIMIT)
+                .unwrap(),
+            Some(WideFrac::integer(capacity.into()))
+        );
+        assert_eq!(opening.commerce().unwrap().balance().mantissa, 100);
+        let table = survival();
+        let first = env
+            .step_with_requirements_observed(
+                &ctl(2029),
+                &PhysicalFeedback,
+                request(2029, &table),
+                RequirementContext {
+                    rules: &frozen,
+                    history: &[],
+                    exact_work_limit: DEFAULT_WORK_LIMIT,
+                },
+                Some(CommercialStepInput::default()),
+                allow,
+                terms,
+                feedback_frame,
+            )
+            .unwrap();
+        let GuardedTransition::Advanced(first) = first else {
+            panic!("advance expected")
+        };
+        assert_eq!(first.step().commerce().unwrap().charges().len(), 1);
+        assert_eq!(env.commerce().unwrap().balance().mantissa, 55);
+        assert_eq!(
+            env.harvest_resources().unwrap().used(id(134)),
+            Some(&WideFrac::integer(2))
+        );
+        let second = env
+            .step_with_requirements_observed(
+                &ctl(2030),
+                &PhysicalFeedback,
+                request(2030, &table),
+                RequirementContext {
+                    rules: &frozen,
+                    history: &[&first],
+                    exact_work_limit: DEFAULT_WORK_LIMIT,
+                },
+                Some(CommercialStepInput::default()),
+                allow,
+                terms,
+                feedback_frame,
+            )
+            .unwrap();
+        let GuardedTransition::Advanced(second) = second else {
+            panic!("advance expected")
+        };
+        assert_eq!(second.step().actions().len(), usize::from(next_cut));
+        assert_eq!(env.controller_state(), &(2, next_cut));
+        assert_eq!(env.commerce().unwrap().balance().mantissa, closing_cash);
+        assert_eq!(
+            env.harvest_resources().unwrap().used(id(134)),
+            Some(&WideFrac::integer(if next_cut { 5 } else { 2 }))
+        );
+        assert!(
+            frozen
+                .audit(&ctl(2031), &env, &[&first, &second])
+                .unwrap()
+                .is_compliant()
+        );
+    }
+}
+
+#[test]
+fn observed_composition_refuses_missing_account_input_and_rolls_back_all_books() {
+    use fforest_core::money::wide::WideFrac;
+    let fixture = Fixture::new();
+    let mut env = feedback_env(&fixture, 5);
+    let frozen = rules(&env, 0);
+    let before = env.checkpoint().unwrap().digest();
+    let table = survival();
+    let error = env
+        .step_observed(
+            &ctl(2029),
+            &PhysicalFeedback,
+            request(2029, &table),
+            None,
+            allow,
+            terms,
+            |_| panic!("attached commercial input was bypassed"),
+        )
+        .unwrap_err();
+    assert_eq!(error.code(), Some(RefusalCode(607)));
+    assert_eq!(env.checkpoint().unwrap().digest(), before);
+    let visited = Cell::new(false);
+    let error = env
+        .step_with_requirements_observed(
+            &ctl(2029),
+            &PhysicalFeedback,
+            request(2029, &table),
+            RequirementContext {
+                rules: &frozen,
+                history: &[],
+                exact_work_limit: DEFAULT_WORK_LIMIT,
+            },
+            Some(CommercialStepInput::default()),
+            allow,
+            terms,
+            |state| {
+                visited.set(true);
+                assert_eq!(
+                    state.harvest_resources().unwrap().used(id(134)),
+                    Some(&WideFrac::integer(2))
+                );
+                assert_eq!(state.commerce().unwrap().balance().mantissa, 55);
+                feedback_frame(state)?;
+                Err(ControllerFailure {
+                    code: RefusalCode(607),
+                    field: "feedback",
+                    detail: "supplied closing observation unavailable",
+                })
+            },
+        )
+        .unwrap_err();
+    assert!(visited.get());
+    assert!(error.requirements.is_some());
+    assert!(error.step.actions.iter().all(|action| !action.applied));
+    assert_eq!(env.checkpoint().unwrap().digest(), before);
+    assert_eq!(env.controller_state(), &(0, false));
+    assert_eq!(
+        env.harvest_resources().unwrap().used(id(134)),
+        Some(&WideFrac::integer(0))
+    );
+    assert_eq!(env.commerce().unwrap().balance().mantissa, 100);
+}
+
+#[test]
+fn legacy_and_composable_observers_preserve_identical_canonical_transitions() {
+    let fixture = Fixture::new();
+    let action = feedback_thin("north", 80);
+    let script = Script {
+        steps: vec![vec![action.clone()]],
+    };
+    let legacy = env(
+        &script,
+        &fixture,
+        book(&fixture, &[action], 100, 40, 5, 1000),
+    );
+    let mut legacy = physical_resources(legacy, &fixture, 5);
+    let mut modern = legacy.clone();
+    let mut old_guarded = legacy.clone();
+    let mut new_guarded = legacy.clone();
+    let table = survival();
+    let old = take(
+        legacy
+            .step_with_commerce(
+                &ctl(2029),
+                &script,
+                request(2029, &table),
+                CommercialStepInput::default(),
+                allow,
+                terms,
+                observe_commerce,
+            )
+            .unwrap(),
+    );
+    let new = take(
+        modern
+            .step_observed(
+                &ctl(2029),
+                &script,
+                request(2029, &table),
+                Some(CommercialStepInput::default()),
+                allow,
+                terms,
+                |state| {
+                    observe_commerce(
+                        state.slab(),
+                        state.clock(),
+                        state.stands(),
+                        state.commerce().unwrap(),
+                    )
+                },
+            )
+            .unwrap(),
+    );
+    assert_eq!(old.supplied_bytes(), new.supplied_bytes());
+    assert_eq!(
+        legacy.checkpoint().unwrap().digest(),
+        modern.checkpoint().unwrap().digest()
+    );
+    let frozen = rules(&old_guarded, 0);
+    let requirement = || RequirementContext {
+        rules: &frozen,
+        history: &[],
+        exact_work_limit: DEFAULT_WORK_LIMIT,
+    };
+    let old = old_guarded
+        .step_with_requirements_and_commerce(
+            &ctl(2029),
+            &script,
+            request(2029, &table),
+            requirement(),
+            CommercialStepInput::default(),
+            allow,
+            terms,
+            observe_commerce,
+        )
+        .unwrap();
+    let new = new_guarded
+        .step_with_requirements_observed(
+            &ctl(2029),
+            &script,
+            request(2029, &table),
+            requirement(),
+            Some(CommercialStepInput::default()),
+            allow,
+            terms,
+            |state| {
+                observe_commerce(
+                    state.slab(),
+                    state.clock(),
+                    state.stands(),
+                    state.commerce().unwrap(),
+                )
+            },
+        )
+        .unwrap();
+    let (GuardedTransition::Advanced(old), GuardedTransition::Advanced(new)) = (old, new) else {
+        panic!("advance expected")
+    };
+    assert_eq!(old.step().supplied_bytes(), new.step().supplied_bytes());
+    assert_eq!(old.requirements().findings(), new.requirements().findings());
+    assert_eq!(
+        old_guarded.checkpoint().unwrap().digest(),
+        new_guarded.checkpoint().unwrap().digest()
     );
 }

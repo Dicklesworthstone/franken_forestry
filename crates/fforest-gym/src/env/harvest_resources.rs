@@ -80,6 +80,7 @@ struct FrozenResources {
     spec: HarvestResourceSpec,
     quantities: UnitRegistry,
     memberships: BTreeMap<StandId, Vec<usize>>,
+    window_limits: BTreeMap<Digest32, Ratio>,
     binding: Digest32,
 }
 
@@ -107,6 +108,47 @@ impl HarvestResourceState {
     }
     pub fn used(&self, window: Digest32) -> Option<&WideFrac> {
         self.used.get(&window)
+    }
+    /// The active half-open interval for this resource at this book's boundary.
+    /// Unknown resources, gaps, expired windows and future-only windows return
+    /// None; a later window never silently supplies current capacity.
+    pub fn current_window(&self, resource: Digest32) -> Option<&HarvestResourceWindow> {
+        let resources = &self.frozen.spec.resources;
+        let resource = &resources[resources
+            .binary_search_by_key(&resource, |row| row.id)
+            .ok()?];
+        let index = resource
+            .windows
+            .partition_point(|window| window.window.end() <= self.at);
+        resource
+            .windows
+            .get(index)
+            .filter(|window| window.window.contains(self.at))
+    }
+    /// Exact accounting remainder for one frozen window, including historical
+    /// and future rows. This does not assert current availability: use
+    /// current_window first when selecting an actor's current-capacity channel.
+    /// Unknown window identities return None; no narrowing or rounding occurs.
+    pub fn remaining(
+        &self,
+        window: Digest32,
+        work_limit: u64,
+    ) -> Result<Option<WideFrac>, HarvestResourceError> {
+        ExactBudget::new(work_limit)?;
+        let lookup_work = 2 * (usize::BITS - self.used.len().leading_zeros()) as u64 + 2;
+        let exact_limit = work_limit.checked_sub(lookup_work).ok_or_else(|| {
+            invalid(
+                242,
+                "harvest_resources.remaining",
+                "resource lookup exceeds its bounded work allowance",
+            )
+        })?;
+        let mut exact = ExactBudget::new(exact_limit)?;
+        let Some(limit) = self.frozen.window_limits.get(&window) else {
+            return Ok(None);
+        };
+        let used = &self.used[&window];
+        Ok(Some(WideFrac::from_ratio(*limit).sub(used, &mut exact)?))
     }
     pub fn stand_acres(&self, stand: &StandId) -> Option<&MeasuredQty> {
         self.frozen
@@ -533,6 +575,7 @@ impl HarvestResourceState {
         let mut resource_ids = BTreeSet::new();
         let mut window_ids = BTreeSet::new();
         let mut member_index: BTreeMap<StandId, Vec<usize>> = BTreeMap::new();
+        let mut window_limits = BTreeMap::new();
         let mut used = BTreeMap::new();
         for (index, resource) in spec.resources.iter_mut().enumerate() {
             if resource.id == Digest32::default() || !resource_ids.insert(resource.id) {
@@ -624,6 +667,7 @@ impl HarvestResourceState {
                     ));
                 }
                 used.insert(window.id, prior);
+                window_limits.insert(window.id, window.limit);
             }
         }
         if member_index.keys().ne(stand_names.iter().copied()) {
@@ -639,6 +683,7 @@ impl HarvestResourceState {
                 spec,
                 quantities,
                 memberships: member_index,
+                window_limits,
                 binding,
             }),
             used,
@@ -687,6 +732,7 @@ pub(super) fn prepare<S>(
             continue;
         };
         let stand = &request.list.stand;
+        meter.step_solver_iters(logs.len() as u64)?;
         let action = logs.iter().position(|log| matches!(&log.proposed.action,
             TierAction::Stand { stand: name, action: crate::wire::Action::Thin { .. } | crate::wire::Action::FinalHarvest { .. } } if name == stand))
             .ok_or_else(|| invalid(612, "harvest_resources.action", "decoded harvest lacks its unique proposed action"))?;
@@ -702,7 +748,7 @@ pub(super) fn prepare<S>(
             })?
             .record_ids()
             .len();
-        meter.step_solver_iters((rows + logs.len()) as u64)?;
+        meter.step_solver_iters(rows as u64)?;
         let prepared = prepare_harvest(&staged.slab, harvest.clone()).map_err(|_| {
             invalid(
                 606,

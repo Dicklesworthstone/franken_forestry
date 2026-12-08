@@ -721,7 +721,7 @@ impl<S: Clone> AnnualEnvironment<S> {
             &[StandSetup],
         ) -> Result<ActorFrame, ControllerFailure>,
     {
-        self.step_with_requirement_admission(
+        self.step_with_requirements_observed(
             ctl,
             controller,
             request,
@@ -729,7 +729,40 @@ impl<S: Clone> AnnualEnvironment<S> {
             None,
             admit,
             growth,
-            |slab, clock, stands, _| observe(slab, clock, stands),
+            |state| observe(state.slab(), state.clock(), state.stands()),
+        )
+    }
+
+    /// Compose complete harvest requirements with explicit closing-state
+    /// observations and optional commercial input. The observer can select
+    /// channels from physical resources and cash without bypassing either book.
+    #[allow(clippy::too_many_arguments)]
+    pub fn step_with_requirements_observed<C, E, A, G, O>(
+        &mut self,
+        ctl: &KernelCtl<'_>,
+        controller: &C,
+        request: AnnualStep<'_>,
+        requirements: RequirementContext<'_>,
+        commerce: Option<commerce::CommercialStepInput<'_>>,
+        admit: A,
+        growth: G,
+        observe: O,
+    ) -> Result<GuardedTransition, GuardedStepError<E>>
+    where
+        C: Controller<State = S>,
+        A: FnMut(&ActorFrame, &ProposedAction) -> [ActionCheck; 7],
+        G: FnMut(&WorldTreeSlab, &StepContext, &[ActionLog]) -> Result<BoundFiveYearTerms, E>,
+        O: FnMut(ObservationState<'_>) -> Result<ActorFrame, ControllerFailure>,
+    {
+        self.step_with_requirement_admission(
+            ctl,
+            controller,
+            request,
+            requirements,
+            commerce,
+            admit,
+            growth,
+            observe,
         )
     }
 
@@ -749,12 +782,7 @@ impl<S: Clone> AnnualEnvironment<S> {
         C: Controller<State = S>,
         A: FnMut(&ActorFrame, &ProposedAction) -> [ActionCheck; 7],
         G: FnMut(&WorldTreeSlab, &StepContext, &[ActionLog]) -> Result<BoundFiveYearTerms, E>,
-        O: FnMut(
-            &WorldTreeSlab,
-            &CycleClock,
-            &[StandSetup],
-            Option<&commerce::CommerceState>,
-        ) -> Result<ActorFrame, ControllerFailure>,
+        O: FnMut(ObservationState<'_>) -> Result<ActorFrame, ControllerFailure>,
     {
         let mut assessment = None;
         let closing = request.closing;

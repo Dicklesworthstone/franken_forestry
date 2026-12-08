@@ -33,6 +33,16 @@ AnnualEnvironment::with_harvest_resources attaches only at a pristine original
 opening. HarvestResourceState exposes immutable bindings, declarations, acreage,
 usage and outstanding-window queries. No public constructor can fabricate state.
 
+current_window selects only the resource interval active at the book's current
+boundary. remaining computes a bounded exact accounting remainder for a named
+window, including historical/future rows; it makes no availability claim by
+itself. Unknown identities remain absent. Neither query rounds or narrows the
+result to a wire scalar. The ObservationState view exposes the actual staged
+closing book to explicit observer callbacks. A provider may select an exact
+capacity predicate into an admitted ActorFrame; the book is never automatically
+exposed to the actor. The published original/current view remains available to
+the driver through AnnualEnvironment::observation_state.
+
 StepReceipt::harvest_resources exposes an optional HarvestResourceReceipt with
 opaque exact-use proofs, complete per-action charges and pre/post book digests.
 Canonical version-1 diagnostic records use distinct kind tags in the registered
@@ -131,6 +141,10 @@ order, changed definitions, independent guards, checkpoint replay and complete
 transaction rollback. Continued-resource and terminal-value tests exercise
 inheritance and score integration. Existing annual and commercial suites remain
 regression gates; broader F-5 and bead acceptance remain open.
+tests/resource_feedback.rs additionally executes a checked adaptive policy,
+half-open quota rollover, wide exact remaining fractions, failed/future observer
+rollback and inherited depleted observations. The commercial suite composes the
+same observed state with owned cash and complete guarded harvest history.
 
 ## Split or retirement
 

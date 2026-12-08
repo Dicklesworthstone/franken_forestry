@@ -47,6 +47,14 @@ step_with_requirements_and_commerce composes the same account with the complete
 guarded harvest history. An attached account refuses the legacy step entry
 point, preventing a route around owned cash and capacity.
 
+step_observed and step_with_requirements_observed expose the complete staged
+ObservationState, including both the closing commercial account and optional
+physical harvest resources. An attached account requires Some(CommercialStepInput)
+on these composable entrypoints. Existing commercial observer signatures are
+preserved through adapters and produce identical canonical transitions when the
+provider returns the same admitted frame. Only explicitly selected channels
+reach the next actor decision.
+
 StepReceipt::commerce returns an optional, constructor-private
 CommercialStepReceipt with charges, explicit carry, newly credited opaque cash
 receipts, new reservations, balances and pre/post book digests. No-commerce

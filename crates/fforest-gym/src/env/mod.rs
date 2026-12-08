@@ -309,6 +309,51 @@ impl<S> fmt::Debug for Snapshot<S> {
             .finish()
     }
 }
+
+/// An immutable view for trusted observation providers. In an annual callback
+/// it describes the complete staged closing transaction, before publication.
+/// Only the ActorFrame explicitly returned by the provider reaches the actor.
+#[derive(Clone, Copy)]
+pub struct ObservationState<'a> {
+    boundary: GrowthBoundary,
+    slab: &'a WorldTreeSlab,
+    clock: &'a CycleClock,
+    stands: &'a [StandSetup],
+    commerce: Option<&'a commerce::CommerceState>,
+    harvest_resources: Option<&'a harvest_resources::HarvestResourceState>,
+}
+impl<'a> ObservationState<'a> {
+    pub fn boundary(&self) -> GrowthBoundary {
+        self.boundary
+    }
+    pub fn slab(&self) -> &'a WorldTreeSlab {
+        self.slab
+    }
+    pub fn clock(&self) -> &'a CycleClock {
+        self.clock
+    }
+    pub fn stands(&self) -> &'a [StandSetup] {
+        self.stands
+    }
+    pub fn commerce(&self) -> Option<&'a commerce::CommerceState> {
+        self.commerce
+    }
+    pub fn harvest_resources(&self) -> Option<&'a harvest_resources::HarvestResourceState> {
+        self.harvest_resources
+    }
+}
+impl<S> Snapshot<S> {
+    fn observation_state(&self) -> ObservationState<'_> {
+        ObservationState {
+            boundary: self.at,
+            slab: &self.slab,
+            clock: &self.clock,
+            stands: &self.stands,
+            commerce: self.commerce.as_ref(),
+            harvest_resources: self.harvest_resources.as_ref(),
+        }
+    }
+}
 #[derive(Clone, Debug)]
 pub struct AnnualEnvironment<S> {
     spec: EnvironmentSpec,
@@ -665,6 +710,11 @@ impl<S: Clone> AnnualEnvironment<S> {
     pub fn observation(&self) -> &ActorFrame {
         &self.state.observation
     }
+    /// Explicit driver view of the current published state, including the
+    /// original opening. It neither modifies nor adds channels to ActorFrame.
+    pub fn observation_state(&self) -> ObservationState<'_> {
+        self.state.observation_state()
+    }
     /// Canonical commitment to the actual initial actor frame, independent of
     /// policy identity. Later action-dependent observations may differ.
     pub fn opening_observation(&self) -> Digest32 {
@@ -762,15 +812,41 @@ impl<S: Clone> AnnualEnvironment<S> {
             &[StandSetup],
         ) -> Result<ActorFrame, ControllerFailure>,
     {
+        self.step_observed(ctl, controller, request, None, admit, growth, |state| {
+            observe(state.slab(), state.clock(), state.stands())
+        })
+    }
+
+    /// Execute one annual transaction whose observer can read all owned
+    /// closing state. An attached commercial book still requires explicit
+    /// commercial input. Resource availability is never added to actor channels
+    /// implicitly: the returned ActorFrame passes the usual schema/time checks.
+    #[allow(clippy::too_many_arguments)]
+    pub fn step_observed<C, E, A, G, O>(
+        &mut self,
+        ctl: &KernelCtl<'_>,
+        controller: &C,
+        request: AnnualStep<'_>,
+        commerce: Option<commerce::CommercialStepInput<'_>>,
+        admit: A,
+        growth: G,
+        observe: O,
+    ) -> Result<Transition, StepError<E>>
+    where
+        C: Controller<State = S>,
+        A: FnMut(&ActorFrame, &ProposedAction) -> [ActionCheck; 7],
+        G: FnMut(&WorldTreeSlab, &StepContext, &[ActionLog]) -> Result<BoundFiveYearTerms, E>,
+        O: FnMut(ObservationState<'_>) -> Result<ActorFrame, ControllerFailure>,
+    {
         self.step_with_batch_admission(
             ctl,
             controller,
             request,
-            None,
+            commerce,
             admit,
             |_, _, _, _| Ok(None),
             growth,
-            |slab, clock, stands, _| observe(slab, clock, stands),
+            observe,
         )
     }
 
@@ -799,12 +875,7 @@ impl<S: Clone> AnnualEnvironment<S> {
             &mut fforest_core::kernelctl::WorkMeter<'_>,
         ) -> Result<Option<requirements::RequiredBatch>, StepFailure<E>>,
         G: FnMut(&WorldTreeSlab, &StepContext, &[ActionLog]) -> Result<BoundFiveYearTerms, E>,
-        O: FnMut(
-            &WorldTreeSlab,
-            &CycleClock,
-            &[StandSetup],
-            Option<&commerce::CommerceState>,
-        ) -> Result<ActorFrame, ControllerFailure>,
+        O: FnMut(ObservationState<'_>) -> Result<ActorFrame, ControllerFailure>,
     {
         if let Some(end) = self.state.ended {
             return Ok(Transition::Ended(FinalObservation {
@@ -1019,13 +1090,8 @@ impl<S: Clone> AnnualEnvironment<S> {
             staged.controller_digest = controller
                 .state_digest(&staged.controller)
                 .map_err(StepFailure::Controller)?;
-            staged.observation = observe(
-                &staged.slab,
-                &staged.clock,
-                &staged.stands,
-                staged.commerce.as_ref(),
-            )
-            .map_err(StepFailure::Observation)?;
+            staged.observation =
+                observe(staged.observation_state()).map_err(StepFailure::Observation)?;
             admit_frame(controller, &staged.observation, staged.at.at)
                 .map_err(StepFailure::Observation)?;
             staged.ended = if request.absorbing_at_closing {

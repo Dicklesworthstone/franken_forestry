@@ -420,20 +420,21 @@ impl<S: Clone> AnnualEnvironment<S> {
             &CommerceState,
         ) -> Result<ActorFrame, ControllerFailure>,
     {
-        self.step_with_batch_admission(
+        self.step_observed(
             ctl,
             controller,
             request,
             Some(commerce),
             admit,
-            |_, _, _, _| Ok(None),
             growth,
-            |slab, clock, stands, book| {
+            |state| {
                 observe(
-                    slab,
-                    clock,
-                    stands,
-                    book.expect("commercial input requires attached book"),
+                    state.slab(),
+                    state.clock(),
+                    state.stands(),
+                    state
+                        .commerce()
+                        .expect("commercial input requires attached book"),
                 )
             },
         )
@@ -463,7 +464,7 @@ impl<S: Clone> AnnualEnvironment<S> {
             &CommerceState,
         ) -> Result<ActorFrame, ControllerFailure>,
     {
-        self.step_with_requirement_admission(
+        self.step_with_requirements_observed(
             ctl,
             controller,
             request,
@@ -471,12 +472,14 @@ impl<S: Clone> AnnualEnvironment<S> {
             Some(commerce),
             admit,
             growth,
-            |slab, clock, stands, book| {
+            |state| {
                 observe(
-                    slab,
-                    clock,
-                    stands,
-                    book.expect("commercial input requires attached book"),
+                    state.slab(),
+                    state.clock(),
+                    state.stands(),
+                    state
+                        .commerce()
+                        .expect("commercial input requires attached book"),
                 )
             },
         )

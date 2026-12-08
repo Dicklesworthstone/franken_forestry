@@ -79,6 +79,27 @@ through that actor interface. The native Controller trait is trusted
 discovery code; State::clone must fork all mutable controller state. The
 checked policy adapter uses the existing privately owned PolicyState.
 
+`ObservationState` is a constructor-private read-only view for trusted observation
+providers. It joins the physical closing boundary, forest, clocks and stand setup
+with optional owned commercial and harvest-resource books. `step_observed` and
+`step_with_requirements_observed` accept this view, with explicit optional
+commercial input; an attached account still requires that input. Existing
+observation APIs retain their signatures through adapters. The view is built
+after all physical/resource commits in the private staged snapshot, and the
+returned frame is admitted before anything is published. An observer error or
+invalid frame rolls back both books, the forest and controller together.
+
+The actor still receives only explicitly selected admitted channels. No hidden
+resource book, future quota or cash report is automatically inserted into its
+frame. `observation_state()` exposes the current published view to the driver,
+including the original opening, without replacing the existing actor frame.
+`HarvestResourceState::current_window` selects a currently active half-open
+interval; bounded exact `remaining` queries preserve fractions without narrowing
+to wire Ratio or a binary float. An observer can compare the exact remainder to
+a supplied threshold and expose a declared Bool channel, allowing a checked
+policy to change its next decision as capacity is consumed. Continuations retain
+the actual closing frame alongside the inherited resource usage.
+
 Decisions occupy [opening, horizon). The closing observation is admitted even
 when it is the final observation at the horizon. No actor is evaluated at H.
 An ended environment returns the same FinalObservation and trace without
@@ -265,6 +286,12 @@ payment against the checked episode cash. Unexpired capacity commitments at
 the horizon prevent a total terminal value under the current separable tables.
 This slice does not execute ownership sales, measurements or external payments.
 See [`commerce/CONTRACT.md`](src/env/commerce/CONTRACT.md).
+
+The complete-book observation APIs compose cash, physical capacity and guarded
+harvest history in the same transaction. Tests in `resource_feedback.rs` execute
+an actual checked policy over multiple decision years and a continuation; the
+commercial suite tests joint capacity/cash feedback, atomic observation failure,
+missing account input and canonical equality with the legacy observation APIs.
 
 ### Frozen continuation and terminal accounting
 

@@ -35,6 +35,15 @@ use crate::mirror::IngestCasStore;
 use crate::quarantine::{CellOutcome, verify_conservation};
 use crate::sources::{SqlValue, TableData, TableReader, read_table};
 
+pub use super::fiadb_week1::{
+    AdmittedFiadbRelease, FIADB_WEEK1_STATES, FiadbManifestEntry, FiadbWeek1AdmissionReport,
+    HELD_FIADB_CONSUMERS, OPEN_DATA_1_PREDICATE_SQL, OpenData1QueryLogArtifact,
+    OpenData1StateInput, PopEvalLagRow, ProvisionalStateCounts, SqliteEngineMetadata,
+    StateTableReaders, admit_fiadb_week1, canonical_fiadb_source_rows, classify_fiadb_source_key,
+    cross_check_popeval_digest, fiadb_mvc_tier_for_state, fiadb_week1_sources_toml,
+    run_and_log_open_data_1_query, verify_open_data_1_manifest,
+};
+
 /// Registered FIA evaluation types (§14.1 population parity).
 pub const VALID_EVAL_TYPS: [&str; 4] = ["EXPCURR", "EXPGROW", "EXPMORT", "EXPREMV"];
 
@@ -2013,5 +2022,71 @@ mod tests {
             assert_eq!(encode(&r.rows).unwrap(), base_bytes);
             assert_eq!(r.report.cas_digest, base_res.report.cas_digest);
         }
+    }
+
+    // ---- BD-099 Week-1 FIADB admission & OPEN-DATA-1 logged query tests ----
+    #[test]
+    fn admits_seven_states() {
+        crate::sources::fiadb_week1::test_impl::admits_seven_states();
+    }
+    #[test]
+    fn pending_state_268() {
+        crate::sources::fiadb_week1::test_impl::pending_state_268();
+    }
+    #[test]
+    fn no_refetch_of_captured() {
+        crate::sources::fiadb_week1::test_impl::no_refetch_of_captured();
+    }
+    #[test]
+    fn mvc_tier_by_state() {
+        crate::sources::fiadb_week1::test_impl::mvc_tier_by_state();
+    }
+    #[test]
+    fn products_split_by_method() {
+        crate::sources::fiadb_week1::test_impl::products_split_by_method();
+    }
+    #[test]
+    fn tamper_218() {
+        crate::sources::fiadb_week1::test_impl::tamper_218();
+    }
+    #[test]
+    fn query_log_binds_inputs() {
+        crate::sources::fiadb_week1::test_impl::query_log_binds_inputs();
+    }
+    #[test]
+    fn source_rows_added() {
+        crate::sources::fiadb_week1::test_impl::source_rows_added();
+    }
+    #[test]
+    fn popeval_csv_matches_member() {
+        crate::sources::fiadb_week1::test_impl::popeval_csv_matches_member();
+    }
+    #[test]
+    fn same_table_note_from_rationale() {
+        crate::sources::fiadb_week1::test_impl::same_table_note_from_rationale();
+    }
+    #[test]
+    fn url_unverified_pending() {
+        crate::sources::fiadb_week1::test_impl::url_unverified_pending();
+    }
+    #[test]
+    fn protected_in_custody() {
+        crate::sources::fiadb_week1::test_impl::protected_in_custody();
+    }
+    #[test]
+    fn query_log_states_predicate() {
+        crate::sources::fiadb_week1::test_impl::query_log_states_predicate();
+    }
+    #[test]
+    fn query_single_evalid() {
+        crate::sources::fiadb_week1::test_impl::query_single_evalid();
+    }
+    #[test]
+    fn prop_week1_admission_idempotent() {
+        crate::sources::fiadb_week1::test_impl::prop_week1_admission_idempotent();
+    }
+    #[test]
+    fn prop_week1_counts_order_invariant() {
+        crate::sources::fiadb_week1::test_impl::prop_week1_counts_order_invariant();
     }
 }

@@ -8,8 +8,12 @@
 //! Never reads wall-clock or monotonic system timers directly (§30.11 planted CI negative).
 
 pub mod auctions_drivers;
+pub mod federal_at_risk;
 pub mod fiadb;
+mod fiadb_week1;
+pub mod rasters_soils;
 pub mod southern_prices;
+pub mod week1;
 
 use std::collections::BTreeMap;
 

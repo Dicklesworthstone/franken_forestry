@@ -23,6 +23,7 @@ mod conservation;
 mod domain;
 mod ensemble;
 mod forecast;
+mod landbase;
 mod logrule;
 mod read_moves;
 mod rows;
@@ -713,6 +714,9 @@ fn context_teaching(
         return Ok(Some(teaching));
     }
     if let Some(teaching) = forecast::teaching(code, where_)? {
+        return Ok(Some(teaching));
+    }
+    if let Some(teaching) = landbase::teaching(code, where_)? {
         return Ok(Some(teaching));
     }
     uu::teaching(code, where_)

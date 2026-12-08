@@ -82,10 +82,10 @@ fn generated_rows_equal_the_checked_catalogue() {
     let parsed =
         parse_owned_catalogue(include_str!("../../../../registries/refusals.toml")).unwrap();
     assert_eq!(parsed, catalogue());
-    assert_eq!(parsed.len(), 120);
+    assert_eq!(parsed.len(), 128);
     assert_eq!(
         parsed.iter().filter(|r| r.retired_by.is_empty()).count(),
-        119
+        127
     );
     assert_eq!(
         parsed
@@ -93,7 +93,7 @@ fn generated_rows_equal_the_checked_catalogue() {
             .filter(|r| r.retryable)
             .map(|r| r.code)
             .collect::<Vec<_>>(),
-        [REF_214, REF_268, REF_553, RefusalCode(629)]
+        [REF_135, REF_214, REF_268, REF_553, RefusalCode(629)]
     );
     assert_eq!(
         row(RefusalCode(227)).unwrap().retired_by,

@@ -220,11 +220,12 @@ pub(super) fn validate_row(row: &RefusalRow) -> Result<(), RefusalError> {
     let expected_exit = match row.code.0 {
         110 => 2,
         245 | 268 | 553 => 5,
-        214 | 217 | 223 | 227 | 238 | 241 | 258 | 270 | 526 | 530 | 537 | 625 | 626 | 627 | 629 => 6,
+        135 | 214 | 217 | 223 | 227 | 238 | 241 | 258 | 270 | 526 | 530 | 537 | 625 | 626 | 627
+        | 629 => 6,
         247 | 251 | 252 | 253 | 264 | 265 | 266 | 269 | 274 | 275 | 276 | 304 | 308 | 316 | 319
         | 325 | 329 | 330 | 410 | 618 => 7,
-        101 | 165 | 218 | 219 | 233 | 240 | 246 | 259 | 261 | 267 | 271 | 272 | 527 | 529 | 539
-        | 701 => 8,
+        101 | 130 | 165 | 218 | 219 | 233 | 240 | 246 | 259 | 261 | 267 | 271 | 272 | 527 | 529
+        | 539 | 701 => 8,
         531 | 532 | 533 | 538 | 711 => 3,
         _ => 3,
     };
@@ -234,11 +235,11 @@ pub(super) fn validate_row(row: &RefusalRow) -> Result<(), RefusalError> {
             "exit differs from the fixed code-to-exit mapping",
         ));
     }
-    let expected_retryable = matches!(row.code.0, 214 | 268 | 553 | 629);
+    let expected_retryable = matches!(row.code.0, 135 | 214 | 268 | 553 | 629);
     if row.retryable != expected_retryable || row.retry_after_s.is_some() {
         return Err(invalid(
             "retryable",
-            "completed rows only retry 214/268/553/629 and have no static retry delay",
+            "completed rows only retry 135/214/268/553/629 and have no static retry delay",
         ));
     }
     let is_data_lane = matches!(row.code.0, 251..=262 | 264..=276 | 553);

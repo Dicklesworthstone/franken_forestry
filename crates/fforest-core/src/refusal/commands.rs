@@ -453,6 +453,20 @@ pub(super) fn resolve_row(
             out.fix_hint.push(' ');
             out.fix_hint.push_str(&reason);
         }
+    } else {
+        // Static B3D-WP-04-28 input requirements for §13.6 rows whose fix_cmd is null below M1
+        // (B3D-WP-04-93).
+        match row.code.0 {
+            131 => out.requires_input.push(InputNeed::Role {
+                role: RoleId("fforest-mirror".into()),
+                verb: VerbId("data mirror".into()),
+            }),
+            135 | 136 | 138 => out.requires_input.push(InputNeed::Arg {
+                name: ArgName("--ops".into()),
+                kind: None,
+            }),
+            _ => {}
+        }
     }
     for template in &row.alternatives {
         let resolved = resolve_template(template, held, verbs)?;

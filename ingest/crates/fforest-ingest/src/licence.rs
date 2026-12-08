@@ -5,6 +5,7 @@
 //! identical detached verifier without linking `ingest/`.
 
 pub mod notice;
+pub mod oralic;
 
 pub use fforest_core::data_contract::licence_check::{
     ExportBundle, ExportKind, ExportMember, ExportReceipt, admit, admit_with_change_note,
@@ -14,6 +15,10 @@ pub use fforest_core::data_contract::licence_check::{
 pub use notice::{
     TermsEntry, TermsIndex, build_notice, check_notice, notice_digest, notice_leaf,
     render_notice_txt,
+};
+pub use oralic::{
+    BuildReceiptRow, ComponentDisposition, DecisionBlock, OpenDecisionState, OpenDefaults,
+    OralicReport, SbomComponent, check_oralic, check_oralic_bytes, classify_oralic_export,
 };
 
 #[cfg(test)]

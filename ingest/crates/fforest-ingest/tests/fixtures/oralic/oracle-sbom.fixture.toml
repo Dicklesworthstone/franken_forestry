@@ -1,0 +1,16 @@
+# Synthetic test fixture for BD-106 unit tests (placeholder SHA-256 and suffix after 5315d09e).
+# Canonical docs/delivery/oracle-sbom.toml awaits live FVS 2027.1.1 mirror capture.
+
+[[component]]
+name = "FVS"
+version = "2027.1.1"
+source_rev = "5315d09e00000000000000000000000000000001"
+terms_sha256 = "2222222222222222222222222222222222222222222222222222222222222222"
+disposition = "held"
+
+[[component]]
+name = "NVEL"
+version = "2027.1.1"
+source_rev = "5315d09e00000000000000000000000000000001"
+terms_sha256 = "2222222222222222222222222222222222222222222222222222222222222222"
+disposition = "held"

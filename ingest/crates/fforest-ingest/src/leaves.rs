@@ -28,7 +28,7 @@ use crate::clock::host_now;
 use crate::compile::corpus::{CorpusAuditFlags, audit_corpus_bytes, corpus_id_for, list_promoted_landbase_roots};
 use crate::confidentiality::{effective_user_is_mirror, scan_leaf};
 use crate::dialects;
-use crate::licence::{TermsEntry, TermsIndex, notice_leaf, verify_export};
+use crate::licence::{TermsEntry, TermsIndex, check_oralic, notice_leaf, verify_export};
 use crate::mirror::IngestCasStore;
 use crate::quarantine::{self, CellReaderRegistry, ImportQuarantineRegion, QuarantineContext};
 use crate::revoke::check_input_closure_not_revoked;
@@ -407,6 +407,29 @@ pub fn license_check_leaf(
     staging: &Path,
 ) -> Result<Vec<(String, Digest32)>, Refusal> {
     let flags = parse_kv(argv, &[])?;
+    let mut staged = Vec::new();
+
+    if let Some(sbom_p) = flags.get("--oralic-sbom") {
+        let dec_paths: Vec<PathBuf> = flags
+            .get("--oralic-decisions")
+            .map(|raw| {
+                raw.split(',')
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(PathBuf::from)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let dec_refs: Vec<&Path> = dec_paths.iter().map(PathBuf::as_path).collect();
+        let builds_pb = flags.get("--oralic-builds").map(PathBuf::from);
+        let report = check_oralic(&dec_refs, Path::new(sbom_p), builds_pb.as_deref())?;
+        let rbytes = report.to_p8_bytes()?;
+        staged.push(stage_p8_bytes(staging, "FMT-DATASRC-1", &rbytes)?);
+        if !flags.contains_key("--corpus") && !flags.contains_key("--export-path") {
+            return Ok(staged);
+        }
+    }
+
     let Some(corpus_p) = flags.get("--corpus") else {
         return Err(ref_at(REF_110, "ingest.license_check.missing_corpus"));
     };
@@ -472,6 +495,7 @@ pub fn license_check_leaf(
         policy: ProductPolicy::PublicCore,
         as_of: host_now().lo,
         members,
+        // `verify_export` populates T3 raw source digests directly from `manifest.sources`.
         raw_source_digests: BTreeMap::new(),
     };
     let receipt = verify_export(
@@ -482,7 +506,8 @@ pub fn license_check_leaf(
         &[],
     )?;
     let rbytes = encode(&receipt)?;
-    Ok(vec![stage_p8_bytes(staging, "FMT-DATASRC-1", &rbytes)?])
+    staged.push(stage_p8_bytes(staging, "FMT-DATASRC-1", &rbytes)?);
+    Ok(staged)
 }
 
 /// `fforest-ingest notice` leaf (`data notice`).
@@ -1083,6 +1108,122 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(e275_quar.code(), REF_275);
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn license_check_leaf_blocks_raw_t3_264_and_checks_oralic_526() {
+        use fforest_core::authz::Label;
+        use fforest_core::data_contract::{DataSourceRecord, IsolationBoundary, LicenceTier};
+        use fforest_core::refusal::{REF_264, REF_526};
+        use fforest_core::time::CivilDate;
+        use crate::licence::admit;
+
+        let root = std::env::temp_dir().join(format!(
+            "fforest-oralic-leaf-{}-{}",
+            std::process::id(),
+            host_now().lo.as_micros()
+        ));
+        fs::create_dir_all(&root).unwrap();
+
+        let raw_t3 = b"PROTECTED T3 ORACLE THIRD-PARTY SOURCE BYTES\n";
+        let day = CivilDate::new(2026, 2, 1).unwrap();
+        let ft = ForestTime::from_civil(day, 0).unwrap();
+        let rt = TimeBounds::new(
+            ft,
+            ft,
+            TimeEvidence {
+                source: TimeSource::Mirror,
+                receipt: None,
+            },
+        )
+        .unwrap();
+        let rec = DataSourceRecord {
+            source_id: "oracle.nvel.2027.1.1".into(),
+            canonical_url: "https://oracle.example.invalid/nvel".into(),
+            retrieved: rt,
+            content_sha256: sha256(raw_t3),
+            terms_url: "https://oracle.example.invalid/license.txt".into(),
+            terms_sha256: sha256(b"fvs-license-txt"),
+            vintage_tag: "2027.1.1".into(),
+            products: Vec::new(),
+            coverage_mask_ref: None,
+            licence: LicenceTier::T3IsolatedOrFactsOnly {
+                boundary: IsolationBoundary::SubprocessOnly,
+                max_verbatim_bytes: 0,
+            },
+            confidentiality: Label::public(),
+            mvc_tier: MvcTier::Mvc0Wedge,
+            dialect_id: "oracle.sbom.v1".into(),
+        };
+        let lic = admit(&rec, &ProductPolicy::PublicCore, &[], day).unwrap();
+        let manifest = ValidationCorpusManifest {
+            corpus_id: "mvc0-2026-02-01".into(),
+            tier: MvcTier::Mvc0Wedge,
+            synthetic: true,
+            sources: vec![rec],
+            licences: lic,
+            notice_bundle_sha256: None,
+            compiled_landbase_digests: Vec::new(),
+            analog_mill_universe: None,
+            terrain_thresholds: None,
+            pair_corpora: Vec::new(),
+        };
+        let corpus_p = root.join("corpus.json");
+        fs::write(&corpus_p, encode(&manifest).unwrap()).unwrap();
+
+        // Exporting the exact raw T3 payload file refuses REF_264 (exit 7).
+        let raw_export = root.join("raw_nvel.f");
+        fs::write(&raw_export, raw_t3).unwrap();
+        let err_264 = license_check_leaf(
+            &[
+                "--corpus".into(),
+                corpus_p.to_string_lossy().into_owned(),
+                "--export-path".into(),
+                raw_export.to_string_lossy().into_owned(),
+            ],
+            &root,
+        )
+        .unwrap_err();
+        assert_eq!(err_264.code(), REF_264);
+        assert_eq!(err_264.exit().0, 7);
+
+        // Standalone --oralic-sbom with matching and mismatched stub build rows.
+        let fx = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/oralic");
+        let dec = fx.join("OPEN-GROW-13.fixture.md");
+        let sbom = fx.join("oracle-sbom.fixture.toml");
+        let b_ok = fx.join("fvs-build-match.fixture.toml");
+        let b_bad = fx.join("fvs-build-mismatch.fixture.toml");
+
+        let ok_staged = license_check_leaf(
+            &[
+                "--oralic-decisions".into(),
+                dec.to_string_lossy().into_owned(),
+                "--oralic-sbom".into(),
+                sbom.to_string_lossy().into_owned(),
+                "--oralic-builds".into(),
+                b_ok.to_string_lossy().into_owned(),
+            ],
+            &root,
+        )
+        .expect("matching oralic stub ok");
+        assert_eq!(ok_staged.len(), 1);
+
+        let err_526 = license_check_leaf(
+            &[
+                "--oralic-decisions".into(),
+                dec.to_string_lossy().into_owned(),
+                "--oralic-sbom".into(),
+                sbom.to_string_lossy().into_owned(),
+                "--oralic-builds".into(),
+                b_bad.to_string_lossy().into_owned(),
+            ],
+            &root,
+        )
+        .unwrap_err();
+        assert_eq!(err_526.code(), REF_526);
+        assert_eq!(err_526.exit().0, 6);
 
         let _ = fs::remove_dir_all(&root);
     }

@@ -14,6 +14,13 @@
 //! - Protected dictionary tokens and raw text snippets never appear in any refusal, scan
 //!   report, or journal entry (`INV-DATA-2`).
 
+pub mod m2_drill;
+pub use m2_drill::{
+    GuardCompareRequest, M2DrillCase, M2DrillReport, M2DrillRequest, RebuildSpec, RebuiltArtifact,
+    cas_root_of, collect_tree_digests, matches_continuous_guard_terms, replicate_graph_verified,
+    run_m2_revocation_drill, tree_inventory_digest,
+};
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, OpenOptions};
 use std::io::Write;
@@ -1808,5 +1815,100 @@ mod tests {
             assert_eq!(fs::read(fx.root.join(TOMBSTONES_REL)).expect("journal n"), bytes_first);
             assert_eq!(repeat.assessment.expect("ka n").assessment_digest, ka_first);
         }
+    }
+
+    #[test]
+    fn m2_closure_depth3() {
+        super::m2_drill::test_impl::m2_closure_depth3();
+    }
+
+    #[test]
+    fn m2_unrelated_untouched() {
+        super::m2_drill::test_impl::m2_unrelated_untouched();
+    }
+
+    #[test]
+    fn m2_tombstones_append_only() {
+        super::m2_drill::test_impl::m2_tombstones_append_only();
+    }
+
+    #[test]
+    fn m2_withdrawn_not_readable() {
+        super::m2_drill::test_impl::m2_withdrawn_not_readable();
+    }
+
+    #[test]
+    fn m2_receipts_retained_restricted() {
+        super::m2_drill::test_impl::m2_receipts_retained_restricted();
+    }
+
+    #[test]
+    fn m2_rebuild_without_source() {
+        super::m2_drill::test_impl::m2_rebuild_without_source();
+    }
+
+    #[test]
+    fn m2_matches_continuous_guard() {
+        super::m2_drill::test_impl::m2_matches_continuous_guard();
+    }
+
+    #[test]
+    fn m2_zero_public_protected() {
+        super::m2_drill::test_impl::m2_zero_public_protected();
+    }
+
+    #[test]
+    fn m2_replica_digest_identical() {
+        super::m2_drill::test_impl::m2_replica_digest_identical();
+    }
+
+    #[test]
+    fn m2_live_untouched() {
+        super::m2_drill::test_impl::m2_live_untouched();
+    }
+
+    #[test]
+    fn m2_blocked_read_275() {
+        super::m2_drill::test_impl::m2_blocked_read_275();
+    }
+
+    #[test]
+    fn m2_tombstones_datatomb() {
+        super::m2_drill::test_impl::m2_tombstones_datatomb();
+    }
+
+    #[test]
+    fn m2_withdraw_source_form() {
+        super::m2_drill::test_impl::m2_withdraw_source_form();
+    }
+
+    #[test]
+    fn m2_withdraw_via_exchange_verb() {
+        super::m2_drill::test_impl::m2_withdraw_via_exchange_verb();
+    }
+
+    #[test]
+    fn m2_terms_evidence_sha() {
+        super::m2_drill::test_impl::m2_terms_evidence_sha();
+    }
+
+    #[test]
+    fn m2_outcome_confirmed_harmful() {
+        super::m2_drill::test_impl::m2_outcome_confirmed_harmful();
+    }
+
+    #[test]
+    fn prop_m2_idempotence() {
+        super::m2_drill::test_impl::prop_m2_idempotence();
+    }
+
+    #[test]
+    fn prop_m2_closure_exactness() {
+        super::m2_drill::test_impl::prop_m2_closure_exactness();
+    }
+
+    #[test]
+    fn prop_m2_rebuild_determinism() {
+        super::m2_drill::test_impl::prop_m2_rebuild_determinism();
     }
 }

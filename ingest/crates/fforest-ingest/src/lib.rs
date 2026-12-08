@@ -11,6 +11,7 @@ pub mod clock;
 pub mod compile;
 pub mod confidentiality;
 pub mod dialects;
+pub mod fallback;
 pub mod leaves;
 pub mod licence;
 pub mod mirror;

@@ -81,17 +81,24 @@ pub struct CellReaderRegistry {
 
 impl Default for CellReaderRegistry {
     fn default() -> Self {
-        let mut reg = Self {
-            readers: BTreeMap::new(),
-        };
-        register_cell_reader(&mut reg, "plain", false, plain_cell_reader);
+        let mut reg = Self::with_plain_only();
+        register_cell_reader(
+            &mut reg,
+            "sqlite-literal",
+            true,
+            crate::dialects::sqlite_literal::sqlite_literal_cell_reader,
+        );
         reg
     }
 }
 
 impl CellReaderRegistry {
     pub fn with_plain_only() -> Self {
-        Self::default()
+        let mut reg = Self {
+            readers: BTreeMap::new(),
+        };
+        register_cell_reader(&mut reg, "plain", false, plain_cell_reader);
+        reg
     }
 
     fn get(&self, cells: &str) -> Option<RegisteredReader> {

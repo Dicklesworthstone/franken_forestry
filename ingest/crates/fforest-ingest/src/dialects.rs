@@ -7,6 +7,13 @@
 //! - Every other schema error refuses `FFOREST-REF-218` (exit 8), naming file, `[[dialect]]`
 //!   row index, and offending key in `where_`.
 
+pub mod sqlite_literal;
+pub use sqlite_literal::{
+    SqliteLiteral, encode_rfc4180_field, format_sqlite_literal_csv, frame_sqlite_literal_field,
+    parse_rfc4180_csv, parse_sqlite_literal, reframe_sqlite_literal_csv_fsql02,
+    sqlite_literal_cell_reader, unquote_rfc4180_field,
+};
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
@@ -929,6 +936,145 @@ deductions = []\n"
                 .unwrap_err()
                 .code(),
             REF_218
+        );
+    }
+
+    #[test]
+    fn sqlite_literal_grammar() {
+        assert_eq!(parse_sqlite_literal("NULL").unwrap(), SqliteLiteral::Null);
+        assert_eq!(parse_sqlite_literal("0").unwrap(), SqliteLiteral::Integer(0));
+        assert_eq!(parse_sqlite_literal("-42").unwrap(), SqliteLiteral::Integer(-42));
+        assert_eq!(parse_sqlite_literal("i64_bad").unwrap_err().code().0, 261);
+        assert_eq!(parse_sqlite_literal("+1").unwrap_err().code().0, 261);
+        assert_eq!(parse_sqlite_literal(" 1").unwrap_err().code().0, 261);
+        assert_eq!(parse_sqlite_literal("1.5").unwrap_err().code().0, 261);
+        assert_eq!(parse_sqlite_literal("'it''s'").unwrap(), SqliteLiteral::Text("it's".into()));
+        assert_eq!(parse_sqlite_literal("'bad'quote'").unwrap_err().code().0, 261);
+        assert_eq!(parse_sqlite_literal("bare").unwrap_err().code().0, 261);
+        assert_eq!(parse_sqlite_literal("X''").unwrap(), SqliteLiteral::Blob(vec![]));
+        assert_eq!(
+            parse_sqlite_literal("X'DEADBEEF'").unwrap(),
+            SqliteLiteral::Blob(vec![0xDE, 0xAD, 0xBE, 0xEF])
+        );
+        assert_eq!(parse_sqlite_literal("x'00'").unwrap_err().code().0, 261);
+        assert_eq!(parse_sqlite_literal("X'0a'").unwrap_err().code().0, 261);
+        assert_eq!(parse_sqlite_literal("X'ABC'").unwrap_err().code().0, 261);
+        assert_eq!(
+            parse_sqlite_literal("F3FB999999999999A").unwrap(),
+            SqliteLiteral::RealBits(0.1_f64.to_bits())
+        );
+        assert_eq!(parse_sqlite_literal("F3fb999999999999a").unwrap_err().code().0, 261);
+        assert_eq!(parse_sqlite_literal("F3FB99").unwrap_err().code().0, 261);
+    }
+
+    #[test]
+    fn real_bits_roundtrip() {
+        let samples: [u64; 7] = [
+            0.0_f64.to_bits(),
+            (-0.0_f64).to_bits(),
+            0.1_f64.to_bits(),
+            f64::MIN_POSITIVE.to_bits(),
+            1u64, // smallest positive subnormal
+            f64::INFINITY.to_bits(),
+            f64::NEG_INFINITY.to_bits(),
+        ];
+        for bits in samples {
+            let tok = format!("F{bits:016X}");
+            assert_eq!(parse_sqlite_literal(&tok).unwrap(), SqliteLiteral::RealBits(bits));
+        }
+    }
+
+    #[test]
+    fn rfc4180_quoting() {
+        let fields = vec![
+            "'plain'".to_owned(),
+            "'has,comma'".to_owned(),
+            "'has\"quote'".to_owned(),
+            "'line1\r\nline2'".to_owned(),
+            "'line1\nline2'".to_owned(),
+            "NULL".to_owned(),
+        ];
+        let encoded_line: Vec<String> = fields.iter().map(|f| encode_rfc4180_field(f)).collect();
+        let csv = format!("c0,c1,c2,c3,c4,c5\r\n{}\r\n", encoded_line.join(","));
+        let (header, parsed) = parse_rfc4180_csv(csv.as_bytes()).unwrap();
+        assert_eq!(header, vec!["c0", "c1", "c2", "c3", "c4", "c5"]);
+        assert_eq!(parsed, vec![fields]);
+        // Unquoted stray quote and unclosed quote refuse 261.
+        assert_eq!(parse_rfc4180_csv(b"a\"b\r\n").unwrap_err().code().0, 261);
+        assert_eq!(parse_rfc4180_csv(b"\"unclosed\r\n").unwrap_err().code().0, 261);
+    }
+
+    #[test]
+    fn missing_dialect_row_260() {
+        let units = UnitRegistry::embedded().unwrap();
+        let reg = parse_bytes("empty.toml", b"", &units).unwrap();
+        let err = bind(&reg, "fia.fiadb.missing.v1", "fia.fiadb.tx", "usfs", "2026")
+            .unwrap_err();
+        assert_eq!(err.code(), REF_260);
+        assert_eq!(err.exit().0, 3);
+    }
+
+    #[test]
+    fn conservation_identity() {
+        use fforest_core::data_contract::{EmittedRow, QuarantineReport, RowState};
+        use fforest_core::ids::{Digest32, Sha256};
+        let rows: Vec<EmittedRow> = (1..=10)
+            .map(|r| EmittedRow {
+                row: r,
+                state: if r <= 6 {
+                    RowState::Emitted
+                } else if r <= 8 {
+                    RowState::Redacted
+                } else {
+                    RowState::NotObservable
+                },
+                cells: Vec::new(),
+            })
+            .collect();
+        let ok = QuarantineReport {
+            source_id: "fia.fiadb.tx".into(),
+            dialect_id: "fia.fiadb.tree.v1".into(),
+            vendor: "usfs".into(),
+            version: "2026".into(),
+            input_sha256: Sha256([0u8; 32]),
+            max_bytes: 1_000_000,
+            max_rows: 1_000,
+            rows_read: 10,
+            rows_emitted: 6,
+            rows_redacted: 2,
+            rows_not_observable: 2,
+            rows_dropped: 0,
+            notices: Vec::new(),
+            pii_tokens_detected: 0,
+            cas_digest: Digest32([0u8; 32]),
+            stderr_digest: None,
+            transferred: true,
+        };
+        crate::quarantine::verify_conservation(&ok, &rows).expect("conservation holds");
+
+        let dropped = QuarantineReport {
+            rows_dropped: 1,
+            rows_emitted: 5,
+            ..ok.clone()
+        };
+        assert_eq!(
+            crate::quarantine::verify_conservation(&dropped, &rows)
+                .unwrap_err()
+                .code()
+                .0,
+            261
+        );
+
+        let mismatch = QuarantineReport {
+            rows_emitted: 5,
+            ..ok
+        };
+        assert_eq!(
+            crate::quarantine::verify_conservation(&mismatch, &rows)
+                .unwrap_err()
+                .code()
+                .0,
+            261
         );
     }
 }

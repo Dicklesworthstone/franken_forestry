@@ -249,6 +249,29 @@ def validate_record_sans_world(
         if not isinstance(b, str) or not _HEX64_RE.match(b):
             raise ref218("bootchain.record.baseline_hex", f"bad baseline digest {b!r}")
 
+    # Validate segment.correction matches Rust CorrectionTag canonical schema
+    # (`{"kind":"Raw"}` or `{"correction":"<64-hex>","kind":"Corrected"}`).
+    seg = rec["segment"]
+    if not isinstance(seg, dict):
+        raise ref218("bootchain.record.segment", "segment must be a JSON object")
+    corr = seg.get("correction")
+    if not isinstance(corr, dict) or corr.get("kind") not in ("Raw", "Corrected"):
+        raise ref218(
+            "bootchain.record.segment_correction",
+            "segment.correction must be {'kind':'Raw'} or {'correction':hex,'kind':'Corrected'}",
+        )
+    if corr["kind"] == "Raw" and set(corr.keys()) != {"kind"}:
+        raise ref218("bootchain.record.segment_correction", "Raw CorrectionTag allows only `kind`")
+    if corr["kind"] == "Corrected" and (
+        set(corr.keys()) != {"correction", "kind"}
+        or not isinstance(corr.get("correction"), str)
+        or not _HEX64_RE.match(corr["correction"])
+    ):
+        raise ref218(
+            "bootchain.record.segment_correction",
+            "Corrected CorrectionTag requires 64-hex `correction`",
+        )
+
     # Distribution must be a Representation object (never a bare number).
     dist = rec["dist"]
     if not isinstance(dist, dict) or len(dist) != 1:
@@ -681,7 +704,7 @@ def _sample_record(
         "rule": rule,
         "scoring": scoring,
         "segment": {
-            "correction": "Raw",
+            "correction": {"kind": "Raw"},
             "estimand": estimand,
             "family": "World",
             "horizon": horizon_days,

@@ -2324,4 +2324,152 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn bd116_python_goldens_decode_in_rust() {
+        let golden_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tools/bootchain/goldens");
+        let chain_bytes =
+            fs::read(golden_dir.join("golden.ndjson")).expect("read BD-116 golden.ndjson");
+        assert!(chain_bytes.ends_with(b"\n"), "NDJSON must end with LF");
+        assert!(!chain_bytes.contains(&b'\r'), "NDJSON must be LF-only");
+
+        let raw_lines: Vec<&[u8]> = chain_bytes
+            .split(|&b| b == b'\n')
+            .filter(|l| !l.is_empty())
+            .collect();
+        assert_eq!(raw_lines.len(), 6, "golden.ndjson has 5 forecasts + 1 receipt");
+
+        let mut prev = Digest32([0u8; 32]);
+        let mut uncovered_info_sets: BTreeSet<Digest32> = BTreeSet::new();
+        let mut last_forecast_seq = 0u64;
+        let mut last_forecast_head = Digest32([0u8; 32]);
+
+        for (idx, raw) in raw_lines.iter().enumerate() {
+            let line = decode_boot_line(raw)
+                .unwrap_or_else(|e| panic!("line {idx} failed strict Rust P-8 decode: {e:?}"));
+            assert_eq!(line.seq, idx as u64);
+            assert_eq!(line.prev, prev, "line {idx} prev link mismatch");
+            assert_eq!(
+                encode_boot_line(&line).unwrap(),
+                *raw,
+                "line {idx} re-encode not byte-identical"
+            );
+
+            let dig = line_digest(raw);
+            match &line.body {
+                BootBody::Forecast { record, .. } => {
+                    let sans = decode_without_world(&record.0).unwrap_or_else(|e| {
+                        panic!("line {idx} FMT-FCST-2 body failed Rust decode: {e:?}")
+                    });
+                    assert_eq!(
+                        encode_without_world(&sans).unwrap(),
+                        record.0,
+                        "line {idx} FMT-FCST-2 re-encode not byte-identical"
+                    );
+                    let info_path = golden_dir
+                        .join("info")
+                        .join(format!("{}.json", sans.info_set.0));
+                    let info_bytes = fs::read(&info_path)
+                        .unwrap_or_else(|e| panic!("missing info file {info_path:?}: {e}"));
+                    let info_val = canonical::decode(&info_bytes).expect("valid P-8 info file");
+                    let arr = info_val.as_array().expect("info file array");
+                    let shas: Vec<Sha256> = arr
+                        .iter()
+                        .map(|v| Sha256::from_value(v).expect("sha256 item"))
+                        .collect();
+                    assert_eq!(
+                        encode_info_set_file(&shas).unwrap(),
+                        info_bytes,
+                        "info file not byte-identical P-8"
+                    );
+                    assert_eq!(
+                        info_set_digest(&shas).unwrap(),
+                        sans.info_set.0,
+                        "info_set digest mismatch on line {idx}"
+                    );
+                    uncovered_info_sets.insert(sans.info_set.0);
+                    last_forecast_seq = line.seq;
+                    last_forecast_head = dig;
+                }
+                BootBody::Receipt(rcpt) => {
+                    assert_eq!(rcpt.witness, WitnessKind::GitReceive);
+                    assert_eq!(rcpt.head_seq, last_forecast_seq);
+                    assert_eq!(rcpt.head, last_forecast_head);
+                    let sorted_info: Vec<Digest32> = uncovered_info_sets.iter().copied().collect();
+                    assert_eq!(
+                        receipt_info_sets_digest(&sorted_info).unwrap(),
+                        rcpt.info_sets,
+                        "receipt info_sets digest mismatch"
+                    );
+                    let expected_manifest =
+                        bootreceipt_manifest(rcpt.head_seq, rcpt.head, rcpt.info_sets);
+                    let tok = GitReceiveToken::decode(&rcpt.token)
+                        .expect("BD-068 binary GitReceiveToken decode");
+                    assert_eq!(tok.manifest, expected_manifest);
+                    uncovered_info_sets.clear();
+                }
+            }
+            prev = dig;
+        }
+
+        assert_eq!(
+            prev,
+            Digest32::from_hex_full(
+                "eb70daaff07455d61853aa44a020087bf6c2c9d18f7a7a884dfdca136d1cbb6f"
+            )
+            .unwrap()
+        );
+
+        // Verify negative golden files break sequence/prev/canonical link integrity.
+        for neg_name in [
+            "neg_seq_gap.ndjson",
+            "neg_broken_prev.ndjson",
+            "neg_edited_line.ndjson",
+        ] {
+            let neg_bytes = fs::read(golden_dir.join(neg_name)).expect("read negative golden");
+            let mut neg_prev = Digest32([0u8; 32]);
+            let mut rejected = false;
+            for (i, raw) in neg_bytes
+                .split(|&b| b == b'\n')
+                .filter(|l| !l.is_empty())
+                .enumerate()
+            {
+                match decode_boot_line(raw) {
+                    Ok(line) if line.seq == i as u64 && line.prev == neg_prev => {
+                        neg_prev = line_digest(raw);
+                    }
+                    _ => {
+                        rejected = true;
+                        break;
+                    }
+                }
+            }
+            assert!(rejected, "{neg_name} must fail Rust chain check");
+        }
+
+        // Verify archive drill CSVs + ids.csv against bd115_receipts.json via Rust BD-289.
+        let rcpts_bytes = fs::read(golden_dir.join("bd115_receipts.json")).unwrap();
+        let rcpts_trimmed = rcpts_bytes.strip_suffix(b"\n").unwrap_or(&rcpts_bytes);
+        let rcpts_val = canonical::decode(rcpts_trimmed).unwrap();
+        let capture_sha256s: BTreeSet<Sha256> = rcpts_val
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| Sha256::from_value(v).unwrap())
+            .collect();
+        let mut stream_csvs = BTreeMap::new();
+        for stream in ["bc.bcts.auction", "tx.ttpt.pine_saw", "us.bls.wpu0811"] {
+            let csv = fs::read(golden_dir.join("archive").join(format!("{stream}.csv"))).unwrap();
+            stream_csvs.insert(stream.to_owned(), csv);
+        }
+        let ids_csv = Some(fs::read(golden_dir.join("ids.csv")).unwrap());
+        let mappings = verify_archive_drill(&ArchiveInputs {
+            capture_sha256s,
+            stream_csvs,
+            ids_csv,
+        })
+        .expect("BD-116 golden archive drill inputs verify in Rust");
+        assert_eq!(mappings.len(), 3);
+    }
 }

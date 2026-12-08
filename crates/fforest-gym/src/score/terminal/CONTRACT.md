@@ -40,6 +40,19 @@ explicitly unvalued commitments. They prevent a complete total because the
 current separable forest tables do not evaluate that constrained continuation.
 Expiry is determined by the actual annual environment at its handoff boundary.
 
+Known physical harvest-resource windows extending beyond the handoff are also
+explicitly incomplete terminal coverage, including future windows with no usage
+yet. Independent stand tables do not establish feasibility under shared stem
+or treated-area limits. An actual reference continuation inherits and enforces
+these limits. Expiry does not establish supported future harvesting: the owned
+book still refuses a nonzero cut without a current declared window. Resources
+whose entire window roster has expired therefore produce the distinct
+MissingHarvestResourceContinuation reason. Current separable tables contain no
+resource-regime coordinate or explicit release proof; every attached resource
+book keeps the total incomplete. Actual operating cash, stand marks and checked
+requirements remain inspectable. No missing future operating declaration or
+unconstrained regime is inferred from a table.
+
 `evaluate_guarded_episode_value` also audits the complete constructor-private
 guarded history against the actual ending environment. Its ordered receipts
 must equal those used for operating cash, and both reports must bind the same
@@ -75,7 +88,8 @@ new receipts after the handoff entering tail revenue. Refreshed inherited invoic
 must bind that cumulative custody and may consume available advance credit.
 Every original contract with an unpaid balance or unapplied advance must remain
 represented. Unpaid final balances, remaining advance obligations, unsupported
-final assets, reservations or table coverage withhold the total.
+final assets, reservations, unexpired physical-resource windows, missing future
+resource support or table coverage withhold the total.
 The guarded entry point freshly audits both histories using the derived
 ContinuationRequirements and resolves only exact inherited pending duties
 fulfilled on time. See [`continued/CONTRACT.md`](continued/CONTRACT.md).

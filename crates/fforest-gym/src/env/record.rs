@@ -308,6 +308,10 @@ fn snapshot_value<S>(state: &Snapshot<S>) -> Value {
         fields.push(("commerce".into(), book.digest().to_value()));
         fields.sort_by(|a, b| a.0.cmp(&b.0));
     }
+    if let (Some(book), Value::Object(fields)) = (&state.harvest_resources, &mut value) {
+        fields.push(("harvest_resources".into(), book.digest().to_value()));
+        fields.sort_by(|a, b| a.0.cmp(&b.0));
+    }
     value
 }
 pub(super) fn snapshot<S>(state: &Snapshot<S>) -> Result<Digest32, canonical::Error> {
@@ -423,6 +427,7 @@ pub(super) fn step<S>(
     state: &Snapshot<S>,
     request: &AnnualStep<'_>,
     commerce: Option<&commerce::CommercialStepReceipt>,
+    harvest_resources: Option<&harvest_resources::HarvestResourceReceipt>,
     ctl: &KernelCtl<'_>,
 ) -> Result<Vec<u8>, canonical::Error> {
     let mut seed = Vec::with_capacity(16);
@@ -494,6 +499,10 @@ pub(super) fn step<S>(
     ]);
     if let (Some(commerce), Value::Object(fields)) = (commerce, &mut value) {
         fields.push(("commerce".into(), commerce.digest().to_value()));
+        fields.sort_by(|a, b| a.0.cmp(&b.0));
+    }
+    if let (Some(resources), Value::Object(fields)) = (harvest_resources, &mut value) {
+        fields.push(("harvest_resources".into(), resources.digest().to_value()));
         fields.sort_by(|a, b| a.0.cmp(&b.0));
     }
     canonical::encode(&value)

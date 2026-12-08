@@ -25,7 +25,9 @@ contract histories to its accepted custody, delivery, invoicing and cash chain.
 
 Reserve consumes the current declared node/product capacity window. It does not
 harvest, transport, deliver, invoice or transfer ownership. Sell and Measure
-remain unsupported. Capacity for physical harvesting, independent legal rules,
+remain unsupported. Physical harvest capacity and supplied stem/treated-area
+allowances are enforced by the optional owned `env::harvest_resources` book
+against actual cuts. Independent legal rules,
 cash authority and source admission remain explicit external checks. No
 reservation cancellation, resale, refund, cross-account credit or credit line
 is inferred.

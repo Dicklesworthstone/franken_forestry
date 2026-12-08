@@ -32,6 +32,14 @@ insufficient. Final custody must retain precisely those ingress receipts and
 original lots, in the same world at the physical horizon. The adapter reads
 committed cuts and never removes trees again.
 
+When the environment owns physical harvest resources, the original registered
+stand acreage also governs the physical-to-commercial join. The evaluator
+recomputes constructor-private exact use from the actual committed cut and
+compares it with the exact sum of the bucking report's represented stems.
+Bucking the same density removal over a larger or smaller acreage cannot evade
+the resource charge or manufacture additional commercial stock. The comparison
+uses bounded rational arithmetic and does not infer merchantable volume.
+
 ### Accepted delivery, invoice and actual contract cash
 
 An `EpisodeContract` joins the delivery-invoicing report to its final cumulative
@@ -211,6 +219,11 @@ operating and terminal valuation. It covers reservation costs and paid carry,
 settled timber cash funding later work, expense/evidence substitution, omitted
 or changed credited payments, bounded cost extraction, and unexpired capacity
 commitments withholding complete terminal value.
+
+`tests/harvest_resource_value.rs` joins actual physical resource execution to
+cash and continued valuation, rejecting mismatched commercial acreage and
+withholding a separable terminal value both for unexpired resource windows and
+for unsupported future harvesting after the declared windows expire.
 
 `tests/continued_inventory.rs` exercises real inherited lots and delayed
 invoicing, once-only settled source coverage, explicit disposal, missing final

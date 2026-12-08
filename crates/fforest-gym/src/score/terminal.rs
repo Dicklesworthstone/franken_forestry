@@ -387,6 +387,16 @@ pub enum IncompleteValue {
     PendingReservations {
         reservations: usize,
     },
+    /// Known physical limits extending beyond H couple the feasible harvest
+    /// continuation; independent standing-forest tables do not cover them.
+    HarvestResourceWindows {
+        windows: usize,
+    },
+    /// Expired windows do not supply a supported future resource regime. The
+    /// owned book still refuses a later cut without a current declared window.
+    MissingHarvestResourceContinuation {
+        resources: usize,
+    },
 }
 
 #[derive(Debug)]
@@ -792,6 +802,32 @@ fn evaluate_episode_value_scoped<S: Clone>(
         incomplete.push(IncompleteValue::PendingReservations {
             reservations: book.pending_reservations().len(),
         });
+    }
+    if let Some(resources) = request.environment.harvest_resources() {
+        let declared = &resources.specification().resources;
+        meter.step_solver_iters(2 * declared.len() as u64 + 1)?;
+        let declared_windows = declared
+            .iter()
+            .map(|resource| resource.windows.len())
+            .sum::<usize>();
+        meter.step_solver_iters(declared_windows as u64)?;
+        let windows = resources.outstanding_windows(inventory.at);
+        if windows != 0 {
+            incomplete.push(IncompleteValue::HarvestResourceWindows { windows });
+        }
+        let missing = declared
+            .iter()
+            .filter(|resource| {
+                resource
+                    .windows
+                    .last()
+                    .is_none_or(|window| window.window.end() <= inventory.at)
+            })
+            .count();
+        if missing != 0 {
+            incomplete
+                .push(IncompleteValue::MissingHarvestResourceContinuation { resources: missing });
+        }
     }
     if liability_cash.is_empty() {
         liability_cash.push(DatedCash {

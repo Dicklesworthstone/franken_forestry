@@ -17,7 +17,8 @@ their own boundaries.
 The frozen reference plan owns its policy identity, future annual horizon,
 predecision availability and append-only commercial terms. The original
 environment owns the actual handoff: packed trees, clock, current management,
-actor frame, obligations, cash, reservations and receipt-replay history.
+actor frame, obligations, cash, reservations, physical harvest-resource usage
+and receipt-replay history.
 
 A fork is a distinct reference environment. It neither resumes nor restores the
 ended source. The source still returns its final observation and cannot advance.
@@ -93,12 +94,28 @@ replays remain valid and idempotent; a changed or omitted pre-H receipt refuses.
 Additional actual settlements can fund future work through the existing checks.
 No new endowment can attach through with_commerce on any continuation.
 
+### Physical harvest resources
+
+An attached harvest-resource book is inherited with its exact accumulated use,
+stand-acre declarations and dated limits. A window crossing H retains every
+source debit; a hold, controller change or fork cannot restart its allowance.
+Future windows must be declared in the original pristine book, before the source
+policy acts. A continuation cannot attach a replacement book or introduce new
+limits after observing the handoff. Missing applicable windows still refuse an
+actual harvest; independent cash and requirement checks remain in force.
+
+The normalized reference recipe commits the immutable resource terms, so paired
+reference executions cannot silently use different capacities. The handoff also
+retains the actual source resource-state digest. Source matching rechecks it,
+and the source and child snapshots commit the complete inherited usage.
+Environments without a resource book retain their existing record shape.
+
 ### Resources and publication
 
 Plans retain the original ceilings. The total original-plus-tail year span must
 fit max_epochs; cost/capacity/carry/history bounds still apply. Logical work is
 charged before copying packed records, observations, duties and retained account
-history. One meter spans each freeze/fork/source-match invocation. A caller
+history and physical resource usage. One meter spans each freeze/fork/source-match invocation. A caller
 composing these operations passes the returned remainder to its next phase.
 Cancellation is checked before work and again immediately before publishing the
 new child. Any failure returns no child and leaves the actual source unchanged.
@@ -132,6 +149,9 @@ No new CLI verb. continuation_execution tests use real annual growth,
 regeneration and contract-cash kernels to check exact state inheritance,
 open/satisfied duties, pending commitments, liquidity, immutable terms,
 payment-history replay, evaluation restrictions, budgets and cancellation.
+`continued_harvest_resources` exercises real source/tail cuts against shared
+windows, immutable reference terms, exhausted inherited headroom, new dated
+windows, checkpoint replay and resource-aware terminal coverage.
 The required repository static checks apply before publication.
 
 ## Split or retirement

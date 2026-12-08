@@ -21,7 +21,7 @@ use fforest_core::{
     kernelctl::{DeterminismClass, KernelCtl, KernelStop, WorkBudget as LogicalBudget},
     money::{
         DatedCash, FaUnitScales, Money, MoneyBasisBook, RateClaim, Rounding,
-        wide::{WideError, WorkBudget},
+        wide::{WideError, WideFrac, WorkBudget},
     },
     refusal::RefusalCode,
     time::ForestTime,
@@ -509,7 +509,7 @@ pub(super) fn evaluate_operating_cash_scoped<S: Clone>(
         intervals.push((stand.opening().context.from, stand.closing().context.from));
         for stand in step.growth().stands() {
             if let Some(cut) = stand.harvest().filter(|h| !h.report().removals.is_empty())
-                && cuts.insert(cut.report().source, cut.report()).is_some()
+                && cuts.insert(cut.report().source, cut).is_some()
             {
                 return Err(invalid(
                     218,
@@ -585,7 +585,7 @@ pub(super) fn evaluate_operating_cash_scoped<S: Clone>(
         meter.checkpoint()?;
         let source = h.bucking.harvest().source;
         if !harvest_sources.insert(source)
-            || cuts.get(&source).copied() != Some(h.bucking.harvest())
+            || cuts.get(&source).map(|cut| cut.report()) != Some(h.bucking.harvest())
             || h.ingress.bucking() != h.bucking.digest()
             || !ingresses.insert(h.ingress.occurrence())
         {
@@ -594,6 +594,50 @@ pub(super) fn evaluate_operating_cash_scoped<S: Clone>(
                 "episode.harvest",
                 "every immutable physical cut must match exactly one bucking/ingress receipt",
             ));
+        }
+        if let Some(resources) = env.harvest_resources() {
+            let cut = cuts[&source];
+            let acres = resources
+                .stand_acres(&cut.report().context.list.stand)
+                .ok_or_else(|| {
+                    invalid(
+                        214,
+                        "episode.harvest_resources",
+                        "the actual cut must retain its frozen stand-area declaration",
+                    )
+                })?;
+            let physical = cut
+                .exact_use(
+                    acres,
+                    quantities,
+                    work_limit.min(meter.remaining().solver_iters),
+                )
+                .map_err(|error| {
+                    invalid(
+                        error.code().0,
+                        "episode.harvest_resources",
+                        "the actual cut's frozen physical quantity could not be checked",
+                    )
+                })?;
+            meter.step_solver_iters(physical.work_used())?;
+            let mut comparison = WorkBudget::new(work_limit.min(meter.remaining().solver_iters))?;
+            let mut merchandised = WideFrac::integer(0);
+            for row in h.bucking.lineage() {
+                meter.checkpoint()?;
+                merchandised = merchandised.add(
+                    &WideFrac::from_ratio(row.represented_stems()),
+                    &mut comparison,
+                )?;
+            }
+            let same = merchandised.cmp(physical.represented_stems(), &mut comparison)?;
+            meter.step_solver_iters(comparison.used())?;
+            if !same.is_eq() {
+                return Err(invalid(
+                    214,
+                    "episode.harvest_resources",
+                    "merchandising must use the same stand area and actual removed stems as operational resource accounting",
+                ));
+            }
         }
         let stored = request
             .custody

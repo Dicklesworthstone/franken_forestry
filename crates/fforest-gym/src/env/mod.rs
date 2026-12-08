@@ -8,6 +8,7 @@
 mod actions;
 pub mod commerce;
 pub mod continuation;
+pub mod harvest_resources;
 mod record;
 pub mod requirements;
 
@@ -262,6 +263,7 @@ struct Snapshot<S> {
     ended: Option<EndKind>,
     trace: Digest32,
     commerce: Option<commerce::CommerceState>,
+    harvest_resources: Option<harvest_resources::HarvestResourceState>,
 }
 impl<S: Clone> Clone for Snapshot<S> {
     fn clone(&self) -> Self {
@@ -291,6 +293,7 @@ impl<S: Clone> Clone for Snapshot<S> {
             ended: self.ended,
             trace: self.trace,
             commerce: self.commerce.clone(),
+            harvest_resources: self.harvest_resources.clone(),
         }
     }
 }
@@ -462,6 +465,7 @@ pub struct StepReceipt {
     actions: Vec<ActionLog>,
     growth: CycleBatchReport,
     commerce: Option<commerce::CommercialStepReceipt>,
+    harvest_resources: Option<harvest_resources::HarvestResourceReceipt>,
     observation: ActorFrame,
     ended: Option<EndKind>,
     remaining: WorkBudget,
@@ -491,6 +495,9 @@ impl StepReceipt {
     }
     pub fn commerce(&self) -> Option<&commerce::CommercialStepReceipt> {
         self.commerce.as_ref()
+    }
+    pub fn harvest_resources(&self) -> Option<&harvest_resources::HarvestResourceReceipt> {
+        self.harvest_resources.as_ref()
     }
     pub fn observation(&self) -> &ActorFrame {
         &self.observation
@@ -633,6 +640,7 @@ impl<S: Clone> AnnualEnvironment<S> {
             ended: None,
             trace: Digest32::default(),
             commerce: None,
+            harvest_resources: None,
         };
         let binding = record::binding(&spec, policy, &state).map_err(|_| EnvInitError::Encoding)?;
         state.trace = binding;
@@ -877,6 +885,11 @@ impl<S: Clone> AnnualEnvironment<S> {
                     .step_solver_iters(book.retained_work())
                     .map_err(StepFailure::Stopped)?;
             }
+            if let Some(book) = &self.state.harvest_resources {
+                meter
+                    .step_solver_iters(book.retained_work())
+                    .map_err(StepFailure::Stopped)?;
+            }
             let opening = record::snapshot(&self.state).map_err(|_| StepFailure::Encoding)?;
             let mut staged = self.state.clone();
             let mut decision = controller
@@ -946,6 +959,14 @@ impl<S: Clone> AnnualEnvironment<S> {
                 request.closing,
                 request.survival,
             )?;
+            let harvest_resources = harvest_resources::prepare(
+                &mut staged,
+                &mut logs,
+                &requests,
+                request.closing,
+                &mut meter,
+            )
+            .map_err(harvest_resources::HarvestResourceError::step_failure)?;
             if let Some(batch) = batch_admit(self, &logs, &requests, &mut meter)? {
                 if batch.checks.len() != logs.len() {
                     return Err(StepFailure::Invalid("batch guard action roster"));
@@ -984,6 +1005,8 @@ impl<S: Clone> AnnualEnvironment<S> {
             )
             .map_err(StepFailure::Growth)?;
             meter.checkpoint().map_err(StepFailure::Stopped)?;
+            harvest_resources::confirm(harvest_resources.as_ref(), &cycle, &mut meter)
+                .map_err(harvest_resources::HarvestResourceError::step_failure)?;
             actions::finish(
                 &mut staged,
                 &prepared,
@@ -1028,6 +1051,7 @@ impl<S: Clone> AnnualEnvironment<S> {
                 &staged,
                 &request,
                 commerce.as_ref(),
+                harvest_resources.as_ref(),
                 ctl,
             )
             .map_err(|_| StepFailure::Encoding)?;
@@ -1047,6 +1071,7 @@ impl<S: Clone> AnnualEnvironment<S> {
                 actions: logs.clone(),
                 growth: cycle,
                 commerce,
+                harvest_resources,
                 observation: staged.observation.clone(),
                 ended: staged.ended,
                 remaining: meter.remaining(),

@@ -16,6 +16,7 @@ use fforest_gym::{
     env::{
         commerce::*,
         continuation::{ContinuationSpec as ExecutionSpec, FrozenContinuation as FrozenExecution},
+        harvest_resources::*,
         requirements::*,
         *,
     },
@@ -95,6 +96,9 @@ pub(crate) struct Options {
     pub(crate) credit_before_handoff: bool,
     pub(crate) opening_cash: i128,
     pub(crate) reservation_end: Option<i32>,
+    pub(crate) harvest_resource_start: i32,
+    pub(crate) harvest_resource_end: Option<i32>,
+    pub(crate) harvest_stand_acres: i128,
     pub(crate) end_year: i32,
     pub(crate) plant_by_days: u32,
     pub(crate) rate: Ratio,
@@ -114,6 +118,9 @@ impl Default for Options {
             credit_before_handoff: false,
             opening_cash: 1_000_000,
             reservation_end: None,
+            harvest_resource_start: 2029,
+            harvest_resource_end: None,
+            harvest_stand_acres: 20,
             end_year: 2033,
             plant_by_days: 1096,
             rate: Ratio::ZERO,
@@ -326,6 +333,38 @@ impl ContinuedRun {
         };
         let tail_carry = carry(&base, 2031, options.end_year);
         let mut source = fresh(&base, options.source_id);
+        if let Some(end) = options.harvest_resource_end {
+            source = source
+                .with_harvest_resources(
+                    HarvestResourceSpec {
+                        source: id(186),
+                        available_at: at(2029),
+                        stand_areas: vec![HarvestStandArea {
+                            stand: forest::key("north").stand,
+                            acres: base.market.area(options.harvest_stand_acres),
+                        }],
+                        resources: vec![HarvestResource {
+                            id: id(187),
+                            kind: HarvestResourceKind::Capacity,
+                            metric: HarvestMetric::RepresentedStems,
+                            stands: vec![forest::key("north").stand],
+                            windows: vec![HarvestResourceWindow {
+                                id: id(188),
+                                window: TimeInterval::new(
+                                    at(options.harvest_resource_start),
+                                    at(end),
+                                )
+                                .unwrap(),
+                                limit: Ratio::new(1_000_000, 1).unwrap(),
+                                opening_used: None,
+                            }],
+                        }],
+                    },
+                    &base.market.units,
+                    DEFAULT_WORK_LIMIT,
+                )
+                .unwrap();
+        }
         if options.commerce {
             let window = TimeInterval::new(at(2029), at(2031)).unwrap();
             let mut costs = Vec::<CommercialActionCost>::new();

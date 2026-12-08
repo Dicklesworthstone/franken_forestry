@@ -36,48 +36,50 @@ fn limits(value: EnvLimits) -> Value {
     ])
 }
 pub(super) fn recipe(value: &FrozenContinuation) -> Result<Digest32, ContinuationError> {
-    Ok(digest(&encode(
-        "SuppliedContinuationRecipe",
-        obj([
-            ("source", value.spec.source.to_value()),
-            ("available_at", value.spec.available_at.to_value()),
-            ("parent_opening", boundary(value.opening)),
-            ("from", boundary(value.from)),
-            ("horizon", boundary(value.spec.horizon)),
-            ("reference_policy", value.reference_policy.to_value()),
-            (
-                "mode",
-                Value::str(match value.mode {
-                    EnvMode::Discovery => "Discovery",
-                    EnvMode::Evaluation => "Evaluation",
-                }),
-            ),
-            ("limits", limits(value.limits)),
-            (
-                "commercial_terms",
-                value.commerce.as_ref().map(|b| b.binding()).to_value(),
-            ),
-        ]),
-    )?))
+    let mut fields = vec![
+        ("source", value.spec.source.to_value()),
+        ("available_at", value.spec.available_at.to_value()),
+        ("parent_opening", boundary(value.opening)),
+        ("from", boundary(value.from)),
+        ("horizon", boundary(value.spec.horizon)),
+        ("reference_policy", value.reference_policy.to_value()),
+        (
+            "mode",
+            Value::str(match value.mode {
+                EnvMode::Discovery => "Discovery",
+                EnvMode::Evaluation => "Evaluation",
+            }),
+        ),
+        ("limits", limits(value.limits)),
+        (
+            "commercial_terms",
+            value.commerce.as_ref().map(|b| b.binding()).to_value(),
+        ),
+    ];
+    if let Some(resources) = value.harvest_resources {
+        fields.push(("harvest_resource_terms", resources.to_value()));
+    }
+    Ok(digest(&encode("SuppliedContinuationRecipe", obj(fields))?))
 }
 pub(super) fn plan(value: &FrozenContinuation) -> Result<Vec<u8>, ContinuationError> {
-    encode(
-        "SuppliedFrozenContinuation",
-        obj([
-            ("parent_environment", value.parent.to_value()),
-            ("recipe", value.recipe.to_value()),
-            ("source", value.spec.source.to_value()),
-            ("available_at", value.spec.available_at.to_value()),
-            ("parent_opening", boundary(value.opening)),
-            ("handoff", boundary(value.from)),
-            ("horizon", boundary(value.spec.horizon)),
-            ("reference_policy", value.reference_policy.to_value()),
-            (
-                "commercial_terms",
-                value.commerce.as_ref().map(|b| b.binding()).to_value(),
-            ),
-        ]),
-    )
+    let mut fields = vec![
+        ("parent_environment", value.parent.to_value()),
+        ("recipe", value.recipe.to_value()),
+        ("source", value.spec.source.to_value()),
+        ("available_at", value.spec.available_at.to_value()),
+        ("parent_opening", boundary(value.opening)),
+        ("handoff", boundary(value.from)),
+        ("horizon", boundary(value.spec.horizon)),
+        ("reference_policy", value.reference_policy.to_value()),
+        (
+            "commercial_terms",
+            value.commerce.as_ref().map(|b| b.binding()).to_value(),
+        ),
+    ];
+    if let Some(resources) = value.harvest_resources {
+        fields.push(("harvest_resource_terms", resources.to_value()));
+    }
+    encode("SuppliedFrozenContinuation", obj(fields))
 }
 pub(super) fn anchor<S: Clone>(
     plan: &FrozenContinuation,
@@ -97,41 +99,42 @@ pub(super) fn anchor<S: Clone>(
     )?))
 }
 pub(super) fn handoff(value: &ContinuationHandoff) -> Result<Vec<u8>, ContinuationError> {
-    encode(
-        "SuppliedContinuationHandoff",
-        obj([
-            (
-                "scope",
-                Value::str(
-                    "Actual supplied handoff; reference execution, not a sealed continuation admission",
-                ),
+    let mut fields = vec![
+        (
+            "scope",
+            Value::str(
+                "Actual supplied handoff; reference execution, not a sealed continuation admission",
             ),
-            ("plan", value.plan.to_value()),
-            ("recipe", value.recipe.to_value()),
-            ("parent_environment", value.parent_binding.to_value()),
-            ("parent_policy", value.parent_policy.to_value()),
-            ("parent_trace", value.parent_trace.to_value()),
-            ("parent_snapshot", value.parent_snapshot.to_value()),
-            ("parent_opening", boundary(value.parent_opening)),
-            ("at", boundary(value.boundary)),
-            ("child_environment", value.child_binding.to_value()),
-            ("child_opening", value.child_opening.to_value()),
-            ("reference_policy", value.reference_policy.to_value()),
-            ("horizon", boundary(value.horizon)),
-            ("available_at", value.available_at.to_value()),
-            ("inherited_commerce", value.inherited_commerce.to_value()),
-            ("child_commerce", value.child_commerce.to_value()),
-            // These occurrences remain available as typed immutable evidence.
-            // Their complete contents are committed by the actual parent
-            // snapshot/book; the child opening commits the inherited copies.
-            (
-                "inherited_credit_count",
-                (value.inherited_credits.len() as u64).to_value(),
-            ),
-            (
-                "inherited_obligation_count",
-                (value.inherited_obligations.len() as u64).to_value(),
-            ),
-        ]),
-    )
+        ),
+        ("plan", value.plan.to_value()),
+        ("recipe", value.recipe.to_value()),
+        ("parent_environment", value.parent_binding.to_value()),
+        ("parent_policy", value.parent_policy.to_value()),
+        ("parent_trace", value.parent_trace.to_value()),
+        ("parent_snapshot", value.parent_snapshot.to_value()),
+        ("parent_opening", boundary(value.parent_opening)),
+        ("at", boundary(value.boundary)),
+        ("child_environment", value.child_binding.to_value()),
+        ("child_opening", value.child_opening.to_value()),
+        ("reference_policy", value.reference_policy.to_value()),
+        ("horizon", boundary(value.horizon)),
+        ("available_at", value.available_at.to_value()),
+        ("inherited_commerce", value.inherited_commerce.to_value()),
+        ("child_commerce", value.child_commerce.to_value()),
+        // These occurrences remain available as typed immutable evidence.
+        // Their complete contents are committed by the actual parent
+        // snapshot/book; the child opening commits the inherited copies.
+        (
+            "inherited_credit_count",
+            (value.inherited_credits.len() as u64).to_value(),
+        ),
+        (
+            "inherited_obligation_count",
+            (value.inherited_obligations.len() as u64).to_value(),
+        ),
+    ];
+    if let Some(resources) = value.inherited_harvest_resources {
+        fields.push(("inherited_harvest_resources", resources.to_value()));
+    }
+    encode("SuppliedContinuationHandoff", obj(fields))
 }

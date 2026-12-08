@@ -37,6 +37,7 @@ pub struct FrozenContinuation {
     mode: EnvMode,
     limits: EnvLimits,
     commerce: Option<FrozenContinuationBook>,
+    harvest_resources: Option<Digest32>,
     recipe: Digest32,
     bytes: Vec<u8>,
     digest: Digest32,
@@ -121,6 +122,7 @@ impl FrozenContinuation {
             mode: parent.spec.mode,
             limits: parent.spec.limits,
             commerce,
+            harvest_resources: parent.harvest_resources().map(|book| book.binding()),
             recipe: Digest32::default(),
             bytes: Vec::new(),
             digest: Digest32::default(),
@@ -202,6 +204,13 @@ impl FrozenContinuation {
                 ));
             }
         };
+        if parent.harvest_resources().map(|book| book.binding()) != self.harvest_resources {
+            return Err(invalid(
+                218,
+                "continuation.harvest_resources",
+                "the actual harvest resources must retain their original frozen terms",
+            ));
+        }
         let slab = WorldTreeSlab::new(
             parent
                 .slab()
@@ -248,6 +257,7 @@ impl FrozenContinuation {
             ended: None,
             trace: Digest32::default(),
             commerce,
+            harvest_resources: parent.state.harvest_resources.clone(),
         };
         let opening_observation =
             super::record::opening_observation(&state.observation).map_err(|_| {
@@ -278,6 +288,7 @@ impl FrozenContinuation {
             available_at: self.spec.available_at,
             inherited_commerce: parent.commerce().map(|book| book.digest()),
             child_commerce: state.commerce.as_ref().map(|book| book.digest()),
+            inherited_harvest_resources: parent.harvest_resources().map(|book| book.digest()),
             inherited_credits: parent
                 .commerce()
                 .map_or_else(Vec::new, |book| book.credited_receipts().cloned().collect()),
@@ -345,6 +356,7 @@ pub struct ContinuationHandoff {
     available_at: ForestTime,
     inherited_commerce: Option<Digest32>,
     child_commerce: Option<Digest32>,
+    inherited_harvest_resources: Option<Digest32>,
     inherited_credits: Vec<CommercialCredit>,
     inherited_obligations: Vec<PlantByObligation>,
     bytes: Vec<u8>,
@@ -396,6 +408,10 @@ impl ContinuationHandoff {
     pub fn child_commerce(&self) -> Option<Digest32> {
         self.child_commerce
     }
+    /// Exact source resource usage inherited at H, including windows crossing H.
+    pub fn inherited_harvest_resources(&self) -> Option<Digest32> {
+        self.inherited_harvest_resources
+    }
     pub fn inherited_credits(&self) -> &[CommercialCredit] {
         &self.inherited_credits
     }
@@ -435,6 +451,8 @@ impl ContinuationHandoff {
         charge_state(parent, &mut meter)?;
         if snapshot(parent)? != self.parent_snapshot
             || parent.commerce().map(|b| b.digest()) != self.inherited_commerce
+            || parent.harvest_resources().map(|book| book.digest())
+                != self.inherited_harvest_resources
             || parent.obligations() != self.inherited_obligations
             || parent
                 .commerce()
@@ -466,6 +484,12 @@ fn charge_state<S: Clone>(
         .and_then(|n| n.checked_add(env.obligations().len().saturating_mul(2)))
         .and_then(|n| n.checked_add(env.observation().observations.len()))
         .and_then(|n| n.checked_add(env.commerce().map_or(0, |b| b.retained_work() as usize)))
+        .and_then(|n| {
+            n.checked_add(
+                env.harvest_resources()
+                    .map_or(0, |b| b.retained_work() as usize),
+            )
+        })
         .and_then(|n| n.checked_add(1))
         .ok_or_else(|| invalid(624, "continuation.work", "inherited state work overflow"))?;
     meter.step_solver_iters(rows as u64)?;

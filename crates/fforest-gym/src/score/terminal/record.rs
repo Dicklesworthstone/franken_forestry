@@ -120,6 +120,14 @@ fn incomplete(value: &IncompleteValue) -> Value {
             ("kind", Value::str("UnvaluedCapacityCommitments")),
             ("count", (*reservations as u64).to_value()),
         ]),
+        IncompleteValue::HarvestResourceWindows { windows } => obj([
+            ("kind", Value::str("UnvaluedHarvestResourceWindows")),
+            ("count", (*windows as u64).to_value()),
+        ]),
+        IncompleteValue::MissingHarvestResourceContinuation { resources } => obj([
+            ("kind", Value::str("MissingHarvestResourceContinuation")),
+            ("count", (*resources as u64).to_value()),
+        ]),
     }
 }
 

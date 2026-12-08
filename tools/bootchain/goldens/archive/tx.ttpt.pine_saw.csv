@@ -1,0 +1,8 @@
+stream_id,quarter,outcome_id,date,value,unit,content_sha256,locator,baseline_score,forecast_score,span
+tx.ttpt.pine_saw,2024Q1,ttpt-1,2024-01-15,30.1,USD/ton,b6e2d7befd30198773a7ac79286d2650c0808353ad6ccc149f15a84b902aa992,p1,2.1,1.8,5.0
+tx.ttpt.pine_saw,2024Q1,ttpt-2,2024-03-15,31.0,USD/ton,b6e2d7befd30198773a7ac79286d2650c0808353ad6ccc149f15a84b902aa992,p1,1.9,1.2,5.0
+tx.ttpt.pine_saw,2024Q1,ttpt-3,2024-03-28,31.4,USD/ton,b6e2d7befd30198773a7ac79286d2650c0808353ad6ccc149f15a84b902aa992,p1,2.0,1.6,5.0
+tx.ttpt.pine_saw,2024Q2,ttpt-4,2024-05-15,29.8,USD/ton,b6e2d7befd30198773a7ac79286d2650c0808353ad6ccc149f15a84b902aa992,p2,1.6,1.9,5.0
+tx.ttpt.pine_saw,2024Q2,ttpt-5,2024-06-20,30.5,USD/ton,b6e2d7befd30198773a7ac79286d2650c0808353ad6ccc149f15a84b902aa992,p2,2.4,1.5,5.0
+tx.ttpt.pine_saw,2024Q3,ttpt-6,2024-07-15,32.0,USD/ton,b6e2d7befd30198773a7ac79286d2650c0808353ad6ccc149f15a84b902aa992,p3,2.2,1.7,5.0
+tx.ttpt.pine_saw,2024Q3,ttpt-7,2024-09-15,31.2,USD/ton,b6e2d7befd30198773a7ac79286d2650c0808353ad6ccc149f15a84b902aa992,p3,1.5,1.4,5.0

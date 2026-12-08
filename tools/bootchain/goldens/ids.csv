@@ -1,0 +1,4 @@
+stream_id,resolver_id,lane_id,series_id,region_id
+tx.ttpt.pine_saw,tx.ttpt.pine_saw,tx.ttpt.pine_saw,pine-saw-east,tx-east
+bc.bcts.auction,bc.bcts.auction,bc.bcts.auction,bcts-lot-norm,bc-interior
+us.bls.wpu0811,us.bls.wpu0811,us.bls.wpu0811,wpu0811-softwood,us-national

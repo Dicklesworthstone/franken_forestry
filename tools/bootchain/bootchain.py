@@ -1,0 +1,1576 @@
+#!/usr/bin/env python3
+"""Owner-run M0 week-2 bootstrap forecast registrar (BD-116, FMT-BOOTCHAIN-1).
+
+Pure Python 3 standard library outside every Cargo graph; run with `python3 -I`
+(B3D-WP-03-08, -09, -10, -11, -52, B3D-WP-03F-15, B3D-WP-08-20).
+
+Never hand-rolls Ed25519: checks digests, chain links, canonical P-8 bytes,
+info_set files, same-transaction baselines, status_p contracts, and the
+BD-068 GitReceiveToken binary manifest binding (`u16le(1) || manifest(32B) || ...`).
+Full Ed25519 signature verification runs at import inside BD-289 (`fforest-ledger`).
+"""
+
+from __future__ import annotations
+
+import argparse
+from fractions import Fraction
+import hashlib
+import json
+import os
+from pathlib import Path
+from random import Random
+import re
+import struct
+import subprocess
+import sys
+import tempfile
+from typing import Any
+
+# Isolated mode (`python3 -I`) omits the script directory from sys.path.
+_HERE = str(Path(__file__).resolve().parent)
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+
+from blake3_ref import derive_key, derive_key_hex, verify_vectors
+from fpivot import (
+    balance_by_quarter,
+    compute_out_of_span_rate,
+    compute_rho_hat,
+    compute_rho_upper,
+    f_lower_quantile,
+    load_archive_stream_csv,
+    parse_ids_csv,
+    run_lane_drill,
+)
+from p8 import (
+    P8_GOLDEN_SHA256,
+    QuotedInt,
+    RefusalError,
+    decode_strict,
+    encode_bytes,
+    encode_str,
+    format_ratio,
+    parse_ratio,
+    ref218,
+    ref239,
+)
+
+CTX_LINE = "FMT-BOOTCHAIN-1/line"
+CTX_INFO = "FMT-BOOTCHAIN-1/info"
+CTX_RECEIPT = "FMT-BOOTCHAIN-1/receipt"
+CTX_QUESTION = "FMT-FCST-2/question"
+ZERO_DIGEST = "0" * 64
+GIT_RECEIVE_TOKEN_VERSION = 1
+
+_HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
+_HEX_EVEN_RE = re.compile(r"^(?:[0-9a-f]{2})*$")
+_COMMIT_HEX_RE = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
+
+AUCTION_STATUSES = ("AwardPriced", "AwardUnpriced", "NoAward", "Withdrawn")
+RECORD_KEYS_SANS_WORLD = (
+    "author",
+    "baselines",
+    "dist",
+    "estimand",
+    "info_set",
+    "lane",
+    "question",
+    "resolver",
+    "rule",
+    "scoring",
+    "segment",
+    "status_p",
+    "support",
+    "vintage",
+    "window",
+)
+
+
+def line_digest_hex(raw_without_lf: bytes) -> str:
+    """BLAKE3 derive_key('FMT-BOOTCHAIN-1/line') over raw line bytes without trailing LF."""
+    verify_vectors()
+    if raw_without_lf.endswith(b"\n"):
+        raise ref218("bootchain.line.trailing_lf", "line_digest takes bytes without trailing LF")
+    return derive_key_hex(CTX_LINE, raw_without_lf)
+
+
+def question_id_hex(source: str, series: str, start_us: int, end_us: int) -> str:
+    """BLAKE3 derive_key('FMT-FCST-2/question') over P-8 question object."""
+    verify_vectors()
+    q_bytes = encode_bytes(
+        {
+            "series": series,
+            "source": source,
+            "target": {"end": end_us, "start": start_us},
+        }
+    )
+    return derive_key_hex(CTX_QUESTION, q_bytes)
+
+
+def encode_info_set(sha256_list: list[str], allowed_bd115: set[str] | None = None) -> tuple[str, bytes]:
+    """Encode sorted unique lowercase-hex BD-115 content_sha256 values and return (hex, bytes)."""
+    verify_vectors()
+    for h in sha256_list:
+        if not isinstance(h, str) or not _HEX64_RE.match(h):
+            raise ref218("bootchain.info_set.bad_hex", f"invalid sha256 {h!r}")
+        if allowed_bd115 is not None and h not in allowed_bd115:
+            raise ref218("bootchain.info_set.not_bd115", f"digest {h} not in BD-115 receipts")
+    sorted_unique = sorted(set(sha256_list))
+    if len(sorted_unique) != len(sha256_list):
+        raise ref218("bootchain.info_set.duplicate", "duplicate sha256 in info_set")
+    raw = encode_bytes(sorted_unique)
+    return derive_key_hex(CTX_INFO, raw), raw
+
+
+def receipt_info_sets_hex(info_set_digests: list[str]) -> str:
+    """BLAKE3 derive_key('FMT-BOOTCHAIN-1/info') over P-8 sorted unique info_set digests."""
+    verify_vectors()
+    sorted_unique = sorted(set(info_set_digests))
+    for h in sorted_unique:
+        if not _HEX64_RE.match(h):
+            raise ref218("bootchain.receipt.bad_info_set", f"invalid digest {h!r}")
+    return derive_key_hex(CTX_INFO, encode_bytes(sorted_unique))
+
+
+def receipt_manifest_hex(head_seq: int, head_hex: str, info_sets_hex: str) -> str:
+    """BLAKE3 derive_key('FMT-BOOTCHAIN-1/receipt') over P-8 [head_seq, head, info_sets]."""
+    verify_vectors()
+    if not _HEX64_RE.match(head_hex) or not _HEX64_RE.match(info_sets_hex):
+        raise ref218("bootchain.receipt.bad_digest", "head and info_sets must be 64-hex")
+    payload = encode_bytes([head_seq, head_hex, info_sets_hex])
+    return derive_key_hex(CTX_RECEIPT, payload)
+
+
+def encode_git_receive_token(
+    manifest_hex: str,
+    commit_id: str,
+    refname: str,
+    received_us: int,
+    key_id_hex: str,
+    signature_bytes: bytes,
+) -> bytes:
+    """Encode BD-068 GitReceiveToken binary format (crates/fforest-ledger/src/witness.rs:188).
+
+    Layout: u16le(1) || manifest(32B) || u32le+commit_id || u32le+refname ||
+            i64le(received_us) || key_id(32B) || signature(64B).
+    Never performs Ed25519 signing; caller passes signature bytes returned by remote hook
+    (or synthetic fixture bytes for offline golden/manifest-binding tests).
+    """
+    if not _HEX64_RE.match(manifest_hex) or not _HEX64_RE.match(key_id_hex):
+        raise ref218("bootchain.token.hex", "manifest and key_id must be 64-hex")
+    if not _COMMIT_HEX_RE.match(commit_id):
+        raise ref218("bootchain.token.commit_id", "commit_id must be 40- or 64-char lower hex")
+    if not refname:
+        raise ref218("bootchain.token.refname", "refname must be non-empty")
+    if len(signature_bytes) != 64:
+        raise ref218("bootchain.token.sig_len", "signature must be exactly 64 bytes")
+    cid_b = commit_id.encode("utf-8")
+    ref_b = refname.encode("utf-8")
+    return (
+        struct.pack("<H", GIT_RECEIVE_TOKEN_VERSION)
+        + bytes.fromhex(manifest_hex)
+        + struct.pack("<I", len(cid_b))
+        + cid_b
+        + struct.pack("<I", len(ref_b))
+        + ref_b
+        + struct.pack("<q", received_us)
+        + bytes.fromhex(key_id_hex)
+        + signature_bytes
+    )
+
+
+def decode_git_receive_token(token_bytes: bytes) -> dict[str, Any]:
+    """Decode BD-068 GitReceiveToken binary format and expose its manifest field for 218 check."""
+    min_len = 2 + 32 + 4 + 4 + 8 + 32 + 64
+    if len(token_bytes) < min_len:
+        raise ref218("bootchain.token.short", "GitReceiveToken too short")
+    off = 0
+    (ver,) = struct.unpack_from("<H", token_bytes, off)
+    off += 2
+    if ver != GIT_RECEIVE_TOKEN_VERSION:
+        raise ref218("bootchain.token.version", f"unsupported GitReceiveToken version {ver}")
+    manifest_hex = token_bytes[off : off + 32].hex()
+    off += 32
+    (cid_len,) = struct.unpack_from("<I", token_bytes, off)
+    off += 4
+    if off + cid_len + 4 > len(token_bytes) - (8 + 32 + 64):
+        raise ref218("bootchain.token.commit_bounds", "truncated commit_id")
+    commit_id = token_bytes[off : off + cid_len].decode("utf-8", errors="strict")
+    off += cid_len
+    if not _COMMIT_HEX_RE.match(commit_id):
+        raise ref218("bootchain.token.commit_hex", f"bad commit_id {commit_id!r}")
+    (ref_len,) = struct.unpack_from("<I", token_bytes, off)
+    off += 4
+    if off + ref_len + 8 + 32 + 64 != len(token_bytes):
+        raise ref218("bootchain.token.length", "GitReceiveToken trailing/missing bytes")
+    refname = token_bytes[off : off + ref_len].decode("utf-8", errors="strict")
+    off += ref_len
+    if not refname:
+        raise ref218("bootchain.token.refname", "empty refname")
+    (received_us,) = struct.unpack_from("<q", token_bytes, off)
+    off += 8
+    key_id_hex = token_bytes[off : off + 32].hex()
+    off += 32
+    signature_hex = token_bytes[off : off + 64].hex()
+    return {
+        "commit_id": commit_id,
+        "key_id": key_id_hex,
+        "manifest": manifest_hex,
+        "received_us": received_us,
+        "refname": refname,
+        "signature": signature_hex,
+        "version": ver,
+    }
+
+
+def validate_record_sans_world(
+    rec: dict[str, Any],
+    ids_table: dict[str, dict[str, str]] | None = None,
+) -> None:
+    """Validate §10.6 FMT-FCST-2 record sans `world`, including status_p (B3D-WP-08-20)."""
+    if not isinstance(rec, dict):
+        raise ref218("bootchain.record.type", "record must be a JSON object")
+    if "world" in rec:
+        raise ref218("bootchain.record.world_forbidden", "bootstrap record must omit `world`")
+    if tuple(sorted(rec.keys())) != RECORD_KEYS_SANS_WORLD:
+        raise ref218(
+            "bootchain.record.keys",
+            f"record keys mismatch: got {sorted(rec.keys())}",
+        )
+    if not isinstance(rec["question"], str) or not _HEX64_RE.match(rec["question"]):
+        raise ref218("bootchain.record.question", "question must be 64-hex")
+    if not isinstance(rec["info_set"], str) or not _HEX64_RE.match(rec["info_set"]):
+        raise ref218("bootchain.record.info_set", "info_set must be 64-hex")
+    if rec["rule"] not in ("Strict", "Availability"):
+        raise ref218("bootchain.record.rule", f"invalid rule {rec['rule']!r}")
+    if not isinstance(rec["baselines"], list):
+        raise ref218("bootchain.record.baselines", "baselines must be an array")
+    for b in rec["baselines"]:
+        if not isinstance(b, str) or not _HEX64_RE.match(b):
+            raise ref218("bootchain.record.baseline_hex", f"bad baseline digest {b!r}")
+
+    # Distribution must be a Representation object (never a bare number).
+    dist = rec["dist"]
+    if not isinstance(dist, dict) or len(dist) != 1:
+        raise ref239("bootchain.record.dist_bare", "bare number is never a predictive distribution")
+    if "Projected" in dist:
+        raise ref239("bootchain.record.dist_projected", "Projected is not a predictive law")
+
+    # Validate status_p contract (B3D-WP-08-20).
+    scoring = rec["scoring"]
+    status_p = rec["status_p"]
+    if isinstance(scoring, dict) and "AuctionOutcome" in scoring:
+        ao = scoring["AuctionOutcome"]
+        statuses = ao.get("statuses")
+        if not isinstance(statuses, list) or not statuses:
+            raise ref239("bootchain.record.statuses", "AuctionOutcome requires non-empty statuses")
+        parse_ratio(ao.get("w"), "bootchain.record.auction_w")
+        if not isinstance(status_p, list):
+            raise ref239("bootchain.record.status_p_missing", "AuctionOutcome requires status_p")
+        if len(status_p) != len(statuses):
+            raise ref239(
+                "bootchain.record.status_p_len",
+                f"status_p length {len(status_p)} != StatusSet length {len(statuses)}",
+            )
+        total = Fraction(0, 1)
+        for idx, (entry, expected_status) in enumerate(zip(status_p, statuses)):
+            if not isinstance(entry, list) or len(entry) != 2:
+                raise ref239("bootchain.record.status_p_pair", f"status_p[{idx}] must be [status, ratio]")
+            st, ratio_str = entry
+            if st != expected_status:
+                raise ref239(
+                    "bootchain.record.status_p_order",
+                    f"status_p[{idx}] status {st!r} != declared {expected_status!r}",
+                )
+            p = parse_ratio(ratio_str, f"bootchain.record.status_p[{idx}]")
+            if p < 0 or p > 1:
+                raise ref239("bootchain.record.status_p_range", f"status_p[{idx}] out of [0,1]")
+            total += p
+        if total != Fraction(1, 1):
+            raise ref239("bootchain.record.status_p_sum", f"status_p must sum to 1, got {total}")
+        if "Closed" not in dist:
+            raise ref239("bootchain.record.auction_dist", "AuctionOutcome requires Closed dist")
+    else:
+        if status_p is not None:
+            raise ref239("bootchain.record.status_p_unexpected", "status_p must be null off-auction")
+        if isinstance(scoring, dict) and "Interval" in scoring:
+            parse_ratio(scoring["Interval"].get("level"), "bootchain.record.interval_level")
+
+    # Optional frozen ids.csv membership check (B3D-WP-03-52, -11).
+    if ids_table is not None:
+        valid_resolvers = {r["resolver_id"] for r in ids_table.values()}
+        valid_lanes = {r["lane_id"] for r in ids_table.values()}
+        valid_regions = {r["region_id"] for r in ids_table.values()}
+        if rec["resolver"] not in valid_resolvers:
+            raise ref218("bootchain.ids.resolver", f"resolver {rec['resolver']!r} not in ids.csv")
+        if rec["lane"] not in valid_lanes:
+            raise ref218("bootchain.ids.lane", f"lane {rec['lane']!r} not in ids.csv")
+        seg_region = rec["segment"].get("region")
+        if seg_region not in valid_regions:
+            raise ref218("bootchain.ids.region", f"region {seg_region!r} not in ids.csv")
+
+
+def is_baseline_author(author: Any) -> bool:
+    return isinstance(author, dict) and list(author.keys()) == ["Baseline"]
+
+
+def _read_existing_chain(chain_path: Path) -> list[tuple[bytes, dict[str, Any], str]]:
+    if not chain_path.exists():
+        return []
+    raw = chain_path.read_bytes()
+    if not raw:
+        return []
+    if not raw.endswith(b"\n"):
+        raise ref218("bootchain.chain.no_trailing_lf", "chain NDJSON must end with LF")
+    out: list[tuple[bytes, dict[str, Any], str]] = []
+    for ln in raw[:-1].split(b"\n"):
+        obj = decode_strict(ln)
+        out.append((ln, obj, line_digest_hex(ln)))
+    return out
+
+
+def append_batch(
+    chain_path: Path,
+    info_dir: Path,
+    batch_num: int,
+    records: list[dict[str, Any]],
+    info_sets_map: dict[str, list[str]],
+    allowed_bd115: set[str] | None = None,
+    ids_table: dict[str, dict[str, str]] | None = None,
+) -> list[str]:
+    """Append one atomic registration batch enforcing INV-FCST-4 same-tx baselines."""
+    verify_vectors()
+    existing = _read_existing_chain(chain_path)
+    seq = len(existing)
+    prev = existing[-1][2] if existing else ZERO_DIGEST
+
+    # Prepare info/<hex>.json files and verify digests before touching the chain.
+    info_payloads: dict[str, bytes] = {}
+    for expected_hex, shas in info_sets_map.items():
+        computed, raw = encode_info_set(shas, allowed_bd115=allowed_bd115)
+        if computed != expected_hex:
+            raise ref218("bootchain.info_set.mismatch", f"{computed} != {expected_hex}")
+        info_payloads[computed] = raw
+
+    batch_baselines: dict[str, str] = {}  # line_digest -> info_set_hex
+    new_lines: list[bytes] = []
+    new_digests: list[str] = []
+
+    for rec in records:
+        validate_record_sans_world(rec, ids_table=ids_table)
+        iset = rec["info_set"]
+        if iset not in info_payloads and not (info_dir / f"{iset}.json").is_file():
+            raise ref218("bootchain.info_set.missing", f"missing info set {iset}")
+        if is_baseline_author(rec["author"]):
+            if rec["baselines"]:
+                raise ref218("bootchain.baseline.self_ref", "baseline line should not require prior baselines")
+        else:
+            if not rec["baselines"]:
+                raise ref218("bootchain.baseline.required", "forecast lacks same-transaction baseline (INV-FCST-4)")
+            for b_dig in rec["baselines"]:
+                if b_dig not in batch_baselines:
+                    raise ref218(
+                        "bootchain.baseline.not_same_batch",
+                        f"baseline {b_dig} is not an earlier line in batch {batch_num}",
+                    )
+                if batch_baselines[b_dig] != iset:
+                    raise ref218(
+                        "bootchain.baseline.info_set_mismatch",
+                        f"baseline {b_dig} has info_set {batch_baselines[b_dig]} != {iset}",
+                    )
+        rec_bytes = encode_bytes(rec)
+        line_obj = {
+            "body": {"Forecast": {"batch": batch_num, "record": rec_bytes.hex()}},
+            "prev": prev,
+            "seq": seq,
+        }
+        line_bytes = encode_bytes(line_obj)
+        dig = line_digest_hex(line_bytes)
+        if is_baseline_author(rec["author"]):
+            batch_baselines[dig] = iset
+        new_lines.append(line_bytes)
+        new_digests.append(dig)
+        prev = dig
+        seq += 1
+
+    info_dir.mkdir(parents=True, exist_ok=True)
+    for hx, raw in info_payloads.items():
+        (info_dir / f"{hx}.json").write_bytes(raw)
+    chain_path.parent.mkdir(parents=True, exist_ok=True)
+    with chain_path.open("ab") as fh:
+        for lb in new_lines:
+            fh.write(lb + b"\n")
+    return new_digests
+
+
+def compute_pending_receipt_inputs(chain_path: Path) -> tuple[int, str, str, str]:
+    """Return (head_seq, head_digest, info_sets_digest, manifest_digest) for next Receipt."""
+    existing = _read_existing_chain(chain_path)
+    if not existing:
+        raise ref218("bootchain.receipt.empty_chain", "cannot witness an empty chain")
+    head_seq = len(existing) - 1
+    head_dig = existing[-1][2]
+    since_info_sets: list[str] = []
+    for _, obj, _ in reversed(existing):
+        body = obj["body"]
+        if "Receipt" in body:
+            break
+        rec_bytes = bytes.fromhex(body["Forecast"]["record"])
+        rec = decode_strict(rec_bytes)
+        since_info_sets.append(rec["info_set"])
+    isets_hex = receipt_info_sets_hex(since_info_sets)
+    manifest_hex = receipt_manifest_hex(head_seq, head_dig, isets_hex)
+    return head_seq, head_dig, isets_hex, manifest_hex
+
+
+def append_receipt(
+    chain_path: Path,
+    token_bytes: bytes,
+    at_lo_us: int,
+    at_hi_us: int,
+    time_source: str = "Witness",
+    evidence_receipt: str | None = None,
+) -> str:
+    """Validate token manifest binding and append a canonical GitReceive Receipt line."""
+    verify_vectors()
+    if at_hi_us < at_lo_us:
+        raise ref218("bootchain.receipt.time_bounds", "at.hi < at.lo")
+    head_seq, head_dig, isets_hex, expected_manifest = compute_pending_receipt_inputs(chain_path)
+    tok = decode_git_receive_token(token_bytes)
+    if tok["manifest"] != expected_manifest:
+        raise ref218(
+            "bootchain.receipt.manifest_mismatch",
+            f"token manifest {tok['manifest']} != expected {expected_manifest}",
+        )
+    seq = head_seq + 1
+    line_obj = {
+        "body": {
+            "Receipt": {
+                "at": {
+                    "evidence": {"receipt": evidence_receipt, "source": time_source},
+                    "hi": at_hi_us,
+                    "lo": at_lo_us,
+                },
+                "head": head_dig,
+                "head_seq": head_seq,
+                "info_sets": isets_hex,
+                "token": token_bytes.hex(),
+                "witness": "GitReceive",
+            }
+        },
+        "prev": head_dig,
+        "seq": seq,
+    }
+    line_bytes = encode_bytes(line_obj)
+    dig = line_digest_hex(line_bytes)
+    with chain_path.open("ab") as fh:
+        fh.write(line_bytes + b"\n")
+    return dig
+
+
+def verify_chain(
+    chain_path: Path,
+    info_dir: Path,
+    availability: dict[str, dict[str, int]] | None = None,
+    allowed_bd115: set[str] | None = None,
+    ids_table: dict[str, dict[str, str]] | None = None,
+    expected_head: str | None = None,
+) -> dict[str, Any]:
+    """Run all 8 BD-116 §7 verifier checks plus FFOREST-REF-225 late-receipt reporting."""
+    verify_vectors()
+    raw = chain_path.read_bytes()
+    if not raw:
+        raise ref218("bootchain.verify.empty", "chain file is empty")
+    if not raw.endswith(b"\n"):
+        raise ref218("bootchain.verify.trailing_lf", "chain NDJSON missing trailing LF")
+    raw_lines = raw[:-1].split(b"\n")
+
+    # Pass 1: strict P-8 canonical framing, contiguous seq, and prev digest links (always 218).
+    parsed_lines: list[tuple[int, dict[str, Any], str]] = []
+    digests: list[str] = []
+    expected_prev = ZERO_DIGEST
+    for idx, ln in enumerate(raw_lines):
+        obj = decode_strict(ln)
+        if not isinstance(obj, dict) or tuple(obj.keys()) != ("body", "prev", "seq"):
+            raise ref218(f"bootchain.line_{idx}.keys", "BootLine keys must be body, prev, seq")
+        seq = obj["seq"]
+        prev = obj["prev"]
+        if not isinstance(seq, int) or isinstance(seq, bool) or seq != idx:
+            raise ref218(f"bootchain.line_{idx}.seq", f"expected seq {idx}, got {seq!r}")
+        if not isinstance(prev, str) or prev != expected_prev:
+            raise ref218(f"bootchain.line_{idx}.prev", f"prev mismatch at seq {idx}")
+        dig = line_digest_hex(ln)
+        digests.append(dig)
+        parsed_lines.append((idx, obj, dig))
+        expected_prev = dig
+
+    batch_lines: dict[int, dict[str, str]] = {}  # batch -> {line_digest: info_set}
+    forecasts: list[dict[str, Any]] = []
+    receipts: list[dict[str, Any]] = []
+    since_info_sets: list[str] = []
+
+    for idx, obj, dig in parsed_lines:
+        seq = obj["seq"]
+        body = obj["body"]
+        if not isinstance(body, dict) or len(body) != 1:
+            raise ref218(f"bootchain.line_{idx}.body", "BootBody must be single-key variant")
+
+        if "Forecast" in body:
+            fc = body["Forecast"]
+            if not isinstance(fc, dict) or tuple(sorted(fc.keys())) != ("batch", "record"):
+                raise ref218(f"bootchain.line_{idx}.forecast_keys", "bad Forecast keys")
+            batch = fc["batch"]
+            rec_hex = fc["record"]
+            if not isinstance(batch, int) or isinstance(batch, bool) or batch < 0:
+                raise ref218(f"bootchain.line_{idx}.batch", "bad batch number")
+            if not isinstance(rec_hex, str) or not _HEX_EVEN_RE.match(rec_hex):
+                raise ref218(f"bootchain.line_{idx}.record_hex", "record must be lower hex")
+            rec_bytes = bytes.fromhex(rec_hex)
+            rec = decode_strict(rec_bytes)
+            try:
+                validate_record_sans_world(rec, ids_table=ids_table)
+            except RefusalError as exc:
+                raise ref218(f"bootchain.line_{idx}.record", exc.detail) from exc
+
+            # 6. info/<hex>.json exists, is strict P-8 sorted unique sha256s, and rehashes.
+            iset_hex = rec["info_set"]
+            iset_path = info_dir / f"{iset_hex}.json"
+            if not iset_path.is_file():
+                raise ref218(f"bootchain.line_{idx}.info_missing", f"missing {iset_path.name}")
+            iset_raw = iset_path.read_bytes()
+            iset_vals = decode_strict(iset_raw)
+            if not isinstance(iset_vals, list):
+                raise ref218(f"bootchain.line_{idx}.info_type", "info set must be array")
+            recomputed_hex, recomputed_raw = encode_info_set(iset_vals, allowed_bd115=allowed_bd115)
+            if recomputed_raw != iset_raw or recomputed_hex != iset_hex:
+                raise ref218(f"bootchain.line_{idx}.info_digest", "info_set rehash mismatch")
+
+            # 7. Every baseline names an earlier line of the same batch with matching info_set.
+            seen_in_batch = batch_lines.setdefault(batch, {})
+            if not is_baseline_author(rec["author"]) and not rec["baselines"]:
+                raise ref218(f"bootchain.line_{idx}.no_baseline", "forecast lacks same-batch baseline")
+            for b_dig in rec["baselines"]:
+                if b_dig not in seen_in_batch:
+                    raise ref218(f"bootchain.line_{idx}.baseline_batch", f"baseline {b_dig} not earlier in batch")
+                if seen_in_batch[b_dig] != iset_hex:
+                    raise ref218(f"bootchain.line_{idx}.baseline_info", "baseline info_set mismatch")
+            seen_in_batch[dig] = iset_hex
+            since_info_sets.append(iset_hex)
+            forecasts.append(
+                {
+                    "batch": batch,
+                    "digest": dig,
+                    "info_set": iset_hex,
+                    "question": rec["question"],
+                    "rule": rec["rule"],
+                    "seq": seq,
+                }
+            )
+        elif "Receipt" in body:
+            rc = body["Receipt"]
+            req_keys = ("at", "head", "head_seq", "info_sets", "token", "witness")
+            if not isinstance(rc, dict) or tuple(sorted(rc.keys())) != req_keys:
+                raise ref218(f"bootchain.line_{idx}.receipt_keys", "bad Receipt keys")
+            if rc["witness"] != "GitReceive":
+                raise ref218(f"bootchain.line_{idx}.witness", "witness must be GitReceive")
+            h_seq = rc["head_seq"]
+            if not isinstance(h_seq, int) or isinstance(h_seq, bool) or not (0 <= h_seq < idx):
+                raise ref218(f"bootchain.line_{idx}.head_seq", f"invalid head_seq {h_seq!r}")
+            # 4. receipt head equals digest of line head_seq.
+            if rc["head"] != digests[h_seq]:
+                raise ref218(f"bootchain.line_{idx}.head", "receipt head digest mismatch")
+            # 5. receipt info_sets recomputes from forecast lines since previous receipt.
+            expected_isets = receipt_info_sets_hex(since_info_sets)
+            if rc["info_sets"] != expected_isets:
+                raise ref218(f"bootchain.line_{idx}.info_sets", "receipt info_sets digest mismatch")
+            # 8. receipt token manifest equals derive_key("FMT-BOOTCHAIN-1/receipt", [head_seq, head, info_sets]).
+            tok_hex = rc["token"]
+            if not isinstance(tok_hex, str) or not _HEX_EVEN_RE.match(tok_hex):
+                raise ref218(f"bootchain.line_{idx}.token_hex", "token must be lower hex")
+            tok = decode_git_receive_token(bytes.fromhex(tok_hex))
+            expected_manifest = receipt_manifest_hex(h_seq, rc["head"], rc["info_sets"])
+            if tok["manifest"] != expected_manifest:
+                raise ref218(f"bootchain.line_{idx}.manifest", "token manifest binding mismatch")
+            at = rc["at"]
+            if not isinstance(at, dict) or at["hi"] < at["lo"]:
+                raise ref218(f"bootchain.line_{idx}.at", "invalid receipt TimeBounds")
+            receipts.append({"at_hi": at["hi"], "at_lo": at["lo"], "digest": dig, "head_seq": h_seq, "seq": seq})
+            since_info_sets = []
+        else:
+            raise ref218(f"bootchain.line_{idx}.variant", "unknown BootBody variant")
+
+    # Report FFOREST-REF-225 ineligible forecasts (exit 0; kept and never deleted).
+    ineligible_225: list[dict[str, Any]] = []
+    if availability:
+        for fc in forecasts:
+            covering = next((r for r in receipts if r["head_seq"] >= fc["seq"]), None)
+            if covering is None:
+                continue
+            av = availability.get(str(fc["seq"])) or availability.get(fc["digest"]) or availability.get(fc["question"])
+            if not av:
+                continue
+            cutoff = av["available_lo"]
+            if fc["rule"] == "Strict" and "valid_lo" in av:
+                cutoff = min(cutoff, av["valid_lo"])
+            if covering["at_hi"] >= cutoff:
+                ineligible_225.append(
+                    {
+                        "code": "FFOREST-REF-225",
+                        "cutoff_us": cutoff,
+                        "exit": 3,
+                        "line_digest": fc["digest"],
+                        "receipt_at_hi_us": covering["at_hi"],
+                        "rule": fc["rule"],
+                        "seq": fc["seq"],
+                    }
+                )
+
+    if expected_head is not None and digests[-1] != expected_head:
+        last_idx = len(digests) - 1
+        raise ref218(
+            f"bootchain.line_{last_idx}.head_pin",
+            f"head digest {digests[-1]} != pinned {expected_head}",
+        )
+
+    return {
+        "forecasts": len(forecasts),
+        "head_digest": digests[-1],
+        "head_seq": len(digests) - 1,
+        "ineligible_225": ineligible_225,
+        "lines": len(digests),
+        "receipts": len(receipts),
+        "status": "ok",
+    }
+
+
+def _sample_record(
+    *,
+    author: dict[str, Any],
+    baselines: list[str],
+    dist: dict[str, Any],
+    info_set: str,
+    lane: str,
+    region: str,
+    resolver: str,
+    series: str,
+    source: str,
+    scoring: dict[str, Any],
+    status_p: list[list[str]] | None,
+    start_us: int,
+    end_us: int,
+    rule: str = "Availability",
+    horizon_days: int = 60,
+) -> dict[str, Any]:
+    estimand = {
+        "bases": [],
+        "kind": "Price",
+        "method": "tamu.ttpt.volwt.2026" if "ttpt" in lane else "auction.norm.2026",
+    }
+    proc_hex = derive_key_hex("FMT-FCST-2/procedure", f"{lane}:{resolver}".encode("utf-8"))
+    qid = question_id_hex(source, series, start_us, end_us)
+    win = {"hi": end_us, "lo": start_us}
+    return {
+        "author": author,
+        "baselines": baselines,
+        "dist": dist,
+        "estimand": estimand,
+        "info_set": info_set,
+        "lane": lane,
+        "question": qid,
+        "resolver": resolver,
+        "rule": rule,
+        "scoring": scoring,
+        "segment": {
+            "correction": "Raw",
+            "estimand": estimand,
+            "family": "World",
+            "horizon": horizon_days,
+            "lane": lane,
+            "procedure": proc_hex,
+            "region": region,
+        },
+        "status_p": status_p,
+        "support": {
+            "cluster": None,
+            "landbase": None,
+            "space": {"Region": region},
+            "time": {"Span": win},
+        },
+        "vintage": "FirstPublicationHashed",
+        "window": win,
+    }
+
+
+def build_golden_bundle(out_dir: Path) -> dict[str, Any]:
+    """Generate the deterministic two-batch + receipt golden chain, 4 negative goldens,
+    fixture archive-drill inputs/report, and SHA256SUMS (BD-116 §9)."""
+    verify_vectors()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    info_dir = out_dir / "info"
+    info_dir.mkdir(parents=True, exist_ok=True)
+    for old in info_dir.glob("*.json"):
+        old.unlink()
+
+    bd115_ttpt_sha = hashlib.sha256(b"fixture-bd115-ttpt-2026-01").hexdigest()
+    bd115_bcts_sha = hashlib.sha256(b"fixture-bd115-bcts-2026-01").hexdigest()
+    bd115_ppi_sha = hashlib.sha256(b"fixture-bd115-ppi-wpu0811-2026-01").hexdigest()
+    allowed_bd115 = {bd115_ttpt_sha, bd115_bcts_sha, bd115_ppi_sha}
+    (out_dir / "bd115_receipts.json").write_bytes(
+        encode_bytes(sorted(allowed_bd115)) + b"\n"
+    )
+
+    ids_csv_text = (
+        "stream_id,resolver_id,lane_id,series_id,region_id\n"
+        "tx.ttpt.pine_saw,tx.ttpt.pine_saw,tx.ttpt.pine_saw,pine-saw-east,tx-east\n"
+        "bc.bcts.auction,bc.bcts.auction,bc.bcts.auction,bcts-lot-norm,bc-interior\n"
+        "us.bls.wpu0811,us.bls.wpu0811,us.bls.wpu0811,wpu0811-softwood,us-national\n"
+    )
+    (out_dir / "ids.csv").write_text(ids_csv_text, encoding="utf-8", newline="\n")
+    ids_table = parse_ids_csv(ids_csv_text)
+
+    iset0_hex, _ = encode_info_set([bd115_ttpt_sha], allowed_bd115=allowed_bd115)
+    iset1_hex, _ = encode_info_set(sorted([bd115_bcts_sha, bd115_ppi_sha]), allowed_bd115=allowed_bd115)
+
+    chain_path = out_dir / "golden.ndjson"
+    if chain_path.exists():
+        chain_path.unlink()
+
+    basis_hex = derive_key_hex("FMT-CAS-1/leaf", b"fixture-carry-basis-v1")
+    t_start = 1_772_323_200_000_000  # 2026-03-01T00:00:00Z
+    t_end = 1_777_593_600_000_000    # 2026-05-01T00:00:00Z
+
+    # Batch 0: persistence baseline + TTPT forecast citing it.
+    b0_base = _sample_record(
+        author={"Baseline": {"id": "persistence"}},
+        baselines=[],
+        dist={"Closed": {"Dirac": {"at": {"mantissa": QuotedInt(315), "scale": 1, "unit": 21}, "basis": basis_hex}}},
+        info_set=iset0_hex,
+        lane="tx.ttpt.pine_saw",
+        region="tx-east",
+        resolver="tx.ttpt.pine_saw",
+        series="pine-saw-east",
+        source="tamu.ttpt",
+        scoring={"Crps": {"span": {"Constant": 20.0}, "weights": "Equal"}},
+        status_p=None,
+        start_us=t_start,
+        end_us=t_end,
+    )
+    b0_base_bytes = encode_bytes(
+        {
+            "body": {"Forecast": {"batch": 0, "record": encode_bytes(b0_base).hex()}},
+            "prev": ZERO_DIGEST,
+            "seq": 0,
+        }
+    )
+    b0_base_dig = line_digest_hex(b0_base_bytes)
+    b0_fcst = _sample_record(
+        author={"Human": {"person": "owner-lead", "role": "forecaster"}},
+        baselines=[b0_base_dig],
+        dist={"Closed": {"Normal": {"mu": 32.5, "sd": 4.0}}},
+        info_set=iset0_hex,
+        lane="tx.ttpt.pine_saw",
+        region="tx-east",
+        resolver="tx.ttpt.pine_saw",
+        series="pine-saw-east",
+        source="tamu.ttpt",
+        scoring={"Crps": {"span": {"Constant": 20.0}, "weights": "Equal"}},
+        status_p=None,
+        start_us=t_start,
+        end_us=t_end,
+    )
+    b0_digs = append_batch(
+        chain_path,
+        info_dir,
+        0,
+        [b0_base, b0_fcst],
+        {iset0_hex: [bd115_ttpt_sha]},
+        allowed_bd115=allowed_bd115,
+        ids_table=ids_table,
+    )
+    assert b0_digs[0] == b0_base_dig
+
+    # Batch 1: BCTS upset-rate baseline + auction lot (with status_p) + PPI forecast (with Ratio & status_p: null).
+    b1_base = _sample_record(
+        author={"Baseline": {"id": "bcts-upset-rate"}},
+        baselines=[],
+        dist={"Closed": {"Dirac": {"at": {"mantissa": QuotedInt(1), "scale": 0, "unit": 21}, "basis": basis_hex}}},
+        info_set=iset1_hex,
+        lane="bc.bcts.auction",
+        region="bc-interior",
+        resolver="bc.bcts.auction",
+        series="bcts-lot-norm",
+        source="bcgov.bcts",
+        scoring={
+            "AuctionOutcome": {
+                "norm": "UpsetRate",
+                "span": "PerSlot",
+                "statuses": list(AUCTION_STATUSES),
+                "w": "1/1",
+                "weights": "Equal",
+            }
+        },
+        status_p=[
+            ["AwardPriced", "1/2"],
+            ["AwardUnpriced", "1/10"],
+            ["NoAward", "3/10"],
+            ["Withdrawn", "1/10"],
+        ],
+        start_us=t_start,
+        end_us=t_end,
+        rule="Strict",
+    )
+    b1_base_dig = line_digest_hex(
+        encode_bytes(
+            {
+                "body": {"Forecast": {"batch": 1, "record": encode_bytes(b1_base).hex()}},
+                "prev": b0_digs[-1],
+                "seq": 2,
+            }
+        )
+    )
+    b1_auction = _sample_record(
+        author={"Human": {"person": "owner-lead", "role": "forecaster"}},
+        baselines=[b1_base_dig],
+        dist={"Closed": {"Normal": {"mu": 1.125, "sd": 0.25}}},
+        info_set=iset1_hex,
+        lane="bc.bcts.auction",
+        region="bc-interior",
+        resolver="bc.bcts.auction",
+        series="bcts-lot-norm",
+        source="bcgov.bcts",
+        scoring={
+            "AuctionOutcome": {
+                "norm": "UpsetRate",
+                "span": "PerSlot",
+                "statuses": list(AUCTION_STATUSES),
+                "w": "1/1",
+                "weights": "Equal",
+            }
+        },
+        status_p=[
+            ["AwardPriced", "3/5"],
+            ["AwardUnpriced", "1/10"],
+            ["NoAward", "1/5"],
+            ["Withdrawn", "1/10"],
+        ],
+        start_us=t_start,
+        end_us=t_end,
+        rule="Strict",
+    )
+    b1_ppi = _sample_record(
+        author={"Human": {"person": "owner-lead", "role": "forecaster"}},
+        baselines=[b1_base_dig],
+        dist={"Closed": {"Bernoulli": {"p": format_ratio(8, 10)}}},
+        info_set=iset1_hex,
+        lane="us.bls.wpu0811",
+        region="us-national",
+        resolver="us.bls.wpu0811",
+        series="wpu0811-softwood",
+        source="bls.ppi_wpu0811",
+        scoring={"Interval": {"level": "4/5"}},
+        status_p=None,
+        start_us=t_start,
+        end_us=t_end,
+        rule="Availability",
+    )
+    append_batch(
+        chain_path,
+        info_dir,
+        1,
+        [b1_base, b1_auction, b1_ppi],
+        {iset1_hex: sorted([bd115_bcts_sha, bd115_ppi_sha])},
+        allowed_bd115=allowed_bd115,
+        ids_table=ids_table,
+    )
+
+    # Receipt covering lines 0..=4 with deterministic synthetic fixture GitReceiveToken.
+    _, _, _, m_hex = compute_pending_receipt_inputs(chain_path)
+    tok = encode_git_receive_token(
+        manifest_hex=m_hex,
+        commit_id="a" * 40,
+        refname="refs/heads/bootchain",
+        received_us=t_start - 3_600_000_000,  # 1 hour before window start
+        key_id_hex=hashlib.sha256(b"fixture-receive-pubkey").hexdigest(),
+        signature_bytes=b"\x42" * 64,
+    )
+    append_receipt(
+        chain_path,
+        tok,
+        at_lo_us=t_start - 3_605_000_000,
+        at_hi_us=t_start - 3_600_000_000,
+    )
+
+    golden_lines = chain_path.read_bytes()[:-1].split(b"\n")
+
+    # Negative golden 1: seq_gap (drop seq 2 so seq jumps 0, 1, 3, ...).
+    (out_dir / "neg_seq_gap.ndjson").write_bytes(
+        b"\n".join([golden_lines[0], golden_lines[1], golden_lines[3]]) + b"\n"
+    )
+    # Negative golden 2: broken_prev (flip one nibble in seq 1's prev).
+    l1 = decode_strict(golden_lines[1])
+    bad_first = "1" if l1["prev"][0] == "0" else "0"
+    l1["prev"] = bad_first + l1["prev"][1:]
+    (out_dir / "neg_broken_prev.ndjson").write_bytes(
+        b"\n".join([golden_lines[0], encode_bytes(l1)] + golden_lines[2:]) + b"\n"
+    )
+    # Negative golden 3: edited_line (flip one hex byte inside seq 1's record, breaking seq 2 prev).
+    l1e = decode_strict(golden_lines[1])
+    rec_edit = decode_strict(bytes.fromhex(l1e["body"]["Forecast"]["record"]))
+    rec_edit["dist"]["Closed"]["Normal"]["mu"] = 33.0
+    l1e["body"]["Forecast"]["record"] = encode_bytes(rec_edit).hex()
+    (out_dir / "neg_edited_line.ndjson").write_bytes(
+        b"\n".join([golden_lines[0], encode_bytes(l1e)] + golden_lines[2:]) + b"\n"
+    )
+    # Negative golden 4: late_receipt (valid chain digest-wise, but receipt at.hi >= available.lo -> 225).
+    late_path = out_dir / "neg_late_receipt.ndjson"
+    late_path.write_bytes(b"\n".join(golden_lines[:-1]) + b"\n")
+    late_at = t_end + 86_400_000_000
+    late_tok = encode_git_receive_token(
+        manifest_hex=m_hex,
+        commit_id="b" * 40,
+        refname="refs/heads/bootchain",
+        received_us=late_at,
+        key_id_hex=hashlib.sha256(b"fixture-receive-pubkey").hexdigest(),
+        signature_bytes=b"\x43" * 64,
+    )
+    append_receipt(late_path, late_tok, at_lo_us=late_at - 1_000_000, at_hi_us=late_at)
+    availability = {
+        "1": {"available_lo": t_end, "valid_lo": t_start},
+        "3": {"available_lo": t_end, "valid_lo": t_start},
+        "4": {"available_lo": t_end, "valid_lo": t_start},
+    }
+    (out_dir / "availability.json").write_bytes(encode_bytes(availability) + b"\n")
+
+    # Fixture archive-drill CSVs (synthetic) across the 3 lanes + frozen report.
+    arch_dir = out_dir / "archive"
+    arch_dir.mkdir(parents=True, exist_ok=True)
+    stream_csvs = {
+        "tx.ttpt.pine_saw": (
+            "stream_id,quarter,outcome_id,date,value,unit,content_sha256,locator,baseline_score,forecast_score,span\n"
+            f"tx.ttpt.pine_saw,2024Q1,ttpt-1,2024-01-15,30.1,USD/ton,{bd115_ttpt_sha},p1,2.1,1.8,5.0\n"
+            f"tx.ttpt.pine_saw,2024Q1,ttpt-2,2024-03-15,31.0,USD/ton,{bd115_ttpt_sha},p1,1.9,1.2,5.0\n"
+            f"tx.ttpt.pine_saw,2024Q1,ttpt-3,2024-03-28,31.4,USD/ton,{bd115_ttpt_sha},p1,2.0,1.6,5.0\n"
+            f"tx.ttpt.pine_saw,2024Q2,ttpt-4,2024-05-15,29.8,USD/ton,{bd115_ttpt_sha},p2,1.6,1.9,5.0\n"
+            f"tx.ttpt.pine_saw,2024Q2,ttpt-5,2024-06-20,30.5,USD/ton,{bd115_ttpt_sha},p2,2.4,1.5,5.0\n"
+            f"tx.ttpt.pine_saw,2024Q3,ttpt-6,2024-07-15,32.0,USD/ton,{bd115_ttpt_sha},p3,2.2,1.7,5.0\n"
+            f"tx.ttpt.pine_saw,2024Q3,ttpt-7,2024-09-15,31.2,USD/ton,{bd115_ttpt_sha},p3,1.5,1.4,5.0\n"
+        ),
+        "bc.bcts.auction": (
+            "stream_id,quarter,outcome_id,date,value,unit,content_sha256,locator,baseline_score,forecast_score,span\n"
+            f"bc.bcts.auction,2024Q1,lot-1,2024-01-10,1.12,ratio,{bd115_bcts_sha},t1,0.42,0.31,1.0\n"
+            f"bc.bcts.auction,2024Q1,lot-2,2024-02-12,1.05,ratio,{bd115_bcts_sha},t1,0.38,0.29,1.0\n"
+            f"bc.bcts.auction,2024Q1,lot-3,2024-03-18,1.21,ratio,{bd115_bcts_sha},t1,0.50,0.44,1.0\n"
+            f"bc.bcts.auction,2024Q2,lot-4,2024-04-11,0.98,ratio,{bd115_bcts_sha},t2,0.35,0.40,1.0\n"
+            f"bc.bcts.auction,2024Q2,lot-5,2024-05-19,1.18,ratio,{bd115_bcts_sha},t2,0.61,0.39,1.0\n"
+            f"bc.bcts.auction,2024Q2,lot-6,2024-06-22,1.09,ratio,{bd115_bcts_sha},t2,0.41,0.33,1.0\n"
+        ),
+        "us.bls.wpu0811": (
+            "stream_id,quarter,outcome_id,date,value,unit,content_sha256,locator,baseline_score,forecast_score,span\n"
+            f"us.bls.wpu0811,2024Q1,ppi-1,2024-01-31,260.2,index,{bd115_ppi_sha},r1,8.0,6.5,10.0\n"
+            f"us.bls.wpu0811,2024Q1,ppi-2,2024-02-28,263.5,index,{bd115_ppi_sha},r2,7.2,7.8,10.0\n"
+            f"us.bls.wpu0811,2024Q2,ppi-3,2024-04-30,258.0,index,{bd115_ppi_sha},r4,9.1,6.0,10.0\n"
+            f"us.bls.wpu0811,2024Q2,ppi-4,2024-05-31,261.4,index,{bd115_ppi_sha},r5,6.4,5.9,10.0\n"
+        ),
+    }
+    for sid, txt in stream_csvs.items():
+        (arch_dir / f"{sid}.csv").write_text(txt, encoding="utf-8", newline="\n")
+
+    drill_report = run_archive_drill_dir(
+        arch_dir,
+        out_dir / "ids.csv",
+        allowed_bd115,
+        constant_spans={"tx.ttpt.pine_saw": 5.0, "bc.bcts.auction": 1.0, "us.bls.wpu0811": 10.0},
+    )
+    (out_dir / "archive_drill_report.golden.json").write_bytes(encode_bytes(drill_report) + b"\n")
+
+    # Write sorted SHA256SUMS across all golden artifacts.
+    rel_files: list[str] = []
+    for p in sorted(out_dir.rglob("*")):
+        if p.is_file() and p.name != "SHA256SUMS":
+            rel_files.append(p.relative_to(out_dir).as_posix())
+    rel_files.sort()
+    sums = [f"{hashlib.sha256((out_dir / r).read_bytes()).hexdigest()}  {r}" for r in rel_files]
+    (out_dir / "SHA256SUMS").write_text("\n".join(sums) + "\n", encoding="utf-8", newline="\n")
+    return {"files": len(rel_files), "golden_chain_sha256": hashlib.sha256(chain_path.read_bytes()).hexdigest()}
+
+
+def run_archive_drill_dir(
+    archive_dir: Path,
+    ids_csv_path: Path,
+    bd115_sha256s: set[str],
+    constant_spans: dict[str, float] | None = None,
+) -> dict[str, Any]:
+    """Run archive drill strictly over transcribed CSVs; never opens or spends any chain file."""
+    ids_raw = ids_csv_path.read_bytes()
+    ids_table = parse_ids_csv(ids_raw.decode("utf-8"))
+    spans = constant_spans or {}
+    lanes: dict[str, Any] = {}
+    input_digests: dict[str, str] = {"ids.csv": hashlib.sha256(ids_raw).hexdigest()}
+    for sid in sorted(ids_table):
+        csv_path = archive_dir / f"{sid}.csv"
+        if not csv_path.is_file():
+            continue
+        raw = csv_path.read_bytes()
+        input_digests[f"{sid}.csv"] = hashlib.sha256(raw).hexdigest()
+        rows = load_archive_stream_csv(raw.decode("utf-8"), bd115_sha256s, expected_stream=sid)
+        lanes[ids_table[sid]["lane_id"]] = run_lane_drill(
+            ids_table[sid]["lane_id"],
+            rows,
+            constant_span=spans.get(sid, 1.0),
+        )
+    return {
+        "input_digests": input_digests,
+        "lanes": lanes,
+        "prospective_resolutions_spent": 0,
+    }
+
+
+def daily_push(
+    repo_dir: Path,
+    chain_rel: str,
+    remote: str,
+    refname: str,
+    token_hook_cmd: list[str],
+) -> dict[str, Any]:
+    """Commit chain file, push to agent-unwritable remote, collect GitReceive token, append Receipt."""
+    verify_vectors()
+    chain_path = repo_dir / chain_rel
+    head_seq, head_dig, isets_hex, manifest_hex = compute_pending_receipt_inputs(chain_path)
+    subprocess.run(["git", "-C", str(repo_dir), "add", chain_rel], check=True)
+    status = subprocess.run(
+        ["git", "-C", str(repo_dir), "diff", "--cached", "--quiet"],
+        check=False,
+    )
+    if status.returncode != 0:
+        subprocess.run(
+            ["git", "-C", str(repo_dir), "commit", "-m", f"bootchain: head_seq {head_seq}"],
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+    commit_id = subprocess.check_output(
+        ["git", "-C", str(repo_dir), "rev-parse", "HEAD"], text=True
+    ).strip()
+    subprocess.run(
+        ["git", "-C", str(repo_dir), "push", remote, f"HEAD:{refname}"],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    hook_out = subprocess.check_output(
+        token_hook_cmd + [manifest_hex, commit_id, refname],
+        text=True,
+    )
+    resp = json.loads(hook_out)
+    token_bytes = bytes.fromhex(resp["token_hex"])
+    rec_dig = append_receipt(
+        chain_path,
+        token_bytes,
+        at_lo_us=int(resp["at_lo_us"]),
+        at_hi_us=int(resp["at_hi_us"]),
+    )
+    return {
+        "commit_id": commit_id,
+        "head_seq": head_seq,
+        "info_sets": isets_hex,
+        "manifest": manifest_hex,
+        "receipt_digest": rec_dig,
+    }
+
+
+# ------------------------------------------------------------------ Self-tests (all BD-116 cases)
+
+def _expect_refusal(fn: Any, expected_code: int) -> None:
+    try:
+        fn()
+    except RefusalError as exc:
+        assert exc.code == expected_code, f"expected {expected_code}, got {exc.code}: {exc}"
+        return
+    raise AssertionError(f"expected FFOREST-REF-{expected_code}, succeeded instead")
+
+
+def _selftest_cases() -> dict[str, Any]:
+    def p8_golden_137b() -> None:
+        val = {
+            "ä": 'line\n"q"\\/\x01',
+            "z": -0.0,
+            "big": QuotedInt((1 << 127) - 1),
+            "b": [1e-6, 1e-7, 1e20, 1e21],
+            "a": 1,
+        }
+        raw = encode_bytes(val)
+        expected = (
+            '{"a":1,"b":[0.000001,1e-7,100000000000000000000,1e+21],'
+            '"big":"170141183460469231731687303715884105727","z":0,'
+            '"ä":"line\\n\\"q\\"\\\\/\\u0001"}'
+        ).encode("utf-8")
+        assert len(raw) == 137, f"len={len(raw)}"
+        assert raw == expected, f"{raw!r} != {expected!r}"
+        assert hashlib.sha256(raw).hexdigest() == P8_GOLDEN_SHA256
+        assert encode_bytes(decode_strict(raw)) == raw
+
+    def ratio_lowest_terms() -> None:
+        assert format_ratio(8, 10) == "4/5"
+        assert format_ratio(0, 7) == "0/1"
+        assert format_ratio(-3, 20) == "-3/20"
+        assert format_ratio(3, -20) == "-3/20"
+        assert parse_ratio("4/5") == Fraction(4, 5)
+        for bad in ("8/10", "+4/5", "4/-5", "04/5", "4/05", "4/0", "0/2"):
+            _expect_refusal(lambda b=bad: parse_ratio(b), 218)
+
+    def neg_zero_and_nan() -> None:
+        assert encode_str(-0.0) == "0"
+        _expect_refusal(lambda: encode_bytes(float("nan")), 218)
+        _expect_refusal(lambda: encode_bytes(float("inf")), 218)
+        _expect_refusal(lambda: decode_strict(b'{"x":-0}'), 218)
+        _expect_refusal(lambda: decode_strict(b'{"x":NaN}'), 218)
+
+    def blake3_derive_key_vectors() -> None:
+        verify_vectors(force=True)
+
+    def receipt_manifest_binding() -> None:
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            build_golden_bundle(d)
+            raw_lines = (d / "golden.ndjson").read_bytes()[:-1].split(b"\n")
+            rc = decode_strict(raw_lines[-1])["body"]["Receipt"]
+            expected = receipt_manifest_hex(rc["head_seq"], rc["head"], rc["info_sets"])
+            tok = decode_git_receive_token(bytes.fromhex(rc["token"]))
+            assert tok["manifest"] == expected
+            # Flip manifest byte -> refuses 218.
+            bad_manifest = ("1" if expected[0] == "0" else "0") + expected[1:]
+            bad_tok = encode_git_receive_token(
+                bad_manifest,
+                tok["commit_id"],
+                tok["refname"],
+                tok["received_us"],
+                tok["key_id"],
+                bytes.fromhex(tok["signature"]),
+            )
+            bad_line = decode_strict(raw_lines[-1])
+            bad_line["body"]["Receipt"]["token"] = bad_tok.hex()
+            bad_path = d / "bad_manifest.ndjson"
+            bad_path.write_bytes(b"\n".join(raw_lines[:-1] + [encode_bytes(bad_line)]) + b"\n")
+            _expect_refusal(lambda: verify_chain(bad_path, d / "info"), 218)
+
+    def status_p_forms() -> None:
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            build_golden_bundle(d)
+            lines = (d / "golden.ndjson").read_bytes()[:-1].split(b"\n")
+            ttpt = decode_strict(bytes.fromhex(decode_strict(lines[1])["body"]["Forecast"]["record"]))
+            assert ttpt["status_p"] is None
+            auc = decode_strict(bytes.fromhex(decode_strict(lines[3])["body"]["Forecast"]["record"]))
+            assert auc["status_p"] == [
+                ["AwardPriced", "3/5"],
+                ["AwardUnpriced", "1/10"],
+                ["NoAward", "1/5"],
+                ["Withdrawn", "1/10"],
+            ]
+            # Sum 9/10 refused 239.
+            bad_sum = json.loads(json.dumps(auc))
+            bad_sum["status_p"][0][1] = "1/2"
+            _expect_refusal(lambda: validate_record_sans_world(bad_sum), 239)
+            # Missing status refused 239.
+            bad_len = json.loads(json.dumps(auc))
+            bad_len["status_p"].pop()
+            _expect_refusal(lambda: validate_record_sans_world(bad_len), 239)
+            # status_p on Crps refused 239.
+            bad_crps = json.loads(json.dumps(ttpt))
+            bad_crps["status_p"] = [["AwardPriced", "1/1"]]
+            _expect_refusal(lambda: validate_record_sans_world(bad_crps), 239)
+
+    def info_set_is_content_sha256() -> None:
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            build_golden_bundle(d)
+            allowed = set(decode_strict((d / "bd115_receipts.json").read_bytes().strip()))
+            rep = verify_chain(d / "golden.ndjson", d / "info", allowed_bd115=allowed)
+            assert rep["status"] == "ok"
+            _expect_refusal(
+                lambda: verify_chain(d / "golden.ndjson", d / "info", allowed_bd115=set()),
+                218,
+            )
+
+    def archive_digest_not_bd115_218() -> None:
+        good = "a" * 64
+        bad = "b" * 64
+        txt = (
+            "stream_id,quarter,outcome_id,date,value,unit,content_sha256,locator\n"
+            f"tx.ttpt.pine_saw,2024Q1,o1,2024-01-01,30.0,USD/ton,{bad},p1\n"
+        )
+        _expect_refusal(lambda: load_archive_stream_csv(txt, {good}), 218)
+
+    def archive_truncate_min_m() -> None:
+        sha = "c" * 64
+        rows = []
+        for q, cnt in [("2024Q1", 5), ("2024Q2", 3), ("2024Q3", 4)]:
+            for i in range(cnt):
+                rows.append(
+                    {
+                        "content_sha256": sha,
+                        "date": f"2024-0{int(q[-1])}-{cnt - i:02d}",
+                        "locator": "p1",
+                        "outcome_id": f"{q}-{i}",
+                        "quarter": q,
+                        "stream_id": "s",
+                        "unit": "u",
+                        "value": float(i),
+                    }
+                )
+        kept, dropped, q_cnt, m = balance_by_quarter(rows)
+        assert (q_cnt, m) == (3, 3)
+        assert len(dropped) == 3
+        assert all(len(v) == 3 for v in kept.values())
+        assert [r["date"] for r in kept["2024Q1"]] == ["2024-01-01", "2024-01-02", "2024-01-03"]
+        # Q = 1 or m = 1 -> descriptive.
+        d_q1 = run_lane_drill("lane", rows[:5], 1.0)
+        assert d_q1["status"] == "descriptive"
+        d_m1 = run_lane_drill("lane", [rows[0], rows[5]], 1.0)
+        assert d_m1["status"] == "descriptive"
+
+    def tool_home_bootchain() -> None:
+        here = Path(__file__).resolve().parent
+        assert here.name == "bootchain" and here.parent.name == "tools"
+        assert (here / "bootchain.py").is_file()
+        assert (here / "blake3_ref.py").is_file()
+        week1 = here.parent / "week1"
+        if week1.is_dir():
+            assert not (week1 / "bootchain.py").exists()
+            assert not (week1 / "blake3_ref.py").exists()
+
+    def ids_from_ids_csv() -> None:
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            build_golden_bundle(d)
+            ids_table = parse_ids_csv((d / "ids.csv").read_text(encoding="utf-8"))
+            verify_chain(d / "golden.ndjson", d / "info", ids_table=ids_table)
+            ids_table.pop("us.bls.wpu0811")
+            _expect_refusal(lambda: verify_chain(d / "golden.ndjson", d / "info", ids_table=ids_table), 218)
+            bad_ids = "stream_id,resolver_id,lane_id,series_id,region_id\ns1,r1,,ser1,reg1\n"
+            _expect_refusal(lambda: parse_ids_csv(bad_ids), 218)
+
+    def line_digest_context() -> None:
+        raw = b'{"a":1}'
+        assert line_digest_hex(raw) == derive_key_hex("FMT-BOOTCHAIN-1/line", raw)
+        assert line_digest_hex(raw) != derive_key_hex("FMT-BOOTCHAIN-1/line", raw + b"\n")
+        _expect_refusal(lambda: line_digest_hex(raw + b"\n"), 218)
+
+    def seq0_prev_zero() -> None:
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            build_golden_bundle(d)
+            first = decode_strict((d / "golden.ndjson").read_bytes().splitlines()[0])
+            assert first["seq"] == 0 and first["prev"] == "0" * 64
+
+    def bootrecord_is_hex() -> None:
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            build_golden_bundle(d)
+            first = decode_strict((d / "golden.ndjson").read_bytes().splitlines()[0])
+            rec_hex = first["body"]["Forecast"]["record"]
+            assert isinstance(rec_hex, str) and _HEX_EVEN_RE.match(rec_hex)
+            rec_bytes = bytes.fromhex(rec_hex)
+            assert encode_bytes(decode_strict(rec_bytes)) == rec_bytes
+
+    def bootline_key_order() -> None:
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            build_golden_bundle(d)
+            for ln in (d / "golden.ndjson").read_bytes().splitlines():
+                assert tuple(decode_strict(ln).keys()) == ("body", "prev", "seq")
+
+    def baseline_same_batch_same_info() -> None:
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            build_golden_bundle(d)
+            lines = (d / "golden.ndjson").read_bytes().splitlines()
+            b0_base_dig = line_digest_hex(lines[0])
+            rec1 = decode_strict(bytes.fromhex(decode_strict(lines[1])["body"]["Forecast"]["record"]))
+            # Cross-batch baseline refused.
+            rec_cross = json.loads(json.dumps(rec1))
+            rec_cross["baselines"] = [b0_base_dig]
+            _expect_refusal(
+                lambda: append_batch(d / "golden.ndjson", d / "info", 2, [rec_cross], {}),
+                218,
+            )
+            # Different info_set baseline in same batch refused.
+            s_a = hashlib.sha256(b"A").hexdigest()
+            s_b = hashlib.sha256(b"B").hexdigest()
+            ia, _ = encode_info_set([s_a])
+            ib, _ = encode_info_set([s_b])
+            c2 = d / "c2.ndjson"
+            base_a = json.loads(json.dumps(decode_strict(bytes.fromhex(decode_strict(lines[0])["body"]["Forecast"]["record"]))))
+            base_a["info_set"] = ia
+            base_a_dig = line_digest_hex(
+                encode_bytes({"body": {"Forecast": {"batch": 0, "record": encode_bytes(base_a).hex()}}, "prev": ZERO_DIGEST, "seq": 0})
+            )
+            fc_b = json.loads(json.dumps(rec1))
+            fc_b["info_set"] = ib
+            fc_b["baselines"] = [base_a_dig]
+            _expect_refusal(
+                lambda: append_batch(c2, d / "info2", 0, [base_a, fc_b], {ia: [s_a], ib: [s_b]}),
+                218,
+            )
+
+    def receipt_binds_head() -> None:
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            build_golden_bundle(d)
+            lines = (d / "golden.ndjson").read_bytes().splitlines()
+            rc = decode_strict(lines[-1])["body"]["Receipt"]
+            assert rc["head_seq"] == 4
+            assert rc["head"] == line_digest_hex(lines[4])
+            isets = [
+                decode_strict(bytes.fromhex(decode_strict(ln)["body"]["Forecast"]["record"]))["info_set"]
+                for ln in lines[:5]
+            ]
+            assert rc["info_sets"] == receipt_info_sets_hex(isets)
+
+    def question_id_context() -> None:
+        got = question_id_hex("tx.tfs.ttpt", "pine-saw-east", 1_704_067_200_000_000, 1_709_251_200_000_000)
+        raw = b'{"series":"pine-saw-east","source":"tx.tfs.ttpt","target":{"end":1709251200000000,"start":1704067200000000}}'
+        assert got == derive_key_hex("FMT-FCST-2/question", raw)
+
+    def verify_seq_gap_218() -> None:
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            build_golden_bundle(d)
+            _expect_refusal(lambda: verify_chain(d / "neg_seq_gap.ndjson", d / "info"), 218)
+
+    def verify_broken_prev_218() -> None:
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            build_golden_bundle(d)
+            _expect_refusal(lambda: verify_chain(d / "neg_broken_prev.ndjson", d / "info"), 218)
+
+    def verify_edited_line_218() -> None:
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            build_golden_bundle(d)
+            _expect_refusal(lambda: verify_chain(d / "neg_edited_line.ndjson", d / "info"), 218)
+
+    def late_receipt_225() -> None:
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            build_golden_bundle(d)
+            avail = decode_strict((d / "availability.json").read_bytes().strip())
+            rep = verify_chain(d / "neg_late_receipt.ndjson", d / "info", availability=avail)
+            assert rep["status"] == "ok"
+            assert len(rep["ineligible_225"]) == 3
+            assert all(x["code"] == "FFOREST-REF-225" for x in rep["ineligible_225"])
+
+    def fpivot_kat_q40() -> None:
+        f_crit, rho_u = compute_rho_upper(1.0, q=40, m=72, alpha=0.05)
+        assert abs(f_crit - 0.657551) < 1e-6, f"f_crit={f_crit}"
+        assert abs(rho_u - 0.007181) < 1e-6, f"rho_u={rho_u}"
+
+    def fpivot_kat_q50() -> None:
+        f_crit, rho_u = compute_rho_upper(1.0, q=50, m=72, alpha=0.05)
+        assert abs(f_crit - 0.691187) < 1e-6, f"f_crit={f_crit}"
+        assert abs(rho_u - 0.006167) < 1e-6, f"rho_u={rho_u}"
+
+    def rho_hat_form() -> None:
+        got = compute_rho_hat(2.0, 72)
+        assert abs(got - (1.0 / 73.0)) < 1e-12
+
+    def out_of_span_rate() -> None:
+        got = compute_out_of_span_rate([0.2, 1.5, -0.1, -2.0], [1.0, 1.0, 1.0, 1.0])
+        assert got == 0.5
+
+    def prop_byte_identical_reencode() -> None:
+        rng = Random(0x5EED_0116)
+        for _ in range(100):
+            num = rng.randint(-50, 50)
+            den = rng.randint(1, 50)
+            obj = {
+                "ratio": format_ratio(num, den),
+                "opt": None if rng.random() < 0.5 else rng.randint(-1000, 1000),
+                "f": 0.0 if rng.random() < 0.1 else round(rng.uniform(-1e6, 1e6), 4),
+                "hex": bytes(rng.randrange(256) for _ in range(16)).hex(),
+                "ä_utf8": rng.choice(["plain", "line\nbreak", '"quoted"', "ctrl\x02"]),
+                "nested": {"k2": True, "k1": [1, 2, rng.choice([None, False])]},
+            }
+            b1 = encode_bytes(obj)
+            assert encode_bytes(decode_strict(b1)) == b1
+
+    def prop_tamper_localisation() -> None:
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            build_golden_bundle(d)
+            lines = (d / "golden.ndjson").read_bytes().splitlines()
+            pinned_head = line_digest_hex(lines[-1])
+            rng = Random(0x5EED_7A49)
+            for k in range(len(lines)):
+                ln = bytearray(lines[k])
+                # Interior lines (0..len-1) are checked strictly without expected_head;
+                # the trailing Receipt line uses expected_head because Ed25519 signature
+                # verification is delegated to BD-289 (B3D-WP-03-09).
+                head_arg = pinned_head if k == len(lines) - 1 else None
+                for _ in range(8):
+                    pos = rng.randrange(len(ln))
+                    orig = ln[pos]
+                    ln[pos] = orig ^ 0x01
+                    if ln[pos] == ord("\n"):
+                        ln[pos] = orig ^ 0x02
+                    p = d / "tamper.ndjson"
+                    mod = list(lines)
+                    mod[k] = bytes(ln)
+                    p.write_bytes(b"\n".join(mod) + b"\n")
+                    try:
+                        verify_chain(p, d / "info", expected_head=head_arg)
+                        raise AssertionError(f"tamper at line {k} pos {pos} was accepted")
+                    except RefusalError as exc:
+                        assert exc.code == 218
+                        m_line = re.search(r"line_(\d+)", exc.locator)
+                        if m_line:
+                            fail_line = int(m_line.group(1))
+                            assert fail_line in (k, k + 1), f"tamper {k} failed at {fail_line}"
+                    ln[pos] = orig
+
+    def prop_pivot_monotonicity() -> None:
+        for q, m in [(5, 4), (12, 10), (40, 72)]:
+            f_crit = f_lower_quantile(0.05, q - 1, q * (m - 1))
+            _, r_zero = compute_rho_upper(f_crit * 0.5, q, m)
+            _, r_edge = compute_rho_upper(f_crit, q, m)
+            assert r_zero == 0.0 and r_edge == 0.0
+            prev_r = 0.0
+            for step in range(1, 25):
+                f_val = f_crit * (1.0 + step * 0.25)
+                _, r_cur = compute_rho_upper(f_val, q, m)
+                assert r_cur >= prev_r, f"non-monotone at q={q} m={m} f={f_val}"
+                prev_r = r_cur
+
+    return {
+        "p8_golden_137b": p8_golden_137b,
+        "ratio_lowest_terms": ratio_lowest_terms,
+        "neg_zero_and_nan": neg_zero_and_nan,
+        "blake3_derive_key_vectors": blake3_derive_key_vectors,
+        "receipt_manifest_binding": receipt_manifest_binding,
+        "status_p_forms": status_p_forms,
+        "info_set_is_content_sha256": info_set_is_content_sha256,
+        "archive_digest_not_bd115_218": archive_digest_not_bd115_218,
+        "archive_truncate_min_m": archive_truncate_min_m,
+        "tool_home_bootchain": tool_home_bootchain,
+        "ids_from_ids_csv": ids_from_ids_csv,
+        "line_digest_context": line_digest_context,
+        "seq0_prev_zero": seq0_prev_zero,
+        "bootrecord_is_hex": bootrecord_is_hex,
+        "bootline_key_order": bootline_key_order,
+        "baseline_same_batch_same_info": baseline_same_batch_same_info,
+        "receipt_binds_head": receipt_binds_head,
+        "question_id_context": question_id_context,
+        "verify_seq_gap_218": verify_seq_gap_218,
+        "verify_broken_prev_218": verify_broken_prev_218,
+        "verify_edited_line_218": verify_edited_line_218,
+        "late_receipt_225": late_receipt_225,
+        "fpivot_kat_q40": fpivot_kat_q40,
+        "fpivot_kat_q50": fpivot_kat_q50,
+        "rho_hat_form": rho_hat_form,
+        "out_of_span_rate": out_of_span_rate,
+        "prop_byte_identical_reencode": prop_byte_identical_reencode,
+        "prop_tamper_localisation": prop_tamper_localisation,
+        "prop_pivot_monotonicity": prop_pivot_monotonicity,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="BD-116 FMT-BOOTCHAIN-1 stdlib registrar")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_st = sub.add_parser("selftest", help="Run one named self-test or 'all'")
+    p_st.add_argument("case", nargs="?", default="all")
+
+    p_wg = sub.add_parser("write-goldens", help="Generate deterministic golden bundle")
+    p_wg.add_argument("--out", required=True, type=Path)
+
+    p_ver = sub.add_parser("verify", help="Verify an FMT-BOOTCHAIN-1 NDJSON chain")
+    p_ver.add_argument("--chain", required=True, type=Path)
+    p_ver.add_argument("--info-dir", required=True, type=Path)
+    p_ver.add_argument("--availability", type=Path)
+    p_ver.add_argument("--bd115-receipts", type=Path)
+    p_ver.add_argument("--ids-csv", type=Path)
+    p_ver.add_argument("--expected-head")
+
+    p_ad = sub.add_parser("archive-drill", help="Run exact F-pivot archive drill")
+    p_ad.add_argument("--archive-dir", required=True, type=Path)
+    p_ad.add_argument("--ids-csv", required=True, type=Path)
+    p_ad.add_argument("--bd115-receipts", required=True, type=Path)
+    p_ad.add_argument("--spans-json", type=Path)
+    p_ad.add_argument("--out", type=Path)
+
+    p_dp = sub.add_parser("daily-push", help="Commit/push chain and append GitReceive Receipt")
+    p_dp.add_argument("--repo", required=True, type=Path)
+    p_dp.add_argument("--chain-rel", required=True)
+    p_dp.add_argument("--remote", default="origin")
+    p_dp.add_argument("--refname", default="refs/heads/bootchain")
+    p_dp.add_argument("--token-hook", required=True, nargs=argparse.REMAINDER)
+
+    args = parser.parse_args(argv)
+    try:
+        if args.cmd == "selftest":
+            cases = _selftest_cases()
+            if args.case == "all":
+                for name, fn in cases.items():
+                    fn()
+                    print(f"ok {name}")
+                print(f"selftest result: ok. {len(cases)} passed; 0 failed")
+                return 0
+            if args.case not in cases:
+                print(f"unknown selftest case: {args.case}", file=sys.stderr)
+                return 2
+            cases[args.case]()
+            print(f"ok {args.case}")
+            return 0
+
+        if args.cmd == "write-goldens":
+            res = build_golden_bundle(args.out)
+            print(encode_str(res))
+            return 0
+
+        if args.cmd == "verify":
+            avail = decode_strict(args.availability.read_bytes().strip()) if args.availability else None
+            allowed = (
+                set(decode_strict(args.bd115_receipts.read_bytes().strip()))
+                if args.bd115_receipts
+                else None
+            )
+            ids_tbl = parse_ids_csv(args.ids_csv.read_text(encoding="utf-8")) if args.ids_csv else None
+            res = verify_chain(
+                args.chain,
+                args.info_dir,
+                availability=avail,
+                allowed_bd115=allowed,
+                ids_table=ids_tbl,
+                expected_head=args.expected_head,
+            )
+            print(encode_str(res))
+            return 0
+
+        if args.cmd == "archive-drill":
+            allowed = set(decode_strict(args.bd115_receipts.read_bytes().strip()))
+            spans = decode_strict(args.spans_json.read_bytes().strip()) if args.spans_json else None
+            res = run_archive_drill_dir(args.archive_dir, args.ids_csv, allowed, constant_spans=spans)
+            payload = encode_bytes(res) + b"\n"
+            if args.out:
+                args.out.parent.mkdir(parents=True, exist_ok=True)
+                args.out.write_bytes(payload)
+            sys.stdout.buffer.write(payload)
+            return 0
+
+        if args.cmd == "daily-push":
+            hook_cmd = list(args.token_hook)
+            if hook_cmd and hook_cmd[0] == "--":
+                hook_cmd = hook_cmd[1:]
+            if not hook_cmd:
+                raise ref218("bootchain.daily_push.hook", "empty --token-hook command")
+            res = daily_push(args.repo, args.chain_rel, args.remote, args.refname, hook_cmd)
+            print(encode_str(res))
+            return 0
+    except RefusalError as exc:
+        print(encode_str(exc.to_dict()), file=sys.stderr)
+        return exc.exit_code
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -14,6 +14,7 @@ pub mod dialects;
 pub mod leaves;
 pub mod licence;
 pub mod mirror;
+pub mod parity;
 pub mod quarantine;
 pub mod revoke;
 pub mod sources;

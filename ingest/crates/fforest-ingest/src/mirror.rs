@@ -13,6 +13,7 @@
 pub mod cas;
 pub mod identity;
 pub mod perturb;
+pub mod subexit;
 
 pub use cas::{CasStore, IngestCasStore, PublishFault, PublishHooks};
 pub use identity::{MirrorContact, decode_mirror_identity_toml, publisher_of, resolve_contact};

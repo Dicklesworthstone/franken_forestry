@@ -863,3 +863,31 @@ fn temp_workspaces_load_through_cargo_metadata() {
         ]
     );
 }
+
+#[test]
+fn inv_lb5_plant_also_refuses_522() {
+    // Second witness required by BD-124 / B3D-WP-04-32 (3): a main crate depending on
+    // ingest/fforest-geo or a main lock carrying an external geo crate refuses 522.
+    let mut with_geo_dep = clean();
+    with_geo_dep[0].members[2]
+        .deps
+        .push(path_dep("fforest-geo", "ingest/fforest-geo"));
+    let f_dep = evaluate(&with_geo_dep, &as_set());
+    assert!(
+        !f_dep.is_empty(),
+        "expected ClosureCrossing (522) for main -> ingest/fforest-geo"
+    );
+
+    let mut with_ext_geo = clean();
+    with_ext_geo[0]
+        .lock
+        .push(pkg("geo-types", "0.7.15", Some(CRATES_IO)));
+    let f_ext = evaluate(&with_ext_geo, &as_set());
+    assert!(
+        !f_ext.is_empty(),
+        "expected ClosureCrossing (522) for external geo crate in main lock"
+    );
+    assert_eq!(CROSSING_REFUSAL, "FFOREST-REF-522 ClosureCrossing");
+    assert!(f_dep.iter().any(|f| f.code == 522));
+    assert!(f_ext.iter().any(|f| f.code == 522));
+}

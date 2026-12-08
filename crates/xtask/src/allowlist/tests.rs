@@ -1807,3 +1807,78 @@ fn gate_measure_uses_active_row() {
     assert_eq!(measured(&m1, "main_crates"), ("11".to_owned(), true));
     assert!(gate_measure(&root, "M9", &[], &no_controls).is_err());
 }
+
+// ------------------------------------------------------------------------------------------------ INV-LB-5 (BD-124, B3D-WP-04-32)
+
+#[test]
+fn inv_lb5_main_crate_with_geo_dep_refuses_523() {
+    let mut main = M01_MAIN.to_vec();
+    main.push("fforest-geo");
+    let root = tree(
+        "inv-lb5-geo-in-main",
+        &main,
+        &["fforest-geo", "fforest-ingest"],
+        &[("xtask", "xtask")],
+        &committed(),
+    );
+    let outcome = check(&root).expect("allowlist check yields Outcome");
+    assert!(
+        outcome.refusals.iter().any(|r| r.code == Some(REFUSAL_CODE)),
+        "expected FFOREST-REF-523, got {:?}",
+        outcome.refusals
+    );
+    let (code, _, err) = report(&Ok(outcome));
+    assert_eq!(code, EXIT_CODE);
+    assert!(err.contains("FFOREST-REF-523"), "stderr={err}");
+    assert!(err.contains("fforest-geo"), "stderr={err}");
+}
+
+#[test]
+fn inv_lb5_main_crate_with_tiff_refuses_523() {
+    let mut main = M01_MAIN.to_vec();
+    main.push("tiff");
+    let root = tree(
+        "inv-lb5-tiff-in-main",
+        &main,
+        &["fforest-geo", "fforest-ingest"],
+        &[("xtask", "xtask")],
+        &committed(),
+    );
+    let outcome = check(&root).expect("allowlist check yields Outcome");
+    assert!(
+        outcome.refusals.iter().any(|r| r.code == Some(REFUSAL_CODE)),
+        "expected FFOREST-REF-523, got {:?}",
+        outcome.refusals
+    );
+    let (code, _, err) = report(&Ok(outcome));
+    assert_eq!(code, EXIT_CODE);
+    assert!(err.contains("FFOREST-REF-523"), "stderr={err}");
+    assert!(err.contains("tiff"), "stderr={err}");
+}
+
+#[test]
+fn check_allowlist_prints_main_crates() {
+    let res = check(&repo());
+    let outcome = res.as_ref().expect("repo allowlist check ok");
+    assert!(outcome.refusals.is_empty(), "refusals={:?}", outcome.refusals);
+    let banned = ["fforest-geo", "fforest-ingest", "tiff", "geo", "gdal", "proj", "shapefile", "las"];
+    for b in banned {
+        assert!(
+            !outcome.main.iter().any(|c| c == b),
+            "forbidden geometry crate `{b}` found in main: {:?}",
+            outcome.main
+        );
+    }
+    assert!(outcome.ingest.iter().any(|c| c == "fforest-geo"));
+    assert!(outcome.ingest.iter().any(|c| c == "fforest-ingest"));
+    let (code, out, _) = report(&res);
+    assert_eq!(code, 0);
+    let main_line = out
+        .lines()
+        .find(|l| l.starts_with("main: "))
+        .expect("report prints main crate list");
+    assert!(main_line.contains("fforest-landbase"), "main_line={main_line}");
+    for b in ["fforest-geo", "fforest-ingest", "tiff", "gdal", "proj", "shapefile"] {
+        assert!(!main_line.contains(b), "unexpected `{b}` in {main_line}");
+    }
+}

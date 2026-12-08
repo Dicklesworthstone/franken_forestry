@@ -1653,6 +1653,8 @@ pub fn report(result: &Result<Outcome, AllowError>) -> (u8, String, String) {
                     o.ingest.len(),
                     o.experimental.len()
                 );
+                let _ = writeln!(out, "main: {}", o.main.join(", "));
+                let _ = writeln!(out, "ingest: {}", o.ingest.join(", "));
                 0
             } else {
                 for r in &o.refusals {

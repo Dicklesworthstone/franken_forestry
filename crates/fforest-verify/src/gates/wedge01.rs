@@ -1,0 +1,1336 @@
+//! §5.2 `GATE-WEDGE-01` M0 wedge data-sufficiency gate evaluator, §14.1/§14.4 pair-count
+//! predicate, TTPT suppression-share calculator, unseeded `FMT-GATE-1` row registration guard,
+//! canonical P-8 `WedgeScopeDoc`, `KILL-DATA-01` `KillAssessment` delegation, and `BET-5` ADR
+//! renderer (`BD-331`, layer T under `t-layer`, `B3D-WP-00F-a`, `B3D-WP-03-14`, `-37`, `-58`,
+//! `B3D-WP-04-40`, `B3D-WP-08-11`, `B3D-WP-10-40`, `-41`, `-42`, `-43`).
+//!
+//! Completes the fourth and final M0 Data exit gate (§40.2: `GATE-DATA-01`, `GATE-DATA-02`,
+//! `GATE-WEDGE-01`, `GATE-INT-FSQL-02`). Delegates `KILL-DATA-01` branch evaluation directly to
+//! [`super::kill_data::evaluate_kd01`] and `FMT-GATE-1` registration to
+//! [`super::data01::register_run_slot_in_memory`].
+//!
+//! Confinement invariants:
+//! - Layer T pure evaluator: zero `unsafe`, zero `fforest-ledger`, zero filesystem I/O, zero OS
+//!   subprocess spawning, zero wall-clock reads, zero floating-point arithmetic.
+//! - Counts-only egress (`INV-DATA-2`, `FFOREST-REF-252`): no `PLT_CN`, `PREV_PLT_CN`, `CN`, or
+//!   coordinate column ever leaves ingest or appears in the serialized gate measurements.
+//! - Zero LDAF swap (`ADR-DATA-02`): `ldaf.quarterly` stays strictly `ValidationOnly` on every
+//!   branch.
+//! - Never files a canonical `docs/delivery/gates/GATE-WEDGE-01/` record or `docs/adr/BET-5.md`
+//!   while live `BD-114` FIADB/TTPT snapshots, `BD-179` fact receipts, and owner `OPEN-DATA-1`
+//!   W. LA thresholds remain pending.
+
+use std::collections::BTreeSet;
+
+use fforest_core::assurance::{ClaimType, FMT_GATEREC_DOMAIN, GateDef, Verdict};
+use fforest_core::canonical::{self, Canonical, Value, obj};
+use fforest_core::evidence_outcome::EvidenceOutcome;
+use fforest_core::ids::{Digest32, GateRecordId, Milestone, Sha256, SnapshotId};
+use fforest_core::refusal::{
+    REF_218, REF_240, REF_252, REF_254, REF_257, REF_258, REF_259, Refusal,
+};
+use fforest_core::units::EvidenceClass;
+
+pub use super::data01::{RegisterOutcome, register_run_slot_in_memory};
+pub use super::kill_data::{
+    KILL_DATA_01_ID, Kd01Evaluation, Kd01Input, KillAssessmentArtifact, LaBranchStatus,
+    LaThresholds, LdafRole, OpenData1QueryLog, PriceSourcePolicy, TX_MIN_COUNTIES, TX_MIN_PAIRS,
+    TtptIssue, TtptIssueStatus, TtptRedactedShare, evaluate_kd01,
+};
+
+/// Canonical gate identifier (unseeded at commit 1; registered by `BD-331`, `B3D-WP-10-43`).
+pub const GATE_WEDGE_01_ID: &str = "GATE-WEDGE-01";
+/// Section owner reference (`§2`, `B3D-WP-10-43`).
+pub const GATE_WEDGE_01_OWNER: &str = "2";
+/// M0 run slot scope (`B3D-WP-10-43`).
+pub const GATE_WEDGE_01_SCOPE: &str = "wedge";
+/// Verbatim §36 register line threshold text.
+pub const GATE_WEDGE_01_THRESHOLD: &str =
+    "Pinned EVALID: >= 20 TX counties, >= 200 §14 pairs; last 2 expected TTPT issues <= 50% suppressed (M0)";
+/// Minimum inclusive `MEASYEAR` under the §14.1/§14.4 predicate (`B3D-WP-10-41`).
+pub const PAIR_MIN_MEASYEAR: u16 = 2015;
+/// Maximum inclusive `MEASYEAR` under the §14.1/§14.4 predicate (`B3D-WP-10-41`).
+pub const PAIR_MAX_MEASYEAR: u16 = 2025;
+/// Planted-stand `STDORGCD` filter (`B3D-WP-10-41`).
+pub const PLANTED_STDORGCD: u8 = 1;
+/// Loblolly pine `FORTYPCD` filter (`B3D-WP-10-41`).
+pub const LOBLOLLY_FORTYPCD: u16 = 161;
+/// TX FIPS state code (`STATECD`).
+pub const STATECD_TX: u16 = 48;
+/// LA FIPS state code (`STATECD`).
+pub const STATECD_LA: u16 = 22;
+
+fn r218(loc: &str) -> Refusal {
+    Refusal::at(REF_218, loc).expect("built-in refusal 218")
+}
+
+fn r240(loc: &str) -> Refusal {
+    Refusal::at(REF_240, loc).expect("built-in refusal 240")
+}
+
+fn r252(loc: &str) -> Refusal {
+    Refusal::at(REF_252, loc).expect("built-in refusal 252")
+}
+
+fn r254(loc: &str) -> Refusal {
+    Refusal::at(REF_254, loc).expect("built-in refusal 254")
+}
+
+fn r257(loc: &str) -> Refusal {
+    Refusal::at(REF_257, loc).expect("built-in refusal 257")
+}
+
+fn r258(loc: &str) -> Refusal {
+    Refusal::at(REF_258, loc).expect("built-in refusal 258")
+}
+
+fn r259(loc: &str) -> Refusal {
+    Refusal::at(REF_259, loc).expect("built-in refusal 259")
+}
+
+/// One current-visit FIADB condition row evaluated inside the ingest/gate pair counter
+/// (`B3D-WP-10-41`). Plot identifiers (`plt_cn`, `prev_plt_cn`) are consumed **only** for exact
+/// pair deduplication and never emitted in any output struct.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FiaConditionRow {
+    pub state_cd: u16,
+    pub state: String,
+    pub county_cd: u16,
+    pub is_east_tx: bool,
+    pub is_w_la: bool,
+    pub evalid: String,
+    pub plt_cn: String,
+    pub prev_plt_cn: String,
+    pub stdorgcd: u8,
+    pub fortypcd: u16,
+    /// `REMPER` in exact integer thousandths of a year (strictly `> 0` required; zero `f64`).
+    pub remper_thousandths: i64,
+    pub measyear: u16,
+}
+
+/// Aggregate-only FIA pair and county-cluster counts emitted by [`count_fia_pairs`].
+/// Carries zero `PLT_CN`, `CN`, or coordinate fields (`INV-DATA-2`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FiaCountSummary {
+    pub pinned_evalid: String,
+    /// TX statewide county clusters (`(48, COUNTYCD)` with `>= 1` valid pair).
+    pub tx_counties: u64,
+    /// TX statewide deduplicated valid pairs `(state, PLT_CN, PREV_PLT_CN)`.
+    pub tx_valid_pairs: u64,
+    /// Sorted 5-digit integer FIPS codes (`state_cd * 1000 + county_cd`) with valid pairs.
+    pub tx_county_fips: Vec<String>,
+    /// Separate East TX subtotal.
+    pub east_tx_counties: u64,
+    pub east_tx_valid_pairs: u64,
+    pub east_tx_county_fips: Vec<String>,
+    /// Separate W. LA subtotal (`B3D-WP-03-58 (1)`).
+    pub w_la_counties: u64,
+    pub w_la_valid_pairs: u64,
+    pub w_la_county_fips: Vec<String>,
+}
+
+fn format_fips(state_cd: u16, county_cd: u16) -> String {
+    format!("{state_cd:02}{county_cd:03}")
+}
+
+/// Verify that a query result table mixes zero `EVALID`s; any distinct `EVALID != pinned_evalid`
+/// refuses `FFOREST-REF-257` (exit 3).
+pub fn check_single_evalid(
+    pinned_evalid: &str,
+    observed_evalids: &[&str],
+) -> Result<(), Refusal> {
+    if pinned_evalid.trim().is_empty() || observed_evalids.is_empty() {
+        return Err(r257("gates.wedge01.evalid.missing"));
+    }
+    for &ev in observed_evalids {
+        if ev != pinned_evalid {
+            return Err(r257("gates.wedge01.evalid.mixed"));
+        }
+    }
+    Ok(())
+}
+
+/// Apply the exact §14.1/§14.4 pair predicate (`B3D-WP-10-41`):
+/// - plot belongs to `pinned_evalid` (other rows excluded; use [`check_single_evalid`] when a
+///   query claims to return a single EVALID);
+/// - at least one current-visit condition has `STDORGCD == 1`, `FORTYPCD == 161`,
+///   `REMPER > 0`, `MEASYEAR` in `[2015, 2025]`, non-empty `plt_cn` and `prev_plt_cn`;
+/// - deduplicated once per `(state, plt_cn, prev_plt_cn)`;
+/// - county cluster `(state_cd, county_cd)` counted only when it contains `>= 1` valid pair;
+/// - TX counts are statewide, with East TX and W. LA reported as separate subtotals.
+pub fn count_fia_pairs(
+    pinned_evalid: &str,
+    rows: &[FiaConditionRow],
+) -> Result<FiaCountSummary, Refusal> {
+    if pinned_evalid.trim().is_empty() {
+        return Err(r257("gates.wedge01.evalid.empty"));
+    }
+    let mut tx_pairs: BTreeSet<(&str, &str, &str)> = BTreeSet::new();
+    let mut tx_fips: BTreeSet<String> = BTreeSet::new();
+    let mut east_tx_pairs: BTreeSet<(&str, &str, &str)> = BTreeSet::new();
+    let mut east_tx_fips: BTreeSet<String> = BTreeSet::new();
+    let mut w_la_pairs: BTreeSet<(&str, &str, &str)> = BTreeSet::new();
+    let mut w_la_fips: BTreeSet<String> = BTreeSet::new();
+
+    for row in rows {
+        let qualifies = row.evalid == pinned_evalid
+            && row.stdorgcd == PLANTED_STDORGCD
+            && row.fortypcd == LOBLOLLY_FORTYPCD
+            && row.remper_thousandths > 0
+            && (PAIR_MIN_MEASYEAR..=PAIR_MAX_MEASYEAR).contains(&row.measyear)
+            && !row.plt_cn.is_empty()
+            && !row.prev_plt_cn.is_empty();
+        if !qualifies {
+            continue;
+        }
+        let key = (
+            row.state.as_str(),
+            row.plt_cn.as_str(),
+            row.prev_plt_cn.as_str(),
+        );
+        let fips = format_fips(row.state_cd, row.county_cd);
+        if row.state_cd == STATECD_TX {
+            tx_pairs.insert(key);
+            tx_fips.insert(fips.clone());
+            if row.is_east_tx {
+                east_tx_pairs.insert(key);
+                east_tx_fips.insert(fips);
+            }
+        } else if row.state_cd == STATECD_LA && row.is_w_la {
+            w_la_pairs.insert(key);
+            w_la_fips.insert(fips);
+        }
+    }
+
+    Ok(FiaCountSummary {
+        pinned_evalid: pinned_evalid.to_owned(),
+        tx_counties: tx_fips.len() as u64,
+        tx_valid_pairs: tx_pairs.len() as u64,
+        tx_county_fips: tx_fips.into_iter().collect(),
+        east_tx_counties: east_tx_fips.len() as u64,
+        east_tx_valid_pairs: east_tx_pairs.len() as u64,
+        east_tx_county_fips: east_tx_fips.into_iter().collect(),
+        w_la_counties: w_la_fips.len() as u64,
+        w_la_valid_pairs: w_la_pairs.len() as u64,
+        w_la_county_fips: w_la_fips.into_iter().collect(),
+    })
+}
+
+/// Quarantine classification for one TTPT qty cell (`B3D-WP-10-42`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TtptCellClass {
+    Emitted,
+    Redacted,
+    NotObservable,
+}
+
+/// One quarantined TTPT qty cell inspected by [`compute_ttpt_issue_share`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TtptCellRow {
+    /// True iff this cell belongs to the registered TTPT dialect's `product × region` table rows.
+    pub in_registered_product_region: bool,
+    pub raw_token: String,
+    pub class: TtptCellClass,
+    /// True if a caller/parser attempted to coerce a suppressed or absent token to numeric `0`.
+    pub coerced_to_zero: bool,
+}
+
+/// Compute exact TTPT suppression share (`Redacted ÷ (Emitted + Redacted + NotObservable)`)
+/// over **only** registered `product × region` qty cells (`B3D-WP-10-42`).
+///
+/// Any suppressed token (e.g. `"*"`) not classified as `Redacted`, or any `coerced_to_zero == true`,
+/// refuses `FFOREST-REF-254` (exit 3).
+pub fn compute_ttpt_issue_share(
+    rows: &[TtptCellRow],
+    suppressed_tokens: &[&str],
+) -> Result<TtptRedactedShare, Refusal> {
+    let mut emitted = 0u64;
+    let mut redacted = 0u64;
+    let mut not_observable = 0u64;
+    for row in rows {
+        if !row.in_registered_product_region {
+            continue;
+        }
+        let is_suppressed = suppressed_tokens.contains(&row.raw_token.as_str());
+        if row.coerced_to_zero || (is_suppressed && row.class != TtptCellClass::Redacted) {
+            return Err(r254("gates.wedge01.ttpt.suppressed_coerced_to_zero"));
+        }
+        match row.class {
+            TtptCellClass::Emitted => emitted += 1,
+            TtptCellClass::Redacted => redacted += 1,
+            TtptCellClass::NotObservable => not_observable += 1,
+        }
+    }
+    Ok(TtptRedactedShare::new(redacted, emitted, not_observable))
+}
+
+/// Snapshot pin verification record for a `BD-114` snapshot (`FFOREST-REF-258`, exit 6).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SnapshotPinCheck {
+    pub source_id: String,
+    pub expected_sha256: Sha256,
+    pub observed_sha256: Option<Sha256>,
+    pub expected_volume_edition: Option<String>,
+    pub observed_volume_edition: Option<String>,
+    pub manifest_release: String,
+    pub vintage_tag: String,
+}
+
+/// Check that a required `BD-114` snapshot is present, has matching volume edition, and has
+/// `vintage_tag == manifest_release` (else `FFOREST-REF-258`, exit 6), and matches content SHA-256
+/// (else `FFOREST-REF-218`, exit 8).
+pub fn check_snapshot_pin(pin: &SnapshotPinCheck) -> Result<(), Refusal> {
+    let Some(obs_sha) = pin.observed_sha256 else {
+        return Err(r258("gates.wedge01.snapshot.missing"));
+    };
+    if pin.vintage_tag != pin.manifest_release {
+        return Err(r258("gates.wedge01.snapshot.vintage_mismatch"));
+    }
+    if pin.expected_volume_edition != pin.observed_volume_edition {
+        return Err(r258("gates.wedge01.snapshot.volume_edition_mismatch"));
+    }
+    if obs_sha != pin.expected_sha256 {
+        return Err(r218("gates.wedge01.snapshot.sha256_mismatch"));
+    }
+    Ok(())
+}
+
+/// Verify that serialized gate outputs carry counts only and zero plot/coordinate tokens
+/// (`INV-DATA-2`, `FFOREST-REF-252`, exit 7).
+pub fn check_counts_only_hygiene(serialized: &[u8]) -> Result<(), Refusal> {
+    let text = std::str::from_utf8(serialized)
+        .map_err(|_| r218("gates.wedge01.hygiene.utf8"))?
+        .to_ascii_lowercase();
+    for forbidden in [
+        "\"plt_cn\"",
+        "\"prev_plt_cn\"",
+        "\"prev_tre_cn\"",
+        "\"cn\"",
+        "\"lat\"",
+        "\"lon\"",
+        "\"latitude\"",
+        "\"longitude\"",
+    ] {
+        if text.contains(forbidden) {
+            return Err(r252("gates.wedge01.hygiene.plot_or_coord_leaked"));
+        }
+    }
+    Ok(())
+}
+
+/// Frozen wedge geography selected by `GATE-WEDGE-01` (`B3D-WP-10-43`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FiaGeography {
+    EastTxWLa,
+    EastTxOnly,
+    PooledGulfSouth,
+}
+
+impl FiaGeography {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::EastTxWLa => "EastTxWLa",
+            Self::EastTxOnly => "EastTxOnly",
+            Self::PooledGulfSouth => "PooledGulfSouth",
+        }
+    }
+}
+
+/// Frozen Southern stumpage price mode (`B3D-WP-10-43`). Never swaps to LDAF (`ADR-DATA-02`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PriceMode {
+    Current,
+    FrozenReplay,
+}
+
+impl PriceMode {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Current => "Current",
+            Self::FrozenReplay => "FrozenReplay",
+        }
+    }
+}
+
+/// Canonical P-8 wedge scope document embedded in `GATE-WEDGE-01` `measurements`
+/// (`B3D-WP-10-43`, consumed by `BD-332`, `BD-335`, `BD-330`, `BD-349`, and `BD-131`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WedgeScopeDoc {
+    pub evalids: Vec<String>,
+    pub volume_edition: String,
+    pub effective_release: String,
+    pub fia_geography: FiaGeography,
+    pub counties: Vec<String>,
+    pub ttpt_issues: Vec<(String, Sha256)>,
+    pub price_mode: PriceMode,
+    pub county_count: u64,
+    pub pair_count: u64,
+    pub kill_fired: bool,
+}
+
+impl Canonical for WedgeScopeDoc {
+    fn to_value(&self) -> Value {
+        let issues = Value::Array(
+            self.ttpt_issues
+                .iter()
+                .map(|(rel, sha)| Value::Array(vec![Value::str(rel), sha.to_value()]))
+                .collect(),
+        );
+        obj([
+            ("counties", self.counties.to_value()),
+            ("county_count", Value::Int(i128::from(self.county_count))),
+            ("effective_release", Value::str(&self.effective_release)),
+            ("evalids", self.evalids.to_value()),
+            ("fia_geography", Value::str(self.fia_geography.as_str())),
+            ("kill_fired", Value::Bool(self.kill_fired)),
+            ("pair_count", Value::Int(i128::from(self.pair_count))),
+            ("price_mode", Value::str(self.price_mode.as_str())),
+            ("ttpt_issues", issues),
+            ("volume_edition", Value::str(&self.volume_edition)),
+        ])
+    }
+
+    fn from_value(value: &Value) -> Result<Self, canonical::Error> {
+        canonical::require_fields(
+            value,
+            &[
+                "counties",
+                "county_count",
+                "effective_release",
+                "evalids",
+                "fia_geography",
+                "kill_fired",
+                "pair_count",
+                "price_mode",
+                "ttpt_issues",
+                "volume_edition",
+            ],
+        )?;
+        let fia_s = String::from_value(value.get("fia_geography").expect("validated"))?;
+        let fia_geography = match fia_s.as_str() {
+            "EastTxWLa" => FiaGeography::EastTxWLa,
+            "EastTxOnly" => FiaGeography::EastTxOnly,
+            "PooledGulfSouth" => FiaGeography::PooledGulfSouth,
+            _ => return Err(canonical::Error::new(0, "invalid fia_geography")),
+        };
+        let pm_s = String::from_value(value.get("price_mode").expect("validated"))?;
+        let price_mode = match pm_s.as_str() {
+            "Current" => PriceMode::Current,
+            "FrozenReplay" => PriceMode::FrozenReplay,
+            _ => return Err(canonical::Error::new(0, "invalid price_mode")),
+        };
+        let Value::Array(raw_issues) = value.get("ttpt_issues").expect("validated") else {
+            return Err(canonical::Error::new(0, "ttpt_issues must be array"));
+        };
+        let mut ttpt_issues = Vec::with_capacity(raw_issues.len());
+        for entry in raw_issues {
+            let Value::Array(pair) = entry else {
+                return Err(canonical::Error::new(0, "ttpt_issue entry must be array"));
+            };
+            if pair.len() != 2 {
+                return Err(canonical::Error::new(0, "ttpt_issue entry len != 2"));
+            }
+            ttpt_issues.push((String::from_value(&pair[0])?, Sha256::from_value(&pair[1])?));
+        }
+        Ok(Self {
+            evalids: Vec::<String>::from_value(value.get("evalids").expect("validated"))?,
+            volume_edition: String::from_value(value.get("volume_edition").expect("validated"))?,
+            effective_release: String::from_value(
+                value.get("effective_release").expect("validated"),
+            )?,
+            fia_geography,
+            counties: Vec::<String>::from_value(value.get("counties").expect("validated"))?,
+            ttpt_issues,
+            price_mode,
+            county_count: u64::from_value(value.get("county_count").expect("validated"))?,
+            pair_count: u64::from_value(value.get("pair_count").expect("validated"))?,
+            kill_fired: bool::from_value(value.get("kill_fired").expect("validated"))?,
+        })
+    }
+}
+
+/// Complete input bundle for evaluating `GATE-WEDGE-01` (`BD-331`, M0).
+#[derive(Clone, Debug)]
+pub struct GateWedge01Input {
+    /// Synthetic inputs refuse `FFOREST-REF-259` (exit 8) because claim is `Reconciliation`.
+    pub synthetic: bool,
+    /// `BD-099` provisional `OPEN-DATA-1` query log SHA-256 cited in inputs (`B3D-WP-03-14`).
+    pub provisional_log_sha256: Sha256,
+    /// Must be `true` (proving counts were recomputed under §14.1/§14.4, not copied verbatim).
+    pub counts_recomputed_under_s14: bool,
+    /// Recomputed `BD-331` FIA counts from [`count_fia_pairs`].
+    pub fia_counts: FiaCountSummary,
+    /// Optional Data Lead W. LA thresholds (`None` leaves LA branch `Untested`).
+    pub la_thresholds: Option<LaThresholds>,
+    /// `BD-179` effective release & volume edition (e.g. `"NSVB-2023-09"`).
+    pub volume_edition: String,
+    pub effective_release: String,
+    pub sqlite3_version: String,
+    pub sqlite3_sha256: Sha256,
+    pub query_sql_sha256: Sha256,
+    /// Required `BD-114` snapshot pins (optional; any failed pin refuses 258/218).
+    pub snapshot_pins: Vec<SnapshotPinCheck>,
+    /// True iff a required snapshot is currently `Pending` (missing -> `Verdict::Pending`).
+    pub missing_required_snapshot_pending: bool,
+    /// Last two (or more, chronological) expected bi-monthly TTPT issues.
+    pub ttpt_issues: Vec<TtptIssue>,
+    /// `(release, sha256)` pairs bound into [`WedgeScopeDoc::ttpt_issues`].
+    pub ttpt_issue_digests: Vec<(String, Sha256)>,
+    pub frozen_ttpt_snapshot: SnapshotId,
+    pub tx_sources: Vec<String>,
+    pub la_sources: Vec<String>,
+    pub gulf_south_sources: Vec<String>,
+    /// Accepted §36.1 decision-entry digest for the fallback branch taken (`B3D-WP-08-11`).
+    pub fallback_decision_entry: Option<Digest32>,
+    /// Optional failed fixture digest preserved as a regression on Fail (§36.2).
+    pub failed_fixture_digest: Option<Digest32>,
+}
+
+/// Complete deterministic output of evaluating `GATE-WEDGE-01`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct GateWedge01Evaluation {
+    pub verdict: Verdict,
+    pub kd01: Kd01Evaluation,
+    pub calibration_class: EvidenceClass,
+    pub current_prices_indeterminate: bool,
+    pub ldaf_role: LdafRole,
+    pub la_branch_status: LaBranchStatus,
+    pub scope_doc: WedgeScopeDoc,
+    pub dispositions: Vec<String>,
+    pub provisional_log_sha256: Sha256,
+    pub preserved_regression_fixture: Option<Digest32>,
+    pub measurements_p8: Vec<u8>,
+    pub measurements_digest: Digest32,
+}
+
+/// Render the canonical unseeded `FMT-GATE-1` TOML row for `GATE-WEDGE-01` (`B3D-WP-10-43`).
+pub fn render_wedge01_gate_toml() -> String {
+    format!(
+        "[[gate]]\nid = \"{GATE_WEDGE_01_ID}\"\nclaim = \"Reconciliation\"\nowner = \"{GATE_WEDGE_01_OWNER}\"\nthreshold = \"{GATE_WEDGE_01_THRESHOLD}\"\narms = [\"{KILL_DATA_01_ID}\"]\noperating_curve = []\n\n[[gate.runs]]\nmilestone = \"M0\"\nscope = \"{GATE_WEDGE_01_SCOPE}\"\n"
+    )
+}
+
+/// Register the unseeded `GATE-WEDGE-01` row in memory using `data01::register_run_slot_in_memory`,
+/// verifying `claim == Reconciliation`, `owner == "2"`, `arms == ["KILL-DATA-01"]`, no alpha,
+/// empty curve, zero `argv`, and single M0 `"wedge"` run slot (`240/8` otherwise).
+pub fn register_wedge01_row_in_memory(
+    existing: &mut Vec<GateDef>,
+    candidate_toml: &[u8],
+    has_exported_record: bool,
+) -> Result<RegisterOutcome, Refusal> {
+    let outcome =
+        register_run_slot_in_memory(existing, GATE_WEDGE_01_ID, candidate_toml, has_exported_record)?;
+    let row = existing
+        .iter()
+        .find(|g| g.id.as_str() == GATE_WEDGE_01_ID)
+        .ok_or_else(|| r240("gates.wedge01.register.missing_after_insert"))?;
+    if row.claim != ClaimType::Reconciliation
+        || row.owner.as_str() != GATE_WEDGE_01_OWNER
+        || row.arms.len() != 1
+        || row.arms[0].as_str() != KILL_DATA_01_ID
+        || row.alpha.is_some()
+        || !row.operating_curve.is_empty()
+    {
+        return Err(r240("gates.wedge01.register.spec_mismatch"));
+    }
+    Ok(outcome)
+}
+
+/// Evaluate `GATE-WEDGE-01` deterministically by delegating `KILL-DATA-01` to [`evaluate_kd01`].
+///
+/// - `synthetic == true` immediately refuses `FFOREST-REF-259` (exit 8).
+/// - `!counts_recomputed_under_s14` refuses `FFOREST-REF-218` (`B3D-WP-03-14`).
+/// - Any failed `snapshot_pins` entry refuses `258` (exit 6) or `218` (exit 8).
+/// - Never swaps `ldaf.quarterly` for TTPT (`ldaf_role` is structurally [`LdafRole::ValidationOnly`]).
+pub fn evaluate_gate_wedge_01(
+    input: &GateWedge01Input,
+) -> Result<GateWedge01Evaluation, Refusal> {
+    if input.synthetic {
+        return Err(r259("gates.wedge01.synthetic_input"));
+    }
+    if !input.counts_recomputed_under_s14 {
+        return Err(r218("gates.wedge01.provisional_counts_not_recomputed"));
+    }
+    if input.volume_edition.trim().is_empty() || input.effective_release.trim().is_empty() {
+        return Err(r258("gates.wedge01.missing_bd179_receipt_fields"));
+    }
+    for pin in &input.snapshot_pins {
+        check_snapshot_pin(pin)?;
+    }
+
+    let query_log = OpenData1QueryLog {
+        evalid: input.fia_counts.pinned_evalid.clone(),
+        sqlite3_version: input.sqlite3_version.clone(),
+        sqlite3_sha256: input.sqlite3_sha256,
+        query_sql_sha256: input.query_sql_sha256,
+        provisional: true, // matches OpenData1QueryLog schema while recomputed flag holds above
+        tx_counties: input.fia_counts.tx_counties,
+        tx_valid_pairs: input.fia_counts.tx_valid_pairs,
+        w_la_counties: input.fia_counts.w_la_counties,
+        w_la_valid_pairs: input.fia_counts.w_la_valid_pairs,
+        la_thresholds: input.la_thresholds,
+    };
+    let kd01_in = Kd01Input {
+        milestone: Milestone::M0,
+        query_log,
+        ttpt_issues: input.ttpt_issues.clone(),
+        frozen_ttpt_snapshot: input.frozen_ttpt_snapshot,
+        tx_sources: input.tx_sources.clone(),
+        la_sources: input.la_sources.clone(),
+        gulf_south_sources: input.gulf_south_sources.clone(),
+    };
+    let kd01 = evaluate_kd01(&kd01_in, false)?;
+
+    let fia_geography = if kd01.fallback.pooled_gulf_south {
+        FiaGeography::PooledGulfSouth
+    } else if kd01.fallback.east_tx_only {
+        FiaGeography::EastTxOnly
+    } else {
+        FiaGeography::EastTxWLa
+    };
+    let (price_mode, current_prices_indeterminate, ldaf_role) = match &kd01.fallback.price_policy {
+        PriceSourcePolicy::LiveTtpt { ldaf_role } => (PriceMode::Current, false, *ldaf_role),
+        PriceSourcePolicy::FrozenTtptReplay {
+            current_prices_indeterminate,
+            ldaf_role,
+            ..
+        } => (
+            PriceMode::FrozenReplay,
+            *current_prices_indeterminate,
+            *ldaf_role,
+        ),
+    };
+
+    let mut counties: BTreeSet<String> = BTreeSet::new();
+    match fia_geography {
+        FiaGeography::EastTxWLa => {
+            counties.extend(input.fia_counts.tx_county_fips.iter().cloned());
+            counties.extend(input.fia_counts.w_la_county_fips.iter().cloned());
+        }
+        FiaGeography::EastTxOnly => {
+            counties.extend(input.fia_counts.east_tx_county_fips.iter().cloned());
+        }
+        FiaGeography::PooledGulfSouth => {
+            counties.extend(input.fia_counts.tx_county_fips.iter().cloned());
+            counties.extend(input.fia_counts.w_la_county_fips.iter().cloned());
+        }
+    }
+
+    let verdict = if input.missing_required_snapshot_pending {
+        Verdict::Pending
+    } else if kd01.fired {
+        Verdict::Fail
+    } else {
+        Verdict::Pass
+    };
+
+    let mut dispositions = Vec::new();
+    if kd01.fired {
+        dispositions.push(format!(
+            "kill:{KILL_DATA_01_ID}:outcome:BlockedByData:geography:{}:price_mode:{}",
+            fia_geography.as_str(),
+            price_mode.as_str()
+        ));
+        if let Some(dec) = input.fallback_decision_entry {
+            dispositions.push(format!("decision_entry:{dec}"));
+        }
+    } else if verdict == Verdict::Pending {
+        dispositions.push("pending:missing_required_bd114_snapshot".to_owned());
+    } else {
+        dispositions.push(format!("kill:{KILL_DATA_01_ID}:not_fired"));
+    }
+
+    let scope_doc = WedgeScopeDoc {
+        evalids: vec![input.fia_counts.pinned_evalid.clone()],
+        volume_edition: input.volume_edition.clone(),
+        effective_release: input.effective_release.clone(),
+        fia_geography,
+        counties: counties.into_iter().collect(),
+        ttpt_issues: input.ttpt_issue_digests.clone(),
+        price_mode,
+        county_count: input.fia_counts.tx_counties,
+        pair_count: input.fia_counts.tx_valid_pairs,
+        kill_fired: kd01.fired,
+    };
+
+    let preserved_regression_fixture = if verdict == Verdict::Fail {
+        input.failed_fixture_digest
+    } else {
+        None
+    };
+
+    let meas_val = obj([
+        ("alpha_run", Value::Null),
+        ("calibration_class", kd01.fallback.calibration_class.to_value()),
+        (
+            "current_prices_indeterminate",
+            Value::Bool(current_prices_indeterminate),
+        ),
+        ("dispositions", dispositions.to_value()),
+        (
+            "east_tx_subtotal",
+            obj([
+                (
+                    "counties",
+                    Value::Int(i128::from(input.fia_counts.east_tx_counties)),
+                ),
+                (
+                    "valid_pairs",
+                    Value::Int(i128::from(input.fia_counts.east_tx_valid_pairs)),
+                ),
+            ]),
+        ),
+        ("gate", Value::str(GATE_WEDGE_01_ID)),
+        (
+            "kill_outcome",
+            match kd01.outcome {
+                Some(EvidenceOutcome::BlockedByData) => Value::str("BlockedByData"),
+                Some(other) => other.to_value(),
+                None => Value::Null,
+            },
+        ),
+        (
+            "la_branch_status",
+            Value::str(match kd01.la_status {
+                LaBranchStatus::Untested => "Untested",
+                LaBranchStatus::Passed => "Passed",
+                LaBranchStatus::Failed => "Failed",
+            }),
+        ),
+        ("ldaf_role", Value::str("ValidationOnly")),
+        ("n", Value::Int(i128::from(input.fia_counts.tx_valid_pairs))),
+        (
+            "preserved_regression_fixture",
+            preserved_regression_fixture.to_value(),
+        ),
+        (
+            "provisional_log_sha256",
+            input.provisional_log_sha256.to_value(),
+        ),
+        ("recomputed_under_s14", Value::Bool(true)),
+        ("synthetic", Value::Bool(false)),
+        ("verdict", verdict.to_value()),
+        (
+            "w_la_subtotal",
+            obj([
+                (
+                    "counties",
+                    Value::Int(i128::from(input.fia_counts.w_la_counties)),
+                ),
+                (
+                    "valid_pairs",
+                    Value::Int(i128::from(input.fia_counts.w_la_valid_pairs)),
+                ),
+            ]),
+        ),
+        ("wedge_scope", scope_doc.to_value()),
+    ]);
+    let measurements_p8 =
+        canonical::encode(&meas_val).map_err(|_| r218("gates.wedge01.measurements_p8"))?;
+    check_counts_only_hygiene(&measurements_p8)?;
+    let measurements_digest = Digest32::derive(FMT_GATEREC_DOMAIN, &measurements_p8);
+
+    Ok(GateWedge01Evaluation {
+        verdict,
+        calibration_class: kd01.fallback.calibration_class.clone(),
+        la_branch_status: kd01.la_status,
+        kd01,
+        current_prices_indeterminate,
+        ldaf_role,
+        scope_doc,
+        dispositions,
+        provisional_log_sha256: input.provisional_log_sha256,
+        preserved_regression_fixture,
+        measurements_p8,
+        measurements_digest,
+    })
+}
+
+/// Render the §36.1 bet-form Markdown for `docs/adr/BET-5.md` citing the canonical
+/// `GATE-WEDGE-01` [`GateRecordId`] (`B3D-WP-10-43`).
+pub fn render_bet5_adr_markdown(
+    gate_record_id: GateRecordId,
+    eval: &GateWedge01Evaluation,
+) -> String {
+    let status = match eval.verdict {
+        Verdict::Pass => "Confirmed (M0)",
+        Verdict::Fail => "Falsified — KILL-DATA-01 fallback active",
+        Verdict::Pending => "Pending",
+        Verdict::Indeterminate => "Indeterminate",
+        Verdict::NotApplicable => "NotApplicable",
+    };
+    format!(
+        "# BET-5: East TX / W. LA loblolly wedge data sufficiency\n\n\
+         - Gate: `GATE-WEDGE-01` (`BD-331`, M0, scope `wedge`)\n\
+         - GateRecordId: `{gate_record_id}`\n\
+         - Status: {status}\n\
+         - Geography: `{}`\n\
+         - Price mode: `{}` (LDAF role: `ValidationOnly`)\n\
+         - TX statewide counties: {}\n\
+         - TX statewide §14 pairs: {}\n\
+         - KILL-DATA-01 fired: {}\n\
+         - Provisional BD-099 query log SHA-256: `{}`\n",
+        eval.scope_doc.fia_geography.as_str(),
+        eval.scope_doc.price_mode.as_str(),
+        eval.scope_doc.county_count,
+        eval.scope_doc.pair_count,
+        eval.scope_doc.kill_fired,
+        eval.provisional_log_sha256,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use fforest_core::assurance::parse_gates_toml;
+    use fforest_core::ids::{PersonId, Principal, ReleaseId, RoleId, SourceId};
+    use fforest_core::sha256::sha256;
+    use fforest_core::snapshot::Snapshot;
+    use fforest_core::time::{CivilDate, ForestTime, TimeBounds, TimeEvidence, TimeSource, VintageRef};
+
+    use super::*;
+
+    fn notice_snapshot(source_str: &str, release_str: &str, body: &[u8]) -> Snapshot {
+        let source = SourceId::new(source_str).unwrap();
+        let vintage = VintageRef {
+            source: source.clone(),
+            tag: release_str.to_owned(),
+        };
+        let release = ReleaseId::new(release_str).unwrap();
+        let t = ForestTime::from_civil(CivilDate::new(2026, 3, 15).unwrap(), 0).unwrap();
+        let bounds = TimeBounds::new(
+            t,
+            t,
+            TimeEvidence {
+                source: TimeSource::Mirror,
+                receipt: None,
+            },
+        )
+        .unwrap();
+        let mirror = Principal::Human {
+            person: PersonId::new("mirror-role").unwrap(),
+            role: RoleId::new("fforest-mirror").unwrap(),
+        };
+        Snapshot::new(
+            source,
+            vintage,
+            release,
+            bounds,
+            sha256(body),
+            t,
+            sha256(b"terms"),
+            mirror,
+        )
+        .unwrap()
+    }
+
+    fn counts(tx_c: u64, tx_p: u64, la_c: u64, la_p: u64) -> FiaCountSummary {
+        let tx_fips: Vec<String> = (1..=tx_c).map(|i| format!("48{i:03}")).collect();
+        let la_fips: Vec<String> = (1..=la_c).map(|i| format!("22{i:03}")).collect();
+        FiaCountSummary {
+            pinned_evalid: "482025".to_owned(),
+            tx_counties: tx_c,
+            tx_valid_pairs: tx_p,
+            east_tx_counties: tx_c,
+            east_tx_valid_pairs: tx_p,
+            east_tx_county_fips: tx_fips.clone(),
+            tx_county_fips: tx_fips,
+            w_la_counties: la_c,
+            w_la_valid_pairs: la_p,
+            w_la_county_fips: la_fips,
+        }
+    }
+
+    fn base_input(tx_c: u64, tx_p: u64) -> GateWedge01Input {
+        GateWedge01Input {
+            synthetic: false,
+            provisional_log_sha256: sha256(b"bd099-provisional-open-data-1-log"),
+            counts_recomputed_under_s14: true,
+            fia_counts: counts(tx_c, tx_p, 8, 90),
+            la_thresholds: None,
+            volume_edition: "NSVB-2023-09".to_owned(),
+            effective_release: "2026-02-01".to_owned(),
+            sqlite3_version: "3.49.1".to_owned(),
+            sqlite3_sha256: sha256(b"sqlite3-3.49.1"),
+            query_sql_sha256: sha256(b"SELECT ..."),
+            snapshot_pins: Vec::new(),
+            missing_required_snapshot_pending: false,
+            ttpt_issues: vec![
+                TtptIssue {
+                    issue_id: "2026-01".to_owned(),
+                    status: TtptIssueStatus::Observed {
+                        share: TtptRedactedShare::new(40, 60, 0),
+                        archived: true,
+                    },
+                },
+                TtptIssue {
+                    issue_id: "2026-03".to_owned(),
+                    status: TtptIssueStatus::Observed {
+                        share: TtptRedactedShare::new(30, 70, 0),
+                        archived: false,
+                    },
+                },
+            ],
+            ttpt_issue_digests: vec![
+                ("2026-01".to_owned(), sha256(b"ttpt-2026-01")),
+                ("2026-03".to_owned(), sha256(b"ttpt-2026-03")),
+            ],
+            frozen_ttpt_snapshot: SnapshotId(Digest32([0x55; 32])),
+            tx_sources: vec!["fia.fiadb.tx.2026-02-01".to_owned()],
+            la_sources: vec!["fia.fiadb.la.2026-02-01".to_owned()],
+            gulf_south_sources: vec![
+                "fia.fiadb.tx.2026-02-01".to_owned(),
+                "fia.fiadb.la.2026-02-01".to_owned(),
+                "fia.fiadb.ms.2026-02-01".to_owned(),
+                "fia.fiadb.al.2026-02-01".to_owned(),
+            ],
+            fallback_decision_entry: Some(Digest32([0x77; 32])),
+            failed_fixture_digest: Some(Digest32([0x88; 32])),
+        }
+    }
+
+    fn cond_row(
+        state_cd: u16,
+        county_cd: u16,
+        plt: &str,
+        prev: &str,
+        evalid: &str,
+        remper_th: i64,
+        measyear: u16,
+    ) -> FiaConditionRow {
+        FiaConditionRow {
+            state_cd,
+            state: if state_cd == STATECD_TX {
+                "TX".to_owned()
+            } else {
+                "LA".to_owned()
+            },
+            county_cd,
+            is_east_tx: state_cd == STATECD_TX && county_cd <= 403,
+            is_w_la: state_cd == STATECD_LA && county_cd <= 115,
+            evalid: evalid.to_owned(),
+            plt_cn: plt.to_owned(),
+            prev_plt_cn: prev.to_owned(),
+            stdorgcd: 1,
+            fortypcd: 161,
+            remper_thousandths: remper_th,
+            measyear,
+        }
+    }
+
+    #[test]
+    fn wedge01_fia_pass_at_threshold() {
+        assert_eq!(evaluate_gate_wedge_01(&base_input(20, 200)).unwrap().verdict, Verdict::Pass);
+        assert_eq!(evaluate_gate_wedge_01(&base_input(19, 200)).unwrap().verdict, Verdict::Fail);
+        assert_eq!(evaluate_gate_wedge_01(&base_input(20, 199)).unwrap().verdict, Verdict::Fail);
+    }
+
+    #[test]
+    fn wedge01_tx_fail_selects_pooled_gulf_south() {
+        let ev = evaluate_gate_wedge_01(&base_input(19, 250)).unwrap();
+        assert_eq!(ev.verdict, Verdict::Fail);
+        assert_eq!(ev.scope_doc.fia_geography, FiaGeography::PooledGulfSouth);
+        assert!(matches!(ev.calibration_class, EvidenceClass::Transferred { .. }));
+    }
+
+    #[test]
+    fn wedge01_la_only_fail_keeps_east_tx() {
+        let mut inp = base_input(24, 300);
+        inp.la_thresholds = Some(LaThresholds {
+            min_counties: 10,
+            min_valid_pairs: 100,
+        });
+        let ev = evaluate_gate_wedge_01(&inp).unwrap();
+        assert_eq!(ev.verdict, Verdict::Fail);
+        assert_eq!(ev.la_branch_status, LaBranchStatus::Failed);
+        assert_eq!(ev.scope_doc.fia_geography, FiaGeography::EastTxOnly);
+    }
+
+    #[test]
+    fn wedge01_ttpt_both_over_half_freezes_replay() {
+        let mut inp = base_input(24, 300);
+        inp.ttpt_issues = vec![
+            TtptIssue {
+                issue_id: "2026-01".to_owned(),
+                status: TtptIssueStatus::Observed {
+                    share: TtptRedactedShare::new(51, 49, 0),
+                    archived: false,
+                },
+            },
+            TtptIssue {
+                issue_id: "2026-03".to_owned(),
+                status: TtptIssueStatus::Observed {
+                    share: TtptRedactedShare::new(51, 49, 0),
+                    archived: false,
+                },
+            },
+        ];
+        let ev = evaluate_gate_wedge_01(&inp).unwrap();
+        assert_eq!(ev.verdict, Verdict::Fail);
+        assert_eq!(ev.scope_doc.price_mode, PriceMode::FrozenReplay);
+        assert!(ev.current_prices_indeterminate);
+    }
+
+    #[test]
+    fn wedge01_ttpt_mixed_issue_case() {
+        for (a, b, expected) in [
+            (60u64, 40u64, Verdict::Pass),
+            (50, 51, Verdict::Pass),
+            (51, 51, Verdict::Fail),
+        ] {
+            let mut inp = base_input(24, 300);
+            inp.ttpt_issues = vec![
+                TtptIssue {
+                    issue_id: "2026-01".to_owned(),
+                    status: TtptIssueStatus::Observed {
+                        share: TtptRedactedShare::new(a, 100 - a, 0),
+                        archived: false,
+                    },
+                },
+                TtptIssue {
+                    issue_id: "2026-03".to_owned(),
+                    status: TtptIssueStatus::Observed {
+                        share: TtptRedactedShare::new(b, 100 - b, 0),
+                        archived: false,
+                    },
+                },
+            ];
+            let ev = evaluate_gate_wedge_01(&inp).unwrap();
+            assert_eq!(ev.verdict, expected, "shares ({a}, {b})");
+            assert_eq!(ev.kd01.ttpt_failed, expected == Verdict::Fail);
+        }
+    }
+
+    #[test]
+    fn wedge01_ttpt_suspended_counts_as_fail() {
+        let mut inp = base_input(24, 300);
+        inp.ttpt_issues[1] = TtptIssue {
+            issue_id: "2026-03".to_owned(),
+            status: TtptIssueStatus::Suspended {
+                notice_snapshot: Box::new(notice_snapshot(
+                    "tx.ttpt",
+                    "2026-03-notice",
+                    b"TTPT temporarily suspended",
+                )),
+            },
+        };
+        let ev = evaluate_gate_wedge_01(&inp).unwrap();
+        assert_eq!(ev.verdict, Verdict::Fail);
+        assert!(ev.kd01.ttpt_suspended);
+        assert_eq!(ev.scope_doc.price_mode, PriceMode::FrozenReplay);
+    }
+
+    #[test]
+    fn wedge01_pending_issue_neither() {
+        let mut inp = base_input(24, 300);
+        inp.ttpt_issues = vec![
+            TtptIssue {
+                issue_id: "2026-01".to_owned(),
+                status: TtptIssueStatus::Observed {
+                    share: TtptRedactedShare::new(80, 20, 0),
+                    archived: false,
+                },
+            },
+            TtptIssue {
+                issue_id: "2026-03".to_owned(),
+                status: TtptIssueStatus::Pending268,
+            },
+        ];
+        let ev = evaluate_gate_wedge_01(&inp).unwrap();
+        assert_eq!(ev.verdict, Verdict::Pass);
+        assert!(!ev.kd01.ttpt_suspended);
+        assert!(!ev.kd01.ttpt_two_consecutive_over_half);
+    }
+
+    #[test]
+    fn wedge01_la_thresholds_unset_untested() {
+        let ev = evaluate_gate_wedge_01(&base_input(20, 200)).unwrap();
+        assert_eq!(ev.la_branch_status, LaBranchStatus::Untested);
+        assert_eq!(ev.verdict, Verdict::Pass);
+        assert_eq!(evaluate_gate_wedge_01(&base_input(19, 200)).unwrap().verdict, Verdict::Fail);
+    }
+
+    #[test]
+    fn wedge01_fire_records_blocked_by_data() {
+        let ev = evaluate_gate_wedge_01(&base_input(18, 150)).unwrap();
+        assert_eq!(ev.kd01.outcome, Some(EvidenceOutcome::BlockedByData));
+        assert_eq!(
+            ev.kd01.assessment.as_ref().unwrap().assessment.outcome,
+            EvidenceOutcome::BlockedByData
+        );
+    }
+
+    #[test]
+    fn wedge01_no_ldaf_swap() {
+        for inp in [base_input(24, 300), base_input(15, 100)] {
+            let ev = evaluate_gate_wedge_01(&inp).unwrap();
+            assert_eq!(ev.ldaf_role, LdafRole::ValidationOnly);
+            assert!(
+                !std::str::from_utf8(&ev.measurements_p8)
+                    .unwrap()
+                    .contains("ldaf.quarterly")
+            );
+        }
+    }
+
+    #[test]
+    fn wedge01_suppressed_token_is_redacted() {
+        let ok = compute_ttpt_issue_share(
+            &[TtptCellRow {
+                in_registered_product_region: true,
+                raw_token: "*".to_owned(),
+                class: TtptCellClass::Redacted,
+                coerced_to_zero: false,
+            }],
+            &["*"],
+        )
+        .unwrap();
+        assert_eq!(ok.redacted_qty, 1);
+
+        let coerced = compute_ttpt_issue_share(
+            &[TtptCellRow {
+                in_registered_product_region: true,
+                raw_token: "*".to_owned(),
+                class: TtptCellClass::Emitted,
+                coerced_to_zero: true,
+            }],
+            &["*"],
+        )
+        .unwrap_err();
+        assert_eq!(coerced.code(), REF_254);
+        assert_eq!(coerced.exit().0, 3);
+    }
+
+    #[test]
+    fn wedge01_share_denominator() {
+        let rows = vec![
+            TtptCellRow {
+                in_registered_product_region: true,
+                raw_token: "*".to_owned(),
+                class: TtptCellClass::Redacted,
+                coerced_to_zero: false,
+            },
+            TtptCellRow {
+                in_registered_product_region: true,
+                raw_token: "*".to_owned(),
+                class: TtptCellClass::Redacted,
+                coerced_to_zero: false,
+            },
+            TtptCellRow {
+                in_registered_product_region: true,
+                raw_token: "32.50".to_owned(),
+                class: TtptCellClass::Emitted,
+                coerced_to_zero: false,
+            },
+            TtptCellRow {
+                in_registered_product_region: true,
+                raw_token: "NA".to_owned(),
+                class: TtptCellClass::NotObservable,
+                coerced_to_zero: false,
+            },
+            // Outside product x region -> excluded from denominator!
+            TtptCellRow {
+                in_registered_product_region: false,
+                raw_token: "*".to_owned(),
+                class: TtptCellClass::Redacted,
+                coerced_to_zero: false,
+            },
+        ];
+        let s = compute_ttpt_issue_share(&rows, &["*"]).unwrap();
+        assert_eq!((s.redacted_qty, s.emitted_qty, s.not_observable_qty), (2, 1, 1));
+        assert!(!s.exceeds_half()); // 2 / 4 == 1/2, not strictly > 1/2
+    }
+
+    #[test]
+    fn wedge01_pair_predicate() {
+        let rows = vec![
+            // Two qualifying current-visit conditions on same (TX, p1, p0) -> counts ONCE.
+            cond_row(48, 403, "p1", "p0", "482025", 5000, 2015),
+            cond_row(48, 403, "p1", "p0", "482025", 5000, 2015),
+            // Boundary MEASYEAR 2025 counts.
+            cond_row(48, 403, "p2", "p1", "482025", 1, 2025),
+            // Excluded: REMPER == 0, MEASYEAR 2014, MEASYEAR 2026, wrong EVALID.
+            cond_row(48, 403, "p3", "p0", "482025", 0, 2020),
+            cond_row(48, 403, "p4", "p0", "482025", 5000, 2014),
+            cond_row(48, 403, "p5", "p0", "482025", 5000, 2026),
+            cond_row(48, 403, "p6", "p0", "482024", 5000, 2020),
+        ];
+        let sum = count_fia_pairs("482025", &rows).unwrap();
+        assert_eq!(sum.tx_valid_pairs, 2);
+        assert_eq!(sum.tx_counties, 1);
+    }
+
+    #[test]
+    fn wedge01_cluster_needs_valid_pair() {
+        let rows = vec![
+            cond_row(48, 101, "p1", "p0", "482025", 0, 2020), // invalid REMPER
+            cond_row(48, 103, "p2", "p0", "482025", 4500, 2022), // valid
+        ];
+        let sum = count_fia_pairs("482025", &rows).unwrap();
+        assert_eq!(sum.tx_counties, 1);
+        assert_eq!(sum.tx_county_fips, vec!["48103".to_owned()]);
+    }
+
+    #[test]
+    fn wedge01_statewide_with_subtotals() {
+        let rows = vec![
+            cond_row(48, 403, "p1", "p0", "482025", 5000, 2020), // East TX
+            cond_row(48, 453, "p2", "p0", "482025", 5000, 2021), // Non-East TX
+            cond_row(22, 85, "p3", "p0", "482025", 5000, 2022),  // W. LA (Sabine Parish)
+        ];
+        let sum = count_fia_pairs("482025", &rows).unwrap();
+        assert_eq!((sum.tx_counties, sum.tx_valid_pairs), (2, 2));
+        assert_eq!((sum.east_tx_counties, sum.east_tx_valid_pairs), (1, 1));
+        assert_eq!((sum.w_la_counties, sum.w_la_valid_pairs), (1, 1));
+    }
+
+    #[test]
+    fn wedge01_register_row_before_run() {
+        let gates_toml = include_bytes!("../../../../registries/gates.toml");
+        let mut rows = parse_gates_toml("registries/gates.toml", gates_toml).unwrap();
+        assert!(rows.iter().all(|g| g.id.as_str() != GATE_WEDGE_01_ID));
+
+        let cand = render_wedge01_gate_toml();
+        let out = register_wedge01_row_in_memory(&mut rows, cand.as_bytes(), false).unwrap();
+        assert_eq!(out, RegisterOutcome::Inserted);
+
+        // Duplicate -> 240/8.
+        let dup = register_wedge01_row_in_memory(&mut rows, cand.as_bytes(), false).unwrap_err();
+        assert_eq!((dup.code(), dup.exit().0), (REF_240, 8));
+
+        // `argv` forbidden -> 240/8.
+        let with_argv = cand.replace("operating_curve = []", "operating_curve = []\nargv = [\"bash\"]");
+        let bad_argv =
+            register_wedge01_row_in_memory(&mut rows, with_argv.as_bytes(), false).unwrap_err();
+        assert_eq!((bad_argv.code(), bad_argv.exit().0), (REF_240, 8));
+
+        // Insert after export -> 240/8.
+        let mut fresh = parse_gates_toml("registries/gates.toml", gates_toml).unwrap();
+        let after =
+            register_wedge01_row_in_memory(&mut fresh, cand.as_bytes(), true).unwrap_err();
+        assert_eq!((after.code(), after.exit().0), (REF_240, 8));
+    }
+
+    #[test]
+    fn wedge01_scope_document_fields() {
+        let ev = evaluate_gate_wedge_01(&base_input(22, 240)).unwrap();
+        let bytes = canonical::to_bytes(&ev.scope_doc).unwrap();
+        let decoded: WedgeScopeDoc = canonical::from_bytes(&bytes).unwrap();
+        assert_eq!(decoded, ev.scope_doc);
+        assert_eq!(decoded.fia_geography, FiaGeography::EastTxWLa);
+        assert_eq!(decoded.price_mode, PriceMode::Current);
+        assert!(!decoded.kill_fired);
+        let adr = render_bet5_adr_markdown(Digest32([0xFE; 32]), &ev);
+        assert!(adr.contains(&Digest32([0xFE; 32]).to_string()));
+    }
+
+    #[test]
+    fn wedge01_synthetic_input_refused() {
+        let mut inp = base_input(22, 240);
+        inp.synthetic = true;
+        let err = evaluate_gate_wedge_01(&inp).unwrap_err();
+        assert_eq!((err.code(), err.exit().0), (REF_259, 8));
+    }
+
+    #[test]
+    fn wedge01_fia_counts_from_pinned_evalid() {
+        let mut inp = base_input(20, 200);
+        let sha = sha256(b"fiadb-tx-snapshot-bytes");
+        inp.snapshot_pins.push(SnapshotPinCheck {
+            source_id: "fia.fiadb.tx".to_owned(),
+            expected_sha256: sha,
+            observed_sha256: Some(sha),
+            expected_volume_edition: Some("NSVB-2023-09".to_owned()),
+            observed_volume_edition: Some("NSVB-2023-09".to_owned()),
+            manifest_release: "2026-02-01".to_owned(),
+            vintage_tag: "2026-02-01".to_owned(),
+        });
+        assert_eq!(evaluate_gate_wedge_01(&inp).unwrap().verdict, Verdict::Pass);
+    }
+
+    #[test]
+    fn wedge01_evalid_mix_refused() {
+        let err = check_single_evalid("482025", &["482025", "482024"]).unwrap_err();
+        assert_eq!((err.code(), err.exit().0), (REF_257, 3));
+    }
+
+    #[test]
+    fn wedge01_missing_snapshot_258() {
+        let sha = sha256(b"snap");
+        let missing = SnapshotPinCheck {
+            source_id: "fia.fiadb.tx".to_owned(),
+            expected_sha256: sha,
+            observed_sha256: None,
+            expected_volume_edition: Some("NSVB".to_owned()),
+            observed_volume_edition: Some("NSVB".to_owned()),
+            manifest_release: "2026-02-01".to_owned(),
+            vintage_tag: "2026-02-01".to_owned(),
+        };
+        assert_eq!(check_snapshot_pin(&missing).unwrap_err().code(), REF_258);
+
+        let wrong_ed = SnapshotPinCheck {
+            observed_sha256: Some(sha),
+            observed_volume_edition: Some("CRM".to_owned()),
+            ..missing.clone()
+        };
+        assert_eq!(check_snapshot_pin(&wrong_ed).unwrap_err().code(), REF_258);
+
+        let wrong_vint = SnapshotPinCheck {
+            observed_sha256: Some(sha),
+            vintage_tag: "2025-11-01".to_owned(),
+            ..missing
+        };
+        assert_eq!(check_snapshot_pin(&wrong_vint).unwrap_err().code(), REF_258);
+    }
+
+    #[test]
+    fn wedge01_counts_only_leave_ingest() {
+        let ev = evaluate_gate_wedge_01(&base_input(22, 240)).unwrap();
+        check_counts_only_hygiene(&ev.measurements_p8).unwrap();
+        let leaked = check_counts_only_hygiene(br#"{"PLT_CN":"12345"}"#).unwrap_err();
+        assert_eq!((leaked.code(), leaked.exit().0), (REF_252, 7));
+    }
+
+    #[test]
+    fn wedge01_recomputes_provisional_counts() {
+        let mut inp = base_input(22, 240);
+        inp.counts_recomputed_under_s14 = false;
+        assert_eq!(evaluate_gate_wedge_01(&inp).unwrap_err().code(), REF_218);
+    }
+
+    #[test]
+    fn wedge01_dedupe_invariant() {
+        let rows = vec![
+            cond_row(48, 1, "p1", "p0", "482025", 4000, 2018),
+            cond_row(48, 2, "p2", "p0", "482025", 5000, 2021),
+            cond_row(22, 10, "p3", "p0", "482025", 6000, 2024),
+        ];
+        let mut doubled = rows.clone();
+        doubled.extend(rows.iter().cloned());
+        assert_eq!(
+            count_fia_pairs("482025", &rows).unwrap(),
+            count_fia_pairs("482025", &doubled).unwrap()
+        );
+    }
+
+    #[test]
+    fn wedge01_monotone_thresholds() {
+        for c in 20u64..=30 {
+            for p in [200u64, 201, 250, 500] {
+                let a = evaluate_gate_wedge_01(&base_input(c, p)).unwrap();
+                let b = evaluate_gate_wedge_01(&base_input(c, p + 1)).unwrap();
+                assert_eq!(a.verdict, Verdict::Pass);
+                assert_eq!(b.verdict, Verdict::Pass);
+            }
+        }
+    }
+
+    #[test]
+    fn wedge01_failed_fixture_preserved() {
+        let inp = base_input(19, 199);
+        let ev1 = evaluate_gate_wedge_01(&inp).unwrap();
+        let ev2 = evaluate_gate_wedge_01(&inp).unwrap();
+        assert_eq!(ev1.verdict, Verdict::Fail);
+        assert_eq!(ev1.preserved_regression_fixture, Some(Digest32([0x88; 32])));
+        assert_eq!(ev1.measurements_p8, ev2.measurements_p8);
+    }
+}

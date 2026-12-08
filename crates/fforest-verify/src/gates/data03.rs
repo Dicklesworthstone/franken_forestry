@@ -4,13 +4,10 @@
 //! builder (`BD-111`, layer T under `t-layer`, `B3D-WP-03-19`, `-47`, `-50`, `-51`,
 //! `B3D-WP-04-44`, `B3D-WP-10-07`).
 //!
-//! Pending upstream wiring disclosed explicitly:
-//! - `crates/fforest-landbase/src/manifest.rs` (`BD-130`, `B3D-WP-04-44`) does not exist yet in
-//!   the repository. This module defines the exact frozen [`Producer`] enum, [`LandbaseManifest`]
-//!   slice, and [`require_certifiable`] check returning `FFOREST-REF-259` (exit 8) naming the
-//!   `LandbaseId` and `"Transferred oracle-lane Landbase"` for [`Producer::ExternalOracle`], and
-//!   `Ok(())` for [`Producer::FforestGeo`]. Once `BD-130` lands, swap to or delegate to
-//!   `fforest_landbase::manifest::require_certifiable` without changing behaviour.
+//! Wired directly to `fforest_landbase::manifest::{Producer, require_certifiable_producer,
+//! require_certifiable, require_certifiable_with_id}` (`BD-120` / `BD-130`, `B3D-WP-04-44`) —
+//! zero duplicate producer enum or certification-hold logic. Binary `FMT-LB-1` loading
+//! (`BD-121`/`BD-122`) and the live M1 oracle-lane artifact (`BD-149`) remain pending.
 //!
 //! Confinement invariants:
 //! - Layer T pure evaluator: zero `fforest-ledger` dependency (`B3D-WP-08-94`), zero filesystem
@@ -37,6 +34,11 @@ use fforest_core::refusal::{
 use fforest_core::time::CivilDate;
 use fforest_core::units::EvidenceClass;
 
+pub use fforest_landbase::manifest::{
+    Producer, TRANSFERRED_ORACLE_LABEL, require_certifiable as require_certifiable_manifest,
+    require_certifiable_producer, require_certifiable_with_id,
+};
+
 pub use super::data01::{RegisterOutcome, register_run_slot_in_memory};
 
 /// Canonical gate identifier in `registries/gates.toml`.
@@ -48,8 +50,6 @@ pub const M1_DEFAULT_SCOPE: &str = "GATE-DATA-03 M1 mvc0 admission";
 /// Verbatim §33.10 fallback text recorded on Fail (and certification hold text).
 pub const TRIAL_REPLAY_FALLBACK_TEXT: &str =
     "Use Landbase for trial replay; certification remains held (259).";
-/// Required phrase naming a `Transferred` oracle-lane Landbase (`B3D-WP-04-44`).
-pub const TRANSFERRED_ORACLE_LABEL: &str = "Transferred oracle-lane Landbase";
 
 /// Verbatim MVC-0 required source keys checked by [`evaluate_gate_data_03`] (§33.8 MVC-0 row).
 pub const REQUIRED_MVC0_SOURCE_KEYS: &[&str] = &[
@@ -134,29 +134,6 @@ pub fn requires_coverage_mask(source_key: &str) -> bool {
         .any(|prefix| source_key == *prefix || source_key.starts_with(&format!("{prefix}.")))
 }
 
-/// Frozen `FMT-LB-1` producer contract (§13, `B3D-WP-04-44`; matches `BD-130`).
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum Producer {
-    FforestGeo { version: String },
-    ExternalOracle { tool: String, version: String },
-}
-
-impl Producer {
-    fn to_p8_value(&self) -> Value {
-        match self {
-            Self::FforestGeo { version } => obj([
-                ("kind", Value::str("FforestGeo")),
-                ("version", Value::str(version)),
-            ]),
-            Self::ExternalOracle { tool, version } => obj([
-                ("kind", Value::str("ExternalOracle")),
-                ("tool", Value::str(tool)),
-                ("version", Value::str(version)),
-            ]),
-        }
-    }
-}
-
 /// Source-input provenance line inside an oracle-lane Landbase manifest.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LandbaseInputRef {
@@ -185,20 +162,11 @@ pub struct LandbaseManifest {
     pub inputs: Vec<LandbaseInputRef>,
 }
 
-/// Pure `B3D-WP-04-44` certification guard matching `fforest_landbase::manifest::require_certifiable`.
-///
-/// Looks strictly at `m.producer`:
-/// - `Producer::ExternalOracle { .. }` refuses `FFOREST-REF-259` (exit 8) naming `m.id` in
-///   `where_` and referencing `Transferred` oracle-lane Landbase in `what`.
-/// - `Producer::FforestGeo { .. }` returns `Ok(())`.
+/// Delegates directly to [`fforest_landbase::manifest::require_certifiable_producer`]
+/// (`B3D-WP-04-44`): refuses `FFOREST-REF-259` (exit 8) naming `m.id` for
+/// `Producer::ExternalOracle`, returns `Ok(())` for `Producer::FforestGeo`.
 pub fn require_certifiable(m: &LandbaseManifest) -> Result<(), Refusal> {
-    match &m.producer {
-        Producer::ExternalOracle { .. } => {
-            let loc = format!("landbase.require_certifiable.{}", m.id.0);
-            Err(Refusal::at(REF_259, loc).expect("built-in refusal 259 with hex landbase id"))
-        }
-        Producer::FforestGeo { .. } => Ok(()),
-    }
+    require_certifiable_producer(&m.producer, m.id)
 }
 
 /// Recorded certification-hold evidence attached to a `GATE-DATA-03` evaluation (`B3D-WP-04-44`).
@@ -823,7 +791,7 @@ pub fn evaluate_gate_data_03(input: &GateData03Input) -> Result<GateData03Evalua
         ("grand_rows_redacted", Value::Int(i128::from(grand_red))),
         ("landbase_class", lb.evidence_class.to_value()),
         ("landbase_id", lb.id.0.to_value()),
-        ("landbase_producer", lb.producer.to_p8_value()),
+        ("landbase_producer", lb.producer.to_value()),
         ("landbase_timely", Value::Bool(landbase_timely)),
         ("mask_coverage", masks_val),
         (

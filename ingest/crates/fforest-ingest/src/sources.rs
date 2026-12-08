@@ -7,7 +7,9 @@
 //!
 //! Never reads wall-clock or monotonic system timers directly (§30.11 planted CI negative).
 
+pub mod auctions_drivers;
 pub mod fiadb;
+pub mod southern_prices;
 
 use std::collections::BTreeMap;
 

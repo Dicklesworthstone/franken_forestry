@@ -455,6 +455,40 @@ pub fn normalize_tokens(input: &str) -> Vec<String> {
     tokens
 }
 
+/// NFKC compatibility fold, common Latin composition, Unicode case-fold (including `ß -> ss`),
+/// and whitespace-run collapsing to a single ASCII space (`FMT-PRESALE-1`, `B3D-WP-03-88`).
+/// Unlike [`normalize_tokens`], punctuation (e.g. `/`, `-`, `%`) is preserved so volume-table
+/// header fragments match verbatim after compatibility normalization.
+pub fn normalize_line_nfkc(input: &str) -> String {
+    let mut compat = String::with_capacity(input.len());
+    for ch in input.chars() {
+        push_nfkc_compat(ch, &mut compat);
+    }
+    let composed = compose_common_latin(&compat);
+    let mut out = String::with_capacity(composed.len());
+    let mut pending_space = false;
+    for ch in composed.chars() {
+        if ch.is_whitespace() {
+            if !out.is_empty() {
+                pending_space = true;
+            }
+            continue;
+        }
+        if pending_space {
+            out.push(' ');
+            pending_space = false;
+        }
+        if ch == 'ß' {
+            out.push_str("ss");
+        } else {
+            for lc in ch.to_lowercase() {
+                out.push(lc);
+            }
+        }
+    }
+    out
+}
+
 fn push_nfkc_compat(ch: char, out: &mut String) {
     let code = ch as u32;
     if (0xFF01..=0xFF5E).contains(&code)

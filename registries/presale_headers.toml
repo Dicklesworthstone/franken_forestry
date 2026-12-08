@@ -1,0 +1,14 @@
+# registries/presale_headers.toml (FMT-PRESALE-1, §33.8, BD-104, B3D-WP-03-88), §30.6 TOML.
+# Key: (source_id, header), unique.
+#
+# STATUS: NO ACTIVE ROWS YET. Per B3D-WP-03-37 and B3D-WP-03-88, volume-table header fragments
+# are read from real captured WA DNR and BCTS pre-sale PDF packages (via FF-ORA pdftotext -layout)
+# and reviewed by the Data Lead before activation.
+#
+# Row shape (four keys, no others; duplicate (source_id, header) refuses 218; outside §30.6
+# TOML subset refuses 527):
+#   [[header]]
+#   source_id = "bcgov.bcts"        # unversioned registries/sources.toml key
+#   breakdown = "species"           # species | grade
+#   kind = "qualifies"              # qualifies | ambiguous
+#   header = "Net Merchantable Volume by Species"

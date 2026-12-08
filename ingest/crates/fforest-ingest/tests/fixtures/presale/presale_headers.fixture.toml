@@ -1,0 +1,25 @@
+# Synthetic fixture header table for BD-104 FMT-PRESALE-1 tests (NOT canonical registry).
+
+[[header]]
+source_id = "bcgov.bcts"
+breakdown = "species"
+kind = "qualifies"
+header = "Net Merchantable Volume by Species"
+
+[[header]]
+source_id = "bcgov.bcts"
+breakdown = "grade"
+kind = "qualifies"
+header = "Volume by Grade Table"
+
+[[header]]
+source_id = "bcgov.bcts"
+breakdown = "species"
+kind = "ambiguous"
+header = "Estimated Timber Breakdown Summary"
+
+[[header]]
+source_id = "wadnr.auction_results"
+breakdown = "species"
+kind = "qualifies"
+header = "Timber Cruise Volume by Species"

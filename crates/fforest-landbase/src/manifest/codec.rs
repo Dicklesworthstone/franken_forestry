@@ -680,9 +680,23 @@ pub fn encode_structural(a: &LandbaseArtifact) -> Result<Sealed, Refusal> {
     encode_inner(a, false)
 }
 
+fn check_manifest_inputs_sorted(manifest: &LandbaseManifest) -> Result<(), Refusal> {
+    for pair in manifest.inputs.windows(2) {
+        let a = &pair[0];
+        let b = &pair[1];
+        let ka = (a.source.0.0, a.sha256.0, a.vintage.year, a.vintage.edition.as_str());
+        let kb = (b.source.0.0, b.sha256.0, b.vintage.year, b.vintage.edition.as_str());
+        if ka >= kb {
+            return Err(ref130_key_order("manifest", "unsorted_inputs"));
+        }
+    }
+    Ok(())
+}
+
 /// Recompute the `FMT-LB-1` root of `a` (excluding the optional `amendment` trailer).
 /// Returns an error (`FFOREST-REF-130`/`134`) only if `a` is structurally invalid.
 pub fn try_root(a: &LandbaseArtifact) -> Result<LandbaseId, Refusal> {
+    check_manifest_inputs_sorted(&a.manifest)?;
     let (encoded_tables, _) = encode_all_tables(a, false)?;
     let pairs: Vec<(&str, Digest32)> = encoded_tables.iter().map(|(k, d, _)| (*k, *d)).collect();
     Ok(root_from_digests(&pairs, a.manifest.manifest_digest()))
@@ -698,6 +712,7 @@ pub fn root(a: &LandbaseArtifact) -> LandbaseId {
 }
 
 fn encode_inner(a: &LandbaseArtifact, check_cell_sum: bool) -> Result<Sealed, Refusal> {
+    check_manifest_inputs_sorted(&a.manifest)?;
     let manifest_bytes = a.manifest.to_p8();
     let manifest_digest = Digest32::derive(crate::manifest::FMT_LB1_MANIFEST_DOMAIN, &manifest_bytes);
     let (encoded_tables, _) = encode_all_tables(a, check_cell_sum)?;
@@ -793,6 +808,7 @@ pub fn decode(bytes: &[u8], expected: Option<LandbaseId>) -> Result<LandbaseArti
     if manifest.to_p8() != mbytes {
         return Err(ref130_encoding("manifest", "noncanonical_p8"));
     }
+    check_manifest_inputs_sorted(&manifest)?;
 
     let tcount = r
         .read_u32()

@@ -15,23 +15,66 @@
 //! Pure over bytes (`INV-CX-1`): no filesystem, network, clock, or env access. Never exposes an
 //! `area_legal` accessor (`INV-LB-2`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use fforest_core::ids::{AoaId, Digest32, LandbaseId, TileId};
+use fforest_core::canonical::{Canonical, Error as CanonicalError, Value, obj, require_fields};
+use fforest_core::data_contract::TerrainThresholds;
+use fforest_core::ids::{AoaId, Digest32, LandbaseId, TileId, WorldKind};
 use fforest_core::refusal::Refusal;
+use fforest_core::time::ForestTime;
 use fforest_core::units::{EvidenceClass, Known, UnknownWhy};
 
 use crate::LandbaseView;
 use crate::amend::LandbaseAmendment;
-use crate::coverage::{AreaGis, UnitRef, check_area_gis_bound, check_area_gis_class, check_inv_lb1};
+use crate::coverage::{
+    Adjacency, AreaGis, OpeningRecord, UnitRef, UnknownCause, check_area_gis_bound,
+    check_area_gis_class, check_inv_lb1, refuse_136,
+};
 use crate::manifest::{
     FootprintRow, Knownness, LandbaseManifest, Producer, Tables, aoa_for_landbase, decode,
     producer_token, ref134,
 };
+use crate::terrain::{
+    TerrainClass, TerrainRead, UnitTerrain, refuse_138, terrain_class, unit_meets_subgrid,
+    valid_bounds,
+};
+
+/// MVC-0 earliest complete admitted event year (`1985-01-01T00:00:00Z` in µs; `OPEN-LB-4`,
+/// `B3D-WP-04-113`: LCMS v2025-11's 1984 cells are A0).
+pub const MVC0_OPENINGS_KNOWN_FROM_US: i64 = 473_385_600_000_000;
+
+/// Unit-level count of units whose layer knownness is `Unknown` (§13.4, §13.7, `BD-123`,
+/// `B3D-WP-04-27`, `-91`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct UnknownTally {
+    pub terrain: u32,
+    pub openings: u32,
+    pub topology: u32,
+}
+
+impl Canonical for UnknownTally {
+    fn to_value(&self) -> Value {
+        obj([
+            ("openings", Value::Int(i128::from(self.openings))),
+            ("terrain", Value::Int(i128::from(self.terrain))),
+            ("topology", Value::Int(i128::from(self.topology))),
+        ])
+    }
+
+    fn from_value(value: &Value) -> Result<Self, CanonicalError> {
+        require_fields(value, &["openings", "terrain", "topology"])?;
+        Ok(Self {
+            terrain: u32::from_value(value.get("terrain").expect("validated"))?,
+            openings: u32::from_value(value.get("openings").expect("validated"))?,
+            topology: u32::from_value(value.get("topology").expect("validated"))?,
+        })
+    }
+}
 
 /// Immutable, verified, coordinate-free sealed Landbase (`BD-122`, `B3D-WP-04-26`).
 ///
-/// Constructed exclusively through [`load`]. Carries no `area_legal` method (`INV-LB-2`).
+/// Constructed exclusively through [`load`]. Carries no `area_legal` method (`INV-LB-2`) and no
+/// `&mut` manifest accessor (`INV-LB-9`).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Landbase {
     id: LandbaseId,
@@ -40,6 +83,10 @@ pub struct Landbase {
     amendment: Option<LandbaseAmendment>,
     areas_idx: BTreeMap<UnitRef, usize>,
     knownness_idx: BTreeMap<UnitRef, usize>,
+    unit_terrain_idx: BTreeMap<UnitRef, usize>,
+    adjacency_by_unit: BTreeMap<UnitRef, Vec<Adjacency>>,
+    openings_ranges: BTreeMap<UnitRef, (usize, usize)>,
+    unit_tiles_idx: BTreeMap<UnitRef, Vec<TileId>>,
     footprints_idx: BTreeMap<Digest32, usize>,
     tile_sums_idx: BTreeMap<TileId, u64>,
 }
@@ -149,6 +196,227 @@ impl Landbase {
         }
         total
     }
+
+    /// Guarded read of compiled terrain for `unit` (`BD-123`, `INV-LB-7`).
+    ///
+    /// Never synthesizes flat ground for missing evidence: returns `Unknown(why)` whenever
+    /// `knownness(unit).terrain` is `Unknown(why)` or no `unit_terrain` row is stored.
+    pub fn known_terrain(&self, unit: &UnitRef) -> Known<&UnitTerrain> {
+        let kn = self.knownness(unit);
+        if let Known::Unknown(why) = kn.terrain {
+            return Known::Unknown(why);
+        }
+        match self.unit_terrain_idx.get(unit) {
+            Some(&idx) => Known::Is(&self.tables.unit_terrain[idx]),
+            None => Known::Unknown(UnknownWhy::NoEvidence),
+        }
+    }
+
+    /// Guarded read of compiled adjacency rows for `unit` (`BD-123`, `INV-LB-7`).
+    ///
+    /// Returns `Is(&[])` **only** when `knownness(unit).topology` is `Is(())` and `unit` has zero
+    /// adjacency rows (known-empty). Absent or unknown topology returns `Unknown(why)`.
+    pub fn known_adjacency(&self, unit: &UnitRef) -> Known<&[Adjacency]> {
+        let kn = self.knownness(unit);
+        if let Known::Unknown(why) = kn.topology {
+            return Known::Unknown(why);
+        }
+        match self.adjacency_by_unit.get(unit) {
+            Some(rows) => Known::Is(rows.as_slice()),
+            None => Known::Is(&[]),
+        }
+    }
+
+    /// Guarded read of opening records for `unit` since `since` (`BD-123`, `OPEN-LB-4`, `INV-LB-7`).
+    ///
+    /// Returns `Unknown(why)` when `knownness(unit).openings` is `Unknown(why)`, or
+    /// `Unknown(UnknownWhy::Unrecorded)` when `since < knownness(unit).openings_known_from`.
+    /// Records whose `opened_at` is `Known::Is(t)` are filtered to `[since, manifest.horizon_start)`;
+    /// records with `opened_at = Known::Unknown(_)` are preserved so rules cannot drop undated cuts
+    /// without calling [`Self::require_opened_at`].
+    pub fn known_openings(&self, unit: &UnitRef, since: ForestTime) -> Known<Vec<&OpeningRecord>> {
+        let kn = self.knownness(unit);
+        if let Known::Unknown(why) = kn.openings {
+            return Known::Unknown(why);
+        }
+        if since < kn.openings_known_from {
+            return Known::Unknown(UnknownWhy::Unrecorded);
+        }
+        let Some(&(start, end)) = self.openings_ranges.get(unit) else {
+            return Known::Is(Vec::new());
+        };
+        let horizon = self.manifest.horizon_start;
+        let out = self.tables.openings[start..end]
+            .iter()
+            .filter(|rec| match rec.opened_at {
+                Known::Is(t) => t >= since && t < horizon,
+                Known::Unknown(_) => true,
+            })
+            .collect();
+        Known::Is(out)
+    }
+
+    /// Require known terrain for `unit`, else refuse `FFOREST-REF-136` (`UnknownCause::Terrain`).
+    pub fn require_terrain(&self, unit: &UnitRef) -> Result<&UnitTerrain, Refusal> {
+        match self.known_terrain(unit) {
+            Known::Is(ut) => Ok(ut),
+            Known::Unknown(_) => Err(refuse_136(self, unit, UnknownCause::Terrain)),
+        }
+    }
+
+    /// Require known topology/adjacency for `unit`, returning `Ok(&[])` when known-empty or
+    /// refusing `FFOREST-REF-136` (`UnknownCause::Topology`) when unknown.
+    pub fn require_adjacency(&self, unit: &UnitRef) -> Result<&[Adjacency], Refusal> {
+        match self.known_adjacency(unit) {
+            Known::Is(rows) => Ok(rows),
+            Known::Unknown(_) => Err(refuse_136(self, unit, UnknownCause::Topology)),
+        }
+    }
+
+    /// Require known opening history for `unit` back to `since`, else refuse `FFOREST-REF-136`
+    /// (`UnknownCause::Openings { since }`).
+    pub fn require_openings(
+        &self,
+        unit: &UnitRef,
+        since: ForestTime,
+    ) -> Result<Vec<&OpeningRecord>, Refusal> {
+        match self.known_openings(unit, since) {
+            Known::Is(rows) => Ok(rows),
+            Known::Unknown(_) => Err(refuse_136(self, unit, UnknownCause::Openings { since })),
+        }
+    }
+
+    /// Require a known `opened_at` timestamp on `rec`, else refuse `FFOREST-REF-136`
+    /// (`UnknownCause::OpenedAt`, `OPEN-LB-4`).
+    pub fn require_opened_at(&self, rec: &OpeningRecord) -> Result<ForestTime, Refusal> {
+        match rec.opened_at {
+            Known::Is(t) => Ok(t),
+            Known::Unknown(_) => Err(refuse_136(self, &rec.unit, UnknownCause::OpenedAt)),
+        }
+    }
+
+    /// Require 10 m (or finer `NativeFine { res_dm <= 100 }`) compiled terrain subgrid for `unit`,
+    /// else refuse `FFOREST-REF-138` naming the covered `TileId`s (`BD-123`, `B3D-WP-04-29`).
+    /// Refuses `136` first if the unit has no known terrain evidence.
+    pub fn require_terrain_subgrid(&self, unit: &UnitRef) -> Result<&UnitTerrain, Refusal> {
+        self.require_terrain_subgrid_m(unit, Some(10))
+    }
+
+    /// Edition-parameterized subgrid guard (`B3D-WP-15a-04`): `need_m = None` asks nothing beyond
+    /// known terrain (`136` if unknown); `Some(m)` refuses `138` naming the unit's covered tiles
+    /// whenever `manifest.terrain_subgrid_m != Some(m)` or `source` is coarser than `m` metres.
+    pub fn require_terrain_subgrid_m(
+        &self,
+        unit: &UnitRef,
+        need_m: Option<u16>,
+    ) -> Result<&UnitTerrain, Refusal> {
+        let ut = self.require_terrain(unit)?;
+        let Some(need) = need_m else {
+            return Ok(ut);
+        };
+        if unit_meets_subgrid(self.manifest.terrain_subgrid_m, ut.source, need) {
+            return Ok(ut);
+        }
+        let tiles = self
+            .unit_tiles_idx
+            .get(unit)
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
+        Err(refuse_138(self, unit, tiles))
+    }
+
+    /// Reclassify `unit`'s nominal `p90` at read time under `world` and optional `approved`
+    /// `TerrainThresholds` using `manifest.metric.slope_err_permille` (`BD-123`, `OPEN-LB-3`,
+    /// `B3D-WP-04-29`, `-69`).
+    ///
+    /// - Missing terrain or missing approval outside `Sim` → `Err(136)` (`Terrain`).
+    /// - `|p90 - t_k| <= slope_err_permille` (including `err == 0` on an exact bound) →
+    ///   `Err(136)` (`TerrainIndeterminate`).
+    /// - Known `p90` strictly above `t_2` → `Ok(TerrainRead::Class(TerrainClass::Unknown))`
+    ///   (consumer handles §16 `FFOREST-REF-210`).
+    pub fn require_terrain_class(
+        &self,
+        unit: &UnitRef,
+        world: &WorldKind,
+        approved: Option<&TerrainThresholds>,
+    ) -> Result<TerrainRead, Refusal> {
+        let ut = self.require_terrain(unit)?;
+        let Some(bounds) = valid_bounds(world, approved) else {
+            return Err(refuse_136(self, unit, UnknownCause::Terrain));
+        };
+        let err = self.manifest.metric.slope_err_permille;
+        match terrain_class(Known::Is(ut.slope_p90_permille), err, world, approved) {
+            Known::Is(TerrainRead::Class(class)) => Ok(TerrainRead::Class(class)),
+            Known::Is(TerrainRead::Indeterminate) => {
+                Err(refuse_136(self, unit, UnknownCause::TerrainIndeterminate))
+            }
+            Known::Unknown(_) if ut.slope_p90_permille > bounds[2] => {
+                Ok(TerrainRead::Class(TerrainClass::Unknown))
+            }
+            Known::Unknown(_) => Err(refuse_136(self, unit, UnknownCause::Terrain)),
+        }
+    }
+
+    /// Unit-level counts of `Unknown` layers across all units known to the artifact, plus the
+    /// record-level count of `OpeningRecord`s with `opened_at = Known::Unknown(_)` (`BD-123`,
+    /// `B3D-WP-04-27`). A unit present in tables but absent from `knownness` counts as `Unknown`
+    /// in all three layers.
+    pub fn unknown_counts(&self) -> (UnknownTally, u32) {
+        let mut units = BTreeSet::<&UnitRef>::new();
+        for r in &self.tables.knownness {
+            units.insert(&r.unit);
+        }
+        for r in &self.tables.coverage {
+            units.insert(&r.unit);
+        }
+        for r in &self.tables.areas {
+            units.insert(&r.unit);
+        }
+        for r in &self.tables.unit_terrain {
+            units.insert(&r.unit);
+        }
+        for r in &self.tables.adjacency {
+            units.insert(&r.a);
+            units.insert(&r.b);
+        }
+        for r in &self.tables.openings {
+            units.insert(&r.unit);
+        }
+        let mut tally = UnknownTally {
+            terrain: 0,
+            openings: 0,
+            topology: 0,
+        };
+        for u in units {
+            let kn = self.knownness(u);
+            if matches!(kn.terrain, Known::Unknown(_)) {
+                tally.terrain = tally.terrain.saturating_add(1);
+            }
+            if matches!(kn.openings, Known::Unknown(_)) {
+                tally.openings = tally.openings.saturating_add(1);
+            }
+            if matches!(kn.topology, Known::Unknown(_)) {
+                tally.topology = tally.topology.saturating_add(1);
+            }
+        }
+        let opened_at_unknown = u32::try_from(
+            self.tables
+                .openings
+                .iter()
+                .filter(|r| matches!(r.opened_at, Known::Unknown(_)))
+                .count(),
+        )
+        .unwrap_or(u32::MAX);
+        (tally, opened_at_unknown)
+    }
+
+    /// Sorted unique `TileId`s touched by `unit` according to the `coverage` table.
+    pub fn unit_tiles(&self, unit: &UnitRef) -> &[TileId] {
+        self.unit_tiles_idx
+            .get(unit)
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
+    }
 }
 
 fn matching_dict_slots(tables: &Tables, layer: usize, name: &str) -> Vec<bool> {
@@ -251,6 +519,47 @@ pub fn load(bytes: &[u8], expected: &LandbaseId) -> Result<Landbase, Refusal> {
         .enumerate()
         .map(|(i, r)| (r.unit.clone(), i))
         .collect();
+    let unit_terrain_idx = artifact
+        .tables
+        .unit_terrain
+        .iter()
+        .enumerate()
+        .map(|(i, r)| (r.unit.clone(), i))
+        .collect();
+    let mut adjacency_by_unit = BTreeMap::<UnitRef, Vec<Adjacency>>::new();
+    for r in &artifact.tables.adjacency {
+        adjacency_by_unit.entry(r.a.clone()).or_default().push(r.clone());
+        let rev = Adjacency {
+            a: r.b.clone(),
+            b: r.a.clone(),
+            shared_edge_mm: r.shared_edge_mm,
+            corner_contact: r.corner_contact,
+            gap_mm: r.gap_mm,
+            bearing_ddeg: r.bearing_ddeg.map(|d| (d + 1800) % 3600),
+        };
+        adjacency_by_unit.entry(r.b.clone()).or_default().push(rev);
+    }
+    for rows in adjacency_by_unit.values_mut() {
+        rows.sort_by(|x, y| x.b.cmp(&y.b));
+    }
+    let mut openings_ranges = BTreeMap::<UnitRef, (usize, usize)>::new();
+    for (i, r) in artifact.tables.openings.iter().enumerate() {
+        openings_ranges
+            .entry(r.unit.clone())
+            .and_modify(|range| range.1 = i + 1)
+            .or_insert((i, i + 1));
+    }
+    let mut unit_tiles_sets = BTreeMap::<UnitRef, BTreeSet<TileId>>::new();
+    for r in &artifact.tables.coverage {
+        unit_tiles_sets
+            .entry(r.unit.clone())
+            .or_default()
+            .insert(r.cell.tile);
+    }
+    let unit_tiles_idx = unit_tiles_sets
+        .into_iter()
+        .map(|(u, s)| (u, s.into_iter().collect()))
+        .collect();
     let footprints_idx = artifact
         .tables
         .footprints
@@ -272,6 +581,10 @@ pub fn load(bytes: &[u8], expected: &LandbaseId) -> Result<Landbase, Refusal> {
         amendment: artifact.amendment,
         areas_idx,
         knownness_idx,
+        unit_terrain_idx,
+        adjacency_by_unit,
+        openings_ranges,
+        unit_tiles_idx,
         footprints_idx,
         tile_sums_idx,
     })

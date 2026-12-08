@@ -511,6 +511,7 @@ dependencies = [
 name = "fforest-landbase"
 version = "0.0.0"
 dependencies = [
+ "fforest-claim",
  "fforest-core",
 ]
 

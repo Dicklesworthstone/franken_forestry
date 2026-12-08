@@ -1004,3 +1004,168 @@ pub fn check_inv_lb1(a: &LandbaseArtifact) -> Result<(), Refusal> {
 
     Ok(())
 }
+
+/// Specific cause explaining why a guarded read raised `FFOREST-REF-136` (`TopologyUnknown`,
+/// exit 3; `BD-123`, `INV-LB-7`, `INV-LB-10`, `B3D-WP-04-28`, `-39`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum UnknownCause {
+    /// Unit lacks terrain evidence or world lacks approved `TerrainThresholds` (`OPEN-LB-3`).
+    Terrain,
+    /// Unit slope `p90` lies within `slope_err_permille` of a deciding threshold (`B3D-WP-04-69`).
+    TerrainIndeterminate,
+    /// Opening history is unknown or `since` precedes the unit's `openings_known_from` (`OPEN-LB-4`).
+    Openings { since: ForestTime },
+    /// An [`OpeningRecord`] carries `opened_at = Known::Unknown(_)` (`OPEN-LB-4`).
+    OpenedAt,
+    /// Unit topology/adjacency knownness is `Unknown` (`INV-LB-7`).
+    Topology,
+    /// Inferred disturbance opening is `Indeterminate` under a harvest-only edition (`INV-LB-10`).
+    InferredUnderHarvestOnly,
+}
+
+/// Construct a deterministic `FFOREST-REF-136` (`TopologyUnknown`, exit 3) refusal for `unit`
+/// (`BD-123`, shared with `BD-127` for `INV-LB-10`).
+///
+/// Below M1 `fix_cmd` renders `None`, `fix_hint` is `"supply owner cut records as ops in an
+/// FMT-LBAMEND-1 file, or accept the block"`, `requires_input` is `[Arg { name: "--ops", kind: None }]`,
+/// and `alternatives` is empty (`B3D-WP-04-06`, `-28`, `-93`).
+pub fn refuse_136(
+    lb: &crate::manifest::Landbase,
+    unit: &UnitRef,
+    cause: UnknownCause,
+) -> Refusal {
+    let cause_seg = match cause {
+        UnknownCause::Terrain => "terrain".to_owned(),
+        UnknownCause::TerrainIndeterminate => "terrain_indeterminate".to_owned(),
+        UnknownCause::Openings { since } => format!("openings_since={}", since.as_micros()),
+        UnknownCause::OpenedAt => "opened_at".to_owned(),
+        UnknownCause::Topology => "topology".to_owned(),
+        UnknownCause::InferredUnderHarvestOnly => "inferred_under_harvest_only".to_owned(),
+    };
+    let u_tok = crate::manifest::sanitize_token(&crate::manifest::unit_ref_label(unit));
+    let loc = format!(
+        "landbase.136/{}/{u_tok}/{cause_seg}",
+        lb.id().0.to_hex()
+    );
+    Refusal::at(fforest_core::refusal::REF_136, loc)
+        .expect("registered REF_136 with sanitized landbase.136 locator")
+}
+
+/// Prohibited fine-scale Landbase target of an FIA plot-recovery join (`BD-124`, `INV-LB-4`,
+/// `INV-DATA-2`, `ADR-DATA-05`, `B3D-WP-04-30`; 7 U.S.C. § 2276).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum PlotJoinTarget {
+    Imagery,
+    Lidar,
+    Pixel(CellId),
+    Parcel(ParcelId),
+    Stand(StandId),
+}
+
+/// Always refuses `FFOREST-REF-252` (`StatutoryConfidentialityJoin`, exit 7) for any attempt to
+/// match an FIA plot to imagery, lidar, a pixel, a parcel, or a stand (`BD-124`, `INV-LB-4`,
+/// `B3D-WP-04-30`).
+///
+/// Never takes a plot identifier and never embeds the target's cell coordinates, parcel id, or
+/// stand id in the returned refusal (`INV-DATA-2`: zero protected tokens).
+pub fn refuse_plot_recovery(target: PlotJoinTarget) -> Refusal {
+    let kind = match target {
+        PlotJoinTarget::Imagery => "imagery",
+        PlotJoinTarget::Lidar => "lidar",
+        PlotJoinTarget::Pixel(_) => "pixel",
+        PlotJoinTarget::Parcel(_) => "parcel",
+        PlotJoinTarget::Stand(_) => "stand",
+    };
+    Refusal::at(
+        fforest_core::refusal::REF_252,
+        format!("landbase.252/{kind}"),
+    )
+    .expect("registered REF_252 with fixed target-kind locator")
+}
+
+struct EmptySupportAtoms;
+
+impl fforest_claim::claim::support::SupportAtoms for EmptySupportAtoms {
+    fn atoms(
+        &self,
+        _landbase: LandbaseId,
+        _unit: &fforest_claim::claim::support::SpatialSupport,
+        _at: &fforest_claim::claim::support::TemporalSupport,
+    ) -> Known<Vec<(CellId, u16, u32)>> {
+        Known::Unknown(UnknownWhy::NoEvidence)
+    }
+}
+
+fn refuse_120_for_fuzzed(point: &fforest_claim::claim::support::FuzzedPoint) -> Refusal {
+    let loc = match point.coarse() {
+        fforest_claim::claim::support::CoarseSupport::County(fips) => {
+            format!("landbase.120/county={}", fips.as_str())
+        }
+        fforest_claim::claim::support::CoarseSupport::Grid { grid, cell } => {
+            let g_tok = crate::manifest::sanitize_token(&grid.0);
+            format!("landbase.120/grid={g_tok}/cell={cell}")
+        }
+    };
+    Refusal::at(fforest_core::refusal::REF_120, loc)
+        .expect("registered REF_120 with sanitized coarse-support locator")
+}
+
+/// Fuzz-floor resolution guard (`BD-124`, `INV-LB-4`, `INV-SUP-3`, `B3D-WP-04-30`, `-55`).
+///
+/// Delegates to `BD-043`'s single lawful-target rule in `fforest_claim::claim::support::check`
+/// whenever `from` is a `SpatialSupport::FuzzedPoint`. Refuses `FFOREST-REF-120` (exit 3),
+/// naming the point's coarse support (`County <fips>` or `grid <id> cell <n>`), for any target
+/// finer than or incompatible with `from`'s coarse support. Never substitutes `252`, and returns
+/// `Ok(())` for every non-`FuzzedPoint` `from` (leaving `102`/`103`/`119` to `BD-043`).
+pub fn check_support_resolution(
+    from: &fforest_claim::claim::support::SpatialSupport,
+    to: &fforest_claim::claim::support::SpatialSupport,
+) -> Result<(), Refusal> {
+    use fforest_claim::claim::support::{
+        Additivity, ExtBy, Operand, SpatialSupport, Support, SupportOp, TemporalSupport, check,
+    };
+    use fforest_core::ids::{Digest32, MethodEditionId};
+    use fforest_core::units::{BasisSet, BasisTag, MeasUnit, MeasurandId, QuantityKind};
+
+    let SpatialSupport::FuzzedPoint(point) = from else {
+        return Ok(());
+    };
+
+    let sentinel_lb = Some(LandbaseId(Digest32([0; 32])));
+    let from_sup = Support {
+        landbase: sentinel_lb,
+        space: from.clone(),
+        time: TemporalSupport::Atemporal,
+        cluster: None,
+    };
+    let to_sup = Support {
+        landbase: sentinel_lb,
+        space: to.clone(),
+        time: TemporalSupport::Atemporal,
+        cluster: None,
+    };
+    let bases = BasisSet::from([BasisTag::OvenDry]);
+    let measurand = MeasurandId::new(
+        QuantityKind::Mass,
+        MethodEditionId("landbase-fuzz-guard".to_owned()),
+        bases.clone(),
+    )
+    .expect("valid static guard measurand");
+    let additivity = Additivity::Extensive { by: ExtBy::Mass };
+    let evidence = EvidenceClass::Derived;
+    let op = Operand {
+        support: &from_sup,
+        additivity: &additivity,
+        measurand: &measurand,
+        unit: MeasUnit(1),
+        bases: &bases,
+        evidence: &evidence,
+    };
+    match check(&[op], SupportOp::Join, Some(&to_sup), &EmptySupportAtoms, None) {
+        Ok(_) => Ok(()),
+        // BD-043 returns REF_120 for any finer/incompatible target (and REF_102
+        // `sealed-world-mismatch` when pairing a FuzzedPoint with SealedWorld, which is also
+        // outside the lawful target set per B3D-WP-01a-45).
+        Err(_) => Err(refuse_120_for_fuzzed(point)),
+    }
+}

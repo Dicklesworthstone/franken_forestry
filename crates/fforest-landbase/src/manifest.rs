@@ -466,6 +466,74 @@ pub fn require_certifiable(m: &LandbaseManifest) -> Result<(), Refusal> {
     require_certifiable_producer(&m.producer, LandbaseId(m.manifest_digest()))
 }
 
+/// Validation failure for an M0 `INV-LB-9` source-vintage supersession amendment
+/// (`BD-124`, `B3D-WP-04-31 (3)`). Full amendment compilation and `FFOREST-REF-135` live in `BD-140`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum SupersessionError {
+    SameId,
+    BaseMismatch,
+    ResultMismatch,
+    ExpectedSingleReplaceSource,
+    SourceNotInBase,
+    SourceUnchanged,
+}
+
+impl fmt::Display for SupersessionError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::SameId => write!(f, "supersession requires base != result"),
+            Self::BaseMismatch => write!(f, "amendment.base does not equal base_id"),
+            Self::ResultMismatch => write!(f, "amendment.result does not equal result_id"),
+            Self::ExpectedSingleReplaceSource => {
+                write!(f, "vintage supersession must contain exactly one ReplaceSource op")
+            }
+            Self::SourceNotInBase => {
+                write!(f, "ReplaceSource names a SourceRef absent from base_manifest.inputs")
+            }
+            Self::SourceUnchanged => {
+                write!(f, "ReplaceSource must change vintage or sha256")
+            }
+        }
+    }
+}
+
+impl std::error::Error for SupersessionError {}
+
+/// Verify that `amendment` is a well-formed M0 vintage supersession from `(base_manifest, base_id)`
+/// to `result_id` (`BD-124`, `INV-LB-9`, `B3D-WP-04-31 (3)`, `-51`):
+/// `base_id != result_id`, single `AmendOp::ReplaceSource(new_input)` naming an existing
+/// `SourceRef` in `base_manifest.inputs` with a different `vintage` or `sha256`.
+pub fn validate_vintage_supersession(
+    base_manifest: &LandbaseManifest,
+    base_id: &LandbaseId,
+    amendment: &crate::amend::LandbaseAmendment,
+    result_id: &LandbaseId,
+) -> Result<(), SupersessionError> {
+    if base_id == result_id {
+        return Err(SupersessionError::SameId);
+    }
+    if &amendment.base != base_id {
+        return Err(SupersessionError::BaseMismatch);
+    }
+    if &amendment.result != result_id {
+        return Err(SupersessionError::ResultMismatch);
+    }
+    let [crate::amend::AmendOp::ReplaceSource(new_input)] = amendment.ops.as_slice() else {
+        return Err(SupersessionError::ExpectedSingleReplaceSource);
+    };
+    let Some(old) = base_manifest
+        .inputs
+        .iter()
+        .find(|i| i.source == new_input.source)
+    else {
+        return Err(SupersessionError::SourceNotInBase);
+    };
+    if old.vintage == new_input.vintage && old.sha256 == new_input.sha256 {
+        return Err(SupersessionError::SourceUnchanged);
+    }
+    Ok(())
+}
+
 pub(crate) fn producer_token(producer: &Producer) -> String {
     match producer {
         Producer::FforestGeo { version } => sanitize_token(&format!("FforestGeo:{version}")),
@@ -491,4 +559,4 @@ pub use codec::{
     encode_structural, footprint_atoms_digest, footprint_faces_digest, root, root_from_digests,
     try_root,
 };
-pub use loader::{Landbase, load};
+pub use loader::{Landbase, MVC0_OPENINGS_KNOWN_FROM_US, UnknownTally, load};

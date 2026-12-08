@@ -77,6 +77,20 @@
 //!     let _ = v.area_legal(u);
 //! }
 //! ```
+//!
+//! Sealed [`LandbaseManifest`] cannot be mutated after [`load`] (`sealed_manifest_has_no_setter`,
+//! `INV-LB-9`, `BD-124`, `B3D-WP-04-31`):
+//!
+//! ```compile_fail
+//! fn sealed_manifest_has_no_setter(lb: &mut fforest_landbase::Landbase) {
+//!     let _ = lb.manifest_mut();
+//! }
+//! ```
+//! ```compile_fail
+//! fn sealed_manifest_immutable(lb: &fforest_landbase::Landbase) {
+//!     lb.manifest().cell_m = 10;
+//! }
+//! ```
 
 pub mod amend;
 pub mod coverage;
@@ -89,8 +103,9 @@ pub use amend::{AmendOp, AmendmentFaceMap, LandbaseAmendment};
 pub use coverage::{
     Adjacency, AgentCode, AreaError, AreaGis, CellCoverage, Coverage, CoverageAtom,
     CoverageDictionaries, CoverageError, CoverageIndex, ExternalOpening, FaceId, FaceIncidence,
-    HarvestUnit, OpeningKind, OpeningRecord, TileAtoms, UnitArea, UnitRef, area_bound,
-    check_area_gis_class, check_inv_lb1, projection_bound_cm2,
+    HarvestUnit, OpeningKind, OpeningRecord, PlotJoinTarget, TileAtoms, UnitArea, UnitRef,
+    UnknownCause, area_bound, check_area_gis_class, check_inv_lb1, check_support_resolution,
+    projection_bound_cm2, refuse_136, refuse_plot_recovery,
 };
 
 pub use manifest::{
@@ -98,13 +113,14 @@ pub use manifest::{
     FMT_LB1_FOOTPRINT_ATOMS_DOMAIN, FMT_LB1_FOOTPRINT_FACES_DOMAIN, FMT_LB1_MAGIC,
     FMT_LB1_MANIFEST_DOMAIN, FMT_LB1_ROOT_DOMAIN, FMT_LB1_TRANSFORM_DOMAIN, FMT_LB1_VERSION,
     FaceOrderKey, FootprintRow, Formation, FuelConnectivity, Knownness, Landbase, LandbaseArtifact,
-    LandbaseManifest, LandbaseTypeError, LocalMetricSpec, Producer, RouteProvenanceRow, Sealed,
-    SourceInput, StageReceipt, StreamCrossing, TABLE_KEYS, TRANSFERRED_ORACLE_LABEL, Tables,
-    TileAtomGroup, TileSumRow, TransformReceipt, TransformStep, UNIT_METRE, UNIT_SQUARE_METRE,
-    UnitFormation, UnitShape, VerticalRef, Vintage, aoa_for_landbase, canonical_face_order,
-    compute_table_digests, decode, encode, encode_structural, footprint_atoms_digest,
-    footprint_faces_digest, load, require_certifiable, require_certifiable_producer,
-    require_certifiable_with_id, root, root_from_digests, try_root,
+    LandbaseManifest, LandbaseTypeError, LocalMetricSpec, MVC0_OPENINGS_KNOWN_FROM_US, Producer,
+    RouteProvenanceRow, Sealed, SourceInput, StageReceipt, StreamCrossing, SupersessionError,
+    TABLE_KEYS, TRANSFERRED_ORACLE_LABEL, Tables, TileAtomGroup, TileSumRow, TransformReceipt,
+    TransformStep, UNIT_METRE, UNIT_SQUARE_METRE, UnitFormation, UnitShape, UnknownTally,
+    VerticalRef, Vintage, aoa_for_landbase, canonical_face_order, compute_table_digests, decode,
+    encode, encode_structural, footprint_atoms_digest, footprint_faces_digest, load,
+    require_certifiable, require_certifiable_producer, require_certifiable_with_id, root,
+    root_from_digests, try_root, validate_vintage_supersession,
 };
 
 pub use network::{
@@ -115,10 +131,16 @@ pub use network::{
 
 pub use terrain::{
     CellSlope, CellTerrain, ResolutionCertificate, SIM_THRESHOLDS, StandSite, TerrainBlock,
-    TerrainClass, TerrainProfile, TerrainRead, TerrainRule, TerrainSource, UnitTerrain,
-    terrain_class,
+    TerrainClass, TerrainProfile, TerrainRead, TerrainRule, TerrainSource, UnitTerrain, refuse_138,
+    terrain_class, unit_meets_subgrid,
 };
 
 /// K0 kernel read API (`BD-120` placeholder; pinned `B3D-WP-04-13` method set added by `BD-132`
 /// and frozen at `BD-149`). Absent evidence reads `Unknown`, never zero.
 pub trait LandbaseView {}
+
+/// Marker trait for downstream carriers whose canonical identity binds a sealed [`LandbaseId`]
+/// (`WorldSpec` seed, `EvidenceCut`, `PlanCertificate`; `BD-124`, `INV-LB-9`, `B3D-WP-04-31 (2)`).
+pub trait BindsLandbase {
+    fn landbase(&self) -> &fforest_core::ids::LandbaseId;
+}

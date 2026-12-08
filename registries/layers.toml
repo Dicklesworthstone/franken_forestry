@@ -407,6 +407,10 @@ from = "fforest-hazard"
 to = "fforest-growth::state"
 
 [[edge]]
+from = "fforest-landbase"
+to = "fforest-claim"
+
+[[edge]]
 from = "fforest-ledger"
 to = "fforest-runtime"
 

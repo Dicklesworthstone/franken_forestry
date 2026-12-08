@@ -1,6 +1,6 @@
 # fforest-landbase contract
 
-Status: partial implementation (§0.4), `BD-120` complete 5-module §13.4 coordinate-free public types, `BD-121` 34-table canonical `FMT-LB-1` binary codec & BLAKE3 root, `BD-122` `load`/`Landbase`/`INV-LB-1`/`INV-LB-2` & completed §13.6 refusal rows, `BD-130` `manifest::require_certifiable` (`B3D-WP-04-44`), `BD-126` area-weighted terrain, and `BD-128` network kernel. Version: fmt-lb1-v1.
+Status: partial implementation (§0.4), `BD-120` complete 5-module §13.4 coordinate-free public types, `BD-121` 34-table canonical `FMT-LB-1` binary codec & BLAKE3 root, `BD-122` `load`/`Landbase`/`INV-LB-1`/`INV-LB-2` & completed §13.6 refusal rows, `BD-123` `INV-LB-7` unknownness & `136`/`138` guards, `BD-124` `INV-LB-4`/`5`/`9` fuzz floor, plot-recovery `252`, `BindsLandbase`, & vintage supersession, `BD-130` `manifest::require_certifiable` (`B3D-WP-04-44`), `BD-126` area-weighted terrain, and `BD-128` network kernel. Version: fmt-lb1-v1.
 Determinism: checked integer millimetres, full edge-sequence ordering and canonical sorted inputs.
 
 ## Purpose, layer, closure and unlock
@@ -117,6 +117,16 @@ Exact five modules (no sixth), all public types re-exported at the crate root al
 - `manifest`: `encode`, `encode_structural`, `decode`, `root`, `try_root`, `root_from_digests`, `compute_table_digests`, `TABLE_KEYS` (34 frozen byte-sorted keys), `Tables`, `LandbaseArtifact`, `Sealed`, `Knownness`, `FootprintRow`, `TileAtomGroup`, `TileSumRow`, `AreaRow`, `Formation`, `UnitFormation`, `UnitShape`, `RouteProvenanceRow`, `StageReceipt`, `Direction`, `TransformStep`, `TransformReceipt`, `CertificateRow`, `FuelConnectivity`, `StreamCrossing`, `FaceOrderKey`, `canonical_face_order`, `footprint_atoms_digest`, `footprint_faces_digest`, `aoa_for_landbase`, `Landbase`, and `load(bytes, &expected)`. Every table digest is computed via `fforest_core::cas::root` (`FMT-CAS-1`); every tagged field is zero-padded to its widest arm (`B3D-WP-04-100`); every one of the 34 keys is present even when empty.
 - `coverage`: `check_inv_lb1` (`C1`–`C4` integer cm², `u64` tile sums), `area_bound` (`ceil(A * ((10^6 + p)^2 - 10^12) / 10^12)` via `u128`), and `check_area_gis_class` (`FFOREST-REF-134` on deed classes, producer mismatch, or wrong `aoa`). Neither `Landbase` nor `LandbaseView` exposes `area_legal` (`INV-LB-2`).
 - Goldens under `tests/golden/fmt_lb1/` (`table_keys.txt`, `lb1_min.bin`, `lb1_min.root.hex`, `lb1_min_amended.bin`). Probes: `examples/lb1_probe.rs` (`e2e/landbase_fmt_lb1.sh`) and `examples/load_probe.rs` (`e2e/landbase_load.sh`).
+
+### `INV-LB-7` unknownness and `136`/`138` guards (`BD-123`)
+
+- `manifest`: `UnknownTally` (with `Canonical`), `MVC0_OPENINGS_KNOWN_FROM_US` (`473_385_600_000_000` µs = `1985-01-01T00:00:00Z`, `B3D-WP-04-113`), and `Landbase::{known_terrain, known_adjacency, known_openings, require_terrain, require_adjacency, require_openings, require_opened_at, require_terrain_subgrid, require_terrain_subgrid_m, require_terrain_class, unknown_counts, unit_tiles}`. Absent `knownness` rows read `Unknown(NoEvidence)` across all three layers; known-empty adjacency reads `Is(&[])`; missing/indeterminate terrain or pre-window openings refuse `FFOREST-REF-136` (exit 3); missing subgrid refuses `FFOREST-REF-138` (exit 3) naming sorted `TileId`s.
+- `coverage`: `UnknownCause`, `refuse_136`. `terrain`: `unit_meets_subgrid`, `refuse_138`. Probe: `examples/unknown_probe.rs` (`e2e/landbase_unknown.sh`).
+
+### `INV-LB-4` fuzz floor, `INV-LB-5` boundary, and `INV-LB-9` seeded vintages (`BD-124`)
+
+- `coverage`: `check_support_resolution(from, to)` (delegating to `fforest_claim::claim::support::check`, returning `FFOREST-REF-120` exit 3 naming the point's coarse support), `PlotJoinTarget`, and `refuse_plot_recovery(target)` (always `FFOREST-REF-252` exit 7, carrying only target kind and zero protected tokens). Same-layer `K0 -> K0` edge `fforest-landbase -> fforest-claim` recorded in `registries/layers.toml`.
+- `manifest` & crate root: crate-root `BindsLandbase` trait, `SupersessionError`, `validate_vintage_supersession`, and strictly sorted unique `manifest.inputs` enforced by `encode`/`try_root`/`decode` (`FFOREST-REF-130` `key_order/manifest/unsorted_inputs`). Probe: `examples/landbase_fuzz_probe.rs` (`e2e/landbase_fuzz_boundary.sh`).
 
 S0 handles (`CellId`, `TileId`, `UnitId`, `LandbaseId`, `FootprintRef`, `FootprintGranularity`, `EcoUnitCode`, `FvsSnEcoUnit`) are consumed from `fforest-core` and never redefined (`B3D-WP-04-02/-03`).
 

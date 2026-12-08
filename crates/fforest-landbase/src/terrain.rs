@@ -35,7 +35,7 @@ impl TerrainSource {
         }
     }
 
-    fn meets_subgrid(self, need_m: u16) -> bool {
+    pub(crate) fn meets_subgrid(self, need_m: u16) -> bool {
         match self {
             Self::Dem30 => false,
             Self::Dem10Sparse => need_m >= 10,
@@ -89,6 +89,63 @@ impl TerrainProfile {
     }
 }
 
+pub(crate) fn valid_bounds(
+    world: &WorldKind,
+    approved: Option<&TerrainThresholds>,
+) -> Option<[u16; 3]> {
+    match approved {
+        Some(t)
+            if !t.region.trim().is_empty()
+                && !t.edition.trim().is_empty()
+                && t.max_slope_permille
+                    .windows(2)
+                    .all(|pair| pair[0] < pair[1]) =>
+        {
+            Some(t.max_slope_permille)
+        }
+        None if matches!(world, WorldKind::Sim { .. }) => Some(SIM_THRESHOLDS),
+        _ => None,
+    }
+}
+
+/// Returns `true` iff a unit's compiled terrain source and manifest subgrid spacing satisfy a
+/// rule edition's required subgrid resolution `need_m` (in metres; `B3D-WP-04-29`, `B3D-WP-15a-04`).
+///
+/// `Dem10Sparse` satisfies `need_m >= 10`; `NativeFine { res_dm }` satisfies `0 < res_dm <= need_m * 10`.
+pub fn unit_meets_subgrid(
+    manifest_subgrid_m: Option<u16>,
+    source: TerrainSource,
+    need_m: u16,
+) -> bool {
+    need_m > 0 && manifest_subgrid_m == Some(need_m) && source.meets_subgrid(need_m)
+}
+
+/// Construct a deterministic `FFOREST-REF-138` (`TerrainSubgridMissing`, exit 3) refusal for
+/// `unit`, naming every unique sorted missing `TileId` (`BD-123`, `B3D-WP-04-28`, `-29`).
+pub fn refuse_138(
+    lb: &crate::manifest::Landbase,
+    unit: &UnitRef,
+    tiles: &[TileId],
+) -> fforest_core::refusal::Refusal {
+    let mut unique = BTreeSet::new();
+    for &t in tiles {
+        unique.insert((t.y, t.x));
+    }
+    let tile_seg = if unique.is_empty() {
+        "none".to_owned()
+    } else {
+        unique
+            .into_iter()
+            .map(|(y, x)| format!("{y},{x}"))
+            .collect::<Vec<_>>()
+            .join(";")
+    };
+    let u_tok = crate::manifest::sanitize_token(&crate::manifest::unit_ref_label(unit));
+    let loc = format!("landbase.138/{}/{u_tok}/tiles={tile_seg}", lb.id().0.to_hex());
+    fforest_core::refusal::Refusal::at(fforest_core::refusal::REF_138, loc)
+        .expect("registered REF_138 with sanitized landbase.138 locator")
+}
+
 fn classify(
     p90: Known<u16>,
     err_permille: u16,
@@ -98,18 +155,8 @@ fn classify(
     let Known::Is(p90) = p90 else {
         return Known::Unknown(UnknownWhy::NoEvidence);
     };
-    let bounds = match approved {
-        Some(t)
-            if !t.region.trim().is_empty()
-                && !t.edition.trim().is_empty()
-                && t.max_slope_permille
-                    .windows(2)
-                    .all(|pair| pair[0] < pair[1]) =>
-        {
-            t.max_slope_permille
-        }
-        None if matches!(world, WorldKind::Sim { .. }) => SIM_THRESHOLDS,
-        _ => return Known::Unknown(UnknownWhy::NoEvidence),
+    let Some(bounds) = valid_bounds(world, approved) else {
+        return Known::Unknown(UnknownWhy::NoEvidence);
     };
     let nominal = slope_class(p90, bounds);
     if nominal != TerrainClass::Unknown && bounds.iter().any(|&b| p90.abs_diff(b) <= err_permille) {

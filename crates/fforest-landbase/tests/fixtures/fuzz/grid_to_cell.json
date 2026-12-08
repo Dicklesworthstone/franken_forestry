@@ -1,0 +1,1 @@
+{"from":{"coarse":{"cell":7,"grid":"fia-2km-v1","kind":"Grid","side_m":2000},"kind":"FuzzedPoint","radius_m":1609,"swap_probability_ppm":0},"to":{"col":34,"kind":"Cell","row":12,"tx":0,"ty":0}}

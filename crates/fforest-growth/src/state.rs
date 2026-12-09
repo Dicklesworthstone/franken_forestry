@@ -381,7 +381,7 @@ fn residual_error(
     })
 }
 
-fn binary64(value: f64, work: &mut WorkBudget) -> Result<WideFrac, WideError> {
+pub(crate) fn binary64(value: f64, work: &mut WorkBudget) -> Result<WideFrac, WideError> {
     // validate() checks every input is finite and nonnegative first.
     let bits = value.to_bits();
     let fraction = bits & ((1u64 << 52) - 1);

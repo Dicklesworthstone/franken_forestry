@@ -13,6 +13,7 @@
 pub mod assimilate;
 mod audit;
 pub mod belief;
+pub mod contrast;
 pub mod draws;
 pub mod measurements;
 pub mod obs;

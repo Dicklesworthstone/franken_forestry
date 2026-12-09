@@ -105,6 +105,25 @@ the closed-form FS-09 common-mode share calculation via `lift::det::sqrt`.
   keyed multiplicative lognormal jitter when `ess_before < 4.0`), and `assimilate` returning
   `Assimilated` ordered by canonical raw UTF-8 `StandId` bytes.
 
+### Certified paired regime contrast (partial BD-163, ADR-GROW-04)
+
+`inventory::contrast` provides `PhysicalCurrency`, opaque `ContrastEvaluator<V>` (`ADR-GROW-13`;
+zero `fforest-market` or `fforest-carbon` dependency, `INV-GROW-16`), `ContrastCurrency`,
+`ConversionContext` / `scalar_production` (delegating `GreenTons` and `BiomassCarbonStock` to
+registered `fforest_core::units::apply_card` conversion cards with zero embedded factors),
+`FluxDecomposition` and exact `WideFrac` largest-remainder `quantize_flux_shares` (denominator
+`10_000`, `>= 500/10_000` mechanism-axis admission, ties by canonical `FluxAxis::ALL` discriminant
+order), `FlipAxis`, `ContrastFlip` (returned empty pending `BD-885`), `GrowthDetectorKind` and
+`GrowthDetectorFinding` (always emitting all six §27.11 detectors, only `FormLineageMonoculture`
+blocking), `RegimeContrast` with canonical P-8 `FMT-BELIEF-1/contrast-by-r` and
+`FMT-BELIEF-1/contrast` (`RegimeContrastRef`) digests, exact HalfEven scale-6 `out_of_box_value`
+quantization at site `growth.contrast.oob` (`RoundingRecord`), `form_lineage_variant_tag`,
+`compute_data_overlap` (G-LINEAGE; `UsfsCalibration`/`None` → `Known::Unknown(Unrecorded)`, never
+`0`), exact `WideFrac` `hits_validity_outer_tenth`, explicit-boundary `interior_events`, keyed
+`resample_paired_draws`, deduplicated `rule4_grid` / `rule4_enclosure` (`K = 1 -> 5`, `2 -> 13`,
+`8 -> 289`), `ContrastArm`, `ArmRun`, `ContrastRequest`, and `regime_contrast` (reusing
+`families::paired_validity` and `draws::evaluate_boundary_convergence`).
+
 ## Invariants and guards
 
 Exact identity: opening + growth + remeasurement + reclass_in
@@ -140,7 +159,8 @@ FFOREST-REF-711 (exit 3) covers unexplained exact residuals, malformed/duplicate
 history, invalid reclassification and out-of-period remeasurement. FFOREST-REF-703 (exit 3)
 refuses pairing or joining draws across distinct `RealizationSetId`s; FFOREST-REF-704 (exit 3)
 refuses non-identifiable population-bias updates and names the separating measurement;
-FFOREST-REF-706 (exit 3) refuses submitting cached projections as evidence; FFOREST-REF-709
+FFOREST-REF-706 (exit 3) refuses submitting cached projections as evidence; FFOREST-REF-708
+(exit 3) refuses caller-supplied `mechanism_axes` on `ContrastRequest`; FFOREST-REF-709
 (exit 3) refuses oracle outputs submitted as evidence; FFOREST-REF-710 (exit 8) refuses unadmitted
 or mismatched `stand_level` response-card disaggregation; FFOREST-REF-714 (exit 3) refuses
 unregistered evidence kinds or `FMT-MEAS-1` rows missing required error-scale parameters;

@@ -498,7 +498,8 @@ FFOREST-REF-700 (exit 3) marks no valid family member in domain; FFOREST-REF-702
 an unsupported partial cycle; FFOREST-REF-703 (exit 3) refuses joining draws across distinct
 RealizationSetIds; FFOREST-REF-143 (exit 3) refuses missing response cards; FFOREST-REF-704
 (exit 3) refuses non-identifiable bias updates and names the separating measurement;
-FFOREST-REF-706 (exit 3) refuses treating cached projections as evidence; FFOREST-REF-709 (exit 3)
+FFOREST-REF-706 (exit 3) refuses treating cached projections as evidence; FFOREST-REF-708 (exit 3)
+refuses caller-declared `mechanism_axes` on `ContrastRequest`; FFOREST-REF-709 (exit 3)
 refuses oracle outputs submitted as evidence; FFOREST-REF-710 (exit 8) refuses `stand_level`
 response-card disaggregation mismatch; FFOREST-REF-714 (exit 3) refuses unregistered evidence kinds
 or incomplete `FMT-MEAS-1` measurement rows (`registries/measurements.toml` currently omits unfiled

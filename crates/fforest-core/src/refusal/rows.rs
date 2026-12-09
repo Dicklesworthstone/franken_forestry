@@ -8,7 +8,8 @@ pub const OWNED_CODES: &[u16] = &[
     233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 251, 252, 253,
     254, 255, 256, 257, 258, 259, 260, 261, 262, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273,
     274, 275, 276, 304, 308, 316, 319, 325, 329, 330, 410, 490, 491, 492, 526, 527, 529, 530, 531,
-    532, 533, 537, 538, 539, 553, 613, 618, 625, 626, 627, 629, 700, 701, 702, 711,
+    532, 533, 537, 538, 539, 553, 613, 618, 625, 626, 627, 629, 700, 701, 702, 703, 706, 711, 715,
+    718,
 ];
 pub(super) const REGISTERED_CODES: &[u16] = &[
     101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 113, 114, 115, 116, 117, 118, 119, 120,
@@ -156,7 +157,11 @@ pub const REF_553: RefusalCode = RefusalCode(553);
 pub const REF_700: RefusalCode = RefusalCode(700);
 pub const REF_701: RefusalCode = RefusalCode(701);
 pub const REF_702: RefusalCode = RefusalCode(702);
+pub const REF_703: RefusalCode = RefusalCode(703);
+pub const REF_706: RefusalCode = RefusalCode(706);
 pub const REF_711: RefusalCode = RefusalCode(711);
+pub const REF_715: RefusalCode = RefusalCode(715);
+pub const REF_718: RefusalCode = RefusalCode(718);
 
 pub(super) fn generated_rows() -> Vec<RefusalRow> {
     vec![
@@ -2096,6 +2101,36 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             retired_by: vec![],
         },
         RefusalRow {
+            code: RefusalCode(703),
+            name: "UnpairedContrast".into(),
+            exit: ExitCode(3),
+            retryable: false,
+            retry_after_s: None,
+            owner: "14.6".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-703".into()),
+            what: "UnpairedContrast".into(),
+            fix_hint: "Two regimes were evaluated on independent draws; evaluate both on one RealizationSetId.".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
+            code: RefusalCode(706),
+            name: "ProjectionIsNotEvidence".into(),
+            exit: ExitCode(3),
+            retryable: false,
+            retry_after_s: None,
+            owner: "14.6".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-706".into()),
+            what: "ProjectionIsNotEvidence".into(),
+            fix_hint: "A projection cannot be edited or submitted as evidence; submit the underlying observation so projections regenerate.".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
             code: RefusalCode(711),
             name: "RollForwardResidual".into(),
             exit: ExitCode(3),
@@ -2106,6 +2141,36 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             docs: DocAnchor("robot-docs#FFOREST-REF-711".into()),
             what: "RollForwardResidual".into(),
             fix_hint: "Reconcile the independently supplied opening and closing stocks with growth, mortality, realized harvest, supported remeasurement and paired reclassification. Book the missing flow or correct the explicitly superseded booking; do not deduplicate repeated harvest records silently, substitute planned yield, or use an unexplained residual as a plug. If a correction crosses the opening boundary, rebuild from the earliest affected period before advancing.".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
+            code: RefusalCode(715),
+            name: "QmcDimensionExceeded".into(),
+            exit: ExitCode(3),
+            retryable: false,
+            retry_after_s: None,
+            owner: "14.6".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-715".into()),
+            what: "QmcDimensionExceeded".into(),
+            fix_hint: "List at most 10 qmc_axes in priority order (fforest_core::lift::qmc::MAX_SOBOL_DIM = 10); the rest draw from keyed Philox. See §34.4 row UA-FSIM-13 for the M2 upstream ask to extend Sobol direction numbers beyond 10 dims.".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
+            code: RefusalCode(718),
+            name: "BeliefScaleUnsupported".into(),
+            exit: ExitCode(3),
+            retryable: false,
+            retry_after_s: None,
+            owner: "14.6".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-718".into()),
+            what: "BeliefScaleUnsupported".into(),
+            fix_hint: "Use W = 64 and R_s = 1 at world scale, and R_s = 8 or W = 128 only for a single-stand study or a boundary-convergence check.".into(),
             alternatives: Vec::new(),
             alt_exits: vec![],
             retired_by: vec![],

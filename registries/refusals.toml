@@ -2893,7 +2893,12 @@ retired_by = []
 code = "FFOREST-REF-703"
 name = "UnpairedContrast"
 exit = 3
+retryable = false
 owner = "14.6"
+docs = "robot-docs#FFOREST-REF-703"
+what = "UnpairedContrast"
+fix_hint = "Two regimes were evaluated on independent draws; evaluate both on one RealizationSetId."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]
@@ -2914,7 +2919,12 @@ retired_by = []
 code = "FFOREST-REF-706"
 name = "ProjectionIsNotEvidence"
 exit = 3
+retryable = false
 owner = "14.6"
+docs = "robot-docs#FFOREST-REF-706"
+what = "ProjectionIsNotEvidence"
+fix_hint = "A projection cannot be edited or submitted as evidence; submit the underlying observation so projections regenerate."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]
@@ -2982,7 +2992,12 @@ retired_by = []
 code = "FFOREST-REF-715"
 name = "QmcDimensionExceeded"
 exit = 3
+retryable = false
 owner = "14.6"
+docs = "robot-docs#FFOREST-REF-715"
+what = "QmcDimensionExceeded"
+fix_hint = "List at most 10 qmc_axes in priority order (fforest_core::lift::qmc::MAX_SOBOL_DIM = 10); the rest draw from keyed Philox. See §34.4 row UA-FSIM-13 for the M2 upstream ask to extend Sobol direction numbers beyond 10 dims."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]
@@ -3003,7 +3018,12 @@ retired_by = []
 code = "FFOREST-REF-718"
 name = "BeliefScaleUnsupported"
 exit = 3
+retryable = false
 owner = "14.6"
+docs = "robot-docs#FFOREST-REF-718"
+what = "BeliefScaleUnsupported"
+fix_hint = "Use W = 64 and R_s = 1 at world scale, and R_s = 8 or W = 128 only for a single-stand study or a boundary-convergence check."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]

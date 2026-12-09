@@ -1669,3 +1669,90 @@ fn full_graph_flag_checks_the_fixture() {
     let (code, _, err) = run(&["--full-graph".to_owned()], &base);
     assert_eq!(code, 2, "{err}");
 }
+
+#[test]
+fn growth_m2_split_and_no_price_back_edges_refused_524() {
+    let reg = load_registry(&repo()).expect("layers.toml");
+    let eval_case = |files: &[(&str, &str)], extra_pkgs: Vec<Package>, deps: &[&str]| {
+        let map: BTreeMap<String, String> = files
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect();
+        let mut pkgs = vec![Package {
+            name: "fforest-growth".to_owned(),
+            manifest: "crates/fforest-growth/Cargo.toml".to_owned(),
+            deps: deps
+                .iter()
+                .map(|d| Dep {
+                    package: (*d).to_owned(),
+                    extern_name: d.replace('-', "_"),
+                    kind: DepKind::Normal,
+                })
+                .collect(),
+            targets: vec![Target {
+                name: "fforest_growth".to_owned(),
+                kind: TargetKind::Lib,
+                src: "crates/fforest-growth/src/lib.rs".to_owned(),
+            }],
+        }];
+        pkgs.extend(extra_pkgs);
+        let read = |p: &str| map.get(p).cloned();
+        evaluate(&reg, &pkgs, &read)
+    };
+    let stub_pkg = |name: &str| Package {
+        name: name.to_owned(),
+        manifest: format!("crates/{name}/Cargo.toml"),
+        deps: vec![],
+        targets: vec![Target {
+            name: name.replace('-', "_"),
+            kind: TargetKind::Lib,
+            src: format!("crates/{name}/src/lib.rs"),
+        }],
+    };
+
+    // 1. K0 fforest-growth::cards importing K1 fforest-growth::state -> 524.
+    let o1 = eval_case(
+        &[
+            ("crates/fforest-growth/src/lib.rs", "pub mod state; pub mod cards;\n"),
+            ("crates/fforest-growth/src/state.rs", "pub struct S;\n"),
+            ("crates/fforest-growth/src/cards.rs", "use crate::state::S;\npub fn f(_: S) {}\n"),
+        ],
+        vec![],
+        &[],
+    );
+    assert!(!o1.refusals.is_empty(), "cards -> state must be refused 524");
+
+    // 2. fforest-growth::state importing fforest-growth::inventory -> 524.
+    let o2 = eval_case(
+        &[
+            ("crates/fforest-growth/src/lib.rs", "pub mod state; pub mod inventory;\n"),
+            ("crates/fforest-growth/src/inventory.rs", "pub struct B;\n"),
+            ("crates/fforest-growth/src/state.rs", "use crate::inventory::B;\npub fn f(_: B) {}\n"),
+        ],
+        vec![],
+        &[],
+    );
+    assert!(!o2.refusals.is_empty(), "state -> inventory must be refused 524");
+
+    // 3. fforest-growth -> fforest-market (INV-GROW-16) -> 524.
+    let o3 = eval_case(
+        &[
+            ("crates/fforest-growth/src/lib.rs", "pub fn f() { let _ = fforest_market::P; }\n"),
+            ("crates/fforest-market/src/lib.rs", "pub const P: u32 = 1;\n"),
+        ],
+        vec![stub_pkg("fforest-market")],
+        &["fforest-market"],
+    );
+    assert!(!o3.refusals.is_empty(), "growth -> market must be refused 524");
+
+    // 4. fforest-growth -> fforest-carbon (INV-GROW-16) -> 524.
+    let o4 = eval_case(
+        &[
+            ("crates/fforest-growth/src/lib.rs", "pub fn f() { let _ = fforest_carbon::C; }\n"),
+            ("crates/fforest-carbon/src/lib.rs", "pub const C: u32 = 1;\n"),
+        ],
+        vec![stub_pkg("fforest-carbon")],
+        &["fforest-carbon"],
+    );
+    assert!(!o4.refusals.is_empty(), "growth -> carbon must be refused 524");
+}

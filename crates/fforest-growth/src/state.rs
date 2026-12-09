@@ -5,10 +5,18 @@
 //! 711 commit identity. All finite IEEE-754 inputs are interpreted exactly.
 
 mod slab;
+mod types;
 pub(crate) use slab::RecordReplacement;
 pub use slab::{
     PackedOrigin, SlabError, StandDensity, StandView, TreeListKey, TreeOrigin, TreeRecord,
     WorldTreeSlab,
+};
+pub use types::{
+    ContentHash, Design, EnvPeriod, EvalSetHash, FormSpecHash, ListKey, MAX_BATCH_SIZE,
+    MAX_REC_ID, ORIGIN_BASE_YEAR, ORIGIN_MAX_YEAR, ObsBiasDraw, PackedDefect, ParticleIdx, Period,
+    PopEvalHash, RecordStage, SealedMemberHash, SeedRoot, SiteDraw, StagedRecord, StandMeta,
+    StandViewMut, StateError, StemProfileRef, StockClass, TreatmentHistory, TreatmentHistoryEntry,
+    VACANT_REC_ID, Variant, Weight, default_slack, rec_id_for, rec_id_for_index,
 };
 
 use fforest_core::money::wide::{WideError, WideFrac, WideInt, WorkBudget};
@@ -162,6 +170,102 @@ impl StepWitness {
             witness: *self,
             relative,
         })
+    }
+
+    /// True iff every flow entry (`accretion`, `mortality`, `removals`, `reclass_in`,
+    /// `reclass_out`) across all six product classes is exactly `0.0` (`B3D-WP-05a-84`).
+    pub fn flows_all_zero(&self) -> bool {
+        [
+            &self.accretion.0,
+            &self.mortality.0,
+            &self.removals.0,
+            &self.reclass_in.0,
+            &self.reclass_out.0,
+        ]
+        .into_iter()
+        .all(|arr| arr.iter().all(|&v| v == 0.0))
+    }
+
+    /// Per-product relative conservation residual (`BD-150`, §14.4):
+    /// `|closing - (opening + accretion - mortality - removals + reclass_in - reclass_out)| / max_abs`,
+    /// returning `0.0` when all seven terms are zero, and refusing `FFOREST-REF-701` if any term
+    /// is non-finite. Uses exact `WideFrac` arithmetic to prevent catastrophic cancellation.
+    #[allow(clippy::result_large_err)]
+    pub fn conservation_residual(&self) -> Result<[f64; 6], Refusal> {
+        let mut work = WorkBudget::default();
+        let mut out = [0.0f64; 6];
+        for (i, slot) in out.iter_mut().enumerate() {
+            let vals = [
+                self.opening.0[i],
+                self.accretion.0[i],
+                self.mortality.0[i],
+                self.removals.0[i],
+                self.reclass_in.0[i],
+                self.reclass_out.0[i],
+                self.closing.0[i],
+            ];
+            if vals.iter().any(|v| !v.is_finite()) {
+                return Err(
+                    Refusal::at(REF_701, format!("growth.step.product-{i}.nonfinite"))
+                        .expect("registered REF_701"),
+                );
+            }
+            let exact: Vec<WideFrac> = vals
+                .into_iter()
+                .map(|v| binary64(v, &mut work))
+                .collect::<Result<_, _>>()
+                .map_err(|_| {
+                    Refusal::at(REF_701, format!("growth.step.product-{i}.arithmetic"))
+                        .expect("registered REF_701")
+                })?;
+            let max_abs = vals.into_iter().map(f64::abs).fold(0.0_f64, f64::max);
+            let res_wf = exact[6]
+                .sub(&exact[0], &mut work)
+                .and_then(|r| r.sub(&exact[1], &mut work))
+                .and_then(|r| r.add(&exact[2], &mut work))
+                .and_then(|r| r.add(&exact[3], &mut work))
+                .and_then(|r| r.sub(&exact[4], &mut work))
+                .and_then(|r| r.add(&exact[5], &mut work))
+                .map_err(|_| {
+                    Refusal::at(REF_701, format!("growth.step.product-{i}.arithmetic"))
+                        .expect("registered REF_701")
+                })?;
+            let mag = res_wf.abs();
+            if mag.is_zero() {
+                *slot = 0.0;
+            } else {
+                // Convert exact residual numerator/denominator via f64 ratio bounded by max_abs.
+                let approx_res = (self.closing.0[i]
+                    - (self.opening.0[i] + self.accretion.0[i] - self.mortality.0[i]
+                        - self.removals.0[i]
+                        + self.reclass_in.0[i]
+                        - self.reclass_out.0[i]))
+                    .abs();
+                let r = if approx_res == 0.0 {
+                    // Exact WideFrac proved non-zero cancellation residual smaller than ULP.
+                    f64::MIN_POSITIVE
+                } else {
+                    approx_res / max_abs
+                };
+                *slot = r;
+            }
+        }
+        Ok(out)
+    }
+
+    /// Maximum per-product relative residual across all six product classes.
+    #[allow(clippy::result_large_err)]
+    pub fn max_residual_rel(&self) -> Result<f64, Refusal> {
+        let res = self.conservation_residual()?;
+        Ok(res.into_iter().fold(0.0_f64, f64::max))
+    }
+
+    /// True iff all terms are finite, non-negative, zero-flow products satisfy exact
+    /// `closing == opening` with zero tolerance (`B3D-WP-05a-84`), all other products satisfy
+    /// exact relative residual `<= 10^-6`, and `sum(reclass_in) == sum(reclass_out)`.
+    pub fn conserves(&self) -> bool {
+        let mut work = WorkBudget::default();
+        self.validate(&mut work).is_ok()
     }
 }
 

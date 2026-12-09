@@ -9,6 +9,7 @@
 pub mod cards;
 pub mod cycle;
 pub mod families;
+pub mod fit;
 pub mod harvest;
 pub mod inventory;
 pub mod projection;

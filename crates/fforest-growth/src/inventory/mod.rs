@@ -16,8 +16,10 @@ mod transition;
 
 pub use crate::state::PRODUCTS;
 use crate::state::product_index;
-use fforest_core::canonical::{self, Canonical};
-use fforest_core::ids::{Digest32, LandbaseId, StandId, WorldKind};
+use fforest_core::canonical::{self, Canonical, Error as CanonicalError, Value, obj, require_fields};
+use fforest_core::ids::{
+    Digest32, EvidenceCutId, LandbaseId, RealizationSetId, SpecHash, StandId, WorldKind,
+};
 use fforest_core::money::wide::{WideError, WideFrac};
 use fforest_core::refusal::{
     REF_107, REF_110, REF_111, REF_118, REF_214, REF_218, REF_711, Refusal, RefusalCode,
@@ -30,6 +32,37 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 pub use transition::advance_inventory;
+
+/// Handle referencing a regenerable stand belief (`(EvidenceCut, SpecHash, RealizationSet)`;
+/// §14.4, §15 `RegimeColumn` input, BD-150).
+#[derive(Clone, Debug, Eq, PartialEq, Hash)]
+pub struct StandBeliefRef {
+    pub stand: StandId,
+    pub cut: EvidenceCutId,
+    pub spec: SpecHash,
+    pub set: RealizationSetId,
+}
+
+impl Canonical for StandBeliefRef {
+    fn to_value(&self) -> Value {
+        obj([
+            ("cut", self.cut.to_value()),
+            ("set", self.set.to_value()),
+            ("spec", self.spec.to_value()),
+            ("stand", self.stand.to_value()),
+        ])
+    }
+
+    fn from_value(value: &Value) -> Result<Self, CanonicalError> {
+        require_fields(value, &["cut", "set", "spec", "stand"])?;
+        Ok(Self {
+            stand: StandId::from_value(value.get("stand").expect("required"))?,
+            cut: EvidenceCutId::from_value(value.get("cut").expect("required"))?,
+            spec: SpecHash::from_value(value.get("spec").expect("required"))?,
+            set: RealizationSetId::from_value(value.get("set").expect("required"))?,
+        })
+    }
+}
 
 #[derive(Clone, Debug, Eq, PartialEq, Hash)]
 pub struct AgeProductCell {

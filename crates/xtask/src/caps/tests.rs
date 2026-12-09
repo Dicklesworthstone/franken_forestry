@@ -1363,3 +1363,135 @@ fn property_alias_and_reexport_chains_keep_reported_paths() {
         assert_eq!(got, base, "round {round}:\n{src}");
     }
 }
+
+// ------------------------------------------------------------------------------------------------ fit_no_io (BD-150)
+
+#[test]
+fn fit_no_io_std_fs_refused() {
+    refused(
+        &module("fforest-growth", &[], "fit", "pub fn f() { let _ = std::fs::read(\"a\"); }\n").run(),
+        "std::fs::read",
+        "K1",
+        "fit_no_io",
+    );
+}
+
+#[test]
+fn fit_no_io_std_net_refused() {
+    refused(
+        &module("fforest-growth", &[], "fit", "pub fn f() { let _ = std::net::TcpStream::connect(\"127.0.0.1:1\"); }\n").run(),
+        "std::net::TcpStream::connect",
+        "K1",
+        "fit_no_io",
+    );
+}
+
+#[test]
+fn fit_no_io_std_env_refused() {
+    refused(
+        &module("fforest-growth", &[], "fit", "pub fn f() { let _ = std::env::var(\"HOME\"); }\n").run(),
+        "std::env::var",
+        "K1",
+        "fit_no_io",
+    );
+}
+
+#[test]
+fn fit_no_io_std_io_refused() {
+    refused(
+        &module("fforest-growth", &[], "fit", "pub fn f() { let _ = std::io::stdin(); }\n").run(),
+        "std::io::stdin",
+        "K1",
+        "fit_no_io",
+    );
+}
+
+#[test]
+fn fit_no_io_std_process_refused() {
+    refused(
+        &module("fforest-growth", &[], "fit", "pub fn f() { let _ = std::process::Command::new(\"ls\"); }\n").run(),
+        "std::process::Command::new",
+        "K1",
+        "fit_no_io",
+    );
+}
+
+#[test]
+fn fit_no_io_path_in_pub_sig_refused() {
+    refused(
+        &module("fforest-growth", &[], "fit", "use std::path::Path;\npub fn f(_x: u32, _p: &Path) {}\n").run(),
+        "std::path::Path",
+        "K1",
+        "fit_no_io",
+    );
+}
+
+#[test]
+fn fit_no_io_pathbuf_in_pub_sig_refused() {
+    refused(
+        &module("fforest-growth", &[], "fit", "pub fn f() -> std::path::PathBuf { loop {} }\n").run(),
+        "std::path::PathBuf",
+        "K1",
+        "fit_no_io",
+    );
+}
+
+#[test]
+fn fit_no_io_ingest_import_refused() {
+    let o = Fx::default()
+        .krate("fforest-ingest", &[], &[("src/lib.rs", "pub fn x() {}\n")])
+        .krate(
+            "fforest-growth",
+            &["fforest-ingest"],
+            &[
+                ("src/lib.rs", "pub mod fit;\n"),
+                ("src/fit.rs", "use fforest_ingest::x;\npub fn f() { x(); }\n"),
+            ],
+        )
+        .run();
+    refused(&o, "fforest-ingest::x", "K1", "fit_no_io");
+}
+
+#[test]
+fn fit_no_io_aliased_fs_refused() {
+    let o = Fx::default()
+        .krate(
+            "fforest-growth",
+            &[],
+            &[
+                ("src/lib.rs", "mod helper { pub use std::fs as f; }\npub mod fit;\n"),
+                ("src/fit.rs", "use crate::helper::f as my_fs;\npub fn load() { let _ = my_fs::read(\"x\"); }\n"),
+            ],
+        )
+        .run();
+    refused(&o, "std::fs::read", "K1", "fit_no_io");
+}
+
+#[test]
+fn fit_no_io_test_target_refused() {
+    let o = Fx::default()
+        .krate(
+            "fforest-growth",
+            &[],
+            &[
+                ("src/lib.rs", "pub mod fit;\n"),
+                ("src/fit.rs", "pub struct Clean;\n"),
+                ("tests/fit_it.rs", "#[test]\nfn t() { let _ = std::fs::read(\"fixtures/a.bin\"); }\n"),
+            ],
+        )
+        .run();
+    refused(&o, "std::fs::read", "K1", "fit_no_io");
+}
+
+#[test]
+fn fit_no_io_cfg_test_fixture_read_ok() {
+    clean(
+        &module(
+            "fforest-growth",
+            &[],
+            "fit",
+            "pub struct Clean;\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn reads_fixture() {\n        let _ = std::fs::read(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/tests/fixtures/a.bin\"));\n    }\n}\n",
+        )
+        .run(),
+    );
+}

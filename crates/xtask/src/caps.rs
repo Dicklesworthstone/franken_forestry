@@ -101,6 +101,25 @@ pub const CAPABILITY: [(&str, &str, &[&str]); 3] = [
     ),
 ];
 pub const CLAIM_PKG: &str = "fforest-claim";
+/// `BD-150` / `B3D-WP-05a-05`: `fit_no_io` rule scoped to `fforest-growth::fit` and its fit integration tests.
+pub const FIT_MODULE: &str = "fforest-growth::fit";
+pub const FIT_NO_IO: [&str; 5] = [
+    "std::fs",
+    "std::net",
+    "std::env",
+    "std::io",
+    "std::process",
+];
+pub const FIT_NO_PATH: [&str; 2] = ["std::path::Path", "std::path::PathBuf"];
+
+fn is_fit_scope(module: &str, is_integration_test: bool) -> bool {
+    layers::within(module, FIT_MODULE)
+        || (is_integration_test
+            && module.strip_prefix("fforest-growth::").is_some_and(|rest| {
+                let target = rest.split("::").next().unwrap_or("");
+                target == "fit" || target.starts_with("fit_")
+            }))
+}
 
 /// Where an occurrence sits relative to `#[cfg(test)]` (and `#[test]`): outside test code, inside a private test
 /// item, or inside a test item some enclosing item of which is `pub`.
@@ -134,6 +153,9 @@ struct Occ {
     bare: bool,
     /// The argument tokens when the path is called.
     call: Option<Vec<Tok>>,
+    /// True when the occurrence sits in a `pub` item signature, `pub` field, `pub enum` variant,
+    /// or `pub use` declaration (`fit_no_io`, `B3D-WP-05a-05`).
+    in_pub_sig: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -200,6 +222,7 @@ struct Frame {
     depth: usize,
     inline: Vec<String>,
     scope: TestScope,
+    pub_enum: bool,
 }
 
 /// Parse one file of module `path`, whose root sits in `root_scope`.
@@ -220,15 +243,19 @@ fn parse_file(
         depth: 0,
         inline: Vec::new(),
         scope: root_scope,
+        pub_enum: false,
     }];
     let mut decls = Vec::new();
     let mut depth = 0usize;
-    let (mut p_test, mut p_pub, mut p_path) = (false, false, None::<String>);
+    let mut paren_depth = 0usize;
+    let (mut p_test, mut p_pub, mut p_pub_sig, mut p_is_enum, mut p_path) =
+        (false, false, false, false, None::<String>);
     let mut i = 0;
     while i < toks.len() {
-        let (cur, cur_scope, inline) = frames.last().map_or((0, root_scope, Vec::new()), |f| {
-            (f.module, f.scope, f.inline.clone())
-        });
+        let (cur, cur_scope, inline, cur_pub_enum) =
+            frames.last().map_or((0, root_scope, Vec::new(), false), |f| {
+                (f.module, f.scope, f.inline.clone(), f.pub_enum)
+            });
         let prev = i.checked_sub(1).and_then(|p| tk(&toks, p));
         match &toks[i].tok {
             Tok::Punct('#') => {
@@ -296,12 +323,13 @@ fn parse_file(
                             depth,
                             inline: names,
                             scope,
+                            pub_enum: false,
                         });
                         i += 3;
                     }
                     _ => i += 2,
                 }
-                (p_test, p_pub, p_path) = (false, false, None);
+                (p_test, p_pub, p_pub_sig, p_is_enum, p_path) = (false, false, false, false, None);
             }
             // `use<'a>` is a capture bound, not a use declaration.
             Tok::Ident(k) if k == "use" && tk(&toks, i + 1) != Some(&Tok::Punct('<')) => {
@@ -318,6 +346,7 @@ fn parse_file(
                         is_use: true,
                         bare: false,
                         call: None,
+                        in_pub_sig: public,
                     });
                 }
                 mods[cur].uses.extend(items);
@@ -325,7 +354,7 @@ fn parse_file(
                     j += 1;
                 }
                 i = j + 1;
-                (p_test, p_pub, p_path) = (false, false, None);
+                (p_test, p_pub, p_pub_sig, p_is_enum, p_path) = (false, false, false, false, None);
             }
             Tok::Ident(k) if k == "extern" && layers::is_ident(tk(&toks, i + 1), "crate") => {
                 if let Some(Tok::Ident(name)) = tk(&toks, i + 2) {
@@ -336,6 +365,7 @@ fn parse_file(
                         _ => (name.clone(), false),
                     };
                     let segs = vec!["::".to_owned(), name.clone()];
+                    let public = layers::is_public(&toks, i);
                     mods[cur].occs.push(Occ {
                         segs: segs.clone(),
                         line: toks[i].line,
@@ -343,12 +373,13 @@ fn parse_file(
                         is_use: true,
                         bare: false,
                         call: None,
+                        in_pub_sig: public,
                     });
                     mods[cur].uses.push(layers::Use {
                         segs,
                         bind: Some(bind),
                         renamed,
-                        public: layers::is_public(&toks, i),
+                        public,
                         glob: false,
                         line: toks[i].line,
                     });
@@ -362,11 +393,23 @@ fn parse_file(
                 if let Some(Tok::Ident(name)) = tk(&toks, i + 1)
                     && !KEYWORDS.contains(&name.as_str())
                 {
+                    if p_pub {
+                        p_pub_sig = true;
+                        p_is_enum = k == "enum";
+                    }
                     mods[cur].items.insert(name.clone());
                     i += 2;
                 } else {
                     i += 1;
                 }
+            }
+            Tok::Punct('(') => {
+                paren_depth += 1;
+                i += 1;
+            }
+            Tok::Punct(')') => {
+                paren_depth = paren_depth.saturating_sub(1);
+                i += 1;
             }
             Tok::Punct('{') => {
                 depth += 1;
@@ -375,8 +418,9 @@ fn parse_file(
                     depth,
                     inline,
                     scope: cur_scope.enter(p_test, p_pub),
+                    pub_enum: p_pub_sig && p_is_enum,
                 });
-                (p_test, p_pub) = (false, false);
+                (p_test, p_pub, p_pub_sig, p_is_enum) = (false, false, false, false);
                 i += 1;
             }
             Tok::Punct('}') => {
@@ -384,15 +428,17 @@ fn parse_file(
                     frames.pop();
                 }
                 depth = depth.saturating_sub(1);
-                (p_test, p_pub, p_path) = (false, false, None);
+                (p_test, p_pub, p_pub_sig, p_is_enum, p_path) = (false, false, false, false, None);
                 i += 1;
             }
             Tok::Punct(';') => {
-                (p_test, p_pub, p_path) = (false, false, None);
+                (p_test, p_pub, p_pub_sig, p_is_enum, p_path) = (false, false, false, false, None);
                 i += 1;
             }
             Tok::Punct(',') => {
-                p_pub = false;
+                if paren_depth == 0 {
+                    p_pub = false;
+                }
                 i += 1;
             }
             Tok::Ident(x) => {
@@ -414,6 +460,7 @@ fn parse_file(
                         is_use: false,
                         bare: false,
                         call,
+                        in_pub_sig: p_pub || p_pub_sig || cur_pub_enum,
                     });
                     i = j;
                     continue;
@@ -431,6 +478,7 @@ fn parse_file(
                         is_use: false,
                         bare: true,
                         call: call_args(&toks, i + 1),
+                        in_pub_sig: p_pub || p_pub_sig || cur_pub_enum,
                     });
                 }
                 i += 1;
@@ -448,6 +496,7 @@ fn parse_file(
                         is_use: false,
                         bare: false,
                         call,
+                        in_pub_sig: p_pub || p_pub_sig || cur_pub_enum,
                     });
                     i = j;
                 } else {
@@ -528,6 +577,7 @@ const STD_CRATES: [&str; 5] = ["std", "core", "alloc", "proc_macro", "test"];
 struct Scanned<'a> {
     pkg: &'a Package,
     base: String,
+    is_integration_test: bool,
     externs: BTreeMap<String, String>,
     modules: Vec<Module>,
 }
@@ -888,9 +938,11 @@ fn confined_path(entry: &str) -> &str {
 }
 
 /// The rule names `canonical` violates when named from `module` (layer `layer`) by occurrence `o`.
+#[allow(clippy::too_many_arguments)]
 fn rules_for(
     canonical: &str,
     module: &str,
+    is_integration_test: bool,
     layer: Option<Layer>,
     o: &Occ,
     inputs: &Inputs<'_>,
@@ -953,6 +1005,38 @@ fn rules_for(
                 _ => "file I/O in S0/K production code (take bytes, not paths)",
             };
             out.push(format!("s0k-io: {why}"));
+        }
+    }
+    if is_fit_scope(module, is_integration_test) {
+        if let Some(root) = FIT_NO_IO.iter().find(|p| layers::within(canonical, p)) {
+            let private_fixture_fs = !is_integration_test
+                && o.scope == TestScope::PrivateTest
+                && *root == "std::fs"
+                && (o.is_use
+                    || match &o.call {
+                        Some(arg) => local_fixture_arg(arg),
+                        None => last_seg.is_some_and(|s| s.starts_with(char::is_uppercase)),
+                    });
+            if !private_fixture_fs {
+                out.push(format!(
+                    "fit_no_io: `{root}` forbidden in fforest-growth::fit (take compiled corpus bytes; B3D-WP-05a-05)"
+                ));
+            }
+        }
+        if FIT_NO_PATH.iter().any(|p| layers::within(canonical, p))
+            && o.in_pub_sig
+            && (is_integration_test || o.scope != TestScope::PrivateTest)
+        {
+            out.push(
+                "fit_no_io: std::path::{Path,PathBuf} forbidden in public fit signatures (B3D-WP-05a-05)"
+                    .to_owned(),
+            );
+        }
+        if krate == "fforest-ingest" || krate == "fforest_ingest" {
+            out.push(
+                "fit_no_io: fforest-ingest import forbidden in fforest-growth::fit (B3D-WP-05a-05)"
+                    .to_owned(),
+            );
         }
     }
     if krate == CLAIM_PKG {
@@ -1055,6 +1139,7 @@ pub fn evaluate(inputs: &Inputs<'_>, read: &dyn Fn(&str) -> Option<String>) -> O
             world.targets.push(Scanned {
                 pkg: p,
                 base,
+                is_integration_test: t.kind == TargetKind::Test,
                 externs,
                 modules,
             });
@@ -1139,7 +1224,16 @@ pub fn evaluate(inputs: &Inputs<'_>, read: &dyn Fn(&str) -> Option<String>) -> O
                 let Some(resolved) = resolved else { continue };
                 occurrences += 1;
                 let canonical = world.rewrite(&resolved);
-                let rules = rules_for(&canonical, &m.path, layer, o, inputs, &prov, &as_crates);
+                let rules = rules_for(
+                    &canonical,
+                    &m.path,
+                    t.is_integration_test,
+                    layer,
+                    o,
+                    inputs,
+                    &prov,
+                    &as_crates,
+                );
                 if !rules.is_empty() {
                     findings.insert(Finding {
                         file: m.file.clone(),

@@ -1,10 +1,7 @@
 # fforest-growth contract
 
-Status: partial implementation (§0.4), exact-input inventory, packed stands, supplied member
-advancement, physical harvests and age-one establishment (BD-150/155/164/181), with the
-INV-GROW-2 witness guard.
-Version: inventory-transition-v1 local audit records. Determinism: exact bounded fractions,
-canonical cell/booking ordering and exact interpretation of finite IEEE-754 witness inputs.
+Status: partial implementation (§0.4), exact-input inventory, packed stands with slack/rebuild and v1 binary codec, FS-04/FS-05 fit-contract types, K0 flat growth-card DTOs, 14-axis mechanism-flux families and staged guarded stepping, supplied member advancement, physical harvests and age-one establishment (BD-150/151/155/164/181 partial), with INV-GROW-2 (701) and INV-GROW-4 (700/702) guards.
+Version: inventory-transition-v1 local audit records; WorldTreeSlab v1 codec (`B3D-WP-05a-06`). Determinism: `BitwisePortable` (`lift::det`, `lift::hash`, `lift::philox`), exact bounded fractions, canonical cell/booking ordering and exact interpretation of finite IEEE-754 witness inputs.
 
 ## Purpose, layer, closure and unlock
 

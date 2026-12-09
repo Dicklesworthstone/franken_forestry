@@ -5,8 +5,19 @@
 //! The caller supplies the parameter draw and incorporates the fixed site
 //! covariates into each intercept. This does not estimate or authenticate a fit.
 
+mod contract;
+pub use contract::{
+    AxisMember, AxisSelection, CoherenceBundle, CoherenceMode, DataLineage, DdsChain, DdsIn2,
+    FamilyError, FluxAxis, FormLineage, GrowthFamily, GrowthKernelRow, GrowthModel, K_BA,
+    MortalityProb, PairedValidity, PartialCycleLaw, SelectionContext, SiteDraw,
+    SpatialLogResidual, SpatialResidualSpec, StepBoxCheck, StepOverride, StepRefusal,
+    ValidityReport, WorldDraw, axis_support, check_kernel_determinism, paired_validity,
+    parse_kernel_rows, spatial_factor, stand_metrics_from_stand, stand_metrics_from_view,
+    step_checked, step_checked_with_box, step_selection, validate_growth_kernel_rows,
+};
+
 use crate::projection::{
-    BoundFiveYearTerms, MemberTerms, MortalityLaw, PartialCycleLaw, ProjectionError, StepContext,
+    BoundFiveYearTerms, MemberTerms, MortalityLaw, ProjectionError, StepContext,
     inside_bark_increment,
 };
 use crate::state::{StandView, TreeRecord, WorldTreeSlab};

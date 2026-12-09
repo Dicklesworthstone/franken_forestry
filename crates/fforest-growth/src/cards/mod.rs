@@ -7,6 +7,7 @@
 //! environment, or network I/O (`xtask check-caps` clean).
 
 pub mod asks;
+pub mod growth;
 pub mod law;
 pub mod reader;
 pub mod twins;
@@ -16,6 +17,11 @@ pub mod verbs;
 pub(crate) mod embedded_corpus;
 
 pub use asks::{AskRow, ask_list, decode_asks_toml, encode_asks_canonical};
+pub use growth::{
+    BoxEdge, ClimateClassSet, EffectiveDensity, GrowthValidity, InteractionRule, RegimeClassSet,
+    ReleaseSupport, ResponseCard, ResponseForm, ResponseTarget, StandLevelResponse, StandMetrics,
+    StandResponseMetric, TreatmentKind,
+};
 pub use law::{
     DryMoisturePct, LawCompleteness, PropertyValue, RelativeHumidity, TempCelsius, WoodEquation,
     emc_eq4_5, law_completeness, moisture_adjusted_property, property_eq5_3, shrinkage_eq4_9,

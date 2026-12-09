@@ -335,7 +335,7 @@ P-8 goldens and `SHA256SUMS` under `tests/golden/data_contract/`.
 
 Pinned toolchain rustdoc JSON listing (`xtask api-listing fforest-core`, B3D-WP-01b-18):
 
-- `api-listing fforest-core sha256:8eee7f1dced825c36070c20498f879174d9b36c01ebdbdebd1cb7c23c70a2d1e`
+- `api-listing fforest-core sha256:842dbacf4162186ab0f850fd982f4ad78d6925d2d55accf9b9d3612036cad6ba`
 
 ```api-listing
 const fforest_core::assurance::CROSSINGS_PATH const: &str
@@ -449,6 +449,7 @@ const fforest_core::refusal::REF_134 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_135 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_136 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_138 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_143 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_157 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_160 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_161 const: fforest_core::refusal::RefusalCode
@@ -543,8 +544,12 @@ const fforest_core::refusal::REF_700 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_701 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_702 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_703 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_704 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_706 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_709 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_710 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_711 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_714 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_715 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_718 const: fforest_core::refusal::RefusalCode
 const fforest_core::registry::EXIT_CODE const: i32

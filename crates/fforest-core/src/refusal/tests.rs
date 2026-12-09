@@ -82,10 +82,10 @@ fn generated_rows_equal_the_checked_catalogue() {
     let parsed =
         parse_owned_catalogue(include_str!("../../../../registries/refusals.toml")).unwrap();
     assert_eq!(parsed, catalogue());
-    assert_eq!(parsed.len(), 134);
+    assert_eq!(parsed.len(), 139);
     assert_eq!(
         parsed.iter().filter(|r| r.retired_by.is_empty()).count(),
-        133
+        138
     );
     assert_eq!(
         parsed
@@ -244,18 +244,28 @@ fn specialized_growth_conservation_rows_are_complete_and_remain_distinct() {
                 .is_err()
         );
     }
+    assert_eq!(code(143), REF_143);
     assert_eq!(code(700), REF_700);
     assert_eq!(code(701), REF_701);
     assert_eq!(code(702), REF_702);
     assert_eq!(code(703), REF_703);
+    assert_eq!(code(704), REF_704);
     assert_eq!(code(706), REF_706);
+    assert_eq!(code(709), REF_709);
+    assert_eq!(code(710), REF_710);
     assert_eq!(code(711), REF_711);
+    assert_eq!(code(714), REF_714);
     assert_eq!(code(715), REF_715);
     assert_eq!(code(718), REF_718);
+    assert_eq!(Refusal::at(REF_143, "growth.response_card").unwrap().exit().0, 3);
     assert_eq!(Refusal::at(REF_700, "growth.validity").unwrap().exit().0, 3);
     assert_eq!(Refusal::at(REF_702, "growth.partial_cycle").unwrap().exit().0, 3);
     assert_eq!(Refusal::at(REF_703, "growth.contrast").unwrap().exit().0, 3);
+    assert_eq!(Refusal::at(REF_704, "growth.identifiability").unwrap().exit().0, 3);
     assert_eq!(Refusal::at(REF_706, "growth.evidence").unwrap().exit().0, 3);
+    assert_eq!(Refusal::at(REF_709, "growth.oracle").unwrap().exit().0, 3);
+    assert_eq!(Refusal::at(REF_710, "growth.disagg").unwrap().exit().0, 8);
+    assert_eq!(Refusal::at(REF_714, "growth.obs_model").unwrap().exit().0, 3);
     assert_eq!(Refusal::at(REF_715, "growth.qmc").unwrap().exit().0, 3);
     assert_eq!(Refusal::at(REF_718, "growth.scale").unwrap().exit().0, 3);
     assert!(row(REF_715).unwrap().fix_hint.contains("UA-FSIM-13"));

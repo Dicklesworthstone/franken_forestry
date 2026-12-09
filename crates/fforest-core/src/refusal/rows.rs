@@ -3,13 +3,13 @@ use super::{DocAnchor, ExitCode, RefusalCode, RefusalRow};
 
 pub const OWNED_CODES: &[u16] = &[
     101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 113, 114, 115, 116, 117, 118, 119, 120,
-    121, 122, 123, 130, 131, 132, 134, 135, 136, 138, 157, 160, 161, 165, 167, 210, 211, 212, 213,
+    121, 122, 123, 130, 131, 132, 134, 135, 136, 138, 143, 157, 160, 161, 165, 167, 210, 211, 212, 213,
     214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232,
     233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 251, 252, 253,
     254, 255, 256, 257, 258, 259, 260, 261, 262, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273,
     274, 275, 276, 304, 308, 316, 319, 325, 329, 330, 410, 490, 491, 492, 526, 527, 529, 530, 531,
-    532, 533, 537, 538, 539, 553, 613, 618, 625, 626, 627, 629, 700, 701, 702, 703, 706, 711, 715,
-    718,
+    532, 533, 537, 538, 539, 553, 613, 618, 625, 626, 627, 629, 700, 701, 702, 703, 704, 706, 709,
+    710, 711, 714, 715, 718,
 ];
 pub(super) const REGISTERED_CODES: &[u16] = &[
     101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 113, 114, 115, 116, 117, 118, 119, 120,
@@ -64,6 +64,7 @@ pub const REF_134: RefusalCode = RefusalCode(134);
 pub const REF_135: RefusalCode = RefusalCode(135);
 pub const REF_136: RefusalCode = RefusalCode(136);
 pub const REF_138: RefusalCode = RefusalCode(138);
+pub const REF_143: RefusalCode = RefusalCode(143);
 pub const REF_157: RefusalCode = RefusalCode(157);
 pub const REF_160: RefusalCode = RefusalCode(160);
 pub const REF_161: RefusalCode = RefusalCode(161);
@@ -158,8 +159,12 @@ pub const REF_700: RefusalCode = RefusalCode(700);
 pub const REF_701: RefusalCode = RefusalCode(701);
 pub const REF_702: RefusalCode = RefusalCode(702);
 pub const REF_703: RefusalCode = RefusalCode(703);
+pub const REF_704: RefusalCode = RefusalCode(704);
 pub const REF_706: RefusalCode = RefusalCode(706);
+pub const REF_709: RefusalCode = RefusalCode(709);
+pub const REF_710: RefusalCode = RefusalCode(710);
 pub const REF_711: RefusalCode = RefusalCode(711);
+pub const REF_714: RefusalCode = RefusalCode(714);
 pub const REF_715: RefusalCode = RefusalCode(715);
 pub const REF_718: RefusalCode = RefusalCode(718);
 
@@ -596,6 +601,21 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             docs: DocAnchor("robot-docs#FFOREST-REF-138".into()),
             what: "TerrainSubgridMissing".into(),
             fix_hint: "add an AddTerrainTile op for the sparse 10 m tile".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
+            code: RefusalCode(143),
+            name: "NoResponseCard".into(),
+            exit: ExitCode(3),
+            retryable: false,
+            retry_after_s: None,
+            owner: "15.6".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-143".into()),
+            what: "NoResponseCard".into(),
+            fix_hint: "Supply an applicable admitted ResponseCard covering this treatment kind before assimilating or prescribing the treatment (INV-REG-5).".into(),
             alternatives: Vec::new(),
             alt_exits: vec![],
             retired_by: vec![],
@@ -2116,6 +2136,21 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             retired_by: vec![],
         },
         RefusalRow {
+            code: RefusalCode(704),
+            name: "NonIdentifiable, names the separating measurement".into(),
+            exit: ExitCode(3),
+            retryable: false,
+            retry_after_s: None,
+            owner: "14.6".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-704".into()),
+            what: "NonIdentifiable, names the separating measurement".into(),
+            fix_hint: "Reconciliation without a separating measurement cannot identify population bias terms; add the named separating measurement (re-cruise at harvest or harvester stem files).".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
             code: RefusalCode(706),
             name: "ProjectionIsNotEvidence".into(),
             exit: ExitCode(3),
@@ -2131,6 +2166,36 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             retired_by: vec![],
         },
         RefusalRow {
+            code: RefusalCode(709),
+            name: "OracleOutputAsEvidence".into(),
+            exit: ExitCode(3),
+            retryable: false,
+            retry_after_s: None,
+            owner: "14.6".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-709".into()),
+            what: "OracleOutputAsEvidence".into(),
+            fix_hint: "FVS or oracle simulator output cannot be admitted as observed evidence; submit the underlying empirical measurement or prior.".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
+            code: RefusalCode(710),
+            name: "DisaggregationMismatch".into(),
+            exit: ExitCode(8),
+            retryable: false,
+            retry_after_s: None,
+            owner: "14.6".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-710".into()),
+            what: "DisaggregationMismatch".into(),
+            fix_hint: "The stand-level response card failed INV-GROW-6 disaggregation admission across the 64-stand panel; keep the card stand-level only without record-level application.".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
             code: RefusalCode(711),
             name: "RollForwardResidual".into(),
             exit: ExitCode(3),
@@ -2141,6 +2206,21 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             docs: DocAnchor("robot-docs#FFOREST-REF-711".into()),
             what: "RollForwardResidual".into(),
             fix_hint: "Reconcile the independently supplied opening and closing stocks with growth, mortality, realized harvest, supported remeasurement and paired reclassification. Book the missing flow or correct the explicitly superseded booking; do not deduplicate repeated harvest records silently, substitute planned yield, or use an unexplained residual as a plug. If a correction crosses the opening boundary, rebuild from the earliest affected period before advancing.".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
+            code: RefusalCode(714),
+            name: "VoiObservationModelMissing".into(),
+            exit: ExitCode(3),
+            retryable: false,
+            retry_after_s: None,
+            owner: "14.6".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-714".into()),
+            what: "VoiObservationModelMissing".into(),
+            fix_hint: "No registered observation operator or complete FMT-MEAS-1 row covers this evidence type; register the measurement row and required error-scale parameters in registries/measurements.toml.".into(),
             alternatives: Vec::new(),
             alt_exits: vec![],
             retired_by: vec![],

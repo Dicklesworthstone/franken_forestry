@@ -125,7 +125,14 @@ pub mod manifest;
 pub mod network;
 pub mod terrain;
 
-pub use amend::{AmendOp, AmendmentFaceMap, LandbaseAmendment};
+pub use amend::{
+    AmendOp, AmendState, Amended, AmendmentBody, AmendmentFaceMap, FMT_LBAMEND1_DOMAIN,
+    HarvestUnitChange, LandbaseAmendment, LandbaseDiff, RecompiledTiles,
+    SOURCE_ROLE_OUTPUT_PREFIX, SplitChoice, SupersessionEntry, UnitChange, UnitChangeKind, apply,
+    apply_with_states, canonicalize_face_ids, choose_split, diff, format_lbamend_toml,
+    format_unit_ref, head, head_with_states, parse_lbamend_toml, parse_unit_ref, refuse_135,
+    refuse_256, resolve_source_role, resolve_stage8_evidence_role, source_role_output_entry,
+};
 
 pub use coverage::{
     Adjacency, AgentCode, AreaError, AreaGis, CellCoverage, Counted, Coverage, CoverageAtom,

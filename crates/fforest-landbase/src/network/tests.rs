@@ -608,3 +608,200 @@ fn no_travel_time_fields_in_route_records() {
     }
     check(&value);
 }
+
+/// Planted BD-128 foil: Dijkstra breaking equal-distance ties by the smallest incoming
+/// (last) edge id at the relaxed node rather than the full travel-order edge sequence.
+fn last_edge_foil(
+    edges: &[NetworkEdge],
+    origin: &NodeId,
+    target: &NodeId,
+    month: u8,
+) -> Option<Vec<EdgeId>> {
+    use std::cmp::Reverse;
+    use std::collections::{BTreeSet, BinaryHeap};
+
+    let mut adj: BTreeMap<&str, Vec<(&str, &str, u64)>> = BTreeMap::new();
+    for edge in edges {
+        if edge.class == RoadClass::Closed || !edge.season.contains_month(month) {
+            continue;
+        }
+        adj.entry(edge.from.as_str()).or_default().push((
+            edge.to.as_str(),
+            edge.id.as_str(),
+            edge.length_mm,
+        ));
+        adj.entry(edge.to.as_str()).or_default().push((
+            edge.from.as_str(),
+            edge.id.as_str(),
+            edge.length_mm,
+        ));
+    }
+    let mut best: BTreeMap<&str, (u64, &str, &str)> = BTreeMap::new();
+    let mut heap: BinaryHeap<Reverse<(u64, &str, &str)>> = BinaryHeap::new();
+    best.insert(origin.as_str(), (0, "", ""));
+    heap.push(Reverse((0, "", origin.as_str())));
+    let mut settled: BTreeSet<&str> = BTreeSet::new();
+    while let Some(Reverse((dist, last_e, u))) = heap.pop() {
+        let Some(&(bd, be, _)) = best.get(u) else {
+            continue;
+        };
+        if (dist, last_e) != (bd, be) || !settled.insert(u) {
+            continue;
+        }
+        if u == target.as_str() {
+            let mut out = Vec::new();
+            let mut cur = u;
+            while cur != origin.as_str() {
+                let &(_, eid, prev) = best.get(cur)?;
+                out.push(EdgeId(eid.to_owned()));
+                cur = prev;
+            }
+            out.reverse();
+            return Some(out);
+        }
+        if let Some(nbrs) = adj.get(u) {
+            for &(v, eid, w) in nbrs {
+                if settled.contains(v) {
+                    continue;
+                }
+                let nd = dist.checked_add(w)?;
+                if best.get(v).is_none_or(|&(od, oe, _)| (nd, eid) < (od, oe)) {
+                    best.insert(v, (nd, eid, u));
+                    heap.push(Reverse((nd, eid, v)));
+                }
+            }
+        }
+    }
+    None
+}
+
+#[test]
+fn route_equal_distance_foil_disagrees_on_n1_and_n2() {
+    let n1_edges = n1();
+    let real_n1 = route_search(&n1_edges, &n("U"), &n("M"), 1)
+        .unwrap()
+        .unwrap();
+    let foil_n1 = last_edge_foil(&n1_edges, &n("U"), &n("M"), 1).unwrap();
+    assert_eq!(real_n1.edges(), path(&["e-02", "e-08", "e-05"]));
+    assert_eq!(foil_n1, path(&["e-09", "e-01", "e-05"]));
+    assert_ne!(real_n1.edges(), foil_n1.as_slice());
+
+    let n2_edges = [
+        edge("e-03", "U", "A", 1000, RoadClass::Native),
+        edge("e-07", "A", "B", 1000, RoadClass::Native),
+        edge("e-04", "A", "C", 1000, RoadClass::Native),
+        edge("e-01", "B", "D", 1000, RoadClass::Native),
+        edge("e-11", "C", "D", 1000, RoadClass::Native),
+        edge("e-05", "D", "M", 1000, RoadClass::Native),
+    ];
+    let real_n2 = route_search(&n2_edges, &n("U"), &n("M"), 1)
+        .unwrap()
+        .unwrap();
+    let foil_n2 = last_edge_foil(&n2_edges, &n("U"), &n("M"), 1).unwrap();
+    assert_eq!(real_n2.edges(), path(&["e-03", "e-04", "e-11", "e-05"]));
+    assert_eq!(foil_n2, path(&["e-03", "e-07", "e-01", "e-05"]));
+    assert_ne!(real_n2.edges(), foil_n2.as_slice());
+}
+
+#[test]
+fn route_claim_matches_13_4_fields() {
+    route_claim_matches_13_4_fields_and_class_mix_sums();
+}
+
+#[test]
+fn market_attach_in_haul_cell() {
+    market_attach_in_haul_cell_and_missing_access_preserve_full_rosters();
+    let mut dup = Fixture::new();
+    dup.attach.push(dup.attach[0].clone());
+    assert!(matches!(dup.compile(), Err(RouteError::DuplicateAttach { .. })));
+}
+
+#[test]
+fn open_lb5_off_property_transferred() {
+    open_lb5_off_property_transferred_and_oracle_always_transferred();
+}
+
+#[test]
+fn no_travel_time_anywhere() {
+    no_travel_time_fields_in_route_records();
+    let RouteClaim {
+        from: _,
+        to: _,
+        distance: _,
+        distance_basis: _,
+        class_mix: _,
+        season: _,
+        provenance: _,
+    } = Fixture::new().compile().unwrap().claims()[0].clone();
+}
+
+#[test]
+fn mixed_distance_basis_gives_gap() {
+    mixed_distance_basis_gives_gap_without_selecting_a_longer_alternative();
+}
+
+#[test]
+fn oneway_edge_respected() {
+    oneway_edge_respected_and_no_path_is_not_a_closure();
+}
+
+#[test]
+fn edge_id_byte_order_numeric() {
+    assert!(e("E0000000002").as_str().as_bytes() < e("E0000000010").as_str().as_bytes());
+    assert!(e("E0000000002") < e("E0000000010"));
+    assert!(path(&["E0000000001"]) < path(&["E0000000001", "E0000000002"]));
+    let seq_a = path(&["E0000000003", "E0000000004", "E0000000011", "E0000000005"]);
+    let seq_b = path(&["E0000000003", "E0000000007", "E0000000001", "E0000000005"]);
+    assert!(seq_a < seq_b);
+}
+
+#[test]
+fn non_positive_length_refused() {
+    let mut edges = n1();
+    edges.push(edge("e-x", "A", "B", 0, RoadClass::Native));
+    assert_eq!(
+        RoadNetwork::new(&edges, &[], &[]),
+        Err(RouteError::NonPositiveLength { edge: e("e-x") })
+    );
+}
+
+#[test]
+fn class_mix_excludes_closed_and_sums() {
+    let mut cases = vec![Fixture::new()];
+    let mut closed = Fixture::new();
+    closed.edge_mut("e-02").class = RoadClass::Closed;
+    cases.push(closed);
+    let mut seasonal = Fixture::new();
+    seasonal.edge_mut("e-02").class = RoadClass::Closed;
+    seasonal.edge_mut("e-01").season = SeasonMask(0x003f);
+    cases.push(seasonal);
+    let mut all_four = Fixture::new();
+    all_four.edges = vec![
+        edge("e-01", "U", "A", 111, RoadClass::Native),
+        edge("e-02", "A", "B", 222, RoadClass::DryWeather),
+        edge("e-03", "B", "C", 333, RoadClass::AllWeather),
+        edge("e-04", "C", "M", 444, RoadClass::Paved),
+    ];
+    all_four.off_property.clear();
+    cases.push(all_four);
+
+    for fx in cases {
+        let out = fx.compile().unwrap();
+        assert!(!out.claims().is_empty());
+        for claim in out.claims() {
+            claim.validate_units().unwrap();
+            let mut prev_rank: Option<RoadClass> = None;
+            let mut total: i128 = 0;
+            for (rc, qty) in &claim.class_mix {
+                assert_ne!(*rc, RoadClass::Closed);
+                if let Some(prev) = prev_rank {
+                    assert!(prev < *rc, "class_mix must be unique and in declaration order");
+                }
+                prev_rank = Some(*rc);
+                assert!(qty.mantissa > 0);
+                total += qty.mantissa;
+            }
+            assert_eq!(total, claim.distance.mantissa);
+        }
+    }
+}

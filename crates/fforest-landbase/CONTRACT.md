@@ -139,7 +139,7 @@ Exact five modules (no sixth), all public types re-exported at the crate root al
 ### Frozen 22-method `LandbaseView` & envelope types (`BD-132`)
 
 - Crate root: `pub trait LandbaseView` (`B3D-WP-04-13`, object-safe `&dyn LandbaseView`, implemented on `Landbase`), covering all 22 frozen read methods with zero coordinates (`INV-LB-6`) and no default values for absent keys (`INV-LB-7`).
-- `coverage`: `impl SupportAtoms for Landbase` (calls `check_support_resolution` first, `Unknown(NoEvidence)` on foreign `LandbaseId` / refused fuzz / layerless variants), `impl AmendmentProof for Landbase` (M0: `Is(true)` iff `from == to`, else `Unknown(NoEvidence)`), and `Landbase::{area_gis_claim, harvest_unit_area_gis_claim}` minting ephemeral per-world leaf `Claim`s via `TransformCap::leaf(..., enclosure_certified = false)` with closed `IntervalKind::Enclosure` `[A - b, A + b]`.
+- `coverage`: `impl SupportAtoms for Landbase` (calls `check_support_resolution` first, `Unknown(NoEvidence)` on foreign `LandbaseId` / refused fuzz / layerless variants), `impl AmendmentProof for Landbase` (`BD-132` stub upgraded in `BD-140` to read the `FMT-LB-1` amendment trailer via `amend::trailer_unchanged`), and `Landbase::{area_gis_claim, harvest_unit_area_gis_claim}` minting ephemeral per-world leaf `Claim`s via `TransformCap::leaf(..., enclosure_certified = false)` with closed `IntervalKind::Enclosure` `[A - b, A + b]`.
 - `manifest`: `LandbaseSummary`, `LandbaseRow` (typed `ExactQty`, lowest-terms `Ratio`, and `ClaimCard` only; `Opening` omits `FootprintRef` so no bare `area_slack_cm2` enters P-8 JSON; `INV-ENV-2`, `B3D-WP-04-16`, `-91`, `-97`), and `Landbase::{summary, route_provenance, sim_eco_default, default_evidence_class}`. Suite: `tests/landbase_view_conformance.rs` (plus `#[ignore = "needs promoted MVC-0 Landbase"]` `mvc0_landbase_view_conformance`). Probe: `examples/view_probe.rs` (`e2e/landbase_view.sh`).
 
 S0 handles (`CellId`, `TileId`, `UnitId`, `LandbaseId`, `FootprintRef`, `FootprintGranularity`, `EcoUnitCode`, `FvsSnEcoUnit`) are consumed from `fforest-core` and never redefined (`B3D-WP-04-02/-03`).
@@ -190,13 +190,13 @@ An exhausted bound returns ResourceLimit with no partial result.
 RouteError names invalid identifiers/months/seasons, nonpositive lengths, duplicate keys, unlisted metadata
 references, missing NodeCell rows, u64 length overflow, missing zero-edge distance basis and resource exhaustion.
 Unavailable routes are successful typed RouteGap data: Closed, Unattached, NoPath or MixedBasis.
-The caller/consumer owns the completed refusal envelope; no invented catalogue code is assigned here. Refusal codes raised by this crate family (§13.6, App. I): `130` (`LandbaseNotConserved`, exit 8), `131` (`InvalidGeometry`, 3), `132` (`UnregisteredCrs`, 3), `134` (`AreaClassMerge`, 3), `135` (`AmendmentBaseStale`, 6), `136` (`TopologyUnknown`, 3), `138` (`TerrainSubgridMissing`, 3), `157` (`VerticalReferenceMismatch`, 3), and `259` (`SyntheticFixtureInRealGate`, exit 8, raised by `manifest::require_certifiable` on `Producer::ExternalOracle`). Retired `133` and `137` are never emitted.
+The caller/consumer owns the completed refusal envelope; no invented catalogue code is assigned here. Refusal codes raised by this crate family (§13.6, App. I): `119` (`LandbaseVersionMismatch`, exit 3), `120` (`SubFuzzJoin`, 3), `130` (`LandbaseNotConserved`, exit 8), `131` (`InvalidGeometry`, 3), `132` (`UnregisteredCrs`, 3), `134` (`AreaClassMerge`, 3), `135` (`AmendmentBaseStale`, 6, retryable), `136` (`TopologyUnknown`, 3), `138` (`TerrainSubgridMissing`, 3), `157` (`VerticalReferenceMismatch`, 3), `218` (`DigestMismatch` / schema refusal, 8), `252` (`StatutoryConfidentialityJoin`, 7), `256` (`ModelPriorAsObservation`, 3), `259` (`SyntheticFixtureInRealGate`, exit 8, raised by `manifest::require_certifiable` on `Producer::ExternalOracle`), `267` (`UnpromotedArtifact`, 8), and `527` (`RegistryTomlSubsetViolation`, 8). Retired `133` and `137` are never emitted.
 
 ## No claims
 
 It is not a GIS: no runtime reprojection, geodesic buffering, 3D topology or road design. Area is certified only from `fforest-geo` after GATE-GEO-01…03. Legal area is never derived from GIS. TreeMap and LANDFIRE attributes are not claimed correct at a cell; TreeMap is valid only in aggregate (E255). Exact 30 m coverage removes rasterization error only, not sub-cell resolution error (ADR-LB-01; FS-02). No FIA plot location is recovered or approximated (E278). No harvest cause is inferred from LCMS or LANDFIRE loss, and no neighbouring owner is identified (§13.10).
 
-No full BD-120/121/122/123/124/126/127/128/130/132 closure, `xtask check-coords` clean-tree gate, GATE-LB-04, promoted MVC-0 sealed Landbase, `registries/ecounit_crosswalk.toml` FVS rows, geographic/source certification, transit time,
+No full BD-120/121/122/123/124/126/127/128/130/132/140 closure (beads remain open until retained artifact/gate evidence lands), `xtask check-coords` clean-tree gate, GATE-LB-04, promoted MVC-0 sealed Landbase, `registries/ecounit_crosswalk.toml` FVS rows, geographic/source certification, transit time,
 truck suitability, axle-limit check, legal access permission, road upgrade, economic radius or booking approval.
 BD-128 explicitly limits M0 eligibility to class and season; vehicle/axle/access checks enter through §17.5/17.6.
 The synthetic probe and tests are distance fixtures, not forestry observations or source authority.
@@ -214,10 +214,11 @@ invariance, input-bound provenance, checked overflow and bounded storage. An ind
 enumerates simple paths on 2,000 deterministic small graphs, both endpoint directions and all twelve months,
 then reverses input/metadata order and compares again. No external test data or network access is needed.
 
-`cargo run -p fforest-landbase --example landbase_routes_probe` demonstrates the 6,000 mm January-June route,
-the 7,000 mm July-December alternative and the explicit closure gap when that alternative closes.
-Registered commands, stdin-fixture probe integration, sealed-table reads and the BD-128 gate/e2e evidence
-remain separate work. No process or registry scaffolding is added by this slice.
+Pure-stdin `INV-CX-1`-clean `BD-128` probe `examples/landbase_routes_probe.rs` (driven by `e2e/landbase_routes.sh` over `tests/fixtures/routes/*.json`) exercises `route`, `closure`, `season`, `tie1`, `tie2` (including a planted last-edge tie-break foil), `attach`, `offprop`, and `basis`.
+
+### `BD-140` compiled amendments and diff (`amend`)
+
+`fforest_landbase::amend` (`src/amend.rs`, `src/amend/toml_codec.rs`) provides `choose_split` (exact `u128` `100 * slack <= exact`, 130 on smaller envelope), `head` / `head_with_states` (skipping `Quarantined`), `AmendOp::is_boundary_or_legal_area` / `is_recompiling`, `apply` / `apply_with_states` (all 7 `AmendOp` variants in order; `RecompiledTiles` per-tile splicing with `119` foreign-table and `267` missing-tile guards; `135` stale-base naming `<current-id>`; `256` opening reclassification evidence check and `218` inferred-target refusal; out-of-root trailer verified with `base != result` in `load()`), `diff` (`LandbaseDiff`), `canonicalize_face_ids`, trailer-backed `AmendmentProof` on `Landbase`, and the strict §30.6 TOML `FMT-LBAMEND-1` codec (`parse_lbamend_toml` / `format_lbamend_toml`, `527` syntax / `218` semantic). Integration suite: `tests/amend.rs`; probe: `examples/amend_probe.rs` (`e2e/landbase_amend.sh`). Registered M1 `landbase` CLI subcommands (`amend`, `diff`, `history`) belong to `BD-141`.
 
 ## Split or retirement
 

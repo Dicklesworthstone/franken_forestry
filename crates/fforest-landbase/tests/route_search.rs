@@ -259,3 +259,411 @@ fn large_edges_do_not_overflow_on_irrelevant_return_cycles() {
         Err(RouteError::LengthOverflow)
     ));
 }
+
+mod common;
+
+#[test]
+fn route_read_gap_vs_unknown() {
+    use fforest_core::ids::{AoaId, CellId, Digest32, MarketNodeId, TileId, UnitId};
+    use fforest_core::units::{Known, UnknownWhy};
+    use fforest_landbase::{
+        LandbaseView, MarketAttach, NodeCell, RouteEvidence, RouteGapReason, RouteInputs,
+        RouteProvenanceRow, RouteRead, UnitAccess, compile_routes, encode, load,
+    };
+
+    let tile = TileId { y: 0, x: 0 };
+    let market = MarketNodeId::new("MILL-A").unwrap();
+
+    // 1. Sealed Landbase compiled with NO network tables reads Unknown(NoEvidence) for every month.
+    let no_net_art = common::build_lb1_min_artifact();
+    let no_net_sealed = encode(&no_net_art).unwrap();
+    let no_net_lb = load(&no_net_sealed.bytes, &no_net_sealed.id).unwrap();
+    let view_none: &dyn LandbaseView = &no_net_lb;
+    for m in 1..=12 {
+        assert_eq!(
+            view_none.route(UnitId(0), market.clone(), m),
+            Known::Unknown(UnknownWhy::NoEvidence)
+        );
+    }
+    assert_eq!(
+        view_none.market_attach(market.clone()),
+        Known::Unknown(UnknownWhy::NoEvidence)
+    );
+
+    // 2. Sealed Landbase WITH compiled network tables returns Is(Claim) for Jan-Jun and
+    //    Is(Gap(Closed)) for Jul-Dec.
+    let mut with_net_art = common::build_lb1_min_artifact();
+    let mut e1 = edge("E0000000001", "N0000000000", "N0000000001", 6_000);
+    e1.class = RoadClass::Paved;
+    e1.season = SeasonMask(0x003F);
+    let edges = vec![e1];
+    let access = vec![UnitAccess {
+        unit: UnitId(0),
+        node: node("N0000000000"),
+    }];
+    let attach = vec![MarketAttach {
+        node: market.clone(),
+        at: node("N0000000001"),
+    }];
+    let node_cells = vec![
+        NodeCell {
+            node: node("N0000000000"),
+            cell: CellId {
+                tile,
+                row: 0,
+                col: 0,
+            },
+        },
+        NodeCell {
+            node: node("N0000000001"),
+            cell: CellId {
+                tile,
+                row: 0,
+                col: 1,
+            },
+        },
+    ];
+    let market_cells = vec![(
+        market.clone(),
+        CellId {
+            tile,
+            row: 0,
+            col: 1,
+        },
+    )];
+    let net = RoadNetwork::new(&edges, &[], &[EdgeId::new("E0000000001").unwrap()]).unwrap();
+    let compiled = compile_routes(
+        &net,
+        RouteInputs {
+            units: &[UnitId(0)],
+            access: &access,
+            attach: &attach,
+            node_cells: &node_cells,
+            market_cells: &market_cells,
+            evidence: RouteEvidence {
+                oracle_lane: false,
+                transfer_aoa: AoaId(Digest32([0x42; 32])),
+            },
+        },
+    )
+    .unwrap();
+
+    with_net_art.tables.network_edges = edges;
+    with_net_art.tables.unit_access = access;
+    with_net_art.tables.market_attach = attach;
+    with_net_art.tables.node_cell = node_cells;
+    with_net_art.tables.routes = compiled.claims().to_vec();
+    with_net_art.tables.route_gaps = compiled.gaps().to_vec();
+    with_net_art.tables.route_provenance = compiled
+        .provenance_rows()
+        .map(|(id, p)| RouteProvenanceRow {
+            id,
+            provenance: p.clone(),
+        })
+        .collect();
+    with_net_art.tables.route_provenance.sort_by_key(|a| a.id.0.0);
+    let sealed = encode(&with_net_art).unwrap();
+    let lb = load(&sealed.bytes, &sealed.id).unwrap();
+    let view: &dyn LandbaseView = &lb;
+    assert_eq!(
+        view.market_attach(market.clone()),
+        Known::Is(MarketAttach {
+            node: market.clone(),
+            at: node("N0000000001"),
+        })
+    );
+    for m in 1..=6 {
+        match view.route(UnitId(0), market.clone(), m) {
+            Known::Is(RouteRead::Claim(c)) => {
+                assert_eq!(c.distance.mantissa, 6_000);
+                assert_eq!(c.season, SeasonMask(0x003F));
+            }
+            other => panic!("month {m}: expected Is(Claim), got {other:?}"),
+        }
+    }
+    for m in 7..=12 {
+        match view.route(UnitId(0), market.clone(), m) {
+            Known::Is(RouteRead::Gap(g)) => {
+                assert_eq!(g.reason, RouteGapReason::Closed);
+                assert_eq!(g.season, SeasonMask(0x0FC0));
+            }
+            other => panic!("month {m}: expected Is(Gap(Closed)), got {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn route_search_matches_brute_force() {
+    use fforest_core::ids::{AoaId, CellId, Digest32, MarketNodeId, TileId, UnitId};
+    use fforest_core::lift::philox::philox4x32_10;
+    use fforest_landbase::{
+        MarketAttach, NodeCell, RouteEvidence, RouteInputs, UnitAccess, compile_routes,
+    };
+    use std::collections::BTreeMap;
+
+    let key = [0xBD12_8001, 0x5EED_0001];
+    let tile = TileId { y: 0, x: 0 };
+    let market = MarketNodeId::new("MILL-A").unwrap();
+    let aoa = AoaId(Digest32([0x11; 32]));
+
+    for case in 0u32..2_000 {
+        let h = philox4x32_10([case, 0, 0, 0], key);
+        // Up to 7 nodes & 11 edges for exhaustive simple-path brute force; lengths 1..=10_000 with
+        // many repeated values to provoke frequent equal-distance ties.
+        let node_count = 2 + (h[0] % 5) as usize;
+        let edge_count = (h[1] % 11) as usize;
+        let nodes: Vec<NodeId> = (0..node_count)
+            .map(|i| node(&format!("N{i:010}")))
+            .collect();
+        let mut edges = Vec::with_capacity(edge_count);
+        let mut one_way = Vec::new();
+        let mut off_property = Vec::new();
+        let mut rename_map: BTreeMap<EdgeId, EdgeId> = BTreeMap::new();
+        let mut renamed_edges = Vec::with_capacity(edge_count);
+        let mut renamed_one_way = Vec::new();
+
+        for ord in 0..edge_count {
+            let r = philox4x32_10([case, (ord as u32) + 1, 0, 0], key);
+            let from = (r[0] as usize) % node_count;
+            let to = (from + 1 + (r[1] as usize) % (node_count - 1)) % node_count;
+            let len_mm = if r[2] & 1 == 0 {
+                // Frequent ties among small multiples of 500 mm.
+                500 * (1 + u64::from(r[2] >> 1) % 4)
+            } else {
+                1 + u64::from(r[2]) % 10_000
+            };
+            let id = EdgeId::new(format!("E{ord:010}")).unwrap();
+            let renamed_id = EdgeId::new(format!("E{:010}", ord * 7 + 3)).unwrap();
+            rename_map.insert(id.clone(), renamed_id.clone());
+
+            let class = match r[3] % 5 {
+                0 => RoadClass::Paved,
+                1 => RoadClass::AllWeather,
+                2 => RoadClass::DryWeather,
+                3 => RoadClass::Native,
+                _ => RoadClass::Closed,
+            };
+            let season = SeasonMask(match (r[3] >> 4) % 6 {
+                0 => 0,
+                1 => 0x003F,
+                2 => 0x0FC0,
+                3 => 0x0555,
+                4 => 1 << ((r[3] >> 8) % 12),
+                _ => 0x0FFF,
+            });
+            let mut row = edge(id.as_str(), nodes[from].as_str(), nodes[to].as_str(), len_mm);
+            row.class = class;
+            row.season = season;
+            let mut rrow = row.clone();
+            rrow.id = renamed_id.clone();
+
+            if (r[3] >> 12).is_multiple_of(3) {
+                one_way.push(id.clone());
+                renamed_one_way.push(renamed_id);
+            }
+            if (r[3] >> 16) & 1 == 1 {
+                off_property.push(id);
+            }
+            edges.push(row);
+            renamed_edges.push(rrow);
+        }
+
+        let directed: BTreeSet<EdgeId> = one_way.iter().cloned().collect();
+        let net = RoadNetwork::new(&edges, &one_way, &off_property).unwrap();
+        let rnet = RoadNetwork::new(&renamed_edges, &renamed_one_way, &[]).unwrap();
+
+        // Deterministic Fisher-Yates shuffle of edges using Philox.
+        let mut shuffled = edges.clone();
+        for i in (1..shuffled.len()).rev() {
+            let sr = philox4x32_10([case, 100 + i as u32, 0, 0], key);
+            let j = (sr[0] as usize) % (i + 1);
+            shuffled.swap(i, j);
+        }
+        let snet = RoadNetwork::new(&shuffled, &one_way, &off_property).unwrap();
+
+        let origin = &nodes[0];
+        let target = &nodes[node_count - 1];
+        for month in 1..=12 {
+            let expected = brute_force(&edges, &directed, origin, target, month);
+            let actual = searched(&net, origin, target, month);
+            assert_eq!(actual, expected, "case {case} month {month}");
+            let ractual = searched(&rnet, origin, target, month);
+            let rexpected = expected.as_ref().map(|(len, seq)| {
+                (*len, seq.iter().map(|e| rename_map[e].clone()).collect())
+            });
+            assert_eq!(ractual, rexpected, "order-preserving rename case {case} month {month}");
+        }
+
+        // Byte-identical compiled tables under edge shuffle.
+        let node_cells: Vec<NodeCell> = nodes
+            .iter()
+            .enumerate()
+            .map(|(i, nid)| NodeCell {
+                node: nid.clone(),
+                cell: CellId {
+                    tile,
+                    row: 0,
+                    col: i as u16,
+                },
+            })
+            .collect();
+        let access = [UnitAccess {
+            unit: UnitId(0),
+            node: origin.clone(),
+        }];
+        let attach = [MarketAttach {
+            node: market.clone(),
+            at: target.clone(),
+        }];
+        let mcells = [(market.clone(), node_cells[node_count - 1].cell)];
+        let mk_inputs = || RouteInputs {
+            units: &[UnitId(0)],
+            access: &access,
+            attach: &attach,
+            node_cells: &node_cells,
+            market_cells: &mcells,
+            evidence: RouteEvidence {
+                oracle_lane: false,
+                transfer_aoa: aoa,
+            },
+        };
+        let t1 = compile_routes(&net, mk_inputs()).unwrap();
+        let t2 = compile_routes(&snet, mk_inputs()).unwrap();
+        assert_eq!(t1.p8_bytes().unwrap(), t2.p8_bytes().unwrap(), "shuffle case {case}");
+    }
+}
+
+#[test]
+fn season_merge_partition() {
+    use fforest_core::ids::{AoaId, CellId, Digest32, MarketNodeId, TileId, UnitId};
+    use fforest_core::lift::philox::philox4x32_10;
+    use fforest_landbase::{
+        MarketAttach, NodeCell, RouteEvidence, RouteInputs, UnitAccess, compile_routes,
+    };
+
+    let key = [0xBD12_8002, 0x5EED_0002];
+    let tile = TileId { y: 0, x: 0 };
+    let market = MarketNodeId::new("MILL-A").unwrap();
+    let aoa = AoaId(Digest32([0x22; 32]));
+
+    for case in 0u32..2_000 {
+        let h = philox4x32_10([case, 0, 0, 0], key);
+        // Exercises full spec envelope: up to 12 nodes and 24 edges, lengths 1..=10_000.
+        let node_count = 2 + (h[0] % 11) as usize;
+        let edge_count = (h[1] % 25) as usize;
+        let nodes: Vec<NodeId> = (0..node_count)
+            .map(|i| node(&format!("N{i:010}")))
+            .collect();
+        let mut edges = Vec::with_capacity(edge_count);
+        let mut one_way = Vec::new();
+        for ord in 0..edge_count {
+            let r = philox4x32_10([case, (ord as u32) + 1, 0, 0], key);
+            let from = (r[0] as usize) % node_count;
+            let to = (from + 1 + (r[1] as usize) % (node_count - 1)) % node_count;
+            let len_mm = 1 + u64::from(r[2]) % 10_000;
+            let mut row = edge(
+                &format!("E{ord:010}"),
+                nodes[from].as_str(),
+                nodes[to].as_str(),
+                len_mm,
+            );
+            row.class = match r[3] % 5 {
+                0 => RoadClass::Paved,
+                1 => RoadClass::AllWeather,
+                2 => RoadClass::DryWeather,
+                3 => RoadClass::Native,
+                _ => RoadClass::Closed,
+            };
+            row.season = SeasonMask(((r[3] >> 4) as u16) & 0x0FFF);
+            if (r[3] >> 18).is_multiple_of(8) {
+                row.distance_basis = DistanceBasis::GeodesicEllipsoid;
+            }
+            if (r[3] >> 22).is_multiple_of(4) {
+                one_way.push(row.id.clone());
+            }
+            edges.push(row);
+        }
+        let net = RoadNetwork::new(&edges, &one_way, &[]).unwrap();
+        let node_cells: Vec<NodeCell> = nodes
+            .iter()
+            .enumerate()
+            .map(|(i, nid)| NodeCell {
+                node: nid.clone(),
+                cell: CellId {
+                    tile,
+                    row: 0,
+                    col: i as u16,
+                },
+            })
+            .collect();
+        let access = [UnitAccess {
+            unit: UnitId(0),
+            node: nodes[0].clone(),
+        }];
+        let attach = [MarketAttach {
+            node: market.clone(),
+            at: nodes[node_count - 1].clone(),
+        }];
+        let mcells = [(market.clone(), node_cells[node_count - 1].cell)];
+        let tables = compile_routes(
+            &net,
+            RouteInputs {
+                units: &[UnitId(0)],
+                access: &access,
+                attach: &attach,
+                node_cells: &node_cells,
+                market_cells: &mcells,
+                evidence: RouteEvidence {
+                    oracle_lane: case.is_multiple_of(2),
+                    transfer_aoa: aoa,
+                },
+            },
+        )
+        .unwrap();
+
+        let mut covered: u16 = 0;
+        for c in tables.claims() {
+            assert_ne!(c.season.0, 0, "empty claim season case {case}");
+            assert_eq!(covered & c.season.0, 0, "overlap month case {case}");
+            covered |= c.season.0;
+            let mut sum = 0i128;
+            for (rc, q) in &c.class_mix {
+                assert_ne!(*rc, RoadClass::Closed);
+                sum += q.mantissa;
+            }
+            assert_eq!(sum, c.distance.mantissa);
+        }
+        for g in tables.gaps() {
+            assert_ne!(g.season.0, 0, "empty gap season case {case}");
+            assert_eq!(covered & g.season.0, 0, "overlap gap month case {case}");
+            covered |= g.season.0;
+        }
+        assert_eq!(covered, 0x0FFF, "incomplete season partition case {case}");
+    }
+}
+
+#[test]
+fn route_fixtures_are_canonical_p8() {
+    use fforest_core::canonical;
+
+    let fixtures = [
+        ("n1.json", include_str!("fixtures/routes/n1.json")),
+        ("n1_closed.json", include_str!("fixtures/routes/n1_closed.json")),
+        ("n1_season.json", include_str!("fixtures/routes/n1_season.json")),
+        ("n2.json", include_str!("fixtures/routes/n2.json")),
+        (
+            "n1_wrong_cell.json",
+            include_str!("fixtures/routes/n1_wrong_cell.json"),
+        ),
+        ("n1_mixed.json", include_str!("fixtures/routes/n1_mixed.json")),
+    ];
+    for (name, raw) in fixtures {
+        let trimmed = raw.trim().as_bytes();
+        let val = canonical::decode(trimmed).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(
+            canonical::encode(&val).unwrap(),
+            trimmed,
+            "{name} must be canonical P-8 JSON"
+        );
+    }
+}

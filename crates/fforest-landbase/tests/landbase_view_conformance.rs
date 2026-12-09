@@ -825,6 +825,43 @@ fn amendment_proof_conformance() {
     ];
     let (refusal, _) = support_check(&ops, SupportOp::Join, None, &lb, Some(&lb)).unwrap_err();
     assert_eq!(refusal.code(), REF_119);
+
+    // BD-140 trailer-backed AmendmentProof cases (B3D-WP-04-49): merging S1+S2 in Sim yields an
+    // amended Landbase whose trailer marks untouched stands Is(true), merged/removed stands
+    // Is(false), and any unrelated pair Unknown(NoEvidence).
+    let amended = fforest_landbase::apply(
+        &lb,
+        &[fforest_landbase::AmendOp::MergeStands(vec![
+            sid("S1"),
+            sid("S2"),
+        ])],
+        &[],
+        None,
+        &sim_world(),
+    )
+    .expect("apply MergeStands([S1, S2]) on view_min");
+    let amended_lb = load(&amended.sealed.bytes, &amended.sealed.id).expect("load amended");
+    let aid = *amended_lb.id();
+    assert_eq!(
+        AmendmentProof::unchanged(&amended_lb, id, aid, &SpatialSupport::Stand(sid("S_ISO"))),
+        Known::Is(true)
+    );
+    assert_eq!(
+        AmendmentProof::unchanged(&amended_lb, id, aid, &SpatialSupport::Stand(sid("S1"))),
+        Known::Is(false)
+    );
+    assert_eq!(
+        AmendmentProof::unchanged(&amended_lb, id, aid, &SpatialSupport::Stand(sid("S2"))),
+        Known::Is(false)
+    );
+    assert_eq!(
+        AmendmentProof::unchanged(&amended_lb, id, aid, &SpatialSupport::Stand(sid("S_REMOVED"))),
+        Known::Is(false)
+    );
+    assert_eq!(
+        AmendmentProof::unchanged(&amended_lb, id, other, &SpatialSupport::Stand(sid("S_ISO"))),
+        Known::Unknown(UnknownWhy::NoEvidence)
+    );
 }
 
 #[test]

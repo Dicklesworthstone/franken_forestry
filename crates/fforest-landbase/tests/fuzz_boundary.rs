@@ -577,9 +577,10 @@ fn landbase_id_in_seed_cut_certificate() {
 fn no_geometry_reader_in_public_api() {
     // INV-LB-5 fourth witness (B3D-WP-04-32): syn-free, fs-free scan of all `pub` item headers
     // in fforest-landbase/src confirms zero shp/shx/dbf/prj/wkb/wkt/tiff/cog/gpkg/las readers.
-    let sources: [(&str, &str); 14] = [
+    let sources: [(&str, &str); 15] = [
         ("src/lib.rs", include_str!("../src/lib.rs")),
         ("src/amend.rs", include_str!("../src/amend.rs")),
+        ("src/amend/toml_codec.rs", include_str!("../src/amend/toml_codec.rs")),
         ("src/coverage.rs", include_str!("../src/coverage.rs")),
         ("src/coverage/reconcile.rs", include_str!("../src/coverage/reconcile.rs")),
         ("src/coverage/topology.rs", include_str!("../src/coverage/topology.rs")),

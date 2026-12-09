@@ -1225,15 +1225,9 @@ impl fforest_claim::claim::support::AmendmentProof for crate::manifest::Landbase
         &self,
         from: LandbaseId,
         to: LandbaseId,
-        _unit: &fforest_claim::claim::support::SpatialSupport,
+        unit: &fforest_claim::claim::support::SpatialSupport,
     ) -> Known<bool> {
-        // M0 (B3D-WP-04-49): identical LandbaseId is unchanged; any distinct pair returns
-        // Unknown(NoEvidence) so callers refuse 119 until M1 BD-140 reads amendment trailers.
-        if from == to {
-            Known::Is(true)
-        } else {
-            Known::Unknown(UnknownWhy::NoEvidence)
-        }
+        crate::amend::trailer_unchanged(self, from, to, unit)
     }
 }
 

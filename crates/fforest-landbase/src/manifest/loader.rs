@@ -937,6 +937,11 @@ fn matching_dict_slots(tables: &Tables, layer: usize, name: &str) -> Vec<bool> {
 pub fn load(bytes: &[u8], expected: &LandbaseId) -> Result<Landbase, Refusal> {
     // Step 1: Strict structural, key-order, digest, root, and trailer verification (130).
     let mut artifact = decode(bytes, Some(*expected))?;
+    if let Some(amend) = &artifact.amendment
+        && amend.base == amend.result
+    {
+        return Err(crate::manifest::ref130_trailer("base_equals_result"));
+    }
 
     // Step 2: INV-LB-1 integer cm² conservation (C1-C4) (130).
     check_inv_lb1(&artifact)?;

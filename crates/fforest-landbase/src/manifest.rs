@@ -842,7 +842,7 @@ impl LandbaseSummary {
 mod codec;
 mod loader;
 
-pub(crate) use codec::{ref130_encoding, ref134, sanitize_token};
+pub(crate) use codec::{ref130_encoding, ref130_trailer, ref134, sanitize_token};
 pub(crate) use loader::unit_ref_label;
 
 pub use codec::{

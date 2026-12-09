@@ -76,6 +76,35 @@ draws, draws equicorrelated stand log-residuals (`range_m = 0 m` in `MeasUnit(5)
 cross-set `join_on_r` with `FFOREST-REF-703`, evaluates `ConvergenceAxis { W, Rs }`, and provides
 the closed-form FS-09 common-mode share calculation via `lift::det::sqrt`.
 
+### Observation operators, `FMT-MEAS-1`, Landbase site wiring, and assimilation (partial BD-161)
+
+- `inventory::measurements` parses `registries/measurements.toml` (`FMT-MEAS-1`) via the S0 §30.6
+  subset parser (`fforest_core::registry::parse`, refusing subset violations with `FFOREST-REF-527`
+  and schema/order/duplicate/reference/scale errors with `FFOREST-REF-218`), resolves digest-pinned
+  `ObsLawSpec` references (`derive_key("FMT-MEAS-1")`), enforces exact §27.4 `ObservationStress`
+  spellings via a local K1 `ObservationStressKind` enum (no `K1 -> K4` back-edge onto
+  `fforest-gym`), computes operative `law_changed`, refuses rows missing owner-filed error-scale
+  parameters with `FFOREST-REF-714` (exit 3), and encodes/decodes canonical P-8 `CruiseTally`
+  (preserving unvisited `None` points separately from visited empty `Some([])` points, with exact
+  base-10 numerical `(species, dbh_in, ht_ft)` sorting) and `StemFile` payloads.
+- `inventory::site` wires `LandbaseView::stand_site` and `LandbaseView::fvs_sn_eco_unit`
+  (dropping `EvidenceClass`, never zero-filling `Known::Unknown`), filters `AxisMember` slices via
+  `inputs_known` (refusing `FFOREST-REF-700` when none remain), verifies and decodes P-8
+  `TreeMapStandPrior` payloads, delegates G-DATA-OBS guards (`FFOREST-REF-255`/`256`, `Transferred`
+  only, plus `refuse_absence_coerced_to_zero` `FFOREST-REF-254`), and draws area-weighted TreeMap
+  components via exact `u128` cross-multiplication.
+- `inventory::obs` defines `ObservationOperator` with strictly five implementations crate-wide
+  (`CruiseOperator`, `ScaleTicketOperator`, `HarvesterStemsOperator`, `TreeMapOperator`,
+  `TreatmentOperator`; `INV-GROW-7`, `ADR-GROW-05`), handling all seven §27.4 stress modes through
+  resolved law struct fields with zero duplicate sampler paths, plus Gamma–Poisson negative-binomial
+  helpers, wet-to-dry moisture conversion, 64-ratio `admit_stand_level_card` (`FFOREST-REF-710`),
+  atomic `apply_observed_treatment` (`FFOREST-REF-143`/`109`/`710`, appending `None` as the fourth
+  element per `B3D-LEAD-21e`), and `effective_planting_density_tpa`.
+- `inventory::assimilate` implements `BitwisePortable` `regenerate_r1_from_tally`,
+  `reweight_resample_r8` (log-sum-exp normalization, systematic resampling at `(u + i) / 8`, and
+  keyed multiplicative lognormal jitter when `ess_before < 4.0`), and `assimilate` returning
+  `Assimilated` ordered by canonical raw UTF-8 `StandId` bytes.
+
 ## Invariants and guards
 
 Exact identity: opening + growth + remeasurement + reclass_in
@@ -109,8 +138,15 @@ fail closed without partial state.
 
 FFOREST-REF-711 (exit 3) covers unexplained exact residuals, malformed/duplicate correction
 history, invalid reclassification and out-of-period remeasurement. FFOREST-REF-703 (exit 3)
-refuses pairing or joining draws across distinct `RealizationSetId`s; FFOREST-REF-706 (exit 3)
-refuses submitting cached projections as evidence; FFOREST-REF-715 (exit 3) refuses `qmc_axes`
+refuses pairing or joining draws across distinct `RealizationSetId`s; FFOREST-REF-704 (exit 3)
+refuses non-identifiable population-bias updates and names the separating measurement;
+FFOREST-REF-706 (exit 3) refuses submitting cached projections as evidence; FFOREST-REF-709
+(exit 3) refuses oracle outputs submitted as evidence; FFOREST-REF-710 (exit 8) refuses unadmitted
+or mismatched `stand_level` response-card disaggregation; FFOREST-REF-714 (exit 3) refuses
+unregistered evidence kinds or `FMT-MEAS-1` rows missing required error-scale parameters;
+FFOREST-REF-143 (exit 3) refuses treatments lacking a matching response card;
+FFOREST-REF-254/255/256 (exit 3) guard absent-as-zero coercion, single-pixel imputation stand
+truth, and measured-imputation claims; FFOREST-REF-715 (exit 3) refuses `qmc_axes`
 longer than `MAX_SOBOL_DIM` (10; see §34.4 row UA-FSIM-13); FFOREST-REF-718 (exit 3) refuses
 unsupported `(scope, w_world, r_stand)` tuples. FFOREST-REF-114/119/118
 identify world/Landbase/calendar or continuity mismatch. Typed InventoryError covers invalid

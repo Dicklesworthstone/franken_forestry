@@ -1,0 +1,118 @@
+# Assumed (Sim-only) synthetic FMT-MEAS-1 fixture registry for BD-161 unit tests — never production rows.
+
+[[measurement]]
+id = "cruise-plot"
+design = "Cruise"
+plot_ac = 0.05
+points = 10
+cost_mantissa = "25000"
+cost_unit = "USD"
+cost_unit_version = 1
+cost_basis = "1111111111111111111111111111111111111111111111111111111111111111"
+lead_days = 7
+confounds_with = ["scale-ticket"]
+separating_measurement = "harvester-stems"
+
+[[measurement.param]]
+key = "dbh_sd_in"
+value = "0.15"
+unit = "in"
+
+[[measurement.param]]
+key = "ht_log_sd"
+value = "0.06"
+unit = "1"
+
+[[measurement.param]]
+key = "nb_shape"
+value = "4"
+unit = "1"
+
+[[measurement]]
+id = "cruise-prism"
+design = "Cruise"
+prism_baf = 10.0
+points = 10
+cost_mantissa = "20000"
+cost_unit = "USD"
+cost_unit_version = 1
+cost_basis = "1111111111111111111111111111111111111111111111111111111111111111"
+lead_days = 7
+confounds_with = ["scale-ticket"]
+separating_measurement = "harvester-stems"
+
+[[measurement.param]]
+key = "dbh_sd_in"
+value = "0.15"
+unit = "in"
+
+[[measurement.param]]
+key = "ht_log_sd"
+value = "0.06"
+unit = "1"
+
+[[measurement.param]]
+key = "nb_shape"
+value = "4"
+unit = "1"
+
+[[measurement]]
+id = "harvester-stems"
+design = "Stems"
+cost_mantissa = "5000"
+cost_unit = "USD"
+cost_unit_version = 1
+cost_basis = "1111111111111111111111111111111111111111111111111111111111111111"
+lead_days = 2
+confounds_with = []
+
+[[measurement.param]]
+key = "dbh_sd_in"
+value = "0.15"
+unit = "in"
+
+[[measurement.param]]
+key = "length_sd_ft"
+value = "0.25"
+unit = "ft"
+
+[[measurement.param]]
+key = "vol_log_sd"
+value = "0.05"
+unit = "1"
+
+[[measurement]]
+id = "scale-ticket"
+design = "Scale"
+cost_mantissa = "1000"
+cost_unit = "USD"
+cost_unit_version = 1
+cost_basis = "1111111111111111111111111111111111111111111111111111111111111111"
+lead_days = 1
+confounds_with = ["cruise-plot", "cruise-prism"]
+separating_measurement = "harvester-stems"
+
+[[measurement.param]]
+key = "tons_sd"
+value = "0.8"
+unit = "short_ton"
+
+[[measurement]]
+id = "treatment-record"
+design = "TreatmentRecord"
+cost_mantissa = "0"
+cost_unit = "USD"
+cost_unit_version = 1
+cost_basis = "1111111111111111111111111111111111111111111111111111111111111111"
+lead_days = 0
+confounds_with = []
+
+[[measurement]]
+id = "treemap-prior"
+design = "TreeMapPrior"
+cost_mantissa = "0"
+cost_unit = "USD"
+cost_unit_version = 1
+cost_basis = "1111111111111111111111111111111111111111111111111111111111111111"
+lead_days = 0
+confounds_with = []

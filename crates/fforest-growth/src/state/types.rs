@@ -842,6 +842,8 @@ pub enum Design {
     Lidar,
     Scale,
     Stems,
+    TreeMapPrior,
+    TreatmentRecord,
 }
 
 impl Canonical for Design {
@@ -868,6 +870,8 @@ impl Canonical for Design {
             Self::Lidar => unit_variant("Lidar"),
             Self::Scale => unit_variant("Scale"),
             Self::Stems => unit_variant("Stems"),
+            Self::TreeMapPrior => unit_variant("TreeMapPrior"),
+            Self::TreatmentRecord => unit_variant("TreatmentRecord"),
         }
     }
 
@@ -877,6 +881,8 @@ impl Canonical for Design {
                 "Lidar" => Ok(Self::Lidar),
                 "Scale" => Ok(Self::Scale),
                 "Stems" => Ok(Self::Stems),
+                "TreeMapPrior" => Ok(Self::TreeMapPrior),
+                "TreatmentRecord" => Ok(Self::TreatmentRecord),
                 _ => Err(Error::new(0, "unknown Design variant")),
             };
         }
@@ -912,6 +918,8 @@ impl Canonical for Design {
             "Lidar" => Ok(Self::Lidar),
             "Scale" => Ok(Self::Scale),
             "Stems" => Ok(Self::Stems),
+            "TreeMapPrior" => Ok(Self::TreeMapPrior),
+            "TreatmentRecord" => Ok(Self::TreatmentRecord),
             _ => Err(Error::new(0, "unknown Design variant")),
         }
     }

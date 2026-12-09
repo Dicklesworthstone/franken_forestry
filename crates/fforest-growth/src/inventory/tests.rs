@@ -981,3 +981,27 @@ fn reverse_and_intermediate_opening_crossings_refuse_but_future_moves_are_valid(
     assert!(result.live_harvest().is_empty());
     amount(&result.rows()[0].closing, 100);
 }
+
+#[test]
+fn negbin_kat_mean2_shape4_var3() {
+    use crate::inventory::obs::{DispersionShape, MeanRate, negbin_log_pmf, negbin_mean_var};
+    use fforest_core::lift::det;
+    let mu = MeanRate(2.0);
+    let k = DispersionShape(4.0);
+    let (mean, var) = negbin_mean_var(mu, k).expect("valid negbin params");
+    assert_eq!(mean, 2.0);
+    assert_eq!(var, 3.0);
+    let mut sum = 0.0_f64;
+    let mut m1 = 0.0_f64;
+    let mut m2 = 0.0_f64;
+    for n in 0..=200u32 {
+        let p = det::exp(negbin_log_pmf(n, mu, k).expect("pmf"));
+        let nf = f64::from(n);
+        sum += p;
+        m1 += nf * p;
+        m2 += nf * nf * p;
+    }
+    assert!((sum - 1.0).abs() < 1.0e-12, "sum={sum}");
+    assert!((m1 - 2.0).abs() < 1.0e-12, "m1={m1}");
+    assert!(((m2 - m1 * m1) - 3.0).abs() < 1.0e-11, "var={}", m2 - m1 * m1);
+}

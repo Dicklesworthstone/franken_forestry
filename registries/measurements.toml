@@ -1,0 +1,99 @@
+# FMT-MEAS-1 (§14.4, App. H.1, BD-161, B3D-WP-05a-60, B3D-WP-05a-61; §30.6 TOML subset).
+# Six M0 rows sorted strictly ascending by raw UTF-8 id bytes.
+# Only plan-pinned Assumed (Sim-only) values (nb_shape = 4, dbh_sd_in = 0.15) appear here.
+# Owner-filed error scales (ht_log_sd, tons_sd, length_sd_ft, vol_log_sd), economic costs, and
+# lead days remain unfiled pending the growth maintainer before BD-162; assimilation and VOI fail
+# closed with FFOREST-REF-714 (exit 3) while required parameters are absent.
+# Reserved row `scale-check` belongs to BD-887 (M2) and is intentionally omitted here.
+
+[[measurement]]
+id = "cruise-plot"
+design = "Cruise"
+plot_ac = 0.05
+points = 1
+cost_mantissa = "0"
+cost_unit = "USD"
+cost_unit_version = 1
+cost_basis = "0000000000000000000000000000000000000000000000000000000000000000"
+lead_days = 0
+confounds_with = ["scale-ticket"]
+separating_measurement = "harvester-stems"
+
+[[measurement.param]]
+key = "dbh_sd_in"
+value = "0.15"
+unit = "in"
+
+[[measurement.param]]
+key = "nb_shape"
+value = "4"
+unit = "1"
+
+[[measurement]]
+id = "cruise-prism"
+design = "Cruise"
+prism_baf = 10.0
+points = 1
+cost_mantissa = "0"
+cost_unit = "USD"
+cost_unit_version = 1
+cost_basis = "0000000000000000000000000000000000000000000000000000000000000000"
+lead_days = 0
+confounds_with = ["scale-ticket"]
+separating_measurement = "harvester-stems"
+
+[[measurement.param]]
+key = "dbh_sd_in"
+value = "0.15"
+unit = "in"
+
+[[measurement.param]]
+key = "nb_shape"
+value = "4"
+unit = "1"
+
+[[measurement]]
+id = "harvester-stems"
+design = "Stems"
+cost_mantissa = "0"
+cost_unit = "USD"
+cost_unit_version = 1
+cost_basis = "0000000000000000000000000000000000000000000000000000000000000000"
+lead_days = 0
+confounds_with = []
+
+[[measurement.param]]
+key = "dbh_sd_in"
+value = "0.15"
+unit = "in"
+
+[[measurement]]
+id = "scale-ticket"
+design = "Scale"
+cost_mantissa = "0"
+cost_unit = "USD"
+cost_unit_version = 1
+cost_basis = "0000000000000000000000000000000000000000000000000000000000000000"
+lead_days = 0
+confounds_with = ["cruise-plot", "cruise-prism"]
+separating_measurement = "harvester-stems"
+
+[[measurement]]
+id = "treatment-record"
+design = "TreatmentRecord"
+cost_mantissa = "0"
+cost_unit = "USD"
+cost_unit_version = 1
+cost_basis = "0000000000000000000000000000000000000000000000000000000000000000"
+lead_days = 0
+confounds_with = []
+
+[[measurement]]
+id = "treemap-prior"
+design = "TreeMapPrior"
+cost_mantissa = "0"
+cost_unit = "USD"
+cost_unit_version = 1
+cost_basis = "0000000000000000000000000000000000000000000000000000000000000000"
+lead_days = 0
+confounds_with = []

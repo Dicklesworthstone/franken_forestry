@@ -10,10 +10,14 @@
 //! site's civil calendar to the explicit ForestTime boundaries. Audit exports
 //! are local derived records, not the complete FMT-BELIEF-1 persisted schema.
 
+pub mod assimilate;
 mod audit;
 pub mod belief;
 pub mod draws;
+pub mod measurements;
+pub mod obs;
 pub mod posterior;
+pub mod site;
 mod transition;
 
 pub use belief::{

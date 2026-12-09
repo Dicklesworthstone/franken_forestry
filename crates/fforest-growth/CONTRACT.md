@@ -496,7 +496,13 @@ FFOREST-REF-701 is a numerical witness failure, including nonfinite or negative 
 unexplained no-flow stock changes (exit 8). Neither falls back to generic 101.
 FFOREST-REF-700 (exit 3) marks no valid family member in domain; FFOREST-REF-702 (exit 3) marks
 an unsupported partial cycle; FFOREST-REF-703 (exit 3) refuses joining draws across distinct
-RealizationSetIds; FFOREST-REF-706 (exit 3) refuses treating cached projections as evidence;
+RealizationSetIds; FFOREST-REF-143 (exit 3) refuses missing response cards; FFOREST-REF-704
+(exit 3) refuses non-identifiable bias updates and names the separating measurement;
+FFOREST-REF-706 (exit 3) refuses treating cached projections as evidence; FFOREST-REF-709 (exit 3)
+refuses oracle outputs submitted as evidence; FFOREST-REF-710 (exit 8) refuses `stand_level`
+response-card disaggregation mismatch; FFOREST-REF-714 (exit 3) refuses unregistered evidence kinds
+or incomplete `FMT-MEAS-1` measurement rows (`registries/measurements.toml` currently omits unfiled
+owner error-scale parameters so production rows fail closed);
 FFOREST-REF-715 (exit 3) refuses more than `MAX_SOBOL_DIM` (10) QMC axes (list <= 10 in priority
 order; the rest draw from keyed Philox; extending Sobol direction numbers beyond 10 dims is
 tracked at M2 in §34.4 row UA-FSIM-13, entered solely by BD-454); FFOREST-REF-718 (exit 3) refuses
@@ -519,7 +525,7 @@ No price or carbon protocol enters growth. Tests and the probe are synthetic ari
 Uses core MeasuredQty, WideFrac, WorkBudget, unit and method admission, world/time/calendar and
 identifier types, canonical JSON, BLAKE3, lifted `lift::det`/`lift::hash`/`lift::philox`/`lift::qmc`
 (`MAX_SOBOL_DIM = 10`; M2 upstream extension ask cited at §34.4 row UA-FSIM-13, not written here),
-K0 `fforest-landbase` (`BindsLandbase`, `Vintage`), and specialized refusal envelopes.
+K0 `fforest-landbase` (`BindsLandbase`, `EcoCrosswalk`, `LandbaseView`, `Vintage`), S0 `TreeMapStandPrior` and `obs_guard`, and specialized refusal envelopes.
 Algorithms use std ordered collections.
 
 ## Verbs and gates

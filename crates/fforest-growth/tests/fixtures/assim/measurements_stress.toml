@@ -1,0 +1,263 @@
+# Assumed (Sim-only) synthetic M20 ObservationStress fixture rows (BD-161, B3D-WP-05a-63) — never production rows.
+
+[[measurement]]
+id = "cruise-additive-bias"
+design = "Cruise"
+plot_ac = 0.05
+points = 10
+cost_mantissa = "25000"
+cost_unit = "USD"
+cost_unit_version = 1
+cost_basis = "1111111111111111111111111111111111111111111111111111111111111111"
+lead_days = 7
+confounds_with = []
+stress = "AdditiveBias"
+
+[[measurement.param]]
+key = "bias_add"
+value = "0.5"
+unit = "in"
+
+[[measurement.param]]
+key = "dbh_sd_in"
+value = "0.15"
+unit = "in"
+
+[[measurement.param]]
+key = "ht_log_sd"
+value = "0.06"
+unit = "1"
+
+[[measurement.param]]
+key = "nb_shape"
+value = "4"
+unit = "1"
+
+[[measurement]]
+id = "cruise-censoring"
+design = "Cruise"
+plot_ac = 0.05
+points = 10
+cost_mantissa = "25000"
+cost_unit = "USD"
+cost_unit_version = 1
+cost_basis = "1111111111111111111111111111111111111111111111111111111111111111"
+lead_days = 7
+confounds_with = []
+stress = "Censoring"
+
+[[measurement.param]]
+key = "dbh_min_in"
+value = "6.0"
+unit = "in"
+
+[[measurement.param]]
+key = "dbh_sd_in"
+value = "0.15"
+unit = "in"
+
+[[measurement.param]]
+key = "ht_log_sd"
+value = "0.06"
+unit = "1"
+
+[[measurement.param]]
+key = "nb_shape"
+value = "4"
+unit = "1"
+
+[[measurement]]
+id = "cruise-clustered-observer"
+design = "Cruise"
+plot_ac = 0.05
+points = 10
+cost_mantissa = "25000"
+cost_unit = "USD"
+cost_unit_version = 1
+cost_basis = "1111111111111111111111111111111111111111111111111111111111111111"
+lead_days = 7
+confounds_with = []
+stress = "ClusteredObserver"
+
+[[measurement.param]]
+key = "crews"
+value = "4"
+unit = "1"
+
+[[measurement.param]]
+key = "dbh_sd_in"
+value = "0.15"
+unit = "in"
+
+[[measurement.param]]
+key = "ht_log_sd"
+value = "0.06"
+unit = "1"
+
+[[measurement.param]]
+key = "nb_shape"
+value = "4"
+unit = "1"
+
+[[measurement.param]]
+key = "observer_sd"
+value = "0.05"
+unit = "1"
+
+[[measurement]]
+id = "cruise-heavy-tail"
+design = "Cruise"
+plot_ac = 0.05
+points = 10
+cost_mantissa = "25000"
+cost_unit = "USD"
+cost_unit_version = 1
+cost_basis = "1111111111111111111111111111111111111111111111111111111111111111"
+lead_days = 7
+confounds_with = []
+stress = "HeavyTail"
+
+[[measurement.param]]
+key = "dbh_sd_in"
+value = "0.15"
+unit = "in"
+
+[[measurement.param]]
+key = "ht_log_sd"
+value = "0.06"
+unit = "1"
+
+[[measurement.param]]
+key = "nb_shape"
+value = "4"
+unit = "1"
+
+[[measurement.param]]
+key = "t_nu"
+value = "3"
+unit = "1"
+
+[[measurement]]
+id = "cruise-mnar"
+design = "Cruise"
+plot_ac = 0.05
+points = 10
+cost_mantissa = "25000"
+cost_unit = "USD"
+cost_unit_version = 1
+cost_basis = "1111111111111111111111111111111111111111111111111111111111111111"
+lead_days = 7
+confounds_with = []
+stress = "MissingNotAtRandom"
+
+[[measurement.param]]
+key = "dbh_sd_in"
+value = "0.15"
+unit = "in"
+
+[[measurement.param]]
+key = "ht_log_sd"
+value = "0.06"
+unit = "1"
+
+[[measurement.param]]
+key = "nb_shape"
+value = "4"
+unit = "1"
+
+[[measurement.param]]
+key = "visit_logit_intercept"
+value = "-1.5"
+unit = "1"
+
+[[measurement.param]]
+key = "visit_logit_slope"
+value = "0.02"
+unit = "1"
+
+[[measurement]]
+id = "cruise-treatment-dependent"
+design = "Cruise"
+plot_ac = 0.05
+points = 10
+cost_mantissa = "25000"
+cost_unit = "USD"
+cost_unit_version = 1
+cost_basis = "1111111111111111111111111111111111111111111111111111111111111111"
+lead_days = 7
+confounds_with = []
+stress = "TreatmentDependent"
+
+[[measurement.param]]
+key = "bias_treated_add"
+value = "1.0"
+unit = "in"
+
+[[measurement.param]]
+key = "dbh_sd_in"
+value = "0.15"
+unit = "in"
+
+[[measurement.param]]
+key = "ht_log_sd"
+value = "0.06"
+unit = "1"
+
+[[measurement.param]]
+key = "nb_shape"
+value = "4"
+unit = "1"
+
+[[measurement]]
+id = "cruise-wrong-support"
+design = "Cruise"
+plot_ac = 0.05
+points = 10
+cost_mantissa = "25000"
+cost_unit = "USD"
+cost_unit_version = 1
+cost_basis = "1111111111111111111111111111111111111111111111111111111111111111"
+lead_days = 7
+confounds_with = []
+stress = "WrongSpatialSupport"
+
+[[measurement.param]]
+key = "dbh_sd_in"
+value = "0.15"
+unit = "in"
+
+[[measurement.param]]
+key = "ht_log_sd"
+value = "0.06"
+unit = "1"
+
+[[measurement.param]]
+key = "nb_shape"
+value = "4"
+unit = "1"
+
+[[measurement.param]]
+key = "support_factor"
+value = "1.5"
+unit = "1"
+
+[[measurement]]
+id = "scale-censoring"
+design = "Scale"
+cost_mantissa = "1000"
+cost_unit = "USD"
+cost_unit_version = 1
+cost_basis = "1111111111111111111111111111111111111111111111111111111111111111"
+lead_days = 1
+confounds_with = []
+stress = "Censoring"
+
+[[measurement.param]]
+key = "tons_cap"
+value = "25.0"
+unit = "short_ton"
+
+[[measurement.param]]
+key = "tons_sd"
+value = "0.8"
+unit = "short_ton"

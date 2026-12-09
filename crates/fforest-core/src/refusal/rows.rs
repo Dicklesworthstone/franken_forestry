@@ -8,7 +8,7 @@ pub const OWNED_CODES: &[u16] = &[
     233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 251, 252, 253,
     254, 255, 256, 257, 258, 259, 260, 261, 262, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273,
     274, 275, 276, 304, 308, 316, 319, 325, 329, 330, 410, 490, 491, 492, 526, 527, 529, 530, 531,
-    532, 533, 537, 538, 539, 553, 613, 618, 625, 626, 627, 629, 701, 711,
+    532, 533, 537, 538, 539, 553, 613, 618, 625, 626, 627, 629, 700, 701, 702, 711,
 ];
 pub(super) const REGISTERED_CODES: &[u16] = &[
     101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 113, 114, 115, 116, 117, 118, 119, 120,
@@ -153,7 +153,9 @@ pub const REF_537: RefusalCode = RefusalCode(537);
 pub const REF_538: RefusalCode = RefusalCode(538);
 pub const REF_539: RefusalCode = RefusalCode(539);
 pub const REF_553: RefusalCode = RefusalCode(553);
+pub const REF_700: RefusalCode = RefusalCode(700);
 pub const REF_701: RefusalCode = RefusalCode(701);
+pub const REF_702: RefusalCode = RefusalCode(702);
 pub const REF_711: RefusalCode = RefusalCode(711);
 
 pub(super) fn generated_rows() -> Vec<RefusalRow> {
@@ -2049,6 +2051,21 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             retired_by: vec![],
         },
         RefusalRow {
+            code: RefusalCode(700),
+            name: "NoClaimInDomain".into(),
+            exit: ExitCode(3),
+            retryable: false,
+            retry_after_s: None,
+            owner: "14.6".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-700".into()),
+            what: "NoClaimInDomain".into(),
+            fix_hint: "Every member of an axis lies outside its validity box or reads an unknown required input. Narrow the request, supply the missing site input, or add a member or card with that box (requires_input: growth maintainer).".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
             code: RefusalCode(701),
             name: "GrowthStepResidual".into(),
             exit: ExitCode(8),
@@ -2059,6 +2076,21 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             docs: DocAnchor("robot-docs#FFOREST-REF-701".into()),
             what: "GrowthStepResidual".into(),
             fix_hint: "Report the failing member, stand and product to the growth maintainer. Correct the step so the absolute residual is no greater than 0.000001 times the largest absolute stock or flow; when all flows are zero the closing stock must equal the opening stock exactly. Do not commit the failed step or book its residual as a flow.".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
+            code: RefusalCode(702),
+            name: "PartialCycleUnsupported".into(),
+            exit: ExitCode(3),
+            retryable: false,
+            retry_after_s: None,
+            owner: "14.6".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-702".into()),
+            what: "PartialCycleUnsupported".into(),
+            fix_hint: "Step on a full 5-year cycle or select a member that declares an ADR-GROW-07 partial-cycle law.".into(),
             alternatives: Vec::new(),
             alt_exits: vec![],
             retired_by: vec![],

@@ -2857,7 +2857,12 @@ retired_by = []
 code = "FFOREST-REF-700"
 name = "NoClaimInDomain"
 exit = 3
+retryable = false
 owner = "14.6"
+docs = "robot-docs#FFOREST-REF-700"
+what = "NoClaimInDomain"
+fix_hint = "Every member of an axis lies outside its validity box or reads an unknown required input. Narrow the request, supply the missing site input, or add a member or card with that box (requires_input: growth maintainer)."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]
@@ -2876,7 +2881,12 @@ retired_by = []
 code = "FFOREST-REF-702"
 name = "PartialCycleUnsupported"
 exit = 3
+retryable = false
 owner = "14.6"
+docs = "robot-docs#FFOREST-REF-702"
+what = "PartialCycleUnsupported"
+fix_hint = "Step on a full 5-year cycle or select a member that declares an ADR-GROW-07 partial-cycle law."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]

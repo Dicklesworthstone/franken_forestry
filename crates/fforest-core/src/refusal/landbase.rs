@@ -1,14 +1,18 @@
 //! Fixed deterministic teaching guidance for §13.6 and §13.5 Landbase refusals
-//! (`BD-121`, `BD-122`, `BD-123`, `BD-124`):
+//! (`BD-121`, `BD-122`, `BD-123`, `BD-124`, `BD-140`):
 //! `120` (`SubFuzzJoin`, exit 3), `130` (`LandbaseNotConserved`, exit 8),
-//! `134` (`AreaClassMerge`, exit 3), `136` (`TopologyUnknown`, exit 3),
-//! `138` (`TerrainSubgridMissing`, exit 3), and `252` (`StatutoryConfidentialityJoin`, exit 7).
+//! `134` (`AreaClassMerge`, exit 3), `135` (`AmendmentBaseStale`, exit 6),
+//! `136` (`TopologyUnknown`, exit 3), `138` (`TerrainSubgridMissing`, exit 3),
+//! `252` (`StatutoryConfidentialityJoin`, exit 7), and `256` (`ModelPriorAsObservation`, exit 3).
 //!
 //! Plain catalogue locators without a `landbase.<code>/` prefix retain their default catalogue
 //! wording untouched. Every structured locator is deterministically reversible on P-8 decode so
 //! no unverified caller prose enters a `Refusal` envelope.
 
-use super::{Locator, REF_120, REF_130, REF_134, REF_136, REF_138, REF_252, RefusalCode, RefusalError, invalid};
+use super::{
+    Locator, REF_120, REF_130, REF_134, REF_135, REF_136, REF_138, REF_252, REF_256, RefusalCode,
+    RefusalError, invalid,
+};
 use crate::time::ForestTime;
 
 const HINT_130: &str = "recompile the named tile; report the producer";
@@ -16,6 +20,8 @@ const HINT_134: &str = "keep both; reconcile by an explicit Assertion";
 const HINT_136: &str = "supply owner cut records as ops in an FMT-LBAMEND-1 file, or accept the block";
 const HINT_138: &str = "add an AddTerrainTile op for the sparse 10 m tile";
 const HINT_252: &str = "null / aggregate to analog stand or county; drop `PLT_CN` join";
+const HINT_256: &str =
+    "supply an admitted owner cut record or harvest notification as the op's evidence";
 
 fn hex64_ok(s: &str) -> bool {
     s.len() == 64 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
@@ -290,6 +296,18 @@ pub(super) fn teaching(
                 _ => Err(invalid("where", "malformed landbase.120 locator")),
             }
         }
+        REF_135 => {
+            let Some(tail) = w.strip_prefix("landbase.135/") else {
+                return Ok(None);
+            };
+            if !hex64_ok(tail) {
+                return Err(invalid("where", "malformed landbase.135 current id"));
+            }
+            Ok(Some((
+                format!("AmendmentBaseStale: base is superseded; current id is {tail}"),
+                format!("fforest landbase amend {tail} --ops {{ops}}"),
+            )))
+        }
         REF_136 => {
             let Some(tail) = w.strip_prefix("landbase.136/") else {
                 return Ok(None);
@@ -365,6 +383,28 @@ pub(super) fn teaching(
                     "StatutoryConfidentialityJoin: FIA plot recovery join to {tail} prohibited (7 U.S.C. § 2276)"
                 ),
                 HINT_252.to_string(),
+            )))
+        }
+        REF_256 => {
+            let Some(tail) = w.strip_prefix("landbase.256/") else {
+                return Ok(None);
+            };
+            let parts: Vec<&str> = tail.split('/').collect();
+            let [unit, from_kind, to_kind, ev_hex] = parts.as_slice() else {
+                return Err(invalid("where", "malformed landbase.256 locator"));
+            };
+            if !token_ok(unit)
+                || !token_ok(from_kind)
+                || !token_ok(to_kind)
+                || !hex64_ok(ev_hex)
+            {
+                return Err(invalid("where", "malformed landbase.256 fields"));
+            }
+            Ok(Some((
+                format!(
+                    "ModelPriorAsObservation: opening on {unit} cannot reclassify {from_kind} to {to_kind} without admitted opening_owner or opening_harvest_notice evidence (evidence {ev_hex})"
+                ),
+                HINT_256.to_string(),
             )))
         }
         _ => Ok(None),

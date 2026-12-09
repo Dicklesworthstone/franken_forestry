@@ -82,8 +82,9 @@ fn sample_manifest(producer: Producer) -> LandbaseManifest {
     }
 }
 
-struct DummyView;
-impl LandbaseView for DummyView {}
+fn assert_landbase_view_object_safe(lb: &fforest_landbase::Landbase) -> &dyn LandbaseView {
+    lb
+}
 
 #[test]
 fn all_section_13_4_types_compile() {
@@ -309,8 +310,8 @@ fn all_section_13_4_types_compile() {
     };
     assert_eq!(amend.clone(), amend);
 
-    // LandbaseView trait compiles at crate root.
-    let _: &dyn LandbaseView = &DummyView;
+    // Frozen object-safe LandbaseView trait compiles at crate root and is implemented by Landbase.
+    let _: fn(&fforest_landbase::Landbase) -> &dyn LandbaseView = assert_landbase_view_object_safe;
 }
 
 #[test]

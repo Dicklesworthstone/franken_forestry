@@ -1,0 +1,1 @@
+{"cover":[{"area_cm2":9000000,"col":0,"row":0},{"area_cm2":9000000,"col":1,"row":0}],"expected":{"aspect_ddeg":null,"elev_dm":800,"slope_cos_aspect_permille":0,"slope_permille":200,"slope_sin_aspect_permille":0},"stand":"S1","terrain":[{"aspect_ddeg":900,"col":0,"elev_dm":800,"row":0,"slope_permille":200},{"aspect_ddeg":2700,"col":1,"elev_dm":800,"row":0,"slope_permille":200}]}

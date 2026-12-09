@@ -1,0 +1,15 @@
+# Synthetic OPEN-LB-6 crosswalk fixture for BD-126 unit and E2E tests.
+# NOT registries/ecounit_crosswalk.toml (pinned FVS sn/dgf.f@5315d09e is absent offline).
+[[row]]
+symbol = "232Fb"
+fvs_sn = "SYN-ECO-A"
+source = "sn/dgf.f:1040-1040@5315d09e"
+admitted = true
+evidence = "P-0001 2026-11-29T12:00:00Z"
+
+[[row]]
+symbol = "231Ea"
+fvs_sn = "SYN-ECO-B"
+source = "sn/dgf.f:1040-1040@5315d09e"
+admitted = false
+evidence = ""

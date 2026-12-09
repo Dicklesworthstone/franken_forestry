@@ -1,6 +1,6 @@
 # fforest-landbase contract
 
-Status: partial implementation (§0.4), `BD-120` complete 5-module §13.4 coordinate-free public types, `BD-121` 34-table canonical `FMT-LB-1` binary codec & BLAKE3 root, `BD-122` `load`/`Landbase`/`INV-LB-1`/`INV-LB-2` & completed §13.6 refusal rows, `BD-123` `INV-LB-7` unknownness & `136`/`138` guards, `BD-124` `INV-LB-4`/`5`/`9` fuzz floor, plot-recovery `252`, `BindsLandbase`, & vintage supersession, `BD-130` `manifest::require_certifiable` (`B3D-WP-04-44`), `BD-126` area-weighted terrain, and `BD-128` network kernel. Version: fmt-lb1-v1.
+Status: partial implementation (§0.4), `BD-120` complete 5-module §13.4 coordinate-free public types, `BD-121` 34-table canonical `FMT-LB-1` binary codec & BLAKE3 root, `BD-122` `load`/`Landbase`/`INV-LB-1`/`INV-LB-2` & completed §13.6 refusal rows, `BD-123` `INV-LB-7` unknownness & `136`/`138` guards, `BD-124` `INV-LB-4`/`5`/`9` fuzz floor, plot-recovery `252`, `BindsLandbase`, & vintage supersession, `BD-126` libm-free `StandSite`, `UnitTerrain`, `harvest_unit_terrain`, & `EcoCrosswalk` (`registries/ecounit_crosswalk.toml` pending pinned FVS `sn/dgf.f@5315d09e`), `BD-127` harvest units, `TopologyEdition`, `FaceIncidence` connectivity, bearings, & `INV-LB-10` opening rules, `BD-128` network kernel, `BD-130` `manifest::require_certifiable` (`B3D-WP-04-44`), and `BD-132` frozen 22-method `LandbaseView`, `SupportAtoms`, `AmendmentProof`, `area_gis_claim`, `LandbaseSummary`, & `LandbaseRow`. Version: fmt-lb1-v1.
 Determinism: checked integer millimetres, full edge-sequence ordering and canonical sorted inputs.
 
 ## Purpose, layer, closure and unlock
@@ -18,7 +18,7 @@ NodeCell rows and market haul cells. Missing unit access or invalid market attac
 Unattached gap; every graph node must have exactly one NodeCell row. Duplicate/conflicting rows and
 references to units or markets outside the explicit rosters refuse before any output is returned.
 
-Source compilation (`fforest-geo` and oracle-lane recipe/converter), `LandbaseView` methods (`BD-132`), geometry,
+Source compilation (`fforest-geo` and oracle-lane recipe/converter), `registries/ecounit_crosswalk.toml` (blocked on pinned FVS `sn/dgf.f@5315d09e`), promoted MVC-0 data runs (`BD-131`), geometry,
 network snapping and scientific/source admission remain pending. No view or authority is fabricated.
 
 ### Coverage atoms and area unions
@@ -105,7 +105,7 @@ registered binary FMT-LB-1 tables, root or source-admission credentials.
 
 ### Five-module §13.4 coordinate-free DTO family (`BD-120`, `B3D-WP-04-01`, `BD-130` partial)
 
-Exact five modules (no sixth), all public types re-exported at the crate root alongside empty `pub trait LandbaseView {}` (`B3D-WP-04-13`; methods added in `BD-132`):
+Exact five modules (no sixth), all public types re-exported at the crate root alongside the 22-method `pub trait LandbaseView` (`B3D-WP-04-13`, populated in `BD-132`):
 - `manifest`: `LandbaseManifest` (`tolerances: [u32; 4]` per `B3D-FINAL-04`; sole holder of `CrsCode` and `grid_origin_mm` under `INV-LB-6`; canonical P-8 JSON and `FMT-LB-1/manifest` BLAKE3 digest), `SourceInput` (`sha256: Sha256`), `Vintage`, `Producer` (`FforestGeo`, `ExternalOracle`), `CrsCode`, `VerticalRef`, `LocalMetricSpec`, `LandbaseTypeError`, `require_certifiable`, `require_certifiable_with_id`, `require_certifiable_producer` (`B3D-WP-04-44`, refusing `FFOREST-REF-259` exit 8 for `ExternalOracle` and returning `Ok(())` for `FforestGeo`).
 - `coverage`: `UnitRef`, `CoverageAtom`, `Coverage`, `FaceId(pub u64)`, `FaceIncidence`, `Adjacency` (`bearing_ddeg: Option<u16>`, `a != b`), `OpeningKind`, `AgentCode`, `OpeningRecord`, `ExternalOpening` (`id`, `footprint`, `area: ExactQty` m² scale 4, `opened_at`, `kind`; zero owner/parcel identity), `HarvestUnit`, `AreaGis` (m² scale 4), plus `CoverageIndex` and `reconcile` helpers.
 - `terrain`: `CellTerrain` (`new` rejects flat aspect or missing sloped aspect or `>= 3600` ddeg), `UnitTerrain`, `StandSite` (`Known<EcoUnitCode>`), `TerrainClass`, `TerrainSource`, `ResolutionCertificate`, plus `TerrainProfile`, `TerrainRead`, `terrain_class`.
@@ -127,6 +127,20 @@ Exact five modules (no sixth), all public types re-exported at the crate root al
 
 - `coverage`: `check_support_resolution(from, to)` (delegating to `fforest_claim::claim::support::check`, returning `FFOREST-REF-120` exit 3 naming the point's coarse support), `PlotJoinTarget`, and `refuse_plot_recovery(target)` (always `FFOREST-REF-252` exit 7, carrying only target kind and zero protected tokens). Same-layer `K0 -> K0` edge `fforest-landbase -> fforest-claim` recorded in `registries/layers.toml`.
 - `manifest` & crate root: crate-root `BindsLandbase` trait, `SupersessionError`, `validate_vintage_supersession`, and strictly sorted unique `manifest.inputs` enforced by `encode`/`try_root`/`decode` (`FFOREST-REF-130` `key_order/manifest/unsorted_inputs`). Probe: `examples/landbase_fuzz_probe.rs` (`e2e/landbase_fuzz_boundary.sh`).
+
+### Site derivation & `OPEN-LB-6` crosswalk (`BD-126`)
+
+- `terrain`: 3,600-entry `i32` `2^30`-scaled `(cos, sin)` lookup table (`src/terrain/trig.rs`, generated at 60-digit precision with exact quadrant symmetry; zero `libm` calls), `SiteError`, `stand_site` (vector-mean directional terms `Cx`/`Sy`, exact rational `S`, table-search `atan2_ddeg`, flat cells retaining weight in `Σ w`, dominant admitted subsection by largest cm² with byte-order tie-break), `unit_terrain`, `unit_terrain_rows_for_stand_and_smz`, `harvest_unit_terrain` (union over stands, never max), `EcoCrosswalkRow`, `EcoCrosswalk::{parse, fvs_sn, rows}` (`FFOREST-REF-218` exit 8 on malformed source/evidence/keys/duplicate symbols), `SimEcoDefault`, `sim_eco_default` (`218` unless `synthetic = true`), `sim_eco_default_receipt_entry`, and `fvs_sn_for_stand` (`Assumed` default only in `Sim` when crosswalk answers `Unknown`). Probe: `examples/landbase_site_probe.rs` (`e2e/landbase_site.sh`). `registries/ecounit_crosswalk.toml` is not committed offline because pinned FVS `sn/dgf.f@5315d09e` is absent.
+
+### Harvest units, topology editions & `INV-LB-10` openings (`BD-127`)
+
+- `coverage`: `UnitError`, `default_units`, `validate_units` (`KernelFormedUnion` for multi-stand `SingleStand`), `is_fragmented` (strict `u128` `perimeter_mm² > bound * 100 * area_cm2`), `KindTag`, `is_inferred`, `TopologyEdition` (`wedge_txla_assumed_v1`, `fs2_or_coast_assumed_v1`, `fs2_bc_crown_assumed_v1`, `parse_toml_row` refusing `218` on unknown/MaxOpening keys), `adjacent_under` (3-regime contact: shared edge, corner-only gated by `e.corner_contact`, disjoint gap `<= e.gap_mm`), `TopologyError`, `true_bearing_ddeg` (`grid - c` half-even mod `3600`), `opening_components` (union-find over active faces and `e.id` `FaceIncidence` rows), `Counted`, `counts` (`B3D-WP-04-39 (3)`), `SourceRole`, `ReclassifyCheck`, `reclassify_check`, `DateSource`, `opened_at_from`, `try_opened_at_from`, `filter_pre_horizon`, `topology_knownness_for_source`, `stand_footprints`, `validate_opening_evidence` (also enforced in `load` whenever a stage-8 receipt is present), `validate_face_map`, and `validate_refine_face_op`. Probe: `examples/landbase_topology_probe.rs` (`e2e/landbase_topology.sh`).
+
+### Frozen 22-method `LandbaseView` & envelope types (`BD-132`)
+
+- Crate root: `pub trait LandbaseView` (`B3D-WP-04-13`, object-safe `&dyn LandbaseView`, implemented on `Landbase`), covering all 22 frozen read methods with zero coordinates (`INV-LB-6`) and no default values for absent keys (`INV-LB-7`).
+- `coverage`: `impl SupportAtoms for Landbase` (calls `check_support_resolution` first, `Unknown(NoEvidence)` on foreign `LandbaseId` / refused fuzz / layerless variants), `impl AmendmentProof for Landbase` (M0: `Is(true)` iff `from == to`, else `Unknown(NoEvidence)`), and `Landbase::{area_gis_claim, harvest_unit_area_gis_claim}` minting ephemeral per-world leaf `Claim`s via `TransformCap::leaf(..., enclosure_certified = false)` with closed `IntervalKind::Enclosure` `[A - b, A + b]`.
+- `manifest`: `LandbaseSummary`, `LandbaseRow` (typed `ExactQty`, lowest-terms `Ratio`, and `ClaimCard` only; `Opening` omits `FootprintRef` so no bare `area_slack_cm2` enters P-8 JSON; `INV-ENV-2`, `B3D-WP-04-16`, `-91`, `-97`), and `Landbase::{summary, route_provenance, sim_eco_default, default_evidence_class}`. Suite: `tests/landbase_view_conformance.rs` (plus `#[ignore = "needs promoted MVC-0 Landbase"]` `mvc0_landbase_view_conformance`). Probe: `examples/view_probe.rs` (`e2e/landbase_view.sh`).
 
 S0 handles (`CellId`, `TileId`, `UnitId`, `LandbaseId`, `FootprintRef`, `FootprintGranularity`, `EcoUnitCode`, `FvsSnEcoUnit`) are consumed from `fforest-core` and never redefined (`B3D-WP-04-02/-03`).
 
@@ -182,7 +196,7 @@ The caller/consumer owns the completed refusal envelope; no invented catalogue c
 
 It is not a GIS: no runtime reprojection, geodesic buffering, 3D topology or road design. Area is certified only from `fforest-geo` after GATE-GEO-01…03. Legal area is never derived from GIS. TreeMap and LANDFIRE attributes are not claimed correct at a cell; TreeMap is valid only in aggregate (E255). Exact 30 m coverage removes rasterization error only, not sub-cell resolution error (ADR-LB-01; FS-02). No FIA plot location is recovered or approximated (E278). No harvest cause is inferred from LCMS or LANDFIRE loss, and no neighbouring owner is identified (§13.10).
 
-No full BD-120/121/122/128/130 closure, `xtask check-coords` clean-tree gate, GATE-LB-04, sealed Landbase, geographic/source certification, transit time,
+No full BD-120/121/122/123/124/126/127/128/130/132 closure, `xtask check-coords` clean-tree gate, GATE-LB-04, promoted MVC-0 sealed Landbase, `registries/ecounit_crosswalk.toml` FVS rows, geographic/source certification, transit time,
 truck suitability, axle-limit check, legal access permission, road upgrade, economic radius or booking approval.
 BD-128 explicitly limits M0 eligibility to class and season; vehicle/axle/access checks enter through §17.5/17.6.
 The synthetic probe and tests are distance fixtures, not forestry observations or source authority.

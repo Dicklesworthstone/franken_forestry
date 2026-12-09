@@ -370,7 +370,16 @@ fn check_tile_area(input: &TileAtoms<'_>, atoms: &[CoverageAtom]) -> Result<(), 
 }
 
 mod reconcile;
+mod topology;
 pub use reconcile::{AreaError, Coverage, UnitArea, projection_bound_cm2};
+pub use topology::{
+    Counted, DEFAULT_FRAGMENTED_BOUND, DateSource, KindTag, ReclassifyCheck, SourceRole,
+    TopologyEdition, TopologyError, UnitError, WEDGE_EDITION_ID, adjacent_under, counts,
+    default_units, filter_pre_horizon, is_fragmented, is_inferred, opened_at_from,
+    opening_components, reclassify_check, stand_footprints, topology_knownness_for_source,
+    true_bearing_ddeg, try_opened_at_from, validate_face_map, validate_opening_evidence,
+    validate_refine_face_op, validate_units,
+};
 
 fn check_optional_bearing(bearing_ddeg: Option<u16>) -> Result<(), LandbaseTypeError> {
     if let Some(b) = bearing_ddeg
@@ -1167,5 +1176,275 @@ pub fn check_support_resolution(
         // `sealed-world-mismatch` when pairing a FuzzedPoint with SealedWorld, which is also
         // outside the lawful target set per B3D-WP-01a-45).
         Err(_) => Err(refuse_120_for_fuzzed(point)),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// BD-132: SupportAtoms, AmendmentProof, and per-world area_gis_claim leaf mint
+// ---------------------------------------------------------------------------
+
+impl fforest_claim::claim::support::SupportAtoms for crate::manifest::Landbase {
+    fn atoms(
+        &self,
+        landbase: LandbaseId,
+        unit: &fforest_claim::claim::support::SpatialSupport,
+        _at: &fforest_claim::claim::support::TemporalSupport,
+    ) -> Known<Vec<(CellId, u16, u32)>> {
+        use fforest_claim::claim::support::SpatialSupport;
+
+        if landbase != *self.id() {
+            return Known::Unknown(UnknownWhy::NoEvidence);
+        }
+        let probe_cell = SpatialSupport::Cell(CellId {
+            tile: TileId { y: 0, x: 0 },
+            row: 0,
+            col: 0,
+        });
+        if check_support_resolution(unit, &probe_cell).is_err() {
+            return Known::Unknown(UnknownWhy::NoEvidence);
+        }
+        match unit {
+            SpatialSupport::Cell(c) => self.cell_atom_tuples(*c),
+            SpatialSupport::Stand(s) => self.unit_atom_tuples(0, s.as_str()),
+            SpatialSupport::Parcel(p) => self.unit_atom_tuples(1, p.as_str()),
+            SpatialSupport::Smz(z) => self.unit_atom_tuples(2, z.as_str()),
+            SpatialSupport::Unit(id) => self.harvest_unit_atom_tuples(*id),
+            SpatialSupport::Ownership(_)
+            | SpatialSupport::Basket(_)
+            | SpatialSupport::County(_)
+            | SpatialSupport::Region(_)
+            | SpatialSupport::NonSpatial
+            | SpatialSupport::FuzzedPoint(_)
+            | SpatialSupport::SealedWorld { .. } => Known::Unknown(UnknownWhy::NoEvidence),
+        }
+    }
+}
+
+impl fforest_claim::claim::support::AmendmentProof for crate::manifest::Landbase {
+    fn unchanged(
+        &self,
+        from: LandbaseId,
+        to: LandbaseId,
+        _unit: &fforest_claim::claim::support::SpatialSupport,
+    ) -> Known<bool> {
+        // M0 (B3D-WP-04-49): identical LandbaseId is unchanged; any distinct pair returns
+        // Unknown(NoEvidence) so callers refuse 119 until M1 BD-140 reads amendment trailers.
+        if from == to {
+            Known::Is(true)
+        } else {
+            Known::Unknown(UnknownWhy::NoEvidence)
+        }
+    }
+}
+
+struct ClaimMintCtx {
+    world: fforest_core::ids::WorldKind,
+    origin: fforest_core::ids::Principal,
+    label: fforest_core::authz::Label,
+}
+
+fn mint_area_leaf_claim(
+    lb: &crate::manifest::Landbase,
+    ag: &AreaGis,
+    space: fforest_claim::claim::support::SpatialSupport,
+    subject_label: &str,
+    transform: fforest_core::ids::Digest32,
+    ctx: ClaimMintCtx,
+) -> fforest_claim::claim::Claim {
+    use fforest_claim::claim::interval::{
+        ClaimInterval, IntervalEnds, IntervalKind, IntervalMetadata, IntervalScope,
+    };
+    use fforest_claim::claim::provenance::ProvenanceNode;
+    use fforest_claim::claim::representation::Representation;
+    use fforest_claim::claim::support::{Additivity, ExtBy, Support, TemporalSupport};
+    use fforest_claim::claim::{Claim, ClaimDraft, EpistemicStatus, TransformCap};
+    use fforest_claim::measurand::MeasurandFamily;
+    use fforest_core::ids::{CELL_CLAIM, Digest32, MethodEditionId, SubjectRef};
+    use fforest_core::kernelctl::DeterminismClass;
+    use fforest_core::time::{
+        RecordRef, TemporalStamp, TimeBounds, TimeEvidence, TimeInterval, TimeSource,
+    };
+    use fforest_core::units::{BasisSet, Interval, MeasurandId, QtySpec, QuantityKind, ValidityBox};
+
+    let lo_m = ag.area.mantissa.saturating_sub(ag.bound.mantissa).max(0);
+    let hi_m = ag
+        .area
+        .mantissa
+        .checked_add(ag.bound.mantissa)
+        .expect("AreaGis upper bound fits in i128");
+    let lo = ExactQty::new(lo_m, 4, UNIT_SQUARE_METRE);
+    let hi = ExactQty::new(hi_m, 4, UNIT_SQUARE_METRE);
+
+    let h = lb.manifest().horizon_start;
+    let h_end = h.checked_add_micros(1).unwrap_or(h);
+    let target = Digest32::derive("FMT-LB-1/area-gis/target", subject_label.as_bytes());
+    let population = lb.id().0;
+    let conditioning = transform;
+    let method = Digest32::derive("FMT-LB-1/area-gis/method", b"landbase.area_gis.v1");
+    let interval = ClaimInterval::new(
+        IntervalEnds::Closed { lo, hi },
+        IntervalKind::Enclosure,
+        None,
+        IntervalMetadata {
+            target,
+            population,
+            horizon: TimeInterval::new(h, h_end).expect("valid horizon interval"),
+            conditioning,
+            method,
+            scope: IntervalScope::Marginal,
+        },
+        UNIT_SQUARE_METRE,
+    )
+    .expect("valid AreaGis enclosure interval");
+
+    let prep = ProvenanceNode::from_edges(vec![], transform, vec![], vec![])
+        .expect("leaf provenance node");
+    let (provenance, provenance_spill) = prep.into_parts();
+    let bases = BasisSet::new();
+    let measurand = MeasurandId::new(
+        QuantityKind::Area,
+        MethodEditionId::new("landbase.area_gis.v1").expect("valid method id"),
+        bases.clone(),
+    )
+    .expect("valid Area measurand");
+    let valid = Interval::new(h, h_end).expect("valid interval");
+    let bounds = TimeBounds::new(
+        h,
+        h_end,
+        TimeEvidence {
+            source: TimeSource::Publisher,
+            receipt: None,
+        },
+    )
+    .expect("valid TimeBounds");
+
+    let draft = ClaimDraft {
+        world: ctx.world,
+        subject: SubjectRef(Digest32::derive(
+            "FMT-LB-1/subject",
+            subject_label.as_bytes(),
+        )),
+        measurand,
+        family: MeasurandFamily::World,
+        qty: QtySpec {
+            unit: UNIT_SQUARE_METRE,
+            bases,
+            scale: Some(4),
+        },
+        support: Support {
+            landbase: Some(*lb.id()),
+            space,
+            time: TemporalSupport::Atemporal,
+            cluster: None,
+        },
+        additivity: Additivity::Extensive { by: ExtBy::Area },
+        repr: Representation::Interval(interval),
+        epistemic: EpistemicStatus::KnownKnown,
+        absence: None,
+        uu: None,
+        validity: ValidityBox::new(vec![]).expect("empty validity box"),
+        provenance,
+        provenance_spill,
+        confidentiality: ctx.label,
+        origin: ctx.origin,
+        forecast: None,
+        time: TemporalStamp {
+            valid,
+            collected: None,
+            available: bounds,
+            recorded: RecordRef {
+                cell: CELL_CLAIM,
+                seq: 1,
+                at: bounds,
+            },
+            vintage: None,
+        },
+        determinism: DeterminismClass::Exact,
+        supersedes: None,
+    };
+
+    // §7.4 leaf capability restricted by `xtask check-caps` to `fforest-landbase::coverage`.
+    let cap = TransformCap::leaf(transform, ag.class.clone(), false);
+    Claim::new(draft, &[], cap).expect("sealed AreaGis leaf claim is always valid")
+}
+
+impl crate::manifest::Landbase {
+    /// Mint an ephemeral per-world leaf `Claim` over `u`'s sealed [`AreaGis`] fact
+    /// (`BD-132`, `B3D-WP-04-25`, `-64`, `-101`, `B3D-WP-00F-3`).
+    ///
+    /// Uses `TransformCap::leaf(transform, area_gis.class, false)` (`enclosure_certified = false`)
+    /// with closed `IntervalKind::Enclosure` `[A - b, A + b]` (`m²`, scale `4`) and `Support`
+    /// naming this `LandbaseId`. Never stored in the artifact; returns
+    /// `Known::Unknown(UnknownWhy::NoEvidence)` when `u` has no `areas` row.
+    pub fn area_gis_claim(
+        &self,
+        u: UnitRef,
+        world: fforest_core::ids::WorldKind,
+        origin: fforest_core::ids::Principal,
+        label: fforest_core::authz::Label,
+    ) -> Known<fforest_claim::claim::Claim> {
+        use fforest_claim::claim::support::SpatialSupport;
+
+        let space = match &u {
+            UnitRef::Stand(s) => SpatialSupport::Stand(s.clone()),
+            UnitRef::Parcel(p) => SpatialSupport::Parcel(p.clone()),
+            UnitRef::Smz(z) => SpatialSupport::Smz(z.clone()),
+            UnitRef::Soil(_) | UnitRef::Road(_) | UnitRef::ExternalOpening(_) => {
+                return Known::Unknown(UnknownWhy::NoEvidence);
+            }
+        };
+        let Known::Is(ag) = self.area_gis(&u) else {
+            return Known::Unknown(UnknownWhy::NoEvidence);
+        };
+        let subject_label = unit_ref_label(&u);
+        let transform = self.layer_transform_digest(&u);
+        Known::Is(mint_area_leaf_claim(
+            self,
+            &ag,
+            space,
+            &subject_label,
+            transform,
+            ClaimMintCtx {
+                world,
+                origin,
+                label,
+            },
+        ))
+    }
+
+    /// Mint an ephemeral per-world leaf `Claim` over a [`HarvestUnit`]'s sealed [`AreaGis`] fact
+    /// (for §13.7 `inspect unit:` `LandbaseRow::Area`; `B3D-WP-04-25`, `-97`).
+    pub fn harvest_unit_area_gis_claim(
+        &self,
+        id: UnitId,
+        world: fforest_core::ids::WorldKind,
+        origin: fforest_core::ids::Principal,
+        label: fforest_core::authz::Label,
+    ) -> Known<fforest_claim::claim::Claim> {
+        use crate::LandbaseView;
+        use fforest_claim::claim::support::SpatialSupport;
+
+        let Known::Is(hu) = LandbaseView::harvest_unit(self, id) else {
+            return Known::Unknown(UnknownWhy::NoEvidence);
+        };
+        let probe_unit = hu
+            .stands
+            .first()
+            .map(|s| UnitRef::Stand(s.clone()))
+            .unwrap_or_else(|| UnitRef::Stand(StandId("unit".to_owned())));
+        let transform = self.layer_transform_digest(&probe_unit);
+        let subject_label = format!("Unit:{}", id.0);
+        Known::Is(mint_area_leaf_claim(
+            self,
+            &hu.area,
+            SpatialSupport::Unit(id),
+            &subject_label,
+            transform,
+            ClaimMintCtx {
+                world,
+                origin,
+                label,
+            },
+        ))
     }
 }

@@ -543,10 +543,306 @@ pub(crate) fn producer_token(producer: &Producer) -> String {
     }
 }
 
+// ---------------------------------------------------------------------------
+// BD-132: §13.7 FMT-ENV-1 envelope types (B3D-WP-04-16, -91, -97; INV-ENV-2)
+// ---------------------------------------------------------------------------
+
+/// Typed §13.7 `FMT-ENV-1` envelope summary for a sealed Landbase (`BD-132`, frozen at `BD-149`,
+/// wired into `Data::Landbase(LandbaseSummary)` by `BD-303`; `B3D-WP-04-16`, `-91`).
+///
+/// Carries typed values only (ids, `Known` tags, `ExactQty` with unit, `Ratio`, `ClaimCard`,
+/// integer counts, and calendar vintage years); never bare untyped measurand numbers (`INV-ENV-2`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LandbaseSummary {
+    pub landbase_id: LandbaseId,
+    pub producer: Producer,
+    pub evidence_class: fforest_core::units::EvidenceClass,
+    pub vintages: Vec<(SourceRef, Vintage)>,
+    pub unknown: UnknownTally,
+    pub supersedes: Option<LandbaseId>,
+    pub superseded_by: Option<LandbaseId>,
+    pub rows: Vec<LandbaseRow>,
+}
+
+/// One typed §13.7 `inspect` row inside [`LandbaseSummary::rows`] (`B3D-WP-04-97`, `INV-ENV-2`).
+///
+/// Areas and lengths are [`ExactQty`], slopes (`p/1000`) and bearings (`ddeg/3600`) are lowest-term
+/// [`Ratio`], `Area` carries the minted per-world [`fforest_claim::claim::ClaimCard`], and
+/// `Opening` omits `FootprintRef` so no bare `area_slack_cm2` enters the envelope.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[allow(clippy::large_enum_variant)]
+pub enum LandbaseRow {
+    Area {
+        area_gis: fforest_core::units::Known<fforest_claim::claim::ClaimCard>,
+    },
+    Coverage {
+        unit: crate::coverage::UnitRef,
+        cell: fforest_core::ids::CellId,
+        area: ExactQty,
+    },
+    Terrain {
+        unit: crate::coverage::UnitRef,
+        slope_p50: fforest_core::units::Ratio,
+        slope_p90: fforest_core::units::Ratio,
+        class: crate::terrain::TerrainClass,
+        source: crate::terrain::TerrainSource,
+    },
+    Adjacency {
+        a: crate::coverage::UnitRef,
+        b: crate::coverage::UnitRef,
+        shared_edge: ExactQty,
+        corner_contact: bool,
+        gap: ExactQty,
+        bearing: Option<fforest_core::units::Ratio>,
+    },
+    Opening {
+        unit: crate::coverage::UnitRef,
+        kind: crate::coverage::OpeningKind,
+        opened_at: fforest_core::units::Known<ForestTime>,
+        evidence: fforest_core::ids::EvidenceRef,
+    },
+    Route(crate::network::RouteRead),
+}
+
+fn terrain_class_value(c: crate::terrain::TerrainClass) -> Value {
+    Value::str(match c {
+        crate::terrain::TerrainClass::Ground => "Ground",
+        crate::terrain::TerrainClass::GroundSteep => "GroundSteep",
+        crate::terrain::TerrainClass::CableCandidate => "CableCandidate",
+        crate::terrain::TerrainClass::Unknown => "Unknown",
+    })
+}
+
+fn terrain_source_value(s: crate::terrain::TerrainSource) -> Value {
+    match s {
+        crate::terrain::TerrainSource::Dem30 => obj([("kind", Value::str("Dem30"))]),
+        crate::terrain::TerrainSource::Dem10Sparse => obj([("kind", Value::str("Dem10Sparse"))]),
+        crate::terrain::TerrainSource::NativeFine { res_dm } => obj([
+            ("kind", Value::str("NativeFine")),
+            (
+                "res",
+                ExactQty::new(i128::from(res_dm), 1, UNIT_METRE).to_value(),
+            ),
+        ]),
+    }
+}
+
+fn distance_basis_value(b: crate::network::DistanceBasis) -> Value {
+    match b {
+        crate::network::DistanceBasis::GeodesicEllipsoid => {
+            obj([("kind", Value::str("GeodesicEllipsoid"))])
+        }
+        crate::network::DistanceBasis::LocalTangentGround => {
+            obj([("kind", Value::str("LocalTangentGround"))])
+        }
+        crate::network::DistanceBasis::ProjectedGrid { max_scale_err_ppm } => obj([
+            ("kind", Value::str("ProjectedGrid")),
+            (
+                "max_scale_err",
+                fforest_core::units::Ratio::new(i64::from(max_scale_err_ppm), 1_000_000)
+                    .expect("valid ppm ratio")
+                    .to_value(),
+            ),
+        ]),
+    }
+}
+
+fn route_read_value(rr: &crate::network::RouteRead) -> Value {
+    match rr {
+        crate::network::RouteRead::Claim(c) => obj([
+            (
+                "class_mix",
+                Value::Array(
+                    c.class_mix
+                        .iter()
+                        .map(|(rc, q)| Value::Array(vec![rc.to_value(), q.to_value()]))
+                        .collect(),
+                ),
+            ),
+            ("distance", c.distance.to_value()),
+            ("distance_basis", distance_basis_value(c.distance_basis)),
+            ("from", c.from.to_value()),
+            ("kind", Value::str("Claim")),
+            ("provenance", c.provenance.to_value()),
+            ("season", Value::str(format!("0x{:04X}", c.season.0))),
+            ("to", c.to.to_value()),
+        ]),
+        crate::network::RouteRead::Gap(g) => obj([
+            ("kind", Value::str("Gap")),
+            ("node", g.node.to_value()),
+            (
+                "reason",
+                Value::str(match g.reason {
+                    crate::network::RouteGapReason::Closed => "Closed",
+                    crate::network::RouteGapReason::Unattached => "Unattached",
+                    crate::network::RouteGapReason::NoPath => "NoPath",
+                    crate::network::RouteGapReason::MixedBasis => "MixedBasis",
+                }),
+            ),
+            ("season", Value::str(format!("0x{:04X}", g.season.0))),
+            ("unit", g.unit.to_value()),
+        ]),
+    }
+}
+
+impl LandbaseRow {
+    /// Convert a [`crate::coverage::Coverage`] row to a typed `LandbaseRow::Coverage` (`m²`, scale 4).
+    pub fn from_coverage(row: &crate::coverage::Coverage) -> Self {
+        Self::Coverage {
+            unit: row.unit.clone(),
+            cell: row.cell,
+            area: ExactQty::new(i128::from(row.area_cm2), 4, UNIT_SQUARE_METRE),
+        }
+    }
+
+    /// Convert a [`crate::terrain::UnitTerrain`] row to a typed `LandbaseRow::Terrain` with
+    /// lowest-terms `Ratio` slopes (`p / 1000`).
+    pub fn from_terrain(row: &crate::terrain::UnitTerrain) -> Self {
+        Self::Terrain {
+            unit: row.unit.clone(),
+            slope_p50: fforest_core::units::Ratio::new(i64::from(row.slope_p50_permille), 1_000)
+                .expect("valid slope ratio"),
+            slope_p90: fforest_core::units::Ratio::new(i64::from(row.slope_p90_permille), 1_000)
+                .expect("valid slope ratio"),
+            class: row.class,
+            source: row.source,
+        }
+    }
+
+    /// Convert a [`crate::coverage::Adjacency`] row to a typed `LandbaseRow::Adjacency` (`m`,
+    /// scale 3) with optional lowest-terms `Ratio` bearing (`bearing_ddeg / 3600`).
+    pub fn from_adjacency(row: &crate::coverage::Adjacency) -> Self {
+        Self::Adjacency {
+            a: row.a.clone(),
+            b: row.b.clone(),
+            shared_edge: ExactQty::new(i128::from(row.shared_edge_mm), 3, UNIT_METRE),
+            corner_contact: row.corner_contact,
+            gap: ExactQty::new(i128::from(row.gap_mm), 3, UNIT_METRE),
+            bearing: row.bearing_ddeg.map(|d| {
+                fforest_core::units::Ratio::new(i64::from(d), 3_600).expect("valid bearing ratio")
+            }),
+        }
+    }
+
+    /// Convert an [`crate::coverage::OpeningRecord`] to `LandbaseRow::Opening` (omitting
+    /// `FootprintRef` so no bare `area_slack_cm2` enters the envelope; `B3D-WP-04-97`).
+    pub fn from_opening(row: &crate::coverage::OpeningRecord) -> Self {
+        Self::Opening {
+            unit: row.unit.clone(),
+            kind: row.kind.clone(),
+            opened_at: row.opened_at.clone(),
+            evidence: row.evidence,
+        }
+    }
+
+    /// Canonical encode-only §10.6 P-8 JSON value (`ClaimCard` exposes no public decoder).
+    pub fn to_p8_value(&self) -> Value {
+        match self {
+            Self::Area { area_gis } => {
+                let ag_val = match area_gis {
+                    fforest_core::units::Known::Is(card) => canonical::variant(
+                        "Is",
+                        canonical::decode(&card.p8_bytes()).expect("ClaimCard P-8 is valid"),
+                    ),
+                    fforest_core::units::Known::Unknown(why) => {
+                        canonical::variant("Unknown", why.to_value())
+                    }
+                };
+                obj([("area_gis", ag_val), ("kind", Value::str("Area"))])
+            }
+            Self::Coverage { unit, cell, area } => obj([
+                ("area", area.to_value()),
+                ("cell", cell.to_value()),
+                ("kind", Value::str("Coverage")),
+                ("unit", unit.to_value()),
+            ]),
+            Self::Terrain {
+                unit,
+                slope_p50,
+                slope_p90,
+                class,
+                source,
+            } => obj([
+                ("class", terrain_class_value(*class)),
+                ("kind", Value::str("Terrain")),
+                ("slope_p50", slope_p50.to_value()),
+                ("slope_p90", slope_p90.to_value()),
+                ("source", terrain_source_value(*source)),
+                ("unit", unit.to_value()),
+            ]),
+            Self::Adjacency {
+                a,
+                b,
+                shared_edge,
+                corner_contact,
+                gap,
+                bearing,
+            } => obj([
+                ("a", a.to_value()),
+                ("b", b.to_value()),
+                ("bearing", bearing.to_value()),
+                ("corner_contact", Value::Bool(*corner_contact)),
+                ("gap", gap.to_value()),
+                ("kind", Value::str("Adjacency")),
+                ("shared_edge", shared_edge.to_value()),
+            ]),
+            Self::Opening {
+                unit,
+                kind,
+                opened_at,
+                evidence,
+            } => obj([
+                ("evidence", evidence.to_value()),
+                ("kind", Value::str("Opening")),
+                ("opened_at", opened_at.to_value()),
+                ("opening_kind", kind.to_value()),
+                ("unit", unit.to_value()),
+            ]),
+            Self::Route(rr) => obj([
+                ("kind", Value::str("Route")),
+                ("route", route_read_value(rr)),
+            ]),
+        }
+    }
+
+    /// Encode this row to canonical P-8 JSON bytes.
+    pub fn p8_bytes(&self) -> Vec<u8> {
+        canonical::encode(&self.to_p8_value()).expect("LandbaseRow P-8 encodes cleanly")
+    }
+}
+
+impl LandbaseSummary {
+    /// Canonical encode-only §10.6 P-8 JSON value (`INV-ENV-2`, `B3D-WP-04-16`, `-91`).
+    pub fn to_p8_value(&self) -> Value {
+        let vintages = Value::Array(
+            self.vintages
+                .iter()
+                .map(|(src, v)| Value::Array(vec![src.to_value(), v.to_value()]))
+                .collect(),
+        );
+        let rows = Value::Array(self.rows.iter().map(LandbaseRow::to_p8_value).collect());
+        obj([
+            ("evidence_class", self.evidence_class.to_value()),
+            ("landbase_id", self.landbase_id.to_value()),
+            ("producer", self.producer.to_value()),
+            ("rows", rows),
+            ("superseded_by", self.superseded_by.to_value()),
+            ("supersedes", self.supersedes.to_value()),
+            ("unknown", self.unknown.to_value()),
+            ("vintages", vintages),
+        ])
+    }
+
+    /// Encode this summary to canonical P-8 JSON bytes.
+    pub fn p8_bytes(&self) -> Vec<u8> {
+        canonical::encode(&self.to_p8_value()).expect("LandbaseSummary P-8 encodes cleanly")
+    }
+}
+
 mod codec;
 mod loader;
 
-pub(crate) use codec::{ref134, sanitize_token};
+pub(crate) use codec::{ref130_encoding, ref134, sanitize_token};
 pub(crate) use loader::unit_ref_label;
 
 pub use codec::{

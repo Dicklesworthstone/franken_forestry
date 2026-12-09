@@ -143,6 +143,19 @@ scale-14 `FlipBound::Bounded` ceilings linked to the pinned `planning/snapshots/
 `families::StepOverride::scoped_to_axis` scopes overrides passed by `step_selection` strictly to
 each axis's owned hook (`B3D-WP-05a-27`, `B3D-WP-05a-37`).
 
+### Cruise, scale, and conversion reconciliation (partial BD-176, §14.7)
+
+`inventory::reconcile` implements pure K1 `BitwisePortable` reconciliation over the §14.4 per-lot
+log-ratio bias model (`ChainLink::{Cruise, Scale}` rejecting `"mill"` with `FFOREST-REF-110` per
+`B3D-WP-05b-09`, `LotStands` caller-supplied stand lists rejecting mixed-lot tickets filed in stand
+`EvidenceLog`s per `B3D-WP-05a-69` with zero WP-06 imports, `BiasScope`, `BiasEquation`,
+`ConversionPolicy` defaulting to `RefusalOnlyDefault` under `OPEN-GROW-15` so scale tickets stay
+descriptive and leave `β_conv` mean and variance bit-identical, exact rational `WideFrac` rank
+checking via `exact_rank` / `row_increases_rank`, `nonidentifiable` resolving separating
+`FMT-MEAS-1` rows and emitting `FFOREST-REF-704`, information-form `staged_update` matching joint
+`reconcile` at full rank to `< 1e-9` relative, and canonical P-8 `FMT-BELIEF-1/reconcile`
+`JointBias` digests).
+
 ## Invariants and guards
 
 Exact identity: opening + growth + remeasurement + reclass_in

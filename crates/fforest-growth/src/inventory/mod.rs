@@ -19,6 +19,7 @@ pub mod draws;
 pub mod measurements;
 pub mod obs;
 pub mod posterior;
+pub mod reconcile;
 pub mod site;
 mod transition;
 

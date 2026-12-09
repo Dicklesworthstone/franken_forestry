@@ -1,0 +1,66 @@
+version = 1
+corpus = "0101010101010101010101010101010101010101010101010101010101010101"
+synthetic = true
+horizon_start = "2026-01-01T00:00:00.000000Z"
+sim_assumed_fvs_sn_eco_unit = "232F"
+seed_domain = "MVC0/Analog-SabinePine-01/v1"
+[grid]
+crs = "EPSG:5070"
+cell_m = 30
+tile_cells = 1024
+grid_origin_mm = [0, 0]
+terrain_subgrid_m = 10
+[grid.vertical_ref]
+datum = "NAVD88"
+units = "m"
+epoch = "2012B"
+[tolerances]
+segmentation_mm = 100
+snapping_mm = 10
+projection_ppm = 100
+access_mm = 5000
+[metric]
+max_scale_anisotropy_ppm = 1000
+max_tile_convergence_var_ddeg = 50
+slope_err_permille = 50
+[[source]]
+source_id = "usgs.3dep.30m.2026"
+sha256 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+tier = "T1"
+vintage_year = 2026
+vintage_edition = "2026-09-30"
+role = "dem"
+off_property = false
+drop_zm = false
+vertical_rmse_mm = 1200
+positional_accuracy_mm = 5000
+vertical_ref.datum = "NAVD88"
+vertical_ref.units = "m"
+vertical_ref.epoch = "2012B"
+[[source]]
+source_id = "census.tiger.roads.2025"
+sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+tier = "T1"
+vintage_year = 2025
+vintage_edition = "2025"
+role = "road"
+off_property = true
+drop_zm = true
+positional_accuracy_mm = 12000
+[[road_class]]
+source_id = "census.tiger.roads.2025"
+field = "MTFCC"
+value = "S1100"
+class = "Paved"
+season = 4095
+[[edition]]
+id = "wedge-txla-assumed-v1"
+gap_mm = 91440
+corner_contact = true
+counted = ["VerifiedClearcut", "VerifiedSalvage"]
+fragmented_bound = 50
+min_positional_accuracy_mm = 15000
+cable_subgrid_m = 10
+[[market_node]]
+id = "M1"
+haul_cell = [0, 0, 1, 2]

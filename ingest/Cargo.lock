@@ -3,6 +3,13 @@
 version = 4
 
 [[package]]
+name = "fforest-claim"
+version = "0.0.0"
+dependencies = [
+ "fforest-core",
+]
+
+[[package]]
 name = "fforest-core"
 version = "0.0.0"
 
@@ -17,5 +24,14 @@ dependencies = [
 name = "fforest-ingest"
 version = "0.0.0"
 dependencies = [
+ "fforest-core",
+ "fforest-landbase",
+]
+
+[[package]]
+name = "fforest-landbase"
+version = "0.0.0"
+dependencies = [
+ "fforest-claim",
  "fforest-core",
 ]

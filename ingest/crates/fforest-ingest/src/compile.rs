@@ -9,8 +9,10 @@
 //!   `BD-105`), and `corpus` (`FMT-CORPUS-1` MVC-0 public-only compiler/auditor, `BD-107`).
 
 pub mod corpus;
+pub mod lbsrc;
 pub mod mill_events;
 pub mod mills;
+pub mod oracle;
 
 use fforest_core::data_contract::{
     CoverageMask, DataSourceRecord, EmittedCell, EmittedRow, RowState,

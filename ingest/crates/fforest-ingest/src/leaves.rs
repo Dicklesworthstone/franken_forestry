@@ -1,7 +1,9 @@
-//! Registered `fforest-ingest` single-leaf handlers (`BD-108`, B3D-WP-03-40, -83, -85).
+//! Registered `fforest-ingest` single-leaf handlers (`BD-108`, `BD-130`, B3D-WP-03-40, -83, -85,
+//! B3D-WP-04-07).
 //!
-//! All 9 leaves (8 ingest-backed §33.7 CLI leaves + `BD-095`'s `scan` leaf) register in
-//! [`registered_leaves`] and emit one canonical P-8 `IngestLeafResult` line via `bin_dispatch`.
+//! All 10 leaves (8 ingest-backed §33.7 CLI leaves + `BD-095`'s `scan` + `BD-130`'s
+//! `landbase compile`) register in [`registered_leaves`] and emit one canonical P-8
+//! `IngestLeafResult` line via `bin_dispatch`.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -13,7 +15,8 @@ use fforest_core::data_contract::{
     decode_sources_toml, encode,
 };
 use fforest_core::ids::{
-    Digest32, PersonId, Principal, RegistryRef, ReleaseId, RoleId, Sha256, SourceId, VerbId,
+    Digest32, LandbaseId, PersonId, Principal, RegistryRef, ReleaseId, RoleId, Sha256, SourceId,
+    VerbId,
 };
 use fforest_core::refusal::{
     Locator, REF_110, REF_218, REF_258, REF_267, REF_268, REF_270,
@@ -26,6 +29,13 @@ use fforest_core::time::{ForestTime, TimeBounds, TimeEvidence, TimeSource, Vinta
 use crate::bin_dispatch::{LeafFn, staging_dir};
 use crate::clock::host_now;
 use crate::compile::corpus::{CorpusAuditFlags, audit_corpus_bytes, corpus_id_for, list_promoted_landbase_roots};
+use crate::compile::lbsrc::parse_lbsrc_toml;
+use crate::compile::oracle::{
+    LiveOracleToolProbe, OracleConvertContext, OracleCsvBundle, OracleRecipeRunner,
+    OracleToolProbe, ProcessRecipeRunner, ProducerFlag, RecipeConfig, StageFault,
+    check_producer_matches_base, convert_oracle_csvs, parse_recipe_toml, parse_tools_toml,
+    run_oracle_pipeline, stage_oracle_artifact, verify_oracle_tool_pins,
+};
 use crate::confidentiality::{effective_user_is_mirror, scan_leaf};
 use crate::dialects;
 use crate::licence::{TermsEntry, TermsIndex, check_oralic, notice_leaf, verify_export};
@@ -73,11 +83,13 @@ fn ref330(verb: &str) -> Refusal {
     .expect("330 refusal")
 }
 
-/// Complete map of the 9 registered `fforest-ingest` leaves (B3D-WP-03-83, -85).
+/// Complete map of the 10 registered `fforest-ingest` leaves (`BD-108`, `BD-130`,
+/// B3D-WP-03-83, -85, B3D-WP-04-07).
 pub fn registered_leaves() -> BTreeMap<&'static str, LeafFn> {
     let mut leaves: BTreeMap<&'static str, LeafFn> = BTreeMap::new();
     leaves.insert("corpus-audit", corpus_audit_leaf);
     leaves.insert("corpus-build", corpus_build_leaf);
+    leaves.insert("landbase compile", landbase_compile_leaf);
     leaves.insert("license-check", license_check_leaf);
     leaves.insert("mirror", mirror_leaf);
     leaves.insert("notice", notice_leaf_cmd);
@@ -846,6 +858,309 @@ pub fn resolver_snapshot_leaf_with(
     Ok(vec![("FMT-SNAP-1".to_owned(), root)])
 }
 
+/// M0 `fforest-ingest landbase compile` leaf (`BD-130`, `B3D-WP-04-07`, `-45`, `-50`, `-107`).
+///
+/// Runs under any OS account and writes ONLY under `<staging>/staging/FMT-LB-1/<root_hex>/`
+/// (never `mirror/` or `exchange/`). Returns `[("FMT-LB-1", root)]` on success; on any refusal
+/// nothing is staged and `bin_dispatch` emits the canonical `IngestLeafResult` and Spine exit.
+pub fn landbase_compile_leaf(
+    argv: &[String],
+    staging: &Path,
+) -> Result<Vec<(String, Digest32)>, Refusal> {
+    let flags = parse_kv(argv, &[])?;
+    let recipe_dir = flags
+        .get("--recipe")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("oracles/landbase"));
+    let runner = ProcessRecipeRunner { recipe_dir };
+    let probe = LiveOracleToolProbe;
+    landbase_compile_with(argv, staging, &probe, &runner)
+}
+
+/// Testable entry point for `landbase compile` with injectable tool probe and recipe runner
+/// (zero mocks of conversion, encoding, `load`, or atomic staging).
+pub fn landbase_compile_with(
+    argv: &[String],
+    staging: &Path,
+    probe: &dyn OracleToolProbe,
+    runner: &dyn OracleRecipeRunner,
+) -> Result<Vec<(String, Digest32)>, Refusal> {
+    let flags = parse_kv(argv, &[])?;
+    for key in flags.keys() {
+        if !matches!(
+            key.as_str(),
+            "--sources"
+                | "--producer"
+                | "--terrain-subgrid"
+                | "--base"
+                | "--ops"
+                | "--base-producer"
+                | "--corpus-manifest"
+                | "--csv-dir"
+                | "--recipe"
+                | "--tools"
+                | "--oracle-version"
+                | "--oracle-sha256"
+                | "--platform"
+                | "--captured-by"
+                | "--work-dir"
+        ) {
+            return Err(ref_at(REF_110, "ingest.landbase.unknown_flag"));
+        }
+    }
+
+    let Some(producer_raw) = flags.get("--producer") else {
+        return Err(ref_at(REF_110, "ingest.landbase.missing_producer"));
+    };
+    let producer_flag = ProducerFlag::parse(producer_raw)?;
+
+    // Check `--base` / `--ops` pairing and enforce B3D-WP-04-107 BEFORE reading any source input.
+    let base_ops: Option<(LandbaseId, PathBuf)> = match (flags.get("--base"), flags.get("--ops")) {
+        (Some(base_hex), ops_opt) => {
+            if base_hex.len() != 64
+                || !base_hex
+                    .bytes()
+                    .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+            {
+                return Err(ref_at(REF_110, "ingest.landbase.invalid_base_id"));
+            }
+            let base_id = LandbaseId(
+                Digest32::from_hex_full(base_hex)
+                    .map_err(|_| ref_at(REF_110, "ingest.landbase.invalid_base_id"))?,
+            );
+            let detected_base_producer = if let Some(bp) = flags.get("--base-producer") {
+                match bp.as_str() {
+                    "oracle" => Some(fforest_landbase::Producer::ExternalOracle {
+                        tool: "gdal".to_owned(),
+                        version: "pinned".to_owned(),
+                    }),
+                    "fforest-geo" => Some(fforest_landbase::Producer::FforestGeo {
+                        version: "0.0.0".to_owned(),
+                    }),
+                    _ => return Err(ref_at(REF_110, "ingest.landbase.invalid_base_producer")),
+                }
+            } else {
+                // Inspect already-promoted or already-staged base header if present on disk.
+                let candidates = [
+                    staging
+                        .join("exchange")
+                        .join("FMT-LB-1")
+                        .join(base_hex)
+                        .join("artifact.lb1"),
+                    staging
+                        .join("staging")
+                        .join("FMT-LB-1")
+                        .join(base_hex)
+                        .join("artifact.lb1"),
+                ];
+                let mut found = None;
+                for c in candidates {
+                    if let Ok(bytes) = fs::read(&c)
+                        && let Ok(lb) = fforest_landbase::load(&bytes, &base_id)
+                    {
+                        found = Some(lb.manifest().producer.clone());
+                        break;
+                    }
+                }
+                found
+            };
+            check_producer_matches_base(producer_flag, detected_base_producer.as_ref())?;
+            let Some(ops_raw) = ops_opt else {
+                return Err(ref_at(REF_110, "ingest.landbase.base_requires_ops"));
+            };
+            Some((base_id, PathBuf::from(ops_raw)))
+        }
+        (None, Some(_)) => {
+            return Err(ref_at(REF_110, "ingest.landbase.ops_requires_base"));
+        }
+        (None, None) => None,
+    };
+
+    if producer_flag == ProducerFlag::FforestGeo {
+        return Err(ref_at(REF_110, "ingest.landbase.fforest_geo_unlocks_m1"));
+    }
+
+    let Some(sources_arg) = flags.get("--sources") else {
+        return Err(ref_at(REF_110, "ingest.landbase.missing_sources"));
+    };
+    let subgrid: Vec<String> = match flags.get("--terrain-subgrid") {
+        None => Vec::new(),
+        Some(raw) => {
+            let mut out = Vec::new();
+            for tok in raw.split(',') {
+                if !matches!(tok, "smz" | "cable") {
+                    return Err(ref_at(REF_110, "ingest.landbase.invalid_terrain_subgrid"));
+                }
+                if !out.iter().any(|x| x == tok) {
+                    out.push(tok.to_owned());
+                }
+            }
+            out
+        }
+    };
+
+    let sources_path = PathBuf::from(sources_arg);
+    let lbsrc_bytes =
+        fs::read(&sources_path).map_err(|_| ref_at(REF_267, "ingest.landbase.missing_sources"))?;
+    let lbsrc = parse_lbsrc_toml(&lbsrc_bytes)?;
+
+    // Resolve the promoted FMT-CORPUS-1 manifest named by `lbsrc.corpus`.
+    let corpus_hex = lbsrc.corpus.to_string();
+    let corpus_path = if let Some(explicit) = flags.get("--corpus-manifest") {
+        PathBuf::from(explicit)
+    } else {
+        let exch = staging
+            .join("exchange")
+            .join("FMT-CORPUS-1")
+            .join(&corpus_hex)
+            .join("manifest.json");
+        if exch.exists() {
+            exch
+        } else {
+            return Err(ref_at(REF_258, "ingest.landbase.corpus_not_promoted"));
+        }
+    };
+    let corpus_bytes =
+        fs::read(&corpus_path).map_err(|_| ref_at(REF_258, "ingest.landbase.missing_corpus"))?;
+    let corpus_root = fforest_core::cas::root(&corpus_bytes)
+        .map_err(|_| ref_at(REF_218, "ingest.landbase.bad_corpus_cas"))?;
+    let corpus: ValidationCorpusManifest =
+        decode(&corpus_bytes).map_err(|_| ref_at(REF_218, "ingest.landbase.bad_corpus"))?;
+    check_manifest_not_revoked(staging, &corpus)?;
+
+    let platform = flags
+        .get("--platform")
+        .cloned()
+        .unwrap_or_else(|| format!("{}-{}", std::env::consts::ARCH, std::env::consts::OS));
+    let person_str = flags
+        .get("--captured-by")
+        .map(String::as_str)
+        .unwrap_or("oracle-runner");
+    let captured_by = Principal::Human {
+        person: PersonId::new(person_str)
+            .map_err(|_| ref_at(REF_218, "ingest.landbase.invalid_captured_by"))?,
+        role: RoleId::new("data-operator").expect("valid role"),
+    };
+    let command = format!("fforest-ingest landbase compile {}", argv.join(" "));
+    let captured_at = host_now().lo;
+    let crs_registry_digest = Digest32::derive("FMT-CRS-1/default-m0", b"m0-design-subset");
+
+    if let Some(csv_dir_raw) = flags.get("--csv-dir") {
+        let (gdal_version, gdal_sha256) = if let Some(tools_raw) = flags.get("--tools") {
+            let tb =
+                fs::read(tools_raw).map_err(|_| ref_at(REF_267, "ingest.landbase.missing_tools"))?;
+            let pins = parse_tools_toml(&tb)?;
+            verify_oracle_tool_pins(&pins, probe)?;
+            (pins.gdal.version, pins.gdal.sha256)
+        } else {
+            let ver = flags
+                .get("--oracle-version")
+                .cloned()
+                .ok_or_else(|| ref_at(REF_110, "ingest.landbase.missing_oracle_version"))?;
+            let sha_raw = flags
+                .get("--oracle-sha256")
+                .ok_or_else(|| ref_at(REF_110, "ingest.landbase.missing_oracle_sha256"))?;
+            let sha = Sha256::from_hex_full(sha_raw)
+                .map_err(|_| ref_at(REF_218, "ingest.landbase.invalid_oracle_sha256"))?;
+            (ver, sha)
+        };
+        let bundle = OracleCsvBundle::load_from_dir(Path::new(csv_dir_raw))?;
+        let ctx = OracleConvertContext {
+            lbsrc_bytes,
+            gdal_version,
+            gdal_sha256,
+            recipe_digest: Digest32::derive("FMT-ORACLE-1/offline-csv", b"pre-captured"),
+            capture_input_digest: bundle.intermediates_digest(),
+            source_cas_roots: BTreeMap::new(),
+            registered_crs: None,
+            platform,
+            command,
+            captured_by,
+            reviewed_by: None,
+            captured_at,
+            licence: corpus.licences.clone(),
+            crs_registry_digest,
+        };
+        let converted = convert_oracle_csvs(&lbsrc, &corpus, &corpus_root, &bundle, &ctx)?;
+        let _staged = stage_oracle_artifact(staging, &converted, StageFault::None)?;
+        return Ok(vec![("FMT-LB-1".to_owned(), converted.sealed.id.0)]);
+    }
+
+    // Standard recipe mode: load tools.toml & recipe.toml, verify pins BEFORE subprocess.
+    let recipe_dir = flags
+        .get("--recipe")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("oracles/landbase"));
+    let tools_path = flags
+        .get("--tools")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| recipe_dir.join("tools.toml"));
+    let tools_bytes =
+        fs::read(&tools_path).map_err(|_| ref_at(REF_267, "ingest.landbase.missing_tools"))?;
+    let pins = parse_tools_toml(&tools_bytes)?;
+
+    let recipe_toml_bytes = fs::read(recipe_dir.join("recipe.toml"))
+        .map_err(|_| ref_at(REF_267, "ingest.landbase.missing_recipe_toml"))?;
+    let recipe = parse_recipe_toml(&recipe_toml_bytes)?;
+    let recipe_sh_bytes = fs::read(recipe_dir.join("recipe.sh")).unwrap_or_default();
+    let recipe_digest = RecipeConfig::digest(&recipe_toml_bytes, &recipe_sh_bytes);
+
+    let (work_out_dir, cleanup_work) = if let Some(wd) = flags.get("--work-dir") {
+        let p = PathBuf::from(wd);
+        fs::create_dir_all(&p)
+            .map_err(|_| ref_at(REF_553, "ingest.landbase.work_dir_create_failed"))?;
+        (p, false)
+    } else {
+        let p = staging
+            .join("staging")
+            .join(format!(".work-oracle-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&p);
+        fs::create_dir_all(&p)
+            .map_err(|_| ref_at(REF_553, "ingest.landbase.work_dir_create_failed"))?;
+        (p, true)
+    };
+
+    let capture_input_digest = Digest32::derive("FMT-ORACLE-1/capture-input", &lbsrc_bytes);
+    let ctx = OracleConvertContext {
+        lbsrc_bytes,
+        gdal_version: pins.gdal.version.clone(),
+        gdal_sha256: pins.gdal.sha256,
+        recipe_digest,
+        capture_input_digest,
+        source_cas_roots: BTreeMap::new(),
+        registered_crs: None,
+        platform,
+        command,
+        captured_by,
+        reviewed_by: None,
+        captured_at,
+        licence: corpus.licences.clone(),
+        crs_registry_digest,
+    };
+    let base_ops_ref = base_ops.as_ref().map(|(id, p)| (id, p.as_path()));
+    let res = run_oracle_pipeline(
+        &pins,
+        probe,
+        &recipe,
+        runner,
+        &sources_path,
+        sources_arg,
+        &lbsrc,
+        &corpus,
+        &corpus_root,
+        &work_out_dir,
+        staging,
+        &subgrid,
+        base_ops_ref,
+        &ctx,
+    );
+    if cleanup_work {
+        let _ = fs::remove_dir_all(&work_out_dir);
+    }
+    let (converted, _staged_path) = res.map_err(|f| f.refusal)?;
+    Ok(vec![("FMT-LB-1".to_owned(), converted.sealed.id.0)])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -853,12 +1168,13 @@ mod tests {
     use fforest_core::data_contract::IngestLeafResult;
 
     #[test]
-    fn ingest_bin_registers_nine_and_emits_one_line() {
+    fn ingest_bin_registers_ten_and_emits_one_line() {
         let leaves = registered_leaves();
-        assert_eq!(leaves.len(), 9);
+        assert_eq!(leaves.len(), 10);
         for name in [
             "corpus-audit",
             "corpus-build",
+            "landbase compile",
             "license-check",
             "mirror",
             "notice",
@@ -869,9 +1185,11 @@ mod tests {
         ] {
             assert!(leaves.contains_key(name), "missing leaf {name}");
             let mut out = Vec::new();
-            let _exit = main_with(&[name.to_owned()], &leaves, &mut out);
+            let argv: Vec<String> = name.split(' ').map(str::to_owned).collect();
+            let _exit = main_with(&argv, &leaves, &mut out);
             assert_eq!(out.iter().filter(|&&b| b == b'\n').count(), 1, "leaf {name}");
             let parsed: IngestLeafResult = decode(&out[..out.len() - 1]).unwrap();
+            assert_eq!(parsed.leaf, name);
             assert_eq!(encode(&parsed).unwrap(), &out[..out.len() - 1]);
         }
     }

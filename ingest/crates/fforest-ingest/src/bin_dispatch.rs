@@ -48,9 +48,10 @@ pub fn main_with(
         other => (PathBuf::from("."), other),
     };
 
-    let (leaf_name, leaf_args) = match rest.split_first() {
-        Some((name, tail)) => (name.as_str(), tail),
-        None => {
+    let (leaf_name, leaf_args) = match rest {
+        [a, b, tail @ ..] if a == "landbase" && b == "compile" => ("landbase compile", tail),
+        [first, tail @ ..] => (first.as_str(), tail),
+        [] => {
             let r = Refusal::at(REF_110, "ingest.dispatch.missing_leaf")
                 .expect("owned refusal 110");
             return emit_result("dispatch", Vec::new(), Some(r), out);

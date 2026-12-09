@@ -760,6 +760,22 @@ impl Period {
     }
 }
 
+impl Canonical for Period {
+    fn to_value(&self) -> Value {
+        obj([
+            ("from", self.from.to_value()),
+            ("years", self.years.to_value()),
+        ])
+    }
+
+    fn from_value(value: &Value) -> Result<Self, Error> {
+        require_fields(value, &["from", "years"])?;
+        let from = ForestTime::from_value(value.get("from").expect("required"))?;
+        let years = u8::from_value(value.get("years").expect("required"))?;
+        Self::new(from, years).map_err(|_| Error::new(0, "Period.years must be in 1..=5"))
+    }
+}
+
 /// Environmental climate draw bound to a growth [`Period`] (§14.4, §21).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct EnvPeriod {

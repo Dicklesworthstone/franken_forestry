@@ -494,6 +494,13 @@ bounds exact multiword arithmetic. Exhaustion returns a typed error and no parti
 FFOREST-REF-711 is the exact identity or booking/transfer failure (exit 3).
 FFOREST-REF-701 is a numerical witness failure, including nonfinite or negative inputs and
 unexplained no-flow stock changes (exit 8). Neither falls back to generic 101.
+FFOREST-REF-700 (exit 3) marks no valid family member in domain; FFOREST-REF-702 (exit 3) marks
+an unsupported partial cycle; FFOREST-REF-703 (exit 3) refuses joining draws across distinct
+RealizationSetIds; FFOREST-REF-706 (exit 3) refuses treating cached projections as evidence;
+FFOREST-REF-715 (exit 3) refuses more than `MAX_SOBOL_DIM` (10) QMC axes (list <= 10 in priority
+order; the rest draw from keyed Philox; extending Sobol direction numbers beyond 10 dims is
+tracked at M2 in §34.4 row UA-FSIM-13, entered solely by BD-454); FFOREST-REF-718 (exit 3) refuses
+unsupported `(scope, w_world, r_stand)` belief scales (`B3D-WP-05a-15`).
 Context mismatches use 114 (world), 119 (Landbase) and 118 (calendar/period continuity).
 
 InventoryError also names malformed/missing/duplicate cells, unsupported dimensions,
@@ -510,7 +517,9 @@ No price or carbon protocol enters growth. Tests and the probe are synthetic ari
 ## Stack, lifts and analogues
 
 Uses core MeasuredQty, WideFrac, WorkBudget, unit and method admission, world/time/calendar and
-identifier types, canonical JSON, BLAKE3 and specialized conservation refusal envelopes.
+identifier types, canonical JSON, BLAKE3, lifted `lift::det`/`lift::hash`/`lift::philox`/`lift::qmc`
+(`MAX_SOBOL_DIM = 10`; M2 upstream extension ask cited at §34.4 row UA-FSIM-13, not written here),
+K0 `fforest-landbase` (`BindsLandbase`, `Vintage`), and specialized refusal envelopes.
 Algorithms use std ordered collections.
 
 ## Verbs and gates

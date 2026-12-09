@@ -79,6 +79,19 @@ impl FluxAxis {
         Self::Response(TreatmentKind::FuelTreat),
         Self::Climate,
     ];
+    /// Canonical §14.4 spelling for ADR-DET-02 identity tuples (`B3D-WP-05a-16`), with
+    /// `Response(k)` formatted as `"Response(<TreatmentKind>)"`.
+    pub fn axis_text(self) -> String {
+        match self {
+            Self::DiameterGrowth => "DiameterGrowth".to_owned(),
+            Self::HeightGrowth => "HeightGrowth".to_owned(),
+            Self::BackgroundMortality => "BackgroundMortality".to_owned(),
+            Self::MaxDensity => "MaxDensity".to_owned(),
+            Self::Ingrowth => "Ingrowth".to_owned(),
+            Self::Response(kind) => format!("Response({})", kind.as_str()),
+            Self::Climate => "Climate".to_owned(),
+        }
+    }
 }
 
 impl Canonical for FluxAxis {
@@ -659,6 +672,34 @@ pub struct SpatialResidualSpec {
     pub stand_sd: Ratio,
 }
 
+impl SpatialResidualSpec {
+    /// Validate equicorrelation bounds (`0 <= rho <= 1`, `stand_sd >= 0`) and the reserved metre
+    /// distance field (`range_m` must be finite, unit `MeasUnit(5)` = metres in
+    /// `registries/units.toml`, empty basis set, and equal to `0 m` until a distance-decay law is
+    /// admitted; `B3D-WP-05a-03`, `B3D-WP-05a-17`).
+    #[allow(clippy::result_large_err)]
+    pub fn validate(&self) -> Result<(), Refusal> {
+        use fforest_core::units::MeasUnit;
+        let bad = |loc: &str| Refusal::at(REF_218, loc).expect("registered REF_218");
+        if self.rho < Ratio::ZERO || self.rho > Ratio::ONE {
+            return Err(bad("growth.spatial.rho_out_of_range"));
+        }
+        if self.stand_sd < Ratio::ZERO {
+            return Err(bad("growth.spatial.stand_sd_negative"));
+        }
+        if !self.range_m.v.is_finite() {
+            return Err(bad("growth.spatial.range_m_nonfinite"));
+        }
+        if self.range_m.unit != MeasUnit(5) || !self.range_m.bases.is_empty() {
+            return Err(bad("growth.spatial.range_m_unit_must_be_metres"));
+        }
+        if self.range_m.v != 0.0 {
+            return Err(bad("growth.spatial.range_m_nonzero_unsupported"));
+        }
+        Ok(())
+    }
+}
+
 impl Canonical for SpatialResidualSpec {
     fn to_value(&self) -> Value {
         obj([
@@ -880,6 +921,55 @@ pub struct WorldDraw {
     pub params: ParamVecRef,
     pub biases: ObsBiasDraw,
     pub spatial: Option<SpatialResidualSpec>,
+}
+
+impl WorldDraw {
+    /// Validate finite observation bias draws and (if present) [`SpatialResidualSpec`].
+    #[allow(clippy::result_large_err)]
+    pub fn validate(&self) -> Result<(), Refusal> {
+        if !self.biases.cruiser.is_finite()
+            || !self.biases.scale_mc.is_finite()
+            || !self.biases.lidar.is_finite()
+        {
+            return Err(Refusal::at(REF_218, "growth.world_draw.bias_nonfinite")
+                .expect("registered REF_218"));
+        }
+        if let Some(spatial) = &self.spatial {
+            spatial.validate()?;
+        }
+        Ok(())
+    }
+}
+
+impl Canonical for WorldDraw {
+    fn to_value(&self) -> Value {
+        obj([
+            ("biases", self.biases.to_value()),
+            ("coherence", self.coherence.to_value()),
+            ("members", self.members.to_value()),
+            ("params", self.params.to_value()),
+            ("r", self.r.to_value()),
+            (
+                "spatial",
+                self.spatial.as_ref().map_or(Value::Null, Canonical::to_value),
+            ),
+        ])
+    }
+
+    fn from_value(value: &Value) -> Result<Self, Error> {
+        require_fields(
+            value,
+            &["biases", "coherence", "members", "params", "r", "spatial"],
+        )?;
+        Ok(Self {
+            r: read_field(value, "r")?,
+            members: read_field(value, "members")?,
+            coherence: read_field(value, "coherence")?,
+            params: read_field(value, "params")?,
+            biases: read_field(value, "biases")?,
+            spatial: read_opt(value, "spatial")?,
+        })
+    }
 }
 
 /// Certification and flip-margin perturbation hooks (`INV-GROW-10`, `ADR-GROW-04`, `BD-151`).

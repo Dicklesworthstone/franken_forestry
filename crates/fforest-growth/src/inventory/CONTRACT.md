@@ -52,6 +52,30 @@ FFOREST-GROWTH-INVENTORY-TRANSITION-1 BLAKE3 derive-key contexts. Complete UnitR
 exact fraction, context and history are digest-bound. There is no authority-conferring decoder
 or claim of complete FMT-BELIEF-1 implementation.
 
+### Belief persistence and shared world draws (partial BD-159 / BD-160)
+
+`inventory::belief` provides `EvidenceCut` (implementing K0 `fforest_landbase::BindsLandbase`),
+`BeliefScope`, `BeliefSpec` (enforcing `MAX_SOBOL_DIM = 10` via `FFOREST-REF-715` and the
+`B3D-WP-05a-15` `(scope, w_world, r_stand)` matrix via `FFOREST-REF-718`), immutable frozen
+`RealizationSet` (retaining the S0 `RealizationSetId` newtype and original `r` indices under
+`prefix`), `Evidence` (reusing `fforest_landbase::Vintage` and enforcing short tons + `Green`
+basis on `ScaleTicket.green_tons`), append-only pure `EvidenceLog` (`push` and `supersede` only),
+`ModelCandidateId`, `Score`, `PairedBound`, `SkillTest`, `FamilyUpdate`, `RollForwardRecord`
+(additive exact-quantity DTO beside `RollForward`), and strict P-8 canonical JSON v1
+`fmt_belief::{encode, decode}`.
+
+- `CELL-EVID` ledger record kind (never reused; `B3D-WP-05a-04`, `B3D-WP-02b-14`):
+  - `Custom(501)`: `GrowthEvidence` — canonical `FMT-BELIEF-1` `Evidence` event body (no author requirement).
+    Ledger policy flag for this entry: `author_required = false`.
+
+`inventory::draws` partitions a `GrowthFamily`'s active axes into priority-ordered L-06 Sobol/Owen
+axes (`<= MAX_SOBOL_DIM = 10`; M2 upstream extension tracked in §34.4 row UA-FSIM-13) and
+canonical-order keyed `Philox4x32-10` axes (`FFOREST-PHILOX-1`), realizes frozen shared world
+draws, draws equicorrelated stand log-residuals (`range_m = 0 m` in `MeasUnit(5)` else
+`FFOREST-REF-218`) and keyed site-index draws, computes area-weighted `ownership_total`, refuses
+cross-set `join_on_r` with `FFOREST-REF-703`, evaluates `ConvergenceAxis { W, Rs }`, and provides
+the closed-form FS-09 common-mode share calculation via `lift::det::sqrt`.
+
 ## Invariants and guards
 
 Exact identity: opening + growth + remeasurement + reclass_in
@@ -84,7 +108,11 @@ fail closed without partial state.
 ## Refusals
 
 FFOREST-REF-711 (exit 3) covers unexplained exact residuals, malformed/duplicate correction
-history, invalid reclassification and out-of-period remeasurement. FFOREST-REF-114/119/118
+history, invalid reclassification and out-of-period remeasurement. FFOREST-REF-703 (exit 3)
+refuses pairing or joining draws across distinct `RealizationSetId`s; FFOREST-REF-706 (exit 3)
+refuses submitting cached projections as evidence; FFOREST-REF-715 (exit 3) refuses `qmc_axes`
+longer than `MAX_SOBOL_DIM` (10; see §34.4 row UA-FSIM-13); FFOREST-REF-718 (exit 3) refuses
+unsupported `(scope, w_world, r_stand)` tuples. FFOREST-REF-114/119/118
 identify world/Landbase/calendar or continuity mismatch. Typed InventoryError covers invalid
 or incomplete rosters, unsupported quantities, metadata mismatches, negative values,
 unquantized binary origins and resource failures.

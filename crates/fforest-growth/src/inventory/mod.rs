@@ -11,8 +11,17 @@
 //! are local derived records, not the complete FMT-BELIEF-1 persisted schema.
 
 mod audit;
+pub mod belief;
+pub mod draws;
 pub mod posterior;
 mod transition;
+
+pub use belief::{
+    BeliefScope, BeliefSpec, CUSTOM_GROWTH_EVIDENCE, Evidence, EvidenceCut, EvidenceEntry,
+    EvidenceLog, FamilyUpdate, ModelCandidateId, PairedBound, RealizationSet, RollForwardRecord,
+    Score, SkillTest, UNIT_ACRE, UNIT_METRE, UNIT_SHORT_TON, fmt_belief,
+    reject_projection_as_evidence,
+};
 
 pub use crate::state::PRODUCTS;
 use crate::state::product_index;

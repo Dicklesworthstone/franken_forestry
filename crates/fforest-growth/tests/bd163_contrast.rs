@@ -265,7 +265,11 @@ fn cert_rule1_sign_mass_below_four_fifths_indeterminate() {
         let req = base_req::<()>(&arm_a, &arm_b, spec, &set, &members, &stands);
         let out = regime_contrast(&ctl, &req).unwrap();
         assert_eq!(out.certified, expect_cert, "pos_count={pos_count}");
-        assert!(out.flip_margin.is_empty());
+        if expect_cert {
+            assert!(out.flip_margin.is_empty());
+        } else {
+            assert_eq!(out.flip_margin.len(), 3);
+        }
         assert_eq!(out.mechanism_axes, vec![FluxAxis::BackgroundMortality]);
     }
 }
@@ -835,8 +839,21 @@ fn flux_largest_remainder_threshold_zero_and_response_short_circuit() {
             Ok(ArmRun::new(vec![witness_closing(10.0, 10.0, 0.0)], vec![true], vec![false], env))
         },
     };
-    let arm_b = zero_arm("b");
-    regime_contrast(&test_ctl(&NeverCancel, 1_000_000), &base_req::<()>(&arm_a, &arm_b, spec, &set, &members, &stands)).unwrap();
+    let env_b = ProductEnvelopeRef(d32("eb"));
+    let arm_b = FnArm {
+        id: RegimeId(d32("b")),
+        treatments: Vec::new(),
+        func: move |s: &ArmStepContext<'_>| {
+            let d = if s.ov.neutralize == Some(FluxAxis::DiameterGrowth) {
+                0.0
+            } else {
+                10.0
+            };
+            Ok(ArmRun::new(vec![witness_closing(10.0, 10.0 + d, 0.0)], vec![true], vec![false], env_b))
+        },
+    };
+    let out = regime_contrast(&test_ctl(&NeverCancel, 1_000_000), &base_req::<()>(&arm_a, &arm_b, spec, &set, &members, &stands)).unwrap();
+    assert!(out.certified);
     // 1 full + 6 non-response axes = 7 calls per draw * 2 draws = 14 (all 8 Response axes skipped).
     assert_eq!(calls.load(Ordering::Relaxed), 14);
 }

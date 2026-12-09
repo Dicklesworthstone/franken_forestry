@@ -71,23 +71,23 @@ pub struct FluxMagnitude(pub f64);
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct OobPhysicalValue(pub f64);
 
-fn ref_218(locator: &str) -> Refusal {
+pub(super) fn ref_218(locator: &str) -> Refusal {
     Refusal::at(REF_218, locator).expect("registered REF_218")
 }
 
-fn ref_700(locator: &str) -> Refusal {
+pub(super) fn ref_700(locator: &str) -> Refusal {
     Refusal::at(REF_700, locator).expect("registered REF_700")
 }
 
-fn ref_703(locator: &str) -> Refusal {
+pub(super) fn ref_703(locator: &str) -> Refusal {
     Refusal::at(REF_703, locator).expect("registered REF_703")
 }
 
-fn ref_708(locator: &str) -> Refusal {
+pub(super) fn ref_708(locator: &str) -> Refusal {
     Refusal::at(REF_708, locator).expect("registered REF_708")
 }
 
-fn map_kernel_stop(stop: KernelStop) -> Refusal {
+pub(super) fn map_kernel_stop(stop: KernelStop) -> Refusal {
     match stop {
         KernelStop::Refused(r) => r,
         KernelStop::Cancelled { .. } => {
@@ -99,7 +99,7 @@ fn map_kernel_stop(stop: KernelStop) -> Refusal {
     }
 }
 
-fn canon_f64(v: f64) -> f64 {
+pub(super) fn canon_f64(v: f64) -> f64 {
     if v == 0.0 { 0.0 } else { v }
 }
 
@@ -633,6 +633,13 @@ pub enum FlipAxis {
 }
 
 impl FlipAxis {
+    /// Canonical emission order for `RegimeContrast.flip_margin` (§14.4, `BD-885`).
+    pub const ALL: [Self; 3] = [
+        Self::MortalityScale,
+        Self::ResponseEdge,
+        Self::AccretionShift,
+    ];
+
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::MortalityScale => "MortalityScale",
@@ -1617,13 +1624,13 @@ pub struct ContrastRequest<'a, V> {
     pub convergence: Option<[&'a RealizationSet; 2]>,
 }
 
-struct RosterSlice<'a> {
-    spec_hash: SpecHash,
-    set_id: RealizationSetId,
-    draws: &'a [WorldDraw],
+pub(super) struct RosterSlice<'a> {
+    pub(super) spec_hash: SpecHash,
+    pub(super) set_id: RealizationSetId,
+    pub(super) draws: &'a [WorldDraw],
 }
 
-fn check_roster(roster: &RosterSlice<'_>) -> Result<(), Refusal> {
+pub(super) fn check_roster(roster: &RosterSlice<'_>) -> Result<(), Refusal> {
     if roster.draws.is_empty() {
         return Err(ref_703("growth.contrast.empty_roster"));
     }
@@ -1643,7 +1650,7 @@ fn check_roster(roster: &RosterSlice<'_>) -> Result<(), Refusal> {
     Ok(())
 }
 
-fn canonical_stands(stands: &[StandId]) -> Result<Vec<StandId>, Refusal> {
+pub(super) fn canonical_stands(stands: &[StandId]) -> Result<Vec<StandId>, Refusal> {
     if stands.is_empty() {
         return Err(ref_218("growth.contrast.empty_stands"));
     }
@@ -1655,7 +1662,10 @@ fn canonical_stands(stands: &[StandId]) -> Result<Vec<StandId>, Refusal> {
     Ok(ordered)
 }
 
-fn applied_band_union(arm_a: &dyn ContrastArm, arm_b: &dyn ContrastArm) -> Vec<TreatmentKind> {
+pub(super) fn applied_band_union(
+    arm_a: &dyn ContrastArm,
+    arm_b: &dyn ContrastArm,
+) -> Vec<TreatmentKind> {
     let mut set = BTreeSet::new();
     for &k in arm_a.applied_treatments().iter().chain(arm_b.applied_treatments()) {
         if let Some(pos) = FluxAxis::ALL.iter().position(|a| *a == FluxAxis::Response(k)) {
@@ -1670,14 +1680,14 @@ fn applied_band_union(arm_a: &dyn ContrastArm, arm_b: &dyn ContrastArm) -> Vec<T
         .collect()
 }
 
-struct StepRunner<'a, V> {
-    ctl: &'a KernelCtl<'a>,
-    req: &'a ContrastRequest<'a, V>,
-    stands: &'a [StandId],
-    empty_slab: &'a WorldTreeSlab,
-    charge_years: u64,
-    phys_currency: PhysicalCurrency,
-    oob_currency: PhysicalCurrency,
+pub(super) struct StepRunner<'a, V> {
+    pub(super) ctl: &'a KernelCtl<'a>,
+    pub(super) req: &'a ContrastRequest<'a, V>,
+    pub(super) stands: &'a [StandId],
+    pub(super) empty_slab: &'a WorldTreeSlab,
+    pub(super) charge_years: u64,
+    pub(super) phys_currency: PhysicalCurrency,
+    pub(super) oob_currency: PhysicalCurrency,
 }
 
 impl<V> StepRunner<'_, V> {
@@ -1729,7 +1739,7 @@ impl<V> StepRunner<'_, V> {
     }
 
     #[allow(clippy::result_large_err)]
-    fn eval_draw_physical(
+    pub(super) fn eval_draw_physical(
         &self,
         meter: &mut WorkMeter<'_>,
         draw: &WorldDraw,
@@ -1794,7 +1804,7 @@ impl<V> StepRunner<'_, V> {
     }
 }
 
-fn make_sentinel_empty_slab() -> WorldTreeSlab {
+pub(super) fn make_sentinel_empty_slab() -> WorldTreeSlab {
     let lk = crate::state::ListKey {
         r: RealizationIdx(0),
         j: 0,
@@ -1839,12 +1849,19 @@ fn quantize_ratio_10k(num: f64, den: f64) -> Result<Ratio, Refusal> {
     Ratio::from_parts(ticks, FLUX_DENOMINATOR).map_err(|_| ref_218("growth.contrast.ratio10k.ratio"))
 }
 
+struct RosterEvaluation {
+    contrast: RegimeContrast,
+    ref_sign: i8,
+    valid_indices: Vec<usize>,
+    default_phys_mean: Option<f64>,
+}
+
 fn evaluate_single_roster<V>(
     runner: &StepRunner<'_, V>,
     meter: &mut WorkMeter<'_>,
     roster: &RosterSlice<'_>,
     evaluator: Option<&dyn ContrastEvaluator<V>>,
-) -> Result<(RegimeContrast, i8), Refusal> {
+) -> Result<RosterEvaluation, Refusal> {
     check_roster(roster)?;
     let w_count = roster.draws.len();
     let has_incoherent = roster
@@ -2407,7 +2424,24 @@ fn evaluate_single_roster<V>(
         certified,
         convergence: None,
     };
-    Ok((contrast, ref_sign))
+    let default_phys_mean = if valid_indices.is_empty() {
+        None
+    } else {
+        let sum = valid_indices
+            .iter()
+            .fold(0.0_f64, |acc, &idx| acc + full_phys_curr[idx].unwrap_or(0.0));
+        if !sum.is_finite() {
+            return Err(ref_218("growth.contrast.default_phys_mean.nonfinite"));
+        }
+        Some(canon_f64(sum / (valid_indices.len() as f64)))
+    };
+
+    Ok(RosterEvaluation {
+        contrast,
+        ref_sign,
+        valid_indices,
+        default_phys_mean,
+    })
 }
 
 fn verdict_of(certified: bool, ref_sign: i8) -> ContrastVerdict {
@@ -2483,7 +2517,9 @@ pub fn regime_contrast<V>(
         set_id: req.set,
         draws: req.draws,
     };
-    let (mut result, main_sign) = evaluate_single_roster(&runner, &mut meter, &main_roster, evaluator)?;
+    let main_eval = evaluate_single_roster(&runner, &mut meter, &main_roster, evaluator)?;
+    let mut result = main_eval.contrast;
+    let main_sign = main_eval.ref_sign;
 
     if let Some([set_w128, set_rs8]) = req.convergence {
         set_w128
@@ -2502,15 +2538,30 @@ pub fn regime_contrast<V>(
             set_id: set_rs8.id,
             draws: set_rs8.draws(),
         };
-        let (cw, sw) = evaluate_single_roster(&runner, &mut meter, &r_w, evaluator)?;
-        let (cr, sr) = evaluate_single_roster(&runner, &mut meter, &r_rs, evaluator)?;
+        let cw = evaluate_single_roster(&runner, &mut meter, &r_w, evaluator)?;
+        let cr = evaluate_single_roster(&runner, &mut meter, &r_rs, evaluator)?;
         let summary = evaluate_boundary_convergence(
             verdict_of(result.certified, main_sign),
-            Some(verdict_of(cw.certified, sw)),
-            Some(verdict_of(cr.certified, sr)),
+            Some(verdict_of(cw.contrast.certified, cw.ref_sign)),
+            Some(verdict_of(cr.contrast.certified, cr.ref_sign)),
         );
         result.certified = summary.certified;
         result.convergence = summary.convergence;
+    }
+
+    if !result.certified && !main_eval.valid_indices.is_empty() {
+        let valid_draws: Vec<&WorldDraw> = main_eval
+            .valid_indices
+            .iter()
+            .map(|&idx| &req.draws[idx])
+            .collect();
+        let flips = super::contrast_flip::compute_flips_with_runner(
+            &runner,
+            &mut meter,
+            &valid_draws,
+            main_eval.default_phys_mean,
+        )?;
+        result.flip_margin = flips.into_iter().map(|(flip, _)| flip).collect();
     }
 
     Ok(result)

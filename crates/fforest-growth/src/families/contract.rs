@@ -1030,6 +1030,44 @@ impl StepOverride {
             && self.accretion_shift == Ratio::ONE
     }
 
+    /// Return a copy of `self` retaining only the perturbation hook owned by `axis`
+    /// (`B3D-WP-05a-27`, `B3D-WP-05a-37`, `BD-885`), leaving `neutralize` intact so members can
+    /// neutralize their own axis while never observing unowned `mortality_scale`,
+    /// `accretion_shift`, or `response_at` entries.
+    pub fn scoped_to_axis(&self, axis: FluxAxis) -> Self {
+        match axis {
+            FluxAxis::DiameterGrowth => Self {
+                neutralize: self.neutralize,
+                response_at: Vec::new(),
+                mortality_scale: Ratio::ONE,
+                accretion_shift: self.accretion_shift,
+            },
+            FluxAxis::BackgroundMortality => Self {
+                neutralize: self.neutralize,
+                response_at: Vec::new(),
+                mortality_scale: self.mortality_scale,
+                accretion_shift: Ratio::ONE,
+            },
+            FluxAxis::Response(kind) => Self {
+                neutralize: self.neutralize,
+                response_at: self
+                    .response_lambda(kind)
+                    .map_or_else(Vec::new, |lam| vec![(kind, lam)]),
+                mortality_scale: Ratio::ONE,
+                accretion_shift: Ratio::ONE,
+            },
+            FluxAxis::HeightGrowth
+            | FluxAxis::MaxDensity
+            | FluxAxis::Ingrowth
+            | FluxAxis::Climate => Self {
+                neutralize: self.neutralize,
+                response_at: Vec::new(),
+                mortality_scale: Ratio::ONE,
+                accretion_shift: Ratio::ONE,
+            },
+        }
+    }
+
     /// Look up an explicit `lambda` override for `treatment` (`ADR-GROW-04`).
     pub fn response_lambda(&self, treatment: TreatmentKind) -> Option<Ratio> {
         self.response_at
@@ -1699,12 +1737,7 @@ pub fn step_selection(
                 Refusal::at(REF_218, "growth.step_selection.missing_climate_model")
                     .expect("registered REF_218")
             })?;
-            let climate_ov = StepOverride {
-                neutralize: ov.neutralize,
-                response_at: Vec::new(),
-                mortality_scale: Ratio::ONE,
-                accretion_shift: Ratio::ONE,
-            };
+            let climate_ov = ov.scoped_to_axis(FluxAxis::Climate);
             let s_view = staged.as_view(view.rec_id, view.species, view.origin);
             match model.climate_multiplier(ctl, &s_view, w, &climate_ov, env, dt) {
                 None => 1.0,
@@ -1753,8 +1786,10 @@ pub fn step_selection(
             Refusal::at(REF_218, "growth.step_selection.missing_diameter_model")
                 .expect("registered REF_218")
         })?;
+        let dg_ov = ov.scoped_to_axis(FluxAxis::DiameterGrowth);
         let mut s_view = staged.as_view(view.rec_id, view.species, view.origin);
-        let wit = step_checked_with_box(model, ctl, &mut s_view, w, ov, env, dt, None, Some(dds))?;
+        let wit =
+            step_checked_with_box(model, ctl, &mut s_view, w, &dg_ov, env, dt, None, Some(dds))?;
         combined = Some(wit);
     }
 
@@ -1770,8 +1805,9 @@ pub fn step_selection(
             Refusal::at(REF_218, format!("growth.step_selection.missing.{axis:?}"))
                 .expect("registered REF_218")
         })?;
+        let axis_ov = ov.scoped_to_axis(axis);
         let mut s_view = staged.as_view(view.rec_id, view.species, view.origin);
-        let wit = step_checked(model, ctl, &mut s_view, w, ov, env, dt)?;
+        let wit = step_checked(model, ctl, &mut s_view, w, &axis_ov, env, dt)?;
         combined = Some(match combined {
             None => wit,
             Some(prev) => merge_witnesses(prev, wit),

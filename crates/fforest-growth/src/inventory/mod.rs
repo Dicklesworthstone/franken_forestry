@@ -14,6 +14,7 @@ pub mod assimilate;
 mod audit;
 pub mod belief;
 pub mod contrast;
+pub mod contrast_flip;
 pub mod draws;
 pub mod measurements;
 pub mod obs;

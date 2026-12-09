@@ -113,7 +113,8 @@ zero `fforest-market` or `fforest-carbon` dependency, `INV-GROW-16`), `ContrastC
 registered `fforest_core::units::apply_card` conversion cards with zero embedded factors),
 `FluxDecomposition` and exact `WideFrac` largest-remainder `quantize_flux_shares` (denominator
 `10_000`, `>= 500/10_000` mechanism-axis admission, ties by canonical `FluxAxis::ALL` discriminant
-order), `FlipAxis`, `ContrastFlip` (returned empty pending `BD-885`), `GrowthDetectorKind` and
+order), `FlipAxis`, `ContrastFlip` (populated via `inventory::contrast_flip` on Indeterminate
+contrasts, empty when certified), `GrowthDetectorKind` and
 `GrowthDetectorFinding` (always emitting all six §27.11 detectors, only `FormLineageMonoculture`
 blocking), `RegimeContrast` with canonical P-8 `FMT-BELIEF-1/contrast-by-r` and
 `FMT-BELIEF-1/contrast` (`RegimeContrastRef`) digests, exact HalfEven scale-6 `out_of_box_value`
@@ -123,6 +124,24 @@ quantization at site `growth.contrast.oob` (`RoundingRecord`), `form_lineage_var
 `resample_paired_draws`, deduplicated `rule4_grid` / `rule4_enclosure` (`K = 1 -> 5`, `2 -> 13`,
 `8 -> 289`), `ContrastArm`, `ArmRun`, `ContrastRequest`, and `regime_contrast` (reusing
 `families::paired_validity` and `draws::evaluate_boundary_convergence`).
+
+### Flip-margin bisection (partial BD-885, §14.4)
+
+`inventory::contrast_flip` implements `flip_grid`, `flip_default`, `flip_override_for`,
+`flip_grid_source`, `quantize_flip_margin`, `exact_flip_ceiling`, `bisect_flip_axis`,
+`contrast_flips_with_records`, and `contrast_flips` (returning `Result<_, Refusal>` to match
+`regime_contrast` rather than prose `StepRefusal`). For each `FlipAxis` in `FlipAxis::ALL` order
+(`MortalityScale`, `ResponseEdge`, `AccretionShift`), it re-steps both `ContrastArm` arms over the
+baseline valid draws with one `StepOverride` hook moved, scans the pinned 9-point grid (memoizing
+evaluated ratios, including the shared neutral default across axes, for `<= 146` paired evaluations
+total), selects the adjacent sign-change bracket nearest `x0` (ties keeping the first grid pair),
+refines with 40 exact `Ratio` halvings (using `i128` GCD reduction), quantizes `end - x0` (or
+nearer `edge - x0`, ties keeping the lower endpoint) via exact integer `RoundingRule::TowardZero`
+at scale `14` at site `growth.contrast.flip` (`MeasUnit(21)`, Dimensionless `"1"`), and emits exact
+scale-14 `FlipBound::Bounded` ceilings linked to the pinned `planning/snapshots/plan_final.md`
+§14.4 `DocRef::ReferenceOnly` (`sha256:80d74cffead2d72132e3b0232f2f38863161f804b4b7ab445be6df5218b76523`).
+`families::StepOverride::scoped_to_axis` scopes overrides passed by `step_selection` strictly to
+each axis's owned hook (`B3D-WP-05a-27`, `B3D-WP-05a-37`).
 
 ## Invariants and guards
 

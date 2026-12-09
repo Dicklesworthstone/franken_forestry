@@ -335,7 +335,7 @@ P-8 goldens and `SHA256SUMS` under `tests/golden/data_contract/`.
 
 Pinned toolchain rustdoc JSON listing (`xtask api-listing fforest-core`, B3D-WP-01b-18):
 
-- `api-listing fforest-core sha256:842dbacf4162186ab0f850fd982f4ad78d6925d2d55accf9b9d3612036cad6ba`
+- `api-listing fforest-core sha256:8b81dfa9ea1001f3dcc834beaadb6f49280c45dbef4d9fdcf560cf6e4dade787`
 
 ```api-listing
 const fforest_core::assurance::CROSSINGS_PATH const: &str
@@ -546,6 +546,7 @@ const fforest_core::refusal::REF_702 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_703 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_704 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_706 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_708 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_709 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_710 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_711 const: fforest_core::refusal::RefusalCode

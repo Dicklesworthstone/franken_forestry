@@ -82,10 +82,10 @@ fn generated_rows_equal_the_checked_catalogue() {
     let parsed =
         parse_owned_catalogue(include_str!("../../../../registries/refusals.toml")).unwrap();
     assert_eq!(parsed, catalogue());
-    assert_eq!(parsed.len(), 139);
+    assert_eq!(parsed.len(), 140);
     assert_eq!(
         parsed.iter().filter(|r| r.retired_by.is_empty()).count(),
-        138
+        139
     );
     assert_eq!(
         parsed
@@ -251,6 +251,7 @@ fn specialized_growth_conservation_rows_are_complete_and_remain_distinct() {
     assert_eq!(code(703), REF_703);
     assert_eq!(code(704), REF_704);
     assert_eq!(code(706), REF_706);
+    assert_eq!(code(708), REF_708);
     assert_eq!(code(709), REF_709);
     assert_eq!(code(710), REF_710);
     assert_eq!(code(711), REF_711);
@@ -263,6 +264,7 @@ fn specialized_growth_conservation_rows_are_complete_and_remain_distinct() {
     assert_eq!(Refusal::at(REF_703, "growth.contrast").unwrap().exit().0, 3);
     assert_eq!(Refusal::at(REF_704, "growth.identifiability").unwrap().exit().0, 3);
     assert_eq!(Refusal::at(REF_706, "growth.evidence").unwrap().exit().0, 3);
+    assert_eq!(Refusal::at(REF_708, "growth.mechanism_axes").unwrap().exit().0, 3);
     assert_eq!(Refusal::at(REF_709, "growth.oracle").unwrap().exit().0, 3);
     assert_eq!(Refusal::at(REF_710, "growth.disagg").unwrap().exit().0, 8);
     assert_eq!(Refusal::at(REF_714, "growth.obs_model").unwrap().exit().0, 3);

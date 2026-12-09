@@ -2948,7 +2948,12 @@ retired_by = ["FFOREST-REF-257"]
 code = "FFOREST-REF-708"
 name = "MechanismAxesDeclared"
 exit = 3
+retryable = false
 owner = "14.6"
+docs = "robot-docs#FFOREST-REF-708"
+what = "MechanismAxesDeclared"
+fix_hint = "Omit mechanism_axes from ContrastRequest; mechanism axes are derived solely from the 14-axis physical flux decomposition (INV-GROW-10)."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]

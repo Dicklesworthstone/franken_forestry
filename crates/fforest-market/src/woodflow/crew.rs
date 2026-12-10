@@ -244,7 +244,7 @@ pub fn crew_capacity(
         availability,
         charged,
         output_unit: cost.central().per().clone(),
-        cost_source: cost.evidence().source.clone(),
+        cost_source: cost.evidence().source,
         inputs,
         evidence: HaulEvidence {
             source: EvidenceRef { digest },

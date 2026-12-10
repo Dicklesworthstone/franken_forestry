@@ -343,6 +343,9 @@ owner = "14.8"
 threshold = "Parameter recovery ≥ 90/100 inside the joint χ²_k 2-SE region, M0"
 arms = []
 operating_curve = []
+[[gate.runs]]
+milestone = "M0"
+scope = "fixture-v1"
 [[gate]]
 id = "GATE-GROW-ROLL-01"
 claim = "KnownAnswer"

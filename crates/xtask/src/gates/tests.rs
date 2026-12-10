@@ -1110,12 +1110,13 @@ fn assert_rows(wants: &[Want<'_>]) {
 /// (4), B3D-WP-00F-a), as (gate, milestone, scope, bead). The seed tests read the committed file, so on a row seeded
 /// without a slot, or on a §36 register row the plan does not seed and its run bead writes, these are the only slots
 /// they accept.
-const REGISTERED_BY_RUN_BEADS: [(&str, Milestone, &str, &str); 5] = [
+const REGISTERED_BY_RUN_BEADS: [(&str, Milestone, &str, &str); 6] = [
     ("GATE-LIFT-01", Milestone::M0, "repo", "BD-446"),
     ("GATE-FA-02", Milestone::M0, "repo", "BD-500"),
     ("GATE-TIME-01", Milestone::M0, "time", "BD-053"),
     ("GATE-UNIT-01", Milestone::M0, "units", "BD-054"),
     ("GATE-CLAIM-01", Milestone::M0, "claim", "BD-055"),
+    ("GATE-GROW-RECOVER-01", Milestone::M0, "fixture-v1", "BD-168"),
 ];
 
 fn registered_slots(id: &str) -> Vec<GateRun> {
@@ -2503,4 +2504,100 @@ fn measure_dirs_unique_for_one_clock_value() {
     for d in &dirs {
         assert!(d.is_dir() && d.starts_with(&base));
     }
+}
+
+/// BD-168 (`GATE-GROW-RECOVER-01`, B3D-WP-00-13, B3D-LEAD-18d): the FMT-GATE-1 row parses cleanly,
+/// freezes the M0 `fixture-v1` slot, binds its definition digest into a recorded KnownAnswer export,
+/// and changes its definition digest whenever the threshold text changes.
+#[test]
+fn recover01_row_frozen() {
+    let rows = committed();
+    let recover = find(&rows, "GATE-GROW-RECOVER-01").clone();
+    assert_eq!(recover.claim, ClaimType::KnownAnswer);
+    assert_eq!(recover.owner, "14.8");
+    assert!(recover.arms.is_empty(), "RECOVER-01 arms no kill");
+    assert_eq!(recover.runs, vec![GateRun::new(Milestone::M0, "fixture-v1")]);
+
+    let dig = definition_digest(&recover);
+    let mut changed = recover.clone();
+    changed.threshold.push_str(" (mutated)");
+    assert_ne!(
+        definition_digest(&changed),
+        dig,
+        "mutating threshold must change definition digest"
+    );
+
+    let fx = Fx::new("recover01-frozen", std::slice::from_ref(&recover));
+    let doc = String::from_utf8(encode_measure_doc(&MeasureDoc {
+        inputs: vec!["Cargo.lock".to_owned()],
+        thresholds: vec![("main_wald".to_owned(), "W <= 14.3371 in >= 90/100".to_owned())],
+        results: vec![("main".to_owned(), "95/100".to_owned(), true)],
+        controls: Vec::new(),
+        n: 100,
+        n_eff: None,
+        synthetic: true,
+        verdict: None,
+        applicability_evidence: None,
+        alpha_run: None,
+        dispositions: Vec::new(),
+    }))
+    .unwrap();
+    let mut req = fx.req("GATE-GROW-RECOVER-01", check(&doc, ""));
+    req.milestone = Some(Milestone::M0);
+    req.scope = Some("fixture-v1".to_owned());
+    req.bead = "BD-168".to_owned();
+
+    let out = record(&req).unwrap();
+    let (_, rec) = fx.export(&out);
+    assert_eq!(rec.gate, "GATE-GROW-RECOVER-01");
+    assert_eq!(rec.definition, dig);
+    assert_eq!(rec.milestone, Milestone::M0);
+    assert_eq!(rec.scope, "fixture-v1");
+    assert_eq!(rec.verdict, Verdict::Pass);
+    assert!(rec.synthetic);
+    assert_eq!(rec.n, 100);
+    assert!(rec.dispositions.is_empty());
+    assert_eq!(rec.bead, "BD-168");
+
+    let RecordOutcome::Written { path, .. } = out else {
+        panic!("expected Written outcome");
+    };
+    verify_record(&path).unwrap();
+}
+
+/// BD-168 (B3D-WP-00F-a): on a fixture registry holding BD-007's seeded GATE-GROW-RECOVER-01 row
+/// with `runs = []`, registering the M0 `fixture-v1` slot returns `RunsAppended`, rewrites
+/// `registries/gates.toml` canonically, and refuses a duplicate registration with FFOREST-REF-240.
+#[test]
+fn register_run_slot() {
+    let rows = committed();
+    let mut seeded = find(&rows, "GATE-GROW-RECOVER-01").clone();
+    let slotted = seeded.clone();
+    seeded.runs.clear();
+
+    let fx = Fx::new("recover01-slot", std::slice::from_ref(&seeded));
+    let row_text = String::from_utf8(to_toml(std::slice::from_ref(&slotted))).unwrap();
+    let row_path = fx.root.join("recover01_slot.toml");
+    fs::write(&row_path, row_text.as_bytes()).unwrap();
+
+    let outcome = register_file(&fx.root, "GATE-GROW-RECOVER-01", &row_path).unwrap();
+    assert_eq!(
+        outcome,
+        RegisterOutcome::RunsAppended(vec![GateRun::new(Milestone::M0, "fixture-v1")])
+    );
+    let rewritten = fs::read(fx.root.join(GATES_TOML)).unwrap();
+    assert_eq!(
+        rewritten,
+        to_toml(std::slice::from_ref(&slotted)),
+        "gates.toml must be rewritten in canonical order"
+    );
+
+    let dup = refusal(register_file(&fx.root, "GATE-GROW-RECOVER-01", &row_path));
+    assert_eq!(dup.code, 240);
+    assert!(dup.message.contains("duplicate row"), "{dup}");
+    assert_eq!(
+        fs::read(fx.root.join(GATES_TOML)).unwrap(),
+        rewritten,
+        "duplicate registration must not modify gates.toml"
+    );
 }

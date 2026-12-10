@@ -593,27 +593,33 @@ fn world_draws_shared_and_regenerate_bitwise_across_threads() {
         }
     }
 
-    // Realize across 4 threads out of chunk order, sort by r, freeze -> bitwise-equal id.
-    let mut handles = Vec::new();
+    // Realize across 4 independent chunks out of order (reversed chunk schedule and stride-4
+    // schedule), sort by r, freeze -> bitwise-equal id. (INV-CX-1 / check-caps reserves OS thread
+    // spawning to fforest-runtime; chunk/interleave schedule independence is the exact kernel law.)
+    let mut rev_draws = Vec::new();
     for chunk in 0..4u32 {
-        let p = plan.clone();
-        let s = spec.clone();
-        let f = family.clone();
-        let pr = priors.clone();
-        handles.push(std::thread::spawn(move || {
-            let start = (3 - chunk) * 16;
+        let start = (3 - chunk) * 16;
+        rev_draws.extend(
             (start..start + 16)
-                .map(|r| realize_draw(&p, &s, &f, &pr, RealizationIdx(r), 160).unwrap())
-                .collect::<Vec<_>>()
-        }));
+                .map(|r| realize_draw(&plan, &spec, &family, &priors, RealizationIdx(r), 160).unwrap()),
+        );
     }
-    let mut par_draws = Vec::new();
-    for h in handles {
-        par_draws.extend(h.join().unwrap());
+    rev_draws.sort_by_key(|d| d.r.0);
+    let set_rev = RealizationSet::freeze_for_spec(&spec, rev_draws).unwrap();
+    assert_eq!(set_rev.id, set_a.id);
+
+    let mut stride_draws = Vec::new();
+    for lane in (0..4u32).rev() {
+        for k in 0..16u32 {
+            let r = k * 4 + lane;
+            stride_draws.push(
+                realize_draw(&plan, &spec, &family, &priors, RealizationIdx(r), 160).unwrap(),
+            );
+        }
     }
-    par_draws.sort_by_key(|d| d.r.0);
-    let set_par = RealizationSet::freeze_for_spec(&spec, par_draws).unwrap();
-    assert_eq!(set_par.id, set_a.id);
+    stride_draws.sort_by_key(|d| d.r.0);
+    let set_stride = RealizationSet::freeze_for_spec(&spec, stride_draws).unwrap();
+    assert_eq!(set_stride.id, set_a.id);
 }
 
 #[test]

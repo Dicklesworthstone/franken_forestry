@@ -1,0 +1,7 @@
+# B3 fixture copy of FMT-ELICIT-1 M0 protocol registry (BD-171, B3D-WP-05a-75).
+
+[[protocol]]
+id = "fs1-response-v1"
+method = "individual-interval-hull"
+min_experts = 3
+quantiles = ["0.05", "0.95"]

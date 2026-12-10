@@ -3,7 +3,9 @@
 //! staged guarded stepping (`BD-151`, §14.3–§14.4, ADR-GROW-02, -07, -11, INV-GROW-2, -4, -10,
 //! INV-P1, B3D-WP-05a-11, -12, -37, -66, -73, -84, -101, -109).
 
-use crate::cards::{BoxEdge, EffectiveDensity, GrowthValidity, StandMetrics, TreatmentKind};
+use crate::cards::{
+    BoxEdge, CardLineage, EffectiveDensity, GrowthValidity, StandMetrics, TreatmentKind,
+};
 pub use crate::projection::PartialCycleLaw;
 pub use crate::state::SiteDraw;
 use crate::state::{
@@ -146,6 +148,21 @@ pub enum FormLineage {
     Elicited { protocol: RuleId },
 }
 
+impl FormLineage {
+    /// Lift a K0 [`CardLineage`] into a K1 [`FormLineage`] (`BD-171`). Returns `None` for
+    /// `Assumed` / quarantined `Assertion` drafts which carry no calibrated or elicited form
+    /// lineage.
+    pub fn from_card_lineage(lineage: &CardLineage) -> Option<Self> {
+        match lineage {
+            CardLineage::Elicited { protocol } => Some(Self::Elicited {
+                protocol: protocol.clone(),
+            }),
+            CardLineage::TrialPublished { source } => Some(Self::TrialPublished { source: *source }),
+            CardLineage::Assumed | CardLineage::Assertion => None,
+        }
+    }
+}
+
 impl Canonical for FormLineage {
     fn to_value(&self) -> Value {
         match self {
@@ -220,6 +237,20 @@ pub enum DataLineage {
         set: CorpusId,
     },
     None,
+}
+
+impl DataLineage {
+    /// Lift a K0 [`CardLineage`] into a K1 [`DataLineage`] (`BD-171`): trial-published cards map
+    /// to `DataLineage::Trial { source }`, while `Elicited`, `Assumed`, and `Assertion` cards carry
+    /// `DataLineage::None`.
+    pub fn from_card_lineage(lineage: &CardLineage) -> Self {
+        match lineage {
+            CardLineage::TrialPublished { source } => Self::Trial { source: *source },
+            CardLineage::Elicited { .. } | CardLineage::Assumed | CardLineage::Assertion => {
+                Self::None
+            }
+        }
+    }
 }
 
 impl Canonical for DataLineage {

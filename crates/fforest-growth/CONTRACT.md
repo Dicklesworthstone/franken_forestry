@@ -426,9 +426,13 @@ compiled solely under `cfg(any(test, feature = "t-layer"))` (default off) and ne
 `ProductionEstimator`. `fit::mortality` implements cloglog ML with `ln(exposure)` offset over
 FS-05 `at_risk_y` / `CensoringRecord` under `IndependentCensoring`. `fit::population` implements
 pure in-memory post-stratified `(T_g, V_g, SE)` (`n_h >= 2` or `NotEstimable`) and mixed-condition
-BA. `fit::recovery` implements the §14.8 pinned 4+3 recovery DGP (`GATE-GROW-RECOVER-01/v1`) and
-`RecoveryReport`. Live FIADB corpus compilation (`BD-166`), M-FIA (`BD-169`), 100-replicate
-`GATE-GROW-RECOVER-01` recording (`BD-168`), and `GATE-GROW-FIAEST-01` (`BD-158`) remain open.
+BA. `fit::recovery` implements the §14.8 pinned 4+3 recovery DGP (`GATE-GROW-RECOVER-01/v1`),
+`FitReceipt`-backed `RecoveryReport`, pass-rule evaluator (`>= 90/100` on Main + Probes 1–3,
+foil mean `>= 0.15 in`, Probe 4 diagnostic only), canonical P-8 measurement block emitter, and the
+`#[ignore]` 5×100 release gate test `gate_grow_recover_01` (`BD-168`, M0 slot `fixture-v1` frozen
+in `registries/gates.toml`). Live FIADB corpus compilation (`BD-166`), M-FIA (`BD-169`),
+recorded `GATE-GROW-RECOVER-01` export on an owner-registered host (`BD-168`), and
+`GATE-GROW-FIAEST-01` (`BD-158`) remain open.
 
 ## Public types and formats
 
@@ -456,7 +460,10 @@ Fit exports `GrowthFitContract`, `MortalityEstimand`, `GrowthEstimand`, `GrowthE
 `fit::mortality` (`MortalityFit`, `fit_cloglog`, `survival_for_exposure`,
 `stem_likelihood_contribution`), `fit::population` (`EstimationUnitInput`, `StratumInput`,
 `PopulationEstimate`, `NotEstimable`, `estimate`, `condition_ba_ft2_ac`), and `fit::recovery`
-(`Probe`, `RecoveryDgp`, `RecoveryReport`, `report`).
+(`Probe`, `RecoveryDgp`, `FixedStemCovariates`, `LatentStemDraw`, `RecoveryReport`,
+`ReplicateOutcome`, `ArmSummary`, `Recover01Suite`, `Recover01Verdict`, `PassRuleEvaluation`,
+`seed_root_bytes`, `pinned_dgp_params_value`, `pinned_dgp_params_digest`,
+`evaluate_recover01_pass_rule`, `report`, `run_arm`, `run_suite`, `measurement_block_p8`).
 
 Inventory audit bytes use canonical P-8 JSON and BLAKE3 derive-key contexts
 FFOREST-GROWTH-INVENTORY-STATE-1, FFOREST-GROWTH-INVENTORY-INPUT-1 and

@@ -360,6 +360,9 @@ owner = "14.8"
 threshold = "Simulation-based calibration of assimilation, M0"
 arms = []
 operating_curve = []
+[[gate.runs]]
+milestone = "M0"
+scope = "fixture-v1"
 [[gate]]
 id = "GATE-GROW-SKILL-01"
 claim = "Reconciliation"

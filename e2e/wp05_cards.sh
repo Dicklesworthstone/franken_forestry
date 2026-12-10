@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# BD-171 FS-1 response-cards and FMT-ELICIT-1 end-to-end probe.
+# BD-171 FS-1 response-cards and FMT-ELICIT-1 end-to-end probe (pure stdin/stdout probe).
 set -euo pipefail
 
 LOG="${E2E_LOG:-target/e2e/wp05_cards.ndjson}"
@@ -27,14 +27,15 @@ log_row() {
 }
 
 run_step() {
-  local step="$1" input_file="$2" expected_rc="$3" expected_substr="$4"
-  shift 4
+  local step="$1" cmd_header="$2" input_file="$3" expected_rc="$4" expected_substr="$5"
   local sha="none"
+  local out rc=0
   if [[ "$input_file" != "none" ]]; then
     sha="$(sha_file "$input_file")"
+    out="$({ printf '%s\n' "$cmd_header"; cat "$input_file"; } | cargo run -q -p fforest-growth --example cards_probe 2>&1)" || rc=$?
+  else
+    out="$(printf '%s\n' "$cmd_header" | cargo run -q -p fforest-growth --example cards_probe 2>&1)" || rc=$?
   fi
-  local out rc=0
-  out="$("$@" 2>&1)" || rc=$?
   local clean_out
   clean_out="$(printf '%s' "$out" | tr '\n"' ' ')"
   local verdict="fail"
@@ -46,22 +47,11 @@ run_step() {
   log_row "$step" "$sha" "rc=${expected_rc}:${expected_substr}" "$clean_out" "$verdict" "$rc"
 }
 
-run_step "elicit-registry" "${FIX_DIR}/elicitation_protocols.toml" 0 "${GOLDEN_ELICIT_DIGEST}" \
-  cargo run -q -p fforest-growth --example cards_probe -- elicit-registry --file "${FIX_DIR}/elicitation_protocols.toml"
-
-run_step "apply-in-box" "none" 0 "DdsMultiplier(1.125)" \
-  cargo run -q -p fforest-growth --example cards_probe -- apply --treatment FertilizeNP --stand in_box
-
-run_step "apply-no-card-143" "none" 3 "FFOREST-REF-143" \
-  cargo run -q -p fforest-growth --example cards_probe -- apply --treatment Genetics --stand no_card
-
-run_step "elicit-agent-143" "${FIX_DIR}/agent_record.json" 3 "FFOREST-REF-143" \
-  cargo run -q -p fforest-growth --example cards_probe -- elicit --record "${FIX_DIR}/agent_record.json"
-
-run_step "bet-reg-1-pass" "${FIX_DIR}/fixture_sources.json" 0 "pass" \
-  cargo run -q -p fforest-growth --example cards_probe -- bet-reg-1 --sources "${FIX_DIR}/fixture_sources.json"
-
-run_step "bet-reg-1-fail" "${FIX_DIR}/fixture_sources_fail.json" 0 "fail" \
-  cargo run -q -p fforest-growth --example cards_probe -- bet-reg-1 --sources "${FIX_DIR}/fixture_sources_fail.json"
+run_step "elicit-registry" "elicit-registry" "${FIX_DIR}/elicitation_protocols.toml" 0 "${GOLDEN_ELICIT_DIGEST}"
+run_step "apply-in-box" "apply FertilizeNP in_box" "none" 0 "DdsMultiplier(1.125)"
+run_step "apply-no-card-143" "apply Genetics no_card" "none" 3 "FFOREST-REF-143"
+run_step "elicit-agent-143" "elicit" "${FIX_DIR}/agent_record.json" 3 "FFOREST-REF-143"
+run_step "bet-reg-1-pass" "bet-reg-1" "${FIX_DIR}/fixture_sources.json" 0 "pass"
+run_step "bet-reg-1-fail" "bet-reg-1" "${FIX_DIR}/fixture_sources_fail.json" 0 "fail"
 
 exit "$FAIL"

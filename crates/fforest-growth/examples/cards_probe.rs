@@ -1,10 +1,12 @@
-//! Example CLI probe backing `e2e/wp05_cards.sh` (`BD-171`).
+//! Pure stdin/stdout probe backing `e2e/wp05_cards.sh` (`BD-171`).
+//! ZERO filesystem or environment access (K1 S0/K capability discipline).
 //!
-//! Subcommands:
-//! - `elicit-registry --file <path>`
-//! - `apply --treatment <TreatmentKind> --stand <in_box|no_card>`
-//! - `elicit --record <path>`
-//! - `bet-reg-1 --sources <path>`
+//! Stdin protocol:
+//! - Line 1: `<cmd> [arg1] [arg2]` where `<cmd>` is one of:
+//!   - `elicit-registry` (remaining stdin = FMT-ELICIT-1 TOML bytes)
+//!   - `apply <TreatmentKind> <in_box|no_card>`
+//!   - `elicit` (remaining stdin = FMT-ELICIT-1/record P-8 JSON bytes)
+//!   - `bet-reg-1` (remaining stdin = P-8 JSON array of `BetReg1SourceRow`)
 
 use fforest_core::canonical;
 use fforest_core::ids::{
@@ -19,8 +21,7 @@ use fforest_growth::cards::{
     attempt_upgrade_or_quarantine, decode_protocols_toml, evaluate_bet_reg_1,
 };
 use std::collections::BTreeSet;
-use std::env;
-use std::fs;
+use std::io::{self, Read};
 use std::process::ExitCode;
 
 const EMBEDDED_PROTOCOLS: &[u8] = include_bytes!("../../../registries/elicitation_protocols.toml");
@@ -60,58 +61,61 @@ fn sim_world() -> WorldKind {
     }
 }
 
-fn flag_value(args: &[String], name: &str) -> Option<String> {
-    args.windows(2)
-        .find(|w| w[0] == name)
-        .map(|w| w[1].clone())
-}
-
-fn strip_newline(bytes: &[u8]) -> &[u8] {
-    bytes.strip_suffix(b"\n").unwrap_or(bytes)
+fn trim_trailing_newline(bytes: &[u8]) -> &[u8] {
+    let mut out = bytes;
+    while let Some(rest) = out.strip_suffix(b"\n") {
+        out = rest;
+    }
+    while let Some(rest) = out.strip_suffix(b"\r") {
+        out = rest;
+    }
+    out
 }
 
 fn main() -> ExitCode {
-    let args: Vec<String> = env::args().collect();
-    if args.len() < 2 {
-        eprintln!("usage: cards_probe <elicit-registry|apply|elicit|bet-reg-1> ...");
+    let mut buf = Vec::new();
+    if io::stdin().read_to_end(&mut buf).is_err() {
+        eprintln!("failed to read stdin");
+        return ExitCode::from(2);
+    }
+    let split = buf.iter().position(|&b| b == b'\n').unwrap_or(buf.len());
+    let Ok(header) = std::str::from_utf8(&buf[..split]) else {
+        eprintln!("non-UTF8 command header");
+        return ExitCode::from(2);
+    };
+    let payload = if split < buf.len() {
+        &buf[split + 1..]
+    } else {
+        &[]
+    };
+    let parts: Vec<&str> = header.split_whitespace().collect();
+    if parts.is_empty() {
+        eprintln!("usage (stdin line 1): <elicit-registry|apply|elicit|bet-reg-1> ...");
         return ExitCode::from(2);
     }
 
-    match args[1].as_str() {
-        "elicit-registry" => {
-            let Some(path) = flag_value(&args[2..], "--file") else {
-                eprintln!("missing --file");
-                return ExitCode::from(2);
-            };
-            let Ok(bytes) = fs::read(&path) else {
-                eprintln!("failed to read {path}");
-                return ExitCode::from(2);
-            };
-            match decode_protocols_toml(&bytes) {
-                Ok(rows) => {
-                    let dig = rows[0].digest().expect("valid protocol digest");
-                    println!("{}", dig.to_hex());
-                    ExitCode::SUCCESS
-                }
-                Err(err) => {
-                    eprintln!("{} {}", err.code(), err.what());
-                    ExitCode::from(err.exit().0)
-                }
+    match parts[0] {
+        "elicit-registry" => match decode_protocols_toml(payload) {
+            Ok(rows) => {
+                let dig = rows[0].digest().expect("valid protocol digest");
+                println!("{}", dig.to_hex());
+                ExitCode::SUCCESS
             }
-        }
+            Err(err) => {
+                eprintln!("{} {}", err.code(), err.what());
+                ExitCode::from(err.exit().0)
+            }
+        },
         "apply" => {
-            let Some(t_name) = flag_value(&args[2..], "--treatment") else {
-                eprintln!("missing --treatment");
+            if parts.len() < 3 {
+                eprintln!("usage: apply <TreatmentKind> <in_box|no_card>");
+                return ExitCode::from(2);
+            }
+            let Some(treatment) = TreatmentKind::from_name(parts[1]) else {
+                eprintln!("unknown treatment {}", parts[1]);
                 return ExitCode::from(2);
             };
-            let Some(stand_tag) = flag_value(&args[2..], "--stand") else {
-                eprintln!("missing --stand");
-                return ExitCode::from(2);
-            };
-            let Some(treatment) = TreatmentKind::from_name(&t_name) else {
-                eprintln!("unknown treatment {t_name}");
-                return ExitCode::from(2);
-            };
+            let stand_tag = parts[2];
 
             let fert_card = ResponseCard::new(
                 TreatmentKind::FertilizeNP,
@@ -134,7 +138,7 @@ fn main() -> ExitCode {
                 .unwrap();
             let cards = CardSet::new(vec![entry]).unwrap();
 
-            let regime_class = match stand_tag.as_str() {
+            let regime_class = match stand_tag {
                 "in_box" => "fs1:loblolly-planted-coastal-plain".to_owned(),
                 "no_card" => "fs2:coastal-douglas-fir".to_owned(),
                 other => other.to_owned(),
@@ -175,15 +179,7 @@ fn main() -> ExitCode {
             }
         }
         "elicit" => {
-            let Some(path) = flag_value(&args[2..], "--record") else {
-                eprintln!("missing --record");
-                return ExitCode::from(2);
-            };
-            let Ok(raw) = fs::read(&path) else {
-                eprintln!("failed to read {path}");
-                return ExitCode::from(2);
-            };
-            let record = match ElicitationRecord::from_p8_bytes(strip_newline(&raw)) {
+            let record = match ElicitationRecord::from_p8_bytes(trim_trailing_newline(payload)) {
                 Ok(r) => r,
                 Err(err) => {
                     eprintln!("{} {}", err.code(), err.what());
@@ -228,21 +224,14 @@ fn main() -> ExitCode {
             }
         }
         "bet-reg-1" => {
-            let Some(path) = flag_value(&args[2..], "--sources") else {
-                eprintln!("missing --sources");
-                return ExitCode::from(2);
-            };
-            let Ok(raw) = fs::read(&path) else {
-                eprintln!("failed to read {path}");
-                return ExitCode::from(2);
-            };
-            let rows: Vec<BetReg1SourceRow> = match canonical::from_bytes(strip_newline(&raw)) {
-                Ok(r) => r,
-                Err(err) => {
-                    eprintln!("{err}");
-                    return ExitCode::from(err.exit_code());
-                }
-            };
+            let rows: Vec<BetReg1SourceRow> =
+                match canonical::from_bytes(trim_trailing_newline(payload)) {
+                    Ok(r) => r,
+                    Err(err) => {
+                        eprintln!("{err}");
+                        return ExitCode::from(err.exit_code());
+                    }
+                };
             let author = Principal::Human {
                 person: PersonId::new("alice-maintainer").unwrap(),
                 role: RoleId::new("growth-maintainer").unwrap(),

@@ -190,6 +190,44 @@ fn derive_subkey(key: &PhiloxKey, tag_block: u64, salt: u32) -> PhiloxKey {
     }
 }
 
+/// Sample one Poisson count deterministically (`BitwisePortable`) via chunked Knuth steps
+/// backed strictly by `rand::draw` and `lift::det::exp`.
+#[allow(clippy::result_large_err)]
+fn sample_poisson(key: &PhiloxKey, pois_tag: u64, lambda: f64) -> Result<u32, Refusal> {
+    if !lambda.is_finite() || lambda < 0.0 {
+        return Err(ref_218("growth.obs.poisson.invalid_rate"));
+    }
+    if lambda == 0.0 {
+        return Ok(0);
+    }
+    let pois_key = derive_subkey(key, pois_tag, 0x504F_4953);
+    let mut left = lambda;
+    let mut count: u32 = 0;
+    let mut p = 1.0_f64;
+    let exp_pos_step = det::exp(POISSON_STEP);
+    for step in 0..1_000_000u64 {
+        let w = rand::draw(&pois_key, step)[0];
+        let u = (f64::from(w) + 0.5) / TWO_POW_32_F64;
+        p *= u;
+        while p < 1.0 && left > 0.0 {
+            if left > POISSON_STEP {
+                p *= exp_pos_step;
+                left -= POISSON_STEP;
+            } else {
+                p *= det::exp(left);
+                left = 0.0;
+            }
+        }
+        if p <= 1.0 {
+            return Ok(count);
+        }
+        count = count
+            .checked_add(1)
+            .ok_or_else(|| ref_218("growth.obs.poisson.count_overflow"))?;
+    }
+    Err(ref_218("growth.obs.poisson.max_steps"))
+}
+
 /// Sample one Gamma–Poisson negative-binomial count deterministically (`BitwisePortable`),
 /// delegating the Gamma rate draw to `draws::sample_dist` and sampling Poisson via chunked Knuth
 /// steps backed strictly by `rand::draw` and `lift::det::exp`.
@@ -221,32 +259,7 @@ pub fn sample_negbin(
     let pois_tag = gamma_slot
         .saturating_add(1)
         .saturating_mul(4096);
-    let pois_key = derive_subkey(key, pois_tag, 0x504F_4953);
-    let mut left = lambda;
-    let mut count: u32 = 0;
-    let mut p = 1.0_f64;
-    let exp_pos_step = det::exp(POISSON_STEP);
-    for step in 0..1_000_000u64 {
-        let w = rand::draw(&pois_key, step)[0];
-        let u = (f64::from(w) + 0.5) / TWO_POW_32_F64;
-        p *= u;
-        while p < 1.0 && left > 0.0 {
-            if left > POISSON_STEP {
-                p *= exp_pos_step;
-                left -= POISSON_STEP;
-            } else {
-                p *= det::exp(left);
-                left = 0.0;
-            }
-        }
-        if p <= 1.0 {
-            return Ok(count);
-        }
-        count = count
-            .checked_add(1)
-            .ok_or_else(|| ref_218("growth.obs.poisson.count_overflow"))?;
-    }
-    Err(ref_218("growth.obs.poisson.max_steps"))
+    sample_poisson(key, pois_tag, lambda)
 }
 
 /// Expected per-point tally count for one tree record under a prism (`K_BA * d^2 * tpa / baf * s`)
@@ -473,6 +486,134 @@ fn log_logistic(x: f64) -> f64 {
         -det::ln(1.0 + det::exp(-x))
     } else {
         x - det::ln(1.0 + det::exp(x))
+    }
+}
+
+/// Evaluate `ln E_{gamma ~ Gamma(alpha, rate = beta)}[P(visited | true_point_ba = ba * gamma)]`
+/// via 64-node double-exponential quadrature in log-gamma space (`BitwisePortable`, strictly
+/// `lift::det`). Exact to `< 1e-11` across `alpha > 0` and exact at `slope == 0.0`.
+#[allow(clippy::result_large_err)]
+fn mnar_expect_log_visit(
+    alpha: f64,
+    beta: f64,
+    intercept: f64,
+    slope: f64,
+    ba_ft2_ac: f64,
+    visited: bool,
+) -> Result<f64, Refusal> {
+    if !alpha.is_finite()
+        || alpha <= 0.0
+        || !beta.is_finite()
+        || beta <= 0.0
+        || !intercept.is_finite()
+        || !slope.is_finite()
+        || !ba_ft2_ac.is_finite()
+        || ba_ft2_ac < 0.0
+    {
+        return Err(ref_218("growth.obs.mnar.invalid_quadrature_params"));
+    }
+    if slope == 0.0 || ba_ft2_ac == 0.0 {
+        let ll = if visited {
+            log_logistic(intercept)
+        } else {
+            log_logistic(-intercept)
+        };
+        return Ok(ll);
+    }
+    const N_NODES: usize = 64;
+    let u0 = det::ln(alpha / beta);
+    let s = 1.0 / det::sqrt(alpha);
+    let t_lo = -4.5_f64;
+    let u_hi_target = det::ln(1.0 + 40.0 / alpha + 12.0 * s);
+    let t_hi = (u_hi_target / s).max(4.5);
+    let dt = (t_hi - t_lo) / (N_NODES as f64);
+    let base = alpha * det::ln(beta) - log_gamma(alpha) + det::ln(s * dt);
+
+    let mut terms = [f64::NEG_INFINITY; N_NODES];
+    let mut max_term = f64::NEG_INFINITY;
+    for (i, slot) in terms.iter_mut().enumerate() {
+        let t = t_lo + ((i as f64) + 0.5) * dt;
+        let em = det::exp(-t);
+        let u = u0 + s * (t - em);
+        if u > 500.0 {
+            continue;
+        }
+        let gamma = if u < -700.0 { 0.0 } else { det::exp(u) };
+        let log_jac = det::ln(1.0 + em);
+        let lp = base + log_jac + alpha * u - beta * gamma;
+        let arg = intercept + slope * ba_ft2_ac * gamma;
+        let ll_v = if visited {
+            log_logistic(arg)
+        } else {
+            log_logistic(-arg)
+        };
+        let term = lp + ll_v;
+        if term.is_finite() {
+            *slot = term;
+            if term > max_term {
+                max_term = term;
+            }
+        }
+    }
+    if !max_term.is_finite() {
+        return Ok(f64::NEG_INFINITY);
+    }
+    let mut sum = 0.0_f64;
+    for &term in &terms {
+        if term.is_finite() {
+            sum += det::exp(term - max_term);
+        }
+    }
+    Ok(max_term + det::ln(sum))
+}
+
+/// Exact marginal log-likelihood of `(visited, counts)` at one cruise point under point-level
+/// `MissingNotAtRandom` (`gamma_pt ~ Gamma(k, 1/k)`, `true_point_ba = ba_ft2_ac * gamma_pt`,
+/// `counts[i] | gamma_pt ~ Poisson(rec_mu[i] * gamma_pt)`, `B3D-WP-05a-63`).
+#[allow(clippy::result_large_err)]
+fn mnar_point_count_log_lik(
+    counts: &[u32],
+    rec_mu: &[f64],
+    nb_shape: f64,
+    intercept: f64,
+    slope: f64,
+    ba_ft2_ac: f64,
+) -> Result<f64, Refusal> {
+    if counts.len() != rec_mu.len() || !nb_shape.is_finite() || nb_shape <= 0.0 {
+        return Err(ref_218("growth.obs.mnar.invalid_point_counts"));
+    }
+    let mut sum_c = 0u64;
+    let mut sum_mu = 0.0_f64;
+    let mut log_pois_terms = 0.0_f64;
+    for (&c, &mu) in counts.iter().zip(rec_mu.iter()) {
+        if !mu.is_finite() || mu < 0.0 {
+            return Err(ref_218("growth.obs.mnar.invalid_record_rate"));
+        }
+        if c > 0 {
+            if mu == 0.0 {
+                return Ok(f64::NEG_INFINITY);
+            }
+            sum_c = sum_c
+                .checked_add(u64::from(c))
+                .ok_or_else(|| ref_218("growth.obs.cruise.point_count_overflow"))?;
+            log_pois_terms += f64::from(c) * det::ln(mu) - log_gamma(f64::from(c) + 1.0);
+        }
+        sum_mu += mu;
+    }
+    if sum_c > u64::from(MAX_NEGBIN_COUNT) {
+        return Err(ref_218("growth.obs.negbin.count_exceeds_limit"));
+    }
+    let alpha = nb_shape + (sum_c as f64);
+    let beta = nb_shape + sum_mu;
+    let log_prefactor = nb_shape * det::ln(nb_shape) - log_gamma(nb_shape) + log_gamma(alpha)
+        - alpha * det::ln(beta)
+        + log_pois_terms;
+    let log_visit = mnar_expect_log_visit(alpha, beta, intercept, slope, ba_ft2_ac, true)?;
+    let out = log_prefactor + log_visit;
+    if out.is_finite() {
+        Ok(out)
+    } else {
+        Ok(f64::NEG_INFINITY)
     }
 }
 
@@ -707,15 +848,33 @@ impl ObservationOperator for CruiseOperator<'_> {
         let mut meas_slot = 0u64;
 
         for pt_idx in 0..u64::from(points) {
-            if let Some((intercept, slope)) = law.mnar {
-                let p_visit = logistic(intercept + slope * ba_ft2_ac);
-                let w = rand::draw(&visit_key, pt_idx)[0];
+            let point_gamma = if let Some((intercept, slope)) = law.mnar {
+                // Point-level heterogeneity `gamma_pt ~ Gamma(k, 1/k)` links true local point BA
+                // (`ba_ft2_ac * gamma_pt`) directly to visit probability and point tree counts
+                // (`B3D-WP-05a-63`). Unvisited points are `None`, never zero.
+                let gamma_pt = sample_dist(
+                    &visit_key,
+                    &DistSpec::Gamma {
+                        k: law.nb_shape,
+                        theta: 1.0 / law.nb_shape,
+                    },
+                    pt_idx * 2 + 1,
+                )?;
+                if !gamma_pt.is_finite() || gamma_pt < 0.0 {
+                    return Err(ref_218("growth.obs.cruise.invalid_point_gamma"));
+                }
+                let true_point_ba = ba_ft2_ac * gamma_pt;
+                let p_visit = logistic(intercept + slope * true_point_ba);
+                let w = rand::draw(&visit_key, pt_idx * 2)[0];
                 let u = (f64::from(w) + 0.5) / TWO_POW_32_F64;
                 if u >= p_visit {
                     out_points.push(None);
                     continue;
                 }
-            }
+                Some(gamma_pt)
+            } else {
+                None
+            };
             let mut tallied = Vec::new();
             for rec in &records {
                 let mu = cruise_expected_count(
@@ -724,7 +883,20 @@ impl ObservationOperator for CruiseOperator<'_> {
                     DbhIn(f64::from(rec.dbh_in)),
                     SupportFactor(law.support_factor),
                 )?;
-                let n = sample_negbin(&count_key, count_slot, MeanRate(mu), DispersionShape(law.nb_shape))?;
+                let n = if let Some(gamma_pt) = point_gamma {
+                    let pois_tag = count_slot
+                        .saturating_mul(2)
+                        .saturating_add(1)
+                        .saturating_mul(4096);
+                    sample_poisson(&count_key, pois_tag, mu * gamma_pt)?
+                } else {
+                    sample_negbin(
+                        &count_key,
+                        count_slot,
+                        MeanRate(mu),
+                        DispersionShape(law.nb_shape),
+                    )?
+                };
                 count_slot += 1;
                 let mu_d = self.expected_dbh(&law, f64::from(rec.dbh_in), beta_d, crew_rel)?;
                 let true_ht = f64::from(rec.ht_ft);
@@ -872,13 +1044,17 @@ impl ObservationOperator for CruiseOperator<'_> {
         for pt in &decoded.points {
             let Some(trees) = pt else {
                 if let Some((intercept, slope)) = law.mnar {
-                    total_ll += log_logistic(-(intercept + slope * ba_ft2_ac));
+                    total_ll += mnar_expect_log_visit(
+                        law.nb_shape,
+                        law.nb_shape,
+                        intercept,
+                        slope,
+                        ba_ft2_ac,
+                        false,
+                    )?;
                 }
                 continue;
             };
-            if let Some((intercept, slope)) = law.mnar {
-                total_ll += log_logistic(intercept + slope * ba_ft2_ac);
-            }
             let mut counts = vec![0u32; records.len()];
             for tree in trees {
                 let d_obs = exact_qty_to_f64(tree.dbh_in, "cruise_tally.dbh_in")?;
@@ -919,8 +1095,20 @@ impl ObservationOperator for CruiseOperator<'_> {
                     total_ll += normal_log_pdf(ln_h, det::ln(h_true), law.ht_log_sd) - ln_h;
                 }
             }
-            for (i, &c) in counts.iter().enumerate() {
-                total_ll += negbin_log_pmf(c, MeanRate(rec_mu_count[i]), DispersionShape(law.nb_shape))?;
+            if let Some((intercept, slope)) = law.mnar {
+                total_ll += mnar_point_count_log_lik(
+                    &counts,
+                    &rec_mu_count,
+                    law.nb_shape,
+                    intercept,
+                    slope,
+                    ba_ft2_ac,
+                )?;
+            } else {
+                for (i, &c) in counts.iter().enumerate() {
+                    total_ll +=
+                        negbin_log_pmf(c, MeanRate(rec_mu_count[i]), DispersionShape(law.nb_shape))?;
+                }
             }
         }
         Ok(total_ll)
@@ -1425,5 +1613,56 @@ impl ObservationOperator for TreatmentOperator<'_> {
             self.max_rel_err,
         )?;
         Ok(0.0)
+    }
+}
+
+#[cfg(test)]
+mod mnar_unit_tests {
+    use super::*;
+
+    #[test]
+    fn mnar_zero_slope_matches_negbin_and_logistic() {
+        let k = 4.0;
+        let mu = 12.0;
+        let a = -0.8;
+        let unvis = mnar_expect_log_visit(k, k, a, 0.0, 120.0, false).unwrap();
+        assert!((unvis - log_logistic(-a)).abs() < 1e-12);
+        for c in [0u32, 1, 5, 12, 25] {
+            let ll = mnar_point_count_log_lik(&[c], &[mu], k, a, 0.0, 120.0).unwrap();
+            let exact = negbin_log_pmf(c, MeanRate(mu), DispersionShape(k)).unwrap()
+                + log_logistic(a);
+            assert!(
+                (ll - exact).abs() < 1e-10,
+                "c={c}: ll={ll} vs exact={exact}"
+            );
+        }
+    }
+
+    #[test]
+    fn mnar_point_marginal_pmf_conserves_probability() {
+        let k = 4.0;
+        let ba = 120.0;
+        let mu = 12.0;
+        let a = -3.5;
+        let b = 0.025;
+        let mut total_prob = det::exp(mnar_expect_log_visit(k, k, a, b, ba, false).unwrap());
+        let mut cond_mean_num = 0.0_f64;
+        let mut visit_prob = 0.0_f64;
+        for c in 0..=100u32 {
+            let p_c = det::exp(mnar_point_count_log_lik(&[c], &[mu], k, a, b, ba).unwrap());
+            total_prob += p_c;
+            visit_prob += p_c;
+            cond_mean_num += f64::from(c) * p_c;
+        }
+        assert!(
+            (total_prob - 1.0).abs() < 1e-7,
+            "marginal MNAR point probability must sum to 1.0, got {total_prob}"
+        );
+        // With positive BA slope, visited points are positively selected: E[count | visited] > mu.
+        let cond_mean = cond_mean_num / visit_prob;
+        assert!(
+            cond_mean > mu * 1.15,
+            "positive BA-slope MNAR must bias visited counts upward: cond_mean={cond_mean} vs mu={mu}"
+        );
     }
 }

@@ -31,8 +31,9 @@ use fforest_growth::families::{
 };
 use fforest_growth::inventory::{
     AgeProductCell, BeliefScope, BeliefSpec, CUSTOM_GROWTH_EVIDENCE, Evidence, EvidenceCut,
-    EvidenceLog, FamilyUpdate, ModelCandidateId, PairedBound, RealizationSet, RollForwardRecord,
-    Score, SkillTest, UNIT_METRE, UNIT_SHORT_TON, fmt_belief, reject_projection_as_evidence,
+    EvidenceLog, FamilyUpdate, ModelCandidateId, NullCellCounts, PairedBound, RealizationSet,
+    RollForwardRecord, Score, SkillTest, UNIT_METRE, UNIT_SHORT_TON, fmt_belief,
+    reject_projection_as_evidence,
 };
 use fforest_growth::state::{Design, ObsBiasDraw, Period, SeedRoot};
 use fforest_landbase::{BindsLandbase, Vintage};
@@ -640,6 +641,12 @@ fn fmt_belief_roundtrip_all_7_records() {
         vs_inflated_single: PairedBound {
             mean_reduction: 0.03,
             lower_95_holm: -0.01,
+        },
+        null_cells: NullCellCounts {
+            exact: 120,
+            pooled_origin: 15,
+            age_only: 5,
+            stdage_unknown: 3,
         },
     };
     let update = FamilyUpdate {

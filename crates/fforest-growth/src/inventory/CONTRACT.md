@@ -60,7 +60,7 @@ or claim of complete FMT-BELIEF-1 implementation.
 `RealizationSet` (retaining the S0 `RealizationSetId` newtype and original `r` indices under
 `prefix`), `Evidence` (reusing `fforest_landbase::Vintage` and enforcing short tons + `Green`
 basis on `ScaleTicket.green_tons`), append-only pure `EvidenceLog` (`push` and `supersede` only),
-`ModelCandidateId`, `Score`, `PairedBound`, `SkillTest`, `FamilyUpdate`, `RollForwardRecord`
+`ModelCandidateId`, `Score`, `PairedBound`, `NullCellCounts`, `SkillTest`, `FamilyUpdate`, `RollForwardRecord`
 (additive exact-quantity DTO beside `RollForward`), and strict P-8 canonical JSON v1
 `fmt_belief::{encode, decode}`.
 
@@ -156,6 +156,25 @@ checking via `exact_rank` / `row_increases_rank`, `nonidentifiable` resolving se
 `reconcile` at full rank to `< 1e-9` relative, and canonical P-8 `FMT-BELIEF-1/reconcile`
 `JointBias` digests).
 
+### Proper scoring and held-out skill testing (partial BD-172, §14.4)
+
+- `inventory::score` provides pure K1 closed-form `crps_normal`, `crps_normal_mixture`, `mae`,
+  `mae_normal_mixture`, and `normal_mixture_quantile` over typed `ScalarValue` / `NonNegativeScale`
+  / `NonNegativeWeight` / `NormalLaw` / `NormalMixture` using only pinned `lift::det` math (zero K4
+  `fforest-verify` import, `FFOREST-REF-524`), verified against a byte-copied App. D.7 parity
+  fixture (`tests/fixtures/skill/crps_kat.json`).
+- `inventory::skill` provides `inflate_member` (residual SD `σ̂_m` and 80% central-coverage `k_m`
+  blocking all `FiaHoldoutManifest` plot lineages), `null_predict` / `NullModel` (age class
+  `⌊stdage_y / 5⌋` × `siteclcd` × `stdorgcd` with `exact` → `pooled_origin` → `age_only` fallback,
+  fail-closed `Unknown` `stdage_y` exclusion leaving the panel for both bounds per `B3D-LEAD-12`
+  and `B3D-LEAD-13b`, and 80% `k_null` bisection), `select_single` (`B3D-WP-05b-05`), `pilot_sigma`
+  and pure `format_open_grow_12_adr` (`meas_year <= 2014`, `OPEN-GROW-12`), four-input
+  `reform_candidate_id` (`FormSpecHash`, `FitReceipt`, inflation digest, `FMT-FIAPAIR-1/lineage-set`
+  digest; refusing `FFOREST-REF-717` on holdout-lineage overlap), diagnostic-only `diagnostics`
+  (`ess_over_n` and `log_bf`, never read by `preferred`), `skill_test` / `skill_test_detailed`
+  (equal-county-weight paired reductions with Student-t `C − 1` df, 4-test IUT max-p, step-down
+  Holm at `α`), and `require_preferred_family` (`FFOREST-REF-712`).
+
 ## Invariants and guards
 
 Exact identity: opening + growth + remeasurement + reclass_in
@@ -194,12 +213,15 @@ refuses non-identifiable population-bias updates and names the separating measur
 FFOREST-REF-706 (exit 3) refuses submitting cached projections as evidence; FFOREST-REF-708
 (exit 3) refuses caller-supplied `mechanism_axes` on `ContrastRequest`; FFOREST-REF-709
 (exit 3) refuses oracle outputs submitted as evidence; FFOREST-REF-710 (exit 8) refuses unadmitted
-or mismatched `stand_level` response-card disaggregation; FFOREST-REF-714 (exit 3) refuses
+or mismatched `stand_level` response-card disaggregation; FFOREST-REF-712 (exit 3) refuses
+unsupported preferred-family claims lacking passing paired skill bounds; FFOREST-REF-714 (exit 3) refuses
 unregistered evidence kinds or `FMT-MEAS-1` rows missing required error-scale parameters;
 FFOREST-REF-143 (exit 3) refuses treatments lacking a matching response card;
 FFOREST-REF-254/255/256 (exit 3) guard absent-as-zero coercion, single-pixel imputation stand
 truth, and measured-imputation claims; FFOREST-REF-715 (exit 3) refuses `qmc_axes`
-longer than `MAX_SOBOL_DIM` (10; see §34.4 row UA-FSIM-13); FFOREST-REF-718 (exit 3) refuses
+longer than `MAX_SOBOL_DIM` (10; see §34.4 row UA-FSIM-13); FFOREST-REF-717 (exit 3) refuses
+registering a candidate whose training lineage set meets the frozen `FiaHoldoutManifest`;
+FFOREST-REF-718 (exit 3) refuses
 unsupported `(scope, w_world, r_stand)` tuples. FFOREST-REF-114/119/118
 identify world/Landbase/calendar or continuity mismatch. Typed InventoryError covers invalid
 or incomplete rosters, unsupported quantities, metadata mismatches, negative values,

@@ -20,13 +20,15 @@ pub mod measurements;
 pub mod obs;
 pub mod posterior;
 pub mod reconcile;
+pub mod score;
 pub mod site;
+pub mod skill;
 mod transition;
 
 pub use belief::{
     BeliefScope, BeliefSpec, CUSTOM_GROWTH_EVIDENCE, Evidence, EvidenceCut, EvidenceEntry,
-    EvidenceLog, FamilyUpdate, ModelCandidateId, PairedBound, RealizationSet, RollForwardRecord,
-    Score, SkillTest, UNIT_ACRE, UNIT_METRE, UNIT_SHORT_TON, fmt_belief,
+    EvidenceLog, FamilyUpdate, ModelCandidateId, NullCellCounts, PairedBound, RealizationSet,
+    RollForwardRecord, Score, SkillTest, UNIT_ACRE, UNIT_METRE, UNIT_SHORT_TON, fmt_belief,
     reject_projection_as_evidence,
 };
 

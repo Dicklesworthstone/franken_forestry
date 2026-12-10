@@ -996,7 +996,54 @@ impl Canonical for PairedBound {
     }
 }
 
-/// Held-out paired skill test per `(candidate, axis, score)` (`ADR-GROW-09`, `B3D-WP-05a-14`).
+/// Pair counts across the §14.4 null-cell fallback hierarchy (`B3D-WP-05b-02`, `B3D-LEAD-12`,
+/// `B3D-LEAD-13b`). `stdage_unknown` pairs leave the [`SkillTest`] panel for both `vs_null` and
+/// `vs_inflated_single` and are never imputed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct NullCellCounts {
+    pub exact: u32,
+    pub pooled_origin: u32,
+    pub age_only: u32,
+    pub stdage_unknown: u32,
+}
+
+impl NullCellCounts {
+    /// Total included panel pairs (every pair with a known previous-visit age class).
+    pub const fn included(self) -> u32 {
+        self.exact
+            .saturating_add(self.pooled_origin)
+            .saturating_add(self.age_only)
+    }
+
+    /// Total pairs evaluated across included + excluded `stdage_unknown` pairs.
+    pub const fn total(self) -> u32 {
+        self.included().saturating_add(self.stdage_unknown)
+    }
+}
+
+impl Canonical for NullCellCounts {
+    fn to_value(&self) -> Value {
+        obj([
+            ("age_only", self.age_only.to_value()),
+            ("exact", self.exact.to_value()),
+            ("pooled_origin", self.pooled_origin.to_value()),
+            ("stdage_unknown", self.stdage_unknown.to_value()),
+        ])
+    }
+
+    fn from_value(value: &Value) -> Result<Self, CanonicalError> {
+        require_fields(value, &["age_only", "exact", "pooled_origin", "stdage_unknown"])?;
+        Ok(Self {
+            exact: read_field(value, "exact")?,
+            pooled_origin: read_field(value, "pooled_origin")?,
+            age_only: read_field(value, "age_only")?,
+            stdage_unknown: read_field(value, "stdage_unknown")?,
+        })
+    }
+}
+
+/// Held-out paired skill test per `(candidate, axis, score)` (`ADR-GROW-09`, `B3D-WP-05a-14`,
+/// `B3D-LEAD-13b`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SkillTest {
     pub panel: SnapshotDigest,
@@ -1004,6 +1051,7 @@ pub struct SkillTest {
     pub score: Score,
     pub vs_null: PairedBound,
     pub vs_inflated_single: PairedBound,
+    pub null_cells: NullCellCounts,
 }
 
 impl SkillTest {
@@ -1019,6 +1067,7 @@ impl Canonical for SkillTest {
     fn to_value(&self) -> Value {
         obj([
             ("clusters", self.clusters.to_value()),
+            ("null_cells", self.null_cells.to_value()),
             ("panel", self.panel.to_value()),
             ("score", self.score.to_value()),
             ("vs_inflated_single", self.vs_inflated_single.to_value()),
@@ -1029,7 +1078,14 @@ impl Canonical for SkillTest {
     fn from_value(value: &Value) -> Result<Self, CanonicalError> {
         require_fields(
             value,
-            &["clusters", "panel", "score", "vs_inflated_single", "vs_null"],
+            &[
+                "clusters",
+                "null_cells",
+                "panel",
+                "score",
+                "vs_inflated_single",
+                "vs_null",
+            ],
         )?;
         Ok(Self {
             panel: read_field(value, "panel")?,
@@ -1037,6 +1093,7 @@ impl Canonical for SkillTest {
             score: read_field(value, "score")?,
             vs_null: read_field(value, "vs_null")?,
             vs_inflated_single: read_field(value, "vs_inflated_single")?,
+            null_cells: read_field(value, "null_cells")?,
         })
     }
 }

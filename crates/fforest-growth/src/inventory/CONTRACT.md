@@ -175,6 +175,23 @@ checking via `exact_rank` / `row_increases_rank`, `nonidentifiable` resolving se
   (equal-county-weight paired reductions with Student-t `C − 1` df, 4-test IUT max-p, step-down
   Holm at `α`), and `require_preferred_family` (`FFOREST-REF-712`).
 
+### Simulation-based calibration (`GATE-GROW-SBC-01`, partial BD-162, §14.8)
+
+- `inventory::sbc` implements pure K1 `BitwisePortable` simulation-based calibration over `BD-161`'s
+  single `CruiseOperator` and `apply_observed_treatment` (zero shadow simulator, `INV-GROW-7`),
+  using `SeedRoot` domain `GATE-GROW-SBC-01/v1` (with `/<fixture>` per mismatch mode), frozen P-8
+  planted-loblolly fixtures inside the M-FVS-SN box (`age U[5,25]`, `TPA U[300,700]`, `SI U[55,85]`),
+  single-stand `BeliefSpec` (`w_world = 64`, `r_stand = 8`), `R_s = 8` `reweight_resample_r8`,
+  keyed systematic resampling (`/sbc-resample`, 64 draws), randomized tie-breaking ranks (`/sbc-tie`,
+  65 values in 13 bins of 5), exact `lift::det::exp` `χ²₁₂` survival (`32.9095` at `α = 1/1000`),
+  all 10 named quantities plus `TreatedMinusControlEffect`, all 7 §27.4 `ObservationStressKind`
+  deliberate-mismatch fixtures (including paired zero-effect `TreatmentDependent` with `BD-171`
+  `zero_effect_response_card` filing a `MiscalibrationFinding` with `supported_treatment_benefit_claim = false`),
+  and fail-closed `FFOREST-REF-714` / `FFOREST-REF-218` / `FFOREST-REF-620` guards.
+- `GATE-GROW-SBC-01` M0 slot `fixture-v1` is frozen in `registries/gates.toml`; live recording
+  waits on owner-filed error scales in `registries/measurements.toml` (`B3D-WP-05a-61`) and an
+  owner-registered build host in `registries/hosts.toml`.
+
 ## Invariants and guards
 
 Exact identity: opening + growth + remeasurement + reclass_in

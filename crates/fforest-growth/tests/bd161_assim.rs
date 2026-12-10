@@ -1915,6 +1915,7 @@ fn one_operator_two_uses_inv_grow_7() {
         include_str!("../src/inventory/obs.rs"),
         include_str!("../src/inventory/posterior.rs"),
         include_str!("../src/inventory/reconcile.rs"),
+        include_str!("../src/inventory/sbc.rs"),
         include_str!("../src/inventory/score.rs"),
         include_str!("../src/inventory/site.rs"),
         include_str!("../src/inventory/skill.rs"),

@@ -1043,6 +1043,46 @@ impl Measurements {
         })
     }
 
+    /// Construct a validated [`Measurements`] registry directly from in-memory [`MeasurementRow`]
+    /// values (strictly ascending raw UTF-8 `id` order, unique digests, valid cross-row refs).
+    #[allow(clippy::result_large_err)]
+    pub fn from_rows(rows: Vec<MeasurementRow>) -> Result<Self, Refusal> {
+        let mut by_id = BTreeMap::new();
+        let mut by_digest = BTreeMap::new();
+        let mut prev_id: Option<&str> = None;
+        for (slot, row) in rows.iter().enumerate() {
+            if let Some(prev) = prev_id
+                && row.id.as_bytes() <= prev.as_bytes()
+            {
+                return Err(ref_218("growth.measurements.from_rows.unsorted_or_duplicate"));
+            }
+            prev_id = Some(row.id.as_str());
+            let digest = row.row_id_digest();
+            if by_id.insert(row.id.clone(), slot).is_some()
+                || by_digest.insert(digest, slot).is_some()
+            {
+                return Err(ref_218("growth.measurements.from_rows.duplicate"));
+            }
+        }
+        for row in &rows {
+            for target in &row.confounds_with {
+                if target == &row.id || !by_id.contains_key(target) {
+                    return Err(ref_218("growth.measurements.from_rows.invalid_confounds_ref"));
+                }
+            }
+            if let Some(sep) = &row.separating_measurement
+                && (sep == &row.id || !by_id.contains_key(sep))
+            {
+                return Err(ref_218("growth.measurements.from_rows.invalid_separating_ref"));
+            }
+        }
+        Ok(Self {
+            rows,
+            by_id,
+            by_digest,
+        })
+    }
+
     pub fn rows(&self) -> &[MeasurementRow] {
         &self.rows
     }

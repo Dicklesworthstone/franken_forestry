@@ -20,6 +20,7 @@ pub mod measurements;
 pub mod obs;
 pub mod posterior;
 pub mod reconcile;
+pub mod sbc;
 pub mod score;
 pub mod site;
 pub mod skill;

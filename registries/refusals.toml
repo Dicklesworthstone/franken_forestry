@@ -2996,7 +2996,12 @@ retired_by = []
 code = "FFOREST-REF-712"
 name = "PreferredFamilyUnsupported"
 exit = 3
+retryable = false
 owner = "14.6"
+docs = "robot-docs#FFOREST-REF-712"
+what = "PreferredFamilyUnsupported"
+fix_hint = "Evaluate the candidate with held-out county-cluster CRPS and MAE skill tests against both the frozen null and the training-selected inflated single member, passing all four Holm-adjusted bounds before asserting a preferred growth family (INV-GROW-14)."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]
@@ -3041,7 +3046,12 @@ retired_by = []
 code = "FFOREST-REF-717"
 name = "HoldoutLineageInTraining"
 exit = 3
+retryable = false
 owner = "14.6"
+docs = "robot-docs#FFOREST-REF-717"
+what = "HoldoutLineageInTraining"
+fix_hint = "Block the entire plot lineage of every frozen FiaHoldoutManifest pair from training, feature selection, and inflation before registering a ModelCandidateId."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]

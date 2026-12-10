@@ -9,7 +9,7 @@ pub const OWNED_CODES: &[u16] = &[
     254, 255, 256, 257, 258, 259, 260, 261, 262, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273,
     274, 275, 276, 304, 308, 316, 319, 325, 329, 330, 410, 490, 491, 492, 526, 527, 529, 530, 531,
     532, 533, 537, 538, 539, 553, 613, 618, 625, 626, 627, 629, 700, 701, 702, 703, 704, 706, 708,
-    709, 710, 711, 714, 715, 718,
+    709, 710, 711, 712, 714, 715, 717, 718,
 ];
 pub(super) const REGISTERED_CODES: &[u16] = &[
     101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 113, 114, 115, 116, 117, 118, 119, 120,
@@ -165,8 +165,10 @@ pub const REF_708: RefusalCode = RefusalCode(708);
 pub const REF_709: RefusalCode = RefusalCode(709);
 pub const REF_710: RefusalCode = RefusalCode(710);
 pub const REF_711: RefusalCode = RefusalCode(711);
+pub const REF_712: RefusalCode = RefusalCode(712);
 pub const REF_714: RefusalCode = RefusalCode(714);
 pub const REF_715: RefusalCode = RefusalCode(715);
+pub const REF_717: RefusalCode = RefusalCode(717);
 pub const REF_718: RefusalCode = RefusalCode(718);
 
 pub(super) fn generated_rows() -> Vec<RefusalRow> {
@@ -2227,6 +2229,21 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             retired_by: vec![],
         },
         RefusalRow {
+            code: RefusalCode(712),
+            name: "PreferredFamilyUnsupported".into(),
+            exit: ExitCode(3),
+            retryable: false,
+            retry_after_s: None,
+            owner: "14.6".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-712".into()),
+            what: "PreferredFamilyUnsupported".into(),
+            fix_hint: "Evaluate the candidate with held-out county-cluster CRPS and MAE skill tests against both the frozen null and the training-selected inflated single member, passing all four Holm-adjusted bounds before asserting a preferred growth family (INV-GROW-14).".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
             code: RefusalCode(714),
             name: "VoiObservationModelMissing".into(),
             exit: ExitCode(3),
@@ -2252,6 +2269,21 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             docs: DocAnchor("robot-docs#FFOREST-REF-715".into()),
             what: "QmcDimensionExceeded".into(),
             fix_hint: "List at most 10 qmc_axes in priority order (fforest_core::lift::qmc::MAX_SOBOL_DIM = 10); the rest draw from keyed Philox. See §34.4 row UA-FSIM-13 for the M2 upstream ask to extend Sobol direction numbers beyond 10 dims.".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
+            code: RefusalCode(717),
+            name: "HoldoutLineageInTraining".into(),
+            exit: ExitCode(3),
+            retryable: false,
+            retry_after_s: None,
+            owner: "14.6".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-717".into()),
+            what: "HoldoutLineageInTraining".into(),
+            fix_hint: "Block the entire plot lineage of every frozen FiaHoldoutManifest pair from training, feature selection, and inflation before registering a ModelCandidateId.".into(),
             alternatives: Vec::new(),
             alt_exits: vec![],
             retired_by: vec![],

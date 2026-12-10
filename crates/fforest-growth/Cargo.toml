@@ -8,3 +8,8 @@ publish.workspace = true
 fforest-core = { path = "../fforest-core" }
 fforest-claim = { path = "../fforest-claim" }
 fforest-landbase = { path = "../fforest-landbase" }
+
+# `t-layer` (default off) enables the `PositiveOnlyFoil` negative-control kernel
+# for RECOVER-01 / testpit verification only (`INV-GROW-18`, `BD-167`, `B3D-WP-05a-47`).
+[features]
+t-layer = []

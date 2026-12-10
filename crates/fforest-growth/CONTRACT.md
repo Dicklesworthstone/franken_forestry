@@ -409,6 +409,27 @@ All 24 posterior regression tests and the example passed on the pinned
 nightly-2026-08-31 compiler. This records execution of the supplied-input slice;
 it does not close the FIA fitting, calibration or full BD-846 acceptance work.
 
+### Pure estimation core, `FMT-FITREC-1`, and `RECOVER-01` DGP (partial BD-167)
+
+`fit` (layer K1, strictly I/O-free under `xtask check-caps` rule `fit_no_io`) consumes in-memory
+S0 `FiaPairCorpus` values and returns fitted growth/mortality parameters, county-cluster CR1
+sandwich covariances (`G / (G - 1)`), and P-8 `GrowthCard` v1 envelopes bound to `GrowthFitContract`
+and `FitReceipt` (`FMT-FITREC-1`). `fit::design` keeps all live-to-live `Survivor` stems including
+nonpositive observed increments (`d1 <= d0`, `INV-GROW-18`), canonicalizes pair ordering for
+bit-identical permutation invariance, enforces `FFOREST-REF-717` on held-out lineage overlap with
+`FiaHoldoutManifest`, `FFOREST-REF-258` on mixed `volume_edition`, and `FFOREST-REF-113` on
+non-4.5 ft height protocols lacking a declared `TaperCard`. `fit::eiv` implements
+`LatentEndpointEiv` and `HurdleCensoredEiv` marginal MLE via fixed 48-node Gauss–Legendre (`D_0*`)
+and 32-node Gauss–Hermite (`ζ`) quadrature and damped analytic Newton–Raphson through `lift::det`,
+with pluggable `EndpointLaw` (`RecoverDgp` and `AdrGrow07InsideBark`). `PositiveOnlyFoil` is
+compiled solely under `cfg(any(test, feature = "t-layer"))` (default off) and never converts to
+`ProductionEstimator`. `fit::mortality` implements cloglog ML with `ln(exposure)` offset over
+FS-05 `at_risk_y` / `CensoringRecord` under `IndependentCensoring`. `fit::population` implements
+pure in-memory post-stratified `(T_g, V_g, SE)` (`n_h >= 2` or `NotEstimable`) and mixed-condition
+BA. `fit::recovery` implements the §14.8 pinned 4+3 recovery DGP (`GATE-GROW-RECOVER-01/v1`) and
+`RecoveryReport`. Live FIADB corpus compilation (`BD-166`), M-FIA (`BD-169`), 100-replicate
+`GATE-GROW-RECOVER-01` recording (`BD-168`), and `GATE-GROW-FIAEST-01` (`BD-158`) remain open.
+
 ## Public types and formats
 
 Inventory exports AgeProductCell, InventoryContext, InventoryPeriod, InventoryStock,
@@ -423,6 +444,19 @@ and per-record TreePackingAdjustment values.
 Regeneration exports StockClass, PlantingEvidence, SpeciesGroup, SurvivalRow, SurvivalTable,
 PlantingEntry, PlantingSpec, PlantingLimits, PlantingRequest, EstablishedCohort, PlantingSummary,
 PlantingReport, PreparedPlanting, PlantingError, record_id_for and prepare_planting.
+Fit exports `GrowthFitContract`, `MortalityEstimand`, `GrowthEstimand`, `GrowthEstimatorKind`,
+`HeightChangeRule`, `check_holdout_lineage`, `fit::cluster` (`Matrix`, `ParamVector`,
+`CountyScoreMap`, `Cr1Covariance`, `cr1`), `fit::contract` (`ProductionEstimator`,
+`ProductionMortalityEstimand`, `CheckedProductionContract`, `FitReceipt` under
+`derive_key("FMT-FITREC-1")`, `FittedCardEnvelope`/`FittedCard`, `FitOutcome`, `check`,
+`bind_card`, `decode_fitted_card`), `fit::design` (`TaperCard`, `GrowthDesign`, `MortalityDesign`,
+`build_growth_design`, `build_mortality_design`, `check_candidate_training_lineage`,
+`check_volume_edition_match`, `check_corpora_volume_edition`), `fit::eiv` (`EndpointLaw`,
+`D0Domain`, `EivConfig`, `GrowthFit`, `fit_latent_endpoint`, `fit_hurdle`, `quadrature_tables`),
+`fit::mortality` (`MortalityFit`, `fit_cloglog`, `survival_for_exposure`,
+`stem_likelihood_contribution`), `fit::population` (`EstimationUnitInput`, `StratumInput`,
+`PopulationEstimate`, `NotEstimable`, `estimate`, `condition_ba_ft2_ac`), and `fit::recovery`
+(`Probe`, `RecoveryDgp`, `RecoveryReport`, `report`).
 
 Inventory audit bytes use canonical P-8 JSON and BLAKE3 derive-key contexts
 FFOREST-GROWTH-INVENTORY-STATE-1, FFOREST-GROWTH-INVENTORY-INPUT-1 and
@@ -506,8 +540,13 @@ or incomplete `FMT-MEAS-1` measurement rows (`registries/measurements.toml` curr
 owner error-scale parameters so production rows fail closed);
 FFOREST-REF-715 (exit 3) refuses more than `MAX_SOBOL_DIM` (10) QMC axes (list <= 10 in priority
 order; the rest draw from keyed Philox; extending Sobol direction numbers beyond 10 dims is
-tracked at M2 in §34.4 row UA-FSIM-13, entered solely by BD-454); FFOREST-REF-718 (exit 3) refuses
-unsupported `(scope, w_world, r_stand)` belief scales (`B3D-WP-05a-15`).
+tracked at M2 in §34.4 row UA-FSIM-13, entered solely by BD-454); FFOREST-REF-717 (exit 3) refuses
+held-out lineage overlap in `FiaPairCorpus` training or candidate registration (`B3D-WP-05a-41`);
+FFOREST-REF-718 (exit 3) refuses unsupported `(scope, w_world, r_stand)` belief scales
+(`B3D-WP-05a-15`). `fit` also surfaces `FFOREST-REF-113` (exit 3) for unmapped diameter-height
+protocols without a declared taper card, `FFOREST-REF-258` (exit 6) for mixed `volume_edition`
+joins, and `FFOREST-REF-218` (exit 8) for non-production contracts, non-inch estimator/floor units,
+nonpositive `REMPER`, or malformed `GrowthCard`/`FitReceipt` payloads.
 Context mismatches use 114 (world), 119 (Landbase) and 118 (calendar/period continuity).
 
 InventoryError also names malformed/missing/duplicate cells, unsupported dimensions,

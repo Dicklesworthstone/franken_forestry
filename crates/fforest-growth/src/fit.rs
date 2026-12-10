@@ -1,9 +1,21 @@
-//! FS-04 / FS-05 fit-contract data types (§14.4, INV-GROW-18, ADR-CHARTER-01, BD-150).
+//! FS-04 / FS-05 fit-contract data types and pure estimation engine (`§14.1`, `§14.4`, `§14.8`,
+//! `INV-GROW-18`, `ADR-GROW-06`, `ADR-GROW-07`, `BD-150`, `BD-167`).
 //!
 //! Strictly I/O-free (`xtask check-caps` rule `fit_no_io`, `B3D-WP-05a-05`): no item here may
 //! reference `std::{fs,net,env,io,process}`, expose `std::path::{Path,PathBuf}` in a public
-//! signature, or import `fforest-ingest`. Compiled corpora are supplied by the caller as bytes
-//! (estimators, `PositiveOnlyFoil` gating, and inch-unit checks are owned by `BD-167`).
+//! signature, or import `fforest-ingest`. Compiled S0 [`fforest_core::data_contract::FiaPairCorpus`]
+//! values are supplied in memory by the caller.
+
+pub mod cluster;
+pub mod contract;
+pub mod design;
+pub mod eiv;
+mod math;
+pub mod mortality;
+pub mod population;
+pub mod recovery;
+
+pub use design::check_holdout_lineage;
 
 use fforest_core::canonical::{
     Canonical, Error, Value, obj, require_fields, unit_variant, variant,
@@ -276,12 +288,12 @@ impl Canonical for GrowthFitContract {
 mod tests {
     use super::*;
     use fforest_core::canonical::{from_bytes, to_bytes};
-    use fforest_core::units::{BasisSet, MeasUnit};
+    use fforest_core::units::BasisSet;
 
     fn inches(v: f64) -> QtyValue {
         QtyValue {
             v,
-            unit: MeasUnit(1),
+            unit: fforest_core::data_contract::FIA_UNIT_INCHES,
             bases: BasisSet::new(),
         }
     }

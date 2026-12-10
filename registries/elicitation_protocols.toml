@@ -1,0 +1,8 @@
+# registries/elicitation_protocols.toml: FMT-ELICIT-1 elicitation protocols (§15.4, BD-171, B3D-WP-05a-75), §30.6 TOML subset.
+# Human-only expert elicitation protocols keyed by S0 RuleId; agent drafts stay quarantined Assertions (§28.12, §29.4).
+
+[[protocol]]
+id = "fs1-response-v1"
+method = "individual-interval-hull"
+min_experts = 3
+quantiles = ["0.05", "0.95"]

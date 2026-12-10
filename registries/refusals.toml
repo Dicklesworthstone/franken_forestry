@@ -2790,7 +2790,12 @@ retired_by = []
 code = "FFOREST-REF-620"
 name = "MemberWithoutAdmission: truth member without admission record"
 exit = 3
+retryable = false
 owner = "27.18"
+docs = "robot-docs#FFOREST-REF-620"
+what = "MemberWithoutAdmission: truth member without admission record"
+fix_hint = "Register an admission record for the truth member or pair distinct observation-law specs with a real law change (law_changed == true) before running mismatch checks."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]

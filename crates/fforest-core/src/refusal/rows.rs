@@ -3,7 +3,7 @@ use super::{DocAnchor, ExitCode, RefusalCode, RefusalRow};
 
 pub const OWNED_CODES: &[u16] = &[
     101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 113, 114, 115, 116, 117, 118, 119, 120,
-    121, 122, 123, 130, 131, 132, 134, 135, 136, 138, 143, 157, 160, 161, 165, 167, 210, 211, 212, 213,
+    121, 122, 123, 130, 131, 132, 134, 135, 136, 138, 140, 141, 142, 143, 144, 146, 157, 160, 161, 165, 167, 210, 211, 212, 213,
     214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232,
     233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 251, 252, 253,
     254, 255, 256, 257, 258, 259, 260, 261, 262, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273,
@@ -64,7 +64,12 @@ pub const REF_134: RefusalCode = RefusalCode(134);
 pub const REF_135: RefusalCode = RefusalCode(135);
 pub const REF_136: RefusalCode = RefusalCode(136);
 pub const REF_138: RefusalCode = RefusalCode(138);
+pub const REF_140: RefusalCode = RefusalCode(140);
+pub const REF_141: RefusalCode = RefusalCode(141);
+pub const REF_142: RefusalCode = RefusalCode(142);
 pub const REF_143: RefusalCode = RefusalCode(143);
+pub const REF_144: RefusalCode = RefusalCode(144);
+pub const REF_146: RefusalCode = RefusalCode(146);
 pub const REF_157: RefusalCode = RefusalCode(157);
 pub const REF_160: RefusalCode = RefusalCode(160);
 pub const REF_161: RefusalCode = RefusalCode(161);
@@ -609,6 +614,51 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             retired_by: vec![],
         },
         RefusalRow {
+            code: RefusalCode(140),
+            name: "IllegalActionSequence".into(),
+            exit: ExitCode(3),
+            retryable: false,
+            retry_after_s: None,
+            owner: "15.6".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-140".into()),
+            what: "IllegalActionSequence".into(),
+            fix_hint: "Reorder regime actions into a monotone feasible sequence, establish the stand before thinning or harvesting, and keep action age windows within the rule edition bounds (ADR-REG-02).".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
+            code: RefusalCode(141),
+            name: "RegenerationOmitted".into(),
+            exit: ExitCode(3),
+            retryable: false,
+            retry_after_s: None,
+            owner: "15.6".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-141".into()),
+            what: "RegenerationOmitted".into(),
+            fix_hint: "Schedule a Regenerate action within the rule edition's required regeneration window after every FinalHarvest (OPEN-REG-3).".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
+            code: RefusalCode(142),
+            name: "TriggerUnobservable".into(),
+            exit: ExitCode(3),
+            retryable: false,
+            retry_after_s: None,
+            owner: "15.6".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-142".into()),
+            what: "TriggerUnobservable".into(),
+            fix_hint: "Trigger only on an admitted actor-accessible stand observable (ba_ft2_ac, tpa, qmd_in, sdi_reineke via CruisePlot) with a positive max_vintage_d, never on sealed truth or an unsupported source (INV-REG-2).".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
             code: RefusalCode(143),
             name: "NoResponseCard".into(),
             exit: ExitCode(3),
@@ -619,6 +669,36 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             docs: DocAnchor("robot-docs#FFOREST-REF-143".into()),
             what: "NoResponseCard".into(),
             fix_hint: "Supply an applicable admitted ResponseCard covering this treatment kind before assimilating or prescribing the treatment (INV-REG-5).".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
+            code: RefusalCode(144),
+            name: "MissingHoldColumn".into(),
+            exit: ExitCode(3),
+            retryable: false,
+            retry_after_s: None,
+            owner: "15.6".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-144".into()),
+            what: "MissingHoldColumn".into(),
+            fix_hint: "Include a lawful hold/defer outside option (or the required mandatory action where hold/defer is illegal) and declare a WastePolicy on every FinalHarvest (ADR-REG-05, INV-REG-3).".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
+            code: RefusalCode(146),
+            name: "RuleEditionUnknown".into(),
+            exit: ExitCode(3),
+            retryable: false,
+            retry_after_s: None,
+            owner: "15.6".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-146".into()),
+            what: "RuleEditionUnknown".into(),
+            fix_hint: "Cite a declared synthetic edition in a Sim world (Assumed), or register the rule edition before checking regimes in Replay, Shadow, or Real worlds (OPEN-REG-3).".into(),
             alternatives: Vec::new(),
             alt_exits: vec![],
             retired_by: vec![],

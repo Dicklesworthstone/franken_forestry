@@ -82,10 +82,10 @@ fn generated_rows_equal_the_checked_catalogue() {
     let parsed =
         parse_owned_catalogue(include_str!("../../../../registries/refusals.toml")).unwrap();
     assert_eq!(parsed, catalogue());
-    assert_eq!(parsed.len(), 142);
+    assert_eq!(parsed.len(), 147);
     assert_eq!(
         parsed.iter().filter(|r| r.retired_by.is_empty()).count(),
-        141
+        146
     );
     assert_eq!(
         parsed
@@ -244,7 +244,12 @@ fn specialized_growth_conservation_rows_are_complete_and_remain_distinct() {
                 .is_err()
         );
     }
+    assert_eq!(code(140), REF_140);
+    assert_eq!(code(141), REF_141);
+    assert_eq!(code(142), REF_142);
     assert_eq!(code(143), REF_143);
+    assert_eq!(code(144), REF_144);
+    assert_eq!(code(146), REF_146);
     assert_eq!(code(700), REF_700);
     assert_eq!(code(701), REF_701);
     assert_eq!(code(702), REF_702);
@@ -260,7 +265,12 @@ fn specialized_growth_conservation_rows_are_complete_and_remain_distinct() {
     assert_eq!(code(715), REF_715);
     assert_eq!(code(717), REF_717);
     assert_eq!(code(718), REF_718);
+    assert_eq!(Refusal::at(REF_140, "regime.sequence").unwrap().exit().0, 3);
+    assert_eq!(Refusal::at(REF_141, "regime.regen").unwrap().exit().0, 3);
+    assert_eq!(Refusal::at(REF_142, "regime.trigger").unwrap().exit().0, 3);
     assert_eq!(Refusal::at(REF_143, "growth.response_card").unwrap().exit().0, 3);
+    assert_eq!(Refusal::at(REF_144, "regime.hold_or_waste").unwrap().exit().0, 3);
+    assert_eq!(Refusal::at(REF_146, "regime.edition").unwrap().exit().0, 3);
     assert_eq!(Refusal::at(REF_700, "growth.validity").unwrap().exit().0, 3);
     assert_eq!(Refusal::at(REF_702, "growth.partial_cycle").unwrap().exit().0, 3);
     assert_eq!(Refusal::at(REF_703, "growth.contrast").unwrap().exit().0, 3);

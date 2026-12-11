@@ -1,7 +1,7 @@
 # fforest-market::regime contract
 
-Status: §15.4–§15.8 regime types, closed `ObservedQuantity` table, digest-checked synthetic Sim rule editions (`editions_sim.json`), legality checker (`FFOREST-REF-140/141/142/144/146`), response-card class-key/box admission (`FFOREST-REF-143`, partial BD-181), `KILL-REG-LEGAL` frozen reviewed-library fallback, `GATE-REG-LEGAL-01` 60 hand-authored legality dispositions (`BD-182`), and `FMT-REGIME-1` P-8 codec exist alongside supplied physical compilation (partial BD-181). Formal §0.4 completion and registered-host `FMT-GATEREC-1` gate export remain open.
-Determinism: `types`, `legality`, `admission`, `gate_legal`, and `fmt_regime` are exact deterministic P-8/BLAKE3/SHA-256 (with `L-02` `det::pow` for the 95% bound); `physical` is deterministic supplied floating growth on one ISA with no exact or portable floating guarantee.
+Status: §15.3–§15.8 and §16.4 regime types, closed `ObservedQuantity` table, digest-checked synthetic Sim rule editions (`editions_sim.json`), legality checker (`FFOREST-REF-140/141/142/144/146`), response-card class-key/box admission (`FFOREST-REF-143`), `slate` (`ExecutableBaseline`, `AnalyticalComparator`, `StandRegimeSlate`), `ADR-REG-01` `RegimeColumn` compilation (`compile_regime_columns`, `FFOREST-REF-145` `UndebitedYield`, `INV-REG-4/5/6/8`), `KILL-REG-LEGAL` frozen reviewed-library fallback, `GATE-REG-LEGAL-01` 60 hand-authored legality dispositions (`BD-182`), and `FMT-REGIME-1` P-8 codec exist alongside supplied physical compilation (`BD-181`). Formal §0.4 completion, executable slate scheduling (`BD-183`), registered CLI verbs (`BD-186`), and registered-host `FMT-GATEREC-1` gate export remain open.
+Determinism: `types`, `legality`, `admission`, `slate`, `gate_legal`, and `fmt_regime` are exact deterministic P-8/BLAKE3/SHA-256 (with `L-02` `det::pow` for the 95% bound); `compile` and `physical` execute deterministic floating growth and thinning on one ISA with canonical P-8/BLAKE3 column and terminal-state digests and deterministic `fforest-core::rand` observation noise (`INV-REG-8`).
 
 ## Purpose, layer, closure and unlock
 
@@ -65,6 +65,26 @@ dispositions loaded by `gate_legal::fixtures` (which imports zero compiler/regim
 synthetic Sim editions (`editions_gate.json`, `rule_texts.json`, `EvidenceClass::Assumed`) and verifying the frozen
 `KILL-REG-LEGAL` reviewed library under `docs/delivery/gates/GATE-REG-LEGAL-01/library/`.
 
+### §16.4 slate enums and §15.3/§15.4 `RegimeColumn` compiler (`BD-181`)
+
+`slate` defines §16.4 `ExecutableBaseline` (`LawfulHold(RegimeId)`, `MinimumComplianceAction(RegimeId)`),
+`AnalyticalComparator` (`InfeasibleHold { regime, barred_by }`, `CustomNonExecutable { regime, reason }`),
+and constructor-checked `StandRegimeSlate` (`B3D-WP-05b-12`, `ADR-REG-05`, `INV-REG-3`), keeping illegal holds
+strictly out of executable baselines/candidates and verifying spec digests and rule-edition consistency.
+`compile` exposes `StandBeliefRef`, `OpeningEvent` (using `fforest_landbase::coverage::OpeningKind`), `CashItem`,
+`CashEvent` (`QtyValue`), `ValidityReport`, `TerminalStateDigest` (`StandSliceRef` + `StandMeta` P-8 digest per
+`B3D-WP-05a-06`), `RegimeColumn`, `CompileReport`, `ObservationNoiseKey`, `shared_observation_unit_noise`
+(`INV-REG-8`), `SimulatedObservation`, `RecordedObservationRead`, `YieldClaimOverride`, `AnnualGrowthRates`,
+`StandCompileInput`, `CompileContext`, and `compile_regime_columns`. Each `(stand, r)` column runs through
+`fforest-growth::{state, cards, harvest, projection, regen}` and `fforest-landbase::LandbaseView::stand_footprint`,
+checking thinning release boxes (`ADR-GROW-11`, `OPEN-GROW-17`) and repeated-dose saturation (`B3D-WP-05a-77`)
+before committing cuts, combining thinning release via `apply_thinning_response` (`B3D-WP-05a-76`), batching
+same-date `Plant` actions into one `PlantingSpec` sorted by `(species, step_idx)` (`B3D-WP-05b-24`, `B3D-LEAD-21e`),
+emitting reforestation `ObligationRef` hard constraints (`INV-REG-6`), omitting final-harvest columns without
+refusal when `stand_footprint` is `Unknown(NoEvidence)` (`B3D-FINAL-23`), and refusing `FFOREST-REF-145`
+(`UndebitedYield`, exit 3) whenever an external final-harvest yield claim disagrees with kernel-debited removals
+(`INV-REG-4`).
+
 ### Supplied physical compilation (partial BD-181)
 
 PhysicalRegimeSpec, SiteBoundary, ScheduledAction, PhysicalAction, PhysicalSource and SuppliedGrowthTerms
@@ -121,6 +141,8 @@ Derived ceiling and retains the limits of supplied growth and survival inputs.
   `B3D-WP-05b-14`).
 - `FFOREST-REF-144` (`MissingHoldColumn`, exit 3): missing lawful hold/defer (or mandatory action where hold
   is illegal) or omitted `WastePolicy` on `FinalHarvest`.
+- `FFOREST-REF-145` (`UndebitedYield`, exit 3): external final-harvest yield claim disagrees with kernel-debited
+  tree-list removals or claims positive yield without a debited harvest (`INV-REG-4`, `BD-181`).
 - `FFOREST-REF-146` (`RuleEditionUnknown`, exit 3): unknown rule edition, synthetic edition outside
   `WorldKind::Sim`, or spec outside `docs/delivery/gates/GATE-REG-LEGAL-01/library/manifest.json` when its
   family is killed by `KILL-REG-LEGAL`.
@@ -133,25 +155,37 @@ failure. Unsupported Exact/BitwisePortable execution requirements are rejected f
 ## No claims
 
 No calibrated growth, treatment authority, real-world/jurisdiction rule editions, registered-host `FMT-GATEREC-1`
-export (`docs/delivery/gates/GATE-REG-LEGAL-01/<digest>.json`), full `RegimeColumn` product-envelope compilation
-(`BD-181`), executable slate (`BD-183`), automatic merchandising, owner cash, solver certificate, or registered CLI
-verb (`BD-186`, `e2e/regime_verbs.sh`) is supplied here. `BD-180`, `BD-181`, and `BD-182` remain open; no beads are
-closed by these partial slices.
+export (`docs/delivery/gates/GATE-REG-LEGAL-01/<digest>.json`), schedule-level multi-stand slate assembly
+(`BD-183`), full `FMT-ENVELOPE-1` merchandising/bucking integration (`BD-200`), automatic owner cash pricing
+(`BD-184`), solver certificate, or registered CLI verb (`BD-186`, `e2e/regime_verbs.sh`) is supplied here.
+`BD-180`, `BD-181`, and `BD-182` remain open; no beads are closed by these partial slices.
 
 ## Stack, lifts and analogues
 
-Uses fforest-core, fforest-claim and fforest-growth; no franken-stack crate directly,
+Uses fforest-core, fforest-claim, fforest-landbase, and fforest-growth; no franken-stack crate directly,
 and no lift or analogue row.
 
 ## Verbs and gates
 
-`cargo test -p fforest-market --lib regime::` covers all 16 `BD-180` legality/codec tests and all 13 `BD-182`
-`GATE-REG-LEGAL-01` unit/property tests (`legal01_sixty_specs_thirty_thirty`, `legal01_each_family_present`,
-`legal01_legal_accepted`, `legal01_illegal_family_code_exit3`, `legal01_mandatory_action_only_cases`,
-`legal01_misdisposition_logs_kill_per_family`, `legal01_dispositions_independent_of_compiler`,
-`legal01_specs_cite_synthetic_editions`, `legal01_missing_card_class_key_coverage`,
-`legal01_plant_steps_name_species`, `legal01_killed_family_runs_only_manifest_specs`, `legal01_bound_kat`, and
-`legal01_order_invariance_property`). `cargo test -p fforest-market --release --lib -- --ignored gate_reg_legal_01`
+`cargo test -p fforest-market --lib regime::` covers all 16 `BD-180` legality/codec tests, all 19 `BD-181`
+`RegimeColumn` / `slate` unit & metamorphic tests (`no_card_refused`, `undebited_yield_refused`,
+`lawful_outside_option_or_mandatory_action_present`, `illegal_hold_barred_from_executable_slate`,
+`columns_regenerate_bitwise`, `obligations_emitted_as_constraints`, `observation_noise_shared_across_policies`,
+`latest_observation_within_vintage_or_defer`, `thin_release_residual_over_reference_no_double_count`,
+`assumed_card_sim_only`, `no_card_covers_class_key_refused`, `two_species_plant_stages_two_records`,
+`whole_stand_opening_footprint_from_landbase`, `opening_without_footprint`,
+`terminal_state_is_slice_plus_standmeta_digest`, `slate_enums_match_16_4`,
+`metamorphic_removing_treatment_changes_only_fired_stand`, `empty_release_support_refuses_thin_143_open_grow_17`,
+`slate_rejects_tampered_spec_and_cross_edition_candidate`),
+and all 16 `BD-182` `GATE-REG-LEGAL-01` unit/property/regression tests (`legal01_sixty_specs_thirty_thirty`,
+`legal01_each_family_present`, `legal01_legal_accepted`, `legal01_illegal_family_code_exit3`,
+`legal01_mandatory_action_only_cases`, `legal01_misdisposition_logs_kill_per_family`,
+`legal01_dispositions_independent_of_compiler`, `legal01_specs_cite_synthetic_editions`,
+`legal01_missing_card_class_key_coverage`, `legal01_plant_steps_name_species`,
+`legal01_killed_family_runs_only_manifest_specs`, `legal01_bound_kat`, `legal01_order_invariance_property`,
+`legal01_killed_family_blocks_cross_family_manifest_spec`,
+`legal01_missing_age_not_fabricated_on_observed_trigger`, `legal01_kill_assessment_order_invariant_multi_spec`).
+`cargo test -p fforest-market --release --lib -- --ignored gate_reg_legal_01`
 executes the full 60-spec `GATE-REG-LEGAL-01` test and emits canonical `GATE_MEASURE_JSON` / `GATE_RESULTS_JSON`;
 `e2e/regime_legal.sh` runs `register_legal01_run_slot`, all 60 specs via `examples/regime_legal_probe.rs`, and the
 `KILL-REG-LEGAL` library check. `cargo test -p fforest-market --test physical_regime`

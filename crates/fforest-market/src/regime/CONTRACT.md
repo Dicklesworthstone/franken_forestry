@@ -1,6 +1,6 @@
 # fforest-market::regime contract
 
-Status: §15.3–§15.8 and §16.4 regime types, closed `ObservedQuantity` table, digest-checked synthetic Sim rule editions (`editions_sim.json`), legality checker (`FFOREST-REF-140/141/142/144/146`), response-card class-key/box admission (`FFOREST-REF-143`), K3 `slate` (`ExecutableBaseline`, `AnalyticalComparator`, `StandRegimeSlate`), `ADR-REG-01` `RegimeColumn` compilation (`compile_regime_columns`, `FFOREST-REF-145` `UndebitedYield`, `INV-REG-4/5/6/8`), `compare` (`RegimeComparison`, `ContrastVerdict`, `FlipQuantity`, `FlipThreshold`, `CompiledRegimeArm`, `INV-REG-7`, `BD-184`), `KILL-REG-LEGAL` frozen reviewed-library fallback, `GATE-REG-LEGAL-01` 60 hand-authored legality dispositions (`BD-182`), and `FMT-REGIME-1` P-8 codec exist alongside supplied physical compilation (`BD-181`). Formal §0.4 completion, `GATE-REG-SEARCH-01` (`BD-183`), `GATE-REG-KA-01` (`BD-185`), registered CLI verbs (`BD-186`), and registered-host `FMT-GATEREC-1` gate export remain open.
+Status: §15.3–§15.8 and §16.4 regime types, closed `ObservedQuantity` table, digest-checked synthetic Sim rule editions (`editions_sim.json`), legality checker (`FFOREST-REF-140/141/142/144/146`), response-card class-key/box admission (`FFOREST-REF-143`), K3 `slate` (`ExecutableBaseline`, `AnalyticalComparator`, `StandRegimeSlate`), `ADR-REG-01` `RegimeColumn` compilation (`compile_regime_columns`, `FFOREST-REF-145` `UndebitedYield`, `INV-REG-4/5/6/8`), `compare` (`RegimeComparison`, `ContrastVerdict`, `FlipQuantity`, `FlipThreshold`, `CarryChoice`/`FFOREST-REF-147`, `CompiledRegimeArm`, `INV-REG-7`, `BD-184`), `search` (`ADR-REG-07` `RegimeGrammar`, `RegimeSearchReport`, `FFOREST-REF-139` `GrammarTooLarge`, nested `16/32/64` race, disjoint `64`-draw holdout, deterministic Holm-Bonferroni screening; `BD-183`/`BD-186`), `KILL-REG-LEGAL` frozen reviewed-library fallback, `GATE-REG-LEGAL-01` (`BD-182`), `GATE-REG-KA-01` integration suite (`BD-185`), `GATE-REG-SEARCH-01` integration suite (`BD-183`), and `FMT-REGIME-1` P-8 codec exist alongside supplied physical compilation (`BD-181`). Formal §0.4 completion, `BD-735` `KA-ADV-INTERIOR` cross-check, registered CLI verbs + E2E scripts (`BD-186`), and registered-host `FMT-GATEREC-1` gate exports remain open.
 Determinism: `types`, `legality`, `admission`, `slate`, `compare`, `gate_legal`, and `fmt_regime` are exact deterministic P-8/BLAKE3/SHA-256/WideFrac (with `L-02` `det::pow` for the 95% bound); `compile`, `CompiledRegimeArm`, and `physical` execute deterministic floating growth and thinning on one ISA with canonical P-8/BLAKE3 column and terminal-state digests and deterministic `fforest-core::rand` observation noise (`INV-REG-8`).
 
 ## Purpose, layer, closure and unlock
@@ -148,7 +148,9 @@ Derived ceiling and retains the limits of supplied growth and survival inputs.
 
 ## Refusals
 
-`legality::check` and `fmt_regime` emit catalogue-backed S0 refusals:
+`legality::check`, `fmt_regime`, `compare`, and `search` emit catalogue-backed S0 refusals:
+- `FFOREST-REF-139` (`GrammarTooLarge`, exit 2): `RegimeGrammar` expands to more than `4,096` specifications
+  (`ADR-REG-07`, `BD-183`/`BD-186`).
 - `FFOREST-REF-140` (`IllegalActionSequence`, exit 3): non-monotone sequence, infeasible age window,
   thin/harvest before establishment, zero planting dose, invalid retention share, or unlawful `Defer`.
 - `FFOREST-REF-141` (`RegenerationOmitted`, exit 3): missing or overdue `Regenerate` after `FinalHarvest`.
@@ -164,6 +166,8 @@ Derived ceiling and retains the limits of supplied growth and survival inputs.
 - `FFOREST-REF-146` (`RuleEditionUnknown`, exit 3): unknown rule edition, synthetic edition outside
   `WorldKind::Sim`, or spec outside `docs/delivery/gates/GATE-REG-LEGAL-01/library/manifest.json` when its
   family is killed by `KILL-REG-LEGAL`.
+- `FFOREST-REF-147` (`CarryUnstated`, exit 2): `regime compare` or LEV request omits explicit
+  `--carry included|excluded` (`ADR-REG-06`, `BD-185`).
 - `FFOREST-REF-218` (`DigestMismatch`, exit 8 / malformed wire or wrong `Observed.at` unit / tampered
   `spec.id` / tampered `editions_sim.json`).
 
@@ -173,11 +177,12 @@ failure. Unsupported Exact/BitwisePortable execution requirements are rejected f
 ## No claims
 
 No calibrated growth, treatment authority, real-world/jurisdiction rule editions, registered-host `FMT-GATEREC-1`
-export (`docs/delivery/gates/GATE-REG-LEGAL-01/<digest>.json`), `GATE-REG-SEARCH-01` (`BD-183`), `GATE-REG-KA-01`
-(`BD-185`), full `FMT-ENVELOPE-1` merchandising/bucking integration (`BD-200`), automatic owner cash pricing
-(LEV remains strictly in K4 `fforest-market::value` per `ADR-REG-06`), solver certificate, or registered CLI verb
-(`BD-186`, `e2e/regime_verbs.sh`) is supplied here. `BD-180`, `BD-181`, `BD-182`, and `BD-184` remain open; no
-beads are closed by these partial slices.
+export (`docs/delivery/gates/GATE-REG-{LEGAL,KA,SEARCH}-01/<digest>.json`), `BD-735` frozen `KA-ADV-INTERIOR`
+case cross-check, full `FMT-ENVELOPE-1` merchandising/bucking integration (`BD-200`), automatic owner cash pricing
+(LEV remains strictly in K4 `fforest-market::value` per `ADR-REG-06`), solver certificate, async CLI job runner
+(`search01_runs_as_async_job`, `e2e/regime_search.sh`, `e2e/regime_ka.sh`), or registered CLI verb (`BD-186`,
+`e2e/regime_verbs.sh`) is supplied here. `BD-180`, `BD-181`, `BD-182`, `BD-183`, `BD-184`, `BD-185`, and `BD-186`
+remain open; no beads are closed by these partial slices.
 
 ## Stack, lifts and analogues
 
@@ -216,11 +221,15 @@ and all 16 `BD-182` `GATE-REG-LEGAL-01` unit/property/regression tests (`legal01
 `cargo test -p fforest-market --release --lib -- --ignored gate_reg_legal_01`
 executes the full 60-spec `GATE-REG-LEGAL-01` test and emits canonical `GATE_MEASURE_JSON` / `GATE_RESULTS_JSON`;
 `e2e/regime_legal.sh` runs `register_legal01_run_slot`, all 60 specs via `examples/regime_legal_probe.rs`, and the
-`KILL-REG-LEGAL` library check. `cargo test -p fforest-market --test physical_regime`
+`KILL-REG-LEGAL` library check. `cargo test -p fforest-market --test gate_reg_ka_01` covers 16 `BD-185` `GATE-REG-KA-01` exact-rational checks
+and `-- --ignored gate_reg_ka_01` runs the full deterministic gate target; `cargo test -p fforest-market --test
+gate_reg_search_01` covers 11 `BD-183` `GATE-REG-SEARCH-01` checks (including the 200×256 null simulation under
+`GATE-REG-SEARCH-01/20261128`, `-$100/ac` holdout plant, and `98,816` spec-draw count) and `-- --ignored
+gate_reg_search_01` runs the gate target. `cargo test -p fforest-market --test physical_regime`
 covers continuous thin/grow/cut/plant/grow accounting, fresh residual callbacks, mixed-stock establishment,
 repeated cuts, downstream merchandising without another debit, late failure, source timing, obligations,
 resource stops and cancellation. `cargo run -p fforest-market --example physical_rotation` is a synthetic example.
-`e2e/regime_verbs.sh` remains deferred to `BD-186`.
+`e2e/regime_verbs.sh`, `e2e/regime_ka.sh`, and `e2e/regime_search.sh` remain deferred to `BD-186`.
 
 ## Split or retirement
 

@@ -1,4 +1,5 @@
-//! Silvicultural regimes (§15.3–§15.8, §16.4, `BD-180`, `BD-181`, `BD-182`, `BD-184`).
+//! Silvicultural regimes (§15.3–§15.8, §16.4, `BD-180`, `BD-181`, `BD-182`, `BD-183`, `BD-184`,
+//! `BD-185`, `BD-186`).
 //!
 //! - [`types`]: §15.4 regime specifications, closed M0–M1 `ObservedQuantity` vocabulary, and
 //!   receipt-gated cash-line admission (`INV-REG-1`, `INV-REG-2`, `INV-REG-3`).
@@ -11,14 +12,18 @@
 //! - [`compile`]: §15.3/§15.4 `ADR-REG-01` `RegimeColumn` compilation through the growth kernel
 //!   (`BD-181`, `FFOREST-REF-145` `UndebitedYield`, `INV-REG-4/5/6/8`).
 //! - [`compare`]: §15.4 `RegimeComparison`, `ContrastVerdict`, `FlipQuantity`, `FlipThreshold`,
-//!   and `CompiledRegimeArm` (`BD-184`, `INV-REG-7`, `ADR-REG-03`, `ADR-REG-06`).
+//!   `CarryChoice` (`FFOREST-REF-147`), and `CompiledRegimeArm` (`BD-184`, `INV-REG-7`,
+//!   `ADR-REG-03`, `ADR-REG-06`).
+//! - [`search`]: §15.3/§15.4 `ADR-REG-07` legal-first paired regime search (`RegimeGrammar`,
+//!   `RegimeSearchReport`, nested `16/32/64` race, disjoint `64`-draw holdout, Holm at `0.05`,
+//!   `FFOREST-REF-139` `GrammarTooLarge`; `BD-183`/`BD-186`).
 //! - [`gate_legal`]: `GATE-REG-LEGAL-01` 60 hand-authored legality dispositions and independent
 //!   fixture loader (`BD-182`).
 //! - [`fmt_regime`]: `FMT-REGIME-1` P-8 canonical JSON codec and domain-separated digests.
 //! - [`physical`]: supplied physical regime compilation (`BD-181`).
 //!
-//! Executable slate scheduling (`BD-183`), `GATE-REG-KA-01` (`BD-185`), registered CLI verbs
-//! (`BD-186`), and registered-host `FMT-GATEREC-1` exports remain separate open work.
+//! Registered CLI verbs (`BD-186`), `BD-735` `KA-ADV-INTERIOR` cross-check, E2E verb scripts, and
+//! registered-host `FMT-GATEREC-1` exports remain separate open work.
 
 pub mod admission;
 pub mod compare;
@@ -27,6 +32,7 @@ pub mod fmt_regime;
 pub mod gate_legal;
 pub mod legality;
 pub mod physical;
+pub mod search;
 pub mod slate;
 pub mod types;
 
@@ -37,11 +43,21 @@ pub use admission::{
     compile_admit_with_kill_switch,
 };
 pub use compare::{
-    AgeGrossFlip, AgeGrossInput, CompiledRegimeArm, CompiledRegimeArmConfig, ContrastVerdict,
-    CopiedK1Flip, FLIP_THRESHOLD_BASIS_DOMAIN, FlipQuantity, FlipThreshold,
+    AgeGrossFlip, AgeGrossInput, CarryChoice, CompiledRegimeArm, CompiledRegimeArmConfig,
+    ContrastVerdict, CopiedK1Flip, FLIP_THRESHOLD_BASIS_DOMAIN, FlipQuantity, FlipThreshold,
     REGIME_COMPARISON_DOMAIN, RegimeComparison, bind_flip_margins, build_regime_comparison,
     check_full_domain_sign_enclosure, compare_regimes_via_growth, flip_age_gross, flip_mortality_k,
-    flip_response_band, inherit_verdict, round_wide_frac_cents_half_even,
+    flip_response_band, inherit_verdict, require_carry_choice, round_wide_frac_cents_half_even,
+};
+pub use search::{
+    AdvantageMean, FULL_GRAMMAR_SPEC_DRAWS, GATE_REG_SEARCH_01_SEED_DOMAIN, GrammarStepOptions,
+    HOLDOUT_DRAWS, HOLM_ALPHA, MAX_FINALISTS, MAX_GRAMMAR_SPECS, RACE_STAGE_1_DRAWS,
+    RACE_STAGE_2_DRAWS, RACE_STAGE_3_DRAWS, REGIME_GRAMMAR_DOMAIN, REGIME_SEARCH_HOLDOUT_DOMAIN,
+    REGIME_SEARCH_REPORT_DOMAIN, REGIME_SEARCH_SET_DOMAIN, RegimeGrammar, RegimeSearchConfig,
+    RegimeSearchOutcome, RegimeSearchReport, SearchAdvantageEvaluator, TStatistic, UnitUniform,
+    compare_race_order, derive_dgp_stream_key, derive_holdout_seed_root,
+    derive_search_realization_set, det_standard_normal_quantile, draw_standard_normal,
+    expand_grammar, expanded_grammar_count, run_regime_search, student_t_two_sided_p,
 };
 pub use compile::{
     AnnualGrowthRates, CashEvent, CashItem, CompileContext, CompileReport, OBS_NOISE_DOMAIN,

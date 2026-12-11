@@ -512,21 +512,75 @@ impl ControlC1Outcome {
     }
 }
 
-/// Evaluate planted case **P1**: 250 ft³ realized Sawlog harvest with its `HarvestBooking`
-/// removed (`B3D-WP-05a-99`, residual `-250` -> `FFOREST-REF-711` exit 3).
+fn json_str<'a>(val: &'a Value, key: &str, loc: &str) -> Result<&'a str, Refusal> {
+    val.get(key)
+        .and_then(Value::as_str)
+        .ok_or_else(|| ref_218(loc))
+}
+
+fn json_i128(val: &Value, key: &str, loc: &str) -> Result<i128, Refusal> {
+    val.get(key)
+        .and_then(Value::as_int)
+        .ok_or_else(|| ref_218(loc))
+}
+
+fn json_witness7(val: &Value, key: &str, loc: &str) -> Result<[f64; 7], Refusal> {
+    let arr = match val.get(key) {
+        Some(Value::Array(items)) if items.len() == 7 => items,
+        _ => return Err(ref_218(loc)),
+    };
+    let mut out = [0.0_f64; 7];
+    for (slot, item) in out.iter_mut().zip(arr.iter()) {
+        *slot = match item {
+            Value::Int(n) => *n as f64,
+            Value::Float(f) => *f,
+            _ => return Err(ref_218(loc)),
+        };
+    }
+    Ok(out)
+}
+
+fn json_acres(val: &Value, loc: &str) -> Result<ExactQty, Refusal> {
+    let mantissa = json_i128(val, "acres_mantissa", loc)?;
+    let scale = u8::try_from(json_i128(val, "acres_scale", loc)?).map_err(|_| ref_218(loc))?;
+    Ok(ExactQty::new(mantissa, scale, UNIT_ACRE))
+}
+
+fn json_period(val: &Value, loc: &str) -> Result<(i32, Period), Refusal> {
+    let year = i32::try_from(json_i128(val, "period_from_year", loc)?).map_err(|_| ref_218(loc))?;
+    let years = u8::try_from(json_i128(val, "period_years", loc)?).map_err(|_| ref_218(loc))?;
+    let period = Period::new(ts(year, 1, 1), years).map_err(|_| ref_218(loc))?;
+    Ok((year, period))
+}
+
+/// Evaluate planted case **P1** from canonical P-8 fixture JSON: realized Sawlog harvest with its
+/// `HarvestBooking` removed (`B3D-WP-05a-99`, residual `-250` -> `FFOREST-REF-711` exit 3).
 #[allow(clippy::result_large_err)]
-pub fn evaluate_planted_p1() -> Result<PlantedCaseOutcome, Refusal> {
-    let p = Period::new(ts(2026, 1, 1), 1).map_err(|_| ref_218("growth.gate_roll.p1.period"))?;
-    let saw = make_cell("GATE-P1", 4, ProductClass::Sawlog);
+pub fn evaluate_planted_p1_from_json(fixture_json: &str) -> Result<PlantedCaseOutcome, Refusal> {
+    let fx = canonical::decode(fixture_json.trim().as_bytes())
+        .map_err(|_| ref_218("growth.gate_roll.p1.fixture_decode"))?;
+    let stand = json_str(&fx, "stand", "growth.gate_roll.p1.stand")?;
+    let (year, p) = json_period(&fx, "growth.gate_roll.p1.period")?;
+    let acres = json_acres(&fx, "growth.gate_roll.p1.acres")?;
+    let w = json_witness7(&fx, "witness", "growth.gate_roll.p1.witness")?;
+    let expected_code = u16::try_from(json_i128(&fx, "expected_code", "growth.gate_roll.p1.code")?)
+        .map_err(|_| ref_218("growth.gate_roll.p1.code"))?;
+    let expected_exit = u8::try_from(json_i128(&fx, "expected_exit", "growth.gate_roll.p1.exit")?)
+        .map_err(|_| ref_218("growth.gate_roll.p1.exit"))?;
+    let expected_res_units =
+        json_i128(&fx, "expected_residual_units", "growth.gate_roll.p1.expected_residual")?;
+    let clean_harvest_units = -expected_res_units;
+
+    let saw = make_cell(stand, 4, ProductClass::Sawlog);
     let cw = CellWitness {
         cell: saw.clone(),
         period: p,
-        w: [1000.0, 80.0, 20.0, 250.0, 0.0, 0.0, 810.0],
+        w,
     };
     let clean_booking = HarvestBooking {
         cell: saw.clone(),
-        at: ts(2026, 6, 1),
-        quantity: q_units(250),
+        at: ts(year, 6, 1),
+        quantity: q_units(clean_harvest_units),
         source: case_digest("p1", "harvest-250"),
         supersedes: None,
     };
@@ -535,7 +589,7 @@ pub fn evaluate_planted_p1() -> Result<PlantedCaseOutcome, Refusal> {
     let (clean_rows, _) = roll_forward(
         &[],
         std::slice::from_ref(&cw),
-        acres_one(),
+        acres,
         &[clean_booking],
         &[],
         &[],
@@ -543,7 +597,7 @@ pub fn evaluate_planted_p1() -> Result<PlantedCaseOutcome, Refusal> {
     verify_commit(&clean_rows)?;
 
     // Planted P1: remove the HarvestBooking, leave model witness untouched.
-    let (planted_rows, _) = roll_forward(&[], &[cw], acres_one(), &[], &[], &[])?;
+    let (planted_rows, _) = roll_forward(&[], &[cw], acres, &[], &[], &[])?;
     let model_flows_equal_clean = clean_rows.len() == planted_rows.len()
         && clean_rows
             .iter()
@@ -554,13 +608,14 @@ pub fn evaluate_planted_p1() -> Result<PlantedCaseOutcome, Refusal> {
     let err = verify_commit(&planted_rows)
         .err()
         .ok_or_else(|| ref_218("growth.gate_roll.p1.unexpected_pass"))?;
-    let expected_res = -250 * ROLLFORWARD_SCALE_FACTOR;
+    let expected_res = expected_res_units * ROLLFORWARD_SCALE_FACTOR;
     let passed = conservation_ok
         && model_flows_equal_clean
         && err.code() == REF_711
+        && err.code().0 == expected_code
         && err.code() != REF_701
         && err.code() != REF_101
-        && err.exit().0 == 3
+        && err.exit().0 == expected_exit
         && residuals.len() == 1
         && residuals[0].cell == saw
         && residuals[0].residual_mantissa == expected_res;
@@ -577,25 +632,64 @@ pub fn evaluate_planted_p1() -> Result<PlantedCaseOutcome, Refusal> {
     })
 }
 
-/// Evaluate planted case **P2**: damage event kills 80 ft³ in Sawlog (`50` Sawlog mortality + `30`
-/// salvage reclassified to Pulpwood); removing the Sawlog mortality (50) and Pulpwood `reclass_in`
-/// (30) bookings leaves residuals `-50` on Sawlog and `+30` on Pulpwood (`FFOREST-REF-711` exit 3).
+/// Evaluate planted case **P1** using the frozen embedded `p1_unbooked_harvest.json` fixture.
 #[allow(clippy::result_large_err)]
-pub fn evaluate_planted_p2() -> Result<PlantedCaseOutcome, Refusal> {
-    let p = Period::new(ts(2026, 1, 1), 1).map_err(|_| ref_218("growth.gate_roll.p2.period"))?;
-    let saw = make_cell("GATE-P2", 4, ProductClass::Sawlog);
-    let pulp = make_cell("GATE-P2", 4, ProductClass::Pulpwood);
+pub fn evaluate_planted_p1() -> Result<PlantedCaseOutcome, Refusal> {
+    evaluate_planted_p1_from_json(P1_FIXTURE_JSON)
+}
+
+/// Evaluate planted case **P2** from canonical P-8 fixture JSON: damage event kills Sawlog stock
+/// split into Sawlog mortality + Pulpwood degrade; removing the Sawlog mortality and Pulpwood
+/// `reclass_in` bookings leaves residuals on both cells (`FFOREST-REF-711` exit 3).
+#[allow(clippy::result_large_err)]
+pub fn evaluate_planted_p2_from_json(fixture_json: &str) -> Result<PlantedCaseOutcome, Refusal> {
+    let fx = canonical::decode(fixture_json.trim().as_bytes())
+        .map_err(|_| ref_218("growth.gate_roll.p2.fixture_decode"))?;
+    let stand = json_str(&fx, "stand", "growth.gate_roll.p2.stand")?;
+    let (year, p) = json_period(&fx, "growth.gate_roll.p2.period")?;
+    let acres = json_acres(&fx, "growth.gate_roll.p2.acres")?;
+    let saw_w = json_witness7(&fx, "sawlog_witness", "growth.gate_roll.p2.sawlog_witness")?;
+    let pulp_w = json_witness7(&fx, "pulpwood_witness", "growth.gate_roll.p2.pulpwood_witness")?;
+    let dmg_mort = json_i128(&fx, "damage_mortality_units", "growth.gate_roll.p2.dmg_mort")?;
+    let dmg_rc = json_i128(&fx, "damage_reclass_units", "growth.gate_roll.p2.dmg_rc")?;
+    let saw_obs_close = json_i128(
+        &fx,
+        "sawlog_observed_closing_units",
+        "growth.gate_roll.p2.saw_obs_close",
+    )?;
+    let pulp_obs_close = json_i128(
+        &fx,
+        "pulpwood_observed_closing_units",
+        "growth.gate_roll.p2.pulp_obs_close",
+    )?;
+    let expected_code = u16::try_from(json_i128(&fx, "expected_code", "growth.gate_roll.p2.code")?)
+        .map_err(|_| ref_218("growth.gate_roll.p2.code"))?;
+    let expected_exit = u8::try_from(json_i128(&fx, "expected_exit", "growth.gate_roll.p2.exit")?)
+        .map_err(|_| ref_218("growth.gate_roll.p2.exit"))?;
+    let expected_saw_res = json_i128(
+        &fx,
+        "expected_sawlog_residual_units",
+        "growth.gate_roll.p2.saw_res",
+    )?;
+    let expected_pulp_res = json_i128(
+        &fx,
+        "expected_pulpwood_residual_units",
+        "growth.gate_roll.p2.pulp_res",
+    )?;
+
+    let saw = make_cell(stand, 4, ProductClass::Sawlog);
+    let pulp = make_cell(stand, 4, ProductClass::Pulpwood);
 
     let witnesses = vec![
         CellWitness {
             cell: saw.clone(),
             period: p,
-            w: [1000.0, 100.0, 20.0, 0.0, 0.0, 0.0, 1080.0],
+            w: saw_w,
         },
         CellWitness {
             cell: pulp.clone(),
             period: p,
-            w: [200.0, 20.0, 5.0, 0.0, 0.0, 0.0, 215.0],
+            w: pulp_w,
         },
     ];
     let conservation_ok = conservation_check(&witnesses).is_ok();
@@ -603,43 +697,41 @@ pub fn evaluate_planted_p2() -> Result<PlantedCaseOutcome, Refusal> {
     let damage_clean = vec![
         BookedFlow {
             cell: saw.clone(),
-            at: ts(2026, 7, 1),
-            quantity: q_units(50),
+            at: ts(year, 7, 1),
+            quantity: q_units(dmg_mort),
             source: case_digest("p2", "damage-mort-50"),
             to: None,
         },
         BookedFlow {
             cell: saw.clone(),
-            at: ts(2026, 7, 1),
-            quantity: q_units(30),
+            at: ts(year, 7, 1),
+            quantity: q_units(dmg_rc),
             source: case_digest("p2", "damage-degrade-30"),
             to: Some(ProductClass::Pulpwood),
         },
     ];
 
-    // Independently observed post-disturbance closing stocks: Sawlog 1080 - 80 = 1000; Pulp 215 + 30 = 245.
-    let (mut clean_rows, _) =
-        roll_forward(&[], &witnesses, acres_one(), &[], &[], &damage_clean)?;
+    // Independently observed post-disturbance closing stocks.
+    let (mut clean_rows, _) = roll_forward(&[], &witnesses, acres, &[], &[], &damage_clean)?;
     for r in &mut clean_rows {
         if r.cell == saw {
-            r.closing = q_units(1000);
+            r.closing = q_units(saw_obs_close);
         } else if r.cell == pulp {
-            r.closing = q_units(245);
+            r.closing = q_units(pulp_obs_close);
         }
     }
     verify_commit(&clean_rows)?;
 
-    // Planted P2: build from identical clean witnesses (model flows untouched!), keep observed
-    // post-disturbance closings and Sawlog reclass_out (30), omit Sawlog damage mortality (50) and
-    // Pulpwood reclass_in (30) bookings.
-    let (base_model_rows, _) = roll_forward(&[], &witnesses, acres_one(), &[], &[], &[])?;
+    // Planted P2: identical clean witnesses (model flows untouched!), keep observed post-disturbance
+    // closings and Sawlog reclass_out, omit Sawlog damage mortality and Pulpwood reclass_in bookings.
+    let (base_model_rows, _) = roll_forward(&[], &witnesses, acres, &[], &[], &[])?;
     let mut planted_rows = base_model_rows.clone();
     for r in &mut planted_rows {
         if r.cell == saw {
-            r.reclass_out = q_units(30);
-            r.closing = q_units(1000);
+            r.reclass_out = q_units(dmg_rc);
+            r.closing = q_units(saw_obs_close);
         } else if r.cell == pulp {
-            r.closing = q_units(245);
+            r.closing = q_units(pulp_obs_close);
         }
     }
 
@@ -669,11 +761,12 @@ pub fn evaluate_planted_p2() -> Result<PlantedCaseOutcome, Refusal> {
     let passed = conservation_ok
         && model_flows_equal_clean
         && err.code() == REF_711
+        && err.code().0 == expected_code
         && err.code() != REF_701
         && err.code() != REF_101
-        && err.exit().0 == 3
-        && saw_res == Some(-50 * ROLLFORWARD_SCALE_FACTOR)
-        && pulp_res == Some(30 * ROLLFORWARD_SCALE_FACTOR);
+        && err.exit().0 == expected_exit
+        && saw_res == Some(expected_saw_res * ROLLFORWARD_SCALE_FACTOR)
+        && pulp_res == Some(expected_pulp_res * ROLLFORWARD_SCALE_FACTOR);
 
     Ok(PlantedCaseOutcome {
         case_name: "p2_unbooked_mortality_reclass",
@@ -687,22 +780,40 @@ pub fn evaluate_planted_p2() -> Result<PlantedCaseOutcome, Refusal> {
     })
 }
 
-/// Evaluate planted case **P3**: one 250 ft³ realized-cut `HarvestBooking` (same source,
-/// `supersedes = None`) presented twice (`B3D-WP-05a-99`, residual `+250` -> `FFOREST-REF-711`
-/// exit 3).
+/// Evaluate planted case **P2** using the frozen embedded `p2_unbooked_mortality_reclass.json`.
 #[allow(clippy::result_large_err)]
-pub fn evaluate_planted_p3() -> Result<PlantedCaseOutcome, Refusal> {
-    let p = Period::new(ts(2026, 1, 1), 1).map_err(|_| ref_218("growth.gate_roll.p3.period"))?;
-    let saw = make_cell("GATE-P3", 4, ProductClass::Sawlog);
+pub fn evaluate_planted_p2() -> Result<PlantedCaseOutcome, Refusal> {
+    evaluate_planted_p2_from_json(P2_FIXTURE_JSON)
+}
+
+/// Evaluate planted case **P3** from canonical P-8 fixture JSON: one realized-cut `HarvestBooking`
+/// (same source, `supersedes = None`) presented twice (`FFOREST-REF-711` exit 3).
+#[allow(clippy::result_large_err)]
+pub fn evaluate_planted_p3_from_json(fixture_json: &str) -> Result<PlantedCaseOutcome, Refusal> {
+    let fx = canonical::decode(fixture_json.trim().as_bytes())
+        .map_err(|_| ref_218("growth.gate_roll.p3.fixture_decode"))?;
+    let stand = json_str(&fx, "stand", "growth.gate_roll.p3.stand")?;
+    let (year, p) = json_period(&fx, "growth.gate_roll.p3.period")?;
+    let acres = json_acres(&fx, "growth.gate_roll.p3.acres")?;
+    let w = json_witness7(&fx, "witness", "growth.gate_roll.p3.witness")?;
+    let harvest_units = json_i128(&fx, "harvest_units", "growth.gate_roll.p3.harvest_units")?;
+    let expected_code = u16::try_from(json_i128(&fx, "expected_code", "growth.gate_roll.p3.code")?)
+        .map_err(|_| ref_218("growth.gate_roll.p3.code"))?;
+    let expected_exit = u8::try_from(json_i128(&fx, "expected_exit", "growth.gate_roll.p3.exit")?)
+        .map_err(|_| ref_218("growth.gate_roll.p3.exit"))?;
+    let expected_res_units =
+        json_i128(&fx, "expected_residual_units", "growth.gate_roll.p3.expected_residual")?;
+
+    let saw = make_cell(stand, 4, ProductClass::Sawlog);
     let cw = CellWitness {
         cell: saw.clone(),
         period: p,
-        w: [1000.0, 80.0, 20.0, 250.0, 0.0, 0.0, 810.0],
+        w,
     };
     let hb = HarvestBooking {
         cell: saw.clone(),
-        at: ts(2026, 6, 1),
-        quantity: q_units(250),
+        at: ts(year, 6, 1),
+        quantity: q_units(harvest_units),
         source: case_digest("p3", "harvest-250"),
         supersedes: None,
     };
@@ -711,7 +822,7 @@ pub fn evaluate_planted_p3() -> Result<PlantedCaseOutcome, Refusal> {
     let (clean_rows, _) = roll_forward(
         &[],
         std::slice::from_ref(&cw),
-        acres_one(),
+        acres,
         std::slice::from_ref(&hb),
         &[],
         &[],
@@ -719,8 +830,7 @@ pub fn evaluate_planted_p3() -> Result<PlantedCaseOutcome, Refusal> {
     verify_commit(&clean_rows)?;
 
     // Planted P3: present identical booking twice without supersedes.
-    let (planted_rows, _) =
-        roll_forward(&[], &[cw], acres_one(), &[hb.clone(), hb], &[], &[])?;
+    let (planted_rows, _) = roll_forward(&[], &[cw], acres, &[hb.clone(), hb], &[], &[])?;
     let model_flows_equal_clean = clean_rows.len() == planted_rows.len()
         && clean_rows
             .iter()
@@ -731,13 +841,14 @@ pub fn evaluate_planted_p3() -> Result<PlantedCaseOutcome, Refusal> {
     let err = verify_commit(&planted_rows)
         .err()
         .ok_or_else(|| ref_218("growth.gate_roll.p3.unexpected_pass"))?;
-    let expected_res = 250 * ROLLFORWARD_SCALE_FACTOR;
+    let expected_res = expected_res_units * ROLLFORWARD_SCALE_FACTOR;
     let passed = conservation_ok
         && model_flows_equal_clean
         && err.code() == REF_711
+        && err.code().0 == expected_code
         && err.code() != REF_701
         && err.code() != REF_101
-        && err.exit().0 == 3
+        && err.exit().0 == expected_exit
         && residuals.len() == 1
         && residuals[0].cell == saw
         && residuals[0].residual_mantissa == expected_res;
@@ -754,27 +865,45 @@ pub fn evaluate_planted_p3() -> Result<PlantedCaseOutcome, Refusal> {
     })
 }
 
-/// Evaluate control case **C1**: `f64` cell witness `2e-6` off relative returns `FFOREST-REF-701`
-/// (exit 8) from `conservation_check` before `verify_commit`, never `711`, never `101`.
+/// Evaluate planted case **P3** using the frozen embedded `p3_double_booked_removal.json`.
 #[allow(clippy::result_large_err)]
-pub fn evaluate_control_c1() -> Result<ControlC1Outcome, Refusal> {
-    let p = Period::new(ts(2026, 1, 1), 1).map_err(|_| ref_218("growth.gate_roll.c1.period"))?;
-    let saw = make_cell("GATE-C1", 4, ProductClass::Sawlog);
+pub fn evaluate_planted_p3() -> Result<PlantedCaseOutcome, Refusal> {
+    evaluate_planted_p3_from_json(P3_FIXTURE_JSON)
+}
+
+/// Evaluate control case **C1** from canonical P-8 fixture JSON: `f64` cell witness off relative
+/// returns `FFOREST-REF-701` (exit 8) from `conservation_check` before `verify_commit`, never
+/// `711`, never `101`.
+#[allow(clippy::result_large_err)]
+pub fn evaluate_control_c1_from_json(fixture_json: &str) -> Result<ControlC1Outcome, Refusal> {
+    let fx = canonical::decode(fixture_json.trim().as_bytes())
+        .map_err(|_| ref_218("growth.gate_roll.c1.fixture_decode"))?;
+    let stand = json_str(&fx, "stand", "growth.gate_roll.c1.stand")?;
+    let (_, p) = json_period(&fx, "growth.gate_roll.c1.period")?;
+    let acres = json_acres(&fx, "growth.gate_roll.c1.acres")?;
+    let w = json_witness7(&fx, "witness", "growth.gate_roll.c1.witness")?;
+    let expected_code = u16::try_from(json_i128(&fx, "expected_code", "growth.gate_roll.c1.code")?)
+        .map_err(|_| ref_218("growth.gate_roll.c1.code"))?;
+    let expected_exit = u8::try_from(json_i128(&fx, "expected_exit", "growth.gate_roll.c1.exit")?)
+        .map_err(|_| ref_218("growth.gate_roll.c1.exit"))?;
+
+    let saw = make_cell(stand, 4, ProductClass::Sawlog);
     let cw = CellWitness {
         cell: saw,
         period: p,
-        w: [1000.0, 100.0, 0.0, 0.0, 0.0, 0.0, 1100.0022],
+        w,
     };
     let err = conservation_check(std::slice::from_ref(&cw))
         .err()
         .ok_or_else(|| ref_218("growth.gate_roll.c1.unexpected_pass"))?;
-    let rf_err = roll_forward(&[], &[cw], acres_one(), &[], &[], &[])
+    let rf_err = roll_forward(&[], &[cw], acres, &[], &[], &[])
         .err()
         .ok_or_else(|| ref_218("growth.gate_roll.c1.rf_unexpected_pass"))?;
     let passed = err.code() == REF_701
-        && err.exit().0 == 8
+        && err.code().0 == expected_code
+        && err.exit().0 == expected_exit
         && rf_err.code() == REF_701
-        && rf_err.exit().0 == 8
+        && rf_err.exit().0 == expected_exit
         && err.code() != REF_711
         && err.code() != REF_101;
     Ok(ControlC1Outcome {
@@ -784,6 +913,12 @@ pub fn evaluate_control_c1() -> Result<ControlC1Outcome, Refusal> {
         reached_verify_commit: false,
         passed,
     })
+}
+
+/// Evaluate control case **C1** using the frozen embedded `c1_residual_701.json` fixture.
+#[allow(clippy::result_large_err)]
+pub fn evaluate_control_c1() -> Result<ControlC1Outcome, Refusal> {
+    evaluate_control_c1_from_json(C1_FIXTURE_JSON)
 }
 
 /// Deterministic gate verdict for `GATE-GROW-ROLL-01` (`BD-165`: no `Indeterminate` outcome).
@@ -904,7 +1039,6 @@ pub fn gate_grow_roll_01() {
     let results_json = report.to_p8_results_json().expect("P-8 results JSON");
     let fixture_digests = frozen_fixture_digests();
     let measure = obj([
-        ("alpha_run", Value::Null),
         (
             "controls",
             Value::Array(vec![Value::Array(vec![
@@ -1181,5 +1315,20 @@ mod tests {
             let canonical_bytes = canonical::encode(&decoded).unwrap();
             assert_eq!(canonical_bytes, trimmed, "fixture {name} not P-8 canonical");
         }
+    }
+
+    #[test]
+    fn gate_roll_evaluators_consume_frozen_fixtures() {
+        // Mutating the embedded P1 fixture stand name propagates into the evaluated locator,
+        // proving zero hardcoded duplication between frozen P-8 fixtures and gate evaluators.
+        let renamed = P1_FIXTURE_JSON.replace("GATE-P1", "GATE-P1-MUT");
+        let out = evaluate_planted_p1_from_json(&renamed).unwrap();
+        assert!(out.passed, "{out:?}");
+        assert!(out.named_cell.contains("GATE-P1-MUT"), "{}", out.named_cell);
+
+        // Mutating expected_code to 701 causes passed == false.
+        let wrong_code = P1_FIXTURE_JSON.replace("\"expected_code\":711", "\"expected_code\":701");
+        let out_bad = evaluate_planted_p1_from_json(&wrong_code).unwrap();
+        assert!(!out_bad.passed);
     }
 }

@@ -889,6 +889,9 @@ pub fn roll_forward(
     // 1. INV-GROW-2 pre-commit check (701) before any rounding or allocation.
     conservation_check(cells)?;
 
+    if acres.unit != UNIT_ACRE {
+        return Err(ref_711("growth.rollforward.acres.unit_mismatch"));
+    }
     if acres.mantissa < 0 {
         return Err(ref_218("growth.rollforward.negative_acres"));
     }
@@ -931,22 +934,23 @@ pub fn roll_forward(
         }
     }
 
-    // Sort incoming witnesses in canonical order so RoundingRecords and rows are BitwisePortable.
+    // Sort incoming witnesses chronologically by period, then canonical (stand, age_class, product),
+    // so multi-period calls chain period boundaries deterministically and BitwisePortably.
     let mut ordered_cells: Vec<&CellWitness> = cells.iter().collect();
     ordered_cells.sort_by(|a, b| {
         (
+            a.period.from,
+            a.period.years,
             &a.cell.stand,
             a.cell.age_class,
             product_index(a.cell.product),
-            a.period.from,
-            a.period.years,
         )
             .cmp(&(
+                b.period.from,
+                b.period.years,
                 &b.cell.stand,
                 b.cell.age_class,
                 product_index(b.cell.product),
-                b.period.from,
-                b.period.years,
             ))
     });
 
@@ -961,8 +965,44 @@ pub fn roll_forward(
     let mut records: Vec<RoundingRecord> = Vec::with_capacity(ordered_cells.len() * 7);
     let mut rows_by_key: BTreeMap<(AgeProductCell, ForestTime, u8), RollForward> = BTreeMap::new();
     let mut moved_from_old: BTreeSet<(StandId, u8, usize, ForestTime, u8)> = BTreeSet::new();
+    let mut active_period: Option<(ForestTime, u8)> = None;
+    let mut pending_period_rows: Vec<RollForward> = Vec::new();
+
+    let flush_period_priors =
+        |pending: &mut Vec<RollForward>,
+         p_cell: &mut BTreeMap<AgeProductCell, (ForestTime, ExactQty)>,
+         p_sp: &mut BTreeMap<(StandId, usize), (u8, ForestTime, ExactQty)>| {
+            for r in pending.drain(..) {
+                let replace_cell = p_cell
+                    .get(&r.cell)
+                    .is_none_or(|(t, _)| r.period.from >= *t);
+                if replace_cell {
+                    p_cell.insert(r.cell.clone(), (r.period.from, r.closing));
+                }
+                let sp_k = (r.cell.stand.clone(), product_index(r.cell.product));
+                if r.closing.mantissa != 0 {
+                    let replace_sp = p_sp
+                        .get(&sp_k)
+                        .is_none_or(|(_, t, _)| r.period.from >= *t);
+                    if replace_sp {
+                        p_sp.insert(sp_k, (r.cell.age_class, r.period.from, r.closing));
+                    }
+                } else if p_sp
+                    .get(&sp_k)
+                    .is_some_and(|(cls, _, _)| *cls == r.cell.age_class)
+                {
+                    p_sp.remove(&sp_k);
+                }
+            }
+        };
 
     for cw in &ordered_cells {
+        let period_key = (cw.period.from, cw.period.years);
+        if active_period.is_some_and(|prev| prev != period_key) {
+            flush_period_priors(&mut pending_period_rows, &mut prior_by_cell, &mut prior_by_sp);
+        }
+        active_period = Some(period_key);
+
         let period_start = cw.period.from;
         let period_end = period_end_time(cw.period)?;
 
@@ -1004,6 +1044,7 @@ pub fn roll_forward(
                     reclass_out: old_closing,
                     closing: zero_qty,
                 };
+                pending_period_rows.push(old_row.clone());
                 rows_by_key.insert((old_cell, cw.period.from, cw.period.years), old_row);
                 age_move_in = old_closing;
             }
@@ -1011,28 +1052,26 @@ pub fn roll_forward(
 
         // Period opening: previous exact closing of this cell (0 if newly entered via class move,
         // or quantized witness opening for a cell's first period with no prior history).
-        let (opening, model_opening) = if age_move_in.mantissa > 0 {
-            let own_prior = prior_by_cell
+        let opening = if age_move_in.mantissa > 0 {
+            prior_by_cell
                 .get(&cw.cell)
                 .map(|(_, q)| *q)
-                .unwrap_or(zero_qty);
-            let combined_open = checked_add_same(
-                own_prior,
-                age_move_in,
-                "growth.rollforward.age_move_opening",
-            )?;
-            (own_prior, combined_open)
+                .unwrap_or(zero_qty)
         } else if let Some((_, prev_closing)) = prior_by_cell.get(&cw.cell) {
-            (*prev_closing, *prev_closing)
+            *prev_closing
         } else {
-            (q_terms[CellWitness::IDX_OPENING], q_terms[CellWitness::IDX_OPENING])
+            q_terms[CellWitness::IDX_OPENING]
         };
 
-        // Close ONLY model flows (accretion, background mortality) on the witness (`B3D-WP-05a-81`):
-        // T = Q(closing) - opening_effective + Q(removals) + Q(reclass_out) - Q(reclass_in).
+        // Close ONLY model flows (accretion, background mortality) strictly on the witness's own
+        // quantized terms (`B3D-WP-05a-81`):
+        // T = Q(closing) - Q(opening) + Q(removals) + Q(reclass_out) - Q(reclass_in).
+        // Subtracting Q(opening) (never prior.closing) guarantees an opening discontinuity between
+        // prior.closing and Q(w[0] * acres) is never absorbed into growth/mortality and instead
+        // surfaces as an exact FFOREST-REF-711 residual at verify_commit.
         let target_net = q_terms[CellWitness::IDX_CLOSING]
             .mantissa
-            .checked_sub(model_opening.mantissa)
+            .checked_sub(q_terms[CellWitness::IDX_OPENING].mantissa)
             .and_then(|v| v.checked_add(q_terms[CellWitness::IDX_REMOVALS].mantissa))
             .and_then(|v| v.checked_add(q_terms[CellWitness::IDX_RECLASS_OUT].mantissa))
             .and_then(|v| v.checked_sub(q_terms[CellWitness::IDX_RECLASS_IN].mantissa))
@@ -1048,17 +1087,46 @@ pub fn roll_forward(
         let bg_mort_qty = ExactQty::new(closed_mort, ROLLFORWARD_SCALE, unit);
 
         // Live HarvestBookings in [period_start, period_end) (supersedes replaces; NEVER dedup!).
+        // Validate non-negativity, missing predecessors, forks, and cycles -> FFOREST-REF-711.
         let cell_harvests: Vec<&HarvestBooking> = harvest
             .iter()
             .filter(|h| h.cell == cw.cell && in_period(h.at, period_start, period_end))
             .collect();
+        let mut all_sources: BTreeSet<Digest32> = BTreeSet::new();
+        for h in &cell_harvests {
+            if h.quantity.mantissa < 0 {
+                return Err(ref_711("growth.rollforward.harvest.negative_quantity"));
+            }
+            all_sources.insert(h.source);
+        }
         let mut superseded_sources: BTreeSet<Digest32> = BTreeSet::new();
+        let mut supersedes_map: BTreeMap<Digest32, Digest32> = BTreeMap::new();
         for h in &cell_harvests {
             if let Some(sup) = h.supersedes {
                 if sup == h.source {
-                    return Err(ref_218("growth.rollforward.harvest.self_supersede"));
+                    return Err(ref_711("growth.rollforward.harvest.self_supersede"));
                 }
-                superseded_sources.insert(sup);
+                if !all_sources.contains(&sup) {
+                    return Err(ref_711("growth.rollforward.harvest.missing_predecessor"));
+                }
+                if !superseded_sources.insert(sup) {
+                    return Err(ref_711("growth.rollforward.harvest.supersedes_fork"));
+                }
+                if supersedes_map.insert(h.source, sup).is_some() {
+                    return Err(ref_711("growth.rollforward.harvest.duplicate_superseding_source"));
+                }
+            }
+        }
+        // Detect cycles in the supersedes chain (e.g. A -> B -> A).
+        for &start in supersedes_map.keys() {
+            let mut cur = start;
+            let mut visited: BTreeSet<Digest32> = BTreeSet::new();
+            visited.insert(cur);
+            while let Some(&next) = supersedes_map.get(&cur) {
+                if !visited.insert(next) {
+                    return Err(ref_711("growth.rollforward.harvest.supersedes_cycle"));
+                }
+                cur = next;
             }
         }
         let mut harvest_qty = zero_qty;
@@ -1070,21 +1138,27 @@ pub fn roll_forward(
             harvest_qty = checked_add_same(harvest_qty, h_q, "growth.rollforward.harvest_sum")?;
         }
 
-        // RemeasureInput in [period_start, period_end) (`B3D-WP-05a-97`).
+        // RemeasureInput in [period_start, period_end) (`B3D-WP-05a-97`), ordered canonically.
+        let mut cell_remeasures: Vec<&RemeasureInput> = remeasure
+            .iter()
+            .filter(|rm| rm.cell == cw.cell && in_period(rm.at, period_start, period_end))
+            .collect();
+        cell_remeasures.sort_by_key(|rm| (rm.at, rm.prior_cut, rm.new_cut));
         let mut remeasure_qty = zero_qty;
         let mut closing_qty = q_terms[CellWitness::IDX_CLOSING];
-        for rm in remeasure {
-            if rm.cell == cw.cell && in_period(rm.at, period_start, period_end) {
-                if rm.prior_cut == rm.new_cut {
-                    return Err(ref_218("growth.rollforward.remeasure.same_cut"));
-                }
-                let p_c = rescale_exact_same_unit(rm.prior_closing, ROLLFORWARD_SCALE, unit)?;
-                let n_c = rescale_exact_same_unit(rm.new_closing, ROLLFORWARD_SCALE, unit)?;
-                let delta = checked_sub_same(n_c, p_c, "growth.rollforward.remeasure_delta")?;
-                remeasure_qty =
-                    checked_add_same(remeasure_qty, delta, "growth.rollforward.remeasure_sum")?;
-                closing_qty = n_c;
+        for rm in cell_remeasures {
+            if rm.prior_cut == rm.new_cut {
+                return Err(ref_218("growth.rollforward.remeasure.same_cut"));
             }
+            if rm.prior_closing.mantissa < 0 || rm.new_closing.mantissa < 0 {
+                return Err(ref_711("growth.rollforward.remeasure.negative_stock"));
+            }
+            let p_c = rescale_exact_same_unit(rm.prior_closing, ROLLFORWARD_SCALE, unit)?;
+            let n_c = rescale_exact_same_unit(rm.new_closing, ROLLFORWARD_SCALE, unit)?;
+            let delta = checked_sub_same(n_c, p_c, "growth.rollforward.remeasure_delta")?;
+            remeasure_qty =
+                checked_add_same(remeasure_qty, delta, "growth.rollforward.remeasure_sum")?;
+            closing_qty = n_c;
         }
 
         let reclass_in_qty = checked_add_same(
@@ -1094,26 +1168,31 @@ pub fn roll_forward(
         )?;
         let reclass_out_qty = q_terms[CellWitness::IDX_RECLASS_OUT];
 
-        rows_by_key.insert(
-            (cw.cell.clone(), cw.period.from, cw.period.years),
-            RollForward {
-                cell: cw.cell.clone(),
-                period: cw.period,
-                opening,
-                growth: growth_qty,
-                mortality: bg_mort_qty,
-                harvest: harvest_qty,
-                remeasure: remeasure_qty,
-                reclass_in: reclass_in_qty,
-                reclass_out: reclass_out_qty,
-                closing: closing_qty,
-            },
-        );
+        let built_row = RollForward {
+            cell: cw.cell.clone(),
+            period: cw.period,
+            opening,
+            growth: growth_qty,
+            mortality: bg_mort_qty,
+            harvest: harvest_qty,
+            remeasure: remeasure_qty,
+            reclass_in: reclass_in_qty,
+            reclass_out: reclass_out_qty,
+            closing: closing_qty,
+        };
+        pending_period_rows.push(built_row.clone());
+        rows_by_key.insert((cw.cell.clone(), cw.period.from, cw.period.years), built_row);
     }
 
     // Apply §21 damage mortality (`to = None`) and salvage degrade (`to = Some(target)`) bookings.
     // Booked flows are never adjusted or silently dropped.
     for df in damage {
+        if df.quantity.mantissa < 0 {
+            return Err(ref_711("growth.rollforward.damage.negative_quantity"));
+        }
+        if df.to == Some(df.cell.product) {
+            return Err(ref_711("growth.rollforward.damage.self_reclass"));
+        }
         let df_q = rescale_exact_same_unit(df.quantity, ROLLFORWARD_SCALE, unit)?;
         // Locate the matching period row for `df.cell` containing `df.at`.
         let matching_key = rows_by_key
@@ -1304,29 +1383,86 @@ pub fn inspect_commit_residuals(rows: &[RollForward]) -> Vec<CommitResidual> {
 #[allow(clippy::result_large_err)]
 pub fn verify_commit(rows: &[RollForward]) -> Result<(), Refusal> {
     let failures = inspect_commit_residuals(rows);
-    let Some(first) = failures.first() else {
-        return Ok(());
-    };
-    let stand = clean_loc(first.cell.stand.as_str());
-    let prod = product_tag(first.cell.product);
-    let locator = if let Some(field) = first.invalid_field {
-        format!(
-            "growth.rollforward.commit.invalid_{field}.{stand}.age{}.{prod}.t{}.y{}.m{}",
-            first.cell.age_class,
-            first.period.from.as_micros(),
-            first.period.years,
-            first.residual_mantissa,
-        )
-    } else {
-        format!(
-            "growth.rollforward.commit.residual.{stand}.age{}.{prod}.t{}.y{}.res_{}",
-            first.cell.age_class,
-            first.period.from.as_micros(),
-            first.period.years,
-            first.residual_mantissa,
-        )
-    };
-    Err(ref_711(&locator))
+    if let Some(first) = failures.first() {
+        let stand = clean_loc(first.cell.stand.as_str());
+        let prod = product_tag(first.cell.product);
+        let locator = if let Some(field) = first.invalid_field {
+            format!(
+                "growth.rollforward.commit.invalid_{field}.{stand}.age{}.{prod}.t{}.y{}.m{}",
+                first.cell.age_class,
+                first.period.from.as_micros(),
+                first.period.years,
+                first.residual_mantissa,
+            )
+        } else {
+            format!(
+                "growth.rollforward.commit.residual.{stand}.age{}.{prod}.t{}.y{}.res_{}",
+                first.cell.age_class,
+                first.period.from.as_micros(),
+                first.period.years,
+                first.residual_mantissa,
+            )
+        };
+        return Err(ref_711(&locator));
+    }
+
+    // Enforce stand-period reclassification conservation: Σ reclass_in == Σ reclass_out per
+    // (stand, period, unit) so volume can never be created or destroyed across products/age classes.
+    let mut reclass_balance: BTreeMap<(StandId, ForestTime, u8, MeasUnit), (u8, i128)> =
+        BTreeMap::new();
+    for row in rows {
+        let key = (
+            row.cell.stand.clone(),
+            row.period.from,
+            row.period.years,
+            row.opening.unit,
+        );
+        let diff = row
+            .reclass_in
+            .mantissa
+            .checked_sub(row.reclass_out.mantissa)
+            .ok_or_else(|| ref_711("growth.rollforward.commit.reclass_diff_overflow"))?;
+        match reclass_balance.get_mut(&key) {
+            None => {
+                reclass_balance.insert(key, (row.opening.scale, diff));
+            }
+            Some((scale, acc)) => {
+                if *scale != row.opening.scale {
+                    let target_scale = (*scale).max(row.opening.scale);
+                    let a_q = rescale_exact_same_unit(
+                        ExactQty::new(*acc, *scale, row.opening.unit),
+                        target_scale,
+                        row.opening.unit,
+                    )?;
+                    let d_q = rescale_exact_same_unit(
+                        ExactQty::new(diff, row.opening.scale, row.opening.unit),
+                        target_scale,
+                        row.opening.unit,
+                    )?;
+                    *scale = target_scale;
+                    *acc = a_q
+                        .mantissa
+                        .checked_add(d_q.mantissa)
+                        .ok_or_else(|| ref_711("growth.rollforward.commit.reclass_sum_overflow"))?;
+                } else {
+                    *acc = acc
+                        .checked_add(diff)
+                        .ok_or_else(|| ref_711("growth.rollforward.commit.reclass_sum_overflow"))?;
+                }
+            }
+        }
+    }
+    for ((stand, from, years, _), (_, net_diff)) in reclass_balance {
+        if net_diff != 0 {
+            let locator = format!(
+                "growth.rollforward.commit.reclass_imbalance.{}.t{}.y{years}.diff_{net_diff}",
+                clean_loc(stand.as_str()),
+                from.as_micros(),
+            );
+            return Err(ref_711(&locator));
+        }
+    }
+    Ok(())
 }
 
 fn gcd_u128(mut a: u128, mut b: u128) -> u128 {
@@ -1456,18 +1592,29 @@ pub fn per_acre_area_weighted(rows_and_acres: &[(&RollForward, ExactQty)]) -> Re
         return Err(ref_218("growth.rollforward.per_acre.empty"));
     }
     let vol_unit = rows_and_acres[0].0.closing.unit;
-    let vol_scale = rows_and_acres[0].0.closing.scale;
-    let area_unit = rows_and_acres[0].1.unit;
-    let area_scale = rows_and_acres[0].1.scale;
-
-    let mut total_vol = ExactQty::new(0, vol_scale, vol_unit);
-    let mut total_area = ExactQty::new(0, area_scale, area_unit);
+    let mut vol_scale = rows_and_acres[0].0.closing.scale;
+    let mut area_scale = rows_and_acres[0].1.scale;
     for &(row, acres) in rows_and_acres {
+        if row.closing.unit != vol_unit {
+            return Err(ref_711("growth.rollforward.per_acre.vol_unit_mismatch"));
+        }
+        if acres.unit != UNIT_ACRE {
+            return Err(ref_711("growth.rollforward.per_acre.acres_unit_mismatch"));
+        }
         if acres.mantissa <= 0 {
             return Err(ref_218("growth.rollforward.per_acre.nonpositive_acres"));
         }
-        total_vol = checked_add_same(total_vol, row.closing, "growth.rollforward.per_acre.vol")?;
-        total_area = checked_add_same(total_area, acres, "growth.rollforward.per_acre.area")?;
+        vol_scale = vol_scale.max(row.closing.scale);
+        area_scale = area_scale.max(acres.scale);
+    }
+
+    let mut total_vol = ExactQty::new(0, vol_scale, vol_unit);
+    let mut total_area = ExactQty::new(0, area_scale, UNIT_ACRE);
+    for &(row, acres) in rows_and_acres {
+        let v_scaled = rescale_exact_same_unit(row.closing, vol_scale, vol_unit)?;
+        let a_scaled = rescale_exact_same_unit(acres, area_scale, UNIT_ACRE)?;
+        total_vol = checked_add_same(total_vol, v_scaled, "growth.rollforward.per_acre.vol")?;
+        total_area = checked_add_same(total_area, a_scaled, "growth.rollforward.per_acre.area")?;
     }
 
     let mut work = WorkBudget::default();
@@ -1762,18 +1909,11 @@ mod tests {
                             let s_name = format!("S{case_idx}-{s_i}");
                             let age_cls = u8::try_from(age_y / 5).unwrap_or(u8::MAX);
 
-                            // Pick paired reclass amount between Pulpwood (3) and Sawlog (0) if enabled.
-                            let reclass_m: i128 = if do_reclass {
-                                (next_u64(seed_key, &mut local_ctr) % 50_000_000) as i128
-                            } else {
-                                0
-                            };
-
-                            for (prod_i, &prod) in PRODUCTS.iter().enumerate() {
-                                let c = cell(&s_name, age_cls, prod);
-                                let open_m = if p_idx == 0 {
-                                    // Span magnitudes up to 10^14..10^15 mantissa on early cases,
-                                    // keeping exact f64 precision (<= 2^52) for conservation checks.
+                            // Compute opening stock for all 6 products first so paired Pulpwood -> Sawlog
+                            // reclass satisfies Σ reclass_in == Σ reclass_out identically.
+                            let mut stand_open = [0i128; 6];
+                            for (prod_i, &_prod) in PRODUCTS.iter().enumerate() {
+                                stand_open[prod_i] = if p_idx == 0 {
                                     let scale_cap: u64 = if case_idx.is_multiple_of(16) && prod_i == 0 {
                                         500_000_000_000_000 // 5e14 at scale 6
                                     } else {
@@ -1783,24 +1923,35 @@ mod tests {
                                 } else {
                                     *prior_sp.get(&(s_name.clone(), prod_i)).unwrap_or(&0)
                                 };
+                            }
 
+                            let paired_rc: i128 = if do_reclass && stand_open[3] > 2_000_000 {
+                                let raw = (next_u64(seed_key, &mut local_ctr) % 50_000_000) as i128;
+                                raw.min(stand_open[3] / 4)
+                            } else {
+                                0
+                            };
+
+                            for (prod_i, &prod) in PRODUCTS.iter().enumerate() {
+                                let c = cell(&s_name, age_cls, prod);
+                                let open_m = stand_open[prod_i];
                                 let acc_m = (next_u64(seed_key, &mut local_ctr) % 500_000_000) as i128;
                                 let max_out = open_m + acc_m;
                                 let mort_m = ((next_u64(seed_key, &mut local_ctr) % 100_000_000) as i128)
                                     .min(max_out / 4);
-                                let rem_m = ((next_u64(seed_key, &mut local_ctr) % 200_000_000) as i128)
-                                    .min((max_out - mort_m) / 3);
-                                let (rin_m, rout_m) = if do_reclass {
-                                    let safe_rc = reclass_m.min((max_out - mort_m - rem_m) / 4);
-                                    if prod == ProductClass::Sawlog {
-                                        (safe_rc, 0)
-                                    } else if prod == ProductClass::Pulpwood {
-                                        (0, safe_rc)
-                                    } else {
-                                        (0, 0)
-                                    }
+                                let (rin_m, rout_m) = if prod == ProductClass::Sawlog {
+                                    (paired_rc, 0)
+                                } else if prod == ProductClass::Pulpwood {
+                                    (0, paired_rc)
                                 } else {
                                     (0, 0)
+                                };
+                                let rem_cap = (max_out - mort_m - rout_m) / 3;
+                                let rem_m = if rem_cap > 0 {
+                                    ((next_u64(seed_key, &mut local_ctr) % 200_000_000) as i128)
+                                        .min(rem_cap)
+                                } else {
+                                    0
                                 };
                                 let close_m = open_m + acc_m - mort_m - rem_m + rin_m - rout_m;
                                 assert!((0..=MAX_FLOW_MANTISSA).contains(&close_m));
@@ -2560,5 +2711,304 @@ mod tests {
             "locator={}",
             err.where_().as_str()
         );
+    }
+
+    #[test]
+    fn opening_discontinuity_refuses_711_without_corrupting_growth() {
+        let p1 = Period::new(ts(2025, 1, 1), 1).unwrap();
+        let p2 = Period::new(ts(2026, 1, 1), 1).unwrap();
+        let c = cell("S-GAP", 4, ProductClass::Sawlog);
+        let prior = vec![RollForward {
+            cell: c.clone(),
+            period: p1,
+            opening: q_units(450),
+            growth: q_units(60),
+            mortality: q_units(10),
+            harvest: q_units(0),
+            remeasure: q_units(0),
+            reclass_in: q_units(0),
+            reclass_out: q_units(0),
+            closing: q_units(500),
+        }];
+        // Witness claims opening 600 (+100 unexplained jump from prior.closing 500).
+        let cw = CellWitness {
+            cell: c,
+            period: p2,
+            w: [600.0, 50.0, 10.0, 0.0, 0.0, 0.0, 640.0],
+        };
+        let (rows, _) = roll_forward(&prior, &[cw], acres_q(1, 0), &[], &[], &[]).unwrap();
+        // Model flows must remain true to the witness (50, 10), never absorbing the +100 gap!
+        assert_eq!(rows[0].opening, q_units(500));
+        assert_eq!(rows[0].growth, q_units(50));
+        assert_eq!(rows[0].mortality, q_units(10));
+        assert_eq!(rows[0].closing, q_units(640));
+        let err = verify_commit(&rows).unwrap_err();
+        assert_eq!(err.code(), REF_711);
+        assert_eq!(err.exit().0, 3);
+        let residuals = inspect_commit_residuals(&rows);
+        assert_eq!(residuals.len(), 1);
+        assert_eq!(residuals[0].residual_mantissa, 100 * ROLLFORWARD_SCALE_FACTOR);
+    }
+
+    #[test]
+    fn acres_unit_mismatch_refused_711() {
+        let p = Period::new(ts(2026, 1, 1), 1).unwrap();
+        let c = cell("S-UNIT", 3, ProductClass::Sawlog);
+        let cw = CellWitness {
+            cell: c.clone(),
+            period: p,
+            w: [100.0, 10.0, 2.0, 0.0, 0.0, 0.0, 108.0],
+        };
+        let bad_acres = ExactQty::new(10, 0, UNIT_ROLLFORWARD_VOLUME);
+        let err = roll_forward(&[], &[cw], bad_acres, &[], &[], &[]).unwrap_err();
+        assert_eq!(err.code(), REF_711);
+        assert_eq!(err.exit().0, 3);
+
+        let row = RollForward {
+            cell: c,
+            period: p,
+            opening: q_units(100),
+            growth: q_units(10),
+            mortality: q_units(2),
+            harvest: q_units(0),
+            remeasure: q_units(0),
+            reclass_in: q_units(0),
+            reclass_out: q_units(0),
+            closing: q_units(108),
+        };
+        let pa_err = per_acre_area_weighted(&[(&row, bad_acres)]).unwrap_err();
+        assert_eq!(pa_err.code(), REF_711);
+    }
+
+    #[test]
+    fn per_acre_mixed_exact_scales() {
+        let p = Period::new(ts(2026, 1, 1), 1).unwrap();
+        let r1 = RollForward {
+            cell: cell("S-M1", 3, ProductClass::Sawlog),
+            period: p,
+            opening: q_units(1000),
+            growth: q_units(0),
+            mortality: q_units(0),
+            harvest: q_units(0),
+            remeasure: q_units(0),
+            reclass_in: q_units(0),
+            reclass_out: q_units(0),
+            closing: q_units(1000),
+        };
+        let r2 = RollForward {
+            cell: cell("S-M2", 3, ProductClass::Sawlog),
+            period: p,
+            opening: q_units(3050),
+            growth: q_units(0),
+            mortality: q_units(0),
+            harvest: q_units(0),
+            remeasure: q_units(0),
+            reclass_in: q_units(0),
+            reclass_out: q_units(0),
+            closing: q_units(3050),
+        };
+        // 10 acres (scale 0) + 30.5 acres (scale 1) = 40.5 acres; total vol = 4050 -> 100 ft³/ac.
+        let view =
+            per_acre_area_weighted(&[(&r1, acres_q(10, 0)), (&r2, acres_q(305, 1))]).unwrap();
+        assert_eq!(view.per_acre_exact, WideFrac::integer(100));
+    }
+
+    #[test]
+    fn harvest_supersedes_graph_validation() {
+        let p = Period::new(ts(2026, 1, 1), 1).unwrap();
+        let c = cell("S-SUPG", 4, ProductClass::Sawlog);
+        let cw = CellWitness {
+            cell: c.clone(),
+            period: p,
+            w: [1000.0, 80.0, 20.0, 200.0, 0.0, 0.0, 860.0],
+        };
+        let s1 = digest("supg-1");
+        let s2 = digest("supg-2");
+        let s3 = digest("supg-3");
+
+        // Negative harvest booking -> 711.
+        let neg = HarvestBooking {
+            cell: c.clone(),
+            at: ts(2026, 6, 1),
+            quantity: q_units(-10),
+            source: s1,
+            supersedes: None,
+        };
+        assert_eq!(
+            roll_forward(&[], std::slice::from_ref(&cw), acres_q(1, 0), &[neg], &[], &[])
+                .unwrap_err()
+                .code(),
+            REF_711
+        );
+
+        // Missing predecessor -> 711.
+        let dangling = HarvestBooking {
+            cell: c.clone(),
+            at: ts(2026, 6, 1),
+            quantity: q_units(200),
+            source: s2,
+            supersedes: Some(s1),
+        };
+        assert_eq!(
+            roll_forward(&[], std::slice::from_ref(&cw), acres_q(1, 0), &[dangling], &[], &[])
+                .unwrap_err()
+                .code(),
+            REF_711
+        );
+
+        // Supersedes fork (s2 and s3 both supersede s1) -> 711.
+        let h1 = HarvestBooking {
+            cell: c.clone(),
+            at: ts(2026, 5, 1),
+            quantity: q_units(150),
+            source: s1,
+            supersedes: None,
+        };
+        let h2 = HarvestBooking {
+            cell: c.clone(),
+            at: ts(2026, 5, 10),
+            quantity: q_units(200),
+            source: s2,
+            supersedes: Some(s1),
+        };
+        let h3 = HarvestBooking {
+            cell: c.clone(),
+            at: ts(2026, 5, 12),
+            quantity: q_units(200),
+            source: s3,
+            supersedes: Some(s1),
+        };
+        assert_eq!(
+            roll_forward(
+                &[],
+                std::slice::from_ref(&cw),
+                acres_q(1, 0),
+                &[h1, h2, h3],
+                &[],
+                &[]
+            )
+            .unwrap_err()
+            .code(),
+            REF_711
+        );
+
+        // 2-cycle (s1 -> s2 -> s1) -> 711.
+        let cyc1 = HarvestBooking {
+            cell: c.clone(),
+            at: ts(2026, 5, 1),
+            quantity: q_units(200),
+            source: s1,
+            supersedes: Some(s2),
+        };
+        let cyc2 = HarvestBooking {
+            cell: c,
+            at: ts(2026, 5, 2),
+            quantity: q_units(200),
+            source: s2,
+            supersedes: Some(s1),
+        };
+        assert_eq!(
+            roll_forward(&[], &[cw], acres_q(1, 0), &[cyc1, cyc2], &[], &[])
+                .unwrap_err()
+                .code(),
+            REF_711
+        );
+    }
+
+    #[test]
+    fn damage_self_reclass_and_negative_refused_711() {
+        let p = Period::new(ts(2026, 1, 1), 1).unwrap();
+        let c = cell("S-DMG", 4, ProductClass::Sawlog);
+        let cw = CellWitness {
+            cell: c.clone(),
+            period: p,
+            w: [1000.0, 50.0, 10.0, 0.0, 0.0, 0.0, 1040.0],
+        };
+        let self_rc = BookedFlow {
+            cell: c.clone(),
+            at: ts(2026, 7, 1),
+            quantity: q_units(20),
+            source: digest("dmg-self"),
+            to: Some(ProductClass::Sawlog),
+        };
+        assert_eq!(
+            roll_forward(&[], std::slice::from_ref(&cw), acres_q(1, 0), &[], &[], &[self_rc])
+                .unwrap_err()
+                .code(),
+            REF_711
+        );
+        let neg_dmg = BookedFlow {
+            cell: c,
+            at: ts(2026, 7, 1),
+            quantity: q_units(-5),
+            source: digest("dmg-neg"),
+            to: None,
+        };
+        assert_eq!(
+            roll_forward(&[], &[cw], acres_q(1, 0), &[], &[], &[neg_dmg])
+                .unwrap_err()
+                .code(),
+            REF_711
+        );
+    }
+
+    #[test]
+    fn unbalanced_stand_reclass_refuses_711() {
+        let p = Period::new(ts(2026, 1, 1), 1).unwrap();
+        // Both rows individually satisfy row identity, but stand invents +50 ft³ via reclass_in!
+        let pulp = RollForward {
+            cell: cell("S-CHEAT", 3, ProductClass::Pulpwood),
+            period: p,
+            opening: q_units(200),
+            growth: q_units(20),
+            mortality: q_units(0),
+            harvest: q_units(0),
+            remeasure: q_units(0),
+            reclass_in: q_units(0),
+            reclass_out: q_units(40),
+            closing: q_units(180),
+        };
+        let cns = RollForward {
+            cell: cell("S-CHEAT", 3, ProductClass::ChipNSaw),
+            period: p,
+            opening: q_units(100),
+            growth: q_units(10),
+            mortality: q_units(0),
+            harvest: q_units(0),
+            remeasure: q_units(0),
+            reclass_in: q_units(90),
+            reclass_out: q_units(0),
+            closing: q_units(200),
+        };
+        let err = verify_commit(&[pulp, cns]).unwrap_err();
+        assert_eq!(err.code(), REF_711);
+        assert_eq!(err.exit().0, 3);
+        assert!(
+            err.where_().as_str().contains("reclass_imbalance"),
+            "locator={}",
+            err.where_().as_str()
+        );
+    }
+
+    #[test]
+    fn multi_period_single_call_chaining() {
+        let p1 = Period::new(ts(2025, 1, 1), 1).unwrap();
+        let p2 = Period::new(ts(2026, 1, 1), 1).unwrap();
+        let c1 = cell("S-MP", 2, ProductClass::Sawlog);
+        let c2 = cell("S-MP", 3, ProductClass::Sawlog);
+        // Pass p2 BEFORE p1 to prove chronological ordering & age-class move chaining in one call.
+        let w2 = CellWitness {
+            cell: c2,
+            period: p2,
+            w: [540.0, 60.0, 15.0, 0.0, 0.0, 0.0, 585.0],
+        };
+        let w1 = CellWitness {
+            cell: c1,
+            period: p1,
+            w: [500.0, 50.0, 10.0, 0.0, 0.0, 0.0, 540.0],
+        };
+        let (rows, _) = roll_forward(&[], &[w2, w1], acres_q(1, 0), &[], &[], &[]).unwrap();
+        assert_eq!(rows.len(), 3);
+        verify_commit(&rows).unwrap();
     }
 }

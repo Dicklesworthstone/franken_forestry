@@ -1,19 +1,32 @@
-//! Silvicultural regimes (§15.4–§15.6, `BD-180`, partial `BD-181`).
+//! Silvicultural regimes (§15.4–§15.8, `BD-180`, partial `BD-181`, `BD-182`).
 //!
 //! - [`types`]: §15.4 regime specifications, closed M0–M1 `ObservedQuantity` vocabulary, and
 //!   receipt-gated cash-line admission (`INV-REG-1`, `INV-REG-2`, `INV-REG-3`).
 //! - [`legality`]: fixed-precedence legality checker (`FFOREST-REF-140/141/142/144/146`) and
 //!   digest-verified synthetic Sim rule-edition table (`editions_sim.json`).
+//! - [`admission`]: response-card class-key/box admission (`BD-181`, `FFOREST-REF-143`) and
+//!   `KILL-REG-LEGAL` frozen reviewed-library fallback (`BD-182`, `B3D-WP-05b-13`).
+//! - [`gate_legal`]: `GATE-REG-LEGAL-01` 60 hand-authored legality dispositions and independent
+//!   fixture loader (`BD-182`).
 //! - [`fmt_regime`]: `FMT-REGIME-1` P-8 canonical JSON codec and domain-separated digests.
 //! - [`physical`]: supplied physical regime compilation (partial `BD-181`).
 //!
-//! Response-card admission (`BD-182`), full `RegimeColumn` product-envelope compilation (`BD-181`),
-//! executable slates (`BD-183`), and registered CLI verbs (`BD-186`) remain separate open work.
+//! Full `RegimeColumn` product-envelope compilation (`BD-181`), executable slates (`BD-183`), and
+//! registered CLI verbs (`BD-186`) remain separate open work.
 
+pub mod admission;
 pub mod fmt_regime;
+pub mod gate_legal;
 pub mod legality;
 pub mod physical;
 pub mod types;
+
+pub use admission::{
+    AdmittedRegimeCompilation, FamilyKillSwitch, KILL_REG_LEGAL_DOMAIN, KILL_REG_LEGAL_ID,
+    KillRegLegalGuard, LegalityFamily, ReviewedLibraryEntry, ReviewedLibraryManifest,
+    StandTreatmentContext, action_treatment_kind, admit_regime_cards, compile_admit_regime,
+    compile_admit_with_kill_switch,
+};
 
 pub use fmt_regime::{
     FMT_REGIME_1_CHECKS_DOMAIN, FMT_REGIME_1_COLUMN_DOMAIN, FMT_REGIME_1_DOMAIN,

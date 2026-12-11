@@ -1,4 +1,4 @@
-//! Silvicultural regimes (§15.3–§15.8, §16.4, `BD-180`, `BD-181`, `BD-182`).
+//! Silvicultural regimes (§15.3–§15.8, §16.4, `BD-180`, `BD-181`, `BD-182`, `BD-184`).
 //!
 //! - [`types`]: §15.4 regime specifications, closed M0–M1 `ObservedQuantity` vocabulary, and
 //!   receipt-gated cash-line admission (`INV-REG-1`, `INV-REG-2`, `INV-REG-3`).
@@ -6,19 +6,22 @@
 //!   digest-verified synthetic Sim rule-edition table (`editions_sim.json`).
 //! - [`admission`]: response-card class-key/box admission (`BD-181`, `FFOREST-REF-143`) and
 //!   `KILL-REG-LEGAL` frozen reviewed-library fallback (`BD-182`, `B3D-WP-05b-13`).
-//! - [`slate`]: §16.4 `ExecutableBaseline`, `AnalyticalComparator`, and `StandRegimeSlate`
+//! - [`slate`]: §16.4 K3 `ExecutableBaseline`, `AnalyticalComparator`, and `StandRegimeSlate`
 //!   (`BD-181`, `B3D-WP-05b-12`, `ADR-REG-05`, `INV-REG-3`).
 //! - [`compile`]: §15.3/§15.4 `ADR-REG-01` `RegimeColumn` compilation through the growth kernel
 //!   (`BD-181`, `FFOREST-REF-145` `UndebitedYield`, `INV-REG-4/5/6/8`).
+//! - [`compare`]: §15.4 `RegimeComparison`, `ContrastVerdict`, `FlipQuantity`, `FlipThreshold`,
+//!   and `CompiledRegimeArm` (`BD-184`, `INV-REG-7`, `ADR-REG-03`, `ADR-REG-06`).
 //! - [`gate_legal`]: `GATE-REG-LEGAL-01` 60 hand-authored legality dispositions and independent
 //!   fixture loader (`BD-182`).
 //! - [`fmt_regime`]: `FMT-REGIME-1` P-8 canonical JSON codec and domain-separated digests.
 //! - [`physical`]: supplied physical regime compilation (`BD-181`).
 //!
-//! Executable slate scheduling (`BD-183`), registered CLI verbs (`BD-186`), and registered-host
-//! `FMT-GATEREC-1` exports remain separate open work.
+//! Executable slate scheduling (`BD-183`), `GATE-REG-KA-01` (`BD-185`), registered CLI verbs
+//! (`BD-186`), and registered-host `FMT-GATEREC-1` exports remain separate open work.
 
 pub mod admission;
+pub mod compare;
 pub mod compile;
 pub mod fmt_regime;
 pub mod gate_legal;
@@ -32,6 +35,13 @@ pub use admission::{
     KillRegLegalGuard, LegalityFamily, ReviewedLibraryEntry, ReviewedLibraryManifest,
     StandTreatmentContext, action_treatment_kind, admit_regime_cards, compile_admit_regime,
     compile_admit_with_kill_switch,
+};
+pub use compare::{
+    AgeGrossFlip, AgeGrossInput, CompiledRegimeArm, CompiledRegimeArmConfig, ContrastVerdict,
+    CopiedK1Flip, FLIP_THRESHOLD_BASIS_DOMAIN, FlipQuantity, FlipThreshold,
+    REGIME_COMPARISON_DOMAIN, RegimeComparison, bind_flip_margins, build_regime_comparison,
+    check_full_domain_sign_enclosure, compare_regimes_via_growth, flip_age_gross, flip_mortality_k,
+    flip_response_band, inherit_verdict, round_wide_frac_cents_half_even,
 };
 pub use compile::{
     AnnualGrowthRates, CashEvent, CashItem, CompileContext, CompileReport, OBS_NOISE_DOMAIN,

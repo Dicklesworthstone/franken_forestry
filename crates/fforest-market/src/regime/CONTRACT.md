@@ -1,7 +1,7 @@
 # fforest-market::regime contract
 
-Status: §15.3–§15.8 and §16.4 regime types, closed `ObservedQuantity` table, digest-checked synthetic Sim rule editions (`editions_sim.json`), legality checker (`FFOREST-REF-140/141/142/144/146`), response-card class-key/box admission (`FFOREST-REF-143`), `slate` (`ExecutableBaseline`, `AnalyticalComparator`, `StandRegimeSlate`), `ADR-REG-01` `RegimeColumn` compilation (`compile_regime_columns`, `FFOREST-REF-145` `UndebitedYield`, `INV-REG-4/5/6/8`), `KILL-REG-LEGAL` frozen reviewed-library fallback, `GATE-REG-LEGAL-01` 60 hand-authored legality dispositions (`BD-182`), and `FMT-REGIME-1` P-8 codec exist alongside supplied physical compilation (`BD-181`). Formal §0.4 completion, executable slate scheduling (`BD-183`), registered CLI verbs (`BD-186`), and registered-host `FMT-GATEREC-1` gate export remain open.
-Determinism: `types`, `legality`, `admission`, `slate`, `gate_legal`, and `fmt_regime` are exact deterministic P-8/BLAKE3/SHA-256 (with `L-02` `det::pow` for the 95% bound); `compile` and `physical` execute deterministic floating growth and thinning on one ISA with canonical P-8/BLAKE3 column and terminal-state digests and deterministic `fforest-core::rand` observation noise (`INV-REG-8`).
+Status: §15.3–§15.8 and §16.4 regime types, closed `ObservedQuantity` table, digest-checked synthetic Sim rule editions (`editions_sim.json`), legality checker (`FFOREST-REF-140/141/142/144/146`), response-card class-key/box admission (`FFOREST-REF-143`), K3 `slate` (`ExecutableBaseline`, `AnalyticalComparator`, `StandRegimeSlate`), `ADR-REG-01` `RegimeColumn` compilation (`compile_regime_columns`, `FFOREST-REF-145` `UndebitedYield`, `INV-REG-4/5/6/8`), `compare` (`RegimeComparison`, `ContrastVerdict`, `FlipQuantity`, `FlipThreshold`, `CompiledRegimeArm`, `INV-REG-7`, `BD-184`), `KILL-REG-LEGAL` frozen reviewed-library fallback, `GATE-REG-LEGAL-01` 60 hand-authored legality dispositions (`BD-182`), and `FMT-REGIME-1` P-8 codec exist alongside supplied physical compilation (`BD-181`). Formal §0.4 completion, `GATE-REG-SEARCH-01` (`BD-183`), `GATE-REG-KA-01` (`BD-185`), registered CLI verbs (`BD-186`), and registered-host `FMT-GATEREC-1` gate export remain open.
+Determinism: `types`, `legality`, `admission`, `slate`, `compare`, `gate_legal`, and `fmt_regime` are exact deterministic P-8/BLAKE3/SHA-256/WideFrac (with `L-02` `det::pow` for the 95% bound); `compile`, `CompiledRegimeArm`, and `physical` execute deterministic floating growth and thinning on one ISA with canonical P-8/BLAKE3 column and terminal-state digests and deterministic `fforest-core::rand` observation noise (`INV-REG-8`).
 
 ## Purpose, layer, closure and unlock
 
@@ -85,6 +85,24 @@ refusal when `stand_footprint` is `Unknown(NoEvidence)` (`B3D-FINAL-23`), and re
 (`UndebitedYield`, exit 3) whenever an external final-harvest yield claim disagrees with kernel-debited removals
 (`INV-REG-4`).
 
+### §15.4 regime comparison, flip thresholds, and `CompiledRegimeArm` (`BD-184`)
+
+`compare` defines §15.4 `RegimeComparison`, `ContrastVerdict` (`Certified { sign }` rejecting `Sign::Zero`,
+`Indeterminate { margins: Vec<FlipMargin> }`), `FlipQuantity` (`AgeGross`, `MortalityK`, `ResponseBand`),
+`FlipThreshold`, `AgeGrossInput`, `AgeGrossFlip`, `CopiedK1Flip`, `CompiledRegimeArmConfig`, and
+`CompiledRegimeArm` (implementing `fforest_growth::inventory::contrast::ContrastArm` over `BD-181`'s shared
+`StepOverride`-aware compilation loop, `B3D-WP-05a-86`). `inherit_verdict` and `build_regime_comparison` enforce
+strict `INV-REG-7` certification inheritance (copying `RegimeContrast::contrast_ref()` verbatim per
+`B3D-WP-05a-92`, binding K1 `ContrastFlip` bytes unchanged to `decision: Digest32` as §8.4 `FlipMargin` per
+`B3D-WP-05b-17`, and optionally attaching a checked §7.4 `FMT-ROBUST-1` `DecisionRobustness` digest per
+`ADR-REG-03`). `compare_regimes_via_growth` passes `&dyn ContrastEvaluator<V>` straight through to K1
+`regime_contrast` without naming any concrete §20 `value` type (`B3D-WP-05a-91`, `ADR-REG-06`, enforced by
+`xtask check-layers` `FFOREST-REF-524` with planted fixture `no_lev_algebra_in_regime`). `flip_age_gross`
+evaluates §15.1's exact rational closed form only when continuation is fixed and cash lines are unchanged,
+delegating changed cash lines to the caller's §20 repricer; `flip_mortality_k` and `flip_response_band` copy
+K1 `MortalityScale` and `ResponseEdge` flips verbatim without re-bisecting; `check_full_domain_sign_enclosure`
+refuses endpoint-only sign certification on the FS-14A quadratic foil `f(x) = (x - 0.5)^2 - 0.1`.
+
 ### Supplied physical compilation (partial BD-181)
 
 PhysicalRegimeSpec, SiteBoundary, ScheduledAction, PhysicalAction, PhysicalSource and SuppliedGrowthTerms
@@ -155,10 +173,11 @@ failure. Unsupported Exact/BitwisePortable execution requirements are rejected f
 ## No claims
 
 No calibrated growth, treatment authority, real-world/jurisdiction rule editions, registered-host `FMT-GATEREC-1`
-export (`docs/delivery/gates/GATE-REG-LEGAL-01/<digest>.json`), schedule-level multi-stand slate assembly
-(`BD-183`), full `FMT-ENVELOPE-1` merchandising/bucking integration (`BD-200`), automatic owner cash pricing
-(`BD-184`), solver certificate, or registered CLI verb (`BD-186`, `e2e/regime_verbs.sh`) is supplied here.
-`BD-180`, `BD-181`, and `BD-182` remain open; no beads are closed by these partial slices.
+export (`docs/delivery/gates/GATE-REG-LEGAL-01/<digest>.json`), `GATE-REG-SEARCH-01` (`BD-183`), `GATE-REG-KA-01`
+(`BD-185`), full `FMT-ENVELOPE-1` merchandising/bucking integration (`BD-200`), automatic owner cash pricing
+(LEV remains strictly in K4 `fforest-market::value` per `ADR-REG-06`), solver certificate, or registered CLI verb
+(`BD-186`, `e2e/regime_verbs.sh`) is supplied here. `BD-180`, `BD-181`, `BD-182`, and `BD-184` remain open; no
+beads are closed by these partial slices.
 
 ## Stack, lifts and analogues
 
@@ -167,8 +186,8 @@ and no lift or analogue row.
 
 ## Verbs and gates
 
-`cargo test -p fforest-market --lib regime::` covers all 16 `BD-180` legality/codec tests, all 19 `BD-181`
-`RegimeColumn` / `slate` unit & metamorphic tests (`no_card_refused`, `undebited_yield_refused`,
+`cargo test -p fforest-market --lib regime::` covers all 16 `BD-180` legality/codec tests, all 23 `BD-181`
+`RegimeColumn` / `slate` unit, metamorphic & regression tests (`no_card_refused`, `undebited_yield_refused`,
 `lawful_outside_option_or_mandatory_action_present`, `illegal_hold_barred_from_executable_slate`,
 `columns_regenerate_bitwise`, `obligations_emitted_as_constraints`, `observation_noise_shared_across_policies`,
 `latest_observation_within_vintage_or_defer`, `thin_release_residual_over_reference_no_double_count`,
@@ -176,7 +195,16 @@ and no lift or analogue row.
 `whole_stand_opening_footprint_from_landbase`, `opening_without_footprint`,
 `terminal_state_is_slice_plus_standmeta_digest`, `slate_enums_match_16_4`,
 `metamorphic_removing_treatment_changes_only_fired_stand`, `empty_release_support_refuses_thin_143_open_grow_17`,
-`slate_rejects_tampered_spec_and_cross_edition_candidate`),
+`slate_rejects_tampered_spec_and_cross_edition_candidate`, `slate_admit_candidate_rejects_existing_comparator`,
+`thin_path_decays_across_years_and_saturated_repeat_thin_neutral`,
+`retain_action_sets_final_harvest_retention_permille`,
+`observed_thin_respects_age_window_and_negative_yield_claim_refused`), all 14 `BD-184` `regime::compare`
+unit/property tests (`comparison_inherits_certification`, `indeterminate_carries_margins`,
+`flip_age_gross_ka1a_2274_18`, `flip_age_gross_ka1b_2279_34`, `flip_age_gross_reprices_when_cash_lines_change`,
+`flip_mortality_k_copies_k1`, `flip_mortality_k_never_rebisected`, `flip_response_band_copies_k1`,
+`fs14a_foil_refused_sign_certification`, `flip_margin_copies_k1_exactqty_unchanged`,
+`compiled_regime_arm_matches_compile`, `comparison_contrast_is_regime_contrast_ref`,
+`evaluated_currency_passes_evaluator_through`, `indeterminate_verdict_never_upgraded_property`),
 and all 16 `BD-182` `GATE-REG-LEGAL-01` unit/property/regression tests (`legal01_sixty_specs_thirty_thirty`,
 `legal01_each_family_present`, `legal01_legal_accepted`, `legal01_illegal_family_code_exit3`,
 `legal01_mandatory_action_only_cases`, `legal01_misdisposition_logs_kill_per_family`,

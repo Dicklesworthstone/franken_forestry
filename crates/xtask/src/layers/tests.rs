@@ -1756,3 +1756,60 @@ fn growth_m2_split_and_no_price_back_edges_refused_524() {
     );
     assert!(!o4.refusals.is_empty(), "growth -> carbon must be refused 524");
 }
+
+#[test]
+fn no_lev_algebra_in_regime() {
+    // B3D-WP-05b-16 (BD-184): check-layers passes on the real workspace (including
+    // `fforest-market::regime`), and a planted `fforest-market::regime` module importing
+    // `fforest-market::value` (K2 -> K4) is refused with FFOREST-REF-524 (exit 8).
+    let root = repo();
+    let real = check(&root).expect("real repo check-layers");
+    assert!(
+        real.refusals.is_empty(),
+        "real workspace must pass check-layers with zero refusals: {:?}",
+        real.refusals
+    );
+
+    let reg = load_registry(&root).expect("layers.toml");
+    let files: BTreeMap<String, String> = [
+        (
+            "crates/fforest-market/src/lib.rs",
+            "pub mod regime;\npub mod value;\n",
+        ),
+        (
+            "crates/fforest-market/src/value.rs",
+            "pub fn land_expectation_value() -> i64 { 0 }\n",
+        ),
+        (
+            "crates/fforest-market/src/regime.rs",
+            "use crate::value::land_expectation_value;\npub fn bad() -> i64 { land_expectation_value() }\n",
+        ),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_owned(), v.to_owned()))
+    .collect();
+    let pkgs = vec![Package {
+        name: "fforest-market".to_owned(),
+        manifest: "crates/fforest-market/Cargo.toml".to_owned(),
+        deps: vec![],
+        targets: vec![Target {
+            name: "fforest_market".to_owned(),
+            kind: TargetKind::Lib,
+            src: "crates/fforest-market/src/lib.rs".to_owned(),
+        }],
+    }];
+    let read = |p: &str| files.get(p).cloned();
+    let planted = evaluate(&reg, &pkgs, &read);
+    assert!(
+        !planted.refusals.is_empty(),
+        "planted regime -> value import must be refused 524"
+    );
+    assert!(
+        planted
+            .refusals
+            .iter()
+            .all(|r| r.code == Some(524) && r.exit() == 8),
+        "expected FFOREST-REF-524 exit 8, got {:?}",
+        planted.refusals
+    );
+}

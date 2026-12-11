@@ -3,7 +3,7 @@ use super::{DocAnchor, ExitCode, RefusalCode, RefusalRow};
 
 pub const OWNED_CODES: &[u16] = &[
     101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 113, 114, 115, 116, 117, 118, 119, 120,
-    121, 122, 123, 130, 131, 132, 134, 135, 136, 138, 140, 141, 142, 143, 144, 145, 146, 157, 160, 161, 165, 167, 210, 211, 212, 213,
+    121, 122, 123, 130, 131, 132, 134, 135, 136, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 157, 160, 161, 165, 167, 210, 211, 212, 213,
     214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232,
     233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 251, 252, 253,
     254, 255, 256, 257, 258, 259, 260, 261, 262, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273,
@@ -64,6 +64,7 @@ pub const REF_134: RefusalCode = RefusalCode(134);
 pub const REF_135: RefusalCode = RefusalCode(135);
 pub const REF_136: RefusalCode = RefusalCode(136);
 pub const REF_138: RefusalCode = RefusalCode(138);
+pub const REF_139: RefusalCode = RefusalCode(139);
 pub const REF_140: RefusalCode = RefusalCode(140);
 pub const REF_141: RefusalCode = RefusalCode(141);
 pub const REF_142: RefusalCode = RefusalCode(142);
@@ -71,6 +72,7 @@ pub const REF_143: RefusalCode = RefusalCode(143);
 pub const REF_144: RefusalCode = RefusalCode(144);
 pub const REF_145: RefusalCode = RefusalCode(145);
 pub const REF_146: RefusalCode = RefusalCode(146);
+pub const REF_147: RefusalCode = RefusalCode(147);
 pub const REF_157: RefusalCode = RefusalCode(157);
 pub const REF_160: RefusalCode = RefusalCode(160);
 pub const REF_161: RefusalCode = RefusalCode(161);
@@ -615,6 +617,21 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             retired_by: vec![],
         },
         RefusalRow {
+            code: RefusalCode(139),
+            name: "GrammarTooLarge".into(),
+            exit: ExitCode(2),
+            retryable: false,
+            retry_after_s: None,
+            owner: "15.6".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-139".into()),
+            what: "GrammarTooLarge".into(),
+            fix_hint: "Reduce RegimeGrammar option combinations to at most 4,096 expanded regime specifications before running ADR-REG-07 search.".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
             code: RefusalCode(140),
             name: "IllegalActionSequence".into(),
             exit: ExitCode(3),
@@ -715,6 +732,21 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             docs: DocAnchor("robot-docs#FFOREST-REF-146".into()),
             what: "RuleEditionUnknown".into(),
             fix_hint: "Cite a declared synthetic edition in a Sim world (Assumed), or register the rule edition before checking regimes in Replay, Shadow, or Real worlds (OPEN-REG-3).".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
+            code: RefusalCode(147),
+            name: "CarryUnstated".into(),
+            exit: ExitCode(2),
+            retryable: false,
+            retry_after_s: None,
+            owner: "15.6".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-147".into()),
+            what: "CarryUnstated".into(),
+            fix_hint: "Pass --carry included or --carry excluded explicitly on every LEV or regime compare request (ADR-REG-06).".into(),
             alternatives: Vec::new(),
             alt_exits: vec![],
             retired_by: vec![],

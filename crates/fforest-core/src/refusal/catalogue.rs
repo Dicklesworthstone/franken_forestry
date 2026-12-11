@@ -218,7 +218,7 @@ pub(super) fn validate_row(row: &RefusalRow) -> Result<(), RefusalError> {
         }
     }
     let expected_exit = match row.code.0 {
-        110 => 2,
+        110 | 139 | 147 => 2,
         245 | 268 | 553 => 5,
         135 | 214 | 217 | 223 | 227 | 238 | 241 | 258 | 270 | 526 | 530 | 537 | 625 | 626 | 627
         | 629 => 6,

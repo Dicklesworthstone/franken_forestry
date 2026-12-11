@@ -521,7 +521,12 @@ retired_by = []
 code = "FFOREST-REF-139"
 name = "GrammarTooLarge"
 exit = 2
+retryable = false
 owner = "15.6"
+docs = "robot-docs#FFOREST-REF-139"
+what = "GrammarTooLarge"
+fix_hint = "Reduce RegimeGrammar option combinations to at most 4,096 expanded regime specifications before running ADR-REG-07 search."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]
@@ -612,7 +617,12 @@ retired_by = []
 code = "FFOREST-REF-147"
 name = "CarryUnstated"
 exit = 2
+retryable = false
 owner = "15.6"
+docs = "robot-docs#FFOREST-REF-147"
+what = "CarryUnstated"
+fix_hint = "Pass --carry included or --carry excluded explicitly on every LEV or regime compare request (ADR-REG-06)."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]

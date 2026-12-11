@@ -57,6 +57,14 @@ pub enum Carry {
     Excluded,
 }
 
+/// Require an explicit `--carry included|excluded` choice on a LEV request (`§15.6`, `§20.11`,
+/// `ADR-REG-06`, `BD-185`). Refuses `FFOREST-REF-147` (`CarryUnstated`, exit 2) when absent.
+pub fn require_carry_stated(carry: Option<Carry>) -> Result<Carry, Refusal> {
+    carry.ok_or_else(|| {
+        Refusal::at(refusal::REF_147, "value.lev.carry_unstated").expect("registered REF_147")
+    })
+}
+
 /// Repeating cash schedule. All legs and carry have the same admitted currency
 /// version and economic basis as the annual discount rate.
 #[derive(Clone, Debug, PartialEq, Eq)]

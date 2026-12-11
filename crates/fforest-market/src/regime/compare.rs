@@ -32,7 +32,7 @@ use fforest_core::ids::{
 };
 use fforest_core::kernelctl::KernelCtl;
 use fforest_core::money::wide::{WideFrac, WideInt, WorkBudget};
-use fforest_core::refusal::{REF_218, REF_700, REF_702, Refusal};
+use fforest_core::refusal::{REF_147, REF_218, REF_700, REF_702, Refusal};
 use fforest_core::time::{ForestTime, GrowthCalendar};
 use fforest_core::units::{EvidenceClass, FlipMargin, Known, Ratio, UnknownWhy};
 use fforest_growth::cards::{CardSet, GrowthValidity, TreatmentKind};
@@ -62,6 +62,55 @@ pub const FLIP_THRESHOLD_BASIS_DOMAIN: &str = "FMT-REGIME-1/flip-basis";
 
 fn ref_218(locator: &str) -> Refusal {
     Refusal::at(REF_218, locator).expect("registered REF_218")
+}
+
+/// Explicit carry-policy flag on a `regime compare` request (`ADR-REG-06`, `§15.6`, `BD-185`).
+///
+/// `regime` holds no carry arithmetic; callers MUST state explicitly whether the §20 value layer
+/// includes or excludes annual carry. Omitting the flag refuses `FFOREST-REF-147` (`CarryUnstated`,
+/// exit 2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum CarryChoice {
+    Included,
+    Excluded,
+}
+
+impl CarryChoice {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Included => "included",
+            Self::Excluded => "excluded",
+        }
+    }
+
+    pub fn from_name(s: &str) -> Option<Self> {
+        match s {
+            "included" | "Included" => Some(Self::Included),
+            "excluded" | "Excluded" => Some(Self::Excluded),
+            _ => None,
+        }
+    }
+}
+
+impl Canonical for CarryChoice {
+    fn to_value(&self) -> Value {
+        unit_variant(self.as_str())
+    }
+
+    fn from_value(value: &Value) -> Result<Self, CanonicalError> {
+        value
+            .as_str()
+            .and_then(Self::from_name)
+            .ok_or_else(|| CanonicalError::new(0, "unknown CarryChoice"))
+    }
+}
+
+/// Require an explicit `--carry included|excluded` choice on a `regime compare` request (`§15.6`,
+/// `ADR-REG-06`, `BD-185`). Refuses `FFOREST-REF-147` (`CarryUnstated`, exit 2) when omitted.
+pub fn require_carry_choice(carry: Option<CarryChoice>) -> Result<CarryChoice, Refusal> {
+    carry.ok_or_else(|| {
+        Refusal::at(REF_147, "regime.compare.carry_unstated").expect("registered REF_147")
+    })
 }
 
 fn encode_claim_ref(r: ClaimRef) -> Value {

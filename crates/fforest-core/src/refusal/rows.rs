@@ -3,7 +3,7 @@ use super::{DocAnchor, ExitCode, RefusalCode, RefusalRow};
 
 pub const OWNED_CODES: &[u16] = &[
     101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 113, 114, 115, 116, 117, 118, 119, 120,
-    121, 122, 123, 130, 131, 132, 134, 135, 136, 138, 140, 141, 142, 143, 144, 146, 157, 160, 161, 165, 167, 210, 211, 212, 213,
+    121, 122, 123, 130, 131, 132, 134, 135, 136, 138, 140, 141, 142, 143, 144, 145, 146, 157, 160, 161, 165, 167, 210, 211, 212, 213,
     214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232,
     233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 251, 252, 253,
     254, 255, 256, 257, 258, 259, 260, 261, 262, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273,
@@ -69,6 +69,7 @@ pub const REF_141: RefusalCode = RefusalCode(141);
 pub const REF_142: RefusalCode = RefusalCode(142);
 pub const REF_143: RefusalCode = RefusalCode(143);
 pub const REF_144: RefusalCode = RefusalCode(144);
+pub const REF_145: RefusalCode = RefusalCode(145);
 pub const REF_146: RefusalCode = RefusalCode(146);
 pub const REF_157: RefusalCode = RefusalCode(157);
 pub const REF_160: RefusalCode = RefusalCode(160);
@@ -684,6 +685,21 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             docs: DocAnchor("robot-docs#FFOREST-REF-144".into()),
             what: "MissingHoldColumn".into(),
             fix_hint: "Include a lawful hold/defer outside option (or the required mandatory action where hold/defer is illegal) and declare a WastePolicy on every FinalHarvest (ADR-REG-05, INV-REG-3).".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
+            code: RefusalCode(145),
+            name: "UndebitedYield".into(),
+            exit: ExitCode(3),
+            retryable: false,
+            retry_after_s: None,
+            owner: "15.6".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-145".into()),
+            what: "UndebitedYield".into(),
+            fix_hint: "Compile final harvest yields strictly through the growth kernel after earlier removals debit the tree records (INV-REG-4, ADR-REG-05).".into(),
             alternatives: Vec::new(),
             alt_exits: vec![],
             retired_by: vec![],

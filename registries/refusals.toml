@@ -588,7 +588,12 @@ retired_by = []
 code = "FFOREST-REF-145"
 name = "UndebitedYield"
 exit = 3
+retryable = false
 owner = "15.6"
+docs = "robot-docs#FFOREST-REF-145"
+what = "UndebitedYield"
+fix_hint = "Compile final harvest yields strictly through the growth kernel after earlier removals debit the tree records (INV-REG-4, ADR-REG-05)."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]

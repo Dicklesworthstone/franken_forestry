@@ -32,8 +32,10 @@ use fforest_core::units::{
 use fforest_growth::cards::{
     CardChoice, CardSet, CohortOrigin, CohortSummary, EffectiveDensity, GrowthValidity,
     PriorApplication, ResponseInput, StandFacts, StandMetrics, TreatmentKind, UNIT_DIMENSIONLESS,
-    applicable_card, apply_thinning_response, reineke_sdi, stand_age_from_cohorts,
+    applicable_card, apply_thinning_response, eval_response_input, reineke_sdi,
+    stand_age_from_cohorts,
 };
+use fforest_growth::families::{DdsIn2, FluxAxis, MortalityProb, StepOverride};
 use fforest_growth::harvest::{
     HarvestLimits, HarvestPrescription, HarvestRequest, ResidualTarget, WasteDisposition,
     prepare_harvest,
@@ -45,7 +47,9 @@ use fforest_growth::regen::{
     PlantingEntry, PlantingEvidence, PlantingLimits, PlantingRequest, PlantingSpec,
     StockClass as RegenStockClass, SurvivalTable, prepare_planting,
 };
-use fforest_growth::state::{StandMeta, StockClass, TreeListKey, TreeOrigin, WorldTreeSlab};
+use fforest_growth::state::{
+    ProductVec, StandMeta, StepWitness, StockClass, TreeListKey, TreeOrigin, WorldTreeSlab,
+};
 use fforest_landbase::LandbaseView;
 use fforest_landbase::coverage::OpeningKind;
 use std::collections::{BTreeMap, BTreeSet};
@@ -442,12 +446,17 @@ pub struct RegimeColumn {
     pub terminal_slab: WorldTreeSlab,
     /// Kernel-debited removed volume per `ProductClass` (ft³/ac), sorted in canonical rank order.
     pub debited_removals_cuft_ac: Vec<(ProductClass, f64)>,
+    /// Per-step physical volume conservation witnesses (`BD-184` `CompiledRegimeArm` parity).
+    pub step_witnesses: Vec<StepWitness>,
+    /// Per-step validity-box flags matching `step_witnesses` (`BD-184` `ArmRun.in_box`).
+    pub step_in_box: Vec<bool>,
+    /// Per-step partial-cycle flags matching `step_witnesses` (`BD-184` `ArmRun.partial_cycle`).
+    pub step_partial_cycle: Vec<bool>,
 }
 
 impl RegimeColumn {
     /// Encode the canonical §15.4 column core (excluding derived `column_ref` and auxiliary
     /// inspection views) to P-8 JSON bytes (`columns_regenerate_bitwise`).
-    #[allow(clippy::result_large_err)]
     pub fn to_p8_bytes(&self) -> Result<Vec<u8>, Refusal> {
         let doc = obj([
             ("belief", self.belief.to_value()),
@@ -725,7 +734,6 @@ fn build_harvest_prescription(
 /// Compile a legal [`RegimeSpec`] through the growth kernel into one [`RegimeColumn`] per
 /// `(stand, r)` (`BD-181`, `ADR-REG-01`, `INV-REG-1`, `INV-REG-4`, `INV-REG-5`, `INV-REG-6`,
 /// `INV-REG-8`, `B3D-WP-04-106`, `B3D-FINAL-23`, `B3D-WP-05a-06`, `B3D-WP-05b-24`, `B3D-LEAD-21e`).
-#[allow(clippy::result_large_err)]
 pub fn compile_regime_columns<L: LandbaseView + ?Sized>(
     spec: &RegimeSpec,
     receipt: &LegalityReceipt,
@@ -766,7 +774,7 @@ pub fn compile_regime_columns<L: LandbaseView + ?Sized>(
             .steps
             .iter()
             .any(|(_, a)| matches!(a, Action::FinalHarvest { .. }));
-        let stand_footprint: Option<FootprintRef> = if spec_has_final_harvest {
+        let _stand_footprint: Option<FootprintRef> = if spec_has_final_harvest {
             match ctx.landbase.stand_footprint(stand_in.stand.clone()) {
                 Known::Is(fp) => Some(fp),
                 Known::Unknown(why) => {
@@ -783,7 +791,7 @@ pub fn compile_regime_columns<L: LandbaseView + ?Sized>(
         };
 
         for &r in ctx.realizations {
-            let col = compile_one_column(spec, receipt, edition, stand_in, r, stand_footprint, ctx)?;
+            let col = compile_one_column(spec, receipt, edition, stand_in, r, ctx)?;
             columns.push(col);
         }
     }
@@ -794,17 +802,137 @@ pub fn compile_regime_columns<L: LandbaseView + ?Sized>(
     })
 }
 
-/// Compile a single `(stand, r)` column through the growth kernel.
-#[allow(clippy::result_large_err)]
+fn slab_product_vec(slab: &WorldTreeSlab, key: &TreeListKey) -> Result<ProductVec, Refusal> {
+    let view = slab
+        .stand(key)
+        .ok_or_else(|| ref_218("regime.compile.product_vec_view"))?;
+    let mut vals = [0.0_f64; 6];
+    for rec in view.records() {
+        if rec.tpa > 0.0 {
+            let vol = stem_cuft_per_tree(rec.dbh_in, rec.ht_ft) * f64::from(rec.tpa);
+            let idx = usize::from(product_class_rank(product_for_dbh(rec.dbh_in)));
+            vals[idx] += vol;
+        }
+    }
+    Ok(ProductVec(vals))
+}
+
+fn eval_active_dds_multiplier(
+    active_cards: &[(CardChoice, i32, Option<QtyValue>)],
+    current_year: i32,
+    active_member: &MemberId,
+    supports_counterfactual_covariates: bool,
+    ov: &StepOverride,
+) -> Result<f64, Refusal> {
+    let mut combined_mult = 1.0_f64;
+    for (choice, applied_year, maybe_endo) in active_cards {
+        let Some(elapsed) = current_year.checked_sub(*applied_year) else {
+            continue;
+        };
+        let Ok(elapsed_y) = u16::try_from(elapsed) else {
+            continue;
+        };
+        if elapsed_y >= choice.card.duration_y {
+            continue;
+        }
+        let tk = choice.card.treatment;
+        // Neutralized flux axis holds this treatment's response at exact identity 1.0.
+        if ov.neutralize == Some(FluxAxis::Response(tk)) {
+            continue;
+        }
+        let lambda_override = ov
+            .response_at
+            .iter()
+            .find(|(k, _)| *k == tk)
+            .map(|(_, r)| *r);
+
+        if tk == TreatmentKind::Thin {
+            if choice.saturated_by_prior {
+                // B3D-WP-05a-77: saturated repeat thin card contributes neutral 1.0.
+                continue;
+            }
+            let endo = maybe_endo.clone().unwrap_or(QtyValue {
+                v: 1.0,
+                unit: UNIT_DIMENSIONLESS,
+                bases: BasisSet::new(),
+            });
+            let m = if let Some(lambda) = lambda_override {
+                match choice.evaluate_at(elapsed_y, lambda)? {
+                    ResponseInput::DdsMultiplier(card_m) => match choice.card.target {
+                        fforest_growth::cards::ResponseTarget::TotalEffect => card_m,
+                        fforest_growth::cards::ResponseTarget::ResidualOverReference { .. } => {
+                            endo.v * card_m
+                        }
+                    },
+                    _ => endo.v,
+                }
+            } else {
+                apply_thinning_response(
+                    &endo,
+                    &choice.card,
+                    elapsed_y,
+                    active_member,
+                    supports_counterfactual_covariates,
+                )?
+                .v
+            };
+            if !m.is_finite() || m <= 0.0 {
+                return Err(ref_218("regime.compile.invalid_thin_multiplier"));
+            }
+            combined_mult *= m;
+        } else {
+            let resp = eval_response_input(
+                &choice.card,
+                elapsed_y,
+                lambda_override,
+                choice.saturated_by_prior,
+            )?;
+            if let ResponseInput::DdsMultiplier(m) = resp {
+                if !m.is_finite() || m <= 0.0 {
+                    return Err(ref_218("regime.compile.invalid_dds_multiplier"));
+                }
+                combined_mult *= m;
+            }
+        }
+    }
+    Ok(combined_mult)
+}
+
+/// Compile a single `(stand, r)` column through the growth kernel under default `StepOverride`.
 fn compile_one_column<L: LandbaseView + ?Sized>(
     spec: &RegimeSpec,
     receipt: &LegalityReceipt,
     edition: &super::legality::SyntheticEdition,
     stand_in: &StandCompileInput,
     r: RealizationIdx,
-    stand_footprint: Option<FootprintRef>,
     ctx: &CompileContext<'_, L>,
 ) -> Result<RegimeColumn, Refusal> {
+    compile_one_column_with_override(
+        spec,
+        receipt,
+        edition,
+        stand_in,
+        r,
+        ctx,
+        &StepOverride::default(),
+    )
+}
+
+/// Compile a single `(stand, r)` column through the growth kernel under an explicit K1
+/// [`StepOverride`] (`BD-181` + `BD-184` `CompiledRegimeArm` shared stepping loop).
+pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
+    spec: &RegimeSpec,
+    receipt: &LegalityReceipt,
+    edition: &super::legality::SyntheticEdition,
+    stand_in: &StandCompileInput,
+    r: RealizationIdx,
+    ctx: &CompileContext<'_, L>,
+    ov: &StepOverride,
+) -> Result<RegimeColumn, Refusal> {
+    let stand_footprint = match ctx.landbase.stand_footprint(stand_in.stand.clone()) {
+        Known::Is(fp) => Some(fp),
+        Known::Unknown(_) => None,
+    };
     let (mut slab, list_key) =
         clone_slab_for_realization(&stand_in.opening_slab, &stand_in.stand, r)?;
     let mut meta = stand_in.opening_meta.clone();
@@ -819,18 +947,20 @@ fn compile_one_column<L: LandbaseView + ?Sized>(
     let mut planting_batch_specs: Vec<PlantingSpec> = Vec::new();
     let mut debited_removals: BTreeMap<u8, (ProductClass, f64)> = BTreeMap::new();
     let mut paid_samples: BTreeSet<(MeasurementId, u32, u32)> = BTreeSet::new();
+    let mut step_witnesses: Vec<StepWitness> = Vec::new();
+    let mut step_in_box: Vec<bool> = Vec::new();
+    let mut step_partial_cycle: Vec<bool> = Vec::new();
 
     let mut fired = vec![false; spec.steps.len()];
     let mut latest_site_prep = SitePrepKind::None;
     let mut out_of_box_years: u32 = 0;
     let mut total_step_years: u32 = 0;
-    let mut active_dds_multiplier: f64 = 1.0;
-    let mut active_dds_remaining_y: u16 = 0;
+    let mut active_cards: Vec<(CardChoice, i32, Option<QtyValue>)> = Vec::new();
     let mut prior_apps: Vec<(TreatmentKind, i32, u16)> = Vec::new();
+    let mut pending_retention_permille: u16 = 0;
     let mut pending_planting: Option<(CivilDate, ForestTime, PlantingSpec)> = None;
     let mut successor = SuccessorTrigger::EndOfHorizon;
     let mut final_harvest_cuft_ac: f64 = 0.0;
-    let mut final_harvest_occurred = false;
 
     let mut current_year = ctx.start_year;
     let (mut cur_date, mut cur_time) = boundary_time(&ctx.calendar, current_year)?;
@@ -843,6 +973,9 @@ fn compile_one_column<L: LandbaseView + ?Sized>(
     };
 
     for year_idx in 0..=ctx.horizon_years {
+        let opening_pv = slab_product_vec(&slab, &list_key)?;
+        let mut period_removals = ProductVec::ZERO;
+
         // Commit any pending planting batch scheduled at `year_idx - 1` now that we are at the
         // age-one establishment boundary (`regen::prepare_planting` semantics).
         if let Some((planted_on, planted_at, pspec)) = pending_planting.take() {
@@ -880,7 +1013,8 @@ fn compile_one_column<L: LandbaseView + ?Sized>(
             &stand_in.climate_class,
         )?;
         total_step_years += 1;
-        if ctx.member_validity.state_in_box(&metrics).is_err() {
+        let boundary_in_box = ctx.member_validity.state_in_box(&metrics).is_ok();
+        if !boundary_in_box {
             out_of_box_years += 1;
         }
 
@@ -891,18 +1025,24 @@ fn compile_one_column<L: LandbaseView + ?Sized>(
             if fired[idx] {
                 continue;
             }
+            // Enforce strict chronological step-order monotonicity: never fire an earlier step
+            // retroactively after a strictly later step has already fired.
+            if fired[idx + 1..].iter().any(|&f| f) {
+                continue;
+            }
             validate_trigger(trigger)?;
             if let Action::Defer { until } = action {
                 validate_trigger(until)?;
             }
 
-            let step_fires = match trigger {
+            let mut step_fires = match trigger {
                 Trigger::Age(target_age) => {
                     if let Some(a) = metrics.age_y {
                         a == *target_age
                     } else {
-                        // Unestablished stand (age 0 before first Plant): allow age-0 SitePrep/Plant.
-                        *target_age == 0 && year_idx == 0
+                        // Unestablished stand (before opening establishment or after clearcut
+                        // when no planting batch is already pending): allow Age(0) step in order.
+                        *target_age == 0 && pending_planting.is_none()
                     }
                 }
                 Trigger::Date(dt) => *dt == cur_time,
@@ -994,6 +1134,16 @@ fn compile_one_column<L: LandbaseView + ?Sized>(
                 Trigger::PriceBand { .. } => false,
             };
 
+            // Enforce declared AgeWindow on Thin and FinalHarvest for non-Age triggers
+            // (Observed / Date): defer when current stand age is absent or outside the window.
+            if step_fires
+                && !matches!(trigger, Trigger::Age(_))
+                && let Action::Thin { window, .. } | Action::FinalHarvest { window, .. } = action
+                && !metrics.age_y.is_some_and(|a| window.contains(a))
+            {
+                step_fires = false;
+            }
+
             if !step_fires {
                 continue;
             }
@@ -1075,29 +1225,33 @@ fn compile_one_column<L: LandbaseView + ?Sized>(
                 };
                 let choice = applicable_card(tk, &stand_facts, &ctx.world, ctx.cards)?;
 
-                // Apply BD-171 thinning release foil (`B3D-WP-05a-76`, FS-10) when thinning.
-                if tk == TreatmentKind::Thin {
+                // Apply BD-171 thinning release foil (`B3D-WP-05a-76`, FS-10) when thinning,
+                // honouring B3D-WP-05a-77 repeated-dose saturation when `saturated_by_prior`.
+                let maybe_endo = if tk == TreatmentKind::Thin {
                     let endo = stand_in.thinning_endogenous_release.clone().unwrap_or(QtyValue {
                         v: 1.0,
                         unit: UNIT_DIMENSIONLESS,
                         bases: BasisSet::new(),
                     });
-                    let combined = apply_thinning_response(
-                        &endo,
-                        &choice.card,
-                        0,
-                        &ctx.active_member,
-                        ctx.supports_counterfactual_covariates,
-                    )?;
-                    active_dds_multiplier = combined.v;
-                    active_dds_remaining_y = choice.card.duration_y;
+                    let combined = if choice.saturated_by_prior {
+                        endo.clone()
+                    } else {
+                        apply_thinning_response(
+                            &endo,
+                            &choice.card,
+                            0,
+                            &ctx.active_member,
+                            ctx.supports_counterfactual_covariates,
+                        )?
+                    };
                     thinning_combined_multipliers.push(combined);
-                } else if let ResponseInput::DdsMultiplier(m) = choice.central_input {
-                    active_dds_multiplier = m;
-                    active_dds_remaining_y = choice.card.duration_y;
-                }
+                    Some(endo)
+                } else {
+                    None
+                };
 
                 prior_apps.push((tk, current_year, choice.card.duration_y));
+                active_cards.push((choice.clone(), current_year, maybe_endo));
                 cards_used.push(choice);
                 meta.history.push((cur_time, tk, None, None))?;
                 cash.push(CashEvent {
@@ -1115,6 +1269,12 @@ fn compile_one_column<L: LandbaseView + ?Sized>(
             match action {
                 Action::SitePrep { kind } => {
                     latest_site_prep = *kind;
+                }
+                Action::Retain { share_permille, .. } => {
+                    if *share_permille > 1000 {
+                        return Err(ref_218("regime.compile.invalid_retain_share"));
+                    }
+                    pending_retention_permille = *share_permille;
                 }
                 Action::Plant {
                     species,
@@ -1156,6 +1316,8 @@ fn compile_one_column<L: LandbaseView + ?Sized>(
                             let vol = stem_cuft_per_tree(rem.opening.dbh_in, rem.opening.ht_ft)
                                 * rem.removed_tpa;
                             let prod = product_for_dbh(rem.opening.dbh_in);
+                            let p_idx = usize::from(product_class_rank(prod));
+                            period_removals.0[p_idx] += vol;
                             debited_removals
                                 .entry(product_class_rank(prod))
                                 .or_insert((prod, 0.0))
@@ -1175,11 +1337,11 @@ fn compile_one_column<L: LandbaseView + ?Sized>(
                 Action::FinalHarvest { waste, .. } => {
                     let waste_policy = waste
                         .ok_or_else(|| ref_218("regime.compile.missing_waste_after_legality"))?;
+                    let retention_permille = pending_retention_permille;
+                    pending_retention_permille = 0;
                     let h_req = HarvestRequest {
                         context: step_ctx.clone(),
-                        prescription: HarvestPrescription::FinalHarvest {
-                            retention_permille: 0,
-                        },
+                        prescription: HarvestPrescription::FinalHarvest { retention_permille },
                         waste: map_waste_to_harvest(waste_policy),
                         source: Digest32::derive(
                             "FMT-REGIME-1/final-harvest-source",
@@ -1200,6 +1362,8 @@ fn compile_one_column<L: LandbaseView + ?Sized>(
                                 * rem.removed_tpa;
                             this_harvest_vol += vol;
                             let prod = product_for_dbh(rem.opening.dbh_in);
+                            let p_idx = usize::from(product_class_rank(prod));
+                            period_removals.0[p_idx] += vol;
                             debited_removals
                                 .entry(product_class_rank(prod))
                                 .or_insert((prod, 0.0))
@@ -1216,20 +1380,6 @@ fn compile_one_column<L: LandbaseView + ?Sized>(
                         }
                     }
                     final_harvest_cuft_ac += this_harvest_vol;
-                    final_harvest_occurred = true;
-
-                    // INV-REG-4: verify any external final-harvest yield claim matches debited kernel
-                    // removals (refuse FFOREST-REF-145 UndebitedYield on undebited fixture yields!).
-                    if let Some(ref claim) = stand_in.external_final_yield_claim {
-                        if claim.claimed_final_cuft_ac.unit != UNIT_CUFT_PER_ACRE {
-                            return Err(ref_218("regime.compile.yield_claim_unit_mismatch"));
-                        }
-                        if !claim.claimed_final_cuft_ac.v.is_finite()
-                            || (claim.claimed_final_cuft_ac.v - this_harvest_vol).abs() > 1e-6
-                        {
-                            return Err(ref_145("regime.compile.undebited_final_harvest_yield"));
-                        }
-                    }
 
                     // B3D-WP-04-106: whole-stand opening footprint strictly from LandbaseView.
                     let fp = stand_footprint
@@ -1282,8 +1432,7 @@ fn compile_one_column<L: LandbaseView + ?Sized>(
                 | Action::Fertilize { .. }
                 | Action::Prune { .. }
                 | Action::Defer { .. }
-                | Action::Regenerate { .. }
-                | Action::Retain { .. } => {}
+                | Action::Regenerate { .. } => {}
             }
 
             events.push(RegimeEvent {
@@ -1313,11 +1462,39 @@ fn compile_one_column<L: LandbaseView + ?Sized>(
         if need_advance {
             let next_year = current_year + 1;
             let (next_date, next_time) = boundary_time(&ctx.calendar, next_year)?;
-            let mult = if active_dds_remaining_y > 0 {
-                active_dds_remaining_y -= 1;
-                active_dds_multiplier
+            let card_mult = eval_active_dds_multiplier(
+                &active_cards,
+                current_year,
+                &ctx.active_member,
+                ctx.supports_counterfactual_covariates,
+                ov,
+            )?;
+            let base_dds = if ov.neutralize == Some(FluxAxis::DiameterGrowth) {
+                0.0
+            } else {
+                StepOverride::shift_accretion(
+                    DdsIn2(f64::from(ctx.growth_rates.dds_in2_5y) * card_mult),
+                    ov.accretion_shift,
+                )
+                .0
+            };
+            let ht_scale = if ov.neutralize == Some(FluxAxis::HeightGrowth) {
+                0.0
             } else {
                 1.0
+            };
+            let mort_prob = if matches!(
+                ov.neutralize,
+                Some(FluxAxis::BackgroundMortality | FluxAxis::MaxDensity)
+            ) {
+                0.0
+            } else {
+                StepOverride::scale_mortality(
+                    MortalityProb(ctx.growth_rates.mortality_probability_5y),
+                    ov.mortality_scale,
+                )
+                .0
+                .clamp(0.0, 0.999_999)
             };
 
             // ADR-GROW-07: apply treatment DDS response before density-dependent mortality.
@@ -1328,10 +1505,11 @@ fn compile_one_column<L: LandbaseView + ?Sized>(
                 .records()
                 .map(|rec| FiveYearTerms {
                     rec_id: rec.rec_id,
-                    dds_in2: (f64::from(ctx.growth_rates.dds_in2_5y) * mult) as f32,
+                    dds_in2: base_dds as f32,
                     bark_ratio: ctx.growth_rates.bark_ratio,
-                    height_increment_ft: ctx.growth_rates.height_increment_ft_5y,
-                    mortality_probability: ctx.growth_rates.mortality_probability_5y,
+                    height_increment_ft: (f64::from(ctx.growth_rates.height_increment_ft_5y)
+                        * ht_scale) as f32,
+                    mortality_probability: mort_prob,
                 })
                 .collect();
 
@@ -1355,6 +1533,31 @@ fn compile_one_column<L: LandbaseView + ?Sized>(
             cur_date = next_date;
             cur_time = next_time;
         }
+
+        // Record exact period conservation StepWitness: opening + accretion - mortality - removals
+        // + reclass_in - reclass_out == closing (exact per-product volume balance for BD-184).
+        let closing_pv = slab_product_vec(&slab, &list_key)?;
+        let mut accretion = ProductVec::ZERO;
+        let mut mortality = ProductVec::ZERO;
+        for p in 0..6 {
+            let net = closing_pv.0[p] - opening_pv.0[p] + period_removals.0[p];
+            if net >= 0.0 {
+                accretion.0[p] = net;
+            } else {
+                mortality.0[p] = -net;
+            }
+        }
+        step_witnesses.push(StepWitness {
+            opening: opening_pv,
+            accretion,
+            mortality,
+            removals: period_removals,
+            reclass_in: ProductVec::ZERO,
+            reclass_out: ProductVec::ZERO,
+            closing: closing_pv,
+        });
+        step_in_box.push(boundary_in_box);
+        step_partial_cycle.push(need_advance);
     }
 
     // Commit final-horizon establishment batch if planted at the last horizon year.
@@ -1383,15 +1586,20 @@ fn compile_one_column<L: LandbaseView + ?Sized>(
         planting_batch_specs.push(pspec);
     }
 
-    // If caller supplied an external final-harvest yield claim but no final harvest debited
-    // the slab (e.g. claiming positive final yield with zero kernel removal), refuse 145!
-    if let Some(ref claim) = stand_in.external_final_yield_claim
-        && !final_harvest_occurred
-        && claim.claimed_final_cuft_ac.v > 0.0
-    {
-        return Err(ref_145("regime.compile.undebited_yield_without_harvest"));
+    // INV-REG-4: validate any external final-harvest yield claim against cumulative debited
+    // kernel final-harvest removals (refusing 218 on wrong unit and 145 on non-finite, negative,
+    // or undebited yield).
+    if let Some(ref claim) = stand_in.external_final_yield_claim {
+        if claim.claimed_final_cuft_ac.unit != UNIT_CUFT_PER_ACRE {
+            return Err(ref_218("regime.compile.yield_claim_unit_mismatch"));
+        }
+        if !claim.claimed_final_cuft_ac.v.is_finite()
+            || claim.claimed_final_cuft_ac.v < 0.0
+            || (claim.claimed_final_cuft_ac.v - final_harvest_cuft_ac).abs() > 1e-6
+        {
+            return Err(ref_145("regime.compile.undebited_final_harvest_yield"));
+        }
     }
-    let _ = final_harvest_cuft_ac;
 
     // Emit Carry cash-line marker for horizon carry accounting.
     cash.push(CashEvent {
@@ -1467,6 +1675,9 @@ fn compile_one_column<L: LandbaseView + ?Sized>(
         terminal_meta: meta,
         terminal_slab: slab,
         debited_removals_cuft_ac: debited_removals_vec,
+        step_witnesses,
+        step_in_box,
+        step_partial_cycle,
     };
     let col_bytes = col.to_p8_bytes()?;
     col.column_ref = RegimeColumnRef(Digest32::derive(REGIME_COLUMN_BODY_DOMAIN, &col_bytes));
@@ -3216,5 +3427,373 @@ mod tests {
         let err = compile_regime_columns(&spec, &receipt, &[stand], &ctx).unwrap_err();
         assert_eq!(err.code(), REF_143);
         assert_eq!(err.exit().0, 3);
+    }
+
+    #[test]
+    fn thin_path_decays_across_years_and_saturated_repeat_thin_neutral() {
+        let editions = SimEditionTable::load_builtin().unwrap();
+        let world = sim_world();
+        let mv = test_validity(&[TEST_CLASS], 0.0, 40.0);
+        let surv = default_survival();
+        let member = MemberId::new(TEST_MEMBER).unwrap();
+
+        // Steeply decaying card: t=0 -> 1.5, t=2 -> 1.0, duration=6.
+        let decaying_cards = CardSet::new(vec![make_card(
+            TreatmentKind::Thin,
+            ResponseTarget::ResidualOverReference {
+                ref_model: member.clone(),
+            },
+            ResponseForm::DdsMultiplierPath(vec![(0, 1.5), (2, 1.0)]),
+            (1.0, 1.5),
+            test_validity(&[TEST_CLASS], 10.0, 25.0),
+            EvidenceClass::Assumed,
+            CardLineage::Assumed,
+        )])
+        .unwrap();
+        // Flat card: t=0 -> 1.5, t=5 -> 1.5, duration=6.
+        let flat_cards = CardSet::new(vec![make_card(
+            TreatmentKind::Thin,
+            ResponseTarget::ResidualOverReference { ref_model: member },
+            ResponseForm::DdsMultiplierPath(vec![(0, 1.5), (5, 1.5)]),
+            (1.0, 1.5),
+            test_validity(&[TEST_CLASS], 10.0, 25.0),
+            EvidenceClass::Assumed,
+            CardLineage::Assumed,
+        )])
+        .unwrap();
+
+        let single_thin = make_spec(
+            vec![
+                (
+                    Trigger::Age(0),
+                    Action::Plant {
+                        species: SpeciesCode(131),
+                        tpa: 500,
+                        stock: StockClass::BareRootCmc,
+                    },
+                ),
+                (
+                    Trigger::Age(14),
+                    Action::Thin {
+                        kind: ThinKind::FromBelow,
+                        target: ThinTarget::RemovalSharePermille(250),
+                        window: AgeWindow::new(12, 18).unwrap(),
+                    },
+                ),
+                (
+                    Trigger::Age(22),
+                    Action::Defer {
+                        until: Trigger::Age(25),
+                    },
+                ),
+            ],
+            SIM_EDITION_DEFAULT,
+        );
+        let rec_st = legality::check(&single_thin, &world, &editions).unwrap();
+        let stand = make_stand_input("S-DEC", TEST_CLASS, 2012, 2026, 200.0, 10.0, 70.0);
+        let lb = FixtureLandbase::new(vec![(stand.stand.clone(), test_footprint("S-DEC"))]);
+        let ctx_dec = CompileContext {
+            world: world.clone(),
+            landbase_id: lb.id,
+            landbase: &lb,
+            calendar: test_calendar(),
+            start_year: 2026,
+            horizon_years: 4,
+            realizations: &[RealizationIdx(0)],
+            active_member: MemberId::new(TEST_MEMBER).unwrap(),
+            supports_counterfactual_covariates: true,
+            member_validity: &mv,
+            growth_rates: AnnualGrowthRates::default(),
+            editions: &editions,
+            cards: &decaying_cards,
+            survival: &surv,
+        };
+        let r_dec =
+            compile_regime_columns(&single_thin, &rec_st, std::slice::from_ref(&stand), &ctx_dec)
+                .unwrap();
+        let ctx_flat = CompileContext {
+            cards: &flat_cards,
+            ..ctx_dec
+        };
+        let r_flat =
+            compile_regime_columns(&single_thin, &rec_st, std::slice::from_ref(&stand), &ctx_flat)
+                .unwrap();
+        let key = TreeListKey {
+            realization: 0,
+            particle: 0,
+            stand: stand.stand.clone(),
+        };
+        let dbh_dec = r_dec.columns[0]
+            .terminal_slab
+            .stand(&key)
+            .unwrap()
+            .records()
+            .next()
+            .unwrap()
+            .dbh_in;
+        let dbh_flat = r_flat.columns[0]
+            .terminal_slab
+            .stand(&key)
+            .unwrap()
+            .records()
+            .next()
+            .unwrap()
+            .dbh_in;
+        assert!(
+            dbh_dec < dbh_flat,
+            "decaying thin path must grow strictly less than flat 1.5x path ({dbh_dec} vs {dbh_flat})"
+        );
+
+        // Repeat thin within duration_y=6 is saturated -> second thin multiplier stays at endo (1.2), not 1.2*1.5=1.8.
+        let repeat_thin = make_spec(
+            vec![
+                (
+                    Trigger::Age(0),
+                    Action::Plant {
+                        species: SpeciesCode(131),
+                        tpa: 500,
+                        stock: StockClass::BareRootCmc,
+                    },
+                ),
+                (
+                    Trigger::Age(14),
+                    Action::Thin {
+                        kind: ThinKind::FromBelow,
+                        target: ThinTarget::RemovalSharePermille(200),
+                        window: AgeWindow::new(12, 18).unwrap(),
+                    },
+                ),
+                (
+                    Trigger::Age(16),
+                    Action::Thin {
+                        kind: ThinKind::FromBelow,
+                        target: ThinTarget::RemovalSharePermille(200),
+                        window: AgeWindow::new(14, 20).unwrap(),
+                    },
+                ),
+                (
+                    Trigger::Age(22),
+                    Action::Defer {
+                        until: Trigger::Age(25),
+                    },
+                ),
+            ],
+            SIM_EDITION_DEFAULT,
+        );
+        let rec_rt = legality::check(&repeat_thin, &world, &editions).unwrap();
+        let mut stand_rt = stand;
+        stand_rt.thinning_endogenous_release = Some(QtyValue {
+            v: 1.2,
+            unit: UNIT_DIMENSIONLESS,
+            bases: BasisSet::new(),
+        });
+        let r_rt = compile_regime_columns(&repeat_thin, &rec_rt, &[stand_rt], &ctx_flat).unwrap();
+        assert_eq!(r_rt.columns[0].cards_used.len(), 2);
+        assert!(!r_rt.columns[0].cards_used[0].saturated_by_prior);
+        assert!(r_rt.columns[0].cards_used[1].saturated_by_prior);
+        assert!((r_rt.columns[0].thinning_combined_multipliers[0].v - 1.8).abs() < 1e-6);
+        assert!(
+            (r_rt.columns[0].thinning_combined_multipliers[1].v - 1.2).abs() < 1e-6,
+            "saturated repeat thin must not re-apply card multiplier"
+        );
+    }
+
+    #[test]
+    fn retain_action_sets_final_harvest_retention_permille() {
+        use crate::regime::types::RetentionKind;
+        let editions = SimEditionTable::load_builtin().unwrap();
+        let world = sim_world();
+        let spec = make_spec(
+            vec![
+                (
+                    Trigger::Age(0),
+                    Action::Plant {
+                        species: SpeciesCode(131),
+                        tpa: 500,
+                        stock: StockClass::BareRootCmc,
+                    },
+                ),
+                (
+                    Trigger::Age(18),
+                    Action::Defer {
+                        until: Trigger::Age(20),
+                    },
+                ),
+                (
+                    Trigger::Age(19),
+                    Action::Retain {
+                        kind: RetentionKind::Dispersed,
+                        share_permille: 200,
+                    },
+                ),
+                (
+                    Trigger::Age(19),
+                    Action::FinalHarvest {
+                        window: AgeWindow::new(18, 30).unwrap(),
+                        waste: Some(WastePolicy::LeaveOnSite),
+                    },
+                ),
+                (
+                    Trigger::Age(20),
+                    Action::Regenerate {
+                        method: RegenMethod::Plant,
+                        within_d: 365,
+                    },
+                ),
+            ],
+            SIM_EDITION_DEFAULT,
+        );
+        let receipt = legality::check(&spec, &world, &editions).unwrap();
+        let stand = make_stand_input("S-RET", TEST_CLASS, 2008, 2026, 200.0, 12.0, 70.0);
+        let lb = FixtureLandbase::new(vec![(stand.stand.clone(), test_footprint("S-RET"))]);
+        let mv = test_validity(&[TEST_CLASS], 0.0, 40.0);
+        let cards = default_cards();
+        let surv = default_survival();
+        let ctx = CompileContext {
+            world,
+            landbase_id: lb.id,
+            landbase: &lb,
+            calendar: test_calendar(),
+            start_year: 2026,
+            horizon_years: 1,
+            realizations: &[RealizationIdx(0)],
+            active_member: MemberId::new(TEST_MEMBER).unwrap(),
+            supports_counterfactual_covariates: true,
+            member_validity: &mv,
+            growth_rates: AnnualGrowthRates::default(),
+            editions: &editions,
+            cards: &cards,
+            survival: &surv,
+        };
+        let rep = compile_regime_columns(&spec, &receipt, &[stand], &ctx).unwrap();
+        let key = TreeListKey {
+            realization: 0,
+            particle: 0,
+            stand: StandId::new("S-RET").unwrap(),
+        };
+        let residual_tpa: f32 = rep.columns[0]
+            .terminal_slab
+            .stand(&key)
+            .unwrap()
+            .records()
+            .map(|r| r.tpa)
+            .sum();
+        assert!(
+            residual_tpa > 30.0 && residual_tpa < 50.0,
+            "20% dispersed retention on ~200 TPA stand must leave ~39-40 live TPA, got {residual_tpa}"
+        );
+    }
+
+    #[test]
+    fn observed_thin_respects_age_window_and_negative_yield_claim_refused() {
+        let editions = SimEditionTable::load_builtin().unwrap();
+        let world = sim_world();
+        let cal = test_calendar();
+        let (_, t0) = boundary_time(&cal, 2026).unwrap();
+
+        let ba_trig = Trigger::observed(
+            QuantityId::new(QTY_BA_FT2_AC).unwrap(),
+            Cmp::Ge,
+            QtyValue {
+                v: 100.0,
+                unit: UNIT_SQFT_PER_ACRE,
+                bases: BasisSet::new(),
+            },
+            ObsSource::CruisePlot,
+            365,
+        )
+        .unwrap();
+        let spec = make_spec(
+            vec![
+                (
+                    Trigger::Age(0),
+                    Action::Plant {
+                        species: SpeciesCode(131),
+                        tpa: 500,
+                        stock: StockClass::BareRootCmc,
+                    },
+                ),
+                (
+                    ba_trig,
+                    Action::Thin {
+                        kind: ThinKind::FromBelow,
+                        target: ThinTarget::RemovalSharePermille(300),
+                        window: AgeWindow::new(16, 20).unwrap(),
+                    },
+                ),
+                (
+                    Trigger::Age(25),
+                    Action::Defer {
+                        until: Trigger::Age(30),
+                    },
+                ),
+            ],
+            SIM_EDITION_DEFAULT,
+        );
+        let receipt = legality::check(&spec, &world, &editions).unwrap();
+        // Stand is age 14 in 2026 (outside Thin window 16..=20) with BA reading 130 >= 100.
+        let mut stand = make_stand_input("S-WIN", TEST_CLASS, 2012, 2026, 200.0, 10.5, 70.0);
+        stand.observations.push(SimulatedObservation {
+            measurement: MeasurementId::new("cruise-win").unwrap(),
+            quantity: QuantityId::new(QTY_BA_FT2_AC).unwrap(),
+            source: ObsSource::CruisePlot,
+            observed_at: t0,
+            available_at: t0,
+            cadence_epoch: 1,
+            sample_index: 0,
+            value: QtyValue {
+                v: 130.0,
+                unit: UNIT_SQFT_PER_ACRE,
+                bases: BasisSet::new(),
+            },
+            noise_scale: QtyValue {
+                v: 0.0,
+                unit: UNIT_SQFT_PER_ACRE,
+                bases: BasisSet::new(),
+            },
+            sealed_truth: false,
+        });
+        let lb = FixtureLandbase::new(vec![(stand.stand.clone(), test_footprint("S-WIN"))]);
+        let mv = test_validity(&[TEST_CLASS], 0.0, 40.0);
+        let cards = default_cards();
+        let surv = default_survival();
+        let ctx = CompileContext {
+            world,
+            landbase_id: lb.id,
+            landbase: &lb,
+            calendar: cal,
+            start_year: 2026,
+            horizon_years: 1,
+            realizations: &[RealizationIdx(0)],
+            active_member: MemberId::new(TEST_MEMBER).unwrap(),
+            supports_counterfactual_covariates: true,
+            member_validity: &mv,
+            growth_rates: AnnualGrowthRates::default(),
+            editions: &editions,
+            cards: &cards,
+            survival: &surv,
+        };
+        // Ages 14 and 15 are outside [16, 20], so Thin must NOT fire.
+        let rep = compile_regime_columns(&spec, &receipt, std::slice::from_ref(&stand), &ctx).unwrap();
+        assert!(
+            rep.columns[0].events.is_empty(),
+            "Observed Thin outside AgeWindow [16,20] must defer"
+        );
+
+        // Negative external yield claim with no harvest must refuse FFOREST-REF-145.
+        let mut bad_claim = stand;
+        bad_claim.external_final_yield_claim = Some(YieldClaimOverride {
+            claimed_final_cuft_ac: QtyValue {
+                v: -1.0,
+                unit: UNIT_CUFT_PER_ACRE,
+                bases: BasisSet::new(),
+            },
+        });
+        assert_eq!(
+            compile_regime_columns(&spec, &receipt, &[bad_claim], &ctx)
+                .unwrap_err()
+                .code(),
+            REF_145
+        );
     }
 }

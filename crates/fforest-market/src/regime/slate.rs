@@ -163,7 +163,6 @@ pub struct StandRegimeSlate {
 impl StandRegimeSlate {
     /// Construct an admitted executable slate by validating the outside-option baseline against
     /// its [`LegalityReceipt`] and [`SyntheticEdition`].
-    #[allow(clippy::result_large_err)]
     pub fn new(
         baseline_spec: &RegimeSpec,
         baseline_receipt: &LegalityReceipt,
@@ -210,7 +209,6 @@ impl StandRegimeSlate {
 
     /// Admit an additional executable candidate regime into the slate. Refuses `FFOREST-REF-140`
     /// if the candidate contains a `Defer` under a hold-illegal edition (`ADR-REG-05`).
-    #[allow(clippy::result_large_err)]
     pub fn admit_candidate(
         &mut self,
         spec: &RegimeSpec,
@@ -232,6 +230,9 @@ impl StandRegimeSlate {
         if !edition.hold_lawful && has_defer {
             return Err(ref_140("regime.slate.illegal_hold_barred_from_executable"));
         }
+        if self.comparators.iter().any(|c| c.regime() == spec.id) {
+            return Err(ref_218("regime.slate.candidate_duplicates_comparator"));
+        }
         if spec.id != self.baseline.regime() && !self.candidates.contains(&spec.id) {
             self.candidates.push(spec.id);
         }
@@ -240,7 +241,6 @@ impl StandRegimeSlate {
 
     /// Attach a non-executable analytical comparator (such as `InfeasibleHold { regime, barred_by }`
     /// for mandate opportunity-cost reporting). Never promotes it into the executable slate.
-    #[allow(clippy::result_large_err)]
     pub fn push_comparator(&mut self, comparator: AnalyticalComparator) -> Result<(), Refusal> {
         match &comparator {
             AnalyticalComparator::InfeasibleHold { barred_by, .. } if barred_by.is_empty() => {
@@ -284,7 +284,6 @@ impl StandRegimeSlate {
     }
 
     /// Encode this slate to canonical P-8 bytes.
-    #[allow(clippy::result_large_err)]
     pub fn to_p8_bytes(&self) -> Result<Vec<u8>, Refusal> {
         let doc = obj([
             ("baseline", self.baseline.to_value()),
@@ -586,5 +585,70 @@ mod tests {
                 .code(),
             REF_218
         );
+    }
+
+    #[test]
+    fn slate_admit_candidate_rejects_existing_comparator() {
+        let editions = SimEditionTable::load_builtin().unwrap();
+        let world = sim_world();
+        let ed_def = editions
+            .get(&RuleEditionId(SIM_EDITION_DEFAULT.into()))
+            .unwrap();
+        let hold_spec = make_spec(
+            vec![
+                (
+                    Trigger::Age(0),
+                    Action::Plant {
+                        species: SpeciesCode(131),
+                        tpa: 500,
+                        stock: StockClass::BareRootCmc,
+                    },
+                ),
+                (
+                    Trigger::Age(20),
+                    Action::Defer {
+                        until: Trigger::Age(25),
+                    },
+                ),
+            ],
+            SIM_EDITION_DEFAULT,
+        );
+        let alt_spec = make_spec(
+            vec![
+                (
+                    Trigger::Age(0),
+                    Action::Plant {
+                        species: SpeciesCode(131),
+                        tpa: 450,
+                        stock: StockClass::BareRootCmc,
+                    },
+                ),
+                (
+                    Trigger::Age(20),
+                    Action::Defer {
+                        until: Trigger::Age(25),
+                    },
+                ),
+            ],
+            SIM_EDITION_DEFAULT,
+        );
+        let hold_receipt = legality::check(&hold_spec, &world, &editions).unwrap();
+        let alt_receipt = legality::check(&alt_spec, &world, &editions).unwrap();
+        let mut slate = StandRegimeSlate::new(&hold_spec, &hold_receipt, ed_def).unwrap();
+        slate
+            .push_comparator(AnalyticalComparator::CustomNonExecutable {
+                regime: alt_spec.id,
+                reason: "held as analytical benchmark only".into(),
+            })
+            .unwrap();
+        // Attempting to admit the same RegimeId into executable candidates must refuse 218.
+        assert_eq!(
+            slate
+                .admit_candidate(&alt_spec, &alt_receipt, ed_def)
+                .unwrap_err()
+                .code(),
+            REF_218
+        );
+        assert!(slate.candidates().is_empty());
     }
 }

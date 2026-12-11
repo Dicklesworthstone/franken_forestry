@@ -192,6 +192,26 @@ checking via `exact_rank` / `row_increases_rank`, `nonidentifiable` resolving se
   waits on owner-filed error scales in `registries/measurements.toml` (`B3D-WP-05a-61`) and an
   owner-registered build host in `registries/hosts.toml`.
 
+### Biological-capital roll-forward and `GATE-GROW-ROLL-01` (partial BD-164, partial BD-165, §14.3, §14.8)
+
+- `inventory::rollforward` implements `ADR-GROW-08` (`RollForward` aliasing `FMT-BELIEF-1`
+  `RollForwardRecord`, K1 `HarvestBooking`, `CellWitness`, `RemeasureInput`, `BookedFlow`,
+  `DrainRow`, `DrainTable`, `PerAcreView`, `LandbaseAreaAmendment`, `CrossDrawRollForwardSummary`):
+  exact `WideFrac` pre-commit `INV-GROW-2` `conservation_check` refusing `FFOREST-REF-701` (exit 8)
+  on non-finite/negative terms, non-zero residual under all-zero flows (`B3D-WP-05a-84`), or
+  relative residual `> 10^-6`; S0 `UnitRegistry::exact_from_f64` quantization at `growth.rollforward`
+  (`HalfEven`, scale 6, returning `RoundingRecord` with `F64Bits`, refusing `FFOREST-REF-121` on
+  missing rounding and `FFOREST-REF-218` on non-finite inputs); largest-remainder closure strictly
+  over model flows (`growth`, background `mortality`) with booked `harvest`/`remeasure`/`damage`
+  untouched and never silently deduplicated; two-row age-class transition moves (`B3D-WP-05a-11`,
+  `-85`); exact `verify_commit` refusing `FFOREST-REF-711` (exit 3, never beside `101`); and
+  `drain_by_age_product` (`E212`, `compile_fail`-guarded against any single cross-row ratio).
+- `inventory::rollforward::gate` implements `GATE-GROW-ROLL-01` (`SeedRoot` domain
+  `GATE-GROW-ROLL-01/v1`, 10^4 deterministic worlds, frozen P-8 fixtures `P1`–`P3` returning `711`
+  with untouched model flows, and control `C1` returning `701` before `verify_commit`). `M1`
+  `fixture-v1` is frozen in `registries/gates.toml`; live `xtask gate record` export waits on an
+  owner-registered build host in `registries/hosts.toml`.
+
 ## Invariants and guards
 
 Exact identity: opening + growth + remeasurement + reclass_in

@@ -1110,7 +1110,7 @@ fn assert_rows(wants: &[Want<'_>]) {
 /// (4), B3D-WP-00F-a), as (gate, milestone, scope, bead). The seed tests read the committed file, so on a row seeded
 /// without a slot, or on a §36 register row the plan does not seed and its run bead writes, these are the only slots
 /// they accept.
-const REGISTERED_BY_RUN_BEADS: [(&str, Milestone, &str, &str); 8] = [
+const REGISTERED_BY_RUN_BEADS: [(&str, Milestone, &str, &str); 9] = [
     ("GATE-LIFT-01", Milestone::M0, "repo", "BD-446"),
     ("GATE-FA-02", Milestone::M0, "repo", "BD-500"),
     ("GATE-TIME-01", Milestone::M0, "time", "BD-053"),
@@ -1119,6 +1119,7 @@ const REGISTERED_BY_RUN_BEADS: [(&str, Milestone, &str, &str); 8] = [
     ("GATE-GROW-RECOVER-01", Milestone::M0, "fixture-v1", "BD-168"),
     ("GATE-GROW-ROLL-01", Milestone::M1, "fixture-v1", "BD-165"),
     ("GATE-GROW-SBC-01", Milestone::M0, "fixture-v1", "BD-162"),
+    ("GATE-REG-LEGAL-01", Milestone::M1, "testpit:regime-legal-60", "BD-182"),
 ];
 
 fn registered_slots(id: &str) -> Vec<GateRun> {
@@ -2781,6 +2782,87 @@ fn register_roll01_run_slot() {
     assert_eq!(rewritten, to_toml(std::slice::from_ref(&slotted)));
 
     let dup = refusal(register_file(&fx.root, "GATE-GROW-ROLL-01", &row_path));
+    assert_eq!(dup.code, 240);
+    assert!(dup.message.contains("duplicate row"), "{dup}");
+    assert_eq!(fs::read(fx.root.join(GATES_TOML)).unwrap(), rewritten);
+}
+
+/// BD-182 (`GATE-REG-LEGAL-01`, B3D-LEAD-09): the registered FMT-GATE-1 row carries claim
+/// KnownAnswer, owner 15.8, arms `["KILL-REG-LEGAL"]`, and M1 slot `testpit:regime-legal-60`,
+/// binding its definition digest into a recorded Pass export (`n = 60`, `dispositions = []`).
+#[test]
+fn legal01_row_frozen() {
+    let rows = committed();
+    let legal = find(&rows, "GATE-REG-LEGAL-01").clone();
+    assert_eq!(legal.claim, ClaimType::KnownAnswer);
+    assert_eq!(legal.owner, "15.8");
+    assert_eq!(legal.arms, vec!["KILL-REG-LEGAL".to_owned()]);
+    assert_eq!(
+        legal.runs,
+        vec![GateRun::new(Milestone::M1, "testpit:regime-legal-60")]
+    );
+
+    let dig = definition_digest(&legal);
+    let mut changed = legal.clone();
+    changed.threshold.push_str(" (mutated)");
+    assert_ne!(definition_digest(&changed), dig);
+
+    let fx = Fx::new("legal01-frozen", std::slice::from_ref(&legal));
+    let doc = String::from_utf8(encode_measure_doc(&MeasureDoc {
+        inputs: vec!["Cargo.lock".to_owned()],
+        thresholds: vec![("dispositions".to_owned(), "60/60".to_owned())],
+        results: vec![("dispositions".to_owned(), "60/60".to_owned(), true)],
+        controls: Vec::new(),
+        n: 60,
+        n_eff: None,
+        synthetic: true,
+        verdict: None,
+        applicability_evidence: None,
+        alpha_run: None,
+        dispositions: Vec::new(),
+    }))
+    .unwrap();
+    let mut req = fx.req("GATE-REG-LEGAL-01", check(&doc, ""));
+    req.milestone = Some(Milestone::M1);
+    req.scope = Some("testpit:regime-legal-60".to_owned());
+    req.bead = "BD-182".to_owned();
+
+    let out = record(&req).unwrap();
+    let (_, rec) = fx.export(&out);
+    assert_eq!(rec.gate, "GATE-REG-LEGAL-01");
+    assert_eq!(rec.definition, dig);
+    assert_eq!(rec.milestone, Milestone::M1);
+    assert_eq!(rec.scope, "testpit:regime-legal-60");
+    assert_eq!(rec.verdict, Verdict::Pass);
+    assert_eq!(rec.n, 60);
+    assert!(rec.dispositions.is_empty());
+    assert_eq!(rec.bead, "BD-182");
+
+    let RecordOutcome::Written { path, .. } = out else {
+        panic!("expected Written outcome");
+    };
+    verify_record(&path).unwrap();
+}
+
+/// BD-182 (B3D-LEAD-09): inserting `GATE-REG-LEGAL-01` (not in commit-1 seed set) returns
+/// `Inserted`, rewrites `registries/gates.toml` canonically, and refuses a duplicate with 240.
+#[test]
+fn register_legal01_run_slot() {
+    let rows = committed();
+    let legal = find(&rows, "GATE-REG-LEGAL-01").clone();
+    let reg01 = find(&rows, "GATE-REG-01").clone();
+
+    let fx = Fx::new("legal01-slot", std::slice::from_ref(&reg01));
+    let row_text = String::from_utf8(to_toml(std::slice::from_ref(&legal))).unwrap();
+    let row_path = fx.root.join("legal01_row.toml");
+    fs::write(&row_path, row_text.as_bytes()).unwrap();
+
+    let outcome = register_file(&fx.root, "GATE-REG-LEGAL-01", &row_path).unwrap();
+    assert_eq!(outcome, RegisterOutcome::Inserted);
+    let rewritten = fs::read(fx.root.join(GATES_TOML)).unwrap();
+    assert_eq!(rewritten, to_toml(&[reg01, legal]));
+
+    let dup = refusal(register_file(&fx.root, "GATE-REG-LEGAL-01", &row_path));
     assert_eq!(dup.code, 240);
     assert!(dup.message.contains("duplicate row"), "{dup}");
     assert_eq!(fs::read(fx.root.join(GATES_TOML)).unwrap(), rewritten);

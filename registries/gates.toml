@@ -607,6 +607,16 @@ operating_curve = []
 milestone = "M0"
 scope = "repo"
 [[gate]]
+id = "GATE-REG-LEGAL-01"
+claim = "KnownAnswer"
+owner = "15.8"
+threshold = "60 hand-authored legality dispositions, M1"
+arms = ["KILL-REG-LEGAL"]
+operating_curve = []
+[[gate.runs]]
+milestone = "M1"
+scope = "testpit:regime-legal-60"
+[[gate]]
 id = "GATE-REG-SEARCH-01"
 claim = "KnownAnswer"
 owner = "15.8"

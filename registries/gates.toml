@@ -353,6 +353,9 @@ owner = "14.8"
 threshold = "Roll-forward identity and planted unbooked flows, M1"
 arms = []
 operating_curve = []
+[[gate.runs]]
+milestone = "M1"
+scope = "fixture-v1"
 [[gate]]
 id = "GATE-GROW-SBC-01"
 claim = "KnownAnswer"

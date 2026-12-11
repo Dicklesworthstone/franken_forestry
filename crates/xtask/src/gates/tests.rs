@@ -1110,13 +1110,14 @@ fn assert_rows(wants: &[Want<'_>]) {
 /// (4), B3D-WP-00F-a), as (gate, milestone, scope, bead). The seed tests read the committed file, so on a row seeded
 /// without a slot, or on a §36 register row the plan does not seed and its run bead writes, these are the only slots
 /// they accept.
-const REGISTERED_BY_RUN_BEADS: [(&str, Milestone, &str, &str); 7] = [
+const REGISTERED_BY_RUN_BEADS: [(&str, Milestone, &str, &str); 8] = [
     ("GATE-LIFT-01", Milestone::M0, "repo", "BD-446"),
     ("GATE-FA-02", Milestone::M0, "repo", "BD-500"),
     ("GATE-TIME-01", Milestone::M0, "time", "BD-053"),
     ("GATE-UNIT-01", Milestone::M0, "units", "BD-054"),
     ("GATE-CLAIM-01", Milestone::M0, "claim", "BD-055"),
     ("GATE-GROW-RECOVER-01", Milestone::M0, "fixture-v1", "BD-168"),
+    ("GATE-GROW-ROLL-01", Milestone::M1, "fixture-v1", "BD-165"),
     ("GATE-GROW-SBC-01", Milestone::M0, "fixture-v1", "BD-162"),
 ];
 
@@ -2683,6 +2684,103 @@ fn register_sbc01_run_slot() {
     assert_eq!(rewritten, to_toml(std::slice::from_ref(&slotted)));
 
     let dup = refusal(register_file(&fx.root, "GATE-GROW-SBC-01", &row_path));
+    assert_eq!(dup.code, 240);
+    assert!(dup.message.contains("duplicate row"), "{dup}");
+    assert_eq!(fs::read(fx.root.join(GATES_TOML)).unwrap(), rewritten);
+}
+
+/// BD-165 (`GATE-GROW-ROLL-01`, B3D-WP-00-13, B3D-LEAD-18d): the FMT-GATE-1 row freezes the M1
+/// `fixture-v1` slot, binds its definition digest into a recorded KnownAnswer export (`n = 10003`,
+/// `synthetic = true`, `dispositions = []`), and mutating threshold changes its definition digest.
+#[test]
+fn roll01_row_frozen() {
+    let rows = committed();
+    let roll = find(&rows, "GATE-GROW-ROLL-01").clone();
+    assert_eq!(roll.claim, ClaimType::KnownAnswer);
+    assert_eq!(roll.owner, "14.8");
+    assert!(roll.arms.is_empty(), "ROLL-01 arms no kill");
+    assert_eq!(roll.runs, vec![GateRun::new(Milestone::M1, "fixture-v1")]);
+
+    let dig = definition_digest(&roll);
+    let mut changed = roll.clone();
+    changed.threshold.push_str(" (mutated)");
+    assert_ne!(definition_digest(&changed), dig);
+
+    let fx = Fx::new("roll01-frozen", std::slice::from_ref(&roll));
+    let doc = String::from_utf8(encode_measure_doc(&MeasureDoc {
+        inputs: vec!["Cargo.lock".to_owned()],
+        thresholds: vec![
+            ("identities".to_owned(), "10000/10000".to_owned()),
+            ("planted_711".to_owned(), "3/3".to_owned()),
+        ],
+        results: vec![
+            ("identities".to_owned(), "10000/10000".to_owned(), true),
+            ("planted_711".to_owned(), "3/3".to_owned(), true),
+        ],
+        controls: vec![Control {
+            fixture: "c1_residual_701".to_owned(),
+            expected: 701,
+            observed: Some(701),
+            exit: 8,
+            digest: [0u8; 32],
+        }],
+        n: 10_003,
+        n_eff: None,
+        synthetic: true,
+        verdict: None,
+        applicability_evidence: None,
+        alpha_run: None,
+        dispositions: Vec::new(),
+    }))
+    .unwrap();
+    let mut req = fx.req("GATE-GROW-ROLL-01", check(&doc, ""));
+    req.milestone = Some(Milestone::M1);
+    req.scope = Some("fixture-v1".to_owned());
+    req.bead = "BD-165".to_owned();
+
+    let out = record(&req).unwrap();
+    let (_, rec) = fx.export(&out);
+    assert_eq!(rec.gate, "GATE-GROW-ROLL-01");
+    assert_eq!(rec.definition, dig);
+    assert_eq!(rec.milestone, Milestone::M1);
+    assert_eq!(rec.scope, "fixture-v1");
+    assert_eq!(rec.verdict, Verdict::Pass);
+    assert!(rec.synthetic);
+    assert_eq!(rec.n, 10_003);
+    assert!(rec.alpha_run.is_none());
+    assert!(rec.dispositions.is_empty());
+    assert_eq!(rec.bead, "BD-165");
+
+    let RecordOutcome::Written { path, .. } = out else {
+        panic!("expected Written outcome");
+    };
+    verify_record(&path).unwrap();
+}
+
+/// BD-165 (B3D-WP-00F-a): registering the M1 `fixture-v1` slot onto BD-007's seeded
+/// `GATE-GROW-ROLL-01` row (`runs = []`) returns `RunsAppended`, rewrites `registries/gates.toml`
+/// canonically, and refuses a duplicate registration with `FFOREST-REF-240`.
+#[test]
+fn register_roll01_run_slot() {
+    let rows = committed();
+    let mut seeded = find(&rows, "GATE-GROW-ROLL-01").clone();
+    let slotted = seeded.clone();
+    seeded.runs.clear();
+
+    let fx = Fx::new("roll01-slot", std::slice::from_ref(&seeded));
+    let row_text = String::from_utf8(to_toml(std::slice::from_ref(&slotted))).unwrap();
+    let row_path = fx.root.join("roll01_slot.toml");
+    fs::write(&row_path, row_text.as_bytes()).unwrap();
+
+    let outcome = register_file(&fx.root, "GATE-GROW-ROLL-01", &row_path).unwrap();
+    assert_eq!(
+        outcome,
+        RegisterOutcome::RunsAppended(vec![GateRun::new(Milestone::M1, "fixture-v1")])
+    );
+    let rewritten = fs::read(fx.root.join(GATES_TOML)).unwrap();
+    assert_eq!(rewritten, to_toml(std::slice::from_ref(&slotted)));
+
+    let dup = refusal(register_file(&fx.root, "GATE-GROW-ROLL-01", &row_path));
     assert_eq!(dup.code, 240);
     assert!(dup.message.contains("duplicate row"), "{dup}");
     assert_eq!(fs::read(fx.root.join(GATES_TOML)).unwrap(), rewritten);

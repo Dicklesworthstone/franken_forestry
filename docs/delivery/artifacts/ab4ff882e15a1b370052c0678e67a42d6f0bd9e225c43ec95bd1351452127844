@@ -1,0 +1,221 @@
+{
+  "commands": {
+    "dispatch": 48,
+    "families": {
+      "claim": 6,
+      "data": 12,
+      "forecast": 4,
+      "ledger": 10,
+      "substrate": 9,
+      "units": 7
+    },
+    "kinds": {
+      "admin": 5,
+      "commit": 3,
+      "explain": 1,
+      "prepare": 2,
+      "read": 37
+    },
+    "locked": [
+      "substrate drift record",
+      "substrate lift verify"
+    ],
+    "registered": 50,
+    "review_before_use": {
+      "data corpus build": "prepare",
+      "data exchange promote": "admin",
+      "data exchange withdraw": "admin",
+      "data mirror": "admin",
+      "data quarantine": "prepare",
+      "data resolver snapshot": "admin",
+      "forecast register": "commit",
+      "forecast resolve": "commit",
+      "ledger act commit": "commit",
+      "ledger anchor": "admin"
+    }
+  },
+  "counts": {
+    "defined_gates": 23,
+    "gates_with_slots": 12,
+    "planned_gates": 24,
+    "registered_slots": 12,
+    "slots_with_exports": 6
+  },
+  "gates": {
+    "GATE-ANCHOR-01": {
+      "bead": "BD-079",
+      "defined": true,
+      "latest_export_by_scope": {}
+    },
+    "GATE-CARD-01a": {
+      "bead": "BD-453",
+      "defined": true,
+      "latest_export_by_scope": {}
+    },
+    "GATE-CLAIM-01": {
+      "bead": "BD-055",
+      "defined": true,
+      "latest_export_by_scope": {
+        "claim": null
+      }
+    },
+    "GATE-CONTRACT-01": {
+      "bead": "BD-025",
+      "defined": true,
+      "latest_export_by_scope": {
+        "repo": {
+          "commit": "cd00b7d8b1fd78cc0f47135b05ceddcf2432951a",
+          "file": "366dff612319361dce1b57818468027834c633a755739abce39e9c013e17b709.json",
+          "run": 1,
+          "verdict": "Pass"
+        }
+      }
+    },
+    "GATE-DATA-01": {
+      "bead": "BD-109",
+      "defined": true,
+      "latest_export_by_scope": {}
+    },
+    "GATE-DATA-02": {
+      "bead": "BD-110",
+      "defined": true,
+      "latest_export_by_scope": {}
+    },
+    "GATE-FA-02": {
+      "bead": "BD-500",
+      "defined": true,
+      "latest_export_by_scope": {
+        "repo": null
+      }
+    },
+    "GATE-FCST-01": {
+      "bead": "BD-291",
+      "defined": true,
+      "latest_export_by_scope": {}
+    },
+    "GATE-GROW-COST-01a": {
+      "bead": "BD-157",
+      "defined": true,
+      "latest_export_by_scope": {}
+    },
+    "GATE-GROW-ORACLE-01": {
+      "bead": "BD-156",
+      "defined": true,
+      "latest_export_by_scope": {}
+    },
+    "GATE-GROW-RECOVER-01": {
+      "bead": "BD-168",
+      "defined": true,
+      "latest_export_by_scope": {
+        "fixture-v1": null
+      }
+    },
+    "GATE-GROW-SBC-01": {
+      "bead": "BD-162",
+      "defined": true,
+      "latest_export_by_scope": {
+        "fixture-v1": null
+      }
+    },
+    "GATE-INT-FSQL-02": {
+      "bead": "BD-113",
+      "defined": true,
+      "latest_export_by_scope": {}
+    },
+    "GATE-LAYER-01": {
+      "bead": "BD-024",
+      "defined": true,
+      "latest_export_by_scope": {
+        "repo": {
+          "commit": "548afca478843fd3ef1a66b6f00d9427f4eb246c",
+          "file": "fa18aa2eb1036be9f2a217978d60ddc1232ec6ca7f01a0eefccd36a5d67ff0f0.json",
+          "run": 1,
+          "verdict": "Pass"
+        }
+      }
+    },
+    "GATE-LEDGER-01": {
+      "bead": "BD-078",
+      "defined": true,
+      "latest_export_by_scope": {}
+    },
+    "GATE-LIFT-01": {
+      "bead": "BD-446",
+      "defined": true,
+      "latest_export_by_scope": {
+        "repo": {
+          "commit": "6f477bac0c45b65629d220c6033a9b77f097c70e",
+          "file": "a51c79401648998b1673c5cfd3f4ec79a45d8545ffcbf8c559d44ee547985e64.json",
+          "run": 1,
+          "verdict": "Pass"
+        }
+      }
+    },
+    "GATE-REG-01": {
+      "bead": "BD-026",
+      "defined": true,
+      "latest_export_by_scope": {
+        "repo": {
+          "commit": "cd00b7d8b1fd78cc0f47135b05ceddcf2432951a",
+          "file": "8af2891883eeca279342d87e19f41a0f3e1db6b0e8b1262365400c87bbfb34df.json",
+          "run": 1,
+          "verdict": "Pass"
+        }
+      }
+    },
+    "GATE-SCOPE-01": {
+      "bead": "BD-023",
+      "defined": true,
+      "latest_export_by_scope": {
+        "repo": {
+          "commit": "0fa28ea428e57b10f4665830e250f849d9b50174",
+          "file": "4e1fbb61195a6d0a6ec940eb3a167d2a6a0038853969d3fbb11533c27fd37acd.json",
+          "run": 1,
+          "verdict": "Pass"
+        }
+      }
+    },
+    "GATE-SEAL-01": {
+      "bead": "BD-087",
+      "defined": true,
+      "latest_export_by_scope": {}
+    },
+    "GATE-SUB-01": {
+      "bead": "BD-077",
+      "defined": true,
+      "latest_export_by_scope": {}
+    },
+    "GATE-SUB-02": {
+      "bead": "BD-027",
+      "defined": true,
+      "latest_export_by_scope": {
+        "quarterly": {
+          "commit": "175b16336b61143304f4ce98024c9a23a90b72da",
+          "file": "8cbaebb3a9db85c07839486d26fa27fe67318725713f3912879732a400f8d723.json",
+          "run": 1,
+          "verdict": "Pass"
+        }
+      }
+    },
+    "GATE-TIME-01": {
+      "bead": "BD-053",
+      "defined": true,
+      "latest_export_by_scope": {
+        "time": null
+      }
+    },
+    "GATE-UNIT-01": {
+      "bead": "BD-054",
+      "defined": true,
+      "latest_export_by_scope": {
+        "units": null
+      }
+    },
+    "GATE-WEDGE-01": {
+      "bead": "BD-331",
+      "defined": false,
+      "latest_export_by_scope": {}
+    }
+  },
+  "scope": "M0 inventory only. Exports are unverified. Dispatch is static placement."
+}

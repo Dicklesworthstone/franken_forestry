@@ -3,12 +3,17 @@
 A bottom-up timberland-management simulation and an adversarial AI-agent gym being built in Rust, on [asupersync](https://github.com/Dicklesworthstone/asupersync), the franken
 suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its materials database, matdb.
 
-> **Status: usable foundations and initial decision kernels.** The workspace implements exact quantities and money,
+> **M0 foundations are in progress.** The workspace supports exact quantities and money,
 > certified discounting, edition-aware measurements, temporal queries, publication snapshots, checked conversion-card
 > execution, durable content-addressed storage and journals, anchored projections, evidence composition, exact negative-survey inference,
-> scoped causal effects, exact inventory transitions, seasonal road routing, haul economics, fleet throughput, capacity-constrained wood allocation, exact cut-pattern optimization, conserving timber custody, cohort-age degradation, exact market clearing, recurring-rotation valuation and finite-law forecast scoring. A registry-generated `fforest` binary can inspect
-> and verify retained ledger/CAS data without modifying it. Calibrated biological growth models, network clearing, runtime admission gates and full gym execution remain
-> unfinished; there is no end-to-end forestry simulation yet. The reviewed plan and
+> scoped causal effects and exact inventory transitions. Decision kernels cover seasonal road routing, haul
+> economics, fleet throughput, capacity-constrained wood allocation, exact cut-pattern optimization, timber
+> custody with conservation checks, cohort-age degradation, exact market clearing, recurring-rotation valuation
+> and finite-law forecast scoring. The `fforest` CLI includes read-only ledger and CAS inspection
+> alongside commands that can change stored state. The [cash episode](crates/fforest-gym/examples/episode_cash.rs)
+> runs a synthetic thinning through payment and leaves the terminal forest unvalued. Calibrated growth,
+> network clearing, runtime admission and sealed policy confirmation remain open. See the
+> [delivery review](planning/TODO.md#delivery-review-2026-12-11) for the evidence and limits. The reviewed plan and
 > [br](https://github.com/Dicklesworthstone/beads_rust) beads define the remaining work. Formal milestone and bead
 > completion still require their full acceptance evidence (§0.4).
 
@@ -46,11 +51,11 @@ The plan resolves this with three mechanisms:
 | **FS-2** Pacific Northwest / coastal BC | Douglas-fir–western hemlock on steep ground (cable logging), riparian and wildlife rules, export-log markets, fire and windthrow, plus a BC Crown-tenure variant (allowable annual cut, stumpage appraisal, First Nations consultation) |
 | **FS-3** Timberland company | A REIT or TIMO portfolio, optionally with mills: acquisitions and dispositions, capital allocation, financing, carbon and HBU strategy, depletion and REIT/TRS tax, investor reporting |
 
-Work starts on a deliberately small wedge (ADR-WEDGE-01). `Analog-SabinePine-01` is a 10–25k-acre East Texas /
-West Louisiana loblolly micro-gym built only from free data: TreeMap 2023 tree lists, FIADB plots, SSURGO soils, 3DEP
-terrain and LANDFIRE 2025. It adds 3–5 synthetic competing mills, three products and three contract forms, with
-Texas A&M Forest Service stumpage price reports as the only calibration anchor. It is the smallest closed loop that
-exercises every load-bearing mechanism.
+The first planned closed loop (ADR-WEDGE-01) is `Analog-SabinePine-01`, a 10–25k-acre East Texas /
+West Louisiana loblolly micro-gym. Its proposed public inputs include TreeMap 2023 tree lists, FIADB plots,
+SSURGO soils, 3DEP terrain and LANDFIRE 2025. The design adds 3–5 synthetic competing mills, three products
+and three contract forms, with Texas A&M Forest Service stumpage price reports as the only price calibration
+anchor. The data sufficiency check and end-to-end demonstration are still open.
 
 ## Using the implemented foundations
 
@@ -685,7 +690,19 @@ These APIs support the remaining claim and domain implementations; they do not y
 
 ### Inspect retained stores, claims, units, and substrate registries
 
-Twenty-eight of the thirty M0 CLI leaves registered in [`registries/verbs.toml`](registries/verbs.toml) are generated from the verb registry and wired in `fforest-cli` (`ledger *`: 10 verbs, `claim *`: 6 verbs, `units *`: 7 verbs, `substrate *`: 5 read-only verbs; `substrate drift record` and `substrate lift verify` remain locked pending xtask/origin-replay paths):
+The examples below are read-only. **Other commands can write.** In particular, `ledger act commit`,
+`forecast register`, `forecast resolve` and several `data` commands can change state. Check the command's
+kind and role in [the verb registry](registries/verbs.toml) before use, even if the root help says read-only.
+The forecast adapters are under review for baseline inputs, evidence at the decision cut and preview writes.
+Keep trials in disposable stores. A successful registration alone cannot support a forecast skill claim.
+
+Run `python3 -I planning/tools/m0_inventory.py` from the repository root with Python 3.11 or later for a
+read-only JSON inventory. It reports M0 commands by family and kind, lists locked names and highlights
+prepare, admin and commit operations. It also shows the full M0 exit roster alongside registered runs and
+historical exports. Dispatch placement describes the generated surface. Only the gate verification and
+milestone review can establish qualification.
+
+To inspect an existing store, use the following examples.
 
 ```bash
 cargo run -p fforest-cli --bin fforest -- --help
@@ -720,6 +737,9 @@ cargo run -p xtask -- check-generated
 ```
 
 ## Milestones
+
+The months below are plan targets. M0 remains open. The [exit roster](planning/beads/gate_beads.tsv)
+includes gates whose runs have yet to be registered.
 
 | Milestone | Month | Closes when |
 |---|---|---|
@@ -799,8 +819,8 @@ default.
 
 ## Public data
 
-The gym and its calibration run on free US and Canadian government data, catalogued with licence tiers in Appendices
-E and F:
+The plan calls for free US and Canadian government data. Appendices E and F catalogue the sources and
+licence tiers. A source listed here still needs approved terms, capture and admission before use.
 
 - **US (active M0–M4 ingest beads):** FIADB and EVALIDator, TreeMap 2023, BIGMAP, LANDFIRE, MTBS, LCMS, 3DEP lidar, SSURGO, NHDPlus HR, Daymet, and PRISM.
 - **Markets and filings (active M0–M4 ingest beads):** Texas A&M timber price reports, Louisiana LDAF quarterly reports, WA DNR trust sales, Census and BLS series, USITC trade data, and SEC EDGAR / SEDAR+ filings.

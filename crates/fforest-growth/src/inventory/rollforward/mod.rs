@@ -954,12 +954,22 @@ pub fn roll_forward(
             ))
     });
 
-    // Check for duplicate (cell, period) entries in witnesses.
+    // Check for duplicate (cell, period) entries in witnesses and record active cells per period
+    // so multi-cohort uneven-aged stands never trigger a false age-class move out of an age class
+    // that remains active in the same period.
     let mut seen_keys: BTreeSet<(AgeProductCell, ForestTime, u8)> = BTreeSet::new();
+    let mut active_in_period: BTreeSet<(StandId, u8, usize, ForestTime, u8)> = BTreeSet::new();
     for cw in &ordered_cells {
         if !seen_keys.insert((cw.cell.clone(), cw.period.from, cw.period.years)) {
             return Err(ref_218("growth.rollforward.duplicate_cell_witness"));
         }
+        active_in_period.insert((
+            cw.cell.stand.clone(),
+            cw.cell.age_class,
+            product_index(cw.cell.product),
+            cw.period.from,
+            cw.period.years,
+        ));
     }
 
     let mut records: Vec<RoundingRecord> = Vec::with_capacity(ordered_cells.len() * 7);
@@ -1015,12 +1025,21 @@ pub fn roll_forward(
             records.push(rec);
         }
 
-        // Detect age-class transition at period start (`B3D-WP-05a-85`).
+        // Detect age-class transition at period start (`B3D-WP-05a-85`): only when the prior age
+        // class is genuinely absent from this period's witnesses (preventing false moves in
+        // uneven-aged multi-cohort stands where both age classes stay active).
         let sp = (cw.cell.stand.clone(), product_index(cw.cell.product));
         let mut age_move_in = zero_qty;
         if let Some((old_age_class, _, old_closing)) = prior_by_sp.get(&sp).cloned()
             && old_age_class != cw.cell.age_class
             && old_closing.mantissa > 0
+            && !active_in_period.contains(&(
+                cw.cell.stand.clone(),
+                old_age_class,
+                product_index(cw.cell.product),
+                cw.period.from,
+                cw.period.years,
+            ))
         {
             let move_key = (
                 cw.cell.stand.clone(),
@@ -3009,6 +3028,51 @@ mod tests {
         };
         let (rows, _) = roll_forward(&[], &[w2, w1], acres_q(1, 0), &[], &[], &[]).unwrap();
         assert_eq!(rows.len(), 3);
+        verify_commit(&rows).unwrap();
+    }
+
+    #[test]
+    fn uneven_aged_two_cohorts_no_false_class_move() {
+        let p0 = Period::new(ts(2026, 1, 1), 1).unwrap();
+        let p1 = Period::new(ts(2027, 1, 1), 1).unwrap();
+        let young = cell("S-UA", 2, ProductClass::Sawlog);
+        let mature = cell("S-UA", 5, ProductClass::Sawlog);
+
+        let w0_young = CellWitness {
+            cell: young.clone(),
+            period: p0,
+            w: [100.0, 20.0, 5.0, 0.0, 0.0, 0.0, 115.0],
+        };
+        let w0_mature = CellWitness {
+            cell: mature.clone(),
+            period: p0,
+            w: [400.0, 30.0, 10.0, 0.0, 0.0, 0.0, 420.0],
+        };
+        let w1_young = CellWitness {
+            cell: young,
+            period: p1,
+            w: [115.0, 25.0, 5.0, 0.0, 0.0, 0.0, 135.0],
+        };
+        let w1_mature = CellWitness {
+            cell: mature,
+            period: p1,
+            w: [420.0, 35.0, 10.0, 0.0, 0.0, 0.0, 445.0],
+        };
+
+        let (rows, _) = roll_forward(
+            &[],
+            &[w0_young, w0_mature, w1_young, w1_mature],
+            acres_q(1, 0),
+            &[],
+            &[],
+            &[],
+        )
+        .unwrap();
+        assert_eq!(rows.len(), 4);
+        for row in &rows {
+            assert_eq!(row.reclass_in.mantissa, 0, "no false class move in uneven-aged stand");
+            assert_eq!(row.reclass_out.mantissa, 0, "no false class move in uneven-aged stand");
+        }
         verify_commit(&rows).unwrap();
     }
 }

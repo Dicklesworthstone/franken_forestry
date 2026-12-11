@@ -125,20 +125,13 @@ impl StandTreatmentContext {
 
     /// Derive stand facts evaluated at a treatment step's date: when the step trigger names an
     /// explicit age `Trigger::Age(age)`, `metrics.age_y` is updated to `Some(age)` so
-    /// `GrowthValidity.age_y` is checked at the treatment date (`B3D-WP-05b-14`).
-    pub fn facts_at_step(&self, trigger: &Trigger, action: &Action) -> StandFacts {
+    /// `GrowthValidity.age_y` is checked at the treatment date (`B3D-WP-05b-14`). For non-age
+    /// triggers (`Date`, `Observed`, `PriceBand`), caller-supplied `metrics.age_y` is preserved
+    /// verbatim (never fabricating an age when `None`, so `BoxEdge::AgeMissing` refuses `143`).
+    pub fn facts_at_step(&self, trigger: &Trigger, _action: &Action) -> StandFacts {
         let mut facts = self.stand_facts.clone();
-        match trigger {
-            Trigger::Age(age) => {
-                facts.metrics.age_y = Some(*age);
-            }
-            Trigger::Date(_) | Trigger::Observed { .. } | Trigger::PriceBand { .. } => {
-                if facts.metrics.age_y.is_none()
-                    && let Action::Thin { window, .. } = action
-                {
-                    facts.metrics.age_y = Some(window.min_y);
-                }
-            }
+        if let Trigger::Age(age) = trigger {
+            facts.metrics.age_y = Some(*age);
         }
         facts
     }
@@ -247,6 +240,8 @@ impl ReviewedLibraryManifest {
         }
         let mut seen_names = BTreeSet::new();
         let mut seen_files = BTreeSet::new();
+        let mut seen_sha256 = BTreeSet::new();
+        let mut seen_regime_ids = BTreeSet::new();
         let mut prev_name: Option<&str> = None;
         for entry in &manifest.entries {
             if entry.spec_name.is_empty()
@@ -261,7 +256,10 @@ impl ReviewedLibraryManifest {
                 return Err(ref_218("regime.reviewed_library.manifest_unsorted"));
             }
             prev_name = Some(entry.spec_name.as_str());
-            if !seen_names.insert(entry.spec_name.clone()) || !seen_files.insert(entry.file.clone())
+            if !seen_names.insert(entry.spec_name.clone())
+                || !seen_files.insert(entry.file.clone())
+                || !seen_sha256.insert(entry.sha256)
+                || !seen_regime_ids.insert(entry.regime_id)
             {
                 return Err(ref_218("regime.reviewed_library.manifest_duplicate"));
             }
@@ -281,6 +279,19 @@ impl ReviewedLibraryManifest {
         self.entries
             .iter()
             .any(|e| e.sha256 == spec_sha256 && e.regime_id == regime_id)
+    }
+
+    /// Verify a candidate spec's canonical P-8 bytes against the manifest's pinned SHA-256,
+    /// `RegimeId`, and exact [`LegalityFamily`] (`KILL-REG-LEGAL` cross-family isolation).
+    pub fn contains_spec_for_family(
+        &self,
+        family: LegalityFamily,
+        spec_sha256: Sha256,
+        regime_id: RegimeId,
+    ) -> bool {
+        self.entries.iter().any(|e| {
+            e.family == family.as_str() && e.sha256 == spec_sha256 && e.regime_id == regime_id
+        })
     }
 
     /// Verify that a file's raw P-8 bytes match its declared manifest row (`SHA-256` and `RegimeId`).
@@ -363,10 +374,13 @@ impl FamilyKillSwitch {
             if spec_ids.is_empty() {
                 continue;
             }
+            let mut canonical_spec_ids = spec_ids.clone();
+            canonical_spec_ids.sort();
+            canonical_spec_ids.dedup();
             let support_doc = obj([
                 ("family", Value::str(family.as_str())),
                 ("gate", Value::str("GATE-REG-LEGAL-01")),
-                ("misdisposed_specs", spec_ids.clone().to_value()),
+                ("misdisposed_specs", canonical_spec_ids.to_value()),
             ]);
             let support_bytes = canonical::encode(&support_doc)
                 .map_err(|_| ref_218("regime.kill_reg_legal.support_encode"))?;
@@ -431,7 +445,10 @@ pub fn compile_admit_with_kill_switch(
         let p8_bytes = canonical::to_bytes(spec)
             .map_err(|_| ref_218("regime.kill_reg_legal.spec_encode"))?;
         let digest = sha256(&p8_bytes);
-        if !guard.library.contains_spec_digest(digest, spec.id) {
+        if !guard
+            .library
+            .contains_spec_for_family(family, digest, spec.id)
+        {
             let loc = format!(
                 "regime.kill_reg_legal.{}.not_in_reviewed_library",
                 family.as_str()

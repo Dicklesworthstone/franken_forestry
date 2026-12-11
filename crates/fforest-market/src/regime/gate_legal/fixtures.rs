@@ -7,6 +7,7 @@
 use fforest_core::canonical::{self, Value};
 use fforest_core::ids::Digest32;
 use fforest_core::refusal::{REF_218, Refusal};
+use std::collections::BTreeSet;
 
 /// Embedded canonical P-8 JSON hand-authored synthetic Sim rule texts (`B3D-WP-05b-13`).
 pub const RULE_TEXTS_BYTES: &[u8] =
@@ -144,15 +145,22 @@ pub fn load_rule_texts() -> Result<Vec<RuleTextFixture>, Refusal> {
         .as_array()
         .ok_or_else(|| ref_218("gate_legal.rule_texts.not_array"))?;
     let mut out = Vec::with_capacity(arr.len());
+    let mut seen_editions = BTreeSet::new();
     for item in arr {
         let edition = req_str(item, "edition", "gate_legal.rule_texts.edition")?.to_owned();
         let text = req_str(item, "text", "gate_legal.rule_texts.text")?.to_owned();
+        if edition.is_empty() || text.is_empty() || !seen_editions.insert(edition.clone()) {
+            return Err(ref_218("gate_legal.rule_texts.invalid_or_duplicate"));
+        }
         let digest = Digest32::derive(RULE_TEXT_DOMAIN, text.as_bytes());
         out.push(RuleTextFixture {
             edition,
             text,
             digest,
         });
+    }
+    if out.is_empty() {
+        return Err(ref_218("gate_legal.rule_texts.empty"));
     }
     Ok(out)
 }
@@ -161,25 +169,50 @@ pub fn load_rule_texts() -> Result<Vec<RuleTextFixture>, Refusal> {
 #[allow(clippy::result_large_err)]
 pub fn load_dispositions() -> Result<DispositionsTable, Refusal> {
     let digest = dispositions_digest();
+    if digest.to_hex() != DISPOSITIONS_DIGEST_HEX {
+        return Err(ref_218("gate_legal.dispositions.digest_mismatch"));
+    }
     let val = canonical::decode(DISPOSITIONS_BYTES)
         .map_err(|_| ref_218("gate_legal.dispositions.decode"))?;
     let gate = req_str(&val, "gate", "gate_legal.dispositions.gate")?.to_owned();
+    if gate != "GATE-REG-LEGAL-01" {
+        return Err(ref_218("gate_legal.dispositions.wrong_gate"));
+    }
     let editions_digest_hex =
         req_str(&val, "editions_digest", "gate_legal.dispositions.editions_digest")?.to_owned();
+    if editions_digest_hex != GATE_EDITIONS_DIGEST_HEX {
+        return Err(ref_218("gate_legal.dispositions.editions_digest_mismatch"));
+    }
     let raw_specs = val
         .get("specs")
         .and_then(Value::as_array)
         .ok_or_else(|| ref_218("gate_legal.dispositions.specs"))?;
 
+    let mut seen_ids = BTreeSet::new();
     let mut specs = Vec::with_capacity(raw_specs.len());
     for item in raw_specs {
         let spec_id = req_str(item, "spec_id", "gate_legal.dispositions.spec_id")?.to_owned();
+        if spec_id.is_empty() || !seen_ids.insert(spec_id.clone()) {
+            return Err(ref_218("gate_legal.dispositions.duplicate_spec_id"));
+        }
         let family = req_str(item, "family", "gate_legal.dispositions.family")?.to_owned();
         let legal = req_bool(item, "legal", "gate_legal.dispositions.legal")?;
         let expected = req_str(item, "expected", "gate_legal.dispositions.expected")?.to_owned();
         let expected_code =
             req_opt_u16(item, "expected_code", "gate_legal.dispositions.expected_code")?;
         let expected_exit = req_u8(item, "expected_exit", "gate_legal.dispositions.expected_exit")?;
+        if legal {
+            if expected_code.is_some() || expected != "accept" || expected_exit != 0 {
+                return Err(ref_218("gate_legal.dispositions.inconsistent_legal_row"));
+            }
+        } else {
+            let Some(code) = expected_code else {
+                return Err(ref_218("gate_legal.dispositions.missing_expected_code"));
+            };
+            if expected != format!("FFOREST-REF-{code:03}") || expected_exit != 3 {
+                return Err(ref_218("gate_legal.dispositions.inconsistent_illegal_row"));
+            }
+        }
         let edition = req_str(item, "edition", "gate_legal.dispositions.edition")?.to_owned();
         let rule_text_locator = req_str(
             item,

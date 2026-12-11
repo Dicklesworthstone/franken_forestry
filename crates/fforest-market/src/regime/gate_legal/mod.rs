@@ -508,19 +508,25 @@ pub fn evaluate_row(
     let res = match family {
         LegalityFamily::MissingCard => {
             let stand = stand_context_for_row(row)?;
-            compile_admit_regime(&spec, world, editions, &stand, cards).map(|_| ())
+            compile_admit_regime(&spec, world, editions, &stand, cards).map(|c| c.receipt)
         }
         LegalityFamily::Order
         | LegalityFamily::Age
         | LegalityFamily::RegenerationWindow
         | LegalityFamily::MissingLawfulExitOrWaste
-        | LegalityFamily::TriggerObservability => {
-            legality::check(&spec, world, editions).map(|_| ())
-        }
+        | LegalityFamily::TriggerObservability => legality::check(&spec, world, editions),
     };
 
     let (observed, observed_code, exit_code) = match res {
-        Ok(()) => ("accept".to_owned(), None, 0u8),
+        Ok(receipt) => {
+            if receipt.spec != spec.id
+                || receipt.edition != spec.edition
+                || receipt.evidence() != EvidenceClass::Assumed
+            {
+                return Err(ref_218("gate_legal.evaluate_row.invalid_receipt"));
+            }
+            ("accept".to_owned(), None, 0u8)
+        }
         Err(err) => (err.code().to_string(), Some(err.code().0), err.exit().0),
     };
 
@@ -704,6 +710,13 @@ pub fn verify_synthetic_edition_bindings() -> Result<usize, Refusal> {
 
     for row in &table.specs {
         let ed_id = RuleEditionId(row.edition.clone());
+        let spec = spec_from_fixture_row(row)?;
+        if spec.edition != ed_id {
+            return Err(ref_218("gate_legal.edition_binding.spec_edition_mismatch"));
+        }
+        if spec.recomputed_id()? != spec.id {
+            return Err(ref_218("gate_legal.edition_binding.spec_id_mismatch"));
+        }
         let ed = editions
             .get(&ed_id)
             .ok_or_else(|| ref_218("gate_legal.edition_binding.missing_edition"))?;
@@ -1148,5 +1161,85 @@ mod tests {
                 assert_eq!(ev, b, "order drift on {} at rep={rep}", ev.spec_id);
             }
         }
+    }
+
+    #[test]
+    fn legal01_killed_family_blocks_cross_family_manifest_spec() {
+        let table = load_dispositions().unwrap();
+        let world = gate_sim_world().unwrap();
+        let editions = load_gate_editions().unwrap();
+        let cards = gate_card_set().unwrap();
+        let library = load_reviewed_library().unwrap();
+
+        let mut kill_switch = FamilyKillSwitch::new();
+        kill_switch.mark_killed(LegalityFamily::Age);
+        let guard = KillRegLegalGuard {
+            kill_switch: &kill_switch,
+            library: &library,
+        };
+
+        // `order_legal_01` is in the reviewed manifest for `order`, NOT `age`:
+        // submitting it under killed family `age` must refuse FFOREST-REF-146 (exit 3).
+        let order_row = table
+            .specs
+            .iter()
+            .find(|r| r.spec_id == "order_legal_01")
+            .unwrap();
+        let order_spec = spec_from_fixture_row(order_row).unwrap();
+        let stand = stand_context_for_row(order_row).unwrap();
+        let err = compile_admit_with_kill_switch(
+            LegalityFamily::Age,
+            &order_spec,
+            &world,
+            &editions,
+            &stand,
+            &cards,
+            guard,
+        )
+        .unwrap_err();
+        assert_eq!(err.code().0, 146);
+        assert_eq!(err.exit().0, 3);
+    }
+
+    #[test]
+    fn legal01_missing_age_not_fabricated_on_observed_trigger() {
+        let table = load_dispositions().unwrap();
+        let world = gate_sim_world().unwrap();
+        let editions = load_gate_editions().unwrap();
+        let cards = gate_card_set().unwrap();
+
+        let trig_row = table
+            .specs
+            .iter()
+            .find(|r| r.spec_id == "trigger_legal_01")
+            .unwrap();
+        let spec = spec_from_fixture_row(trig_row).unwrap();
+        let mut stand = stand_context_for_row(trig_row).unwrap();
+        // Stand has no live planted/natural cohort age (`age_y = None`): must refuse 143
+        // (`BoxEdge::AgeMissing`), never fabricate `window.min_y`.
+        stand.stand_facts.metrics.age_y = None;
+
+        let err = compile_admit_regime(&spec, &world, &editions, &stand, &cards).unwrap_err();
+        assert_eq!(err.code().0, 143);
+        assert_eq!(err.exit().0, 3);
+    }
+
+    #[test]
+    fn legal01_kill_assessment_order_invariant_multi_spec() {
+        let mut m1 = BTreeMap::new();
+        m1.insert(
+            LegalityFamily::Order,
+            vec!["order_legal_01".to_owned(), "order_legal_02".to_owned()],
+        );
+        let mut m2 = BTreeMap::new();
+        m2.insert(
+            LegalityFamily::Order,
+            vec!["order_legal_02".to_owned(), "order_legal_01".to_owned()],
+        );
+        let a1 = FamilyKillSwitch::build_kill_assessments(&m1).unwrap();
+        let a2 = FamilyKillSwitch::build_kill_assessments(&m2).unwrap();
+        assert_eq!(a1.len(), 1);
+        assert_eq!(a1[0].1.support, a2[0].1.support);
+        assert_eq!(a1[0].1.disposition, a2[0].1.disposition);
     }
 }

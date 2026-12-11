@@ -1,6 +1,6 @@
 use super::*;
 use fforest_core::canonical::{self, Canonical, Value};
-use fforest_core::refusal::{ConservationContext, REF_101, REF_105};
+use fforest_core::refusal::{ConservationContext, REF_101, REF_105, REF_130};
 use fforest_core::units::{BasisTag, MeasUnit, MerchSpecId, RuleEditionId, UnitRegistry};
 
 fn mass(n: i128, scale: u8) -> ExactValue {
@@ -288,7 +288,7 @@ fn resource_failures_produce_no_residual_refusal_or_money_code() {
 
 #[test]
 fn owner_codes_never_silently_fall_back_to_generic_101() {
-    for code in [130, 173, 105, 999] {
+    for code in [173, 105, 999] {
         for value in [0, 3] {
             let error = check_conservation(
                 ConservationKind::Mass,
@@ -315,6 +315,22 @@ fn owner_codes_never_silently_fall_back_to_generic_101() {
     )
     .unwrap_err();
     assert_eq!(error.refusal().unwrap().code(), REF_101);
+    // Owner admission is independent of the balance kind and of the residual.
+    for value in [0, 3] {
+        let result = check_conservation(
+            ConservationKind::Mass,
+            &[mass(value, 0)],
+            &[],
+            &mass(1, 0),
+            Some(REF_130),
+            &mut WorkBudget::default(),
+        );
+        if value == 0 {
+            assert!(result.unwrap().residual().is_zero());
+        } else {
+            assert_eq!(result.unwrap_err().refusal().unwrap().code(), REF_130);
+        }
+    }
     for code in [
         fforest_core::refusal::REF_165,
         fforest_core::refusal::REF_701,
@@ -348,6 +364,44 @@ fn owner_codes_never_silently_fall_back_to_generic_101() {
                 .unwrap()
                 .is_some()
         );
+    }
+}
+
+#[test]
+fn coverage_owner_preserves_signed_square_centimetres_and_tolerance() {
+    let registry = UnitRegistry::embedded().unwrap();
+    let area = |cm2| {
+        registry
+            .bind_exact(ExactQty::new(cm2, 4, MeasUnit(8)), BasisSet::new())
+            .unwrap()
+    };
+    let tolerance = area(1);
+    for residual in [-2, -1, 0, 1, 2] {
+        let result = check_conservation(
+            ConservationKind::Coverage,
+            &[area(10 + residual)],
+            &[area(10)],
+            &tolerance,
+            Some(REF_130),
+            &mut WorkBudget::default(),
+        );
+        if residual.abs() <= 1 {
+            assert_eq!(result.unwrap().residual(), &fraction(residual, 4));
+            continue;
+        }
+        let error = result.unwrap_err();
+        let refusal = error.refusal().unwrap();
+        assert_eq!(refusal.code(), REF_130);
+        assert_eq!(refusal.exit().0, 8);
+        let restored: Refusal =
+            canonical::from_bytes(&canonical::to_bytes(refusal).unwrap()).unwrap();
+        assert_eq!(&restored, refusal);
+        let context = restored.conservation_context().unwrap().unwrap();
+        assert_eq!(context.kind(), ConservationKind::Coverage);
+        assert_eq!(context.residual(), &fraction(residual, 4));
+        assert_eq!(context.tolerance(), tolerance.value());
+        assert_eq!(context.unit_definition(), tolerance.unit_definition());
+        assert_eq!(context.bases(), tolerance.bases());
     }
 }
 

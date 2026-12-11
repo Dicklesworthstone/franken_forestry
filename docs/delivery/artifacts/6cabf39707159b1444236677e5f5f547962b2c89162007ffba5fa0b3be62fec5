@@ -1,0 +1,539 @@
+{
+  "after": {
+    "build_id": "30149093326061727",
+    "cases": [
+      {
+        "bead": "ff-wp-03-bmd.2",
+        "exit_code": 0,
+        "expected": {
+          "count": 0,
+          "exit": 0,
+          "keys": []
+        },
+        "flags": [
+          "--role",
+          "observation"
+        ],
+        "input_sha256": "d1b1531f908307a8f00ee831b5173aa10a62a9d5066eab2736ece1d68bfb07e9",
+        "observed": {
+          "count": 0,
+          "exit": 0,
+          "keys": []
+        },
+        "step": "empty",
+        "ts": "2026-12-11T23:36:59.190744+00:00",
+        "verdict": "pass",
+        "wall_ms": 3
+      },
+      {
+        "bead": "ff-wp-03-bmd.2",
+        "exit_code": 2,
+        "expected": {
+          "code": "FFOREST-REF-110",
+          "exit": 2
+        },
+        "flags": [
+          "--role",
+          "observtion"
+        ],
+        "input_sha256": "d1b1531f908307a8f00ee831b5173aa10a62a9d5066eab2736ece1d68bfb07e9",
+        "observed": {
+          "code": "FFOREST-REF-110",
+          "exit": 2
+        },
+        "step": "empty_typo",
+        "ts": "2026-12-11T23:36:59.195306+00:00",
+        "verdict": "pass",
+        "wall_ms": 4
+      },
+      {
+        "bead": "ff-wp-03-bmd.2",
+        "exit_code": 0,
+        "expected": {
+          "count": 2,
+          "exit": 0,
+          "keys": [
+            "tx.model",
+            "tx.obs"
+          ]
+        },
+        "flags": [],
+        "input_sha256": "1ab11f309f5a9a0322b57035045f0eacbd5b9a662a7bf1eff2e9cbd0b8e76d6b",
+        "observed": {
+          "count": 2,
+          "exit": 0,
+          "keys": [
+            "tx.model",
+            "tx.obs"
+          ]
+        },
+        "step": "unfiltered",
+        "ts": "2026-12-11T23:36:59.198501+00:00",
+        "verdict": "pass",
+        "wall_ms": 3
+      },
+      {
+        "bead": "ff-wp-03-bmd.2",
+        "exit_code": 0,
+        "expected": {
+          "count": 1,
+          "exit": 0,
+          "keys": [
+            "tx.obs"
+          ]
+        },
+        "flags": [
+          "--role",
+          "observation"
+        ],
+        "input_sha256": "1ab11f309f5a9a0322b57035045f0eacbd5b9a662a7bf1eff2e9cbd0b8e76d6b",
+        "observed": {
+          "count": 1,
+          "exit": 0,
+          "keys": [
+            "tx.obs"
+          ]
+        },
+        "step": "observed",
+        "ts": "2026-12-11T23:36:59.201053+00:00",
+        "verdict": "pass",
+        "wall_ms": 2
+      },
+      {
+        "bead": "ff-wp-03-bmd.2",
+        "exit_code": 0,
+        "expected": {
+          "count": 1,
+          "exit": 0,
+          "keys": [
+            "tx.obs"
+          ]
+        },
+        "flags": [
+          "--role",
+          "MEASURED"
+        ],
+        "input_sha256": "1ab11f309f5a9a0322b57035045f0eacbd5b9a662a7bf1eff2e9cbd0b8e76d6b",
+        "observed": {
+          "count": 1,
+          "exit": 0,
+          "keys": [
+            "tx.obs"
+          ]
+        },
+        "step": "alias",
+        "ts": "2026-12-11T23:36:59.204413+00:00",
+        "verdict": "pass",
+        "wall_ms": 3
+      },
+      {
+        "bead": "ff-wp-03-bmd.2",
+        "exit_code": 0,
+        "expected": {
+          "count": 1,
+          "exit": 0,
+          "keys": [
+            "tx.model"
+          ]
+        },
+        "flags": [
+          "--role",
+          "prior"
+        ],
+        "input_sha256": "1ab11f309f5a9a0322b57035045f0eacbd5b9a662a7bf1eff2e9cbd0b8e76d6b",
+        "observed": {
+          "count": 1,
+          "exit": 0,
+          "keys": [
+            "tx.model"
+          ]
+        },
+        "step": "prior",
+        "ts": "2026-12-11T23:36:59.207696+00:00",
+        "verdict": "pass",
+        "wall_ms": 3
+      },
+      {
+        "bead": "ff-wp-03-bmd.2",
+        "exit_code": 0,
+        "expected": {
+          "count": 1,
+          "exit": 0,
+          "keys": [
+            "tx.model"
+          ]
+        },
+        "flags": [
+          "--role",
+          "Model"
+        ],
+        "input_sha256": "1ab11f309f5a9a0322b57035045f0eacbd5b9a662a7bf1eff2e9cbd0b8e76d6b",
+        "observed": {
+          "count": 1,
+          "exit": 0,
+          "keys": [
+            "tx.model"
+          ]
+        },
+        "step": "model",
+        "ts": "2026-12-11T23:36:59.210976+00:00",
+        "verdict": "pass",
+        "wall_ms": 3
+      },
+      {
+        "bead": "ff-wp-03-bmd.2",
+        "exit_code": 0,
+        "expected": {
+          "count": 0,
+          "exit": 0,
+          "keys": []
+        },
+        "flags": [
+          "--role",
+          "prior",
+          "--source",
+          "tx.obs"
+        ],
+        "input_sha256": "1ab11f309f5a9a0322b57035045f0eacbd5b9a662a7bf1eff2e9cbd0b8e76d6b",
+        "observed": {
+          "count": 0,
+          "exit": 0,
+          "keys": []
+        },
+        "step": "disjoint",
+        "ts": "2026-12-11T23:36:59.214145+00:00",
+        "verdict": "pass",
+        "wall_ms": 3
+      },
+      {
+        "bead": "ff-wp-03-bmd.2",
+        "exit_code": 2,
+        "expected": {
+          "code": "FFOREST-REF-110",
+          "exit": 2
+        },
+        "flags": [
+          "--role",
+          "observtion"
+        ],
+        "input_sha256": "1ab11f309f5a9a0322b57035045f0eacbd5b9a662a7bf1eff2e9cbd0b8e76d6b",
+        "observed": {
+          "code": "FFOREST-REF-110",
+          "exit": 2
+        },
+        "step": "typo",
+        "ts": "2026-12-11T23:36:59.219512+00:00",
+        "verdict": "pass",
+        "wall_ms": 5
+      },
+      {
+        "bead": "ff-wp-03-bmd.2",
+        "exit_code": 0,
+        "expected": {
+          "count": 1,
+          "exit": 0,
+          "keys": [
+            "tx.both"
+          ]
+        },
+        "flags": [
+          "--role",
+          "measured"
+        ],
+        "input_sha256": "66bea9411600d2adc74a240a11ada22e14e8cbcbd10a278b9fd3d0812dc230bf",
+        "observed": {
+          "count": 1,
+          "exit": 0,
+          "keys": [
+            "tx.both"
+          ]
+        },
+        "step": "mixed",
+        "ts": "2026-12-11T23:36:59.222421+00:00",
+        "verdict": "pass",
+        "wall_ms": 3
+      }
+    ],
+    "command_sha256": "4978331b77206d79725a7a0f6da361a70649364a62f9e64c3ab9d8cd1c7e49b4",
+    "exit_code": 0,
+    "extra": [
+      "[RCH] clean-overlay receipt: base=72d1d53d1b7483543de7e0e4f67904414fd76bfc overlay-fingerprint=7122a60a964c254b33efd01c0550f6302c7b18905a8d421d045d802795829ef1 tree=e9627be0b5111fd90adbff05e3abec991d1737fc"
+    ],
+    "failures": [],
+    "revision": "72d1d53d1b7483543de7e0e4f67904414fd76bfc",
+    "worker_id": "trj"
+  },
+  "after_source_sha256": "35d783eb73d3e1a25bee1a51091b62b5a993ab25d2660adde5e10daee45ad40d",
+  "before": {
+    "build_id": "30149093326061725",
+    "cases": [
+      {
+        "bead": "ff-wp-03-bmd.2",
+        "exit_code": 0,
+        "expected": {
+          "count": 0,
+          "exit": 0,
+          "keys": []
+        },
+        "flags": [
+          "--role",
+          "observation"
+        ],
+        "input_sha256": "d1b1531f908307a8f00ee831b5173aa10a62a9d5066eab2736ece1d68bfb07e9",
+        "observed": {
+          "count": 0,
+          "exit": 0,
+          "keys": []
+        },
+        "step": "empty",
+        "ts": "2026-12-11T23:43:48.688203+00:00",
+        "verdict": "pass",
+        "wall_ms": 2
+      },
+      {
+        "bead": "ff-wp-03-bmd.2",
+        "exit_code": 0,
+        "expected": {
+          "code": "FFOREST-REF-110",
+          "exit": 2
+        },
+        "flags": [
+          "--role",
+          "observtion"
+        ],
+        "input_sha256": "d1b1531f908307a8f00ee831b5173aa10a62a9d5066eab2736ece1d68bfb07e9",
+        "observed": {
+          "count": 0,
+          "exit": 0,
+          "keys": []
+        },
+        "step": "empty_typo",
+        "ts": "2026-12-11T23:43:48.690965+00:00",
+        "verdict": "fail",
+        "wall_ms": 3
+      },
+      {
+        "bead": "ff-wp-03-bmd.2",
+        "exit_code": 0,
+        "expected": {
+          "count": 2,
+          "exit": 0,
+          "keys": [
+            "tx.model",
+            "tx.obs"
+          ]
+        },
+        "flags": [],
+        "input_sha256": "1ab11f309f5a9a0322b57035045f0eacbd5b9a662a7bf1eff2e9cbd0b8e76d6b",
+        "observed": {
+          "count": 2,
+          "exit": 0,
+          "keys": [
+            "tx.model",
+            "tx.obs"
+          ]
+        },
+        "step": "unfiltered",
+        "ts": "2026-12-11T23:43:48.694126+00:00",
+        "verdict": "pass",
+        "wall_ms": 3
+      },
+      {
+        "bead": "ff-wp-03-bmd.2",
+        "exit_code": 0,
+        "expected": {
+          "count": 1,
+          "exit": 0,
+          "keys": [
+            "tx.obs"
+          ]
+        },
+        "flags": [
+          "--role",
+          "observation"
+        ],
+        "input_sha256": "1ab11f309f5a9a0322b57035045f0eacbd5b9a662a7bf1eff2e9cbd0b8e76d6b",
+        "observed": {
+          "count": 1,
+          "exit": 0,
+          "keys": [
+            "tx.obs"
+          ]
+        },
+        "step": "observed",
+        "ts": "2026-12-11T23:43:48.697229+00:00",
+        "verdict": "pass",
+        "wall_ms": 3
+      },
+      {
+        "bead": "ff-wp-03-bmd.2",
+        "exit_code": 0,
+        "expected": {
+          "count": 1,
+          "exit": 0,
+          "keys": [
+            "tx.obs"
+          ]
+        },
+        "flags": [
+          "--role",
+          "MEASURED"
+        ],
+        "input_sha256": "1ab11f309f5a9a0322b57035045f0eacbd5b9a662a7bf1eff2e9cbd0b8e76d6b",
+        "observed": {
+          "count": 1,
+          "exit": 0,
+          "keys": [
+            "tx.obs"
+          ]
+        },
+        "step": "alias",
+        "ts": "2026-12-11T23:43:48.700147+00:00",
+        "verdict": "pass",
+        "wall_ms": 3
+      },
+      {
+        "bead": "ff-wp-03-bmd.2",
+        "exit_code": 0,
+        "expected": {
+          "count": 1,
+          "exit": 0,
+          "keys": [
+            "tx.model"
+          ]
+        },
+        "flags": [
+          "--role",
+          "prior"
+        ],
+        "input_sha256": "1ab11f309f5a9a0322b57035045f0eacbd5b9a662a7bf1eff2e9cbd0b8e76d6b",
+        "observed": {
+          "count": 1,
+          "exit": 0,
+          "keys": [
+            "tx.model"
+          ]
+        },
+        "step": "prior",
+        "ts": "2026-12-11T23:43:48.704232+00:00",
+        "verdict": "pass",
+        "wall_ms": 4
+      },
+      {
+        "bead": "ff-wp-03-bmd.2",
+        "exit_code": 0,
+        "expected": {
+          "count": 1,
+          "exit": 0,
+          "keys": [
+            "tx.model"
+          ]
+        },
+        "flags": [
+          "--role",
+          "Model"
+        ],
+        "input_sha256": "1ab11f309f5a9a0322b57035045f0eacbd5b9a662a7bf1eff2e9cbd0b8e76d6b",
+        "observed": {
+          "count": 1,
+          "exit": 0,
+          "keys": [
+            "tx.model"
+          ]
+        },
+        "step": "model",
+        "ts": "2026-12-11T23:43:48.709630+00:00",
+        "verdict": "pass",
+        "wall_ms": 5
+      },
+      {
+        "bead": "ff-wp-03-bmd.2",
+        "exit_code": 0,
+        "expected": {
+          "count": 0,
+          "exit": 0,
+          "keys": []
+        },
+        "flags": [
+          "--role",
+          "prior",
+          "--source",
+          "tx.obs"
+        ],
+        "input_sha256": "1ab11f309f5a9a0322b57035045f0eacbd5b9a662a7bf1eff2e9cbd0b8e76d6b",
+        "observed": {
+          "count": 0,
+          "exit": 0,
+          "keys": []
+        },
+        "step": "disjoint",
+        "ts": "2026-12-11T23:43:48.713431+00:00",
+        "verdict": "pass",
+        "wall_ms": 3
+      },
+      {
+        "bead": "ff-wp-03-bmd.2",
+        "exit_code": 0,
+        "expected": {
+          "code": "FFOREST-REF-110",
+          "exit": 2
+        },
+        "flags": [
+          "--role",
+          "observtion"
+        ],
+        "input_sha256": "1ab11f309f5a9a0322b57035045f0eacbd5b9a662a7bf1eff2e9cbd0b8e76d6b",
+        "observed": {
+          "count": 2,
+          "exit": 0,
+          "keys": [
+            "tx.model",
+            "tx.obs"
+          ]
+        },
+        "step": "typo",
+        "ts": "2026-12-11T23:43:48.716929+00:00",
+        "verdict": "fail",
+        "wall_ms": 3
+      },
+      {
+        "bead": "ff-wp-03-bmd.2",
+        "exit_code": 0,
+        "expected": {
+          "count": 1,
+          "exit": 0,
+          "keys": [
+            "tx.both"
+          ]
+        },
+        "flags": [
+          "--role",
+          "measured"
+        ],
+        "input_sha256": "66bea9411600d2adc74a240a11ada22e14e8cbcbd10a278b9fd3d0812dc230bf",
+        "observed": {
+          "count": 1,
+          "exit": 0,
+          "keys": [
+            "tx.both"
+          ]
+        },
+        "step": "mixed",
+        "ts": "2026-12-11T23:43:48.720273+00:00",
+        "verdict": "pass",
+        "wall_ms": 3
+      }
+    ],
+    "command_sha256": "4978331b77206d79725a7a0f6da361a70649364a62f9e64c3ab9d8cd1c7e49b4",
+    "exit_code": 8,
+    "extra": [],
+    "failures": [
+      "empty_typo",
+      "typo"
+    ],
+    "revision": "72d1d53d1b7483543de7e0e4f67904414fd76bfc",
+    "worker_id": "omarchy"
+  },
+  "command": "cargo run -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=[\"python3\",\"-I\",\"e2e/data_catalog_roles.py\"]' -p fforest-cli --bin fforest",
+  "runner_sha256": "0816ca0251efc48077e600d7c87215a53f7d3c3673136e426d8a0776ec96746e"
+}

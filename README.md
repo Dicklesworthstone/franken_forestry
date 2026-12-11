@@ -638,7 +638,8 @@ cargo test -p fforest-growth --test growth_posterior
 cargo test -p fforest-cli
 cargo run -p fforest-claim --example claim_probe
 cargo run -p fforest-claim --example causal_probe
-cargo run -p fforest-landbase --example landbase_routes_probe
+# The probe expects a step name and fixture JSON on stdin. The harness supplies both.
+bash e2e/landbase_routes.sh
 cargo run -p fforest-growth --example inventory_probe
 cargo run -p fforest-growth --example stand_projection
 cargo run -p fforest-growth --example regeneration_cycle
@@ -693,12 +694,22 @@ These APIs support the remaining claim and domain implementations; they do not y
 The examples below are read-only. **Other commands can write.** In particular, `ledger act commit`,
 `forecast register`, `forecast resolve` and several `data` commands can change state. Check the command's
 kind and role in [the verb registry](registries/verbs.toml) before use, even if the root help says read-only.
+The registry classifies `data notice` as a read, but it writes `NOTICE.txt` and `attribution.json` under
+`--out`. Use a fresh output directory. Commands delegated to ingest may also save their result in a
+writable `FFOREST_STORE`, even if a later staged-file check fails. The route harness above writes
+`target/e2e/landbase_routes.ndjson` by default. Set `E2E_LOG` to choose a different file.
+
+For `data catalog --role`, use `observation` (alias `measured`) or `prior` (alias `model`). A matching
+source is returned with **all** its products. Check each product's method before using it as evidence.
+Omit the filter to list both roles. An unknown role returns a usage error even on an empty catalogue.
+
 The forecast adapters are under review for baseline inputs, evidence at the decision cut and preview writes.
 Keep trials in disposable stores. A successful registration alone cannot support a forecast skill claim.
 
 Run `python3 -I planning/tools/m0_inventory.py` from the repository root with Python 3.11 or later for a
 read-only JSON inventory. It reports M0 commands by family and kind, lists locked names and highlights
-prepare, admin and commit operations. It also shows the full M0 exit roster alongside registered runs and
+prepare, admin and commit operations. See `known_ingest_effects` for output files and possible CAS writes.
+The effects list is advisory. The inventory also shows the full M0 exit roster alongside registered runs and
 historical exports. Dispatch placement describes the generated surface. Only the gate verification and
 milestone review can establish qualification.
 

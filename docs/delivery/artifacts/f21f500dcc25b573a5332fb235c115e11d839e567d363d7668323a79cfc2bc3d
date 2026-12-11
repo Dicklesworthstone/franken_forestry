@@ -1,0 +1,12 @@
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-runtime --test sealer
+{"build_id": "30149093326061697", "command_sha256": "4a7254d50a872a70b5213d4bcb75c66565b992b88865cd2cac043a4d5e0f72c5", "schema": "rch.source_content_receipt.v1", "worker_id": "trj"}
+running 7 tests
+test entropy_fills_buffer ... ok
+test wall_clock_matches_host ... ok
+test no_catch_unwind_over_asupersync ... ok
+test listener_peer_uid ... ok
+test child_parent_cancel_accounted ... ok
+test child_cancel_parent_live ... ok
+test connect_stream_stays_blocking_after_peer_uid ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+[RCH] clean-overlay receipt: base=72d1d53d1b7483543de7e0e4f67904414fd76bfc overlay-fingerprint=97e334e5fb3a41b20a557e37df3dfbe7127fe9f66ce94724abd4dfe95cd17942 tree=e9627be0b5111fd90adbff05e3abec991d1737fc

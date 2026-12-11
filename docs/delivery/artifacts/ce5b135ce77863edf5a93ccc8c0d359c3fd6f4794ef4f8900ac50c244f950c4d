@@ -1,0 +1,54 @@
+current gates 107 -> 106 only removed GATE-REG-01, all other rows intact
+new neighbor gates 108 -> 107 only removed GATE-REG-01, all other rows intact
+ff-wp-00-a5b.1 parent WP-10, still depends on BD-010
+ff-wp-00-a5b.2 parent WP-10, still depends on ff-wp-00-a5b.1
+exact 31 WP-00 plan children ['BD-001', 'BD-002', 'BD-003', 'BD-004', 'BD-005', 'BD-006', 'BD-007', 'BD-008', 'BD-009', 'BD-010', 'BD-011', 'BD-012', 'BD-013', 'BD-014', 'BD-015', 'BD-016', 'BD-017', 'BD-018', 'BD-019', 'BD-020', 'BD-021', 'BD-022', 'BD-023', 'BD-024', 'BD-025', 'BD-026', 'BD-027', 'BD-028', 'BD-029', 'BD-626', 'BD-627']
+
+B3
+br_check: problems=0 (none); issues=673 tasks=652 plan_beads=624 phase=B3
+
+
+
+stdin for python3 -I -
+from pathlib import Path as P
+import json, csv,re, tomllib, collections as C, subprocess,sys
+R=P.cwd()
+raw=[json.loads(l) for l in open('.beads/issues.jsonl')]
+B={i['id']:i for i in raw}
+ids={i['id']:i.get('external_ref',i['id']) for i in raw}
+b={ids[k]:v for k,v in B.items()}
+dep={k:{ids[d['depends_on_id']] for d in v.get('dependencies',[]) if d['type']=='blocks'} for k,v in b.items()}
+live={k for k,v in b.items() if v['status']!='closed'}
+tasks={k for k,v in b.items() if v['issue_type']!='epic'}
+roots=[k for k in sorted(live&tasks) if not dep[k]&live]
+def anc(k):
+ s=set(); frontier=[k]
+ while frontier:
+  v=frontier.pop();s.add(v);frontier.extend(dep[v]-s)
+ return s-{k}
+def rows(name):
+ return list(csv.DictReader(open('planning/beads/'+name+'.tsv'),delimiter='\t'))
+def reg(name):
+ return tomllib.loads(P('registries/'+name+'.toml').read_text())
+plan=P('COMPREHENSIVE_PLAN_FOR_FRANKEN_FORESTRY.md').read_text()
+path=P('registries/gates.toml')
+real=path.read_text()
+fixture=P('tests/planted/reg-gate-missing-past-milestone')
+meta=tomllib.loads((fixture/'expect.toml').read_text())
+assert (meta['code'],meta['exit'])==(528,8) and 'GATE-REG-01' in meta['needle']
+edit=(fixture/'registries/gates.toml.edit').read_text()
+old,new=edit.removeprefix('@@ old\n').removesuffix('\n@@ end\n').split('\n@@ new')
+assert not new and real.count(old)==1
+for name,src in [('current',real),('new neighbor',real.replace(old,old+'\n[[gate]]\nid = "GATE-TEST-00"'))]:
+ got=tomllib.loads(src.replace(old,new))
+ want=tomllib.loads(src);n=len(want['gate']);want['gate']=[g for g in want['gate'] if g['id']!='GATE-REG-01']
+ assert got==want and len(got['gate'])==n-1
+ print(name,'gates',n,'->',n-1,'only removed GATE-REG-01, all other rows intact')
+assert path.read_text()==real
+p={i['id'] for i in rows('beads') if i['wp']=='WP-00'}
+r={k for k in tasks if any(d['type']=='parent-child' and d['depends_on_id']==b['WP-00']['id'] for d in b[k]['dependencies'])}
+assert p==r and len(r)==31
+for k,parent in [('ff-wp-00-a5b.1','BD-010'),('ff-wp-00-a5b.2','ff-wp-00-a5b.1')]:
+ assert dep[k]=={parent} and 'wp-10' in b[k]['labels'] and any(d['type']=='parent-child' and d['depends_on_id']==b['WP-10']['id'] for d in b[k]['dependencies'])
+ print(k,'parent WP-10, still depends on',parent)
+print('exact 31 WP-00 plan children',sorted(p))

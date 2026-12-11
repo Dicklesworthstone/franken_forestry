@@ -203,22 +203,33 @@ fn licence_key_matches(key: LicenceTierKey, filter: &str) -> bool {
     )
 }
 
-fn product_matches_role(method: EvidenceMethod, role: &str) -> bool {
-    match role.to_ascii_lowercase().as_str() {
-        "observation" | "measured" => matches!(
-            method,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CatalogRole {
+    Observation,
+    Prior,
+}
+
+impl CatalogRole {
+    fn parse(raw: &str) -> Result<Self, Failure> {
+        match raw.to_ascii_lowercase().as_str() {
+            "observation" | "measured" => Ok(Self::Observation),
+            "prior" | "model" => Ok(Self::Prior),
+            _ => Err(Failure::usage(
+                "--role requires observation (measured) or prior (model)",
+            )),
+        }
+    }
+
+    fn of(method: EvidenceMethod) -> Self {
+        match method {
             EvidenceMethod::DirectMeasurement
-                | EvidenceMethod::SensorRetrieval
-                | EvidenceMethod::DesignBasedEstimate
-                | EvidenceMethod::AdministrativeReport
-        ),
-        "prior" | "model" => matches!(
-            method,
+            | EvidenceMethod::SensorRetrieval
+            | EvidenceMethod::DesignBasedEstimate
+            | EvidenceMethod::AdministrativeReport => Self::Observation,
             EvidenceMethod::ModelBasedEstimate
-                | EvidenceMethod::Imputation
-                | EvidenceMethod::Simulation
-        ),
-        _ => true,
+            | EvidenceMethod::Imputation
+            | EvidenceMethod::Simulation => Self::Prior,
+        }
     }
 }
 
@@ -241,6 +252,12 @@ fn decode_sources_or_empty(raw: &[u8]) -> Result<Vec<SourceRow>, Failure> {
 
 /// `fforest data catalog` — runs directly in `main` over `registries/sources.toml` (B3D-WP-03-01, -02).
 pub fn catalog(args: &Invocation) -> Result<Value, Failure> {
+    // Validate the query even when the registry is empty or unavailable.
+    let role = args
+        .flags
+        .get("--role")
+        .map(|s| CatalogRole::parse(s))
+        .transpose()?;
     let root = data_root();
     let path = root.join("registries").join("sources.toml");
     let raw = fs::read(&path).map_err(|e| {
@@ -255,7 +272,6 @@ pub fn catalog(args: &Invocation) -> Result<Value, Failure> {
     rows.sort_by(|a, b| a.key.cmp(&b.key));
 
     let region = args.flags.get("--region").map(String::as_str);
-    let role = args.flags.get("--role").map(String::as_str);
     let tier = args.flags.get("--tier").map(String::as_str);
     let proxy_for = args.flags.get("--proxy-for").map(String::as_str);
     let source = args.flags.get("--source").map(String::as_str);
@@ -271,10 +287,10 @@ pub fn catalog(args: &Invocation) -> Result<Value, Failure> {
         })
         .filter(|r| proxy_for.is_none_or(|p| r.proxy_for.iter().any(|x| x == p)))
         .filter(|r| {
-            role.is_none_or(|rl| {
+            role.is_none_or(|wanted| {
                 r.products
                     .iter()
-                    .any(|prod| product_matches_role(prod.method, rl))
+                    .any(|p| CatalogRole::of(p.method) == wanted)
             })
         })
         .map(|r| r.to_value())
@@ -853,6 +869,54 @@ cadence = "Monthly"
         assert!(!txt.contains("confidentiality_join"));
         assert!(!txt.contains("license_ceiling"));
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn catalog_role_is_validated_before_reading_the_registry() {
+        let root = temp_root("cat-bad-role");
+        let path = root.to_str().unwrap();
+        with_test_env(&[("FFOREST_DATA_ROOT", path)], || {
+            for token in ["", "observtion", "prior ", "mødel"] {
+                let failure = CatalogRole::parse(token).unwrap_err();
+                assert_eq!((failure.code, failure.exit), (Some(110), 2));
+            }
+            let bad = run(
+                &args(&["data", "catalog", "--role", "observtion", "--json"]),
+                None,
+            );
+            assert_eq!(bad.exit, 2);
+            let valid = run(
+                &args(&["data", "catalog", "--role", "observation", "--json"]),
+                None,
+            );
+            assert_eq!(valid.exit, 8);
+        });
+        fs::remove_dir(root.join("registries")).unwrap();
+        fs::remove_dir(root).unwrap();
+    }
+
+    #[test]
+    fn catalog_role_aliases_and_product_methods() {
+        use EvidenceMethod::*;
+        for token in ["observation", "MEASURED"] {
+            let role = CatalogRole::parse(token).unwrap();
+            assert_eq!(role, CatalogRole::Observation);
+            for method in [
+                DirectMeasurement,
+                SensorRetrieval,
+                DesignBasedEstimate,
+                AdministrativeReport,
+            ] {
+                assert_eq!(CatalogRole::of(method), role);
+            }
+        }
+        for token in ["PRIOR", "model"] {
+            let role = CatalogRole::parse(token).unwrap();
+            assert_eq!(role, CatalogRole::Prior);
+            for method in [ModelBasedEstimate, Imputation, Simulation] {
+                assert_eq!(CatalogRole::of(method), role);
+            }
+        }
     }
 
     #[test]

@@ -269,15 +269,7 @@ fn no_catch_unwind_over_asupersync() {
 #[cfg(unix)]
 #[test]
 fn connect_stream_stays_blocking_after_peer_uid() {
-    let dir = std::env::temp_dir().join(format!(
-        "fforest-rt-blocking-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir_all(&dir).expect("create temp dir");
+    let dir = temp_0700_dir("blocking");
     let sock = dir.join("sealer.sock");
     let listener = UnixListener::bind(&sock).expect("bind unix socket");
     let srv = std::thread::spawn(move || {

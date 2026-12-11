@@ -1,0 +1,2305 @@
+{
+  "cli": [
+    "{\"build_id\": \"30149093326061686\", \"command_sha256\": \"0a50472f89a776daad4f7ef886a6a042cb72f66e8bfbdc370e5e89734854b43b\", \"schema\": \"rch.source_content_receipt.v1\", \"worker_id\": \"ts1\"}",
+    "GROUP root 0 48 equals True True",
+    "GROUP claim 0 6 equals True True",
+    "GROUP data 0 12 equals True True",
+    "GROUP forecast 0 4 equals True True",
+    "GROUP ledger 0 10 equals True True",
+    "GROUP substrate 0 9 equals True True",
+    "GROUP units 0 7 equals True True",
+    "LEAF claim absence 0 907 2",
+    "LEAF claim refclass list 0 879 2",
+    "LEAF claim refclass show 0 779 2",
+    "LEAF claim show 0 1044 2",
+    "LEAF claim support check 0 1128 2",
+    "LEAF claim support show 0 818 2",
+    "LEAF data catalog 0 1030 2",
+    "LEAF data corpus audit 0 1074 2",
+    "LEAF data corpus build 0 1010 2",
+    "LEAF data exchange promote 0 1373 2",
+    "LEAF data exchange withdraw 0 1504 2",
+    "LEAF data license-check 0 1062 2",
+    "LEAF data mirror 0 1084 2",
+    "LEAF data notice 0 994 2",
+    "LEAF data quarantine 0 1233 2",
+    "LEAF data resolver list 0 986 2",
+    "LEAF data resolver snapshot 0 1110 2",
+    "LEAF data verify 0 1198 2",
+    "LEAF forecast due 0 1029 2",
+    "LEAF forecast ledger 0 1026 2",
+    "LEAF forecast register 0 1707 2",
+    "LEAF forecast resolve 0 1405 2",
+    "LEAF ledger act commit 0 888 2",
+    "LEAF ledger act digest 0 738 2",
+    "LEAF ledger anchor 0 955 2",
+    "LEAF ledger bundle verify 0 944 2",
+    "LEAF ledger cas get 0 1063 2",
+    "LEAF ledger cas verify 0 942 2",
+    "LEAF ledger cert show 0 909 2",
+    "LEAF ledger head 0 904 2",
+    "LEAF ledger replay 0 1135 2",
+    "LEAF ledger verify 0 929 2",
+    "LEAF substrate ask list 0 575 2",
+    "LEAF substrate card explain 0 715 2",
+    "LEAF substrate card show 0 708 2",
+    "LEAF substrate card verify 0 693 2",
+    "LEAF substrate crate contract 0 623 2",
+    "LEAF substrate drift 0 552 2",
+    "LEAF substrate lift list 0 545 2",
+    "LEAF substrate scope status 0 556 2",
+    "LEAF substrate status 0 559 2",
+    "LEAF units calendar show 0 852 2",
+    "LEAF units cards 0 878 2",
+    "LEAF units map 0 1003 2",
+    "LEAF units money rate show 0 821 2",
+    "LEAF units money show 0 849 2",
+    "LEAF units show 0 800 2",
+    "LEAF units time show 0 822 2",
+    "ORIENT substrate drift record 2 {\"alternatives\":[],\"code\":\"FFOREST-REF-110\",\"docs\":\"robot-do",
+    "ORIENT substrate lift verify 2 {\"alternatives\":[],\"code\":\"FFOREST-REF-110\",\"docs\":\"robot-do",
+    "ORIENT triage 2 {\"alternatives\":[],\"code\":\"FFOREST-REF-110\",\"docs\":\"robot-do",
+    "ORIENT robot-docs guide 2 {\"alternatives\":[],\"code\":\"FFOREST-REF-110\",\"docs\":\"robot-do",
+    "ORIENT capabilities 2 {\"alternatives\":[],\"code\":\"FFOREST-REF-110\",\"docs\":\"robot-do",
+    "ORIENT doctor 2 {\"alternatives\":[],\"code\":\"FFOREST-REF-110\",\"docs\":\"robot-do",
+    "ORIENT next 2 {\"alternatives\":[],\"code\":\"FFOREST-REF-110\",\"docs\":\"robot-do",
+    "REAL data catalog 0 json True bytes 25 sample {\"count\":0,\"sources\":[]}",
+    "REAL data resolver list --domain tx-east 0 json True bytes 72 sample {\"decision_grade\":false,\"domain\":\"tx-east\",\"empty\":true,\"resolvers\":[]}",
+    "REAL claim refclass list --world shadow:tenant --json 0 json True bytes 3 sample []",
+    "REAL units cards --from Mass:scale.v1:Green --to Mass:scale.v1:OvenDry --world shadow:tenant --json 0 json True bytes 544 sample {\"cards\":[],\"constants\":[{\"factor\":\"381/1250\",\"from\":6,\"id\":\"ft-to-m\",\"rule_edition\":null,\"to\":5},{\"factor\":\"1",
+    "REAL substrate status --closure Main --world shadow:tenant --json 0 json True bytes 1860 sample {\"archive_licence_count\":1,\"closure_filter\":\"Main\",\"count\":5,\"foundations\":[{\"closure\":\"Main\",\"confined_to\":[\"",
+    "REAL substrate scope status --world shadow:tenant --json 0 json True bytes 2098 sample {\"active\":\"M0\",\"active_scope\":{\"bins\":[[\"fforest-cli\",\"fforest\"],[\"fforest-gym\",\"fforest-sealer\"],[\"fforest-in",
+    "FAILURES []",
+    "[RCH] clean-overlay receipt: base=72d1d53d1b7483543de7e0e4f67904414fd76bfc overlay-fingerprint=7ac542678336f11796e63d08bec3942aac9e0f367fe8a95643816b4e25e9b3ab tree=e9627be0b5111fd90adbff05e3abec991d1737fc"
+  ],
+  "cli_runner": "Root and group help checked against generated table. LEAF reports help exit, help length, then exit for --unexpected-flag --json. ORIENT and REAL are prefixes only.",
+  "coverage": "Done-when text present in acceptance, plus source dependencies absent from direct blocks at this revision. Scope excludes unnumbered work.",
+  "example_job": {
+    "build_id": "30149093326061685",
+    "exit_code": 101,
+    "status": "recovered",
+    "terminal_acknowledged": true
+  },
+  "example_runner": "Temporary offline test manifest, harness=false, original sources, no stdin. Wall times include process startup.",
+  "examples": [
+    {
+      "elapsed_ms": 26,
+      "example": "allocation_custody_probe",
+      "exit": 0,
+      "sha256": "68883f599c2e6aca038e8bfba599cd4ce7bda9a11a0f7e0306598f57f6e9eaed",
+      "stderr_bytes": 0,
+      "stdout_bytes": 538
+    },
+    {
+      "elapsed_ms": 15,
+      "example": "allocation_probe",
+      "exit": 0,
+      "sha256": "50290de1de3a03eaae848afdce720e40af211d9529fd0d4775c7b438db0a5e17",
+      "stderr_bytes": 0,
+      "stdout_bytes": 752
+    },
+    {
+      "elapsed_ms": 4,
+      "example": "annual_policy",
+      "exit": 0,
+      "sha256": "4ca6b1ad571b1848bd1e4c28141991498851655016c86945494614c98a5eb7d6",
+      "stderr_bytes": 0,
+      "stdout_bytes": 527
+    },
+    {
+      "elapsed_ms": 15,
+      "example": "basket_probe",
+      "exit": 0,
+      "sha256": "b5d36377e93ebe4e354fbeebc89bb6b4de60f0093afb9e738d86cf97280d5622",
+      "stderr_bytes": 0,
+      "stdout_bytes": 1750
+    },
+    {
+      "elapsed_ms": 23,
+      "example": "bounded_comparison_probe",
+      "exit": 0,
+      "sha256": "8b95b9a03da25c8199b77f89f02622f3995d730bed55d22b0be3fb9619e3bb25",
+      "stderr_bytes": 0,
+      "stdout_bytes": 721
+    },
+    {
+      "elapsed_ms": 4,
+      "example": "bucking_probe",
+      "exit": 0,
+      "sha256": "482b11935feef33872f82e3a8fb0a6a05bae00335ce5576b57eafc87edf2da9f",
+      "stderr_bytes": 0,
+      "stdout_bytes": 1476
+    },
+    {
+      "elapsed_ms": 6,
+      "example": "bucking_quota_probe",
+      "exit": 0,
+      "sha256": "640a4e27bff05ceca45c57f08b3b5d2132a95267e21988e7592cd93162030661",
+      "stderr_bytes": 0,
+      "stdout_bytes": 3069
+    },
+    {
+      "elapsed_ms": 4,
+      "example": "causal_probe",
+      "exit": 0,
+      "sha256": "8ef7d69d74bd2b9daf33fe6e8e936d12d506620bca1d5d95e304d2aa9d7090b6",
+      "stderr_bytes": 0,
+      "stdout_bytes": 399
+    },
+    {
+      "elapsed_ms": 1,
+      "example": "claim_probe",
+      "exit": 0,
+      "sha256": "8567aad0ed781ce389909f64a14d3809d1398dd7da283e6e23218a286ffe4ca0",
+      "stderr_bytes": 0,
+      "stdout_bytes": 302
+    },
+    {
+      "elapsed_ms": 7,
+      "example": "custody_probe",
+      "exit": 0,
+      "sha256": "a0fe98d5816e2af411b21e943ae40f5d9b38521d30cceaf7bde56e25f8e52377",
+      "stderr_bytes": 0,
+      "stdout_bytes": 483
+    },
+    {
+      "elapsed_ms": 4,
+      "example": "dated_dcf_probe",
+      "exit": 0,
+      "sha256": "07d0d3e2d4e1a509982c29438263b97034e72736b2c92c363b29109b8f08fe4e",
+      "stderr_bytes": 0,
+      "stdout_bytes": 7235
+    },
+    {
+      "elapsed_ms": 3,
+      "example": "degrade_probe",
+      "exit": 0,
+      "sha256": "9fe07264d673680ed9d42596487b0e593fdf975de37477e62c7c3557a06fb93b",
+      "stderr_bytes": 0,
+      "stdout_bytes": 2391
+    },
+    {
+      "elapsed_ms": 3,
+      "example": "drift_probe",
+      "exit": 0,
+      "sha256": "0e6814750fe03841e5ae480063881fa02da300ee7dad58f260cbd6e2be9e604e",
+      "stderr_bytes": 0,
+      "stdout_bytes": 412
+    },
+    {
+      "elapsed_ms": 19,
+      "example": "episode_cash",
+      "exit": 0,
+      "sha256": "327ec9e532bf2f73a8beb52749f52e5945d6cfe3f225f65813dcbd84e303ecf6",
+      "stderr_bytes": 0,
+      "stdout_bytes": 1002
+    },
+    {
+      "elapsed_ms": 2,
+      "example": "forest_cycle",
+      "exit": 0,
+      "sha256": "58379abc8ce3403ffbb8f86d38ca1c66f8d814c81846da0ce96ac01a68749424",
+      "stderr_bytes": 0,
+      "stdout_bytes": 702
+    },
+    {
+      "elapsed_ms": 5,
+      "example": "growth_posterior_probe",
+      "exit": 0,
+      "sha256": "8d37384f60a1bfa854fe28da19069a65a5dadff31078d81bbc768b1353f493bf",
+      "stderr_bytes": 0,
+      "stdout_bytes": 690
+    },
+    {
+      "elapsed_ms": 582,
+      "example": "growth_run",
+      "exit": 0,
+      "sha256": "169e09507ab20260d1d9463107dec67e59b67c2c180098d58a23d980b5eff86a",
+      "stderr_bytes": 0,
+      "stdout_bytes": 650
+    },
+    {
+      "elapsed_ms": 4,
+      "example": "harvest_bucking_probe",
+      "exit": 0,
+      "sha256": "0dbbd1f0073ae649e8465f085e1b5421b619eaa8f88288d4b5ea6da6e7e1fb7c",
+      "stderr_bytes": 0,
+      "stdout_bytes": 375
+    },
+    {
+      "elapsed_ms": 9,
+      "example": "harvest_cash_probe",
+      "exit": 0,
+      "sha256": "49caf0b045031bc3b7c0200beb140121afe81c3f588b42c646e5e5de472bb0fd",
+      "stderr_bytes": 0,
+      "stdout_bytes": 1234
+    },
+    {
+      "elapsed_ms": 7,
+      "example": "harvest_path_probe",
+      "exit": 0,
+      "sha256": "7a11536092e0ff04783193e28216039ec47cd2c3cd07694862d9beb2786523ed",
+      "stderr_bytes": 0,
+      "stdout_bytes": 1449
+    },
+    {
+      "elapsed_ms": 10,
+      "example": "harvest_stock_probe",
+      "exit": 0,
+      "sha256": "c4d4e9828ff65dbc469403d8196a5183091ca39f879ccd1bcfb9a546342cd306",
+      "stderr_bytes": 0,
+      "stdout_bytes": 362
+    },
+    {
+      "elapsed_ms": 5,
+      "example": "haul_probe",
+      "exit": 0,
+      "sha256": "b28d920962ce10149e514e336c969bcc20ac1bfb3da0a8780d60491dfaf5511b",
+      "stderr_bytes": 0,
+      "stdout_bytes": 914
+    },
+    {
+      "elapsed_ms": 4,
+      "example": "inventory_probe",
+      "exit": 0,
+      "sha256": "d25397dd90c90ce8f7eee192d3301ed4f8412e62df992d9669ef16943ecce547",
+      "stderr_bytes": 0,
+      "stdout_bytes": 512
+    },
+    {
+      "elapsed_ms": 1,
+      "example": "landbase_routes_probe",
+      "exit": 3,
+      "sha256": "d3a65fc91603604db8a10fb93b64f6fc19a2c350b00c237aa49a9c34bb8ed7c7",
+      "stderr_bytes": 0,
+      "stdout_bytes": 42
+    },
+    {
+      "elapsed_ms": 107,
+      "example": "lev_probe",
+      "exit": 0,
+      "sha256": "01ddb5ce43d1c0393a2fed712d1994f5c60c007be052097c615f05975627d1c6",
+      "stderr_bytes": 0,
+      "stdout_bytes": 3827
+    },
+    {
+      "elapsed_ms": 2,
+      "example": "market_clearing_probe",
+      "exit": 0,
+      "sha256": "7d4639a16787d8b4f2e7c86125638b774bb898803eefda9a57ebcaec78aa07d5",
+      "stderr_bytes": 0,
+      "stdout_bytes": 5381
+    },
+    {
+      "elapsed_ms": 3,
+      "example": "micro_basket",
+      "exit": 0,
+      "sha256": "44678e392eb3b25c6a1b031e8c6a6b853c8310cfcbcbc7d7226202b9975641e3",
+      "stderr_bytes": 0,
+      "stdout_bytes": 349
+    },
+    {
+      "elapsed_ms": 5,
+      "example": "money_probe",
+      "exit": 0,
+      "sha256": "03b0bc93962d7c72f81beef284d8ec54ba4d369670eaef9838335229b113ff24",
+      "stderr_bytes": 0,
+      "stdout_bytes": 3703
+    },
+    {
+      "elapsed_ms": 2,
+      "example": "monitors_probe",
+      "exit": 0,
+      "sha256": "2a92d7814e055da37877e5ec6dd60ac3d3cc5fac081582d3e22eda9d685957ad",
+      "stderr_bytes": 0,
+      "stdout_bytes": 408
+    },
+    {
+      "elapsed_ms": 2,
+      "example": "owner_capture_probe",
+      "exit": 0,
+      "sha256": "e0bfca13ef716a4a5be91146e2b66dec8d4ccb3c5385224432672416941a9c5c",
+      "stderr_bytes": 0,
+      "stdout_bytes": 17411
+    },
+    {
+      "elapsed_ms": 30,
+      "example": "physical_cash_probe",
+      "exit": 0,
+      "sha256": "5a7bc06304a3d2942b632b995b6e82db4915ef7720d7cf8179eabf38fca40481",
+      "stderr_bytes": 0,
+      "stdout_bytes": 1022
+    },
+    {
+      "elapsed_ms": 3,
+      "example": "physical_rotation",
+      "exit": 0,
+      "sha256": "3744d83aad6bc0f029838666af4c595db52578ae45151cc98c96cf83efdc8ce9",
+      "stderr_bytes": 0,
+      "stdout_bytes": 1310
+    },
+    {
+      "elapsed_ms": 2,
+      "example": "policy_probe",
+      "exit": 0,
+      "sha256": "a20d95b1f194f8d45b306632e1f7cf3f3a2f04fd4b188c314f00e52fc1f6ecb2",
+      "stderr_bytes": 0,
+      "stdout_bytes": 148
+    },
+    {
+      "elapsed_ms": 22,
+      "example": "price_policy_replay",
+      "exit": 0,
+      "sha256": "de4860a9c874828e1499658d1d96b94fc2ba030401fb93afacdcf4db4588da57",
+      "stderr_bytes": 0,
+      "stdout_bytes": 3726
+    },
+    {
+      "elapsed_ms": 11,
+      "example": "price_process_probe",
+      "exit": 0,
+      "sha256": "37a13da1a32b8e727eb1109304fde838c72ad5b80952c60cd74c9f95f3152019",
+      "stderr_bytes": 0,
+      "stdout_bytes": 9887
+    },
+    {
+      "elapsed_ms": 2,
+      "example": "regeneration_cycle",
+      "exit": 0,
+      "sha256": "206f51fd8f57d1139269df2d4bb2f2abc8d5c4965f8b0333f5d4f1d934459f82",
+      "stderr_bytes": 0,
+      "stdout_bytes": 344
+    },
+    {
+      "elapsed_ms": 1,
+      "example": "scores_probe",
+      "exit": 0,
+      "sha256": "dfc4c53d4a9a9ba751725348179546226237d7728f42382a7b2e05180ba44e64",
+      "stderr_bytes": 0,
+      "stdout_bytes": 189
+    },
+    {
+      "elapsed_ms": 1,
+      "example": "stand_projection",
+      "exit": 0,
+      "sha256": "8cd35f3226f3b2de67c36d262b8568042202d9981436129be06b24bf19ffea72",
+      "stderr_bytes": 0,
+      "stdout_bytes": 202
+    },
+    {
+      "elapsed_ms": 3,
+      "example": "timing_probe",
+      "exit": 0,
+      "sha256": "fe8380061158a70787f5dba4b2fe1ee7614060dc861c460723abf287fbdd2fa9",
+      "stderr_bytes": 0,
+      "stdout_bytes": 667
+    }
+  ],
+  "gates": [
+    {
+      "defined": true,
+      "gate": "GATE-REG-01",
+      "milestone": "M0",
+      "owner": "BD-026",
+      "slots": [
+        "repo"
+      ],
+      "upstream_of": "BD-330"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-SCOPE-01",
+      "milestone": "M0",
+      "owner": "BD-023",
+      "slots": [
+        "repo"
+      ],
+      "upstream_of": "BD-330"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-LAYER-01",
+      "milestone": "M0",
+      "owner": "BD-024",
+      "slots": [
+        "repo"
+      ],
+      "upstream_of": "BD-330"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-CONTRACT-01",
+      "milestone": "M0",
+      "owner": "BD-025",
+      "slots": [
+        "repo"
+      ],
+      "upstream_of": "BD-330"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-LIFT-01",
+      "milestone": "M0",
+      "owner": "BD-446",
+      "slots": [
+        "repo"
+      ],
+      "upstream_of": "BD-330"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-SUB-01",
+      "milestone": "M0",
+      "owner": "BD-077",
+      "slots": [],
+      "upstream_of": "BD-330"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-CLAIM-01",
+      "milestone": "M0",
+      "owner": "BD-055",
+      "slots": [
+        "claim"
+      ],
+      "upstream_of": "BD-330"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-UNIT-01",
+      "milestone": "M0",
+      "owner": "BD-054",
+      "slots": [
+        "units"
+      ],
+      "upstream_of": "BD-330"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-TIME-01",
+      "milestone": "M0",
+      "owner": "BD-053",
+      "slots": [
+        "time"
+      ],
+      "upstream_of": "BD-330"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-LEDGER-01",
+      "milestone": "M0",
+      "owner": "BD-078",
+      "slots": [],
+      "upstream_of": "BD-330"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-ANCHOR-01",
+      "milestone": "M0",
+      "owner": "BD-079",
+      "slots": [],
+      "upstream_of": "BD-330"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-FCST-01",
+      "milestone": "M0",
+      "owner": "BD-291",
+      "slots": [],
+      "upstream_of": "BD-330"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-SEAL-01",
+      "milestone": "M0",
+      "note": "first run; re-run at every later milestone by its own bead",
+      "owner": "BD-087",
+      "slots": [],
+      "upstream_of": "BD-330"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GROW-ORACLE-01",
+      "milestone": "M0",
+      "owner": "BD-156",
+      "slots": [],
+      "upstream_of": "BD-330"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GROW-RECOVER-01",
+      "milestone": "M0",
+      "owner": "BD-168",
+      "slots": [
+        "fixture-v1"
+      ],
+      "upstream_of": "BD-330"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GROW-SBC-01",
+      "milestone": "M0",
+      "owner": "BD-162",
+      "slots": [
+        "fixture-v1"
+      ],
+      "upstream_of": "BD-330"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GROW-COST-01a",
+      "milestone": "M0",
+      "owner": "BD-157",
+      "slots": [],
+      "upstream_of": "BD-330"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-DATA-01",
+      "milestone": "M0",
+      "owner": "BD-109",
+      "slots": [],
+      "upstream_of": "BD-330"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-DATA-02",
+      "milestone": "M0",
+      "owner": "BD-110",
+      "slots": [],
+      "upstream_of": "BD-330"
+    },
+    {
+      "defined": false,
+      "gate": "GATE-WEDGE-01",
+      "milestone": "M0",
+      "owner": "BD-331",
+      "slots": [],
+      "upstream_of": "BD-330"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-INT-FSQL-02",
+      "milestone": "M0",
+      "owner": "BD-113",
+      "slots": [],
+      "upstream_of": "BD-330"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-CARD-01a",
+      "milestone": "M0",
+      "owner": "BD-453",
+      "slots": [],
+      "upstream_of": "BD-330"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-FA-02",
+      "milestone": "M0",
+      "owner": "BD-500",
+      "slots": [
+        "repo"
+      ],
+      "upstream_of": "BD-330"
+    },
+    {
+      "defined": false,
+      "gate": "GATE-CLAIM-02",
+      "milestone": "M1",
+      "owner": "BD-057",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": false,
+      "gate": "GATE-SUP-01",
+      "milestone": "M1",
+      "owner": "BD-056",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-DET-01",
+      "milestone": "M1",
+      "owner": "BD-088",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-CAL-01",
+      "milestone": "M1",
+      "owner": "BD-293",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-CAL-02",
+      "milestone": "M1",
+      "owner": "BD-294",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-ORACLE-01",
+      "milestone": "M1",
+      "owner": "BD-272",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-FCST-02",
+      "milestone": "M1",
+      "owner": "BD-296",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-DATA-03",
+      "milestone": "M1",
+      "owner": "BD-111",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-LIFT-01",
+      "milestone": "M1",
+      "note": "the L-05 row (fforest-geo predicates); M0 lifts remain under BD-446",
+      "owner": "BD-444",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GROW-COST-01b",
+      "milestone": "M1",
+      "owner": "BD-178",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GROW-HOLDOUT-01",
+      "milestone": "M1",
+      "owner": "BD-173",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GROW-SKILL-01",
+      "milestone": "M1",
+      "owner": "BD-174",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GROW-NULL-01",
+      "milestone": "M1",
+      "owner": "BD-175",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GROW-RECON-01",
+      "milestone": "M1",
+      "owner": "BD-177",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GROW-ROLL-01",
+      "milestone": "M1",
+      "owner": "BD-165",
+      "slots": [
+        "fixture-v1"
+      ],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": false,
+      "gate": "GATE-REG-KA-01",
+      "milestone": "M1",
+      "owner": "BD-185",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-REG-LEGAL-01",
+      "milestone": "M1",
+      "owner": "BD-182",
+      "slots": [
+        "testpit:regime-legal-60"
+      ],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-WOOD-01",
+      "milestone": "M1",
+      "owner": "BD-204",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-VAL-01",
+      "milestone": "M1",
+      "owner": "BD-205",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-MKT-03",
+      "milestone": "M1",
+      "owner": "BD-206",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-SEAL-01",
+      "milestone": "M1",
+      "owner": "BD-252",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GYM-KA-01",
+      "milestone": "M1",
+      "owner": "BD-250",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GYM-PX-01",
+      "milestone": "M1",
+      "owner": "BD-253",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GYM-FAM-01",
+      "milestone": "M1",
+      "owner": "BD-255",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GYM-FOIL-01",
+      "milestone": "M1",
+      "owner": "BD-254",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GYM-POWER-01",
+      "milestone": "M1",
+      "owner": "BD-256",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GYM-PAIR-01",
+      "milestone": "M1",
+      "owner": "BD-257",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GYM-BASE-01",
+      "milestone": "M1",
+      "owner": "BD-338",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GYM-TV-01",
+      "milestone": "M1",
+      "owner": "BD-251",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GYM-SURR-01",
+      "milestone": "M1",
+      "owner": "BD-259",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": false,
+      "gate": "GATE-GYM-RESTORE-01",
+      "milestone": "M1",
+      "note": "alias of GATE-CAL-01: one run, one record",
+      "owner": "BD-293",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": false,
+      "gate": "GATE-GYM-NULL-01",
+      "milestone": "M1",
+      "note": "alias of GATE-CAL-02: one run, one record",
+      "owner": "BD-294",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": false,
+      "gate": "GATE-AGENT-01",
+      "milestone": "M1",
+      "owner": "BD-346",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-PARITY-01",
+      "milestone": "M1",
+      "owner": "BD-320",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-ENV-01",
+      "milestone": "M1",
+      "owner": "BD-321",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GROW-CONTRAST-01",
+      "milestone": "M2",
+      "owner": "BD-187",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": false,
+      "gate": "GATE-SCHED-CHECK-01",
+      "milestone": "M2",
+      "owner": "BD-360",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": false,
+      "gate": "GATE-SCHED-SOLVE-01",
+      "milestone": "M2",
+      "owner": "BD-363",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GEO-01",
+      "milestone": "M2",
+      "owner": "BD-142",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GEO-02",
+      "milestone": "M2",
+      "owner": "BD-143",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GEO-03",
+      "milestone": "M2",
+      "owner": "BD-144",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-LB-04",
+      "milestone": "M2",
+      "owner": "BD-145",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-MILL-01",
+      "milestone": "M2",
+      "owner": "BD-375",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-MILL-03",
+      "milestone": "M2",
+      "owner": "BD-376",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-DEC-01",
+      "milestone": "M2",
+      "owner": "BD-225",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-DEC-02",
+      "milestone": "M2",
+      "owner": "BD-223",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-DEC-03",
+      "milestone": "M2",
+      "owner": "BD-224",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GYM-COST-01",
+      "milestone": "M2",
+      "owner": "BD-262",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GYM-PX-01",
+      "milestone": "M2",
+      "note": "re-run with the M2 fixtures, in the same bead as GATE-GYM-COST-01",
+      "owner": "BD-262",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-SEAL-01",
+      "milestone": "M2",
+      "owner": "BD-264",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-AUTH-01",
+      "milestone": "M2",
+      "owner": "BD-410",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-AUTH-02",
+      "milestone": "M2",
+      "owner": "BD-411",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-AUTH-RECOVERY-01",
+      "milestone": "M2",
+      "note": "B3D-WP-12-01",
+      "owner": "BD-731",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-EFFECT-01",
+      "milestone": "M2",
+      "owner": "BD-412",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-LEAK-01",
+      "milestone": "M2",
+      "owner": "BD-413",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-SCORE-01",
+      "milestone": "M2",
+      "owner": "BD-414",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-CARD-01b",
+      "milestone": "M2",
+      "owner": "BD-467",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-WORKER-01",
+      "milestone": "M2",
+      "owner": "BD-466",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-DATA-04",
+      "milestone": "M2",
+      "owner": "BD-435",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-VALUE-01",
+      "milestone": "M2",
+      "owner": "BD-263",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-RISK-TAIL-01",
+      "milestone": "M2",
+      "owner": "BD-383",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-RISK-BACKBONE-01",
+      "milestone": "M2",
+      "owner": "BD-384",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-RISK-ABS-01",
+      "milestone": "M2",
+      "owner": "BD-385",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-OBL-01",
+      "milestone": "M2",
+      "owner": "BD-386",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-OBL-02",
+      "milestone": "M2",
+      "owner": "BD-387",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-OBL-03",
+      "milestone": "M2",
+      "owner": "BD-388",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": false,
+      "gate": "GATE-FIELD-04",
+      "milestone": "M2",
+      "note": "alias of GATE-EFFECT-01: one run, one record",
+      "owner": "BD-412",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-FCST-03",
+      "milestone": "M3",
+      "owner": "BD-495",
+      "slots": [],
+      "upstream_of": "BD-499"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-WOOD-02",
+      "milestone": "M3",
+      "owner": "BD-473",
+      "slots": [],
+      "upstream_of": "BD-499"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-MILL-02",
+      "milestone": "M3",
+      "owner": "BD-377",
+      "slots": [],
+      "upstream_of": "BD-499"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-REVIEW-01",
+      "milestone": "M3",
+      "owner": "BD-416",
+      "slots": [],
+      "upstream_of": "BD-499"
+    },
+    {
+      "defined": false,
+      "gate": "GATE-AGENT-01",
+      "milestone": "M3",
+      "owner": "BD-496",
+      "slots": [],
+      "upstream_of": "BD-499"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-PARITY-01",
+      "milestone": "M3",
+      "owner": "BD-497",
+      "slots": [],
+      "upstream_of": "BD-499"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-CARB-01",
+      "milestone": "M3",
+      "owner": "BD-482",
+      "slots": [],
+      "upstream_of": "BD-499"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-CARB-02",
+      "milestone": "M3",
+      "owner": "BD-483",
+      "slots": [],
+      "upstream_of": "BD-499"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-CARB-03",
+      "milestone": "M3",
+      "owner": "BD-484",
+      "slots": [],
+      "upstream_of": "BD-499"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-SOV-01",
+      "milestone": "M3",
+      "owner": "BD-486",
+      "slots": [],
+      "upstream_of": "BD-499"
+    },
+    {
+      "defined": false,
+      "gate": "GATE-FIELD-01",
+      "milestone": "M3",
+      "owner": "BD-490",
+      "slots": [],
+      "upstream_of": "BD-499"
+    },
+    {
+      "defined": false,
+      "gate": "GATE-FIELD-02",
+      "milestone": "M3",
+      "owner": "BD-491",
+      "slots": [],
+      "upstream_of": "BD-499"
+    },
+    {
+      "defined": false,
+      "gate": "GATE-FIELD-03",
+      "milestone": "M3",
+      "owner": "BD-492",
+      "slots": [],
+      "upstream_of": "BD-499"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-SEAL-01",
+      "milestone": "M3",
+      "owner": "BD-498",
+      "slots": [],
+      "upstream_of": "BD-499"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-VAL-02",
+      "milestone": "M4",
+      "owner": "BD-523",
+      "slots": [],
+      "upstream_of": "BD-529"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-FA-01",
+      "milestone": "M4",
+      "owner": "BD-508",
+      "slots": [],
+      "upstream_of": "BD-529"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-FA-03",
+      "milestone": "M4",
+      "owner": "BD-507",
+      "slots": [],
+      "upstream_of": "BD-529"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-ACCT-01",
+      "milestone": "M4",
+      "owner": "BD-513",
+      "slots": [],
+      "upstream_of": "BD-529"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-ACCT-02",
+      "milestone": "M4",
+      "owner": "BD-517",
+      "slots": [],
+      "upstream_of": "BD-529"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-DEC-04",
+      "milestone": "M4",
+      "note": "alias of GATE-ACCT-02: one run, one record",
+      "owner": "BD-517",
+      "slots": [],
+      "upstream_of": "BD-529"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-MKT-02",
+      "milestone": "M4",
+      "owner": "BD-526",
+      "slots": [],
+      "upstream_of": "BD-529"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-FCST-03",
+      "milestone": "M4",
+      "note": "the M3 record; GATE-MKT-02 re-checks its resolution count at M4",
+      "owner": "BD-495",
+      "slots": [],
+      "upstream_of": "BD-529"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-MKT-01",
+      "milestone": "M4",
+      "owner": "BD-525",
+      "slots": [],
+      "upstream_of": "BD-529"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-SEAL-01",
+      "milestone": "M4",
+      "owner": "BD-528",
+      "slots": [],
+      "upstream_of": "BD-529"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GYM-POSCTL-01",
+      "milestone": "M1",
+      "owner": "BD-247",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GYM-POSCTL-01",
+      "milestone": "M2",
+      "note": "re-run on FS-1 in the same bead as GATE-GYM-COST-01",
+      "owner": "BD-262",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GROW-VOI-01",
+      "milestone": "M2",
+      "owner": "BD-228",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-OPEX-01",
+      "milestone": "M3",
+      "owner": "BD-418",
+      "slots": [],
+      "upstream_of": "BD-499"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-SUB-02",
+      "milestone": "M0",
+      "note": "first quarterly sibling-drift record (\u00a730.11); under the WP-00 exit BD-029",
+      "owner": "BD-027",
+      "slots": [
+        "quarterly"
+      ],
+      "upstream_of": "BD-330"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-LIFT-01",
+      "milestone": "M2",
+      "note": "the L-07 row (inventory::kg knowledge-gradient lift); M0 lifts remain under BD-446",
+      "owner": "BD-188",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-LIVE-01",
+      "milestone": "M2",
+      "note": "first prospective scoring report; content from WP-08's BD-288",
+      "owner": "BD-436",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-LIVE-01",
+      "milestone": "M4",
+      "note": "M4 prospective scoring and power report",
+      "owner": "BD-437",
+      "slots": [],
+      "upstream_of": "BD-529"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GROW-FIAEST-01",
+      "milestone": "M1",
+      "owner": "BD-158",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-REG-SEARCH-01",
+      "milestone": "M1",
+      "owner": "BD-183",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-SCHED-YIELD-01",
+      "milestone": "M2",
+      "owner": "BD-364",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-SLICE-01",
+      "milestone": "M1",
+      "owner": "BD-605",
+      "slots": [],
+      "upstream_of": "BD-349"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-SLICE-01",
+      "milestone": "M2",
+      "owner": "BD-609",
+      "slots": [],
+      "upstream_of": "BD-348"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-SLICE-01",
+      "milestone": "M3",
+      "owner": "BD-610",
+      "slots": [],
+      "upstream_of": "BD-499"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GROW-FS2-ORACLE-01",
+      "milestone": "M3",
+      "note": "B3D-WP-17-14",
+      "owner": "BD-681",
+      "slots": [],
+      "upstream_of": "BD-499"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-GROW-FS2-HOLDOUT-01",
+      "milestone": "M3",
+      "note": "B3D-WP-17-14",
+      "owner": "BD-682",
+      "slots": [],
+      "upstream_of": "BD-499"
+    },
+    {
+      "defined": true,
+      "gate": "GATE-SLICE-01",
+      "milestone": "M4",
+      "owner": "BD-611",
+      "slots": [],
+      "upstream_of": "BD-529"
+    }
+  ],
+  "plan": {
+    "WP-00": {
+      "closed": [
+        "BD-001",
+        "BD-002",
+        "BD-003",
+        "BD-004",
+        "BD-005",
+        "BD-006",
+        "BD-007",
+        "BD-008",
+        "BD-009",
+        "BD-010",
+        "BD-011",
+        "BD-012",
+        "BD-013",
+        "BD-014",
+        "BD-015",
+        "BD-016",
+        "BD-017",
+        "BD-018",
+        "BD-019",
+        "BD-020",
+        "BD-022",
+        "BD-023",
+        "BD-024",
+        "BD-025",
+        "BD-026",
+        "BD-027",
+        "BD-028",
+        "BD-626",
+        "BD-627"
+      ],
+      "in_progress": [
+        "BD-021"
+      ],
+      "open": [
+        "BD-029"
+      ],
+      "removed_edges": {
+        "BD-023": [
+          "BD-021"
+        ],
+        "BD-024": [
+          "BD-021"
+        ],
+        "BD-025": [
+          "BD-021"
+        ],
+        "BD-026": [
+          "BD-021"
+        ]
+      }
+    },
+    "WP-01": {
+      "closed": [],
+      "in_progress": [],
+      "open": [
+        "BD-030",
+        "BD-031",
+        "BD-032",
+        "BD-033",
+        "BD-034",
+        "BD-035",
+        "BD-036",
+        "BD-037",
+        "BD-038",
+        "BD-039",
+        "BD-040",
+        "BD-041",
+        "BD-042",
+        "BD-043",
+        "BD-044",
+        "BD-045",
+        "BD-046",
+        "BD-047",
+        "BD-048",
+        "BD-049",
+        "BD-050",
+        "BD-051",
+        "BD-052",
+        "BD-053",
+        "BD-054",
+        "BD-055",
+        "BD-056",
+        "BD-057",
+        "BD-058",
+        "BD-059",
+        "BD-653",
+        "BD-654",
+        "BD-700",
+        "BD-733",
+        "BD-734",
+        "BD-813"
+      ],
+      "removed_edges": {}
+    },
+    "WP-02": {
+      "closed": [],
+      "in_progress": [],
+      "open": [
+        "BD-060",
+        "BD-061",
+        "BD-062",
+        "BD-063",
+        "BD-064",
+        "BD-065",
+        "BD-066",
+        "BD-067",
+        "BD-068",
+        "BD-069",
+        "BD-070",
+        "BD-071",
+        "BD-072",
+        "BD-073",
+        "BD-074",
+        "BD-075",
+        "BD-076",
+        "BD-077",
+        "BD-078",
+        "BD-079",
+        "BD-080",
+        "BD-081",
+        "BD-082",
+        "BD-083",
+        "BD-084",
+        "BD-085",
+        "BD-086",
+        "BD-087",
+        "BD-088",
+        "BD-089",
+        "BD-540",
+        "BD-651",
+        "BD-652",
+        "BD-750",
+        "BD-840",
+        "BD-865"
+      ],
+      "removed_edges": {}
+    },
+    "WP-03": {
+      "closed": [],
+      "in_progress": [
+        "BD-115"
+      ],
+      "open": [
+        "BD-090",
+        "BD-091",
+        "BD-092",
+        "BD-093",
+        "BD-094",
+        "BD-095",
+        "BD-096",
+        "BD-097",
+        "BD-098",
+        "BD-099",
+        "BD-100",
+        "BD-101",
+        "BD-102",
+        "BD-103",
+        "BD-104",
+        "BD-105",
+        "BD-106",
+        "BD-107",
+        "BD-108",
+        "BD-109",
+        "BD-110",
+        "BD-111",
+        "BD-112",
+        "BD-113",
+        "BD-114",
+        "BD-116",
+        "BD-117",
+        "BD-118",
+        "BD-119",
+        "BD-905"
+      ],
+      "removed_edges": {}
+    },
+    "WP-04": {
+      "closed": [],
+      "in_progress": [],
+      "open": [
+        "BD-120",
+        "BD-121",
+        "BD-122",
+        "BD-123",
+        "BD-124",
+        "BD-126",
+        "BD-127",
+        "BD-128",
+        "BD-130",
+        "BD-131",
+        "BD-132",
+        "BD-134",
+        "BD-135",
+        "BD-136",
+        "BD-137",
+        "BD-138",
+        "BD-139",
+        "BD-140",
+        "BD-141",
+        "BD-142",
+        "BD-143",
+        "BD-144",
+        "BD-145",
+        "BD-146",
+        "BD-149"
+      ],
+      "removed_edges": {}
+    },
+    "WP-05": {
+      "closed": [],
+      "in_progress": [],
+      "open": [
+        "BD-150",
+        "BD-151",
+        "BD-152",
+        "BD-153",
+        "BD-154",
+        "BD-155",
+        "BD-156",
+        "BD-157",
+        "BD-158",
+        "BD-159",
+        "BD-160",
+        "BD-161",
+        "BD-162",
+        "BD-163",
+        "BD-164",
+        "BD-165",
+        "BD-166",
+        "BD-167",
+        "BD-168",
+        "BD-169",
+        "BD-170",
+        "BD-171",
+        "BD-172",
+        "BD-173",
+        "BD-174",
+        "BD-175",
+        "BD-176",
+        "BD-177",
+        "BD-178",
+        "BD-179",
+        "BD-180",
+        "BD-181",
+        "BD-182",
+        "BD-183",
+        "BD-184",
+        "BD-185",
+        "BD-186",
+        "BD-187",
+        "BD-188",
+        "BD-189",
+        "BD-780",
+        "BD-781",
+        "BD-846",
+        "BD-847",
+        "BD-885"
+      ],
+      "removed_edges": {}
+    },
+    "WP-06": {
+      "closed": [],
+      "in_progress": [],
+      "open": [
+        "BD-190",
+        "BD-191",
+        "BD-192",
+        "BD-193",
+        "BD-194",
+        "BD-195",
+        "BD-196",
+        "BD-197",
+        "BD-198",
+        "BD-199",
+        "BD-200",
+        "BD-201",
+        "BD-202",
+        "BD-203",
+        "BD-204",
+        "BD-205",
+        "BD-206",
+        "BD-207",
+        "BD-208",
+        "BD-209",
+        "BD-210",
+        "BD-211",
+        "BD-212",
+        "BD-213",
+        "BD-214",
+        "BD-215",
+        "BD-216",
+        "BD-217",
+        "BD-218",
+        "BD-219",
+        "BD-220",
+        "BD-221",
+        "BD-222",
+        "BD-223",
+        "BD-224",
+        "BD-225",
+        "BD-226",
+        "BD-227",
+        "BD-228",
+        "BD-229",
+        "BD-583",
+        "BD-701",
+        "BD-703",
+        "BD-886",
+        "BD-887",
+        "BD-907"
+      ],
+      "removed_edges": {}
+    },
+    "WP-07": {
+      "closed": [],
+      "in_progress": [],
+      "open": [
+        "BD-230",
+        "BD-231",
+        "BD-233",
+        "BD-234",
+        "BD-235",
+        "BD-236",
+        "BD-237",
+        "BD-238",
+        "BD-239",
+        "BD-240",
+        "BD-241",
+        "BD-242",
+        "BD-243",
+        "BD-244",
+        "BD-245",
+        "BD-246",
+        "BD-247",
+        "BD-248",
+        "BD-250",
+        "BD-251",
+        "BD-252",
+        "BD-253",
+        "BD-254",
+        "BD-255",
+        "BD-256",
+        "BD-257",
+        "BD-258",
+        "BD-259",
+        "BD-260",
+        "BD-261",
+        "BD-262",
+        "BD-263",
+        "BD-264",
+        "BD-265",
+        "BD-266",
+        "BD-267",
+        "BD-269",
+        "BD-730",
+        "BD-732",
+        "BD-881",
+        "BD-882"
+      ],
+      "removed_edges": {}
+    },
+    "WP-08": {
+      "closed": [],
+      "in_progress": [],
+      "open": [
+        "BD-270",
+        "BD-271",
+        "BD-272",
+        "BD-273",
+        "BD-274",
+        "BD-275",
+        "BD-276",
+        "BD-277",
+        "BD-278",
+        "BD-279",
+        "BD-280",
+        "BD-281",
+        "BD-282",
+        "BD-283",
+        "BD-284",
+        "BD-285",
+        "BD-286",
+        "BD-287",
+        "BD-288",
+        "BD-289",
+        "BD-290",
+        "BD-291",
+        "BD-292",
+        "BD-293",
+        "BD-294",
+        "BD-295",
+        "BD-296",
+        "BD-297",
+        "BD-299",
+        "BD-560",
+        "BD-650",
+        "BD-735",
+        "BD-770",
+        "BD-880"
+      ],
+      "removed_edges": {}
+    },
+    "WP-09": {
+      "closed": [],
+      "in_progress": [],
+      "open": [
+        "BD-300",
+        "BD-301",
+        "BD-302",
+        "BD-303",
+        "BD-304",
+        "BD-305",
+        "BD-306",
+        "BD-307",
+        "BD-308",
+        "BD-309",
+        "BD-310",
+        "BD-311",
+        "BD-312",
+        "BD-313",
+        "BD-314",
+        "BD-315",
+        "BD-316",
+        "BD-320",
+        "BD-321",
+        "BD-329",
+        "BD-810",
+        "BD-811"
+      ],
+      "removed_edges": {}
+    },
+    "WP-10": {
+      "closed": [],
+      "in_progress": [],
+      "open": [
+        "BD-330",
+        "BD-331",
+        "BD-332",
+        "BD-333",
+        "BD-334",
+        "BD-335",
+        "BD-336",
+        "BD-337",
+        "BD-338",
+        "BD-339",
+        "BD-340",
+        "BD-341",
+        "BD-342",
+        "BD-343",
+        "BD-344",
+        "BD-345",
+        "BD-346",
+        "BD-347",
+        "BD-348",
+        "BD-349"
+      ],
+      "removed_edges": {}
+    },
+    "WP-11": {
+      "closed": [],
+      "in_progress": [],
+      "open": [
+        "BD-350",
+        "BD-351",
+        "BD-352",
+        "BD-353",
+        "BD-354",
+        "BD-355",
+        "BD-356",
+        "BD-357",
+        "BD-358",
+        "BD-359",
+        "BD-360",
+        "BD-361",
+        "BD-362",
+        "BD-363",
+        "BD-364",
+        "BD-365",
+        "BD-366",
+        "BD-367",
+        "BD-368",
+        "BD-369",
+        "BD-370",
+        "BD-371",
+        "BD-372",
+        "BD-373",
+        "BD-374",
+        "BD-375",
+        "BD-376",
+        "BD-377",
+        "BD-378",
+        "BD-379",
+        "BD-380",
+        "BD-381",
+        "BD-382",
+        "BD-383",
+        "BD-384",
+        "BD-385",
+        "BD-386",
+        "BD-387",
+        "BD-388",
+        "BD-389",
+        "BD-542",
+        "BD-580",
+        "BD-800",
+        "BD-801",
+        "BD-802",
+        "BD-803",
+        "BD-845"
+      ],
+      "removed_edges": {}
+    },
+    "WP-12": {
+      "closed": [],
+      "in_progress": [],
+      "open": [
+        "BD-390",
+        "BD-391",
+        "BD-392",
+        "BD-393",
+        "BD-394",
+        "BD-395",
+        "BD-396",
+        "BD-397",
+        "BD-398",
+        "BD-399",
+        "BD-400",
+        "BD-401",
+        "BD-402",
+        "BD-403",
+        "BD-404",
+        "BD-405",
+        "BD-406",
+        "BD-407",
+        "BD-410",
+        "BD-411",
+        "BD-412",
+        "BD-413",
+        "BD-414",
+        "BD-415",
+        "BD-416",
+        "BD-417",
+        "BD-418",
+        "BD-419",
+        "BD-541",
+        "BD-581",
+        "BD-731",
+        "BD-812",
+        "BD-900"
+      ],
+      "removed_edges": {}
+    },
+    "WP-13": {
+      "closed": [],
+      "in_progress": [],
+      "open": [
+        "BD-420",
+        "BD-421",
+        "BD-422",
+        "BD-423",
+        "BD-424",
+        "BD-425",
+        "BD-426",
+        "BD-427",
+        "BD-428",
+        "BD-429",
+        "BD-430",
+        "BD-431",
+        "BD-432",
+        "BD-433",
+        "BD-434",
+        "BD-435",
+        "BD-436",
+        "BD-437",
+        "BD-439"
+      ],
+      "removed_edges": {}
+    },
+    "WP-14": {
+      "closed": [
+        "BD-440",
+        "BD-441",
+        "BD-442",
+        "BD-443",
+        "BD-445",
+        "BD-446"
+      ],
+      "in_progress": [
+        "BD-444"
+      ],
+      "open": [
+        "BD-447",
+        "BD-448",
+        "BD-449",
+        "BD-450",
+        "BD-451",
+        "BD-452",
+        "BD-453",
+        "BD-454",
+        "BD-455",
+        "BD-456",
+        "BD-457",
+        "BD-458",
+        "BD-459",
+        "BD-460",
+        "BD-461",
+        "BD-462",
+        "BD-463",
+        "BD-464",
+        "BD-465",
+        "BD-466",
+        "BD-467",
+        "BD-468",
+        "BD-469",
+        "BD-820",
+        "BD-821",
+        "BD-822",
+        "BD-823",
+        "BD-824",
+        "BD-906"
+      ],
+      "removed_edges": {
+        "BD-440": [
+          "BD-021"
+        ],
+        "BD-441": [
+          "BD-021"
+        ],
+        "BD-442": [
+          "BD-021"
+        ],
+        "BD-446": [
+          "BD-270"
+        ]
+      }
+    },
+    "WP-15": {
+      "closed": [],
+      "in_progress": [],
+      "open": [
+        "BD-470",
+        "BD-471",
+        "BD-472",
+        "BD-473",
+        "BD-474",
+        "BD-475",
+        "BD-476",
+        "BD-477",
+        "BD-478",
+        "BD-479",
+        "BD-480",
+        "BD-481",
+        "BD-482",
+        "BD-483",
+        "BD-484",
+        "BD-485",
+        "BD-486",
+        "BD-487",
+        "BD-488",
+        "BD-489",
+        "BD-490",
+        "BD-491",
+        "BD-492",
+        "BD-493",
+        "BD-494",
+        "BD-495",
+        "BD-496",
+        "BD-497",
+        "BD-498",
+        "BD-499",
+        "BD-543",
+        "BD-544",
+        "BD-582",
+        "BD-804",
+        "BD-805"
+      ],
+      "removed_edges": {}
+    },
+    "WP-16": {
+      "closed": [],
+      "in_progress": [],
+      "open": [
+        "BD-500",
+        "BD-501",
+        "BD-502",
+        "BD-503",
+        "BD-504",
+        "BD-505",
+        "BD-506",
+        "BD-507",
+        "BD-508",
+        "BD-509",
+        "BD-510",
+        "BD-511",
+        "BD-512",
+        "BD-513",
+        "BD-514",
+        "BD-515",
+        "BD-516",
+        "BD-517",
+        "BD-518",
+        "BD-519",
+        "BD-520",
+        "BD-521",
+        "BD-522",
+        "BD-523",
+        "BD-524",
+        "BD-525",
+        "BD-526",
+        "BD-527",
+        "BD-528",
+        "BD-529",
+        "BD-702",
+        "BD-751",
+        "BD-806",
+        "BD-860"
+      ],
+      "removed_edges": {}
+    },
+    "WP-17": {
+      "closed": [],
+      "in_progress": [],
+      "open": [
+        "BD-670",
+        "BD-671",
+        "BD-672",
+        "BD-673",
+        "BD-674",
+        "BD-675",
+        "BD-676",
+        "BD-677",
+        "BD-678",
+        "BD-679",
+        "BD-680",
+        "BD-681",
+        "BD-682",
+        "BD-683",
+        "BD-689"
+      ],
+      "removed_edges": {}
+    },
+    "WP-18": {
+      "closed": [],
+      "in_progress": [],
+      "open": [
+        "BD-600",
+        "BD-601",
+        "BD-602",
+        "BD-603",
+        "BD-604",
+        "BD-605",
+        "BD-606",
+        "BD-607",
+        "BD-608",
+        "BD-609",
+        "BD-610",
+        "BD-611",
+        "BD-619"
+      ],
+      "removed_edges": {}
+    },
+    "WP-19": {
+      "closed": [],
+      "in_progress": [],
+      "open": [
+        "BD-620",
+        "BD-621",
+        "BD-622",
+        "BD-623",
+        "BD-624",
+        "BD-625",
+        "BD-634"
+      ],
+      "removed_edges": {}
+    },
+    "WP-20": {
+      "closed": [],
+      "in_progress": [],
+      "open": [
+        "BD-635",
+        "BD-636",
+        "BD-637",
+        "BD-638",
+        "BD-639",
+        "BD-640",
+        "BD-641",
+        "BD-642",
+        "BD-643",
+        "BD-644",
+        "BD-645",
+        "BD-646",
+        "BD-647",
+        "BD-649",
+        "BD-690",
+        "BD-691",
+        "BD-692",
+        "BD-895"
+      ],
+      "removed_edges": {}
+    }
+  },
+  "revision": "72d1d53d1b7483543de7e0e4f67904414fd76bfc",
+  "route_retest": [
+    "{\"build_id\": \"30149093326061687\", \"command_sha256\": \"385a98d0c9a22f839b2c7cbfce0763975a146a3f2dadbeb36f47703889430e00\", \"schema\": \"rch.source_content_receipt.v1\", \"worker_id\": \"ovh-a\"}",
+    "ROUTE bare 3 b'{\"error\":\"missing_step_newline\",\"exit\":3}\\n'",
+    "ROUTE sample 0 b'{\"claims\":[{\"class_mix\":[{\"class\":\"Paved\",\"mm\":5000},{\"class\":\"Native\",\"mm\":1000}],\"distance_mm\":6000,\"edges\":[\"e-02\",\"e-08\",\"e-05\"],\"evidence\":\"Transferred\",\"o'",
+    "ROUTE protocol 12 0",
+    "[RCH] clean-overlay receipt: base=72d1d53d1b7483543de7e0e4f67904414fd76bfc overlay-fingerprint=03da9276b1c04b4fc0fec8f84bfacf3161ac805836aadf707a24af0d4f2e907a tree=e9627be0b5111fd90adbff05e3abec991d1737fc"
+  ],
+  "scope": "Source and fixture review only. No milestone qualified."
+}

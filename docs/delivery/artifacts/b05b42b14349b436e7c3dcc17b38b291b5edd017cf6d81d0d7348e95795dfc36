@@ -1,0 +1,37 @@
+inv72test
+test_duplicate_exit_rejected (__main__.InventoryTest.test_duplicate_exit_rejected) ... ok
+test_duplicate_or_invalid_run_rejected (__main__.InventoryTest.test_duplicate_or_invalid_run_rejected) ... ok
+test_foreign_gate_owner_or_scope_rejected (__main__.InventoryTest.test_foreign_gate_owner_or_scope_rejected) ... ok
+test_latest_run_by_scope_instead_of_filename_or_verdict (__main__.InventoryTest.test_latest_run_by_scope_instead_of_filename_or_verdict) ... ok
+test_locked_names_and_future_commands_are_excluded (__main__.InventoryTest.test_locked_names_and_future_commands_are_excluded) ... ok
+test_locked_notice_has_no_runnable_effects (__main__.InventoryTest.test_locked_notice_has_no_runnable_effects) ... ok
+test_missing_duplicate_and_contradictory_placement_rejected (__main__.InventoryTest.test_missing_duplicate_and_contradictory_placement_rejected) ... ok
+test_pending_definition_later_slot_and_absent_export (__main__.InventoryTest.test_pending_definition_later_slot_and_absent_export) ... ok
+test_ingest_effects_match_adapters_and_notice_writer (__main__.RepositoryTest.test_ingest_effects_match_adapters_and_notice_writer) ... ok
+test_plan_and_generated_handlers_match_repeatable_cli (__main__.RepositoryTest.test_plan_and_generated_handlers_match_repeatable_cli) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.314s
+
+OK
+{"case": "ingest", "commands": ["data corpus audit", "data corpus build", "data license-check", "data mirror", "data notice", "data quarantine", "data resolver snapshot", "data verify"], "files": ["NOTICE.txt", "attribution.json"]}
+{"case": "repository", "dispatch": 48, "identical_bytes": true, "inputs_unchanged": true, "plan": 24}
+
+invlivetest
+test_duplicate_exit_rejected (__main__.InventoryTest.test_duplicate_exit_rejected) ... ok
+test_duplicate_or_invalid_run_rejected (__main__.InventoryTest.test_duplicate_or_invalid_run_rejected) ... ok
+test_foreign_gate_owner_or_scope_rejected (__main__.InventoryTest.test_foreign_gate_owner_or_scope_rejected) ... ok
+test_latest_run_by_scope_instead_of_filename_or_verdict (__main__.InventoryTest.test_latest_run_by_scope_instead_of_filename_or_verdict) ... ok
+test_locked_names_and_future_commands_are_excluded (__main__.InventoryTest.test_locked_names_and_future_commands_are_excluded) ... ok
+test_locked_notice_has_no_runnable_effects (__main__.InventoryTest.test_locked_notice_has_no_runnable_effects) ... ok
+test_missing_duplicate_and_contradictory_placement_rejected (__main__.InventoryTest.test_missing_duplicate_and_contradictory_placement_rejected) ... ok
+test_pending_definition_later_slot_and_absent_export (__main__.InventoryTest.test_pending_definition_later_slot_and_absent_export) ... ok
+test_ingest_effects_match_adapters_and_notice_writer (__main__.RepositoryTest.test_ingest_effects_match_adapters_and_notice_writer) ... ok
+test_plan_and_generated_handlers_match_repeatable_cli (__main__.RepositoryTest.test_plan_and_generated_handlers_match_repeatable_cli) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.676s
+
+OK
+{"case": "ingest", "commands": ["data corpus audit", "data corpus build", "data license-check", "data mirror", "data notice", "data quarantine", "data resolver snapshot", "data verify"], "files": ["NOTICE.txt", "attribution.json"]}
+{"case": "repository", "dispatch": 57, "identical_bytes": true, "inputs_unchanged": true, "plan": 24}

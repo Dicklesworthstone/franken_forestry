@@ -48,6 +48,24 @@ class RepositoryTest(unittest.TestCase):
         print(json.dumps({"case": "repository", "plan": len(exits), "dispatch": len(wired),
                           "identical_bytes": True, "inputs_unchanged": True}, sort_keys=True))
 
+    def test_ingest_effects_match_adapters_and_notice_writer(self):
+        cli = commands(ROOT)
+        effects = cli["known_ingest_effects"]
+        source = (ROOT / "crates/fforest-cli/src/data.rs").read_text()
+        # Inspect the actual receivers, including the read-classified ones.
+        leaves = re.findall(r'invoke_ingest_leaf\(\s*"([^"]+)"', source)
+        names = ["data " + (leaf if leaf == "license-check" else leaf.replace("-", " "))
+                 for leaf in leaves]
+        self.assertIn("data notice", names)
+        self.assertCountEqual(effects["may_retain_result_in_FFOREST_STORE"], names)
+        self.assertNotIn("data notice", cli["review_before_use"])
+        writer = ROOT / "ingest/crates/fforest-ingest/src/licence/notice.rs"
+        files = re.findall(r'fs::write\(out\.join\("([^"]+)"\)', writer.read_text())
+        self.assertCountEqual(files, ["NOTICE.txt", "attribution.json"])
+        self.assertCountEqual(effects["output_files"]["data notice"], ["<out>/" + f for f in files])
+        self.assertEqual(effects["output_files"]["data corpus build"], ["<out>"])
+        print(json.dumps({"case": "ingest", "commands": sorted(names), "files": files}))
+
 
 class InventoryTest(unittest.TestCase):
     def setUp(self):
@@ -149,8 +167,17 @@ class InventoryTest(unittest.TestCase):
         self.assertEqual(commands(self.root), {
             "registered": 3, "dispatch": 2, "families": {"data": 2},
             "kinds": {"read": 1, "commit": 1}, "review_before_use": {"data set": "commit"},
+            "known_ingest_effects": {"output_files": {}, "may_retain_result_in_FFOREST_STORE": []},
             "locked": ["data future"],
         })
+
+    def test_locked_notice_has_no_runnable_effects(self):
+        registry = self.root / "registries/verbs.toml"
+        for path in (registry, self.placement):
+            path.write_text(path.read_text().replace("data future", "data notice"))
+        effects = commands(self.root)["known_ingest_effects"]
+        self.assertEqual(effects["output_files"], {})
+        self.assertEqual(effects["may_retain_result_in_FFOREST_STORE"], [])
 
     def test_missing_duplicate_and_contradictory_placement_rejected(self):
         original = self.placement.read_text()

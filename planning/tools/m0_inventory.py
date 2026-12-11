@@ -13,6 +13,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
+# Registry kind describes the operation, not all files it can touch. Keep
+# these exceptions visible even on a machine without a configured CAS.
+INGEST_LEAVES = (
+    "data corpus audit", "data corpus build", "data license-check", "data mirror",
+    "data notice", "data quarantine", "data resolver snapshot", "data verify",
+)
+OUTPUT_FILES = {
+    "data notice": ["<out>/NOTICE.txt", "<out>/attribution.json"],
+    "data corpus build": ["<out>"],
+}
+
 
 def index(rows, key):
     result = {}
@@ -57,6 +68,10 @@ def commands(root):
         "families": Counter(name.split()[0] for name in dispatch),
         "kinds": Counter(dispatch.values()),
         "review_before_use": {k: v for k, v in dispatch.items() if v not in ("read", "explain")},
+        "known_ingest_effects": {
+            "output_files": {k: v for k, v in OUTPUT_FILES.items() if k in dispatch},
+            "may_retain_result_in_FFOREST_STORE": [k for k in INGEST_LEAVES if k in dispatch],
+        },
         "locked": sorted(locked),
     }
 

@@ -1,0 +1,14 @@
+{
+  "job": {
+    "build_id": 30149093326061711,
+    "worker_id": "trj",
+    "terminal_acknowledged": true,
+    "command_fingerprint": "blake3:dee77434e8f891d9a2a5c0e13d88b9ee74d8fd6e34900a5455206a974a76688b",
+    "exit_code": 0,
+    "revision": "72d1d53d1b7483543de7e0e4f67904414fd76bfc",
+    "extra": []
+  },
+  "command": "cargo bench -j 2 --locked -p fforest-runtime --bench spawn_cost",
+  "result": "spawn_cost: p50_spawn_ns=9883 p90_spawn_ns=11933 p50_join_ns=20280 p90_join_ns=21801 n=2000 digest=d6debacbfb3b043a09530ce463dad622aeafa3cd064a691bdab5a3b3c06bb486",
+  "scope": "20 measured batches x 100 tasks after 3 warmups, 4 workers. Batch spans divided by 100, each repeated 100 times. Not individual task latencies."
+}

@@ -1,0 +1,57 @@
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --lib
+{"build_id": "30149093326061705", "command_sha256": "ffa1b88ff4cf4447d151d52a57011a0b38807424117ad322869dda0ed0038d07", "schema": "rch.source_content_receipt.v1", "worker_id": "ovh-a"}
+running 52 tests
+test data::exchange::tests::adapters_promote_withdraw ... ok
+test data::exchange::tests::agent_330_exchange_unchanged ... ok
+test data::exchange::tests::atomic_install_crash ... ok
+test data::exchange::tests::allowlist_exact ... ok
+test data::exchange::tests::cas_checks_via_s0 ... ok
+test data::exchange::tests::exact_retry_same_receipt ... ok
+test data::exchange::tests::pin_mismatch_518_exchange_unchanged ... ok
+test data::exchange::tests::lb1_promote_for_bd131 ... ok
+test data::exchange::tests::mill_universe_2county_promotes ... ok
+test data::exchange::tests::main_recheck_on_open_218 ... ok
+test data::exchange::tests::listed_from_crossings_toml ... ok
+test data::exchange::tests::notice_decode_recompute ... ok
+test data::exchange::tests::datasrc_decode_conservation ... ok
+test data::exchange::tests::dictionary_scan_before_install ... ok
+test data::exchange::tests::symlink_not_followed ... ok
+test data::exchange::tests::unlisted_format_522_exchange_unchanged ... ok
+test data::exchange::tests::tamper_218_exchange_unchanged ... ok
+test data::tests::adapters_all_ten ... ok
+test data::tests::catalog_role_aliases_and_product_methods ... ok
+test data::tests::catalog_role_is_validated_before_reading_the_registry ... ok
+test data::exchange::tests::verbs_rows_promote_withdraw ... ok
+test data::tests::corpus_build_m0_sync ... ok
+test data::tests::catalog_sourcerow_fields ... ok
+test data::tests::leaves_via_generated_bin ... ok
+test data::exchange::tests::snap_listed_and_digest_checked ... ok
+test data::exchange::tests::receipt_layout_and_checks ... ok
+test data::tests::quarantine_custody_input_330 ... ok
+test data::tests::quarantine_no_cap_flags ... ok
+test data::tests::m0_stdout_is_p8 ... ok
+test data::tests::resolver_mixed_domains_262 ... ok
+test data::tests::ingest_result_line_218 ... ok
+test data::exchange::tests::datatomb_chain ... ok
+test data::tests::resolver_list_fields ... ok
+test data::tests::resolver_list_domain_filter ... ok
+test data::exchange::tests::snap_decode_snapshot_id_218 ... ok
+test data::tests::snapshot_mirror_principal_human ... ok
+test data::tests::verbs_rows_resolver_leaves ... ok
+test verbs::generated::parser::tests::invalid_environment_only_matters_when_world_fallback_is_used ... ok
+test data::tests::verify_rejects_both_selectors_and_custody ... ok
+test data::tests::role_by_effective_uid ... ok
+test data::exchange::tests::corpus_decode_and_roots ... ok
+test data::tests::snapshot_agent_330_zero_bytes ... ok
+test data::tests::verbs_rows_all_ten ... ok
+test data::exchange::tests::presale_listed_and_decoded ... ok
+test data::exchange::tests::withdraw_appends_then_moves ... ok
+test data::exchange::tests::verbatim_over_cap_264 ... ok
+test data::exchange::tests::withdrawn_open_275 ... ok
+test data::exchange::tests::membership_only_formats ... ok
+test data::exchange::tests::withdraw_source_closure ... ok
+test data::exchange::tests::prop_refusal_never_mutates_exchange ... ok
+test data::exchange::tests::prop_promote_idempotent ... ok
+test data::exchange::tests::prop_order_independent ... ok
+test result: ok. 52 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+[RCH] clean-overlay receipt: base=72d1d53d1b7483543de7e0e4f67904414fd76bfc overlay-fingerprint=4c5c6f154b1e69515d9086b891b9d7e38ca4c6bf8ffa839d51e5d7cd2abac8da tree=e9627be0b5111fd90adbff05e3abec991d1737fc

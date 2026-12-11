@@ -1,0 +1,665 @@
+{
+  "planning": {
+    "candidates": [
+      "| cite | BD-440 | `BD-007` | BD-007 | \u00a70.4 Gate registry FMT-GATE-1 (`registries/gates.toml`), host registry `registri |",
+      "| cite | BD-446 | `BD-009` | BD-009 | \u00a70.4 rule L5 own-evidence close reasons (`xtask check-close-reasons`) |",
+      "| cite | BD-446 | `BD-270` | BD-270 | \u00a735 and \u00a710.9 FMT-GATEREC-1 `GateMeasurementRecord` schema and FMT-GATEADD-1 add |",
+      "| BD-021 | `GATE-SCOPE-01` | BD-023 | GATE-SCOPE-01 run and record |",
+      "| BD-025 | `FFOREST-REF-525` | BD-003 | \u00a731.6 CONTRACT.md template and `xtask check-contracts` (FFOREST-REF-525) |"
+    ],
+    "historical_drift": [
+      "DRIFT FF-SIM-00 on no remote branch: got 'origin/HEAD -> origin/main\\n  origin/main\\n  origin/master' want ''",
+      "DRIFT FF-FA-00 on no remote branch: got 'origin/HEAD -> origin/main\\n  origin/main\\n  origin/master' want ''",
+      "DRIFT FA repository GiB (packed + loose; volatile): got 0.059 want 0.08 \u00b125%"
+    ],
+    "verify_all": [
+      "assemble --out: problems=0",
+      "assemble --check: problems=0",
+      "gen_registers: problems=0",
+      "check_xrefs: xref problems=0 (refs=0 ids=0 verbs=0 uncited=0)",
+      "r4_late_agy_checks.py: drift=0",
+      "r4_late_cod_checks.py: r4_late_cod_checks: drift=0",
+      "r4_lead_checks.py: drift=0",
+      "r4_p2_checks.py: drift=0",
+      "r4_p3a_checks.py: drift=0",
+      "r4_p3b_checks.py: checks=48 drift=0",
+      "r4_p3c_checks.py: drift=0",
+      "r4_p4_checks.py: drift=0",
+      "r4_p5_checks.py: drift=0",
+      "r5_A_checks.py: drift=0",
+      "r5_B_checks.py: r5_B: 18 checks; seed=20261128; drift=0",
+      "r5_C_checks.py: drift=0",
+      "r6_P2_checks.py: drift=0",
+      "r6_P3AC_checks.py: drift=0",
+      "r6_P3B_checks.py: drift=0",
+      "r6_P4_checks.py: drift=0",
+      "r6_P5_checks.py: drift=3",
+      "r6_lead_review_checks.py: r6_lead_review_checks: 20 checks; drift=0",
+      "r8_P2_checks.py: r8_P2: drift=0",
+      "r8_P3B_checks.py: r8_P3B: 6 checks; drift=0",
+      "r9_P3A_checks.py: drift=0",
+      "r9_P3BC_checks.py: r9_P3BC: 18 checks; drift=0",
+      "r9_PL_checks.py: drift=0",
+      "appendix_d.py: drift=0",
+      "check_types: types: defined=3469 used=2903 undefined=0 (in beads 0; in code 0)",
+      "gen_beads: exit 0; 624 beads, 2156 edges, 0 cycles; warnings 0",
+      "check_ancestry: ancestry: candidates=0 on 0 beads; ambiguous owners=0",
+      "check_edges: edges: candidates=0 (cite 0, ref 0, layer 0)",
+      "check_ownership: ownership: candidates=0 (crate 0, verb 0, registry 0, layer 0)",
+      "VERIFY: 1 check(s) not clean"
+    ]
+  },
+  "review_tasks": [
+    {
+      "feeds": [
+        "ff-wp-08-w8c.3"
+      ],
+      "id": "ff-wp-08-w8c.1",
+      "parent": "WP-08",
+      "requires": [
+        "BD-018"
+      ],
+      "status": "open"
+    },
+    {
+      "feeds": [
+        "BD-108"
+      ],
+      "id": "ff-wp-03-bmd.2",
+      "parent": "WP-03",
+      "requires": [
+        "ff-wp-03-bmd.1"
+      ],
+      "status": "closed"
+    },
+    {
+      "feeds": [
+        "ff-wp-03-bmd.2"
+      ],
+      "id": "ff-wp-03-bmd.1",
+      "parent": "WP-03",
+      "requires": [
+        "BD-018"
+      ],
+      "status": "closed"
+    },
+    {
+      "feeds": [
+        "ff-wp-08-w8c.6"
+      ],
+      "id": "ff-wp-08-w8c.5",
+      "parent": "WP-08",
+      "requires": [
+        "BD-065",
+        "BD-278",
+        "BD-280",
+        "BD-282"
+      ],
+      "status": "open"
+    },
+    {
+      "feeds": [
+        "BD-289"
+      ],
+      "id": "ff-wp-08-w8c.6",
+      "parent": "WP-08",
+      "requires": [
+        "ff-wp-08-w8c.4",
+        "ff-wp-08-w8c.5"
+      ],
+      "status": "open"
+    },
+    {
+      "feeds": [],
+      "id": "ff-wp-01-bcd.1",
+      "parent": "WP-01",
+      "requires": [
+        "BD-006"
+      ],
+      "status": "closed"
+    },
+    {
+      "feeds": [
+        "ff-wp-08-w8c.4"
+      ],
+      "id": "ff-wp-08-w8c.2",
+      "parent": "WP-08",
+      "requires": [
+        "BD-018"
+      ],
+      "status": "open"
+    },
+    {
+      "feeds": [
+        "ff-wp-10-o5t.4"
+      ],
+      "id": "ff-wp-10-o5t.3",
+      "parent": "WP-10",
+      "requires": [
+        "ff-wp-10-o5t.1"
+      ],
+      "status": "closed"
+    },
+    {
+      "feeds": [],
+      "id": "ff-wp-10-o5t.4",
+      "parent": "WP-10",
+      "requires": [
+        "ff-wp-10-o5t.3"
+      ],
+      "status": "closed"
+    },
+    {
+      "feeds": [
+        "ff-wp-09-zki.2"
+      ],
+      "id": "ff-wp-09-zki.1",
+      "parent": "WP-09",
+      "requires": [
+        "BD-018"
+      ],
+      "status": "open"
+    },
+    {
+      "feeds": [
+        "BD-301"
+      ],
+      "id": "ff-wp-09-zki.2",
+      "parent": "WP-09",
+      "requires": [
+        "ff-wp-09-zki.1"
+      ],
+      "status": "open"
+    },
+    {
+      "feeds": [
+        "ff-wp-10-o5t.2",
+        "ff-wp-10-o5t.3"
+      ],
+      "id": "ff-wp-10-o5t.1",
+      "parent": "WP-10",
+      "requires": [
+        "BD-007",
+        "BD-018"
+      ],
+      "status": "closed"
+    },
+    {
+      "feeds": [],
+      "id": "ff-wp-10-o5t.2",
+      "parent": "WP-10",
+      "requires": [
+        "ff-wp-10-o5t.1"
+      ],
+      "status": "closed"
+    },
+    {
+      "feeds": [
+        "ff-wp-10-o5t.7"
+      ],
+      "id": "ff-wp-10-o5t.6",
+      "parent": "WP-10",
+      "requires": [
+        "BD-008",
+        "BD-026"
+      ],
+      "status": "closed"
+    },
+    {
+      "feeds": [],
+      "id": "ff-wp-10-o5t.7",
+      "parent": "WP-10",
+      "requires": [
+        "ff-wp-10-o5t.6"
+      ],
+      "status": "closed"
+    },
+    {
+      "feeds": [
+        "ff-wp-08-w8c.4"
+      ],
+      "id": "ff-wp-08-w8c.3",
+      "parent": "WP-08",
+      "requires": [
+        "ff-wp-08-w8c.1"
+      ],
+      "status": "open"
+    },
+    {
+      "feeds": [
+        "BD-289",
+        "ff-wp-08-w8c.6"
+      ],
+      "id": "ff-wp-08-w8c.4",
+      "parent": "WP-08",
+      "requires": [
+        "ff-wp-08-w8c.2",
+        "ff-wp-08-w8c.3"
+      ],
+      "status": "open"
+    },
+    {
+      "feeds": [
+        "ff-wp-00-a5b.2"
+      ],
+      "id": "ff-wp-00-a5b.1",
+      "parent": "WP-10",
+      "requires": [
+        "BD-010"
+      ],
+      "status": "open"
+    },
+    {
+      "feeds": [],
+      "id": "ff-wp-00-a5b.2",
+      "parent": "WP-10",
+      "requires": [
+        "ff-wp-00-a5b.1"
+      ],
+      "status": "open"
+    },
+    {
+      "feeds": [],
+      "id": "ff-wp-02-zuc.1",
+      "parent": "WP-02",
+      "requires": [],
+      "status": "closed"
+    },
+    {
+      "feeds": [
+        "BD-347"
+      ],
+      "id": "ff-wp-10-o5t.5",
+      "parent": "WP-10",
+      "requires": [
+        "BD-141",
+        "BD-186",
+        "BD-342",
+        "BD-345"
+      ],
+      "status": "open"
+    }
+  ],
+  "scope": "Source validation only. No new gate record or release qualification. Disjoint overlays on the named base. Concurrent forest edits excluded.",
+  "static": {
+    "build_id": "30149093326061751",
+    "command_sha256": "3de46bc1546db84c2b5f20fdd01475f91e03c067a33bd7423c4f7b6418c85428",
+    "exit_code": 0,
+    "extra": [
+      "[RCH] clean-overlay receipt: base=72d1d53d1b7483543de7e0e4f67904414fd76bfc overlay-fingerprint=68e49fa6b6c7698cbc4781d4c5acf70b873d47771e014cf0d1c84e95d5a65d2f tree=e9627be0b5111fd90adbff05e3abec991d1737fc"
+    ],
+    "harness": "RCH built xtask with cargo run -j 2 -q --locked -p xtask. The runner invoked the 18 AGENTS.md checks on the isolated export with a copy of the exact tracker. Only names and close-reasons got private Git history and a HEAD index.",
+    "inputs_sha256": {
+      ".beads/issues.jsonl": "89ee6d7904b61d5f1c445080ac126e72349c63153717540f7c30de45492917b6",
+      "crates/fforest-claim/src/claim/conservation/tests.rs": "e828f330b1c4ec214eea4017fc2d89681015743e62b4702691508d413a0e3ec5",
+      "crates/fforest-cli/src/data.rs": "35d783eb73d3e1a25bee1a51091b62b5a993ab25d2660adde5e10daee45ad40d",
+      "crates/fforest-runtime/tests/sealer.rs": "ef3cf046c94122091127e7cda8dcd04886e71813ad96d6e4b7aa9d53f3e29c31",
+      "e2e/data_catalog_roles.py": "0816ca0251efc48077e600d7c87215a53f7d3c3673136e426d8a0776ec96746e",
+      "planning/tools/m0_inventory.py": "9293fad926b06ff26a1cb5533f71e78a50dd0cccb57f93a8dba22b7093e187d1",
+      "planning/tools/test_m0_inventory.py": "f860accc3ee9b59094b66ed7d6dda334ef85672c9859b284b148b25cf6e7e795",
+      "tests/planted/reg-gate-missing-past-milestone/registries/gates.toml.edit": "40718b4115a2f6e9b6adc0c3c6a405dcd7ead02a76af8f5d321746c164ad8327"
+    },
+    "revision": "72d1d53d1b7483543de7e0e4f67904414fd76bfc",
+    "runner": "\"\"\"Run repo checks against the isolated source export with its own verified history.\"\"\"\nimport os, sys, subprocess, tempfile\nfrom pathlib import Path\nbundle = Path(__file__).resolve().with_suffix('.bundle')\nissues = bundle.with_suffix('.jsonl')\nwith tempfile.TemporaryDirectory(prefix='ff-tracker-') as tmp:\n    subprocess.run(['git','clone','-q','--bare',str(bundle),tmp],check=True)\n    env=dict(os.environ,GIT_DIR=tmp,GIT_WORK_TREE=str(Path.cwd()))\n    head=subprocess.check_output(['git','rev-parse','HEAD'],text=True,env=env).strip()\n    if head!='72d1d53d1b7483543de7e0e4f67904414fd76bfc':\n        sys.exit('unexpected base revision')\n    print('History',head,flush=True)\n    env[\"GIT_INDEX_FILE\"]=str(Path(tmp)/\"review.index\")\n    subprocess.run([\"git\",\"read-tree\",\"HEAD\"],env=env,check=True)\n    tracked=subprocess.check_output([\"git\",\"ls-files\",\"-z\"],env=env,text=True).strip(\"\\0\").split(\"\\0\")\n    scan=[k for k in tracked if not k.startswith((\"planning/\",\"tests/planted/\")) and (Path(k).name in (\"CONTRACT.md\",\"Cargo.toml\") or k.endswith(\".rs\") or Path(k).parent==Path(\"registries\") and k.endswith(\".toml\") or k.endswith(\".cargo/config.toml\"))]\n    missing=[k for k in scan if not Path(k).is_file()]\n    print(\"INDEX\",len(tracked),len(scan),\"missing\",len(missing),missing[:3],flush=True)\n    fail=[] if len(scan)==1101 and not missing else [\"tracked inputs\"]\n    names='artifacts close-reasons allowlist caps contracts crossings deny features formats generated layers licences names refusals registries runtime-ids stack verbs'.split()\n    for name in names:\n        args=[sys.argv[1],'check-'+name]\n        if name in ('artifacts','close-reasons'):args+=['--issues',str(issues)]\n        if name=='verbs':args+=['--static']\n        try:\n            p=subprocess.run(args,env=env if name in (\"names\",\"close-reasons\") else None,text=True,capture_output=True,timeout=160)\n            print('XTASK',name,p.returncode,flush=True)\n            print(p.stdout[-5500:],p.stderr[-5500:],flush=True)\n            if p.returncode:fail.append(name)\n        except subprocess.TimeoutExpired:\n            print('XTASK',name,'timeout',flush=True)\n            fail.append(name)\n    print('XTASK_SUMMARY',len(names)-len(fail),len(names),fail,flush=True)\n    sys.exit(8 if fail else 0)\n",
+    "summary": [
+      "INDEX 3613 1101 missing 0 []",
+      "XTASK artifacts 0",
+      "check-artifacts: ok: 673 beads (66 declared, 607 undeclared open), 22 check-table rows, 92 implementation edges; blocks edges: technical 3, epistemic 0, legal 0, sequencing 0, none 2307; 2260 unexplained (78 between declared beads)",
+      "XTASK close-reasons 0",
+      "check-close-reasons: 673 rows, 49 closed: 49 pass, 0 failures; 624 open rows unchecked",
+      "XTASK allowlist 0",
+      "check-allowlist: ok: active M0, 11 main crates (cap 12), 2 ingest crates, 0 experimental",
+      "XTASK caps 0",
+      "XTASK contracts 0",
+      "check-contracts: ok: 20 inventory contracts, 34 contracts checked",
+      "XTASK crossings 0",
+      "check-crossings: ok: 16 crossing rows; workspaces [main, ingest], 13 crates, 1021 files; 0 findings",
+      "XTASK deny 0",
+      "check-deny: ok: ./Cargo.lock: 190 packages (179 external), 9 duplicated crate names, 9 skips (9 proved), 1 rider crates; cargo-deny not run",
+      "XTASK features 0",
+      "check-features: ok: 13 forestry packages, 863 .rs files, 0 #![feature] gates",
+      "XTASK formats 0",
+      "check-formats: ok: 3270 types, 192 persisted-format types, 0 findings",
+      "XTASK generated 0",
+      "check-generated: ok: 4 deterministic artifacts",
+      "XTASK layers 0",
+      "check-layers: ok: 13 packages, 277 targets, 36 cargo edges, 21048 module edges, 0 violations",
+      "XTASK licences 0",
+      "XTASK names 0",
+      "check-names: ok: 13 packages, 4 bins, 1101 files scanned",
+      "XTASK refusals 0",
+      "check-refusals: ok: registries/refusals.toml matches crates/xtask/tests/fixtures/refusals/appendix_i.tsv",
+      "XTASK registries 0",
+      "check-registries: ok: 53 App. H.1 rows, 1348 register lines, 107 gate rows (16 \u00a736 gates pending); asks: 34 expected, 34 present, 0 omitted, 0 extra",
+      "XTASK runtime-ids 0",
+      "XTASK stack 0",
+      "check-stack: ok: franken-stack.lock: 9 rows (9 candidate, 0 admitted), 1 archive_licence rows",
+      "XTASK verbs 0",
+      "check-verbs --static: ok: 50 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked",
+      "XTASK_SUMMARY 18 18 []"
+    ],
+    "worker_id": "trj"
+  },
+  "tracker": {
+    "active_cycles": 0,
+    "blocks": 2310,
+    "exit_ancestors": {
+      "BD-330": {
+        "all": 202,
+        "unfinished": 165
+      },
+      "BD-348": {
+        "all": 516,
+        "unfinished": 479
+      },
+      "BD-349": {
+        "all": 361,
+        "unfinished": 324
+      },
+      "BD-499": {
+        "all": 583,
+        "unfinished": 546
+      },
+      "BD-529": {
+        "all": 637,
+        "unfinished": 600
+      }
+    },
+    "issues": 673,
+    "ready": [
+      "ff-wp-08-w8c.1",
+      "ff-wp-08-w8c.2",
+      "ff-wp-09-zki.1",
+      "ff-wp-00-a5b.1"
+    ],
+    "status": {
+      "closed": 49,
+      "in_progress": 3,
+      "open": 621
+    },
+    "tasks": 652,
+    "validation": [
+      "br_check: problems=0 (none); issues=673 tasks=652 plan_beads=624 phase=B3",
+      "br_check: problems=2 (export 2); issues=673 tasks=652 plan_beads=624 phase=B3",
+      "extended check rc=1",
+      "br exported TSV unchanged"
+    ]
+  },
+  "workspace": {
+    "build_id": 30149093326061716,
+    "command": "cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false --workspace --exclude xtask --lib --tests --no-fail-fast",
+    "command_fingerprint": "blake3:aa4803a472df7d811c31ce9f1752d02239e9bfc9fd105b0790f08d3289aa98a6",
+    "exit_code": 0,
+    "extra": [],
+    "failures": [],
+    "overlay_sha256": {
+      "crates/fforest-claim/src/claim/conservation/tests.rs": "e828f330b1c4ec214eea4017fc2d89681015743e62b4702691508d413a0e3ec5",
+      "crates/fforest-cli/src/data.rs": "35d783eb73d3e1a25bee1a51091b62b5a993ab25d2660adde5e10daee45ad40d",
+      "crates/fforest-runtime/tests/sealer.rs": "ef3cf046c94122091127e7cda8dcd04886e71813ad96d6e4b7aa9d53f3e29c31"
+    },
+    "revision": "72d1d53d1b7483543de7e0e4f67904414fd76bfc",
+    "summaries": 124,
+    "summaries_by_target": [
+      "Running unittests src/lib.rs",
+      "Running tests/gate_claim_01.rs",
+      "Running tests/gate_unit_01.rs",
+      "Running tests/open_unit_1.rs",
+      "Running unittests src/lib.rs",
+      "test result: ok. 558 passed; 0 failed; 20 ignored; 0 measured; 0 filtered out; finished in 16.56s",
+      "test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 1 passed; 0 failed; 10 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "Running unittests src/main.rs",
+      "Running tests/m0_verbs.rs",
+      "test result: ok. 52 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.56s",
+      "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.11s",
+      "Running tests/read_surface.rs",
+      "Running unittests src/lib.rs",
+      "test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s",
+      "test result: ok. 668 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.89s",
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 8 passed; 0 failed; 11 ignored; 0 measured; 0 filtered out; finished in 0.04s",
+      "test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "Running tests/card_conventions_e2e.rs",
+      "Running tests/gate_time_01.rs",
+      "Running tests/kernel_control.rs",
+      "Running tests/math_bounds.rs",
+      "test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s",
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "Running tests/measured_origin.rs",
+      "Running tests/random_identity.rs",
+      "Running tests/value_bridge.rs",
+      "Running unittests src/lib.rs",
+      "test result: ok. 276 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 478.77s",
+      "Running tests/bd150_state_fit.rs",
+      "Running tests/bd151_families.rs",
+      "Running tests/bd159_inventory.rs",
+      "test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+      "test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s",
+      "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s",
+      "Running tests/bd160_draws.rs",
+      "test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.91s",
+      "Running tests/bd161_assim.rs",
+      "Running tests/bd163_contrast.rs",
+      "test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.79s",
+      "Running tests/bd171_response_cards.rs",
+      "Running tests/boundary_harvest.rs",
+      "Running tests/cards_refusals.rs",
+      "test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.61s",
+      "test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "Running tests/cycle.rs",
+      "Running tests/growth_posterior.rs",
+      "Running tests/harvest_use.rs",
+      "Running tests/partial_cycle.rs",
+      "Running tests/projection_batch.rs",
+      "Running tests/regen.rs",
+      "Running tests/site_growth.rs",
+      "Running tests/tree_slab.rs",
+      "Running unittests src/lib.rs",
+      "test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.20s",
+      "test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+      "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 71 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.18s",
+      "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "Running unittests src/bin/fforest-sealer.rs",
+      "Running tests/advance_funding_history.rs",
+      "Running tests/annual_commerce.rs",
+      "Running tests/annual_env.rs",
+      "test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s",
+      "test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+      "test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s",
+      "Running tests/bounded_comparison.rs",
+      "Running tests/commercial_episode_cash.rs",
+      "Running tests/continuation.rs",
+      "Running tests/continuation_execution.rs",
+      "Running tests/continuation_requirements.rs",
+      "Running tests/continued_advances.rs",
+      "test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s",
+      "test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+      "test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s",
+      "test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s",
+      "test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "Running tests/continued_episode_value.rs",
+      "Running tests/continued_harvest_resources.rs",
+      "Running tests/continued_inventory.rs",
+      "Running tests/continued_inventory_contract.rs",
+      "Running tests/continued_inventory_harvest.rs",
+      "test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s",
+      "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s",
+      "test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s",
+      "Running tests/continued_receivables.rs",
+      "Running tests/discounted_enclosure.rs",
+      "Running tests/episode_cash.rs",
+      "Running tests/episode_value.rs",
+      "Running tests/fuzz_sealer_wire_decode.rs",
+      "test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s",
+      "test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s",
+      "test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s",
+      "test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.73s",
+      "test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s",
+      "test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s",
+      "test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+      "test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "Running tests/guarded_episode_value.rs",
+      "Running tests/harvest_requirements.rs",
+      "Running tests/harvest_resource_value.rs",
+      "Running tests/harvest_resources.rs",
+      "Running tests/micro_basket.rs",
+      "Running tests/paired_continued_value.rs",
+      "Running tests/paired_episode_value.rs",
+      "Running tests/policy.rs",
+      "Running tests/resource_feedback.rs",
+      "Running unittests src/lib.rs",
+      "Running tests/amend.rs",
+      "test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s",
+      "test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s",
+      "test result: ok. 43 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+      "test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+      "test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.65s",
+      "test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s",
+      "Running tests/coverage.rs",
+      "Running tests/fmt_lb1.rs",
+      "test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.10s",
+      "test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 34 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+      "Running tests/fuzz_boundary.rs",
+      "Running tests/landbase_view_conformance.rs",
+      "Running tests/load.rs",
+      "test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.26s",
+      "Running tests/route_search.rs",
+      "test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.63s",
+      "test result: ok. 21 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.03s",
+      "Running tests/site.rs",
+      "Running tests/topology.rs",
+      "Running tests/types.rs",
+      "Running tests/unknown.rs",
+      "test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s",
+      "test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s",
+      "Running unittests src/lib.rs",
+      "Running tests/fuzz_bundle_manifest_decode.rs",
+      "test result: ok. 337 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 38.53s",
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.77s",
+      "Running tests/labruntime_protocol.rs",
+      "test labruntime::protocol_seeds_0_999 ... ok",
+      "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 908.33s",
+      "Running tests/prop_guard.rs",
+      "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.95s",
+      "Running tests/prop_principal.rs",
+      "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.02s",
+      "Running unittests src/lib.rs",
+      "test result: ok. 94 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.74s",
+      "Running tests/allocation.rs",
+      "Running tests/allocation_custody.rs",
+      "Running tests/basket.rs",
+      "Running tests/bucking.rs",
+      "test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s",
+      "test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s",
+      "test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s",
+      "Running tests/bucking_quota.rs",
+      "test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s",
+      "test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s",
+      "Running tests/cash_merge.rs",
+      "Running tests/clearing.rs",
+      "Running tests/contract_cash_extension.rs",
+      "Running tests/contract_continuation_extension.rs",
+      "Running tests/contracts.rs",
+      "test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+      "Running tests/custody.rs",
+      "Running tests/custody_extension.rs",
+      "Running tests/dated_dcf.rs",
+      "Running tests/degrade.rs",
+      "Running tests/delivery_invoicing.rs",
+      "test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+      "Running tests/fleet_allocation.rs",
+      "Running tests/gate_reg_ka_01.rs",
+      "test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+      "test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s",
+      "test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+      "test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+      "test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+      "test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s",
+      "Running tests/gate_reg_search_01.rs",
+      "test result: ok. 16 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.37s",
+      "Running tests/harvest_bucking.rs",
+      "Running tests/harvest_custody.rs",
+      "Running tests/harvest_path.rs",
+      "test result: ok. 11 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 7.48s",
+      "Running tests/harvest_stock.rs",
+      "test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+      "test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+      "test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s",
+      "test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+      "Running tests/haul.rs",
+      "Running tests/lev.rs",
+      "Running tests/merchandising.rs",
+      "Running tests/own_impact.rs",
+      "Running tests/owner_capture.rs",
+      "Running tests/physical_cash.rs",
+      "Running tests/physical_regime.rs",
+      "Running tests/price_replay.rs",
+      "Running tests/product_qualification.rs",
+      "Running tests/timing.rs",
+      "Running tests/truck_capacity.rs",
+      "Running unittests src/lib.rs",
+      "Running tests/conformance.rs",
+      "test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s",
+      "test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s",
+      "test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+      "test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+      "test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+      "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "Running tests/fixed_order.rs",
+      "test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.94s",
+      "Running tests/labruntime_protocol.rs",
+      "test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s",
+      "Running tests/replicates.rs",
+      "test labruntime::protocol_seeds_0_999 ... ok",
+      "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.41s",
+      "Running tests/sealer.rs",
+      "Running unittests src/lib.rs",
+      "test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s",
+      "test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s",
+      "Running tests/drift.rs",
+      "test result: ok. 92 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s",
+      "Running tests/forestry_monitors.rs",
+      "test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.00s",
+      "test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+    ],
+    "targets": [],
+    "terminal_acknowledged": true,
+    "totals": {
+      "failed": 0,
+      "filtered": 0,
+      "ignored": 51,
+      "measured": 0,
+      "passed": 3741
+    },
+    "worker_id": "ts1"
+  }
+}

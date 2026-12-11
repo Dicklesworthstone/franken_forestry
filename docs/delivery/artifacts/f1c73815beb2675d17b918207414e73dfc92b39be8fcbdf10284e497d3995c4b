@@ -1,0 +1,53 @@
+{
+  "after": {
+    "build_id": 30149093326061739,
+    "command_fingerprint": "blake3:98ece6d260fd4b6d7fa592a7a6e2ad4f38191a5ed6322ed547d8ad456fc786f3",
+    "exit_code": 0,
+    "extra": [],
+    "failures": [],
+    "revision": "72d1d53d1b7483543de7e0e4f67904414fd76bfc",
+    "summaries": 1,
+    "targets": [],
+    "terminal_acknowledged": true,
+    "totals": {
+      "failed": 0,
+      "filtered": 0,
+      "ignored": 0,
+      "measured": 0,
+      "passed": 1147
+    },
+    "worker_id": "trj"
+  },
+  "b3": "br_check: problems=0 (none); issues=673 tasks=652 plan_beads=624 phase=B3",
+  "before": {
+    "build_id": 30149093326061731,
+    "command_fingerprint": "blake3:98ece6d260fd4b6d7fa592a7a6e2ad4f38191a5ed6322ed547d8ad456fc786f3",
+    "exit_code": 101,
+    "extra": [],
+    "failures": [
+      "test artifacts::tests::wp00_declarations_clean ... FAILED",
+      "test planted::tests::every_fixture_applies_to_the_clean_tree ... FAILED",
+      "test registries::tests::gate_measure_controls_in_order ... FAILED"
+    ],
+    "revision": "72d1d53d1b7483543de7e0e4f67904414fd76bfc",
+    "summaries": 1,
+    "targets": [
+      "error: test failed, to rerun pass `-p xtask --lib`"
+    ],
+    "terminal_acknowledged": true,
+    "totals": {
+      "failed": 3,
+      "filtered": 0,
+      "ignored": 0,
+      "measured": 0,
+      "passed": 1144
+    },
+    "worker_id": "trj"
+  },
+  "command": "cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p xtask --lib --no-fail-fast",
+  "rechecked": [
+    "test artifacts::tests::wp00_declarations_clean ... ok",
+    "test planted::tests::every_fixture_applies_to_the_clean_tree ... ok",
+    "test registries::tests::gate_measure_controls_in_order ... ok"
+  ]
+}

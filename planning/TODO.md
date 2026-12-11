@@ -5,6 +5,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 ## Delivery review 2026-12-11
 
+See the [follow-up review](#delivery-review-supplement) for the full command
+and milestone rosters, the 21 work packages and subsequent repairs. Counts below are dated snapshots.
+
 **The smallest useful demonstration is a cash reconciliation. The smallest promised decision is still missing.**
 On main `948d04d4203f420a5b06f06d667c6dbf53fc5e12`, a developer can reproduce one synthetic
 thinning, follow the wood into a sale and trace the money. A fresh researcher cannot yet submit a thinning
@@ -69,7 +72,7 @@ trees. The narrower retries do not replace the failed workspace run.
 unchanged revision. This implicates the temporary path. The underlying OS error was discarded.
 For BD-072 use the existing short private directory helper and test with a long TMPDIR. In total,
 97 of the original 98 failures passed in focused reruns under different conditions. The Claim
-assertion remains unresolved.
+assertion was unresolved on this revision. Both test fixes are covered in the follow-up.
 
 For the main run, RCH executed the following on the pinned clean base. For ingest use
 `--manifest-path ingest/Cargo.toml` in place of `--exclude xtask`. Test debug info and incremental
@@ -208,6 +211,282 @@ recorded evidence at its own revisions. They do not rerun the underlying experim
    (BD-262) and all eight lower bounds against zero (BD-263). At M3 measure the matched annual Shadow
    cost ratio against 0.5 and apply the registered futility rule (BD-418). Keep M4 accounting and live
    skill conditional on their own evidence. The fallback for an unpowered lane is no skill claim.
+
+## Delivery review supplement
+
+On 2026-12-11 the second pass started at `72d1d53` with the same product code and 662 issues after
+the first review. A live remote query found main and master at `948d04d`, zero tags and zero GitHub
+releases. The runs below used binaries compiled from source on RCH workers.
+
+### Operator checks on the pinned build
+
+The [machine-readable evidence](../docs/delivery/artifacts/4f10b264609559fb1e59cc33a763c6840a3f98c147fa4b6cc0a20aed8f5690c3)
+retains the example exits and output hashes, CLI checks, every plan task grouped by status and the
+gate owner, slot and exit for each roster entry. The live tree had nine additional forest handlers
+under development. This comparison excludes those changes.
+
+RCH job `30149093326061686` on ts1 matched root and all six group lists to the generated Rust
+table. Each of 48 leaves printed its own help and returned exit 2 for an unknown flag.
+Seven requests returned 110/2, the two locked substrate names plus triage, robot-docs guide,
+capabilities, doctor and next. Six inspection calls returned parseable JSON. Catalog, tx-east
+resolvers and reference classes were empty. Units returned constants with no cards. Substrate
+reported five Main foundations and M0 scope. None of this exercises a privileged success path.
+
+| Family under crates/fforest-cli/src/handlers | Dispatched paths, grouped by receiver | Limits and next challenge |
+|---|---|---|
+| claim | absence, refclass list/show, show, support check/show | Try missing CAS and wrong-world evidence on a populated store. Empty list alone proves decoding. |
+| data | catalog, resolver list in main. Mirror, verify, license-check, notice, quarantine, corpus build/audit, resolver snapshot via ingest. Exchange promote/withdraw have separate handlers. | Exercise bad role with a real source row. Inspect output files as well as registry kind. Require denied and authorized promotion on the same payload. |
+| forecast | due, ledger, register, resolve | Reconcile actual stored inputs, witnesses, clocks and proper scores. Adapter parity can preserve the same error twice. |
+| ledger | act digest/commit, anchor, bundle verify, cas get/verify, cert show, head, replay, verify | Inject loss between commit and response. Replay and exact retry must recover one identity. |
+| substrate | ask list, card explain/show/verify, crate contract, drift, lift list, scope status, status | Drift record and lift verify remain locked. Check changed upstream objects and absent cards. |
+| units | calendar show, cards, map, money rate show, money show, show, time show | Exercise unknown bases, missing rates, incompatible evidence and interval cut boundaries. |
+
+RCH `30149093326061685` ran all 39 README example entry points as harness-free targets through a
+temporary offline manifest with the original example sources. 38 exited zero with empty stdin.
+The route probe returned 3 (`missing_step_newline`). On ovh-a `30149093326061687` reproduced that
+failure, obtained e-02 → e-08 → e-05 at 6,000 mm with n1 and passed 12/12 route script cases.
+This measures startup and protocol compatibility. It does not validate every printed result,
+each standalone Cargo invocation, public inputs or the §27 cost model.
+
+Several programs exercise enough logic to make a falsifiable comparison.
+
+- The synthetic growth posterior gave the two members weights 0.880797 and 0.119203. Its own output
+  labels the evidence Assumed. The forest cycle retained 20 stems per acre, then produced 18 surviving
+  retained stems plus 400 new trees. Neither run estimates regional survival.
+- The micro-basket solver found two feasible schedules among nine and a $2,000 assumed gain over hold.
+  This supplies a small exact reference for a solver. It establishes no performance bound at 100k acres.
+- The 400-pair bounded comparison cleared a $5/acre point contrast with a $2.28 lower display. Giving
+  both arms $4/acre of uncertainty widened the difference to [−$3,$13] and returned Inconclusive.
+  The required-condition intersection did not clear. Supplied histories already have
+  [paired continuation support](../crates/fforest-gym/src/score/terminal/continued_pair/CONTRACT.md).
+  Connecting those histories to the same sealed forest run is the missing demonstration.
+- The scoring probe separated an unpublished result (Missing) from a withdrawal (Void). An ensemble
+  CRPS of 0.5 on a supplied law cannot establish prospective skill.
+
+An AST scan of Rust source under both workspaces found zero `todo!` or `unimplemented!` invocations.
+The two grep hits for `todo!` are negative documentation examples. The oracle compiler's placeholder
+area and footprint identities are replaced by the [manifest loader](../crates/fforest-landbase/src/manifest/loader.rs#L950).
+The forecast dispatch path passes constant comparator inputs. A stub scan alone misses that defect.
+
+### Performance evidence
+
+The [optimized four-worker benchmark](../docs/delivery/artifacts/581432ca692ec0d7f1e6163ac28059f5a6486ca22c688463a7c637b6ad5835f3)
+on trj recorded spawn p50/p90 of 9.883/11.933 µs and join p50/p90 of 20.280/21.801 µs with
+asupersync 0.7.0. The spawn median falls inside the historical E113 range of 4.4–10.7 µs.
+The [measurement loop](../crates/fforest-runtime/benches/spawn_cost.rs#L108) times each batch from
+start to last exit and first entry to return. These intervals overlap. It divides each span by 100
+and repeats each quotient 100 times. The reported 2,000 tasks supply 20 measured batch observations
+after three warmups. Do not add the spans or interpret p90 as an individual task latency. Record
+per-task endpoints for that question. BD-075 still needs its worker-count comparison. Neither the
+growth cost target nor the FS-1 campaign budget can be inferred from this benchmark.
+
+### Coverage and bridge by work package
+
+Across §§41–42 all 624 plan IDs have their generated done-when text in the live acceptance field.
+616 carry every original direct dependency. The eight exceptions have recorded 2 December owner
+decisions removing BD-021 from 023–026 and 440–442 and BD-270 from 446. Preserve those decisions.
+They differ from a blanket waiver of dsr. Every one of the 131 gate rows has a blocking path into
+its own exit. This says where work belongs, without asserting its result.
+
+Rows below supplement the goal table. Counts refer to original plan tasks only. C means critical to
+safe interpretation or a milestone, H means major and M means minor. S is a local correction, M a
+component, L a multi-component effort and XL a campaign or external dependency. Coverage answers
+whether the original tasks specify the necessary evidence. “Conditional” depends on real measurements,
+providers or operator decisions. “Partial” needs extra controls below. BD numbers identify what to run.
+
+| WP · closed/plan · source | Current evidence and gap | Coverage · impact/size | Required change and decisive test |
+|---|---|---|---|
+| 00 · 29/31 · §§0,30–31 | Partial. xtask checks exist. Two-host CI and reproducible pin audit remain open. | Partial C/L | 021 plus dated R6 repair. Require comparable host receipts, reject changed objects and tolerate repacks. |
+| 01 · 0/36 · §§7–11 | Partial. Core types and Claim arithmetic run. Owner 130 and its regression test disagree. | Partial C/M | Reconcile coverage residuals. At 053–055 replay time cuts, unit bases, unknown evidence and owner-specific errors. |
+| 02 · 0/36 · §12, §27 | Partial. Ledger retries and Unix peer tests exist. Host setup can mask the assertion. | Partial C/L | Portable socket fixture, then 077–079,087. Interrupt append and anchor separately. Require replay parity and denial across OS identities. |
+| 03 · 0/31 · §33, App E–F | Partial. Ingest and capture checks work offline. Selection, approved data and trustworthy filter behavior are missing. | Partial C/XL | 090/108/109–116. Refuse unknown role, show notice effects, preserve changed terms and reject tampered digests before promotion. |
+| 04 · 0/25 · §§9,13 | Partial. Manifest, coverage, terrain and route engine exist. No demonstrated full compiler run on the wedge. | Partial H/L | 128/135/141. Give the probe valid input. Cross-check oracle and compiled topology, seasonal closures and support gaps. |
+| 05 · 0/45 · §§14–15 | Partial. Growth fit, posterior and regeneration code exist. Regional oracle, recovery and cost remain unqualified. | Conditional C/XL | 156/157/162/168/172/183. Pin holdout clusters, reproduce roll-forward, reject illegal regimes and measure full draw cost. |
+| 06 · 0/46 · §§17,19–20 | Partial. Market, contracts, woodflow and value feed episode_cash. Terminal value is excluded. | Partial C/L | 201/212/223 with WP-07. Trace sale form, price date, quantity, carry and rights through one handoff. Refuse double counting. |
+| 07 · 0/41 · §27 | Partial. Arena protocol, policy and score exist. A toy world cannot qualify forest policies. | Partial C/XL | 241/245/252/262/263. Freeze BL-0…7, restart under seal, reproduce null, exploits and positive controls, then apply family rule. |
+| 08 · 0/34 · §§10,35 | Partial. Scores and eligibility exist. Adapter evidence and authority are incomplete. | Partial C/L | 278/286/289/291. Vary clock, principal, vintages and outcomes independently. Verify immutable paired forecasts and witnessed order. |
+| 09 · 0/22 · §29 | Partial. Generated dispatch works. Help misstates writes and lacks the planned agent journey. | Partial H/L | 301/305/313/314/321/329. Challenge role, world, envelope, help and parity. Independent agent must finish with robot-docs only. |
+| 10 · 0/20 · §§3,5,40 | Unproven. No qualifying Analog-SabinePine-01 receipt. | Partial C/XL | 331 before fitting, then 335/338/340/345–347 → 349. Reuse exact frozen identities and test a different future behind the same cut. |
+| 11 · 0/47 · §§16,18,21,23 | Not started as an integrated FS-1 run. No certified 100k-acre chain. | Conditional C/XL | 360/363/369 check schedule bounds independently. 375–379 reconcile mill inputs and kiln fallback. 383–389 perturb tails, dependence and binding obligations before scale. |
+| 12 · 0/33 · §§24,28 | Partial. Core authz exists. Ratification, field effects and annual Shadow comparison remain unproven. | Conditional C/XL | 398/406/410/411/419. Change signed plan, deny reuse, crash before and after effect. Recover once. At 418 price 12 matched weeks including owner time. |
+| 13 · 0/19 · §§10,33 | Not started as a witnessed campaign. Resolver registry is empty. | Conditional C/XL | 420/424/428/432/436–437. Separate auction, index and validation lanes. Log every missed issue, void, censoring and prespecified crossing. |
+| 14 · 6/36 · §32 | Partial. Six lifts or foundations closed. Card lookup alone establishes no upstream adoption. | Conditional H/L | 448–453 then 458/467. Reproduce material oracle and moisture-axis migration through a product or record the named fallback. |
+| 15 · 0/35 · §§13,22–24 | Not started as FS-2. Local routing is insufficient for spatial, carbon and field claims. | Conditional C/XL | 470/473/482–486/490–498 with WP-17. Reconcile stocks and reversals, deny missing consent, replay offline field conflicts and requalify sealer. |
+| 16 · 0/34 · §§25–26,34 | Partial boundary only. No demonstrated company close. | Conditional H/XL | 500 isolates FA first. 507–508/513/517/522–524 reconcile bridge, books, nine QoE checks, covenants and capital. Check absorbed DEC-04 once. |
+| 17 · 0/15 · §§14–15 | Not started as a qualified western or BC model. Southern fit cannot establish transfer. | Conditional H/XL | 670/673/676/679/681–682/689. Pin regional crosswalk, replay western oracles and hold out OR/WA and BC separately before WP-15 use. |
+| 18 · 0/13 · §§5,40 | Unproven. No owner acceptance or comprehension evidence. | Conditional C/L | 602–605. Independently reconcile ≥3 FIA stands and capture refusal as well as acceptance. 606–611 compare brief and workbench and repeat by tier. |
+| 19 · 0/7 · §40.8 | Not started on admitted partners and measurements in this checkout. | Conditional C/XL | 620–623/634. Verify signed scope and measurement cards. Reject expired rights and record the agreement clock independently of engineering progress. |
+| 20 · 0/18 · §5.3 | Unproven. No registered A–J expansion result. | Yes for experiments H/XL | 635–647 and dependent work. Preserve separate hypotheses, prerequisites, first falsifiers and exits. An experiment cannot advance a flagship by association. |
+
+**Missing specific acceptance cases.** No uncovered top-level §4 goal surfaced. BD-108 specifies filters
+and BD-128 already owns route behavior. Neither ensures a typo refuses on an empty catalogue or that
+the README pipeline supplies the route protocol. Likewise the socket path, new 130 owner, notice side
+effects, forecast environment overrides and the paired replay across WP boundaries need explicit checks.
+These are narrower than missing entire subsystems. Repair the local failures now and retain the longer
+experiments under their existing owners.
+
+### Can a forecast earn credit?
+
+**Authority at the cut.** [The adapter](../crates/fforest-cli/src/handlers/forecast.rs#L94) can label
+an environment timestamp as Mirror with no receipt. It accepts principal strings including baseline
+and reference, and can synthesize a digest for an empty information set. The
+[registry](../crates/fforest-ledger/src/forecast_registry/mod.rs#L185) initializes a fixed clock and
+compares its supplied bounds at registration. These are useful fixture seams. They cannot independently
+establish a caller, a date or complete knowledge. This is source evidence of a trust gap, with no
+observed successful live misclassification.
+
+Keep deterministic fixtures reproducible. For prospective credit bind admitted ledger bounds,
+permitted author, procedure and retained input manifest to the same registration. Keep the external
+witness independent. Test the same bytes with an expired cut, overlapping bounds, changed principal,
+changed procedure and omitted manifest. A later witness must never repair a missing contemporaneous
+record. Verify exact sessions and segment identity after restart. Preserve bootstrap evidence at its
+own ceiling. Keep BD-065/280/282 and BD-289/291 separate from the bounded CLI repair.
+
+### What must survive a restart?
+
+A joined evidence trail matters more than another independent green test. In BD-347 fork a sealed
+fixture at one decision cut. Hold stand, admitted history, policy, task, procedure, price vintage
+and random stream coordinates fixed. Change a future price and a future inventory observation.
+Compare the information actually available and action bytes before reveal, then confirm that at
+least one realized outcome changes. Match invariant fields only. The sealed future commitment and
+full receipts can legitimately differ. Do this in a separate test campaign so it consumes no live
+attempt. A second run must replay the same branch, including any refusal, without new spend.
+
+Exercise the handoffs independently. At ingest, distinguish local notice files and the optional CAS
+result from approved exchange bytes. At registration, require the exact forecast and baseline set
+after interruption. At confirmation, compare slot, index, spend and job identity across retry. At
+presentation, require the owner view to retain exclusions and the research ceiling. Log input IDs,
+branch, expected and observed values, exit, duration, peak memory and verdict. Keep withheld truth out
+of the pre-close trace. On disagreement stop at the first mismatched boundary and preserve both traces.
+
+| Exit | Unfinished / strict ancestors at 72d1d53 | Roster rows / exact definitions / registered slots / exports | Names missing an exact definition, without GATE- |
+|---|---:|---:|---|
+| M0 | 162/197 | 24 / 23 / 12 / 6 | WEDGE-01 |
+| M1 | 321/356 | 39 / 33 / 2 / 0 | CLAIM-02, SUP-01, REG-KA-01, GYM-RESTORE-01*, GYM-NULL-01*, AGENT-01 |
+| M2 | 476/511 | 38 / 35 / 0 / 0 | SCHED-CHECK-01, SCHED-SOLVE-01, FIELD-04* |
+| M3 | 543/578 | 18 / 14 / 0 / 0 | AGENT-01, FIELD-01, FIELD-02, FIELD-03 |
+| M4 | 597/632 | 12 / 12 / 0 / 0 | None. DEC-04 aliases ACCT-02. |
+
+The roster has 116 distinct names. The three starred aliases already map to CAL-01, CAL-02 and
+EFFECT-01 respectively. Count one record per owner. The only M1 slots are GROW-ROLL-01 and
+REG-LEGAL-01. The four definitions outside the mandatory roster are WOOD-03/04/05 and FSIM-01.
+Check their conditional triggers separately. Add pending definitions with their implementations
+under §0.5. A missing slot is work to do, never an automatic pass or an observed product failure.
+
+### Can the cash comparison reverse?
+
+At zero discount the example identifies a $153,000 cash advantage. Define D as the difference
+(thin less hold) between the two **net** continuation values, including handoff liabilities exactly
+once. For this example the whole comparison is $153,000 + D. A $153,000 deficit erases the gain.
+A larger deficit reverses it. The fixture gives no defensible bound on D. Treat this as a falsifier,
+never as a timber appraisal. If the independently supported net tails are [a,b] and [c,d], the
+conservative difference lies in [a−d,b−c]. Pair within a world first when joint data exist. Do not
+substitute a marginal interval for a confidence bound on the campaign mean.
+
+At BD-347 reconstruct every handoff from dated cash, outstanding rights, remaining inventory and one
+feasible successor for the entire ownership at the same action-independent reference price. Test
+duplicate rights (185), omitted carry (147), a partial total (190) and a shared capacity constraint
+that makes the individually best stand actions infeasible together. Require the same abstention
+after restart. A missing continuation stays unknown.
+
+At BD-263 on the separate FS-1 ledger, freeze θ, paired clusters, 30 years, 5% real, the strong
+slate and the NearRandomWalk stress before sampling. For J=8 use αᵢ = α/[i(i+1)], lower error αᵢ,
+upper error αᵢ/J and lower-leg β = (0.20−αᵢ)/J per §27.20. First apply **any** upper bound strictly
+below $2.10/acre/year. That triggers futility even if all lower bounds are positive. Otherwise
+require all eight lower bounds strictly positive. Test equality at both cutoffs, a single failing
+contrast, an underpowered campaign and the one preregistered fresh-world extension. Keep θ=0.3
+and 0.6 as sensitivities under the default θ=0 decision. No post hoc selection.
+
+### What changed after checking the work packages
+
+The first six follow-up tasks cover catalog behavior and its process test, two existing test
+regressions, the operator report and its drift test. Three revisions of this plan added controls
+for authority at the cut, replay across handoffs and the paired economic decision. Three more tasks
+cover clock provenance, independent forecast verification and the two-future replay. Six passes
+checked the resulting 19 review tasks including the earlier ten, the 624 original acceptance fields
+and the 131 paths. They revised 3, 3, 4, 2, 3 and finally 0 tasks. The changes tightened inputs,
+separation on replay, negative controls, logs, operator guidance and the reasons three standalone
+repairs have no dependents. The B3 graph check and `bv` triage preceded the code changes.
+
+| Work | Evidence or next action |
+|---|---|
+| `ff-wp-01-bcd.1` | [Claim library](../docs/delivery/artifacts/a0e6e2bf93d061660e1b3e6c6c3c7f1c4bc2fe7d704493680dd266fba7a9970a) on trj passed 558 with 20 ignored. Owner 130 survives signed-area error, exact tolerance and canonical decoding. Only test expectations changed. |
+| `ff-wp-02-zuc.1` | [Sealer integration](../docs/delivery/artifacts/f21f500dcc25b573a5332fb235c115e11d839e567d363d7668323a79cfc2bc3d) on trj passed 7/7 under normal temp settings. The existing private short-directory helper let the delayed read execute. |
+| `ff-wp-03-bmd.1` | [CLI library](../docs/delivery/artifacts/b7b9ee3bd5a79e2ca3d93c60ee3cd9f1199b9840f701cf10b88899021e819008) on ovh-a passed 52/52. `data catalog` validates roles before file I/O. A matching row can still contain products of different methods. |
+| `ff-wp-03-bmd.2` | [Ten paired process cases](../docs/delivery/artifacts/6cabf39707159b1444236677e5f5f547962b2c89162007ffba5fa0b3be62fec5) with the [binary harness](../e2e/data_catalog_roles.py). Before the change, `--role observtion` exited 0 on an empty catalog and returned both keys on a populated one. Afterward both cases refused with 110/exit 2 and all ten passed, including the mixed source. |
+| `ff-wp-10-o5t.3–4` | [Inventory and route evidence](../docs/delivery/artifacts/62706db8ef879607e16c5ef85ca60023b091bd012d6e1bc070c9cd45b072d2c5) and [10 tests on each source set](../docs/delivery/artifacts/b05b42b14349b436e7c3dcc17b38b291b5edd017cf6d81d0d7348e95795dfc36). Notice files and the eight possible CAS writes are visible independently of registry kind. |
+| `ff-wp-08-w8c.5–6` | Open. After 065/278/280/282, join clock and author checks with the previous comparator tests before BD-289. Proof requires a positive witness and refused or excluded counterexamples after rebuild. |
+| `ff-wp-10-o5t.5` | Open. After BD-141/186/342/345, run the changed-future and handoff controls before BD-347. BD-263 now also calls out the futility-first and equality cases. |
+
+**Keep the two graph views distinct.** The authored plan regenerated with 624 tasks and 2,156 edges.
+The extended tracker export reads the richer acceptance text. The BD-021 mention of SCOPE-01 is a
+planted CI failure. BD-025 explicitly needs the 525 contract diagnostic. BD-440 compares the sibling
+hash lift with BD-007. BD-446 refers to BD-009 verification and the waived BD-270 edge. Check
+historical artifacts for those relationships when qualifying the records. Keep the documented owner
+exceptions and the remaining dsr requirement. No generated plan table or verifier changed.
+
+### Two more repairs from the verifier run
+
+Running the full xtask library uncovered a stale negative fixture and a tracker regression. The
+missing-past-milestone fixture named SEARCH as the immediate neighbor of REG-01. REG-LEGAL now
+comes between them. The [input controls](../docs/delivery/artifacts/ce5b135ce77863edf5a93ccc8c0d359c3fd6f4794ef4f8900ac50c244f950c4d)
+for `ff-wp-10-o5t.6` show that the planted edit removes only REG-01 and preserves all 106 other
+rows. It still works with a new intervening neighbor. The WP-00 assertion counts 31 original
+children. I moved the two R6 follow-ups to WP-10, which owns the M0 freeze at BD-330. Their
+IDs, scopes and prerequisites are unchanged. The [xtask library rerun](../docs/delivery/artifacts/f1c73815beb2675d17b918207414e73dfc92b39be8fcbdf10284e497d3995c4b)
+for `ff-wp-10-o5t.7` went from 1,144 passes and three failures to 1,147/1,147. The checks,
+real registry and §36 refusal remained intact.
+
+### Where to resume
+
+Including both verifier tasks, the two reviews added 21 tasks. Ten have retained closure evidence.
+The eleven open ones cover forecast evidence and authority (six), CLI help and its process check
+(two), historical pin reproducibility (two) and the changed-future replay (one). These are part of
+673 issues, comprising 652 tasks and 21 epics. Of the issues, 621 are open, three in progress and
+49 closed. The 49 closures reference 43 outputs and six gate records. All 624 original done-when
+texts remain present. The 2,310 blocking edges have no active cycle. After the additions, M0 has
+165 unfinished tasks among 202 strict ancestors. The two diagnostic pin tasks remain outside the
+milestone dependency path.
+
+`bv` counts 28 actionable issues, including 21 epics and three active tasks. `br ready` gives four
+unclaimed tasks. My first choice is `ff-wp-08-w8c.1` with `.2`. A valid forecast comparison depends
+on recovering the actual baseline and the information available then. In parallel take
+`ff-wp-09-zki.1` for truthful help and `ff-wp-00-a5b.1` for the dated pin assertions. Protect
+the ongoing BD-021, BD-115 and BD-444 runs. The first two are ancestors of 591 and 478 unfinished
+tasks respectively, with overlap.
+
+The standard B3 check passed. Its optional plan export still flags the two ancestry candidates
+and three citations discussed above. The exported task table remained byte-identical to the
+pre-review export. Running `planning/tools/verify_all.py` in a private copy left one check red.
+R6 P5 expects two commits to be absent from remote branches. Both now appear on those branches.
+It also expects 0.08 GiB ±25% for FA and measured 0.059 GiB. Preserve the object checks while
+separating historical observations from mutable branch membership and repository size.
+
+### Verification after the repairs
+
+The [run summaries, review tasks and remaining discrepancies](../docs/delivery/artifacts/3febc513e32e0fa494822a4b978763cd5b73f9fede9229622d0686146cd27c07)
+record two RCH runs on `72d1d53` with explicit overlays. Use the workspace command above to repeat
+the product tests. For the static checks use the commands in [AGENTS.md](../AGENTS.md) in a normal
+checkout. The isolated worker needed its own history and a private index.
+
+- **Product libraries and integration tests** on ts1, job `30149093326061716`, passed 3,741,
+  failed 0 and ignored 51 across 124 summaries. Both 1,000-seed protocol tests passed. The overlay
+  was limited to the catalog implementation and the Claim and sealer tests. RCH initially withheld
+  confirmation after reporting 24 filesystem differences, with the displayed paths under `target/`.
+  Same-job recovery confirmed exit 0, terminal acknowledgment and source release. This rerun used
+  a different worker from the original 98 failures. Storage admission still matters on every host.
+- **18/18 static checks** on trj, job `30149093326061751`, including 49/49 closure reasons and
+  50 verb rows with zero unchecked. An inherited Git directory interfered with a nested verb
+  fixture. Removing it globally left the name check without tracked files. The final run isolated
+  Git history to the two checks that needed it, loaded the HEAD index and verified all 1,101 scan
+  inputs existed. No checker changed. This run included the tracker and retained closure outputs.
+- **Formatting** still differs from rustfmt in data.rs, its exchange module and sealer.rs. The
+  61 differences were identical on base and candidate after normalizing paths and line numbers.
+  The 10 inventory tests passed again on the concurrent checkout. Its extra forest handlers
+  remain outside the pinned Rust runs.
+- These results exclude network lift and pin checks, live ingestion, two-host dsr qualification
+  and independent human acceptance. They add no GateRecord. The recommendation remains to prove
+  wedge feasibility before scaling, with witnessed inputs and a replayable comparison.
 
 ## Now: implementation, in bead order (br ready → critical path)
 

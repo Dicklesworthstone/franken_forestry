@@ -1303,7 +1303,7 @@ fn forecast_m0_adapters_call_verbs() {
     ];
 
     // 1. forecast register (--dry-run first, then live commit) exact P-8 byte parity with verbs::register.
-    let cli_reg_dry = fforest_cli::with_test_env(&env_vars, || {
+    let preview = || fforest_cli::with_test_env(&env_vars, || {
         invoke(
             &[
                 "forecast",
@@ -1324,7 +1324,21 @@ fn forecast_m0_adapters_call_verbs() {
             None,
         )
     });
+    // The library's in-memory trust configuration cannot authorize a new CLI reader.
+    let before = reg.expected_head().unwrap();
+    let untrusted = preview();
+    assert_eq!(untrusted.exit, 3, "{}", untrusted.stderr);
+    assert!(untrusted.stderr.contains("FFOREST-REF-224"));
+    assert_eq!(reg.expected_head().unwrap(), before);
+    let keys_toml = format!(
+        "[[key]]\nremote = \"origin\"\ned25519_pub = \"{}\"\nkey_id = \"{}\"\n[key.added_by]\nkind = \"Human\"\nperson = \"owner\"\nrole = \"owner\"\n",
+        Digest32(pubkey).to_hex(),
+        key_id.to_hex(),
+    );
+    fs::write(store_dir.join("witness_keys.toml"), keys_toml).unwrap();
+    let cli_reg_dry = preview();
     assert_eq!(cli_reg_dry.exit, 0, "{}", cli_reg_dry.stderr);
+    assert_eq!(reg.expected_head().unwrap(), before);
 
     let caller = Principal::Agent {
         program: "fforest-cli".into(),

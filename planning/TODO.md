@@ -3,6 +3,22 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Compare settled harvesting with holding on 2026-12-12
+
+- [x] Recheck br and bv on `5967a7d`. No unclaimed work is ready. Trace §27.9
+  through the example, contracts, guarded environment and paired terminal evaluator.
+- [ ] **ff-wp-07-i05.1** Make the two-lot, guarded policy comparison runnable.
+  - [ ] Exercise the original executable with a price. Check the ordinary partial report.
+  - [ ] Share the guarded example code with all eleven consumers. Keep one implementation.
+  - [ ] Settle each actual lot from an explicit per-tonne quote. Retain the unpaid alternative.
+  - [ ] Compare both guarded histories using the same frozen stock and age model.
+  - [ ] Report actual operating cash, obligations, ending forest, paired range and audit status.
+  - [ ] Reproduce a cash versus total reversal. Check a price with unresolved ordering,
+    a clear harvest advantage, absent payment, open planting duty and invalid inputs.
+  - [ ] Check replay, all shared tests, the executable and independent arithmetic.
+  - [ ] Document the exact commands, measured thresholds and supplied-model limits.
+  - [ ] Retain the results, check the tracker export and verify the closure.
+
 ## Verify saved inventory evidence on 2026-12-12
 
 - [x] Check the live queue, M0 interfaces, measurement registry and CELL-EVID append path.

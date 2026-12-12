@@ -2,7 +2,7 @@
 mod continued_fixture;
 #[path = "../examples/episode_cash/fixture.rs"]
 mod fixture;
-#[path = "fixtures/guarded_episode.rs"]
+#[path = "../examples/episode_cash/guarded.rs"]
 mod guarded_fixture;
 #[path = "fixtures/receivable_episode.rs"]
 mod receivable_fixture;

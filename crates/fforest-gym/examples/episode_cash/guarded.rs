@@ -1,3 +1,5 @@
+//! Shared synthetic settlement and guarded annual histories for the episode
+//! example and its guarded and continued valuation regressions.
 #![allow(dead_code)]
 
 use crate::fixture::{Run, at, control, day, evidence, forest, id, market};

@@ -1,0 +1,216 @@
+Forest dispatch and dependency checks, 2026-12-11 EST
+Base f1b55ccfdbf0116115a175bd8f0db1dcb276e279, no overlay. Test runs only, no release or signed gate.
+CLI and executable process proof output=7e918d3cc45d76dc3211fb6195dd5ad7d3a5032f0467a1e11ffa1fb2d4af050f
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p xtask -p fforest-core --lib --test verbs_static_e2e --no-fail-fast
+RCH vmi1149989 build 30149093326062008, same-job recovery, exit 0, terminal ACK, source pair released and tree retired.
+An earlier run (30149093326061993) failed 17 contract tests on a dangling typed-id command citation. Corrected the contract, no validation change.
+test result: ok. 668 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.41s
+test result: ok. 1147 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 250.85s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.50s
+test contracts::tests::clean_inventory_exits_0 ... ok
+test verbs::tests::real_tree_static_passes_with_three_probes ... ok
+test verbs_static_e2e ... ok
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --lib --test physical_regime --test gate_reg_ka_01 --test gate_reg_search_01 --no-fail-fast -- --include-ignored --nocapture
+RCH ts1 build 30149093326062033, exit 0.
+test result: ok. 95 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.74s
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.83s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test regime::gate_legal::gate_reg_legal_01 ... ok
+test gate_reg_ka_01 ... ok
+test gate_reg_search_01 ... ok
+['total_dispositions', '60/60 misdispositions=0 upper_bound_95=0.048703', True]
+cargo run -j 2 -q --locked --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/cli_help.py"]' -p fforest-cli --bin fforest -- --help
+RCH vmi1156319 build 30149093326062007, exit 0.
+181 help cases and negative controls passed, 57 public leaves of 71 registered, nine forest leaves.
+Each line below is step, exit code and observed kind or group count. All observed values matched the independent registry expectation.
+negative_stale  None  rejected
+negative_omitted  None  rejected
+negative_duplicate  None  rejected
+negative_locked  None  rejected
+negative_mislabel  None  rejected
+negative_warning  None  rejected
+fforest -h  0  57
+fforest --help  0  57
+fforest claim -h  0  6
+fforest claim --help  0  6
+fforest claim absence -h  0  1
+fforest claim absence --help  0  1
+fforest claim refclass -h  0  2
+fforest claim refclass --help  0  2
+fforest claim refclass list -h  0  1
+fforest claim refclass list --help  0  1
+fforest claim refclass show -h  0  1
+fforest claim refclass show --help  0  1
+fforest claim show -h  0  1
+fforest claim show --help  0  1
+fforest claim support -h  0  2
+fforest claim support --help  0  2
+fforest claim support check -h  0  1
+fforest claim support check --help  0  1
+fforest claim support show -h  0  1
+fforest claim support show --help  0  1
+fforest data -h  0  12
+fforest data --help  0  12
+fforest data catalog -h  0  1
+fforest data catalog --help  0  1
+fforest data corpus -h  0  2
+fforest data corpus --help  0  2
+fforest data corpus audit -h  0  1
+fforest data corpus audit --help  0  1
+fforest data corpus build -h  0  1
+fforest data corpus build --help  0  1
+fforest data exchange -h  0  2
+fforest data exchange --help  0  2
+fforest data exchange promote -h  0  1
+fforest data exchange promote --help  0  1
+fforest data exchange withdraw -h  0  1
+fforest data exchange withdraw --help  0  1
+fforest data license-check -h  0  1
+fforest data license-check --help  0  1
+fforest data mirror -h  0  1
+fforest data mirror --help  0  1
+fforest data notice -h  0  1
+fforest data notice --help  0  1
+fforest data quarantine -h  0  1
+fforest data quarantine --help  0  1
+fforest data resolver -h  0  2
+fforest data resolver --help  0  2
+fforest data resolver list -h  0  1
+fforest data resolver list --help  0  1
+fforest data resolver snapshot -h  0  1
+fforest data resolver snapshot --help  0  1
+fforest data verify -h  0  1
+fforest data verify --help  0  1
+fforest forecast -h  0  4
+fforest forecast --help  0  4
+fforest forecast due -h  0  1
+fforest forecast due --help  0  1
+fforest forecast ledger -h  0  1
+fforest forecast ledger --help  0  1
+fforest forecast register -h  0  1
+fforest forecast register --help  0  1
+fforest forecast resolve -h  0  1
+fforest forecast resolve --help  0  1
+fforest forest -h  0  9
+fforest forest --help  0  9
+fforest forest growth -h  0  2
+fforest forest growth --help  0  2
+fforest forest growth family -h  0  1
+fforest forest growth family --help  0  1
+fforest forest growth family show -h  0  1
+fforest forest growth family show --help  0  1
+fforest forest growth project -h  0  1
+fforest forest growth project --help  0  1
+fforest forest inventory -h  0  3
+fforest forest inventory --help  0  3
+fforest forest inventory assimilate -h  0  1
+fforest forest inventory assimilate --help  0  1
+fforest forest inventory cut -h  0  1
+fforest forest inventory cut --help  0  1
+fforest forest inventory show -h  0  1
+fforest forest inventory show --help  0  1
+fforest forest regime -h  0  4
+fforest forest regime --help  0  4
+fforest forest regime check -h  0  1
+fforest forest regime check --help  0  1
+fforest forest regime compile -h  0  1
+fforest forest regime compile --help  0  1
+fforest forest regime explain -h  0  1
+fforest forest regime explain --help  0  1
+fforest forest regime treatments -h  0  1
+fforest forest regime treatments --help  0  1
+fforest ledger -h  0  10
+fforest ledger --help  0  10
+fforest ledger act -h  0  2
+fforest ledger act --help  0  2
+fforest ledger act commit -h  0  1
+fforest ledger act commit --help  0  1
+fforest ledger act digest -h  0  1
+fforest ledger act digest --help  0  1
+fforest ledger anchor -h  0  1
+fforest ledger anchor --help  0  1
+fforest ledger bundle -h  0  1
+fforest ledger bundle --help  0  1
+fforest ledger bundle verify -h  0  1
+fforest ledger bundle verify --help  0  1
+fforest ledger cas -h  0  2
+fforest ledger cas --help  0  2
+fforest ledger cas get -h  0  1
+fforest ledger cas get --help  0  1
+fforest ledger cas verify -h  0  1
+fforest ledger cas verify --help  0  1
+fforest ledger cert -h  0  1
+fforest ledger cert --help  0  1
+fforest ledger cert show -h  0  1
+fforest ledger cert show --help  0  1
+fforest ledger head -h  0  1
+fforest ledger head --help  0  1
+fforest ledger replay -h  0  1
+fforest ledger replay --help  0  1
+fforest ledger verify -h  0  1
+fforest ledger verify --help  0  1
+fforest substrate -h  0  9
+fforest substrate --help  0  9
+fforest substrate ask -h  0  1
+fforest substrate ask --help  0  1
+fforest substrate ask list -h  0  1
+fforest substrate ask list --help  0  1
+fforest substrate card -h  0  3
+fforest substrate card --help  0  3
+fforest substrate card explain -h  0  1
+fforest substrate card explain --help  0  1
+fforest substrate card show -h  0  1
+fforest substrate card show --help  0  1
+fforest substrate card verify -h  0  1
+fforest substrate card verify --help  0  1
+fforest substrate crate -h  0  1
+fforest substrate crate --help  0  1
+fforest substrate crate contract -h  0  1
+fforest substrate crate contract --help  0  1
+fforest substrate drift -h  0  1
+fforest substrate drift --help  0  1
+fforest substrate lift -h  0  1
+fforest substrate lift --help  0  1
+fforest substrate lift list -h  0  1
+fforest substrate lift list --help  0  1
+fforest substrate scope -h  0  1
+fforest substrate scope --help  0  1
+fforest substrate scope status -h  0  1
+fforest substrate scope status --help  0  1
+fforest substrate status -h  0  1
+fforest substrate status --help  0  1
+fforest units -h  0  7
+fforest units --help  0  7
+fforest units calendar -h  0  1
+fforest units calendar --help  0  1
+fforest units calendar show -h  0  1
+fforest units calendar show --help  0  1
+fforest units cards -h  0  1
+fforest units cards --help  0  1
+fforest units map -h  0  1
+fforest units map --help  0  1
+fforest units money -h  0  2
+fforest units money --help  0  2
+fforest units money rate -h  0  1
+fforest units money rate --help  0  1
+fforest units money rate show -h  0  1
+fforest units money rate show --help  0  1
+fforest units money show -h  0  1
+fforest units money show --help  0  1
+fforest units show -h  0  1
+fforest units show --help  0  1
+fforest units time -h  0  1
+fforest units time --help  0  1
+fforest units time show -h  0  1
+fforest units time show --help  0  1
+fforest unknown-command --help  2  2
+{"bead": "ff-wp-09-zki.2", "denominator": 181, "exit_code": 0, "expected": {"forest growth family show": "read", "forest growth project": "read", "forest inventory assimilate": "commit", "forest inventory cut": "commit", "forest inventory show": "read", "forest regime check": "commit", "forest regime compile": "commit", "forest regime explain": "explain", "forest regime treatments": "read"}, "input_sha256": "350ac9e4efbd17ac65fcef0fdf6d7dd31530a7747b3f6ccae09113b9197d3573", "observed": {"forest growth family show": "read", "forest growth project": "read", "forest inventory assimilate": "commit", "forest inventory cut": "commit", "forest inventory show": "read", "forest regime check": "commit", "forest regime compile": "commit", "forest regime explain": "explain", "forest regime treatments": "read"}, "step": "fforest forest --help", "ts": "2026-12-12T02:09:47.039227+00:00", "verdict": "pass"}
+python3 -I planning/tools/test_m0_inventory.py
+..........
+----------------------------------------------------------------------
+Ran 10 tests in 2.108s
+
+OK
+{"case": "ingest", "commands": ["data corpus audit", "data corpus build", "data license-check", "data mirror", "data notice", "data quarantine", "data resolver snapshot", "data verify"], "files": ["NOTICE.txt", "attribution.json"]}
+{"case": "repository", "dispatch": 57, "identical_bytes": true, "inputs_unchanged": true, "plan": 24}

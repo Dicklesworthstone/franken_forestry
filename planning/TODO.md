@@ -3,6 +3,57 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Forest commands on 2026-12-11
+
+The nine M0 forest commands landed in `f1b55cc`. They use supplied synthetic inputs. This is a
+single-stand physical run. The longer [delivery review](#delivery-review-2026-12-11) is a dated
+baseline. The cash example and the stand example have separate inputs and no shared decision receipt.
+
+- [x] **ff-wp-05-5uf.1** Finish the pending adapter and check discovery.
+  - [x] Save all 22 initial files. Resolve the original 17 build diagnostics, then repair test fixtures.
+  - [x] Verify anchor tuples, CAS fit receipts, supersession, capacity arithmetic, calibration and
+    holdout controls. Keep the thin without establishment as refusal 140 and test the legal sequence.
+  - [x] Exercise world mismatch, locked names, malformed sealed flags and digests, fit round trips,
+    4,097-option refusal and the freeze before search holdout. Verify 10/10 inventory script tests.
+  - [x] Check all 71 rows and generator tests. Run 181/181 help and negative cases against the
+    executable. Discovery lists 57 public leaves, with two missing M0 adapters and 12 higher locks.
+  - [x] Repair the reference to a future command that broke 17 contract tests. Repeat 668/668 core,
+    1,147/1,147 xtask library tests, and 1/1 verb integration test. The 143/143 market run included
+    the normally ignored 60-case legality check, known answers, search and physical rotations.
+    [Dispatch and dependency results](../docs/delivery/artifacts/0a5d925a8e0571f9bdee23eea17c0caf078ea46ce1a15b06d3440e44b20aa786).
+- [x] **ff-wp-05-5uf.2** Use the physical compiler for projection, compilation and explanation.
+  - [x] Match the supplied stand or unique class to its cut, world, sealed landbase and growth boundary.
+    Require tree list, rates, validity and survival. Refuse missing S2 and ambiguous class matches.
+  - [x] Derive inventory density and opening volume from the same trees. Report missing stands on
+    ownership reads. Verify basal area, 220 TPA and the same opening volume as the compiler.
+  - [x] Retain the real event, admitted card, obligations, reads, three balances and terminal state.
+    Read them in a fresh process. Only the thinning fired. First removal was 974.190304 ft³/ac.
+  - [x] Check no-write preview, matching column, 10 to 11 inch change, stable cold explanation,
+    missing cut, changed column and cut bytes, and refusal to overwrite conflicting saved content.
+- [x] **ff-wp-05-5uf.3** Reconstruct inventory cuts from the journal.
+  - [x] Bind the landbase ID and prior cut to CELL-EVID. Plan record digests and CAS roots before
+    the expected-head append. Retain complete cut bytes before the journal can reference the change.
+  - [x] Preview two disturbances with the same fixed test clock and head. Compare store contents,
+    record identities and cut, rebuild it after restart, check two events and reject stale append.
+  - [x] Retain projection and oracle rejection. Keep ESS empty until an actual posterior update exists.
+  - [x] [CLI suite](../docs/delivery/artifacts/7e918d3cc45d76dc3211fb6195dd5ad7d3a5032f0467a1e11ffa1fb2d4af050f)
+    passed 104/104 on ts1, including 29 forest tests. Three journal cases on trj stopped at the
+    storage check. The ts1 CLI and vmi1149989 xtask runs needed same-job recovery after transfer
+    differences. Both terminated with exit 0, acknowledgment and release. No check was relaxed.
+- [x] **ff-wp-05-5uf.4** Provide a reusable [Sim store](../README.md#project-a-stand-and-replay-a-thinning)
+  in `3eb9093`.
+  - [x] Share the typed synthetic constructors and existing sealed LB1 with the process tests.
+  - [x] Run cut, check, project, compile and explain. Check repeat refusal without changed bytes.
+  - [x] [Reopen all eleven files](../docs/delivery/artifacts/3854efe3e62bfa46af7444787a2d2f071516edd397be6ca5f0f045bc8089c6da)
+    using the standalone binary. A 10 to 11 inch change raised opening volume from 2,922.99 to
+    3,536.82 ft³/ac. The earlier column was unchanged and both reads left the store intact.
+- [x] Record the remaining work on BD-186. Verify the 624 plan entries, unchanged existing
+  dependencies, zero active cycles and zero ready tasks. The tracker has 677 issues including
+  59 closed, 614 open, three in progress and one blocked.
+- [ ] **BD-186** Keep the parent work open behind BD-184, BD-299 and BD-329. Multi-realization
+  updates, effective sample size, growth forecast registration, async workflows, the full §14.7
+  and §15.7 end-to-end cases and independent gates still need evidence. No live campaign is qualified.
+
 ## Implementation and verification on 2026-12-11
 
 These results update the earlier review below. The forecast controls use private fixture stores.
@@ -47,12 +98,12 @@ They establish the stored values and reader behavior. They do not qualify a live
   - [x] Compare 624 exported rows before and after, byte for byte. Preserve the eight authorized
     dependency removals and distinguish the two ancestry and three citation candidates from R6.
   - [ ] After the disposition, verify the resulting historical and present-day observations again.
-- [ ] **BD-186** Reconcile the concurrent forest adapter with the core APIs, then require real stand
-  evidence before admitting stand-specific results. See the 17 build diagnostics summarized on its Bead.
+- [x] **BD-186 build and simulation subset** See the [forest command work](#forest-commands-on-2026-12-11)
+  above. The full Bead remains open.
 - [ ] **BD-289, BD-301 and WP-08 follow-ups** Verify issued clocks, principals, publisher authority and
   actual scoring before qualification. No historical ledger was rewritten or remote data admitted.
 
-The tracker contains 673 issues, 55 closed, 614 open, three in progress and one blocked.
+Before the forest work the tracker contained 673 issues, 55 closed, 614 open, three in progress and one blocked.
 There were zero ready tasks after this pass. Keep BD-021, BD-115 and BD-444 with their existing owners.
 See the [execution order](#execution-order-and-stopping-conditions) for the remaining work.
 

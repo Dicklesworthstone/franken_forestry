@@ -1,0 +1,91 @@
+Inspectable Sim opening and independent readback, 2026-12-11 EST
+Run under f1b55cc with the shared example and test overlay committed in 3eb90935ae0ef3fc2d49dbb63e157f24949f198b. The reader used the unmodified f1b55cc binary source.
+To reproduce without the RCH runner use a new directory and the commands in README under Project a stand and replay a thinning.
+cargo run -j 2 -q --locked --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-demo.py"]' -p fforest-cli --example forest_stand -- synthetic-stand
+RCH trj build 30149093326062016, exit 0.
+{"column":"COL-c269ce972d48bf562f802d0743498c07bb2016ce4b18c2444fd53a36d3393bc9","cut":"6ff68b577822cf8a7fdffed5f8a3ac0031fdce418f152479018067539f72771e","first_balance_ft3_per_ac":{"accretion":96.0247658303897,"closing":2044.8246263918413,"mortality":0,"opening":2922.9901647775037,"removals":974.190304216052},"regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","store":"target/sim-thinning-demo","world":"sim:W-1111111111111111111111111111111111111111111111111111111111111111"}
+demo repeat refused, unchanged files 11
+same saved column as fresh-process test
+SHA-256 of the eleven exact files in the fresh reader
+1a314656444828dfcdddf64c78b4648472bf6f08ff0a91d515fba7fb6162fda1  example.json
+260f5e60f0df40b2006d39134cfc3dd3db8e2a2f6586cdb82afbcc261b35f244  forest/cards.json
+1369a1a9b49df9ca96d0fb64fea39f208c8ffa15c15112637c4a508234c857f4  forest/columns/COL-c269ce972d48bf562f802d0743498c07bb2016ce4b18c2444fd53a36d3393bc9.json
+9eff7fd6430ace11ff540acf134b90afb3d917a4d8bb7164c49df7c0ed0bf61e  forest/cuts/6ff68b577822cf8a7fdffed5f8a3ac0031fdce418f152479018067539f72771e.json
+7d92f51f2c018fd0396b1fa8b8ec049efbc82ea0094b13b94525e8e02a6a5d96  forest/landbase.lb1
+35f1599099b6c734db6bcc12faedcb772cfb3564b3312fd00b96a474e2383709  forest/landbase_id.txt
+dd04685415cd524d8a8b0ba57eb396a3b8234f9c3b6b21dfe830e72488e8a6b0  forest/receipts/58f90ff0b9c429a307214ac9e9e93fb5aa301570e138ac7fdf5ecfead8fda0dd.json
+d643cddddaa3a77d8407d0f5446efb4686280301f2c7402eb4b9963bacffee52  forest/regimes/1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc.json
+5265964aea3a242bd76b0e4441a79ec091d8b7910faa653186dd92c805523fa0  forest/stands/S1.json
+61bc50c2135d399ed47775e7f3615842ad8ebee3d1208a1e4281f226edbee5b9  forest/world.json
+d643cddddaa3a77d8407d0f5446efb4686280301f2c7402eb4b9963bacffee52  regime.json
+cargo run -j 2 -q --locked --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-reopen.py"]' -p fforest-cli --bin fforest -- --help
+RCH trj build 30149093326062044, exit 0.
+REOPEN_OK {"column": "COL-c269ce972d48bf562f802d0743498c07bb2016ce4b18c2444fd53a36d3393bc9", "fires": 1, "first_removal": 974.190304216052, "old_explanation_equal": true, "snapshots_unchanged": true, "volume_at_10": 2922.9901647775037, "volume_at_11": 3536.8180993807787}
+Synthetic assumptions and one realization only. No field calibration, licensing or live storage evidence.
+Temporary verification runners. The file list consists of one DEMOFILE line per exported file.
+import base64, os, json, subprocess, sys, tempfile
+from pathlib import Path
+binary=str(Path(sys.argv[1]).resolve())
+with tempfile.TemporaryDirectory() as tmp:
+    os.chdir(tmp)
+    demo=Path("target/sim-thinning-demo")
+    demo.parent.mkdir()
+    argv=[binary,str(demo)]
+    p=subprocess.run(argv,check=True,capture_output=True,text=True)
+    print(p.stdout.strip(),flush=True)
+    data=json.loads(p.stdout)
+    assert data==json.loads((demo/'example.json').read_text())
+    flow=data['first_balance_ft3_per_ac']
+    def contents():
+        return {p:p.read_bytes() for p in demo.rglob('*') if p.is_file()}
+    before=contents()
+    again=subprocess.run(argv,capture_output=True,text=True)
+    assert again.returncode!=0 and 'cannot create new directory' in again.stderr
+    assert contents()==before
+    print("demo repeat refused, unchanged files",len(before),flush=True)
+    assert data['column']=='COL-c269ce972d48bf562f802d0743498c07bb2016ce4b18c2444fd53a36d3393bc9'
+    assert flow["removals"] > 0 and abs(flow["opening"]+flow["accretion"]-flow["removals"]-flow["mortality"]-flow["closing"]) < 1e-6
+    print("same saved column as fresh-process test",flush=True)
+    for name, payload in sorted(before.items()):
+        print("DEMOFILE",name.relative_to(demo),base64.b64encode(payload).decode(),flush=True)
+
+import base64, hashlib, json, subprocess, sys, tempfile
+from pathlib import Path
+binary=str(Path(sys.argv[1]).resolve())
+with tempfile.TemporaryDirectory() as tmp:
+    base=Path(tmp)
+    for line in Path(__file__).with_suffix(".files").read_text().splitlines():
+        marker,rel,b64=line.split()
+        assert marker=="DEMOFILE" and not Path(rel).is_absolute() and ".." not in Path(rel).parts
+        f=base/rel
+        f.parent.mkdir(parents=True,exist_ok=True)
+        with f.open("xb") as out: out.write(base64.b64decode(b64,validate=True))
+    ids=json.loads((base/'example.json').read_text())
+    def run(*args):
+        p=subprocess.run([binary,'forest',*args,'--world',ids['world'],'--store',tmp,'--json'],capture_output=True,text=True,cwd=tmp)
+        if p.returncode!=0: raise ValueError((p.returncode,p.stderr,p.stdout[:200]))
+        return json.loads(p.stdout)['payload']
+    def inventory():
+        return run('inventory','show','--stand','S1','--quantity','ba,tpa,vol','--support','stand')['target']['stands'][0]['measurements']
+    def explain():
+        return run("regime","explain",ids["column"])
+    def project():
+        return run("growth","project","--stand","S1","--cut",ids['cut'],"--regime",ids["regime"],"--horizon","2y","--currency","cubic")
+    def state():return {p:hashlib.sha256(p.read_bytes()).hexdigest() for p in base.rglob('*') if p.is_file()}
+    before=state()
+    a,e,p=inventory(),explain(),project()
+    assert all(e[k]==p[k] for k in ("step_witnesses","terminal_state","column_ref"))
+    assert p['events']==e['triggers_fired'] and len(p['events'])==1
+    assert a[2]['value']==ids['first_balance_ft3_per_ac']['opening'] and a[1]['value']==220
+    assert state()==before
+    stand=base/'forest/stands/S1.json'
+    raw=stand.read_bytes()
+    needle=b'"dbh_in":10'
+    assert raw.count(needle)==1
+    stand.write_bytes(raw.replace(needle,b'"dbh_in":11'))
+    changed=state()
+    b,new=inventory(),project()
+    assert b[2]['value']>a[2]['value'] and b[1]==a[1]
+    assert all(new[k]!=p[k] for k in ('receipt_digest','terminal_state','step_witnesses'))
+    assert explain()==e and state()==changed
+    print("REOPEN_OK",json.dumps(dict(column=ids["column"],volume_at_10=a[2]['value'],volume_at_11=b[2]['value'],first_removal=ids['first_balance_ft3_per_ac']['removals'],fires=len(p["events"]),snapshots_unchanged=True,old_explanation_equal=True),sort_keys=True))

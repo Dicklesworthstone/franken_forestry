@@ -692,8 +692,9 @@ These APIs support the remaining claim and domain implementations; they do not y
 ### Inspect retained stores, claims, units, and substrate registries
 
 The examples below are read-only. **Other commands can write.** In particular, `ledger act commit`,
-`forecast register`, `forecast resolve` and several `data` commands can change state. Check the command's
-kind and role in [the verb registry](registries/verbs.toml) before use, even if the root help says read-only.
+`forecast register`, `forecast resolve` and several `data` commands can change state. The root and group
+help show each command's registered kind. Check the leaf help and [the verb registry](registries/verbs.toml)
+for the required role and possible writes.
 The registry classifies `data notice` as a read, but it writes `NOTICE.txt` and `attribution.json` under
 `--out`. Use a fresh output directory. Commands delegated to ingest may also save their result in a
 writable `FFOREST_STORE`, even if a later staged-file check fails. The route harness above writes
@@ -703,8 +704,19 @@ For `data catalog --role`, use `observation` (alias `measured`) or `prior` (alia
 source is returned with **all** its products. Check each product's method before using it as evidence.
 Omit the filter to list both roles. An unknown role returns a usage error even on an empty catalogue.
 
-The forecast adapters are under review for baseline inputs, evidence at the decision cut and preview writes.
-Keep trials in disposable stores. A successful registration alone cannot support a forecast skill claim.
+For `forecast register`, use a provisioned study and set `FFOREST_INFO_SET` to the digest returned by
+[`retain_info_set`](crates/fforest-ledger/src/forecast_registry/inputs.rs) for the sorted SHA-256 hashes
+of the imported publisher bytes. A missing setting denotes an empty list. It supplies no comparator.
+`--baseline persistence` uses the last eligible observation and `--baseline seasonal` requires the same
+interval one civil year earlier. `--baseline reference:ID` needs the named institution's witnessed
+FMT-FCST-2 publication. An absent or ambiguous comparator returns 224. A preview computes the
+prospective IDs without writing. The same IDs require the same head, inputs and clock.
+
+After restart, `forecast ledger` checks retained input membership against the original registration.
+Missing evidence gives 225 and corrupt input bytes give 218. For an unresolved auction without proven
+lot timing, `forecast due` reports null for both the deadline and overdue flag. Older records are
+unchanged. Keep trials in disposable stores. The [forecast exercise](e2e/wp08_forecast_m0.sh)
+uses synthetic observations and a test signer. A successful registration alone cannot establish skill.
 
 Run `python3 -I planning/tools/m0_inventory.py` from the repository root with Python 3.11 or later for a
 read-only JSON inventory. It reports M0 commands by family and kind, lists locked names and highlights

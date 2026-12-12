@@ -3,6 +3,59 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Implementation and verification on 2026-12-11
+
+These results update the earlier review below. The forecast controls use private fixture stores.
+They establish the stored values and reader behavior. They do not qualify a live forecast campaign.
+
+- [x] **ff-wp-08-w8c.1** Wire CLI comparators to [selection](../crates/fforest-ledger/src/forecast_registry/selection.rs) in `40309ea`.
+  - [x] Check study, source, series, support, region, resolver, vintage, clock, SHA-256 and witnessed import prefix.
+  - [x] Commit persistence 37, same period a year earlier 29 and a published Normal(41,3). Decode the
+    journal/CAS independently and compare both IDs, the exact quantities, vintage, law and sequence increments.
+  - [x] Change history and future independently. Reject mixed units, gaps, ambiguity, absent institution,
+    unknown and empty comparator rosters, missing roles, missing Dirac basis and invalid auction laws.
+  - [x] Reopen the task after the broader run's 224. The library had a test key in memory and the CLI
+    did not. In `83bdf71`, prove the no-key refusal, add the public key on disk, then compare the original
+    positive CLI and library bytes. The head stays fixed across both previews.
+- [x] **ff-wp-08-w8c.2** Reconstruct input evidence on a fresh read. Verify membership, question identity,
+  linked registration rows, prior imports, cut, world, signed bounds and outcome leakage.
+  - [x] Compare signed empty, unknown, removed, altered, post-cut and late-import rosters. Compare ordered
+    one-row pages to a full read. Unknown eligibility stays visible as 225 and corrupt membership refuses 218.
+  - [x] Test the five-day auction offset, equality and one microsecond past deadline, plus missing timing.
+- [x] **ff-wp-08-w8c.3** Compute prospective CAS roots without writes. Retain supplied canonical questions
+  before append. Check recursive store digests on refusals, cold and warm previews, absent and malformed
+  cache, conflicting metadata, concurrent readers, restart, retries and journal interruption boundaries.
+- [x] **ff-wp-08-w8c.4** [55/55 process cases](../docs/delivery/artifacts/e1f7f34f8045710cf661ae91840bcf601adb3c56d76ca4a89432bb9ea90dfc5e) at `333a812`, including all 17 earlier actions.
+  [66/66 registry tests](../docs/delivery/artifacts/79065794f89bb012bcb9716e186d12652038b4d951b1142075b485c2ca30b630) overlap the broader suite below.
+- [x] **ff-wp-09-zki.1** Generate registry kind labels and file and CAS warnings in `333a812`. Check four
+  regenerated files byte for byte, three generator tests and 50/50 registry rows. The concurrent forest
+  generator also matched all four files over 71 rows. Its untracked adapter still failed compilation.
+- [x] **ff-wp-09-zki.2** [153/153 discovery checks](../docs/delivery/artifacts/5d21e90fe91804feef46f13ed994c586ede5353b84ec5f1f46b424869a58e6f9) including both help flags on 48
+  leaves, 24 groups and root, six negative controls and an unknown command. Require a clean stderr on
+  success, no principal, invalid inherited world and no store creation. Only the committed surface passed.
+- [x] **Locked regression run** at `83bdf71`, [413/413 passed](../docs/delivery/artifacts/454c0eab3fc6142f2357d6651d23690272e18910c4a2316fa3296f39fe696e1a) across CLI library (53),
+  M0 adapters (7), read surface (15) and ledger library (338). No skips. The receipt includes the earlier
+  failure. This was a solo rerun. It does not establish full workspace or independent qualification.
+- [ ] **ff-wp-00-a5b.1** Record owner disposition for both named refs or bundles in the
+  [existing queue](beads/B3_OWNER_QUEUE.md). Both pins are present in local tracking branches.
+  - [x] Recheck original comparison heads, trees, workspace members, 15 lift blobs, seed differences,
+    changed files, tags and storage sizes. The earlier 0.059 GiB FA measurement is now 0.062 GiB.
+  - [x] Run the original verifier on an isolated export with all nine R5 sibling paths present.
+    It returned 8 only on the R6 branch assertions. Commit and tree identity passed. No pins changed.
+- [ ] **ff-wp-00-a5b.2** Keep open behind the owner decision. [Reproduction evidence](../docs/delivery/artifacts/ca7c93df2dc28a07261f5118cec51f2bb979feeb53740c3da6a88ae1592e3b6f).
+  - [x] Run 9/9 controls from `7e18dbd`, including both skipped observations for a missing sibling.
+  - [x] Compare 624 exported rows before and after, byte for byte. Preserve the eight authorized
+    dependency removals and distinguish the two ancestry and three citation candidates from R6.
+  - [ ] After the disposition, verify the resulting historical and present-day observations again.
+- [ ] **BD-186** Reconcile the concurrent forest adapter with the core APIs, then require real stand
+  evidence before admitting stand-specific results. See the 17 build diagnostics summarized on its Bead.
+- [ ] **BD-289, BD-301 and WP-08 follow-ups** Verify issued clocks, principals, publisher authority and
+  actual scoring before qualification. No historical ledger was rewritten or remote data admitted.
+
+The tracker contains 673 issues, 55 closed, 614 open, three in progress and one blocked.
+There were zero ready tasks after this pass. Keep BD-021, BD-115 and BD-444 with their existing owners.
+See the [execution order](#execution-order-and-stopping-conditions) for the remaining work.
+
 ## Delivery review 2026-12-11
 
 See the [follow-up review](#delivery-review-supplement) for the full command
@@ -145,7 +198,7 @@ Keep them out of the wedge unless its scope changes. **Closing the original queu
 the outcome undetermined.** A valid kill decision can close an experiment. Several implementation details
 also lacked an explicit end-to-end test in the queue. The review added ten tasks in four groups.
 
-1. **Forecast comparators and evidence, `ff-wp-08-w8c.1–4` before BD-289.**
+1. **Forecast comparators and evidence at `948d04d`, before the fixes above.**
    [Registration](../crates/fforest-cli/src/handlers/forecast.rs#L232) supplies a quantity of 1 in unit 1
    to both persistence and seasonal baselines. [The reference branch](../crates/fforest-ledger/src/forecast_registry/verbs.rs#L169)
    constructs Normal(1,1). A same-transaction pair can therefore compare to the wrong forecast.
@@ -157,7 +210,7 @@ also lacked an explicit end-to-end test in the queue. The review added ten tasks
    [Baseline construction](../crates/fforest-ledger/src/forecast_registry/verbs.rs#L410) can write CAS before
    the dry-run branch and the adapter drops a question-cache save error. Compare store bytes before and
    after preview, simulate interruption, and require a recoverable committed identity.
-2. **CLI help, `ff-wp-09-zki.1–2` before BD-301.** Fix the generator and regenerate. Run the binary
+2. **CLI help at `948d04d`, before the fixes above.** Fix the generator and regenerate. Run the binary
    at root, group and leaf level. Compare write-capable names against registry kinds and exclude locked
    commands. Keep the README examples limited to inspection.
 3. **Pin evidence, `ff-wp-00-a5b.1–2`.** In a private source export with sibling repositories available,

@@ -1,0 +1,248 @@
+FrankenForestry • ff-wp-00-a5b.1 and .2 • 2026-12-11 Eastern
+Control revision 7e18dbdc0af5d8baeeab1fc87526148f83d6dc9b
+Unmodified planning verification and extended tracker export from git archive 333a812a240410fd7488a492be8b2e60e05c3925.
+The R6 reader and historical plan sources match at these two revisions. No live fetch, tag, push, or authorization.
+The full verifier regenerates its own table. It ran in a private export with links to all nine R5 siblings.
+First attempt lacked the R5 asupersync sibling. That run reported two failing sections and is superseded.
+The optional export returned 1 both times. The authored graph passed. The eight owner decisions remain in effect.
+BD-021 exercises a planted SCOPE-01 failure, BD-025 needs the 525 contract diagnostic, BD-440 compares the hash
+lift with BD-007, BD-446 cites BD-009 verification and its waived BD-270 dependency. No inferred edge was added.
+The older 0.059 GiB FA observation and today's 0.062 GiB differ. Today's value is within the original band.
+The two remaining differences are branch membership in local tracking refs. Owner intent remains open.
+The two counts after each repository name are pin-only and fixed-head-only commits. Git reported temporary
+pack/index files in the FA object directory during count-objects. No maintenance was attempted.
+
+Read-only rev-list, for-each-ref --contains, count-objects, show, ls-tree and Cargo workspace samples
+frankensim
+167	401
+refs/remotes/origin/main 15564d594bb664410a7d1da6ffd20dd83890b615
+refs/remotes/origin/master 15564d594bb664410a7d1da6ffd20dd83890b615
+size: 43716
+size-pack: 901118
+size-garbage: 0
+f2cc89fb856c8a187c5ff93f786ab399ffb9fa87 a74928e5e67135f4d5436ccd67fbb3fb20f8fc0b 2026-11-27
+100644 blob a6e9791e6095bfc8c157f56bf498f21a1fff1dd6	Cargo.lock
+100644 blob 6c31b648f89c1778d6d49a45f73c25a4d83620cc	Cargo.toml
+100644 blob 3d414da6ff83defe084707be6030866e8a7fb794	LICENSE
+100644 blob cd89e0b7703ed996b01efcb3fef00395531a2bcb	README.md
+100644 blob 9e88c52471a1d14ea0a53db9bf0f4ce24e04e3c0	constellation.lock
+100644 blob 5cf0614a86d6ec7cf17a43b0e345ef74a6575a50	crates/fs-blake3/src/lib.rs
+100644 blob 8d30fec41cbd572f3dcd17802b7cfc8ab660494b	crates/fs-eproc/src/bernoulli.rs
+100644 blob fc50a17d49d8c539261206ecf4694c2e1816855c	crates/fs-eproc/src/hardening.rs
+100644 blob 05a630024cd72edc8518f0e1ae3fbf572be6dbff	crates/fs-eproc/src/lib.rs
+100644 blob 7122e62394bc54c55ad9d987901c1eb4a33bdfdc	crates/fs-ivl/src/expansion.rs
+100644 blob 1ff2cf9b5b7231f0b07cd7036ca53cb0785b0aea	crates/fs-ivl/src/predicates.rs
+100644 blob 641afff00e01a304311c39b9fc26379c61f39b04	crates/fs-math/src/dd.rs
+100644 blob ce83aeb66d3402b14f0c6ec810b4ff37b5621609	crates/fs-math/src/det.rs
+100644 blob dff073dc98fb5df9205cc4e3b44363c5ba560e65	crates/fs-math/src/det/extended.rs
+100644 blob 0f537e784003ecbb73c8f0b33f610f34434ea27f	crates/fs-math/src/eft.rs
+100644 blob 4773254f5c49dcdb4f2a2d2aaf120b647664e3f5	crates/fs-math/src/payne.rs
+100644 blob bff6d92486d892cf35346bdbeb8404bcc4dfb853	crates/fs-rand/src/philox.rs
+100644 blob 85b397a29245f21ffc314961024bb3fd81645f30	crates/fs-rand/src/qmc.rs
+100644 blob 41f240a3d933558ab93e9a76fc373ec2c137608e	crates/fs-voi/src/knowledge_gradient.rs
+100644 blob fc41920280af19f2676bbe587585691b8f49638d	crates/fs-voi/src/knowledge_gradient/tests.rs
+100644 blob aa88a5035a41ac83bf659f8210ac7012e1cb7cf2	rust-toolchain.toml
+None ['crates/fs-dd', 'crates/fs-flywheel-e2e', 'crates/fs-gen', 'crates/fs-frame']
+58eff1e4e9cd88c640a7c821b13465309de62a34 b4275af58d3d5f2fe94af9e0922c8195d2736c67 2026-11-28
+100644 blob 8add504326cfbad4384ac0b3fe310c875d2d85ef	Cargo.lock
+100644 blob 71d0c149abd6e355f1e4d7f090e0cd3963d7e484	Cargo.toml
+100644 blob 3d414da6ff83defe084707be6030866e8a7fb794	LICENSE
+100644 blob b74158be9eafb73335b3b26660422dd4f2fcecf5	README.md
+100644 blob 9e88c52471a1d14ea0a53db9bf0f4ce24e04e3c0	constellation.lock
+100644 blob 5cf0614a86d6ec7cf17a43b0e345ef74a6575a50	crates/fs-blake3/src/lib.rs
+100644 blob 8d30fec41cbd572f3dcd17802b7cfc8ab660494b	crates/fs-eproc/src/bernoulli.rs
+100644 blob fc50a17d49d8c539261206ecf4694c2e1816855c	crates/fs-eproc/src/hardening.rs
+100644 blob 05a630024cd72edc8518f0e1ae3fbf572be6dbff	crates/fs-eproc/src/lib.rs
+100644 blob 7122e62394bc54c55ad9d987901c1eb4a33bdfdc	crates/fs-ivl/src/expansion.rs
+100644 blob 1ff2cf9b5b7231f0b07cd7036ca53cb0785b0aea	crates/fs-ivl/src/predicates.rs
+100644 blob 641afff00e01a304311c39b9fc26379c61f39b04	crates/fs-math/src/dd.rs
+100644 blob ce83aeb66d3402b14f0c6ec810b4ff37b5621609	crates/fs-math/src/det.rs
+100644 blob dff073dc98fb5df9205cc4e3b44363c5ba560e65	crates/fs-math/src/det/extended.rs
+100644 blob 0f537e784003ecbb73c8f0b33f610f34434ea27f	crates/fs-math/src/eft.rs
+100644 blob 4773254f5c49dcdb4f2a2d2aaf120b647664e3f5	crates/fs-math/src/payne.rs
+100644 blob bff6d92486d892cf35346bdbeb8404bcc4dfb853	crates/fs-rand/src/philox.rs
+100644 blob 85b397a29245f21ffc314961024bb3fd81645f30	crates/fs-rand/src/qmc.rs
+100644 blob 41f240a3d933558ab93e9a76fc373ec2c137608e	crates/fs-voi/src/knowledge_gradient.rs
+100644 blob fc41920280af19f2676bbe587585691b8f49638d	crates/fs-voi/src/knowledge_gradient/tests.rs
+100644 blob aa88a5035a41ac83bf659f8210ac7012e1cb7cf2	rust-toolchain.toml
+None ['crates/fs-dd', 'crates/fs-flywheel-e2e', 'crates/fs-gen', 'crates/fs-frame']
+franken_accounting
+22	51
+refs/remotes/origin/main 550e1d3d70d628f610ee969c49e86bc3c634c803
+refs/remotes/origin/master 550e1d3d70d628f610ee969c49e86bc3c634c803
+size: 3332
+size-pack: 61196
+size-garbage: 64
+b91345bc593669140b3b748cac98781b3ece8c92 368682bbdf1024dc279d5e8095302211725dfc11 2026-11-27
+100644 blob 5f5df7a0089a1d2d8a5c183d848d1bdf9e455422	Cargo.lock
+100644 blob b756fc1f98104660ef37a32ddcec249f94f009a5	Cargo.toml
+100644 blob 3d414da6ff83defe084707be6030866e8a7fb794	LICENSE
+100644 blob faeade2865c2b3d8e5328839358f485a5cfc21ea	README.md
+100644 blob af7a9d8dea1a5f23db6551d3cb6a4c33d259b329	crates/fa/src/consolidation.rs
+100644 blob 8f39c7513efeffc06077f48caf61b4bdc51e0df1	crates/fa/src/external_subledger.rs
+100644 blob 3bab67b9f44e2db36c64d757ed480466f81cdff7	registries/exit_codes.toml
+100644 blob 0699afc8754eb40242d3f6f11841f5626bbf4335	rust-toolchain.toml
+None ['crates/fa', 'crates/fa-docket', 'crates/fa-escrow', 'crates/fa-formats']
+f32c64a610fc1a3ab19f950d4f98057927ee29f9 0e4ceac4634d7dd0edcf30c01fbb30727685abd1 2026-11-28
+100644 blob 52be597f2c9f40449cbc257eb3813bf78040dc38	Cargo.lock
+100644 blob 2dddeb734162c60ca2bd3c221dbf1c81b336ab72	Cargo.toml
+100644 blob 3d414da6ff83defe084707be6030866e8a7fb794	LICENSE
+100644 blob d2b6d15b812e1263bae703e7f872c60437f6eed8	README.md
+100644 blob 4603d31746f1160f1bb3fd242e9bb82671755873	crates/fa/src/consolidation.rs
+100644 blob 203921382f2a733e05a0fe3b71b72da96671ffae	crates/fa/src/external_subledger.rs
+100644 blob 3bab67b9f44e2db36c64d757ed480466f81cdff7	registries/exit_codes.toml
+100644 blob 0699afc8754eb40242d3f6f11841f5626bbf4335	rust-toolchain.toml
+None ['crates/fa', 'crates/fa-docket', 'crates/fa-escrow', 'crates/fa-formats']
+
+$ python3 -I planning/tools/br_check.py --workspace . --phase B3 --plan COMPREHENSIVE_PLAN_FOR_FRANKEN_FORESTRY.md --export-dir <scratch>/before-plan --out <scratch>/before.md
+exit 1
+stdout
+check_ancestry on br export: ancestry: candidates=2 on 2 beads; ambiguous owners=0 -> <scratch>/before-plan/check_ancestry.md
+check_edges on br export: edges: candidates=3 (cite 3, ref 0, layer 0) -> <scratch>/before-plan/check_edges.md
+br_check: problems=2 (export 2); issues=673 tasks=652 plan_beads=624 phase=B3
+stderr
+624 rows, SHA-256 534e2a16abd764d52666fcba4761cd4118e0c77cc5e115e79b47710c33a8541e
+
+$ python3 -I planning/tools/br_check.py --workspace . --phase B3 --plan COMPREHENSIVE_PLAN_FOR_FRANKEN_FORESTRY.md --export-dir <scratch>/after-plan --out <scratch>/after.md
+exit 1
+stdout
+check_ancestry on br export: ancestry: candidates=2 on 2 beads; ambiguous owners=0 -> <scratch>/after-plan/check_ancestry.md
+check_edges on br export: edges: candidates=3 (cite 3, ref 0, layer 0) -> <scratch>/after-plan/check_edges.md
+br_check: problems=2 (export 2); issues=673 tasks=652 plan_beads=624 phase=B3
+stderr
+624 rows, SHA-256 534e2a16abd764d52666fcba4761cd4118e0c77cc5e115e79b47710c33a8541e
+# Semantic ancestry check (planning/beads/check_ancestry.py)
+
+Beads: 624. Names with one owning bead: 275; with several: 0. **Candidate missing edges: 2**, on 2 beads.
+
+## Candidate missing edges (user → owner)
+
+| Bead | Needs | Owner | Owner's title |
+|---|---|---|---|
+| BD-021 | `GATE-SCOPE-01` | BD-023 | GATE-SCOPE-01 run and record |
+| BD-025 | `FFOREST-REF-525` | BD-003 | §31.6 CONTRACT.md template and `xtask check-contracts` (FFOREST-REF-525) |
+
+## Names introduced by more than one title (name one owner)
+
+| Name | Beads |
+|---|---|
+# Edge checks (planning/beads/check_edges.py)
+
+Beads: 624; with an inferred layer: 283. **Candidates: 3** (cite 3, ref 0, layer 0).
+
+| Kind | Bead | Name | Owner | Note |
+|---|---|---|---|---|
+| cite | BD-440 | `BD-007` | BD-007 | §0.4 Gate registry FMT-GATE-1 (`registries/gates.toml`), host registry `registri |
+| cite | BD-446 | `BD-009` | BD-009 | §0.4 rule L5 own-evidence close reasons (`xtask check-close-reasons`) |
+| cite | BD-446 | `BD-270` | BD-270 | §35 and §10.9 FMT-GATEREC-1 `GateMeasurementRecord` schema and FMT-GATEADD-1 add |
+
+$ python3 -I planning/repro/r6_P5_checks.py
+exit 8
+stdout
+ok    FF-SIM-00 full id resolves: got 'f2cc89fb856c8a187c5ff93f786ab399ffb9fa87'
+ok    FF-SIM-00 tree: got 'a74928e5e67135f4d5436ccd67fbb3fb20f8fc0b'
+ok    FF-SIM-00 commit date: got '2026-11-27'
+DRIFT FF-SIM-00 on no remote branch: got 'origin/HEAD -> origin/main\n  origin/main\n  origin/master' want ''
+ok    FF-SIM-00 in no tag: got ''
+ok    FrankenSim pin ahead of origin head: got '167'
+ok    FrankenSim origin head ahead of pin: got '401'
+ok    §31.7 lift origin blobs identical at origin head (of 15): got 15
+ok    FrankenSim LICENSE identical: got True
+ok    FrankenSim rust-toolchain.toml identical: got True
+ok    FrankenSim constellation.lock identical: got True
+ok    FrankenSim Cargo.lock differs: got True
+ok    seed-v1 files differing: got 33
+ok    seed-v1 +/- lines: got (147, 291)
+ok    FrankenSim repository GiB (packed + loose; volatile): got 0.901 want 0.86 ±25%
+ok    FF-FA-00 full id resolves: got 'b91345bc593669140b3b748cac98781b3ece8c92'
+ok    FF-FA-00 tree: got '368682bbdf1024dc279d5e8095302211725dfc11'
+ok    FF-FA-00 commit date: got '2026-11-27'
+DRIFT FF-FA-00 on no remote branch: got 'origin/HEAD -> origin/main\n  origin/main\n  origin/master' want ''
+ok    FF-FA-00 in no tag: got ''
+ok    FA pin ahead of origin head: got '22'
+ok    FA origin head ahead of pin: got '51'
+ok    FA registries/exit_codes.toml identical: got True
+ok    FA LICENSE identical: got True
+ok    FA rust-toolchain.toml identical: got True
+ok    FA README.md differs: got True
+ok    FA Cargo.lock differs: got True
+ok    FA crates/fa/src/external_subledger.rs differs: got True
+ok    FA crates/fa/src/consolidation.rs differs: got True
+ok    FA Cargo.lock pins asupersync 78b64636 at b91345bc59: got True
+ok    FA Cargo.lock pins asupersync 78b64636 at f32c64a610: got True
+ok    FA README fa-76hy lines 2397 and 2901 at pin: got True
+ok    FA README:16 reports RED at 46e48c36102d: got True
+ok    FA repository GiB (packed + loose; volatile): got 0.062 want 0.08 ±25%
+ok    asupersync d6364ac476 on a remote branch or tag: got True
+ok    asupersync 9c64d5d890 on a remote branch or tag: got True
+ok    asupersync 78b64636e9 on a remote branch or tag: got True
+ok    asupersync 791a2e3563 on a remote branch or tag: got True
+ok    frankensqlite 2fd94f0f7a on a remote branch or tag: got True
+ok    frankensqlite 9433883bb3 on a remote branch or tag: got True
+ok    franken_mining 4cf651d639 on a remote branch or tag: got True
+ok    frankensim d7cae69f9c on a remote branch or tag: got True
+ok    franken_accounting 46e48c3610 on a remote branch or tag: got True
+ok    asupersync v0.7.0 tag commit: got 'd6364ac476b51b5dea9abeb10d7897d96ac8fba3'
+ok    receipts_not_capacity capacities (kt, 2 dp): got [200.0, 105.26]
+ok    fringe row (remainder kt, facilities, cap kt): got (150, 3, 100)
+ok    conservation retained+fringe+out_of_radius = frame: got 650
+ok    dropping the fringe row breaks conservation (271): got True
+ok    HHI true / lower / upper / truncated (2 dp): got (1360.95, 1183.43, 1479.29, 2000.0)
+ok    true HHI inside [lower, upper]: got True
+drift=2
+stderr
+
+$ python3 -I planning/tools/verify_all.py --out-dir <scratch>/repro2
+exit 8
+stdout
+assemble --out: problems=0
+assemble --check: problems=0
+gen_registers: problems=0
+check_xrefs: xref problems=0 (refs=0 ids=0 verbs=0 uncited=0) -> (stdout only)
+r4_late_agy_checks.py: drift=0
+r4_late_cod_checks.py: r4_late_cod_checks: drift=0
+r4_lead_checks.py: drift=0
+r4_p2_checks.py: drift=0
+r4_p3a_checks.py: drift=0
+r4_p3b_checks.py: checks=48 drift=0
+r4_p3c_checks.py: drift=0
+r4_p4_checks.py: drift=0
+r4_p5_checks.py: drift=0
+r5_A_checks.py: drift=0
+r5_B_checks.py: r5_B: 18 checks; seed=20261128; drift=0
+r5_C_checks.py: drift=0
+r6_P2_checks.py: drift=0
+r6_P3AC_checks.py: drift=0
+r6_P3B_checks.py: drift=0
+r6_P4_checks.py: drift=0
+r6_P5_checks.py: drift=2
+r6_lead_review_checks.py: r6_lead_review_checks: 20 checks; drift=0
+r8_P2_checks.py: r8_P2: drift=0
+r8_P3B_checks.py: r8_P3B: 6 checks; drift=0
+r9_P3A_checks.py: drift=0
+r9_P3BC_checks.py: r9_P3BC: 18 checks; drift=0
+r9_PL_checks.py: drift=0
+appendix_d.py: drift=0
+check_types: types: defined=3469 used=2903 undefined=0 (in beads 0; in code 0) -> <scratch>/repro2/types.md
+gen_beads: exit 0; 624 beads, 2156 edges, 0 cycles; warnings 0
+check_ancestry: ancestry: candidates=0 on 0 beads; ambiguous owners=0 -> <scratch>/repro2/anc.md
+check_edges: edges: candidates=0 (cite 0, ref 0, layer 0) -> <scratch>/repro2/edges.md
+check_ownership: ownership: candidates=0 (crate 0, verb 0, registry 0, layer 0) -> <scratch>/repro2/ownership.md 
+VERIFY: 1 check(s) not clean
+stderr
+
+Replayed controls, synthetic branch/tag and packing inputs. A missing repository skipped two observations in the original, so the wrapper requires both skips and an incomplete result. The reader itself can exit 0 on skips.
+
+$ python3 -I planning/repro/test_r6_pins.py
+exit 0
+stdout
+{"denominator": 9, "exit_code": 0, "expected": [0, true, [], []], "input_sha256": "a311b98b52b503ff5d824a37a66a2ea5f36eadfd9b6dadd60f83408c52f2e29a", "observed": [0, true, [], []], "step": "fixed_inputs", "verdict": "pass"}
+{"denominator": 9, "exit_code": 0, "expected": [0, false, [], ["SKIP  A03 frankensim: repo absent", "SKIP  frankensim d7cae69f9c: repo absent"]], "input_sha256": "b480e7ef113df6ad1b4cbeee17f56ed204eb09b18f6421cc504366aef1269b5c", "observed": [0, false, [], ["SKIP  A03 frankensim: repo absent", "SKIP  frankensim d7cae69f9c: repo absent"]], "step": "absent_repository", "verdict": "pass"}
+{"denominator": 9, "exit_code": 8, "expected": [8, true, ["FF-SIM-00 full id resolves"], []], "input_sha256": "f1621ca7ebaf0546cf7fc1480f964b54460243db30e60521925d40883a629f7d", "observed": [8, true, ["FF-SIM-00 full id resolves"], []], "step": "git_failure", "verdict": "pass"}
+{"denominator": 9, "exit_code": 8, "expected": [8, true, ["FF-SIM-00 tree"], []], "input_sha256": "5e36e52c9716b0d7d89220bb873e2b543146332f09b6416ced02ccbcdc4c1d01", "observed": [8, true, ["FF-SIM-00 tree"], []], "step": "wrong_tree", "verdict": "pass"}
+{"denominator": 9, "exit_code": 8, "expected": [8, true, ["\u00a731.7 lift origin blobs identical at origin head (of 15)"], []], "input_sha256": "7fc40242f9834eabef09ba43f251b67f1e8f4f432bfbf8d2e4c8ef4d800df87c", "observed": [8, true, ["\u00a731.7 lift origin blobs identical at origin head (of 15)"], []], "step": "missing_lift", "verdict": "pass"}
+{"denominator": 9, "exit_code": 8, "expected": [8, true, ["FA repository GiB (packed + loose; volatile)"], []], "input_sha256": "4a696e9247f80561ee34dfc9ef31bb38e4a900780da1c0799c9cbbdb36c5a236", "observed": [8, true, ["FA repository GiB (packed + loose; volatile)"], []], "step": "packing_low", "verdict": "pass"}
+{"denominator": 9, "exit_code": 8, "expected": [8, true, ["FA repository GiB (packed + loose; volatile)"], []], "input_sha256": "2eccaefc5824da4c02d4e33b827e3db1cfe98dacb968e54a83e4e727941095a2", "observed": [8, true, ["FA repository GiB (packed + loose; volatile)"], []], "step": "packing_high", "verdict": "pass"}
+{"denominator": 9, "exit_code": 8, "expected": [8, true, ["FF-SIM-00 on no remote branch"], []], "input_sha256": "db2f08462d991be8535b2a3606d18f07c95a23f53dac17363ae1c546b9b1f27b", "observed": [8, true, ["FF-SIM-00 on no remote branch"], []], "step": "new_branch", "verdict": "pass"}
+{"denominator": 9, "exit_code": 8, "expected": [8, true, ["FF-FA-00 in no tag"], []], "input_sha256": "b5118ced58030d357055dd3d6ffb54728cfb4fcbea8157819d8e14d12649fc9d", "observed": [8, true, ["FF-FA-00 in no tag"], []], "step": "new_tag", "verdict": "pass"}
+stderr

@@ -5,10 +5,7 @@
 //! Every leaf takes typed arguments (and caller `Principal` where required) and returns canonical
 //! P-8 JSON bytes (zero serde) or a typed `Refusal`.
 
-use super::baselines::{
-    build_persistence_dirac, build_seasonal_naive_dirac, check_same_tx_baselines,
-    store_reference_basis,
-};
+use super::baselines::{Basis, carry_basis, check_same_tx_baselines};
 use super::eligibility::{Eligibility, InfoSetSnapshots, batch_eligibility};
 use super::resolve::{self as res_mod, SnapshotPayload, load_question_resolutions};
 use super::snapshot_import::first_publication;
@@ -18,7 +15,7 @@ use crate::ledger::RecordKind;
 use crate::witness;
 use fforest_claim::claim::representation::{CodeClassTable, Representation};
 use fforest_core::canonical::{self, Canonical, Value, obj};
-use fforest_core::data_contract::{Cadence, ResolverSourceSpec, admits_measured_outcome};
+use fforest_core::data_contract::{ResolverSourceSpec, admits_measured_outcome};
 use fforest_core::ids::{
     BaselineId, CELL_FCST, Digest32, ForecastId, InputManifestDigest, InstitutionId, LaneId,
     Principal, QuestionId, SeriesId,
@@ -146,6 +143,8 @@ pub fn parse_rule_arg(raw: &str) -> Result<RegistrationRule, Refusal> {
 /// Parsed `--baseline persistence|seasonal|reference:<id>` specification (B3D-WP-08-37).
 #[derive(Clone, Debug, PartialEq)]
 pub enum BaselineSpec {
+    /// Resolve against committed inputs only after principal, study and law checks.
+    FromInputs(String),
     /// Persistence baseline (`BaselineId("persistence")`): Dirac at last eligible observation.
     Persistence { last_eligible: ExactQty },
     /// Seasonal-naive baseline (CLI token `seasonal` -> `BaselineId("seasonal-naive")`):
@@ -164,12 +163,12 @@ pub enum BaselineSpec {
 
 /// Parse CLI `--baseline` token (`persistence`, `seasonal`, or `reference:<id>`).
 ///
-/// For `persistence` and `seasonal`, uses `anchor_qty` (default `1` in unit `1`) as the carry-rule
-/// Dirac point mass backed by a canonical CAS basis document.
+/// Explicit study/fixture quantities only. CLI callers use FromInputs.
+/// A reference token never supplies a law by itself.
 pub fn parse_baseline_token(
     raw: &str,
     default_qty: ExactQty,
-    series: &SeriesId,
+    _series: &SeriesId,
 ) -> Result<BaselineSpec, Refusal> {
     if raw == "persistence" {
         return Ok(BaselineSpec::Persistence {
@@ -185,15 +184,8 @@ pub fn parse_baseline_token(
         if ref_id.is_empty() {
             return Err(ref_224("empty_reference_id"));
         }
-        let inst = InstitutionId::new(ref_id).map_err(|_| ref_110("forecast.baseline.reference"))?;
-        return Ok(BaselineSpec::Reference {
-            institution: inst,
-            series: series.clone(),
-            dist: Box::new(Representation::Closed(DistSpec::Normal {
-                mu: 1.0,
-                sd: 1.0,
-            })),
-        });
+        InstitutionId::new(ref_id).map_err(|_| ref_110("forecast.baseline.reference"))?;
+        return Ok(BaselineSpec::FromInputs(raw.into()));
     }
     Err(ref_224("unknown_baseline_token"))
 }
@@ -218,6 +210,34 @@ pub fn load_store_questions(base: &Path) -> Result<BTreeMap<QuestionId, Question
         out.insert(question_id(&q), q);
     }
     Ok(out)
+}
+
+/// Recover committed questions by content identity. The legacy aggregate
+/// is advisory. Corrupt canonical preimages are never masked by that cache.
+pub fn registered_questions(reg: &FcstRegistry) -> Result<BTreeMap<QuestionId, Question>, Refusal> {
+    let cached = load_store_questions(reg.base());
+    let mut known = cached.as_ref().cloned().unwrap_or_default();
+    let committed = reg
+        .build_index()?
+        .query(|states| {
+            states
+                .get(&CELL_FCST)
+                .map(|s| s.by_question.keys().copied().collect::<Vec<_>>())
+                .unwrap_or_default()
+        })
+        .value;
+    for id in committed {
+        if let Some(bytes) = super::inputs::read(reg.base(), "questions", id.0)? {
+            let q = Question::from_p8(&bytes)?;
+            if question_id(&q) != id {
+                return Err(ref_218("forecast.question.digest"));
+            }
+            known.insert(id, q);
+        } else if cached.is_err() {
+            return Err(ref_218("forecast.question.missing_preimage"));
+        }
+    }
+    Ok(known)
 }
 
 /// Save advisory `Question` metadata into `<store>/forecast_questions.p8.json` (sorted by `QuestionId`).
@@ -297,7 +317,7 @@ pub struct RegisterRequest {
 pub struct DueRequest {
     pub now: ForestTime,
     pub lane: Option<LaneId>,
-    /// Optional auction lot/issue dates overriding `target.end` as the lag base (§33.9, B3D-WP-08-64).
+    /// Optional cross-check only. Auction dates must be proven by a witnessed lot notice.
     pub auction_lot_dates: BTreeMap<QuestionId, ForestTime>,
     pub info_sets: InfoSetSnapshots,
 }
@@ -343,6 +363,15 @@ pub fn register(
         QuestionArg::Id(id) => (*id, req.known_questions.get(id).cloned()),
     };
 
+    // A concurrent import, registration or study change invalidates this selection.
+    let Some(head) = reg
+        .open_fcst_journal()?
+        .head()
+        .map_err(map_store_err_to_refusal)?
+    else {
+        return Err(Refusal::at(REF_221, "forecast.221/unrostered").expect("221"));
+    };
+    let expected = head.expected();
     // 2. 221 UnregisteredForecast (check open study first, honoring optional --lead).
     let studies_for_q = reg.studies_for(qid, None)?.value;
     if studies_for_q.is_empty() {
@@ -402,13 +431,37 @@ pub fn register(
     let mut batch_records: Vec<ForecastRecord> = Vec::new();
     let mut baseline_ids: Vec<ForecastId> = Vec::new();
 
+    let mut pending = None;
     if !is_baseline_author(&author) {
         let Some(ref bspec) = req.baseline else {
             return Err(ref_224("missing_baseline"));
         };
-        let baseline_record = build_baseline_record(reg, &mut cas, &question, &candidate, bspec)?;
+        let (baseline_record, basis) = match bspec {
+            BaselineSpec::FromInputs(token) => {
+                let cut = study
+                    .roster
+                    .iter()
+                    .filter(|(_, id)| *id == qid)
+                    .map(|(t, _)| *t)
+                    .min()
+                    .ok_or_else(|| ref_224("no_cut"))?
+                    .min(reg.ledger_clock().lo);
+                super::selection::select(
+                    reg,
+                    &cas,
+                    &question,
+                    &candidate,
+                    token,
+                    cut,
+                    expected.seq.saturating_add(1),
+                )?
+            }
+            _ => build_baseline_record(reg, &question, &candidate, bspec)?,
+        };
+        pending = basis;
         require_predictive_law_for_record(&baseline_record, |dig| {
-            cas.verify_tree(dig, 64 * 1024 * 1024).is_ok()
+            pending.as_ref().is_some_and(|b| b.root == dig)
+                || cas.verify_tree(dig, 64 * 1024 * 1024).is_ok()
         })?;
         let base_bytes = encode_v2(&baseline_record)?;
         let base_fid = forecast_id(&base_bytes);
@@ -445,6 +498,13 @@ pub fn register(
         return Err(Refusal::at(REF_222, "forecast.register.after_first_publication").expect("222"));
     }
 
+    if reg.expected_head()? != expected {
+        return Err(Refusal::at(
+            fforest_core::refusal::REF_238,
+            "forecast.register.changed_head",
+        )
+        .expect("238"));
+    }
     if req.dry_run {
         let journal = reg.open_fcst_journal()?;
         let anchor = journal.anchor().map_err(map_store_err_to_refusal)?;
@@ -464,9 +524,15 @@ pub fn register(
         return canonical::encode(&val).map_err(|_| ref_218("forecast.register.encode"));
     }
 
+    reg.open_fcst_journal()?
+        .check_write_admission()
+        .map_err(map_store_err_to_refusal)?;
+    super::inputs::retain(reg.base(), "questions", qid.0, &question.p8_bytes())?;
+    if let Some(basis) = pending {
+        basis.store(&mut cas)?;
+    }
     let mut questions = BTreeMap::new();
     questions.insert(qid, question);
-    let expected = reg.expected_head()?;
     let _committed = reg.register(
         RegistrationBatch {
             records: batch_records,
@@ -495,72 +561,127 @@ pub fn register(
 
 fn build_baseline_record(
     reg: &FcstRegistry,
-    cas: &mut CasStore,
     question: &Question,
     candidate: &ForecastRecord,
     spec: &BaselineSpec,
-) -> Result<ForecastRecord, Refusal> {
-    match spec {
-        BaselineSpec::Explicit(rec) => Ok((**rec).clone()),
-        BaselineSpec::Persistence { last_eligible } => {
-            let dirac = build_persistence_dirac(
-                cas,
-                *last_eligible,
-                &question.source,
-                "persistence.last_eligible",
-            )?;
-            let mut rec = candidate.clone();
-            rec.dist = Representation::Closed(dirac);
-            rec.author = Principal::Baseline {
-                id: BaselineId("persistence".into()),
-            };
-            rec.baselines = Vec::new();
-            Ok(rec)
-        }
+) -> Result<(ForecastRecord, Option<Basis>), Refusal> {
+    let mut rec = candidate.clone();
+    rec.baselines.clear();
+    let (at, kind, cadence, rule) = match spec {
+        BaselineSpec::Explicit(r) => return Ok(((**r).clone(), None)),
+        BaselineSpec::Persistence { last_eligible } => (
+            *last_eligible,
+            "persistence",
+            None,
+            "persistence.last_eligible",
+        ),
         BaselineSpec::Seasonal { one_season_earlier } => {
-            let cadence = reg
+            let c = reg
                 .resolver_by_stream(candidate.resolver.as_str())
-                .map_or(Cadence::Monthly, |r| r.cadence);
-            let dirac = build_seasonal_naive_dirac(
-                cas,
+                .ok_or_else(|| ref_224("cadence"))?
+                .cadence;
+            (
                 *one_season_earlier,
-                &question.source,
-                cadence,
+                "seasonal-naive",
+                Some(c),
                 "seasonal-naive.one_season_earlier",
-            )?;
-            let mut rec = candidate.clone();
-            rec.dist = Representation::Closed(dirac);
-            rec.author = Principal::Baseline {
-                id: BaselineId("seasonal-naive".into()),
-            };
-            rec.baselines = Vec::new();
-            Ok(rec)
+            )
         }
         BaselineSpec::Reference {
             institution,
             series,
             dist,
         } => {
-            let final_dist = match dist.as_ref() {
-                Representation::Closed(DistSpec::Dirac { at, .. }) => {
-                    let basis = store_reference_basis(cas, institution.as_str(), "reference.dirac")?;
-                    Representation::Closed(DistSpec::Dirac { at: *at, basis })
-                }
-                other => other.clone(),
-            };
-            let mut rec = candidate.clone();
-            rec.dist = final_dist;
+            if *series != question.series {
+                return Err(ref_224("reference_series"));
+            }
+            rec.dist = (**dist).clone();
             rec.author = Principal::Reference {
                 institution: institution.clone(),
                 series: series.clone(),
             };
-            rec.baselines = Vec::new();
-            Ok(rec)
+            return Ok((rec, None));
         }
-    }
+        BaselineSpec::FromInputs(_) => return Err(ref_224("unresolved_token")),
+    };
+    let basis = carry_basis(&question.source, cadence, rule)?;
+    rec.author = Principal::Baseline {
+        id: BaselineId(kind.into()),
+    };
+    rec.dist = Representation::Closed(DistSpec::Dirac {
+        at,
+        basis: basis.root,
+    });
+    Ok((rec, Some(basis)))
 }
 
 // ------------------------------------------------------------------------------------------------ 2. forecast due
+
+// Lot notices belong to the frozen information set. Neither an auction outcome
+// nor the target end can supply a missing issue date.
+fn lot_date(
+    reg: &FcstRegistry,
+    cas: &CasStore,
+    fcst: &ForecastRecord,
+    seq: u64,
+    at: ForestTime,
+    source: &str,
+) -> Result<Option<ForestTime>, Refusal> {
+    let imports = super::snapshot_import::list_imported_snapshots(reg)?;
+    let Some(inputs) = super::inputs::resolve(reg.base(), fcst.info_set, &imports, seq)? else {
+        return Ok(None);
+    };
+    let mut date = None;
+    for imp in inputs {
+        let snap = &imp.snapshot;
+        if snap.source().as_str() != source || snap.published().hi > at || snap.fetched() > at {
+            continue;
+        }
+        let bytes = cas
+            .get(imp.blob_root, 16 * 1024 * 1024)
+            .map_err(|_| ref_218("forecast.due.lot_blob"))?;
+        if fforest_core::sha256::sha256(&bytes) != snap.sha256() {
+            return Err(ref_218("forecast.due.lot_digest"));
+        }
+        let Ok(v) = canonical::decode(&bytes) else {
+            continue;
+        };
+        if v.get("question") != Some(&fcst.question.to_value())
+            || v.get("series") != Some(&fcst.resolver.to_value())
+        {
+            continue;
+        }
+        let Some(t) = v.get("lot_date") else { continue };
+        let lot = ForestTime::from_value(t).map_err(|_| ref_218("forecast.due.lot_date"))?;
+        if super::snapshot_import::snapshot_witness_before(reg, imp.id, imp.record.seq, seq, at)?
+            .is_none()
+        {
+            continue;
+        }
+        if date.is_some_and(|d| d != lot) {
+            return Ok(None);
+        }
+        date = Some(lot);
+    }
+    Ok(date)
+}
+
+fn schedule(base: Option<ForestTime>, lag: (u32, u32), now: ForestTime) -> (Value, Value) {
+    let Some(base) = base else {
+        return (Value::Null, Value::Null);
+    };
+    let plus = |days: u32| {
+        ForestTime::from_micros(
+            base.as_micros()
+                .saturating_add(i64::from(days).saturating_mul(MICROS_PER_DAY)),
+        )
+    };
+    let hi = plus(lag.1);
+    (
+        obj([("hi", hi.to_value()), ("lo", plus(lag.0).to_value())]),
+        Value::Bool(now > hi),
+    )
+}
 
 /// Execute `fforest forecast due` (BD-289 §10.9, B3D-WP-08-64).
 ///
@@ -611,22 +732,27 @@ pub fn due(reg: &FcstRegistry, req: &DueRequest) -> Result<Vec<u8>, Refusal> {
         let resolver_spec = reg
             .resolver_by_stream(fcst.resolver.as_str())
             .ok_or_else(|| ref_218("forecast.due.missing_resolver_row"))?;
-        let lag_base = req
-            .auction_lot_dates
-            .get(&fcst.question)
-            .copied()
-            .unwrap_or(target_end);
-        let exp_lo = ForestTime::from_micros(
-            lag_base
-                .as_micros()
-                .saturating_add(i64::from(resolver_spec.expected_lag_days.0) * MICROS_PER_DAY),
-        );
-        let exp_hi = ForestTime::from_micros(
-            lag_base
-                .as_micros()
-                .saturating_add(i64::from(resolver_spec.expected_lag_days.1) * MICROS_PER_DAY),
-        );
-        let overdue = req.now > exp_hi;
+        let lag_base = if matches!(
+            fcst.scoring,
+            fforest_verify::scores::ScoringRule::AuctionOutcome { .. }
+        ) {
+            lot_date(
+                reg,
+                &cas,
+                &fcst,
+                rec.seq,
+                rec.recorded.hi,
+                &resolver_spec.source_key,
+            )?
+            .filter(|d| {
+                req.auction_lot_dates
+                    .get(&fcst.question)
+                    .is_none_or(|other| other == d)
+            })
+        } else {
+            Some(target_end)
+        };
+        let (expected, overdue) = schedule(lag_base, resolver_spec.expected_lag_days, req.now);
 
         let elig = batch_eligibility(reg, &[rec.seq], None, &req.info_sets)?;
         let witness_bounds_val = match elig.witness_bounds {
@@ -639,13 +765,10 @@ pub fn due(reg: &FcstRegistry, req: &DueRequest) -> Result<Vec<u8>, Refusal> {
         };
 
         slots.push(obj([
-            (
-                "expected_available",
-                obj([("hi", exp_hi.to_value()), ("lo", exp_lo.to_value())]),
-            ),
+            ("expected_available", expected),
             ("forecast_id", fid.to_value()),
             ("lane", fcst.lane.to_value()),
-            ("overdue", Value::Bool(overdue)),
+            ("overdue", overdue),
             ("question", fcst.question.to_value()),
             ("rule", fcst.rule.to_value()),
             ("target", fcst.window.to_value()),
@@ -654,6 +777,9 @@ pub fn due(reg: &FcstRegistry, req: &DueRequest) -> Result<Vec<u8>, Refusal> {
         ]));
     }
 
+    if journal.anchor().map_err(map_store_err_to_refusal)? != anchor {
+        return Err(ref_218("forecast.read.changed_anchor"));
+    }
     let val = obj([
         ("anchor", anchor.to_value()),
         ("now", req.now.to_value()),
@@ -793,6 +919,7 @@ pub fn ledger(reg: &FcstRegistry, req: &LedgerRequest) -> Result<Vec<u8>, Refusa
     let cas = CasStore::open(reg.base())
         .map_err(|_| ref_218("forecast.ledger.cas_open"))?;
 
+    let known = registered_questions(reg)?;
     let mut rows: Vec<Value> = Vec::new();
     for rec in &records {
         if rec.kind != RecordKind::Registration {
@@ -814,11 +941,20 @@ pub fn ledger(reg: &FcstRegistry, req: &LedgerRequest) -> Result<Vec<u8>, Refusa
         }
 
         // Compute read-time earliest_available_lo from known question + first_publication or strict valid.lo.
-        let first_pub = match req.known_questions.get(&fcst.question) {
+        let question = known
+            .get(&fcst.question)
+            .or_else(|| req.known_questions.get(&fcst.question));
+        if question
+            .is_some_and(|q| question_id(q) != fcst.question || q.target_window() != fcst.window)
+        {
+            return Err(ref_218("forecast.ledger.question_mismatch"));
+        }
+        let first_pub = match question {
             Some(q) => first_publication(reg, q)?,
             None => None,
         };
         let earliest_lo = match fcst.rule {
+            _ if question.is_none() => None,
             RegistrationRule::Strict => Some(match &first_pub {
                 Some(fp) => (*fcst.window.lo()).min(fp.snapshot.published().lo),
                 None => *fcst.window.lo(),
@@ -865,6 +1001,9 @@ pub fn ledger(reg: &FcstRegistry, req: &LedgerRequest) -> Result<Vec<u8>, Refusa
         ]));
     }
 
+    if journal.anchor().map_err(map_store_err_to_refusal)? != anchor {
+        return Err(ref_218("forecast.read.changed_anchor"));
+    }
     let val = obj([
         ("anchor", anchor.to_value()),
         ("records", Value::Array(rows)),
@@ -1697,7 +1836,9 @@ mod tests {
     fn ledger_joins_witness_at_read() {
         let dir = ScratchDir::new("ledger-join");
         let (mut reg, q1, _) = setup_registry(&dir.0);
-        register(&mut reg, &base_req(&q1), Some(agent_caller())).unwrap();
+        let mut req = base_req(&q1);
+        req.info_set = InputManifestDigest(super::super::bootchain::info_set_digest(&[]).unwrap());
+        register(&mut reg, &req, Some(agent_caller())).unwrap();
 
         // Before witnessing: eligibility is ineligible (225), witness is null.
         let b1 = ledger(&reg, &LedgerRequest::default()).unwrap();

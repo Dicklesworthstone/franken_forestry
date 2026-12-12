@@ -16,14 +16,11 @@ use fforest_core::ids::{
     QuestionId, RoleId, SemVer, SeriesId, SessionId, WorldKind,
 };
 use fforest_core::time::{Days, ForestTime, TimeBounds, TimeEvidence, TimeSource};
-use fforest_core::units::{ExactQty, MeasUnit};
 use fforest_ledger::forecast_registry::FcstRegistry;
 use fforest_ledger::forecast_registry::eligibility::InfoSetSnapshots;
 use fforest_ledger::forecast_registry::verbs::{
-    self, DueRequest, LedgerRequest, QuestionArg, RegisterRequest, ResolveRequest,
-    load_store_questions, load_store_resolvers, parse_baseline_token, parse_question_arg,
-    parse_rule_arg, question_id_of, resolve_question_arg, save_store_questions,
-    series_for_question_arg,
+    self, BaselineSpec, DueRequest, LedgerRequest, RegisterRequest, ResolveRequest,
+    load_store_resolvers, parse_question_arg, parse_rule_arg, question_id_of, resolve_question_arg,
 };
 use fforest_ledger::ledger::store::{StorageModel, StoreOptions};
 use fforest_ledger::witness::WitnessKeys;
@@ -70,7 +67,7 @@ fn open_registry(args: &Invocation, writable: bool) -> Result<(FcstRegistry, std
     let base = store_root(args);
     let world = resolve_store_world(args, &base)?;
     let opts = store_options_from_env(writable)?;
-    let mut reg = FcstRegistry::open(&base, world, opts).map_err(Failure::from)?;
+    let mut reg = FcstRegistry::open_existing(&base, world, opts).map_err(Failure::from)?;
 
     // Load registered resolver rows from <store>/resolvers.p8.json when present.
     for spec in load_store_resolvers(&base).map_err(Failure::from)? {
@@ -219,22 +216,26 @@ pub fn register(args: &Invocation) -> Result<Value, Failure> {
         None => None,
     };
     let dry_run = args.flags.contains_key("--dry-run");
-    let (mut reg, base) = open_registry(args, !dry_run)?;
-    let mut known = load_store_questions(&base).map_err(Failure::from)?;
-    let q_arg = parse_question_arg(raw_question).map_err(Failure::from)?;
-    if let QuestionArg::Spec(ref q) = q_arg {
-        known.insert(question_id_of(&q_arg), q.clone());
-    }
-    let rule = parse_rule_arg(raw_rule).map_err(Failure::from)?;
-    let series = series_for_question_arg(&q_arg, &known);
-    let baseline = match raw_baseline {
-        Some(tok) => Some(
-            parse_baseline_token(tok, ExactQty::new(1, 0, MeasUnit(1)), &series)
-                .map_err(Failure::from)?,
-        ),
-        None => None,
-    };
     let caller = parse_principal_env()?;
+    if matches!(
+        &caller,
+        None | Some(Principal::Baseline { .. } | Principal::Reference { .. })
+    ) {
+        return Err(Failure::refused(
+            235,
+            3,
+            "forecast register requires a candidate principal",
+        ));
+    }
+    let (mut reg, _base) = open_registry(args, !dry_run)?;
+    let q_arg = parse_question_arg(raw_question).map_err(Failure::from)?;
+    let known = if matches!(&q_arg, verbs::QuestionArg::Id(_)) {
+        verbs::registered_questions(&reg).map_err(Failure::from)?
+    } else {
+        BTreeMap::new()
+    };
+    let rule = parse_rule_arg(raw_rule).map_err(Failure::from)?;
+    let baseline = raw_baseline.map(|token| BaselineSpec::FromInputs(token.to_owned()));
     let procedure = procedure_from_env(caller.as_ref())?;
     let info_set = info_set_from_env()?;
 
@@ -248,12 +249,9 @@ pub fn register(args: &Invocation) -> Result<Value, Failure> {
         info_set,
         status_p: None,
         dry_run,
-        known_questions: known.clone(),
+        known_questions: known,
     };
     let bytes = verbs::register(&mut reg, &req, caller).map_err(Failure::from)?;
-    if !dry_run && !known.is_empty() {
-        let _ = save_store_questions(&base, &known);
-    }
     parse_p8_value(&bytes)
 }
 
@@ -298,8 +296,8 @@ pub fn resolve(args: &Invocation) -> Result<Value, Failure> {
         Some(hex) => Some(parse_digest(hex)?),
         None => None,
     };
-    let (mut reg, base) = open_registry(args, !dry_run)?;
-    let known = load_store_questions(&base).map_err(Failure::from)?;
+    let (mut reg, _base) = open_registry(args, !dry_run)?;
+    let known = verbs::registered_questions(&reg).map_err(Failure::from)?;
     let q_arg = parse_question_arg(raw_question).map_err(Failure::from)?;
     let question = resolve_question_arg(&q_arg, &known).map_err(Failure::from)?;
     let req = ResolveRequest {
@@ -312,9 +310,8 @@ pub fn resolve(args: &Invocation) -> Result<Value, Failure> {
 }
 
 pub fn ledger(args: &Invocation) -> Result<Value, Failure> {
-    let (reg, base) = open_registry(args, false)?;
+    let (reg, _base) = open_registry(args, false)?;
     let lane = parse_optional_lane(args)?;
-    let known = load_store_questions(&base).map_err(Failure::from)?;
     let question: Option<QuestionId> = match args.flags.get("--question") {
         Some(raw) => {
             let arg = parse_question_arg(raw).map_err(Failure::from)?;
@@ -325,7 +322,7 @@ pub fn ledger(args: &Invocation) -> Result<Value, Failure> {
     let req = LedgerRequest {
         lane,
         question,
-        known_questions: known,
+        known_questions: BTreeMap::new(),
         info_sets: InfoSetSnapshots::default(),
     };
     let bytes = verbs::ledger(&reg, &req).map_err(Failure::from)?;

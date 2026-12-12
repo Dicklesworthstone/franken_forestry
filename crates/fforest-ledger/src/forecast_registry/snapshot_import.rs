@@ -501,6 +501,23 @@ pub(crate) fn earliest_snapshot_witness(
     id: SnapshotId,
     import_seq: u64,
 ) -> Result<Option<WitnessDigest>, Refusal> {
+    Ok(snapshot_witness_before(
+        reg,
+        id,
+        import_seq,
+        u64::MAX,
+        fforest_core::time::ForestTime::MAX,
+    )?
+    .map(|(digest, _)| digest))
+}
+
+pub(super) fn snapshot_witness_before(
+    reg: &FcstRegistry,
+    id: SnapshotId,
+    import_seq: u64,
+    before_seq: u64,
+    cut: fforest_core::time::ForestTime,
+) -> Result<Option<(WitnessDigest, fforest_core::time::ForestTime)>, Refusal> {
     let journal = reg.open_fcst_journal()?;
     let records = journal.records().map_err(map_store_err_to_refusal)?;
     let cas = CasStore::open(reg.base())
@@ -515,7 +532,11 @@ pub(crate) fn earliest_snapshot_witness(
         let Ok(receipt) = decode_witness(&bytes) else {
             continue;
         };
-        if receipt.manifest != id.0 {
+        if receipt.manifest != id.0
+            || rec.seq <= import_seq
+            || rec.seq >= before_seq
+            || receipt.at.hi > cut
+        {
             continue;
         }
         if let Ok(d) = verify_snapshot_witness(
@@ -525,7 +546,7 @@ pub(crate) fn earliest_snapshot_witness(
             reg.witness_remote(),
             reg.witness_keys(),
         ) {
-            return Ok(Some(d));
+            return Ok(Some((d, receipt.at.hi)));
         }
     }
     Ok(None)
@@ -585,10 +606,19 @@ pub(crate) fn snapshot_covers_question(
     let Ok(blob) = cas.get(imported.blob_root, 64 * 1024 * 1024) else {
         return false;
     };
+    // An institutional forecast about a period is never its outcome.
+    if fforest_verify::forecast::decode_v2(&blob)
+        .is_ok_and(|r| matches!(r.author, Principal::Reference { .. }))
+    {
+        return false;
+    }
     let Ok(val) = canonical::decode(&blob) else {
         // Non-JSON raw publisher artifact: covers by source match.
         return true;
     };
+    if val.get("lot_date").is_some() && val.get("question").is_some() && val.get("rows").is_none() {
+        return false;
+    }
     // Structured publisher payload with explicit `covers` TimeInterval:
     if let Some(covers_val) = val.get("covers")
         && let Ok(interval) = TimeInterval::from_value(covers_val)

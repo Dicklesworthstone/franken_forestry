@@ -268,6 +268,18 @@ These are disposable derived bytes, not a new authoritative ledger format.
 - `forecast_registry::eligibility`: `Eligibility` (`Eligible`, `Exempt`, `Ineligible`), `BatchEligibilityReport`, `InfoSetSnapshots`, `batch_eligibility` (reusing BD-068's `witness::gate_eligible` and `witness::gate_eligible_for_manifest`, enforcing `225` on missing/late/tampered/overlapping receipts, `info_set` input-cut violations, outcome-cut violations, `Replay` batches, and exempting `Sim`).
 - `forecast_registry::bootchain` (BD-289): `BootLine`, `BootBody`, `BootRecord`, `BootReceipt`, `BootRegistrationBinding`, `ArchiveInputs`, `IdMappingRow`, `verify_archive_drill`, `line_digest`, `info_set_digest`, `receipt_info_sets_digest`, `bootreceipt_manifest`, `encode_boot_line`, `decode_boot_line`, `import`, `import_observed` (enforcing `218` on noncanonical/gap/broken-prev/rehash/bad-signature/archive-mismatch with zero commits, `225` on INV-FCST-1 or unsnapshotted info-sets retaining bytes in CAS, `224` on cross-batch baselines, and atomic one-tx-per-batch commits keeping original `BootReceipt.at` bounds).
 - `forecast_registry::verbs` (BD-289): canonical P-8 JSON S1 leaf functions `register`, `due`, `resolve`, `ledger`, plus `commit_study_json`, `resolve_confirm_digest`, and typed CLI parsers/sidecars.
+- `forecast_registry::inputs::retain_info_set` publishes the canonical sorted, unique SHA-256 list under
+  `info/<FMT-BOOTCHAIN-1 digest>.json`. Read joins verify the digest and resolve each member against the
+  pre-registration import prefix. The known empty list has a unique digest. Missing membership denies
+  eligibility with 225 and conflicting bytes refuse 218. A caller-supplied map cannot confer eligibility.
+- CLI carries use witnessed, matching historical observations at the study cut. The CAS basis records
+  series, product, cadence, unit basis, eligible revision IDs, selected snapshot and vintage. A reference
+  needs a witnessed FMT-FCST-2 publication for the named institution and question. The publication's
+  SnapshotId binds its procedure. An absent or ambiguous comparator refuses 224.
+- Registration hashes prospective basis bytes before storage. On writable admission, supplied canonical
+  questions are retained under `questions/<QuestionId>.json` before append. Reads validate their identities
+  and can fall back to the legacy question list. A crash can leave unreferenced inputs. Readers never
+  treat these as registrations. Unproven auction chronology yields null deadline and overdue fields.
 
 ### M0 ledger CLI backing functions (BD-070)
 

@@ -30,15 +30,25 @@ sha256_str() {
   python3 -c 'import hashlib,sys; print(hashlib.sha256(sys.argv[1].encode()).hexdigest())' "$1"
 }
 
+head_at() {
+  if [[ -d "$WORK_DIR/store/ledger" ]]; then
+    "$PROBE_BIN" inspect "$WORK_DIR" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["head"]))'
+  else
+    echo null
+  fi
+}
+
 log_step() {
   local step="$1" inp="$2" exp="$3" obs="$4" verdict="$5" code="$6"
   local ts
   ts="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
-  python3 - "$E2E_LOG" "$ts" "$step" "$inp" "$exp" "$obs" "$verdict" "$code" <<'PY'
+  python3 - "$E2E_LOG" "$ts" "$step" "$inp" "$exp" "$obs" "$verdict" "$code" "$before" "$(head_at)" <<'PY'
 import json, sys
-path, ts, step, inp, exp, obs, verdict, code = sys.argv[1:]
+path, ts, step, inp, exp, obs, verdict, code, before, after = sys.argv[1:]
 row = {
     "ts": ts,
+    "before": json.loads(before),
+    "after": json.loads(after),
     "bead": "BD-289",
     "step": step,
     "input_sha256": inp,
@@ -55,7 +65,8 @@ PY
 FAIL=0
 run_probe() {
   local step="$1" exp_code="$2" exp_substr="$3"
-  local out rc=0
+  local out rc=0 before
+  before="$(head_at)"
   out="$("$PROBE_BIN" "$step" "$WORK_DIR" 2>&1)" || rc=$?
   local verdict="pass"
   if [[ "$rc" -ne "$exp_code" ]] || [[ "$out" != *"$exp_substr"* ]]; then
@@ -68,7 +79,8 @@ run_probe() {
 run_cli() {
   local step="$1" exp_code="$2" exp_substr="$3"
   shift 3
-  local out rc=0
+  local out rc=0 before
+  before="$(head_at)"
   out="$("$FFOREST_BIN" "$@" 2>&1)" || rc=$?
   local verdict="pass"
   if [[ "$rc" -ne "$exp_code" ]] || [[ "$out" != *"$exp_substr"* ]]; then
@@ -102,6 +114,11 @@ run_probe "neg_edited_line" 8 '"code":"FFOREST-REF-218"'
 run_probe "neg_bad_token" 8 '"code":"FFOREST-REF-218"'
 run_probe "late_receipt" 0 '"code":"FFOREST-REF-225"'
 run_probe "info_unsnapshotted" 0 '"code":"FFOREST-REF-225"'
+
+INPUTS="$("$PROBE_BIN" stage_inputs "$WORK_DIR")"
+export FFOREST_INFO_SET
+FFOREST_INFO_SET="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["info"])' "$INPUTS")"
+python3 -I "$ROOT/e2e/forecast_inputs.py" "$FFOREST_BIN" "$PROBE_BIN" "$WORK_DIR" "$E2E_LOG" "$INPUTS" "$Q_JSON"
 
 # Live CLI leaf steps through the compiled `fforest` binary
 run_cli "register_ttpt" 0 '"lane":"ttpt.pine_saw"' \
@@ -146,4 +163,19 @@ if [[ "$FAIL" -ne 0 ]]; then
   echo "wp08_forecast_m0: FAILED (see $E2E_LOG)" >&2
   exit 1
 fi
+python3 -I - "$E2E_LOG" <<'PY_END'
+import json, sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+rows = [json.loads(line) for line in path.read_text().splitlines()]
+total = 17 + 38
+if len(rows) != total or len({row["step"] for row in rows}) != total:
+    raise SystemExit(f"expected {total} distinct checks, got {len(rows)} rows")
+for row in rows:
+    if row["verdict"] != "pass" or (row["exit_code"] and row["before"] != row["after"]):
+        raise SystemExit(f"failed step {row['step']}")
+    row["denominator"] = total
+path.write_text("".join(json.dumps(row, sort_keys=True) + "\n" for row in rows))
+PY_END
 echo "wp08_forecast_m0: ALL STEPS PASSED ($E2E_LOG)"

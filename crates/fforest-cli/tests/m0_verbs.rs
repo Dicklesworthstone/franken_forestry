@@ -1104,7 +1104,7 @@ fn forecast_m0_adapters_call_verbs() {
     use fforest_core::data_contract::{
         Cadence, EvidenceMethod, OutcomeVintageRule, OutcomeProductRecord, ResolverSourceSpec,
     };
-    use fforest_core::ids::{InputManifestDigest, PersonId, ReleaseId, RoleId, SeriesId, SessionId};
+    use fforest_core::ids::{PersonId, ReleaseId, RoleId, SeriesId, SessionId};
     use fforest_core::sha256::sha256;
     use fforest_core::snapshot::Snapshot;
     use fforest_core::time::{TimeInterval, VintageRef};
@@ -1115,9 +1115,9 @@ fn forecast_m0_adapters_call_verbs() {
         LocalGitReceiveSubmitter, MIRROR_ROLE, StagedSnapshotBundle, import_snapshot,
     };
     use fforest_ledger::forecast_registry::verbs::{
-        DueRequest, LedgerRequest, RegisterRequest, ResolveRequest, commit_study_json, due, ledger,
-        parse_baseline_token, parse_question_arg, parse_rule_arg, question_id_of, register,
-        resolve, resolve_question_arg, save_store_questions, save_store_resolvers,
+        BaselineSpec, DueRequest, LedgerRequest, RegisterRequest, ResolveRequest,
+        commit_study_json, due, ledger, parse_question_arg, parse_rule_arg, question_id_of,
+        register, resolve, resolve_question_arg, save_store_questions, save_store_resolvers,
     };
     use fforest_ledger::ledger::store::{StorageModel, StoreOptions};
     use fforest_ledger::witness::{WitnessKeyRow, WitnessKeys, synthetic_keypair};
@@ -1214,7 +1214,82 @@ fn forecast_m0_adapters_call_verbs() {
     commit_study_json(&mut reg, study_json.as_bytes(), owner).unwrap();
 
     let dist_json = r#"{"Closed":{"Normal":{"mu":32,"sd":2}}}"#;
-    let info_hex = Digest32::derive("FMT-BOOTCHAIN-1/info", b"[]").to_hex();
+    // Exercise a real witnessed historical value, separately from the outcome.
+    let import_value = |reg: &mut FcstRegistry, start, end, value, day, release: &str| {
+        let payload = SnapshotPayload {
+            rows: vec![SnapshotOutcomeRow {
+                series: SeriesId("tx.ttpt.pine_saw".into()),
+                valid: TimeInterval::new(t(start), t(end)).unwrap(),
+                product: OutcomeProductRecord {
+                    product_id: "ttpt-pine-saw".into(),
+                    source_key: "tx.tfs.ttpt".into(),
+                    method: EvidenceMethod::AdministrativeReport,
+                    measurand: MeasurandId::new(
+                        QuantityKind::Price,
+                        MethodEditionId::new("ttpt-v1").unwrap(),
+                        BasisSet::new(),
+                    )
+                    .unwrap(),
+                    evalid: None,
+                },
+                row_state: RowState::Emitted,
+                value: Some(ExactQty::new(value, 0, MeasUnit(1))),
+                auction_status: None,
+                auction_price: None,
+                origin: Principal::Human {
+                    person: PersonId("mirror".into()),
+                    role: RoleId(MIRROR_ROLE.into()),
+                },
+            }],
+        };
+        let blob = payload.p8_bytes().unwrap();
+        let pub_bounds = TimeBounds::new(
+            t(day),
+            t(day),
+            TimeEvidence {
+                source: TimeSource::Mirror,
+                receipt: None,
+            },
+        )
+        .unwrap();
+        let snap = Snapshot::new(
+            SourceId("tx.tfs.ttpt".into()),
+            VintageRef {
+                source: SourceId("tx.tfs.ttpt".into()),
+                tag: release.into(),
+            },
+            ReleaseId(release.into()),
+            pub_bounds,
+            sha256(&blob),
+            t(day),
+            sha256(b"terms-v1"),
+            Principal::Human {
+                person: PersonId("mirror".into()),
+                role: RoleId(MIRROR_ROLE.into()),
+            },
+        )
+        .unwrap();
+        let snap_id = snap.id();
+        let digest = sha256(&blob);
+        let bundle = StagedSnapshotBundle {
+            snapshot_bytes: snap.p8_bytes(),
+            publisher_blob: blob,
+            mirror_receipt: None,
+        };
+        let submitter = LocalGitReceiveSubmitter {
+            seed,
+            commit_id: "0123456789abcdef0123456789abcdef01234567".into(),
+            refname: "refs/heads/snap".into(),
+            received: t(day),
+        };
+        let h = reg.expected_head().unwrap();
+        import_snapshot(reg, &bundle, snap_id, h, &submitter).unwrap();
+        digest
+    };
+    let history = import_value(&mut reg, -60, 0, 37, 5, "2026-01");
+    let info =
+        fforest_ledger::forecast_registry::inputs::retain_info_set(&store_dir, &[history]).unwrap();
+    let info_hex = info.0.to_hex();
     let proc_hex = Digest32([0x44; 32]).to_hex();
     let store_str = store_dir.to_str().unwrap().to_owned();
     let clock_us = clock_t.as_micros().to_string();
@@ -1261,17 +1336,10 @@ fn forecast_m0_adapters_call_verbs() {
         question: q_arg.clone(),
         dist_json: dist_json.into(),
         rule: parse_rule_arg("strict").unwrap(),
-        baseline: Some(
-            parse_baseline_token(
-                "persistence",
-                ExactQty::new(1, 0, MeasUnit(1)),
-                &SeriesId("tx.ttpt.pine_saw".into()),
-            )
-            .unwrap(),
-        ),
+        baseline: Some(BaselineSpec::FromInputs("persistence".into())),
         lead: None,
         procedure: Digest32([0x44; 32]),
-        info_set: InputManifestDigest(Digest32::derive("FMT-BOOTCHAIN-1/info", b"[]")),
+        info_set: info,
         status_p: None,
         dry_run: true,
         known_questions: known_qs.clone(),
@@ -1301,6 +1369,16 @@ fn forecast_m0_adapters_call_verbs() {
         )
     });
     assert_eq!(cli_reg.exit, 0, "{}", cli_reg.stderr);
+    let index = reg.build_index().unwrap();
+    let records = index
+        .query(|cells| cells[&fforest_core::ids::CELL_FCST].registrations.clone())
+        .value;
+    assert_eq!(records.len(), 2);
+    assert_eq!(records[1].record.baselines, vec![records[0].id]);
+    assert_eq!(records[0].record.info_set, info);
+    assert!(matches!(&records[0].record.dist,
+        fforest_claim::claim::representation::Representation::Closed(fforest_core::units::DistSpec::Dirac{at,..})
+        if *at == ExactQty::new(37, 0, MeasUnit(1))));
     let mut lib_reg_live_req = lib_reg_req;
     lib_reg_live_req.dry_run = false;
     let lib_reg_live = register(&mut reg, &lib_reg_live_req, Some(caller)).unwrap();
@@ -1353,73 +1431,7 @@ fn forecast_m0_adapters_call_verbs() {
     assert_eq!(cli_led.stdout.strip_suffix(b"\n").unwrap(), lib_led.as_slice());
 
     // 4. forecast resolve (--dry-run + --confirm) exact P-8 byte parity with verbs::resolve.
-    let payload = SnapshotPayload {
-        rows: vec![SnapshotOutcomeRow {
-            series: SeriesId("tx.ttpt.pine_saw".into()),
-            valid: TimeInterval::new(t(30), t(90)).unwrap(),
-            product: OutcomeProductRecord {
-                product_id: "ttpt-pine-saw".into(),
-                source_key: "tx.tfs.ttpt".into(),
-                method: EvidenceMethod::AdministrativeReport,
-                measurand: MeasurandId::new(
-                    QuantityKind::Price,
-                    MethodEditionId::new("ttpt-v1").unwrap(),
-                    BasisSet::new(),
-                )
-                .unwrap(),
-                evalid: None,
-            },
-            row_state: RowState::Emitted,
-            value: Some(ExactQty::new(33, 0, MeasUnit(1))),
-            auction_status: None,
-            auction_price: None,
-            origin: Principal::Human {
-                person: PersonId("mirror".into()),
-                role: RoleId(MIRROR_ROLE.into()),
-            },
-        }],
-    };
-    let blob = payload.p8_bytes().unwrap();
-    let pub_bounds = TimeBounds::new(
-        t(100),
-        t(100),
-        TimeEvidence {
-            source: TimeSource::Mirror,
-            receipt: None,
-        },
-    )
-    .unwrap();
-    let snap = Snapshot::new(
-        SourceId("tx.tfs.ttpt".into()),
-        VintageRef {
-            source: SourceId("tx.tfs.ttpt".into()),
-            tag: "2026-04".into(),
-        },
-        ReleaseId("2026-04".into()),
-        pub_bounds,
-        sha256(&blob),
-        t(100),
-        sha256(b"terms-v1"),
-        Principal::Human {
-            person: PersonId("mirror".into()),
-            role: RoleId(MIRROR_ROLE.into()),
-        },
-    )
-    .unwrap();
-    let snap_id = snap.id();
-    let bundle = StagedSnapshotBundle {
-        snapshot_bytes: snap.p8_bytes(),
-        publisher_blob: blob,
-        mirror_receipt: None,
-    };
-    let submitter = LocalGitReceiveSubmitter {
-        seed,
-        commit_id: "0123456789abcdef0123456789abcdef01234567".into(),
-        refname: "refs/heads/snap".into(),
-        received: t(100),
-    };
-    let h = reg.expected_head().unwrap();
-    import_snapshot(&mut reg, &bundle, snap_id, h, &submitter).unwrap();
+    import_value(&mut reg, 30, 90, 33, 100, "2026-04");
 
     let cli_res_dry = fforest_cli::with_test_env(&env_vars, || {
         invoke(

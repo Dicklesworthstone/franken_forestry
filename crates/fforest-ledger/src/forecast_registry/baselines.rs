@@ -51,6 +51,51 @@ pub fn check_same_tx_baselines(
     Ok(())
 }
 
+/// Prepare the exact FMT-CAS-1 identity without provisioning a writable store.
+pub(super) struct Basis {
+    pub root: Digest32,
+    bytes: Vec<u8>,
+}
+impl Basis {
+    pub fn new(doc: fforest_core::canonical::Value) -> Result<Self, Refusal> {
+        let bytes = canonical::encode(&doc)
+            .map_err(|_| Refusal::at(REF_218, "forecast.baseline.encode").expect("218"))?;
+        let root = fforest_core::cas::root(&bytes)
+            .map_err(|_| Refusal::at(REF_218, "forecast.baseline.root").expect("218"))?;
+        Ok(Self { root, bytes })
+    }
+    pub fn store(&self, cas: &mut CasStore) -> Result<Digest32, Refusal> {
+        let obj = cas
+            .put_bytes(&self.bytes)
+            .map_err(|_| Refusal::at(REF_218, "forecast.baseline.cas_put").expect("218"))?;
+        if self.root != obj.root {
+            return Err(Refusal::at(REF_218, "forecast.baseline.root_mismatch").expect("218"));
+        }
+        Ok(obj.root)
+    }
+}
+
+pub(super) fn carry_basis(
+    source: &SourceId,
+    cadence: Option<Cadence>,
+    carry_rule: &str,
+) -> Result<Basis, Refusal> {
+    Basis::new(match cadence {
+        None => obj([
+            ("carry_rule", carry_rule.to_string().to_value()),
+            ("kind", "persistence".to_string().to_value()),
+            ("source", source.to_value()),
+        ]),
+        Some(c) => obj([
+            ("cadence", c.to_value()),
+            ("carry_rule", carry_rule.to_string().to_value()),
+            ("kind", "seasonal-naive".to_string().to_value()),
+            ("season_lag_cuts", (c.periods_per_year() as u64).to_value()),
+            ("source", source.to_value()),
+        ]),
+    })
+}
+
 /// Store a canonical P-8 carry-rule + source basis document in main's CAS and build an explicit
 /// `DistSpec::Dirac` persistence baseline that passes `239` (B3D-WP-08-35, B3D-WP-08-37).
 pub fn build_persistence_dirac(
@@ -59,19 +104,9 @@ pub fn build_persistence_dirac(
     source: &SourceId,
     carry_rule: &str,
 ) -> Result<DistSpec, Refusal> {
-    let doc = obj([
-        ("carry_rule", carry_rule.to_string().to_value()),
-        ("kind", "persistence".to_string().to_value()),
-        ("source", source.to_value()),
-    ]);
-    let bytes = canonical::encode(&doc)
-        .map_err(|_| Refusal::at(REF_218, "forecast.baseline.persistence_basis").expect("218"))?;
-    let stored = cas
-        .put_bytes(&bytes)
-        .map_err(|_| Refusal::at(REF_218, "forecast.baseline.cas_put").expect("218"))?;
     Ok(DistSpec::Dirac {
         at: last_eligible,
-        basis: stored.root,
+        basis: carry_basis(source, None, carry_rule)?.store(cas)?,
     })
 }
 
@@ -85,22 +120,9 @@ pub fn build_seasonal_naive_dirac(
     cadence: Cadence,
     carry_rule: &str,
 ) -> Result<DistSpec, Refusal> {
-    let lag_cuts = cadence.periods_per_year() as u64;
-    let doc = obj([
-        ("cadence", cadence.to_value()),
-        ("carry_rule", carry_rule.to_string().to_value()),
-        ("kind", "seasonal-naive".to_string().to_value()),
-        ("season_lag_cuts", lag_cuts.to_value()),
-        ("source", source.to_value()),
-    ]);
-    let bytes = canonical::encode(&doc)
-        .map_err(|_| Refusal::at(REF_218, "forecast.baseline.seasonal_basis").expect("218"))?;
-    let stored = cas
-        .put_bytes(&bytes)
-        .map_err(|_| Refusal::at(REF_218, "forecast.baseline.cas_put").expect("218"))?;
     Ok(DistSpec::Dirac {
         at: one_season_earlier,
-        basis: stored.root,
+        basis: carry_basis(source, Some(cadence), carry_rule)?.store(cas)?,
     })
 }
 

@@ -290,6 +290,227 @@ fn stage_hist_snapshot(reg: &mut FcstRegistry) -> fforest_core::ids::Sha256 {
     sha
 }
 
+fn publish(
+    reg: &mut FcstRegistry,
+    q: &Question,
+    release: &str,
+    blob: Vec<u8>,
+    day: i64,
+) -> fforest_core::ids::Sha256 {
+    let digest = sha256(&blob);
+    let snap = Snapshot::new(
+        q.source.clone(),
+        VintageRef {
+            source: q.source.clone(),
+            tag: release.into(),
+        },
+        ReleaseId(release.into()),
+        bounds(t(day), TimeSource::Mirror),
+        digest,
+        t(day),
+        sha256(b"terms-v1"),
+        mirror_principal(),
+    )
+    .unwrap();
+    let bundle = StagedSnapshotBundle {
+        snapshot_bytes: snap.p8_bytes(),
+        publisher_blob: blob,
+        mirror_receipt: None,
+    };
+    let submitter = LocalGitReceiveSubmitter {
+        seed: WITNESS_SEED,
+        commit_id: COMMIT_HEX.into(),
+        refname: "refs/heads/snap".into(),
+        received: t(day),
+    };
+    let h = reg.expected_head().unwrap();
+    assert!(
+        import_snapshot(reg, &bundle, snap.id(), h, &submitter)
+            .unwrap()
+            .witness
+            .is_some()
+    );
+    digest
+}
+
+fn observation(q: &Question, start: i64, end: i64, value: i128, unit: u16) -> Vec<u8> {
+    SnapshotPayload {
+        rows: vec![SnapshotOutcomeRow {
+            series: q.series.clone(),
+            valid: TimeInterval::new(t(start), t(end)).unwrap(),
+            product: OutcomeProductRecord {
+                product_id: q.series.as_str().into(),
+                source_key: q.source.as_str().into(),
+                method: EvidenceMethod::AdministrativeReport,
+                measurand: measurand(),
+                evalid: None,
+            },
+            row_state: RowState::Emitted,
+            value: Some(ExactQty::new(value, 0, MeasUnit(unit.into()))),
+            auction_status: None,
+            auction_price: None,
+            origin: mirror_principal(),
+        }],
+    }
+    .p8_bytes()
+    .unwrap()
+}
+
+fn baseline_inputs(reg: &mut FcstRegistry) -> Value {
+    use fforest_ledger::forecast_registry::inputs::retain_info_set;
+    let q = q_ttpt();
+    let p = q_ppi();
+    let last = publish(reg, &q, "last", observation(&q, -60, 0, 37, 1), 5);
+    let past = publish(
+        reg,
+        &q,
+        "prior-year",
+        observation(&q, -335, -275, 29, 1),
+        -270,
+    );
+    let ppi = publish(
+        reg,
+        &p,
+        "ppi-year",
+        observation(&p, -335, -305, 207, 1),
+        -300,
+    );
+    let conflict = publish(
+        reg,
+        &q,
+        "wrong-unit",
+        observation(&q, -120, -60, 30, 2),
+        -54,
+    );
+    let alternate = publish(reg, &q, "alternate", observation(&q, -60, 0, 38, 1), 5);
+    let record = reg
+        .fill_from_study(
+            &q,
+            Representation::Closed(DistSpec::Normal { mu: 41.0, sd: 3.0 }),
+            RegistrationRule::Strict,
+            vec![],
+            Principal::Reference {
+                institution: fforest_core::ids::InstitutionId("published".into()),
+                series: q.series.clone(),
+            },
+            Digest32([0xa5; 32]),
+            InputManifestDigest(Digest32::derive(FORMAT_BOOTCHAIN_INFO, b"[]")),
+            None,
+        )
+        .unwrap();
+    let reference = publish(
+        reg,
+        &q,
+        "institution",
+        fforest_verify::forecast::encode_v2(&record).unwrap(),
+        6,
+    );
+    let keep = |mut hashes: Vec<_>| {
+        hashes.sort();
+        retain_info_set(reg.base(), &hashes).unwrap().to_value()
+    };
+    obj([
+        ("alternate", keep(vec![alternate, past, ppi, reference])),
+        ("ambiguous", keep(vec![last, alternate])),
+        ("conflict", keep(vec![last, conflict])),
+        ("empty", keep(vec![])),
+        ("gap", keep(vec![last])),
+        ("info", keep(vec![last, past, ppi, reference])),
+        ("question", question_id(&q).to_value()),
+    ])
+}
+
+// Deliberately construct records through the explicit library path. The CLI
+// should never register these as historical carries. Its reader must still
+// distinguish an unavailable input from the known empty set after a restart.
+fn evidence_controls(reg: &mut FcstRegistry) -> Value {
+    use fforest_ledger::forecast_registry::inputs::retain_info_set;
+    use fforest_ledger::forecast_registry::verbs::{
+        BaselineSpec, QuestionArg, RegisterRequest, register,
+    };
+    let q = q_ttpt();
+    let late = observation(&q, -60, 0, 43, 1);
+    let stale = publish(reg, &q, "post-cut", observation(&q, -60, 0, 46, 1), 12);
+    let cases = [
+        ("proof_empty", retain_info_set(reg.base(), &[]).unwrap()),
+        ("proof_unknown", InputManifestDigest(Digest32([0xcd; 32]))),
+        ("proof_late", retain_info_set(reg.base(), &[sha256(&late)]).unwrap()),
+        ("proof_post_cut", retain_info_set(reg.base(), &[stale]).unwrap()),
+    ];
+    for (_, info_set) in &cases {
+        let req = RegisterRequest {
+            question: QuestionArg::Spec(q.clone()),
+            dist_json: r#"{"Closed":{"Normal":{"mu":32,"sd":2}}}"#.into(),
+            rule: RegistrationRule::Strict,
+            baseline: Some(BaselineSpec::Persistence {
+                last_eligible: ExactQty::new(37, 0, MeasUnit(1)),
+            }),
+            lead: None,
+            procedure: Digest32([0x87; 32]),
+            info_set: *info_set,
+            status_p: None,
+            dry_run: false,
+            known_questions: BTreeMap::new(),
+        };
+        register(reg, &req, Some(owner())).unwrap();
+    }
+    publish(reg, &q, "imported-too-late", late, 8);
+    obj(cases.map(|(k, v)| (k, v.to_value())))
+}
+
+// Decode the committed transaction with the ledger and CAS readers, independently
+// of the register/ledger CLI response and baseline selection code.
+fn inspect(store: &Path) -> Value {
+    use fforest_core::ids::CELL_FCST;
+    use fforest_ledger::ledger::{RecordKind, store::CellJournal};
+    let journal = CellJournal::open(
+        store,
+        CELL_FCST,
+        public_real_world(),
+        StoreOptions {
+            storage_model: StorageModel::ReadOnly,
+            ..StoreOptions::default()
+        },
+    )
+    .unwrap();
+    let cas = CasStore::open(store).unwrap();
+    let mut rows = Vec::new();
+    for row in journal.records().unwrap() {
+        if row.kind != RecordKind::Registration {
+            continue;
+        }
+        let body = cas.get(row.body, 16 * 1024 * 1024).unwrap();
+        let (id, rec, boot) =
+            fforest_ledger::forecast_registry::decode_registration_body(&body).unwrap();
+        let mut qty = Value::Null;
+        let mut vintage = Value::Null;
+        if let Representation::Closed(DistSpec::Dirac { at, basis }) = &rec.dist {
+            qty = Value::Int(at.mantissa);
+            let doc = canonical::decode(&cas.get(*basis, 16 * 1024 * 1024).unwrap()).unwrap();
+            vintage = doc.get("vintage").cloned().unwrap_or(Value::Null);
+        }
+        let dist = rec.dist.to_canonical_value().unwrap();
+        let hash = Digest32::derive("FMT-FCST-2/dist", &canonical::encode(&dist).unwrap());
+        rows.push(obj([
+            ("at", qty),
+            ("author", rec.author.to_value()),
+            ("baselines", rec.baselines.to_value()),
+            ("boot", Value::Bool(boot.is_some())),
+            ("dist", dist),
+            ("dist_digest", hash.to_value()),
+            ("id", id.to_value()),
+            ("info", rec.info_set.to_value()),
+            ("question", rec.question.to_value()),
+            ("seq", row.seq.to_value()),
+            ("vintage", vintage),
+        ]));
+    }
+    obj([
+        ("head", journal.anchor().unwrap().to_value()),
+        ("records", Value::Array(rows)),
+    ])
+}
+
 fn build_chain_dir(
     reg: &mut FcstRegistry,
     chain_dir: &Path,
@@ -319,7 +540,19 @@ fn build_chain_dir(
     let info_shas = if mode == "info_unsnapshotted" {
         vec![sha256(b"never-imported-snapshot")]
     } else {
-        vec![hist_sha]
+        if mode == "import_golden" {
+            let notice = canonical::encode(&obj([
+                ("lot_date", t(40).to_value()),
+                ("question", question_id(&q_auc).to_value()),
+                ("series", q_auc.series.to_value()),
+            ]))
+            .unwrap();
+            let mut ids = vec![hist_sha, publish(reg, &q_auc, "lot-notice", notice, 5)];
+            ids.sort();
+            ids
+        } else {
+            vec![hist_sha]
+        }
     };
     let info_bytes = encode_info_set_file(&info_shas).unwrap();
     let info_dig = Digest32::derive(FORMAT_BOOTCHAIN_INFO, &info_bytes);
@@ -527,6 +760,72 @@ fn main() -> ExitCode {
     let store = work.join("store");
 
     match step {
+        "sign_head" => {
+            use fforest_core::ids::CELL_FCST;
+            use fforest_ledger::{
+                ledger::store::CellJournal,
+                witness::{self, WitnessReceipt, prepare_witness_record},
+            };
+            let reg = open_store(&store);
+            let mut journal = CellJournal::open(
+                &store,
+                CELL_FCST,
+                public_real_world(),
+                reg.options().clone(),
+            )
+            .unwrap();
+            let head = journal.head().unwrap().unwrap();
+            let anchor = journal.anchor().unwrap();
+            let manifest = witness::head_manifest(&anchor);
+            let token = GitReceiveToken::sign_with_seed(
+                &WITNESS_SEED,
+                manifest,
+                COMMIT_HEX,
+                REFNAME,
+                t(15),
+            )
+            .unwrap();
+            let receipt = WitnessReceipt {
+                head: anchor.clone(),
+                manifest,
+                witness: WitnessKind::GitReceive,
+                token: token.encode().unwrap(),
+                at: bounds(t(15), TimeSource::Witness),
+            };
+            let mut cas = CasStore::open(&store).unwrap();
+            let (_, rec) = prepare_witness_record(
+                &mut cas,
+                &receipt,
+                CELL_FCST,
+                head.epoch(),
+                head.seq() + 1,
+                head.digest(),
+            )
+            .unwrap();
+            journal
+                .append(head.expected(), &anchor, &[rec], |_| Ok(()))
+                .unwrap();
+            println!("{}", head.seq());
+            ExitCode::SUCCESS
+        }
+        "evidence" | "stage_inputs" | "inspect" | "future" => {
+            let value = match step {
+                "inspect" => inspect(&store),
+                "evidence" => evidence_controls(&mut open_store(&store)),
+                "stage_inputs" => baseline_inputs(&mut open_store(&store)),
+                _ => {
+                    let q = q_ttpt();
+                    let mut reg = open_store(&store);
+                    let future = publish(&mut reg, &q, "future", observation(&q, 0, 25, 99, 1), 26);
+                    future.to_value()
+                }
+            };
+            println!(
+                "{}",
+                String::from_utf8(canonical::encode(&value).unwrap()).unwrap()
+            );
+            ExitCode::SUCCESS
+        }
         "study_commit" => {
             let mut reg = open_store(&store);
             save_store_resolvers(&store, &m0_resolvers()).unwrap();

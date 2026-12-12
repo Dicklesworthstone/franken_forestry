@@ -806,7 +806,7 @@ fn gate_eligible_computed_and_amend_refuses_223() {
         &q,
         RegistrationRule::Availability,
         32.0,
-        InputManifestDigest(d(5)),
+        InputManifestDigest(super::bootchain::info_set_digest(&[]).unwrap()),
     );
     let h0 = reg.expected_head().unwrap();
     let ids = reg
@@ -2328,6 +2328,52 @@ fn bd281_final_revision_at_horizon_preserves_first_availability() {
 // ================================================================================================
 
 #[test]
+fn late_input_cannot_be_rescued_by_paging_or_an_injected_map() {
+    let dir = ScratchDir::new("bd282-after-batch");
+    let mut reg = open_reg(&dir, public_real_world());
+    let q = ttpt_question();
+    let blob = b"historical input".to_vec();
+    let info = super::inputs::retain_info_set(reg.base(), &[sha256(&blob)]).unwrap();
+    let (b, c) = make_candidate_and_baseline(&reg, &q, RegistrationRule::Availability, 32.0, info);
+    let h = reg.expected_head().unwrap();
+    reg.register(
+        RegistrationBatch {
+            records: vec![b, c],
+            questions: BTreeMap::new(),
+        },
+        h,
+    )
+    .unwrap();
+    let (bundle, id) = make_staged_snapshot(
+        "tx.tfs.ttpt",
+        "2025-HIST",
+        bounds(ts(2025, 11, 1), ts(2025, 11, 1), TimeSource::Publisher),
+        human_mirror(),
+        blob,
+    );
+    let h = reg.expected_head().unwrap();
+    import_snapshot(&mut reg, &bundle, id, h, &WitnessOutage).unwrap();
+    append_head_witness(
+        &mut reg,
+        ts(2025, 12, 20),
+        WitnessKind::GitReceive,
+        false,
+        false,
+    );
+    let mut claimed = InfoSetSnapshots::default();
+    claimed.snapshots_by_info_set.insert(info, vec![]);
+    for seq in [&[1_u64][..], &[2][..], &[2, 1][..]] {
+        for roster in [&InfoSetSnapshots::default(), &claimed] {
+            let result = batch_eligibility(&reg, seq, Some(ts(2026, 4, 1)), roster).unwrap();
+            assert!(result.witness_bounds.is_some());
+            assert!(
+                matches!(result.eligibility, Eligibility::Ineligible(r) if r.code() == REF_225)
+            );
+        }
+    }
+}
+
+#[test]
 fn bd282_eligibility_real_shadow_replay_sim_and_attacks() {
     // 1. Real world: outage (225) -> valid GitReceive before availability (Eligible) -> late (225)
     //    -> overlap (225) -> earliest_availability_over_batch (225) -> later_vintage_resolution_225.
@@ -2339,7 +2385,7 @@ fn bd282_eligibility_real_shadow_replay_sim_and_attacks() {
         &q,
         RegistrationRule::Availability,
         32.0,
-        InputManifestDigest(d(0x80)),
+        InputManifestDigest(super::bootchain::info_set_digest(&[]).unwrap()),
     );
     let h0 = reg.expected_head().unwrap();
     reg.register(
@@ -2397,7 +2443,10 @@ fn bd282_eligibility_real_shadow_replay_sim_and_attacks() {
     let mut boot_info = InfoSetSnapshots::default();
     boot_info.boot_receipts.insert(1, boot_receipt);
     let r_boot = batch_eligibility(&reg, &[1, 2], Some(ts(2025, 12, 1)), &boot_info).unwrap();
-    assert_eq!(r_boot.eligibility, Eligibility::Eligible);
+    // A caller-provided token cannot replace the actual committed receipt.
+    // The signed, imported boot chain has its own positive test.
+    assert!(matches!(r_boot.eligibility, Eligibility::Ineligible(r) if r.code()==REF_225));
+    assert_eq!(r_boot.witness_bounds, Some(receipt.at));
 
     // 2. manifest_mismatch_225 (step c), bad_token_225 (step d), rfc3161_not_admitted_m0_225, harness_virtual_on_real_225
     for (tag, kind, bad_sig, bad_man) in [
@@ -2477,8 +2526,10 @@ fn bd282_eligibility_real_shadow_replay_sim_and_attacks() {
     let h1 = r3.expected_head().unwrap();
     import_snapshot(&mut r3, &b_in, s_in, h1, &WitnessOutage).unwrap();
 
-    let info_dig = InputManifestDigest(d(0x82));
-    let (bb, cc) = make_candidate_and_baseline(&r3, &q, RegistrationRule::Availability, 32.0, info_dig);
+    let info_dig =
+        super::inputs::retain_info_set(r3.base(), &[sha256(&b_in.publisher_blob)]).unwrap();
+    let (bb, cc) =
+        make_candidate_and_baseline(&r3, &q, RegistrationRule::Availability, 32.0, info_dig);
     let h2 = r3.expected_head().unwrap();
     r3.register(
         RegistrationBatch {
@@ -2577,7 +2628,7 @@ fn bd282_eligibility_real_shadow_replay_sim_and_attacks() {
         &q,
         RegistrationRule::Availability,
         32.0,
-        InputManifestDigest(d(0x84)),
+        InputManifestDigest(super::bootchain::info_set_digest(&[]).unwrap()),
     );
     let hsh = r_sh.expected_head().unwrap();
     r_sh.register(

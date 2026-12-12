@@ -8,7 +8,9 @@
 pub mod baselines;
 pub mod bootchain;
 pub mod eligibility;
+pub mod inputs;
 pub mod resolve;
+mod selection;
 pub mod snapshot_import;
 pub mod verbs;
 
@@ -172,6 +174,26 @@ impl FcstRegistry {
     pub fn open(
         base: impl AsRef<Path>,
         world: WorldKind,
+        options: StoreOptions,
+    ) -> Result<Self, Refusal> {
+        let reg = Self::open_existing(base, world, options)?;
+        // Ensure genesis exists on CELL-FCST when storage is writable.
+        let mut fcst = reg.open_fcst_journal()?;
+        if fcst.head().map_err(map_store_err_to_refusal)?.is_none()
+            && !matches!(
+                reg.options.storage_model,
+                crate::ledger::store::StorageModel::ReadOnly
+            )
+        {
+            fcst.genesis().map_err(map_store_err_to_refusal)?;
+        }
+        Ok(reg)
+    }
+
+    /// Attach to a registry without creating a ledger on a read or rejected request.
+    pub fn open_existing(
+        base: impl AsRef<Path>,
+        world: WorldKind,
         mut options: StoreOptions,
     ) -> Result<Self, Refusal> {
         options
@@ -200,13 +222,7 @@ impl FcstRegistry {
             witness_keys: WitnessKeys::default(),
             ledger_clock,
         };
-        // Ensure genesis exists on CELL-FCST when storage is writable.
-        let mut fcst = reg.open_fcst_journal()?;
-        if fcst.head().map_err(map_store_err_to_refusal)?.is_none()
-            && !matches!(reg.options.storage_model, crate::ledger::store::StorageModel::ReadOnly)
-        {
-            fcst.genesis().map_err(map_store_err_to_refusal)?;
-        }
+        reg.open_fcst_journal()?;
         Ok(reg)
     }
 
@@ -556,6 +572,22 @@ impl FcstRegistry {
         });
         if all_already_present.value {
             return Ok(encoded.into_iter().map(|(id, _, _)| id).collect());
+        }
+
+        self.open_fcst_journal()?
+            .check_write_admission()
+            .map_err(map_store_err_to_refusal)?;
+        if self.expected_head()? != expected {
+            return Err(Refusal::at(
+                fforest_core::refusal::REF_238,
+                "forecast.register.changed_head",
+            )
+            .expect("238"));
+        }
+        for (_, _, rec) in &encoded {
+            if let Some(q) = batch.questions.get(&rec.question) {
+                inputs::retain(self.base(), "questions", rec.question.0, &q.p8_bytes())?;
+            }
         }
 
         // Step 7: Store all bodies in CAS durably, build single CELL-FCST batch (enforcing 235),

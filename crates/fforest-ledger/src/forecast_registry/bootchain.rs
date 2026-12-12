@@ -767,6 +767,14 @@ pub fn import_observed(
     let mut stored_info: BTreeSet<Digest32> = BTreeSet::new();
     for fl in &forecast_lines {
         if stored_info.insert(fl.sans_world.info_set.0) {
+            // The CAS root and FMT-BOOTCHAIN-1/info digest are different.
+            // Keep the checked preimage addressable by the committed key.
+            super::inputs::retain(
+                reg.base(),
+                "info",
+                fl.sans_world.info_set.0,
+                &fl.info_file_bytes,
+            )?;
             let obj = cas
                 .put_bytes(&fl.info_file_bytes)
                 .map_err(|_| ref_218("bootchain.cas_put_info"))?;
@@ -968,6 +976,14 @@ pub fn import_observed(
 
         let mut batch_imported: Vec<ImportedBootForecast> = Vec::with_capacity(prepared.len());
         for (fl, covering, fid, v2_bytes, full_rec) in prepared {
+            if let Some(q) = opts.questions.and_then(|qs| qs.get(&full_rec.question)) {
+                if fforest_verify::forecast::question_id(q) != full_rec.question
+                    || q.target_window() != full_rec.window
+                {
+                    return Err(ref_218("bootchain.question_mismatch"));
+                }
+                super::inputs::retain(reg.base(), "questions", full_rec.question.0, &q.p8_bytes())?;
+            }
             let v2_obj = cas
                 .put_bytes(&v2_bytes)
                 .map_err(|_| ref_218("bootchain.commit.cas_put_v2"))?;

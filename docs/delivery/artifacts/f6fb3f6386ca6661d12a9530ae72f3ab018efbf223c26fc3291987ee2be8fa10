@@ -1,0 +1,421 @@
+2026-12-11 EST. Stand compilation and synthetic comparison.
+Flow repair e52c986ab480f2ef1d6b72caf172b41d19226771
+Production and replay 3109253bbe38ef063352222b865e2b02fb134fab
+Thinning density ddfb7d8af8ff581f6a31bafe51fbea2ba2ebc437
+SHA-256 of tested Rust sources at ddfb7d8af8ff581f6a31bafe51fbea2ba2ebc437
+f53a171ca82ad39c3ffb90b5720177caaca7d23ceae29cd584da2a3f8212f4e7  crates/fforest-market/src/regime/compile.rs
+04026c63fc0edc1d811e23dd9b1f1979c36e5df2bba499e8ecdeff29f78491ce  crates/fforest-cli/src/forest.rs
+f0b22eeed14e82856778b38ddeeb73bd3e6b25eeb670fc6e59029311bc156c82  crates/fforest-cli/src/forest/physical.rs
+50bfc070b0f2cee23a35392a882095282d7cface0292ba7ee12d95e62c768bf8  crates/fforest-cli/tests/forest_verbs.rs
+32c6f5202cd0b56a3648449c32bc9aedd19f6b617bd05c9149524346f1a05226  crates/fforest-cli/examples/forest_stand/main.rs
+9d38df7b940857a702093737f859925dc15a64703882ff1c5abb2abc263dfb28  crates/fforest-cli/examples/forest_stand/fixture.rs
+Two added tests on the original compiler at 423ca2e. Expected failures, trj build 30149093326062135 exit 101.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --lib regime::compile::tests:: -- --nocapture
+test regime::compile::tests::two_species_plant_stages_two_records ... FAILED
+test regime::compile::tests::columns_regenerate_bitwise ... FAILED
+test result: FAILED. 16 passed; 2 failed; 0 ignored; 0 measured; 77 filtered out; finished in 0.01s
+assertion failed: (first.mortality.0[1] - expected_loss).abs() < 1e-10
+After e52c986. Earlier attempts on trj and ts1 had no available worker. No product test ran on those attempts.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --lib --tests --no-fail-fast -- --include-ignored --nocapture
+RCH vmi1156319 build 30149093326062151, exit 0.
+test result: ok. 96 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.39s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.78s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.11s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+Final market tests after the density sweep.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --lib --tests --no-fail-fast -- --include-ignored --nocapture
+RCH trj build 30149093326062175, exit 0.
+test result: ok. 97 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.84s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.54s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.66s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test regime::compile::tests::two_species_plant_stages_two_records ... ok
+test regime::compile::tests::graduation_transfers_survivors_without_fabricating_deaths ... ok
+test regime::compile::tests::columns_regenerate_bitwise ... ok
+test regime::compile::tests::thinning_support_preserves_strict_diameter_ties_and_release_bins ... ok
+CLI and example test on final product sources. Empty binary test target excluded from totals.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --lib --tests --example forest_stand --no-fail-fast -- --nocapture
+RCH ts1 build 30149093326062174, same-job recovery, exit 0, terminal ACK, source pair released and tree retired.
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.41s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.66s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.74s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+S1 unthinned, same opening. Replayed COL-f35c0ee3d12c0d3a44fb7a375da21c5e055f138bbae79180708a68210b2836d3.
+S1 at age 15, first balance in ft3/ac. Opening 2922.990165, accretion 104.303617, mortality 8.278913, thin 974.190304, storage 0.000061698, closing 2044.824626, residual 0.000e0. One event over two years. Replayed COL-9751a7deece5b511b91b685f7b96b2269cd233e4f1384563c5d4f9d81b9ad722.
+test process_projection_and_explanation_use_the_same_physical_run ... ok
+test refuse_mismatched_openings_horizons_and_units ... ok
+Example and separate process replay on the 3109253 sources, before the density optimization. The two IDs match the final CLI test above.
+cargo run -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-pair.py"]' -p fforest-cli --example forest_stand -- target/sim-stand-pair
+RCH trj build 30149093326062158, exit 0.
+PAIR {"column":"COL-9751a7deece5b511b91b685f7b96b2269cd233e4f1384563c5d4f9d81b9ad722","cut":"6ff68b577822cf8a7fdffed5f8a3ac0031fdce418f152479018067539f72771e","first_balance_ft3_per_ac":{"accretion":104.3036169533479,"closing":2044.8246263918413,"mortality":8.278912821058663,"opening":2922.9901647775037,"removals":974.190304216052,"storage_adjustment":0.00006169810058054281},"production":{"basis":{"belief":{"cut":"6ff68b577822cf8a7fdffed5f8a3ac0031fdce418f152479018067539f72771e","set":"9e561a207663841f87e12ada07f0def10339b293732cee1e2ba3acc639240e44","spec":"44756b05b2114ddff291f4eeb378618cc8043de7bd2b35123760ccc69e5aa875","stand":"S1"},"currency":{"Physical":"Cubic"},"horizon_y":2,"realization":0,"terminal_at":1830297600000000,"world":{"Sim":{"truth":{"family":"1212121212121212121212121212121212121212121212121212121212121212","sealed_classes":[],"sealer":"forest-test","seed_commit":"3434343434343434343434343434343434343434343434343434343434343434"},"world":"1111111111111111111111111111111111111111111111111111111111111111"}}},"by_product":[{"opening":0,"product":"Sawlog","removals":0,"standing":0},{"opening":2922.9901647775037,"product":"ChipNSaw","removals":974.190304216052,"standing":2142.0004957309616},{"opening":0,"product":"Panelwood","removals":0,"standing":0},{"opening":0,"product":"Pulpwood","removals":0,"standing":0},{"opening":0,"product":"Pelletwood","removals":0,"standing":0},{"opening":0,"product":"Biomass","removals":0,"standing":0}],"conversion":"native","opening":2922.9901647775037,"product_envelope":"454f19c9af1ffae6e0aefbade2d9f3b96f62fd5d0a3b83fe83641ad66dd35596","removals":974.190304216052,"standing":2142.0004957309616,"standing_plus_removals":3116.1907999470136,"unit":"ft3/ac"},"regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","store":"target/sim-stand-pair","thin_minus_unthinned_ft3_per_ac":{"removals":974.190304216052,"standing":-1051.4948769057155,"standing_plus_removals":-77.30457268966347},"unthinned":{"column":"COL-f35c0ee3d12c0d3a44fb7a375da21c5e055f138bbae79180708a68210b2836d3","production":{"basis":{"belief":{"cut":"6ff68b577822cf8a7fdffed5f8a3ac0031fdce418f152479018067539f72771e","set":"9e561a207663841f87e12ada07f0def10339b293732cee1e2ba3acc639240e44","spec":"44756b05b2114ddff291f4eeb378618cc8043de7bd2b35123760ccc69e5aa875","stand":"S1"},"currency":{"Physical":"Cubic"},"horizon_y":2,"realization":0,"terminal_at":1830297600000000,"world":{"Sim":{"truth":{"family":"1212121212121212121212121212121212121212121212121212121212121212","sealed_classes":[],"sealer":"forest-test","seed_commit":"3434343434343434343434343434343434343434343434343434343434343434"},"world":"1111111111111111111111111111111111111111111111111111111111111111"}}},"by_product":[{"opening":0,"product":"Sawlog","removals":0,"standing":0},{"opening":2922.9901647775037,"product":"ChipNSaw","removals":0,"standing":3193.495372636677},{"opening":0,"product":"Panelwood","removals":0,"standing":0},{"opening":0,"product":"Pulpwood","removals":0,"standing":0},{"opening":0,"product":"Pelletwood","removals":0,"standing":0},{"opening":0,"product":"Biomass","removals":0,"standing":0}],"conversion":"native","opening":2922.9901647775037,"product_envelope":"62340a1ac16f40331eb05e979fe4c186d7fc9c2a0d56eed195d7c1972457dfb6","removals":0,"standing":3193.495372636677,"standing_plus_removals":3193.495372636677,"unit":"ft3/ac"},"regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee"},"world":"sim:W-1111111111111111111111111111111111111111111111111111111111111111"}
+PAIR_REPEAT_REFUSED 15 unchanged files
+cargo run -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-pair-read.py"]' -p fforest-cli --bin fforest -- --help
+RCH trj build 30149093326062161, exit 0.
+GEOMETRY_OK COL-9751a7deece5b511b91b685f7b96b2269cd233e4f1384563c5d4f9d81b9ad722 {"accretion": 104.30361695334818, "closing": 2044.8246263918413, "mortality": 8.278912821058729, "opening": 2922.9901647775037, "reclass_in": 0, "reclass_out": 0, "removals": 974.190304216052, "storage_adjustment": 6.169810058054281e-05}
+GEOMETRY_OK COL-f35c0ee3d12c0d3a44fb7a375da21c5e055f138bbae79180708a68210b2836d3 {"accretion": 146.43315106822, "closing": 3057.046458721335, "mortality": 12.377110224162378, "opening": 2922.9901647775037, "reclass_in": 0, "reclass_out": 0, "removals": 0.0, "storage_adjustment": 0.00025309977354481816}
+PAIR_REOPEN_OK {"changed_opening": 3536.8180993807787, "files": 16, "legacy": "COL-c269ce972d48bf562f802d0743498c07bb2016ce4b18c2444fd53a36d3393bc9", "replays_unchanged": 3, "runs": [[true, 1, 2, 974.190304216052, 2044.8246263918413, 3019.0149306078933], [true, 2, 3, 974.190304216052, 2142.0004957309616, 3116.1907999470136], [true, 15, 16, 4473.760524249474, 0, 4473.760524249474], [true, 18, 19, 4473.760524249474, 0, 4473.760524249474], [false, 1, 2, 0, 3057.046458721335, 3057.046458721335], [false, 2, 3, 0, 3193.495372636677, 3193.495372636677], [false, 15, 16, 5169.462172264162, 0, 5169.462172264162], [false, 18, 19, 5169.462172264162, 0, 5169.462172264162]]}
+Each run reports thinning flag, years, witness count, cumulative removals, final standing volume, sum. Geometry was independently calculated from the stated synthetic inputs. Storage adjustment is signed packed minus projected stock. The unchanged numerical check applies before the adjustment. The CLI absolute residual check includes it.
+The 18-year run checks accounting with a zero terminal stand. Regenerate does not provide planting specifications. No second rotation, registered forecast, field calibration, pricing, certified ranking or independent gate record.
+Repeat the example from README in a fresh store. The test-only RCH runners below additionally checked repeat refusal and legacy compatibility. The reader used the 15 exported DEMOFILE rows and the unchanged historical column from 3eb9093.
+import base64, json, os, sys, tempfile, subprocess
+from pathlib import Path
+binary=str(Path(sys.argv[1]).resolve())
+with tempfile.TemporaryDirectory() as tmp:
+    os.chdir(tmp)
+    root=Path(sys.argv[2])
+    root.parent.mkdir()
+    command=[binary,str(root)]
+    result=subprocess.run(command,capture_output=True,text=True)
+    if result.returncode: raise RuntimeError(result.stderr)
+    data=json.loads(result.stdout)
+    assert data==json.loads((root/'example.json').read_text())
+    print('PAIR',result.stdout.strip(),flush=True)
+    assert data['column']!=data['unthinned']['column']
+    a=data['production']
+    b=data['unthinned']['production']
+    diff=data['thin_minus_unthinned_ft3_per_ac']
+    assert a['basis']==b['basis'] and a['opening']==b['opening']
+    assert a['standing']<b['standing'] and a['removals']>0 and b['removals']==0
+    assert a['unit']==b['unit']=='ft3/ac'
+    for key in ('standing','removals','standing_plus_removals'):
+        assert abs(a[key]-b[key]-diff[key])<1e-9
+    assert abs(diff['standing_plus_removals']-diff['standing']-diff['removals'])<1e-9
+    def snapshot():
+        return {str(f.relative_to(root)):f.read_bytes() for f in root.rglob('*') if f.is_file()}
+    before=snapshot()
+    again=subprocess.run(command,capture_output=True,text=True)
+    assert again.returncode!=0 and 'cannot create new directory' in again.stderr
+    assert before==snapshot()
+    print('PAIR_REPEAT_REFUSED',len(before),'unchanged files',flush=True)
+    for path,body in sorted(before.items()):
+        print("DEMOFILE",path,base64.b64encode(body).decode(),flush=True)
+import base64, json, math, struct, subprocess, sys, tempfile
+from pathlib import Path
+binary=str(Path(sys.argv[1]).resolve())
+with tempfile.TemporaryDirectory() as tmp:
+    root=Path(tmp)
+    for row in Path(__file__).with_suffix('.files').read_text().splitlines():
+        marker,rel,b64=row.split()
+        assert marker=='DEMOFILE' and not Path(rel).is_absolute() and '..' not in Path(rel).parts
+        f=root/rel
+        f.parent.mkdir(parents=True,exist_ok=True)
+        with f.open("xb") as out: out.write(base64.b64decode(b64,validate=True))
+    ids=json.loads((root/'example.json').read_bytes())
+    def run(*args):
+        p=subprocess.run([binary,'forest',*args,'--store',tmp,'--world',ids['world'],'--json'],text=True,capture_output=True,cwd=tmp)
+        if p.returncode: raise RuntimeError((p.returncode,p.stderr,p.stdout[:150]))
+        return json.loads(p.stdout)['payload']
+    def snapshot():
+        return {p:p.read_bytes() for p in root.rglob('*') if p.is_file()}
+    def explain(col):
+        return run("regime","explain",col)
+    def project(arm,years='2y'):
+        return run("growth","project","--stand","S1","--cut",ids['cut'],"--regime",arm["regime"],"--horizon",years,"--currency","cubic")
+    before=snapshot()
+    legacy=next(p for p in (root/'forest/columns').glob('COL-*.json') if p.stem not in (ids['column'],ids['unthinned']['column']))
+    old=explain(legacy.stem)
+    assert old['step_witnesses']==json.loads(legacy.read_bytes())['step_witnesses'] and old['production'] is None
+    old_replays={legacy.stem:old}
+    def f32(x): return struct.unpack('<f',struct.pack('<f',x))[0]
+    def floor32(x):
+        bits=struct.unpack('<I',struct.pack('<f',x))[0]
+        return struct.unpack('<f',struct.pack('<I',bits-int(f32(x)>x)))[0]
+    def volume(d,h,n):return math.pi/576*d*d*h*0.42*n
+    def close(actual,expected):assert abs(actual-expected)<1e-8,(actual,expected)
+    checks=[]
+    for thin,arm in [(True,ids),(False,ids['unthinned'])]:
+        projection=project(arm)
+        col=arm['column']
+        explained=explain(col)
+        old_replays[col]=explained
+        assert 'COL-'+projection['receipt_digest']==col
+        assert explained['production']==projection['production']==arm['production']
+        assert explained['step_witnesses']==projection['step_witnesses']
+        assert len(explained["triggers_fired"])==int(thin)
+        assert len(explained['step_witnesses'])==3
+        # Independent first-year geometry, survival and explicit packed density.
+        balance=explained['step_witnesses'][0]['balance']
+        n=floor32(80/(math.pi/576*100)) if thin else 220
+        ratio=f32(0.9)
+        dds=f32(12*f32(1.12)) if thin else 12
+        d=10+(math.sqrt((10*ratio)**2+dds)/ratio-10)/5
+        h=58+6/5
+        s=0.98**0.2
+        gross=volume(d,h,n)
+        expected={'opening':volume(10,58,220),'removals':volume(10,58,220-n),
+            'accretion':gross-volume(10,58,n),'mortality':gross*(1-s),
+            'closing':volume(f32(d),f32(h),f32(n*s)),
+            'reclass_in':0,'reclass_out':0}
+        expected['storage_adjustment']=expected['closing']-gross*s
+        for key,val in expected.items():close(sum(balance[key]),val)
+        print('GEOMETRY_OK',col,json.dumps(expected,sort_keys=True),flush=True)
+        # Include late harvest and a long period, where the final inventory is empty.
+        for years in (1,2,15,18):
+            p=projection if years==2 else project(arm,str(years)+'y')
+            steps=[w['balance'] for w in p['step_witnesses']]
+            assert len(steps)==years+1
+            for i,w in enumerate(steps):
+                if i:assert w['opening']==steps[i-1]['closing']
+                for j in range(6):
+                    v=lambda k:w[k][j]
+                    close(v("opening")+v("accretion")-v("mortality")-v("removals")+v("reclass_in")-v("reclass_out")+v('storage_adjustment'),v('closing'))
+            a=p['production']
+            if years>=15:assert sum(steps[15]["removals"])>0
+            for i,r in enumerate(a['by_product']):
+                close(r['removals'],sum(w['removals'][i] for w in steps))
+                close(r['standing'],steps[-1]['closing'][i])
+            close(a['standing_plus_removals'],sum(steps[-1]['closing'])+sum(sum(w['removals']) for w in steps))
+            checks.append([thin,years,len(steps),a['removals'],a['standing'],a['standing_plus_removals']])
+    assert before==snapshot()
+    stand=root/'forest/stands/S1.json'
+    raw=stand.read_bytes()
+    assert raw.count(b'"dbh_in":10')==1
+    stand.write_bytes(raw.replace(b'"dbh_in":10',b'"dbh_in":11'))
+    changed=snapshot()
+    p=project(ids)
+    assert p['production']['basis']!=ids['production']['basis'] and p['production']['opening']>ids['production']['opening']
+    assert all(explain(key)==val for key,val in old_replays.items())
+    assert changed==snapshot()
+    print('PAIR_REOPEN_OK',json.dumps(dict(legacy=legacy.stem,replays_unchanged=len(old_replays),files=len(before),changed_opening=p['production']['opening'],runs=checks),sort_keys=True),flush=True)
+Isolated pre/post release calculations with both function bodies in one optimized process. Times in ns, five samples. Each old sample is one pass and each new sample is the mean of twenty passes. The reported speedup compares medians. No end-to-end or owner-workload timing claim. Results near integer thresholds may still take the direct path.
+cargo run -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'profile.dev.package.fforest-market.opt-level=3' -p fforest-market --example thinning_density_probe
+RCH trj build 30149093326062176, exit 0.
+BENCH n=1000 bin=(21, 28) PBAL_max_abs_change=1.9895196601282805e-13 old_ns=[1208513, 1270169, 1338766, 1530786, 1662713] new_ns=[34494, 34592, 34763, 36669, 44322] median_speedup=38.51
+BENCH n=4000 bin=(20, 27) PBAL_max_abs_change=1.8474111129762605e-13 old_ns=[37289080, 37503401, 37591556, 38220664, 38266249] new_ns=[166482, 166858, 167423, 167961, 172691] median_speedup=224.53
+BENCH n=10000 bin=(21, 27) PBAL_max_abs_change=2.4158453015843406e-13 old_ns=[359835600, 360402472, 360816247, 362060086, 372082702] new_ns=[476162, 476546, 478725, 479893, 533011] median_speedup=753.70
+Probe source. Use as a local example in crates/fforest-market/examples for reproduction.
+use fforest_growth::cards::{EffectiveDensity, ReleaseSupport};
+use std::hint::black_box;
+use std::time::Instant;
+const BA_FACTOR: f64 = std::f64::consts::PI / 576.0;
+fn main() {
+    for n in [1000usize, 4000, 10000] {
+        let mut seed = 20261128_u32;
+        let pre: Vec<_> = (0..n).map(|i| {
+            seed=seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            let d=4.0+((seed>>8)%1400) as f32/100.;
+            (d, (1.0+(i%7) as f64)*60./(n as f64))
+        }).collect();
+        let post: Vec<_> = pre.iter().map(|&(d,x)|(d,if d<9.0 {0.0}else{x})).collect();
+        let baseline=|| (original(black_box(&pre)),original(black_box(&post)));
+        let fast=|| thinning_densities(black_box(&pre),black_box(&post));
+        let (a,b)=baseline();let (c,d)=fast();
+        let cell=ReleaseSupport::floor_cell(a,b).unwrap();
+        assert_eq!(cell,ReleaseSupport::floor_cell(c,d).unwrap());
+        assert_eq!(a.ba_ft2_ac,c.ba_ft2_ac);assert_eq!(b.ba_ft2_ac,d.ba_ft2_ac);
+        let delta=(a.pbal_ft2_ac-c.pbal_ft2_ac).abs().max((b.pbal_ft2_ac-d.pbal_ft2_ac).abs());
+        assert!(delta<1e-9);
+        let mut old=Vec::new();let mut new=Vec::new();
+        for _ in 0..5 {
+            let start=Instant::now();black_box(baseline());old.push(start.elapsed().as_nanos());
+            let start=Instant::now();for _ in 0..20 {black_box(fast());}
+            new.push(start.elapsed().as_nanos()/20);
+        }
+        old.sort();new.sort();
+        println!("BENCH n={n} bin={cell:?} PBAL_max_abs_change={delta:e} old_ns={old:?} new_ns={new:?} median_speedup={:.2}",old[2] as f64/new[2] as f64);
+    }
+}
+fn original(records: &[(f32, f64)]) -> EffectiveDensity {
+    let mut total_ba = 0.0_f64;
+    let mut total_tpa = 0.0_f64;
+    for &(dbh_in, tpa) in records {
+        if tpa > 0.0 {
+            let d = f64::from(dbh_in);
+            total_ba += BA_FACTOR * d * d * tpa;
+            total_tpa += tpa;
+        }
+    }
+    if total_tpa <= 0.0 {
+        return EffectiveDensity {
+            ba_ft2_ac: 0.0,
+            pbal_ft2_ac: 0.0,
+        };
+    }
+    // TPA-weighted mean point basal area larger than focal tree (strictly greater DBH).
+    let mut weighted_pbal = 0.0_f64;
+    for &(dbh_i, tpa_i) in records {
+        if tpa_i <= 0.0 {
+            continue;
+        }
+        let mut pbal_i = 0.0_f64;
+        for &(dbh_j, tpa_j) in records {
+            if tpa_j > 0.0 && dbh_j > dbh_i {
+                let dj = f64::from(dbh_j);
+                pbal_i += BA_FACTOR * dj * dj * tpa_j;
+            }
+        }
+        weighted_pbal += pbal_i * tpa_i;
+    }
+    EffectiveDensity {
+        ba_ft2_ac: total_ba,
+        pbal_ft2_ac: weighted_pbal / total_tpa,
+    }
+}
+
+fn thinning_densities(
+    pre: &[(f32, f64)],
+    post: &[(f32, f64)],
+) -> (EffectiveDensity, EffectiveDensity) {
+    debug_assert!(pre.iter().map(|p| p.0).eq(post.iter().map(|p| p.0)));
+    let mut descending: Vec<_> = (0..pre.len()).collect();
+    descending.sort_unstable_by(|&a, &b| pre[b].0.total_cmp(&pre[a].0));
+    let before = stand_effective_density(pre, Some(&descending));
+    let after = stand_effective_density(post, Some(&descending));
+
+    // The card uses floor(pre - post). Total BA and density retain the
+    // original summation order. PBAL has two nonnegative sums of at most n
+    // terms each. Allow for both orders, both stands and the final division
+    // and subtraction. At an uncertain boundary use the original arithmetic.
+    let delta = before.pbal_ft2_ac - after.pbal_ft2_ac;
+    let uncertainty =
+        16.0 * (pre.len() as f64 + 1.0) * f64::EPSILON * (before.ba_ft2_ac + after.ba_ft2_ac);
+    if (delta - delta.round()).abs() <= uncertainty
+        && (before.pbal_ft2_ac > 0.0 || after.pbal_ft2_ac > 0.0)
+        && pre != post
+    {
+        return (
+            stand_effective_density(pre, None),
+            stand_effective_density(post, None),
+        );
+    }
+    (before, after)
+}
+
+fn stand_effective_density(
+    records: &[(f32, f64)],
+    descending: Option<&[usize]>,
+) -> EffectiveDensity {
+    let mut total_ba = 0.0_f64;
+    let mut total_tpa = 0.0_f64;
+    for &(dbh_in, tpa) in records {
+        if tpa > 0.0 {
+            let d = f64::from(dbh_in);
+            total_ba += BA_FACTOR * d * d * tpa;
+            total_tpa += tpa;
+        }
+    }
+    if total_tpa <= 0.0 {
+        return EffectiveDensity {
+            ba_ft2_ac: 0.0,
+            pbal_ft2_ac: 0.0,
+        };
+    }
+    let mut weighted_pbal = 0.0_f64;
+    if let Some(order) = descending {
+        let mut larger_ba = 0.0;
+        for tied in order.chunk_by(|&i, &j| records[i].0 == records[j].0) {
+            // Everyone at this diameter sees precisely the same larger trees.
+            let pbal = larger_ba;
+            for &i in tied {
+                let (diameter, tpa) = records[i];
+                if tpa > 0.0 {
+                    let d = f64::from(diameter);
+                    weighted_pbal += pbal * tpa;
+                    larger_ba += BA_FACTOR * d * d * tpa;
+                }
+            }
+        }
+    } else {
+        for &(dbh_i, tpa_i) in records {
+            if tpa_i <= 0.0 {
+                continue;
+            }
+            let mut pbal_i = 0.0_f64;
+            for &(dbh_j, tpa_j) in records {
+                if tpa_j > 0.0 && dbh_j > dbh_i {
+                    let dj = f64::from(dbh_j);
+                    pbal_i += BA_FACTOR * dj * dj * tpa_j;
+                }
+            }
+            weighted_pbal += pbal_i * tpa_i;
+        }
+    }
+    EffectiveDensity {
+        ba_ft2_ac: total_ba,
+        pbal_ft2_ac: weighted_pbal / total_tpa,
+    }
+}
+Pre-close static verification on the same source revision.
+RCH ts1 build 30149093326062180, same-job recovery, exit 0, terminal ACK, source pair released and tree retired.
+History ddfb7d8af8ff581f6a31bafe51fbea2ba2ebc437
+INDEX 3645 1109 missing 0 []
+XTASK artifacts 0
+XTASK close-reasons 0
+XTASK allowlist 0
+XTASK caps 0
+XTASK contracts 0
+XTASK crossings 0
+XTASK deny 0
+XTASK features 0
+XTASK formats 0
+XTASK generated 0
+XTASK layers 0
+XTASK licences 0
+XTASK names 0
+XTASK refusals 0
+XTASK registries 0
+XTASK runtime-ids 0
+XTASK stack 0
+XTASK verbs 0

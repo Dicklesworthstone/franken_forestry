@@ -7,7 +7,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 - [x] Check the queue at `423ca2e`. No ready work. The existing example has 2% five-year
   mortality and reports zero loss. The compiler splits the net balance by sign.
-- [ ] **ff-wp-05-5uf.5** Measure the physical flows.
+- [x] **ff-wp-05-5uf.5** Measure the physical flows in `e52c986`.
   - [x] Reproduce the missing mortality and late establishment on the original compiler.
     Two of 18 compiler tests failed. Add three simultaneous diameter crossings and a
     many-to-one transfer. Keep net production separate from changes in product mix.
@@ -20,7 +20,8 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Check complete mortality, sub-storage losses and invalid probabilities. Run 657/657
     market library and integration tests including ignored cases after two admission refusals.
     Run 104/104 CLI tests and the new example test. Recover the same ts1 job to exit 0.
-- [ ] **ff-wp-05-5uf.6** Compare thinning with leaving the same stand unthinned for two years.
+- [x] **ff-wp-05-5uf.6** Compare thinning with leaving the same stand unthinned for two years
+  in `3109253`. [Reproduce both columns](../README.md#project-a-stand-and-replay-a-thinning).
   - [x] Reuse one cut, stand, horizon and realization. Check both legal specifications,
     project, save and reopen each. Show the change in standing and removed volume.
   - [x] Use K1 arm_production. Independently sum the six products and check that mismatched
@@ -32,7 +33,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
     Change DBH in the disposable copy and confirm all three saved results are unchanged.
     Regenerate alone does not supply a new planting cohort. The 18-year case checks the
     bookkeeping of a zero terminal stand and cannot establish a second rotation.
-- [ ] **ff-wp-05-5uf.7** Reduce the two all-pairs scans at thinning admission.
+- [x] **ff-wp-05-5uf.7** Reduce the two all-pairs scans at thinning admission in `ddfb7d8`.
   - [x] Sort diameter indices once. Keep equal diameters together and ignore zero-density
     records. Preserve record order for total basal area and the count of live trees.
   - [x] Compare support decisions against direct sums for 128 mixed stands in both
@@ -40,8 +41,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
     arithmetic at 384 near-integer differences where rounding might change a decision.
   - [x] Repeat all 658 market library and integration tests and 105 CLI and example tests.
     Confirm the two saved column IDs stayed identical. Recover terminal ACK and release on ts1.
-  - [ ] Measure both algorithms on the same worker and identify the slower exceptional case.
-- [ ] Repeat the structural checks, retain outputs, verify the graph and mirror local refs.
+  - [x] Measure the same pre/post densities on trj. The median at 10,000 records fell from
+    360.816 ms to 0.479 ms. This is the isolated calculation. A near-integer difference
+    can still trigger the original quadratic path.
+- [x] Pass all 18 structural checks before closure. [Retain the runs and probe](../docs/delivery/artifacts/f6fb3f6386ca6661d12a9530ae72f3ab018efbf223c26fc3291987ee2be8fa10).
+  Close only the three new follow-ups. Preserve all 677 earlier statuses and dependencies,
+  and add progress comments to BD-181 and BD-186. Verify the B3 graph, zero active cycles
+  and zero ready tasks. The 680 issues include 62 closed, 614 open, three in progress and
+  one blocked. Keep the original project acceptance requirements below.
 
 ## Forest commands on 2026-12-11
 

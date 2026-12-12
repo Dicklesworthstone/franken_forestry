@@ -752,6 +752,10 @@ fn setup_store(dir: &TestDir) {
 }
 
 fn supply_stand(dir: &TestDir, class: &str, dbh: f64) -> String {
+    supply_horizon(dir, class, dbh, 2)
+}
+
+fn supply_horizon(dir: &TestDir, class: &str, dbh: f64, horizon: u16) -> String {
     setup_store(dir);
     let out = invoke(
         &[
@@ -771,7 +775,7 @@ fn supply_stand(dir: &TestDir, class: &str, dbh: f64) -> String {
     assert_eq!(out.exit, 0, "{}", out.stderr);
     let cut = parse_stdout(&out).get("evidence_cut").unwrap().clone();
     let forest = dir.path().join("forest");
-    let stand = fixture::stand(&cut, class, dbh);
+    let stand = fixture::stand(&cut, class, dbh, horizon);
     fs::write(
         forest.join("stands/S1.json"),
         canonical::encode(&stand).unwrap(),
@@ -944,6 +948,7 @@ fn process_projection_and_explanation_use_the_same_physical_run() {
     let explain = || process(&dir, &["regime", "explain", col_id], SIM_WORLD);
     let cold = successful(explain());
     let e = cold.get("payload").unwrap();
+    assert_eq!(e.get("rotation"), Some(&Value::Null));
     let production = p.get("production").unwrap();
     assert_eq!(c.get("production"), Some(production));
     assert_eq!(e.get("production"), Some(production));
@@ -1098,6 +1103,142 @@ fn process_projection_and_explanation_use_the_same_physical_run() {
     assert_refusal(&process(&dir, &class, SIM_WORLD), 110, 2);
     fs::write(base.join(format!("cuts/{cut}.json")), b"{}").unwrap();
     assert_refusal(&project("S1", &cut), 218, 8);
+}
+
+#[test]
+fn process_rotations_replay_committed_cuts_and_successor_stock() {
+    let dir = TestDir::new("rotations");
+    let key = "loblolly:si70:age15:planted";
+    let cut = supply_horizon(&dir, key, 10.0, fixture::ROTATION_YEARS);
+    fs::write(
+        dir.path().join("forest/cards.json"),
+        canonical::encode(&Value::Array(vec![
+            sample_thin_card_envelope(key).to_value(),
+        ]))
+        .unwrap(),
+    )
+    .unwrap();
+    let path = dir.path().join("regime.json");
+    let compile = || {
+        process(
+            &dir,
+            &[
+                "regime",
+                "compile",
+                "--stand",
+                "S1",
+                "--cut",
+                &cut,
+                "--spec",
+                path.to_str().unwrap(),
+            ],
+            SIM_WORLD,
+        )
+    };
+    let mut last_cut = None;
+    for (spec, thin) in [
+        (legal_sim_thin_regime(), true),
+        (fixture::unthinned_regime(), false),
+    ] {
+        let spec = fixture::rotations(spec);
+        let id = stage_regime(&dir, &spec);
+        fs::write(&path, encode_spec(&spec).unwrap()).unwrap();
+        let before = store_contents(dir.path());
+        let projection = successful(process(
+            &dir,
+            &[
+                "growth",
+                "project",
+                "--stand",
+                "S1",
+                "--cut",
+                &cut,
+                "--regime",
+                &id,
+                "--currency",
+                "cubic",
+                "--horizon",
+                "49y",
+            ],
+            SIM_WORLD,
+        ));
+        let p = projection.get("payload").unwrap();
+        verify_production(p);
+        assert_eq!(store_contents(dir.path()), before);
+        let compiled = successful(compile());
+        let c = compiled.get("payload").unwrap();
+        let col = c.get("column_id").unwrap().as_str().unwrap();
+        assert_eq!(
+            col.strip_prefix("COL-"),
+            p.get("receipt_digest").unwrap().as_str()
+        );
+        let saved = store_contents(dir.path());
+        let cold = successful(process(&dir, &["regime", "explain", col], SIM_WORLD));
+        assert_eq!(store_contents(dir.path()), saved);
+        let e = cold.get("payload").unwrap();
+        for field in ["production", "terminal_state", "rotation", "column_ref"] {
+            assert_eq!(p.get(field), c.get(field));
+            assert_eq!(p.get(field), e.get(field));
+        }
+        assert_eq!(e.get("step_witnesses"), p.get("step_witnesses"));
+        assert_eq!(
+            e.get("obligations_created")
+                .unwrap()
+                .as_array()
+                .unwrap()
+                .len(),
+            2
+        );
+        let r = e.get("rotation").unwrap();
+        let harvests = r.get("harvests").unwrap().as_array().unwrap();
+        let plantings = r.get("plantings").unwrap().as_array().unwrap();
+        assert_eq!(harvests.len(), 2 + usize::from(thin));
+        assert_eq!(plantings.len(), 2);
+        let amount = |v: &Value, k| f64::from_value(v.get(k).unwrap()).unwrap();
+        for (i, (year, dose)) in [(2041, 500.0), (2073, 600.0)].into_iter().enumerate() {
+            let h = &harvests[i + usize::from(thin)];
+            let b = &plantings[i];
+            assert_eq!(h.get("kind").unwrap().as_str(), Some("FinalHarvest"));
+            assert_eq!(
+                h.get("cut_on").unwrap().get("year"),
+                Some(&Value::Int(year))
+            );
+            assert_eq!(amount(h, "opening_tpa"), amount(h, "removed_tpa"));
+            assert!(amount(h, "removed_tpa") > 0.0);
+            assert_eq!(amount(h, "residual_tpa"), 0.0);
+            assert_eq!(
+                b.get("planted_on").unwrap().get("year"),
+                Some(&Value::Int(year + 1))
+            );
+            assert_eq!(
+                b.get("established_on").unwrap().get("year"),
+                Some(&Value::Int(year + 2))
+            );
+            assert_eq!(amount(b, "planted_tpa"), dose);
+            assert_eq!(amount(b, "stored_tpa"), dose * 0.90);
+            assert!((amount(b, "loss_tpa") - dose * 0.10).abs() < 1e-10);
+        }
+        let n = amount(harvests.last().unwrap(), "removed_tpa");
+        assert!((n - 450.0 * 0.98_f64.powi(6)).abs() < 0.001);
+        if let Some(prev) = last_cut {
+            assert_eq!(prev, n);
+        }
+        last_cut = Some(n);
+        eprintln!(
+            "S1 rotations thin={thin} second cut={n} trees/ac, age-one stock 450 and 540. Replayed {col}."
+        );
+    }
+    // The spec is statically legal. Its declared deadline expires one day
+    // before the planting boundary, so compilation must fail before persistence.
+    let mut late = fixture::rotations(legal_sim_thin_regime());
+    if let fforest_market::regime::Action::Regenerate { within_d, .. } = &mut late.steps[3].1 {
+        *within_d = 364;
+    }
+    let late = RegimeSpec::new(late.steps, late.edition, late.currency, late.continuation).unwrap();
+    fs::write(&path, encode_spec(&late).unwrap()).unwrap();
+    let before = store_contents(dir.path());
+    assert_refusal(&compile(), 141, 3);
+    assert_eq!(store_contents(dir.path()), before);
 }
 
 /// Rebuild all six rows from the persisted per-period arrays, without the

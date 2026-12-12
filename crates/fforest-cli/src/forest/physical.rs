@@ -236,6 +236,78 @@ fn production(
     ]))
 }
 
+/// Keep short projections byte-stable. A method without explicit planting
+/// still shows the cut and an empty list of established batches.
+fn rotation(column: &RegimeColumn) -> Option<Value> {
+    use fforest_growth::harvest::HarvestPrescription;
+    if column.openings.is_empty() && column.planting_reports.is_empty() {
+        return None;
+    }
+    let cuts = column
+        .committed_harvests
+        .iter()
+        .map(|(idx, receipt)| {
+            let r = receipt.report();
+            let kind = match r.prescription {
+                HarvestPrescription::FinalHarvest { .. } => "FinalHarvest",
+                _ => "Thin",
+            };
+            obj([
+                ("step_idx", idx.to_value()),
+                ("kind", Value::str(kind)),
+                ("cut_on", r.context.from.to_civil().0.to_value()),
+                ("opening", Digest32(r.opening.0).to_value()),
+                ("closing", Digest32(r.closing.0).to_value()),
+                ("opening_tpa", r.summary.opening_tpa.to_value()),
+                ("removed_tpa", r.summary.removed_tpa.to_value()),
+                ("residual_tpa", r.summary.residual_tpa.to_value()),
+                ("packing_tpa", r.summary.tpa_rounding.to_value()),
+            ])
+        })
+        .collect();
+    let batches = column
+        .planting_reports
+        .iter()
+        .map(|r| {
+            let cohorts = r
+                .cohorts
+                .iter()
+                .map(|c| {
+                    obj([
+                        ("step_idx", c.entry.step_idx.to_value()),
+                        ("rec_id", c.record.rec_id.to_value()),
+                        ("species", c.record.species.to_value()),
+                        ("planted_tpa", c.entry.trees_per_acre.to_value()),
+                        (
+                            "first_year_survival",
+                            c.survival.first_year_survival.to_value(),
+                        ),
+                        ("stored_tpa", f64::from(c.record.tpa).to_value()),
+                    ])
+                })
+                .collect();
+            obj([
+                ("planted_on", r.request.planted_on.to_value()),
+                ("established_on", r.request.established_on.to_value()),
+                ("site_prep", Value::str(&r.request.spec.site_prep)),
+                ("input_digest", Digest32(r.input_digest.0).to_value()),
+                ("survival_table", Digest32(r.survival_table.0).to_value()),
+                ("opening", Digest32(r.opening.0).to_value()),
+                ("closing", Digest32(r.closing.0).to_value()),
+                ("planted_tpa", r.summary.planted_tpa.to_value()),
+                ("loss_tpa", r.summary.establishment_loss_tpa.to_value()),
+                ("stored_tpa", r.summary.stored_surviving_tpa.to_value()),
+                ("packing_tpa", r.summary.packing_tpa.to_value()),
+                ("cohorts", Value::Array(cohorts)),
+            ])
+        })
+        .collect();
+    Some(obj([
+        ("harvests", Value::Array(cuts)),
+        ("plantings", Value::Array(batches)),
+    ]))
+}
+
 struct Opening {
     input: StandCompileInput,
     calendar: GrowthCalendar,
@@ -531,7 +603,7 @@ pub(super) fn run(
         })
         .collect();
     let core = parse_p8_value(&column.to_p8_bytes()?)?;
-    let details = obj([
+    let mut fields = vec![
         ("world", world.to_value()),
         ("opening_digest", digest.to_value()),
         ("class_key", class.to_value()),
@@ -555,7 +627,11 @@ pub(super) fn run(
         ),
         ("observations_read", Value::Array(observations)),
         ("step_witnesses", Value::Array(witnesses)),
-    ]);
+    ];
+    if let Some(summary) = rotation(&column) {
+        fields.push(("rotation", summary));
+    }
+    let details = obj(fields);
     let digest = Digest32::derive(
         "fforest.forest.compilation",
         &canonical::encode(&details).map_err(bad)?,

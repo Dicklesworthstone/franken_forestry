@@ -750,6 +750,33 @@ To repeat the [process tests](crates/fforest-cli/tests/forest_verbs.rs), run
 on a ledger-compatible Linux worker. These tests use disposable stores, a fixed clock and a test
 storage marker. They print the measured balance and rebuilt evidence cut.
 
+### Follow the stand through two final harvests
+
+Run the same comparison through 2075 in a new directory. Each prescription now supplies planting
+stock after both final cuts. The example saves the measured harvest and establishment records.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- ./sim-rotations --rotations
+jq '.rotation, .validity, .unthinned.validity' ./sim-rotations/example.json
+```
+
+| Final cut | Planted the next year, trees/ac | Alive at age one, trees/ac |
+|---|---:|---:|
+| 2041 | 500 in 2042 | 450 in 2043 |
+| 2073 | 600 in 2074 | 540 in 2075 |
+
+Both alternatives remove 398.629 trees/ac at the second final cut. Across 49 years, standing
+stock plus removals totals 7,302.34 ft³/ac with the initial thinning and 7,998.04 without it.
+The example uses supplied 90% first-year survival. Both runs fall outside the supplied validity
+range at 12 of 50 boundaries (`out_share = 6/25`). These numbers illustrate physical accounting
+in one simulation. They cannot establish which treatment is better in the field.
+
+`Regenerate` declares a method and deadline. To establish stock, follow it with explicit
+`Plant` actions giving the species, stock and trees per acre. The deadline is measured from the
+actual cut in calendar days. A late planting refuses with 141. A planting on the last requested
+boundary still closes at age one. Check `production.basis.terminal_at` for the closing date.
+`forest regime explain` returns the saved `payload.rotation` or `null` if none was recorded.
+
 ### Inspect retained stores, claims, units, and substrate registries
 
 The examples below are read-only. **Other commands can write.** In particular, `ledger act commit`,

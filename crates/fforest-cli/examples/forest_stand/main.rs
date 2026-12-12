@@ -6,12 +6,25 @@ use fforest_market::regime::encode_spec;
 use std::{fs, path::Path};
 
 fn main() -> Result<(), String> {
-    let [base]: [String; 1] = std::env::args()
-        .skip(1)
-        .collect::<Vec<_>>()
-        .try_into()
-        .map_err(|_| "usage: forest_stand NEW_DIRECTORY")?;
-    let root = Path::new(&base);
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    let (base, rotations) = match args.as_slice() {
+        [base] => (base, false),
+        [base, flag] if flag == "--rotations" => (base, true),
+        _ => return Err("usage: forest_stand NEW_DIRECTORY [--rotations]".into()),
+    };
+    let horizon = if rotations {
+        fixture::ROTATION_YEARS
+    } else {
+        2
+    };
+    let regime = |spec| {
+        if rotations {
+            fixture::rotations(spec)
+        } else {
+            spec
+        }
+    };
+    let root = Path::new(base);
     fs::create_dir(root).map_err(|e| format!("cannot create new directory {base}: {e}"))?;
     fixture::setup_store(root).map_err(|e| e.to_string())?;
 
@@ -41,7 +54,10 @@ fn main() -> Result<(), String> {
     let class = "loblolly:si70:age15:planted";
     let card = fixture::sample_thin_card_envelope(class);
     for (name, value) in [
-        ("forest/stands/S1.json", fixture::stand(cut, class, 10.0)),
+        (
+            "forest/stands/S1.json",
+            fixture::stand(cut, class, 10.0, horizon),
+        ),
         ("forest/cards.json", Value::Array(vec![card.to_value()])),
     ] {
         fs::write(
@@ -52,17 +68,20 @@ fn main() -> Result<(), String> {
     }
     let thin = simulate(
         &root.join("regime.json"),
-        &fixture::legal_sim_thin_regime(),
+        &regime(fixture::legal_sim_thin_regime()),
+        horizon,
         cut_id,
         &command,
     )?;
     let hold = simulate(
         &root.join("unthinned.json"),
-        &fixture::unthinned_regime(),
+        &regime(fixture::unthinned_regime()),
+        horizon,
         cut_id,
         &command,
     )?;
-    if thin.events != 1 || hold.events != 0 || thin.column == hold.column {
+    let shared = if rotations { 6 } else { 0 };
+    if thin.events != shared + 1 || hold.events != shared || thin.column == hold.column {
         return Err("expected one thinning and a distinct unthinned column".into());
     }
     let difference = compare(&thin.production, &hold.production)?;
@@ -94,24 +113,16 @@ fn main() -> Result<(), String> {
         totals.push((key.to_owned(), sum.to_value()));
     }
     totals.sort_by(|a, b| a.0.cmp(&b.0));
-    let summary = obj([
-        ("store", Value::str(&base)),
+    let mut summary = thin.summary();
+    summary.extend([
+        ("store", Value::str(base)),
         ("world", Value::str(fixture::SIM_WORLD)),
         ("cut", cut.clone()),
-        ("regime", Value::str(&thin.regime)),
-        ("column", Value::str(&thin.column)),
-        ("production", thin.production),
-        (
-            "unthinned",
-            obj([
-                ("regime", Value::str(&hold.regime)),
-                ("column", Value::str(&hold.column)),
-                ("production", hold.production),
-            ]),
-        ),
+        ("unthinned", obj(hold.summary())),
         ("thin_minus_unthinned_ft3_per_ac", difference),
         ("first_balance_ft3_per_ac", Value::Object(totals)),
     ]);
+    let summary = obj(summary);
     let json = canonical::encode(&summary).map_err(|e| e.to_string())?;
     fs::write(root.join("example.json"), &json).map_err(|e| e.to_string())?;
     println!("{}", String::from_utf8(json).map_err(|e| e.to_string())?);
@@ -122,13 +133,30 @@ struct Arm {
     regime: String,
     column: String,
     production: Value,
+    validity: Value,
     events: usize,
     saved: Value,
+}
+
+impl Arm {
+    fn summary(self) -> Vec<(&'static str, Value)> {
+        let mut fields = vec![
+            ("regime", Value::str(self.regime)),
+            ("column", Value::str(self.column)),
+            ("production", self.production),
+        ];
+        if let Some(r) = self.saved.get("rotation").filter(|r| **r != Value::Null) {
+            fields.push(("rotation", r.clone()));
+            fields.push(("validity", self.validity));
+        }
+        fields
+    }
 }
 
 fn simulate(
     spec: &Path,
     regime_spec: &fforest_market::regime::RegimeSpec,
+    horizon: u16,
     cut_id: &str,
     command: &impl Fn(&[&str]) -> Result<Value, String>,
 ) -> Result<Arm, String> {
@@ -153,7 +181,7 @@ fn simulate(
         "--currency",
         "cubic",
         "--horizon",
-        "2y",
+        &format!("{horizon}y"),
     ])?;
     let compiled = command(&[
         "regime", "compile", "--stand", "S1", "--spec", path, "--cut", cut_id,
@@ -167,6 +195,7 @@ fn simulate(
     let saved = explained.get("payload").ok_or("missing explanation")?;
     let p = projected.get("payload").ok_or("missing projection")?;
     for key in [
+        "rotation",
         "step_witnesses",
         "terminal_state",
         "column_ref",
@@ -177,7 +206,9 @@ fn simulate(
         }
     }
     let production = saved.get("production").ok_or("missing production")?;
-    if compiled.get("payload").and_then(|p| p.get("production")) != Some(production)
+    let result = compiled.get("payload").ok_or("missing compiled result")?;
+    if result.get("rotation") != saved.get("rotation")
+        || result.get("production") != Some(production)
         || p.get("receipt_digest").and_then(Value::as_str) != column.strip_prefix("COL-")
     {
         return Err("compiled column differs from projection".into());
@@ -191,6 +222,7 @@ fn simulate(
         regime: regime.to_owned(),
         column: column.to_owned(),
         production: production.clone(),
+        validity: p.get("validity").ok_or("missing validity")?.clone(),
         events,
         saved: saved.clone(),
     })

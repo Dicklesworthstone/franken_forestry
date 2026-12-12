@@ -1262,6 +1262,10 @@ pub(crate) fn run_growth_project(args: &Invocation) -> Result<Value, Failure> {
         ("horizon_y", horizon.to_value()),
         ("priced", Value::Bool(false)),
         (
+            "rotation",
+            run.details.get("rotation").cloned().unwrap_or(Value::Null),
+        ),
+        (
             "production",
             run.details
                 .get("production")
@@ -1424,6 +1428,10 @@ pub(crate) fn run_regime_compile(args: &Invocation) -> Result<Value, Failure> {
         ("column_id", Value::str(&col_id)),
         ("column_ref", c.column_ref.to_value()),
         (
+            "rotation",
+            run.details.get("rotation").cloned().unwrap_or(Value::Null),
+        ),
+        (
             "production",
             run.details
                 .get("production")
@@ -1520,6 +1528,10 @@ pub(crate) fn run_regime_explain(args: &Invocation) -> Result<Value, Failure> {
     let core = col_val.get("column").ok_or_else(missing)?;
     let payload = obj([
         ("column_id", Value::str(&canonical_id)),
+        (
+            "rotation",
+            col_val.get("rotation").cloned().unwrap_or(Value::Null),
+        ),
         // Older columns only recorded net changes. Never reinterpret those
         // bytes using the current stand or claim measured gross flows.
         (

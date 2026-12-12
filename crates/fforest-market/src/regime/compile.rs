@@ -38,8 +38,8 @@ use fforest_growth::cards::{
 };
 use fforest_growth::families::{DdsIn2, FluxAxis, MortalityProb, StepOverride};
 use fforest_growth::harvest::{
-    HarvestLimits, HarvestPrescription, HarvestRequest, ResidualTarget, WasteDisposition,
-    prepare_harvest,
+    CommittedHarvest, HarvestLimits, HarvestPrescription, HarvestRequest, ResidualTarget,
+    WasteDisposition, prepare_harvest,
 };
 use fforest_growth::projection::{
     BoundFiveYearTerms, FiveYearTerms, PartialCycleLaw, ProjectedTree, StepContext,
@@ -445,6 +445,8 @@ pub struct RegimeColumn {
     pub planting_batch_specs: Vec<PlantingSpec>,
     /// Committed age-one stock, losses and inputs in planting batch order.
     pub planting_reports: Vec<Arc<PlantingReport>>,
+    /// Original step and kernel receipt, usable by woodflow without a second debit.
+    pub committed_harvests: Vec<(u8, Arc<CommittedHarvest>)>,
     /// Terminal `StandMeta` carrying updated `TreatmentHistory` (`B3D-LEAD-21e`).
     pub terminal_meta: StandMeta,
     /// Terminal one-list `WorldTreeSlab` snapshot.
@@ -1121,6 +1123,7 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
     let mut observation_reads: Vec<RecordedObservationRead> = Vec::new();
     let mut planting_batch_specs: Vec<PlantingSpec> = Vec::new();
     let mut planting_reports = Vec::new();
+    let mut committed_harvests = Vec::new();
     let mut regeneration: Option<RegenerationWindow> = None;
     let mut debited_removals: BTreeMap<u8, (ProductClass, f64)> = BTreeMap::new();
     let mut paid_samples: BTreeSet<(MeasurementId, u32, u32)> = BTreeSet::new();
@@ -1480,9 +1483,10 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
                 Action::Thin { .. } => {
                     let (prepared, _) = prepared_thin
                         .ok_or_else(|| ref_218("regime.compile.missing_prepared_thin"))?;
-                    let report = prepared
-                        .commit(&mut slab, &step_ctx)
+                    let cut = prepared
+                        .commit_receipt(&mut slab, &step_ctx)
                         .map_err(|_| ref_218("regime.compile.thin_commit"))?;
+                    let report = cut.report();
                     for rem in &report.removals {
                         if rem.removed_tpa > 0.0 {
                             let vol = stem_cuft_per_tree(rem.opening.dbh_in, rem.opening.ht_ft)
@@ -1505,6 +1509,7 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
                             });
                         }
                     }
+                    committed_harvests.push((step_idx_u8, Arc::new(cut)));
                 }
                 Action::FinalHarvest { waste, .. } => {
                     let waste_policy = waste
@@ -1523,9 +1528,10 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
                     };
                     let prepared = prepare_harvest(&slab, h_req)
                         .map_err(|_| ref_218("regime.compile.final_harvest_prepare"))?;
-                    let report = prepared
-                        .commit(&mut slab, &step_ctx)
+                    let cut = prepared
+                        .commit_receipt(&mut slab, &step_ctx)
                         .map_err(|_| ref_218("regime.compile.final_harvest_commit"))?;
+                    let report = cut.report();
 
                     let mut this_harvest_vol = 0.0_f64;
                     for rem in &report.removals {
@@ -1559,6 +1565,8 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
                         prior_apps.clear();
                         latest_site_prep = SitePrepKind::None;
                     }
+
+                    committed_harvests.push((step_idx_u8, Arc::new(cut)));
 
                     // B3D-WP-04-106: whole-stand opening footprint strictly from LandbaseView.
                     let fp = stand_footprint
@@ -1864,6 +1872,7 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
         observation_reads,
         planting_batch_specs,
         planting_reports,
+        committed_harvests,
         terminal_meta: meta,
         terminal_slab: slab,
         debited_removals_cuft_ac: debited_removals_vec,
@@ -2538,6 +2547,20 @@ mod tests {
         );
         assert_eq!(col.openings.len(), 2);
         assert_eq!(col.obligations.len(), 2);
+        let [(1, first), (5, second)] = col.committed_harvests.as_slice() else {
+            panic!("expected a receipt per cut");
+        };
+        assert_eq!(first.report().summary.removed_tpa, 200.0);
+        assert_eq!(first.report().context.from, col.events[0].at);
+        let later = second.report();
+        assert_eq!(later.context.from, col.events[4].at);
+        assert_eq!(later.summary.residual_tpa, 0.0);
+        assert_eq!(later.removals.len(), 2);
+        for (debit, planted) in later.removals.iter().zip(&col.planting_reports[0].cohorts) {
+            assert_eq!(debit.opening.rec_id, planted.record.rec_id);
+            assert_eq!(debit.removed_tpa, f64::from(debit.opening.tpa));
+            assert!(debit.opening.dbh_in > planted.record.dbh_in);
+        }
         assert_eq!(
             col.cash
                 .iter()
@@ -2605,6 +2628,12 @@ mod tests {
         );
         let treated = post_harvest_schedule(2026, 3, steps).unwrap();
         assert_eq!(treated.cards_used.len(), 1);
+        let [(1, thin), (2, cut)] = treated.committed_harvests.as_slice() else {
+            panic!("expected the thinning followed by the clearcut");
+        };
+        assert_eq!(thin.report().closing, cut.report().opening);
+        assert_eq!(thin.report().summary.removed_tpa, 80.0);
+        assert_eq!(cut.report().summary.removed_tpa, 120.0);
         assert_eq!(treated.step_witnesses[1..], plain.step_witnesses[1..]);
         assert_eq!(treated.terminal_slab, plain.terminal_slab);
     }

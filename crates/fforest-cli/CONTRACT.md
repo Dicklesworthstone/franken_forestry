@@ -111,6 +111,14 @@ still require conversion cards. The summary remains cubic. Explanation verifies 
 and requested world. It returns null for a missing historical summary without re-running a
 changed stand.
 
+Columns with a final harvest or a planting batch include `rotation` in the digest. Projection,
+compilation and explanation return the same cut summaries and age-one planting records.
+A harvest's removed trees per acre equal opening minus stored residual. Its `packing_tpa`
+measures residual minus requested target and must not be charged again. For planting, stored
+stock equals the dose less establishment loss plus packing. Date and step references bind
+entries to the triggered actions. Historical columns and short runs lacking these records
+return null. The reports carry no authority to market a harvest or assert legal discharge.
+
 Cut, assimilation, check and compile can write. With a fixed clock and head, assimilation previews
 the same ordered record IDs and cut as a commit. A cut file is usable only if it can be reconstructed
 from CELL-EVID. A failed writer may leave unreferenced input bytes. The journal append does not

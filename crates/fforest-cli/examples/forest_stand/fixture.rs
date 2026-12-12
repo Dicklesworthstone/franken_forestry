@@ -37,7 +37,7 @@ pub fn setup_store(base: &Path) -> std::io::Result<()> {
     )
 }
 
-pub fn stand(cut: &Value, class: &str, dbh: f64) -> Value {
+pub fn stand(cut: &Value, class: &str, dbh: f64, horizon: u16) -> Value {
     use fforest_core::data_contract::{DbhProtocol, EcoUnitCode, FvsSnEcoUnit};
     use fforest_core::ids::{ClaimId, ClaimRef, RegionId};
     use fforest_core::time::{DayOfYear, GrowthCalendar};
@@ -104,7 +104,7 @@ pub fn stand(cut: &Value, class: &str, dbh: f64) -> Value {
         ("calendar", calendar.to_value()),
         ("climate_class", Value::str("gulf-south")),
         ("class_key", Value::str(class)),
-        ("horizon_y", Value::Int(2)),
+        ("horizon_y", horizon.to_value()),
         ("member", Value::str("m-fvs-sn-v1")),
         ("supports_counterfactual_covariates", Value::Bool(true)),
         ("rates", rates),
@@ -172,6 +172,40 @@ pub fn unthinned_regime() -> RegimeSpec {
         .retain(|(_, action)| !matches!(action, Action::Thin { .. }));
     RegimeSpec::new(spec.steps, spec.edition, spec.currency, spec.continuation)
         .expect("valid unthinned regime")
+}
+
+pub const ROTATION_YEARS: u16 = 49;
+
+/// Same opening and first harvest as the short run. At each declaration
+/// supply the actual loblolly dose. The next cut uses the new cohort's age.
+pub fn rotations(mut spec: RegimeSpec) -> RegimeSpec {
+    let plant = |tpa| Action::Plant {
+        species: fforest_core::data_contract::SpeciesCode(131),
+        tpa,
+        stock: fforest_growth::state::StockClass::BareRootCmc,
+    };
+    let defer = spec.steps.pop().expect("terminal hold");
+    spec.steps.extend([
+        (Trigger::Age(31), plant(500)),
+        (
+            Trigger::Age(31),
+            Action::FinalHarvest {
+                window: AgeWindow::new(25, 45).unwrap(),
+                waste: Some(WastePolicy::LopAndScatter),
+            },
+        ),
+        (
+            Trigger::Age(32),
+            Action::Regenerate {
+                method: RegenMethod::Plant,
+                within_d: 365,
+            },
+        ),
+        (Trigger::Age(32), plant(600)),
+        defer,
+    ]);
+    RegimeSpec::new(spec.steps, spec.edition, spec.currency, spec.continuation)
+        .expect("valid successor rotations")
 }
 
 pub fn sample_thin_card_envelope(class_key: &str) -> ResponseCardEnvelope {

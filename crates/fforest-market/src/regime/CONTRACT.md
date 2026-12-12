@@ -85,6 +85,10 @@ refusal when `stand_footprint` is `Unknown(NoEvidence)` (`B3D-FINAL-23`), and re
 (`UndebitedYield`, exit 3) whenever an external final-harvest yield claim disagrees with kernel-debited removals
 (`INV-REG-4`).
 
+The column retains each original thinning or final cut in `committed_harvests`, in execution
+order with its step index. The immutable kernel receipt can be consumed by woodflow without
+another slab debit. The P-8 column body keeps its existing schema.
+
 A triggered final cut starts a civil-day window for the next `Regenerate`. For that declaration
 and its contiguous site preparation and explicit planting steps, age advances from the actual age at
 harvest. Later rotations wait for a fresh boundary with a live cohort. Growth and validity continue

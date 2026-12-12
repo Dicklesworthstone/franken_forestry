@@ -55,6 +55,12 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Retain [the output and source hashes](../docs/delivery/artifacts/61c8f875d1fbdca9fdd584a3da11600ab3cdac70ec9ed644271facf9cc980059)
     and close the issue. All 18 static checks passed on the product revision.
     The exported graph has 689 issues, zero B3 problems and no cycles or ready work.
+  - [x] Run the broader market suite. Job `30150186026139769` matched all five
+    source hashes. 100 library tests and the same 9 settlement tests passed.
+    The M1 legal gate was ignored.
+  - [x] Fix the missing declaration caught by `check-artifacts` after closure.
+    The saved stand comparison consumes `FMT-REGIME-1` through `bin:fforest`,
+    as in .11. Confirm only labels and the update time changed on .13.
 
 ## Find the price that changes the stand comparison on 2026-12-12
 

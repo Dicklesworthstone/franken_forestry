@@ -7,25 +7,48 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 - [x] Recheck br and bv on `5967a7d`. No unclaimed work is ready. Trace §27.9
   through the example, contracts, guarded environment and paired terminal evaluator.
-- [ ] **ff-wp-07-i05.1** Make the two-lot, guarded policy comparison runnable.
-  - [ ] Exercise the original executable with a price. Check the ordinary partial report.
+- [x] **ff-wp-07-i05.1** Make the two-lot, guarded policy comparison runnable.
+  - [x] Exercise the original executable with a price. Job `30150186026140056` on
+    `5967a7d` ignored the quote. The new no-argument path reproduces the same
+    nine lines of partial output and the same report digest.
   - [x] Share the guarded example code with all eleven consumers. Keep one implementation.
   - [x] Settle each actual lot from an explicit per-tonne quote. Retain the unpaid alternative.
   - [x] Compare both guarded histories using the same frozen stock and age model.
   - [x] Report actual operating cash, obligations, ending forest, paired range and audit status.
   - [x] Reproduce a cash versus total reversal. Check a price with unresolved ordering,
     a clear harvest advantage, absent payment, open planting duty and invalid inputs.
-  - [ ] Check replay, all shared tests, the executable and independent arithmetic.
+  - [x] Check replay, all shared tests, the executable and independent arithmetic.
+    Job `30150186026140050` passed 177 tests in 14 suites. All five new example
+    tests also passed in the full suite. The check at 230 cents reproduced a cash
+    lead of 36,000 cents and a total difference of [−207,000, −142,200] cents.
+    For a paid quote p the endpoints are 3,200p − 943,000 and 3,200p − 878,200.
+    Check economic results across quotes and identical bytes on the same quote.
+    The two arms share a work budget that enters the report digests.
   - [x] Document the exact commands, measured thresholds and supplied-model limits.
-  - [ ] Retain the results, check the tracker export and verify the closure.
+  - [x] Retain the results, check the tracker export and verify the closure.
+    [Output and replay commands](../docs/delivery/artifacts/a306ab3911c3dd34220cb04677e1b03e991d0b401c58d517aeae827e13ee100d)
+    include the paid, unpaid and pending examples. On `290fab9`, trj job
+    `30150186026140113` verified 177 input hashes. The 23 argument lists, exit
+    codes and both streams matched job `30150186026140062` on vmi1293453.
+    The earlier job needed same-ID recovery after a test-only edit.
+    This supplies a discovery comparison. The sealed comparison in
+    `ff-wp-10-o5t.5`, external calibration and promotion remain open.
 
-- [ ] **ff-wp-02-zuc.2** Keep gym tests out of the checkout.
+- [x] **ff-wp-02-zuc.2** Keep gym tests out of the checkout.
   - [x] Recover job `30150186026140078` at exit 0. Confirm all 458 tests ran
     and trace the three source differences to two test directories under target.
-  - [ ] Give each caller an exclusive private temporary directory. Leave existing paths alone.
-  - [ ] Check same-label isolation, permissions and cleanup. Clear both test import warnings.
-  - [ ] Rerun all gym targets and verify the remote source receipt and release.
-  - [ ] Retain the evidence and check the final graph, artifact and close reasons.
+  - [x] Give each caller an exclusive private temporary directory. Leave existing paths alone.
+    Use one helper for protocol, toy, layout and probe tests in `290fab9`.
+  - [x] Check same-label isolation, permissions and cleanup. Clear both test import warnings.
+  - [x] Rerun all gym targets and verify the remote source receipt and release.
+    On trj, job `30150186026140094` passed 459 across 36 targets with zero failures
+    or ignored tests. All 175 gym files and Cargo.lock matched. Terminal acknowledgement,
+    release and tree retirement completed. [Retained output](../docs/delivery/artifacts/38ef18303f858057832ec111e3514540cae7b169b51e793b733cc3bf00b193da).
+  - [x] Check both BLAKE3 filenames against retained bytes and exported close reasons.
+    B3 reports zero problems over 692 issues, with 74 closed, 614 open, three in
+    progress, one blocked, no cycles and no ready work. The neighboring socket
+    regression `ff-wp-02-zuc.1` was briefly reopened in error and reclosed on its
+    verified original artifact. Only its update and closure timestamps changed.
 
 ## Verify saved inventory evidence on 2026-12-12
 

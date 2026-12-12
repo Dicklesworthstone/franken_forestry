@@ -1,0 +1,81 @@
+ff-wp-02-zuc.2 Private temporary roots for gym test stores.
+Only test fixtures changed. No production sealer or separate-account qualification.
+Before isolation. The completed test process left three remote source differences.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-gym --all-targets --no-fail-fast
+RCH trj job 30150186026140078 exit 0, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+36 targets, 458 passed, 0 failed, 0 ignored.
+source-content rsync barrier detected 3 remote delta(s): *deleting  	target/toy-world-tests/ | *deleting  	target/sealer-proto-tests/ | *deleting  	target/
+After isolation. Final run on the clean commit with direct source receipt, no new test directories in the source tree, no Rust warnings.
+sha256 70e4b99895f66a168addc20cabcf01ca2dbc7e160a36f5df2448c68702170e6b crates/fforest-gym/src/arena/mod.rs
+sha256 9963efc0594a90a962486a172664dd86d358a6df4978679fd8ca6757b1a6505c crates/fforest-gym/src/arena/toy.rs
+sha256 d7b01a11f4c18e938c336ab6b8fcc2a7da3304d64cf7d107887a802124e7dd2c crates/fforest-gym/src/arena/protocol.rs
+sha256 98c7ca6d290c14c4b2edbfc34c4167c4978d6f403f1703a067c2b4a1d7b2ad18 crates/fforest-gym/tests/paired_continued_value.rs
+sha256 f038719421b2a271775b713f5870024874f4b36fdccb8ecc4cf7f20e9075d4c7 crates/fforest-gym/tests/continuation_execution.rs
+sha256 265c551ec8fbd58d33d8d315f6bd280fd2fee8f6a0c37e5b518f18b1aa999cdf crates/fforest-gym/src/arena/layout.rs
+sha256 3d16ca704a6eb66c95f05c2768a3481ac4d693fcf505822edf7d7420ffa0829b crates/fforest-gym/src/arena/probe.rs
+Final gym revision 290fab98704c61eab49276d0ac3ff3fa21f7dec2
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-gym --all-targets --no-fail-fast
+RCH trj job 30150186026140094 exit 0, terminal ACK, sources and pair released, tree retired.
+36 targets, 459 passed, 0 failed, 0 ignored.
+soldfinal2 trj job 30150186026140094 exit 0 matched 176 source hashes. Receipt root 78a2f5dd2ec4ce3273c0afd6dc1a5512c430866f5da2f1c2e728aadfdcc95506
+src/lib.rs test result: ok. 72 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.05s
+src/bin/fforest-sealer.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+tests/advance_funding_history.rs test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.56s
+tests/annual_commerce.rs test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+tests/annual_env.rs test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+tests/bounded_comparison.rs test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+tests/commercial_episode_cash.rs test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+tests/continuation.rs test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+tests/continuation_execution.rs test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+tests/continuation_requirements.rs test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+tests/continued_advances.rs test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+tests/continued_episode_value.rs test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+tests/continued_harvest_resources.rs test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+tests/continued_inventory.rs test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.66s
+tests/continued_inventory_contract.rs test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.61s
+tests/continued_inventory_harvest.rs test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+tests/continued_receivables.rs test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.09s
+tests/discounted_enclosure.rs test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+tests/episode_cash.rs test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+tests/episode_value.rs test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+tests/fuzz_sealer_wire_decode.rs test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.81s
+tests/guarded_episode_value.rs test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+tests/harvest_requirements.rs test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+tests/harvest_resource_value.rs test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+tests/harvest_resources.rs test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+tests/micro_basket.rs test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+tests/paired_continued_value.rs test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.94s
+tests/paired_episode_value.rs test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+tests/policy.rs test result: ok. 43 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+tests/resource_feedback.rs test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+examples/annual_policy.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+examples/bounded_comparison_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+examples/episode_cash.rs test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.67s
+examples/micro_basket.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+examples/policy_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+examples/wire_probe.rs test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+test arena::layout::tests::accepts_provisioned_layout ... ok
+test arena::protocol::tests::custom_numbers_listed_once_in_gym_contract ... ok
+test arena::probe::tests::fold_input_maps ... ok
+test arena::probe::tests::client_server_uid_mismatch_330_and_match_proceeds ... ok
+test arena::probe::tests::separated_on_provisioned_host_and_every_p1_to_p5_negative ... ok
+test arena::layout::tests::principals_sealer_uid_mismatch_330 ... ok
+test arena::probe::tests::absent_when_status_fails_over_socket_pair ... ok
+test arena::probe::tests::details_name_p1_to_p5 ... ok
+test arena::protocol::tests::f25_f27_f29_principals_validation_and_digest_change ... ok
+test arena::probe::tests::confirm_refuses_618_when_absent_with_no_frame_sent ... ok
+test arena::layout::tests::refuses_wrong_uid ... ok
+test arena::layout::tests::refuses_loose_store_mode ... ok
+test arena::test_root::equal_labels_never_share_or_clear_a_live_store ... ok
+test arena::probe::tests::absent_on_error_and_same_uid_and_loose_mode ... ok
+test arena::protocol::tests::f30_f31_f32_mill_key_tag4_and_custody_0400 ... ok
+test arena::protocol::tests::single_batch_admission_fault_leaves_no_partial_state ... ok
+test arena::toy::tests::toy_world_class_at_least_per_isa ... ok
+test arena::toy::tests::toy_world_canaries_planted_per_class ... ok
+test arena::protocol::tests::socket_pair_client_server_roundtrip ... ok
+test arena::protocol::tests::sealed_replay_status_219_redacted_and_adds_no_fifth_call ... ok
+test arena::protocol::tests::f01_to_f28_protocol_fixtures_and_invariants ... ok
+test arena::toy::tests::toy_world_deterministic_rerun ... ok
+test arena::toy::tests::toy_world_truth_is_kernel_parameters_and_receipts_replay_inside_sealer ... ok
+test arena::protocol::tests::prop_index_dense_and_retry_idempotent ... ok
+test arena::toy::tests::prop_secret_variation_public_invariance ... ok

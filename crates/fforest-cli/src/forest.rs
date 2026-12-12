@@ -1261,6 +1261,13 @@ pub(crate) fn run_growth_project(args: &Invocation) -> Result<Value, Failure> {
         ("cut", cut.to_value()),
         ("horizon_y", horizon.to_value()),
         ("priced", Value::Bool(false)),
+        (
+            "production",
+            run.details
+                .get("production")
+                .expect("compiled production")
+                .clone(),
+        ),
         ("receipt_digest", run.digest.to_value()),
         ("regime", c.regime.to_value()),
         ("stand", c.stand.to_value()),
@@ -1416,6 +1423,13 @@ pub(crate) fn run_regime_compile(args: &Invocation) -> Result<Value, Failure> {
     let mut env = RegimeEnvelope::new(obj([
         ("column_id", Value::str(&col_id)),
         ("column_ref", c.column_ref.to_value()),
+        (
+            "production",
+            run.details
+                .get("production")
+                .expect("compiled production")
+                .clone(),
+        ),
         ("cards_admitted", Value::Int(c.cards_used.len() as i128)),
         (
             "class_key",
@@ -1506,6 +1520,12 @@ pub(crate) fn run_regime_explain(args: &Invocation) -> Result<Value, Failure> {
     let core = col_val.get("column").ok_or_else(missing)?;
     let payload = obj([
         ("column_id", Value::str(&canonical_id)),
+        // Older columns only recorded net changes. Never reinterpret those
+        // bytes using the current stand or claim measured gross flows.
+        (
+            "production",
+            col_val.get("production").cloned().unwrap_or(Value::Null),
+        ),
         (
             "column_ref",
             col_val.get("column_ref").ok_or_else(missing)?.clone(),

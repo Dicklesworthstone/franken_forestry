@@ -693,7 +693,7 @@ These APIs support the remaining claim and domain implementations; they do not y
 ### Project a stand and replay a thinning
 
 Create a [synthetic store](crates/fforest-cli/examples/forest_stand/main.rs) in a new directory.
-The example checks a regime, projects the stand and saves a column. It refuses to overwrite an
+The example projects two legal regimes on the same stand and saves both columns. It refuses to overwrite an
 existing directory. Run these commands in the same filesystem. With remote builds, the store
 lives on the machine running the example. The inspection commands use `jq`.
 
@@ -702,10 +702,14 @@ cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- ./sim-thinni
 store=./sim-thinning-demo
 world=$(jq -r .world "$store/example.json")
 column=$(jq -r .column "$store/example.json")
+unthinned=$(jq -r .unthinned.column "$store/example.json")
+jq .thin_minus_unthinned_ft3_per_ac "$store/example.json"
 cargo run -j 2 --locked -q -p fforest-cli --bin fforest -- forest inventory show \
   --stand S1 --quantity ba,tpa,vol --support stand --store "$store" --world "$world" --json
 cargo run -j 2 --locked -q -p fforest-cli --bin fforest -- forest regime explain \
   "$column" --store "$store" --world "$world" --json
+cargo run -j 2 --locked -q -p fforest-cli --bin fforest -- forest regime explain \
+  "$unthinned" --store "$store" --world "$world" --json
 ```
 
 The example starts with 220 planted trees per acre at age 15. Over two years only the thinning
@@ -713,8 +717,21 @@ fires. The first balance starts at 2,922.99 ft³/ac. The thinning removes 974.19
 trees add 104.30, mortality takes 8.28 and the stand ends at 2,044.82. The saved balance includes
 the signed rounding from storing the projected trees. Transfers between product classes track
 survivors that cross diameter thresholds.
+
+The unthinned prescription omits that one action and keeps the later rotation. For each alternative,
+`payload.production` counts the final standing stock once and adds every removal over the horizon.
+
+| Two years, ft³/ac | Standing | Removed | Standing plus removed |
+|---|---:|---:|---:|
+| Thin | 2,142.00 | 974.19 | 3,116.19 |
+| Leave unthinned | 3,193.50 | 0.00 | 3,193.50 |
+| Thin minus unthinned | −1,051.49 | 974.19 | −77.30 |
+
+Differences use unrounded values. This is one synthetic realization with an assumed response card.
+It cannot establish a financial ranking. Production stays in ft³/ac. Requests for tons or biomass
+report `conversion_cards_required` because the projection has no admitted mass or carbon conversion.
 Changing diameter from 10 to 11 inches changes the projection. A fresh process can still explain
-the first result. These are synthetic, single-realization volumes. Calibration and pricing remain open.
+the earlier columns. Columns saved before the production summary return `null` for that field.
 
 The [shared fixture](crates/fforest-cli/examples/forest_stand/fixture.rs) gives the exact input fields.
 See `forest/stands/S1.json` for the opening and `example.json` for the IDs and first balance. The stand

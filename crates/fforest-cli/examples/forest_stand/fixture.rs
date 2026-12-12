@@ -165,6 +165,15 @@ pub fn legal_sim_thin_regime() -> RegimeSpec {
     .expect("valid regime spec")
 }
 
+/// Hold through the comparison horizon with the same later rotation.
+pub fn unthinned_regime() -> RegimeSpec {
+    let mut spec = legal_sim_thin_regime();
+    spec.steps
+        .retain(|(_, action)| !matches!(action, Action::Thin { .. }));
+    RegimeSpec::new(spec.steps, spec.edition, spec.currency, spec.continuation)
+        .expect("valid unthinned regime")
+}
+
 pub fn sample_thin_card_envelope(class_key: &str) -> ResponseCardEnvelope {
     let mut regimes = BTreeSet::new();
     regimes.insert(class_key.to_owned());

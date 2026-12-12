@@ -17,12 +17,21 @@ done only with evidence: a commit, test output or bead close. When the list is e
     last balance against both species in the terminal slab.
   - [x] Check the unchanged 701 guard, neutralized mortality, harvest, exact transfer
     pairing, projection and cold explanation. First pass had 144 market and 104 CLI tests.
-  - [ ] Check complete mortality, sub-storage losses and invalid probabilities. Run the
-    complete market and CLI regression suites with the final arithmetic.
-- [ ] Compare thinning with leaving the same stand unthinned for two years.
-  - [ ] Reuse one cut, stand, horizon and realization. Check both legal specifications,
+  - [x] Check complete mortality, sub-storage losses and invalid probabilities. Run 657/657
+    market library and integration tests including ignored cases after two admission refusals.
+    Run 104/104 CLI tests and the new example test. Recover the same ts1 job to exit 0.
+- [ ] **ff-wp-05-5uf.6** Compare thinning with leaving the same stand unthinned for two years.
+  - [x] Reuse one cut, stand, horizon and realization. Check both legal specifications,
     project, save and reopen each. Show the change in standing and removed volume.
-  - [ ] Confirm the old result remains readable and unchanged. Keep assumptions explicit.
+  - [x] Use K1 arm_production. Independently sum the six products and check that mismatched
+    units, opening identities and horizons fail. Mark missing mass and carbon conversions.
+  - [x] Check the 15-file store, both column IDs and refusal to overwrite any file.
+  - [x] Reopen both arms and the earlier column. Independently reconstruct the first year
+    from the diameter, height, survival, treatment and packing equations. Run both arms
+    for 1, 2, 15 and 18 years and compare all six balances, including final harvest.
+    Change DBH in the disposable copy and confirm all three saved results are unchanged.
+    Regenerate alone does not supply a new planting cohort. The 18-year case checks the
+    bookkeeping of a zero terminal stand and cannot establish a second rotation.
 - [ ] Repeat the structural checks, retain outputs, verify the graph and mirror local refs.
 
 ## Forest commands on 2026-12-11

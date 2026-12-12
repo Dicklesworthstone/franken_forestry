@@ -944,6 +944,15 @@ fn process_projection_and_explanation_use_the_same_physical_run() {
     let explain = || process(&dir, &["regime", "explain", col_id], SIM_WORLD);
     let cold = successful(explain());
     let e = cold.get("payload").unwrap();
+    let production = p.get("production").unwrap();
+    assert_eq!(c.get("production"), Some(production));
+    assert_eq!(e.get("production"), Some(production));
+    assert_eq!(
+        preview.get("payload").unwrap().get("production"),
+        Some(production)
+    );
+    assert_eq!(production.get("unit"), Some(&Value::str("ft3/ac")));
+    assert_eq!(production.get("conversion"), Some(&Value::str("native")));
     assert_eq!(e.get("terminal_state"), p.get("terminal_state"));
     assert_eq!(e.get("step_witnesses"), p.get("step_witnesses"));
     assert_eq!(e.get("triggers_fired"), p.get("events"));
@@ -985,6 +994,47 @@ fn process_projection_and_explanation_use_the_same_physical_run() {
     assert!((storage - 0.000061698).abs() < 1e-9);
     let residual = residual + storage;
     assert!(residual.abs() < 1e-6, "volume residual {residual}");
+    verify_production(p);
+    let alternative = fixture::unthinned_regime();
+    let path = dir.path().join("unthinned.json");
+    fs::write(&path, encode_spec(&alternative).unwrap()).unwrap();
+    let hold = successful(process(
+        &dir,
+        &[
+            "regime",
+            "compile",
+            "--spec",
+            path.to_str().unwrap(),
+            "--stand",
+            "S1",
+            "--cut",
+            &cut,
+        ],
+        SIM_WORLD,
+    ));
+    let alt = hold.get("payload").unwrap();
+    let hold_id = alt.get("column_id").unwrap().as_str().unwrap();
+    assert_ne!(hold_id, col_id);
+    let saved = successful(process(&dir, &["regime", "explain", hold_id], SIM_WORLD));
+    let h = saved.get("payload").unwrap();
+    verify_production(h);
+    let unthinned = h.get("production").unwrap();
+    assert_eq!(alt.get("production"), Some(unthinned));
+    assert_eq!(unthinned.get("basis"), production.get("basis"));
+    assert_eq!(unthinned.get("opening"), production.get("opening"));
+    assert_eq!(
+        f64::from_value(unthinned.get("removals").unwrap()).unwrap(),
+        0.0
+    );
+    assert!(
+        h.get("triggers_fired")
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(successful(explain()), cold);
+    eprintln!("S1 unthinned, same opening. Replayed {hold_id}.");
     eprintln!(
         "S1 at age 15, first balance in ft3/ac. Opening {:.6}, accretion {:.6}, mortality {:.6}, thin {:.6}, storage {storage:.9}, closing {:.6}, residual {residual:.3e}. One event over two years. Replayed {col_id}.",
         flows("opening"),
@@ -1022,7 +1072,12 @@ fn process_projection_and_explanation_use_the_same_physical_run() {
     }
     assert_eq!(supply_stand(&dir, key, 11.0), cut);
     let changed = successful(project("S1", &cut));
-    for k in ["terminal_state", "receipt_digest", "step_witnesses"] {
+    for k in [
+        "terminal_state",
+        "receipt_digest",
+        "step_witnesses",
+        "production",
+    ] {
         assert_ne!(
             changed.get("payload").unwrap().get(k),
             p.get(k),
@@ -1043,6 +1098,45 @@ fn process_projection_and_explanation_use_the_same_physical_run() {
     assert_refusal(&process(&dir, &class, SIM_WORLD), 110, 2);
     fs::write(base.join(format!("cuts/{cut}.json")), b"{}").unwrap();
     assert_refusal(&project("S1", &cut), 218, 8);
+}
+
+/// Rebuild all six rows from the persisted per-period arrays, without the
+/// production helper used by the command. Count the closing stock only once.
+fn verify_production(payload: &Value) {
+    let s = payload.get("production").unwrap();
+    let steps = payload.get("step_witnesses").unwrap().as_array().unwrap();
+    let by_product = s.get("by_product").unwrap().as_array().unwrap();
+    assert_eq!(by_product.len(), 6);
+    let mut total = 0.0;
+    for (index, row) in by_product.iter().enumerate() {
+        let flow = |step: &Value, key| {
+            let vector = step
+                .get("balance")
+                .unwrap()
+                .get(key)
+                .unwrap()
+                .as_array()
+                .unwrap();
+            f64::from_value(&vector[index]).unwrap()
+        };
+        let opening = flow(&steps[0], "opening");
+        let standing = flow(steps.last().unwrap(), "closing");
+        let removals = steps.iter().map(|step| flow(step, "removals")).sum::<f64>();
+        assert_eq!(
+            row.get("product"),
+            Some(&fforest_growth::state::PRODUCTS[index].to_value())
+        );
+        for (key, value) in [
+            ("opening", opening),
+            ("standing", standing),
+            ("removals", removals),
+        ] {
+            assert_eq!(f64::from_value(row.get(key).unwrap()).unwrap(), value);
+        }
+        total += standing + removals;
+    }
+    let actual = f64::from_value(s.get("standing_plus_removals").unwrap()).unwrap();
+    assert!((total - actual).abs() < 1e-9);
 }
 
 #[test]
@@ -1322,6 +1416,15 @@ fn growth_project_rejects_priced_currency() {
         let val = parse_stdout(&out);
         let payload = val.get("payload").unwrap();
         assert_eq!(payload.get("priced"), Some(&Value::Bool(false)));
+        verify_production(payload);
+        let summary = payload.get("production").unwrap();
+        assert_eq!(summary.get("unit"), Some(&Value::str("ft3/ac")));
+        let conversion = if matches!(physical, "biomass" | "tons") {
+            "conversion_cards_required"
+        } else {
+            "native"
+        };
+        assert_eq!(summary.get("conversion"), Some(&Value::str(conversion)));
         assert_eq!(
             payload
                 .get("step_witnesses")

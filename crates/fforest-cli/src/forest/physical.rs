@@ -167,6 +167,75 @@ fn witness(w: &StepWitness, storage: &ProductVec) -> Result<Value, Failure> {
     );
     Ok(obj([("digest", id.to_value()), ("balance", body)]))
 }
+
+/// INV-GROW-10 counts terminal stock once and all removals. These witnesses
+/// are cubic even when the requested currency requires a separate card.
+fn production(
+    column: &RegimeColumn,
+    world: &WorldKind,
+    horizon: u16,
+    currency: RegimeCurrency,
+) -> Result<Value, Failure> {
+    use fforest_growth::inventory::contrast::{arm_production, scalar_production};
+    use fforest_growth::state::PRODUCTS;
+
+    let steps = &column.step_witnesses;
+    let opening = steps
+        .first()
+        .ok_or_else(|| bad("no step witnesses"))?
+        .opening;
+    let standing = steps
+        .last()
+        .ok_or_else(|| bad("no step witnesses"))?
+        .closing;
+    let mut removed = ProductVec::ZERO;
+    for step in steps {
+        for (sum, volume) in removed.0.iter_mut().zip(step.removals.0) {
+            *sum += volume;
+        }
+    }
+    let by_product = PRODUCTS
+        .iter()
+        .enumerate()
+        .map(|(i, product)| {
+            obj([
+                ("product", product.to_value()),
+                ("opening", opening.0[i].to_value()),
+                ("standing", standing.0[i].to_value()),
+                ("removals", removed.0[i].to_value()),
+            ])
+        })
+        .collect();
+    let basis = obj([
+        ("world", world.to_value()),
+        ("belief", column.belief.to_value()),
+        ("realization", column.r.to_value()),
+        ("horizon_y", horizon.to_value()),
+        ("terminal_at", column.terminal_meta.at.to_value()),
+        ("currency", currency.to_value()),
+    ]);
+    let scalar = |v| scalar_production(v, PhysicalCurrency::Cubic, None);
+    let total = arm_production(steps, PhysicalCurrency::Cubic, None)?;
+    let conversion = match currency {
+        RegimeCurrency::Physical(PhysicalCurrency::Cubic | PhysicalCurrency::ProductEnvelope) => {
+            "native"
+        }
+        RegimeCurrency::Physical(_) => "conversion_cards_required",
+        RegimeCurrency::Evaluated { .. } => "unevaluated",
+    };
+    Ok(obj([
+        ("basis", basis),
+        ("unit", Value::str("ft3/ac")),
+        ("conversion", Value::str(conversion)),
+        ("opening", scalar(opening)?.to_value()),
+        ("standing", scalar(standing)?.to_value()),
+        ("removals", scalar(removed)?.to_value()),
+        ("standing_plus_removals", total.to_value()),
+        ("by_product", Value::Array(by_product)),
+        ("product_envelope", column.envelope.to_value()),
+    ]))
+}
+
 struct Opening {
     input: StandCompileInput,
     calendar: GrowthCalendar,
@@ -447,9 +516,6 @@ pub(super) fn run(
         .zip(&column.step_storage_adjustments_cuft_ac)
         .map(|(step, storage)| witness(step, storage))
         .collect::<Result<Vec<_>, _>>()?;
-    if witnesses.is_empty() {
-        return Err(bad("no step witnesses"));
-    }
     let observations = column
         .observation_reads
         .iter()
@@ -472,6 +538,10 @@ pub(super) fn run(
         ("horizon_y", horizon.to_value()),
         ("currency", spec.currency.to_value()),
         ("column", core),
+        (
+            "production",
+            production(&column, &world, horizon, spec.currency)?,
+        ),
         ("column_ref", column.column_ref.to_value()),
         (
             "cards_used",

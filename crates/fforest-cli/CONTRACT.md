@@ -103,8 +103,13 @@ The stand supplies its class, opening metadata and tree list, calendar, horizon,
 validity, rates, counterfactual support and survival assumptions. A class must resolve uniquely.
 Inventory shows per-stand densities and volume. Ownership lists absent stands and rejects mixed cuts.
 Projection and compilation share a single-realization compiler. Product balances are in ft3/ac.
-The persisted COL digest covers the world, opening digest, compiler column and step witnesses.
-Explanation verifies that digest and the requested world. It does not re-run a changed stand.
+The persisted COL digest covers the world, opening digest, compiler column, step witnesses
+and production summary. Each new witness includes the signed storage adjustment. K1 production
+counts terminal standing stock once and adds removals across the horizon. The summary carries
+the comparison basis, six product rows and the envelope reference. Tons and biomass requests
+still require conversion cards. The summary remains cubic. Explanation verifies the digest
+and requested world. It returns null for a missing historical summary without re-running a
+changed stand.
 
 Cut, assimilation, check and compile can write. With a fixed clock and head, assimilation previews
 the same ordered record IDs and cut as a commit. A cut file is usable only if it can be reconstructed

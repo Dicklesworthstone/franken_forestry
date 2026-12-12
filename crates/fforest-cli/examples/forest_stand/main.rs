@@ -50,12 +50,90 @@ fn main() -> Result<(), String> {
         )
         .map_err(|e| e.to_string())?;
     }
-    let spec = root.join("regime.json");
-    fs::write(
-        &spec,
-        encode_spec(&fixture::legal_sim_thin_regime()).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| e.to_string())?;
+    let thin = simulate(
+        &root.join("regime.json"),
+        &fixture::legal_sim_thin_regime(),
+        cut_id,
+        &command,
+    )?;
+    let hold = simulate(
+        &root.join("unthinned.json"),
+        &fixture::unthinned_regime(),
+        cut_id,
+        &command,
+    )?;
+    if thin.events != 1 || hold.events != 0 || thin.column == hold.column {
+        return Err("expected one thinning and a distinct unthinned column".into());
+    }
+    let difference = compare(&thin.production, &hold.production)?;
+    let balance = thin
+        .saved
+        .get("step_witnesses")
+        .and_then(Value::as_array)
+        .and_then(|v| v.first())
+        .and_then(|s| s.get("balance"))
+        .ok_or("missing first balance")?;
+    let mut totals = Vec::new();
+    for key in [
+        "opening",
+        "accretion",
+        "mortality",
+        "removals",
+        "storage_adjustment",
+        "closing",
+    ] {
+        let values = balance
+            .get(key)
+            .and_then(Value::as_array)
+            .ok_or("missing product vector")?;
+        let sum = values
+            .iter()
+            .map(f64::from_value)
+            .sum::<Result<f64, _>>()
+            .map_err(|e| e.to_string())?;
+        totals.push((key.to_owned(), sum.to_value()));
+    }
+    totals.sort_by(|a, b| a.0.cmp(&b.0));
+    let summary = obj([
+        ("store", Value::str(&base)),
+        ("world", Value::str(fixture::SIM_WORLD)),
+        ("cut", cut.clone()),
+        ("regime", Value::str(&thin.regime)),
+        ("column", Value::str(&thin.column)),
+        ("production", thin.production),
+        (
+            "unthinned",
+            obj([
+                ("regime", Value::str(&hold.regime)),
+                ("column", Value::str(&hold.column)),
+                ("production", hold.production),
+            ]),
+        ),
+        ("thin_minus_unthinned_ft3_per_ac", difference),
+        ("first_balance_ft3_per_ac", Value::Object(totals)),
+    ]);
+    let json = canonical::encode(&summary).map_err(|e| e.to_string())?;
+    fs::write(root.join("example.json"), &json).map_err(|e| e.to_string())?;
+    println!("{}", String::from_utf8(json).map_err(|e| e.to_string())?);
+    Ok(())
+}
+
+struct Arm {
+    regime: String,
+    column: String,
+    production: Value,
+    events: usize,
+    saved: Value,
+}
+
+fn simulate(
+    spec: &Path,
+    regime_spec: &fforest_market::regime::RegimeSpec,
+    cut_id: &str,
+    command: &impl Fn(&[&str]) -> Result<Value, String>,
+) -> Result<Arm, String> {
+    fs::write(spec, encode_spec(regime_spec).map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())?;
     let path = spec.to_str().ok_or("invalid path")?;
     let checked = command(&["regime", "check", "--spec", path])?;
     let regime = checked
@@ -88,41 +166,86 @@ fn main() -> Result<(), String> {
     let explained = command(&["regime", "explain", column])?;
     let saved = explained.get("payload").ok_or("missing explanation")?;
     let p = projected.get("payload").ok_or("missing projection")?;
-    for key in ["step_witnesses", "terminal_state", "column_ref"] {
+    for key in [
+        "step_witnesses",
+        "terminal_state",
+        "column_ref",
+        "production",
+    ] {
         if p.get(key).is_none() || p.get(key) != saved.get(key) {
             return Err(format!("projection disagrees with saved {key}"));
         }
     }
-    let balance = saved
-        .get("step_witnesses")
-        .and_then(Value::as_array)
-        .and_then(|v| v.first())
-        .and_then(|s| s.get("balance"))
-        .ok_or("missing first balance")?;
-    let mut totals = Vec::new();
-    for key in ["opening", "accretion", "mortality", "removals", "closing"] {
-        let values = balance
-            .get(key)
-            .and_then(Value::as_array)
-            .ok_or("missing product vector")?;
-        let sum = values
-            .iter()
-            .map(f64::from_value)
-            .sum::<Result<f64, _>>()
-            .map_err(|e| e.to_string())?;
-        totals.push((key.to_owned(), sum.to_value()));
+    let production = saved.get("production").ok_or("missing production")?;
+    if compiled.get("payload").and_then(|p| p.get("production")) != Some(production)
+        || p.get("receipt_digest").and_then(Value::as_str) != column.strip_prefix("COL-")
+    {
+        return Err("compiled column differs from projection".into());
     }
-    totals.sort_by(|a, b| a.0.cmp(&b.0));
-    let summary = obj([
-        ("store", Value::str(&base)),
-        ("world", Value::str(fixture::SIM_WORLD)),
-        ("cut", cut.clone()),
-        ("regime", Value::str(regime)),
-        ("column", Value::str(column)),
-        ("first_balance_ft3_per_ac", Value::Object(totals)),
-    ]);
-    let json = canonical::encode(&summary).map_err(|e| e.to_string())?;
-    fs::write(root.join("example.json"), &json).map_err(|e| e.to_string())?;
-    println!("{}", String::from_utf8(json).map_err(|e| e.to_string())?);
-    Ok(())
+    let events = saved
+        .get("triggers_fired")
+        .and_then(Value::as_array)
+        .ok_or("missing events")?
+        .len();
+    Ok(Arm {
+        regime: regime.to_owned(),
+        column: column.to_owned(),
+        production: production.clone(),
+        events,
+        saved: saved.clone(),
+    })
+}
+
+/// Report a physical difference on a single realization. No ranking or price.
+fn compare(thin: &Value, hold: &Value) -> Result<Value, String> {
+    let basis = thin.get("basis").ok_or("missing projection basis")?;
+    if basis.as_object().is_none()
+        || thin.get("opening").is_none()
+        || hold.get("basis") != Some(basis)
+        || thin.get("unit").and_then(Value::as_str) != Some("ft3/ac")
+        || hold.get("unit") != thin.get("unit")
+        || thin.get("opening") != hold.get("opening")
+    {
+        return Err("incompatible stand projections".into());
+    }
+    let delta = |key| -> Result<Value, String> {
+        let amount = |v: &Value| {
+            f64::from_value(v.get(key).ok_or("missing quantity")?).map_err(|e| e.to_string())
+        };
+        Ok((amount(thin)? - amount(hold)?).to_value())
+    };
+    Ok(obj([
+        ("standing", delta("standing")?),
+        ("removals", delta("removals")?),
+        ("standing_plus_removals", delta("standing_plus_removals")?),
+    ]))
+}
+
+#[test]
+fn refuse_mismatched_openings_horizons_and_units() {
+    let arm = |id, years, unit| {
+        obj([
+            (
+                "basis",
+                obj([
+                    ("opening", Value::str(id)),
+                    ("horizon_y", Value::Int(years)),
+                ]),
+            ),
+            ("opening", Value::Int(500)),
+            ("standing", Value::Int(470)),
+            ("removals", Value::Int(60)),
+            ("standing_plus_removals", Value::Int(530)),
+            ("unit", Value::str(unit)),
+        ])
+    };
+    let a = arm("opening-A", 2, "ft3/ac");
+    assert!(compare(&a, &a).is_ok());
+    for b in [
+        arm("opening-B", 2, "ft3/ac"),
+        arm("opening-A", 3, "ft3/ac"),
+        arm("opening-A", 2, "tons/ac"),
+    ] {
+        assert!(compare(&a, &b).is_err());
+    }
 }

@@ -1,0 +1,396 @@
+Physical successor stands and CLI replay. Sim only. Solo verification.
+Original main 8ebc45e2f62caf96965a4e28a65ea612ecbbb326. Product commits 58b4fcdbb69b9207cf2bffac94cdd76127922ec5 and 4566484bea6438c7cca0388b9199d3474456f4bc. Source hashes (SHA-256) follow.
+fc5ff10bb0914f9fe3c271d8c01bec1fc4f59707b99213aec95c759c8ac2880d  crates/fforest-market/src/regime/compile.rs
+ff69899d06c0974a068b5bc330f23b3b18915aece3fc44912e0a2b8f82c24386  crates/fforest-cli/src/forest.rs
+c1d72f86798c9898dfc62f7af6520619d25cfc52fd03582ee1abb1fbbb0a6fbd  crates/fforest-cli/src/forest/physical.rs
+673584a2633e666db928e9420c32e64ae005800e4734b9743686b03b4ca4073b  crates/fforest-cli/tests/forest_verbs.rs
+9ec099fbbd56305f5483dca87119fa16c962cee6fe35e6d40a24e2c459842bd6  crates/fforest-cli/examples/forest_stand/main.rs
+db9293b6553f0dbfe19277fd4211c613ab83247b51511249f13ab9caeee00957  crates/fforest-cli/examples/forest_stand/fixture.rs
+Regression on the unmodified compiler with two new tests. RCH trj build 30149093326062289 exit 101. The debug dump of the erroneously accepted column is abbreviated.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --lib regime::compile::tests::successor_ -- --nocapture
+test regime::compile::tests::successor_grows_and_is_harvested_once ... FAILED
+test regime::compile::tests::successor_respects_calendar_days_and_explicit_stock ... FAILED
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 97 filtered out; finished in 0.00s
+  left: 0
+ right: 1
+called `Result::unwrap_err()` on an `Ok` value: RegimeColumn { stand: StandId("S-NEXT"), regime: RegimeId(Digest32([25, 95, 176, 226, 55, 104, 23
+After the scheduling change.
+RCH trj build 30149093326062298, exit 0.
+test regime::compile::tests::successor_respects_calendar_days_and_explicit_stock ... ok
+test regime::compile::tests::successor_grows_and_is_harvested_once ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 97 filtered out; finished in 0.02s
+Market suite with two additional controls, including initially ignored tests. First with regeneration, then with the original harvest receipts.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --lib --tests --no-fail-fast -- --include-ignored --nocapture
+RCH trj build 30149093326062301, exit 0.
+market8 trj job 30149093326062301 exit 0 matched 0 source hashes. Receipt root 7ec52897aae89853ff4b75d8c3c67186fb7e64a6f77f2ad9f54a27c7b4487690
+test result: ok. 101 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.80s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.60s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.44s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+RCH trj build 30149093326062304, exit 0.
+market9 trj job 30149093326062304 exit 0 matched 1 source hashes. Receipt root 678f2f4835e1d6e4ccf821cdc6fea2531a8de01030bd6df328ac5afaa7c80a5e
+test result: ok. 101 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.84s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.56s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.53s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test regime::compile::tests::successor_requires_the_actual_cut_and_timely_stock ... ok
+test regime::compile::tests::successor_does_not_inherit_the_cut_age_or_release ... ok
+test regime::compile::tests::successor_respects_calendar_days_and_explicit_stock ... ok
+test regime::gate_legal::tests::legal01_sixty_specs_thirty_thirty ... ok
+test regime::gate_legal::gate_reg_legal_01 ... ok
+test regime::compile::tests::successor_grows_and_is_harvested_once ... ok
+test compiled_thinning_merchandises_after_replanting_without_another_stand_debit ... ok
+Extra cross-module run with a separate synthetic KA fixture. The supplied profiles and prices are test inputs. No second debit. Unused fixture imports warned in this temporary probe. To reproduce, run the included Python snippet at the repository root with a fresh probe path, rustfmt the generated test with edition 2024, then run the command.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --test rotation_woodflow_probe -- --nocapture
+RCH trj build 30149093326062337, exit 0.
+merch trj job 30149093326062337 exit 0 matched 1 source hashes. Receipt root d0114db583ea0b37b85e98a46a14ae2734f240675c5bfe72754e15578988f745
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+MERCHANDISED step=1 removed_tpa=60 lineage=1 live_tpa=450 terminal_unchanged=true
+MERCHANDISED step=3 removed_tpa=227.7188720703125 lineage=1 live_tpa=450 terminal_unchanged=true
+from pathlib import Path
+t=Path("crates/fforest-market/tests/gate_reg_ka_01.rs").read_text().splitlines(True)
+prefix=''.join(t[14:74]+t[246:510])
+fixture=''.join(t[717:822])
+fixture=fixture.replace("let spec = ka_regime_spec(28, true);", """let mut spec = ka_regime_spec(28, true);
+    spec.steps.push((Trigger::Age(29), spec.steps[0].1.clone()));
+    let spec=RegimeSpec::new(spec.steps,spec.edition,spec.currency,spec.continuation).unwrap();""")
+fixture=fixture.replace("dbh_in: 9.0","dbh_in: 12.0").replace("ht_ft: 52.0","ht_ft: 60.0")
+fixture=fixture[:fixture.index("        // Undebited")]+"        external_final_yield_claim: None,\n    };\n"+fixture[fixture.index("    let member_validity"):]
+src=prefix+"""
+#[path = "../examples/harvest_bucking_probe/fixture.rs"]
+mod profiles;
+use fforest_market::woodflow::harvest_bucking::{HarvestProfileBatch,buck_committed_harvest};
+#[test]
+fn consumer() {
+"""+fixture+"""
+    let result=compile_regime_columns(&spec,&receipt,&[stand_in],&ctx).unwrap();
+    let col=&result.columns[0];
+    assert_eq!(col.committed_harvests.len(),2);
+    assert_eq!(col.planting_reports[0].summary.stored_surviving_tpa,450.);
+    let before=col.terminal_slab.digest();
+    let products=profiles::Fixture::new();
+    for (idx,cut) in &col.committed_harvests {
+        let r=cut.report();
+        let batch=HarvestProfileBatch {
+            context:r.context.clone(),
+            opening:r.opening,
+            stand_acres:products.area(20),
+            evidence:profiles::proof(6),
+            profiles:r.removals.iter().map(|removed|{
+                let mut profile=products.profile(removed.opening);
+                let top=(f64::from(removed.opening.ht_ft)*304.8).floor() as u32;
+                profile.stations.last_mut().unwrap().height_mm=top;
+                profile.waste[0].to_mm=top;
+                profile
+            }).collect(),
+        };
+        let result=buck_committed_harvest(cut,&r.context,batch,&products.products,&products.economics(),DEFAULT_WORK_LIMIT).unwrap();
+        assert_eq!(result.harvest(),r);
+        assert_eq!(result.lineage().len(),1);
+        assert_eq!(before,col.terminal_slab.digest());
+        println!("MERCHANDISED step={} removed_tpa={} lineage={} live_tpa=450 terminal_unchanged=true",idx,r.summary.removed_tpa,result.lineage().len());
+    }
+}
+"""
+with Path("crates/fforest-market/tests/rotation_woodflow_probe.rs").open("x") as out: out.write(src)
+CLI attempts. ts1 initially timed out before admission, vmi1156319 lacked disk headroom, hz3 stopped at disk admission. No test result from those attempts. trj build 30149093326062338 recovered with ACK and exit 101. Three storage refusals, including two unrelated to rotations in forest_verbs and one in m0_verbs.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["env","TMPDIR=/tmp"]' -p fforest-cli --lib --tests --example forest_stand --no-fail-fast -- --nocapture
+assertion `left == right` failed: FFOREST-REF-245: filesystem is outside the implemented recorded storage model
+assertion `left == right` failed: FFOREST-REF-245: filesystem is outside the implemented recorded storage model
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test inventory_verbs_append_evidence_to_cell_evid ... FAILED
+test process_assimilation_reproduces_the_committed_cut ... FAILED
+test process_rotations_replay_committed_cuts_and_successor_stock ... ok
+test result: FAILED. 28 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+test forecast_m0_adapters_call_verbs ... FAILED
+called `Result::unwrap()` on an `Err` value: Refusal { code: RefusalCode(245), retryable: false, retry_after_s: None, what: "LedgerUnwritable: cell open read-only (unadmitted filesystem
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Full CLI tests on a storage-compatible worker, same product inputs. Empty binary target counts zero.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --lib --tests --example forest_stand --no-fail-fast -- --nocapture
+RCH ts1 build 30149093326062343, same-job recovery, exit 0, terminal ACK, source pair released and tree retired.
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.41s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.74s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.44s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.67s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+S1 rotations thin=true second cut=398.6290283203125 trees/ac, age-one stock 450 and 540. Replayed COL-10b9a5b2be22d3d631f24db27ab6a12b2590313c57d2f0f453e92df7462df971.
+S1 unthinned, same opening. Replayed COL-f35c0ee3d12c0d3a44fb7a375da21c5e055f138bbae79180708a68210b2836d3.
+S1 at age 15, first balance in ft3/ac. Opening 2922.990165, accretion 104.303617, mortality 8.278913, thin 974.190304, storage 0.000061698, closing 2044.824626, residual 0.000e0. One event over two years. Replayed COL-9751a7deece5b511b91b685f7b96b2269cd233e4f1384563c5d4f9d81b9ad722.
+S1 rotations thin=false second cut=398.6290283203125 trees/ac, age-one stock 450 and 540. Replayed COL-eb59c0b5584aeedc0bfd5d0f51ed3b916f073fa7ddf26daf8a39ade09aa4e62a.
+test process_rotations_replay_committed_cuts_and_successor_stock ... ok
+test process_projection_and_explanation_use_the_same_physical_run ... ok
+test process_assimilation_reproduces_the_committed_cut ... ok
+test inventory_verbs_append_evidence_to_cell_evid ... ok
+test forecast_m0_adapters_call_verbs ... ok
+test refuse_mismatched_openings_horizons_and_units ... ok
+Final operator example. The first example on trj predates the extra validity and stock summary fields. A trj retry was not admitted. The final example on vmi1149989 gave identical bytes in all 14 files other than example.json.
+cargo run -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-rotation-demo.py"]' -p fforest-cli --example forest_stand -- target/sim-rotations --rotations
+RCH vmi1149989 build 30149093326062326, exit 0.
+demo3 vmi1149989 job 30149093326062326 exit 0 matched 6 source hashes. Receipt root 819b489871c414c3054498c1d18f804b894c7a34ac583bd8fa378f4aac2e1398
+PAIR {"column":"COL-10b9a5b2be22d3d631f24db27ab6a12b2590313c57d2f0f453e92df7462df971","cut":"6ff68b577822cf8a7fdffed5f8a3ac0031fdce418f152479018067539f72771e","first_balance_ft3_per_ac":{"accretion":104.3036169533479,"closing":2044.8246263918413,"mortality":8.278912821058663,"opening":2922.9901647775037,"removals":974.190304216052,"storage_adjustment":0.00006169810058054281},"production":{"basis":{"belief":{"cut":"6ff68b577822cf8a7fdffed5f8a3ac0031fdce418f152479018067539f72771e","set":"e789ffff4280b6ff11afe6b1a53ac3b7cdd198a74196b39af060a1f19a735b6c","spec":"fddb39a81caa7f18c3bffaacd8cb021bc435297b5b8d608256a22f9f8b19f923","stand":"S1"},"currency":{"Physical":"Cubic"},"horizon_y":49,"realization":0,"terminal_at":3313526400000000,"world":{"Sim":{"truth":{"family":"1212121212121212121212121212121212121212121212121212121212121212","sealed_classes":[],"sealer":"forest-test","seed_commit":"3434343434343434343434343434343434343434343434343434343434343434"},"world":"1111111111111111111111111111111111111111111111111111111111111111"}}},"by_product":[{"opening":0,"product":"Sawlog","removals":3499.5702200334217,"standing":0},{"opening":2922.9901647775037,"product":"ChipNSaw","removals":974.190304216052,"standing":0},{"opening":0,"product":"Panelwood","removals":0,"standing":0},{"opening":0,"product":"Pulpwood","removals":2827.0217302673345,"standing":0},{"opening":0,"product":"Pelletwood","removals":0,"standing":0},{"opening":0,"product":"Biomass","removals":0,"standing":1.5586227791304381}],"conversion":"native","opening":2922.9901647775037,"product_envelope":"2eb9aac288f4a755de82f95b3535b3e1e6d97bef64530b6cb123012e686c8d99","removals":7300.782254516808,"standing":1.5586227791304381,"standing_plus_removals":7302.340877295938,"unit":"ft3/ac"},"regime":"493c6f0c05a4c662a6adfb3d9718eb585c4003b9407883d8d2adef6ea63a3d81","rotation":{"harvests":[{"closing":"82ca4a743284cc831dcf054787691948b9987277df1c52704b862a1c29e7d407","cut_on":{"day":1,"month":1,"year":2026},"kind":"Thin","opening":"e8b0b0d909033cda1df2634e922d323ff78f1b39f5cff614572d103b18857c29","opening_tpa":220,"packing_tpa":-0.000010494896997670367,"removed_tpa":73.32281494140625,"residual_tpa":146.67718505859375,"step_idx":1},{"closing":"6fee72335e8c9dac52a29711efca62854996481050d66941e1e2c36f72b8afbe","cut_on":{"day":1,"month":1,"year":2041},"kind":"FinalHarvest","opening":"6357e84ffc8fc072ab174d4ab84b8b730d9fc9245005ad8048be06e380f194c0","opening_tpa":138.0513916015625,"packing_tpa":0,"removed_tpa":138.0513916015625,"residual_tpa":0,"step_idx":2},{"closing":"3758b7e76b9bb1384b14cc9ea434f70de26273fbbe8fede3f9d9542b17e5bd8e","cut_on":{"day":1,"month":1,"year":2073},"kind":"FinalHarvest","opening":"b45215ba8a4dafdaddaed378b514b021d52c62a90116583d1aff141ec13fa3c9","opening_tpa":398.6290283203125,"packing_tpa":0,"removed_tpa":398.6290283203125,"residual_tpa":0,"step_idx":5}],"plantings":[{"closing":"96e2a77d34d28a0d4fcb29c89748141194255d124cfe1ad3ba5fa7c5a27b5bec","cohorts":[{"first_year_survival":0.9,"planted_tpa":500,"rec_id":9371648,"species":131,"step_idx":4,"stored_tpa":450}],"established_on":{"day":1,"month":1,"year":2043},"input_digest":"7e16fe48743c794720828b26ce2dcffee5dda0487469a06c61748beb50d51dbc","loss_tpa":49.999999999999986,"opening":"7d54bfc7e74f20d75190aa940e80d95b25f3bcbdc1e5f570c0604706617eab0a","packing_tpa":0,"planted_on":{"day":1,"month":1,"year":2042},"planted_tpa":500,"site_prep":"None","stored_tpa":450,"survival_table":"d49b8b2936d2287e58a8494508117a7142a4c799b86ef9cfd118e9d315fefd28"},{"closing":"0a56da396c5b1b6efe780b32e6a70b6dc8a3ffaf334722e74cd67fb413ebbf4f","cohorts":[{"first_year_survival":0.9,"planted_tpa":600,"rec_id":11468800,"species":131,"step_idx":7,"stored_tpa":540}],"established_on":{"day":1,"month":1,"year":2075},"input_digest":"e04f31ff1bc4310caf49310a7e4aaf30bdd0d8816e4bb8dda963c4c38faa4b5b","loss_tpa":59.999999999999986,"opening":"63635b7d8f12b37d89b39347f4cd0954873e49e320ffae49facf734e72225e84","packing_tpa":0,"planted_on":{"day":1,"month":1,"year":2074},"planted_tpa":600,"site_prep":"None","stored_tpa":540,"survival_table":"d49b8b2936d2287e58a8494508117a7142a4c799b86ef9cfd118e9d315fefd28"}]},"store":"target/sim-rotations","thin_minus_unthinned_ft3_per_ac":{"removals":-695.7016480146885,"standing":0,"standing_plus_removals":-695.7016480146885},"unthinned":{"column":"COL-eb59c0b5584aeedc0bfd5d0f51ed3b916f073fa7ddf26daf8a39ade09aa4e62a","production":{"basis":{"belief":{"cut":"6ff68b577822cf8a7fdffed5f8a3ac0031fdce418f152479018067539f72771e","set":"e789ffff4280b6ff11afe6b1a53ac3b7cdd198a74196b39af060a1f19a735b6c","spec":"fddb39a81caa7f18c3bffaacd8cb021bc435297b5b8d608256a22f9f8b19f923","stand":"S1"},"currency":{"Physical":"Cubic"},"horizon_y":49,"realization":0,"terminal_at":3313526400000000,"world":{"Sim":{"truth":{"family":"1212121212121212121212121212121212121212121212121212121212121212","sealed_classes":[],"sealer":"forest-test","seed_commit":"3434343434343434343434343434343434343434343434343434343434343434"},"world":"1111111111111111111111111111111111111111111111111111111111111111"}}},"by_product":[{"opening":0,"product":"Sawlog","removals":0,"standing":0},{"opening":2922.9901647775037,"product":"ChipNSaw","removals":5169.462172264162,"standing":0},{"opening":0,"product":"Panelwood","removals":0,"standing":0},{"opening":0,"product":"Pulpwood","removals":2827.0217302673345,"standing":0},{"opening":0,"product":"Pelletwood","removals":0,"standing":0},{"opening":0,"product":"Biomass","removals":0,"standing":1.5586227791304381}],"conversion":"native","opening":2922.9901647775037,"product_envelope":"ac04d597f23999502f7c0e7e1af3036b4ee8e7d3f0b8bd03a89a282ebfde1201","removals":7996.483902531497,"standing":1.5586227791304381,"standing_plus_removals":7998.042525310627,"unit":"ft3/ac"},"regime":"b988f39970c051ed9c59b705e08e6d06542b0ea997f223e97fe20438a81e4c90","rotation":{"harvests":[{"closing":"ec754fd794ad2c4ebd5ec160a9afe3287f1ac803c9ba13df5b37011b682a6c09","cut_on":{"day":1,"month":1,"year":2041},"kind":"FinalHarvest","opening":"26d8da2a7c06c237310f606cff3eefcc0bb7918b338aa2773e4edfdd21330067","opening_tpa":207.062255859375,"packing_tpa":0,"removed_tpa":207.062255859375,"residual_tpa":0,"step_idx":1},{"closing":"96d4c8bc8d362f527589e0659d43aac3a822f1ac541ecae93c9dcbd2e1ba0054","cut_on":{"day":1,"month":1,"year":2073},"kind":"FinalHarvest","opening":"41d94ec2910118365db7211cd50b24cd6510c19a3463890401a689c60f8e922d","opening_tpa":398.6290283203125,"packing_tpa":0,"removed_tpa":398.6290283203125,"residual_tpa":0,"step_idx":4}],"plantings":[{"closing":"a4982f12a2c7fe2145650df557e6681d0a1971a8c03915408f8c634a6ff85177","cohorts":[{"first_year_survival":0.9,"planted_tpa":500,"rec_id":9371648,"species":131,"step_idx":3,"stored_tpa":450}],"established_on":{"day":1,"month":1,"year":2043},"input_digest":"f231bde85baba7358e0cce8bca58d47df931cad2bdc782e5025515f60eea36cf","loss_tpa":49.999999999999986,"opening":"b5539a3fd6a43963f4ff09b63feabfc1cea2d7140bfcc37bf0ed0fbb52ee39eb","packing_tpa":0,"planted_on":{"day":1,"month":1,"year":2042},"planted_tpa":500,"site_prep":"None","stored_tpa":450,"survival_table":"d49b8b2936d2287e58a8494508117a7142a4c799b86ef9cfd118e9d315fefd28"},{"closing":"e7cc945aa39214c4ee371866cc48f4fa7d2001d96d01bccfe9e1b1891591956c","cohorts":[{"first_year_survival":0.9,"planted_tpa":600,"rec_id":11468800,"species":131,"step_idx":6,"stored_tpa":540}],"established_on":{"day":1,"month":1,"year":2075},"input_digest":"791fe29a4a042d457f657e5c240404f50d92665340fc9b69893ab28a1a346b6a","loss_tpa":59.999999999999986,"opening":"a7ca06ac3ab3c760808b304cc0c9774fd715b8ea8cbdb15bdadfbc892396d874","packing_tpa":0,"planted_on":{"day":1,"month":1,"year":2074},"planted_tpa":600,"site_prep":"None","stored_tpa":540,"survival_table":"d49b8b2936d2287e58a8494508117a7142a4c799b86ef9cfd118e9d315fefd28"}]},"validity":{"out":[["m-fvs-sn-v1",12]],"out_share":"6/25"}},"validity":{"out":[["m-fvs-sn-v1",12]],"out_share":"6/25"},"world":"sim:W-1111111111111111111111111111111111111111111111111111111111111111"}
+PAIR_REPEAT_REFUSED 15 unchanged files
+SHORT_OK COL-9751a7deece5b511b91b685f7b96b2269cd233e4f1384563c5d4f9d81b9ad722 COL-f35c0ee3d12c0d3a44fb7a375da21c5e055f138bbae79180708a68210b2836d3
+Cold replay using the first example and three older columns. The initial scratch formula double-counted packing on an already packed residual. Corrected using harvest.rs. The original tolerance is unchanged. The test checks opening minus removed equals residual. It separately checks stored minus requested equals packing.
+cargo run -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-rotation-read.py"]' -p fforest-cli --bin fforest -- --help
+RCH trj build 30149093326062320, exit 0.
+replay2 trj job 30149093326062320 exit 0 matched 6 source hashes. Receipt root 56b1fd2e7d0ae113ea8b7fabe929e0fec66d310c83dc30f0a8aa02eb060251cd
+SUCCESSOR_OK COL-10b9a5b2be22d3d631f24db27ab6a12b2590313c57d2f0f453e92df7462df971 398.6290283203125 6/25
+GEOMETRY_OK COL-10b9a5b2be22d3d631f24db27ab6a12b2590313c57d2f0f453e92df7462df971 {"accretion": 104.30361695334818, "closing": 2044.8246263918413, "mortality": 8.278912821058729, "opening": 2922.9901647775037, "reclass_in": 0, "reclass_out": 0, "removals": 974.190304216052, "storage_adjustment": 6.169810058054281e-05}
+SUCCESSOR_OK COL-eb59c0b5584aeedc0bfd5d0f51ed3b916f073fa7ddf26daf8a39ade09aa4e62a 398.6290283203125 6/25
+GEOMETRY_OK COL-eb59c0b5584aeedc0bfd5d0f51ed3b916f073fa7ddf26daf8a39ade09aa4e62a {"accretion": 146.43315106822, "closing": 3057.046458721335, "mortality": 12.377110224162378, "opening": 2922.9901647775037, "reclass_in": 0, "reclass_out": 0, "removals": 0.0, "storage_adjustment": 0.00025309977354481816}
+PAIR_REOPEN_OK {"changed_opening": 3536.8180993807787, "files": 18, "legacy": ["COL-c269ce972d48bf562f802d0743498c07bb2016ce4b18c2444fd53a36d3393bc9", "COL-f35c0ee3d12c0d3a44fb7a375da21c5e055f138bbae79180708a68210b2836d3", "COL-9751a7deece5b511b91b685f7b96b2269cd233e4f1384563c5d4f9d81b9ad722"], "replays_unchanged": 5, "runs": [[true, 1, 2, 974.190304216052, 2044.8246263918413, 3019.0149306078933], [true, 2, 3, 974.190304216052, 2142.0004957309616, 3116.1907999470136], [true, 14, 15, 974.190304216052, 3389.277012887985, 4363.467317104038], [true, 15, 16, 4473.760524249474, 0, 4473.760524249474], [true, 16, 17, 4473.760524249474, 1.2988523159420318, 4475.059376565416], [true, 17, 18, 4473.760524249474, 1.2988523159420318, 4475.059376565416], [true, 18, 19, 4473.760524249474, 7.649813727606762, 4481.41033797708], [true, 46, 47, 4473.760524249474, 2651.914156940482, 7125.674681189956], [true, 47, 48, 7300.782254516808, 0, 7300.782254516808], [true, 48, 49, 7300.782254516808, 1.5586227791304381, 7302.340877295938], [true, 49, 50, 7300.782254516808, 1.5586227791304381, 7302.340877295938], [false, 1, 2, 0, 3057.046458721335, 3057.046458721335], [false, 2, 3, 0, 3193.495372636677, 3193.495372636677], [false, 14, 15, 0, 5005.004018273287, 5005.004018273287], [false, 15, 16, 5169.462172264162, 0, 5169.462172264162], [false, 16, 17, 5169.462172264162, 1.2988523159420318, 5170.761024580104], [false, 17, 18, 5169.462172264162, 1.2988523159420318, 5170.761024580104], [false, 18, 19, 5169.462172264162, 7.649813727606762, 5177.111985991769], [false, 46, 47, 5169.462172264162, 2651.914156940482, 7821.376329204644], [false, 47, 48, 7996.483902531497, 0, 7996.483902531497], [false, 48, 49, 7996.483902531497, 1.5586227791304381, 7998.042525310627], [false, 49, 50, 7996.483902531497, 1.5586227791304381, 7998.042525310627]]}
+Each run lists thinning flag, years, boundary count, removals, standing, sum. The last planting boundary closes at age one. Two 49-year runs each have 12/50 out-of-range boundaries. No claim of field fit, legal discharge, financial ranking, calibrated natural regeneration, custody or gate certification.
+Extra test runners used by RCH. The reader consumes the 15 DEMOFILE rows plus the three historical column files as DEMOFILE relative-path base64. Previous examples are identified above.
+import base64, json, os, sys, tempfile, subprocess
+from pathlib import Path
+binary=str(Path(sys.argv[1]).resolve())
+with tempfile.TemporaryDirectory() as tmp:
+    os.chdir(tmp)
+    root=Path(sys.argv[2])
+    root.parent.mkdir()
+    command=[binary,*sys.argv[2:]]
+    result=subprocess.run(command,capture_output=True,text=True)
+    if result.returncode: raise RuntimeError(result.stderr)
+    data=json.loads(result.stdout)
+    assert data==json.loads((root/'example.json').read_text())
+    print('PAIR',result.stdout.strip(),flush=True)
+    assert data['column']!=data['unthinned']['column']
+    a=data['production']
+    b=data['unthinned']['production']
+    diff=data['thin_minus_unthinned_ft3_per_ac']
+    assert a['basis']==b['basis'] and a['opening']==b['opening']
+    assert a['standing']==b['standing'] and a['standing']>0 and min(a['removals'],b['removals'])>0
+    for arm,thinned in [(data,True),(data['unthinned'],False)]:
+        col=json.loads((root/'forest/columns'/(arm['column']+'.json')).read_bytes())
+        r=col['rotation']
+        assert arm['rotation']==r and arm['validity']==col['column']['validity']
+        assert arm['validity']['out_share']=='6/25'
+        assert len(col['step_witnesses'])==50
+        assert len(r['harvests'])==2+int(thinned)
+        assert [c['cut_on']['year'] for c in r['harvests'][-2:]]==[2041,2073]
+        assert [p['planted_on']['year'] for p in r['plantings']]==[2042,2074]
+        assert [p['stored_tpa'] for p in r['plantings']]==[450,540]
+        assert [p['established_on']['year'] for p in r['plantings']]==[2043,2075]
+        assert len(col['column']['obligations'])==2
+        print("ROTATION",arm['column'],json.dumps(r,separators=(',',':')),flush=True)
+    assert a['unit']==b['unit']=='ft3/ac'
+    for key in ('standing','removals','standing_plus_removals'):
+        assert abs(a[key]-b[key]-diff[key])<1e-9
+    assert abs(diff['standing_plus_removals']-diff['standing']-diff['removals'])<1e-9
+    def snapshot():
+        return {str(f.relative_to(root)):f.read_bytes() for f in root.rglob('*') if f.is_file()}
+    before=snapshot()
+    again=subprocess.run(command,capture_output=True,text=True)
+    assert again.returncode!=0 and 'cannot create new directory' in again.stderr
+    assert before==snapshot()
+    print('PAIR_REPEAT_REFUSED',len(before),'unchanged files',flush=True)
+    ordinary=subprocess.run([binary,'two-year'],capture_output=True,text=True,check=True)
+    ordinary=json.loads(ordinary.stdout)
+    assert ordinary['column']=='COL-9751a7deece5b511b91b685f7b96b2269cd233e4f1384563c5d4f9d81b9ad722'
+    assert ordinary['unthinned']['column']=='COL-f35c0ee3d12c0d3a44fb7a375da21c5e055f138bbae79180708a68210b2836d3'
+    print("SHORT_OK",ordinary['column'],ordinary['unthinned']['column'],flush=True)
+    for path,body in sorted(before.items()):
+        print("DEMOFILE",path,base64.b64encode(body).decode(),flush=True)
+import base64, json, math, struct, subprocess, sys, tempfile
+from pathlib import Path
+binary=str(Path(sys.argv[1]).resolve())
+with tempfile.TemporaryDirectory() as tmp:
+    root=Path(tmp)
+    for row in Path(__file__).with_suffix('.files').read_text().splitlines():
+        marker,rel,b64=row.split()
+        assert marker=='DEMOFILE' and not Path(rel).is_absolute() and '..' not in Path(rel).parts
+        f=root/rel
+        f.parent.mkdir(parents=True,exist_ok=True)
+        with f.open("xb") as out: out.write(base64.b64decode(b64,validate=True))
+    ids=json.loads((root/'example.json').read_bytes())
+    def run(*args):
+        p=subprocess.run([binary,'forest',*args,'--store',tmp,'--world',ids['world'],'--json'],text=True,capture_output=True,cwd=tmp)
+        if p.returncode: raise RuntimeError((p.returncode,p.stderr,p.stdout[:150]))
+        return json.loads(p.stdout)['payload']
+    def snapshot():
+        return {p:p.read_bytes() for p in root.rglob('*') if p.is_file()}
+    def explain(col):
+        return run("regime","explain",col)
+    def project(arm,years='49y'):
+        return run("growth","project","--stand","S1","--cut",ids['cut'],"--regime",arm["regime"],"--horizon",years,"--currency","cubic")
+    before=snapshot()
+    old_replays={}
+    for old in (root/'forest/columns').glob('COL-*.json'):
+        if old.stem in (ids['column'],ids['unthinned']['column']):continue
+        doc=json.loads(old.read_bytes())
+        legacy=explain(old.stem)
+        assert legacy['step_witnesses']==doc['step_witnesses']
+        assert legacy['production']==doc.get('production') and legacy["rotation"] is None
+        old_replays[old.stem]=legacy
+    assert len(old_replays)==3
+    def f32(x): return struct.unpack('<f',struct.pack('<f',x))[0]
+    def floor32(x):
+        bits=struct.unpack('<I',struct.pack('<f',x))[0]
+        return struct.unpack('<f',struct.pack('<I',bits-int(f32(x)>x)))[0]
+    def volume(d,h,n):return math.pi/576*d*d*h*0.42*n
+    def close(actual,expected):assert abs(actual-expected)<1e-8,(actual,expected)
+    checks=[]
+    for thin,arm in [(True,ids),(False,ids['unthinned'])]:
+        projection=project(arm)
+        col=arm['column']
+        explained=explain(col)
+        old_replays[col]=explained
+        assert 'COL-'+projection['receipt_digest']==col
+        assert explained['production']==projection['production']==arm['production']
+        assert explained['step_witnesses']==projection['step_witnesses']
+        assert len(explained["triggers_fired"])==6+int(thin)
+        assert len(explained['step_witnesses'])==50
+        assert projection['validity']['out_share']=='6/25'
+        assert explained['rotation']==projection['rotation']
+        r=explained['rotation']
+        for year,b,dose in zip([2042,2074],r['plantings'],[500,600],strict=True):
+            assert b['planted_on']['year']==year and b['established_on']['year']==year+1
+            close(b['planted_tpa'],dose)
+            close(b['loss_tpa'],dose/10)
+            close(b['stored_tpa'],dose*.9)
+            w=explained['step_witnesses'][year-2026]['balance']
+            close(sum(w['closing']),volume(f32(.6),3.5,dose*.9))
+        n=450.
+        for _ in range(30): n=f32(n*.98**.2)
+        close(r['harvests'][-1]['removed_tpa'],n)
+        for cut in r["harvests"]:
+            close(cut['opening_tpa']-cut['removed_tpa'],cut['residual_tpa'])
+            requested=80/(math.pi/576*100) if cut['kind']=='Thin' else 0.
+            close(cut['packing_tpa'],cut['residual_tpa']-requested)
+        print('SUCCESSOR_OK',col,n,projection['validity']['out_share'],flush=True)
+        # Independent first-year geometry, survival and explicit packed density.
+        balance=explained['step_witnesses'][0]['balance']
+        n=floor32(80/(math.pi/576*100)) if thin else 220
+        ratio=f32(0.9)
+        dds=f32(12*f32(1.12)) if thin else 12
+        d=10+(math.sqrt((10*ratio)**2+dds)/ratio-10)/5
+        h=58+6/5
+        s=0.98**0.2
+        gross=volume(d,h,n)
+        expected={'opening':volume(10,58,220),'removals':volume(10,58,220-n),
+            'accretion':gross-volume(10,58,n),'mortality':gross*(1-s),
+            'closing':volume(f32(d),f32(h),f32(n*s)),
+            'reclass_in':0,'reclass_out':0}
+        expected['storage_adjustment']=expected['closing']-gross*s
+        for key,val in expected.items():close(sum(balance[key]),val)
+        print('GEOMETRY_OK',col,json.dumps(expected,sort_keys=True),flush=True)
+        # Run immediately before, on and after each operation.
+        for years in (1,2,14,15,16,17,18,46,47,48,49):
+            p=projection if years==49 else project(arm,str(years)+'y')
+            steps=[w['balance'] for w in p['step_witnesses']]
+            assert len(steps)==years+1
+            for i,w in enumerate(steps):
+                if i:assert w['opening']==steps[i-1]['closing']
+                for j in range(6):
+                    v=lambda k:w[k][j]
+                    close(v("opening")+v("accretion")-v("mortality")-v("removals")+v("reclass_in")-v("reclass_out")+v('storage_adjustment'),v('closing'))
+            a=p['production']
+            if years<15: assert p["rotation"] is None
+            else:
+                assert len(p["rotation"]["harvests"])==int(thin)+1+int(years>=47)
+                assert len(p["rotation"]["plantings"])==int(years>=16)+int(years>=48)
+                assert sum(steps[15]["removals"])>0
+                if years>=47:assert sum(steps[47]["removals"])>0
+                if years in [15,47]:assert a['standing']==0
+            for i,r in enumerate(a['by_product']):
+                close(r['removals'],sum(w['removals'][i] for w in steps))
+                close(r['standing'],steps[-1]['closing'][i])
+            close(a['standing_plus_removals'],sum(steps[-1]['closing'])+sum(sum(w['removals']) for w in steps))
+            checks.append([thin,years,len(steps),a['removals'],a['standing'],a['standing_plus_removals']])
+    assert before==snapshot()
+    stand=root/'forest/stands/S1.json'
+    raw=stand.read_bytes()
+    assert raw.count(b'"dbh_in":10')==1
+    stand.write_bytes(raw.replace(b'"dbh_in":10',b'"dbh_in":11'))
+    changed=snapshot()
+    p=project(ids)
+    assert p['production']['basis']!=ids['production']['basis'] and p['production']['opening']>ids['production']['opening']
+    assert all(explain(key)==val for key,val in old_replays.items())
+    assert changed==snapshot()
+    print('PAIR_REOPEN_OK',json.dumps(dict(legacy=list(old_replays.keys())[:3],replays_unchanged=len(old_replays),files=len(before),changed_opening=p['production']['opening'],runs=checks),sort_keys=True),flush=True)
+Pre-close static checks on the product commit and its committed Beads export.
+RCH vmi1153651 build 30149093326062344, exit 0.
+History 4566484bea6438c7cca0388b9199d3474456f4bc
+INDEX 3646 1109 missing 0 []
+XTASK artifacts 0
+XTASK close-reasons 0
+XTASK allowlist 0
+XTASK caps 0
+XTASK contracts 0
+XTASK crossings 0
+XTASK deny 0
+XTASK features 0
+XTASK formats 0
+XTASK generated 0
+XTASK layers 0
+XTASK licences 0
+XTASK names 0
+XTASK refusals 0
+XTASK registries 0
+XTASK runtime-ids 0
+XTASK stack 0
+XTASK verbs 0

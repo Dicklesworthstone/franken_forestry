@@ -3,6 +3,38 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## After final harvest on 2026-12-11
+
+- [x] Recheck the 680 issues at `8ebc45e`. No ready items. Trace the failed age trigger
+  after a clearcut and the difference between declaring a method and supplying planting stock.
+- [x] **ff-wp-05-5uf.8** Establish the successor stand from explicit planting instructions in `58b4fcd`.
+  - [x] Reproduce the missing cohort with mixed stock and a second harvest. Cover the
+    empty-stand age clock, same-boundary actions, dates and a missed leap-year deadline.
+  - [x] Bind regeneration to an actual preceding cut. Preserve the day deadline, old tree
+    identities, single obligation charge and original planting history. Prevent a later
+    rotation or a stale treatment response from affecting the first eligible stand.
+  - [x] Verify age-one stock, the following growth step, terminal volume and two harvests.
+    Both new cases failed at baseline. All 662 market tests passed on trj, including legality.
+- [x] **ff-wp-05-5uf.9** Reopen both alternatives across two final harvests in `4566484`.
+  - [x] Retain the actual cut receipts for downstream users. Check opening and removal
+    identities, dates and densities against the next generation with no second debit.
+    Woodflow consumed both receipts from a separate Sim case. The slab digest stayed fixed.
+  - [x] Save measured cut and establishment details. Compare projection, compilation
+    and cold explanation. Refuse late planting before the store changes.
+  - [x] Add a two-rotation mode to the paired example. Run it against a new directory,
+    check the supplied survival and volume arithmetic, and refuse directory reuse.
+    The reader ran 22 projections at 11 horizons and reopened five columns after a change
+    to the input. Report the 12/50 out-of-range boundaries in each longer simulation.
+  - [x] Keep two-year IDs and older explanations stable. Run the CLI and market suites.
+    On trj three CLI tests hit storage refusal 245. All 106 passed on ts1, including the
+    three storage cases. Same-job recovery confirmed both terminal exits and releases.
+- [x] Verify the graph, [retained results](../docs/delivery/artifacts/c4e671b38ee81f6168196572bfcd695d041d2041f75300e8586285d2ef974aa2),
+  structural checks and local branch mirror. The product revision passed all 18 static
+  checks. B3 found no errors across 682 issues. Both new closures share the verified
+  output. Prior dependencies and closure states are unchanged. The queue is empty.
+  BD-181 and BD-186 retain their wider requirements. Natural regeneration, admitted
+  conversion cards, pricing, calibration and qualified forest decisions are still open.
+
 ## Stand accounting and alternatives on 2026-12-11
 
 - [x] Check the queue at `423ca2e`. No ready work. The existing example has 2% five-year

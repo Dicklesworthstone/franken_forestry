@@ -1,0 +1,161 @@
+BD-444. L-05 source replay, measurement and rehearsal. Project active M0.
+No real M1 slot or export, activation, host qualification or release claim.
+Standalone replay at f70f8e554d5b0899ff1241d6d20b4289109f7a20
+cargo run -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false -p xtask -- check-lifts --lift L-05
+RCH trj job 30150148814274588 exit 0, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+lift L-05 fforest-geo::vector::predicates verified: FF-SIM-00 retrievable; replayed 2 files, header and golden `vector::golden::l05_predicates_match_origin` agree
+result L-05/origin_generator 4dd4abf9a003555680611a616f9f4f1988c7793caf8aab3480fa04e4f61c8bf0 met
+lift L-05 fforest-geo::vector::predicates unlock M1: not yet unlocked (active M0)
+check-lifts: ok: 1 lifts (1 verified, 0 candidate, 0 unchecked), 5 analogues, 4 patches
+Regressed at the old implementation with new tests and fixtures.
+Filtered L-05 regression run on the original lift implementation.
+RCH ts1 job 30150186026139668 exit 101, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 1143 filtered out; finished in 0.07s
+test lifts::tests::l05_golden_requires_six_predicates_and_nine_fixtures ... FAILED
+First fixed lift run.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p xtask --lib -- lifts:: --nocapture
+RCH trj job 30150186026139671 exit 0, terminal ACK, sources and pair released, tree retired.
+test result: ok. 116 passed; 0 failed; 0 ignored; 0 measured; 1035 filtered out; finished in 1.18s
+cargo test -j 2 --locked --manifest-path ingest/Cargo.toml --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-geo --lib -- --nocapture
+RCH ts1 job 30150186026139686 exit 0, terminal ACK, sources and pair released, tree retired.
+lgeom1 ts1 job 30150186026139686 exit 0 matched 1 source hashes. Receipt root 7c3edc612befcf2cd9a3fca76cff0123d9c4cfcda9395d61801ed9b38a81951d
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.62s
+test vector::golden::l05_eft_resolves_to_lift ... ok
+test vector::golden::l05_orient2d_antisymmetric ... ok
+test vector::golden::l05_translation_invariance_on_lattice ... ok
+GOLDEN-CASES L-05 cases=60009 fixtures=9 per_predicate=10000 predicates=6
+test vector::golden::l05_predicates_match_origin ... ok
+Initial M1 fixture could not compile fforest-core without prior exports.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p xtask --test gate_lift_01_e2e -- --ignored --exact lift_l05_e2e --nocapture
+RCH trj job 30150186026139680 exit 101, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 226.47s
+Isolate published exports from library-only builds at 4a0a6014b2891ec59e438a6698171ccf94fe4e25
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-core --lib --test assurance_exports
+RCH trj job 30150186026139704 exit 0, terminal ACK, sources and pair released, tree retired.
+lacore trj job 30150186026139704 exit 0 matched 2 source hashes. Receipt root 5f319e57a55df75f581a9cc11820daee75c17880d5b0be621f9944e89bcded64
+test result: ok. 667 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.18s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test gate_definitions_match_xtask_exports ... ok
+test record_golden_matches_xtask ... ok
+M0 regression. Disposable checkout with 318462 comparisons. Before adding -j 2 to the cached --no-run command.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p xtask --test gate_lift_01_e2e -- --exact gate_lift_01_e2e --nocapture
+RCH ts1 job 30150186026139708 exit 0, terminal ACK, sources and pair released, tree retired.
+le0 ts1 job 30150186026139708 exit 0 matched 12 source hashes. Receipt root ff3cdcd09b66e72fcce483eddd35fae423527976ab1144eba79c2de87791e13d
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 290.71s
+22 steps passed.
+row_registered exit 0 input_sha256=f943c3d69304928222cf3c96bc341dd8cfa8350f05fbd624c5a7a90f0ae10c1d
+register_refusals_240 exit 0 input_sha256=07e023da327e0afa01be0788941b2a0e19bd00a345b049a92e9461afe9dbc522
+clean_record_pass exit 0 input_sha256=d974a56079ac0029044687b72c224acda8f6b6861149e168400b116d00c91e0e
+check_lifts_measure exit 0 input_sha256=e91e4248c2f319d6c6c658b937998f13155c6bf7450b29a2c64a3f75a83b4b75
+control_one_byte_drift_l01_observes_519 exit 0 input_sha256=2012dee04673b5413265e3c087a1055437bde735a88b59966c98f4db99b3f716
+control_one_byte_drift_l02_observes_519 exit 0 input_sha256=f6ad973a581e27e76a7bf989bea579e17691629d59bbf134a5a3944c7c09180a
+control_one_byte_drift_l03_observes_519 exit 0 input_sha256=c9eaacdbbf2c03b78597acbe2b9a750ee72eadb30015dbb7bb826cf10cee16d3
+control_one_byte_drift_l04_observes_519 exit 0 input_sha256=935ec5a6a6010300a85f6c9508de2508a170c39dd53aa4f1ecff05a44af63e6e
+control_one_byte_drift_l06_observes_519 exit 0 input_sha256=5eaa1cf08402c1b32979e4a987b99fbf845a14fdc29fb41fd5228308a491a883
+control_one_byte_drift_l08_observes_519 exit 0 input_sha256=a0bc94d3d85eccff1ffeb140d8d420509aa29d7b37239617723a1fcdb00c081f
+control_altered_blob_observes_519 exit 0 input_sha256=a760e711839ab9f8a7b7ab5eea229b0c6ff5e458109396404be6fa5eaa6f8d8e
+control_excluded_line_observes_519 exit 0 input_sha256=6f16cd3de4fafc6ee24b7026e8493a219414df36d9188174227601cc5a44bd36
+control_header_edit_observes_519 exit 0 input_sha256=67de67d6a4ea4b3c4b308199dc16604e7d97e3edb24f931da66c37343bf89d93
+control_failed_golden_observes_519 exit 0 input_sha256=c3de297c473a43f7c55e3a8f5462e4daf99a67c167352eb72d76735644e97aa5
+verify_export exit 0 input_sha256=d974a56079ac0029044687b72c224acda8f6b6861149e168400b116d00c91e0e
+missing_measure_doc_refuses_240 exit 8 input_sha256=b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b
+rerun_same_commit_not_rewritten exit 0 input_sha256=d974a56079ac0029044687b72c224acda8f6b6861149e168400b116d00c91e0e
+close_reason_accepted exit 0 input_sha256=df8f33c95d0b8036fe608401b1c21a1cff766c7a96984ddb2ad27a3da9250920
+close_reason_wrong_bead_refuses_240 exit 8 input_sha256=89199f45501e4c530127f001259d5b0c51dfa2deaaeb6ffdba352624b3debac1
+m0_record_verifies_after_later_slot exit 0 input_sha256=d974a56079ac0029044687b72c224acda8f6b6861149e168400b116d00c91e0e
+late_register_refuses_240 exit 0 input_sha256=877a5b4afa773d8fcb3661317b3c3a5f85f9aa085e95c0cd6626e84d8d5a1518
+unverified_pin_records_fail_529 exit 0 input_sha256=b6ccee68f9b9d8bbdeef8772a37c8f47a5309ed7e586c77651dec7c87166fae6
+Candidate 05c2351dac6b81a6361f5b5795a1167aa67c89aa
+sha256 4fd3a5a9022294e591acf571c5a786decc30d6911a29c41ec4cde6456de0f390 crates/xtask/src/lifts/tests.rs
+sha256 2d6e092b49ac32a87003c3743dcc93f9b152411ff309c67df023d2805e47f231 tests/planted/lift-drift-l05-expansion/expect.toml
+sha256 56ee4beeae169f5cd628f749c7d5a05f379b588480d378e6c08a3f5bde4bae87 tests/planted/lift-drift-l05-expansion/ingest/crates/fforest-geo/src/vector/predicates/expansion.rs.edit
+sha256 7e5a21c76a1844e227350bd1f234665c0a59885127345b86c7393216987227f2 tests/planted/lift-drift-l05-predicates/expect.toml
+sha256 9c667ea2638732c8ea7947fabd4a0167d636fecda51c623d4b35da02946d4a89 tests/planted/lift-drift-l05-predicates/ingest/crates/fforest-geo/src/vector/predicates.rs.edit
+sha256 c56804ca70a901e77ebc73f45d7768fc5300bc8345fdc43fe4addf5eba239728 crates/xtask/src/lifts.rs
+sha256 8b3dc36add3aedc316a92ce3c3f143c96d90305a91e4549ae27375b21e2f0897 crates/xtask/src/gates.rs
+sha256 520413cf4fa9ee1bfdaa5891f6f4e010fe597288fed7570b515a935b114fdd5f ingest/crates/fforest-geo/src/vector/golden.rs
+sha256 e8ee8bac0f0db92dd41d8c8a36daeed2a48517f0733da9315380d2779d242ed7 crates/xtask/tests/gate_lift_01_e2e.rs
+sha256 9fcb2fd3ecbc7cafde54e81a1c013663209fd79f86ed15178df43ff7aaa537f7 crates/fforest-core/src/assurance.rs
+sha256 83ddab74edd0f58e942bef89586a3283c509d180d9ebd0c050441e06dbe2ebb8 crates/fforest-core/tests/assurance_exports.rs
+sha256 abc2a42f7ae2a43d83ec919e442e8370409defab8f8afe4b57fa36748b74f8ca crates/xtask/src/planted/tests.rs
+sha256 886ed9001b36aeeffc58f4549a163393fbf8638a67b0185237fead9f682bd674 crates/xtask/src/drift/tests.rs
+sha256 29d374c0397eff1c9c635f1983ba4326a192d049574c0f1e67b4fe163fde7a87 e2e/wp14_lift_l05.sh
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p xtask --lib
+RCH ovh-a job 30150186026139744 exit 0, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+test result: ok. 1153 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 55.97s
+test claims::tests::clean_tree_passes ... ok
+test drift::tests::probe_tests::repin_gates_hold_three_verified_records ... ok
+test lifts::tests::l05_generator_json_matches_origin ... ok
+test lifts::tests::l05_golden_files_p8_canonical ... ok
+test lifts::tests::l05_drift_fixtures_change_one_byte_each ... ok
+test lifts::tests::l05_patches_change_one_prefix_each ... ok
+test lifts::tests::l05_row_registered ... ok
+test lifts::tests::l05_targets_replay_from_origin_blobs ... ok
+test lifts::tests::l05_golden_requires_six_predicates_and_nine_fixtures ... ok
+test lifts::tests::l05_origin_path_unresolved_refuses_519 ... ok
+test lifts::tests::l05_unverified_pin_records_fail_529 ... ok
+test lifts::tests::l05_missing_due_row_cannot_measure_a_subset ... ok
+test planted::tests::every_listed_negative_has_a_fixture ... ok
+bash e2e/wp14_lift_l05.sh
+RCH ovh-a job 30150186026139752 exit 0, terminal ACK, sources and pair released, tree retired.
+lwrapper4 ovh-a job 30150186026139752 exit 0 matched 19 source hashes. Receipt root b6222c70ba41932d47c861de0ebb6e655de616db99de7b97603a05f8fbfcecfe
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 333.56s
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p xtask --test gate_lift_01_e2e -- --ignored --exact lift_l05_e2e --nocapture
+15 steps passed.
+row_fields exit 0 input_sha256=829fa8b0b7735a6ad99c7d52d2db2d91bcbe23eb3e74c936b5809323130f7927
+patch_digests exit 0 input_sha256=829fa8b0b7735a6ad99c7d52d2db2d91bcbe23eb3e74c936b5809323130f7927
+runtime_ids_ingest exit 0 input_sha256=f4e135113eebe8a5bf1b46a1a04bc4dc18ad08ae6f24972d56861a50d2133a01
+register_m1_slot exit 0 input_sha256=877a5b4afa773d8fcb3661317b3c3a5f85f9aa085e95c0cd6626e84d8d5a1518
+premature_record exit 8 input_sha256=6f88556357621ae3f1ac7c7aec0d8acf59d35062394faa43bf518576b131d03a
+stale_record exit 8 input_sha256=6f88556357621ae3f1ac7c7aec0d8acf59d35062394faa43bf518576b131d03a
+gate_record_m1 exit 0 input_sha256=829fa8b0b7735a6ad99c7d52d2db2d91bcbe23eb3e74c936b5809323130f7927
+check_lifts exit 0 input_sha256=01e6fe8f579b33d1fbbce42ed52b142cbcbc23d1bdf29c2d17190efa2c542719
+golden_inputs exit 0 input_sha256=01e6fe8f579b33d1fbbce42ed52b142cbcbc23d1bdf29c2d17190efa2c542719
+degenerate_signs exit 0 input_sha256=01e6fe8f579b33d1fbbce42ed52b142cbcbc23d1bdf29c2d17190efa2c542719
+planted_byte exit 0 input_sha256=01e6fe8f579b33d1fbbce42ed52b142cbcbc23d1bdf29c2d17190efa2c542719
+record_verify exit 0 input_sha256=afc4f60242d0b015a5f1e95016ad3250eae8f146c4293dfd5cf7d5027ac9d216
+header_edit exit 8 input_sha256=db8f44448fb6aa5f9d51abf86d156ec3aeb44034de5bc05e9f3f7dbc5e6860c4
+undeclared_rewrite exit 8 input_sha256=9a780df505f691c072058b475a6788e77b6c4fa97c881771ade6a7216ba20a57
+earlier_drift exit 0 input_sha256=2c6f146512237faa87d719d2784f86f9e4064f4aa0ee1419627436341f8b7dce
+row_fields exit 0; stdout: fforest-geo::vector::predicates vector::golden::l05_predicates_match_origin; stderr: 
+patch_digests exit 0; stdout: 4 patch files; stderr: 
+runtime_ids_ingest exit 0; stdout: check-runtime-ids: ingest: 0 asupersync id(s) []; row FF-SQL-00 (at most one); ok; stderr: 
+register_m1_slot exit 0; stdout: gate register: GATE-LIFT-01 slots appended: (M1, repo); commit registries/gates.toml before recording; stderr: 
+premature_record exit 8; stdout: ; stderr: FFOREST-REF-240 GateRecordRejected: GATE-LIFT-01 requested M1 but check-lifts measures active M0
+stale_record exit 8; stdout: ; stderr: FFOREST-REF-240 GateRecordRejected: GATE-LIFT-01 requested M0 but check-lifts measures active M1
+gate_record_m1 exit 0; stdout: gate record: GATE-LIFT-01 run 1 Pass c17702f5fc2856facef569a0ffa7a9c1d86a69278078b2716d2a93224bf56895
+check_lifts exit 0; stdout: 70 results, 62 inputs, unmet []; stderr: 
+golden_inputs exit 0; stdout: 62 inputs, 6 generators; stderr: 
+degenerate_signs exit 0; stdout: Some(("cases=60009 fixtures=9 per_predicate=10000 predicates=6", true)); stderr: 
+planted_byte exit 0; stdout: 12 controls, logs match true, missed []; stderr: 
+record_verify exit 0; stdout: gate verify: ok: GATE-LIFT-01 M1 run 1 Pass
+header_edit exit 8; stdout: lift L-05 fforest-geo::vector::predicates refused: bytes drifted; golden not run | result L-05/origin_generator 4dd4abf9a003555680611a616f9f4f1988c7793caf8aab3480fa04e4f61c8bf0 met | lift L-08 xtask::blake3 unlock M0: cited in crates/xtask/
+undeclared_rewrite exit 8; stdout: lift L-05 fforest-geo::vector::predicates refused: bytes drifted; golden not run | result L-05/origin_generator 4dd4abf9a003555680611a616f9f4f1988c7793caf8aab3480fa04e4f61c8bf0 met | lift L-08 xtask::blake3 unlock M0: cited in crates/xtask/
+earlier_drift exit 0; stdout: gate record: GATE-LIFT-01 run 2 Fail ee2e599c16485c1e02a6ed4d1abc3e802c65227d2b9390de88704aa67979a791
+M1 fixture only. 318462 M0 comparisons + 60009 L-05 comparisons = 378471. No live gate registration.
+M1 run 1 Pass. All 12 controls refused 519 with exit 8. Run 2 Fail changed only the earlier L-01 generator digest.
+Ingest had 0 asupersync IDs. No geometry data admission, field accuracy, or milestone acceptance.
+xtask check-{name} on the tracked history and issue export. check-verbs --static.
+RCH vmi1227854 job 30150186026139753 exit 0, terminal ACK, sources and pair released, tree retired.
+geomsrc vmi1227854 job 30150186026139753 exit 0 matched 24 source hashes. Receipt root 6a8cb05da2bc8233be7d7a93570cff6858bbcedd364dc90176f6ccad5472de03
+History 05c2351dac6b81a6361f5b5795a1167aa67c89aa
+INDEX 3665 1114 missing 0 []
+XTASK artifacts 0
+XTASK close-reasons 0
+XTASK allowlist 0
+XTASK caps 0
+XTASK contracts 0
+XTASK crossings 0
+XTASK deny 0
+XTASK features 0
+XTASK formats 0
+XTASK generated 0
+XTASK layers 0
+XTASK licences 0
+XTASK names 0
+XTASK refusals 0
+XTASK registries 0
+XTASK runtime-ids 0
+XTASK stack 0
+XTASK verbs 0
+XTASK_SUMMARY 18 18 []

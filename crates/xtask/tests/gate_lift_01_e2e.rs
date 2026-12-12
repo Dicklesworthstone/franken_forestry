@@ -217,7 +217,11 @@ fn expected_inputs(root: &Path, active: Milestone) -> Vec<String> {
             want.push(lifts::parse_patch(&first).expect("patch parses").new_path);
         }
         let krate = row.target.split("::").next().expect("crate");
-        let workspace = if krate == "fforest-geo" { "ingest/" } else { "" };
+        let workspace = if krate == "fforest-geo" {
+            "ingest/"
+        } else {
+            ""
+        };
         let dir = format!("{workspace}crates/{krate}/{}/{}", lifts::GOLDEN_DIR, row.id);
         for name in planted::files_under(&root.join(&dir)) {
             want.push(format!("{dir}/{name}"));

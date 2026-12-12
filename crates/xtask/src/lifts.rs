@@ -1908,7 +1908,8 @@ pub fn judge_generator(root: &Path, row: &LiftRow) -> Option<(GeneratorRow, Opti
         String::from_utf8(p8::encode(v).ok()?).ok()
     });
     let field_errors: Vec<&str> = [
-        argv.is_none().then_some("argv is not a non-empty array of strings"),
+        argv.is_none()
+            .then_some("argv is not a non-empty array of strings"),
         (!text("toolchain").is_some_and(|t| !t.is_empty()))
             .then_some("toolchain is not a non-empty string"),
         (!is_hex(&digest, &[64])).then_some("stdout_blake3 is not 64 lowercase hex"),

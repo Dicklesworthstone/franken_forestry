@@ -7,7 +7,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 - [x] Recheck both queues and review BD-021, BD-115, BD-444 and the R6 hold.
   No unclaimed issue was ready. Keep the existing dependencies and owner decisions.
-- [ ] **ff-bd-444-yi2p** Complete the independently verifiable L-05 work.
+- [x] **ff-bd-444-yi2p** Complete the independently verifiable L-05 work.
   - [x] Rerun the pinned source replay on `f70f8e5`. RCH job `30150148814274588`
     recovered with exit 0, terminal acknowledgement and source release. Both files
     replayed, the golden matched and the generator digest agreed.
@@ -30,11 +30,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Check the degenerate signs, prefix rewrites, six generators, origin paths
     and ingest dependency count. Fixture job `30150186026139733` recovered at
     exit 0. The launcher reported changed source files, so repeat on stable inputs.
-  - [ ] Verify the shell exit and 15 JSON lines on the fixed revision.
-  - [ ] Run the focused and regression suites. Retain the results with the issue
-    and check the graph, output hashes and the static checks at the final commit.
-  - [ ] The authoritative M1 slot and full record require the actual milestone.
-    Keep the real registry, prior records and M0 activation intact during rehearsal.
+  - [x] Run `bash e2e/wp14_lift_l05.sh` at `05c2351`. Job `30150186026139752`
+    exited 0. All 15 JSON lines passed, including both record verdicts.
+  - [x] Retain [the results](../docs/delivery/artifacts/3f22bf1b1205ea548297241dc652489e90a02316d23abc7e9880a78eeb24fb57)
+    with the issue. The static suite passed all 18 checks with 1,114 tracked
+    inputs present. The 1,153 xtask tests passed on job `30150186026139744`.
+- [ ] **ff-bd-444-yi2p remains in progress.** After M1 activation, register and
+  commit the live M1 repo slot, record the seven lifts on a registered host,
+  verify the export and use its id for closure. The rehearsal has no gate credit.
 
 ## Keep units through stand settlement on 2026-12-12
 

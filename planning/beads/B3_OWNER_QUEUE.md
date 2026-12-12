@@ -61,6 +61,10 @@ removed. When the owner answers, the lead records the answer under the item, wit
     `b91345bc593669140b3b748cac98781b3ece8c92` to named refs, or hand over git bundles, with their tree ids;
   - until then GATE-SUB-01 records Fail/529.
   - Update (lead, 2026-11-29): `planning/repro/r6_P5_checks.py` now finds FF-SIM-00 on frankensim's `origin/main`. Please confirm that the push was intended. The plan's "on no remote branch" statement and that check then need updating, and FF-FA-00 is still to do.
+  - Update (2026-12-11, ff-wp-00-a5b.1). Local tracking refs for both `origin/main` and `origin/master`
+    now contain each pin. The two trees still match the November 28 record. No fetch or publication
+    was performed. Please record whether each publication was intended and which named ref or bundle
+    should be authoritative. Keep the original comparisons until that decision is recorded.
 - **B3D-WP-03-06, -11, -13, -30, -32, -34, -36, -37, -52, -57, -58 and -59:** Data Lead inputs. They are listed in
   `drafts/DRAFT_WP-03.md` under "Owner actions":
   - manifest rows, publisher URLs and redirect hosts;

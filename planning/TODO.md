@@ -3,6 +3,35 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Protect the earliest Week-1 capture on 2026-12-12
+
+- [x] **ff-wp-03-bmd.4** Feed verified content hashes to the bootstrap registrar.
+  - [x] Reproduce the acceptance of an object in place of a digest list.
+  - [x] Export the current verified content under the same shared store lock.
+    Keep the mirror role check and avoid new requests, file writes and partial exports.
+  - [x] Consume that list with both bootstrap commands. Refuse invalid files.
+  - [x] Compare the three-source fixture with the frozen chain and archive report.
+    Test a revision, a repeated body, a missing digest, changed terms and damage.
+  - [x] Document the commands, repeat both suites and retain evidence of the limits.
+  - [x] Landed in `2316eb3`. The [retained run](../docs/delivery/artifacts/fcbccfda071b6a5cb70a310eb13d17e129c97b7a490fc7e25284b723f591b396)
+    passed 90 Week-1 tests, 29 bootstrap self-tests, 13 capture steps and 11 bootstrap
+    steps. A changed source invalidated membership in both consumers. The real command
+    refused the non-mirror account before I/O. No live data or forecast credit claimed.
+
+- [x] **ff-wp-03-bmd.3** Keep the evidence that predates a revised publisher response.
+  - [x] Check the pending BD-115 prerequisites and the existing fixture-only path.
+  - [x] Reproduce lost observations, a missing status and two releases sharing a file name.
+  - [x] Reject ambiguous manifests before requests or store writes.
+  - [x] Reconcile prior receipts and ordered history before allowing a retry.
+    Keep pre-history stores and interrupted writes recoverable.
+  - [x] Exercise pending, revised and repeated data with a real curl and loopback HTTP.
+    Check exit codes, request counts and stored bytes on refusals.
+  - [x] Run the whole Week-1 suite and integration script. Retain results, recheck the
+    issue graph and verify the evidence digest before closing the local repair.
+  - [x] Fixed in `62e5560`. Seven assertions failed before repair. The final
+    [87 unit and integration tests and 13 fixture steps](../docs/delivery/artifacts/0ec658cb697d93152dca05f05d856399d587cb2844c5d38e06cccb489bb985ff) passed.
+    The digest covers order and membership. Independent timing and live BD-115 capture remain open.
+
 ## Value saved stands on 2026-12-12
 
 - [x] Check all 683 starting issues. Both queue tools show zero actionable items.

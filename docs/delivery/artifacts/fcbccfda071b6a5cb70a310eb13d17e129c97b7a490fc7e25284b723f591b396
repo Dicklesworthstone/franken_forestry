@@ -1,0 +1,51 @@
+ff-wp-03-bmd.4 Week-1 capture to bootstrap CLI consumers on 2316eb338ca2d90e8266c4af1f0645c2066140eb
+sha256 b89ed35a44ee1cf95cd584762909896bcd5f64fb491e6638754a7eea3d23c49f tools/week1/capture.py
+sha256 785384b396abd40ee384a56b8a1c66ddf8404e951460154bf2d82e30583e5c99 tools/week1/verify.py
+sha256 2957b6839a7470125a7e3dcde6435f6d633335c8d99103817a3cba92af762536 tools/week1/test_capture.py
+sha256 5cfbd233a36c62b716706a114f44ffcc38f07fb9e0500277045bc02ba7680dbb tools/bootchain/bootchain.py
+sha256 c80ea01cc24e9b910515a7f82cff742bf86e682273749db6ff64908e3dc58e58 README.md
+Before repair at 62e5560. The verifier accepted a JSON object mapping the three frozen digest keys to false.
+{"forecasts":5,"head_digest":"eb70daaff07455d61853aa44a020087bf6c2c9d18f7a7a884dfdca136d1cbb6f","head_seq":5,"ineligible_225":[],"lines":6,"receipts":1,"status":"ok"}
+After repair. python3 -I -m unittest discover -s tools/week1 -v
+Ran 90 tests in 69.640s
+OK
+test_capture_to_frozen_forecasts_and_archive (test_capture.BootstrapInputsTests.test_capture_to_frozen_forecasts_and_archive) ... ok
+test_neither_consumer_treats_object_keys_as_receipts (test_capture.BootstrapInputsTests.test_neither_consumer_treats_object_keys_as_receipts) ... ok
+test_role_pending_terms_and_corrupt_store_never_export_partial_inputs (test_capture.BootstrapInputsTests.test_role_pending_terms_and_corrupt_store_never_export_partial_inputs) ... ok
+Loopback TTPT, BCTS and WPU0811 fixture bodies with BCTS repeated. Real capture, CLI export and bootstrap consumers. Array and archive report matched frozen bytes. Replacing TTPT made both consumers refuse the prior membership. Missing file, object keys, nested arrays and uppercase hex all refused.
+sha256 a23dd632ffcc49ff88ce2eafe386c1d759aef2b8ceb1ab976c26fb620bd4253d tools/bootchain/goldens/bd115_receipts.json
+sha256 833578224608f6c7a8e275ab2c2bd0b511129303d8cbde5f1a356d289cac6d58 tools/bootchain/goldens/golden.ndjson
+sha256 63eb38b68643984bf81ef2569030b3879b85f65b89c375a9f9d05cc8169d9e13 tools/bootchain/goldens/archive_drill_report.golden.json
+python3 -I tools/week1/capture.py --manifest registries/m0_week1_mirror.toml --bootchain-inputs
+FFOREST-REF-330 RoleRequired: this command runs only as the `fforest-mirror` OS account; no request made, nothing written
+bash e2e/data_week1_capture.sh
+13 steps passed.
+manifest_parse exit 0
+capture_run exit 4
+identity exit 4
+rehash exit 0
+tamper exit 8
+pin_mismatch exit 6
+rerun_idempotent exit 4
+layout exit 0
+terms_change exit 4
+redirect_off_list exit 4
+role_check exit 7
+mirror_user_dry_run exit 0
+stall_timeout exit 4
+bash e2e/data_bootchain.sh in byte-matched isolated fixture copy. Daily push uses temporary local bare repository only.
+11 steps passed.
+golden_write exit 0
+golden_verify exit 0
+neg_seq_gap exit 0
+neg_broken_prev exit 0
+neg_edited_line exit 0
+late_receipt exit 0
+info_files exit 0
+archive_drill exit 0
+no_prospective_spend exit 0
+daily_push exit 0
+archive_inputs exit 0
+python3 -I tools/bootchain/bootchain.py selftest
+selftest result: ok. 29 passed; 0 failed
+Offline only. This checks membership against a supplied list. It does not attest a publisher, owner approval, chronology, signature, permission, forecast credit or release.

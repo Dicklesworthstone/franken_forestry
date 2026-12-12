@@ -1,0 +1,211 @@
+//! Stand ledger boundaries, event settlement and DCF without CLI fixtures.
+use fforest_core::{
+    canonical::Canonical,
+    ids::{
+        Digest32, EvidenceCutId, FamilyDigest, HostId, RealizationIdx, RealizationSetId, RegimeId,
+        SpecHash, StandId, TruthCommitment, WorldId, WorldKind,
+    },
+    time::{CivilDate, ForestTime},
+    units::{MeasUnit, ProductClass, QtyValue},
+};
+use fforest_growth::{
+    cards::{TreatmentKind, UNIT_DIMENSIONLESS},
+    state::ProductVec,
+};
+use fforest_market::{
+    regime::{CashEvent, CashItem, StandBeliefRef, UNIT_CUFT_PER_ACRE},
+    value::stand_cash::*,
+};
+
+fn at(year: i32) -> ForestTime {
+    ForestTime::from_civil(CivilDate::new(year, 1, 1).unwrap(), 0).unwrap()
+}
+fn event(item: CashItem, unit: MeasUnit, v: f64, year: i32) -> CashEvent {
+    CashEvent {
+        at: at(year),
+        item,
+        qty: QtyValue {
+            unit,
+            v,
+            bases: Default::default(),
+        },
+    }
+}
+fn removal(q: f64) -> CashEvent {
+    event(
+        CashItem::Removal {
+            product: ProductClass::Sawlog,
+        },
+        UNIT_CUFT_PER_ACRE,
+        q,
+        2026,
+    )
+}
+fn pair() -> (StandPath, StandPath, StandTerms) {
+    let id = |n| Digest32([n; 32]);
+    let b = StandPath {
+        column: id(1),
+        regime: RegimeId(id(2)),
+        world: WorldKind::Sim {
+            world: WorldId(id(3)),
+            truth: TruthCommitment::new(
+                FamilyDigest(id(4)),
+                id(5),
+                vec![],
+                HostId::new("stand-cash-test").unwrap(),
+            )
+            .unwrap(),
+        },
+        belief: StandBeliefRef {
+            stand: StandId::new("S1").unwrap(),
+            cut: EvidenceCutId(id(6)),
+            spec: SpecHash(id(7)),
+            set: RealizationSetId(id(8)),
+        },
+        realization: RealizationIdx(0),
+        horizon_years: 2,
+        terminal_at: at(2028),
+        events: vec![event(CashItem::Carry, UNIT_DIMENSIONLESS, 2., 2028)],
+        removals: vec![ProductVec::ZERO; 3],
+    };
+    let mut a = StandPath {
+        column: id(9),
+        regime: RegimeId(id(10)),
+        ..b.clone()
+    };
+    a.events.push(event(
+        CashItem::Treatment(TreatmentKind::Thin),
+        UNIT_DIMENSIONLESS,
+        1.,
+        2026,
+    ));
+    a.events.push(removal(100.));
+    a.removals[0].0[0] = 100.;
+    let prices = StandTerms {
+        cents_per_ccf: vec![(ProductClass::Sawlog, 10_000)],
+        thin_cents_per_acre: 2000,
+        plant_cents_per_tree: 50,
+        obligation_cents_per_acre: 3000,
+        carry: AnnualCarry::CentsPerAcre(100),
+        terminal_cents_per_acre: [(a.column, 400), (b.column, 600)],
+        rate_bps: 10_000,
+    };
+    (a, b, prices)
+}
+
+#[test]
+fn discount_carry_on_each_anniversary_and_keep_residual_with_its_column() {
+    let (a, b, mut p) = pair();
+    let [left, right] = value_stand_pair(&a, &b, &p).unwrap();
+    // 8000 immediately, then -100/2 and -100/4. Residual 400/4.
+    assert_eq!(left.valuation.operating().amount.mantissa, 7925);
+    assert_eq!(left.valuation.continuation().amount.mantissa, 100);
+    assert_eq!(left.valuation.total().amount.mantissa, 8025);
+    assert_eq!(right.valuation.total().amount.mantissa, 75);
+    assert_eq!(left.payments.len(), 4);
+    assert_eq!(right.payments.len(), 2);
+    assert_eq!(right.payments[0].get("at"), Some(&at(2027).to_value()));
+    p.terminal_cents_per_acre.reverse();
+    let [first, second] = value_stand_pair(&b, &a, &p).unwrap();
+    assert_eq!(first.valuation.digest(), right.valuation.digest());
+    assert_eq!(second.valuation.digest(), left.valuation.digest());
+    p.carry = AnnualCarry::Excluded;
+    let [left, right] = value_stand_pair(&a, &b, &p).unwrap();
+    assert_eq!(left.valuation.total().amount.mantissa, 8100);
+    assert_eq!(right.valuation.total().amount.mantissa, 150);
+    assert!(right.payments.is_empty());
+}
+
+#[test]
+fn split_stems_settle_together_and_round_ties_once() {
+    let (mut a, b, mut p) = pair();
+    p.cents_per_ccf[0].1 = 1;
+    a.events.pop();
+    a.events.extend([removal(50.), removal(50.)]);
+    let [arm, _] = value_stand_pair(&a, &b, &p).unwrap();
+    assert_eq!(arm.payments.len(), 4);
+    assert_eq!(
+        arm.payments[1].get("cents_per_acre"),
+        Some(&1_i128.to_value())
+    );
+    a.events.pop();
+    a.removals[0].0[0] = 50.;
+    for (quote, expected) in [(1, 0_i128), (3, 2), (5, 2), (7, 4)] {
+        p.cents_per_ccf[0].1 = quote;
+        let [arm, _] = value_stand_pair(&a, &b, &p).unwrap();
+        assert_eq!(
+            arm.payments[1].get("cents_per_acre"),
+            Some(&expected.to_value())
+        );
+    }
+}
+
+#[test]
+fn reject_unpaired_paths_missing_prices_and_incomplete_coverage() {
+    let (a, b, p) = pair();
+    let code = |other: &StandPath, terms: &StandTerms| {
+        value_stand_pair(&a, other, terms).unwrap_err().code().0
+    };
+    assert_eq!(code(&a, &p), 703);
+    let mut changed = b.clone();
+    changed.belief.cut = EvidenceCutId(Digest32([90; 32]));
+    assert_eq!(code(&changed, &p), 703);
+    assert_eq!(
+        code(
+            &StandPath {
+                realization: RealizationIdx(2),
+                ..b.clone()
+            },
+            &p
+        ),
+        703
+    );
+    assert_eq!(
+        code(
+            &StandPath {
+                terminal_at: at(2029),
+                ..b.clone()
+            },
+            &p
+        ),
+        703
+    );
+    let mut terms = p.clone();
+    terms.cents_per_ccf.clear();
+    assert_eq!(code(&b, &terms), 110);
+    terms = p.clone();
+    terms.cents_per_ccf.push(p.cents_per_ccf[0]);
+    assert_eq!(code(&b, &terms), 110);
+    terms = p.clone();
+    terms.terminal_cents_per_acre[1] = p.terminal_cents_per_acre[0];
+    assert_eq!(code(&b, &terms), 110);
+}
+
+#[test]
+fn refuse_wrong_units_changed_debits_or_unsupported_costs() {
+    let (a, b, p) = pair();
+    let refuse = |path: &StandPath| value_stand_pair(path, &b, &p).unwrap_err().code().0;
+    let mut changed = a.clone();
+    changed.events.last_mut().unwrap().qty.unit = MeasUnit(13);
+    assert_eq!(refuse(&changed), 110);
+    changed = a.clone();
+    changed.events.last_mut().unwrap().at = at(2027);
+    assert_eq!(refuse(&changed), 218);
+    changed = a.clone();
+    changed.events.push(changed.events[0].clone());
+    assert_eq!(refuse(&changed), 110);
+    changed = a.clone();
+    changed.events.remove(0);
+    assert_eq!(refuse(&changed), 218);
+    changed = a.clone();
+    changed.events.push(event(
+        CashItem::Treatment(TreatmentKind::Prune),
+        UNIT_DIMENSIONLESS,
+        1.,
+        2027,
+    ));
+    assert_eq!(refuse(&changed), 110);
+    changed = a.clone();
+    changed.events[1].at = at(2026).checked_add_days(1).unwrap();
+    assert_eq!(refuse(&changed), 218);
+}

@@ -1177,6 +1177,36 @@ fn process_rotations_replay_committed_cuts_and_successor_stock() {
         let cold = successful(process(&dir, &["regime", "explain", col], SIM_WORLD));
         assert_eq!(store_contents(dir.path()), saved);
         let e = cold.get("payload").unwrap();
+        let file = dir
+            .path()
+            .join("forest/columns")
+            .join(format!("{col}.json"));
+        let record = canonical::decode(&saved[&file]).unwrap();
+        let core = record.get("column").unwrap();
+        assert_eq!(e.get("regime_id"), Some(&spec.id.to_value()));
+        assert_eq!(e.get("validity"), core.get("validity"));
+        assert_eq!(e.get("cash_events"), core.get("cash"));
+        assert!(e.get("cash_events").unwrap().as_array().unwrap().len() >= 7);
+        // A newly hashed wrapper around a modified activity list cannot
+        // stand in for the original compiler commitment.
+        let mut forged = record.clone();
+        let Value::Object(fields) = &mut forged else {
+            unreachable!()
+        };
+        let Value::Object(core) = &mut fields.iter_mut().find(|(k, _)| k == "column").unwrap().1
+        else {
+            unreachable!()
+        };
+        core.iter_mut().find(|(k, _)| k == "cash").unwrap().1 = Value::Array(vec![]);
+        let bytes = canonical::encode(&forged).unwrap();
+        let changed = format!(
+            "COL-{}",
+            Digest32::derive("fforest.forest.compilation", &bytes).to_hex()
+        );
+        fs::write(file.with_file_name(format!("{changed}.json")), bytes).unwrap();
+        let refused = process(&dir, &["regime", "explain", &changed], SIM_WORLD);
+        assert_refusal(&refused, 218, 8);
+        assert!(refused.stderr.contains("activities"));
         for field in ["production", "terminal_state", "rotation", "column_ref"] {
             assert_eq!(p.get(field), c.get(field));
             assert_eq!(p.get(field), e.get(field));

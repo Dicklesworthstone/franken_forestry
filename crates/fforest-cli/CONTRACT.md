@@ -123,6 +123,13 @@ stock equals the dose less establishment loss plus packing. Date and step refere
 entries to the triggered actions. Historical columns and short runs lacking these records
 return null. The reports carry no authority to market a harvest or assert legal discharge.
 
+Explanation also exposes the saved regime ID, validity and unpriced cash events. For a
+production column it verifies the inner compiler digest and agreement with the saved
+opening, world, draw, horizon and currency. A rehashed wrapper alone cannot substitute
+different activities. The read-only `forest_stand --value` example reads two explanations
+from the same Sim basis. It accepts explicit terms and reports both ledgers, DCF records
+and the signed difference in per-acre cents. No store format or verb unlock changes.
+
 Cut, assimilation, check and compile can write. With a fixed clock and head, assimilation previews
 the same ordered record IDs and cut as a commit. A cut file is usable only if it can be reconstructed
 from CELL-EVID. A failed writer may leave unreferenced input bytes. The journal append does not

@@ -1526,8 +1526,42 @@ pub(crate) fn run_regime_explain(args: &Invocation) -> Result<Value, Failure> {
         return Err(Failure::refused(308, 7, "column world mismatch"));
     }
     let core = col_val.get("column").ok_or_else(missing)?;
+    if let Some(production) = col_val.get("production").filter(|p| **p != Value::Null) {
+        // A saved price scenario can use the dated activity quantities. Require
+        // their inner compiler commitment and the same physical opening.
+        let basis = production.get("basis").ok_or_else(missing)?;
+        let bytes = canonical::encode(core).map_err(|_| missing())?;
+        let digest = Digest32::derive(fforest_market::regime::REGIME_COLUMN_BODY_DOMAIN, &bytes);
+        if col_val.get("column_ref") != Some(&digest.to_value())
+            || basis.get("belief") != core.get("belief")
+            || basis.get("realization") != core.get("r")
+            || basis.get("world") != col_val.get("world")
+            || basis.get("horizon_y") != col_val.get("horizon_y")
+            || basis.get("currency") != col_val.get("currency")
+            || core.get("belief").and_then(|b| b.get("spec")) != col_val.get("opening_digest")
+        {
+            return Err(Failure::refused(
+                218,
+                8,
+                "column activities and production basis disagree",
+            ));
+        }
+    }
     let payload = obj([
         ("column_id", Value::str(&canonical_id)),
+        (
+            "regime_id",
+            core.get("regime").cloned().unwrap_or(Value::Null),
+        ),
+        (
+            "validity",
+            core.get("validity").ok_or_else(missing)?.clone(),
+        ),
+        // Activities retain their original units and dates. No prices are inferred.
+        (
+            "cash_events",
+            core.get("cash").cloned().unwrap_or(Value::Null),
+        ),
         (
             "rotation",
             col_val.get("rotation").cloned().unwrap_or(Value::Null),

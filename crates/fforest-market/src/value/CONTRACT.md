@@ -267,6 +267,21 @@ The merge is bounded by 1,024 immediate parents, 4,096 original admissions, 65,5
 expense constructor adds terminal inventory value; an operating-only DCF remains PartialValue until its
 declared residual rights are separately covered. Focused regressions: `cargo test -p fforest-market --test cash_merge`.
 
+### Supplied Sim stand terms
+
+`stand_cash::value_stand_pair` consumes two distinct compiled prescriptions on one
+Sim opening and realization. Callers authenticate stored columns before constructing
+`StandPath`. Each annual boundary's six cubic removals must agree with its witness.
+Group fragments by product and date before applying the supplied cents per hundred
+cubic feet and rounding half-even. Charge each thinning, planted dose and obligation
+at its event date. A single terminal carry marker covers the whole horizon. Included
+carry settles on each anniversary, starting one year after opening.
+
+Each residual mark belongs to its column. The resulting assumed cash and explicit
+continuation use the dated DCF engine, nominal pre-tax unlevered USD per acre and
+annual 30/360 discounting. A missing quote, unknown activity or incomplete pair
+refuses the comparison. No price is inferred from inventory, delivery or custody.
+
 ## Public types and formats
 
 RotationCash, RotationSchedule and Carry hold the schedule. CashBasis binds SupportRef and an optional checked

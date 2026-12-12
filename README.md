@@ -800,6 +800,37 @@ actual cut in calendar days. A late planting refuses with 141. A planting on the
 boundary still closes at age one. Check `production.basis.terminal_at` for the closing date.
 `forest regime explain` returns the saved `payload.rotation` or `null` if none was recorded.
 
+### What if the earlier harvest earns cash sooner?
+
+Use the cubic `./sim-rotations` store above. This command reads both saved columns and writes
+one JSON result to stdout. It does not rerun growth or change the store.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --value ./sim-rotations crates/fforest-cli/examples/forest_stand/terms.json > stand-value.json
+jq '.a.total_pv_cents_per_acre, .b.total_pv_cents_per_acre, .a_minus_b_pv_cents_per_acre' stand-value.json
+jq '.a.payments[] | select(.item != "Carry")' stand-value.json
+```
+
+The [sample terms](crates/fforest-cli/examples/forest_stand/terms.json) assume stumpage of
+$45 for ChipNSaw, $18 for pulpwood and $65 for sawlogs per 100 cubic feet removed. Each acre
+incurs $80 per thinning, $30 per regeneration obligation and $12 at each year end. Planting
+costs $0.35 per tree planted. Each column has a separate $600/ac residual value at the end.
+No sale of the closing inventory is added. The discount rate is 500 basis points (5% annually).
+
+To change a quote, keep the compact, sorted JSON form, for example
+`jq -cS '.cents_per_ccf.ChipNSaw = 12000' crates/fforest-cli/examples/forest_stand/terms.json > higher.json`.
+Pass that file in place of the sample. Use integer cents or the string `"excluded"` for annual
+carry. To select other columns, append their two `COL-…` IDs in order and key the two residual
+values to those IDs. The saved opening, realization, currency and horizon must match.
+
+Amounts are nominal, pre-tax, unlevered USD per acre. The two totals and their signed
+difference are strings in cents. Each total discounts operating payments and the residual
+together before rounding. Separately rounded components can differ by one cent.
+Inspect `a.validity` and `b.validity` alongside the payments. These are hypothetical terms
+on one Sim draw, with the same 12 out-of-range boundaries as above. They provide no field
+recommendation or appraisal. The M1 `forest regime compare` verb remains locked.
+
 ### Inspect retained stores, claims, units, and substrate registries
 
 The examples below are read-only. **Other commands can write.** In particular, `ledger act commit`,

@@ -1,5 +1,6 @@
 //! Create an inspectable synthetic stand in a new directory, without a ledger marker.
 mod fixture;
+mod value;
 use fforest_cli::verbs::generated::run;
 use fforest_core::canonical::{self, Canonical, Value, obj};
 use fforest_growth::inventory::contrast::PhysicalCurrency;
@@ -8,7 +9,20 @@ use std::{fs, path::Path};
 
 fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    let usage = "usage: forest_stand NEW_DIRECTORY [--rotations] [--currency cubic|tons|biomass]";
+    execute(&args)
+}
+
+fn execute(args: &[String]) -> Result<(), String> {
+    let usage = "usage: forest_stand NEW_DIRECTORY [--rotations] [--currency cubic|tons|biomass]\n       forest_stand --value STORE TERMS.json [COL-A COL-B]";
+    if args.first().is_some_and(|s| s == "--value") {
+        let [_, base, file, ids @ ..] = args else {
+            return Err(usage.into());
+        };
+        let result = value::compare(base, file, ids)?;
+        let json = canonical::encode(&result).map_err(|e| e.to_string())?;
+        println!("{}", String::from_utf8(json).map_err(|e| e.to_string())?);
+        return Ok(());
+    }
     let (base, options) = args.split_first().ok_or(usage)?;
     let rotations = options.first().is_some_and(|s| s == "--rotations");
     let currency = match &options[usize::from(rotations)..] {
@@ -294,6 +308,35 @@ fn difference_in_units(thin: &Value, hold: &Value) -> Result<Value, String> {
         ("removals", delta("removals")?),
         ("standing_plus_removals", delta("standing_plus_removals")?),
     ]))
+}
+
+#[test]
+fn value_saved_rotations_and_change_one_product_quote() {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let parent = manifest.join("../../target/forest-stand");
+    fs::create_dir_all(&parent).unwrap();
+    let root = parent.join(format!("rotations-{}", std::process::id()));
+    let base = root.to_str().unwrap();
+    execute(&[base.to_owned(), "--rotations".into()]).unwrap();
+    let terms = manifest.join("examples/forest_stand/terms.json");
+    let scenario = |file: &Path| value::compare(base, file.to_str().unwrap(), &[]).unwrap();
+    let delta =
+        |v: &Value| i128::from_value(v.get("a_minus_b_pv_cents_per_acre").unwrap()).unwrap();
+    let first = scenario(&terms);
+    // Discount each dated payment at 5%. Rounding each component before
+    // adding it would overstate the first total by one cent.
+    assert_eq!(delta(&first), 33_359);
+    assert_eq!(first, scenario(&terms));
+    let higher = root.join("higher.json");
+    let text = fs::read_to_string(&terms).unwrap();
+    fs::write(
+        &higher,
+        text.replace("\"ChipNSaw\":4500", "\"ChipNSaw\":12000"),
+    )
+    .unwrap();
+    // The unthinned column sells much more ChipNSaw in year 15.
+    assert_eq!(delta(&scenario(&higher)), -80_071);
+    fs::remove_dir_all(root).unwrap();
 }
 
 #[test]

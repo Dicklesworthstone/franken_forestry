@@ -1,0 +1,432 @@
+//! Hypothetical stumpage on one compiled Sim realization. The compiler's
+//! removal quantities are standing cubic feet per acre. They are neither
+//! mill deliveries nor observations of realized revenue.
+use super::{CashBasis, CashDenominator, ValuationError, dcf::*};
+use crate::regime::{CashEvent, CashItem, StandBeliefRef, UNIT_CUFT_PER_ACRE};
+use fforest_core::{
+    canonical::{self, Canonical, Value, obj},
+    data_contract::FIA_UNIT_TREES_PER_ACRE,
+    ids::{
+        ContinuationDigest, Digest32, EvidenceRef, MethodEditionId, RealizationIdx, RegimeId,
+        RightsBundleRef, RoundingSiteId, ScenarioDrawId, SupportRef, WorldKind,
+    },
+    money::{
+        Compounding, DatedCash, DayCount, FaUnitRef, FaUnitScales, Financing, Money, MoneyBasis,
+        MoneyBasisBook, PriceLevel, RateClaim, RateSource, Rounding, RoundingRule, TaxBasis,
+        wide::{DEFAULT_WORK_LIMIT, WideFrac, WorkBudget},
+    },
+    refusal,
+    time::{CivilDate, ForestTime},
+    units::{
+        BasisSet, EvidenceClass, ExactQty, MeasUnit, MeasurandId, ProductClass, QuantityKind,
+        Ratio, UnitRegistry, exact_binary64,
+    },
+};
+use fforest_growth::{
+    cards::{TreatmentKind, UNIT_DIMENSIONLESS},
+    state::{PRODUCTS, ProductVec},
+};
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct StandPath {
+    pub column: Digest32,
+    pub regime: RegimeId,
+    pub world: WorldKind,
+    pub belief: StandBeliefRef,
+    pub realization: RealizationIdx,
+    pub horizon_years: u16,
+    pub terminal_at: ForestTime,
+    pub events: Vec<CashEvent>,
+    /// One vector for every boundary, including the opening and terminal dates.
+    pub removals: Vec<ProductVec>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AnnualCarry {
+    Excluded,
+    CentsPerAcre(u64),
+}
+
+/// Explicit nominal USD cents, before tax and financing. Marks are keyed
+/// to the actual columns so reversing the comparison preserves each mark.
+#[derive(Debug, Clone)]
+pub struct StandTerms {
+    pub cents_per_ccf: Vec<(ProductClass, u64)>,
+    pub thin_cents_per_acre: u64,
+    pub plant_cents_per_tree: u64,
+    pub obligation_cents_per_acre: u64,
+    pub carry: AnnualCarry,
+    pub terminal_cents_per_acre: [(Digest32, i64); 2],
+    pub rate_bps: u32,
+}
+
+impl StandTerms {
+    /// A stable declaration for the DCF input evidence and scenario identity.
+    pub fn declaration(&self) -> Value {
+        let mut marks = self.terminal_cents_per_acre;
+        marks.sort_by_key(|x| x.0);
+        let quotes = self.cents_per_ccf.iter().map(|(p, q)| {
+            (
+                p.to_value().as_str().expect("product name").to_owned(),
+                q.to_value(),
+            )
+        });
+        obj([
+            ("cents_per_ccf", obj(quotes)),
+            ("thin_cents_per_acre", self.thin_cents_per_acre.to_value()),
+            ("plant_cents_per_tree", self.plant_cents_per_tree.to_value()),
+            (
+                "obligation_cents_per_acre",
+                self.obligation_cents_per_acre.to_value(),
+            ),
+            (
+                "annual_carry_cents_per_acre",
+                match self.carry {
+                    AnnualCarry::Excluded => Value::str("excluded"),
+                    AnnualCarry::CentsPerAcre(c) => c.to_value(),
+                },
+            ),
+            (
+                "terminal_cents_per_acre",
+                obj(marks.map(|(id, value)| (format!("COL-{}", id.to_hex()), value.to_value()))),
+            ),
+            ("rate_bps", self.rate_bps.to_value()),
+        ])
+    }
+}
+
+#[derive(Debug)]
+pub struct StandValue {
+    pub valuation: DcfValuation,
+    /// Each settlement, with its dated activity or annual carry attribution.
+    pub payments: Vec<Value>,
+}
+
+fn invalid(code: u16, detail: impl Into<String>) -> DcfError {
+    ValuationError::new(refusal::code(code), "value.stand_cash", detail).into()
+}
+
+fn dates(path: &StandPath) -> Result<Vec<ForestTime>, DcfError> {
+    let (end, us) = path.terminal_at.to_civil();
+    let years = path.horizon_years;
+    if !(1..=200).contains(&years) || us != 0 || path.removals.len() != usize::from(years) + 1 {
+        return Err(invalid(
+            218,
+            "expected one removal vector per annual boundary",
+        ));
+    }
+    (end.year() - i32::from(years)..=end.year())
+        .map(|year| {
+            let day = CivilDate::new(year, end.month(), end.day())
+                .map_err(|_| invalid(110, "unsupported growth anniversary"))?;
+            ForestTime::from_civil(day, 0).ok_or_else(|| invalid(218, "invalid boundary time"))
+        })
+        .collect()
+}
+
+struct Settlement {
+    at: ForestTime,
+    item: CashItem,
+    cents: i128,
+    quantity: Value,
+}
+
+/// Check every row before pricing. Sum the fragments in their compiler
+/// order and verify the exact same binary64 group total as the witness.
+fn settlements(
+    path: &StandPath,
+    terms: &StandTerms,
+    dates: &[ForestTime],
+) -> Result<Vec<Settlement>, DcfError> {
+    if path.events.len() > MAX_DCF_ROWS {
+        return Err(invalid(242, "too many stand activities"));
+    }
+    let mut removed = vec![ProductVec::ZERO; dates.len()];
+    let mut carry = false;
+    let mut rows = Vec::new();
+    for event in &path.events {
+        let i = dates
+            .binary_search(&event.at)
+            .map_err(|_| invalid(218, "cash event outside growth boundaries"))?;
+        let q = &event.qty;
+        if !q.bases.is_empty() || !q.v.is_finite() || q.v < 0. {
+            return Err(invalid(105, "invalid activity quantity or basis"));
+        }
+        let unit_count = q.unit == UNIT_DIMENSIONLESS && q.v == 1.;
+        let cost = match &event.item {
+            CashItem::Removal { product } if q.unit == UNIT_CUFT_PER_ACRE && q.v > 0. => {
+                let p = PRODUCTS
+                    .iter()
+                    .position(|p| p == product)
+                    .ok_or_else(|| invalid(105, "unknown product"))?;
+                removed[i].0[p] += q.v;
+                continue;
+            }
+            CashItem::Treatment(TreatmentKind::Thin) if unit_count => {
+                i128::from(terms.thin_cents_per_acre)
+            }
+            CashItem::Treatment(TreatmentKind::PlantingDensity)
+                if q.unit == FIA_UNIT_TREES_PER_ACRE
+                    && q.v.fract() == 0.
+                    && q.v <= u32::MAX as f64 =>
+            {
+                i128::from(q.v as u32) * i128::from(terms.plant_cents_per_tree)
+            }
+            CashItem::Obligation(_) if unit_count => i128::from(terms.obligation_cents_per_acre),
+            CashItem::Carry
+                if !carry
+                    && event.at == path.terminal_at
+                    && q.unit == UNIT_DIMENSIONLESS
+                    && q.v == f64::from(path.horizon_years) =>
+            {
+                carry = true;
+                continue;
+            }
+            _ => {
+                return Err(invalid(
+                    110,
+                    format!(
+                        "unsupported activity, duplicate carry or wrong unit: {:?}",
+                        event.item
+                    ),
+                ));
+            }
+        };
+        rows.push(Settlement {
+            at: event.at,
+            item: event.item.clone(),
+            cents: -cost,
+            quantity: q.to_value(),
+        });
+    }
+    if !carry || removed != path.removals {
+        return Err(invalid(
+            218,
+            "carry marker missing or removals differ from the per-boundary witnesses",
+        ));
+    }
+    let mut work = WorkBudget::new(DEFAULT_WORK_LIMIT)?;
+    for (i, vector) in removed.into_iter().enumerate() {
+        for (product, volume) in PRODUCTS.into_iter().zip(vector.0) {
+            if volume == 0. {
+                continue;
+            }
+            let price = terms
+                .cents_per_ccf
+                .iter()
+                .find(|(p, _)| *p == product)
+                .ok_or_else(|| invalid(110, format!("missing stumpage quote for {product:?}")))?
+                .1;
+            let cents = exact_binary64(volume, &mut work)
+                .map_err(|_| invalid(218, "invalid cubic removal"))?
+                .mul(&WideFrac::integer(i128::from(price)), &mut work)?
+                .div(&WideFrac::integer(100), &mut work)?
+                .round(RoundingRule::HalfEven, &mut work)?;
+            rows.push(Settlement {
+                at: dates[i],
+                item: CashItem::Removal { product },
+                cents,
+                quantity: obj([
+                    ("ft3_per_acre", volume.to_value()),
+                    ("cents_per_ccf", price.to_value()),
+                ]),
+            });
+        }
+    }
+    if let AnnualCarry::CentsPerAcre(amount) = terms.carry {
+        for &at in &dates[1..] {
+            rows.push(Settlement {
+                at,
+                item: CashItem::Carry,
+                cents: -i128::from(amount),
+                quantity: obj([("years", Value::Int(1))]),
+            });
+        }
+    }
+    rows.sort_by_key(|row| row.at);
+    Ok(rows)
+}
+
+/// Price the same declared schedule against two distinct prescriptions.
+/// This returns the two values in input order, with no ranking or certificate.
+pub fn value_stand_pair(
+    a: &StandPath,
+    b: &StandPath,
+    terms: &StandTerms,
+) -> Result<[StandValue; 2], DcfError> {
+    if !matches!(a.world, WorldKind::Sim { .. }) || a.world != b.world {
+        return Err(invalid(114, "expected one shared Sim world"));
+    }
+    if a.belief != b.belief
+        || a.realization != b.realization
+        || a.horizon_years != b.horizon_years
+        || a.terminal_at != b.terminal_at
+        || a.column == b.column
+        || a.regime == b.regime
+    {
+        return Err(invalid(
+            703,
+            "need distinct prescriptions on one opening, cut, realization and horizon",
+        ));
+    }
+    for id in [a.column, b.column] {
+        if !terms
+            .terminal_cents_per_acre
+            .iter()
+            .any(|(key, _)| *key == id)
+        {
+            return Err(invalid(
+                110,
+                "supply one terminal value per selected column",
+            ));
+        }
+    }
+    for (i, (product, _)) in terms.cents_per_ccf.iter().enumerate() {
+        if terms.cents_per_ccf[..i].iter().any(|(p, _)| p == product) {
+            return Err(invalid(110, "duplicate stumpage quote"));
+        }
+    }
+    let dates = dates(a)?;
+    let at = dates[0];
+    let usd = FaUnitRef {
+        code: "USD".into(),
+        version: 0,
+    };
+    let units = FaUnitScales::from_rows([(usd.clone(), 2)])?;
+    let mut bases = MoneyBasisBook::default();
+    let basis = bases.intern(MoneyBasis {
+        level: PriceLevel::Nominal,
+        tax: TaxBasis::PreTax,
+        financing: Financing::Unlevered,
+    })?;
+    let money = |n| Money::from_minor_units(n, usd.clone(), basis, &bases, &units);
+    let rate = RateClaim {
+        value: Ratio::new(i64::from(terms.rate_bps), 10_000)
+            .map_err(|_| invalid(110, "invalid rate"))?,
+        basis,
+        valuation_at: at,
+        compounding: Compounding::Annual,
+        day_count: DayCount::Thirty360,
+        source: RateSource::Assumed,
+    };
+    let rounding = Rounding {
+        rule: RoundingRule::HalfEven,
+        scale: 2,
+        site: RoundingSiteId::new("stand-cash").map_err(|_| invalid(218, "rounding site"))?,
+    };
+    let area = MeasurandId::new(
+        QuantityKind::Area,
+        MethodEditionId::new("stand-acre-v1").map_err(|_| invalid(218, "acre method"))?,
+        BasisSet::new(),
+    )?;
+    let acre = UnitRegistry::embedded()
+        .map_err(|_| invalid(218, "unit registry"))?
+        .bind_exact(ExactQty::new(1, 0, MeasUnit(9)), BasisSet::new())
+        .map_err(|_| invalid(107, "acre unit"))?;
+    let support = Digest32::derive(
+        "fforest-market/stand-cash/opening-v1",
+        &canonical::to_bytes(&a.belief)?,
+    );
+    let per_acre = CashBasis {
+        support: SupportRef(support),
+        per: Some(CashDenominator::new(area, acre)?),
+    };
+    let digest = Digest32::derive(
+        "fforest-market/stand-cash/terms-v1",
+        &canonical::encode(&terms.declaration())?,
+    );
+    let draw = ScenarioDrawId(Digest32::derive(
+        "fforest-market/stand-cash/draw-v1",
+        &canonical::encode(&obj([
+            ("terms", digest.to_value()),
+            ("opening", support.to_value()),
+            ("r", a.realization.to_value()),
+        ]))?,
+    ));
+    let source = |digest| ValueSource {
+        reference: EvidenceRef { digest },
+        class: EvidenceClass::Assumed,
+    };
+    let rights = [RightsBundleRef(support)];
+    let carry = match terms.carry {
+        AnnualCarry::Excluded => CarryTreatment::Excluded,
+        AnnualCarry::CentsPerAcre(_) => CarryTreatment::Included,
+    };
+    let evaluate = |path: &StandPath| -> Result<StandValue, DcfError> {
+        let rows = settlements(path, terms, &dates)?;
+        let mut lines = Vec::with_capacity(rows.len());
+        let mut payments = Vec::with_capacity(rows.len());
+        for row in rows {
+            let purpose = if matches!(row.item, CashItem::Carry) {
+                CashPurpose::Carry
+            } else {
+                CashPurpose::Operating
+            };
+            let entry = obj([
+                ("at", row.at.to_value()),
+                ("item", row.item.to_value()),
+                ("quantity", row.quantity),
+                ("cents_per_acre", row.cents.to_value()),
+            ]);
+            payments.push(entry);
+            lines.push(CashLine {
+                cash: DatedCash {
+                    amount: money(row.cents)?,
+                    settlement_at: row.at,
+                },
+                available_at: at,
+                source: source(path.column),
+                tag: CashTag::Scenario { draw },
+                purpose,
+            });
+        }
+        let cash = CashSet::supplied(
+            DcfBasis {
+                world: path.world.clone(),
+                cash: per_acre.clone(),
+                unit: usd.clone(),
+                money: basis,
+            },
+            lines,
+        );
+        let mark = terms
+            .terminal_cents_per_acre
+            .iter()
+            .find(|(key, _)| *key == path.column)
+            .expect("checked both column marks")
+            .1;
+        let terminal = [TerminalMark {
+            rights: rights.to_vec(),
+            at: path.terminal_at,
+            amount: money(i128::from(mark))?,
+            continuation: ContinuationDigest(digest),
+            draw: Some(draw),
+            carry,
+            available_at: at,
+            source: source(digest),
+        }];
+        let valuation = discounted_cash_flow(
+            &DcfRequest {
+                cash: &cash,
+                rights: &rights,
+                terminal: &terminal,
+                carry,
+                rate: &rate,
+                rate_source: &source(digest),
+                rate_available_at: at,
+                horizon_end: path.terminal_at,
+                as_known_at: at,
+                require_complete: true,
+            },
+            &bases,
+            &units,
+            &rounding,
+            DEFAULT_WORK_LIMIT,
+        )?;
+        Ok(StandValue {
+            valuation,
+            payments,
+        })
+    };
+    Ok([evaluate(a)?, evaluate(b)?])
+}

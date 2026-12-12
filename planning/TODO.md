@@ -3,6 +3,27 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Find the price that changes the stand comparison on 2026-12-12
+
+- [ ] **ff-wp-05-5uf.12** Compare all cent quotes in a stated interval on one Sim draw.
+  - [x] Verify the closing tracker at `7eb0a4c`. Job `30150148814274562` passed all
+    18 checks. The worker confirmed all 15 source hashes and released the job.
+  - [x] Check both queues and link to .11. B3 passed on 688 issues.
+  - [x] Independently compute 7,501 ChipNSaw comparisons from the saved removals,
+    rotation events and terms with exact fractions and half-even rounding. The
+    thinned arm leads by 10 cents at 6705 cents/CCF and trails by 5 at 6706.
+  - [x] Bound the two PVs separately. Subdivide uncertain intervals and merge only
+    adjacent equal orderings. Check ties, a hidden reversal and exhaustion.
+    Job `30150148814274564` passed 8/8 focused tests after same-job recovery.
+  - [x] Connect the market calculation to the saved example in `4c5ea88`. Preserve
+    selection order, ledgers, validity and M1 locks. Explain the units and limits.
+  - [x] Run real executable comparisons in both directions, invalid inputs and cold
+    replay. Job `30150148814274568` matched all 31,503 product quotes across three
+    products, the prior normalized ledger and all four input hashes. Eight refusals
+    produced no output. The saved pair has 12 of 50 boundaries outside validity.
+  - [ ] Check market and CLI regressions and verify RCH terminal records.
+  - [ ] Retain results, check hashes and graph, and check the committed tracker.
+
 ## Protect the earliest Week-1 capture on 2026-12-12
 
 - [x] **ff-wp-03-bmd.5** Compare forecast chain replay with the Rust baseline rules.

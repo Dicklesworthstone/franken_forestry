@@ -1,0 +1,77 @@
+ff-wp-03-bmd.5 Replay on 760fb749ae072e2cdc74913f478c6dfa05de63df
+sha256 d58d0008e0e30cc746a6d5fc4947500fce95f4f329a5385a3e57788d4dc21e63 tools/bootchain/bootchain.py
+sha256 833578224608f6c7a8e275ab2c2bd0b511129303d8cbde5f1a356d289cac6d58 tools/bootchain/goldens/golden.ndjson
+sha256 a23dd632ffcc49ff88ce2eafe386c1d759aef2b8ceb1ab976c26fb620bd4253d tools/bootchain/goldens/bd115_receipts.json
+sha256 0d2d0ffdea5d433ded94043048e8698be864499ae5a4929b54482bdc867abb04 tools/bootchain/goldens/ids.csv
+sha256 1c6f0662ef5111242954a9b973e2b692bae59c7899175bb1953920810a161e9a e2e/data_bootchain.sh
+Probe on the same frozen chain. Append a correctly linked line citing a human forecast, a recursive comparator or a baseline without ID. Try reusing an information set with an empty allowlist and then after substituting an empty array.
+Before at 62abab5
+human ACCEPTED
+recursive ACCEPTED
+empty ACCEPTED
+not_admitted ACCEPTED
+bad_bytes ACCEPTED
+golden pairs: None
+After at 760fb74
+human 218 bootchain.line_2.baseline_batch
+recursive 218 bootchain.line_2.self_ref
+empty 218 bootchain.record.author
+not_admitted 218 bootchain.info_set.not_bd115
+bad_bytes 218 bootchain.info_set.info_digest
+golden pairs: [{'code': 'FFOREST-REF-224', 'exit': 3, 'seq': 4, 'baseline_seq': 2, 'mismatches': ['question', 'scoring']}]
+Frozen files unchanged against aebc23b. Ordinary verify checks structure. A valid reference pair passed strict verification. Mismatched questions and scoring failed independently and the digest pin took precedence.
+python3 -I tools/bootchain/bootchain.py verify --chain tools/bootchain/goldens/golden.ndjson --info-dir tools/bootchain/goldens/info --bd115-receipts tools/bootchain/goldens/bd115_receipts.json --ids-csv tools/bootchain/goldens/ids.csv --require-pairable
+{"code":"FFOREST-REF-224","detail":"baseline at line 2 differs in question, scoring","exit":3,"locator":"bootchain.line_4.baseline"}
+python3 -I tools/bootchain/bootchain.py selftest
+ok p8_golden_137b
+ok ratio_lowest_terms
+ok neg_zero_and_nan
+ok blake3_derive_key_vectors
+ok receipt_manifest_binding
+ok status_p_forms
+ok info_set_is_content_sha256
+ok archive_digest_not_bd115_218
+ok archive_truncate_min_m
+ok tool_home_bootchain
+ok ids_from_ids_csv
+ok line_digest_context
+ok seq0_prev_zero
+ok bootrecord_is_hex
+ok bootline_key_order
+ok replay_baseline_authors_and_pairing
+ok append_checks_reused_inputs
+ok baseline_same_batch_same_info
+ok receipt_binds_head
+ok question_id_context
+ok verify_seq_gap_218
+ok verify_broken_prev_218
+ok verify_edited_line_218
+ok late_receipt_225
+ok fpivot_kat_q40
+ok fpivot_kat_q50
+ok rho_hat_form
+ok out_of_span_rate
+ok prop_byte_identical_reencode
+ok prop_tamper_localisation
+ok prop_pivot_monotonicity
+selftest result: ok. 31 passed; 0 failed
+bash e2e/data_bootchain.sh using a byte-matched isolated copy. Temporary local bare repository.
+11 steps passed.
+golden_write exit 0
+golden_verify exit 0
+neg_seq_gap exit 0
+neg_broken_prev exit 0
+neg_edited_line exit 0
+late_receipt exit 0
+info_files exit 0
+archive_drill exit 0
+no_prospective_spend exit 0
+daily_push exit 0
+archive_inputs exit 0
+python3 -I -m unittest discover -s tools/week1 -p test_capture.py -k BootstrapInputsTests -v
+Ran 3 tests in 3.272s
+OK
+python3 -I -m unittest discover -s tools/week1 -v
+Ran 90 tests in 63.023s
+OK
+No live publisher, trusted timestamp, Rust import or forecast skill credit. The PPI pair remains unsuitable for scoring.

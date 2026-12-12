@@ -5,6 +5,17 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 ## Protect the earliest Week-1 capture on 2026-12-12
 
+- [x] **ff-wp-03-bmd.5** Compare forecast chain replay with the Rust baseline rules.
+  - [x] Prove whether an earlier human candidate can be cited as a baseline.
+  - [x] Enforce the baseline or reference author shape and earlier transaction links.
+  - [x] Check reused information sets against their content address and supplied receipts.
+  - [x] Report incompatible questions and scoring rules and offer a refusing check.
+  - [x] Test linked negatives, a valid reference and the historical PPI example.
+    Preserve all frozen files. Recheck the capture handoff and bootstrap integration.
+  - [x] Fixed in `760fb74`. All five invalid cases now return 218.
+    [31 self-tests, 11 fixture steps and 90 Week-1 tests](../docs/delivery/artifacts/840b8e6c63157c4d741dedf8b26b44a79b6960f022b00107e89eb257218dff33) passed.
+    The frozen PPI comparison remains unscorable. Strict verification returns 224.
+
 - [x] **ff-wp-03-bmd.4** Feed verified content hashes to the bootstrap registrar.
   - [x] Reproduce the acceptance of an object in place of a digest list.
   - [x] Export the current verified content under the same shared store lock.
@@ -37,7 +48,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Check all 683 starting issues. Both queue tools show zero actionable items.
   Trace stored unpriced events and dated valuation. Preserve the M1 comparison lock.
 - [ ] **ff-wp-05-5uf.11** Replay explicit owner cash scenarios on two saved Sim columns.
-  Source and tests landed locally in `9709604`. Runtime acceptance remains open.
+  Source and tests landed locally in `9709604`. Price examples are in `760fb74`.
   - [x] Surface the compiler's original events, validity and prescription in the
     digest-checked explanation. Preserve old column bytes and protect world selection.
   - [x] Bind both prescriptions to one opening, cut, realization and horizon.
@@ -57,10 +68,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
     These are reference answers calculated from the physical records.
   - [x] Check both nine-heading contracts, formatting of changed example, CLI and
     test sources, sorted terms, dependency cycles and B3 on the 684-issue export.
-  - [ ] Run the new stand_cash tests, forest_verbs tests and forest_stand example tests.
+  - [x] Run the new stand_cash tests, forest_verbs tests and forest_stand example tests.
     Exercise both horizons, swapped columns, changed terms, no writes and damaged bytes.
   - [ ] Complete core, market and CLI regressions. Run all 18 static checks on the
-    candidate. RCH refused admission before those commands could run.
+    candidate. Job `30149093326062457` returned 1,481 passes and 14 ignored.
+    Three CLI tests refused the worker filesystem with 245. Check these on a second host.
+  - [x] Run six valuation cases and seven refusals on copies of the stored examples.
+    Job `30149093326062447` agreed with the independent calculation. Check the
+    recorded job and file identities before retaining the evidence.
   - [ ] Retain successful results, verify the closure digest, rerun B3 and the static
     checks on the committed tracker. BD-184 and BD-186 keep their full requirements.
 

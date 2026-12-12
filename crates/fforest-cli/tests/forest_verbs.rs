@@ -813,6 +813,7 @@ fn process(dir: &TestDir, argv: &[&str], world: &str) -> Output {
             ("FFOREST_STORAGE_EVIDENCE", Some(marker.as_str())),
             ("FFOREST_LEDGER_CLOCK_US", Some("1767225601000000")),
             ("FFOREST_PRINCIPAL", None),
+            ("FFOREST_CARDS", None),
         ],
     )
     .unwrap();
@@ -1243,6 +1244,193 @@ fn process_rotations_replay_committed_cuts_and_successor_stock() {
 
 /// Rebuild all six rows from the persisted per-period arrays, without the
 /// production helper used by the command. Count the closing stock only once.
+#[test]
+fn process_production_uses_pinned_cards_and_replays_after_registry_change() {
+    use fforest_growth::inventory::contrast::PhysicalCurrency;
+    for (kind, flag, unit, coefficients) in [
+        (
+            PhysicalCurrency::GreenTons,
+            "tons",
+            "green short ton/ac",
+            [0.70, 0.75, 0.80, 0.85, 0.90, 0.95],
+        ),
+        (
+            PhysicalCurrency::BiomassCarbonStock,
+            "biomass",
+            "tC/ac",
+            [0.10, 0.11, 0.12, 0.13, 0.14, 0.15],
+        ),
+    ] {
+        let dir = TestDir::new(flag);
+        let key = "loblolly:si70:age15:planted";
+        let cut = supply_horizon(&dir, key, 10.0, fixture::ROTATION_YEARS);
+        let opening = dir.path().join("forest/stands/S1.json");
+        let mut stand = canonical::decode(&fs::read(&opening).unwrap()).unwrap();
+        fixture::supply_conversions(dir.path(), &mut stand).unwrap();
+        let write = |v: &Value| fs::write(&opening, canonical::encode(v).unwrap()).unwrap();
+        write(&stand);
+        fs::write(
+            dir.path().join("forest/cards.json"),
+            canonical::encode(&Value::Array(vec![
+                sample_thin_card_envelope(key).to_value(),
+            ]))
+            .unwrap(),
+        )
+        .unwrap();
+        let spec = fixture::in_currency(fixture::rotations(legal_sim_thin_regime()), kind);
+        let id = stage_regime(&dir, &spec);
+        let path = dir.path().join("regime.json");
+        fs::write(&path, encode_spec(&spec).unwrap()).unwrap();
+        let project = || {
+            process(
+                &dir,
+                &[
+                    "growth",
+                    "project",
+                    "--stand",
+                    "S1",
+                    "--cut",
+                    &cut,
+                    "--regime",
+                    &id,
+                    "--currency",
+                    flag,
+                    "--horizon",
+                    "49y",
+                ],
+                SIM_WORLD,
+            )
+        };
+        let compile = || {
+            process(
+                &dir,
+                &[
+                    "regime",
+                    "compile",
+                    "--stand",
+                    "S1",
+                    "--cut",
+                    &cut,
+                    "--spec",
+                    path.to_str().unwrap(),
+                ],
+                SIM_WORLD,
+            )
+        };
+        let before = store_contents(dir.path());
+        let projected = successful(project());
+        assert_eq!(store_contents(dir.path()), before);
+        let p = projected.get("payload").unwrap();
+        verify_production(p);
+        let cubic = p.get("production").unwrap();
+        assert_eq!(cubic.get("conversion"), Some(&Value::str("applied")));
+        let converted = cubic.get("converted").unwrap();
+        assert_eq!(converted.get("unit"), Some(&Value::str(unit)));
+        let cards = converted.get("cards").unwrap().as_array().unwrap();
+        assert_eq!(cards.len(), 6);
+        let rows = |v: &Value| v.get("by_product").unwrap().as_array().unwrap().to_vec();
+        let cubic_rows = rows(cubic);
+        let result = rows(converted);
+        assert_eq!(result.len(), 6);
+        let number = |v: &Value, k: &str| f64::from_value(v.get(k).unwrap()).unwrap();
+        for field in ["opening", "standing", "removals"] {
+            let mut total = 0.;
+            for (i, coefficient) in coefficients.iter().enumerate() {
+                assert_eq!(cards[i].get("product"), cubic_rows[i].get("product"));
+                assert_eq!(result[i].get("product"), cubic_rows[i].get("product"));
+                let expected = number(&cubic_rows[i], field) * 0.3048_f64.powi(3) * coefficient;
+                assert!((number(&result[i], field) - expected).abs() < 1e-10);
+                total += expected;
+            }
+            assert!((number(converted, field) - total).abs() < 1e-10);
+        }
+        assert!(
+            (number(converted, "standing_plus_removals")
+                - number(converted, "standing")
+                - number(converted, "removals"))
+            .abs()
+                < 1e-10
+        );
+
+        // Every explicit selection must be usable before creating a column.
+        let pins = stand
+            .get("production_cards")
+            .unwrap()
+            .get(kind.as_str())
+            .unwrap()
+            .as_array()
+            .unwrap();
+        let other_kind = if flag == "tons" {
+            "BiomassCarbonStock"
+        } else {
+            "GreenTons"
+        };
+        let other_cards = stand
+            .get("production_cards")
+            .unwrap()
+            .get(other_kind)
+            .unwrap()
+            .clone();
+        for (invalid, code, exit) in [
+            (Value::Array(vec![]), 109, 3),
+            (Value::Array(vec![pins[0].clone(); 2]), 109, 3),
+            (Value::Array(vec![pins[5].clone()]), 109, 3),
+            (Value::Array(vec![Value::str("broken-pin")]), 218, 8),
+            (other_cards, 105, 3),
+        ] {
+            let mut bad = stand.clone();
+            let Value::Object(fields) = &mut bad else {
+                unreachable!()
+            };
+            fields
+                .iter_mut()
+                .find(|(k, _)| k == "production_cards")
+                .unwrap()
+                .1 = obj([(kind.as_str(), invalid)]);
+            write(&bad);
+            let before = store_contents(dir.path());
+            let refused = compile();
+            assert_refusal(&refused, code, exit);
+            assert_eq!(before, store_contents(dir.path()));
+        }
+        write(&stand);
+        let built = successful(compile());
+        let c = built.get("payload").unwrap();
+        let col = c.get("column_id").unwrap().as_str().unwrap();
+        assert_eq!(
+            col.strip_prefix("COL-"),
+            p.get("receipt_digest").unwrap().as_str()
+        );
+        assert_eq!(c.get("production"), Some(cubic));
+        // Change only the same-id card's coefficient using another valid form.
+        let file = |i| {
+            dir.path()
+                .join(format!("cards/synthetic-{}-{i}.json", kind.as_str()))
+        };
+        let mut changed = canonical::decode(&fs::read(file(0)).unwrap()).unwrap();
+        let other = canonical::decode(&fs::read(file(1)).unwrap()).unwrap();
+        let Value::Object(fields) = &mut changed else {
+            unreachable!()
+        };
+        fields.iter_mut().find(|(k, _)| k == "form").unwrap().1 =
+            other.get("form").unwrap().clone();
+        fs::write(file(0), canonical::encode(&changed).unwrap()).unwrap();
+        let saved = store_contents(dir.path());
+        for failure in [project(), compile()] {
+            assert_refusal(&failure, 109, 3);
+        }
+        assert_eq!(store_contents(dir.path()), saved);
+        fs::copy(file(1), dir.path().join("cards/duplicate.json")).unwrap();
+        let with_duplicate = store_contents(dir.path());
+        let failure = compile();
+        assert_refusal(&failure, 109, 3);
+        assert!(failure.stderr.contains("duplicate conversion card id"));
+        let cold = successful(process(&dir, &["regime", "explain", col], SIM_WORLD));
+        assert_eq!(cold.get("payload").unwrap().get("production"), Some(cubic));
+        assert_eq!(store_contents(dir.path()), with_duplicate);
+    }
+}
+
 fn verify_production(payload: &Value) {
     let s = payload.get("production").unwrap();
     let steps = payload.get("step_witnesses").unwrap().as_array().unwrap();

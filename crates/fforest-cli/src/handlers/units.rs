@@ -57,7 +57,7 @@ fn load_unit_constants(base: &Path) -> Result<Vec<ConstantRow>, Failure> {
     Ok(registry.constants().cloned().collect())
 }
 
-fn load_cards(base: &Path) -> Result<Vec<ConversionCard>, Failure> {
+pub(crate) fn load_cards(base: &Path) -> Result<Vec<ConversionCard>, Failure> {
     let mut out = Vec::new();
     if let Ok(path) = std::env::var("FFOREST_CARDS")
         && !path.is_empty()

@@ -106,10 +106,14 @@ Projection and compilation share a single-realization compiler. Product balances
 The persisted COL digest covers the world, opening digest, compiler column, step witnesses
 and production summary. Each new witness includes the signed storage adjustment. K1 production
 counts terminal standing stock once and adds removals across the horizon. The summary carries
-the comparison basis, six product rows and the envelope reference. Tons and biomass requests
-still require conversion cards. The summary remains cubic. Explanation verifies the digest
-and requested world. It returns null for a missing historical summary without re-running a
-changed stand.
+the comparison basis, six product rows and the envelope reference. An optional stand field
+`production_cards` maps GreenTons or BiomassCarbonStock to FMT-CONVCARD-1 content references
+in the units registry. A missing selection leaves the cubic result and reports
+`conversion_cards_required`. Explicit selections require unique IDs and full support for
+every nonzero product. Invalid selections fail before persistence. A successful conversion
+adds `production.converted` with its unit, coordinate definitions, scale, bound cards and
+per-product totals. Explanation verifies the digest and requested world without consulting
+the current cards or stand. A missing historical summary returns null.
 
 Columns with a final harvest or a planting batch include `rotation` in the digest. Projection,
 compilation and explanation return the same cut summaries and age-one planting records.

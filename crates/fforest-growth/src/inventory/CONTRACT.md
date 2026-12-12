@@ -125,6 +125,15 @@ quantization at site `growth.contrast.oob` (`RoundingRecord`), `form_lineage_var
 `8 -> 289`), `ContrastArm`, `ArmRun`, `ContrastRequest`, and `regime_contrast` (reusing
 `families::paired_validity` and `draws::evaluate_boundary_convergence`).
 
+For a single-species Sim stand, `inventory::production::convert_stand_production` takes
+solid ft³/ac witnesses and uses the cube of the registered foot-to-metre ratio once.
+The input method is `fforest-stem-volume-v1`. Cards must match the product, species,
+calendar region and available validity axes. The scalar and row calculations share one
+reduction and require matching output methods and units. Green mass uses short tons
+and biomass carbon uses metric tonnes of elemental carbon. Each nonzero removal is
+converted at its own boundary. The terminal stock enters production once. This point
+calculation supplies no dispersion estimate or claim of calibrated carbon storage.
+
 ### Flip-margin bisection (partial BD-885, §14.4)
 
 `inventory::contrast_flip` implements `flip_grid`, `flip_default`, `flip_override_for`,

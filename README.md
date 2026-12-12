@@ -728,10 +728,33 @@ The unthinned prescription omits that one action and keeps the later rotation. F
 | Thin minus unthinned | −1,051.49 | 974.19 | −77.30 |
 
 Differences use unrounded values. This is one synthetic realization with an assumed response card.
-It cannot establish a financial ranking. Production stays in ft³/ac. Requests for tons or biomass
-report `conversion_cards_required` because the projection has no admitted mass or carbon conversion.
+It cannot establish a financial ranking. The volume balance always stays in ft³/ac.
 Changing diameter from 10 to 11 inches changes the projection. A fresh process can still explain
 the earlier columns. Columns saved before the production summary return `null` for that field.
+
+To see how the two prescriptions compare in green short tons or metric tonnes of elemental
+carbon per acre, use a fresh directory for each run. The example supplies **invented** product
+factors. These are arithmetic demonstrations only. Harvested carbon is a flow. Adding it to
+standing carbon measures cumulative production, with no claim about storage or credits.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- ./sim-mass --rotations --currency tons
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- ./sim-carbon --rotations --currency biomass
+jq '.production.converted, .thin_minus_unthinned_converted' ./sim-carbon/example.json
+```
+
+For your own Sim input, set the regime currency and pin the corresponding list of `CardRef`
+values in the stand's `production_cards.GreenTons` or `production_cards.BiomassCarbonStock`.
+Use one FMT-CONVCARD-1 file per product in the store's `cards/` directory. As for `units cards`,
+`FFOREST_CARDS` selects an alternate file. Treatment response cards stay in `forest/cards.json`.
+Each conversion takes solid m³ of stem volume (method `fforest-stem-volume-v1`) for one acre,
+one product and one event. The card must match the numeric species code across the whole run
+and the calendar region. Only all-year support without mill or diameter restrictions is admitted.
+
+With no selection for the requested currency, `production.conversion` reports
+`conversion_cards_required`. A missing or changed selected card blocks a new result.
+With a complete selection, `production.converted` records the quantities, bindings and cards
+used. A saved column can be explained without the live conversion files.
 
 The [shared fixture](crates/fforest-cli/examples/forest_stand/fixture.rs) gives the exact input fields.
 See `forest/stands/S1.json` for the opening and `example.json` for the IDs and first balance. The stand

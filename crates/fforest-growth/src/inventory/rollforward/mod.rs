@@ -59,9 +59,9 @@ pub const ROLLFORWARD_SCALE_FACTOR: i128 = 1_000_000;
 /// Maximum positive flow mantissa tested at scale 6 (`10^15` = `10^9` volume units; `B3D-WP-05a-80`).
 pub const MAX_FLOW_MANTISSA: i128 = 1_000_000_000_000_000;
 
-/// Default registered imperial cubic-foot volume unit in `FMT-UNITS-1` (`registries/units.toml`
-/// row `13`, `Volume`, `bases = [Solid]`; callers using `MeasUnit(11)` cubic metres are equally
-/// supported with strict unit equality and zero implicit conversion).
+/// Default roll-forward unit, CCF (one hundred cubic feet). Registry row 13
+/// has SI scale 2.8316846592 m³. Callers may also use cubic metres (row 11).
+/// All flows must agree on the unit. No implicit conversion is performed.
 pub const UNIT_ROLLFORWARD_VOLUME: MeasUnit = MeasUnit(13);
 
 /// Registered acre unit in `FMT-UNITS-1` (`registries/units.toml` row `9`).

@@ -117,6 +117,100 @@ pub fn stand(cut: &Value, class: &str, dbh: f64, horizon: u16) -> Value {
     ])
 }
 
+pub fn in_currency(spec: RegimeSpec, currency: PhysicalCurrency) -> RegimeSpec {
+    RegimeSpec::new(
+        spec.steps,
+        spec.edition,
+        RegimeCurrency::Physical(currency),
+        spec.continuation,
+    )
+    .expect("physical regime")
+}
+
+/// Invented factors for exercising units and product selection only. The
+/// referenced bytes are the complete synthetic factor schedule in hundredths.
+pub fn supply_conversions(root: &Path, stand: &mut Value) -> std::io::Result<()> {
+    use fforest_core::data_contract::LicenceTier;
+    use fforest_core::ids::{CardId, CodeClassId, CodeId, MethodEditionId, RegionId, Url};
+    use fforest_core::snapshot::DocRef;
+    use fforest_core::time::SeasonMask;
+    use fforest_core::units::{
+        AxisBound, AxisKey, BasisTag, CardForm, CardSupport, ConversionCard, ExactQty, MeasUnit,
+        MeasurandId, QuantityKind, ValidityBox,
+    };
+    use fforest_growth::{inventory::production::STEM_VOLUME_METHOD, state::PRODUCTS};
+    let dir = root.join("cards");
+    fs::create_dir_all(&dir)?;
+    let input = MeasurandId::new(
+        QuantityKind::Volume,
+        MethodEditionId::new(STEM_VOLUME_METHOD).unwrap(),
+        BTreeSet::from([BasisTag::Solid]),
+    )
+    .unwrap();
+    let mut sets = Vec::new();
+    for (kind, quantity, bases, factors) in [
+        (
+            PhysicalCurrency::GreenTons,
+            QuantityKind::Mass,
+            BTreeSet::from([BasisTag::Green]),
+            [70u8, 75, 80, 85, 90, 95],
+        ),
+        (
+            PhysicalCurrency::BiomassCarbonStock,
+            QuantityKind::Carbon,
+            BTreeSet::new(),
+            [10, 11, 12, 13, 14, 15],
+        ),
+    ] {
+        let name = kind.as_str();
+        let output = MeasurandId::new(
+            quantity,
+            MethodEditionId::new(format!("synthetic-{name}-v1")).unwrap(),
+            bases,
+        )
+        .unwrap();
+        let mut refs = Vec::new();
+        for (i, product) in PRODUCTS.into_iter().enumerate() {
+            let id = format!("synthetic-{name}-{i}");
+            let card = ConversionCard::new(
+                CardId(id.clone()),
+                input.clone(),
+                output.clone(),
+                CardSupport {
+                    species_group: CodeId("131".into()),
+                    product: Some(product),
+                    region: RegionId("gulf-south-utc".into()),
+                    diameter_class: None,
+                    season: SeasonMask::ALL_YEAR,
+                    mill: None,
+                },
+                CardForm::Constant(ExactQty::new(factors[i].into(), 2, MeasUnit(21))),
+                None,
+                EvidenceClass::Assumed,
+                ValidityBox::new(vec![(
+                    AxisKey::Code(CodeClassId("species".into())),
+                    AxisBound::Codes(BTreeSet::from([CodeId("131".into())])),
+                )])
+                .unwrap(),
+                DocRef::ReferenceOnly {
+                    sha256: fforest_core::sha256::sha256(&factors),
+                    locator: Url::parse(&format!("urn:fixture:forest-stand:{name}")).unwrap(),
+                    licence: LicenceTier::T1PublicDomain,
+                },
+            )
+            .unwrap();
+            refs.push(card.card_ref().to_value());
+            fs::write(dir.join(format!("{id}.json")), card.p8_bytes())?;
+        }
+        sets.push((name, Value::Array(refs)));
+    }
+    let Value::Object(fields) = stand else {
+        panic!("fixture stand")
+    };
+    fields.push(("production_cards".into(), obj(sets)));
+    Ok(())
+}
+
 pub fn legal_sim_thin_regime() -> RegimeSpec {
     let edition = RuleEditionId(SIM_EDITION_DEFAULT.into());
     RegimeSpec::new(

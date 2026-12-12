@@ -168,6 +168,133 @@ fn witness(w: &StepWitness, storage: &ProductVec) -> Result<Value, Failure> {
     Ok(obj([("digest", id.to_value()), ("balance", body)]))
 }
 
+/// Only opt in when the stand pins the exact cards for this currency.
+/// Keep the resolved inputs alongside the result for offline explanation.
+fn converted_production(
+    base: &Path,
+    doc: &Value,
+    column: &RegimeColumn,
+    calendar: &GrowthCalendar,
+    currency: RegimeCurrency,
+) -> Result<Option<Value>, Failure> {
+    use fforest_core::ids::CardRef;
+    use fforest_growth::{inventory::production::convert_stand_production, state::PRODUCTS};
+
+    let (kind, key, unit) = match currency {
+        RegimeCurrency::Physical(kind @ PhysicalCurrency::GreenTons) => {
+            (kind, "GreenTons", "green short ton/ac")
+        }
+        RegimeCurrency::Physical(kind @ PhysicalCurrency::BiomassCarbonStock) => {
+            (kind, "BiomassCarbonStock", "tC/ac")
+        }
+        _ => return Ok(None),
+    };
+    let Some(sets) = doc.get("production_cards") else {
+        return Ok(None);
+    };
+    for (name, refs) in sets.as_object().ok_or_else(|| bad("production_cards"))? {
+        if !matches!(name.as_str(), "GreenTons" | "BiomassCarbonStock") || refs.as_array().is_none()
+        {
+            return Err(bad("production_cards entry"));
+        }
+    }
+    let Some(pins) = sets.get(key) else {
+        return Ok(None);
+    };
+    let pins = pins.as_array().ok_or_else(|| bad(key))?;
+    let unsupported = |why| Failure::refused(109, 3, why);
+    if pins.is_empty() || pins.len() > PRODUCTS.len() {
+        return Err(unsupported(
+            "expected one conversion card per supported product",
+        ));
+    }
+    let mut species = std::collections::BTreeSet::new();
+    for row in rows(doc, "trees")? {
+        if real(row, "tpa")? > 0.0 {
+            species.insert(read::<u16>(row, "species")?);
+        }
+    }
+    for batch in &column.planting_reports {
+        for c in &batch.cohorts {
+            species.insert(c.record.species);
+        }
+    }
+    if species.len() != 1 {
+        return Err(unsupported(
+            "conversion requires one species across the opening and all plantings",
+        ));
+    }
+    let mut book = BTreeMap::new();
+    for card in crate::handlers::units::load_cards(base)? {
+        if book.insert(card.id().clone(), card).is_some() {
+            return Err(unsupported("duplicate conversion card id"));
+        }
+    }
+    let by_ref: BTreeMap<_, _> = book.values().map(|card| (card.card_ref(), card)).collect();
+    let selected = pins
+        .iter()
+        .map(|pin| {
+            let id = CardRef::from_value(pin).map_err(bad)?;
+            by_ref
+                .get(&id)
+                .copied()
+                .ok_or_else(|| unsupported("missing or changed conversion card"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let result = convert_stand_production(
+        &column.step_witnesses,
+        kind,
+        *species.first().expect("one species"),
+        calendar.region(),
+        &selected,
+        &book,
+    )?;
+    let cards = result
+        .cards
+        .iter()
+        .map(|(product, id, binding)| {
+            obj([
+                ("product", product.to_value()),
+                ("card_ref", id.to_value()),
+                ("binding", binding.to_value()),
+                ("card", by_ref[id].to_value()),
+            ])
+        })
+        .collect();
+    let rows = PRODUCTS
+        .iter()
+        .enumerate()
+        .map(|(i, product)| {
+            obj([
+                ("product", product.to_value()),
+                ("opening", result.opening.by_product[i].to_value()),
+                ("standing", result.standing.by_product[i].to_value()),
+                ("removals", result.removals.by_product[i].to_value()),
+            ])
+        })
+        .collect();
+    Ok(Some(obj([
+        ("unit", Value::str(unit)),
+        ("input_measurand", result.input.to_value()),
+        ("output_measurand", result.output.to_value()),
+        ("input_unit", result.input_unit.0.to_value()),
+        ("output_unit", result.output_unit.0.to_value()),
+        (
+            "cubic_metres_per_cubic_foot",
+            result.cubic_metres_per_cubic_foot.to_value(),
+        ),
+        ("cards", Value::Array(cards)),
+        ("opening", result.opening.total.to_value()),
+        ("standing", result.standing.total.to_value()),
+        ("removals", result.removals.total.to_value()),
+        (
+            "standing_plus_removals",
+            result.standing_plus_removals.to_value(),
+        ),
+        ("by_product", Value::Array(rows)),
+    ])))
+}
+
 /// INV-GROW-10 counts terminal stock once and all removals. These witnesses
 /// are cubic even when the requested currency requires a separate card.
 fn production(
@@ -175,6 +302,7 @@ fn production(
     world: &WorldKind,
     horizon: u16,
     currency: RegimeCurrency,
+    converted: Option<Value>,
 ) -> Result<Value, Failure> {
     use fforest_growth::inventory::contrast::{arm_production, scalar_production};
     use fforest_growth::state::PRODUCTS;
@@ -220,10 +348,11 @@ fn production(
         RegimeCurrency::Physical(PhysicalCurrency::Cubic | PhysicalCurrency::ProductEnvelope) => {
             "native"
         }
+        RegimeCurrency::Physical(_) if converted.is_some() => "applied",
         RegimeCurrency::Physical(_) => "conversion_cards_required",
         RegimeCurrency::Evaluated { .. } => "unevaluated",
     };
-    Ok(obj([
+    let mut fields = vec![
         ("basis", basis),
         ("unit", Value::str("ft3/ac")),
         ("conversion", Value::str(conversion)),
@@ -233,7 +362,11 @@ fn production(
         ("standing_plus_removals", total.to_value()),
         ("by_product", Value::Array(by_product)),
         ("product_envelope", column.envelope.to_value()),
-    ]))
+    ];
+    if let Some(result) = converted {
+        fields.push(("converted", result));
+    }
+    Ok(obj(fields))
 }
 
 /// Keep short projections byte-stable. A method without explicit planting
@@ -602,6 +735,7 @@ pub(super) fn run(
             ])
         })
         .collect();
+    let converted = converted_production(base, &doc, &column, &ctx.calendar, spec.currency)?;
     let core = parse_p8_value(&column.to_p8_bytes()?)?;
     let mut fields = vec![
         ("world", world.to_value()),
@@ -612,7 +746,7 @@ pub(super) fn run(
         ("column", core),
         (
             "production",
-            production(&column, &world, horizon, spec.currency)?,
+            production(&column, &world, horizon, spec.currency, converted)?,
         ),
         ("column_ref", column.column_ref.to_value()),
         (

@@ -2,15 +2,23 @@
 mod fixture;
 use fforest_cli::verbs::generated::run;
 use fforest_core::canonical::{self, Canonical, Value, obj};
-use fforest_market::regime::encode_spec;
+use fforest_growth::inventory::contrast::PhysicalCurrency;
+use fforest_market::regime::{RegimeCurrency, encode_spec};
 use std::{fs, path::Path};
 
 fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    let (base, rotations) = match args.as_slice() {
-        [base] => (base, false),
-        [base, flag] if flag == "--rotations" => (base, true),
-        _ => return Err("usage: forest_stand NEW_DIRECTORY [--rotations]".into()),
+    let usage = "usage: forest_stand NEW_DIRECTORY [--rotations] [--currency cubic|tons|biomass]";
+    let (base, options) = args.split_first().ok_or(usage)?;
+    let rotations = options.first().is_some_and(|s| s == "--rotations");
+    let currency = match &options[usize::from(rotations)..] {
+        [] => PhysicalCurrency::Cubic,
+        [flag, name]
+            if flag == "--currency" && matches!(name.as_str(), "cubic" | "tons" | "biomass") =>
+        {
+            fforest_cli::forest::parse_physical_currency(name).map_err(|_| usage)?
+        }
+        _ => return Err(usage.into()),
     };
     let horizon = if rotations {
         fixture::ROTATION_YEARS
@@ -18,6 +26,7 @@ fn main() -> Result<(), String> {
         2
     };
     let regime = |spec| {
+        let spec = fixture::in_currency(spec, currency);
         if rotations {
             fixture::rotations(spec)
         } else {
@@ -53,11 +62,12 @@ fn main() -> Result<(), String> {
     let cut_id = cut.as_str().ok_or("invalid cut")?;
     let class = "loblolly:si70:age15:planted";
     let card = fixture::sample_thin_card_envelope(class);
+    let mut stand = fixture::stand(cut, class, 10.0, horizon);
+    if currency != PhysicalCurrency::Cubic {
+        fixture::supply_conversions(root, &mut stand).map_err(|e| e.to_string())?;
+    }
     for (name, value) in [
-        (
-            "forest/stands/S1.json",
-            fixture::stand(cut, class, 10.0, horizon),
-        ),
+        ("forest/stands/S1.json", stand),
         ("forest/cards.json", Value::Array(vec![card.to_value()])),
     ] {
         fs::write(
@@ -113,7 +123,31 @@ fn main() -> Result<(), String> {
         totals.push((key.to_owned(), sum.to_value()));
     }
     totals.sort_by(|a, b| a.0.cmp(&b.0));
+    let converted = if currency != PhysicalCurrency::Cubic {
+        let a = thin
+            .production
+            .get("converted")
+            .ok_or("missing thin conversion")?;
+        let b = hold
+            .production
+            .get("converted")
+            .ok_or("missing unthinned conversion")?;
+        for key in ["unit", "cards", "opening", "cubic_metres_per_cubic_foot"] {
+            if a.get(key).is_none() || a.get(key) != b.get(key) {
+                return Err(format!("incompatible conversion {key}"));
+            }
+        }
+        Some(obj([
+            ("unit", a.get("unit").unwrap().clone()),
+            ("difference", difference_in_units(a, b)?),
+        ]))
+    } else {
+        None
+    };
     let mut summary = thin.summary();
+    if let Some(delta) = converted {
+        summary.push(("thin_minus_unthinned_converted", delta));
+    }
     summary.extend([
         ("store", Value::str(base)),
         ("world", Value::str(fixture::SIM_WORLD)),
@@ -179,7 +213,12 @@ fn simulate(
         "--cut",
         cut_id,
         "--currency",
-        "cubic",
+        match regime_spec.currency {
+            RegimeCurrency::Physical(PhysicalCurrency::Cubic) => "cubic",
+            RegimeCurrency::Physical(PhysicalCurrency::GreenTons) => "tons",
+            RegimeCurrency::Physical(PhysicalCurrency::BiomassCarbonStock) => "biomass",
+            _ => return Err("unsupported example currency".into()),
+        },
         "--horizon",
         &format!("{horizon}y"),
     ])?;
@@ -240,6 +279,10 @@ fn compare(thin: &Value, hold: &Value) -> Result<Value, String> {
     {
         return Err("incompatible stand projections".into());
     }
+    difference_in_units(thin, hold)
+}
+
+fn difference_in_units(thin: &Value, hold: &Value) -> Result<Value, String> {
     let delta = |key| -> Result<Value, String> {
         let amount = |v: &Value| {
             f64::from_value(v.get(key).ok_or("missing quantity")?).map_err(|e| e.to_string())

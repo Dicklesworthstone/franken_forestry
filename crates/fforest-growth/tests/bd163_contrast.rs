@@ -679,6 +679,195 @@ fn scalar_per_currency_and_registered_conversion_card() {
     };
     let tons = scalar_production(pv, PhysicalCurrency::GreenTons, Some(&ctx)).unwrap();
     assert!((tons - 31.5).abs() < 1.0e-9, "tons={tons}");
+
+    // A registered mass conversion cannot also be used as elemental carbon.
+    assert_eq!(
+        scalar_production(pv, PhysicalCurrency::BiomassCarbonStock, Some(&ctx))
+            .unwrap_err()
+            .code(),
+        REF_109
+    );
+    let duplicate = [
+        PhysicalCardEntry { product: ProductClass::Sawlog, card: &card, binding: &binding },
+        PhysicalCardEntry { product: ProductClass::Sawlog, card: &card, binding: &binding },
+    ];
+    let ambiguous = ConversionContext { cards: &duplicate, ..ctx };
+    assert_eq!(
+        scalar_production(
+            ProductVec([1.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+            PhysicalCurrency::GreenTons,
+            Some(&ambiguous),
+        )
+        .unwrap_err()
+        .code(),
+        REF_109
+    );
+
+    let carbon = MeasurandId::new(
+        QuantityKind::Carbon,
+        MethodEditionId::new("carbon-v1").unwrap(),
+        BTreeSet::new(),
+    )
+    .unwrap();
+    let card_for = |product, output, n| {
+        let mut support = card.support().clone();
+        support.product = Some(product);
+        ConversionCard::new(
+            CardId(format!("fixture-{product:?}")),
+            m_vol.clone(),
+            output,
+            support,
+            CardForm::Constant(ExactQty::new(n, 1, MeasUnit(21))),
+            None,
+            EvidenceClass::Assumed,
+            card.validity().clone(),
+            card.source().clone(),
+        )
+        .unwrap()
+    };
+    let root = card_for(ProductClass::Sawlog, carbon.clone(), 2);
+    let chip = card_for(ProductClass::ChipNSaw, carbon.clone(), 1);
+    let tonne = MeasUnit(19);
+    let make_binding = |c| CardBinding::new(c, MeasUnit(11), tonne, &registry).unwrap();
+    let root_binding = make_binding(&root);
+    let chip_binding = make_binding(&chip);
+    let mut book = MemCardBook::new();
+    book.insert(root.clone());
+    book.insert(chip.clone());
+    let pv = ProductVec([10., 20., 0., 0., 0., 0.]);
+    let check = |other: &ConversionCard, binding: &CardBinding, product, currency| {
+        let entries = [
+            PhysicalCardEntry {
+                product: ProductClass::Sawlog,
+                card: &root,
+                binding: &root_binding,
+            },
+            PhysicalCardEntry {
+                product,
+                card: other,
+                binding,
+            },
+        ];
+        let ctx = ConversionContext {
+            book: &book,
+            registry: &registry,
+            input_unit: MeasUnit(11),
+            input_measurand: &m_vol,
+            cards: &entries,
+        };
+        scalar_production(pv, currency, Some(&ctx))
+    };
+    let c = PhysicalCurrency::BiomassCarbonStock;
+    let split = check(&chip, &chip_binding, ProductClass::ChipNSaw, c).unwrap();
+    assert_eq!(split, 4.);
+    assert_eq!(
+        check(
+            &chip,
+            &chip_binding,
+            ProductClass::ChipNSaw,
+            PhysicalCurrency::GreenTons
+        )
+        .unwrap_err()
+        .code(),
+        REF_109
+    );
+    assert_eq!(
+        check(&chip, &chip_binding, ProductClass::Panelwood, c)
+            .unwrap_err()
+            .code(),
+        REF_109
+    );
+    let co2e = CardBinding::new(&chip, MeasUnit(11), MeasUnit(20), &registry).unwrap();
+    assert_eq!(
+        check(&chip, &co2e, ProductClass::ChipNSaw, c)
+            .unwrap_err()
+            .code(),
+        REF_109
+    );
+    let changed = card_for(ProductClass::ChipNSaw, carbon, 4);
+    assert_eq!(
+        check(&changed, &make_binding(&changed), ProductClass::ChipNSaw, c)
+            .unwrap_err()
+            .code(),
+        REF_109
+    );
+}
+
+#[test]
+fn stand_conversion_applies_nonlinear_card_at_each_harvest() {
+    use fforest_growth::inventory::production::{STEM_VOLUME_METHOD, convert_stand_production};
+    let region = RegionId("gulf".into());
+    let input = MeasurandId::new(
+        QuantityKind::Volume,
+        MethodEditionId::new(STEM_VOLUME_METHOD).unwrap(),
+        BTreeSet::from([BasisTag::Solid]),
+    )
+    .unwrap();
+    let output = MeasurandId::new(
+        QuantityKind::Mass,
+        MethodEditionId::new("green-v1").unwrap(),
+        BTreeSet::from([BasisTag::Green]),
+    )
+    .unwrap();
+    let x = |n| ExactQty::new(n, 0, MeasUnit(11));
+    let y = |n| ExactQty::new(n, 0, UNIT_SHORT_TON);
+    let card = ConversionCard::new(
+        CardId("harvest-table".into()),
+        input.clone(),
+        output,
+        CardSupport {
+            species_group: CodeId("131".into()),
+            product: Some(ProductClass::Sawlog),
+            region: region.clone(),
+            diameter_class: None,
+            season: SeasonMask::ALL_YEAR,
+            mill: None,
+        },
+        CardForm::Table(vec![(x(0), y(0)), (x(1), y(2)), (x(2), y(3))]),
+        None,
+        EvidenceClass::Assumed,
+        ValidityBox::new(vec![(
+            AxisKey::Measurand(input),
+            AxisBound::Range { lo: x(0), hi: x(2) },
+        )])
+        .unwrap(),
+        DocRef::ReferenceOnly {
+            sha256: Sha256([0x5a; 32]),
+            locator: Url::parse("urn:fixture:harvest-table").unwrap(),
+            licence: LicenceTier::T1PublicDomain,
+        },
+    )
+    .unwrap();
+    let mut book = MemCardBook::new();
+    book.insert(card.clone());
+    let run = |steps: &[StepWitness], species, region: &RegionId| {
+        convert_stand_production(
+            steps,
+            PhysicalCurrency::GreenTons,
+            species,
+            region,
+            &[&card],
+            &book,
+        )
+    };
+    // One cubic metre per harvest. Table gives 2 + 2, not 3.
+    let ft = 1. / 0.028316846592;
+    let steps = [witness_closing(ft, ft, ft), witness_closing(ft, ft, ft)];
+    let got = run(&steps, 131, &region).unwrap();
+    assert!((got.removals.total - 4.).abs() < 1e-12);
+    assert!((got.standing_plus_removals - 6.).abs() < 1e-12);
+    assert_eq!(run(&steps, 132, &region).unwrap_err().code(), REF_109);
+    assert_eq!(
+        run(&steps, 131, &RegionId("other".into()))
+            .unwrap_err()
+            .code(),
+        REF_109
+    );
+    let excess = [witness_closing(ft, ft, 3. * ft)];
+    assert_eq!(
+        run(&excess, 131, &region).unwrap_err().code(),
+        fforest_core::refusal::REF_210
+    );
 }
 
 struct OpaqueEval {

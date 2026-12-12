@@ -36,7 +36,7 @@ use fforest_core::kernelctl::{DeterminismClass, KernelCtl, KernelStop, WorkMeter
 use fforest_core::money::wide::{WideFrac, WideInt, WorkBudget as WideWorkBudget};
 use fforest_core::money::{RoundingInput, RoundingRecord, RoundingRule};
 use fforest_core::rand;
-use fforest_core::refusal::{REF_218, REF_242, REF_700, REF_703, REF_708, Refusal};
+use fforest_core::refusal::{REF_109, REF_218, REF_242, REF_700, REF_703, REF_708, Refusal};
 use fforest_core::time::ForestTime;
 use fforest_core::units::{
     CardBinding, CardBook, ConversionCard, ExactQty, FlipBound, Known, MeasUnit, MeasurandId,
@@ -148,7 +148,7 @@ fn wide_frac_to_f64(frac: &WideFrac, work: &mut WideWorkBudget) -> Result<f64, R
     if abs.numerator().is_zero() {
         return Ok(0.0);
     }
-    // Scale to 10^18 integer mantissa using HalfEven when exact value fits i128; handles
+    // Scale to 10^12 integer mantissa using HalfEven when exact value fits i128; handles
     // conversion-card outputs cleanly across all forestry physical magnitudes.
     let scale10 = WideInt::from_u128(10)
         .pow(12, work)
@@ -295,6 +295,80 @@ pub struct ConversionContext<'a> {
     pub cards: &'a [PhysicalCardEntry<'a>],
 }
 
+/// FMT-UNITS-1 elemental carbon, distinct from accounting tonnes CO2e.
+pub const UNIT_TONNE_CARBON: MeasUnit = MeasUnit(19);
+
+fn unregistered(locator: &str) -> Refusal {
+    Refusal::at(REF_109, locator).expect("registered REF_109")
+}
+
+impl ConversionContext<'_> {
+    // Registration verifies the card itself. The caller still has to bind
+    // each product once and ask for what those cards actually measure.
+    fn check_output(&self, currency: PhysicalCurrency) -> Result<(), Refusal> {
+        use fforest_core::units::{BasisTag, QuantityKind};
+        let mut seen = [false; PRODUCTS.len()];
+        if self.input_measurand.kind != QuantityKind::Volume
+            || !self.input_measurand.bases.contains(&BasisTag::Solid)
+        {
+            return Err(unregistered("growth.contrast.input_volume"));
+        }
+        for entry in self.cards {
+            let i = crate::state::product_index(entry.product);
+            if seen[i]
+                || entry
+                    .card
+                    .support()
+                    .product
+                    .is_some_and(|p| p != entry.product)
+            {
+                return Err(unregistered("growth.contrast.product_binding"));
+            }
+            seen[i] = true;
+            let output = entry.card.to();
+            let unit = entry.binding.output().id;
+            let valid = match currency {
+                PhysicalCurrency::GreenTons => {
+                    unit == super::UNIT_SHORT_TON
+                        && output.kind == QuantityKind::Mass
+                        && output.bases.contains(&BasisTag::Green)
+                }
+                PhysicalCurrency::BiomassCarbonStock => {
+                    unit == UNIT_TONNE_CARBON && output.kind == QuantityKind::Carbon
+                }
+                _ => false,
+            };
+            if !valid
+                || output != self.cards[0].card.to()
+                || entry.card.from() != self.input_measurand
+                || entry.binding.input().id != self.input_unit
+            {
+                return Err(unregistered("growth.contrast.conversion_currency"));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// A single stock or flow in the requested coordinate. The total is rounded
+/// once after summing the exact card results, independent of row rounding.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PhysicalProduction {
+    pub by_product: [f64; PRODUCTS.len()],
+    pub total: f64,
+}
+
+/// Convert one flow, retaining the per-product split in canonical order.
+pub fn physical_production(
+    pv: ProductVec,
+    currency: PhysicalCurrency,
+    conversions: Option<&ConversionContext<'_>>,
+) -> Result<PhysicalProduction, Refusal> {
+    let mut by_product = pv.0;
+    let total = reduce_products(pv, currency, conversions, Some(&mut by_product))?;
+    Ok(PhysicalProduction { by_product, total })
+}
+
 /// Reduce a six-product [`ProductVec`] to a scalar in `currency` (`B3D-WP-05a-83`).
 ///
 /// - `Cubic` and `ProductEnvelope` sum all six components in canonical [`PRODUCTS`] order.
@@ -305,6 +379,15 @@ pub fn scalar_production(
     pv: ProductVec,
     currency: PhysicalCurrency,
     conversions: Option<&ConversionContext<'_>>,
+) -> Result<f64, Refusal> {
+    reduce_products(pv, currency, conversions, None)
+}
+
+fn reduce_products(
+    pv: ProductVec,
+    currency: PhysicalCurrency,
+    conversions: Option<&ConversionContext<'_>>,
+    mut rows: Option<&mut [f64; PRODUCTS.len()]>,
 ) -> Result<f64, Refusal> {
     for val in pv.0 {
         if !val.is_finite() {
@@ -326,6 +409,7 @@ pub fn scalar_production(
         PhysicalCurrency::GreenTons | PhysicalCurrency::BiomassCarbonStock => {
             let ctx = conversions
                 .ok_or_else(|| ref_218("growth.contrast.missing_conversion_context"))?;
+            ctx.check_output(currency)?;
             let mut work = wide_budget()?;
             let mut acc = WideFrac::integer(0);
             for (idx, product) in PRODUCTS.iter().copied().enumerate() {
@@ -340,7 +424,7 @@ pub fn scalar_production(
                     .cards
                     .iter()
                     .find(|e| e.product == product)
-                    .ok_or_else(|| ref_218("growth.contrast.missing_product_conversion_card"))?;
+                    .ok_or_else(|| unregistered("growth.contrast.missing_product_conversion_card"))?;
                 let qty = MeasuredQty::from_f64(
                     raw,
                     ctx.input_unit,
@@ -359,8 +443,15 @@ pub fn scalar_production(
                             .cloned()
                             .unwrap_or_else(|| ref_218("growth.contrast.conversion_apply"))
                     })?;
+                let value = eval.quantity().fraction();
+                if value.is_negative() {
+                    return Err(unregistered("growth.contrast.negative_card_output"));
+                }
+                if let Some(out) = &mut rows {
+                    out[idx] = wide_frac_to_f64(value, &mut work)?;
+                }
                 acc = acc
-                    .add(eval.quantity().fraction(), &mut work)
+                    .add(value, &mut work)
                     .map_err(|_| ref_218("growth.contrast.conversion_sum_overflow"))?;
             }
             wide_frac_to_f64(&acc, &mut work)

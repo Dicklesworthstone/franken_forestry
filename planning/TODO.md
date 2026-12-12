@@ -47,6 +47,17 @@ baseline. The cash example and the stand example have separate inputs and no sha
   - [x] [Reopen all eleven files](../docs/delivery/artifacts/3854efe3e62bfa46af7444787a2d2f071516edd397be6ca5f0f045bc8089c6da)
     using the standalone binary. A 10 to 11 inch change raised opening volume from 2,922.99 to
     3,536.82 ft³/ac. The earlier column was unchanged and both reads left the store intact.
+- [x] Reopen all four follow-ups after the first static run passed 16/18. Two direct calls
+  violated the runtime boundary and four artifact declarations were missing.
+  - [x] In `1405a3c`, route wall time and test process launch through the runtime. Isolate the
+    fixture clock, storage marker and principal in the child. Preserve all permission checks.
+  - [x] Connect dispatch to the verb and refusal registries, evidence cuts to the CLI binary,
+    projection to cuts and the example to projection. Only the four new tasks acquired edges.
+  - [x] Give rustc enough trait recursion depth for the cancellation test. Pass 18/18 replication
+    tests again on a second worker without the earlier compiler warning.
+  - [x] [Recheck the corrected product](../docs/delivery/artifacts/bea533846f7375f53eda54ca09e06c5edb396496dffec6a20a9f5a83244cf84d)
+    with 104 CLI tests, 41 runtime tests, 181 help cases, independent process readback and all
+    18 static checks. Close in dependency order, dispatch, cuts, projection, then example.
 - [x] Record the remaining work on BD-186. Verify the 624 plan entries, unchanged existing
   dependencies, zero active cycles and zero ready tasks. The tracker has 677 issues including
   59 closed, 614 open, three in progress and one blocked.

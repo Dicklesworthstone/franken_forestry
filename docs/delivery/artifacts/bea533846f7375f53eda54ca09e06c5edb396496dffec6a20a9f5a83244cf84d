@@ -1,0 +1,63 @@
+Forest CLI and runtime recheck, 2026-12-11 EST
+1405a3c848ef332ea2db73d73dd3ef9cb0fd1d91
+The 8ef5dec static run (30149093326062055) passed 16/18. Four follow-ups lacked artifact declarations. REF-516 flagged direct process and wall-clock calls. All four were reopened. No checker changed.
+The CLI now takes host time from runtime. The test uses child-only settings at the runtime subprocess boundary. The four tasks declare the original verb and refusal inputs, CLI binary, and belief and regime formats. Only their prerequisite lists changed.
+A prior build of the replication tests warned about rustc trait recursion in the cancellation future. The test crate now gives rustc 256 levels. This changes no execution limit or assertion.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli -p fforest-runtime --lib --tests --no-fail-fast -- --nocapture
+RCH ts1 build 30149093326062064, same-job recovery, exit 0, terminal ACK, source pair released and tree retired.
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.58s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+S1 at age 15, first balance in ft3/ac. Opening 2922.990165, accretion 96.024766, mortality 0.000000, thin 974.190304, closing 2044.824626, residual 0.000e0. One event over two years. Replayed COL-c269ce972d48bf562f802d0743498c07bb2016ce4b18c2444fd53a36d3393bc9.
+test process_projection_and_explanation_use_the_same_physical_run ... ok
+Rebuilt cut 13c6d3ebecc6f402b84522fbcc46906d960939f7116b4d8e5ee108ae49f79949 from two committed CELL-EVID records. The preview matched and the stale cut was refused.
+test process_assimilation_reproduces_the_committed_cut ... ok
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.69s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.54s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.65s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.88s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.33s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+The two zero-test binaries contribute nothing to the count. 104 CLI and 41 runtime tests executed. Cancellation tests include an intentional panic.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-runtime --test replicates
+RCH trj build 30149093326062063, exit 0.
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+Runtime path change over 8ef5dec, before the replication test compiler depth change. The CLI product is identical to the revision above.
+cargo run -j 2 -q --locked --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-recheck.py"]' -p fforest-cli --bin fforest -- --help
+RCH trj build 30149093326062059, exit 0.
+181 / 181 help cases, fresh executable and unmodified store as in the preceding demo proof.
+REOPEN_OK {"column": "COL-c269ce972d48bf562f802d0743498c07bb2016ce4b18c2444fd53a36d3393bc9", "fires": 1, "first_removal": 974.190304216052, "old_explanation_equal": true, "snapshots_unchanged": true, "volume_at_10": 2922.9901647775037, "volume_at_11": 3536.8180993807787}
+The temporary runner executed e2e/cli_help.py and the retained ff-reopen.py check with the built CLI. The original example and raw measurements remain in the linked output files.
+Static checks against the declared graph before closing the four tasks again. The final close count must be checked on the next committed tracker export.
+RCH vmi1149989 build 30149093326062062, exit 0.
+History 1405a3c848ef332ea2db73d73dd3ef9cb0fd1d91
+INDEX 3644 1109 missing 0 []
+XTASK artifacts 0
+check-artifacts: ok: 677 beads (70 declared, 607 undeclared open), 22 check-table rows, 101 implementation edges; blocks edges: technical 3, epistemic 0, legal 0, sequencing 0, none 2312; 2260 unexplained (78 between declared beads)
+XTASK close-reasons 0
+check-close-reasons: 677 rows, 55 closed: 55 pass, 0 failures; 622 open rows unchecked
+XTASK allowlist 0
+XTASK caps 0
+XTASK contracts 0
+XTASK crossings 0
+XTASK deny 0
+XTASK features 0
+XTASK formats 0
+XTASK generated 0
+XTASK layers 0
+XTASK licences 0
+XTASK names 0
+XTASK refusals 0
+XTASK registries 0
+XTASK runtime-ids 0
+XTASK stack 0
+XTASK verbs 0
+check-verbs --static: ok: 71 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked
+XTASK_SUMMARY 18 18 []
+Synthetic, single realization. No calibration, operational fitness, release, M1, independent gate or authority certification.
+ff-wp-05-5uf.1 prior proof output=0a5d925a8e0571f9bdee23eea17c0caf078ea46ce1a15b06d3440e44b20aa786 command=["cargo","run","-j","2","-q","--locked","--config","target.x86_64-unknown-linux-gnu.runner=[\"python3\",\"-I\",\"e2e/cli_help.py\"]","-p","fforest-cli","--bin","fforest","--","--help"] f1b55cc. 181 discovery checks including controls, 71 registered, 57 dispatched, 12 above ceiling, two unavailable M0 leaves. CLI 104/104 output=7e918d3cc45d76dc3211fb6195dd5ad7d3a5032f0467a1e11ffa1fb2d4af050f. Core, xtask and market checks in the same artifact. No M1 discovery or live gate qualification.
+ff-wp-05-5uf.3 prior proof output=7e918d3cc45d76dc3211fb6195dd5ad7d3a5032f0467a1e11ffa1fb2d4af050f command=["cargo","test","-j","2","--locked","--config","profile.test.debug=0","--config","profile.test.incremental=false","-p","fforest-cli","--lib","--tests","--no-fail-fast","--","--nocapture"] f1b55cc with shared fixture. Two CELL-EVID records, preview parity, reconstructed cut and stale-head refusal. Fixed test clock and storage marker. No posterior regeneration, ESS, live clock or operational storage qualification.
+ff-wp-05-5uf.2 prior proof output=7e918d3cc45d76dc3211fb6195dd5ad7d3a5032f0467a1e11ffa1fb2d4af050f command=["cargo","test","-j","2","--locked","--config","profile.test.debug=0","--config","profile.test.incremental=false","-p","fforest-cli","--lib","--tests","--no-fail-fast","--","--nocapture"] f1b55cc with shared fixture. 104/104 CLI. Supplied Sim opening, 974.190304 ft3/ac removal, zero residual, stable cold explanation, changed diameter and corruption controls. No calibrated growth, pricing or Real authority.
+ff-wp-05-5uf.4 prior proof output=3854efe3e62bfa46af7444787a2d2f071516edd397be6ca5f0f045bc8089c6da command=["cargo","run","-j","2","-q","--locked","--config","target.x86_64-unknown-linux-gnu.runner=[\"python3\",\"-I\",\"e2e/logs/tracker/ff-demo.py\"]","-p","fforest-cli","--example","forest_stand","--","synthetic-stand"] 3eb9093. New 11-file synthetic store. Existing output refused without modification. Reopened by the f1b55cc CLI, changed only DBH and retained the original explanation. No field or live data qualification.

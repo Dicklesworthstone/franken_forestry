@@ -13,7 +13,7 @@ fn main() -> Result<(), String> {
 }
 
 fn execute(args: &[String]) -> Result<(), String> {
-    let usage = "usage: forest_stand NEW_DIRECTORY [--rotations] [--currency cubic|tons|biomass]\n       forest_stand --value STORE TERMS.json [COL-A COL-B]";
+    let usage = "usage: forest_stand NEW_DIRECTORY [--rotations] [--currency cubic|tons|biomass]\n       forest_stand --value STORE TERMS.json [--price-range PRODUCT LOW_CENTS HIGH_CENTS] [COL-A COL-B]";
     if args.first().is_some_and(|s| s == "--value") {
         let [_, base, file, ids @ ..] = args else {
             return Err(usage.into());
@@ -336,6 +336,28 @@ fn value_saved_rotations_and_change_one_product_quote() {
     .unwrap();
     // The unthinned column sells much more ChipNSaw in year 15.
     assert_eq!(delta(&scenario(&higher)), -80_071);
+    let range = ["--price-range", "ChipNSaw", "4500", "12000"].map(str::to_owned);
+    let ranged = value::compare(base, terms.to_str().unwrap(), &range).unwrap();
+    let rows = ranged
+        .get("price_range")
+        .unwrap()
+        .get("bands")
+        .unwrap()
+        .as_array()
+        .unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].get("high_cents_per_ccf"), Some(&Value::Int(6705)));
+    assert_eq!(
+        rows[0].get("a_minus_b_at_high_cents_per_acre"),
+        Some(&Value::str("10"))
+    );
+    assert_eq!(rows[1].get("low_cents_per_ccf"), Some(&Value::Int(6706)));
+    assert_eq!(
+        rows[1].get("a_minus_b_at_low_cents_per_acre"),
+        Some(&Value::str("-5"))
+    );
+    assert_eq!(delta(&ranged), delta(&first));
+    assert!(first.get("price_range").is_none());
     fs::remove_dir_all(root).unwrap();
 }
 

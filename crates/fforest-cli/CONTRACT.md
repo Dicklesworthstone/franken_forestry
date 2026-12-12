@@ -128,7 +128,9 @@ production column it verifies the inner compiler digest and agreement with the s
 opening, world, draw, horizon and currency. A rehashed wrapper alone cannot substitute
 different activities. The read-only `forest_stand --value` example reads two explanations
 from the same Sim basis. It accepts explicit terms and reports both ledgers, DCF records
-and the signed difference in per-acre cents. No store format or verb unlock changes.
+and the signed difference in per-acre cents. Optional `--price-range PRODUCT LOW_CENTS HIGH_CENTS`
+before the column IDs adds inclusive quote bands, preserving the original ledgers.
+Invalid or incomplete ranges return no report. No store format or verb unlock changes.
 
 Cut, assimilation, check and compile can write. With a fixed clock and head, assimilation previews
 the same ordered record IDs and cut as a commit. A cut file is usable only if it can be reconstructed

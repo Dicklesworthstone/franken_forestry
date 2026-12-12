@@ -430,3 +430,98 @@ pub fn value_stand_pair(
     };
     Ok([evaluate(a)?, evaluate(b)?])
 }
+
+/// A single quoted price and the two rounded present values, in input order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StandPricePoint {
+    pub cents_per_ccf: u64,
+    pub a_pv_cents_per_acre: i128,
+    pub b_pv_cents_per_acre: i128,
+}
+
+impl StandPricePoint {
+    pub fn ordering(self) -> std::cmp::Ordering {
+        self.a_pv_cents_per_acre.cmp(&self.b_pv_cents_per_acre)
+    }
+}
+
+/// Inclusive, maximal interval of quotes with the same rounded PV ordering.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StandPriceBand {
+    pub first: StandPricePoint,
+    pub last: StandPricePoint,
+}
+
+/// Vary one declared stumpage quote in whole cents per CCF on fixed paths.
+/// Nonnegative removals, half-even settlement and positive discount factors
+/// make each arm nondecreasing. The difference can change direction, even
+/// between endpoints that have the same ordering. Only disjoint PV bounds
+/// or two flat arms justify skipping intermediate quotes.
+pub fn stand_price_bands(
+    a: &StandPath,
+    b: &StandPath,
+    terms: &StandTerms,
+    product: ProductClass,
+    low: u64,
+    high: u64,
+) -> Result<Vec<StandPriceBand>, DcfError> {
+    if low > high {
+        return Err(invalid(110, "stumpage range starts above its end"));
+    }
+    let index = terms
+        .cents_per_ccf
+        .iter()
+        .position(|(p, _)| *p == product)
+        .ok_or_else(|| invalid(110, format!("missing stumpage quote for {product:?}")))?;
+    let mut scenario = terms.clone();
+    let mut remaining = 256;
+    let mut price = |cents_per_ccf| {
+        if remaining == 0 {
+            return Err(invalid(
+                242,
+                "price range needs more than 256 valuations, narrow the range",
+            ));
+        }
+        remaining -= 1;
+        scenario.cents_per_ccf[index].1 = cents_per_ccf;
+        let [left, right] = value_stand_pair(a, b, &scenario)?;
+        Ok(StandPricePoint {
+            cents_per_ccf,
+            a_pv_cents_per_acre: left.valuation.total().amount.mantissa,
+            b_pv_cents_per_acre: right.valuation.total().amount.mantissa,
+        })
+    };
+
+    let start = price(low)?;
+    let end = if low == high { start } else { price(high)? };
+    let mut pending = vec![(start, end)];
+    let mut bands: Vec<StandPriceBand> = Vec::new();
+    let mut append = |first: StandPricePoint, last| {
+        if let Some(prev) = bands.last_mut()
+            && prev.last.ordering() == first.ordering()
+        {
+            prev.last = last;
+        } else {
+            bands.push(StandPriceBand { first, last });
+        }
+    };
+    while let Some((lo, hi)) = pending.pop() {
+        if lo.a_pv_cents_per_acre > hi.b_pv_cents_per_acre
+            || lo.b_pv_cents_per_acre > hi.a_pv_cents_per_acre
+            || (lo.a_pv_cents_per_acre == hi.a_pv_cents_per_acre
+                && lo.b_pv_cents_per_acre == hi.b_pv_cents_per_acre)
+        {
+            append(lo, hi);
+        } else if hi.cents_per_ccf - lo.cents_per_ccf == 1 {
+            append(lo, lo);
+            append(hi, hi);
+        } else {
+            // Both halves reuse the midpoint. Visit the left half first so
+            // append coalesces their shared endpoint and any adjacent ties.
+            let mid = price(lo.cents_per_ccf.midpoint(hi.cents_per_ccf))?;
+            pending.push((mid, hi));
+            pending.push((lo, mid));
+        }
+    }
+    Ok(bands)
+}

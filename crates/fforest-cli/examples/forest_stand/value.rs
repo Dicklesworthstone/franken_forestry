@@ -9,8 +9,10 @@ use fforest_core::{
 };
 use fforest_growth::state::ProductVec;
 use fforest_market::value::stand_cash::{
-    AnnualCarry, StandPath, StandTerms, StandValue, value_stand_pair,
+    AnnualCarry, StandPath, StandPricePoint, StandTerms, StandValue, stand_price_bands,
+    value_stand_pair,
 };
+use std::cmp::Ordering;
 
 fn document(path: &Path) -> Result<Value, String> {
     let data = fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -151,7 +153,63 @@ fn report(path: &StandPath, result: StandValue, validity: Value) -> Result<Value
     ]))
 }
 
-pub fn compare(base: &str, file: &str, columns: &[String]) -> Result<Value, String> {
+fn price_range(
+    a: &StandPath,
+    b: &StandPath,
+    terms: &StandTerms,
+    (product, low, high): (&str, &str, &str),
+) -> Result<Value, String> {
+    let product = ProductClass::from_value(&Value::str(product)).map_err(|e| e.to_string())?;
+    let cents = |s: &str| {
+        s.parse::<u64>()
+            .map_err(|_| format!("expected nonnegative cents per CCF, got {s}"))
+    };
+    let bands = stand_price_bands(a, b, terms, product, cents(low)?, cents(high)?)
+        .map_err(|e| e.to_string())?;
+    let diff = |point: StandPricePoint| {
+        point
+            .a_pv_cents_per_acre
+            .checked_sub(point.b_pv_cents_per_acre)
+            .ok_or("difference overflow")
+    };
+    let mut rows = Vec::new();
+    for band in bands {
+        let higher = match band.first.ordering() {
+            Ordering::Greater => "a",
+            Ordering::Less => "b",
+            Ordering::Equal => "equal",
+        };
+        rows.push(obj([
+            ("low_cents_per_ccf", band.first.cents_per_ccf.to_value()),
+            ("high_cents_per_ccf", band.last.cents_per_ccf.to_value()),
+            ("higher_pv", Value::str(higher)),
+            (
+                "a_minus_b_at_low_cents_per_acre",
+                diff(band.first)?.to_value(),
+            ),
+            (
+                "a_minus_b_at_high_cents_per_acre",
+                diff(band.last)?.to_value(),
+            ),
+        ]));
+    }
+    Ok(obj([
+        ("product", product.to_value()),
+        ("bands", Value::Array(rows)),
+    ]))
+}
+
+pub fn compare(base: &str, file: &str, args: &[String]) -> Result<Value, String> {
+    let (columns, range) = match args {
+        [flag, product, low, high, columns @ ..] if flag == "--price-range" => (
+            columns,
+            Some((product.as_str(), low.as_str(), high.as_str())),
+        ),
+        [flag, ..] if flag == "--price-range" => {
+            return Err("expected --price-range PRODUCT LOW_CENTS HIGH_CENTS".into());
+        }
+        _ => (args, None),
+    };
     let root = Path::new(base);
     let world = match WorldKind::from_value(&document(&root.join("forest/world.json"))?)
         .map_err(|e| e.to_string())?
@@ -184,7 +242,7 @@ pub fn compare(base: &str, file: &str, columns: &[String]) -> Result<Value, Stri
         .mantissa
         .checked_sub(right.valuation.total().amount.mantissa)
         .ok_or("difference overflow")?;
-    Ok(obj([
+    let mut fields = vec![
         (
             "scenario",
             Value::str("Assumed Sim stumpage, nominal pre-tax unlevered USD per acre"),
@@ -194,5 +252,9 @@ pub fn compare(base: &str, file: &str, columns: &[String]) -> Result<Value, Stri
         ("a", report(&a, left, va)?),
         ("b", report(&b, right, vb)?),
         ("a_minus_b_pv_cents_per_acre", diff.to_value()),
-    ]))
+    ];
+    if let Some(range) = range {
+        fields.push(("price_range", price_range(&a, &b, &terms, range)?));
+    }
+    Ok(obj(fields))
 }

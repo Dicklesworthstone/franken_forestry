@@ -833,6 +833,32 @@ ChipNSaw in 2041, so a higher quote helps it more, even after discounting.
 | $45 | $1,223.03 | $889.44 | +$333.59 |
 | $120 | $1,953.67 | $2,754.38 | −$800.71 |
 
+To find where the ranking changes, give one quoted product and an inclusive range
+in **cents per 100 cubic feet**. Keep any explicit pair of column IDs after the range.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --value ./sim-rotations crates/fforest-cli/examples/forest_stand/terms.json \
+  --price-range ChipNSaw 4500 12000 > chipnsaw.json
+jq '.price_range.bands' chipnsaw.json
+```
+
+Changing one quote at a time gives these results for the saved pair. For example,
+at $67.05 for ChipNSaw the thinned stand leads by $0.10/ac. At $67.06 the
+unthinned stand leads by $0.05/ac.
+
+| Product | Cents per 100 ft³ checked | Higher PV for thinning | Higher PV without thinning |
+|---|---:|---:|---:|
+| ChipNSaw | 4500–12000 | $45.00–$67.05 | $67.06–$120.00 |
+| Sawlog | 0–12000 | $45.19–$120.00 | $0.00–$45.18 |
+| Pulpwood | 0–12000 | $0.00–$120.00 | None |
+
+Each band gives the higher present value (`a`, `b` or `equal`)
+and the signed difference at its two endpoints. The main ledgers still use the
+original terms. The range varies only the named quote and covers every whole cent,
+including ties. Rounding can cause multiple switches. If the calculation needs
+more than 256 paired valuations, it refuses the range. Try smaller intervals.
+
 Amounts are nominal, pre-tax, unlevered USD per acre. The two totals and their signed
 difference are strings in cents. Each total discounts operating payments and the residual
 together before rounding. Separately rounded components can differ by one cent.

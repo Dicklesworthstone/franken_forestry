@@ -95,6 +95,14 @@ Included carry is a nonnegative year-end annual cost; excluding it is explicit. 
 positive integer rotation lengths are admitted. Exact fractions determine ranks before one requested final rounding.
 Duplicate cash rows remain real cash; input order cannot change the result or input digest.
 
+For a fixed pair of saved Sim paths, `stand_price_bands` compares the rounded totals
+from `value_stand_pair`. It varies one declared quote in whole cents per 100 cubic feet.
+Each arm is nondecreasing because quantities are nonnegative, rounding is monotone and
+discount factors are positive. Only disjoint arm bounds or two constant arms permit
+skipping interior prices. Otherwise subdivide, keeping ties and repeated changes of
+order. More than 256 paired evaluations refuses with 242. These conditional results
+give no joint robustness or certification verdict.
+
 Haul rates preserve quantity/method/money context; per-quantity legs enter fixed costs, distance-denominated legs
 enter variable costs, and explicit Backhaul legs are credits. Net distance cost must be positive. Reach is exported
 once to exact millimetres, with the exact remaining margin retained. Actual path distance is checked against the

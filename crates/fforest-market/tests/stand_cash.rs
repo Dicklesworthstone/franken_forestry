@@ -209,3 +209,73 @@ fn refuse_wrong_units_changed_debits_or_unsupported_costs() {
     changed.events[1].at = at(2026).checked_add_days(1).unwrap();
     assert_eq!(refuse(&changed), 218);
 }
+
+#[test]
+fn price_bands_preserve_repeated_ties_and_hidden_changes() {
+    let (mut a, mut b, mut terms) = pair();
+    terms.thin_cents_per_acre = 0;
+    terms.terminal_cents_per_acre[1].1 = 400;
+    a.events.pop();
+    a.events.push(removal(20.));
+    a.removals[0].0[0] = 20.;
+    b.events.push(removal(15.));
+    b.removals[0].0[0] = 15.;
+    // At 0, 6 and 12 the two values tie. Individual half-even settlements
+    // still put A ahead at three other prices. Endpoint interpolation fails.
+    let quote = ProductClass::Sawlog;
+    let before = terms.declaration();
+    let bands = stand_price_bands(&a, &b, &terms, quote, 0, 12).unwrap();
+    let swapped = stand_price_bands(&b, &a, &terms, quote, 0, 12).unwrap();
+    assert_eq!(terms.declaration(), before);
+    let expected = [(0, 2, 0), (3, 3, 1), (4, 7, 0), (8, 9, 1), (10, 12, 0)];
+    assert_eq!(bands.len(), expected.len());
+    assert_eq!(bands.len(), swapped.len());
+    for ((band, reverse), (low, high, delta)) in bands.iter().zip(swapped).zip(expected) {
+        assert_eq!(
+            (band.first.cents_per_ccf, band.last.cents_per_ccf),
+            (low, high)
+        );
+        for (p, r) in [(band.first, reverse.first), (band.last, reverse.last)] {
+            assert_eq!(p.cents_per_ccf, r.cents_per_ccf);
+            assert_eq!(p.a_pv_cents_per_acre - p.b_pv_cents_per_acre, delta);
+            assert_eq!(p.a_pv_cents_per_acre, r.b_pv_cents_per_acre);
+            assert_eq!(p.b_pv_cents_per_acre, r.a_pv_cents_per_acre);
+        }
+    }
+}
+
+#[test]
+fn price_bands_refuse_incomplete_coverage_and_support_singletons() {
+    let (a, mut b, mut terms) = pair();
+    let quote = ProductClass::Sawlog;
+    let bands = stand_price_bands(&a, &b, &terms, quote, 2050, 2050).unwrap();
+    assert_eq!(bands.len(), 1);
+    assert_eq!(bands[0].first, bands[0].last);
+    assert!(bands[0].first.ordering().is_eq());
+    assert_eq!(
+        stand_price_bands(&a, &b, &terms, quote, 10, 9)
+            .unwrap_err()
+            .code()
+            .0,
+        110
+    );
+    assert_eq!(
+        stand_price_bands(&a, &b, &terms, ProductClass::ChipNSaw, 1, 2)
+            .unwrap_err()
+            .code()
+            .0,
+        110
+    );
+    b.events.push(removal(100.));
+    b.removals[0].0[0] = 100.;
+    terms.thin_cents_per_acre = 0;
+    terms.terminal_cents_per_acre[1].1 = 400;
+    // Both arms rise together. The bounds alone cannot exclude a reversal.
+    assert_eq!(
+        stand_price_bands(&a, &b, &terms, quote, 0, 256)
+            .unwrap_err()
+            .code()
+            .0,
+        242
+    );
+}

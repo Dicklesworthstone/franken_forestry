@@ -16,7 +16,7 @@ mod validity;
 pub use import::{ImportedQty, MissingDecl, Unregistered};
 pub use application::{
     CardApplyError, CardBinding, CardBook, CardEvaluation, MeasuredQty, MemCardBook, apply_card,
-    binary64 as exact_binary64, check_registered,
+    check_registered,
 };
 pub use application_interval::{CardIntervalEvaluation, CardIntervalExport, apply_card_interval};
 pub use boardfeet::{

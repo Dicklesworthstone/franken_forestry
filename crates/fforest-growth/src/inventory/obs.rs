@@ -25,6 +25,7 @@ use crate::state::{Design, StandView, StockClass, TreatmentHistory};
 use fforest_core::data_contract::{ProductRecord, SpeciesCode, TreeMapStandPrior};
 use fforest_core::ids::{AoaId, Digest32, ScaleTicketRef, SpecHash, StandId};
 use fforest_core::lift::det;
+use fforest_core::money::wide::{WideError, WideFrac, WorkBudget};
 use fforest_core::rand::{self, PhiloxKey};
 use fforest_core::refusal::{REF_143, REF_218, REF_704, REF_710, Refusal};
 use fforest_core::time::ForestTime;
@@ -97,6 +98,17 @@ pub struct HeightFt(pub f32);
 /// Per-acre harvested volume removal in `ft^3 / ac` (`>= 0`; `INV-UNIT-1`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RemovalsFt3Ac(pub f64);
+
+impl RemovalsFt3Ac {
+    /// Exact cubic feet per acre, preserving the observed binary64 value.
+    /// The constructor is public, so check the domain before decomposing it.
+    pub fn exact(self, work: &mut WorkBudget) -> Result<WideFrac, WideError> {
+        if !self.0.is_finite() || self.0 < 0.0 {
+            return Err(WideError::InvalidEncoding);
+        }
+        crate::state::binary64(self.0, work)
+    }
+}
 
 /// Stand green wood density in `short_ton / ft^3` (`> 0`; `INV-UNIT-1`).
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -644,9 +644,8 @@ fn decimal(value: ExactQty, work: &mut WorkBudget) -> Result<WideFrac, CardApply
     )?)
 }
 
-/// Exact rational image of a finite binary64 magnitude. Callers retain
-/// responsibility for the unit, basis and physical meaning of the value.
-pub fn binary64(value: f64, work: &mut WorkBudget) -> Result<WideFrac, CardApplyError> {
+/// Exact rational image of a finite measurement or conversion card knot.
+fn binary64(value: f64, work: &mut WorkBudget) -> Result<WideFrac, CardApplyError> {
     if !value.is_finite() {
         return Err(refusal(REF_218, "quantity.value").into());
     }

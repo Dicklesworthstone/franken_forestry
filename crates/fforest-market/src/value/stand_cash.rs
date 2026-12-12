@@ -19,11 +19,12 @@ use fforest_core::{
     time::{CivilDate, ForestTime},
     units::{
         BasisSet, EvidenceClass, ExactQty, MeasUnit, MeasurandId, ProductClass, QuantityKind,
-        Ratio, UnitRegistry, exact_binary64,
+        Ratio, UnitRegistry,
     },
 };
 use fforest_growth::{
     cards::{TreatmentKind, UNIT_DIMENSIONLESS},
+    inventory::obs::RemovalsFt3Ac,
     state::{PRODUCTS, ProductVec},
 };
 
@@ -217,8 +218,8 @@ fn settlements(
                 .find(|(p, _)| *p == product)
                 .ok_or_else(|| invalid(110, format!("missing stumpage quote for {product:?}")))?
                 .1;
-            let cents = exact_binary64(volume, &mut work)
-                .map_err(|_| invalid(218, "invalid cubic removal"))?
+            let cents = RemovalsFt3Ac(volume)
+                .exact(&mut work)?
                 .mul(&WideFrac::integer(i128::from(price)), &mut work)?
                 .div(&WideFrac::integer(100), &mut work)?
                 .round(RoundingRule::HalfEven, &mut work)?;

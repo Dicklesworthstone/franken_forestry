@@ -10,6 +10,7 @@ use fforest_core::{
 };
 use fforest_growth::{
     cards::{TreatmentKind, UNIT_DIMENSIONLESS},
+    inventory::obs::RemovalsFt3Ac,
     state::ProductVec,
 };
 use fforest_market::{
@@ -114,6 +115,51 @@ fn discount_carry_on_each_anniversary_and_keep_residual_with_its_column() {
     assert_eq!(left.valuation.total().amount.mantissa, 8100);
     assert_eq!(right.valuation.total().amount.mantissa, 150);
     assert!(right.payments.is_empty());
+}
+
+#[test]
+fn exact_removals_require_finite_nonnegative_cubic_feet_per_acre() {
+    use fforest_core::money::wide::{WideError, WideFrac, WorkBudget};
+    let mut work = WorkBudget::default();
+    for v in [-1.0, f64::NAN, f64::NEG_INFINITY, f64::INFINITY] {
+        assert_eq!(
+            RemovalsFt3Ac(v).exact(&mut work),
+            Err(WideError::InvalidEncoding)
+        );
+    }
+    assert_eq!(
+        RemovalsFt3Ac(-0.0).exact(&mut work).unwrap(),
+        WideFrac::integer(0)
+    );
+    let tenth = RemovalsFt3Ac(0.1).exact(&mut work).unwrap();
+    assert_eq!(
+        tenth.mul(&WideFrac::integer(1 << 55), &mut work).unwrap(),
+        WideFrac::integer(3_602_879_701_896_397)
+    );
+}
+
+#[test]
+fn removal_settlement_preserves_both_sides_of_a_half_cent() {
+    let (mut a, b, mut p) = pair();
+    p.cents_per_ccf[0].1 = 1;
+    for (volume, expected) in [(50_f64.next_down(), 0_i128), (50_f64.next_up(), 1)] {
+        *a.events.last_mut().unwrap() = removal(volume);
+        a.removals[0].0[0] = volume;
+        let [arm, _] = value_stand_pair(&a, &b, &p).unwrap();
+        assert_eq!(
+            arm.payments[1].get("cents_per_acre"),
+            Some(&expected.to_value())
+        );
+    }
+}
+
+#[test]
+fn removal_settlement_refuses_an_overflowed_group_even_if_the_witness_matches() {
+    let (mut a, b, p) = pair();
+    a.events.pop();
+    a.events.extend([removal(f64::MAX), removal(f64::MAX)]);
+    a.removals[0].0[0] = f64::INFINITY;
+    assert_eq!(value_stand_pair(&a, &b, &p).unwrap_err().code().0, 218);
 }
 
 #[test]

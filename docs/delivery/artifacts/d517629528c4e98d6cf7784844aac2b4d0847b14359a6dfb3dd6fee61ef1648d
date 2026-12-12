@@ -1,0 +1,100 @@
+ff-wp-05-5uf.11 Saved stand valuation at 9709604, Rust sources unchanged through 6f8f03e516fcdc1f44bf0520167cfe1ad73e0d3a
+sha256 8eb4d4002bf1bd3b95a4c020ba05d2fe7fc99a853f1828befeeb4e6ec835f49b crates/fforest-core/src/units/application.rs
+sha256 a02b73e734d8ba89d941cae383958265fa41cfd77acdd3a11074b26b48b53227 crates/fforest-core/src/units/mod.rs
+sha256 ae4c8010404d1a46019c92d0725b6ed65cb6455f849cd458e2c93bfc31025ea8 crates/fforest-market/src/value/stand_cash.rs
+sha256 9f294e416915846322fb34b892938dfec125d8f277652eb117e8bc243498b3e4 crates/fforest-market/src/value/mod.rs
+sha256 63dc9df0d5c637235e5c6d7ff885eb6fe9dedbcc6640dcf93c434bc682019844 crates/fforest-cli/src/forest.rs
+sha256 d4514c2112fe70b29f4e96a79dfd2e9452c5f52c3c096c26297a95286e9a2ab1 crates/fforest-cli/examples/forest_stand/main.rs
+sha256 5c6b9f3a2e15773ddcdfcaf779a02fbc14016d832c8f1b039c3b0dd59c3ac7dd crates/fforest-cli/examples/forest_stand/value.rs
+sha256 3d1bac05da00c7e95592c5eacfa5a4d017eb1c18435470183e008bde3505fdec crates/fforest-cli/examples/forest_stand/terms.json
+sha256 d2b4617cb35db693b968c21db2fad6eb66ac7f9c3bb3f35fe45e8fa04d72e68a crates/fforest-cli/tests/forest_verbs.rs
+sha256 36535cac556a8d401eaefff4d24555b6b57565269e7ca4bf68a5a09ef78883e6 crates/fforest-market/tests/stand_cash.rs
+value4 trj job 30149093326062447 exit 0 matched 9 source hashes. Receipt root 668651024ce333ff6371c709b4ba42a0424cd54683e8e1565b301d9df24a9fcb
+ledger bytes 66312 sha256 0d1f343642deb4fc5e2391cd0d401cd0fb93b37bed841de97abe8fece49e1bce
+Verified valuation run 30149093326062447 acknowledged and released
+RCH trj job 30149093326062447 exit 0, terminal ACK, sources and pair released, tree retired.
+cargo run -j 1 --locked -p fforest-cli --example forest_stand -- --value target/sim-rotations crates/fforest-cli/examples/forest_stand/terms.json
+Isolated test runner on saved Sim copies. Recomputed present values from dated payments using rational arithmetic. Normalized ledger has 57 and 55 payments. VALUED reports count, operating PV, residual PV, total PV and ledger digest by arm. PVs in cents per acre, rounded independently. DELTA is A minus B.
+Scenarios in order. Sample 49 years at 5%, swapped arms, ChipNSaw $120 per CCF, zero rate, excluded carry, two years with distinct residuals. Negative cases in order. Missing carry, missing residuals, missing Sawlog quote, repeated column, single residual, incompatible horizons, damaged bytes.
+VALUED cold a 57 116810 5494 122303 4565e8332380e4d020b7d50a53c2095977a39ac7e1231d2b6bdc1acb0b8d4d49
+VALUED cold b 55 83450 5494 88944 bde7cf9dd5019bc826bf8c8f867b2382f7cdb8528629b3940d7cbcdded1ef5c3
+DELTA cold 33359
+VALUED reverse a 55 83450 5494 88944 bde7cf9dd5019bc826bf8c8f867b2382f7cdb8528629b3940d7cbcdded1ef5c3
+VALUED reverse b 57 116810 5494 122303 4565e8332380e4d020b7d50a53c2095977a39ac7e1231d2b6bdc1acb0b8d4d49
+DELTA reverse -33359
+VALUED price a 57 189874 5494 195367 26e21243a38fe7b9f66a6459a41efda53f1556e7d1920cad948745ff02b4112b
+VALUED price b 55 269944 5494 275438 24f42a08c92c056e1d3136f5e2284a8b92537acb5d754cf6374855fddc7dfa22
+DELTA price -80071
+VALUED zero a 57 210897 60000 270897 72833f5bdae4be407eb334083d746247c145dd6e3caf1bb17b2a952bd7f98ffa
+VALUED zero b 55 180212 60000 240212 8cedc534c6d533c98639f27a585d8caf2d2d5e0cc5aa786b7ad803d5e5dea655
+DELTA zero 30685
+VALUED excluded a 8 138612 5494 144106 395d85809dd6c9c5ce314aa71b4cf8615e3f9a738f798052ad7e809a1ecb3590
+VALUED excluded b 6 105252 5494 110746 ef6b67580c02c2000e235bfdd8047275851e3240f01f91109bec29ac73980317
+DELTA excluded 33360
+REFUSED missing 4 files unchanged
+REFUSED missing 4 files unchanged
+REFUSED Sawlog 4 files unchanged
+REFUSED distinct 4 files unchanged
+REFUSED exactly two 4 files unchanged
+VALUED short a 4 33608 136054 169662 6b7d6935d0fcefc78bdf42574f58238838a5084bec2774ccfdd27a9d47304965
+VALUED short b 2 -2231 190476 188245 0f840e17f481d7a47213eac51ab705da7d7d6c204125ca69494f8eb7bfd8d4cf
+DELTA short -18583
+REFUSED incompatible 5 files unchanged
+REFUSED digest 5 files unchanged
+VERIFIED six scenarios and seven negative cases on isolated copies
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market -p fforest-core -p fforest-cli --lib --tests --example forest_stand --no-fail-fast -- --nocapture
+RCH trj job 30149093326062457 exit 101, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+49 targets, 1481 passed, 3 failed, 14 ignored.
+test discount_carry_on_each_anniversary_and_keep_residual_with_its_column ... ok
+test split_stems_settle_together_and_round_ties_once ... ok
+test reject_unpaired_paths_missing_prices_and_incomplete_coverage ... ok
+test refuse_wrong_units_changed_debits_or_unsupported_costs ... ok
+test inventory_verbs_append_evidence_to_cell_evid ... FAILED
+test process_assimilation_reproduces_the_committed_cut ... FAILED
+test forecast_m0_adapters_call_verbs ... FAILED
+The three CLI failures returned filesystem refusal 245. All other targets passed or were ignored. Same Rust source on the alternate worker.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --lib --tests --example forest_stand --no-fail-fast -- --nocapture
+RCH vmi1227854 job 30149093326062459 exit 0, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+6 targets, 108 passed, 0 failed, 0 ignored.
+test inventory_verbs_append_evidence_to_cell_evid ... ok
+test process_assimilation_reproduces_the_committed_cut ... ok
+test forecast_m0_adapters_call_verbs ... ok
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test process_rotations_replay_committed_cuts_and_successor_stock ... ok
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.02s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+test refuse_mismatched_openings_horizons_and_units ... ok
+test value_saved_rotations_and_change_one_product_quote ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.55s
+No single combined green invocation. No release, certification, M1 unlock, field inference, or live pricing. 12 out of 50 boundaries outside the input validity range on the 49-year pair.
+Static checks on 47e0f90. 17 of 18 passed.
+RCH trj job 30149093326062467 exit 8, terminal ACK, sources and pair released, tree retired.
+check-artifacts: ff-wp-05-5uf.11 consumes `FMT-REGIME-1`, but no producer of it is among its `blocks` ancestors (producers: ff-wp-05-5uf.2); add the `blocks` edge, or move the producer upstream
+check-artifacts: ff-wp-05-5uf.11 consumes `bin:fforest`, but no producer of it is among its `blocks` ancestors (producers: ff-wp-05-5uf.1); add the `blocks` edge, or move the producer upstream
+6f8f03e linked .11 to the saved rotation producer .9. The path to .6, .4, .2, .3 and .1 supplies both inputs.
+Static xtask checks on the committed tracker with pinned git history, check-verbs --static.
+RCH trj job 30149093326062472 exit 0, terminal ACK, sources and pair released, tree retired.
+History 6f8f03e516fcdc1f44bf0520167cfe1ad73e0d3a
+INDEX 3657 1113 missing 0 []
+XTASK artifacts 0
+XTASK close-reasons 0
+XTASK allowlist 0
+XTASK caps 0
+XTASK contracts 0
+XTASK crossings 0
+XTASK deny 0
+XTASK features 0
+XTASK formats 0
+XTASK generated 0
+XTASK layers 0
+XTASK licences 0
+XTASK names 0
+XTASK refusals 0
+XTASK registries 0
+XTASK runtime-ids 0
+XTASK stack 0
+XTASK verbs 0
+XTASK_SUMMARY 18 18 []
+linkedgate trj job 30149093326062472 exit 0 matched 14 source hashes. Receipt root c8f0c477fe6c5d1958cd517c62824bccea7620bc7b7107f9d1ed655426c8af48

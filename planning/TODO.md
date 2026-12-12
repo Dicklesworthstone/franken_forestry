@@ -47,7 +47,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 - [x] Check all 683 starting issues. Both queue tools show zero actionable items.
   Trace stored unpriced events and dated valuation. Preserve the M1 comparison lock.
-- [ ] **ff-wp-05-5uf.11** Replay explicit owner cash scenarios on two saved Sim columns.
+- [x] **ff-wp-05-5uf.11** Replay explicit owner cash scenarios on two saved Sim columns.
   Source and tests landed locally in `9709604`. Price examples are in `760fb74`.
   - [x] Surface the compiler's original events, validity and prescription in the
     digest-checked explanation. Preserve old column bytes and protect world selection.
@@ -70,14 +70,18 @@ done only with evidence: a commit, test output or bead close. When the list is e
     test sources, sorted terms, dependency cycles and B3 on the 684-issue export.
   - [x] Run the new stand_cash tests, forest_verbs tests and forest_stand example tests.
     Exercise both horizons, swapped columns, changed terms, no writes and damaged bytes.
-  - [ ] Complete core, market and CLI regressions. Run all 18 static checks on the
+  - [x] Complete core, market and CLI regressions. Run all 18 static checks on the
     candidate. Job `30149093326062457` returned 1,481 passes and 14 ignored.
-    Three CLI tests refused the worker filesystem with 245. Check these on a second host.
+    Three CLI tests refused the worker filesystem with 245. All 108 CLI tests passed
+    on a second host in job `30149093326062459`, including those three.
   - [x] Run six valuation cases and seven refusals on copies of the stored examples.
-    Job `30149093326062447` agreed with the independent calculation. Check the
-    recorded job and file identities before retaining the evidence.
-  - [ ] Retain successful results, verify the closure digest, rerun B3 and the static
-    checks on the committed tracker. BD-184 and BD-186 keep their full requirements.
+    Job `30149093326062447` agreed with the independent calculation. Verified the
+    nine source hashes and remote completion. Both stores were unchanged.
+  - [x] Restore the missing dependency on the saved rotations from .9 in `6f8f03e`.
+    The artifact check then passed along with the other 17 static checks.
+  - [x] Retain the [valuation and test results](../docs/delivery/artifacts/d517629528c4e98d6cf7784844aac2b4d0847b14359a6dfb3dd6fee61ef1648d)
+    and verify the closure digest. Recheck the 687-issue export, B3, both queues
+    and all 18 static checks on the closing commit. BD-184 and BD-186 remain open.
 
 ## Mass and carbon production on 2026-12-11
 

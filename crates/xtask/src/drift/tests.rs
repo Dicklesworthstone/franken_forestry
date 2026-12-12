@@ -929,6 +929,15 @@ mod probe_tests {
             .collect();
         defs.sort_by(|x, y| x.id.cmp(&y.id));
         put(&f.root, gates::GATES_TOML, gates::to_toml(&defs));
+        // The lift recorder binds the run to the checkout's active milestone.
+        let path = crate::allowlist::ALLOWLIST_TOML;
+        let mut allow = crate::allowlist::parse_allowlist(
+            path,
+            include_bytes!("../../../../registries/allowlist.toml"),
+        )
+        .unwrap();
+        allow.active = Milestone::M0;
+        put(&f.root, path, crate::allowlist::to_toml(&allow));
         f.commit();
         let mut ids = BTreeMap::new();
         for g in with {

@@ -1928,6 +1928,21 @@ pub fn record(req: &RecordRequest) -> Result<RecordOutcome, GateError> {
         ))
     })?;
     let run = select_run(row, req.milestone, req.scope.as_deref())?.clone();
+    // check-lifts measures the active allowlist. Registering a future slot
+    // must not let a caller label the M0 corpus as an M1 geometry run.
+    if req.gate == "GATE-LIFT-01" {
+        let path = crate::allowlist::ALLOWLIST_TOML;
+        let bytes = read_repo_file(&req.repo, path, "lift milestone")?;
+        let active = crate::allowlist::parse_allowlist(path, &bytes)
+            .map_err(|e| rejected(e.to_string()))?
+            .active;
+        if run.milestone != active {
+            return Err(rejected(format!(
+                "GATE-LIFT-01 requested {} but check-lifts measures active {active}",
+                run.milestone
+            )));
+        }
+    }
     let host = resolve_host(
         &load_hosts(&req.repo)?,
         req.host.as_deref(),

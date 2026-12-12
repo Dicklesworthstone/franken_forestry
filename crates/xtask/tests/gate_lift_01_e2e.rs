@@ -119,17 +119,21 @@ fn run(cmd: &mut Command) -> Run {
 /// `xtask gate record GATE-LIFT-01 --milestone M0 --scope repo --bead BD-446 --repo <root> -- <argv>`, with the
 /// fixture host, PATH reaching this build's xtask, and the checkout's own cargo target directory for the goldens.
 fn record(root: &Path, argv: &[&str]) -> Run {
+    record_at(root, "M0", BEAD, argv)
+}
+
+fn record_at(root: &Path, milestone: &str, bead: &str, argv: &[&str]) -> Run {
     run(Command::new(gate_e2e::BIN)
         .args([
             "gate",
             "record",
             GATE,
             "--milestone",
-            "M0",
+            milestone,
             "--scope",
             "repo",
             "--bead",
-            BEAD,
+            bead,
             "--repo",
         ])
         .arg(root)
@@ -191,8 +195,8 @@ fn int_field(header: Option<&p8::Value>, key: &str) -> Option<i128> {
 }
 
 /// The measurement's expected inputs, from the checkout's own lifts.toml: the three registries the check reads, each
-/// M0 lift's patches, the target each first patch names, and every file of each golden corpus.
-fn expected_inputs(root: &Path) -> Vec<String> {
+/// due lift's patches, the target each first patch names, and every file of each golden corpus.
+fn expected_inputs(root: &Path, active: Milestone) -> Vec<String> {
     let reg = lifts::parse(&fs::read(root.join(lifts::REGISTRY)).expect("lifts.toml"))
         .expect("lifts.toml parses");
     let mut want = vec![
@@ -200,7 +204,7 @@ fn expected_inputs(root: &Path) -> Vec<String> {
         "franken-stack.lock".to_owned(),
         "registries/allowlist.toml".to_owned(),
     ];
-    for row in reg.lifts.iter().filter(|l| l.unlock == Milestone::M0) {
+    for row in reg.lifts.iter().filter(|l| l.unlock <= active) {
         for f in &row.files {
             for e in &f.edits {
                 want.push(format!("{}/{e}.patch", lifts::PATCHES));
@@ -213,7 +217,8 @@ fn expected_inputs(root: &Path) -> Vec<String> {
             want.push(lifts::parse_patch(&first).expect("patch parses").new_path);
         }
         let krate = row.target.split("::").next().expect("crate");
-        let dir = format!("crates/{krate}/{}/{}", lifts::GOLDEN_DIR, row.id);
+        let workspace = if krate == "fforest-geo" { "ingest/" } else { "" };
+        let dir = format!("{workspace}crates/{krate}/{}/{}", lifts::GOLDEN_DIR, row.id);
         for name in planted::files_under(&root.join(&dir)) {
             want.push(format!("{dir}/{name}"));
         }
@@ -293,6 +298,339 @@ fn result_rows(parts: &[p8::Value]) -> Vec<(String, String, bool)> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// Exercise the later slot only in a fixture checkout. No registration,
+/// milestone change or export here gives the real repository M1 credit.
+#[test]
+#[ignore = "real origin fetch and seven golden suites, run by e2e/wp14_lift_l05.sh"]
+fn lift_l05_e2e() {
+    let work = gate_e2e::run_dir("fflift05-e2e");
+    let root = work.join("checkout");
+    let mut log = Log::new("LIFT05-E2E", "BD-444");
+    gate_e2e::checkout(&root, "BD-444");
+    let registry = fs::read(root.join(lifts::REGISTRY)).expect("lift registry");
+    let rows = lifts::parse(&registry).expect("lifts");
+    let l05 = rows.lifts.iter().find(|r| r.id == "L-05").expect("L-05");
+    let paths = [
+        "crates/fs-ivl/src/expansion.rs",
+        "crates/fs-ivl/src/predicates.rs",
+    ];
+    let blobs = [
+        "7122e62394bc54c55ad9d987901c1eb4a33bdfdc",
+        "1ff2cf9b5b7231f0b07cd7036ca53cb0785b0aea",
+    ];
+    log.emit(
+        "row_fields",
+        &registry,
+        "L-05 at FF-SIM-00 with both origin blobs",
+        &observed(format!("{} {}", l05.target, l05.golden)),
+        l05.unlock == Milestone::M1
+            && l05.target == "fforest-geo::vector::predicates"
+            && l05.golden == "vector::golden::l05_predicates_match_origin"
+            && xtask::pins::hex_id(&l05.rev) == "f2cc89fb856c8a187c5ff93f786ab399ffb9fa87"
+            && l05.files.len() == 2
+            && l05.files.iter().enumerate().all(|(i, f)| {
+                f.path == paths[i]
+                    && xtask::pins::hex_id(&f.blob) == blobs[i]
+                    && f.excluded_ranges.is_empty()
+                    && f.edits.len() == 2
+            }),
+    );
+    let patches: Vec<_> = l05.files.iter().flat_map(|f| &f.edits).collect();
+    log.emit(
+        "patch_digests",
+        &registry,
+        "four SHA-256 addressed patches",
+        &observed(format!("{} patch files", patches.len())),
+        patches.len() == 4
+            && patches.iter().all(|p| {
+                fs::read(root.join(lifts::PATCHES).join(format!("{p}.patch")))
+                    .is_ok_and(|b| xtask::sha256::hex(&b) == **p)
+            }),
+    );
+
+    let runtime = run(Command::new(gate_e2e::BIN)
+        .current_dir(&root)
+        .arg("check-runtime-ids"));
+    let ingest = runtime
+        .stdout
+        .lines()
+        .find(|l| l.starts_with("check-runtime-ids: ingest:"))
+        .unwrap_or("");
+    log.emit(
+        "runtime_ids_ingest",
+        &fs::read(root.join("ingest/Cargo.lock")).expect("ingest lock"),
+        "ingest has at most one asupersync id",
+        &observed(ingest.to_owned()),
+        runtime.code == 0 && matches!(ingest.split_whitespace().nth(2), Some("0" | "1")),
+    );
+
+    let gate_dir = root.join(gates::EXPORT_DIR).join(GATE);
+    let registry_path = root.join(gates::GATES_TOML);
+    let read_gate = || {
+        lift_row(
+            &gates::parse_gates(
+                gates::GATES_TOML,
+                &fs::read(&registry_path).expect("gate registry"),
+            )
+            .expect("gates"),
+        )
+        .expect("lift gate")
+    };
+    let mut row = read_gate();
+    let slot = GateRun::new(Milestone::M1, "repo");
+    let already_registered = row.runs.contains(&slot);
+    let reg = if already_registered {
+        observed("M1 slot already present".to_owned())
+    } else {
+        row.runs.push(slot);
+        let file = work.join("slot.toml");
+        fs::write(&file, gates::to_toml(std::slice::from_ref(&row))).expect("slot");
+        register(&root, &file)
+    };
+    log.emit(
+        "register_m1_slot",
+        &fs::read(&registry_path).unwrap(),
+        "M0 preserved and M1 registered in fixture",
+        &reg,
+        reg.code == 0
+            && read_gate() == row
+            && row.runs.contains(&GateRun::new(Milestone::M0, "repo")),
+    );
+    let allow = root.join(xtask::allowlist::ALLOWLIST_TOML);
+    let original = fs::read(&allow).expect("allowlist");
+    let mut fixture =
+        xtask::allowlist::parse_allowlist(xtask::allowlist::ALLOWLIST_TOML, &original).unwrap();
+    let goal = ["xtask", "check-lifts"];
+    for milestone in [Milestone::M0, Milestone::M1] {
+        fixture.active = milestone;
+        planted::replace_file(&allow, &xtask::allowlist::to_toml(&fixture))
+            .expect("fixture milestone");
+        planted::commit_all(&root, false, "fixture milestone").expect("commit");
+        if milestone == Milestone::M0 {
+            let early = record_at(&root, "M1", "BD-444", &goal);
+            log.emit(
+                "premature_record",
+                &original,
+                "M0 cannot supply an M1 record",
+                &early,
+                early.code == 8
+                    && early.stderr.contains("FFOREST-REF-240")
+                    && early.stderr.contains("active M0")
+                    && gate_e2e::files(&gate_dir).is_empty(),
+            );
+        }
+    }
+    let late = record(&root, &goal);
+    log.emit(
+        "stale_record",
+        &original,
+        "M1 cannot supply an M0 record",
+        &late,
+        late.code == 8
+            && late.stderr.contains("FFOREST-REF-240")
+            && late.stderr.contains("active M1")
+            && gate_e2e::files(&gate_dir).is_empty(),
+    );
+    let r = record_at(&root, "M1", "BD-444", &goal);
+    let id = gate_e2e::record_id(&r.stdout).unwrap_or_default();
+    let export = gate_dir.join(format!("{id}.json"));
+    let bytes = fs::read(&export).unwrap_or_default();
+    let header = p8::decode(&bytes).ok();
+    let field = |k: &str| gate_e2e::header_field(header.as_ref(), k);
+    if field("verdict") != "Pass" {
+        eprintln!("recorded stderr: {}", recorded_stderr(&gate_dir, &export));
+    }
+    log.emit(
+        "gate_record_m1",
+        &registry,
+        "fixture M1 run 1 Pass, 378471 comparisons",
+        &r,
+        r.code == 0
+            && field("verdict") == "Pass"
+            && field("milestone") == "M1"
+            && field("bead") == "BD-444"
+            && field("scope") == "repo"
+            && int_field(header.as_ref(), "n") == Some(N + 60_009)
+            && r.stdout
+                .contains(&format!("gate record: {GATE} run 1 Pass {id}")),
+    );
+    let (measurement, parts) = gate_e2e::measurement(&gate_dir, &export).unwrap_or_default();
+    let results = result_rows(&parts);
+    let has = |name: &str, value: &str| {
+        results
+            .iter()
+            .any(|(k, v, met)| k == name && v == value && *met)
+    };
+    let count = "cases=60009 fixtures=9 per_predicate=10000 predicates=6";
+    let origin = format!("{}={}, {}={}", paths[0], blobs[0], paths[1], blobs[1]);
+    let inputs = gate_e2e::input_rows(&parts);
+    let corpus = "ingest/crates/fforest-geo/tests/golden/lift/L-05";
+    let missing: Vec<_> = results.iter().filter(|r| !r.2).map(|r| &r.0).collect();
+    log.emit(
+        "check_lifts",
+        &measurement,
+        "all earlier golden counts and both L-05 blobs",
+        &observed(format!(
+            "{} results, {} inputs, unmet {missing:?}",
+            results.len(),
+            inputs.len()
+        )),
+        missing.is_empty()
+            && expected_results(&root).iter().all(|r| results.contains(r))
+            && results.iter().any(|r| r.0 == "L-06/owen_own_seed_stable")
+            && has("L-05/pin", "FF-SIM-00 RemoteRef")
+            && has("L-05/origin_blobs", &origin)
+            && has("L-05/replay", "2/2")
+            && has("L-05/header", "2/2")
+            && has("L-05/patches_named", "4/4"),
+    );
+    let generators: Vec<_> = inputs
+        .iter()
+        .filter(|(p, _)| p.ends_with("/generator.json"))
+        .collect();
+    log.emit(
+        "golden_inputs",
+        &measurement,
+        "all input blobs and six generator commands and stdout digests",
+        &observed(format!(
+            "{} inputs, {} generators",
+            inputs.len(),
+            generators.len()
+        )),
+        inputs.iter().map(|(p, _)| p.clone()).collect::<Vec<_>>()
+            == expected_inputs(&root, Milestone::M1)
+            && inputs.iter().all(|(p, d)| {
+                fs::read(root.join(p)).is_ok_and(|b| {
+                    blake3::hash_bytes(&b).to_hex() == *d
+                        && gate_dir.join("blobs").join(d).is_file()
+                })
+            })
+            && generators.len() == 6
+            && generators.iter().all(|(p, _)| {
+                let id = p.split('/').rev().nth(1).unwrap();
+                let g = p8::decode(&fs::read(root.join(p)).unwrap()).unwrap();
+                let argv = String::from_utf8(p8::encode(g.get("argv").unwrap()).unwrap()).unwrap();
+                has(&format!("{id}/generator_argv"), &argv)
+                    && has(
+                        &format!("{id}/origin_generator"),
+                        g.get("stdout_blake3").unwrap().as_str().unwrap(),
+                    )
+            }),
+    );
+    log.emit(
+        "degenerate_signs",
+        &measurement,
+        "golden asserts zero on the four exact degeneracies",
+        &observed(format!(
+            "{:?}",
+            gate_e2e::result_row(&parts, "L-05/golden_cases")
+        )),
+        has("L-05/golden", &l05.golden)
+            && has("L-05/golden_cases", count)
+            && has(
+                "L-05/origin_generator",
+                &blake3::hash_bytes(&fs::read(root.join(corpus).join("origin.json")).unwrap())
+                    .to_hex(),
+            ),
+    );
+    let controls = gate_e2e::control_rows(&parts);
+    let (_, saved) = gate_e2e::control_logs_match(&root, &controls);
+    let names: Vec<_> = CONTROLS
+        .iter()
+        .map(|c| c.0)
+        .chain(["lift-drift-l05-expansion", "lift-drift-l05-predicates"])
+        .collect();
+    log.emit(
+        "planted_byte",
+        &measurement,
+        "all 12 controls, including both geometry edits, refused 519/8",
+        &observed(format!(
+            "{} controls, logs match {saved}, missed {:?}",
+            controls.len(),
+            controls
+                .iter()
+                .filter(|(_, _, o, x, _)| (*o, *x) != (Some(519), 8))
+                .map(|c| &c.0)
+                .collect::<Vec<_>>()
+        )),
+        saved
+            && controls.len() == names.len()
+            && controls
+                .iter()
+                .zip(names)
+                .all(|((id, e, o, x, _), name)| id == name && (*e, *o, *x) == (519, Some(519), 8)),
+    );
+    let v = gate_e2e::xtask(&["gate".into(), "verify".into(), export.display().to_string()]);
+    log.emit(
+        "record_verify",
+        &bytes,
+        "the rehearsal export re-verifies",
+        &v,
+        v.code == 0 && v.stdout.contains("GATE-LIFT-01 M1 run 1 Pass"),
+    );
+    let path = root.join("ingest/crates/fforest-geo/src/vector/predicates/expansion.rs");
+    let clean = fs::read_to_string(&path).expect("expansion");
+    for (step, from, to, needle) in [
+        (
+            "header_edit",
+            "Excluded: none",
+            "Excluded: 5",
+            "header line 4",
+        ),
+        (
+            "undeclared_rewrite",
+            "fforest_core::lift::eft",
+            "fs_math::eft",
+            "differs from the replayed origin",
+        ),
+    ] {
+        let changed = clean.replacen(from, to, 1);
+        planted::replace_file(&path, changed.as_bytes()).expect("plant edit");
+        let check = run(Command::new(gate_e2e::BIN)
+            .current_dir(&root)
+            .args(["check-lifts", "--lift", "L-05"])
+            .env_remove(gates::MEASURE_ENV));
+        log.emit(
+            step,
+            changed.as_bytes(),
+            needle,
+            &check,
+            changed != clean
+                && check.code == 8
+                && check.stderr.contains("FFOREST-REF-519")
+                && check.stderr.contains(needle),
+        );
+    }
+    planted::replace_file(&path, clean.as_bytes()).expect("restore fixture");
+    // Keep geometry intact and corrupt only an earlier lift's generator.
+    let path = root.join("crates/fforest-core/tests/golden/lift/L-01/generator.json");
+    let generator = fs::read_to_string(&path).unwrap();
+    let g = p8::decode(generator.as_bytes()).unwrap();
+    let digest = g.get("stdout_blake3").unwrap().as_str().unwrap();
+    let changed = generator.replace(digest, &"0".repeat(64));
+    planted::replace_file(&path, changed.as_bytes()).expect("plant earlier drift");
+    planted::commit_all(&root, false, "fixture L-01 generator mismatch")
+        .expect("commit earlier drift");
+    let fail = record_at(&root, "M1", "BD-444", &goal);
+    let next = gate_e2e::record_id(&fail.stdout).unwrap_or_default();
+    let second = gate_dir.join(format!("{next}.json"));
+    let (_, failed) = gate_e2e::measurement(&gate_dir, &second).unwrap_or_default();
+    log.emit(
+        "earlier_drift",
+        changed.as_bytes(),
+        "an L-01 failure fails M1 even with L-05 intact",
+        &fail,
+        fail.code == 0
+            && fail.stdout.contains("GATE-LIFT-01 run 2 Fail")
+            && gate_e2e::result_row(&failed, "L-01/origin_generator")
+                == Some(("0".repeat(64), false))
+            && gate_e2e::result_row(&failed, "L-05/golden_cases") == Some((count.to_owned(), true))
+            && recorded_stderr(&gate_dir, &second).contains("FFOREST-REF-519"),
+    );
+    log.finish();
+    let _ = fs::remove_dir_all(&work);
 }
 
 #[test]
@@ -502,7 +840,7 @@ fn gate_lift_01_e2e() {
         .cloned()
         .collect();
     let inputs = gate_e2e::input_rows(&parts);
-    let want_inputs = expected_inputs(&root);
+    let want_inputs = expected_inputs(&root, Milestone::M0);
     let pass = without_owen == want_results
         && results.len() == want_results.len() + 1
         && results

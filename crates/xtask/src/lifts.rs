@@ -1416,7 +1416,7 @@ pub fn cargo_golden_via(
 ) -> Result<String, Check> {
     let run = |lib_only: bool| -> Result<(Option<i32>, String), Check> {
         let mut cmd = Command::new(cargo);
-        cmd.arg("test");
+        cmd.args(["test", "-j", "2"]);
         if lib_only {
             cmd.arg("--lib");
         }
@@ -1461,6 +1461,8 @@ pub struct LiftStatus {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GeneratorRow {
     pub id: String,
+    /// Canonical P-8 array, preserving argument boundaries in the measurement.
+    pub argv: String,
     pub stdout_blake3: String,
     pub met: bool,
 }
@@ -1865,6 +1867,7 @@ pub fn judge_generator(root: &Path, row: &LiftRow) -> Option<(GeneratorRow, Opti
         Some((
             GeneratorRow {
                 id: id.clone(),
+                argv: String::new(),
                 stdout_blake3: digest,
                 met: false,
             },
@@ -1897,10 +1900,15 @@ pub fn judge_generator(root: &Path, row: &LiftRow) -> Option<(GeneratorRow, Opti
         _ => None,
     };
     let digest = text("stdout_blake3").unwrap_or_default().to_owned();
-    let argv_ok = matches!(fields.get("argv"), Some(p8::Value::Array(a))
-        if !a.is_empty() && a.iter().all(|v| matches!(v, p8::Value::Str(s) if !s.is_empty())));
+    let argv = fields.get("argv").and_then(|v| {
+        let a = v.as_array()?;
+        if a.is_empty() || a.iter().any(|arg| arg.as_str().is_none_or(str::is_empty)) {
+            return None;
+        }
+        String::from_utf8(p8::encode(v).ok()?).ok()
+    });
     let field_errors: Vec<&str> = [
-        (!argv_ok).then_some("argv is not a non-empty array of strings"),
+        argv.is_none().then_some("argv is not a non-empty array of strings"),
         (!text("toolchain").is_some_and(|t| !t.is_empty()))
             .then_some("toolchain is not a non-empty string"),
         (!is_hex(&digest, &[64])).then_some("stdout_blake3 is not 64 lowercase hex"),
@@ -1928,6 +1936,7 @@ pub fn judge_generator(root: &Path, row: &LiftRow) -> Option<(GeneratorRow, Opti
     Some((
         GeneratorRow {
             id,
+            argv: argv.expect("validated generator arguments"),
             stdout_blake3: digest,
             met: true,
         },
@@ -2117,6 +2126,9 @@ pub const GATE_CONTROLS: [&str; 10] = [
     "lift-failed-golden",
 ];
 
+/// The two separately replayed geometry files each need a negative control.
+const L05_CONTROLS: [&str; 2] = ["lift-drift-l05-expansion", "lift-drift-l05-predicates"];
+
 /// The line a golden prints after its last comparison: `GOLDEN-CASES <lift id> <label>=<count> …`, `cases` being what
 /// the record's `n` sums.
 pub const CASES_MARKER: &str = "GOLDEN-CASES ";
@@ -2177,8 +2189,15 @@ pub const THRESHOLDS: [&str; 9] = [
     "supporting_failures",
 ];
 
-/// A lift's registered denominators ([`DENOMINATORS`]).
+/// L-05 adds six predicates at 10,000 draws each plus nine named fixtures.
+/// Keep the M0 table separate so its six obligations still apply at M1.
+const L05_DENOMINATOR: &str = "cases=60009 fixtures=9 per_predicate=10000 predicates=6";
+
+/// A lift's registered comparison counts, independent of what its test prints.
 pub fn registered(id: &str) -> Option<&'static str> {
+    if id == "L-05" {
+        return Some(L05_DENOMINATOR);
+    }
     DENOMINATORS.iter().find(|(l, _)| *l == id).map(|(_, d)| *d)
 }
 
@@ -2527,11 +2546,34 @@ pub fn gate_measure(
             unchecked.join(", ")
         ));
     }
+    let mut specs: Vec<(&str, u16)> = fixtures.iter().map(|f| (*f, LIFT_DRIFT)).collect();
+    if active >= Milestone::M1 {
+        // A deleted or deferred row must not turn a partial replay into a pass.
+        for id in DENOMINATORS.iter().map(|(id, _)| *id).chain(["L-05"]) {
+            if !rows.iter().any(|m| m.id == id) {
+                return Err(format!(
+                    "GATE-LIFT-01 at {active} is missing required lift {id}"
+                ));
+            }
+        }
+        specs.extend(L05_CONTROLS.map(|id| (id, LIFT_DRIFT)));
+    }
     let mut results = Vec::new();
     let mut n = 0;
     for m in &rows {
         let (r, compared) = lift_results(root, o, m, opts);
         results.extend(r);
+        // L-08 uses upstream BLAKE3 vectors. The other six corpora must
+        // carry generator provenance even if inputs.json goes missing.
+        if active >= Milestone::M1 && m.id != "L-08" {
+            let key = format!("{}/origin_generator", m.id);
+            let generator = o.generators.iter().find(|g| g.id == key);
+            results.push((
+                format!("{}/generator_argv", m.id),
+                generator.map(|g| g.argv.clone()).unwrap_or_default(),
+                generator.is_some_and(|g| g.met && !g.argv.is_empty()),
+            ));
+        }
         n += compared;
     }
     let mut thresholds: Vec<(String, String)> = THRESHOLDS
@@ -2544,7 +2586,6 @@ pub fn gate_measure(
             registered(&m.id).unwrap_or("none registered").to_owned(),
         ));
     }
-    let specs: Vec<(&str, u16)> = fixtures.iter().map(|f| (*f, LIFT_DRIFT)).collect();
     let seeded = |scratch: &Path, args: &[String]| {
         seed_mirrors(&opts.git, root, scratch)?;
         invoke(scratch, args)
@@ -2759,7 +2800,7 @@ type ExeCache = std::cell::RefCell<BTreeMap<(PathBuf, String), Option<(PathBuf, 
 /// Cargo's JSON output yields no lib test artifact, in which case callers fall back to [`cargo_golden`]).
 fn build_lib_test_exe(manifest: &Path, krate: &str) -> Result<Option<(PathBuf, PathBuf)>, Check> {
     let mut cmd = Command::new("cargo");
-    cmd.args(["test", "--lib", "--no-run"]);
+    cmd.args(["test", "-j", "2", "--lib", "--no-run"]);
     if krate == "xtask" {
         cmd.args(["--config", "profile.dev.package.xtask.opt-level=0"]);
     }

@@ -1,0 +1,5 @@
+@@ old
+    let (d, tail) = two_sum(a, -b);
+@@ new
+    let (d, tail) = two_sum(a,  b);
+@@ end

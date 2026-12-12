@@ -1,0 +1,7 @@
+description = "L-05 replay detects a one-byte edit to the predicate error bound (BD-444)."
+owner_bead = "BD-017"
+check = "check-lifts"
+code = 519
+exit = 8
+needle = "`ingest/crates/fforest-geo/src/vector/predicates.rs` differs from the replayed origin"
+args = ["--lift", "L-05"]

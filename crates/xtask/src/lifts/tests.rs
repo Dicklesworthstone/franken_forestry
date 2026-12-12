@@ -1561,6 +1561,7 @@ fn generator_rows_in_json_report() {
     let o = Outcome {
         generators: vec![GeneratorRow {
             id: "L-01/origin_generator".into(),
+            argv: r#"["generate","L-01"]"#.into(),
             stdout_blake3: "0".repeat(64),
             met: true,
         }],
@@ -3409,7 +3410,11 @@ fn gate_controls_are_real_fixtures() {
 /// Each drift control changes exactly one byte of its lift's registered target, and nothing else.
 fn drift_changes_one_target_byte(lift: &str, target: &str) {
     let id = format!("lift-drift-{}", lift.to_lowercase().replace('-', ""));
-    let dir = repo().join(planted::DIR).join(&id);
+    drift_file(lift, &id, 0, target);
+}
+
+fn drift_file(lift: &str, id: &str, index: usize, target: &str) {
+    let dir = repo().join(planted::DIR).join(id);
     assert_eq!(
         planted::overlay_files(&dir).expect("overlay"),
         [format!("{target}.edit")],
@@ -3436,7 +3441,7 @@ fn drift_changes_one_target_byte(lift: &str, target: &str) {
     let first = fs::read(
         repo()
             .join(PATCHES)
-            .join(format!("{}.patch", row.files[0].edits[0])),
+            .join(format!("{}.patch", row.files[index].edits[0])),
     )
     .expect("patch");
     assert_eq!(parse_patch(&first).expect("parses").new_path, target);
@@ -3724,4 +3729,111 @@ fn l05_patches_change_one_prefix_each() {
 #[test]
 fn l05_golden_files_p8_canonical() {
     golden_files_p8_canonical("L-05");
+}
+
+#[test]
+fn l05_generator_json_matches_origin() {
+    generator_json_matches_origin("L-05");
+}
+
+#[test]
+fn l05_origin_path_unresolved_refuses_519() {
+    let mut t = gate_tree(&[("L-05", Milestone::M1)], remote);
+    t.reg.lifts[0].files[0].path = "fs-ivl/src/predicates.rs".into();
+    let o = evaluate(
+        &t.root,
+        &registry_bytes(&t.reg),
+        &t.stack,
+        Milestone::M1,
+        &opts(&ok_golden, None),
+    );
+    has(&o, 519, "`fs-ivl/src/predicates.rs` does not resolve at");
+}
+
+#[test]
+fn l05_drift_fixtures_change_one_byte_each() {
+    for (i, id) in ["lift-drift-l05-expansion", "lift-drift-l05-predicates"]
+        .into_iter()
+        .enumerate()
+    {
+        drift_file("L-05", id, i, L05_FILES[i].1);
+    }
+}
+
+#[test]
+fn l05_golden_requires_six_predicates_and_nine_fixtures() {
+    let want = "cases=60009 fixtures=9 per_predicate=10000 predicates=6";
+    assert_eq!(registered("L-05"), Some(want));
+    let t = gate_tree(&[("L-05", Milestone::M1)], remote);
+    let opts = opts(&ok_golden, None);
+    let o = evaluate(
+        &t.root,
+        &registry_bytes(&t.reg),
+        &t.stack,
+        Milestone::M1,
+        &opts,
+    );
+    assert!(measured_rows(&o, Milestone::M0).is_empty());
+    let mut row = measured_rows(&o, Milestone::M1)[0].clone();
+    for (labels, met) in [
+        (want.to_owned(), true),
+        (want.replace("60009", "60008"), false),
+        (want.replace("fixtures=9", "fixtures=8"), false),
+        (want.replace("10000", "9999"), false),
+        (want.replace("predicates=6", "predicates=5"), false),
+    ] {
+        row.golden_run = Some(Ok(format!("GOLDEN-CASES L-05 {labels}")));
+        let (results, _) = lift_results(&t.root, &o, &row, &opts);
+        let count = results.iter().find(|r| r.0 == "L-05/golden_cases").unwrap();
+        assert_eq!(count.2, met, "{labels}");
+    }
+}
+
+#[test]
+fn l05_missing_due_row_cannot_measure_a_subset() {
+    let mut due: Vec<_> = DENOMINATORS
+        .iter()
+        .map(|(id, _)| (*id, Milestone::M0))
+        .collect();
+    due.push(("L-05", Milestone::M1));
+    let t = gate_tree(&due, remote);
+    let opts = opts(&ok_golden, None);
+    let o = evaluate(
+        &t.root,
+        &registry_bytes(&t.reg),
+        &t.stack,
+        Milestone::M1,
+        &opts,
+    );
+    assert_eq!(measured_rows(&o, Milestone::M1).len(), due.len());
+    for (id, _) in due {
+        let mut partial = o.clone();
+        partial.measured.retain(|m| m.id != id);
+        let no_controls = |_: &Path, _: &[String]| panic!("must reject the incomplete set first");
+        let err =
+            gate_measure(&t.root, &partial, Milestone::M1, &opts, &[], &no_controls).unwrap_err();
+        assert!(
+            err.contains(&format!("missing required lift {id}")),
+            "{err}"
+        );
+    }
+}
+
+#[test]
+fn l05_unverified_pin_records_fail_529() {
+    let t = gate_tree(&[("L-05", Milestone::M1)], |_| Retrieval::Unverified);
+    let opts = opts(&ok_golden, None);
+    let o = evaluate(
+        &t.root,
+        &registry_bytes(&t.reg),
+        &t.stack,
+        Milestone::M1,
+        &opts,
+    );
+    let findings = gate_findings(&o, Milestone::M1);
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0].code, 529);
+    let (results, _) = lift_results(&t.root, &o, measured_rows(&o, Milestone::M1)[0], &opts);
+    assert!(results.contains(&("L-05/pin".into(), "FF-SIM-00 Unverified".into(), false)));
+    assert_eq!(gates::base_verdict(0, &[], &results), gates::Verdict::Fail);
 }

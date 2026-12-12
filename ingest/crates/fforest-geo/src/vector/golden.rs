@@ -382,3 +382,63 @@ fn l05_predicates_match_origin() {
         PREDICATES.len()
     );
 }
+
+#[test]
+fn l05_eft_resolves_to_lift() {
+    use fforest_core::lift::eft::two_sum;
+
+    let big = (1_u64 << 54) as f64;
+    for (a, b, expected) in [
+        (3.25, 1.5, (1.75, 0.0)),
+        (big, 1.0, (big, -1.0)),
+        (1.0, big, (-big, 1.0)),
+    ] {
+        assert_eq!(two_sum(a, -b), expected);
+        assert_eq!(super::expansion::two_diff(a, b), expected);
+    }
+}
+
+/// The offsets and coordinates fit exactly in f64. Every eighth triangle is
+/// collinear, including after translation far from the origin.
+fn lattice_triangles() -> impl Iterator<Item = [[f64; 2]; 3]> {
+    let draws = Draws::under("GATE-LIFT-01/L-05/lattice/v1");
+    (0..4096).map(move |i| {
+        let w = draws.case_words(0, i);
+        let point = |j: usize| [w[j], w[j + 1]].map(|x| f64::from(x as i32));
+        let a = point(0);
+        let b = point(2);
+        let c = if i % 8 == 0 {
+            [2.0 * b[0] - a[0], 2.0 * b[1] - a[1]]
+        } else {
+            point(4)
+        };
+        [a, b, c]
+    })
+}
+
+#[test]
+fn l05_orient2d_antisymmetric() {
+    for [a, b, c] in lattice_triangles() {
+        let det = (b[0] - a[0]) as i128 * (c[1] - a[1]) as i128
+            - (b[1] - a[1]) as i128 * (c[0] - a[0]) as i128;
+        let sign = orient2d(a, b, c);
+        assert_eq!(
+            sign_char(sign),
+            match det.signum() {
+                -1 => '-',
+                0 => '0',
+                _ => '+',
+            }
+        );
+        assert_eq!(orient2d(b, a, c), sign.flip());
+    }
+}
+
+#[test]
+fn l05_translation_invariance_on_lattice() {
+    let offset = (1_u64 << 50) as f64;
+    for [a, b, c] in lattice_triangles() {
+        let [p, q, r] = [a, b, c].map(|[x, y]| [x + offset, y - offset]);
+        assert_eq!(orient2d(p, q, r), orient2d(a, b, c));
+    }
+}

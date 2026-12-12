@@ -709,7 +709,10 @@ cargo run -j 2 --locked -q -p fforest-cli --bin fforest -- forest regime explain
 ```
 
 The example starts with 220 planted trees per acre at age 15. Over two years only the thinning
-fires. The first balance starts at 2,922.99 ft³/ac, adds 96.02, removes 974.19 and ends at 2,044.82.
+fires. The first balance starts at 2,922.99 ft³/ac. The thinning removes 974.19, the remaining
+trees add 104.30, mortality takes 8.28 and the stand ends at 2,044.82. The saved balance includes
+the signed rounding from storing the projected trees. Transfers between product classes track
+survivors that cross diameter thresholds.
 Changing diameter from 10 to 11 inches changes the projection. A fresh process can still explain
 the first result. These are synthetic, single-realization volumes. Calibration and pricing remain open.
 

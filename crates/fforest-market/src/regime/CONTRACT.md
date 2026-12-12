@@ -136,6 +136,14 @@ separate, survivors start at age one, and establishment survival is applied once
 that first year. Zero-density old identities remain in the terminal roster. A subsequent compilation can use
 the terminal state without replaying establishment.
 
+For supplied five-year terms, the compiler measures gross stem growth on the post-harvest
+records and mortality at projected size in each opening product. Surviving trees that cross
+a diameter threshold transfer their projected volume to the stored closing product. When
+routes split or merge, a common binary increment keeps the two transfer totals exactly equal.
+Age-one establishment enters accretion at that boundary, including the last boundary.
+Signed storage adjustments record the effect of packing projected survivors into the slab.
+The 701 guard checks the measured flows against independently read stocks before any adjustment.
+
 Civil year boundaries and increasing instants are explicitly mapped by the caller, not timezone-inferred.
 Actions retain unique event/step identities and explicit chronological order; harvest precedes same-boundary
 planting. Sources must be available at the knowledge time. A declared plant-by constraint cannot be replaced

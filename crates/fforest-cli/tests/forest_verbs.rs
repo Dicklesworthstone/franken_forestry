@@ -966,13 +966,27 @@ fn process_projection_and_explanation_use_the_same_physical_run() {
             .sum::<f64>()
     };
     assert!(flows("opening") > 0.0 && flows("removals") > 0.0);
+    let grown = flows("opening") - flows("removals") + flows("accretion");
+    assert!(flows("accretion") > 0.0 && flows("mortality") > 0.0);
+    assert!((flows("mortality") - grown * (1.0 - 0.98_f64.powf(0.2))).abs() < 1e-10);
+    assert_eq!(flows("reclass_in"), 0.0);
+    assert_eq!(flows("reclass_out"), 0.0);
     let residual = flows("opening") + flows("accretion")
         - flows("mortality")
         - flows("removals")
         - flows("closing");
+    // The underlying 701 check runs on the unadjusted projected flows. In
+    // addition, reconcile the signed f32 storage effect to absolute tolerance.
+    assert!(residual.abs() / flows("opening") < 1e-6);
+    let storage = flows("storage_adjustment");
+    assert!(storage.abs() < 0.001);
+    assert!((flows("accretion") - 104.303617).abs() < 1e-6);
+    assert!((flows("mortality") - 8.278913).abs() < 1e-6);
+    assert!((storage - 0.000061698).abs() < 1e-9);
+    let residual = residual + storage;
     assert!(residual.abs() < 1e-6, "volume residual {residual}");
     eprintln!(
-        "S1 at age 15, first balance in ft3/ac. Opening {:.6}, accretion {:.6}, mortality {:.6}, thin {:.6}, closing {:.6}, residual {residual:.3e}. One event over two years. Replayed {col_id}.",
+        "S1 at age 15, first balance in ft3/ac. Opening {:.6}, accretion {:.6}, mortality {:.6}, thin {:.6}, storage {storage:.9}, closing {:.6}, residual {residual:.3e}. One event over two years. Replayed {col_id}.",
         flows("opening"),
         flows("accretion"),
         flows("mortality"),

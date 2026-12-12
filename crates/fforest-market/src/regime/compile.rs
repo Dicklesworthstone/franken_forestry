@@ -23,6 +23,7 @@ use fforest_core::ids::{
     ProductEnvelopeRef, QuantityId, RealizationIdx, RealizationSetId, RegimeColumnRef, RegimeId,
     SpecHash, StandId, StandSliceRef, WorldKind,
 };
+use fforest_core::money::wide::WorkBudget;
 use fforest_core::rand;
 use fforest_core::refusal::{REF_142, REF_145, REF_146, REF_218, Refusal};
 use fforest_core::time::{CivilDate, ForestTime, GrowthCalendar};
@@ -41,14 +42,15 @@ use fforest_growth::harvest::{
     prepare_harvest,
 };
 use fforest_growth::projection::{
-    BoundFiveYearTerms, FiveYearTerms, PartialCycleLaw, StepContext,
+    BoundFiveYearTerms, FiveYearTerms, PartialCycleLaw, ProjectedTree, StepContext,
 };
 use fforest_growth::regen::{
     PlantingEntry, PlantingEvidence, PlantingLimits, PlantingRequest, PlantingSpec,
     StockClass as RegenStockClass, SurvivalTable, prepare_planting,
 };
 use fforest_growth::state::{
-    ProductVec, StandMeta, StepWitness, StockClass, TreeListKey, TreeOrigin, WorldTreeSlab,
+    ProductVec, StandMeta, StandView, StepWitness, StockClass, TreeListKey, TreeOrigin, TreeRecord,
+    WorldTreeSlab,
 };
 use fforest_landbase::LandbaseView;
 use fforest_landbase::coverage::OpeningKind;
@@ -448,6 +450,8 @@ pub struct RegimeColumn {
     pub debited_removals_cuft_ac: Vec<(ProductClass, f64)>,
     /// Per-step physical volume conservation witnesses (`BD-184` `CompiledRegimeArm` parity).
     pub step_witnesses: Vec<StepWitness>,
+    /// Signed slab packing effects (stored minus projected survivors) by closing product.
+    pub step_storage_adjustments_cuft_ac: Vec<ProductVec>,
     /// Per-step validity-box flags matching `step_witnesses` (`BD-184` `ArmRun.in_box`).
     pub step_in_box: Vec<bool>,
     /// Per-step partial-cycle flags matching `step_witnesses` (`BD-184` `ArmRun.partial_cycle`).
@@ -526,9 +530,9 @@ fn product_class_rank(p: ProductClass) -> u8 {
     }
 }
 
-fn stem_cuft_per_tree(dbh_in: f32, ht_ft: f32) -> f64 {
-    let d = f64::from(dbh_in);
-    let h = f64::from(ht_ft);
+fn stem_cuft_per_tree(dbh_in: impl Into<f64>, ht_ft: impl Into<f64>) -> f64 {
+    let d = dbh_in.into();
+    let h = ht_ft.into();
     BA_FACTOR * d * d * h * STEM_FORM_FACTOR
 }
 
@@ -819,6 +823,64 @@ pub fn slab_product_vec(slab: &WorldTreeSlab, key: &TreeListKey) -> Result<Produ
     Ok(ProductVec(vals))
 }
 
+/// Record gross growth before mortality, in each tree's opening product.
+/// Only surviving volume changes product. The stored diameter determines the
+/// destination, so a rounded diameter on a threshold agrees with the next opening.
+fn record_projection(
+    opening: &[TreeRecord],
+    projected: &[ProjectedTree],
+    stored: StandView<'_>,
+    step: &mut StepWitness,
+) -> Result<ProductVec, Refusal> {
+    if opening.len() != projected.len() || opening.len() != stored.record_ids().len() {
+        return Err(ref_218("regime.compile.projection_roster"));
+    }
+    let mut packing = ProductVec::ZERO;
+    let mut transfers = [[0.0; 6]; 6];
+    for ((before, tree), after) in opening.iter().zip(projected).zip(stored.records()) {
+        if tree.rec_id != before.rec_id || tree.rec_id != after.rec_id {
+            return Err(ref_218("regime.compile.projection_record"));
+        }
+        let from = usize::from(product_class_rank(product_for_dbh(before.dbh_in)));
+        let to = usize::from(product_class_rank(product_for_dbh(after.dbh_in)));
+        let stem = stem_cuft_per_tree(tree.dbh_in, tree.ht_ft);
+        let initial = stem_cuft_per_tree(before.dbh_in, before.ht_ft);
+        step.accretion.0[from] += (stem - initial) * f64::from(before.tpa);
+        step.mortality.0[from] += stem * tree.mortality_tpa;
+        let surviving = stem * tree.surviving_tpa;
+        if from != to {
+            transfers[from][to] += surviving;
+        }
+        // Measure f32 packing separately. Never infer a biological flow from a
+        // stock residual, even when a tiny loss rounds away in storage.
+        packing.0[to] += stem_cuft_per_tree(after.dbh_in, after.ht_ft) * f64::from(after.tpa)
+            - surviving;
+    }
+
+    // A split or merge can round the two f64 marginal sums differently.
+    // Sum the (at most 36) routes on a shared binary grid in that case.
+    // Six guard bits keep both marginals exactly representable. The original
+    // per-product 701 tolerance still applies to every independently read stock.
+    let shared = (0..6).any(|i| {
+        transfers[i].iter().filter(|&&v| v > 0.0).count() > 1
+            || transfers.iter().filter(|row| row[i] > 0.0).count() > 1
+    });
+    let largest = transfers.iter().flatten().copied().fold(0.0_f64, f64::max);
+    let quantum = (largest.next_up() - largest) * 64.0;
+    for (from, row) in transfers.iter().enumerate() {
+        for (to, &amount) in row.iter().enumerate() {
+            let volume = if shared {
+                (amount / quantum).round() * quantum
+            } else {
+                amount
+            };
+            step.reclass_out.0[from] += volume;
+            step.reclass_in.0[to] += volume;
+        }
+    }
+    Ok(packing)
+}
+
 fn eval_active_dds_multiplier(
     active_cards: &[(CardChoice, i32, Option<QtyValue>)],
     current_year: i32,
@@ -931,6 +993,9 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
     ctx: &CompileContext<'_, L>,
     ov: &StepOverride,
 ) -> Result<RegimeColumn, Refusal> {
+    if !(0.0..=1.0).contains(&ctx.growth_rates.mortality_probability_5y) {
+        return Err(ref_218("regime.compile.mortality_probability_5y"));
+    }
     let stand_footprint = match ctx.landbase.stand_footprint(stand_in.stand.clone()) {
         Known::Is(fp) => Some(fp),
         Known::Unknown(_) => None,
@@ -950,6 +1015,7 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
     let mut debited_removals: BTreeMap<u8, (ProductClass, f64)> = BTreeMap::new();
     let mut paid_samples: BTreeSet<(MeasurementId, u32, u32)> = BTreeSet::new();
     let mut step_witnesses: Vec<StepWitness> = Vec::new();
+    let mut step_storage_adjustments_cuft_ac = Vec::new();
     let mut step_in_box: Vec<bool> = Vec::new();
     let mut step_partial_cycle: Vec<bool> = Vec::new();
 
@@ -960,7 +1026,6 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
     let mut active_cards: Vec<(CardChoice, i32, Option<QtyValue>)> = Vec::new();
     let mut prior_apps: Vec<(TreatmentKind, i32, u16)> = Vec::new();
     let mut pending_retention_permille: u16 = 0;
-    let mut pending_planting: Option<(CivilDate, ForestTime, PlantingSpec)> = None;
     let mut successor = SuccessorTrigger::EndOfHorizon;
     let mut final_harvest_cuft_ac: f64 = 0.0;
 
@@ -975,35 +1040,16 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
     };
 
     for year_idx in 0..=ctx.horizon_years {
-        let opening_pv = slab_product_vec(&slab, &list_key)?;
-        let mut period_removals = ProductVec::ZERO;
-
-        // Commit any pending planting batch scheduled at `year_idx - 1` now that we are at the
-        // age-one establishment boundary (`regen::prepare_planting` semantics).
-        if let Some((planted_on, planted_at, pspec)) = pending_planting.take() {
-            let p_req = PlantingRequest {
-                context: step_ctx.clone(),
-                event: Digest32::derive(
-                    "FMT-REGIME-1/plant-event",
-                    format!("{}:{}:{}", stand_in.stand.as_str(), r.0, planted_on.year()).as_bytes(),
-                ),
-                evidence: PlantingEvidence {
-                    source: Digest32::derive("FMT-REGIME-1/plant-source", b"bd181-compile"),
-                    class: receipt.evidence(),
-                },
-                planted_at,
-                planted_on,
-                established_on: cur_date,
-                spec: pspec.clone(),
-                limits: PlantingLimits::default(),
-            };
-            let prepared = prepare_planting(&slab, p_req, ctx.survival)
-                .map_err(|_| ref_218("regime.compile.regen_prepare"))?;
-            let _report = prepared
-                .commit(&mut slab, &step_ctx)
-                .map_err(|_| ref_218("regime.compile.regen_commit"))?;
-            planting_batch_specs.push(pspec);
-        }
+        let mut step = StepWitness {
+            opening: slab_product_vec(&slab, &list_key)?,
+            accretion: ProductVec::ZERO,
+            mortality: ProductVec::ZERO,
+            removals: ProductVec::ZERO,
+            reclass_in: ProductVec::ZERO,
+            reclass_out: ProductVec::ZERO,
+            closing: ProductVec::ZERO,
+        };
+        let mut packing = ProductVec::ZERO;
 
         // Compute live stand metrics at this boundary and track G-VBOX validity.
         let metrics = stand_metrics_from_slab(
@@ -1042,9 +1088,8 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
                     if let Some(a) = metrics.age_y {
                         a == *target_age
                     } else {
-                        // Unestablished stand (before opening establishment or after clearcut
-                        // when no planting batch is already pending): allow Age(0) step in order.
-                        *target_age == 0 && pending_planting.is_none()
+                        // Unestablished stand (before opening establishment or after clearcut).
+                        *target_age == 0
                     }
                 }
                 Trigger::Date(dt) => *dt == cur_time,
@@ -1319,7 +1364,7 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
                                 * rem.removed_tpa;
                             let prod = product_for_dbh(rem.opening.dbh_in);
                             let p_idx = usize::from(product_class_rank(prod));
-                            period_removals.0[p_idx] += vol;
+                            step.removals.0[p_idx] += vol;
                             debited_removals
                                 .entry(product_class_rank(prod))
                                 .or_insert((prod, 0.0))
@@ -1365,7 +1410,7 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
                             this_harvest_vol += vol;
                             let prod = product_for_dbh(rem.opening.dbh_in);
                             let p_idx = usize::from(product_class_rank(prod));
-                            period_removals.0[p_idx] += vol;
+                            step.removals.0[p_idx] += vol;
                             debited_removals
                                 .entry(product_class_rank(prod))
                                 .or_insert((prod, 0.0))
@@ -1446,17 +1491,19 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
 
         // Batch all Plant actions firing on this date into ONE PlantingSpec in ascending
         // (SpeciesCode, step_idx) order (`B3D-WP-05b-24`, `B3D-LEAD-21e`, `B3D-WP-05a-111`).
-        if !plant_entries_here.is_empty() {
+        let pending_planting = if !plant_entries_here.is_empty() {
             plant_entries_here.sort_by_key(|e| (e.species, e.step_idx));
-            pending_planting = Some((
+            Some((
                 cur_date,
                 cur_time,
                 PlantingSpec {
                     entries: plant_entries_here,
                     site_prep: latest_site_prep.as_str().to_owned(),
                 },
-            ));
-        }
+            ))
+        } else {
+            None
+        };
 
         // Advance surviving tree records one year if more horizon remains OR a planting batch
         // must establish at the age-one boundary.
@@ -1496,15 +1543,15 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
                     ov.mortality_scale,
                 )
                 .0
-                .clamp(0.0, 0.999_999)
             };
 
             // ADR-GROW-07: apply treatment DDS response before density-dependent mortality.
             let view = slab
                 .stand(&list_key)
                 .ok_or_else(|| ref_218("regime.compile.advance_view"))?;
-            let terms: Vec<FiveYearTerms> = view
-                .records()
+            let residual: Vec<_> = view.records().collect();
+            let terms: Vec<FiveYearTerms> = residual
+                .iter()
                 .map(|rec| FiveYearTerms {
                     rec_id: rec.rec_id,
                     dds_in2: base_dds as f32,
@@ -1527,6 +1574,13 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
                 let adv = bound
                     .advance(&mut slab, &step_ctx, 1, next_time)
                     .map_err(|_| ref_218("regime.compile.growth_advance"))?;
+                packing = record_projection(
+                    &residual,
+                    &adv.projection.trees,
+                    slab.stand(&list_key)
+                        .ok_or_else(|| ref_218("regime.compile.closing_view"))?,
+                    &mut step,
+                )?;
                 step_ctx = adv.closing_context;
             } else {
                 step_ctx.from = next_time;
@@ -1536,56 +1590,46 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
             cur_time = next_time;
         }
 
-        // Record exact period conservation StepWitness: opening + accretion - mortality - removals
-        // + reclass_in - reclass_out == closing (exact per-product volume balance for BD-184).
-        let closing_pv = slab_product_vec(&slab, &list_key)?;
-        let mut accretion = ProductVec::ZERO;
-        let mut mortality = ProductVec::ZERO;
-        for p in 0..6 {
-            let net = closing_pv.0[p] - opening_pv.0[p] + period_removals.0[p];
-            if net >= 0.0 {
-                accretion.0[p] = net;
-            } else {
-                mortality.0[p] = -net;
+        // Planting enters at the age-one boundary, after retained trees grow.
+        // Include it in this closing even when there is no further iteration.
+        if let Some((planted_on, planted_at, pspec)) = pending_planting {
+            let p_req = PlantingRequest {
+                context: step_ctx.clone(),
+                event: Digest32::derive(
+                    "FMT-REGIME-1/plant-event",
+                    format!("{}:{}:{}", stand_in.stand.as_str(), r.0, planted_on.year()).as_bytes(),
+                ),
+                evidence: PlantingEvidence {
+                    source: Digest32::derive("FMT-REGIME-1/plant-source", b"bd181-compile"),
+                    class: receipt.evidence(),
+                },
+                planted_at,
+                planted_on,
+                established_on: cur_date,
+                spec: pspec.clone(),
+                limits: PlantingLimits::default(),
+            };
+            let prepared = prepare_planting(&slab, p_req, ctx.survival)
+                .map_err(|_| ref_218("regime.compile.regen_prepare"))?;
+            let report = prepared
+                .commit(&mut slab, &step_ctx)
+                .map_err(|_| ref_218("regime.compile.regen_commit"))?;
+            for cohort in report.cohorts {
+                let tree = cohort.record;
+                let class = usize::from(product_class_rank(product_for_dbh(tree.dbh_in)));
+                step.accretion.0[class] +=
+                    stem_cuft_per_tree(tree.dbh_in, tree.ht_ft) * f64::from(tree.tpa);
             }
+            planting_batch_specs.push(pspec);
         }
-        step_witnesses.push(StepWitness {
-            opening: opening_pv,
-            accretion,
-            mortality,
-            removals: period_removals,
-            reclass_in: ProductVec::ZERO,
-            reclass_out: ProductVec::ZERO,
-            closing: closing_pv,
-        });
+
+        step.closing = slab_product_vec(&slab, &list_key)?;
+        step.validate(&mut WorkBudget::default())
+            .map_err(|e| e.to_refusal())?;
+        step_witnesses.push(step);
+        step_storage_adjustments_cuft_ac.push(packing);
         step_in_box.push(boundary_in_box);
         step_partial_cycle.push(need_advance);
-    }
-
-    // Commit final-horizon establishment batch if planted at the last horizon year.
-    if let Some((planted_on, planted_at, pspec)) = pending_planting.take() {
-        let p_req = PlantingRequest {
-            context: step_ctx.clone(),
-            event: Digest32::derive(
-                "FMT-REGIME-1/plant-event",
-                format!("{}:{}:{}", stand_in.stand.as_str(), r.0, planted_on.year()).as_bytes(),
-            ),
-            evidence: PlantingEvidence {
-                source: Digest32::derive("FMT-REGIME-1/plant-source", b"bd181-compile"),
-                class: receipt.evidence(),
-            },
-            planted_at,
-            planted_on,
-            established_on: cur_date,
-            spec: pspec.clone(),
-            limits: PlantingLimits::default(),
-        };
-        let prepared = prepare_planting(&slab, p_req, ctx.survival)
-            .map_err(|_| ref_218("regime.compile.regen_prepare_final"))?;
-        let _report = prepared
-            .commit(&mut slab, &step_ctx)
-            .map_err(|_| ref_218("regime.compile.regen_commit_final"))?;
-        planting_batch_specs.push(pspec);
     }
 
     // INV-REG-4: validate any external final-harvest yield claim against cumulative debited
@@ -1678,6 +1722,7 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
         terminal_slab: slab,
         debited_removals_cuft_ac: debited_removals_vec,
         step_witnesses,
+        step_storage_adjustments_cuft_ac,
         step_in_box,
         step_partial_cycle,
     };
@@ -1712,7 +1757,7 @@ mod tests {
     };
     use fforest_growth::inventory::contrast::PhysicalCurrency;
     use fforest_growth::regen::{SurvivalRow, record_id_for};
-    use fforest_growth::state::{PackedOrigin, SiteDraw, TreatmentHistory, TreeRecord};
+    use fforest_growth::state::{PackedOrigin, SiteDraw, TreatmentHistory};
     use fforest_landbase::coverage::{
         Adjacency, AreaGis, Coverage, CoverageAtom, ExternalOpening, FaceId, FaceIncidence,
         HarvestUnit, OpeningRecord, UnitRef,
@@ -2316,9 +2361,153 @@ mod tests {
         let r2 = compile_regime_columns(&spec, &receipt, std::slice::from_ref(&stand), &ctx).unwrap();
         assert_eq!(r1.columns.len(), 2);
         for (c1, c2) in r1.columns.iter().zip(r2.columns.iter()) {
+            assert_eq!(c1.step_witnesses, c2.step_witnesses);
+            let first = c1.step_witnesses[0];
+            let residual = first.opening.0[1] - first.removals.0[1];
+            assert!(first.removals.0[1] > 0.0 && residual > 0.0);
+            assert!(first.accretion.0[1] > 0.0);
+            let expected_loss = (residual + first.accretion.0[1]) * (1.0 - 0.98_f64.powf(0.2));
+            assert!((first.mortality.0[1] - expected_loss).abs() < 1e-10);
+            assert!(c1.step_witnesses.iter().all(StepWitness::conserves));
+            for pair in c1.step_witnesses.windows(2) {
+                assert_eq!(pair[0].closing, pair[1].opening);
+            }
             assert_eq!(c1.column_ref, c2.column_ref);
             assert_eq!(c1.to_p8_bytes().unwrap(), c2.to_p8_bytes().unwrap());
             assert_eq!(c1.terminal_state, c2.terminal_state);
+        }
+    }
+
+    #[test]
+    fn graduation_transfers_survivors_without_fabricating_deaths() {
+        let editions = SimEditionTable::load_builtin().unwrap();
+        let world = sim_world();
+        let spec = make_spec(
+            vec![
+                (
+                    Trigger::Age(0),
+                    Action::Plant {
+                        species: SpeciesCode(131),
+                        tpa: 500,
+                        stock: StockClass::BareRootCmc,
+                    },
+                ),
+                (
+                    Trigger::Age(20),
+                    Action::Defer {
+                        until: Trigger::Age(25),
+                    },
+                ),
+            ],
+            SIM_EDITION_DEFAULT,
+        );
+        let receipt = legality::check(&spec, &world, &editions).unwrap();
+        let mut stand = make_stand_input("S-CLASS", TEST_CLASS, 2012, 2026, 30.0, 4.99, 70.0);
+        let key = TreeListKey {
+            realization: 0,
+            particle: 0,
+            stand: stand.stand.clone(),
+        };
+        let tree = stand
+            .opening_slab
+            .stand(&key)
+            .unwrap()
+            .records()
+            .next()
+            .unwrap();
+        let records = [4.99, 8.99, 11.99]
+            .into_iter()
+            .enumerate()
+            .map(|(i, dbh_in)| TreeRecord {
+                rec_id: tree.rec_id + i as u32,
+                dbh_in,
+                ..tree
+            })
+            .collect();
+        stand.opening_slab = WorldTreeSlab::new(vec![(key.clone(), records)]).unwrap();
+        let lb = FixtureLandbase::new(vec![(stand.stand.clone(), test_footprint("S-CLASS"))]);
+        let mut ctx = CompileContext {
+            world,
+            landbase_id: lb.id,
+            landbase: &lb,
+            calendar: test_calendar(),
+            start_year: 2026,
+            horizon_years: 1,
+            realizations: &[RealizationIdx(0)],
+            active_member: MemberId::new(TEST_MEMBER).unwrap(),
+            supports_counterfactual_covariates: true,
+            member_validity: &test_validity(&[TEST_CLASS], 0.0, 40.0),
+            growth_rates: AnnualGrowthRates::default(),
+            editions: &editions,
+            cards: &default_cards(),
+            survival: &default_survival(),
+        };
+        let live = StepOverride {
+            neutralize: Some(FluxAxis::BackgroundMortality),
+            ..StepOverride::default()
+        };
+        let compile = |ctx: &CompileContext<'_, FixtureLandbase>, ov: &StepOverride| {
+            compile_one_column_with_override(
+                &spec,
+                &receipt,
+                editions.get(&spec.edition).unwrap(),
+                &stand,
+                RealizationIdx(0),
+                ctx,
+                ov,
+            )
+            .unwrap()
+        };
+        for ov in [live, StepOverride::default()] {
+            let col = compile(&ctx, &ov);
+            let w = col.step_witnesses[0];
+            assert!(w.conserves());
+            assert_eq!(
+                w.closing,
+                slab_product_vec(&col.terminal_slab, &key).unwrap()
+            );
+            assert_eq!(w.removals, ProductVec::ZERO);
+            for (from, to) in [(5, 3), (3, 1), (1, 0)] {
+                assert!(w.accretion.0[from] > 0.0 && w.reclass_out.0[from] > 0.0);
+                assert_eq!(w.reclass_out.0[from], w.reclass_in.0[to]);
+                assert_eq!(w.mortality.0[from] == 0.0, ov.neutralize.is_some());
+                let survivor = w.opening.0[from] + w.accretion.0[from] - w.mortality.0[from];
+                assert!((w.reclass_in.0[to] - survivor).abs() < 1e-10);
+                let packing = col.step_storage_adjustments_cuft_ac[0].0[to];
+                assert!((survivor + packing - w.closing.0[to]).abs() < 1e-10);
+            }
+        }
+        // Several source classes can reach sawlog in a single supplied step.
+        ctx.growth_rates.dds_in2_5y = 2500.0;
+        let many = compile(&ctx, &StepOverride::default());
+        let w = many.step_witnesses[0];
+        assert!(w.conserves() && w.reclass_in.0[0] > 0.0);
+        assert!(w.closing.0[1..].iter().all(|&v| v == 0.0));
+        assert!([5, 3, 1].iter().all(|&i| w.reclass_out.0[i] > 0.0));
+
+        // At p=1 there are no survivors to reclassify. No clipping to 0.999999.
+        ctx.growth_rates.mortality_probability_5y = 1.0;
+        let loss = compile(&ctx, &StepOverride::default()).step_witnesses[0];
+        assert_eq!(loss.closing, ProductVec::ZERO);
+        assert_eq!(loss.reclass_in, ProductVec::ZERO);
+        assert_eq!(loss.reclass_out, ProductVec::ZERO);
+        assert!(loss.mortality.0[5] > loss.opening.0[5]);
+
+        // A small real loss can be below the resolution of stored tree density.
+        ctx.growth_rates.dds_in2_5y = 0.0;
+        ctx.growth_rates.height_increment_ft_5y = 0.0;
+        ctx.growth_rates.mortality_probability_5y = 1e-10;
+        let small = compile(&ctx, &StepOverride::default());
+        let w = small.step_witnesses[0];
+        assert_eq!(w.opening, w.closing);
+        assert_eq!(w.accretion, ProductVec::ZERO);
+        assert!(w.mortality.0[1] > 0.0);
+        assert!(small.step_storage_adjustments_cuft_ac[0].0[1] > 0.0);
+        for p in [-0.01, 1.01, f64::NAN] {
+            ctx.growth_rates.mortality_probability_5y = p;
+            let err = compile_regime_columns(&spec, &receipt, std::slice::from_ref(&stand), &ctx)
+                .unwrap_err();
+            assert_eq!(err.code(), REF_218);
         }
     }
 
@@ -2973,6 +3162,27 @@ mod tests {
         assert_eq!(recs.len(), 2);
         assert_eq!(recs[0].species, 111);
         assert_eq!(recs[1].species, 131);
+
+        // Even a planting at the last requested boundary must appear in the
+        // witness closing on the age-one slab. No second year of growth.
+        let established = slab_product_vec(&col.terminal_slab, &key).unwrap();
+        assert!(established.0[5] > 0.0);
+        assert_eq!(col.step_witnesses[0].accretion, established);
+        assert_eq!(col.step_witnesses[1].opening, established);
+        let terminal = CompileContext {
+            world: ctx.world.clone(),
+            calendar: ctx.calendar.clone(),
+            active_member: ctx.active_member.clone(),
+            horizon_years: 0,
+            ..ctx
+        };
+        let last = compile_regime_columns(&spec, &receipt, std::slice::from_ref(&stand), &terminal)
+            .unwrap();
+        let end = &last.columns[0];
+        assert_eq!(end.step_witnesses.len(), 1);
+        assert_eq!(end.step_witnesses[0].closing, established);
+        assert_eq!(end.step_witnesses[0].accretion, established);
+        assert_eq!(end.terminal_state, col.terminal_state);
 
         let plant_hist: Vec<_> = col
             .terminal_meta

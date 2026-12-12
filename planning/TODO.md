@@ -3,6 +3,28 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Stand accounting and alternatives on 2026-12-11
+
+- [x] Check the queue at `423ca2e`. No ready work. The existing example has 2% five-year
+  mortality and reports zero loss. The compiler splits the net balance by sign.
+- [ ] **ff-wp-05-5uf.5** Measure the physical flows.
+  - [x] Reproduce the missing mortality and late establishment on the original compiler.
+    Two of 18 compiler tests failed. Add three simultaneous diameter crossings and a
+    many-to-one transfer. Keep net production separate from changes in product mix.
+  - [x] Use the residual trees after harvest. Separate projected gross growth, mortality
+    at grown size, paired transfers and signed storage adjustments.
+  - [x] Commit establishment at age one before recording the closing volume. Check the
+    last balance against both species in the terminal slab.
+  - [x] Check the unchanged 701 guard, neutralized mortality, harvest, exact transfer
+    pairing, projection and cold explanation. First pass had 144 market and 104 CLI tests.
+  - [ ] Check complete mortality, sub-storage losses and invalid probabilities. Run the
+    complete market and CLI regression suites with the final arithmetic.
+- [ ] Compare thinning with leaving the same stand unthinned for two years.
+  - [ ] Reuse one cut, stand, horizon and realization. Check both legal specifications,
+    project, save and reopen each. Show the change in standing and removed volume.
+  - [ ] Confirm the old result remains readable and unchanged. Keep assumptions explicit.
+- [ ] Repeat the structural checks, retain outputs, verify the graph and mirror local refs.
+
 ## Forest commands on 2026-12-11
 
 The nine M0 forest commands landed in `f1b55cc`. They use supplied synthetic inputs. This is a

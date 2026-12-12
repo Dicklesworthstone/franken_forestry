@@ -147,7 +147,7 @@ pub(super) struct Run {
     pub details: Value,
     pub digest: Digest32,
 }
-fn witness(w: &StepWitness) -> Result<Value, Failure> {
+fn witness(w: &StepWitness, storage: &ProductVec) -> Result<Value, Failure> {
     w.validate(&mut WorkBudget::default())
         .map_err(|e| Failure::from(e.to_refusal()))?;
     let vector = |v: &ProductVec| Value::Array(v.0.iter().map(Canonical::to_value).collect());
@@ -158,6 +158,7 @@ fn witness(w: &StepWitness) -> Result<Value, Failure> {
         ("removals", vector(&w.removals)),
         ("reclass_in", vector(&w.reclass_in)),
         ("reclass_out", vector(&w.reclass_out)),
+        ("storage_adjustment", vector(storage)),
         ("closing", vector(&w.closing)),
     ]);
     let id = Digest32::derive(
@@ -437,10 +438,14 @@ pub(super) fn run(
         .columns
         .try_into()
         .map_err(|_: Vec<RegimeColumn>| bad("expected one physical column"))?;
+    if column.step_witnesses.len() != column.step_storage_adjustments_cuft_ac.len() {
+        return Err(bad("step and storage adjustment counts differ"));
+    }
     let witnesses = column
         .step_witnesses
         .iter()
-        .map(witness)
+        .zip(&column.step_storage_adjustments_cuft_ac)
+        .map(|(step, storage)| witness(step, storage))
         .collect::<Result<Vec<_>, _>>()?;
     if witnesses.is_empty() {
         return Err(bad("no step witnesses"));

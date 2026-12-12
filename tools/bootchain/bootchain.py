@@ -24,6 +24,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from typing import Any
 
 # Isolated mode (`python3 -I`) omits the script directory from sys.path.
@@ -140,7 +141,7 @@ def receipt_info_sets_hex(info_set_digests: list[str]) -> str:
     verify_vectors()
     sorted_unique = sorted(set(info_set_digests))
     for h in sorted_unique:
-        if not _HEX64_RE.match(h):
+        if not _HEX64_RE.fullmatch(h):
             raise ref218("bootchain.receipt.bad_info_set", f"invalid digest {h!r}")
     return derive_key_hex(CTX_INFO, encode_bytes(sorted_unique))
 
@@ -148,7 +149,7 @@ def receipt_info_sets_hex(info_set_digests: list[str]) -> str:
 def receipt_manifest_hex(head_seq: int, head_hex: str, info_sets_hex: str) -> str:
     """BLAKE3 derive_key('FMT-BOOTCHAIN-1/receipt') over P-8 [head_seq, head, info_sets]."""
     verify_vectors()
-    if not _HEX64_RE.match(head_hex) or not _HEX64_RE.match(info_sets_hex):
+    if not _HEX64_RE.fullmatch(head_hex) or not _HEX64_RE.fullmatch(info_sets_hex):
         raise ref218("bootchain.receipt.bad_digest", "head and info_sets must be 64-hex")
     payload = encode_bytes([head_seq, head_hex, info_sets_hex])
     return derive_key_hex(CTX_RECEIPT, payload)
@@ -169,7 +170,7 @@ def encode_git_receive_token(
     Never performs Ed25519 signing; caller passes signature bytes returned by remote hook
     (or synthetic fixture bytes for offline golden/manifest-binding tests).
     """
-    if not _HEX64_RE.match(manifest_hex) or not _HEX64_RE.match(key_id_hex):
+    if not _HEX64_RE.fullmatch(manifest_hex) or not _HEX64_RE.fullmatch(key_id_hex):
         raise ref218("bootchain.token.hex", "manifest and key_id must be 64-hex")
     if not _COMMIT_HEX_RE.match(commit_id):
         raise ref218("bootchain.token.commit_id", "commit_id must be 40- or 64-char lower hex")
@@ -250,16 +251,16 @@ def validate_record_sans_world(
             "bootchain.record.keys",
             f"record keys mismatch: got {sorted(rec.keys())}",
         )
-    if not isinstance(rec["question"], str) or not _HEX64_RE.match(rec["question"]):
+    if not isinstance(rec["question"], str) or not _HEX64_RE.fullmatch(rec["question"]):
         raise ref218("bootchain.record.question", "question must be 64-hex")
-    if not isinstance(rec["info_set"], str) or not _HEX64_RE.match(rec["info_set"]):
+    if not isinstance(rec["info_set"], str) or not _HEX64_RE.fullmatch(rec["info_set"]):
         raise ref218("bootchain.record.info_set", "info_set must be 64-hex")
     if rec["rule"] not in ("Strict", "Availability"):
         raise ref218("bootchain.record.rule", f"invalid rule {rec['rule']!r}")
     if not isinstance(rec["baselines"], list):
         raise ref218("bootchain.record.baselines", "baselines must be an array")
     for b in rec["baselines"]:
-        if not isinstance(b, str) or not _HEX64_RE.match(b):
+        if not isinstance(b, str) or not _HEX64_RE.fullmatch(b):
             raise ref218("bootchain.record.baseline_hex", f"bad baseline digest {b!r}")
 
     # Validate segment.correction matches Rust CorrectionTag canonical schema
@@ -278,7 +279,7 @@ def validate_record_sans_world(
     if corr["kind"] == "Corrected" and (
         set(corr.keys()) != {"correction", "kind"}
         or not isinstance(corr.get("correction"), str)
-        or not _HEX64_RE.match(corr["correction"])
+        or not _HEX64_RE.fullmatch(corr["correction"])
     ):
         raise ref218(
             "bootchain.record.segment_correction",
@@ -347,7 +348,49 @@ def validate_record_sans_world(
 
 
 def is_baseline_author(author: Any) -> bool:
-    return isinstance(author, dict) and list(author.keys()) == ["Baseline"]
+    """Recognize the same two comparator principals as fforest-verify."""
+    if not isinstance(author, dict) or not ({"Baseline", "Reference"} & author.keys()):
+        return False
+    tag = "Baseline" if "Baseline" in author else "Reference"
+    keys = {"id"} if tag == "Baseline" else {"institution", "series"}
+    fields = author[tag]
+    if (len(author) != 1 or not isinstance(fields, dict) or fields.keys() != keys
+            or any(not isinstance(v, str) or not v or v != v.strip()
+                   or any(unicodedata.category(c) == "Cc" for c in v)
+                   for v in fields.values())):
+        raise ref218("bootchain.record.author", f"invalid {tag} principal")
+    return True
+
+
+# Only comparators enter this index, never candidates or later records.
+_Baselines = dict[str, tuple[int, dict[str, Any]]]
+
+
+def _check_baselines(rec: dict[str, Any], earlier: _Baselines, where: str) -> bool:
+    if is_baseline_author(rec["author"]):
+        if rec["baselines"]:
+            raise ref218(f"{where}.self_ref", "a baseline cannot cite other baselines")
+        return True
+    if not rec["baselines"]:
+        raise ref218(f"{where}.no_baseline", "forecast lacks same-batch baseline (INV-FCST-4)")
+    for digest in rec["baselines"]:
+        if digest not in earlier:
+            raise ref218(f"{where}.baseline_batch", f"{digest} is not an earlier baseline in this batch")
+        if earlier[digest][1]["info_set"] != rec["info_set"]:
+            raise ref218(f"{where}.baseline_info", "baseline info_set mismatch")
+    return False
+
+
+def _check_info_set(info_dir: Path, digest: str, allowed: set[str] | None, where: str) -> None:
+    path = info_dir / f"{digest}.json"
+    if not path.is_file():
+        raise ref218(f"{where}.info_missing", f"missing {path.name}")
+    raw = path.read_bytes()
+    values = decode_strict(raw)
+    if not isinstance(values, list):
+        raise ref218(f"{where}.info_type", "info set must be array")
+    if encode_info_set(values, allowed_bd115=allowed) != (digest, raw):
+        raise ref218(f"{where}.info_digest", "info_set rehash mismatch")
 
 
 def _read_existing_chain(chain_path: Path) -> list[tuple[bytes, dict[str, Any], str]]:
@@ -386,34 +429,25 @@ def append_batch(
         computed, raw = encode_info_set(shas, allowed_bd115=allowed_bd115)
         if computed != expected_hex:
             raise ref218("bootchain.info_set.mismatch", f"{computed} != {expected_hex}")
-        info_payloads[computed] = raw
+        path = info_dir / f"{computed}.json"
+        if path.exists():
+            if not path.is_file() or path.read_bytes() != raw:
+                raise ref218("bootchain.info_set.mismatch", f"existing bytes differ for {computed}")
+        else:
+            info_payloads[computed] = raw
 
-    batch_baselines: dict[str, str] = {}  # line_digest -> info_set_hex
+    checked_info = set(info_sets_map)
+    batch_baselines: _Baselines = {}
     new_lines: list[bytes] = []
     new_digests: list[str] = []
 
     for rec in records:
         validate_record_sans_world(rec, ids_table=ids_table)
         iset = rec["info_set"]
-        if iset not in info_payloads and not (info_dir / f"{iset}.json").is_file():
-            raise ref218("bootchain.info_set.missing", f"missing info set {iset}")
-        if is_baseline_author(rec["author"]):
-            if rec["baselines"]:
-                raise ref218("bootchain.baseline.self_ref", "baseline line should not require prior baselines")
-        else:
-            if not rec["baselines"]:
-                raise ref218("bootchain.baseline.required", "forecast lacks same-transaction baseline (INV-FCST-4)")
-            for b_dig in rec["baselines"]:
-                if b_dig not in batch_baselines:
-                    raise ref218(
-                        "bootchain.baseline.not_same_batch",
-                        f"baseline {b_dig} is not an earlier line in batch {batch_num}",
-                    )
-                if batch_baselines[b_dig] != iset:
-                    raise ref218(
-                        "bootchain.baseline.info_set_mismatch",
-                        f"baseline {b_dig} has info_set {batch_baselines[b_dig]} != {iset}",
-                    )
+        if iset not in checked_info:
+            _check_info_set(info_dir, iset, allowed_bd115, "bootchain.info_set")
+            checked_info.add(iset)
+        comparator = _check_baselines(rec, batch_baselines, f"bootchain.line_{seq}")
         rec_bytes = encode_bytes(rec)
         line_obj = {
             "body": {"Forecast": {"batch": batch_num, "record": rec_bytes.hex()}},
@@ -422,8 +456,8 @@ def append_batch(
         }
         line_bytes = encode_bytes(line_obj)
         dig = line_digest_hex(line_bytes)
-        if is_baseline_author(rec["author"]):
-            batch_baselines[dig] = iset
+        if comparator:
+            batch_baselines[dig] = (seq, rec)
         new_lines.append(line_bytes)
         new_digests.append(dig)
         prev = dig
@@ -431,7 +465,8 @@ def append_batch(
 
     info_dir.mkdir(parents=True, exist_ok=True)
     for hx, raw in info_payloads.items():
-        (info_dir / f"{hx}.json").write_bytes(raw)
+        with (info_dir / f"{hx}.json").open("xb") as fh:
+            fh.write(raw)
     chain_path.parent.mkdir(parents=True, exist_ok=True)
     with chain_path.open("ab") as fh:
         for lb in new_lines:
@@ -511,8 +546,9 @@ def verify_chain(
     allowed_bd115: set[str] | None = None,
     ids_table: dict[str, dict[str, str]] | None = None,
     expected_head: str | None = None,
+    require_pairable: bool = False,
 ) -> dict[str, Any]:
-    """Run all 8 BD-116 §7 verifier checks plus FFOREST-REF-225 late-receipt reporting."""
+    """Check BD-116 §7 integrity and report incompatible pairs and late receipts."""
     verify_vectors()
     raw = chain_path.read_bytes()
     if not raw:
@@ -540,7 +576,8 @@ def verify_chain(
         parsed_lines.append((idx, obj, dig))
         expected_prev = dig
 
-    batch_lines: dict[int, dict[str, str]] = {}  # batch -> {line_digest: info_set}
+    batch_baselines: dict[int, _Baselines] = {}
+    unpairable_224: list[dict[str, Any]] = []
     forecasts: list[dict[str, Any]] = []
     receipts: list[dict[str, Any]] = []
     since_info_sets: list[str] = []
@@ -570,27 +607,23 @@ def verify_chain(
 
             # 6. info/<hex>.json exists, is strict P-8 sorted unique sha256s, and rehashes.
             iset_hex = rec["info_set"]
-            iset_path = info_dir / f"{iset_hex}.json"
-            if not iset_path.is_file():
-                raise ref218(f"bootchain.line_{idx}.info_missing", f"missing {iset_path.name}")
-            iset_raw = iset_path.read_bytes()
-            iset_vals = decode_strict(iset_raw)
-            if not isinstance(iset_vals, list):
-                raise ref218(f"bootchain.line_{idx}.info_type", "info set must be array")
-            recomputed_hex, recomputed_raw = encode_info_set(iset_vals, allowed_bd115=allowed_bd115)
-            if recomputed_raw != iset_raw or recomputed_hex != iset_hex:
-                raise ref218(f"bootchain.line_{idx}.info_digest", "info_set rehash mismatch")
+            where = f"bootchain.line_{idx}"
+            _check_info_set(info_dir, iset_hex, allowed_bd115, where)
 
-            # 7. Every baseline names an earlier line of the same batch with matching info_set.
-            seen_in_batch = batch_lines.setdefault(batch, {})
-            if not is_baseline_author(rec["author"]) and not rec["baselines"]:
-                raise ref218(f"bootchain.line_{idx}.no_baseline", "forecast lacks same-batch baseline")
-            for b_dig in rec["baselines"]:
-                if b_dig not in seen_in_batch:
-                    raise ref218(f"bootchain.line_{idx}.baseline_batch", f"baseline {b_dig} not earlier in batch")
-                if seen_in_batch[b_dig] != iset_hex:
-                    raise ref218(f"bootchain.line_{idx}.baseline_info", "baseline info_set mismatch")
-            seen_in_batch[dig] = iset_hex
+            # 7. Check the links before evaluating the comparisons. Historical
+            # chains can be intact even when a pair cannot be scored together.
+            earlier = batch_baselines.setdefault(batch, {})
+            if _check_baselines(rec, earlier, where):
+                earlier[dig] = (idx, rec)
+            for cited in rec["baselines"]:
+                base_seq, baseline = earlier[cited]
+                mismatches = [key for key in ("question", "scoring")
+                              if encode_bytes(rec[key]) != encode_bytes(baseline[key])]
+                if mismatches:
+                    unpairable_224.append({
+                        "code": "FFOREST-REF-224", "exit": 3, "seq": idx,
+                        "baseline_seq": base_seq, "mismatches": mismatches,
+                    })
             since_info_sets.append(iset_hex)
             forecasts.append(
                 {
@@ -668,8 +701,16 @@ def verify_chain(
             f"head digest {digests[-1]} != pinned {expected_head}",
         )
 
+    if require_pairable and unpairable_224:
+        pair = unpairable_224[0]
+        raise RefusalError(
+            224, 3, f"bootchain.line_{pair['seq']}.baseline",
+            f"baseline at line {pair['baseline_seq']} differs in {', '.join(pair['mismatches'])}",
+        )
+
     return {
         "forecasts": len(forecasts),
+        "unpairable_224": unpairable_224,
         "head_digest": digests[-1],
         "head_seq": len(digests) - 1,
         "ineligible_225": ineligible_225,
@@ -1315,6 +1356,70 @@ def _selftest_cases() -> dict[str, Any]:
             for ln in (d / "golden.ndjson").read_bytes().splitlines():
                 assert tuple(decode_strict(ln).keys()) == ("body", "prev", "seq")
 
+    def replay_baseline_authors_and_pairing() -> None:
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            build_golden_bundle(d)
+            chain, info = d / "golden.ndjson", d / "info"
+            lines = chain.read_bytes().splitlines()
+            base, candidate = [decode_strict(bytes.fromhex(decode_strict(line)["body"]["Forecast"]["record"]))
+                               for line in lines[:2]]
+            assert verify_chain(chain, info)["unpairable_224"] == [{
+                "code": "FFOREST-REF-224", "exit": 3, "seq": 4, "baseline_seq": 2,
+                "mismatches": ["question", "scoring"],
+            }]
+            _expect_refusal(lambda: verify_chain(chain, info, require_pairable=True), 224)
+            _expect_refusal(lambda: verify_chain(chain, info, expected_head=ZERO_DIGEST, require_pairable=True), 218)
+
+            # Use a valid prev and seq so each refusal exercises the link itself.
+            prior = line_digest_hex(lines[1])
+            trial = d / "trial.ndjson"
+
+            def add_third(record: dict[str, Any]) -> None:
+                body = {"Forecast": {"batch": 0, "record": encode_bytes(record).hex()}}
+                third = encode_bytes({"body": body, "prev": prior, "seq": 2})
+                trial.write_bytes(b"\n".join([*lines[:2], third]) + b"\n")
+
+            for bad in (
+                dict(candidate, baselines=[prior]),
+                dict(base, baselines=candidate["baselines"]),
+                dict(base, author={"Baseline": {}}),
+                dict(base, author={"Baseline": {"id": " invalid"}}),
+                dict(base, author={"Reference": {"institution": "a", "series": "x\ny"}}),
+            ):
+                add_third(bad)
+                _expect_refusal(lambda: verify_chain(trial, info), 218)
+
+            for field, value in (("question", ZERO_DIGEST),
+                                 ("scoring", {"Crps": {"span": {"Constant": 30}, "weights": "Equal"}})):
+                add_third(dict(candidate, **{field: value}))
+                pairs = verify_chain(trial, info)["unpairable_224"]
+                assert len(pairs) == 1 and pairs[0]["mismatches"] == [field]
+                _expect_refusal(lambda: verify_chain(trial, info, require_pairable=True), 224)
+
+            reference = dict(base, author={"Reference": {"institution": "agency", "series": "prices"}})
+            target = d / "reference.ndjson"
+            digest, = append_batch(d / "preview", info, 0, [reference], {})
+            append_batch(target, info, 0, [reference, dict(candidate, baselines=[digest])], {})
+            assert verify_chain(target, info, require_pairable=True)["unpairable_224"] == []
+
+    def append_checks_reused_inputs() -> None:
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            build_golden_bundle(d)
+            chain, info = d / "golden.ndjson", d / "info"
+            before = chain.read_bytes()
+            line = decode_strict(before.splitlines()[0])
+            base = decode_strict(bytes.fromhex(line["body"]["Forecast"]["record"]))
+            digest = base["info_set"]
+            path = info / f"{digest}.json"
+            inputs = decode_strict(path.read_bytes())
+            _expect_refusal(lambda: append_batch(chain, info, 2, [base], {}, allowed_bd115=set()), 218)
+            path.write_bytes(b"[]")
+            _expect_refusal(lambda: append_batch(chain, info, 2, [base], {}), 218)
+            _expect_refusal(lambda: append_batch(chain, info, 2, [base], {digest: inputs}), 218)
+            assert path.read_bytes() == b"[]" and chain.read_bytes() == before
+
     def baseline_same_batch_same_info() -> None:
         with tempfile.TemporaryDirectory() as td:
             d = Path(td)
@@ -1492,6 +1597,8 @@ def _selftest_cases() -> dict[str, Any]:
         "seq0_prev_zero": seq0_prev_zero,
         "bootrecord_is_hex": bootrecord_is_hex,
         "bootline_key_order": bootline_key_order,
+        "replay_baseline_authors_and_pairing": replay_baseline_authors_and_pairing,
+        "append_checks_reused_inputs": append_checks_reused_inputs,
         "baseline_same_batch_same_info": baseline_same_batch_same_info,
         "receipt_binds_head": receipt_binds_head,
         "question_id_context": question_id_context,
@@ -1526,6 +1633,8 @@ def main(argv: list[str] | None = None) -> int:
     p_ver.add_argument("--bd115-receipts", type=Path)
     p_ver.add_argument("--ids-csv", type=Path)
     p_ver.add_argument("--expected-head")
+    p_ver.add_argument("--require-pairable", action="store_true",
+                       help="refuse mismatched questions or scoring rules (FFOREST-REF-224)")
 
     p_ad = sub.add_parser("archive-drill", help="Run exact F-pivot archive drill")
     p_ad.add_argument("--archive-dir", required=True, type=Path)
@@ -1574,6 +1683,7 @@ def main(argv: list[str] | None = None) -> int:
                 allowed_bd115=allowed,
                 ids_table=ids_tbl,
                 expected_head=args.expected_head,
+                require_pairable=args.require_pairable,
             )
             print(encode_str(res))
             return 0

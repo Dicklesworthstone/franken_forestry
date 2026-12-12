@@ -824,6 +824,15 @@ Pass that file in place of the sample. Use integer cents or the string `"exclude
 carry. To select other columns, append their two `COL-…` IDs in order and key the two residual
 values to those IDs. The saved opening, realization, currency and horizon must match.
 
+The two prices reverse the ranking in the saved 49-year example. The thinned stand earns
+its ChipNSaw payment up front on 974 ft³/ac. The unthinned stand sells 5,169 ft³/ac of
+ChipNSaw in 2041, so a higher quote helps it more, even after discounting.
+
+| ChipNSaw price per 100 ft³ | Thinned PV/ac | Unthinned PV/ac | Thinned minus unthinned |
+|---|---:|---:|---:|
+| $45 | $1,223.03 | $889.44 | +$333.59 |
+| $120 | $1,953.67 | $2,754.38 | −$800.71 |
+
 Amounts are nominal, pre-tax, unlevered USD per acre. The two totals and their signed
 difference are strings in cents. Each total discounts operating payments and the residual
 together before rounding. Separately rounded components can differ by one cent.
@@ -878,6 +887,13 @@ return diagnostics and a nonzero exit. The same array works with `archive-drill 
 Keep the array with the corresponding chain and source evidence. Later exports can change when
 a publisher revises a release. The array checks membership only. Proving availability at forecast
 time still requires a witness.
+
+Add `--require-pairable` to `verify` before comparing scores. Every forecast must cite
+an earlier baseline or reference in its batch with the same information set. Ordinary
+verification also lists differences in question or scoring rule under `unpairable_224`.
+The frozen example illustrates why this matters. Its PPI forecast at sequence 4 cites the
+BCTS auction baseline at sequence 2. The chain is intact, but both fields differ, so
+`--require-pairable` returns FFOREST-REF-224 (exit 3).
 
 To try the handoff without publisher access, run
 `python3 -I -m unittest discover -s tools/week1 -k BootstrapInputsTests -v`. This captures three

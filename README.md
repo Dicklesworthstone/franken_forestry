@@ -765,8 +765,16 @@ for `forest regime explain`. The compiler needs matching response cards for the 
 
 `forest inventory cut`, `forest inventory assimilate`, `forest regime check` and `forest regime compile`
 write unless you pass `--dry-run`. Assimilation appends evidence to CELL-EVID. A preview gives the
-same IDs only with the same clock, head and inputs. Rebuilding the cut checks what was recorded.
-Updating the stand distribution from those observations is still open.
+same IDs only with the same clock, head and inputs. The append clock must be strictly later than
+the selected cut because the cut includes observations recorded at its exact timestamp.
+
+To check a saved inventory without writing, repeat `forest inventory cut --as-of <timestamp>`
+with the same store and world and add `--dry-run --json`. Compare `evidence_cut` with the saved ID.
+`payload.event_count` counts visible growth records, including corrections.
+`payload.verified_event_bodies` counts distinct stored observation bodies. Two records can share one
+body. A missing, corrupt or malformed visible body stops replay with refusal 218. A later body
+doesn't affect the earlier cut. These checks cover the evidence records themselves. They do not
+validate referenced field files or update the stand distribution.
 
 To repeat the [process tests](crates/fforest-cli/tests/forest_verbs.rs), run
 `cargo test -j 2 --locked -p fforest-cli --test forest_verbs process_ -- --nocapture`

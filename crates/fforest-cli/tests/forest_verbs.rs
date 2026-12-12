@@ -798,6 +798,10 @@ fn stage_regime(dir: &TestDir, spec: &RegimeSpec) -> String {
 // Fresh process for every call, with the same isolated store. The storage marker
 // exercises test-only admission, not host qualification.
 fn process(dir: &TestDir, argv: &[&str], world: &str) -> Output {
+    process_at(dir, argv, world, "1767225601000000")
+}
+
+fn process_at(dir: &TestDir, argv: &[&str], world: &str, clock: &str) -> Output {
     let args = ["forest"]
         .into_iter()
         .chain(argv.iter().copied())
@@ -811,7 +815,7 @@ fn process(dir: &TestDir, argv: &[&str], world: &str) -> Output {
         None,
         &[
             ("FFOREST_STORAGE_EVIDENCE", Some(marker.as_str())),
-            ("FFOREST_LEDGER_CLOCK_US", Some("1767225601000000")),
+            ("FFOREST_LEDGER_CLOCK_US", Some(clock)),
             ("FFOREST_PRINCIPAL", None),
             ("FFOREST_CARDS", None),
         ],
@@ -1548,6 +1552,309 @@ fn process_assimilation_reproduces_the_committed_cut() {
     eprintln!(
         "Rebuilt cut {} from two committed CELL-EVID records. The preview matched and the stale cut was refused.",
         p.get("new_cut").unwrap().as_str().unwrap()
+    );
+}
+
+fn inventory_event(dir: &TestDir, tag: u8) -> (PathBuf, PathBuf) {
+    let bytes = fmt_belief::encode(&Evidence::Disturbance {
+        event: EventRef(Digest32([tag; 32])),
+    })
+    .unwrap();
+    let input = dir.path().join(format!("event-{tag}.json"));
+    fs::write(&input, &bytes).unwrap();
+    let cas = fforest_ledger::cas::CasStore::open(dir.path()).unwrap();
+    (
+        input,
+        cas.object_path(fforest_core::cas::root(&bytes).unwrap()),
+    )
+}
+
+#[test]
+fn process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair() {
+    let dir = TestDir::new("body");
+    setup_store(&dir);
+    let cut = |t: &str| {
+        process(
+            &dir,
+            &["inventory", "cut", "--as-of", t, "--dry-run"],
+            SHADOW,
+        )
+    };
+    let initial = successful(process(
+        &dir,
+        &["inventory", "cut", "--as-of", "1767225600000000"],
+        SHADOW,
+    ));
+    let append = |prior: &Value, file: &Path, time| {
+        let id = prior.get("evidence_cut").unwrap().as_str().unwrap();
+        process_at(
+            &dir,
+            &[
+                "inventory",
+                "assimilate",
+                "--cut",
+                id,
+                "--evidence",
+                file.to_str().unwrap(),
+            ],
+            SHADOW,
+            time,
+        )
+    };
+    let (first, _) = inventory_event(&dir, 11);
+    let one = successful(append(&initial, &first, "1767225601000000"));
+    let (second, body) = inventory_event(&dir, 12);
+    let two = successful(append(&one, &second, "1767225602000000"));
+    let healthy = store_contents(dir.path());
+    let backup = dir.path().join("held-body");
+    fs::rename(&body, &backup).unwrap();
+    let missing = store_contents(dir.path());
+    assert_refusal(&cut("1767225602000000"), 218, 8);
+    assert_refusal(&append(&two, &first, "1767225603000000"), 218, 8);
+    assert_eq!(
+        successful(cut("1767225601000000")).get("evidence_cut"),
+        one.get("evidence_cut")
+    );
+    assert_eq!(store_contents(dir.path()), missing);
+    fs::rename(&backup, &body).unwrap();
+    let original = fs::read(&body).unwrap();
+    let mut changed = original.clone();
+    *changed.last_mut().unwrap() ^= 1;
+    fs::write(&body, changed).unwrap();
+    let damaged = store_contents(dir.path());
+    assert_refusal(&cut("1767225602000000"), 218, 8);
+    assert_eq!(store_contents(dir.path()), damaged);
+    fs::write(&body, original).unwrap();
+    assert_eq!(
+        successful(cut("1767225602000000")).get("evidence_cut"),
+        two.get("evidence_cut")
+    );
+    assert_eq!(store_contents(dir.path()), healthy);
+}
+
+#[test]
+fn process_evidence_equal_clock_cannot_invalidate_prior_cut() {
+    let dir = TestDir::new("equal-clock");
+    let prior = supply_stand(&dir, "Sim", 12.0);
+    let (input, _) = inventory_event(&dir, 1);
+    let argv = [
+        "inventory",
+        "assimilate",
+        "--cut",
+        &prior,
+        "--evidence",
+        input.to_str().unwrap(),
+    ];
+    let mut dry = argv.to_vec();
+    dry.push("--dry-run");
+    let before = store_contents(dir.path());
+    for args in [&dry[..], &argv[..]] {
+        assert_refusal(
+            &process_at(&dir, args, SIM_WORLD, "1767225600000000"),
+            110,
+            2,
+        );
+    }
+    assert_eq!(store_contents(dir.path()), before);
+    successful(process(&dir, &argv, SIM_WORLD));
+    let old = successful(process(
+        &dir,
+        &[
+            "inventory",
+            "cut",
+            "--as-of",
+            "1767225600000000",
+            "--dry-run",
+        ],
+        SIM_WORLD,
+    ));
+    assert_eq!(
+        old.get("evidence_cut").unwrap().as_str(),
+        Some(prior.as_str())
+    );
+}
+
+#[test]
+fn process_evidence_batch_enforces_the_single_item_guards_before_any_append() {
+    let dir = TestDir::new("guard");
+    let prior = supply_stand(&dir, "Sim", 12.0);
+    let file = dir.path().join("batch.json");
+    for (kind, code) in [("CachedProjection", 706), ("FvsOutput", 709)] {
+        let batch = Value::Array(vec![
+            Evidence::Disturbance {
+                event: EventRef(Digest32([23; 32])),
+            }
+            .to_value(),
+            obj([("kind", Value::str(kind))]),
+        ]);
+        fs::write(&file, canonical::encode(&batch).unwrap()).unwrap();
+        let before = store_contents(dir.path());
+        let out = process(
+            &dir,
+            &[
+                "inventory",
+                "assimilate",
+                "--cut",
+                &prior,
+                "--evidence",
+                file.to_str().unwrap(),
+            ],
+            SIM_WORLD,
+        );
+        assert_refusal(&out, code, 3);
+        assert_eq!(store_contents(dir.path()), before);
+    }
+}
+
+#[test]
+fn process_evidence_cut_rejects_a_valid_cas_object_with_the_wrong_schema() {
+    use fforest_ledger::ledger::LedgerRecord;
+    use fforest_ledger::ledger::store::StorageModel;
+
+    let dir = TestDir::new("bad-schema");
+    setup_store(&dir);
+    let mut journal = CellJournal::open(
+        dir.path(),
+        CELL_EVID,
+        sim_world_obj(),
+        StoreOptions {
+            storage_model: StorageModel::RecordedExt4LinuxX86_64 {
+                evidence: Digest32([0xee; 32]),
+            },
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let head = journal.genesis().unwrap();
+    let mut cas = fforest_ledger::cas::CasStore::open(dir.path()).unwrap();
+    let body = cas.put_bytes(br#"{"Disturbance":{}}"#).unwrap().root;
+    let t = ForestTime::from_micros(1767225600000000);
+    let record = LedgerRecord {
+        cell: CELL_EVID,
+        epoch: head.epoch(),
+        seq: 1,
+        prev: head.digest(),
+        body,
+        cites: vec![],
+        kind: RecordKind::Custom(CUSTOM_GROWTH_EVIDENCE),
+        author: None,
+        recorded: TimeBounds::new(
+            t,
+            t,
+            TimeEvidence {
+                source: TimeSource::HostClock,
+                receipt: None,
+            },
+        )
+        .unwrap(),
+    };
+    let anchor = journal.anchor().unwrap();
+    journal
+        .append(head.expected(), &anchor, &[record], |_| Ok(()))
+        .unwrap();
+    journal.verify().unwrap();
+    let before = store_contents(dir.path());
+    let out = process(
+        &dir,
+        &["inventory", "cut", "--as-of", "1767225600000000"],
+        SIM_WORLD,
+    );
+    assert_refusal(&out, 218, 8);
+    assert_eq!(store_contents(dir.path()), before);
+}
+
+#[test]
+fn process_evidence_loss_blocks_inventory_and_compilation_on_the_affected_cut() {
+    let dir = TestDir::new("stand-event");
+    setup_store(&dir);
+    let start = successful(process(
+        &dir,
+        &["inventory", "cut", "--as-of", "1767225599000000"],
+        SIM_WORLD,
+    ));
+    let prior = start.get("evidence_cut").unwrap().as_str().unwrap();
+    let (file, body) = inventory_event(&dir, 52);
+    let ev = canonical::decode(&fs::read(&file).unwrap()).unwrap();
+    fs::write(
+        &file,
+        canonical::encode(&Value::Array(vec![ev.clone(), ev])).unwrap(),
+    )
+    .unwrap();
+    let appended = successful(process_at(
+        &dir,
+        &[
+            "inventory",
+            "assimilate",
+            "--cut",
+            prior,
+            "--evidence",
+            file.to_str().unwrap(),
+        ],
+        SIM_WORLD,
+        "1767225600000000",
+    ));
+    let cut = appended.get("evidence_cut").unwrap();
+    let rebuilt = successful(process(
+        &dir,
+        &["inventory", "cut", "--as-of", "1767225600000000"],
+        SIM_WORLD,
+    ));
+    assert_eq!(rebuilt.get("evidence_cut"), Some(cut));
+    let payload = rebuilt.get("payload").unwrap();
+    assert_eq!(payload.get("event_count"), Some(&Value::Int(2)));
+    assert_eq!(payload.get("verified_event_bodies"), Some(&Value::Int(1)));
+    let key = "loblolly:si70:age15:planted";
+    let forest = dir.path().join("forest");
+    fs::write(
+        forest.join("stands/S1.json"),
+        canonical::encode(&fixture::stand(cut, key, 10.0, 2)).unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        forest.join("cards.json"),
+        canonical::encode(&Value::Array(vec![
+            sample_thin_card_envelope(key).to_value(),
+        ]))
+        .unwrap(),
+    )
+    .unwrap();
+    let spec = dir.path().join("regime.json");
+    fs::write(&spec, encode_spec(&legal_sim_thin_regime()).unwrap()).unwrap();
+    let compile = [
+        "regime",
+        "compile",
+        "--spec",
+        spec.to_str().unwrap(),
+        "--stand",
+        "S1",
+        "--cut",
+        cut.as_str().unwrap(),
+        "--dry-run",
+    ];
+    let show = [
+        "inventory",
+        "show",
+        "--stand",
+        "S1",
+        "--quantity",
+        "ba,tpa,vol",
+        "--support",
+        "stand",
+    ];
+    let expected = successful(process(&dir, &compile, SIM_WORLD));
+    let opening = successful(process(&dir, &show, SIM_WORLD));
+    let backup = dir.path().join("held");
+    fs::rename(&body, &backup).unwrap();
+    let before = store_contents(dir.path());
+    for args in [&show[..], &compile[..]] {
+        assert_refusal(&process(&dir, args, SIM_WORLD), 218, 8);
+    }
+    assert_eq!(store_contents(dir.path()), before);
+    fs::rename(&backup, &body).unwrap();
+    assert_eq!(successful(process(&dir, &compile, SIM_WORLD)), expected);
+    assert_eq!(successful(process(&dir, &show, SIM_WORLD)), opening);
+    eprintln!(
+        "Two events sharing one verified CAS body. Both stand reads refused its loss and matched after repair."
     );
 }
 

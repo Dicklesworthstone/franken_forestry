@@ -133,8 +133,15 @@ before the column IDs adds inclusive quote bands, preserving the original ledger
 Invalid or incomplete ranges return no report. No store format or verb unlock changes.
 
 Cut, assimilation, check and compile can write. With a fixed clock and head, assimilation previews
-the same ordered record IDs and cut as a commit. A cut file is usable only if it can be reconstructed
-from CELL-EVID. A failed writer may leave unreferenced input bytes. The journal append does not
+the same ordered record IDs and cut as a commit. The clock must advance past the selected cut
+(110/exit 2). Prior validation and append use the same expected journal head. Each batch element
+receives the single-item projection and oracle guards (706 and 709/exit 3).
+
+A cut file is usable only if it can be reconstructed from CELL-EVID. At the inclusive cut time
+each visible Custom(501) body must resolve in CAS and decode as canonical FMT-BELIEF-1 Evidence.
+The cut reports distinct `verified_event_bodies` separately from `event_count`. The latter includes
+each record even when bytes repeat. Linked field payloads are outside this check.
+A failed writer may leave unreferenced input bytes. The journal append does not
 regenerate an ensemble or measure effective sample size. A sealed family member exposes only its
 digest and sealed flag. Missing or malformed disclosure flags refuse the entire response.
 

@@ -3,6 +3,31 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Verify saved inventory evidence on 2026-12-12
+
+- [x] Check the live queue, M0 interfaces, measurement registry and CELL-EVID append path.
+- [ ] **ff-wp-05-5uf.14** Make the CLI verify the observations behind a cut.
+  - [x] Run the new tests on `eaf4870`. Discard the first storage-incompatible
+    attempt on trj. On vmi1227854 job `30150186026139967`, all five failed.
+    The old CLI accepted missing and wrong-schema bodies, allowed a same-time
+    preview, returned 218 for a batched projection and lacked the body count.
+    The recovered job confirmed test exit 101 and released the source pair.
+  - [x] Read each visible body with CasStore and decode canonical FMT-BELIEF-1 Evidence.
+    A repeated body still contributes each record digest. Report both counts.
+  - [x] Bind prior validation to the expected head and reuse the checked event digests.
+    Reject equal clocks. Reuse the shared cut across an ownership read.
+  - [x] Put projection and oracle guards on every batch element. Document cut replay
+    in the README and CLI contract. Leave missing owner measurement scales unset.
+  - [x] Exercise old and new cuts after loss, byte changes and restoration in fresh processes.
+    Inventory and compilation refused a lost observation, then reproduced the original results.
+  - [x] Check malformed evidence, guard codes, unchanged files on refusal and dry-run identities.
+    A valid but non-Evidence object passed journal verification and failed cut construction.
+  - [x] Run all CLI targets on vmi1152480. Job `30150186026139970` recovered at exit 0,
+    with terminal acknowledgement and source release. All 113 passed, including 36 forest
+    tests and both stand example tests. Neither recovered job supplied a per-file receipt.
+  - [ ] Retain the output and run all static gates including artifact and closure verification.
+  - [ ] Verify the tracker export and the closure against the committed history.
+
 ## Connect the geometry lift to verification on 2026-12-12
 
 - [x] Recheck both queues and review BD-021, BD-115, BD-444 and the R6 hold.

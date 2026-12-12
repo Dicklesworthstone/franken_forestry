@@ -551,7 +551,8 @@ pub(super) fn inventory(
     };
     let mut result = Vec::new();
     let mut missing = Vec::new();
-    let mut same_cut = None;
+    // Every supplied stand must share one verified journal and CAS snapshot.
+    let mut same_cut: Option<EvidenceCut> = None;
     for id in ids {
         let doc = match stand_doc(base, &id) {
             Ok(d) => d,
@@ -561,12 +562,13 @@ pub(super) fn inventory(
             }
             Err(e) => return Err(e),
         };
-        let cut = read_cut(base, read(&doc, "cut")?, world)?;
-        if same_cut.is_some_and(|prior| prior != cut.id) {
-            return Err(bad("mixed inventory cuts"));
-        }
-        same_cut = Some(cut.id);
-        let input = opening(id.clone(), &doc, world, &cut, &landbase)?.input;
+        let cut_id = read(&doc, "cut")?;
+        let cut = match &same_cut {
+            Some(prior) if prior.id != cut_id => return Err(bad("mixed inventory cuts")),
+            Some(prior) => prior,
+            None => same_cut.insert(read_cut(base, cut_id, world)?),
+        };
+        let input = opening(id.clone(), &doc, world, cut, &landbase)?.input;
         let slab = &input.opening_slab;
         let key = &slab.keys()[0];
         let density = slab
@@ -615,7 +617,7 @@ pub(super) fn inventory(
             ("stands", Value::Array(result)),
             ("missing_stands", missing.to_value()),
         ]),
-        selected,
+        selected.id,
     ))
 }
 

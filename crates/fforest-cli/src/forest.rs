@@ -39,7 +39,7 @@ use fforest_ledger::ledger::{CommittedHead, LedgerRecord, RecordKind};
 use fforest_market::regime::{
     SimEditionTable, check as check_regime_legality, decode_spec, receipt_digest,
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -899,38 +899,71 @@ fn landbase_id(base: &Path) -> Result<LandbaseId, Failure> {
         .map_err(|e| Failure::refused(218, 8, e.to_string()))
 }
 
-fn evidence_digests(
+struct CutEvents {
+    digests: Vec<Digest32>,
+    verified_bodies: usize,
+    has_newer: bool,
+}
+
+// A journal digest binds a CAS root, but only the retained bytes can establish
+// that the root still resolves to canonical growth evidence. Count repeated
+// observations separately in the cut, verifying each distinct body once.
+fn cut_events(
     base: &Path,
-    world: &WorldKind,
+    records: &[LedgerRecord],
     as_of: ForestTime,
-) -> Result<Vec<Digest32>, Failure> {
+) -> Result<CutEvents, Failure> {
+    let cas = CasStore::open(base)?;
+    let mut verified = BTreeSet::new();
     let mut digests = Vec::new();
-    if base.is_dir() && CellJournal::stored_world(base, CELL_EVID)?.is_some() {
-        let journal = CellJournal::open(base, CELL_EVID, world.clone(), store_options(false)?)?;
-        for rec in journal.records()? {
-            if rec.kind == RecordKind::Custom(CUSTOM_GROWTH_EVIDENCE) && rec.recorded.hi <= as_of {
-                digests.push(
-                    rec.digest()
-                        .map_err(|e| Failure::refused(218, 8, e.to_string()))?,
-                );
-            }
+    let mut has_newer = false;
+    for rec in records {
+        if rec.kind != RecordKind::Custom(CUSTOM_GROWTH_EVIDENCE) {
+            continue;
         }
+        if rec.recorded.hi > as_of {
+            has_newer = true;
+            continue;
+        }
+        if verified.insert(rec.body) {
+            let bytes = cas.get(rec.body, fforest_ledger::verbs::DEFAULT_MAX_BYTES)?;
+            fmt_belief::decode::<Evidence>(&bytes)?;
+        }
+        digests.push(
+            rec.digest()
+                .map_err(|e| Failure::refused(218, 8, e.to_string()))?,
+        );
     }
-    Ok(digests)
+    Ok(CutEvents {
+        digests,
+        verified_bodies: verified.len(),
+        has_newer,
+    })
+}
+
+fn evidence_records(base: &Path, world: &WorldKind) -> Result<Vec<LedgerRecord>, Failure> {
+    let journal = CellJournal::open(base, CELL_EVID, world.clone(), store_options(false)?)?;
+    Ok(journal.records()?)
 }
 
 fn read_cut(base: &Path, id: EvidenceCutId, world: &WorldKind) -> Result<EvidenceCut, Failure> {
+    let records = evidence_records(base, world)?;
+    Ok(verify_cut(base, id, &records)?.0)
+}
+
+fn verify_cut(
+    base: &Path,
+    id: EvidenceCutId,
+    records: &[LedgerRecord],
+) -> Result<(EvidenceCut, CutEvents), Failure> {
     let bytes = read_input(
         &base
             .join("forest/cuts")
             .join(format!("{}.json", id.0.to_hex())),
     )?;
     let cut = fmt_belief::decode::<EvidenceCut>(&bytes)?;
-    let actual = EvidenceCut::from_event_digests(
-        cut.as_of,
-        landbase_id(base)?,
-        &evidence_digests(base, world, cut.as_of)?,
-    );
+    let events = cut_events(base, records, cut.as_of)?;
+    let actual = EvidenceCut::from_event_digests(cut.as_of, landbase_id(base)?, &events.digests);
     if id != cut.id || cut != actual {
         return Err(Failure::refused(
             218,
@@ -938,7 +971,7 @@ fn read_cut(base: &Path, id: EvidenceCutId, world: &WorldKind) -> Result<Evidenc
             "evidence cut disagrees with the selected store",
         ));
     }
-    Ok(cut)
+    Ok((cut, events))
 }
 
 fn persist(base: &Path, dir: &str, key: &str, bytes: &[u8]) -> Result<(), Failure> {
@@ -1056,8 +1089,8 @@ pub(crate) fn run_inventory_cut(args: &Invocation) -> Result<Value, Failure> {
     let as_of = parse_forest_time(args.required("--as-of")?)?;
     let dry_run = args.flags.contains_key("--dry-run");
     let landbase = landbase_id(&base)?;
-    let digests = evidence_digests(&base, &world, as_of)?;
-    let cut = EvidenceCut::from_event_digests(as_of, landbase, &digests);
+    let events = cut_events(&base, &evidence_records(&base, &world)?, as_of)?;
+    let cut = EvidenceCut::from_event_digests(as_of, landbase, &events.digests);
     let cut_bytes = fmt_belief::encode(&cut).map_err(Failure::from)?;
     if !dry_run {
         persist(&base, "cuts", &cut.id.0.to_hex(), &cut_bytes)?;
@@ -1065,9 +1098,10 @@ pub(crate) fn run_inventory_cut(args: &Invocation) -> Result<Value, Failure> {
     let payload = obj([
         ("as_of", as_of.to_value()),
         ("dry_run", Value::Bool(dry_run)),
+        ("event_count", Value::Int(events.digests.len() as i128)),
         (
-            "event_count",
-            Value::Int(i128::try_from(digests.len()).unwrap_or(0)),
+            "verified_event_bodies",
+            Value::Int(events.verified_bodies as i128),
         ),
         ("evidence_cut_id", cut.id.to_value()),
         ("events_digest", cut.events.to_value()),
@@ -1080,6 +1114,27 @@ pub(crate) fn run_inventory_cut(args: &Invocation) -> Result<Value, Failure> {
         cut.id.0.to_hex()
     ));
     Ok(env.to_value())
+}
+
+fn evidence_item(item: &Value) -> Result<Evidence, Failure> {
+    match item.get("kind").and_then(Value::as_str) {
+        Some("Projection" | "CachedProjection" | "TreeListProjection" | "YieldTable") => {
+            return Err(Failure::from(reject_projection_as_evidence(
+                "forest.inventory.assimilate.projection_as_evidence",
+            )));
+        }
+        Some("FvsOutput" | "OracleOutput" | "SimOracle") => {
+            return Err(Failure::from(
+                Refusal::at(REF_709, "forest.inventory.assimilate.oracle_as_evidence")
+                    .expect("registered REF_709"),
+            ));
+        }
+        _ => {}
+    }
+    let ev = Evidence::from_value(item)
+        .map_err(|e| Failure::refused(218, 8, format!("malformed Evidence item: {e}")))?;
+    ev.validate().map_err(Failure::from)?;
+    Ok(ev)
 }
 
 pub(crate) fn run_inventory_assimilate(args: &Invocation) -> Result<Value, Failure> {
@@ -1106,43 +1161,9 @@ pub(crate) fn run_inventory_assimilate(args: &Invocation) -> Result<Value, Failu
     let val = parse_p8_value(&raw_bytes)?;
     guard_agent_settable_value(&val)?;
 
-    // Refuse cached projections (706) or FVS oracle outputs (709) submitted as evidence.
-    if let Some(kind_tag) = val.get("kind").and_then(Value::as_str) {
-        if matches!(
-            kind_tag,
-            "Projection" | "CachedProjection" | "TreeListProjection" | "YieldTable"
-        ) {
-            return Err(Failure::from(reject_projection_as_evidence(
-                "forest.inventory.assimilate.projection_as_evidence",
-            )));
-        }
-        if matches!(kind_tag, "FvsOutput" | "OracleOutput" | "SimOracle") {
-            return Err(Failure::from(
-                Refusal::at(REF_709, "forest.inventory.assimilate.oracle_as_evidence")
-                    .expect("registered REF_709"),
-            ));
-        }
-    }
-
-    let items: Vec<Evidence> = if let Some(arr) = val.as_array() {
-        let mut out = Vec::with_capacity(arr.len());
-        for item in arr {
-            let ev = Evidence::from_value(item)
-                .map_err(|e| Failure::refused(218, 8, format!("malformed Evidence item: {e}")))?;
-            ev.validate().map_err(Failure::from)?;
-            out.push(ev);
-        }
-        out
-    } else {
-        let ev = Evidence::from_value(&val)
-            .map_err(|e| Failure::refused(218, 8, format!("malformed Evidence payload: {e}")))?;
-        ev.validate().map_err(Failure::from)?;
-        vec![ev]
-    };
-
     let mut log = EvidenceLog::new();
-    for ev in items {
-        log.push(ev);
+    for item in val.as_array().unwrap_or_else(|| std::slice::from_ref(&val)) {
+        log.push(evidence_item(item)?);
     }
 
     let recorded = ledger_clock_bounds()?;
@@ -1150,21 +1171,23 @@ pub(crate) fn run_inventory_assimilate(args: &Invocation) -> Result<Value, Failu
     let head = journal
         .head()?
         .unwrap_or_else(|| CommittedHead::genesis(CELL_EVID));
-    let prior = read_cut(&base, prior_cut, &world)?;
-    if recorded.hi < prior.as_of {
-        return Err(Failure::usage("evidence predates the selected cut"));
-    }
-    if head.seq() > 0
-        && journal
-            .records_through(head.seq(), head.digest())?
-            .iter()
-            .any(|r| {
-                r.kind == RecordKind::Custom(CUSTOM_GROWTH_EVIDENCE) && r.recorded.hi > prior.as_of
-            })
-    {
+    // Read only the prefix protected by the expected head used for publication.
+    let records = if head.seq() == 0 {
+        Vec::new()
+    } else {
+        journal.records_through(head.seq(), head.digest())?
+    };
+    let (prior, events) = verify_cut(&base, prior_cut, &records)?;
+    if events.has_newer {
         return Err(Failure::refused(238, 6, "a newer evidence head exists"));
     }
-    let mut all_digests = evidence_digests(&base, &world, prior.as_of)?;
+    // Cut visibility is inclusive. An append at as_of would change the prior cut.
+    if recorded.hi <= prior.as_of {
+        return Err(Failure::usage(
+            "evidence clock must be later than the selected cut",
+        ));
+    }
+    let mut all_digests = events.digests;
     let batch = prepare_batch(head, &log, recorded)?;
     all_digests.extend_from_slice(&batch.digests);
     let new_cut = EvidenceCut::from_event_digests(recorded.hi, prior.landbase, &all_digests);

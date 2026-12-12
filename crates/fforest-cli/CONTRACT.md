@@ -10,6 +10,10 @@ ledger adapters and the corresponding subset of BD-070/301; the complete owner b
 
 ## Ownership and exclusions
 
+Help needs neither a principal nor a store. Root and group lists show the registry kind for each
+dispatched name. A kind describes the declared operation. Ingest can also retain results in a
+writable store, and `data notice` writes files under `--out` even with kind `read`. See leaf help.
+
 The dispatcher parses registry-defined leaves, flags, switches (`--dry-run`, `--basis`, `--card`,
 `--verify-only`, `--perturb-check`, `--check-evalid`, `--check-gaps`),
 read pagination (`--limit`, `--cursor`), world bindings, and `runs_as` role gates

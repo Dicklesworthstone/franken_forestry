@@ -7,6 +7,7 @@ use super::table::VERBS;
 
 pub struct VerbDef {
     pub name: &'static str,
+    pub kind: &'static str,
     pub aliases: &'static [&'static str],
     pub flags: &'static [&'static str],
     pub switches: &'static [&'static str],
@@ -49,15 +50,41 @@ fn insert_flag(args: &[String], index: &mut usize, flags: &mut BTreeMap<String, 
     if flags.insert(name.to_owned(), value).is_some() { return Err(Failure::usage(format!("duplicate flag {name}"))); }
     Ok(())
 }
+fn delegates_to_ingest(name: &str) -> bool {
+    matches!(name, "data corpus audit" | "data corpus build" | "data license-check"
+        | "data mirror" | "data notice" | "data quarantine" | "data resolver snapshot" | "data verify")
+}
+
+fn effects(verbs: &[&VerbDef], group: bool) -> String {
+    let mut text = String::new();
+    if group && verbs.iter().any(|v| matches!(v.kind, "prepare" | "commit" | "admin") || delegates_to_ingest(v.name)) {
+        text.push_str("Some commands can write. Check the individual command's --help before use.\n");
+    }
+    if verbs.iter().any(|v| v.name == "data notice") {
+        text.push_str("data notice writes NOTICE.txt and attribution.json under --out, even though its kind is read.\n");
+    }
+    if verbs.iter().any(|v| delegates_to_ingest(v.name)) {
+        text.push_str("Ingest commands may retain results in the CAS of a writable FFOREST_STORE.\n");
+    }
+    text
+}
+
 fn help(prefix: &[String]) -> Output {
     let prefix = prefix.join(" ");
     if let Some(verb) = VERBS.iter().find(|v| v.name == prefix || v.aliases.contains(&prefix.as_str())) {
+        if delegates_to_ingest(verb.name) {
+            return Output::text(format!("{}{}", verb.help, effects(&[verb], false)));
+        }
         return Output::text(verb.help);
     }
-    let names: Vec<_> = VERBS.iter().filter(|v| prefix.is_empty() || v.name.starts_with(&(prefix.clone() + " "))).map(|v| v.name).collect();
+    let names: Vec<_> = VERBS.iter().filter(|v| prefix.is_empty() || v.name.starts_with(&(prefix.clone() + " "))).collect();
     if names.is_empty() { return Output::failure(Failure::usage("unknown command; use fforest --help")); }
-    let mut text = String::from("FrankenForestry - M0 read-only command surface\n\nCommands in this build:\n");
-    for name in names { text.push_str("  "); text.push_str(name); text.push('\n'); }
+    let mut text = String::from("FrankenForestry - M0 commands\n");
+    text.push_str(&effects(&names, true));
+    text.push_str("\nCommands in this build:\n");
+    for verb in names {
+        text.push_str(&format!("  {}  [{}]\n", verb.name, verb.kind));
+    }
     text.push_str("\nUse <command> --help for arguments and examples.\nAGENT/AUTOMATION: --json or --ndjson emits canonical P-8 payloads.\nExits: 0 success, 2 usage, 3 evidence, 4 partial, 5 unavailable, 6 stale, 7 authority, 8 integrity, 9 unknown effect.\n");
     Output::text(text)
 }
@@ -86,7 +113,7 @@ fn validate_display(flags: &BTreeMap<String, String>) -> Result<(), Failure> {
     Ok(())
 }
 
-/// Parse and execute a registry-generated read-only leaf.
+/// Parse and execute a registry-generated leaf.
 pub fn run(args: &[String], env_world: Option<&str>) -> Output {
     run_with_environment(args, Ok(env_world))
 }
@@ -193,6 +220,18 @@ pub fn main() -> std::process::ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn discovery_effects_follow_the_declared_kind() {
+        let mut row = VerbDef { name: "fixture inspect", kind: "read", ..VERBS[0] };
+        assert!(effects(&[&row], true).is_empty());
+        for kind in ["prepare", "commit", "admin"] {
+            row.kind = kind;
+            assert!(effects(&[&row], true).contains("can write"));
+        }
+        row.kind = "explain";
+        assert!(effects(&[&row], true).is_empty());
+    }
 
     #[test]
     fn invalid_environment_only_matters_when_world_fallback_is_used() {

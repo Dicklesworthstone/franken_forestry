@@ -143,7 +143,7 @@ pub fn render(root: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
         .ok_or("active allowlist row absent")?
         .verb_milestone_ceiling;
     if allow.active != Milestone::M0 || ceiling != Milestone::M0 {
-        return Err("this generator implements only the M0 read-only command surface".into());
+        return Err("this generator implements only the M0 command surface".into());
     }
     let mut rows = registry.verbs.iter().collect::<Vec<_>>();
     rows.sort_by(|a, b| a.name.cmp(&b.name));
@@ -234,8 +234,8 @@ pub fn render(root: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
             }
         }
         table.push_str(&format!(
-            "    VerbDef {{ name: {:?}, aliases: {}, flags: {}, switches: {}, positionals: {}, worlds: {}, runs_as: {}, help: {:?}, handler: crate::handlers::{}::{} }},\n",
-            row.name, strings(&cmd_aliases), strings(&flags), strings(&switches), positional_count,
+            "    VerbDef {{ name: {:?}, kind: {:?}, aliases: {}, flags: {}, switches: {}, positionals: {}, worlds: {}, runs_as: {}, help: {:?}, handler: crate::handlers::{}::{} }},\n",
+            row.name, row.kind.to_string(), strings(&cmd_aliases), strings(&flags), strings(&switches), positional_count,
             strings(row.worlds.iter().map(|w| w.name())), strings(runs_as), help(row, &flags, &switches)?, row.cluster, method(row),
         ));
     }

@@ -1,0 +1,121 @@
+ff-wp-07-i05.1 Corrected entry point on a1c7d53205dfb65acceeb4273a736f64402c6e6a
+cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- --settled 230
+On 6287f70 the original argument reader was refused in K4. The CLI owns argv in layer U. The no-argument episode_cash source once again matches 5967a7d byte for byte.
+RCH vmi1149989 job 30150186026140155 exit 8, terminal ACK, sources and pair released, tree retired.
+ FFOREST-REF-516 CxOutsideRuntime: crates/fforest-gym/examples/episode_cash.rs:14: `std::env::args` (written `std::env::args`) in fforest-gym::episode_cash (K4): s0k-io: environment reads in S0/K only inside private #[cfg(test)] items
+cargo run -j 1 --locked --config profile.dev.package.xtask.opt-level=0 --config profile.dev.debug=0 --config profile.dev.incremental=false -p xtask -- check-caps
+RCH ts1 job 30150186026140167 exit 0, terminal ACK, sources and pair released, tree retired.
+check-caps: ok: 13 packages, 884 files, 196785 resolved paths, 0 findings
+k4caps ts1 job 30150186026140167 exit 0 matched 204 source hashes. Receipt root 02444f1940c9405aeaac051c27a1aab14947ce3480cb6197813dc91f108a86ca
+cargo run -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-gym --example episode_cash
+RCH ts1 job 30150186026140170 exit 0, terminal ACK, sources and pair released, tree retired.
+cashagain ts1 job 30150186026140170 exit 0 matched 204 source hashes. Receipt root 6e34e31d768c6237649531f80229d82ff57e718d668928eaa81d10dcc0a9e9d2
+Original nine lines match the prior partial example byte for byte.
+Episode report: 73f34dcfb3c07fab78330e10854ad84d43bb662f7fbd25038431dbaa096a23b3
+Earlier retained arithmetic, cash-only baseline and 14-suite shared history run in docs/delivery/artifacts/a306ab3911c3dd34220cb04677e1b03e991d0b401c58d517aeae827e13ee100d
+Whole-property synthetic amounts at zero discount. No appraisal, field calibration, legal clearance, production sealer result or M1 credit.
+sha256 c85a394fdae8ccfd8f7d0a89e3fe0c2b4cb7687806b8e224b6925a9af630641b crates/fforest-cli/examples/episode_value.rs
+sha256 7dccc6d9dd4e084587a4043971b5330441bb85c2aa5e93c631ccaf3f73fe0e03 crates/fforest-gym/examples/episode_cash.rs
+sha256 eb2356de76bd649f3aea2cca4de96fbe1068dd3fa73f67024bd30ddfa60ac957 crates/fforest-gym/examples/episode_cash/guarded.rs
+sha256 f9f501a64c941aef77e8ac07a0b104c8a69418659a22464478fe4ac6193e258c crates/fforest-gym/examples/episode_cash/fixture.rs
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --example episode_value
+RCH trj job 30150186026140162 exit 0, terminal ACK, sources and pair released, tree retired.
+1 targets, 5 passed, 0 failed, 0 ignored.
+valuetests2 trj job 30150186026140162 exit 0 matched 204 source hashes. Receipt root 1260ad8911966d05e1f4542092d6849d837aa3371a39c81214b69b339b4d69b3
+test tests::require_one_mode_and_one_positive_whole_cent_quote ... ok
+test tests::providing_for_an_open_duty_does_not_satisfy_it ... ok
+test tests::both_sales_settle_but_retained_forest_reverses_the_cash_ranking ... ok
+test tests::overdue_invoices_do_not_become_cash ... ok
+test tests::price_changes_the_ranking_with_fixed_policies_stock_and_hold_value ... ok
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-gym --all-targets --no-fail-fast
+RCH trj job 30150186026140165 exit 0, terminal ACK, sources and pair released, tree retired.
+36 targets, 454 passed, 0 failed, 0 ignored.
+gymagain2 trj job 30150186026140165 exit 0 matched 204 source hashes. Receipt root 45f52447defb230aeb45f434147d4764ce57b6f2dddb5394c12755936fbd5e48
+test result: ok. 72 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.35s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.48s
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.68s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.30s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.80s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.72s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.94s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.73s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.80s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.86s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.35s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.84s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.54s
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.72s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.25s
+test result: ok. 43 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.42s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+CLI replay
+cargo run -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-cli-observe.py"]' -p fforest-cli --example episode_value
+RCH ts1 job 30150186026140174 exit 0, terminal ACK, sources and pair released, tree retired.
+valuecli2 ts1 job 30150186026140174 exit 0 matched 205 source hashes. Receipt root 29e41c3d91b49df68e713bd10bc02df92d49a2011294a57c7de10db6df84c360
+Runner source
+"""Exercise the compiled example across sale quotes and missing coverage."""
+import subprocess,sys,json
+def run(args,expect=0):
+    p=subprocess.run([sys.argv[1],*args],text=True,capture_output=True)
+    print('GYM-CALL',json.dumps([args,p.returncode,p.stdout,p.stderr],separators=(',',':')),flush=True)
+    assert p.returncode==expect
+    if expect==2:
+        assert not p.stdout
+    return p.stdout
+run([],2)
+run(['--help'])
+for quote in ['1','218','219','230','274','275','285','294','295','10000','4294967295']:
+    row=json.loads(run(['--settled',quote]))
+    assert row["cents_per_tonne"]==int(quote)
+for mode in ['--unpaid','--pending-planting']:
+    json.loads(run([mode,'10000']))
+run(['--settled','230'])
+for args in [['--settled'],['--settled','0'],['--unpaid','-2'],['--settled','1.5'],['--settled','4294967296'],['--price','300'],['--settled','250','oops']]:
+    run(args,2)
+23 CLI example invocations. Byte-identical canonical JSON in all 14 data calls compared to the independently checked outputs on 290fab9. All 8 invalid invocations, including no arguments, returned 2 with empty stdout and the help text on stderr. --help returned 0.
+[] 2 usage
+['--help'] 0 usage
+['--settled', '1'] 0 hold f8eae4b757fefa883a8c23f55158ce78c3ce3f4a03e667f4a63b71bca8daf10c
+['--settled', '218'] 0 hold e8ad5fe6580cdf23003db565501a2f13b08f123d87fc09b88f6fef434b1c1c57
+['--settled', '219'] 0 hold 69173b795c1a676a17a8be6579b880febd6bdf5abca533cf0665f335756b3fde
+['--settled', '230'] 0 hold fdc8b7147a00577566953b1208e8fd983ec5d7276e37b9ddeff3803cf22e484a
+['--settled', '274'] 0 hold 85ace435c4bfb7156522a71c8daeb85771f4d3677552ee6002dcb1c6f77c8bcf
+['--settled', '275'] 0 overlap 06094ca8edb5c99ffc2059fbb6e2551a58fdbe08a21b8d2047c67d8c017225d7
+['--settled', '285'] 0 overlap 86c11a6aa368a08b0e6d9bb34a92690c397d38d26aba036a6a0b5e3a8f01426c
+['--settled', '294'] 0 overlap 4953791454ba476af0c6026ed4a140abab22320e1f5a9cec355a91e36a03a020
+['--settled', '295'] 0 harvest ae9df4bccd0ef39d6744e40ce15d0092c6cf4c329cbc9ccef8bb718f71131255
+['--settled', '10000'] 0 harvest 9c54354413e9d2098d114e016aaf47248ec4d0098aa428728976703d651d26d3
+['--settled', '4294967295'] 0 harvest c1062f3ecf533c082d85628e140a6c7122d459287ec0653223efe76e6512dcaf
+['--unpaid', '10000'] 0 value_incomplete 931c512125fdc07059dd712f787d153088372a2034b074ad157673f090a6b236
+['--pending-planting', '10000'] 0 requirements_unresolved b85d8c1e27183c51e26ec039cf342f0434216256d30df0c9932a857fac82370a
+['--settled', '230'] 0 hold fdc8b7147a00577566953b1208e8fd983ec5d7276e37b9ddeff3803cf22e484a
+['--settled'] 2 usage
+['--settled', '0'] 2 usage
+['--unpaid', '-2'] 2 usage
+['--settled', '1.5'] 2 usage
+['--settled', '4294967296'] 2 usage
+['--price', '300'] 2 usage
+['--settled', '250', 'oops'] 2 usage
+Actual CLI results for paid, unpaid and pending planting.
+{"cents_per_tonne":230,"guarded_difference_cents":{"lower":-207000,"upper":-142200},"harvest":{"ending_trees_per_acre":376.20000076293945,"forest_cents":{"lower":16200,"upper":81000},"management_age_years":2,"open_invoices":0,"operating_cents":{"lower":-34000,"upper":-34000},"planting_pending":false,"policy":"e360b890d467ba2cc057e661c56f078f7e191ff7f47f092561b71c7c979d6e52","provision_cents":{"lower":0,"upper":0},"report":"0c3a8c41163ce87c20a62620ff3f3d5f537537d7731471e612991dc8e797266e","supplied_requirements_met":true,"total_cents":{"lower":-17800,"upper":47000},"unsold_lots":0},"hold":{"ending_trees_per_acre":81,"forest_cents":{"lower":259200,"upper":259200},"management_age_years":32,"open_invoices":0,"operating_cents":{"lower":-70000,"upper":-70000},"planting_pending":false,"policy":"09fa3a2495bd34629edffa3d52b42c6e3cce1cf33f035159e54ea9230fc53f38","provision_cents":{"lower":0,"upper":0},"report":"427a1d732d14341dbf0feaaedb5445ba8962ae6facf738d93ddca345e01fc419","supplied_requirements_met":true,"total_cents":{"lower":189200,"upper":189200},"unsold_lots":0},"operating_difference_cents":{"lower":36000,"upper":36000},"outcome":"hold","paired_report":"fdc8b7147a00577566953b1208e8fd983ec5d7276e37b9ddeff3803cf22e484a","sales":[{"due_at":1867190400000000,"invoice":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","invoiced_cents":368000,"issued_at":1862006400000000,"open_cents":0,"paid_at":1867190400000000,"received_cents":368000,"tonnes":1600},{"due_at":1867190400000000,"invoice":"d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6","invoiced_cents":368000,"issued_at":1862006400000000,"open_cents":0,"paid_at":1867190400000000,"received_cents":368000,"tonnes":1600}],"scope":"synthetic 20-acre property, USD cents, zero discount","valuation":"14c407f33e342c0cb923ecd864eb7d4d2d122a66090d1d6e1569864e471294f9"}
+{"cents_per_tonne":10000,"guarded_difference_cents":null,"harvest":{"ending_trees_per_acre":376.20000076293945,"forest_cents":{"lower":16200,"upper":81000},"management_age_years":2,"open_invoices":2,"operating_cents":{"lower":-770000,"upper":-770000},"planting_pending":false,"policy":"e360b890d467ba2cc057e661c56f078f7e191ff7f47f092561b71c7c979d6e52","provision_cents":{"lower":0,"upper":0},"report":"e9ba2105b14df41e3b90d4cc6501ecbeb2218b31b94bcc22b0bb97638a76c8cf","supplied_requirements_met":true,"total_cents":null,"unsold_lots":0},"hold":{"ending_trees_per_acre":81,"forest_cents":{"lower":259200,"upper":259200},"management_age_years":32,"open_invoices":0,"operating_cents":{"lower":-70000,"upper":-70000},"planting_pending":false,"policy":"09fa3a2495bd34629edffa3d52b42c6e3cce1cf33f035159e54ea9230fc53f38","provision_cents":{"lower":0,"upper":0},"report":"93ab4d05c9566942cc94d47d49e167ca4edaea80f6601de979801183523743f8","supplied_requirements_met":true,"total_cents":{"lower":189200,"upper":189200},"unsold_lots":0},"operating_difference_cents":{"lower":-700000,"upper":-700000},"outcome":"value_incomplete","paired_report":"931c512125fdc07059dd712f787d153088372a2034b074ad157673f090a6b236","sales":[{"due_at":1867190400000000,"invoice":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","invoiced_cents":16000000,"issued_at":1862006400000000,"open_cents":16000000,"paid_at":null,"received_cents":0,"tonnes":1600},{"due_at":1867190400000000,"invoice":"d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6","invoiced_cents":16000000,"issued_at":1862006400000000,"open_cents":16000000,"paid_at":null,"received_cents":0,"tonnes":1600}],"scope":"synthetic 20-acre property, USD cents, zero discount","valuation":"14c407f33e342c0cb923ecd864eb7d4d2d122a66090d1d6e1569864e471294f9"}
+{"cents_per_tonne":10000,"guarded_difference_cents":null,"harvest":{"ending_trees_per_acre":16.200000762939453,"forest_cents":{"lower":0,"upper":259200},"management_age_years":32,"open_invoices":0,"operating_cents":{"lower":31430000,"upper":31430000},"planting_pending":true,"policy":"52aec283127881e4adba826f57f91f6cea2606fbc291504cb521ff16d0d19d48","provision_cents":{"lower":200000,"upper":200000},"report":"b67c0f8809f5e1a3001c6df6438aa078a2d460ee9f24ebbf717c0e3656759810","supplied_requirements_met":false,"total_cents":{"lower":31230000,"upper":31489200},"unsold_lots":0},"hold":{"ending_trees_per_acre":81,"forest_cents":{"lower":259200,"upper":259200},"management_age_years":32,"open_invoices":0,"operating_cents":{"lower":-70000,"upper":-70000},"planting_pending":false,"policy":"09fa3a2495bd34629edffa3d52b42c6e3cce1cf33f035159e54ea9230fc53f38","provision_cents":{"lower":0,"upper":0},"report":"494355c28eebe245f5079db35483218186da5cb94c5e59ff9747703e74fff685","supplied_requirements_met":true,"total_cents":{"lower":189200,"upper":189200},"unsold_lots":0},"operating_difference_cents":{"lower":31500000,"upper":31500000},"outcome":"requirements_unresolved","paired_report":"b85d8c1e27183c51e26ec039cf342f0434216256d30df0c9932a857fac82370a","sales":[{"due_at":1867190400000000,"invoice":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","invoiced_cents":16000000,"issued_at":1862006400000000,"open_cents":0,"paid_at":1867190400000000,"received_cents":16000000,"tonnes":1600},{"due_at":1867190400000000,"invoice":"d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6","invoiced_cents":16000000,"issued_at":1862006400000000,"open_cents":0,"paid_at":1867190400000000,"received_cents":16000000,"tonnes":1600}],"scope":"synthetic 20-acre property, USD cents, zero discount","valuation":"14c407f33e342c0cb923ecd864eb7d4d2d122a66090d1d6e1569864e471294f9"}

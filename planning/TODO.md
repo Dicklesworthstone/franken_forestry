@@ -7,15 +7,19 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 - [x] Recheck br and bv on `5967a7d`. No unclaimed work is ready. Trace §27.9
   through the example, contracts, guarded environment and paired terminal evaluator.
-- [ ] **ff-wp-07-i05.1** Make the two-lot, guarded policy comparison runnable.
+- [x] **ff-wp-07-i05.1** Make the two-lot, guarded policy comparison runnable.
   - [x] Reopen when `check-caps` reports 516 on the original gym argument reader.
     On `6287f70`, job `30150186026140155` passed 17 of 18 checks. Move the
     argument reader and its five tests to the CLI example `episode_value`.
     Restore the original gym entry point byte for byte. Keep the checks intact.
-  - [ ] Recheck both packages, compare every successful JSON result with the
+  - [x] Recheck both packages, compare every successful JSON result with the
     earlier run, exercise all refused inputs and verify the corrected close reason.
+    On `a1c7d53`, `check-caps` passed over 884 files. The 454 gym tests and
+    five CLI example tests passed. Job `30150186026140174` matched all 14 JSON
+    outputs byte for byte, returned help once and rejected eight invalid inputs
+    with exit 2 and no stdout. [Retained CLI results and replay commands](../docs/delivery/artifacts/92121fc32ea27ab8bb29a125f7164b34309df595347df65bc2b7f62f2a91d9f6).
   - [x] Exercise the original executable with a price. Job `30150186026140056` on
-    `5967a7d` ignored the quote. The new no-argument path reproduces the same
+    `5967a7d` ignored the quote. Job `30150186026140170` on the restored gym entry point reproduced the same
     nine lines of partial output and the same report digest.
   - [x] Share the guarded example code with all eleven consumers. Keep one implementation.
   - [x] Settle each actual lot from an explicit per-tonne quote. Retain the unpaid alternative.
@@ -33,7 +37,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Document the exact commands, measured thresholds and supplied-model limits.
   - [x] Retain the original numerical results before moving the argument reader.
     [Earlier run on the gym entry point](../docs/delivery/artifacts/a306ab3911c3dd34220cb04677e1b03e991d0b401c58d517aeae827e13ee100d)
-    include the paid, unpaid and pending examples. On `290fab9`, trj job
+    includes the paid, unpaid and pending examples. On `290fab9`, trj job
     `30150186026140113` verified 177 input hashes. The 23 argument lists, exit
     codes and both streams matched job `30150186026140062` on vmi1293453.
     The earlier job needed same-ID recovery after a test-only edit.

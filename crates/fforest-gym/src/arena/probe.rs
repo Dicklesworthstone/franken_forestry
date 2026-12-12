@@ -355,12 +355,14 @@ fn send_status_probe(
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    use crate::arena::test_root::TestRoot;
     use std::os::unix::fs::PermissionsExt;
 
     #[test]
     fn details_name_p1_to_p5() {
-        let root = std::env::temp_dir().join(format!("fforest-probe-missing-{}", std::process::id()));
-        let layout = SealerLayout::under_root(peer::own_uid().wrapping_add(1), &root);
+        let root = TestRoot::new("probe");
+        let layout =
+            SealerLayout::under_root(peer::own_uid().wrapping_add(1), &root.join("missing"));
         let probe = probe_sealer(&layout);
         assert_eq!(probe.status, SealerStatus::Absent);
         let names: Vec<&str> = probe.details.iter().map(|c| c.predicate).collect();
@@ -388,8 +390,7 @@ mod tests {
     #[test]
     fn absent_on_error_and_same_uid_and_loose_mode() {
         let uid = peer::own_uid();
-        let root = std::env::temp_dir().join(format!("fforest-probe-same-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
+        let root = TestRoot::new("same-uid");
         let layout = SealerLayout::under_root(uid, &root);
         fs::create_dir_all(&layout.store_dir).unwrap();
         fs::create_dir_all(&layout.scratch_dir).unwrap();
@@ -411,8 +412,6 @@ mod tests {
 
         let reasons = label_score_reasons(&probe, Vec::new());
         assert_eq!(reasons, vec![NonDecisionReason::Unsealed]);
-
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
@@ -456,11 +455,9 @@ mod tests {
 
     #[test]
     fn confirm_refuses_618_when_absent_with_no_frame_sent() {
-        let root = std::env::temp_dir().join(format!(
-            "fforest-probe-confirm-{}",
-            std::process::id()
-        ));
-        let layout = SealerLayout::under_root(peer::own_uid().wrapping_add(77), &root);
+        let root = TestRoot::new("confirm");
+        let layout =
+            SealerLayout::under_root(peer::own_uid().wrapping_add(77), &root.join("missing"));
         let req = ConfirmationRequest {
             campaign: crate::wire::CampaignId(fforest_core::ids::Digest32([1; 32])),
             index: 1,

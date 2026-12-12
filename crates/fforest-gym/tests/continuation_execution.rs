@@ -10,7 +10,7 @@ use fforest_core::{
     kernelctl::{CancelProbe, KernelCtl, KernelStop},
     money::wide::DEFAULT_WORK_LIMIT,
     refusal::RefusalCode,
-    time::{ForestTime, TimeInterval},
+    time::TimeInterval,
     units::{
         Basis, EvidenceClass, ExactQty, ExactValue, MassGreen, MassOvenDry, MeasUnit, ProductClass,
         Ratio,

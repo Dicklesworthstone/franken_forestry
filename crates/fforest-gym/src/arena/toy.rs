@@ -466,24 +466,18 @@ fn write_0600(path: &Path, bytes: &[u8]) -> Result<(), Refusal> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::arena::test_root::TestRoot;
     use crate::wire::{Budget, CampaignId, QuoteId, request_digest};
     use fforest_core::ids::{PolicyDigest, TaskContractDigest};
     use fforest_core::units::Ratio;
-    use std::sync::atomic::{AtomicU64, Ordering};
 
     #[cfg(unix)]
     use std::os::unix::fs::{DirBuilderExt, MetadataExt};
 
-    static TEST_SEQ: AtomicU64 = AtomicU64::new(0);
-
-    fn temp_sealer_dirs(label: &str) -> (PathBuf, PathBuf, PathBuf) {
-        let base = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/toy-world-tests")
-            .join(format!("{label}-{}", TEST_SEQ.fetch_add(1, Ordering::Relaxed)));
-        let _ = fs::remove_dir_all(&base);
+    fn temp_sealer_dirs(label: &str) -> (TestRoot, PathBuf, PathBuf) {
+        let base = TestRoot::new(label);
         let store = base.join("store");
         let scratch = base.join("scratch");
-        fs::create_dir_all(&base).unwrap();
         let mut db = fs::DirBuilder::new();
         #[cfg(unix)]
         db.mode(0o700);
@@ -511,7 +505,7 @@ mod tests {
 
     #[test]
     fn toy_world_canaries_planted_per_class() {
-        let (base, store, scratch) = temp_sealer_dirs("canaries");
+        let (_root, store, scratch) = temp_sealer_dirs("canaries");
         let key = SealKey::from_secret([0x5a; 32]);
         let world =
             SealedToyWorld::provision(&key, &store, &scratch, vec![10, 20, 30], vec![0, 1, 2])
@@ -559,13 +553,11 @@ mod tests {
             scan_bytes_for_canary_digests(planted.as_bytes(), &world.canary_digests()),
             vec!["scratch"]
         );
-
-        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]
     fn toy_world_truth_is_kernel_parameters_and_receipts_replay_inside_sealer() {
-        let (base, store, scratch) = temp_sealer_dirs("replay");
+        let (_root, store, scratch) = temp_sealer_dirs("replay");
         let key = SealKey::from_secret([0x6b; 32]);
         let params = vec![7, 13, 42, -9];
         let world = SealedToyWorld::provision_with_seed(
@@ -618,13 +610,11 @@ mod tests {
         )
         .unwrap();
         assert!(!out_div.replay_matched);
-
-        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]
     fn toy_world_class_at_least_per_isa() {
-        let (base, store, scratch) = temp_sealer_dirs("class");
+        let (_root, store, scratch) = temp_sealer_dirs("class");
         let key = SealKey::from_secret([0x6c; 32]);
         let world =
             SealedToyWorld::provision(&key, &store, &scratch, vec![1, 2], vec![0]).unwrap();
@@ -644,12 +634,11 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(err.code().0, 220);
-        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]
     fn toy_world_deterministic_rerun() {
-        let (base, store, scratch) = temp_sealer_dirs("det");
+        let (_root, store, scratch) = temp_sealer_dirs("det");
         let key = SealKey::from_secret([0x6d; 32]);
         let world = SealedToyWorld::provision_with_seed(
             &key,
@@ -692,12 +681,11 @@ mod tests {
         assert_eq!(a.cert.output(), b.cert.output());
         assert_eq!(a.cert.trace(), b.cert.trace());
         assert_eq!(a.core.to_canonical(), b.core.to_canonical());
-        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]
     fn prop_secret_variation_public_invariance() {
-        let (base, store, scratch) = temp_sealer_dirs("invariance");
+        let (_root, store, scratch) = temp_sealer_dirs("invariance");
         let key = SealKey::from_secret([0x6e; 32]);
         let mut cas = CasStore::open(&store).unwrap();
         let req = sample_req(1);
@@ -739,6 +727,5 @@ mod tests {
                 baseline = Some(tuple);
             }
         }
-        let _ = fs::remove_dir_all(&base);
     }
 }

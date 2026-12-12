@@ -18,7 +18,7 @@ use fforest_core::{
     },
     units::Ratio,
 };
-use fforest_gym::score::{discounted_enclosure, episode::*, terminal::*};
+use fforest_gym::score::{discounted_enclosure, terminal::*};
 use fixture::{at, id};
 use paired_fixture::{RetainedRun, frozen};
 use std::cell::Cell;

@@ -1483,6 +1483,7 @@ mod tests {
     use super::*;
     use crate::arena::crypto::verify_ed25519;
     use crate::arena::layout::{PrincipalEntry, PrincipalRole};
+    use crate::arena::test_root::TestRoot;
     use crate::arena::toy::scan_bytes_for_canary_digests;
     use fforest_core::ids::PolicyDigest;
     use fforest_core::lift::philox::philox4x32_10;
@@ -1490,15 +1491,12 @@ mod tests {
         KernelCatalog, MemoryReaderIndex, MemoryRetentionIndex, MemorySealedStatus, ReplayEnv,
         ReplayOutcome, default_m0_kernel_registry, replay_with_env,
     };
-    use std::sync::atomic::{AtomicU64, Ordering};
 
     #[cfg(unix)]
     use std::os::unix::fs::{DirBuilderExt, MetadataExt};
 
-    static PROTO_SEQ: AtomicU64 = AtomicU64::new(0);
-
     struct FixtureEnv {
-        base: PathBuf,
+        base: TestRoot,
         layout: SealerLayout,
         principals: PrincipalsConfig,
         agent_a: u32,
@@ -1509,11 +1507,7 @@ mod tests {
 
     impl FixtureEnv {
         fn new(label: &str) -> Self {
-            let base = Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../target/sealer-proto-tests")
-                .join(format!("{label}-{}", PROTO_SEQ.fetch_add(1, Ordering::Relaxed)));
-            let _ = fs::remove_dir_all(&base);
-            fs::create_dir_all(&base).unwrap();
+            let base = TestRoot::new(label);
             let store = base.join("store");
             let scratch = base.join("scratch");
             let sock = base.join("sock");
@@ -1568,12 +1562,6 @@ mod tests {
                 SealerPlantedFaults::default(),
             )
             .unwrap()
-        }
-    }
-
-    impl Drop for FixtureEnv {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.base);
         }
     }
 

@@ -327,15 +327,12 @@ pub fn load_and_verify_principals(layout: &SealerLayout) -> Result<PrincipalsCon
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    use crate::arena::test_root::TestRoot;
     use std::os::unix::fs::PermissionsExt;
 
-    fn make_temp_layout(tag: &str, mode_store: u32, mode_scratch: u32) -> (PathBuf, SealerLayout) {
+    fn make_temp_layout(tag: &str, mode_store: u32, mode_scratch: u32) -> (TestRoot, SealerLayout) {
         let uid = peer::own_uid();
-        let root = std::env::temp_dir().join(format!(
-            "fforest-sealer-layout-{tag}-{}",
-            std::process::id()
-        ));
-        let _ = fs::remove_dir_all(&root);
+        let root = TestRoot::new(tag);
         let layout = SealerLayout::under_root(uid, &root);
         fs::create_dir_all(&layout.store_dir).unwrap();
         fs::create_dir_all(&layout.scratch_dir).unwrap();
@@ -347,34 +344,30 @@ mod tests {
 
     #[test]
     fn refuses_wrong_uid() {
-        let (root, layout) = make_temp_layout("wrong-uid", 0o700, 0o700);
+        let (_root, layout) = make_temp_layout("wrong-uid", 0o700, 0o700);
         let other_uid = layout.service_uid.wrapping_add(1);
         let err = verify_startup_layout(&layout, other_uid).unwrap_err();
         assert_eq!(err.code(), REF_618);
         assert_eq!(err.exit().0, 7);
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
     fn refuses_loose_store_mode() {
-        let (root, layout) = make_temp_layout("loose-store", 0o750, 0o700);
+        let (_root, layout) = make_temp_layout("loose-store", 0o750, 0o700);
         let err = verify_startup_layout(&layout, layout.service_uid).unwrap_err();
         assert_eq!(err.code(), REF_618);
         assert_eq!(err.exit().0, 7);
-        let _ = fs::remove_dir_all(&root);
 
-        let (root2, layout2) = make_temp_layout("loose-scratch", 0o700, 0o755);
+        let (_root2, layout2) = make_temp_layout("loose-scratch", 0o700, 0o755);
         let err2 = verify_startup_layout(&layout2, layout2.service_uid).unwrap_err();
         assert_eq!(err2.code(), REF_618);
         assert_eq!(err2.exit().0, 7);
-        let _ = fs::remove_dir_all(&root2);
     }
 
     #[test]
     fn accepts_provisioned_layout() {
-        let (root, layout) = make_temp_layout("ok", 0o700, 0o700);
+        let (_root, layout) = make_temp_layout("ok", 0o700, 0o700);
         verify_startup_layout(&layout, layout.service_uid).expect("valid 0700 layout accepted");
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

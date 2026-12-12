@@ -1,0 +1,112 @@
+Product conversion in single-species Sim projections. Solo verification.
+Starting main 514328e6af1247409fcda3ea70d4b5346799d7f3. Product revision 4862d951814d9aae21bc0ee8877d07d89153e698. SHA-256 of committed files.
+8a09d5e087e4787339025e43d0b7ead82a10855ad48afe021f522bd842b498fa  crates/fforest-growth/src/inventory/contrast.rs
+4680e1ff8cdcb20afd18a7452fbc6ff716061c8cfd938e922921f10b3d406a2d  crates/fforest-growth/tests/bd163_contrast.rs
+7cb97db01c03a2283772f257cf259e2c486902d2d4398cf05175808454e5cb92  crates/fforest-growth/src/inventory/production.rs
+8678f87fe0ae7c39c9fe47808a6d5b01814f54db6da5abb9ec554de0bc24347e  crates/fforest-growth/src/inventory/mod.rs
+3f8cd6aa887eba7f612271e65ce1b9789ea1af512dfe41e60afd3700bcd09a58  crates/fforest-cli/src/handlers/units.rs
+0657bd1ba0445aa374b47d66fcc0ed7434e2f33db547ec47e1ee568762bea8c5  crates/fforest-cli/src/forest/physical.rs
+e6401bf8fef94a1db709cd1c04c72078e54bbe83d854641a7c6a44662dd6b557  crates/fforest-cli/examples/forest_stand/main.rs
+8e0412b03e70dbf2e8c0b796db3d647cced179d9eccb47ea6527571edebffc75  crates/fforest-cli/examples/forest_stand/fixture.rs
+2db2dbe17548eb52ee87cdd5000c44148d1109e5d3cd6f46f5cedc231fc50f44  crates/fforest-cli/tests/forest_verbs.rs
+3da04ee2b600b1dcd06ff555abb017e09df64291436e75dc5273e164b1e78268  crates/fforest-growth/src/inventory/rollforward/mod.rs
+3015583679c83bef6413747c5ba213aa2b294cb0982dab08f656b85df0812609  README.md
+4cd65a1d2460e30f6e7d0aedf86043119d54b1a0637171297186e4c604cb3af2  crates/fforest-cli/CONTRACT.md
+357121f3c76dbeb4536128e8ae93d84c2d3785f028afa891a63d1fcb8befb4ef  crates/fforest-growth/src/inventory/CONTRACT.md
+Negative control on the original library. Test-only overlay ff_previous_currency.rs with the same scalar test as bd163_contrast.rs. RCH trj job 30149093326062384 exit 101.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-growth --test ff_previous_currency scalar_per_currency_and_registered_conversion_card -- --exact --nocapture
+test scalar_per_currency_and_registered_conversion_card ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 16 filtered out; finished in 0.00s
+called `Result::unwrap_err()` on an `Ok` value: 31.5
+Fixed growth library and integrations. The subsequent edit in rollforward/mod.rs only corrects a doc comment about unit 13 (CCF).
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-growth --lib --tests --no-fail-fast -- --nocapture
+RCH ovh-a build 30149093326062382, exit 0.
+growth2 ovh-a job 30149093326062382 exit 0 matched 4 source hashes. Receipt root 389af0fcedff91b3cd4c88caae88e4010b98ca49a51bf39c1e314a78994a8051
+508 passed, 4 ignored.
+test result: ok. 276 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 449.69s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.83s
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.75s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.06s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test scalar_per_currency_and_registered_conversion_card ... ok
+test stand_conversion_applies_nonlinear_card_at_each_harvest ... ok
+test fit::recovery::tests::gate_grow_recover_01 ... ignored
+test inventory::rollforward::gate::gate_grow_roll_01 ... ignored
+test inventory::sbc::tests::gate_grow_sbc_01 ... ignored
+test inventory::sbc::tests::gate_grow_sbc_01_assumed_fixture ... ignored
+CLI on the final code including added malformed, cross-currency and duplicate-ID controls. Output labels and arithmetic use the point function of each card.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --lib --tests --example forest_stand --no-fail-fast -- --nocapture
+RCH ts1 build 30149093326062407, same-job recovery, exit 0, terminal ACK, source pair released and tree retired.
+Recovery returned job status only. No remote per-file source hashes from that job.
+107 passed, 0 ignored.
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.60s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.85s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.87s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.70s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test process_rotations_replay_committed_cuts_and_successor_stock ... ok
+test process_production_uses_pinned_cards_and_replays_after_registry_change ... ok
+test refuse_mismatched_openings_horizons_and_units ... ok
+Example runs on 4862d951814d9aae21bc0ee8877d07d89153e698. Cargo run -j 2 --locked -p fforest-cli --example forest_stand -- NEW_DIRECTORY with the following argument sets. The scratch runner checks column IDs, printed and saved JSON, and repeat refusal without overwrites.
+[]
+[--rotations]
+[--rotations --currency tons]
+[--rotations --currency biomass]
+RCH hz4 build 30149093326062412, exit 0.
+demo3 hz4 job 30149093326062412 exit 0 matched 8 source hashes. Receipt root 3ed617362907f05bffa43cca12558bd7f8fbbc3e2b472c250b6af442eb2359d0
+PAIR_OK sim-stand-pair COL-9751a7deece5b511b91b685f7b96b2269cd233e4f1384563c5d4f9d81b9ad722 COL-f35c0ee3d12c0d3a44fb7a375da21c5e055f138bbae79180708a68210b2836d3 15
+PAIR_OK sim-rotations COL-10b9a5b2be22d3d631f24db27ab6a12b2590313c57d2f0f453e92df7462df971 COL-eb59c0b5584aeedc0bfd5d0f51ed3b916f073fa7ddf26daf8a39ade09aa4e62a 15
+PAIR_OK sim-mass COL-7acbc5eef4cbd9c1b0721ada892c1960e301169161f7087a6f204f9583f4a62a COL-b491aa79902848f5b879c8145277f9da52c50135898fe54c92208f539e2934ed 27
+PAIR_OK sim-carbon COL-12bad980e562fd94421b6eb042d9e2a1b208327d366e09837b896f377f10eeb0 COL-5434c7489d8d58eaf0762e3a9202994698c3292424a088bc72f2c47f37509932 27
+Matched to the first example before the reference lookup optimization.
+RCH trj build 30149093326062391, same-job recovery, exit 0, terminal ACK, source pair released and tree retired.
+Recovery returned job status only. No remote per-file source hashes from that job.
+Decimal replay directly from step balances. For each of six products use the first opening, last closing and sum of every removal, multiply by (3048/10000)^3 then by the selected synthetic factor. Green hundredths [70,75,80,85,90,95]. Carbon hundredths [10,11,12,13,14,15]. Verify quantities, totals, per-acre differences, cards against files and unit IDs.
+WITNESSES green short ton/ac COL-7acbc5eef4cbd9c1b0721ada892c1960e301169161f7087a6f204f9583f4a62a events 3 standing, removed, combined 0.041928518025 158.101742738954 158.14367125697902
+WITNESSES green short ton/ac COL-b491aa79902848f5b879c8145277f9da52c50135898fe54c92208f539e2934ed events 2 standing, removed, combined 0.041928518025 177.83164002236 177.873568540385
+DIFFERENCE green short ton/ac -19.72989728340599
+WITNESSES tC/ac COL-12bad980e562fd94421b6eb042d9e2a1b208327d366e09837b896f377f10eeb0 events 3 standing, removed, combined 0.00662029232 23.350943303681 23.357563596001
+WITNESSES tC/ac COL-5434c7489d8d58eaf0762e3a9202994698c3292424a088bc72f2c47f37509932 events 2 standing, removed, combined 0.00662029232 26.508919686737002 26.515539979057003
+DIFFERENCE tC/ac -3.1579763830560026
+DECIMAL 94 independent comparisons, max absolute error 7.4363830286976256E-13 at 1e-10 tolerance. Four series of 50 boundaries with 12 each outside member validity.
+Identical reproduction of all 54 files.
+Exported 54 verified example files.
+Static checks on the product revision, with a temporary Git history bundle and its committed issues export.
+RCH trj build 30149093326062415, exit 0.
+precheck2 trj job 30149093326062415 exit 0 matched 13 source hashes. Receipt root 6180a91fc98975818c879d44412193dc6022f6df0f718494024d640979cb6642
+History 4862d951814d9aae21bc0ee8877d07d89153e698
+INDEX 3648 1110 missing 0 []
+XTASK artifacts 0
+XTASK close-reasons 0
+XTASK allowlist 0
+XTASK caps 0
+XTASK contracts 0
+XTASK crossings 0
+XTASK deny 0
+XTASK features 0
+XTASK formats 0
+XTASK generated 0
+XTASK layers 0
+XTASK licences 0
+XTASK names 0
+XTASK refusals 0
+XTASK registries 0
+XTASK runtime-ids 0
+XTASK stack 0
+XTASK verbs 0
+Queue, disk and connectivity refusals during remote admission are excluded. The first static attempt stopped before execution because Beads comments changed the overlay after admission. A separate growth invocation before the production module and an earlier CLI run are excluded from the test counts.
+Sim only. No field calibration, independent validation, multi-species attribution, certified contrast, financial ranking, credits, project gate or release qualification.

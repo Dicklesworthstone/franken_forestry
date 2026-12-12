@@ -3,6 +3,36 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Mass and carbon production on 2026-12-11
+
+- [x] Recheck all 682 issues at `514328e`. No proven ready item. Trace the CLI's
+  unconditional missing-card result and the shared growth kernel's output checks.
+- [x] **ff-wp-05-5uf.10** Apply registered cards to physical production in `4862d95`.
+  - [x] Show that a mass card can be mislabeled as carbon. Enforce the requested output
+    unit, basis, method, product uniqueness and registration. Test both directions.
+  - [x] Load content-pinned Sim cards. Check region, species, support and volume domain.
+    Use the cubic foot to cubic metre ratio exactly once. Keep mass and carbon separate.
+  - [x] Convert each removal at its own boundary. Sum the final stock once. Reconcile
+    the six product rows and preserve the original cubic witnesses and no-card behavior.
+  - [x] Exercise projection, compile, refusal before persistence and cold explanation.
+    Run a reproducible example, verify both results independently and check prior IDs.
+  - [x] Test the original mass-as-carbon acceptance (31.5) and the two-harvest
+    nonlinear table (2 + 2 versus 3). Reject malformed, duplicate, mismatched, missing
+    and stale selections. Verify failed writes leave the store unchanged.
+  - [x] Check 94 values via direct decimal arithmetic from 200 cubic witnesses. Preserve
+    the four historical cubic column IDs. Correct the roll-forward CCF unit comment.
+  - [x] Run growth (508 passed, 4 ignored) and CLI plus example (107 passed). Verify
+    same-job terminal acknowledgement and release on the recovered CLI job.
+  - [x] Compare the 54 final example files with the first run byte for byte. Match all
+    13 changed files to the product revision's static-check source receipt.
+  - [x] Verify all 18 static checks on the product revision. Verify the BLAKE3
+    [retained output](../docs/delivery/artifacts/f9461e2995148eb83e5d4b2430b29f47945f7d50b55bf351c1ec63f877338fe8),
+    B3 and dependencies. The 682 original issues retain their statuses and edges.
+    No ready tasks. BD-163 and BD-186 still need their wider evidence.
+  - [x] Keep local main and master together. The final revision's static run includes
+    this closure and its artifact. Each long run has 12 of 50 boundaries outside
+    model validity. No calibration, credit, treatment ranking or release claim.
+
 ## After final harvest on 2026-12-11
 
 - [x] Recheck the 680 issues at `8ebc45e`. No ready items. Trace the failed age trigger

@@ -692,12 +692,20 @@ These APIs support the remaining claim and domain implementations; they do not y
 
 ### Project a stand and replay a thinning
 
-Run the [two process tests](crates/fforest-cli/tests/forest_verbs.rs) on a ledger-compatible Linux
-worker. They create disposable stores, use a fixed clock and test storage marker, and print the
-measured balance and the rebuilt evidence cut.
+Create a [synthetic store](crates/fforest-cli/examples/forest_stand/main.rs) in a new directory.
+The example checks a regime, projects the stand and saves a column. It refuses to overwrite an
+existing directory. Run these commands in the same filesystem. With remote builds, the store
+lives on the machine running the example. The inspection commands use `jq`.
 
 ```bash
-cargo test -j 2 --locked -p fforest-cli --test forest_verbs process_ -- --nocapture
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- ./sim-thinning-demo
+store=./sim-thinning-demo
+world=$(jq -r .world "$store/example.json")
+column=$(jq -r .column "$store/example.json")
+cargo run -j 2 --locked -q -p fforest-cli --bin fforest -- forest inventory show \
+  --stand S1 --quantity ba,tpa,vol --support stand --store "$store" --world "$world" --json
+cargo run -j 2 --locked -q -p fforest-cli --bin fforest -- forest regime explain \
+  "$column" --store "$store" --world "$world" --json
 ```
 
 The example starts with 220 planted trees per acre at age 15. Over two years only the thinning
@@ -705,7 +713,8 @@ fires. The first balance starts at 2,922.99 ft³/ac, adds 96.02, removes 974.19 
 Changing diameter from 10 to 11 inches changes the projection. A fresh process can still explain
 the first result. These are synthetic, single-realization volumes. Calibration and pricing remain open.
 
-For a provisioned Sim store, see `supply_stand` in the test for the exact input fields. The stand
+The [shared fixture](crates/fforest-cli/examples/forest_stand/fixture.rs) gives the exact input fields.
+See `forest/stands/S1.json` for the opening and `example.json` for the IDs and first balance. The stand
 must match the sealed landbase, world, cut and calendar. Run `forest inventory show` to check the
 opening quantities. Ownership output identifies missing stands. Use `forest regime check` to save
 the spec, then give its ID to `forest growth project`. Use `forest regime compile` to save a column
@@ -715,6 +724,11 @@ for `forest regime explain`. The compiler needs matching response cards for the 
 write unless you pass `--dry-run`. Assimilation appends evidence to CELL-EVID. A preview gives the
 same IDs only with the same clock, head and inputs. Rebuilding the cut checks what was recorded.
 Updating the stand distribution from those observations is still open.
+
+To repeat the [process tests](crates/fforest-cli/tests/forest_verbs.rs), run
+`cargo test -j 2 --locked -p fforest-cli --test forest_verbs process_ -- --nocapture`
+on a ledger-compatible Linux worker. These tests use disposable stores, a fixed clock and a test
+storage marker. They print the measured balance and rebuilt evidence cut.
 
 ### Inspect retained stores, claims, units, and substrate registries
 

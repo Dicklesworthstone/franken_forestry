@@ -36,17 +36,18 @@ fn contract_proof(n: u8) -> ContractEvidence {
 
 /// The continuation fixtures supply a $100/tonne sale paid in full.
 pub(crate) fn settle_all_lots(run: &mut Run) {
-    sell_lots(run, 10_000, true);
+    sell_lots(run, 10_000, [Some(61); 2]);
 }
 
 /// Start from the original harvest ingress. Each delivered lot has a separate
 /// measured contract. Only the optional payment events supply actual cash.
-fn sell_lots(run: &mut Run, cents_per_tonne: u32, paid: bool) {
+fn sell_lots(run: &mut Run, cents_per_tonne: u32, payment_days: [Option<u16>; 2]) {
     if run.ingresses.is_empty() {
         return;
     }
     assert_eq!(run.ingresses.len(), 1);
     let ingress = &run.ingresses[0];
+    assert_eq!(ingress.lots().len(), payment_days.len());
     let world = run.endpoint.basis.world.clone();
     let delivery_events = ingress
         .lots()
@@ -139,12 +140,13 @@ fn sell_lots(run: &mut Run, cents_per_tonne: u32, paid: bool) {
         )
         .unwrap();
         let mut events = billed.generated_events().to_vec();
-        if paid {
+        if let Some(payment_day) = payment_days[index] {
+            let settled_at = day(i64::from(payment_day));
             events.push(ContractEvent {
                 id: id(n + 7),
                 source_id: id(n + 8),
-                at: day(61),
-                available_at: day(61),
+                at: settled_at,
+                available_at: settled_at,
                 evidence: contract_proof(n + 8),
                 action: ContractAction::Payment {
                     invoice: id(n + 4),
@@ -211,7 +213,14 @@ pub(crate) fn guarded_pair(
 
 impl GuardedRun {
     pub(crate) fn new(cut: bool, plant: bool, plant_by_days: u32) -> Self {
-        Self::with_sale(cut, plant, plant_by_days, 10_000, true)
+        Self::with_sale(
+            cut,
+            plant,
+            plant_by_days,
+            10_000,
+            [Some(61); 2],
+            Ratio::ZERO,
+        )
     }
 
     pub(crate) fn with_sale(
@@ -219,10 +228,11 @@ impl GuardedRun {
         plant: bool,
         plant_by_days: u32,
         cents_per_tonne: u32,
-        paid: bool,
+        payment_days: [Option<u16>; 2],
+        rate: Ratio,
     ) -> Self {
-        let mut cash = Run::before_sale(cut, plant, plant_by_days);
-        sell_lots(&mut cash, cents_per_tonne, paid);
+        let mut cash = Run::before_sale(cut, plant, plant_by_days, rate);
+        sell_lots(&mut cash, cents_per_tonne, payment_days);
         let context = cash.steps[0].growth().stands()[0].opening().context.clone();
         let mut tree = market::tree(1, 100.0);
         tree.origin = PackedOrigin::new(TreeOrigin::Planted, 100).unwrap();

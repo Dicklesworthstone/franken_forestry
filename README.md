@@ -549,7 +549,7 @@ but holding leads by $1,422 to $2,070 including the ending forest.** The replant
 management age 2 with about 376.2 trees per acre, worth $162 to $810 under the supplied table.
 The uncut stand ends at age 32 with 81 trees per acre, worth $2,592.
 
-The JSON gives whole-property amounts in cents at zero discount. Dates are Unix microseconds.
+The `--settled` JSON gives whole-property amounts in cents at zero discount. Dates are Unix microseconds.
 Both differences subtract hold from harvest. The table bounds each stand using its surrounding
 grid corners, priced at age × trees per acre × 100 cents. These deliberately synthetic values
 illustrate a decision under uncertainty and have no field calibration.
@@ -567,6 +567,33 @@ and defers planting past the handoff. Its $2,000 provision leaves the duty open,
 is `requirements_unresolved`. Both cases return a null `guarded_difference_cents`.
 The comparison uses supplied requirements and a single simulated episode. It provides no
 statistical promotion or sealed confirmation.
+
+### What if the buyer pays later?
+
+Keep the same harvest, replanting, holding policy and $3/tonne price. Change only the days
+when the two $4,800 payments arrive. The following run uses 1,000 basis points (10% annually).
+The first invoice settles on its due date. The second settles at the end of year two.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
+  --schedule 300 1000 61 730
+```
+
+| First payment day | Second payment day | Harvest minus hold, including ending forest | Outcome |
+|---:|---:|---:|---|
+| 61 | 61 | +$440.03 to +$975.58 | Harvest |
+| 61 | 730 | −$317.18 to +$218.37 | Overlap |
+| 730 | 730 | −$1,074.39 to −$538.84 | Hold |
+
+Both invoices are issued on day 1 and due on day 61. Each payment can occur on day 1 through
+730, counted from January 1, 2029. Use `open` for a missing payment. For example,
+`--schedule 300 1000 61 open` counts only the first receipt and withholds the comparison.
+
+`sales` shows nominal cents. The policy values and differences are present values in cents
+for the whole property, discounted from actual dates using annual compounding and ACT/365
+fixed. The example accepts 0–10,000 basis points. The same annual carry cancels in the
+paired cash flows. Even when both payments arrive on day 730, harvesting still leads on
+operating cash alone. The ending forest reverses that result under this synthetic model.
 
 ### How the ending forest enters the comparison
 

@@ -131,8 +131,8 @@ impl Run {
         Self::build(cut, plant, plant_by_days, rate, Some((pay, payment_day)))
     }
     /// Leave the selected lots at the landing for a caller-supplied sale.
-    pub fn before_sale(cut: bool, plant: bool, plant_by_days: u32) -> Self {
-        Self::build(cut, plant, plant_by_days, Ratio::ZERO, None)
+    pub fn before_sale(cut: bool, plant: bool, plant_by_days: u32, rate: Ratio) -> Self {
+        Self::build(cut, plant, plant_by_days, rate, None)
     }
     fn build(
         cut: bool,

@@ -4,21 +4,34 @@
 mod fixture;
 #[path = "../../fforest-gym/examples/episode_cash/guarded.rs"]
 mod guarded;
-use fforest_core::canonical::{Canonical, Value, obj};
+use fforest_core::{
+    canonical::{Canonical, Value, obj},
+    money::{
+        discount::discount,
+        wide::{DEFAULT_WORK_LIMIT, WorkBudget},
+    },
+    units::Ratio,
+};
 use fforest_gym::score::{
-    ScoreEnclosure, pair_enclosures,
-    terminal::{DiscountedInterval, EpisodeValueReport},
+    ScoreEnclosure, discounted_enclosure,
+    terminal::{
+        DiscountedInterval, EpisodeValueReport, FrozenEpisodeValuation, PairedEpisodeValue,
+    },
 };
 use fforest_market::contracts::InvoiceBasis;
 use guarded::{GuardedRun, guarded_pair};
 use std::{error::Error, num::NonZeroU32};
 
 const USAGE: &str = "episode_value MODE CENTS_PER_TONNE
+episode_value --schedule CENTS_PER_TONNE ANNUAL_BPS FIRST_DAY SECOND_DAY
 For both deliveries, give a price from 1 to 4294967295 cents per tonne.
 --settled pays both invoices and plants on time.
 --unpaid leaves both invoices open.
 --pending-planting pays both invoices and leaves planting due after handoff.
-Output uses synthetic whole-property USD cents at zero discount.
+These three modes use zero discount. Paid invoices settle on day 61.
+--schedule plants on time and discounts at 0 to 10000 annual basis points (ACT/365 fixed).
+For each invoice give a day from 1 (issue) to 730 (horizon), or open. Both are due on day 61.
+Sales show nominal cents. Policy values are synthetic whole-property present values in USD cents.
 Differences are harvest minus hold. Dates are Unix microseconds.";
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -44,6 +57,10 @@ enum Case {
     Settled,
     Unpaid,
     PendingPlanting,
+    Schedule {
+        annual_bps: u16,
+        days: [Option<u16>; 2],
+    },
 }
 
 struct Request {
@@ -52,11 +69,23 @@ struct Request {
 }
 
 fn parse(args: &[String]) -> Option<Request> {
-    let [mode, price] = args else { return None };
-    let case = match mode.as_str() {
-        "--settled" => Case::Settled,
-        "--unpaid" => Case::Unpaid,
-        "--pending-planting" => Case::PendingPlanting,
+    fn payment_day(s: &str) -> Option<Option<u16>> {
+        match s {
+            "open" => Some(None),
+            _ => s.parse().ok().filter(|d| (1..=730).contains(d)).map(Some),
+        }
+    }
+    let [mode, price, rest @ ..] = args else {
+        return None;
+    };
+    let case = match (mode.as_str(), rest) {
+        ("--settled", []) => Case::Settled,
+        ("--unpaid", []) => Case::Unpaid,
+        ("--pending-planting", []) => Case::PendingPlanting,
+        ("--schedule", [bps, first, second]) => Case::Schedule {
+            annual_bps: bps.parse().ok().filter(|r| *r <= 10_000)?,
+            days: [payment_day(first)?, payment_day(second)?],
+        },
         _ => return None,
     };
     Some(Request {
@@ -147,26 +176,59 @@ fn sales(run: &GuardedRun) -> Result<Value, Box<dyn Error>> {
     Ok(Value::Array(rows))
 }
 
+// Net the admitted cash lines before discounting so common carry cancels
+// exactly. Subtracting the two outward-rounded arm enclosures loses cents.
+fn operating_difference(
+    pair: &PairedEpisodeValue,
+    frozen: &FrozenEpisodeValuation,
+    market: &fixture::market::Fixture,
+) -> Result<ScoreEnclosure, Box<dyn Error>> {
+    let mut flows: Vec<_> = pair
+        .candidate()
+        .operating()
+        .cash()
+        .lines()
+        .iter()
+        .map(|line| line.cash.clone())
+        .collect();
+    for line in pair.comparator().operating().cash().lines() {
+        let mut flow = line.cash.clone();
+        flow.amount = flow.amount.checked_neg(&market.bases, &market.currencies)?;
+        flows.push(flow);
+    }
+    let endpoint = frozen.endpoint();
+    let pv = discount(
+        &flows,
+        &endpoint.rate,
+        &market.bases,
+        &market.currencies,
+        Some(&endpoint.rounding),
+        DEFAULT_WORK_LIMIT,
+    )?;
+    Ok(discounted_enclosure(
+        &pv,
+        &market.bases,
+        &market.currencies,
+        &mut WorkBudget::default(),
+    )?)
+}
+
 fn compare(request: Request) -> Result<Value, Box<dyn Error>> {
     let pending = request.case == Case::PendingPlanting;
     // The pair must share its opening setup, including the planting deadline.
     let deadline = if pending { 2_000 } else { 366 };
-    let hold = GuardedRun::new(false, false, deadline);
+    let (annual_bps, days) = match request.case {
+        Case::Schedule { annual_bps, days } => (annual_bps, days),
+        Case::Unpaid => (0, [None; 2]),
+        Case::Settled | Case::PendingPlanting => (0, [Some(61); 2]),
+    };
+    let rate = Ratio::new(i64::from(annual_bps), 10_000)?;
+    let price = request.price.get();
+    let hold = GuardedRun::with_sale(false, false, deadline, price, [None; 2], rate);
     let frozen = hold.frozen(true);
-    let harvest = GuardedRun::with_sale(
-        true,
-        !pending,
-        deadline,
-        request.price.get(),
-        request.case != Case::Unpaid,
-    );
+    let harvest = GuardedRun::with_sale(true, !pending, deadline, price, days, rate);
     let pair = guarded_pair(&harvest, &hold, &frozen)?;
-    let operating = pair_enclosures(
-        pair.candidate().operating().operating_enclosure(),
-        pair.comparator().operating().operating_enclosure(),
-        &harvest.cash.market.bases,
-        &harvest.cash.market.currencies,
-    )?;
+    let operating = operating_difference(&pair, &frozen, &harvest.cash.market)?;
     let a = pair
         .candidate_requirements()
         .ok_or("missing harvest audit")?;
@@ -181,15 +243,8 @@ fn compare(request: Request) -> Result<Value, Box<dyn Error>> {
         None if !a.is_compliant() || !b.is_compliant() => "requirements_unresolved",
         None => "value_incomplete",
     };
-    Ok(obj([
-        (
-            "scope",
-            Value::str("synthetic 20-acre property, USD cents, zero discount"),
-        ),
-        (
-            "cents_per_tonne",
-            Value::Int(i128::from(request.price.get())),
-        ),
+    let mut fields = vec![
+        ("cents_per_tonne", Value::Int(i128::from(price))),
         ("sales", sales(&harvest)?),
         ("harvest", arm(pair.candidate(), a.is_compliant())),
         ("hold", arm(pair.comparator(), b.is_compliant())),
@@ -198,7 +253,20 @@ fn compare(request: Request) -> Result<Value, Box<dyn Error>> {
         ("outcome", Value::str(outcome)),
         ("valuation", frozen.digest().to_value()),
         ("paired_report", pair.digest().to_value()),
-    ]))
+    ];
+    if matches!(request.case, Case::Schedule { .. }) {
+        fields.extend([
+            ("scope", Value::str("synthetic 20-acre property, USD cents")),
+            ("annual_bps", Value::Int(i128::from(annual_bps))),
+            ("discount", frozen.endpoint().rate.to_value()),
+        ]);
+    } else {
+        fields.push((
+            "scope",
+            Value::str("synthetic 20-acre property, USD cents, zero discount"),
+        ));
+    }
+    Ok(obj(fields))
 }
 
 #[cfg(test)]
@@ -212,6 +280,103 @@ mod tests {
 
     fn interval(lo: i128, hi: i128) -> Value {
         obj([("lower", Value::Int(lo)), ("upper", Value::Int(hi))])
+    }
+
+    fn schedule(rate: &str, first: &str, second: &str) -> Value {
+        let args = ["--schedule", "300", rate, first, second].map(String::from);
+        compare(parse(&args).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn settlement_dates_alone_can_reverse_the_guarded_decision() {
+        // Independent whole-property cents at 10%. For days d and e, operating
+        // difference = 480000 * (1.1^(-d/365) + 1.1^(-e/365)) - 700000.
+        // Add [-243000, -178200] / 1.1^2 before rounding outwards once.
+        let early = schedule("1000", "61", "61");
+        let split = schedule("1000", "61", "730");
+        let late = schedule("1000", "730", "730");
+        for (result, cash, total, outcome) in [
+            (
+                &early,
+                interval(244_829, 244_830),
+                interval(44_003, 97_558),
+                "harvest",
+            ),
+            (
+                &split,
+                interval(169_109, 169_110),
+                interval(-31_718, 21_837),
+                "overlap",
+            ),
+            (
+                &late,
+                interval(93_388, 93_389),
+                interval(-107_439, -53_884),
+                "hold",
+            ),
+        ] {
+            assert_eq!(result.get("operating_difference_cents"), Some(&cash));
+            assert_eq!(result.get("guarded_difference_cents"), Some(&total));
+            assert_eq!(result.get("outcome"), Some(&Value::str(outcome)));
+            assert_eq!(result.get("valuation"), early.get("valuation"));
+            for (sale, original) in result
+                .get("sales")
+                .unwrap()
+                .as_array()
+                .unwrap()
+                .iter()
+                .zip(early.get("sales").unwrap().as_array().unwrap())
+            {
+                assert_eq!(sale.get("due_at"), Some(&fixture::day(61).to_value()));
+                assert_eq!(sale.get("received_cents"), Some(&Value::Int(480_000)));
+                assert_eq!(sale.get("invoice"), original.get("invoice"));
+            }
+        }
+        assert_ne!(early.get("paired_report"), late.get("paired_report"));
+        let sales = split.get("sales").unwrap().as_array().unwrap();
+        assert_eq!(sales[0].get("paid_at"), Some(&fixture::day(61).to_value()));
+        assert_eq!(sales[1].get("paid_at"), Some(&fixture::day(730).to_value()));
+    }
+
+    #[test]
+    fn one_open_invoice_withholds_the_pair_in_either_position() {
+        for (first, second, open) in [("open", "1", 0), ("1", "open", 1)] {
+            let report = schedule("0", first, second);
+            let sales = report.get("sales").unwrap().as_array().unwrap();
+            assert_eq!(sales[open].get("paid_at"), Some(&Value::Null));
+            assert_eq!(sales[open].get("open_cents"), Some(&Value::Int(480_000)));
+            assert_eq!(
+                sales[1 - open].get("paid_at"),
+                Some(&fixture::day(1).to_value())
+            );
+            let cut = report.get("harvest").unwrap();
+            assert_eq!(cut.get("open_invoices"), Some(&Value::Int(1)));
+            assert_eq!(
+                cut.get("operating_cents"),
+                Some(&interval(-290_000, -290_000))
+            );
+            assert_eq!(cut.get("total_cents"), Some(&Value::Null));
+            assert_eq!(report.get("guarded_difference_cents"), Some(&Value::Null));
+            assert_eq!(report.get("outcome"), Some(&Value::str("value_incomplete")));
+        }
+    }
+
+    #[test]
+    fn explicit_zero_rate_reproduces_each_original_report() {
+        for (mode, day) in [("--settled", "61"), ("--unpaid", "open")] {
+            let original = run(mode, 300);
+            let explicit = schedule("0", day, day);
+            for key in [
+                "paired_report",
+                "valuation",
+                "sales",
+                "harvest",
+                "hold",
+                "outcome",
+            ] {
+                assert_eq!(explicit.get(key), original.get(key), "{key}");
+            }
+        }
     }
 
     #[test]
@@ -339,6 +504,14 @@ mod tests {
             "--settled 4294967296",
             "--paid 100",
             "--settled 1 2",
+            "--schedule 300 1000 61",
+            "--schedule 300 1000 61 730 61",
+            "--schedule 300 1000 0 61",
+            "--schedule 300 1000 61 731",
+            "--schedule 300 1000 61 missing",
+            "--schedule 300 -1 61 61",
+            "--schedule 300 10001 61 61",
+            "--schedule 300 5.5 61 61",
         ] {
             let args = input
                 .split_whitespace()

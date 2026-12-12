@@ -7,8 +7,8 @@ pub const OWNED_CODES: &[u16] = &[
     214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232,
     233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 251, 252, 253,
     254, 255, 256, 257, 258, 259, 260, 261, 262, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273,
-    274, 275, 276, 304, 308, 316, 319, 325, 329, 330, 410, 490, 491, 492, 526, 527, 529, 530, 531,
-    532, 533, 537, 538, 539, 553, 613, 618, 620, 625, 626, 627, 629, 700, 701, 702, 703, 704, 706, 708,
+    274, 275, 276, 304, 308, 316, 319, 322, 325, 329, 330, 410, 490, 491, 492, 526, 527, 529, 530, 531,
+    532, 533, 537, 538, 539, 553, 613, 618, 620, 621, 625, 626, 627, 629, 700, 701, 702, 703, 704, 706, 708,
     709, 710, 711, 712, 714, 715, 717, 718,
 ];
 pub(super) const REGISTERED_CODES: &[u16] = &[
@@ -145,6 +145,7 @@ pub const REF_304: RefusalCode = RefusalCode(304);
 pub const REF_308: RefusalCode = RefusalCode(308);
 pub const REF_316: RefusalCode = RefusalCode(316);
 pub const REF_319: RefusalCode = RefusalCode(319);
+pub const REF_322: RefusalCode = RefusalCode(322);
 pub const REF_325: RefusalCode = RefusalCode(325);
 pub const REF_329: RefusalCode = RefusalCode(329);
 pub const REF_330: RefusalCode = RefusalCode(330);
@@ -163,6 +164,7 @@ pub const REF_537: RefusalCode = RefusalCode(537);
 pub const REF_538: RefusalCode = RefusalCode(538);
 pub const REF_539: RefusalCode = RefusalCode(539);
 pub const REF_553: RefusalCode = RefusalCode(553);
+pub const REF_621: RefusalCode = RefusalCode(621);
 pub const REF_700: RefusalCode = RefusalCode(700);
 pub const REF_701: RefusalCode = RefusalCode(701);
 pub const REF_702: RefusalCode = RefusalCode(702);
@@ -1847,6 +1849,21 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             retired_by: vec![],
         },
         RefusalRow {
+            code: RefusalCode(322),
+            name: "Locked verb: name above the milestone ceiling".into(),
+            exit: ExitCode(2),
+            retryable: false,
+            retry_after_s: None,
+            owner: "28.14".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-322".into()),
+            what: "Locked verb: name above the milestone ceiling".into(),
+            fix_hint: "This verb is locked above the active milestone ceiling and absent from discovery; use only verbs available at the active milestone (see fforest --help).".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
             code: RefusalCode(325),
             name: "Real world closed".into(),
             exit: ExitCode(7),
@@ -2157,6 +2174,21 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             docs: DocAnchor("robot-docs#FFOREST-REF-620".into()),
             what: "MemberWithoutAdmission: truth member without admission record".into(),
             fix_hint: "Register an admission record for the truth member or pair distinct observation-law specs with a real law change (law_changed == true) before running mismatch checks.".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
+            code: RefusalCode(621),
+            name: "ParameterNotSettable: model parameter not agent-settable".into(),
+            exit: ExitCode(7),
+            retryable: false,
+            retry_after_s: None,
+            owner: "27.18".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-621".into()),
+            what: "ParameterNotSettable: model parameter not agent-settable".into(),
+            fix_hint: "Agents may not set site index, PLANT/MANAGED flags, or SDImax directly; read site and stand attributes from the admitted Landbase and evidence cuts.".into(),
             alternatives: Vec::new(),
             alt_exits: vec![],
             retired_by: vec![],

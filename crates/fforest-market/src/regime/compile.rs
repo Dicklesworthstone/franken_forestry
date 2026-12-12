@@ -802,7 +802,9 @@ pub fn compile_regime_columns<L: LandbaseView + ?Sized>(
     })
 }
 
-fn slab_product_vec(slab: &WorldTreeSlab, key: &TreeListKey) -> Result<ProductVec, Refusal> {
+/// Physical cubic feet per acre, in the same six-product order and with the
+/// same stem-volume convention as the compiler's opening and closing balances.
+pub fn slab_product_vec(slab: &WorldTreeSlab, key: &TreeListKey) -> Result<ProductVec, Refusal> {
     let view = slab
         .stand(key)
         .ok_or_else(|| ref_218("regime.compile.product_vec_view"))?;

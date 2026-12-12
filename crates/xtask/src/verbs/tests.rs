@@ -83,6 +83,30 @@ const BUILT_FORECAST: [&str; 4] = [
     "forecast resolve",
 ];
 
+const BUILT_FOREST: [&str; 21] = [
+    "forest growth contrast",
+    "forest growth family show",
+    "forest growth fit",
+    "forest growth forecast register",
+    "forest growth project",
+    "forest growth skill test",
+    "forest growth validity",
+    "forest inventory assimilate",
+    "forest inventory cut",
+    "forest inventory drain",
+    "forest inventory reconcile",
+    "forest inventory rollforward",
+    "forest inventory show",
+    "forest inventory voi",
+    "forest regime check",
+    "forest regime compare",
+    "forest regime compile",
+    "forest regime explain",
+    "forest regime flip",
+    "forest regime search",
+    "forest regime treatments",
+];
+
 fn codes() -> BTreeSet<u16> {
     let bytes = fs::read(repo().join(refusals::REGISTRY)).expect("refusals");
     let doc = toml::parse(refusals::REGISTRY, &bytes).expect("subset");
@@ -630,6 +654,14 @@ fn seven_staged_rows_present_and_valid() {
         BUILT_FORECAST
     );
     assert_eq!(
+        reg.verbs
+            .iter()
+            .filter(|v| v.cluster == "forest")
+            .map(|v| v.name.as_str())
+            .collect::<Vec<_>>(),
+        BUILT_FOREST
+    );
+    assert_eq!(
         reg.verbs.len(),
         STAGED.len()
             + BUILT_SUBSTRATE_CARDS.len()
@@ -638,6 +670,7 @@ fn seven_staged_rows_present_and_valid() {
             + BUILT_UNITS.len()
             + BUILT_DATA.len()
             + BUILT_FORECAST.len()
+            + BUILT_FOREST.len()
     );
     assert_eq!(validate(REGISTRY, &reg, &codes()), Vec::new());
     assert_eq!(
@@ -1075,6 +1108,8 @@ fn placement_refusals(built: &[&str]) -> Vec<String> {
     for (n, m) in rows {
         let b: &[&str] = if m == Milestone::M3 {
             built
+        } else if m > Milestone::M0 {
+            &allowlist::BUILT_LOCKED
         } else {
             &allowlist::BUILT_FULL
         };
@@ -1173,7 +1208,8 @@ fn real_tree_static_passes_with_three_probes() {
                 + BUILT_LEDGER.len()
                 + BUILT_UNITS.len()
                 + BUILT_DATA.len()
-                + BUILT_FORECAST.len(),
+                + BUILT_FORECAST.len()
+                + BUILT_FOREST.len(),
             STAGED.len()
         ),
         "{o:#?}"
@@ -1188,7 +1224,7 @@ fn real_tree_static_passes_with_three_probes() {
         );
     }
     assert!(report(&o).ends_with(
-        "check-verbs --static: ok: 50 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
+        "check-verbs --static: ok: 71 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
     ));
 }
 

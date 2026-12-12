@@ -1,0 +1,493 @@
+//! Single-realization simulation adapter. The market compiler decides all events.
+use super::*;
+use fforest_core::{ids::RealizationIdx, time::GrowthCalendar, units::EvidenceClass};
+use fforest_growth::{
+    cards::GrowthValidity,
+    regen::{PlantingEvidence, SurvivalRow, SurvivalTable},
+    state::{
+        PackedOrigin, ProductVec, StandMeta, StepWitness, TreeListKey, TreeOrigin, TreeRecord,
+        WorldTreeSlab,
+    },
+};
+use fforest_landbase::LandbaseView;
+use fforest_market::regime::{
+    AnnualGrowthRates, CompileContext, RegimeColumn, RegimeCurrency, StandBeliefRef,
+    StandCompileInput, compile_regime_columns,
+};
+
+fn bad(why: impl std::fmt::Display) -> Failure {
+    Failure::refused(218, 8, format!("invalid forest input: {why}"))
+}
+fn field<'a>(doc: &'a Value, k: &str) -> Result<&'a Value, Failure> {
+    doc.get(k).ok_or_else(|| bad(format!("missing {k}")))
+}
+fn read<T: Canonical>(doc: &Value, k: &str) -> Result<T, Failure> {
+    T::from_value(field(doc, k)?).map_err(|e| bad(format!("{k}: {e}")))
+}
+fn rows<'a>(doc: &'a Value, k: &str) -> Result<&'a [Value], Failure> {
+    field(doc, k)?
+        .as_array()
+        .filter(|a| !a.is_empty())
+        .ok_or_else(|| bad(k))
+}
+fn real(v: &Value, k: &str) -> Result<f32, Failure> {
+    let x = read::<f64>(v, k)? as f32;
+    if !x.is_finite() {
+        return Err(bad(k));
+    }
+    Ok(x)
+}
+fn tree(v: &Value, year: i32) -> Result<TreeRecord, Failure> {
+    let origin = match field(v, "origin")?.as_str() {
+        Some("Planted") => TreeOrigin::Planted,
+        Some("Natural") => TreeOrigin::Natural,
+        Some("Ingrowth") => TreeOrigin::Ingrowth,
+        _ => return Err(bad("origin")),
+    };
+    let cohort = read::<u16>(v, "cohort_year")?;
+    if i32::from(cohort) > year {
+        return Err(bad("future tree cohort"));
+    }
+    Ok(TreeRecord {
+        rec_id: read(v, "rec_id")?,
+        species: read(v, "species")?,
+        origin: PackedOrigin::from_year(origin, cohort)?,
+        dbh_in: real(v, "dbh_in")?,
+        ht_ft: real(v, "ht_ft")?,
+        tpa: real(v, "tpa")?,
+        cr_pct: read(v, "cr_pct")?,
+        defect: read(v, "defect")?,
+        damage: read(v, "damage")?,
+    })
+}
+fn survival(v: &Value, digest: Digest32) -> Result<SurvivalTable, Failure> {
+    let rows = rows(v, "survival")?
+        .iter()
+        .map(|row| {
+            Ok(SurvivalRow {
+                group: read(row, "group")?,
+                site_prep: read(row, "site_prep")?,
+                stock: None,
+                first_year_survival: read(row, "first_year_survival")?,
+                stock_dbh_in: real(row, "stock_dbh_in")?,
+                stock_ht_ft: real(row, "stock_ht_ft")?,
+                stock_cr_pct: read(row, "stock_cr_pct")?,
+            })
+        })
+        .collect::<Result<Vec<_>, Failure>>()?;
+    SurvivalTable::new(
+        PlantingEvidence {
+            source: digest,
+            class: EvidenceClass::Assumed,
+        },
+        vec![],
+        rows,
+    )
+    .map_err(|e| bad(format!("{e:?}")))
+}
+pub(super) fn stand_doc(base: &Path, id: &StandId) -> Result<Value, Failure> {
+    let path = base
+        .join("forest/stands")
+        .join(format!("{}.json", safe_key(id.as_str())?));
+    let doc = parse_p8_value(&read_input(&path)?)?;
+    // Model bounds and typed SiteDraw fields are not agent overrides.
+    if let Value::Object(fields) = &doc {
+        for (k, v) in fields {
+            guard_agent_settable_key(k)?;
+            if !matches!(k.as_str(), "meta" | "validity") {
+                guard_agent_settable_value(v)?;
+            }
+        }
+    }
+    Ok(doc)
+}
+fn select(base: &Path, args: &Invocation, cut: EvidenceCutId) -> Result<(StandId, Value), Failure> {
+    match (args.flags.get("--stand"), args.flags.get("--class")) {
+        (Some(raw), None) => {
+            let id = StandId::new(raw).map_err(|e| Failure::usage(e.to_string()))?;
+            Ok((id.clone(), stand_doc(base, &id)?))
+        }
+        (None, Some(key)) if !key.is_empty() => {
+            let mut found = None;
+            let dir = base.join("forest/stands");
+            if dir.is_dir() {
+                let mut files = fs::read_dir(&dir)
+                    .map_err(|e| Failure::io(e.to_string()))?
+                    .map(|p| p.map(|e| e.path()))
+                    .collect::<Result<Vec<_>, _>>()
+                    .map_err(|e| Failure::io(e.to_string()))?;
+                files.sort();
+                for path in files {
+                    if path.extension().and_then(|s| s.to_str()) != Some("json") {
+                        continue;
+                    }
+                    let raw = path
+                        .file_stem()
+                        .and_then(|s| s.to_str())
+                        .ok_or_else(|| bad("stand name"))?;
+                    let id = StandId::new(raw).map_err(bad)?;
+                    let doc = stand_doc(base, &id)?;
+                    if read::<String>(&doc, "class_key")? == *key
+                        && read::<EvidenceCutId>(&doc, "cut")? == cut
+                    {
+                        if found.is_some() {
+                            return Err(Failure::usage("multiple stands match. Specify --stand"));
+                        }
+                        found = Some((id, doc));
+                    }
+                }
+            }
+            found.ok_or_else(|| Failure::refused(217, 6, "no stand matches class and evidence cut"))
+        }
+        _ => Err(Failure::usage("specify exactly one of --stand or --class")),
+    }
+}
+pub(super) struct Run {
+    pub column: RegimeColumn,
+    pub details: Value,
+    pub digest: Digest32,
+}
+fn witness(w: &StepWitness) -> Result<Value, Failure> {
+    w.validate(&mut WorkBudget::default())
+        .map_err(|e| Failure::from(e.to_refusal()))?;
+    let vector = |v: &ProductVec| Value::Array(v.0.iter().map(Canonical::to_value).collect());
+    let body = obj([
+        ("opening", vector(&w.opening)),
+        ("accretion", vector(&w.accretion)),
+        ("mortality", vector(&w.mortality)),
+        ("removals", vector(&w.removals)),
+        ("reclass_in", vector(&w.reclass_in)),
+        ("reclass_out", vector(&w.reclass_out)),
+        ("closing", vector(&w.closing)),
+    ]);
+    let id = Digest32::derive(
+        "fforest.forest.step",
+        &canonical::encode(&body).map_err(bad)?,
+    );
+    Ok(obj([("digest", id.to_value()), ("balance", body)]))
+}
+struct Opening {
+    input: StandCompileInput,
+    calendar: GrowthCalendar,
+    year: i32,
+    digest: Digest32,
+}
+fn opening(
+    stand: StandId,
+    doc: &Value,
+    world: &WorldKind,
+    cut: &EvidenceCut,
+    landbase: &fforest_landbase::Landbase,
+) -> Result<Opening, Failure> {
+    let class = read::<String>(doc, "class_key")?;
+    if class.trim().is_empty() {
+        return Err(bad("empty class key"));
+    }
+
+    if read::<WorldKind>(doc, "world")? != *world {
+        return Err(Failure::refused(308, 7, "stand world mismatch"));
+    }
+    if !matches!(world, WorldKind::Sim { .. }) {
+        return Err(Failure::refused(
+            146,
+            3,
+            "only simulation editions are provisioned",
+        ));
+    }
+    if read::<EvidenceCutId>(doc, "cut")? != cut.id {
+        return Err(bad("stand cut mismatch"));
+    }
+    if !matches!(landbase.stand_footprint(stand.clone()), Known::Is(_)) {
+        return Err(Failure::refused(
+            217,
+            6,
+            "no stand footprint in this landbase",
+        ));
+    }
+    let meta: StandMeta = read(doc, "meta")?;
+    let calendar: GrowthCalendar = read(doc, "calendar")?;
+    let year = calendar.growth_year_of(meta.at.to_civil().0).map_err(bad)?;
+    let (start, _) = calendar.growth_year_range(year).map_err(bad)?;
+    if stand != meta.stand
+        || meta.at != cut.as_of
+        || Some(meta.at) != ForestTime::from_civil(start, 0)
+    {
+        return Err(bad("stand, cut and growth boundary must match"));
+    }
+    let raw = canonical::encode(doc).map_err(bad)?;
+    let digest = Digest32::derive("fforest.forest.opening", &raw);
+    let input = StandCompileInput {
+        stand: stand.clone(),
+        class_key: class.clone(),
+        climate_class: read(doc, "climate_class")?,
+        opening_slab: WorldTreeSlab::new(vec![(
+            TreeListKey {
+                stand: stand.clone(),
+                realization: 0,
+                particle: 0,
+            },
+            rows(doc, "trees")?
+                .iter()
+                .map(|v| tree(v, year))
+                .collect::<Result<Vec<_>, _>>()?,
+        )])
+        .map_err(|e| bad(format!("{e:?}")))?,
+        opening_meta: meta,
+        belief: StandBeliefRef {
+            stand,
+            cut: cut.id,
+            spec: SpecHash(digest),
+            set: RealizationSetId(Digest32::derive("fforest.forest.single-realization", &raw)),
+        },
+        observations: Vec::new(),
+        thinning_endogenous_release: None,
+        external_final_yield_claim: None,
+    };
+
+    Ok(Opening {
+        input,
+        calendar,
+        year,
+        digest,
+    })
+}
+
+pub(super) fn inventory(
+    base: &Path,
+    world: &WorldKind,
+    stand: Option<&str>,
+    quantities: &[Value],
+) -> Result<(Value, EvidenceCutId), Failure> {
+    let id = landbase_id(base)?;
+    let landbase = fforest_landbase::load(&read_input(&base.join("forest/landbase.lb1"))?, &id)?;
+    let ids = if let Some(raw) = stand {
+        vec![StandId::new(raw).map_err(|e| Failure::usage(e.to_string()))?]
+    } else {
+        let mut ids = landbase
+            .tables()
+            .dict_stand
+            .iter()
+            .flatten()
+            .cloned()
+            .collect::<Vec<_>>();
+        ids.sort();
+        ids.dedup();
+        ids
+    };
+    let mut result = Vec::new();
+    let mut missing = Vec::new();
+    let mut same_cut = None;
+    for id in ids {
+        let doc = match stand_doc(base, &id) {
+            Ok(d) => d,
+            Err(e) if stand.is_none() && e.code == Some(217) => {
+                missing.push(id);
+                continue;
+            }
+            Err(e) => return Err(e),
+        };
+        let cut = read_cut(base, read(&doc, "cut")?, world)?;
+        if same_cut.is_some_and(|prior| prior != cut.id) {
+            return Err(bad("mixed inventory cuts"));
+        }
+        same_cut = Some(cut.id);
+        let input = opening(id.clone(), &doc, world, &cut, &landbase)?.input;
+        let slab = &input.opening_slab;
+        let key = &slab.keys()[0];
+        let density = slab
+            .stand(key)
+            .ok_or_else(|| bad("no stand list"))?
+            .density();
+        let mut fields = Vec::new();
+        for name in quantities {
+            let (value, unit) = match name.as_str() {
+                Some("tpa") => (density.trees_per_acre, "trees/ac"),
+                Some("ba") => (density.basal_area_ft2_ac, "ft2/ac"),
+                Some("vol") => (
+                    fforest_market::regime::compile::slab_product_vec(slab, key)?
+                        .0
+                        .into_iter()
+                        .sum(),
+                    "ft3/ac",
+                ),
+                _ => return Err(Failure::usage("unknown inventory quantity")),
+            };
+            fields.push(obj([
+                ("quantity", name.clone()),
+                ("value", value.to_value()),
+                ("unit", Value::str(unit)),
+            ]));
+        }
+        result.push(obj([
+            ("stand", id.to_value()),
+            ("as_of", cut.as_of.to_value()),
+            ("measurements", Value::Array(fields)),
+        ]));
+    }
+    let selected =
+        same_cut.ok_or_else(|| Failure::refused(217, 6, "no supplied stand in this inventory"))?;
+    Ok((
+        obj([
+            (
+                "support",
+                Value::str(if stand.is_some() {
+                    "stand"
+                } else {
+                    "ownership"
+                }),
+            ),
+            ("basis", Value::str("per-stand simulation opening")),
+            ("stands", Value::Array(result)),
+            ("missing_stands", missing.to_value()),
+        ]),
+        selected,
+    ))
+}
+
+pub(super) fn run(
+    args: &Invocation,
+    base: &Path,
+    world: WorldKind,
+    cut_id: EvidenceCutId,
+    request: Option<(u16, PhysicalCurrency)>,
+) -> Result<Run, Failure> {
+    let (stand, doc) = select(base, args, cut_id)?;
+    let cut = read_cut(base, cut_id, &world)?;
+    let landbase = fforest_landbase::load(
+        &read_input(&base.join("forest/landbase.lb1"))?,
+        &cut.landbase,
+    )?;
+    let Opening {
+        input,
+        calendar,
+        year,
+        digest,
+    } = opening(stand, &doc, &world, &cut, &landbase)?;
+    let class = input.class_key.clone();
+    let spec = if request.is_some() {
+        let id = args.required("--regime")?;
+        let digest = parse_digest(id.strip_prefix("R-").unwrap_or(id))?;
+        let spec = decode_spec(&read_input(
+            &base
+                .join("forest/regimes")
+                .join(format!("{}.json", digest.to_hex())),
+        )?)?;
+        if spec.id.0 != digest {
+            return Err(bad("regime id mismatch"));
+        }
+        spec
+    } else {
+        decode_spec(&read_input(Path::new(args.required("--spec")?))?)?
+    };
+    let horizon = match request {
+        Some((years, currency)) => {
+            if spec.currency != RegimeCurrency::Physical(currency) {
+                return Err(Failure::usage("currency must match the physical regime"));
+            }
+            years
+        }
+        None => read::<u16>(&doc, "horizon_y")?,
+    };
+    if !(1..=200).contains(&horizon) {
+        return Err(bad("horizon_y"));
+    }
+    let editions = SimEditionTable::load_builtin()?;
+    let legality = check_regime_legality(&spec, &world, &editions)?;
+    let cards = load_card_set(args, base)?;
+    let survival = survival(&doc, digest)?;
+    let rates = field(&doc, "rates")?;
+    let validity: GrowthValidity = read(&doc, "validity")?;
+    let ctx = CompileContext {
+        world: world.clone(),
+        landbase_id: cut.landbase,
+        landbase: &landbase,
+        calendar,
+        start_year: year,
+        horizon_years: horizon,
+        realizations: &[RealizationIdx(0)],
+        active_member: read(&doc, "member")?,
+        supports_counterfactual_covariates: read(&doc, "supports_counterfactual_covariates")?,
+        member_validity: &validity,
+        growth_rates: AnnualGrowthRates {
+            dds_in2_5y: real(rates, "dds_in2_5y")?,
+            bark_ratio: real(rates, "bark_ratio")?,
+            height_increment_ft_5y: real(rates, "height_increment_ft_5y")?,
+            mortality_probability_5y: read(rates, "mortality_probability_5y")?,
+        },
+        editions: &editions,
+        cards: &cards,
+        survival: &survival,
+    };
+    let result = compile_regime_columns(&spec, &legality, &[input], &ctx).map_err(|r| {
+        if r.code() == REF_143 {
+            Failure::refused_at(
+                143,
+                3,
+                r.where_().as_str(),
+                format!(
+                    "{r}. Try {}",
+                    next_actions_for_regime_refusal(143, &class).join(", ")
+                ),
+            )
+        } else {
+            Failure::from(r)
+        }
+    })?;
+    let [column] = result
+        .columns
+        .try_into()
+        .map_err(|_: Vec<RegimeColumn>| bad("expected one physical column"))?;
+    let witnesses = column
+        .step_witnesses
+        .iter()
+        .map(witness)
+        .collect::<Result<Vec<_>, _>>()?;
+    if witnesses.is_empty() {
+        return Err(bad("no step witnesses"));
+    }
+    let observations = column
+        .observation_reads
+        .iter()
+        .map(|o| {
+            obj([
+                ("measurement", o.measurement.to_value()),
+                ("quantity", o.quantity.to_value()),
+                ("at", o.observed_at.to_value()),
+                ("available_at", o.available_at.to_value()),
+                ("fired", o.fired.to_value()),
+                ("value", o.noisy_value.to_value()),
+            ])
+        })
+        .collect();
+    let core = parse_p8_value(&column.to_p8_bytes()?)?;
+    let details = obj([
+        ("world", world.to_value()),
+        ("opening_digest", digest.to_value()),
+        ("class_key", class.to_value()),
+        ("horizon_y", horizon.to_value()),
+        ("currency", spec.currency.to_value()),
+        ("column", core),
+        ("column_ref", column.column_ref.to_value()),
+        (
+            "cards_used",
+            Value::Array(
+                column
+                    .cards_used
+                    .iter()
+                    .map(|c| c.card_ref.to_value())
+                    .collect(),
+            ),
+        ),
+        ("observations_read", Value::Array(observations)),
+        ("step_witnesses", Value::Array(witnesses)),
+    ]);
+    let digest = Digest32::derive(
+        "fforest.forest.compilation",
+        &canonical::encode(&details).map_err(bad)?,
+    );
+    Ok(Run {
+        column,
+        details,
+        digest,
+    })
+}

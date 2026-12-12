@@ -246,9 +246,9 @@ fn write_claim(dir: &TestDir, name: &str, claim: &Claim) -> String {
 }
 
 #[test]
-fn built_verbs_exposes_all_48_wired_m0_leaves_and_keeps_2_locked() {
+fn built_verbs_exposes_all_57_wired_m0_leaves_and_keeps_locked_rows_absent() {
     let names: Vec<&str> = built_verbs().iter().map(|v| v.name).collect();
-    assert_eq!(names.len(), 48, "expected 48 wired M0 verbs: {names:?}");
+    assert_eq!(names.len(), 57, "expected 57 wired M0 verbs: {names:?}");
     for wired in [
         "claim absence",
         "claim refclass list",
@@ -272,6 +272,15 @@ fn built_verbs_exposes_all_48_wired_m0_leaves_and_keeps_2_locked() {
         "forecast ledger",
         "forecast register",
         "forecast resolve",
+        "forest growth family show",
+        "forest growth project",
+        "forest inventory assimilate",
+        "forest inventory cut",
+        "forest inventory show",
+        "forest regime check",
+        "forest regime compile",
+        "forest regime explain",
+        "forest regime treatments",
         "substrate ask list",
         "substrate card explain",
         "substrate card show",
@@ -293,6 +302,8 @@ fn built_verbs_exposes_all_48_wired_m0_leaves_and_keeps_2_locked() {
     }
     assert!(!names.contains(&"substrate drift record"));
     assert!(!names.contains(&"substrate lift verify"));
+    assert!(!names.contains(&"forest inventory voi"));
+    assert!(!names.contains(&"forest regime search"));
 }
 
 #[test]

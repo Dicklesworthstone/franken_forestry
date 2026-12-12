@@ -1,0 +1,2310 @@
+//! `BD-186` §14.7 & §15.7 `forest` registry, envelope, CELL-EVID append, CAS `FitReceipt`,
+//! `H_cal` holdout horizon, drain/capacity, reconcile chain, class-key admission, locked-name
+//! `322`, Real-world `308`, non-settable parameter `621`, and `ADR-REG-07` search tests.
+
+use fforest_claim::claim::{CalibrationFlag, NotCalibReason};
+use fforest_cli::Output;
+use fforest_cli::forest::{
+    HoldoutGateRecord, async_job_accepted_value, calibration_for_horizon, guard_agent_settable_key,
+    guard_agent_settable_value, inventory_drain_report, load_fit_receipt_from_cas,
+    next_actions_for_regime_refusal, parse_reconcile_chain, persist_fit_receipt_in_cas,
+    supersede_evidence_in_cell_evid,
+};
+use fforest_cli::verbs::generated::{built_verbs, run};
+use fforest_core::canonical::{self, Canonical, Value, obj};
+use fforest_core::data_contract::FIA_UNIT_INCHES;
+use fforest_core::ids::{
+    CELL_EVID, Digest32, EventRef, FamilyDigest, SourceRef, StandId, SupportRef, TenantId,
+    TruthCommitment, VintageSplitId, WorldId, WorldKind,
+};
+use fforest_core::kernelctl::DeterminismClass;
+use fforest_core::money::wide::WideFrac;
+use fforest_core::registry::{self, Table, Value as TomlValue};
+use fforest_core::time::{CivilDate, ForestTime, TimeBounds, TimeEvidence, TimeSource};
+use fforest_core::units::{
+    BasisSet, EvidenceClass, ExactQty, Interval, ProductClass, QtyValue, Ratio, RuleEditionId,
+};
+use fforest_growth::cards::{
+    CardLineage, ClimateClassSet, GrowthValidity, InteractionRule, RegimeClassSet, ReleaseSupport,
+    ResponseCard, ResponseCardEnvelope, ResponseForm, ResponseTarget, TreatmentKind,
+};
+use fforest_growth::families::DataLineage;
+use fforest_growth::fit::cluster::Cr1Covariance;
+use fforest_growth::fit::contract::{FIT_RECEIPT_DOMAIN, FitReceipt};
+use fforest_growth::fit::{
+    GrowthEstimand, GrowthEstimatorKind, GrowthFitContract, HeightChangeRule, MortalityEstimand,
+};
+use fforest_growth::inventory::AgeProductCell;
+use fforest_growth::inventory::belief::{CUSTOM_GROWTH_EVIDENCE, Evidence, fmt_belief};
+use fforest_growth::inventory::contrast::PhysicalCurrency;
+use fforest_growth::inventory::reconcile::ChainLink;
+use fforest_growth::inventory::rollforward::{RollForward, UNIT_ROLLFORWARD_VOLUME};
+use fforest_growth::state::Period;
+use fforest_ledger::ledger::RecordKind;
+use fforest_ledger::ledger::store::{CellJournal, StoreOptions};
+use fforest_market::regime::search::{
+    FULL_GRAMMAR_SPEC_DRAWS, MAX_FINALISTS, REGIME_SEARCH_HOLDOUT_DOMAIN, RegimeGrammar,
+    RegimeSearchConfig, RegimeSearchOutcome, SearchAdvantageEvaluator, derive_holdout_seed_root,
+    expanded_grammar_count, run_regime_search,
+};
+use fforest_market::regime::{
+    Action, AgeWindow, RegenMethod, RegimeCurrency, RegimeSpec, SIM_EDITION_DEFAULT,
+    SimEditionTable, ThinKind, ThinTarget, Trigger, WastePolicy, encode_spec,
+};
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+const SHADOW: &str = "shadow:forest-verbs-test";
+const SIM_HEX: &str = "1111111111111111111111111111111111111111111111111111111111111111";
+const SIM_WORLD: &str = "sim:W-1111111111111111111111111111111111111111111111111111111111111111";
+
+static COUNTER: AtomicU64 = AtomicU64::new(0);
+
+struct TestDir(PathBuf);
+
+impl TestDir {
+    fn new(tag: &str) -> Self {
+        let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+        // Journal tests need a worker volume admitted by the actual ledger.
+        let parent = repo_root().join("target/forest-verbs");
+        fs::create_dir_all(&parent).unwrap();
+        let dir = parent.join(format!(
+            "fforest-cli-forest-{tag}-{}-{n}",
+            std::process::id()
+        ));
+        fs::create_dir(&dir).expect("create fresh test dir");
+        Self(dir)
+    }
+
+    fn path(&self) -> &Path {
+        &self.0
+    }
+
+    fn str(&self) -> &str {
+        self.0.to_str().expect("utf8 path")
+    }
+}
+
+impl Drop for TestDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn repo_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(2)
+        .expect("repo root")
+        .to_path_buf()
+}
+
+fn invoke(args: &[&str], env_world: Option<&str>) -> Output {
+    let owned: Vec<String> = args.iter().map(|s| (*s).to_owned()).collect();
+    run(&owned, env_world)
+}
+
+fn parse_stdout(out: &Output) -> Value {
+    let trimmed = out.stdout.strip_suffix(b"\n").unwrap_or(&out.stdout);
+    canonical::decode(trimmed).unwrap_or_else(|e| {
+        panic!(
+            "stdout not canonical JSON: {e}\nstdout={}\nstderr={}",
+            String::from_utf8_lossy(&out.stdout),
+            out.stderr
+        )
+    })
+}
+
+fn assert_refusal(out: &Output, expected_code: u16, expected_exit: u8) -> Value {
+    assert_eq!(
+        out.exit, expected_exit,
+        "expected exit {expected_exit}, got {} (stderr={})",
+        out.exit, out.stderr
+    );
+    let val = parse_stdout(out);
+    assert_eq!(
+        val.get("code").and_then(Value::as_str),
+        Some(format!("FFOREST-REF-{expected_code:03}").as_str()),
+        "expected code {expected_code}: {val:?}"
+    );
+    val
+}
+
+fn assert_six_no_claim_flags_false(env: &Value) {
+    let flags = env.get("flags").expect("envelope has `flags`");
+    for key in [
+        "execution_authorized",
+        "regulatory_compliance_claim",
+        "certification_conformance_claim",
+        "carbon_verification_claim",
+        "consultation_adequacy_claim",
+        "inventory_disclosure_claim",
+    ] {
+        assert_eq!(
+            flags.get(key),
+            Some(&Value::Bool(false)),
+            "no-claim flag `{key}` must be strictly false"
+        );
+    }
+}
+
+fn load_forest_verb_tables() -> Vec<Table> {
+    let path = repo_root().join("registries/verbs.toml");
+    let bytes = fs::read(&path).expect("read registries/verbs.toml");
+    let doc = registry::parse("registries/verbs.toml", &bytes).expect("parse verbs.toml");
+    let Some(TomlValue::Array(items)) = doc.root.get("verb") else {
+        panic!("missing [[verb]] array");
+    };
+    items
+        .iter()
+        .filter_map(|item| match item {
+            TomlValue::Table(t)
+                if matches!(t.get("cluster"), Some(TomlValue::Str(c)) if c == "forest") =>
+            {
+                Some(t.clone())
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+fn req_str<'a>(t: &'a Table, key: &str) -> &'a str {
+    match t.get(key) {
+        Some(TomlValue::Str(s)) => s.as_str(),
+        other => panic!("expected string `{key}`, got {other:?}"),
+    }
+}
+
+fn req_int(t: &Table, key: &str) -> i64 {
+    match t.get(key) {
+        Some(TomlValue::Int(n)) => *n,
+        other => panic!("expected int `{key}`, got {other:?}"),
+    }
+}
+
+fn req_bool(t: &Table, key: &str) -> bool {
+    match t.get(key) {
+        Some(TomlValue::Bool(b)) => *b,
+        other => panic!("expected bool `{key}`, got {other:?}"),
+    }
+}
+
+fn req_strs(t: &Table, key: &str) -> Vec<String> {
+    match t.get(key) {
+        Some(TomlValue::Array(items)) => items
+            .iter()
+            .map(|v| match v {
+                TomlValue::Str(s) => s.clone(),
+                other => panic!("expected string in `{key}`, got {other:?}"),
+            })
+            .collect(),
+        other => panic!("expected string array `{key}`, got {other:?}"),
+    }
+}
+
+fn arg_names(t: &Table) -> Vec<String> {
+    match t.get("arg") {
+        Some(TomlValue::Array(items)) => items
+            .iter()
+            .map(|v| match v {
+                TomlValue::Table(a) => req_str(a, "name").to_owned(),
+                other => panic!("expected arg table, got {other:?}"),
+            })
+            .collect(),
+        None => Vec::new(),
+        other => panic!("unexpected arg field: {other:?}"),
+    }
+}
+
+fn mcp_profile_cluster(t: &Table) -> (String, String) {
+    let Some(TomlValue::Table(m)) = t.get("mcp") else {
+        panic!("missing [verb.mcp] on {}", req_str(t, "name"));
+    };
+    (
+        req_str(m, "profile").to_owned(),
+        req_str(m, "cluster").to_owned(),
+    )
+}
+
+// ------------------------------------------------------------------------------------------------ registry tests
+
+#[test]
+fn verbs_toml_rows_forest_21() {
+    let rows = load_forest_verb_tables();
+    assert_eq!(rows.len(), 21, "expected exactly 21 forest rows");
+    let names: Vec<&str> = rows.iter().map(|t| req_str(t, "name")).collect();
+    let mut sorted = names.clone();
+    sorted.sort();
+    assert_eq!(names, sorted, "forest rows must be canonically sorted");
+    for row in &rows {
+        let (profile, _) = mcp_profile_cluster(row);
+        assert_eq!(
+            profile,
+            "land",
+            "forest row {} must use MCP profile `land`",
+            req_str(row, "name")
+        );
+    }
+}
+
+#[test]
+fn mcp_subclusters_7_each() {
+    let rows = load_forest_verb_tables();
+    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    for row in &rows {
+        let (_, cluster) = mcp_profile_cluster(row);
+        *counts.entry(cluster).or_insert(0) += 1;
+    }
+    assert_eq!(
+        counts.len(),
+        3,
+        "expected 3 forest MCP sub-clusters: {counts:?}"
+    );
+    assert_eq!(counts.get("forest.inventory"), Some(&7));
+    assert_eq!(counts.get("forest.growth"), Some(&7));
+    assert_eq!(counts.get("forest.regime"), Some(&7));
+}
+
+#[test]
+fn async_verbs_take_wait_and_async() {
+    let rows = load_forest_verb_tables();
+    let expected: BTreeSet<&str> = [
+        "forest growth fit",
+        "forest growth skill test",
+        "forest inventory voi",
+        "forest regime search",
+    ]
+    .into_iter()
+    .collect();
+    let mut observed = BTreeSet::new();
+    for row in &rows {
+        let name = req_str(row, "name");
+        let latency = req_str(row, "latency_class");
+        let args = arg_names(row);
+        if latency == "async_job" {
+            observed.insert(name);
+            assert!(args.iter().any(|a| a == "--wait"), "{name} missing --wait");
+            assert!(
+                args.iter().any(|a| a == "--async"),
+                "{name} missing --async"
+            );
+        }
+    }
+    assert_eq!(observed, expected);
+}
+
+#[test]
+fn async_job_rows_default_timeout_30() {
+    let rows = load_forest_verb_tables();
+    let mut checked = 0usize;
+    for row in &rows {
+        let name = req_str(row, "name");
+        if matches!(
+            name,
+            "forest growth fit"
+                | "forest growth skill test"
+                | "forest inventory voi"
+                | "forest regime search"
+        ) {
+            assert_eq!(req_str(row, "latency_class"), "async_job", "{name}");
+            assert_eq!(req_int(row, "default_timeout_s"), 30, "{name}");
+            assert_eq!(req_str(row, "dry_run"), "n/a", "{name}");
+            assert_eq!(req_str(row, "idempotency"), "principal+inputs", "{name}");
+            checked += 1;
+        }
+    }
+    assert_eq!(checked, 4);
+}
+
+#[test]
+fn verbs_toml_forest_row_values() {
+    let rows = load_forest_verb_tables();
+    let by_name: BTreeMap<&str, &Table> = rows.iter().map(|r| (req_str(r, "name"), r)).collect();
+
+    // (name, milestone, kind, latency, timeout, dry_run, idempotency, pagination, worlds_len)
+    let spec: [(&str, &str, &str, &str, i64, &str, &str, bool, usize); 21] = [
+        (
+            "forest growth contrast",
+            "M1",
+            "read",
+            "bounded_sync",
+            120,
+            "n/a",
+            "",
+            false,
+            4,
+        ),
+        (
+            "forest growth family show",
+            "M0",
+            "read",
+            "fast_sync",
+            10,
+            "n/a",
+            "",
+            true,
+            4,
+        ),
+        (
+            "forest growth fit",
+            "M1",
+            "commit",
+            "async_job",
+            30,
+            "n/a",
+            "principal+inputs",
+            false,
+            4,
+        ),
+        (
+            "forest growth forecast register",
+            "M1",
+            "commit",
+            "bounded_sync",
+            120,
+            "available",
+            "principal+inputs",
+            false,
+            4,
+        ),
+        (
+            "forest growth project",
+            "M0",
+            "read",
+            "bounded_sync",
+            120,
+            "n/a",
+            "",
+            false,
+            4,
+        ),
+        (
+            "forest growth skill test",
+            "M1",
+            "commit",
+            "async_job",
+            30,
+            "n/a",
+            "principal+inputs",
+            false,
+            4,
+        ),
+        (
+            "forest growth validity",
+            "M1",
+            "read",
+            "bounded_sync",
+            120,
+            "n/a",
+            "",
+            false,
+            4,
+        ),
+        (
+            "forest inventory assimilate",
+            "M0",
+            "commit",
+            "bounded_sync",
+            120,
+            "available",
+            "principal+inputs",
+            false,
+            4,
+        ),
+        (
+            "forest inventory cut",
+            "M0",
+            "commit",
+            "bounded_sync",
+            120,
+            "available",
+            "principal+inputs",
+            false,
+            4,
+        ),
+        (
+            "forest inventory drain",
+            "M1",
+            "read",
+            "fast_sync",
+            10,
+            "n/a",
+            "",
+            false,
+            4,
+        ),
+        (
+            "forest inventory reconcile",
+            "M1",
+            "read",
+            "bounded_sync",
+            120,
+            "n/a",
+            "",
+            false,
+            4,
+        ),
+        (
+            "forest inventory rollforward",
+            "M1",
+            "read",
+            "fast_sync",
+            10,
+            "n/a",
+            "",
+            false,
+            4,
+        ),
+        (
+            "forest inventory show",
+            "M0",
+            "read",
+            "fast_sync",
+            10,
+            "n/a",
+            "",
+            false,
+            4,
+        ),
+        (
+            "forest inventory voi",
+            "M2",
+            "read",
+            "async_job",
+            30,
+            "n/a",
+            "principal+inputs",
+            false,
+            4,
+        ),
+        (
+            "forest regime check",
+            "M0",
+            "commit",
+            "bounded_sync",
+            120,
+            "available",
+            "principal+inputs",
+            false,
+            3,
+        ),
+        (
+            "forest regime compare",
+            "M1",
+            "read",
+            "bounded_sync",
+            120,
+            "n/a",
+            "",
+            false,
+            3,
+        ),
+        (
+            "forest regime compile",
+            "M0",
+            "commit",
+            "bounded_sync",
+            120,
+            "available",
+            "principal+inputs",
+            false,
+            3,
+        ),
+        (
+            "forest regime explain",
+            "M0",
+            "explain",
+            "fast_sync",
+            10,
+            "n/a",
+            "",
+            false,
+            3,
+        ),
+        (
+            "forest regime flip",
+            "M1",
+            "read",
+            "bounded_sync",
+            120,
+            "n/a",
+            "",
+            false,
+            3,
+        ),
+        (
+            "forest regime search",
+            "M1",
+            "read",
+            "async_job",
+            30,
+            "n/a",
+            "principal+inputs",
+            false,
+            3,
+        ),
+        (
+            "forest regime treatments",
+            "M0",
+            "read",
+            "fast_sync",
+            10,
+            "n/a",
+            "",
+            false,
+            3,
+        ),
+    ];
+
+    for (name, ms, kind, lat, timeout, dry, idem, page, wlen) in spec {
+        let row = by_name
+            .get(name)
+            .unwrap_or_else(|| panic!("missing {name}"));
+        assert_eq!(req_str(row, "milestone"), ms, "{name} milestone");
+        assert_eq!(req_str(row, "kind"), kind, "{name} kind");
+        assert_eq!(req_str(row, "latency_class"), lat, "{name} latency");
+        assert_eq!(req_int(row, "default_timeout_s"), timeout, "{name} timeout");
+        assert_eq!(req_str(row, "dry_run"), dry, "{name} dry_run");
+        assert_eq!(req_str(row, "idempotency"), idem, "{name} idempotency");
+        assert_eq!(
+            req_bool(row, "pagination_supported"),
+            page,
+            "{name} pagination"
+        );
+        assert!(
+            !req_bool(row, "batch_stdin_supported"),
+            "{name} batch_stdin"
+        );
+        assert!(
+            !req_bool(row, "confirm_digest_required"),
+            "{name} confirm_digest"
+        );
+        assert_eq!(req_str(row, "action_class"), "", "{name} action_class");
+
+        let worlds = req_strs(row, "worlds");
+        assert_eq!(worlds.len(), wlen, "{name} worlds");
+        if wlen == 3 {
+            assert_eq!(
+                worlds,
+                vec!["sim", "replay", "shadow"],
+                "{name} regime worlds"
+            );
+        } else {
+            assert_eq!(
+                worlds,
+                vec!["sim", "replay", "shadow", "real"],
+                "{name} growth/inv worlds"
+            );
+        }
+
+        let dot = name.replace(' ', ".");
+        assert_eq!(
+            req_str(row, "input_schema"),
+            format!("{dot}.input"),
+            "{name}"
+        );
+        assert_eq!(
+            req_str(row, "output_schema"),
+            format!("{dot}.output"),
+            "{name}"
+        );
+        let refusals = req_strs(row, "refusals");
+        assert!(
+            refusals.iter().any(|r| r == "FFOREST-REF-114"),
+            "{name} must list FFOREST-REF-114"
+        );
+    }
+}
+
+#[test]
+fn regime_search_row_async_job() {
+    let rows = load_forest_verb_tables();
+    let row = rows
+        .iter()
+        .find(|r| req_str(r, "name") == "forest regime search")
+        .expect("forest regime search row");
+    assert_eq!(req_str(row, "latency_class"), "async_job");
+    assert_eq!(req_str(row, "kind"), "read");
+    assert_eq!(req_str(row, "idempotency"), "principal+inputs");
+    assert_eq!(req_int(row, "default_timeout_s"), 30);
+
+    let accepted = async_job_accepted_value("forest regime search", Digest32([0x5Au8; 32]), 30);
+    assert_eq!(
+        accepted.get("status").and_then(Value::as_str),
+        Some("job.accepted")
+    );
+    let job = accepted.get("job").expect("JobView");
+    let job_id = job.get("job_id").and_then(Value::as_str).expect("job_id");
+    assert!(job_id.starts_with("JOB-"), "job_id={job_id}");
+    assert_eq!(job.get("wait_s"), Some(&Value::Int(30)));
+    assert_eq!(
+        job.get("verb").and_then(Value::as_str),
+        Some("forest regime search")
+    );
+    let next = accepted
+        .get("next_actions")
+        .and_then(Value::as_array)
+        .expect("next_actions");
+    assert_eq!(
+        next.first().and_then(Value::as_str),
+        Some(format!("fforest job status {job_id}").as_str())
+    );
+    assert_six_no_claim_flags_false(&accepted);
+}
+
+// ------------------------------------------------------------------------------------------------ locked-name & world guards
+
+#[test]
+fn inventory_voi_locked_before_m2_322() {
+    // Absent from built_verbs() and top-level help discovery.
+    assert!(
+        !built_verbs()
+            .iter()
+            .any(|v| v.name == "forest inventory voi"),
+        "forest inventory voi must not appear in built_verbs before M2"
+    );
+    let help = invoke(&["--help"], None);
+    assert_eq!(help.exit, 0);
+    let help_text = std::str::from_utf8(&help.stdout).unwrap();
+    assert!(!help_text.contains("forest inventory voi"));
+
+    // Direct invocation and --help refuse FFOREST-REF-322 (exit 2).
+    let out = invoke(
+        &[
+            "forest",
+            "inventory",
+            "voi",
+            "--card",
+            "c1",
+            "--measurement",
+            "m1",
+            "--stands",
+            "S1",
+            "--world",
+            SHADOW,
+            "--json",
+        ],
+        None,
+    );
+    assert_refusal(&out, 322, 2);
+
+    let help_voi = invoke(&["forest", "inventory", "voi", "--help"], None);
+    assert_refusal(&help_voi, 322, 2);
+}
+
+#[test]
+fn regime_real_world_refused_308() {
+    let dir = TestDir::new("real308");
+    let cases: [&[&str]; 4] = [
+        &[
+            "forest",
+            "regime",
+            "check",
+            "--spec",
+            "x.json",
+            "--world",
+            "real:public",
+            "--json",
+        ],
+        &[
+            "forest",
+            "regime",
+            "compile",
+            "--spec",
+            "x.json",
+            "--class",
+            "k",
+            "--cut",
+            SIM_HEX,
+            "--world",
+            "real:public",
+            "--json",
+        ],
+        &[
+            "forest",
+            "regime",
+            "treatments",
+            "--stand-type",
+            "k",
+            "--world",
+            "real:public",
+            "--json",
+        ],
+        &[
+            "forest",
+            "regime",
+            "explain",
+            "COL-1111111111111111111111111111111111111111111111111111111111111111",
+            "--store",
+            dir.str(),
+            "--world",
+            "real:public",
+            "--json",
+        ],
+    ];
+    for args in cases {
+        let out = invoke(args, None);
+        assert_refusal(&out, 308, 7);
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ fixtures
+
+#[path = "../../fforest-landbase/tests/common/mod.rs"]
+mod landbase_fixture;
+
+fn setup_store(dir: &TestDir) {
+    let forest = dir.path().join("forest");
+    fs::create_dir_all(&forest).unwrap();
+    let lb = landbase_fixture::build_lb1_min_sealed();
+    fs::write(forest.join("landbase_id.txt"), lb.id.0.to_hex()).unwrap();
+    fs::write(forest.join("landbase.lb1"), lb.bytes).unwrap();
+    fs::write(
+        forest.join("world.json"),
+        canonical::to_bytes(&sim_world_obj()).unwrap(),
+    )
+    .unwrap();
+}
+
+fn supply_stand(dir: &TestDir, class: &str, dbh: f64) -> String {
+    use fforest_core::data_contract::{DbhProtocol, EcoUnitCode, FvsSnEcoUnit};
+    use fforest_core::ids::{ClaimId, ClaimRef, RegionId};
+    use fforest_core::time::{DayOfYear, GrowthCalendar};
+    use fforest_core::units::Known;
+    use fforest_growth::state::{SiteDraw, StandMeta, TreatmentHistory};
+    setup_store(dir);
+    let out = invoke(
+        &[
+            "forest",
+            "inventory",
+            "cut",
+            "--as-of",
+            "2026-01-01T00:00:00Z",
+            "--store",
+            dir.str(),
+            "--world",
+            SIM_WORLD,
+            "--json",
+        ],
+        None,
+    );
+    assert_eq!(out.exit, 0, "{}", out.stderr);
+    let cut = parse_stdout(&out).get("evidence_cut").unwrap().clone();
+    let meta = StandMeta {
+        stand: StandId::new("S1").unwrap(),
+        at: ForestTime::from_civil(CivilDate::new(2026, 1, 1).unwrap(), 0).unwrap(),
+        site: SiteDraw {
+            site_index: ClaimRef {
+                id: ClaimId(Digest32([77; 32])),
+                assessment: None,
+            },
+            site_index_ft: Known::Is(70.0),
+            slope_permille: 20,
+            slope_cos_aspect_permille: 1000,
+            slope_sin_aspect_permille: 0,
+            eco_unit: Known::Is(EcoUnitCode("232F".into())),
+            fvs_sn_eco_unit: Known::Is(FvsSnEcoUnit("232".into())),
+        },
+        dbh_protocol: DbhProtocol::FiaBreastHeight4_5Ft,
+        history: TreatmentHistory::default(),
+    };
+    let forest = dir.path().join("forest");
+    let calendar = GrowthCalendar::new(
+        DayOfYear::new(1, 1).unwrap(),
+        RegionId::new("gulf-south-utc").unwrap(),
+    )
+    .unwrap();
+    let row = obj([
+        (
+            "rec_id",
+            fforest_growth::regen::record_id_for(2011, 0)
+                .unwrap()
+                .to_value(),
+        ),
+        ("species", Value::Int(131)),
+        ("origin", Value::str("Planted")),
+        ("cohort_year", Value::Int(2011)),
+        ("dbh_in", Value::Float(dbh)),
+        ("ht_ft", Value::Float(58.0)),
+        ("tpa", Value::Float(220.0)),
+        ("defect", Value::Int(0)),
+        ("damage", Value::Int(0)),
+        ("cr_pct", Value::Int(48)),
+    ]);
+    let rates = obj([
+        ("dds_in2_5y", Value::Float(12.0)),
+        ("bark_ratio", Value::Float(0.9)),
+        ("height_increment_ft_5y", Value::Float(6.0)),
+        ("mortality_probability_5y", Value::Float(0.02)),
+    ]);
+    let survival = obj([
+        ("group", Value::str("131")),
+        ("site_prep", Value::str("None")),
+        ("first_year_survival", Value::Float(0.90)),
+        ("stock_dbh_in", Value::Float(0.6)),
+        ("stock_ht_ft", Value::Float(3.5)),
+        ("stock_cr_pct", Value::Int(75)),
+    ]);
+    let stand = obj([
+        ("world", sim_world_obj().to_value()),
+        ("cut", cut.clone()),
+        ("meta", meta.to_value()),
+        ("calendar", calendar.to_value()),
+        ("climate_class", Value::str("gulf-south")),
+        ("class_key", Value::str(class)),
+        ("horizon_y", Value::Int(2)),
+        ("member", Value::str("m-fvs-sn-v1")),
+        ("supports_counterfactual_covariates", Value::Bool(true)),
+        ("rates", rates),
+        ("trees", Value::Array(vec![row])),
+        ("survival", Value::Array(vec![survival])),
+        (
+            "validity",
+            sample_thin_card_envelope(class).body.validity.to_value(),
+        ),
+    ]);
+    fs::create_dir_all(forest.join("stands")).unwrap();
+    fs::write(
+        forest.join("stands/S1.json"),
+        canonical::encode(&stand).unwrap(),
+    )
+    .unwrap();
+    cut.as_str().unwrap().to_owned()
+}
+
+fn stage_regime(dir: &TestDir, spec: &RegimeSpec) -> String {
+    let path = dir.path().join("forest/regimes");
+    fs::create_dir_all(&path).unwrap();
+    fs::write(
+        path.join(format!("{}.json", spec.id.0.to_hex())),
+        encode_spec(spec).unwrap(),
+    )
+    .unwrap();
+    spec.id.0.to_hex()
+}
+
+// Fresh process for every call, with the same isolated store. The storage marker
+// exercises test-only admission, not host qualification.
+fn process(dir: &TestDir, argv: &[&str], world: &str) -> Output {
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_fforest"))
+        .args(["forest"])
+        .args(argv)
+        .args(["--store", dir.str(), "--world", world, "--json"])
+        .env("FFOREST_STORAGE_EVIDENCE", Digest32([0xee; 32]).to_hex())
+        .env("FFOREST_LEDGER_CLOCK_US", "1767225601000000")
+        .env_remove("FFOREST_PRINCIPAL")
+        .output()
+        .unwrap();
+    Output {
+        exit: u8::try_from(out.status.code().expect("normal exit")).unwrap(),
+        stdout: out.stdout,
+        stderr: String::from_utf8(out.stderr).unwrap(),
+    }
+}
+fn successful(out: Output) -> Value {
+    assert_eq!(out.exit, 0, "{}", out.stderr);
+    let v = parse_stdout(&out);
+    assert_six_no_claim_flags_false(&v);
+    v
+}
+fn store_contents(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    let mut contents = BTreeMap::new();
+    for item in fs::read_dir(dir).unwrap() {
+        let p = item.unwrap().path();
+        if p.is_dir() {
+            contents.insert(p.clone(), Vec::new());
+            contents.extend(store_contents(&p));
+        } else {
+            contents.insert(p.clone(), fs::read(p).unwrap());
+        }
+    }
+    contents
+}
+
+#[test]
+fn process_projection_and_explanation_use_the_same_physical_run() {
+    let dir = TestDir::new("compile-process");
+    let key = "loblolly:si70:age15:planted";
+    let spec = legal_sim_thin_regime();
+    let spec_file = dir.path().join("regime.json");
+    fs::write(&spec_file, encode_spec(&spec).unwrap()).unwrap();
+    let spec_path = spec_file.to_str().unwrap();
+    let cut = supply_stand(&dir, key, 10.0);
+    let base = dir.path().join("forest");
+    fs::write(
+        base.join("cards.json"),
+        canonical::encode(&Value::Array(vec![
+            sample_thin_card_envelope(key).to_value(),
+        ]))
+        .unwrap(),
+    )
+    .unwrap();
+    // Dropping establishment used to be the "positive" fixture. It must fail.
+    let illegal = RegimeSpec::new(
+        spec.steps[1..].to_vec(),
+        spec.edition.clone(),
+        spec.currency,
+        spec.continuation,
+    )
+    .unwrap();
+    let invalid = dir.path().join("illegal.json");
+    fs::write(&invalid, encode_spec(&illegal).unwrap()).unwrap();
+    let before = store_contents(dir.path());
+    assert_refusal(
+        &process(
+            &dir,
+            &["regime", "check", "--spec", invalid.to_str().unwrap()],
+            SIM_WORLD,
+        ),
+        140,
+        3,
+    );
+    assert_eq!(store_contents(dir.path()), before);
+    let checked = successful(process(
+        &dir,
+        &["regime", "check", "--spec", spec_path],
+        SIM_WORLD,
+    ));
+    let id = checked
+        .get("payload")
+        .unwrap()
+        .get("regime_id")
+        .unwrap()
+        .as_str()
+        .unwrap();
+    let project = |stand: &str, cut: &str| {
+        process(
+            &dir,
+            &[
+                "growth",
+                "project",
+                "--stand",
+                stand,
+                "--cut",
+                cut,
+                "--regime",
+                id,
+                "--currency",
+                "cubic",
+                "--horizon",
+                "2y",
+            ],
+            SIM_WORLD,
+        )
+    };
+    let compile = [
+        "regime", "compile", "--spec", spec_path, "--stand", "S1", "--cut", &cut,
+    ];
+    let before = store_contents(dir.path());
+    assert_refusal(&project("S2", &cut), 217, 6);
+    assert_refusal(&project("S1", SIM_HEX), 217, 6);
+    let projected = successful(project("S1", &cut));
+    let p = projected.get("payload").unwrap();
+    let mut dry = compile.to_vec();
+    dry.push("--dry-run");
+    let preview = successful(process(&dir, &dry, SIM_WORLD));
+    let class = [
+        "regime",
+        "compile",
+        "--spec",
+        spec_path,
+        "--class",
+        key,
+        "--cut",
+        &cut,
+        "--dry-run",
+    ];
+    assert_eq!(successful(process(&dir, &class, SIM_WORLD)), preview);
+    assert_eq!(store_contents(dir.path()), before);
+    let committed = successful(process(&dir, &compile, SIM_WORLD));
+    let c = committed.get("payload").unwrap();
+    assert_eq!(
+        c.get("column_id"),
+        preview.get("payload").unwrap().get("column_id")
+    );
+    assert_eq!(p.get("column_ref"), c.get("column_ref"));
+    let col_id = c.get("column_id").unwrap().as_str().unwrap();
+    let explain = || process(&dir, &["regime", "explain", col_id], SIM_WORLD);
+    let cold = successful(explain());
+    let e = cold.get("payload").unwrap();
+    assert_eq!(e.get("terminal_state"), p.get("terminal_state"));
+    assert_eq!(e.get("step_witnesses"), p.get("step_witnesses"));
+    assert_eq!(e.get("triggers_fired"), p.get("events"));
+    assert_eq!(e.get("cards_used").unwrap().as_array().unwrap().len(), 1);
+    let events = p.get("events").unwrap().as_array().unwrap();
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].get("step_idx"), Some(&Value::Int(1)));
+    let steps = p.get("step_witnesses").unwrap().as_array().unwrap();
+    assert_eq!(steps.len(), 3);
+    let flows = |key: &str| {
+        steps[0]
+            .get("balance")
+            .unwrap()
+            .get(key)
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| f64::from_value(v).unwrap())
+            .sum::<f64>()
+    };
+    assert!(flows("opening") > 0.0 && flows("removals") > 0.0);
+    let residual = flows("opening") + flows("accretion")
+        - flows("mortality")
+        - flows("removals")
+        - flows("closing");
+    assert!(residual.abs() < 1e-6, "volume residual {residual}");
+    eprintln!(
+        "S1 at age 15, first balance in ft3/ac. Opening {:.6}, accretion {:.6}, mortality {:.6}, thin {:.6}, closing {:.6}, residual {residual:.3e}. One event over two years. Replayed {col_id}.",
+        flows("opening"),
+        flows("accretion"),
+        flows("mortality"),
+        flows("removals"),
+        flows("closing")
+    );
+    for selector in [
+        vec!["--stand", "S1", "--support", "stand"],
+        vec!["--ownership", "--support", "ownership"],
+    ] {
+        let mut args = vec!["inventory", "show", "--quantity", "ba,tpa,vol"];
+        args.extend(selector.iter().copied());
+        let value = successful(process(&dir, &args, SIM_WORLD));
+        let target = value.get("payload").unwrap().get("target").unwrap();
+        let rows = target.get("stands").unwrap().as_array().unwrap();
+        assert_eq!(rows.len(), 1);
+        let q = rows[0].get("measurements").unwrap().as_array().unwrap();
+        let measurement = |i: usize| f64::from_value(q[i].get("value").unwrap()).unwrap();
+        assert!((measurement(0) - 220.0 * 100.0 * std::f64::consts::PI / 576.0).abs() < 1e-8);
+        assert_eq!(measurement(1), 220.0);
+        assert_eq!(measurement(2), flows("opening"));
+        assert_eq!(
+            rows[0].get("state"),
+            None,
+            "raw stand documents must not escape the adapter"
+        );
+        if selector[0] == "--ownership" {
+            assert_eq!(
+                target.get("missing_stands"),
+                Some(&Value::Array(vec![Value::str("S2")]))
+            );
+        }
+    }
+    assert_eq!(supply_stand(&dir, key, 11.0), cut);
+    let changed = successful(project("S1", &cut));
+    for k in ["terminal_state", "receipt_digest", "step_witnesses"] {
+        assert_ne!(
+            changed.get("payload").unwrap().get(k),
+            p.get(k),
+            "{k} did not respond to diameter"
+        );
+    }
+    assert_eq!(successful(explain()), cold);
+    fs::write(base.join(format!("columns/{col_id}.json")), b"{}").unwrap();
+    assert_refusal(&explain(), 218, 8);
+    supply_stand(&dir, key, 10.0);
+    let damaged = store_contents(dir.path());
+    assert_refusal(&process(&dir, &compile, SIM_WORLD), 218, 8);
+    assert_eq!(store_contents(dir.path()), damaged);
+    let second = fs::read_to_string(base.join("stands/S1.json"))
+        .unwrap()
+        .replace("\"S1\"", "\"S2\"");
+    fs::write(base.join("stands/S2.json"), second).unwrap();
+    assert_refusal(&process(&dir, &class, SIM_WORLD), 110, 2);
+    fs::write(base.join(format!("cuts/{cut}.json")), b"{}").unwrap();
+    assert_refusal(&project("S1", &cut), 218, 8);
+}
+
+#[test]
+fn process_assimilation_reproduces_the_committed_cut() {
+    let dir = TestDir::new("batch");
+    setup_store(&dir);
+    let take = |t: &str| successful(process(&dir, &["inventory", "cut", "--as-of", t], SHADOW));
+    let old = take("1767225600000000");
+    let prior = old.get("evidence_cut").unwrap().as_str().unwrap();
+    let events = Value::Array(
+        [31, 32]
+            .into_iter()
+            .map(|i| {
+                Evidence::Disturbance {
+                    event: EventRef(Digest32([i; 32])),
+                }
+                .to_value()
+            })
+            .collect(),
+    );
+    let file = dir.path().join("input.json");
+    fs::write(&file, canonical::encode(&events).unwrap()).unwrap();
+    let argv = [
+        "inventory",
+        "assimilate",
+        "--cut",
+        prior,
+        "--evidence",
+        file.to_str().unwrap(),
+    ];
+    let mut dry = argv.to_vec();
+    dry.push("--dry-run");
+    let before = store_contents(dir.path());
+    let preview = successful(process(&dir, &dry, SHADOW));
+    assert_eq!(store_contents(dir.path()), before);
+    let committed = successful(process(&dir, &argv, SHADOW));
+    let p = committed.get("payload").unwrap();
+    for k in ["new_cut", "appended_records"] {
+        assert_eq!(p.get(k), preview.get("payload").unwrap().get(k));
+    }
+    let rebuilt = take("1767225601000000");
+    assert_eq!(p.get("new_cut"), rebuilt.get("evidence_cut"));
+    assert_eq!(
+        rebuilt.get("payload").unwrap().get("event_count"),
+        Some(&Value::Int(2))
+    );
+    let after = store_contents(dir.path());
+    assert_refusal(&process(&dir, &argv, SHADOW), 238, 6);
+    assert_eq!(store_contents(dir.path()), after);
+    eprintln!(
+        "Rebuilt cut {} from two committed CELL-EVID records. The preview matched and the stale cut was refused.",
+        p.get("new_cut").unwrap().as_str().unwrap()
+    );
+}
+
+fn legal_sim_thin_regime() -> RegimeSpec {
+    let edition = RuleEditionId(SIM_EDITION_DEFAULT.into());
+    RegimeSpec::new(
+        vec![
+            (
+                Trigger::Age(0),
+                Action::Plant {
+                    species: fforest_core::data_contract::SpeciesCode(131),
+                    tpa: 600,
+                    stock: fforest_growth::state::StockClass::BareRootCmc,
+                },
+            ),
+            (
+                Trigger::Age(15),
+                Action::Thin {
+                    kind: ThinKind::FromBelow,
+                    target: ThinTarget::ResidualBaFt2Ac(80),
+                    window: AgeWindow::new(12, 22).unwrap(),
+                },
+            ),
+            (
+                Trigger::Age(30),
+                Action::FinalHarvest {
+                    window: AgeWindow::new(25, 45).unwrap(),
+                    waste: Some(WastePolicy::LopAndScatter),
+                },
+            ),
+            (
+                Trigger::Age(31),
+                Action::Regenerate {
+                    method: RegenMethod::Plant,
+                    within_d: 365,
+                },
+            ),
+            (
+                Trigger::Age(45),
+                Action::Defer {
+                    until: Trigger::Age(50),
+                },
+            ),
+        ],
+        edition,
+        RegimeCurrency::Physical(PhysicalCurrency::Cubic),
+        Digest32([0x99; 32]),
+    )
+    .expect("valid regime spec")
+}
+
+fn sample_thin_card_envelope(class_key: &str) -> ResponseCardEnvelope {
+    let mut regimes = BTreeSet::new();
+    regimes.insert(class_key.to_owned());
+    let mut climate = BTreeSet::new();
+    climate.insert("gulf-south".to_owned());
+    let validity = GrowthValidity {
+        site_index: Interval::new(50.0, 95.0).unwrap(),
+        age_y: Interval::new(10.0, 35.0).unwrap(),
+        dbh_in_max: 24.0,
+        ba_ft2_ac: Interval::new(40.0, 220.0).unwrap(),
+        sdi_max: 450.0,
+        release: ReleaseSupport {
+            bins: (0..=150).map(|d| (d, 0)).collect(),
+            fit: Digest32([0x78; 32]),
+        },
+        regimes: RegimeClassSet(regimes),
+        climate: ClimateClassSet(climate),
+        support: SupportRef(Digest32([0x22; 32])),
+    };
+    let card = ResponseCard::new(
+        TreatmentKind::Thin,
+        ResponseTarget::ResidualOverReference {
+            ref_model: fforest_core::ids::MemberId::new("m-fvs-sn-v1").unwrap(),
+        },
+        None,
+        InteractionRule::AdditiveBand,
+        ResponseForm::DdsMultiplierPath(vec![(0, 1.12), (5, 1.06)]),
+        Interval::new(1.02, 1.22).unwrap(),
+        10,
+        None,
+        validity,
+        SourceRef(Digest32([0x33; 32])),
+        EvidenceClass::Assumed,
+        None,
+    )
+    .expect("valid ResponseCard");
+    ResponseCardEnvelope::new(card, CardLineage::Assumed, Vec::new()).unwrap()
+}
+
+// ------------------------------------------------------------------------------------------------ envelope & M0 verb tests
+
+#[test]
+fn growth_envelope_fields_present() {
+    let dir = TestDir::new("grow-env");
+    setup_store(&dir);
+    let cut_out = invoke(
+        &[
+            "forest",
+            "inventory",
+            "cut",
+            "--as-of",
+            "2026-01-01T00:00:00Z",
+            "--store",
+            dir.str(),
+            "--world",
+            SHADOW,
+            "--json",
+        ],
+        None,
+    );
+    assert_eq!(cut_out.exit, 0, "{}", cut_out.stderr);
+    let val = parse_stdout(&cut_out);
+    for field in [
+        "realization_set",
+        "spec_hash",
+        "evidence_cut",
+        "calibration_flag",
+        "h_cal",
+        "validity",
+        "forms",
+        "data_lineages",
+        "certified",
+        "flip_margins",
+        "ess",
+        "preferred",
+        "next_actions",
+    ] {
+        assert!(
+            val.get(field).is_some(),
+            "missing growth envelope field `{field}`"
+        );
+    }
+    let validity = val.get("validity").unwrap();
+    assert!(validity.get("in").is_some());
+    assert!(validity.get("out_share").is_some());
+    assert_six_no_claim_flags_false(&val);
+}
+
+#[test]
+fn regime_envelope_fields_present() {
+    let dir = TestDir::new("reg-env");
+    setup_store(&dir);
+    let spec = legal_sim_thin_regime();
+    let spec_path = dir.path().join("regime.json");
+    fs::write(&spec_path, encode_spec(&spec).unwrap()).unwrap();
+
+    let out = invoke(
+        &[
+            "forest",
+            "regime",
+            "check",
+            "--spec",
+            spec_path.to_str().unwrap(),
+            "--store",
+            dir.str(),
+            "--world",
+            SIM_WORLD,
+            "--json",
+        ],
+        None,
+    );
+    assert_eq!(out.exit, 0, "{}", out.stderr);
+    let val = parse_stdout(&out);
+    for field in [
+        "legality",
+        "validity",
+        "verdict",
+        "flips",
+        "obligations",
+        "next_actions",
+    ] {
+        assert!(
+            val.get(field).is_some(),
+            "missing regime envelope field `{field}`"
+        );
+    }
+    assert!(val.get("validity").unwrap().get("out_share").is_some());
+    assert_eq!(
+        val.get("payload")
+            .and_then(|p| p.get("cash"))
+            .and_then(Value::as_array)
+            .map(<[_]>::len),
+        Some(0),
+        "regime check must emit zero cash lines"
+    );
+    assert_six_no_claim_flags_false(&val);
+}
+
+#[test]
+fn next_actions_after_143_suggests_treatments() {
+    let stand_type = "loblolly:si70:age15:planted";
+    assert_eq!(
+        next_actions_for_regime_refusal(143, stand_type),
+        vec![format!(
+            "fforest forest regime treatments --stand-type {stand_type}"
+        )]
+    );
+
+    let dir = TestDir::new("ref143");
+    let cut = supply_stand(&dir, stand_type, 10.0);
+    let spec = legal_sim_thin_regime();
+    let spec_path = dir.path().join("regime.json");
+    fs::write(&spec_path, encode_spec(&spec).unwrap()).unwrap();
+
+    // No response cards loaded -> compile refuses 143 and points to `forest regime treatments`.
+    let out = invoke(
+        &[
+            "forest",
+            "regime",
+            "compile",
+            "--spec",
+            spec_path.to_str().unwrap(),
+            "--class",
+            stand_type,
+            "--cut",
+            &cut,
+            "--store",
+            dir.str(),
+            "--world",
+            SIM_WORLD,
+            "--json",
+        ],
+        None,
+    );
+    assert_refusal(&out, 143, 3);
+    assert!(
+        out.stderr.contains(&format!(
+            "fforest forest regime treatments --stand-type {stand_type}"
+        )),
+        "stderr missing treatments suggestion: {}",
+        out.stderr
+    );
+}
+
+#[test]
+fn growth_project_rejects_priced_currency() {
+    let dir = TestDir::new("currency");
+    for priced in ["usd", "dollars", "lev", "npv", "cash"] {
+        let out = invoke(
+            &[
+                "forest",
+                "growth",
+                "project",
+                "--stand",
+                "S1",
+                "--cut",
+                SIM_HEX,
+                "--regime",
+                "R1",
+                "--horizon",
+                "30y",
+                "--currency",
+                priced,
+                "--store",
+                dir.str(),
+                "--world",
+                SHADOW,
+                "--json",
+            ],
+            None,
+        );
+        assert_refusal(&out, 110, 2);
+    }
+
+    let class = "loblolly:si70:age15:planted";
+    let cut = supply_stand(&dir, class, 10.0);
+    fs::write(
+        dir.path().join("forest/cards.json"),
+        canonical::encode(&Value::Array(vec![
+            sample_thin_card_envelope(class).to_value(),
+        ]))
+        .unwrap(),
+    )
+    .unwrap();
+    for physical in ["cubic", "tons", "envelope", "biomass"] {
+        let source = legal_sim_thin_regime();
+        let spec = RegimeSpec::new(
+            source.steps,
+            source.edition,
+            RegimeCurrency::Physical(
+                fforest_cli::forest::parse_physical_currency(physical).unwrap(),
+            ),
+            source.continuation,
+        )
+        .unwrap();
+        let id = stage_regime(&dir, &spec);
+        let out = invoke(
+            &[
+                "forest",
+                "growth",
+                "project",
+                "--stand",
+                "S1",
+                "--cut",
+                &cut,
+                "--regime",
+                &id,
+                "--horizon",
+                "2y",
+                "--currency",
+                physical,
+                "--store",
+                dir.str(),
+                "--world",
+                SIM_WORLD,
+                "--json",
+            ],
+            None,
+        );
+        assert_eq!(out.exit, 0, "currency `{physical}` failed: {}", out.stderr);
+        let val = parse_stdout(&out);
+        let payload = val.get("payload").unwrap();
+        assert_eq!(payload.get("priced"), Some(&Value::Bool(false)));
+        assert_eq!(
+            payload
+                .get("step_witnesses")
+                .unwrap()
+                .as_array()
+                .unwrap()
+                .len(),
+            3
+        );
+        assert_eq!(payload.get("events").unwrap().as_array().unwrap().len(), 1);
+    }
+}
+
+#[test]
+fn may_not_set_site_index_621() {
+    for forbidden in ["site_index", "--site-index", "PLANT", "MANAGED", "SDImax"] {
+        let err = guard_agent_settable_key(forbidden).expect_err("must refuse 621");
+        assert_eq!(err.code, Some(621));
+        assert_eq!(err.exit, 7);
+    }
+    let bad_val = obj([("site_index", Value::Int(75))]);
+    let err = guard_agent_settable_value(&bad_val).expect_err("must refuse 621");
+    assert_eq!(err.code, Some(621));
+    assert_eq!(err.exit, 7);
+
+    // End-to-end through `forest growth project` when stand JSON contains `site_index`.
+    let dir = TestDir::new("ref621");
+    let stands_dir = dir.path().join("forest/stands");
+    fs::create_dir_all(&stands_dir).unwrap();
+    let bad_bytes = canonical::encode(&obj([("site_index", Value::Int(80))])).unwrap();
+    fs::write(stands_dir.join("S621.json"), bad_bytes).unwrap();
+    let out = invoke(
+        &[
+            "forest",
+            "growth",
+            "project",
+            "--stand",
+            "S621",
+            "--cut",
+            SIM_HEX,
+            "--regime",
+            "R1",
+            "--horizon",
+            "20y",
+            "--currency",
+            "cubic",
+            "--store",
+            dir.str(),
+            "--world",
+            SHADOW,
+            "--json",
+        ],
+        None,
+    );
+    assert_refusal(&out, 621, 7);
+}
+
+#[test]
+fn reconcile_chain_mill_refused_110() {
+    let ok = parse_reconcile_chain("cruise,scale").expect("cruise,scale accepted");
+    assert_eq!(ok, vec![ChainLink::Cruise, ChainLink::Scale]);
+
+    let err = parse_reconcile_chain("cruise,scale,mill").expect_err("mill refused");
+    assert_eq!(err.code, Some(110));
+    assert_eq!(err.exit, 2);
+}
+
+#[test]
+fn stand_type_and_class_take_class_key() {
+    let dir = TestDir::new("class-key");
+    let exact_key = "loblolly:si70:age15:planted";
+    let prefix_key = "loblolly:si70:age15";
+    let cut = supply_stand(&dir, exact_key, 10.0);
+    let cards_path = dir.path().join("cards.json");
+    let card_list = Value::Array(vec![
+        sample_thin_card_envelope(exact_key).to_value(),
+        sample_thin_card_envelope(prefix_key).to_value(),
+    ]);
+    fs::write(&cards_path, canonical::encode(&card_list).unwrap()).unwrap();
+
+    // `regime treatments --stand-type` uses exact string equality (B3D-WP-05b-14).
+    let tr_out = invoke(
+        &[
+            "forest",
+            "regime",
+            "treatments",
+            "--stand-type",
+            exact_key,
+            "--cards",
+            cards_path.to_str().unwrap(),
+            "--store",
+            dir.str(),
+            "--world",
+            SIM_WORLD,
+            "--json",
+        ],
+        None,
+    );
+    assert_eq!(tr_out.exit, 0, "{}", tr_out.stderr);
+    let tr_val = parse_stdout(&tr_out);
+    let cards = tr_val
+        .get("payload")
+        .and_then(|p| p.get("cards"))
+        .and_then(Value::as_array)
+        .expect("cards array");
+    assert_eq!(cards.len(), 1, "must match exact class_key only");
+    assert!(cards[0].get("lineage").is_some());
+    assert!(cards[0].get("band").is_some());
+    assert!(cards[0].get("box").is_some());
+    assert!(cards[0].get("source").is_some());
+
+    // `regime compile --class` accepts the same class_key and persists a column that `regime explain` reads.
+    let spec = legal_sim_thin_regime();
+    let spec_path = dir.path().join("regime.json");
+    fs::write(&spec_path, encode_spec(&spec).unwrap()).unwrap();
+    let cmp_out = invoke(
+        &[
+            "forest",
+            "regime",
+            "compile",
+            "--spec",
+            spec_path.to_str().unwrap(),
+            "--class",
+            exact_key,
+            "--cut",
+            &cut,
+            "--cards",
+            cards_path.to_str().unwrap(),
+            "--store",
+            dir.str(),
+            "--world",
+            SIM_WORLD,
+            "--json",
+        ],
+        None,
+    );
+    assert_eq!(cmp_out.exit, 0, "{}", cmp_out.stderr);
+    let cmp_val = parse_stdout(&cmp_out);
+    let col_id = cmp_val
+        .get("payload")
+        .and_then(|p| p.get("column_id"))
+        .and_then(Value::as_str)
+        .expect("column_id");
+    assert!(col_id.starts_with("COL-"));
+
+    let exp_out = invoke(
+        &[
+            "forest",
+            "regime",
+            "explain",
+            col_id,
+            "--store",
+            dir.str(),
+            "--world",
+            SIM_WORLD,
+            "--json",
+        ],
+        None,
+    );
+    assert_eq!(exp_out.exit, 0, "{}", exp_out.stderr);
+    let exp_val = parse_stdout(&exp_out);
+    let payload = exp_val.get("payload").unwrap();
+    assert_eq!(
+        payload.get("column_id").and_then(Value::as_str),
+        Some(col_id)
+    );
+    assert_eq!(
+        payload
+            .get("cards_used")
+            .and_then(Value::as_array)
+            .map(<[_]>::len),
+        Some(1)
+    );
+    assert_eq!(
+        payload
+            .get("triggers_fired")
+            .and_then(Value::as_array)
+            .map(<[_]>::len),
+        Some(1),
+        "only the age-15 thin actually fired"
+    );
+    assert!(payload.get("observations_read").is_some());
+    assert!(payload.get("obligations_created").is_some());
+    assert_six_no_claim_flags_false(&exp_val);
+}
+
+#[test]
+fn inventory_verbs_append_evidence_to_cell_evid() {
+    let dir = TestDir::new("cell-evid");
+    setup_store(&dir);
+    let cut_out = invoke(
+        &[
+            "forest",
+            "inventory",
+            "cut",
+            "--as-of",
+            "2026-01-01T00:00:00Z",
+            "--store",
+            dir.str(),
+            "--world",
+            SHADOW,
+            "--json",
+        ],
+        None,
+    );
+    assert_eq!(cut_out.exit, 0, "{}", cut_out.stderr);
+    let cut_hex = parse_stdout(&cut_out)
+        .get("evidence_cut")
+        .and_then(Value::as_str)
+        .expect("evidence_cut")
+        .to_owned();
+
+    let ev1 = Evidence::Disturbance {
+        event: EventRef(Digest32([0xA1; 32])),
+    };
+    let ev_path = dir.path().join("ev1.json");
+    fs::write(&ev_path, fmt_belief::encode(&ev1).unwrap()).unwrap();
+
+    // Explicit fixture storage model and clock, never inferred for a live invocation.
+    let evidence = Digest32([0xee; 32]);
+    let storage = evidence.to_hex();
+    let env = [
+        ("FFOREST_STORAGE_EVIDENCE", storage.as_str()),
+        ("FFOREST_LEDGER_CLOCK_US", "1767225601000000"),
+    ];
+    let assim = fforest_cli::with_test_env(&env, || {
+        invoke(
+            &[
+                "forest",
+                "inventory",
+                "assimilate",
+                "--cut",
+                &cut_hex,
+                "--evidence",
+                ev_path.to_str().unwrap(),
+                "--store",
+                dir.str(),
+                "--world",
+                SHADOW,
+                "--json",
+            ],
+            None,
+        )
+    });
+    assert_eq!(assim.exit, 0, "{}", assim.stderr);
+    let assim_val = parse_stdout(&assim);
+    let rec1_hex = assim_val
+        .get("payload")
+        .and_then(|p| p.get("appended_records"))
+        .and_then(Value::as_array)
+        .and_then(|a| a.first())
+        .and_then(Value::as_str)
+        .expect("appended record digest");
+    let rec1_digest = Digest32::from_hex_full(rec1_hex).unwrap();
+
+    let world = WorldKind::Shadow {
+        tenant: TenantId::new("forest-verbs-test").unwrap(),
+    };
+    let journal = CellJournal::open(
+        dir.path(),
+        CELL_EVID,
+        world.clone(),
+        StoreOptions::default(),
+    )
+    .expect("open CELL-EVID");
+    let recs = journal.records().unwrap();
+    assert_eq!(recs.len(), 1);
+    assert_eq!(recs[0].kind, RecordKind::Custom(CUSTOM_GROWTH_EVIDENCE));
+    assert_eq!(recs[0].author, None);
+    assert_eq!(recs[0].digest().unwrap(), rec1_digest);
+
+    // Correction appends a Supersede citing rec1 while leaving rec1 intact (no edit/delete path).
+    let ev2 = Evidence::Disturbance {
+        event: EventRef(Digest32([0xA2; 32])),
+    };
+    let t = ForestTime::from_civil(CivilDate::new(2026, 2, 1).unwrap(), 0).unwrap();
+    let recorded = TimeBounds::new(
+        t,
+        t,
+        TimeEvidence {
+            source: TimeSource::Mirror,
+            receipt: None,
+        },
+    )
+    .unwrap();
+    let rec2_digest = supersede_evidence_in_cell_evid(
+        dir.path(),
+        world.clone(),
+        StoreOptions {
+            storage_model: fforest_ledger::ledger::store::StorageModel::RecordedExt4LinuxX86_64 {
+                evidence,
+            },
+            ..Default::default()
+        },
+        rec1_digest,
+        &ev2,
+        recorded,
+    )
+    .expect("supersede appends");
+    let recs_after = journal.records().unwrap();
+    assert_eq!(recs_after.len(), 2);
+    assert_eq!(recs_after[0].digest().unwrap(), rec1_digest);
+    assert_eq!(recs_after[1].digest().unwrap(), rec2_digest);
+    assert_eq!(
+        recs_after[1].kind,
+        RecordKind::Custom(CUSTOM_GROWTH_EVIDENCE)
+    );
+    assert_eq!(recs_after[1].cites, vec![rec1_digest]);
+
+    // Submitting a cached projection refuses 706; FVS oracle output refuses 709.
+    let proj_path = dir.path().join("proj.json");
+    fs::write(
+        &proj_path,
+        canonical::encode(&obj([("kind", Value::str("CachedProjection"))])).unwrap(),
+    )
+    .unwrap();
+    let r706 = invoke(
+        &[
+            "forest",
+            "inventory",
+            "assimilate",
+            "--cut",
+            &cut_hex,
+            "--evidence",
+            proj_path.to_str().unwrap(),
+            "--store",
+            dir.str(),
+            "--world",
+            SHADOW,
+            "--json",
+        ],
+        None,
+    );
+    assert_refusal(&r706, 706, 3);
+
+    let fvs_path = dir.path().join("fvs.json");
+    fs::write(
+        &fvs_path,
+        canonical::encode(&obj([("kind", Value::str("FvsOutput"))])).unwrap(),
+    )
+    .unwrap();
+    let r709 = invoke(
+        &[
+            "forest",
+            "inventory",
+            "assimilate",
+            "--cut",
+            &cut_hex,
+            "--evidence",
+            fvs_path.to_str().unwrap(),
+            "--store",
+            dir.str(),
+            "--world",
+            SHADOW,
+            "--json",
+        ],
+        None,
+    );
+    assert_refusal(&r709, 709, 3);
+}
+
+#[test]
+fn growth_fit_persists_fit_receipt_in_cas() {
+    let dir = TestDir::new("fitrec");
+    let contract = GrowthFitContract {
+        estimand: GrowthEstimand::SurvivorConditional,
+        estimator: GrowthEstimatorKind::LatentEndpointEiv {
+            meas_sd: QtyValue {
+                v: 0.1,
+                unit: FIA_UNIT_INCHES,
+                bases: BasisSet::new(),
+            },
+            rounding: QtyValue {
+                v: 0.1,
+                unit: FIA_UNIT_INCHES,
+                bases: BasisSet::new(),
+            },
+        },
+        mortality_estimand: MortalityEstimand::IndependentCensoring {
+            assumption: "unharvested plots censored independently".to_owned(),
+        },
+        includes_nonpositive: true,
+        height_change_rule: HeightChangeRule::ExcludeAndCount,
+    };
+    let receipt = FitReceipt {
+        contract,
+        lineage: DataLineage::OwnerPlots {
+            set: fforest_core::ids::CorpusId(Digest32([0x44; 32])),
+        },
+        form: Digest32([0x55; 32]),
+        stems: 1200,
+        pairs: 450,
+        counties: 18,
+        cv_nll_path: vec![120.5, 118.2],
+        params: vec![0.15, -0.02],
+        cr1_cov: Cr1Covariance {
+            dim: 2,
+            clusters: 18,
+            entries: vec![0.01, 0.0, 0.0, 0.02],
+        },
+        recovery: Some(Digest32([0x66; 32])),
+        determinism: DeterminismClass::BitwisePortable,
+        converged: true,
+    };
+    let expected_digest = Digest32::derive(FIT_RECEIPT_DOMAIN, &receipt.to_p8().unwrap());
+    let persisted = persist_fit_receipt_in_cas(dir.path(), &receipt).expect("persist in CAS");
+    assert_eq!(persisted.fit_receipt_digest, expected_digest);
+    let loaded = load_fit_receipt_from_cas(dir.path(), expected_digest).expect("reload from CAS");
+    assert_eq!(loaded, receipt);
+}
+
+#[test]
+fn growth_contrast_uses_latest_holdout_record() {
+    let split = VintageSplitId(Digest32([0x77; 32]));
+    let record = HoldoutGateRecord {
+        passed: true,
+        h_cal_y: 15,
+        epoch_split: split,
+    };
+    assert_eq!(
+        calibration_for_horizon(10, Some(record)),
+        (15, CalibrationFlag::HindcastOnly { split })
+    );
+    assert_eq!(
+        calibration_for_horizon(15, Some(record)),
+        (15, CalibrationFlag::HindcastOnly { split })
+    );
+    assert_eq!(
+        calibration_for_horizon(20, Some(record)),
+        (
+            15,
+            CalibrationFlag::NotCalibratable {
+                reason: NotCalibReason::HorizonBeyondRecord,
+            }
+        )
+    );
+}
+
+#[test]
+fn growth_contrast_h_cal_zero_without_holdout_record() {
+    for horizon in [1u16, 5, 15, 30] {
+        assert_eq!(
+            calibration_for_horizon(horizon, None),
+            (
+                0,
+                CalibrationFlag::NotCalibratable {
+                    reason: NotCalibReason::HorizonBeyondRecord,
+                }
+            )
+        );
+    }
+    let failed = HoldoutGateRecord {
+        passed: false,
+        h_cal_y: 15,
+        epoch_split: VintageSplitId(Digest32([0x88; 32])),
+    };
+    assert_eq!(
+        calibration_for_horizon(5, Some(failed)),
+        (
+            0,
+            CalibrationFlag::NotCalibratable {
+                reason: NotCalibReason::HorizonBeyondRecord,
+            }
+        )
+    );
+}
+
+#[test]
+fn inventory_drain_against_opening_stock_over_5y() {
+    let qty = |whole: i128| ExactQty {
+        mantissa: whole * 1_000_000,
+        scale: 6,
+        unit: UNIT_ROLLFORWARD_VOLUME,
+    };
+    let period = Period {
+        from: ForestTime::from_civil(CivilDate::new(2025, 1, 1).unwrap(), 0).unwrap(),
+        years: 5,
+    };
+    let row_harvested = RollForward {
+        cell: AgeProductCell::new(StandId::new("S1").unwrap(), 4, ProductClass::Sawlog).unwrap(),
+        period,
+        opening: qty(1000),
+        growth: qty(200),
+        mortality: qty(40),
+        harvest: qty(100),
+        remeasure: qty(0),
+        reclass_in: qty(0),
+        reclass_out: qty(0),
+        closing: qty(1060),
+    };
+    let row_unharvested = RollForward {
+        cell: AgeProductCell::new(StandId::new("S1").unwrap(), 2, ProductClass::Pulpwood).unwrap(),
+        period,
+        opening: qty(500),
+        growth: qty(150),
+        mortality: qty(25),
+        harvest: qty(0),
+        remeasure: qty(0),
+        reclass_in: qty(0),
+        reclass_out: qty(0),
+        closing: qty(625),
+    };
+    let report = inventory_drain_report(&[row_harvested, row_unharvested]).expect("drain report");
+    assert_eq!(report.len(), 2);
+
+    // Age class 2 (drain == 0 -> growth_to_drain None; capacity = 500 / 5 = 100).
+    let r0 = &report[0];
+    assert_eq!(r0.age_class, 2);
+    assert_eq!(r0.drain, qty(0));
+    assert_eq!(r0.mortality, qty(25));
+    assert_eq!(r0.growth_to_drain, None);
+    assert_eq!(r0.normalized_capacity_per_y, WideFrac::integer(100));
+
+    // Age class 4 (drain == 100 -> growth/drain = 2/1; mortality separate 40; capacity = 1000 / 5 = 200).
+    let r1 = &report[1];
+    assert_eq!(r1.age_class, 4);
+    assert_eq!(r1.growth, qty(200));
+    assert_eq!(r1.drain, qty(100));
+    assert_eq!(r1.mortality, qty(40));
+    assert_eq!(r1.growth_to_drain, Some(Ratio::from_parts(2, 1).unwrap()));
+    assert_eq!(r1.normalized_capacity_per_y, WideFrac::integer(200));
+}
+
+#[test]
+fn forest_growth_family_show_redacts_sealed_members_and_paginates() {
+    let dir = TestDir::new("family-show");
+    setup_store(&dir);
+    let fam_dir = dir.path().join("forest/families");
+    fs::create_dir_all(&fam_dir).unwrap();
+    let doc = obj([
+        ("axis", Value::str("diameter")),
+        (
+            "members",
+            Value::Array(vec![
+                obj([
+                    ("id", Value::str("m-fvs-sn-v1")),
+                    ("sealed", Value::Bool(false)),
+                    ("weight", Value::Float(0.6)),
+                ]),
+                obj([
+                    ("hash", Value::str(SIM_HEX)),
+                    ("sealed", Value::Bool(true)),
+                    ("secret_params", Value::str("MUST-NEVER-LEAK")),
+                ]),
+            ]),
+        ),
+    ]);
+    fs::write(
+        fam_dir.join("diameter.json"),
+        canonical::encode(&doc).unwrap(),
+    )
+    .unwrap();
+
+    let out = invoke(
+        &[
+            "forest",
+            "growth",
+            "family",
+            "show",
+            "--axis",
+            "diameter",
+            "--limit",
+            "2",
+            "--cursor",
+            "0",
+            "--store",
+            dir.str(),
+            "--world",
+            SHADOW,
+            "--json",
+        ],
+        None,
+    );
+    assert_eq!(out.exit, 0, "{}", out.stderr);
+    let raw = std::str::from_utf8(&out.stdout).unwrap();
+    assert!(
+        !raw.contains("MUST-NEVER-LEAK"),
+        "sealed member leaked: {raw}"
+    );
+    assert!(raw.contains(SIM_HEX), "sealed member hash missing: {raw}");
+    let secret = Value::str("MUST-NEVER-LEAK");
+    for entry in [
+        obj([("secret", secret.clone())]),
+        obj([("sealed", Value::str("false")), ("secret", secret.clone())]),
+        obj([("sealed", Value::Bool(true)), ("hash", secret.clone())]),
+        obj([
+            ("sealed", Value::Bool(true)),
+            ("hash", obj([("secret", secret.clone())])),
+        ]),
+    ] {
+        let doc = obj([
+            ("axis", Value::str("diameter")),
+            ("members", Value::Array(vec![entry])),
+        ]);
+        fs::write(
+            fam_dir.join("diameter.json"),
+            canonical::encode(&doc).unwrap(),
+        )
+        .unwrap();
+        let out = process(
+            &dir,
+            &["growth", "family", "show", "--axis", "diameter"],
+            SHADOW,
+        );
+        assert_refusal(&out, 218, 8);
+        assert!(!out.stderr.contains("MUST-NEVER-LEAK"));
+        assert!(
+            !String::from_utf8(out.stdout)
+                .unwrap()
+                .contains("MUST-NEVER-LEAK")
+        );
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ BD-186 search unit tests
+
+struct DeterministicLinearEvaluator {
+    means: BTreeMap<fforest_core::ids::RegimeId, f64>,
+    race_calls_after_holdout: usize,
+    holdout_started: bool,
+    holdout_draws_seen: usize,
+}
+
+impl DeterministicLinearEvaluator {
+    fn new(means: BTreeMap<fforest_core::ids::RegimeId, f64>) -> Self {
+        Self {
+            means,
+            race_calls_after_holdout: 0,
+            holdout_started: false,
+            holdout_draws_seen: 0,
+        }
+    }
+}
+
+impl SearchAdvantageEvaluator for DeterministicLinearEvaluator {
+    fn eval_race_draw(
+        &mut self,
+        spec: &RegimeSpec,
+        draw_idx: usize,
+    ) -> Result<f64, fforest_core::refusal::Refusal> {
+        if self.holdout_started {
+            self.race_calls_after_holdout += 1;
+        }
+        let base = self.means.get(&spec.id).copied().unwrap_or(0.0);
+        let wobble = if draw_idx.is_multiple_of(2) {
+            0.05
+        } else {
+            -0.05
+        };
+        Ok(base + wobble)
+    }
+
+    fn eval_holdout_draw(
+        &mut self,
+        spec: &RegimeSpec,
+        draw_idx: usize,
+    ) -> Result<f64, fforest_core::refusal::Refusal> {
+        self.holdout_started = true;
+        self.holdout_draws_seen += 1;
+        let base = self.means.get(&spec.id).copied().unwrap_or(0.0);
+        let wobble = if draw_idx.is_multiple_of(2) {
+            0.03
+        } else {
+            -0.03
+        };
+        Ok(base + wobble)
+    }
+}
+
+fn sim_world_obj() -> WorldKind {
+    WorldKind::Sim {
+        world: WorldId(Digest32::from_hex_full(SIM_HEX).unwrap()),
+        truth: TruthCommitment::new(
+            FamilyDigest(Digest32([0x12; 32])),
+            Digest32([0x34; 32]),
+            vec![],
+            fforest_core::ids::HostId::new("forest-test").unwrap(),
+        )
+        .unwrap(),
+    }
+}
+
+fn search_grammar(n_options: usize) -> RegimeGrammar {
+    let base = legal_sim_thin_regime();
+    let choices: Vec<Option<(Trigger, Action)>> = (0..n_options)
+        .map(|i| {
+            let ba = 50 + u16::try_from(i).unwrap();
+            Some((
+                Trigger::Age(15),
+                Action::Thin {
+                    kind: ThinKind::FromBelow,
+                    target: ThinTarget::ResidualBaFt2Ac(ba),
+                    window: AgeWindow::new(12, 22).unwrap(),
+                },
+            ))
+        })
+        .collect();
+    RegimeGrammar {
+        incumbent: base.id,
+        base,
+        options: vec![(1, choices)],
+    }
+}
+
+#[test]
+fn search_race_keeps_quarter_then_half_ties_by_id() {
+    let grammar = search_grammar(12);
+    let editions = SimEditionTable::load_builtin().unwrap();
+    let world = sim_world_obj();
+    let cfg = RegimeSearchConfig {
+        editions: &editions,
+        world: &world,
+        cards: None,
+        stand_ctx: None,
+        seed_root: Digest32([0x11; 32]),
+    };
+    let mut eval = DeterministicLinearEvaluator::new(BTreeMap::new());
+    let out = run_regime_search(&grammar, &cfg, &mut eval, |_, _, _| Ok((None, None)))
+        .expect("race succeeds");
+    // 12 legal specs -> ceil(12/4) = 3 -> ceil(3/2) = 2 finalists; all tied -> smallest spec ids win!
+    assert_eq!(out.report.legal, 12);
+    assert_eq!(out.finalist_ids.len(), 2);
+    assert!(out.finalist_ids[0] < out.finalist_ids[1]);
+    assert_eq!(out.frozen_winner_id, Some(out.finalist_ids[0]));
+}
+
+#[test]
+fn search_freeze_before_holdout() {
+    let grammar = search_grammar(16);
+    let editions = SimEditionTable::load_builtin().unwrap();
+    let world = sim_world_obj();
+    let cfg = RegimeSearchConfig {
+        editions: &editions,
+        world: &world,
+        cards: None,
+        stand_ctx: None,
+        seed_root: Digest32([0x22; 32]),
+    };
+    let mut eval = DeterministicLinearEvaluator::new(BTreeMap::new());
+    let out = run_regime_search(&grammar, &cfg, &mut eval, |_, _, _| Ok((None, None)))
+        .expect("search succeeds");
+    assert_eq!(
+        eval.race_calls_after_holdout, 0,
+        "race must freeze before holdout"
+    );
+    assert_ne!(out.report.race, out.report.holdout);
+    assert!(out.finalist_ids.len() <= MAX_FINALISTS);
+    assert!(eval.holdout_draws_seen > 0);
+}
+
+#[test]
+fn search_holdout_seed_blake3_seed_root_holdout() {
+    let seed = Digest32([0x42; 32]);
+    let expected = Digest32::derive(
+        REGIME_SEARCH_HOLDOUT_DOMAIN,
+        &canonical::encode(&obj([
+            ("domain", Value::str("holdout")),
+            ("seed_root", seed.to_value()),
+        ]))
+        .unwrap(),
+    );
+    assert_eq!(derive_holdout_seed_root(seed).unwrap(), expected);
+}
+
+#[test]
+fn search_incumbent_retained() {
+    let grammar = search_grammar(4);
+    let expected_incumbent = grammar.incumbent;
+    let editions = SimEditionTable::load_builtin().unwrap();
+    let world = sim_world_obj();
+    let cfg = RegimeSearchConfig {
+        editions: &editions,
+        world: &world,
+        cards: None,
+        stand_ctx: None,
+        seed_root: Digest32([0x33; 32]),
+    };
+    let mut eval = DeterministicLinearEvaluator::new(BTreeMap::new());
+    let out: RegimeSearchOutcome =
+        run_regime_search(&grammar, &cfg, &mut eval, |_, _, _| Ok((None, None)))
+            .expect("search succeeds");
+    assert_eq!(out.report.incumbent, expected_incumbent);
+}
+
+#[test]
+fn search_4097_refused_139() {
+    let base = legal_sim_thin_regime();
+    let choices: Vec<Option<(Trigger, Action)>> = (0..4097u16)
+        .map(|i| {
+            Some((
+                Trigger::Age(15),
+                Action::Thin {
+                    kind: ThinKind::FromBelow,
+                    target: ThinTarget::ResidualBaFt2Ac(50 + (i % 200)),
+                    window: AgeWindow::new(12, 22).unwrap(),
+                },
+            ))
+        })
+        .collect();
+    let huge = RegimeGrammar {
+        incumbent: base.id,
+        base,
+        options: vec![(1, choices)],
+    };
+    let err_count = expanded_grammar_count(&huge).expect_err("4,097 specs must refuse 139");
+    assert_eq!(err_count.code().0, 139);
+    assert_eq!(err_count.exit().0, 2);
+
+    let editions = SimEditionTable::load_builtin().unwrap();
+    let world = sim_world_obj();
+    let cfg = RegimeSearchConfig {
+        editions: &editions,
+        world: &world,
+        cards: None,
+        stand_ctx: None,
+        seed_root: Digest32([0x44; 32]),
+    };
+    let mut eval = DeterministicLinearEvaluator::new(BTreeMap::new());
+    let err = run_regime_search(&huge, &cfg, &mut eval, |_, _, _| Ok((None, None)))
+        .expect_err("4,097 specs must refuse 139");
+    assert_eq!(err.code().0, 139);
+    assert_eq!(err.exit().0, 2);
+}
+
+#[test]
+fn search_spec_draws_98816() {
+    assert_eq!(FULL_GRAMMAR_SPEC_DRAWS, 98_816);
+}

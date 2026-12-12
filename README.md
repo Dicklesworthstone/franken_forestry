@@ -10,7 +10,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > economics, fleet throughput, capacity-constrained wood allocation, exact cut-pattern optimization, timber
 > custody with conservation checks, cohort-age degradation, exact market clearing, recurring-rotation valuation
 > and finite-law forecast scoring. The `fforest` CLI includes read-only ledger and CAS inspection
-> alongside commands that can change stored state. The [cash episode](crates/fforest-gym/examples/episode_cash.rs)
+> and can now project a supplied Sim stand, compile its regime and explain the saved result after restart.
+> Several commands write to the store. The [cash episode](crates/fforest-gym/examples/episode_cash.rs)
 > runs a synthetic thinning through payment and leaves the terminal forest unvalued. Calibrated growth,
 > network clearing, runtime admission and sealed policy confirmation remain open. See the
 > [delivery review](planning/TODO.md#delivery-review-2026-12-11) for the evidence and limits. The reviewed plan and
@@ -688,6 +689,32 @@ award, an unpublished result and an out-of-roster withdrawal while scoring a del
 
 The [core contract](crates/fforest-core/CONTRACT.md) records the implemented scope and remaining integration work.
 These APIs support the remaining claim and domain implementations; they do not yet close M0.
+
+### Project a stand and replay a thinning
+
+Run the [two process tests](crates/fforest-cli/tests/forest_verbs.rs) on a ledger-compatible Linux
+worker. They create disposable stores, use a fixed clock and test storage marker, and print the
+measured balance and the rebuilt evidence cut.
+
+```bash
+cargo test -j 2 --locked -p fforest-cli --test forest_verbs process_ -- --nocapture
+```
+
+The example starts with 220 planted trees per acre at age 15. Over two years only the thinning
+fires. The first balance starts at 2,922.99 ft³/ac, adds 96.02, removes 974.19 and ends at 2,044.82.
+Changing diameter from 10 to 11 inches changes the projection. A fresh process can still explain
+the first result. These are synthetic, single-realization volumes. Calibration and pricing remain open.
+
+For a provisioned Sim store, see `supply_stand` in the test for the exact input fields. The stand
+must match the sealed landbase, world, cut and calendar. Run `forest inventory show` to check the
+opening quantities. Ownership output identifies missing stands. Use `forest regime check` to save
+the spec, then give its ID to `forest growth project`. Use `forest regime compile` to save a column
+for `forest regime explain`. The compiler needs matching response cards for the treatments it admits.
+
+`forest inventory cut`, `forest inventory assimilate`, `forest regime check` and `forest regime compile`
+write unless you pass `--dry-run`. Assimilation appends evidence to CELL-EVID. A preview gives the
+same IDs only with the same clock, head and inputs. Rebuilding the cut checks what was recorded.
+Updating the stand distribution from those observations is still open.
 
 ### Inspect retained stores, claims, units, and substrate registries
 

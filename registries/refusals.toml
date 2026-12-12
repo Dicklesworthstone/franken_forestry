@@ -1983,7 +1983,12 @@ retired_by = []
 code = "FFOREST-REF-322"
 name = "Locked verb: name above the milestone ceiling"
 exit = 2
+retryable = false
 owner = "28.14"
+docs = "robot-docs#FFOREST-REF-322"
+what = "Locked verb: name above the milestone ceiling"
+fix_hint = "This verb is locked above the active milestone ceiling and absent from discovery; use only verbs available at the active milestone (see fforest --help)."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]
@@ -2817,7 +2822,12 @@ retired_by = []
 code = "FFOREST-REF-621"
 name = "ParameterNotSettable: model parameter not agent-settable"
 exit = 7
+retryable = false
 owner = "27.18"
+docs = "robot-docs#FFOREST-REF-621"
+what = "ParameterNotSettable: model parameter not agent-settable"
+fix_hint = "Agents may not set site index, PLANT/MANAGED flags, or SDImax directly; read site and stand attributes from the admitted Landbase and evidence cuts."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]

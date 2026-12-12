@@ -9,7 +9,9 @@ fforest-claim = { path = "../fforest-claim" }
 fforest-core = { path = "../fforest-core" }
 fforest-growth = { path = "../fforest-growth" }
 fforest-gym = { path = "../fforest-gym" }
+fforest-landbase = { path = "../fforest-landbase" }
 fforest-ledger = { path = "../fforest-ledger" }
+fforest-market = { path = "../fforest-market" }
 fforest-runtime = { path = "../fforest-runtime" }
 
 [[bin]]

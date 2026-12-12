@@ -479,7 +479,9 @@ dependencies = [
  "fforest-core",
  "fforest-growth",
  "fforest-gym",
+ "fforest-landbase",
  "fforest-ledger",
+ "fforest-market",
  "fforest-runtime",
 ]
 

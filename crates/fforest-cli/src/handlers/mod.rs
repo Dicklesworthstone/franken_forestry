@@ -2,6 +2,7 @@
 pub mod claim;
 pub mod data;
 pub mod forecast;
+pub mod forest;
 pub mod ledger;
 pub mod substrate;
 pub mod units;

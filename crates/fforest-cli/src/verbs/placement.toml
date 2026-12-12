@@ -88,6 +88,90 @@ name = "forecast resolve"
 milestone = "M0"
 built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
+name = "forest growth contrast"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
+name = "forest growth family show"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "forest growth fit"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
+name = "forest growth forecast register"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
+name = "forest growth project"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "forest growth skill test"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
+name = "forest growth validity"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
+name = "forest inventory assimilate"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "forest inventory cut"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "forest inventory drain"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
+name = "forest inventory reconcile"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
+name = "forest inventory rollforward"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
+name = "forest inventory show"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "forest inventory voi"
+milestone = "M2"
+built = ["locked-name"]
+[[verb]]
+name = "forest regime check"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "forest regime compare"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
+name = "forest regime compile"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "forest regime explain"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "forest regime flip"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
+name = "forest regime search"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
+name = "forest regime treatments"
+milestone = "M0"
+built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
 name = "ledger act commit"
 milestone = "M0"
 built = ["dispatch", "discovery", "robot-docs"]

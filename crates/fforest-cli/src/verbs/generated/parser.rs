@@ -3,7 +3,7 @@ use crate::{Failure, Invocation, Output};
 use fforest_core::canonical::Value;
 use std::collections::BTreeMap;
 use std::io::Write;
-use super::table::VERBS;
+use super::table::{LOCKED_ABOVE_CEILING, VERBS};
 
 pub struct VerbDef {
     pub name: &'static str,
@@ -50,6 +50,19 @@ fn insert_flag(args: &[String], index: &mut usize, flags: &mut BTreeMap<String, 
     if flags.insert(name.to_owned(), value).is_some() { return Err(Failure::usage(format!("duplicate flag {name}"))); }
     Ok(())
 }
+fn locked_above_ceiling(rest: &[String]) -> Option<(&'static str, &'static str)> {
+    let mut best: Option<(&'static str, &'static str, usize)> = None;
+    for &(name, milestone) in LOCKED_ABOVE_CEILING {
+        let words: Vec<_> = name.split(' ').collect();
+        if rest.len() >= words.len()
+            && rest.iter().zip(&words).all(|(a, b)| a.as_str() == *b)
+            && best.as_ref().is_none_or(|(_, _, length)| *length < words.len())
+        {
+            best = Some((name, milestone, words.len()));
+        }
+    }
+    best.map(|(name, milestone, _)| (name, milestone))
+}
 fn delegates_to_ingest(name: &str) -> bool {
     matches!(name, "data corpus audit" | "data corpus build" | "data license-check"
         | "data mirror" | "data notice" | "data quarantine" | "data resolver snapshot" | "data verify")
@@ -70,15 +83,25 @@ fn effects(verbs: &[&VerbDef], group: bool) -> String {
 }
 
 fn help(prefix: &[String]) -> Output {
-    let prefix = prefix.join(" ");
-    if let Some(verb) = VERBS.iter().find(|v| v.name == prefix || v.aliases.contains(&prefix.as_str())) {
+    let prefix_str = prefix.join(" ");
+    if let Some(verb) = VERBS.iter().find(|v| v.name == prefix_str || v.aliases.contains(&prefix_str.as_str())) {
         if delegates_to_ingest(verb.name) {
             return Output::text(format!("{}{}", verb.help, effects(&[verb], false)));
         }
         return Output::text(verb.help);
     }
-    let names: Vec<_> = VERBS.iter().filter(|v| prefix.is_empty() || v.name.starts_with(&(prefix.clone() + " "))).collect();
-    if names.is_empty() { return Output::failure(Failure::usage("unknown command; use fforest --help")); }
+    let names: Vec<_> = VERBS.iter().filter(|v| prefix_str.is_empty() || v.name.starts_with(&(prefix_str.clone() + " "))).collect();
+    if names.is_empty() {
+        if let Some((name, milestone)) = locked_above_ceiling(prefix) {
+            return Output::failure(Failure::refused_at(
+                322,
+                2,
+                "fforest.cli.locked_name",
+                format!("verb `{name}` is locked until milestone {milestone} and absent from discovery"),
+            ));
+        }
+        return Output::failure(Failure::usage("unknown command; use fforest --help"));
+    }
     let mut text = String::from("FrankenForestry - M0 commands\n");
     text.push_str(&effects(&names, true));
     text.push_str("\nCommands in this build:\n");
@@ -150,7 +173,20 @@ fn run_with_environment(args: &[String], env_world: Result<Option<&str>, ()>) ->
                 }
             }
         }
-        let (verb, words, alias) = matched.ok_or_else(|| Failure::usage("unknown or unavailable command; use fforest --help"))?;
+        let (verb, words, alias) = match matched {
+            Some(found) => found,
+            None => {
+                if let Some((name, milestone)) = locked_above_ceiling(rest) {
+                    return Err(Failure::refused_at(
+                        322,
+                        2,
+                        "fforest.cli.locked_name",
+                        format!("verb `{name}` is locked until milestone {milestone} and absent from discovery"),
+                    ));
+                }
+                return Err(Failure::usage("unknown or unavailable command; use fforest --help"));
+            }
+        };
         index += words;
         let mut positionals = Vec::new();
         let mut positional_only = false;

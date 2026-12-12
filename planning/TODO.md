@@ -3,6 +3,16 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Preserve the source receipt after the 519 probe on 2026-12-12
+
+- [ ] **ff-wp-00-a5b.3** Clean up only the probe's own temporary repository.
+  - [x] Inspect job `30150186026140181` on `e20c63e`. All 18 static checks passed
+    but RCH refused the nested probe Git checkout in its temporary directory.
+    Recover the same job and verify exit 0, acknowledgement and release.
+  - [x] Claim the probe directory with exclusive creation and remove it on scope exit.
+  - [ ] Test real one-byte drift and an occupied directory with an unrelated marker.
+  - [ ] Check verb tests, retain output and verify the graph and static checks.
+
 ## Compare settled harvesting with holding on 2026-12-12
 
 - [x] Recheck br and bv on `5967a7d`. No unclaimed work is ready. Trace §27.9

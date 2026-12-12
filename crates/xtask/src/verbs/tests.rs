@@ -1,6 +1,6 @@
 //! Fixtures are the real `registries/verbs.toml` and `crates/xtask/tests/fixtures/verbs/` (schema golden; the FMT-DRIFT-1
 //! record and probe, whose digest came from `b3sum --derive-key FMT-DRIFT-1/probe` over python-written canonical JSON,
-//! independently of this crate). Probe scratch trees go under the OS temp directory and are left for the OS.
+//! independently of this crate). The lift probe owns a private, temporary Git fixture.
 
 use super::*;
 use crate::p8;
@@ -1156,7 +1156,8 @@ fn placement_m3_row_locked_name_passes() {
 
 #[test]
 fn probe_lift_verify_519() {
-    match probe_519(&Git::default()) {
+    let base = scratch("519-observed");
+    match probe_519_at(&Git::default(), &base) {
         ProbeResult::Observed(line) => assert!(
             line.starts_with("FFOREST-REF-519 LiftDrift: L-01 `crates/fs-probe/src/lib.rs`")
                 && line.contains("differs from the replayed origin at byte"),
@@ -1164,6 +1165,22 @@ fn probe_lift_verify_519() {
         ),
         other => panic!("{other:?}"),
     }
+    assert!(!base.try_exists().unwrap());
+}
+
+#[test]
+fn probe_lift_never_claims_an_existing_directory() {
+    let base = scratch("519-occupied");
+    fs::create_dir(&base).unwrap();
+    let marker = base.join("marker");
+    fs::write(&marker, b"occupied").unwrap();
+    assert!(matches!(
+        probe_519_at(&Git::default(), &base),
+        ProbeResult::Unchecked(_)
+    ));
+    assert_eq!(fs::read(&marker).unwrap(), b"occupied");
+    fs::remove_file(marker).unwrap();
+    fs::remove_dir(base).unwrap();
 }
 
 #[test]

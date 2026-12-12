@@ -959,7 +959,28 @@ fn git_out(git: &Git, dir: &Path, args: &[&str]) -> Result<String, String> {
 /// 519: check-lifts on a planted lift whose target differs from the replayed origin by one byte (an Unverified pin
 /// replayed from `--origin`, so no network and no golden).
 pub fn probe_519(git: &Git) -> ProbeResult {
-    let base = scratch("519");
+    probe_519_at(git, &scratch("519"))
+}
+
+fn probe_519_at(git: &Git, base: &Path) -> ProbeResult {
+    // A worker may set TMPDIR inside its source export. Leaving origin/.git
+    // behind makes the export look like it contains another live checkout.
+    let mut builder = fs::DirBuilder::new();
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    if let Err(e) = builder.create(base) {
+        return ProbeResult::Unchecked(format!(
+            "check-lifts probe fixture: {}: {e}",
+            base.display()
+        ));
+    }
+    struct Fixture<'a>(&'a Path);
+    impl Drop for Fixture<'_> {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(self.0);
+        }
+    }
+    let _fixture = Fixture(base);
     let (origin, root) = (base.join("origin"), base.join("tree"));
     let setup = || -> Result<(Vec<u8>, Vec<u8>), String> {
         write(&origin.join(PROBE_PATH), PROBE_ORIGIN.as_bytes())?;

@@ -5,7 +5,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 ## Find the price that changes the stand comparison on 2026-12-12
 
-- [ ] **ff-wp-05-5uf.12** Compare all cent quotes in a stated interval on one Sim draw.
+- [x] **ff-wp-05-5uf.12** Compare all cent quotes in a stated interval on one Sim draw.
   - [x] Verify the closing tracker at `7eb0a4c`. Job `30150148814274562` passed all
     18 checks. The worker confirmed all 15 source hashes and released the job.
   - [x] Check both queues and link to .11. B3 passed on 688 issues.
@@ -21,8 +21,12 @@ done only with evidence: a commit, test output or bead close. When the list is e
     replay. Job `30150148814274568` matched all 31,503 product quotes across three
     products, the prior normalized ledger and all four input hashes. Eight refusals
     produced no output. The saved pair has 12 of 50 boundaries outside validity.
-  - [ ] Check market and CLI regressions and verify RCH terminal records.
-  - [ ] Retain results, check hashes and graph, and check the committed tracker.
+  - [x] Check market and CLI regressions and verify RCH terminal records.
+    Job `30150148814274567` passed 773 tests across 41 targets and skipped three.
+    Job `30150148814274575` ran those three explicitly. All passed. No gate was recorded.
+  - [x] Retain the [five runs and price ranges](../docs/delivery/artifacts/55d321b97f572aba2fe0a6ce5a3392fc5057c2abdf551f181191a02fa2406d06).
+    Job `30150148814274569` passed 18 checks on `aed3a2d`. Check the five closure
+    hashes, the issue graph and both queues, then repeat the checks on the closing commit.
 
 ## Protect the earliest Week-1 capture on 2026-12-12
 

@@ -1,0 +1,84 @@
+ff-wp-05-5uf.12 Whole-cent price ranges on the saved Sim pair at aed3a2d9626b5c40fed4be54b0f6fa43f355ab2b
+sha256 590124289530b13c345de218b2bc2e9addddfdb1aa3470dfbccb8d0486cce040 crates/fforest-market/src/value/stand_cash.rs
+sha256 aa74f3a6ea9fef547f9c53b3c3e9d0e172a8e89f2a3af204ffb9f6244a25311a crates/fforest-market/tests/stand_cash.rs
+sha256 14a16f19e670239f35a120bc5a16d9aac39787c7932e22b711d3a9492e3af016 crates/fforest-cli/examples/forest_stand/main.rs
+sha256 9c0cc702cd5b4a8eac442c68af3e03abc115cf12ee3d60044f59dee468663bfc crates/fforest-cli/examples/forest_stand/value.rs
+sha256 880d9950b644197674be0fa65dcdbbd4fde895f61d2f682b14e6524fbc0c46c5 README.md
+sha256 2eddabf1321ec6245468ef1b47c7c85588b95e3cada2898edd98d25df35080e7 crates/fforest-cli/CONTRACT.md
+sha256 d29adcdf89ece99d699bdb8226893752bef4d5d7ddfded11d9fc1c4ce65f2379 crates/fforest-market/CONTRACT.md
+sha256 3d1bac05da00c7e95592c5eacfa5a4d017eb1c18435470183e008bde3505fdec crates/fforest-cli/examples/forest_stand/terms.json
+RCH clean overlays on 7eb0a4c. The CLI runner checked the four changed Rust file hashes against the saved output receipt when available. Same-job recoveries are identified below.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market -p fforest-cli --test stand_cash --example forest_stand --no-fail-fast -- --nocapture
+2 targets, 8 passed, 0 failed, 0 ignored, 0 filtered
+RCH trj job 30150148814274564 exit 0, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+test refuse_mismatched_openings_horizons_and_units ... ok
+test value_saved_rotations_and_change_one_product_quote ... ok
+test discount_carry_on_each_anniversary_and_keep_residual_with_its_column ... ok
+test reject_unpaired_paths_missing_prices_and_incomplete_coverage ... ok
+test split_stems_settle_together_and_round_ties_once ... ok
+test refuse_wrong_units_changed_debits_or_unsupported_costs ... ok
+test price_bands_preserve_repeated_ties_and_hidden_changes ... ok
+test price_bands_refuse_incomplete_coverage_and_support_singletons ... ok
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market -p fforest-cli --lib --tests --example forest_stand --no-fail-fast -- --nocapture
+41 targets, 773 passed, 0 failed, 3 ignored, 0 filtered
+RCH vmi1227854 job 30150148814274567 exit 0, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+cargo run -j 1 --locked -p fforest-cli --example forest_stand -- --value target/sim-rotations crates/fforest-cli/examples/forest_stand/terms.json --price-range ChipNSaw 4500 12000
+The process runner used isolated copies. It tested cold replay, implicit and explicit order, swapped arms, a singleton, multiple products and invalid inputs. SHA256 after each VERIFIED count covers the signed A minus B differences per acre for every price, as a compact JSON array of integer cents.
+Independent Python Fraction calculation. Derive exact cubic quantities from the step witnesses, round each product payment half-even, subtract costs from rotation records plus annual carry. Discount all flows and the residual at 5% and round each total, then subtract. Check every whole-cent quote against the executable bands, including both endpoint differences.
+RCH trj job 30150148814274568 exit 0, terminal ACK, sources and pair released, tree retired.
+qdriver3 trj job 30150148814274568 exit 0 matched 5 source hashes. Receipt root d7cc8e03d7783390eb78f20e795dc02edb9f5d473bb2a6fa38677d8de0403f35
+SOURCE target/sim-rotations/example.json bc0871ed9e762d6a1f8b051c9cf416ab99ec799c28dbf315d14be298a56f74e7
+SOURCE target/sim-rotations/forest/columns/COL-10b9a5b2be22d3d631f24db27ab6a12b2590313c57d2f0f453e92df7462df971.json b81c6e12128a2f32ff5ec5397f9f64fed3f46ddc90865a6329d414453b1c4ed5
+SOURCE target/sim-rotations/forest/columns/COL-eb59c0b5584aeedc0bfd5d0f51ed3b916f073fa7ddf26daf8a39ade09aa4e62a.json 0072bc8729661ad6e1bef5c9f4b77043d0c1241f3699fcdc7ed9dac6db7cb52e
+SOURCE target/sim-rotations/forest/world.json 61bc50c2135d399ed47775e7f3615842ad8ebee3d1208a1e4281f226edbee5b9
+DEFAULT matches previous normalized ledger
+VERIFIED original 7501 e0a49c5d31d8df9f11d0d50a160775d077c65b2370774fa75b7410ccb1d38ee7 {"bands":[{"a_minus_b_at_high_cents_per_acre":"10","a_minus_b_at_low_cents_per_acre":"33359","high_cents_per_ccf":6705,"higher_pv":"a","low_cents_per_ccf":4500},{"a_minus_b_at_high_cents_per_acre":"-80071","a_minus_b_at_low_cents_per_acre":"-5","high_cents_per_ccf":12000,"higher_pv":"b","low_cents_per_ccf":6706}],"product":"ChipNSaw"}
+REPLAY identical explicit and implicit order
+VERIFIED reversed 7501 23d95c8f6f7a2c27f493da382e605e3d6bcce43aa42b44ed4baa527c2b28101a {"bands":[{"a_minus_b_at_high_cents_per_acre":"-10","a_minus_b_at_low_cents_per_acre":"-33359","high_cents_per_ccf":6705,"higher_pv":"b","low_cents_per_ccf":4500},{"a_minus_b_at_high_cents_per_acre":"80071","a_minus_b_at_low_cents_per_acre":"5","high_cents_per_ccf":12000,"higher_pv":"a","low_cents_per_ccf":6706}],"product":"ChipNSaw"}
+VERIFIED single 1 41164c427f4cf681cc1b50eaf1a175e3574a1d015c6c90fbdaf77aea39d24086 {"bands":[{"a_minus_b_at_high_cents_per_acre":"10","a_minus_b_at_low_cents_per_acre":"10","high_cents_per_ccf":6705,"higher_pv":"a","low_cents_per_ccf":6705}],"product":"ChipNSaw"}
+VERIFIED other 12001 aafb6af61dec860d6c204d6e9b2d3c505d62e2f2f8f7ad70568dfbe369032ab7 {"bands":[{"a_minus_b_at_high_cents_per_acre":"-4","a_minus_b_at_low_cents_per_acre":"-76059","high_cents_per_ccf":4518,"higher_pv":"b","low_cents_per_ccf":0},{"a_minus_b_at_high_cents_per_acre":"125944","a_minus_b_at_low_cents_per_acre":"12","high_cents_per_ccf":12000,"higher_pv":"a","low_cents_per_ccf":4519}],"product":"Sawlog"}
+VERIFIED other 12001 420333cb0d2cafc5d432565cc9214177c216463b30ede7027ac1296a1491b73c {"bands":[{"a_minus_b_at_high_cents_per_acre":"33360","a_minus_b_at_low_cents_per_acre":"33359","high_cents_per_ccf":12000,"higher_pv":"a","low_cents_per_ccf":0}],"product":"Pulpwood"}
+REFUSED --price-range ChipNSaw 11 10 with above no stdout and unchanged store
+REFUSED --price-range ChipNSaw -1 1 with nonnegative no stdout and unchanged store
+REFUSED --price-range ChipNSaw 1.5 60 with nonnegative no stdout and unchanged store
+REFUSED --price-range UnknownProduct 1 10 with unknown ProductClass no stdout and unchanged store
+REFUSED --price-range Panelwood 1 2 with missing stumpage quote no stdout and unchanged store
+REFUSED --price-range ChipNSaw 10 with expected --price-range no stdout and unchanged store
+REFUSED --price-range ChipNSaw 10 20 COL-10b9a5b2be22d3d631f24db27ab6a12b2590313c57d2f0f453e92df7462df971 with two COL- no stdout and unchanged store
+REFUSED --price-range ChipNSaw 10 20 COL-10b9a5b2be22d3d631f24db27ab6a12b2590313c57d2f0f453e92df7462df971 COL-10b9a5b2be22d3d631f24db27ab6a12b2590313c57d2f0f453e92df7462df971 with distinct no stdout and unchanged store
+DONE 4 input files unchanged, eight refusals
+One assumed product price varies at a time on a single Sim realization. Both paths have 12 of 50 boundaries outside the validity range. No joint robustness, empirical prices, field claim, M1 unlock, or gate record.
+All 18 static xtask checks on the tracked candidate. Checked history and index. check-verbs --static.
+RCH trj job 30150148814274569 exit 0, terminal ACK, sources and pair released, tree retired.
+quotegate trj job 30150148814274569 exit 0 matched 12 source hashes. Receipt root 1db612d2ee9bed8441297d5212764d9fdbb3d7d72a98defc31f87302d05d87ed
+History aed3a2d9626b5c40fed4be54b0f6fa43f355ab2b
+INDEX 3658 1113 missing 0 []
+XTASK artifacts 0
+XTASK close-reasons 0
+XTASK allowlist 0
+XTASK caps 0
+XTASK contracts 0
+XTASK crossings 0
+XTASK deny 0
+XTASK features 0
+XTASK formats 0
+XTASK generated 0
+XTASK layers 0
+XTASK licences 0
+XTASK names 0
+XTASK refusals 0
+XTASK registries 0
+XTASK runtime-ids 0
+XTASK stack 0
+XTASK verbs 0
+XTASK_SUMMARY 18 18 []
+Ran the three ignored market tests explicitly on aed3a2d9626b5c40fed4be54b0f6fa43f355ab2b. Standalone tests only. No gate record created.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --lib --test gate_reg_ka_01 --test gate_reg_search_01 --no-fail-fast -- --ignored gate_reg_ --nocapture
+RCH trj job 30150148814274575 exit 0, terminal ACK, sources and pair released, tree retired.
+qignored trj job 30150148814274575 exit 0 matched 4 source hashes. Receipt root 544eda7df564c9229368e8b31871fa4d00436a79d3c7cb7a9ae8d775f546a329
+test regime::gate_legal::gate_reg_legal_01 ... ok
+test gate_reg_ka_01 ... ok
+test gate_reg_search_01 ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 100 filtered out; finished in 0.01s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 16 filtered out; finished in 0.56s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 9.38s

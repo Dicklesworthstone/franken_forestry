@@ -58,7 +58,7 @@ pub use engine::{
     run_replicates_shared, run_replicates_with_cancel,
 };
 pub use sealer::{UnixListener, UnixStream, entropy, own_uid, peer_uid, wall_clock};
-pub use subprocess::{SubprocessOutput, run_subprocess};
+pub use subprocess::{SubprocessOutput, run_subprocess, run_subprocess_with_env};
 
 use fforest_core::ids::Digest32;
 use fforest_core::kernelctl::{DeterminismClass, WorkBudget};

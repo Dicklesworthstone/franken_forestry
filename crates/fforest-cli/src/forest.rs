@@ -871,12 +871,7 @@ fn ledger_clock_bounds() -> Result<TimeBounds, Failure> {
         })?;
         ForestTime::from_micros(micros)
     } else {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_err(|e| Failure::io(e.to_string()))?;
-        ForestTime::from_micros(
-            i64::try_from(now.as_micros()).map_err(|_| Failure::io("host time overflow"))?,
-        )
+        fforest_runtime::wall_clock()
     };
     TimeBounds::new(
         t,

@@ -1,3 +1,7 @@
+// Resolving the nested spawn and cancellation futures for CancelRoot exceeds
+// rustc's default trait recursion depth in this integration test.
+#![recursion_limit = "256"]
+
 use fforest_core::ids::Digest32;
 use fforest_core::kernelctl::{
     DeterminismClass, Kernel, KernelCtl, KernelStop, WorkBudget, draw_key,

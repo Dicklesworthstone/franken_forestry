@@ -63,6 +63,7 @@ worker and blocking-worker maxima are explicit constructor input; logical
     `getrandom`-backed; empty buffer succeeds);
   - `wall_clock() -> ForestTime` (host `SystemTime::now()` as signed `i64` µs);
   - `run_subprocess(program: &Path, args: &[String], cwd: Option<&Path>) -> Result<SubprocessOutput, Refusal>` (shell-free helper invocation for `fforest-cli` → `fforest-ingest` under INV-CX-1, B3D-WP-03-40; maps spawn failures to `FFOREST-REF-553`).
+  - `run_subprocess_with_env` accepts the same arguments plus child-only environment overrides. A missing value removes the key. Forest process tests use this to supply a fixture clock and storage marker without changing the parent or inheriting a principal.
   No `asupersync` type appears in any public signature.
 
 All backend types, including contexts, regions, handles and errors, remain

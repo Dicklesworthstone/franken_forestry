@@ -794,17 +794,26 @@ fn stage_regime(dir: &TestDir, spec: &RegimeSpec) -> String {
 // Fresh process for every call, with the same isolated store. The storage marker
 // exercises test-only admission, not host qualification.
 fn process(dir: &TestDir, argv: &[&str], world: &str) -> Output {
-    let out = std::process::Command::new(env!("CARGO_BIN_EXE_fforest"))
-        .args(["forest"])
-        .args(argv)
-        .args(["--store", dir.str(), "--world", world, "--json"])
-        .env("FFOREST_STORAGE_EVIDENCE", Digest32([0xee; 32]).to_hex())
-        .env("FFOREST_LEDGER_CLOCK_US", "1767225601000000")
-        .env_remove("FFOREST_PRINCIPAL")
-        .output()
-        .unwrap();
+    let args = ["forest"]
+        .into_iter()
+        .chain(argv.iter().copied())
+        .chain(["--store", dir.str(), "--world", world, "--json"])
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    let marker = Digest32([0xee; 32]).to_hex();
+    let out = fforest_runtime::run_subprocess_with_env(
+        Path::new(env!("CARGO_BIN_EXE_fforest")),
+        &args,
+        None,
+        &[
+            ("FFOREST_STORAGE_EVIDENCE", Some(marker.as_str())),
+            ("FFOREST_LEDGER_CLOCK_US", Some("1767225601000000")),
+            ("FFOREST_PRINCIPAL", None),
+        ],
+    )
+    .unwrap();
     Output {
-        exit: u8::try_from(out.status.code().expect("normal exit")).unwrap(),
+        exit: u8::try_from(out.exit_code.expect("normal exit")).unwrap(),
         stdout: out.stdout,
         stderr: String::from_utf8(out.stderr).unwrap(),
     }

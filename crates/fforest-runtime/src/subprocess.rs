@@ -25,7 +25,25 @@ pub fn run_subprocess(
     args: &[String],
     cwd: Option<&Path>,
 ) -> Result<SubprocessOutput, Refusal> {
+    run_subprocess_with_env(program, args, cwd, &[])
+}
+
+/// Apply child-only overrides before a shell-free launch. A missing value
+/// removes the inherited key. The caller's process environment is unchanged.
+pub fn run_subprocess_with_env(
+    program: &Path,
+    args: &[String],
+    cwd: Option<&Path>,
+    overrides: &[(&str, Option<&str>)],
+) -> Result<SubprocessOutput, Refusal> {
     let mut cmd = Command::new(program);
+    for &(key, value) in overrides {
+        if let Some(value) = value {
+            cmd.env(key, value);
+        } else {
+            cmd.env_remove(key);
+        }
+    }
     cmd.args(args);
     if let Some(dir) = cwd {
         cmd.current_dir(dir);

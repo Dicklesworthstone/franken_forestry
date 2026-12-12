@@ -25,7 +25,7 @@ use fforest_core::ids::{
 };
 use fforest_core::money::wide::WorkBudget;
 use fforest_core::rand;
-use fforest_core::refusal::{REF_142, REF_145, REF_146, REF_218, Refusal};
+use fforest_core::refusal::{REF_141, REF_142, REF_145, REF_146, REF_218, REF_700, Refusal};
 use fforest_core::time::{CivilDate, ForestTime, GrowthCalendar};
 use fforest_core::units::{
     BasisSet, EvidenceClass, Known, MeasUnit, ProductClass, QtyValue, Ratio, UnknownWhy,
@@ -45,7 +45,7 @@ use fforest_growth::projection::{
     BoundFiveYearTerms, FiveYearTerms, PartialCycleLaw, ProjectedTree, StepContext,
 };
 use fforest_growth::regen::{
-    PlantingEntry, PlantingEvidence, PlantingLimits, PlantingRequest, PlantingSpec,
+    PlantingEntry, PlantingEvidence, PlantingLimits, PlantingReport, PlantingRequest, PlantingSpec,
     StockClass as RegenStockClass, SurvivalTable, prepare_planting,
 };
 use fforest_growth::state::{
@@ -55,6 +55,7 @@ use fforest_growth::state::{
 use fforest_landbase::LandbaseView;
 use fforest_landbase::coverage::OpeningKind;
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 /// Domain label for `RegimeColumn` canonical `RegimeColumnRef` digests.
 pub const REGIME_COLUMN_BODY_DOMAIN: &str = "FMT-REGIME-1/column-body";
@@ -440,8 +441,10 @@ pub struct RegimeColumn {
     pub thinning_combined_multipliers: Vec<QtyValue>,
     /// Recorded observation reads (`explain` & `INV-REG-8`).
     pub observation_reads: Vec<RecordedObservationRead>,
-    /// Number of `regen::prepare_planting` batches committed (one per planting date).
+    /// `regen::prepare_planting` batches committed (one per planting date).
     pub planting_batch_specs: Vec<PlantingSpec>,
+    /// Committed age-one stock, losses and inputs in planting batch order.
+    pub planting_reports: Vec<Arc<PlantingReport>>,
     /// Terminal `StandMeta` carrying updated `TreatmentHistory` (`B3D-LEAD-21e`).
     pub terminal_meta: StandMeta,
     /// Terminal one-list `WorldTreeSlab` snapshot.
@@ -1011,6 +1014,62 @@ fn eval_active_dds_multiplier(
     Ok(combined_mult)
 }
 
+// A clearcut has no live age. Only the regeneration instructions tied to that
+// cut use the outgoing rotation's clock. Growth and validity always see the slab.
+struct RegenerationWindow {
+    cut_year: i32,
+    cut_age: u16,
+    due: CivilDate,
+    last_step: usize,
+}
+
+impl RegenerationWindow {
+    fn after_cut(
+        spec: &RegimeSpec,
+        cut: usize,
+        date: CivilDate,
+        age: Option<u16>,
+    ) -> Result<Option<Self>, Refusal> {
+        let mut following = spec.steps.iter().enumerate().skip(cut + 1);
+        while let Some((idx, (_, action))) = following.next() {
+            match action {
+                Action::FinalHarvest { .. } => break,
+                Action::Regenerate { within_d, .. } => {
+                    // Legality already bounds within_d by the edition. A method
+                    // declares no dose. Only following explicit stock is planted.
+                    let last_step = following
+                        .take_while(|(_, (_, a))| {
+                            matches!(a, Action::SitePrep { .. } | Action::Plant { .. })
+                        })
+                        .filter_map(|(i, (_, a))| matches!(a, Action::Plant { .. }).then_some(i))
+                        .last()
+                        .unwrap_or(idx);
+                    let due = date
+                        .checked_add_days(i64::from(*within_d))
+                        .ok_or_else(|| ref_218("regime.compile.regen_deadline_overflow"))?;
+                    return Ok(Some(Self {
+                        cut_year: date.year(),
+                        cut_age: age.unwrap_or(0),
+                        due,
+                        last_step,
+                    }));
+                }
+                _ => {}
+            }
+        }
+        Ok(None)
+    }
+
+    fn scheduled_age(&self, year: i32) -> Option<u16> {
+        let years = u16::try_from(year.checked_sub(self.cut_year)?).ok()?;
+        self.cut_age.checked_add(years)
+    }
+}
+
+fn overdue_regeneration() -> Refusal {
+    Refusal::at(REF_141, "regime.compile.overdue_regeneration").expect("registered REF_141")
+}
+
 /// Compile a single `(stand, r)` column through the growth kernel under default `StepOverride`.
 fn compile_one_column<L: LandbaseView + ?Sized>(
     spec: &RegimeSpec,
@@ -1061,6 +1120,8 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
     let mut thinning_combined_multipliers: Vec<QtyValue> = Vec::new();
     let mut observation_reads: Vec<RecordedObservationRead> = Vec::new();
     let mut planting_batch_specs: Vec<PlantingSpec> = Vec::new();
+    let mut planting_reports = Vec::new();
+    let mut regeneration: Option<RegenerationWindow> = None;
     let mut debited_removals: BTreeMap<u8, (ProductClass, f64)> = BTreeMap::new();
     let mut paid_samples: BTreeSet<(MeasurementId, u32, u32)> = BTreeSet::new();
     let mut step_witnesses: Vec<StepWitness> = Vec::new();
@@ -1117,8 +1178,15 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
 
         // Evaluate all eligible unfired steps at this boundary. Collect Plant actions fired at
         // this exact boundary into one PlantingSpec (`B3D-WP-05b-24`, `B3D-LEAD-21e`).
+        if regeneration.as_ref().is_some_and(|w| cur_date > w.due) {
+            return Err(overdue_regeneration());
+        }
         let mut plant_entries_here: Vec<PlantingEntry> = Vec::new();
         for (idx, (trigger, action)) in spec.steps.iter().enumerate() {
+            // Later rotations must never see the age measured before this cut.
+            if regeneration.as_ref().is_some_and(|w| idx > w.last_step) {
+                break;
+            }
             if fired[idx] {
                 continue;
             }
@@ -1134,12 +1202,14 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
 
             let mut step_fires = match trigger {
                 Trigger::Age(target_age) => {
-                    if let Some(a) = metrics.age_y {
-                        a == *target_age
-                    } else {
-                        // Unestablished stand (before opening establishment or after clearcut).
-                        *target_age == 0
-                    }
+                    let age = match (&regeneration, action) {
+                        (
+                            Some(w),
+                            Action::Regenerate { .. } | Action::Plant { .. } | Action::SitePrep { .. },
+                        ) => w.scheduled_age(current_year),
+                        _ => Some(metrics.age_y.unwrap_or(0)),
+                    };
+                    age == Some(*target_age)
                 }
                 Trigger::Date(dt) => *dt == cur_time,
                 Trigger::Observed {
@@ -1241,6 +1311,14 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
             }
 
             if !step_fires {
+                // Never skip an untriggered cut to execute its successor, or a
+                // pending declaration to reach stock scheduled for a later step.
+                if matches!(action, Action::FinalHarvest { .. })
+                    || (regeneration.is_some()
+                        && matches!(action, Action::Regenerate { .. } | Action::Plant { .. }))
+                {
+                    break;
+                }
                 continue;
             }
             fired[idx] = true;
@@ -1474,6 +1552,13 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
                         }
                     }
                     final_harvest_cuft_ac += this_harvest_vol;
+                    regeneration = RegenerationWindow::after_cut(spec, idx, cur_date, metrics.age_y)?;
+                    if report.summary.residual_tpa == 0.0 {
+                        // Keep historical applications but end their effects on the cut trees.
+                        active_cards.clear();
+                        prior_apps.clear();
+                        latest_site_prep = SitePrepKind::None;
+                    }
 
                     // B3D-WP-04-106: whole-stand opening footprint strictly from LandbaseView.
                     let fp = stand_footprint
@@ -1522,6 +1607,10 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
                         }
                     }
                 }
+                Action::Regenerate { method, .. } if *method != super::types::RegenMethod::Plant => {
+                    return Err(Refusal::at(REF_700, "regime.compile.natural_regeneration")
+                        .expect("registered REF_700"));
+                }
                 Action::Herbicide { .. }
                 | Action::Fertilize { .. }
                 | Action::Prune { .. }
@@ -1534,6 +1623,14 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
                 step_idx: step_idx_u8,
                 action: action.clone(),
             });
+        }
+
+        if let Some(w) = &regeneration {
+            if fired[w.last_step] {
+                regeneration = None;
+            } else if cur_date == w.due {
+                return Err(overdue_regeneration());
+            }
         }
 
         // Batch all Plant actions firing on this date into ONE PlantingSpec in ascending
@@ -1661,13 +1758,14 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
             let report = prepared
                 .commit(&mut slab, &step_ctx)
                 .map_err(|_| ref_218("regime.compile.regen_commit"))?;
-            for cohort in report.cohorts {
+            for cohort in &report.cohorts {
                 let tree = cohort.record;
                 let class = usize::from(product_class_rank(product_for_dbh(tree.dbh_in)));
                 step.accretion.0[class] +=
                     stem_cuft_per_tree(tree.dbh_in, tree.ht_ft) * f64::from(tree.tpa);
             }
             planting_batch_specs.push(pspec);
+            planting_reports.push(Arc::new(report));
         }
 
         step.closing = slab_product_vec(&slab, &list_key)?;
@@ -1765,6 +1863,7 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
         thinning_combined_multipliers,
         observation_reads,
         planting_batch_specs,
+        planting_reports,
         terminal_meta: meta,
         terminal_slab: slab,
         debited_removals_cuft_ac: debited_removals_vec,
@@ -2335,6 +2434,207 @@ mod tests {
         let err = compile_regime_columns(&spec, &receipt, &[stand], &ctx).unwrap_err();
         assert_eq!(err.code(), REF_145);
         assert_eq!(err.exit().0, 3);
+    }
+
+    fn post_harvest_schedule(
+        start: i32,
+        horizon_years: u16,
+        steps: Vec<(Trigger, Action)>,
+    ) -> Result<RegimeColumn, Refusal> {
+        let editions = SimEditionTable::load_builtin().unwrap();
+        let world = sim_world();
+        let spec = make_spec(steps, SIM_EDITION_DEFAULT);
+        let receipt = legality::check(&spec, &world, &editions)?;
+        let stand = make_stand_input(
+            "S-NEXT",
+            TEST_CLASS,
+            (start - 19) as u16,
+            start,
+            200.0,
+            12.0,
+            70.0,
+        );
+        let lb = FixtureLandbase::new(vec![(stand.stand.clone(), test_footprint("S-NEXT"))]);
+        let ctx = CompileContext {
+            world,
+            landbase_id: lb.id,
+            landbase: &lb,
+            calendar: test_calendar(),
+            start_year: start,
+            horizon_years,
+            realizations: &[RealizationIdx(0)],
+            active_member: MemberId::new(TEST_MEMBER).unwrap(),
+            supports_counterfactual_covariates: true,
+            member_validity: &test_validity(&[TEST_CLASS], 0.0, 40.0),
+            growth_rates: AnnualGrowthRates::default(),
+            editions: &editions,
+            cards: &default_cards(),
+            survival: &default_survival(),
+        };
+        let report = compile_regime_columns(&spec, &receipt, &[stand], &ctx)?;
+        Ok(report.columns.into_iter().next().unwrap())
+    }
+
+    fn successor_steps(at: Trigger, within_d: u32) -> Vec<(Trigger, Action)> {
+        let plant = |species, tpa| Action::Plant {
+            species: SpeciesCode(species),
+            tpa,
+            stock: StockClass::BareRootCmc,
+        };
+        vec![
+            (Trigger::Age(0), plant(131, 600)),
+            (
+                Trigger::Age(19),
+                Action::FinalHarvest {
+                    window: AgeWindow::new(18, 30).unwrap(),
+                    waste: Some(WastePolicy::LeaveOnSite),
+                },
+            ),
+            (
+                at.clone(),
+                Action::Regenerate {
+                    method: RegenMethod::Plant,
+                    within_d,
+                },
+            ),
+            (at.clone(), plant(131, 400)),
+            (at, plant(111, 100)),
+            (
+                Trigger::Age(40),
+                Action::Defer {
+                    until: Trigger::Age(45),
+                },
+            ),
+        ]
+    }
+
+    #[test]
+    fn successor_grows_and_is_harvested_once() {
+        let mut steps = successor_steps(Trigger::Age(20), 365);
+        let second = (Trigger::Age(20), steps[1].1.clone());
+        let regen = (Trigger::Age(21), steps[2].1.clone());
+        let replant = (Trigger::Age(21), steps[3].1.clone());
+        steps.splice(5..5, [second, regen, replant]);
+        let young = post_harvest_schedule(2026, 3, steps.clone()).unwrap();
+        assert_eq!(young.planting_batch_specs.len(), 1);
+        assert_eq!(
+            young.events.iter().map(|e| e.step_idx).collect::<Vec<_>>(),
+            [1, 2, 3, 4]
+        );
+        let key = young.terminal_slab.keys()[0].clone();
+        let recs: Vec<_> = young.terminal_slab.stand(&key).unwrap().records().collect();
+        assert_eq!(recs.len(), 3);
+        assert_eq!(recs[0].tpa, 0.0);
+        assert_eq!((recs[1].species, recs[2].species), (111, 131));
+        for (r, n) in recs[1..].iter().zip([85.0, 360.0]) {
+            assert_eq!(r.tpa, (n * 0.98_f64.powf(0.2)) as f32);
+        }
+        let col = post_harvest_schedule(2026, 23, steps.clone()).unwrap();
+        let other = post_harvest_schedule(2026, 23, steps).unwrap();
+        assert_eq!(col.column_ref, other.column_ref);
+        assert_eq!(
+            col.events.iter().map(|e| e.step_idx).collect::<Vec<_>>(),
+            [1, 2, 3, 4, 5, 6, 7]
+        );
+        assert_eq!(col.openings.len(), 2);
+        assert_eq!(col.obligations.len(), 2);
+        assert_eq!(
+            col.cash
+                .iter()
+                .filter(|e| matches!(e.item, CashItem::Obligation(_)))
+                .count(),
+            2
+        );
+        let w = &col.step_witnesses;
+        assert_eq!(w[0].closing, ProductVec::ZERO);
+        assert_eq!(w[0].removals, w[0].opening);
+        assert!(w[1].closing.0[5] > 0.0 && w[2].accretion.0[5] > 0.0);
+        assert_eq!(w[21].removals, w[21].opening);
+        assert!(w[21].removals.0.iter().sum::<f64>() > 0.0);
+        assert_eq!(w[21].closing, ProductVec::ZERO);
+        assert!(w[22].closing.0[5] > 0.0);
+        assert_eq!(
+            w[23].closing,
+            slab_product_vec(&col.terminal_slab, &key).unwrap()
+        );
+        assert!(w.iter().all(StepWitness::conserves));
+        assert!(w.windows(2).all(|p| p[0].closing == p[1].opening));
+    }
+
+    #[test]
+    fn successor_respects_calendar_days_and_explicit_stock() {
+        let date = |year| Trigger::Date(boundary_time(&test_calendar(), year).unwrap().1);
+        let late = post_harvest_schedule(2028, 2, successor_steps(date(2029), 365)).unwrap_err();
+        assert_eq!(late.code().0, 141);
+        let on_time = post_harvest_schedule(2028, 2, successor_steps(date(2029), 366)).unwrap();
+        assert_eq!(on_time.planting_batch_specs.len(), 1);
+        let early = post_harvest_schedule(2028, 0, successor_steps(date(2029), 366)).unwrap();
+        assert_eq!(early.events.len(), 1);
+        assert!(early.planting_batch_specs.is_empty());
+        let mut bare = successor_steps(Trigger::Age(20), 365);
+        bare.drain(3..5);
+        let bare = post_harvest_schedule(2026, 3, bare).unwrap();
+        assert_eq!(bare.events.len(), 2);
+        assert!(bare.planting_batch_specs.is_empty());
+        assert_eq!(bare.step_witnesses[3].closing, ProductVec::ZERO);
+    }
+
+    #[test]
+    fn successor_does_not_inherit_the_cut_age_or_release() {
+        let mut steps = successor_steps(Trigger::Age(19), 365);
+        steps.splice(5..5, [steps[1].clone(), steps[2].clone(), steps[3].clone()]);
+        let plain = post_harvest_schedule(2026, 3, steps.clone()).unwrap();
+        assert_eq!(plain.openings.len(), 1);
+        assert_eq!(plain.events.len(), 4);
+        assert_eq!(plain.planting_reports.len(), 1);
+        let report = &plain.planting_reports[0];
+        assert_eq!(report.request.planted_on.year(), 2026);
+        assert_eq!(report.request.established_on.year(), 2027);
+        assert_eq!(report.summary.planted_tpa, 500.0);
+        assert_eq!(report.summary.stored_surviving_tpa, 445.0);
+        steps.insert(
+            1,
+            (
+                Trigger::Age(19),
+                Action::Thin {
+                    kind: ThinKind::FromBelow,
+                    target: ThinTarget::RemovalSharePermille(400),
+                    window: AgeWindow::new(12, 22).unwrap(),
+                },
+            ),
+        );
+        let treated = post_harvest_schedule(2026, 3, steps).unwrap();
+        assert_eq!(treated.cards_used.len(), 1);
+        assert_eq!(treated.step_witnesses[1..], plain.step_witnesses[1..]);
+        assert_eq!(treated.terminal_slab, plain.terminal_slab);
+    }
+
+    #[test]
+    fn successor_requires_the_actual_cut_and_timely_stock() {
+        let mut steps = successor_steps(Trigger::Age(20), 365);
+        steps[1].0 = Trigger::Date(boundary_time(&test_calendar(), 2028).unwrap().1);
+        let waiting = post_harvest_schedule(2026, 1, steps).unwrap();
+        assert!(waiting.events.is_empty());
+        assert!(waiting.planting_reports.is_empty());
+        assert!(waiting.obligations.is_empty());
+
+        let mut late = successor_steps(Trigger::Age(19), 365);
+        late[3].0 = Trigger::Age(21);
+        late[4].0 = Trigger::Age(21);
+        assert_eq!(
+            post_harvest_schedule(2026, 1, late).unwrap_err().code(),
+            REF_141
+        );
+        let mut natural = successor_steps(Trigger::Age(19), 365);
+        natural[2].1 = Action::Regenerate {
+            method: RegenMethod::NaturalSeedTree,
+            within_d: 365,
+        };
+        natural.drain(3..5);
+        assert_eq!(
+            post_harvest_schedule(2026, 1, natural).unwrap_err().code(),
+            REF_700
+        );
     }
 
     #[test]

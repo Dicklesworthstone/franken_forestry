@@ -85,6 +85,14 @@ refusal when `stand_footprint` is `Unknown(NoEvidence)` (`B3D-FINAL-23`), and re
 (`UndebitedYield`, exit 3) whenever an external final-harvest yield claim disagrees with kernel-debited removals
 (`INV-REG-4`).
 
+A triggered final cut starts a civil-day window for the next `Regenerate`. For that declaration
+and its contiguous site preparation and explicit planting steps, age advances from the actual age at
+harvest. Later rotations wait for a fresh boundary with a live cohort. Growth and validity continue
+to use the actual trees. A clearcut ends the old stand's treatment responses and site preparation.
+A declaration supplies no stock. Only explicit `Plant` steps produce an age-one `PlantingReport`
+in `planting_reports`. The planting date must meet the deadline, even across a leap year.
+Natural methods refuse 700 under OPEN-REG-2. No field validation follows from a synthetic obligation.
+
 ### §15.4 regime comparison, flip thresholds, and `CompiledRegimeArm` (`BD-184`)
 
 `compare` defines §15.4 `RegimeComparison`, `ContrastVerdict` (`Certified { sign }` rejecting `Sign::Zero`,

@@ -1,0 +1,81 @@
+ff-wp-05-5uf.13. Typed stand removals at 05c2351dac6b81a6361f5b5795a1167aa67c89aa
+Earlier rejection on f70f8e5 pricing code. RCH ts1 job 30150186026139699 exit 101, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+stderr=check-claims: crate `fforest-core` path `fforest-core::units::application` fn `binary64` param `value` (crates/fforest-core/src/units/application.rs:649): bare float parameter `f64` without a typed quantity or registries/dimensionless_params.toml row
+Use RemovalsFt3Ac::exact after checking product, basis, timestamps and the grouped volume witness.
+sha256 3cc2d95ed58f26d187c623a1f06c58167748a2b9166be935d33c591bed967bb4 crates/fforest-core/src/units/application.rs
+sha256 7dd9c6986df6a6f0bd08fd5efcd3fcf573cb4c857d86ee085fd11e23bb677262 crates/fforest-core/src/units/mod.rs
+sha256 882655c37b0f248e80893a947d237b8a06b5e053ce3281f5a177821a3f3c096f crates/fforest-growth/src/inventory/obs.rs
+sha256 fd82d9079716e9d9978d56f6c47bec92d81c3778cabf60cadfd98a51158137bf crates/fforest-market/src/value/stand_cash.rs
+sha256 a33cf76f884fb25c73d32cd43b3dacb3546d880ee77b1953077ec6518c965079 crates/fforest-market/tests/stand_cash.rs
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market -p fforest-cli --test stand_cash --test forest_verbs --example forest_stand
+RCH vmi1153651 job 30150186026139749 exit 0, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.62s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.12s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+test growth_contrast_h_cal_zero_without_holdout_record ... ok
+test inventory_drain_against_opening_stock_over_5y ... ok
+test growth_contrast_uses_latest_holdout_record ... ok
+test async_verbs_take_wait_and_async ... ok
+test inventory_voi_locked_before_m2_322 ... ok
+test may_not_set_site_index_621 ... ok
+test async_job_rows_default_timeout_30 ... ok
+test mcp_subclusters_7_each ... ok
+test growth_envelope_fields_present ... ok
+test reconcile_chain_mill_refused_110 ... ok
+test next_actions_after_143_suggests_treatments ... ok
+test forest_growth_family_show_redacts_sealed_members_and_paginates ... ok
+test regime_real_world_refused_308 ... ok
+test regime_search_row_async_job ... ok
+test search_freeze_before_holdout ... ok
+test search_holdout_seed_blake3_seed_root_holdout ... ok
+test search_incumbent_retained ... ok
+test search_race_keeps_quarter_then_half_ties_by_id ... ok
+test search_spec_draws_98816 ... ok
+test search_4097_refused_139 ... ok
+test regime_envelope_fields_present ... ok
+test growth_fit_persists_fit_receipt_in_cas ... ok
+test stand_type_and_class_take_class_key ... ok
+test verbs_toml_rows_forest_21 ... ok
+test verbs_toml_forest_row_values ... ok
+test growth_project_rejects_priced_currency ... ok
+test process_assimilation_reproduces_the_committed_cut ... ok
+test inventory_verbs_append_evidence_to_cell_evid ... ok
+test process_projection_and_explanation_use_the_same_physical_run ... ok
+test process_rotations_replay_committed_cuts_and_successor_stock ... ok
+test process_production_uses_pinned_cards_and_replays_after_registry_change ... ok
+test refuse_mismatched_openings_horizons_and_units ... ok
+test value_saved_rotations_and_change_one_product_quote ... ok
+test removal_settlement_preserves_both_sides_of_a_half_cent ... ok
+test split_stems_settle_together_and_round_ties_once ... ok
+test exact_removals_require_finite_nonnegative_cubic_feet_per_acre ... ok
+test removal_settlement_refuses_an_overflowed_group_even_if_the_witness_matches ... ok
+test reject_unpaired_paths_missing_prices_and_incomplete_coverage ... ok
+test refuse_wrong_units_changed_debits_or_unsupported_costs ... ok
+test discount_carry_on_each_anniversary_and_keep_residual_with_its_column ... ok
+test price_bands_preserve_repeated_ties_and_hidden_changes ... ok
+test price_bands_refuse_incomplete_coverage_and_support_singletons ... ok
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p xtask --lib
+RCH ovh-a job 30150186026139744 exit 0, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+test result: ok. 1153 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 55.97s
+test claims::tests::clean_tree_passes ... ok
+test drift::tests::probe_tests::repin_gates_hold_three_verified_records ... ok
+test lifts::tests::l05_generator_json_matches_origin ... ok
+test lifts::tests::l05_golden_files_p8_canonical ... ok
+test lifts::tests::l05_drift_fixtures_change_one_byte_each ... ok
+test lifts::tests::l05_patches_change_one_prefix_each ... ok
+test lifts::tests::l05_row_registered ... ok
+test lifts::tests::l05_targets_replay_from_origin_blobs ... ok
+test lifts::tests::l05_golden_requires_six_predicates_and_nine_fixtures ... ok
+test lifts::tests::l05_origin_path_unresolved_refuses_519 ... ok
+test lifts::tests::l05_unverified_pin_records_fail_529 ... ok
+test lifts::tests::l05_missing_due_row_cannot_measure_a_subset ... ok
+test planted::tests::every_listed_negative_has_a_fixture ... ok
+Tests use explicit hypothetical settlement terms. No market calibration or owner price claim.
+Independent exact rational check at 1 cent per CCF, 100 cubic feet per CCF and half-even rounding.
+0x1.8ffffffffffffp+5 cubic feet per acre, 7036874417766399/14073748835532800 cents per acre rounds to 0
+0x1.9000000000000p+5 cubic feet per acre, 1/2 cents per acre rounds to 0
+0x1.9000000000001p+5 cubic feet per acre, 7036874417766401/14073748835532800 cents per acre rounds to 1
+Exact 0.1 binary64 multiplied by 2^55 is 3602879701896397.
+The CLI and market run used 55b5b4b with the five pricing files in the overlay. The test run created target directories. Recovery confirmed the same job exited 0.
+The tracked source at 05c2351dac6b81a6361f5b5795a1167aa67c89aa passed all 18 static xtask checks.
+RCH vmi1227854 job 30150186026139753 exit 0, terminal ACK, sources and pair released, tree retired.

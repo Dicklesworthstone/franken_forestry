@@ -41,17 +41,20 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 ## Keep units through stand settlement on 2026-12-12
 
-- [ ] **ff-wp-05-5uf.13** Repair the raw public float exposed by stand pricing.
+- [x] **ff-wp-05-5uf.13** Repair the raw public float exposed by stand pricing in `05c2351`.
   - [x] Trace the check-claims failure at `units/application.rs:649` to the
     one external consumer of `exact_binary64`. Leave the registry alone.
   - [x] Keep the signed conversion private to measurement and card evaluation.
     Use `RemovalsFt3Ac` and the existing growth arithmetic for settlement.
-  - [ ] Test finite nonnegative input, negative zero, exact tenths, overflow
-    across fragments, and the two nearest neighbors of a half-cent tie.
-  - [ ] Run the original price-range and settlement regressions and the whole
-    xtask library, including claims, re-pin fixtures and both new controls.
-  - [ ] Save the test output and actual source hashes, update Beads, and
-    verify the final export, dependency graph and all 18 static checks.
+  - [x] Test nonfinite and negative inputs, negative zero, exact binary64 0.1,
+    overflow across fragments and both neighbors of a half-cent tie. Independent
+    rational arithmetic confirmed the rounded cent sequence 0, 0, 1.
+  - [x] Run all 9 settlement tests, 31 forest CLI tests and 2 stand example tests.
+    RCH job `30150186026139749` recovered at exit 0. All 1,153 xtask tests passed,
+    including claims, re-pin fixtures and both new controls.
+  - [x] Retain [the output and source hashes](../docs/delivery/artifacts/61c8f875d1fbdca9fdd584a3da11600ab3cdac70ec9ed644271facf9cc980059)
+    and close the issue. All 18 static checks passed on the product revision.
+    The exported graph has 689 issues, zero B3 problems and no cycles or ready work.
 
 ## Find the price that changes the stand comparison on 2026-12-12
 

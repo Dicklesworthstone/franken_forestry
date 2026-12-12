@@ -132,6 +132,12 @@ and the signed difference in per-acre cents. Optional `--price-range PRODUCT LOW
 before the column IDs adds inclusive quote bands, preserving the original ledgers.
 Invalid or incomplete ranges return no report. No store format or verb unlock changes.
 
+The standalone `episode_value` example takes a mode and a positive whole-cent
+price per tonne. It runs the gym's synthetic guarded harvest and hold policies
+and prints canonical JSON. Only the CLI reads the arguments. Missing payment
+or an outstanding planting duty withholds the guarded difference. Malformed
+input exits 2 with empty stdout. The example never opens a store.
+
 Cut, assimilation, check and compile can write. With a fixed clock and head, assimilation previews
 the same ordered record IDs and cut as a commit. The clock must advance past the selected cut
 (110/exit 2). Prior validation and append use the same expected journal head. Each batch element

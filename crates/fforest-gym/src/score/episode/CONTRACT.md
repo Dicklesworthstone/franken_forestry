@@ -214,7 +214,8 @@ $160,000 invoice produces only -$7,700 cash and remains a receivable. The exampl
 retains 376.2 trees/ac and an unsold 1,600-tonne lot unvalued; its broad one-cluster
 paired comparison is Inconclusive.
 
-With `--settled 230`, the same example invoices both measured 1,600-tonne lots
+With `--settled 230`, the CLI example `episode_value` uses the shared gym
+fixture to invoice both measured 1,600-tonne lots
 at 230 cents per tonne and pays their actual open principal on day 61. The
 operating difference is +36,000 cents. The guarded paired evaluator includes
 the ending stands under one frozen table, yielding [−207,000, −142,200] cents

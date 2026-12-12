@@ -1,22 +1,43 @@
 //! Reprice the two measured deliveries while keeping the physical decisions,
 //! requirements and exogenous continuation table fixed across quotes.
-use crate::guarded::{GuardedRun, guarded_pair};
+#[path = "../../fforest-gym/examples/episode_cash/fixture.rs"]
+mod fixture;
+#[path = "../../fforest-gym/examples/episode_cash/guarded.rs"]
+mod guarded;
 use fforest_core::canonical::{Canonical, Value, obj};
 use fforest_gym::score::{
     ScoreEnclosure, pair_enclosures,
     terminal::{DiscountedInterval, EpisodeValueReport},
 };
 use fforest_market::contracts::InvoiceBasis;
+use guarded::{GuardedRun, guarded_pair};
 use std::{error::Error, num::NonZeroU32};
 
-pub(super) const USAGE: &str = "episode_cash [MODE CENTS_PER_TONNE]
-Without arguments, run the single-delivery operating example.
+const USAGE: &str = "episode_value MODE CENTS_PER_TONNE
 For both deliveries, give a price from 1 to 4294967295 cents per tonne.
 --settled pays both invoices and plants on time.
 --unpaid leaves both invoices open.
 --pending-planting pays both invoices and leaves planting due after handoff.
 Output uses synthetic whole-property USD cents at zero discount.
 Differences are harvest minus hold. Dates are Unix microseconds.";
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let args = std::env::args().skip(1).collect::<Vec<_>>();
+    if args == ["--help"] {
+        println!("{USAGE}");
+        return Ok(());
+    }
+    let Some(request) = parse(&args) else {
+        eprintln!("{USAGE}");
+        std::process::exit(2);
+    };
+    let result = compare(request)?;
+    println!(
+        "{}",
+        String::from_utf8(fforest_core::canonical::encode(&result)?)?
+    );
+    Ok(())
+}
 
 #[derive(Clone, Copy, PartialEq)]
 enum Case {
@@ -25,12 +46,12 @@ enum Case {
     PendingPlanting,
 }
 
-pub(super) struct Request {
+struct Request {
     case: Case,
     price: NonZeroU32,
 }
 
-pub(super) fn parse(args: &[String]) -> Option<Request> {
+fn parse(args: &[String]) -> Option<Request> {
     let [mode, price] = args else { return None };
     let case = match mode.as_str() {
         "--settled" => Case::Settled,
@@ -126,7 +147,7 @@ fn sales(run: &GuardedRun) -> Result<Value, Box<dyn Error>> {
     Ok(Value::Array(rows))
 }
 
-pub(super) fn compare(request: Request) -> Result<Value, Box<dyn Error>> {
+fn compare(request: Request) -> Result<Value, Box<dyn Error>> {
     let pending = request.case == Case::PendingPlanting;
     // The pair must share its opening setup, including the planting deadline.
     let deadline = if pending { 2_000 } else { 366 };
@@ -309,6 +330,7 @@ mod tests {
 
     #[test]
     fn require_one_mode_and_one_positive_whole_cent_quote() {
+        assert!(parse(&[]).is_none());
         for input in [
             "--settled",
             "--settled 0",

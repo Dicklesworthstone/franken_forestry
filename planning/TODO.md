@@ -7,7 +7,13 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 - [x] Recheck br and bv on `5967a7d`. No unclaimed work is ready. Trace §27.9
   through the example, contracts, guarded environment and paired terminal evaluator.
-- [x] **ff-wp-07-i05.1** Make the two-lot, guarded policy comparison runnable.
+- [ ] **ff-wp-07-i05.1** Make the two-lot, guarded policy comparison runnable.
+  - [x] Reopen when `check-caps` reports 516 on the original gym argument reader.
+    On `6287f70`, job `30150186026140155` passed 17 of 18 checks. Move the
+    argument reader and its five tests to the CLI example `episode_value`.
+    Restore the original gym entry point byte for byte. Keep the checks intact.
+  - [ ] Recheck both packages, compare every successful JSON result with the
+    earlier run, exercise all refused inputs and verify the corrected close reason.
   - [x] Exercise the original executable with a price. Job `30150186026140056` on
     `5967a7d` ignored the quote. The new no-argument path reproduces the same
     nine lines of partial output and the same report digest.
@@ -25,8 +31,8 @@ done only with evidence: a commit, test output or bead close. When the list is e
     Check economic results across quotes and identical bytes on the same quote.
     The two arms share a work budget that enters the report digests.
   - [x] Document the exact commands, measured thresholds and supplied-model limits.
-  - [x] Retain the results, check the tracker export and verify the closure.
-    [Output and replay commands](../docs/delivery/artifacts/a306ab3911c3dd34220cb04677e1b03e991d0b401c58d517aeae827e13ee100d)
+  - [x] Retain the original numerical results before moving the argument reader.
+    [Earlier run on the gym entry point](../docs/delivery/artifacts/a306ab3911c3dd34220cb04677e1b03e991d0b401c58d517aeae827e13ee100d)
     include the paid, unpaid and pending examples. On `290fab9`, trj job
     `30150186026140113` verified 177 input hashes. The 23 argument lists, exit
     codes and both streams matched job `30150186026140062` on vmi1293453.

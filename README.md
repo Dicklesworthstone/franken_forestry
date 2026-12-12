@@ -11,7 +11,7 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > custody with conservation checks, cohort-age degradation, exact market clearing, recurring-rotation valuation
 > and finite-law forecast scoring. The `fforest` CLI includes read-only ledger and CAS inspection
 > and can now project a supplied Sim stand, compile its regime and explain the saved result after restart.
-> Several commands write to the store. The [cash episode](crates/fforest-gym/examples/episode_cash.rs)
+> Several commands write to the store. The [episode value example](crates/fforest-cli/examples/episode_value.rs)
 > can now [compare harvesting and replanting with holding](#compare-harvesting-with-holding)
 > at a supplied price, including both payments and the ending forest. Calibrated growth,
 > network clearing, runtime admission and sealed policy confirmation remain open. See the
@@ -540,7 +540,7 @@ Run two policies on the same synthetic 20 acres. One retains 20% of the trees, m
 and replants. The other holds. Supply the delivered price in whole US cents per tonne.
 
 ```bash
-cargo run -j 2 --locked -q -p fforest-gym --example episode_cash -- --settled 230
+cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- --settled 230
 ```
 
 At $2.30 per tonne, the two 1,600-tonne lots bring in $7,360 on day 61. After expenses and carry,

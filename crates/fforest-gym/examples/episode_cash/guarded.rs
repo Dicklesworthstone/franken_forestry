@@ -34,10 +34,14 @@ fn contract_proof(n: u8) -> ContractEvidence {
     }
 }
 
-/// The shared cut fixture intentionally leaves one unsold lot. For these
-/// tests, actually deliver, invoice and settle every selected commercial lot
-/// so outstanding regeneration alone can withhold a compliance-qualified total.
+/// The continuation fixtures supply a $100/tonne sale paid in full.
 pub(crate) fn settle_all_lots(run: &mut Run) {
+    sell_lots(run, 10_000, true);
+}
+
+/// Start from the original harvest ingress. Each delivered lot has a separate
+/// measured contract. Only the optional payment events supply actual cash.
+fn sell_lots(run: &mut Run, cents_per_tonne: u32, paid: bool) {
     if run.ingresses.is_empty() {
         return;
     }
@@ -99,7 +103,7 @@ pub(crate) fn settle_all_lots(run: &mut Run) {
             form: SaleForm::Delivered,
             price: ContractPrice::Measured {
                 product: lot.destination().product,
-                amount: run.market.money(10_000),
+                amount: run.market.money(i128::from(cents_per_tonne)),
                 per: run.market.quantity(1),
             },
             payment: PaymentTerms {
@@ -135,18 +139,20 @@ pub(crate) fn settle_all_lots(run: &mut Run) {
         )
         .unwrap();
         let mut events = billed.generated_events().to_vec();
-        events.push(ContractEvent {
-            id: id(n + 7),
-            source_id: id(n + 8),
-            at: day(61),
-            available_at: day(61),
-            evidence: contract_proof(n + 8),
-            action: ContractAction::Payment {
-                invoice: id(n + 4),
-                principal: billed.cash_report().invoices()[0].open_principal().clone(),
-                holdback_release: run.market.money(0),
-            },
-        });
+        if paid {
+            events.push(ContractEvent {
+                id: id(n + 7),
+                source_id: id(n + 8),
+                at: day(61),
+                available_at: day(61),
+                evidence: contract_proof(n + 8),
+                action: ContractAction::Payment {
+                    invoice: id(n + 4),
+                    principal: billed.cash_report().invoices()[0].open_principal().clone(),
+                    holdback_release: run.market.money(0),
+                },
+            });
+        }
         let paid = replay_contract_cash(
             &CashReplayRequest {
                 terms: &terms,
@@ -173,10 +179,50 @@ pub(crate) struct GuardedRun {
     pub(crate) steps: Vec<GuardedStep>,
     pub(crate) expenses: Vec<ActionExpense>,
 }
+/// Price both complete histories under a single supplied continuation.
+pub(crate) fn guarded_pair(
+    a: &GuardedRun,
+    b: &GuardedRun,
+    recipe: &FrozenEpisodeValuation,
+) -> Result<PairedEpisodeValue, TerminalError> {
+    a.with_request(|a_request, a_history| {
+        b.with_request(|b_request, b_history| {
+            evaluate_guarded_paired_episode_value(
+                &control(),
+                a_request,
+                b_request,
+                recipe,
+                PairedRequirementHistory {
+                    rules: &a.rules,
+                    history: a_history,
+                },
+                PairedRequirementHistory {
+                    rules: &b.rules,
+                    history: b_history,
+                },
+                &a.cash.market.bases,
+                &a.cash.market.currencies,
+                &a.cash.market.units,
+                DEFAULT_WORK_LIMIT,
+            )
+        })
+    })
+}
+
 impl GuardedRun {
     pub(crate) fn new(cut: bool, plant: bool, plant_by_days: u32) -> Self {
-        let mut cash = Run::with_regeneration(cut, true, 61, Ratio::ZERO, plant, plant_by_days);
-        settle_all_lots(&mut cash);
+        Self::with_sale(cut, plant, plant_by_days, 10_000, true)
+    }
+
+    pub(crate) fn with_sale(
+        cut: bool,
+        plant: bool,
+        plant_by_days: u32,
+        cents_per_tonne: u32,
+        paid: bool,
+    ) -> Self {
+        let mut cash = Run::before_sale(cut, plant, plant_by_days);
+        sell_lots(&mut cash, cents_per_tonne, paid);
         let context = cash.steps[0].growth().stands()[0].opening().context.clone();
         let mut tree = market::tree(1, 100.0);
         tree.origin = PackedOrigin::new(TreeOrigin::Planted, 100).unwrap();

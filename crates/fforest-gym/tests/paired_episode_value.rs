@@ -29,7 +29,7 @@ use fforest_gym::{
 };
 use fforest_market::value::dcf::CarryTreatment;
 use fixture::{Run, at, control, evidence, forest, id, market};
-use guarded_fixture::GuardedRun;
+use guarded_fixture::{GuardedRun, guarded_pair};
 use std::cell::Cell;
 
 struct RetainPolicy {
@@ -320,34 +320,6 @@ fn pair(
 fn bounds(report: &PairedEpisodeValue) -> (i128, i128) {
     let interval = report.contrast().unwrap().enclosure();
     (interval.lower.mantissa, interval.upper.mantissa)
-}
-fn guarded_pair(
-    a: &GuardedRun,
-    b: &GuardedRun,
-    recipe: &FrozenEpisodeValuation,
-) -> Result<PairedEpisodeValue, TerminalError> {
-    a.with_request(|a_request, a_history| {
-        b.with_request(|b_request, b_history| {
-            evaluate_guarded_paired_episode_value(
-                &control(),
-                a_request,
-                b_request,
-                recipe,
-                PairedRequirementHistory {
-                    rules: &a.rules,
-                    history: a_history,
-                },
-                PairedRequirementHistory {
-                    rules: &b.rules,
-                    history: b_history,
-                },
-                &a.cash.market.bases,
-                &a.cash.market.currencies,
-                &a.cash.market.units,
-                DEFAULT_WORK_LIMIT,
-            )
-        })
-    })
 }
 
 #[test]

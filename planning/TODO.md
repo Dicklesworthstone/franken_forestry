@@ -9,15 +9,23 @@ done only with evidence: a commit, test output or bead close. When the list is e
   through the example, contracts, guarded environment and paired terminal evaluator.
 - [ ] **ff-wp-07-i05.1** Make the two-lot, guarded policy comparison runnable.
   - [ ] Exercise the original executable with a price. Check the ordinary partial report.
-  - [ ] Share the guarded example code with all eleven consumers. Keep one implementation.
-  - [ ] Settle each actual lot from an explicit per-tonne quote. Retain the unpaid alternative.
-  - [ ] Compare both guarded histories using the same frozen stock and age model.
-  - [ ] Report actual operating cash, obligations, ending forest, paired range and audit status.
-  - [ ] Reproduce a cash versus total reversal. Check a price with unresolved ordering,
+  - [x] Share the guarded example code with all eleven consumers. Keep one implementation.
+  - [x] Settle each actual lot from an explicit per-tonne quote. Retain the unpaid alternative.
+  - [x] Compare both guarded histories using the same frozen stock and age model.
+  - [x] Report actual operating cash, obligations, ending forest, paired range and audit status.
+  - [x] Reproduce a cash versus total reversal. Check a price with unresolved ordering,
     a clear harvest advantage, absent payment, open planting duty and invalid inputs.
   - [ ] Check replay, all shared tests, the executable and independent arithmetic.
-  - [ ] Document the exact commands, measured thresholds and supplied-model limits.
+  - [x] Document the exact commands, measured thresholds and supplied-model limits.
   - [ ] Retain the results, check the tracker export and verify the closure.
+
+- [ ] **ff-wp-02-zuc.2** Keep gym tests out of the checkout.
+  - [x] Recover job `30150186026140078` at exit 0. Confirm all 458 tests ran
+    and trace the three source differences to two test directories under target.
+  - [ ] Give each caller an exclusive private temporary directory. Leave existing paths alone.
+  - [ ] Check same-label isolation, permissions and cleanup. Clear both test import warnings.
+  - [ ] Rerun all gym targets and verify the remote source receipt and release.
+  - [ ] Retain the evidence and check the final graph, artifact and close reasons.
 
 ## Verify saved inventory evidence on 2026-12-12
 

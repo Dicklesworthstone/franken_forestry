@@ -128,6 +128,19 @@ impl Run {
         plant: bool,
         plant_by_days: u32,
     ) -> Self {
+        Self::build(cut, plant, plant_by_days, rate, Some((pay, payment_day)))
+    }
+    /// Leave the selected lots at the landing for a caller-supplied sale.
+    pub fn before_sale(cut: bool, plant: bool, plant_by_days: u32) -> Self {
+        Self::build(cut, plant, plant_by_days, Ratio::ZERO, None)
+    }
+    fn build(
+        cut: bool,
+        plant: bool,
+        plant_by_days: u32,
+        rate: Ratio,
+        first_delivery: Option<(bool, i64)>,
+    ) -> Self {
         let market = market::Fixture::new();
         let policy = if cut {
             forest::policy_with_planting(plant)
@@ -260,7 +273,7 @@ impl Run {
             }
         }
         let mut delivery_events = Vec::new();
-        if let Some(ingress) = ingresses.first() {
+        if let (Some(ingress), Some(_)) = (ingresses.first(), first_delivery) {
             let lot = &ingress.lots()[0];
             delivery_events.push(CustodyEvent {
                 id: id(51),
@@ -297,7 +310,7 @@ impl Run {
         let mut cash = Vec::new();
         let mut terms = None;
         let mut invoice_events = Vec::new();
-        if let Some(ingress) = ingresses.first() {
+        if let (Some(ingress), Some((pay, payment_day))) = (ingresses.first(), first_delivery) {
             let lot = &ingress.lots()[0];
             let contract = ContractTerms {
                 contract: ContractId::new("episode-delivered-probe").unwrap(),
@@ -357,7 +370,7 @@ impl Run {
                     evidence: contract_proof(59),
                     action: ContractAction::Payment {
                         invoice: id(56),
-                        principal: market.money(16_000_000),
+                        principal: billed.cash_report().invoices()[0].open_principal().clone(),
                         holdback_release: market.money(0),
                     },
                 });

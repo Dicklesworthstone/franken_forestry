@@ -207,12 +207,21 @@ remains, preserving ordinary no-credit record bytes.
 settlement, unvalued terminal assets, source/context tampering, omitted/repeated
 physical and financial contributions, cost completeness, temporal availability,
 all cancellation polls, row budget, replay identity and determinism admission.
-The runnable `episode_cash` example executes both cut/replant and hold policies.
+The no-argument `episode_cash` example executes both cut/replant and hold policies.
 Its synthetic zero-rate known answer is $160,000 received minus $7,000 action
 costs and $700 carry = $152,300 partial operating PV. Without payment, the same
 $160,000 invoice produces only -$7,700 cash and remains a receivable. The example
 retains 376.2 trees/ac and an unsold 1,600-tonne lot unvalued; its broad one-cluster
 paired comparison is Inconclusive.
+
+With `--settled 230`, the same example invoices both measured 1,600-tonne lots
+at 230 cents per tonne and pays their actual open principal on day 61. The
+operating difference is +36,000 cents. The guarded paired evaluator includes
+the ending stands under one frozen table, yielding [−207,000, −142,200] cents
+for harvest minus hold. The example tests cover the changes of ordering at
+275 and 295 cents per tonne, replay and input bounds. `--unpaid` leaves two
+receivables. `--pending-planting` leaves a priced but outstanding requirement.
+Both withhold the guarded difference. These are synthetic discovery runs.
 
 `tests/commercial_episode_cash.rs` joins actual commercial forest execution to
 operating and terminal valuation. It covers reservation costs and paid carry,

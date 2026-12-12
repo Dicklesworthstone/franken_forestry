@@ -1,12 +1,33 @@
 //! Complete checked-policy -> forest -> immutable cut -> accepted delivery ->
-//! explicit payment -> partial operating PV -> supplied paired comparison.
+//! explicit payment -> operating PV, or a guarded comparison including terminal forest.
 #[path = "episode_cash/fixture.rs"]
 mod fixture;
+#[path = "episode_cash/guarded.rs"]
+mod guarded;
+#[path = "episode_cash/settled.rs"]
+mod settled;
 use fforest_core::{money::wide::DEFAULT_WORK_LIMIT, units::Ratio};
 use fforest_gym::score::*;
 use fixture::{Run, at, id};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let args = std::env::args().skip(1).collect::<Vec<_>>();
+    if !args.is_empty() {
+        if args == ["--help"] {
+            println!("{}", settled::USAGE);
+            return Ok(());
+        }
+        let Some(request) = settled::parse(&args) else {
+            eprintln!("{}", settled::USAGE);
+            std::process::exit(2);
+        };
+        let result = settled::compare(request)?;
+        println!(
+            "{}",
+            String::from_utf8(fforest_core::canonical::encode(&result)?)?
+        );
+        return Ok(());
+    }
     let cutting = Run::new(true, true, 61, Ratio::ZERO);
     let holding = Run::new(false, false, 61, Ratio::ZERO);
     let candidate = cutting.evaluate()?;

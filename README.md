@@ -12,7 +12,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > and finite-law forecast scoring. The `fforest` CLI includes read-only ledger and CAS inspection
 > and can now project a supplied Sim stand, compile its regime and explain the saved result after restart.
 > Several commands write to the store. The [cash episode](crates/fforest-gym/examples/episode_cash.rs)
-> runs a synthetic thinning through payment and leaves the terminal forest unvalued. Calibrated growth,
+> can now [compare harvesting and replanting with holding](#compare-harvesting-with-holding)
+> at a supplied price, including both payments and the ending forest. Calibrated growth,
 > network clearing, runtime admission and sealed policy confirmation remain open. See the
 > [delivery review](planning/TODO.md#delivery-review-2026-12-11) for the evidence and limits. The reviewed plan and
 > [br](https://github.com/Dicklesworthstone/beads_rust) beads define the remaining work. Formal milestone and bead
@@ -526,12 +527,48 @@ invoices and explicit payments. It checks the complete source chain, retains the
 requires every action cost and holding interval, and discounts payments at their actual settlement dates.
 No second harvest or conversion of an unpaid invoice into cash occurs.
 
-The `episode_cash` example receives $160,000 from an explicitly supplied payment and deducts $7,000 in
+With no arguments, `episode_cash` receives $160,000 from one explicitly supplied payment and deducts $7,000 in
 action expenses plus $700 carry, giving $152,300 in partial operating PV at the supplied zero rate.
 Without that payment it reports -$7,700 cash and retains the $160,000 receivable. The ending forest,
 unsold wood, unpaid invoices and regeneration obligations stay visible and unvalued. The example also runs
 a hold policy and feeds the paired operating-cash interval into the bounded comparison, which returns
 Inconclusive with its broad one-cluster fixture.
+
+### Compare harvesting with holding
+
+Run two policies on the same synthetic 20 acres. One retains 20% of the trees, makes a final harvest
+and replants. The other holds. Supply the delivered price in whole US cents per tonne.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-gym --example episode_cash -- --settled 230
+```
+
+At $2.30 per tonne, the two 1,600-tonne lots bring in $7,360 on day 61. After expenses and carry,
+harvesting leaves −$340 in cash against −$700 for holding. **Harvesting leads by $360 in cash,
+but holding leads by $1,422 to $2,070 including the ending forest.** The replanted stand ends at
+management age 2 with about 376.2 trees per acre, worth $162 to $810 under the supplied table.
+The uncut stand ends at age 32 with 81 trees per acre, worth $2,592.
+
+The JSON gives whole-property amounts in cents at zero discount. Dates are Unix microseconds.
+Both differences subtract hold from harvest. The table bounds each stand using its surrounding
+grid corners, priced at age × trees per acre × 100 cents. These deliberately synthetic values
+illustrate a decision under uncertainty and have no field calibration.
+
+| `--settled` quote in cents per tonne | `outcome` | Meaning under this table |
+| --- | --- | --- |
+| 1–274 | `hold` | Holding wins even at the high end of the harvest estimate. |
+| 275–294 | `overlap` | The interval spans zero. Neither policy has a clear advantage. |
+| 295–4294967295 | `harvest` | Harvesting wins even at the low end. |
+
+Replace `--settled 230` with `--unpaid 10000` to leave two $160,000 invoices open. Harvest cash
+falls to −$7,700 and `outcome` is `value_incomplete`. With `--pending-planting 10000`, both
+policies get a 2,000-day planting deadline instead of 366 days. The harvest policy takes payment
+and defers planting past the handoff. Its $2,000 provision leaves the duty open, so `outcome`
+is `requirements_unresolved`. Both cases return a null `guarded_difference_cents`.
+The comparison uses supplied requirements and a single simulated episode. It provides no
+statistical promotion or sealed confirmation.
+
+### How the ending forest enters the comparison
 
 The [frozen continuation evaluator](crates/fforest-gym/src/score/continuation/CONTRACT.md)
 now checks exact grid corners and every axis edge, binds the supplied true-value error premise,
@@ -594,7 +631,9 @@ can resolve its earlier finding. Unsupported final marks remain incomplete. Prev
 fully invoiced deliveries can settle during the continuation: the original contract and event
 history stay fixed, and only new payment occurrences enter tail cash. Outstanding inherited
 invoices must remain in the final account; an unpaid balance keeps total value incomplete.
-Unsold wood and deliveries not yet invoiced remain outside this continuation path.
+Unsold wood and deliveries awaiting invoices can also cross the handoff if custody extends the
+original record. Later sales must preserve earlier billing and payment history. Any remaining
+unsold stock, uninvoiced delivery, open receivable or unapplied advance still withholds total value.
 
 The [paired episode evaluator](crates/fforest-gym/src/score/terminal/paired/CONTRACT.md) now
 compares two actual policy histories under one frozen valuation and common opening conditions,

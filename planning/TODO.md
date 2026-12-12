@@ -3,6 +3,53 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Connect the geometry lift to verification on 2026-12-12
+
+- [x] Recheck both queues and review BD-021, BD-115, BD-444 and the R6 hold.
+  No unclaimed issue was ready. Keep the existing dependencies and owner decisions.
+- [ ] **ff-bd-444-yi2p** Complete the independently verifiable L-05 work.
+  - [x] Rerun the pinned source replay on `f70f8e5`. RCH job `30150148814274588`
+    recovered with exit 0, terminal acknowledgement and source release. Both files
+    replayed, the golden matched and the generator digest agreed.
+  - [x] Reproduce the missing count on the original code. Bind six 10,000-case
+    predicates and nine fixtures to the measurement. Reject short counts.
+    The first focused run passed 116 tests after the original failed 1 of 8.
+  - [x] Compare 4,096 orientations to integer determinants, including 512 exact
+    degeneracies. Reverse the first pair, translate all points, and exercise
+    nonzero rounding tails through L-02. All 19 geometry tests passed.
+  - [x] Find why four M0 goldens could not compile in a new gate checkout.
+    Move the six export comparisons out of the library test binary. Keep the
+    actual published bytes and hashes. All 667 library and 2 export tests passed.
+  - [x] Confirm the older record still verifies after appending the M1 slot.
+    All 22 M0 rehearsal steps passed, including registration refusals and pin failure.
+  - [x] In `e21d697`, require each earlier row at M1. Refuse a milestone mismatch
+    in either direction. All 70 results passed and the export bound 62 inputs.
+    The second record failed on L-01 generator drift with L-05 still passing.
+  - [x] Plant separate one-byte edits to expansion and predicates. All 12 controls
+    refused 519 with exit 8. All retained log hashes matched.
+  - [x] Check the degenerate signs, prefix rewrites, six generators, origin paths
+    and ingest dependency count. Fixture job `30150186026139733` recovered at
+    exit 0. The launcher reported changed source files, so repeat on stable inputs.
+  - [ ] Verify the shell exit and 15 JSON lines on the fixed revision.
+  - [ ] Run the focused and regression suites. Retain the results with the issue
+    and check the graph, output hashes and the static checks at the final commit.
+  - [ ] The authoritative M1 slot and full record require the actual milestone.
+    Keep the real registry, prior records and M0 activation intact during rehearsal.
+
+## Keep units through stand settlement on 2026-12-12
+
+- [ ] **ff-wp-05-5uf.13** Repair the raw public float exposed by stand pricing.
+  - [x] Trace the check-claims failure at `units/application.rs:649` to the
+    one external consumer of `exact_binary64`. Leave the registry alone.
+  - [x] Keep the signed conversion private to measurement and card evaluation.
+    Use `RemovalsFt3Ac` and the existing growth arithmetic for settlement.
+  - [ ] Test finite nonnegative input, negative zero, exact tenths, overflow
+    across fragments, and the two nearest neighbors of a half-cent tie.
+  - [ ] Run the original price-range and settlement regressions and the whole
+    xtask library, including claims, re-pin fixtures and both new controls.
+  - [ ] Save the test output and actual source hashes, update Beads, and
+    verify the final export, dependency graph and all 18 static checks.
+
 ## Find the price that changes the stand comparison on 2026-12-12
 
 - [x] **ff-wp-05-5uf.12** Compare all cent quotes in a stated interval on one Sim draw.

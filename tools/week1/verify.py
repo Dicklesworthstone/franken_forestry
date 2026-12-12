@@ -107,6 +107,32 @@ def observation_error(observation, source_id):
     return None
 
 
+def vintage(receipt):
+    return receipt["content_sha256"], receipt["terms_sha256"]
+
+
+def history_versions(status):
+    """Validate before both read-only verification and a replacement fetch."""
+    retained = status.get("observations", [])
+    if not isinstance(retained, list):
+        return None, "invalid observation list"
+    # Earlier status files have only per-receipt digests. New ones also
+    # commit to order and membership, including across a pending fetch.
+    if "observations_sha256" in status and (
+            "observations" not in status or status["observations_sha256"] != store.sha256_bytes(store.p8(retained))):
+        return None, "observation history differs from its stored digest"
+    versions = set()
+    for item in retained:
+        error = observation_error(item, status["source_id"])
+        if error:
+            return None, error
+        key = vintage(item["receipt"])
+        if key in versions:
+            return None, "duplicate retained vintage"
+        versions.add(key)
+    return versions, None
+
+
 def verify(st, rows):
     """Returns (problems, counts). A problem is {"code", "name", "path", "detail"}; paths are root-relative."""
     problems, seen = [], set()
@@ -164,24 +190,14 @@ def verify(st, rows):
         if error:
             add(218, "DigestMismatch", spath, f"{owner}: {error}")
             continue
-        retained = status.get("observations", [])
-        if not isinstance(retained, list):
-            add(218, "DigestMismatch", spath, f"{owner}: invalid observation list")
+        versions, error = history_versions(status)
+        if error:
+            add(218, "DigestMismatch", spath, f"{owner}: {error}")
             continue
-        versions = set()
+        retained = status.get("observations", [])
         history_ok = True
         for observation in retained:
-            error = observation_error(observation, row.source_id)
-            if error:
-                add(218, "DigestMismatch", spath, f"{owner}: {error}")
-                history_ok = False
-                continue
             earlier = observation["receipt"]
-            key = (earlier["content_sha256"], earlier["terms_sha256"])
-            if key in versions:
-                add(218, "DigestMismatch", spath, f"{owner}: duplicate retained vintage")
-                history_ok = False
-            versions.add(key)
             if not check_receipt_objects(earlier, observation["custody"], owner):
                 history_ok = False
         if not history_ok:
@@ -195,7 +211,7 @@ def verify(st, rows):
             if error:
                 add(218, "DigestMismatch", rpath, f"{owner}: {error}")
                 continue
-            if "observations" in status and (receipt["content_sha256"], receipt["terms_sha256"]) not in versions:
+            if "observations" in status and vintage(receipt) not in versions:
                 add(218, "DigestMismatch", spath, f"{owner}: current vintage missing from observation history")
                 continue
             if not check_receipt_objects(receipt, status["custody"], owner):

@@ -71,14 +71,21 @@ def load_manifest(path):
     """Rows of a FMT-MIRROR-WEEK1-1 file, in file order. Raises RegistryError (527 or 218)."""
     name = os.path.basename(path)
     root = _parse_file(path)
-    rows, seen = [], {}
+    rows, seen, stems = [], {}, {}
     for key, value, line in root.entries:
         if key != "source":
             raise RegistryError(218, f"{name}:{line}: key or table `{key}` is not allowed (only [[source]] rows)")
         if not isinstance(value, list) or not all(isinstance(t, tomlsubset.Table) for t in value):
             raise RegistryError(218, f"{name}:{line}: `source` must be an array of tables")
         for table in value:
-            rows.append(_row(name, table, seen))
+            row = _row(name, table, seen)
+            # Both components can contain "__". Distinct logical keys can
+            # therefore address the same receipt and status on disk.
+            if row.stem in stems:
+                raise RegistryError(218, f"{name}: releases at lines {stems[row.stem]} and {row.line} "
+                                         f"share storage name {row.stem}")
+            stems[row.stem] = row.line
+            rows.append(row)
     return rows
 
 

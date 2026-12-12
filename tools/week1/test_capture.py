@@ -8,6 +8,7 @@ import contextlib
 import io
 import json
 import os
+from pathlib import Path
 import subprocess
 import sys
 import unittest
@@ -138,6 +139,83 @@ class RetainedObservationsTests(Base):
     def status(self):
         return self.st.read_json(self.st.status, self.stem)
 
+    def assert_retry_refused(self):
+        def snapshot():
+            return {name: (Path(self.env.root) / name).read_bytes() for name in self.env.tree()}
+
+        before = snapshot()
+        requests = self.server.requests
+        self.server.routes["/data.bin"] = {"body": b"replacement data"}
+        code, _, err = self.env.run()
+        self.assertEqual((code, self.server.requests), (8, requests), err)
+        self.assertEqual(snapshot(), before)
+
+    def test_missing_status_does_not_replace_the_only_receipt(self):
+        self.assertEqual(self.env.run()[0], 0)
+        os.unlink(os.path.join(self.st.status, self.stem + ".json"))
+        self.assert_retry_refused()
+
+    def test_legacy_outage_cannot_erase_an_unlinked_receipt(self):
+        self.assertEqual(self.env.run()[0], 0)
+        self.server.routes["/data.bin"] = {"status": 404}
+        self.assertEqual(self.env.run()[0], 4)
+        legacy = self.status()
+        del legacy["observations"]
+        del legacy["observations_sha256"]
+        self.st.write_status(self.stem, legacy)
+        self.assert_retry_refused()
+
+    def test_interrupted_first_receipt_preserves_both_observations(self):
+        with mock.patch.object(store.Store, "write_receipt", side_effect=store.StoreError("interrupted")):
+            self.assertEqual(self.env.run()[0], 5)
+        first = self.status()["observations"][0]
+        self.assertEqual(self.env.run("--verify-only")[0], 8)
+        self.server.routes["/data.bin"] = {"body": b"revision"}
+        self.assertEqual(self.env.run()[0], 0)
+        prior, current = self.status()["observations"]
+        self.assertEqual(prior, first)
+        self.assertEqual(current["receipt"]["content_sha256"], sha(b"revision"))
+        self.assertEqual(self.env.run("--verify-only")[0], 0)
+
+    def test_old_history_must_cover_current_receipt_before_retry(self):
+        self.assertEqual(self.env.run()[0], 0)
+        status = self.status()
+        status.pop("observations_sha256", None)
+        status["observations"] = []
+        self.st.write_status(self.stem, status)
+        self.assertEqual(self.env.run("--verify-only")[0], 8)
+        self.assert_retry_refused()
+
+    def test_duplicate_legacy_history_fails_before_fetch(self):
+        self.assertEqual(self.env.run()[0], 0)
+        status = self.status()
+        status.pop("observations_sha256", None)
+        status["observations"] *= 2
+        self.st.write_status(self.stem, status)
+        self.assert_retry_refused()
+
+    def test_truncating_or_reordering_prior_revisions_cannot_move_first_observation(self):
+        self.assertEqual(self.env.run()[0], 0)
+        self.server.routes["/data.bin"] = {"body": b"revised"}
+        self.assertEqual(self.env.run()[0], 0)
+        status = self.status()
+        history = status["observations"]
+        for changed in [history[1:], history[::-1], None]:
+            with self.subTest(length=len(changed or [])):
+                damaged = dict(status, observations=changed)
+                if changed is None:
+                    del damaged["observations"]
+                self.st.write_status(self.stem, damaged)
+                self.assertEqual(self.env.run("--verify-only")[0], 8)
+                self.assert_retry_refused()
+
+    def test_distinct_releases_cannot_share_a_store_path(self):
+        rows = [dict(ROW, release="east__1"), dict(ROW, source_id="usfs.fixture__east")]
+        self.env.write(rows, self.contacts("usfs"))
+        code, _, err = self.env.run()
+        self.assertEqual((code, self.server.requests, self.env.tree()), (8, 0, []), err)
+        self.assertIn("usfs.fixture__east__1", err)
+
     def test_revision_after_outage_preserves_original_interval_and_bytes(self):
         self.assertEqual(self.env.run()[0], 0)
         _, first = self.env.receipt("usfs.fixture", "1")
@@ -175,6 +253,7 @@ class RetainedObservationsTests(Base):
         _, first = self.env.receipt("usfs.fixture", "1")
         legacy = self.status()
         del legacy["observations"]
+        del legacy["observations_sha256"]
         del legacy["receipt_sha256"]
         self.st.write_status(self.stem, legacy)
         self.server.routes["/data.bin"] = {"body": b"revision"}

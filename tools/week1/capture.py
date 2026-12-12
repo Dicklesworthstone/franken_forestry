@@ -8,6 +8,8 @@ Bytes are stored as received, named by their SHA-256. Each status/<source>__<rel
 retains the earliest complete receipt for each distinct content/terms pair, in observation order. These are mirror
 observation times. Publisher release times require separate evidence. The per-row receipt still describes the current
 retrieval when the status references it. A pending fetch leaves the observation history available for verification.
+New status records include a checksum of the ordered observations. This detects accidental changes, without
+providing independent attestation of retrieval times.
 
 Exit codes: 0 every row captured and verified; 4 degraded (verified, at least one row Pending/268); 5 the tool could not
 write custody; 6 FF-ORA curl pin mismatch (526); 7 not the mirror role (330); 8 verification or manifest failure
@@ -142,42 +144,53 @@ def observation(receipt, custody):
 def retained_observations(st, row):
     """Migrate older stores before replacing their only copy of the original receipt."""
     previous, spath = verifier._load(st.status, row.stem)
+    receipt, rpath = verifier._load(st.receipts, row.stem)
     if previous is None:
+        if receipt is not None:
+            raise ObservationError(f"{spath}: existing receipt has no status")
         return []
     error = verifier._status_error(previous, row)
     if error:
         raise ObservationError(f"{spath}: {error}")
+    versions, error = verifier.history_versions(previous)
+    if error:
+        raise ObservationError(f"{spath}: {error}")
     if "observations" in previous:
-        retained = previous["observations"]
-        if not isinstance(retained, list):
-            raise ObservationError(f"{spath}: invalid observation list")
-        for item in retained:
-            error = verifier.observation_error(item, row.source_id)
+        # The side file can lag the status after interruption or an outage.
+        # Its vintage must still be accounted for before we overwrite it.
+        if receipt is not None:
+            error = verifier.raw_receipt_error(receipt, row.source_id)
             if error:
-                raise ObservationError(f"{spath}: {error}")
-        return retained
+                raise ObservationError(f"{rpath}: {error}")
+            if verifier.vintage(receipt) not in versions:
+                raise ObservationError(f"{spath}: previous receipt missing from observation history")
+        if previous["receipt"] is not None and not versions:
+            raise ObservationError(f"{spath}: missing observation for registered receipt")
+        return previous["observations"]
     if previous["receipt"] is None:
+        if receipt is not None:
+            # A pre-history outage can leave a prior receipt with no record of
+            # where the original terms and object were held. Never guess custody.
+            raise ObservationError(f"{rpath}: legacy receipt has no custody record")
         return []
-    receipt, rpath = verifier._load(st.receipts, row.stem)
     error = verifier.raw_receipt_error(receipt, row.source_id)
     if error:
         raise ObservationError(f"{rpath}: {error}")
     first = observation(receipt, previous["custody"])
     if previous.get("receipt_sha256", first["receipt_sha256"]) != first["receipt_sha256"]:
         raise ObservationError(f"{rpath}: previous receipt digest differs")
-    previous["observations"] = [first]
-    st.write_status(row.stem, previous)
-    return previous["observations"]
+    return [first]
 
 
 def publish_row(st, row, retained, status, receipt):
     # Each distinct content-and-terms pair keeps its first complete receipt, including a quarantined
     # observation. A later retrieval time or different HTTP Date alone does not create a new vintage.
     if receipt is not None:
-        version = receipt["content_sha256"], receipt["terms_sha256"]
-        if not any((r["receipt"]["content_sha256"], r["receipt"]["terms_sha256"]) == version for r in retained):
+        version = verifier.vintage(receipt)
+        if not any(verifier.vintage(r["receipt"]) == version for r in retained):
             retained.append(observation(receipt, status["custody"]))
     status["observations"] = retained
+    status["observations_sha256"] = store.sha256_bytes(store.p8(retained))
     # Publish the self-contained history first. If updating the current receipt is interrupted, a
     # subsequent capture can recover every observed version from status alone.
     st.write_status(row.stem, status)

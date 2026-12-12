@@ -1,0 +1,45 @@
+ff-wp-05-5uf.11 partial verification of 9709604
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --test dated_dcf -- --nocapture
+RCH vmi1149989 build 30149093326062439, exit 0.
+dcf vmi1149989 job 30149093326062439 exit 0 matched 4 source hashes. Receipt root 61f3a405648e66a4c993edecb50b7a9dc23bcafa2187858bc2d1e39a62f48362
+Terminal acknowledged, pairing and sources released, tree retired.
+test canonical_order_preserves_scenario_duplicates_and_large_signed_cancellation ... ok
+test evidence_cannot_improve_and_changed_source_changes_identity ... ok
+test absent_continuation_is_partial_and_cannot_be_requested_as_total ... ok
+test integer_year_known_answer_with_separate_terminal_and_exact_proof ... ok
+test realized_cash_can_be_combined_with_one_explicit_future_scenario ... ok
+test alternative_scenario_cash_is_not_additive_but_repeated_rows_on_one_draw_are ... ok
+test disjoint_terminal_scopes_cover_only_the_declared_roster ... ok
+test dates_availability_and_terminal_carry_are_enforced_before_discounting ... ok
+test contract_replay_values_settlement_dates_not_invoices_recognition_or_due_dates ... ok
+test rate_availability_is_checked_at_the_boundary_and_retained_in_identity ... ok
+test imported_contract_totals_cannot_be_relabelled_as_cash_per_acre ... ok
+test included_carry_is_explicit_dated_cash_and_never_added_automatically ... ok
+test request_money_context_and_work_budget_cannot_be_bypassed ... ok
+test recorded_discount_input_and_proof_are_reproducible ... ok
+test a_realized_occurrence_cannot_be_duplicated_or_known_before_settlement ... ok
+test terminal_only_portfolios_cannot_combine_alternative_scenarios ... ok
+test contract_reports_without_receipts_still_require_replay_availability ... ok
+test sale_extinguishes_scope_and_overlapping_terminal_value_is_refused ... ok
+test total_rounds_original_cash_once_instead_of_summing_rounded_components ... ok
+test receiptless_contract_evidence_cannot_be_upgraded_by_zero_cash_or_a_terminal_mark ... ok
+test terminal_scenarios_join_the_cash_draw_and_deterministic_marks_remain_explicit ... ok
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+Separate Python check of saved physical examples from the 6785ee5 base. No new Rust CLI result is asserted.
+Check raw outer and nested column bytes with BLAKE3 derive-key and match each year and product to the cash schedule.
+Independently reconstruct per-acre cents from cubic witnesses, cuts and planting doses using the checked-in terms. Round each product by year, discount as exact fractions and round combined cash half-even.
+Two initial rows below the four ID checks list (year offset, signed cents), omitting the annual carry and terminal mark.
+Scenario rows show ChipNSaw cents/CCF, rate in basis points, (operating PV, mark PV, total PV, payment count) per column, then thinned minus unthinned in cents.
+sim-rotations COL-10b9a5b2be22d3d631f24db27ab6a12b2590313c57d2f0f453e92df7462df971 checked both digests, basis, 9 activities and 300 volume entries
+sim-rotations COL-eb59c0b5584aeedc0bfd5d0f51ed3b916f073fa7ddf26daf8a39ade09aa4e62a checked both digests, basis, 7 activities and 300 volume entries
+sim-stand-pair COL-9751a7deece5b511b91b685f7b96b2269cd233e4f1384563c5d4f9d81b9ad722 checked both digests, basis, 3 activities and 18 volume entries
+sim-stand-pair COL-f35c0ee3d12c0d3a44fb7a375da21c5e055f138bbae79180708a68210b2836d3 checked both digests, basis, 1 activities and 18 volume entries
+COL-10b9a5 [(0, -8000), (15, -3000), (47, -3000), (16, -17500), (48, -21000), (0, 43839), (15, 227472), (47, 50886)]
+COL-eb59c0 [(15, -3000), (47, -3000), (16, -17500), (48, -21000), (15, 232626), (47, 50886)]
+4500 500 [(116810, 5494, 122303, 57), (83450, 5494, 88944, 55)] 33359
+4500 0 [(210897, 60000, 270897, 57), (180212, 60000, 240212, 55)] 30685
+12000 500 [(189874, 5494, 195367, 57), (269944, 5494, 275438, 55)] -80071
+12000 0 [(283961, 60000, 343961, 57), (567921, 60000, 627921, 55)] -283960
+
+The new comparison, its tests, the broad regressions and the 18 static checks have no successful execution in this evidence. RCH refused admission before execution. No gate, no field or release claim.

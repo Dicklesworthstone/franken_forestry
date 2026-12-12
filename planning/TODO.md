@@ -3,6 +3,38 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Value saved stands on 2026-12-12
+
+- [x] Check all 683 starting issues. Both queue tools show zero actionable items.
+  Trace stored unpriced events and dated valuation. Preserve the M1 comparison lock.
+- [ ] **ff-wp-05-5uf.11** Replay explicit owner cash scenarios on two saved Sim columns.
+  Source and tests landed locally in `9709604`. Runtime acceptance remains open.
+  - [x] Surface the compiler's original events, validity and prescription in the
+    digest-checked explanation. Preserve old column bytes and protect world selection.
+  - [x] Bind both prescriptions to one opening, cut, realization and horizon.
+    Check quantity units, event dates and every product's removal totals.
+  - [x] Price each dated product once, round payments half-even and charge each
+    thinning, planting and regeneration obligation. Refuse unsupported activities.
+  - [x] Require explicit carry and arm-specific terminal values. Expand included
+    carry at anniversaries. Use per-acre DCF with the declared rate and one draw.
+  - [x] Connect the existing forest_stand example to the checked saved results.
+    Document the terms and distinguish assumed scenarios from field recommendations.
+  - [x] Run the existing dated DCF suite. RCH job `30149093326062439` passed 21/21.
+    The four core and market source hashes match. Terminal acknowledged and tree retired.
+  - [x] Check both digests and 636 volume entries on four saved columns from the
+    2-year and 49-year examples. Independently discount the 57 and 55 payments and
+    residuals in the longer pair using rational arithmetic. The expected signed
+    difference at 5% is +33,359 cents/ac, changing to −80,071 at $120/CCF for ChipNSaw.
+    These are reference answers calculated from the physical records.
+  - [x] Check both nine-heading contracts, formatting of changed example, CLI and
+    test sources, sorted terms, dependency cycles and B3 on the 684-issue export.
+  - [ ] Run the new stand_cash tests, forest_verbs tests and forest_stand example tests.
+    Exercise both horizons, swapped columns, changed terms, no writes and damaged bytes.
+  - [ ] Complete core, market and CLI regressions. Run all 18 static checks on the
+    candidate. RCH refused admission before those commands could run.
+  - [ ] Retain successful results, verify the closure digest, rerun B3 and the static
+    checks on the committed tracker. BD-184 and BD-186 keep their full requirements.
+
 ## Mass and carbon production on 2026-12-11
 
 - [x] Recheck all 682 issues at `514328e`. No proven ready item. Trace the CLI's

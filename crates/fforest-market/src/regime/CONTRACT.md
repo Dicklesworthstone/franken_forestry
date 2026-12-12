@@ -144,6 +144,10 @@ Age-one establishment enters accretion at that boundary, including the last boun
 Signed storage adjustments record the effect of packing projected survivors into the slab.
 The 701 guard checks the measured flows against independently read stocks before any adjustment.
 
+Thinning admission uses the same diameter order before and after removal. All trees of a given
+diameter see only strictly larger live trees. If summation order could change the floored
+release cell, the original record-order calculation decides admission.
+
 Civil year boundaries and increasing instants are explicitly mapped by the caller, not timezone-inferred.
 Actions retain unique event/step identities and explicit chronological order; harvest precedes same-boundary
 planting. Sources must be available at the knowledge time. A declared plant-by constraint cannot be replaced

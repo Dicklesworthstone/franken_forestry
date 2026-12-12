@@ -32,6 +32,15 @@ done only with evidence: a commit, test output or bead close. When the list is e
     Change DBH in the disposable copy and confirm all three saved results are unchanged.
     Regenerate alone does not supply a new planting cohort. The 18-year case checks the
     bookkeeping of a zero terminal stand and cannot establish a second rotation.
+- [ ] **ff-wp-05-5uf.7** Reduce the two all-pairs scans at thinning admission.
+  - [x] Sort diameter indices once. Keep equal diameters together and ignore zero-density
+    records. Preserve record order for total basal area and the count of live trees.
+  - [x] Compare support decisions against direct sums for 128 mixed stands in both
+    directions, identical inputs, ties, empty stands and zero density. Test the original
+    arithmetic at 384 near-integer differences where rounding might change a decision.
+  - [x] Repeat all 658 market library and integration tests and 105 CLI and example tests.
+    Confirm the two saved column IDs stayed identical. Recover terminal ACK and release on ts1.
+  - [ ] Measure both algorithms on the same worker and identify the slower exceptional case.
 - [ ] Repeat the structural checks, retain outputs, verify the graph and mirror local refs.
 
 ## Forest commands on 2026-12-11

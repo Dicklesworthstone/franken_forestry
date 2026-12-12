@@ -636,7 +636,41 @@ fn clone_slab_for_realization(
     Ok((slab, key))
 }
 
-fn stand_effective_density(records: &[(f32, f64)]) -> EffectiveDensity {
+// Both lists come from the same stand view. Harvest only changes density,
+// so the diameter permutation can be shared between the two sweeps.
+fn thinning_densities(
+    pre: &[(f32, f64)],
+    post: &[(f32, f64)],
+) -> (EffectiveDensity, EffectiveDensity) {
+    debug_assert!(pre.iter().map(|p| p.0).eq(post.iter().map(|p| p.0)));
+    let mut descending: Vec<_> = (0..pre.len()).collect();
+    descending.sort_unstable_by(|&a, &b| pre[b].0.total_cmp(&pre[a].0));
+    let before = stand_effective_density(pre, Some(&descending));
+    let after = stand_effective_density(post, Some(&descending));
+
+    // The card uses floor(pre - post). Total BA and density retain the
+    // original summation order. PBAL has two nonnegative sums of at most n
+    // terms each. Allow for both orders, both stands and the final division
+    // and subtraction. At an uncertain boundary use the original arithmetic.
+    let delta = before.pbal_ft2_ac - after.pbal_ft2_ac;
+    let uncertainty =
+        16.0 * (pre.len() as f64 + 1.0) * f64::EPSILON * (before.ba_ft2_ac + after.ba_ft2_ac);
+    if (delta - delta.round()).abs() <= uncertainty
+        && (before.pbal_ft2_ac > 0.0 || after.pbal_ft2_ac > 0.0)
+        && pre != post
+    {
+        return (
+            stand_effective_density(pre, None),
+            stand_effective_density(post, None),
+        );
+    }
+    (before, after)
+}
+
+fn stand_effective_density(
+    records: &[(f32, f64)],
+    descending: Option<&[usize]>,
+) -> EffectiveDensity {
     let mut total_ba = 0.0_f64;
     let mut total_tpa = 0.0_f64;
     for &(dbh_in, tpa) in records {
@@ -652,20 +686,35 @@ fn stand_effective_density(records: &[(f32, f64)]) -> EffectiveDensity {
             pbal_ft2_ac: 0.0,
         };
     }
-    // TPA-weighted mean point basal area larger than focal tree (strictly greater DBH).
     let mut weighted_pbal = 0.0_f64;
-    for &(dbh_i, tpa_i) in records {
-        if tpa_i <= 0.0 {
-            continue;
-        }
-        let mut pbal_i = 0.0_f64;
-        for &(dbh_j, tpa_j) in records {
-            if tpa_j > 0.0 && dbh_j > dbh_i {
-                let dj = f64::from(dbh_j);
-                pbal_i += BA_FACTOR * dj * dj * tpa_j;
+    if let Some(order) = descending {
+        let mut larger_ba = 0.0;
+        for tied in order.chunk_by(|&i, &j| records[i].0 == records[j].0) {
+            // Everyone at this diameter sees precisely the same larger trees.
+            let pbal = larger_ba;
+            for &i in tied {
+                let (diameter, tpa) = records[i];
+                if tpa > 0.0 {
+                    let d = f64::from(diameter);
+                    weighted_pbal += pbal * tpa;
+                    larger_ba += BA_FACTOR * d * d * tpa;
+                }
             }
         }
-        weighted_pbal += pbal_i * tpa_i;
+    } else {
+        for &(dbh_i, tpa_i) in records {
+            if tpa_i <= 0.0 {
+                continue;
+            }
+            let mut pbal_i = 0.0_f64;
+            for &(dbh_j, tpa_j) in records {
+                if tpa_j > 0.0 && dbh_j > dbh_i {
+                    let dj = f64::from(dbh_j);
+                    pbal_i += BA_FACTOR * dj * dj * tpa_j;
+                }
+            }
+            weighted_pbal += pbal_i * tpa_i;
+        }
     }
     EffectiveDensity {
         ba_ft2_ac: total_ba,
@@ -1235,9 +1284,7 @@ pub(crate) fn compile_one_column_with_override<L: LandbaseView + ?Sized>(
                         (rec.dbh_in, f64::from(res_tpa))
                     })
                     .collect();
-                let pre_eff = stand_effective_density(&pre_pairs);
-                let post_eff = stand_effective_density(&post_pairs);
-                Some((prepared, (pre_eff, post_eff)))
+                Some((prepared, thinning_densities(&pre_pairs, &post_pairs)))
             } else {
                 None
             };
@@ -2375,6 +2422,69 @@ mod tests {
             assert_eq!(c1.column_ref, c2.column_ref);
             assert_eq!(c1.to_p8_bytes().unwrap(), c2.to_p8_bytes().unwrap());
             assert_eq!(c1.terminal_state, c2.terminal_state);
+        }
+    }
+
+    #[test]
+    fn thinning_support_preserves_strict_diameter_ties_and_release_bins() {
+        let check = |pre: &[(f32, f64)], post: &[(f32, f64)]| {
+            let (a, b) = thinning_densities(pre, post);
+            let x = stand_effective_density(pre, None);
+            let y = stand_effective_density(post, None);
+            assert_eq!(
+                ReleaseSupport::floor_cell(a, b),
+                ReleaseSupport::floor_cell(x, y)
+            );
+            for (fast, direct) in [(a, x), (b, y)] {
+                assert_eq!(fast.ba_ft2_ac, direct.ba_ft2_ac);
+                let error = (fast.pbal_ft2_ac - direct.pbal_ft2_ac).abs();
+                assert!(error <= 1e-12 * direct.ba_ft2_ac, "{fast:?} vs {direct:?}");
+            }
+        };
+        check(&[], &[]);
+        check(&[(12., 0.)], &[(12., 0.)]);
+        let tied = [(10., 5.), (8., 30.), (12., 0.), (10., 15.)];
+        let residual = [(10., 5.), (8., 0.), (12., 0.), (10., 15.)];
+        check(&tied, &residual);
+        let (pre, post) = thinning_densities(&tied, &residual);
+        assert!((pre.pbal_ft2_ac - BA_FACTOR * 100.0 * 20.0 * 30.0 / 50.0).abs() < 1e-12);
+        assert_eq!(post.pbal_ft2_ac, 0.0);
+        for seed in 0..128_u32 {
+            let mut state = seed;
+            let mut next = || {
+                state = state.wrapping_mul(1664525).wrapping_add(1013904223);
+                state >> 8
+            };
+            let mut pre = Vec::new();
+            let mut post = Vec::new();
+            for _ in 0..128 {
+                let d = (next() % 240 + 1) as f32 / 10.0;
+                let tpa = f64::from((next() % 500) as f32 / 200.0);
+                pre.push((d, tpa));
+                post.push((d, if d < 8.0 { 0.0 } else { tpa * 0.75 }));
+            }
+            check(&pre, &post);
+            check(&post, &pre);
+            check(&pre, &pre);
+            // Place delta on the integer boundary, then perturb each side.
+            let delta = stand_effective_density(&pre, None).pbal_ft2_ac
+                - stand_effective_density(&post, None).pbal_ft2_ac;
+            assert!(delta > 0.0);
+            for target in [1.0 - 1e-14, 1.0, 1.0 + 1e-14] {
+                let scale = |rows: &[(f32, f64)]| {
+                    rows.iter()
+                        .map(|&(d, n)| (d, n * target / delta))
+                        .collect::<Vec<_>>()
+                };
+                let (p, q) = (scale(&pre), scale(&post));
+                assert_eq!(
+                    thinning_densities(&p, &q),
+                    (
+                        stand_effective_density(&p, None),
+                        stand_effective_density(&q, None),
+                    )
+                );
+            }
         }
     }
 

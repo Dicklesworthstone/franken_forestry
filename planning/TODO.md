@@ -5,13 +5,19 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 ## Preserve the source receipt after the 519 probe on 2026-12-12
 
-- [ ] **ff-wp-00-a5b.3** Clean up only the probe's own temporary repository.
+- [x] **ff-wp-00-a5b.3** Clean up only the probe's own temporary repository.
   - [x] Inspect job `30150186026140181` on `e20c63e`. All 18 static checks passed
     but RCH refused the nested probe Git checkout in its temporary directory.
     Recover the same job and verify exit 0, acknowledgement and release.
   - [x] Claim the probe directory with exclusive creation and remove it on scope exit.
-  - [ ] Test real one-byte drift and an occupied directory with an unrelated marker.
-  - [ ] Check verb tests, retain output and verify the graph and static checks.
+  - [x] Test real one-byte drift and an occupied directory with an unrelated marker.
+    Job `30150186026140191` passed all 56 verb tests on ts1, including both cases.
+  - [x] On `c8b4559`, job `30150186026140194` checked all 71 static rows,
+    including seven staged substrate rows. The planted faults triggered 519, 523
+    and 525. Both jobs returned direct file hashes and confirmed release.
+    [Retained output](../docs/delivery/artifacts/5b9919ae461f8b9d007589787327f4375ff91ad1010e756aea2752134798a665).
+  - [x] Flush the closure and check the B3 graph. Zero problems across 693 issues.
+    75 closed, 614 open, three in progress, one blocked, zero ready and zero cycles.
 
 ## Compare settled harvesting with holding on 2026-12-12
 

@@ -1,0 +1,76 @@
+ff-wp-00-a5b.3 Temporary origin cleanup for the one-byte lift mutation.
+Prior static run e20c63ed17224c1135bea9f51743202b94362973 on ts1. All 18 checks passed. RCH could not issue its source-content receipt due to a nested Git checkout at .rch-tmp/fforest-verbs-probe-519-.../origin/.git.
+RCH ts1 job 30150186026140181 exit 0, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+Fix at c8b4559c01f3c1d38c6e0399dd8da36e48144cd5. Exclusive acquisition before fixture setup. Remove only the private fixture on return.
+sha256 c09f81bf3a29075706ad7d53f0a5f6ffae69238288fc6e58b99e9723c96cd34e crates/xtask/src/verbs.rs
+sha256 60dccf7bb62108df5a3d40afdfd1c4a763c10f25363cc72899a5b224323ad1ef crates/xtask/src/verbs/tests.rs
+Candidate overlay on e20c63e.
+cargo test -j 2 --locked --config profile.dev.package.xtask.opt-level=0 --config profile.test.debug=0 --config profile.test.incremental=false -p xtask --lib -- verbs::tests::
+RCH ts1 job 30150186026140191 exit 0, terminal ACK, sources and pair released, tree retired.
+1 targets, 56 passed, 0 failed, 0 ignored.
+verblift ts1 job 30150186026140191 exit 0 matched 2 source hashes. Receipt root 70fb186b30ce32d37fb5a4e6bf0c3f569241e50b89bb3fee64184346495a0725
+test verbs::tests::citation_words_stop_at_flag_or_placeholder ... ok
+test verbs::tests::cluster_set_is_31_values ... ok
+test verbs::tests::arg_id_kind_optional_parses ... ok
+test verbs::tests::dry_run_enum_rejects_unknown ... ok
+test verbs::tests::inline_table_refused_527 ... ok
+test verbs::tests::drift_output_probe_digest_matches ... ok
+test verbs::tests::latency_class_enum_rejects_unknown ... ok
+test verbs::tests::drift_output_sorted_sibling_moves ... ok
+test verbs::tests::runs_as_optional_parses ... ok
+test verbs::tests::probe_lift_never_claims_an_existing_directory ... ok
+test verbs::tests::probe_crate_contract_525 ... ok
+test verbs::tests::probe_check_allowlist_523 ... ok
+test verbs::tests::kind_enum_rejects_unknown ... ok
+test verbs::tests::worlds_enum_rejects_unknown ... ok
+test verbs::tests::anchor_is_admin_and_mcp_excluded ... ok
+test verbs::tests::act_rows_exact ... ok
+test verbs::tests::mcp_read_clusters ... ok
+test verbs::tests::invalid_milestone_m5_refused ... ok
+test verbs::tests::decided_fields ... ok
+test verbs::tests::schema_golden_round_trips ... ok
+test verbs::tests::alias_citation_resolves ... ok
+test verbs::tests::drift_record_output_schema_is_fmt_drift_1 ... ok
+test verbs::tests::bundle_arg_is_path ... ok
+test verbs::tests::positional_arg_name_parses ... ok
+test verbs::tests::lift_list_output_schema_is_fmt_lift_1 ... ok
+test verbs::tests::placement_m3_row_locked_name_passes ... ok
+test verbs::tests::omission_missing_field_refused ... ok
+test verbs::tests::subtable_mappings_parse ... ok
+test verbs::tests::id_discovery_for_required_ids ... ok
+test verbs::tests::locked_name_citation_resolves ... ok
+test verbs::tests::staged_rows_match_decided_values ... ok
+test verbs::tests::anchor_runs_as_ledger_operator ... ok
+test verbs::tests::ledger_rows_schema_valid ... ok
+test verbs::tests::verb_args_verb_specific_grant_false ... ok
+test verbs::tests::substrate_reads_profile_core ... ok
+test verbs::tests::placement_m3_row_built_dispatch_refuses_523 ... ok
+test verbs::tests::drift_record_mcp_excluded ... ok
+test verbs::tests::verbs_rows_four_m0_card_ask_and_b3d_14_10 ... ok
+test verbs::tests::ledger_rows_present ... ok
+test verbs::tests::probe_lift_verify_519 ... ok
+test verbs::tests::dangling_verb_citation_refuses_525 ... ok
+test verbs::tests::replay_campaign_arg ... ok
+test verbs::tests::refusals_exist_in_registry ... ok
+test verbs::tests::verbs_rows_units ... ok
+test verbs::tests::exit_1_refused ... ok
+test verbs::tests::unknown_refusal_code_refused ... ok
+test verbs::tests::cluster_not_listed_refused ... ok
+test verbs::tests::probe_skipped_when_its_row_is_absent ... ok
+test verbs::tests::seven_staged_rows_present_and_valid ... ok
+test verbs::tests::omission_missing_row_refused ... ok
+test verbs::tests::substrate_profile_refused ... ok
+test verbs::tests::name_not_cluster_prefixed_refused ... ok
+test verbs::tests::mcp_cluster_recomputed_from_packing ... ok
+test verbs::tests::root_word_cluster_accepted ... ok
+test verbs::tests::real_tree_static_passes_with_three_probes ... ok
+test verbs::tests::property_row_permutations_parse_and_encode_identically ... ok
+Direct check of the committed tree on the same worker.
+cargo run -j 1 --locked --config profile.dev.package.xtask.opt-level=0 --config profile.dev.debug=0 --config profile.dev.incremental=false -p xtask -- check-verbs --static
+RCH ts1 job 30150186026140194 exit 0, terminal ACK, sources and pair released, tree retired.
+verbsplain ts1 job 30150186026140194 exit 0 matched 2 source hashes. Receipt root 297e8be5ff324b610188cfaa63c1807795b884dbaf6b65ab140001d1c7abf16b
+probe 519 `substrate lift verify` (check-lifts, a lift target with one changed byte; listed in its refusals): observed: FFOREST-REF-519 LiftDrift: L-01 `crates/fs-probe/src/lib.rs` @ 90e29de2919e55ea42c885148a487c524932b137: `probe-lift/src/lifted.rs` differs from the replayed origin at byte 305: re-lift at the pin, or record the change as a new patch
+probe 523 `substrate scope status` (check-allowlist, a later milestone's crate planted in the workspace; the build-time check behind it): observed: FFOREST-REF-523 NotOnAllowlist: workspace member `fforest-authd` (Main closure) is not on the M0 row
+probe 525 `substrate crate contract` (check-contracts, a contract missing one heading; listed in its refusals): observed: FFOREST-REF-525 ContractIncomplete: probe/CONTRACT.md: missing heading `## Split or retirement`
+check-verbs --static: ok: 71 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked
+No runtime verb run, two-host CI receipt, external source pin verification or milestone qualification.

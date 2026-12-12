@@ -107,11 +107,24 @@ def question_id_hex(source: str, series: str, start_us: int, end_us: int) -> str
     return derive_key_hex(CTX_QUESTION, q_bytes)
 
 
+def read_bd115_receipts(path: Path) -> set[str]:
+    """Load the Week-1 content array. Never interpret object keys as receipts."""
+    try:
+        values = decode_strict(path.read_bytes().strip())
+    except OSError as exc:
+        raise ref218("bootchain.bd115.unreadable", f"{path}: {exc.strerror}") from exc
+    if not isinstance(values, list) or not all(
+        isinstance(h, str) and _HEX64_RE.fullmatch(h) for h in values
+    ):
+        raise ref218("bootchain.bd115.contents", "expected an array of lowercase SHA-256 content digests")
+    return set(values)
+
+
 def encode_info_set(sha256_list: list[str], allowed_bd115: set[str] | None = None) -> tuple[str, bytes]:
     """Encode sorted unique lowercase-hex BD-115 content_sha256 values and return (hex, bytes)."""
     verify_vectors()
     for h in sha256_list:
-        if not isinstance(h, str) or not _HEX64_RE.match(h):
+        if not isinstance(h, str) or not _HEX64_RE.fullmatch(h):
             raise ref218("bootchain.info_set.bad_hex", f"invalid sha256 {h!r}")
         if allowed_bd115 is not None and h not in allowed_bd115:
             raise ref218("bootchain.info_set.not_bd115", f"digest {h} not in BD-115 receipts")
@@ -1552,11 +1565,7 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.cmd == "verify":
             avail = decode_strict(args.availability.read_bytes().strip()) if args.availability else None
-            allowed = (
-                set(decode_strict(args.bd115_receipts.read_bytes().strip()))
-                if args.bd115_receipts
-                else None
-            )
+            allowed = read_bd115_receipts(args.bd115_receipts) if args.bd115_receipts else None
             ids_tbl = parse_ids_csv(args.ids_csv.read_text(encoding="utf-8")) if args.ids_csv else None
             res = verify_chain(
                 args.chain,
@@ -1570,7 +1579,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         if args.cmd == "archive-drill":
-            allowed = set(decode_strict(args.bd115_receipts.read_bytes().strip()))
+            allowed = read_bd115_receipts(args.bd115_receipts)
             spans = decode_strict(args.spans_json.read_bytes().strip()) if args.spans_json else None
             res = run_archive_drill_dir(args.archive_dir, args.ids_csv, allowed, constant_spans=spans)
             payload = encode_bytes(res) + b"\n"

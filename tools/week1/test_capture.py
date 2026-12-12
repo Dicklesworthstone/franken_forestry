@@ -278,6 +278,100 @@ class RetainedObservationsTests(Base):
         self.assertEqual(self.server.requests, requests)
 
 
+class BootstrapInputsTests(Base):
+    boot = Path(HERE).parent / "bootchain"
+    gold = boot / "goldens"
+
+    def setUp(self):
+        super().setUp()
+        self.inputs = Path(self.env.dir) / "inputs.json"
+
+    def export(self, expected=0):
+        def snapshot():
+            return {name: (Path(self.env.root) / name).read_bytes() for name in self.env.tree()}
+
+        before = snapshot()
+        requests = self.server.requests
+        result = subprocess.run(
+            [sys.executable, "-I", Path(HERE) / "inject_role.py", *self.env.args("--bootchain-inputs")],
+            capture_output=True, timeout=60,
+        )
+        self.assertEqual((result.returncode, self.server.requests), (expected, requests), result.stderr)
+        self.assertEqual(snapshot(), before)
+        if expected:
+            self.assertEqual(json.loads(result.stdout)["summary"]["exit_code"], expected)
+        else:
+            self.inputs.write_bytes(result.stdout)
+        return result.stdout
+
+    def consume(self, verb, expected=0):
+        if verb == "verify":
+            args = ["--chain", self.gold / "golden.ndjson", "--info-dir", self.gold / "info"]
+        else:
+            spans = Path(self.env.dir) / "spans.json"
+            spans.write_bytes(store.p8({"bc.bcts.auction": 1, "tx.ttpt.pine_saw": 5, "us.bls.wpu0811": 10}))
+            args = ["--archive-dir", self.gold / "archive", "--spans-json", spans]
+        result = subprocess.run(
+            [sys.executable, "-I", self.boot / "bootchain.py", verb, *args,
+             "--ids-csv", self.gold / "ids.csv", "--bd115-receipts", self.inputs],
+            capture_output=True, timeout=120,
+        )
+        self.assertEqual(result.returncode, expected, result.stderr)
+        if expected:
+            self.assertEqual(result.stdout, b"")
+            self.assertEqual(json.loads(result.stderr)["code"], "FFOREST-REF-218")
+        return result.stdout
+
+    def test_capture_to_frozen_forecasts_and_archive(self):
+        # These are the exact bodies hashed by build_golden_bundle. Repeat
+        # one body under a second release to exercise content deduplication.
+        rows = []
+        for i, lane in enumerate(["ttpt", "bcts", "ppi-wpu0811", "bcts"]):
+            path = f"/{i}"
+            self.server.routes[path] = {"body": f"fixture-bd115-{lane}-2026-01".encode()}
+            rows.append(dict(ROW, release=str(i), path=path))
+        self.env.write(rows, self.contacts("usfs"))
+        self.assertEqual(self.env.run()[0], 0)
+        original = self.export()
+        self.assertEqual(original, (self.gold / "bd115_receipts.json").read_bytes())
+        self.assertEqual(json.loads(self.consume("verify"))["forecasts"], 5)
+        self.assertEqual(self.consume("archive-drill"), (self.gold / "archive_drill_report.golden.json").read_bytes())
+
+        # Revised source bytes must not authorize an older forecast input.
+        self.server.routes["/0"] = {"body": b"revised TTPT"}
+        self.assertEqual(self.env.run()[0], 0)
+        updated = json.loads(self.export())
+        self.assertIn(sha(b"revised TTPT"), updated)
+        self.assertNotIn(sha(b"fixture-bd115-ttpt-2026-01"), updated)
+        for verb in ["verify", "archive-drill"]:
+            self.consume(verb, 8)
+
+    def test_neither_consumer_treats_object_keys_as_receipts(self):
+        hashes = json.loads((self.gold / "bd115_receipts.json").read_bytes())
+        for verb in ["verify", "archive-drill"]:
+            self.consume(verb, 8)  # missing file
+            for bad in [dict.fromkeys(hashes, False), hashes + [[]], hashes + ["A" * 64]]:
+                self.inputs.write_bytes(store.p8(bad))
+                self.consume(verb, 8)
+            self.inputs.unlink()
+
+    def test_role_pending_terms_and_corrupt_store_never_export_partial_inputs(self):
+        self.env.write([ROW, dict(ROW, release="2", path="/gone")], self.contacts("usfs"))
+        self.assertEqual(self.env.run("--bootchain-inputs", expected_uid=4242, euid=501)[0], 7)
+        self.assertEqual(self.server.requests, 0)
+        self.assertEqual(self.env.run()[0], 4)
+        self.export(4)
+        self.env.write([ROW], self.contacts("usfs"))
+        self.server.routes["/terms.html"] = {"body": b"changed terms"}
+        self.assertEqual(self.env.run()[0], 4)
+        self.export(4)
+        self.server.routes["/terms.html"] = {"body": TERMS_BODY}
+        self.assertEqual(self.env.run()[0], 0)
+        self.assertEqual(json.loads(self.export()), [sha(BODY)])
+        flip_first_byte(store.Store(self.env.root).object_path(sha(BODY), False))
+        self.export(8)
+
+
 class PresaleTests(Base):
     def test_presale_raw_only(self):
         self.env.write([dict(ROW, source_id="wadnr.presale", release="2026-11", tier="T3", path="/data.csv.gz")],

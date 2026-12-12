@@ -231,9 +231,14 @@ def parse_args(argv):
     p.add_argument("--stall-timeout", type=int, default=60, help="seconds below 1 B/s before a transfer is abandoned")
     p.add_argument("--max-time", type=int, default=None, help="optional total seconds per request")
     p.add_argument("--verify-only", action="store_true", help="re-hash what is stored; fetch nothing")
+    p.add_argument("--bootchain-inputs", action="store_true",
+                   help="verify only, emitting the current content SHA-256 array for --bd115-receipts on success")
     p.add_argument("--require-expected-issues", action="store_true",
                    help="require the TTPT and LDAF expected-issue rows to be present (B3D-WP-03-37)")
-    return p.parse_args(argv)
+    args = p.parse_args(argv)
+    if args.bootchain_inputs:
+        args.verify_only = True
+    return args
 
 
 def main(argv=None, *, expected_uid=_LOOKUP, euid=None, stdout=None, stderr=None):
@@ -301,6 +306,11 @@ def run_locked(run, args, st, rows, selection, contacts, pin):
 
     # 4. Verification pass, summary, exit code.
     problems, counts = verifier.verify(st, rows)
+    # Export exactly the current receipts checked under this shared lock.
+    # Pending or damaged stores retain the usual diagnostics and nonzero exit.
+    if args.bootchain_inputs and counts["content_sha256"] is not None:
+        run.emit(counts["content_sha256"])
+        return 0
     summary = build_summary(counts, problems, pin)
     code = 8 if (problems or not counts["identity"]) else (4 if counts["pending"] else 0)
     summary["exit_code"] = code

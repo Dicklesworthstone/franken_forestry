@@ -178,6 +178,7 @@ def verify(st, rows):
         ])
 
     captured = 0
+    current_content = set()
     revised = []
     pending = []
     for row in rows:
@@ -228,6 +229,7 @@ def verify(st, rows):
                             "first_receipt_sha256": retained[0]["receipt_sha256"]})
         if status["status"] == "captured":
             captured += 1
+            current_content.add(receipt["content_sha256"])
         else:
             pending.append(status)
 
@@ -249,5 +251,6 @@ def verify(st, rows):
     counts = {
         "manifest_len": len(rows), "captured": captured, "pending": len(pending),
         "identity": captured + len(pending) == len(rows), "pending_statuses": pending, "revised_rows": revised,
+        "content_sha256": sorted(current_content) if not problems and captured == len(rows) else None,
     }
     return problems, counts

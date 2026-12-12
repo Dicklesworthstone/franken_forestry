@@ -860,6 +860,29 @@ lot timing, `forecast due` reports null for both the deadline and overdue flag. 
 unchanged. Keep trials in disposable stores. The [forecast exercise](e2e/wp08_forecast_m0.sh)
 uses synthetic observations and a test signer. A successful registration alone cannot establish skill.
 
+The Python bootstrap registrar can check its forecast inputs against an existing Week-1 capture.
+As the `fforest-mirror` account, select a manifest covering the releases you want to verify. With
+the store root in `$root`, the chain in `$chain` and its information sets in `$info_dir`, run
+
+```bash
+inputs_dir="$(mktemp -d)" &&
+python3 -I tools/week1/capture.py --root "$root" --manifest "$manifest" \
+  --bootchain-inputs > "$inputs_dir/contents.json" &&
+python3 -I tools/bootchain/bootchain.py verify --chain "$chain" --info-dir "$info_dir" \
+  --bd115-receipts "$inputs_dir/contents.json"
+```
+
+`--bootchain-inputs` reads the store without fetching. It rehashes objects and emits a sorted,
+deduplicated array of **current captured content** hashes. Pending releases or damaged records
+return diagnostics and a nonzero exit. The same array works with `archive-drill --bd115-receipts`.
+Keep the array with the corresponding chain and source evidence. Later exports can change when
+a publisher revises a release. The array checks membership only. Proving availability at forecast
+time still requires a witness.
+
+To try the handoff without publisher access, run
+`python3 -I -m unittest discover -s tools/week1 -k BootstrapInputsTests -v`. This captures three
+fixture sources on loopback and checks the frozen chain and archive results.
+
 Run `python3 -I planning/tools/m0_inventory.py` from the repository root with Python 3.11 or later for a
 read-only JSON inventory. It reports M0 commands by family and kind, lists locked names and highlights
 prepare, admin and commit operations. See `known_ingest_effects` for output files and possible CAS writes.

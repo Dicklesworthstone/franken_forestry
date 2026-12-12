@@ -6,7 +6,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
 ## Verify saved inventory evidence on 2026-12-12
 
 - [x] Check the live queue, M0 interfaces, measurement registry and CELL-EVID append path.
-- [ ] **ff-wp-05-5uf.14** Make the CLI verify the observations behind a cut.
+- [x] **ff-wp-05-5uf.14** Verify the observations behind a cut in `44a9137`.
   - [x] Run the new tests on `eaf4870`. Discard the first storage-incompatible
     attempt on trj. On vmi1227854 job `30150186026139967`, all five failed.
     The old CLI accepted missing and wrong-schema bodies, allowed a same-time
@@ -25,8 +25,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Run all CLI targets on vmi1152480. Job `30150186026139970` recovered at exit 0,
     with terminal acknowledgement and source release. All 113 passed, including 36 forest
     tests and both stand example tests. Neither recovered job supplied a per-file receipt.
-  - [ ] Retain the output and run all static gates including artifact and closure verification.
-  - [ ] Verify the tracker export and the closure against the committed history.
+  - [x] Verify the BLAKE3 name of the [retained output](../docs/delivery/artifacts/b741c1c8150788971f4d00395c450cedca7428e18d72704c8b4010a07b0c653a)
+    and close .14. Check the three working source hashes against the commit.
+  - [x] Verify the exported tracker after closure. B3 has zero problems across 690 issues.
+    There are 72 closed, 614 open, three in progress, one blocked, no cycles and no ready issues.
+    The 18 static checks including artifact and close-reason checks run against the closure commit.
 
 ## Connect the geometry lift to verification on 2026-12-12
 

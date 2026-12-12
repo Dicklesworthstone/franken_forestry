@@ -1,0 +1,140 @@
+ff-wp-05-5uf.14  Rebuild the inventory from visible CELL-EVID bodies.
+Base eaf4870a5df53241a8bc422749254d923520a794 with the test file below overlaid.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --test forest_verbs process_evidence_ -- --nocapture
+RCH vmi1227854 job 30150186026139967 exit 101, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+test result: FAILED. 0 passed; 5 failed; 0 ignored; 0 measured; 31 filtered out; finished in 0.24s
+test process_evidence_batch_enforces_the_single_item_guards_before_any_append ... FAILED
+test process_evidence_equal_clock_cannot_invalidate_prior_cut ... FAILED
+test process_evidence_cut_rejects_a_valid_cas_object_with_the_wrong_schema ... FAILED
+test process_evidence_loss_blocks_inventory_and_compilation_on_the_affected_cut ... FAILED
+test process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair ... FAILED
+Candidate 44a91371ea64be1cf45e20d0ce93209ddee22452 tested as the same base with the three Rust files below overlaid.
+sha256 ae6277188dbf662929e18b6efbbe62c2d54bcaf18f56ef14a90d73b4f3a71258 crates/fforest-cli/src/forest.rs
+sha256 4b301f4b99008df923baa0e7aecf6ec45fcb0d849fd4b345bad2b6bb9d100e72 crates/fforest-cli/tests/forest_verbs.rs
+sha256 200dc2b65c252be2e11044f20246551c70ee5a8f90341d709c30319b204d62c5 crates/fforest-cli/src/forest/physical.rs
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --all-targets --no-fail-fast -- --nocapture
+RCH vmi1152480 job 30150186026139970 exit 0, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.76s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.69s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.99s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.40s
+test data::exchange::tests::allowlist_exact ... ok
+test data::exchange::tests::agent_330_exchange_unchanged ... ok
+test data::exchange::tests::adapters_promote_withdraw ... ok
+test data::exchange::tests::atomic_install_crash ... ok
+test data::exchange::tests::exact_retry_same_receipt ... ok
+test data::exchange::tests::cas_checks_via_s0 ... ok
+test data::exchange::tests::listed_from_crossings_toml ... ok
+test data::exchange::tests::datasrc_decode_conservation ... ok
+test data::exchange::tests::pin_mismatch_518_exchange_unchanged ... ok
+test data::exchange::tests::lb1_promote_for_bd131 ... ok
+test data::exchange::tests::main_recheck_on_open_218 ... ok
+test data::exchange::tests::dictionary_scan_before_install ... ok
+test data::exchange::tests::mill_universe_2county_promotes ... ok
+test data::exchange::tests::notice_decode_recompute ... ok
+test data::exchange::tests::corpus_decode_and_roots ... ok
+test data::exchange::tests::symlink_not_followed ... ok
+test data::exchange::tests::tamper_218_exchange_unchanged ... ok
+test data::exchange::tests::datatomb_chain ... ok
+test data::exchange::tests::unlisted_format_522_exchange_unchanged ... ok
+test data::exchange::tests::verbs_rows_promote_withdraw ... ok
+test data::exchange::tests::receipt_layout_and_checks ... ok
+test data::exchange::tests::snap_listed_and_digest_checked ... ok
+test data::exchange::tests::presale_listed_and_decoded ... ok
+test data::tests::adapters_all_ten ... ok
+test data::tests::catalog_role_aliases_and_product_methods ... ok
+test data::tests::catalog_role_is_validated_before_reading_the_registry ... ok
+test data::exchange::tests::snap_decode_snapshot_id_218 ... ok
+test data::tests::corpus_build_m0_sync ... ok
+test data::tests::catalog_sourcerow_fields ... ok
+test data::tests::leaves_via_generated_bin ... ok
+test data::tests::m0_stdout_is_p8 ... ok
+test data::tests::quarantine_custody_input_330 ... ok
+test data::tests::quarantine_no_cap_flags ... ok
+test data::tests::resolver_list_domain_filter ... ok
+test data::tests::ingest_result_line_218 ... ok
+test data::tests::resolver_mixed_domains_262 ... ok
+test data::tests::role_by_effective_uid ... ok
+test data::tests::snapshot_agent_330_zero_bytes ... ok
+test data::tests::resolver_list_fields ... ok
+test data::tests::snapshot_mirror_principal_human ... ok
+test data::tests::verbs_rows_resolver_leaves ... ok
+test data::tests::verify_rejects_both_selectors_and_custody ... ok
+test verbs::generated::parser::tests::discovery_effects_follow_the_declared_kind ... ok
+test verbs::generated::parser::tests::invalid_environment_only_matters_when_world_fallback_is_used ... ok
+test data::exchange::tests::verbatim_over_cap_264 ... ok
+test data::exchange::tests::withdraw_appends_then_moves ... ok
+test data::tests::verbs_rows_all_ten ... ok
+test data::exchange::tests::prop_refusal_never_mutates_exchange ... ok
+test data::exchange::tests::withdrawn_open_275 ... ok
+test data::exchange::tests::membership_only_formats ... ok
+test data::exchange::tests::withdraw_source_closure ... ok
+test data::exchange::tests::prop_promote_idempotent ... ok
+test data::exchange::tests::prop_order_independent ... ok
+test growth_contrast_h_cal_zero_without_holdout_record ... ok
+test inventory_drain_against_opening_stock_over_5y ... ok
+test growth_contrast_uses_latest_holdout_record ... ok
+test async_verbs_take_wait_and_async ... ok
+test growth_envelope_fields_present ... ok
+test inventory_voi_locked_before_m2_322 ... ok
+test may_not_set_site_index_621 ... ok
+test async_job_rows_default_timeout_30 ... ok
+test mcp_subclusters_7_each ... ok
+test next_actions_after_143_suggests_treatments ... ok
+test forest_growth_family_show_redacts_sealed_members_and_paginates ... ok
+test growth_project_rejects_priced_currency ... ok
+test process_evidence_batch_enforces_the_single_item_guards_before_any_append ... ok
+test growth_fit_persists_fit_receipt_in_cas ... ok
+test reconcile_chain_mill_refused_110 ... ok
+test regime_envelope_fields_present ... ok
+test regime_real_world_refused_308 ... ok
+test regime_search_row_async_job ... ok
+test search_4097_refused_139 ... ok
+test search_freeze_before_holdout ... ok
+test search_holdout_seed_blake3_seed_root_holdout ... ok
+test search_incumbent_retained ... ok
+test search_race_keeps_quarter_then_half_ties_by_id ... ok
+test search_spec_draws_98816 ... ok
+test stand_type_and_class_take_class_key ... ok
+test verbs_toml_forest_row_values ... ok
+test verbs_toml_rows_forest_21 ... ok
+test process_evidence_cut_rejects_a_valid_cas_object_with_the_wrong_schema ... ok
+test process_evidence_equal_clock_cannot_invalidate_prior_cut ... ok
+Rebuilt cut 13c6d3ebecc6f402b84522fbcc46906d960939f7116b4d8e5ee108ae49f79949 from two committed CELL-EVID records. The preview matched and the stale cut was refused.
+Two events sharing one verified CAS body. Both stand reads refused its loss and matched after repair.
+test process_rotations_replay_committed_cuts_and_successor_stock ... ok
+test process_assimilation_reproduces_the_committed_cut ... ok
+test process_evidence_loss_blocks_inventory_and_compilation_on_the_affected_cut ... ok
+test process_projection_and_explanation_use_the_same_physical_run ... ok
+test inventory_verbs_append_evidence_to_cell_evid ... ok
+test process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair ... ok
+test process_production_uses_pinned_cards_and_replays_after_registry_change ... ok
+test built_verbs_exposes_all_57_wired_m0_leaves_and_keeps_locked_rows_absent ... ok
+test claim_absence_refclass_and_support_verbs ... ok
+test claim_show_parity_views_card_alias_world_aoa_and_g_exec_redaction ... ok
+test substrate_all_five_read_verbs_inspect_live_registries ... ok
+test units_all_seven_m0_verbs_and_raw_factor_109_refusal ... ok
+test substrate_card_and_ask_m0_verbs_end_to_end ... ok
+test forecast_m0_adapters_call_verbs ... ok
+test cas_get_and_verify_return_canonical_results_without_writes ... ok
+test generated_help_exposes_built_commands_and_omits_unavailable_names ... ok
+test ledger_verification_checks_retained_evidence_and_never_repairs_it ... ok
+test cas_payload_budget_and_corruption_have_distinct_failures ... ok
+test empty_store_inspection_does_not_provision_a_ledger_or_cas ... ok
+test missing_requested_cas_root_is_dangling_but_missing_child_is_corruption ... ok
+test malformed_arguments_refuse_before_any_store_access ... ok
+test offline_committed_fixture_is_readable_without_recovery_or_tail_changes ... ok
+test world_binding_uses_valid_selection_and_requires_explicit_real ... ok
+test selected_world_is_checked_against_stored_identity_in_every_cell ... ok
+test selectors_preserve_complete_world_metadata_from_committed_headers ... ok
+test handlers::replay_adapter ... ok
+test handlers::ledger_own_adapters ... ok
+test cas_byte_windows_verify_all_leaves_and_keep_absolute_offsets ... ok
+test handlers::bundle_verify_adapter ... ok
+test refuse_mismatched_openings_horizons_and_units ... ok
+test value_saved_rotations_and_change_one_product_quote ... ok
+The old and updated processes used the same regression tests.
+Fresh CLI processes on a disposable store, with controlled clocks and a storage test marker.
+The checks cover canonical growth event bodies and their visibility. No verification of linked field files, regenerated ensemble, real host admission or release claim.

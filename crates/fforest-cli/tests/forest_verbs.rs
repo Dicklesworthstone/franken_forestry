@@ -806,19 +806,29 @@ fn process(dir: &TestDir, argv: &[&str], world: &str) -> Output {
 }
 
 fn process_at(dir: &TestDir, argv: &[&str], world: &str, clock: &str) -> Output {
+    let marker = Digest32([0xee; 32]).to_hex();
+    process_with_storage(dir, argv, world, clock, Some(&marker))
+}
+
+fn process_with_storage(
+    dir: &TestDir,
+    argv: &[&str],
+    world: &str,
+    clock: &str,
+    marker: Option<&str>,
+) -> Output {
     let args = ["forest"]
         .into_iter()
         .chain(argv.iter().copied())
         .chain(["--store", dir.str(), "--world", world, "--json"])
         .map(str::to_owned)
         .collect::<Vec<_>>();
-    let marker = Digest32([0xee; 32]).to_hex();
     let out = fforest_runtime::run_subprocess_with_env(
         Path::new(env!("CARGO_BIN_EXE_fforest")),
         &args,
         None,
         &[
-            ("FFOREST_STORAGE_EVIDENCE", Some(marker.as_str())),
+            ("FFOREST_STORAGE_EVIDENCE", marker),
             ("FFOREST_LEDGER_CLOCK_US", Some(clock)),
             ("FFOREST_PRINCIPAL", None),
             ("FFOREST_CARDS", None),
@@ -849,6 +859,39 @@ fn store_contents(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
         }
     }
     contents
+}
+
+#[test]
+fn process_unwritable_evidence_leaves_no_tally_cut_or_cas_payload() {
+    let dir = TestDir::new("no-evidence-writer");
+    setup_store(&dir);
+    let prior = successful(process(
+        &dir,
+        &["inventory", "cut", "--as-of", "1767225599000000"],
+        SIM_WORLD,
+    ));
+    let file = dir.path().join("plot.json");
+    fs::write(
+        &file,
+        br#"{"CruisePlot":{"design":{"Cruise":{"plot_ac":0.0625,"points":1,"prism_baf":null}},"tally":[[]]}}"#,
+    )
+    .unwrap();
+    let mut args = vec![
+        "inventory",
+        "assimilate",
+        "--cut",
+        prior.get("evidence_cut").unwrap().as_str().unwrap(),
+        "--evidence",
+        file.to_str().unwrap(),
+    ];
+    let before = store_contents(dir.path());
+    let call =
+        |args: &[&str]| process_with_storage(&dir, args, SIM_WORLD, "1767225600000000", None);
+    assert_refusal(&call(&args), 245, 5);
+    assert_eq!(store_contents(dir.path()), before);
+    args.push("--dry-run");
+    successful(call(&args));
+    assert_eq!(store_contents(dir.path()), before);
 }
 
 #[test]

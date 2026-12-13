@@ -5,7 +5,6 @@ use fforest_growth::{
     cards::GrowthValidity,
     inventory::{
         assimilate::{R1RegenConfig, regenerate_r1_from_tally},
-        measurements::CruiseTally,
         obs::{CruiserBias, DbhSdIn},
     },
     regen::{PlantingEvidence, SurvivalRow, SurvivalTable},
@@ -598,9 +597,43 @@ fn cruise_opening(
     Ok((slab, CruiseSource { record, summary }))
 }
 
+// Expand the shorthand before hashing the opening. A retained tally and
+// the same explicit points must define the same belief and physical run.
+fn expand_cruise(base: &Path, doc: &mut Value, events: &CutEvents) -> Result<(), Failure> {
+    let Some(source) = doc.get("cruise") else {
+        return Ok(());
+    };
+    if source.get("tally").is_some() || doc.get("trees").is_some() {
+        return Ok(());
+    }
+    canonical::require_fields(source, &["cohort_year", "record"]).map_err(bad)?;
+    let record: Digest32 = read(source, "record")?;
+    let (_, expected) = events
+        .active_cruises
+        .get(&record)
+        .ok_or_else(|| bad("expected an active CruisePlot record in the selected cut"))?;
+    let bytes = stored_tally(base, expected.0)?.ok_or_else(|| {
+        Failure::refused(
+            217,
+            6,
+            "no retained cruise tally, supply the original tally on the stand",
+        )
+    })?;
+    // parse_p8_value rejects noncanonical bytes. cruise_opening checks
+    // the digest against the selected record before regenerating any tree.
+    let rows = parse_p8_value(&bytes)?;
+    if let Value::Object(fields) = doc
+        && let Some((_, Value::Object(cruise))) = fields.iter_mut().find(|(k, _)| k == "cruise")
+    {
+        cruise.push(("tally".into(), rows));
+    }
+    Ok(())
+}
+
 fn opening(
+    base: &Path,
     stand: StandId,
-    doc: &Value,
+    doc: &mut Value,
     world: &WorldKind,
     cut: &EvidenceCut,
     events: &CutEvents,
@@ -641,6 +674,7 @@ fn opening(
     {
         return Err(bad("stand, cut and growth boundary must match"));
     }
+    expand_cruise(base, doc, events)?;
     let raw = canonical::encode(doc).map_err(bad)?;
     let digest = Digest32::derive("fforest.forest.opening", &raw);
     let (opening_slab, cruise) = match (doc.get("trees"), doc.get("cruise")) {
@@ -719,7 +753,7 @@ pub(super) fn inventory(
     let mut same_cut: Option<(EvidenceCut, CutEvents)> = None;
     let mut assigned = BTreeSet::new();
     for id in ids {
-        let doc = match stand_doc(base, &id) {
+        let mut doc = match stand_doc(base, &id) {
             Ok(d) => d,
             Err(e) if stand.is_none() && e.code == Some(217) => {
                 missing.push(id);
@@ -734,7 +768,7 @@ pub(super) fn inventory(
             None => same_cut.insert(read_cut(base, cut_id, world)?),
         };
         let Opening { input, cruise, .. } =
-            opening(id.clone(), &doc, world, cut, events, &landbase)?;
+            opening(base, id.clone(), &mut doc, world, cut, events, &landbase)?;
         let slab = &input.opening_slab;
         let key = &slab.keys()[0];
         let density = slab
@@ -801,7 +835,7 @@ pub(super) fn run(
     cut_id: EvidenceCutId,
     request: Option<(u16, PhysicalCurrency)>,
 ) -> Result<Run, Failure> {
-    let (stand, doc) = select(base, args, cut_id)?;
+    let (stand, mut doc) = select(base, args, cut_id)?;
     let (cut, events) = read_cut(base, cut_id, &world)?;
     let landbase = fforest_landbase::load(
         &read_input(&base.join("forest/landbase.lb1"))?,
@@ -813,7 +847,7 @@ pub(super) fn run(
         year,
         digest,
         cruise,
-    } = opening(stand, &doc, &world, &cut, &events, &landbase)?;
+    } = opening(base, stand, &mut doc, &world, &cut, &events, &landbase)?;
     let class = input.class_key.clone();
     let spec = if request.is_some() {
         let id = args.required("--regime")?;

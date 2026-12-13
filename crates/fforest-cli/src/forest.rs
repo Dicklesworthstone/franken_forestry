@@ -30,6 +30,7 @@ use fforest_growth::inventory::belief::{
     reject_projection_as_evidence,
 };
 use fforest_growth::inventory::contrast::PhysicalCurrency;
+use fforest_growth::inventory::measurements::{CruiseTally, validate_design};
 use fforest_growth::inventory::reconcile::{ChainLink, parse_chain};
 use fforest_growth::inventory::rollforward::{DrainRow, RollForward, drain_by_age_product};
 use fforest_growth::state::{Design, Period};
@@ -601,7 +602,7 @@ pub fn append_evidence_log_to_cell_evid(
         .head()?
         .unwrap_or_else(|| CommittedHead::genesis(CELL_EVID));
     let batch = prepare_batch(head, log, recorded, &BTreeMap::new())?;
-    batch.publish(store_dir, &mut journal)?;
+    batch.publish(store_dir, &mut journal, || Ok(()))?;
     Ok(batch.digests)
 }
 
@@ -672,7 +673,16 @@ fn prepare_batch(
 }
 
 impl PreparedBatch {
-    fn publish(&self, base: &Path, journal: &mut CellJournal) -> Result<(), Failure> {
+    fn publish(
+        &self,
+        base: &Path,
+        journal: &mut CellJournal,
+        stage_inputs: impl FnOnce() -> Result<(), Failure>,
+    ) -> Result<(), Failure> {
+        // A read-only or unsupported store must refuse before even an
+        // unreferenced cut, tally or CAS object can become visible.
+        journal.check_write_admission()?;
+        stage_inputs()?;
         let mut cas = CasStore::open(base)?;
         for (body, record) in self.bodies.iter().zip(&self.records) {
             if cas.put_bytes(body)?.root != record.body {
@@ -712,7 +722,7 @@ pub fn supersede_evidence_in_cell_evid(
     let corrections = BTreeMap::from([(id, supersedes_record)]);
     events.check_targets(&corrections)?;
     let batch = prepare_batch(head, &log, recorded, &corrections)?;
-    batch.publish(store_dir, &mut journal)?;
+    batch.publish(store_dir, &mut journal, || Ok(()))?;
     Ok(batch.digests[0])
 }
 
@@ -1135,7 +1145,37 @@ pub(crate) fn run_inventory_cut(args: &Invocation) -> Result<Value, Failure> {
     Ok(env.to_value())
 }
 
-fn evidence_item(item: &Value) -> Result<Evidence, Failure> {
+// A TallyRef is the plain BLAKE3 of P-8 points, distinct from the CAS
+// root of a journal body. Only a verified observation can select this file.
+fn stored_tally(base: &Path, digest: Digest32) -> Result<Option<Vec<u8>>, Failure> {
+    let forest = base.join("forest");
+    let dir = forest.join("tallies");
+    let file = dir.join(format!("{}.json", digest.to_hex()));
+    for path in [&forest, &dir] {
+        match fs::symlink_metadata(path) {
+            Ok(m) if m.is_dir() => {}
+            Ok(_) => return Err(Failure::refused(218, 8, "unsafe cruise tally path")),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(Failure::io(e.to_string())),
+        }
+    }
+    match fs::symlink_metadata(&file) {
+        Ok(m) if m.is_file() => read_input(&file).map(Some),
+        Ok(_) => Err(Failure::refused(
+            218,
+            8,
+            "expected a regular cruise tally file",
+        )),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(Failure::io(e.to_string())),
+    }
+}
+
+fn evidence_item(
+    item: &Value,
+    world: &WorldKind,
+    tallies: &mut BTreeMap<Digest32, Vec<u8>>,
+) -> Result<Evidence, Failure> {
     match item.get("kind").and_then(Value::as_str) {
         Some("Projection" | "CachedProjection" | "TreeListProjection" | "YieldTable") => {
             return Err(Failure::from(reject_projection_as_evidence(
@@ -1150,8 +1190,40 @@ fn evidence_item(item: &Value) -> Result<Evidence, Failure> {
         }
         _ => {}
     }
-    let ev = Evidence::from_value(item)
-        .map_err(|e| Failure::refused(218, 8, format!("malformed Evidence item: {e}")))?;
+    // Accept points only at the Sim input boundary. The journal still sees
+    // ordinary FMT-BELIEF-1 evidence, including for Supersede and previews.
+    let malformed = |e| Failure::refused(218, 8, format!("malformed Evidence item: {e}"));
+    let ev = if let Some(plot) = item.get("CruisePlot")
+        && let Some(rows @ Value::Array(_)) = plot.get("tally")
+    {
+        if !matches!(world, WorldKind::Sim { .. }) {
+            return Err(Failure::refused(218, 8, "inline cruise points require Sim"));
+        }
+        canonical::require_fields(item, &["CruisePlot"]).map_err(malformed)?;
+        canonical::require_fields(plot, &["design", "tally"]).map_err(malformed)?;
+        let design =
+            Design::from_value(plot.get("design").expect("required")).map_err(malformed)?;
+        validate_design(&design)?;
+        let Design::Cruise { points, .. } = design else {
+            return Err(Failure::refused(218, 8, "expected a cruise design"));
+        };
+        let tally = CruiseTally::from_value(rows).map_err(malformed)?;
+        let bytes = tally.to_p8_bytes()?;
+        if tally.points.len() != usize::from(points)
+            || bytes != canonical::encode(rows).map_err(malformed)?
+        {
+            return Err(Failure::refused(
+                218,
+                8,
+                "expected canonical points matching the cruise design",
+            ));
+        }
+        let id = tally.content_digest()?;
+        tallies.entry(id.0).or_insert(bytes);
+        Evidence::CruisePlot { design, tally: id }
+    } else {
+        Evidence::from_value(item).map_err(malformed)?
+    };
     ev.validate().map_err(Failure::from)?;
     Ok(ev)
 }
@@ -1182,16 +1254,21 @@ pub(crate) fn run_inventory_assimilate(args: &Invocation) -> Result<Value, Failu
 
     let mut log = EvidenceLog::new();
     let mut corrections = BTreeMap::new();
+    let mut tallies = BTreeMap::new();
     for item in val.as_array().unwrap_or_else(|| std::slice::from_ref(&val)) {
         if item.get("kind").and_then(Value::as_str) == Some("Supersede") {
             canonical::require_fields(item, &["kind", "replacement", "supersedes"])
                 .map_err(|e| Failure::refused(218, 8, format!("invalid correction: {e}")))?;
             let target = Digest32::from_value(item.get("supersedes").expect("required"))
                 .map_err(|e| Failure::refused(218, 8, format!("invalid supersedes digest: {e}")))?;
-            let id = log.push(evidence_item(item.get("replacement").expect("required"))?);
+            let id = log.push(evidence_item(
+                item.get("replacement").expect("required"),
+                &world,
+                &mut tallies,
+            )?);
             corrections.insert(id, target);
         } else {
-            log.push(evidence_item(item)?);
+            log.push(evidence_item(item, &world, &mut tallies)?);
         }
     }
 
@@ -1221,16 +1298,28 @@ pub(crate) fn run_inventory_assimilate(args: &Invocation) -> Result<Value, Failu
     let batch = prepare_batch(head, &log, recorded, &corrections)?;
     all_digests.extend_from_slice(&batch.digests);
     let new_cut = EvidenceCut::from_event_digests(recorded.hi, prior.landbase, &all_digests);
+    // Check every conflict before publishing any part of a mixed batch.
+    for (&digest, bytes) in &tallies {
+        if let Some(prior) = stored_tally(&base, digest)?
+            && prior != *bytes
+        {
+            return Err(Failure::refused(218, 8, "conflicting saved cruise tally"));
+        }
+    }
     if !dry_run {
-        persist(
-            &base,
-            "cuts",
-            &new_cut.id.0.to_hex(),
-            &fmt_belief::encode(&new_cut)?,
-        )?;
         // A losing writer can leave an unreferenced file. read_cut checks the
         // journal, so it cannot turn that file into a committed observation.
-        batch.publish(&base, &mut journal)?;
+        batch.publish(&base, &mut journal, || {
+            for (digest, bytes) in tallies {
+                persist(&base, "tallies", &digest.to_hex(), &bytes)?;
+            }
+            persist(
+                &base,
+                "cuts",
+                &new_cut.id.0.to_hex(),
+                &fmt_belief::encode(&new_cut)?,
+            )
+        })?;
     }
 
     let payload = obj([

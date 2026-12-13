@@ -37,6 +37,252 @@ fn fixed(points: u16) -> Design {
     }
 }
 
+fn measured_plot(design: Design, rows: &Value) -> Value {
+    obj([(
+        "CruisePlot",
+        obj([("design", design.to_value()), ("tally", rows.clone())]),
+    )])
+}
+
+#[test]
+fn process_inline_cruise_preserves_the_digest_only_record_and_cut() {
+    let dir = TestDir::new("inline-cruise");
+    setup_store(&dir);
+    let prior = successful(process(
+        &dir,
+        &["inventory", "cut", "--as-of", "1767225599000000"],
+        SIM_WORLD,
+    ));
+    let file = dir.path().join("input.json");
+    let run = |item: Value, preview: bool| {
+        fs::write(&file, canonical::encode(&item).unwrap()).unwrap();
+        let before = store_contents(dir.path());
+        let mut args = vec![
+            "inventory",
+            "assimilate",
+            "--cut",
+            prior.get("evidence_cut").unwrap().as_str().unwrap(),
+            "--evidence",
+            file.to_str().unwrap(),
+        ];
+        if preview {
+            args.push("--dry-run");
+        }
+        let out = process_at(&dir, &args, SIM_WORLD, "1767225600000000");
+        if preview || out.exit != 0 {
+            assert_eq!(store_contents(dir.path()), before);
+        }
+        assert_eq!(out.exit, 0, "{}", String::from_utf8_lossy(&out.stdout));
+        successful(out)
+    };
+    let rows = tally("10", true);
+    let expected = run(plot(fixed(3), &rows), true);
+    let input = measured_plot(fixed(3), &rows);
+    let preview = run(input.clone(), true);
+    assert_eq!(preview, expected);
+    let committed = run(input, false);
+    assert_eq!(records(&committed), records(&preview));
+    assert_eq!(committed.get("evidence_cut"), preview.get("evidence_cut"));
+    let digest = CruiseTally::from_value(&rows)
+        .unwrap()
+        .content_digest()
+        .unwrap();
+    let saved = dir
+        .path()
+        .join(format!("forest/tallies/{}.json", digest.0.to_hex()));
+    assert_eq!(fs::read(saved).unwrap(), canonical::encode(&rows).unwrap());
+    eprintln!(
+        "Measured tally {} record {:?} cut {:?}",
+        digest.0.to_hex(),
+        records(&committed)[0],
+        committed.get("evidence_cut")
+    );
+}
+
+fn retained(cut: &Value, year: i32, record: &Value) -> Value {
+    let Value::Object(mut fields) = document(cut, year, record, &Value::Null) else {
+        unreachable!()
+    };
+    let (_, Value::Object(source)) = fields.iter_mut().find(|(k, _)| k == "cruise").unwrap() else {
+        unreachable!()
+    };
+    source.retain(|(key, _)| key != "tally");
+    obj(fields)
+}
+
+#[test]
+fn process_retained_cruise_replays_only_the_selected_record() {
+    let dir = TestDir::new("retained-cruise");
+    setup_store(&dir);
+    let forest = dir.path().join("forest");
+    let save = |doc: Value| {
+        fs::write(
+            forest.join("stands/S1.json"),
+            canonical::encode(&doc).unwrap(),
+        )
+        .unwrap()
+    };
+    let show = || {
+        process(
+            &dir,
+            &[
+                "inventory",
+                "show",
+                "--stand",
+                "S1",
+                "--quantity",
+                "tpa,ba,vol",
+                "--support",
+                "stand",
+            ],
+            SIM_WORLD,
+        )
+    };
+    let start = successful(process(
+        &dir,
+        &["inventory", "cut", "--as-of", "1767225599000000"],
+        SIM_WORLD,
+    ));
+    let rows = tally("10", true);
+    let larger = tally("14", true);
+    let inline = measured_plot(fixed(3), &rows);
+    let first = append(
+        &dir,
+        &start,
+        Value::Array(vec![inline.clone(), plot(fixed(3), &larger), inline]),
+        "1767225600000000",
+    );
+    let cut = first.get("evidence_cut").unwrap();
+    let ids = records(&first);
+    assert_ne!(ids[0], ids[2]);
+    let saved = fs::read_dir(forest.join("tallies"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect::<Vec<_>>();
+    assert_eq!(saved.len(), 1);
+    // The digest-only record has no points on disk yet.
+    save(retained(cut, 2026, &ids[1]));
+    assert_refusal(&show(), 217, 6);
+    save(document(cut, 2026, &ids[1], &larger));
+    let explicit = successful(show());
+    // An explicit mismatch must not fall back to the retained data.
+    save(document(cut, 2026, &ids[0], &larger));
+    assert_refusal(&show(), 218, 8);
+    save(retained(cut, 2026, &ids[0]));
+    let original = successful(show());
+    assert_eq!(quantity(measured(&original), 0), 16.0);
+
+    let next = append(
+        &dir,
+        &first,
+        obj([
+            ("kind", Value::str("Supersede")),
+            ("replacement", measured_plot(fixed(3), &larger)),
+            ("supersedes", ids[0].clone()),
+        ]),
+        "1798761600000000",
+    );
+    let later = next.get("evidence_cut").unwrap();
+    assert_eq!(successful(show()), original);
+    save(retained(later, 2027, &ids[0]));
+    assert_refusal(&show(), 218, 8);
+    save(retained(later, 2027, &ids[2]));
+    assert_eq!(
+        quantity(measured(&successful(show())), 2),
+        quantity(measured(&original), 2)
+    );
+    save(retained(later, 2027, &records(&next)[0]));
+    let revised = successful(show());
+    assert_eq!(
+        quantity(measured(&revised), 1),
+        quantity(measured(&explicit), 1)
+    );
+    assert!(quantity(measured(&revised), 2) > quantity(measured(&original), 2));
+
+    // Losing one file cannot contaminate a different measurement.
+    fs::write(&saved[0], canonical::encode(&larger).unwrap()).unwrap();
+    assert_eq!(successful(show()), revised);
+    save(retained(cut, 2026, &ids[0]));
+    let before = store_contents(dir.path());
+    assert_refusal(&show(), 218, 8);
+    assert_eq!(store_contents(dir.path()), before);
+}
+
+#[test]
+fn process_inline_cruise_validates_the_batch_before_writing() {
+    let dir = TestDir::new("tally-preflight");
+    setup_store(&dir);
+    let start = successful(process(
+        &dir,
+        &["inventory", "cut", "--as-of", "1767225599000000"],
+        SIM_WORLD,
+    ));
+    let cut = start.get("evidence_cut").unwrap().as_str().unwrap();
+    let file = dir.path().join("batch.json");
+    let rows = tally("10", true);
+    let check = |bad: Value, preview: bool, code, exit| {
+        let batch = Value::Array(vec![measured_plot(fixed(3), &rows), bad]);
+        fs::write(&file, canonical::encode(&batch).unwrap()).unwrap();
+        let mut args = vec![
+            "inventory",
+            "assimilate",
+            "--cut",
+            cut,
+            "--evidence",
+            file.to_str().unwrap(),
+        ];
+        if preview {
+            args.push("--dry-run");
+        }
+        let before = store_contents(dir.path());
+        assert_refusal(&process(&dir, &args, SIM_WORLD), code, exit);
+        assert_eq!(store_contents(dir.path()), before);
+    };
+    let larger = tally("14", true);
+    let mut unsorted = rows.clone();
+    if let Value::Array(points) = &mut unsorted
+        && let Value::Array(trees) = &mut points[2]
+    {
+        trees[0] = larger.as_array().unwrap()[2].as_array().unwrap()[0].clone();
+    }
+    check(measured_plot(fixed(2), &rows), false, 218, 8);
+    check(measured_plot(fixed(3), &unsorted), false, 218, 8);
+    check(
+        measured_plot(
+            Design::Cruise {
+                plot_ac: None,
+                prism_baf: None,
+                points: 3,
+            },
+            &rows,
+        ),
+        false,
+        218,
+        8,
+    );
+    check(
+        obj([
+            ("kind", Value::str("Supersede")),
+            ("replacement", measured_plot(fixed(3), &larger)),
+            ("supersedes", Digest32([4; 32]).to_value()),
+        ]),
+        false,
+        217,
+        6,
+    );
+
+    let bad_id = CruiseTally::from_value(&larger)
+        .unwrap()
+        .content_digest()
+        .unwrap();
+    let path = dir.path().join("forest/tallies");
+    fs::create_dir_all(&path).unwrap();
+    fs::write(path.join(format!("{}.json", bad_id.0.to_hex())), b"[]").unwrap();
+    for preview in [true, false] {
+        check(measured_plot(fixed(3), &larger), preview, 218, 8);
+    }
+}
+
 fn append(dir: &TestDir, prior: &Value, events: Value, t: &str) -> Value {
     let file = dir.path().join("cruise.json");
     fs::write(&file, canonical::encode(&events).unwrap()).unwrap();

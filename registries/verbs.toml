@@ -1075,6 +1075,7 @@ action_class = ""
 worlds = ["sim", "replay", "shadow", "real"]
 caveats = [
   "Appends FMT-BELIEF-1 Evidence to CELL-EVID as Custom(501). Use --dry-run to preview. The result includes evidence_cut and payload.appended_records in input order.",
+  "In Sim, CruisePlot.tally can be a canonical array of points. A commit retains the points by digest. Use the returned record and cohort_year in the stand's cruise object. Digest-only inputs still work.",
   'To correct an observation, supply {"kind":"Supersede","replacement":<evidence>,"supersedes":"<record digest>"}. Use the digest from appended_records and the current cut. Earlier cuts stay readable.',
   "One canonical JSON array can mix additions and corrections. Each target must exist in the selected cut (217). A stale cut or repeated target refuses the batch (238).",
   "This command records evidence only. The ess object is empty. It does not regenerate projections.",

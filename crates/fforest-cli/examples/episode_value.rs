@@ -2,6 +2,8 @@
 //! requirements and exogenous continuation table fixed across quotes.
 #[path = "../../fforest-gym/examples/episode_cash/fixture.rs"]
 mod fixture;
+#[path = "episode_value/fleet.rs"]
+mod fleet;
 #[path = "../../fforest-gym/examples/episode_cash/guarded.rs"]
 mod guarded;
 #[path = "episode_value/impact.rs"]
@@ -27,6 +29,7 @@ use std::{error::Error, num::NonZeroU32};
 const USAGE: &str = "episode_value MODE CENTS_PER_TONNE
 episode_value --schedule CENTS_PER_TONNE ANNUAL_BPS FIRST_DAY SECOND_DAY
 episode_value --impact BASE_CENTS_PER_TONNE BASKET_TONNES ANNUAL_BPS FIRST_DAY SECOND_DAY
+episode_value --fleet CENTS_PER_TONNE TRUCKS QUEUE_MINUTES ANNUAL_BPS FIRST_DAY SECOND_DAY
 For both deliveries, give a price from 1 to 4294967295 cents per tonne.
 --settled pays both invoices and plants on time.
 --unpaid leaves both invoices open.
@@ -35,6 +38,10 @@ These three modes use zero discount. Paid invoices settle on day 61.
 --schedule plants on time and discounts at 0 to 10000 annual basis points (ACT/365 fixed).
 --impact applies the same schedule at five assumed market responses to the cut.
 Supply a basket of 1 to 4294967295 green tonnes. The response is uncalibrated.
+--fleet shares one 8-hour shift across the two lots in order. Give a nonnegative whole
+truck count and mill queue minutes per trip (both up to 4294967295). Each trip carries
+25 green tonnes, with 120 minutes driving and 30 loading. Unshipped wood stays in custody.
+Payment days follow the original lot order. Only delivered quantities can earn cash.
 For each invoice give a day from 1 (issue) to 730 (horizon), or open. Both are due on day 61.
 Sales show nominal cents. Policy values are synthetic whole-property present values in USD cents.
 Differences are harvest minus hold. Dates are Unix microseconds.";
@@ -58,6 +65,13 @@ fn main() -> Result<(), Box<dyn Error>> {
 }
 
 #[derive(Clone, Copy, PartialEq)]
+enum Sale {
+    Fixed,
+    Impact(NonZeroU32),
+    Fleet { trucks: u32, queue_minutes: u32 },
+}
+
+#[derive(Clone, Copy, PartialEq)]
 enum Case {
     Settled,
     Unpaid,
@@ -65,7 +79,7 @@ enum Case {
     Schedule {
         annual_bps: u16,
         days: [Option<u16>; 2],
-        basket: Option<NonZeroU32>,
+        sale: Sale,
     },
 }
 
@@ -89,9 +103,16 @@ fn parse(args: &[String]) -> Option<Request> {
         ("--unpaid", []) => Case::Unpaid,
         ("--pending-planting", []) => Case::PendingPlanting,
         _ => {
-            let (basket, terms) = match (mode.as_str(), rest) {
-                ("--schedule", _) => (None, rest),
-                ("--impact", [volume, terms @ ..]) => (Some(volume.parse().ok()?), terms),
+            let (sale, terms) = match (mode.as_str(), rest) {
+                ("--schedule", _) => (Sale::Fixed, rest),
+                ("--impact", [volume, terms @ ..]) => (Sale::Impact(volume.parse().ok()?), terms),
+                ("--fleet", [trucks, queue, terms @ ..]) => (
+                    Sale::Fleet {
+                        trucks: trucks.parse().ok()?,
+                        queue_minutes: queue.parse().ok()?,
+                    },
+                    terms,
+                ),
                 _ => return None,
             };
             let [bps, first, second] = terms else {
@@ -100,7 +121,7 @@ fn parse(args: &[String]) -> Option<Request> {
             Case::Schedule {
                 annual_bps: bps.parse().ok().filter(|r| *r <= 10_000)?,
                 days: [payment_day(first)?, payment_day(second)?],
-                basket,
+                sale,
             }
         }
     };
@@ -233,21 +254,31 @@ fn compare(request: Request) -> Result<Value, Box<dyn Error>> {
     let pending = request.case == Case::PendingPlanting;
     // The pair must share its opening setup, including the planting deadline.
     let deadline = if pending { 2_000 } else { 366 };
-    let (annual_bps, days, basket) = match request.case {
+    let (annual_bps, days, sale) = match request.case {
         Case::Schedule {
             annual_bps,
             days,
-            basket,
-        } => (Some(annual_bps), days, basket),
-        Case::Unpaid => (None, [None; 2], None),
-        Case::Settled | Case::PendingPlanting => (None, [Some(61); 2], None),
+            sale,
+        } => (Some(annual_bps), days, sale),
+        Case::Unpaid => (None, [None; 2], Sale::Fixed),
+        Case::Settled | Case::PendingPlanting => (None, [Some(61); 2], Sale::Fixed),
     };
     let rate = Ratio::new(i64::from(annual_bps.unwrap_or(0)), 10_000)?;
     let price = request.price.get();
     let hold = GuardedRun::with_sale(false, false, deadline, price, [None; 2], rate);
     let frozen = hold.frozen(true);
-    let harvest = GuardedRun::with_sale(true, !pending, deadline, price, days, rate);
-    if let (Some(volume), Some(bps)) = (basket, annual_bps) {
+    let mut harvest = GuardedRun::before_sale(true, !pending, deadline, rate);
+    if let Sale::Fleet {
+        trucks,
+        queue_minutes,
+    } = sale
+    {
+        let haul = fleet::deliver(&mut harvest.cash, price, days, trucks, queue_minutes)?;
+        let (comparison, _) = report(&harvest, &hold, &frozen, price, annual_bps)?;
+        return Ok(obj([("haul", haul), ("comparison", comparison)]));
+    }
+    guarded::sell_lots(&mut harvest.cash, price, days);
+    if let (Sale::Impact(volume), Some(bps)) = (sale, annual_bps) {
         return impact::evaluate(harvest, &hold, &frozen, price, volume, bps, days);
     }
     Ok(report(&harvest, &hold, &frozen, price, annual_bps)?.0)
@@ -320,7 +351,7 @@ mod tests {
         compare(parse(&args).unwrap()).unwrap()
     }
 
-    fn impact_run(args: &str) -> Value {
+    fn scenario(args: &str) -> Value {
         let args = args
             .split_whitespace()
             .map(String::from)
@@ -329,8 +360,105 @@ mod tests {
     }
 
     #[test]
+    fn one_more_queue_minute_can_strand_part_of_the_second_lot() {
+        let full = scenario("--fleet 300 43 10 1000 61 61");
+        let limited = scenario("--fleet 300 43 11 1000 61 61");
+        assert_eq!(full.get("comparison"), Some(&schedule("1000", "61", "61")));
+        let a = full.get("haul").unwrap();
+        let b = limited.get("haul").unwrap();
+        assert_eq!(a.get("ingress"), b.get("ingress"));
+        assert_ne!(a.get("custody"), b.get("custody"));
+        for (h, trips, min, cap, sent) in [(a, 3, 43, 3225, 3200), (b, 2, 64, 2150, 2150)] {
+            for (k, v) in [
+                ("trips_per_truck", trips),
+                ("minimum_trucks_for_cut", min),
+                ("capacity_tonnes", cap),
+                ("unused_tonnes", cap - sent),
+                ("delivered_tonnes", sent),
+                ("unsold_tonnes", 3200 - sent),
+            ] {
+                assert_eq!(h.get(k), Some(&Value::Int(v)), "{k}");
+            }
+        }
+        let remaining = b.get("on_hand").unwrap().as_array().unwrap();
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].get("tonnes"), Some(&Value::Int(1050)));
+        assert_ne!(remaining[0].get("origin"), remaining[0].get("lot"));
+        assert_eq!(
+            remaining[0].get("cut_at"),
+            Some(&fixture::day(0).to_value())
+        );
+        let comparison = limited.get("comparison").unwrap();
+        let sold = comparison.get("sales").unwrap().as_array().unwrap();
+        assert_eq!(sold.len(), 2);
+        assert_eq!(sold[0].get("received_cents"), Some(&Value::Int(480000)));
+        assert_eq!(sold[1].get("received_cents"), Some(&Value::Int(165000)));
+        assert_eq!(
+            comparison.get("outcome"),
+            Some(&Value::str("value_incomplete"))
+        );
+        assert_eq!(
+            comparison.get("guarded_difference_cents"),
+            Some(&Value::Null)
+        );
+    }
+
+    #[test]
+    fn a_truck_slot_never_creates_an_invoice_for_undelivered_wood() {
+        for (trucks, queue, tonnes, unsold, bills) in [
+            (0, 0, 0, 2, 0),
+            (43, 331, 0, 2, 0),
+            (1, 330, 25, 2, 1),
+            (32, 11, 1600, 1, 1),
+            (33, 11, 1650, 1, 2),
+        ] {
+            let args = format!("--fleet 300 {trucks} {queue} 0 open 730");
+            let out = scenario(&args);
+            let haul = out.get("haul").unwrap();
+            assert_eq!(haul.get("delivered_tonnes"), Some(&Value::Int(tonnes)));
+            if queue == 331 {
+                assert_eq!(haul.get("minimum_trucks_for_cut"), Some(&Value::Null));
+            }
+            let pair = out.get("comparison").unwrap();
+            let cut = pair.get("harvest").unwrap();
+            assert_eq!(cut.get("unsold_lots"), Some(&Value::Int(unsold)));
+            assert_eq!(cut.get("total_cents"), Some(&Value::Null));
+            let sales = pair.get("sales").unwrap().as_array().unwrap();
+            assert_eq!(sales.len(), bills);
+            let paid = (tonnes - 1600).max(0) * 300;
+            assert_eq!(
+                pair.get("operating_difference_cents"),
+                Some(&interval(paid - 700000, paid - 700000))
+            );
+            if let Some(first) = sales.first() {
+                assert_eq!(
+                    first.get("open_cents"),
+                    Some(&Value::Int(tonnes.min(1600) * 300))
+                );
+            }
+            if let Some(second) = sales.get(1) {
+                assert_eq!(second.get("paid_at"), Some(&fixture::day(730).to_value()));
+            }
+        }
+    }
+
+    #[test]
+    fn changing_payment_time_keeps_the_same_physical_replay() {
+        let first = scenario("--fleet 300 33 11 1000 61 open");
+        let second = scenario("--fleet 300 33 11 1000 730 61");
+        assert_eq!(first.get("haul"), second.get("haul"));
+        assert_ne!(first.get("comparison"), second.get("comparison"));
+        assert_eq!(first, scenario("--fleet 300 33 11 1000 61 open"));
+        let huge = scenario("--fleet 300 4294967295 0 1000 61 open");
+        assert_eq!(
+            huge.get("comparison"),
+            Some(&schedule("1000", "61", "open"))
+        );
+    }
+
+    #[test]
     fn impact_reverses_the_decision_through_both_actual_invoices() {
-        let result = impact_run("--impact 300 25600 1000 61 61");
+        let result = scenario("--impact 300 25600 1000 61 61");
         assert_eq!(result.get("ranking_reversal"), Some(&Value::Bool(true)));
         assert_eq!(result.get("delta_share"), Some(&Value::str("1/8")));
         let rows = result.get("members").unwrap().as_array().unwrap();
@@ -346,7 +474,7 @@ mod tests {
         ]) {
             assert_eq!(row.get("cents_per_tonne"), Some(&Value::Int(cents)));
             assert_eq!(row.get("outcome"), Some(&Value::str(winner)));
-            let direct = impact_run(&format!("--schedule {cents} 1000 61 61"));
+            let direct = scenario(&format!("--schedule {cents} 1000 61 61"));
             assert_eq!(row.get("comparison"), Some(&direct));
         }
         assert_eq!(
@@ -357,8 +485,8 @@ mod tests {
 
     #[test]
     fn late_and_open_payments_do_not_remove_wood_from_the_basket() {
-        let settled = impact_run("--impact 300 25600 1000 730 730");
-        let unpaid = impact_run("--impact 300 25600 1000 open 730");
+        let settled = scenario("--impact 300 25600 1000 730 730");
+        let unpaid = scenario("--impact 300 25600 1000 open 730");
         assert_eq!(settled.get("ranking_reversal"), Some(&Value::Bool(false)));
         assert_eq!(unpaid.get("ranking_reversal"), Some(&Value::Null));
         assert_eq!(
@@ -378,7 +506,7 @@ mod tests {
 
     #[test]
     fn price_floor_and_half_cent_do_not_create_a_paid_sale() {
-        let result = impact_run("--impact 1 3200 0 1 1");
+        let result = scenario("--impact 1 3200 0 1 1");
         assert_eq!(result.get("ranking_reversal"), Some(&Value::Null));
         let rows = result.get("members").unwrap().as_array().unwrap();
         assert_eq!(
@@ -623,6 +751,12 @@ mod tests {
             "--impact 300 1000 61 61",
             "--impact 300 25600 10001 61 61",
             "--impact 300 25600 1000 open 731",
+            "--fleet 300 43 10 1000 61",
+            "--fleet 300 43 10 1000 61 61 61",
+            "--fleet 300 -1 10 1000 61 61",
+            "--fleet 300 43 10.5 1000 61 61",
+            "--fleet 300 4294967296 10 1000 61 61",
+            "--fleet 300 43 4294967296 1000 61 61",
         ] {
             let args = input
                 .split_whitespace()

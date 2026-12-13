@@ -4,10 +4,10 @@
 
 use crate::fixture::{Run, at, control, day, evidence, forest, id, market};
 use fforest_core::{
-    ids::{ContractId, EvidenceRef, NodeRef},
+    ids::{ContractId, Digest32, EvidenceRef, LotId, NodeRef},
     kernelctl::KernelCtl,
     money::wide::DEFAULT_WORK_LIMIT,
-    units::{EvidenceClass, Ratio},
+    units::{EvidenceClass, MeasUnit, MeasuredQty, Ratio},
 };
 use fforest_growth::{
     cycle::{CycleClock, DatedStepContext},
@@ -43,39 +43,103 @@ pub(crate) fn settle_all_lots(run: &mut Run) {
 /// Each delivered lot has a separate measured contract. Only the optional
 /// payment events supply actual cash.
 pub(super) fn sell_lots(run: &mut Run, cents_per_tonne: u32, payment_days: [Option<u16>; 2]) {
-    if run.ingresses.is_empty() {
-        return;
+    sell_up_to(run, cents_per_tonne, payment_days, None).unwrap()
+}
+
+pub(super) fn tonnes(
+    market: &market::Fixture,
+    q: &MeasuredQty,
+) -> Result<i128, Box<dyn std::error::Error>> {
+    if q.unit() != MeasUnit(4)
+        || q.measurand() != &market.measure
+        || q.fraction().denominator().to_i128()? != 1
+    {
+        return Err("expected whole green tonnes on the harvest scale".into());
     }
-    assert_eq!(run.ingresses.len(), 1);
-    let ingress = &run.ingresses[0];
-    assert_eq!(ingress.lots().len(), payment_days.len());
+    Ok(q.fraction().numerator().to_i128()?)
+}
+
+/// One shift serves one harvest and one mill. Fill lots in ingress order.
+/// A split and its acceptance share an instant, in that replay order.
+pub(super) fn sell_up_to(
+    run: &mut Run,
+    cents_per_tonne: u32,
+    payment_days: [Option<u16>; 2],
+    fleet: Option<&TruckCapacity>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    if run.ingresses.is_empty() {
+        return Ok(());
+    }
+    let [ingress] = run.ingresses.as_slice() else {
+        return Err("expected one commercial harvest".into());
+    };
+    let lots = ingress.lots();
+    if lots.len() != payment_days.len()
+        || lots
+            .iter()
+            .any(|l| l.destination().outlet != lots[0].destination().outlet)
+    {
+        return Err("expected two lots for the same mill".into());
+    }
     let world = run.endpoint.basis.world.clone();
-    let delivery_events = ingress
-        .lots()
-        .iter()
-        .enumerate()
-        .map(|(index, lot)| {
-            let n = 200 + u8::try_from(index).unwrap() * 10;
-            CustodyEvent {
-                id: id(n),
+    let mut remaining = tonnes(
+        &run.market,
+        fleet.map_or(ingress.commercial_quantity(), TruckCapacity::total_capacity),
+    )?;
+    let mut delivery_events = Vec::new();
+    let mut deliveries = 0;
+    for (index, lot) in lots.iter().enumerate() {
+        if remaining == 0 {
+            break;
+        }
+        let n = 200 + u8::try_from(index)? * 10;
+        let stock = tonnes(&run.market, lot.quantity())?;
+        let shipped = stock.min(remaining);
+        let delivered = if shipped == stock {
+            lot.lot()
+        } else {
+            let LotId(Digest32(parent)) = lot.lot();
+            let mut key = parent.to_vec();
+            key.extend_from_slice(&shipped.to_be_bytes());
+            let load = LotId(Digest32::derive("episode-cash/load", &key));
+            let rest = LotId(Digest32::derive("episode-cash/remainder", &key));
+            delivery_events.push(CustodyEvent {
+                id: Digest32::derive("episode-cash/split", &key),
                 world: world.clone(),
                 at: day(1),
                 available_at: day(1),
-                evidence: haul_proof(n),
-                action: CustodyAction::AcceptedDelivery {
+                evidence: haul_proof(n + 9),
+                action: CustodyAction::Split {
                     lot: lot.lot(),
-                    route: CustodyRoute {
-                        digest: id(n + 1),
-                        from: NodeRef::new("landing").unwrap(),
-                        to: NodeRef::new(lot.destination().outlet.as_str()).unwrap(),
-                        evidence: haul_proof(n + 1),
-                    },
-                    acceptance: haul_proof(n + 2),
+                    children: vec![
+                        LotShare::new(load, run.market.quantity(shipped)),
+                        LotShare::new(rest, run.market.quantity(stock - shipped)),
+                    ],
                 },
-            }
-        })
-        .collect();
-    run.custody = replay_custody(
+            });
+            load
+        };
+        delivery_events.push(CustodyEvent {
+            id: id(n),
+            world: world.clone(),
+            at: day(1),
+            available_at: day(1),
+            evidence: haul_proof(n),
+            action: CustodyAction::AcceptedDelivery {
+                lot: delivered,
+                route: CustodyRoute {
+                    digest: id(n + 1),
+                    from: NodeRef::new("landing")?,
+                    to: NodeRef::new(lot.destination().outlet.as_str())?,
+                    evidence: haul_proof(n + 1),
+                },
+                acceptance: haul_proof(n + 2),
+            },
+        });
+        remaining -= shipped;
+        deliveries += 1;
+    }
+    let custody = replay_custody(
         ingress.state(),
         &CustodyBatch {
             world: world.clone(),
@@ -85,19 +149,17 @@ pub(super) fn sell_lots(run: &mut Run, cents_per_tonne: u32, payment_days: [Opti
         },
         &run.market.units,
         DEFAULT_WORK_LIMIT,
-    )
-    .unwrap()
+    )?
     .into_next_state();
-    assert!(run.custody.active_lots().is_empty());
     let ctx = ContractContext {
         products: Some(&run.market.products),
         quantities: &run.market.units,
         money_bases: &run.market.bases,
         currency_units: &run.market.currencies,
     };
-    run.invoicing.clear();
-    run.cash.clear();
-    for (index, lot) in ingress.lots().iter().enumerate() {
+    let mut invoicing = Vec::new();
+    let mut cash = Vec::new();
+    for (index, lot) in lots[..deliveries].iter().enumerate() {
         let n = 200 + u8::try_from(index).unwrap() * 10;
         let terms = ContractTerms {
             contract: ContractId::new(format!("guarded-sale-{index}")).unwrap(),
@@ -119,7 +181,7 @@ pub(super) fn sell_lots(run: &mut Run, cents_per_tonne: u32, payment_days: [Opti
         };
         let billed = invoice_deliveries(
             &DeliveryInvoicingRequest {
-                custody: &run.custody,
+                custody: &custody,
                 terms: &terms,
                 outlet: &NodeRef::new(lot.destination().outlet.as_str()).unwrap(),
                 outlet_evidence: &contract_proof(n + 3),
@@ -138,8 +200,7 @@ pub(super) fn sell_lots(run: &mut Run, cents_per_tonne: u32, payment_days: [Opti
             },
             &ctx,
             DEFAULT_WORK_LIMIT,
-        )
-        .unwrap();
+        )?;
         let mut events = billed.generated_events().to_vec();
         if let Some(payment_day) = payment_days[index] {
             let settled_at = day(i64::from(payment_day));
@@ -165,11 +226,14 @@ pub(super) fn sell_lots(run: &mut Run, cents_per_tonne: u32, payment_days: [Opti
             },
             &ctx,
             DEFAULT_WORK_LIMIT,
-        )
-        .unwrap();
-        run.invoicing.push(billed);
-        run.cash.push(paid);
+        )?;
+        invoicing.push(billed);
+        cash.push(paid);
     }
+    run.custody = custody;
+    run.invoicing = invoicing;
+    run.cash = cash;
+    Ok(())
 }
 
 /// Replay the existing physical/cash fixture through real guarded decisions.
@@ -232,8 +296,13 @@ impl GuardedRun {
         payment_days: [Option<u16>; 2],
         rate: Ratio,
     ) -> Self {
-        let mut cash = Run::before_sale(cut, plant, plant_by_days, rate);
-        sell_lots(&mut cash, cents_per_tonne, payment_days);
+        let mut run = Self::before_sale(cut, plant, plant_by_days, rate);
+        sell_lots(&mut run.cash, cents_per_tonne, payment_days);
+        run
+    }
+
+    pub(crate) fn before_sale(cut: bool, plant: bool, plant_by_days: u32, rate: Ratio) -> Self {
+        let cash = Run::before_sale(cut, plant, plant_by_days, rate);
         let context = cash.steps[0].growth().stands()[0].opening().context.clone();
         let mut tree = market::tree(1, 100.0);
         tree.origin = PackedOrigin::new(TreeOrigin::Planted, 100).unwrap();

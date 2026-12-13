@@ -597,6 +597,41 @@ fixed. The example accepts 0–10,000 basis points. The same annual carry cancel
 paired cash flows. Even when both payments arrive on day 730, harvesting still leads on
 operating cash alone. The ending forest reverses that result under this synthetic model.
 
+### Can the trucks deliver the whole cut?
+
+The harvest produces two 1,600-tonne lots for the same mill. Compare a 10-minute
+queue with an 11-minute queue per trip. Keep 43 trucks, a price of $3 per green
+tonne, a 10% annual discount rate and payment on day 61 for each delivery.
+
+```bash
+for queue in 10 11; do
+  cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
+    --fleet 300 43 "$queue" 1000 61 61 \
+    | jq '{haul, sales: .comparison.sales, outcome: .comparison.outcome}'
+done
+```
+
+Each truck has one eight-hour shift on day one. A trip carries 25 tonnes and
+takes 120 minutes of driving, 30 minutes of loading and the stated queue time.
+Three 160-minute trips fit exactly. At 161 minutes only two fit.
+
+| Queue | Trips per truck | Minimum trucks for the cut | Delivered | Left at landing | Nominal receipts |
+|---:|---:|---:|---:|---:|---:|
+| 10 min | 3 | 43 | 3,200 t | 0 t | $9,600 |
+| 11 min | 2 | 64 | 2,150 t | 1,050 t | $6,450 |
+
+The longer queue leaves room for just 550 tonnes of the second lot. The
+remaining 1,050 tonnes retain their original cut date in `haul.on_hand`.
+With no supplied value for this unsold wood, `comparison.outcome` is
+`value_incomplete` and the guarded difference is null. Once all the wood
+fits, `comparison` matches `--schedule` at the same price, rate and dates.
+
+Payment days follow the original lot order. Use `open` for an unpaid invoice.
+An undelivered lot generates no invoice. If no trip fits, even one truck
+cannot finish a turn and `minimum_trucks_for_cut` is null. This synthetic
+exercise keeps costs fixed. It adds no freight expense, second shift,
+outlet limit or authorization to dispatch.
+
 ### Can the sale itself change the price?
 
 The same cut delivers 3,200 green tonnes of sawlogs. Suppose the local market handles

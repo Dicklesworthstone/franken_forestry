@@ -160,6 +160,15 @@ the same measured harvest supplies the extra green tonnes for each §19.7 price 
 Each positive whole-cent quote settles the two measured invoices on the supplied schedule.
 A zero quote gives `no_positive_quote` and a null comparison.
 
+In `--fleet` mode, the example shares one assumed day of whole-trip capacity
+across both lots in ingress order. `haul` reports green tonnes, the truck
+schedule and capacity digest, ingress and custody digests, and on-hand cut
+cohorts. A split consumes only the quantity accepted for delivery. Only
+delivered quantities generate invoices. Payment days refer to the original
+lot positions. `comparison` uses the schedule valuation with unchanged costs.
+Unvalued unsold wood withholds the guarded difference. The truck count for
+full delivery is null if no complete trip fits. There is no dispatch authority.
+
 Cut, assimilation, check and compile can write. With a fixed clock and head, assimilation previews
 the same ordered record IDs and cut as a commit. The clock must advance past the selected cut
 (110/exit 2). Prior validation and append use the same expected journal head. Each batch element

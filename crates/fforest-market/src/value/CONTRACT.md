@@ -293,6 +293,16 @@ continuation use the dated DCF engine, nominal pre-tax unlevered USD per acre an
 annual 30/360 discounting. A missing quote, unknown activity or incomplete pair
 refuses the comparison. No price is inferred from inventory, delivery or custody.
 
+`stand_cash::compare_mapped` requires complete disjoint support verified
+by the caller. Each `MappedPair` uses the same ordered pair of regimes,
+world, cut, realization, horizon, terminal date and price assumptions.
+Stand IDs must increase strictly. For each arm, multiply each stand's
+exact discounted USD/ac by its GIS area, sum and convert with the
+registered acre ratio. Round the resulting cents half-even once.
+The caller subtracts the two rounded totals. An interval-only DCF
+refuses the calculation. This adds separate projections and assumes
+no shared harvest limits or price response.
+
 `StockMarks::new` accepts two distinct column IDs and their last verified closing
 vectors in ft³/ac. One supplied schedule of nonnegative cents per 100 ft³ applies
 to both. Price the exact binary64 volumes and round half-even once per product

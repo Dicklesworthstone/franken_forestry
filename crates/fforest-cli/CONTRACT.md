@@ -127,6 +127,16 @@ measurement without counting the stand twice. The `forest_stand`
 example consumes this public inventory read and its evidence cut for
 `--inventory-value`. Ownership pricing requires complete coverage.
 
+Each supplied stand includes its opening `belief`. The read-only
+`growth project` payload exposes the same unpriced `cash_events` as
+`regime explain` for the same projection. The `forest_stand` example's
+`--compare-ownership` projects both cubic regimes for every stand at the
+inventory cut. It checks each opening against inventory and requires
+the two production bases to agree before applying supplied terms.
+Each reported column ID identifies the projected result. This read
+does not persist columns. Missing coverage, a projection refusal or
+an incompatible opening stops the comparison without partial results.
+
 For complete coverage, `value` is the sum of rate times stand area divided by
 mapped area. `total` divides the same sum by the registered cm² per acre.
 Quantities keep request order and carry both units. Areas and bounds add

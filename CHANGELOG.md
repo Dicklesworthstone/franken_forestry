@@ -39,6 +39,15 @@ subsequent entries track implementation commits on `main` (there are no versione
 
 ## Unreleased
 
+### Compare two regimes across a Sim ownership (2026-12-13)
+
+The `forest_stand` example can now create two stocked stands and
+compare thinning with holding across both. `--compare-ownership`
+reports each stand's dated payments, closing stock and validity,
+plus the area-weighted present value of each option in total cents.
+`forest growth project` exposes unpriced activities and `forest inventory
+show` includes each stand's opening identity.
+
 ### Standing timber by product in Sim (2026-12-13)
 
 `forest inventory show --quantity vol` reports the same opening product

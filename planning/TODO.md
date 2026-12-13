@@ -3,6 +3,40 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Paired prescriptions across mapped stands on 2026-12-13
+
+- [x] Recheck the four prerequisites at `f3930f8`. No ready items or
+  cycles. Start **ff-wp-05-5uf.21** after .17 and .20.
+  - [x] Reproduce missing dated quantities on `f3930f8` with the process
+    test. Match live projection activities to the saved explanation and
+    opening identity on both single and mapped inventory reads in `510d001`.
+  - [x] Bind both cubic projections to each opening and the common cut.
+    Keep the projection free of prices. Refuse incomplete coverage,
+    unsupported terms, invalid horizons and incompatible projections.
+  - [x] Apply one set of stumpage, cost and terminal stock assumptions.
+    Retain stand-specific payments, activity dates and validity.
+  - [x] Weight exact DCF results by sealed areas before rounding each
+    total to cents. The unequal-area test yields 19,868 cents for A.
+    Rounding each per-acre value first loses one cent.
+  - [x] Build the two-stand example. The first run refused S2 with 143.
+    Use 13 inches in `5d3cb62` and keep the 14-inch refusal in the replay.
+    Check the S1 result against the saved-column calculation.
+  - [x] Reverse the arms, change inventory and closing prices, recompute
+    with fractions and compare store bytes across 18 reads. Four pairs
+    matched byte for byte, one read checked S1 and nine refused cleanly.
+  - [x] Run all market targets on `510d001` with 674 passes and three
+    dedicated gates ignored. The sole follow-up changed the CLI demo.
+    All 148 CLI tests and strict Clippy for both packages passed on
+    `5d3cb62`. Document usage, assumptions and the price reversal.
+  - [x] Close **ff-wp-05-5uf.21** on the [commands, source receipts,
+    results and replay](../docs/delivery/artifacts/fc97bfe9fc7309e621a4eaffef11bc979df055b696e144688c1902cb4ced6560).
+    These supplied Sim projections lack shared harvest constraints,
+    field calibration and independent acceptance. No policy or M1 claim.
+  - [x] Recheck all 709 Beads. B3 found no problems. Zero cycles, zero
+    ready, 597 unfinished tasks under the same four owner prerequisites.
+  - [ ] Verify the evidence revision, static checks, retained hashes,
+    M0 dispatch and gate counts, then check the local branch mirror.
+
 ## Standing timber by product on 2026-12-13
 
 - [x] Recheck `5fcb499` and ready work. No ready tasks or cycles.

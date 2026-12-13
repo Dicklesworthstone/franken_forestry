@@ -1,0 +1,264 @@
+ff-wp-05-5uf.21 Compare two live cubic prescriptions across a Sim ownership.
+Source 5d3cb62315ffd850cbfbafcedf6b5debc6d068a5. Only the diameter and its comment changed in the demo after 510d001cb89cb13572d21aa54d9c5d8bb8bfd3a7.
+sha256 50e0f9c16b8124262fddb248691bf9702ee63a4459f5958385df83e0dbbed94c crates/fforest-cli/src/forest.rs
+sha256 abf7229126c868b4ba8d42f404bf75a8bcbed386395969e7e405b45f7b7a4da9 crates/fforest-cli/src/forest/physical.rs
+sha256 c61f1f89ea7867390dce5f82cb7d6d13d0c9ab099bad172b436449e3bc1623a7 crates/fforest-cli/tests/forest_verbs.rs
+sha256 823d97d438333e1987d99fd99f8714c90c1a2baa6f6ee6b1d7998f92c701c90f crates/fforest-cli/examples/forest_stand/fixture.rs
+sha256 589a10ff659f1e2058fa733830f54334fcf98dd0ed5f81f25bf03b8ca6c7fce0 crates/fforest-cli/examples/forest_stand/main.rs
+sha256 0b6a2fdffeb14540a30b323b9e7adeee9ebc08c0dc7d83db06ffc63f4ecc3ecf crates/fforest-cli/examples/forest_stand/value.rs
+sha256 1fce0ab0c2bdbe48cf070a7eb1857910b5e272328a5ed1e3eb35e427fc255f9a crates/fforest-market/src/value/stand_cash.rs
+sha256 b62bfe210b6713cf0b6f19a4358c0f358ae15f05f28e647dfe4c15f15b9cb9e3 crates/fforest-market/tests/stand_cash.rs
+
+Baseline f3930f80cfc8ae1e6142149520f313d4421d04e9 plus just crates/fforest-cli/tests/forest_verbs.rs from 5d3cb62315ffd850cbfbafcedf6b5debc6d068a5.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --test forest_verbs -- process_projection_and_explanation_use_the_same_physical_run --exact --nocapture
+RCH trj job 30151427976331314 exit 101, terminal ACK, sources and pair released, tree retired.
+1 targets, 0 passed, 1 failed, 0 ignored.
+test process_projection_and_explanation_use_the_same_physical_run ... FAILED
+projection dropped the dated activity quantities
+
+First CLI run at 510d001cb89cb13572d21aa54d9c5d8bb8bfd3a7. At 220 trees per acre the 14 inch opening exceeded the response card ceiling of 220 ft²/ac. The card refused FFOREST-REF-143. The demo now uses 13 inches.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --all-targets --no-fail-fast -- --test-threads 2 --nocapture
+RCH ts1 job 30151427976331325 exit 101, terminal ACK, sources and pair released, tree retired.
+7 targets, 147 passed, 1 failed, 0 ignored.
+298 source hashes matched 510d001cb89cb13572d21aa54d9c5d8bb8bfd3a7 and any listed overlay. Receipt 5b418b8a4fade67d8c58782dbb6a532e81534f4cc6b072340931096af4904db3
+test compare_live_ownership_reproduces_saved_stand_and_reverses ... FAILED
+called `Result::unwrap()` on an `Err` value: "S2 regime 1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc: FFOREST-REF-143 at growth.cards.response.no_applicable_card: NoResponseCard. Supply an applicable admitted ResponseCard covering this treatment kind before assimilating or prescribing the treatment (INV-REG-5).. Try fforest forest regime treatments --stand-type loblolly:si70:age15:planted\n"
+
+All market targets at 510d001cb89cb13572d21aa54d9c5d8bb8bfd3a7. The final revision has identical market, core and growth inputs.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --all-targets --no-fail-fast -- --test-threads 2
+RCH trj job 30151427976331324 exit 0, terminal ACK, sources and pair released, tree retired.
+58 targets, 674 passed, 0 failed, 3 ignored.
+298 source hashes matched 510d001cb89cb13572d21aa54d9c5d8bb8bfd3a7 and any listed overlay. Receipt dfc1deff87122ae13f1b2e5c87fdf8158dd6b53082b4418f177f1337135b6340
+test regime::gate_legal::gate_reg_legal_01 ... ignored
+test gate_reg_ka_01 ... ignored, gate runner invoked explicitly via --ignored gate_reg_ka_01
+test gate_reg_search_01 ... ignored, gate runner invoked explicitly via --ignored gate_reg_search_01
+test mapped_comparison_weights_unrounded_dcf_and_rejects_mixed_support ... ok
+test result: ok. 100 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.88s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+test result: ok. 16 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.46s
+test result: ok. 11 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 8.26s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+All CLI targets at 5d3cb62315ffd850cbfbafcedf6b5debc6d068a5.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --all-targets --no-fail-fast -- --test-threads 2 --nocapture
+RCH ts1 job 30151427976331339 exit 0, terminal ACK, sources and pair released, tree retired.
+7 targets, 148 passed, 0 failed, 0 ignored.
+298 source hashes matched 5d3cb62315ffd850cbfbafcedf6b5debc6d068a5 and any listed overlay. Receipt 0e6cd6691e8791a56ffa0c7bc4454312366669cb44fa8f3082143a4465f6365e
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.61s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test process_projection_and_explanation_use_the_same_physical_run ... ok
+test result: ok. 46 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.19s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.47s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.66s
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.95s
+test compare_live_ownership_reproduces_saved_stand_and_reverses ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.64s
+
+Strict Clippy for all CLI and market targets at 5d3cb62315ffd850cbfbafcedf6b5debc6d068a5.
+cargo clippy -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-cli -p fforest-market --all-targets --keep-going --no-deps -- -D warnings
+RCH ovh-a job 30151427976331336 exit 0, terminal ACK, sources and pair released, tree retired.
+298 source hashes matched 5d3cb62315ffd850cbfbafcedf6b5debc6d068a5 and any listed overlay. Receipt 2121b36ce4cb3d13eba011f1ad9b13425f03a10ee423c82cf34f5535d39a1369
+    Finished `dev` profile [unoptimized] target(s) in 6.97s
+
+Fresh processes at 5d3cb62315ffd850cbfbafcedf6b5debc6d068a5 plus only the retained runner.
+cargo run -j 1 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-paired-replay.py"]' -p fforest-cli --example forest_stand -- paired-ownership
+RCH trj job 30151427976331337 exit 0, terminal ACK, sources and pair released, tree retired.
+299 source hashes matched 5d3cb62315ffd850cbfbafcedf6b5debc6d068a5 and any listed overlay. Receipt d53bab3fbacc5801314b12a6f1b9cb4fada104d3d819411d7c3b5f70249fac14
+Each PAIRED lists [A, B] in whole-property cents, A minus B, SHA256 of both matching responses. Rates 5 percent, horizon two years.
+Separate fraction calculation using reported quantities, dates and prices, with exact area weights. S1 checked against the two saved columns.
+REFUSED 1 incomplete coverage 1 no report, unchanged
+PAIRED default [119494, 121416] -1922 e207c4faaa2306892662ad3eaef97d6cebfd2cf5e958befc56ebd642abfa2326
+PAIRED reversed [121416, 119494] 1922 82249c79058063427df4b539fcb4a531341142571edc5fe24343912f5aaa98c2
+PAIRED zero-closing-sawlog [92086, 52202] 39884 fd5d4026552dec136c30a6be2b6cda59235adc958b9e81f7ff4c81b4c00a507a
+REFUSED 9 same prescription 1 no report, unchanged
+REFUSED 10 missing regime 1 no report, unchanged
+REFUSED 11 horizon 1 no report, unchanged
+REFUSED 12 missing arm 1 no report, unchanged
+REFUSED 13 no terminal stock 1 no report, unchanged
+REFUSED 14 missing S2 quote 1 no report, unchanged
+REFUSED 15 outside response card 1 no report, unchanged
+PAIRED new-diameter [83987, 86954] -2967 21d0d648b0854b83118b66c81bdd82fd18b166476f35533dc3dafbc9067aae45
+REFUSED 18 mixed cuts 1 no report, unchanged
+REPLAY 18 reads 9 refusals, all unchanged
+
+Limits. Synthetic single-realization Sim inputs with assumed prices, costs and response cards. No interaction, calibration or policy ranking.
+Same-author reproduction only. No field verification, independent audit, DSR or milestone credit. Unsuccessful admissions receive no credit.
+
+Replay source. Place this file at the indicated relative path before running its command.
+----- e2e/logs/tracker/ff-paired-replay.py -----
+from fractions import Fraction as F
+from pathlib import Path
+import copy,datetime as dt,hashlib,json,os,subprocess,sys,tempfile
+
+exe=str(Path(sys.argv[1]).resolve())
+env=dict(os.environ)
+for k in ['FFOREST_CARDS','FFOREST_PRINCIPAL','FFOREST_STORAGE_EVIDENCE','FFOREST_LEDGER_CLOCK_US']:
+    env.pop(k,None)
+src=Path("crates/fforest-cli/examples/forest_stand")
+terms=json.loads((src/'stock_terms.json').read_bytes())
+def encode(x):
+    return json.dumps(x,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
+def snap():
+    return {str(p.relative_to(root)):p.read_bytes() if p.is_file() else None for p in root.rglob("*")}
+def command(*args):
+    return subprocess.run([exe,*args],capture_output=True,env=env)
+def seed(*options):
+    p=command(str(root),*options)
+    assert p.returncode==0,p.stderr[:250]
+    x=json.loads((root/'example.json').read_bytes())
+    return x['regime'],x['unthinned']['regime']
+reads=refused=0
+def read(t,*args,fail=None,mode='--compare-ownership'):
+    global reads,refused
+    reads+=1
+    prices.write_bytes(encode(t))
+    before=snap()
+    p=command(mode,str(root),str(prices),*args)
+    assert snap()==before,(reads,'store changed')
+    if fail:
+        assert p.returncode!=0 and not p.stdout and p.stderr,(reads,fail,p.returncode,p.stdout[:250])
+        refused+=1
+        print('REFUSED',reads,fail,p.returncode,'no report, unchanged',flush=True)
+        return
+    assert p.returncode==0,(reads,p.returncode,p.stderr[:500])
+    return p.stdout
+def year(us):
+    return dt.datetime.fromtimestamp(us//1000000,dt.timezone.utc).year
+def recompute(row,key,t):
+    arm=row[key]
+    end=year(row['basis']['terminal_at'])
+    opening=end-row['basis']['horizon_y']
+    assert opening==2026
+    r=F(10000+t['rate_bps'],10000)
+    stock=row['terminal_stock']['columns'][arm['column']]
+    residual=t['terminal_stock']['non_timber_cents_per_acre']
+    for wood in stock['by_product']:
+        quote=t['terminal_stock']['cents_per_ccf'][wood['product']]
+        cents=round(F(wood['ft3_per_acre'])*quote/100)
+        assert cents==int(wood['cents_per_acre'])
+        residual+=cents
+    assert residual==int(stock['total_cents_per_acre'])
+    pv=F(residual)/r**(end-opening)
+    for flow in arm['payments']:
+        amount=int(flow['cents_per_acre'])
+        q=flow['quantity']
+        if isinstance(q,dict) and 'ft3_per_acre' in q:
+            quote=t['cents_per_ccf'][flow['item']['Removal']['product']]
+            assert quote==q['cents_per_ccf'] and amount==round(F(q['ft3_per_acre'])*quote/100)
+        offset=year(flow['at'])-opening
+        assert 0<=offset<=end-opening
+        pv+=F(amount)/r**offset
+    assert round(pv)==int(arm['total_pv_cents_per_acre'])
+    return pv*F(row['gis_area_cm2']*78125,10000*316160658)
+def check(t,a,b,tag,horizon='2y'):
+    data=read(t,horizon,a,b)
+    assert data==read(t,horizon,a,b)
+    doc=json.loads(data)
+    assert doc['terms']==t and doc['ownership']['complete']
+    rows=doc['stands']
+    assert [x['stand'] for x in rows]==['S1','S2']
+    for row in rows:
+        assert row['gis_area_cm2']==9000000
+        assert row['basis']['belief']['cut']==doc['evidence_cut']
+        assert row['basis']['belief']['stand']==row['stand']
+    totals=[round(sum(recompute(row,k,t) for row in rows)) for k in 'ab']
+    assert totals==[int(doc[k+'_pv_cents']) for k in 'ab'],totals
+    delta=totals[0]-totals[1]
+    assert delta==int(doc['a_minus_b_pv_cents'])
+    print('PAIRED',tag,totals,delta,hashlib.sha256(data).hexdigest(),flush=True)
+    return doc
+with tempfile.TemporaryDirectory(prefix='paired-stand-') as tmp:
+    root=Path(tmp)/'partial'
+    prices=Path(tmp)/'terms.json'
+    a,b=seed()
+    read(terms,'2y',a,b,fail='incomplete coverage')
+    root=Path(tmp)/'whole'
+    a,b=seed('--two-stands')
+    base=check(terms,a,b,'default')
+    stored=json.loads(read(terms,mode='--value'))
+    assert all(base['stands'][0][k]==stored[k] for k in ('a','b','terminal_stock','basis'))
+    reverse=check(terms,b,a,'reversed')
+    assert reverse['a_pv_cents']==base['b_pv_cents'] and reverse['b_pv_cents']==base['a_pv_cents']
+    for i in range(2):
+        assert reverse['stands'][i]['b']==base['stands'][i]['a']
+    alt=copy.deepcopy(terms)
+    alt['terminal_stock']['cents_per_ccf']['Sawlog']=0
+    changed=check(alt,a,b,'zero-closing-sawlog')
+    assert changed['a_minus_b_pv_cents']!=base['a_minus_b_pv_cents']
+    read(terms,'2y',a,a,fail='same prescription')
+    read(terms,'2y',a,'0'*64,fail='missing regime')
+    read(terms,'201y',a,b,fail='horizon')
+    read(terms,'2y',a,fail='missing arm')
+    read(json.loads((src/'terms.json').read_bytes()),'2y',a,b,fail='no terminal stock')
+    gap=copy.deepcopy(terms)
+    del gap['terminal_stock']['cents_per_ccf']['Sawlog']
+    read(gap,'2y',a,b,fail='missing S2 quote')
+    path=root/'forest/stands/S2.json'
+    s=json.loads(path.read_bytes())
+    s['trees'][0]['dbh_in']=14
+    path.write_bytes(encode(s))
+    read(terms,'2y',a,b,fail='outside response card')
+    s['trees'][0]['dbh_in']=11
+    path.write_bytes(encode(s))
+    other=check(terms,a,b,'new-diameter')
+    assert other['stands'][0]==base['stands'][0]
+    assert other['stands'][1]['a']['column']!=base['stands'][1]['a']['column']
+    assert other['a_minus_b_pv_cents']!=base['a_minus_b_pv_cents']
+    s['cut']='0'*64
+    path.write_bytes(encode(s))
+    read(terms,'2y',a,b,fail='mixed cuts')
+    print('REPLAY',reads,'reads',refused,'refusals, all unchanged',flush=True)
+----- End of runner -----

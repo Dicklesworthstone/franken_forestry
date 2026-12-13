@@ -1078,6 +1078,41 @@ product across stands and rounds once to cents, with ties to even.
 This read-only estimate excludes land, harvesting costs, taxes and
 financing. It uses the current opening and makes no forecast of sales.
 
+### How does thinning compare with holding across the property?
+
+Start with two simulated loblolly stands of 900 m² each. Both have 220
+trees per acre. The trees in S1 are 10 inches in diameter and those in
+S2 are 13 inches. Use a fresh directory for the first command.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  ./sim-ownership --two-stands
+a=$(jq -er .regime ./sim-ownership/example.json)
+b=$(jq -er .unthinned.regime ./sim-ownership/example.json)
+terms=crates/fforest-cli/examples/forest_stand/stock_terms.json
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --compare-ownership ./sim-ownership "$terms" 2y "$a" "$b" \
+  | jq '{a_pv_cents, b_pv_cents, a_minus_b_pv_cents}'
+```
+
+With these assumptions, thinning has a present value of **$1,194.94**
+across the property. Holding gives **$1,214.16**, or **$19.22 more**.
+The value of the timber left standing matters. Set just the closing
+Sawlog price to zero and the difference reverses to **$398.84 in
+favor of thinning**. These are hypothetical pre-tax, unlevered values.
+
+The comparison projects both cubic regimes from the current inventory
+at one cut. It leaves the store unchanged. The example's saved columns
+cover S1 only. Omit the `jq` filter to see each stand's dated payments,
+closing product values and model validity. The calculation weights
+unrounded discounted values by mapped area, rounds each property total
+to cents, then subtracts B from A.
+
+Every mapped stand must have an opening. Supply a `terminal_stock`
+schedule and quotes for all products used. A missing quote or failed
+projection stops the whole comparison. These separate stand projections
+assume fixed prices and no shared harvest capacity limit.
+
 ### Open a Sim stand from a measured cruise
 
 You can use the same tally for `inventory show`, `growth project` and `regime compile`.

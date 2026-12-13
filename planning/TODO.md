@@ -23,7 +23,19 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Verify the [retained result](../docs/delivery/artifacts/c45706639810c141ab58178a078078fb1e93d62f64d4325e17028dd4c87c1b1f)
   and close the Bead. B3 validated 696 issues with zero problems. 78 closed,
   614 open, three in progress, one blocked. No ready tasks or cycles.
-- [ ] Run the repository checks on the committed tracker and evidence.
+- [x] Run the repository checks on `fba6a48`. Job `30150186026140321` passed
+  all 21 static checks, including all 78 close reasons. All 1,115 expected
+  inputs were present. The receipt matched the 14 changed files and three
+  verification inputs. The seven edited Rust files have no new rustfmt
+  differences. The existing formatting difference in `ci_e2e.rs` remains.
+- [x] Repeat standalone lift replay after stopping the earlier attempt on trj.
+  Job `30150186026140311` verified all seven lifts on `785a05b`, with zero
+  candidates or unchecked lifts. RCH recovered exit 0 after the origin mirror
+  under `target/` prevented a file receipt. No milestone record was made.
+- [x] Rerun the M0 inventory and its ten tests. All passed. Of 24 planned
+  gates, 23 are defined, 12 have slots and six have unverified exports.
+  The three direct dependents of BD-021 are BD-029, BD-030 and BD-120.
+  Its 591 unfinished descendants include issues with other blockers.
 
 ## Payment dates and the harvest decision on 2026-12-12
 

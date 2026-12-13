@@ -34,8 +34,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
     field calibration and independent acceptance. No policy or M1 claim.
   - [x] Recheck all 709 Beads. B3 found no problems. Zero cycles, zero
     ready, 597 unfinished tasks under the same four owner prerequisites.
-  - [ ] Verify the evidence revision, static checks, retained hashes,
-    M0 dispatch and gate counts, then check the local branch mirror.
+  - [x] Verify evidence revision `a354a7e`. RCH job `30151427976331355`
+    passed 21/21 static checks and 91/91 close reasons. All 1,119 inputs
+    were present. All 18 changed file and runner hashes matched receipt
+    `b1ff8aa6418134954ff7c7c1f71cda7c8a92191179a9e13632b2edc6d40570e5`.
+    Verified 111 artifact hashes. M0 inventory passed 10/10 tests with
+    57/59 commands dispatched and 6/12 slots exported. No planning table
+    changes. Local main and master matched. Network pin and lift checks,
+    two-host CI and publication remain outside this verification.
 
 ## Standing timber by product on 2026-12-13
 

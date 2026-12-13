@@ -63,7 +63,7 @@ fn resolve_store_world(args: &Invocation, base: &Path) -> Result<WorldKind, Fail
     }
 }
 
-fn open_registry(args: &Invocation, writable: bool) -> Result<(FcstRegistry, std::path::PathBuf), Failure> {
+fn open_registry(args: &Invocation, writable: bool) -> Result<FcstRegistry, Failure> {
     let base = store_root(args);
     let world = resolve_store_world(args, &base)?;
     let opts = store_options_from_env(writable)?;
@@ -107,7 +107,7 @@ fn open_registry(args: &Invocation, writable: bool) -> Result<(FcstRegistry, std
         reg.set_ledger_clock(tb);
     }
 
-    Ok((reg, base))
+    Ok(reg)
 }
 
 fn parse_principal_env() -> Result<Option<Principal>, Failure> {
@@ -227,7 +227,7 @@ pub fn register(args: &Invocation) -> Result<Value, Failure> {
             "forecast register requires a candidate principal",
         ));
     }
-    let (mut reg, base) = open_registry(args, !dry_run)?;
+    let mut reg = open_registry(args, !dry_run)?;
     let q_arg = parse_question_arg(raw_question).map_err(Failure::from)?;
     let known = if matches!(&q_arg, verbs::QuestionArg::Id(_)) {
         verbs::registered_questions(&reg).map_err(Failure::from)?
@@ -249,22 +249,16 @@ pub fn register(args: &Invocation) -> Result<Value, Failure> {
         info_set,
         status_p: None,
         dry_run,
-        known_questions: known.clone(),
+        known_questions: known,
     };
+    // register retains the canonical question before appending. Rewriting
+    // the advisory catalogue here could report failure after a durable commit.
     let bytes = verbs::register(&mut reg, &req, caller).map_err(Failure::from)?;
-    if !dry_run && !known.is_empty() {
-        // A committed forecast must not be reported as successfully registered when
-        // its question catalogue cannot be retained. Otherwise a subsequent
-        // forecast resolve/ledger invocation may be unable to identify it.
-        // The journal commit cannot be rolled back here, so surface the failure
-        // instead of silently treating a partially persisted registration as OK.
-        verbs::save_store_questions(&base, &known).map_err(Failure::from)?;
-    }
     parse_p8_value(&bytes)
 }
 
 pub fn due(args: &Invocation) -> Result<Value, Failure> {
-    let (reg, _base) = open_registry(args, false)?;
+    let reg = open_registry(args, false)?;
     let lane = parse_optional_lane(args)?;
     let now = match args.flags.get("--now") {
         Some(raw) => {
@@ -304,7 +298,7 @@ pub fn resolve(args: &Invocation) -> Result<Value, Failure> {
         Some(hex) => Some(parse_digest(hex)?),
         None => None,
     };
-    let (mut reg, _base) = open_registry(args, !dry_run)?;
+    let mut reg = open_registry(args, !dry_run)?;
     let known = verbs::registered_questions(&reg).map_err(Failure::from)?;
     let q_arg = parse_question_arg(raw_question).map_err(Failure::from)?;
     let question = resolve_question_arg(&q_arg, &known).map_err(Failure::from)?;
@@ -318,7 +312,7 @@ pub fn resolve(args: &Invocation) -> Result<Value, Failure> {
 }
 
 pub fn ledger(args: &Invocation) -> Result<Value, Failure> {
-    let (reg, _base) = open_registry(args, false)?;
+    let reg = open_registry(args, false)?;
     let lane = parse_optional_lane(args)?;
     let question: Option<QuestionId> = match args.flags.get("--question") {
         Some(raw) => {

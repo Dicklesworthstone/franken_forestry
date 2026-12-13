@@ -1334,13 +1334,13 @@ fn forecast_m0_adapters_call_verbs() {
     assert_eq!(cli_reg_dry.stdout.strip_suffix(b"\n").unwrap(), lib_reg_dry.as_slice());
 
     // Live commit via CLI adapter, then verify idempotent library call returns identical bytes.
-    let cli_reg = fforest_cli::with_test_env(&env_vars, || {
+    let commit = |question: &str| fforest_cli::with_test_env(&env_vars, || {
         invoke(
             &[
                 "forecast",
                 "register",
                 "--question",
-                &q_json,
+                question,
                 "--dist",
                 dist_json,
                 "--rule",
@@ -1354,6 +1354,7 @@ fn forecast_m0_adapters_call_verbs() {
             None,
         )
     });
+    let cli_reg = commit(&q_json);
     assert_eq!(cli_reg.exit, 0, "{}", cli_reg.stderr);
     let index = reg.build_index().unwrap();
     let records = index
@@ -1369,6 +1370,30 @@ fn forecast_m0_adapters_call_verbs() {
     lib_reg_live_req.dry_run = false;
     let lib_reg_live = register(&mut reg, &lib_reg_live_req, Some(caller)).unwrap();
     assert_eq!(cli_reg.stdout.strip_suffix(b"\n").unwrap(), lib_reg_live.as_slice());
+
+    // A good advisory catalogue must never hide a damaged committed question.
+    let head = reg.expected_head().unwrap();
+    let id = qid.0.to_hex();
+    let preimage = store_dir.join("questions").join(format!("{id}.json"));
+    let bytes = fs::read(&preimage).unwrap();
+    fs::write(&preimage, b"[]").unwrap();
+    let damaged = commit(&id);
+    assert_eq!(damaged.exit, 8, "{}", damaged.stderr);
+    assert!(damaged.stderr.contains("FFOREST-REF-218"));
+    assert_eq!(reg.expected_head().unwrap(), head);
+    fs::write(&preimage, &bytes).unwrap();
+
+    // Reopen by ID with an unusable legacy cache. An idempotent retry
+    // must return the original receipt without advancing the journal.
+    let cache = store_dir.join("forecast_questions.p8.json");
+    fs::rename(&cache, store_dir.join("held-cache")).unwrap();
+    fs::create_dir(&cache).unwrap();
+    let retry = commit(&id);
+    assert_eq!(reg.expected_head().unwrap(), head);
+    assert_eq!(retry.exit, 0, "retry by ID: {}", retry.stderr);
+    assert_eq!(retry.stdout, cli_reg.stdout);
+    assert_eq!(fs::read(&preimage).unwrap(), bytes);
+    assert!(cache.is_dir());
 
     // 2. forecast due exact P-8 byte parity with verbs::due.
     let now_us = t(100).as_micros().to_string();
@@ -1445,6 +1470,14 @@ fn forecast_m0_adapters_call_verbs() {
     )
     .unwrap();
     assert_eq!(cli_res_dry.stdout.strip_suffix(b"\n").unwrap(), lib_res_dry.as_slice());
+    let by_id = fforest_cli::with_test_env(&env_vars, || {
+        invoke(
+            &["forecast", "resolve", "--question", &id, "--dry-run", "--world", "real:public", "--json"],
+            None,
+        )
+    });
+    assert_eq!(by_id.exit, 0, "{}", by_id.stderr);
+    assert_eq!(by_id.stdout, cli_res_dry.stdout);
 
     let confirm_hex = machine_output(&cli_res_dry)
         .get("confirm_digest")

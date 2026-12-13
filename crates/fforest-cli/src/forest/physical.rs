@@ -10,8 +10,8 @@ use fforest_growth::{
     },
     regen::{PlantingEvidence, SurvivalRow, SurvivalTable},
     state::{
-        ListKey, PackedOrigin, ProductVec, StandMeta, StepWitness, TreeListKey, TreeOrigin,
-        TreeRecord, WorldTreeSlab,
+        ListKey, PRODUCTS, PackedOrigin, ProductVec, StandMeta, StepWitness, TreeListKey,
+        TreeOrigin, TreeRecord, WorldTreeSlab,
     },
 };
 use fforest_landbase::{AreaGis, LandbaseView, UNIT_SQUARE_METRE, UnitRef};
@@ -743,6 +743,16 @@ impl WeightedRate {
         self.sum = sum;
         self.error += residual + error;
     }
+
+    fn amounts(&self, mapped: i128, cm2_per_acre: f64) -> Result<(f64, f64), Failure> {
+        let weighted = self.sum + self.error;
+        let value = weighted / mapped as f64;
+        let total = weighted / cm2_per_acre;
+        if !value.is_finite() || !total.is_finite() {
+            return Err(bad("nonfinite ownership inventory"));
+        }
+        Ok((value, total))
+    }
 }
 
 struct Ownership {
@@ -751,6 +761,7 @@ struct Ownership {
     covered: ExactValue,
     bound: ExactValue,
     rates: Vec<WeightedRate>,
+    products: [WeightedRate; PRODUCTS.len()],
 }
 
 impl Ownership {
@@ -775,6 +786,7 @@ impl Ownership {
             covered: zero.clone(),
             bound: zero,
             rates: vec![WeightedRate::default(); count],
+            products: Default::default(),
         })
     }
 
@@ -810,19 +822,27 @@ impl Ownership {
         if complete {
             for (name, rate) in quantities.iter().zip(self.rates) {
                 let (unit, total_unit) = inventory_units(name)?;
-                let weighted = rate.sum + rate.error;
-                let value = weighted / mapped as f64;
-                let total = weighted / cm2_per_acre;
-                if !value.is_finite() || !total.is_finite() {
-                    return Err(bad("nonfinite ownership inventory"));
-                }
-                measurements.push(obj([
+                let (value, total) = rate.amounts(mapped, cm2_per_acre)?;
+                let mut measurement = vec![
                     ("quantity", name.clone()),
                     ("unit", Value::str(unit)),
                     ("value", value.to_value()),
                     ("total_unit", Value::str(total_unit)),
                     ("total", total.to_value()),
-                ]));
+                ];
+                if name.as_str() == Some("vol") {
+                    let mut rows = Vec::with_capacity(PRODUCTS.len());
+                    for (product, rate) in PRODUCTS.into_iter().zip(&self.products) {
+                        let (value, total) = rate.amounts(mapped, cm2_per_acre)?;
+                        rows.push(obj([
+                            ("product", product.to_value()),
+                            ("value", value.to_value()),
+                            ("total", total.to_value()),
+                        ]));
+                    }
+                    measurement.push(("by_product", Value::Array(rows)));
+                }
+                measurements.push(obj(measurement));
             }
         }
         Ok(obj([
@@ -916,26 +936,39 @@ pub(super) fn inventory(
             .stand(key)
             .ok_or_else(|| bad("no stand list"))?
             .density();
+        // Classify and weight once per stand, even for repeated selectors.
+        let volume = quantities
+            .iter()
+            .any(|q| q.as_str() == Some("vol"))
+            .then(|| fforest_market::regime::compile::slab_product_vec(slab, key))
+            .transpose()?;
+        if let (Some(owner), Some(area), Some(vector)) = (&mut owner, area, volume) {
+            for (rate, v) in owner.products.iter_mut().zip(vector.0) {
+                rate.add(v, area.area.mantissa);
+            }
+        }
         let mut fields = Vec::new();
         for (index, name) in quantities.iter().enumerate() {
+            let mut measurement = vec![("quantity", name.clone())];
             let value = match name.as_str() {
                 Some("tpa") => density.trees_per_acre,
                 Some("ba") => density.basal_area_ft2_ac,
-                Some("vol") => fforest_market::regime::compile::slab_product_vec(slab, key)?
-                    .0
-                    .into_iter()
-                    .sum(),
+                Some("vol") => {
+                    let vector = volume.ok_or_else(|| bad("missing product vector"))?;
+                    let rows = PRODUCTS.into_iter().zip(vector.0).map(|(product, v)| {
+                        obj([("product", product.to_value()), ("value", v.to_value())])
+                    });
+                    measurement.push(("by_product", Value::Array(rows.collect())));
+                    vector.0.into_iter().sum()
+                }
                 _ => return Err(Failure::usage("unknown inventory quantity")),
             };
             if let (Some(owner), Some(area)) = (&mut owner, area) {
                 owner.rates[index].add(value, area.area.mantissa);
             }
             let (unit, _) = inventory_units(name)?;
-            fields.push(obj([
-                ("quantity", name.clone()),
-                ("value", value.to_value()),
-                ("unit", Value::str(unit)),
-            ]));
+            measurement.extend([("value", value.to_value()), ("unit", Value::str(unit))]);
+            fields.push(obj(measurement));
         }
         let mut row = vec![
             ("stand", id.to_value()),

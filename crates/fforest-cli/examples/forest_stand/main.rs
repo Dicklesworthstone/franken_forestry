@@ -16,12 +16,19 @@ fn main() -> Result<(), String> {
 }
 
 fn execute(args: &[String]) -> Result<(), String> {
-    let usage = "usage: forest_stand NEW_DIRECTORY [--rotations] [--currency cubic|tons|biomass]\n       forest_stand --value STORE TERMS.json [(--price-range|--stock-price-range) PRODUCT LOW_CENTS HIGH_CENTS] [COL-A COL-B]";
-    if args.first().is_some_and(|s| s == "--value") {
-        let [_, base, file, ids @ ..] = args else {
+    let usage = "usage: forest_stand NEW_DIRECTORY [--rotations] [--currency cubic|tons|biomass]\n       forest_stand --value STORE TERMS.json [(--price-range|--stock-price-range) PRODUCT LOW_CENTS HIGH_CENTS] [COL-A COL-B]\n       forest_stand --inventory-value STORE QUOTES.json [--stand ID]";
+    if matches!(
+        args.first().map(String::as_str),
+        Some("--value" | "--inventory-value")
+    ) {
+        let [mode, base, file, options @ ..] = args else {
             return Err(usage.into());
         };
-        let result = value::compare(base, file, ids)?;
+        let result = if mode == "--inventory-value" {
+            value::inventory_value(base, file, options)?
+        } else {
+            value::compare(base, file, options)?
+        };
         let json = canonical::encode(&result).map_err(|e| e.to_string())?;
         println!("{}", String::from_utf8(json).map_err(|e| e.to_string())?);
         return Ok(());
@@ -311,6 +318,33 @@ fn difference_in_units(thin: &Value, hold: &Value) -> Result<Value, String> {
         ("removals", delta("removals")?),
         ("standing_plus_removals", delta("standing_plus_removals")?),
     ]))
+}
+
+#[test]
+fn inventory_value_requires_coverage_and_the_opening_product_quote() {
+    let scratch = support::TestDir::new("opening");
+    let root = scratch.path().join("demo");
+    let base = root.to_str().unwrap();
+    execute(&[base.to_owned()]).unwrap();
+    let path = scratch.path().join("prices.json");
+    let file = path.to_str().unwrap();
+    let select = ["--stand".to_owned(), "S1".to_owned()];
+    let mark = |args: &[String]| value::inventory_value(base, file, args);
+    fs::write(&path, br#"{"cents_per_ccf":{"ChipNSaw":4500}}"#).unwrap();
+    assert!(mark(&[]).unwrap_err().contains("incomplete ownership"));
+    assert!(mark(&select[..1]).is_err());
+    let report = mark(&select).unwrap();
+    let valuation = report.get("valuation").unwrap();
+    assert_eq!(valuation.get("unit"), Some(&Value::str("USD cents/ac")));
+    assert_eq!(valuation.get("total_cents"), Some(&Value::Int(131535)));
+    for invalid in [
+        r#"{"cents_per_ccf":{"Sawlog":3000}}"#,
+        r#"{"cents_per_ccf":{"ChipNSaw":-1}}"#,
+        r#"{"cents_per_ccf":{"ChipNSaw":1},"other":0}"#,
+    ] {
+        fs::write(&path, invalid).unwrap();
+        assert!(mark(&select).is_err());
+    }
 }
 
 #[test]

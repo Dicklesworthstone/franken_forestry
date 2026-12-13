@@ -1,16 +1,17 @@
-//! Read-only comparison of two existing Sim compilations. Only the public
-//! explanation supplies activities. Never consult live tree lists or rates.
+//! Read-only values from public Sim verbs. Use inventory for the current
+//! opening and the saved explanations for the two-column comparison.
 use super::{Path, fs, run};
 use fforest_core::{
     canonical::{self, Canonical, Value, obj, require_fields},
-    ids::{Digest32, WorldKind},
+    ids::{Digest32, StandId, WorldKind},
     time::ForestTime,
-    units::ProductClass,
+    units::{ExactQty, ProductClass},
 };
-use fforest_growth::state::ProductVec;
+use fforest_growth::state::{PRODUCTS, ProductVec};
+use fforest_landbase::UNIT_SQUARE_METRE;
 use fforest_market::value::stand_cash::{
-    AnnualCarry, StandPath, StandPricePoint, StandTerms, StandValue, StockMarks, stand_price_bands,
-    value_stand_pair,
+    AnnualCarry, OpeningStock, StandPath, StandPricePoint, StandTerms, StandValue, StockMarks,
+    stand_price_bands, value_opening, value_stand_pair,
 };
 use std::cmp::Ordering;
 
@@ -46,6 +47,128 @@ fn quotes(v: &Value) -> Result<Vec<(ProductClass, u64)>, String> {
             ))
         })
         .collect()
+}
+
+fn sim_world(root: &Path) -> Result<String, String> {
+    match WorldKind::from_value(&document(&root.join("forest/world.json"))?)
+        .map_err(|e| e.to_string())?
+    {
+        WorldKind::Sim { world, .. } => Ok(format!("sim:W-{}", world.0.to_hex())),
+        _ => Err("expected Sim world".into()),
+    }
+}
+
+fn opening_rates(stand: &Value) -> Result<ProductVec, String> {
+    let [volume] = field(stand, "measurements")?
+        .as_array()
+        .ok_or("expected measurements")?
+    else {
+        return Err("expected one volume measurement".into());
+    };
+    if field(volume, "quantity")?.as_str() != Some("vol")
+        || field(volume, "unit")?.as_str() != Some("ft3/ac")
+    {
+        return Err("expected standing volume in ft3/ac".into());
+    }
+    let rows = field(volume, "by_product")?
+        .as_array()
+        .ok_or("expected product rows")?;
+    if rows.len() != PRODUCTS.len() {
+        return Err("incomplete product vector".into());
+    }
+    let mut rates = [0.0; PRODUCTS.len()];
+    for ((rate, row), product) in rates.iter_mut().zip(rows).zip(PRODUCTS) {
+        if read::<ProductClass>(row, "product")? != product {
+            return Err("unexpected product order".into());
+        }
+        *rate = read(row, "value")?;
+    }
+    Ok(ProductVec(rates))
+}
+
+pub fn inventory_value(base: &str, file: &str, args: &[String]) -> Result<Value, String> {
+    let selected = match args {
+        [] => None,
+        [flag, id] if flag == "--stand" => {
+            Some(StandId::new(id.as_str()).map_err(|e| e.to_string())?)
+        }
+        _ => return Err("expected optional --stand ID".into()),
+    };
+    let terms = document(Path::new(file))?;
+    require_fields(&terms, &["cents_per_ccf"]).map_err(|e| e.to_string())?;
+    let prices = quotes(&terms)?;
+    let world = sim_world(Path::new(base))?;
+    let mut argv = vec![
+        "forest",
+        "inventory",
+        "show",
+        "--quantity",
+        "vol",
+        "--store",
+        base,
+        "--world",
+        &world,
+        "--json",
+    ];
+    if selected.is_some() {
+        argv.extend(["--stand", &args[1], "--support", "stand"]);
+    } else {
+        argv.extend(["--ownership", "--support", "ownership"]);
+    }
+    let result = run(
+        &argv.into_iter().map(str::to_owned).collect::<Vec<_>>(),
+        None,
+    );
+    if result.exit != 0 {
+        return Err(result.stderr);
+    }
+    let report = canonical::decode(result.stdout.strip_suffix(b"\n").unwrap_or(&result.stdout))
+        .map_err(|e| e.to_string())?;
+    let inventory = field(field(&report, "payload")?, "target")?;
+    let stands = field(inventory, "stands")?
+        .as_array()
+        .ok_or("expected stands")?;
+    let valuation = if let Some(id) = selected {
+        let [stand] = stands else {
+            return Err("expected one opening".into());
+        };
+        if read::<StandId>(stand, "stand")? != id {
+            return Err("wrong stand".into());
+        }
+        value_opening(OpeningStock::PerAcre(opening_rates(stand)?), &prices)
+    } else {
+        if field(field(inventory, "ownership")?, "complete")?.as_bool() != Some(true)
+            || !field(inventory, "missing_stands")?
+                .as_array()
+                .is_some_and(|s| s.is_empty())
+        {
+            return Err(
+                "incomplete ownership inventory, supply every stand or select --stand ID".into(),
+            );
+        }
+        let mut mapped = Vec::with_capacity(stands.len());
+        for stand in stands {
+            mapped.push((
+                read(stand, "stand")?,
+                ExactQty::new(read(stand, "gis_area_cm2")?, 4, UNIT_SQUARE_METRE),
+                opening_rates(stand)?,
+            ));
+        }
+        value_opening(OpeningStock::Ownership(&mapped), &prices)
+    }
+    .map_err(|e| e.to_string())?;
+    Ok(obj([
+        ("world", Value::str(world)),
+        ("evidence_cut", field(&report, "evidence_cut")?.clone()),
+        ("inventory", inventory.clone()),
+        ("valuation", valuation),
+        (
+            "basis",
+            Value::str(
+                "Sim opening at supplied nominal stumpage quotes, before costs, tax and financing",
+            ),
+        ),
+    ]))
 }
 
 fn terms(
@@ -271,12 +394,7 @@ pub fn compare(base: &str, file: &str, args: &[String]) -> Result<Value, String>
         _ => (args, None),
     };
     let root = Path::new(base);
-    let world = match WorldKind::from_value(&document(&root.join("forest/world.json"))?)
-        .map_err(|e| e.to_string())?
-    {
-        WorldKind::Sim { world, .. } => format!("sim:W-{}", world.0.to_hex()),
-        _ => return Err("expected Sim world".into()),
-    };
+    let world = sim_world(root)?;
     let (a, b) = match columns {
         [] => {
             let example = document(&root.join("example.json"))?;

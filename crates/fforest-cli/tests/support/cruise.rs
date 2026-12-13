@@ -449,6 +449,17 @@ fn process_cruise_supplies_the_opening_and_replays_after_correction() {
     let production = p.get("production").unwrap();
     assert_eq!(production.get("cruise"), Some(provenance));
     assert_eq!(production.get("opening"), Some(&quantity(s, 2).to_value()));
+    let observed = s.get("measurements").unwrap().as_array().unwrap()[2]
+        .get("by_product")
+        .unwrap()
+        .as_array()
+        .unwrap();
+    let compiled = production.get("by_product").unwrap().as_array().unwrap();
+    assert_eq!(observed.len(), 6);
+    for (read, row) in observed.iter().zip(compiled) {
+        assert_eq!(read.get("product"), row.get("product"));
+        assert_eq!(read.get("value"), row.get("opening"));
+    }
     let saved = successful(process(
         &dir,
         &[
@@ -709,6 +720,49 @@ fn process_ownership_weights_stands_by_sealed_area() {
     );
     let totals = owner.get("measurements").unwrap().as_array().unwrap();
     assert_eq!(totals.len(), 3);
+    let products = totals[0].get("by_product").unwrap().as_array().unwrap();
+    assert_eq!(products.len(), 6);
+    for row in products {
+        let weighted = match row.get("product").unwrap().as_str().unwrap() {
+            "ChipNSaw" => quantity(&stands[0], 0) * 1300.0,
+            "Sawlog" => quantity(&stands[1], 0) * 500.0,
+            _ => 0.0,
+        };
+        close(
+            f64::from_value(row.get("value").unwrap()).unwrap(),
+            weighted / 1800.0,
+        );
+        close(
+            f64::from_value(row.get("total").unwrap()).unwrap(),
+            weighted / 4046.8564224,
+        );
+    }
+    assert!(
+        totals[1..]
+            .iter()
+            .all(|row| row.get("by_product").is_none())
+    );
+    let repeated = successful(process(
+        &dir,
+        &[
+            "inventory",
+            "show",
+            "--ownership",
+            "--quantity",
+            "vol,vol",
+            "--support",
+            "ownership",
+        ],
+        SIM_WORLD,
+    ));
+    let mut result = &repeated;
+    for key in ["payload", "target", "ownership", "measurements"] {
+        result = result.get(key).unwrap();
+    }
+    assert_eq!(
+        result.as_array().unwrap(),
+        &[totals[0].clone(), totals[0].clone()]
+    );
     for (i, unit) in ["ft3", "trees", "ft2"].into_iter().enumerate() {
         let a = quantity(&stands[0], i);
         let b = quantity(&stands[1], i);

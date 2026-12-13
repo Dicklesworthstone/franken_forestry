@@ -8,7 +8,7 @@ use fforest_core::{
     data_contract::FIA_UNIT_TREES_PER_ACRE,
     ids::{
         ContinuationDigest, Digest32, EvidenceRef, MethodEditionId, RealizationIdx, RegimeId,
-        RightsBundleRef, RoundingSiteId, ScenarioDrawId, SupportRef, WorldKind,
+        RightsBundleRef, RoundingSiteId, ScenarioDrawId, StandId, SupportRef, WorldKind,
     },
     money::{
         Compounding, DatedCash, DayCount, FaUnitRef, FaUnitScales, Financing, Money, MoneyBasis,
@@ -120,11 +120,119 @@ fn invalid(code: u16, detail: impl Into<String>) -> DcfError {
 }
 
 fn quoted_cents(volume: VolumeFt3Ac, price: u64, work: &mut WorkBudget) -> Result<i128, DcfError> {
-    Ok(volume
-        .exact(work)?
+    product_cents(&volume.exact(work)?, price, work)
+}
+
+fn product_cents(
+    cubic_feet: &WideFrac,
+    price: u64,
+    work: &mut WorkBudget,
+) -> Result<i128, DcfError> {
+    Ok(cubic_feet
         .mul(&WideFrac::integer(i128::from(price)), work)?
         .div(&WideFrac::integer(100), work)?
         .round(RoundingRule::HalfEven, work)?)
+}
+
+/// Current standing ft³/ac. The inventory reader verifies one common cut
+/// and complete, disjoint support before supplying ownership rows in ID order.
+pub enum OpeningStock<'a> {
+    PerAcre(ProductVec),
+    Ownership(&'a [(StandId, ExactQty, ProductVec)]),
+}
+
+/// Multiply each represented rate by its exact GIS area before converting
+/// the summed weight to acres. Never settle from a rounded display total.
+fn ownership_stock(
+    stands: &[(StandId, ExactQty, ProductVec)],
+    work: &mut WorkBudget,
+) -> Result<[WideFrac; PRODUCTS.len()], DcfError> {
+    use fforest_growth::inventory::belief::UNIT_ACRE;
+    use fforest_landbase::UNIT_SQUARE_METRE;
+
+    if stands.is_empty() || stands.windows(2).any(|pair| pair[0].0 >= pair[1].0) {
+        return Err(invalid(110, "expected distinct mapped stands in ID order"));
+    }
+    let registry = UnitRegistry::embedded().map_err(|e| invalid(110, e.to_string()))?;
+    let si = |id| {
+        registry
+            .row(id)
+            .filter(|r| r.dimension == QuantityKind::Area && r.bases.is_empty())
+            .and_then(|r| r.si)
+            .ok_or_else(|| invalid(110, "expected a registered area unit"))
+    };
+    let ratio = si(UNIT_ACRE)?
+        .checked_div(si(UNIT_SQUARE_METRE)?)
+        .filter(|r| r.num() > 0)
+        .ok_or_else(|| invalid(110, "invalid acre conversion"))?;
+    let acres_per_cm2 = WideFrac::integer(i128::from(ratio.den()))
+        .div(&WideFrac::integer(10_000 * i128::from(ratio.num())), work)?;
+    let mut sums = std::array::from_fn(|_| WideFrac::integer(0));
+    for (_, area, rates) in stands {
+        if area.unit != UNIT_SQUARE_METRE || area.scale != 4 || area.mantissa <= 0 {
+            return Err(invalid(110, "expected positive GIS area in cm²"));
+        }
+        registry
+            .bind_exact(*area, BasisSet::new())
+            .map_err(|e| invalid(110, e.to_string()))?;
+        let weight = WideFrac::integer(area.mantissa);
+        for (sum, rate) in sums.iter_mut().zip(rates.0) {
+            if rate != 0.0 {
+                let term = VolumeFt3Ac(rate).exact(work)?.mul(&weight, work)?;
+                *sum = sum.add(&term, work)?;
+            }
+        }
+    }
+    for sum in &mut sums {
+        *sum = sum.mul(&acres_per_cm2, work)?;
+    }
+    Ok(sums)
+}
+
+/// Hypothetical nominal USD at the opening, before costs, tax or financing.
+/// One CCF is 100 ft³. Round once per product across the entire support.
+pub fn value_opening(
+    stock: OpeningStock<'_>,
+    prices: &[(ProductClass, u64)],
+) -> Result<Value, DcfError> {
+    check_quotes(prices)?;
+    let mut work = WorkBudget::new(DEFAULT_WORK_LIMIT)?;
+    let (unit, volumes) = match stock {
+        OpeningStock::PerAcre(vector) => {
+            let mut rates = std::array::from_fn(|_| WideFrac::integer(0));
+            for (rate, v) in rates.iter_mut().zip(vector.0) {
+                *rate = VolumeFt3Ac(v).exact(&mut work)?;
+            }
+            ("USD cents/ac", rates)
+        }
+        OpeningStock::Ownership(rows) => ("USD cents", ownership_stock(rows, &mut work)?),
+    };
+    let mut rows = Vec::with_capacity(PRODUCTS.len());
+    let mut total = 0_i64;
+    for (product, volume) in PRODUCTS.into_iter().zip(volumes) {
+        let cents = if volume.is_zero() {
+            0
+        } else {
+            let &(_, price) = prices.iter().find(|(p, _)| *p == product).ok_or_else(|| {
+                invalid(110, format!("missing opening stock quote for {product:?}"))
+            })?;
+            i64::try_from(product_cents(&volume, price, &mut work)?)
+                .map_err(|_| invalid(242, "opening stock mark overflow"))?
+        };
+        total = total
+            .checked_add(cents)
+            .ok_or_else(|| invalid(242, "opening stock mark overflow"))?;
+        rows.push(obj([
+            ("product", product.to_value()),
+            ("cents", cents.to_value()),
+        ]));
+    }
+    Ok(obj([
+        ("unit", Value::str(unit)),
+        ("cents_per_ccf", quote_table(prices)),
+        ("by_product", Value::Array(rows)),
+        ("total_cents", total.to_value()),
+    ]))
 }
 
 /// Assumed end-of-horizon value of two saved forests. The quote schedule

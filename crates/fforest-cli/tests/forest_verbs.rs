@@ -1115,6 +1115,20 @@ fn process_projection_and_explanation_use_the_same_physical_run() {
         assert!((measurement(0) - 220.0 * 100.0 * std::f64::consts::PI / 576.0).abs() < 1e-8);
         assert_eq!(measurement(1), 220.0);
         assert_eq!(measurement(2), flows("opening"));
+        let products = q[2]
+            .get("by_product")
+            .expect("inventory discarded the opening product mix")
+            .as_array()
+            .unwrap();
+        let saved = unthinned.get("by_product").unwrap().as_array().unwrap();
+        assert_eq!(products.len(), 6);
+        assert_eq!(products.len(), saved.len());
+        for (read, compiled) in products.iter().zip(saved) {
+            assert_eq!(read.get("product"), compiled.get("product"));
+            assert_eq!(read.get("value"), compiled.get("opening"));
+            assert_eq!(read.get("total"), None);
+        }
+        assert!(q[..2].iter().all(|m| m.get("by_product").is_none()));
         assert_eq!(
             rows[0].get("state"),
             None,

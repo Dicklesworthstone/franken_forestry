@@ -6,7 +6,7 @@ use fforest_core::{
         SpecHash, StandId, TruthCommitment, WorldId, WorldKind,
     },
     time::{CivilDate, ForestTime},
-    units::{MeasUnit, ProductClass, QtyValue},
+    units::{ExactQty, MeasUnit, ProductClass, QtyValue},
 };
 use fforest_growth::{
     cards::{TreatmentKind, UNIT_DIMENSIONLESS},
@@ -17,6 +17,67 @@ use fforest_market::{
     regime::{CashEvent, CashItem, StandBeliefRef, UNIT_CUFT_PER_ACRE},
     value::stand_cash::*,
 };
+
+fn opening(rate: f64) -> ProductVec {
+    ProductVec([rate, 0., 0., 0., 0., 0.])
+}
+
+#[test]
+fn opening_prices_settle_each_product_once() {
+    use ProductClass::{ChipNSaw, Sawlog};
+    let mark = |rates, quotes: &[_]| {
+        value_opening(OpeningStock::PerAcre(rates), quotes)
+            .unwrap()
+            .get("total_cents")
+            .unwrap()
+            .as_int()
+            .unwrap()
+    };
+    for (rate, expected) in [(50., 0), (150., 2), (250., 2)] {
+        assert_eq!(mark(opening(rate), &[(Sawlog, 1)]), expected);
+    }
+    let mixed = ProductVec([50., 50., 0., 0., 0., 0.]);
+    assert_eq!(mark(mixed, &[(Sawlog, 1), (ChipNSaw, 1)]), 0);
+    assert_eq!(mark(mixed, &[(ChipNSaw, 1), (Sawlog, 1)]), 0);
+    assert_eq!(mark(opening(1.), &[(Sawlog, 0)]), 0);
+    assert_eq!(mark(opening(0.), &[]), 0);
+    let refuses = |rates, quotes: &[_]| {
+        assert!(value_opening(OpeningStock::PerAcre(rates), quotes).is_err());
+    };
+    refuses(mixed, &[(Sawlog, 1)]);
+    refuses(opening(1.), &[(Sawlog, 1), (Sawlog, 1)]);
+    for rate in [-1., f64::NAN, f64::INFINITY] {
+        refuses(opening(rate), &[(Sawlog, 0)]);
+    }
+    refuses(opening(100.), &[(Sawlog, u64::MAX)]);
+    refuses(mixed, &[(Sawlog, u64::MAX - 1), (ChipNSaw, 2)]);
+}
+
+#[test]
+fn ownership_rounding_is_invariant_to_subdivision() {
+    use fforest_landbase::UNIT_SQUARE_METRE;
+    let stand = |s: &str, area| (StandId::new(s).unwrap(), area, opening(220_000.));
+    let mark =
+        |rows: &[_]| value_opening(OpeningStock::Ownership(rows), &[(ProductClass::Sawlog, 1)]);
+    let area = ExactQty::new(10_000, 4, UNIT_SQUARE_METRE);
+    let a = stand("S1", area);
+    let b = stand("S2", area);
+    // Each m² alone rounds up from ~0.54 cents. Both together yield one cent.
+    let whole = mark(&[stand("S1", ExactQty::new(20_000, 4, UNIT_SQUARE_METRE))]).unwrap();
+    assert_eq!(whole.get("total_cents").unwrap().as_int(), Some(1));
+    assert_eq!(mark(&[a.clone(), b.clone()]).unwrap(), whole);
+    assert!(mark(&[]).is_err());
+    assert!(mark(&[a.clone(), a.clone()]).is_err());
+    assert!(mark(&[b, a]).is_err());
+    for invalid in [
+        ExactQty::new(0, 4, UNIT_SQUARE_METRE),
+        ExactQty::new(-1, 4, UNIT_SQUARE_METRE),
+        ExactQty::new(1, 0, UNIT_SQUARE_METRE),
+        ExactQty::new(1, 4, UNIT_DIMENSIONLESS),
+    ] {
+        assert!(mark(&[stand("S1", invalid)]).is_err());
+    }
+}
 
 fn at(year: i32) -> ForestTime {
     ForestTime::from_civil(CivilDate::new(year, 1, 1).unwrap(), 0).unwrap()

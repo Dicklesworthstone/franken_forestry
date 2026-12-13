@@ -47,7 +47,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
   All 117 artifact hashes match. No cycles, dirty issues or ready tasks.
   All 597 unfinished non-epics trace to BD-021, BD-115, BD-444 or the
   owner decision on R6. The other 21 unfinished issues are epics.
-- [ ] Recheck the committed tracker, evidence, static rules and branch mirror.
+- [x] Recheck `8161be6` after closure. Job `30151538806621301` passed
+  21/21 checks, including 99/99 close reasons. All 1,120 inputs were
+  present and 15 file hashes matched. Local and remote main and master
+  all pointed to this revision at verification. No milestone credit.
 
 ## Forecast resolution and restart on 2026-12-13
 

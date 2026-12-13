@@ -547,7 +547,11 @@ mod tests {
         let args = "--fleet 300 1 10 1000 61 open --return";
         for (when, paid, outcome, bounds) in [
             (2, 62, "harvest", interval(43762, 97317)),
+            (188, 248, "harvest", interval(30, 53585)),
+            (189, 249, "overlap", interval(-199, 53356)),
             (250, 310, "overlap", interval(-14081, 39473)),
+            (428, 488, "overlap", interval(-53348, 206)),
+            (429, 489, "hold", interval(-53564, -9)),
             (500, 560, "hold", interval(-68720, -15166)),
         ] {
             let result = scenario(&format!("{args} {when} 42 10 {paid}"));

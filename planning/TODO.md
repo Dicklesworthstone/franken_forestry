@@ -46,9 +46,18 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Reopen after the whitespace check caught an empty final line.
     Preserve the exact verifier, append its end marker, check the revised
     artifact digest and reclose with that digest.
-  - [ ] Rerun the example including the four new cases. Second-host suite
-    attempts hit CPU and disk admission limits before any tests started.
-  - [ ] Check the committed tracker and all static repository rules.
+  - [x] Rerun the example including the four new cases. The full rerun
+    hit CPU and disk admission limits before tests started. On `ts1`,
+    job `30150186026140709` passed all 18 example tests at `cba5ac6`
+    including both sides of both transitions. No ignored tests. Confirmed
+    355 source hashes, terminal acknowledgement and release. These 18
+    overlap the original 268. The remaining targets were unchanged.
+  - [x] Verify all 106 tracked evidence filenames against BLAKE3 and
+    confirm that the generated plan table is unchanged.
+  - [x] Verify `552139f` with job `30150186026140713`. All 21 static checks
+    passed with all 1,119 scanned inputs present and 86/86 closure records
+    accepted. The 12 changed or supporting file hashes matched, including
+    the frozen tracker. Confirmed terminal acknowledgement and release.
 
 ## Haul the guarded harvest on 2026-12-12
 

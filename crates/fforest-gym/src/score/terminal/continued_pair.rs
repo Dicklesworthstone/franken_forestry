@@ -15,6 +15,7 @@ pub const MAX_PAIRED_CONTINUED_VALUE_RECORD_BYTES: usize = 64 * 1024 * 1024;
 /// The child reports retain each actual inherited state and guarded audit.
 #[derive(Debug)]
 pub struct PairedContinuedEpisodeValue {
+    pub(in crate::score) rules_digest: Option<Digest32>,
     frozen: Digest32,
     conditions: Digest32,
     candidate: ContinuedEpisodeValue,
@@ -475,6 +476,7 @@ fn join<CT: Clone, BT: Clone>(
     };
     meter.checkpoint()?;
     let mut report = PairedContinuedEpisodeValue {
+        rules_digest: candidate.requirements().map(|r| paired::rules_digest(r.source())).transpose()?,
         frozen: frozen.digest(),
         conditions,
         candidate,

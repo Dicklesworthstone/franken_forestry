@@ -223,7 +223,7 @@ pub(super) fn handoff<S: Clone>(
     )
 }
 
-fn requirements(value: &HarvestRequirementSpec) -> Value {
+pub(super) fn requirements(value: &HarvestRequirementSpec) -> Value {
     obj([
         ("source", value.source.to_value()),
         ("available_at", value.available_at.to_value()),
@@ -312,7 +312,7 @@ fn arm(value: &ArmValue) -> Result<Value, TerminalError> {
         Some(audit) => obj([
             (
                 "rules",
-                digest("SuppliedPairedRequirements", requirements(audit.rules()))?.to_value(),
+                rules_digest(audit)?.to_value(),
             ),
             ("environment", audit.environment().to_value()),
             ("trace", audit.trace_root().to_value()),

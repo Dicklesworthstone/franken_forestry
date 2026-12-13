@@ -41,7 +41,7 @@ use fforest_growth::families::{
     AxisMember, AxisSelection, CoherenceMode, DataLineage, FluxAxis, FormLineage, WorldDraw,
 };
 use fforest_growth::inventory::assimilate::{
-    AssimilateInputs, EvidenceBodies, ParticleLogLiks, R1RegenConfig, R8UpdateConfig,
+    AssimilateInputs, EvidenceBodies, ParticleLogLiks, R8Posterior, assimilate_r8, R1RegenConfig, R8UpdateConfig,
     ScaleAssimContext, StandAssimItem, assimilate, regenerate_r1_from_tally, reweight_resample_r8,
 };
 use fforest_growth::inventory::draws::{SiteIndexClaim, standard_normal};
@@ -1760,6 +1760,119 @@ fn r8_reweight_resample() {
     let results: Vec<_> = (0..4).map(|_| run_once()).collect();
     for res in results {
         assert_eq!(res, reference);
+    }
+}
+
+#[test]
+fn successive_cruises_preserve_support_and_accumulate_likelihoods() {
+    let reg = fixture_registry();
+    let lb = StubLandbase::new("lb-sequential", Vec::new(), None);
+    let (cut, spec, set) = belief_spec_and_set(lb.id, 64, 8, "S-8");
+    let xwalk = EcoCrosswalk::parse(b"").unwrap();
+    let world = WorldKind::Real { tenant: TenantId::new("t").unwrap() };
+    let ctl = KernelCtl {
+        seed: test_key("bd161/sequence"),
+        now: ts("2027-01-03T00:00:00.000000Z"),
+        budget: WorkBudget { stand_years: 100_000, solver_iters: 100_000 },
+        determinism: DeterminismClass::BitwisePortable,
+        cancel: &NeverCancel,
+    };
+    // Three small trees, four large trees and an impossible species. Count
+    // likelihoods cancel under this fixed-area design. Opposite, symmetric
+    // diameter observations must restore equal mass on the seven survivors.
+    let base: [RecordStage; 8] = std::array::from_fn(|v| {
+        let species = if v == 7 { 111 } else { 131 };
+        make_stage(&[(species, if v < 3 { 10.0 } else { 10.125 }, 60.0, 40.0)])
+    });
+    let initial = vec![base; 64];
+    let mut bodies = MapBodies::default();
+    let observations = ["10", "10.125", "9"].map(|d| {
+        let tally = CruiseTally {
+            points: vec![Some(vec![TallyTree {
+                species: SpeciesCode(131),
+                dbh_in: parse_decimal_exact(d, UNIT_INCH).unwrap(),
+                ht_ft: None,
+                age_at_dbh_y: None,
+            }])],
+        };
+        let tally_ref = tally.content_digest().unwrap();
+        bodies.tallies.insert(tally_ref.0.0, tally.to_p8_bytes().unwrap());
+        Evidence::CruisePlot {
+            design: Design::Cruise { prism_baf: None, plot_ac: Some(0.05), points: 1 },
+            tally: tally_ref,
+        }
+    });
+    let ids = observations.each_ref().map(|e|
+        Digest32(hash_bytes(&canonical::to_bytes(e).unwrap()).0));
+    let run = |i: usize, cut: &EvidenceCut, events: &[Digest32], as_of: ForestTime,
+               roster: &RealizationSet, prior: Option<&R8Posterior>| {
+        let item = StandAssimItem {
+            stand: sid("S-8"),
+            evidence: observations[i].clone(),
+            obs_law: reg.spec_for("cruise-plot").unwrap(),
+            site_index_ref: dummy_claim_ref(),
+            site_index_claim: Known::Unknown(UnknownWhy::NoEvidence),
+            entry_year: 2027,
+            r8_particles: prior.is_none().then_some(initial.as_slice()),
+            scale_context: None,
+            lot_volumes: None,
+            treemap_context: None,
+            treatment_context: None,
+            crew_id: None,
+            treated_arm: false,
+        };
+        assimilate_r8(AssimilateInputs {
+            cut,
+            prior_event_digests: events,
+            as_of,
+            spec: &spec,
+            set: roster,
+            registry: &reg,
+            landbase: &lb,
+            crosswalk: &xwalk,
+            world: &world,
+            bodies: &bodies,
+            items: &[item],
+            ctl: &ctl,
+            impute_ht: |_, _| Ok(HeightFt(60.0)),
+        }, prior)
+    };
+    let first = run(0, &cut, &[], ts("2027-01-02T00:00:00.000000Z"), &set, None).unwrap();
+    assert_eq!(first.draws().len(), 64);
+    let first_cut = &first.receipt().cut;
+    let events = &ids[..1];
+    assert_eq!(first_cut.events, EvidenceCut::events_digest(events));
+    let prior = Some(&first);
+    for refused in [
+        run(1, first_cut, &[], ctl.now, &set, prior),
+        run(1, first_cut, events, cut.as_of, &set, prior),
+        run(1, &cut, &[], ctl.now, &set, prior),
+        run(1, first_cut, events, ctl.now, &set.prefix(32), prior),
+        run(0, first_cut, events, ctl.now, &set, prior),
+    ] {
+        assert_eq!(refused.unwrap_err().code(), REF_218);
+    }
+    let second = run(1, first_cut, events, ctl.now, &set, prior).unwrap();
+    assert_eq!(first.receipt().projections, second.receipt().projections);
+    for (a, b) in first.draws().iter().zip(second.draws()) {
+        assert!(!a.resampled && !b.resampled);
+        assert!(a.weights_after[0] > a.weights_after[3]);
+        assert_eq!(a.weights_after[7], 0.0);
+        assert_eq!(b.weights_after[7], 0.0);
+        for w in &b.weights_after[..7] {
+            assert!((w - 1.0 / 7.0).abs() < 1e-12);
+        }
+        assert!((b.ess_after - 7.0).abs() < 1e-12);
+    }
+    let last = || run(2, &second.receipt().cut, &ids[..2], ctl.now, &set, Some(&second)).unwrap();
+    let third = last();
+    assert_eq!(last(), third);
+    assert_eq!(third.receipt().cut.events, EvidenceCut::events_digest(&ids));
+    assert_ne!(third.receipt().projections, second.receipt().projections);
+    for draw in third.draws() {
+        assert!(draw.resampled);
+        assert_eq!(draw.weights_after, [0.125; 8]);
+        assert!(draw.ancestors.iter().all(|&i| i != 7));
     }
 }
 

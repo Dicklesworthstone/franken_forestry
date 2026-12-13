@@ -227,7 +227,7 @@ pub fn register(args: &Invocation) -> Result<Value, Failure> {
             "forecast register requires a candidate principal",
         ));
     }
-    let (mut reg, _base) = open_registry(args, !dry_run)?;
+    let (mut reg, base) = open_registry(args, !dry_run)?;
     let q_arg = parse_question_arg(raw_question).map_err(Failure::from)?;
     let known = if matches!(&q_arg, verbs::QuestionArg::Id(_)) {
         verbs::registered_questions(&reg).map_err(Failure::from)?
@@ -249,9 +249,17 @@ pub fn register(args: &Invocation) -> Result<Value, Failure> {
         info_set,
         status_p: None,
         dry_run,
-        known_questions: known,
+        known_questions: known.clone(),
     };
     let bytes = verbs::register(&mut reg, &req, caller).map_err(Failure::from)?;
+    if !dry_run && !known.is_empty() {
+        // A committed forecast must not be reported as successfully registered when
+        // its question catalogue cannot be retained. Otherwise a subsequent
+        // forecast resolve/ledger invocation may be unable to identify it.
+        // The journal commit cannot be rolled back here, so surface the failure
+        // instead of silently treating a partially persisted registration as OK.
+        verbs::save_store_questions(&base, &known).map_err(Failure::from)?;
+    }
     parse_p8_value(&bytes)
 }
 

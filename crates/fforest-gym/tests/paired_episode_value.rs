@@ -870,3 +870,135 @@ fn final_pair_publication_cancellation_returns_no_report_or_mutation() {
     assert_eq!(pair(&run, &run, &recipe, &ctl).unwrap_err().code().0, 624);
     assert_eq!(run.environment.checkpoint().unwrap().digest(), before);
 }
+
+mod experiment {
+    use super::*;
+    use fforest_core::money::wide::WideFrac;
+    use fforest_gym::score::{
+        AlphaSpending, BoundedMean, BoundedMeanSpec, EpisodeGapKind, EpisodePair,
+        EpisodeRoster, ReviewedSupport, ScoreEnclosure, check_bounded_mean,
+    };
+
+    fn design(
+        run: &Run,
+        pair: &PairedEpisodeValue,
+        pairs: &[EpisodePair<'_>],
+    ) -> (BoundedMean, EpisodeRoster) {
+        let draws = pairs.iter().map(|p| p.draw().unwrap()).collect::<Vec<_>>();
+        let roster = EpisodeRoster::new(&control(), pair.coordinate(), &draws).unwrap();
+        let spec = BoundedMeanSpec {
+            task: id(205),
+            candidate: pair.candidate().operating().policy(),
+            condition: id(206),
+            comparator: pair.comparator().operating().policy(),
+            scorer: roster.digest(),
+            generator: id(207),
+            pre_admission_history: id(208),
+            frozen_at: at(2029),
+            coordinate: pair.coordinate().clone(),
+            support: ScoreEnclosure {
+                lower: run.market.money(-100_000_000),
+                upper: run.market.money(100_000_000),
+            },
+            threshold: run.market.money(0),
+            clusters: pairs.len() as u32,
+        };
+        let design = check_bounded_mean(
+            &spec,
+            &AlphaSpending { ledger: id(209), total: Ratio::new(1,20).unwrap(), index: 1 },
+            Some(&ReviewedSupport { statement: spec.statement_digest().unwrap(), artifact: id(210) }),
+            &run.market.bases,
+            &run.market.currencies,
+            64,
+            DEFAULT_WORK_LIMIT,
+        ).unwrap();
+        (design, roster)
+    }
+
+    #[test]
+    fn actual_guarded_contrasts_feed_the_complete_fixed_n_mean() {
+        let mut hold = GuardedRun::new(false, false, 366);
+        let mut cut = GuardedRun::new(true, true, 366);
+        let first = guarded_pair(&hold, &cut, &frozen(&hold.cash, 400, true)).unwrap();
+        let reversed = guarded_pair(&cut, &hold, &frozen(&hold.cash, 400, true)).unwrap();
+        let x = EpisodePair::Original(&first);
+        let draw = x.draw().unwrap();
+        assert!(EpisodeRoster::new(&control(), first.coordinate(), &[draw, draw]).is_err());
+
+        // Deliberately repeat the physical fixture on a distinct named draw.
+        // The test checks the arithmetic and binding, not independence.
+        hold.cash.endpoint.draw = ScenarioDrawId(id(225));
+        cut.cash.endpoint.draw = ScenarioDrawId(id(225));
+        let second = guarded_pair(&hold, &cut, &frozen(&hold.cash, 400, true)).unwrap();
+        let y = EpisodePair::Original(&second);
+        assert_ne!(draw.cluster, y.draw().unwrap().cluster);
+        let (test, roster) = design(&hold.cash, &first, &[x,y]);
+        let evaluate = |rows: &[EpisodePair<'_>]| test.evaluate_episodes(&control(), &roster, rows, DEFAULT_WORK_LIMIT);
+        let result = evaluate(&[x,y]).unwrap();
+        assert!(result.gaps().is_empty());
+        let report = result.qualified().unwrap();
+        assert_eq!(report.drawn_clusters(), 2);
+        let (lo,hi) = bounds(&first);
+        assert_eq!(bounds(&second), (lo,hi));
+        assert!(lo < hi);
+        assert_eq!(report.diagnostic_mean().unwrap(), (&WideFrac::integer(lo), &WideFrac::integer(hi)));
+        assert!(report.numerical().is_some());
+        assert_eq!(result.digest(), evaluate(&[x,y]).unwrap().digest());
+        for (bytes, digest, kind) in [
+            (result.p8_bytes(), result.digest(), "SuppliedEpisodeComparison"),
+            (roster.p8_bytes(), roster.digest(), "SuppliedEpisodeRoster"),
+        ] {
+            let record = canonical::decode(bytes).unwrap();
+            assert_eq!(record.get("format").unwrap().as_str(), Some("FMT-CAPPROG-1"));
+            assert_eq!(record.get("kind").unwrap().as_str(), Some(kind));
+            assert_eq!(Digest32::derive("FMT-CAPPROG-1", bytes), digest);
+        }
+        let replay = |bytes: &[u8]| {
+            test.replay_episodes(&control(), bytes, &roster, &[x,y], DEFAULT_WORK_LIMIT)
+        };
+        assert_eq!(replay(result.p8_bytes()).unwrap().digest(), result.digest());
+        let mut altered = result.p8_bytes().to_vec();
+        altered[0] ^= 1;
+        assert_eq!(replay(&altered).unwrap_err().code().0, 218);
+        assert_eq!(replay(roster.p8_bytes()).unwrap_err().code().0, 218);
+        for rows in [vec![x],vec![x,x],vec![y,x],vec![EpisodePair::Original(&reversed),y]] {
+            assert!(evaluate(&rows).is_err());
+        }
+        let mut short = control();
+        short.budget.solver_iters = 5;
+        assert_eq!(test.evaluate_episodes(&short,&roster,&[x,y],DEFAULT_WORK_LIMIT).unwrap_err().code().0,624);
+        let mut early = control();
+        early.now = at(2030);
+        assert_eq!(test.evaluate_episodes(&early,&roster,&[x,y],DEFAULT_WORK_LIMIT).unwrap_err().code().0,108);
+    }
+
+    #[test]
+    fn incomplete_value_and_priced_but_unmet_duties_cannot_enter_the_mean() {
+        let hold = GuardedRun::new(false, false, 2000);
+        let cut = GuardedRun::new(true, false, 2000);
+        for (review, expected) in [
+            (false, EpisodeGapKind::MissingValue),
+            (true, EpisodeGapKind::UnresolvedRequirements),
+        ] {
+            let report = guarded_pair(&hold, &cut, &frozen(&hold.cash, 0, review)).unwrap();
+            let pairs = [EpisodePair::Original(&report)];
+            let (test, roster) = design(&hold.cash, &report, &pairs);
+            let comparison = test.evaluate_episodes(&control(), &roster, &pairs, DEFAULT_WORK_LIMIT).unwrap();
+            assert!(comparison.qualified().is_none());
+            assert_eq!(comparison.gaps().len(), 1);
+            assert_eq!(comparison.gaps()[0].kind, expected);
+            let replay = test.replay_episodes(
+                &control(), comparison.p8_bytes(), &roster, &pairs, DEFAULT_WORK_LIMIT,
+            ).unwrap();
+            assert_eq!(replay.gaps(), comparison.gaps());
+            assert!(replay.qualified().is_none());
+        }
+    }
+
+    #[test]
+    fn unguarded_zero_cannot_supply_a_comparison_draw() {
+        let a = PairRun::new(None, false, 0, Ratio::ZERO);
+        let report = pair(&a, &a, &frozen(&a.cash, 0, true), &control()).unwrap();
+        assert!(EpisodePair::Original(&report).draw().is_err());
+    }
+}

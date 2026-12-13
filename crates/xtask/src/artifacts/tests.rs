@@ -508,6 +508,51 @@ fn real_catalogue_from_the_plan() {
     );
 }
 
+// Follow-up tasks have a tracker ID but no plan ID. They must declare their
+// artifacts too, and cannot substitute for a missing member of the plan.
+fn wp00_coverage(children: &[&Issue], outcome: &Outcome) -> Result<(), String> {
+    let mut planned = Vec::new();
+    for issue in children {
+        if outcome.undeclared_open.iter().any(|id| id == issue.short()) {
+            return Err(format!("{} is undeclared", issue.display()));
+        }
+        if !issue.plan_id.is_empty() {
+            planned.push(issue.plan_id.as_str());
+        }
+    }
+    planned.sort_unstable();
+    let expected = (1..=29).chain([626, 627]).map(|n| format!("BD-{n:03}"));
+    if !planned.iter().copied().eq(expected) {
+        return Err(format!("unexpected WP-00 plan membership: {planned:?}"));
+    }
+    Ok(())
+}
+
+#[test]
+fn wp00_followups_need_declarations_and_cannot_replace_plan_members() {
+    let mut issues: Vec<_> = (1..=29)
+        .chain([626, 627])
+        .map(|n| open(&format!("BD-{n:03}"), &[NONE_LABEL], &[]))
+        .collect();
+    let mut extra = open("", &[NONE_LABEL], &[]);
+    extra.id = "ff-wp-00-a5b.extra".into();
+    issues.push(extra);
+    let outcome = run(&issues);
+    let mut children: Vec<_> = issues.iter().collect();
+    assert_eq!(wp00_coverage(&children, &outcome), Ok(()));
+    children.remove(0);
+    assert!(wp00_coverage(&children, &outcome).is_err());
+    children.push(children[0]);
+    assert!(wp00_coverage(&children, &outcome).is_err());
+
+    issues.last_mut().unwrap().labels.clear();
+    let missing = run(&issues);
+    assert_eq!(
+        wp00_coverage(&issues.iter().collect::<Vec<_>>(), &missing),
+        Err("ff-wp-00-a5b.extra is undeclared".into())
+    );
+}
+
 #[test]
 fn wp00_declarations_clean() {
     let export = tracker_export(&repo());
@@ -523,14 +568,7 @@ fn wp00_declarations_clean() {
                 .any(|d| d.dep_type == "parent-child" && d.on == "ff-wp-00-a5b")
         })
         .collect();
-    assert_eq!(wp00.len(), 31);
-    for i in &wp00 {
-        assert!(
-            !o.undeclared_open.contains(&i.plan_id),
-            "{} is undeclared",
-            i.display()
-        );
-    }
+    wp00_coverage(&wp00, &o).unwrap();
     // The A01 fix holds on the real graph: the standalone gate recorder writes the records the exit and gate runs read,
     // and BD-021's FMT-CIRECEIPT-1 reaches its active consumer (moved from BD-023 to BD-029 under the 2026-12-02
     // 'record now, dsr later' owner ruling, and to BD-330 under the 2026-12-03 'Proceed on code' owner ruling).

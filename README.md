@@ -1412,7 +1412,10 @@ Run `forecast resolve --question ID --dry-run` to check the mirrored outcome and
 has advanced, preview again. Retrying a settled snapshot returns its original record, including
 for a void auction. A scored revision also clears the question from `forecast due`.
 If a later revision conflicts with the frozen rule, the registry records that revision and
-returns 270. The original score stays in place.
+returns 270. This also applies when the mirror receives an older issue of the same release
+after settlement. Preview again and confirm with the new digest to read the original score
+and the recorded revision.
+Another copy of the same publisher bytes cannot create a second outcome.
 
 The Python bootstrap registrar can check its forecast inputs against an existing Week-1 capture.
 As the `fforest-mirror` account, select a manifest covering the releases you want to verify. With

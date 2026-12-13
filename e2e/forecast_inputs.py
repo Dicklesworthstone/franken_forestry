@@ -19,7 +19,7 @@ env = dict(os.environ, FFOREST_STORE=str(store))
 day = 86_400_000_000
 question = questions["ttpt"]
 checks = 0
-controls = 47
+controls = 50
 
 
 def tree():
@@ -51,8 +51,12 @@ def check(step, expected, observed, before, after, code=0, **evidence):
     global checks
     if not step.endswith("_stored") and before != after:
         raise AssertionError((step, "unexpected mutation", before, after))
-    row = dict(ts=datetime.datetime.now(datetime.timezone.utc).isoformat(),
-               bead="ff-wp-08-w8c.11" if step.startswith("resolve_") else "ff-wp-08-w8c.4",
+    bead = "ff-wp-08-w8c.4"
+    if step.startswith("resolve_"):
+        bead = "ff-wp-08-w8c.11"
+    elif step.startswith("backfill_"):
+        bead = "ff-wp-08-w8c.12"
+    row = dict(ts=datetime.datetime.now(datetime.timezone.utc).isoformat(), bead=bead,
                step=step, expected=expected, observed=observed,
                before=before, after=after, exit_code=code,
                input_sha256=hashlib.sha256((step + sources + specs).encode()).hexdigest(),
@@ -246,6 +250,24 @@ check("resolve_ledger", [True, expected_ids],
       [bool(resolved), sorted(r["id"] for r in resolved if r["resolved"])], after, inspect()["head"])
 slots = cli("due", "--now", str(questions["now_due_us"]))["slots"]
 check("resolve_due", [], [s["forecast_id"] for s in slots if s["question"] == inputs["question"]],
+      after, inspect()["head"])
+
+# An older publication imported after settlement must leave the score pinned.
+late = inspect("stage_resolve_backfill")["snapshot"]
+head = inspect()["head"]
+digest = tree()
+preview = cli(*resolve, "--dry-run")
+check("backfill_preview", [snapshot, True, digest],
+      [preview["snapshot"], late != snapshot, tree()], head, inspect()["head"])
+conflict = cli(*resolve, "--confirm", preview["confirm_digest"], code=6)
+after = inspect()["head"]
+check("backfill_stored", ["FFOREST-REF-270", 1],
+      [conflict["code"], after[0][1] - head[0][1]], head, after, 6)
+digest = tree()
+again = cli(*resolve, "--dry-run")
+retry = cli(*resolve, "--confirm", again["confirm_digest"])
+check("backfill_retry", [first["record"], first["resolution"], [late], digest],
+      [retry["record"], retry["resolution"], [r["snapshot"] for r in retry["restated"]], tree()],
       after, inspect()["head"])
 
 if checks != controls:

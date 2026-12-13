@@ -927,7 +927,12 @@ fn main() -> ExitCode {
                 }
             }
         }
-        "stage_resolve_snapshot" => {
+        "stage_resolve_snapshot" | "stage_resolve_backfill" => {
+            let (published, fetched, price) = if step == "stage_resolve_backfill" {
+                (t(99), t(101), 30)
+            } else {
+                (t(100), t(100), 33)
+            };
             let mut reg = open_store(&store);
             let q1 = q_ttpt();
             let payload = SnapshotPayload {
@@ -942,7 +947,7 @@ fn main() -> ExitCode {
                         evalid: None,
                     },
                     row_state: RowState::Emitted,
-                    value: Some(ExactQty::new(33, 0, MeasUnit(1))),
+                    value: Some(ExactQty::new(price, 0, MeasUnit(1))),
                     auction_status: None,
                     auction_price: None,
                     origin: mirror_principal(),
@@ -956,9 +961,9 @@ fn main() -> ExitCode {
                     tag: "2026-04-outcome".into(),
                 },
                 ReleaseId("2026-04-outcome".into()),
-                bounds(t(100), TimeSource::Mirror),
+                bounds(published, TimeSource::Mirror),
                 sha256(&blob),
-                t(100),
+                fetched,
                 sha256(b"terms-v1"),
                 mirror_principal(),
             )
@@ -973,7 +978,7 @@ fn main() -> ExitCode {
                 seed: WITNESS_SEED,
                 commit_id: COMMIT_HEX.into(),
                 refname: "refs/heads/snap".into(),
-                received: t(100),
+                received: fetched,
             };
             let h = reg.expected_head().unwrap();
             let outcome = import_snapshot(&mut reg, &bundle, snap_id, h, &submitter).unwrap();

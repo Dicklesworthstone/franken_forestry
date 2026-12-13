@@ -3,6 +3,20 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Forecast backfills on 2026-12-13
+
+- [x] Read the settlement changes at `65066f8` from preview through both
+  journals. Check ready tasks and mark **ff-wp-08-w8c.12** in progress.
+- [ ] Reproduce changes of winner after a backfill, a duplicate publisher
+  file, a revision inside a frozen horizon and nonchronological imports.
+- [x] Separate the original scoring choice from newly imported evidence.
+  Keep registration and eligibility tied to actual publication times.
+- [ ] Test refusals, evidence loss, restart, stable revision numbers and
+  the recorded claim and forecast heads. Check both direct and CLI callers.
+- [ ] Review and rerun the package tests, documentation examples, real
+  command exercise and strict Clippy. Retain the before and after results.
+- [ ] Verify closure, graph, artifact hashes, required checks and mirror.
+
 ## Forecast resolution and restart on 2026-12-13
 
 - [x] Review the forecast changes through `17f47fd`, trace their readers,

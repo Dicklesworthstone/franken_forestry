@@ -169,11 +169,17 @@ from pathlib import Path
 
 path = Path(sys.argv[1])
 rows = [json.loads(line) for line in path.read_text().splitlines()]
-total = 17 + 47
+total = 17 + 50
 if len(rows) != total or len({row["step"] for row in rows}) != total:
     raise SystemExit(f"expected {total} distinct checks, got {len(rows)} rows")
 for row in rows:
-    if row["verdict"] != "pass" or (row["exit_code"] and row["before"] != row["after"]):
+    # 270 records a revision while preserving the original scored snapshot.
+    if row["step"] == "backfill_stored":
+        valid = (row["exit_code"] == 6 and row["observed"] == ["FFOREST-REF-270", 1]
+                 and row["before"] != row["after"])
+    else:
+        valid = not row["exit_code"] or row["before"] == row["after"]
+    if row["verdict"] != "pass" or not valid:
         raise SystemExit(f"failed step {row['step']}")
     row["denominator"] = total
 path.write_text("".join(json.dumps(row, sort_keys=True) + "\n" for row in rows))

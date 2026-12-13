@@ -303,6 +303,11 @@ These are disposable derived bytes, not a new authoritative ledger format.
   its own claim records. A scored `Restated(k)` settles the question in both due and ledger.
   An unreadable committed resolution refuses 218 on these reads and on retry. Eligibility also
   refuses 218 when the outcome check needs an unreadable study or resolution.
+- Replay the scoring rule against imports preceding the question's first resolution in
+  `CELL-FCST`. Later imports of the same release cannot change the chosen snapshot or its
+  availability. Each new publisher SHA-256 gets one restatement, even if published earlier.
+  Preserve assigned ordinals and order new arrivals together by publication time and snapshot ID.
+  Registration and eligibility still consider the earliest publication known at read time.
 
 ### M0 ledger CLI backing functions (BD-070)
 

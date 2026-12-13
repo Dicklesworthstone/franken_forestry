@@ -16,9 +16,9 @@
 //! ```
 
 use super::snapshot_import::{
-    ImportedSnapshot, MIRROR_ROLE, first_publication, list_imported_snapshots,
+    ImportedSnapshot, MIRROR_ROLE, first_publication_in, list_imported_snapshots,
 };
-use super::{FcstRegistry, decode_registration_body, map_store_err_to_refusal};
+use super::{FcstRegistry, RegistryRecordRef, decode_registration_body, map_store_err_to_refusal};
 use crate::cas::CasStore;
 use crate::ledger::store::CommitPoint;
 use crate::ledger::{CommittedHead, ExpectedHead, LedgerRecord, RecordKind, record_digest};
@@ -321,36 +321,48 @@ pub(super) fn prepare_resolution(
         return Err(unpinned_snapshot_refusal("resolve.source_key_mismatch"));
     }
 
-    // 3. Find BD-278's `first_publication(question)` in CELL-FCST.
-    let Some(first_imp) = first_publication(reg, question)? else {
+    // A transaction writes its score before any restatements. Reconstruct
+    // that choice from the imports visible then, even for a Void or a
+    // final-at-horizon score. Publication time is not import order.
+    let imports = list_imported_snapshots(reg)?;
+    let cut = existing_resolutions
+        .first()
+        .map_or(imports.len(), |(_, record)| {
+            imports.partition_point(|s| s.record.seq < record.seq)
+        });
+    let (original, later) = imports.split_at(cut);
+    let Some(first_imp) = first_publication_in(reg, question, original)? else {
+        if !existing_resolutions.is_empty() {
+            return Err(corrupt("resolve.missing_bound_publication"));
+        }
         return Err(unpinned_snapshot_refusal(
             "resolve.missing_first_publication",
         ));
     };
-    let by_id: BTreeMap<_, _> = list_imported_snapshots(reg)?
-        .into_iter()
-        .filter(|s| {
-            s.snapshot.source() == first_imp.snapshot.source()
-                && s.snapshot.release() == first_imp.snapshot.release()
-        })
+    let same_release = |s: &&ImportedSnapshot| {
+        s.snapshot.source() == first_imp.snapshot.source()
+            && s.snapshot.release() == first_imp.snapshot.release()
+    };
+    let by_id: BTreeMap<_, _> = imports
+        .iter()
+        .filter(same_release)
         .map(|s| (s.id, s))
         .collect();
-    let views: Vec<_> = by_id.values().map(ImportedSnapshot::to_view).collect();
+    let views: Vec<_> = original
+        .iter()
+        .filter(same_release)
+        .map(ImportedSnapshot::to_view)
+        .collect();
     let ordered = order_release(&first_imp.to_view(), &views);
     let (scored_snap_id, scored_kind) = scoring_choice(forecast.vintage, &ordered)?;
 
-    // The nominal position in the release can be First or Restated(k)
-    // while the actual outcome is Void. Use the immutable snapshot to
-    // recognise a retry, even if an intervening import changed its rank.
     let saved = existing_resolutions
-        .iter()
-        .find(|(r, _)| r.snapshot == scored_snap_id)
-        .cloned();
+        .first()
+        .map(|(r, record)| (r.clone(), record.digest));
     let restated = existing_resolutions
         .iter()
-        .filter(|(r, _)| {
-            r.snapshot != scored_snap_id && matches!(r.kind, ResolutionKind::Restated(_))
-        })
+        .skip(1)
+        .filter(|(r, _)| matches!(r.kind, ResolutionKind::Restated(_)))
         .map(|(r, _)| r.clone())
         .collect();
     let mut claims = ClaimBatch::load(reg)?;
@@ -364,47 +376,67 @@ pub(super) fn prepare_resolution(
         reg,
         question,
         forecast,
-        &first_imp,
+        first_imp,
         scored,
         scored_kind,
         &mut claims,
     )?;
     if let Some((ref previous, _)) = saved {
-        if resolution.outcome != previous.outcome
-            || resolution.conditional != previous.conditional
-            || (resolution.kind == ResolutionKind::Void) != (previous.kind == ResolutionKind::Void)
-            || !claims.pending.is_empty()
-        {
+        if &resolution != previous || !claims.pending.is_empty() {
             return Err(corrupt("resolve.saved_claim_mismatch"));
         }
     } else {
         pending.push(resolution);
     }
 
-    for (sv, kind) in &ordered {
-        if sv.id == scored_snap_id
-            || !matches!(kind, ResolutionKind::Restated(_))
-            || sv.published.lo < scored.snapshot.published().lo
-            || existing_resolutions
-                .iter()
-                .any(|(r, _)| r.snapshot == sv.id)
-        {
-            continue;
+    let revisions = if saved.is_none() {
+        ordered
+            .into_iter()
+            .filter(|(sv, kind)| {
+                sv.id != scored_snap_id
+                    && matches!(kind, ResolutionKind::Restated(_))
+                    && sv.published.lo >= scored.snapshot.published().lo
+            })
+            .map(|(sv, kind)| (sv.id, kind))
+            .collect::<Vec<_>>()
+    } else {
+        // Never renumber earlier revisions. Equal publisher bytes in a
+        // different envelope cannot create another claim. Count the full
+        // original release, including vintages preceding a horizon score.
+        let mut seen: BTreeSet<_> = ordered.iter().map(|(sv, _)| sv.sha256).collect();
+        for (r, _) in &existing_resolutions {
+            let imp = by_id
+                .get(&r.snapshot)
+                .ok_or_else(|| corrupt("resolve.missing_revision"))?;
+            seen.insert(imp.snapshot.sha256());
         }
+        let mut arrivals: Vec<_> = later.iter().filter(same_release).collect();
+        arrivals.sort_by_key(|s| (s.snapshot.published().lo, s.id));
+        let mut revisions = Vec::new();
+        for s in arrivals {
+            if seen.insert(s.snapshot.sha256()) {
+                let k =
+                    u32::try_from(seen.len() - 1).map_err(|_| corrupt("resolve.revision_count"))?;
+                revisions.push((s.id, ResolutionKind::Restated(k)));
+            }
+        }
+        revisions
+    };
+    for (id, kind) in revisions {
         pending.push(build_resolution(
             reg,
             question,
             forecast,
-            &first_imp,
-            by_id.get(&sv.id).ok_or_else(changed_head)?,
-            *kind,
+            first_imp,
+            by_id.get(&id).ok_or_else(changed_head)?,
+            kind,
             &mut claims,
         )?);
         if conflict.is_none() {
             let stale = StaleRef {
                 id: TypedId(format!("SNAP-{}", scored_snap_id.0.to_hex())),
                 expected: scored_snap_id.0,
-                current: sv.id.0,
+                current: id.0,
             };
             conflict = Some(
                 Refusal::builder_at(REF_270, "forecast.270/revision")
@@ -795,7 +827,7 @@ pub(super) fn find_governing_forecast(
 pub(super) fn load_resolutions(
     records: &[LedgerRecord],
     cas: &CasStore,
-) -> Result<Vec<(Resolution, Digest32)>, Refusal> {
+) -> Result<Vec<(Resolution, RegistryRecordRef)>, Refusal> {
     let mut out = Vec::new();
     for rec in records {
         if rec.kind == RecordKind::Resolution {
@@ -803,7 +835,15 @@ pub(super) fn load_resolutions(
                 .get(rec.body, 16 * 1024 * 1024)
                 .map_err(|_| corrupt("resolve.load.body"))?;
             let digest = record_digest(rec).map_err(|_| corrupt("resolve.load.digest"))?;
-            out.push((decode_resolution(&bytes)?, digest));
+            out.push((
+                decode_resolution(&bytes)?,
+                RegistryRecordRef {
+                    cell: rec.cell,
+                    seq: rec.seq,
+                    at: rec.recorded,
+                    digest,
+                },
+            ));
         }
     }
     Ok(out)
@@ -812,7 +852,7 @@ pub(super) fn load_resolutions(
 pub(crate) fn load_question_resolutions(
     reg: &FcstRegistry,
     qid: QuestionId,
-) -> Result<Vec<(Resolution, Digest32)>, Refusal> {
+) -> Result<Vec<(Resolution, RegistryRecordRef)>, Refusal> {
     let records = reg
         .open_fcst_journal()?
         .records()

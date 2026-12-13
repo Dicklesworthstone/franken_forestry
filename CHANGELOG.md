@@ -41,6 +41,11 @@ subsequent entries track implementation commits on `main` (there are no versione
 
 ### Retry a forecast resolution without duplicating it (2026-12-13)
 
+Backfilled releases now preserve the original scored record. A newly
+discovered revision gets its own number even if it was published before
+another recorded revision. Reimporting identical publisher bytes under
+a different snapshot ID leaves the outcome unchanged.
+
 Resolution previews now check the same outcome rows as commits. A row
 from outside the mirror role or measuring another quantity, method or
 basis returns 256 before either journal changes. Retrying

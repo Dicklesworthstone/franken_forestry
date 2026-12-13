@@ -652,10 +652,20 @@ pub fn first_publication(
     reg: &FcstRegistry,
     question: &Question,
 ) -> Result<Option<ImportedSnapshot>, Refusal> {
+    let imports = list_imported_snapshots(reg)?;
+    Ok(first_publication_in(reg, question, &imports)?.cloned())
+}
+
+/// The same coverage and integrity rules apply to a historical journal prefix.
+pub(super) fn first_publication_in<'a>(
+    reg: &FcstRegistry,
+    question: &Question,
+    imports: &'a [ImportedSnapshot],
+) -> Result<Option<&'a ImportedSnapshot>, Refusal> {
     let cas = CasStore::open(reg.base())
         .map_err(|_| Refusal::at(REF_218, "snapshot.first_pub.cas_open").expect("218"))?;
-    let mut candidates: Vec<_> = list_imported_snapshots(reg)?
-        .into_iter()
+    let mut candidates: Vec<_> = imports
+        .iter()
         .filter(|imp| imp.snapshot.source() == &question.source)
         .collect();
     // Check the earliest possible cutoff first. An unreadable earlier

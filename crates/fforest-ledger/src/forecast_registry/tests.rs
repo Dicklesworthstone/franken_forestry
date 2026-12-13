@@ -2494,6 +2494,32 @@ fn bd281_final_revision_at_horizon_preserves_first_availability() {
     import_snapshot(&mut reg, &bs2, ss2, h2, &WitnessOutage).unwrap();
     let h3 = reg.expected_head().unwrap();
     assert_eq!(resolve(&mut reg, &q, h3).unwrap_err().code(), REF_270);
+
+    // A publication inside the original horizon arrives after settlement.
+    // Its value is new evidence, not a replacement for the recorded score.
+    let t25 = t0.checked_add_days(25).unwrap();
+    let (late, id) = make_staged_snapshot(
+        "usfs.fia",
+        "GA-LAG",
+        bounds(t25, t25, TimeSource::Publisher),
+        human_mirror(),
+        mk_blob(110),
+    );
+    let h = reg.expected_head().unwrap();
+    import_snapshot(&mut reg, &late, id, h, &WitnessOutage).unwrap();
+    let h = reg.expected_head().unwrap();
+    let conflict = resolve(&mut reg, &q, h).err();
+    assert_eq!(conflict.as_ref().map(|e| e.code()), Some(REF_270));
+    let stale = conflict.unwrap();
+    assert_eq!(stale.stale_refs()[0].expected, ss1.0);
+    assert_eq!(stale.stale_refs()[0].current, id.0);
+    let h = reg.expected_head().unwrap();
+    let retry = resolve(&mut reg, &q, h).unwrap();
+    assert_eq!(retry.record, rep.record);
+    assert_eq!(retry.scored, rep.scored);
+    assert_eq!(retry.restated.len(), 2);
+    assert_eq!(retry.restated[1].kind, ResolutionKind::Restated(3));
+    assert_eq!(reg.expected_head().unwrap(), h);
 }
 
 fn due_after_target() -> DueRequest {
@@ -2576,6 +2602,130 @@ fn resolution_rows(
         import_snapshot(&mut reg, &bundle, id, h, &WitnessOutage).unwrap();
     }
     (reg, q)
+}
+
+#[test]
+fn bd281_backfill_keeps_original_score_after_restart() {
+    let dir = ScratchDir::new("backfill");
+    let (mut reg, q) = resolution_fixture(&dir, &[Some(31)]);
+    let head = reg.expected_head().unwrap();
+    let original = resolve(&mut reg, &q, head).unwrap();
+    let backfill = import_revision(&mut reg, &q, ts(2026, 3, 31), 30);
+    drop(reg);
+    let mut reg = open_reg(&dir, public_real_world());
+    // A registration today must still see the earlier publication.
+    assert_eq!(first_publication(&reg, &q).unwrap().unwrap().id, backfill);
+    let head = reg.expected_head().unwrap();
+    let preview = verbs::resolve(
+        &mut reg,
+        &ResolveRequest {
+            question: q.clone(),
+            dry_run: true,
+            confirm: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        decode(&preview).unwrap().get("snapshot"),
+        Some(&Value::Str(original.scored.snapshot.0.to_hex()))
+    );
+    assert_eq!(reg.expected_head().unwrap(), head);
+
+    // The backfill must never substitute for missing publisher evidence.
+    let scored = snapshot(&reg, original.scored.snapshot).unwrap().unwrap();
+    let path = CasStore::open(reg.base())
+        .unwrap()
+        .object_path(scored.blob_root);
+    let held = dir.0.join("held-scored");
+    fs::rename(&path, &held).unwrap();
+    assert_eq!(resolve(&mut reg, &q, head).unwrap_err().code(), REF_218);
+    assert_eq!(reg.expected_head().unwrap(), head);
+    fs::rename(held, path).unwrap();
+
+    let conflict = resolve(&mut reg, &q, head).unwrap_err();
+    assert_eq!(conflict.code(), REF_270);
+    assert_eq!(
+        conflict.stale_refs()[0].expected,
+        original.scored.snapshot.0
+    );
+    assert_eq!(conflict.stale_refs()[0].current, backfill.0);
+    let head = reg.expected_head().unwrap();
+    let claims = reg.open_claim_journal().unwrap().records().unwrap();
+    assert_eq!(claims.len(), 2);
+    let retry = resolve(&mut reg, &q, head).unwrap();
+    assert_eq!(retry.record, original.record);
+    assert_eq!(retry.scored, original.scored);
+    assert_eq!(retry.restated.len(), 1);
+    assert_eq!(retry.restated[0].snapshot, backfill);
+    assert_eq!(retry.restated[0].kind, ResolutionKind::Restated(1));
+    assert_eq!(reg.expected_head().unwrap(), head);
+    assert_eq!(reg.open_claim_journal().unwrap().records().unwrap(), claims);
+}
+
+fn import_revision(
+    reg: &mut FcstRegistry,
+    q: &Question,
+    at: ForestTime,
+    value: i128,
+) -> SnapshotId {
+    let first = first_publication(reg, q).unwrap().unwrap();
+    let cas = CasStore::open(reg.base()).unwrap();
+    let bytes = first.publisher_bytes(&cas, 1024 * 1024).unwrap();
+    let mut payload = SnapshotPayload::from_p8(&bytes).unwrap();
+    payload.rows[0].value = Some(ExactQty::new(value, 0, MeasUnit(1)));
+    let (bundle, id) = make_staged_snapshot(
+        q.source.as_str(),
+        "same-release",
+        bounds(at, at, TimeSource::Publisher),
+        human_mirror(),
+        payload.p8_bytes().unwrap(),
+    );
+    let head = reg.expected_head().unwrap();
+    import_snapshot(reg, &bundle, id, head, &WitnessOutage).unwrap();
+    id
+}
+
+#[test]
+fn bd281_backfill_same_bytes_never_duplicate_claims() {
+    let dir = ScratchDir::new("duplicate-publication");
+    let (mut reg, q) = resolution_fixture(&dir, &[Some(31)]);
+    let h = reg.expected_head().unwrap();
+    let original = resolve(&mut reg, &q, h).unwrap();
+    let claims = reg.open_claim_journal().unwrap().records().unwrap();
+    let duplicate = import_revision(&mut reg, &q, ts(2026, 3, 31), 31);
+    assert_ne!(duplicate, original.scored.snapshot);
+    let h = reg.expected_head().unwrap();
+    let retry = resolve(&mut reg, &q, h).unwrap();
+    assert_eq!(reg.expected_head().unwrap().seq, h.seq);
+    assert_eq!(retry, original);
+    assert_eq!(reg.open_claim_journal().unwrap().records().unwrap(), claims);
+}
+
+#[test]
+fn bd281_backfill_preserves_revision_numbers_and_deduplicates_by_digest() {
+    let dir = ScratchDir::new("out-of-order");
+    let (mut reg, q) = resolution_fixture(&dir, &[Some(31)]);
+    let h = reg.expected_head().unwrap();
+    let original = resolve(&mut reg, &q, h).unwrap();
+    for (day, value) in [(5, 35), (3, 33)] {
+        import_revision(&mut reg, &q, ts(2026, 4, day), value);
+        let h = reg.expected_head().unwrap();
+        assert_eq!(resolve(&mut reg, &q, h).unwrap_err().code(), REF_270);
+    }
+    let h = reg.expected_head().unwrap();
+    let retry = resolve(&mut reg, &q, h).unwrap();
+    assert_eq!(retry.record, original.record);
+    assert_eq!(retry.restated.len(), 2);
+    assert_eq!(retry.restated[0].kind, ResolutionKind::Restated(1));
+    assert_eq!(retry.restated[1].kind, ResolutionKind::Restated(2));
+    import_revision(&mut reg, &q, ts(2026, 4, 2), 35);
+    let h = reg.expected_head().unwrap();
+    assert_eq!(resolve(&mut reg, &q, h).unwrap(), retry);
+    assert_eq!(reg.expected_head().unwrap(), h);
+    assert_eq!(
+        reg.open_claim_journal().unwrap().records().unwrap().len(),
+        3
+    );
 }
 
 #[test]

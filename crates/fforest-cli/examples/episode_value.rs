@@ -30,7 +30,7 @@ const USAGE: &str = "episode_value MODE CENTS_PER_TONNE
 episode_value --schedule CENTS_PER_TONNE ANNUAL_BPS FIRST_DAY SECOND_DAY
 episode_value --impact BASE_CENTS_PER_TONNE BASKET_TONNES ANNUAL_BPS FIRST_DAY SECOND_DAY
 episode_value --fleet CENTS_PER_TONNE TRUCKS QUEUE_MINUTES ANNUAL_BPS FIRST_DAY SECOND_DAY
-                      [--return DAY TRUCKS QUEUE_MINUTES PAID_DAY]
+                      [--return DAY TRUCKS QUEUE_MINUTES PAID_DAY [--pine-degrade]]
 For both deliveries, give a price from 1 to 4294967295 cents per tonne.
 --settled pays both invoices and plants on time.
 --unpaid leaves both invoices open.
@@ -45,7 +45,10 @@ truck count and mill queue minutes per trip (both up to 4294967295). Each trip c
 The first two payment days follow the original lot order on day 1. Only deliveries earn invoices.
 --return collects remaining stock on day 2 to 729. PAID_DAY applies only to return invoices.
 Payment days are absolute days since the cut, from issue through day 730, or open.
-Each invoice is due 60 days after delivery. Costs and wood condition stay fixed.
+Each invoice is due 60 days after delivery. Costs stay fixed.
+--pine-degrade applies assumed southern pine value loss from the original cut to the
+return only. Wood without a saleable sawlog price stays at the landing.
+Without this option the example holds wood condition fixed.
 Sales show nominal cents. Policy values are synthetic whole-property present values in USD cents.
 Differences are harvest minus hold. Dates are Unix microseconds.";
 
@@ -117,7 +120,12 @@ fn parse(args: &[String]) -> Option<Request> {
                     let (terms, extra) = terms.split_at_checked(3)?;
                     let pickup = match extra {
                         [] => None,
-                        [flag, day, count, wait, paid] if flag == "--return" => {
+                        [flag, day, count, wait, paid, options @ ..] if flag == "--return" => {
+                            let pine_degrade = match options {
+                                [] => false,
+                                [option] if option == "--pine-degrade" => true,
+                                _ => return None,
+                            };
                             let day = day.parse().ok().filter(|d| (2..730).contains(d))?;
                             let paid = payment_day(paid)?;
                             if paid.is_some_and(|d| d < day) {
@@ -126,6 +134,7 @@ fn parse(args: &[String]) -> Option<Request> {
                             Some(fleet::Return {
                                 shift: fleet::Shift::parse(day, count, wait)?,
                                 paid,
+                                pine_degrade,
                             })
                         }
                         _ => return None,
@@ -908,6 +917,14 @@ mod tests {
             "--fleet 300 1 1 0 1 1 --return 2 -1 10 open",
             "--fleet 300 1 1 0 1 1 --return 2 1 1.5 open",
             "--schedule 300 0 61 61 --return 2 1 10 62",
+            "--fleet 300 1 10 1000 61 open --pine-degrade",
+            "--fleet 300 1 10 1000 61 open --return 46 42 10 106 --pine-degrade --pine-degrade",
+            "--fleet 300 1 10 1000 61 open --return 46 42 10 106 --pine-degrade 1",
+            "--fleet 300 1 10 1000 61 open --return 46 42 10 45 --pine-degrade",
+            "--fleet 300 1 10 1000 61 open --return 46 42 10 106 --unknown",
+            "--schedule 300 1000 61 61 --pine-degrade",
+            "--impact 300 25600 1000 61 61 --pine-degrade",
+            "--fleet 300 1 10 1000 61 open --return 730 42 10 730 --pine-degrade",
             "--fleet 300 1 1 0 1 1 --return 2 1 10 open --return 3 1 10 63",
             "--fleet 300 1 1 0 1 1 --return 2 4294967296 1 open",
             "--fleet 300 1 1 0 1 1 --return 2 1 4294967296 3",

@@ -6,9 +6,12 @@ use crate::fixture::{Run, at, control, day, evidence, forest, id, market};
 use fforest_core::{
     ids::{ContractId, Digest32, EvidenceRef, LotId, NodeRef},
     kernelctl::KernelCtl,
-    money::wide::DEFAULT_WORK_LIMIT,
+    money::{
+        RoundingRule,
+        wide::{DEFAULT_WORK_LIMIT, WideFrac, WorkBudget},
+    },
     time::ForestTime,
-    units::{EvidenceClass, MeasUnit, MeasuredQty, Ratio},
+    units::{EvidenceClass, MeasUnit, MeasuredQty, Ratio, RuleEditionId},
 };
 use fforest_growth::{
     cycle::{CycleClock, DatedStepContext},
@@ -64,6 +67,79 @@ pub(super) struct Pickup<'a> {
     pub day: u16,
     pub capacity: &'a TruckCapacity,
     pub paid: Option<u16>,
+    pub pine_degrade: bool,
+}
+
+pub(super) struct ReturnStock {
+    pub first: CustodyState,
+    pub pine: Option<PinePricing>,
+}
+
+pub(super) struct PinePricing {
+    pub reports: Vec<DegradationReport>,
+    pub cents_per_tonne: Option<u32>,
+}
+
+/// The fixture cuts one product at one instant. Require every actual lot
+/// to support the same valuation before using a common return price.
+fn pine_pricing(
+    run: &Run,
+    stock: &CustodyState,
+    product: Digest32,
+    when: ForestTime,
+    base: u32,
+) -> Result<PinePricing, Box<dyn std::error::Error>> {
+    let units = &run.market.units;
+    let mut work = WorkBudget::default();
+    let per = HaulDenominator::new(
+        run.market.measure.clone(),
+        run.market
+            .quantity(1)
+            .to_exact(0, None, units, &mut work)?
+            .0,
+    )?;
+    let edition = RuleEditionId("supplied-salvage-v1".into());
+    // There is no registered lower product or salvage quote in this episode.
+    let rules = supplied_southern_pine_salvage_rules(
+        edition.clone(),
+        product,
+        CustodyStage::Landing,
+        per,
+        None,
+        EvidenceRef { digest: id(223) },
+        units,
+    )?;
+    let mut reports = Vec::new();
+    let mut common = None;
+    for lot in stock.active_lots().values() {
+        let report =
+            project_degradation_utc(lot, &rules, &edition, when, units, DEFAULT_WORK_LIMIT)?;
+        let [cohort] = report.cohorts() else {
+            return Err("expected one source cohort per stored lot".into());
+        };
+        if common.get_or_insert_with(|| cohort.valuation().clone()) != cohort.valuation() {
+            return Err("stored lots require different price terms".into());
+        }
+        reports.push(report);
+    }
+    let cents_per_tonne = match common {
+        Some(DegradeValuation::OriginalProduct { factor }) => {
+            let price = factor
+                .mul(&WideFrac::integer(i128::from(base)), &mut work)?
+                .round(RoundingRule::HalfEven, &mut work)?;
+            Some(u32::try_from(price)?).filter(|p| *p > 0)
+        }
+        None
+        | Some(
+            DegradeValuation::Expired
+            | DegradeValuation::Indeterminate(DegradeIndeterminate::MissingSalvageProduct),
+        ) => None,
+        _ => return Err("no applicable pine valuation for this episode".into()),
+    };
+    Ok(PinePricing {
+        reports,
+        cents_per_tonne,
+    })
 }
 
 // Separate fixture IDs per (shift, original lot), even when a previous
@@ -168,7 +244,7 @@ pub(super) fn sell_up_to(
     payment_days: [Option<u16>; 2],
     fleet: Option<&TruckCapacity>,
     pickup: Option<Pickup<'_>>,
-) -> Result<Option<CustodyState>, Box<dyn std::error::Error>> {
+) -> Result<Option<ReturnStock>, Box<dyn std::error::Error>> {
     if run.ingresses.is_empty() {
         return Ok(None);
     }
@@ -207,10 +283,25 @@ pub(super) fn sell_up_to(
         {
             return Err("invalid return delivery or settlement date".into());
         }
-        let limit = tonnes(&run.market, next.capacity.total_capacity())?;
+        let pine = next
+            .pine_degrade
+            .then(|| {
+                pine_pricing(
+                    run,
+                    &first,
+                    lots[0].destination().product,
+                    when,
+                    cents_per_tonne,
+                )
+            })
+            .transpose()?;
+        let mut limit = tonnes(&run.market, next.capacity.total_capacity())?;
+        if pine.as_ref().is_some_and(|p| p.cents_per_tonne.is_none()) {
+            limit = 0;
+        }
         let final_state = ship(run, lots, &first, when, horizon, limit)?;
         final_state.check_replay_extension(&first, DEFAULT_WORK_LIMIT)?;
-        (final_state, Some(first))
+        (final_state, Some(ReturnStock { first, pine }))
     } else {
         (first, None)
     };
@@ -254,23 +345,38 @@ pub(super) fn sell_up_to(
                 .ok_or("delivery outside the pickup schedule")?;
             (format!("guarded-return-{index}"), next.paid)
         };
+        let mut price = cents_per_tonne;
+        let mut proof = contract_proof(n + 3);
+        let mut quoted_at = day(0);
+        if !first && let Some(pine) = intermediate.as_ref().and_then(|s| s.pine.as_ref()) {
+            let projection = pine
+                .reports
+                .iter()
+                .find(|r| matches!(r.cohorts(), [c] if c.origin() == cohort.origin()))
+                .ok_or("return invoice has no stored cohort projection")?;
+            price = pine
+                .cents_per_tonne
+                .ok_or("return invoice lacks a saleable price")?;
+            proof.source.digest = projection.digest();
+            quoted_at = projection.at();
+        }
         let terms = ContractTerms {
             contract: ContractId::new(contract)?,
             world: world.clone(),
             form: SaleForm::Delivered,
             price: ContractPrice::Measured {
                 product: lot.destination().product,
-                amount: run.market.money(i128::from(cents_per_tonne)),
+                amount: run.market.money(i128::from(price)),
                 per: run.market.quantity(1),
             },
             payment: PaymentTerms {
                 net_days: 60,
                 holdback: Ratio::ZERO,
             },
-            valid_from: day(0),
+            valid_from: quoted_at,
             valid_until: at(2031),
-            available_at: day(0),
-            evidence: contract_proof(n + 3),
+            available_at: quoted_at,
+            evidence: proof,
         };
         let billed = invoice_deliveries(
             &DeliveryInvoicingRequest {

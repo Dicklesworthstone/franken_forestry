@@ -9,7 +9,7 @@ use fforest_core::canonical::{self, Canonical, Value, obj};
 use fforest_core::ids::Digest32;
 use fforest_ledger::forecast_registry::FcstRegistry;
 use fforest_ledger::forecast_registry::bootchain::{BootImportOptions, import};
-use fforest_ledger::forecast_registry::verbs::{load_store_questions, load_store_resolvers};
+use fforest_ledger::forecast_registry::verbs::load_store_resolvers;
 use fforest_ledger::ledger::store::{StorageModel, StoreOptions};
 use fforest_ledger::witness::WitnessKeys;
 use fforest_verify::forecast::public_real_world;
@@ -112,7 +112,6 @@ fn main() -> ExitCode {
             }
         }
     }
-    let questions = load_store_questions(&store_dir).unwrap_or_default();
     let expected = match reg.expected_head() {
         Ok(h) => h,
         Err(r) => {
@@ -125,10 +124,7 @@ fn main() -> ExitCode {
         &mut reg,
         &chain_dir,
         expected,
-        &BootImportOptions {
-            questions: Some(&questions),
-            archive: None,
-        },
+        &BootImportOptions::default(),
     ) {
         Ok(report) => {
             let out = obj([

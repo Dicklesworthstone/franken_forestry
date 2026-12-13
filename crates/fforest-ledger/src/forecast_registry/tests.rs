@@ -1199,6 +1199,77 @@ fn bd880_snapshot_import_all_cases() {
 // ================================================================================================
 
 #[test]
+fn unavailable_publisher_bytes_cannot_move_the_cutoff() {
+    let dir = ScratchDir::new("bd278-unavailable");
+    let mut reg = open_reg(&dir, public_real_world());
+    let q = ttpt_question();
+    let release = |tag: &str, day| {
+        let at = ts(2026, 4, day);
+        make_staged_snapshot(
+            "tx.tfs.ttpt",
+            tag,
+            bounds(at, at, TimeSource::Publisher),
+            human_mirror(),
+            tag.as_bytes().to_vec(),
+        )
+    };
+    let (early, id) = release("first", 15);
+    let (later, later_id) = release("later", 20);
+    for (bundle, sid) in [(&early, id), (&later, later_id)] {
+        let h = reg.expected_head().unwrap();
+        import_snapshot(&mut reg, bundle, sid, h, &WitnessOutage).unwrap();
+    }
+    let at = ts(2026, 4, 16);
+    reg.set_ledger_clock(bounds(at, at, TimeSource::HostClock));
+    let (base, cand) = make_candidate_and_baseline(
+        &reg,
+        &q,
+        RegistrationRule::Availability,
+        34.0,
+        InputManifestDigest(d(0x12)),
+    );
+    let batch = RegistrationBatch {
+        records: vec![base, cand],
+        questions: BTreeMap::from([(question_id(&q), q.clone())]),
+    };
+    let head = reg.expected_head().unwrap();
+    let first = first_publication(&reg, &q).unwrap().unwrap();
+    assert_eq!(first.id, id);
+    let cas = CasStore::open(reg.base()).unwrap();
+    let path = cas.object_path(first.blob_root);
+    let held = dir.0.join("held-publisher");
+    fs::rename(&path, &held).unwrap();
+    let result = reg.register(batch.clone(), head);
+    assert_eq!(reg.expected_head().unwrap(), head);
+    assert_eq!(result.unwrap_err().code(), REF_218);
+    assert_eq!(first_publication(&reg, &q).unwrap_err().code(), REF_218);
+    let mut other = q.clone();
+    other.source = SourceId("unrelated".into());
+    assert!(first_publication(&reg, &other).unwrap().is_none());
+    let err = import_snapshot(&mut reg, &early, id, head, &WitnessOutage).unwrap_err();
+    assert_eq!(err.code(), REF_218);
+    assert_eq!(reg.expected_head().unwrap(), head);
+    fs::write(&path, b"damaged").unwrap();
+    assert_eq!(first_publication(&reg, &q).unwrap_err().code(), REF_218);
+    fs::rename(held, path).unwrap();
+    assert_eq!(first_publication(&reg, &q).unwrap().unwrap().id, id);
+    assert_eq!(
+        reg.register(batch.clone(), head).unwrap_err().code(),
+        REF_222
+    );
+    // The legacy list can already contain a question before its first
+    // registration. A caller omitting that entry still faces the cutoff.
+    super::verbs::save_store_questions(reg.base(), &batch.questions).unwrap();
+    let mut without_map = batch;
+    without_map.questions.clear();
+    assert_eq!(reg.register(without_map, head).unwrap_err().code(), REF_222);
+    let later = snapshot(&reg, later_id).unwrap().unwrap();
+    fs::rename(cas.object_path(later.blob_root), dir.0.join("held-later")).unwrap();
+    assert_eq!(first_publication(&reg, &q).unwrap().unwrap().id, id);
+    assert_eq!(reg.expected_head().unwrap(), head);
+}
+
+#[test]
 fn bd278_register_rules_222_cases() {
     let dir = ScratchDir::new("bd278-rules");
     let mut reg = open_reg(&dir, public_real_world());

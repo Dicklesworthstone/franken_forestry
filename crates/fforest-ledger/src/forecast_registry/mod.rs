@@ -96,8 +96,8 @@ pub struct RegistryRecordRef {
 pub struct RegistrationBatch {
     /// Records to commit in one durable batch (baselines and candidates together, INV-FCST-4).
     pub records: Vec<ForecastRecord>,
-    /// Metadata for new questions. For previously registered IDs, retained
-    /// metadata still enforces the target window and publication cutoff
+    /// Optional metadata for new questions. Committed question files and
+    /// the legacy catalogue still enforce the target and publication cutoff
     /// when the caller leaves this map empty.
     pub questions: BTreeMap<QuestionId, Question>,
 }
@@ -484,8 +484,9 @@ impl FcstRegistry {
     }
 
     /// A missing caller entry must not disable a known publication cutoff.
-    /// Only look up retained files for IDs in the journal. An interrupted
-    /// writer can leave a file before the first registration.
+    /// Only recover per-question files for IDs in the journal. An interrupted
+    /// writer can leave a file before the first registration. The legacy
+    /// catalogue can also describe questions rostered before their first use.
     fn registration_questions(
         &self,
         index: &Projection<FcstIndexProjection>,
@@ -508,10 +509,9 @@ impl FcstRegistry {
                     .get(&CELL_FCST)
                     .is_some_and(|s| s.by_question.contains_key(&id))
             });
-            if !committed.value {
-                continue;
-            }
-            if let Some(q) = inputs::retained_question(self.base(), id)? {
+            if committed.value
+                && let Some(q) = inputs::retained_question(self.base(), id)?
+            {
                 questions.insert(id, q);
             } else {
                 missing.push(id);
@@ -521,6 +521,7 @@ impl FcstRegistry {
             let mut legacy = verbs::load_store_questions(self.base())?;
             for id in missing {
                 if let Some(q) = legacy.remove(&id) {
+                    inputs::already_retained(self.base(), "questions", id.0, &q.p8_bytes())?;
                     questions.insert(id, q);
                 }
             }

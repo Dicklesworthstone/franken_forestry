@@ -102,6 +102,18 @@ pub struct ImportedSnapshot {
 }
 
 impl ImportedSnapshot {
+    /// A verified CAS tree still needs to match the publisher digest in
+    /// FMT-SNAP-1. A missing object is not evidence of missing coverage.
+    fn publisher_bytes(&self, cas: &CasStore, limit: u64) -> Result<Vec<u8>, Refusal> {
+        let bytes = cas
+            .get(self.blob_root, limit)
+            .map_err(|_| Refusal::at(REF_218, "snapshot.read.blob").expect("218"))?;
+        if sha256(&bytes) != self.snapshot.sha256() {
+            return Err(Refusal::at(REF_218, "snapshot.read.blob_sha_mismatch").expect("218"));
+        }
+        Ok(bytes)
+    }
+
     /// Project into pure K4 [`SnapshotView`] for `order_release` / `scoring_choice`.
     pub fn to_view(&self) -> SnapshotView {
         SnapshotView {
@@ -358,8 +370,13 @@ pub fn import_snapshot(
     // Steps 2–4: 218 -> 330 -> 258 before touching CAS or ledger.
     let snap = validate_staged_snapshot(reg, bundle, claimed)?;
 
-    // Step 5: Dedupe check via committed CELL-FCST SnapshotImport records.
+    let mut cas = CasStore::open(reg.base())
+        .map_err(|_| Refusal::at(REF_218, "snapshot.import.cas_open").expect("218"))?;
+
+    // Step 5: Verify the stored publisher bytes before returning an old
+    // receipt or asking a witness to cover a previously unwitnessed import.
     if let Some(existing) = find_imported_snapshot(reg, claimed)? {
+        existing.publisher_bytes(&cas, bundle.publisher_blob.len() as u64)?;
         let joined_witness = earliest_snapshot_witness(reg, claimed, existing.record.seq)?;
         let witness = if let Some(w) = joined_witness {
             Some(w)
@@ -377,8 +394,6 @@ pub fn import_snapshot(
 
     // Step 6: Store verified publisher blob and canonical SnapshotImport envelope in CAS, then
     // append one `RecordKind::SnapshotImport` record to `CELL-FCST` under `writer.lock`.
-    let mut cas = CasStore::open(reg.base())
-        .map_err(|_| Refusal::at(REF_218, "snapshot.import.cas_open").expect("218"))?;
     let blob_obj = cas
         .put_bytes(&bundle.publisher_blob)
         .map_err(|_| Refusal::at(REF_218, "snapshot.import.cas_put_blob").expect("218"))?;
@@ -589,30 +604,16 @@ fn find_imported_snapshot(
         .find(|s| s.id == id))
 }
 
-/// Optional target coverage metadata encoded inside a snapshot's publisher blob (JSON P-8).
-///
-/// If the publisher blob contains a `"target"` or `"rows"` array carrying `valid` / `series`,
-/// returns whether the snapshot's release covers `question.target`. If the blob is an opaque
-/// raw publisher document without a structured `"covers_target"` / `"rows"` envelope, falls back
-/// to matching `snapshot.source() == &question.source` and checking `published.lo` ordering.
-pub(crate) fn snapshot_covers_question(
-    cas: &CasStore,
-    imported: &ImportedSnapshot,
-    question: &Question,
-) -> bool {
-    if imported.snapshot.source() != &question.source {
-        return false;
-    }
-    let Ok(blob) = cas.get(imported.blob_root, 64 * 1024 * 1024) else {
-        return false;
-    };
+/// Inspect a verified publisher file from the matching source. P-8
+/// `covers` and `rows` narrow coverage. Opaque documents keep source scope.
+fn snapshot_covers_question(blob: &[u8], question: &Question) -> bool {
     // An institutional forecast about a period is never its outcome.
-    if fforest_verify::forecast::decode_v2(&blob)
+    if fforest_verify::forecast::decode_v2(blob)
         .is_ok_and(|r| matches!(r.author, Principal::Reference { .. }))
     {
         return false;
     }
-    let Ok(val) = canonical::decode(&blob) else {
+    let Ok(val) = canonical::decode(blob) else {
         // Non-JSON raw publisher artifact: covers by source match.
         return true;
     };
@@ -653,18 +654,20 @@ pub fn first_publication(
 ) -> Result<Option<ImportedSnapshot>, Refusal> {
     let cas = CasStore::open(reg.base())
         .map_err(|_| Refusal::at(REF_218, "snapshot.first_pub.cas_open").expect("218"))?;
-    let mut covering: Vec<ImportedSnapshot> = list_imported_snapshots(reg)?
+    let mut candidates: Vec<_> = list_imported_snapshots(reg)?
         .into_iter()
-        .filter(|imp| snapshot_covers_question(&cas, imp, question))
+        .filter(|imp| imp.snapshot.source() == &question.source)
         .collect();
-    covering.sort_by(|a, b| {
-        a.snapshot
-            .published()
-            .lo
-            .cmp(&b.snapshot.published().lo)
-            .then_with(|| a.id.cmp(&b.id))
-    });
-    Ok(covering.into_iter().next())
+    // Check the earliest possible cutoff first. An unreadable earlier
+    // candidate cannot be skipped in favour of a later release.
+    candidates.sort_by_key(|imp| (imp.snapshot.published().lo, imp.id));
+    for imp in candidates {
+        let blob = imp.publisher_bytes(&cas, 64 * 1024 * 1024)?;
+        if snapshot_covers_question(&blob, question) {
+            return Ok(Some(imp));
+        }
+    }
+    Ok(None)
 }
 
 // ------------------------------------------------------------------------------------------------ Rebuildable Projection Index (BD-064)

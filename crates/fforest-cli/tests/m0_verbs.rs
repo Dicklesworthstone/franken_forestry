@@ -1275,27 +1275,29 @@ fn forecast_m0_adapters_call_verbs() {
     ];
 
     // 1. forecast register (--dry-run first, then live commit) exact P-8 byte parity with verbs::register.
-    let preview = |question: &str| fforest_cli::with_test_env(&env_vars, || {
-        invoke(
-            &[
-                "forecast",
-                "register",
-                "--question",
-                question,
-                "--dist",
-                dist_json,
-                "--rule",
-                "strict",
-                "--baseline",
-                "persistence",
-                "--dry-run",
-                "--world",
-                "real:public",
-                "--json",
-            ],
-            None,
-        )
-    });
+    let preview = |question: &str| {
+        fforest_cli::with_test_env(&env_vars, || {
+            invoke(
+                &[
+                    "forecast",
+                    "register",
+                    "--question",
+                    question,
+                    "--dist",
+                    dist_json,
+                    "--rule",
+                    "strict",
+                    "--baseline",
+                    "persistence",
+                    "--dry-run",
+                    "--world",
+                    "real:public",
+                    "--json",
+                ],
+                None,
+            )
+        })
+    };
     // The library's in-memory trust configuration cannot authorize a new CLI reader.
     let before = reg.expected_head().unwrap();
     let untrusted = preview(&q_json);

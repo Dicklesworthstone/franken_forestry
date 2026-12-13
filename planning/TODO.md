@@ -11,13 +11,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
   reproduced all five failures. Three decisions missed 225, loss of
   publisher bytes missed 218 and the corrected receipt failed to qualify.
   Same-job recovery confirmed exit 101. The worker released the sources.
-- [ ] Import identical publisher bytes under a second source, prove
-  membership before registration, then resolve and check the study.
+- [x] Import identical publisher bytes under a second source. Prove
+  membership before registration, resolve and require 225 for using
+  the study outcome as an input. Check both ledger rows.
 - [x] In `0b643f6`, bound every connected registration by its strict
   target start where applicable and by the earliest known publication.
   Preserve stricter caller bounds, boot receipts and pending reports.
 - [x] Use actual manifest members and distinct input and target periods
-  in the witness probe. Check the heads around each read.
+  in the witness probe. Check the forecast head around each read.
 - [x] Verify strict Clippy on both packages at `0b643f6`. Job
   `30151538806621366` passed with 147 matching hashes. All ten M0
   inventory checks passed. Fill in the Beads acceptance field and
@@ -29,10 +30,21 @@ done only with evidence: a commit, test output or bead close. When the list is e
   none of the edited lines and that the script passes `bash -n`.
 - [x] Check all nine compile-fail examples. Job `30151538806621423`
   passed and 147 hashes matched the tested revision.
-- [ ] Exercise the witness probe and the CLI in fresh stores. Verify
-  the specific reasons and journal changes.
-- [ ] Check the ledger and CLI suites and repeat the forecast registry
-  tests with the formatted call. Retain results and close on proof.
+- [x] At `f9276b8`, job `30151538806621429` passed all 93 forecast
+  registry tests including the five failures above. Recovery confirmed
+  exit 0. Job `30151538806621448` passed 21 static checks and verified
+  all 99 existing closures before the new close.
+- [x] Exercise the witness probe and the CLI in fresh stores. All 11
+  witness outcomes and 67 CLI steps passed at `f9276b8` in job
+  `30151538806621586`. The eight 225 reasons matched. All 26
+  non-writing refusals preserved both heads. The 270 conflict appended
+  one claim and one forecast revision. Recovery confirmed exit 0.
+- [x] Investigate job `30151538806621368` on `trj`. It passed 396 tests
+  and failed 135 with 135 storage refusals (245). Recovery confirmed
+  exit 101. The waiting probe job `30151538806621403` stopped before
+  execution. Both released their sources.
+- [ ] Repeat the ledger and CLI suites with admitted storage. Retain
+  results and close on proof.
 - [ ] Check the graph, artifact hashes, static checks and branch mirror.
 
 ## Forecast backfills on 2026-12-13

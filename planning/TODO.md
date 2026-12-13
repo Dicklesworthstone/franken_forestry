@@ -33,8 +33,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Close **ff-wp-05-5uf.22** and recheck all 710 records. B3 found
     zero problems, no cycles and no ready tasks. The same four owner
     prerequisites still cover the 597 unfinished tasks.
-  - [ ] Verify the evidence revision, artifact hashes, static checks,
-    M0 inventory and local branch mirror.
+  - [x] Verify `9533894`. RCH job `30151538806620238` passed 21/21
+    static checks and 92/92 close reasons with all 1,119 inputs present.
+    Verified 14 file hashes under source receipt
+    `e5e8dcfb8595193ea7d102d0089cd9cb8109270f43fe594a7e37d21db9163989`.
+    All 112 artifact hashes matched. M0 passed 10/10 inventory tests
+    with 57/59 commands dispatched and 6/12 slots exported. Local
+    branches matched. This check excludes the four new origin commits,
+    network lifts and pins, two-host CI and milestone approval.
 
 ## Paired prescriptions across mapped stands on 2026-12-13
 

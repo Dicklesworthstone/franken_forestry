@@ -3032,6 +3032,227 @@ fn late_input_cannot_be_rescued_by_paging_or_an_injected_map() {
     }
 }
 
+fn eligibility_pair(
+    reg: &mut FcstRegistry,
+    q: &Question,
+    rule: RegistrationRule,
+    inputs: &[fforest_core::ids::Sha256],
+) -> ForecastId {
+    let info = super::inputs::retain_info_set(reg.base(), inputs).unwrap();
+    let (b, c) = make_candidate_and_baseline(reg, q, rule, 32.0, info);
+    reg.register(
+        RegistrationBatch {
+            records: vec![b, c],
+            questions: BTreeMap::from([(question_id(q), q.clone())]),
+        },
+        reg.expected_head().unwrap(),
+    )
+    .unwrap()[1]
+}
+
+#[test]
+fn bd282_bound_strict_deadline_even_with_later_caller_cutoff() {
+    let dir = ScratchDir::new("strict-witness");
+    let mut reg = open_reg(&dir, public_real_world());
+    let q = ttpt_question();
+    let id = eligibility_pair(&mut reg, &q, RegistrationRule::Strict, &[]);
+    append_head_witness(
+        &mut reg,
+        q.target.start(),
+        WitnessKind::GitReceive,
+        false,
+        false,
+    );
+    let report = reg
+        .view(id, Some(ts(2026, 4, 1)), &InfoSetSnapshots::default())
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        report.gate_eligible().refusal().map(|r| r.code()),
+        Some(REF_225)
+    );
+}
+
+#[test]
+fn bd282_bound_publication_after_backfill_agrees_with_ledger() {
+    let dir = ScratchDir::new("availability-witness");
+    let (mut reg, q) = resolution_fixture(&dir, &[Some(31)]);
+    let check = |reg: &FcstRegistry| {
+        batch_eligibility(
+            reg,
+            &[3],
+            Some(ts(2026, 4, 1)),
+            &InfoSetSnapshots::default(),
+        )
+        .unwrap()
+        .eligibility
+    };
+    assert_eq!(check(&reg), Eligibility::Eligible);
+    let h = reg.expected_head().unwrap();
+    let original = resolve(&mut reg, &q, h).unwrap();
+    import_revision(&mut reg, &q, ts(2025, 12, 20), 30);
+    drop(reg);
+    let reg = open_reg(&dir, public_real_world());
+    let head = reg.expected_head().unwrap();
+    let claims = reg.open_claim_journal().unwrap().records().unwrap();
+    let ledger = decode(&verbs::ledger(&reg, &LedgerRequest::default()).unwrap()).unwrap();
+    let rows = ledger.get("records").unwrap().as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    assert!(
+        rows.iter()
+            .all(|r| r.get("eligibility").and_then(Value::as_str) == Some("ineligible"))
+    );
+    assert_eq!(check(&reg).refusal().map(|r| r.code()), Some(REF_225));
+    assert_eq!(
+        load_question_resolutions(&reg, question_id(&q)).unwrap()[0].0,
+        original.scored
+    );
+    assert_eq!(reg.expected_head().unwrap(), head);
+    assert_eq!(reg.open_claim_journal().unwrap().records().unwrap(), claims);
+}
+
+#[test]
+fn bd282_bound_publication_cannot_skip_missing_publisher_file() {
+    let dir = ScratchDir::new("publication-lost");
+    let (reg, q) = resolution_fixture(&dir, &[Some(31)]);
+    let first = first_publication(&reg, &q).unwrap().unwrap();
+    let cas = CasStore::open(reg.base()).unwrap();
+    let path = cas.object_path(first.blob_root);
+    let held = dir.0.join("held-outcome");
+    fs::rename(&path, &held).unwrap();
+    let check = || {
+        batch_eligibility(
+            &reg,
+            &[3],
+            Some(ts(2026, 4, 1)),
+            &InfoSetSnapshots::default(),
+        )
+    };
+    assert_eq!(check().err().map(|r| r.code()), Some(REF_218));
+    fs::rename(held, path).unwrap();
+    assert_eq!(check().unwrap().eligibility, Eligibility::Eligible);
+}
+
+#[test]
+fn bd282_bound_recovery_uses_a_valid_covering_witness() {
+    let dir = ScratchDir::new("receipt-recovery");
+    let mut reg = open_reg(&dir, public_real_world());
+    let q = ttpt_question();
+    eligibility_pair(&mut reg, &q, RegistrationRule::Strict, &[]);
+    let report = |reg: &FcstRegistry, cut| {
+        batch_eligibility(reg, &[2], cut, &InfoSetSnapshots::default()).unwrap()
+    };
+    let deadline = Some(q.target.start());
+    append_head_witness(
+        &mut reg,
+        ts(2025, 12, 16),
+        WitnessKind::GitReceive,
+        true,
+        false,
+    );
+    assert!(report(&reg, deadline).witness.is_none());
+    let good = append_head_witness(
+        &mut reg,
+        ts(2025, 12, 18),
+        WitnessKind::GitReceive,
+        false,
+        false,
+    );
+    let verified = report(&reg, deadline);
+    assert_eq!(verified.eligibility, Eligibility::Eligible);
+    assert_eq!(verified.witness_bounds, Some(good.at));
+    let pending = report(&reg, None);
+    assert_eq!(pending.witness, verified.witness);
+    assert_eq!(pending.eligibility.refusal().unwrap().code(), REF_225);
+    assert_eq!(
+        report(&reg, Some(good.at.lo))
+            .eligibility
+            .refusal()
+            .unwrap()
+            .code(),
+        REF_225
+    );
+    append_head_witness(
+        &mut reg,
+        ts(2025, 12, 19),
+        WitnessKind::GitReceive,
+        false,
+        false,
+    );
+    assert_eq!(report(&reg, deadline), verified);
+}
+
+#[test]
+fn bd282_bound_outcome_follows_publisher_bytes_across_sources() {
+    let source = ScratchDir::new("outcome-payload");
+    let (other, q) = resolution_fixture(&source, &[Some(31)]);
+    let first = first_publication(&other, &q).unwrap().unwrap();
+    let bytes = first
+        .publisher_bytes(&CasStore::open(other.base()).unwrap(), 1024 * 1024)
+        .unwrap();
+    let dir = ScratchDir::new("outcome-alias");
+    let mut reg = open_reg(&dir, public_real_world());
+    let mut archive = ttpt_resolver();
+    archive.stream_id = "archive.ttpt".into();
+    archive.source_key = "archive.ttpt".into();
+    reg.register_resolver(archive).unwrap();
+    let study = sample_study(&q, 60, StudyPurpose::Calibration);
+    reg.commit_study(&study, human_owner(), reg.expected_head().unwrap())
+        .unwrap();
+    let import = |reg: &mut FcstRegistry, source: &str, at: ForestTime| {
+        let (bundle, id) = make_staged_snapshot(
+            source,
+            "release",
+            bounds(at, at, TimeSource::Publisher),
+            human_mirror(),
+            bytes.clone(),
+        );
+        let head = reg.expected_head().unwrap();
+        import_snapshot(reg, &bundle, id, head, &WitnessOutage).unwrap();
+        id
+    };
+    let input = import(&mut reg, "archive.ttpt", ts(2025, 11, 1));
+    let id = eligibility_pair(
+        &mut reg,
+        &q,
+        RegistrationRule::Availability,
+        &[sha256(&bytes)],
+    );
+    append_head_witness(
+        &mut reg,
+        ts(2025, 12, 20),
+        WitnessKind::GitReceive,
+        false,
+        false,
+    );
+    let outcome = import(&mut reg, q.source.as_str(), ts(2026, 4, 1));
+    assert_ne!(input, outcome);
+    let view = |reg: &FcstRegistry| {
+        reg.view(id, Some(ts(2026, 4, 1)), &InfoSetSnapshots::default())
+            .unwrap()
+            .unwrap()
+    };
+    assert_eq!(view(&reg).gate_eligible(), &Eligibility::Eligible);
+    let h = reg.expected_head().unwrap();
+    assert_eq!(resolve(&mut reg, &q, h).unwrap().scored.snapshot, outcome);
+    let after = view(&reg);
+    assert_eq!(
+        after.gate_eligible().refusal().map(|r| r.code()),
+        Some(REF_225)
+    );
+    assert_eq!(
+        after.gate_eligible().refusal().unwrap().where_().as_str(),
+        "forecast.eligibility.info_set_resolves_own_study"
+    );
+    let ledger = decode(&verbs::ledger(&reg, &LedgerRequest::default()).unwrap()).unwrap();
+    let rows = ledger.get("records").unwrap().as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    assert!(
+        rows.iter()
+            .all(|r| r.get("eligibility").and_then(Value::as_str) == Some("ineligible"))
+    );
+}
+
 #[test]
 fn bd282_eligibility_real_shadow_replay_sim_and_attacks() {
     // 1. Real world: outage (225) -> valid GitReceive before availability (Eligible) -> late (225)

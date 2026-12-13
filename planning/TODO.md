@@ -3,6 +3,22 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Forecast eligibility on 2026-12-13
+
+- [x] Read the changes since `65066f8` and follow backfills into the
+  eligibility readers. Confirm zero ready tasks. Start **ff-wp-08-w8c.13**.
+- [ ] Reproduce late cutoffs through the public batch and view APIs,
+  strict boundary equality, evidence loss and receipt recovery.
+- [ ] Import identical publisher bytes under a second source, prove
+  membership before registration, then resolve and check the study.
+- [ ] Enforce the original input cut and the earliest known publication.
+  Preserve the caller's stricter cut, boot receipts and pending reports.
+- [ ] Fix the witness probe's manifest, coverage and timing. Exercise the
+  real command and verify each specific reason and both control cases.
+- [ ] Review the changes, exercise ledger and CLI, verify strict lint,
+  documentation examples and static gates. Retain results, close on proof
+  and check the graph, hashes and branch mirror.
+
 ## Forecast backfills on 2026-12-13
 
 - [x] Read the settlement changes at `65066f8` from preview through both

@@ -18,17 +18,22 @@ use super::bootchain::{
     BootBody, BootReceipt, BootRegistrationBinding, bootreceipt_manifest, decode_boot_line,
     line_digest,
 };
-use super::snapshot_import::list_imported_snapshots;
+use super::snapshot_import::{ImportedSnapshot, first_publication_in, imported_snapshots_in};
 use super::{FcstRegistry, decode_registration_body, map_store_err_to_refusal};
 use crate::cas::CasStore;
-use crate::ledger::{LedgerRecord, RecordKind};
-use crate::witness::{self, WitnessKind, WitnessReceipt, decode as decode_witness, digest as witness_digest};
+use crate::ledger::{LedgerRecord, RecordKind, record_digest};
+use crate::witness::{
+    self, WitnessKind, WitnessReceipt, decode as decode_witness, digest as witness_digest,
+};
 use fforest_core::ids::{
-    Anchor, CELL_FCST, Digest32, InputManifestDigest, SnapshotId, StudyId, WitnessDigest, WorldKind,
+    Anchor, CELL_FCST, Digest32, InputManifestDigest, QuestionId, SnapshotId, StudyId,
+    WitnessDigest, WorldKind,
 };
 use fforest_core::refusal::{REF_218, REF_225, Refusal};
 use fforest_core::time::{ForestTime, TimeBounds};
-use fforest_verify::forecast::decode_study;
+use fforest_verify::forecast::{
+    ForecastRecord, Question, RegistrationRule, decode_study, question_id,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Computed read-time gate eligibility verdict (BD-282, B3D-WP-08-47).
@@ -77,6 +82,67 @@ fn ref_225(where_: &str) -> Refusal {
     Refusal::at(REF_225, where_).expect("owned refusal 225")
 }
 
+/// A direct caller supplies an upper bound. Ledger reads derive the bound
+/// from the questions available to the operator and the registry.
+pub(super) enum Availability<'a> {
+    Caller(Option<ForestTime>),
+    Ledger(&'a BTreeMap<QuestionId, Question>),
+}
+
+fn publication_cut(
+    reg: &FcstRegistry,
+    forecasts: &[(u64, ForecastRecord)],
+    imports: &[ImportedSnapshot],
+    availability: Availability<'_>,
+) -> Result<Option<ForestTime>, Refusal> {
+    let mut bound = match availability {
+        Availability::Caller(None) => return Ok(None),
+        Availability::Caller(Some(t)) => t,
+        Availability::Ledger(_) => ForestTime::MAX,
+    };
+    let mut questions = BTreeMap::new();
+    for (_, forecast) in forecasts {
+        if forecast.rule == RegistrationRule::Strict {
+            bound = bound.min(*forecast.window.lo());
+        }
+        let (window, needs_publication) = questions
+            .entry(forecast.question)
+            .or_insert((forecast.window, false));
+        if *window != forecast.window {
+            return Err(Refusal::at(REF_218, "forecast.eligibility.window_mismatch").expect("218"));
+        }
+        *needs_publication |= forecast.rule == RegistrationRule::Availability;
+    }
+    for (id, (window, needs_publication)) in questions {
+        let question = match availability {
+            Availability::Ledger(known) => known.get(&id).cloned(),
+            Availability::Caller(_) => match super::inputs::retained_question(reg.base(), id)? {
+                Some(q) => Some(q),
+                None => super::verbs::load_store_questions(reg.base())?.remove(&id),
+            },
+        };
+        let Some(q) = question else {
+            // External bounds remain available for legacy registrations without
+            // a question preimage. The ledger cannot invent such a bound.
+            if matches!(availability, Availability::Ledger(_)) {
+                return Ok(None);
+            }
+            continue;
+        };
+        if question_id(&q) != id || q.target_window() != window {
+            return Err(
+                Refusal::at(REF_218, "forecast.eligibility.question_mismatch").expect("218"),
+            );
+        }
+        if let Some(first) = first_publication_in(reg, &q, imports)? {
+            bound = bound.min(first.snapshot.published().lo);
+        } else if needs_publication && matches!(availability, Availability::Ledger(_)) {
+            return Ok(None);
+        }
+    }
+    Ok(Some(bound))
+}
+
 /// Evaluate INV-FCST-6 gate eligibility for a registration batch identified by its `CELL-FCST`
 /// sequence numbers `batch_seqs` (BD-282).
 ///
@@ -94,10 +160,26 @@ fn ref_225(where_: &str) -> Refusal {
 /// If `earliest_available_lo` is `None` (no outcome availability known yet) and a valid witness
 /// covers the batch, returns `witness` and `witness_bounds` with `Ineligible(225)` ("pending
 /// availability") without forging `Eligible`.
+/// A supplied cutoff can tighten, never relax, the strict target start or
+/// the earliest known publication of any question in the connected batch.
 pub fn batch_eligibility(
     reg: &FcstRegistry,
     batch_seqs: &[u64],
     earliest_available_lo: Option<ForestTime>,
+    info_sets: &InfoSetSnapshots,
+) -> Result<BatchEligibilityReport, Refusal> {
+    evaluate_batch(
+        reg,
+        batch_seqs,
+        Availability::Caller(earliest_available_lo),
+        info_sets,
+    )
+}
+
+pub(super) fn evaluate_batch(
+    reg: &FcstRegistry,
+    batch_seqs: &[u64],
+    availability: Availability<'_>,
     info_sets: &InfoSetSnapshots,
 ) -> Result<BatchEligibilityReport, Refusal> {
     if batch_seqs.is_empty() {
@@ -122,7 +204,7 @@ pub fn batch_eligibility(
         let _ = witness::gate_eligible(
             &dummy_receipt,
             &dummy_head,
-            earliest_available_lo.unwrap_or(ForestTime::MAX),
+            ForestTime::MAX,
             reg.world(),
             reg.witness_remote(),
             reg.witness_keys(),
@@ -175,7 +257,9 @@ pub fn batch_eligibility(
         };
         if rec.kind != RecordKind::Registration {
             return Ok(BatchEligibilityReport {
-                eligibility: Eligibility::Ineligible(ref_225("forecast.eligibility.not_registration")),
+                eligibility: Eligibility::Ineligible(ref_225(
+                    "forecast.eligibility.not_registration",
+                )),
                 witness: None,
                 witness_bounds: None,
             });
@@ -201,9 +285,14 @@ pub fn batch_eligibility(
         batch_forecasts.push((seq, fcst));
     }
 
-    // 2–4. Verify covering witness receipt: either committed FMT-BOOTCHAIN-1 BootReceipt
-    //      (using original BootReceipt.at, never import time; B3D-WP-08-65) or standard
-    //      CELL-FCST FMT-WITNESS-1 WitnessReceipt (B3D-WP-08-40).
+    let imports = match availability {
+        Availability::Caller(None) => Vec::new(),
+        _ => imported_snapshots_in(&all_records, &cas)?,
+    };
+    let earliest_available_lo = publication_cut(reg, &batch_forecasts, &imports, availability)?;
+
+    // A bootstrap batch is bound to its original receipt. An ordinary
+    // registration can acquire a covering witness after an outage.
     let (w_dig, witness_bounds) = if let Some(ref binding) = boot_binding {
         let Some((boot_receipt, receipt_dig)) =
             find_committed_boot_receipt(&all_records, &cas, binding.receipt_line_digest)
@@ -261,94 +350,25 @@ pub fn batch_eligibility(
         }
         (Some(WitnessDigest(receipt_dig)), boot_receipt.at)
     } else {
-        // Standard committed CELL-FCST FMT-WITNESS-1 receipt.
-        let candidate_receipt = find_covering_receipt(
+        let report = covering_witness(
+            reg,
             &all_records,
             &cas,
             max_batch_seq,
+            earliest_available_lo,
         );
-        let Some(receipt) = candidate_receipt else {
-            return Ok(BatchEligibilityReport {
-                eligibility: Eligibility::Ineligible(ref_225("forecast.eligibility.no_witness")),
-                witness: None,
-                witness_bounds: None,
-            });
+        let (Eligibility::Eligible, Some(digest), Some(bounds)) =
+            (&report.eligibility, report.witness, report.witness_bounds)
+        else {
+            return Ok(report);
         };
-
-        let committed_head = match committed_anchor_for_receipt(&journal, &receipt) {
-            Some(a) => a,
-            None => {
-                return Ok(BatchEligibilityReport {
-                    eligibility: Eligibility::Ineligible(ref_225(
-                        "forecast.eligibility.step_b_head",
-                    )),
-                    witness: None,
-                    witness_bounds: None,
-                });
-            }
-        };
-
-        let Some((covered_seq, _)) = committed_head.seq_of(CELL_FCST) else {
-            return Ok(BatchEligibilityReport {
-                eligibility: Eligibility::Ineligible(ref_225(
-                    "forecast.eligibility.step_b_no_cell",
-                )),
-                witness: None,
-                witness_bounds: None,
-            });
-        };
-        if covered_seq < max_batch_seq {
-            return Ok(BatchEligibilityReport {
-                eligibility: Eligibility::Ineligible(ref_225(
-                    "forecast.eligibility.uncovered_batch",
-                )),
-                witness: None,
-                witness_bounds: None,
-            });
-        }
-
-        let Some(avail_lo) = earliest_available_lo else {
-            let verified = witness::gate_eligible(
-                &receipt,
-                &committed_head,
-                ForestTime::MAX,
-                reg.world(),
-                reg.witness_remote(),
-                reg.witness_keys(),
-            );
-            let w_dig = verified.ok().and_then(|()| witness_digest(&receipt).ok());
-            return Ok(BatchEligibilityReport {
-                eligibility: Eligibility::Ineligible(ref_225(
-                    "forecast.eligibility.availability_unknown",
-                )),
-                witness: w_dig,
-                witness_bounds: Some(receipt.at),
-            });
-        };
-
-        if let Err(err) = witness::gate_eligible(
-            &receipt,
-            &committed_head,
-            avail_lo,
-            reg.world(),
-            reg.witness_remote(),
-            reg.witness_keys(),
-        ) {
-            let loc = format!("forecast.eligibility.step_{}", err.step);
-            return Ok(BatchEligibilityReport {
-                eligibility: Eligibility::Ineligible(ref_225(&loc)),
-                witness: None,
-                witness_bounds: Some(receipt.at),
-            });
-        }
-
-        (witness_digest(&receipt).ok(), receipt.at)
+        (Some(digest), bounds)
     };
 
     // 5. Input-cut leg (B3D-WP-08-42): every snapshot named by any batch info_set must have a
     //    committed SnapshotImport record at strictly lower CELL-FCST seq than min_batch_seq.
-    let imports = list_imported_snapshots(reg)?;
     let mut batch_info_snaps = BTreeSet::new();
+    let mut input_hashes = BTreeSet::new();
     let missing = |reason| BatchEligibilityReport {
         eligibility: Eligibility::Ineligible(ref_225(reason)),
         witness: w_dig,
@@ -369,6 +389,7 @@ pub fn batch_eligibility(
         for imp in inputs {
             if batch_info_snaps.insert(imp.id) {
                 imp.publisher_bytes(&cas, 64 * 1024 * 1024)?;
+                input_hashes.insert(imp.snapshot.sha256());
             }
         }
     }
@@ -378,47 +399,45 @@ pub fn batch_eligibility(
     let mut input_cut = witness_bounds.hi;
     if !batch_info_snaps.is_empty() {
         let studies = load_all_studies(&all_records, &cas)?;
-        let mut resolved_questions_by_snap: BTreeMap<SnapshotId, BTreeSet<_>> = BTreeMap::new();
+        // FMT-BOOTCHAIN-1 manifests name SHA-256 values. Importing the same
+        // bytes under another release or source cannot hide an outcome.
+        let by_snapshot: BTreeMap<_, _> = imports
+            .iter()
+            .map(|s| (s.id, s.snapshot.sha256()))
+            .collect();
+        let mut outcomes = BTreeSet::new();
         for (res, _) in super::resolve::load_resolutions(&all_records, &cas)? {
-            resolved_questions_by_snap
-                .entry(res.snapshot)
-                .or_default()
-                .insert(res.question);
+            let hash = by_snapshot.get(&res.snapshot).ok_or_else(|| {
+                Refusal::at(REF_218, "forecast.eligibility.resolution_snapshot").expect("218")
+            })?;
+            if input_hashes.contains(hash) {
+                outcomes.insert(res.question);
+            }
         }
 
         for (_, fcst) in &batch_forecasts {
-            for (_sid, study) in &studies {
-                let forecast_cut = study
+            if outcomes.contains(&fcst.question) {
+                return Ok(missing("forecast.eligibility.info_set_resolves_own_study"));
+            }
+            for (_, study) in &studies {
+                let Some(cut) = study
                     .roster
                     .iter()
-                    .find(|(_, q)| *q == fcst.question)
-                    .map(|(cut, _)| *cut);
-                let Some(cut) = forecast_cut else {
+                    .filter(|(_, q)| *q == fcst.question)
+                    .map(|(cut, _)| *cut)
+                    .min()
+                else {
                     continue;
                 };
                 if study.lane == fcst.lane && study.horizon == fcst.segment.horizon {
                     input_cut = input_cut.min(cut);
                 }
-                // Any question in the same study with roster cut >= forecast's cut is an
-                // evaluation outcome that must not leak into info_set.
-                let eval_questions: BTreeSet<_> = study
+                if study
                     .roster
                     .iter()
-                    .filter(|(q_cut, _)| *q_cut >= cut)
-                    .map(|(_, q)| *q)
-                    .collect();
-                for &snap_id in &batch_info_snaps {
-                    if let Some(resolved_qs) = resolved_questions_by_snap.get(&snap_id)
-                        && resolved_qs.iter().any(|q| eval_questions.contains(q))
-                    {
-                        return Ok(BatchEligibilityReport {
-                            eligibility: Eligibility::Ineligible(ref_225(
-                                "forecast.eligibility.info_set_resolves_own_study",
-                            )),
-                            witness: w_dig,
-                            witness_bounds: Some(witness_bounds),
-                        });
-                    }
+                    .any(|(at, q)| *at >= cut && outcomes.contains(q))
+                {
+                    return Ok(missing("forecast.eligibility.info_set_resolves_own_study"));
                 }
             }
         }
@@ -426,8 +445,7 @@ pub fn batch_eligibility(
 
     if imports.iter().any(|imp| {
         batch_info_snaps.contains(&imp.id)
-            && (imp.snapshot.published().hi > input_cut
-                || imp.snapshot.fetched() > input_cut)
+            && (imp.snapshot.published().hi > input_cut || imp.snapshot.fetched() > input_cut)
     }) {
         return Ok(missing("forecast.eligibility.unavailable_input"));
     }
@@ -552,13 +570,22 @@ fn find_committed_boot_receipt(
     None
 }
 
-fn find_covering_receipt(
-    all_records: &[LedgerRecord],
+/// A failed receipt is evidence of a failed attempt. Keep looking for a
+/// verified receipt covering this registration in the same journal.
+fn covering_witness(
+    reg: &FcstRegistry,
+    records: &[LedgerRecord],
     cas: &CasStore,
     max_batch_seq: u64,
-) -> Option<WitnessReceipt> {
-    for rec in all_records {
-        if rec.kind != RecordKind::Witness {
+    cutoff: Option<ForestTime>,
+) -> BatchEligibilityReport {
+    let mut failure = BatchEligibilityReport {
+        eligibility: Eligibility::Ineligible(ref_225("forecast.eligibility.no_witness")),
+        witness: None,
+        witness_bounds: None,
+    };
+    for rec in records {
+        if rec.kind != RecordKind::Witness || rec.seq <= max_batch_seq {
             continue;
         }
         let Ok(bytes) = cas.get(rec.body, 16 * 1024 * 1024) else {
@@ -567,34 +594,53 @@ fn find_covering_receipt(
         let Ok(receipt) = decode_witness(&bytes) else {
             continue;
         };
-        if let Some((fcst_seq, _)) = receipt.head.seq_of(CELL_FCST)
-            && receipt.manifest == witness::head_manifest(&receipt.head)
-            && fcst_seq >= max_batch_seq
+        let Some((seq, digest)) = receipt.head.seq_of(CELL_FCST) else {
+            continue;
+        };
+        // Snapshot witnesses use the same record kind but sign a snapshot id.
+        if seq < max_batch_seq
+            || seq >= rec.seq
+            || receipt.manifest != witness::head_manifest(&receipt.head)
         {
-            return Some(receipt);
+            continue;
         }
+        let Ok(i) = records.binary_search_by_key(&seq, |r| r.seq) else {
+            continue;
+        };
+        if record_digest(&records[i]).ok() != Some(digest) {
+            continue;
+        }
+        if let Err(e) = witness::gate_eligible(
+            &receipt,
+            &receipt.head,
+            cutoff.unwrap_or(ForestTime::MAX),
+            reg.world(),
+            reg.witness_remote(),
+            reg.witness_keys(),
+        ) {
+            if failure.witness_bounds.is_none() {
+                failure.eligibility = Eligibility::Ineligible(ref_225(&format!(
+                    "forecast.eligibility.step_{}",
+                    e.step
+                )));
+                failure.witness_bounds = Some(receipt.at);
+            }
+            continue;
+        }
+        let Ok(digest) = witness_digest(&receipt) else {
+            continue;
+        };
+        return BatchEligibilityReport {
+            eligibility: if cutoff.is_some() {
+                Eligibility::Eligible
+            } else {
+                Eligibility::Ineligible(ref_225("forecast.eligibility.availability_unknown"))
+            },
+            witness: Some(digest),
+            witness_bounds: Some(receipt.at),
+        };
     }
-    None
-}
-
-fn committed_anchor_for_receipt(
-    journal: &crate::ledger::store::CellJournal,
-    receipt: &WitnessReceipt,
-) -> Option<Anchor> {
-    let (seq, digest) = receipt.head.seq_of(CELL_FCST)?;
-    // Verify the head row is actually committed in CELL-FCST (or for bootstrap receipts,
-    // allow the receipt's own head anchor when its manifest binds the BootReceipt head).
-    if journal.records_through(seq, digest).is_ok() {
-        return Some(receipt.head.clone());
-    }
-    // Check if the committed head at `seq` has a DIFFERENT digest (manifest/head forgery attack):
-    if let Ok(records) = journal.records()
-        && let Some(rec) = records.iter().find(|r| r.seq == seq)
-        && let Ok(actual_digest) = crate::ledger::record_digest(rec)
-    {
-        return Anchor::new(vec![(CELL_FCST, seq, actual_digest)]).ok();
-    }
-    None
+    failure
 }
 
 fn load_all_studies(

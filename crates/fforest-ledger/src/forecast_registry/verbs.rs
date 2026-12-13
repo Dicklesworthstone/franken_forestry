@@ -6,7 +6,9 @@
 //! P-8 JSON bytes (zero serde) or a typed `Refusal`.
 
 use super::baselines::{Basis, carry_basis, check_same_tx_baselines};
-use super::eligibility::{Eligibility, InfoSetSnapshots, batch_eligibility};
+use super::eligibility::{
+    Availability, Eligibility, InfoSetSnapshots, batch_eligibility, evaluate_batch,
+};
 use super::resolve as res_mod;
 use super::snapshot_import::first_publication;
 use super::{FcstRegistry, RegistrationBatch, decode_registration_body, map_store_err_to_refusal};
@@ -883,7 +885,10 @@ pub fn ledger(reg: &FcstRegistry, req: &LedgerRequest) -> Result<Vec<u8>, Refusa
     let cas = CasStore::open(reg.base())
         .map_err(|_| ref_218("forecast.ledger.cas_open"))?;
 
-    let known = registered_questions(reg)?;
+    let mut known = registered_questions(reg)?;
+    for (id, q) in &req.known_questions {
+        known.entry(*id).or_insert_with(|| q.clone());
+    }
     let resolved_questions = settled_questions(&records, &cas)?;
     let mut rows: Vec<Value> = Vec::new();
     for rec in &records {
@@ -905,29 +910,13 @@ pub fn ledger(reg: &FcstRegistry, req: &LedgerRequest) -> Result<Vec<u8>, Refusa
             continue;
         }
 
-        // Compute read-time earliest_available_lo from known question + first_publication or strict valid.lo.
-        let question = known
+        if known
             .get(&fcst.question)
-            .or_else(|| req.known_questions.get(&fcst.question));
-        if question
             .is_some_and(|q| question_id(q) != fcst.question || q.target_window() != fcst.window)
         {
             return Err(ref_218("forecast.ledger.question_mismatch"));
         }
-        let first_pub = match question {
-            Some(q) => first_publication(reg, q)?,
-            None => None,
-        };
-        let earliest_lo = match fcst.rule {
-            _ if question.is_none() => None,
-            RegistrationRule::Strict => Some(match &first_pub {
-                Some(fp) => (*fcst.window.lo()).min(fp.snapshot.published().lo),
-                None => *fcst.window.lo(),
-            }),
-            RegistrationRule::Availability => first_pub.as_ref().map(|fp| fp.snapshot.published().lo),
-        };
-
-        let report = batch_eligibility(reg, &[rec.seq], earliest_lo, &req.info_sets)?;
+        let report = evaluate_batch(reg, &[rec.seq], Availability::Ledger(&known), &req.info_sets)?;
         let (elig_status, elig_refusal) = match &report.eligibility {
             Eligibility::Eligible => ("eligible", Value::Null),
             Eligibility::Exempt => ("exempt", Value::Null),

@@ -800,6 +800,9 @@ impl FcstRegistry {
                 .map_err(|_| Refusal::at(REF_218, "forecast.view.rec_digest").expect("218"))?;
             let elig_report =
                 eligibility::batch_eligibility(self, &[rec.seq], earliest_available_lo, info_sets)?;
+            if journal.anchor().map_err(map_store_err_to_refusal)? != anchor {
+                return Err(Refusal::at(REF_218, "forecast.view.changed_anchor").expect("218"));
+            }
             return Ok(Some(ForecastView {
                 record: parsed,
                 id,

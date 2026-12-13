@@ -310,6 +310,11 @@ These are disposable derived bytes, not a new authoritative ledger format.
   A retry includes void revisions in journal order and verifies the publisher bytes and
   claim evidence of each reported revision. Missing evidence refuses 218 before any append.
   Registration and eligibility still consider the earliest publication known at read time.
+- The caller's eligibility cutoff may only tighten the deadline. Check every connected
+  registration against its strict target start where applicable and the earliest known
+  publication. Use the first verified covering receipt in journal order. A corrected
+  receipt cannot replace a bootstrap batch's bound receipt. Compare input and outcome
+  SHA-256 values across snapshot IDs for the question and its study's evaluation roster.
 
 ### M0 ledger CLI backing functions (BD-070)
 

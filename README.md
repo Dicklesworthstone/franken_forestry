@@ -1417,6 +1417,14 @@ after settlement. Preview again and confirm with the new digest to read the orig
 and the recorded revision.
 Another copy of the same publisher bytes cannot create a second outcome.
 
+The recorded score and eligibility answer different questions. A backfill can prove the
+outcome was already public when the witness signed. In that case the score stays in the
+ledger and eligibility changes to 225. A later valid receipt can cover a registration
+after an invalid signature if it still precedes the deadline. A bootstrap registration
+keeps its original receipt. The [witness exercise](e2e/wp08_witness_eligibility.sh)
+checks these decisions with synthetic signatures, including a copy of the outcome
+disguised by a different snapshot ID.
+
 The Python bootstrap registrar can check its forecast inputs against an existing Week-1 capture.
 As the `fforest-mirror` account, select a manifest covering the releases you want to verify. With
 the store root in `$root`, the chain in `$chain` and its information sets in `$info_dir`, run

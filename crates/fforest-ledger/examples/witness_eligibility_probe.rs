@@ -5,7 +5,7 @@
 use fforest_claim::claim::representation::Representation;
 use fforest_claim::claim::support::{SpatialSupport, Support, TemporalSupport};
 use fforest_core::data_contract::{
-    Cadence, EvidenceMethod, OutcomeVintageRule, OutcomeProductRecord, ResolverSourceSpec, RowState,
+    Cadence, EvidenceMethod, OutcomeProductRecord, OutcomeVintageRule, ResolverSourceSpec, RowState,
 };
 use fforest_core::ids::{
     Anchor, AnchorPoint, AnchorRef, BaselineId, CELL_FCST, Digest32, FamilyDigest, HostId,
@@ -24,6 +24,7 @@ use fforest_ledger::cas::CasStore;
 use fforest_ledger::forecast_registry::eligibility::{
     Eligibility, InfoSetSnapshots, batch_eligibility,
 };
+use fforest_ledger::forecast_registry::inputs::retain_info_set;
 use fforest_ledger::forecast_registry::resolve::{SnapshotOutcomeRow, SnapshotPayload, resolve};
 use fforest_ledger::forecast_registry::snapshot_import::{
     StagedSnapshotBundle, WitnessOutage, import_snapshot,
@@ -32,8 +33,8 @@ use fforest_ledger::forecast_registry::{FcstRegistry, RegistrationBatch};
 use fforest_ledger::ledger::store::{StorageModel, StoreOptions};
 use fforest_ledger::ledger::{LedgerRecord, RecordKind};
 use fforest_ledger::witness::{
-    GitReceiveToken, WitnessKeyRow, WitnessKeys, WitnessKind, WitnessReceipt, encode as encode_witness,
-    head_manifest, synthetic_keypair,
+    GitReceiveToken, WitnessKeyRow, WitnessKeys, WitnessKind, WitnessReceipt,
+    encode as encode_witness, head_manifest, synthetic_keypair,
 };
 use fforest_verify::forecast::{
     CorrectionTag, ForecastRecord, ForecasterIdentity, Question, RegistrationRule, SegmentKey,
@@ -56,7 +57,15 @@ fn ts(y: i32, m: u8, day: u8) -> ForestTime {
 }
 
 fn bounds(t: ForestTime, source: TimeSource) -> TimeBounds {
-    TimeBounds::new(t, t, TimeEvidence { source, receipt: None }).unwrap()
+    TimeBounds::new(
+        t,
+        t,
+        TimeEvidence {
+            source,
+            receipt: None,
+        },
+    )
+    .unwrap()
 }
 
 fn human_mirror() -> Principal {
@@ -78,8 +87,7 @@ fn witness_keys() -> WitnessKeys {
 }
 
 fn open_reg(dir: &Path, world: WorldKind) -> FcstRegistry {
-    let _ = std::fs::remove_dir_all(dir);
-    std::fs::create_dir_all(dir).unwrap();
+    std::fs::create_dir(dir).expect("use a fresh scratch directory");
     let opts = StoreOptions {
         storage_model: StorageModel::RecordedExt4LinuxX86_64 {
             evidence: EXT4_EVIDENCE,
@@ -121,8 +129,12 @@ fn sample_measurand() -> MeasurandId {
     .unwrap()
 }
 
-fn register_one(reg: &mut FcstRegistry, q: &Question, world: WorldKind) -> InputManifestDigest {
-    let info_set = InputManifestDigest(d(0x91));
+fn register_one(
+    reg: &mut FcstRegistry,
+    q: &Question,
+    world: WorldKind,
+    info_set: InputManifestDigest,
+) {
     let m = sample_measurand();
     let fi = ForecasterIdentity::new(d(1), d(2), d(3), d(4), d(5), d(6));
     let rec = ForecastRecord {
@@ -172,24 +184,18 @@ fn register_one(reg: &mut FcstRegistry, q: &Question, world: WorldKind) -> Input
         h,
     )
     .unwrap();
-    info_set
 }
 
-fn append_witness(reg: &mut FcstRegistry, at: ForestTime, tamper_manifest: bool) {
+fn append_witness(reg: &mut FcstRegistry, at: ForestTime, tamper_manifest: bool, seed: &[u8; 32]) {
     let h = reg.expected_head().unwrap();
     let anchor = Anchor::new(vec![(CELL_FCST, h.seq, h.digest)]).unwrap();
     let mut manifest = head_manifest(&anchor);
     if tamper_manifest {
         manifest.0[0] ^= 0xFF;
     }
-    let tok = GitReceiveToken::sign_with_seed(
-        &WITNESS_SEED,
-        manifest,
-        COMMIT_HEX,
-        "refs/heads/witness-fcst",
-        at,
-    )
-    .unwrap();
+    let tok =
+        GitReceiveToken::sign_with_seed(seed, manifest, COMMIT_HEX, "refs/heads/witness-fcst", at)
+            .unwrap();
     let receipt = WitnessReceipt {
         head: anchor,
         manifest,
@@ -216,8 +222,8 @@ fn append_witness(reg: &mut FcstRegistry, at: ForestTime, tamper_manifest: bool)
     .unwrap();
 }
 
-fn import_snap(reg: &mut FcstRegistry, q: &Question, release: &str, published: ForestTime) -> SnapshotId {
-    let blob = SnapshotPayload {
+fn payload(q: &Question, release: &str) -> Vec<u8> {
+    SnapshotPayload {
         rows: vec![SnapshotOutcomeRow {
             series: q.series.clone(),
             valid: q.target,
@@ -240,8 +246,17 @@ fn import_snap(reg: &mut FcstRegistry, q: &Question, release: &str, published: F
         }],
     }
     .p8_bytes()
-    .unwrap();
-    let src = SourceId("tx.tfs.ttpt".into());
+    .unwrap()
+}
+
+fn import_snap(
+    reg: &mut FcstRegistry,
+    source: &str,
+    release: &str,
+    published: ForestTime,
+    blob: &[u8],
+) -> SnapshotId {
+    let src = SourceId(source.into());
     let snap = Snapshot::new(
         src.clone(),
         VintageRef {
@@ -250,7 +265,7 @@ fn import_snap(reg: &mut FcstRegistry, q: &Question, release: &str, published: F
         },
         ReleaseId(release.into()),
         bounds(published, TimeSource::Publisher),
-        sha256(&blob),
+        sha256(blob),
         published,
         sha256(b"terms-v1"),
         human_mirror(),
@@ -262,7 +277,7 @@ fn import_snap(reg: &mut FcstRegistry, q: &Question, release: &str, published: F
         reg,
         &StagedSnapshotBundle {
             snapshot_bytes: snap.p8_bytes(),
-            publisher_blob: blob,
+            publisher_blob: blob.to_vec(),
             mirror_receipt: None,
         },
         sid,
@@ -288,7 +303,9 @@ fn run_check(
     earliest_outcome: Option<ForestTime>,
     info_sets: &InfoSetSnapshots,
 ) -> ! {
+    let head = reg.expected_head().unwrap();
     let rep = batch_eligibility(reg, &[rec_seq], earliest_outcome, info_sets).unwrap();
+    assert_eq!(reg.expected_head().unwrap(), head);
     match rep.eligibility {
         Eligibility::Eligible => {
             println!("eligible={}", rep.witness.unwrap().0.to_hex());
@@ -299,7 +316,7 @@ fn run_check(
             std::process::exit(0);
         }
         Eligibility::Ineligible(refusal) => {
-            eprintln!("{}: {:?}", refusal.code(), refusal.where_());
+            eprintln!("{} {}", refusal.code(), refusal.where_().as_str());
             std::process::exit(i32::from(refusal.exit().0));
         }
     }
@@ -315,100 +332,102 @@ fn main() {
     let dir = Path::new(&args[2]).join(step);
     let q = sample_q();
 
-    match step {
-        "eligible" => {
-            let mut reg = open_reg(&dir, public_real_world());
-            let input_sid = import_snap(&mut reg, &q, "IN-2025", ts(2025, 11, 15));
-            let info_set = register_one(&mut reg, &q, public_real_world());
-            let rec_seq = reg.expected_head().unwrap().seq;
-            append_witness(&mut reg, ts(2025, 12, 2), false);
-            run_check(&reg, rec_seq, Some(ts(2026, 4, 15)), &info_map(info_set, vec![input_sid]));
-        }
-        "late_receipt" => {
-            let mut reg = open_reg(&dir, public_real_world());
-            let input_sid = import_snap(&mut reg, &q, "IN-2025", ts(2025, 11, 15));
-            let info_set = register_one(&mut reg, &q, public_real_world());
-            let rec_seq = reg.expected_head().unwrap().seq;
-            append_witness(&mut reg, ts(2026, 4, 20), false);
-            run_check(&reg, rec_seq, Some(ts(2026, 4, 15)), &info_map(info_set, vec![input_sid]));
-        }
-        "manifest_mismatch" => {
-            let mut reg = open_reg(&dir, public_real_world());
-            let input_sid = import_snap(&mut reg, &q, "IN-2025", ts(2025, 11, 15));
-            let info_set = register_one(&mut reg, &q, public_real_world());
-            let rec_seq = reg.expected_head().unwrap().seq;
-            append_witness(&mut reg, ts(2025, 12, 2), true);
-            run_check(&reg, rec_seq, Some(ts(2026, 4, 15)), &info_map(info_set, vec![input_sid]));
-        }
-        "outage" => {
-            let mut reg = open_reg(&dir, public_real_world());
-            let input_sid = import_snap(&mut reg, &q, "IN-2025", ts(2025, 11, 15));
-            let info_set = register_one(&mut reg, &q, public_real_world());
-            let rec_seq = reg.expected_head().unwrap().seq;
-            run_check(&reg, rec_seq, Some(ts(2026, 4, 15)), &info_map(info_set, vec![input_sid]));
-        }
-        "overlap" => {
-            let mut reg = open_reg(&dir, public_real_world());
-            let input_sid = import_snap(&mut reg, &q, "IN-2025", ts(2025, 11, 15));
-            let info_set = register_one(&mut reg, &q, public_real_world());
-            let rec_seq = reg.expected_head().unwrap().seq;
-            append_witness(&mut reg, ts(2026, 4, 15), false);
-            run_check(&reg, rec_seq, Some(ts(2026, 4, 15)), &info_map(info_set, vec![input_sid]));
-        }
-        "input_after_cut" => {
-            let mut reg = open_reg(&dir, public_real_world());
-            let info_set = register_one(&mut reg, &q, public_real_world());
-            let rec_seq = reg.expected_head().unwrap().seq;
-            // Snapshot imported AFTER registration seq -> violates input-cut leg (225).
-            let late_input = import_snap(&mut reg, &q, "IN-AFTER", ts(2025, 12, 10));
-            append_witness(&mut reg, ts(2025, 12, 11), false);
-            run_check(&reg, rec_seq, Some(ts(2026, 4, 15)), &info_map(info_set, vec![late_input]));
-        }
-        "eval_outcome_info_set" => {
-            let mut reg = open_reg(&dir, public_real_world());
-            let leaked_sid = import_snap(&mut reg, &q, "OUT-LEAK", ts(2026, 4, 15));
-            let info_set = register_one(&mut reg, &q, public_real_world());
-            let rec_seq = reg.expected_head().unwrap().seq;
-            append_witness(&mut reg, ts(2025, 12, 2), false);
-            let h = reg.expected_head().unwrap();
-            resolve(&mut reg, &q, h).unwrap();
-            // info_set contains the very snapshot that resolved `q` -> outcome-leg refusal 225!
-            run_check(&reg, rec_seq, Some(ts(2026, 4, 15)), &info_map(info_set, vec![leaked_sid]));
-        }
-        "replay_batch" => {
-            let replay_world = WorldKind::Replay {
-                as_of: AnchorRef::new(AnchorPoint::new(
-                    ts(2025, 12, 1),
-                    Anchor::new(vec![]).unwrap(),
-                    None,
-                )),
-            };
-            let mut reg = open_reg(&dir, replay_world.clone());
-            let input_sid = import_snap(&mut reg, &q, "IN-2025", ts(2025, 11, 15));
-            let info_set = register_one(&mut reg, &q, replay_world);
-            let rec_seq = reg.expected_head().unwrap().seq;
-            append_witness(&mut reg, ts(2025, 12, 2), false);
-            run_check(&reg, rec_seq, Some(ts(2026, 4, 15)), &info_map(info_set, vec![input_sid]));
-        }
-        "sim_exempt" => {
-            let sim_world = WorldKind::Sim {
-                world: WorldId(d(0x32)),
-                truth: TruthCommitment::new(
-                    FamilyDigest(d(0x41)),
-                    d(0x42),
-                    vec![],
-                    HostId::new("sim-sealer").unwrap(),
-                )
-                .unwrap(),
-            };
-            let mut reg = open_reg(&dir, sim_world.clone());
-            let info_set = register_one(&mut reg, &q, sim_world);
-            let rec_seq = reg.expected_head().unwrap().seq;
-            run_check(&reg, rec_seq, Some(ts(2026, 4, 15)), &info_map(info_set, vec![]));
-        }
-        other => {
-            eprintln!("unknown step: {other}");
+    let world = match step {
+        "replay_batch" => WorldKind::Replay {
+            as_of: AnchorRef::new(AnchorPoint::new(
+                ts(2025, 12, 1),
+                Anchor::new(vec![]).unwrap(),
+                None,
+            )),
+        },
+        "sim_exempt" => WorldKind::Sim {
+            world: WorldId(d(0x32)),
+            truth: TruthCommitment::new(
+                FamilyDigest(d(0x41)),
+                d(0x42),
+                vec![],
+                HostId::new("sim-sealer").unwrap(),
+            )
+            .unwrap(),
+        },
+        "eligible"
+        | "late_receipt"
+        | "manifest_mismatch"
+        | "outage"
+        | "overlap"
+        | "input_after_cut"
+        | "eval_outcome_info_set"
+        | "corrected_receipt"
+        | "backfill" => public_real_world(),
+        _ => {
+            eprintln!("unknown step: {step}");
             std::process::exit(2);
         }
+    };
+    let mut reg = open_reg(&dir, world.clone());
+    if step == "sim_exempt" {
+        let info = retain_info_set(reg.base(), &[]).unwrap();
+        register_one(&mut reg, &q, world, info);
+        run_check(
+            &reg,
+            reg.expected_head().unwrap().seq,
+            Some(ts(2026, 4, 15)),
+            &InfoSetSnapshots::default(),
+        );
     }
+
+    // A real input covers an earlier period. The leak case republishes
+    // identical outcome bytes under a separate archive snapshot identity.
+    let leak = step == "eval_outcome_info_set";
+    let mut prior = q.clone();
+    prior.target = TimeInterval::new(ts(2025, 9, 1), ts(2025, 11, 1)).unwrap();
+    let input_source = if leak {
+        let mut spec = reg.resolver_by_stream("tx.ttpt.pine_saw").unwrap().clone();
+        spec.source_key = "archive.ttpt".into();
+        spec.stream_id = "archive.ttpt".into();
+        reg.register_resolver(spec).unwrap();
+        "archive.ttpt"
+    } else {
+        q.source.as_str()
+    };
+    let blob = payload(if leak { &q } else { &prior }, "IN-2025");
+    let info = retain_info_set(reg.base(), &[sha256(&blob)]).unwrap();
+    let import =
+        |reg: &mut FcstRegistry| import_snap(reg, input_source, "IN-2025", ts(2025, 11, 15), &blob);
+    let before = (step != "input_after_cut").then(|| import(&mut reg));
+    register_one(&mut reg, &q, world, info);
+    let seq = reg.expected_head().unwrap().seq;
+    let input = before.unwrap_or_else(|| import(&mut reg));
+    let availability = ts(2026, 4, 15);
+    let normal = ts(2025, 12, 2);
+    match step {
+        "outage" => {}
+        "late_receipt" => append_witness(&mut reg, ts(2026, 4, 20), false, &WITNESS_SEED),
+        "overlap" => append_witness(&mut reg, availability, false, &WITNESS_SEED),
+        "manifest_mismatch" => append_witness(&mut reg, normal, true, &WITNESS_SEED),
+        "corrected_receipt" => {
+            // The first receipt is signed by a key outside the registry.
+            append_witness(&mut reg, normal, false, &[0x77; 32]);
+            append_witness(&mut reg, ts(2025, 12, 3), false, &WITNESS_SEED);
+        }
+        _ => append_witness(&mut reg, normal, false, &WITNESS_SEED),
+    }
+    if leak {
+        let outcome = import_snap(&mut reg, q.source.as_str(), "OUT-LEAK", availability, &blob);
+        assert_ne!(input, outcome);
+        let head = reg.expected_head().unwrap();
+        assert_eq!(
+            resolve(&mut reg, &q, head).unwrap().scored.snapshot,
+            outcome
+        );
+    } else if step == "backfill" {
+        import_snap(
+            &mut reg,
+            q.source.as_str(),
+            "EARLY",
+            normal,
+            &payload(&q, "EARLY"),
+        );
+    }
+    run_check(&reg, seq, Some(availability), &info_map(info, vec![input]));
 }

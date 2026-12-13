@@ -572,13 +572,21 @@ pub(crate) fn list_imported_snapshots(reg: &FcstRegistry) -> Result<Vec<Imported
     let records = journal.records().map_err(map_store_err_to_refusal)?;
     let cas = CasStore::open(reg.base())
         .map_err(|_| Refusal::at(REF_218, "snapshot.list.cas_open").expect("218"))?;
+    imported_snapshots_in(&records, &cas)
+}
+
+/// Read the imports from the same committed journal as the registrations.
+pub(super) fn imported_snapshots_in(
+    records: &[LedgerRecord],
+    cas: &CasStore,
+) -> Result<Vec<ImportedSnapshot>, Refusal> {
     let mut out = Vec::new();
     for rec in records {
         if rec.kind != RecordKind::SnapshotImport {
             continue;
         }
-        let (_, snap, blob_root) = decode_snapshot_cas_body(&cas, rec.body)?;
-        let dig = record_digest(&rec)
+        let (_, snap, blob_root) = decode_snapshot_cas_body(cas, rec.body)?;
+        let dig = record_digest(rec)
             .map_err(|_| Refusal::at(REF_218, "snapshot.list.rec_digest").expect("218"))?;
         out.push(ImportedSnapshot {
             id: snap.id(),

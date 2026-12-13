@@ -53,6 +53,10 @@ known questions. If an earlier release cannot be checked, registration
 refuses with 218. A duplicate import also checks the stored publisher
 file before returning or requesting a witness.
 
+Bootstrap import and forecast eligibility now check the files behind
+the input list. Two releases with identical bytes before registration
+make that input ambiguous. A later copy leaves the original choice intact.
+
 ### Use one timber price at harvest and at the horizon (2026-12-13)
 
 `forest_stand --value` and `--compare-ownership` now accept

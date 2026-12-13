@@ -7,10 +7,13 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 - [x] Trace bootstrap SHA-256 lookup, duplicate imports and eligibility.
   Mark **ff-wp-08-w8c.10** in progress and check its prerequisites.
-- [ ] Reproduce a four-line import with duplicate input releases and a
+- [x] Reproduce a four-line import with duplicate input releases and a
   missing publisher object. Remove the input after import and check eligibility.
-- [ ] Use the original registration sequence for retries. Verify each distinct
+  At `8e8e769` the missing input advanced the head from 2 to 8, the duplicate
+  admitted four forecasts and the later removal still returned `Eligible`.
+- [x] Use the original registration sequence for retries. Verify each distinct
   referenced object. Preserve unknown, ambiguous and unrelated input handling.
+  Check publication and fetch time against the first covering receipt.
 - [ ] Restore the input, check the journal, add a later duplicate, retry and
   check eligibility again. Retain regression, lint and suite results.
 
@@ -21,10 +24,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Check same-source releases in publication order. Verify SHA-256
   before accepting coverage or reusing a snapshot witness. Stop at the
   first covering release. Keep the legacy list usable before first registration.
-- [ ] Remove the earlier of two releases from a private fixture. Check
+- [x] Remove the earlier of two releases from a private fixture. Check
   a registration between releases, an unrelated source and a repeat import.
-- [ ] Verify refusal 218, the unchanged head and refusal 222 after
-  restoring the original bytes. Run the affected suites and retain evidence.
+- [x] Verify refusal 218, the unchanged head and refusal 222 after
+  restoring the original bytes. The focused registry suite passed at `8e8e769`.
 
 ## Forecast question identity on 2026-12-13
 
@@ -39,8 +42,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
   All 342 ledger unit tests passed at `075dc2d`.
 - [x] Verify the question before preview or publication. Keep principal,
   study and legacy reads intact. Ignore files left before a journal append.
-- [ ] Exercise both question forms and both modes, check bytes and journal
+- [x] Exercise both question forms and both modes, check bytes and journal
   head on refusal, then recover by ID without a caller map.
+  All 71 registry tests and the CLI regression passed at `8e8e769`.
 - [x] Fix the redundant unit expression Clippy reported in the concurrent
   publication branch. Strict CLI and ledger Clippy passed on `8e8e769`.
   Compare 147 files with the worker receipt.
@@ -49,8 +53,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
   the selection document and registry fixtures. All passed on the full export.
 - [x] Repeat the M0 inventory and its ten tests. Dispatch remains 57/59.
   Twelve of 24 planned gates have slots and six have exports.
-- [ ] Run ledger and CLI tests, strict lint, offline process controls and
-  static checks. Retain the outputs and verify Beads dependencies and evidence.
+- [x] Run the CLI and ledger targets at `8e8e769` with 509 passes across
+  32 targets. Exclude only `labruntime::protocol_seeds_0_999`. The earlier
+  `075dc2d` run was stopped during that test. No 1,000-seed result.
+- [ ] Run offline process controls, retain evidence, close the verified
+  Beads and check static gates and dependencies.
 
 ## Forecast registration retry on 2026-12-13
 

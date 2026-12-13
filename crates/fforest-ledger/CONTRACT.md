@@ -272,6 +272,11 @@ These are disposable derived bytes, not a new authoritative ledger format.
   `info/<FMT-BOOTCHAIN-1 digest>.json`. Read joins verify the digest and resolve each member against the
   pre-registration import prefix. The known empty list has a unique digest. Missing membership denies
   eligibility with 225 and conflicting bytes refuse 218. A caller-supplied map cannot confer eligibility.
+- Bootstrap input checks use the first covering receipt. A missing release, multiple releases with
+  the same SHA-256 before registration, or publication or fetch after that receipt yields 225.
+  An exact retry uses the original registration sequence. The importer and eligibility read verify
+  the referenced publisher bytes against their CAS root and SHA-256. A failed read or mismatch
+  returns 218. The publisher read limit is 64 MiB per file.
 - CLI carries use witnessed, matching historical observations at the study cut. The CAS basis records
   series, product, cadence, unit basis, eligible revision IDs, selected snapshot and vintage. A reference
   needs a witnessed FMT-FCST-2 publication for the named institution and question. The publication's

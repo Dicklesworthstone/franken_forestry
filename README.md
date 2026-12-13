@@ -1400,7 +1400,9 @@ also returns 218. Restore the original file before retrying. A registration at o
 the verified publication cutoff returns 222.
 
 After restart, `forecast ledger` checks retained input membership against the original registration.
-Missing evidence gives 225 and corrupt input bytes give 218. For an unresolved auction without proven
+Each input digest must identify one release before registration. A missing or ambiguous release
+gives 225. A missing or corrupt file for an identified release gives 218. Later imports of identical
+bytes cannot change the original selection. For an unresolved auction without proven
 lot timing, `forecast due` reports null for both the deadline and overdue flag. Older records are
 unchanged. Keep trials in disposable stores. The [forecast exercise](e2e/wp08_forecast_m0.sh)
 uses synthetic observations and a test signer. A successful registration alone cannot establish skill.

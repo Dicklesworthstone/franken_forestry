@@ -83,6 +83,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
     reports zero problems for 700 issues and 624 plan entries. There are
     82 closed, 614 open, three in progress, one blocked, no ready issues
     and no cycles. The export is in sync.
+  - [x] On `3b66aa6` all 82 close reasons passed. The artifact check refused
+    the missing declarations on `ff-wp-09-zki.3` and `.4`. Record their
+    actual registry and binary use. Link both to the inventory correction
+    and link that correction to the verified cut it consumes. B3 passed again.
   - [ ] Verify the repository checks against the committed tracker and confirm
     the local branch mirror.
 

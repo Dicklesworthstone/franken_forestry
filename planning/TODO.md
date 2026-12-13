@@ -34,12 +34,31 @@ done only with evidence: a commit, test output or bead close. When the list is e
     and 12 stand cash tests. Matched 310 input hashes and verified release.
   - [x] Keep both switch prices in the example test at `2adea19` and
     update the user guide, contracts and unreleased changes.
-  - [x] Close with the [test output and independent replay](../docs/delivery/artifacts/c0b8645f038717f544e46f4f369434b51319ee322274f4e494749213cc82e539).
+  - [x] Retain the [test output and independent replay](../docs/delivery/artifacts/c0b8645f038717f544e46f4f369434b51319ee322274f4e494749213cc82e539).
     After sync, B3 reported zero problems for 702 issues, 681 tasks and
     624 original plan items. 84 closed, 614 open, three active, one
     blocked. No ready tasks or cycles.
-  - [ ] Rerun all CLI targets including the new boundary assertions.
-  - [ ] Verify all 21 static checks with the new closure.
+  - [x] Rerun all CLI targets including the new boundary assertions.
+    Job `30150186026140572` passed 129/129 across seven targets, none
+    ignored. All 310 hashes matched `2adea19`. Verified acknowledgement
+    and release. These tests overlap the earlier runs.
+  - [x] Trace the 597 unfinished tasks through their dependencies. They
+    still lead to BD-021, BD-115, BD-444 and `ff-wp-00-a5b.1`. Only
+    the local host is registered. Real capture, M1 activation and the
+    owner decision on the two R6 references remain outstanding.
+  - [x] Reopen after job `30150186026140583` at `277817d` passed 20/21.
+    The public volume helper failed `check-claims` for taking a bare
+    float. Keep the check and registry unchanged. Use `VolumeFt3Ac` at
+    both settlement sites in `077c459` and cover the domain and exactness.
+  - [x] Verify the typed API. Job `30150186026140600` passed
+    `check-claims` across 3,911 functions. Job `30150186026140602` passed
+    all 79 affected tests. Job `30150186026140597` reproduced both price
+    ranges, both horizons and all printed digests and refusal cases.
+  - [x] Reclose with the [typed settlement results](../docs/delivery/artifacts/844ec1fe149c3b03e44523b0a0b6932c5b9ccabd3059f0dd11568c567ca326e1).
+    Matched 310 source hashes on all three runs and the independent
+    program on the replay run. Verified terminal acknowledgements and release.
+  - [ ] Rerun all CLI targets after typing the volume.
+  - [ ] Verify the graph and all 21 checks with the new closure.
 
 ## A measured opening for a Sim stand on 2026-12-12
 

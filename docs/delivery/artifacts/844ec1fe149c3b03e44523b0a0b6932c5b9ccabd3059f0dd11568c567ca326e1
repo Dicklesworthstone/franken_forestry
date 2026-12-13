@@ -1,0 +1,68 @@
+ff-wp-05-5uf.17 Settlement in cubic feet per acre.
+Full behavioral evidence and independent runner at docs/delivery/artifacts/c0b8645f038717f544e46f4f369434b51319ee322274f4e494749213cc82e539
+The first repository check at 277817d passed 20/21. The only refusal was check-claims.
+RCH trj job 30150186026140583 exit 8, terminal ACK, sources and pair released, tree retired.
+ check-claims: crate `fforest-growth` path `fforest-growth::inventory::obs` fn `exact_ft3_per_acre` param `volume` (crates/fforest-growth/src/inventory/obs.rs:111): bare float parameter `f64` without a typed quantity or registries/dimensionless_params.toml row
+XTASK_SUMMARY 20 21 ['claims']
+At 077c459e6158a1cca4c1e6ec5e8173db634f4dcc VolumeFt3Ac carries the cubic feet per acre unit into the shared exact conversion. The checks and registries are unchanged.
+cargo run -j 1 --locked --config profile.dev.package.xtask.opt-level=0 --config profile.dev.debug=0 --config profile.dev.incremental=false -p xtask -- check-claims
+RCH trj job 30150186026140600 exit 0, terminal ACK, sources and pair released, tree retired.
+stkclaim trj job 30150186026140600 exit 0 matched 310 source hashes. Receipt root 24d02570333a367a4c17abd6db6087cba09c56fddd83ada017e5eec1f8e75896
+check-claims: ok (3911 public S0/K functions scanned, 86 allowlisted dimensionless params)
+cargo run -j 1 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-stock-bands.py"]' -p fforest-cli --example forest_stand -- --value
+RCH vmi1149989 job 30150186026140597 exit 0, terminal ACK, sources and pair released, tree retired.
+stkexact vmi1149989 job 30150186026140597 exit 0 matched 311 source hashes. Receipt root 759c25f38a12dc32edbc223315adef620fd0a88f3a7d448ce36a857a4d04eea7
+Independent replay with the retained runner. All printed balances, payment counts, present values, digests, refusals and both 12,001-price sweeps match the prior observations.
+STOCK 2 a 156390 [('ChipNSaw', 2142.0004957309616, '96390')]
+STOCK 2 b 203707 [('ChipNSaw', 3193.495372636677, '143707')]
+VALUED short a 4 33608 141850 175458 8f3122c1e4b8d722af521a74c40aa558e2b9f5808581bcd4001ef30b23a6bd90
+VALUED short b 2 -2231 184768 182537 71729b4c64b02bcca45b11f9464014191feffd97725b8263bee05fa851fed868
+DELTA short -7079
+VALUED short-fixed a 4 33608 141850 175458 6163c9a9908f7a4e1819ab7afe584756c8f98efb35ab9b587f2c7f13af252ec5
+VALUED short-fixed b 2 -2231 184768 182537 41388d9f6bbf398aa657ed12ca3d31c4b36ee1801755565d265374d145c7baee
+DELTA short-fixed -7079
+STOCK 2 a 60000 [('ChipNSaw', 2142.0004957309616, '0')]
+STOCK 2 b 60000 [('ChipNSaw', 3193.495372636677, '0')]
+VALUED 0 a 4 33608 54422 88029 b72013bcc90655041f69cd77954ce6afa04ef9bcb48a0f30e61c5ad5786a9b1c
+VALUED 0 b 2 -2231 54422 52190 0d198d7826e6f27319ff3c6f9c7fa6bdd250d8f782956e5ad646876e5c94754d
+DELTA 0 35839
+STOCK 2 a 317040 [('ChipNSaw', 2142.0004957309616, '257040')]
+STOCK 2 b 443219 [('ChipNSaw', 3193.495372636677, '383219')]
+VALUED 12000 a 4 33608 287565 321172 ca5f358fab1a42e6166591090311d8f006eb2a0952ef183b71c8919906a4a513
+VALUED 12000 b 2 -2231 402013 399781 682b21d4b18ce2c74018088eb067f8085ccc4691170ed942dd316c306aa71d17
+DELTA 12000 -78609
+SWEEP stock_price_range 12001 [{'a_minus_b_at_high_cents_per_acre': '7', 'a_minus_b_at_low_cents_per_acre': '35839', 'high_cents_per_ccf': 3757, 'higher_pv': 'a', 'low_cents_per_ccf': 0}, {'a_minus_b_at_high_cents_per_acre': '-78609', 'a_minus_b_at_low_cents_per_acre': '-3', 'high_cents_per_ccf': 12000, 'higher_pv': 'b', 'low_cents_per_ccf': 3758}]
+SWEEP price_range 12001 [{'a_minus_b_at_high_cents_per_acre': '-7', 'a_minus_b_at_low_cents_per_acre': '-50918', 'high_cents_per_ccf': 5226, 'higher_pv': 'b', 'low_cents_per_ccf': 0}, {'a_minus_b_at_high_cents_per_acre': '65985', 'a_minus_b_at_low_cents_per_acre': '3', 'high_cents_per_ccf': 12000, 'higher_pv': 'a', 'low_cents_per_ccf': 5227}]
+REFUSED requires terminal_stock 15 files unchanged
+REFUSED missing closing stock quote 15 files unchanged
+REFUSED exactly one 15 files unchanged
+REFUSED exactly one 15 files unchanged
+STOCK 49 a 60000 [('Biomass', 1.5586227791304381, '0')]
+STOCK 49 b 60000 [('Biomass', 1.5586227791304381, '0')]
+VALUED long a 57 116810 5494 122303 2841c12c0b0204b390f9ac6adfd95f3889a59d8c011dcc7dbb5852a65385fc78
+VALUED long b 55 83450 5494 88944 938ed72452b428cdb7426063bdf9134d6345f41b2e06cb867058ca6d6881ed7a
+DELTA long 33359
+VALUED long-fixed a 57 116810 5494 122303 4565e8332380e4d020b7d50a53c2095977a39ac7e1231d2b6bdc1acb0b8d4d49
+VALUED long-fixed b 55 83450 5494 88944 bde7cf9dd5019bc826bf8c8f867b2382f7cdb8528629b3940d7cbcdded1ef5c3
+DELTA long-fixed 33359
+VALUED legacy a 57 116810 5494 122303 4565e8332380e4d020b7d50a53c2095977a39ac7e1231d2b6bdc1acb0b8d4d49
+VALUED legacy b 55 83450 5494 88944 bde7cf9dd5019bc826bf8c8f867b2382f7cdb8528629b3940d7cbcdded1ef5c3
+DELTA legacy 33359
+VERIFIED stock marks, cash and DCF at both horizons, three short prices, reversal, fixed marks, legacy digests, cold loads, full grid and refusals
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market -p fforest-cli -p fforest-growth --test bd161_assim --test stand_cash --test forest_verbs --example forest_stand -- --test-threads 2 --nocapture
+RCH hz3 job 30150186026140602 exit 0, terminal ACK, sources and pair released, tree retired.
+4 targets, 79 passed, 0 failed, 0 ignored.
+stocktyped3 hz3 job 30150186026140602 exit 0 matched 310 source hashes. Receipt root 529f25371a5897c64181563fcc327fd428740f995ac8f455cec664a40d72f150
+test result: ok. 40 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.59s
+Stand stock_price_range {"bands":[{"a_minus_b_at_high_cents_per_acre":"7","a_minus_b_at_low_cents_per_acre":"35839","high_cents_per_ccf":3757,"higher_pv":"a","low_cents_per_ccf":0},{"a_minus_b_at_high_cents_per_acre":"-78609","a_minus_b_at_low_cents_per_acre":"-3","high_cents_per_ccf":12000,"higher_pv":"b","low_cents_per_ccf":3758}],"product":"ChipNSaw"}
+Stand price_range {"bands":[{"a_minus_b_at_high_cents_per_acre":"-7","a_minus_b_at_low_cents_per_acre":"-50918","high_cents_per_ccf":5226,"higher_pv":"b","low_cents_per_ccf":0},{"a_minus_b_at_high_cents_per_acre":"65985","a_minus_b_at_low_cents_per_acre":"3","high_cents_per_ccf":12000,"higher_pv":"a","low_cents_per_ccf":5227}],"product":"ChipNSaw"}
+Stand comparison at 0, 4500, 12000 cents per CCF. Difference in cents per acre [35839, -7079, -78609]
+test value_the_timber_left_on_each_saved_stand ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.96s
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.61s
+test closing_stock_needs_valid_quantities_and_one_quote_per_positive_product ... ok
+test closing_stock_rounds_each_product_once_and_never_generates_cash ... ok
+test exact_removals_require_finite_nonnegative_cubic_feet_per_acre ... ok
+test terminal_quote_bands_keep_rounding_ties_and_leave_removal_prices_alone ... ok
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+Covers 40 CLI process tests, three stand example tests, 24 growth tests and 12 cash tests. Single simulated stand with assumed prices. No field calibration, appraisal, dsr registration, M1 activation or sealed confirmation.

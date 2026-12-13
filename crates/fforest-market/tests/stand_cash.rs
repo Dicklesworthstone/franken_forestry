@@ -156,6 +156,147 @@ fn pair() -> (StandPath, StandPath, StandTerms) {
 }
 
 #[test]
+fn mapped_comparison_rejects_columns_reused_on_another_stand() {
+    let (a, b, mut terms) = pair();
+    let mut c = a.clone();
+    let mut d = b.clone();
+    c.belief.stand = StandId::new("S2").unwrap();
+    d.belief = c.belief.clone();
+    let stock = StockMarks::new(
+        [(a.column, ProductVec::ZERO), (b.column, ProductVec::ZERO)],
+        &[],
+        0,
+    )
+    .unwrap();
+    terms.terminal_cents_per_acre = stock.amounts();
+    let first = MappedPair {
+        area: ExactQty::new(9_000_000, 4, fforest_landbase::UNIT_SQUARE_METRE),
+        a: &a,
+        b: &b,
+        terms: &terms,
+        stock: &stock,
+    };
+    let second = MappedPair {
+        a: &c,
+        b: &d,
+        ..first
+    };
+    assert!(
+        compare_mapped(&[first, second]).is_err(),
+        "reused column IDs accepted"
+    );
+}
+
+#[test]
+fn mapped_comparison_compares_price_schedules_by_product_and_marks_by_column() {
+    let (a, b, mut terms) = pair();
+    terms.cents_per_ccf.push((ProductClass::Pulpwood, 300));
+    let mut c = a.clone();
+    let mut d = b.clone();
+    c.belief.stand = StandId::new("S2").unwrap();
+    d.belief = c.belief.clone();
+    c.column = Digest32([20; 32]);
+    d.column = Digest32([21; 32]);
+    let prices = [(ProductClass::Sawlog, 500), (ProductClass::Pulpwood, 200)];
+    let first = StockMarks::new(
+        [(a.column, opening(50.)), (b.column, opening(10.))],
+        &prices,
+        0,
+    )
+    .unwrap();
+    let second = StockMarks::new(
+        [(c.column, opening(50.)), (d.column, opening(10.))],
+        &[prices[1], prices[0]],
+        0,
+    )
+    .unwrap();
+    terms.terminal_cents_per_acre = first.amounts();
+    let mut other = terms.clone();
+    other.terminal_cents_per_acre = second.amounts();
+    other.terminal_cents_per_acre.reverse();
+    other.cents_per_ccf.reverse();
+    let area = ExactQty::new(9_000_000, 4, fforest_landbase::UNIT_SQUARE_METRE);
+    let run = |t: &StandTerms| {
+        compare_mapped(&[
+            MappedPair {
+                area,
+                a: &a,
+                b: &b,
+                terms: &terms,
+                stock: &first,
+            },
+            MappedPair {
+                area,
+                a: &c,
+                b: &d,
+                terms: t,
+                stock: &second,
+            },
+        ])
+    };
+    run(&other).expect("equivalent quote and terminal orders");
+    other.cents_per_ccf[0].1 += 1;
+    assert!(run(&other).is_err());
+}
+
+#[test]
+fn mapped_price_bands_use_whole_cents_and_preserve_repeated_ties() {
+    let (mut a, mut b, mut terms) = pair();
+    let q = ProductClass::Sawlog;
+    terms.thin_cents_per_acre = 0;
+    terms.rate_bps = 0;
+    terms.cents_per_ccf[0].1 = 0;
+    a.events.pop();
+    a.events.push(removal(20.));
+    a.removals[0].0[0] = 20.;
+    b.events.push(removal(15.));
+    b.removals[0].0[0] = 15.;
+    let stock = StockMarks::new(
+        [(a.column, opening(15.)), (b.column, opening(20.))],
+        &[(q, 0)],
+        200,
+    )
+    .unwrap();
+    terms.terminal_cents_per_acre = stock.amounts();
+    let row = MappedPair {
+        area: ExactQty::new(80_937_128, 4, fforest_landbase::UNIT_SQUARE_METRE),
+        a: &a,
+        b: &b,
+        terms: &terms,
+        stock: &stock,
+    };
+    let pairs = std::slice::from_ref(&row);
+    // Just under two acres. At 3 cents/CCF only 20 ft³ rounds to a cent
+    // per acre. The closing stock sizes deliberately reverse the result.
+    for (kind, sign) in [(MappedQuote::Removal(q), 1), (MappedQuote::Closing(q), -1)] {
+        let (base, bands) = mapped_price_bands(pairs, kind, 0, 12).unwrap();
+        assert_eq!(base.totals_cents, [0, 0]);
+        let expected = [(0, 2, 0), (3, 3, 2), (4, 7, 0), (8, 9, 2), (10, 12, 0)];
+        assert_eq!(bands.len(), expected.len());
+        for (band, (lo, hi, diff)) in bands.iter().zip(expected) {
+            assert_eq!(
+                (band.first.cents_per_ccf, band.last.cents_per_ccf),
+                (lo, hi)
+            );
+            for point in [band.first, band.last] {
+                assert_eq!(point.pv_cents[0] - point.pv_cents[1], diff * sign);
+            }
+        }
+        assert_eq!(mapped_price_bands(pairs, kind, 3, 3).unwrap().1, [bands[1]]);
+        assert!(mapped_price_bands(pairs, kind, 9, 3).is_err());
+    }
+    assert!(mapped_price_bands(pairs, MappedQuote::Removal(ProductClass::Pulpwood), 0, 1).is_err());
+    assert!(mapped_price_bands(pairs, MappedQuote::Closing(ProductClass::Pulpwood), 0, 1).is_err());
+    let mut altered = terms.clone();
+    altered.terminal_cents_per_acre[0].1 += 1;
+    let bad = MappedPair {
+        terms: &altered,
+        ..row
+    };
+    assert!(mapped_price_bands(&[bad], MappedQuote::Closing(q), 0, 1).is_err());
+}
+
+#[test]
 fn mapped_comparison_weights_unrounded_dcf_and_rejects_mixed_support() {
     let (a, b, mut terms) = pair();
     let mut c = a.clone();

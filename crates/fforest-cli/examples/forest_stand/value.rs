@@ -1,5 +1,5 @@
 //! Read-only values from public Sim verbs. Use inventory for the current
-//! opening and the saved explanations for the two-column comparison.
+//! opening, saved explanations for a stand, and live projections for the property.
 use super::{Path, fs, run};
 use fforest_core::{
     canonical::{self, Canonical, Value, obj, require_fields},
@@ -10,8 +10,9 @@ use fforest_core::{
 use fforest_growth::state::{PRODUCTS, ProductVec};
 use fforest_landbase::UNIT_SQUARE_METRE;
 use fforest_market::value::stand_cash::{
-    AnnualCarry, MappedPair, OpeningStock, StandPath, StandPricePoint, StandTerms, StandValue,
-    StockMarks, compare_mapped, stand_price_bands, value_opening, value_stand_pair,
+    AnnualCarry, MappedPair, MappedQuote, OpeningStock, StandPath, StandPricePoint, StandTerms,
+    StandValue, StockMarks, compare_mapped, mapped_price_bands, stand_price_bands, value_opening,
+    value_stand_pair,
 };
 use std::cmp::Ordering;
 
@@ -312,8 +313,27 @@ fn from_projection(
 }
 
 pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Value, String> {
-    let [horizon, regime_a, regime_b] = args else {
+    let [horizon, regime_a, regime_b, options @ ..] = args else {
         return Err("expected HORIZON REGIME_A REGIME_B".into());
+    };
+    let range = match options {
+        [] => None,
+        [flag, name, low, high]
+            if matches!(flag.as_str(), "--price-range" | "--stock-price-range") =>
+        {
+            let (product, low, high) = parse_range((name, low, high))?;
+            let (key, quote) = if flag == "--stock-price-range" {
+                ("stock_price_range", MappedQuote::Closing(product))
+            } else {
+                ("price_range", MappedQuote::Removal(product))
+            };
+            Some((key, quote, product, low, high))
+        }
+        _ => {
+            return Err(
+                "expected (--price-range|--stock-price-range) PRODUCT LOW_CENTS HIGH_CENTS".into(),
+            );
+        }
     };
     let assumptions = document(Path::new(file))?;
     field(&assumptions, "terminal_stock")?;
@@ -390,7 +410,32 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
             stock,
         })
         .collect();
-    let result = compare_mapped(&pairs).map_err(|e| e.to_string())?;
+    let mut fields = Vec::new();
+    let result = if let Some((key, quote, product, low, high)) = range {
+        let (result, bands) =
+            mapped_price_bands(&pairs, quote, low, high).map_err(|e| e.to_string())?;
+        let mut rows = Vec::with_capacity(bands.len());
+        for band in bands {
+            let delta = |[a, b]: [i128; 2]| a.checked_sub(b).ok_or("ownership difference overflow");
+            rows.push(band_row(
+                band.first.cents_per_ccf,
+                band.last.cents_per_ccf,
+                ["a_minus_b_at_low_cents", "a_minus_b_at_high_cents"],
+                delta(band.first.pv_cents)?,
+                delta(band.last.pv_cents)?,
+            ));
+        }
+        fields.push((
+            key,
+            obj([
+                ("product", product.to_value()),
+                ("bands", Value::Array(rows)),
+            ]),
+        ));
+        result
+    } else {
+        compare_mapped(&pairs).map_err(|e| e.to_string())?
+    };
     let [left, right] = result.totals_cents;
     let diff = left
         .checked_sub(right)
@@ -406,7 +451,7 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
             ("b", report(&b.path, vb, b.validity)?),
         ]));
     }
-    Ok(obj([
+    fields.extend([
         (
             "scenario",
             Value::str(
@@ -421,7 +466,8 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
         ("a_pv_cents", left.to_value()),
         ("b_pv_cents", right.to_value()),
         ("a_minus_b_pv_cents", diff.to_value()),
-    ]))
+    ]);
+    Ok(obj(fields))
 }
 
 fn report(path: &StandPath, result: StandValue, validity: Value) -> Result<Value, String> {
@@ -454,19 +500,44 @@ fn report(path: &StandPath, result: StandValue, validity: Value) -> Result<Value
     ]))
 }
 
-fn price_range(
-    a: &StandPath,
-    b: &StandPath,
-    terms: &StandTerms,
-    stock: Option<&StockMarks>,
+fn parse_range(
     (product, low, high): (&str, &str, &str),
-) -> Result<Value, String> {
+) -> Result<(ProductClass, u64, u64), String> {
     let product = ProductClass::from_value(&Value::str(product)).map_err(|e| e.to_string())?;
     let cents = |s: &str| {
         s.parse::<u64>()
             .map_err(|_| format!("expected nonnegative cents per CCF, got {s}"))
     };
     let (low, high) = (cents(low)?, cents(high)?);
+    if low > high {
+        return Err("price range starts above its end".into());
+    }
+    Ok((product, low, high))
+}
+
+fn band_row(low: u64, high: u64, [low_key, high_key]: [&str; 2], first: i128, last: i128) -> Value {
+    let higher = match first.cmp(&0) {
+        Ordering::Greater => "a",
+        Ordering::Less => "b",
+        Ordering::Equal => "equal",
+    };
+    obj([
+        ("low_cents_per_ccf", low.to_value()),
+        ("high_cents_per_ccf", high.to_value()),
+        ("higher_pv", Value::str(higher)),
+        (low_key, first.to_value()),
+        (high_key, last.to_value()),
+    ])
+}
+
+fn price_range(
+    a: &StandPath,
+    b: &StandPath,
+    terms: &StandTerms,
+    stock: Option<&StockMarks>,
+    range: (&str, &str, &str),
+) -> Result<Value, String> {
+    let (product, low, high) = parse_range(range)?;
     let bands = match stock {
         Some(marks) => marks.price_bands(a, b, terms, product, low, high),
         None => stand_price_bands(a, b, terms, product, low, high),
@@ -480,24 +551,16 @@ fn price_range(
     };
     let mut rows = Vec::new();
     for band in bands {
-        let higher = match band.first.ordering() {
-            Ordering::Greater => "a",
-            Ordering::Less => "b",
-            Ordering::Equal => "equal",
-        };
-        rows.push(obj([
-            ("low_cents_per_ccf", band.first.cents_per_ccf.to_value()),
-            ("high_cents_per_ccf", band.last.cents_per_ccf.to_value()),
-            ("higher_pv", Value::str(higher)),
-            (
+        rows.push(band_row(
+            band.first.cents_per_ccf,
+            band.last.cents_per_ccf,
+            [
                 "a_minus_b_at_low_cents_per_acre",
-                diff(band.first)?.to_value(),
-            ),
-            (
                 "a_minus_b_at_high_cents_per_acre",
-                diff(band.last)?.to_value(),
-            ),
-        ]));
+            ],
+            diff(band.first)?,
+            diff(band.last)?,
+        ));
     }
     Ok(obj([
         ("product", product.to_value()),

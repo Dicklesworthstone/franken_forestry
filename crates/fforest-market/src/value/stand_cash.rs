@@ -729,6 +729,57 @@ pub struct MappedComparison {
 /// DCF stores its exact pre-rounding value in dollars per acre. Pool those
 /// values with integer GIS weights, then convert and round each arm once.
 pub fn compare_mapped(pairs: &[MappedPair<'_>]) -> Result<MappedComparison, DcfError> {
+    evaluate_mapped(pairs, None)
+}
+
+/// Change one quote for every stand, keeping the other schedule fixed.
+#[derive(Clone, Copy, Debug)]
+pub enum MappedQuote {
+    Removal(ProductClass),
+    Closing(ProductClass),
+}
+
+impl MappedQuote {
+    fn value_at(self, pair: &MappedPair<'_>, price: u64) -> Result<[StandValue; 2], DcfError> {
+        let replace = |prices: &mut [(ProductClass, u64)], product| {
+            let (_, value) = prices
+                .iter_mut()
+                .find(|(p, _)| *p == product)
+                .ok_or_else(|| invalid(110, format!("missing {self:?} quote")))?;
+            *value = price;
+            Ok::<_, DcfError>(())
+        };
+        let mut terms = pair.terms.clone();
+        match self {
+            Self::Removal(product) => {
+                replace(&mut terms.cents_per_ccf, product)?;
+                pair.stock.value_pair(pair.a, pair.b, &terms)
+            }
+            Self::Closing(product) => {
+                let mut prices = pair.stock.prices.clone();
+                replace(&mut prices, product)?;
+                let marks = StockMarks::new(
+                    pair.stock.closing,
+                    &prices,
+                    pair.stock.non_timber_cents_per_acre,
+                )?;
+                terms.terminal_cents_per_acre = marks.amounts();
+                marks.value_pair(pair.a, pair.b, &terms)
+            }
+        }
+    }
+}
+
+// Each input is separately checked for duplicate products. Their order
+// cannot change what a product fetches or what the two paths are worth.
+fn same_quotes(a: &[(ProductClass, u64)], b: &[(ProductClass, u64)]) -> bool {
+    a.len() == b.len() && a.iter().all(|q| b.contains(q))
+}
+
+fn evaluate_mapped(
+    pairs: &[MappedPair<'_>],
+    change: Option<(MappedQuote, u64)>,
+) -> Result<MappedComparison, DcfError> {
     let first = pairs
         .first()
         .ok_or_else(|| invalid(110, "no mapped stands"))?;
@@ -736,6 +787,7 @@ pub fn compare_mapped(pairs: &[MappedPair<'_>]) -> Result<MappedComparison, DcfE
     let (registry, acres_per_cm2) = gis_scale(&mut work)?;
     let mut sums = [WideFrac::integer(0), WideFrac::integer(0)];
     let mut stands = Vec::with_capacity(pairs.len());
+    let mut columns = std::collections::BTreeSet::new();
     let mut previous = None;
     for pair in pairs {
         let a = pair.a;
@@ -743,6 +795,12 @@ pub fn compare_mapped(pairs: &[MappedPair<'_>]) -> Result<MappedComparison, DcfE
             return Err(invalid(110, "expected distinct mapped stands in ID order"));
         }
         previous = Some(&a.belief.stand);
+        if !columns.insert(a.column) || !columns.insert(pair.b.column) {
+            return Err(invalid(
+                703,
+                "projection column repeated across mapped paths",
+            ));
+        }
         if a.world != first.a.world
             || a.belief.cut != first.a.belief.cut
             || a.realization != first.a.realization
@@ -753,17 +811,24 @@ pub fn compare_mapped(pairs: &[MappedPair<'_>]) -> Result<MappedComparison, DcfE
         {
             return Err(invalid(703, "incompatible ownership projections"));
         }
-        // Terminal amounts depend on each stand's closing product vector.
-        let mut expected = first.terms.clone();
-        expected.terminal_cents_per_acre = pair.stock.amounts();
-        if pair.terms != &expected
-            || pair.stock.prices != first.stock.prices
+        // Terms and marks are keyed by product and column respectively.
+        // value_pair checks each stand's own terminal amounts by column.
+        if !same_quotes(&pair.terms.cents_per_ccf, &first.terms.cents_per_ccf)
+            || pair.terms.thin_cents_per_acre != first.terms.thin_cents_per_acre
+            || pair.terms.plant_cents_per_tree != first.terms.plant_cents_per_tree
+            || pair.terms.obligation_cents_per_acre != first.terms.obligation_cents_per_acre
+            || pair.terms.carry != first.terms.carry
+            || pair.terms.rate_bps != first.terms.rate_bps
+            || !same_quotes(&pair.stock.prices, &first.stock.prices)
             || pair.stock.non_timber_cents_per_acre != first.stock.non_timber_cents_per_acre
         {
             return Err(invalid(110, "ownership pricing assumptions differ"));
         }
         let weight = gis_weight(&registry, pair.area)?;
-        let values = pair.stock.value_pair(a, pair.b, pair.terms)?;
+        let values = match change {
+            None => pair.stock.value_pair(a, pair.b, pair.terms),
+            Some((quote, cents)) => quote.value_at(pair, cents),
+        }?;
         for (sum, arm) in sums.iter_mut().zip(&values) {
             let DiscountBounds::Exact(bytes) = &arm.valuation.total().record.bounds else {
                 return Err(invalid(242, "ownership requires an exact annual DCF"));
@@ -828,15 +893,73 @@ pub fn stand_price_bands(
     })
 }
 
-// Both standing and removed volumes are nonnegative. Half-even rounding
-// and positive discount factors preserve monotonicity of each arm, but
-// their difference can switch signs more than once. Only skip quotes
-// between disjoint PV bounds or two flat arms.
 fn price_bands(
     low: u64,
     high: u64,
     mut evaluate: impl FnMut(u64) -> Result<[StandValue; 2], DcfError>,
 ) -> Result<Vec<StandPriceBand>, DcfError> {
+    let bands = search_bands(low, high, |price| {
+        Ok(evaluate(price)?.map(|v| v.valuation.total().amount.mantissa))
+    })?;
+    let per_acre = |p: PricePoint| StandPricePoint {
+        cents_per_ccf: p.cents_per_ccf,
+        a_pv_cents_per_acre: p.pv_cents[0],
+        b_pv_cents_per_acre: p.pv_cents[1],
+    };
+    Ok(bands
+        .into_iter()
+        .map(|band| StandPriceBand {
+            first: per_acre(band.first),
+            last: per_acre(band.last),
+        })
+        .collect())
+}
+
+/// Both rounded arm values at one quote, on the requested support.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PricePoint {
+    pub cents_per_ccf: u64,
+    pub pv_cents: [i128; 2],
+}
+
+impl PricePoint {
+    pub fn ordering(self) -> std::cmp::Ordering {
+        self.pv_cents[0].cmp(&self.pv_cents[1])
+    }
+}
+
+/// Inclusive quote interval with one ordering, including an exact tie.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PriceBand {
+    pub first: PricePoint,
+    pub last: PricePoint,
+}
+
+/// Return the supplied comparison and the maximal quote bands for the
+/// whole property. Validate the original schedules before repricing so an
+/// override cannot conceal an invalid mark or a different price on S2.
+pub fn mapped_price_bands(
+    pairs: &[MappedPair<'_>],
+    quote: MappedQuote,
+    low: u64,
+    high: u64,
+) -> Result<(MappedComparison, Vec<PriceBand>), DcfError> {
+    let base = compare_mapped(pairs)?;
+    let bands = search_bands(low, high, |price| {
+        Ok(evaluate_mapped(pairs, Some((quote, price)))?.totals_cents)
+    })?;
+    Ok((base, bands))
+}
+
+// Both standing and removed volumes are nonnegative. Half-even rounding,
+// positive areas and positive discount factors preserve monotonicity of
+// each arm. The difference can switch signs more than once. Only skip
+// quotes between disjoint PV bounds or two flat arms.
+fn search_bands(
+    low: u64,
+    high: u64,
+    mut evaluate: impl FnMut(u64) -> Result<[i128; 2], DcfError>,
+) -> Result<Vec<PriceBand>, DcfError> {
     if low > high {
         return Err(invalid(110, "stumpage range starts above its end"));
     }
@@ -849,32 +972,29 @@ fn price_bands(
             ));
         }
         remaining -= 1;
-        let [left, right] = evaluate(cents_per_ccf)?;
-        Ok(StandPricePoint {
+        Ok(PricePoint {
             cents_per_ccf,
-            a_pv_cents_per_acre: left.valuation.total().amount.mantissa,
-            b_pv_cents_per_acre: right.valuation.total().amount.mantissa,
+            pv_cents: evaluate(cents_per_ccf)?,
         })
     };
 
     let start = price(low)?;
     let end = if low == high { start } else { price(high)? };
     let mut pending = vec![(start, end)];
-    let mut bands: Vec<StandPriceBand> = Vec::new();
-    let mut append = |first: StandPricePoint, last| {
+    let mut bands: Vec<PriceBand> = Vec::new();
+    let mut append = |first: PricePoint, last| {
         if let Some(prev) = bands.last_mut()
             && prev.last.ordering() == first.ordering()
         {
             prev.last = last;
         } else {
-            bands.push(StandPriceBand { first, last });
+            bands.push(PriceBand { first, last });
         }
     };
     while let Some((lo, hi)) = pending.pop() {
-        if lo.a_pv_cents_per_acre > hi.b_pv_cents_per_acre
-            || lo.b_pv_cents_per_acre > hi.a_pv_cents_per_acre
-            || (lo.a_pv_cents_per_acre == hi.a_pv_cents_per_acre
-                && lo.b_pv_cents_per_acre == hi.b_pv_cents_per_acre)
+        if lo.pv_cents[0] > hi.pv_cents[1]
+            || lo.pv_cents[1] > hi.pv_cents[0]
+            || lo.pv_cents == hi.pv_cents
         {
             append(lo, hi);
         } else if hi.cents_per_ccf - lo.cents_per_ccf == 1 {

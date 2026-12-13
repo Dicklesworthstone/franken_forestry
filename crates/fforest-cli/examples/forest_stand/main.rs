@@ -16,7 +16,15 @@ fn main() -> Result<(), String> {
 }
 
 fn execute(args: &[String]) -> Result<(), String> {
-    let usage = "usage: forest_stand NEW_DIRECTORY [--two-stands] [--rotations] [--currency cubic|tons|biomass]\n       forest_stand --value STORE TERMS.json [(--price-range|--stock-price-range) PRODUCT LOW_CENTS HIGH_CENTS] [COL-A COL-B]\n       forest_stand --inventory-value STORE QUOTES.json [--stand ID]\n       forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B";
+    let usage = "usage: forest_stand NEW_DIRECTORY [--two-stands] [--rotations] [--currency cubic|tons|biomass]
+       forest_stand --value STORE TERMS.json [RANGE] [COL-A COL-B]
+       forest_stand --inventory-value STORE QUOTES.json [--stand ID]
+       forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B [RANGE]
+       RANGE = (--price-range|--stock-price-range) PRODUCT LOW_CENTS HIGH_CENTS";
+    if matches!(args, [flag] if matches!(flag.as_str(), "--help" | "-h")) {
+        println!("{usage}");
+        return Ok(());
+    }
     if matches!(
         args.first().map(String::as_str),
         Some("--value" | "--inventory-value" | "--compare-ownership")
@@ -34,6 +42,9 @@ fn execute(args: &[String]) -> Result<(), String> {
         return Ok(());
     }
     let (base, options) = args.split_first().ok_or(usage)?;
+    if base.starts_with('-') {
+        return Err(usage.into());
+    }
     let paired = options.first().is_some_and(|s| s == "--two-stands");
     let options = &options[usize::from(paired)..];
     let rotations = options.first().is_some_and(|s| s == "--rotations");
@@ -370,8 +381,43 @@ fn compare_live_ownership_reproduces_saved_stand_and_reverses() {
     assert_eq!(v.get("b_pv_cents"), reversed.get("a_pv_cents"));
     let diff =
         |report: &Value| i128::from_value(report.get("a_minus_b_pv_cents").unwrap()).unwrap();
-    assert_ne!(diff(&v), 0);
+    assert_eq!(diff(&v), -1922);
     assert_eq!(diff(&v), -diff(&reversed));
+    args.swap(1, 2);
+    for (flag, key, first, last) in [
+        ("--stock-price-range", "stock_price_range", "a", "b"),
+        ("--price-range", "price_range", "b", "a"),
+    ] {
+        let mut sweep = args.to_vec();
+        sweep.extend([flag, "Sawlog", "0", "12000"].map(str::to_owned));
+        let priced = run(&sweep).unwrap();
+        assert_eq!(priced.get("stands"), v.get("stands"));
+        assert_eq!(diff(&priced), diff(&v));
+        let bands = priced
+            .get(key)
+            .unwrap()
+            .get("bands")
+            .unwrap()
+            .as_array()
+            .unwrap();
+        assert_eq!(
+            bands.first().unwrap().get("higher_pv"),
+            Some(&Value::str(first))
+        );
+        assert_eq!(
+            bands.last().unwrap().get("higher_pv"),
+            Some(&Value::str(last))
+        );
+        if key == "stock_price_range" {
+            assert_eq!(
+                bands[0].get("a_minus_b_at_low_cents"),
+                Some(&39884_i128.to_value())
+            );
+        }
+        assert!(run(&sweep[..6]).is_err());
+        sweep[5] = "12001".into();
+        assert!(run(&sweep).is_err());
+    }
     assert!(run(&args[..2]).is_err());
     args[0] = "0y".into();
     assert!(run(&args).is_err());

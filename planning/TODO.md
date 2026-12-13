@@ -46,8 +46,16 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] B3 found no problems across 705 issues, 684 tasks and all 624
     plan Beads. Zero cycles or ready work. All 597 unfinished tasks
     still depend on the host pair, source approvals, M1 or R6 decisions.
-  - [ ] Check the second worker's overlapping dates and run the 21
-    repository checks on the exported closure.
+  - [x] Job `30150186026140755` on trj reproduced the ts1 results.
+    All 74 shared output lines matched, including the ordered hash of
+    the 669 JSON outputs. Both workers acknowledged completion and
+    released their resources. This does not establish a dsr host pair.
+  - [x] Verify all 107 evidence digests and the unchanged plan table.
+    M0 inventory tests passed 10/10. Six of 24 planned gates have
+    exports. No milestone status changed.
+  - [x] Run the 21 static checks on `e29b39f`. Job `30150186026140793`
+    passed all 21, including 87/87 closure records. All 1,119 scanned
+    inputs were present. All 12 changed or supporting hashes matched.
 
 ## Collect stranded timber on 2026-12-12
 

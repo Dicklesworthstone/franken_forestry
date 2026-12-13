@@ -278,7 +278,7 @@ fn trim_kerf_are_consumed_but_do_not_count_toward_usable_product_length() {
     stem.logs[0].to_mm = 4156;
     stem.logs[0].trim_mm = 150;
     stem.logs[0].kerf_mm = 6;
-    let compiled = f.compile(&[stem.clone()]);
+    let compiled = f.compile(std::slice::from_ref(&stem));
     assert_eq!(compiled.stems()[0].arcs[0].input().to_mm, 4156);
     stem.logs[0].facts.len_mm = 4156;
     assert_eq!(
@@ -317,7 +317,7 @@ fn oversize_stems_need_explicit_waste_instead_of_implicitly_disappearing() {
     stem.logs[0].facts.butt_dib_mm = 600;
     assert_eq!(
         compile_merchandising(
-            &[stem.clone()],
+            std::slice::from_ref(&stem),
             &f.products,
             &f.context(),
             DEFAULT_WORK_LIMIT

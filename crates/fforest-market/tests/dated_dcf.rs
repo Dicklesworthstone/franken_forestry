@@ -222,7 +222,10 @@ fn disjoint_terminal_scopes_cover_only_the_declared_roster() {
         200_000
     );
     assert_eq!(
-        c.value(&cash, &[first.clone()], true).unwrap_err().code().0,
+        c.value(&cash, std::slice::from_ref(&first), true)
+            .unwrap_err()
+            .code()
+            .0,
         190
     );
     second.rights = vec![RightsBundleRef(id(999))];
@@ -609,11 +612,11 @@ fn terminal_scenarios_join_the_cash_draw_and_deterministic_marks_remain_explicit
     let cash = c.set(vec![c.line(105, 365)]);
     let mut mark = c.mark(105);
     mark.draw = None;
-    let deterministic = c.value(&cash, &[mark.clone()], true).unwrap();
+    let deterministic = c.value(&cash, std::slice::from_ref(&mark), true).unwrap();
     assert_eq!(deterministic.total().amount.mantissa, 200);
 
     mark.draw = Some(ScenarioDrawId(id(703)));
-    let matched = c.value(&cash, &[mark.clone()], true).unwrap();
+    let matched = c.value(&cash, std::slice::from_ref(&mark), true).unwrap();
     assert_eq!(matched.total().amount.mantissa, 200);
     assert_ne!(matched.inputs(), deterministic.inputs());
 

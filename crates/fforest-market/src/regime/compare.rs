@@ -144,10 +144,9 @@ impl Canonical for ContrastVerdict {
     fn to_value(&self) -> Value {
         match self {
             Self::Certified { sign } => variant("Certified", obj([("sign", sign.to_value())])),
-            Self::Indeterminate { margins } => variant(
-                "Indeterminate",
-                obj([("margins", margins.to_value())]),
-            ),
+            Self::Indeterminate { margins } => {
+                variant("Indeterminate", obj([("margins", margins.to_value())]))
+            }
         }
     }
 
@@ -292,7 +291,10 @@ impl RegimeComparison {
 
     /// Domain-separated BLAKE3 digest of this comparison.
     pub fn digest(&self) -> Result<Digest32, Refusal> {
-        Ok(Digest32::derive(REGIME_COMPARISON_DOMAIN, &self.to_p8_bytes()?))
+        Ok(Digest32::derive(
+            REGIME_COMPARISON_DOMAIN,
+            &self.to_p8_bytes()?,
+        ))
     }
 }
 
@@ -926,9 +928,7 @@ mod tests {
         AffineTerm, AffineTotal, ContrastRequest as RobustContrastRequest, ExactBoxInterval,
         JointBoxDomain, bound_contrast, normalize_contrast,
     };
-    use fforest_core::data_contract::{
-        DbhProtocol, EcoUnitCode, SpeciesCode,
-    };
+    use fforest_core::data_contract::{DbhProtocol, EcoUnitCode, SpeciesCode};
     use fforest_core::ids::{
         CardRef, CorpusId, EvaluatorId, FamilyDigest, FootprintGranularity, HostId, ParamVecRef,
         ProductEnvelopeRef, RealizationIdx, RealizationSetId, RegionId, SourceRef, SpecHash,
@@ -1782,7 +1782,7 @@ mod tests {
 
     impl ContrastEvaluator<i64> for OpaqueTestEvaluator {
         fn id(&self) -> EvaluatorId {
-            self.id.clone()
+            self.id
         }
         fn eval(
             &self,
@@ -1827,7 +1827,11 @@ mod tests {
         fn regime(&self) -> RegimeId {
             self.id
         }
-        fn run(&self, _ctl: &KernelCtl<'_>, step: &ArmStepContext<'_>) -> Result<ArmRun, StepRefusal> {
+        fn run(
+            &self,
+            _ctl: &KernelCtl<'_>,
+            step: &ArmStepContext<'_>,
+        ) -> Result<ArmRun, StepRefusal> {
             let scale = if step.ov.neutralize == Some(FluxAxis::BackgroundMortality) {
                 1.0
             } else {
@@ -1868,7 +1872,7 @@ mod tests {
         };
         let eval_id = EvaluatorId(d32("test-value-evaluator-v1"));
         let evaluator = OpaqueTestEvaluator {
-            id: eval_id.clone(),
+            id: eval_id,
             eval_calls: AtomicUsize::new(0),
             sub_calls: AtomicUsize::new(0),
         };
@@ -1948,9 +1952,7 @@ mod tests {
             slab: None,
             model: None,
             env: &[],
-            currency: ContrastCurrency::Evaluated {
-                evaluator: eval_id.clone(),
-            },
+            currency: ContrastCurrency::Evaluated { evaluator: eval_id },
             physical_unit: MeasUnit(1004),
             evaluator: Some(&evaluator),
             conversions: None,
@@ -1972,7 +1974,10 @@ mod tests {
         .unwrap();
         assert!(evaluator.eval_calls.load(AtomicOrdering::SeqCst) >= 8);
         assert!(evaluator.sub_calls.load(AtomicOrdering::SeqCst) >= 4);
-        assert_eq!(contrast.currency, ContrastCurrency::Evaluated { evaluator: eval_id });
+        assert_eq!(
+            contrast.currency,
+            ContrastCurrency::Evaluated { evaluator: eval_id }
+        );
         assert_eq!(cmp.contrast, contrast.contrast_ref().unwrap());
     }
 
@@ -1981,7 +1986,12 @@ mod tests {
         // Property test: across 64 deterministic Indeterminate contrasts with varying flip sets,
         // signs, and certified robustness outcomes, verdict is ALWAYS Indeterminate and its
         // `margins` equal BD-885's K1 `flip_margin`s verbatim.
-        let signs = [None, Some(Sign::Positive), Some(Sign::Negative), Some(Sign::Zero)];
+        let signs = [
+            None,
+            Some(Sign::Positive),
+            Some(Sign::Negative),
+            Some(Sign::Zero),
+        ];
         for i in 0..64u32 {
             let decision = d32(&format!("prop-dec-{i}"));
             let k1_flips = vec![

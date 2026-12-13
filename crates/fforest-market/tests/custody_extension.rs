@@ -206,9 +206,9 @@ fn equivalent_current_inventory_does_not_allow_rewriting_or_reordering_old_event
 fn new_events_at_or_before_the_closed_boundary_are_not_a_continuation() {
     let f = Fixture::new();
     let seed = f.lot(1, 100, 0);
-    let previous = f.state(&[seed.clone()], 10);
+    let previous = f.state(std::slice::from_ref(&seed), 10);
     for at in [9, 10] {
-        let earlier = f.state(&[seed.clone()], 1);
+        let earlier = f.state(std::slice::from_ref(&seed), 1);
         let later = f
             .replay(
                 &earlier,
@@ -233,7 +233,7 @@ fn new_events_at_or_before_the_closed_boundary_are_not_a_continuation() {
 fn replacement_openings_cannot_erase_sources_resurrect_stock_or_seed_new_quantity() {
     let f = Fixture::new();
     let seed = f.lot(1, 100, 0);
-    let previous = f.state(&[seed.clone()], 10);
+    let previous = f.state(std::slice::from_ref(&seed), 10);
     for later in [
         f.state(&[], 20),
         f.state(&[f.lot(1, 99, 0)], 20),

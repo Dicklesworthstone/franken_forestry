@@ -348,7 +348,7 @@ fn full_path_ties_and_destinations_products_and_arc_ids_are_canonical() {
         4,
         &[(0, 1, 0), (1, 3, 10), (3, 4, 0), (1, 2, 10), (2, 4, 0)],
     );
-    let expected = f.run(&[stem.clone()]);
+    let expected = f.run(std::slice::from_ref(&stem));
     assert_eq!(chosen(&expected), vec![id(1), id(4), id(5)]);
     stem.arcs.reverse();
     assert_eq!(
@@ -598,7 +598,7 @@ fn imported_log_rule_definitions_are_retained_and_never_silently_reinterpreted()
         MeasuredQty::from_fraction(frac(7, 3), MeasUnit(16), measurand, &original).unwrap();
     let mut stem = f.stem(10, 0, 1, &[]);
     stem.arcs = vec![BuckArc::new(input, &ctx).unwrap()];
-    let r = optimize_bucking(&[stem.clone()], &ctx, DEFAULT_WORK_LIMIT).unwrap();
+    let r = optimize_bucking(std::slice::from_ref(&stem), &ctx, DEFAULT_WORK_LIMIT).unwrap();
     assert_eq!(
         r.stems()[0].optimal().arcs()[0].quantity().fraction(),
         &frac(7, 3)
@@ -610,7 +610,7 @@ fn imported_log_rule_definitions_are_retained_and_never_silently_reinterpreted()
     let changed = log_registry(&"22".repeat(32), "fixture-doyle-v1");
     assert_eq!(
         optimize_bucking(
-            &[stem.clone()],
+            std::slice::from_ref(&stem),
             &BuckingContext {
                 quantities: &changed,
                 ..f.context()
@@ -833,7 +833,7 @@ fn positive_value_scaling_preserves_pattern_and_new_destination_cannot_reduce_it
         input.netback = f.money(input.netback.mantissa * 7);
         *arc = BuckArc::new(input, &f.context()).unwrap();
     }
-    let scaled = f.run(&[stem.clone()]);
+    let scaled = f.run(std::slice::from_ref(&stem));
     assert_eq!(chosen(&scaled), chosen(&before));
     assert_eq!(
         scaled.by_draw()[0].optimal.fraction(),
@@ -1119,7 +1119,7 @@ fn quota_fallback_can_reach_the_bound_via_a_different_equal_value_path() {
     let mut pulp = stem.arcs[1].input().clone();
     pulp.netback = f.money(2900);
     stem.arcs[1] = BuckArc::new(pulp, &f.context()).unwrap();
-    assert_eq!(chosen(&f.run(&[stem.clone()])), vec![id(1)]);
+    assert_eq!(chosen(&f.run(std::slice::from_ref(&stem))), vec![id(1)]);
 
     let caps = [quota(&f, 5000, WideFrac::integer(0))];
     let reports =

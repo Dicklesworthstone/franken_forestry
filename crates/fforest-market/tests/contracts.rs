@@ -591,7 +591,13 @@ fn sale_forms_require_their_actual_supplied_billing_basis() {
     let mut pac = f.terms();
     pac.form = SaleForm::PayAsCut;
     let mut scale = f.invoice(1, 0, 101, 1000, 0);
-    assert_eq!(f.replay(&pac, &[scale.clone()]).unwrap_err().code().0, 160);
+    assert_eq!(
+        f.replay(&pac, std::slice::from_ref(&scale))
+            .unwrap_err()
+            .code()
+            .0,
+        160
+    );
     if let ContractAction::IssueInvoice {
         basis: InvoiceBasis::Measured { kind, .. },
         ..
@@ -600,7 +606,7 @@ fn sale_forms_require_their_actual_supplied_billing_basis() {
         *kind = MeasurementSource::Scale;
     }
     assert_eq!(
-        f.replay(&pac, &[scale.clone()])
+        f.replay(&pac, std::slice::from_ref(&scale))
             .unwrap()
             .totals()
             .invoiced_gross

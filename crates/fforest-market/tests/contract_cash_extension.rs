@@ -203,7 +203,7 @@ fn newly_introduced_backdated_or_exact_cutoff_receipts_cannot_be_tail_revenue() 
     let f = Fixture::new();
     let terms = f.terms();
     let invoice = f.invoice(1, 0, 101, 10, 0);
-    let previous = replay(&f, &terms, &[invoice.clone()], 60, 60);
+    let previous = replay(&f, &terms, std::slice::from_ref(&invoice), 60, 60);
     for day in [30, 60] {
         let later = replay(
             &f,
@@ -249,7 +249,7 @@ fn a_late_payment_uses_actual_settlement_after_the_contract_operational_window()
     let f = Fixture::new();
     let terms = f.terms();
     let invoice = f.invoice(1, 0, 101, 10, 0);
-    let previous = replay(&f, &terms, &[invoice.clone()], 60, 60);
+    let previous = replay(&f, &terms, std::slice::from_ref(&invoice), 60, 60);
     let later = replay(
         &f,
         &terms,
@@ -366,7 +366,7 @@ fn even_unused_product_registry_declarations_cannot_change_across_the_prefix() {
     let previous = replay_contract_cash(
         &CashReplayRequest {
             terms: &terms,
-            events: &[event.clone()],
+            events: std::slice::from_ref(&event),
             through: at(60),
             as_of: at(60),
         },
@@ -463,7 +463,7 @@ fn an_empty_extension_retains_later_knowledge_and_weakest_replay_evidence() {
     let f = Fixture::new();
     let terms = f.terms();
     let invoice = f.invoice(1, 0, 101, 10, 0);
-    let previous = replay(&f, &terms, &[invoice.clone()], 60, 60);
+    let previous = replay(&f, &terms, std::slice::from_ref(&invoice), 60, 60);
     let mut recognition = f.event(
         2,
         90,

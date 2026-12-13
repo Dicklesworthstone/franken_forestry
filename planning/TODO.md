@@ -57,8 +57,15 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Reclose with the [typed settlement results](../docs/delivery/artifacts/844ec1fe149c3b03e44523b0a0b6932c5b9ccabd3059f0dd11568c567ca326e1).
     Matched 310 source hashes on all three runs and the independent
     program on the replay run. Verified terminal acknowledgements and release.
-  - [ ] Rerun all CLI targets after typing the volume.
-  - [ ] Verify the graph and all 21 checks with the new closure.
+  - [x] Rerun all CLI targets at `077c459`. Job `30150186026140620`
+    passed 129/129 across seven targets, none ignored. All 310 hashes
+    matched, with terminal acknowledgement and release.
+  - [x] Verify the graph after reclosure. B3 again found zero problems.
+    Counts unchanged, export in sync, zero cycles and zero ready tasks.
+  - [x] Run all 21 static checks on `9ec37d4`. Job `30150186026140623`
+    passed all 21 with all 1,118 scanned inputs present and 84/84 closure
+    records accepted. Matched all 21 changed or supporting file hashes,
+    including the frozen tracker copy. Verified acknowledgement and release.
 
 ## A measured opening for a Sim stand on 2026-12-12
 

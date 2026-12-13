@@ -94,10 +94,7 @@ pub(super) fn retain(base: &Path, dir: &str, id: Digest32, bytes: &[u8]) -> Resu
             Ok(()) => (),
             Err(e)
                 if e.kind() == ErrorKind::AlreadyExists
-                    && read(base, dir, id)?.as_deref() == Some(bytes) =>
-            {
-                ()
-            }
+                    && read(base, dir, id)?.as_deref() == Some(bytes) => {}
             Err(_) => return Err(bad()),
         }
         #[cfg(unix)]

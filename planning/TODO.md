@@ -3,6 +3,53 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Collect stranded timber on 2026-12-12
+
+- [x] Recheck `15e129c`. No ready work or cycles. The same four roots
+  account for 597 unfinished tasks. Mark **ff-wp-07-i05.5** in progress.
+  - [x] Reproduce the missing return pickup and capture previous outputs.
+    Job `30150186026140664` captured 11 results. The return option exited
+    2 with empty stdout.
+  - [x] Bound the return date and payment, including open invoices.
+  - [x] Calculate each shift separately using its actual calendar month.
+  - [x] Carry the first closing custody into the return in original lot
+    order. Reconcile two splits, ancestry, cut dates and unused capacity.
+    Run the market's `check_replay_extension` across the two snapshots.
+  - [x] Invoice final custody exits once each at actual acceptance.
+    In job `30150186026140670`, 14 trucks on day two collected the
+    last 1,050 tonnes. The new $3,150 invoice was due and paid on day 62.
+  - [x] Verify the shared settlement change. Job `30150186026140668`
+    passed all 137 tests across 11 gym targets.
+  - [x] Exercise zero, partial, exact, unneeded and infeasible shifts,
+    late payments, unpaid amounts and invalid dates. Job `30150186026140681`
+    checked 26 distinct controls, one repeat, 11 refusals and all 11 prior
+    output hashes. The direct command and the replay matched byte for byte.
+  - [x] In the same run check 669 return days against integer trips and
+    decimal discounted cash. With 75 tonnes sold on day one and the rest
+    paid 60 days after pickup, harvest led on days 2–188, the intervals
+    overlapped on 189–428 and hold led on 429–670. Costs and wood condition
+    stayed fixed. This comparison has no live or sealed qualification.
+  - [x] Run the episode, market and shared gym regression suites. Recovered
+    job `30150186026140680` by its original ID with exit 0, acknowledgement
+    and release. 268 passed, zero ignored. Recovery lacked a per-file receipt.
+  - [x] Update the README, CLI contract and changelog at `c4ea979`.
+  - [x] Pin the four days on either side of both transitions at `cba5ac6`.
+  - [x] Retain the [results and replay scripts](../docs/delivery/artifacts/339fa61270d6c2c50f17f0ec1777f6e06efd775983629f72c0b36ff8d81efc5a)
+    and close **ff-wp-07-i05.5**. The executable replay matched 355
+    tracked files and one runner, including the CLI contract at the base
+    before its documentation update. All four completed jobs have terminal
+    acknowledgements, released sources and retired trees.
+  - [x] Correct the missing acceptance field. The B3 check after close
+    passed with 704 issues, 683 tasks and all 624 plan IDs. 86 closed,
+    614 open, three active, one blocked. No ready work or cycles. The
+    same four roots still account for all 597 unfinished tasks.
+  - [x] Reopen after the whitespace check caught an empty final line.
+    Preserve the exact verifier, append its end marker, check the revised
+    artifact digest and reclose with that digest.
+  - [ ] Rerun the example including the four new cases. Second-host suite
+    attempts hit CPU and disk admission limits before any tests started.
+  - [ ] Check the committed tracker and all static repository rules.
+
 ## Haul the guarded harvest on 2026-12-12
 
 - [x] At `c61d033`, confirm zero ready tasks and no dependency cycle.

@@ -137,6 +137,13 @@ Each reported column ID identifies the projected result. This read
 does not persist columns. Missing coverage, a projection refusal or
 an incompatible opening stops the comparison without partial results.
 
+After the two regime IDs, `--price-range` varies the harvest price
+and `--stock-price-range` varies the closing price. Each takes a
+product and inclusive lower and upper quotes in cents per CCF.
+The optional `price_range` or `stock_price_range` reports A minus B
+in cents for the entire property at both ends of every band. The main comparison
+retains the supplied quotes. Saved stand `--value` bands stay per acre.
+
 For complete coverage, `value` is the sum of rate times stand area divided by
 mapped area. `total` divides the same sum by the registered cm² per acre.
 Quantities keep request order and carry both units. Areas and bounds add

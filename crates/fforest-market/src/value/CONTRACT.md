@@ -296,12 +296,22 @@ refuses the comparison. No price is inferred from inventory, delivery or custody
 `stand_cash::compare_mapped` requires complete disjoint support verified
 by the caller. Each `MappedPair` uses the same ordered pair of regimes,
 world, cut, realization, horizon, terminal date and price assumptions.
-Stand IDs must increase strictly. For each arm, multiply each stand's
+Stand IDs must increase strictly and every column ID must be unique
+across both arms and all stands. Quote order and terminal mark order
+are immaterial. For each arm, multiply each stand's
 exact discounted USD/ac by its GIS area, sum and convert with the
 registered acre ratio. Round the resulting cents half-even once.
 The caller subtracts the two rounded totals. An interval-only DCF
 refuses the calculation. This adds separate projections and assumes
 no shared harvest limits or price response.
+
+`mapped_price_bands` validates the supplied comparison before applying
+any override. Reprice a single removal or closing quote on every fixed
+path. Recompute the two rounded property totals at each trial. The
+shared search skips prices only for disjoint bounds or two flat arms.
+Return the original comparison and inclusive bands of constant ordering.
+If the search needs more than 256 trial prices it returns refusal 242
+without partial bands.
 
 `StockMarks::new` accepts two distinct column IDs and their last verified closing
 vectors in ft³/ac. One supplied schedule of nonnegative cents per 100 ft³ applies

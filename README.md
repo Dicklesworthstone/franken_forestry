@@ -13,6 +13,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > and can project a supplied Sim stand, compile its regime and explain the saved result after restart.
 > The [stand comparison](#what-is-the-remaining-stand-worth) prices removals and remaining timber
 > separately and finds the prices at which the preferred treatment changes.
+> The [property comparison](#how-does-thinning-compare-with-holding-across-the-property)
+> applies those prices across all mapped stands and reports the difference in total cents.
 > Several commands write to the store. The [episode value example](crates/fforest-cli/examples/episode_value.rs)
 > can now [compare harvesting and replanting with holding](#compare-harvesting-with-holding)
 > at a supplied price, including both payments and the ending forest. Calibrated growth,
@@ -1112,6 +1114,34 @@ Every mapped stand must have an opening. Supply a `terminal_stock`
 schedule and quotes for all products used. A missing quote or failed
 projection stops the whole comparison. These separate stand projections
 assume fixed prices and no shared harvest capacity limit.
+
+To find where the difference changes sign, vary the closing Sawlog
+quote from $0 to $120 per CCF in whole cents. Reuse the directory,
+regime IDs and terms from above.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --compare-ownership ./sim-ownership "$terms" 2y "$a" "$b" \
+  --stock-price-range Sawlog 0 12000 | jq '.stock_price_range.bands'
+```
+
+For the harvest price, use `--price-range Sawlog 0 12000` and read
+`.price_range.bands`. Each band includes both endpoints. `higher_pv`
+is `a`, `b` or `equal`. The endpoint differences are A minus B in
+**cents across the property**. The main report still uses the original
+quotes. Only the selected price varies. If 256 trial prices cannot
+resolve every band, narrow the interval and run again.
+
+In this two-year example, even a one-cent step can change the answer.
+Each row holds the other Sawlog quote at $65 per CCF.
+
+| Sawlog price varied | Thinning leads | Tie | Holding leads |
+|---|---:|---:|---:|
+| Timber left standing | $0–$62.00 | $62.01 | $62.02–$120 |
+| Timber removed | $67.90–$120 | $67.89 | $0–$67.88 |
+
+For example, thinning leads by seven cents across the property at a
+closing quote of $62.00. At $62.02 holding leads by six cents.
 
 ### Open a Sim stand from a measured cruise
 

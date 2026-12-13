@@ -39,6 +39,15 @@ subsequent entries track implementation commits on `main` (there are no versione
 
 ## Unreleased
 
+### Find the price that changes a property comparison (2026-12-13)
+
+`forest_stand --compare-ownership` can now vary one harvest or
+closing stock quote across every stand. It reports price intervals,
+ties and the difference in total property cents at each endpoint.
+The market API rejects a repeated projection column across stands
+and accepts equivalent prices and marks listed in different orders.
+The example prints help and rejects unknown flags before creating files.
+
 ### Compare two regimes across a Sim ownership (2026-12-13)
 
 The `forest_stand` example can now create two stocked stands and

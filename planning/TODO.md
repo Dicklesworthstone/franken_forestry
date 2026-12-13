@@ -3,6 +3,39 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Review and property price sensitivity on 2026-12-13
+
+- [x] Read the .21 changes with their inventory, growth and valuation
+  callers on `c1c1598`. The queue had no ready tasks or cycles.
+  Start **ff-wp-05-5uf.22** after .21.
+  - [x] Reproduce reused column IDs and order-sensitive terms. Both
+    regressions failed on the old library while the rounding test passed.
+  - [x] Reject reused columns across stands and match quotes by product,
+    terminal values by column. Check original terms before any override.
+    Handle help and reject unknown flags before creating a store.
+  - [x] Share the bounded search. Hold growth fixed, move one quote
+    across all stands and retain exact area weighting in `6449e83`.
+    All 18 focused tests passed, including five alternating bands.
+  - [x] Compare both schedules against direct fraction arithmetic on
+    12,001 whole-cent quotes per schedule in both orders. Each schedule
+    has a single tie. Confirm every band endpoint with a separate run.
+    All 42 reads left the store unchanged, including 13 refusals.
+  - [x] Verify saved S1, unchanged base reports and help without writes.
+    CLI 148 passed. Market 677 passed and three tests ignored by default.
+    Strict Clippy passed for both packages.
+  - [x] Run the three dedicated regime tests. The first attempt timed
+    out before execution. After release all three passed on ts1.
+  - [x] Document both switches and retain the [two original failures,
+    results and replay](../docs/delivery/artifacts/2f105e8f6af3f87486083f495e2df9aba479cbe4311e8c15b48a8e2ecc5b4e2d).
+    RCH recorded the replay and its source receipt before a release
+    timeout. Recovery confirmed exit 0, acknowledgement and releases
+    for the original job `30151538806620199`.
+  - [x] Close **ff-wp-05-5uf.22** and recheck all 710 records. B3 found
+    zero problems, no cycles and no ready tasks. The same four owner
+    prerequisites still cover the 597 unfinished tasks.
+  - [ ] Verify the evidence revision, artifact hashes, static checks,
+    M0 inventory and local branch mirror.
+
 ## Paired prescriptions across mapped stands on 2026-12-13
 
 - [x] Recheck the four prerequisites at `f3930f8`. No ready items or

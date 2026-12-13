@@ -1,0 +1,315 @@
+ff-wp-05-5uf.22 Verified price schedules and property price switches.
+Source revision 6449e83624a0ca797ec10e92cdf83e7ebafe0c6b. Commands run remotely through RCH. Test-only baseline and runner overlay identified below.
+sha256 0e10cee694a2ac290ea032697b115308beb2b042b81d7a3472cc22aee75ef35f crates/fforest-market/src/value/stand_cash.rs
+sha256 79b0ca01283f58024ca51df06cb1358e559a3ca784d70d226dee2140400b11e4 crates/fforest-market/tests/stand_cash.rs
+sha256 50abaa42ff695fef7c94952a7fb3dc2b01195dd9f92e7a87021558a17253750c crates/fforest-cli/examples/forest_stand/main.rs
+sha256 adfd4fb87f75f17f24e22d46ad8715ed10b5c63c3107c1fe5893dfd953a2b879 crates/fforest-cli/examples/forest_stand/value.rs
+
+Reproduction on c1c1598287f6f66aa718323e11496c6e44c32e52. Add the following two test functions and their #[test] attributes from 6449e83624a0ca797ec10e92cdf83e7ebafe0c6b to crates/fforest-market/tests/stand_cash.rs.
+mapped_comparison_rejects_columns_reused_on_another_stand
+mapped_comparison_compares_price_schedules_by_product_and_marks_by_column
+Test overlay SHA256 c6cdd60089fbe24d44f0ddb38d05531582354809caae76d8f2f4f0be8780db89. Original market source SHA256 1fce0ab0c2bdbe48cf070a7eb1857910b5e272328a5ed1e3eb35e427fc255f9a.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --test stand_cash -- mapped_comparison_ --nocapture
+RCH trj job 30151538806620181 exit 101, terminal ACK, sources and pair released, tree retired.
+1 targets, 1 passed, 2 failed, 0 ignored.
+test mapped_comparison_rejects_columns_reused_on_another_stand ... FAILED
+test mapped_comparison_compares_price_schedules_by_product_and_marks_by_column ... FAILED
+test mapped_comparison_weights_unrounded_dcf_and_rejects_mixed_support ... ok
+reused column IDs accepted
+equivalent quote and terminal orders: Invalid(ValuationError { refusal: Refusal { code: RefusalCode(110), retryable: false, retry_after_s: None, what: "UsageError: parse, verb, flag, argument or id-kind error", where_: Locator("value.stand_cash"), why: RegistryRef("registries/refusals.toml#FFOREST-REF-110"), stale_refs: [], fix_cmd: None, requires_input: [], fix_hint: "Use a registered verb, flag and correctly typed identifier; choose an identifier-discovery command when an id is missing.", alternatives: [], docs: DocAnchor("robot-docs#FFOREST-REF-110") }, detail: "ownership pricing assumptions differ" })
+
+Focused test on c1c1598287f6f66aa718323e11496c6e44c32e52 with only the two final market files as overlays.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --test stand_cash -- --nocapture
+RCH trj job 30151538806620186 exit 0, terminal ACK, sources and pair released, tree retired.
+1 targets, 18 passed, 0 failed, 0 ignored.
+sensitivitycash trj job 30151538806620186 exit 0 matched 2 source hashes. Receipt root bc8dd49a62dd04627d2b3ab0d736c873100ea3308d3cd715d08657aeda6139ac
+
+Market package including the focused cases.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --all-targets --no-fail-fast -- --test-threads 2
+RCH trj job 30151538806620195 exit 0, terminal ACK, sources and pair released, tree retired.
+58 targets, 677 passed, 0 failed, 3 ignored.
+298 source hashes matched 6449e83624a0ca797ec10e92cdf83e7ebafe0c6b and any listed overlay. Receipt d4ee958b1036dd787f465d14fe141d6364b0eb0f3d75e63c83b901b460bf4222
+test regime::gate_legal::gate_reg_legal_01 ... ignored
+test gate_reg_ka_01 ... ignored, gate runner invoked explicitly via --ignored gate_reg_ka_01
+test gate_reg_search_01 ... ignored, gate runner invoked explicitly via --ignored gate_reg_search_01
+test mapped_comparison_rejects_columns_reused_on_another_stand ... ok
+test mapped_comparison_compares_price_schedules_by_product_and_marks_by_column ... ok
+test mapped_comparison_weights_unrounded_dcf_and_rejects_mixed_support ... ok
+test mapped_price_bands_use_whole_cents_and_preserve_repeated_ties ... ok
+
+Dedicated tests omitted from the normal market run. Direct executions only, no gate promotion. Prior job 30151538806620204 stopped before execution waiting for source locks and is excluded.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --lib --test gate_reg_search_01 --test gate_reg_ka_01 --no-fail-fast -- --ignored gate_reg_ --test-threads 2 --nocapture
+RCH ts1 job 30151538806620218 exit 0, terminal ACK, sources and pair released, tree retired.
+3 targets, 3 passed, 0 failed, 0 ignored.
+298 source hashes matched 6449e83624a0ca797ec10e92cdf83e7ebafe0c6b and any listed overlay. Receipt b6cfc59ee61dacd482facb08e87bef3fa0a439189ad54dda2cc04c1e142f6d1c
+test regime::gate_legal::gate_reg_legal_01 ... ok
+test gate_reg_ka_01 ... ok
+test gate_reg_search_01 ... ok
+
+CLI package.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --all-targets --no-fail-fast -- --test-threads 2 --nocapture
+RCH ts1 job 30151538806620196 exit 0, terminal ACK, sources and pair released, tree retired.
+7 targets, 148 passed, 0 failed, 0 ignored.
+298 source hashes matched 6449e83624a0ca797ec10e92cdf83e7ebafe0c6b and any listed overlay. Receipt 63200b00fdc4e49da25abdf6918b4575202ebabf6a4dc4e07d31191434f54ce0
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.54s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 46 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.42s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.73s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.67s
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.94s
+test compare_live_ownership_reproduces_saved_stand_and_reverses ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.61s
+
+All targets, CLI and market.
+cargo clippy -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-cli -p fforest-market --all-targets --keep-going --no-deps -- -D warnings
+RCH ovh-a job 30151538806620194 exit 0, terminal ACK, sources and pair released, tree retired.
+298 source hashes matched 6449e83624a0ca797ec10e92cdf83e7ebafe0c6b and any listed overlay. Receipt 48e0feeaece35e861023ada0061a839cebd006c6862bea39ef7c6d74dca1a778
+    Finished `dev` profile [unoptimized] target(s) in 1m 32s
+
+Fresh processes against the compiled forest_stand example at 6449e83624a0ca797ec10e92cdf83e7ebafe0c6b with only the runner below.
+cargo run -j 1 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-sensitivity-replay.py"]' -p fforest-cli --example forest_stand -- property-price-sweep
+RCH trj job 30151538806620199 exit 0, terminal ACK, sources and pair released, tree retired. Original log recorded command exit 0 and the per-file source receipt before wrapper exit 1 on source release timeout. Same-ID recovery confirmed exit 0, ACK and all releases.
+299 source hashes matched 6449e83624a0ca797ec10e92cdf83e7ebafe0c6b and any listed overlay. Receipt ff642e59a9145a07c1d3f1862ad00b63c05b2aa157787eb9b68087e19345f32e
+BAND rows list schedule, inclusive low and high cents per CCF, higher arm, and signed property cents A minus B at each endpoint.
+PAIRED rows give both property totals, difference, and SHA256 of the repeated response.
+OPTIONS help, short help and typo created no files
+REFUSED 1 incomplete coverage 1 no report, unchanged
+PAIRED default [119494, 121416] -1922 e207c4faaa2306892662ad3eaef97d6cebfd2cf5e958befc56ebd642abfa2326
+PAIRED reversed [121416, 119494] 1922 82249c79058063427df4b539fcb4a531341142571edc5fe24343912f5aaa98c2
+BAND stock_price_range 0 6200 a 39884 7
+BAND stock_price_range 6201 6201 equal 0 0
+BAND stock_price_range 6202 12000 b -6 -37298
+VERIFIED stock_price_range 12001 quotes, both orders, exact endpoints
+REFUSED 17 inverted stock_price_range 1 no report, unchanged
+REFUSED 18 missing stock_price_range 1 no report, unchanged
+BAND price_range 0 6788 b -45160 -6
+BAND price_range 6789 6789 equal 0 0
+BAND price_range 6790 12000 a 7 34663
+VERIFIED price_range 12001 quotes, both orders, exact endpoints
+REFUSED 29 inverted price_range 1 no report, unchanged
+REFUSED 30 missing price_range 1 no report, unchanged
+PAIRED zero-closing-sawlog [92086, 52202] 39884 fd5d4026552dec136c30a6be2b6cda59235adc958b9e81f7ff4c81b4c00a507a
+REFUSED 33 same prescription 1 no report, unchanged
+REFUSED 34 missing regime 1 no report, unchanged
+REFUSED 35 horizon 1 no report, unchanged
+REFUSED 36 missing arm 1 no report, unchanged
+REFUSED 37 no terminal stock 1 no report, unchanged
+REFUSED 38 missing S2 quote 1 no report, unchanged
+REFUSED 39 outside response card 1 no report, unchanged
+PAIRED new-diameter [83987, 86954] -2967 21d0d648b0854b83118b66c81bdd82fd18b166476f35533dc3dafbc9067aae45
+REFUSED 42 mixed cuts 1 no report, unchanged
+REPLAY 42 reads 13 refusals, all unchanged
+Four non-range SHA256 values matched the retained .21 example reports.
+Limits. Same author and simulated fixtures. The fraction check starts with the projected quantities and dates. It verifies pricing and aggregation, not the growth model or calibration.
+No shared markets, independent review, gate record, host qualification or milestone credit.
+
+Replay source. Save the following at the indicated relative path before using the replay command.
+----- e2e/logs/tracker/ff-sensitivity-replay.py -----
+from fractions import Fraction as F
+from pathlib import Path
+import copy,datetime as dt,hashlib,json,os,subprocess,sys,tempfile
+
+exe=str(Path(sys.argv[1]).resolve())
+env=dict(os.environ)
+for k in ['FFOREST_CARDS','FFOREST_PRINCIPAL','FFOREST_STORAGE_EVIDENCE','FFOREST_LEDGER_CLOCK_US']:
+    env.pop(k,None)
+src=Path("crates/fforest-cli/examples/forest_stand")
+terms=json.loads((src/'stock_terms.json').read_bytes())
+def encode(x):
+    return json.dumps(x,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
+def snap():
+    return {str(p.relative_to(root)):p.read_bytes() if p.is_file() else None for p in root.rglob("*")}
+def command(*args):
+    return subprocess.run([exe,*args],capture_output=True,env=env)
+def seed(*options):
+    p=command(str(root),*options)
+    assert p.returncode==0,p.stderr[:250]
+    x=json.loads((root/'example.json').read_bytes())
+    return x['regime'],x['unthinned']['regime']
+reads=refused=0
+def read(t,*args,fail=None,mode='--compare-ownership'):
+    global reads,refused
+    reads+=1
+    prices.write_bytes(encode(t))
+    before=snap()
+    p=command(mode,str(root),str(prices),*args)
+    assert snap()==before,(reads,'store changed')
+    if fail:
+        assert p.returncode!=0 and not p.stdout and p.stderr,(reads,fail,p.returncode,p.stdout[:250])
+        refused+=1
+        print('REFUSED',reads,fail,p.returncode,'no report, unchanged',flush=True)
+        return
+    assert p.returncode==0,(reads,p.returncode,p.stderr[:500])
+    return p.stdout
+def year(us):
+    return dt.datetime.fromtimestamp(us//1000000,dt.timezone.utc).year
+def recompute(row,key,t):
+    arm=row[key]
+    end=year(row['basis']['terminal_at'])
+    opening=end-row['basis']['horizon_y']
+    assert opening==2026
+    r=F(10000+t['rate_bps'],10000)
+    stock=row['terminal_stock']['columns'][arm['column']]
+    residual=t['terminal_stock']['non_timber_cents_per_acre']
+    for wood in stock['by_product']:
+        quote=t['terminal_stock']['cents_per_ccf'][wood['product']]
+        cents=round(F(wood['ft3_per_acre'])*quote/100)
+        assert cents==int(wood['cents_per_acre'])
+        residual+=cents
+    assert residual==int(stock['total_cents_per_acre'])
+    pv=F(residual)/r**(end-opening)
+    for flow in arm['payments']:
+        amount=int(flow['cents_per_acre'])
+        q=flow['quantity']
+        if isinstance(q,dict) and 'ft3_per_acre' in q:
+            quote=t['cents_per_ccf'][flow['item']['Removal']['product']]
+            assert quote==q['cents_per_ccf'] and amount==round(F(q['ft3_per_acre'])*quote/100)
+        offset=year(flow['at'])-opening
+        assert 0<=offset<=end-opening
+        pv+=F(amount)/r**offset
+    assert round(pv)==int(arm['total_pv_cents_per_acre'])
+    return pv*F(row['gis_area_cm2']*78125,10000*316160658)
+def check(t,a,b,tag,horizon='2y'):
+    data=read(t,horizon,a,b)
+    assert data==read(t,horizon,a,b)
+    doc=json.loads(data)
+    assert doc['terms']==t and doc['ownership']['complete']
+    rows=doc['stands']
+    assert [x['stand'] for x in rows]==['S1','S2']
+    for row in rows:
+        assert row['gis_area_cm2']==9000000
+        assert row['basis']['belief']['cut']==doc['evidence_cut']
+        assert row['basis']['belief']['stand']==row['stand']
+    totals=[round(sum(recompute(row,k,t) for row in rows)) for k in 'ab']
+    assert totals==[int(doc[k+'_pv_cents']) for k in 'ab'],totals
+    delta=totals[0]-totals[1]
+    assert delta==int(doc['a_minus_b_pv_cents'])
+    print('PAIRED',tag,totals,delta,hashlib.sha256(data).hexdigest(),flush=True)
+    return doc
+def revalue(rows,key,closing):
+    # Start from unpriced volumes and dates. Recalculate operating revenue
+    # and closing product marks from scratch at each candidate unit price.
+    r=F(10000+terms['rate_bps'],10000)
+    fixed=F(0)
+    indexed=[]
+    for row in rows:
+        area=F(row['gis_area_cm2'],40468564224)*1000
+        assert area==F(row['gis_area_cm2']*78125,10000*316160658)
+        arm=row[key]
+        h=row['basis']['horizon_y']
+        stock=row['terminal_stock']['columns'][arm['column']]
+        fixed+=terms['terminal_stock']['non_timber_cents_per_acre']*area/r**h
+        for x in stock['by_product']:
+            p=x['product']
+            unit=F(x['ft3_per_acre'])/100
+            if closing and p=='Sawlog':
+                indexed.append((area/r**h,unit))
+            else:
+                fixed+=round(unit*terms['terminal_stock']['cents_per_ccf'][p])*area/r**h
+        for flow in arm['payments']:
+            offset=year(flow['at'])-2026
+            factor=area/r**offset
+            q=flow['quantity']
+            if 'ft3_per_acre' in q:
+                p=flow['item']['Removal']['product']
+                unit=F(q['ft3_per_acre'])/100
+                if not closing and p=='Sawlog':
+                    indexed.append((factor,unit))
+                else:
+                    fixed+=factor*round(unit*terms['cents_per_ccf'][p])
+            else:
+                paid=int(flow['cents_per_acre'])
+                assert paid in (-terms['thin_cents_per_acre'],-terms['annual_carry_cents_per_acre'])
+                fixed+=factor*paid
+    return lambda price:round(fixed+sum(factor*round(price*unit) for factor,unit in indexed))
+def exhaustive(base,reverse,a,b,closing):
+    flag,key=('--stock-price-range','stock_price_range') if closing else ('--price-range','price_range')
+    def sweep(before,a,b):
+        argv=('2y',a,b,flag,'Sawlog','0','12000')
+        raw=read(terms,*argv)
+        assert raw==read(terms,*argv)
+        result=json.loads(raw)
+        which=result.pop(key)
+        assert result==before and which['product']=='Sawlog'
+        return which['bands']
+    bands=sweep(base,a,b)
+    swapped=sweep(reverse,b,a)
+    assert len(bands)==len(swapped)
+    left,right=[revalue(base['stands'],k,closing) for k in 'ab']
+    next_price=0
+    previous=None
+    for row,other in zip(bands,swapped):
+        lo,hi=row['low_cents_per_ccf'],row['high_cents_per_ccf']
+        assert lo==next_price and lo<=hi<=12000 and row['higher_pv']!=previous
+        assert other['low_cents_per_ccf']==lo and other['high_cents_per_ccf']==hi
+        for price in range(lo,hi+1):
+            x,y=left(price),right(price)
+            expected='a' if x>y else 'b' if y>x else 'equal'
+            assert row['higher_pv']==expected,(flag,price,x,y,row)
+            assert other['higher_pv']=={'a':'b','b':'a','equal':'equal'}[expected]
+        for side,price in [('low',lo),('high',hi)]:
+            delta='a_minus_b_at_'+side+'_cents'
+            assert int(row[delta])==left(price)-right(price)==-int(other[delta])
+            single=copy.deepcopy(terms)
+            (single['terminal_stock'] if closing else single)['cents_per_ccf']['Sawlog']=price
+            direct=json.loads(read(single,'2y',a,b))
+            assert int(direct['a_pv_cents'])==left(price) and int(direct['b_pv_cents'])==right(price)
+        previous=row['higher_pv']
+        next_price=hi+1
+        print('BAND',key,lo,hi,previous,left(lo)-right(lo),left(hi)-right(hi),flush=True)
+    assert next_price==12001
+    print('VERIFIED',key,next_price,'quotes, both orders, exact endpoints',flush=True)
+    read(terms,'2y',a,b,flag,'Sawlog','1','0',fail='inverted '+key)
+    read(terms,'2y',a,b,flag,'Panelwood','0','1',fail='missing '+key)
+with tempfile.TemporaryDirectory(prefix='paired-stand-') as tmp:
+    for flag in ('--help','-h','--compare-ownersip'):
+        p=subprocess.run([exe,flag],env=env,cwd=tmp,capture_output=True)
+        assert not list(Path(tmp).iterdir())
+        if flag.endswith('ip'):
+            assert p.returncode and not p.stdout
+        else:
+            assert p.returncode==0 and b'--compare-ownership' in p.stdout
+    print('OPTIONS help, short help and typo created no files',flush=True)
+    root=Path(tmp)/'partial'
+    prices=Path(tmp)/'terms.json'
+    a,b=seed()
+    read(terms,'2y',a,b,fail='incomplete coverage')
+    root=Path(tmp)/'whole'
+    a,b=seed('--two-stands')
+    base=check(terms,a,b,'default')
+    stored=json.loads(read(terms,mode='--value'))
+    assert all(base['stands'][0][k]==stored[k] for k in ('a','b','terminal_stock','basis'))
+    reverse=check(terms,b,a,'reversed')
+    assert reverse['a_pv_cents']==base['b_pv_cents'] and reverse['b_pv_cents']==base['a_pv_cents']
+    for i in range(2):
+        assert reverse['stands'][i]['b']==base['stands'][i]['a']
+    for closing in (True,False):
+        exhaustive(base,reverse,a,b,closing)
+    alt=copy.deepcopy(terms)
+    alt['terminal_stock']['cents_per_ccf']['Sawlog']=0
+    changed=check(alt,a,b,'zero-closing-sawlog')
+    assert changed['a_minus_b_pv_cents']!=base['a_minus_b_pv_cents']
+    read(terms,'2y',a,a,fail='same prescription')
+    read(terms,'2y',a,'0'*64,fail='missing regime')
+    read(terms,'201y',a,b,fail='horizon')
+    read(terms,'2y',a,fail='missing arm')
+    read(json.loads((src/'terms.json').read_bytes()),'2y',a,b,fail='no terminal stock')
+    gap=copy.deepcopy(terms)
+    del gap['terminal_stock']['cents_per_ccf']['Sawlog']
+    read(gap,'2y',a,b,fail='missing S2 quote')
+    path=root/'forest/stands/S2.json'
+    s=json.loads(path.read_bytes())
+    s['trees'][0]['dbh_in']=14
+    path.write_bytes(encode(s))
+    read(terms,'2y',a,b,fail='outside response card')
+    s['trees'][0]['dbh_in']=11
+    path.write_bytes(encode(s))
+    other=check(terms,a,b,'new-diameter')
+    assert other['stands'][0]==base['stands'][0]
+    assert other['stands'][1]['a']['column']!=base['stands'][1]['a']['column']
+    assert other['a_minus_b_pv_cents']!=base['a_minus_b_pv_cents']
+    s['cut']='0'*64
+    path.write_bytes(encode(s))
+    read(terms,'2y',a,b,fail='mixed cuts')
+    print('REPLAY',reads,'reads',refused,'refusals, all unchanged',flush=True)
+----- End of runner -----

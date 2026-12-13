@@ -32,8 +32,23 @@ done only with evidence: a commit, test output or bead close. When the list is e
     The export is in sync. B3 found no problems across 701 issues, 680 tasks
     and 624 planned Beads. 83 closed, three active, one blocked, 614 open.
     No ready items or cycles. No change to the qualification dependencies.
-  - [ ] Check the underlying BD-161 suite separately.
-  - [ ] Run the static checks and verify the local mirror.
+  - [x] Check the underlying BD-161 suite separately. Job
+    `30150186026140426` passed 24/24 on the unchanged growth code at
+    `717f151`, including R1 regeneration. Verified 624 source hashes against
+    the current checkout, terminal acknowledgement and release.
+  - [x] Check all growth targets on `6b56820`. Job `30150186026140471`
+    passed 508 tests across 28 targets, including the same 24 above.
+    Zero failed. The normal run skipped the four explicitly ignored recovery,
+    roll-forward and two simulation-based calibration gates. Verified all
+    624 source hashes, terminal acknowledgement and release.
+  - [x] Run 21 static checks on `6b56820`. Job `30150186026140452` passed
+    all 21 with all 1,118 scanned inputs present. All 83 closure records
+    passed. Verified the source receipt and release. Local main and master
+    matched at the tested revision.
+  - [x] Trace the remaining 597 non-epic issues through unfinished blockers.
+    BD-021 reaches 591, BD-115 reaches 478, BD-444 reaches 245 and
+    `ff-wp-00-a5b.1` reaches one. These counts overlap. The four roots and
+    their descendants account for every unfinished task.
 
 ## Inventory corrections on 2026-12-12
 

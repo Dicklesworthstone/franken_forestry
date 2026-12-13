@@ -2729,6 +2729,56 @@ fn bd281_backfill_preserves_revision_numbers_and_deduplicates_by_digest() {
 }
 
 #[test]
+fn bd281_backfill_preserves_void_revision_in_report() {
+    let dir = ScratchDir::new("void-revision");
+    let (mut reg, q) = resolution_rows(&dir, &[Some(31), None], |rows| {
+        if rows[0].value.is_none() {
+            rows[0].row_state = RowState::NotObservable;
+        }
+    });
+    let head = reg.expected_head().unwrap();
+    assert_eq!(resolve(&mut reg, &q, head).unwrap_err().code(), REF_270);
+    let head = reg.expected_head().unwrap();
+    let report = resolve(&mut reg, &q, head).unwrap();
+    assert_eq!(report.scored.kind, ResolutionKind::First);
+    assert_eq!(report.restated.len(), 1);
+    assert_eq!(report.restated[0].kind, ResolutionKind::Void);
+    assert_eq!(reg.expected_head().unwrap(), head);
+    let claims = reg.open_claim_journal().unwrap().records().unwrap();
+    assert_eq!(claims.len(), 2);
+    assert_eq!(resolve(&mut reg, &q, head).unwrap(), report);
+    assert_eq!(reg.open_claim_journal().unwrap().records().unwrap(), claims);
+}
+
+#[test]
+fn bd281_backfill_requires_recorded_revision_evidence() {
+    let dir = ScratchDir::new("missing-revision");
+    let (mut reg, q) = resolution_fixture(&dir, &[Some(31), Some(32)]);
+    let head = reg.expected_head().unwrap();
+    assert_eq!(resolve(&mut reg, &q, head).unwrap_err().code(), REF_270);
+    let head = reg.expected_head().unwrap();
+    let report = resolve(&mut reg, &q, head).unwrap();
+    let claims = reg.open_claim_journal().unwrap().records().unwrap();
+    let cas = CasStore::open(reg.base()).unwrap();
+    let revision = snapshot(&reg, report.restated[0].snapshot)
+        .unwrap()
+        .unwrap();
+    for root in [revision.blob_root, claims[1].body] {
+        let path = cas.object_path(root);
+        let held = dir.0.join("held-revision");
+        fs::rename(&path, &held).unwrap();
+        assert_eq!(
+            resolve(&mut reg, &q, head).err().map(|e| e.code()),
+            Some(REF_218)
+        );
+        assert_eq!(reg.expected_head().unwrap(), head);
+        fs::rename(held, path).unwrap();
+        assert_eq!(resolve(&mut reg, &q, head).unwrap(), report);
+    }
+    assert_eq!(reg.open_claim_journal().unwrap().records().unwrap(), claims);
+}
+
+#[test]
 fn bd281_preview_rejects_missing_value_before_confirm() {
     let dir = ScratchDir::new("preview-empty");
     let (mut reg, q) = resolution_fixture(&dir, &[None]);

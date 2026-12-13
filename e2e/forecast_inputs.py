@@ -261,8 +261,11 @@ check("backfill_preview", [snapshot, True, digest],
       [preview["snapshot"], late != snapshot, tree()], head, inspect()["head"])
 conflict = cli(*resolve, "--confirm", preview["confirm_digest"], code=6)
 after = inspect()["head"]
-check("backfill_stored", ["FFOREST-REF-270", 1],
-      [conflict["code"], after[0][1] - head[0][1]], head, after, 6)
+# CELL-CLAIM and CELL-FCST must each advance exactly once.
+starts = {cell: seq for cell, seq, _ in head}
+changes = [[cell, seq - starts[cell]] for cell, seq, _ in after]
+check("backfill_stored", ["FFOREST-REF-270", [[2, 1], [3, 1]]],
+      [conflict["code"], changes], head, after, 6)
 digest = tree()
 again = cli(*resolve, "--dry-run")
 retry = cli(*resolve, "--confirm", again["confirm_digest"])

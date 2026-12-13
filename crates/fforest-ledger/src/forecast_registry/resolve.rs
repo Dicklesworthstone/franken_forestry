@@ -202,6 +202,7 @@ impl Canonical for SnapshotPayload {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ResolveReport {
     pub scored: Resolution,
+    /// In journal order, including later issues that settled as Void.
     pub restated: Vec<Resolution>,
     pub record: Digest32,
 }
@@ -359,12 +360,7 @@ pub(super) fn prepare_resolution(
     let saved = existing_resolutions
         .first()
         .map(|(r, record)| (r.clone(), record.digest));
-    let restated = existing_resolutions
-        .iter()
-        .skip(1)
-        .filter(|(r, _)| matches!(r.kind, ResolutionKind::Restated(_)))
-        .map(|(r, _)| r.clone())
-        .collect();
+    let mut restated = Vec::new();
     let mut claims = ClaimBatch::load(reg)?;
     let mut pending = Vec::new();
     let mut conflict = None;
@@ -404,10 +400,21 @@ pub(super) fn prepare_resolution(
         // different envelope cannot create another claim. Count the full
         // original release, including vintages preceding a horizon score.
         let mut seen: BTreeSet<_> = ordered.iter().map(|(sv, _)| sv.sha256).collect();
-        for (r, _) in &existing_resolutions {
+        // A withdrawal or unavailable observation is Void even when it
+        // arrived as a revision. Its position in the journal still matters.
+        for (r, _) in existing_resolutions.iter().skip(1) {
             let imp = by_id
                 .get(&r.snapshot)
                 .ok_or_else(|| corrupt("resolve.missing_revision"))?;
+            if r.kind == ResolutionKind::First {
+                return Err(corrupt("resolve.multiple_scores"));
+            }
+            let checked =
+                build_resolution(reg, question, forecast, first_imp, imp, r.kind, &mut claims)?;
+            if &checked != r || !claims.pending.is_empty() {
+                return Err(corrupt("resolve.revision_claim_mismatch"));
+            }
+            restated.push(checked);
             seen.insert(imp.snapshot.sha256());
         }
         let mut arrivals: Vec<_> = later.iter().filter(same_release).collect();

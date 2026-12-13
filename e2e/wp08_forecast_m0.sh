@@ -175,7 +175,8 @@ if len(rows) != total or len({row["step"] for row in rows}) != total:
 for row in rows:
     # 270 records a revision while preserving the original scored snapshot.
     if row["step"] == "backfill_stored":
-        valid = (row["exit_code"] == 6 and row["observed"] == ["FFOREST-REF-270", 1]
+        valid = (row["exit_code"] == 6
+                 and row["observed"] == ["FFOREST-REF-270", [[2, 1], [3, 1]]]
                  and row["before"] != row["after"])
     else:
         valid = not row["exit_code"] or row["before"] == row["after"]

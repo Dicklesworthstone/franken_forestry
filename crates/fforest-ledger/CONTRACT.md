@@ -307,6 +307,8 @@ These are disposable derived bytes, not a new authoritative ledger format.
   `CELL-FCST`. Later imports of the same release cannot change the chosen snapshot or its
   availability. Each new publisher SHA-256 gets one restatement, even if published earlier.
   Preserve assigned ordinals and order new arrivals together by publication time and snapshot ID.
+  A retry includes void revisions in journal order and verifies the publisher bytes and
+  claim evidence of each reported revision. Missing evidence refuses 218 before any append.
   Registration and eligibility still consider the earliest publication known at read time.
 
 ### M0 ledger CLI backing functions (BD-070)

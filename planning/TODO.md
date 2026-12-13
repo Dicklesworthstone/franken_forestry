@@ -7,12 +7,18 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 - [x] Read the settlement changes at `65066f8` from preview through both
   journals. Check ready tasks and mark **ff-wp-08-w8c.12** in progress.
-- [ ] Reproduce changes of winner after a backfill, a duplicate publisher
-  file, a revision inside a frozen horizon and nonchronological imports.
+- [x] Reproduce four failures on `65066f8` with just the tests overlaid.
+  Job `30151538806621223` passed 11 of 15. The preview changed snapshots,
+  duplicate bytes advanced sequence 7 to 8, two revisions got number 1
+  and the new in-horizon value failed to return 270.
 - [x] Separate the original scoring choice from newly imported evidence.
   Keep registration and eligibility tied to actual publication times.
 - [ ] Test refusals, evidence loss, restart, stable revision numbers and
   the recorded claim and forecast heads. Check both direct and CLI callers.
+- [ ] Check a void revision remains visible on retry. Remove each of a
+  revision's publisher file and claim in turn, then restore and retry.
+- [ ] Check 270 commits exactly one record in each cell. Every other CLI
+  refusal in the exercise must leave both cells unchanged.
 - [ ] Review and rerun the package tests, documentation examples, real
   command exercise and strict Clippy. Retain the before and after results.
 - [ ] Verify closure, graph, artifact hashes, required checks and mirror.

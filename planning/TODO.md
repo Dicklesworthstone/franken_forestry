@@ -13,15 +13,41 @@ done only with evidence: a commit, test output or bead close. When the list is e
   and the new in-horizon value failed to return 270.
 - [x] Separate the original scoring choice from newly imported evidence.
   Keep registration and eligibility tied to actual publication times.
-- [ ] Test refusals, evidence loss, restart, stable revision numbers and
-  the recorded claim and forecast heads. Check both direct and CLI callers.
-- [ ] Check a void revision remains visible on retry. Remove each of a
-  revision's publisher file and claim in turn, then restore and retry.
-- [ ] Check 270 commits exactly one record in each cell. Every other CLI
-  refusal in the exercise must leave both cells unchanged.
-- [ ] Review and rerun the package tests, documentation examples, real
-  command exercise and strict Clippy. Retain the before and after results.
-- [ ] Verify closure, graph, artifact hashes, required checks and mirror.
+- [x] At `0962b00` verify refusal 218 for missing original bytes, restart,
+  stable revision numbers and both journals. All 15 resolution tests passed
+  within 524 tests across the two packages in job `30151538806621225`.
+  Strict Clippy passed in `30151538806621226` with 147 matching file hashes.
+- [x] At `e4d87a7` check a void revision remains visible on retry. Remove
+  the revision publisher file and claim in turn, then restore and retry.
+  Job `30151538806621247` passed 526 tests across 32 targets, including
+  88 forecast registry tests and the CLI adapter. Both package runs excluded
+  only `labruntime::protocol_seeds_0_999`. Same-job recovery confirmed
+  both exits. Generated files prevented per-file receipts on these runs.
+- [x] With just the final test module over `0962b00`, job
+  `30151538806621243` failed two of five. It omitted the void revision
+  and returned success without the publisher file. Recovery confirmed 101.
+- [x] Run the real CLI and probe in job `30151538806621241`. All 67 steps
+  passed. On 270 the claim sequence advanced 1 to 2 and the forecast
+  sequence 52 to 53. The retry kept the original record and store digest.
+  The other 26 expected refusals preserved both heads. Recovery confirmed
+  exit 0. Generated scratch files prevented a per-file receipt.
+- [x] Check all nine compile-fail examples, including a supplied outcome.
+  Job `30151538806621239` passed with 147 matching source hashes.
+- [x] Run the ten M0 inventory tests. Dispatch remains 57/59. Of 24
+  planned gates, 12 have slots and six have exports. Verify the 315
+  changed Rust lines against rustfmt and preserve the generated Beads table.
+- [x] Check the product revision before closure. The first worker refused
+  disk admission. Job `30151538806621265` passed all 21 static checks on
+  ts1 with all 1,120 inputs, 98 close reasons and 14 matching file hashes.
+- [x] Confirm strict Clippy on both packages at `e4d87a7`. Job
+  `30151538806621238` passed with all 147 source hashes matching.
+- [x] Close **ff-wp-08-w8c.12** with [both comparisons, commands and results](../docs/delivery/artifacts/304b4e8e73c1e42445bb5346a22e6431df2ab779fccd53678238b9912df081c1).
+  Add the missing interface and dependency explanation. B3 found zero
+  problems in 717 issues. All 716 previous entries remain byte-identical.
+  All 117 artifact hashes match. No cycles, dirty issues or ready tasks.
+  All 597 unfinished non-epics trace to BD-021, BD-115, BD-444 or the
+  owner decision on R6. The other 21 unfinished issues are epics.
+- [ ] Recheck the committed tracker, evidence, static rules and branch mirror.
 
 ## Forecast resolution and restart on 2026-12-13
 

@@ -103,11 +103,16 @@ impl RemovalsFt3Ac {
     /// Exact cubic feet per acre, preserving the observed binary64 value.
     /// The constructor is public, so check the domain before decomposing it.
     pub fn exact(self, work: &mut WorkBudget) -> Result<WideFrac, WideError> {
-        if !self.0.is_finite() || self.0 < 0.0 {
-            return Err(WideError::InvalidEncoding);
-        }
-        crate::state::binary64(self.0, work)
+        exact_ft3_per_acre(self.0, work)
     }
+}
+
+/// Exact nonnegative cubic volume for either a standing stock or a removal.
+pub fn exact_ft3_per_acre(volume: f64, work: &mut WorkBudget) -> Result<WideFrac, WideError> {
+    if !volume.is_finite() || volume < 0.0 {
+        return Err(WideError::InvalidEncoding);
+    }
+    crate::state::binary64(volume, work)
 }
 
 /// Stand green wood density in `short_ton / ft^3` (`> 0`; `INV-UNIT-1`).

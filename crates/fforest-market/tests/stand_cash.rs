@@ -95,6 +95,75 @@ fn pair() -> (StandPath, StandPath, StandTerms) {
 }
 
 #[test]
+fn closing_stock_rounds_each_product_once_and_never_generates_cash() {
+    let (a, b, mut terms) = pair();
+    let balance = [
+        (a.column, ProductVec([50., 50., 0., 0., 0., 0.])),
+        (b.column, ProductVec::ZERO),
+    ];
+    let quotes = [(ProductClass::Sawlog, 3), (ProductClass::ChipNSaw, 5)];
+    let marks = StockMarks::new(balance, &quotes, 400).unwrap();
+    // 1.5 and 2.5 cents both round to 2. Only A has standing trees.
+    assert_eq!(marks.amounts(), [(b.column, 400), (a.column, 404)]);
+    terms.terminal_cents_per_acre = marks.amounts();
+    let [left, right] = marks.value_pair(&a, &b, &terms).unwrap();
+    let [fixed, _] = value_stand_pair(&a, &b, &terms).unwrap();
+    assert_eq!(left.payments, fixed.payments);
+    assert_eq!(left.valuation.total(), fixed.valuation.total());
+    assert_eq!(left.valuation.continuation().amount.mantissa, 101);
+    assert_eq!(right.valuation.continuation().amount.mantissa, 100);
+    assert_ne!(left.valuation.digest(), fixed.valuation.digest());
+    let same = StockMarks::new([balance[1], balance[0]], &[quotes[1], quotes[0]], 400).unwrap();
+    assert_eq!(
+        same.value_pair(&b, &a, &terms).unwrap()[1]
+            .valuation
+            .digest(),
+        left.valuation.digest()
+    );
+    // 4 cents per CCF has the same rounded charge on 50 ft³ as 3.
+    let other = StockMarks::new(balance, &[(ProductClass::Sawlog, 4), quotes[1]], 400).unwrap();
+    assert_eq!(other.amounts(), marks.amounts());
+    assert_ne!(
+        other.value_pair(&a, &b, &terms).unwrap()[0]
+            .valuation
+            .digest(),
+        left.valuation.digest()
+    );
+    terms.terminal_cents_per_acre[0].1 += 1;
+    assert_eq!(marks.value_pair(&a, &b, &terms).unwrap_err().code().0, 218);
+}
+
+#[test]
+fn closing_stock_needs_valid_quantities_and_one_quote_per_positive_product() {
+    let (a, b, _) = pair();
+    let mark = |v, prices: &[(ProductClass, u64)], base| {
+        StockMarks::new(
+            [
+                (a.column, ProductVec([v, 0., 0., 0., 0., 0.])),
+                (b.column, ProductVec::ZERO),
+            ],
+            prices,
+            base,
+        )
+    };
+    let q = (ProductClass::Sawlog, 1);
+    assert!(mark(0., &[], -10).is_ok());
+    assert_eq!(mark(1., &[], 0).unwrap_err().code().0, 110);
+    assert_eq!(mark(1., &[q, q], 0).unwrap_err().code().0, 110);
+    assert_eq!(mark(100., &[q], i64::MAX).unwrap_err().code().0, 242);
+    for v in [-1., f64::NAN, f64::INFINITY, f64::MAX] {
+        assert!(mark(v, &[q], 0).is_err());
+    }
+    assert!(StockMarks::new([(a.column, ProductVec::ZERO); 2], &[], 0).is_err());
+    // Adjacent binary64 values on opposite sides of an exact half-cent.
+    assert_eq!(
+        mark(50.0f64.next_down(), &[q], 0).unwrap().amounts()[1].1,
+        0
+    );
+    assert_eq!(mark(50.0f64.next_up(), &[q], 0).unwrap().amounts()[1].1, 1);
+}
+
+#[test]
 fn discount_carry_on_each_anniversary_and_keep_residual_with_its_column() {
     let (a, b, mut p) = pair();
     let [left, right] = value_stand_pair(&a, &b, &p).unwrap();

@@ -282,6 +282,15 @@ continuation use the dated DCF engine, nominal pre-tax unlevered USD per acre an
 annual 30/360 discounting. A missing quote, unknown activity or incomplete pair
 refuses the comparison. No price is inferred from inventory, delivery or custody.
 
+`StockMarks::new` accepts two distinct column IDs and their last verified closing
+vectors in ft³/ac. One supplied schedule of nonnegative cents per 100 ft³ applies
+to both. Price the exact binary64 volumes and round half-even once per product
+per column. An explicit zero price is valid. A missing positive-volume quote,
+repeated quote or unrepresentable mark fails. Add the common non-timber
+residual exactly once. `StockMarks::value_pair` requires the resolved marks
+in the terms and binds the schedule and balances to the DCF scenario.
+Standing wood affects only the continuation. It creates no operating payments.
+
 ## Public types and formats
 
 RotationCash, RotationSchedule and Carry hold the schedule. CashBasis binds SupportRef and an optional checked

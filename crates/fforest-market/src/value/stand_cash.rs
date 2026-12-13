@@ -24,7 +24,7 @@ use fforest_core::{
 };
 use fforest_growth::{
     cards::{TreatmentKind, UNIT_DIMENSIONLESS},
-    inventory::obs::RemovalsFt3Ac,
+    inventory::obs::exact_ft3_per_acre,
     state::{PRODUCTS, ProductVec},
 };
 
@@ -61,19 +61,31 @@ pub struct StandTerms {
     pub rate_bps: u32,
 }
 
+fn check_quotes(prices: &[(ProductClass, u64)]) -> Result<(), DcfError> {
+    for (i, (product, _)) in prices.iter().enumerate() {
+        if prices[..i].iter().any(|(p, _)| p == product) {
+            return Err(invalid(110, "duplicate stumpage quote"));
+        }
+    }
+    Ok(())
+}
+
+fn quote_table(prices: &[(ProductClass, u64)]) -> Value {
+    obj(prices.iter().map(|(p, q)| {
+        (
+            p.to_value().as_str().expect("product name").to_owned(),
+            q.to_value(),
+        )
+    }))
+}
+
 impl StandTerms {
     /// A stable declaration for the DCF input evidence and scenario identity.
     pub fn declaration(&self) -> Value {
         let mut marks = self.terminal_cents_per_acre;
         marks.sort_by_key(|x| x.0);
-        let quotes = self.cents_per_ccf.iter().map(|(p, q)| {
-            (
-                p.to_value().as_str().expect("product name").to_owned(),
-                q.to_value(),
-            )
-        });
         obj([
-            ("cents_per_ccf", obj(quotes)),
+            ("cents_per_ccf", quote_table(&self.cents_per_ccf)),
             ("thin_cents_per_acre", self.thin_cents_per_acre.to_value()),
             ("plant_cents_per_tree", self.plant_cents_per_tree.to_value()),
             (
@@ -105,6 +117,106 @@ pub struct StandValue {
 
 fn invalid(code: u16, detail: impl Into<String>) -> DcfError {
     ValuationError::new(refusal::code(code), "value.stand_cash", detail).into()
+}
+
+fn quoted_cents(volume: f64, price: u64, work: &mut WorkBudget) -> Result<i128, DcfError> {
+    Ok(exact_ft3_per_acre(volume, work)?
+        .mul(&WideFrac::integer(i128::from(price)), work)?
+        .div(&WideFrac::integer(100), work)?
+        .round(RoundingRule::HalfEven, work)?)
+}
+
+/// Assumed end-of-horizon value of two saved forests. The quote schedule
+/// is independent of the prices paid for earlier removals.
+#[derive(Debug)]
+pub struct StockMarks {
+    amounts: [(Digest32, i64); 2],
+    detail: Value,
+}
+
+impl StockMarks {
+    /// Supply only the final post-treatment closing vector, in ft³/ac, for
+    /// each column. Round once per product, then add the non-timber residual.
+    pub fn new(
+        mut closing: [(Digest32, ProductVec); 2],
+        prices: &[(ProductClass, u64)],
+        non_timber_cents_per_acre: i64,
+    ) -> Result<Self, DcfError> {
+        closing.sort_by_key(|x| x.0);
+        if closing[0].0 == closing[1].0 {
+            return Err(invalid(703, "expected distinct closing inventories"));
+        }
+        check_quotes(prices)?;
+        let mut work = WorkBudget::new(DEFAULT_WORK_LIMIT)?;
+        let mut amounts = closing.map(|(id, _)| (id, 0));
+        let mut columns = Vec::new();
+        for ((id, volume), (_, amount)) in closing.into_iter().zip(&mut amounts) {
+            let mut total = i128::from(non_timber_cents_per_acre);
+            let mut rows = Vec::new();
+            for (product, v) in PRODUCTS.into_iter().zip(volume.0) {
+                if v == 0.0 {
+                    continue;
+                }
+                let &(_, price) = prices.iter().find(|(p, _)| *p == product).ok_or_else(|| {
+                    invalid(110, format!("missing closing stock quote for {product:?}"))
+                })?;
+                let cents = quoted_cents(v, price, &mut work)?;
+                total = total
+                    .checked_add(cents)
+                    .ok_or_else(|| invalid(242, "stock mark overflow"))?;
+                rows.push(obj([
+                    ("product", product.to_value()),
+                    ("ft3_per_acre", v.to_value()),
+                    ("cents_per_ccf", price.to_value()),
+                    ("cents_per_acre", cents.to_value()),
+                ]));
+            }
+            *amount = i64::try_from(total).map_err(|_| invalid(242, "stock mark overflow"))?;
+            columns.push((
+                format!("COL-{}", id.to_hex()),
+                obj([
+                    ("by_product", Value::Array(rows)),
+                    ("total_cents_per_acre", amount.to_value()),
+                ]),
+            ));
+        }
+        let detail = obj([
+            (
+                "non_timber_cents_per_acre",
+                non_timber_cents_per_acre.to_value(),
+            ),
+            ("cents_per_ccf", quote_table(prices)),
+            ("columns", obj(columns)),
+        ]);
+        Ok(Self { amounts, detail })
+    }
+
+    pub fn amounts(&self) -> [(Digest32, i64); 2] {
+        self.amounts
+    }
+
+    pub fn declaration(&self) -> &Value {
+        &self.detail
+    }
+
+    /// Keep the quote schedule and both closing balances in the scenario
+    /// identity, even when alternative schedules round to the same cents.
+    pub fn value_pair(
+        &self,
+        a: &StandPath,
+        b: &StandPath,
+        terms: &StandTerms,
+    ) -> Result<[StandValue; 2], DcfError> {
+        let mut supplied = terms.terminal_cents_per_acre;
+        supplied.sort_by_key(|x| x.0);
+        if supplied != self.amounts {
+            return Err(invalid(
+                218,
+                "stand terms disagree with the closing stock marks",
+            ));
+        }
+        evaluate_pair(a, b, terms, Some(self))
+    }
 }
 
 fn dates(path: &StandPath) -> Result<Vec<ForestTime>, DcfError> {
@@ -218,11 +330,7 @@ fn settlements(
                 .find(|(p, _)| *p == product)
                 .ok_or_else(|| invalid(110, format!("missing stumpage quote for {product:?}")))?
                 .1;
-            let cents = RemovalsFt3Ac(volume)
-                .exact(&mut work)?
-                .mul(&WideFrac::integer(i128::from(price)), &mut work)?
-                .div(&WideFrac::integer(100), &mut work)?
-                .round(RoundingRule::HalfEven, &mut work)?;
+            let cents = quoted_cents(volume, price, &mut work)?;
             rows.push(Settlement {
                 at: dates[i],
                 item: CashItem::Removal { product },
@@ -255,6 +363,15 @@ pub fn value_stand_pair(
     b: &StandPath,
     terms: &StandTerms,
 ) -> Result<[StandValue; 2], DcfError> {
+    evaluate_pair(a, b, terms, None)
+}
+
+fn evaluate_pair(
+    a: &StandPath,
+    b: &StandPath,
+    terms: &StandTerms,
+    stock: Option<&StockMarks>,
+) -> Result<[StandValue; 2], DcfError> {
     if !matches!(a.world, WorldKind::Sim { .. }) || a.world != b.world {
         return Err(invalid(114, "expected one shared Sim world"));
     }
@@ -282,11 +399,7 @@ pub fn value_stand_pair(
             ));
         }
     }
-    for (i, (product, _)) in terms.cents_per_ccf.iter().enumerate() {
-        if terms.cents_per_ccf[..i].iter().any(|(p, _)| p == product) {
-            return Err(invalid(110, "duplicate stumpage quote"));
-        }
-    }
+    check_quotes(&terms.cents_per_ccf)?;
     let dates = dates(a)?;
     let at = dates[0];
     let usd = FaUnitRef {
@@ -332,9 +445,16 @@ pub fn value_stand_pair(
         support: SupportRef(support),
         per: Some(CashDenominator::new(area, acre)?),
     };
+    let declaration = match stock {
+        None => terms.declaration(),
+        Some(marks) => obj([
+            ("terms", terms.declaration()),
+            ("terminal_stock", marks.declaration().clone()),
+        ]),
+    };
     let digest = Digest32::derive(
         "fforest-market/stand-cash/terms-v1",
-        &canonical::encode(&terms.declaration())?,
+        &canonical::encode(&declaration)?,
     );
     let draw = ScenarioDrawId(Digest32::derive(
         "fforest-market/stand-cash/draw-v1",

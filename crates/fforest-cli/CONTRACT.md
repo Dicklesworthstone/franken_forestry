@@ -133,11 +133,20 @@ return null. The reports carry no authority to market a harvest or assert legal 
 Explanation also exposes the saved regime ID, validity and unpriced cash events. For a
 production column it verifies the inner compiler digest and agreement with the saved
 opening, world, draw, horizon and currency. A rehashed wrapper alone cannot substitute
-different activities. The read-only `forest_stand --value` example reads two explanations
+different activities. Explanation verifies every saved step digest, the sequence of
+closing and opening balances and each step's volume conservation. It recomputes
+the cubic summary from those balances before returning a production column.
+The read-only `forest_stand --value` example reads two explanations
 from the same Sim basis. It accepts explicit terms and reports both ledgers, DCF records
 and the signed difference in per-acre cents. Optional `--price-range PRODUCT LOW_CENTS HIGH_CENTS`
 before the column IDs adds inclusive quote bands, preserving the original ledgers.
 Invalid or incomplete ranges return no report. No store format or verb unlock changes.
+
+Supply either `terminal_cents_per_acre` for both column IDs or `terminal_stock`.
+The latter requires `non_timber_cents_per_acre` and `cents_per_ccf` for every
+product with standing volume. It uses only the final closing vector for each
+column. Output shows each amount under `terminal_stock.columns` and the resolved
+marks under `terms`. The ledger prices only removals at the top-level quotes.
 
 The standalone `episode_value` example takes a mode and a positive whole-cent
 price per tonne. It runs the gym's synthetic guarded harvest and hold policies

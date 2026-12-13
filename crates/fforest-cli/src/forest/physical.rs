@@ -152,6 +152,13 @@ pub(super) struct Run {
     pub details: Value,
     pub digest: Digest32,
 }
+fn balance_digest(body: &Value) -> Result<Digest32, Failure> {
+    Ok(Digest32::derive(
+        "fforest.forest.step",
+        &canonical::encode(body).map_err(bad)?,
+    ))
+}
+
 fn witness(w: &StepWitness, storage: &ProductVec) -> Result<Value, Failure> {
     w.validate(&mut WorkBudget::default())
         .map_err(|e| Failure::from(e.to_refusal()))?;
@@ -166,10 +173,7 @@ fn witness(w: &StepWitness, storage: &ProductVec) -> Result<Value, Failure> {
         ("storage_adjustment", vector(storage)),
         ("closing", vector(&w.closing)),
     ]);
-    let id = Digest32::derive(
-        "fforest.forest.step",
-        &canonical::encode(&body).map_err(bad)?,
-    );
+    let id = balance_digest(&body)?;
     Ok(obj([("digest", id.to_value()), ("balance", body)]))
 }
 
@@ -307,18 +311,10 @@ fn converted_production(
 
 /// INV-GROW-10 counts terminal stock once and all removals. These witnesses
 /// are cubic even when the requested currency requires a separate card.
-fn production(
-    column: &RegimeColumn,
-    world: &WorldKind,
-    horizon: u16,
-    currency: RegimeCurrency,
-    converted: Option<Value>,
-    cruise: Option<Value>,
-) -> Result<Value, Failure> {
+fn cubic_totals(steps: &[StepWitness]) -> Result<Vec<(&'static str, Value)>, Failure> {
     use fforest_growth::inventory::contrast::{arm_production, scalar_production};
     use fforest_growth::state::PRODUCTS;
 
-    let steps = &column.step_witnesses;
     let opening = steps
         .first()
         .ok_or_else(|| bad("no step witnesses"))?
@@ -345,6 +341,78 @@ fn production(
             ])
         })
         .collect();
+    let scalar = |v| scalar_production(v, PhysicalCurrency::Cubic, None);
+    let total = arm_production(steps, PhysicalCurrency::Cubic, None)?;
+    Ok(vec![
+        ("unit", Value::str("ft3/ac")),
+        ("opening", scalar(opening)?.to_value()),
+        ("standing", scalar(standing)?.to_value()),
+        ("removals", scalar(removed)?.to_value()),
+        ("standing_plus_removals", total.to_value()),
+        ("by_product", Value::Array(by_product)),
+    ])
+}
+
+/// Reconstruct the quantities a saved comparison can price without reading
+/// a live stand or assuming the outer column digest proves a valid balance.
+pub(super) fn verify_balances(doc: &Value, production: &Value) -> Result<(), Failure> {
+    let saved = rows(doc, "step_witnesses")?;
+    if saved.len() != usize::from(read::<u16>(doc, "horizon_y")?) + 1 {
+        return Err(bad("expected one balance per growth boundary"));
+    }
+    let mut steps = Vec::<StepWitness>::with_capacity(saved.len());
+    for entry in saved {
+        let body = field(entry, "balance")?;
+        if read::<Digest32>(entry, "digest")? != balance_digest(body)? {
+            return Err(bad("saved step digest mismatch"));
+        }
+        let vector = |name| -> Result<ProductVec, Failure> {
+            Ok(ProductVec(
+                read::<Vec<f64>>(body, name)?
+                    .try_into()
+                    .map_err(|_| bad("expected six product volumes"))?,
+            ))
+        };
+        let step = StepWitness {
+            opening: vector("opening")?,
+            accretion: vector("accretion")?,
+            mortality: vector("mortality")?,
+            removals: vector("removals")?,
+            reclass_in: vector("reclass_in")?,
+            reclass_out: vector("reclass_out")?,
+            closing: vector("closing")?,
+        };
+        if steps
+            .last()
+            .is_some_and(|prev| prev.closing != step.opening)
+        {
+            return Err(bad("discontinuous saved stand balances"));
+        }
+        step.validate(&mut WorkBudget::default())
+            .map_err(|e| bad(e.to_refusal()))?;
+        steps.push(step);
+    }
+    for (name, expected) in cubic_totals(&steps)? {
+        // P-8 decodes whole-valued floats as integers.
+        if canonical::encode(field(production, name)?).map_err(bad)?
+            != canonical::encode(&expected).map_err(bad)?
+        {
+            return Err(bad(format!(
+                "saved {name} disagrees with the step balances"
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn production(
+    column: &RegimeColumn,
+    world: &WorldKind,
+    horizon: u16,
+    currency: RegimeCurrency,
+    converted: Option<Value>,
+    cruise: Option<Value>,
+) -> Result<Value, Failure> {
     let basis = obj([
         ("world", world.to_value()),
         ("belief", column.belief.to_value()),
@@ -353,8 +421,6 @@ fn production(
         ("terminal_at", column.terminal_meta.at.to_value()),
         ("currency", currency.to_value()),
     ]);
-    let scalar = |v| scalar_production(v, PhysicalCurrency::Cubic, None);
-    let total = arm_production(steps, PhysicalCurrency::Cubic, None)?;
     let conversion = match currency {
         RegimeCurrency::Physical(PhysicalCurrency::Cubic | PhysicalCurrency::ProductEnvelope) => {
             "native"
@@ -363,17 +429,12 @@ fn production(
         RegimeCurrency::Physical(_) => "conversion_cards_required",
         RegimeCurrency::Evaluated { .. } => "unevaluated",
     };
-    let mut fields = vec![
+    let mut fields = cubic_totals(&column.step_witnesses)?;
+    fields.extend([
         ("basis", basis),
-        ("unit", Value::str("ft3/ac")),
         ("conversion", Value::str(conversion)),
-        ("opening", scalar(opening)?.to_value()),
-        ("standing", scalar(standing)?.to_value()),
-        ("removals", scalar(removed)?.to_value()),
-        ("standing_plus_removals", total.to_value()),
-        ("by_product", Value::Array(by_product)),
         ("product_envelope", column.envelope.to_value()),
-    ];
+    ]);
     if let Some(source) = cruise {
         fields.push(("cruise", source));
     }

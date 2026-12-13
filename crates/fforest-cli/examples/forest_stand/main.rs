@@ -314,6 +314,59 @@ fn difference_in_units(thin: &Value, hold: &Value) -> Result<Value, String> {
 }
 
 #[test]
+fn value_the_timber_left_on_each_saved_stand() {
+    let scratch = support::TestDir::new("standing");
+    let root = scratch.path().join("two-years");
+    let base = root.to_str().unwrap();
+    execute(&[base.to_owned()]).unwrap();
+    let file = scratch.path().join("stock.json");
+    let scenario = |quote: u64, args: &[String]| {
+        let terms = include_str!("stock_terms.json").replace(
+            r#""Biomass":0,"ChipNSaw":4500"#,
+            &format!(r#""Biomass":0,"ChipNSaw":{quote}"#),
+        );
+        fs::write(&file, terms).unwrap();
+        value::compare(base, file.to_str().unwrap(), args).unwrap()
+    };
+    let delta =
+        |v: &Value| i128::from_value(v.get("a_minus_b_pv_cents_per_acre").unwrap()).unwrap();
+    let low = scenario(0, &[]);
+    let mid = scenario(4500, &[]);
+    let high = scenario(12000, &[]);
+    assert!(delta(&low) > 0 && delta(&high) < 0);
+    for arm in ["a", "b"] {
+        let first = low.get(arm).unwrap();
+        let last = high.get(arm).unwrap();
+        assert_eq!(first.get("payments"), last.get("payments"));
+        assert_eq!(
+            first.get("operating_pv_cents_per_acre"),
+            last.get("operating_pv_cents_per_acre")
+        );
+        assert_ne!(
+            first.get("terminal_pv_cents_per_acre"),
+            last.get("terminal_pv_cents_per_acre")
+        );
+    }
+    let id = |key| {
+        mid.get(key)
+            .unwrap()
+            .get("column")
+            .unwrap()
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let reversed = scenario(4500, &[id("b"), id("a")]);
+    assert_eq!(mid.get("a"), reversed.get("b"));
+    assert_eq!(mid.get("b"), reversed.get("a"));
+    assert_eq!(delta(&mid), -delta(&reversed));
+    eprintln!(
+        "Stand comparison at 0, 4500, 12000 cents per CCF. Difference in cents per acre {:?}",
+        [delta(&low), delta(&mid), delta(&high)]
+    );
+}
+
+#[test]
 fn value_saved_rotations_and_change_one_product_quote() {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     let scratch = support::TestDir::new("stand");

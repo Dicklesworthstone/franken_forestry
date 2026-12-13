@@ -1028,6 +1028,41 @@ Inspect `a.validity` and `b.validity` alongside the payments. These are hypothet
 on one Sim draw, with the same 12 out-of-range boundaries as above. They provide no field
 recommendation or appraisal. The M1 `forest regime compare` verb remains locked.
 
+### What is the remaining stand worth?
+
+In the [two-year comparison](#project-a-stand-and-replay-a-thinning), thinning pays
+immediately but leaves less timber standing. To include that difference, use
+[stock_terms.json](crates/fforest-cli/examples/forest_stand/stock_terms.json) with
+the saved `./sim-thinning-demo` store.
+
+```bash
+terms=crates/fforest-cli/examples/forest_stand/stock_terms.json
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --value ./sim-thinning-demo "$terms" > stock-value.json
+jq '.terminal_stock.columns, .a_minus_b_pv_cents_per_acre' stock-value.json
+```
+
+The top-level `cents_per_ccf` prices removed wood. The separate
+`terminal_stock.cents_per_ccf` prices only the timber left at the last boundary.
+The table holds the harvest quote at $45 per 100 ft³ of ChipNSaw and varies only
+the closing quote for that product. Both stands keep the same assumed $600/ac
+non-timber residual and 5% annual discount rate.
+
+| Closing ChipNSaw quote per 100 ft³ | Thinned minus unthinned present value per acre |
+|---:|---:|
+| $0 | +$358.39 |
+| $45 | −$70.79 |
+| $120 | −$786.09 |
+
+Use either `terminal_stock` or an all-in `terminal_cents_per_acre` keyed by
+column. Each positive closing volume needs an explicit quote, even when the
+quote is zero. The calculation rounds each product to the nearest cent with
+ties to even, adds `non_timber_cents_per_acre`, and discounts that sum once.
+The closing timber never appears in `payments`. Inspect `terminal_stock.columns`
+for the product volumes and amounts and `terms.terminal_cents_per_acre` for
+the two resulting marks. A `--price-range` sweep changes only the harvest quote.
+These figures illustrate a single simulated stand under supplied assumptions.
+
 ### Inspect retained stores, claims, units, and substrate registries
 
 The examples below are read-only. **Other commands can write.** In particular, `ledger act commit`,

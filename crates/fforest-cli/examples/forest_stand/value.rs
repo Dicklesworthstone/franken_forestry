@@ -9,7 +9,7 @@ use fforest_core::{
 };
 use fforest_growth::state::ProductVec;
 use fforest_market::value::stand_cash::{
-    AnnualCarry, StandPath, StandPricePoint, StandTerms, StandValue, stand_price_bands,
+    AnnualCarry, StandPath, StandPricePoint, StandTerms, StandValue, StockMarks, stand_price_bands,
     value_stand_pair,
 };
 use std::cmp::Ordering;
@@ -34,10 +34,32 @@ fn column_id(name: &str) -> Result<Digest32, String> {
     Ok(id)
 }
 
-fn terms(v: &Value) -> Result<StandTerms, String> {
+fn quotes(v: &Value) -> Result<Vec<(ProductClass, u64)>, String> {
+    field(v, "cents_per_ccf")?
+        .as_object()
+        .ok_or("expected product quotes")?
+        .iter()
+        .map(|(name, price)| {
+            Ok((
+                ProductClass::from_value(&Value::str(name)).map_err(|e| e.to_string())?,
+                u64::from_value(price).map_err(|e| e.to_string())?,
+            ))
+        })
+        .collect()
+}
+
+fn terms(
+    v: &Value,
+    closing: [(Digest32, ProductVec); 2],
+) -> Result<(StandTerms, Option<StockMarks>), String> {
     let carry = match field(v, "annual_carry_cents_per_acre")?.as_str() {
         Some("excluded") => AnnualCarry::Excluded,
         _ => AnnualCarry::CentsPerAcre(read(v, "annual_carry_cents_per_acre")?),
+    };
+    let terminal = match (v.get("terminal_stock"), v.get("terminal_cents_per_acre")) {
+        (Some(_), None) => "terminal_stock",
+        (None, Some(_)) => "terminal_cents_per_acre",
+        _ => return Err("supply exactly one of terminal_stock or terminal_cents_per_acre".into()),
     };
     require_fields(
         v,
@@ -47,45 +69,61 @@ fn terms(v: &Value) -> Result<StandTerms, String> {
             "plant_cents_per_tree",
             "obligation_cents_per_acre",
             "annual_carry_cents_per_acre",
-            "terminal_cents_per_acre",
+            terminal,
             "rate_bps",
         ],
     )
     .map_err(|e| e.to_string())?;
-    let mut prices = Vec::new();
-    for (name, price) in field(v, "cents_per_ccf")?
-        .as_object()
-        .ok_or("expected product quotes")?
-    {
-        prices.push((
-            ProductClass::from_value(&Value::str(name)).map_err(|e| e.to_string())?,
-            u64::from_value(price).map_err(|e| e.to_string())?,
-        ));
-    }
-    let mut marks = Vec::new();
-    for (name, mark) in field(v, "terminal_cents_per_acre")?
-        .as_object()
-        .ok_or("expected terminal values by column")?
-    {
-        marks.push((
-            column_id(name)?,
-            i64::from_value(mark).map_err(|e| e.to_string())?,
-        ));
-    }
-    Ok(StandTerms {
-        cents_per_ccf: prices,
-        thin_cents_per_acre: read(v, "thin_cents_per_acre")?,
-        plant_cents_per_tree: read(v, "plant_cents_per_tree")?,
-        obligation_cents_per_acre: read(v, "obligation_cents_per_acre")?,
-        carry,
-        terminal_cents_per_acre: marks
-            .try_into()
-            .map_err(|_| "expected exactly two terminal values")?,
-        rate_bps: read(v, "rate_bps")?,
-    })
+    let (terminal_cents_per_acre, stock) = if let Some(spec) = v.get("terminal_stock") {
+        require_fields(spec, &["cents_per_ccf", "non_timber_cents_per_acre"])
+            .map_err(|e| e.to_string())?;
+        let marks = StockMarks::new(
+            closing,
+            &quotes(spec)?,
+            read(spec, "non_timber_cents_per_acre")?,
+        )
+        .map_err(|e| e.to_string())?;
+        (marks.amounts(), Some(marks))
+    } else {
+        let mut marks = Vec::new();
+        for (name, mark) in field(v, terminal)?
+            .as_object()
+            .ok_or("expected terminal values by column")?
+        {
+            marks.push((
+                column_id(name)?,
+                i64::from_value(mark).map_err(|e| e.to_string())?,
+            ));
+        }
+        (
+            marks
+                .try_into()
+                .map_err(|_| "expected exactly two terminal values")?,
+            None,
+        )
+    };
+    Ok((
+        StandTerms {
+            cents_per_ccf: quotes(v)?,
+            thin_cents_per_acre: read(v, "thin_cents_per_acre")?,
+            plant_cents_per_tree: read(v, "plant_cents_per_tree")?,
+            obligation_cents_per_acre: read(v, "obligation_cents_per_acre")?,
+            carry,
+            terminal_cents_per_acre,
+            rate_bps: read(v, "rate_bps")?,
+        },
+        stock,
+    ))
 }
 
-fn load(base: &str, world: &str, name: &str) -> Result<(StandPath, Value, Value), String> {
+struct SavedStand {
+    path: StandPath,
+    basis: Value,
+    validity: Value,
+    closing: ProductVec,
+}
+
+fn load(base: &str, world: &str, name: &str) -> Result<SavedStand, String> {
     let column = column_id(name)?;
     let argv = [
         "forest", "regime", "explain", name, "--store", base, "--world", world, "--json",
@@ -99,16 +137,21 @@ fn load(base: &str, world: &str, name: &str) -> Result<(StandPath, Value, Value)
         .map_err(|e| e.to_string())?;
     let data = field(&explained, "payload")?;
     let basis = field(field(data, "production")?, "basis")?;
-    let mut removals = Vec::new();
-    for step in field(data, "step_witnesses")?
+    // Explain has verified the balance digests, chain and product summary.
+    let steps = field(data, "step_witnesses")?
         .as_array()
-        .ok_or("missing balances")?
-    {
-        let row: Vec<f64> = read(field(step, "balance")?, "removals")?;
-        removals.push(ProductVec(
+        .ok_or("missing balances")?;
+    let vector = |step: &Value, key| -> Result<ProductVec, String> {
+        let row: Vec<f64> = read(field(step, "balance")?, key)?;
+        Ok(ProductVec(
             row.try_into().map_err(|_| "expected six products")?,
-        ));
-    }
+        ))
+    };
+    let closing = vector(steps.last().ok_or("missing closing inventory")?, "closing")?;
+    let removals = steps
+        .iter()
+        .map(|step| vector(step, "removals"))
+        .collect::<Result<_, _>>()?;
     let path = StandPath {
         column,
         regime: read(data, "regime_id")?,
@@ -120,7 +163,12 @@ fn load(base: &str, world: &str, name: &str) -> Result<(StandPath, Value, Value)
         events: read(data, "cash_events")?,
         removals,
     };
-    Ok((path, basis.clone(), field(data, "validity")?.clone()))
+    Ok(SavedStand {
+        path,
+        basis: basis.clone(),
+        validity: field(data, "validity")?.clone(),
+        closing,
+    })
 }
 
 fn report(path: &StandPath, result: StandValue, validity: Value) -> Result<Value, String> {
@@ -228,13 +276,25 @@ pub fn compare(base: &str, file: &str, args: &[String]) -> Result<Value, String>
         [a, b] => (a.clone(), b.clone()),
         _ => return Err("pass either two COL- identifiers or neither".into()),
     };
-    let terms = terms(&document(Path::new(file))?)?;
-    let (a, basis, va) = load(base, &world, &a)?;
-    let (b, other, vb) = load(base, &world, &b)?;
-    if basis != other {
+    let left_stand = load(base, &world, &a)?;
+    let right_stand = load(base, &world, &b)?;
+    if left_stand.basis != right_stand.basis {
         return Err("incompatible projection bases".into());
     }
-    let [left, right] = value_stand_pair(&a, &b, &terms).map_err(|e| e.to_string())?;
+    let a = &left_stand.path;
+    let b = &right_stand.path;
+    let (terms, stock) = terms(
+        &document(Path::new(file))?,
+        [
+            (a.column, left_stand.closing),
+            (b.column, right_stand.closing),
+        ],
+    )?;
+    let [left, right] = match &stock {
+        Some(marks) => marks.value_pair(a, b, &terms),
+        None => value_stand_pair(a, b, &terms),
+    }
+    .map_err(|e| e.to_string())?;
     let diff = left
         .valuation
         .total()
@@ -247,14 +307,17 @@ pub fn compare(base: &str, file: &str, args: &[String]) -> Result<Value, String>
             "scenario",
             Value::str("Assumed Sim stumpage, nominal pre-tax unlevered USD per acre"),
         ),
-        ("basis", basis),
+        ("basis", left_stand.basis),
         ("terms", terms.declaration()),
-        ("a", report(&a, left, va)?),
-        ("b", report(&b, right, vb)?),
+        ("a", report(a, left, left_stand.validity)?),
+        ("b", report(b, right, right_stand.validity)?),
         ("a_minus_b_pv_cents_per_acre", diff.to_value()),
     ];
+    if let Some(marks) = stock {
+        fields.push(("terminal_stock", marks.declaration().clone()));
+    }
     if let Some(range) = range {
-        fields.push(("price_range", price_range(&a, &b, &terms, range)?));
+        fields.push(("price_range", price_range(a, b, &terms, range)?));
     }
     Ok(obj(fields))
 }

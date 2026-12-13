@@ -1599,6 +1599,7 @@ pub(crate) fn run_regime_explain(args: &Invocation) -> Result<Value, Failure> {
                 "column activities and production basis disagree",
             ));
         }
+        physical::verify_balances(&col_val, production)?;
     }
     let payload = obj([
         ("column_id", Value::str(&canonical_id)),

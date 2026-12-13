@@ -1073,14 +1073,19 @@ milestone = "M0"
 kind = "commit"
 action_class = ""
 worlds = ["sim", "replay", "shadow", "real"]
-caveats = ["Appends FMT-BELIEF-1 Evidence events to CELL-EVID as RecordKind::Custom(501) (author_required false, append/supersede only; B3D-WP-05a-04) and returns the new cut, ESS per stand, and regenerated projection summary."]
+caveats = [
+  "Appends FMT-BELIEF-1 Evidence to CELL-EVID as Custom(501). Use --dry-run to preview. The result includes evidence_cut and payload.appended_records in input order.",
+  'To correct an observation, supply {"kind":"Supersede","replacement":<evidence>,"supersedes":"<record digest>"}. Use the digest from appended_records and the current cut. Earlier cuts stay readable.',
+  "One canonical JSON array can mix additions and corrections. Each target must exist in the selected cut (217). A stale cut or repeated target refuses the batch (238).",
+  "This command records evidence only. The ess object is empty. It does not regenerate projections.",
+]
 input_schema = "forest.inventory.assimilate.input"
 output_schema = "forest.inventory.assimilate.output"
 latency_class = "bounded_sync"
 default_timeout_s = 120
 pagination_supported = false
 batch_stdin_supported = false
-refusals = ["FFOREST-REF-110", "FFOREST-REF-114", "FFOREST-REF-217", "FFOREST-REF-218", "FFOREST-REF-308", "FFOREST-REF-621", "FFOREST-REF-706", "FFOREST-REF-709", "FFOREST-REF-710", "FFOREST-REF-714", "FFOREST-REF-715", "FFOREST-REF-718"]
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114", "FFOREST-REF-217", "FFOREST-REF-218", "FFOREST-REF-238", "FFOREST-REF-308", "FFOREST-REF-621", "FFOREST-REF-706", "FFOREST-REF-709", "FFOREST-REF-710", "FFOREST-REF-714", "FFOREST-REF-715", "FFOREST-REF-718"]
 exits = [0, 2, 3, 5, 6, 7, 8]
 idempotency = "principal+inputs"
 dry_run = "available"

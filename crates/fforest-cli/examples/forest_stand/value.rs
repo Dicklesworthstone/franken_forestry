@@ -316,25 +316,10 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
     let [horizon, regime_a, regime_b, options @ ..] = args else {
         return Err("expected HORIZON REGIME_A REGIME_B".into());
     };
-    let range = match options {
-        [] => None,
-        [flag, name, low, high]
-            if matches!(flag.as_str(), "--price-range" | "--stock-price-range") =>
-        {
-            let (product, low, high) = parse_range((name, low, high))?;
-            let (key, quote) = if flag == "--stock-price-range" {
-                ("stock_price_range", MappedQuote::Closing(product))
-            } else {
-                ("price_range", MappedQuote::Removal(product))
-            };
-            Some((key, quote, product, low, high))
-        }
-        _ => {
-            return Err(
-                "expected (--price-range|--stock-price-range) PRODUCT LOW_CENTS HIGH_CENTS".into(),
-            );
-        }
-    };
+    let (range, extra) = parse_range(options)?;
+    if !extra.is_empty() {
+        return Err("expected at most one price range after the two regimes".into());
+    }
     let assumptions = document(Path::new(file))?;
     field(&assumptions, "terminal_stock")?;
     let world = sim_world(Path::new(base))?;
@@ -411,9 +396,9 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
         })
         .collect();
     let mut fields = Vec::new();
-    let result = if let Some((key, quote, product, low, high)) = range {
-        let (result, bands) =
-            mapped_price_bands(&pairs, quote, low, high).map_err(|e| e.to_string())?;
+    let result = if let Some(range) = range {
+        let (result, bands) = mapped_price_bands(&pairs, range.quote, range.low, range.high)
+            .map_err(|e| e.to_string())?;
         let mut rows = Vec::with_capacity(bands.len());
         for band in bands {
             let delta = |[a, b]: [i128; 2]| a.checked_sub(b).ok_or("ownership difference overflow");
@@ -425,13 +410,7 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
                 delta(band.last.pv_cents)?,
             ));
         }
-        fields.push((
-            key,
-            obj([
-                ("product", product.to_value()),
-                ("bands", Value::Array(rows)),
-            ]),
-        ));
+        fields.push(range.report(rows));
         result
     } else {
         compare_mapped(&pairs).map_err(|e| e.to_string())?
@@ -500,9 +479,42 @@ fn report(path: &StandPath, result: StandValue, validity: Value) -> Result<Value
     ]))
 }
 
-fn parse_range(
-    (product, low, high): (&str, &str, &str),
-) -> Result<(ProductClass, u64, u64), String> {
+struct PriceRange {
+    quote: MappedQuote,
+    low: u64,
+    high: u64,
+}
+
+impl PriceRange {
+    fn report(self, rows: Vec<Value>) -> (&'static str, Value) {
+        let (key, product) = match self.quote {
+            MappedQuote::Removal(p) => ("price_range", p),
+            MappedQuote::Closing(p) => ("stock_price_range", p),
+            MappedQuote::Shared(p) => ("shared_price_range", p),
+        };
+        (
+            key,
+            obj([
+                ("product", product.to_value()),
+                ("bands", Value::Array(rows)),
+            ]),
+        )
+    }
+}
+
+fn parse_range(args: &[String]) -> Result<(Option<PriceRange>, &[String]), String> {
+    let Some(flag) = args.first().filter(|s| s.starts_with('-')) else {
+        return Ok((None, args));
+    };
+    let select = match flag.as_str() {
+        "--price-range" => MappedQuote::Removal,
+        "--stock-price-range" => MappedQuote::Closing,
+        "--shared-price-range" => MappedQuote::Shared,
+        _ => return Err(format!("unknown price option {flag}")),
+    };
+    let [_, product, low, high, rest @ ..] = args else {
+        return Err(format!("expected {flag} PRODUCT LOW_CENTS HIGH_CENTS"));
+    };
     let product = ProductClass::from_value(&Value::str(product)).map_err(|e| e.to_string())?;
     let cents = |s: &str| {
         s.parse::<u64>()
@@ -512,7 +524,14 @@ fn parse_range(
     if low > high {
         return Err("price range starts above its end".into());
     }
-    Ok((product, low, high))
+    Ok((
+        Some(PriceRange {
+            quote: select(product),
+            low,
+            high,
+        }),
+        rest,
+    ))
 }
 
 fn band_row(low: u64, high: u64, [low_key, high_key]: [&str; 2], first: i128, last: i128) -> Value {
@@ -535,12 +554,17 @@ fn price_range(
     b: &StandPath,
     terms: &StandTerms,
     stock: Option<&StockMarks>,
-    range: (&str, &str, &str),
-) -> Result<Value, String> {
-    let (product, low, high) = parse_range(range)?;
-    let bands = match stock {
-        Some(marks) => marks.price_bands(a, b, terms, product, low, high),
-        None => stand_price_bands(a, b, terms, product, low, high),
+    range: PriceRange,
+) -> Result<(&'static str, Value), String> {
+    let bands = match (stock, range.quote) {
+        (Some(marks), quote) => marks.quote_bands(a, b, terms, quote, range.low, range.high),
+        (None, MappedQuote::Removal(p)) => stand_price_bands(a, b, terms, p, range.low, range.high),
+        (None, MappedQuote::Closing(_)) => {
+            return Err("--stock-price-range requires terminal_stock".into());
+        }
+        (None, MappedQuote::Shared(_)) => {
+            return Err("--shared-price-range requires terminal_stock".into());
+        }
     }
     .map_err(|e| e.to_string())?;
     let diff = |point: StandPricePoint| {
@@ -562,30 +586,11 @@ fn price_range(
             diff(band.last)?,
         ));
     }
-    Ok(obj([
-        ("product", product.to_value()),
-        ("bands", Value::Array(rows)),
-    ]))
+    Ok(range.report(rows))
 }
 
 pub fn compare(base: &str, file: &str, args: &[String]) -> Result<Value, String> {
-    let (columns, range) = match args {
-        [flag, product, low, high, columns @ ..]
-            if matches!(flag.as_str(), "--price-range" | "--stock-price-range") =>
-        {
-            (
-                columns,
-                Some((
-                    flag.as_str(),
-                    (product.as_str(), low.as_str(), high.as_str()),
-                )),
-            )
-        }
-        [flag, ..] if matches!(flag.as_str(), "--price-range" | "--stock-price-range") => {
-            return Err(format!("expected {flag} PRODUCT LOW_CENTS HIGH_CENTS"));
-        }
-        _ => (args, None),
-    };
+    let (range, columns) = parse_range(args)?;
     let root = Path::new(base);
     let world = sim_world(root)?;
     let (a, b) = match columns {
@@ -639,20 +644,8 @@ pub fn compare(base: &str, file: &str, args: &[String]) -> Result<Value, String>
     if let Some(marks) = &stock {
         fields.push(("terminal_stock", marks.declaration()));
     }
-    if let Some((flag, range)) = range {
-        let (key, closing) = if flag == "--stock-price-range" {
-            (
-                "stock_price_range",
-                Some(
-                    stock
-                        .as_ref()
-                        .ok_or("--stock-price-range requires terminal_stock")?,
-                ),
-            )
-        } else {
-            ("price_range", None)
-        };
-        fields.push((key, price_range(a, b, &terms, closing, range)?));
+    if let Some(range) = range {
+        fields.push(price_range(a, b, &terms, stock.as_ref(), range)?);
     }
     Ok(obj(fields))
 }

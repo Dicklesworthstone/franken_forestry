@@ -20,7 +20,7 @@ fn execute(args: &[String]) -> Result<(), String> {
        forest_stand --value STORE TERMS.json [RANGE] [COL-A COL-B]
        forest_stand --inventory-value STORE QUOTES.json [--stand ID]
        forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B [RANGE]
-       RANGE = (--price-range|--stock-price-range) PRODUCT LOW_CENTS HIGH_CENTS";
+       RANGE = (--price-range|--stock-price-range|--shared-price-range) PRODUCT LOW_CENTS HIGH_CENTS";
     if matches!(args, [flag] if matches!(flag.as_str(), "--help" | "-h")) {
         println!("{usage}");
         return Ok(());
@@ -387,6 +387,7 @@ fn compare_live_ownership_reproduces_saved_stand_and_reverses() {
     for (flag, key, first, last) in [
         ("--stock-price-range", "stock_price_range", "a", "b"),
         ("--price-range", "price_range", "b", "a"),
+        ("--shared-price-range", "shared_price_range", "b", "b"),
     ] {
         let mut sweep = args.to_vec();
         sweep.extend([flag, "Sawlog", "0", "12000"].map(str::to_owned));
@@ -413,6 +414,8 @@ fn compare_live_ownership_reproduces_saved_stand_and_reverses() {
                 bands[0].get("a_minus_b_at_low_cents"),
                 Some(&39884_i128.to_value())
             );
+        } else if key == "shared_price_range" {
+            assert_eq!(bands.len(), 1);
         }
         assert!(run(&sweep[..6]).is_err());
         sweep[5] = "12001".into();
@@ -551,6 +554,20 @@ fn value_the_timber_left_on_each_saved_stand() {
             String::from_utf8(canonical::encode(priced.get(key).unwrap()).unwrap()).unwrap()
         );
     }
+    let args = ["--shared-price-range", "ChipNSaw", "4500", "4500"].map(str::to_owned);
+    let shared = scenario(0, &args);
+    assert_eq!(delta(&shared), delta(&low));
+    let band = &shared
+        .get("shared_price_range")
+        .unwrap()
+        .get("bands")
+        .unwrap()
+        .as_array()
+        .unwrap()[0];
+    assert_eq!(
+        band.get("a_minus_b_at_low_cents_per_acre"),
+        Some(&delta(&mid).to_value())
+    );
     let spec = include_str!("stock_terms.json");
     for (bad, message) in [
         (
@@ -590,12 +607,14 @@ fn value_saved_rotations_and_change_one_product_quote() {
     let delta =
         |v: &Value| i128::from_value(v.get("a_minus_b_pv_cents_per_acre").unwrap()).unwrap();
     let first = scenario(&terms);
-    let stock_range = ["--stock-price-range", "ChipNSaw", "0", "1"].map(str::to_owned);
-    assert!(
-        value::compare(base, terms.to_str().unwrap(), &stock_range)
-            .unwrap_err()
-            .contains("requires terminal_stock")
-    );
+    for flag in ["--stock-price-range", "--shared-price-range"] {
+        let stock_range = [flag, "ChipNSaw", "0", "1"].map(str::to_owned);
+        assert!(
+            value::compare(base, terms.to_str().unwrap(), &stock_range)
+                .unwrap_err()
+                .contains("requires terminal_stock")
+        );
+    }
     // Discount each dated payment at 5%. Rounding each component before
     // adding it would overstate the first total by one cent.
     assert_eq!(delta(&first), 33_359);

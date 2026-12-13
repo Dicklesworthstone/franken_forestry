@@ -689,6 +689,87 @@ fn terminal_quote_bands_keep_rounding_ties_and_leave_removal_prices_alone() {
 }
 
 #[test]
+fn price_bands_cannot_mask_an_invalid_base_settlement() {
+    let (mut a, b, mut terms) = pair();
+    // The trial price fits, but the original removal exceeds i128 cents.
+    *a.events.last_mut().unwrap() = removal(1e25);
+    a.removals[0].0[0] = 1e25;
+    terms.cents_per_ccf[0].1 = 1;
+    value_stand_pair(&a, &b, &terms).unwrap();
+    terms.cents_per_ccf[0].1 = u64::MAX;
+    let original = value_stand_pair(&a, &b, &terms).unwrap_err();
+    assert_eq!(
+        stand_price_bands(&a, &b, &terms, ProductClass::Sawlog, 1, 1)
+            .expect_err("trial price concealed invalid base settlement")
+            .code(),
+        original.code()
+    );
+}
+
+#[test]
+fn shared_prices_keep_the_two_settlements_and_their_dates() {
+    let (a, b, mut terms) = pair();
+    let q = ProductClass::Sawlog;
+    let shared = MappedQuote::Shared(q);
+    // A sells 1 CCF now and pays 2 cents. B holds 2 CCF for two
+    // years at 100% annual discount. Each has a discounted residual of 10.
+    terms.thin_cents_per_acre = 2;
+    terms.carry = AnnualCarry::Excluded;
+    terms.cents_per_ccf = vec![(q, 7), (ProductClass::Pulpwood, 100)];
+    let stock = StockMarks::new(
+        [(a.column, opening(0.)), (b.column, opening(200.))],
+        &[(ProductClass::ChipNSaw, 3), (q, 13)],
+        40,
+    )
+    .unwrap();
+    terms.terminal_cents_per_acre = stock.amounts();
+    let row = MappedPair {
+        area: ExactQty::new(80_937_128, 4, fforest_landbase::UNIT_SQUARE_METRE),
+        a: &a,
+        b: &b,
+        terms: &terms,
+        stock: &stock,
+    };
+    let (base, property) = mapped_price_bands(&[row], shared, 0, 12).unwrap();
+    assert_eq!(base.totals_cents, [30, 33]);
+    let bands = stock.quote_bands(&a, &b, &terms, shared, 0, 12).unwrap();
+    let reversed = stock.quote_bands(&b, &a, &terms, shared, 0, 12).unwrap();
+    let expected = [(0, 3), (4, 4), (5, 12)];
+    assert_eq!(bands.len(), expected.len());
+    assert_eq!(reversed.len(), expected.len());
+    assert_eq!(property.len(), expected.len());
+    for (i, (lo, hi)) in expected.into_iter().enumerate() {
+        for (p, stand, swap, whole) in [
+            (lo, bands[i].first, reversed[i].first, property[i].first),
+            (hi, bands[i].last, reversed[i].last, property[i].last),
+        ] {
+            assert_eq!(stand.cents_per_ccf, p);
+            assert_eq!(swap.cents_per_ccf, p);
+            assert_eq!(whole.cents_per_ccf, p);
+            let n = i128::from(p);
+            let left = n + 8;
+            let right = 10 + n / 2 + i128::from(n % 4 == 3);
+            assert_eq!(
+                [stand.a_pv_cents_per_acre, stand.b_pv_cents_per_acre],
+                [left, right]
+            );
+            assert_eq!(
+                [swap.a_pv_cents_per_acre, swap.b_pv_cents_per_acre],
+                [right, left]
+            );
+            // Just under two acres. Multiply the unrounded value of B.
+            assert_eq!(whole.pv_cents, [2 * left, 20 + n]);
+        }
+    }
+    for product in [ProductClass::Pulpwood, ProductClass::ChipNSaw] {
+        let missing = MappedQuote::Shared(product);
+        assert!(stock.quote_bands(&a, &b, &terms, missing, 0, 1).is_err());
+    }
+    terms.terminal_cents_per_acre[0].1 += 1;
+    assert!(stock.quote_bands(&a, &b, &terms, shared, 0, 1).is_err());
+}
+
+#[test]
 fn price_bands_refuse_incomplete_coverage_and_support_singletons() {
     let (a, mut b, mut terms) = pair();
     let quote = ProductClass::Sawlog;

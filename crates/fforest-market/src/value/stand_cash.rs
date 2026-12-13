@@ -360,19 +360,22 @@ impl StockMarks {
         low: u64,
         high: u64,
     ) -> Result<Vec<StandPriceBand>, DcfError> {
-        self.check_terms(terms)?;
-        let mut prices = self.prices.clone();
-        let i = prices
-            .iter()
-            .position(|(p, _)| *p == product)
-            .ok_or_else(|| invalid(110, format!("missing closing stock quote for {product:?}")))?;
-        let mut scenario = terms.clone();
-        price_bands(low, high, |price| {
-            prices[i].1 = price;
-            let marks = Self::new(self.closing, &prices, self.non_timber_cents_per_acre)?;
-            scenario.terminal_cents_per_acre = marks.amounts();
-            marks.value_pair(a, b, &scenario)
-        })
+        self.quote_bands(a, b, terms, MappedQuote::Closing(product), low, high)
+    }
+
+    /// Vary one product on fixed paths. Validate the supplied scenario
+    /// before a trial can replace either price or its resolved marks.
+    pub fn quote_bands(
+        &self,
+        a: &StandPath,
+        b: &StandPath,
+        terms: &StandTerms,
+        quote: MappedQuote,
+        low: u64,
+        high: u64,
+    ) -> Result<Vec<StandPriceBand>, DcfError> {
+        self.value_pair(a, b, terms)?;
+        price_bands(low, high, |price| quote.value_at(a, b, terms, self, price))
     }
 }
 
@@ -732,40 +735,44 @@ pub fn compare_mapped(pairs: &[MappedPair<'_>]) -> Result<MappedComparison, DcfE
     evaluate_mapped(pairs, None)
 }
 
-/// Change one quote for every stand, keeping the other schedule fixed.
+/// Which schedules receive the trial price for a single product.
 #[derive(Clone, Copy, Debug)]
 pub enum MappedQuote {
     Removal(ProductClass),
     Closing(ProductClass),
+    /// Set both quotes to the same price. Their supplied values may differ.
+    Shared(ProductClass),
 }
 
 impl MappedQuote {
-    fn value_at(self, pair: &MappedPair<'_>, price: u64) -> Result<[StandValue; 2], DcfError> {
-        let replace = |prices: &mut [(ProductClass, u64)], product| {
+    fn value_at(
+        self,
+        a: &StandPath,
+        b: &StandPath,
+        terms: &StandTerms,
+        stock: &StockMarks,
+        price: u64,
+    ) -> Result<[StandValue; 2], DcfError> {
+        let replace = |prices: &mut [(ProductClass, u64)], product, schedule| {
             let (_, value) = prices
                 .iter_mut()
                 .find(|(p, _)| *p == product)
-                .ok_or_else(|| invalid(110, format!("missing {self:?} quote")))?;
+                .ok_or_else(|| invalid(110, format!("missing {schedule} quote for {product:?}")))?;
             *value = price;
             Ok::<_, DcfError>(())
         };
-        let mut terms = pair.terms.clone();
-        match self {
-            Self::Removal(product) => {
-                replace(&mut terms.cents_per_ccf, product)?;
-                pair.stock.value_pair(pair.a, pair.b, &terms)
-            }
-            Self::Closing(product) => {
-                let mut prices = pair.stock.prices.clone();
-                replace(&mut prices, product)?;
-                let marks = StockMarks::new(
-                    pair.stock.closing,
-                    &prices,
-                    pair.stock.non_timber_cents_per_acre,
-                )?;
-                terms.terminal_cents_per_acre = marks.amounts();
-                marks.value_pair(pair.a, pair.b, &terms)
-            }
+        let mut trial = terms.clone();
+        if let Self::Removal(product) | Self::Shared(product) = self {
+            replace(&mut trial.cents_per_ccf, product, "stumpage")?;
+        }
+        if let Self::Closing(product) | Self::Shared(product) = self {
+            let mut prices = stock.prices.clone();
+            replace(&mut prices, product, "closing stock")?;
+            let marks = StockMarks::new(stock.closing, &prices, stock.non_timber_cents_per_acre)?;
+            trial.terminal_cents_per_acre = marks.amounts();
+            marks.value_pair(a, b, &trial)
+        } else {
+            stock.value_pair(a, b, &trial)
         }
     }
 }
@@ -827,7 +834,7 @@ fn evaluate_mapped(
         let weight = gis_weight(&registry, pair.area)?;
         let values = match change {
             None => pair.stock.value_pair(a, pair.b, pair.terms),
-            Some((quote, cents)) => quote.value_at(pair, cents),
+            Some((quote, cents)) => quote.value_at(a, pair.b, pair.terms, pair.stock, cents),
         }?;
         for (sum, arm) in sums.iter_mut().zip(&values) {
             let DiscountBounds::Exact(bytes) = &arm.valuation.total().record.bounds else {
@@ -886,6 +893,7 @@ pub fn stand_price_bands(
         .iter()
         .position(|(p, _)| *p == product)
         .ok_or_else(|| invalid(110, format!("missing stumpage quote for {product:?}")))?;
+    value_stand_pair(a, b, terms)?;
     let mut scenario = terms.clone();
     price_bands(low, high, |price| {
         scenario.cents_per_ccf[index].1 = price;

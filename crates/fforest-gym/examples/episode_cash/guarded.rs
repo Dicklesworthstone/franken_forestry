@@ -87,7 +87,6 @@ pub(super) fn sell_up_to(
         fleet.map_or(ingress.commercial_quantity(), TruckCapacity::total_capacity),
     )?;
     let mut delivery_events = Vec::new();
-    let mut deliveries = 0;
     for (index, lot) in lots.iter().enumerate() {
         if remaining == 0 {
             break;
@@ -137,7 +136,6 @@ pub(super) fn sell_up_to(
             },
         });
         remaining -= shipped;
-        deliveries += 1;
     }
     let custody = replay_custody(
         ingress.state(),
@@ -151,6 +149,15 @@ pub(super) fn sell_up_to(
         DEFAULT_WORK_LIMIT,
     )?
     .into_next_state();
+    let accepted = custody.exits();
+    if accepted.len() > lots.len()
+        || accepted
+            .iter()
+            .any(|e| e.kind() != CustodyExitKind::Delivered)
+        || (fleet.is_none() && !custody.active_lots().is_empty())
+    {
+        return Err("expected only the scheduled deliveries from this harvest".into());
+    }
     let ctx = ContractContext {
         products: Some(&run.market.products),
         quantities: &run.market.units,
@@ -159,10 +166,13 @@ pub(super) fn sell_up_to(
     };
     let mut invoicing = Vec::new();
     let mut cash = Vec::new();
-    for (index, lot) in lots[..deliveries].iter().enumerate() {
-        let n = 200 + u8::try_from(index).unwrap() * 10;
+    for (index, (lot, exit)) in lots.iter().zip(accepted).enumerate() {
+        let n = 200 + u8::try_from(index)? * 10;
+        if exit.event() != id(n) || exit.lot().cohorts().iter().any(|c| c.origin() != lot.lot()) {
+            return Err("delivery does not match the original payment position".into());
+        }
         let terms = ContractTerms {
-            contract: ContractId::new(format!("guarded-sale-{index}")).unwrap(),
+            contract: ContractId::new(format!("guarded-sale-{index}"))?,
             world: world.clone(),
             form: SaleForm::Delivered,
             price: ContractPrice::Measured {
@@ -183,11 +193,11 @@ pub(super) fn sell_up_to(
             &DeliveryInvoicingRequest {
                 custody: &custody,
                 terms: &terms,
-                outlet: &NodeRef::new(lot.destination().outlet.as_str()).unwrap(),
+                outlet: &NodeRef::new(lot.destination().outlet.as_str())?,
                 outlet_evidence: &contract_proof(n + 3),
                 prior_events: &[],
                 invoices: &[DeliveryInvoiceInstruction {
-                    delivery_event: id(n),
+                    delivery_event: exit.event(),
                     invoice: id(n + 4),
                     event: id(n + 5),
                     issued_at: day(1),

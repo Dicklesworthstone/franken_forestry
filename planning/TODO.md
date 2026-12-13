@@ -87,8 +87,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
     the missing declarations on `ff-wp-09-zki.3` and `.4`. Record their
     actual registry and binary use. Link both to the inventory correction
     and link that correction to the verified cut it consumes. B3 passed again.
-  - [ ] Verify the repository checks against the committed tracker and confirm
-    the local branch mirror.
+  - [x] At `30ac6c9`, job `30150186026140406` passed all 21 static checks.
+    It found all 1,117 expected inputs and verified all 82 close reasons.
+    The receipt matched the 18 changed files and three verification inputs.
+    Confirmed release and the local `main` and `master` mirror. No push,
+    registered-host CI verdict, production capture or M1 activation.
 
 ## WP-00 follow-up coverage on 2026-12-12
 

@@ -229,11 +229,6 @@ pub fn register(args: &Invocation) -> Result<Value, Failure> {
     }
     let mut reg = open_registry(args, !dry_run)?;
     let q_arg = parse_question_arg(raw_question).map_err(Failure::from)?;
-    let known = if matches!(&q_arg, verbs::QuestionArg::Id(_)) {
-        verbs::registered_questions(&reg).map_err(Failure::from)?
-    } else {
-        BTreeMap::new()
-    };
     let rule = parse_rule_arg(raw_rule).map_err(Failure::from)?;
     let baseline = raw_baseline.map(|token| BaselineSpec::FromInputs(token.to_owned()));
     let procedure = procedure_from_env(caller.as_ref())?;
@@ -249,7 +244,7 @@ pub fn register(args: &Invocation) -> Result<Value, Failure> {
         info_set,
         status_p: None,
         dry_run,
-        known_questions: known,
+        known_questions: BTreeMap::new(),
     };
     // register retains the canonical question before appending. Rewriting
     // the advisory catalogue here could report failure after a durable commit.

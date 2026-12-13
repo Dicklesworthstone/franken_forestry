@@ -1275,13 +1275,13 @@ fn forecast_m0_adapters_call_verbs() {
     ];
 
     // 1. forecast register (--dry-run first, then live commit) exact P-8 byte parity with verbs::register.
-    let preview = || fforest_cli::with_test_env(&env_vars, || {
+    let preview = |question: &str| fforest_cli::with_test_env(&env_vars, || {
         invoke(
             &[
                 "forecast",
                 "register",
                 "--question",
-                &q_json,
+                question,
                 "--dist",
                 dist_json,
                 "--rule",
@@ -1298,7 +1298,7 @@ fn forecast_m0_adapters_call_verbs() {
     });
     // The library's in-memory trust configuration cannot authorize a new CLI reader.
     let before = reg.expected_head().unwrap();
-    let untrusted = preview();
+    let untrusted = preview(&q_json);
     assert_eq!(untrusted.exit, 3, "{}", untrusted.stderr);
     assert!(untrusted.stderr.contains("FFOREST-REF-224"));
     assert_eq!(reg.expected_head().unwrap(), before);
@@ -1308,7 +1308,7 @@ fn forecast_m0_adapters_call_verbs() {
         key_id.to_hex(),
     );
     fs::write(store_dir.join("witness_keys.toml"), keys_toml).unwrap();
-    let cli_reg_dry = preview();
+    let cli_reg_dry = preview(&q_json);
     assert_eq!(cli_reg_dry.exit, 0, "{}", cli_reg_dry.stderr);
     assert_eq!(reg.expected_head().unwrap(), before);
 
@@ -1377,10 +1377,14 @@ fn forecast_m0_adapters_call_verbs() {
     let preimage = store_dir.join("questions").join(format!("{id}.json"));
     let bytes = fs::read(&preimage).unwrap();
     fs::write(&preimage, b"[]").unwrap();
-    let damaged = commit(&id);
-    assert_eq!(damaged.exit, 8, "{}", damaged.stderr);
-    assert!(damaged.stderr.contains("FFOREST-REF-218"));
-    assert_eq!(reg.expected_head().unwrap(), head);
+    for question in [&id, &q_json] {
+        for damaged in [preview(question), commit(question)] {
+            assert_eq!(damaged.exit, 8, "{question}: {}", damaged.stderr);
+            assert!(damaged.stderr.contains("FFOREST-REF-218"));
+            assert_eq!(reg.expected_head().unwrap(), head);
+            assert_eq!(fs::read(&preimage).unwrap(), b"[]");
+        }
+    }
     fs::write(&preimage, &bytes).unwrap();
 
     // Reopen by ID with an unusable legacy cache. An idempotent retry

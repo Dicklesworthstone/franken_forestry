@@ -19,7 +19,7 @@ env = dict(os.environ, FFOREST_STORE=str(store))
 day = 86_400_000_000
 question = questions["ttpt"]
 checks = 0
-controls = 38
+controls = 41
 
 
 def tree():
@@ -172,8 +172,14 @@ preimage = store / "questions" / (inputs["question"] + ".json")
 preimage.rename(work / "held-question")
 preimage.write_text(questions["ppi"], encoding="utf-8")
 digest = tree()
-bad = register("persistence", q=inputs["question"], code=8)
-check("question_conflict", ["FFOREST-REF-218", digest], [bad["code"], tree()], head, inspect()["head"], 8)
+for step, spec, flags in [
+    ("question_conflict", inputs["question"], ()),
+    ("question_conflict_id_preview", inputs["question"], ("--dry-run",)),
+    ("question_conflict_json_preview", question, ("--dry-run",)),
+    ("question_conflict_json", question, ()),
+]:
+    bad = register("persistence", *flags, q=spec, code=8)
+    check(step, ["FFOREST-REF-218", digest], [bad["code"], tree()], head, inspect()["head"], 8)
 (work / "held-question").replace(preimage)
 cache = store / "forecast_questions.p8.json"
 cache.rename(work / "old-cache")

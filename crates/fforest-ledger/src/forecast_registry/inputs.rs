@@ -2,8 +2,9 @@
 use super::bootchain::{encode_info_set_file, info_set_digest};
 use super::snapshot_import::ImportedSnapshot;
 use fforest_core::canonical::{self, Canonical};
-use fforest_core::ids::{Digest32, InputManifestDigest, Sha256};
+use fforest_core::ids::{Digest32, InputManifestDigest, QuestionId, Sha256};
 use fforest_core::refusal::{REF_218, Refusal};
+use fforest_verify::forecast::{Question, question_id};
 use std::fs::{self, File};
 use std::io::{ErrorKind, Write};
 use std::path::Path;
@@ -27,15 +28,42 @@ pub(super) fn read(base: &Path, dir: &str, id: Digest32) -> Result<Option<Vec<u8
     fs::read(path).map(Some).map_err(|_| bad())
 }
 
+/// Callers must establish journal membership before using a file for ID lookup.
+pub(super) fn retained_question(base: &Path, id: QuestionId) -> Result<Option<Question>, Refusal> {
+    let Some(bytes) = read(base, "questions", id.0)? else {
+        return Ok(None);
+    };
+    let q = Question::from_p8(&bytes)?;
+    if question_id(&q) != id {
+        return Err(Refusal::at(REF_218, "forecast.question.digest").expect("218"));
+    }
+    Ok(Some(q))
+}
+
+/// A preview must reject the same conflicting bytes as publication. Absence
+/// is fine for new inputs. Only an exact match permits skipping the write.
+pub(super) fn already_retained(
+    base: &Path,
+    dir: &str,
+    id: Digest32,
+    bytes: &[u8],
+) -> Result<bool, Refusal> {
+    if bytes.len() > 16 * 1024 * 1024 {
+        return Err(bad());
+    }
+    match read(base, dir, id)? {
+        None => Ok(false),
+        Some(old) if old == bytes => Ok(true),
+        Some(_) => Err(bad()),
+    }
+}
+
 /// Publish before append. An interrupted writer can leave an unreferenced
 /// preimage, never a committed record depending on an unfinished file.
 pub(super) fn retain(base: &Path, dir: &str, id: Digest32, bytes: &[u8]) -> Result<(), Refusal> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
-    if bytes.len() > 16 * 1024 * 1024 {
-        return Err(bad());
-    }
-    if let Some(old) = read(base, dir, id)? {
-        return if old == bytes { Ok(()) } else { Err(bad()) };
+    if already_retained(base, dir, id, bytes)? {
+        return Ok(());
     }
     let parent = base.join(dir);
     fs::create_dir_all(&parent).map_err(|_| bad())?;

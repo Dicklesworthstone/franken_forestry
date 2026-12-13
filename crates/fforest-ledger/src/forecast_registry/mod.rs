@@ -96,8 +96,9 @@ pub struct RegistryRecordRef {
 pub struct RegistrationBatch {
     /// Records to commit in one durable batch (baselines and candidates together, INV-FCST-4).
     pub records: Vec<ForecastRecord>,
-    /// Optional question metadata (`QuestionId -> Question`) enabling `window == target` (218)
-    /// and `first_publication` availability checks (222) at registration time.
+    /// Metadata for new questions. For previously registered IDs, retained
+    /// metadata still enforces the target window and publication cutoff
+    /// when the caller leaves this map empty.
     pub questions: BTreeMap<QuestionId, Question>,
 }
 
@@ -482,6 +483,51 @@ impl FcstRegistry {
         })
     }
 
+    /// A missing caller entry must not disable a known publication cutoff.
+    /// Only look up retained files for IDs in the journal. An interrupted
+    /// writer can leave a file before the first registration.
+    fn registration_questions(
+        &self,
+        index: &Projection<FcstIndexProjection>,
+        ids: impl Iterator<Item = QuestionId>,
+        supplied: Option<&BTreeMap<QuestionId, Question>>,
+    ) -> Result<BTreeMap<QuestionId, Question>, Refusal> {
+        let mut questions = BTreeMap::new();
+        let mut missing = Vec::new();
+        for id in ids.collect::<BTreeSet<_>>() {
+            if let Some(q) = supplied.and_then(|known| known.get(&id)) {
+                if question_id(q) != id {
+                    return Err(Refusal::at(REF_218, "forecast.question.digest").expect("218"));
+                }
+                inputs::already_retained(self.base(), "questions", id.0, &q.p8_bytes())?;
+                questions.insert(id, q.clone());
+                continue;
+            }
+            let committed = index.query(|states| {
+                states
+                    .get(&CELL_FCST)
+                    .is_some_and(|s| s.by_question.contains_key(&id))
+            });
+            if !committed.value {
+                continue;
+            }
+            if let Some(q) = inputs::retained_question(self.base(), id)? {
+                questions.insert(id, q);
+            } else {
+                missing.push(id);
+            }
+        }
+        if !missing.is_empty() {
+            let mut legacy = verbs::load_store_questions(self.base())?;
+            for id in missing {
+                if let Some(q) = legacy.remove(&id) {
+                    questions.insert(id, q);
+                }
+            }
+        }
+        Ok(questions)
+    }
+
     /// Register a batch of forecasts (candidates + same-transaction baselines) atomically in
     /// `CELL-FCST` (BD-277, BD-278, BD-279).
     ///
@@ -512,14 +558,21 @@ impl FcstRegistry {
         let mut cas = CasStore::open(&self.base)
             .map_err(|_| Refusal::at(REF_218, "forecast.register.cas_open").expect("218"))?;
 
+        let index = self.build_index()?;
+        let questions = self.registration_questions(
+            &index,
+            batch.records.iter().map(|r| r.question),
+            Some(&batch.questions),
+        )?;
+
         // Step 1 (218) + Step 2 (239): encode canonically, check window == target if question given,
         // and verify predictive law + Dirac CAS basis + status_p.
         let mut encoded: Vec<(ForecastId, Vec<u8>, &ForecastRecord)> =
             Vec::with_capacity(batch.records.len());
         for rec in &batch.records {
             let bytes = encode_v2(rec)?;
-            if let Some(q) = batch.questions.get(&rec.question)
-                && (question_id(q) != rec.question || rec.window != q.target_window())
+            if let Some(q) = questions.get(&rec.question)
+                && rec.window != q.target_window()
             {
                 return Err(
                     Refusal::at(REF_218, "forecast.register.window_differs_from_target")
@@ -547,7 +600,7 @@ impl FcstRegistry {
                 );
             }
             // Availability & Strict: check BD-278's first_publication(question) over BD-880 imports.
-            if let Some(q) = batch.questions.get(&rec.question)
+            if let Some(q) = questions.get(&rec.question)
                 && let Some(first_pub) = snapshot_import::first_publication(self, q)?
             {
                 let available = first_pub.snapshot.published();
@@ -562,7 +615,6 @@ impl FcstRegistry {
 
         // Step 6: Idempotency by body bytes (ForecastId): if every ForecastId in this batch is
         // already committed in CELL-FCST, return the existing ForecastIds without appending.
-        let index = self.build_index()?;
         let all_already_present = index.query(|states| {
             states.get(&CELL_FCST).is_some_and(|s| {
                 encoded
@@ -584,10 +636,8 @@ impl FcstRegistry {
             )
             .expect("238"));
         }
-        for (_, _, rec) in &encoded {
-            if let Some(q) = batch.questions.get(&rec.question) {
-                inputs::retain(self.base(), "questions", rec.question.0, &q.p8_bytes())?;
-            }
+        for (id, q) in questions {
+            inputs::retain(self.base(), "questions", id.0, &q.p8_bytes())?;
         }
 
         // Step 7: Store all bodies in CAS durably, build single CELL-FCST batch (enforcing 235),

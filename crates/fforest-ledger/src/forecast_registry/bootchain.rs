@@ -751,6 +751,21 @@ pub fn import_observed(
         }
     }
 
+    // Verify metadata for the entire chain before retaining inputs or
+    // committing the first batch. Retries must check the same evidence.
+    let questions = reg.registration_questions(
+        &reg.build_index()?,
+        forecast_lines.iter().map(|fl| fl.sans_world.question),
+        opts.questions,
+    )?;
+    for fl in &forecast_lines {
+        if let Some(q) = questions.get(&fl.sans_world.question)
+            && q.target_window() != fl.sans_world.window
+        {
+            return Err(ref_218("bootchain.question_mismatch"));
+        }
+    }
+
     // All structural / cryptographic checks (Steps 1–5) passed.
     // Step 6 & CAS retention: store every line's raw bytes and every info/<hex>.json file in CAS.
     let mut cas = CasStore::open(reg.base())
@@ -843,10 +858,7 @@ pub fn import_observed(
 
             // INV-FCST-1: Strict compares against valid.lo (= window.lo) and first_publication (if imported);
             // Availability compares against first_publication.published.lo (if already imported).
-            let maybe_q = opts
-                .questions
-                .and_then(|qs| qs.get(&fl.sans_world.question));
-            let first_pub = match maybe_q {
+            let first_pub = match questions.get(&fl.sans_world.question) {
                 Some(q) => first_publication(reg, q)?,
                 None => None,
             };
@@ -976,12 +988,7 @@ pub fn import_observed(
 
         let mut batch_imported: Vec<ImportedBootForecast> = Vec::with_capacity(prepared.len());
         for (fl, covering, fid, v2_bytes, full_rec) in prepared {
-            if let Some(q) = opts.questions.and_then(|qs| qs.get(&full_rec.question)) {
-                if fforest_verify::forecast::question_id(q) != full_rec.question
-                    || q.target_window() != full_rec.window
-                {
-                    return Err(ref_218("bootchain.question_mismatch"));
-                }
+            if let Some(q) = questions.get(&full_rec.question) {
                 super::inputs::retain(reg.base(), "questions", full_rec.question.0, &q.p8_bytes())?;
             }
             let v2_obj = cas
@@ -1644,6 +1651,46 @@ mod tests {
         assert_eq!(regs[1].record.baselines, vec![regs[0].id]);
         assert_eq!(regs[3].record.baselines, vec![regs[2].id]);
         assert!(regs[3].record.status_p.is_some());
+    }
+
+    #[test]
+    fn import_checks_later_question_before_first_batch_and_on_retry() {
+        let dir = ScratchDir::new("import-question");
+        let mut reg = open_public_registry(&dir.0.join("store"));
+        let chain = dir.0.join("chain");
+        let (_, price, auction, _) = build_two_batch_chain(&mut reg, chain.clone());
+        let head = reg.expected_head().unwrap();
+        let id = question_id(&auction);
+        let mut questions = BTreeMap::from([(question_id(&price), price.clone()), (id, price)]);
+        let opts = BootImportOptions {
+            questions: Some(&questions),
+            archive: None,
+        };
+        let err = import(&mut reg, &chain, head, &opts).unwrap_err();
+        assert_eq!(err.code(), REF_218);
+        assert_eq!(reg.expected_head().unwrap(), head);
+        assert!(!reg.base().join("questions").exists());
+
+        questions.insert(id, auction);
+        let opts = BootImportOptions {
+            questions: Some(&questions),
+            archive: None,
+        };
+        let report = import(&mut reg, &chain, head, &opts).unwrap();
+        assert_eq!(report.imported.len(), 4);
+        let after = reg.expected_head().unwrap();
+        let retry = BootImportOptions::default();
+        let report = import(&mut reg, &chain, after, &retry).unwrap();
+        assert_eq!(report.already_present.len(), 4);
+        let path = reg
+            .base()
+            .join("questions")
+            .join(format!("{}.json", id.0.to_hex()));
+        fs::write(&path, b"[]").unwrap();
+        let err = import(&mut reg, &chain, after, &retry).unwrap_err();
+        assert_eq!(err.code(), REF_218);
+        assert_eq!(reg.expected_head().unwrap(), after);
+        assert_eq!(fs::read(path).unwrap(), b"[]");
     }
 
     #[test]

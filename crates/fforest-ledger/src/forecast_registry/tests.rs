@@ -552,6 +552,42 @@ fn register_idempotent_same_bytes() {
 }
 
 #[test]
+fn register_question_batch_retry_detects_conflicting_bytes() {
+    let dir = ScratchDir::new("bd277-conflict");
+    let mut reg = open_reg(&dir, public_real_world());
+    let q = ttpt_question();
+    let id = question_id(&q);
+    let (base, cand) = make_candidate_and_baseline(
+        &reg,
+        &q,
+        RegistrationRule::Availability,
+        32.0,
+        InputManifestDigest(d(3)),
+    );
+    let batch = RegistrationBatch {
+        records: vec![base, cand],
+        questions: BTreeMap::from([(id, q.clone())]),
+    };
+    let h0 = reg.expected_head().unwrap();
+    let first = reg.register(batch.clone(), h0).unwrap();
+    let head = reg.expected_head().unwrap();
+    let path = reg
+        .base()
+        .join("questions")
+        .join(format!("{}.json", id.0.to_hex()));
+    let mut other = q.clone();
+    other.series = SeriesId("another-series".into());
+    fs::write(&path, other.p8_bytes()).unwrap();
+    let err = reg.register(batch.clone(), head).unwrap_err();
+    assert_eq!(err.code(), REF_218);
+    assert_eq!(reg.expected_head().unwrap(), head);
+    assert_eq!(fs::read(&path).unwrap(), other.p8_bytes());
+    fs::write(path, q.p8_bytes()).unwrap();
+    assert_eq!(reg.register(batch, head).unwrap(), first);
+    assert_eq!(reg.expected_head().unwrap(), head);
+}
+
+#[test]
 fn changed_view_is_new_forecast() {
     let dir = ScratchDir::new("bd277-changed-view");
     let mut reg = open_reg(&dir, public_real_world());
@@ -1311,19 +1347,41 @@ fn bd278_register_rules_222_cases() {
             InputManifestDigest(d(0x12)),
         );
         let h = reg.expected_head().unwrap();
-        let err = reg
-            .register(
-                RegistrationBatch {
-                    records: vec![b_p, c_p],
-                    questions: BTreeMap::from([(question_id(&q), q.clone())]),
-                },
-                h,
-            )
-            .unwrap_err();
-        assert_eq!(err.code(), REF_222);
-        assert_eq!(err.exit().0, 3);
-        assert_eq!(reg.expected_head().unwrap(), h);
+        // Omitting metadata cannot undo an already known publication cutoff.
+        for questions in [
+            BTreeMap::from([(question_id(&q), q.clone())]),
+            BTreeMap::new(),
+        ] {
+            let batch = RegistrationBatch {
+                records: vec![b_p.clone(), c_p.clone()],
+                questions,
+            };
+            let err = reg.register(batch, h).unwrap_err();
+            assert_eq!(err.code(), REF_222);
+            assert_eq!(err.exit().0, 3);
+            assert_eq!(reg.expected_head().unwrap(), h);
+        }
     }
+
+    // A store predating per-question files can still supply the cutoff.
+    let head = reg.expected_head().unwrap();
+    super::verbs::save_store_questions(reg.base(), &BTreeMap::from([(question_id(&q), q.clone())]))
+        .unwrap();
+    fs::rename(reg.base().join("questions"), reg.base().join("held")).unwrap();
+    let (base, cand) = make_candidate_and_baseline(
+        &reg,
+        &q,
+        RegistrationRule::Availability,
+        34.0,
+        InputManifestDigest(d(0x12)),
+    );
+    let batch = RegistrationBatch {
+        records: vec![base, cand],
+        questions: BTreeMap::new(),
+    };
+    assert_eq!(reg.register(batch, head).unwrap_err().code(), REF_222);
+    assert_eq!(reg.expected_head().unwrap(), head);
+    assert!(!reg.base().join("questions").exists());
 
     // late_discovered_publication_excluded_222: registration admitted before import,
     // whose snapshot later shows available.lo <= recorded.hi -> counts() == false!

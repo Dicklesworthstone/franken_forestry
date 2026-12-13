@@ -92,10 +92,15 @@ pub fn resolve_question_arg(
 ) -> Result<Question, Refusal> {
     match arg {
         QuestionArg::Spec(q) => Ok(q.clone()),
-        QuestionArg::Id(id) => known
-            .get(id)
-            .cloned()
-            .ok_or_else(|| ref_110("forecast.question.unknown_id")),
+        QuestionArg::Id(id) => {
+            let q = known
+                .get(id)
+                .ok_or_else(|| ref_110("forecast.question.unknown_id"))?;
+            if question_id(q) != *id {
+                return Err(ref_218("forecast.question.digest"));
+            }
+            Ok(q.clone())
+        }
     }
 }
 
@@ -105,12 +110,7 @@ pub fn series_for_question_arg(
     arg: &QuestionArg,
     known: &BTreeMap<QuestionId, Question>,
 ) -> SeriesId {
-    match arg {
-        QuestionArg::Spec(q) => q.series.clone(),
-        QuestionArg::Id(id) => known
-            .get(id)
-            .map_or_else(|| SeriesId("series".into()), |q| q.series.clone()),
-    }
+    resolve_question_arg(arg, known).map_or_else(|_| SeriesId("series".into()), |q| q.series)
 }
 
 /// Parse `--dist <f>` as a canonical §10.6 `Representation`. Bare numbers, bare projections,
@@ -192,8 +192,7 @@ pub fn parse_baseline_token(
 
 // ------------------------------------------------------------------------------------------------ Advisory Store Sidecars for CLI Wiring
 
-/// Load advisory `Question` metadata cached under `<store>/forecast_questions.p8.json` (used by
-/// the CLI binary when `--question <64-hex>` or `due`/`ledger` needs full `Question` targets).
+/// Load the legacy question list. Use [`registered_questions`] for a journal-backed read.
 pub fn load_store_questions(base: &Path) -> Result<BTreeMap<QuestionId, Question>, Refusal> {
     let path = base.join("forecast_questions.p8.json");
     if !path.is_file() {
@@ -216,7 +215,8 @@ pub fn load_store_questions(base: &Path) -> Result<BTreeMap<QuestionId, Question
 /// is advisory. Corrupt canonical preimages are never masked by that cache.
 pub fn registered_questions(reg: &FcstRegistry) -> Result<BTreeMap<QuestionId, Question>, Refusal> {
     let cached = load_store_questions(reg.base());
-    let mut known = cached.as_ref().cloned().unwrap_or_default();
+    let cache_failed = cached.is_err();
+    let mut known = cached.unwrap_or_default();
     let committed = reg
         .build_index()?
         .query(|states| {
@@ -227,13 +227,9 @@ pub fn registered_questions(reg: &FcstRegistry) -> Result<BTreeMap<QuestionId, Q
         })
         .value;
     for id in committed {
-        if let Some(bytes) = super::inputs::read(reg.base(), "questions", id.0)? {
-            let q = Question::from_p8(&bytes)?;
-            if question_id(&q) != id {
-                return Err(ref_218("forecast.question.digest"));
-            }
+        if let Some(q) = super::inputs::retained_question(reg.base(), id)? {
             known.insert(id, q);
-        } else if cached.is_err() {
+        } else if cache_failed {
             return Err(ref_218("forecast.question.missing_preimage"));
         }
     }
@@ -309,6 +305,8 @@ pub struct RegisterRequest {
     pub info_set: InputManifestDigest,
     pub status_p: Option<Vec<(AuctionStatus, Ratio)>>,
     pub dry_run: bool,
+    /// Optional metadata for registration by ID. Missing entries are looked
+    /// up in the committed registry and the legacy question list.
     pub known_questions: BTreeMap<QuestionId, Question>,
 }
 
@@ -357,11 +355,7 @@ pub fn register(
         return Err(Refusal::at(REF_235, "forecast.register.missing_principal").expect("235"));
     };
 
-    // Resolve question spec & QuestionId.
-    let (qid, maybe_q) = match &req.question {
-        QuestionArg::Spec(q) => (question_id(q), Some(q.clone())),
-        QuestionArg::Id(id) => (*id, req.known_questions.get(id).cloned()),
-    };
+    let qid = question_id_of(&req.question);
 
     // A concurrent import, registration or study change invalidates this selection.
     let Some(head) = reg
@@ -403,7 +397,14 @@ pub fn register(
         }
     };
 
-    let question = maybe_q.ok_or_else(|| ref_110("forecast.register.unknown_question_metadata"))?;
+    // A retained file alone may belong to an interrupted first registration.
+    // Only the journal or an explicit catalogue can supply an ID lookup.
+    let question = match &req.question {
+        QuestionArg::Id(id) if !req.known_questions.contains_key(id) => registered_questions(reg)?
+            .remove(id)
+            .ok_or_else(|| ref_110("forecast.register.unknown_question_metadata"))?,
+        _ => resolve_question_arg(&req.question, &req.known_questions)?,
+    };
 
     // 3. 239 predictive law (bare number / zero-scale / invalid shape)
     let (dist, dist_digest) = parse_dist_arg(&req.dist_json)?;
@@ -506,6 +507,7 @@ pub fn register(
         .expect("238"));
     }
     if req.dry_run {
+        super::inputs::already_retained(reg.base(), "questions", qid.0, &question.p8_bytes())?;
         let journal = reg.open_fcst_journal()?;
         let anchor = journal.anchor().map_err(map_store_err_to_refusal)?;
         let manifest = witness::head_manifest(&anchor);
@@ -1330,6 +1332,49 @@ mod tests {
         let v2 = canonical::decode(&out2).unwrap();
         assert_eq!(v1.get("id"), v2.get("id"));
         assert_eq!(v1.get("question"), v2.get("question"));
+    }
+
+    #[test]
+    fn register_question_rejects_miskeyed_metadata_before_writing() {
+        let dir = ScratchDir::new("q-wrong-key");
+        let (mut reg, q1, q2) = setup_registry(&dir.0);
+        // Both questions are rostered. With the wrong lookup, a valid price
+        // forecast could otherwise be appended for an auction request.
+        let id = question_id(&q2);
+        let mut req = base_req(&q2);
+        req.question = QuestionArg::Id(id);
+        req.known_questions.insert(id, q1.clone());
+        let head = reg.expected_head().unwrap();
+        for dry_run in [false, true] {
+            req.dry_run = dry_run;
+            let result = register(&mut reg, &req, Some(agent_caller()));
+            assert_eq!(reg.expected_head().unwrap(), head);
+            let saved = super::super::inputs::read(reg.base(), "questions", id.0).unwrap();
+            assert!(saved.is_none());
+            assert_eq!(result.unwrap_err().code(), REF_218);
+        }
+        let err = resolve_question_arg(&req.question, &req.known_questions).unwrap_err();
+        assert_eq!(err.code(), REF_218);
+        register(&mut reg, &base_req(&q1), Some(agent_caller())).unwrap();
+    }
+
+    #[test]
+    fn register_question_by_id_recovers_only_committed_metadata() {
+        let dir = ScratchDir::new("q-recovery");
+        let (mut reg, q1, _) = setup_registry(&dir.0);
+        let id = question_id(&q1);
+        let mut req = base_req(&q1);
+        req.question = QuestionArg::Id(id);
+        req.known_questions.clear();
+        // An interrupted write can leave a valid file before the first append.
+        super::super::inputs::retain(reg.base(), "questions", id.0, &q1.p8_bytes()).unwrap();
+        let err = register(&mut reg, &req, Some(agent_caller())).unwrap_err();
+        assert_eq!(err.code(), REF_110);
+        let first = register(&mut reg, &base_req(&q1), Some(agent_caller())).unwrap();
+        let head = reg.expected_head().unwrap();
+        let retry = register(&mut reg, &req, Some(agent_caller())).unwrap();
+        assert_eq!(retry, first);
+        assert_eq!(reg.expected_head().unwrap(), head);
     }
 
     #[test]

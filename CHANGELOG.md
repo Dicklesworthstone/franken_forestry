@@ -43,8 +43,15 @@ subsequent entries track implementation commits on `main` (there are no versione
 
 `forecast register` no longer rewrites the legacy question catalogue
 after committing. This prevents a cache write error from making a
-successful registration look like a failure. The registry still checks
-the question against its committed identity.
+successful registration look like a failure. The library can recover
+the question by ID without a caller-supplied catalogue. Previews and
+commits reject conflicting question bytes. Bootstrap import checks
+question bindings before its first batch.
+
+An omitted question map no longer skips the publication cutoff for
+known questions. If an earlier release cannot be checked, registration
+refuses with 218. A duplicate import also checks the stored publisher
+file before returning or requesting a witness.
 
 ### Use one timber price at harvest and at the horizon (2026-12-13)
 

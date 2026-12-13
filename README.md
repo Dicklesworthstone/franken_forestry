@@ -1392,6 +1392,13 @@ interval one civil year earlier. `--baseline reference:ID` needs the named insti
 FMT-FCST-2 publication. An absent or ambiguous comparator returns 224. A preview computes the
 prospective IDs without writing. The same IDs require the same head, inputs and clock.
 
+You can retry with the 64-character question ID from a successful registration.
+The registry recovers the saved question even if the old question list is unavailable.
+If the saved bytes conflict with the question, both `--dry-run` and a live registration
+return 218. An unreadable publisher file that could establish an earlier publication
+also returns 218. Restore the original file before retrying. A registration at or after
+the verified publication cutoff returns 222.
+
 After restart, `forecast ledger` checks retained input membership against the original registration.
 Missing evidence gives 225 and corrupt input bytes give 218. For an unresolved auction without proven
 lot timing, `forecast due` reports null for both the deadline and overdue flag. Older records are

@@ -35,8 +35,9 @@ read inspection, role-gated witness anchoring (`anchor`), and signature-verified
 resolution with `--dry-run`/`--confirm`, and read-time witness-joined ledger listing (`forecast *`;
 BD-289). Forecast registration retains canonical question bytes before
 appending to the journal. On reopen, registration by ID, ledger and
-resolution read those bytes. A damaged committed question refuses with
-218 even when the legacy catalogue is valid. The CLI can read legacy
+resolution read those bytes. Registration by ID and by JSON both
+refuse 218 on conflicting saved question bytes, including during
+`--dry-run` and even when the legacy catalogue is valid. The CLI can read legacy
 entries but does not rewrite the catalogue on registration.
 
 Claim and units

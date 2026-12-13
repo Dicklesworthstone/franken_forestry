@@ -280,6 +280,15 @@ These are disposable derived bytes, not a new authoritative ledger format.
   questions are retained under `questions/<QuestionId>.json` before append. Reads validate their identities
   and can fall back to the legacy question list. A crash can leave unreferenced inputs. Readers never
   treat these as registrations. Unproven auction chronology yields null deadline and overdue fields.
+- Registration previews, retries and bootstrap imports check question identities and reject conflicting
+  bytes with 218. Bootstrap import checks all supplied question bindings used by the chain before its
+  first batch. Omission of a caller map leaves the target and timing checks in force for questions
+  recovered from the journal or legacy list. Low-level batches can still lack metadata for a new ID.
+- First publication checks releases from the same source in order of publication lower bound and
+  SnapshotId. It verifies the stored publisher bytes against the snapshot SHA-256 up to and including
+  the first covering release. An unverifiable candidate refuses 218. A later damaged publisher file
+  cannot move an established earlier cutoff. A repeat import verifies the stored bytes before
+  returning or requesting a witness.
 
 ### M0 ledger CLI backing functions (BD-070)
 

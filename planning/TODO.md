@@ -3,6 +3,55 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Forecast input eligibility on 2026-12-13
+
+- [x] Trace bootstrap SHA-256 lookup, duplicate imports and eligibility.
+  Mark **ff-wp-08-w8c.10** in progress and check its prerequisites.
+- [ ] Reproduce a four-line import with duplicate input releases and a
+  missing publisher object. Remove the input after import and check eligibility.
+- [ ] Use the original registration sequence for retries. Verify each distinct
+  referenced object. Preserve unknown, ambiguous and unrelated input handling.
+- [ ] Restore the input, check the journal, add a later duplicate, retry and
+  check eligibility again. Retain regression, lint and suite results.
+
+## Forecast publication evidence on 2026-12-13
+
+- [x] Trace G-FCST-1 through the coverage filter. Mark **ff-wp-08-w8c.9**
+  in progress. Distinguish a failed CAS read from opaque publisher bytes.
+- [x] Check same-source releases in publication order. Verify SHA-256
+  before accepting coverage or reusing a snapshot witness. Stop at the
+  first covering release. Keep the legacy list usable before first registration.
+- [ ] Remove the earlier of two releases from a private fixture. Check
+  a registration between releases, an unrelated source and a repeat import.
+- [ ] Verify refusal 218, the unchanged head and refusal 222 after
+  restoring the original bytes. Run the affected suites and retain evidence.
+
+## Forecast question identity on 2026-12-13
+
+- [x] Review the shared-price calculation, forecast retry and their callers
+  at `20ec721`. Check ready work and mark **ff-wp-08-w8c.8** in progress.
+- [x] Reproduce the JSON preview, wrong caller map, ID-only retry and
+  conflicting batch retry failures. A wrong map advanced head 2 to 4.
+- [x] Omit the map on a later batch after a covering publication.
+  Confirm that the old code admitted both records.
+- [x] Check both publication boundaries with and without a caller map.
+  Validate all bootchain questions before writing the first batch.
+  All 342 ledger unit tests passed at `075dc2d`.
+- [x] Verify the question before preview or publication. Keep principal,
+  study and legacy reads intact. Ignore files left before a journal append.
+- [ ] Exercise both question forms and both modes, check bytes and journal
+  head on refusal, then recover by ID without a caller map.
+- [x] Fix the redundant unit expression Clippy reported in the concurrent
+  publication branch. Strict CLI and ledger Clippy passed on `8e8e769`.
+  Compare 147 files with the worker receipt.
+- [x] Run 90 Week 1 tests, 11 bootstrap and 13 capture controls on a
+  complete source export of `8e8e769`. The initial partial export lacked
+  the selection document and registry fixtures. All passed on the full export.
+- [x] Repeat the M0 inventory and its ten tests. Dispatch remains 57/59.
+  Twelve of 24 planned gates have slots and six have exports.
+- [ ] Run ledger and CLI tests, strict lint, offline process controls and
+  static checks. Retain the outputs and verify Beads dependencies and evidence.
+
 ## Forecast registration retry on 2026-12-13
 
 - [x] Trace register, ledger and resolve from the merged handler through

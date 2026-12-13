@@ -8,8 +8,8 @@ use super::snapshot_import::{
     LocalGitReceiveSubmitter, StagedSnapshotBundle, WitnessOutage, first_publication,
     import_snapshot, snapshot, snapshot_index,
 };
-use super::{FcstRegistry, RegistrationBatch};
 use super::verbs::{self, DueRequest, LedgerRequest, ResolveRequest};
+use super::{FcstRegistry, RegistrationBatch};
 use crate::cas::CasStore;
 use crate::ledger::store::{CommitPoint, StorageModel, StoreOptions};
 use crate::ledger::{LedgerRecord, RecordKind};
@@ -1984,6 +1984,14 @@ fn bd281_resolution_georgia_restatement_void_and_guards() {
     assert_eq!(decoded_claim.time.available, s0_pub);
     assert_eq!(decoded_claim.evidence(), &EvidenceClass::Measured);
     verify_outcome_claim_origin(&decoded_claim, sid_s0).unwrap();
+    let mut wrong_origin = decoded_claim;
+    wrong_origin.origin = human_owner();
+    assert_eq!(
+        verify_outcome_claim_origin(&wrong_origin, sid_s0)
+            .unwrap_err()
+            .code(),
+        REF_256
+    );
 
     // idempotent_resolve: second call returns same record digest and appends nothing.
     let h_after_first = reg.expected_head().unwrap();
@@ -2616,6 +2624,46 @@ fn bd281_ambiguous_or_redacted_outcome_never_gets_a_confirmation() {
         assert_eq!(reg.expected_head().unwrap(), head);
         assert!(reg.open_claim_journal().unwrap().head().unwrap().is_none());
     }
+}
+
+#[test]
+fn bd281_resolution_requires_the_forecast_measurand() {
+    check_unmeasured(&[Some(31)], |row| {
+        row.product.measurand.method = MethodEditionId::new("other-price-v2").unwrap();
+    });
+}
+
+#[test]
+fn bd281_resolution_requires_a_mirror_row() {
+    check_unmeasured(&[Some(31)], |row| row.origin = model_author());
+}
+
+#[test]
+fn bd281_resolution_checks_revisions_before_publishing_the_first_claim() {
+    check_unmeasured(&[Some(31), Some(32)], |row| {
+        if row.value == Some(ExactQty::new(32, 0, MeasUnit(1))) {
+            row.origin = human_owner();
+        }
+    });
+}
+
+fn check_unmeasured(values: &[Option<i128>], edit: impl Fn(&mut SnapshotOutcomeRow)) {
+    let dir = ScratchDir::new("wrong-observation");
+    let (mut reg, question) = resolution_rows(&dir, values, |rows| edit(&mut rows[0]));
+    let before = reg.expected_head().unwrap();
+    let req = ResolveRequest {
+        question,
+        dry_run: true,
+        confirm: None,
+    };
+    let preview = verbs::resolve(&mut reg, &req);
+    let commit = resolve(&mut reg, &req.question, before);
+    assert_eq!(
+        [preview.err(), commit.err()].map(|e| e.map(|err| err.code())),
+        [Some(REF_256); 2]
+    );
+    assert_eq!(reg.expected_head().unwrap(), before);
+    assert!(reg.open_claim_journal().unwrap().head().unwrap().is_none());
 }
 
 #[test]

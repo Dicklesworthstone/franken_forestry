@@ -18,10 +18,22 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Correct the unregistered source in the first test fixture. The second
   focused run passed all 80 registry tests and the CLI adapter test on ts1
   in job `30151538806620969`. Same-job recovery confirmed exit 0.
-- [ ] Verify the original failures against `17f47fd` with only tests changed.
+- [x] Run the same nine resolution tests on `17f47fd` with only the test
+  module overlaid. Eight failed in job `30151538806620997`. The two void
+  retries advanced heads 6 to 7 and 14 to 15. Two scored records stayed due.
+- [x] Review the changes and test `d8a39ed` on ts1. All nine cases passed
+  within 518 passing tests across 32 CLI and ledger targets. Same-job
+  recovery confirmed exit 0 for `30151538806620978` and 101 for the
+  comparison. The 1,000-seed protocol below was excluded on this revision.
+- [x] Compare the observation checks in baseline selection and resolution.
+  At `d8a39ed` job `30151538806621005` accepted a different method and a
+  model-authored row. An invalid later revision reached 270. Three new
+  tests failed and the Georgia example passed. Recovery confirmed exit 101.
+- [ ] Verify refusal 256 before either journal changes. Check a claim
+  carrying an owner identity in place of a mirror.
 - [ ] Run the six new restart checks through the compiled CLI, including
   stale confirmation, a new clock and a byte-for-byte store comparison.
-- [ ] Review the fixes, run the CLI and ledger tests and strict lint.
+- [ ] Run strict Clippy on both packages and compare the received files.
 - [ ] Retain results, update Beads, validate the graph and run static checks.
 
 ## Forecast input eligibility on 2026-12-13

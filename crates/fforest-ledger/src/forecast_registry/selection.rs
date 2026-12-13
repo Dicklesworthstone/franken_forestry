@@ -8,7 +8,7 @@ use super::{
 use crate::cas::CasStore;
 use fforest_claim::claim::representation::Representation;
 use fforest_core::canonical::{Canonical, obj};
-use fforest_core::data_contract::{RowState, admits_measured_outcome};
+use fforest_core::data_contract::RowState;
 use fforest_core::ids::{BaselineId, InstitutionId, Principal};
 use fforest_core::refusal::{REF_218, REF_224, Refusal};
 use fforest_core::time::{CivilDate, ForestTime};
@@ -117,14 +117,8 @@ pub(super) fn select(
             {
                 continue;
             }
-            if row.product.source_key != spec.source_key
-                || row.product.measurand != candidate.estimand
-                || !matches!(row.origin, Principal::Human { ref role, .. }
-                    if role.as_str() == super::snapshot_import::MIRROR_ROLE)
-                || admits_measured_outcome(&row.product).is_err()
-            {
-                return Err(missing());
-            }
+            row.require_observation(&spec.source_key, candidate)
+                .map_err(|_| missing())?;
             if row.row_state != RowState::Emitted {
                 continue;
             }

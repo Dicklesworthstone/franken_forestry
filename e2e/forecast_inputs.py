@@ -52,7 +52,8 @@ def check(step, expected, observed, before, after, code=0, **evidence):
     if not step.endswith("_stored") and before != after:
         raise AssertionError((step, "unexpected mutation", before, after))
     row = dict(ts=datetime.datetime.now(datetime.timezone.utc).isoformat(),
-               bead="ff-wp-08-w8c.4", step=step, expected=expected, observed=observed,
+               bead="ff-wp-08-w8c.11" if step.startswith("resolve_") else "ff-wp-08-w8c.4",
+               step=step, expected=expected, observed=observed,
                before=before, after=after, exit_code=code,
                input_sha256=hashlib.sha256((step + sources + specs).encode()).hexdigest(),
                verdict="pass" if expected == observed else "fail", **evidence)

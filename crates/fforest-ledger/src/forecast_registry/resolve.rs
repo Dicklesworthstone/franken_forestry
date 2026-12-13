@@ -15,7 +15,9 @@
 //! }
 //! ```
 
-use super::snapshot_import::{ImportedSnapshot, first_publication, list_imported_snapshots};
+use super::snapshot_import::{
+    ImportedSnapshot, MIRROR_ROLE, first_publication, list_imported_snapshots,
+};
 use super::{FcstRegistry, decode_registration_body, map_store_err_to_refusal};
 use crate::cas::CasStore;
 use crate::ledger::store::CommitPoint;
@@ -79,8 +81,34 @@ pub struct SnapshotOutcomeRow {
     pub value: Option<ExactQty>,
     pub auction_status: Option<AuctionStatus>,
     pub auction_price: Option<ExactQty>,
-    /// Origin principal recorded by the mirror adapter (`Principal::Agent` always refuses `256`).
+    /// The row must also come from a mirror, even when the envelope is valid.
     pub origin: Principal,
+}
+
+fn require_mirror(origin: &Principal) -> Result<(), Refusal> {
+    match origin {
+        Principal::Human { role, .. } if role.as_str() == MIRROR_ROLE => Ok(()),
+        _ => Err(Refusal::at(REF_256, "resolve.non_mirror_origin").expect("256")),
+    }
+}
+
+impl SnapshotOutcomeRow {
+    /// INV-DATA-4 applies both to historical baseline inputs and to outcomes.
+    /// A matching series and date alone do not establish what was measured.
+    pub(super) fn require_observation(
+        &self,
+        source: &str,
+        forecast: &ForecastRecord,
+    ) -> Result<(), Refusal> {
+        require_mirror(&self.origin)?;
+        if self.product.source_key != source {
+            return Err(Refusal::at(REF_256, "resolve.source_key_mismatch").expect("256"));
+        }
+        if self.product.measurand != forecast.estimand {
+            return Err(Refusal::at(REF_256, "resolve.measurand_mismatch").expect("256"));
+        }
+        admits_measured_outcome(&self.product)
+    }
 }
 
 impl Canonical for SnapshotOutcomeRow {
@@ -384,7 +412,7 @@ pub(super) fn prepare_resolution(
                     .stale(stale)
                     .expect("distinct stale digests")
                     .role_required(
-                        RoleId("fforest-mirror".into()),
+                        RoleId(MIRROR_ROLE.into()),
                         VerbId("data resolver snapshot".into()),
                     )
                     .expect("valid mirror role requirement")
@@ -408,11 +436,9 @@ pub(super) fn prepare_resolution(
 }
 
 /// Validate a supplied outcome claim's origin and provenance against a mirrored snapshot
-/// (returns `FFOREST-REF-256` on `Principal::Agent` or missing snapshot provenance, BD-281/BD-287).
+/// (returns `FFOREST-REF-256` on a non-mirror origin or missing snapshot provenance, BD-281/BD-287).
 pub fn verify_outcome_claim_origin(claim: &Claim, snapshot_id: SnapshotId) -> Result<(), Refusal> {
-    if matches!(claim.origin, Principal::Agent { .. }) {
-        return Err(Refusal::at(REF_256, "resolve.agent_origin").expect("owned refusal 256"));
-    }
+    require_mirror(&claim.origin)?;
     if claim.provenance.transform() != snapshot_id.0 {
         return Err(
             Refusal::at(REF_256, "resolve.unmirrored_provenance").expect("owned refusal 256")
@@ -445,14 +471,7 @@ fn build_resolution(
         return Err(corrupt("resolve.ambiguous_series_row"));
     }
 
-    // Step 6: G-DATA-OBS check (256) on origin, source_key, and OutcomeProductRecord.
-    if matches!(row.origin, Principal::Agent { .. }) {
-        return Err(Refusal::at(REF_256, "resolve.agent_supplied_outcome").expect("256"));
-    }
-    if row.product.source_key != question.source.as_str() {
-        return Err(Refusal::at(REF_256, "resolve.source_key_mismatch").expect("256"));
-    }
-    admits_measured_outcome(&row.product)?;
+    row.require_observation(question.source.as_str(), forecast)?;
 
     let qid = question_id(question);
     if row.row_state == RowState::Redacted {

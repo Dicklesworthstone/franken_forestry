@@ -41,7 +41,9 @@ subsequent entries track implementation commits on `main` (there are no versione
 
 ### Retry a forecast resolution without duplicating it (2026-12-13)
 
-Resolution previews now check the same outcome rows as commits. Retrying
+Resolution previews now check the same outcome rows as commits. A row
+from outside the mirror role or measuring another quantity, method or
+basis returns 256 before either journal changes. Retrying
 a withdrawn or unobservable outcome keeps the original record. A scored
 revision clears the due list entry. When several revisions arrive together,
 each outcome claim now records its own journal position. Missing resolution

@@ -294,7 +294,10 @@ These are disposable derived bytes, not a new authoritative ledger format.
   the first covering release. An unverifiable candidate refuses 218. A later damaged publisher file
   cannot move an established earlier cutoff. A repeat import verifies the stored bytes before
   returning or requesting a witness.
-- Resolution preview and commit validate the same selected outcome and pending revisions. A missing
+- Resolution preview and commit validate the same selected outcome and pending revisions. A row
+  must have a mirror origin and measure the registered quantity with the same method and bases.
+  A mismatch refuses 256 before either journal changes. Baseline selection applies this check to
+  historical rows and keeps its missing-baseline refusal 224. A missing
   value or redacted row refuses 258. Conflicting rows for the same series and interval refuse 218.
   Retries reuse the original claim and resolution, including a `Void`. Each new resolution cites
   its own claim records. A scored `Restated(k)` settles the question in both due and ledger.

@@ -1023,27 +1023,39 @@ For example, these three fixed-area points include a skipped point (`null`), a v
 empty plot (`[]`) and two measured trees. Only the two visited plots count toward the
 sample area. Two trees on a total of 1/8 acre give **16 trees/ac**.
 
-Prepare one observation for `forest inventory assimilate --evidence plot.json`.
-The tally digest covers just the canonical P-8 array, without a trailing newline.
+For a Sim store, give the points directly to `forest inventory assimilate`.
+Use an existing cut in `$cut`, a matching `$world` and the directory in
+`$store`. Keep the point order and sort the trees within each point by
+species, diameter and height.
 
 ```bash
 tally='[null,[],[{"dbh_in":"10","ht_ft":"58","species":131},{"dbh_in":"10","ht_ft":"58","species":131}]]'
-digest=$(printf '%s' "$tally" | b3sum --no-names)
-printf '{"CruisePlot":{"design":{"Cruise":{"plot_ac":0.0625,"points":3,"prism_baf":null}},"tally":"%s"}}' "$digest" > plot.json
+printf '{"CruisePlot":{"design":{"Cruise":{"plot_ac":0.0625,"points":3,"prism_baf":null}},"tally":%s}}' "$tally" > plot.json
+cargo run -j 2 --locked -q -p fforest-cli --bin fforest -- forest inventory assimilate \
+  --store "$store" --world "$world" --cut "$cut" --evidence plot.json --json > append.json
 ```
 
-After the append, save its JSON result as `append.json`. Use `forest inventory cut --as-of`
+Add `--dry-run` to preview the record and cut IDs without saving the tally
+or appending evidence. A commit stores the canonical array under
+`forest/tallies/<digest>.json`. The record contains the BLAKE3 digest
+of the array, so the same data and clock give the same record as a
+digest-only submission against the same journal head.
+
+After committing, use `forest inventory cut --as-of`
 to save a cut at a growth-year boundary that includes the observation. Set the stand's
 `cut` to that cut's ID and `meta.at` to the same boundary. Replace the `trees` field of
 `forest/stands/S1.json` with the following `cruise` field. Keep the other stand inputs.
 
 ```bash
 record=$(jq -er '.payload.appended_records[0]' append.json)
-printf '"cruise":{"cohort_year":2011,"record":"%s","tally":%s}\n' "$record" "$tally"
+printf '"cruise":{"cohort_year":2011,"record":"%s"}\n' "$record"
 ```
 
-The stand assigns the active record to S1. A correction needs the replacement record
-and matching tally at the new cut. Keep the old stand input to replay its original cut.
+The stand assigns the active record to S1. If you submitted only a digest
+and the points are absent from the store, include the original `tally` array
+in the stand's `cruise` object. Explicit points must match the record.
+For a correction, supply the new points in the replacement observation
+and use its record at the new cut. Keep the old stand input to replay its original cut.
 Ownership rejects using one record for two stands. Inspect `payload.target.stands[].cruise`
 for the source, design and counts, and `payload.production.cruise` on a saved column.
 

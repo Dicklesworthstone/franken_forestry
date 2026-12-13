@@ -39,6 +39,14 @@ subsequent entries track implementation commits on `main` (there are no versione
 
 ## Unreleased
 
+### Reuse a measured cruise in Sim (2026-12-12)
+
+Submit [cruise points](README.md#open-a-sim-stand-from-a-measured-cruise)
+once with `forest inventory assimilate`. A stand can now use the returned
+record and its cohort year to show inventory, project growth and compile a
+regime. The CLI still accepts digest-only submissions and existing stands
+that include their own points.
+
 ### Stored pine at pickup (2026-12-12)
 
 Add `--pine-degrade` to a [return trip](README.md#what-if-stored-pine-loses-value)

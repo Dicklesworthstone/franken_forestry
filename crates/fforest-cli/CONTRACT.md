@@ -102,8 +102,11 @@ or `forest/world.json`, and `forest/stands/<id>.json` at the exact cut and growt
 The stand supplies its class, opening metadata, calendar, horizon, climate, member,
 validity, rates, counterfactual support and survival assumptions. A class must resolve uniquely.
 Supply exactly one of `trees` or `cruise`. The latter assigns an active CruisePlot record
-in that cut to this stand by `record` digest. Its inline P-8 `tally` must match the stored
-TallyRef and design point count. At least one point must have been visited. R1 uses
+in that cut to this stand by `record` digest. An explicit P-8 `tally` must match the stored
+TallyRef and design point count. Otherwise the adapter loads the points by the active
+record's TallyRef before hashing the opening. Both forms give the same column identity.
+Missing retained points refuse 217. Invalid or mismatched points refuse 218.
+At least one point must have been visited. R1 uses
 measured heights, zero cruiser bias and diameter error, and one natural `cohort_year`
 no later than the opening year. The operator supplies the stand assignment and cohort.
 There is no posterior update. Inventory and saved production retain the record, tally digest,
@@ -198,6 +201,13 @@ Cut, assimilation, check and compile can write. With a fixed clock and head, ass
 the same ordered record IDs and cut as a commit. The clock must advance past the selected cut
 (110/exit 2). Prior validation and append use the same expected journal head. Each batch element
 receives the single-item projection and oracle guards (706 and 709/exit 3).
+
+Sim assimilation accepts a canonical array of points as `CruisePlot.tally`, including
+in a replacement. It validates the design, point count and tally, then uses the ordinary
+digest-only FMT-BELIEF-1 event. A commit publishes immutable canonical P-8 bytes to
+`forest/tallies/<plain BLAKE3>.json` before journal append. A preview checks conflicts
+without writing. A losing writer may leave unreferenced bytes. Only an active record in
+the selected cut can supply a stand. Digest-only submissions still require no local tally.
 
 Assimilation also accepts a canonical object with exactly `kind` equal to `Supersede`,
 `replacement` holding one ordinary evidence item and `supersedes` holding a record digest.

@@ -1,0 +1,255 @@
+ff-wp-05-5uf.18   Measured Sim cruise through the compiled fforest CLI.
+Source 1157003c37c18fca6f111ef3d33fe1427c197f04. Candidate test overlays on 24358ee57c0065d7f86b11c851e0ff67614809b7.
+sha256 4e6dc74c17ba94b8895ce314c48b6bcf350c80bde4684a7b719729b73dbbd126 crates/fforest-cli/src/forest.rs
+sha256 2ae2d7c6a5ce7e0bfb0af1db507982966e5d85d9cbd56d340266fef8fac18ef6 crates/fforest-cli/src/forest/physical.rs
+sha256 fb0cbfd6dd52060e288c7114cceae5750e3b6505f1978a46e4438d3bf1499814 crates/fforest-cli/tests/support/cruise.rs
+sha256 ea3deb0b04e00aa6ddcd2b74469504ef061cdef39f3200758d8ca96ee343689a crates/fforest-cli/src/verbs/generated/table.rs
+sha256 48a4487b6cc4b6803d225fc2335b4c3560fb5209833d811649af28561fc6a87b registries/verbs.toml
+sha256 3e44288a58ac13bfd8f2087aca59a441906c29674789e35b1956702e7007cec3 crates/fforest-cli/tests/forest_verbs.rs
+
+Prior CLI with only the new cruise tests added. Expected failure on the measured array after digest-only control.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --test forest_verbs -- cruise::process_inline_cruise_preserves_the_digest_only_record_and_cut --exact --nocapture
+RCH trj job 30150186026140817 exit 101, terminal ACK, sources and pair released, tree retired.
+1 targets, 0 passed, 1 failed, 0 ignored.
+tallybefore trj job 30150186026140817 exit 101 matched 1 source hashes. Receipt root b5bd6c4647d55fa90289d62bb711d50bab375eb06227895588f15feaaecc887a
+Prior forest.rs sha256 b0654d8ef6d4dd41abe527ca07363391b3f76710cb668a8b2cf0089915a7506a
+assertion `left == right` failed: {"alternatives":[],"code":"FFOREST-REF-218","docs":"robot-docs#FFOREST-REF-218","fix_cmd":null,"fix_hint":"Supply bytes matching the committed digest; never repair a committed object in place.","requires_input":[],"retry_after_s":null,"retryable":false,"stale_refs":[],"what":"DigestMismatch","where":"fforest.cli","why":"registries/refusals.toml#FFOREST-REF-218"}
+  left: 8
+ right: 0
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 42 filtered out; finished in 0.03s
+
+First implementation on a filesystem refused by the ledger. Separate pre-admission regression caught below.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --all-targets --no-fail-fast -- --test-threads 2 --nocapture
+RCH trj job 30150186026140815 exit 101, terminal ACK, sources and pair released, tree retired.
+7 targets, 131 passed, 12 failed, 0 ignored.
+Pre-guard forest.rs sha256 e924231ace15b031058c6e471915d86a477c0328e8265065a79865fef313cc34
+assertion `left == right` failed: FFOREST-REF-245: filesystem is outside the implemented recorded storage model
+Store diff from process_inline_cruise_preserves_the_digest_only_record_and_cut after refusal (relative paths)
+cas
+cas/.writer.lock
+cas/0e
+cas/0e/0eb8fc576d1f639d09f8e3737e6e36841318e090a6f1605e7a029b6eb7dd0994
+cas/35
+cas/35/35ca90604d157992cdb0baccbd618b8484ad02a714587f38e0daf8df156c92bf
+forest/cuts/2e28e6f558dc0e1223ace8f867469803a9dc1fa0e2e45c9f3f77b61489fcb0db.json
+forest/tallies
+forest/tallies/cbb3fbcb146d15f94edd87dca03989b583cb57e9445d08aa92a77f4dd0c424ae.json
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.74s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: FAILED. 32 passed; 11 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.75s
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.14s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.50s
+
+After adding write admission before publishing the tally, cut or CAS payload. No write evidence marker. Same worker.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --test forest_verbs -- process_unwritable_evidence_leaves_no_tally_cut_or_cas_payload --exact --nocapture
+RCH trj job 30150186026140825 exit 0, terminal ACK, sources and pair released, tree retired.
+1 targets, 1 passed, 0 failed, 0 ignored.
+tallyguard trj job 30150186026140825 exit 0 matched 134 source hashes. Receipt root d9a8e26a222f1831bf94f9627a65138027af626eba678085e966cb10f81f68e6 Plus CLI contract at pinned revision before doc edit.
+test process_unwritable_evidence_leaves_no_tally_cut_or_cas_payload ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 43 filtered out; finished in 0.03s
+
+Full package run on a worker that admits test writes. Same candidate sources as the focused test.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --all-targets --no-fail-fast -- --test-threads 2 --nocapture
+RCH ts1 job 30150186026140831 exit 0, terminal ACK, sources and pair released, tree retired.
+7 targets, 144 passed, 0 failed, 0 ignored.
+tallyall ts1 job 30150186026140831 exit 0 matched 134 source hashes. Receipt root fb6db27ee17146f97bd31249cee93be93d787cbaeef7cebc87b7fefc3db55f9b Plus CLI contract at pinned revision before doc edit.
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.41s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Cruise evidence {"CruisePlot":{"design":{"Cruise":{"plot_ac":0.0625,"points":3,"prism_baf":null}},"tally":"cbb3fbcb146d15f94edd87dca03989b583cb57e9445d08aa92a77f4dd0c424ae"}}
+test cruise::process_cruise_ownership_checks_each_assignment_at_the_later_boundary ... ok
+Measured tally cbb3fbcb146d15f94edd87dca03989b583cb57e9445d08aa92a77f4dd0c424ae record Str("f7abcb8e68256b579c3fe7ac2eeadbe448e4e3706156a170cd55cc015d91850e") cut Some(Str("2e28e6f558dc0e1223ace8f867469803a9dc1fa0e2e45c9f3f77b61489fcb0db"))
+test cruise::process_inline_cruise_preserves_the_digest_only_record_and_cut ... ok
+test cruise::process_inline_cruise_validates_the_batch_before_writing ... ok
+Cruise opening, trees/ac, ft2/ac, ft3/ac. Fixed [16.0, 8.726646259971648, 212.58110289290934], prism [18.708826065063477, 20.000000108620416, 487.2000026459933]
+test cruise::process_cruise_supplies_the_opening_and_replays_after_correction ... ok
+test cruise::process_retained_cruise_replays_only_the_selected_record ... ok
+test process_unwritable_evidence_leaves_no_tally_cut_or_cas_payload ... ok
+test result: ok. 44 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.89s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.80s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.56s
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.96s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.38s
+
+Regenerated the table with xtask gen verbs. Generation changed the tracked file and the wrapper retained the job.
+cargo run -j 1 --locked --config profile.dev.package.xtask.opt-level=0 --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-tally-gen.py"]' -p xtask -- gen verbs
+RCH trj job 30150186026140807 exit 0, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+Full generated table sha256 ea3deb0b04e00aa6ddcd2b74469504ef061cdef39f3200758d8ca96ee343689a matched crates/fforest-cli/src/verbs/generated/table.rs.
+Inputs from the unchanged forest_stand example, before adding a cruise.
+cargo run -j 1 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-tally-seed.py"]' -p fforest-cli --example forest_stand -- tally-fixture
+RCH hz4 job 30150186026140809 exit 0, terminal ACK, sources and pair released, tree retired.
+tallyseed hz4 job 30150186026140809 exit 0 matched 1 source hashes. Receipt root d27224eccc5b391d36e465f09f10f3db6a286d14db76c0cbb3991de6380cafc7
+FIXTURE sha256 61bc50c2135d399ed47775e7f3615842ad8ebee3d1208a1e4281f226edbee5b9 forest/world.json
+FIXTURE sha256 260f5e60f0df40b2006d39134cfc3dd3db8e2a2f6586cdb82afbcc261b35f244 forest/cards.json
+FIXTURE sha256 5265964aea3a242bd76b0e4441a79ec091d8b7910faa653186dd92c805523fa0 forest/stands/S1.json
+FIXTURE sha256 343359bbf8559fa6446492b30a4126578fabd01bf348008e5439ef1e20464755 unthinned.json
+
+Process replay on 1157003c37c18fca6f111ef3d33fe1427c197f04. Runner is the sole overlay. The argv follows the Cargo runner convention.
+cargo run -j 1 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-tally-replay.py"]' -p fforest-cli --bin fforest -- forest inventory assimilate --help
+RCH ts1 job 30150186026140836 exit 0, terminal ACK, sources and pair released, tree retired.
+tallyreplay ts1 job 30150186026140836 exit 0 matched 135 source hashes. Receipt root d369efd70c6ba55195e8976198e7591ba54d71217798ada9cf657b97684ef46a Plus CLI contract at pinned revision before doc edit.
+STAND fields are record, [trees/ac, ft2/ac, opening ft3/ac], column, two-year standing ft3/ac, SHA256 of projection JSON.
+HELP 1d65c666372dddf85b6ef85b0712b5dc740bab16f0db0a263f59b4c77c587efe
+COMMIT 354fe131a798f23b88bbcf3ad20e007f12e74d598c31b459f17f24505409e906 f7abcb8e68256b579c3fe7ac2eeadbe448e4e3706156a170cd55cc015d91850e 846cd6b3cd6b94262fb8f6680d226989c7849dd4055b802e26e0bc47f1abab5b
+STAND f7abcb8e68256b579c3fe7ac2eeadbe448e4e3706156a170cd55cc015d91850e [16, 8.726646259971648, 212.58110289290934] COL-76315579b036c68a363e07a97e7dde1e06d635f1cc8a3cba4cf1a0389ff25e5d 232.25422084485623 9b677e50f4be83f21ef4b95b8b0d8e3dfdaa2ebe6a35fceaa97545a781fe9ad1 equal explicit and retained
+STAND 846cd6b3cd6b94262fb8f6680d226989c7849dd4055b802e26e0bc47f1abab5b [40, 42.76056667386107, 1041.6474041752556] COL-0a6cd6c94df65e800b6497b40bcad28c4cb4eade43b4975ad08f621db1b3a099 1108.0814242928404 d312b88ee758732e3c26b3ffca6fa6834b4bfeb7ed2578f9255466f03eea6fde equal explicit and retained
+REFUSAL 20 ('inventory', 'show') FFOREST-REF-218 8 unchanged
+REFUSAL 21 ('inventory', 'show') FFOREST-REF-218 8 unchanged
+REFUSAL 22 ('growth', 'project') FFOREST-REF-218 8 unchanged
+REFUSAL 23 ('regime', 'compile') FFOREST-REF-218 8 unchanged
+REFUSAL 26 ('inventory', 'assimilate') FFOREST-REF-238 6 unchanged
+REPLAY 27 separate processes plus help, 2 measurements, old cut still resolves after correction
+
+Limits. Same-author replay with the synthetic example, test clock and test write evidence.
+No external audit, real field data, calibrated inference, concurrent writer qualification or sealed comparison.
+No M0, M1 or release gate is asserted. Storage restrictions still apply. Historical verification uses the original cut.
+
+Runner sources. For each Cargo invocation above, place the corresponding section at its runner path.
+----- e2e/logs/tracker/ff-tally-gen.py -----
+import base64,sys,hashlib,subprocess
+from pathlib import Path
+p=Path("crates/fforest-cli/src/verbs/generated/table.rs")
+old=p.read_bytes().splitlines(keepends=True)
+subprocess.run(sys.argv[1:],check=True)
+new=p.read_bytes().splitlines(keepends=True)
+(k,)=[i for i,(a,b) in enumerate(zip(old,new,strict=True)) if a!=b]
+assert b'name: "forest inventory assimilate"' in new[k]
+print("TABLE",hashlib.sha256(b''.join(new)).hexdigest(),k,base64.b64encode(new[k]).decode(),flush=True)
+----- End of runner -----
+----- e2e/logs/tracker/ff-tally-seed.py -----
+import sys,subprocess,tempfile,hashlib,base64
+from pathlib import Path
+with tempfile.TemporaryDirectory() as d:
+    store=Path(d)/sys.argv[2]
+    p=subprocess.run([sys.argv[1],store],check=True,capture_output=True)
+    assert not p.stderr
+    for n in ['forest/world.json','forest/cards.json','forest/stands/S1.json','unthinned.json']:
+        b=(store/n).read_bytes()
+        print('FIXTURE',n,hashlib.sha256(b).hexdigest(),base64.b64encode(b).decode())
+----- End of runner -----
+----- e2e/logs/tracker/ff-tally-replay.py -----
+from pathlib import Path
+import sys,os,subprocess,base64,hashlib,tempfile,math,json
+fixture={'forest/world.json': 'eyJTaW0iOnsidHJ1dGgiOnsiZmFtaWx5IjoiMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMiIsInNlYWxlZF9jbGFzc2VzIjpbXSwic2VhbGVyIjoiZm9yZXN0LXRlc3QiLCJzZWVkX2NvbW1pdCI6IjM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQifSwid29ybGQiOiIxMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExIn19', 'forest/cards.json': 'W3siYm9keSI6eyJiYW5kIjp7ImhpIjoxLjIyLCJsbyI6MS4wMn0sImRvc2UiOm51bGwsImR1cmF0aW9uX3kiOjEwLCJldmlkZW5jZSI6IkFzc3VtZWQiLCJmb3JtIjp7IkRkc011bHRpcGxpZXJQYXRoIjpbWzAsMS4xMjAwMDAwMDQ3NjgzNzE2XSxbNSwxLjA1OTk5OTk0Mjc3OTU0MV1dfSwiaW50ZXJhY3Rpb24iOiJBZGRpdGl2ZUJhbmQiLCJxdWFsaXR5X2NvdiI6bnVsbCwic291cmNlIjoiMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMyIsInN0YW5kX2xldmVsIjpudWxsLCJ0YXJnZXQiOnsiUmVzaWR1YWxPdmVyUmVmZXJlbmNlIjp7InJlZl9tb2RlbCI6Im0tZnZzLXNuLXYxIn19LCJ0cmVhdG1lbnQiOiJUaGluIiwidmFsaWRpdHkiOnsiYWdlX3kiOnsiaGkiOjM1LCJsbyI6MTB9LCJiYV9mdDJfYWMiOnsiaGkiOjIyMCwibG8iOjQwfSwiY2xpbWF0ZSI6WyJndWxmLXNvdXRoIl0sImRiaF9pbl9tYXgiOjI0LCJyZWdpbWVzIjpbImxvYmxvbGx5OnNpNzA6YWdlMTU6cGxhbnRlZCJdLCJyZWxlYXNlIjp7ImJpbnMiOltbMCwwXSxbMSwwXSxbMiwwXSxbMywwXSxbNCwwXSxbNSwwXSxbNiwwXSxbNywwXSxbOCwwXSxbOSwwXSxbMTAsMF0sWzExLDBdLFsxMiwwXSxbMTMsMF0sWzE0LDBdLFsxNSwwXSxbMTYsMF0sWzE3LDBdLFsxOCwwXSxbMTksMF0sWzIwLDBdLFsyMSwwXSxbMjIsMF0sWzIzLDBdLFsyNCwwXSxbMjUsMF0sWzI2LDBdLFsyNywwXSxbMjgsMF0sWzI5LDBdLFszMCwwXSxbMzEsMF0sWzMyLDBdLFszMywwXSxbMzQsMF0sWzM1LDBdLFszNiwwXSxbMzcsMF0sWzM4LDBdLFszOSwwXSxbNDAsMF0sWzQxLDBdLFs0MiwwXSxbNDMsMF0sWzQ0LDBdLFs0NSwwXSxbNDYsMF0sWzQ3LDBdLFs0OCwwXSxbNDksMF0sWzUwLDBdLFs1MSwwXSxbNTIsMF0sWzUzLDBdLFs1NCwwXSxbNTUsMF0sWzU2LDBdLFs1NywwXSxbNTgsMF0sWzU5LDBdLFs2MCwwXSxbNjEsMF0sWzYyLDBdLFs2MywwXSxbNjQsMF0sWzY1LDBdLFs2NiwwXSxbNjcsMF0sWzY4LDBdLFs2OSwwXSxbNzAsMF0sWzcxLDBdLFs3MiwwXSxbNzMsMF0sWzc0LDBdLFs3NSwwXSxbNzYsMF0sWzc3LDBdLFs3OCwwXSxbNzksMF0sWzgwLDBdLFs4MSwwXSxbODIsMF0sWzgzLDBdLFs4NCwwXSxbODUsMF0sWzg2LDBdLFs4NywwXSxbODgsMF0sWzg5LDBdLFs5MCwwXSxbOTEsMF0sWzkyLDBdLFs5MywwXSxbOTQsMF0sWzk1LDBdLFs5NiwwXSxbOTcsMF0sWzk4LDBdLFs5OSwwXSxbMTAwLDBdLFsxMDEsMF0sWzEwMiwwXSxbMTAzLDBdLFsxMDQsMF0sWzEwNSwwXSxbMTA2LDBdLFsxMDcsMF0sWzEwOCwwXSxbMTA5LDBdLFsxMTAsMF0sWzExMSwwXSxbMTEyLDBdLFsxMTMsMF0sWzExNCwwXSxbMTE1LDBdLFsxMTYsMF0sWzExNywwXSxbMTE4LDBdLFsxMTksMF0sWzEyMCwwXSxbMTIxLDBdLFsxMjIsMF0sWzEyMywwXSxbMTI0LDBdLFsxMjUsMF0sWzEyNiwwXSxbMTI3LDBdLFsxMjgsMF0sWzEyOSwwXSxbMTMwLDBdLFsxMzEsMF0sWzEzMiwwXSxbMTMzLDBdLFsxMzQsMF0sWzEzNSwwXSxbMTM2LDBdLFsxMzcsMF0sWzEzOCwwXSxbMTM5LDBdLFsxNDAsMF0sWzE0MSwwXSxbMTQyLDBdLFsxNDMsMF0sWzE0NCwwXSxbMTQ1LDBdLFsxNDYsMF0sWzE0NywwXSxbMTQ4LDBdLFsxNDksMF0sWzE1MCwwXV0sImZpdCI6Ijc4Nzg3ODc4Nzg3ODc4Nzg3ODc4Nzg3ODc4Nzg3ODc4Nzg3ODc4Nzg3ODc4Nzg3ODc4Nzg3ODc4Nzg3ODc4NzgifSwic2RpX21heCI6NDUwLCJzaXRlX2luZGV4Ijp7ImhpIjo5NSwibG8iOjUwfSwic3VwcG9ydCI6IjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIifX0sImNhcmRfcmVmIjoiNDM5M2RhMDZiNTU1MDVjZGRhMzJlZTBlMjllY2UyZDBiNTI0YzMyMTgwNzE4MTczNzIwYTM3NTkzMWYxM2IwOCIsImtpbmQiOiJSZXNwb25zZSIsImxpbmVhZ2UiOiJBc3N1bWVkIiwic3BlY2llc19ncm91cHMiOltdfV0=', 'forest/stands/S1.json': 'eyJjYWxlbmRhciI6eyJyZWdpb24iOiJndWxmLXNvdXRoLXV0YyIsInllYXJfYm91bmRhcnkiOnsiZGF5IjoxLCJtb250aCI6MX19LCJjbGFzc19rZXkiOiJsb2Jsb2xseTpzaTcwOmFnZTE1OnBsYW50ZWQiLCJjbGltYXRlX2NsYXNzIjoiZ3VsZi1zb3V0aCIsImN1dCI6IjZmZjY4YjU3NzgyMmNmOGE3ZmRmZmVkNWY4YTNhYzAwMzFmZGNlNDE4ZjE1MjQ3OTAxODA2NzUzOWY3Mjc3MWUiLCJob3Jpem9uX3kiOjIsIm1lbWJlciI6Im0tZnZzLXNuLXYxIiwibWV0YSI6eyJhdCI6MTc2NzIyNTYwMDAwMDAwMCwiZGJoX3Byb3RvY29sIjoiRmlhQnJlYXN0SGVpZ2h0NF81RnQiLCJoaXN0b3J5IjpbXSwic2l0ZSI6eyJlY29fdW5pdCI6eyJJcyI6IjIzMkYifSwiZnZzX3NuX2Vjb191bml0Ijp7IklzIjoiMjMyIn0sInNpdGVfaW5kZXgiOnsiYXNzZXNzbWVudCI6bnVsbCwiaWQiOiI0ZDRkNGQ0ZDRkNGQ0ZDRkNGQ0ZDRkNGQ0ZDRkNGQ0ZDRkNGQ0ZDRkNGQ0ZDRkNGQ0ZDRkNGQ0ZDRkNGQ0ZDRkIn0sInNpdGVfaW5kZXhfZnQiOnsiSXMiOjcwfSwic2xvcGVfY29zX2FzcGVjdF9wZXJtaWxsZSI6MTAwMCwic2xvcGVfcGVybWlsbGUiOjIwLCJzbG9wZV9zaW5fYXNwZWN0X3Blcm1pbGxlIjowfSwic3RhbmQiOiJTMSJ9LCJyYXRlcyI6eyJiYXJrX3JhdGlvIjowLjksImRkc19pbjJfNXkiOjEyLCJoZWlnaHRfaW5jcmVtZW50X2Z0XzV5Ijo2LCJtb3J0YWxpdHlfcHJvYmFiaWxpdHlfNXkiOjAuMDJ9LCJzdXBwb3J0c19jb3VudGVyZmFjdHVhbF9jb3ZhcmlhdGVzIjp0cnVlLCJzdXJ2aXZhbCI6W3siZmlyc3RfeWVhcl9zdXJ2aXZhbCI6MC45LCJncm91cCI6IjEzMSIsInNpdGVfcHJlcCI6Ik5vbmUiLCJzdG9ja19jcl9wY3QiOjc1LCJzdG9ja19kYmhfaW4iOjAuNiwic3RvY2tfaHRfZnQiOjMuNX1dLCJ0cmVlcyI6W3siY29ob3J0X3llYXIiOjIwMTEsImNyX3BjdCI6NDgsImRhbWFnZSI6MCwiZGJoX2luIjoxMCwiZGVmZWN0IjowLCJodF9mdCI6NTgsIm9yaWdpbiI6IlBsYW50ZWQiLCJyZWNfaWQiOjcyNzQ0OTYsInNwZWNpZXMiOjEzMSwidHBhIjoyMjB9XSwidmFsaWRpdHkiOnsiYWdlX3kiOnsiaGkiOjM1LCJsbyI6MTB9LCJiYV9mdDJfYWMiOnsiaGkiOjIyMCwibG8iOjQwfSwiY2xpbWF0ZSI6WyJndWxmLXNvdXRoIl0sImRiaF9pbl9tYXgiOjI0LCJyZWdpbWVzIjpbImxvYmxvbGx5OnNpNzA6YWdlMTU6cGxhbnRlZCJdLCJyZWxlYXNlIjp7ImJpbnMiOltbMCwwXSxbMSwwXSxbMiwwXSxbMywwXSxbNCwwXSxbNSwwXSxbNiwwXSxbNywwXSxbOCwwXSxbOSwwXSxbMTAsMF0sWzExLDBdLFsxMiwwXSxbMTMsMF0sWzE0LDBdLFsxNSwwXSxbMTYsMF0sWzE3LDBdLFsxOCwwXSxbMTksMF0sWzIwLDBdLFsyMSwwXSxbMjIsMF0sWzIzLDBdLFsyNCwwXSxbMjUsMF0sWzI2LDBdLFsyNywwXSxbMjgsMF0sWzI5LDBdLFszMCwwXSxbMzEsMF0sWzMyLDBdLFszMywwXSxbMzQsMF0sWzM1LDBdLFszNiwwXSxbMzcsMF0sWzM4LDBdLFszOSwwXSxbNDAsMF0sWzQxLDBdLFs0MiwwXSxbNDMsMF0sWzQ0LDBdLFs0NSwwXSxbNDYsMF0sWzQ3LDBdLFs0OCwwXSxbNDksMF0sWzUwLDBdLFs1MSwwXSxbNTIsMF0sWzUzLDBdLFs1NCwwXSxbNTUsMF0sWzU2LDBdLFs1NywwXSxbNTgsMF0sWzU5LDBdLFs2MCwwXSxbNjEsMF0sWzYyLDBdLFs2MywwXSxbNjQsMF0sWzY1LDBdLFs2NiwwXSxbNjcsMF0sWzY4LDBdLFs2OSwwXSxbNzAsMF0sWzcxLDBdLFs3MiwwXSxbNzMsMF0sWzc0LDBdLFs3NSwwXSxbNzYsMF0sWzc3LDBdLFs3OCwwXSxbNzksMF0sWzgwLDBdLFs4MSwwXSxbODIsMF0sWzgzLDBdLFs4NCwwXSxbODUsMF0sWzg2LDBdLFs4NywwXSxbODgsMF0sWzg5LDBdLFs5MCwwXSxbOTEsMF0sWzkyLDBdLFs5MywwXSxbOTQsMF0sWzk1LDBdLFs5NiwwXSxbOTcsMF0sWzk4LDBdLFs5OSwwXSxbMTAwLDBdLFsxMDEsMF0sWzEwMiwwXSxbMTAzLDBdLFsxMDQsMF0sWzEwNSwwXSxbMTA2LDBdLFsxMDcsMF0sWzEwOCwwXSxbMTA5LDBdLFsxMTAsMF0sWzExMSwwXSxbMTEyLDBdLFsxMTMsMF0sWzExNCwwXSxbMTE1LDBdLFsxMTYsMF0sWzExNywwXSxbMTE4LDBdLFsxMTksMF0sWzEyMCwwXSxbMTIxLDBdLFsxMjIsMF0sWzEyMywwXSxbMTI0LDBdLFsxMjUsMF0sWzEyNiwwXSxbMTI3LDBdLFsxMjgsMF0sWzEyOSwwXSxbMTMwLDBdLFsxMzEsMF0sWzEzMiwwXSxbMTMzLDBdLFsxMzQsMF0sWzEzNSwwXSxbMTM2LDBdLFsxMzcsMF0sWzEzOCwwXSxbMTM5LDBdLFsxNDAsMF0sWzE0MSwwXSxbMTQyLDBdLFsxNDMsMF0sWzE0NCwwXSxbMTQ1LDBdLFsxNDYsMF0sWzE0NywwXSxbMTQ4LDBdLFsxNDksMF0sWzE1MCwwXV0sImZpdCI6Ijc4Nzg3ODc4Nzg3ODc4Nzg3ODc4Nzg3ODc4Nzg3ODc4Nzg3ODc4Nzg3ODc4Nzg3ODc4Nzg3ODc4Nzg3ODc4NzgifSwic2RpX21heCI6NDUwLCJzaXRlX2luZGV4Ijp7ImhpIjo5NSwibG8iOjUwfSwic3VwcG9ydCI6IjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIifSwid29ybGQiOnsiU2ltIjp7InRydXRoIjp7ImZhbWlseSI6IjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIiLCJzZWFsZWRfY2xhc3NlcyI6W10sInNlYWxlciI6ImZvcmVzdC10ZXN0Iiwic2VlZF9jb21taXQiOiIzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0In0sIndvcmxkIjoiMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMSJ9fX0=', 'unthinned.json': 'eyJjb250aW51YXRpb24iOiI5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5IiwiY3VycmVuY3kiOnsiUGh5c2ljYWwiOiJDdWJpYyJ9LCJlZGl0aW9uIjoic2ltOmd1bGYtc291dGgtZGVmYXVsdDp2MSIsImlkIjoiNGI3YjNkM2MxZDg5ZmJmNDE0NDFkOGI4ZjZiZTM5YWY2MTBhYzM5YjBhNzkwNjUzNjBkN2NhYmQ4YWFlMjllZSIsInN0ZXBzIjpbW3siQWdlIjowfSx7IlBsYW50Ijp7InNwZWNpZXMiOjEzMSwic3RvY2siOiJCYXJlUm9vdENtYyIsInRwYSI6NjAwfX1dLFt7IkFnZSI6MzB9LHsiRmluYWxIYXJ2ZXN0Ijp7Indhc3RlIjoiTG9wQW5kU2NhdHRlciIsIndpbmRvdyI6eyJtYXhfeSI6NDUsIm1pbl95IjoyNX19fV0sW3siQWdlIjozMX0seyJSZWdlbmVyYXRlIjp7Im1ldGhvZCI6IlBsYW50Iiwid2l0aGluX2QiOjM2NX19XSxbeyJBZ2UiOjQ1fSx7IkRlZmVyIjp7InVudGlsIjp7IkFnZSI6NTB9fX1dXX0='}
+def p8(obj):
+    return json.dumps(obj,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
+def digest(b):
+    return hashlib.sha256(b).hexdigest()
+def tree(root):
+    return {p.relative_to(root):digest(p.read_bytes()) if p.is_file() else None for p in root.rglob("*")}
+def help_text():
+    p=subprocess.run(sys.argv[1:],capture_output=True)
+    assert p.returncode==0 and b'CruisePlot.tally' in p.stdout and b'cohort_year' in p.stdout, (p.returncode,p.stderr[:250])
+    print("HELP",digest(p.stdout),flush=True)
+help_text()
+with tempfile.TemporaryDirectory(prefix='measured-') as d:
+    root=Path(d)/'store'
+    folder=root/'forest'
+    (folder/'stands').mkdir(parents=True)
+    lb=Path("crates/fforest-landbase/tests/golden/fmt_lb1")
+    (folder/'landbase_id.txt').write_bytes((lb/'lb1_min.root.hex').read_bytes())
+    (folder/'landbase.lb1').write_bytes((lb/'lb1_min.bin').read_bytes())
+    for name,blob in fixture.items():
+        (root/name).write_bytes(base64.b64decode(blob,validate=True))
+    path=folder/'stands/S1.json'
+    template=json.loads(path.read_bytes())
+    assert p8(template)==path.read_bytes()
+    template.pop('trees')
+    input_file=Path(d)/'observation.json'
+    world='sim:W-'+'1'*64
+    calls=0
+    def run(*args,clock=1767225600000000,ref=None,ro=False):
+        global calls
+        env=dict(os.environ,FFOREST_LEDGER_CLOCK_US=str(clock),FFOREST_STORAGE_EVIDENCE='ee'*32)
+        env.pop('FFOREST_PRINCIPAL',None)
+        env.pop('FFOREST_CARDS',None)
+        argv=[sys.argv[1],'forest',*args,'--store',str(root),'--world',world,'--json']
+        snapshot=tree(root) if ro or ref else None
+        p=subprocess.run(argv,env=env,capture_output=True)
+        calls+=1
+        if snapshot is not None:assert tree(root)==snapshot,(calls,args,'unexpected write')
+        assert p.returncode==(ref[1] if ref else 0),(calls,args,p.returncode,p.stdout[:290],p.stderr[:160])
+        val=json.loads(p.stdout)
+        if ref:
+            assert val['code']==f'FFOREST-REF-{ref[0]:03}',(calls,args,val)
+            print('REFUSAL',calls,args[:2],val['code'],p.returncode,'unchanged',flush=True)
+        else:
+            assert len(val['flags'])>=6 and not any(val['flags'].values())
+        return val
+    def tally(n,dbh):
+        return [None,[],[{'species':131,'dbh_in':str(dbh),'ht_ft':'58'} for _ in range(n)]]
+    def plot(rows):
+        return {'CruisePlot':{'design':{'Cruise':{'plot_ac':0.0625,'points':3,'prism_baf':None}},'tally':rows}}
+    cut=run('inventory','cut','--as-of','1767225599000000')['evidence_cut']
+    def append(cut,body,clock=1767225600000000,preview=False,ref=None):
+        input_file.write_bytes(p8(body))
+        return run('inventory','assimilate','--cut',cut,'--evidence',str(input_file),*(['--dry-run'] if preview else []),clock=clock,ro=preview,ref=ref)
+    spec=str(root/'unthinned.json')
+    regime=run('regime','check','--spec',spec)['payload']['regime_id']
+    def show(ref=None):
+        return run('inventory','show','--stand','S1','--quantity','tpa,ba,vol','--support','stand',ro=True,ref=ref)
+    def project(selected,ref=None):
+        return run('growth','project','--stand','S1','--cut',selected,'--regime',regime,'--currency','cubic','--horizon','2y',ro=True,ref=ref)
+    def compile_stand(selected,ref=None):
+        return run('regime','compile','--stand','S1','--cut',selected,'--spec',spec,ref=ref)
+    def stand(cut,record,rows=None):
+        cruise=dict(cohort_year=2011,record=record)
+        if rows is not None:cruise['tally']=rows
+        path.write_bytes(p8(dict(template,cut=cut,cruise=cruise)))
+    small=tally(2,10)
+    big=tally(5,14)
+    items=[plot(small),plot(big)]
+    preview=append(cut,items,preview=True)
+    commit=append(cut,items)
+    selected=commit['evidence_cut']
+    records=commit['payload']['appended_records']
+    assert selected==preview['evidence_cut'] and records==preview['payload']['appended_records']
+    assert len(set(records))==2
+    assert run('inventory','cut','--as-of','1767225600000000','--dry-run',ro=True)['evidence_cut']==selected
+    input_file.write_bytes(b'[]')
+    files=list((folder/'tallies').glob('*.json'))
+    assert len(files)==2
+    print('COMMIT',selected,*records,flush=True)
+    original=[]
+    for record,rows in zip(records,[small,big],strict=True):
+        stand(selected,record)
+        actual=show()
+        density=actual['payload']['target']['stands'][0]
+        values=[i['value'] for i in density['measurements']]
+        tpa=len(rows[-1])*8
+        basal=tpa*int(rows[-1][0]['dbh_in'])**2*math.pi/576
+        assert values[0]==tpa and math.isclose(values[1],basal,rel_tol=1e-6) and values[2]>0,values
+        assert density['cruise']['visited_points']==2 and density['cruise']['record']==record
+        raw=folder/'tallies'/(density['cruise']['tally_digest']+'.json')
+        assert raw.read_bytes()==p8(rows)
+        growth=project(selected)
+        saved=compile_stand(selected)
+        column=saved['payload']['column_id']
+        explanation=run('regime','explain',column,ro=True)
+        prod=growth['payload']['production']
+        assert prod['opening']==values[2] and prod['cruise']==density['cruise']
+        assert prod==saved['payload']['production']==explanation['payload']['production']
+        assert column=='COL-'+growth['payload']['receipt_digest']
+        stand(selected,record,rows)
+        assert show()==actual and project(selected)==growth and compile_stand(selected)==saved
+        original.append((record,raw,column,explanation,values[2],prod['standing']))
+        print('STAND',record,values,column,prod['standing'],digest(p8(growth)),'equal explicit and retained',flush=True)
+    assert original[0][2]!=original[1][2] and original[0][4]<original[1][4] and original[0][5]<original[1][5]
+    one,raw,col,explained,_,_=original[0]
+    stand(selected,one,big)
+    show((218,8))
+    stand(selected,one)
+    raw.write_bytes(p8(big))
+    show((218,8))
+    project(selected,(218,8))
+    compile_stand(selected,(218,8))
+    assert run('regime','explain',col,ro=True)==explained
+    raw.write_bytes(p8(small))
+    replacement=dict(kind="Supersede",replacement=plot(tally(3,11)),supersedes=one)
+    newer=append(selected,replacement,clock=1767225600000001)
+    append(selected,plot(tally(4,11)),clock=1767225600000002,ref=(238,6))
+    assert len(list((folder/'tallies').glob("*.json")))==3
+    assert project(selected)['payload']['receipt_digest']==col[4:]
+    print("REPLAY",calls,"separate processes plus help, 2 measurements, old cut still resolves after correction",flush=True)
+----- End of runner -----

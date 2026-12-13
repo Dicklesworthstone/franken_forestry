@@ -3,6 +3,44 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Retain a measured cruise once on 2026-12-12
+
+- [x] Recheck `24358ee`, the four unmet prerequisites and the actual CLI.
+  No ready Beads or cycles. Start **ff-wp-05-5uf.18** after .16.
+  - [x] Job `30150186026140817` reproduced REF-218, exit 8 on the
+    measured array. Its digest-only control succeeded.
+  - [x] Parse and validate Sim points with the existing growth codec.
+    Normalize to the same plain digest before building journal records.
+  - [x] Identify the publication defect in job `30150186026140815`.
+    The unsupported filesystem refused journal writes. The store snapshot
+    also caught a newly staged cut, tally and CAS objects after refusal.
+  - [x] Check write admission before staging in `1157003`. On the
+    original worker, job `30150186026140825` verified REF-245 leaves
+    the complete store unchanged and the same preview succeeds.
+  - [x] Check conflicts, deduplication, corrections and mixed batches.
+    Job `30150186026140831` passed 144/144 tests across seven CLI targets.
+    The digest-only and measured submissions produced the same cut and
+    record. Missing or corrupt points, replaced records and bad designs
+    refused as expected.
+  - [x] Replay fixtures from job `30150186026140809` in 27 separate
+    processes plus help on `1157003`. Job `30150186026140836` matched
+    explicit and retained points for 16 and 40 trees/ac. Both forms
+    gave identical inventory, growth and saved columns. Two-year standing
+    volume was 232.254 and 1,108.081 ft³/ac respectively. Five refusals
+    preserved the store and the old cut replayed after correction.
+  - [x] Update the CLI contract, user example and changelog. Regenerate
+    the assimilation help. Recover job `30150186026140807` after the
+    generated file changed. Its output matched the full table digest.
+  - [x] Check live help and close **ff-wp-05-5uf.18** with the
+    [retained runs and replay](../docs/delivery/artifacts/c00cad2f549239e62287d7314f233671702874f7412f380679557d1876a4b576).
+    These are same-author Sim results with a fixed clock and test storage
+    evidence. They do not qualify field use or concurrent writers.
+  - [x] Document why the optional input has no dependents. B3 passed
+    across 706 issues, 685 tasks and all 624 plan Beads. No cycles or
+    ready tasks. All 597 unfinished tasks depend on the same four roots.
+  - [ ] Check CLI lint, repository rules, generated commands, evidence
+    hashes and M0 inventory.
+
 ## Price stored pine on 2026-12-12
 
 - [x] Recheck `7b35c3c` and the blocked graph. No ready tasks or cycles.

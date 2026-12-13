@@ -39,6 +39,13 @@ subsequent entries track implementation commits on `main` (there are no versione
 
 ## Unreleased
 
+### A second pickup for stranded timber (2026-12-12)
+
+The [fleet example](README.md#what-if-the-trucks-come-back) can now
+collect unsold wood with `--return`. A later shift starts with the previous
+balance. New deliveries have their own invoices and payment dates, so the
+comparison can show what waiting costs at the supplied discount rate.
+
 ### Truck capacity and harvest receipts (2026-12-12)
 
 The [episode example](README.md#can-the-trucks-deliver-the-whole-cut)

@@ -169,6 +169,16 @@ lot positions. `comparison` uses the schedule valuation with unchanged costs.
 Unvalued unsold wood withholds the guarded difference. The truck count for
 full delivery is null if no complete trip fits. There is no dispatch authority.
 
+An optional `--return DAY TRUCKS QUEUE_MINUTES PAID_DAY` on `--fleet`
+adds a shift on day 2 through 729. Each shift uses its own whole trips.
+The second draws from the first closing stock in original lot order.
+Custody must extend the first snapshot and preserve the cut and all prior
+exits. Both shifts invoice against that final custody at actual delivery,
+due 60 days later. The return payment is `open` or an absolute day from
+delivery through 730. It applies only to return invoices. The two-shift
+result reports cumulative quantities in `haul` and individual balances
+in `haul.shifts`. It assumes no storage losses or additional expenses.
+
 Cut, assimilation, check and compile can write. With a fixed clock and head, assimilation previews
 the same ordered record IDs and cut as a commit. The clock must advance past the selected cut
 (110/exit 2). Prior validation and append use the same expected journal head. Each batch element

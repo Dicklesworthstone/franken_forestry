@@ -30,6 +30,7 @@ const USAGE: &str = "episode_value MODE CENTS_PER_TONNE
 episode_value --schedule CENTS_PER_TONNE ANNUAL_BPS FIRST_DAY SECOND_DAY
 episode_value --impact BASE_CENTS_PER_TONNE BASKET_TONNES ANNUAL_BPS FIRST_DAY SECOND_DAY
 episode_value --fleet CENTS_PER_TONNE TRUCKS QUEUE_MINUTES ANNUAL_BPS FIRST_DAY SECOND_DAY
+                      [--return DAY TRUCKS QUEUE_MINUTES PAID_DAY]
 For both deliveries, give a price from 1 to 4294967295 cents per tonne.
 --settled pays both invoices and plants on time.
 --unpaid leaves both invoices open.
@@ -41,8 +42,10 @@ Supply a basket of 1 to 4294967295 green tonnes. The response is uncalibrated.
 --fleet shares one 8-hour shift across the two lots in order. Give a nonnegative whole
 truck count and mill queue minutes per trip (both up to 4294967295). Each trip carries
 25 green tonnes, with 120 minutes driving and 30 loading. Unshipped wood stays in custody.
-Payment days follow the original lot order. Only delivered quantities can earn cash.
-For each invoice give a day from 1 (issue) to 730 (horizon), or open. Both are due on day 61.
+The first two payment days follow the original lot order on day 1. Only deliveries earn invoices.
+--return collects remaining stock on day 2 to 729. PAID_DAY applies only to return invoices.
+Payment days are absolute days since the cut, from issue through day 730, or open.
+Each invoice is due 60 days after delivery. Costs and wood condition stay fixed.
 Sales show nominal cents. Policy values are synthetic whole-property present values in USD cents.
 Differences are harvest minus hold. Dates are Unix microseconds.";
 
@@ -68,7 +71,10 @@ fn main() -> Result<(), Box<dyn Error>> {
 enum Sale {
     Fixed,
     Impact(NonZeroU32),
-    Fleet { trucks: u32, queue_minutes: u32 },
+    Fleet {
+        first: fleet::Shift,
+        pickup: Option<fleet::Return>,
+    },
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -106,13 +112,26 @@ fn parse(args: &[String]) -> Option<Request> {
             let (sale, terms) = match (mode.as_str(), rest) {
                 ("--schedule", _) => (Sale::Fixed, rest),
                 ("--impact", [volume, terms @ ..]) => (Sale::Impact(volume.parse().ok()?), terms),
-                ("--fleet", [trucks, queue, terms @ ..]) => (
-                    Sale::Fleet {
-                        trucks: trucks.parse().ok()?,
-                        queue_minutes: queue.parse().ok()?,
-                    },
-                    terms,
-                ),
+                ("--fleet", [trucks, queue, terms @ ..]) => {
+                    let first = fleet::Shift::parse(1, trucks, queue)?;
+                    let (terms, extra) = terms.split_at_checked(3)?;
+                    let pickup = match extra {
+                        [] => None,
+                        [flag, day, count, wait, paid] if flag == "--return" => {
+                            let day = day.parse().ok().filter(|d| (2..730).contains(d))?;
+                            let paid = payment_day(paid)?;
+                            if paid.is_some_and(|d| d < day) {
+                                return None;
+                            }
+                            Some(fleet::Return {
+                                shift: fleet::Shift::parse(day, count, wait)?,
+                                paid,
+                            })
+                        }
+                        _ => return None,
+                    };
+                    (Sale::Fleet { first, pickup }, terms)
+                }
                 _ => return None,
             };
             let [bps, first, second] = terms else {
@@ -268,12 +287,8 @@ fn compare(request: Request) -> Result<Value, Box<dyn Error>> {
     let hold = GuardedRun::with_sale(false, false, deadline, price, [None; 2], rate);
     let frozen = hold.frozen(true);
     let mut harvest = GuardedRun::before_sale(true, !pending, deadline, rate);
-    if let Sale::Fleet {
-        trucks,
-        queue_minutes,
-    } = sale
-    {
-        let haul = fleet::deliver(&mut harvest.cash, price, days, trucks, queue_minutes)?;
+    if let Sale::Fleet { first, pickup } = sale {
+        let haul = fleet::deliver(&mut harvest.cash, price, days, first, pickup)?;
         let (comparison, _) = report(&harvest, &hold, &frozen, price, annual_bps)?;
         return Ok(obj([("haul", haul), ("comparison", comparison)]));
     }
@@ -454,6 +469,130 @@ mod tests {
             huge.get("comparison"),
             Some(&schedule("1000", "61", "open"))
         );
+    }
+
+    #[test]
+    fn return_collects_exact_remainder_without_rewriting_the_first_invoices() {
+        let args = "--fleet 300 43 11 1000 61 61";
+        let one = scenario(args);
+        let both = format!("{args} --return 2 14 10 62");
+        let two = scenario(&both);
+        assert_eq!(two, scenario(&both));
+        let haul = two.get("haul").unwrap();
+        let shifts = haul.get("shifts").unwrap().as_array().unwrap();
+        assert_eq!(shifts.len(), 2);
+        assert_eq!(
+            shifts[0].get("on_hand"),
+            one.get("haul").unwrap().get("on_hand")
+        );
+        for (k, expected) in [
+            ("opening_tonnes", 1050),
+            ("minimum_trucks_for_balance", 14),
+            ("unused_tonnes", 0),
+        ] {
+            assert_eq!(shifts[1].get(k), Some(&Value::Int(expected)));
+        }
+        assert_eq!(haul.get("delivered_tonnes"), Some(&Value::Int(3200)));
+        assert_eq!(haul.get("unsold_tonnes"), Some(&Value::Int(0)));
+        let pair = two.get("comparison").unwrap();
+        let sales = pair.get("sales").unwrap().as_array().unwrap();
+        assert_eq!(sales.len(), 3);
+        assert_eq!(
+            &sales[..2],
+            one.get("comparison")
+                .unwrap()
+                .get("sales")
+                .unwrap()
+                .as_array()
+                .unwrap()
+        );
+        assert_eq!(sales[2].get("tonnes"), Some(&Value::Int(1050)));
+        assert_eq!(sales[2].get("issued_at"), Some(&fixture::day(2).to_value()));
+        assert_eq!(sales[2].get("due_at"), Some(&fixture::day(62).to_value()));
+        assert_eq!(sales[2].get("received_cents"), Some(&Value::Int(315000)));
+        assert_eq!(
+            pair.get("guarded_difference_cents"),
+            Some(&interval(43922, 97477))
+        );
+    }
+
+    #[test]
+    fn a_second_split_keeps_the_original_cohort_and_cut_date() {
+        let result = scenario("--fleet 300 1 10 0 61 61 --return 31 1 11 91");
+        let haul = result.get("haul").unwrap();
+        let shifts = haul.get("shifts").unwrap().as_array().unwrap();
+        let mut remainders = Vec::new();
+        for (shift, remaining) in shifts.iter().zip([1525, 1475]) {
+            let stock = shift.get("on_hand").unwrap().as_array().unwrap();
+            assert_eq!(stock.len(), 2);
+            let rest = stock
+                .iter()
+                .find(|l| l.get("tonnes") == Some(&Value::Int(remaining)))
+                .unwrap();
+            assert_eq!(rest.get("cut_at"), Some(&fixture::day(0).to_value()));
+            remainders.push(rest);
+        }
+        assert_eq!(remainders[0].get("origin"), remainders[1].get("origin"));
+        assert_ne!(remainders[0].get("lot"), remainders[1].get("lot"));
+        let pair = result.get("comparison").unwrap();
+        assert_eq!(
+            pair.get("operating_difference_cents"),
+            Some(&interval(-662500, -662500))
+        );
+        assert_eq!(pair.get("guarded_difference_cents"), Some(&Value::Null));
+    }
+
+    #[test]
+    fn return_cash_is_separate_even_when_collection_crosses_both_origins() {
+        let args = "--fleet 300 1 10 1000 61 open --return";
+        for (when, paid, outcome, bounds) in [
+            (2, 62, "harvest", interval(43762, 97317)),
+            (250, 310, "overlap", interval(-14081, 39473)),
+            (500, 560, "hold", interval(-68720, -15166)),
+        ] {
+            let result = scenario(&format!("{args} {when} 42 10 {paid}"));
+            let pair = result.get("comparison").unwrap();
+            let sales = pair.get("sales").unwrap().as_array().unwrap();
+            assert_eq!(sales.len(), 3);
+            for (sale, amount) in sales.iter().zip([75, 1525, 1600]) {
+                assert_eq!(sale.get("tonnes"), Some(&Value::Int(amount)));
+            }
+            assert_eq!(pair.get("guarded_difference_cents"), Some(&bounds));
+            assert_eq!(pair.get("outcome"), Some(&Value::str(outcome)));
+        }
+        let unpaid = scenario(&format!("{args} 2 42 10 open"));
+        let pair = unpaid.get("comparison").unwrap();
+        assert_eq!(
+            pair.get("harvest").unwrap().get("open_invoices"),
+            Some(&Value::Int(2))
+        );
+        assert_eq!(pair.get("outcome"), Some(&Value::str("value_incomplete")));
+    }
+
+    #[test]
+    fn an_empty_shift_neither_duplicates_nor_settles_sales() {
+        for (first, later) in [
+            ("43 11", "2 0 10 62"),
+            ("43 11", "2 100 331 62"),
+            ("43 10", "729 100 10 open"),
+        ] {
+            let args = format!("--fleet 300 {first} 1000 open 61");
+            let one = scenario(&args);
+            let two = scenario(&format!("{args} --return {later}"));
+            assert_eq!(one.get("comparison"), two.get("comparison"));
+        }
+        let delayed = scenario("--fleet 300 0 0 0 open open --return 729 43 0 730");
+        let pair = delayed.get("comparison").unwrap();
+        assert_eq!(
+            pair.get("operating_difference_cents"),
+            Some(&interval(260000, 260000))
+        );
+        let sales = pair.get("sales").unwrap().as_array().unwrap();
+        assert_eq!(sales.len(), 2);
+        for row in sales {
+            assert_eq!(row.get("due_at"), Some(&fixture::day(789).to_value()));
+            assert_eq!(row.get("paid_at"), Some(&fixture::day(730).to_value()));
+        }
     }
 
     #[test]
@@ -757,6 +896,17 @@ mod tests {
             "--fleet 300 43 10.5 1000 61 61",
             "--fleet 300 4294967296 10 1000 61 61",
             "--fleet 300 43 4294967296 1000 61 61",
+            "--fleet 300 1 1 0 1 1 --return 1 1 10 61",
+            "--fleet 300 1 1 0 1 1 --return 730 1 10 open",
+            "--fleet 300 1 1 0 1 1 --return 2 1 10 1",
+            "--fleet 300 1 1 0 1 1 --return 2 1 10 731",
+            "--fleet 300 1 1 0 1 1 --return 2 1 10",
+            "--fleet 300 1 1 0 1 1 --return 2 -1 10 open",
+            "--fleet 300 1 1 0 1 1 --return 2 1 1.5 open",
+            "--schedule 300 0 61 61 --return 2 1 10 62",
+            "--fleet 300 1 1 0 1 1 --return 2 1 10 open --return 3 1 10 63",
+            "--fleet 300 1 1 0 1 1 --return 2 4294967296 1 open",
+            "--fleet 300 1 1 0 1 1 --return 2 1 4294967296 3",
         ] {
             let args = input
                 .split_whitespace()

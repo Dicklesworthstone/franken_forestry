@@ -7,6 +7,7 @@ use fforest_core::{
     ids::{ContractId, Digest32, EvidenceRef, LotId, NodeRef},
     kernelctl::KernelCtl,
     money::wide::DEFAULT_WORK_LIMIT,
+    time::ForestTime,
     units::{EvidenceClass, MeasUnit, MeasuredQty, Ratio},
 };
 use fforest_growth::{
@@ -43,7 +44,7 @@ pub(crate) fn settle_all_lots(run: &mut Run) {
 /// Each delivered lot has a separate measured contract. Only the optional
 /// payment events supply actual cash.
 pub(super) fn sell_lots(run: &mut Run, cents_per_tonne: u32, payment_days: [Option<u16>; 2]) {
-    sell_up_to(run, cents_per_tonne, payment_days, None).unwrap()
+    sell_up_to(run, cents_per_tonne, payment_days, None, None).unwrap();
 }
 
 pub(super) fn tonnes(
@@ -59,45 +60,53 @@ pub(super) fn tonnes(
     Ok(q.fraction().numerator().to_i128()?)
 }
 
-/// One shift serves one harvest and one mill. Fill lots in ingress order.
-/// A split and its acceptance share an instant, in that replay order.
-pub(super) fn sell_up_to(
-    run: &mut Run,
-    cents_per_tonne: u32,
-    payment_days: [Option<u16>; 2],
-    fleet: Option<&TruckCapacity>,
-) -> Result<(), Box<dyn std::error::Error>> {
-    if run.ingresses.is_empty() {
-        return Ok(());
+pub(super) struct Pickup<'a> {
+    pub day: u16,
+    pub capacity: &'a TruckCapacity,
+    pub paid: Option<u16>,
+}
+
+// Separate fixture IDs per (shift, original lot), even when a previous
+// shift exhausted the first lot and the next starts with the second.
+fn delivery_base(index: usize, first: bool) -> u8 {
+    match (first, index) {
+        (true, 0) => 200,
+        (true, _) => 210,
+        (false, 0) => 230,
+        (false, _) => 240,
     }
-    let [ingress] = run.ingresses.as_slice() else {
-        return Err("expected one commercial harvest".into());
-    };
-    let lots = ingress.lots();
-    if lots.len() != payment_days.len()
-        || lots
-            .iter()
-            .any(|l| l.destination().outlet != lots[0].destination().outlet)
-    {
-        return Err("expected two lots for the same mill".into());
-    }
+}
+
+/// Walk original destinations in order, drawing only from current stock.
+/// Split and accept in that order at the same instant.
+fn ship(
+    run: &Run,
+    lots: &[HarvestCustodyLot],
+    opening: &CustodyState,
+    when: ForestTime,
+    through: ForestTime,
+    mut remaining: i128,
+) -> Result<CustodyState, Box<dyn std::error::Error>> {
     let world = run.endpoint.basis.world.clone();
-    let mut remaining = tonnes(
-        &run.market,
-        fleet.map_or(ingress.commercial_quantity(), TruckCapacity::total_capacity),
-    )?;
     let mut delivery_events = Vec::new();
     for (index, lot) in lots.iter().enumerate() {
         if remaining == 0 {
             break;
         }
-        let n = 200 + u8::try_from(index)? * 10;
-        let stock = tonnes(&run.market, lot.quantity())?;
+        let Some(active) = opening
+            .active_lots()
+            .values()
+            .find(|l| matches!(l.cohorts(), [c] if c.origin() == lot.lot()))
+        else {
+            continue;
+        };
+        let n = delivery_base(index, when == day(1));
+        let stock = tonnes(&run.market, active.quantity())?;
         let shipped = stock.min(remaining);
         let delivered = if shipped == stock {
-            lot.lot()
+            active.id()
         } else {
-            let LotId(Digest32(parent)) = lot.lot();
+            let LotId(Digest32(parent)) = active.id();
             let mut key = parent.to_vec();
             key.extend_from_slice(&shipped.to_be_bytes());
             let load = LotId(Digest32::derive("episode-cash/load", &key));
@@ -105,11 +114,11 @@ pub(super) fn sell_up_to(
             delivery_events.push(CustodyEvent {
                 id: Digest32::derive("episode-cash/split", &key),
                 world: world.clone(),
-                at: day(1),
-                available_at: day(1),
+                at: when,
+                available_at: when,
                 evidence: haul_proof(n + 9),
                 action: CustodyAction::Split {
-                    lot: lot.lot(),
+                    lot: active.id(),
                     children: vec![
                         LotShare::new(load, run.market.quantity(shipped)),
                         LotShare::new(rest, run.market.quantity(stock - shipped)),
@@ -121,8 +130,8 @@ pub(super) fn sell_up_to(
         delivery_events.push(CustodyEvent {
             id: id(n),
             world: world.clone(),
-            at: day(1),
-            available_at: day(1),
+            at: when,
+            available_at: when,
             evidence: haul_proof(n),
             action: CustodyAction::AcceptedDelivery {
                 lot: delivered,
@@ -137,20 +146,76 @@ pub(super) fn sell_up_to(
         });
         remaining -= shipped;
     }
-    let custody = replay_custody(
-        ingress.state(),
+    Ok(replay_custody(
+        opening,
         &CustodyBatch {
-            world: world.clone(),
-            through: at(2031),
-            as_of: at(2031),
+            world,
+            through,
+            as_of: through,
             events: delivery_events,
         },
         &run.market.units,
         DEFAULT_WORK_LIMIT,
     )?
-    .into_next_state();
+    .into_next_state())
+}
+
+/// Invoice only after final custody is known. For two shifts, return the
+/// intermediate snapshot so the caller can reconcile each shift separately.
+pub(super) fn sell_up_to(
+    run: &mut Run,
+    cents_per_tonne: u32,
+    payment_days: [Option<u16>; 2],
+    fleet: Option<&TruckCapacity>,
+    pickup: Option<Pickup<'_>>,
+) -> Result<Option<CustodyState>, Box<dyn std::error::Error>> {
+    if run.ingresses.is_empty() {
+        return Ok(None);
+    }
+    let [ingress] = run.ingresses.as_slice() else {
+        return Err("expected one commercial harvest".into());
+    };
+    let lots = ingress.lots();
+    if lots.len() != payment_days.len()
+        || lots
+            .iter()
+            .any(|l| l.destination().outlet != lots[0].destination().outlet)
+    {
+        return Err("expected two lots for the same mill".into());
+    }
+    let world = run.endpoint.basis.world.clone();
+    let limit = tonnes(
+        &run.market,
+        fleet.map_or(ingress.commercial_quantity(), TruckCapacity::total_capacity),
+    )?;
+    let horizon = at(2031);
+    let first = ship(
+        run,
+        lots,
+        ingress.state(),
+        day(1),
+        if pickup.is_some() { day(1) } else { horizon },
+        limit,
+    )?;
+    let (custody, intermediate) = if let Some(next) = &pickup {
+        let when = day(i64::from(next.day));
+        if when <= first.at()
+            || when >= horizon
+            || next
+                .paid
+                .is_some_and(|d| d < next.day || day(i64::from(d)) > horizon)
+        {
+            return Err("invalid return delivery or settlement date".into());
+        }
+        let limit = tonnes(&run.market, next.capacity.total_capacity())?;
+        let final_state = ship(run, lots, &first, when, horizon, limit)?;
+        final_state.check_replay_extension(&first, DEFAULT_WORK_LIMIT)?;
+        (final_state, Some(first))
+    } else {
+        (first, None)
+    };
     let accepted = custody.exits();
-    if accepted.len() > lots.len()
+    if accepted.len() > lots.len() * if pickup.is_some() { 2 } else { 1 }
         || accepted
             .iter()
             .any(|e| e.kind() != CustodyExitKind::Delivered)
@@ -166,13 +231,31 @@ pub(super) fn sell_up_to(
     };
     let mut invoicing = Vec::new();
     let mut cash = Vec::new();
-    for (index, (lot, exit)) in lots.iter().zip(accepted).enumerate() {
-        let n = 200 + u8::try_from(index)? * 10;
-        if exit.event() != id(n) || exit.lot().cohorts().iter().any(|c| c.origin() != lot.lot()) {
+    for exit in accepted {
+        let [cohort] = exit.lot().cohorts() else {
+            return Err("expected one origin for each delivery".into());
+        };
+        let index = lots
+            .iter()
+            .position(|l| l.lot() == cohort.origin())
+            .ok_or("unknown harvest origin")?;
+        let lot = &lots[index];
+        let first = exit.at() == day(1);
+        let n = delivery_base(index, first);
+        if exit.event() != id(n) {
             return Err("delivery does not match the original payment position".into());
         }
+        let (contract, paid_day) = if first {
+            (format!("guarded-sale-{index}"), payment_days[index])
+        } else {
+            let next = pickup
+                .as_ref()
+                .filter(|p| exit.at() == day(i64::from(p.day)))
+                .ok_or("delivery outside the pickup schedule")?;
+            (format!("guarded-return-{index}"), next.paid)
+        };
         let terms = ContractTerms {
-            contract: ContractId::new(format!("guarded-sale-{index}"))?,
+            contract: ContractId::new(contract)?,
             world: world.clone(),
             form: SaleForm::Delivered,
             price: ContractPrice::Measured {
@@ -200,8 +283,8 @@ pub(super) fn sell_up_to(
                     delivery_event: exit.event(),
                     invoice: id(n + 4),
                     event: id(n + 5),
-                    issued_at: day(1),
-                    available_at: day(1),
+                    issued_at: exit.at(),
+                    available_at: exit.at(),
                     advance_offset: run.market.money(0),
                     evidence: contract_proof(n + 6),
                 }],
@@ -212,7 +295,7 @@ pub(super) fn sell_up_to(
             DEFAULT_WORK_LIMIT,
         )?;
         let mut events = billed.generated_events().to_vec();
-        if let Some(payment_day) = payment_days[index] {
+        if let Some(payment_day) = paid_day {
             let settled_at = day(i64::from(payment_day));
             events.push(ContractEvent {
                 id: id(n + 7),
@@ -243,7 +326,7 @@ pub(super) fn sell_up_to(
     run.custody = custody;
     run.invoicing = invoicing;
     run.cash = cash;
-    Ok(())
+    Ok(intermediate)
 }
 
 /// Replay the existing physical/cash fixture through real guarded decisions.

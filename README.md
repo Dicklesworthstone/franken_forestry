@@ -628,9 +628,57 @@ fits, `comparison` matches `--schedule` at the same price, rate and dates.
 
 Payment days follow the original lot order. Use `open` for an unpaid invoice.
 An undelivered lot generates no invoice. If no trip fits, even one truck
-cannot finish a turn and `minimum_trucks_for_cut` is null. This synthetic
-exercise keeps costs fixed. It adds no freight expense, second shift,
-outlet limit or authorization to dispatch.
+cannot finish a turn and `minimum_trucks_for_cut` is null.
+
+### What if the trucks come back?
+
+Add `--return DAY TRUCKS QUEUE_MINUTES PAID_DAY` to collect the remaining
+wood in a second shift. For the 11-minute queue above, 14 trucks with a
+10-minute queue on day two can carry the last 1,050 tonnes.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
+  --fleet 300 43 11 1000 61 61 --return 2 14 10 62 \
+  | jq '{shifts: .haul.shifts, sales: .comparison.sales, outcome: .comparison.outcome}'
+```
+
+The first two invoices still pay $6,450 on day 61. The third pays $3,150 on
+day 62. Each entry in `haul.shifts` shows the opening tonnes, completed
+deliveries, unused capacity and remaining stock for that shift. The totals
+in `haul` cover both shifts.
+
+Count days from the cut. The return can occur on days 2–729. Its payment
+day applies to each new invoice and must fall between the return and day
+730 inclusive. Use `open` to leave those invoices unpaid. Each invoice is
+due 60 days after delivery. A due date alone generates no cash.
+
+**When does waiting change the decision?** Suppose only one truck works
+on day one. It delivers 75 tonnes. On the return, 42 trucks can collect
+the other 3,125 tonnes. At $3 per tonne with a 10% discount rate, payment
+60 days after each delivery and the same ending forest values, the example
+gives the following results across all 669 return days that allow payment
+by day 730.
+
+| Return day | Payment day for the second shift | Result |
+|---:|---:|---|
+| 2–188 | 62–248 | Harvesting leads |
+| 189–428 | 249–488 | The value ranges overlap |
+| 429–670 | 489–730 | Holding leads |
+
+Run the four days on either side of the two changes. The first shift
+never reaches the second lot, so its `open` entry creates no invoice.
+
+```bash
+for day in 188 189 428 429; do
+  cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
+    --fleet 300 1 10 1000 61 open --return "$day" 42 10 "$((day + 60))" \
+    | jq '[.haul.shifts[1].day, .comparison.outcome, .comparison.guarded_difference_cents]'
+done
+```
+
+Both examples assume unchanged wood condition and fixed costs. They omit
+incremental freight, storage losses and mill limits and confer no authority
+to dispatch trucks.
 
 ### Can the sale itself change the price?
 

@@ -21,7 +21,19 @@ done only with evidence: a commit, test output or bead close. When the list is e
   combined run printed 512 passes before the worker monitor stopped it.
   The same command passed on rerun with 512 tests across 32 targets,
   including all 74 forecast registry tests and 148 CLI tests.
-- [ ] Run the excluded 1,000-seed ledger crash protocol separately.
+- [x] Run the excluded ledger crash protocol separately on `2d1273b`.
+  All 1,000 seeds passed across seven crash points in 2,582.94 s.
+  No partial outputs, lost checkpoints, leaked scopes or replay failures.
+  The generated summary and scratch directories triggered an RCH transfer
+  check. Recovery of the same ts1 job `30151538806620768` confirmed exit 0,
+  terminal acknowledgement and resource release. No per-file receipt.
+
+  ```sh
+  cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false \
+    --config profile.test.package.fforest-ledger.opt-level=1 \
+    --config profile.test.package.fforest-core.opt-level=1 \
+    -p fforest-ledger --test labruntime_protocol -- labruntime::protocol_seeds_0_999 --exact --nocapture
+  ```
 
 ## Forecast publication evidence on 2026-12-13
 
@@ -61,7 +73,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
   Twelve of 24 planned gates have slots and six have exports.
 - [x] Run the CLI and ledger targets at `8e8e769` with 509 passes across
   32 targets. Exclude only `labruntime::protocol_seeds_0_999`. The earlier
-  `075dc2d` run was stopped during that test. No 1,000-seed result.
+  `075dc2d` run stopped during that test. Only the separate run above completed it.
 - [x] Run the actual CLI and probe on a private store at `2d1273b`.
   All 58 steps passed, including 25 expected refusals. The store digest
   stayed identical through the four question conflicts.
@@ -69,7 +81,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
   Close **ff-wp-08-w8c.8**, **.9** and **.10**. B3 found zero problems
   in 715 records. Beads found no cycles or ready items. All 597 unfinished
   non-epics trace to BD-021, BD-115, BD-444 or the R6 decision.
-- [ ] Check the tracked artifacts, static gates and all 97 close reasons.
+- [x] Verify all 115 tracked artifact hashes and 97 of 97 close reasons.
+  All 21 static checks passed on `06b991f`, including the 18 prescribed
+  checks plus claims, partners and programs. All 1,120 inputs were present.
+  The receipt from trj job `30151538806620718` matched the 19 changed files
+  and three verification files. Network checks and DSR qualification remain open.
 
 ## Forecast registration retry on 2026-12-13
 

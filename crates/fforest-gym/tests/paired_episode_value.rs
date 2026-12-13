@@ -972,8 +972,23 @@ mod experiment {
         assert_eq!(report.diagnostic_mean().unwrap(), (&WideFrac::integer(lo), &WideFrac::integer(hi)));
         assert!(report.numerical().is_some());
         assert_eq!(result.digest(), evaluate(&[x,y]).unwrap().digest());
-        assert!(canonical::decode(result.p8_bytes()).is_ok());
-        assert!(canonical::decode(roster.p8_bytes()).is_ok());
+        for (bytes, digest, kind) in [
+            (result.p8_bytes(), result.digest(), "SuppliedEpisodeComparison"),
+            (roster.p8_bytes(), roster.digest(), "SuppliedEpisodeRoster"),
+        ] {
+            let record = canonical::decode(bytes).unwrap();
+            assert_eq!(record.get("format").unwrap().as_str(), Some("FMT-CAPPROG-1"));
+            assert_eq!(record.get("kind").unwrap().as_str(), Some(kind));
+            assert_eq!(Digest32::derive("FMT-CAPPROG-1", bytes), digest);
+        }
+        let replay = |bytes: &[u8]| {
+            test.replay_episodes(&control(), bytes, &roster, &[x,y], DEFAULT_WORK_LIMIT)
+        };
+        assert_eq!(replay(result.p8_bytes()).unwrap().digest(), result.digest());
+        let mut altered = result.p8_bytes().to_vec();
+        altered[0] ^= 1;
+        assert_eq!(replay(&altered).unwrap_err().code().0, 218);
+        assert_eq!(replay(roster.p8_bytes()).unwrap_err().code().0, 218);
         for rows in [vec![x],vec![x,x],vec![y,x],vec![EpisodePair::Original(&reversed),y]] {
             assert!(evaluate(&rows).is_err());
         }
@@ -1000,6 +1015,11 @@ mod experiment {
             assert!(comparison.qualified().is_none());
             assert_eq!(comparison.gaps().len(), 1);
             assert_eq!(comparison.gaps()[0].kind, expected);
+            let replay = test.replay_episodes(
+                &control(), comparison.p8_bytes(), &roster, &pairs, DEFAULT_WORK_LIMIT,
+            ).unwrap();
+            assert_eq!(replay.gaps(), comparison.gaps());
+            assert!(replay.qualified().is_none());
         }
     }
 

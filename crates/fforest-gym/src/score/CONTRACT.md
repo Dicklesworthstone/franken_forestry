@@ -137,7 +137,10 @@ roster uses the same outward bounds and support checks as `evaluate_outcomes`.
 The adapter charges one additional solver iteration per draw and passes on the
 remaining budget. Roster construction separately costs one iteration per draw.
 The comparison binds the reviewed design, ordered pair digests, coverage
-statuses and any numerical roster report in canonical bytes. This operation
+statuses and any numerical roster report in canonical bytes. Cluster keys, rosters
+and comparison receipts use distinct `kind` values in FMT-CAPPROG-1.
+`replay_episodes` rebuilds the entire assessment from the guarded pairs and
+requires the exact retained bytes, including missing coverage. This operation
 neither admits a sealed campaign nor issues a promotion.
 
 ### Resources, records and reproducibility

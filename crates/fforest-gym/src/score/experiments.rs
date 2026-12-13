@@ -13,6 +13,17 @@ use fforest_core::{
 };
 use std::collections::BTreeSet;
 
+// Use the same versioned capability records as the underlying paired reports.
+// The kind separates cluster keys, roster commitments and evaluation receipts.
+fn encode(kind: &'static str, payload: Value) -> Result<Vec<u8>, BoundedError> {
+    record::encode(obj([
+        ("format", Value::str("FMT-CAPPROG-1")),
+        ("version", 1u16.to_value()),
+        ("kind", Value::str(kind)),
+        ("payload", payload),
+    ]))
+}
+
 /// The driver retains the expected conditioning and frozen valuation of every
 /// draw. These digests exclude the policies' decisions and realized scores.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -79,7 +90,7 @@ impl<'a> EpisodePair<'a> {
             Self::Continued(p) => (p.conditions(), p.rules_digest),
         };
         let source = self.arms().0;
-        let identity = record::encode(obj([
+        let identity = encode("SuppliedEpisodeCluster", obj([
             ("world", source.world.to_value()),
             ("draw", source.draw.to_value()),
         ]))?;
@@ -89,7 +100,7 @@ impl<'a> EpisodePair<'a> {
                 Self::Original(_) => None,
                 Self::Continued(p) => Some(p.candidate().reference_policy()),
             },
-            cluster: Digest32::derive("FFOREST-SUPPLIED-EPISODE-CLUSTER-1", &identity),
+            cluster: Digest32::derive("FMT-CAPPROG-1", &identity),
             conditions,
             valuation_rule: self.coordinate().valuation_rule,
             requirements: rules.ok_or_else(|| invalid(612, "score.episode.rules", "both arms must be guarded"))?,
@@ -143,13 +154,11 @@ impl EpisodeRoster {
             }
             rows.push(draw.record());
         }
-        let bytes = record::encode(obj([
-            ("kind", Value::str("SuppliedEpisodeRoster")),
-            ("version", 1u16.to_value()),
+        let bytes = encode("SuppliedEpisodeRoster", obj([
             ("coordinate", record::coordinate(coordinate)),
             ("draws", Value::Array(rows)),
         ]))?;
-        let digest = Digest32::derive("FFOREST-SUPPLIED-EPISODE-ROSTER-1", &bytes);
+        let digest = Digest32::derive("FMT-CAPPROG-1", &bytes);
         meter.checkpoint()?;
         Ok(Self { coordinate: coordinate.clone(), draws: draws.to_vec(), bytes, digest })
     }
@@ -187,6 +196,30 @@ impl EpisodeComparison {
 }
 
 impl BoundedMean {
+    /// Recompute every contribution from the guarded pairs. Require byte
+    /// equality, including the report time, coverage gaps and nested result.
+    /// No status or monetary value is read from the untrusted receipt.
+    pub fn replay_episodes(
+        &self,
+        ctl: &KernelCtl<'_>,
+        recorded: &[u8],
+        roster: &EpisodeRoster,
+        pairs: &[EpisodePair<'_>],
+        work_limit: u64,
+    ) -> Result<EpisodeComparison, BoundedError> {
+        let mut meter = ctl.meter();
+        meter.checkpoint()?;
+        if recorded.len() > MAX_COMPARISON_RECORD_BYTES {
+            return Err(invalid(624, "score.episode.replay", "receipt exceeds byte ceiling"));
+        }
+        let report = self.evaluate_episodes(ctl, roster, pairs, work_limit)?;
+        if report.p8_bytes() != recorded {
+            return Err(invalid(218, "score.episode.replay", "recomputed comparison differs"));
+        }
+        meter.checkpoint()?;
+        Ok(report)
+    }
+
     /// Compare pairs in original draw order. Even after a coverage gap, every
     /// other row must still match the frozen design and its actual source.
     pub fn evaluate_episodes(
@@ -256,16 +289,14 @@ impl BoundedMean {
         } else {
             None
         };
-        let bytes = record::encode(obj([
-            ("kind", Value::str("SuppliedEpisodeComparison")),
-            ("version", 1u16.to_value()),
+        let bytes = encode("SuppliedEpisodeComparison", obj([
             ("at", ctl.now.to_value()),
             ("design", self.digest().to_value()),
             ("roster", roster.digest().to_value()),
             ("pairs", Value::Array(entries)),
             ("qualified", qualified.as_ref().map(RosterReport::digest).to_value()),
         ]))?;
-        let digest = Digest32::derive("FFOREST-SUPPLIED-EPISODE-COMPARISON-1", &bytes);
+        let digest = Digest32::derive("FMT-CAPPROG-1", &bytes);
         meter.checkpoint()?;
         Ok(EpisodeComparison { qualified, gaps, bytes, digest })
     }

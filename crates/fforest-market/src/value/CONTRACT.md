@@ -305,13 +305,20 @@ The caller subtracts the two rounded totals. An interval-only DCF
 refuses the calculation. This adds separate projections and assumes
 no shared harvest limits or price response.
 
-`mapped_price_bands` validates the supplied comparison before applying
-any override. Reprice a single removal or closing quote on every fixed
-path. Recompute the two rounded property totals at each trial. The
-shared search skips prices only for disjoint bounds or two flat arms.
-Return the original comparison and inclusive bands of constant ordering.
-If the search needs more than 256 trial prices it returns refusal 242
-without partial bands.
+`stand_price_bands`, `StockMarks::quote_bands` and `mapped_price_bands`
+validate the supplied comparison before replacing a price. A trial can
+change one removal quote, one closing quote or both quotes for the
+same product. `MappedQuote::Shared` requires both entries and sets
+them to the same cents per CCF for the trial. The supplied prices may
+differ. Settle each removal at its own date and mark only the remaining
+stock at the horizon. Keep other prices, fixed costs and volumes unchanged.
+
+The mapped calculation returns the original comparison alongside the
+bands and rounds each arm over the entire property at each trial. The
+stand calculation compares rounded cents per acre. Both skip intermediate
+prices only for disjoint bounds or two flat arms. Return inclusive bands
+of constant ordering or refusal 242 if more than 256 trial prices are
+needed. Never return a partial range.
 
 `StockMarks::new` accepts two distinct column IDs and their last verified closing
 vectors in ft³/ac. One supplied schedule of nonnegative cents per 100 ft³ applies

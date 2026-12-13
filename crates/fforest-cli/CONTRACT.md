@@ -33,7 +33,13 @@ read inspection, role-gated witness anchoring (`anchor`), and signature-verified
 `fforest-ledger::bundle` for offline `FMT-BUNDLE-1` verification (`bundle verify`), and
 `fforest-ledger::forecast_registry::verbs` for M0 forecast registration, due listing, mirrored
 resolution with `--dry-run`/`--confirm`, and read-time witness-joined ledger listing (`forecast *`;
-BD-289). Claim and units
+BD-289). Forecast registration retains canonical question bytes before
+appending to the journal. On reopen, registration by ID, ledger and
+resolution read those bytes. A damaged committed question refuses with
+218 even when the legacy catalogue is valid. The CLI can read legacy
+entries but does not rewrite the catalogue on registration.
+
+Claim and units
 adapters delegate to K0 `fforest-claim::{read,units_json,claim}` without fabricating claims or
 bypassing `assess`, G-WORLD, G-AOA, G-EXEC, or G-UNIT-3. Substrate read adapters inspect committed
 registries (`franken-stack.lock`, `registries/allowlist.toml`, `registries/lifts.toml`,
@@ -137,11 +143,12 @@ Each reported column ID identifies the projected result. This read
 does not persist columns. Missing coverage, a projection refusal or
 an incompatible opening stops the comparison without partial results.
 
-After the two regime IDs, `--price-range` varies the harvest price
-and `--stock-price-range` varies the closing price. Each takes a
-product and inclusive lower and upper quotes in cents per CCF.
-The optional `price_range` or `stock_price_range` reports A minus B
-in cents for the entire property at both ends of every band. The main comparison
+After the two regime IDs, `--price-range` varies the harvest price,
+`--stock-price-range` varies the closing price and `--shared-price-range`
+applies one price to both. Each takes a product and inclusive lower and
+upper quotes in cents per CCF. The optional `price_range`,
+`stock_price_range` or `shared_price_range` reports A minus B in cents for
+the entire property at both ends of every band. The main comparison
 retains the supplied quotes. Saved stand `--value` bands stay per acre.
 
 For complete coverage, `value` is the sum of rate times stand area divided by
@@ -189,8 +196,9 @@ product with standing volume. It uses only the final closing vector for each
 column. Output shows each amount under `terminal_stock.columns` and the resolved
 marks under `terms`. The ledger prices only removals at the top-level quotes.
 Use `--stock-price-range PRODUCT LOW_CENTS HIGH_CENTS` with `terminal_stock`
-to vary only a closing quote. The resulting `stock_price_range` uses the
-same inclusive bands as `price_range`. Neither option changes the base values.
+to vary only a closing quote. With `--shared-price-range`, the selected
+product must have an explicit quote in both schedules, even when the
+volume is zero. All three options preserve the base values.
 
 The standalone `episode_value` example takes a mode and a positive whole-cent
 price per tonne. It runs the gym's synthetic guarded harvest and hold policies

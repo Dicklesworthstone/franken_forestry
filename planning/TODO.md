@@ -3,6 +3,66 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Forecast registration retry on 2026-12-13
+
+- [x] Trace register, ledger and resolve from the merged handler through
+  the journal and question files. Start **ff-wp-08-w8c.7** after .4.
+  - [x] Confirm refusal 218 for a damaged canonical question with a
+    valid legacy cache. Check that the journal head stays unchanged.
+  - [x] Reproduce exit 8 at `forecast.store.write_questions` with the
+    merged handler and a directory in place of the legacy file.
+  - [x] Remove the second write in `5315a44`. With that directory still
+    in place, compare the retry response byte for byte and check the head,
+    saved question, ledger, resolution by ID and confirmed resolution.
+  - [x] CLI 148 passed. Strict Clippy passed for CLI and market.
+    Retain the [failure and checks](../docs/delivery/artifacts/c96cbb48135dff7574566451316c4bd79c00fefac7a2002ffc122cc37bff295c).
+    Close **ff-wp-08-w8c.7**. B3 found zero problems in 712 records.
+  - [x] Reuse the [offline process harness](../docs/delivery/artifacts/e1f7f34f8045710cf661ae91840bcf601adb3c56d76ca4a89432bb9ea90dfc5e)
+    on `5315a44`. All 55 steps passed, including 22 expected refusals.
+    The scratch lockfile and log under target prevented a per-file
+    receipt. Recovery of job `30151538806620403` confirmed exit zero,
+    acknowledgement and releases. The locked CLI and lint runs above
+    have separate source receipts.
+  - [ ] Verify static checks and graph together with .23 below.
+
+## Shared timber prices on 2026-12-13
+
+- [x] Review .22 and the stand and property valuation paths on
+  `b84d6ab`. Confirm an empty ready queue and no dependency cycles.
+  Start **ff-wp-05-5uf.23** after .22.
+  - [x] Reproduce a trial price hiding an invalid base settlement.
+    RCH job `30151538806620395` accepted the one-cent replacement on
+    `b84d6ab`. The earlier transfer timed out before Cargo. Recovered
+    `30151538806620351` with no execution and all sources released.
+  - [x] Validate the supplied stand first. Share repricing between
+    saved columns and the property without merging the two cash dates
+    in `d5dfe38`. The CLI suite passed on ts1.
+  - [x] Parse the same range on both commands. Refuse missing schedules,
+    inconsistent marks, malformed ranges and incomplete partitions.
+  - [x] Check different base prices, ties, swaps and the 256 trial
+    limit. All 20 stand tests passed on `5315a44`, including separate
+    settlements at two dates and rounding once per property arm.
+  - [x] Rebuild the example on `5315a44`. Recompute 12,001 prices each
+    for removals, standing stock, shared property Sawlog and saved S1
+    ChipNSaw. Check a further 251 prices starting with unequal quotes.
+    Fraction arithmetic and direct endpoints agreed in both orders.
+    All 83 reads preserved the store, including 26 refusals. Four
+    unchanged report hashes matched .22.
+  - [x] On `5315a44` check all 8,000 higher Sawlog prices from $120.01
+    through $200 in both orders across eight intervals. All 60 reads
+    preserved the store. Ties at $152.33–$152.35 and $152.37 surround
+    a one-cent advantage for thinning at $152.36.
+  - [x] On `d5dfe38`, market 679 passed with three skipped by default.
+    Run the three separately, all passed. CLI 148 passed and strict
+    Clippy passed for both packages. The four pricing files passed rustfmt.
+    The first market and lint requests hit worker capacity before Cargo.
+  - [x] Reread changes, document both ties and retain the
+    [failure, executable results and replay](../docs/delivery/artifacts/717ee45db2168dd604772d34926ba248fb8df20d300139a9642c0d3bfc533d7e).
+  - [x] Close **ff-wp-05-5uf.23**. B3 found zero problems, zero cycles
+    and no ready issue. The same four prerequisites cover all 597
+    unfinished non-epic items. The export has 94 closed of 712.
+  - [ ] Verify static checks, inventory, retained hashes and Git state.
+
 ## Review and property price sensitivity on 2026-12-13
 
 - [x] Read the .21 changes with their inventory, growth and valuation

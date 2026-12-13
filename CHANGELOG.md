@@ -39,6 +39,20 @@ subsequent entries track implementation commits on `main` (there are no versione
 
 ## Unreleased
 
+### Retry a forecast by question ID (2026-12-13)
+
+`forecast register` no longer rewrites the legacy question catalogue
+after committing. This prevents a cache write error from making a
+successful registration look like a failure. The registry still checks
+the question against its committed identity.
+
+### Use one timber price at harvest and at the horizon (2026-12-13)
+
+`forest_stand --value` and `--compare-ownership` now accept
+`--shared-price-range` to vary both quotes for one product together.
+The stand pricing API also checks the original settlement before a
+trial price can hide an overflow.
+
 ### Find the price that changes a property comparison (2026-12-13)
 
 `forest_stand --compare-ownership` can now vary one harvest or

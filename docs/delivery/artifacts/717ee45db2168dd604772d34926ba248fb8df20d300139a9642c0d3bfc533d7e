@@ -1,0 +1,405 @@
+ff-wp-05-5uf.23 Shared stumpage price in saved and mapped Sim comparisons.
+Source d5dfe38dd68a1f4853427d24c77f97cc5142bfaa
+sha256 e0f92dc28d878bd724af6b477631cf3ad88fa6e518e3e3162a7358fbf8e8968d crates/fforest-market/src/value/stand_cash.rs
+sha256 40fc2651e80cc3ea6aa3a85e19a73ada1faf5e178425dc817b2b62141e65ecca crates/fforest-market/tests/stand_cash.rs
+sha256 c373cb92f556000d86bbc3c85e6050ea117ac3a3922d929ccff2de8f2ec67db5 crates/fforest-cli/examples/forest_stand/main.rs
+sha256 4f3c18f0b9d6aedd20faa70d0f99ca83e5c5457fea6b2fcedaa8cff32d296b86 crates/fforest-cli/examples/forest_stand/value.rs
+Pre-fix run on b84d6abb2c1e72221ba76eda94479344d910eb72 with a separate test target. Copy the base stand_cash.rs test file, insert only price_bands_cannot_mask_an_invalid_base_settlement from the repaired tests before price_bands_refuse_incomplete_coverage_and_support_singletons, and use the test path recorded below. A 1-cent replacement concealed an unrepresentable base settlement.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --test stand_cash_before_shared -- price_bands_cannot_mask_an_invalid_base_settlement --exact --nocapture
+RCH ts1 job 30151538806620395 exit 101, terminal ACK, sources and pair released, tree retired.
+1 targets, 0 passed, 1 failed, 0 ignored.
+sha256 0e10cee694a2ac290ea032697b115308beb2b042b81d7a3472cc22aee75ef35f crates/fforest-market/src/value/stand_cash.rs
+sha256 0d533b6552f12339ee238eed3ff3662296662a555af8547d6bae8ecc56da1052 crates/fforest-market/tests/stand_cash_before_shared.rs
+Receipt 20ca1c88463df9425eb82a835199742da0176d904d143c4e5f0dde51befbe742
+test price_bands_cannot_mask_an_invalid_base_settlement ... FAILED
+trial price concealed invalid base settlement: [StandPriceBand { first: StandPricePoint { cents_per_ccf: 1, a_pv_cents_per_acre: 100000000000000009057722, b_pv_cents_per_acre: 75 }, last: StandPricePoint { cents_per_ccf: 1, a_pv_cents_per_acre: 100000000000000009057722, b_pv_cents_per_acre: 75 } }]
+
+Focused market tests after the forecast fix at 5315a44ba3782324ef479686b48f466f3c7a114b
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --test stand_cash -- --nocapture
+RCH ts1 job 30151538806620398 exit 0, terminal ACK, sources and pair released, tree retired.
+1 targets, 20 passed, 0 failed, 0 ignored.
+298 source hashes matched 5315a44ba3782324ef479686b48f466f3c7a114b and any listed overlay. Receipt 420e3199ca60077fe44f209e17378b33f638e1f706a6946c53a363486caeecef
+test price_bands_cannot_mask_an_invalid_base_settlement ... ok
+test shared_prices_keep_the_two_settlements_and_their_dates ... ok
+
+Market including stand regressions.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --all-targets --no-fail-fast -- --test-threads 2
+RCH trj job 30151538806620365 exit 0, terminal ACK, sources and pair released, tree retired.
+58 targets, 679 passed, 0 failed, 3 ignored.
+298 source hashes matched d5dfe38dd68a1f4853427d24c77f97cc5142bfaa and any listed overlay. Receipt 3de712d00b8c45ed8a552b227433657c7bf97c2b9c7ea4363d1590db4758debc
+test regime::gate_legal::gate_reg_legal_01 ... ignored
+test gate_reg_ka_01 ... ignored, gate runner invoked explicitly via --ignored gate_reg_ka_01
+test gate_reg_search_01 ... ignored, gate runner invoked explicitly via --ignored gate_reg_search_01
+test price_bands_cannot_mask_an_invalid_base_settlement ... ok
+test price_bands_preserve_repeated_ties_and_hidden_changes ... ok
+test shared_prices_keep_the_two_settlements_and_their_dates ... ok
+test price_bands_refuse_incomplete_coverage_and_support_singletons ... ok
+
+Dedicated runs of the three regime tests excluded by default. No gate promotion.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --lib --test gate_reg_search_01 --test gate_reg_ka_01 --no-fail-fast -- --ignored gate_reg_ --test-threads 2 --nocapture
+RCH trj job 30151538806620377 exit 0, terminal ACK, sources and pair released, tree retired.
+3 targets, 3 passed, 0 failed, 0 ignored.
+298 source hashes matched d5dfe38dd68a1f4853427d24c77f97cc5142bfaa and any listed overlay. Receipt b8e97389b93e099502edae9984a62c1346631cc44d975ef24f94b0d01fc4b505
+test regime::gate_legal::gate_reg_legal_01 ... ok
+test gate_reg_ka_01 ... ok
+test gate_reg_search_01 ... ok
+
+CLI including the forest_stand example.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --all-targets --no-fail-fast -- --test-threads 2 --nocapture
+RCH ts1 job 30151538806620363 exit 0, terminal ACK, sources and pair released, tree retired.
+7 targets, 148 passed, 0 failed, 0 ignored.
+298 source hashes matched d5dfe38dd68a1f4853427d24c77f97cc5142bfaa and any listed overlay. Receipt 326ef1ed94c5c18a5b05395624fce0a461cd36e09588e2bf3ed8b0f3626c1552
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.74s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 46 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.56s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.79s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.66s
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.96s
+test compare_live_ownership_reproduces_saved_stand_and_reverses ... ok
+test value_the_timber_left_on_each_saved_stand ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.82s
+
+Strict lint on both packages.
+cargo clippy -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-cli -p fforest-market --all-targets --keep-going --no-deps -- -D warnings
+RCH ts1 job 30151538806620366 exit 0, terminal ACK, sources and pair released, tree retired.
+298 source hashes matched d5dfe38dd68a1f4853427d24c77f97cc5142bfaa and any listed overlay. Receipt 4083f90266a5732e2ce83e8e48975ad0edf0ea04ae8ee85806b58dab8563253e
+    Finished `dev` profile [unoptimized] target(s) in 1m 54s
+
+RCH admission refusals on ovh-a (30151538806620350), vmi1149989 (30151538806620355) and vmi1227854 (30151538806620356) ran no tests and are excluded. A prestart sync timeout on vmi1153651 (30151538806620351) was recovered with execution_started false and sources released. Its replacement used a separate test filename on the pinned old code.
+
+Separate processes against the compiled forest_stand example on 5315a44ba3782324ef479686b48f466f3c7a114b.
+cargo run -j 1 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-curve-replay.py"]' -p fforest-cli --example forest_stand -- shared-price-sweep
+RCH ts1 job 30151538806620427 exit 0, terminal ACK, sources and pair released, tree retired.
+299 source hashes matched 5315a44ba3782324ef479686b48f466f3c7a114b and any listed overlay. Receipt c08f67dfc3ab5d60beb836ce805ea67a89fe73bd717c908c8fcab5853cb05a86
+BAND gives the schedule and product, inclusive low and high in cents per CCF, higher arm, and endpoint A minus B in cents. Sawlog uses the whole property and ChipNSaw uses S1 per acre.
+PAIRED gives both property totals, difference, and SHA256 of the repeated response.
+OPTIONS help, short help and typo created no files
+REFUSED 1 incomplete coverage 1 no report, unchanged
+PAIRED default [119494, 121416] -1922 e207c4faaa2306892662ad3eaef97d6cebfd2cf5e958befc56ebd642abfa2326
+PAIRED reversed [121416, 119494] 1922 82249c79058063427df4b539fcb4a531341142571edc5fe24343912f5aaa98c2
+BAND stock_price_range Sawlog 0 6200 a 39884 7
+BAND stock_price_range Sawlog 6201 6201 equal 0 0
+BAND stock_price_range Sawlog 6202 12000 b -6 -37298
+VERIFIED stock_price_range Sawlog 12001 quotes, both orders, exact endpoints
+REFUSED 17 inverted stock_price_range 1 no report, unchanged
+REFUSED 18 missing stock_price_range 1 no report, unchanged
+BAND price_range Sawlog 0 6788 b -45160 -6
+BAND price_range Sawlog 6789 6789 equal 0 0
+BAND price_range Sawlog 6790 12000 a 7 34663
+VERIFIED price_range Sawlog 12001 quotes, both orders, exact endpoints
+REFUSED 29 inverted price_range 1 no report, unchanged
+REFUSED 30 missing price_range 1 no report, unchanged
+BAND shared_price_range Sawlog 0 12000 b -3353 -712
+VERIFIED shared_price_range Sawlog 12001 quotes, both orders, exact endpoints
+REFUSED 37 inverted shared_price_range 1 no report, unchanged
+REFUSED 38 missing shared_price_range 1 no report, unchanged
+BAND shared_price_range ChipNSaw 0 12000 b -8000 -5545
+VERIFIED shared_price_range ChipNSaw 12001 quotes, both orders, exact endpoints
+REFUSED 46 inverted shared_price_range 1 no report, unchanged
+REFUSED 47 missing shared_price_range 1 no report, unchanged
+REFUSED 48 work bound 1 no report, unchanged
+REFUSED 49 malformed --value 1 no report, unchanged
+REFUSED 50 malformed --value 1 no report, unchanged
+REFUSED 51 malformed --value 1 no report, unchanged
+REFUSED 52 no removal quote --value 1 no report, unchanged
+REFUSED 53 malformed --compare-ownership 1 no report, unchanged
+REFUSED 54 malformed --compare-ownership 1 no report, unchanged
+REFUSED 55 malformed --compare-ownership 1 no report, unchanged
+REFUSED 56 no removal quote --compare-ownership 1 no report, unchanged
+PAIRED zero-closing-sawlog [92086, 52202] 39884 fd5d4026552dec136c30a6be2b6cda59235adc958b9e81f7ff4c81b4c00a507a
+BAND shared_price_range Sawlog 15100 15232 b -30 -1
+BAND shared_price_range Sawlog 15233 15235 equal 0 0
+BAND shared_price_range Sawlog 15236 15236 a 1 1
+BAND shared_price_range Sawlog 15237 15237 equal 0 0
+BAND shared_price_range Sawlog 15238 15350 a 1 25
+VERIFIED shared_price_range Sawlog 251 quotes, both orders, exact endpoints
+REFUSED 74 same prescription 1 no report, unchanged
+REFUSED 75 missing regime 1 no report, unchanged
+REFUSED 76 horizon 1 no report, unchanged
+REFUSED 77 missing arm 1 no report, unchanged
+REFUSED 78 no terminal stock 1 no report, unchanged
+REFUSED 79 missing S2 quote 1 no report, unchanged
+REFUSED 80 outside response card 1 no report, unchanged
+PAIRED new-diameter [83987, 86954] -2967 21d0d648b0854b83118b66c81bdd82fd18b166476f35533dc3dafbc9067aae45
+REFUSED 83 mixed cuts 1 no report, unchanged
+REPLAY 83 reads 26 refusals, all unchanged
+
+Additional shared Sawlog coverage from 12001 through 20000 in eight intervals on 5315a44ba3782324ef479686b48f466f3c7a114b
+cargo run -j 1 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-curve-high.py"]' -p fforest-cli --example forest_stand -- shared-upper-intervals
+RCH ts1 job 30151538806620418 exit 0, terminal ACK, sources and pair released, tree retired.
+299 source hashes matched 5315a44ba3782324ef479686b48f466f3c7a114b and any listed overlay. Receipt d6e4b78d24dd9dfbfed26ba7d86e512bc6b157d368c3ffaa23443e29fe6e956b
+PAIRED default [119494, 121416] -1922 e207c4faaa2306892662ad3eaef97d6cebfd2cf5e958befc56ebd642abfa2326
+PAIRED reversed [121416, 119494] 1922 82249c79058063427df4b539fcb4a531341142571edc5fe24343912f5aaa98c2
+BAND shared_price_range Sawlog 12001 14000 b -712 -272
+VERIFIED shared_price_range Sawlog 2000 quotes, both orders, exact endpoints
+BAND shared_price_range Sawlog 14001 14999 b -272 -52
+VERIFIED shared_price_range Sawlog 999 quotes, both orders, exact endpoints
+BAND shared_price_range Sawlog 15000 15149 b -52 -19
+VERIFIED shared_price_range Sawlog 150 quotes, both orders, exact endpoints
+BAND shared_price_range Sawlog 15150 15232 b -18 -1
+BAND shared_price_range Sawlog 15233 15235 equal 0 0
+BAND shared_price_range Sawlog 15236 15236 a 1 1
+BAND shared_price_range Sawlog 15237 15237 equal 0 0
+BAND shared_price_range Sawlog 15238 15350 a 1 25
+VERIFIED shared_price_range Sawlog 201 quotes, both orders, exact endpoints
+BAND shared_price_range Sawlog 15351 15500 a 25 59
+VERIFIED shared_price_range Sawlog 150 quotes, both orders, exact endpoints
+BAND shared_price_range Sawlog 15501 15999 a 59 168
+VERIFIED shared_price_range Sawlog 499 quotes, both orders, exact endpoints
+BAND shared_price_range Sawlog 16000 17999 a 168 608
+VERIFIED shared_price_range Sawlog 2000 quotes, both orders, exact endpoints
+BAND shared_price_range Sawlog 18000 20000 a 609 1049
+VERIFIED shared_price_range Sawlog 2001 quotes, both orders, exact endpoints
+UPPER 60 reads 0 refusals, all unchanged
+Reproduce by reusing the source below and replacing the section beginning with the first with tempfile.TemporaryDirectory through the end with these lines.
+----- e2e/logs/tracker/ff-curve-high.py replacement -----
+with tempfile.TemporaryDirectory(prefix='upper-stand-') as tmp:
+    root=Path(tmp)/'upper'
+    prices=Path(tmp)/'terms.json'
+    a,b=seed('--two-stands')
+    base=check(terms,a,b,'default')
+    reverse=check(terms,b,a,'reversed')
+    lo=12001
+    for hi in (14000,14999,15149,15350,15500,15999,17999,20000):
+        exhaustive(base,reverse,a,b,'shared',lo,hi)
+        lo=hi+1
+    assert lo==20001
+    print('UPPER',reads,'reads',refused,'refusals, all unchanged',flush=True)
+----- End of replacement -----
+The four base report SHA256 values still match .22.
+Limits. Same author, simulated inputs and supplied prices. Fraction arithmetic starts at the reported volumes and dates. No field validation, growth calibration, optimized policy, independent review or milestone credit.
+
+Replay source. Save the following at the indicated relative path before using the replay command.
+----- e2e/logs/tracker/ff-curve-replay.py -----
+from fractions import Fraction as F
+from pathlib import Path
+import copy,datetime as dt,hashlib,json,os,subprocess,sys,tempfile
+
+exe=str(Path(sys.argv[1]).resolve())
+env=dict(os.environ)
+for k in ['FFOREST_CARDS','FFOREST_PRINCIPAL','FFOREST_STORAGE_EVIDENCE','FFOREST_LEDGER_CLOCK_US']:
+    env.pop(k,None)
+src=Path("crates/fforest-cli/examples/forest_stand")
+terms=json.loads((src/'stock_terms.json').read_bytes())
+def encode(x):
+    return json.dumps(x,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
+def snap():
+    return {str(p.relative_to(root)):p.read_bytes() if p.is_file() else None for p in root.rglob("*")}
+def command(*args):
+    return subprocess.run([exe,*args],capture_output=True,env=env)
+def seed(*options):
+    p=command(str(root),*options)
+    assert p.returncode==0,p.stderr[:250]
+    x=json.loads((root/'example.json').read_bytes())
+    return x['regime'],x['unthinned']['regime']
+reads=refused=0
+def read(t,*args,fail=None,mode='--compare-ownership'):
+    global reads,refused
+    reads+=1
+    prices.write_bytes(encode(t))
+    before=snap()
+    p=command(mode,str(root),str(prices),*args)
+    assert snap()==before,(reads,'store changed')
+    if fail:
+        assert p.returncode!=0 and not p.stdout and p.stderr,(reads,fail,p.returncode,p.stdout[:250])
+        if fail=='work bound':assert b'256 valuations' in p.stderr,p.stderr
+        refused+=1
+        print('REFUSED',reads,fail,p.returncode,'no report, unchanged',flush=True)
+        return
+    assert p.returncode==0,(reads,p.returncode,p.stderr[:500])
+    return p.stdout
+def year(us):
+    return dt.datetime.fromtimestamp(us//1000000,dt.timezone.utc).year
+def recompute(row,key,t):
+    arm=row[key]
+    end=year(row['basis']['terminal_at'])
+    opening=end-row['basis']['horizon_y']
+    assert opening==2026
+    r=F(10000+t['rate_bps'],10000)
+    stock=row['terminal_stock']['columns'][arm['column']]
+    residual=t['terminal_stock']['non_timber_cents_per_acre']
+    for wood in stock['by_product']:
+        quote=t['terminal_stock']['cents_per_ccf'][wood['product']]
+        cents=round(F(wood['ft3_per_acre'])*quote/100)
+        assert cents==int(wood['cents_per_acre'])
+        residual+=cents
+    assert residual==int(stock['total_cents_per_acre'])
+    pv=F(residual)/r**(end-opening)
+    for flow in arm['payments']:
+        amount=int(flow['cents_per_acre'])
+        q=flow['quantity']
+        if isinstance(q,dict) and 'ft3_per_acre' in q:
+            quote=t['cents_per_ccf'][flow['item']['Removal']['product']]
+            assert quote==q['cents_per_ccf'] and amount==round(F(q['ft3_per_acre'])*quote/100)
+        offset=year(flow['at'])-opening
+        assert 0<=offset<=end-opening
+        pv+=F(amount)/r**offset
+    assert round(pv)==int(arm['total_pv_cents_per_acre'])
+    return pv*F(row['gis_area_cm2']*78125,10000*316160658)
+def check(t,a,b,tag,horizon='2y'):
+    data=read(t,horizon,a,b)
+    assert data==read(t,horizon,a,b)
+    doc=json.loads(data)
+    assert doc['terms']==t and doc['ownership']['complete']
+    rows=doc['stands']
+    assert [x['stand'] for x in rows]==['S1','S2']
+    for row in rows:
+        assert row['gis_area_cm2']==9000000
+        assert row['basis']['belief']['cut']==doc['evidence_cut']
+        assert row['basis']['belief']['stand']==row['stand']
+    totals=[round(sum(recompute(row,k,t) for row in rows)) for k in 'ab']
+    assert totals==[int(doc[k+'_pv_cents']) for k in 'ab'],totals
+    delta=totals[0]-totals[1]
+    assert delta==int(doc['a_minus_b_pv_cents'])
+    print('PAIRED',tag,totals,delta,hashlib.sha256(data).hexdigest(),flush=True)
+    return doc
+def revalue(rows,key,scope,product):
+    # Start from unpriced volumes and dates. Recalculate operating revenue
+    # and closing product marks from scratch at each candidate unit price.
+    r=F(10000+terms['rate_bps'],10000)
+    fixed=F(0)
+    indexed=[]
+    for row in rows:
+        area=F(row['gis_area_cm2']*78125,10000*316160658) if 'gis_area_cm2' in row else F(1)
+        arm=row[key]
+        h=row['basis']['horizon_y']
+        stock=row['terminal_stock']['columns'][arm['column']]
+        fixed+=terms['terminal_stock']['non_timber_cents_per_acre']*area/r**h
+        for x in stock['by_product']:
+            p=x['product']
+            unit=F(x['ft3_per_acre'])/100
+            if scope in ('stock','shared') and p==product:
+                indexed.append((area/r**h,unit))
+            else:
+                fixed+=round(unit*terms['terminal_stock']['cents_per_ccf'][p])*area/r**h
+        for flow in arm['payments']:
+            offset=year(flow['at'])-2026
+            factor=area/r**offset
+            q=flow['quantity']
+            if 'ft3_per_acre' in q:
+                p=flow['item']['Removal']['product']
+                unit=F(q['ft3_per_acre'])/100
+                if scope in ('harvest','shared') and p==product:
+                    indexed.append((factor,unit))
+                else:
+                    fixed+=factor*round(unit*terms['cents_per_ccf'][p])
+            else:
+                paid=int(flow['cents_per_acre'])
+                assert paid in (-terms['thin_cents_per_acre'],-terms['annual_carry_cents_per_acre'])
+                fixed+=factor*paid
+    return lambda price:round(fixed+sum(factor*round(price*unit) for factor,unit in indexed))
+def exhaustive(base,reverse,a,b,scope,start=0,end=12000,saved=False,t=terms):
+    key,flag={'stock':('stock_price_range','--stock-price-range'),
+              'harvest':('price_range','--price-range'),
+              'shared':('shared_price_range','--shared-price-range')}[scope]
+    mode='--value' if saved else '--compare-ownership'
+    units='_per_acre' if saved else ''
+    product='ChipNSaw' if saved else 'Sawlog'
+    def run(t,a,b,*options):
+        argv=(*options,a,b) if saved else ('2y',a,b,*options)
+        return read(t,*argv,mode=mode)
+    def sweep(before,a,b):
+        argv=(flag,product,str(start),str(end))
+        raw=run(t,a,b,*argv)
+        assert raw==run(t,a,b,*argv)
+        result=json.loads(raw)
+        which=result.pop(key)
+        assert result==before and which['product']==product
+        return which['bands']
+    bands=sweep(base,a,b)
+    swapped=sweep(reverse,b,a)
+    assert len(bands)==len(swapped)
+    left,right=[revalue([base] if saved else base['stands'],k,scope,product) for k in 'ab']
+    next_price=start
+    previous=None
+    for row,other in zip(bands,swapped):
+        lo,hi=row['low_cents_per_ccf'],row['high_cents_per_ccf']
+        assert lo==next_price and lo<=hi<=end and row['higher_pv']!=previous
+        assert other['low_cents_per_ccf']==lo and other['high_cents_per_ccf']==hi
+        for price in range(lo,hi+1):
+            x,y=left(price),right(price)
+            expected='a' if x>y else 'b' if y>x else 'equal'
+            assert row['higher_pv']==expected,(flag,price,x,y,row)
+            assert other['higher_pv']=={'a':'b','b':'a','equal':'equal'}[expected]
+        for side,price in [('low',lo),('high',hi)]:
+            delta='a_minus_b_at_'+side+'_cents'+units
+            assert int(row[delta])==left(price)-right(price)==-int(other[delta])
+            single=copy.deepcopy(t)
+            if scope!='harvest':single['terminal_stock']['cents_per_ccf'][product]=price
+            if scope!='stock':single['cents_per_ccf'][product]=price
+            direct=json.loads(run(single,a,b))
+            def amount(k):
+                return int(direct[k]['total_pv_cents_per_acre'] if saved else direct[k+'_pv_cents'])
+            assert amount('a')==left(price) and amount('b')==right(price)
+        previous=row['higher_pv']
+        next_price=hi+1
+        print('BAND',key,product,lo,hi,previous,left(lo)-right(lo),left(hi)-right(hi),flush=True)
+    assert next_price==end+1
+    print('VERIFIED',key,product,end-start+1,'quotes, both orders, exact endpoints',flush=True)
+    if start==0:
+        argv=() if saved else ('2y',a,b)
+        read(t,*argv,flag,product,'1','0',fail='inverted '+key,mode=mode)
+        read(t,*argv,flag,'Panelwood','0','1',fail='missing '+key,mode=mode)
+with tempfile.TemporaryDirectory(prefix='paired-stand-') as tmp:
+    for flag in ('--help','-h','--compare-ownersip'):
+        p=subprocess.run([exe,flag],env=env,cwd=tmp,capture_output=True)
+        assert not list(Path(tmp).iterdir())
+        if flag.endswith('ip'):
+            assert p.returncode and not p.stdout
+        else:
+            assert p.returncode==0 and b'--compare-ownership' in p.stdout and b'--shared-price-range' in p.stdout
+    print('OPTIONS help, short help and typo created no files',flush=True)
+    root=Path(tmp)/'partial'
+    prices=Path(tmp)/'terms.json'
+    a,b=seed()
+    read(terms,'2y',a,b,fail='incomplete coverage')
+    root=Path(tmp)/'whole'
+    a,b=seed('--two-stands')
+    base=check(terms,a,b,'default')
+    stored=json.loads(read(terms,mode='--value'))
+    assert all(base['stands'][0][k]==stored[k] for k in ('a','b','terminal_stock','basis'))
+    reverse=check(terms,b,a,'reversed')
+    assert reverse['a_pv_cents']==base['b_pv_cents'] and reverse['b_pv_cents']==base['a_pv_cents']
+    for i in range(2):
+        assert reverse['stands'][i]['b']==base['stands'][i]['a']
+    for scope in ('stock','harvest','shared'):
+        exhaustive(base,reverse,a,b,scope)
+    ca,cb=stored['a']['column'],stored['b']['column']
+    swap=json.loads(read(terms,cb,ca,mode='--value'))
+    exhaustive(stored,swap,ca,cb,'shared',saved=True)
+    flag='--shared-price-range'
+    read(terms,'2y',a,b,flag,'Sawlog','0','20000',fail='work bound')
+    for mode,args in [('--value',[]),('--compare-ownership',['2y',a,b])]:
+        for tail in [['Sawlog','1'],['Sawlog','-1','10'],['Sawlog','0','9',flag,'Sawlog','0','10']]:
+            read(terms,*args,flag,*tail,mode=mode,fail='malformed '+mode)
+        read(terms,*args,flag,'Biomass','0','5',mode=mode,fail='no removal quote '+mode)
+    alt=copy.deepcopy(terms)
+    alt['terminal_stock']['cents_per_ccf']['Sawlog']=0
+    changed=check(alt,a,b,'zero-closing-sawlog')
+    assert changed['a_minus_b_pv_cents']!=base['a_minus_b_pv_cents']
+    rev_changed=json.loads(read(alt,'2y',b,a))
+    exhaustive(changed,rev_changed,a,b,'shared',15100,15350,t=alt)
+    read(terms,'2y',a,a,fail='same prescription')
+    read(terms,'2y',a,'0'*64,fail='missing regime')
+    read(terms,'201y',a,b,fail='horizon')
+    read(terms,'2y',a,fail='missing arm')
+    read(json.loads((src/'terms.json').read_bytes()),'2y',a,b,fail='no terminal stock')
+    gap=copy.deepcopy(terms)
+    del gap['terminal_stock']['cents_per_ccf']['Sawlog']
+    read(gap,'2y',a,b,fail='missing S2 quote')
+    path=root/'forest/stands/S2.json'
+    s=json.loads(path.read_bytes())
+    s['trees'][0]['dbh_in']=14
+    path.write_bytes(encode(s))
+    read(terms,'2y',a,b,fail='outside response card')
+    s['trees'][0]['dbh_in']=11
+    path.write_bytes(encode(s))
+    other=check(terms,a,b,'new-diameter')
+    assert other['stands'][0]==base['stands'][0]
+    assert other['stands'][1]['a']['column']!=base['stands'][1]['a']['column']
+    assert other['a_minus_b_pv_cents']!=base['a_minus_b_pv_cents']
+    s['cut']='0'*64
+    path.write_bytes(encode(s))
+    read(terms,'2y',a,b,fail='mixed cuts')
+    print('REPLAY',reads,'reads',refused,'refusals, all unchanged',flush=True)
+----- End of runner -----

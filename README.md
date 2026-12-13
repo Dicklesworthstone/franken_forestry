@@ -1143,6 +1143,31 @@ Each row holds the other Sawlog quote at $65 per CCF.
 For example, thinning leads by seven cents across the property at a
 closing quote of $62.00. At $62.02 holding leads by six cents.
 
+If you expect one Sawlog price for both harvest and the remaining
+timber, vary the two quotes together. In the same two-year example,
+**holding leads at every whole-cent price through $152.32 per CCF**.
+Use a narrow interval to see what happens near the switch.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --compare-ownership ./sim-ownership "$terms" 2y "$a" "$b" \
+  --shared-price-range Sawlog 15150 15350 | jq '.shared_price_range.bands'
+```
+
+Rounding each treatment's property value to cents produces two ties
+separated by a one-cent lead. A single break-even price would miss one.
+
+| Shared Sawlog price per CCF | Higher present value across both stands |
+|---|---|
+| $151.50–$152.32 | Holding |
+| $152.33–$152.35 | Equal |
+| $152.36 | Thinning by $0.01 |
+| $152.37 | Equal |
+| $152.38–$153.50 | Thinning |
+
+Thinning continues to lead through $200, the highest price checked.
+These are simulated values with all other product prices held fixed.
+
 ### Open a Sim stand from a measured cruise
 
 You can use the same tally for `inventory show`, `growth project` and `regime compile`.
@@ -1328,6 +1353,12 @@ leads by $0.03/ac. To vary the harvest quote instead, use `--price-range`
 and read `.price_range.bands`. With the closing quote fixed at $45, thinning
 first leads at a harvest quote of $52.27. Check every band because rounding
 can produce several ties or changes in the preferred treatment.
+
+To move both quotes together on this stand, use
+`--shared-price-range ChipNSaw 0 12000` and read `.shared_price_range.bands`.
+Give the product an explicit price in both schedules. The base report
+keeps the two supplied prices even if they differ. The trial price applies
+to removals on their payment dates and to timber left at the horizon.
 
 Use either `terminal_stock` or an all-in `terminal_cents_per_acre` keyed by
 column. Each positive closing volume needs an explicit quote, even when the

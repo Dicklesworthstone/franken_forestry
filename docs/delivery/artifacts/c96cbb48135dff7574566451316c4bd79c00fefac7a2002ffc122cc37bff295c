@@ -1,0 +1,35 @@
+ff-wp-08-w8c.7 Recover forecast registration by ID without rewriting the advisory catalogue.
+Merged handler on d5dfe38dd68a1f4853427d24c77f97cc5142bfaa with only the final m0_verbs test as overlay.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --test m0_verbs -- forecast_m0_adapters_call_verbs --exact --nocapture
+RCH ts1 job 30151538806620392 exit 101, terminal ACK, sources and pair released, tree retired.
+1 targets, 0 passed, 1 failed, 0 ignored.
+sha256 43a809b35fc784e6377b352b1ab00bff3768d1edb4c0fa63209052ccc370b055 crates/fforest-cli/src/handlers/forecast.rs
+sha256 9b209ff87ae9dcc8d1e1fd09954fc254aaec977b1686ffb148dd8028e14526d7 crates/fforest-cli/tests/m0_verbs.rs
+Receipt 4d7045b6d5fe7c3ae662d6037573514315f457addcda321f9eaf0531bece0b07
+test forecast_m0_adapters_call_verbs ... FAILED
+assertion `left == right` failed: retry by ID: FFOREST-REF-218 at forecast.store.write_questions: DigestMismatch. Supply bytes matching the committed digest; never repair a committed object in place.
+  left: 8
+ right: 0
+Original registration by specification succeeded and a corrupt canonical question was refused. After restoring it, the merged handler reported a failed retry when the obsolete file path was a directory. The head check ran before the status assertion.
+
+Repaired handler and identical test on 5315a44ba3782324ef479686b48f466f3c7a114b
+sha256 3c3ff37e467b6657f13898da80ecb7c0c010a794b0ef656be194e940408b0c5c crates/fforest-cli/src/handlers/forecast.rs
+sha256 9b209ff87ae9dcc8d1e1fd09954fc254aaec977b1686ffb148dd8028e14526d7 crates/fforest-cli/tests/m0_verbs.rs
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --all-targets --no-fail-fast -- --test-threads 2 --nocapture
+RCH ts1 job 30151538806620388 exit 0, terminal ACK, sources and pair released, tree retired.
+7 targets, 148 passed, 0 failed, 0 ignored.
+298 source hashes matched 5315a44ba3782324ef479686b48f466f3c7a114b and any listed overlay. Receipt 4541b0dcadebfa8a300529cfbcee50fd385a738db167a96b446f8a4e4516e3ca
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.69s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 46 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.24s
+test forecast_m0_adapters_call_verbs ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.31s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.77s
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.98s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.77s
+A damaged canonical question still refuses 218 with a good cache. The retry with a valid preimage and unusable aggregate returns identical response bytes and leaves the head and canonical question intact. The ledger matches library output. Resolve preview by ID equals the specification preview. Confirmed resolution still succeeds.
+cargo clippy -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-cli -p fforest-market --all-targets --keep-going --no-deps -- -D warnings
+RCH ts1 job 30151538806620382 exit 0, terminal ACK, sources and pair released, tree retired.
+298 source hashes matched 5315a44ba3782324ef479686b48f466f3c7a114b and any listed overlay. Receipt 73e9512512cb25028038d980c383f727bc587fb490fcf61d8d6f7e7b3c5fc6e8
+    Finished `dev` profile [unoptimized] target(s) in 2.18s
+Private test store through the compiled dispatcher. No real forecasts, production storage, external witnesses, process-level E2E or milestone claims.

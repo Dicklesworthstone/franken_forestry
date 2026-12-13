@@ -39,7 +39,18 @@ done only with evidence: a commit, test output or bead close. When the list is e
     results and replay](../docs/delivery/artifacts/c4f963fd8cfad553067ebd4d42e7249b5e8221e5f59ff6385f620fafb1c3c72e).
     This is a simulation with hypothetical prices. No field validation,
     realized income, independent audit or milestone claim.
-  - [ ] Recheck the graph, static checks and M0 inventory at the evidence commit.
+  - [x] Check the graph after closing. B3 found zero problems across 708
+    records. No cycles or ready tasks. The 597 unfinished tasks still
+    depend on the registered build hosts, source approvals, M1 activation
+    or the R6 reference decision. No prerequisite changed.
+  - [x] Verify evidence commit `57c149a`. RCH job `30151427976331305`
+    passed 21/21 static checks and 90/90 close reasons. All 1,119 inputs
+    were present. Verified 26 source and runner hashes against receipt
+    `270ea118443c2f114b684326319ef60aab29e1dc8faaea0a548cd82a97e6ace1`.
+    All 110 retained artifact hashes matched. M0 inventory passed 10/10
+    tests, with 57 of 59 commands dispatched and 6 of 12 slots exported.
+    The planning table was unchanged. No network pin or lift validation,
+    two-host CI receipt or remote publication in this pass.
 
 ## Ownership inventory on 2026-12-13
 

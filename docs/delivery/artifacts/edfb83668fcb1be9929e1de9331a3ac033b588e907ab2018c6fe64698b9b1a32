@@ -1,0 +1,193 @@
+ff-wp-05-5uf.19   GIS-weighted Sim inventory with complete stand coverage.
+Source 7d54e8473eba8ef0613d4f7a68434166c407a104. Prior CLI and focused overlay base c0c288726bb27795e2dd2a088093c6a720eaa473.
+sha256 4e87fb0ab23134203c01d4b71544709c1aba688cc5e6175b68de30650c92436a crates/fforest-cli/src/forest/physical.rs
+sha256 fc0c7c528e502e1bac50521c44508b4cc3c8be6241d9f757c903cb237ae32412 crates/fforest-cli/tests/support/cruise.rs
+sha256 af93a12de18571ccc00a64e437fea8ea0ec1b865a19ecf5660d6ff8c4fca054d crates/fforest-cli/src/verbs/generated/table.rs
+sha256 ede203d47972385a07b4807c8d2387fc27bba50321816cce2f020bb5cebac8d9 registries/verbs.toml
+
+Prior CLI with unequal area test only. The fixture sealed and loaded before the expected failure.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --test forest_verbs -- cruise::process_ownership_weights_stands_by_sealed_area --exact --nocapture
+RCH trj job 30150186026140889 exit 101, terminal ACK, sources and pair released, tree retired.
+1 targets, 0 passed, 1 failed, 0 ignored.
+Original physical.rs sha256 2ae2d7c6a5ce7e0bfb0af1db507982966e5d85d9cbd56d340266fef8fac18ef6
+New test sha256 before the separate shared-face and empty-plot checks 76ef39251d2adebfbcc9f2db497f8778ea9470cd753903bf8c12f4adc8e4b688
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 44 filtered out; finished in 0.06s
+missing area coverage on ownership read
+
+Verb table generated from the updated registry. Changed generated file required same-job recovery.
+cargo run -j 1 --locked --config profile.dev.package.xtask.opt-level=0 --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-own-gen.py"]' -p xtask -- gen verbs
+RCH trj job 30150186026140891 exit 0, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+Whole table SHA256 af93a12de18571ccc00a64e437fea8ea0ec1b865a19ecf5660d6ff8c4fca054d equals committed table.
+
+Focused commands on candidate files. Unequal cell allocation and shared-face refusal.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --test forest_verbs -- cruise::process_ownership_ --nocapture
+RCH trj job 30150186026140898 exit 0, terminal ACK, sources and pair released, tree retired.
+1 targets, 2 passed, 0 failed, 0 ignored.
+ownfocus trj job 30150186026140898 exit 0 matched 139 source hashes. Receipt root 0f0e7699bbb16bbb8222ec4d365a350f2b9d2798d646ca7c33c0420d078e3adf Plus CLI contract at pinned revision before documentation.
+test cruise::process_ownership_rejects_shared_faces ... ok
+test cruise::process_ownership_weights_stands_by_sealed_area ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 44 filtered out; finished in 0.08s
+Ownership {"as_of":1767225600000000,"complete":true,"covered_area_cm2":18000000,"gis_acres":0.44478968664089763,"gis_area_cm2":18000000,"gis_bound_cm2":3602,"landbase":"2794b246c747d72d21e5ccafcb40d7c822a8e82e505adf7e0d78ca8d9b7bf388","measurements":[{"quantity":"vol","total":1646.8134472980278,"total_unit":"ft3","unit":"ft3/ac","value":3702.4542087181712},{"quantity":"tpa","total":97.85373106099748,"total_unit":"trees","unit":"trees/ac","value":220},{"quantity":"ba","total":67.60317928152824,"total_unit":"ft2","unit":"ft2/ac","value":151.98908902783953}],"missing_area_cm2":0}
+
+Independent arithmetic on unequal areas: 220 * (1300*10^2 + 500*14^2) * pi / (576*1800) = 151.98908902783953 ft2/ac. All totals matched rate times 1800/(316160658/78125) acres to 1e-13 relative tolerance.
+
+Full CLI suite on 7d54e8473eba8ef0613d4f7a68434166c407a104. All targets. Matched full unequal-area output from focused run.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --all-targets --no-fail-fast -- --test-threads 2 --nocapture
+RCH vmi1153651 job 30150186026140913 exit 0, terminal ACK, sources and pair released, tree retired.
+7 targets, 146 passed, 0 failed, 0 ignored.
+ownfull vmi1153651 job 30150186026140913 exit 0 matched 139 source hashes. Receipt root 476eee7e97c440c863df72eac50c754e9306d3608ef1b5b50a2791999ddd970c Plus CLI contract at pinned revision before documentation.
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.63s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test cruise::process_cruise_ownership_checks_each_assignment_at_the_later_boundary ... ok
+test cruise::process_ownership_rejects_shared_faces ... ok
+test cruise::process_ownership_weights_stands_by_sealed_area ... ok
+test result: ok. 46 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.45s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.13s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.59s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.46s
+
+CLI Clippy, all targets without dependencies, warnings as errors.
+cargo clippy -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-cli --all-targets --no-deps -- -D warnings
+RCH vmi1152480 job 30150186026140915 exit 0, terminal ACK, sources and pair released, tree retired.
+ownlint3 vmi1152480 job 30150186026140915 exit 0 matched 139 source hashes. Receipt root e424333114290e693adc03fc6d715cc75a01001ffb4b57c7f19353a8a085d2b0 Plus CLI contract at pinned revision before documentation.
+    Finished `dev` profile [unoptimized] target(s) in 7m 29s
+
+Same-author replay using the executable and separate fraction calculations. Overlay contains only the runner.
+cargo run -j 1 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-own-replay.py"]' -p fforest-cli --bin fforest -- forest inventory show --help
+RCH hz4 job 30150186026140907 exit 0, terminal ACK, sources and pair released, tree retired.
+ownreplay hz4 job 30150186026140907 exit 0 matched 140 source hashes. Receipt root 35af2f72bc4ce1203de8cb193fef440da4c1f5eac5c5734f781421e82366aab0 Plus CLI contract at pinned revision before documentation.
+PARTIAL reports SHA256 of S1 output and the coverage object. COMPLETE reports S2 density, diameter, target SHA256, and combined measurements.
+HELP 6f3a6d3d415f24d615e0c9789e2f7ff33ae1450e84fe472da777565c484e5ff9
+REFUSAL 3 FFOREST-REF-217 6 unchanged
+PARTIAL 1c060bfdf0eb0755fe17dfa3fbd2f9d83b71d60646fb6e83060c741797796ef6 {"as_of":1767225600000000,"complete":false,"covered_area_cm2":9000000,"gis_acres":0.44478968664089763,"gis_area_cm2":18000000,"gis_bound_cm2":3602,"landbase":"270638b67914782c93a75b0b400bfc01786b77b90cc901374b90667bd5344ce5","measurements":null,"missing_area_cm2":9000000}
+REFUSAL 6 FFOREST-REF-218 8 unchanged
+COMPLETE 100 14 97014de908757ed67d0b9b40b0be3bb545a88a6af7923083a78923cbf9811b29 [{"quantity":"ba","total":50.45978932018375,"total_unit":"ft2","unit":"ft2/ac","value":113.44640137963141},{"quantity":"tpa","total":71.16634986254363,"total_unit":"trees","unit":"trees/ac","value":160},{"quantity":"vol","total":1229.2004678396763,"total_unit":"ft3","unit":"ft3/ac","value":2763.5543376078217}]
+COMPLETE 40 8 1ba95236c87f2db0c54b536a1a9812c551dfbcc9ab72346a23f1fb8104df1cf6 [{"quantity":"ba","total":29.79068331018541,"total_unit":"ft2","unit":"ft2/ac","value":66.9770100452824},{"quantity":"tpa","total":57.82265926331669,"total_unit":"trees","unit":"trees/ac","value":130},{"quantity":"vol","total":725.7010454361166,"total_unit":"ft3","unit":"ft3/ac","value":1631.5599647030792}]
+COMPLETE 600 12 679e931e6f536065c37e3c0d5be7d5b21fcb757d7ead808fa8f00b56e02f446b [{"quantity":"ba","total":131.48656640163264,"total_unit":"ft2","unit":"ft2/ac","value":295.6151420565395},{"quantity":"tpa","total":182.36377152276802,"total_unit":"trees","unit":"trees/ac","value":410},{"quantity":"vol","total":3203.012757543772,"total_unit":"ft3","unit":"ft3/ac","value":7201.184860497304}]
+COMPLETE 220 10 c8e55d86322284c5c11b8f5f60fae7a532ed4a1baa500d0645571e984f162201 [{"quantity":"ba","total":53.370931011732814,"total_unit":"ft2","unit":"ft2/ac","value":119.99138607461015},{"quantity":"tpa","total":97.85373106099748,"total_unit":"trees","unit":"trees/ac","value":220},{"quantity":"vol","total":1300.1158794458115,"total_unit":"ft3","unit":"ft3/ac","value":2922.9901647775037}]
+REFUSAL 27 FFOREST-REF-110 2 unchanged
+REPLAY 27 processes plus help, unchanged reads, no storage marker, paired stand totals verified
+
+Limits. A simulation using the repository landbase and synthetic stand data, with a shared as-of cut.
+No joint posterior, field or legal acreage validation, independent audit, DSR qualification or milestone gate.
+Areas add exactly in cm2. Nominal densities, their weighted means and totals use floating-point arithmetic.
+No credit for failed admissions. RCH warned about test telemetry forwarding. The terminal receipt, source hashes and all seven test counts were verified separately.
+
+Runner sources. Save each script at the corresponding path before replay.
+----- e2e/logs/tracker/ff-own-gen.py -----
+import base64,sys,hashlib,subprocess
+from pathlib import Path
+p=Path("crates/fforest-cli/src/verbs/generated/table.rs")
+old=p.read_bytes().splitlines(keepends=True)
+subprocess.run(sys.argv[1:],check=True)
+new=p.read_bytes().splitlines(keepends=True)
+(k,)=[i for i,(a,b) in enumerate(zip(old,new,strict=True)) if a!=b]
+assert b'name: "forest inventory show"' in new[k]
+print("TABLE",hashlib.sha256(b''.join(new)).hexdigest(),k,base64.b64encode(new[k]).decode(),flush=True)
+----- End of runner -----
+----- e2e/logs/tracker/ff-own-replay.py -----
+import base64, hashlib, json, math, os, subprocess, sys, tempfile
+from fractions import Fraction
+from pathlib import Path
+
+# Synthetic example inputs retained in the measured-cruise replay.
+fixture={'forest/world.json': 'eyJTaW0iOnsidHJ1dGgiOnsiZmFtaWx5IjoiMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMiIsInNlYWxlZF9jbGFzc2VzIjpbXSwic2VhbGVyIjoiZm9yZXN0LXRlc3QiLCJzZWVkX2NvbW1pdCI6IjM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQifSwid29ybGQiOiIxMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExIn19', 'forest/stands/S1.json': 'eyJjYWxlbmRhciI6eyJyZWdpb24iOiJndWxmLXNvdXRoLXV0YyIsInllYXJfYm91bmRhcnkiOnsiZGF5IjoxLCJtb250aCI6MX19LCJjbGFzc19rZXkiOiJsb2Jsb2xseTpzaTcwOmFnZTE1OnBsYW50ZWQiLCJjbGltYXRlX2NsYXNzIjoiZ3VsZi1zb3V0aCIsImN1dCI6IjZmZjY4YjU3NzgyMmNmOGE3ZmRmZmVkNWY4YTNhYzAwMzFmZGNlNDE4ZjE1MjQ3OTAxODA2NzUzOWY3Mjc3MWUiLCJob3Jpem9uX3kiOjIsIm1lbWJlciI6Im0tZnZzLXNuLXYxIiwibWV0YSI6eyJhdCI6MTc2NzIyNTYwMDAwMDAwMCwiZGJoX3Byb3RvY29sIjoiRmlhQnJlYXN0SGVpZ2h0NF81RnQiLCJoaXN0b3J5IjpbXSwic2l0ZSI6eyJlY29fdW5pdCI6eyJJcyI6IjIzMkYifSwiZnZzX3NuX2Vjb191bml0Ijp7IklzIjoiMjMyIn0sInNpdGVfaW5kZXgiOnsiYXNzZXNzbWVudCI6bnVsbCwiaWQiOiI0ZDRkNGQ0ZDRkNGQ0ZDRkNGQ0ZDRkNGQ0ZDRkNGQ0ZDRkNGQ0ZDRkNGQ0ZDRkNGQ0ZDRkNGQ0ZDRkNGQ0ZDRkIn0sInNpdGVfaW5kZXhfZnQiOnsiSXMiOjcwfSwic2xvcGVfY29zX2FzcGVjdF9wZXJtaWxsZSI6MTAwMCwic2xvcGVfcGVybWlsbGUiOjIwLCJzbG9wZV9zaW5fYXNwZWN0X3Blcm1pbGxlIjowfSwic3RhbmQiOiJTMSJ9LCJyYXRlcyI6eyJiYXJrX3JhdGlvIjowLjksImRkc19pbjJfNXkiOjEyLCJoZWlnaHRfaW5jcmVtZW50X2Z0XzV5Ijo2LCJtb3J0YWxpdHlfcHJvYmFiaWxpdHlfNXkiOjAuMDJ9LCJzdXBwb3J0c19jb3VudGVyZmFjdHVhbF9jb3ZhcmlhdGVzIjp0cnVlLCJzdXJ2aXZhbCI6W3siZmlyc3RfeWVhcl9zdXJ2aXZhbCI6MC45LCJncm91cCI6IjEzMSIsInNpdGVfcHJlcCI6Ik5vbmUiLCJzdG9ja19jcl9wY3QiOjc1LCJzdG9ja19kYmhfaW4iOjAuNiwic3RvY2tfaHRfZnQiOjMuNX1dLCJ0cmVlcyI6W3siY29ob3J0X3llYXIiOjIwMTEsImNyX3BjdCI6NDgsImRhbWFnZSI6MCwiZGJoX2luIjoxMCwiZGVmZWN0IjowLCJodF9mdCI6NTgsIm9yaWdpbiI6IlBsYW50ZWQiLCJyZWNfaWQiOjcyNzQ0OTYsInNwZWNpZXMiOjEzMSwidHBhIjoyMjB9XSwidmFsaWRpdHkiOnsiYWdlX3kiOnsiaGkiOjM1LCJsbyI6MTB9LCJiYV9mdDJfYWMiOnsiaGkiOjIyMCwibG8iOjQwfSwiY2xpbWF0ZSI6WyJndWxmLXNvdXRoIl0sImRiaF9pbl9tYXgiOjI0LCJyZWdpbWVzIjpbImxvYmxvbGx5OnNpNzA6YWdlMTU6cGxhbnRlZCJdLCJyZWxlYXNlIjp7ImJpbnMiOltbMCwwXSxbMSwwXSxbMiwwXSxbMywwXSxbNCwwXSxbNSwwXSxbNiwwXSxbNywwXSxbOCwwXSxbOSwwXSxbMTAsMF0sWzExLDBdLFsxMiwwXSxbMTMsMF0sWzE0LDBdLFsxNSwwXSxbMTYsMF0sWzE3LDBdLFsxOCwwXSxbMTksMF0sWzIwLDBdLFsyMSwwXSxbMjIsMF0sWzIzLDBdLFsyNCwwXSxbMjUsMF0sWzI2LDBdLFsyNywwXSxbMjgsMF0sWzI5LDBdLFszMCwwXSxbMzEsMF0sWzMyLDBdLFszMywwXSxbMzQsMF0sWzM1LDBdLFszNiwwXSxbMzcsMF0sWzM4LDBdLFszOSwwXSxbNDAsMF0sWzQxLDBdLFs0MiwwXSxbNDMsMF0sWzQ0LDBdLFs0NSwwXSxbNDYsMF0sWzQ3LDBdLFs0OCwwXSxbNDksMF0sWzUwLDBdLFs1MSwwXSxbNTIsMF0sWzUzLDBdLFs1NCwwXSxbNTUsMF0sWzU2LDBdLFs1NywwXSxbNTgsMF0sWzU5LDBdLFs2MCwwXSxbNjEsMF0sWzYyLDBdLFs2MywwXSxbNjQsMF0sWzY1LDBdLFs2NiwwXSxbNjcsMF0sWzY4LDBdLFs2OSwwXSxbNzAsMF0sWzcxLDBdLFs3MiwwXSxbNzMsMF0sWzc0LDBdLFs3NSwwXSxbNzYsMF0sWzc3LDBdLFs3OCwwXSxbNzksMF0sWzgwLDBdLFs4MSwwXSxbODIsMF0sWzgzLDBdLFs4NCwwXSxbODUsMF0sWzg2LDBdLFs4NywwXSxbODgsMF0sWzg5LDBdLFs5MCwwXSxbOTEsMF0sWzkyLDBdLFs5MywwXSxbOTQsMF0sWzk1LDBdLFs5NiwwXSxbOTcsMF0sWzk4LDBdLFs5OSwwXSxbMTAwLDBdLFsxMDEsMF0sWzEwMiwwXSxbMTAzLDBdLFsxMDQsMF0sWzEwNSwwXSxbMTA2LDBdLFsxMDcsMF0sWzEwOCwwXSxbMTA5LDBdLFsxMTAsMF0sWzExMSwwXSxbMTEyLDBdLFsxMTMsMF0sWzExNCwwXSxbMTE1LDBdLFsxMTYsMF0sWzExNywwXSxbMTE4LDBdLFsxMTksMF0sWzEyMCwwXSxbMTIxLDBdLFsxMjIsMF0sWzEyMywwXSxbMTI0LDBdLFsxMjUsMF0sWzEyNiwwXSxbMTI3LDBdLFsxMjgsMF0sWzEyOSwwXSxbMTMwLDBdLFsxMzEsMF0sWzEzMiwwXSxbMTMzLDBdLFsxMzQsMF0sWzEzNSwwXSxbMTM2LDBdLFsxMzcsMF0sWzEzOCwwXSxbMTM5LDBdLFsxNDAsMF0sWzE0MSwwXSxbMTQyLDBdLFsxNDMsMF0sWzE0NCwwXSxbMTQ1LDBdLFsxNDYsMF0sWzE0NywwXSxbMTQ4LDBdLFsxNDksMF0sWzE1MCwwXV0sImZpdCI6Ijc4Nzg3ODc4Nzg3ODc4Nzg3ODc4Nzg3ODc4Nzg3ODc4Nzg3ODc4Nzg3ODc4Nzg3ODc4Nzg3ODc4Nzg3ODc4NzgifSwic2RpX21heCI6NDUwLCJzaXRlX2luZGV4Ijp7ImhpIjo5NSwibG8iOjUwfSwic3VwcG9ydCI6IjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIifSwid29ybGQiOnsiU2ltIjp7InRydXRoIjp7ImZhbWlseSI6IjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIxMjEyMTIiLCJzZWFsZWRfY2xhc3NlcyI6W10sInNlYWxlciI6ImZvcmVzdC10ZXN0Iiwic2VlZF9jb21taXQiOiIzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0MzQzNDM0In0sIndvcmxkIjoiMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMSJ9fX0='}
+def encode(x):
+    return json.dumps(x,sort_keys=True,separators=(',',':')).encode()
+def sha(b):
+    return hashlib.sha256(b).hexdigest()
+def snap():
+    return {p.relative_to(root):sha(p.read_bytes()) if p.is_file() else None for p in root.rglob("*")}
+env=dict(os.environ)
+for k in ['FFOREST_CARDS','FFOREST_PRINCIPAL','FFOREST_STORAGE_EVIDENCE','FFOREST_LEDGER_CLOCK_US']:
+    env.pop(k,None)
+p=subprocess.run(sys.argv[1:],env=env,capture_output=True,check=True)
+assert b'area-weighted rates and totals' in p.stdout
+print('HELP',sha(p.stdout),flush=True)
+world='sim:W-'+'1'*64
+calls=0
+def invoke(*args,ref=None):
+    global calls
+    calls+=1
+    check=args[0]=='show'
+    if check:before=snap()
+    p=subprocess.run([sys.argv[1],'forest','inventory',*args,'--store',str(root),'--world',world,'--json'],env=env,capture_output=True)
+    if check:assert snap()==before,('store changed',calls)
+    assert p.returncode==(ref[1] if ref else 0),(calls,args,p.returncode,p.stdout[:300],p.stderr[:300])
+    val=json.loads(p.stdout)
+    if ref:
+        assert val['code']=='FFOREST-REF-'+str(ref[0])
+        print('REFUSAL',calls,val['code'],p.returncode,'unchanged',flush=True)
+    else:
+        assert len(val['flags'])>=6 and not any(val['flags'].values())
+    return val
+def show(names='ba,tpa,vol',single=None,ref=None):
+    args=['--stand',single,'--support','stand'] if single else ['--ownership','--support','ownership']
+    v=invoke('show',*args,'--quantity',names,ref=ref)
+    if ref:return
+    assert v['evidence_cut']==cut
+    assert v['payload']['quantities']==names.split(',')
+    return v['payload']['target']
+def write(s,trees,d,when=None):
+    v=json.loads(raw)
+    v['cut']=when or cut
+    v['meta']['stand']=s
+    v['trees'][0].update(tpa=trees,dbh_in=d)
+    (store/'stands'/(s+'.json')).write_bytes(encode(v))
+def close(x,y):
+    assert math.isclose(x,float(y),rel_tol=1e-13,abs_tol=1e-12),(x,float(y))
+with tempfile.TemporaryDirectory(prefix='ownership-') as tmp:
+    root=Path(tmp)
+    store=root/'forest'
+    (store/'stands').mkdir(parents=True)
+    lb=Path('crates/fforest-landbase/tests/golden/fmt_lb1')
+    (store/'landbase_id.txt').write_bytes((lb/'lb1_min.root.hex').read_bytes())
+    (store/'landbase.lb1').write_bytes((lb/'lb1_min.bin').read_bytes())
+    (store/'world.json').write_bytes(base64.b64decode(fixture['forest/world.json']))
+    raw=base64.b64decode(fixture['forest/stands/S1.json'])
+    cut=invoke('cut','--as-of','2026-01-01T00:00:00Z')['evidence_cut']
+    old=invoke('cut','--as-of','2025-01-01T00:00:00Z')['evidence_cut']
+    show(ref=(217,6))
+    write('S1',220,10)
+    first=show(single='S1')
+    assert 'ownership' not in first and 'gis_area_cm2' not in first['stands'][0]
+    a=first['stands'][0]['measurements']
+    close(a[1]['value'],220)
+    close(a[0]['value'],22000*math.pi/576)
+    partial=show()
+    cover=partial['ownership']
+    assert not cover['complete'] and partial['missing_stands']==['S2']
+    assert cover['measurements'] is None and cover['covered_area_cm2']==cover['missing_area_cm2']==9000000
+    print('PARTIAL',sha(encode(first)),encode(cover).decode(),flush=True)
+    write('S2',100,14,old)
+    show(ref=(218,8))
+    acres=Fraction(900*78125,316160658)
+    for n,d in [(100,14),(40,8),(600,12),(220,10)]:
+        write('S2',n,d)
+        b=show(single='S2')['stands'][0]['measurements']
+        close(b[0]['value'],n*d*d*math.pi/576)
+        close(b[1]['value'],n)
+        v=show()
+        assert v==show() and not v['missing_stands']
+        own=v['ownership']
+        assert own['complete'] and own['gis_area_cm2']==own['covered_area_cm2']==18000000
+        assert own['missing_area_cm2']==0 and own['gis_bound_cm2']==3602
+        assert own['as_of']==1767225600000000
+        assert own['landbase']==(store/'landbase_id.txt').read_text().strip()
+        assert [r['stand'] for r in v['stands']]==['S1','S2']
+        assert [r['measurements'] for r in v['stands']]==[a,b]
+        assert all(r['gis_area_cm2']==9000000 and r['gis_bound_cm2']==1801 for r in v['stands'])
+        close(own['gis_acres'],acres*2)
+        measures=own['measurements']
+        for left,right,out,u in zip(a,b,measures,['ft2','trees','ft3'],strict=True):
+            assert out['unit']==u+'/ac' and out['total_unit']==u and left['quantity']==right['quantity']==out['quantity']
+            total=(Fraction(left['value'])+Fraction(right['value']))*acres
+            close(out['total'],total)
+            close(out['value'],total/(2*acres))
+        assert show('vol,ba')['ownership']['measurements']==[measures[2],measures[0]]
+        assert show(single='S1')==first
+        print('COMPLETE',n,d,sha(encode(v)),encode(measures).decode(),flush=True)
+    show('bogus',ref=(110,2))
+    print('REPLAY',calls,'processes plus help, unchanged reads, no storage marker, paired stand totals verified',flush=True)
+----- End of runner -----

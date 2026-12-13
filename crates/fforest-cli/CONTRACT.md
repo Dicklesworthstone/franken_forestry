@@ -111,7 +111,20 @@ measured heights, zero cruiser bias and diameter error, and one natural `cohort_
 no later than the opening year. The operator supplies the stand assignment and cohort.
 There is no posterior update. Inventory and saved production retain the record, tally digest,
 design, assumptions and counts. Ownership refuses duplicate record assignments.
-Inventory shows per-stand densities and volume. Ownership lists absent stands and rejects mixed cuts.
+Inventory shows per-stand densities and volume. Ownership enumerates the sealed
+LB-1 stand areas, lists absent openings and rejects mixed cuts or shared positive
+stand faces (218). With no supplied opening it returns 217. Each supplied row
+includes the GIS area, projection bound and evidence class. `target.ownership`
+reports the landbase, cut time, mapped area, sum of bounds, covered and missing
+area in cm² and nominal mapped acres. Its `measurements` are null on partial
+coverage. A visited empty stand contributes its full area and zero trees.
+
+For complete coverage, `value` is the sum of rate times stand area divided by
+mapped area. `total` divides the same sum by the registered cm² per acre.
+Quantities keep request order and carry both units. Areas and bounds add
+exactly. The weighted display uses compensated binary64 arithmetic in stand
+order. Represented trees may be fractional. This read makes no joint posterior,
+legal area or calibrated claim.
 Projection and compilation share a single-realization compiler. Product balances are in ft3/ac.
 The persisted COL digest covers the world, opening digest, compiler column, step witnesses
 and production summary. Each new witness includes the signed storage adjustment. K1 production

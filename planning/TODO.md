@@ -3,6 +3,45 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Ownership inventory on 2026-12-13
+
+- [x] Recheck `c0c2887`, the live queue, the CLI and plan §§14.4 and
+  14.7. Zero ready Beads and zero cycles. Start **ff-wp-05-5uf.19**
+  after .18. B3 passed with 707 issues and 624 plan Beads.
+  - [x] Job `30150186026140889` on the original CLI reached the missing
+    coverage assertion after sealing and loading a 1,300 / 500 m² split.
+  - [x] Check unequal weights and a second fixture with a shared 400 m²
+    face. Job `30150186026140898` passed both process tests.
+  - [x] Connect the registered acre and checked GIS areas to the stand
+    density and product-volume kernels in `7d54e84`. Verify the sum of
+    bounds, requested order and units. Volume was 3,702.454 ft³/ac,
+    representing 1,646.813 ft³ over both stands.
+  - [x] Withhold the ownership result on partial coverage. Two equal
+    areas with 16 and zero measured trees/ac produced 8 trees/ac.
+  - [x] Refuse duplicate area, mixed cuts and duplicate cruises.
+    Changing one diameter changed basal area and volume while tree
+    density and the other stand's inventory stayed fixed.
+  - [x] Update the contract, README and changelog. Recover generation
+    job `30150186026140891` and verify the full command table digest.
+  - [x] Run the committed executable on hz4. Job `30150186026140907`
+    matched 140 checked source hashes plus the original CLI contract.
+    Verify live help and 27 processes without a test write marker.
+    Matched four pairs with fraction calculations. Ownership densities
+    were 160, 130, 410 and 220 trees/ac. A missing half returned null
+    measurements. All reads and three refusals preserved store contents.
+  - [x] Rerun the M0 inventory and all ten tests. There are 57 dispatched
+    commands, 24 planned gates and six slots with exports.
+  - [x] Job `30150186026140913` passed 146/146 tests on seven CLI
+    targets. Despite an RCH telemetry warning the terminal result,
+    139 source hashes and contract matched. Job `30150186026140915`
+    passed strict Clippy for all CLI targets with dependencies excluded.
+    Earlier failed reservations on ts1 and trj receive no credit.
+  - [x] Close **ff-wp-05-5uf.19** with the [retained results and replay](../docs/delivery/artifacts/edfb83668fcb1be9929e1de9331a3ac033b588e907ab2018c6fe64698b9b1a32).
+    Same-author verification on synthetic stands only. B3 found zero
+    problems across 707 issues, 686 tasks and 624 plan Beads. No cycles
+    or ready work. The four original roots still cover 597 unfinished tasks.
+  - [ ] Verify artifact content and static checks against the closed graph.
+
 ## Retain a measured cruise once on 2026-12-12
 
 - [x] Recheck `24358ee`, the four unmet prerequisites and the actual CLI.

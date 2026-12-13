@@ -39,6 +39,13 @@ subsequent entries track implementation commits on `main` (there are no versione
 
 ## Unreleased
 
+### Ownership inventory in Sim (2026-12-13)
+
+`forest inventory show --ownership` now reports [area coverage and inventory
+totals](README.md#how-much-timber-is-on-the-mapped-stands). A missing opening
+withholds the combined result. An empty measured stand contributes its area
+to the per-acre average. The command rejects overlapping stands.
+
 ### Reuse a measured cruise in Sim (2026-12-12)
 
 Submit [cruise points](README.md#open-a-sim-stand-from-a-measured-cruise)

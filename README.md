@@ -1016,6 +1016,36 @@ body. A missing, corrupt or malformed visible body stops replay with refusal 218
 doesn't affect the earlier cut. These checks cover the evidence records themselves. They do not
 validate referenced field files or update the stand distribution.
 
+### How much timber is on the mapped stands?
+
+Use the store and world from the thinning example. This read shows the
+area covered by your inventory and which stands still need an opening.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --bin fforest -- forest inventory show \
+  --ownership --quantity ba,tpa,vol --support ownership --store "$store" --world "$world" --json \
+  | jq '.payload.target | {missing_stands, ownership}'
+```
+
+The example supplies S1 and leaves S2 out. Each covers 900 m², so
+`covered_area_cm2` and `missing_area_cm2` are both 9,000,000. You can
+still inspect S1 in `target.stands`. The ownership's `complete` flag is
+false and its `measurements` are `null`. A measured empty stand counts
+as covered and contributes zero trees. If no stand has an opening, the
+command returns refusal 217.
+
+With all mapped stands present at one cut, each measurement gives the
+area-weighted `value` per acre and the `total` for all stands. The totals
+are basal area in ft², represented trees (which can be fractional) and
+standing volume in ft³. For example, two equal areas at 220 and 100 trees/ac
+give 160 trees/ac. A larger stand carries more weight. Overlapping stands,
+mixed cuts and duplicate cruise assignments refuse with 218.
+
+The calculation uses the sealed GIS areas of the mapped stands.
+`gis_bound_cm2` sums their projection error bounds. It describes area
+uncertainty only. These quantities describe one simulated opening and
+do not establish legal acreage or a calibrated inventory estimate.
+
 ### Open a Sim stand from a measured cruise
 
 You can use the same tally for `inventory show`, `growth project` and `regime compile`.

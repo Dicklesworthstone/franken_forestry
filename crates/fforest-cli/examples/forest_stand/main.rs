@@ -337,6 +337,29 @@ fn inventory_value_requires_coverage_and_the_opening_product_quote() {
     let valuation = report.get("valuation").unwrap();
     assert_eq!(valuation.get("unit"), Some(&Value::str("USD cents/ac")));
     assert_eq!(valuation.get("total_cents"), Some(&Value::Int(131535)));
+    // Two 900 m² stands at 29252.607... cents each. Rounding each
+    // stand first would report 58506 cents.
+    let Value::Object(mut fields) = fixture::stand(
+        report.get("evidence_cut").unwrap(),
+        "loblolly:si70:age15:planted",
+        10.0,
+        2,
+    ) else {
+        unreachable!()
+    };
+    let meta = &mut fields.iter_mut().find(|(k, _)| k == "meta").unwrap().1;
+    let mut m = fforest_growth::state::StandMeta::from_value(meta).unwrap();
+    m.stand = fforest_core::ids::StandId::new("S2").unwrap();
+    *meta = m.to_value();
+    fs::write(
+        root.join("forest/stands/S2.json"),
+        canonical::encode(&obj(fields)).unwrap(),
+    )
+    .unwrap();
+    let whole = mark(&[]).unwrap();
+    let valuation = whole.get("valuation").unwrap();
+    assert_eq!(valuation.get("unit"), Some(&Value::str("USD cents")));
+    assert_eq!(valuation.get("total_cents"), Some(&Value::Int(58505)));
     for invalid in [
         r#"{"cents_per_ccf":{"Sawlog":3000}}"#,
         r#"{"cents_per_ccf":{"ChipNSaw":-1}}"#,

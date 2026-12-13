@@ -148,9 +148,12 @@ pub fn inventory_value(base: &str, file: &str, args: &[String]) -> Result<Value,
         }
         let mut mapped = Vec::with_capacity(stands.len());
         for stand in stands {
+            let cm2 = field(stand, "gis_area_cm2")?
+                .as_int()
+                .ok_or("expected integer GIS area in cm²")?;
             mapped.push((
                 read(stand, "stand")?,
-                ExactQty::new(read(stand, "gis_area_cm2")?, 4, UNIT_SQUARE_METRE),
+                ExactQty::new(cm2, 4, UNIT_SQUARE_METRE),
                 opening_rates(stand)?,
             ));
         }

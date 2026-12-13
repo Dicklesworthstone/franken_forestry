@@ -1,0 +1,153 @@
+ff-wp-09-zki.4 Isolate forest CLI fixtures in Cargo integration-test scratch storage.
+Three earlier jobs each left target/forest-verbs/ and target/ inside the transferred source tree. RCH required explicit recovery even after successful tests.
+RCH vmi1149989 job 30150186026140365 exit 101, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+RCH ts1 job 30150186026140370 exit 0, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+RCH ts1 job 30150186026140374 exit 0, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+First repair moved the forest fixtures. All 126 tests passed. The all-targets run exposed two additional directories from the rotation and forecast fixtures (target/forest-stand, target/fforest-cli-forecast-parity).
+RCH ts1 job 30150186026140381 exit 0, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+7 targets, 126 passed, 0 failed, 0 ignored.
+Second run used a shared exclusive test directory helper. Existing paths do not get removed. Only an owned fixture is cleaned up.
+Source c5e3c58b73f1f615cdd528fb672c0a1f4dae0f92. Four test inputs overlaid on 57943ccb262c20aa27e1a0895b034bd8db5cbcac.
+sha256 d811ac9ff5169c20f6fb7b9fbe5d2ff094435620e09ac47adbbaee9bf389ff1a crates/fforest-cli/tests/forest_verbs.rs
+sha256 932ad5c8af7ae2799891569c2998528edcbb7efe696bf01af73ba517838478e9 crates/fforest-cli/tests/m0_verbs.rs
+sha256 fbd6a446e4567769c6c15b01a184a84936dee5ebace27081640fbc6628e2f061 crates/fforest-cli/tests/support/mod.rs
+sha256 2d5f9457e1535ed72b67dbb80c7aadbb68c320db93bc9bec3f1a85aabbe2a3a7 crates/fforest-cli/examples/forest_stand/main.rs
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --all-targets --no-fail-fast
+RCH ts1 job 30150186026140387 exit 0, terminal ACK, sources and pair released, tree retired.
+7 targets, 126 passed, 0 failed, 0 ignored.
+scratch2 ts1 job 30150186026140387 exit 0 matched 353 source hashes. Receipt root 42fbb7327b5540e273788c37398516372abc1f0bf47e5ca0a72dd2a8949109c5
+No manual recovery. Verified the prior 37 forest test names, isolated same-label stores, Unix permissions, cleanup of the second store and continued presence of the first file.
+Running unittests src/lib.rs test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.85s
+Running unittests src/main.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running tests/forest_verbs.rs test result: ok. 38 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.32s
+Running tests/m0_verbs.rs test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.42s
+Running tests/read_surface.rs test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.53s
+Running unittests examples/episode_value.rs test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+Running unittests examples/forest_stand/main.rs test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.12s
+test data::tests::adapters_all_ten ... ok
+test data::tests::catalog_role_aliases_and_product_methods ... ok
+test data::tests::snapshot_mirror_principal_human ... ok
+test verbs::generated::parser::tests::discovery_effects_follow_the_declared_kind ... ok
+test data::tests::verbs_rows_resolver_leaves ... ok
+test data::exchange::tests::allowlist_exact ... ok
+test data::exchange::tests::unlisted_format_522_exchange_unchanged ... ok
+test data::tests::m0_stdout_is_p8 ... ok
+test data::exchange::tests::pin_mismatch_518_exchange_unchanged ... ok
+test data::tests::resolver_list_fields ... ok
+test data::exchange::tests::tamper_218_exchange_unchanged ... ok
+test data::exchange::tests::symlink_not_followed ... ok
+test data::tests::catalog_sourcerow_fields ... ok
+test data::tests::resolver_list_domain_filter ... ok
+test data::exchange::tests::adapters_promote_withdraw ... ok
+test data::tests::leaves_via_generated_bin ... ok
+test data::tests::quarantine_custody_input_330 ... ok
+test verbs::generated::parser::tests::invalid_environment_only_matters_when_world_fallback_is_used ... ok
+test data::tests::corpus_build_m0_sync ... ok
+test data::tests::quarantine_no_cap_flags ... ok
+test data::tests::resolver_mixed_domains_262 ... ok
+test data::tests::verify_rejects_both_selectors_and_custody ... ok
+test data::tests::catalog_role_is_validated_before_reading_the_registry ... ok
+test data::tests::snapshot_agent_330_zero_bytes ... ok
+test data::exchange::tests::agent_330_exchange_unchanged ... ok
+test data::tests::ingest_result_line_218 ... ok
+test data::tests::role_by_effective_uid ... ok
+test data::exchange::tests::verbs_rows_promote_withdraw ... ok
+test data::tests::verbs_rows_all_ten ... ok
+test data::exchange::tests::atomic_install_crash ... ok
+test data::exchange::tests::cas_checks_via_s0 ... ok
+test data::exchange::tests::dictionary_scan_before_install ... ok
+test data::exchange::tests::lb1_promote_for_bd131 ... ok
+test data::exchange::tests::snap_listed_and_digest_checked ... ok
+test data::exchange::tests::mill_universe_2county_promotes ... ok
+test data::exchange::tests::exact_retry_same_receipt ... ok
+test data::exchange::tests::main_recheck_on_open_218 ... ok
+test data::exchange::tests::datasrc_decode_conservation ... ok
+test data::exchange::tests::listed_from_crossings_toml ... ok
+test data::exchange::tests::prop_refusal_never_mutates_exchange ... ok
+test data::exchange::tests::notice_decode_recompute ... ok
+test data::exchange::tests::snap_decode_snapshot_id_218 ... ok
+test data::exchange::tests::receipt_layout_and_checks ... ok
+test data::exchange::tests::verbatim_over_cap_264 ... ok
+test data::exchange::tests::withdraw_appends_then_moves ... ok
+test data::exchange::tests::withdrawn_open_275 ... ok
+test data::exchange::tests::presale_listed_and_decoded ... ok
+test data::exchange::tests::corpus_decode_and_roots ... ok
+test data::exchange::tests::datatomb_chain ... ok
+test data::exchange::tests::withdraw_source_closure ... ok
+test data::exchange::tests::membership_only_formats ... ok
+test data::exchange::tests::prop_promote_idempotent ... ok
+test data::exchange::tests::prop_order_independent ... ok
+test growth_contrast_uses_latest_holdout_record ... ok
+test growth_contrast_h_cal_zero_without_holdout_record ... ok
+test inventory_drain_against_opening_stock_over_5y ... ok
+test same_label_stores_are_private_and_cleaned_independently ... ok
+test search_freeze_before_holdout ... ok
+test search_holdout_seed_blake3_seed_root_holdout ... ok
+test search_spec_draws_98816 ... ok
+test search_incumbent_retained ... ok
+test search_race_keeps_quarter_then_half_ties_by_id ... ok
+test reconcile_chain_mill_refused_110 ... ok
+test inventory_voi_locked_before_m2_322 ... ok
+test regime_real_world_refused_308 ... ok
+test async_job_rows_default_timeout_30 ... ok
+test mcp_subclusters_7_each ... ok
+test verbs_toml_rows_forest_21 ... ok
+test may_not_set_site_index_621 ... ok
+test verbs_toml_forest_row_values ... ok
+test async_verbs_take_wait_and_async ... ok
+test regime_search_row_async_job ... ok
+test search_4097_refused_139 ... ok
+test forest_growth_family_show_redacts_sealed_members_and_paginates ... ok
+test growth_envelope_fields_present ... ok
+test next_actions_after_143_suggests_treatments ... ok
+test growth_project_rejects_priced_currency ... ok
+test process_evidence_batch_enforces_the_single_item_guards_before_any_append ... ok
+test regime_envelope_fields_present ... ok
+test stand_type_and_class_take_class_key ... ok
+test growth_fit_persists_fit_receipt_in_cas ... ok
+test process_rotations_replay_committed_cuts_and_successor_stock ... ok
+test process_projection_and_explanation_use_the_same_physical_run ... ok
+test process_evidence_cut_rejects_a_valid_cas_object_with_the_wrong_schema ... ok
+test process_evidence_equal_clock_cannot_invalidate_prior_cut ... ok
+test process_evidence_loss_blocks_inventory_and_compilation_on_the_affected_cut ... ok
+test process_production_uses_pinned_cards_and_replays_after_registry_change ... ok
+test process_assimilation_reproduces_the_committed_cut ... ok
+test inventory_verbs_append_evidence_to_cell_evid ... ok
+test process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair ... ok
+test process_correction_cites_the_record_and_preserves_historical_cuts ... ok
+test built_verbs_exposes_all_57_wired_m0_leaves_and_keeps_locked_rows_absent ... ok
+test claim_absence_refclass_and_support_verbs ... ok
+test claim_show_parity_views_card_alias_world_aoa_and_g_exec_redaction ... ok
+test substrate_all_five_read_verbs_inspect_live_registries ... ok
+test units_all_seven_m0_verbs_and_raw_factor_109_refusal ... ok
+test substrate_card_and_ask_m0_verbs_end_to_end ... ok
+test forecast_m0_adapters_call_verbs ... ok
+test cas_get_and_verify_return_canonical_results_without_writes ... ok
+test offline_committed_fixture_is_readable_without_recovery_or_tail_changes ... ok
+test generated_help_exposes_built_commands_and_omits_unavailable_names ... ok
+test malformed_arguments_refuse_before_any_store_access ... ok
+test empty_store_inspection_does_not_provision_a_ledger_or_cas ... ok
+test ledger_verification_checks_retained_evidence_and_never_repairs_it ... ok
+test cas_payload_budget_and_corruption_have_distinct_failures ... ok
+test selected_world_is_checked_against_stored_identity_in_every_cell ... ok
+test missing_requested_cas_root_is_dangling_but_missing_child_is_corruption ... ok
+test world_binding_uses_valid_selection_and_requires_explicit_real ... ok
+test selectors_preserve_complete_world_metadata_from_committed_headers ... ok
+test handlers::replay_adapter ... ok
+test cas_byte_windows_verify_all_leaves_and_keep_absolute_offsets ... ok
+test handlers::ledger_own_adapters ... ok
+test handlers::bundle_verify_adapter ... ok
+test tests::require_one_mode_and_one_positive_whole_cent_quote ... ok
+test tests::overdue_invoices_do_not_become_cash ... ok
+test tests::providing_for_an_open_duty_does_not_satisfy_it ... ok
+test tests::one_open_invoice_withholds_the_pair_in_either_position ... ok
+test tests::both_sales_settle_but_retained_forest_reverses_the_cash_ranking ... ok
+test tests::price_floor_and_half_cent_do_not_create_a_paid_sale ... ok
+test tests::settlement_dates_alone_can_reverse_the_guarded_decision ... ok
+test tests::explicit_zero_rate_reproduces_each_original_report ... ok
+test tests::price_changes_the_ranking_with_fixed_policies_stock_and_hold_value ... ok
+test tests::late_and_open_payments_do_not_remove_wood_from_the_basket ... ok
+test tests::impact_reverses_the_decision_through_both_actual_invoices ... ok
+test refuse_mismatched_openings_horizons_and_units ... ok
+test value_saved_rotations_and_change_one_product_quote ... ok
+This covers test storage on the selected worker and the CLI targets. No host registration, production evidence, release qualification or milestone record.

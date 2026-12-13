@@ -1,0 +1,61 @@
+ff-wp-05-5uf.15 Correct an observation through forest inventory assimilate.
+Source c55f094fa034ecaa9f66e05f762514fb3c19c236. Both runs used a clean overlay on cc3a0693dd5d1160cf2feecc5f1950849210c7bc. First test file alone, then test file and handler.
+sha256 ebda59dfd55fee3b13a1ff26c2a02e6fba5c17e477b0c6b6d46c7f8c4b848952 crates/fforest-cli/src/forest.rs
+sha256 d4f366a130470e6379f283dad8224e3c0090fbc0cc4cb72186ca9815c5021791 crates/fforest-cli/tests/forest_verbs.rs
+The new test used the same input, disposable Shadow store setup and controlled clocks in both builds.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --test forest_verbs -- --test-threads 2 --nocapture process_correction_
+RCH vmi1149989 job 30150186026140365 exit 101, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+1 targets, 0 passed, 1 failed, 0 ignored.
+test process_correction_cites_the_record_and_preserves_historical_cuts ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 36 filtered out; finished in 0.21s
+assertion `left == right` failed: malformed Evidence item: FFOREST-REF-218 DigestMismatch: P-8 byte 0: Evidence requires a single variant tag
+  left: 8
+ right: 0
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --test forest_verbs -- --test-threads 2 --nocapture
+RCH ts1 job 30150186026140370 exit 0, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+1 targets, 37 passed, 0 failed, 0 ignored.
+test async_job_rows_default_timeout_30 ... ok
+test async_verbs_take_wait_and_async ... ok
+test growth_contrast_h_cal_zero_without_holdout_record ... ok
+test growth_contrast_uses_latest_holdout_record ... ok
+test forest_growth_family_show_redacts_sealed_members_and_paginates ... ok
+test growth_envelope_fields_present ... ok
+test growth_project_rejects_priced_currency ... ok
+test inventory_drain_against_opening_stock_over_5y ... ok
+test growth_fit_persists_fit_receipt_in_cas ... ok
+test inventory_voi_locked_before_m2_322 ... ok
+test may_not_set_site_index_621 ... ok
+test mcp_subclusters_7_each ... ok
+test next_actions_after_143_suggests_treatments ... ok
+test inventory_verbs_append_evidence_to_cell_evid ... ok
+test process_assimilation_reproduces_the_committed_cut ... ok
+test process_evidence_batch_enforces_the_single_item_guards_before_any_append ... ok
+test process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair ... ok
+test process_evidence_cut_rejects_a_valid_cas_object_with_the_wrong_schema ... ok
+test process_correction_cites_the_record_and_preserves_historical_cuts ... ok
+test process_evidence_equal_clock_cannot_invalidate_prior_cut ... ok
+test process_evidence_loss_blocks_inventory_and_compilation_on_the_affected_cut ... ok
+test process_projection_and_explanation_use_the_same_physical_run ... ok
+test process_production_uses_pinned_cards_and_replays_after_registry_change ... ok
+test reconcile_chain_mill_refused_110 ... ok
+test regime_envelope_fields_present ... ok
+test regime_real_world_refused_308 ... ok
+test regime_search_row_async_job ... ok
+test search_4097_refused_139 ... ok
+test search_freeze_before_holdout ... ok
+test search_holdout_seed_blake3_seed_root_holdout ... ok
+test search_incumbent_retained ... ok
+test search_race_keeps_quarter_then_half_ties_by_id ... ok
+test search_spec_draws_98816 ... ok
+test stand_type_and_class_take_class_key ... ok
+test verbs_toml_forest_row_values ... ok
+test verbs_toml_rows_forest_21 ... ok
+test process_rotations_replay_committed_cuts_and_successor_stock ... ok
+Rebuilt cut at 1767225601000000 with 1 records and intact prior bodies
+Rebuilt cut at 1767225602000000 with 3 records and intact prior bodies
+Rebuilt cut at 1767225603000000 with 4 records and intact prior bodies
+test result: ok. 37 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.81s
+Both jobs left target/forest-verbs/ and its parent on the worker. The RCH source comparison reported just those directories. Terminal status recovered by original wrapper ID for each. Source hashes above identify committed inputs.
+Fresh processes wrote one observation, previewed and appended an ordinary item plus a correction, then corrected that replacement. Checked identical preview and committed cut and replacement digest. Reopened the journal, verified four records with two citing the correct earlier digest, and compared all four CAS bodies to canonical encodings.
+Stale head refused 238/6. In preview and write modes checked already replaced and duplicate 238/6, missing 217/6, cached projection 706/3, FVS oracle 709/3, site_index 621/7 and missing field 218/8. Store contents unchanged on preview and all these refusals.
+Fixed test clock and test-only storage evidence. No field payload verification, posterior update, projected stand, production storage host qualification, sealed promotion or milestone claim.

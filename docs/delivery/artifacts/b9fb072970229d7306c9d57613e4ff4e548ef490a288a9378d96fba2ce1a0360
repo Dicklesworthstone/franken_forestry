@@ -1,0 +1,228 @@
+ff-wp-07-i05.3 Measured harvest volume, sale price response and paired valuation.
+Rust revision cc3a0693dd5d1160cf2feecc5f1950849210c7bc built by explicit overlays on f8b3b687127d511c54b8a62aedd03d770e22e0d3.
+sha256 64aa476d672e7e981c21f733e5e2bcde2dbde5839ea7b7ffdd818df2ea1f7a91 crates/fforest-cli/examples/episode_value.rs
+sha256 7735355003b478a66ae65f0e6b2229eb9c5d9b79f54828592a83af43e69119ba crates/fforest-cli/examples/episode_value/impact.rs
+sha256 5bae65ebcf2cd5d49d7722aa5cf96a6d10db957ddf4e9dd814a62bf87651019a crates/fforest-gym/examples/episode_cash/guarded.rs
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --example episode_value
+RCH vmi1152480 job 30150186026140350 exit 0, terminal ACK, sources and pair released, tree retired.
+1 targets, 11 passed, 0 failed, 0 ignored.
+imtest2 vmi1152480 job 30150186026140350 exit 0 matched 327 source hashes. Receipt root ac408964b74a5ca607ad033ecdad8650a26a46e96e8aebb5ecc370bf990c6e56
+test tests::require_one_mode_and_one_positive_whole_cent_quote ... ok
+test tests::overdue_invoices_do_not_become_cash ... ok
+test tests::both_sales_settle_but_retained_forest_reverses_the_cash_ranking ... ok
+test tests::one_open_invoice_withholds_the_pair_in_either_position ... ok
+test tests::providing_for_an_open_duty_does_not_satisfy_it ... ok
+test tests::price_floor_and_half_cent_do_not_create_a_paid_sale ... ok
+test tests::settlement_dates_alone_can_reverse_the_guarded_decision ... ok
+test tests::explicit_zero_rate_reproduces_each_original_report ... ok
+test tests::late_and_open_payments_do_not_remove_wood_from_the_basket ... ok
+test tests::price_changes_the_ranking_with_fixed_policies_stock_and_hold_value ... ok
+test tests::impact_reverses_the_decision_through_both_actual_invoices ... ok
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-gym --all-targets --no-fail-fast
+RCH vmi1149989 job 30150186026140351 exit 0, terminal ACK, sources and pair released, tree retired.
+36 targets, 454 passed, 0 failed, 0 ignored.
+imgym vmi1149989 job 30150186026140351 exit 0 matched 175 source hashes. Receipt root 8c61c355de0a34f786422e60f7d6187c1ca9ded25995686b75b4b752b443da63
+Running unittests src/lib.rs test result: ok. 72 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.53s
+Running unittests src/bin/fforest-sealer.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running tests/advance_funding_history.rs test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.53s
+Running tests/annual_commerce.rs test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+Running tests/annual_env.rs test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+Running tests/bounded_comparison.rs test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+Running tests/commercial_episode_cash.rs test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+Running tests/continuation.rs test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running tests/continuation_execution.rs test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+Running tests/continuation_requirements.rs test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running tests/continued_advances.rs test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+Running tests/continued_episode_value.rs test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+Running tests/continued_harvest_resources.rs test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running tests/continued_inventory.rs test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+Running tests/continued_inventory_contract.rs test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+Running tests/continued_inventory_harvest.rs test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+Running tests/continued_receivables.rs test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+Running tests/discounted_enclosure.rs test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+Running tests/episode_cash.rs test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+Running tests/episode_value.rs test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+Running tests/fuzz_sealer_wire_decode.rs test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.13s
+Running tests/guarded_episode_value.rs test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+Running tests/harvest_requirements.rs test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+Running tests/harvest_resource_value.rs test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+Running tests/harvest_resources.rs test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+Running tests/micro_basket.rs test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running tests/paired_continued_value.rs test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+Running tests/paired_episode_value.rs test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+Running tests/policy.rs test result: ok. 43 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+Running tests/resource_feedback.rs test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running unittests examples/annual_policy.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/bounded_comparison_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/episode_cash.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/micro_basket.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/policy_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/wire_probe.rs test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+cargo run -j 1 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-cli --example episode_value -- --impact 300 25600 1000 61 61
+RCH vmi1153651 job 30150186026140352 exit 0, terminal ACK, sources and pair released, tree retired.
+imcli vmi1153651 job 30150186026140352 exit 0 matched 328 source hashes. Receipt root 928546012b39dfd9f5f94df9f8a29be6a5d2b22c6f6211c7dc0c5094f51df241
+Compiled example invoked once for each argument list below. Compared earlier data bytes to the preceding schedule run. RCH vmi1227854 job 30150186026140243 exit 0, terminal ACK, sources and pair released, tree retired.
+Independent Python Fraction and Decimal (precision 72) replay. For each eta in [0,1/10,1/4,1/2,1], round max(0,base_cents*(1-eta*3200/basket)) once using ties to even. A zero quote has no sale comparison.
+In whole-property cents sum 1600 times the quoted rate per paid lot discounted by (1+bps/10000)^(day/365). Subtract 700000. For a complete sale add [-243000,-178200] discounted for two years before flooring and ceiling.
+Checked both arms, carry, invoice quantities, face amounts, dates, open amounts, omitted totals, physical identity, frozen hold, outcome and reversal. No calibration, re-bucking, logistics proof, field validation, sealed promotion or full PX-08.
+78 CLI calls. 32 unchanged earlier data results, help, 29 usage refusals, 16 impact results including a byte-identical repeat.
+80 price members. 74 positive exports with 59 complete and 15 unpaid outcomes, 6 no-positive-quote results.
+10 distinct market conditions for 15 distinct impact cases. One physical ingress. One frozen valuation and identical hold reports within each family.
+(no arguments) exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--help exit 0 stdout_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--settled 1 exit 0 stdout_sha256=9bade23474a6dc80795d699a56958b9578d89f508053134ef5d63931601b4743
+--settled 218 exit 0 stdout_sha256=f8c6b5656be7e19e6316184785166c416fd562ef3a2982238b7bb80059590425
+--settled 219 exit 0 stdout_sha256=d8d37f295eb37ab86a1f2f0a0b9f25c41a5e8fb3a7e0ccd10b63019863b635ff
+--settled 230 exit 0 stdout_sha256=e75cc01e1a41fc86815379f0484778c17c2c70a3ef09a971fe1795241364d5be
+--settled 274 exit 0 stdout_sha256=390aed45bf3177d78be930972316cb0098c488536081d7da976b4fbc90c2f3f0
+--settled 275 exit 0 stdout_sha256=4923892649627fa1bf729044f6de2811d51b7e666b0ce24c7fe22d135b6e5ce8
+--settled 285 exit 0 stdout_sha256=8d711cb50421b96e22e294acfd8941c6b6427fd68eb8c30bc41c56e0f1ce0e13
+--settled 294 exit 0 stdout_sha256=20a881e8dc6254d09574e1b3c5618c944c1821e44b0a4b6b09ba4fc0737934ef
+--settled 295 exit 0 stdout_sha256=7e5a0998ef251ef433786d6178e1e18938f01639c58f7e38c3687dff494616fa
+--settled 10000 exit 0 stdout_sha256=2ff7d9de17c38b8ce82600f72dfe45312d905bb71763c08284a227fdb12e2ace
+--settled 4294967295 exit 0 stdout_sha256=977a68d469231867860f39b4fcffd91d2be763ab9b27d560d85aecb729551ef9
+--unpaid 10000 exit 0 stdout_sha256=cfe70013873f5818ef32cba6aa2ff49a34219a726dbb26461a4bcf37ab10be0e
+--pending-planting 10000 exit 0 stdout_sha256=ea3ae97b260351a9ef00019df213aebe70064df9502c13f783dc4203d6127e6a
+--settled 230 exit 0 stdout_sha256=e75cc01e1a41fc86815379f0484778c17c2c70a3ef09a971fe1795241364d5be
+--settled exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--settled 0 exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--unpaid -2 exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--settled 1.5 exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--settled 4294967296 exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--price 300 exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--settled 250 oops exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--schedule 300 1000 61 61 exit 0 stdout_sha256=7c6914bafa33110a712a927d42310684a16c722011f75ebbc10da61faea6c2ee
+--schedule 300 1000 61 730 exit 0 stdout_sha256=80fdd238f1dd517889baecde33f5e9996b264dfd57a83a2ae93618fd83e2330e
+--schedule 300 1000 730 61 exit 0 stdout_sha256=5a6088cdda30b96983d2304ec5b76bb7d0cd1334f0901f1ee7495b3b5967c7d4
+--schedule 300 1000 730 730 exit 0 stdout_sha256=247db654f2726c66c6f7332d3d68ad26f850aa6986aaa8008e954ce41bebcaee
+--schedule 300 1000 365 365 exit 0 stdout_sha256=9b2d168782c37a4e1e510ab21816d898485f40a964592478c85865451117377a
+--schedule 300 1000 1 730 exit 0 stdout_sha256=f25f6ddd63896562f11a860a0c7259bf864c3e8267b2641afd98e4e56df909b2
+--schedule 300 1000 open open exit 0 stdout_sha256=4bd5c55b4c69efdccdea543fdda08eba48b5a89d092a9e8d1f7af6c6a0192a78
+--schedule 300 1000 1 open exit 0 stdout_sha256=813921246cdd274db9a3517bf8a801012ddeb5c11a2ea02c19542c313b883f22
+--schedule 300 1000 open 1 exit 0 stdout_sha256=953f0a22f2d25cdb4709508265ac1e52fe90cde1985e30936d304f1d634a42ac
+--schedule 300 1000 61 730 exit 0 stdout_sha256=80fdd238f1dd517889baecde33f5e9996b264dfd57a83a2ae93618fd83e2330e
+--schedule 230 0 61 61 exit 0 stdout_sha256=e5315b9c87d47a41da2bd3957635820c4e5d7aac86a22e0979bc2a1bb306817a
+--schedule 230 0 1 730 exit 0 stdout_sha256=d08a510876de61f048f037efb4304972be6fb411d34614b6d07374ffd3b9d5de
+--schedule 10000 0 open open exit 0 stdout_sha256=22d2bb14a537436e96830fdc9e6f8552ba40f6a5f70ee3c1c2b4f497f5599235
+--schedule 10000 0 open 61 exit 0 stdout_sha256=4941686abace5823541e08c2ef26be70a650d62cf1d1c5a182403f05bea6e76b
+--schedule 1 1 1 1 exit 0 stdout_sha256=e3d6f0a6b9164b7f856301b6399b187a29d353de5b5f518c5528093a43e3b8f7
+--schedule 4294967295 10000 1 730 exit 0 stdout_sha256=ff0e424048605ce80101db6d79f0b6ad9e3b9d0f8573d3390cf6b2d3c1c96ab3
+--schedule 295 500 31 91 exit 0 stdout_sha256=62f0771f421579cde7015a05c812908663343028837bb9070b5f1c3811a20d40
+--schedule 285 525 182 183 exit 0 stdout_sha256=e9eda3331aa584b0b8ffeb4f1b8a9ae3c1438d886ac199b618bab84a7eccec07
+--schedule 300 10001 61 61 exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--schedule 300 -100 61 61 exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--schedule 300 0.5 61 61 exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--schedule 300 1000 0 61 exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--schedule 300 1000 61 731 exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--schedule 300 1000 61 -1 exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--schedule 300 1000 bad 1 exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--schedule 300 1000 61 exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--schedule 300 1000 61 61 61 exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--schedule 0 1000 61 61 exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--impact 300 25600 1000 61 61 exit 0 stdout_sha256=d6cf8b666cf3a0717fdc1f2c294e1d6cef690ae1126d679905514927040229be
+  eta 0 exact_cents 300 exported 300 guarded_cents {'lower': 44003, 'upper': 97558} harvest
+  eta 1/10 exact_cents 1185/4 exported 296 guarded_cents {'lower': 31405, 'upper': 84960} harvest
+  eta 1/4 exact_cents 2325/8 exported 291 guarded_cents {'lower': 15658, 'upper': 69213} harvest
+  eta 1/2 exact_cents 1125/4 exported 281 guarded_cents {'lower': -15836, 'upper': 37718} overlap
+  eta 1 exact_cents 525/2 exported 262 guarded_cents {'lower': -75676, 'upper': -22121} hold
+--impact 300 25600 1000 61 730 exit 0 stdout_sha256=827f9ecfe97c39b21753080167f6a68bee9545994a4723d12efc9e5a11bc0491
+  eta 0 exact_cents 300 exported 300 guarded_cents {'lower': -31718, 'upper': 21837} overlap
+  eta 1/10 exact_cents 1185/4 exported 296 guarded_cents {'lower': -43306, 'upper': 10249} overlap
+  eta 1/4 exact_cents 2325/8 exported 291 guarded_cents {'lower': -57791, 'upper': -4236} hold
+  eta 1/2 exact_cents 1125/4 exported 281 guarded_cents {'lower': -86761, 'upper': -33207} hold
+  eta 1 exact_cents 525/2 exported 262 guarded_cents {'lower': -141805, 'upper': -88250} hold
+--impact 300 25600 1000 730 730 exit 0 stdout_sha256=8d18dc8a21c21ba5e7091054eb95b5ca3582e98be5fe55b3a7d4d541638685a8
+  eta 0 exact_cents 300 exported 300 guarded_cents {'lower': -107439, 'upper': -53884} hold
+  eta 1/10 exact_cents 1185/4 exported 296 guarded_cents {'lower': -118017, 'upper': -64462} hold
+  eta 1/4 exact_cents 2325/8 exported 291 guarded_cents {'lower': -131240, 'upper': -77685} hold
+  eta 1/2 exact_cents 1125/4 exported 281 guarded_cents {'lower': -157686, 'upper': -104132} hold
+  eta 1 exact_cents 525/2 exported 262 guarded_cents {'lower': -207934, 'upper': -154380} hold
+--impact 300 25600 1000 61 open exit 0 stdout_sha256=aecea08cfc78eb86d8e56451c1a509d849369a739e16a92efc52f09882365f56
+  eta 0 exact_cents 300 exported 300 guarded_cents None value_incomplete
+  eta 1/10 exact_cents 1185/4 exported 296 guarded_cents None value_incomplete
+  eta 1/4 exact_cents 2325/8 exported 291 guarded_cents None value_incomplete
+  eta 1/2 exact_cents 1125/4 exported 281 guarded_cents None value_incomplete
+  eta 1 exact_cents 525/2 exported 262 guarded_cents None value_incomplete
+--impact 300 25600 1000 open 61 exit 0 stdout_sha256=882ca4f8b5dc5ccbffc94faf705abb059e33a7aedc17d56aedd3455c0ff33aa9
+  eta 0 exact_cents 300 exported 300 guarded_cents None value_incomplete
+  eta 1/10 exact_cents 1185/4 exported 296 guarded_cents None value_incomplete
+  eta 1/4 exact_cents 2325/8 exported 291 guarded_cents None value_incomplete
+  eta 1/2 exact_cents 1125/4 exported 281 guarded_cents None value_incomplete
+  eta 1 exact_cents 525/2 exported 262 guarded_cents None value_incomplete
+--impact 300 25600 1000 open open exit 0 stdout_sha256=c807317ca0cdf8f843c7a8f65f381ea49142f1328edbe2f66b48dddc7f9afb52
+  eta 0 exact_cents 300 exported 300 guarded_cents None value_incomplete
+  eta 1/10 exact_cents 1185/4 exported 296 guarded_cents None value_incomplete
+  eta 1/4 exact_cents 2325/8 exported 291 guarded_cents None value_incomplete
+  eta 1/2 exact_cents 1125/4 exported 281 guarded_cents None value_incomplete
+  eta 1 exact_cents 525/2 exported 262 guarded_cents None value_incomplete
+--impact 1 3200 0 1 1 exit 0 stdout_sha256=7c54afb8ef4c772246f296542a094610b4c7ff393482d36a308a7db58d3176c0
+  eta 0 exact_cents 1 exported 1 guarded_cents {'lower': -939800, 'upper': -875000} hold
+  eta 1/10 exact_cents 9/10 exported 1 guarded_cents {'lower': -939800, 'upper': -875000} hold
+  eta 1/4 exact_cents 3/4 exported 1 guarded_cents {'lower': -939800, 'upper': -875000} hold
+  eta 1/2 exact_cents 1/2 exported 0 no_positive_quote
+  eta 1 exact_cents 0 exported 0 no_positive_quote
+--impact 5 1 10000 730 1 exit 0 stdout_sha256=754cd3254a6be31554251b585ae1097dcd985feb17fd5f18e28f993c19147fca
+  eta 0 exact_cents 5 exported 5 guarded_cents {'lower': -750766, 'upper': -734565} hold
+  eta 1/10 exact_cents 0 exported 0 no_positive_quote
+  eta 1/4 exact_cents 0 exported 0 no_positive_quote
+  eta 1/2 exact_cents 0 exported 0 no_positive_quote
+  eta 1 exact_cents 0 exported 0 no_positive_quote
+--impact 4294967295 4294967295 10000 1 730 exit 0 stdout_sha256=e28240282783d61fb266d096e6ca399b19c0b8171301cb8b802f0402f35fa5f5
+  eta 0 exact_cents 4294967295 exported 4294967295 guarded_cents {'lower': 8576896154702, 'upper': 8576896170903} harvest
+  eta 1/10 exact_cents 4294966975 exported 4294966975 guarded_cents {'lower': 8576895515673, 'upper': 8576895531874} harvest
+  eta 1/4 exact_cents 4294966495 exported 4294966495 guarded_cents {'lower': 8576894557130, 'upper': 8576894573331} harvest
+  eta 1/2 exact_cents 4294965695 exported 4294965695 guarded_cents {'lower': 8576892959558, 'upper': 8576892975759} harvest
+  eta 1 exact_cents 4294964095 exported 4294964095 guarded_cents {'lower': 8576889764415, 'upper': 8576889780616} harvest
+--impact 300 4294967295 0 61 61 exit 0 stdout_sha256=ad1fabaf51bfe05b67757deb7886e2386aa554445083cdd4a1a5502a788d392d
+  eta 0 exact_cents 300 exported 300 guarded_cents {'lower': 17000, 'upper': 81800} harvest
+  eta 1/10 exact_cents 85899339500/286331153 exported 300 guarded_cents {'lower': 17000, 'upper': 81800} harvest
+  eta 1/4 exact_cents 85899329900/286331153 exported 300 guarded_cents {'lower': 17000, 'upper': 81800} harvest
+  eta 1/2 exact_cents 85899313900/286331153 exported 300 guarded_cents {'lower': 17000, 'upper': 81800} harvest
+  eta 1 exact_cents 85899281900/286331153 exported 300 guarded_cents {'lower': 17000, 'upper': 81800} harvest
+--impact 300 25600 1000 61 61 exit 0 stdout_sha256=d6cf8b666cf3a0717fdc1f2c294e1d6cef690ae1126d679905514927040229be
+  eta 0 exact_cents 300 exported 300 guarded_cents {'lower': 44003, 'upper': 97558} harvest
+  eta 1/10 exact_cents 1185/4 exported 296 guarded_cents {'lower': 31405, 'upper': 84960} harvest
+  eta 1/4 exact_cents 2325/8 exported 291 guarded_cents {'lower': 15658, 'upper': 69213} harvest
+  eta 1/2 exact_cents 1125/4 exported 281 guarded_cents {'lower': -15836, 'upper': 37718} overlap
+  eta 1 exact_cents 525/2 exported 262 guarded_cents {'lower': -75676, 'upper': -22121} hold
+--impact 300 32000 1000 61 61 exit 0 stdout_sha256=c12ae38331a2b2dec1be15e5dace1f564189a771f6184a375d8083f81f01ab53
+  eta 0 exact_cents 300 exported 300 guarded_cents {'lower': 44003, 'upper': 97558} harvest
+  eta 1/10 exact_cents 297 exported 297 guarded_cents {'lower': 34554, 'upper': 88109} harvest
+  eta 1/4 exact_cents 585/2 exported 292 guarded_cents {'lower': 18807, 'upper': 72362} harvest
+  eta 1/2 exact_cents 285 exported 285 guarded_cents {'lower': -3239, 'upper': 50316} overlap
+  eta 1 exact_cents 270 exported 270 guarded_cents {'lower': -50480, 'upper': 3075} overlap
+--impact 300 64000 1000 61 61 exit 0 stdout_sha256=a584c6ee7afe4c5930fd29fa1bfd93a884ba05a5ad5df20a27d8e30ae25cc4f8
+  eta 0 exact_cents 300 exported 300 guarded_cents {'lower': 44003, 'upper': 97558} harvest
+  eta 1/10 exact_cents 597/2 exported 298 guarded_cents {'lower': 37704, 'upper': 91259} harvest
+  eta 1/4 exact_cents 1185/4 exported 296 guarded_cents {'lower': 31405, 'upper': 84960} harvest
+  eta 1/2 exact_cents 585/2 exported 292 guarded_cents {'lower': 18807, 'upper': 72362} harvest
+  eta 1 exact_cents 285 exported 285 guarded_cents {'lower': -3239, 'upper': 50316} overlap
+--impact 230 64000 0 61 61 exit 0 stdout_sha256=49d894af87e7ef2b91e48aa4d46b894b10e289d903c116b2cd1cfce7ae1688a0
+  eta 0 exact_cents 230 exported 230 guarded_cents {'lower': -207000, 'upper': -142200} hold
+  eta 1/10 exact_cents 4577/20 exported 229 guarded_cents {'lower': -210200, 'upper': -145400} hold
+  eta 1/4 exact_cents 1817/8 exported 227 guarded_cents {'lower': -216600, 'upper': -151800} hold
+  eta 1/2 exact_cents 897/4 exported 224 guarded_cents {'lower': -226200, 'upper': -161400} hold
+  eta 1 exact_cents 437/2 exported 218 guarded_cents {'lower': -245400, 'upper': -180600} hold
+--impact 301 51573 525 32 729 exit 0 stdout_sha256=c562a24467166b1c579141421daebd07c1a707f5c7ea2a21bafff53f7aecdbab
+  eta 0 exact_cents 301 exported 301 guarded_cents {'lower': -5105, 'upper': 53393} overlap
+  eta 1/10 exact_cents 15427153/51573 exported 299 guarded_cents {'lower': -11180, 'upper': 47318} overlap
+  eta 1/4 exact_cents 15282673/51573 exported 296 guarded_cents {'lower': -20292, 'upper': 38206} overlap
+  eta 1/2 exact_cents 15041873/51573 exported 292 guarded_cents {'lower': -32441, 'upper': 26056} overlap
+  eta 1 exact_cents 14560273/51573 exported 282 guarded_cents {'lower': -62815, 'upper': -4318} hold
+--impact 3 6400 0 1 730 exit 0 stdout_sha256=163b1e7f985bc08d89f45c4ddee1057f18d869407437a5ce5ec6677a7cdbc1a3
+  eta 0 exact_cents 3 exported 3 guarded_cents {'lower': -933400, 'upper': -868600} hold
+  eta 1/10 exact_cents 57/20 exported 3 guarded_cents {'lower': -933400, 'upper': -868600} hold
+  eta 1/4 exact_cents 21/8 exported 3 guarded_cents {'lower': -933400, 'upper': -868600} hold
+  eta 1/2 exact_cents 9/4 exported 2 guarded_cents {'lower': -936600, 'upper': -871800} hold
+  eta 1 exact_cents 3/2 exported 2 guarded_cents {'lower': -936600, 'upper': -871800} hold
+--impact 300 0 1000 61 61 exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--impact 300 -5 1000 61 61 exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--impact 300 4294967296 1000 61 61 exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--impact 300 1.5 1000 61 61 exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--impact 300 25600 1000 61 exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--impact 300 10001 10001 61 61 exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--impact 300 25600 1000 0 open exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--impact 300 25600 1000 61 731 exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--impact 0 25600 1000 61 61 exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--impact 300 25600 1000 61 61 61 exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22
+--impact 300 25600 1000 missing 61 exit 2 stderr_sha256=52b33625172ccc44bf423567622cba75265bc5cf62ef8dba0ec5eb3f0a6bcb22

@@ -3,6 +3,89 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Inventory corrections on 2026-12-12
+
+- [x] **ff-wp-05-5uf.15** Trace the registered supersede behavior. The
+  existing Rust writer could cite a prior record, but the CLI always appended
+  an unrelated event. The shared batch path already protects the head.
+  - [x] Add a fresh-process correction test to the existing forest suite.
+  - [x] The original handler on `cc3a069` refused the new preview with
+    218/exit 8. Job `30150186026140365` returned one failed test, 36
+    filtered, after same-job recovery.
+  - [x] Validate strict envelopes, replacement bodies and committed growth
+    record targets against the selected cut. Check a mixed batch as a unit.
+  - [x] Share preparation and expected-head publication with the Rust writer.
+  - [x] Match the preview to the committed citation. Reopen the journal,
+    verify all four bodies and rebuild cuts with one, three and four records.
+    Check stale, missing, duplicate and superseded targets. Verify the store
+    after each rejected input, including nested projections and oracle data.
+  - [x] Run the full forest verb suite. Job `30150186026140370` passed 37/37.
+    Update the CLI contract and README with one correction workflow.
+  - [x] Retain the [before and after results](../docs/delivery/artifacts/0e0208b9b915163cce631ea1edf6eb832b94c5e322df960e9d3a9d006af1a74f)
+    for `c55f094` and close the issue. Both builds left the test parent
+    directories under `target/`. RCH confirmed each original job and released
+    its resources on recovery. Neither provided a per-file receipt.
+- [x] **ff-wp-09-zki.3** Compare the actual response with generated help.
+  The help promised a new projection and effective sample size.
+  - [x] Describe the actual result, empty `ess`, how to identify the record,
+    the canonical replacement and refusal 238 in the public verb row.
+  - [x] Regenerate from that row. Job `30150186026140371` checked all four
+    artifacts. One generated leaf changed. Compare the 71 source rows and
+    check the unchanged placement. The M0 inventory passed 10/10, with 57
+    public commands and six slots with exports out of 24 planned gates.
+  - [x] Rerun the suites at `57943cc`. Job `30150186026140374` passed
+    37 forest and 15 read-command tests. Recovered exit 0 for the same
+    directory difference. No per-file receipt for the suite.
+  - [x] Compare the compiled help at `c5e3c58` with generated text. Job
+    `30150186026140388` verified all 57 public names, kinds and help pages.
+    All 14 unavailable names stayed out of discovery. Earlier standalone
+    jobs that lost disk telemetry contributed no passing result.
+  - [x] Retain the [inventory help and all command hashes](../docs/delivery/artifacts/1c92ba9a7cb76c834718f36cc6e11d108979bdeb6d2832506201f73ab5b67cb2)
+    and close the issue.
+- [x] **ff-wp-09-zki.4** Trace the three missing receipts to the two
+  directories created inside each checkout by the forest test helper.
+  - [x] Use Cargo's integration-test scratch area on the build volume.
+    Create each store privately and exclusively. Retry only a name collision.
+  - [x] Exercise two live stores with the same label. Verify permissions
+    on Unix, cleanup of the second store and survival of the first marker.
+  - [x] Run every CLI target. Job `30150186026140381` passed 126/126 but
+    exposed two more source directories. Share the helper with the forecast
+    and saved rotation fixtures. Stop removing an existing forecast path.
+  - [x] At `c5e3c58` job `30150186026140387` passed 126/126 again across
+    seven targets, including all 38 forest cases. Verified 353 source hashes,
+    direct terminal acknowledgement and release. Close with the
+    [full results](../docs/delivery/artifacts/dd74addd324c12abb59b3ea75b3be8fa4bfc13560afd06e141865aabec9e0c10).
+    The formatting differences in `m0_verbs.rs` are identical to the baseline.
+
+## Harvest volume and market response on 2026-12-12
+
+- [x] Recheck `br ready`, dependency cycles and `bv --robot-next` at `f8b3b68`.
+  No ready work or cycles. Preserve the host, source and M1 prerequisites.
+- [x] **ff-wp-07-i05.3** Trace the gap from the §19.7 response example to the
+  guarded pair. The current sale holds price fixed for every quantity.
+  - [x] Read one commercial ingress, validate the product and green mass
+    coordinate, and exclude waste and payments from the flow calculation.
+  - [x] Apply the full five-member family to the extra flow over holding.
+    Keep exact prices and round once to cents per tonne for each contract.
+  - [x] Keep the physical history and continuation fixed. Reconcile both
+    measured invoices and actual payment days separately for each member.
+  - [x] Check a strict reversal, overlap, a stable ranking, ties to even,
+    missing receipts and prices below one payable cent.
+  - [x] At `cc3a069`, 11/11 example and 454/454 gym tests passed. Of 78
+    compiled calls, 32 matched earlier data bytes, one returned help, 29
+    refused and 16 provided 80 prices. Independently replay all five members
+    each time. Confirm 59 complete, 15 unpaid and six without a positive quote.
+  - [x] Document one reproducible result and its limits. Verify the
+    [retained results](../docs/delivery/artifacts/b9fb072970229d7306c9d57613e4ff4e548ef490a288a9378d96fba2ce1a0360)
+    and close the issue.
+  - [x] Reconcile all four closures with their BLAKE3 files. Preserve the
+    original 696 rows. After filling in the new acceptance fields, B3
+    reports zero problems for 700 issues and 624 plan entries. There are
+    82 closed, 614 open, three in progress, one blocked, no ready issues
+    and no cycles. The export is in sync.
+  - [ ] Verify the repository checks against the committed tracker and confirm
+    the local branch mirror.
+
 ## WP-00 follow-up coverage on 2026-12-12
 
 - [x] **ff-wp-00-a5b.5** Reproduce the failure on the real tracker. The test

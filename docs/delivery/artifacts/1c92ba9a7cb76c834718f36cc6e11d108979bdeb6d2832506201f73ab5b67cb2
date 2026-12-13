@@ -1,0 +1,163 @@
+ff-wp-09-zki.3 Verify the compiled inventory command help against its available output.
+Help change at 57943ccb262c20aa27e1a0895b034bd8db5cbcac, full command check at c5e3c58b73f1f615cdd528fb672c0a1f4dae0f92. Only the caveats and the addition of FFOREST-REF-238 changed in one of 71 registered rows.
+sha256 aa2d5d95ebcf62eeb8dd659b8e9010465b008345e12b5cb5563edc63c4b0adf5 registries/verbs.toml
+sha256 a94303b35421241b20f2cbafe8f558b81860cb27de296babdd605f612997e56b crates/fforest-cli/src/verbs/generated/table.rs
+sha256 ebda59dfd55fee3b13a1ff26c2a02e6fba5c17e477b0c6b6d46c7f8c4b848952 crates/fforest-cli/src/forest.rs
+sha256 d811ac9ff5169c20f6fb7b9fbe5d2ff094435620e09ac47adbbaee9bf389ff1a crates/fforest-cli/tests/forest_verbs.rs
+Original line from c55f094
+Scope: Appends FMT-BELIEF-1 Evidence events to CELL-EVID as RecordKind::Custom(501) (author_required false, append/supersede only; B3D-WP-05a-04) and returns the new cut, ESS per stand, and regenerated projection summary.
+cargo run -j 1 --locked -p xtask -- gen verbs
+Generated in a temporary root from the public row, catalogue, allowlist and actual handlers. Compared all four outputs. Only the help for forest inventory assimilate changed. Placement and all other dispatcher entries are byte identical.
+RCH vmi1152480 job 30150186026140371 exit 0, terminal ACK, sources and pair released, tree retired.
+helpgen vmi1152480 job 30150186026140371 exit 0 matched 2 source hashes. Receipt root c62ed2c10cc96376323faeaa7a4d5db9aef5d031f60d083cdaae48166376058f
+gen verbs: wrote: 4 deterministic artifacts
+check-generated: ok: 4 deterministic artifacts
+GEN crates/fforest-cli/src/verbs/placement.toml f98ace850e65db0e614c4c5489c031e5413af12e8c47462bd337cb8b35b416d6
+GEN crates/fforest-cli/src/verbs/generated/table.rs a94303b35421241b20f2cbafe8f558b81860cb27de296babdd605f612997e56b
+GEN crates/fforest-cli/src/verbs/generated/mod.rs 0ae411990b6af805ad4d0136fdad1260184ca3172a838f617d971a7d54096200
+GEN crates/fforest-cli/src/verbs/generated/parser.rs 623c513928bdb0bd2fbbe9e4c3fbcc80613e04c67e06d2a48088423509342aaa
+cargo run -j 1 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-cli --bin fforest -- forest inventory assimilate --help
+RCH vmi1152480 job 30150186026140388 exit 0, terminal ACK, sources and pair released, tree retired.
+helpall vmi1152480 job 30150186026140388 exit 0 matched 4 source hashes. Receipt root 9f7950286582cd483402f190b27eec57fbf81c398c2deb5346125fe87fb3e173
+The compiled root listed all 57 dispatched verb names and kinds, with all 14 unavailable names absent. Each leaf starts with its entire generated help. Additional ingest notices allowed. All outputs at most 79 lines. Hashes below use SHA-256.
+HELP_OK claim absence read 6313f459738ecf4919095529b80419d90abd926bc3998861998e343c755667fa
+HELP_OK claim refclass list read a0f58c9d06613ca3c1dec68d69600931da52ea636b0a7963ac5f2c0d541b7ca7
+HELP_OK claim refclass show read 38e15302a143dc4bb6d719f46f3a111103334304dd5217615d01174790830cff
+HELP_OK claim show read b793bbc02558d36d35a9e113c8b215f5a29c90bdefd66434224ae7e19ba8c259
+HELP_OK claim support check read 454aa1efc670a8d94ed9cad5801342df57a408dda0f630eb36eb950440c56e66
+HELP_OK claim support show read 12102c1eec1a563161c36aa824c15fae6383f2a86f1755e6764934471d7b5ca7
+HELP_OK data catalog read 31fc2a292c7f6fdb8860d72ebc7e8cd57ad47b29bf33ce691a751567675f3b05
+HELP_OK data corpus audit read 802b744634f4c172eee4bac5d3d284599b38038a646d7d7479e9f02eb14ff090
+HELP_OK data corpus build prepare 833cf8fe342157e2cb9143c4229e364d7f4d99c7afe2395f2699d6a7dcadb250
+HELP_OK data exchange promote admin f324f700ba0ced261701e599d01cfdd94bb2c5530e18d36d4d14440ef1c15b35
+HELP_OK data exchange withdraw admin c87cdf043cef19c4c107223eaba79f771e828d2de681c58bb593efe3f4003a5e
+HELP_OK data license-check read a573385bb79aa556a229a22722855d4975af17c0841b9922a264bf5c7668c771
+HELP_OK data mirror admin e74ad7ab3331b5af8b0130b79ca3ae19c72e52347487185f5d7931b8cc3148f9
+HELP_OK data notice read a8b1f8e13b6b76a19aa71c295cddfab224d42454b5c728345da888f871540fee
+HELP_OK data quarantine prepare 2d87d4008d5dceea3f879e473f2ba11da7ba7db5637a1845a749df28151d1ab2
+HELP_OK data resolver list read 9a5bdb58abaade1e68f25a266a50ac4284ce7353988baf94779997afdd39d07e
+HELP_OK data resolver snapshot admin df99c73b21170da3acbf650fbe04cd6fe6c66526058ce84717ff44129fab1301
+HELP_OK data verify read d94d0832fd224f5ceb59b145bef0b858fc6539f60c56a9623d6388ad7c694ca9
+HELP_OK forecast due read 011e687ebfbd471eb10ea3c47d8908e005102711a5df2d0d62a21c13b2dc9487
+HELP_OK forecast ledger read 4c24496ef4a63cf61f872922fee844b6fac2762079c92723a01dd0de7f82a819
+HELP_OK forecast register commit 347f788a305edab33de6cb1e51bd854bc159fac1916ce3836406da5802426b6b
+HELP_OK forecast resolve commit 52d146874bed87cb1f556a7da3973048d8705f5f079b6cdffcfd3de123cd2698
+HELP_OK forest growth family show read a4a868ce8ddff1fe9625ee804890ff93d1683ac7177b8a934d9c6d70d620c306
+HELP_OK forest growth project read 9ce7f933ca57c6e2a93a28e0e177f16ae67334f36362cf6d2575678512d5a1fe
+HELP_OK forest inventory assimilate commit 32a8cd4d7a1c7285af838272ff5676be2abdf6ab47932080c7d255a87448641c
+HELP_OK forest inventory cut commit 69d46983ebe8def3255f9397e4f477a49442fa20d5cb39dbed83d4bf53bfd4ff
+HELP_OK forest inventory show read 3a1c54950c482e2f53365566592b28b73a0aa7464c836a5f4ff806c229040e96
+HELP_OK forest regime check commit e81b7d82b8bbcd709cdad7f100893d03c98c715b49df059a0a4a2b785e6d3dc4
+HELP_OK forest regime compile commit 856d2c006f4e15ec74d1b845d6abc83fa75a3d2f544515986b04198278777c7d
+HELP_OK forest regime explain explain d2fe89da8b2d995da401ac944a3e1303f70e0f33ca811b61e9218cd8acba706f
+HELP_OK forest regime treatments read be55891d1b1d90f1aef6acff2a7d0cc4e1711d5bdb34068aa9603f9f14308e5a
+HELP_OK ledger act commit commit 5392f5fe800fde5246d5881d5a5e554cd0bae22ae3af647956ca750a9167d5d1
+HELP_OK ledger act digest read 4bd138eef52759e177c310f03605bd20b65d722c39a82fb7f14d6d93cd310c3e
+HELP_OK ledger anchor admin 3367b171edeb51ec86beadb440177b7ca25d93d2d7007d2dca98b12fb00a7483
+HELP_OK ledger bundle verify read 7eb5d27605ab174f9615c4b9b76df0e99e8d93b375a6720c8425404c49d7a6c0
+HELP_OK ledger cas get read 5faaaa0a985935f054ebcda66479e6f0ff14babaabbeab255616a33409dca372
+HELP_OK ledger cas verify read c404ca7450bd56e79c9b011bc230e9c407e7e75855786ca49675a067068463f0
+HELP_OK ledger cert show read 06df94c5cc30947cb70053ef1c381e51c2b329f09cc63cfedc7cb24d0a8a481b
+HELP_OK ledger head read e144cbb69983af24c2190b5b53d315f345aa3d5031fa8dfffd8e8137ab15e88c
+HELP_OK ledger replay read 890b60ade9de8c742b1b4bb91e8210e4f742af885b0f71648957f15d07baf769
+HELP_OK ledger verify read 7d60c0b55893b5aedf615bbfac164aa6cb6c47d3c9d6dad8a997ca7dbd967e07
+HELP_OK substrate ask list read 5f618fa8ed7636d9f1e6f26d8a31e59659a84d2795089bee992aadf5217f2b13
+HELP_OK substrate card explain explain d44aab5b3636f367befe5c86b57fbc0a09d51832e5ef703d1c3ad139cfd070c5
+HELP_OK substrate card show read 5b052b5c973487c3ea03b77105632b0d727465957d37e0b86e435770d71e0064
+HELP_OK substrate card verify read 386ef9d4805f3baee376a3d0c76bdb0a08135b64616740e6585b31206d65146e
+HELP_OK substrate crate contract read 870bd4930cf8473762ad84ed6416de07787868ce2d5e3509180edbbd0851fd9f
+HELP_OK substrate drift read 2e1a862a37ad99048d2099363c2dd926d56fa3bf752c41502da901ffeba8d37f
+HELP_OK substrate lift list read e12618cc035014cdd82d6617fb74b03e751efb03a0bc2d97ab4f6e7f3112d915
+HELP_OK substrate scope status read f6834eee1a43ec20197696790cb55bba89ea5729b5422686adf14a579e62f936
+HELP_OK substrate status read 8c7db65f72946cde69660a6c30a6301d7e3d71dff8746248d204688d8f07ad18
+HELP_OK units calendar show read 474133a406562433b68072936763a73494705b2d2d8c17730dd3bbf63c597886
+HELP_OK units cards read 90c3c261a9eb4a0c5ef0e9ecb479020af6c0865a8965c1202baa61d62c05986b
+HELP_OK units map read 0b0f3c92bf070355a93b9c0f0242a8f79900dc2bfb18830f67df51bbc9735d12
+HELP_OK units money rate show read 5a4d1ab39e9a57562063a771198b2b85dc6139251c97700ca38a19569c688206
+HELP_OK units money show read 42694843954c3a8572cfa769885d4039c81cae40b265510e40b64cf33a99ed3d
+HELP_OK units show read b0a2db1318045eb52a9f9ce5c8d219bd49d0df01de94746a27d7b2f9fdedf1b2
+HELP_OK units time show read f8103eb7a47345b7c1a5b2bcf1d26d8e5b289f788806b894ef23865ffc114277
+Compiled help matches generated bytes by line.
+fforest forest inventory assimilate
+commit | M0 | worlds: sim, replay, shadow, real
+bounded_sync | timeout: 120 s
+Input: forest.inventory.assimilate.input | Output: forest.inventory.assimilate.output
+
+Arguments:
+  --cut
+  --evidence
+  --store
+  --dry-run | --json | --ndjson | --color auto|always|never | --world kind:identity
+Examples:
+  fforest forest inventory assimilate --cut <id> --evidence <path> --world shadow:<tenant> --json
+  fforest forest inventory assimilate --cut <id> --evidence <path> --dry-run --world shadow:<tenant> --json
+Avoid: Submitting cached projections (706) or FVS oracle outputs (709) as evidence, or editing prior evidence instead of appending a Supersede.
+Scope: Appends FMT-BELIEF-1 Evidence to CELL-EVID as Custom(501). Use --dry-run to preview. The result includes evidence_cut and payload.appended_records in input order.
+Scope: To correct an observation, supply {"kind":"Supersede","replacement":<evidence>,"supersedes":"<record digest>"}. Use the digest from appended_records and the current cut. Earlier cuts stay readable.
+Scope: One canonical JSON array can mix additions and corrections. Each target must exist in the selected cut (217). A stale cut or repeated target refuses the batch (238).
+Scope: This command records evidence only. The ess object is empty. It does not regenerate projections.
+Do not: Delete or rewrite CELL-EVID history, or set site index / PLANT / MANAGED / SDImax directly (621).
+Refusals: FFOREST-REF-110, FFOREST-REF-114, FFOREST-REF-217, FFOREST-REF-218, FFOREST-REF-238, FFOREST-REF-308, FFOREST-REF-621, FFOREST-REF-706, FFOREST-REF-709, FFOREST-REF-710, FFOREST-REF-714, FFOREST-REF-715, FFOREST-REF-718 | exits: [0, 2, 3, 5, 6, 7, 8]
+AGENT/AUTOMATION: --json or --ndjson emits canonical P-8 payloads.
+Exits: 0 success, 2 usage, 3 evidence, 4 partial, 5 unavailable, 6 stale, 7 authority, 8 integrity, 9 unknown effect.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --test forest_verbs --test read_surface -- --test-threads 2 --nocapture
+RCH ts1 job 30150186026140374 exit 0, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+2 targets, 52 passed, 0 failed, 0 ignored.
+test async_verbs_take_wait_and_async ... ok
+test async_job_rows_default_timeout_30 ... ok
+test growth_contrast_h_cal_zero_without_holdout_record ... ok
+test growth_contrast_uses_latest_holdout_record ... ok
+test forest_growth_family_show_redacts_sealed_members_and_paginates ... ok
+test growth_envelope_fields_present ... ok
+test growth_project_rejects_priced_currency ... ok
+test inventory_drain_against_opening_stock_over_5y ... ok
+test growth_fit_persists_fit_receipt_in_cas ... ok
+test inventory_voi_locked_before_m2_322 ... ok
+test may_not_set_site_index_621 ... ok
+test mcp_subclusters_7_each ... ok
+test next_actions_after_143_suggests_treatments ... ok
+test inventory_verbs_append_evidence_to_cell_evid ... ok
+test process_assimilation_reproduces_the_committed_cut ... ok
+test process_evidence_batch_enforces_the_single_item_guards_before_any_append ... ok
+test process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair ... ok
+test process_evidence_cut_rejects_a_valid_cas_object_with_the_wrong_schema ... ok
+test process_correction_cites_the_record_and_preserves_historical_cuts ... ok
+Rebuilt cut at 1767225601000000 with 1 records and intact prior bodies
+Rebuilt cut at 1767225602000000 with 3 records and intact prior bodies
+Rebuilt cut at 1767225603000000 with 4 records and intact prior bodies
+test process_evidence_equal_clock_cannot_invalidate_prior_cut ... ok
+test process_evidence_loss_blocks_inventory_and_compilation_on_the_affected_cut ... ok
+test process_projection_and_explanation_use_the_same_physical_run ... ok
+test process_rotations_replay_committed_cuts_and_successor_stock ... ok
+test reconcile_chain_mill_refused_110 ... ok
+test regime_envelope_fields_present ... ok
+test regime_real_world_refused_308 ... ok
+test regime_search_row_async_job ... ok
+test search_4097_refused_139 ... ok
+test search_freeze_before_holdout ... ok
+test search_holdout_seed_blake3_seed_root_holdout ... ok
+test search_incumbent_retained ... ok
+test search_race_keeps_quarter_then_half_ties_by_id ... ok
+test search_spec_draws_98816 ... ok
+test stand_type_and_class_take_class_key ... ok
+test verbs_toml_forest_row_values ... ok
+test verbs_toml_rows_forest_21 ... ok
+test process_production_uses_pinned_cards_and_replays_after_registry_change ... ok
+test result: ok. 37 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.06s
+test cas_get_and_verify_return_canonical_results_without_writes ... ok
+test cas_payload_budget_and_corruption_have_distinct_failures ... ok
+test empty_store_inspection_does_not_provision_a_ledger_or_cas ... ok
+test generated_help_exposes_built_commands_and_omits_unavailable_names ... ok
+test cas_byte_windows_verify_all_leaves_and_keep_absolute_offsets ... ok
+test handlers::bundle_verify_adapter ... ok
+test handlers::replay_adapter ... ok
+test ledger_verification_checks_retained_evidence_and_never_repairs_it ... ok
+test malformed_arguments_refuse_before_any_store_access ... ok
+test missing_requested_cas_root_is_dangling_but_missing_child_is_corruption ... ok
+test offline_committed_fixture_is_readable_without_recovery_or_tail_changes ... ok
+test selected_world_is_checked_against_stored_identity_in_every_cell ... ok
+test selectors_preserve_complete_world_metadata_from_committed_headers ... ok
+test world_binding_uses_valid_selection_and_requires_explicit_real ... ok
+test handlers::ledger_own_adapters ... ok
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
+Source tests ran with disposable stores. The help reports the journal-only contract. Stand filtering, calibration, ESS calculation, generated projections and production host admission remain unverified.

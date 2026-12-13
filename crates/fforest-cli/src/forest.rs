@@ -16,8 +16,8 @@ use fforest_claim::claim::{CalibrationFlag, NotCalibReason};
 use fforest_claim::envelope_summary::FLAG_KEYS;
 use fforest_core::canonical::{self, Canonical, Value, obj};
 use fforest_core::ids::{
-    Anchor, CELL_EVID, Digest32, EvidenceCutId, LandbaseId, ObligationRef, RealizationSetId,
-    SpecHash, StandId, VintageSplitId, WorldKind,
+    CELL_EVID, Digest32, EvidenceCutId, LandbaseId, ObligationRef, RealizationSetId, SpecHash,
+    StandId, VintageSplitId, WorldKind,
 };
 use fforest_core::money::wide::{WideFrac, WideInt, WorkBudget};
 use fforest_core::refusal::{REF_143, REF_621, REF_709, Refusal};
@@ -600,7 +600,7 @@ pub fn append_evidence_log_to_cell_evid(
     let head = journal
         .head()?
         .unwrap_or_else(|| CommittedHead::genesis(CELL_EVID));
-    let batch = prepare_batch(head, log, recorded)?;
+    let batch = prepare_batch(head, log, recorded, &BTreeMap::new())?;
     batch.publish(store_dir, &mut journal)?;
     Ok(batch.digests)
 }
@@ -618,11 +618,11 @@ fn prepare_batch(
     head: CommittedHead,
     log: &EvidenceLog,
     recorded: TimeBounds,
+    committed: &BTreeMap<u32, Digest32>,
 ) -> Result<PreparedBatch, Failure> {
     if log.is_empty() {
         return Err(Failure::usage("evidence log contains no events to append"));
     }
-    let mut by_id = BTreeMap::new();
     let mut digests = Vec::new();
     let mut batch = Vec::new();
     let mut bodies = Vec::new();
@@ -631,17 +631,16 @@ fn prepare_batch(
         let body = fmt_belief::encode(&entry.event)?;
         let root = fforest_core::cas::root(&body)
             .map_err(|e| Failure::refused(218, 8, format!("evidence CAS root: {e:?}")))?;
-        let cites = entry
-            .supersedes
-            .map(|id| {
-                by_id
-                    .get(&id)
-                    .copied()
-                    .ok_or_else(|| Failure::refused(218, 8, "missing superseded evidence"))
-            })
-            .transpose()?
-            .into_iter()
-            .collect();
+        // EvidenceLog targets are earlier dense indices in this batch.
+        // A correction from a file names a digest in the verified prior cut.
+        let cites = match entry.supersedes {
+            Some(index) => vec![
+                *digests
+                    .get(index as usize)
+                    .ok_or_else(|| Failure::refused(218, 8, "missing superseded evidence"))?,
+            ],
+            None => committed.get(&entry.id).copied().into_iter().collect(),
+        };
         let seq = head
             .seq()
             .checked_add(batch.len() as u64 + 1)
@@ -660,7 +659,6 @@ fn prepare_batch(
         prev = record
             .digest()
             .map_err(|e| Failure::refused(218, 8, e.to_string()))?;
-        by_id.insert(entry.id, prev);
         bodies.push(body);
         batch.push(record);
         digests.push(prev);
@@ -700,52 +698,22 @@ pub fn supersede_evidence_in_cell_evid(
     replacement: &Evidence,
     recorded: TimeBounds,
 ) -> Result<Digest32, Failure> {
-    let mut cas = CasStore::open(store_dir)?;
     let mut journal = CellJournal::open(store_dir, CELL_EVID, world, options)?;
     let head = journal.head()?.ok_or_else(|| {
         Failure::refused(217, 6, "CELL-EVID has no committed records to supersede")
     })?;
-    let existing = journal.records()?;
-    let mut found = false;
-    for rec in &existing {
-        let d = rec
-            .digest()
-            .map_err(|e| Failure::refused(218, 8, e.to_string()))?;
-        if d == supersedes_record {
-            found = true;
-            break;
-        }
+    let existing = journal.records_through(head.seq(), head.digest())?;
+    let events = cut_events(store_dir, &existing, recorded.hi)?;
+    if events.has_newer {
+        return Err(Failure::refused(238, 6, "a newer evidence head exists"));
     }
-    if !found {
-        return Err(Failure::refused(
-            217,
-            6,
-            format!(
-                "superseded CELL-EVID record {} not found",
-                supersedes_record.to_hex()
-            ),
-        ));
-    }
-    let body_bytes = fmt_belief::encode(replacement).map_err(Failure::from)?;
-    let cas_obj = cas.put(body_bytes.as_slice())?;
-    let anchor = Anchor::new(vec![(CELL_EVID, head.seq(), head.digest())])
-        .map_err(|e| Failure::refused(218, 8, e.to_string()))?;
-    let record = LedgerRecord {
-        cell: CELL_EVID,
-        epoch: head.epoch(),
-        seq: head.seq() + 1,
-        prev: head.digest(),
-        body: cas_obj.root,
-        cites: vec![supersedes_record],
-        kind: RecordKind::Custom(CUSTOM_GROWTH_EVIDENCE),
-        author: None,
-        recorded,
-    };
-    let rec_digest = record
-        .digest()
-        .map_err(|e| Failure::refused(218, 8, e.to_string()))?;
-    journal.append(head.expected(), &anchor, &[record], |_| Ok(()))?;
-    Ok(rec_digest)
+    let mut log = EvidenceLog::new();
+    let id = log.push(replacement.clone());
+    let corrections = BTreeMap::from([(id, supersedes_record)]);
+    events.check_targets(&corrections)?;
+    let batch = prepare_batch(head, &log, recorded, &corrections)?;
+    batch.publish(store_dir, &mut journal)?;
+    Ok(batch.digests[0])
 }
 
 // ------------------------------------------------------------------------------------------------ helpers
@@ -901,8 +869,37 @@ fn landbase_id(base: &Path) -> Result<LandbaseId, Failure> {
 
 struct CutEvents {
     digests: Vec<Digest32>,
+    superseded: BTreeSet<Digest32>,
     verified_bodies: usize,
     has_newer: bool,
+}
+
+impl CutEvents {
+    fn check_targets(&self, corrections: &BTreeMap<u32, Digest32>) -> Result<(), Failure> {
+        if corrections.is_empty() {
+            return Ok(());
+        }
+        let mut targets = BTreeSet::new();
+        for &digest in corrections.values() {
+            if self.superseded.contains(&digest) || !targets.insert(digest) {
+                return Err(Failure::refused(238, 6, "evidence already superseded"));
+            }
+        }
+        for digest in &self.digests {
+            targets.remove(digest);
+        }
+        if let Some(missing) = targets.first() {
+            return Err(Failure::refused(
+                217,
+                6,
+                format!(
+                    "growth evidence {} not found in selected cut",
+                    missing.to_hex()
+                ),
+            ));
+        }
+        Ok(())
+    }
 }
 
 // A journal digest binds a CAS root, but only the retained bytes can establish
@@ -916,6 +913,7 @@ fn cut_events(
     let cas = CasStore::open(base)?;
     let mut verified = BTreeSet::new();
     let mut digests = Vec::new();
+    let mut superseded = BTreeSet::new();
     let mut has_newer = false;
     for rec in records {
         if rec.kind != RecordKind::Custom(CUSTOM_GROWTH_EVIDENCE) {
@@ -929,6 +927,7 @@ fn cut_events(
             let bytes = cas.get(rec.body, fforest_ledger::verbs::DEFAULT_MAX_BYTES)?;
             fmt_belief::decode::<Evidence>(&bytes)?;
         }
+        superseded.extend(rec.cites.iter().copied());
         digests.push(
             rec.digest()
                 .map_err(|e| Failure::refused(218, 8, e.to_string()))?,
@@ -936,6 +935,7 @@ fn cut_events(
     }
     Ok(CutEvents {
         digests,
+        superseded,
         verified_bodies: verified.len(),
         has_newer,
     })
@@ -1162,8 +1162,18 @@ pub(crate) fn run_inventory_assimilate(args: &Invocation) -> Result<Value, Failu
     guard_agent_settable_value(&val)?;
 
     let mut log = EvidenceLog::new();
+    let mut corrections = BTreeMap::new();
     for item in val.as_array().unwrap_or_else(|| std::slice::from_ref(&val)) {
-        log.push(evidence_item(item)?);
+        if item.get("kind").and_then(Value::as_str) == Some("Supersede") {
+            canonical::require_fields(item, &["kind", "replacement", "supersedes"])
+                .map_err(|e| Failure::refused(218, 8, format!("invalid correction: {e}")))?;
+            let target = Digest32::from_value(item.get("supersedes").expect("required"))
+                .map_err(|e| Failure::refused(218, 8, format!("invalid supersedes digest: {e}")))?;
+            let id = log.push(evidence_item(item.get("replacement").expect("required"))?);
+            corrections.insert(id, target);
+        } else {
+            log.push(evidence_item(item)?);
+        }
     }
 
     let recorded = ledger_clock_bounds()?;
@@ -1187,8 +1197,9 @@ pub(crate) fn run_inventory_assimilate(args: &Invocation) -> Result<Value, Failu
             "evidence clock must be later than the selected cut",
         ));
     }
+    events.check_targets(&corrections)?;
     let mut all_digests = events.digests;
-    let batch = prepare_batch(head, &log, recorded)?;
+    let batch = prepare_batch(head, &log, recorded, &corrections)?;
     all_digests.extend_from_slice(&batch.digests);
     let new_cut = EvidenceCut::from_event_digests(recorded.hi, prior.landbase, &all_digests);
     if !dry_run {

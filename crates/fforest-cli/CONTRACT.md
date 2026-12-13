@@ -136,12 +136,22 @@ The standalone `episode_value` example takes a mode and a positive whole-cent
 price per tonne. It runs the gym's synthetic guarded harvest and hold policies
 and prints canonical JSON. Only the CLI reads the arguments. Missing payment
 or an outstanding planting duty withholds the guarded difference. Malformed
-input exits 2 with empty stdout. The example never opens a store.
+input exits 2 with empty stdout. The example never opens a store. In `--impact` mode
+the same measured harvest supplies the extra green tonnes for each §19.7 price response.
+Each positive whole-cent quote settles the two measured invoices on the supplied schedule.
+A zero quote gives `no_positive_quote` and a null comparison.
 
 Cut, assimilation, check and compile can write. With a fixed clock and head, assimilation previews
 the same ordered record IDs and cut as a commit. The clock must advance past the selected cut
 (110/exit 2). Prior validation and append use the same expected journal head. Each batch element
 receives the single-item projection and oracle guards (706 and 709/exit 3).
+
+Assimilation also accepts a canonical object with exactly `kind` equal to `Supersede`,
+`replacement` holding one ordinary evidence item and `supersedes` holding a record digest.
+The new Custom(501) record cites that committed growth record and stores only the replacement
+body. Ordinary items and corrections share a single ordered batch. An absent growth target
+refuses with 217/exit 6. A stale cut, an already superseded target or two corrections of
+the same record refuse with 238/exit 6. No earlier record or body changes.
 
 A cut file is usable only if it can be reconstructed from CELL-EVID. At the inclusive cut time
 each visible Custom(501) body must resolve in CAS and decode as canonical FMT-BELIEF-1 Evidence.

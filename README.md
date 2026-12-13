@@ -866,6 +866,26 @@ write unless you pass `--dry-run`. Assimilation appends evidence to CELL-EVID. A
 same IDs only with the same clock, head and inputs. The append clock must be strictly later than
 the selected cut because the cut includes observations recorded at its exact timestamp.
 
+To correct an observation, keep the JSON result of the last successful append. Suppose
+`prior-result.json` contains that result and the first record needs a correction.
+Put the replacement in `replacement.json` as one canonical evidence object. The following
+preview uses the same store and world as the append. It cites the **record digest** from
+`appended_records`. A cut ID or a hash of the observation body won't identify that record.
+
+```bash
+cut=$(jq -er .evidence_cut prior-result.json)
+target=$(jq -er '.payload.appended_records[0]' prior-result.json)
+printf '{"kind":"Supersede","replacement":%s,"supersedes":"%s"}' \
+  "$(cat replacement.json)" "$target" > correction.json
+cargo run -j 2 --locked -q -p fforest-cli --bin fforest -- forest inventory assimilate \
+  --store "$store" --world "$world" --cut "$cut" --evidence correction.json --dry-run --json
+```
+
+Omit `--dry-run` to append the correction. The original observation stays readable at
+the earlier cut. To correct it again, cite the latest replacement. One array can mix new
+observations and corrections. Every target must already exist in the selected cut and
+can appear only once in the batch. A stale cut or a repeated target refuses the whole batch.
+
 To check a saved inventory without writing, repeat `forest inventory cut --as-of <timestamp>`
 with the same store and world and add `--dry-run --json`. Compare `evidence_cut` with the saved ID.
 `payload.event_count` counts visible growth records, including corrections.

@@ -1503,6 +1503,142 @@ fn verify_production(payload: &Value) {
 }
 
 #[test]
+fn process_correction_cites_the_record_and_preserves_historical_cuts() {
+    let dir = TestDir::new("correction");
+    setup_store(&dir);
+    let file = dir.path().join("input.json");
+    let event = |tag| Evidence::Disturbance {
+        event: EventRef(Digest32([tag; 32])),
+    };
+    let correct = |target: Digest32, replacement: Value| {
+        obj([
+            ("kind", Value::str("Supersede")),
+            ("replacement", replacement),
+            ("supersedes", target.to_value()),
+        ])
+    };
+    let save = |input: Value| fs::write(&file, canonical::encode(&input).unwrap()).unwrap();
+    let append = |cut: &Value, t: &str, dry: bool| {
+        let mut args = vec![
+            "inventory",
+            "assimilate",
+            "--cut",
+            cut.get("evidence_cut").unwrap().as_str().unwrap(),
+            "--evidence",
+            file.to_str().unwrap(),
+        ];
+        if dry {
+            args.push("--dry-run");
+        }
+        process_at(&dir, &args, SHADOW, t)
+    };
+    let digest = |result: &Value, index: usize| {
+        let ids = result
+            .get("payload")
+            .unwrap()
+            .get("appended_records")
+            .unwrap();
+        Digest32::from_value(&ids.as_array().unwrap()[index]).unwrap()
+    };
+    let t1 = "1767225601000000";
+    let t2 = "1767225602000000";
+    let t3 = "1767225603000000";
+    let empty = successful(process(
+        &dir,
+        &["inventory", "cut", "--as-of", "1767225600000000"],
+        SHADOW,
+    ));
+    save(event(1).to_value());
+    let one = successful(append(&empty, t1, false));
+    let first = digest(&one, 0);
+    let correction = correct(first, event(2).to_value());
+    save(Value::Array(vec![event(3).to_value(), correction.clone()]));
+    let before = store_contents(dir.path());
+    let preview = successful(append(&one, t2, true));
+    assert_eq!(store_contents(dir.path()), before);
+    let two = successful(append(&one, t2, false));
+    assert_eq!(preview.get("evidence_cut"), two.get("evidence_cut"));
+    assert_eq!(digest(&preview, 1), digest(&two, 1));
+    let second = digest(&two, 1);
+    let after = store_contents(dir.path());
+    assert_refusal(&append(&one, t3, false), 238, 6);
+    assert_eq!(store_contents(dir.path()), after);
+
+    let next = correct(second, event(4).to_value());
+    for (bad, code, exit) in [
+        (correction, 238, 6),
+        (correct(Digest32([77; 32]), event(2).to_value()), 217, 6),
+        (Value::Array(vec![next.clone(), next.clone()]), 238, 6),
+        (
+            correct(second, obj([("kind", Value::str("CachedProjection"))])),
+            706,
+            3,
+        ),
+        (
+            correct(second, obj([("kind", Value::str("FvsOutput"))])),
+            709,
+            3,
+        ),
+        (
+            correct(second, obj([("site_index", Value::Int(40))])),
+            621,
+            7,
+        ),
+        (
+            obj([
+                ("kind", Value::str("Supersede")),
+                ("replacement", event(4).to_value()),
+            ]),
+            218,
+            8,
+        ),
+    ] {
+        save(bad);
+        let saved = store_contents(dir.path());
+        for dry in [true, false] {
+            assert_refusal(&append(&two, t3, dry), code, exit);
+            assert_eq!(store_contents(dir.path()), saved);
+        }
+    }
+    save(next);
+    let three = successful(append(&two, t3, false));
+    let world = WorldKind::Shadow {
+        tenant: TenantId::new("forest-verbs-test").unwrap(),
+    };
+    let journal = CellJournal::open(dir.path(), CELL_EVID, world, StoreOptions::default()).unwrap();
+    journal.verify().unwrap();
+    let records = journal.records().unwrap();
+    assert_eq!(records.len(), 4);
+    let cas = fforest_ledger::cas::CasStore::open(dir.path()).unwrap();
+    for (row, (tag, id, cites)) in records.iter().zip([
+        (1, first, vec![]),
+        (3, digest(&two, 0), vec![]),
+        (2, second, vec![first]),
+        (4, digest(&three, 0), vec![second]),
+    ]) {
+        assert_eq!(row.digest().unwrap(), id);
+        assert_eq!(row.cites, cites);
+        assert_eq!(
+            cas.get(row.body, 4096).unwrap(),
+            fmt_belief::encode(&event(tag)).unwrap()
+        );
+    }
+    for (t, cut, n) in [(t1, one, 1), (t2, two, 3), (t3, three, 4)] {
+        let replay = successful(process(
+            &dir,
+            &["inventory", "cut", "--as-of", t, "--dry-run"],
+            SHADOW,
+        ));
+        assert_eq!(replay.get("evidence_cut"), cut.get("evidence_cut"));
+        assert_eq!(
+            replay.get("payload").unwrap().get("event_count"),
+            Some(&Value::Int(n))
+        );
+        eprintln!("Rebuilt cut at {t} with {n} records and intact prior bodies");
+    }
+}
+
+#[test]
 fn process_assimilation_reproduces_the_committed_cut() {
     let dir = TestDir::new("batch");
     setup_store(&dir);

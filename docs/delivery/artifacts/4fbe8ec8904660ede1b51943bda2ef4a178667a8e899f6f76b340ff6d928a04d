@@ -1,0 +1,431 @@
+ff-wp-07-i05.6 Return pickup of stored pine, simulated southern pine rules §17.6.
+Baseline 7b35c3c18f400b915f0bd3cb7d48ca8175a21a62. Candidate 06c236a628a0dec7aba8473d1ca4e760623494ec.
+sha256 06217cba189903b22393252951b1bddb428928278c043a87ae3f7f722660cc40 crates/fforest-gym/examples/episode_cash/guarded.rs
+sha256 57618350e57ce7c5f38c5a0a4912e683b1460977d65cea6373668fc6b90a1196 crates/fforest-cli/examples/episode_value.rs
+sha256 3c5432c2d2c050157b7b6c7e27e9f463052031225a6c4fd406e21f04ef409786 crates/fforest-cli/examples/episode_value/fleet.rs
+Baseline with the before script only. Each LEGACY digest is the SHA-256 of raw stdout. Refusals show exit status and stdout byte length.
+cargo run -j 1 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-pine-base.py"]' -p fforest-cli --example episode_value -- --fleet 300 1 10 1000 61 open --return 91 42 10 151 --pine-degrade
+RCH trj job 30150186026140733 exit 0, terminal ACK, sources and pair released, tree retired.
+pinebase trj job 30150186026140733 exit 0 matched 352 source hashes. Receipt root be2ce66af0d3de398ae9c756ce80731ea62582cd2898a03d73f60a5687e93d39 Also matched 4 pinned files. Verified Cargo.lock and the three tracked package trees.
+LEGACY --settled 230 e75cc01e1a41fc86815379f0484778c17c2c70a3ef09a971fe1795241364d5be
+LEGACY --unpaid 10000 cfe70013873f5818ef32cba6aa2ff49a34219a726dbb26461a4bcf37ab10be0e
+LEGACY --pending-planting 10000 ea3ae97b260351a9ef00019df213aebe70064df9502c13f783dc4203d6127e6a
+LEGACY --schedule 300 1000 61 61 7c6914bafa33110a712a927d42310684a16c722011f75ebbc10da61faea6c2ee
+LEGACY --impact 300 25600 1000 61 61 d6cf8b666cf3a0717fdc1f2c294e1d6cef690ae1126d679905514927040229be
+LEGACY --fleet 300 43 10 1000 61 61 e871221538e3beddd27313309001d89b293c4fbac3fc6333a426470e9c42bac5
+LEGACY --fleet 300 43 11 1000 61 61 f47dce9517d7566d89cdd7266ffd36e49012211470949dc32d89fc8ace0e1583
+LEGACY --fleet 300 1 0 1000 61 61 cc4196793d17b8f106385985f417a264559a71761d205e274f6e34e8d35468bb
+LEGACY --fleet 1 33 11 0 open 730 9e9aa14c22c12a03d38052a5f7595ab36289f4d58f5b9098e382faa91633902c
+LEGACY --fleet 300 0 0 1000 open open 3e69ce0111469f1da9a4cc5a6f2746fb2deb12235dc75224209239abef90c919
+LEGACY --fleet 300 128 331 0 61 61 38f8465d4dd49ffd21278143a9ecc49581fbe912ba985759e848d68ca7f1958d
+LEGACY --fleet 300 43 11 1000 61 61 --return 2 14 10 62 8623c86a595d6503e3d2f4b12d5a1df04b4d5a2fa77bca05084bd78bdc29985e
+LEGACY --fleet 300 1 10 1000 61 open --return 45 42 10 105 e50c43bf1af2938f0ed61d066533d71904f243269bd31836cceed48769a5872d
+LEGACY --fleet 300 1 10 1000 61 open --return 46 42 10 106 53673ef72e91228cd8821b2a7182c75bff69649a527fa35f87ccfe29e95e7005
+LEGACY --fleet 300 1 10 1000 61 open --return 90 42 10 150 071b9d1a9b858ef00fc1d277be2b81c2f5abcf5412e52a20883e8dc17dfe64cd
+LEGACY --fleet 300 1 10 1000 61 open --return 91 42 10 151 a04b1eac894e29945ceeb0040df3eefc6f7be413e2d114b98f073ddadc5e68e4
+LEGACY --fleet 300 1 10 1000 61 open --return 180 42 10 240 48e9b5d3b4cbc61fc8e0ac3dcd5cab0697033e5af45a632867730c7408a4a51b
+LEGACY --fleet 300 1 10 1000 61 open --return 181 42 10 241 7fa9ba4ec9ff5d163ff9ce0a356d480aca4f0d05b98846af0e5ac56508493a3d
+LEGACY --fleet 300 1 10 1000 61 open --return 429 42 10 489 84164de5ffa3a492532c859ddfa74713da00e33ddd47c38d3a3224c5ebae2dc3
+REFUSED --fleet 300 1 10 1000 61 open --return 91 42 10 151 --pine-degrade 2 0
+Direct example and focused regression tests used the three candidate files as exact overlays on the baseline.
+An earlier transfer of the direct example stopped before execution when the source changed. No credit for that attempt.
+cargo run -j 1 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-cli --example episode_value -- --fleet 300 1 10 1000 61 open --return 46 42 10 106 --pine-degrade
+RCH ts1 job 30150186026140753 exit 0, terminal ACK, sources and pair released, tree retired.
+pinesmoke ts1 job 30150186026140753 exit 0 matched 354 source hashes. Receipt root a84d348b27cf4d0a2c942affb23c02466a624c328b38012c19c54b3a48a72683 Also matched 1 pinned files. Verified Cargo.lock and the three tracked package trees.
+Direct stdout sha256 f70563a2e7d55aba902ad96c2367a72da5753a0291f27ea0ece4bd1cdbd98002
+{"comparison":{"annual_bps":1000,"cents_per_tonne":300,"discount":{"basis":"e3c0a85eb66123741cc57d5514f60a34ce3f84420d2426626aa76dcf446d8f30","compounding":"Annual","day_count":"Act365Fixed","source":"Assumed","valuation_at":1861920000000000,"value":"1/10"},"guarded_difference_cents":{"lower":27145,"upper":80700},"harvest":{"ending_trees_per_acre":376.20000076293945,"forest_cents":{"lower":13388,"upper":66943},"management_age_years":2,"open_invoices":0,"operating_cents":{"lower":167227,"upper":167228},"planting_pending":false,"policy":"e360b890d467ba2cc057e661c56f078f7e191ff7f47f092561b71c7c979d6e52","provision_cents":{"lower":0,"upper":0},"report":"91c80b6bd8d7eb9af4cdbc949b32d92e5cee3eba956082ec50dc813be74fff0a","supplied_requirements_met":true,"total_cents":{"lower":180616,"upper":234171},"unsold_lots":0},"hold":{"ending_trees_per_acre":81,"forest_cents":{"lower":214214,"upper":214215},"management_age_years":32,"open_invoices":0,"operating_cents":{"lower":-60744,"upper":-60743},"planting_pending":false,"policy":"09fa3a2495bd34629edffa3d52b42c6e3cce1cf33f035159e54ea9230fc53f38","provision_cents":{"lower":0,"upper":0},"report":"857c0b6fb6e44beba7ba459a27f047d897ece9afa6a85bbd75965cd498fe93aa","supplied_requirements_met":true,"total_cents":{"lower":153471,"upper":153472},"unsold_lots":0},"operating_difference_cents":{"lower":227971,"upper":227972},"outcome":"harvest","paired_report":"9ecf7a470ec4dd3c728e525221c9096a94be2ff570dba0cb0ac78a4d154e9b91","sales":[{"due_at":1867190400000000,"invoice":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","invoiced_cents":22500,"issued_at":1862006400000000,"open_cents":0,"paid_at":1867190400000000,"received_cents":22500,"tonnes":75},{"due_at":1871078400000000,"invoice":"eaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaea","invoiced_cents":454450,"issued_at":1865894400000000,"open_cents":0,"paid_at":1871078400000000,"received_cents":454450,"tonnes":1525},{"due_at":1871078400000000,"invoice":"f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4","invoiced_cents":476800,"issued_at":1865894400000000,"open_cents":0,"paid_at":1871078400000000,"received_cents":476800,"tonnes":1600}],"scope":"synthetic 20-acre property, USD cents","valuation":"18a4c9b2f13c9e6f278e96b9501dc2246d1d79b205452f01810f5ff051395e4f"},"haul":{"commercial_tonnes":3200,"custody":"9f776a3601cf791e22b7a18c63445eb8f83dacfe5b470f7cdfd6444759641f36","delivered_tonnes":3200,"ingress":"45d9b65f214a70bfb8d16969defd3b8dfcad4643edf75a1415cced8c22cf6fef","scope":"synthetic two-shift pickup, assumed southern pine degradation, fixed costs, no dispatch authority","shifts":[{"capacity":"41609300cdba5de47055ab800f7be47661ca13d438cde15228c5fac773bb2c6f","capacity_tonnes":75,"custody":"c7479338b2f0542ea5f8acf586b50bb7be322c0a540ecc2b536d5c4f9f6817a5","day":1,"delivered_tonnes":75,"drive_minutes":120,"load_minutes":30,"minimum_trucks_for_balance":43,"on_hand":[{"cut_at":1861920000000000,"lot":"068138210cd224f12c4676eb5c86b551221cd476a3f35e323d19463849c69c57","origin":"068138210cd224f12c4676eb5c86b551221cd476a3f35e323d19463849c69c57","tonnes":1600},{"cut_at":1861920000000000,"lot":"222a8df18344eff13997945ed031fe642cf3a3839e740f0d0d885f88a5ce6841","origin":"dd5d962dda7191fbef855c2a0ae34e15066a948ff9ced57aae521abb627c500c","tonnes":1525}],"opening_tonnes":3200,"payload_tonnes":25,"queue_minutes":10,"shift_hours":8,"trips_per_truck":3,"trucks":1,"unsold_tonnes":3125,"unused_tonnes":0},{"capacity":"d5ad2cd4436ccfec0661dc8422c76e705e53262fca38f99f7209f2d6d96064de","capacity_tonnes":3150,"custody":"9f776a3601cf791e22b7a18c63445eb8f83dacfe5b470f7cdfd6444759641f36","day":46,"degradation":{"cents_per_tonne":298,"factor":"199/200","projections":[{"at":1865894400000000,"cut_at":1861920000000000,"lot":"068138210cd224f12c4676eb5c86b551221cd476a3f35e323d19463849c69c57","origin":"068138210cd224f12c4676eb5c86b551221cd476a3f35e323d19463849c69c57","report":"db281aae165918db7c84c1c113d38d2db0a4b2c5fd5cbcd269900b1058ff3c0f","rule":"aefd106f05cdf81aa51622cdd63bec249f03beb52ec5eaeb78eac275416dbb78","tonnes":1600},{"at":1865894400000000,"cut_at":1861920000000000,"lot":"222a8df18344eff13997945ed031fe642cf3a3839e740f0d0d885f88a5ce6841","origin":"dd5d962dda7191fbef855c2a0ae34e15066a948ff9ced57aae521abb627c500c","report":"1d99c57adb08f8d31b2c032030067dfc2ef4a1a7db756730637da9555505d805","rule":"aefd106f05cdf81aa51622cdd63bec249f03beb52ec5eaeb78eac275416dbb78","tonnes":1525}],"rounding":"HalfEven cents per tonne","status":"original_product"},"delivered_tonnes":3125,"drive_minutes":120,"eligible_tonnes":3125,"load_minutes":30,"minimum_trucks_for_balance":42,"on_hand":[],"opening_tonnes":3125,"payload_tonnes":25,"queue_minutes":10,"shift_hours":8,"trips_per_truck":3,"trucks":42,"unsold_tonnes":0,"unused_tonnes":25}],"unsold_tonnes":0}}
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-gym -p fforest-cli -p fforest-market --example episode_value --test degrade --test custody --test custody_extension --test contracts --test cash_merge --test truck_capacity --test delivery_invoicing --test harvest_custody --test advance_funding_history --test continued_advances --test continued_episode_value --test continued_inventory --test continued_inventory_contract --test continued_inventory_harvest --test continued_receivables --test guarded_episode_value --test harvest_resource_value --test paired_continued_value --test paired_episode_value --no-fail-fast -- --test-threads 2
+RCH trj job 30150186026140750 exit 0, terminal ACK, sources and pair released, tree retired.
+20 targets, 290 passed, 0 failed, 0 ignored.
+pinetest trj job 30150186026140750 exit 0 matched 354 source hashes. Receipt root 7ed0f166ace3e470f97606b28352c4ad431f14f6d071817d9cc146f9359f0a31 Also matched 1 pinned files. Verified Cargo.lock and the three tracked package trees.
+Running unittests examples/episode_value.rs test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.73s
+Running tests/advance_funding_history.rs test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.65s
+Running tests/continued_advances.rs test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.58s
+Running tests/continued_episode_value.rs test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.04s
+Running tests/continued_inventory.rs test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.94s
+Running tests/continued_inventory_contract.rs test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.46s
+Running tests/continued_inventory_harvest.rs test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.85s
+Running tests/continued_receivables.rs test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.78s
+Running tests/guarded_episode_value.rs test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+Running tests/harvest_resource_value.rs test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+Running tests/paired_continued_value.rs test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.05s
+Running tests/paired_episode_value.rs test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+Running tests/cash_merge.rs test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+Running tests/contracts.rs test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+Running tests/custody.rs test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+Running tests/custody_extension.rs test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+Running tests/degrade.rs test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+Running tests/delivery_invoicing.rs test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+Running tests/harvest_custody.rs test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+Running tests/truck_capacity.rs test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test fleet::tests::partial_pickup_prices_only_delivered_tonnes_and_preserves_cut_identity ... ok
+test fleet::tests::downgrade_and_expiry_leave_physical_stock_and_no_return_sale ... ok
+test fleet::tests::wood_already_sold_is_never_revalued ... ok
+test fleet::tests::pine_price_uses_the_cut_clock_and_rounds_before_billing ... ok
+Full three-package run at the candidate revision, without an overlay.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-gym -p fforest-cli -p fforest-market --all-targets --no-fail-fast -- --test-threads 2
+RCH ts1 job 30150186026140769 exit 0, terminal ACK, sources and pair released, tree retired.
+101 targets, 1265 passed, 0 failed, 3 ignored.
+pineall ts1 job 30150186026140769 exit 0 matched 354 source hashes. Receipt root c2c7c92b22e4715c6504d7b207c898e7f64a15af34681459f681b85042bf445e Also matched 1 pinned files. Verified Cargo.lock and the three tracked package trees.
+Running unittests src/lib.rs test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.58s
+Running unittests src/main.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running tests/forest_verbs.rs test result: ok. 40 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.61s
+Running tests/m0_verbs.rs test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.43s
+Running tests/read_surface.rs test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.74s
+Running unittests examples/episode_value.rs test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s
+Running unittests examples/forest_stand/main.rs test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.53s
+Running unittests src/lib.rs test result: ok. 72 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.47s
+Running unittests src/bin/fforest-sealer.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running tests/advance_funding_history.rs test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+Running tests/annual_commerce.rs test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+Running tests/annual_env.rs test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+Running tests/bounded_comparison.rs test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+Running tests/commercial_episode_cash.rs test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+Running tests/continuation.rs test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running tests/continuation_execution.rs test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running tests/continuation_requirements.rs test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running tests/continued_advances.rs test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+Running tests/continued_episode_value.rs test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+Running tests/continued_harvest_resources.rs test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running tests/continued_inventory.rs test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+Running tests/continued_inventory_contract.rs test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+Running tests/continued_inventory_harvest.rs test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+Running tests/continued_receivables.rs test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+Running tests/discounted_enclosure.rs test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+Running tests/episode_cash.rs test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+Running tests/episode_value.rs test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+Running tests/fuzz_sealer_wire_decode.rs test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.69s
+Running tests/guarded_episode_value.rs test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+Running tests/harvest_requirements.rs test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running tests/harvest_resource_value.rs test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+Running tests/harvest_resources.rs test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+Running tests/micro_basket.rs test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running tests/paired_continued_value.rs test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+Running tests/paired_episode_value.rs test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+Running tests/policy.rs test result: ok. 43 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running tests/resource_feedback.rs test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running unittests examples/annual_policy.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/bounded_comparison_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/episode_cash.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/micro_basket.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/policy_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/wire_probe.rs test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running unittests src/lib.rs test result: ok. 100 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.80s
+Running tests/allocation.rs test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+Running tests/allocation_custody.rs test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+Running tests/basket.rs test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+Running tests/bucking.rs test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+Running tests/bucking_quota.rs test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+Running tests/cash_merge.rs test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+Running tests/clearing.rs test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running tests/contract_cash_extension.rs test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+Running tests/contract_continuation_extension.rs test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running tests/contracts.rs test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+Running tests/custody.rs test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+Running tests/custody_extension.rs test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running tests/dated_dcf.rs test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running tests/degrade.rs test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running tests/delivery_invoicing.rs test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+Running tests/fleet_allocation.rs test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+Running tests/gate_reg_ka_01.rs test result: ok. 16 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.42s
+Running tests/gate_reg_search_01.rs test result: ok. 11 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 7.69s
+Running tests/harvest_bucking.rs test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+Running tests/harvest_custody.rs test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+Running tests/harvest_path.rs test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running tests/harvest_stock.rs test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+Running tests/haul.rs test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+Running tests/lev.rs test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+Running tests/merchandising.rs test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running tests/own_impact.rs test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running tests/owner_capture.rs test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running tests/physical_cash.rs test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+Running tests/physical_regime.rs test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+Running tests/price_replay.rs test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+Running tests/product_qualification.rs test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running tests/stand_cash.rs test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+Running tests/timing.rs test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running tests/truck_capacity.rs test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/allocation_custody_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/allocation_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/basket_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/bucking_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/bucking_quota_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/contract_cash_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/custody_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/dated_dcf_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/degrade_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/harvest_bucking_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/harvest_cash_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/harvest_path_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/harvest_stock_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/haul_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/lev_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/market_clearing_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/owner_capture_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/physical_cash_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/physical_rotation.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/price_policy_replay.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/price_process_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/regime_legal_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/timing_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Re-executed the three opt-in market tests separately.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --lib --test gate_reg_search_01 --test gate_reg_ka_01 --no-fail-fast -- --ignored gate_reg_ --test-threads 2
+RCH ts1 job 30150186026140778 exit 0, terminal ACK, sources and pair released, tree retired.
+3 targets, 3 passed, 0 failed, 0 ignored.
+pineextra ts1 job 30150186026140778 exit 0 matched 354 source hashes. Receipt root 74fdb839b73a20f91e1897b5e4828bd82cd862cddcd90a8306f89d6ac34a4d28 Also matched 1 pinned files. Verified Cargo.lock and the three tracked package trees.
+test regime::gate_legal::gate_reg_legal_01 ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 100 filtered out; finished in 0.03s
+test gate_reg_ka_01 ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 16 filtered out; finished in 0.53s
+test gate_reg_search_01 ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 8.78s
+Separate re-execution on the candidate revision. Only the verifier overlays the commit.
+cargo run -j 1 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-pine-paired.py"]' -p fforest-cli --example episode_value -- --fleet 300 1 10 1000 61 open --return 91 42 10 151 --pine-degrade
+RCH ts1 job 30150186026140787 exit 0, terminal ACK, sources and pair released, tree retired.
+pinepaired ts1 job 30150186026140787 exit 0 matched 355 source hashes. Receipt root 88681f4f3f483edb34b1b39dc5c94841075f8346c65f7ac746c9a680b34ef72a Also matched 1 pinned files. Verified Cargo.lock and the three tracked package trees.
+All 19 prior output hashes matched. The first PINE replay also matched the direct example byte for byte. Each PINE line ends with the raw JSON SHA-256.
+Checked the compiled example against separate integer trip, exact fractional quote and 72-digit decimal cash calculations. SWEEP hashes the ordered concatenation of all 669 binary output digests.
+REFUSED --fleet 300 1 10 1000 61 open --pine-degrade 2 0
+REFUSED --fleet 300 1 10 1000 61 open --return 46 42 10 106 --pine-degrade --pine-degrade 2 0
+REFUSED --fleet 300 1 10 1000 61 open --return 46 42 10 106 --pine-degrade 1 2 0
+REFUSED --fleet 300 1 10 1000 61 open --return 46 42 10 45 --pine-degrade 2 0
+REFUSED --fleet 300 1 10 1000 61 open --return 46 42 10 106 --unknown 2 0
+REFUSED --schedule 300 1000 61 61 --pine-degrade 2 0
+REFUSED --impact 300 25600 1000 61 61 --pine-degrade 2 0
+REFUSED --fleet 300 1 10 1000 61 open --return 730 42 10 730 --pine-degrade 2 0
+PINE 300 1 10 1000 61 open --return 46 42 10 106 original_product 298 sent 3125 left 0 open 0 bounds {'lower': 27145, 'upper': 80700} harvest f70563a2e7d55aba902ad96c2367a72da5753a0291f27ea0ece4bd1cdbd98002
+PINE 300 1 10 1000 61 open --return 46 42 10 106 original_product 298 sent 3125 left 0 open 0 bounds {'lower': 27145, 'upper': 80700} harvest f70563a2e7d55aba902ad96c2367a72da5753a0291f27ea0ece4bd1cdbd98002
+PINE 300 1 10 1000 61 open --return 46 42 10 open original_product 298 sent 3125 left 0 open 2 bounds None value_incomplete 45b2cdbe01d7bd3ee803a558d7038eb1e0a7a6b1004736a9a2dfa41a86d6cae1
+PINE 300 1 10 1000 61 open --return 46 42 10 730 original_product 298 sent 3125 left 0 open 0 bounds {'lower': -109054, 'upper': -55500} hold b5a2c669044d2f2afa17061c1b8c7144b07c96e00a70c8a056625db2cbfdcab6
+PINE 300 1 10 1000 open 61 --return 64 42 10 64 original_product 272 sent 3125 left 0 open 1 bounds None value_incomplete b83067a99e58a051c31ba13701b9a8b9353a8fa26a0d394875a251dde15d601f
+PINE 300 43 11 0 61 61 --return 60 1 11 open original_product 278 sent 50 left 1000 open 1 bounds None value_incomplete 7077e24964ecd7f591825f4aa4e67442eb1c129ceaa2cb55da6fcd9ce2e8ad98
+PINE 300 43 11 0 61 61 --return 60 1 11 120 original_product 278 sent 50 left 1000 open 0 bounds None value_incomplete 2a4f083ce2c60f828b76a50c3877c40a20dba13408efab36b9928df063669ecf
+PINE 300 43 11 0 61 61 --return 80 0 10 140 original_product 248 sent 0 left 1050 open 0 bounds None value_incomplete f30275c01fc50c05857f83baec25cd1c671f42976c270ef18b01b4ef637664fe
+PINE 300 43 11 0 open 61 --return 91 14 10 151 missing_salvage_product None sent 0 left 1050 open 1 bounds None value_incomplete f24ab198614b5694394f1e0c46d63a2182c8a4c91f429a9b861207d26037fc94
+PINE 300 43 11 0 61 61 --return 180 14 10 240 missing_salvage_product None sent 0 left 1050 open 0 bounds None value_incomplete 8b55414167646734a1cb98f33ab9baab021f396675a6b85b9ca79f3c5c0604df
+PINE 300 43 11 0 61 61 --return 181 14 10 241 expired None sent 0 left 1050 open 0 bounds None value_incomplete a0c52248854549d2b1d18b58ff0f5082be1c9a14011b4348a71a5647d1634473
+PINE 300 43 11 0 61 61 --return 729 14 10 730 expired None sent 0 left 1050 open 0 bounds None value_incomplete e5eab5978c82269727be19ac921f5b4aca3a69d9ff3e9988db83febd2e8b3506
+PINE 300 43 10 1000 61 61 --return 181 10 10 open no_stock None sent 0 left 0 open 0 bounds {'lower': 44003, 'upper': 97558} harvest e02e7a9c7560cb0e7a6154811a1e9db0ee22ac5ba4e271536b031c3bc99fa9cb
+PINE 300 43 10 1000 61 open --return 46 0 330 50 no_stock None sent 0 left 0 open 1 bounds None value_incomplete 6286ff5e2e435ed67412c23a3608f44e255633ddbc59141c940af15fc477492a
+PINE 300 1 10 1000 61 61 --return 80 1 11 140 original_product 248 sent 50 left 3075 open 0 bounds None value_incomplete 1aeaf8ab693ca2d7fa4063538b89e6a20bcf26b3eb3b4668f0d7dcc07062e15a
+PINE 300 21 10 0 61 61 --return 60 1 0 120 original_product 278 sent 75 left 1550 open 0 bounds None value_incomplete 036984856439c25a65eeb99782641de1c81aadc6e62585daffc40957a1ebc1f2
+PINE 300 32 11 1000 730 61 --return 90 32 11 150 original_product 232 sent 1600 left 0 open 0 bounds {'lower': -147191, 'upper': -93636} hold 34ba84b9b99ac4c68a14b1b896563c8f31b51d3326978d7248495e8024aa2577
+PINE 300 0 0 0 open open --return 45 43 10 45 original_product 300 sent 3200 left 0 open 0 bounds {'lower': 17000, 'upper': 81800} harvest e9292b7fe8397278c26ed6f9294883e49e219fe0d51f7fbbf1fc62646efd575b
+PINE 300 0 0 0 open open --return 90 43 10 90 original_product 232 sent 3200 left 0 open 0 bounds {'lower': -200600, 'upper': -135800} hold 2311fcb8749d751703762318e537aff25e6c06322a5c0af707a7c183f335e56c
+PINE 300 0 0 0 open open --return 91 43 10 91 missing_salvage_product None sent 0 left 3200 open 0 bounds None value_incomplete 81e5989c9d737d65ae7437354fea27e77646270c1f38b4a3409bcf0b1b7cd8a4
+PINE 300 0 0 0 open open --return 181 0 0 open expired None sent 0 left 3200 open 0 bounds None value_incomplete f141c2584b134f7abaec141daf3fc1d193ddc9c0f8418353839228bc23aacaf9
+PINE 300 1 10 1000 61 open --return 2 4294967295 4294967295 730 original_product 300 sent 0 left 3125 open 0 bounds None value_incomplete 2f58b67bcdf8d736b286b7db5755246be7e4125499417e3df119481dcbd9b90c
+PINE 1 0 0 0 open open --return 90 4294967295 0 730 original_product 1 sent 3200 left 0 open 0 bounds {'lower': -939800, 'upper': -875000} hold 8735c168f91d4f571d9804a6267110e12726102016346fed1f41a13923c4a51f
+PINE 4294967295 0 0 0 open open --return 90 4294967295 0 730 original_product 3328599654 sent 3200 left 0 open 0 bounds {'lower': 10651517949800, 'upper': 10651518014600} harvest f12b227dda6f77c839671d5389fedf02136b114dfd4bf7e9ca381a15665623f9
+PINE 230 0 0 10000 open open --return 90 43 10 730 original_product 178 sent 3200 left 0 open 0 bounds {'lower': -618350, 'upper': -602150} hold 00cf7d7d0f6e1468ca5849059cca2ece98084e52f418cf973ba1d1623ccc39f7
+CONTROLS 24 distinct and one exact replay
+PINE 300 1 10 1000 61 open --return 2 42 10 62 original_product 300 sent 3125 left 0 open 0 bounds {'lower': 43762, 'upper': 97317} harvest eaca9bd2347cbb7daa92c4cfe3a5dbec44b7fafeb4ad65a343666e1bdb39e499
+PINE 300 1 10 1000 61 open --return 45 42 10 105 original_product 300 sent 3125 left 0 open 0 bounds {'lower': 33462, 'upper': 87017} harvest df34318d183e9b7028fb51602dec145ed448c015a89ed706a6084be871472841
+PINE 300 1 10 1000 61 open --return 46 42 10 106 original_product 298 sent 3125 left 0 open 0 bounds {'lower': 27145, 'upper': 80700} harvest f70563a2e7d55aba902ad96c2367a72da5753a0291f27ea0ece4bd1cdbd98002
+PINE 300 1 10 1000 61 open --return 48 42 10 108 original_product 296 sent 3125 left 0 open 0 bounds {'lower': 20596, 'upper': 74150} harvest 8dd557a45cf4a49dfe9c4126522bcbff1e83626c15599202a881c9b76f567d6d
+PINE 300 1 10 1000 61 open --return 52 42 10 112 original_product 290 sent 3125 left 0 open 0 bounds {'lower': 1447, 'upper': 55002} harvest 3c81b824c95e8a4b1ad2a9a37d7e0fa30ddf2eb3ad700fe87dfca40cff00f8bb
+PINE 300 1 10 1000 61 open --return 53 42 10 113 original_product 288 sent 3125 left 0 open 0 bounds {'lower': -4851, 'upper': 48704} overlap e229a8cc034729158e1aa2f3de9467baf8ee844fb8592e924c5c3ae78c563ecd
+PINE 300 1 10 1000 61 open --return 63 42 10 123 original_product 273 sent 3125 left 0 open 0 bounds {'lower': -52523, 'upper': 1032} overlap 25517d5c1f5effa68f724ea8084995cd7b339cea7e52c4a2329fa4426006d344
+PINE 300 1 10 1000 61 open --return 64 42 10 124 original_product 272 sent 3125 left 0 open 0 bounds {'lower': -55764, 'upper': -2209} hold 73c9a410729f156160fbd144fc827cd973daa9766b4d72a2e499d9aa366da831
+PINE 300 1 10 1000 61 open --return 90 42 10 150 original_product 232 sent 3125 left 0 open 0 bounds {'lower': -181531, 'upper': -127976} hold 126e495475b7b40b48ac8b03730894a5273eba1f80f8be96e96d1e78b19537ad
+PINE 300 1 10 1000 61 open --return 91 42 10 151 missing_salvage_product None sent 0 left 3125 open 0 bounds None value_incomplete 3e7e30c78c4440d13771d1dfea9d8fc327e8e5e01f1348748a78978d5d33e870
+DAY 100 {'harvest': 51, 'overlap': 11, 'hold': 27, 'value_incomplete': 10}
+PINE 300 1 10 1000 61 open --return 180 42 10 240 missing_salvage_product None sent 0 left 3125 open 0 bounds None value_incomplete 5475b5d3736015b011ae4b7c78304bd89b3adb1f98b8a4c386c54f8e1fa5cdfd
+PINE 300 1 10 1000 61 open --return 181 42 10 241 expired None sent 0 left 3125 open 0 bounds None value_incomplete ddbb986afd3e986decfcec13525c06911c9330fd0ea0f943899412a5d08ce274
+DAY 200 {'harvest': 51, 'overlap': 11, 'hold': 27, 'value_incomplete': 110}
+DAY 300 {'harvest': 51, 'overlap': 11, 'hold': 27, 'value_incomplete': 210}
+DAY 400 {'harvest': 51, 'overlap': 11, 'hold': 27, 'value_incomplete': 310}
+PINE 300 1 10 1000 61 open --return 429 42 10 489 expired None sent 0 left 3125 open 0 bounds None value_incomplete 026c61079bd58d725efc28e861ff7f26e5a95e4470eb853aa61364694bdbcd3a
+DAY 500 {'harvest': 51, 'overlap': 11, 'hold': 27, 'value_incomplete': 410}
+DAY 600 {'harvest': 51, 'overlap': 11, 'hold': 27, 'value_incomplete': 510}
+PINE 300 1 10 1000 61 open --return 670 42 10 730 expired None sent 0 left 3125 open 0 bounds None value_incomplete a3956de56dce475816606bd45b2fc53b3339d8750e95320c2df6cc920e5163f2
+SWEEP 669 {'harvest': 51, 'overlap': 11, 'hold': 27, 'value_incomplete': 580} {'original_product': 89, 'missing_salvage_product': 90, 'expired': 490} f6429f0ce55ee401cedd3fe0511b1d71593a3ad15f1295300bf4fdaf4035247b
+FIXED 669 [[2, 'harvest'], [189, 'overlap'], [429, 'hold']]
+EXTENSION 59 days 671-729, settlement input day 730, all expired and incomplete. Combined SHA-256 1ca5ff0a164727115788e033f250ae30653028a2588c2d09c0792117ebb55acb
+Assumed January cut. Sim example only. One product, no salvage quote, no disposal or new freight expense. No live, field, sealed or promotion evidence. Rechecked by the same author, no independent review.
+----- e2e/logs/tracker/ff-pine-base.py -----
+import sys,subprocess,hashlib,json
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+def run(spec,code=0):
+    p=subprocess.run([sys.argv[1],*spec.split()],capture_output=True)
+    assert p.returncode==code,(spec,p.returncode,p.stderr[:250])
+    if code:
+        assert not p.stdout and p.stderr
+        print("REFUSED",spec,code,len(p.stdout),flush=True)
+    else:
+        assert not p.stderr,(spec,p.stderr[:250])
+    return p.stdout
+for spec in ["--settled 230","--unpaid 10000","--pending-planting 10000","--schedule 300 1000 61 61","--impact 300 25600 1000 61 61","--fleet 300 43 10 1000 61 61","--fleet 300 43 11 1000 61 61","--fleet 300 1 0 1000 61 61","--fleet 1 33 11 0 open 730","--fleet 300 0 0 1000 open open","--fleet 300 128 331 0 61 61","--fleet 300 43 11 1000 61 61 --return 2 14 10 62","--fleet 300 1 10 1000 61 open --return 45 42 10 105","--fleet 300 1 10 1000 61 open --return 46 42 10 106","--fleet 300 1 10 1000 61 open --return 90 42 10 150","--fleet 300 1 10 1000 61 open --return 91 42 10 151","--fleet 300 1 10 1000 61 open --return 180 42 10 240","--fleet 300 1 10 1000 61 open --return 181 42 10 241","--fleet 300 1 10 1000 61 open --return 429 42 10 489"]:
+    print("LEGACY",spec,digest(run(spec)),flush=True)
+run('--fleet 300 1 10 1000 61 open --return 91 42 10 151 --pine-degrade',2)
+----- e2e/logs/tracker/ff-pine-paired.py -----
+import sys,subprocess,hashlib,json
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+def run(spec,code=0):
+    p=subprocess.run([sys.argv[1],*spec.split()],capture_output=True)
+    assert p.returncode==code,(spec,p.returncode,p.stderr[:250])
+    if code:
+        assert not p.stdout and p.stderr
+        print("REFUSED",spec,code,len(p.stdout),flush=True)
+    else:
+        assert not p.stderr,(spec,p.stderr[:250])
+    return p.stdout
+for spec in ["--settled 230","--unpaid 10000","--pending-planting 10000","--schedule 300 1000 61 61","--impact 300 25600 1000 61 61","--fleet 300 43 10 1000 61 61","--fleet 300 43 11 1000 61 61","--fleet 300 1 0 1000 61 61","--fleet 1 33 11 0 open 730","--fleet 300 0 0 1000 open open","--fleet 300 128 331 0 61 61","--fleet 300 43 11 1000 61 61 --return 2 14 10 62","--fleet 300 1 10 1000 61 open --return 45 42 10 105","--fleet 300 1 10 1000 61 open --return 46 42 10 106","--fleet 300 1 10 1000 61 open --return 90 42 10 150","--fleet 300 1 10 1000 61 open --return 91 42 10 151","--fleet 300 1 10 1000 61 open --return 180 42 10 240","--fleet 300 1 10 1000 61 open --return 181 42 10 241","--fleet 300 1 10 1000 61 open --return 429 42 10 489"]:
+    print("LEGACY",spec,digest(run(spec)),flush=True)
+from decimal import Decimal as D, getcontext, ROUND_FLOOR, ROUND_CEILING
+from datetime import datetime, timezone
+getcontext().prec=72
+def bounds(low,high=None):
+    if high is None: high=low
+    return dict(lower=int(low.to_integral_value(rounding=ROUND_FLOOR)),upper=int(high.to_integral_value(rounding=ROUND_CEILING)))
+def decision(cash,r):
+    both=bounds(cash-D(243000)/r**2,cash-D(178200)/r**2)
+    return both,('harvest' if both['lower']>0 else 'hold' if both['upper']<0 else 'overlap')
+def dollars(day,qty,price,r):
+    return D(0) if day=='open' else D(price*qty)/r**(D(day)/365)
+from fractions import Fraction as F
+def quote(day,price):
+    return round(price*F(200-max(0,day-45),200)) if day<=90 else None
+def elapsed(day):
+    return "original_product" if day<=90 else "missing_salvage_product" if day<=180 else "expired"
+def prediction(day):
+    r=D("1.1")
+    price=quote(day,300)
+    if price is None:return None,"value_incomplete"
+    return decision(dollars(61,75,300,r)+dollars(day+60,3125,price,r)-700000,r)
+
+assert b'--pine-degrade' in run('--help')
+for bad in ["--fleet 300 1 10 1000 61 open --pine-degrade","--fleet 300 1 10 1000 61 open --return 46 42 10 106 --pine-degrade --pine-degrade","--fleet 300 1 10 1000 61 open --return 46 42 10 106 --pine-degrade 1","--fleet 300 1 10 1000 61 open --return 46 42 10 45 --pine-degrade","--fleet 300 1 10 1000 61 open --return 46 42 10 106 --unknown","--schedule 300 1000 61 61 --pine-degrade","--impact 300 25600 1000 61 61 --pine-degrade","--fleet 300 1 10 1000 61 open --return 730 42 10 730 --pine-degrade"]:
+    run(bad,2)
+def at(day):
+    return int(datetime(2029,1,1,tzinfo=timezone.utc).timestamp())*1000000+int(day)*86400000000
+legacy={}
+validate_pair=False
+fixed_changes=[]
+seen={}
+clocks={}
+def check(spec,emit):
+    raw=run('--fleet '+spec+' --pine-degrade')
+    sha=digest(raw)
+    assert seen.setdefault(spec,sha)==sha
+    result=json.loads(raw)
+    h=result['haul']
+    c=result['comparison']
+    first,second=spec.split(" --return ")
+    if first not in legacy:legacy[first]=json.loads(run('--fleet '+first))
+    prev=legacy[first]
+    p,t,q,bps,a,b=first.split()
+    p,t,q,bps=map(int,[p,t,q,bps])
+    d,n,w,pay=second.split()
+    d,n,w=map(int,[d,n,w])
+    r=1+D(bps)/10000
+    def capacity(trucks,wait):return 25*trucks*(480//(150+wait))
+    initial,limit=capacity(t,q),capacity(n,w)
+    sold=min(initial,3200)
+    left=3200-sold
+    tag=elapsed(d) if left else "no_stock"
+    cents=quote(d,p) if left else None
+    shipped=min(left,limit) if cents else 0
+    s1,s2=h['shifts']
+    g=s2['degradation']
+    assert h['ingress']==prev['haul']['ingress'] and h['commercial_tonnes']==3200
+    assert s1['delivered_tonnes']==sold and s1['on_hand']==prev['haul']['on_hand']
+    assert s2['day']==d and s2['opening_tonnes']==left and s2['capacity_tonnes']==limit
+    assert s2['delivered_tonnes']==shipped and s2['unused_tonnes']==limit-shipped
+    assert h['delivered_tonnes']==sold+shipped and h['unsold_tonnes']==s2['unsold_tonnes']==left-shipped
+    assert s2['eligible_tonnes']==(left if cents else 0)
+    per=capacity(1,w)
+    minimum=0 if not left else (left+per-1)//per if per and cents else None
+    assert s2['minimum_trucks_for_balance']==minimum
+    exact=F(200-max(0,d-45),200)
+    factor=f"{exact.numerator}/{exact.denominator}" if cents else None
+    assert g['status']==tag and g['factor']==factor and g['cents_per_tonne']==cents,(spec,g,cents)
+    assert len(g['projections'])==len(s1['on_hand'])
+    for old,row in zip(s1['on_hand'],g['projections']):
+        assert row['lot']==old['lot'] and row['origin']==old['origin'] and row['tonnes']==old['tonnes']
+        assert row['cut_at']==old['cut_at']==at(0) and row['at']==at(d)
+        assert len(row['report'])==len(row['rule'])==64
+        assert clocks.setdefault(row['origin'],row['rule'])==row['rule']
+    if not shipped:
+        assert s2['on_hand']==s1['on_hand']
+        assert c==prev['comparison']
+    if emit or validate_pair:
+        fixed=json.loads(run('--fleet '+spec))
+        if validate_pair:
+            original=fixed['comparison']
+            base_cash=dollars(61,75,300,r)+dollars(d+60,3125,300,r)-700000
+            base_interval,base_choice=decision(base_cash,r)
+            assert original['operating_difference_cents']==bounds(base_cash)
+            assert original['guarded_difference_cents']==base_interval
+            assert original['outcome']==base_choice
+            assert all(qty['received_cents']==qty['tonnes']*300 for qty in original['sales'])
+            if not fixed_changes or fixed_changes[-1][1]!=base_choice:fixed_changes.append([d,base_choice])
+        if cents or not left:
+            assert fixed['haul']['custody']==h['custody']
+        if d<=45:
+            for field in ['operating_difference_cents','guarded_difference_cents','outcome','sales']:
+                assert fixed['comparison'][field]==c[field]
+    expected=[]
+    stock=[1600,1600]
+    for volume,issue,unit,days in [(sold,1,p,[a,b]),(shipped,d,cents,[pay,pay])]:
+        for i in range(2):
+            part=min(volume,stock[i])
+            if part:expected.append((part,issue,unit,days[i]))
+            volume-=part
+            stock[i]-=part
+    assert sorted(x['tonnes'] for x in s2['on_hand'])==sorted(i for i in stock if i)
+    assert all(x['cut_at']==at(0) and x['origin'] in clocks for x in s2['on_hand'])
+    assert c['harvest']['unsold_lots']==sum(qty>0 for qty in stock)
+    assert c['sales'][:len(prev['comparison']['sales'])]==prev['comparison']['sales']
+    assert len(set(x['invoice'] for x in c['sales']))==len(expected)==len(c['sales'])
+    paid=D(0)
+    unpaid=0
+    for row,(qty,issue,unit,when) in zip(c['sales'],expected):
+        assert row['tonnes']==qty and row['invoiced_cents']==qty*unit
+        assert row['issued_at']==at(issue) and row['due_at']==at(issue+60)
+        assert row['paid_at']==(None if when=='open' else at(when))
+        assert row['received_cents']==(0 if when=='open' else qty*unit)
+        assert row['open_cents']==(qty*unit if when=='open' else 0)
+        unpaid+=when=='open'
+        paid+=dollars(when,qty,unit,r)
+    assert c['harvest']['open_invoices']==unpaid
+    cash=paid-700000
+    carry=D(35000)/r+D(35000)/r**2
+    assert c['operating_difference_cents']==bounds(cash)
+    assert c['harvest']['operating_cents']==bounds(cash-carry)
+    assert c['hold']['operating_cents']==bounds(-carry)
+    if sum(stock) or unpaid:
+        interval,outcome=None,'value_incomplete'
+        assert c['harvest']['total_cents'] is None
+    else:
+        interval,outcome=decision(cash,r)
+    assert c['guarded_difference_cents']==interval and c['outcome']==outcome,(spec,c['guarded_difference_cents'],interval,c['outcome'],outcome)
+    if emit:
+        print('PINE',spec,tag,cents,'sent',shipped,'left',sum(stock),'open',unpaid,'bounds',interval,outcome,sha,flush=True)
+    return outcome,tag,sha
+for spec in ["300 1 10 1000 61 open --return 46 42 10 106","300 1 10 1000 61 open --return 46 42 10 106","300 1 10 1000 61 open --return 46 42 10 open","300 1 10 1000 61 open --return 46 42 10 730","300 1 10 1000 open 61 --return 64 42 10 64","300 43 11 0 61 61 --return 60 1 11 open","300 43 11 0 61 61 --return 60 1 11 120","300 43 11 0 61 61 --return 80 0 10 140","300 43 11 0 open 61 --return 91 14 10 151","300 43 11 0 61 61 --return 180 14 10 240","300 43 11 0 61 61 --return 181 14 10 241","300 43 11 0 61 61 --return 729 14 10 730","300 43 10 1000 61 61 --return 181 10 10 open","300 43 10 1000 61 open --return 46 0 330 50","300 1 10 1000 61 61 --return 80 1 11 140","300 21 10 0 61 61 --return 60 1 0 120","300 32 11 1000 730 61 --return 90 32 11 150","300 0 0 0 open open --return 45 43 10 45","300 0 0 0 open open --return 90 43 10 90","300 0 0 0 open open --return 91 43 10 91","300 0 0 0 open open --return 181 0 0 open","300 1 10 1000 61 open --return 2 4294967295 4294967295 730","1 0 0 0 open open --return 90 4294967295 0 730","4294967295 0 0 0 open open --return 90 4294967295 0 730","230 0 0 10000 open open --return 90 43 10 730"]:check(spec,True)
+print("CONTROLS",len(seen),"distinct and one exact replay",flush=True)
+validate_pair=True
+chain=hashlib.sha256()
+counts={}
+phases={}
+for day in range(2,671):
+    choice,tag,sha=check(f'300 1 10 1000 61 open --return {day} 42 10 {day+60}',day in (2,45,46,48,52,53,63,64,90,91,180,181,429,670))
+    counts[choice]=counts.get(choice,0)+1
+    phases[tag]=phases.get(tag,0)+1
+    chain.update(bytes.fromhex(sha))
+    if day%100==0:print("DAY",day,counts,flush=True)
+assert counts==dict(harvest=51,overlap=11,hold=27,value_incomplete=580)
+assert phases==dict(original_product=89,missing_salvage_product=90,expired=490)
+print("SWEEP",669,counts,phases,chain.hexdigest(),flush=True)
+assert fixed_changes==[[2,"harvest"],[189,"overlap"],[429,"hold"]]
+print("FIXED",669,fixed_changes,flush=True)
+validate_pair=False
+for day in range(671,730):
+    choice,tag,sha=check(f'300 1 10 1000 61 open --return {day} 42 10 730',False)
+    assert tag=="expired" and choice=="value_incomplete"
+    chain.update(bytes.fromhex(sha))
+print("EXTENSION",59,"days 671-729, settlement input day 730, all expired and incomplete. Combined SHA-256",chain.hexdigest(),flush=True)
+----- End of executable checks -----

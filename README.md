@@ -680,6 +680,43 @@ Both examples assume unchanged wood condition and fixed costs. They omit
 incremental freight, storage losses and mill limits and confer no authority
 to dispatch trucks.
 
+### What if stored pine loses value?
+
+In the same one-truck example, append `--pine-degrade` to the return trip.
+The first 75 tonnes still earn $225. The price for the remaining 3,125
+tonnes now depends on how long the wood has been at the landing.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
+  --fleet 300 1 10 1000 61 open --return 46 42 10 106 --pine-degrade \
+  | jq '{return: .haul.shifts[1], sales: .comparison.sales, outcome: .comparison.outcome}'
+```
+
+The assumed Southern pine rule uses the January cut date, even for a
+split lot picked up in summer. The price holds through day 45, then
+falls by 0.5% of the original quote per day through day 90. On day 46,
+the factor is 199/200. The example rounds 298.5 cents to 298 cents per
+green tonne (ties to even) before invoicing. The two return deliveries
+earn $9,312.50 on day 106.
+
+With the same 10% discount rate and payment 60 days after each delivery,
+the last day with a clear harvest advantage moves from day 188 to day 52.
+
+| Return day | Result with the assumed storage loss |
+|---:|---|
+| 2–52 | Harvesting leads |
+| 53–63 | The value ranges overlap |
+| 64–90 | Holding leads |
+| 91–180 | The sawlogs need a lower-grade market. This example has none. |
+| 181–670 | The wood has expired under the assumed rule. |
+
+From day 91, the trucks leave empty. The wood stays in inventory without
+a price, so the comparison reports `value_incomplete`. Look under
+`haul.shifts[1].degradation` for the return price and the projection
+for each lot. `comparison.cents_per_tonne` still shows the base price.
+These simulated losses affect value only. Freight costs and physical
+tonnage stay fixed.
+
 ### Can the sale itself change the price?
 
 The same cut delivers 3,200 green tonnes of sawlogs. Suppose the local market handles

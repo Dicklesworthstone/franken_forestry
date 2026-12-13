@@ -177,7 +177,22 @@ exits. Both shifts invoice against that final custody at actual delivery,
 due 60 days later. The return payment is `open` or an absolute day from
 delivery through 730. It applies only to return invoices. The two-shift
 result reports cumulative quantities in `haul` and individual balances
-in `haul.shifts`. It assumes no storage losses or additional expenses.
+in `haul.shifts`. By default the wood retains its value. Costs stay fixed.
+
+Append `--pine-degrade` to the return arguments to project the first
+shift's remaining lots at pickup with the assumed §17.6 Southern pine
+rules. The original cut determines age and season, including after a
+split. This Sim fixture has one cut and one product. Each lot must have
+one cohort and all valuations must agree. `comparison.cents_per_tonne`
+retains the base quote. Only return invoices use the projected quote,
+rounded once to whole cents per green tonne with ties to even.
+
+`haul.shifts[1].degradation` reports the status, exact factor, unit
+price, rounding and per-lot projections with rule and report digests.
+An empty balance yields `no_stock`. The fixture has no salvage product.
+For `missing_salvage_product` or `expired`, the return quote is null,
+`eligible_tonnes` is zero and the entire capacity goes unused. Unsold
+wood stays in custody with no new invoice or assigned terminal value.
 
 Cut, assimilation, check and compile can write. With a fixed clock and head, assimilation previews
 the same ordered record IDs and cut as a commit. The clock must advance past the selected cut

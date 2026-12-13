@@ -39,6 +39,13 @@ subsequent entries track implementation commits on `main` (there are no versione
 
 ## Unreleased
 
+### Stored pine at pickup (2026-12-12)
+
+Add `--pine-degrade` to a [return trip](README.md#what-if-stored-pine-loses-value)
+to see how time at the landing changes the price and the harvest decision.
+Only the return deliveries use the adjusted price. Downgraded wood without
+a salvage market and expired wood stay in inventory.
+
 ### A second pickup for stranded timber (2026-12-12)
 
 The [fleet example](README.md#what-if-the-trucks-come-back) can now

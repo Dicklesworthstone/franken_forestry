@@ -3,6 +3,52 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Price stored pine on 2026-12-12
+
+- [x] Recheck `7b35c3c` and the blocked graph. No ready tasks or cycles.
+  Start **ff-wp-07-i05.6** after the second pickup. The four original
+  blockers still account for all 597 unfinished tasks.
+  - [x] Capture 19 previous outputs and reproduce exit 2 with empty stdout
+    for the new option at `7b35c3c`.
+  - [x] Project each day-one closing lot with the supplied Sim rules,
+    actual product and green-tonne scale. Verify cut date across splits.
+  - [x] Apply the exact factor and round once to cents per tonne. Bind the
+    quote to return invoices only. Day 46 deliveries paid $4,544.50 and
+    $4,768.00 on day 106, leaving the $225 first payment unchanged.
+  - [x] Separate available truck capacity from wood eligible for sale.
+    Leave expired or unpriced stock on hand and suppress incomplete rankings.
+    Implementation in `06c236a`.
+  - [x] Check empty, partial and full returns, stain, rounding, downgrade,
+    expiry and open invoices. Match 19 old outputs, 24 distinct controls,
+    a repeat and eight invalid calls with empty stdout and exit 2.
+  - [x] Recompute trips, custody, invoices, dated payments and the paired
+    value bounds with integer, fraction and decimal arithmetic. At day
+    52 the lower bound was $14.47. At day 64 the upper bound was −$22.09.
+  - [x] Run the episode, market and shared gym regression suites.
+    All 22 tests in the episode example passed, including both rounding
+    directions and the 52/53, 63/64, 90/91 and 180/181 transitions.
+    Job `30150186026140750` passed 290/290 across 20 targets.
+  - [x] Run all targets in the three packages on `06c236a`. Job
+    `30150186026140769` passed 1,265 across 101 targets. Run the three
+    skipped market tests explicitly. Job `30150186026140778` passed
+    all three. Both receipts matched all 355 checked files.
+  - [x] Compare unchanged wood and declining value on all 669 net-60
+    dates. The fixed quote favors harvest through day 188. With decline,
+    51 favor harvest, 11 overlap, 27 favor hold and 580 are incomplete.
+    Days 671–729 with day 730 as the payment input all leave expired wood.
+  - [x] Document the assumptions, results and missing salvage market in
+    the [example](../README.md#what-if-stored-pine-loses-value), CLI
+    contract and changelog. Exercise the documented JSON selection.
+  - [x] Close **ff-wp-07-i05.6** with the [retained output and checks](../docs/delivery/artifacts/4fbe8ec8904660ede1b51943bda2ef4a178667a8e899f6f76b340ff6d928a04d).
+    Job `30150186026140787` matched the direct day-46 run and verified
+    the paired dates and the remaining 59 days against `06c236a`.
+    Same-author replay only. No field or sealed evaluation.
+  - [x] B3 found no problems across 705 issues, 684 tasks and all 624
+    plan Beads. Zero cycles or ready work. All 597 unfinished tasks
+    still depend on the host pair, source approvals, M1 or R6 decisions.
+  - [ ] Check the second worker's overlapping dates and run the 21
+    repository checks on the exported closure.
+
 ## Collect stranded timber on 2026-12-12
 
 - [x] Recheck `15e129c`. No ready work or cycles. The same four roots

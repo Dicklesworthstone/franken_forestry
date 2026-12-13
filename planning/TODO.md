@@ -40,7 +40,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
     Same-author verification on synthetic stands only. B3 found zero
     problems across 707 issues, 686 tasks and 624 plan Beads. No cycles
     or ready work. The four original roots still cover 597 unfinished tasks.
-  - [ ] Verify artifact content and static checks against the closed graph.
+  - [x] Verify all 109 artifact hashes. Job `30150186026140937` caught
+    the missing LB-1 producer label. In `18b87fc` declare both the
+    fixtures sealed by the test and the cut read by the CLI. No checker
+    or registry changes were needed for this correction.
+  - [x] Job `30150186026140944` on `18b87fc` passed 21/21 static checks
+    and all 89 close reasons. All 1,119 expected inputs were present.
+    The ten changed paths and three verification inputs matched the
+    worker receipt. The generated planning table stayed unchanged.
 
 ## Retain a measured cruise once on 2026-12-12
 

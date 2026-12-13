@@ -29,12 +29,35 @@ done only with evidence: a commit, test output or bead close. When the list is e
   At `d8a39ed` job `30151538806621005` accepted a different method and a
   model-authored row. An invalid later revision reached 270. Three new
   tests failed and the Georgia example passed. Recovery confirmed exit 101.
-- [ ] Verify refusal 256 before either journal changes. Check a claim
-  carrying an owner identity in place of a mirror.
-- [ ] Run the six new restart checks through the compiled CLI, including
-  stale confirmation, a new clock and a byte-for-byte store comparison.
-- [ ] Run strict Clippy on both packages and compare the received files.
-- [ ] Retain results, update Beads, validate the graph and run static checks.
+- [x] Verify refusal 256 before either journal changes. Check a claim
+  carrying an owner identity in place of a mirror. On `4519e83` all 12
+  resolution cases passed within 83 registry tests. Across both packages
+  job `30151538806621010` passed 521 tests in 32 targets with the same
+  single exclusion. Same-job recovery confirmed exit 0.
+- [x] Recheck M0 inventory. All 10 tests passed. Dispatch remains 57/59.
+  Of 24 planned gates, 12 have slots and six have exports.
+- [x] Run all 64 checks through the CLI and probe. Job `30151538806621047`
+  passed on ts1, including 26 expected refusals. The six new checks cover
+  preview, commit, stale confirmation, retry with a different clock, ledger
+  and due. The store digest stayed fixed after commit. Recovery confirmed
+  exit 0. Generated scratch data prevented per-file test receipts.
+- [x] Run all nine ledger compile-fail examples. They passed in job
+  `30151538806621058`, including the caller-supplied outcome case.
+  The receipt matched 147 source files at `4519e83`.
+- [x] Run strict Clippy on both packages and compare the received files.
+  A deadline on trj and an incomplete disk monitor record on vmi1227854
+  both ended with exit 137. After release, job `30151538806621194` passed
+  on vmi1227854 with warnings denied and 147 matching source hashes.
+- [x] Run the 18 required checks plus claims, partners and programs on
+  `4519e83`. All 21 passed in job `30151538806621092`. All 1,120 inputs
+  were present and all 97 existing close reasons passed. The receipt matched
+  the 12 changed files, the runner, the tracker copy and the history bundle.
+- [x] Close **ff-wp-08-w8c.11** with [the commands, failures and results](../docs/delivery/artifacts/cdee762b5f5cdc253327c39651d05ffdacca6204f8dd9753bc761fecf1681af0).
+  All 116 delivery hashes verified. The 715 prior issues are byte-identical.
+  B3 found zero problems in 716 issues. No cycles, dirty issues or ready tasks.
+  Of 618 unfinished issues, 21 are epics. All 597 others reach BD-021,
+  BD-115, BD-444 or the owner decision on `ff-wp-00-a5b.1`.
+- [ ] Verify all static checks again with the new evidence and close reason.
 
 ## Forecast input eligibility on 2026-12-13
 

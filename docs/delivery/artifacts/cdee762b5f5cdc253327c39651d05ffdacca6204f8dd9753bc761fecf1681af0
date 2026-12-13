@@ -1,0 +1,234 @@
+ff-wp-08-w8c.11 Forecast settlement, validation and restart
+Tested revision 4519e8392cf2f5512782150bab3f4f602bbb7c18. Previous revision 17f47fded9e1a6b6e27701547de4bbfd8c8027d2.
+sha256 1ef7a0e21ed56e800d8bb4c025764b56d540fe232ee4e778ed57098d7f564eaf crates/fforest-ledger/src/forecast_registry/resolve.rs
+sha256 d8007c582e327575a53e2464333dcf0638d1a73d7f71a9cd57710d1c586fb006 crates/fforest-ledger/src/forecast_registry/verbs.rs
+sha256 37a1b1e38b0e17eb227c5034d6019c3e839c98b84e8c22d45f440e8f55473660 crates/fforest-ledger/src/forecast_registry/tests.rs
+sha256 817b1b118d4eff6d9d459aa90c1f87e960fb1a4119a5b3997a9232231f43b457 crates/fforest-ledger/src/forecast_registry/eligibility.rs
+sha256 18681818f18db25da107c96165d3bab2f1d57f3f657cc33d7acf41debe3764ed e2e/forecast_inputs.py
+sha256 06240d26e3dcfde88080746e0d948f1f041a1f677417847566ea0f84152cd28f e2e/wp08_forecast_m0.sh
+sha256 39b53460894dc08f90c5f5bb452819d3b368cb942adf37855517ae573e62856a crates/fforest-ledger/src/forecast_registry/selection.rs
+Reproduction with only crates/fforest-ledger/src/forecast_registry/tests.rs from d8a39ed4d151e0ccd1654b2cffd1ca15d5e926f0 overlaid on 17f47fded9e1a6b6e27701547de4bbfd8c8027d2.
+Overlay SHA-256 87a1b5579f0a34775db44bfacc530a54dd2d5ab189b3db17a8ca8a3502bc3715.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ledger --lib -- bd281_ --test-threads 2 --nocapture
+RCH ts1 job 30151538806620997 exit 101. Terminal ACK, sources and pair released, tree retired. Same-job recovery. Generated files prevented a per-file transfer receipt.
+1 target. 1 passed, 8 failed, 0 ignored, 0 measured, 343 filtered out.
+test result: FAILED. 1 passed; 8 failed; 0 ignored; 0 measured; 343 filtered out; finished in 11.20s
+test forecast_registry::tests::bd281_ambiguous_or_redacted_outcome_never_gets_a_confirmation ... FAILED
+test forecast_registry::tests::bd281_final_revision_at_horizon_preserves_first_availability ... FAILED
+test forecast_registry::tests::bd281_missing_study_cannot_loosen_the_input_cut ... FAILED
+test forecast_registry::tests::bd281_missing_resolution_cannot_reopen_a_slot ... FAILED
+test forecast_registry::tests::bd281_multiple_revisions_stamp_the_actual_claim_sequence ... FAILED
+test forecast_registry::tests::bd281_not_observable_stays_void_on_retry ... FAILED
+test forecast_registry::tests::bd281_non_obs_256_agent_256_void_and_award_priced ... FAILED
+test forecast_registry::tests::bd281_preview_rejects_missing_value_before_confirm ... FAILED
+test forecast_registry::tests::bd281_resolution_georgia_restatement_void_and_guards ... ok
+Original observations
+The withdrawal retry advanced sequence 14 to 15 and the NotObservable retry advanced 6 to 7. The final-at-horizon score left two forecast IDs due.
+The second claim bore sequence 1 instead of 2. The missing value and redacted row both got previews. The missing study left eligibility readable.
+With the resolution object removed, the refusal codes for due, ledger, eligibility and retry were [none, 218, none, none].
+First correction at d8a39ed4d151e0ccd1654b2cffd1ca15d5e926f0.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ledger -p fforest-cli --all-targets --no-fail-fast -- --test-threads 2 --skip labruntime::protocol_seeds_0_999 --nocapture
+RCH ts1 job 30151538806620978 exit 0. Terminal ACK, sources and pair released, tree retired. Same-job recovery. Generated files prevented a per-file transfer receipt.
+32 targets. 518 passed, 0 failed, 0 ignored, 0 measured, 1 filtered out.
+test forecast_registry::tests::bd281_ambiguous_or_redacted_outcome_never_gets_a_confirmation ... ok
+test forecast_registry::tests::bd281_final_revision_at_horizon_preserves_first_availability ... ok
+test forecast_registry::tests::bd281_missing_resolution_cannot_reopen_a_slot ... ok
+test forecast_registry::tests::bd281_missing_study_cannot_loosen_the_input_cut ... ok
+test forecast_registry::tests::bd281_multiple_revisions_stamp_the_actual_claim_sequence ... ok
+test forecast_registry::tests::bd281_not_observable_stays_void_on_retry ... ok
+test forecast_registry::tests::bd281_preview_rejects_missing_value_before_confirm ... ok
+test forecast_registry::tests::bd281_non_obs_256_agent_256_void_and_award_priced ... ok
+test forecast_registry::tests::bd281_resolution_georgia_restatement_void_and_guards ... ok
+Strict Clippy at this intermediate revision used the same command as the final revision below.
+RCH vmi1227854 job 30151538806620996 exit 0. Terminal ACK, sources and pair released, tree retired.
+147 SHA-256 entries matched d8a39ed4d151e0ccd1654b2cffd1ca15d5e926f0. Receipt root 654443748fa7a155c64320ca466eed537bdbe3d890670ffc1f80f778bf50f345.
+Second comparison on d8a39ed4d151e0ccd1654b2cffd1ca15d5e926f0 with only the three additional observation tests and import order overlaid. Overlay SHA-256 baa493f0adfecfbdc22fd4ea0dfb9b6ee7fb447d045de2f2a72ee92a2d274a9c  crates/fforest-ledger/src/forecast_registry/tests.rs.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ledger --lib -- bd281_resolution_ --test-threads 2 --nocapture
+RCH ts1 job 30151538806621005 exit 101. Terminal ACK, sources and pair released, tree retired. Same-job recovery. Generated files prevented a per-file transfer receipt.
+1 target. 1 passed, 3 failed, 0 ignored, 0 measured, 351 filtered out.
+test result: FAILED. 1 passed; 3 failed; 0 ignored; 0 measured; 351 filtered out; finished in 5.33s
+test forecast_registry::tests::bd281_resolution_checks_revisions_before_publishing_the_first_claim ... FAILED
+test forecast_registry::tests::bd281_resolution_georgia_restatement_void_and_guards ... ok
+test forecast_registry::tests::bd281_resolution_requires_a_mirror_row ... FAILED
+test forecast_registry::tests::bd281_resolution_requires_the_forecast_measurand ... FAILED
+Preview and resolution accepted the wrong measurement method and the model origin. The invalid revision reached 270. Observed and required refusals for preview and commit follow.
+  left: [None, Some(RefusalCode(270))]
+ right: [Some(RefusalCode(256)), Some(RefusalCode(256))]
+  left: [None, None]
+ right: [Some(RefusalCode(256)), Some(RefusalCode(256))]
+  left: [None, None]
+ right: [Some(RefusalCode(256)), Some(RefusalCode(256))]
+Both repairs at 4519e8392cf2f5512782150bab3f4f602bbb7c18. CLI and ledger, locked. One explicit exclusion. The 1,000-seed protocol was run separately on the earlier 2d1273b revision only.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ledger -p fforest-cli --all-targets --no-fail-fast -- --test-threads 2 --skip labruntime::protocol_seeds_0_999 --nocapture
+RCH ts1 job 30151538806621010 exit 0. Terminal ACK, sources and pair released, tree retired. Same-job recovery. Generated files prevented a per-file transfer receipt.
+32 targets. 521 passed, 0 failed, 0 ignored, 0 measured, 1 filtered out.
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.94s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 46 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.33s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.03s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.75s
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.96s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.76s
+test result: ok. 355 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 151.57s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.59s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 6.07s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.68s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.27s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.02s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.64s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Includes 83 forecast registry tests and the CLI adapter. All twelve cases after correction. The Georgia example now also checks refusal 256 on a non-mirror claim. All three invalid observation cases check 256 and unchanged journals.
+test forecast_registry::tests::bd281_ambiguous_or_redacted_outcome_never_gets_a_confirmation ... ok
+test forecast_registry::tests::bd281_final_revision_at_horizon_preserves_first_availability ... ok
+test forecast_registry::tests::bd281_missing_study_cannot_loosen_the_input_cut ... ok
+test forecast_registry::tests::bd281_missing_resolution_cannot_reopen_a_slot ... ok
+test forecast_registry::tests::bd281_multiple_revisions_stamp_the_actual_claim_sequence ... ok
+test forecast_registry::tests::bd281_not_observable_stays_void_on_retry ... ok
+test forecast_registry::tests::bd281_preview_rejects_missing_value_before_confirm ... ok
+test forecast_registry::tests::bd281_non_obs_256_agent_256_void_and_award_priced ... ok
+test forecast_registry::tests::bd281_resolution_checks_revisions_before_publishing_the_first_claim ... ok
+test forecast_registry::tests::bd281_resolution_requires_a_mirror_row ... ok
+test forecast_registry::tests::bd281_resolution_requires_the_forecast_measurand ... ok
+test forecast_registry::tests::bd281_resolution_georgia_restatement_void_and_guards ... ok
+Row ambiguity, unavailable values and redaction are checked before writing. Withdrawal and NotObservable stay void. A scored revision clears due and appears as resolved on the ledger. The multi-revision test checks three claim stamps and three individual citations.
+Removing a resolution body returned 218 from due, ledger, eligibility and retry without changing the heads. Separate controls remove the scored publisher object, the claim and the study, then restore the objects.
+cargo clippy -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-cli -p fforest-ledger --all-targets --keep-going --no-deps -- -D warnings
+The first execution on this revision hit the worker deadline compiling asupersync. No lint verdict for that execution.
+RCH trj job 30151538806621019 exit 137. Terminal ACK, sources and pair released, tree retired.
+RCH job 30151538806621189 also exited 137 with a disk monitor error after Cargo printed Finished. The native lease confirmed retirement and terminal ACK. No pass credited.
+Same command and revision after release.
+RCH vmi1227854 job 30151538806621194 exit 0. Terminal ACK, sources and pair released, tree retired.
+147 SHA-256 entries matched 4519e8392cf2f5512782150bab3f4f602bbb7c18. Receipt root 58fe78e1802b4db6ea1acaddf1aadf338edfa6ad61dfa60084cefa593fc5b358.
+    Finished `dev` profile [unoptimized] target(s) in 0.54s
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ledger --doc
+RCH ts1 job 30151538806621058 exit 0. Terminal ACK, sources and pair released, tree retired.
+1 target. 9 passed, 0 failed, 0 ignored, 0 measured, 0 filtered out.
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+147 SHA-256 entries matched 4519e8392cf2f5512782150bab3f4f602bbb7c18. Receipt root a99264cbef5e4d75fceb3277ecf522783a267efbd69d928ae2484b9f17789c34.
+test crates/fforest-ledger/src/forecast_registry/resolve.rs - forecast_registry::resolve (line 8) - compile fail ... ok
+test crates/fforest-ledger/src/forecast_registry/mod.rs - forecast_registry::ForecastView (line 111) - compile fail ... ok
+test crates/fforest-ledger/src/forecast_registry/mod.rs - forecast_registry::RegistrationBatch (line 82) - compile fail ... ok
+test crates/fforest-ledger/src/forecast_registry/eligibility.rs - forecast_registry::eligibility (line 12) - compile fail ... ok
+test crates/fforest-ledger/src/ledger/worlds.rs - ledger::worlds (line 50) - compile fail ... ok
+test crates/fforest-ledger/src/ledger/worlds.rs - ledger::worlds (line 10) - compile fail ... ok
+test crates/fforest-ledger/src/ledger/worlds.rs - ledger::worlds (line 35) - compile fail ... ok
+test crates/fforest-ledger/src/forecast_registry/eligibility.rs - forecast_registry::eligibility (line 7) - compile fail ... ok
+test crates/fforest-ledger/src/forecast_registry/mod.rs - forecast_registry::ForecastView (line 118) - compile fail ... ok
+Static checks before closure at 4519e8392cf2f5512782150bab3f4f602bbb7c18. The runner used the committed tracker and a bare copy of its history. Verbs used --static.
+cargo run -j 1 --locked --config profile.dev.package.xtask.opt-level=0 --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-resolution-code.py"]' -p xtask -- check-close-reasons
+RCH ts1 job 30151538806621092 exit 0. Terminal ACK, sources and pair released, tree retired.
+History 4519e8392cf2f5512782150bab3f4f602bbb7c18
+INDEX 3700 1120 missing 0 []
+XTASK artifacts 0
+XTASK close-reasons 0
+check-close-reasons: 716 rows, 97 closed: 97 pass, 0 failures; 619 open rows unchecked
+XTASK allowlist 0
+XTASK caps 0
+XTASK contracts 0
+XTASK crossings 0
+XTASK deny 0
+XTASK features 0
+XTASK formats 0
+XTASK generated 0
+XTASK layers 0
+XTASK licences 0
+XTASK names 0
+XTASK refusals 0
+XTASK registries 0
+XTASK runtime-ids 0
+XTASK stack 0
+XTASK verbs 0
+XTASK claims 0
+XTASK partners 0
+XTASK programs 0
+XTASK_SUMMARY 21 21 []
+Matched all 12 changed files and the runner, bundle and tracker copy to receipt a25f0505bfd1cb19fa1ce2e3c119dc5668205360a4f8e6bbf12f6fcb15bfae87.
+Offline CLI and ledger probe built from 4519e8392cf2f5512782150bab3f4f602bbb7c18. Reuse the two files in e1f7f34f8045710cf661ae91840bcf601adb3c56d76ca4a89432bb9ea90dfc5e in e2e/logs/forecast-resolution-17f47fd.
+cargo test -j 2 --config profile.test.debug=0 --config profile.test.incremental=false --manifest-path e2e/logs/forecast-resolution-17f47fd/Cargo.toml --offline -p forecast-process --test process
+RCH ts1 job 30151538806621047 exit 0. Terminal ACK, sources and pair released, tree retired. Same-job recovery. Generated files prevented a per-file transfer receipt.
+64 distinct process checks passed, including 26 expected refusals. Each refusal preserved its starting head.
+The stale confirmation refused 218. A fresh preview and retry with a changed clock returned the original record bcb5df233fb695b1422e798a65c0f054662c74e805fd3541526602874ea60914.
+Store SHA-256 after commit, stale confirmation and retry 39cc9402e0fbf98a7fe4e2076518356fc0451a1615d6f6e3ff989adbf2722f76.
+16 registered rows for the question appear as resolved. No remaining due slot.
+study_commit exit 0 pass
+import_golden exit 0 pass
+neg_seq_gap exit 8 pass
+neg_broken_prev exit 8 pass
+neg_edited_line exit 8 pass
+neg_bad_token exit 8 pass
+late_receipt exit 0 pass
+info_unsnapshotted exit 0 pass
+no_store exit 5 pass
+no_genesis exit 3 pass
+empty exit 3 pass
+unknown exit 3 pass
+no_season exit 3 pass
+bad_unit exit 3 pass
+ambiguous exit 3 pass
+wrong_institution exit 3 pass
+late exit 3 pass
+reserved_author exit 3 pass
+no_principal exit 3 pass
+missing_external_basis exit 3 pass
+persistence_preview exit 0 pass
+persistence_stored exit 0 pass
+persistence_retry exit 0 pass
+seasonal_preview exit 0 pass
+seasonal_stored exit 0 pass
+seasonal_retry exit 0 pass
+reference:published_preview exit 0 pass
+reference:published_stored exit 0 pass
+reference:published_retry exit 0 pass
+signed_pairs exit 0 pass
+pages exit 0 pass
+lot_0 exit 0 pass
+lot_1 exit 0 pass
+lot_unknown exit 0 pass
+warm_preview exit 0 pass
+question_conflict exit 8 pass
+question_conflict_id_preview exit 8 pass
+question_conflict_json_preview exit 8 pass
+question_conflict_json exit 8 pass
+cache_absent exit 0 pass
+cache_damaged exit 0 pass
+history_changes exit 0 pass
+future_invariant exit 0 pass
+manifest_missing exit 0 pass
+manifest_changed exit 8 pass
+proof_empty exit 0 pass
+proof_unknown exit 0 pass
+proof_late exit 0 pass
+proof_post_cut exit 0 pass
+resolve_preview exit 0 pass
+resolve_stored exit 0 pass
+resolve_stale exit 8 pass
+resolve_retry exit 0 pass
+resolve_ledger exit 0 pass
+resolve_due exit 0 pass
+register_ttpt exit 0 pass
+register_ppi exit 0 pass
+register_no_study exit 3 pass
+register_auction_live exit 3 pass
+register_bare_number exit 3 pass
+register_late exit 3 pass
+due exit 0 pass
+resolve_fixture exit 0 pass
+ledger exit 0 pass
+Synthetic fixtures in private stores. No live capture, real witness, provider approval, independent host qualification, network checks, release or milestone credit.

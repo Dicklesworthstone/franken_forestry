@@ -317,7 +317,7 @@ fn verbs_toml_forest_row_values() {
     let by_name: BTreeMap<&str, &Table> = rows.iter().map(|r| (req_str(r, "name"), r)).collect();
 
     // (name, milestone, kind, latency, timeout, dry_run, idempotency, pagination, worlds_len)
-    let spec: [(&str, &str, &str, &str, i64, &str, &str, bool, usize); 21] = [
+    let spec: [_; 21] = [
         (
             "forest growth contrast",
             "M1",

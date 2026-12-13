@@ -1,0 +1,341 @@
+ff-wp-08-w8c.8, ff-wp-08-w8c.9 and ff-wp-08-w8c.10. Forecast identity, publication and input evidence.
+Question and publication repairs 8e8e76997a3265376a5b0ccd298dff80a006cfe3
+
+sha256 df12bd521a443cac5e7b2e3191f4b2ca9091f5d7d21a9f900b204d5e07d7d6a6 crates/fforest-cli/src/handlers/forecast.rs
+sha256 4fb9bd3ecb572e464766fa4cf2993216dbbe4f8abf3b20c4c11d3ee4ccf1e068 crates/fforest-cli/tests/m0_verbs.rs
+sha256 e2741d800be1a9a34d2cab4032ffeed0888516b5ff63b4d507eb5f8210e6ebb3 crates/fforest-ledger/examples/bootchain_import.rs
+sha256 bb06ab61d4dc5af847f5370df2e1bafdeb352938caa4e2f1577207f305e90903 crates/fforest-ledger/src/forecast_registry/bootchain.rs
+sha256 befd6ffdf9ed25f47966d46245ad58787aa25efba233cdfc466d28a7b3975ff4 crates/fforest-ledger/src/forecast_registry/inputs.rs
+sha256 633b93605a40ba6eaf38dbc9943101d818c759e6d8e0bef104f0afc5d8e70e3d crates/fforest-ledger/src/forecast_registry/mod.rs
+sha256 ee57ad64c12889151b9265013e54a32f7f1fa5c6668a7b3393e53219bb594d1c crates/fforest-ledger/src/forecast_registry/snapshot_import.rs
+sha256 fb7d339bd69ec968b1d6f9c501fe4fcf4e97f2236612101f8c031d9b67ebde9e crates/fforest-ledger/src/forecast_registry/tests.rs
+sha256 bfc702e685c4dd331fb451ef803df0bdddf3be3e7b2dfcb48bfb7f18f828dec7 crates/fforest-ledger/src/forecast_registry/verbs.rs
+sha256 b0abf9320839492a77e50653ce55a85302288b69977247ca925c5e44eee30b58 e2e/forecast_inputs.py
+sha256 ff42ca3397ca7fb5a2ace3a3af28e56be7580cad779634c42463de1876250e04 e2e/wp08_forecast_m0.sh
+
+Before the question repair. Test-only overlays on 20ec7214ca945b8ecc8bf09ed0c9844997df767c.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ledger -p fforest-cli --lib --test m0_verbs --no-fail-fast -- register_question_ forecast_m0_adapters_call_verbs --test-threads 2 --nocapture
+RCH ts1 job 30151538806620491 exit 101, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+3 targets, 1 passed, 4 failed, 0 ignored.
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 53 filtered out; finished in 0.00s
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 1.00s
+test result: FAILED. 1 passed; 3 failed; 0 ignored; 0 measured; 337 filtered out; finished in 2.08s
+test forecast_m0_adapters_call_verbs ... FAILED
+assertion `left == right` failed: {"series":"tx.ttpt.pine_saw","source":"tx.tfs.ttpt","target":{"end":1775001600000000,"start":1769817600000000}}:
+  left: 0
+ right: 8
+test forecast_registry::tests::register_question_batch_retry_detects_conflicting_bytes ... FAILED
+test forecast_registry::verbs::tests::register_question_by_id_recovers_only_committed_metadata ... FAILED
+test forecast_registry::verbs::tests::register_question_json_and_id ... ok
+test forecast_registry::verbs::tests::register_question_rejects_miskeyed_metadata_before_writing ... FAILED
+assertion `left == right` failed
+  left: ExpectedHead { epoch: 1, seq: 4, digest: Digest32([232, 123, 116, 255, 167, 90, 145, 192, 134, 127, 69, 110, 80, 217, 176, 148, 31, 168, 37, 228, 211, 197, 221, 189, 227, 65, 68, 106, 235, 132, 188, 62]) }
+ right: ExpectedHead { epoch: 1, seq: 2, digest: Digest32([213, 118, 96, 207, 41, 176, 211, 185, 54, 15, 3, 254, 92, 205, 116, 118, 113, 178, 127, 218, 116, 10, 16, 153, 245, 145, 198, 187, 94, 194, 21, 25]) }
+An auction ID was bound to a price question. The two new records moved the expected head from 2 to 4. The JSON preview returned success with a damaged question. A batch retry accepted conflicting bytes. The library retry lacked caller metadata and refused 110.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ledger --lib -- bd278_register_rules_222_cases --test-threads 2 --nocapture
+RCH ts1 job 30151538806620508 exit 101, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+1 targets, 0 passed, 1 failed, 0 ignored.
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 338 filtered out; finished in 1.52s
+test forecast_registry::tests::bd278_register_rules_222_cases ... FAILED
+The late registration with supplied metadata refused 222. The next attempt without the map returned two IDs.
+
+Clippy identified a redundant unit expression in the concurrent retry branch.
+RCH ovh-a job 30151538806620549 exit 101, terminal ACK, sources and pair released, tree retired.
+error: unneeded unit expression
+cargo clippy -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-cli -p fforest-ledger --all-targets --keep-going --no-deps -- -D warnings
+RCH ovh-a job 30151538806620553 exit 0, terminal ACK, sources and pair released, tree retired.
+147 source hashes matched 8e8e76997a3265376a5b0ccd298dff80a006cfe3 and any listed overlay. Receipt 65d162895463df3154ee8c9283c92eaa72240885a94e6d932de69330e6fee689
+    Finished `dev` profile [unoptimized] target(s) in 5.87s
+
+Separate offline fixture checks from git archive 8e8e76997a3265376a5b0ccd298dff80a006cfe3.
+python3 -IB -m unittest discover -s tools/week1
+Ran 90 tests in 55.558s
+OK
+bash e2e/data_bootchain.sh. All 11 fixture steps passed.
+golden_write exit 0 input SHA-256 833578224608f6c7a8e275ab2c2bd0b511129303d8cbde5f1a356d289cac6d58
+golden_verify exit 0 input SHA-256 833578224608f6c7a8e275ab2c2bd0b511129303d8cbde5f1a356d289cac6d58
+neg_seq_gap exit 0 input SHA-256 3c2e41ef0e0682d2c711b86f6ad2698ced08d5e76590022f3e63d2662f221bb7
+neg_broken_prev exit 0 input SHA-256 b2d21caca7b3b3fcdabbb12bbe6f15474e594219ec837c96c889d8eab1a01e2d
+neg_edited_line exit 0 input SHA-256 39a105ce7480d293bf8bdf830fb4add96072a0efc47012eadebfd40beb2c6b67
+late_receipt exit 0 input SHA-256 a7208109d11b919136f61abe14911b7d47250744664df5d354b17302da4ea709
+info_files exit 0 input SHA-256 215154a0921593f4cf678365eba06082e16959539b9137d507f63de7cfaecc66
+archive_drill exit 0 input SHA-256 63eb38b68643984bf81ef2569030b3879b85f65b89c375a9f9d05cc8169d9e13
+no_prospective_spend exit 0 input SHA-256 63eb38b68643984bf81ef2569030b3879b85f65b89c375a9f9d05cc8169d9e13
+daily_push exit 0 input SHA-256 219ab52c8195554fbbae54963cb86e281815698e78821f325e4ba65afbd19244
+archive_inputs exit 0 input SHA-256 964dc7937ef5800cf92bf951cfbc160158602f49a2994dd2b1993d38de2c1dfb
+bash e2e/data_week1_capture.sh. All 13 fixture steps passed.
+manifest_parse exit 0 input SHA-256 6ff80a80850f6a912f518ecd45d06aba39f53882d1c5cc4912013109269d7471
+capture_run exit 4 input SHA-256 6ff80a80850f6a912f518ecd45d06aba39f53882d1c5cc4912013109269d7471
+identity exit 4 input SHA-256 6ff80a80850f6a912f518ecd45d06aba39f53882d1c5cc4912013109269d7471
+rehash exit 0 input SHA-256 6ff80a80850f6a912f518ecd45d06aba39f53882d1c5cc4912013109269d7471
+tamper exit 8 input SHA-256 fb0d6e9dc83633544361be80b3600151976a5d97a5fd88f04df84c642d7bae7b
+pin_mismatch exit 6 input SHA-256 d2c393e6b466fba00d6dca64f5e1e1dbceb4aa1e2746d35f2d9f335309d41def
+rerun_idempotent exit 4 input SHA-256 6ff80a80850f6a912f518ecd45d06aba39f53882d1c5cc4912013109269d7471
+layout exit 0 input SHA-256 6ff80a80850f6a912f518ecd45d06aba39f53882d1c5cc4912013109269d7471
+terms_change exit 4 input SHA-256 9c0c717d17e5355f824331491ea1dffd7dd83bb08d17557dea2951b739afe185
+redirect_off_list exit 4 input SHA-256 9beb2f3f16b481ef4e616517f43bd967ff64e5001285af21f87ae5ab4955dfef
+role_check exit 7 input SHA-256 6ff80a80850f6a912f518ecd45d06aba39f53882d1c5cc4912013109269d7471
+mirror_user_dry_run exit 0 input SHA-256 d5256747f98c2fb6251afa800b7220650af36278551419deacaf67f9a342b3e4
+stall_timeout exit 4 input SHA-256 1282046a6a6667c35b27bfe64d36e11daf3c5384ffe59454e0001fe44f8aa986
+Focused checks on 8e8e76997a3265376a5b0ccd298dff80a006cfe3. The CLI dispatcher and all 71 forecast registry tests passed.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ledger -p fforest-cli --lib --test m0_verbs --no-fail-fast -- forecast_registry:: forecast_m0_adapters_call_verbs --test-threads 2 --nocapture
+RCH ts1 job 30151538806620583 exit 0, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+3 targets, 72 passed, 0 failed, 0 ignored.
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 53 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 2.01s
+test result: ok. 71 passed; 0 failed; 0 ignored; 0 measured; 272 filtered out; finished in 64.94s
+test forecast_m0_adapters_call_verbs ... ok
+test forecast_registry::bootchain::tests::bad_token_218 ... ok
+test forecast_registry::bootchain::tests::archive_digest_not_capture_218 ... ok
+test forecast_registry::bootchain::tests::baseline_other_batch_224 ... ok
+test forecast_registry::bootchain::tests::bd116_python_goldens_decode_in_rust ... ok
+test forecast_registry::bootchain::tests::bootreceipt_manifest_golden ... ok
+test forecast_registry::bootchain::tests::batch_is_one_transaction ... ok
+test forecast_registry::bootchain::tests::broken_prev_218 ... ok
+test forecast_registry::bootchain::tests::edited_line_218 ... ok
+test forecast_registry::bootchain::tests::golden_chain_imports ... ok
+test forecast_registry::bootchain::tests::import_binds_study ... ok
+test forecast_registry::bootchain::tests::import_checks_later_question_before_first_batch_and_on_retry ... ok
+test forecast_registry::bootchain::tests::import_forecast_id_public_tenant ... ok
+test forecast_registry::bootchain::tests::info_file_rehash ... ok
+test forecast_registry::bootchain::tests::info_set_unsnapshotted_225 ... ok
+test forecast_registry::bootchain::tests::import_records_layout ... ok
+test forecast_registry::bootchain::tests::late_receipt_225_never_imports ... ok
+test forecast_registry::bootchain::tests::m0_studies_purpose_calibration ... ok
+test forecast_registry::bootchain::tests::noncanonical_line_218 ... ok
+test forecast_registry::bootchain::tests::original_bounds_kept ... ok
+test forecast_registry::bootchain::tests::receipt_info_sets_recompute ... ok
+test forecast_registry::bootchain::tests::reimport_idempotent ... ok
+test forecast_registry::bootchain::tests::seq_gap_218 ... ok
+test forecast_registry::bootchain::tests::uncovered_line_deferred ... ok
+test forecast_registry::bootchain::tests::witness_bounds_first_covering_receipt ... ok
+test forecast_registry::tests::batch_is_one_transaction ... ok
+test forecast_registry::tests::bd278_register_rules_222_cases ... ok
+test forecast_registry::bootchain::tests::prop::reencode_identity ... ok
+test forecast_registry::tests::bd279_baselines_guards_and_kinds ... ok
+test forecast_registry::tests::bd281_final_revision_at_horizon_preserves_first_availability ... ok
+test forecast_registry::tests::bd281_resolution_georgia_restatement_void_and_guards ... ok
+test forecast_registry::tests::bd281_non_obs_256_agent_256_void_and_award_priced ... ok
+test forecast_registry::tests::bd880_snapshot_import_all_cases ... ok
+test forecast_registry::tests::bd282_eligibility_real_shadow_replay_sim_and_attacks ... ok
+test forecast_registry::tests::changed_view_is_new_forecast ... ok
+test forecast_registry::tests::fill_from_study_221_and_lead_rules ... ok
+test forecast_registry::tests::gate_eligible_computed_and_amend_refuses_223 ... ok
+test forecast_registry::tests::late_input_cannot_be_rescued_by_paging_or_an_injected_map ... ok
+test forecast_registry::tests::crash_at_each_commit_boundary ... ok
+test forecast_registry::tests::paired_difference_computable_for_every_registration ... ok
+test forecast_registry::tests::prior_cap_elicited_only_after_commit_and_index_rebuild_equal ... ok
+test forecast_registry::tests::register_idempotent_same_bytes ... ok
+test forecast_registry::tests::register_question_batch_retry_detects_conflicting_bytes ... ok
+test forecast_registry::tests::registration_record_kind_and_cell ... ok
+test forecast_registry::tests::stale_head_refuses_238_and_missing_author_refuses_235 ... ok
+test forecast_registry::tests::study_purpose_goldens ... ok
+test forecast_registry::tests::study_binding_by_lead_horizon ... ok
+test forecast_registry::tests::study_resolution_by_roster ... ok
+test forecast_registry::tests::study_second_body_223_and_study_agent_330 ... ok
+test forecast_registry::verbs::tests::baseline_other_question_224 ... ok
+test forecast_registry::tests::unavailable_publisher_bytes_cannot_move_the_cutoff ... ok
+test forecast_registry::verbs::tests::due_overdue_rules ... ok
+test forecast_registry::verbs::tests::baseline_recognition ... ok
+test forecast_registry::verbs::tests::register_auction_status_p_239 ... ok
+test forecast_registry::verbs::tests::ledger_joins_witness_at_read ... ok
+test forecast_registry::verbs::tests::register_bare_number_239 ... ok
+test forecast_registry::verbs::tests::register_dirac_with_basis_ok ... ok
+test forecast_registry::verbs::tests::register_fills_from_study ... ok
+test forecast_registry::verbs::tests::register_late_222 ... ok
+test forecast_registry::verbs::tests::register_idempotent ... ok
+test forecast_registry::verbs::tests::register_no_baseline_224 ... ok
+test forecast_registry::verbs::tests::register_no_study_221 ... ok
+test forecast_registry::verbs::tests::register_public_tenant ... ok
+test forecast_registry::verbs::tests::register_question_by_id_recovers_only_committed_metadata ... ok
+test forecast_registry::verbs::tests::register_question_json_and_id ... ok
+test forecast_registry::verbs::tests::register_question_rejects_miskeyed_metadata_before_writing ... ok
+test forecast_registry::verbs::tests::register_returns_id_and_lane ... ok
+test forecast_registry::verbs::tests::register_witness_plain_head ... ok
+test forecast_registry::verbs::tests::register_zero_scale_239 ... ok
+test forecast_registry::verbs::tests::verbs_return_p8_bytes ... ok
+test forecast_registry::verbs::tests::verbs_rows_m0_valid ... ok
+test forecast_registry::verbs::tests::resolve_mirror_only ... ok
+The four JSON and ID preview/commit controls use malformed bytes and compare the retained file and journal after refusal. The import control catches an incorrect second-batch ID before batch one and rereads the retained question on retry. The timing tests use an overlap and a late release, with both supplied and recovered questions. The publication control removes then corrupts the first object, checks a repeat import and an unrelated source, restores the first object, and removes the later one.
+The earlier ledger run (075dc2d463bf367b613a50afb9ba879fe338b852) passed 342 unit tests and the bundle fuzz test before operator cancellation during the separate 1,000-seed crash protocol. No credit for that protocol.
+RCH ts1 job 30151538806620530 exit 120, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+CLI and ledger on 8e8e76997a3265376a5b0ccd298dff80a006cfe3. All targets with one named crash-protocol test excluded.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ledger -p fforest-cli --all-targets --no-fail-fast -- --test-threads 2 --skip labruntime::protocol_seeds_0_999 --nocapture
+RCH ts1 job 30151538806620592 exit 0, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+32 targets, 509 passed, 0 failed, 0 ignored.
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.37s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 46 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.28s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.39s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.87s
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.02s
+test result: ok. 343 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 187.06s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.77s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 5.97s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.59s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.38s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.93s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.58s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+ff-wp-08-w8c.10. Input membership and eligibility. Changes after 8e8e76997a3265376a5b0ccd298dff80a006cfe3 at 2d1273b955d8bb1208eb04c7e0960551ca003338.
+sha256 988dca7a6f02e9ad84dcb06b02838af7732c852202b398c6f643a4db95a58ef8 crates/fforest-ledger/src/forecast_registry/bootchain.rs
+sha256 3311314ab708102491d871cd1b5d5c677eff43365e50195d0b96d9cac97d9838 crates/fforest-ledger/src/forecast_registry/eligibility.rs
+sha256 720c61e5747be2992ca0004fb6c0c94d897d50d55e15ff48ecd3cae149334d84 crates/fforest-ledger/src/forecast_registry/snapshot_import.rs
+Before repair on 8e8e76997a3265376a5b0ccd298dff80a006cfe3 with a test-only bootchain.rs overlay. SHA-256 e715cabcbf043bbbafa0800ce953defa7afb2d4a501caab5f94db09b87bbd401
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ledger --lib -- input_evidence_ --test-threads 2 --nocapture
+RCH ts1 job 30151538806620622 exit 101, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+1 targets, 0 passed, 3 failed, 0 ignored.
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 343 filtered out; finished in 6.32s
+assertion `left == right` failed
+  left: ExpectedHead { epoch: 1, seq: 8, digest: Digest32([198, 179, 234, 61, 150, 191, 61, 128, 193, 73, 36, 75, 41, 9, 191, 177, 180, 239, 179, 199, 189, 186, 1, 52, 218, 185, 78, 214, 111, 42, 80, 128]) }
+ right: ExpectedHead { epoch: 1, seq: 2, digest: Digest32([55, 69, 151, 65, 165, 237, 117, 21, 67, 15, 137, 207, 98, 103, 46, 144, 108, 208, 26, 49, 34, 64, 91, 177, 246, 52, 97, 98, 123, 252, 120, 191]) }
+assertion `left == right` failed
+  left: 4
+ right: 0
+test forecast_registry::bootchain::tests::input_evidence_checked_before_import_without_question_map ... FAILED
+test forecast_registry::bootchain::tests::input_evidence_rechecked_at_original_registration_on_retry ... FAILED
+test forecast_registry::bootchain::tests::input_evidence_requires_one_release_before_import ... FAILED
+An absent input advanced the journal from 2 to 8. Two snapshots sharing a hash admitted 4 forecasts. Hiding the file after import still returned Eligible.
+Strict lint on 2d1273b955d8bb1208eb04c7e0960551ca003338
+cargo clippy -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-cli -p fforest-ledger --all-targets --keep-going --no-deps -- -D warnings
+RCH ovh-a job 30151538806620628 exit 0, terminal ACK, sources and pair released, tree retired.
+147 source hashes matched 2d1273b955d8bb1208eb04c7e0960551ca003338 and any listed overlay. Receipt 9a6fc09fd36486eb2a7fca52c030333e298c72c65572289d03cdea5885d97b3b
+    Finished `dev` profile [unoptimized] target(s) in 1m 51s
+The first all-targets run on 2d1273b955d8bb1208eb04c7e0960551ca003338 printed 512 passes. RCH ts1 job 30151538806620627 stopped with exit 137 when its disk monitor could not read a complete kernel process record. ACK and releases confirmed. No command pass for this attempt.
+The process run on 8e8e76997a3265376a5b0ccd298dff80a006cfe3 stopped during compilation with an unavailable worker disk monitor. No tests credited for this attempt.
+RCH trj job 30151538806620555 exit 120, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+Before publication repair on 075dc2d463bf367b613a50afb9ba879fe338b852 with tests.rs as a test-only overlay.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ledger --lib -- unavailable_publisher_bytes_cannot_move_the_cutoff --test-threads 2 --nocapture
+RCH ovh-a job 30151538806620664 exit 101, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+1 targets, 0 passed, 1 failed, 0 ignored.
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 342 filtered out; finished in 0.07s
+test forecast_registry::tests::unavailable_publisher_bytes_cannot_move_the_cutoff ... FAILED
+assertion `left == right` failed
+  left: ExpectedHead { epoch: 1, seq: 4, digest: Digest32([83, 187, 37, 99, 33, 141, 225, 252, 218, 13, 156, 29, 20, 31, 70, 178, 237, 106, 59, 238, 162, 207, 118, 120, 170, 125, 102, 222, 153, 108, 108, 245]) }
+ right: ExpectedHead { epoch: 1, seq: 2, digest: Digest32([157, 194, 77, 57, 180, 185, 61, 91, 199, 77, 165, 108, 83, 23, 123, 69, 107, 88, 100, 177, 118, 137, 4, 110, 231, 31, 170, 132, 199, 138, 133, 140]) }
+With the earlier release missing, registration advanced the head from 2 to 4 instead of refusing.
+The same command on 2d1273b955d8bb1208eb04c7e0960551ca003338. One explicit exclusion, labruntime::protocol_seeds_0_999.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ledger -p fforest-cli --all-targets --no-fail-fast -- --test-threads 2 --skip labruntime::protocol_seeds_0_999 --nocapture
+RCH ts1 job 30151538806620665 exit 0, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+32 targets, 512 passed, 0 failed, 0 ignored.
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.80s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 46 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.35s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.07s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.85s
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.05s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.01s
+test result: ok. 346 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 183.11s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.71s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 6.20s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.32s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.53s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.69s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.98s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+All 74 forecast registry tests and the CLI regression passed. The new input tests check the original eligibility and repeat after restoring bytes and adding a later duplicate. They check 218 on missing and corrupt files, 225 on ambiguous and late input, and unchanged journal heads on refusal. Unreferenced missing bytes from another source do not block the two batches.
+test forecast_registry::bootchain::tests::info_set_unsnapshotted_225 ... ok
+test forecast_registry::bootchain::tests::input_evidence_checked_before_import_without_question_map ... ok
+test forecast_registry::bootchain::tests::input_evidence_rechecked_at_original_registration_on_retry ... ok
+test forecast_registry::bootchain::tests::input_evidence_requires_one_release_before_import ... ok
+Process controls on 2d1273b955d8bb1208eb04c7e0960551ca003338 using the same two-file offline harness recorded in e1f7f34f8045710cf661ae91840bcf601adb3c56d76ca4a89432bb9ea90dfc5e.
+cargo test -j 2 --config profile.test.debug=0 --config profile.test.incremental=false --manifest-path e2e/logs/forecast-qbind-20ec721/Cargo.toml --offline --test process
+RCH ovh-a job 30151538806620682 exit 0, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+The generated Cargo.lock and target log prevented a file receipt. The separate strict Clippy receipt verifies the source files.
+No live access, private test store, 58 distinct checks including 25 expected refusals.
+All four question conflicts left the whole store at SHA-256 c76a5319c68fa2934319c2bab966660abec372811a586cab9359b52f8121fb34.
+study_commit exit 0 pass
+import_golden exit 0 pass
+neg_seq_gap exit 8 pass
+neg_broken_prev exit 8 pass
+neg_edited_line exit 8 pass
+neg_bad_token exit 8 pass
+late_receipt exit 0 pass
+info_unsnapshotted exit 0 pass
+no_store exit 5 pass
+no_genesis exit 3 pass
+empty exit 3 pass
+unknown exit 3 pass
+no_season exit 3 pass
+bad_unit exit 3 pass
+ambiguous exit 3 pass
+wrong_institution exit 3 pass
+late exit 3 pass
+reserved_author exit 3 pass
+no_principal exit 3 pass
+missing_external_basis exit 3 pass
+persistence_preview exit 0 pass
+persistence_stored exit 0 pass
+persistence_retry exit 0 pass
+seasonal_preview exit 0 pass
+seasonal_stored exit 0 pass
+seasonal_retry exit 0 pass
+reference:published_preview exit 0 pass
+reference:published_stored exit 0 pass
+reference:published_retry exit 0 pass
+signed_pairs exit 0 pass
+pages exit 0 pass
+lot_0 exit 0 pass
+lot_1 exit 0 pass
+lot_unknown exit 0 pass
+warm_preview exit 0 pass
+question_conflict exit 8 pass
+question_conflict_id_preview exit 8 pass
+question_conflict_json_preview exit 8 pass
+question_conflict_json exit 8 pass
+cache_absent exit 0 pass
+cache_damaged exit 0 pass
+history_changes exit 0 pass
+future_invariant exit 0 pass
+manifest_missing exit 0 pass
+manifest_changed exit 8 pass
+proof_empty exit 0 pass
+proof_unknown exit 0 pass
+proof_late exit 0 pass
+proof_post_cut exit 0 pass
+register_ttpt exit 0 pass
+register_ppi exit 0 pass
+register_no_study exit 3 pass
+register_auction_live exit 3 pass
+register_bare_number exit 3 pass
+register_late exit 3 pass
+due exit 0 pass
+resolve_fixture exit 0 pass
+ledger exit 0 pass
+Synthetic fixtures. No live capture, real external witness, provider approval, independent host qualification, prospective run or milestone credit.

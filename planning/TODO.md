@@ -14,8 +14,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Use the original registration sequence for retries. Verify each distinct
   referenced object. Preserve unknown, ambiguous and unrelated input handling.
   Check publication and fetch time against the first covering receipt.
-- [ ] Restore the input, check the journal, add a later duplicate, retry and
-  check eligibility again. Retain regression, lint and suite results.
+- [x] Restore the input, check the journal, add a later duplicate, retry and
+  check eligibility again. Confirm 225 on a publication after the receipt.
+  A damaged unrelated input does not block the valid chain.
+- [x] Verify `2d1273b`. Strict Clippy passed for CLI and ledger. The first
+  combined run printed 512 passes before the worker monitor stopped it.
+  The same command passed on rerun with 512 tests across 32 targets,
+  including all 74 forecast registry tests and 148 CLI tests.
+- [ ] Run the excluded 1,000-seed ledger crash protocol separately.
 
 ## Forecast publication evidence on 2026-12-13
 
@@ -56,8 +62,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Run the CLI and ledger targets at `8e8e769` with 509 passes across
   32 targets. Exclude only `labruntime::protocol_seeds_0_999`. The earlier
   `075dc2d` run was stopped during that test. No 1,000-seed result.
-- [ ] Run offline process controls, retain evidence, close the verified
-  Beads and check static gates and dependencies.
+- [x] Run the actual CLI and probe on a private store at `2d1273b`.
+  All 58 steps passed, including 25 expected refusals. The store digest
+  stayed identical through the four question conflicts.
+- [x] Retain the [failures and verified repairs](../docs/delivery/artifacts/a61ac5d91aa77efbef5ba5116d206b707cd4927f855b0a5259e866238ccbd557).
+  Close **ff-wp-08-w8c.8**, **.9** and **.10**. B3 found zero problems
+  in 715 records. Beads found no cycles or ready items. All 597 unfinished
+  non-epics trace to BD-021, BD-115, BD-444 or the R6 decision.
+- [ ] Check the tracked artifacts, static gates and all 97 close reasons.
 
 ## Forecast registration retry on 2026-12-13
 

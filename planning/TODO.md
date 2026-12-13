@@ -43,9 +43,19 @@ done only with evidence: a commit, test output or bead close. When the list is e
   and failed 135 with 135 storage refusals (245). Recovery confirmed
   exit 101. The waiting probe job `30151538806621403` stopped before
   execution. Both released their sources.
-- [ ] Repeat the ledger and CLI suites with admitted storage. Retain
-  results and close on proof.
-- [ ] Check the graph, artifact hashes, static checks and branch mirror.
+- [x] Repeat both package suites on `vmi1149989` at `f9276b8`.
+  Job `30151538806621620` passed 531 tests across 32 targets. Both
+  runs excluded only `labruntime::protocol_seeds_0_999`. Same-job
+  recovery confirmed exit 0. Generated files prevented per-file
+  receipts on the suites and process checks.
+- [x] Close **ff-wp-08-w8c.13** on
+  [retained evidence](../docs/delivery/artifacts/def29f7fed4b6ff2fe7093f289b76cc69e691e0d03e0279ab56ef7fe996debba).
+  Verify 118 BLAKE3 hashes and 717 unchanged issue rows. B3 reported
+  no problems across 718 issues. There are 100 closed, 614 open, three
+  in progress and one blocked, with zero ready issues or cycles. The
+  597 unfinished non-epics still depend on BD-021, BD-115, BD-444
+  or the owner's R6 decision.
+- [ ] Recheck static gates, closure reasons and the branch mirror.
 
 ## Forecast backfills on 2026-12-13
 

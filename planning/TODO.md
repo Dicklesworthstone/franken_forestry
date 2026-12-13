@@ -3,6 +3,38 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## A measured opening for a Sim stand on 2026-12-12
+
+- [x] Recheck the queue at `717f151`. No ready work, no cycles. Keep the
+  host, capture, M1 and R6 decisions with their existing owners.
+- [x] Start **ff-wp-05-5uf.16**. Trace the gap from a verified CruisePlot
+  record to the separate hand-written opening trees in the Sim adapter.
+  - [x] Run the new public process test against the original CLI. Job
+    `30150186026140424` stopped at inventory show with exit 8, missing trees.
+  - [x] Bind a stand to a visible, active record in its own verified cut.
+  - [x] Verify the canonical tally hash, design, visited point count, measured
+    heights and cohort year. Refuse ambiguous or missing inputs.
+  - [x] Use the R1 kernel for fixed plots and prism points. Job
+    `30150186026140429` passed the identical test with the adapter in
+    `8a03255`. Inventory and projection agreed at 212.5811 ft³/ac for the
+    fixed plots and 487.2000 ft³/ac after the prism correction.
+  - [x] Exercise replacement, future and obsolete references, prior cut
+    replay, independent expansion arithmetic and cold saved explanation.
+  - [x] Document the P-8 input, stand assignment, one-cohort assumptions
+    and limits in the README and CLI contract.
+  - [x] Match the 158 README observation bytes to the CLI test. Select a later
+    growth boundary, admit an empty visit and refuse an all-skipped sample,
+    a future cohort and duplicate assignments. Project with conversion cards.
+  - [x] Run all CLI targets at `58c0a5f`. Job `30150186026140436` passed
+    128/128 across seven targets, none ignored. Verify 309 source hashes,
+    terminal acknowledgement, source and pair release and tree retirement.
+  - [x] Close with the [before and after evidence](../docs/delivery/artifacts/8b0d444a8ab8b5000762822d79a6c30e7cb4bc516b7611efca94b323260193fc).
+    The export is in sync. B3 found no problems across 701 issues, 680 tasks
+    and 624 planned Beads. 83 closed, three active, one blocked, 614 open.
+    No ready items or cycles. No change to the qualification dependencies.
+  - [ ] Check the underlying BD-161 suite separately.
+  - [ ] Run the static checks and verify the local mirror.
+
 ## Inventory corrections on 2026-12-12
 
 - [x] **ff-wp-05-5uf.15** Trace the registered supersede behavior. The

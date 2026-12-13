@@ -1,0 +1,49 @@
+ff-wp-05-5uf.16 Use observed cruise tallies in the Sim stand adapter.
+Before 717f1514497a09df21cb74e8a2c341dfff6844aa with just the two test files from 8a03255fe16eb9551ece9b08df6838856c19d6da
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --test forest_verbs -- --test-threads 2 --nocapture process_cruise_
+RCH vmi1152480 job 30150186026140424 exit 101, terminal ACK, sources and pair released, tree retired.
+1 targets, 0 passed, 1 failed, 0 ignored.
+Matched CLI sources and both test files. Receipt root 325684c5f3e69dbace1a17420d99616a1030d3c760e782b0a6cadfa81d6eb280
+assertion `left == right` failed: invalid forest input: missing trees
+  left: 8
+ right: 0
+test cruise::process_cruise_supplies_the_opening_and_replays_after_correction ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 38 filtered out; finished in 0.77s
+Same test with the adapter at 8a03255fe16eb9551ece9b08df6838856c19d6da overlaid on 717f1514497a09df21cb74e8a2c341dfff6844aa
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --test forest_verbs -- --test-threads 2 --nocapture process_cruise_
+RCH ts1 job 30150186026140429 exit 0, terminal ACK, sources and pair released, tree retired.
+1 targets, 1 passed, 0 failed, 0 ignored.
+Matched CLI sources and both test files. Receipt root f0d3a7745a216dd473e2f33448426e0facc2d7036a2042de33c5ed8b56c6b112
+test cruise::process_cruise_supplies_the_opening_and_replays_after_correction ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 38 filtered out; finished in 0.81s
+Cruise opening, trees/ac, ft2/ac, ft3/ac. Fixed [16.0, 8.726646259971648, 212.58110289290934], prism [18.708826065063477, 20.000000108620416, 487.2000026459933]
+Final 58c0a5fed67038edd25812d344e23096f00a27b2. Expanded support/cruise.rs overlaid on 8a03255fe16eb9551ece9b08df6838856c19d6da
+sha256 364fc8db9fcf4eff723906219af472ad8cc5864fbc8f8a6ac94e0945c39141a7 crates/fforest-cli/tests/forest_verbs.rs
+sha256 8a9a58a5d84dc8396ceda6c2a400b89369d2a5f3eb37cfcc608f435583757b92 crates/fforest-cli/tests/support/cruise.rs
+sha256 f93a74898d89066d4575e59b20176ee50f816a7d52ee5b4f10761068ac3fbee3 crates/fforest-cli/src/forest.rs
+sha256 1b0b4a5fafbbbdf41070a831c5023899ec8e08421b9a452edc10aa7e564256bd crates/fforest-cli/src/forest/physical.rs
+sha256 9d17687d41fffe542fde49e54361832e50d9b2a33b8a87cbf1563b822e840fa0 README.md
+sha256 5b2fc69a16026e68fbb31c1fbe6a10cb8d033f89aad6d2088353452b75b92d94 crates/fforest-cli/CONTRACT.md
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --all-targets --no-fail-fast -- --test-threads 2 --nocapture
+RCH ts1 job 30150186026140436 exit 0, terminal ACK, sources and pair released, tree retired.
+7 targets, 128 passed, 0 failed, 0 ignored.
+crfull ts1 job 30150186026140436 exit 0 matched 309 source hashes. Receipt root 4947e755e49733abac047645395a1dc6322f771ddb817867db88d86ccb200d96
+Cruise evidence {"CruisePlot":{"design":{"Cruise":{"plot_ac":0.0625,"points":3,"prism_baf":null}},"tally":"cbb3fbcb146d15f94edd87dca03989b583cb57e9445d08aa92a77f4dd0c424ae"}}
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test cruise::process_cruise_ownership_checks_each_assignment_at_the_later_boundary ... ok
+Cruise opening, trees/ac, ft2/ac, ft3/ac. Fixed [16.0, 8.726646259971648, 212.58110289290934], prism [18.708826065063477, 20.000000108620416, 487.2000026459933]
+test cruise::process_cruise_supplies_the_opening_and_replays_after_correction ... ok
+test result: ok. 40 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.69s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.05s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.72s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.09s
+Fresh binary processes, disposable store, test-only storage evidence, fixed ledger clock. All six no-claim flags checked for success.
+README fixed-area input matched the exact 158-byte canonical observation. The stand field also round-tripped with a synthetic record ID.
+One skipped point, one empty visit and two 10-inch trees on one stocked visit. 2 / (2 * 0.0625) = 16 trees/ac. BA = 16 * pi * 100 / 576 ft2/ac.
+Corrected to a 20 BAF prism sample, two 14-inch trees in two visits. BA = 20 ft2/ac. TPA = 20 * 576 / (pi * 196). Absolute tolerance 0.00001.
+Opening volume agrees between show and project. Corrected standing production differs. Earlier show and project replay identically. Compile and explain preserve the original production. Pinned green ton cards apply with no explicit tree list.
+Nine rejected stand inputs through both show and project. Digest, count, height, wrong kind, all skipped, future record, retired record, simultaneous sources, future cohort. Refusal 218 exit 8 and unchanged store.
+Separate growth boundary after append. Ownership refuses duplicate assignment unchanged, accepts distinct records including a visited empty stand.
+Single natural cohort and zero assumed diameter bias and error. No imputation, field calibration, posterior, ESS, host certification or milestone claim. This verifies the adapter, not BD-161 as a whole.

@@ -1,0 +1,276 @@
+ff-wp-05-5uf.17 Value the standing timber of each saved Sim alternative.
+Base 6e371db0afd7609936a929da8c228d259a47f943
+Adapter 36d91d896e165687feae02ffff486e519061a2cf
+With quote bands and replay controls 53ddb46be78f8f29b0e2f6d6e46cc555a08f5ac9
+Failure with main.rs and stock_terms.json from the adapter over the original implementation.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --example forest_stand -- --nocapture value_the_timber_left
+RCH ts1 job 30150186026140512 exit 101, terminal ACK, sources and pair released, tree retired.
+1 targets, 0 passed, 1 failed, 0 ignored.
+8 matching file hashes. Receipt root 4c678dfcaad7f00b3bbe5de37ef3b1bd3c6aa0e8cc53fd60e599dc5ee2957a84
+called `Result::unwrap()` on an `Err` value: "FFOREST-REF-218 DigestMismatch: P-8 byte 0: unknown or repeated field \"terminal_stock\""
+test value_the_timber_left_on_each_saved_stand ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.17s
+Same command on the first adapter.
+RCH ts1 job 30150186026140523 exit 0, terminal ACK, sources and pair released, tree retired.
+1 targets, 1 passed, 0 failed, 0 ignored.
+8 matching file hashes. Receipt root 0ad2a3394e27dd0fd4ee9cc32ba64ee06ed83a2aa4e298a2937e3522061b8300
+test value_the_timber_left_on_each_saved_stand ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.33s
+Stand comparison at 0, 4500, 12000 cents per CCF. Difference in cents per acre [35839, -7079, -78609]
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --test stand_cash -- --test-threads 2
+RCH vmi1153651 job 30150186026140518 exit 0, terminal ACK, sources and pair released, tree retired.
+1 targets, 11 passed, 0 failed, 0 ignored.
+3 matching file hashes. Receipt root 04d528634644af87f5bad2d3c081bc4f915f5259de91d5230f9bec2c19d959eb
+test closing_stock_needs_valid_quantities_and_one_quote_per_positive_product ... ok
+test closing_stock_rounds_each_product_once_and_never_generates_cash ... ok
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+First adapter with the eight replay controls from 53ddb46be78f8f29b0e2f6d6e46cc555a08f5ac9.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --all-targets --no-fail-fast -- --test-threads 2 --nocapture
+RCH vmi1152480 job 30150186026140547 exit 0, terminal ACK, sources and pair released, tree retired.
+7 targets, 129 passed, 0 failed, 0 ignored.
+310 matching file hashes. Receipt root 7821c595374d0917ab144380afd91fcbb74d61dc31b8c7e453ec43b569219a34
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.21s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test process_rotations_replay_committed_cuts_and_successor_stock ... ok
+test result: ok. 40 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.54s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.49s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.11s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.17s
+test value_the_timber_left_on_each_saved_stand ... ok
+Stand comparison at 0, 4500, 12000 cents per CCF. Difference in cents per acre [35839, -7079, -78609]
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.42s
+Both quote searches and replay controls. All Rust files of the three crates and Cargo.lock at 53ddb46be78f8f29b0e2f6d6e46cc555a08f5ac9. Contracts at the first adapter.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market -p fforest-cli -p fforest-growth --test bd161_assim --test stand_cash --test forest_verbs --example forest_stand -- --test-threads 2 --nocapture
+RCH vmi1152480 job 30150186026140560 exit 0, terminal ACK, sources and pair released, tree retired.
+4 targets, 79 passed, 0 failed, 0 ignored.
+310 matching file hashes. Receipt root 8caebecd4a6e688d5de2b5b4d30b59e1a598db1f6d17787c5dd33c5da7a91a3f
+test process_rotations_replay_committed_cuts_and_successor_stock ... ok
+test result: ok. 40 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.85s
+Stand stock_price_range {"bands":[{"a_minus_b_at_high_cents_per_acre":"7","a_minus_b_at_low_cents_per_acre":"35839","high_cents_per_ccf":3757,"higher_pv":"a","low_cents_per_ccf":0},{"a_minus_b_at_high_cents_per_acre":"-78609","a_minus_b_at_low_cents_per_acre":"-3","high_cents_per_ccf":12000,"higher_pv":"b","low_cents_per_ccf":3758}],"product":"ChipNSaw"}
+Stand price_range {"bands":[{"a_minus_b_at_high_cents_per_acre":"-7","a_minus_b_at_low_cents_per_acre":"-50918","high_cents_per_ccf":5226,"higher_pv":"b","low_cents_per_ccf":0},{"a_minus_b_at_high_cents_per_acre":"65985","a_minus_b_at_low_cents_per_acre":"3","high_cents_per_ccf":12000,"higher_pv":"a","low_cents_per_ccf":5227}],"product":"ChipNSaw"}
+Stand comparison at 0, 4500, 12000 cents per CCF. Difference in cents per acre [35839, -7079, -78609]
+test value_the_timber_left_on_each_saved_stand ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.53s
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.99s
+test closing_stock_needs_valid_quantities_and_one_quote_per_positive_product ... ok
+test closing_stock_rounds_each_product_once_and_never_generates_cash ... ok
+test terminal_quote_bands_keep_rounding_ties_and_leave_removal_prices_alone ... ok
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.63s
+Process replay refuses eight rehashed mutations, checks code 218 with exit 8 and confirms store bytes unchanged for each call. Mutations alter the cash array, unit, standing summary, product order, step digest, balance order, balance count and a closing balance with its step digest recomputed. The last case identifies conservation refusal 701.
+Independent replay of the compiled forest_stand example. Same code as above, plus the runner at the end of this record.
+cargo run -j 1 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-stock-bands.py"]' -p fforest-cli --example forest_stand -- --value
+RCH ts1 job 30150186026140552 exit 0, terminal ACK, sources and pair released, tree retired.
+311 matching file hashes. Receipt root 4142007521944895774050182009f6121b35b924def92518aa956627db538884
+STOCK gives horizon, arm, mark in cents/ac and the product, cubic feet/ac and cents/ac for each positive closing volume.
+VALUED gives scenario, arm, payment count, operating, terminal and total PV in cents/ac (independently rounded), then DCF digest. DELTA is rounded A minus rounded B.
+Python Fraction on exact decoded binary64 volumes, half-even cents, 2026 opening, nominal pretax 5 percent annual discount. Rebuilt all dated proceeds, costs and carry using balances, cuts, plantings and the scenario terms. Cold copy had only world and two saved column files. Checked reversed order and fixed equivalent marks. Legacy digests from d517629528c4e98d6cf7784844aac2b4d0847b14359a6dfb3dd6fee61ef1648d.
+The independent runner enumerated prices 0 through 12000 cents/CCF twice, holding the other ChipNSaw quote at 4500. Each band covers a contiguous interval, with the correct sign throughout and the exact difference at both ends. Base results unchanged.
+STOCK 2 a 156390 [('ChipNSaw', 2142.0004957309616, '96390')]
+STOCK 2 b 203707 [('ChipNSaw', 3193.495372636677, '143707')]
+VALUED short a 4 33608 141850 175458 8f3122c1e4b8d722af521a74c40aa558e2b9f5808581bcd4001ef30b23a6bd90
+VALUED short b 2 -2231 184768 182537 71729b4c64b02bcca45b11f9464014191feffd97725b8263bee05fa851fed868
+DELTA short -7079
+VALUED short-fixed a 4 33608 141850 175458 6163c9a9908f7a4e1819ab7afe584756c8f98efb35ab9b587f2c7f13af252ec5
+VALUED short-fixed b 2 -2231 184768 182537 41388d9f6bbf398aa657ed12ca3d31c4b36ee1801755565d265374d145c7baee
+DELTA short-fixed -7079
+STOCK 2 a 60000 [('ChipNSaw', 2142.0004957309616, '0')]
+STOCK 2 b 60000 [('ChipNSaw', 3193.495372636677, '0')]
+VALUED 0 a 4 33608 54422 88029 b72013bcc90655041f69cd77954ce6afa04ef9bcb48a0f30e61c5ad5786a9b1c
+VALUED 0 b 2 -2231 54422 52190 0d198d7826e6f27319ff3c6f9c7fa6bdd250d8f782956e5ad646876e5c94754d
+DELTA 0 35839
+STOCK 2 a 317040 [('ChipNSaw', 2142.0004957309616, '257040')]
+STOCK 2 b 443219 [('ChipNSaw', 3193.495372636677, '383219')]
+VALUED 12000 a 4 33608 287565 321172 ca5f358fab1a42e6166591090311d8f006eb2a0952ef183b71c8919906a4a513
+VALUED 12000 b 2 -2231 402013 399781 682b21d4b18ce2c74018088eb067f8085ccc4691170ed942dd316c306aa71d17
+DELTA 12000 -78609
+SWEEP stock_price_range 12001 [{'a_minus_b_at_high_cents_per_acre': '7', 'a_minus_b_at_low_cents_per_acre': '35839', 'high_cents_per_ccf': 3757, 'higher_pv': 'a', 'low_cents_per_ccf': 0}, {'a_minus_b_at_high_cents_per_acre': '-78609', 'a_minus_b_at_low_cents_per_acre': '-3', 'high_cents_per_ccf': 12000, 'higher_pv': 'b', 'low_cents_per_ccf': 3758}]
+SWEEP price_range 12001 [{'a_minus_b_at_high_cents_per_acre': '-7', 'a_minus_b_at_low_cents_per_acre': '-50918', 'high_cents_per_ccf': 5226, 'higher_pv': 'b', 'low_cents_per_ccf': 0}, {'a_minus_b_at_high_cents_per_acre': '65985', 'a_minus_b_at_low_cents_per_acre': '3', 'high_cents_per_ccf': 12000, 'higher_pv': 'a', 'low_cents_per_ccf': 5227}]
+REFUSED requires terminal_stock 15 files unchanged
+REFUSED missing closing stock quote 15 files unchanged
+REFUSED exactly one 15 files unchanged
+REFUSED exactly one 15 files unchanged
+STOCK 49 a 60000 [('Biomass', 1.5586227791304381, '0')]
+STOCK 49 b 60000 [('Biomass', 1.5586227791304381, '0')]
+VALUED long a 57 116810 5494 122303 2841c12c0b0204b390f9ac6adfd95f3889a59d8c011dcc7dbb5852a65385fc78
+VALUED long b 55 83450 5494 88944 938ed72452b428cdb7426063bdf9134d6345f41b2e06cb867058ca6d6881ed7a
+DELTA long 33359
+VALUED long-fixed a 57 116810 5494 122303 4565e8332380e4d020b7d50a53c2095977a39ac7e1231d2b6bdc1acb0b8d4d49
+VALUED long-fixed b 55 83450 5494 88944 bde7cf9dd5019bc826bf8c8f867b2382f7cdb8528629b3940d7cbcdded1ef5c3
+DELTA long-fixed 33359
+VALUED legacy a 57 116810 5494 122303 4565e8332380e4d020b7d50a53c2095977a39ac7e1231d2b6bdc1acb0b8d4d49
+VALUED legacy b 55 83450 5494 88944 bde7cf9dd5019bc826bf8c8f867b2382f7cdb8528629b3940d7cbcdded1ef5c3
+DELTA legacy 33359
+VERIFIED stock marks, cash and DCF at both horizons, three short prices, reversal, fixed marks, legacy digests, cold loads, full grid and refusals
+This evidence qualifies the implementation at 53ddb46be78f8f29b0e2f6d6e46cc555a08f5ac9. The follow-up 2adea191e40ab0d8327c385106cbaf4974a6905e adds assertions on the independently verified price boundaries and updates README and CHANGELOG. Its full CLI rerun is separate from this record.
+Runs overlap. This bead covers only an assumed, nominal pre-tax comparison of two Sim paths on one opening. No field calibration, market appraisal, approved terminal law, sealed performance, dsr host qualification or M1 activation.
+To reproduce the independent checks from the repository root, place the remaining lines in e2e/logs/tracker/ff-stock-bands.py and use the cargo run command above. The independent program runs the compiled example in new temporary stores.
+Runner SHA-256 6813960b19adcde285401f5bd90ad49cc71a5c8ec6a85709ab7f578734f0325e
+----- ff-stock-bands.py -----
+from fractions import Fraction as Q
+from pathlib import Path
+import copy, datetime as dt, json, os, subprocess, sys, tempfile
+exe=str(Path(sys.argv[1]).resolve())
+src=Path("crates/fforest-cli/examples/forest_stand")
+terms=json.loads((src/'stock_terms.json').read_bytes())
+legacy=json.loads((src/'terms.json').read_bytes())
+def p8(v):return json.dumps(v,sort_keys=True,separators=(',',':')).encode()
+def snapshot(root):
+    return {str(p):p.read_bytes() for p in root.rglob('*') if p.is_file()}
+def evaluate(root,t,columns=(),error=None):
+    Path('price.json').write_bytes(p8(t))
+    saved=snapshot(root)
+    p=subprocess.run([exe,'--value',str(root),'price.json',*columns],capture_output=True)
+    assert snapshot(root)==saved
+    if error:
+        assert p.returncode!=0 and not p.stdout and error in p.stderr.decode(), (error,p.returncode,p.stderr[:400])
+        print("REFUSED",error,len(saved),"files unchanged",flush=True)
+        return
+    assert p.returncode==0,p.stderr
+    return json.loads(p.stdout)
+def year(t):return dt.datetime.fromtimestamp(t//1000000,dt.timezone.utc).year
+def pv(root,d,tag):
+    t=d['terms']
+    totals=[]
+    for side in 'ab':
+        row=d[side]
+        col=json.loads((root/'forest/columns'/(row['column']+'.json')).read_bytes())
+        assert row['validity']==col['column']['validity']
+        assert row['regime']==col['column']['regime']
+        end=year(col['production']['basis']['terminal_at'])
+        opening=end-col['horizon_y']
+        assert opening==2026
+        # Derive the proceeds directly from per-step cubic balances. Rebuild
+        # costs from harvest/planting records rather than the priced ledger.
+        schedule=[]
+        for i,step in enumerate(col['step_witnesses']):
+            for k,q in zip(('Sawlog','ChipNSaw','Panelwood','Pulpwood','Pelletwood','Biomass'),step['balance']['removals']):
+                if q:schedule.append((opening+i,round(Q(q)*t['cents_per_ccf'][k]/100)))
+        rotation=col.get('rotation') or {}
+        if not rotation:
+            for e in col['column']['events']:
+                assert 'Thin' in e['action']
+                schedule.append((year(e['at']),-t['thin_cents_per_acre']))
+        for h in rotation.get('harvests',[]):
+            key='thin_cents_per_acre' if h['kind']=='Thin' else 'obligation_cents_per_acre'
+            schedule.append((h['cut_on']['year'],-t[key]))
+        for h in rotation.get('plantings',[]):
+            schedule.append((h['planted_on']['year'],-h['planted_tpa']*t['plant_cents_per_tree']))
+        carry=t['annual_carry_cents_per_acre']
+        if carry!='excluded':
+            schedule.extend((y,-carry) for y in range(opening+1,end+1))
+        observed=[(year(x['at']),int(x['cents_per_acre'])) for x in row['payments']]
+        assert sorted(schedule)==sorted(observed),(schedule,observed)
+        r=Q(10000+t['rate_bps'],10000)
+        flows=sum((Q(q)/r**(y-opening) for y,q in schedule),Q(0))
+        mark=Q(t['terminal_cents_per_acre'][row['column']])/r**(end-opening)
+        for name,n in [('operating',flows),('terminal',mark),('total',flows+mark)]:
+            assert int(row[name+'_pv_cents_per_acre'])==round(n),(row[name+'_pv_cents_per_acre'],round(n))
+        totals.append(round(flows+mark))
+        print('VALUED',tag,side,len(schedule),round(flows),round(mark),totals[-1],row['dcf_digest'],flush=True)
+    assert int(d['a_minus_b_pv_cents_per_acre'])==totals[0]-totals[1]
+    print('DELTA',tag,totals[0]-totals[1],flush=True)
+    return totals[0]-totals[1]
+
+products=('Sawlog','ChipNSaw','Panelwood','Pulpwood','Pelletwood','Biomass')
+def stock(root,d,t):
+    s=t['terminal_stock']
+    assert d['terminal_stock']['cents_per_ccf']==s['cents_per_ccf']
+    assert d['terminal_stock']['non_timber_cents_per_acre']==s['non_timber_cents_per_acre']
+    for arm in 'ab':
+        id=d[arm]['column']
+        c=json.loads((root/'forest/columns'/(id+'.json')).read_bytes())
+        close=c['step_witnesses'][-1]['balance']['closing']
+        mark=s['non_timber_cents_per_acre']
+        rows=[]
+        for product,q in zip(products,close):
+            if not q:continue
+            price=s['cents_per_ccf'][product]
+            cents=round(Q(q)*price/100)
+            rows.append(dict(product=product,ft3_per_acre=q,cents_per_ccf=price,cents_per_acre=str(cents)))
+            mark+=cents
+        spec=d['terminal_stock']['columns'][id]
+        assert spec==dict(by_product=rows,total_cents_per_acre=mark),(spec,rows,mark)
+        assert mark==d['terms']['terminal_cents_per_acre'][id]
+        print('STOCK',c['horizon_y'],arm,mark,[(x['product'],x['ft3_per_acre'],x['cents_per_acre']) for x in rows],flush=True)
+
+def sweep(root,d,terminal):
+    paths=[]
+    for arm in 'ab':
+        c=json.loads((root/'forest/columns'/(d[arm]['column']+'.json')).read_bytes())
+        assert c['horizon_y']==2
+        end=c['step_witnesses'][-1]['balance']['closing']
+        q=sum(Q(w['balance']['removals'][1]) for w in c['step_witnesses'])
+        assert q==Q(c['step_witnesses'][0]['balance']['removals'][1])
+        assert sum(end)==end[1]
+        r=Q(105,100)
+        fixed=-8000*(arm=='a')-Q(1200)/r+(60000-1200)/r**2
+        paths.append((q,Q(end[1]),fixed))
+    key='stock_price_range' if terminal else 'price_range'
+    rows=d[key]['bands']
+    cnt=0
+    for band in rows:
+        lo=band['low_cents_per_ccf']
+        hi=band['high_cents_per_ccf']
+        assert lo==cnt and lo<=hi
+        for quote in range(lo,hi+1):
+            cut,stock=(4500,quote) if terminal else (quote,4500)
+            a,b=[round(f+round(q*cut/100)+Q(round(v*stock/100))/r**2) for q,v,f in paths]
+            assert band['higher_pv']==('a' if a>b else 'b' if b>a else 'equal')
+            if quote==lo:assert int(band['a_minus_b_at_low_cents_per_acre'])==a-b
+            if quote==hi:assert int(band['a_minus_b_at_high_cents_per_acre'])==a-b
+            cnt+=1
+    assert cnt==12001
+    print('SWEEP',key,cnt,rows,flush=True)
+
+with tempfile.TemporaryDirectory(prefix='ff-stock-check-') as tmp:
+    os.chdir(tmp)
+    for name,flags in [('short',[]),('long',['--rotations'])]:
+        root=Path(name)
+        test=subprocess.run([exe,str(root),*flags],check=True,capture_output=True)
+        example=json.loads(test.stdout)
+        assert example==json.loads((root/'example.json').read_bytes())
+        a,b=example['column'],example['unthinned']['column']
+        # A second store has only the world and columns. No trees, rates, cards or example manifest.
+        cold=Path(name+'-cold')
+        for rel in ['forest/world.json',*(f'forest/columns/{k}.json' for k in (a,b))]:
+            (cold/rel).parent.mkdir(exist_ok=True,parents=True)
+            (cold/rel).write_bytes((root/rel).read_bytes())
+        original=evaluate(root,terms)
+        stock(root,original,terms)
+        delta=pv(root,original,name)
+        assert original==evaluate(cold,terms,[a,b])
+        rev=evaluate(cold,terms,[b,a])
+        assert original['a']==rev['b'] and original['b']==rev['a'] and rev['terminal_stock']==original['terminal_stock']
+        assert int(rev['a_minus_b_pv_cents_per_acre'])==-delta
+        fixed={k:v for k,v in terms.items() if k!='terminal_stock'}
+        fixed['terminal_cents_per_acre']=original['terms']['terminal_cents_per_acre']
+        resolved=evaluate(root,fixed)
+        assert pv(root,resolved,name+'-fixed')==delta
+        for side in 'ab':
+            assert original[side]['payments']==resolved[side]['payments']
+            assert original[side]['dcf_digest']!=resolved[side]['dcf_digest']
+        if name=='long':
+            d=evaluate(root,legacy)
+            assert pv(root,d,'legacy')==33359
+            assert [d[k]['dcf_digest'] for k in 'ab']==['4565e8332380e4d020b7d50a53c2095977a39ac7e1231d2b6bdc1acb0b8d4d49','bde7cf9dd5019bc826bf8c8f867b2382f7cdb8528629b3940d7cbcdded1ef5c3']
+            continue
+        assert delta==-7079
+        for price,expected in [(0,35839),(12000,-78609)]:
+            t=copy.deepcopy(terms)
+            t['terminal_stock']['cents_per_ccf']['ChipNSaw']=price
+            d=evaluate(root,t)
+            stock(root,d,t)
+            assert pv(root,d,str(price))==expected
+            assert all(original[k]['payments']==d[k]['payments'] for k in 'ab')
+        for terminal,flag in [(True,'--stock-price-range'),(False,'--price-range')]:
+            ranged=evaluate(root,terms,[flag,'ChipNSaw','0','12000'])
+            sweep(root,ranged,terminal)
+            for k in original:
+                assert ranged[k]==original[k],k
+        evaluate(root,fixed,['--stock-price-range','ChipNSaw','0','1'],error='requires terminal_stock')
+        bad=copy.deepcopy(terms)
+        bad['terminal_stock']['cents_per_ccf'].pop('ChipNSaw')
+        evaluate(root,bad,error='missing closing stock quote')
+        evaluate(root,dict(terms,terminal_cents_per_acre={}),error='exactly one')
+        evaluate(root,{k:v for k,v in terms.items() if k!='terminal_stock'},error='exactly one')
+    print('VERIFIED stock marks, cash and DCF at both horizons, three short prices, reversal, fixed marks, legacy digests, cold loads, full grid and refusals',flush=True)

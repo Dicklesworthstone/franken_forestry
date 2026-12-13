@@ -3,6 +3,44 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Value the timber left after each prescription on 2026-12-12
+
+- [x] Recheck `6e371db`. No ready tasks or cycles. Trace the last volume
+  balance and the separate manual residual values in the stand example.
+- [x] Mark **ff-wp-05-5uf.17** active after the cruise and price-band work.
+  - [x] Reproduce the missing stock comparison on the existing two-year pair.
+    Job `30150186026140512` rejected the new input as an unknown field.
+    Job `30150186026140523` passed the same test with the adapter.
+  - [x] Verify saved step digests, volume continuity and terminal product
+    quantities. In job `30150186026140547` the CLI rejected eight rehashed
+    mutations without writing to the store. All 129 CLI tests passed.
+  - [x] Price closing volume in exact cents per hundred cubic feet. Job
+    `30150186026140518` passed all 11 stand cash tests including half-cent
+    boundaries, missing quotes, invalid volume, overflow and zero stock.
+  - [x] Bind the non-timber residual, quotes and balances to the valuation
+    in `36d91d8`. The fixed and stock paths gave identical payments and
+    values for equivalent marks, with distinct valuation digests.
+  - [x] Repeat both prescriptions in reverse order with only the world
+    and two columns. Rebuild every payment and discounted value at two
+    and 49 years. Recover the original fixed-value digests. Reject four
+    invalid scenarios and keep all 15 store files byte-identical.
+  - [x] Reuse the bounded price search in `53ddb46`. Job
+    `30150186026140552` independently enumerated 12,001 closing and
+    12,001 harvest quotes with exact fractions. With the other quote
+    at $45 per 100 ft³ of ChipNSaw, holding first leads at $37.58 of
+    closing value and thinning first leads at $52.27 of harvest value.
+  - [x] Check the two searches and replay controls together. Job
+    `30150186026140560` passed 40 CLI process, three example, 24 growth
+    and 12 stand cash tests. Matched 310 input hashes and verified release.
+  - [x] Keep both switch prices in the example test at `2adea19` and
+    update the user guide, contracts and unreleased changes.
+  - [x] Close with the [test output and independent replay](../docs/delivery/artifacts/c0b8645f038717f544e46f4f369434b51319ee322274f4e494749213cc82e539).
+    After sync, B3 reported zero problems for 702 issues, 681 tasks and
+    624 original plan items. 84 closed, 614 open, three active, one
+    blocked. No ready tasks or cycles.
+  - [ ] Rerun all CLI targets including the new boundary assertions.
+  - [ ] Verify all 21 static checks with the new closure.
+
 ## A measured opening for a Sim stand on 2026-12-12
 
 - [x] Recheck the queue at `717f151`. No ready work, no cycles. Keep the

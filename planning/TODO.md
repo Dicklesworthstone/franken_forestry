@@ -23,7 +23,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
     receipt. Recovery of job `30151538806620403` confirmed exit zero,
     acknowledgement and releases. The locked CLI and lint runs above
     have separate source receipts.
-  - [ ] Verify static checks and graph together with .23 below.
+  - [x] Verify static checks and graph together with .23 below.
 
 ## Shared timber prices on 2026-12-13
 
@@ -47,13 +47,16 @@ done only with evidence: a commit, test output or bead close. When the list is e
     ChipNSaw. Check a further 251 prices starting with unequal quotes.
     Fraction arithmetic and direct endpoints agreed in both orders.
     All 83 reads preserved the store, including 26 refusals. Four
-    unchanged report hashes matched .22.
+    unchanged report hashes matched .22. Stop the superseded compile
+    on `d5dfe38` after the combined revision passed. Recovery of job
+    `30151538806620361` confirmed exit 120 and releases. Exclude that
+    attempt from the results.
   - [x] On `5315a44` check all 8,000 higher Sawlog prices from $120.01
     through $200 in both orders across eight intervals. All 60 reads
     preserved the store. Ties at $152.33–$152.35 and $152.37 surround
     a one-cent advantage for thinning at $152.36.
   - [x] On `d5dfe38`, market 679 passed with three skipped by default.
-    Run the three separately, all passed. CLI 148 passed and strict
+    All three passed separately. CLI 148 passed and strict
     Clippy passed for both packages. The four pricing files passed rustfmt.
     The first market and lint requests hit worker capacity before Cargo.
   - [x] Reread changes, document both ties and retain the
@@ -61,7 +64,12 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Close **ff-wp-05-5uf.23**. B3 found zero problems, zero cycles
     and no ready issue. The same four prerequisites cover all 597
     unfinished non-epic items. The export has 94 closed of 712.
-  - [ ] Verify static checks, inventory, retained hashes and Git state.
+  - [x] On `1003e60` all 21 static checks passed. RCH job
+    `30151538806620437` saw all 1,120 inputs, accepted all 94 closure
+    records and matched 17 file hashes. All 114 retained artifacts
+    matched their names. Inventory 10/10 with 57 of 59 M0 verbs
+    dispatched. The generated Beads table stayed unchanged. Local
+    main and master match. No network checks, push or M1 credit.
 
 ## Review and property price sensitivity on 2026-12-13
 

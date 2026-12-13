@@ -1,0 +1,136 @@
+ff-wp-07-i05.2 Measured delivery settlement and the supplied harvest decision.
+Source revision 1ccb8fccf67c0d948ec0a9d5b22a61454b03d80f. Explicit overlays of changed Rust files on ca7c205b7d0bbaaa9ddeccc1982d773dda471d9b.
+sha256 baa1fb8c05a81ee2e6ef5d75e1a014458d49958d5df5bfc4f71817125dbc5f47 crates/fforest-gym/examples/episode_cash/fixture.rs
+sha256 4274e79b27717cd8a298052aba784aec8f9014fbb8d2deccacb72f1e637eff3d crates/fforest-gym/examples/episode_cash/guarded.rs
+sha256 cd99446f8e998940e4f2e309cd20d68046ac7ea7c8381879153afe42338e824f crates/fforest-cli/examples/episode_value.rs
+First run before netting dated cash lines. RCH vmi1152480 job 30150186026140228 exit 101, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+Seven passed and one failed. Subtracting arm enclosures gave [244828,244830], expected [244829,244830] cents. The test is unchanged.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --example episode_value
+RCH vmi1153651 job 30150186026140240 exit 0, terminal ACK, sources and pair released, tree retired.
+1 targets, 8 passed, 0 failed, 0 ignored.
+timetest2 vmi1153651 job 30150186026140240 exit 0 matched 204 source hashes. Receipt root 5c852de149283060b73b7e66fd5c33984ed2ba5d44ec450fbcc15cf3bb9747b5
+test tests::require_one_mode_and_one_positive_whole_cent_quote ... ok
+test tests::providing_for_an_open_duty_does_not_satisfy_it ... ok
+test tests::overdue_invoices_do_not_become_cash ... ok
+test tests::both_sales_settle_but_retained_forest_reverses_the_cash_ranking ... ok
+test tests::one_open_invoice_withholds_the_pair_in_either_position ... ok
+test tests::settlement_dates_alone_can_reverse_the_guarded_decision ... ok
+test tests::explicit_zero_rate_reproduces_each_original_report ... ok
+test tests::price_changes_the_ranking_with_fixed_policies_stock_and_hold_value ... ok
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-gym --all-targets --no-fail-fast
+RCH vmi1227854 job 30150186026140225 exit 0, terminal ACK, sources and pair released, tree retired.
+36 targets, 454 passed, 0 failed, 0 ignored.
+timegym vmi1227854 job 30150186026140225 exit 0 matched 175 source hashes. Receipt root 25efe6ae8a25c77ab04cc24363255d32b1fbddb1e3f36e6e6d4b78a48b10312d
+Running unittests src/lib.rs test result: ok. 72 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.13s
+Running unittests src/bin/fforest-sealer.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running tests/advance_funding_history.rs test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+Running tests/annual_commerce.rs test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+Running tests/annual_env.rs test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+Running tests/bounded_comparison.rs test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+Running tests/commercial_episode_cash.rs test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+Running tests/continuation.rs test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running tests/continuation_execution.rs test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running tests/continuation_requirements.rs test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running tests/continued_advances.rs test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+Running tests/continued_episode_value.rs test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+Running tests/continued_harvest_resources.rs test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running tests/continued_inventory.rs test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+Running tests/continued_inventory_contract.rs test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+Running tests/continued_inventory_harvest.rs test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+Running tests/continued_receivables.rs test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+Running tests/discounted_enclosure.rs test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+Running tests/episode_cash.rs test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+Running tests/episode_value.rs test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+Running tests/fuzz_sealer_wire_decode.rs test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.31s
+Running tests/guarded_episode_value.rs test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+Running tests/harvest_requirements.rs test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+Running tests/harvest_resource_value.rs test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+Running tests/harvest_resources.rs test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+Running tests/micro_basket.rs test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running tests/paired_continued_value.rs test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+Running tests/paired_episode_value.rs test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+Running tests/policy.rs test result: ok. 43 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running tests/resource_feedback.rs test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Running unittests examples/annual_policy.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/bounded_comparison_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/episode_cash.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/micro_basket.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/policy_probe.rs test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests examples/wire_probe.rs test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+cargo run -j 1 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-cli --example episode_value -- --schedule 300 1000 61 61
+RCH vmi1227854 job 30150186026140243 exit 0, terminal ACK, sources and pair released, tree retired.
+datescli2 vmi1227854 job 30150186026140243 exit 0 matched 205 source hashes. Receipt root 50060ba851834134492923f41e9269fbbf276a46b1c7d1e678eb6dcda09c3108
+Compiled example run once per argument list below. 51 invocations. All 14 pre-existing JSON outputs byte identical to job 30150186026140174. Help exit 0. All 18 invalid calls exited 2 with empty stdout.
+Checked all 18 schedule calls including a repeat against an independent Python Decimal calculation at precision 72. Rate r = 1 + bps / 10000. Amounts in whole-property USD cents.
+For each paid lot count 1600 * price / r^(day/365) at its actual payment date. Operating difference is the sum less 700000. Both arms pay carry 35000/r + 35000/r^2.
+For complete sales add [-243000,-178200] / r^2 before taking floor and ceiling of the paired endpoints. Checked operating and total bounds on each arm, both nominal invoices, actual and due dates, payment identity by position, open amounts and withheld totals.
+(no arguments) exit 2 stderr_sha256=a6b07e4d5c7fe2b8153d1495dd36ebe8b960e49b063e7fb02927018b92263334
+--help exit 0 stdout_sha256=a6b07e4d5c7fe2b8153d1495dd36ebe8b960e49b063e7fb02927018b92263334
+--settled 1 exit 0 stdout_sha256=9bade23474a6dc80795d699a56958b9578d89f508053134ef5d63931601b4743
+--settled 218 exit 0 stdout_sha256=f8c6b5656be7e19e6316184785166c416fd562ef3a2982238b7bb80059590425
+--settled 219 exit 0 stdout_sha256=d8d37f295eb37ab86a1f2f0a0b9f25c41a5e8fb3a7e0ccd10b63019863b635ff
+--settled 230 exit 0 stdout_sha256=e75cc01e1a41fc86815379f0484778c17c2c70a3ef09a971fe1795241364d5be
+--settled 274 exit 0 stdout_sha256=390aed45bf3177d78be930972316cb0098c488536081d7da976b4fbc90c2f3f0
+--settled 275 exit 0 stdout_sha256=4923892649627fa1bf729044f6de2811d51b7e666b0ce24c7fe22d135b6e5ce8
+--settled 285 exit 0 stdout_sha256=8d711cb50421b96e22e294acfd8941c6b6427fd68eb8c30bc41c56e0f1ce0e13
+--settled 294 exit 0 stdout_sha256=20a881e8dc6254d09574e1b3c5618c944c1821e44b0a4b6b09ba4fc0737934ef
+--settled 295 exit 0 stdout_sha256=7e5a0998ef251ef433786d6178e1e18938f01639c58f7e38c3687dff494616fa
+--settled 10000 exit 0 stdout_sha256=2ff7d9de17c38b8ce82600f72dfe45312d905bb71763c08284a227fdb12e2ace
+--settled 4294967295 exit 0 stdout_sha256=977a68d469231867860f39b4fcffd91d2be763ab9b27d560d85aecb729551ef9
+--unpaid 10000 exit 0 stdout_sha256=cfe70013873f5818ef32cba6aa2ff49a34219a726dbb26461a4bcf37ab10be0e
+--pending-planting 10000 exit 0 stdout_sha256=ea3ae97b260351a9ef00019df213aebe70064df9502c13f783dc4203d6127e6a
+--settled 230 exit 0 stdout_sha256=e75cc01e1a41fc86815379f0484778c17c2c70a3ef09a971fe1795241364d5be
+--settled exit 2 stderr_sha256=a6b07e4d5c7fe2b8153d1495dd36ebe8b960e49b063e7fb02927018b92263334
+--settled 0 exit 2 stderr_sha256=a6b07e4d5c7fe2b8153d1495dd36ebe8b960e49b063e7fb02927018b92263334
+--unpaid -2 exit 2 stderr_sha256=a6b07e4d5c7fe2b8153d1495dd36ebe8b960e49b063e7fb02927018b92263334
+--settled 1.5 exit 2 stderr_sha256=a6b07e4d5c7fe2b8153d1495dd36ebe8b960e49b063e7fb02927018b92263334
+--settled 4294967296 exit 2 stderr_sha256=a6b07e4d5c7fe2b8153d1495dd36ebe8b960e49b063e7fb02927018b92263334
+--price 300 exit 2 stderr_sha256=a6b07e4d5c7fe2b8153d1495dd36ebe8b960e49b063e7fb02927018b92263334
+--settled 250 oops exit 2 stderr_sha256=a6b07e4d5c7fe2b8153d1495dd36ebe8b960e49b063e7fb02927018b92263334
+--schedule 300 1000 61 61 exit 0 stdout_sha256=7c6914bafa33110a712a927d42310684a16c722011f75ebbc10da61faea6c2ee
+  operating {'lower': 244829, 'upper': 244830} guarded {'lower': 44003, 'upper': 97558} harvest
+--schedule 300 1000 61 730 exit 0 stdout_sha256=80fdd238f1dd517889baecde33f5e9996b264dfd57a83a2ae93618fd83e2330e
+  operating {'lower': 169109, 'upper': 169110} guarded {'lower': -31718, 'upper': 21837} overlap
+--schedule 300 1000 730 61 exit 0 stdout_sha256=5a6088cdda30b96983d2304ec5b76bb7d0cd1334f0901f1ee7495b3b5967c7d4
+  operating {'lower': 169109, 'upper': 169110} guarded {'lower': -31718, 'upper': 21837} overlap
+--schedule 300 1000 730 730 exit 0 stdout_sha256=247db654f2726c66c6f7332d3d68ad26f850aa6986aaa8008e954ce41bebcaee
+  operating {'lower': 93388, 'upper': 93389} guarded {'lower': -107439, 'upper': -53884} hold
+--schedule 300 1000 365 365 exit 0 stdout_sha256=9b2d168782c37a4e1e510ab21816d898485f40a964592478c85865451117377a
+  operating {'lower': 172727, 'upper': 172728} guarded {'lower': -28100, 'upper': 25455} overlap
+--schedule 300 1000 1 730 exit 0 stdout_sha256=f25f6ddd63896562f11a860a0c7259bf864c3e8267b2641afd98e4e56df909b2
+  operating {'lower': 176568, 'upper': 176569} guarded {'lower': -24258, 'upper': 29297} overlap
+--schedule 300 1000 open open exit 0 stdout_sha256=4bd5c55b4c69efdccdea543fdda08eba48b5a89d092a9e8d1f7af6c6a0192a78
+  operating {'lower': -700000, 'upper': -700000} guarded None value_incomplete
+--schedule 300 1000 1 open exit 0 stdout_sha256=813921246cdd274db9a3517bf8a801012ddeb5c11a2ea02c19542c313b883f22
+  operating {'lower': -220126, 'upper': -220125} guarded None value_incomplete
+--schedule 300 1000 open 1 exit 0 stdout_sha256=953f0a22f2d25cdb4709508265ac1e52fe90cde1985e30936d304f1d634a42ac
+  operating {'lower': -220126, 'upper': -220125} guarded None value_incomplete
+--schedule 300 1000 61 730 exit 0 stdout_sha256=80fdd238f1dd517889baecde33f5e9996b264dfd57a83a2ae93618fd83e2330e
+  operating {'lower': 169109, 'upper': 169110} guarded {'lower': -31718, 'upper': 21837} overlap
+--schedule 230 0 61 61 exit 0 stdout_sha256=e5315b9c87d47a41da2bd3957635820c4e5d7aac86a22e0979bc2a1bb306817a
+  operating {'lower': 36000, 'upper': 36000} guarded {'lower': -207000, 'upper': -142200} hold
+--schedule 230 0 1 730 exit 0 stdout_sha256=d08a510876de61f048f037efb4304972be6fb411d34614b6d07374ffd3b9d5de
+  operating {'lower': 36000, 'upper': 36000} guarded {'lower': -207000, 'upper': -142200} hold
+--schedule 10000 0 open open exit 0 stdout_sha256=22d2bb14a537436e96830fdc9e6f8552ba40f6a5f70ee3c1c2b4f497f5599235
+  operating {'lower': -700000, 'upper': -700000} guarded None value_incomplete
+--schedule 10000 0 open 61 exit 0 stdout_sha256=4941686abace5823541e08c2ef26be70a650d62cf1d1c5a182403f05bea6e76b
+  operating {'lower': 15300000, 'upper': 15300000} guarded None value_incomplete
+--schedule 1 1 1 1 exit 0 stdout_sha256=e3d6f0a6b9164b7f856301b6399b187a29d353de5b5f518c5528093a43e3b8f7
+  operating {'lower': -696801, 'upper': -696800} guarded {'lower': -939752, 'upper': -874964} hold
+--schedule 4294967295 10000 1 730 exit 0 stdout_sha256=ff0e424048605ce80101db6d79f0b6ad9e3b9d0f8573d3390cf6b2d3c1c96ab3
+  operating {'lower': 8576896215452, 'upper': 8576896215453} guarded {'lower': 8576896154702, 'upper': 8576896170903} harvest
+--schedule 295 500 31 91 exit 0 stdout_sha256=62f0771f421579cde7015a05c812908663343028837bb9070b5f1c3811a20d40
+  operating {'lower': 236341, 'upper': 236342} guarded {'lower': 15933, 'upper': 74709} harvest
+--schedule 285 525 182 183 exit 0 stdout_sha256=e9eda3331aa584b0b8ffeb4f1b8a9ae3c1438d886ac199b618bab84a7eccec07
+  operating {'lower': 188963, 'upper': 188964} guarded {'lower': -30400, 'upper': 28098} overlap
+--schedule 300 10001 61 61 exit 2 stderr_sha256=a6b07e4d5c7fe2b8153d1495dd36ebe8b960e49b063e7fb02927018b92263334
+--schedule 300 -100 61 61 exit 2 stderr_sha256=a6b07e4d5c7fe2b8153d1495dd36ebe8b960e49b063e7fb02927018b92263334
+--schedule 300 0.5 61 61 exit 2 stderr_sha256=a6b07e4d5c7fe2b8153d1495dd36ebe8b960e49b063e7fb02927018b92263334
+--schedule 300 1000 0 61 exit 2 stderr_sha256=a6b07e4d5c7fe2b8153d1495dd36ebe8b960e49b063e7fb02927018b92263334
+--schedule 300 1000 61 731 exit 2 stderr_sha256=a6b07e4d5c7fe2b8153d1495dd36ebe8b960e49b063e7fb02927018b92263334
+--schedule 300 1000 61 -1 exit 2 stderr_sha256=a6b07e4d5c7fe2b8153d1495dd36ebe8b960e49b063e7fb02927018b92263334
+--schedule 300 1000 bad 1 exit 2 stderr_sha256=a6b07e4d5c7fe2b8153d1495dd36ebe8b960e49b063e7fb02927018b92263334
+--schedule 300 1000 61 exit 2 stderr_sha256=a6b07e4d5c7fe2b8153d1495dd36ebe8b960e49b063e7fb02927018b92263334
+--schedule 300 1000 61 61 61 exit 2 stderr_sha256=a6b07e4d5c7fe2b8153d1495dd36ebe8b960e49b063e7fb02927018b92263334
+--schedule 0 1000 61 61 exit 2 stderr_sha256=a6b07e4d5c7fe2b8153d1495dd36ebe8b960e49b063e7fb02927018b92263334
+Synthetic single-episode discovery only. No calibration, late penalty model, live network market, sealed promotion, or M1 completion.

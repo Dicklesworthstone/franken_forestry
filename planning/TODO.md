@@ -3,6 +3,46 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Payment dates and the harvest decision on 2026-12-12
+
+- [x] Recheck the graph at `ca7c205`. No ready issues or cycles. Trace existing
+  annual cash dates, contract settlement, the frozen table and paired discounting.
+- [x] **ff-bd-021-6mo** Check live retrieval and lift replay on RCH.
+  Job `30150186026140217` verified both live pins with zero unchecked.
+  On `ca7c205`, the first fixture run in `30150186026140256` reached workspace
+  testing after all 22 checks including lift replay passed. This is progress
+  on the earlier snapshot. The owner setup and actual two-host run remain open.
+- [x] **ff-wp-00-a5b.4** Check the two host roles when comparing CI receipts.
+  - [x] Exercise the compiled comparator with real notes, including two reruns
+    from one host, two local hosts, a registered pair and a different revision.
+    Job `30150186026140265` on the original code accepted the same host twice.
+  - [x] Use the host registry in the named commit. Share commit, tree, lock
+    and internal consistency checks with the first-parent verifier.
+  - [x] Test inconsistent receipts. Keep output hashes diagnostic and the
+    independent single-receipt pre-receive rule intact.
+  - [x] Document the comparison boundary and retain positive and negative results.
+    On `684f0f1`, job `30150186026140271` passed 39 CI unit tests and the compiled
+    comparator test. [Retained output](../docs/delivery/artifacts/47c7d5611e151461aa20c4004b5eece2c268791e884bdc9db724389cf1e3fe6f).
+- [x] **ff-wp-07-i05.2** Let the operator supply a settlement day per lot.
+  - [x] Preserve original quotes, obligations, due dates and default output.
+  - [x] Send each distinct settlement through the corresponding contract.
+  - [x] Share the annual discount basis with both arms and the frozen model.
+  - [x] Check a timing reversal, a split settlement and a single unpaid balance.
+    At 300 cents per tonne and 10%, harvesting leads by $440.03–$975.58 with
+    payment on day 61. Holding leads by $538.84–$1,074.39 on day 730.
+  - [x] Exercise input boundaries, help and unsuccessful invocations.
+  - [x] Recompute cash and paired bounds independently from the dates. Job
+    `30150186026140228` exposed an extra cent from subtracting rounded intervals.
+    Net the dated cash lines before rounding. Keep the original assertion.
+  - [x] Recheck downstream tests and deterministic JSON on `1ccb8fc`. All 454 gym
+    tests, eight example tests and 51 CLI calls passed. A separate 72-digit
+    decimal calculation checked all 18 schedules. All 14 earlier data calls
+    matched byte for byte.
+  - [x] Document the command and limits. [Retained results](../docs/delivery/artifacts/e6d80483a477a288c2d8204c6231a6c267b3138ebcc53c0054759daa7fa692da).
+- [x] Verify both BLAKE3 receipts and the graph. B3 checked 695 issues with
+  zero problems. 77 closed, 614 open, three in progress, one blocked, zero
+  ready, zero cycles. The generated planning table was left untouched.
+
 ## Preserve the source receipt after the 519 probe on 2026-12-12
 
 - [x] **ff-wp-00-a5b.3** Clean up only the probe's own temporary repository.

@@ -1,0 +1,60 @@
+ff-wp-00-a5b.4 Compare actual registered host roles and bind both receipts to the requested revision.
+Sources 684f0f1aaefee74f023bdee20f6e9cf179c77b41 tested as exact overlays on ca7c205.
+sha256 dd2d742a4b7ff1fdc67c243cc2c37610e81534b0e0ed02c90ac1c06560922976 crates/xtask/tests/ci_e2e.rs
+sha256 d25768be51a8e294f3180fac4be75abd308dd65934e5fe61d6a6fedd9a294424 crates/xtask/src/ci.rs
+sha256 45f2108a062fae06ac9e35e0990a887c2a8c2387b1568317e84e94116f96c8e9 crates/xtask/src/ci/tests.rs
+Original implementation with the new command regression only.
+cargo test -j 2 --locked --config profile.dev.package.xtask.opt-level=0 --config profile.test.debug=0 --config profile.test.incremental=false -p xtask --test ci_e2e -- compare_requires_registered_local_and_build_receipts_for_the_named_commit --exact --nocapture
+RCH ovh-a job 30150186026140265 exit 101, terminal ACK, sources and pair released, tree retired.
+1 targets, 0 passed, 1 failed, 0 ignored.
+roledemo2 ovh-a job 30150186026140265 exit 101 matched 1 source hashes. Receipt root 2e3f1eaef5e2c8e24887801687e5d19cede70a9a4cb4eeec0dcf4379340dd535
+Two notes for the same local host compared successfully (observed 0, required 8).
+After repair. RCH ran each test binary with a private temporary directory.
+cargo test -j 2 --locked --config profile.dev.package.xtask.opt-level=0 --config profile.test.debug=0 --config profile.test.incremental=false -p xtask --lib --test ci_e2e -- ci::tests:: compare_requires_registered --test-threads 2
+RCH vmi1227854 job 30150186026140271 exit 0, terminal ACK, sources and pair released, tree retired.
+2 targets, 40 passed, 0 failed, 0 ignored.
+roleall2 vmi1227854 job 30150186026140271 exit 0 matched 4 source hashes. Receipt root b04bee85ef282ec9fc84ead68b0e8aa22a966ab8f81b8935351fd46265fdc290
+test ci::tests::check_artifacts_is_a_step ... ok
+test ci::tests::canonical_build_args_drop_debug_info_and_incremental_state ... ok
+test ci::tests::closure_timing_rfc3339_utc_z ... ok
+test ci::tests::clean_fixture_exits_0 ... ok
+test ci::tests::dirty_receipt_rejected_240 ... ok
+test ci::tests::dirty_tree_refuses_240 ... ok
+test ci::tests::every_step_runs_after_failure ... ok
+test ci::tests::exit_is_first_failing_steps_exit ... ok
+test ci::tests::consecutive_runs_identical_but_host_and_timings ... ok
+test ci::tests::exit_never_1 ... ok
+test ci::tests::github_workflows_planted_fails_523 ... ok
+test ci::tests::host_os_mismatch_refuses_240 ... ok
+test ci::tests::host_arch_mismatch_refuses_240 ... ok
+test ci::tests::malformed_notes_refuse_to_decode ... ok
+test ci::tests::missing_fforest_host_env_refuses_240 ... ok
+test ci::tests::receipt_p8_ndjson_lines ... ok
+test ci::tests::receipt_written_as_git_note_refs_notes_fforest_ci ... ok
+test ci::tests::registered_later_step_takes_bead_position ... ok
+test ci::tests::repository_has_no_github_workflows ... ok
+test ci::tests::schedule_is_not_a_step ... ok
+test ci::tests::step_order_matches_31_10 ... ok
+test ci::tests::step_that_dirties_the_checkout_leaves_no_receipt ... ok
+test ci::tests::receipts_agree_except_host_and_timings ... ok
+test ci::tests::union_merged_notes_decode ... ok
+test ci::tests::unregistered_host_refuses_240 ... ok
+test ci::tests::verify_receipt_checks_first_parent_only ... ok
+test ci::tests::verify_receipt_accepts_passing_chain ... ok
+test ci::tests::verify_receipt_failing_receipt_with_other_xtask_refuses_240 ... ok
+test ci::tests::verify_receipt_failing_receipt_refuses_240 ... ok
+test ci::tests::verify_receipt_missing_note_refuses_240 ... ok
+test ci::tests::verify_receipt_other_platform_is_not_rederived ... ok
+test ci::tests::verify_receipt_other_toolchain_is_not_counted ... ok
+test ci::tests::verify_receipt_rebuild_failure_is_not_counted ... ok
+test ci::tests::verify_receipt_rebuilds_once_per_commit ... ok
+test ci::tests::verify_receipt_requires_a_run_with_distinct_steps_and_matching_timings ... ok
+test ci::tests::verify_receipt_wrong_tree_refuses_240 ... ok
+test ci::tests::verify_receipt_unregistered_host_refuses_240 ... ok
+test ci::tests::verify_receipt_xtask_digest_mismatch_refuses_240 ... ok
+test ci::tests::xtask_digest_is_running_binary ... ok
+test compare_requires_registered_local_and_build_receipts_for_the_named_commit ... ok
+test result: ok. 39 passed; 0 failed; 0 ignored; 0 measured; 1116 filtered out; finished in 11.45s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.54s
+The command test writes fixture notes to a private Git repository and calls the compiled xtask. Repeated local, local-local, unknown, build-build and another commit with the same tree refused 240. A registered local/build pair plus a rerun passed with different output digests and an empty working registry.
+Single-host first-parent approval remains distinct. No production hosts added, real dsr pair, full CI rerun of this change or milestone credit.

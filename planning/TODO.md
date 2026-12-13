@@ -3,6 +3,43 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Haul the guarded harvest on 2026-12-12
+
+- [x] At `c61d033`, confirm zero ready tasks and no dependency cycle.
+  Open **ff-wp-07-i05.4** in progress. The episode delivers both lots in
+  full without consulting the existing whole-trip capacity calculation.
+  - [x] Reproduce the missing option and capture seven existing scenarios.
+    Job `30150186026140631` got exit 2 with empty stdout for `--fleet`.
+  - [x] Share one truck shift across actual commercial lots. Preserve the
+    green-tonne basis, original harvest and explicit whole-trip assumptions.
+  - [x] Split the load at the capacity limit. Keep the remainder in
+    custody with its original cut date and exclude it from invoices.
+  - [x] Reuse payment dates, the guarded score and its incomplete-value
+    rule. Report the unused capacity and actual delivered and unsold totals.
+  - [x] Test the one-minute queue boundary, both split positions, one
+    exact lot, no trucks, infeasible trips, late and open invoices, invalid
+    inputs and nonbinding parity. At `5dd82de` jobs `30150186026140636`
+    and `30150186026140642` passed 137 gym and 14 example tests.
+  - [x] At `2ebd114` verify the delivery event and its original cohort
+    before applying a payment date. Keep the full-sale custody check.
+  - [x] Rerun with the truck, custody and delivery-invoicing suites. Job
+    `30150186026140649` passed all 197 tests across 15 targets, none
+    ignored. This count includes the earlier 151 tests.
+  - [x] Recheck the compiled example with integer trips and decimal cash.
+    Job `30150186026140651` matched 22 distinct cases, one exact repeat,
+    11 refusals and all seven previous output hashes. At 43 trucks, a
+    queue increase from 10 to 11 minutes left 1,050 tonnes at the landing
+    and reduced nominal paid receipts from $9,600 to $6,450. No winner.
+  - [x] Compare 355 input hashes on each final job plus the replay script
+    on the second. Confirm both terminal acknowledgements and releases.
+  - [x] Document usage and limits in the README, CLI contract and changelog.
+  - [x] Close **ff-wp-07-i05.4** with the [results and replay scripts](../docs/delivery/artifacts/5df06a878ebfdb66af83f345e223bde9d30675450dfe1f2226117207d2af2f4e).
+    B3 found no problems in 703 issues, 682 tasks and 624 original plan
+    items. 85 closed, 614 open, three active and one blocked. No ready
+    tasks or cycles. All 597 unfinished tasks trace to BD-021, BD-115,
+    BD-444 or `ff-wp-00-a5b.1`. Their prerequisites are unchanged.
+  - [ ] Run the 21 static checks on the committed changes.
+
 ## Value the timber left after each prescription on 2026-12-12
 
 - [x] Recheck `6e371db`. No ready tasks or cycles. Trace the last volume
@@ -1403,15 +1440,15 @@ checkout. The isolated worker needed its own history and a private index.
   requires the old text)
 - [x] Repaired on main (d8e0da7): check_contracts_e2e counts the inventory; three planted negatives add their
   dependency under the existing [dependencies]
-- [ ] Still failing on main, not from the lead's beads: `cargo clippy -p fforest-core --all-targets -- -D warnings`
-  (69 lints in units/, money/, time/, snapshot.rs); e2e/workspace_skeleton.sh `placeholders` step (expects BD-001's
-  dependency-free skeleton; real crates now have [dependencies] and fforest-cli a [[bin]])
-- [ ] Owner: register two `registries/hosts.toml` rows for `xtask ci` (local and build host, same os/arch so the
+- [x] The original core Clippy and BD-001 placeholder failures were addressed
+  by `2ea8721` in **ff-0r08**. The [skeleton run](../docs/delivery/artifacts/0b5e664e859ea2e8ae59504a51eb326c3096434e01723da3e22ea39d23e11e64)
+  includes a passing `placeholders` step. This is historical evidence.
+- [ ] Owner: register a build host alongside `mac-arm64-01` for `xtask ci` (same os/arch so the
   xtask digests can agree) and add the franken_forestry entry from docs/delivery/ci_dsr.md to ~/.config/dsr/repos.yaml
 - [ ] Owner: fill `registries/schedule.toml` (seed, rework_q, default_p90, caps.agent, caps.specialist) before the
   first schedule report (B3D-WP-00-27)
-- [ ] Owner: add a `registries/hosts.toml` row: `xtask substrate-probe --host <id>` (and BD-027's first quarterly
-  drift record) refuses every host until one exists; the real lock has no git rows yet, so the probe observes 0 moves
+- [x] Register the local host for `xtask substrate-probe`. Commit `0fbfebe`
+  added `mac-arm64-01` in `registries/hosts.toml`.
 - [ ] Owner: FF-SIM-00/FF-FA-00 need real commit+tree ids with a pushed ref or a bundle under docs/delivery/bundles/
   before check-pins can verify them (today they carry no git pin); FF-NIX-00/FF-ED25519-00 rows must exist before any
   nix or ed25519* dependency lands (check-pins refuses one with no row)
@@ -1429,7 +1466,7 @@ checkout. The isolated worker needed its own history and a private index.
 
 - [ ] Push to origin after each bead or small group of beads (Landing the Plane)
 - [ ] Update CHANGELOG.md when M0 capabilities land, not on every commit
-- [ ] README status banner: change "no code exists" once real crates have content
+- [x] Update the README status banner to describe M0 foundations (`72d1d53`).
 
 ## Owner items (the user's to decide)
 

@@ -1,0 +1,202 @@
+ff-wp-07-i05.4. Limit sales to the size of one synthetic truck shift.
+Baseline c61d03345ae67e2ef568ad4b666a57466db3bf67. Runner success requires the old binary to refuse --fleet.
+cargo run -j 1 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-fleet-base.py"]' -p fforest-cli --example episode_value -- --fleet 300 43 11 1000 61 61
+RCH ts1 job 30150186026140631 exit 0, terminal ACK, sources and pair released, tree retired.
+fleetbase ts1 job 30150186026140631 exit 0 matched 1 source hashes. Receipt root 2a6b92d1c9cd8e55591cae2af934ef83de37dbf51df1e45b7fa9cfec81122945
+LEGACY --settled 230 e75cc01e1a41fc86815379f0484778c17c2c70a3ef09a971fe1795241364d5be
+LEGACY --unpaid 10000 cfe70013873f5818ef32cba6aa2ff49a34219a726dbb26461a4bcf37ab10be0e
+LEGACY --pending-planting 10000 ea3ae97b260351a9ef00019df213aebe70064df9502c13f783dc4203d6127e6a
+LEGACY --schedule 300 1000 61 61 7c6914bafa33110a712a927d42310684a16c722011f75ebbc10da61faea6c2ee
+LEGACY --schedule 300 500 open 730 eca0f25ba46b03ee47ff16bde89c50973bcddcae9d17fc7c744142c7e6621826
+LEGACY --impact 300 25600 1000 61 61 d6cf8b666cf3a0717fdc1f2c294e1d6cef690ae1126d679905514927040229be
+LEGACY --impact 230 100 0 open 61 f325da7489b594f7319975b0c0be8cb829e5a122ab757bf926a3dca9b78ca071
+FLEET BEFORE 2 0 b'episode_value MODE CENTS_PER_TONNE'
+First integration on the baseline with Rust overlays. These two runs overlap the final tests.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-gym --test advance_funding_history --test continued_advances --test continued_episode_value --test continued_inventory --test continued_inventory_contract --test continued_inventory_harvest --test continued_receivables --test guarded_episode_value --test harvest_resource_value --test paired_continued_value --test paired_episode_value --no-fail-fast -- --test-threads 2
+RCH ts1 job 30150186026140636 exit 0, terminal ACK, sources and pair released, tree retired.
+11 targets, 137 passed, 0 failed, 0 ignored.
+fleetgym ts1 job 30150186026140636 exit 0 matched 1 source hashes. Receipt root 2c4fd5d791d0be6bb8eb18f1033872f72171d660a19637ff383ce56969427169
+Confirmed guarded.rs at 5dd82deb1128c49890ffd92c7a65c5653a8cd992 before the extra delivery checks.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --example episode_value -- --test-threads 2 --nocapture
+RCH ts1 job 30150186026140642 exit 0, terminal ACK, sources and pair released, tree retired.
+1 targets, 14 passed, 0 failed, 0 ignored.
+fleettest ts1 job 30150186026140642 exit 0 matched 3 source hashes. Receipt root c3d6ff9b65fcc1a5d5508a52c0fc583aa6999c6e9572fb42ed4e4ba0f3298106
+Confirmed guarded.rs at 5dd82deb1128c49890ffd92c7a65c5653a8cd992 before the extra delivery checks.
+Final source 2ebd114e03489db870e02ea247d359286047dd3b.
+sha256 bd62a78f8707d5b94b3873cfb6fc0e2e18a35d690cad05328437a972462e200d crates/fforest-gym/examples/episode_cash/guarded.rs
+sha256 6859470ec4f7ad239f7c7770c095544b4d8d7ed22710168c68f273b4c31210b3 crates/fforest-cli/examples/episode_value.rs
+sha256 a7a0dfe19ceedcbf658870380d97a4d9047af61793f0f0af09d0f9f48b00c898 crates/fforest-cli/examples/episode_value/fleet.rs
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-gym -p fforest-cli -p fforest-market --example episode_value --test truck_capacity --test delivery_invoicing --test harvest_custody --test advance_funding_history --test continued_advances --test continued_episode_value --test continued_inventory --test continued_inventory_contract --test continued_inventory_harvest --test continued_receivables --test guarded_episode_value --test harvest_resource_value --test paired_continued_value --test paired_episode_value --no-fail-fast -- --test-threads 2
+RCH trj job 30150186026140649 exit 0, terminal ACK, sources and pair released, tree retired.
+15 targets, 197 passed, 0 failed, 0 ignored.
+fleetall trj job 30150186026140649 exit 0 matched 355 source hashes. Receipt root 32737d429fd65fe5264b2c8ed965cb327bc65265b46255f3d5531f4222348b8b
+Running unittests examples/episode_value.rs test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+Running tests/advance_funding_history.rs test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+Running tests/continued_advances.rs test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+Running tests/continued_episode_value.rs test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+Running tests/continued_inventory.rs test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+Running tests/continued_inventory_contract.rs test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+Running tests/continued_inventory_harvest.rs test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+Running tests/continued_receivables.rs test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+Running tests/guarded_episode_value.rs test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+Running tests/harvest_resource_value.rs test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+Running tests/paired_continued_value.rs test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+Running tests/paired_episode_value.rs test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+Running tests/delivery_invoicing.rs test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+Running tests/harvest_custody.rs test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+Running tests/truck_capacity.rs test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test tests::both_sales_settle_but_retained_forest_reverses_the_cash_ranking ... ok
+test tests::a_truck_slot_never_creates_an_invoice_for_undelivered_wood ... ok
+test tests::changing_payment_time_keeps_the_same_physical_replay ... ok
+test tests::explicit_zero_rate_reproduces_each_original_report ... ok
+test tests::late_and_open_payments_do_not_remove_wood_from_the_basket ... ok
+test tests::impact_reverses_the_decision_through_both_actual_invoices ... ok
+test tests::one_more_queue_minute_can_strand_part_of_the_second_lot ... ok
+test tests::overdue_invoices_do_not_become_cash ... ok
+test tests::one_open_invoice_withholds_the_pair_in_either_position ... ok
+test tests::price_floor_and_half_cent_do_not_create_a_paid_sale ... ok
+test tests::providing_for_an_open_duty_does_not_satisfy_it ... ok
+test tests::require_one_mode_and_one_positive_whole_cent_quote ... ok
+test tests::price_changes_the_ranking_with_fixed_policies_stock_and_hold_value ... ok
+test tests::settlement_dates_alone_can_reverse_the_guarded_decision ... ok
+cargo run -j 1 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-fleet-verify.py"]' -p fforest-cli --example episode_value -- --fleet 300 43 11 1000 61 61
+RCH trj job 30150186026140651 exit 0, terminal ACK, sources and pair released, tree retired.
+fleetexec trj job 30150186026140651 exit 0 matched 356 source hashes. Receipt root b2fe8cf40bc114957e68748336df54c80bcd3565562b2d7935033c7c9e95867f
+Seven previous mode outputs match the baseline SHA-256 values above. Help passed. All invalid invocations exited 2 with empty stdout.
+At $3 per green tonne and 43 trucks the first two runs invoiced 960000 and 645000 nominal cents. Cash below is the discounted harvest minus hold operating difference in cents.
+For each recorded specification check trip count and volume with integer arithmetic and cash with Decimal precision 72. Compare each full delivery directly to --schedule. Verify cut date and ancestry on each remaining lot.
+REFUSED --fleet 0 43 10 1000 61 61
+REFUSED --fleet 300 -1 0 0 1 1
+REFUSED --fleet 300 0 -1 0 1 1
+REFUSED --fleet 300 0 1.5 0 1 1
+REFUSED --fleet 300 0 10 10001 1 1
+REFUSED --fleet 300 1 10 0 0 61
+REFUSED --fleet 300 1 10 0 1 731
+REFUSED --fleet 300 1 10 0 1
+REFUSED --fleet 300 1 10 0 1 61 61
+REFUSED --fleet 300 4294967296 1 0 1 1
+REFUSED --fleet 300 1 4294967296 0 1 1
+FLEET 300 43 10 1000 61 61 trips 3 delivered [1600, 1600] stock [] cash {'lower': 244829, 'upper': 244830} outcome harvest e871221538e3beddd27313309001d89b293c4fbac3fc6333a426470e9c42bac5
+FLEET 300 43 11 1000 61 61 trips 2 delivered [1600, 550] stock [1050] cash {'lower': -65193, 'upper': -65192} outcome value_incomplete f47dce9517d7566d89cdd7266ffd36e49012211470949dc32d89fc8ace0e1583
+FLEET 300 43 11 1000 61 61 trips 2 delivered [1600, 550] stock [1050] cash {'lower': -65193, 'upper': -65192} outcome value_incomplete f47dce9517d7566d89cdd7266ffd36e49012211470949dc32d89fc8ace0e1583
+FLEET 300 43 11 0 61 61 trips 2 delivered [1600, 550] stock [1050] cash {'lower': -55000, 'upper': -55000} outcome value_incomplete b736bc86e312f5c2e6aeea7ac27631fea0bd75009f8512940a05cbb2b7f23013
+FLEET 300 0 10 1000 61 61 trips 3 delivered [0, 0] stock [1600, 1600] cash {'lower': -700000, 'upper': -700000} outcome value_incomplete 171eaf04f41a0ec04e9daab8fe4e9fbcbaeee08e484c3e3a019980ae8c55bb97
+FLEET 300 1 0 0 61 61 trips 3 delivered [75, 0] stock [1525, 1600] cash {'lower': -677500, 'upper': -677500} outcome value_incomplete 9001d82ea122e040a6066f88c67421eb8c40a22ad2bf2c5322ea649564a165ca
+FLEET 300 21 10 0 open 1 trips 3 delivered [1575, 0] stock [25, 1600] cash {'lower': -700000, 'upper': -700000} outcome value_incomplete 95a39022c19b1d9480a8aa35cce1581c072fb0bca89129208caffe082d7cf807
+FLEET 300 22 10 0 61 730 trips 3 delivered [1600, 50] stock [1550] cash {'lower': -205000, 'upper': -205000} outcome value_incomplete 99f11b80b35f2a078eaea0e3e367330ae7f9b4d5cb1ab3c03fedbcb672e817bf
+FLEET 300 32 11 0 61 open trips 2 delivered [1600, 0] stock [1600] cash {'lower': -220000, 'upper': -220000} outcome value_incomplete c048574fe263a629b77ae85f0fc4afb1915b6d3046065835f1e332eebb57cbfb
+FLEET 300 33 11 0 open 730 trips 2 delivered [1600, 50] stock [1550] cash {'lower': -685000, 'upper': -685000} outcome value_incomplete 14d721bbefb20e6b280f42716eec44b1a3d2699eb7dd657076758e0293367f3e
+FLEET 300 33 11 0 61 open trips 2 delivered [1600, 50] stock [1550] cash {'lower': -220000, 'upper': -220000} outcome value_incomplete 02680cb940c19e9c0662c675673a9ed71a46315b8a78ee2f81ae44970cd12c99
+FLEET 300 33 11 1000 730 61 trips 2 delivered [1600, 50] stock [1550] cash {'lower': -288543, 'upper': -288542} outcome value_incomplete e462379036c884623bf7c1f7160d1a0b4369f7e7f151650bcaee46b72e16895c
+FLEET 300 64 90 1000 61 61 trips 2 delivered [1600, 1600] stock [] cash {'lower': 244829, 'upper': 244830} outcome harvest af308f1853c6a5465365ccbcd358a4719c1f2848704f162ec3c7209ccf09d6a3
+FLEET 300 64 91 1000 open 61 trips 1 delivered [1600, 0] stock [1600] cash {'lower': -700000, 'upper': -700000} outcome value_incomplete 776216de529eb8a8bc3b5fe6519a22a21df5fed943868f2b495aa819ba0317c3
+FLEET 300 127 330 1000 61 61 trips 1 delivered [1600, 1575] stock [25] cash {'lower': 237448, 'upper': 237449} outcome value_incomplete 83c0c6e4aeb5aafb66cfc4ca45ab0cb0dc35d92876b61905633bfc20749ca66b
+FLEET 300 128 330 1000 730 730 trips 1 delivered [1600, 1600] stock [] cash {'lower': 93388, 'upper': 93389} outcome hold 425907d04a98cb27f0ef53ef7a398c490780435a74ac9a927530d76b751d9d04
+FLEET 300 128 331 0 61 61 trips 0 delivered [0, 0] stock [1600, 1600] cash {'lower': -700000, 'upper': -700000} outcome value_incomplete 38f8465d4dd49ffd21278143a9ecc49581fbe912ba985759e848d68ca7f1958d
+FLEET 1 4294967295 4294967295 0 61 61 trips 0 delivered [0, 0] stock [1600, 1600] cash {'lower': -700000, 'upper': -700000} outcome value_incomplete b4d0f0e40fbb7bfc7941b26bee9c73ebc9874ff6f812d600385232c2aedc4910
+FLEET 4294967295 4294967295 0 10000 1 730 trips 3 delivered [1600, 1600] stock [] cash {'lower': 8576896215452, 'upper': 8576896215453} outcome harvest 7611528820cae69e2eb665afc456eaf94fd36e57bfa88276641a84f923ca9224
+FLEET 230 43 10 0 61 61 trips 3 delivered [1600, 1600] stock [] cash {'lower': 36000, 'upper': 36000} outcome hold 06841443b37de07a03cc23ca2c0c20844fb33af0ad4dafc1dc5b66dbf2fcc7eb
+FLEET 285 43 10 0 61 61 trips 3 delivered [1600, 1600] stock [] cash {'lower': 212000, 'upper': 212000} outcome overlap 3e094a7fc7c55d00aef79ea5ac95d6576caf4bb58cd5875eeada155e4a6636d1
+FLEET 300 43 10 500 open 730 trips 3 delivered [1600, 1600] stock [] cash {'lower': -264626, 'upper': -264625} outcome value_incomplete 9e3d342afebc7fa1569203a945dc90baeecf067dbe793cc9c2341df379455c14
+FLEET 300 43 10 1000 open open trips 3 delivered [1600, 1600] stock [] cash {'lower': -700000, 'upper': -700000} outcome value_incomplete a992903fe23473697d07c7d3e1563e13a6cefc6569e12bd19dbc6f3d3efb3d72
+VERIFIED 22 distinct fleet inputs and one exact replay
+Solo replay with separate arithmetic. No field dispatch, fleet calibration, real payload authority, incremental freight cost or sealed performance test.
+For replay save the corresponding runner at its relative path and use the cargo run command above on the indicated Linux source revision.
+----- e2e/logs/tracker/ff-fleet-base.py -----
+from pathlib import Path
+import sys,subprocess,hashlib,json
+exe=str(Path(sys.argv[1]).resolve())
+def execute(args):
+    return subprocess.run([exe,*args.split()],capture_output=True)
+for s in ['--settled 230','--unpaid 10000','--pending-planting 10000','--schedule 300 1000 61 61','--schedule 300 500 open 730','--impact 300 25600 1000 61 61','--impact 230 100 0 open 61']:
+    p=execute(s)
+    assert p.returncode==0,(s,p.stderr[:100])
+    print('LEGACY',s,hashlib.sha256(p.stdout).hexdigest(),flush=True)
+p=execute('--fleet 300 43 11 1000 61 61')
+print('FLEET BEFORE',p.returncode,len(p.stdout),p.stderr.splitlines()[0][:90],flush=True)
+assert p.returncode==2 and not p.stdout
+----- e2e/logs/tracker/ff-fleet-verify.py -----
+"""Independent fleet arithmetic for the compiled episode example. Pass the binary as argv[1]."""
+from decimal import Decimal as D, getcontext, ROUND_FLOOR, ROUND_CEILING
+from datetime import datetime, timezone
+import sys, json, hashlib, subprocess
+getcontext().prec=72
+def run(args,expected=0):
+    p=subprocess.run([sys.argv[1],*args.split()],capture_output=True)
+    assert p.returncode==expected,(args,p.returncode,p.stderr[:360])
+    if expected:
+        assert not p.stdout and b"--fleet" in p.stderr
+        print("REFUSED",args,flush=True)
+    else:
+        assert not p.stderr,(args,p.stderr[:130])
+    return p.stdout
+def bounds(low,high=None):
+    if high is None:high=low
+    return dict(lower=int(low.to_integral_value(rounding=ROUND_FLOOR)),upper=int(high.to_integral_value(rounding=ROUND_CEILING)))
+def digest(data):return hashlib.sha256(data).hexdigest()
+def at(day):
+    return int(datetime(2029,1,1,tzinfo=timezone.utc).timestamp())*1000000+int(day)*86400000000
+for s in ['--settled 230','--unpaid 10000','--pending-planting 10000','--schedule 300 1000 61 61','--schedule 300 500 open 730','--impact 300 25600 1000 61 61','--impact 230 100 0 open 61']:
+    print('LEGACY',s,digest(run(s)),flush=True)
+assert b'--fleet' in run('--help')
+for bad in ['0 43 10 1000 61 61','300 -1 0 0 1 1','300 0 -1 0 1 1','300 0 1.5 0 1 1',
+ '300 0 10 10001 1 1','300 1 10 0 0 61','300 1 10 0 1 731','300 1 10 0 1',
+ '300 1 10 0 1 61 61','300 4294967296 1 0 1 1','300 1 4294967296 0 1 1']:
+    run('--fleet '+bad,2)
+seen={}
+custody={}
+for spec in [
+ '300 43 10 1000 61 61','300 43 11 1000 61 61','300 43 11 1000 61 61','300 43 11 0 61 61',
+ '300 0 10 1000 61 61','300 1 0 0 61 61','300 21 10 0 open 1','300 22 10 0 61 730',
+ '300 32 11 0 61 open','300 33 11 0 open 730','300 33 11 0 61 open','300 33 11 1000 730 61',
+ '300 64 90 1000 61 61','300 64 91 1000 open 61','300 127 330 1000 61 61','300 128 330 1000 730 730',
+ '300 128 331 0 61 61','1 4294967295 4294967295 0 61 61','4294967295 4294967295 0 10000 1 730',
+ '230 43 10 0 61 61','285 43 10 0 61 61','300 43 10 500 open 730','300 43 10 1000 open open']:
+    raw=run('--fleet '+spec)
+    assert seen.setdefault(spec,raw)==raw
+    data=json.loads(raw)
+    x=data['haul']
+    c=data['comparison']
+    p,trucks,queue,bps,d1,d2=spec.split()
+    p,trucks,queue,bps=map(int,[p,trucks,queue,bps])
+    trips=480//(120+30+queue)
+    limit=trucks*trips*25
+    shipped=min(limit,3200)
+    minimum=None if not trips else (3200+trips*25-1)//(trips*25)
+    assert x['trips_per_truck']==trips and x['minimum_trucks_for_cut']==minimum
+    assert x['capacity_tonnes']==limit and x['unused_tonnes']==limit-shipped
+    assert x['commercial_tonnes']==3200 and x['delivered_tonnes']==shipped and x['unsold_tonnes']==3200-shipped
+    assert custody.setdefault(shipped,x['custody'])==x['custody']
+    assert len(set(custody.values()))==len(custody)
+    parts=[min(1600,shipped),max(0,shipped-1600)]
+    stock=sorted(1600-n for n in parts if n!=1600)
+    assert sorted(l['tonnes'] for l in x['on_hand'])==stock
+    assert all(l['cut_at']==at(0) and ((l['origin']==l['lot'])==(l['tonnes']==1600)) for l in x['on_hand'])
+    assert c['harvest']['unsold_lots']==len(stock)
+    assert len(c['sales'])==sum(n>0 for n in parts)
+    assert c['harvest']['open_invoices']==sum(n>0 and day=='open' for n,day in zip(parts,[d1,d2]))
+    receipts=D(0)
+    r=1+D(bps)/10000
+    for row,n,day in zip(c['sales'],parts,[d1,d2]):
+        assert row['tonnes']==n and row['invoiced_cents']==n*p
+        assert row['issued_at']==at(1) and row['due_at']==at(61)
+        assert row['paid_at']==(None if day=='open' else at(day))
+        assert row['received_cents']==(0 if day=='open' else n*p)
+        assert row['open_cents']==(n*p if day=='open' else 0)
+        if day!='open':receipts+=D(n*p)/r**(D(day)/365)
+    cash=receipts-700000
+    carry=D(35000)/r+D(35000)/r**2
+    assert c['operating_difference_cents']==bounds(cash), (spec,c['operating_difference_cents'],bounds(cash))
+    assert c['harvest']['operating_cents']==bounds(cash-carry)
+    assert c['hold']['operating_cents']==bounds(-carry)
+    if shipped==3200:
+        assert c==json.loads(run(f'--schedule {p} {bps} {d1} {d2}'))
+    if stock or 'open' in (d1,d2):
+        assert c['guarded_difference_cents'] is None and c['harvest']['total_cents'] is None
+        assert c['outcome']=='value_incomplete'
+    else:
+        interval=bounds(cash-D(243000)/r**2,cash-D(178200)/r**2)
+        assert c['guarded_difference_cents']==interval
+        assert c['outcome']==('harvest' if interval['lower']>0 else 'hold' if interval['upper']<0 else 'overlap')
+    print('FLEET',spec,'trips',trips,'delivered',parts,'stock',stock,'cash',bounds(cash),'outcome',c['outcome'],digest(raw),flush=True)
+print('VERIFIED',len(seen),'distinct fleet inputs and one exact replay',flush=True)

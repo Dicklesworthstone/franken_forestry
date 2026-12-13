@@ -39,6 +39,14 @@ subsequent entries track implementation commits on `main` (there are no versione
 
 ## Unreleased
 
+### Truck capacity and harvest receipts (2026-12-12)
+
+The [episode example](README.md#can-the-trucks-deliver-the-whole-cut)
+now accepts `--fleet`. A single shift limits how much of the two lots reaches
+the mill. Only accepted loads earn an invoice. Unshipped wood keeps its
+original cut date, and the comparison withholds a winner while that wood
+has no assigned value. The example keeps freight costs fixed.
+
 ### Comparing saved Sim stands (2026-12-12)
 
 The [stand example](README.md#what-is-the-remaining-stand-worth) can value the

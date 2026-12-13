@@ -780,3 +780,59 @@ fn neither_arm_can_borrow_a_guarded_report_while_omitting_its_actual_source_hist
         }
     });
 }
+
+fn continued_design(run: &ContinuedRun, value: &PairedContinuedEpisodeValue) -> (fforest_gym::score::BoundedMean, fforest_gym::score::EpisodeRoster) {
+    use fforest_gym::score::*;
+    let draw = EpisodePair::Continued(value).draw().unwrap();
+    let roster = EpisodeRoster::new(&report_ctl(2029), value.coordinate(), &[draw]).unwrap();
+    let market = &run.base.market;
+    let spec = BoundedMeanSpec {
+        task: id(220), candidate: value.candidate().source().policy(),
+        comparator: value.comparator().source().policy(), condition: id(221),
+        scorer: roster.digest(), generator: id(222), pre_admission_history: id(223),
+        frozen_at: at(2029), coordinate: value.coordinate().clone(),
+        support: ScoreEnclosure { lower: market.money(-50_000_000), upper: market.money(50_000_000) },
+        threshold: market.money(0), clusters: 1,
+    };
+    let review = ReviewedSupport { statement: spec.statement_digest().unwrap(), artifact: id(224) };
+    let design = check_bounded_mean(&spec, &AlphaSpending { ledger: id(225), total: Ratio::new(1, 20).unwrap(), index: 1 }, Some(&review), &market.bases, &market.currencies, 96, DEFAULT_WORK_LIMIT).unwrap();
+    (design, roster)
+}
+
+#[test]
+fn continued_roster_uses_the_original_policies_and_final_handoff_bounds() {
+    use fforest_core::money::wide::WideFrac;
+    use fforest_gym::score::EpisodePair;
+    let cut = ContinuedRun::new(Options { cut: true, source_plant: true, ..Options::default() });
+    let hold = ContinuedRun::new(Options::default());
+    let valuation = frozen(&cut.base, 0, 400, true);
+    let value = pair(&cut, &hold, &valuation, &report_ctl(2033), true).unwrap();
+    let (design, roster) = continued_design(&cut, &value);
+    let observations = [EpisodePair::Continued(&value)];
+    let comparison = design.evaluate_episodes(&report_ctl(2033), &roster, &observations, DEFAULT_WORK_LIMIT).unwrap();
+    assert!(comparison.gaps().is_empty());
+    let report = comparison.qualified().unwrap();
+    assert_eq!(report.drawn_clusters(), 1);
+    let (lower, upper) = bounds(&value);
+    assert_eq!(upper - lower, 1_600);
+    let means = report.numerical().unwrap().bounds().unwrap();
+    assert_eq!(means.mean_lower, WideFrac::integer(lower));
+    assert_eq!(means.mean_upper, WideFrac::integer(upper));
+    let reversed = pair(&hold, &cut, &valuation, &report_ctl(2033), true).unwrap();
+    assert!(design.evaluate_episodes(&report_ctl(2033), &roster, &[EpisodePair::Continued(&reversed)], DEFAULT_WORK_LIMIT).is_err());
+    assert!(design.evaluate_episodes(&report_ctl(2032), &roster, &observations, DEFAULT_WORK_LIMIT).is_err());
+}
+
+#[test]
+fn continued_roster_withholds_the_mean_for_a_priced_unfulfilled_duty() {
+    use fforest_gym::score::EpisodePair;
+    let cut = ContinuedRun::new(Options { cut: true, end_year: 2032, ..Options::default() });
+    let hold = ContinuedRun::new(Options { end_year: 2032, ..Options::default() });
+    let value = pair(&cut, &hold, &cut.frozen(0, true), &report_ctl(2032), true).unwrap();
+    assert!(value.contrast().is_some());
+    assert!(value.compliant_contrast().is_none());
+    let (design, roster) = continued_design(&cut, &value);
+    let comparison = design.evaluate_episodes(&report_ctl(2032), &roster, &[EpisodePair::Continued(&value)], DEFAULT_WORK_LIMIT).unwrap();
+    assert!(comparison.qualified().is_none());
+    assert_eq!(comparison.gaps().len(), 1);
+}

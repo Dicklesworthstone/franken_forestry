@@ -116,6 +116,30 @@ The complete report's digest is the FMT-CAS-1 root of its canonical P-8 bytes.
 The object carries `kind = FixedRosterReport`, `version = 1`, and the checked
 design's allocation by reference.
 
+### Comparing guarded forest episodes
+
+For supplied experiments the driver freezes an ordered `EpisodeRoster` and uses
+its digest as `BoundedMeanSpec.scorer` before support review. The coordinate
+identifies the aggregate endpoint. Each row pins the original world/draw
+identity, physical and model conditioning, source harvest rules and the exact
+draw-specific terminal valuation rule. The driver supplies these commitments
+and their interpretation. A reference pair can reproduce them with
+`EpisodePair::draw`. Reconstructing a roster from observations alone gives
+no evidence of advance commitment or independent sampling.
+
+`BoundedMean::evaluate_episodes` accepts actual original or continued pairs in
+draw order. For a continuation it checks the original policies and uses the
+final report time. It derives both monetary endpoints from the guarded
+contrast. Missing value or unmet duties on either arm retain the offending
+ordinals and withhold the estimate across the full roster. An unguarded pair,
+changed conditions or a duplicate or substituted draw refuses 612. A complete
+roster uses the same outward bounds and support checks as `evaluate_outcomes`.
+The adapter charges one additional solver iteration per draw and passes on the
+remaining budget. Roster construction separately costs one iteration per draw.
+The comparison binds the reviewed design, ordered pair digests, coverage
+statuses and any numerical roster report in canonical bytes. This operation
+neither admits a sealed campaign nor issues a promotion.
+
 ### Resources, records and reproducibility
 
 The supported ceilings are 100,000 clusters, 1,024 required comparisons, 32-byte

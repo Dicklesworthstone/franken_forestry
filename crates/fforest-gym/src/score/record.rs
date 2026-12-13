@@ -34,7 +34,7 @@ fn normalization(value: ScoreNormalization) -> &'static str {
         ScoreNormalization::PerFullyDilutedShare => "PerFullyDilutedShare",
     }
 }
-fn coordinate(value: &ScoreCoordinate) -> Value {
+pub(super) fn coordinate(value: &ScoreCoordinate) -> Value {
     obj([
         ("unit", value.unit.to_value()),
         ("scale", Value::Int(value.scale.into())),

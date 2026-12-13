@@ -43,6 +43,10 @@ enum ArmValue {
     Plain(Box<EpisodeValueReport>),
     Guarded(Box<GuardedEpisodeValue>),
 }
+pub(super) fn rules_digest(audit: &RequirementAudit) -> Result<Digest32, TerminalError> {
+    record::digest("SuppliedPairedRequirements", record::requirements(audit.rules()))
+}
+
 impl ArmValue {
     fn value(&self) -> &EpisodeValueReport {
         match self {
@@ -61,6 +65,7 @@ impl ArmValue {
 /// Constructor-private pairing of recomputed episodes and their exact inputs.
 #[derive(Debug)]
 pub struct PairedEpisodeValue {
+    pub(in crate::score) rules_digest: Option<Digest32>,
     frozen: Digest32,
     conditions: Digest32,
     candidate: ArmValue,
@@ -589,6 +594,7 @@ fn join_pair<C: Clone, B: Clone>(
     };
     meter.checkpoint()?;
     let mut report = PairedEpisodeValue {
+        rules_digest: candidate.requirements().map(rules_digest).transpose()?,
         frozen: frozen.digest(),
         conditions,
         candidate,

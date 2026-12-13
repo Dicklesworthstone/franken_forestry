@@ -175,6 +175,9 @@ pub struct TerminalInventory {
 
 #[derive(Debug)]
 pub struct OperatingCashReport {
+    pub(super) world: WorldKind,
+    pub(super) draw: ScenarioDrawId,
+    pub(super) report_at: ForestTime,
     environment: Digest32,
     policy: Digest32,
     trace: Digest32,
@@ -1109,6 +1112,9 @@ pub(super) fn evaluate_operating_cash_scoped<S: Clone>(
         .unapplied_advances
         .sort_by(|a, b| a.contract.cmp(&b.contract));
     let mut result = OperatingCashReport {
+        world: endpoint.basis.world.clone(),
+        draw: endpoint.draw,
+        report_at: request.report_at,
         environment: env.binding(),
         policy: env.policy_identity(),
         trace,

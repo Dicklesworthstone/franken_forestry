@@ -5,6 +5,8 @@ mod bounded;
 pub mod continuation;
 mod discounted;
 pub mod episode;
+mod experiments;
+pub use experiments::*;
 mod outcomes;
 mod record;
 pub mod terminal;

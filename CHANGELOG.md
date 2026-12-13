@@ -39,6 +39,19 @@ subsequent entries track implementation commits on `main` (there are no versione
 
 ## Unreleased
 
+### Comparing saved Sim stands (2026-12-12)
+
+The [stand example](README.md#what-is-the-remaining-stand-worth) can value the
+timber each prescription leaves standing. Supply separate closing quotes and
+a non-timber residual, or keep using fixed values keyed by column. Closing
+inventory affects terminal value once. It generates no harvest payment.
+`--stock-price-range` varies the closing quote and `--price-range` varies
+the harvest quote. Both report ties and changes of preference in whole cents.
+
+On replay, `forest regime explain` checks the saved volume balances against
+each other and the production summary before the example uses them. Prices
+and growth assumptions in the example are synthetic.
+
 ### WP-00 gate records and the asupersync admission rows (2026-12-02 → 2026-12-03)
 
 **The five WP-00 gate runs are recorded and closed.** Under the owner's "record now, dsr later" ruling, each M0 run

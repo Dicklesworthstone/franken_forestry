@@ -10,7 +10,9 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > economics, fleet throughput, capacity-constrained wood allocation, exact cut-pattern optimization, timber
 > custody with conservation checks, cohort-age degradation, exact market clearing, recurring-rotation valuation
 > and finite-law forecast scoring. The `fforest` CLI includes read-only ledger and CAS inspection
-> and can now project a supplied Sim stand, compile its regime and explain the saved result after restart.
+> and can project a supplied Sim stand, compile its regime and explain the saved result after restart.
+> The [stand comparison](#what-is-the-remaining-stand-worth) prices removals and remaining timber
+> separately and finds the prices at which the preferred treatment changes.
 > Several commands write to the store. The [episode value example](crates/fforest-cli/examples/episode_value.rs)
 > can now [compare harvesting and replanting with holding](#compare-harvesting-with-holding)
 > at a supplied price, including both payments and the ending forest. Calibrated growth,

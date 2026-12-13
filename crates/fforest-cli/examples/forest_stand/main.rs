@@ -364,9 +364,10 @@ fn value_the_timber_left_on_each_saved_stand() {
         [delta(&low), delta(&mid), delta(&high)],
         [35839, -7079, -78609]
     );
-    for (flag, key, first, last) in [
-        ("--stock-price-range", "stock_price_range", "a", "b"),
-        ("--price-range", "price_range", "b", "a"),
+    // Independent whole-cent enumeration of the two saved balances.
+    for (flag, key, first, last, switch) in [
+        ("--stock-price-range", "stock_price_range", "a", "b", 3758),
+        ("--price-range", "price_range", "b", "a", 5227u64),
     ] {
         let args = [flag, "ChipNSaw", "0", "12000"].map(str::to_owned);
         let priced = scenario(4500, &args);
@@ -383,6 +384,10 @@ fn value_the_timber_left_on_each_saved_stand() {
         assert_eq!(bands.len(), 2);
         assert_eq!(bands[0].get("higher_pv"), Some(&Value::str(first)));
         assert_eq!(bands[1].get("higher_pv"), Some(&Value::str(last)));
+        for (band, lo, hi) in [(&bands[0], 0, switch - 1), (&bands[1], switch, 12000)] {
+            assert_eq!(band.get("low_cents_per_ccf"), Some(&lo.to_value()));
+            assert_eq!(band.get("high_cents_per_ccf"), Some(&hi.to_value()));
+        }
         eprintln!(
             "Stand {key} {}",
             String::from_utf8(canonical::encode(priced.get(key).unwrap()).unwrap()).unwrap()

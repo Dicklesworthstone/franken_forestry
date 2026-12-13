@@ -7,7 +7,7 @@
 //! five [`ObservationOperator`] implementations in [`super::obs`]. Every transcendental executes
 //! via `fforest_core::lift::det` (`BitwisePortable`).
 
-use super::belief::{BeliefSpec, Evidence, EvidenceCut, RealizationSet, reject_projection_as_evidence};
+use super::belief::{BeliefScope, BeliefSpec, Evidence, EvidenceCut, RealizationSet, reject_projection_as_evidence};
 use super::draws::{SiteIndexClaim, identity_key, standard_normal, standard_normal_pair};
 use super::measurements::{
     CruiseTally, Measurements, ObsLawSpec, StemFile, exact_qty_to_f64, validate_design,
@@ -30,7 +30,7 @@ use crate::state::{
 use fforest_core::canonical;
 use fforest_core::data_contract::{PackedDamage, ProductRecord, SpeciesCode};
 use fforest_core::ids::{
-    AoaId, ClaimRef, CoverageRef, Digest32, RealizationIdx, SpecHash, StandId, TallyRef, WorldKind,
+    AoaId, ClaimRef, CoverageRef, Digest32, RealizationIdx, RealizationSetId, SpecHash, StandId, TallyRef, WorldKind,
 };
 use fforest_core::kernelctl::{DeterminismClass, KernelCtl};
 use fforest_core::lift::det;
@@ -261,6 +261,18 @@ pub fn reweight_resample_r8(
     log_liks: ParticleLogLiks,
     cfg: &R8UpdateConfig<'_>,
 ) -> Result<ParticleUpdate, Refusal> {
+    reweight_from_prior(particles, log_liks, None, cfg)
+}
+
+// Prior weights are private outputs of this same kernel. Only the initial
+// ensemble and a post-resampling ensemble start with equal mass.
+#[allow(clippy::result_large_err)]
+fn reweight_from_prior(
+    particles: &[RecordStage; R8_PARTICLES],
+    mut log_liks: ParticleLogLiks,
+    prior: Option<&[f64; R8_PARTICLES]>,
+    cfg: &R8UpdateConfig<'_>,
+) -> Result<ParticleUpdate, Refusal> {
     if !cfg.dbh_sd_in.0.is_finite()
         || cfg.dbh_sd_in.0 < 0.0
         || !cfg.ht_log_sd.0.is_finite()
@@ -274,16 +286,29 @@ pub fn reweight_resample_r8(
         }
     }
     let mut max_ll = f64::NEG_INFINITY;
-    for ll in log_liks.0 {
-        if ll.is_nan() || ll == f64::INFINITY {
+    for (i, ll) in log_liks.0.iter_mut().enumerate() {
+        if ll.is_nan() || *ll == f64::INFINITY {
             return Err(ref_218("growth.assimilate.r8.invalid_log_lik"));
         }
-        if ll > max_ll {
-            max_ll = ll;
+        if prior.is_some_and(|p| p[i] == 0.0) {
+            *ll = f64::NEG_INFINITY;
         }
+        max_ll = max_ll.max(*ll);
     }
     if !max_ll.is_finite() {
         return Err(ref_218("growth.assimilate.r8.all_particles_impossible"));
+    }
+    if let Some(weights) = prior {
+        // Remove even a huge common log-likelihood before adding the prior.
+        // A second centering protects tiny but positive surviving mass.
+        let shift = max_ll;
+        max_ll = f64::NEG_INFINITY;
+        for (ll, &weight) in log_liks.0.iter_mut().zip(weights) {
+            if ll.is_finite() {
+                *ll = (*ll - shift) + det::ln(weight);
+                max_ll = max_ll.max(*ll);
+            }
+        }
     }
     let mut unnorm = [0.0_f64; R8_PARTICLES];
     let mut sum = 0.0_f64;
@@ -473,6 +498,82 @@ pub struct Assimilated {
     pub projections: Vec<(StandId, Digest32)>,
 }
 
+/// One stand's posterior after a cruise, scale ticket or harvester file.
+/// Arrays follow the immutable realization roster, then particle index. The
+/// projection digest in the receipt identifies trees alone, not their weights.
+#[derive(Clone, Debug, PartialEq)]
+pub struct R8Posterior {
+    receipt: Assimilated,
+    roster: RealizationSetId,
+    world: WorldKind,
+    stand: StandId,
+    kernel: u32,
+    draws: Vec<ParticleUpdate>,
+}
+
+impl R8Posterior {
+    pub fn receipt(&self) -> &Assimilated {
+        &self.receipt
+    }
+
+    pub fn stand(&self) -> &StandId {
+        &self.stand
+    }
+
+    pub fn roster(&self) -> RealizationSetId {
+        self.roster
+    }
+
+    /// Use each draw's `particles` with its `weights_after`. Before-resampling
+    /// weights and ancestry are included for audit only.
+    pub fn draws(&self) -> &[ParticleUpdate] {
+        &self.draws
+    }
+}
+
+/// Advance a single studied stand without losing its particle weights between
+/// observations. Start with `item.r8_particles` and the spec's original cut.
+/// Continue with the returned cut, its complete event digest set, the same
+/// frozen spec and draw roster, and no replacement particles. Failed updates
+/// leave the previous posterior reusable. No projection enters the evidence cut.
+#[allow(clippy::result_large_err)]
+pub fn assimilate_r8<F>(
+    inputs: AssimilateInputs<'_, F>,
+    previous: Option<&R8Posterior>,
+) -> Result<R8Posterior, Refusal>
+where
+    F: FnMut(SpeciesCode, DbhIn) -> Result<HeightFt, Refusal>,
+{
+    let [item] = inputs.items else {
+        return Err(ref_218("growth.assimilate.r8.expected_one_stand"));
+    };
+    if inputs.spec.r_stand != R8_PARTICLES as u8 {
+        return Err(ref_718("growth.assimilate.r8.expected_eight_particles"));
+    }
+    if !matches!(
+        item.evidence,
+        Evidence::CruisePlot { .. } | Evidence::ScaleTicket { .. } | Evidence::HarvesterStems { .. }
+    ) {
+        return Err(ref_714("growth.assimilate.r8.expected_observation"));
+    }
+    let stand = item.stand.clone();
+    let roster = inputs.set.id;
+    let world = inputs.world.clone();
+    let kernel = inputs.ctl.seed.kernel;
+    if let Some(prior) = previous {
+        if &prior.receipt.cut != inputs.cut || prior.roster != roster || prior.world != world
+            || prior.stand != stand || prior.kernel != kernel || item.r8_particles.is_some()
+        {
+            return Err(ref_218("growth.assimilate.r8.posterior_mismatch"));
+        }
+    } else if inputs.cut != &inputs.spec.cut {
+        return Err(ref_218("growth.assimilate.r8.initial_cut_mismatch"));
+    }
+    let mut draws = Vec::with_capacity(inputs.set.len());
+    let receipt = assimilate_inner(inputs, previous, Some(&mut draws))?;
+    Ok(R8Posterior { receipt, roster, world, stand, kernel, draws })
+}
+
 fn inner_payload_digest(ev: &Evidence) -> Option<Digest32> {
     match ev {
         Evidence::CruisePlot { tally, .. } => Some(tally.0),
@@ -524,34 +625,62 @@ fn score_r8_stand(
     dbh_sd_in: DbhSdIn,
     ht_log_sd: LogSd,
     kernel_word: u32,
-    prior_particles: &[[RecordStage; R8_PARTICLES]],
+    initial: Option<&[[RecordStage; R8_PARTICLES]]>,
+    previous: Option<&R8Posterior>,
+    mut retained: Option<&mut Vec<ParticleUpdate>>,
 ) -> Result<(f64, Vec<f64>, usize, Digest32), Refusal> {
-    if prior_particles.len() != set.len() {
+    if initial.is_some_and(|p| p.len() != set.len()) {
         return Err(ref_218("growth.assimilate.r8.particle_roster_len_mismatch"));
     }
+    // Keep the frozen roster for scoring, but give successive observations
+    // independent resampling and jitter streams. The first update retains
+    // the original one-shot bitstream.
+    let resampling_space = match previous {
+        None => spec_hash,
+        Some(p) => {
+            let mut key = [0u8; 64];
+            key[..32].copy_from_slice(&spec_hash.0.0);
+            key[32..].copy_from_slice(&p.receipt.cut.events.0);
+            SpecHash(Digest32::derive("FFOREST-GROWTH-R8-STEP-1", &key))
+        }
+    };
     let mut lists = Vec::with_capacity(set.len() * R8_PARTICLES);
     let mut per_r = Vec::with_capacity(set.len());
     let mut resampled_count = 0usize;
     for (draw_idx, draw) in set.draws().iter().enumerate() {
-        let ensemble = &prior_particles[draw_idx];
+        let prior = previous.map(|p| &p.draws[draw_idx]);
+        let ensemble: &[RecordStage; R8_PARTICLES] = match prior {
+            Some(p) => p.particles.as_slice().try_into()
+                .map_err(|_| ref_218("growth.assimilate.r8.particle_count"))?,
+            None => &initial.ok_or_else(|| ref_218("growth.assimilate.r8.missing_particles"))?[draw_idx],
+        };
         let mut lls = [0.0_f64; R8_PARTICLES];
         for (v, stage) in ensemble.iter().enumerate() {
             lls[v] = score_single_stage(op, stand, draw.r, v as u8, stage, evidence, draw, obs_law)?;
         }
         let cfg = R8UpdateConfig {
             stand,
-            spec: spec_hash,
+            spec: resampling_space,
             r: draw.r,
             dbh_sd_in,
             ht_log_sd,
             kernel_word,
         };
-        let upd = reweight_resample_r8(ensemble, ParticleLogLiks(lls), &cfg)?;
+        let upd = reweight_from_prior(
+            ensemble, ParticleLogLiks(lls), prior.map(|p| &p.weights_after), &cfg
+        )?;
         per_r.push(upd.ess_before);
         if upd.resampled {
             resampled_count += 1;
         }
-        for (v, stage) in upd.particles.into_iter().enumerate() {
+        let particles = if let Some(out) = retained.as_deref_mut() {
+            let copy = upd.particles.clone();
+            out.push(upd);
+            copy
+        } else {
+            upd.particles
+        };
+        for (v, stage) in particles.into_iter().enumerate() {
             lists.push((
                 ListKey {
                     r: draw.r,
@@ -582,7 +711,19 @@ fn score_r8_stand(
 /// - `FFOREST-REF-218` on determinism violation, digest mismatch, missing content body, duplicate
 ///   stand within one call, or invalid operator inputs.
 #[allow(clippy::result_large_err)]
-pub fn assimilate<F>(mut inputs: AssimilateInputs<'_, F>) -> Result<Assimilated, Refusal>
+pub fn assimilate<F>(inputs: AssimilateInputs<'_, F>) -> Result<Assimilated, Refusal>
+where
+    F: FnMut(SpeciesCode, DbhIn) -> Result<HeightFt, Refusal>,
+{
+    assimilate_inner(inputs, None, None)
+}
+
+#[allow(clippy::result_large_err)]
+fn assimilate_inner<F>(
+    mut inputs: AssimilateInputs<'_, F>,
+    previous: Option<&R8Posterior>,
+    mut retained: Option<&mut Vec<ParticleUpdate>>,
+) -> Result<Assimilated, Refusal>
 where
     F: FnMut(SpeciesCode, DbhIn) -> Result<HeightFt, Refusal>,
 {
@@ -594,13 +735,19 @@ where
         .checkpoint()
         .map_err(|_| ref_218("growth.assimilate.stopped"))?;
     inputs.cut.validate()?;
+    if inputs.cut.events != EvidenceCut::events_digest(inputs.prior_event_digests) {
+        return Err(ref_218("growth.assimilate.prior_events_mismatch"));
+    }
+    if inputs.as_of < inputs.cut.as_of || inputs.as_of > inputs.ctl.now || inputs.cut.as_of < inputs.spec.cut.as_of {
+        return Err(ref_218("growth.assimilate.invalid_cut_time"));
+    }
     inputs.spec.validate()?;
     inputs.set.validate()?;
     let spec_hash = inputs.spec.spec_hash();
     if inputs.set.spec != spec_hash {
         return Err(ref_218("growth.assimilate.realization_set_spec_mismatch"));
     }
-    if inputs.cut.landbase != inputs.landbase.landbase_id() {
+    if inputs.cut.landbase != inputs.landbase.landbase_id() || inputs.cut.landbase != inputs.spec.cut.landbase {
         return Err(ref_119("growth.assimilate.landbase_mismatch"));
     }
     let r_stand = inputs.spec.r_stand;
@@ -640,9 +787,21 @@ where
             .checkpoint()
             .map_err(|_| ref_218("growth.assimilate.stopped"))?;
         let item = &inputs.items[idx];
+        let in_scope = match &inputs.spec.scope {
+            BeliefScope::World => true,
+            BeliefScope::SingleStand(stand) => stand == &item.stand,
+            BeliefScope::BoundaryConvergence(stands) => stands.binary_search_by(|s|
+                s.as_str().cmp(item.stand.as_str())).is_ok(),
+        };
+        if !in_scope {
+            return Err(ref_218("growth.assimilate.stand_outside_scope"));
+        }
         let ev_bytes = canonical::to_bytes(&item.evidence)
             .map_err(|_| ref_218("growth.assimilate.evidence_encode"))?;
         let ev_digest = Digest32(hash_bytes(&ev_bytes).0);
+        if retained.is_some() && inputs.prior_event_digests.contains(&ev_digest) {
+            return Err(ref_218("growth.assimilate.r8.observation_already_applied"));
+        }
         if inputs.bodies.is_oracle_source(&ev_digest) {
             return Err(ref_709("growth.assimilate.oracle_evidence"));
         }
@@ -728,9 +887,6 @@ where
                     let slab = WorldTreeSlab::from_lists(lists).map_err(|e| e.to_refusal())?;
                     (w_f64, vec![1.0; inputs.set.len()], 0, slab.digest_v1()?)
                 } else {
-                    let prior = item
-                        .r8_particles
-                        .ok_or_else(|| ref_218("growth.assimilate.r8.missing_particles"))?;
                     let mut op = CruiseOperator::new(inputs.registry);
                     op.crew_id = item.crew_id;
                     op.treated_arm = item.treated_arm;
@@ -745,7 +901,9 @@ where
                         DbhSdIn(dbh_sd_in),
                         LogSd(ht_log_sd),
                         kernel_word,
-                        prior,
+                        item.r8_particles,
+                        previous,
+                        retained.as_deref_mut(),
                     )?
                 }
             }
@@ -773,9 +931,6 @@ where
                     has_separating_measurement: ctx.has_separating_measurement,
                 };
                 if r_stand == 8 {
-                    let prior = item
-                        .r8_particles
-                        .ok_or_else(|| ref_218("growth.assimilate.r8.missing_particles"))?;
                     score_r8_stand(
                         &op,
                         &item.stand,
@@ -786,7 +941,9 @@ where
                         DbhSdIn(0.0),
                         LogSd(0.0),
                         kernel_word,
-                        prior,
+                        item.r8_particles,
+                        previous,
+                        retained.as_deref_mut(),
                     )?
                 } else {
                     for draw in inputs.set.draws() {
@@ -820,9 +977,6 @@ where
                     lot_volumes: item.lot_volumes,
                 };
                 if r_stand == 8 {
-                    let prior = item
-                        .r8_particles
-                        .ok_or_else(|| ref_218("growth.assimilate.r8.missing_particles"))?;
                     score_r8_stand(
                         &op,
                         &item.stand,
@@ -833,7 +987,9 @@ where
                         DbhSdIn(dbh_sd_in),
                         LogSd(0.0),
                         kernel_word,
-                        prior,
+                        item.r8_particles,
+                        previous,
+                        retained.as_deref_mut(),
                     )?
                 } else {
                     let digest = WorldTreeSlab::empty().digest_v1()?;

@@ -103,7 +103,16 @@ the closed-form FS-09 common-mode share calculation via `lift::det::sqrt`.
 - `inventory::assimilate` implements `BitwisePortable` `regenerate_r1_from_tally`,
   `reweight_resample_r8` (log-sum-exp normalization, systematic resampling at `(u + i) / 8`, and
   keyed multiplicative lognormal jitter when `ess_before < 4.0`), and `assimilate` returning
-  `Assimilated` ordered by canonical raw UTF-8 `StandId` bytes.
+  `Assimilated` ordered by canonical raw UTF-8 `StandId` bytes. The supplied prior events
+  must reproduce the cut root, and the new cut time must lie between the prior cut and kernel time.
+- `assimilate_r8` retains a single stand's particle lists, normalized weights and ancestry
+  across sequential cruises, scale tickets and harvester files. Pass the previous posterior
+  and its cut with the original frozen spec and realization set. First observation uses the
+  supplied equal-mass particles, later observations multiply their likelihoods by retained
+  mass, preserving zero support. Resampling restores equal weights and uses the preceding
+  event root to separate successive draws. Replacing particles, changing roster, changing
+  stand, or repeating an already applied observation refuses 218. Projection digests still
+  identify only physical slabs. The in-memory posterior is a derived cache, never evidence.
 
 ### Certified paired regime contrast (partial BD-163, ADR-GROW-04)
 

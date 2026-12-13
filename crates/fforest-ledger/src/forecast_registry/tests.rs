@@ -3032,6 +3032,342 @@ fn late_input_cannot_be_rescued_by_paging_or_an_injected_map() {
     }
 }
 
+#[test]
+fn bd282_link_candidate_before_baseline_survives_reopen() {
+    let dir = ScratchDir::new("candidate-first");
+    let mut reg = open_reg(&dir, public_real_world());
+    let q = ttpt_question();
+    let info = super::inputs::retain_info_set(reg.base(), &[]).unwrap();
+    let (b, c) = make_candidate_and_baseline(&reg, &q, RegistrationRule::Strict, 32.0, info);
+    let ids = reg
+        .register(
+            RegistrationBatch {
+                records: vec![c, b],
+                questions: BTreeMap::from([(question_id(&q), q.clone())]),
+            },
+            reg.expected_head().unwrap(),
+        )
+        .unwrap();
+    append_head_witness(
+        &mut reg,
+        ts(2025, 12, 20),
+        WitnessKind::GitReceive,
+        false,
+        false,
+    );
+    drop(reg);
+
+    let reg = open_reg(&dir, public_real_world());
+    let head = reg.expected_head().unwrap();
+    let sets = InfoSetSnapshots::default();
+    let check = |seq: &[u64]| batch_eligibility(&reg, seq, Some(q.target.start()), &sets).unwrap();
+    let report = check(&[1]);
+    assert_eq!(report.eligibility, Eligibility::Eligible);
+    assert!(report.witness.is_some());
+    assert_eq!(check(&[2]), report);
+    assert_eq!(check(&[2, 1, 2]), report);
+    for (seq, id) in (1..).zip(ids) {
+        let view = reg
+            .view(id, Some(q.target.start()), &sets)
+            .unwrap()
+            .unwrap();
+        assert_eq!(view.record_ref().seq, seq);
+        assert_eq!(view.gate_eligible(), &Eligibility::Eligible);
+        assert_eq!(view.witness(), report.witness);
+    }
+    let due = verbs::due(
+        &reg,
+        &DueRequest {
+            now: ts(2026, 4, 1),
+            lane: None,
+            auction_lot_dates: BTreeMap::new(),
+            info_sets: sets,
+        },
+    )
+    .unwrap();
+    let result = decode(&due).unwrap();
+    let slots = result.get("slots").unwrap().as_array().unwrap();
+    assert_eq!(slots.len(), 2);
+    assert_ne!(slots[0].get("witness"), Some(&Value::Null));
+    assert_eq!(slots[0].get("witness"), slots[1].get("witness"));
+    let ledger = decode(&verbs::ledger(&reg, &LedgerRequest::default()).unwrap()).unwrap();
+    let rows = ledger.get("records").unwrap().as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    for row in rows {
+        assert_eq!(
+            row.get("eligibility").and_then(Value::as_str),
+            Some("eligible")
+        );
+        assert_eq!(row.get("witness"), slots[0].get("witness"));
+    }
+    assert_eq!(reg.expected_head().unwrap(), head);
+}
+
+#[test]
+fn bd282_link_shared_baseline_enforces_strict_sibling_cut() {
+    let dir = ScratchDir::new("shared-baseline");
+    let mut reg = open_reg(&dir, public_real_world());
+    let q = ttpt_question();
+    let info = super::inputs::retain_info_set(reg.base(), &[]).unwrap();
+    let (b, c) = make_candidate_and_baseline(&reg, &q, RegistrationRule::Availability, 32.0, info);
+    let mut strict = c.clone();
+    strict.rule = RegistrationRule::Strict;
+    let ids = reg
+        .register(
+            RegistrationBatch {
+                records: vec![b, c, strict],
+                questions: BTreeMap::from([(question_id(&q), q.clone())]),
+            },
+            reg.expected_head().unwrap(),
+        )
+        .unwrap();
+    append_head_witness(
+        &mut reg,
+        q.target.start(),
+        WitnessKind::GitReceive,
+        false,
+        false,
+    );
+    let head = reg.expected_head().unwrap();
+    let sets = InfoSetSnapshots::default();
+    let at = Some(ts(2026, 4, 1));
+    let all = batch_eligibility(&reg, &[1, 2, 3], at, &sets).unwrap();
+    assert_eq!(all.eligibility.refusal().unwrap().code(), REF_225);
+    for (seq, id) in (1..).zip(ids) {
+        assert_eq!(batch_eligibility(&reg, &[seq], at, &sets).unwrap(), all);
+        let view = reg.view(id, at, &sets).unwrap().unwrap();
+        assert_eq!(view.gate_eligible(), &all.eligibility);
+    }
+    assert_eq!(reg.expected_head().unwrap(), head);
+}
+
+#[test]
+fn bd282_link_ledger_follows_both_baselines_to_strict_sibling() {
+    let dir = ScratchDir::new("two-baselines");
+    let mut reg = open_reg(&dir, public_real_world());
+    let q = ttpt_question();
+    let info = super::inputs::retain_info_set(reg.base(), &[]).unwrap();
+    let (first, mut bridge) =
+        make_candidate_and_baseline(&reg, &q, RegistrationRule::Availability, 32.0, info);
+    let mut second = first.clone();
+    second.author = parse_baseline_cli_token("seasonal").unwrap();
+    let mut strict = bridge.clone();
+    strict.rule = RegistrationRule::Strict;
+    strict.lane = LaneId::new("tx.ttpt.strict").unwrap();
+    let visible = bridge.lane.clone();
+    let mut other = bridge.clone();
+    other.baselines = vec![forecast_id(&encode_v2(&second).unwrap())];
+    bridge.baselines.extend_from_slice(&other.baselines);
+    bridge.baselines.sort();
+    reg.register(
+        RegistrationBatch {
+            records: vec![first, second, other, bridge, strict],
+            questions: BTreeMap::from([(question_id(&q), q.clone())]),
+        },
+        reg.expected_head().unwrap(),
+    )
+    .unwrap();
+    append_head_witness(
+        &mut reg,
+        q.target.start(),
+        WitnessKind::GitReceive,
+        false,
+        false,
+    );
+    let source = ScratchDir::new("linked-outcome");
+    let (other, _) = resolution_fixture(&source, &[Some(31)]);
+    let outcome = first_publication(&other, &q).unwrap().unwrap();
+    let bytes = outcome
+        .publisher_bytes(&CasStore::open(other.base()).unwrap(), 1024 * 1024)
+        .unwrap();
+    let (bundle, id) = make_staged_snapshot(
+        q.source.as_str(),
+        "later",
+        outcome.snapshot.published(),
+        human_mirror(),
+        bytes,
+    );
+    let h = reg.expected_head().unwrap();
+    import_snapshot(&mut reg, &bundle, id, h, &WitnessOutage).unwrap();
+    let head = reg.expected_head().unwrap();
+    let ledger = decode(&verbs::ledger(&reg, &LedgerRequest::default()).unwrap()).unwrap();
+    let rows = ledger.get("records").unwrap().as_array().unwrap();
+    assert_eq!(rows.len(), 5);
+    for row in rows {
+        assert_eq!(
+            row.get("eligibility").and_then(Value::as_str),
+            Some("ineligible")
+        );
+        assert_eq!(
+            row.get("eligibility_refusal").and_then(Value::as_str),
+            Some("FFOREST-REF-225")
+        );
+    }
+    let filtered = LedgerRequest {
+        lane: Some(visible),
+        ..LedgerRequest::default()
+    };
+    let ledger = decode(&verbs::ledger(&reg, &filtered).unwrap()).unwrap();
+    let visible = ledger.get("records").unwrap().as_array().unwrap();
+    assert_eq!(visible, &rows[..4]);
+    let sets = InfoSetSnapshots::default();
+    let check = |seq: &[u64]| batch_eligibility(&reg, seq, Some(ts(2026, 4, 1)), &sets).unwrap();
+    let all = check(&[1, 2, 3, 4, 5]);
+    assert_eq!(all.eligibility.refusal().unwrap().code(), REF_225);
+    assert_eq!(all.witness_bounds.unwrap().hi, q.target.start());
+    for seq in 1..=5 {
+        assert_eq!(check(&[seq]), all);
+    }
+    assert_eq!(reg.expected_head().unwrap(), head);
+}
+
+#[test]
+fn bd282_link_repeated_baseline_does_not_join_separate_registrations() {
+    let dir = ScratchDir::new("repeated-baseline");
+    let mut reg = open_reg(&dir, public_real_world());
+    let q = ttpt_question();
+    let info = super::inputs::retain_info_set(reg.base(), &[]).unwrap();
+    let (b, mut c) =
+        make_candidate_and_baseline(&reg, &q, RegistrationRule::Availability, 32.0, info);
+    for rule in [RegistrationRule::Availability, RegistrationRule::Strict] {
+        c.rule = rule;
+        reg.register(
+            RegistrationBatch {
+                records: vec![b.clone(), c.clone()],
+                questions: BTreeMap::from([(question_id(&q), q.clone())]),
+            },
+            reg.expected_head().unwrap(),
+        )
+        .unwrap();
+    }
+    append_head_witness(
+        &mut reg,
+        q.target.start(),
+        WitnessKind::GitReceive,
+        false,
+        false,
+    );
+    let sets = InfoSetSnapshots::default();
+    let check = |s| batch_eligibility(&reg, &[s], Some(ts(2026, 4, 1)), &sets).unwrap();
+    assert_eq!(check(1).eligibility, Eligibility::Eligible);
+    assert_eq!(check(1), check(2));
+    assert_eq!(check(3).eligibility.refusal().unwrap().code(), REF_225);
+    assert_eq!(check(3), check(4));
+}
+
+#[test]
+fn bd282_link_forward_reuse_selects_current_occurrence_and_preserves_reply_order() {
+    let dir = ScratchDir::new("reuse-forward");
+    let mut reg = open_reg(&dir, public_real_world());
+    let q = ttpt_question();
+    let info = super::inputs::retain_info_set(reg.base(), &[]).unwrap();
+    let (b, c) = make_candidate_and_baseline(&reg, &q, RegistrationRule::Availability, 32.0, info);
+    let questions = BTreeMap::from([(question_id(&q), q.clone())]);
+    reg.register(
+        RegistrationBatch {
+            records: vec![b.clone(), c.clone()],
+            questions: questions.clone(),
+        },
+        reg.expected_head().unwrap(),
+    )
+    .unwrap();
+    let mut strict = c;
+    strict.rule = RegistrationRule::Strict;
+    let expected = vec![
+        forecast_id(&encode_v2(&strict).unwrap()),
+        forecast_id(&encode_v2(&b).unwrap()),
+    ];
+    let batch = RegistrationBatch {
+        records: vec![strict, b.clone()],
+        questions,
+    };
+    let head = reg.expected_head().unwrap();
+    assert_eq!(reg.register(batch.clone(), head).unwrap(), expected);
+    let after = reg.expected_head().unwrap();
+    assert_eq!(after.seq, head.seq + 2);
+    assert_eq!(reg.register(batch, after).unwrap(), expected);
+    assert_eq!(reg.expected_head().unwrap(), after);
+    append_head_witness(
+        &mut reg,
+        q.target.start(),
+        WitnessKind::GitReceive,
+        false,
+        false,
+    );
+    drop(reg);
+    let mut reg = open_reg(&dir, public_real_world());
+    let sets = InfoSetSnapshots::default();
+    let at = Some(ts(2026, 4, 1));
+    let check = |s| batch_eligibility(&reg, &[s], at, &sets).unwrap();
+    assert_eq!(check(1).eligibility, Eligibility::Eligible);
+    assert_eq!(check(2), check(1));
+    assert_eq!(check(3).eligibility.refusal().unwrap().code(), REF_225);
+    assert_eq!(check(4), check(3));
+    let first = reg.view(expected[1], at, &sets).unwrap().unwrap();
+    assert_eq!(first.record_ref().seq, 1);
+    assert_eq!(first.gate_eligible(), &Eligibility::Eligible);
+    assert_eq!(
+        reg.view(expected[0], at, &sets)
+            .unwrap()
+            .unwrap()
+            .gate_eligible(),
+        &check(4).eligibility
+    );
+
+    // The intervening witness ends the run. Reuse now needs no reordering.
+    let (_, next) =
+        make_candidate_and_baseline(&reg, &q, RegistrationRule::Availability, 33.0, info);
+    let head = reg.expected_head().unwrap();
+    let ids = reg
+        .register(
+            RegistrationBatch {
+                records: vec![next, b],
+                questions: BTreeMap::new(),
+            },
+            head,
+        )
+        .unwrap();
+    let view = reg.view(ids[0], at, &sets).unwrap().unwrap();
+    assert_eq!(view.record_ref().seq, head.seq + 1);
+    assert!(view.witness().is_none());
+}
+
+#[test]
+fn bd282_link_unrelated_pairs_at_one_clock_keep_distinct_deadlines() {
+    let dir = ScratchDir::new("distinct-pairs");
+    let mut reg = open_reg(&dir, public_real_world());
+    let q = ttpt_question();
+    let info = super::inputs::retain_info_set(reg.base(), &[]).unwrap();
+    let (b1, c1) =
+        make_candidate_and_baseline(&reg, &q, RegistrationRule::Availability, 32.0, info);
+    let (b2, c2) = make_candidate_and_baseline(&reg, &q, RegistrationRule::Strict, 31.0, info);
+    reg.register(
+        RegistrationBatch {
+            records: vec![c1, b2, b1, c2],
+            questions: BTreeMap::from([(question_id(&q), q.clone())]),
+        },
+        reg.expected_head().unwrap(),
+    )
+    .unwrap();
+    append_head_witness(
+        &mut reg,
+        q.target.start(),
+        WitnessKind::GitReceive,
+        false,
+        false,
+    );
+    let sets = InfoSetSnapshots::default();
+    let check = |seq: &[u64]| batch_eligibility(&reg, seq, Some(ts(2026, 4, 1)), &sets).unwrap();
+    assert_eq!(check(&[1]).eligibility, Eligibility::Eligible);
+    assert_eq!(check(&[1]), check(&[3]));
+    assert_eq!(check(&[2]).eligibility.refusal().unwrap().code(), REF_225);
+    assert_eq!(check(&[2]), check(&[4]));
+    assert_eq!(
+        check(&[1, 2]).eligibility.refusal().unwrap().code(),
+        REF_225
+    );
+}
+
 fn eligibility_pair(
     reg: &mut FcstRegistry,
     q: &Question,

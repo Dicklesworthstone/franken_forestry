@@ -537,6 +537,18 @@ pub(super) fn snapshot_witness_before(
     let records = journal.records().map_err(map_store_err_to_refusal)?;
     let cas = CasStore::open(reg.base())
         .map_err(|_| Refusal::at(REF_218, "snapshot.read.cas_open").expect("218"))?;
+    snapshot_witness_before_in(reg, &records, &cas, id, import_seq, before_seq, cut)
+}
+
+pub(super) fn snapshot_witness_before_in(
+    reg: &FcstRegistry,
+    records: &[LedgerRecord],
+    cas: &CasStore,
+    id: SnapshotId,
+    import_seq: u64,
+    before_seq: u64,
+    cut: fforest_core::time::ForestTime,
+) -> Result<Option<(WitnessDigest, fforest_core::time::ForestTime)>, Refusal> {
     for rec in records {
         if rec.kind != RecordKind::Witness {
             continue;

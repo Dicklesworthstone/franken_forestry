@@ -95,6 +95,8 @@ pub struct RegistryRecordRef {
 #[derive(Clone, Debug)]
 pub struct RegistrationBatch {
     /// Records to commit in one durable batch (baselines and candidates together, INV-FCST-4).
+    /// Returned IDs follow this order. The journal moves a reused baseline
+    /// ahead of its candidates if the preceding registration could match.
     pub records: Vec<ForecastRecord>,
     /// Optional metadata for new questions. Committed question files and
     /// the legacy catalogue still enforce the target and publication cutoff
@@ -616,15 +618,59 @@ impl FcstRegistry {
 
         // Step 6: Idempotency by body bytes (ForecastId): if every ForecastId in this batch is
         // already committed in CELL-FCST, return the existing ForecastIds without appending.
-        let all_already_present = index.query(|states| {
-            states.get(&CELL_FCST).is_some_and(|s| {
-                encoded
-                    .iter()
-                    .all(|(id, _, _)| s.by_forecast_id.contains_key(id))
+        let ids: Vec<_> = encoded.iter().map(|(id, _, _)| *id).collect();
+        let (already_present, mut reused) = index
+            .query(|states| {
+                let mut reused = BTreeSet::new();
+                let Some(state) = states.get(&CELL_FCST) else {
+                    return (false, reused);
+                };
+                let known = &state.by_forecast_id;
+                let mut seen = BTreeSet::new();
+                for (id, rec) in &id_refs {
+                    seen.insert(*id);
+                    for b in &rec.baselines {
+                        if !seen.contains(b) && known.contains_key(b) {
+                            reused.insert(*b);
+                        }
+                    }
+                }
+                (ids.iter().all(|id| known.contains_key(id)), reused)
             })
-        });
-        if all_already_present.value {
-            return Ok(encoded.into_iter().map(|(id, _, _)| id).collect());
+            .value;
+        if already_present {
+            return Ok(ids);
+        }
+        if !reused.is_empty() {
+            // Only an adjacent registration at the same clock could steal
+            // a forward reference. Move just those baselines to the front.
+            let prior = self
+                .open_fcst_journal()?
+                .records()
+                .map_err(map_store_err_to_refusal)?;
+            let mut ambiguous = BTreeSet::new();
+            for r in prior.iter().rev().take_while(|r| {
+                r.kind == RecordKind::Registration
+                    && r.epoch == expected.epoch
+                    && r.recorded == recorded
+            }) {
+                let bytes = cas
+                    .get(r.body, 16 * 1024 * 1024)
+                    .map_err(|_| Refusal::at(REF_218, "forecast.register.prior").expect("218"))?;
+                let (id, _, boot) = decode_registration_body(&bytes)?;
+                if boot.is_some() {
+                    break;
+                }
+                if reused.remove(&id) {
+                    ambiguous.insert(id);
+                    if reused.is_empty() {
+                        break;
+                    }
+                }
+            }
+            if !ambiguous.is_empty() {
+                encoded.sort_by_key(|(id, _, _)| !ambiguous.contains(id));
+            }
         }
 
         self.open_fcst_journal()?
@@ -673,7 +719,7 @@ impl FcstRegistry {
             .append_observed(expected, &anchor, &ledger_records, |_| Ok(()), observe)
             .map_err(map_store_err_to_refusal)?;
 
-        Ok(encoded.into_iter().map(|(id, _, _)| id).collect())
+        Ok(ids)
     }
 
     /// Attempt to append a raw `LedgerRecord` to `CELL-FCST` with explicit G-LEDGER (`235`)
@@ -785,7 +831,7 @@ impl FcstRegistry {
         let cas = CasStore::open(&self.base)
             .map_err(|_| Refusal::at(REF_218, "forecast.view.cas_open").expect("218"))?;
 
-        for rec in records {
+        for rec in &records {
             if rec.kind != RecordKind::Registration {
                 continue;
             }
@@ -796,10 +842,16 @@ impl FcstRegistry {
             if fid != id {
                 continue;
             }
-            let dig = record_digest(&rec)
+            let dig = record_digest(rec)
                 .map_err(|_| Refusal::at(REF_218, "forecast.view.rec_digest").expect("218"))?;
-            let elig_report =
-                eligibility::batch_eligibility(self, &[rec.seq], earliest_available_lo, info_sets)?;
+            let elig_report = eligibility::EligibilityReader::new(
+                self,
+                &records,
+                &cas,
+                eligibility::Availability::Caller(earliest_available_lo),
+                info_sets,
+            )
+            .report(rec.seq)?;
             if journal.anchor().map_err(map_store_err_to_refusal)? != anchor {
                 return Err(Refusal::at(REF_218, "forecast.view.changed_anchor").expect("218"));
             }

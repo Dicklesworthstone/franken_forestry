@@ -3,6 +3,26 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Linked forecast registrations on 2026-12-13
+
+- [x] Reread the eligibility, registration and command paths at
+  `fa52449`. Confirm zero ready work and zero cycles. Start
+  **ff-wp-08-w8c.14** and check B3.
+- [ ] Reproduce a candidate registered before its baseline, shared
+  baseline deadlines and a link through a second baseline. Test
+  unrelated registrations and repeated IDs at the same ledger time.
+- [x] Follow links from either end, preserving the first input cut,
+  last covering sequence and original bootstrap receipt.
+- [x] Preserve reply order. Move a reused baseline ahead of its
+  candidate on disk only when the reference would be ambiguous.
+  Document how earlier records without batch IDs are read.
+- [ ] Reuse the captured journal across view, ledger and due reads.
+  Check reopening, repeated requests and unchanged heads.
+- [ ] Run the original and corrected tests, real command exercises,
+  package checks, strict lint, format and documentation checks.
+- [ ] Retain evidence, close on proof and verify artifact hashes,
+  static checks, graph and mirrors.
+
 ## Forecast eligibility on 2026-12-13
 
 - [x] Read the changes since `65066f8` and follow backfills into the

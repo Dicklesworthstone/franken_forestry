@@ -1425,6 +1425,12 @@ keeps its original receipt. The [witness exercise](e2e/wp08_witness_eligibility.
 checks these decisions with synthetic signatures, including a copy of the outcome
 disguised by a different snapshot ID.
 
+Candidates that share a baseline share a witness deadline. This also holds when a
+candidate links two baselines. For example, if one candidate requires a strict
+cutoff, a receipt at the target start is too late for every linked forecast.
+Filtering `forecast ledger` changes which rows you see. It cannot relax the
+deadline. Unrelated forecasts recorded at the same time keep their own deadlines.
+
 The Python bootstrap registrar can check its forecast inputs against an existing Week-1 capture.
 As the `fforest-mirror` account, select a manifest covering the releases you want to verify. With
 the store root in `$root`, the chain in `$chain` and its information sets in `$info_dir`, run

@@ -315,6 +315,16 @@ These are disposable derived bytes, not a new authoritative ledger format.
   publication. Use the first verified covering receipt in journal order. A corrected
   receipt cannot replace a bootstrap batch's bound receipt. Compare input and outcome
   SHA-256 values across snapshot IDs for the question and its study's evaluation roster.
+- Follow candidate and baseline links in both directions, including through a second
+  baseline. Use the first linked sequence for the input cut and the last for witness
+  coverage. A command evaluates each group against the same captured journal prefix.
+  A bootstrap group retains its batch number and original receipt digest.
+- Within a consecutive run of ordinary registrations at one epoch and recorded time,
+  a candidate refers to the latest preceding copy of each baseline, or the first
+  following copy if none precedes it. Ordinary records have no transaction identifier.
+  Older candidate-first batches that reused a baseline in such a run are ambiguous
+  and follow this same rule. New writes move only those ambiguous baselines to the
+  front. Returned IDs stay in caller order. Lookup by ID keeps its first occurrence.
 
 ### M0 ledger CLI backing functions (BD-070)
 

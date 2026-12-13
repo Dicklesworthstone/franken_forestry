@@ -6,9 +6,7 @@
 //! P-8 JSON bytes (zero serde) or a typed `Refusal`.
 
 use super::baselines::{Basis, carry_basis, check_same_tx_baselines};
-use super::eligibility::{
-    Availability, Eligibility, InfoSetSnapshots, batch_eligibility, evaluate_batch,
-};
+use super::eligibility::{Availability, Eligibility, EligibilityReader, InfoSetSnapshots};
 use super::resolve as res_mod;
 use super::snapshot_import::first_publication;
 use super::{FcstRegistry, RegistrationBatch, decode_registration_body, map_store_err_to_refusal};
@@ -625,13 +623,14 @@ fn build_baseline_record(
 // nor the target end can supply a missing issue date.
 fn lot_date(
     reg: &FcstRegistry,
+    records: &[crate::ledger::LedgerRecord],
     cas: &CasStore,
     fcst: &ForecastRecord,
     seq: u64,
     at: ForestTime,
     source: &str,
 ) -> Result<Option<ForestTime>, Refusal> {
-    let imports = super::snapshot_import::list_imported_snapshots(reg)?;
+    let imports = super::snapshot_import::imported_snapshots_in(records, cas)?;
     let Some(inputs) = super::inputs::resolve(reg.base(), fcst.info_set, &imports, seq)? else {
         return Ok(None);
     };
@@ -657,8 +656,16 @@ fn lot_date(
         }
         let Some(t) = v.get("lot_date") else { continue };
         let lot = ForestTime::from_value(t).map_err(|_| ref_218("forecast.due.lot_date"))?;
-        if super::snapshot_import::snapshot_witness_before(reg, imp.id, imp.record.seq, seq, at)?
-            .is_none()
+        if super::snapshot_import::snapshot_witness_before_in(
+            reg,
+            records,
+            cas,
+            imp.id,
+            imp.record.seq,
+            seq,
+            at,
+        )?
+        .is_none()
         {
             continue;
         }
@@ -701,6 +708,13 @@ pub fn due(reg: &FcstRegistry, req: &DueRequest) -> Result<Vec<u8>, Refusal> {
 
     let resolved_questions = settled_questions(&records, &cas)?;
 
+    let mut reader = EligibilityReader::new(
+        reg,
+        &records,
+        &cas,
+        Availability::Caller(None),
+        &req.info_sets,
+    );
     let mut slots: Vec<Value> = Vec::new();
     for rec in &records {
         if rec.kind != RecordKind::Registration {
@@ -732,6 +746,7 @@ pub fn due(reg: &FcstRegistry, req: &DueRequest) -> Result<Vec<u8>, Refusal> {
         ) {
             lot_date(
                 reg,
+                &records,
                 &cas,
                 &fcst,
                 rec.seq,
@@ -748,7 +763,7 @@ pub fn due(reg: &FcstRegistry, req: &DueRequest) -> Result<Vec<u8>, Refusal> {
         };
         let (expected, overdue) = schedule(lag_base, resolver_spec.expected_lag_days, req.now);
 
-        let elig = batch_eligibility(reg, &[rec.seq], None, &req.info_sets)?;
+        let elig = reader.report(rec.seq)?;
         let witness_bounds_val = match elig.witness_bounds {
             Some(tb) => tb.to_value(),
             None => Value::Null,
@@ -890,6 +905,13 @@ pub fn ledger(reg: &FcstRegistry, req: &LedgerRequest) -> Result<Vec<u8>, Refusa
         known.entry(*id).or_insert_with(|| q.clone());
     }
     let resolved_questions = settled_questions(&records, &cas)?;
+    let mut reader = EligibilityReader::new(
+        reg,
+        &records,
+        &cas,
+        Availability::Ledger(&known),
+        &req.info_sets,
+    );
     let mut rows: Vec<Value> = Vec::new();
     for rec in &records {
         if rec.kind != RecordKind::Registration {
@@ -916,12 +938,7 @@ pub fn ledger(reg: &FcstRegistry, req: &LedgerRequest) -> Result<Vec<u8>, Refusa
         {
             return Err(ref_218("forecast.ledger.question_mismatch"));
         }
-        let report = evaluate_batch(
-            reg,
-            &[rec.seq],
-            Availability::Ledger(&known),
-            &req.info_sets,
-        )?;
+        let report = reader.report(rec.seq)?;
         let (elig_status, elig_refusal) = match &report.eligibility {
             Eligibility::Eligible => ("eligible", Value::Null),
             Eligibility::Exempt => ("exempt", Value::Null),

@@ -797,12 +797,6 @@ pub fn import_observed(
         }
     }
 
-    // Load imported FMT-SNAP-1 snapshots in CELL-FCST keyed by publisher blob sha256.
-    let imported_snaps: BTreeMap<Sha256, ImportedSnapshot> = list_imported_snapshots(reg)?
-        .into_iter()
-        .map(|imp| (imp.snapshot.sha256(), imp))
-        .collect();
-
     // Map each forecast line to its first covering receipt (head_seq >= line.seq), or defer it.
     let mut deferred_seqs: Vec<u64> = Vec::new();
     let mut batches_in_order: Vec<u64> = Vec::new();
@@ -821,6 +815,25 @@ pub fn import_observed(
             .entry(fl.batch)
             .or_default()
             .push((fl, covering));
+    }
+
+    // Multiple releases can share a SHA-256. Keep them in journal order
+    // so an exact retry can use its original input cut.
+    let wanted: BTreeSet<_> = covered_by_batch
+        .values()
+        .flatten()
+        .flat_map(|(fl, _)| fl.info_shas.iter().copied())
+        .collect();
+    let mut imported_snaps: BTreeMap<Sha256, Vec<ImportedSnapshot>> = BTreeMap::new();
+    for imp in list_imported_snapshots(reg)? {
+        let sha = imp.snapshot.sha256();
+        if wanted.contains(&sha) {
+            let releases = imported_snaps.entry(sha).or_default();
+            if releases.is_empty() {
+                imp.publisher_bytes(&cas, 64 * 1024 * 1024)?;
+            }
+            releases.push(imp);
+        }
     }
 
     let mut report = BootImportReport {
@@ -932,6 +945,48 @@ pub fn import_observed(
             prepared.push((fl, covering, fid, v2_bytes, full_rec));
         }
 
+        // The original registration sequence is known only after mapping
+        // baseline line digests to ForecastIds. A new batch must qualify
+        // against all imports already present, even if it reuses a baseline.
+        let index = reg.build_index()?;
+        let prior = index.query(|states| {
+            let mut registered = BTreeMap::new();
+            if let Some(state) = states.get(&CELL_FCST) {
+                for (_, _, fid, _, _) in &prepared {
+                    if let Some(seq) = state.by_forecast_id.get(fid) {
+                        registered.insert(*fid, *seq);
+                    }
+                }
+            }
+            registered
+        });
+        let registered = prior.value;
+        let retry = prepared.iter().all(|item| registered.contains_key(&item.2));
+        prepared.retain(|(fl, covering, fid, _, _)| {
+            let before = if retry { registered[fid] } else { u64::MAX };
+            let available = fl.info_shas.iter().all(|sha| {
+                let releases = &imported_snaps[sha];
+                let count = releases.partition_point(|i| i.record.seq < before);
+                let [input] = &releases[..count] else {
+                    return false;
+                };
+                input.snapshot.published().hi <= covering.receipt.at.hi
+                    && input.snapshot.fetched() <= covering.receipt.at.hi
+            });
+            if !available {
+                report.ineligible.push(IneligibleBootLine {
+                    seq: fl.seq,
+                    batch: fl.batch,
+                    line_digest: fl.line_digest,
+                    refusal: ref_225("bootchain.info_set.ambiguous_or_late"),
+                });
+            }
+            available
+        });
+        if prepared.is_empty() {
+            continue;
+        }
+
         // Verify BD-279 same-transaction pairable baseline invariants across the reconstructed batch.
         let id_refs: Vec<(ForecastId, &ForecastRecord)> =
             prepared.iter().map(|(_, _, fid, _, r)| (*fid, r)).collect();
@@ -939,15 +994,7 @@ pub fn import_observed(
 
         // Step 10: Idempotency check — if every ForecastId in this batch is already committed in
         // CELL-FCST, append nothing and report them as already_present.
-        let index = reg.build_index()?;
-        let all_present = index.query(|states| {
-            states.get(&CELL_FCST).is_some_and(|s| {
-                prepared
-                    .iter()
-                    .all(|(_, _, fid, _, _)| s.by_forecast_id.contains_key(fid))
-            })
-        });
-        if all_present.value {
+        if prepared.iter().all(|item| registered.contains_key(&item.2)) {
             for (_, _, fid, _, _) in &prepared {
                 report.already_present.push(*fid);
             }
@@ -1955,6 +2002,103 @@ mod tests {
     }
 
     #[test]
+    fn input_evidence_requires_one_release_before_import() {
+        let dir = ScratchDir::new("info-duplicate");
+        let mut reg = open_public_registry(&dir.0.join("store"));
+        let chain = dir.0.join("chain");
+        let (_, _, _, sha) = build_two_batch_chain(&mut reg, chain.clone());
+        let input = list_imported_snapshots(&reg).unwrap().remove(0);
+        let cas = CasStore::open(reg.base()).unwrap();
+        let data = cas.get(input.blob_root, 1024).unwrap();
+        let duplicate = import_input_snapshot(&mut reg, "tx.tfs.ttpt", "other", &data, 6);
+        assert_eq!(sha, duplicate);
+        let head = reg.expected_head().unwrap();
+        let report = import(&mut reg, &chain, head, &BootImportOptions::default()).unwrap();
+        assert_eq!(report.imported.len(), 0);
+        assert_eq!(report.ineligible.len(), 4);
+        assert!(
+            report
+                .ineligible
+                .iter()
+                .all(|r| r.refusal.code() == REF_225)
+        );
+        assert_eq!(reg.expected_head().unwrap(), head);
+    }
+
+    #[test]
+    fn input_evidence_checked_before_import_without_question_map() {
+        let dir = ScratchDir::new("info-before");
+        let mut reg = open_public_registry(&dir.0.join("store"));
+        let chain = dir.0.join("chain");
+        build_two_batch_chain(&mut reg, chain.clone());
+        let input = list_imported_snapshots(&reg).unwrap().remove(0);
+        let path = CasStore::open(reg.base())
+            .unwrap()
+            .object_path(input.blob_root);
+        let held = dir.0.join("held");
+        fs::rename(&path, &held).unwrap();
+        let head = reg.expected_head().unwrap();
+        let opts = BootImportOptions::default();
+        let result = import(&mut reg, &chain, head, &opts);
+        assert_eq!(reg.expected_head().unwrap(), head);
+        assert_eq!(result.unwrap_err().code(), REF_218);
+        fs::rename(held, path).unwrap();
+
+        // An unreferenced file from another source does not supply evidence
+        // for this chain and must not stop its import.
+        import_input_snapshot(&mut reg, "bls.ppi", "other", b"unused", 5);
+        let other = list_imported_snapshots(&reg).unwrap().remove(1);
+        let cas = CasStore::open(reg.base()).unwrap();
+        fs::rename(cas.object_path(other.blob_root), dir.0.join("unused")).unwrap();
+        let next = reg.expected_head().unwrap();
+        let report = import(&mut reg, &chain, next, &opts).unwrap();
+        assert_eq!(report.imported.len(), 4);
+    }
+
+    #[test]
+    fn input_evidence_rechecked_at_original_registration_on_retry() {
+        let dir = ScratchDir::new("info-after");
+        let mut reg = open_public_registry(&dir.0.join("store"));
+        let chain = dir.0.join("chain");
+        let (_, _, _, sha) = build_two_batch_chain(&mut reg, chain.clone());
+        let head = reg.expected_head().unwrap();
+        let opts = BootImportOptions::default();
+        let report = import(&mut reg, &chain, head, &opts).unwrap();
+        assert_eq!(report.imported.len(), 4);
+        let seq = reg
+            .build_index()
+            .unwrap()
+            .query(|states| states[&CELL_FCST].by_forecast_id[&report.imported[1].forecast_id]);
+        let eligible = |reg: &FcstRegistry| {
+            batch_eligibility(reg, &[seq.value], Some(t(99)), &InfoSetSnapshots::default())
+        };
+        assert_eq!(eligible(&reg).unwrap().eligibility, Eligibility::Eligible);
+        let input = list_imported_snapshots(&reg).unwrap().remove(0);
+        let cas = CasStore::open(reg.base()).unwrap();
+        let data = cas.get(input.blob_root, 1024).unwrap();
+        let path = cas.object_path(input.blob_root);
+        let held = dir.0.join("held");
+        let after = reg.expected_head().unwrap();
+        fs::rename(&path, &held).unwrap();
+        assert_eq!(eligible(&reg).unwrap_err().code(), REF_218);
+        let err = import(&mut reg, &chain, after, &opts).unwrap_err();
+        assert_eq!(err.code(), REF_218);
+        fs::write(&path, b"damaged").unwrap();
+        assert_eq!(eligible(&reg).unwrap_err().code(), REF_218);
+        assert_eq!(reg.expected_head().unwrap(), after);
+        fs::rename(held, path).unwrap();
+        assert_eq!(eligible(&reg).unwrap().eligibility, Eligibility::Eligible);
+        let duplicate = import_input_snapshot(&mut reg, "tx.tfs.ttpt", "later", &data, 20);
+        assert_eq!(sha, duplicate);
+        let latest = reg.expected_head().unwrap();
+        let retry = import(&mut reg, &chain, latest, &opts).unwrap();
+        assert_eq!(retry.already_present.len(), 4);
+        assert!(retry.ineligible.is_empty());
+        assert_eq!(eligible(&reg).unwrap().eligibility, Eligibility::Eligible);
+        assert_eq!(reg.expected_head().unwrap(), latest);
+    }
+
+    #[test]
     fn info_set_unsnapshotted_225() {
         let dir = ScratchDir::new("unsnap-225");
         let mut reg = open_public_registry(&dir.0.join("store"));
@@ -1977,6 +2121,23 @@ mod tests {
         assert_eq!(report.ineligible[0].refusal.code(), REF_225);
         assert_eq!(report.ineligible[0].refusal.exit().0, 3);
         assert_eq!(reg.expected_head().unwrap(), before);
+
+        // The snapshot now exists, but its publication postdates the
+        // original receipt. Importing it cannot repair the old forecast.
+        let late = import_input_snapshot(&mut reg, "tx.tfs.ttpt", "late", b"never-imported", 16);
+        assert_eq!(late, unimported_sha);
+        let head = reg.expected_head().unwrap();
+        let report = import(
+            &mut reg,
+            &dir.0.join("chain"),
+            head,
+            &BootImportOptions::default(),
+        )
+        .unwrap();
+        assert!(report.imported.is_empty());
+        assert_eq!(report.ineligible.len(), 1);
+        assert_eq!(report.ineligible[0].refusal.code(), REF_225);
+        assert_eq!(reg.expected_head().unwrap(), head);
     }
 
     #[test]

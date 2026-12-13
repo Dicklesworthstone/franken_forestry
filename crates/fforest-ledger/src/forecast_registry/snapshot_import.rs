@@ -104,7 +104,7 @@ pub struct ImportedSnapshot {
 impl ImportedSnapshot {
     /// A verified CAS tree still needs to match the publisher digest in
     /// FMT-SNAP-1. A missing object is not evidence of missing coverage.
-    fn publisher_bytes(&self, cas: &CasStore, limit: u64) -> Result<Vec<u8>, Refusal> {
+    pub(super) fn publisher_bytes(&self, cas: &CasStore, limit: u64) -> Result<Vec<u8>, Refusal> {
         let bytes = cas
             .get(self.blob_root, limit)
             .map_err(|_| Refusal::at(REF_218, "snapshot.read.blob").expect("218"))?;

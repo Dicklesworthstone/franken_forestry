@@ -86,7 +86,8 @@ fn ref_225(where_: &str) -> Refusal {
 /// - head -> records -> bodies -> `info_set` walk verifying the witnessed committed head binds
 ///   every batch `info_set` (B3D-WP-08-40);
 /// - input-cut leg: every snapshot named in a batch's `info_set` has a `SnapshotImport` at a
-///   strictly lower `CELL-FCST` seq than `min(batch_seqs)` (B3D-WP-08-42);
+///   strictly lower `CELL-FCST` seq than `min(batch_seqs)` (B3D-WP-08-42)
+///   and retained publisher bytes matching the recorded SHA-256;
 /// - outcome leg: no snapshot named in a batch's `info_set` resolves any question of the batch's
 ///   own study at or after the forecast's cut (B3D-WP-08-42).
 ///
@@ -366,7 +367,9 @@ pub fn batch_eligibility(
             return Ok(missing("forecast.eligibility.membership_mismatch"));
         }
         for imp in inputs {
-            batch_info_snaps.insert(imp.id);
+            if batch_info_snaps.insert(imp.id) {
+                imp.publisher_bytes(&cas, 64 * 1024 * 1024)?;
+            }
         }
     }
 

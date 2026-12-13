@@ -269,6 +269,17 @@ declared residual rights are separately covered. Focused regressions: `cargo tes
 
 ### Supplied Sim stand terms
 
+`stand_cash::value_opening` marks one simulated opening at supplied
+nominal USD cents per CCF. The caller verifies the common cut and complete,
+disjoint ownership before passing mapped stands in ID order. The single
+stand basis is per acre. The ownership basis uses exact GIS cm², the
+registered acre ratio and the exact binary64 ft³/ac for each stand.
+Sum each product over the support before rounding half-even to cents.
+All positive volumes need a quote, including an explicit zero for an
+unpriced use. Invalid area, duplicate IDs or prices, invalid quantities
+and overflow refuse the whole result. This mark excludes expenses, tax,
+financing, land and future activity. It creates no dated payment.
+
 `stand_cash::value_stand_pair` consumes two distinct compiled prescriptions on one
 Sim opening and realization. Callers authenticate stored columns before constructing
 `StandPath`. Each annual boundary's six cubic removals must agree with its witness.

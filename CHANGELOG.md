@@ -39,6 +39,13 @@ subsequent entries track implementation commits on `main` (there are no versione
 
 ## Unreleased
 
+### Standing timber by product in Sim (2026-12-13)
+
+`forest inventory show --quantity vol` reports the same opening product
+mix as the compiler. The [standing timber example](README.md#what-is-the-standing-timber-worth-at-my-prices)
+uses your quotes to calculate cents per acre for a stand or total cents
+for a fully covered ownership.
+
 ### Ownership inventory in Sim (2026-12-13)
 
 `forest inventory show --ownership` now reports [area coverage and inventory

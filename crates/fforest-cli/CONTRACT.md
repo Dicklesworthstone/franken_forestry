@@ -119,6 +119,14 @@ reports the landbase, cut time, mapped area, sum of bounds, covered and missing
 area in cm² and nominal mapped acres. Its `measurements` are null on partial
 coverage. A visited empty stand contributes its full area and zero trees.
 
+Only `vol` includes `by_product`. It has one row per compiler product
+in `PRODUCTS` order, including zeros. A row carries `product` and
+`value` in ft³/ac. The complete ownership measurement also carries
+`total` in ft³ on each product row. Repeating a selector repeats its
+measurement without counting the stand twice. The `forest_stand`
+example consumes this public inventory read and its evidence cut for
+`--inventory-value`. Ownership pricing requires complete coverage.
+
 For complete coverage, `value` is the sum of rate times stand area divided by
 mapped area. `total` divides the same sum by the registered cm² per acre.
 Quantities keep request order and carry both units. Areas and bounds add

@@ -3,6 +3,44 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Standing timber by product on 2026-12-13
+
+- [x] Recheck `5fcb499` and ready work. No ready tasks or cycles.
+  Start **ff-wp-05-5uf.20** after .19 and .17. The CLI discards the
+  compiler product split when it computes opening volume.
+  - [x] Reproduce the gap with the real executable. RCH job
+    `30151252805419018` failed on the missing product mix at the original
+    opening, with the new test over `5fcb499`.
+  - [x] Include six products on volume reads only in `23351d8`. Regenerate
+    the help table and match the full table hash after same-job recovery.
+  - [x] Compare inventory to a saved column at the same opening. Check
+    overall volumes, quantities, ordering and partial coverage.
+  - [x] Check empty products, diameter thresholds, measured cruise,
+    unequal stand areas and repeated quantities.
+  - [x] Reuse exact physical volumes and the registered acre. Keep
+    pricing outside growth and sum before rounding once per product.
+  - [x] Read the verified Sim inventory from the example. Price a
+    selected stand per acre or a complete ownership over its mapped area.
+  - [x] Refuse partial ownership, missing quotes, malformed inputs and
+    overflow. Test explicit zero, rounding ties and order invariance.
+  - [x] Exercise fresh processes, independently recompute cents and
+    check for writes. The first replay caught a mismatch in GIS area
+    decoding on the first complete ownership. Read the existing integer
+    field in `da4cf9e` and pin pooled rounding to 58,505 cents for two
+    identical 900 m² stands. The same script checked 24 reads, including
+    10 refusals and seven byte-identical pairs, without a store change.
+  - [x] Replace unnecessary clones in market tests in `2b9e431` after
+    strict lint flagged single-element slices and copyable evaluator IDs.
+  - [x] Recheck all CLI and market targets and strict lint on `2b9e431`.
+    CLI 147 passed, market 673 passed, zero failures. Three dedicated
+    regime gates ignored. Strict Clippy passed for both packages.
+  - [x] Document both scopes, missing quotes, zero and the S1 result.
+  - [x] Close **ff-wp-05-5uf.20** on the [commands, source receipts,
+    results and replay](../docs/delivery/artifacts/c4f963fd8cfad553067ebd4d42e7249b5e8221e5f59ff6385f620fafb1c3c72e).
+    This is a simulation with hypothetical prices. No field validation,
+    realized income, independent audit or milestone claim.
+  - [ ] Recheck the graph, static checks and M0 inventory at the evidence commit.
+
 ## Ownership inventory on 2026-12-13
 
 - [x] Recheck `c0c2887`, the live queue, the CLI and plan §§14.4 and

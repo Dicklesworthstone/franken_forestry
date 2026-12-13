@@ -1,0 +1,310 @@
+ff-wp-05-5uf.20   Current Sim inventory and supplied stumpage quotes.
+Source 23351d844175f47b099e413414915f744a154fbe. Original CLI 5fcb499cb39cc7c791f441f87f284ba314583f4b.
+sha256 9b6537d57c9a72dcdc8a98a359e6f6c040e2e15d790d25c1e268f663fd342357 crates/fforest-cli/examples/forest_stand/main.rs
+sha256 2b7635972fdd3722c6e43370c67b036fc903a4f8b9055b60645350cf8ebe6ce7 crates/fforest-cli/examples/forest_stand/value.rs
+sha256 2a83425548a982c83e07a86a49cad983788b57cb0ded28191d4aad2f3811dadc crates/fforest-cli/src/forest/physical.rs
+sha256 3d37c7da01fbaec6aae2758f97818b50d618b48988275cacfbd8823b174f107a crates/fforest-cli/tests/forest_verbs.rs
+sha256 9b1523a7bbd1286405e1c143607d873c664fcb58ee29ca9e913acc0c34b1074c crates/fforest-cli/tests/support/cruise.rs
+sha256 507bce8b67f0dee40fe62df0b10fe440b10f5d72a19235b2db5391223d2b312e crates/fforest-market/src/value/stand_cash.rs
+sha256 32e92e3377a334573609911342f0a24afdcf65c28390c5b72ffcdd204988d699 crates/fforest-market/tests/stand_cash.rs
+sha256 0d4b7f1205d052764150af2aa1a8e4ba554b49f55b79cac0658880e9af5b1d04 crates/fforest-cli/src/verbs/generated/table.rs
+sha256 51b6a5930af216d3984effbdfeb0fbef54a335d1e2765e0432413b32a57942eb registries/verbs.toml
+
+Prior CLI with the new inventory assertion only. The total and the column matched before the product lookup failed.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --test forest_verbs -- process_projection_and_explanation_use_the_same_physical_run --exact --nocapture
+RCH trj job 30151252805419018 exit 101, terminal ACK, sources and pair released, tree retired.
+1 targets, 0 passed, 1 failed, 0 ignored.
+Original physical.rs sha256 4e87fb0ab23134203c01d4b71544709c1aba688cc5e6175b68de30650c92436a
+New identical process test file sha256 3d37c7da01fbaec6aae2758f97818b50d618b48988275cacfbd8823b174f107a
+inventory discarded the opening product mix
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 45 filtered out; finished in 0.15s
+
+Updated inventory caveat generated from the verb registry. The table changed during generation.
+cargo run -j 1 --locked --config profile.dev.package.xtask.opt-level=0 --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-stump-gen.py"]' -p xtask -- gen verbs
+RCH trj job 30151252805419022 exit 0, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+Whole generated table SHA256 0d4b7f1205d052764150af2aa1a8e4ba554b49f55b79cac0658880e9af5b1d04 equals committed table.
+
+Stand cash and market library. The ignored test is a separate M1 gate.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --lib --test stand_cash --no-fail-fast -- --test-threads 2
+RCH trj job 30151427976331266 exit 0, terminal ACK, sources and pair released, tree retired.
+2 targets, 114 passed, 0 failed, 1 ignored.
+298 source hashes matched 23351d844175f47b099e413414915f744a154fbe and any listed overlay. Receipt 27558cf32eb24a96d867d102c038f36d23bbe07e3d983fae662a15c1ff9275a9
+test regime::gate_legal::gate_reg_legal_01 ... ignored
+test result: ok. 100 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.87s
+test opening_prices_settle_each_product_once ... ok
+test ownership_rounding_is_invariant_to_subdivision ... ok
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+First replay at 23351d844175f47b099e413414915f744a154fbe. The first complete ownership failed on the integer GIS area.
+cargo run -j 1 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-stump-replay.py"]' -p fforest-cli --example forest_stand -- stumpage-fixture
+RCH ovh-a job 30151427976331272 exit 1, terminal ACK, sources and pair released, tree retired.
+299 source hashes matched 23351d844175f47b099e413414915f744a154fbe and any listed overlay. Receipt 9fb7c4f2921703d8707c3e8e41af9d9f824ca17f192faffebb92432392587326
+AssertionError: (14, 1, b'', b'Error: "gis_area_cm2: FFOREST-REF-218 DigestMismatch: P-8 byte 0: expected quoted i128"\n')
+Fixed at da4cf9e4fce014149bb6266ed6afd160731e5bff. The read accepts the original integer wire type. A two-stand check expects 58505 cents instead of 58506 from rounding separately.
+
+All-target lint found redundant clones in existing test code at 23351d844175f47b099e413414915f744a154fbe.
+cargo clippy -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-cli -p fforest-market --all-targets --keep-going --no-deps -- -D warnings
+RCH trj job 30151427976331279 exit 101, terminal ACK, sources and pair released, tree retired.
+298 source hashes matched 23351d844175f47b099e413414915f744a154fbe and any listed overlay. Receipt b8cd89c90c9656a3cb0dcd79cb6251c38dccb19a7a25f2c67558bf481d108edb
+error: could not compile `fforest-market` (test "custody_extension") due to 3 previous errors
+error: could not compile `fforest-market` (test "contract_cash_extension") due to 4 previous errors
+error: could not compile `fforest-market` (lib test) due to 3 previous errors
+
+Final Rust inputs at 2b9e4313a1ee09d014a592134c948952ef6ab4b2.
+sha256 601a1e53950b862b0447fbaa41af353bb58502015ca92ce08c4b08f31914db84 crates/fforest-cli/examples/forest_stand/main.rs
+sha256 e5e671dfb489c51655d0f0c5a24e31fc49a74d6457d897d9dce77dd5c8c73a1b crates/fforest-cli/examples/forest_stand/value.rs
+sha256 2a83425548a982c83e07a86a49cad983788b57cb0ded28191d4aad2f3811dadc crates/fforest-cli/src/forest/physical.rs
+sha256 3d37c7da01fbaec6aae2758f97818b50d618b48988275cacfbd8823b174f107a crates/fforest-cli/tests/forest_verbs.rs
+sha256 9b1523a7bbd1286405e1c143607d873c664fcb58ee29ca9e913acc0c34b1074c crates/fforest-cli/tests/support/cruise.rs
+sha256 507bce8b67f0dee40fe62df0b10fe440b10f5d72a19235b2db5391223d2b312e crates/fforest-market/src/value/stand_cash.rs
+sha256 32e92e3377a334573609911342f0a24afdcf65c28390c5b72ffcdd204988d699 crates/fforest-market/tests/stand_cash.rs
+sha256 0d4b7f1205d052764150af2aa1a8e4ba554b49f55b79cac0658880e9af5b1d04 crates/fforest-cli/src/verbs/generated/table.rs
+sha256 51b6a5930af216d3984effbdfeb0fbef54a335d1e2765e0432413b32a57942eb registries/verbs.toml
+sha256 b49e329630dab9d5a3f3744a135340135e5b1f3f399c92fe2ceb029520bf4db9 crates/fforest-market/tests/bucking.rs
+sha256 b2ac458859ffa414c62f95e086ec9993e2f8b6aa2048d08af50867214d4f79f6 crates/fforest-market/tests/contract_cash_extension.rs
+sha256 b4ee4dfdf703c59236fbb066a8c4f8c585cf5f69b812dfc15725b91db2be9b90 crates/fforest-market/tests/contracts.rs
+sha256 358ef5d89ff842c146fec769f64ec8c00232698d89e30c94159c3ca7f2609333 crates/fforest-market/tests/custody_extension.rs
+sha256 f8a63519601d45a36dd0a478eb4911a28c75156e40cb9f0fea4cfc836d8adafd crates/fforest-market/tests/dated_dcf.rs
+sha256 3773fb92e7d671586c4124abd98fa815b2a1260799732fae7b05ac6f029a0064 crates/fforest-market/tests/merchandising.rs
+sha256 5aa19478819f8c28ca496641aa5965e4a18ec701167c6e5aa504e32a952e2fbc crates/fforest-market/src/regime/compare.rs
+
+The initial CLI suite passed at 23351d844175f47b099e413414915f744a154fbe before the fresh process exposed the missing ownership case. The final test includes two mapped stands.
+RCH vmi1152480 job 30151427976331275 exit 0, terminal ACK, sources and pair released, tree retired.
+7 targets, 147 passed, 0 failed, 0 ignored.
+298 source hashes matched 23351d844175f47b099e413414915f744a154fbe and any listed overlay. Receipt 008c8e76b68b4597937147c3681b719bb6eff0d30bcaa0354798bf7bdf2d3832
+
+All CLI targets at 2b9e4313a1ee09d014a592134c948952ef6ab4b2.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --all-targets --no-fail-fast -- --test-threads 2 --nocapture
+RCH ts1 job 30151427976331289 exit 0, terminal ACK, sources and pair released, tree retired.
+7 targets, 147 passed, 0 failed, 0 ignored.
+298 source hashes matched 2b9e4313a1ee09d014a592134c948952ef6ab4b2 and any listed overlay. Receipt 215623666f1a5fb23e6e4d7ebc198d77da3f40bd6078ac3804accf6d589d8867
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.40s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test cruise::process_ownership_rejects_shared_faces ... ok
+Ownership {"as_of":1767225600000000,"complete":true,"covered_area_cm2":18000000,"gis_acres":0.44478968664089763,"gis_area_cm2":18000000,"gis_bound_cm2":3602,"landbase":"2794b246c747d72d21e5ccafcb40d7c822a8e82e505adf7e0d78ca8d9b7bf388","measurements":[{"by_product":[{"product":"Sawlog","total":707.840867698275,"value":1591.4057563788629},{"product":"ChipNSaw","total":938.9725795997527,"value":2111.048452339308},{"product":"Panelwood","total":0,"value":0},{"product":"Pulpwood","total":0,"value":0},{"product":"Pelletwood","total":0,"value":0},{"product":"Biomass","total":0,"value":0}],"quantity":"vol","total":1646.8134472980278,"total_unit":"ft3","unit":"ft3/ac","value":3702.4542087181712},{"quantity":"tpa","total":97.85373106099748,"total_unit":"trees","unit":"trees/ac","value":220},{"quantity":"ba","total":67.60317928152824,"total_unit":"ft2","unit":"ft2/ac","value":151.98908902783953}],"missing_area_cm2":0}
+test cruise::process_ownership_weights_stands_by_sealed_area ... ok
+test cruise::process_cruise_supplies_the_opening_and_replays_after_correction ... ok
+test process_projection_and_explanation_use_the_same_physical_run ... ok
+test result: ok. 46 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.93s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.45s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.94s
+test inventory_value_requires_coverage_and_the_opening_product_quote ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.33s
+
+All market targets at 2b9e4313a1ee09d014a592134c948952ef6ab4b2. Counts include the focused tests above.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --all-targets --no-fail-fast -- --test-threads 2
+RCH trj job 30151427976331292 exit 0, terminal ACK, sources and pair released, tree retired.
+58 targets, 673 passed, 0 failed, 3 ignored.
+298 source hashes matched 2b9e4313a1ee09d014a592134c948952ef6ab4b2 and any listed overlay. Receipt 3559ee90c3b715fbf728997e1478494deb8ae140d2aec159a0a7e2b3ac440b75
+test regime::gate_legal::gate_reg_legal_01 ... ignored
+test gate_reg_ka_01 ... ignored, gate runner invoked explicitly via --ignored gate_reg_ka_01
+test gate_reg_search_01 ... ignored, gate runner invoked explicitly via --ignored gate_reg_search_01
+test opening_prices_settle_each_product_once ... ok
+test ownership_rounding_is_invariant_to_subdivision ... ok
+test result: ok. 100 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.86s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+test result: ok. 16 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.44s
+test result: ok. 11 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 8.21s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+Strict Clippy for all CLI and market targets at 2b9e4313a1ee09d014a592134c948952ef6ab4b2. Its cargo_clippy lease has no artifact retrieval phase or staging ownership.
+cargo clippy -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-cli -p fforest-market --all-targets --keep-going --no-deps -- -D warnings
+RCH ovh-a job 30151427976331288 exit 0, terminal ACK, sources and pair released, tree retired.
+298 source hashes matched 2b9e4313a1ee09d014a592134c948952ef6ab4b2 and any listed overlay. Receipt fa5cb0afb9f17141de8dc7b9055a2b2e2975f02c2104767af73c02822994b2f5
+    Finished `dev` profile [unoptimized] target(s) in 1m 24s
+
+Fresh processes at da4cf9e4fce014149bb6266ed6afd160731e5bff plus only the retained Python runner. Subsequent changes were test cleanup and formatting in market.
+cargo run -j 1 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-stump-replay.py"]' -p fforest-cli --example forest_stand -- stumpage-fixture
+RCH ovh-a job 30151427976331282 exit 0, terminal ACK, sources and pair released, tree retired.
+299 source hashes matched da4cf9e4fce014149bb6266ed6afd160731e5bff and any listed overlay. Receipt c91dd2b13b7307cc1aa6bd662261835011b8ea1a874678bb8d96c7f5c1ea9d87
+Each MARK lists the final input stand, basis, product cents in compiler order, total cents and SHA256 of both matching responses.
+REFUSAL 1 incomplete exit 1 no report, unchanged
+MARK ('S1', 10, 220, 'ChipNSaw') USD cents/ac [0, 131535, 0, 0, 0, 0] 131535 6d10f5f6d535b97ad15f55937f5af490fd08379e9cf148722ceb48cfd22ea267
+MARK ('S1', 10, 220, 'ChipNSaw') USD cents/ac [0, 0, 0, 0, 0, 0] 0 0b5360b4c3a9651cdba929e6a346dfd6cc60dc72bd043fa4e12aa31146db1fd7
+REFUSAL 6 unpriced exit 1 no report, unchanged
+REFUSAL 7 negative exit 1 no report, unchanged
+REFUSAL 8 fractional exit 1 no report, unchanged
+REFUSAL 9 overflow exit 1 no report, unchanged
+REFUSAL 10 unknown class exit 1 no report, unchanged
+REFUSAL 11 extra field exit 1 no report, unchanged
+REFUSAL 12 missing ID exit 1 no report, unchanged
+REFUSAL 13 absent opening exit 1 no report, unchanged
+MARK ('S2', 4, 117, 'Biomass') USD cents [0, 29253, 0, 0, 0, 305] 29558 969c1b4c21012859cbbc6184b1e86e2512bd2d9c05b456b5a09590018b8e5edd
+MARK ('S2', 5, 117, 'Pulpwood') USD cents [0, 29253, 0, 1556, 0, 0] 30809 cdc0d8f2c17a54cd03c15d16c16fa3974c7523600d40c93c262d3301db76bd64
+MARK ('S2', 9, 117, 'ChipNSaw') USD cents [0, 41854, 0, 0, 0, 0] 41854 e389108315b12b9b11373550c40addc3061953c35e0639e0eba623e34ba093cb
+MARK ('S2', 12, 117, 'Sawlog') USD cents [32359, 29253, 0, 0, 0, 0] 61612 034116d2bc27fc5c4dcc4123f5217c2fde8307d90963b05bff616371b4cb5258
+MARK ('S2', 14, 117, 'Sawlog') USD cents [44044, 29253, 0, 0, 0, 0] 73297 7cba2fd2e3ed86aea5f4d0775bcb373a09cb07c215c92cd2596c2b3519219bfa
+REFUSAL 24 unpriced second stand exit 1 no report, unchanged
+REPLAY 24 reads 10 refusals, all unchanged
+
+Limits. Same-author executable replay with separate exact fractions. Synthetic Sim openings and supplied quotes only.
+This prices the current standing inventory before costs, tax and financing. No observed sale, calibration, independent field validation, DSR or M1 gate credit.
+Aborted admissions earned no credit. Only the terminal jobs listed above support these results.
+
+Replay sources. Place the two runners at the indicated relative paths before running the matching commands.
+----- e2e/logs/tracker/ff-stump-gen.py -----
+import base64,sys,hashlib,subprocess
+from pathlib import Path
+p=Path("crates/fforest-cli/src/verbs/generated/table.rs")
+old=p.read_bytes().splitlines(keepends=True)
+subprocess.run(sys.argv[1:],check=True)
+new=p.read_bytes().splitlines(keepends=True)
+(k,)=[i for i,(a,b) in enumerate(zip(old,new,strict=True)) if a!=b]
+assert b'name: "forest inventory show"' in new[k]
+print("TABLE",hashlib.sha256(b''.join(new)).hexdigest(),k,base64.b64encode(new[k]).decode(),flush=True)
+----- End of runner -----
+----- e2e/logs/tracker/ff-stump-replay.py -----
+import hashlib, json, math, os, subprocess, sys, tempfile
+from fractions import Fraction
+from pathlib import Path
+
+env = dict(os.environ)
+for k in ['FFOREST_CARDS','FFOREST_PRINCIPAL','FFOREST_STORAGE_EVIDENCE','FFOREST_LEDGER_CLOCK_US']:
+    env.pop(k,None)
+def encode(x):
+    return json.dumps(x,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
+def sha(b):
+    return hashlib.sha256(b).hexdigest()
+def snap():
+    return {p.relative_to(root):sha(p.read_bytes()) if p.is_file() else None for p in root.rglob("*")}
+def run(*args):
+    return subprocess.run([sys.argv[1],*args],env=env,capture_output=True)
+names = ['Sawlog','ChipNSaw','Panelwood','Pulpwood','Pelletwood','Biomass']
+prices = dict(zip(names,[6500,4500,2301,1800,750,551]))
+one = ['--stand','S1']
+calls = refused = 0
+def read(terms, args=(), refuse=None):
+    global calls,refused
+    calls += 1
+    file.write_bytes(encode(terms))
+    before = snap()
+    p = run('--inventory-value',str(root),str(file),*args)
+    assert snap()==before,('changed store',calls)
+    if refuse:
+        assert p.returncode and not p.stdout and p.stderr,(refuse,p.returncode,p.stdout[:120],p.stderr[:120])
+        refused += 1
+        print('REFUSAL',calls,refuse,'exit',p.returncode,'no report, unchanged',flush=True)
+        return
+    assert p.returncode==0,(calls,p.returncode,p.stdout[:160],p.stderr[:240])
+    return p.stdout
+def mark(quotes=prices,args=(),refuse=None):
+    return read({'cents_per_ccf':quotes},args,refuse)
+def close(x,y):
+    assert math.isclose(x,float(y),abs_tol=1e-10,rel_tol=1e-13),(x,y)
+def verify(inputs,args=(),quotes=prices):
+    raw = mark(quotes,args)
+    assert raw==mark(quotes,args)
+    report = json.loads(raw)
+    assert report['evidence_cut']==original['cut']
+    owner = not args
+    inventory,v = report['inventory'],report['valuation']
+    assert v['unit']==('USD cents' if owner else 'USD cents/ac')
+    assert v['cents_per_ccf']==quotes
+    stands = inventory['stands']
+    assert len(stands)==len(inputs)
+    expected = {n:Fraction(0) for n in names}
+    for stand,(id,dbh,tpa,product) in zip(stands,inputs,strict=True):
+        assert stand['stand']==id
+        if owner:assert stand['gis_area_cm2']==9000000
+        factor = Fraction(900*78125,316160658) if owner else Fraction(1)
+        vol, = stand['measurements']
+        assert vol['unit']=='ft3/ac'
+        close(vol['value'],math.pi/576*dbh*dbh*58*.42*tpa)
+        for row,n in zip(vol['by_product'],names,strict=True):
+            assert row['product']==n
+            assert row['value']==(vol['value'] if n==product else 0)
+            expected[n]+=Fraction(row['value'])*factor
+    if owner:
+        cover = inventory['ownership']
+        assert cover['complete'] and cover['gis_area_cm2']==18000000
+        measure,=cover['measurements']
+        for row,n in zip(measure['by_product'],names,strict=True):
+            assert row['product']==n
+            close(row['total'],expected[n])
+            close(row['value'],expected[n]*Fraction(316160658,78125*1800))
+    settled = [round(expected[n]*quotes.get(n,0)/100) for n in names]
+    assert v['by_product']==[{'product':n,'cents':c} for n,c in zip(names,settled,strict=True)]
+    assert v['total_cents']==sum(settled)
+    print('MARK',inputs[-1],v['unit'],settled,sum(settled),sha(raw),flush=True)
+with tempfile.TemporaryDirectory(prefix='standing-value-') as tmp:
+    root = Path(tmp)/'store'
+    file = Path(tmp)/'quotes.json'
+    p=run(str(root))
+    assert p.returncode==0,(p.returncode,p.stderr[:200])
+    stands=root/'forest'/'stands'
+    original=json.loads((stands/'S1.json').read_bytes())
+    s1=('S1',10,220,'ChipNSaw')
+    mark(refuse='incomplete')
+    verify([s1],one,{'ChipNSaw':4500})
+    verify([s1],one,{'ChipNSaw':0})
+    mark({'Sawlog':100},one,'unpriced')
+    mark({'ChipNSaw':-1},one,'negative')
+    mark({'ChipNSaw':1.5},one,'fractional')
+    mark({'ChipNSaw':2**64-1},one,'overflow')
+    mark({'ChipNSaw':100,'Other':0},one,'unknown class')
+    read({'cents_per_ccf':prices,'other':0},one,'extra field')
+    mark(args=['--stand'],refuse='missing ID')
+    mark(args=['--stand','S2'],refuse='absent opening')
+    for d,product in [(4,'Biomass'),(5,'Pulpwood'),(9,'ChipNSaw'),(12,'Sawlog'),(14,'Sawlog')]:
+        s=json.loads(encode(original))
+        s['meta']['stand']='S2'
+        s['trees'][0].update(dbh_in=d,tpa=117)
+        (stands/'S2.json').write_bytes(encode(s))
+        verify([s1,('S2',d,117,product)])
+    mark({'ChipNSaw':4500},refuse='unpriced second stand')
+    print('REPLAY',calls,'reads',refused,'refusals, all unchanged',flush=True)
+----- End of runner -----

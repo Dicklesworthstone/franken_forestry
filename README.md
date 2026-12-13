@@ -1046,6 +1046,38 @@ The calculation uses the sealed GIS areas of the mapped stands.
 uncertainty only. These quantities describe one simulated opening and
 do not establish legal acreage or a calibrated inventory estimate.
 
+### What is the standing timber worth at my prices?
+
+Each `vol` measurement includes `by_product` in the same six classes as
+the regime compiler. For each class, `value` is standing ft³/ac. On a
+complete ownership, `total` is standing ft³ across the mapped stands.
+The simulated diameter rules can leave classes at zero.
+
+To price the opening of S1 in the thinning example, take just the product
+quotes from the sample terms. Each quote is an integer number of nominal
+US cents per 100 cubic feet (CCF).
+
+```bash
+terms=crates/fforest-cli/examples/forest_stand/stock_terms.json
+jq -cS '{cents_per_ccf: .terminal_stock.cents_per_ccf}' "$terms" > quotes.json
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --inventory-value ./sim-thinning-demo quotes.json --stand S1 \
+  | jq '{world, evidence_cut, valuation}'
+```
+
+S1 starts with about 2,923 ft³/ac of ChipNSaw. At 4,500 cents/CCF that
+gives **$1,315.35 per acre**. The report retains the inventory used,
+the quotes and each product's contribution to `valuation.total_cents`.
+A missing quote for a positive volume stops the calculation. Supply
+zero explicitly if a product has no value.
+
+Omit `--stand S1` for total cents over the ownership. The example refuses
+that request until S2 also has an opening at the same cut. With complete
+coverage it multiplies stand rates by sealed GIS areas, combines each
+product across stands and rounds once to cents, with ties to even.
+This read-only estimate excludes land, harvesting costs, taxes and
+financing. It uses the current opening and makes no forecast of sales.
+
 ### Open a Sim stand from a measured cruise
 
 You can use the same tally for `inventory show`, `growth project` and `regime compile`.

@@ -568,6 +568,183 @@ fn process_cruise_supplies_the_opening_and_replays_after_correction() {
     assert_eq!(successful(project(cut)), growth);
 }
 
+// Reassign the 400 m² face in the second cell and reseal the real LB-1
+// fixture. Cell areas stay at 900 m² each. Only the stand split changes.
+fn split_stands(dir: &TestDir, overlap: bool) {
+    use fforest_landbase::{UnitRef, area_bound, decode, encode, load, stand_footprints};
+    let forest = dir.path().join("forest");
+    let file = forest.join("landbase.lb1");
+    let mut lb = decode(&fs::read(&file).unwrap(), None).unwrap();
+    let t = &mut lb.tables;
+    let s1 = StandId::new("S1").unwrap();
+    let s2 = StandId::new("S2").unwrap();
+    let atoms = &mut t.atoms[0].atoms;
+    let cell = atoms[4].cell;
+    assert_eq!(atoms[4].area_cm2, 4_000_000);
+    if overlap {
+        t.dict_stand.insert(2, vec![s1.clone(), s2.clone()]);
+        atoms[5].slots[0] = 3;
+    } else {
+        atoms[4].slots[0] = 1;
+    }
+    let area2 = if overlap { 9_000_000 } else { 5_000_000 };
+    let mut moved = t
+        .coverage
+        .iter()
+        .find(|c| c.unit == UnitRef::Stand(s1.clone()))
+        .unwrap()
+        .clone();
+    moved.cell = cell;
+    moved.area_cm2 = 4_000_000;
+    t.coverage.push(moved);
+    t.coverage
+        .iter_mut()
+        .find(|c| c.unit == UnitRef::Stand(s2.clone()))
+        .unwrap()
+        .area_cm2 = area2;
+    for (row, cm2) in t.areas.iter_mut().zip([13_000_000, area2]) {
+        row.area.area.mantissa = i128::from(cm2);
+        row.area.bound = area_bound(&row.area.area, lb.manifest.tolerances[2]);
+    }
+    t.footprints.retain(|f| f.atom_keys.len() == 1);
+    t.footprints.extend(
+        stand_footprints(atoms, &t.dict_stand)
+            .into_iter()
+            .map(|(_, fp)| fp),
+    );
+    let sealed = encode(&lb).unwrap();
+    load(&sealed.bytes, &sealed.id).unwrap();
+    fs::write(file, sealed.bytes).unwrap();
+    fs::write(forest.join("landbase_id.txt"), sealed.id.0.to_hex()).unwrap();
+}
+
+fn ownership_read(dir: &TestDir) -> Output {
+    process(
+        dir,
+        &[
+            "inventory",
+            "show",
+            "--ownership",
+            "--quantity",
+            "vol,tpa,ba",
+            "--support",
+            "ownership",
+        ],
+        SIM_WORLD,
+    )
+}
+
+#[test]
+fn process_ownership_weights_stands_by_sealed_area() {
+    let dir = TestDir::new("ownership");
+    setup_store(&dir);
+    split_stands(&dir, false);
+    let cut_at = |at| {
+        successful(process(
+            &dir,
+            &["inventory", "cut", "--as-of", at],
+            SIM_WORLD,
+        ))
+        .get("evidence_cut")
+        .unwrap()
+        .clone()
+    };
+    let cut = cut_at("2026-01-01T00:00:00Z");
+    let write = |name: &str, cut: &Value, diameter| {
+        let Value::Object(mut fields) = fixture::stand(cut, "loblolly", diameter, 2) else {
+            unreachable!()
+        };
+        let meta = &mut fields.iter_mut().find(|(k, _)| k == "meta").unwrap().1;
+        let mut m = StandMeta::from_value(meta).unwrap();
+        m.stand = StandId::new(name).unwrap();
+        *meta = m.to_value();
+        fs::write(
+            dir.path().join(format!("forest/stands/{name}.json")),
+            canonical::encode(&obj(fields)).unwrap(),
+        )
+        .unwrap();
+    };
+    let show = || {
+        let before = store_contents(dir.path());
+        let report = successful(ownership_read(&dir));
+        assert_eq!(store_contents(dir.path()), before);
+        assert_eq!(report.get("evidence_cut"), Some(&cut));
+        report
+            .get("payload")
+            .unwrap()
+            .get("target")
+            .unwrap()
+            .clone()
+    };
+    write("S1", &cut, 10.0);
+    let partial = show();
+    let coverage = partial
+        .get("ownership")
+        .expect("missing area coverage on ownership read");
+    assert_eq!(coverage.get("complete"), Some(&Value::Bool(false)));
+    assert_eq!(
+        coverage.get("covered_area_cm2"),
+        Some(&Value::Int(13_000_000))
+    );
+    assert_eq!(
+        coverage.get("missing_area_cm2"),
+        Some(&Value::Int(5_000_000))
+    );
+    assert_eq!(coverage.get("measurements"), Some(&Value::Null));
+    write("S2", &cut_at("2025-01-01T00:00:00Z"), 14.0);
+    assert_refusal(&ownership_read(&dir), 218, 8);
+    write("S2", &cut, 14.0);
+    let full = show();
+    assert_eq!(show(), full);
+    let stands = full.get("stands").unwrap().as_array().unwrap();
+    let owner = full.get("ownership").unwrap();
+    assert_eq!(owner.get("complete"), Some(&Value::Bool(true)));
+    assert_eq!(owner.get("covered_area_cm2"), Some(&Value::Int(18_000_000)));
+    assert_eq!(owner.get("missing_area_cm2"), Some(&Value::Int(0)));
+    assert_eq!(owner.get("gis_bound_cm2"), Some(&Value::Int(3602)));
+    let close = |x: f64, y: f64| assert!((x - y).abs() < 1e-10, "{x} != {y}");
+    close(
+        f64::from_value(owner.get("gis_acres").unwrap()).unwrap(),
+        1800.0 / 4046.8564224,
+    );
+    let totals = owner.get("measurements").unwrap().as_array().unwrap();
+    assert_eq!(totals.len(), 3);
+    for (i, unit) in ["ft3", "trees", "ft2"].into_iter().enumerate() {
+        let a = quantity(&stands[0], i);
+        let b = quantity(&stands[1], i);
+        let weighted = a * 1300.0 + b * 500.0;
+        close(quantity(owner, i), weighted / 1800.0);
+        close(
+            f64::from_value(totals[i].get("total").unwrap()).unwrap(),
+            weighted / 4046.8564224,
+        );
+        assert_eq!(totals[i].get("total_unit"), Some(&Value::str(unit)));
+        if i != 1 {
+            assert_ne!(quantity(owner, i), (a + b) / 2.0);
+        }
+    }
+    eprintln!(
+        "Ownership {}",
+        String::from_utf8(canonical::encode(owner).unwrap()).unwrap()
+    );
+    write("S2", &cut, 12.0);
+    let changed = show();
+    let changed = changed.get("ownership").unwrap();
+    assert!(quantity(changed, 0) < quantity(owner, 0));
+    assert_eq!(quantity(changed, 1), quantity(owner, 1));
+    assert!(quantity(changed, 2) < quantity(owner, 2));
+}
+
+#[test]
+fn process_ownership_rejects_shared_faces() {
+    let dir = TestDir::new("shared-face");
+    setup_store(&dir);
+    split_stands(&dir, true);
+    let before = store_contents(dir.path());
+    assert_refusal(&ownership_read(&dir), 218, 8);
+    assert_eq!(store_contents(dir.path()), before);
+}
+
 #[test]
 fn process_cruise_ownership_checks_each_assignment_at_the_later_boundary() {
     let dir = TestDir::new("cruise-ownership");
@@ -632,6 +809,15 @@ fn process_cruise_ownership_checks_each_assignment_at_the_later_boundary() {
     assert_eq!(store_contents(dir.path()), before);
     write("S2", &ids[1], &empty);
     let report = successful(show());
+    let owner = report
+        .get("payload")
+        .unwrap()
+        .get("target")
+        .unwrap()
+        .get("ownership")
+        .unwrap();
+    assert_eq!(owner.get("complete"), Some(&Value::Bool(true)));
+    assert_eq!(quantity(owner, 0), 8.0);
     let stands = report
         .get("payload")
         .unwrap()

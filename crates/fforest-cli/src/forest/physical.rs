@@ -1,5 +1,6 @@
 //! Single-realization simulation adapter. The market compiler decides all events.
 use super::*;
+use fforest_core::units::{BasisSet, ExactValue, UnitRegistry};
 use fforest_core::{ids::RealizationIdx, time::GrowthCalendar, units::EvidenceClass};
 use fforest_growth::{
     cards::GrowthValidity,
@@ -13,7 +14,7 @@ use fforest_growth::{
         TreeRecord, WorldTreeSlab,
     },
 };
-use fforest_landbase::LandbaseView;
+use fforest_landbase::{AreaGis, LandbaseView, UNIT_SQUARE_METRE, UnitRef};
 use fforest_market::regime::{
     AnnualGrowthRates, CompileContext, RegimeColumn, RegimeCurrency, StandBeliefRef,
     StandCompileInput, compile_regime_columns,
@@ -725,6 +726,135 @@ fn opening(
     })
 }
 
+// Sum represented quantities in sealed stand order. Keep cm² integral
+// through coverage accounting. Only the simulation rates and their
+// weighted reductions are binary64.
+#[derive(Default, Clone)]
+struct WeightedRate {
+    sum: f64,
+    error: f64,
+}
+
+impl WeightedRate {
+    fn add(&mut self, rate: f64, cm2: i128) {
+        use fforest_core::lift::eft::{two_prod, two_sum};
+        let (product, residual) = two_prod(rate, cm2 as f64);
+        let (sum, error) = two_sum(self.sum, product);
+        self.sum = sum;
+        self.error += residual + error;
+    }
+}
+
+struct Ownership {
+    registry: UnitRegistry,
+    mapped: ExactValue,
+    covered: ExactValue,
+    bound: ExactValue,
+    rates: Vec<WeightedRate>,
+}
+
+impl Ownership {
+    fn new(landbase: &fforest_landbase::Landbase, count: usize) -> Result<Self, Failure> {
+        // LB-1 conserves area within each stand. Multiple stands may
+        // still name the same face, with no basis to apportion its trees.
+        let t = landbase.tables();
+        if t.atoms
+            .iter()
+            .flat_map(|tile| &tile.atoms)
+            .any(|atom| atom.area_cm2 > 0 && t.dict_stand[atom.slots[0] as usize].len() > 1)
+        {
+            return Err(bad("overlapping stand areas in ownership inventory"));
+        }
+        let registry = UnitRegistry::embedded().map_err(bad)?;
+        let zero = registry
+            .bind_exact(ExactQty::new(0, 4, UNIT_SQUARE_METRE), BasisSet::new())
+            .map_err(bad)?;
+        Ok(Self {
+            registry,
+            mapped: zero.clone(),
+            covered: zero.clone(),
+            bound: zero,
+            rates: vec![WeightedRate::default(); count],
+        })
+    }
+
+    fn include(&mut self, area: &AreaGis, supplied: bool) -> Result<(), Failure> {
+        let bind = |q| self.registry.bind_exact(q, BasisSet::new()).map_err(bad);
+        let weight = bind(area.area)?;
+        self.mapped = self.mapped.checked_add(&weight).map_err(bad)?;
+        self.bound = self.bound.checked_add(&bind(area.bound)?).map_err(bad)?;
+        if supplied {
+            self.covered = self.covered.checked_add(&weight).map_err(bad)?;
+        }
+        Ok(())
+    }
+
+    fn summary(self, quantities: &[Value], cut: &EvidenceCut) -> Result<Value, Failure> {
+        use fforest_core::units::QuantityKind;
+        use fforest_growth::inventory::belief::UNIT_ACRE;
+        let si = |id| {
+            self.registry
+                .row(id)
+                .filter(|r| r.dimension == QuantityKind::Area && r.bases.is_empty())
+                .and_then(|r| r.si)
+                .ok_or_else(|| bad("expected a registered area unit"))
+        };
+        let m2_per_acre = si(UNIT_ACRE)?
+            .checked_div(si(UNIT_SQUARE_METRE)?)
+            .ok_or_else(|| bad("invalid acre conversion"))?;
+        let cm2_per_acre = 10_000.0 * m2_per_acre.as_f64();
+        let mapped = self.mapped.value().mantissa;
+        let covered = self.covered.value().mantissa;
+        let complete = mapped == covered;
+        let mut measurements = Vec::new();
+        if complete {
+            for (name, rate) in quantities.iter().zip(self.rates) {
+                let (unit, total_unit) = inventory_units(name)?;
+                let weighted = rate.sum + rate.error;
+                let value = weighted / mapped as f64;
+                let total = weighted / cm2_per_acre;
+                if !value.is_finite() || !total.is_finite() {
+                    return Err(bad("nonfinite ownership inventory"));
+                }
+                measurements.push(obj([
+                    ("quantity", name.clone()),
+                    ("unit", Value::str(unit)),
+                    ("value", value.to_value()),
+                    ("total_unit", Value::str(total_unit)),
+                    ("total", total.to_value()),
+                ]));
+            }
+        }
+        Ok(obj([
+            ("landbase", cut.landbase.to_value()),
+            ("as_of", cut.as_of.to_value()),
+            ("gis_area_cm2", Value::Int(mapped)),
+            ("gis_bound_cm2", Value::Int(self.bound.value().mantissa)),
+            ("gis_acres", (mapped as f64 / cm2_per_acre).to_value()),
+            ("covered_area_cm2", Value::Int(covered)),
+            ("missing_area_cm2", Value::Int(mapped - covered)),
+            ("complete", Value::Bool(complete)),
+            (
+                "measurements",
+                if complete {
+                    Value::Array(measurements)
+                } else {
+                    Value::Null
+                },
+            ),
+        ]))
+    }
+}
+
+fn inventory_units(name: &Value) -> Result<(&'static str, &'static str), Failure> {
+    match name.as_str() {
+        Some("tpa") => Ok(("trees/ac", "trees")),
+        Some("ba") => Ok(("ft2/ac", "ft2")),
+        Some("vol") => Ok(("ft3/ac", "ft3")),
+        _ => Err(Failure::usage("unknown inventory quantity")),
+    }
+}
+
 pub(super) fn inventory(
     base: &Path,
     world: &WorldKind,
@@ -733,29 +863,40 @@ pub(super) fn inventory(
 ) -> Result<(Value, EvidenceCutId), Failure> {
     let id = landbase_id(base)?;
     let landbase = fforest_landbase::load(&read_input(&base.join("forest/landbase.lb1"))?, &id)?;
+    let mut owner = stand
+        .is_none()
+        .then(|| Ownership::new(&landbase, quantities.len()))
+        .transpose()?;
     let ids = if let Some(raw) = stand {
-        vec![StandId::new(raw).map_err(|e| Failure::usage(e.to_string()))?]
+        vec![(
+            StandId::new(raw).map_err(|e| Failure::usage(e.to_string()))?,
+            None,
+        )]
     } else {
-        let mut ids = landbase
+        // The loader checks the areas against the positive coverage atoms.
+        // An unused dictionary entry does not define a mapped stand.
+        landbase
             .tables()
-            .dict_stand
+            .areas
             .iter()
-            .flatten()
-            .cloned()
-            .collect::<Vec<_>>();
-        ids.sort();
-        ids.dedup();
-        ids
+            .filter_map(|row| match &row.unit {
+                UnitRef::Stand(id) => Some((id.clone(), Some(&row.area))),
+                _ => None,
+            })
+            .collect()
     };
     let mut result = Vec::new();
     let mut missing = Vec::new();
     // Every supplied stand must share one verified journal and CAS snapshot.
     let mut same_cut: Option<(EvidenceCut, CutEvents)> = None;
     let mut assigned = BTreeSet::new();
-    for id in ids {
+    for (id, area) in ids {
         let mut doc = match stand_doc(base, &id) {
             Ok(d) => d,
             Err(e) if stand.is_none() && e.code == Some(217) => {
+                if let (Some(owner), Some(area)) = (&mut owner, area) {
+                    owner.include(area, false)?;
+                }
                 missing.push(id);
                 continue;
             }
@@ -776,19 +917,20 @@ pub(super) fn inventory(
             .ok_or_else(|| bad("no stand list"))?
             .density();
         let mut fields = Vec::new();
-        for name in quantities {
-            let (value, unit) = match name.as_str() {
-                Some("tpa") => (density.trees_per_acre, "trees/ac"),
-                Some("ba") => (density.basal_area_ft2_ac, "ft2/ac"),
-                Some("vol") => (
-                    fforest_market::regime::compile::slab_product_vec(slab, key)?
-                        .0
-                        .into_iter()
-                        .sum(),
-                    "ft3/ac",
-                ),
+        for (index, name) in quantities.iter().enumerate() {
+            let value = match name.as_str() {
+                Some("tpa") => density.trees_per_acre,
+                Some("ba") => density.basal_area_ft2_ac,
+                Some("vol") => fforest_market::regime::compile::slab_product_vec(slab, key)?
+                    .0
+                    .into_iter()
+                    .sum(),
                 _ => return Err(Failure::usage("unknown inventory quantity")),
             };
+            if let (Some(owner), Some(area)) = (&mut owner, area) {
+                owner.rates[index].add(value, area.area.mantissa);
+            }
+            let (unit, _) = inventory_units(name)?;
             fields.push(obj([
                 ("quantity", name.clone()),
                 ("value", value.to_value()),
@@ -800,6 +942,12 @@ pub(super) fn inventory(
             ("as_of", cut.as_of.to_value()),
             ("measurements", Value::Array(fields)),
         ];
+        if let (Some(owner), Some(area)) = (&mut owner, area) {
+            owner.include(area, true)?;
+            row.push(("gis_area_cm2", Value::Int(area.area.mantissa)));
+            row.push(("gis_bound_cm2", Value::Int(area.bound.mantissa)));
+            row.push(("gis_class", area.class.to_value()));
+        }
         if let Some(source) = cruise {
             if !assigned.insert(source.record) {
                 return Err(bad("one cruise record assigned to multiple stands"));
@@ -810,22 +958,23 @@ pub(super) fn inventory(
     }
     let (selected, _) =
         same_cut.ok_or_else(|| Failure::refused(217, 6, "no supplied stand in this inventory"))?;
-    Ok((
-        obj([
-            (
-                "support",
-                Value::str(if stand.is_some() {
-                    "stand"
-                } else {
-                    "ownership"
-                }),
-            ),
-            ("basis", Value::str("per-stand simulation opening")),
-            ("stands", Value::Array(result)),
-            ("missing_stands", missing.to_value()),
-        ]),
-        selected.id,
-    ))
+    let mut target = vec![
+        (
+            "support",
+            Value::str(if stand.is_some() {
+                "stand"
+            } else {
+                "ownership"
+            }),
+        ),
+        ("basis", Value::str("per-stand simulation opening")),
+        ("stands", Value::Array(result)),
+        ("missing_stands", missing.to_value()),
+    ];
+    if let Some(owner) = owner {
+        target.push(("ownership", owner.summary(quantities, &selected)?));
+    }
+    Ok((obj(target), selected.id))
 }
 
 pub(super) fn run(

@@ -10,7 +10,7 @@ use fforest_core::{
 };
 use fforest_growth::{
     cards::{TreatmentKind, UNIT_DIMENSIONLESS},
-    inventory::obs::RemovalsFt3Ac,
+    inventory::obs::{RemovalsFt3Ac, VolumeFt3Ac},
     state::ProductVec,
 };
 use fforest_market::{
@@ -192,6 +192,10 @@ fn exact_removals_require_finite_nonnegative_cubic_feet_per_acre() {
     let mut work = WorkBudget::default();
     for v in [-1.0, f64::NAN, f64::NEG_INFINITY, f64::INFINITY] {
         assert_eq!(
+            VolumeFt3Ac(v).exact(&mut work),
+            Err(WideError::InvalidEncoding)
+        );
+        assert_eq!(
             RemovalsFt3Ac(v).exact(&mut work),
             Err(WideError::InvalidEncoding)
         );
@@ -201,6 +205,7 @@ fn exact_removals_require_finite_nonnegative_cubic_feet_per_acre() {
         WideFrac::integer(0)
     );
     let tenth = RemovalsFt3Ac(0.1).exact(&mut work).unwrap();
+    assert_eq!(VolumeFt3Ac(0.1).exact(&mut work).unwrap(), tenth);
     assert_eq!(
         tenth.mul(&WideFrac::integer(1 << 55), &mut work).unwrap(),
         WideFrac::integer(3_602_879_701_896_397)

@@ -24,7 +24,7 @@ use fforest_core::{
 };
 use fforest_growth::{
     cards::{TreatmentKind, UNIT_DIMENSIONLESS},
-    inventory::obs::exact_ft3_per_acre,
+    inventory::obs::VolumeFt3Ac,
     state::{PRODUCTS, ProductVec},
 };
 
@@ -119,8 +119,9 @@ fn invalid(code: u16, detail: impl Into<String>) -> DcfError {
     ValuationError::new(refusal::code(code), "value.stand_cash", detail).into()
 }
 
-fn quoted_cents(volume: f64, price: u64, work: &mut WorkBudget) -> Result<i128, DcfError> {
-    Ok(exact_ft3_per_acre(volume, work)?
+fn quoted_cents(volume: VolumeFt3Ac, price: u64, work: &mut WorkBudget) -> Result<i128, DcfError> {
+    Ok(volume
+        .exact(work)?
         .mul(&WideFrac::integer(i128::from(price)), work)?
         .div(&WideFrac::integer(100), work)?
         .round(RoundingRule::HalfEven, work)?)
@@ -163,7 +164,7 @@ impl StockMarks {
                 let &(_, price) = prices.iter().find(|(p, _)| *p == product).ok_or_else(|| {
                     invalid(110, format!("missing closing stock quote for {product:?}"))
                 })?;
-                let cents = quoted_cents(v, price, &mut work)?;
+                let cents = quoted_cents(VolumeFt3Ac(v), price, &mut work)?;
                 total = total
                     .checked_add(cents)
                     .ok_or_else(|| invalid(242, "stock mark overflow"))?;
@@ -368,7 +369,7 @@ fn settlements(
                 .find(|(p, _)| *p == product)
                 .ok_or_else(|| invalid(110, format!("missing stumpage quote for {product:?}")))?
                 .1;
-            let cents = quoted_cents(volume, price, &mut work)?;
+            let cents = quoted_cents(VolumeFt3Ac(volume), price, &mut work)?;
             rows.push(Settlement {
                 at: dates[i],
                 item: CashItem::Removal { product },

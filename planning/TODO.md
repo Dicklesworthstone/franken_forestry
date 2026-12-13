@@ -57,7 +57,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
   B3 found zero problems in 716 issues. No cycles, dirty issues or ready tasks.
   Of 618 unfinished issues, 21 are epics. All 597 others reach BD-021,
   BD-115, BD-444 or the owner decision on `ff-wp-00-a5b.1`.
-- [ ] Verify all static checks again with the new evidence and close reason.
+- [x] Verify the evidence and close reason on `e3d0eb2`. All 21 checks
+  and 98/98 close reasons passed on ts1 in job `30151538806621205`.
+  All 1,120 inputs were present. The receipt matched the 13 changed files,
+  history bundle, tracker copy and runner. No live capture or milestone credit.
 
 ## Forecast input eligibility on 2026-12-13
 

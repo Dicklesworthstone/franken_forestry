@@ -894,6 +894,42 @@ body. A missing, corrupt or malformed visible body stops replay with refusal 218
 doesn't affect the earlier cut. These checks cover the evidence records themselves. They do not
 validate referenced field files or update the stand distribution.
 
+### Open a Sim stand from a measured cruise
+
+You can use the same tally for `inventory show`, `growth project` and `regime compile`.
+For example, these three fixed-area points include a skipped point (`null`), a visited
+empty plot (`[]`) and two measured trees. Only the two visited plots count toward the
+sample area. Two trees on a total of 1/8 acre give **16 trees/ac**.
+
+Prepare one observation for `forest inventory assimilate --evidence plot.json`.
+The tally digest covers just the canonical P-8 array, without a trailing newline.
+
+```bash
+tally='[null,[],[{"dbh_in":"10","ht_ft":"58","species":131},{"dbh_in":"10","ht_ft":"58","species":131}]]'
+digest=$(printf '%s' "$tally" | b3sum --no-names)
+printf '{"CruisePlot":{"design":{"Cruise":{"plot_ac":0.0625,"points":3,"prism_baf":null}},"tally":"%s"}}' "$digest" > plot.json
+```
+
+After the append, save its JSON result as `append.json`. Use `forest inventory cut --as-of`
+to save a cut at a growth-year boundary that includes the observation. Set the stand's
+`cut` to that cut's ID and `meta.at` to the same boundary. Replace the `trees` field of
+`forest/stands/S1.json` with the following `cruise` field. Keep the other stand inputs.
+
+```bash
+record=$(jq -er '.payload.appended_records[0]' append.json)
+printf '"cruise":{"cohort_year":2011,"record":"%s","tally":%s}\n' "$record" "$tally"
+```
+
+The stand assigns the active record to S1. A correction needs the replacement record
+and matching tally at the new cut. Keep the old stand input to replay its original cut.
+Ownership rejects using one record for two stands. Inspect `payload.target.stands[].cruise`
+for the source, design and counts, and `payload.production.cruise` on a saved column.
+
+This single Sim realization assumes one natural cohort, measured heights, zero diameter
+bias and zero diameter error. The growth kernel uses a 50% crown ratio and no damage or
+defect. It expands fixed plots by area and prism points by basal area factor. It does
+not estimate the cohort year, impute height, fit a posterior or validate field accuracy.
+
 To repeat the [process tests](crates/fforest-cli/tests/forest_verbs.rs), run
 `cargo test -j 2 --locked -p fforest-cli --test forest_verbs process_ -- --nocapture`
 on a ledger-compatible Linux worker. These tests use disposable stores, a fixed clock and a test

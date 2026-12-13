@@ -17,7 +17,7 @@ use fforest_claim::envelope_summary::FLAG_KEYS;
 use fforest_core::canonical::{self, Canonical, Value, obj};
 use fforest_core::ids::{
     CELL_EVID, Digest32, EvidenceCutId, LandbaseId, ObligationRef, RealizationSetId, SpecHash,
-    StandId, VintageSplitId, WorldKind,
+    StandId, TallyRef, VintageSplitId, WorldKind,
 };
 use fforest_core::money::wide::{WideFrac, WideInt, WorkBudget};
 use fforest_core::refusal::{REF_143, REF_621, REF_709, Refusal};
@@ -32,7 +32,7 @@ use fforest_growth::inventory::belief::{
 use fforest_growth::inventory::contrast::PhysicalCurrency;
 use fforest_growth::inventory::reconcile::{ChainLink, parse_chain};
 use fforest_growth::inventory::rollforward::{DrainRow, RollForward, drain_by_age_product};
-use fforest_growth::state::Period;
+use fforest_growth::state::{Design, Period};
 use fforest_ledger::cas::CasStore;
 use fforest_ledger::ledger::store::{CellJournal, StorageModel, StoreOptions};
 use fforest_ledger::ledger::{CommittedHead, LedgerRecord, RecordKind};
@@ -870,6 +870,7 @@ fn landbase_id(base: &Path) -> Result<LandbaseId, Failure> {
 struct CutEvents {
     digests: Vec<Digest32>,
     superseded: BTreeSet<Digest32>,
+    active_cruises: BTreeMap<Digest32, (Design, TallyRef)>,
     verified_bodies: usize,
     has_newer: bool,
 }
@@ -911,7 +912,8 @@ fn cut_events(
     as_of: ForestTime,
 ) -> Result<CutEvents, Failure> {
     let cas = CasStore::open(base)?;
-    let mut verified = BTreeSet::new();
+    let mut verified = BTreeMap::new();
+    let mut active_cruises = BTreeMap::new();
     let mut digests = Vec::new();
     let mut superseded = BTreeSet::new();
     let mut has_newer = false;
@@ -923,19 +925,32 @@ fn cut_events(
             has_newer = true;
             continue;
         }
-        if verified.insert(rec.body) {
-            let bytes = cas.get(rec.body, fforest_ledger::verbs::DEFAULT_MAX_BYTES)?;
-            fmt_belief::decode::<Evidence>(&bytes)?;
+        let digest = rec
+            .digest()
+            .map_err(|e| Failure::refused(218, 8, e.to_string()))?;
+        // A repeated body can belong to different records. Only the cited
+        // record is retired by a correction, and only from this cut onward.
+        let cruise = match verified.entry(rec.body) {
+            std::collections::btree_map::Entry::Occupied(entry) => *entry.get(),
+            std::collections::btree_map::Entry::Vacant(entry) => {
+                let bytes = cas.get(rec.body, fforest_ledger::verbs::DEFAULT_MAX_BYTES)?;
+                *entry.insert(match fmt_belief::decode::<Evidence>(&bytes)? {
+                    Evidence::CruisePlot { design, tally } => Some((design, tally)),
+                    _ => None,
+                })
+            }
+        };
+        if let Some(plot) = cruise {
+            active_cruises.insert(digest, plot);
         }
         superseded.extend(rec.cites.iter().copied());
-        digests.push(
-            rec.digest()
-                .map_err(|e| Failure::refused(218, 8, e.to_string()))?,
-        );
+        digests.push(digest);
     }
+    active_cruises.retain(|digest, _| !superseded.contains(digest));
     Ok(CutEvents {
         digests,
         superseded,
+        active_cruises,
         verified_bodies: verified.len(),
         has_newer,
     })
@@ -946,9 +961,13 @@ fn evidence_records(base: &Path, world: &WorldKind) -> Result<Vec<LedgerRecord>,
     Ok(journal.records()?)
 }
 
-fn read_cut(base: &Path, id: EvidenceCutId, world: &WorldKind) -> Result<EvidenceCut, Failure> {
+fn read_cut(
+    base: &Path,
+    id: EvidenceCutId,
+    world: &WorldKind,
+) -> Result<(EvidenceCut, CutEvents), Failure> {
     let records = evidence_records(base, world)?;
-    Ok(verify_cut(base, id, &records)?.0)
+    verify_cut(base, id, &records)
 }
 
 fn verify_cut(

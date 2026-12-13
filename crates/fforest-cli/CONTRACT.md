@@ -99,8 +99,15 @@ explanation by typed ID remain open.
 
 The Sim adapter reads a sealed `forest/landbase.lb1` with `forest/landbase_id.txt`, the stored world
 or `forest/world.json`, and `forest/stands/<id>.json` at the exact cut and growth-year boundary.
-The stand supplies its class, opening metadata and tree list, calendar, horizon, climate, member,
+The stand supplies its class, opening metadata, calendar, horizon, climate, member,
 validity, rates, counterfactual support and survival assumptions. A class must resolve uniquely.
+Supply exactly one of `trees` or `cruise`. The latter assigns an active CruisePlot record
+in that cut to this stand by `record` digest. Its inline P-8 `tally` must match the stored
+TallyRef and design point count. At least one point must have been visited. R1 uses
+measured heights, zero cruiser bias and diameter error, and one natural `cohort_year`
+no later than the opening year. The operator supplies the stand assignment and cohort.
+There is no posterior update. Inventory and saved production retain the record, tally digest,
+design, assumptions and counts. Ownership refuses duplicate record assignments.
 Inventory shows per-stand densities and volume. Ownership lists absent stands and rejects mixed cuts.
 Projection and compilation share a single-realization compiler. Product balances are in ft3/ac.
 The persisted COL digest covers the world, opening digest, compiler column, step witnesses

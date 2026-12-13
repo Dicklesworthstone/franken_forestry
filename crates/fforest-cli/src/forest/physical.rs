@@ -3,10 +3,15 @@ use super::*;
 use fforest_core::{ids::RealizationIdx, time::GrowthCalendar, units::EvidenceClass};
 use fforest_growth::{
     cards::GrowthValidity,
+    inventory::{
+        assimilate::{R1RegenConfig, regenerate_r1_from_tally},
+        measurements::CruiseTally,
+        obs::{CruiserBias, DbhSdIn},
+    },
     regen::{PlantingEvidence, SurvivalRow, SurvivalTable},
     state::{
-        PackedOrigin, ProductVec, StandMeta, StepWitness, TreeListKey, TreeOrigin, TreeRecord,
-        WorldTreeSlab,
+        ListKey, PackedOrigin, ProductVec, StandMeta, StepWitness, TreeListKey, TreeOrigin,
+        TreeRecord, WorldTreeSlab,
     },
 };
 use fforest_landbase::LandbaseView;
@@ -173,6 +178,7 @@ fn witness(w: &StepWitness, storage: &ProductVec) -> Result<Value, Failure> {
 fn converted_production(
     base: &Path,
     doc: &Value,
+    slab: &WorldTreeSlab,
     column: &RegimeColumn,
     calendar: &GrowthCalendar,
     currency: RegimeCurrency,
@@ -209,9 +215,13 @@ fn converted_production(
         ));
     }
     let mut species = std::collections::BTreeSet::new();
-    for row in rows(doc, "trees")? {
-        if real(row, "tpa")? > 0.0 {
-            species.insert(read::<u16>(row, "species")?);
+    for row in slab
+        .stand(&slab.keys()[0])
+        .ok_or_else(|| bad("no stand list"))?
+        .records()
+    {
+        if row.tpa > 0.0 {
+            species.insert(row.species);
         }
     }
     for batch in &column.planting_reports {
@@ -303,6 +313,7 @@ fn production(
     horizon: u16,
     currency: RegimeCurrency,
     converted: Option<Value>,
+    cruise: Option<Value>,
 ) -> Result<Value, Failure> {
     use fforest_growth::inventory::contrast::{arm_production, scalar_production};
     use fforest_growth::state::PRODUCTS;
@@ -363,6 +374,9 @@ fn production(
         ("by_product", Value::Array(by_product)),
         ("product_envelope", column.envelope.to_value()),
     ];
+    if let Some(source) = cruise {
+        fields.push(("cruise", source));
+    }
     if let Some(result) = converted {
         fields.push(("converted", result));
     }
@@ -441,17 +455,94 @@ fn rotation(column: &RegimeColumn) -> Option<Value> {
     ]))
 }
 
+struct CruiseSource {
+    record: Digest32,
+    summary: Value,
+}
+
 struct Opening {
     input: StandCompileInput,
     calendar: GrowthCalendar,
     year: i32,
     digest: Digest32,
+    cruise: Option<CruiseSource>,
 }
+
+// This is a measured Sim opening. No height model, fitted error law or
+// posterior weights are available on the single-realization adapter.
+fn cruise_opening(
+    stand: &StandId,
+    source: &Value,
+    events: &CutEvents,
+    year: i32,
+    spec: SpecHash,
+) -> Result<(WorldTreeSlab, CruiseSource), Failure> {
+    canonical::require_fields(source, &["cohort_year", "record", "tally"]).map_err(bad)?;
+    let record: Digest32 = read(source, "record")?;
+    let &(design, expected) = events
+        .active_cruises
+        .get(&record)
+        .ok_or_else(|| bad("expected an active CruisePlot record in the selected cut"))?;
+    let Design::Cruise { points, .. } = design else {
+        return Err(bad("expected a cruise design"));
+    };
+    let bytes = canonical::encode(field(source, "tally")?).map_err(bad)?;
+    let tally = CruiseTally::decode_checked(expected, &bytes)?;
+    let visited = tally.points.iter().flatten().count();
+    if tally.points.len() != usize::from(points) || visited == 0 {
+        return Err(bad(
+            "cruise point count differs from design or no point was visited",
+        ));
+    }
+    let cohort: u16 = read(source, "cohort_year")?;
+    if i32::from(cohort) > year {
+        return Err(bad("future cruise cohort"));
+    }
+    let r = RealizationIdx(0);
+    let config = R1RegenConfig {
+        stand,
+        design,
+        tally: &tally,
+        spec,
+        r,
+        cruiser_bias: CruiserBias(0.0),
+        dbh_sd_in: DbhSdIn(0.0),
+        kernel_word: 0,
+        entry_year: cohort,
+    };
+    let stage = regenerate_r1_from_tally(&config, |_, _| {
+        Err(Refusal::at(
+            fforest_core::refusal::REF_218,
+            "forest.cruise.measured_height_required",
+        )
+        .expect("registered REF_218"))
+    })?;
+    let summary = obj([
+        ("record", record.to_value()),
+        ("tally_digest", expected.to_value()),
+        ("design", design.to_value()),
+        ("visited_points", Value::Int(visited as i128)),
+        ("measured_trees", Value::Int(stage.len() as i128)),
+        ("cohort_year", cohort.to_value()),
+        ("origin", Value::str("Natural")),
+        ("cruiser_bias", Value::Int(0)),
+        ("dbh_sd_in", Value::Int(0)),
+    ]);
+    let key = ListKey {
+        r,
+        j: 0,
+        stand: stand.clone(),
+    };
+    let slab = WorldTreeSlab::from_lists(vec![(key, stage)]).map_err(|e| e.to_refusal())?;
+    Ok((slab, CruiseSource { record, summary }))
+}
+
 fn opening(
     stand: StandId,
     doc: &Value,
     world: &WorldKind,
     cut: &EvidenceCut,
+    events: &CutEvents,
     landbase: &fforest_landbase::Landbase,
 ) -> Result<Opening, Failure> {
     let class = read::<String>(doc, "class_key")?;
@@ -491,22 +582,33 @@ fn opening(
     }
     let raw = canonical::encode(doc).map_err(bad)?;
     let digest = Digest32::derive("fforest.forest.opening", &raw);
+    let (opening_slab, cruise) = match (doc.get("trees"), doc.get("cruise")) {
+        (None, Some(source)) => {
+            let (slab, source) = cruise_opening(&stand, source, events, year, SpecHash(digest))?;
+            (slab, Some(source))
+        }
+        (Some(_), None) => (
+            WorldTreeSlab::new(vec![(
+                TreeListKey {
+                    stand: stand.clone(),
+                    realization: 0,
+                    particle: 0,
+                },
+                rows(doc, "trees")?
+                    .iter()
+                    .map(|v| tree(v, year))
+                    .collect::<Result<Vec<_>, _>>()?,
+            )])
+            .map_err(|e| bad(format!("{e:?}")))?,
+            None,
+        ),
+        _ => return Err(bad("supply exactly one of trees or cruise")),
+    };
     let input = StandCompileInput {
         stand: stand.clone(),
         class_key: class.clone(),
         climate_class: read(doc, "climate_class")?,
-        opening_slab: WorldTreeSlab::new(vec![(
-            TreeListKey {
-                stand: stand.clone(),
-                realization: 0,
-                particle: 0,
-            },
-            rows(doc, "trees")?
-                .iter()
-                .map(|v| tree(v, year))
-                .collect::<Result<Vec<_>, _>>()?,
-        )])
-        .map_err(|e| bad(format!("{e:?}")))?,
+        opening_slab,
         opening_meta: meta,
         belief: StandBeliefRef {
             stand,
@@ -524,6 +626,7 @@ fn opening(
         calendar,
         year,
         digest,
+        cruise,
     })
 }
 
@@ -552,7 +655,8 @@ pub(super) fn inventory(
     let mut result = Vec::new();
     let mut missing = Vec::new();
     // Every supplied stand must share one verified journal and CAS snapshot.
-    let mut same_cut: Option<EvidenceCut> = None;
+    let mut same_cut: Option<(EvidenceCut, CutEvents)> = None;
+    let mut assigned = BTreeSet::new();
     for id in ids {
         let doc = match stand_doc(base, &id) {
             Ok(d) => d,
@@ -563,12 +667,13 @@ pub(super) fn inventory(
             Err(e) => return Err(e),
         };
         let cut_id = read(&doc, "cut")?;
-        let cut = match &same_cut {
-            Some(prior) if prior.id != cut_id => return Err(bad("mixed inventory cuts")),
+        let (cut, events) = match &same_cut {
+            Some((prior, _)) if prior.id != cut_id => return Err(bad("mixed inventory cuts")),
             Some(prior) => prior,
             None => same_cut.insert(read_cut(base, cut_id, world)?),
         };
-        let input = opening(id.clone(), &doc, world, cut, &landbase)?.input;
+        let Opening { input, cruise, .. } =
+            opening(id.clone(), &doc, world, cut, events, &landbase)?;
         let slab = &input.opening_slab;
         let key = &slab.keys()[0];
         let density = slab
@@ -595,13 +700,20 @@ pub(super) fn inventory(
                 ("unit", Value::str(unit)),
             ]));
         }
-        result.push(obj([
+        let mut row = vec![
             ("stand", id.to_value()),
             ("as_of", cut.as_of.to_value()),
             ("measurements", Value::Array(fields)),
-        ]));
+        ];
+        if let Some(source) = cruise {
+            if !assigned.insert(source.record) {
+                return Err(bad("one cruise record assigned to multiple stands"));
+            }
+            row.push(("cruise", source.summary));
+        }
+        result.push(obj(row));
     }
-    let selected =
+    let (selected, _) =
         same_cut.ok_or_else(|| Failure::refused(217, 6, "no supplied stand in this inventory"))?;
     Ok((
         obj([
@@ -629,7 +741,7 @@ pub(super) fn run(
     request: Option<(u16, PhysicalCurrency)>,
 ) -> Result<Run, Failure> {
     let (stand, doc) = select(base, args, cut_id)?;
-    let cut = read_cut(base, cut_id, &world)?;
+    let (cut, events) = read_cut(base, cut_id, &world)?;
     let landbase = fforest_landbase::load(
         &read_input(&base.join("forest/landbase.lb1"))?,
         &cut.landbase,
@@ -639,7 +751,8 @@ pub(super) fn run(
         calendar,
         year,
         digest,
-    } = opening(stand, &doc, &world, &cut, &landbase)?;
+        cruise,
+    } = opening(stand, &doc, &world, &cut, &events, &landbase)?;
     let class = input.class_key.clone();
     let spec = if request.is_some() {
         let id = args.required("--regime")?;
@@ -695,21 +808,22 @@ pub(super) fn run(
         cards: &cards,
         survival: &survival,
     };
-    let result = compile_regime_columns(&spec, &legality, &[input], &ctx).map_err(|r| {
-        if r.code() == REF_143 {
-            Failure::refused_at(
-                143,
-                3,
-                r.where_().as_str(),
-                format!(
-                    "{r}. Try {}",
-                    next_actions_for_regime_refusal(143, &class).join(", ")
-                ),
-            )
-        } else {
-            Failure::from(r)
-        }
-    })?;
+    let result = compile_regime_columns(&spec, &legality, std::slice::from_ref(&input), &ctx)
+        .map_err(|r| {
+            if r.code() == REF_143 {
+                Failure::refused_at(
+                    143,
+                    3,
+                    r.where_().as_str(),
+                    format!(
+                        "{r}. Try {}",
+                        next_actions_for_regime_refusal(143, &class).join(", ")
+                    ),
+                )
+            } else {
+                Failure::from(r)
+            }
+        })?;
     let [column] = result
         .columns
         .try_into()
@@ -737,7 +851,14 @@ pub(super) fn run(
             ])
         })
         .collect();
-    let converted = converted_production(base, &doc, &column, &ctx.calendar, spec.currency)?;
+    let converted = converted_production(
+        base,
+        &doc,
+        &input.opening_slab,
+        &column,
+        &ctx.calendar,
+        spec.currency,
+    )?;
     let core = parse_p8_value(&column.to_p8_bytes()?)?;
     let mut fields = vec![
         ("world", world.to_value()),
@@ -748,7 +869,14 @@ pub(super) fn run(
         ("column", core),
         (
             "production",
-            production(&column, &world, horizon, spec.currency, converted)?,
+            production(
+                &column,
+                &world,
+                horizon,
+                spec.currency,
+                converted,
+                cruise.map(|s| s.summary),
+            )?,
         ),
         ("column_ref", column.column_ref.to_value()),
         (

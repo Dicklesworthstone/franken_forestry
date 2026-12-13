@@ -49,6 +49,8 @@ use std::path::{Path, PathBuf};
 
 const SHADOW: &str = "shadow:forest-verbs-test";
 
+#[path = "support/cruise.rs"]
+mod cruise;
 mod support;
 use support::TestDir;
 

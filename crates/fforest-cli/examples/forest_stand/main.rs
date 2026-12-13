@@ -93,7 +93,9 @@ fn execute(args: &[String]) -> Result<(), String> {
     let card = fixture::sample_thin_card_envelope(class);
     let mut stand = fixture::stand(cut, class, 10.0, horizon);
     if paired {
-        let second = fixture::mapped_stand("S2", cut, class, 14.0, horizon);
+        // At 220 trees per acre, 13 inches gives about 203 ft²/ac,
+        // within the assumed thinning card's 40..=220 ft²/ac support.
+        let second = fixture::mapped_stand("S2", cut, class, 13.0, horizon);
         fs::write(
             root.join("forest/stands/S2.json"),
             canonical::encode(&second).map_err(|e| e.to_string())?,

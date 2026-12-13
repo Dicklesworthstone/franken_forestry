@@ -55,7 +55,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
   in progress and one blocked, with zero ready issues or cycles. The
   597 unfinished non-epics still depend on BD-021, BD-115, BD-444
   or the owner's R6 decision.
-- [ ] Recheck static gates, closure reasons and the branch mirror.
+- [x] On `b8e05c6`, job `30151538806621717` passed all 21 static
+  checks and 100 close reasons. All 1,120 inspected inputs were present.
+  The 12 changed paths, runner, history bundle and tracker copy matched
+  the source receipt. RCH confirmed exit 0 and release. Both local and
+  origin branch pairs pointed at the closure when checked.
 
 ## Forecast backfills on 2026-12-13
 

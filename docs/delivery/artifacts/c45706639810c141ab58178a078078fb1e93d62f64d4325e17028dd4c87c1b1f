@@ -1,0 +1,55 @@
+ff-wp-00-a5b.5 WP-00 tracker declarations and exact membership.
+RCH runner supplies the revision's exported tracker and Git history to the existing test fallback in an isolated source tree. No filters.
+Before correction, xtask library on 684f0f1aaefee74f023bdee20f6e9cf179c77b41.
+Tracker 684f0f1aaefee74f023bdee20f6e9cf179c77b41 SHA256 a28c860c60367894370a7b17cda0c61ea5836d46731791700686d2f08ebfe0ea.
+693 issues, 32 WP-00 children. Extra tasks ff-wp-00-a5b.3.
+RCH vmi1153651 job 30150186026140289 exit 101, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+1 target, 1154 passed, 1 failed, 0 ignored.
+test artifacts::tests::wp00_declarations_clean ... FAILED
+  left: 32
+ right: 31
+test result: FAILED. 1154 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 350.41s
+The old assertion counted every child as a planned issue. Cargo stopped after the library failure.
+After correction. Source 785a05b6b1850801756173a6088aa02fb9704a48. Only crates/xtask/src/artifacts/tests.rs overlaid on 33464a3f46479ad7a0cfdf026f19ab1406c06b4a.
+sha256 3282148b61d32033f167f0a8d842019f31abefaa421382c64c0a8a3b37f4055c crates/xtask/src/artifacts/tests.rs
+sha256 d0285385410bdc72e3014add6baa1d42eb7810b445aff669f982007e5a7af443 crates/xtask/src/artifacts.rs
+sha256 f1705b257ec90f186d03b40c4374fa93a36f8aec05d535ef714035839039aaf9 Cargo.lock
+Tracker 33464a3f46479ad7a0cfdf026f19ab1406c06b4a SHA256 7a7dd1453f78ca269f4cdcb679cf4dc01d7d9378d137aa15a7b4953ab7604cef.
+695 issues, 33 WP-00 children. Extra tasks ff-wp-00-a5b.3, ff-wp-00-a5b.4.
+cargo test -j 2 --locked --config profile.dev.package.xtask.opt-level=0 --config profile.test.debug=0 --config profile.test.incremental=false -p xtask --lib -- --test-threads 2
+RCH ovh-a job 30150186026140310 exit 0, terminal ACK, sources and pair released, tree retired. Same-job recovery, no per-file receipt.
+1 target, 1156 passed, 0 failed, 0 ignored.
+The library test left a gate-controls-lookalike Git checkout under target, so the transfer barrier refused its per-file receipt. Same job recovered.
+Separate focused run on the committed test with the identical tracker and history. The same 23 artifact tests passed in both runs.
+cargo test -j 2 --locked --config profile.dev.package.xtask.opt-level=0 --config profile.test.debug=0 --config profile.test.incremental=false -p xtask --lib -- artifacts::tests:: --test-threads 2
+RCH ovh-a job 30150186026140316 exit 0, terminal ACK, sources and pair released, tree retired.
+1 target, 23 passed, 0 failed, 0 ignored.
+wpfocus ovh-a job 30150186026140316 exit 0 matched 274 source hashes. Receipt root b27fed0fcd997dee6ab6043aaa9ff98da0a32476abce336f3696bcb28bf2dd5b
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 1133 filtered out; finished in 1.26s
+test artifacts::tests::ancestry_uses_blocks_only ... ok
+test artifacts::tests::artifacts_none_counts_as_declared ... ok
+test artifacts::tests::check_table_declarations_count_for_registering_bead ... ok
+test artifacts::tests::check_table_ordered_by_bead ... ok
+test artifacts::tests::closed_undeclared_bead_exits_8 ... ok
+test artifacts::tests::consumed_without_producer_exits_8 ... ok
+test artifacts::tests::edge_kinds_read_from_metadata ... ok
+test artifacts::tests::gate_recorder_consumes_downstream_codec ... ok
+test artifacts::tests::label_forms_parsed ... ok
+test artifacts::tests::open_undeclared_bead_listed_exit_unchanged ... ok
+test artifacts::tests::parse_checks_reads_the_fixture_form ... ok
+test artifacts::tests::producer_not_ancestor_exits_8 ... ok
+test artifacts::tests::property_blocks_edge_turns_failure_into_pass ... ok
+test artifacts::tests::real_catalogue_from_the_plan ... ok
+test artifacts::tests::self_consumption_passes ... ok
+test artifacts::tests::sequencing_edges_listed_separately ... ok
+test artifacts::tests::several_producers_none_ancestor_exits_8 ... ok
+test artifacts::tests::several_producers_one_ancestor_passes ... ok
+test artifacts::tests::standalone_export_and_intake_passes ... ok
+test artifacts::tests::transitive_ancestor_passes ... ok
+test artifacts::tests::unknown_fmt_id_or_reg_stem_exits_8 ... ok
+test artifacts::tests::wp00_declarations_clean ... ok
+test artifacts::tests::wp00_followups_need_declarations_and_cannot_replace_plan_members ... ok
+test result: ok. 1156 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 136.58s
+BD-001 through BD-029, BD-626 and BD-627 must each occur once. Check every child for an undeclared artifact by its production short ID. Preserve all four producer and consumer assertions.
+Negative cases cover missing BD-001, duplicate BD-002 in place of BD-001, and a follow-up without a declaration. No production checker, dependency or registry edits.
+This is the xtask library, not a complete workspace run, a pair of independent hosts, a milestone gate or a dsr result.

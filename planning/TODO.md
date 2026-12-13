@@ -3,6 +3,28 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## WP-00 follow-up coverage on 2026-12-12
+
+- [x] **ff-wp-00-a5b.5** Reproduce the failure on the real tracker. The test
+  expected 31 children. The tracker on `684f0f1` had the 31 plan issues and
+  `ff-wp-00-a5b.3`. The test also looked for undeclared follow-ups by an empty ID.
+- [x] Compare the sorted plan IDs with BD-001 through BD-029, BD-626 and BD-627.
+  Keep all the implementation and consumer assertions.
+- [x] Check every child's declarations using the same identifier as the checker.
+  Leave the production rules and registry intact.
+- [x] Add negative cases for a missing member, a duplicate replacing it, and
+  a follow-up with no declaration.
+- [x] Run the complete xtask library on both tracker snapshots. Job
+  `30150186026140289` failed only the count assertion on 32 children. With
+  the fix in `785a05b` and 33 children, `30150186026140310` passed all 1,156
+  tests. RCH recovered exit 0 after the retained lookalike fixture blocked
+  the file comparison. Job `30150186026140316` repeated all 23 artifact
+  tests on the committed fix and matched 274 source hashes.
+- [x] Verify the [retained result](../docs/delivery/artifacts/c45706639810c141ab58178a078078fb1e93d62f64d4325e17028dd4c87c1b1f)
+  and close the Bead. B3 validated 696 issues with zero problems. 78 closed,
+  614 open, three in progress, one blocked. No ready tasks or cycles.
+- [ ] Run the repository checks on the committed tracker and evidence.
+
 ## Payment dates and the harvest decision on 2026-12-12
 
 - [x] Recheck the graph at `ca7c205`. No ready issues or cycles. Trace existing
@@ -10,8 +32,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] **ff-bd-021-6mo** Check live retrieval and lift replay on RCH.
   Job `30150186026140217` verified both live pins with zero unchecked.
   On `ca7c205`, the first fixture run in `30150186026140256` reached workspace
-  testing after all 22 checks including lift replay passed. This is progress
-  on the earlier snapshot. The owner setup and actual two-host run remain open.
+  testing after all 22 checks including lift replay passed. Stopped this
+  superseded run during the first workspace test step. The full workspace,
+  owner setup and actual two-host run remain open.
 - [x] **ff-wp-00-a5b.4** Check the two host roles when comparing CI receipts.
   - [x] Exercise the compiled comparator with real notes, including two reruns
     from one host, two local hosts, a registered pair and a different revision.

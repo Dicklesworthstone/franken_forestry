@@ -156,6 +156,68 @@ fn pair() -> (StandPath, StandPath, StandTerms) {
 }
 
 #[test]
+fn mapped_comparison_weights_unrounded_dcf_and_rejects_mixed_support() {
+    let (a, b, mut terms) = pair();
+    let mut c = a.clone();
+    let mut d = b.clone();
+    c.belief.stand = StandId::new("S2").unwrap();
+    d.belief = c.belief.clone();
+    c.column = Digest32([20; 32]);
+    d.column = Digest32([21; 32]);
+    let stock = |x: &StandPath, y: &StandPath, v| {
+        StockMarks::new(
+            [(x.column, opening(v)), (y.column, ProductVec::ZERO)],
+            &[(ProductClass::Sawlog, 100)],
+            401,
+        )
+        .unwrap()
+    };
+    let first = stock(&a, &b, 0.);
+    let second = stock(&c, &d, 100.);
+    terms.terminal_cents_per_acre = first.amounts();
+    let mut other = terms.clone();
+    other.terminal_cents_per_acre = second.amounts();
+    let area = |m2: i128| ExactQty::new(m2 * 10_000, 4, fforest_landbase::UNIT_SQUARE_METRE);
+    let left = || MappedPair {
+        area: area(4000),
+        a: &a,
+        b: &b,
+        terms: &terms,
+        stock: &first,
+    };
+    let run = |arm: &StandPath, t: &StandTerms, weight| {
+        compare_mapped(&[
+            left(),
+            MappedPair {
+                area: weight,
+                a: arm,
+                b: &d,
+                terms: t,
+                stock: &second,
+            },
+        ])
+    };
+    // At 100% per year, carry is -75 and a 401 cent residual is 100.25.
+    // A: (8025.25 * 4000 + 8050.25 * 6000) / 4046.8564224 = 19867.89...
+    // Weighting rounded stand PVs instead would give 19867 cents.
+    let result = run(&c, &other, area(6000)).unwrap();
+    assert_eq!(result.totals_cents, [19868, 62]);
+    assert_eq!(result.stands[0][0].valuation.total().amount.mantissa, 8025);
+    assert_eq!(result.stands[1][0].valuation.total().amount.mantissa, 8050);
+    assert!(compare_mapped(&[]).is_err());
+    assert!(compare_mapped(&[left(), left()]).is_err());
+    assert!(run(&c, &other, area(0)).is_err());
+    let mut changed = c.clone();
+    changed.belief.cut = EvidenceCutId(Digest32([22; 32]));
+    assert!(run(&changed, &other, area(6000)).is_err());
+    changed = c.clone();
+    changed.regime = RegimeId(Digest32([23; 32]));
+    assert!(run(&changed, &other, area(6000)).is_err());
+    other.rate_bps += 1;
+    assert!(run(&c, &other, area(6000)).is_err());
+}
+
+#[test]
 fn closing_stock_rounds_each_product_once_and_never_generates_cash() {
     let (a, b, mut terms) = pair();
     let balance = [

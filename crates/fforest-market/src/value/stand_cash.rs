@@ -11,8 +11,9 @@ use fforest_core::{
         RightsBundleRef, RoundingSiteId, ScenarioDrawId, StandId, SupportRef, WorldKind,
     },
     money::{
-        Compounding, DatedCash, DayCount, FaUnitRef, FaUnitScales, Financing, Money, MoneyBasis,
-        MoneyBasisBook, PriceLevel, RateClaim, RateSource, Rounding, RoundingRule, TaxBasis,
+        Compounding, DatedCash, DayCount, DiscountBounds, FaUnitRef, FaUnitScales, Financing,
+        Money, MoneyBasis, MoneyBasisBook, PriceLevel, RateClaim, RateSource, Rounding,
+        RoundingRule, TaxBasis,
         wide::{DEFAULT_WORK_LIMIT, WideFrac, WorkBudget},
     },
     refusal,
@@ -50,7 +51,7 @@ pub enum AnnualCarry {
 
 /// Explicit nominal USD cents, before tax and financing. Marks are keyed
 /// to the actual columns so reversing the comparison preserves each mark.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StandTerms {
     pub cents_per_ccf: Vec<(ProductClass, u64)>,
     pub thin_cents_per_acre: u64,
@@ -141,18 +142,10 @@ pub enum OpeningStock<'a> {
     Ownership(&'a [(StandId, ExactQty, ProductVec)]),
 }
 
-/// Multiply each represented rate by its exact GIS area before converting
-/// the summed weight to acres. Never settle from a rounded display total.
-fn ownership_stock(
-    stands: &[(StandId, ExactQty, ProductVec)],
-    work: &mut WorkBudget,
-) -> Result<[WideFrac; PRODUCTS.len()], DcfError> {
+fn gis_scale(work: &mut WorkBudget) -> Result<(UnitRegistry, WideFrac), DcfError> {
     use fforest_growth::inventory::belief::UNIT_ACRE;
     use fforest_landbase::UNIT_SQUARE_METRE;
 
-    if stands.is_empty() || stands.windows(2).any(|pair| pair[0].0 >= pair[1].0) {
-        return Err(invalid(110, "expected distinct mapped stands in ID order"));
-    }
     let registry = UnitRegistry::embedded().map_err(|e| invalid(110, e.to_string()))?;
     let si = |id| {
         registry
@@ -167,15 +160,32 @@ fn ownership_stock(
         .ok_or_else(|| invalid(110, "invalid acre conversion"))?;
     let acres_per_cm2 = WideFrac::integer(i128::from(ratio.den()))
         .div(&WideFrac::integer(10_000 * i128::from(ratio.num())), work)?;
+    Ok((registry, acres_per_cm2))
+}
+
+fn gis_weight(registry: &UnitRegistry, area: ExactQty) -> Result<WideFrac, DcfError> {
+    if area.unit != fforest_landbase::UNIT_SQUARE_METRE || area.scale != 4 || area.mantissa <= 0 {
+        return Err(invalid(110, "expected positive GIS area in cm²"));
+    }
+    registry
+        .bind_exact(area, BasisSet::new())
+        .map_err(|e| invalid(110, e.to_string()))?;
+    Ok(WideFrac::integer(area.mantissa))
+}
+
+/// Multiply each represented rate by its exact GIS area before converting
+/// the summed weight to acres. Never settle from a rounded display total.
+fn ownership_stock(
+    stands: &[(StandId, ExactQty, ProductVec)],
+    work: &mut WorkBudget,
+) -> Result<[WideFrac; PRODUCTS.len()], DcfError> {
+    if stands.is_empty() || stands.windows(2).any(|pair| pair[0].0 >= pair[1].0) {
+        return Err(invalid(110, "expected distinct mapped stands in ID order"));
+    }
+    let (registry, acres_per_cm2) = gis_scale(work)?;
     let mut sums = std::array::from_fn(|_| WideFrac::integer(0));
     for (_, area, rates) in stands {
-        if area.unit != UNIT_SQUARE_METRE || area.scale != 4 || area.mantissa <= 0 {
-            return Err(invalid(110, "expected positive GIS area in cm²"));
-        }
-        registry
-            .bind_exact(*area, BasisSet::new())
-            .map_err(|e| invalid(110, e.to_string()))?;
-        let weight = WideFrac::integer(area.mantissa);
+        let weight = gis_weight(&registry, *area)?;
         for (sum, rate) in sums.iter_mut().zip(rates.0) {
             if rate != 0.0 {
                 let term = VolumeFt3Ac(rate).exact(work)?.mul(&weight, work)?;
@@ -697,6 +707,83 @@ fn evaluate_pair(
         })
     };
     Ok([evaluate(a)?, evaluate(b)?])
+}
+
+/// A verified inventory opening and two physical runs on it. The caller
+/// checks mapped coverage and binds the closing stocks to those runs.
+pub struct MappedPair<'a> {
+    pub area: ExactQty,
+    pub a: &'a StandPath,
+    pub b: &'a StandPath,
+    pub terms: &'a StandTerms,
+    pub stock: &'a StockMarks,
+}
+
+pub struct MappedComparison {
+    pub stands: Vec<[StandValue; 2]>,
+    /// Nominal USD cents for the entire mapped area in input arm order.
+    pub totals_cents: [i128; 2],
+}
+
+/// Apply the same two prescriptions and price assumptions to all stands.
+/// DCF stores its exact pre-rounding value in dollars per acre. Pool those
+/// values with integer GIS weights, then convert and round each arm once.
+pub fn compare_mapped(pairs: &[MappedPair<'_>]) -> Result<MappedComparison, DcfError> {
+    let first = pairs
+        .first()
+        .ok_or_else(|| invalid(110, "no mapped stands"))?;
+    let mut work = WorkBudget::new(DEFAULT_WORK_LIMIT)?;
+    let (registry, acres_per_cm2) = gis_scale(&mut work)?;
+    let mut sums = [WideFrac::integer(0), WideFrac::integer(0)];
+    let mut stands = Vec::with_capacity(pairs.len());
+    let mut previous = None;
+    for pair in pairs {
+        let a = pair.a;
+        if previous.is_some_and(|id| id >= &a.belief.stand) {
+            return Err(invalid(110, "expected distinct mapped stands in ID order"));
+        }
+        previous = Some(&a.belief.stand);
+        if a.world != first.a.world
+            || a.belief.cut != first.a.belief.cut
+            || a.realization != first.a.realization
+            || a.horizon_years != first.a.horizon_years
+            || a.terminal_at != first.a.terminal_at
+            || a.regime != first.a.regime
+            || pair.b.regime != first.b.regime
+        {
+            return Err(invalid(703, "incompatible ownership projections"));
+        }
+        // Terminal amounts depend on each stand's closing product vector.
+        let mut expected = first.terms.clone();
+        expected.terminal_cents_per_acre = pair.stock.amounts();
+        if pair.terms != &expected
+            || pair.stock.prices != first.stock.prices
+            || pair.stock.non_timber_cents_per_acre != first.stock.non_timber_cents_per_acre
+        {
+            return Err(invalid(110, "ownership pricing assumptions differ"));
+        }
+        let weight = gis_weight(&registry, pair.area)?;
+        let values = pair.stock.value_pair(a, pair.b, pair.terms)?;
+        for (sum, arm) in sums.iter_mut().zip(&values) {
+            let DiscountBounds::Exact(bytes) = &arm.valuation.total().record.bounds else {
+                return Err(invalid(242, "ownership requires an exact annual DCF"));
+            };
+            let pv = WideFrac::from_bytes(bytes, &mut work)?;
+            *sum = sum.add(&pv.mul(&weight, &mut work)?, &mut work)?;
+        }
+        stands.push(values);
+    }
+    let scale = acres_per_cm2.mul(&WideFrac::integer(100), &mut work)?;
+    let mut totals_cents = [0; 2];
+    for (total, sum) in totals_cents.iter_mut().zip(sums) {
+        *total = sum
+            .mul(&scale, &mut work)?
+            .round(RoundingRule::HalfEven, &mut work)?;
+    }
+    Ok(MappedComparison {
+        stands,
+        totals_cents,
+    })
 }
 
 /// A single quoted price and the two rounded present values, in input order.

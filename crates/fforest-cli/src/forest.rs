@@ -1427,6 +1427,8 @@ pub(crate) fn run_growth_project(args: &Invocation) -> Result<Value, Failure> {
         ),
         ("terminal_state", c.terminal_state.to_value()),
         ("events", c.events.to_value()),
+        // Dated quantities only, as in the saved column explanation.
+        ("cash_events", c.cash.to_value()),
         ("validity", c.validity.to_value()),
         (
             "product_order",

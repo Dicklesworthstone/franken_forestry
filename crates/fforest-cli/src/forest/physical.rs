@@ -972,6 +972,7 @@ pub(super) fn inventory(
         }
         let mut row = vec![
             ("stand", id.to_value()),
+            ("belief", input.belief.to_value()),
             ("as_of", cut.as_of.to_value()),
             ("measurements", Value::Array(fields)),
         ];

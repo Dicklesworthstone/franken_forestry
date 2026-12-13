@@ -1001,6 +1001,12 @@ fn process_projection_and_explanation_use_the_same_physical_run() {
     let cold = successful(explain());
     let e = cold.get("payload").unwrap();
     assert_eq!(e.get("rotation"), Some(&Value::Null));
+    assert_eq!(
+        p.get("cash_events")
+            .expect("projection dropped the dated activity quantities"),
+        e.get("cash_events").unwrap()
+    );
+    assert_eq!(p.get("priced"), Some(&Value::Bool(false)));
     let production = p.get("production").unwrap();
     assert_eq!(c.get("production"), Some(production));
     assert_eq!(e.get("production"), Some(production));
@@ -1110,6 +1116,10 @@ fn process_projection_and_explanation_use_the_same_physical_run() {
         let target = value.get("payload").unwrap().get("target").unwrap();
         let rows = target.get("stands").unwrap().as_array().unwrap();
         assert_eq!(rows.len(), 1);
+        assert_eq!(
+            rows[0].get("belief").unwrap(),
+            production.get("basis").unwrap().get("belief").unwrap()
+        );
         let q = rows[0].get("measurements").unwrap().as_array().unwrap();
         let measurement = |i: usize| f64::from_value(q[i].get("value").unwrap()).unwrap();
         assert!((measurement(0) - 220.0 * 100.0 * std::f64::consts::PI / 576.0).abs() < 1e-8);

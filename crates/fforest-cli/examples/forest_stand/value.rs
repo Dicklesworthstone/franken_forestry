@@ -3,15 +3,15 @@
 use super::{Path, fs, run};
 use fforest_core::{
     canonical::{self, Canonical, Value, obj, require_fields},
-    ids::{Digest32, StandId, WorldKind},
+    ids::{Digest32, RegimeId, StandId, WorldKind},
     time::ForestTime,
     units::{ExactQty, ProductClass},
 };
 use fforest_growth::state::{PRODUCTS, ProductVec};
 use fforest_landbase::UNIT_SQUARE_METRE;
 use fforest_market::value::stand_cash::{
-    AnnualCarry, OpeningStock, StandPath, StandPricePoint, StandTerms, StandValue, StockMarks,
-    stand_price_bands, value_opening, value_stand_pair,
+    AnnualCarry, MappedPair, OpeningStock, StandPath, StandPricePoint, StandTerms, StandValue,
+    StockMarks, compare_mapped, stand_price_bands, value_opening, value_stand_pair,
 };
 use std::cmp::Ordering;
 
@@ -86,6 +86,59 @@ fn opening_rates(stand: &Value) -> Result<ProductVec, String> {
     Ok(ProductVec(rates))
 }
 
+fn inventory_report(base: &str, world: &str, selected: Option<&StandId>) -> Result<Value, String> {
+    let mut argv = vec![
+        "forest",
+        "inventory",
+        "show",
+        "--quantity",
+        "vol",
+        "--store",
+        base,
+        "--world",
+        world,
+        "--json",
+    ];
+    if let Some(id) = selected {
+        argv.extend(["--stand", id.as_str(), "--support", "stand"]);
+    } else {
+        argv.extend(["--ownership", "--support", "ownership"]);
+    }
+    invoke(&argv)
+}
+
+fn invoke(argv: &[&str]) -> Result<Value, String> {
+    let result = run(
+        &argv.iter().copied().map(str::to_owned).collect::<Vec<_>>(),
+        None,
+    );
+    if result.exit != 0 {
+        return Err(result.stderr);
+    }
+    canonical::decode(result.stdout.strip_suffix(b"\n").unwrap_or(&result.stdout))
+        .map_err(|e| e.to_string())
+}
+
+fn complete(inventory: &Value) -> Result<(), String> {
+    if field(field(inventory, "ownership")?, "complete")?.as_bool() != Some(true)
+        || !field(inventory, "missing_stands")?
+            .as_array()
+            .is_some_and(|s| s.is_empty())
+    {
+        return Err(
+            "incomplete ownership inventory, supply every mapped stand at the same cut".into(),
+        );
+    }
+    Ok(())
+}
+
+fn area(stand: &Value) -> Result<ExactQty, String> {
+    let cm2 = field(stand, "gis_area_cm2")?
+        .as_int()
+        .ok_or("expected integer GIS area in cm²")?;
+    Ok(ExactQty::new(cm2, 4, UNIT_SQUARE_METRE))
+}
+
 pub fn inventory_value(base: &str, file: &str, args: &[String]) -> Result<Value, String> {
     let selected = match args {
         [] => None,
@@ -98,32 +151,7 @@ pub fn inventory_value(base: &str, file: &str, args: &[String]) -> Result<Value,
     require_fields(&terms, &["cents_per_ccf"]).map_err(|e| e.to_string())?;
     let prices = quotes(&terms)?;
     let world = sim_world(Path::new(base))?;
-    let mut argv = vec![
-        "forest",
-        "inventory",
-        "show",
-        "--quantity",
-        "vol",
-        "--store",
-        base,
-        "--world",
-        &world,
-        "--json",
-    ];
-    if selected.is_some() {
-        argv.extend(["--stand", &args[1], "--support", "stand"]);
-    } else {
-        argv.extend(["--ownership", "--support", "ownership"]);
-    }
-    let result = run(
-        &argv.into_iter().map(str::to_owned).collect::<Vec<_>>(),
-        None,
-    );
-    if result.exit != 0 {
-        return Err(result.stderr);
-    }
-    let report = canonical::decode(result.stdout.strip_suffix(b"\n").unwrap_or(&result.stdout))
-        .map_err(|e| e.to_string())?;
+    let report = inventory_report(base, &world, selected.as_ref())?;
     let inventory = field(field(&report, "payload")?, "target")?;
     let stands = field(inventory, "stands")?
         .as_array()
@@ -137,25 +165,10 @@ pub fn inventory_value(base: &str, file: &str, args: &[String]) -> Result<Value,
         }
         value_opening(OpeningStock::PerAcre(opening_rates(stand)?), &prices)
     } else {
-        if field(field(inventory, "ownership")?, "complete")?.as_bool() != Some(true)
-            || !field(inventory, "missing_stands")?
-                .as_array()
-                .is_some_and(|s| s.is_empty())
-        {
-            return Err(
-                "incomplete ownership inventory, supply every stand or select --stand ID".into(),
-            );
-        }
+        complete(inventory)?;
         let mut mapped = Vec::with_capacity(stands.len());
         for stand in stands {
-            let cm2 = field(stand, "gis_area_cm2")?
-                .as_int()
-                .ok_or("expected integer GIS area in cm²")?;
-            mapped.push((
-                read(stand, "stand")?,
-                ExactQty::new(cm2, 4, UNIT_SQUARE_METRE),
-                opening_rates(stand)?,
-            ));
+            mapped.push((read(stand, "stand")?, area(stand)?, opening_rates(stand)?));
         }
         value_opening(OpeningStock::Ownership(&mapped), &prices)
     }
@@ -242,28 +255,29 @@ fn terms(
     ))
 }
 
-struct SavedStand {
+struct ProjectedStand {
     path: StandPath,
     basis: Value,
     validity: Value,
     closing: ProductVec,
 }
 
-fn load(base: &str, world: &str, name: &str) -> Result<SavedStand, String> {
+fn load(base: &str, world: &str, name: &str) -> Result<ProjectedStand, String> {
     let column = column_id(name)?;
-    let argv = [
+    let explained = invoke(&[
         "forest", "regime", "explain", name, "--store", base, "--world", world, "--json",
-    ]
-    .map(str::to_owned);
-    let result = run(&argv, None);
-    if result.exit != 0 {
-        return Err(result.stderr);
-    }
-    let explained = canonical::decode(result.stdout.strip_suffix(b"\n").unwrap_or(&result.stdout))
-        .map_err(|e| e.to_string())?;
+    ])?;
     let data = field(&explained, "payload")?;
+    from_projection(data, column, read(data, "regime_id")?)
+}
+
+fn from_projection(
+    data: &Value,
+    column: Digest32,
+    regime: RegimeId,
+) -> Result<ProjectedStand, String> {
     let basis = field(field(data, "production")?, "basis")?;
-    // Explain has verified the balance digests, chain and product summary.
+    // These are compiler outputs or digest-checked saved explanations.
     let steps = field(data, "step_witnesses")?
         .as_array()
         .ok_or("missing balances")?;
@@ -280,7 +294,7 @@ fn load(base: &str, world: &str, name: &str) -> Result<SavedStand, String> {
         .collect::<Result<_, _>>()?;
     let path = StandPath {
         column,
-        regime: read(data, "regime_id")?,
+        regime,
         world: read(basis, "world")?,
         belief: read(basis, "belief")?,
         realization: read(basis, "realization")?,
@@ -289,12 +303,125 @@ fn load(base: &str, world: &str, name: &str) -> Result<SavedStand, String> {
         events: read(data, "cash_events")?,
         removals,
     };
-    Ok(SavedStand {
+    Ok(ProjectedStand {
         path,
         basis: basis.clone(),
         validity: field(data, "validity")?.clone(),
         closing,
     })
+}
+
+pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Value, String> {
+    let [horizon, regime_a, regime_b] = args else {
+        return Err("expected HORIZON REGIME_A REGIME_B".into());
+    };
+    let assumptions = document(Path::new(file))?;
+    field(&assumptions, "terminal_stock")?;
+    let world = sim_world(Path::new(base))?;
+    let inventory = inventory_report(base, &world, None)?;
+    let target = field(field(&inventory, "payload")?, "target")?;
+    complete(target)?;
+    let cut = field(&inventory, "evidence_cut")?
+        .as_str()
+        .ok_or("missing evidence cut")?;
+    let stands = field(target, "stands")?
+        .as_array()
+        .ok_or("missing stands")?;
+    let mut scenarios = Vec::with_capacity(stands.len());
+    for stand in stands {
+        let id = field(stand, "stand")?.as_str().ok_or("missing stand ID")?;
+        let project = |regime: &str| -> Result<ProjectedStand, String> {
+            let run = invoke(&[
+                "forest",
+                "growth",
+                "project",
+                "--stand",
+                id,
+                "--cut",
+                cut,
+                "--regime",
+                regime,
+                "--currency",
+                "cubic",
+                "--horizon",
+                horizon,
+                "--store",
+                base,
+                "--world",
+                &world,
+                "--json",
+            ])
+            .map_err(|e| format!("{id} regime {regime}: {e}"))?;
+            let data = field(&run, "payload")?;
+            let arm = from_projection(data, read(data, "receipt_digest")?, read(data, "regime")?)?;
+            if field(&arm.basis, "belief")? != field(stand, "belief")?
+                || field(data, "stand")? != field(stand, "stand")?
+                || field(&run, "evidence_cut")? != field(&inventory, "evidence_cut")?
+            {
+                return Err(format!("inventory changed during projection of {id}"));
+            }
+            Ok(arm)
+        };
+        let a = project(regime_a)?;
+        let b = project(regime_b)?;
+        if a.basis != b.basis {
+            return Err(format!("incompatible projections on {id}"));
+        }
+        let (terms, stock) = terms(
+            &assumptions,
+            [(a.path.column, a.closing), (b.path.column, b.closing)],
+        )
+        .map_err(|e| format!("{id}: {e}"))?;
+        scenarios.push((
+            area(stand)?,
+            a,
+            b,
+            terms,
+            stock.ok_or("expected terminal_stock")?,
+        ));
+    }
+    let pairs: Vec<_> = scenarios
+        .iter()
+        .map(|(area, a, b, terms, stock)| MappedPair {
+            area: *area,
+            a: &a.path,
+            b: &b.path,
+            terms,
+            stock,
+        })
+        .collect();
+    let result = compare_mapped(&pairs).map_err(|e| e.to_string())?;
+    let [left, right] = result.totals_cents;
+    let diff = left
+        .checked_sub(right)
+        .ok_or("ownership difference overflow")?;
+    let mut rows = Vec::with_capacity(stands.len());
+    for ((area, a, b, _, stock), [va, vb]) in scenarios.into_iter().zip(result.stands) {
+        rows.push(obj([
+            ("stand", a.path.belief.stand.to_value()),
+            ("gis_area_cm2", Value::Int(area.mantissa)),
+            ("basis", a.basis),
+            ("terminal_stock", stock.declaration()),
+            ("a", report(&a.path, va, a.validity)?),
+            ("b", report(&b.path, vb, b.validity)?),
+        ]));
+    }
+    Ok(obj([
+        (
+            "scenario",
+            Value::str(
+                "Separate Sim stand projections, nominal pre-tax unlevered USD. No market interaction or policy ranking.",
+            ),
+        ),
+        ("world", Value::str(world)),
+        ("evidence_cut", Value::str(cut)),
+        ("ownership", field(target, "ownership")?.clone()),
+        ("terms", assumptions),
+        ("stands", Value::Array(rows)),
+        ("a_pv_cents", left.to_value()),
+        ("b_pv_cents", right.to_value()),
+        ("a_minus_b_pv_cents", diff.to_value()),
+    ]))
 }
 
 fn report(path: &StandPath, result: StandValue, validity: Value) -> Result<Value, String> {

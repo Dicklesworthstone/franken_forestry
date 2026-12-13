@@ -16,24 +16,26 @@ fn main() -> Result<(), String> {
 }
 
 fn execute(args: &[String]) -> Result<(), String> {
-    let usage = "usage: forest_stand NEW_DIRECTORY [--rotations] [--currency cubic|tons|biomass]\n       forest_stand --value STORE TERMS.json [(--price-range|--stock-price-range) PRODUCT LOW_CENTS HIGH_CENTS] [COL-A COL-B]\n       forest_stand --inventory-value STORE QUOTES.json [--stand ID]";
+    let usage = "usage: forest_stand NEW_DIRECTORY [--two-stands] [--rotations] [--currency cubic|tons|biomass]\n       forest_stand --value STORE TERMS.json [(--price-range|--stock-price-range) PRODUCT LOW_CENTS HIGH_CENTS] [COL-A COL-B]\n       forest_stand --inventory-value STORE QUOTES.json [--stand ID]\n       forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B";
     if matches!(
         args.first().map(String::as_str),
-        Some("--value" | "--inventory-value")
+        Some("--value" | "--inventory-value" | "--compare-ownership")
     ) {
         let [mode, base, file, options @ ..] = args else {
             return Err(usage.into());
         };
-        let result = if mode == "--inventory-value" {
-            value::inventory_value(base, file, options)?
-        } else {
-            value::compare(base, file, options)?
+        let result = match mode.as_str() {
+            "--inventory-value" => value::inventory_value(base, file, options)?,
+            "--compare-ownership" => value::compare_ownership(base, file, options)?,
+            _ => value::compare(base, file, options)?,
         };
         let json = canonical::encode(&result).map_err(|e| e.to_string())?;
         println!("{}", String::from_utf8(json).map_err(|e| e.to_string())?);
         return Ok(());
     }
     let (base, options) = args.split_first().ok_or(usage)?;
+    let paired = options.first().is_some_and(|s| s == "--two-stands");
+    let options = &options[usize::from(paired)..];
     let rotations = options.first().is_some_and(|s| s == "--rotations");
     let currency = match &options[usize::from(rotations)..] {
         [] => PhysicalCurrency::Cubic,
@@ -44,6 +46,9 @@ fn execute(args: &[String]) -> Result<(), String> {
         }
         _ => return Err(usage.into()),
     };
+    if paired && currency != PhysicalCurrency::Cubic {
+        return Err("--two-stands requires cubic regimes".into());
+    }
     let horizon = if rotations {
         fixture::ROTATION_YEARS
     } else {
@@ -87,6 +92,14 @@ fn execute(args: &[String]) -> Result<(), String> {
     let class = "loblolly:si70:age15:planted";
     let card = fixture::sample_thin_card_envelope(class);
     let mut stand = fixture::stand(cut, class, 10.0, horizon);
+    if paired {
+        let second = fixture::mapped_stand("S2", cut, class, 14.0, horizon);
+        fs::write(
+            root.join("forest/stands/S2.json"),
+            canonical::encode(&second).map_err(|e| e.to_string())?,
+        )
+        .map_err(|e| e.to_string())?;
+    }
     if currency != PhysicalCurrency::Cubic {
         fixture::supply_conversions(root, &mut stand).map_err(|e| e.to_string())?;
     }
@@ -321,6 +334,51 @@ fn difference_in_units(thin: &Value, hold: &Value) -> Result<Value, String> {
 }
 
 #[test]
+fn compare_live_ownership_reproduces_saved_stand_and_reverses() {
+    let scratch = support::TestDir::new("ownership-comparison");
+    let root = scratch.path().join("paired");
+    let base = root.to_str().unwrap();
+    execute(&[base.to_owned(), "--two-stands".into()]).unwrap();
+    let file = scratch.path().join("terms.json");
+    fs::write(&file, include_str!("stock_terms.json")).unwrap();
+    let price = file.to_str().unwrap();
+    let saved = value::compare(base, price, &[]).unwrap();
+    let regime = |key| {
+        saved
+            .get(key)
+            .unwrap()
+            .get("regime")
+            .unwrap()
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let mut args = ["2y".to_owned(), regime("a"), regime("b")];
+    let run = |args: &[String]| value::compare_ownership(base, price, args);
+    let v = run(&args).unwrap();
+    let rows = v.get("stands").unwrap().as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    for arm in ["a", "b"] {
+        assert_eq!(rows[0].get(arm), saved.get(arm));
+        assert_ne!(rows[0].get(arm), rows[1].get(arm));
+    }
+    args.swap(1, 2);
+    let reversed = run(&args).unwrap();
+    assert_eq!(v.get("a_pv_cents"), reversed.get("b_pv_cents"));
+    assert_eq!(v.get("b_pv_cents"), reversed.get("a_pv_cents"));
+    let diff =
+        |report: &Value| i128::from_value(report.get("a_minus_b_pv_cents").unwrap()).unwrap();
+    assert_ne!(diff(&v), 0);
+    assert_eq!(diff(&v), -diff(&reversed));
+    assert!(run(&args[..2]).is_err());
+    args[0] = "0y".into();
+    assert!(run(&args).is_err());
+    args[0] = "2y".into();
+    args[1] = args[2].clone();
+    assert!(run(&args).is_err());
+}
+
+#[test]
 fn inventory_value_requires_coverage_and_the_opening_product_quote() {
     let scratch = support::TestDir::new("opening");
     let root = scratch.path().join("demo");
@@ -339,21 +397,16 @@ fn inventory_value_requires_coverage_and_the_opening_product_quote() {
     assert_eq!(valuation.get("total_cents"), Some(&Value::Int(131535)));
     // Two 900 m² stands at 29252.607... cents each. Rounding each
     // stand first would report 58506 cents.
-    let Value::Object(mut fields) = fixture::stand(
+    let second = fixture::mapped_stand(
+        "S2",
         report.get("evidence_cut").unwrap(),
         "loblolly:si70:age15:planted",
         10.0,
         2,
-    ) else {
-        unreachable!()
-    };
-    let meta = &mut fields.iter_mut().find(|(k, _)| k == "meta").unwrap().1;
-    let mut m = fforest_growth::state::StandMeta::from_value(meta).unwrap();
-    m.stand = fforest_core::ids::StandId::new("S2").unwrap();
-    *meta = m.to_value();
+    );
     fs::write(
         root.join("forest/stands/S2.json"),
-        canonical::encode(&obj(fields)).unwrap(),
+        canonical::encode(&second).unwrap(),
     )
     .unwrap();
     let whole = mark(&[]).unwrap();

@@ -38,13 +38,17 @@ pub fn setup_store(base: &Path) -> std::io::Result<()> {
 }
 
 pub fn stand(cut: &Value, class: &str, dbh: f64, horizon: u16) -> Value {
+    mapped_stand("S1", cut, class, dbh, horizon)
+}
+
+pub fn mapped_stand(id: &str, cut: &Value, class: &str, dbh: f64, horizon: u16) -> Value {
     use fforest_core::data_contract::{DbhProtocol, EcoUnitCode, FvsSnEcoUnit};
     use fforest_core::ids::{ClaimId, ClaimRef, RegionId};
     use fforest_core::time::{DayOfYear, GrowthCalendar};
     use fforest_core::units::Known;
     use fforest_growth::state::{SiteDraw, StandMeta, TreatmentHistory};
     let meta = StandMeta {
-        stand: StandId::new("S1").unwrap(),
+        stand: StandId::new(id).unwrap(),
         at: ForestTime::from_civil(CivilDate::new(2026, 1, 1).unwrap(), 0).unwrap(),
         site: SiteDraw {
             site_index: ClaimRef {

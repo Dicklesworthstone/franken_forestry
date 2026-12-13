@@ -771,6 +771,29 @@ fn one_passing_receipt(tag: &str) -> (PathBuf, String, String) {
 }
 
 #[test]
+fn verify_receipt_requires_a_run_with_distinct_steps_and_matching_timings() {
+    let (repo, c0, c1) = one_passing_receipt("verify-structure");
+    let original = decode(&note(&repo, &c1).unwrap()).unwrap().remove(0);
+    let check = |reason: &str, change: fn(&mut Receipt)| {
+        let mut bad = original.clone();
+        change(&mut bad);
+        set_note(&repo, &c1, &encode(&bad).unwrap());
+        verify_err(&repo, &c0, &c1, reason);
+    };
+    check("argv must be xtask ci", |r| r.header.argv.truncate(1));
+    check("no steps", |r| {
+        r.steps.clear();
+        r.close.closures.clear();
+    });
+    check("duplicate step", |r| r.steps.push(r.steps[0].clone()));
+    check("missing step name or command", |r| r.steps[0].argv.clear());
+    check("closure timings", |r| r.close.closures.swap(0, 1));
+    check("closure timings", |r| r.close.closures.clear());
+    set_note(&repo, &c1, &encode(&original).unwrap());
+    assert_eq!(vfy(&repo, &c0, &c1, NOTES_REF), Ok(vec![c1]));
+}
+
+#[test]
 fn verify_receipt_xtask_digest_mismatch_refuses_240() {
     let (repo, c0, c1) = one_passing_receipt("verify-xtask-mismatch");
     let other = sha256::hex(b"another xtask\n");

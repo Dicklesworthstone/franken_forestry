@@ -17,7 +17,8 @@
 //! The receipt (a header binding commit, tree, argv, toolchain, Cargo.lock SHA-256, xtask SHA-256 and host; one line
 //! per step; a closing line with the exit, the failing steps and each closure's UTC start and end) is appended to the
 //! commit's note, so the receipts of several hosts for one commit sit in one note and never enter the tree.
-//! `xtask ci compare <commit>` checks that they agree on every bound field except host and the closure timings;
+//! `xtask ci compare <commit>` requires both registered roles at that commit and agreement on every bound
+//! field except host and the closure timings;
 //! `xtask ci verify-receipt <old> <new>` is the default branch's pre-receive gate.
 //!
 //! Before any step, `xtask ci` builds the checkout's canonical xtask ([`build_xtask`]: no debug info, stripped, no
@@ -669,6 +670,30 @@ pub fn decode(bytes: &[u8]) -> Result<Vec<Receipt>, String> {
 /// A receipt's closing line must follow from its step lines: `failing` names the steps whose exit is not 0, in
 /// order, and `exit` is [`run_exit`] of the step exits; a passing step has no refusal code.
 pub fn consistent(r: &Receipt) -> Result<(), String> {
+    if r.header.argv != ["xtask", "ci"] {
+        return Err("receipt argv must be xtask ci".to_owned());
+    }
+    if r.steps.is_empty() {
+        return Err("receipt has no steps".to_owned());
+    }
+    // A historical run can have a different check table. Validate the
+    // relationship between its own recorded steps and closure timings.
+    let mut names = std::collections::BTreeSet::new();
+    for step in &r.steps {
+        if step.step.is_empty() || step.argv.first().is_none_or(String::is_empty) {
+            return Err("missing step name or command".to_owned());
+        }
+        if !names.insert(&step.step) {
+            return Err(format!("duplicate step {}", step.step));
+        }
+    }
+    let tests = r
+        .steps
+        .iter()
+        .filter_map(|s| s.step.strip_prefix("cargo-test-"));
+    if !tests.eq(r.close.closures.iter().map(|t| t.closure.as_str())) {
+        return Err("closure timings do not match the workspace test steps".to_owned());
+    }
     let failing: Vec<String> = r
         .steps
         .iter()
@@ -1320,6 +1345,48 @@ fn is_zero_id(s: &str) -> bool {
     (s.len() == 40 || s.len() == 64) && s.bytes().all(|b| b == b'0')
 }
 
+fn hosts_at(repo: &Path, commit: &str) -> Result<Vec<gates::Host>, Refusal> {
+    let path = format!("{commit}:{}", gates::HOSTS_TOML);
+    let bytes = git(repo, &["cat-file", "blob", &path])
+        .map_err(|_| rejected(format!("{} is absent at {commit}", gates::HOSTS_TOML)))?;
+    gates::parse_hosts(gates::HOSTS_TOML, &bytes).map_err(gate)
+}
+
+/// Two agreeing receipts can still refer to the wrong revision. Check each
+/// against the named Git objects before either comparison or admission.
+fn bound_receipts(repo: &Path, c: &str, note: &[u8]) -> Result<Vec<Receipt>, Refusal> {
+    let receipts =
+        decode(note).map_err(|e| rejected(format!("commit {c}: malformed receipt note: {e}")))?;
+    let tree = git_line(repo, &["rev-parse", &format!("{c}^{{tree}}")]).map_err(rejected)?;
+    let lock = git(repo, &["cat-file", "blob", &format!("{c}:Cargo.lock")])
+        .map_err(|_| rejected(format!("commit {c}: Cargo.lock is absent")))?;
+    let lock = sha256::hex(&lock);
+    for (i, r) in receipts.iter().enumerate() {
+        let h = &r.header;
+        let n = i + 1;
+        if h.commit != c {
+            return Err(rejected(format!(
+                "commit {c}: receipt {n} binds commit {}",
+                h.commit
+            )));
+        }
+        if h.tree != tree {
+            return Err(rejected(format!(
+                "commit {c}: receipt {n} binds tree {}, the commit's tree is {tree} (a dirty or other tree)",
+                h.tree
+            )));
+        }
+        if h.cargo_lock_sha256 != lock {
+            return Err(rejected(format!(
+                "commit {c}: receipt {n} binds Cargo.lock {}, the commit's is {lock}",
+                h.cargo_lock_sha256
+            )));
+        }
+        consistent(r).map_err(|e| rejected(format!("commit {c}: receipt {n}: {e}")))?;
+    }
+    Ok(receipts)
+}
+
 /// The default branch's pre-receive gate (B3D-WP-00-22) on this machine: [`verify_with`] re-deriving xtask digests
 /// with [`rebuild_at`] and the current tools.
 pub fn verify(repo: &Path, old: &str, new: &str, notes: &str) -> Result<Vec<String>, Refusal> {
@@ -1360,17 +1427,7 @@ pub fn verify_with(
                 .ok_or_else(|| rejected(format!("<old> `{old}` is not a commit")))?,
         )
     };
-    let hosts_at = old_id.clone().unwrap_or_else(|| new_id.clone());
-    let hosts = git(
-        repo,
-        &[
-            "cat-file",
-            "blob",
-            &format!("{hosts_at}:{}", gates::HOSTS_TOML),
-        ],
-    )
-    .map_err(|_| rejected(format!("{} is absent at {hosts_at}", gates::HOSTS_TOML)))?;
-    let hosts = gates::parse_hosts(gates::HOSTS_TOML, &hosts).map_err(gate)?;
+    let hosts = hosts_at(repo, old_id.as_ref().unwrap_or(&new_id))?;
     let mut args = vec!["rev-list", "--first-parent", new_id.as_str()];
     let not_old = old_id.as_ref().map(|o| format!("^{o}"));
     if let Some(n) = &not_old {
@@ -1387,35 +1444,7 @@ pub fn verify_with(
             ))
         })?;
         let note = git(repo, &["cat-file", "blob", oid]).map_err(rejected)?;
-        let receipts = decode(&note)
-            .map_err(|e| rejected(format!("commit {c}: malformed receipt note: {e}")))?;
-        let tree = git_line(repo, &["rev-parse", &format!("{c}^{{tree}}")]).map_err(rejected)?;
-        let lock = git(repo, &["cat-file", "blob", &format!("{c}:Cargo.lock")])
-            .map_err(|_| rejected(format!("commit {c}: Cargo.lock is absent")))?;
-        let lock = sha256::hex(&lock);
-        for (i, r) in receipts.iter().enumerate() {
-            let h = &r.header;
-            let n = i + 1;
-            if h.commit != *c {
-                return Err(rejected(format!(
-                    "commit {c}: receipt {n} binds commit {}",
-                    h.commit
-                )));
-            }
-            if h.tree != tree {
-                return Err(rejected(format!(
-                    "commit {c}: receipt {n} binds tree {}, the commit's tree is {tree} (a dirty or other tree)",
-                    h.tree
-                )));
-            }
-            if h.cargo_lock_sha256 != lock {
-                return Err(rejected(format!(
-                    "commit {c}: receipt {n} binds Cargo.lock {}, the commit's is {lock}",
-                    h.cargo_lock_sha256
-                )));
-            }
-            consistent(r).map_err(|e| rejected(format!("commit {c}: receipt {n}: {e}")))?;
-        }
+        let receipts = bound_receipts(repo, c, &note)?;
         let mut rebuilt: Option<Result<Rebuilt, String>> = None;
         let mut passing = false;
         let mut seen = Vec::new();
@@ -1572,7 +1601,7 @@ fn compare_command(rev: &str) -> u8 {
         }
         Err(e) => return refuse(&unwritable(e)),
     };
-    let receipts = match decode(&note) {
+    let receipts = match bound_receipts(repo, &c, &note) {
         Ok(r) if r.len() >= 2 => r,
         Ok(r) => {
             return refuse(&rejected(format!(
@@ -1580,12 +1609,26 @@ fn compare_command(rev: &str) -> u8 {
                 r.len()
             )));
         }
-        Err(e) => {
-            return refuse(&rejected(format!(
-                "commit {c}: malformed receipt note: {e}"
-            )));
-        }
+        Err(e) => return refuse(&e),
     };
+    let hosts = match hosts_at(repo, &c) {
+        Ok(hosts) => hosts,
+        Err(e) => return refuse(&e),
+    };
+    let (mut local, mut build) = (false, false);
+    for receipt in &receipts {
+        let id = &receipt.header.host;
+        match hosts.iter().find(|h| h.id == *id).map(|h| h.kind) {
+            Some(gates::HostKind::Local) => local = true,
+            Some(gates::HostKind::Build) => build = true,
+            None => return refuse(&rejected(format!("commit {c}: unregistered host {id}"))),
+        }
+    }
+    if !local || !build {
+        return refuse(&rejected(format!(
+            "commit {c}: comparison requires both a registered local host and a registered build host"
+        )));
+    }
     let first = &receipts[0];
     let mut bad = false;
     for (i, r) in receipts.iter().enumerate().skip(1) {

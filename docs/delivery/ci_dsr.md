@@ -35,6 +35,14 @@ cargo run -q -p xtask --locked -- ci compare <commit>               # 0: equal o
 git push --atomic <operator-held remote> <commit>:refs/heads/main refs/notes/fforest-ci
 ```
 
+For `ci compare`, every receipt must bind the named commit, its tree and its lock file.
+The command reads the host registry at that commit. At least one receipt must be from
+a registered local host and one from a registered build host. Reruns on the same host
+can accompany this pair. Unknown hosts and missing roles refuse with 240.
+Output digests can differ when logs include timings or temporary paths. The command
+reports those differences separately. Agreement can include two failing runs, so check
+the run exits before landing.
+
 The operator-held remote's `pre-receive` hook (BD-029 builds the fixture) reads the pushed
 `refs/notes/fforest-ci` value from stdin and runs:
 

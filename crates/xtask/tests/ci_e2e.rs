@@ -303,6 +303,113 @@ fn receipts(dir: &Path, commit: &str) -> Vec<ci::Receipt> {
     }
 }
 
+/// Short command-level check with fixture notes. The full run below exercises
+/// receipt production, including the separate canonical build.
+#[test]
+fn compare_requires_registered_local_and_build_receipts_for_the_named_commit() {
+    let base = temp("compare");
+    let dir = base.join("repo");
+    fs::create_dir(&dir).unwrap();
+    struct Scratch<'a>(&'a Path, &'a Path);
+    impl Drop for Scratch<'_> {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(self.1);
+            let _ = fs::remove_dir(self.0);
+        }
+    }
+    let _scratch = Scratch(&base, &dir);
+    fs::create_dir(dir.join("registries")).unwrap();
+    let registry = dir.join("registries/hosts.toml");
+    let hosts: String = [
+        ("local-a", "local"),
+        ("local-b", "local"),
+        ("worker", "build"),
+    ]
+    .map(|(id, kind)| {
+        format!("[[host]]\nid = \"{id}\"\nkind = \"{kind}\"\nos = \"{OS}\"\narch = \"{ARCH}\"\n")
+    })
+    .concat();
+    fs::write(&registry, &hosts).unwrap();
+    fs::write(dir.join("Cargo.lock"), "fixture lock").unwrap();
+    fs::write(dir.join("Cargo.toml"), "[workspace]\n").unwrap();
+    git(&dir, &["init", "-q", "-b", "main"]);
+    git(&dir, &["config", "user.name", "ci-compare"]);
+    git(&dir, &["config", "user.email", "fixture@example.invalid"]);
+    let c = commit(&dir, "host roles");
+    let other = commit(&dir, "same tree, different commit");
+    let empty = sha256::hex(b"");
+    let local = ci::Receipt {
+        header: ci::Header {
+            commit: c.clone(),
+            tree: git(&dir, &["rev-parse", "HEAD^{tree}"]),
+            argv: vec!["xtask".into(), "ci".into()],
+            toolchain: "fixture".into(),
+            cargo_lock_sha256: sha256::hex(b"fixture lock"),
+            xtask_sha256: sha256::hex(b"fixture binary"),
+            host: "local-a".into(),
+        },
+        steps: ci::steps(&dir)
+            .into_iter()
+            .map(|s| ci::StepLine {
+                step: s.name,
+                argv: s.argv,
+                exit: 0,
+                refusal: None,
+                stdout_sha256: empty.clone(),
+                stderr_sha256: empty.clone(),
+            })
+            .collect(),
+        close: ci::Close {
+            exit: 0,
+            failing: vec![],
+            closures: vec![ci::Timing {
+                closure: "main".into(),
+                start: DATE.into(),
+                end: DATE.into(),
+            }],
+        },
+    };
+    let check = |target: &str, rows: &[&ci::Receipt], expected: i32| {
+        let bytes: Vec<_> = rows.iter().flat_map(|r| ci::encode(r).unwrap()).collect();
+        let path = dir.join(".git/note");
+        fs::write(&path, bytes).unwrap();
+        git(
+            &dir,
+            &[
+                "notes",
+                "--ref",
+                ci::NOTES_REF,
+                "add",
+                "-f",
+                "-F",
+                path.to_str().unwrap(),
+                target,
+            ],
+        );
+        let out = Command::new(BIN)
+            .current_dir(&dir)
+            .args(["ci", "compare", target])
+            .output()
+            .unwrap();
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(expected), "{err}");
+        if expected != 0 {
+            assert!(err.contains("FFOREST-REF-240"), "{err}");
+        }
+    };
+    let mut second = local.clone();
+    for id in ["local-a", "local-b", "unknown"] {
+        second.header.host = id.into();
+        check(&c, &[&local, &second], 8);
+    }
+    second.header.host = "worker".into();
+    second.steps[0].stdout_sha256 = sha256::hex(b"different timing");
+    fs::write(&registry, "").unwrap();
+    check(&c, &[&local, &second, &local], 0);
+    check(&other, &[&local, &second], 8);
+    check(&c, &[&second, &second], 8);
+}
+
 fn summary(r: &ci::Receipt) -> String {
     let failing: Vec<String> = r
         .steps

@@ -38,7 +38,15 @@ done only with evidence: a commit, test output or bead close. When the list is e
     items. 85 closed, 614 open, three active and one blocked. No ready
     tasks or cycles. All 597 unfinished tasks trace to BD-021, BD-115,
     BD-444 or `ff-wp-00-a5b.1`. Their prerequisites are unchanged.
-  - [ ] Run the 21 static checks on the committed changes.
+  - [x] At `514b1dc`, job `30150186026140655` passed 21/21 static checks
+    with 1,119 scanned inputs present and all 85 closure records accepted.
+    Confirmed 12 source and supporting file hashes, terminal acknowledgement
+    and release. The three changed Rust files passed the pinned rustfmt.
+  - [x] Check the remaining milestone gaps. All 105 retained artifact
+    filenames match their BLAKE3 digests. All 10 M0 inventory tests pass.
+    Static placement covers 57/59 commands. Of 24 planned gates, 23 are
+    defined, 12 have slots and six slots have exports. Counting exports
+    does not verify the underlying runs. The generated plan table is unchanged.
 
 ## Value the timber left after each prescription on 2026-12-12
 

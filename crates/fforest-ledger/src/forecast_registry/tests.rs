@@ -9,6 +9,7 @@ use super::snapshot_import::{
     import_snapshot, snapshot, snapshot_index,
 };
 use super::{FcstRegistry, RegistrationBatch};
+use super::verbs::{self, DueRequest, LedgerRequest, ResolveRequest};
 use crate::cas::CasStore;
 use crate::ledger::store::{CommitPoint, StorageModel, StoreOptions};
 use crate::ledger::{LedgerRecord, RecordKind};
@@ -20,6 +21,7 @@ use fforest_claim::claim::Claim;
 use fforest_claim::claim::codec::{DecodedClaim, decode_with_table};
 use fforest_claim::claim::representation::{CodeClass, CodeClassTable, Representation};
 use fforest_claim::claim::support::{SpatialSupport, TemporalSupport};
+use fforest_core::canonical::{Value, decode};
 use fforest_core::data_contract::{
     Cadence, EvidenceMethod, OutcomeVintageRule, OutcomeProductRecord, ResolverSourceSpec, RowState,
 };
@@ -1956,7 +1958,7 @@ fn bd281_resolution_georgia_restatement_void_and_guards() {
     );
     import_snapshot(&mut reg, &b_s0, sid_s0, h1, &WitnessOutage).unwrap();
 
-    // outcome_claim_committed_before_resolution: inject failure on CELL-FCST -> neither committed!
+    // The claim survives an interrupted CELL-FCST append and must be reused.
     let h_pre_res = reg.expected_head().unwrap();
     let err_inj = resolve_observed(&mut reg, &ga_q, h_pre_res, |pt| {
         if pt == CommitPoint::TemporaryHeadSynced {
@@ -2318,6 +2320,13 @@ fn bd281_non_obs_256_agent_256_void_and_award_priced() {
         import_snapshot(&mut reg, &b_snap, s_snap, h_imp, &WitnessOutage).unwrap();
         let h_res = reg.expected_head().unwrap();
         let rep = resolve(&mut reg, &q_lot, h_res).unwrap();
+        let after = reg.expected_head().unwrap();
+        let claims = reg.open_claim_journal().unwrap().records().unwrap();
+        let retry = resolve(&mut reg, &q_lot, after).unwrap();
+        assert_eq!(reg.expected_head().unwrap().seq, after.seq);
+        assert_eq!(reg.expected_head().unwrap(), after);
+        assert_eq!(retry, rep);
+        assert_eq!(reg.open_claim_journal().unwrap().records().unwrap(), claims);
         if expect_void {
             assert_eq!(rep.scored.kind, ResolutionKind::Void);
             assert!(rep.scored.conditional.is_none());
@@ -2437,6 +2446,33 @@ fn bd281_final_revision_at_horizon_preserves_first_availability() {
     let claim_bytes = cas.get(claim_recs[0].body, 16 * 1024 * 1024).unwrap();
     let decoded = decode_claim_v2(&claim_bytes, &auction_status_table()).unwrap();
     assert_eq!(decoded.time.available.lo, pub_s0.lo);
+    let due = verbs::due(&reg, &due_after_target()).unwrap();
+    assert_eq!(
+        decode(&due).unwrap().get("slots"),
+        Some(&Value::Array(vec![]))
+    );
+    let ledger = verbs::ledger(&reg, &LedgerRequest::default()).unwrap();
+    let rows = decode(&ledger).unwrap();
+    let rows = rows.get("records").unwrap().as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    assert!(
+        rows.iter()
+            .all(|r| r.get("resolved") == Some(&Value::Bool(true)))
+    );
+    let after = reg.expected_head().unwrap();
+    assert_eq!(resolve(&mut reg, &q, after).unwrap(), rep);
+    assert_eq!(reg.expected_head().unwrap(), after);
+
+    // The first publication is still readable. A missing scored revision
+    // must not be hidden by either the first issue or the saved resolution.
+    let selected = snapshot(&reg, ss1).unwrap().unwrap();
+    let path = cas.object_path(selected.blob_root);
+    let held = dir.0.join("held-revision");
+    fs::rename(&path, &held).unwrap();
+    assert_eq!(resolve(&mut reg, &q, after).unwrap_err().code(), REF_218);
+    fs::rename(held, path).unwrap();
+    assert_eq!(resolve(&mut reg, &q, after).unwrap(), rep);
+    assert_eq!(reg.expected_head().unwrap(), after);
 
     // Revision past 30d lag (day 40) conflicts with bound rule -> commits Restated(2) and returns 270.
     let (bs2, ss2) = make_staged_snapshot(
@@ -2450,6 +2486,252 @@ fn bd281_final_revision_at_horizon_preserves_first_availability() {
     import_snapshot(&mut reg, &bs2, ss2, h2, &WitnessOutage).unwrap();
     let h3 = reg.expected_head().unwrap();
     assert_eq!(resolve(&mut reg, &q, h3).unwrap_err().code(), REF_270);
+}
+
+fn due_after_target() -> DueRequest {
+    DueRequest {
+        now: ts(2027, 1, 1),
+        lane: None,
+        auction_lot_dates: BTreeMap::new(),
+        info_sets: InfoSetSnapshots::default(),
+    }
+}
+
+fn resolution_fixture(dir: &ScratchDir, values: &[Option<i128>]) -> (FcstRegistry, Question) {
+    resolution_rows(dir, values, |_| {})
+}
+
+fn resolution_rows(
+    dir: &ScratchDir,
+    values: &[Option<i128>],
+    edit: impl Fn(&mut Vec<SnapshotOutcomeRow>),
+) -> (FcstRegistry, Question) {
+    let mut reg = open_reg(dir, public_real_world());
+    let q = ttpt_question();
+    let blob = br#"{"rows":[]}"#;
+    let info = super::inputs::retain_info_set(reg.base(), &[sha256(blob)]).unwrap();
+    let input_at = ts(2025, 11, 1);
+    let (bundle, id) = make_staged_snapshot(
+        q.source.as_str(),
+        "input",
+        bounds(input_at, input_at, TimeSource::Publisher),
+        human_mirror(),
+        blob.to_vec(),
+    );
+    let h = reg.expected_head().unwrap();
+    import_snapshot(&mut reg, &bundle, id, h, &WitnessOutage).unwrap();
+    let (b, c) = make_candidate_and_baseline(&reg, &q, RegistrationRule::Availability, 30.0, info);
+    reg.register(
+        RegistrationBatch {
+            records: vec![b, c],
+            questions: BTreeMap::from([(question_id(&q), q.clone())]),
+        },
+        reg.expected_head().unwrap(),
+    )
+    .unwrap();
+    append_head_witness(
+        &mut reg,
+        ts(2025, 12, 20),
+        WitnessKind::GitReceive,
+        false,
+        false,
+    );
+    for (day, value) in (1..).zip(values) {
+        let at = ts(2026, 4, day);
+        let mut payload = SnapshotPayload {
+            rows: vec![SnapshotOutcomeRow {
+                series: q.series.clone(),
+                valid: q.target,
+                product: OutcomeProductRecord {
+                    product_id: "ttpt-pine-saw".into(),
+                    source_key: q.source.as_str().into(),
+                    method: EvidenceMethod::AdministrativeReport,
+                    measurand: sample_measurand(),
+                    evalid: None,
+                },
+                row_state: RowState::Emitted,
+                value: value.map(|v| ExactQty::new(v, 0, MeasUnit(1))),
+                auction_status: None,
+                auction_price: None,
+                origin: human_mirror(),
+            }],
+        };
+        edit(&mut payload.rows);
+        let (bundle, id) = make_staged_snapshot(
+            q.source.as_str(),
+            "same-release",
+            bounds(at, at, TimeSource::Publisher),
+            human_mirror(),
+            payload.p8_bytes().unwrap(),
+        );
+        let h = reg.expected_head().unwrap();
+        import_snapshot(&mut reg, &bundle, id, h, &WitnessOutage).unwrap();
+    }
+    (reg, q)
+}
+
+#[test]
+fn bd281_preview_rejects_missing_value_before_confirm() {
+    let dir = ScratchDir::new("preview-empty");
+    let (mut reg, q) = resolution_fixture(&dir, &[None]);
+    let before = reg.expected_head().unwrap();
+    let req = ResolveRequest {
+        question: q.clone(),
+        dry_run: true,
+        confirm: None,
+    };
+    let preview = verbs::resolve(&mut reg, &req);
+    assert_eq!(resolve(&mut reg, &q, before).unwrap_err().code(), REF_258);
+    assert_eq!(reg.expected_head().unwrap(), before);
+    assert!(reg.open_claim_journal().unwrap().head().unwrap().is_none());
+    assert_eq!(preview.err().map(|e| e.code()), Some(REF_258));
+}
+
+#[test]
+fn bd281_ambiguous_or_redacted_outcome_never_gets_a_confirmation() {
+    for duplicate in [false, true] {
+        let dir = ScratchDir::new("ambiguous-outcome");
+        let (mut reg, question) = resolution_rows(&dir, &[Some(31)], |rows| {
+            if duplicate {
+                let mut other = rows[0].clone();
+                other.value = Some(ExactQty::new(99, 0, MeasUnit(1)));
+                rows.push(other);
+            } else {
+                rows[0].row_state = RowState::Redacted;
+            }
+        });
+        let head = reg.expected_head().unwrap();
+        let req = ResolveRequest {
+            question,
+            dry_run: true,
+            confirm: None,
+        };
+        let code = if duplicate { REF_218 } else { REF_258 };
+        let preview = verbs::resolve(&mut reg, &req);
+        assert_eq!(preview.err().map(|e| e.code()), Some(code));
+        assert_eq!(
+            resolve(&mut reg, &req.question, head).unwrap_err().code(),
+            code
+        );
+        assert_eq!(reg.expected_head().unwrap(), head);
+        assert!(reg.open_claim_journal().unwrap().head().unwrap().is_none());
+    }
+}
+
+#[test]
+fn bd281_not_observable_stays_void_on_retry() {
+    let dir = ScratchDir::new("not-observable");
+    let (mut reg, q) = resolution_rows(&dir, &[None], |rows| {
+        rows[0].row_state = RowState::NotObservable;
+    });
+    let head = reg.expected_head().unwrap();
+    let first = resolve(&mut reg, &q, head).unwrap();
+    assert_eq!(first.scored.kind, ResolutionKind::Void);
+    let after = reg.expected_head().unwrap();
+    let retry = resolve(&mut reg, &q, after).unwrap();
+    assert_eq!(reg.expected_head().unwrap().seq, after.seq);
+    assert_eq!(retry, first);
+}
+
+#[test]
+fn bd281_multiple_revisions_stamp_the_actual_claim_sequence() {
+    let dir = ScratchDir::new("multi-revision");
+    let (mut reg, q) = resolution_fixture(&dir, &[Some(31), Some(32), Some(33)]);
+    let h = reg.expected_head().unwrap();
+    assert_eq!(resolve(&mut reg, &q, h).unwrap_err().code(), REF_270);
+    let claims = reg.open_claim_journal().unwrap().records().unwrap();
+    let resolutions = load_question_resolutions(&reg, question_id(&q)).unwrap();
+    assert_eq!(claims.len(), 3);
+    assert_eq!(resolutions.len(), 3);
+    let cas = CasStore::open(reg.base()).unwrap();
+    let records = reg.open_fcst_journal().unwrap().records().unwrap();
+    for (record, (resolution, _)) in claims.iter().zip(&resolutions) {
+        let bytes = cas.get(record.body, 16 * 1024 * 1024).unwrap();
+        let claim = decode_claim_v2(&bytes, &auction_status_table()).unwrap();
+        assert_eq!(claim.id, resolution.outcome);
+        assert_eq!(claim.time.recorded.seq, record.seq);
+    }
+    let committed = records.iter().filter(|r| r.kind == RecordKind::Resolution);
+    for (record, claim) in committed.zip(&claims) {
+        assert_eq!(record.cites, [claim.digest().unwrap()]);
+    }
+    let after = reg.expected_head().unwrap();
+    let retry = resolve(&mut reg, &q, after).unwrap();
+    assert_eq!(retry.restated.len(), 2);
+    assert_eq!(reg.expected_head().unwrap(), after);
+}
+
+#[test]
+fn bd281_missing_study_cannot_loosen_the_input_cut() {
+    let dir = ScratchDir::new("missing-study");
+    let (mut reg, q) = resolution_fixture(&dir, &[Some(32)]);
+    let study = sample_study(&q, 60, StudyPurpose::Calibration);
+    reg.commit_study(&study, human_owner(), reg.expected_head().unwrap())
+        .unwrap();
+    let records = reg.open_fcst_journal().unwrap().records().unwrap();
+    let cas = CasStore::open(reg.base()).unwrap();
+    let path = cas.object_path(records.last().unwrap().body);
+    let held = dir.0.join("held-study");
+    let eligibility = || {
+        batch_eligibility(
+            &reg,
+            &[3],
+            Some(ts(2026, 4, 1)),
+            &InfoSetSnapshots::default(),
+        )
+    };
+    assert_eq!(eligibility().unwrap().eligibility, Eligibility::Eligible);
+    fs::rename(&path, &held).unwrap();
+    assert_eq!(eligibility().err().map(|e| e.code()), Some(REF_218));
+    fs::rename(held, path).unwrap();
+    assert_eq!(eligibility().unwrap().eligibility, Eligibility::Eligible);
+}
+
+#[test]
+fn bd281_missing_resolution_cannot_reopen_a_slot() {
+    let dir = ScratchDir::new("resolution-lost");
+    let (mut reg, q) = resolution_fixture(&dir, &[Some(32)]);
+    let h = reg.expected_head().unwrap();
+    let original = resolve(&mut reg, &q, h).unwrap();
+    let after = reg.expected_head().unwrap();
+    let claims = reg.open_claim_journal().unwrap().records().unwrap();
+    let records = reg.open_fcst_journal().unwrap().records().unwrap();
+    let cas = CasStore::open(reg.base()).unwrap();
+    let path = cas.object_path(records.last().unwrap().body);
+    let held = dir.0.join("held-resolution");
+    let eligibility = |reg: &FcstRegistry| {
+        batch_eligibility(
+            reg,
+            &[3],
+            Some(ts(2026, 4, 1)),
+            &InfoSetSnapshots::default(),
+        )
+    };
+    assert_eq!(
+        eligibility(&reg).unwrap().eligibility,
+        Eligibility::Eligible
+    );
+    fs::rename(&path, &held).unwrap();
+    let refused = [
+        verbs::due(&reg, &due_after_target()).err(),
+        verbs::ledger(&reg, &LedgerRequest::default()).err(),
+        eligibility(&reg).err(),
+        resolve(&mut reg, &q, after).err(),
+    ]
+    .map(|err| err.map(|r| r.code()));
+    assert_eq!(refused, [Some(REF_218); 4]);
+    assert_eq!(reg.expected_head().unwrap(), after);
+    assert_eq!(reg.open_claim_journal().unwrap().records().unwrap(), claims);
+    fs::rename(held, path).unwrap();
+    let claim_path = cas.object_path(claims[0].body);
+    let held = dir.0.join("held-claim");
+    fs::rename(&claim_path, &held).unwrap();
+    assert_eq!(resolve(&mut reg, &q, after).unwrap_err().code(), REF_218);
+    assert_eq!(reg.expected_head().unwrap(), after);
+    assert_eq!(reg.open_claim_journal().unwrap().records().unwrap(), claims);
+    fs::rename(held, claim_path).unwrap();
+    assert_eq!(resolve(&mut reg, &q, after).unwrap(), original);
+    assert_eq!(reg.expected_head().unwrap(), after);
 }
 
 // ================================================================================================

@@ -3,6 +3,27 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Forecast resolution and restart on 2026-12-13
+
+- [x] Review the forecast changes through `17f47fd`, trace their readers,
+  check ready work and mark **ff-wp-08-w8c.11** in progress.
+- [x] Exercise withdrawal twice. Compare the scored digest and both journals.
+- [x] Score the final in-horizon revision. Check the due list, ledger and retry.
+- [x] Confirm preview refuses a missing, ambiguous or redacted outcome.
+  Check both heads. Verify an unobservable outcome remains void on retry.
+- [x] Move committed resolution evidence aside. Check due, ledger, eligibility
+  and resolution, then restore it and check recovery.
+- [x] Resolve multiple revisions together. Check each claim's recorded
+  sequence and the links from its resolution, including crash recovery.
+- [x] Correct the unregistered source in the first test fixture. The second
+  focused run passed all 80 registry tests and the CLI adapter test on ts1
+  in job `30151538806620969`. Same-job recovery confirmed exit 0.
+- [ ] Verify the original failures against `17f47fd` with only tests changed.
+- [ ] Run the six new restart checks through the compiled CLI, including
+  stale confirmation, a new clock and a byte-for-byte store comparison.
+- [ ] Review the fixes, run the CLI and ledger tests and strict lint.
+- [ ] Retain results, update Beads, validate the graph and run static checks.
+
 ## Forecast input eligibility on 2026-12-13
 
 - [x] Trace bootstrap SHA-256 lookup, duplicate imports and eligibility.

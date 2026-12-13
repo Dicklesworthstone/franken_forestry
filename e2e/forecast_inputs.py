@@ -19,7 +19,7 @@ env = dict(os.environ, FFOREST_STORE=str(store))
 day = 86_400_000_000
 question = questions["ttpt"]
 checks = 0
-controls = 41
+controls = 47
 
 
 def tree():
@@ -218,5 +218,34 @@ for step in ("proof_empty", "proof_unknown", "proof_late", "proof_post_cut"):
     check(step, [expected] * 2,
           [[r["eligibility"], r["eligibility_refusal"], r["witness"] is not None] for r in selected],
           head, inspect()["head"], manifest=proof[step])
+# Each command reopens the store. The confirmation binds the forecast
+# head, so a retry after a successful append needs a fresh preview.
+snapshot = inspect("stage_resolve_snapshot")["snapshot"]
+head = inspect()["head"]
+digest = tree()
+resolve = ("resolve", "--question", inputs["question"])
+preview = cli(*resolve, "--dry-run")
+check("resolve_preview", [snapshot, digest], [preview["snapshot"], tree()], head, inspect()["head"])
+first = cli(*resolve, "--confirm", preview["confirm_digest"])
+after = inspect()["head"]
+check("resolve_stored", [snapshot, True],
+      [first["resolution"]["snapshot"], head != after], head, after)
+digest = tree()
+stale = cli(*resolve, "--confirm", preview["confirm_digest"], code=8)
+check("resolve_stale", ["FFOREST-REF-218", digest], [stale["code"], tree()],
+      after, inspect()["head"], 8)
+again = cli(*resolve, "--dry-run")
+retry = cli(*resolve, "--confirm", again["confirm_digest"],
+            FFOREST_LEDGER_CLOCK_US=str(questions["clock_early_us"] + day))
+check("resolve_retry", [first["record"], first["resolution"], digest],
+      [retry["record"], retry["resolution"], tree()], after, inspect()["head"])
+resolved = cli("ledger", "--question", inputs["question"])["records"]
+expected_ids = sorted(r["id"] for r in rows if r["question"] == inputs["question"])
+check("resolve_ledger", [True, expected_ids],
+      [bool(resolved), sorted(r["id"] for r in resolved if r["resolved"])], after, inspect()["head"])
+slots = cli("due", "--now", str(questions["now_due_us"]))["slots"]
+check("resolve_due", [], [s["forecast_id"] for s in slots if s["question"] == inputs["question"]],
+      after, inspect()["head"])
+
 if checks != controls:
     raise AssertionError(f"executed {checks} of {controls} controls")

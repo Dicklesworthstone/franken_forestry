@@ -169,7 +169,7 @@ from pathlib import Path
 
 path = Path(sys.argv[1])
 rows = [json.loads(line) for line in path.read_text().splitlines()]
-total = 17 + 41
+total = 17 + 47
 if len(rows) != total or len({row["step"] for row in rows}) != total:
     raise SystemExit(f"expected {total} distinct checks, got {len(rows)} rows")
 for row in rows:

@@ -1407,6 +1407,13 @@ lot timing, `forecast due` reports null for both the deadline and overdue flag. 
 unchanged. Keep trials in disposable stores. The [forecast exercise](e2e/wp08_forecast_m0.sh)
 uses synthetic observations and a test signer. A successful registration alone cannot establish skill.
 
+Run `forecast resolve --question ID --dry-run` to check the mirrored outcome and get a
+`confirm_digest`. Replace `--dry-run` with `--confirm DIGEST` to commit. If the forecast journal
+has advanced, preview again. Retrying a settled snapshot returns its original record, including
+for a void auction. A scored revision also clears the question from `forecast due`.
+If a later revision conflicts with the frozen rule, the registry records that revision and
+returns 270. The original score stays in place.
+
 The Python bootstrap registrar can check its forecast inputs against an existing Week-1 capture.
 As the `fforest-mirror` account, select a manifest covering the releases you want to verify. With
 the store root in `$root`, the chain in `$chain` and its information sets in `$info_dir`, run

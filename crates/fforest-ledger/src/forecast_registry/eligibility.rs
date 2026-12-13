@@ -28,7 +28,7 @@ use fforest_core::ids::{
 };
 use fforest_core::refusal::{REF_218, REF_225, Refusal};
 use fforest_core::time::{ForestTime, TimeBounds};
-use fforest_verify::forecast::{decode_resolution, decode_study};
+use fforest_verify::forecast::decode_study;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Computed read-time gate eligibility verdict (BD-282, B3D-WP-08-47).
@@ -378,11 +378,8 @@ pub fn batch_eligibility(
     let mut input_cut = witness_bounds.hi;
     if !batch_info_snaps.is_empty() {
         let studies = load_all_studies(&all_records, &cas)?;
-        let resolutions = load_all_resolutions(&all_records, &cas)?;
-
-        // Map SnapshotId -> set of QuestionIds it resolves.
         let mut resolved_questions_by_snap: BTreeMap<SnapshotId, BTreeSet<_>> = BTreeMap::new();
-        for res in &resolutions {
+        for (res, _) in super::resolve::load_resolutions(&all_records, &cas)? {
             resolved_questions_by_snap
                 .entry(res.snapshot)
                 .or_default()
@@ -606,28 +603,12 @@ fn load_all_studies(
 ) -> Result<Vec<(StudyId, fforest_verify::forecast::StudyRecord)>, Refusal> {
     let mut out = Vec::new();
     for rec in all_records {
-        if rec.kind == RecordKind::Custom(super::CUSTOM_STUDY_REGISTRATION)
-            && let Ok(bytes) = cas.get(rec.body, 16 * 1024 * 1024)
-            && let Ok(study) = decode_study(&bytes)
-            && let Ok(id) = study.id()
-        {
-            out.push((id, study));
-        }
-    }
-    Ok(out)
-}
-
-fn load_all_resolutions(
-    all_records: &[LedgerRecord],
-    cas: &CasStore,
-) -> Result<Vec<fforest_verify::forecast::Resolution>, Refusal> {
-    let mut out = Vec::new();
-    for rec in all_records {
-        if rec.kind == RecordKind::Resolution
-            && let Ok(bytes) = cas.get(rec.body, 16 * 1024 * 1024)
-            && let Ok(res) = decode_resolution(&bytes)
-        {
-            out.push(res);
+        if rec.kind == RecordKind::Custom(super::CUSTOM_STUDY_REGISTRATION) {
+            let bytes = cas
+                .get(rec.body, 16 * 1024 * 1024)
+                .map_err(|_| Refusal::at(REF_218, "forecast.eligibility.study").expect("218"))?;
+            let study = decode_study(&bytes)?;
+            out.push((study.id()?, study));
         }
     }
     Ok(out)

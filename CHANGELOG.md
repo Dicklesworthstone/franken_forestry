@@ -39,6 +39,14 @@ subsequent entries track implementation commits on `main` (there are no versione
 
 ## Unreleased
 
+### Retry a forecast resolution without duplicating it (2026-12-13)
+
+Resolution previews now check the same outcome rows as commits. Retrying
+a withdrawn or unobservable outcome keeps the original record. A scored
+revision clears the due list entry. When several revisions arrive together,
+each outcome claim now records its own journal position. Missing resolution
+data returns 218 so a damaged store cannot silently reopen a settled question.
+
 ### Retry a forecast by question ID (2026-12-13)
 
 `forecast register` no longer rewrites the legacy question catalogue

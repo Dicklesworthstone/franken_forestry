@@ -7,7 +7,7 @@
 
 use super::baselines::{Basis, carry_basis, check_same_tx_baselines};
 use super::eligibility::{Eligibility, InfoSetSnapshots, batch_eligibility};
-use super::resolve::{self as res_mod, SnapshotPayload, load_question_resolutions};
+use super::resolve as res_mod;
 use super::snapshot_import::first_publication;
 use super::{FcstRegistry, RegistrationBatch, decode_registration_body, map_store_err_to_refusal};
 use crate::cas::CasStore;
@@ -15,20 +15,20 @@ use crate::ledger::RecordKind;
 use crate::witness;
 use fforest_claim::claim::representation::{CodeClassTable, Representation};
 use fforest_core::canonical::{self, Canonical, Value, obj};
-use fforest_core::data_contract::{ResolverSourceSpec, admits_measured_outcome};
+use fforest_core::data_contract::ResolverSourceSpec;
 use fforest_core::ids::{
     BaselineId, CELL_FCST, Digest32, ForecastId, InputManifestDigest, InstitutionId, LaneId,
     Principal, QuestionId, SeriesId,
 };
 use fforest_core::refusal::{
-    REF_110, REF_218, REF_221, REF_222, REF_224, REF_235, REF_239, REF_256, Refusal,
+    REF_110, REF_218, REF_221, REF_222, REF_224, REF_235, REF_239, Refusal,
 };
 use fforest_core::time::{Days, ForestTime};
 use fforest_core::units::{DistSpec, ExactQty, Ratio};
 use fforest_verify::forecast::{
-    ForecastRecord, Question, RegistrationRule, ResolutionKind, encode_v2, forecast_id,
-    is_baseline_author, order_release, question_id, require_predictive_law,
-    require_predictive_law_for_record, scoring_choice, unpinned_snapshot_refusal,
+    ForecastRecord, Question, RegistrationRule, encode_v2, forecast_id, is_baseline_author,
+    question_id, require_predictive_law, require_predictive_law_for_record,
+    unpinned_snapshot_refusal,
 };
 use fforest_verify::scores::AuctionStatus;
 use std::collections::{BTreeMap, BTreeSet};
@@ -697,17 +697,7 @@ pub fn due(reg: &FcstRegistry, req: &DueRequest) -> Result<Vec<u8>, Refusal> {
     let cas = CasStore::open(reg.base())
         .map_err(|_| ref_218("forecast.due.cas_open"))?;
 
-    // Collect questions that already have a scored resolution.
-    let mut resolved_questions: BTreeSet<QuestionId> = BTreeSet::new();
-    for rec in &records {
-        if rec.kind == RecordKind::Resolution
-            && let Ok(bytes) = cas.get(rec.body, 16 * 1024 * 1024)
-            && let Ok(res) = fforest_verify::forecast::decode_resolution(&bytes)
-            && matches!(res.kind, ResolutionKind::First | ResolutionKind::Void)
-        {
-            resolved_questions.insert(res.question);
-        }
-    }
+    let resolved_questions = settled_questions(&records, &cas)?;
 
     let mut slots: Vec<Value> = Vec::new();
     for rec in &records {
@@ -816,59 +806,19 @@ pub fn resolve(reg: &mut FcstRegistry, req: &ResolveRequest) -> Result<Vec<u8>, 
     let expected = reg.expected_head()?;
     let qid = question_id(&req.question);
 
-    // Pre-inspect mirrored snapshots for dry-run / confirm-digest calculation (still strictly
-    // enforcing 258 unpinned/missing and 256 mirror-only before returning any plan digest).
-    let imports = super::snapshot_import::list_imported_snapshots(reg)?;
-    let matching: Vec<_> = imports
-        .iter()
-        .filter(|imp| imp.snapshot.source() == &req.question.source)
-        .collect();
-    if matching.is_empty() {
-        return Err(unpinned_snapshot_refusal("forecast.resolve.no_snapshot"));
-    }
-
-    let governing_vintage = reg
-        .build_index()?
-        .query(|m| {
-            m.get(&CELL_FCST).and_then(|s| {
-                s.registrations
-                    .iter()
-                    .find(|r| r.record.question == qid)
-                    .map(|r| r.record.vintage)
-            })
-        })
-        .value
-        .ok_or_else(|| Refusal::at(REF_221, "forecast.221/unrostered").expect("221"))?;
-
-    let first_pub = first_publication(reg, &req.question)?
-        .ok_or_else(|| unpinned_snapshot_refusal("forecast.resolve.no_snapshot"))?;
-    let views: Vec<_> = matching.iter().map(|imp| imp.to_view()).collect();
-    let ordered = order_release(&first_pub.to_view(), &views);
-    let (scored_snap_id, _kind) = scoring_choice(governing_vintage, &ordered)?;
-    let chosen_imp = matching
-        .iter()
-        .find(|imp| imp.id == scored_snap_id)
-        .expect("chosen snapshot present");
-
-    // Pre-check 256 (mirror-only / G-DATA-OBS) on dry-run too so dry-run never produces a confirm
-    // digest for an Agent-supplied or model-prior payload!
-    let cas = CasStore::open(reg.base()).map_err(|_| ref_218("forecast.resolve.cas_open"))?;
-    let raw_blob = cas
-        .get(chosen_imp.blob_root, 16 * 1024 * 1024)
-        .map_err(|_| ref_218("forecast.resolve.cas_blob"))?;
-    let payload = SnapshotPayload::from_p8(&raw_blob)?;
-    if let Some(row) = payload
-        .rows
-        .iter()
-        .find(|r| r.series == req.question.series && r.valid == req.question.target)
-    {
-        if matches!(row.origin, Principal::Agent { .. }) {
-            return Err(Refusal::at(REF_256, "forecast.resolve.agent_origin_forbidden").expect("256"));
+    let Some(forecast) = res_mod::find_governing_forecast(reg, qid)? else {
+        // Preserve the operator-facing distinction between absent coverage
+        // and a published question with no registered forecast.
+        if !super::snapshot_import::list_imported_snapshots(reg)?
+            .iter()
+            .any(|s| s.snapshot.source() == &req.question.source)
+        {
+            return Err(unpinned_snapshot_refusal("forecast.resolve.no_snapshot"));
         }
-        admits_measured_outcome(&row.product)?;
-    }
-
-    let confirm_digest = resolve_confirm_digest(&req.question, expected.digest, chosen_imp.id.0);
+        return Err(Refusal::at(REF_221, "forecast.221/unrostered").expect("221"));
+    };
+    let plan = res_mod::prepare_resolution(reg, &req.question, &forecast, expected)?;
+    let confirm_digest = resolve_confirm_digest(&req.question, expected.digest, plan.snapshot.0);
 
     if req.dry_run {
         let journal = reg.open_fcst_journal()?;
@@ -878,7 +828,7 @@ pub fn resolve(reg: &mut FcstRegistry, req: &ResolveRequest) -> Result<Vec<u8>, 
             ("confirm_digest", confirm_digest.to_value()),
             ("dry_run", Value::Bool(true)),
             ("question", qid.to_value()),
-            ("snapshot", chosen_imp.id.to_value()),
+            ("snapshot", plan.snapshot.to_value()),
         ]);
         return canonical::encode(&val).map_err(|_| ref_218("forecast.resolve.encode"));
     }
@@ -890,7 +840,7 @@ pub fn resolve(reg: &mut FcstRegistry, req: &ResolveRequest) -> Result<Vec<u8>, 
         return Err(ref_218("forecast.resolve.confirm_digest_mismatch"));
     }
 
-    let report = res_mod::resolve(reg, &req.question, expected)?;
+    let report = plan.commit(reg, |_| Ok(()))?;
     let journal = reg.open_fcst_journal()?;
     let anchor = journal.anchor().map_err(map_store_err_to_refusal)?;
     let val = obj([
@@ -910,6 +860,18 @@ pub fn resolve(reg: &mut FcstRegistry, req: &ResolveRequest) -> Result<Vec<u8>, 
 
 // ------------------------------------------------------------------------------------------------ 4. forecast ledger
 
+// Each resolution transaction includes the score or extends an existing
+// one. A frozen final-at-horizon rule can score Restated(k) directly.
+fn settled_questions(
+    records: &[crate::ledger::LedgerRecord],
+    cas: &CasStore,
+) -> Result<BTreeSet<QuestionId>, Refusal> {
+    Ok(res_mod::load_resolutions(records, cas)?
+        .into_iter()
+        .map(|(res, _)| res.question)
+        .collect())
+}
+
 /// Execute `fforest forecast ledger` (BD-289 §10.9, BD-277, BD-282).
 ///
 /// Returns registered records with their witness receipt and read-time computed `eligibility`
@@ -922,6 +884,7 @@ pub fn ledger(reg: &FcstRegistry, req: &LedgerRequest) -> Result<Vec<u8>, Refusa
         .map_err(|_| ref_218("forecast.ledger.cas_open"))?;
 
     let known = registered_questions(reg)?;
+    let resolved_questions = settled_questions(&records, &cas)?;
     let mut rows: Vec<Value> = Vec::new();
     for rec in &records {
         if rec.kind != RecordKind::Registration {
@@ -971,10 +934,7 @@ pub fn ledger(reg: &FcstRegistry, req: &LedgerRequest) -> Result<Vec<u8>, Refusa
             Eligibility::Ineligible(r) => ("ineligible", Value::Str(r.code().to_string())),
         };
 
-        let resolutions = load_question_resolutions(reg, fcst.question)?;
-        let resolved = resolutions
-            .iter()
-            .any(|(r, _)| matches!(r.kind, ResolutionKind::First | ResolutionKind::Void));
+        let resolved = resolved_questions.contains(&fcst.question);
 
         rows.push(obj([
             ("author", fcst.author.to_value()),
@@ -1017,7 +977,7 @@ pub fn ledger(reg: &FcstRegistry, req: &LedgerRequest) -> Result<Vec<u8>, Refusa
 mod tests {
     use super::*;
     use crate::forecast_registry::baselines::build_persistence_dirac;
-    use crate::forecast_registry::resolve::SnapshotOutcomeRow;
+    use crate::forecast_registry::resolve::{SnapshotOutcomeRow, SnapshotPayload};
     use crate::forecast_registry::snapshot_import::{
         LocalGitReceiveSubmitter, MIRROR_ROLE, StagedSnapshotBundle, import_snapshot,
     };
@@ -1036,7 +996,7 @@ mod tests {
     };
     use fforest_core::time::{TimeBounds, TimeEvidence, TimeInterval, TimeSource, VintageRef};
     use fforest_core::units::{BasisSet, FamilyKind, MeasUnit, MeasurandId, QuantityKind};
-    use fforest_core::refusal::REF_258;
+    use fforest_core::refusal::{REF_256, REF_258};
     use fforest_core::registry;
     use fforest_core::sha256::sha256;
     use fforest_core::snapshot::Snapshot;

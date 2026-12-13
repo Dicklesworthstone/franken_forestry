@@ -16,7 +16,7 @@ fn main() -> Result<(), String> {
 }
 
 fn execute(args: &[String]) -> Result<(), String> {
-    let usage = "usage: forest_stand NEW_DIRECTORY [--rotations] [--currency cubic|tons|biomass]\n       forest_stand --value STORE TERMS.json [--price-range PRODUCT LOW_CENTS HIGH_CENTS] [COL-A COL-B]";
+    let usage = "usage: forest_stand NEW_DIRECTORY [--rotations] [--currency cubic|tons|biomass]\n       forest_stand --value STORE TERMS.json [(--price-range|--stock-price-range) PRODUCT LOW_CENTS HIGH_CENTS] [COL-A COL-B]";
     if args.first().is_some_and(|s| s == "--value") {
         let [_, base, file, ids @ ..] = args else {
             return Err(usage.into());
@@ -360,6 +360,55 @@ fn value_the_timber_left_on_each_saved_stand() {
     assert_eq!(mid.get("a"), reversed.get("b"));
     assert_eq!(mid.get("b"), reversed.get("a"));
     assert_eq!(delta(&mid), -delta(&reversed));
+    assert_eq!(
+        [delta(&low), delta(&mid), delta(&high)],
+        [35839, -7079, -78609]
+    );
+    for (flag, key, first, last) in [
+        ("--stock-price-range", "stock_price_range", "a", "b"),
+        ("--price-range", "price_range", "b", "a"),
+    ] {
+        let args = [flag, "ChipNSaw", "0", "12000"].map(str::to_owned);
+        let priced = scenario(4500, &args);
+        for name in ["a", "b", "terms", "terminal_stock"] {
+            assert_eq!(priced.get(name), mid.get(name));
+        }
+        let bands = priced
+            .get(key)
+            .unwrap()
+            .get("bands")
+            .unwrap()
+            .as_array()
+            .unwrap();
+        assert_eq!(bands.len(), 2);
+        assert_eq!(bands[0].get("higher_pv"), Some(&Value::str(first)));
+        assert_eq!(bands[1].get("higher_pv"), Some(&Value::str(last)));
+        eprintln!(
+            "Stand {key} {}",
+            String::from_utf8(canonical::encode(priced.get(key).unwrap()).unwrap()).unwrap()
+        );
+    }
+    let spec = include_str!("stock_terms.json");
+    for (bad, message) in [
+        (
+            spec.replace(
+                r#""terminal_stock":"#,
+                r#""terminal_cents_per_acre":{},"terminal_stock":"#,
+            ),
+            "exactly one",
+        ),
+        (
+            spec.replace(r#""Biomass":0,"ChipNSaw":4500"#, r#""Biomass":0"#),
+            "missing closing stock quote",
+        ),
+    ] {
+        fs::write(&file, bad).unwrap();
+        assert!(
+            value::compare(base, file.to_str().unwrap(), &[])
+                .unwrap_err()
+                .contains(message)
+        );
+    }
     eprintln!(
         "Stand comparison at 0, 4500, 12000 cents per CCF. Difference in cents per acre {:?}",
         [delta(&low), delta(&mid), delta(&high)]
@@ -378,6 +427,12 @@ fn value_saved_rotations_and_change_one_product_quote() {
     let delta =
         |v: &Value| i128::from_value(v.get("a_minus_b_pv_cents_per_acre").unwrap()).unwrap();
     let first = scenario(&terms);
+    let stock_range = ["--stock-price-range", "ChipNSaw", "0", "1"].map(str::to_owned);
+    assert!(
+        value::compare(base, terms.to_str().unwrap(), &stock_range)
+            .unwrap_err()
+            .contains("requires terminal_stock")
+    );
     // Discount each dated payment at 5%. Rounding each component before
     // adding it would overstate the first total by one cent.
     assert_eq!(delta(&first), 33_359);

@@ -360,6 +360,66 @@ fn price_bands_preserve_repeated_ties_and_hidden_changes() {
 }
 
 #[test]
+fn terminal_quote_bands_keep_rounding_ties_and_leave_removal_prices_alone() {
+    let (mut a, b, mut terms) = pair();
+    a.events.pop();
+    a.removals[0] = ProductVec::ZERO;
+    terms.rate_bps = 0;
+    terms.thin_cents_per_acre = 0;
+    let closing = [
+        (a.column, ProductVec([20., 0., 0., 0., 0., 0.])),
+        (b.column, ProductVec([15., 0., 0., 0., 0., 0.])),
+    ];
+    let q = ProductClass::Sawlog;
+    let marks = StockMarks::new(closing, &[(q, 4500)], 400).unwrap();
+    terms.terminal_cents_per_acre = marks.amounts();
+    let before = terms.declaration();
+    let bands = marks.price_bands(&a, &b, &terms, q, 0, 12).unwrap();
+    let swapped = marks.price_bands(&b, &a, &terms, q, 0, 12).unwrap();
+    assert_eq!(terms.declaration(), before);
+    assert_eq!(bands.len(), 5);
+    assert_eq!(bands.len(), swapped.len());
+    for ((band, reverse), (lo, hi, delta)) in
+        bands
+            .iter()
+            .zip(swapped)
+            .zip([(0, 2, 0), (3, 3, 1), (4, 7, 0), (8, 9, 1), (10, 12, 0)])
+    {
+        assert_eq!(
+            (band.first.cents_per_ccf, band.last.cents_per_ccf),
+            (lo, hi)
+        );
+        assert_eq!(
+            band.first.a_pv_cents_per_acre - band.first.b_pv_cents_per_acre,
+            delta
+        );
+        assert_eq!(
+            band.last.a_pv_cents_per_acre,
+            reverse.last.b_pv_cents_per_acre
+        );
+    }
+    assert_eq!(
+        marks.price_bands(&a, &b, &terms, q, 3, 3).unwrap(),
+        [bands[1]]
+    );
+    assert!(
+        marks
+            .price_bands(&a, &b, &terms, ProductClass::ChipNSaw, 0, 3)
+            .is_err()
+    );
+    assert!(marks.price_bands(&a, &b, &terms, q, 1, 0).is_err());
+    terms.terminal_cents_per_acre[0].1 += 1;
+    assert_eq!(
+        marks
+            .price_bands(&a, &b, &terms, q, 1, 2)
+            .unwrap_err()
+            .code()
+            .0,
+        218
+    );
+}
+
+#[test]
 fn price_bands_refuse_incomplete_coverage_and_support_singletons() {
     let (a, mut b, mut terms) = pair();
     let quote = ProductClass::Sawlog;

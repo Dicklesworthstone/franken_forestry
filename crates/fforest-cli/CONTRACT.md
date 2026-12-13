@@ -147,6 +147,9 @@ The latter requires `non_timber_cents_per_acre` and `cents_per_ccf` for every
 product with standing volume. It uses only the final closing vector for each
 column. Output shows each amount under `terminal_stock.columns` and the resolved
 marks under `terms`. The ledger prices only removals at the top-level quotes.
+Use `--stock-price-range PRODUCT LOW_CENTS HIGH_CENTS` with `terminal_stock`
+to vary only a closing quote. The resulting `stock_price_range` uses the
+same inclusive bands as `price_range`. Neither option changes the base values.
 
 The standalone `episode_value` example takes a mode and a positive whole-cent
 price per tonne. It runs the gym's synthetic guarded harvest and hold policies

@@ -95,8 +95,10 @@ Included carry is a nonnegative year-end annual cost; excluding it is explicit. 
 positive integer rotation lengths are admitted. Exact fractions determine ranks before one requested final rounding.
 Duplicate cash rows remain real cash; input order cannot change the result or input digest.
 
-For a fixed pair of saved Sim paths, `stand_price_bands` compares the rounded totals
-from `value_stand_pair`. It varies one declared quote in whole cents per 100 cubic feet.
+For a fixed pair of saved Sim paths, `stand_price_bands` varies the removal quote.
+`StockMarks::price_bands` instead varies the standing timber quote at the horizon
+and reprices both residuals at each trial price. Both compare rounded present
+values for one declared product in whole cents per 100 cubic feet.
 Each arm is nondecreasing because quantities are nonnegative, rounding is monotone and
 discount factors are positive. Only disjoint arm bounds or two constant arms permit
 skipping interior prices. Otherwise subdivide, keeping ties and repeated changes of

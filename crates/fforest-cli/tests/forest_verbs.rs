@@ -1195,26 +1195,7 @@ fn process_rotations_replay_committed_cuts_and_successor_stock() {
         assert_eq!(e.get("validity"), core.get("validity"));
         assert_eq!(e.get("cash_events"), core.get("cash"));
         assert!(e.get("cash_events").unwrap().as_array().unwrap().len() >= 7);
-        // A newly hashed wrapper around a modified activity list cannot
-        // stand in for the original compiler commitment.
-        let mut forged = record.clone();
-        let Value::Object(fields) = &mut forged else {
-            unreachable!()
-        };
-        let Value::Object(core) = &mut fields.iter_mut().find(|(k, _)| k == "column").unwrap().1
-        else {
-            unreachable!()
-        };
-        core.iter_mut().find(|(k, _)| k == "cash").unwrap().1 = Value::Array(vec![]);
-        let bytes = canonical::encode(&forged).unwrap();
-        let changed = format!(
-            "COL-{}",
-            Digest32::derive("fforest.forest.compilation", &bytes).to_hex()
-        );
-        fs::write(file.with_file_name(format!("{changed}.json")), bytes).unwrap();
-        let refused = process(&dir, &["regime", "explain", &changed], SIM_WORLD);
-        assert_refusal(&refused, 218, 8);
-        assert!(refused.stderr.contains("activities"));
+        check_rehashed_columns(&dir, &file, &record);
         for field in ["production", "terminal_state", "rotation", "column_ref"] {
             assert_eq!(p.get(field), c.get(field));
             assert_eq!(p.get(field), e.get(field));
@@ -1278,6 +1259,93 @@ fn process_rotations_replay_committed_cuts_and_successor_stock() {
     let before = store_contents(dir.path());
     assert_refusal(&compile(), 141, 3);
     assert_eq!(store_contents(dir.path()), before);
+}
+
+// Recompute the outer digest to exercise the inner checks. All mutations
+// start from the same good column in a disposable store.
+fn check_rehashed_columns(dir: &TestDir, file: &Path, record: &Value) {
+    fn member<'a>(v: &'a mut Value, key: &str) -> &'a mut Value {
+        let Value::Object(fields) = v else {
+            panic!("expected object")
+        };
+        &mut fields.iter_mut().find(|(k, _)| k == key).unwrap().1
+    }
+    let check = |change: fn(&mut Value), message: &str| {
+        let mut forged = record.clone();
+        change(&mut forged);
+        let bytes = canonical::encode(&forged).unwrap();
+        let changed = format!(
+            "COL-{}",
+            Digest32::derive("fforest.forest.compilation", &bytes).to_hex()
+        );
+        fs::write(file.with_file_name(format!("{changed}.json")), bytes).unwrap();
+        let before = store_contents(dir.path());
+        let refused = process(dir, &["regime", "explain", &changed], SIM_WORLD);
+        assert_refusal(&refused, 218, 8);
+        assert!(refused.stderr.contains(message), "{}", refused.stderr);
+        assert_eq!(store_contents(dir.path()), before);
+    };
+    check(
+        |v| *member(member(v, "column"), "cash") = Value::Array(vec![]),
+        "activities",
+    );
+    check(
+        |v| *member(member(v, "production"), "unit") = Value::str("tons/ac"),
+        "saved unit",
+    );
+    check(
+        |v| *member(member(v, "production"), "standing") = Value::Int(100000),
+        "saved standing",
+    );
+    check(
+        |v| {
+            let Value::Array(products) = member(member(v, "production"), "by_product") else {
+                unreachable!()
+            };
+            products.swap(0, 1);
+        },
+        "saved by_product",
+    );
+    check(
+        |v| {
+            let Value::Array(steps) = member(v, "step_witnesses") else {
+                unreachable!()
+            };
+            *member(&mut steps[0], "digest") = Digest32([0; 32]).to_value();
+        },
+        "step digest",
+    );
+    check(
+        |v| {
+            let Value::Array(steps) = member(v, "step_witnesses") else {
+                unreachable!()
+            };
+            steps.swap(0, 1);
+        },
+        "discontinuous",
+    );
+    check(
+        |v| {
+            let Value::Array(steps) = member(v, "step_witnesses") else {
+                unreachable!()
+            };
+            steps.pop();
+        },
+        "growth boundary",
+    );
+    check(
+        |v| {
+            let Value::Array(steps) = member(v, "step_witnesses") else {
+                unreachable!()
+            };
+            let balance = member(&mut steps[0], "balance");
+            *member(balance, "closing") = Value::Array(vec![Value::Int(100000); 6]);
+            let digest =
+                Digest32::derive("fforest.forest.step", &canonical::encode(balance).unwrap());
+            *member(&mut steps[0], "digest") = digest.to_value();
+        },
+        "701",
+    );
 }
 
 /// Rebuild all six rows from the persisted per-period arrays, without the

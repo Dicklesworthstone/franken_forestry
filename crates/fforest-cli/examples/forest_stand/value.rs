@@ -205,6 +205,7 @@ fn price_range(
     a: &StandPath,
     b: &StandPath,
     terms: &StandTerms,
+    stock: Option<&StockMarks>,
     (product, low, high): (&str, &str, &str),
 ) -> Result<Value, String> {
     let product = ProductClass::from_value(&Value::str(product)).map_err(|e| e.to_string())?;
@@ -212,8 +213,12 @@ fn price_range(
         s.parse::<u64>()
             .map_err(|_| format!("expected nonnegative cents per CCF, got {s}"))
     };
-    let bands = stand_price_bands(a, b, terms, product, cents(low)?, cents(high)?)
-        .map_err(|e| e.to_string())?;
+    let (low, high) = (cents(low)?, cents(high)?);
+    let bands = match stock {
+        Some(marks) => marks.price_bands(a, b, terms, product, low, high),
+        None => stand_price_bands(a, b, terms, product, low, high),
+    }
+    .map_err(|e| e.to_string())?;
     let diff = |point: StandPricePoint| {
         point
             .a_pv_cents_per_acre
@@ -249,12 +254,19 @@ fn price_range(
 
 pub fn compare(base: &str, file: &str, args: &[String]) -> Result<Value, String> {
     let (columns, range) = match args {
-        [flag, product, low, high, columns @ ..] if flag == "--price-range" => (
-            columns,
-            Some((product.as_str(), low.as_str(), high.as_str())),
-        ),
-        [flag, ..] if flag == "--price-range" => {
-            return Err("expected --price-range PRODUCT LOW_CENTS HIGH_CENTS".into());
+        [flag, product, low, high, columns @ ..]
+            if matches!(flag.as_str(), "--price-range" | "--stock-price-range") =>
+        {
+            (
+                columns,
+                Some((
+                    flag.as_str(),
+                    (product.as_str(), low.as_str(), high.as_str()),
+                )),
+            )
+        }
+        [flag, ..] if matches!(flag.as_str(), "--price-range" | "--stock-price-range") => {
+            return Err(format!("expected {flag} PRODUCT LOW_CENTS HIGH_CENTS"));
         }
         _ => (args, None),
     };
@@ -313,11 +325,23 @@ pub fn compare(base: &str, file: &str, args: &[String]) -> Result<Value, String>
         ("b", report(b, right, right_stand.validity)?),
         ("a_minus_b_pv_cents_per_acre", diff.to_value()),
     ];
-    if let Some(marks) = stock {
-        fields.push(("terminal_stock", marks.declaration().clone()));
+    if let Some(marks) = &stock {
+        fields.push(("terminal_stock", marks.declaration()));
     }
-    if let Some(range) = range {
-        fields.push(("price_range", price_range(a, b, &terms, range)?));
+    if let Some((flag, range)) = range {
+        let (key, closing) = if flag == "--stock-price-range" {
+            (
+                "stock_price_range",
+                Some(
+                    stock
+                        .as_ref()
+                        .ok_or("--stock-price-range requires terminal_stock")?,
+                ),
+            )
+        } else {
+            ("price_range", None)
+        };
+        fields.push((key, price_range(a, b, &terms, closing, range)?));
     }
     Ok(obj(fields))
 }

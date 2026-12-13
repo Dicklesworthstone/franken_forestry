@@ -1054,13 +1054,27 @@ non-timber residual and 5% annual discount rate.
 | $45 | −$70.79 |
 | $120 | −$786.09 |
 
+To find the switch, vary the closing quote in whole cents per 100 ft³.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --value ./sim-thinning-demo "$terms" --stock-price-range ChipNSaw 0 12000 \
+  | jq '.stock_price_range.bands'
+```
+
+Thinning leads by $0.07/ac at $37.57. At $37.58 the unthinned stand
+leads by $0.03/ac. To vary the harvest quote instead, use `--price-range`
+and read `.price_range.bands`. With the closing quote fixed at $45, thinning
+first leads at a harvest quote of $52.27. Check every band because rounding
+can produce several ties or changes in the preferred treatment.
+
 Use either `terminal_stock` or an all-in `terminal_cents_per_acre` keyed by
 column. Each positive closing volume needs an explicit quote, even when the
 quote is zero. The calculation rounds each product to the nearest cent with
 ties to even, adds `non_timber_cents_per_acre`, and discounts that sum once.
 The closing timber never appears in `payments`. Inspect `terminal_stock.columns`
 for the product volumes and amounts and `terms.terminal_cents_per_acre` for
-the two resulting marks. A `--price-range` sweep changes only the harvest quote.
+the two resulting marks.
 These figures illustrate a single simulated stand under supplied assumptions.
 
 ### Inspect retained stores, claims, units, and substrate registries

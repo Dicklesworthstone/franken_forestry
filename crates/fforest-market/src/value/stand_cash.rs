@@ -131,7 +131,10 @@ fn quoted_cents(volume: f64, price: u64, work: &mut WorkBudget) -> Result<i128, 
 #[derive(Debug)]
 pub struct StockMarks {
     amounts: [(Digest32, i64); 2],
-    detail: Value,
+    closing: [(Digest32, ProductVec); 2],
+    prices: Vec<(ProductClass, u64)>,
+    non_timber_cents_per_acre: i64,
+    columns: Value,
 }
 
 impl StockMarks {
@@ -180,23 +183,40 @@ impl StockMarks {
                 ]),
             ));
         }
-        let detail = obj([
-            (
-                "non_timber_cents_per_acre",
-                non_timber_cents_per_acre.to_value(),
-            ),
-            ("cents_per_ccf", quote_table(prices)),
-            ("columns", obj(columns)),
-        ]);
-        Ok(Self { amounts, detail })
+        Ok(Self {
+            amounts,
+            closing,
+            prices: prices.to_vec(),
+            non_timber_cents_per_acre,
+            columns: obj(columns),
+        })
     }
 
     pub fn amounts(&self) -> [(Digest32, i64); 2] {
         self.amounts
     }
 
-    pub fn declaration(&self) -> &Value {
-        &self.detail
+    pub fn declaration(&self) -> Value {
+        obj([
+            (
+                "non_timber_cents_per_acre",
+                self.non_timber_cents_per_acre.to_value(),
+            ),
+            ("cents_per_ccf", quote_table(&self.prices)),
+            ("columns", self.columns.clone()),
+        ])
+    }
+
+    fn check_terms(&self, terms: &StandTerms) -> Result<(), DcfError> {
+        let mut supplied = terms.terminal_cents_per_acre;
+        supplied.sort_by_key(|x| x.0);
+        if supplied != self.amounts {
+            return Err(invalid(
+                218,
+                "stand terms disagree with the closing stock marks",
+            ));
+        }
+        Ok(())
     }
 
     /// Keep the quote schedule and both closing balances in the scenario
@@ -207,15 +227,33 @@ impl StockMarks {
         b: &StandPath,
         terms: &StandTerms,
     ) -> Result<[StandValue; 2], DcfError> {
-        let mut supplied = terms.terminal_cents_per_acre;
-        supplied.sort_by_key(|x| x.0);
-        if supplied != self.amounts {
-            return Err(invalid(
-                218,
-                "stand terms disagree with the closing stock marks",
-            ));
-        }
+        self.check_terms(terms)?;
         evaluate_pair(a, b, terms, Some(self))
+    }
+
+    /// Change only the named terminal quote, preserving the removal schedule.
+    pub fn price_bands(
+        &self,
+        a: &StandPath,
+        b: &StandPath,
+        terms: &StandTerms,
+        product: ProductClass,
+        low: u64,
+        high: u64,
+    ) -> Result<Vec<StandPriceBand>, DcfError> {
+        self.check_terms(terms)?;
+        let mut prices = self.prices.clone();
+        let i = prices
+            .iter()
+            .position(|(p, _)| *p == product)
+            .ok_or_else(|| invalid(110, format!("missing closing stock quote for {product:?}")))?;
+        let mut scenario = terms.clone();
+        price_bands(low, high, |price| {
+            prices[i].1 = price;
+            let marks = Self::new(self.closing, &prices, self.non_timber_cents_per_acre)?;
+            scenario.terminal_cents_per_acre = marks.amounts();
+            marks.value_pair(a, b, &scenario)
+        })
     }
 }
 
@@ -449,7 +487,7 @@ fn evaluate_pair(
         None => terms.declaration(),
         Some(marks) => obj([
             ("terms", terms.declaration()),
-            ("terminal_stock", marks.declaration().clone()),
+            ("terminal_stock", marks.declaration()),
         ]),
     };
     let digest = Digest32::derive(
@@ -574,10 +612,6 @@ pub struct StandPriceBand {
 }
 
 /// Vary one declared stumpage quote in whole cents per CCF on fixed paths.
-/// Nonnegative removals, half-even settlement and positive discount factors
-/// make each arm nondecreasing. The difference can change direction, even
-/// between endpoints that have the same ordering. Only disjoint PV bounds
-/// or two flat arms justify skipping intermediate quotes.
 pub fn stand_price_bands(
     a: &StandPath,
     b: &StandPath,
@@ -586,15 +620,30 @@ pub fn stand_price_bands(
     low: u64,
     high: u64,
 ) -> Result<Vec<StandPriceBand>, DcfError> {
-    if low > high {
-        return Err(invalid(110, "stumpage range starts above its end"));
-    }
     let index = terms
         .cents_per_ccf
         .iter()
         .position(|(p, _)| *p == product)
         .ok_or_else(|| invalid(110, format!("missing stumpage quote for {product:?}")))?;
     let mut scenario = terms.clone();
+    price_bands(low, high, |price| {
+        scenario.cents_per_ccf[index].1 = price;
+        value_stand_pair(a, b, &scenario)
+    })
+}
+
+// Both standing and removed volumes are nonnegative. Half-even rounding
+// and positive discount factors preserve monotonicity of each arm, but
+// their difference can switch signs more than once. Only skip quotes
+// between disjoint PV bounds or two flat arms.
+fn price_bands(
+    low: u64,
+    high: u64,
+    mut evaluate: impl FnMut(u64) -> Result<[StandValue; 2], DcfError>,
+) -> Result<Vec<StandPriceBand>, DcfError> {
+    if low > high {
+        return Err(invalid(110, "stumpage range starts above its end"));
+    }
     let mut remaining = 256;
     let mut price = |cents_per_ccf| {
         if remaining == 0 {
@@ -604,8 +653,7 @@ pub fn stand_price_bands(
             ));
         }
         remaining -= 1;
-        scenario.cents_per_ccf[index].1 = cents_per_ccf;
-        let [left, right] = value_stand_pair(a, b, &scenario)?;
+        let [left, right] = evaluate(cents_per_ccf)?;
         Ok(StandPricePoint {
             cents_per_ccf,
             a_pv_cents_per_acre: left.valuation.total().amount.mantissa,

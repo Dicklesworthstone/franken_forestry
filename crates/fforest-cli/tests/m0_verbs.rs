@@ -39,38 +39,11 @@ use fforest_core::units::{
     Ratio, RuleEditionId, ValidityBox,
 };
 use std::fs;
-use std::io;
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+mod support;
+use support::TestDir;
 
-static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
 const SHADOW: &str = "shadow:syn-m0-test";
 const REAL: &str = "real:syn-m0-test";
-
-struct TestDir(PathBuf);
-
-impl TestDir {
-    fn new() -> Self {
-        loop {
-            let path = std::env::temp_dir().join(format!(
-                "fforest-cli-m0-{}-{}",
-                std::process::id(),
-                NEXT_DIR.fetch_add(1, Ordering::Relaxed)
-            ));
-            match fs::create_dir(&path) {
-                Ok(()) => return Self(path),
-                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
-                Err(e) => panic!("create temp dir: {e}"),
-            }
-        }
-    }
-}
-
-impl Drop for TestDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
 
 fn invoke(words: &[&str], env_world: Option<&str>) -> Output {
     let args: Vec<String> = words.iter().map(|s| (*s).to_owned()).collect();
@@ -240,7 +213,7 @@ fn sample_mass_claim(
 }
 
 fn write_claim(dir: &TestDir, name: &str, claim: &Claim) -> String {
-    let path = dir.0.join(name);
+    let path = dir.path().join(name);
     fs::write(&path, encode_v2(claim).unwrap()).unwrap();
     path.to_str().unwrap().to_owned()
 }
@@ -308,7 +281,7 @@ fn built_verbs_exposes_all_57_wired_m0_leaves_and_keeps_locked_rows_absent() {
 
 #[test]
 fn claim_show_parity_views_card_alias_world_aoa_and_g_exec_redaction() {
-    let dir = TestDir::new();
+    let dir = TestDir::new("m0");
     let claim = sample_mass_claim(
         Additivity::Extensive { by: ExtBy::Mass },
         None,
@@ -443,7 +416,7 @@ fn claim_show_parity_views_card_alias_world_aoa_and_g_exec_redaction() {
 
 #[test]
 fn claim_absence_refclass_and_support_verbs() {
-    let dir = TestDir::new();
+    let dir = TestDir::new("m0");
     let a0_claim = sample_mass_claim(
         Additivity::Intensive {
             weight: WeightKind::Area,
@@ -554,7 +527,7 @@ fn claim_absence_refclass_and_support_verbs() {
 
 #[test]
 fn units_all_seven_m0_verbs_and_raw_factor_109_refusal() {
-    let dir = TestDir::new();
+    let dir = TestDir::new("m0");
     let claim = sample_mass_claim(
         Additivity::Extensive { by: ExtBy::Mass },
         None,
@@ -586,7 +559,7 @@ fn units_all_seven_m0_verbs_and_raw_factor_109_refusal() {
         DayOffset::new(4 * 3600).unwrap(),
     )
     .unwrap();
-    let site_path = dir.0.join("us-se.json");
+    let site_path = dir.path().join("us-se.json");
     fs::write(&site_path, canonical::encode(&site_cal.to_value()).unwrap()).unwrap();
     let csite = invoke(
         &[
@@ -607,7 +580,7 @@ fn units_all_seven_m0_verbs_and_raw_factor_109_refusal() {
     );
 
     let rep_cal = ReportingCalendar::new(SourceId("ttpt".into()), PeriodRule::Bimonthly).unwrap();
-    let rep_path = dir.0.join("ttpt.json");
+    let rep_path = dir.path().join("ttpt.json");
     fs::write(&rep_path, canonical::encode(&rep_cal.to_value()).unwrap()).unwrap();
     let crep = invoke(
         &[
@@ -671,7 +644,7 @@ fn units_all_seven_m0_verbs_and_raw_factor_109_refusal() {
         day_count: DayCount::Act365Fixed,
         source: RateSource::OwnerHurdle,
     };
-    let rate_path = dir.0.join("hurdle.json");
+    let rate_path = dir.path().join("hurdle.json");
     fs::write(
         &rate_path,
         canonical::encode(&obj([
@@ -786,7 +759,7 @@ fn units_all_seven_m0_verbs_and_raw_factor_109_refusal() {
         },
     )
     .unwrap();
-    let card_path = dir.0.join("pine_card.json");
+    let card_path = dir.path().join("pine_card.json");
     fs::write(&card_path, canonical::encode(&card.to_value()).unwrap()).unwrap();
     let mapped = invoke(
         &[
@@ -1134,20 +1107,8 @@ fn forecast_m0_adapters_call_verbs() {
     use fforest_ledger::witness::{WitnessKeyRow, WitnessKeys, synthetic_keypair};
     use std::collections::BTreeMap;
 
-    // Place store under target/ so Linux rch workers put it on admitted ext4.
-    let store_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(2)
-        .unwrap()
-        .join("target")
-        .join("fforest-cli-forecast-parity")
-        .join(format!(
-            "p-{}-{}",
-            std::process::id(),
-            NEXT_DIR.fetch_add(1, Ordering::Relaxed)
-        ));
-    let _ = fs::remove_dir_all(&store_dir);
-    fs::create_dir_all(&store_dir).unwrap();
+    let store = TestDir::new("forecast-parity");
+    let store_dir = store.path().to_path_buf();
 
     let t = |days: i64| ForestTime::from_micros((1_767_225_600 + days * 86_400) * 1_000_000);
     let evidence_hex = Digest32([0xee; 32]).to_hex();
@@ -1510,6 +1471,4 @@ fn forecast_m0_adapters_call_verbs() {
     let res_val = machine_output(&cli_res_commit);
     assert_eq!(res_val.get("dry_run"), Some(&Value::Bool(false)));
     assert!(res_val.get("resolution").is_some());
-
-    let _ = fs::remove_dir_all(&store_dir);
 }

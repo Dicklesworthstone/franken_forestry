@@ -46,40 +46,42 @@ use fforest_market::regime::{
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 
 const SHADOW: &str = "shadow:forest-verbs-test";
-static COUNTER: AtomicU64 = AtomicU64::new(0);
 
-struct TestDir(PathBuf);
+mod support;
+use support::TestDir;
 
 impl TestDir {
-    fn new(tag: &str) -> Self {
-        let n = COUNTER.fetch_add(1, Ordering::Relaxed);
-        // Journal tests need a worker volume admitted by the actual ledger.
-        let parent = repo_root().join("target/forest-verbs");
-        fs::create_dir_all(&parent).unwrap();
-        let dir = parent.join(format!(
-            "fforest-cli-forest-{tag}-{}-{n}",
-            std::process::id()
-        ));
-        fs::create_dir(&dir).expect("create fresh test dir");
-        Self(dir)
-    }
-
-    fn path(&self) -> &Path {
-        &self.0
-    }
-
     fn str(&self) -> &str {
-        self.0.to_str().expect("utf8 path")
+        self.path().to_str().expect("utf8 path")
     }
 }
 
-impl Drop for TestDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
+#[test]
+fn same_label_stores_are_private_and_cleaned_independently() {
+    let first = TestDir::new("isolation");
+    let marker = first.path().join("keep");
+    fs::write(&marker, b"first").unwrap();
+    let second = TestDir::new("isolation");
+    assert_ne!(first.path(), second.path());
+    assert_eq!(
+        second.path().parent(),
+        Some(Path::new(env!("CARGO_TARGET_TMPDIR")))
+    );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(
+            fs::metadata(second.path()).unwrap().permissions().mode() & 0o077,
+            0
+        );
     }
+    let path = second.path().to_owned();
+    fs::write(path.join("keep"), b"second").unwrap();
+    drop(second);
+    assert!(!path.try_exists().unwrap());
+    assert_eq!(fs::read(marker).unwrap(), b"first");
 }
 
 fn repo_root() -> PathBuf {

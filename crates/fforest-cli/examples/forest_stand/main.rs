@@ -1,5 +1,8 @@
 //! Create an inspectable synthetic stand in a new directory, without a ledger marker.
 mod fixture;
+#[cfg(test)]
+#[path = "../../tests/support/mod.rs"]
+mod support;
 mod value;
 use fforest_cli::verbs::generated::run;
 use fforest_core::canonical::{self, Canonical, Value, obj};
@@ -313,9 +316,8 @@ fn difference_in_units(thin: &Value, hold: &Value) -> Result<Value, String> {
 #[test]
 fn value_saved_rotations_and_change_one_product_quote() {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let parent = manifest.join("../../target/forest-stand");
-    fs::create_dir_all(&parent).unwrap();
-    let root = parent.join(format!("rotations-{}", std::process::id()));
+    let scratch = support::TestDir::new("stand");
+    let root = scratch.path().join("rotations");
     let base = root.to_str().unwrap();
     execute(&[base.to_owned(), "--rotations".into()]).unwrap();
     let terms = manifest.join("examples/forest_stand/terms.json");
@@ -358,7 +360,6 @@ fn value_saved_rotations_and_change_one_product_quote() {
     );
     assert_eq!(delta(&ranged), delta(&first));
     assert!(first.get("price_range").is_none());
-    fs::remove_dir_all(root).unwrap();
 }
 
 #[test]

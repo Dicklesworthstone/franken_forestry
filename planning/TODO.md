@@ -7,17 +7,33 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 - [x] Read the changes since `65066f8` and follow backfills into the
   eligibility readers. Confirm zero ready tasks. Start **ff-wp-08-w8c.13**.
-- [ ] Reproduce late cutoffs through the public batch and view APIs,
-  strict boundary equality, evidence loss and receipt recovery.
+- [x] Run just the test module over `7b70593`. Job `30151538806621415`
+  reproduced all five failures. Three decisions missed 225, loss of
+  publisher bytes missed 218 and the corrected receipt failed to qualify.
+  Same-job recovery confirmed exit 101. The worker released the sources.
 - [ ] Import identical publisher bytes under a second source, prove
   membership before registration, then resolve and check the study.
-- [ ] Enforce the original input cut and the earliest known publication.
-  Preserve the caller's stricter cut, boot receipts and pending reports.
-- [ ] Fix the witness probe's manifest, coverage and timing. Exercise the
-  real command and verify each specific reason and both control cases.
-- [ ] Review the changes, exercise ledger and CLI, verify strict lint,
-  documentation examples and static gates. Retain results, close on proof
-  and check the graph, hashes and branch mirror.
+- [x] In `0b643f6`, bound every connected registration by its strict
+  target start where applicable and by the earliest known publication.
+  Preserve stricter caller bounds, boot receipts and pending reports.
+- [x] Use actual manifest members and distinct input and target periods
+  in the witness probe. Check the heads around each read.
+- [x] Verify strict Clippy on both packages at `0b643f6`. Job
+  `30151538806621366` passed with 147 matching hashes. All ten M0
+  inventory checks passed. Fill in the Beads acceptance field and
+  confirm zero B3 problems across 718 issues.
+- [x] Run the Python handoff checks. All three loopback bootstrap tests
+  and all 11 frozen-chain steps passed with isolated output.
+- [x] Review all six Rust files and the shell probe. Wrap the call to
+  `evaluate_batch` in `verbs.rs`. Check that rustfmt would change
+  none of the edited lines and that the script passes `bash -n`.
+- [x] Check all nine compile-fail examples. Job `30151538806621423`
+  passed and 147 hashes matched the tested revision.
+- [ ] Exercise the witness probe and the CLI in fresh stores. Verify
+  the specific reasons and journal changes.
+- [ ] Check the ledger and CLI suites and repeat the forecast registry
+  tests with the formatted call. Retain results and close on proof.
+- [ ] Check the graph, artifact hashes, static checks and branch mirror.
 
 ## Forecast backfills on 2026-12-13
 

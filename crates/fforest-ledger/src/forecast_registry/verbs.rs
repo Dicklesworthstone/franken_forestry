@@ -916,7 +916,12 @@ pub fn ledger(reg: &FcstRegistry, req: &LedgerRequest) -> Result<Vec<u8>, Refusa
         {
             return Err(ref_218("forecast.ledger.question_mismatch"));
         }
-        let report = evaluate_batch(reg, &[rec.seq], Availability::Ledger(&known), &req.info_sets)?;
+        let report = evaluate_batch(
+            reg,
+            &[rec.seq],
+            Availability::Ledger(&known),
+            &req.info_sets,
+        )?;
         let (elig_status, elig_refusal) = match &report.eligibility {
             Eligibility::Eligible => ("eligible", Value::Null),
             Eligibility::Exempt => ("exempt", Value::Null),

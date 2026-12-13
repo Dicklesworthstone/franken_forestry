@@ -38,8 +38,18 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Document why the optional input has no dependents. B3 passed
     across 706 issues, 685 tasks and all 624 plan Beads. No cycles or
     ready tasks. All 597 unfinished tasks depend on the same four roots.
-  - [ ] Check CLI lint, repository rules, generated commands, evidence
-    hashes and M0 inventory.
+  - [x] Job `30150186026140838` reported a complex tuple in the existing
+    verb test. Keep the compile-time bound of 21 rows and infer its type
+    in `fd37fb8`. Jobs `30150186026140844` and `30150186026140845`
+    passed strict Clippy on all CLI targets without dependencies and
+    repeated 144/144 CLI tests. Each matched 135 source hashes.
+  - [x] Verify all 108 retained artifact hashes and pass all ten M0
+    inventory tests. The 57 dispatched commands and six exported slots
+    in the 24-gate plan do not establish milestone acceptance.
+  - [x] Job `30150186026140849` on `fd37fb8` passed all 21 static
+    checks, including generated commands and all 88 close reasons.
+    All 1,119 expected inputs were present. The 12 changed paths and
+    three verification inputs matched the worker receipt.
 
 ## Price stored pine on 2026-12-12
 

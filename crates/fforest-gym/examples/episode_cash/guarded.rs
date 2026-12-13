@@ -39,9 +39,10 @@ pub(crate) fn settle_all_lots(run: &mut Run) {
     sell_lots(run, 10_000, [Some(61); 2]);
 }
 
-/// Start from the original harvest ingress. Each delivered lot has a separate
-/// measured contract. Only the optional payment events supply actual cash.
-fn sell_lots(run: &mut Run, cents_per_tonne: u32, payment_days: [Option<u16>; 2]) {
+/// Replay from the original harvest ingress, replacing the previous sale.
+/// Each delivered lot has a separate measured contract. Only the optional
+/// payment events supply actual cash.
+pub(super) fn sell_lots(run: &mut Run, cents_per_tonne: u32, payment_days: [Option<u16>; 2]) {
     if run.ingresses.is_empty() {
         return;
     }

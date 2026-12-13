@@ -4,6 +4,8 @@
 mod fixture;
 #[path = "../../fforest-gym/examples/episode_cash/guarded.rs"]
 mod guarded;
+#[path = "episode_value/impact.rs"]
+mod impact;
 use fforest_core::{
     canonical::{Canonical, Value, obj},
     money::{
@@ -24,12 +26,15 @@ use std::{error::Error, num::NonZeroU32};
 
 const USAGE: &str = "episode_value MODE CENTS_PER_TONNE
 episode_value --schedule CENTS_PER_TONNE ANNUAL_BPS FIRST_DAY SECOND_DAY
+episode_value --impact BASE_CENTS_PER_TONNE BASKET_TONNES ANNUAL_BPS FIRST_DAY SECOND_DAY
 For both deliveries, give a price from 1 to 4294967295 cents per tonne.
 --settled pays both invoices and plants on time.
 --unpaid leaves both invoices open.
 --pending-planting pays both invoices and leaves planting due after handoff.
 These three modes use zero discount. Paid invoices settle on day 61.
 --schedule plants on time and discounts at 0 to 10000 annual basis points (ACT/365 fixed).
+--impact applies the same schedule at five assumed market responses to the cut.
+Supply a basket of 1 to 4294967295 green tonnes. The response is uncalibrated.
 For each invoice give a day from 1 (issue) to 730 (horizon), or open. Both are due on day 61.
 Sales show nominal cents. Policy values are synthetic whole-property present values in USD cents.
 Differences are harvest minus hold. Dates are Unix microseconds.";
@@ -60,6 +65,7 @@ enum Case {
     Schedule {
         annual_bps: u16,
         days: [Option<u16>; 2],
+        basket: Option<NonZeroU32>,
     },
 }
 
@@ -82,11 +88,21 @@ fn parse(args: &[String]) -> Option<Request> {
         ("--settled", []) => Case::Settled,
         ("--unpaid", []) => Case::Unpaid,
         ("--pending-planting", []) => Case::PendingPlanting,
-        ("--schedule", [bps, first, second]) => Case::Schedule {
-            annual_bps: bps.parse().ok().filter(|r| *r <= 10_000)?,
-            days: [payment_day(first)?, payment_day(second)?],
-        },
-        _ => return None,
+        _ => {
+            let (basket, terms) = match (mode.as_str(), rest) {
+                ("--schedule", _) => (None, rest),
+                ("--impact", [volume, terms @ ..]) => (Some(volume.parse().ok()?), terms),
+                _ => return None,
+            };
+            let [bps, first, second] = terms else {
+                return None;
+            };
+            Case::Schedule {
+                annual_bps: bps.parse().ok().filter(|r| *r <= 10_000)?,
+                days: [payment_day(first)?, payment_day(second)?],
+                basket,
+            }
+        }
     };
     Some(Request {
         case,
@@ -217,18 +233,35 @@ fn compare(request: Request) -> Result<Value, Box<dyn Error>> {
     let pending = request.case == Case::PendingPlanting;
     // The pair must share its opening setup, including the planting deadline.
     let deadline = if pending { 2_000 } else { 366 };
-    let (annual_bps, days) = match request.case {
-        Case::Schedule { annual_bps, days } => (annual_bps, days),
-        Case::Unpaid => (0, [None; 2]),
-        Case::Settled | Case::PendingPlanting => (0, [Some(61); 2]),
+    let (annual_bps, days, basket) = match request.case {
+        Case::Schedule {
+            annual_bps,
+            days,
+            basket,
+        } => (Some(annual_bps), days, basket),
+        Case::Unpaid => (None, [None; 2], None),
+        Case::Settled | Case::PendingPlanting => (None, [Some(61); 2], None),
     };
-    let rate = Ratio::new(i64::from(annual_bps), 10_000)?;
+    let rate = Ratio::new(i64::from(annual_bps.unwrap_or(0)), 10_000)?;
     let price = request.price.get();
     let hold = GuardedRun::with_sale(false, false, deadline, price, [None; 2], rate);
     let frozen = hold.frozen(true);
     let harvest = GuardedRun::with_sale(true, !pending, deadline, price, days, rate);
-    let pair = guarded_pair(&harvest, &hold, &frozen)?;
-    let operating = operating_difference(&pair, &frozen, &harvest.cash.market)?;
+    if let (Some(volume), Some(bps)) = (basket, annual_bps) {
+        return impact::evaluate(harvest, &hold, &frozen, price, volume, bps, days);
+    }
+    Ok(report(&harvest, &hold, &frozen, price, annual_bps)?.0)
+}
+
+fn report(
+    harvest: &GuardedRun,
+    hold: &GuardedRun,
+    frozen: &FrozenEpisodeValuation,
+    price: u32,
+    annual_bps: Option<u16>,
+) -> Result<(Value, &'static str), Box<dyn Error>> {
+    let pair = guarded_pair(harvest, hold, frozen)?;
+    let operating = operating_difference(&pair, frozen, &harvest.cash.market)?;
     let a = pair
         .candidate_requirements()
         .ok_or("missing harvest audit")?;
@@ -245,7 +278,7 @@ fn compare(request: Request) -> Result<Value, Box<dyn Error>> {
     };
     let mut fields = vec![
         ("cents_per_tonne", Value::Int(i128::from(price))),
-        ("sales", sales(&harvest)?),
+        ("sales", sales(harvest)?),
         ("harvest", arm(pair.candidate(), a.is_compliant())),
         ("hold", arm(pair.comparator(), b.is_compliant())),
         ("operating_difference_cents", bounds(&operating)),
@@ -254,7 +287,7 @@ fn compare(request: Request) -> Result<Value, Box<dyn Error>> {
         ("valuation", frozen.digest().to_value()),
         ("paired_report", pair.digest().to_value()),
     ];
-    if matches!(request.case, Case::Schedule { .. }) {
+    if let Some(annual_bps) = annual_bps {
         fields.extend([
             ("scope", Value::str("synthetic 20-acre property, USD cents")),
             ("annual_bps", Value::Int(i128::from(annual_bps))),
@@ -266,7 +299,7 @@ fn compare(request: Request) -> Result<Value, Box<dyn Error>> {
             Value::str("synthetic 20-acre property, USD cents, zero discount"),
         ));
     }
-    Ok(obj(fields))
+    Ok((obj(fields), outcome))
 }
 
 #[cfg(test)]
@@ -285,6 +318,78 @@ mod tests {
     fn schedule(rate: &str, first: &str, second: &str) -> Value {
         let args = ["--schedule", "300", rate, first, second].map(String::from);
         compare(parse(&args).unwrap()).unwrap()
+    }
+
+    fn impact_run(args: &str) -> Value {
+        let args = args
+            .split_whitespace()
+            .map(String::from)
+            .collect::<Vec<_>>();
+        compare(parse(&args).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn impact_reverses_the_decision_through_both_actual_invoices() {
+        let result = impact_run("--impact 300 25600 1000 61 61");
+        assert_eq!(result.get("ranking_reversal"), Some(&Value::Bool(true)));
+        assert_eq!(result.get("delta_share"), Some(&Value::str("1/8")));
+        let rows = result.get("members").unwrap().as_array().unwrap();
+        assert_eq!(rows.len(), 5);
+        // 3,200 tonnes over a 25,600 tonne basket. The last price is
+        // exactly 262.5 cents, rounded once at contract entry to 262.
+        for (row, (cents, winner)) in rows.iter().zip([
+            (300, "harvest"),
+            (296, "harvest"),
+            (291, "harvest"),
+            (281, "overlap"),
+            (262, "hold"),
+        ]) {
+            assert_eq!(row.get("cents_per_tonne"), Some(&Value::Int(cents)));
+            assert_eq!(row.get("outcome"), Some(&Value::str(winner)));
+            let direct = impact_run(&format!("--schedule {cents} 1000 61 61"));
+            assert_eq!(row.get("comparison"), Some(&direct));
+        }
+        assert_eq!(
+            rows[4].get("exact_usd_per_tonne"),
+            Some(&Value::str("21/8"))
+        );
+    }
+
+    #[test]
+    fn late_and_open_payments_do_not_remove_wood_from_the_basket() {
+        let settled = impact_run("--impact 300 25600 1000 730 730");
+        let unpaid = impact_run("--impact 300 25600 1000 open 730");
+        assert_eq!(settled.get("ranking_reversal"), Some(&Value::Bool(false)));
+        assert_eq!(unpaid.get("ranking_reversal"), Some(&Value::Null));
+        assert_eq!(
+            settled.get("world_condition_id"),
+            unpaid.get("world_condition_id")
+        );
+        assert_eq!(settled.get("inputs"), unpaid.get("inputs"));
+        for row in unpaid.get("members").unwrap().as_array().unwrap() {
+            assert_eq!(row.get("outcome"), Some(&Value::str("value_incomplete")));
+            let result = row.get("comparison").unwrap();
+            assert_eq!(result.get("guarded_difference_cents"), Some(&Value::Null));
+            let sales = result.get("sales").unwrap().as_array().unwrap();
+            assert_eq!(sales[0].get("paid_at"), Some(&Value::Null));
+            assert_eq!(sales[1].get("paid_at"), Some(&fixture::day(730).to_value()));
+        }
+    }
+
+    #[test]
+    fn price_floor_and_half_cent_do_not_create_a_paid_sale() {
+        let result = impact_run("--impact 1 3200 0 1 1");
+        assert_eq!(result.get("ranking_reversal"), Some(&Value::Null));
+        let rows = result.get("members").unwrap().as_array().unwrap();
+        assert_eq!(
+            rows[3].get("exact_usd_per_tonne"),
+            Some(&Value::str("1/200"))
+        );
+        assert_eq!(rows[4].get("exact_usd_per_tonne"), Some(&Value::str("0/1")));
+        for row in &rows[3..] {
+            assert_eq!(row.get("outcome"), Some(&Value::str("no_positive_quote")));
+            assert_eq!(row.get("comparison"), Some(&Value::Null));
+        }
     }
 
     #[test]
@@ -512,6 +617,12 @@ mod tests {
             "--schedule 300 -1 61 61",
             "--schedule 300 10001 61 61",
             "--schedule 300 5.5 61 61",
+            "--impact 300 0 1000 61 61",
+            "--impact 300 25600.5 1000 61 61",
+            "--impact 300 4294967296 1000 61 61",
+            "--impact 300 1000 61 61",
+            "--impact 300 25600 10001 61 61",
+            "--impact 300 25600 1000 open 731",
         ] {
             let args = input
                 .split_whitespace()

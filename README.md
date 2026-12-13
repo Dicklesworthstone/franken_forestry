@@ -595,6 +595,38 @@ fixed. The example accepts 0–10,000 basis points. The same annual carry cancel
 paired cash flows. Even when both payments arrive on day 730, harvesting still leads on
 operating cash alone. The ending forest reverses that result under this synthetic model.
 
+### Can the sale itself change the price?
+
+The same cut delivers 3,200 green tonnes of sawlogs. Suppose the local market handles
+25,600 tonnes over the sale period. Harvesting adds one eighth of that volume compared
+with holding. Start at $3 per tonne, discount at 10% and pay both invoices on day 61.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
+  --impact 300 25600 1000 61 61
+```
+
+The [market response model](crates/fforest-market/src/market/response.rs) reduces the price
+by the extra share times each assumed sensitivity η, with a floor of zero. The example
+rounds each price to cents per tonne, ties to even, before repricing both contracts.
+
+| Sensitivity η | Delivered price per tonne | Harvest minus hold, including ending forest |
+|---:|---:|---:|
+| 0 | $3.00 | +$440.03 to +$975.58 |
+| 0.10 | $2.96 | +$314.05 to +$849.60 |
+| 0.25 | $2.91 | +$156.58 to +$692.13 |
+| 0.50 | $2.81 | −$158.36 to +$377.18 |
+| 1 | $2.62 | −$756.76 to −$221.21 |
+
+`ranking_reversal` is true when different assumptions give strict wins to opposite
+policies. False still allows overlapping intervals. It is null when a missing result
+prevents that determination. Use `open` for either unpaid invoice. The wood still counts
+toward supply. A zero-cent export gives `no_positive_quote` and no simulated sale.
+
+Inspect `members[].comparison` for the corresponding settlement report. The cut, product
+mix and ending forest model stay fixed. The market volumes and sensitivities are hypothetical.
+This exercise neither measures market power nor checks mill or trucking capacity.
+
 ### How the ending forest enters the comparison
 
 The [frozen continuation evaluator](crates/fforest-gym/src/score/continuation/CONTRACT.md)

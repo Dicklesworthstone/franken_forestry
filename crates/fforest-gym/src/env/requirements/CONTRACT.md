@@ -41,8 +41,10 @@ action identities, actual annual receipt identities, independent supplied checks
 an assessment when one was completed. RequirementAudit checks the current receipt
 chain and reports pending or overdue planting without erasing obligations at the
 horizon. Clones of a completed assessment share its immutable contents.
-A refusal retains its full findings and supplied checks after the caller
-drops the failed step.
+`GuardedStepError::step` owns a boxed `StepError`. Callers can inspect
+`error.step.actions` directly or move the original step out with
+`*error.step`. A retained assessment keeps its full findings and supplied
+checks after the caller drops the failed step.
 
 step_with_requirements_observed preserves the same checked history and assessment
 while passing the complete read-only staged ObservationState to a trusted

@@ -261,7 +261,9 @@ pub enum GuardedTransition {
 }
 #[derive(Debug)]
 pub struct GuardedStepError<E> {
-    pub step: StepError<E>,
+    /// Keep the complete failed transaction, including the caller's growth
+    /// error, off the successful return path. Move it out with `*error.step`.
+    pub step: Box<StepError<E>>,
     pub requirements: Option<HarvestAssessment>,
 }
 pub struct RequirementContext<'a> {
@@ -840,7 +842,7 @@ impl<S: Clone> AnnualEnvironment<S> {
             })),
             Ok(Transition::Ended(end)) => Ok(GuardedTransition::Ended(end)),
             Err(step) => Err(GuardedStepError {
-                step,
+                step: Box::new(step),
                 requirements: assessment,
             }),
         }

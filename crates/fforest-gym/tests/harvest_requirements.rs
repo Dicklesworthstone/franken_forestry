@@ -180,7 +180,12 @@ fn a_retained_refusal_keeps_the_complete_assessment_after_the_step_is_dropped() 
     let report = error.requirements.as_ref().unwrap();
     let retained = report.clone();
     assert!(std::ptr::eq(report.findings(), retained.findings()));
-    drop(error);
+    let failed: StepError<ProjectionError> = *error.step;
+    drop(error.requirements);
+    assert_eq!(failed.code(), Some(RefusalCode(606)));
+    assert_eq!(failed.actions.len(), 2);
+    assert!(failed.actions.iter().all(|action| !action.applied));
+    drop(failed);
     assert!(!retained.permits_step());
     assert_eq!(retained.supplied_checks().len(), 2);
     assert_eq!(retained.opening_trace(), env.trace_root());

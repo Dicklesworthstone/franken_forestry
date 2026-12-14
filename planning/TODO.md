@@ -34,6 +34,12 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Share immutable harvest assessments on successful and failed
   steps, keep the same public error fields, preserve every guard
   evaluation and retain the first refusal. Add a refusal lifetime test.
+- [x] At `9e789df` all 21 static checks passed. The three nested
+  conditions passed Clippy. Guarded errors fell from 424 to 128
+  bytes, still at the lint threshold on four functions.
+- [x] Box only the failed step inside `GuardedStepError`. Document the
+  field type change. Recover the original step by value and recheck
+  both unapplied actions before dropping it in the lifetime test.
 - [ ] Recheck the new code, including all prior scenario output hashes.
 - [ ] Run formatting, market, gym and CLI tests, strict Clippy, static
   checks and a fresh verification pass. Investigate every failure.

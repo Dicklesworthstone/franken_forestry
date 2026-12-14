@@ -985,6 +985,14 @@ opening quantities. Ownership output identifies missing stands. Use `forest regi
 the spec, then give its ID to `forest growth project`. Use `forest regime compile` to save a column
 for `forest regime explain`. The compiler needs matching response cards for the treatments it admits.
 
+To compile every supplied stand in a management class, replace `--stand S1` with
+`--class <exact-class-key>`. Every matching stand must use the requested cut. The command
+computes the whole class before saving any result; an invalid member refuses the batch.
+With multiple members, `payload.columns` lists each stand's column ID, production, horizon,
+validity and obligations in stand order. Each ID can be explained separately. A one-member
+class keeps the single-stand response. The class validity fraction counts compiled stand
+boundaries; it is not an area-weighted ownership estimate. `--dry-run` saves no columns.
+
 `forest inventory cut`, `forest inventory assimilate`, `forest regime check` and `forest regime compile`
 write unless you pass `--dry-run`. Assimilation appends evidence to CELL-EVID. A preview gives the
 same IDs only with the same clock, head and inputs. The append clock must be strictly later than

@@ -49,6 +49,8 @@ use std::path::{Path, PathBuf};
 
 const SHADOW: &str = "shadow:forest-verbs-test";
 
+#[path = "support/class_compile.rs"]
+mod class_compile;
 #[path = "support/cruise.rs"]
 mod cruise;
 mod support;
@@ -1176,7 +1178,18 @@ fn process_projection_and_explanation_use_the_same_physical_run() {
         .unwrap()
         .replace("\"S1\"", "\"S2\"");
     fs::write(base.join("stands/S2.json"), second).unwrap();
-    assert_refusal(&process(&dir, &class, SIM_WORLD), 110, 2);
+    let batch = successful(process(&dir, &class, SIM_WORLD));
+    assert_eq!(
+        batch
+            .get("payload")
+            .unwrap()
+            .get("columns")
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
     fs::write(base.join(format!("cuts/{cut}.json")), b"{}").unwrap();
     assert_refusal(&project("S1", &cut), 218, 8);
 }

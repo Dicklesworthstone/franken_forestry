@@ -17,8 +17,8 @@ use fforest_growth::{
 };
 use fforest_landbase::{AreaGis, LandbaseView, UNIT_SQUARE_METRE, UnitRef};
 use fforest_market::regime::{
-    AnnualGrowthRates, CompileContext, RegimeColumn, RegimeCurrency, StandBeliefRef,
-    StandCompileInput, compile_regime_columns,
+    AnnualGrowthRates, CompileContext, LegalityReceipt, RegimeColumn, RegimeCurrency, RegimeSpec,
+    StandBeliefRef, StandCompileInput, compile_regime_columns,
 };
 pub use posterior::sim_posterior_value;
 
@@ -108,14 +108,18 @@ pub(super) fn stand_doc(base: &Path, id: &StandId) -> Result<Value, Failure> {
     }
     Ok(doc)
 }
-fn select(base: &Path, args: &Invocation, cut: EvidenceCutId) -> Result<(StandId, Value), Failure> {
+fn select(
+    base: &Path,
+    args: &Invocation,
+    cut: EvidenceCutId,
+) -> Result<Vec<(StandId, Value)>, Failure> {
     match (args.flags.get("--stand"), args.flags.get("--class")) {
         (Some(raw), None) => {
             let id = StandId::new(raw).map_err(|e| Failure::usage(e.to_string()))?;
-            Ok((id.clone(), stand_doc(base, &id)?))
+            Ok(vec![(id.clone(), stand_doc(base, &id)?)])
         }
         (None, Some(key)) if !key.is_empty() => {
-            let mut found = None;
+            let mut found = Vec::new();
             let dir = base.join("forest/stands");
             if dir.is_dir() {
                 let mut files = fs::read_dir(&dir)
@@ -138,17 +142,26 @@ fn select(base: &Path, args: &Invocation, cut: EvidenceCutId) -> Result<(StandId
                     if doc.get("posterior").is_some() && doc.get("class_key").is_none() {
                         continue;
                     }
-                    if read::<String>(&doc, "class_key")? == *key
-                        && read::<EvidenceCutId>(&doc, "cut")? == cut
-                    {
-                        if found.is_some() {
-                            return Err(Failure::usage("multiple stands match. Specify --stand"));
+                    if read::<String>(&doc, "class_key")? == *key {
+                        if read::<EvidenceCutId>(&doc, "cut")? != cut {
+                            return Err(bad(format!(
+                                "stand {} in the selected class has a different evidence cut",
+                                id.as_str()
+                            )));
                         }
-                        found = Some((id, doc));
+                        found.push((id, doc));
                     }
                 }
             }
-            found.ok_or_else(|| Failure::refused(217, 6, "no stand matches class and evidence cut"))
+            if found.is_empty() {
+                Err(Failure::refused(
+                    217,
+                    6,
+                    "no stand matches class and evidence cut",
+                ))
+            } else {
+                Ok(found)
+            }
         }
         _ => Err(Failure::usage("specify exactly one of --stand or --class")),
     }
@@ -1034,6 +1047,16 @@ pub(super) fn inventory(
     Ok(env)
 }
 
+struct RunInputs {
+    cut: EvidenceCut,
+    events: CutEvents,
+    landbase: fforest_landbase::Landbase,
+    spec: RegimeSpec,
+    legality: LegalityReceipt,
+    editions: SimEditionTable,
+    cards: CardSet,
+}
+
 pub(super) fn run(
     args: &Invocation,
     base: &Path,
@@ -1041,20 +1064,28 @@ pub(super) fn run(
     cut_id: EvidenceCutId,
     request: Option<(u16, PhysicalCurrency)>,
 ) -> Result<Run, Failure> {
-    let (stand, mut doc) = select(base, args, cut_id)?;
+    let mut runs = run_batch(args, base, world, cut_id, request)?;
+    if runs.len() != 1 {
+        return Err(Failure::usage("this projection requires exactly one stand"));
+    }
+    Ok(runs.pop().expect("one compiled stand"))
+}
+
+/// Every selected stand uses the same verified cut and retained domain inputs.
+/// Compute the entire class before the caller publishes any column.
+pub(super) fn run_batch(
+    args: &Invocation,
+    base: &Path,
+    world: WorldKind,
+    cut_id: EvidenceCutId,
+    request: Option<(u16, PhysicalCurrency)>,
+) -> Result<Vec<Run>, Failure> {
+    let selected = select(base, args, cut_id)?;
     let (cut, events) = read_cut(base, cut_id, &world)?;
     let landbase = fforest_landbase::load(
         &read_input(&base.join("forest/landbase.lb1"))?,
         &cut.landbase,
     )?;
-    let Opening {
-        input,
-        calendar,
-        year,
-        digest,
-        cruise,
-    } = opening(base, stand, &mut doc, &world, &cut, &events, &landbase)?;
-    let class = input.class_key.clone();
     let spec = if request.is_some() {
         let id = args.required("--regime")?;
         let digest = parse_digest(id.strip_prefix("R-").unwrap_or(id))?;
@@ -1070,6 +1101,49 @@ pub(super) fn run(
     } else {
         decode_spec(&read_input(Path::new(args.required("--spec")?))?)?
     };
+    let editions = SimEditionTable::load_builtin()?;
+    let legality = check_regime_legality(&spec, &world, &editions)?;
+    let cards = load_card_set(args, base)?;
+    let inputs = RunInputs {
+        cut,
+        events,
+        landbase,
+        spec,
+        legality,
+        editions,
+        cards,
+    };
+    selected
+        .into_iter()
+        .map(|(stand, doc)| run_selected(base, &world, &inputs, stand, doc, request))
+        .collect()
+}
+
+fn run_selected(
+    base: &Path,
+    world: &WorldKind,
+    inputs: &RunInputs,
+    stand: StandId,
+    mut doc: Value,
+    request: Option<(u16, PhysicalCurrency)>,
+) -> Result<Run, Failure> {
+    let Opening {
+        input,
+        calendar,
+        year,
+        digest,
+        cruise,
+    } = opening(
+        base,
+        stand,
+        &mut doc,
+        world,
+        &inputs.cut,
+        &inputs.events,
+        &inputs.landbase,
+    )?;
+    let class = input.class_key.clone();
+    let spec = &inputs.spec;
     let horizon = match request {
         Some((years, currency)) => {
             if spec.currency != RegimeCurrency::Physical(currency) {
@@ -1082,16 +1156,13 @@ pub(super) fn run(
     if !(1..=200).contains(&horizon) {
         return Err(bad("horizon_y"));
     }
-    let editions = SimEditionTable::load_builtin()?;
-    let legality = check_regime_legality(&spec, &world, &editions)?;
-    let cards = load_card_set(args, base)?;
     let survival = survival(&doc, digest)?;
     let rates = field(&doc, "rates")?;
     let validity: GrowthValidity = read(&doc, "validity")?;
     let ctx = CompileContext {
         world: world.clone(),
-        landbase_id: cut.landbase,
-        landbase: &landbase,
+        landbase_id: inputs.cut.landbase,
+        landbase: &inputs.landbase,
         calendar,
         start_year: year,
         horizon_years: horizon,
@@ -1105,11 +1176,11 @@ pub(super) fn run(
             height_increment_ft_5y: real(rates, "height_increment_ft_5y")?,
             mortality_probability_5y: read(rates, "mortality_probability_5y")?,
         },
-        editions: &editions,
-        cards: &cards,
+        editions: &inputs.editions,
+        cards: &inputs.cards,
         survival: &survival,
     };
-    let result = compile_regime_columns(&spec, &legality, std::slice::from_ref(&input), &ctx)
+    let result = compile_regime_columns(spec, &inputs.legality, std::slice::from_ref(&input), &ctx)
         .map_err(|r| {
             if r.code() == REF_143 {
                 Failure::refused_at(
@@ -1172,7 +1243,7 @@ pub(super) fn run(
             "production",
             production(
                 &column,
-                &world,
+                world,
                 horizon,
                 spec.currency,
                 converted,

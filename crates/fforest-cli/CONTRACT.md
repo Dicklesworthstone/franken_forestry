@@ -107,7 +107,12 @@ explanation by typed ID remain open.
 The Sim adapter reads a sealed `forest/landbase.lb1` with `forest/landbase_id.txt`, the stored world
 or `forest/world.json`, and `forest/stands/<id>.json` at the exact cut and growth-year boundary.
 For single-list projections the stand supplies its class, opening metadata, calendar, horizon, climate, member,
-validity, rates, counterfactual support and survival assumptions. A class must resolve uniquely.
+validity, rates, counterfactual support and survival assumptions. Regime compilation selects every
+supplied stand whose class key matches exactly, in stand order. Every member must match the selected
+cut. It compiles and serializes all members before publishing any column, and preflights existing
+column destinations for conflicts. A multi-stand reply contains individual `payload.columns` with
+production, horizons, validity and obligations; a single member retains the single-column shape.
+The aggregate validity share counts compiled stand boundaries and is not GIS-area-weighted.
 Supply exactly one of `trees` or `cruise`. The latter assigns an active CruisePlot record
 in that cut to this stand by `record` digest. An explicit P-8 `tally` must match the stored
 TallyRef and design point count. Otherwise the adapter loads the points by the active

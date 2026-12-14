@@ -1553,18 +1553,53 @@ pub(crate) fn run_regime_compile(args: &Invocation) -> Result<Value, Failure> {
     let raw = args.required("--cut")?;
     let cut = EvidenceCutId(parse_digest(raw.strip_prefix("CUT-").unwrap_or(raw))?);
     let preview = args.flags.contains_key("--dry-run");
-    let run = physical::run(args, &base, world, cut, None)?;
-    let col_id = format!("COL-{}", run.digest.to_hex());
+    let runs = physical::run_batch(args, &base, world, cut, None)?;
+    // Retain no column until every selected stand has compiled and all bytes
+    // and response fields are ready. Stand-local refusals reject the class.
+    let artifacts = runs
+        .iter()
+        .map(|run| {
+            Ok((
+                format!("COL-{}", run.digest.to_hex()),
+                canonical::encode(&run.details)
+                    .map_err(|e| Failure::refused(218, 8, e.to_string()))?,
+            ))
+        })
+        .collect::<Result<Vec<_>, Failure>>()?;
+    let replies = runs
+        .iter()
+        .map(|run| regime_compile_reply(run, cut, preview))
+        .collect::<Vec<_>>();
+    let reply = if replies.len() == 1 {
+        replies[0].to_value()
+    } else {
+        class_compile_reply(&runs, &replies, cut, preview)?
+    };
     if !preview {
-        persist(
-            &base,
-            "columns",
-            &col_id,
-            &canonical::encode(&run.details)
-                .map_err(|e| Failure::refused(218, 8, e.to_string()))?,
-        )?;
+        // Detect an already-conflicting destination before publishing an
+        // earlier class member. Concurrent I/O failures are still reported;
+        // retrying the same immutable columns is idempotent.
+        for (id, bytes) in &artifacts {
+            let path = base.join("forest/columns").join(format!("{id}.json"));
+            match fs::symlink_metadata(&path) {
+                Ok(meta) if meta.is_file() && read_input(&path)? == *bytes => (),
+                Ok(_) => {
+                    return Err(Failure::refused(218, 8, "conflicting saved forest bytes"));
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
+                Err(e) => return Err(Failure::io(e.to_string())),
+            }
+        }
+        for (id, bytes) in &artifacts {
+            persist(&base, "columns", id, bytes)?;
+        }
     }
-    let c = run.column;
+    Ok(reply)
+}
+
+fn regime_compile_reply(run: &physical::Run, cut: EvidenceCutId, preview: bool) -> RegimeEnvelope {
+    let col_id = format!("COL-{}", run.digest.to_hex());
+    let c = &run.column;
     let mut env = RegimeEnvelope::new(obj([
         ("column_id", Value::str(&col_id)),
         ("column_ref", c.column_ref.to_value()),
@@ -1595,10 +1630,71 @@ pub(crate) fn run_regime_compile(args: &Invocation) -> Result<Value, Failure> {
     ]));
     env.legality = c.legality.to_value();
     env.validity_out_share = c.validity.out_share;
-    env.obligations = c.obligations;
+    env.obligations = c.obligations.clone();
     if !preview {
         env.next_actions
             .push(format!("fforest forest regime explain {col_id}"));
+    }
+    env
+}
+
+fn class_compile_reply(
+    runs: &[physical::Run],
+    replies: &[RegimeEnvelope],
+    cut: EvidenceCutId,
+    preview: bool,
+) -> Result<Value, Failure> {
+    let overflow = || Failure::refused(218, 8, "too many class compilation boundaries");
+    let mut out = 0i64;
+    let mut boundaries = 0i64;
+    let mut columns = Vec::with_capacity(runs.len());
+    for (run, reply) in runs.iter().zip(replies) {
+        for (_, count) in &run.column.validity.out {
+            out = out.checked_add(i64::from(*count)).ok_or_else(overflow)?;
+        }
+        boundaries = boundaries
+            .checked_add(i64::try_from(run.column.step_witnesses.len()).map_err(|_| overflow())?)
+            .ok_or_else(overflow)?;
+        let Value::Object(mut row) = reply.payload.clone() else {
+            unreachable!("compiled regime reply is an object");
+        };
+        row.extend([
+            ("validity".into(), run.column.validity.to_value()),
+            ("obligations".into(), run.column.obligations.to_value()),
+            (
+                "horizon_y".into(),
+                run.details
+                    .get("horizon_y")
+                    .expect("compiled horizon")
+                    .clone(),
+            ),
+        ]);
+        columns.push(obj(row));
+    }
+    let mut env = RegimeEnvelope::new(obj([
+        ("columns", Value::Array(columns)),
+        ("stand_count", Value::Int(runs.len() as i128)),
+        (
+            "class_key",
+            runs[0]
+                .details
+                .get("class_key")
+                .expect("compiled class")
+                .clone(),
+        ),
+        ("cut", cut.to_value()),
+        ("dry_run", preview.to_value()),
+        ("validity_basis", Value::str("compiled_stand_boundaries")),
+        ("boundaries", boundaries.to_value()),
+        ("out_of_box_boundaries", out.to_value()),
+    ]));
+    env.legality = replies[0].legality.clone();
+    env.validity_out_share = Ratio::new(out, boundaries).map_err(|e| {
+        Failure::refused(218, 8, format!("invalid class compilation validity: {e}"))
+    })?;
+    for reply in replies {
+        env.obligations.extend(reply.obligations.iter().cloned());
+        env.next_actions.extend(reply.next_actions.iter().cloned());
     }
     Ok(env.to_value())
 }

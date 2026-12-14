@@ -6,6 +6,7 @@ use posterior::{conditional, distribution, mass, rounded};
 use volume_check::Trial;
 
 /// One scenario for the entire roster. Each path gets its own closing stock mark.
+#[derive(Clone)]
 pub struct StockTerms {
     pub cents_per_ccf: Vec<(ProductClass, u64)>,
     pub thin_cents_per_acre: u64,
@@ -95,6 +96,22 @@ fn summary(
     ]))
 }
 
+pub(super) fn probabilities(
+    wins: &[WideInt; 3],
+    total: &WideInt,
+    work: &mut WorkBudget,
+) -> Result<[(&'static str, Value); 3], DcfError> {
+    let mut ppm = |n: &WideInt| -> Result<Value, DcfError> {
+        let scaled = n.mul(&WideInt::from_u128(1_000_000), work)?;
+        Ok(Value::Int(rounded(&scaled, total, work)?))
+    };
+    Ok([
+        ("a_higher_ppm", ppm(&wins[0])?),
+        ("equal_ppm", ppm(&wins[1])?),
+        ("b_higher_ppm", ppm(&wins[2])?),
+    ])
+}
+
 /// Compare two freshly compiled cubic prescriptions on the same opening.
 /// Compute A minus B in settled cents for each matched pair. The closing
 /// mark uses post-treatment trees, never the pooled production bands.
@@ -103,7 +120,7 @@ pub fn compare_posterior(
     b: &PosteriorRegimeProjection,
     prices: &StockTerms,
 ) -> Result<Value, DcfError> {
-    compare(a, b, prices, None)
+    compare(a, b, prices, None, None)
 }
 
 pub(super) fn compare(
@@ -111,6 +128,7 @@ pub(super) fn compare(
     b: &PosteriorRegimeProjection,
     prices: &StockTerms,
     mut trial: Option<Trial>,
+    mut sensitivity: Option<&mut sensitivity::Roster>,
 ) -> Result<Value, DcfError> {
     if !matches!(a.world, WorldKind::Sim { .. }) || a.world != b.world {
         return Err(invalid(114, "expected one shared Sim world"));
@@ -191,6 +209,9 @@ pub(super) fn compare(
             if let (Some(test), Some(volume)) = (&mut trial, opening) {
                 test.record(volume, diff, &weight, &mut work)?;
             }
+            if let Some(roster) = &mut sensitivity {
+                roster.record([x, y], [xc, yc], terms, marks, &weight, &mut work)?;
+            }
             left.push((ac, weight.clone()));
             right.push((bc, weight.clone()));
             delta.push((diff, weight));
@@ -221,17 +242,14 @@ pub(super) fn compare(
             .chain(opening.map(|v| ("checked_opening_ft3_ac", v.to_value())))));
         }
     }
-    let mut ppm = |n: &WideInt| -> Result<Value, DcfError> {
-        let scaled = n.mul(&WideInt::from_u128(1_000_000), &mut work)?;
-        Ok(Value::Int(rounded(&scaled, &total, &mut work)?))
-    };
+    let [a_higher, equal, b_higher] = probabilities(&wins, &total, &mut work)?;
     let report = [
         ("unit", Value::str("USD cents/ac")),
         ("regime_a", a.regime.to_value()),
         ("regime_b", b.regime.to_value()),
-        ("a_higher_ppm", ppm(&wins[0])?),
-        ("equal_ppm", ppm(&wins[1])?),
-        ("b_higher_ppm", ppm(&wins[2])?),
+        a_higher,
+        equal,
+        b_higher,
         ("a", summary(&mut left, &total, &mut work)?),
         ("b", summary(&mut right, &total, &mut work)?),
         ("a_minus_b", summary(&mut delta, &total, &mut work)?),

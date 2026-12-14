@@ -4,6 +4,7 @@
 mod comparison;
 mod harvest;
 mod posterior;
+mod sensitivity;
 mod volume_check;
 pub use comparison::{StockTerms, compare_posterior};
 pub use harvest::{
@@ -11,6 +12,7 @@ pub use harvest::{
     ProductFlow, capacity_bands, plan_mapped,
 };
 pub use posterior::value_posterior;
+pub use sensitivity::posterior_price_bands;
 pub use volume_check::VolumeCheck;
 
 use super::{CashBasis, CashDenominator, ValuationError, dcf::*};
@@ -991,15 +993,52 @@ pub fn mapped_price_bands(
     Ok((base, bands))
 }
 
-// Both standing and removed volumes are nonnegative. Half-even rounding,
-// positive areas and positive discount factors preserve monotonicity of
-// each arm. The difference can switch signs more than once. Only skip
-// quotes between disjoint PV bounds or two flat arms.
 fn search_bands(
     low: u64,
     high: u64,
     mut evaluate: impl FnMut(u64) -> Result<[i128; 2], DcfError>,
 ) -> Result<Vec<PriceBand>, DcfError> {
+    let intervals = partition_prices(low, high, |cents_per_ccf| {
+        Ok(PricePoint {
+            cents_per_ccf,
+            pv_cents: evaluate(cents_per_ccf)?,
+        })
+    })?;
+    Ok(intervals
+        .into_iter()
+        .map(|[first, last]| PriceBand { first, last })
+        .collect())
+}
+
+trait PriceSample: Clone {
+    fn price(&self) -> u64;
+    fn rank(&self) -> std::cmp::Ordering;
+    fn resolved_to(&self, high: &Self) -> Result<bool, DcfError>;
+}
+
+impl PriceSample for PricePoint {
+    fn price(&self) -> u64 {
+        self.cents_per_ccf
+    }
+    fn rank(&self) -> std::cmp::Ordering {
+        self.ordering()
+    }
+    fn resolved_to(&self, high: &Self) -> Result<bool, DcfError> {
+        Ok(self.pv_cents[0] > high.pv_cents[1]
+            || self.pv_cents[1] > high.pv_cents[0]
+            || self.pv_cents == high.pv_cents)
+    }
+}
+
+// Both standing and removed volumes are nonnegative. Half-even rounding,
+// positive weights and positive discount factors preserve monotonicity of
+// each arm. The difference can switch signs more than once. Only skip
+// quotes between disjoint PV bounds or two flat arms.
+fn partition_prices<P: PriceSample>(
+    low: u64,
+    high: u64,
+    mut evaluate: impl FnMut(u64) -> Result<P, DcfError>,
+) -> Result<Vec<[P; 2]>, DcfError> {
     if low > high {
         return Err(invalid(110, "stumpage range starts above its end"));
     }
@@ -1012,39 +1051,37 @@ fn search_bands(
             ));
         }
         remaining -= 1;
-        Ok(PricePoint {
-            cents_per_ccf,
-            pv_cents: evaluate(cents_per_ccf)?,
-        })
+        evaluate(cents_per_ccf)
     };
 
     let start = price(low)?;
-    let end = if low == high { start } else { price(high)? };
+    let end = if low == high {
+        start.clone()
+    } else {
+        price(high)?
+    };
     let mut pending = vec![(start, end)];
-    let mut bands: Vec<PriceBand> = Vec::new();
-    let mut append = |first: PricePoint, last| {
+    let mut bands: Vec<[P; 2]> = Vec::new();
+    let mut append = |first: P, last| {
         if let Some(prev) = bands.last_mut()
-            && prev.last.ordering() == first.ordering()
+            && prev[1].rank() == first.rank()
         {
-            prev.last = last;
+            prev[1] = last;
         } else {
-            bands.push(PriceBand { first, last });
+            bands.push([first, last]);
         }
     };
     while let Some((lo, hi)) = pending.pop() {
-        if lo.pv_cents[0] > hi.pv_cents[1]
-            || lo.pv_cents[1] > hi.pv_cents[0]
-            || lo.pv_cents == hi.pv_cents
-        {
+        if lo.resolved_to(&hi)? {
             append(lo, hi);
-        } else if hi.cents_per_ccf - lo.cents_per_ccf == 1 {
-            append(lo, lo);
-            append(hi, hi);
+        } else if hi.price() - lo.price() == 1 {
+            append(lo.clone(), lo);
+            append(hi.clone(), hi);
         } else {
             // Both halves reuse the midpoint. Visit the left half first so
             // append coalesces their shared endpoint and any adjacent ties.
-            let mid = price(lo.cents_per_ccf.midpoint(hi.cents_per_ccf))?;
-            pending.push((mid, hi));
+            let mid = price(lo.price().midpoint(hi.price()))?;
+            pending.push((mid.clone(), hi));
             pending.push((lo, mid));
         }
     }

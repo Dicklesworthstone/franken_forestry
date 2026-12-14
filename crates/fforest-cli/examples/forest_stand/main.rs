@@ -46,7 +46,7 @@ fn execute(args: &[String]) -> Result<(), String> {
        forest_stand --value STORE TERMS.json [RANGE] [COL-A COL-B]
        forest_stand --inventory-value STORE QUOTES.json [--stand ID]
        forest_stand --posterior-value STORE QUOTES.json --stand ID
-       forest_stand --compare-posterior STORE TERMS.json --stand ID HORIZON REGIME_A REGIME_B [--check-volume PRODUCT MIN_FT3_AC SENSITIVITY_PPM SPECIFICITY_PPM COST_CENTS_AC]
+       forest_stand --compare-posterior STORE TERMS.json --stand ID HORIZON REGIME_A REGIME_B [RANGE|--check-volume PRODUCT MIN_FT3_AC SENSITIVITY_PPM SPECIFICITY_PPM COST_CENTS_AC]
        forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B [RANGE]
        forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B (--annual-cap-ft3 N|--capacity-range-ft3 LOW HIGH) [--flow-ft3 YEAR PRODUCT MIN MAX]...
        RANGE = (--price-range|--stock-price-range|--shared-price-range) PRODUCT LOW_CENTS HIGH_CENTS";
@@ -977,10 +977,8 @@ fn refuse_mismatched_openings_horizons_and_units() {
     }
 }
 
-#[test]
-fn stocked_stand_values_a_noisy_check_before_harvest() {
-    let scratch = support::TestDir::new("stocked-check");
-    let root = scratch.path().join("forest-store");
+#[cfg(test)]
+fn stocked_comparison(root: &Path, terms: &Path) -> [String; 5] {
     let base = root.to_str().unwrap();
     fforest_cli::with_test_env(
         &[
@@ -999,21 +997,81 @@ fn stocked_stand_values_a_noisy_check_before_harvest() {
     .unwrap();
     let names = canonical::decode(&fs::read(root.join("regimes.json")).unwrap()).unwrap();
     let name = |key| names.get(key).unwrap().as_str().unwrap().to_string();
-    let terms = scratch.path().join("terms.json");
-    fs::write(&terms,br#"{"annual_carry_cents_per_acre":100,"cents_per_ccf":{"ChipNSaw":2800,"Sawlog":6500},"obligation_cents_per_acre":0,"plant_cents_per_tree":0,"rate_bps":500,"terminal_stock":{"cents_per_ccf":{"ChipNSaw":3300,"Sawlog":6100},"non_timber_cents_per_acre":0},"thin_cents_per_acre":0}"#).unwrap();
-    let mut args = [
+    fs::write(terms,br#"{"annual_carry_cents_per_acre":100,"cents_per_ccf":{"ChipNSaw":2800,"Sawlog":6500},"obligation_cents_per_acre":0,"plant_cents_per_tree":0,"rate_bps":500,"terminal_stock":{"cents_per_ccf":{"ChipNSaw":3300,"Sawlog":6100},"non_timber_cents_per_acre":0},"thin_cents_per_acre":0}"#).unwrap();
+    [
         "--stand".into(),
         "S1".into(),
         "2y".into(),
         name("harvest"),
         name("hold"),
-        "--check-volume".into(),
-        "Sawlog".into(),
-        "1000".into(),
-        "800000".into(),
-        "900000".into(),
-        "1000".into(),
-    ];
+    ]
+}
+
+#[test]
+fn posterior_range_keeps_the_fixed_result_and_distinguishes_frequency_from_value() {
+    let scratch = support::TestDir::new("stocked-range");
+    let root = scratch.path().join("forest-store");
+    let terms = scratch.path().join("terms.json");
+    let args = stocked_comparison(&root, &terms);
+    let read = |extra: &[&str]| {
+        let mut options = args.to_vec();
+        options.extend(extra.iter().map(|s| s.to_string()));
+        value::posterior_comparison(root.to_str().unwrap(), terms.to_str().unwrap(), &options)
+    };
+    let base = read(&[]).unwrap();
+    let ranged = read(&["--price-range", "Sawlog", "6500", "6800"]).unwrap();
+    assert!(base.get("price_range").is_none());
+    for key in ["basis", "comparison", "terms", "source"] {
+        assert_eq!(ranged.get(key), base.get(key));
+    }
+    let range = ranged.get("price_range").unwrap();
+    assert_eq!(range.get("product"), Some(&Value::str("Sawlog")));
+    let rows = range.get("bands").unwrap().as_array().unwrap();
+    let first = rows.first().unwrap();
+    let last = rows.last().unwrap();
+    assert_eq!(first.get("higher_mean_pv"), Some(&Value::str("b")));
+    assert_eq!(last.get("higher_mean_pv"), Some(&Value::str("a")));
+    for end in [first.get("at_low").unwrap(), last.get("at_high").unwrap()] {
+        assert_eq!(end.get("a_higher_ppm"), Some(&Value::Int(500_000)));
+        assert_eq!(end.get("b_higher_ppm"), Some(&Value::Int(500_000)));
+    }
+    assert!(read(&["--price-range", "Sawlog", "5", "4"]).is_err());
+    assert!(
+        read(&[
+            "--price-range",
+            "Sawlog",
+            "0",
+            "1",
+            "--check-volume",
+            "Sawlog",
+            "1000",
+            "800000",
+            "900000",
+            "1000"
+        ])
+        .is_err()
+    );
+    assert!(!root.join("forest/columns").exists());
+}
+
+#[test]
+fn stocked_stand_values_a_noisy_check_before_harvest() {
+    let scratch = support::TestDir::new("stocked-check");
+    let root = scratch.path().join("forest-store");
+    let base = root.to_str().unwrap();
+    let terms = scratch.path().join("terms.json");
+    let mut args = stocked_comparison(&root, &terms).to_vec();
+    args.extend(
+        [
+            "--check-volume",
+            "Sawlog",
+            "1000",
+            "800000",
+            "900000",
+            "1000",
+        ]
+        .map(str::to_owned),
+    );
     let read = |args: &[String]| value::posterior_comparison(base, terms.to_str().unwrap(), args);
     let report = read(&args).unwrap();
     let validity = report.get("source").unwrap().get("validity").unwrap();

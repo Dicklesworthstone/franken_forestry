@@ -29,7 +29,7 @@ impl VolumeCheck {
         b: &PosteriorRegimeProjection,
         prices: &StockTerms,
     ) -> Result<Value, DcfError> {
-        comparison::compare(a, b, prices, Some(Trial::new(self)?))
+        comparison::compare(a, b, prices, Some(Trial::new(self)?), None)
     }
 }
 

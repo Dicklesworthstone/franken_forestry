@@ -13,7 +13,7 @@ use fforest_market::value::stand_cash::{
     AnnualCarry, HarvestAllocation, HarvestLimits, HarvestPlan, MappedPair, MappedQuote,
     OpeningStock, ProductFlow, StandPath, StandPricePoint, StandTerms, StandValue, StockMarks,
     StockTerms, VolumeCheck, capacity_bands, compare_mapped, compare_posterior, mapped_price_bands,
-    plan_mapped, stand_price_bands, value_opening, value_stand_pair,
+    plan_mapped, posterior_price_bands, stand_price_bands, value_opening, value_stand_pair,
 };
 use std::cmp::Ordering;
 
@@ -305,8 +305,14 @@ pub fn posterior_comparison(base: &str, file: &str, args: &[String]) -> Result<V
     if flag != "--stand" {
         return Err("expected --stand ID".into());
     }
+    let (range, rest) = if rest.first().is_some_and(|s| s == "--check-volume") {
+        (None, rest)
+    } else {
+        parse_range(rest)?
+    };
     let check = match rest {
         [] => None,
+        _ if range.is_some() => return Err("expected one price range or one volume check".into()),
         [option, product, volume, sensitivity, specificity, cost] if option == "--check-volume" => {
             Some(VolumeCheck {
                 product: ProductClass::from_value(&Value::str(product)).map_err(|e| e.to_string())?,
@@ -328,11 +334,19 @@ pub fn posterior_comparison(base: &str, file: &str, args: &[String]) -> Result<V
         fforest_cli::forest::sim_posterior_pair(root, &sim_world(root)?, &stand, horizon, [a, b])
             .map_err(|e| e.detail)?;
     let [left, right] = &pair.projections;
-    let comparison = match check {
-        None => compare_posterior(left, right, &prices),
-        Some(test) => test.compare(left, right, &prices),
-    }
-    .map_err(|e| e.to_string())?;
+    let (comparison, bands) = if let Some(range) = range {
+        let (base, rows) =
+            posterior_price_bands(left, right, &prices, range.quote, range.low, range.high)
+                .map_err(|e| e.to_string())?;
+        (base, Some(range.report(rows)))
+    } else {
+        let base = match check {
+            None => compare_posterior(left, right, &prices),
+            Some(test) => test.compare(left, right, &prices),
+        }
+        .map_err(|e| e.to_string())?;
+        (base, None)
+    };
     Ok(obj([
         (
             "basis",
@@ -343,7 +357,9 @@ pub fn posterior_comparison(base: &str, file: &str, args: &[String]) -> Result<V
         ("source", pair.source),
         ("terms", assumptions),
         ("comparison", comparison),
-    ]))
+    ]
+    .into_iter()
+    .chain(bands)))
 }
 
 struct ProjectedStand {

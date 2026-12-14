@@ -465,7 +465,9 @@ mod pricing {
     use super::*;
     use fforest_core::canonical::{Canonical, Value};
     use fforest_core::units::ProductClass::{ChipNSaw, Sawlog};
-    use fforest_market::value::stand_cash::{AnnualCarry, StockTerms, compare_posterior};
+    use fforest_market::value::stand_cash::{
+        AnnualCarry, MappedQuote, StockTerms, compare_posterior, posterior_price_bands,
+    };
 
     fn pair() -> (
         PosteriorRegimeProjection,
@@ -561,6 +563,136 @@ mod pricing {
         let tie = compare_posterior(&cut, &hold, &terms).unwrap();
         assert_eq!(int(&tie, "equal_ppm"), 1_000_000);
         assert_eq!(int(tie.get("a_minus_b").unwrap(), "mean_cents"), 0);
+    }
+
+    #[test]
+    fn posterior_range_matches_each_settled_quote_and_reversed_order() {
+        let (a, b, mut prices) = pair();
+        prices.rate_bps = 500;
+        prices.closing_cents_per_ccf = prices.cents_per_ccf.clone();
+        let check = |a, b, quote| {
+            let (base, rows) = posterior_price_bands(a, b, &prices, quote, 6498, 6502).unwrap();
+            assert_eq!(base, compare_posterior(a, b, &prices).unwrap());
+            assert_eq!(rows.len(), 3);
+            let mut next = 6498;
+            for row in rows {
+                let lo = u64::from_value(row.get("low_cents_per_ccf").unwrap()).unwrap();
+                let hi = u64::from_value(row.get("high_cents_per_ccf").unwrap()).unwrap();
+                assert_eq!(lo, next);
+                assert!(lo <= hi);
+                for price in lo..=hi {
+                    let mut trial = prices.clone();
+                    match quote {
+                        MappedQuote::Removal(_) => trial.cents_per_ccf[0].1 = price,
+                        MappedQuote::Closing(_) => trial.closing_cents_per_ccf[0].1 = price,
+                        MappedQuote::Shared(_) => unreachable!(),
+                    }
+                    let direct = compare_posterior(a, b, &trial).unwrap();
+                    let mean = int(direct.get("a_minus_b").unwrap(), "mean_cents");
+                    let winner = match mean.cmp(&0) {
+                        std::cmp::Ordering::Greater => "a",
+                        std::cmp::Ordering::Less => "b",
+                        std::cmp::Ordering::Equal => "equal",
+                    };
+                    assert_eq!(row.get("higher_mean_pv"), Some(&Value::str(winner)));
+                    for (p, key) in [(lo, "at_low"), (hi, "at_high")] {
+                        if price == p {
+                            let at = row.get(key).unwrap();
+                            assert_eq!(
+                                at.get("mean_a_minus_b_cents_per_acre"),
+                                Some(&mean.to_value())
+                            );
+                            for key in ["a_higher_ppm", "equal_ppm", "b_higher_ppm"] {
+                                assert_eq!(at.get(key), direct.get(key));
+                            }
+                        }
+                    }
+                }
+                next = hi + 1;
+            }
+            assert_eq!(next, 6503);
+        };
+        check(&a, &b, MappedQuote::Removal(Sawlog));
+        check(&b, &a, MappedQuote::Closing(Sawlog));
+        // Changing both schedules pays the same price at the same date.
+        let shared = MappedQuote::Shared(Sawlog);
+        let (_, rows) = posterior_price_bands(&a, &b, &prices, shared, 6498, 6502).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].get("higher_mean_pv"), Some(&Value::str("equal")));
+        assert_eq!(int(rows[0].get("at_low").unwrap(), "equal_ppm"), 1_000_000);
+    }
+
+    #[test]
+    fn posterior_range_respects_a_subnormal_atom_even_when_every_display_rounds_to_a_tie() {
+        let (mut a, mut b, mut prices) = pair();
+        prices.closing_cents_per_ccf = prices.cents_per_ccf.clone();
+        for arm in [&mut a, &mut b] {
+            for draw in &mut arm.draws {
+                for (i, p) in draw.particles.iter_mut().enumerate() {
+                    p.weight = match i {
+                        0 => 1.0,
+                        3 => f64::from_bits(1),
+                        _ => 0.0,
+                    };
+                }
+            }
+        }
+        let quote = MappedQuote::Removal(Sawlog);
+        for (left, right, winner) in [(&a, &b, "a"), (&b, &a, "b")] {
+            let (_, rows) = posterior_price_bands(left, right, &prices, quote, 6501, 6501).unwrap();
+            assert_eq!(rows.len(), 1);
+            assert_eq!(rows[0].get("higher_mean_pv"), Some(&Value::str(winner)));
+            let end = rows[0].get("at_high").unwrap();
+            assert_eq!(
+                end.get("mean_a_minus_b_cents_per_acre"),
+                Some(&0_i128.to_value())
+            );
+            assert_eq!(int(end, "equal_ppm"), 1_000_000);
+        }
+    }
+
+    #[test]
+    fn posterior_range_refuses_missing_quotes_mismatched_paths_and_unresolved_ties() {
+        use fforest_core::refusal::{REF_110, REF_242};
+        use fforest_core::units::ProductClass::Pelletwood;
+        let (a, mut b, mut prices) = pair();
+        prices.closing_cents_per_ccf = prices.cents_per_ccf.clone();
+        let shared = MappedQuote::Shared(Sawlog);
+        // Both sides move. Equal endpoints alone cannot prove the interior.
+        assert_eq!(
+            posterior_price_bands(&a, &b, &prices, shared, 0, 256)
+                .unwrap_err()
+                .code(),
+            REF_242
+        );
+        assert_eq!(
+            posterior_price_bands(&a, &b, &prices, shared, 1, 0)
+                .unwrap_err()
+                .code(),
+            REF_110
+        );
+        let missing = MappedQuote::Closing(Pelletwood);
+        assert_eq!(
+            posterior_price_bands(&a, &b, &prices, missing, 0, 1)
+                .unwrap_err()
+                .code(),
+            REF_110
+        );
+        let old = prices.closing_cents_per_ccf.remove(0);
+        assert!(
+            posterior_price_bands(&a, &b, &prices, shared, 0, 1)
+                .unwrap_err()
+                .to_string()
+                .contains("missing closing stock quote")
+        );
+        prices.closing_cents_per_ccf.push(old);
+        b.draws[63].particles[1].weight = 0.;
+        assert_eq!(
+            posterior_price_bands(&a, &b, &prices, shared, 0, 1)
+                .unwrap_err()
+                .code(),
+            REF_703
+        );
     }
 
     #[test]

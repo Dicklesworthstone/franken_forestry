@@ -3,6 +3,33 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## At what price does a cruise-based decision change? 2026-12-14
+
+- [x] Recheck the graph at `1aa8be2`, the owner-set build host and
+  dsr registration. No ready work or cycles. Keep BD-021 open.
+- [x] Start **ff-wp-05-5uf.29** after .23 and .28. Check the parent,
+  dependencies and acceptance, B3 and all 728 original rows.
+- [x] Keep the fixed comparison and validate the world, evidence cut,
+  draw roster, column pairing, stock, schedules and conditional weights.
+- [x] Reprice only the selected product on sale, closing or both.
+  Settle each physical path before weighting. Share calculations only
+  for identical dated activities and closing quantities.
+- [x] Compare exact weighted sums. Bound the search with monotone arm
+  values, preserve ties and reversals, and refuse unfinished searches.
+- [x] Report inclusive ranges, mean advantage and win, tie and loss
+  probabilities at both ends. Preserve the original fixed result.
+- [x] Extend the forest_stand argument parser and usage. Reject mixed
+  flags and malformed inputs. Keep the volume check unchanged.
+- [ ] Test pointwise agreement, reversed arms, ties, sub-cent choices,
+  mismatched projections, malformed schedules and search bounds.
+- [ ] Exercise the compiled example against separate arithmetic on a
+  stocked Sim cruise. Check store and base output stability.
+- [ ] Document the runnable comparison, assumptions and limitations.
+- [ ] Verify affected package tests, strict lint, formatting and
+  structural checks. Retain evidence and close only on success.
+- [ ] Verify final metadata, artifact hashes, static checks and local
+  mirrors. Keep the full gate and owner-dependent beads outstanding.
+
 ## Who keeps a freight saving? 2026-12-14
 
 - [x] Recheck `014699c`, zero ready work, zero cycles, the missing

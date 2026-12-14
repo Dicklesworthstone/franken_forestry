@@ -28,7 +28,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Write the shared 12-inch example and process tests. Document the
   two kinds of cut and the storage requirement. Confirm B3 across 720
   issues and zero active cycles. Source committed in `0110619`.
-- [x] Check all six edited Rust files with rustfmt. Calculate the
+- [x] Check all seven edited Rust files with rustfmt. Calculate the
   12-inch case independently before comparing executable results.
   The expected sawlog mean is 618.507718 ft³/ac. The expected total
   drops from 1046.516985 to 1042.756667 with the smaller observation.

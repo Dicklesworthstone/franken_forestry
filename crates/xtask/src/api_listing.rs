@@ -1462,6 +1462,31 @@ pub fn check_against_contract(
     Ok(actual_digest)
 }
 
+// The authz contract pins the whole core API but embeds only its own public items.
+// Compare real paths, including re-exports, without matching lookalike modules or types
+// mentioned only inside a signature.
+fn check_authz(core: &[u8], digest: &str, contract: &str) -> Result<(), String> {
+    let (parent, block) = parse_contract_freeze(contract, "fforest-core")?;
+    if parent != digest {
+        return Err(format!(
+            "parent sha256:{parent} differs from core sha256:{digest}"
+        ));
+    }
+    let block = block.ok_or("missing authorization listing")?;
+    let mut slice = Vec::new();
+    for line in core.split_inclusive(|&b| b == b'\n') {
+        if let Some(path) = line.split(|&b| b == b' ').nth(1)
+            && (path == b"fforest_core::authz" || path.starts_with(b"fforest_core::authz::"))
+        {
+            slice.extend_from_slice(line);
+        }
+    }
+    if slice.is_empty() || block != slice {
+        return Err("embedded authorization listing differs from the live core API".to_owned());
+    }
+    check_against_contract("fforest-core::authz", &slice, contract).map(|_| ())
+}
+
 /// CLI entry point for `xtask api-listing`.
 pub fn command(args: &[String]) -> u8 {
     let mut check_mode = false;
@@ -1556,7 +1581,24 @@ pub fn command(args: &[String]) -> u8 {
                 }
             };
             match check_against_contract(krate, &listing, &contract_md) {
-                Ok(hex) => println!("api-listing {krate} sha256:{hex}"),
+                Ok(hex) => {
+                    if krate == "fforest-core" {
+                        let path = root.join("crates/fforest-core/src/authz/CONTRACT.md");
+                        let authz = match fs::read_to_string(&path) {
+                            Ok(s) => s,
+                            Err(e) => {
+                                eprintln!("api-listing: cannot read {}: {e}", path.display());
+                                return EXIT_IO;
+                            }
+                        };
+                        if let Err(e) = check_authz(&listing, &hex, &authz) {
+                            eprintln!("api-listing: {}: {e}", path.display());
+                            failed = true;
+                            continue;
+                        }
+                    }
+                    println!("api-listing {krate} sha256:{hex}");
+                }
                 Err(e) => {
                     eprintln!("{e}");
                     failed = true;

@@ -242,6 +242,34 @@ fn api_listing_sha256_fips() {
 }
 
 #[test]
+fn authz_freeze_checks_parent_slice_and_exact_module_paths() {
+    let slice = "fn fforest_core::authz::Error::code fn() -> u8\nmod fforest_core::authz mod\n";
+    let core = format!(
+        "fn fforest_core::another fn() -> fforest_core::authz::Error\n{slice}mod fforest_core::authzz mod\n"
+    );
+    let parent = listing_digest(core.as_bytes());
+    let digest = listing_digest(slice.as_bytes());
+    let md = format!(
+        "## Public types and formats\napi-listing fforest-core sha256:{parent}\n\
+         api-listing fforest-core::authz sha256:{digest}\n\n```api-listing\n{slice}```\n"
+    );
+    let check = |text: &str| super::check_authz(core.as_bytes(), &parent, text);
+    check(&md).unwrap();
+    assert!(
+        check(&md.replace(&parent, &digest))
+            .unwrap_err()
+            .contains("parent")
+    );
+    assert!(
+        check(&md.replace(&digest, &parent))
+            .unwrap_err()
+            .contains("sha256")
+    );
+    assert!(check(&md.replace("::code fn()", "::other fn()")).is_err());
+    assert!(check(md.split("```").next().unwrap()).is_err());
+}
+
+#[test]
 fn api_listing_check_detects_mismatch() {
     let listing = b"fn sample::alpha fn() -> u32\nstruct sample::Beta struct;\n";
     let digest = listing_digest(listing);

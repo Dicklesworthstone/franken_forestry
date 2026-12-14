@@ -31,8 +31,13 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Resolve `wp00_declarations_clean` by declaring the two new
   internal build changes as `artifacts:none` in the tracker. Neither
   produces nor consumes a plan format. Keep the test unchanged.
-- [ ] Check the real tracker with the WP-00 coverage test. Run the
-  main workspace to completion and compare the 18 names again.
+- [x] Job `30152259505490921` passed all 63 artifact and CI tests
+  plus 21 static checks on `803aa1a`. Jobs `30152259505490923` and
+  `30152259505490924` passed the 18 names again, the ledger protocol
+  and 1,157 xtask library tests. Stopped both failed runs after
+  the WP-01 integration mismatch below. Verified resource release.
+- [ ] Run the repaired main workspace to completion and compare all
+  18 names again.
 - [x] Mark **ff-bd-029-lw9** in progress for the companion WP-00
   fixture, retaining its BD-021 dependency. Run both on `e10c8b2`.
 - [ ] Verify all five gate exports, closure and the pre-receive
@@ -48,6 +53,21 @@ done only with evidence: a commit, test output or bead close. When the list is e
   evidence. Preserve the BD-029 receipt lineage and BD-330 freeze.
 - [ ] Check the new ready queue, execute eligible work in order, and
   validate touched code, retained evidence and final branch state.
+
+## Authorization API on 2026-12-14
+
+- [x] Start **ff-wp-01-bcd.2** after both fixtures failed at
+  `api_listing_e2e.rs:139`. Compare the old freeze, the current
+  2,212-entry public core contract and its authorization subset.
+- [x] Confirm all 108 old authorization entries are still present.
+  Trace the sole additional re-export `LicenceJoinError::code` to
+  `326201b`. Update the parent and module digests and add this method.
+- [x] Verify the module block, its own digest and the parent in
+  `xtask api-listing --check`. Exercise changed and missing blocks,
+  wrong hashes, lookalike modules and references in other signatures.
+- [ ] Run the real integration test plus all regular xtask tests
+  without fail-fast. Check the live toolchain listings and static gates.
+- [ ] Retain verified outputs, check the tracker and rerun both fixtures.
 
 ## Growth recovery runtime on 2026-12-14
 

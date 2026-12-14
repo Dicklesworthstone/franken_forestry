@@ -25,7 +25,11 @@ Boundary module of `fforest-core` (§31.6) owning S0 authorization, confidential
 
 ### Frozen M0 public API slice (BD-059)
 
-Frozen as part of `fforest-core`'s M0 public API listing (`xtask api-listing fforest-core`, `api-listing fforest-core sha256:903a32eabaeb242bc550281adffc1a6969a028f105b9e2ccb7ee44efbe173e04`); this module slice has 108 items (`sha256:90822df17391fbd31690df41b1527d2f279faeed9fb06c7a47b81061ebd8c744`):
+The 109 authorization items below are part of the M0 public API emitted by
+`xtask api-listing fforest-core`. Use `xtask api-listing --check` to verify both digests and the listing.
+
+- `api-listing fforest-core sha256:43a033da296a8dc83ffce09a52057260f0582d706259389b57c5dc15b3bcbb58`
+- `api-listing fforest-core::authz sha256:2e830231ebad7b9123d422ca07a20e5785acb225d021f439107a9b08ce977d5f`
 
 ```api-listing
 const fforest_core::authz::AllowedUse::ALL const: [Self; 5]
@@ -66,6 +70,7 @@ fn fforest_core::authz::HumanRoot::signer fn(&self) -> &fforest_core::ids::Human
 fn fforest_core::authz::HumanRoot::terms fn(&self) -> fforest_core::ids::CanonicalTermsDigest
 fn fforest_core::authz::Label::join fn(&self, other: &Self) -> core::result::Result<Self, fforest_core::data_contract::LicenceJoinError>
 fn fforest_core::authz::Label::public fn() -> Self
+fn fforest_core::authz::LicenceJoinError::code const fn(&self) -> fforest_core::refusal::RefusalCode
 fn fforest_core::authz::LicenceSet::allowed_uses fn(&self) -> alloc::collections::btree::set::BTreeSet<fforest_core::data_contract::AllowedUse>
 fn fforest_core::authz::LicenceSet::empty fn() -> Self
 fn fforest_core::authz::LicenceSet::has_t4_banned fn(&self) -> bool

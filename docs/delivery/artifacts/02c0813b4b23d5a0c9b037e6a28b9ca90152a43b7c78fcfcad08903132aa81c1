@@ -1,0 +1,161 @@
+ff-wp-08-w8c.14 Reopening linked forecast registrations
+Prior comparison and lint evidence in docs/delivery/artifacts/4ec5b10cf9cb7ed42417f9493f664cb60504d347ada8f925206f1a5f90962532.
+The same six tests reproduced five failures on fa52449 with the test overlay. That artifact records the repair at a67aa67, strict Clippy on the two affected packages and offline Python checks.
+The ledger tree and both process scripts match a67aa67 at the positive revisions below.
+6a0426b2946b6770b8d44175786c6058f7e04092
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ledger -p fforest-cli --all-targets --no-fail-fast -- --test-threads 2 --skip labruntime::protocol_seeds_0_999 --nocapture
+RCH vmi1152480 job 30152259505487895 exit 0. Same-job recovery confirmed terminal ACK, sources and pair released, tree retired.
+Isolated Git base without overlay or per-file transfer receipt. 32 targets, 537 passed (389 ledger, 148 CLI), 0 failed or ignored. Includes 99 forecast registry tests. Only the separate 1000-seed LabRuntime stress protocol was filtered. Nonempty summaries and all six link cases follow.
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.47s
+test result: ok. 46 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.70s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.61s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.42s
+test forecast_registry::tests::bd282_link_candidate_before_baseline_survives_reopen ... ok
+test forecast_registry::tests::bd282_link_forward_reuse_selects_current_occurrence_and_preserves_reply_order ... ok
+test forecast_registry::tests::bd282_link_ledger_follows_both_baselines_to_strict_sibling ... ok
+test forecast_registry::tests::bd282_link_repeated_baseline_does_not_join_separate_registrations ... ok
+test forecast_registry::tests::bd282_link_shared_baseline_enforces_strict_sibling_cut ... ok
+test forecast_registry::tests::bd282_link_unrelated_pairs_at_one_clock_keep_distinct_deadlines ... ok
+test result: ok. 371 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 56.30s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.55s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 2.24s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.53s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.83s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.66s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.67s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+CLI, witness and forecast checks at 0110619f985cd8d54f1c89c9d1e43f5eb32efc4f.
+RCH vmi1152480 job 30152259505488003 exit 0. Same-job recovery confirmed terminal ACK, sources and pair released, tree retired.
+The initial export omitted two landbase sources under coverage/. The corrected export restored both from the same Git archive. All 1616 SHA-256 entries passed before Cargo, including every crate file and both scripts. Check file SHA-256 a50109952dda34a5e60af7b07b8e92854b29acafbfbcb2edfc41f2869d2736b2.
+cargo clippy -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --all-targets --no-deps -- -D warnings
+    Finished `dev` profile [unoptimized] target(s) in 5m 29s
+FORESTRY_END 0
+[RCH] exec done: exit=0 in 868791ms
+cargo test -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ledger --doc
+test crates/fforest-ledger/src/forecast_registry/eligibility.rs - forecast_registry::eligibility (line 12) - compile fail ... ok
+test crates/fforest-ledger/src/forecast_registry/resolve.rs - forecast_registry::resolve (line 8) - compile fail ... ok
+test crates/fforest-ledger/src/forecast_registry/mod.rs - forecast_registry::RegistrationBatch (line 82) - compile fail ... ok
+test crates/fforest-ledger/src/forecast_registry/mod.rs - forecast_registry::ForecastView (line 113) - compile fail ... ok
+test crates/fforest-ledger/src/ledger/worlds.rs - ledger::worlds (line 50) - compile fail ... ok
+test crates/fforest-ledger/src/ledger/worlds.rs - ledger::worlds (line 35) - compile fail ... ok
+test crates/fforest-ledger/src/ledger/worlds.rs - ledger::worlds (line 10) - compile fail ... ok
+test crates/fforest-ledger/src/forecast_registry/eligibility.rs - forecast_registry::eligibility (line 7) - compile fail ... ok
+test crates/fforest-ledger/src/forecast_registry/mod.rs - forecast_registry::ForecastView (line 120) - compile fail ... ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+cargo build -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ledger -p fforest-cli --bin fforest --example witness_eligibility_probe --example forecast_m0_probe
+bash e2e/wp08_witness_eligibility.sh 11 distinct steps passed, selected fields
+{"step": "eligible", "exit_code": 0, "verdict": "pass", "expected": "eligible", "observed": "eligible=abea72114c6330b302ecb419dc4a0b8ba2cd20c502e037ef762aa5c35ca00231"}
+{"step": "late_receipt", "exit_code": 3, "verdict": "pass", "expected": "FFOREST-REF-225 forecast.eligibility.step_gate", "observed": "FFOREST-REF-225 forecast.eligibility.step_gate"}
+{"step": "manifest_mismatch", "exit_code": 3, "verdict": "pass", "expected": "FFOREST-REF-225 forecast.eligibility.no_witness", "observed": "FFOREST-REF-225 forecast.eligibility.no_witness"}
+{"step": "outage", "exit_code": 3, "verdict": "pass", "expected": "FFOREST-REF-225 forecast.eligibility.no_witness", "observed": "FFOREST-REF-225 forecast.eligibility.no_witness"}
+{"step": "overlap", "exit_code": 3, "verdict": "pass", "expected": "FFOREST-REF-225 forecast.eligibility.step_gate", "observed": "FFOREST-REF-225 forecast.eligibility.step_gate"}
+{"step": "input_after_cut", "exit_code": 3, "verdict": "pass", "expected": "FFOREST-REF-225 forecast.eligibility.missing_or_late_input", "observed": "FFOREST-REF-225 forecast.eligibility.missing_or_late_input"}
+{"step": "eval_outcome_info_set", "exit_code": 3, "verdict": "pass", "expected": "FFOREST-REF-225 forecast.eligibility.info_set_resolves_own_study", "observed": "FFOREST-REF-225 forecast.eligibility.info_set_resolves_own_study"}
+{"step": "replay_batch", "exit_code": 3, "verdict": "pass", "expected": "FFOREST-REF-225 forecast.eligibility.replay_world", "observed": "FFOREST-REF-225 forecast.eligibility.replay_world"}
+{"step": "sim_exempt", "exit_code": 0, "verdict": "pass", "expected": "exempt=sim", "observed": "exempt=sim"}
+{"step": "corrected_receipt", "exit_code": 0, "verdict": "pass", "expected": "eligible", "observed": "eligible=58c4a58d58b4bbc7975b76f8c8fadb8a0c458e1130f1d8f1e3ca21928568eb4a"}
+{"step": "backfill", "exit_code": 3, "verdict": "pass", "expected": "FFOREST-REF-225 forecast.eligibility.step_gate", "observed": "FFOREST-REF-225 forecast.eligibility.step_gate"}
+bash e2e/wp08_forecast_m0.sh 67 distinct steps passed, selected fields
+{"step": "study_commit", "exit_code": 0, "verdict": "pass", "head_unchanged": false}
+{"step": "import_golden", "exit_code": 0, "verdict": "pass", "head_unchanged": false}
+{"step": "neg_seq_gap", "exit_code": 8, "verdict": "pass", "head_unchanged": true}
+{"step": "neg_broken_prev", "exit_code": 8, "verdict": "pass", "head_unchanged": true}
+{"step": "neg_edited_line", "exit_code": 8, "verdict": "pass", "head_unchanged": true}
+{"step": "neg_bad_token", "exit_code": 8, "verdict": "pass", "head_unchanged": true}
+{"step": "late_receipt", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "info_unsnapshotted", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "no_store", "exit_code": 5, "verdict": "pass", "head_unchanged": true}
+{"step": "no_genesis", "exit_code": 3, "verdict": "pass", "head_unchanged": true}
+{"step": "empty", "exit_code": 3, "verdict": "pass", "head_unchanged": true}
+{"step": "unknown", "exit_code": 3, "verdict": "pass", "head_unchanged": true}
+{"step": "no_season", "exit_code": 3, "verdict": "pass", "head_unchanged": true}
+{"step": "bad_unit", "exit_code": 3, "verdict": "pass", "head_unchanged": true}
+{"step": "ambiguous", "exit_code": 3, "verdict": "pass", "head_unchanged": true}
+{"step": "wrong_institution", "exit_code": 3, "verdict": "pass", "head_unchanged": true}
+{"step": "late", "exit_code": 3, "verdict": "pass", "head_unchanged": true}
+{"step": "reserved_author", "exit_code": 3, "verdict": "pass", "head_unchanged": true}
+{"step": "no_principal", "exit_code": 3, "verdict": "pass", "head_unchanged": true}
+{"step": "missing_external_basis", "exit_code": 3, "verdict": "pass", "head_unchanged": true}
+{"step": "persistence_preview", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "persistence_stored", "exit_code": 0, "verdict": "pass", "head_unchanged": false}
+{"step": "persistence_retry", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "seasonal_preview", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "seasonal_stored", "exit_code": 0, "verdict": "pass", "head_unchanged": false}
+{"step": "seasonal_retry", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "reference:published_preview", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "reference:published_stored", "exit_code": 0, "verdict": "pass", "head_unchanged": false}
+{"step": "reference:published_retry", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "signed_pairs", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "pages", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "lot_0", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "lot_1", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "lot_unknown", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "warm_preview", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "question_conflict", "exit_code": 8, "verdict": "pass", "head_unchanged": true}
+{"step": "question_conflict_id_preview", "exit_code": 8, "verdict": "pass", "head_unchanged": true}
+{"step": "question_conflict_json_preview", "exit_code": 8, "verdict": "pass", "head_unchanged": true}
+{"step": "question_conflict_json", "exit_code": 8, "verdict": "pass", "head_unchanged": true}
+{"step": "cache_absent", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "cache_damaged", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "history_changes", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "future_invariant", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "manifest_missing", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "manifest_changed", "exit_code": 8, "verdict": "pass", "head_unchanged": true}
+{"step": "proof_empty", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "proof_unknown", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "proof_late", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "proof_post_cut", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "resolve_preview", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "resolve_stored", "exit_code": 0, "verdict": "pass", "head_unchanged": false}
+{"step": "resolve_stale", "exit_code": 8, "verdict": "pass", "head_unchanged": true}
+{"step": "resolve_retry", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "resolve_ledger", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "resolve_due", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "backfill_preview", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "backfill_stored", "exit_code": 6, "verdict": "pass", "head_unchanged": false}
+{"step": "backfill_retry", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "register_ttpt", "exit_code": 0, "verdict": "pass", "head_unchanged": false}
+{"step": "register_ppi", "exit_code": 0, "verdict": "pass", "head_unchanged": false}
+{"step": "register_no_study", "exit_code": 3, "verdict": "pass", "head_unchanged": true}
+{"step": "register_auction_live", "exit_code": 3, "verdict": "pass", "head_unchanged": true}
+{"step": "register_bare_number", "exit_code": 3, "verdict": "pass", "head_unchanged": true}
+{"step": "register_late", "exit_code": 3, "verdict": "pass", "head_unchanged": true}
+{"step": "due", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+{"step": "resolve_fixture", "exit_code": 0, "verdict": "pass", "head_unchanged": false}
+{"step": "ledger", "exit_code": 0, "verdict": "pass", "head_unchanged": true}
+
+Static checks at 39bb669e6759bd8b6cb808ab94b10c223985a45e.
+The initial check at 0110619 failed check-artifacts because ff-wp-05-5uf.24 lacked the dependency on the FMT-LB-1 producer. Added the dependency on ff-wp-05-5uf.19. No check or registry changed.
+RCH trj job 30152259505488024 ran the 21 checks with the pinned tracker and its Git history, check-verbs --static. Remote command exit 0. The RCH wrapper returned 102 after refusing a Linux xtask binary transfer to macOS (E327). Same-job recovery confirmed terminal ACK, sources and pair released, tree retired. No local binary receipt claimed.
+Receipt 6e380fe94f4c100b2864e4d1f8907c57f65a22894a2d36c8019642bb261ff230. SHA-256 matched all 3713 tracked files and three verification inputs (runner, tracker copy, Git bundle).
+tracker matches commit
+INDEX 3713 1129 missing 0 []
+XTASK artifacts 0
+check-artifacts: ok: 720 beads (112 declared, 608 undeclared open), 22 check-table rows, 158 implementation edges; blocks edges: technical 3, epistemic 0, legal 0, sequencing 0, none 2352; 2295 unexplained (112 between declared beads)
+XTASK close-reasons 0
+check-close-reasons: 720 rows, 100 closed: 100 pass, 0 failures; 620 open rows unchecked
+XTASK allowlist 0
+XTASK caps 0
+XTASK contracts 0
+XTASK crossings 0
+XTASK deny 0
+XTASK features 0
+XTASK formats 0
+XTASK generated 0
+XTASK layers 0
+XTASK licences 0
+XTASK names 0
+XTASK refusals 0
+XTASK registries 0
+XTASK runtime-ids 0
+XTASK stack 0
+XTASK verbs 0
+XTASK claims 0
+XTASK partners 0
+XTASK programs 0
+XTASK_SUMMARY 21 21 []
+[RCH] exec done: exit=0 in 430168ms
+Offline inputs and synthetic witnesses only. No live publisher, production witness or gate qualification. Ordinary legacy rows have no explicit batch ID. An ambiguous old forward link follows the preceding occurrence.

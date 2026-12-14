@@ -13,9 +13,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
   `labruntime::protocol_seeds_0_999` filtered. All six link cases
   passed, including the five earlier failures. Verified exit, ACK,
   source and pair release and tree retirement.
-- [ ] Run the ledger doctests and both forecast process scripts.
+- [x] Run the ledger doctests and both forecast process scripts.
   Check all 11 witness steps and 67 forecast steps, including lane
-  selection, stable heads and reopening. Verify terminal releases.
+  selection, stable heads and reopening. All 9 doctests and 78 steps
+  passed on `0110619`. Job `30152259505488003` also passed strict
+  Clippy on every CLI target. Confirmed terminal exit and releases.
 - [x] Bind a Sim stand to one verified journal record and its retained
   tally. Check world, cut, footprint, design, coverage and supersession.
 - [x] Parse an explicit assumed observation law and exactly 64 ordered
@@ -35,9 +37,15 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [ ] Exercise retained evidence and changed observations in new processes.
   Check replay bytes, read-only failures, bad rosters, missing models,
   stale records and numerical answers. Provide a runnable Sim example.
-- [ ] Run relevant Rust suites, lint, formatting and static checks on RCH.
-  Check terminal output, retained artifacts, B3, dependencies, export,
-  local main and master. Keep unmet acceptance conditions open.
+- [x] Reproduce the missing landbase dependency on `0110619` (20/21).
+  Add the actual FMT-LB-1 producer in `39bb669`. Job `30152259505488024`
+  matched all 3,713 tracked files and passed 21/21 remotely. RCH
+  returned 102 during Linux-to-Mac binary retrieval after remote
+  exit 0. Confirmed the transfer refusal and resource release.
+- [ ] Check the CLI suite and the market inventory tests. Exercise
+  concentrated priors and confirm stable reads of the sample store.
+- [ ] Recheck retained artifacts, B3, dependencies, export, all static
+  checks and local main and master after closure. Keep unmet work open.
 
 ## Linked forecast registrations on 2026-12-13
 
@@ -82,11 +90,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Exercise the repaired readers after reopening and on retries.
   Check lane filtering, separate pairs, repeated IDs, changed order
   with and without an intervening witness, and unchanged heads.
-- [ ] Complete the package suites, documentation tests and the
+- [x] Complete the package suites, documentation tests and the
   11 witness and 67 CLI checks. Verify terminal results and releases.
-- [ ] Keep **ff-wp-08-w8c.14** in progress until the corrected runs
-  pass. Retain results, close on proof, then recheck artifact hashes,
-  static checks, graph and mirrors.
+- [x] Close **ff-wp-08-w8c.14** with the
+  [passing comparison](../docs/delivery/artifacts/02c0813b4b23d5a0c9b037e6a28b9ca90152a43b7c78fcfcad08903132aa81c1).
+  The seed stress test was outside this run. No live witness or gate credit.
 
 ## Forecast eligibility on 2026-12-13
 

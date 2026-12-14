@@ -432,6 +432,31 @@ fn fixture(id: &str) -> Fixture {
 }
 
 #[test]
+fn fixture_build_isolates_verifier_dependencies_and_both_cargo_directories() {
+    assert!(!fixture_touches_lift_crates(&fixture("clean-tree")));
+    for id in [
+        "changed-lift-byte",
+        "retired-refusal-prefix",
+        "det-f64-sin",
+        "admitted-ff-as-00-zero-main-ids",
+    ] {
+        assert!(fixture_touches_lift_crates(&fixture(id)), "{id}");
+    }
+    let mut cmd = Command::new("cargo");
+    let target = Path::new("scratch/changed-lift-byte.target");
+    for key in ["CARGO_TARGET_DIR", "CARGO_BUILD_BUILD_DIR"] {
+        cmd.env(key, "shared");
+    }
+    fixture_build(&mut cmd, target);
+    for key in ["CARGO_TARGET_DIR", "CARGO_BUILD_BUILD_DIR"] {
+        assert!(
+            cmd.get_envs()
+                .any(|(k, v)| k == key && v == Some(target.as_os_str()))
+        );
+    }
+}
+
+#[test]
 fn every_listed_negative_has_a_fixture() {
     let all = fixtures();
     for (id, owner, check, code, pending) in LISTED {

@@ -931,8 +931,14 @@ fn fixture_touches_lift_crates(fx: &Fixture) -> bool {
                     || rest.starts_with("tests/golden/")
             })
         };
+        // The verifier's library tests also compile its path dependencies.
+        // An edited dependency must not populate the clean lift cache.
         in_lift_crate("crates/fforest-core/")
             || in_lift_crate("crates/fforest-verify/")
+            || in_lift_crate("crates/fforest-claim/")
+            || in_lift_crate("crates/fforest-landbase/")
+            || in_lift_crate("crates/fforest-ledger/")
+            || in_lift_crate("crates/fforest-runtime/")
             || in_lift_crate("crates/xtask/")
             || rel.starts_with("Cargo.lock.")
             || rel.starts_with("rust-toolchain.toml")
@@ -946,29 +952,32 @@ fn copy_tree_raw(from: &Path, to: &Path) -> Result<(), String> {
     Ok(())
 }
 
+fn fixture_build(cmd: &mut Command, target: &Path) {
+    cmd.env("CARGO_TARGET_DIR", target)
+        .env("CARGO_BUILD_BUILD_DIR", target)
+        .env("CARGO_PROFILE_DEV_DEBUG", "0")
+        .env("CARGO_INCREMENTAL", "0");
+}
+
 impl Runner {
     /// Run one step in `tree`. A cargo step builds into `target` (the fixture's own directory under the scratch
     /// run): cargo gives a workspace package the same artifact hash in every checkout, so a planted tree built into
-    /// the caller's CARGO_TARGET_DIR would leave its artifacts fresh-looking there for the clean tree.
+    /// the caller's target or build directory would leave its artifacts fresh-looking there for the clean tree.
+    /// Keep the reusable lift cache outside the disposable _work tree.
     fn execute(&self, step: &Step, tree: &Path, cargo_home: Option<&Path>, target: &Path) -> Ran {
         let mut cmd = match step {
             Step::Xtask(argv) => {
                 let mut c = Command::new(&self.xtask);
                 c.args(argv);
                 if argv.first().map(String::as_str) == Some("check-lifts") {
-                    c.env("CARGO_TARGET_DIR", target)
-                        .env("CARGO_PROFILE_DEV_DEBUG", "0")
-                        .env("CARGO_INCREMENTAL", "0");
+                    fixture_build(&mut c, target);
                 }
                 c
             }
             Step::CargoTest(args) => {
                 let mut c = Command::new(&self.cargo);
-                c.args(["test", "--locked", "--offline"])
-                    .args(args)
-                    .env("CARGO_TARGET_DIR", target)
-                    .env("CARGO_PROFILE_DEV_DEBUG", "0")
-                    .env("CARGO_INCREMENTAL", "0");
+                c.args(["test", "--locked", "--offline"]).args(args);
+                fixture_build(&mut c, target);
                 c
             }
         };

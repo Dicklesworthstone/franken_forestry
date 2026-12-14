@@ -2617,6 +2617,7 @@ fn spawn_isolated(
             .current_dir(scratch)
             .env_remove(gates::MEASURE_ENV)
             .env("CARGO_TARGET_DIR", scratch.join("target"))
+            .env("CARGO_BUILD_BUILD_DIR", scratch.join("target"))
             .stdin(Stdio::null())
             .output()
             .map_err(|e| format!("cannot run `{}`: {e}", exe.display()))?;

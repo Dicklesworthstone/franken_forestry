@@ -80,8 +80,19 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Start **ff-wp-00-a5b.9**. Trace exit 5 in `ingest_bin_at_m0`
   to a duplicate of the shipped binary. Require M0, check Cargo metadata
   and hash the actual manifest and source on the indexed copy.
-- [ ] Verify all nine name cases, including five refusals, and the
-  planted golden test failure. Preserve every acceptance condition.
+- [x] Verify all nine name cases, including five refusals, and the
+  planted golden test failure. All passed on `9cc3839`, 519 restored.
+  Both older shared builds were retired after reproducing the invalid
+  binary reuse. Same-ID recovery confirmed resource release.
+- [x] Job `30152259505491031` passed ten tests and failed one.
+  Both the workspace layout test and its shell companion expected
+  zero ingest binaries. Require exactly the package, target and source
+  authorized by the existing M0 entry and retain the forbid check.
+- [x] Bind the planted fixture and lift-control build directories to
+  their own targets, including verifier dependencies. Keep reusable
+  outputs out of the disposable planted checkout.
+- [ ] Run the corrected layout and build script and all ordinary
+  focused cases. Check a wrong target, stored paths and all refusals.
 - [ ] Finish the broad xtask runs. Keep temporary Git repositories
   outside the source checkout to avoid inheriting its history.
 - [ ] Retain verified evidence, update the corresponding Beads and
@@ -94,9 +105,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
   milestone before recording the lift gate.
 - [x] Commit the M0 allowlist with the fixture's gates and stack.
   Keep the real checkout, gate code and every expected result intact.
-- [ ] Check all three GateRecordIds, each omission, repeat behavior,
+- [x] On `0dc0c06` check all three GateRecordIds, each omission, repeat behavior,
   drift ordering and refusal controls. Verify milestone mismatch
-  still refuses. Retain evidence and close on passing results.
+  still refuses. The explicit mismatch returned 8 with REF-240.
+- [ ] Retain evidence and close on passing results.
 - [x] Retry static checks after the hz4 queue timeout on `9cc3839`.
   Job `30152259505491014` passed 21/21 on `433bea2` with release.
   The queued full CI retry on `9cc3839` also expired before admission.

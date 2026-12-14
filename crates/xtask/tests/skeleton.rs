@@ -5,7 +5,7 @@
 //! metadata counts (steps 1–3); the e2e script runs cargo for those. BD-001 left each crate an exact placeholder;
 //! content beads (BD-028 onward) replace those bodies, so what stays checked is the lasting invariant: each crate
 //! root starts with `#![forbid(unsafe_code)]`, dependencies stay within its workspace, no member declares a
-//! licence, and the only binaries are the tooling entry point and the forestry CLI.
+//! licence, and the binaries match the M0 tooling, CLI, sealer and ingest targets.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -332,6 +332,7 @@ fn assert_internal_dependencies_and_bins(
             "xtask" => &["xtask"],
             "fforest-cli" => &["fforest"],
             "fforest-gym" => &["fforest-sealer"],
+            "fforest-ingest" => &["fforest-ingest"],
             _ => &[],
         };
         assert_eq!(binaries, expected, "{name}: permitted binaries");

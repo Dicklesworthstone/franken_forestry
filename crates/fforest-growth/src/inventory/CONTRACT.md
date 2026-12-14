@@ -113,6 +113,11 @@ the closed-form FS-09 common-mode share calculation via `lift::det::sqrt`.
   event root to separate successive draws. Replacing particles, changing roster, changing
   stand, or repeating an already applied observation refuses 218. Projection digests still
   identify only physical slabs. The in-memory posterior is a derived cache, never evidence.
+- `R8Posterior::opening_slab` checks the complete original realization roster and rebuilds
+  the physical lists under their actual realization and particle keys. It verifies the
+  projection digest before returning, charging the caller's meter once per list and once
+  per record. Callers retain `world()`, the evidence cut and each list's posterior mass
+  separately. A different roster refuses 703 and a malformed binding refuses 218.
 
 ### Certified paired regime contrast (partial BD-163, ADR-GROW-04)
 

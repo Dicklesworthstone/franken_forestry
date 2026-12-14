@@ -32,7 +32,7 @@ use fforest_core::data_contract::{PackedDamage, ProductRecord, SpeciesCode};
 use fforest_core::ids::{
     AoaId, ClaimRef, CoverageRef, Digest32, RealizationIdx, RealizationSetId, SpecHash, StandId, TallyRef, WorldKind,
 };
-use fforest_core::kernelctl::{DeterminismClass, KernelCtl};
+use fforest_core::kernelctl::{DeterminismClass, KernelCtl, KernelStop, WorkMeter};
 use fforest_core::lift::det;
 use fforest_core::lift::hash::hash_bytes;
 use fforest_core::rand;
@@ -522,6 +522,49 @@ impl R8Posterior {
 
     pub fn roster(&self) -> RealizationSetId {
         self.roster
+    }
+
+    pub fn world(&self) -> &WorldKind {
+        &self.world
+    }
+
+    /// Restore the physical opening in original (r, particle) order. The
+    /// slab alone carries no probabilities. Pair each list with the matching
+    /// `weights_after` entry from `draws()`, including after resampling.
+    ///
+    /// Costs one solver iteration per list plus one per live record on the
+    /// caller's meter. A failed reconstruction never mutates the posterior.
+    #[allow(clippy::result_large_err)]
+    pub fn opening_slab(
+        &self,
+        set: &RealizationSet,
+        meter: &mut WorkMeter<'_>,
+    ) -> Result<WorldTreeSlab, KernelStop> {
+        meter.checkpoint()?;
+        if set.id != self.roster || set.len() != self.draws.len() {
+            return Err(super::contrast::ref_703("growth.assimilate.r8.roster").into());
+        }
+        meter.step_solver_iters((set.len() * R8_PARTICLES) as u64)?;
+        set.validate()?;
+        let mut lists = Vec::with_capacity(set.len() * R8_PARTICLES);
+        for (draw, update) in set.draws().iter().zip(&self.draws) {
+            for (v, stage) in update.particles.iter().enumerate() {
+                meter.step_solver_iters(stage.len() as u64)?;
+                let key = ListKey {
+                    r: draw.r,
+                    j: v as u8,
+                    stand: self.stand.clone(),
+                };
+                lists.push((key, stage.clone()));
+            }
+        }
+        meter.checkpoint()?;
+        let slab = WorldTreeSlab::from_lists_with_slack(lists, 0).map_err(|e| e.to_refusal())?;
+        if slab.digest_v1()? != self.receipt.projections[0].1 {
+            return Err(ref_218("growth.assimilate.r8.projection_mismatch").into());
+        }
+        meter.checkpoint()?;
+        Ok(slab)
     }
 
     /// Use each draw's `particles` with its `weights_after`. Before-resampling

@@ -8,6 +8,12 @@
 //! `fforest-landbase::LandbaseView`, and `fforest-core::rand` directly into `fforest-market::regime`
 //! with zero filesystem/env I/O and zero bare-float public parameters (`INV-UNIT-1`).
 
+mod inventory;
+pub use inventory::{
+    InventoryBand, InventoryDraw, InventoryStock, PosteriorInventory, WeightedStock,
+    posterior_inventory,
+};
+
 use super::admission::action_treatment_kind;
 use super::legality::SimEditionTable;
 use super::types::{

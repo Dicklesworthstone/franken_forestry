@@ -97,6 +97,24 @@ A declaration supplies no stock. Only explicit `Plant` steps produce an age-one 
 in `planting_reports`. The planting date must meet the deadline, even across a leap year.
 Natural methods refuse 700 under OPEN-REG-2. No field validation follows from a synthetic obligation.
 
+### Posterior stand openings (§14.7, §15.4)
+
+`compile::posterior_inventory` measures all eight lists of each realization in an assimilated
+stand. It uses the same density and cubic-foot product definitions as the opening stock.
+The report retains the stand, world, cut, landbase, original realization ids, spec, set,
+physical digest and conditional particle masses. Each world has equal weight. Per-world
+means and pooled marginal means and empirical 5th, 50th and 95th percentiles cover trees
+per acre, basal area in ft²/ac, total stock in ft³/ac and the six products in ft³/ac.
+Percentiles use the first value with cumulative mass at least the requested fraction.
+Total percentiles come from complete lists. Separate product percentiles need not add.
+
+The opening and measurements share a cancellable meter. Each list costs one iteration
+plus one per live record for reconstruction and nine more for measurement. A future cut
+refuses 108, a foreign realization roster 703 and an invalid binding or Exact request 218.
+The report describes the supplied ensemble, with no field calibration or authorization.
+`cargo test -p fforest-market --test posterior_inventory` covers a cruise straddling a
+product boundary, zero posterior mass, draw identity, timing, budget and cancellation.
+
 ### §15.4 regime comparison, flip thresholds, and `CompiledRegimeArm` (`BD-184`)
 
 `compare` defines §15.4 `RegimeComparison`, `ContrastVerdict` (`Certified { sign }` rejecting `Sign::Zero`,

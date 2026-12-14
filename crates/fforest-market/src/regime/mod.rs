@@ -32,6 +32,7 @@ pub mod fmt_regime;
 pub mod gate_legal;
 pub mod legality;
 pub mod physical;
+pub mod rows;
 pub mod search;
 pub mod slate;
 pub mod types;

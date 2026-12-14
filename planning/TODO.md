@@ -26,6 +26,19 @@ done only with evidence: a commit, test output or bead close. When the list is e
   encode every discounted amount as a signed decimal string. Compare
   both saved and fresh reports through the canonical reader. Require
   the example to retain its out-of-range growth warning.
+- [x] Trace the initial failures. At `5db681f`, job `30152259505488886`
+  passed 159/161 CLI, 702/705 market and 25/25 growth tests. The
+  wrong cents representation broke three market cases and one opening
+  report. The new example also refused the unaligned cruise cut.
+- [x] Verify `ec296d0` on `30152259505488923`. The twenty focused
+  repeats passed. Full CLI 160/161, market 705/705, growth 25/25,
+  strict Clippy passed. Standalone comparison and the new CLI example
+  still refused a cut one second past January 1 with REF-218. Static
+  checks 21/21 on `30152259505488903`.
+- [x] At `095733c`, keep the recorded instant, take a separate cut
+  at the first eligible January boundary and supply the corresponding
+  cohort and opening metadata. Require January 1, 2027 in the example
+  test for an append one second after January 1, 2026.
 - [ ] Test the ordering, reversal, tie, rejection, support and rounding
   cases. Compare separate process runs against independent calculations.
   Check store contents before and after successful and refused reads.

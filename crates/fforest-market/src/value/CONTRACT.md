@@ -295,6 +295,17 @@ unpriced use. Invalid area, duplicate IDs or prices, invalid quantities
 and overflow refuse the whole result. This mark excludes expenses, tax,
 financing, land and future activity. It creates no dated payment.
 
+`stand_cash::value_posterior` uses the same opening settlement on each
+positive-weight list in a Sim `PosteriorInventory`. The caller supplies the
+verified inventory from `posterior_inventory`. Its 64 ordered draws each
+receive equal mass. Within each draw, use the eight post-resampling weights
+as binary fractions. Reject weights outside [0, 1] or a sum differing from
+one by more than eight binary64 epsilons. The first largest weight absorbs
+the rounding residual so no draw gains mass and no zero weight becomes
+positive. Compute the discrete inverse CDF of the whole-list cents per
+acre at 5%, 50% and 95%. Round the weighted mean of those settled totals
+half-even to cents. Marginal product bands never enter this calculation.
+
 `stand_cash::value_stand_pair` consumes two distinct compiled prescriptions on one
 Sim opening and realization. Callers authenticate stored columns before constructing
 `StandPath`. Each annual boundary's six cubic removals must agree with its witness.

@@ -141,6 +141,30 @@ fn area(stand: &Value) -> Result<ExactQty, String> {
     Ok(ExactQty::new(cm2, 4, UNIT_SQUARE_METRE))
 }
 
+fn opening_quotes(file: &str) -> Result<Vec<(ProductClass, u64)>, String> {
+    let terms = document(Path::new(file))?;
+    require_fields(&terms, &["cents_per_ccf"]).map_err(|e| e.to_string())?;
+    quotes(&terms)
+}
+
+pub fn posterior_value(base: &str, file: &str, args: &[String]) -> Result<Value, String> {
+    let [flag, id] = args else {
+        return Err("expected --stand ID".into());
+    };
+    if flag != "--stand" {
+        return Err("expected --stand ID".into());
+    }
+    let stand = StandId::new(id.as_str()).map_err(|e| e.to_string())?;
+    let root = Path::new(base);
+    fforest_cli::forest::sim_posterior_value(
+        root,
+        &sim_world(root)?,
+        &stand,
+        &opening_quotes(file)?,
+    )
+    .map_err(|e| e.detail)
+}
+
 pub fn inventory_value(base: &str, file: &str, args: &[String]) -> Result<Value, String> {
     let selected = match args {
         [] => None,
@@ -149,9 +173,7 @@ pub fn inventory_value(base: &str, file: &str, args: &[String]) -> Result<Value,
         }
         _ => return Err("expected optional --stand ID".into()),
     };
-    let terms = document(Path::new(file))?;
-    require_fields(&terms, &["cents_per_ccf"]).map_err(|e| e.to_string())?;
-    let prices = quotes(&terms)?;
+    let prices = opening_quotes(file)?;
     let world = sim_world(Path::new(base))?;
     let report = inventory_report(base, &world, selected.as_ref())?;
     let inventory = field(field(&report, "payload")?, "target")?;

@@ -20,6 +20,7 @@ use fforest_market::regime::{
     AnnualGrowthRates, CompileContext, RegimeColumn, RegimeCurrency, StandBeliefRef,
     StandCompileInput, compile_regime_columns,
 };
+pub use posterior::sim_posterior_value;
 
 fn bad(why: impl std::fmt::Display) -> Failure {
     Failure::refused(218, 8, format!("invalid forest input: {why}"))
@@ -940,7 +941,8 @@ pub(super) fn inventory(
             if owner.is_some() {
                 return Err(bad("stand posteriors have no joint ownership distribution"));
             }
-            return posterior::show(base, &doc, world, &id, snapshot, &landbase, quantities);
+            return posterior::compute(base, &doc, world, &id, snapshot, &landbase, quantities)
+                .map(|(report, _)| report);
         }
         let (cut, events) = snapshot;
         let Opening { input, cruise, .. } =

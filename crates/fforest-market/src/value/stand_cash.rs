@@ -2,10 +2,12 @@
 //! removal quantities are standing cubic feet per acre. They are neither
 //! mill deliveries nor observations of realized revenue.
 mod harvest;
+mod posterior;
 pub use harvest::{
     CapacityBand, FlowCheck, HarvestAllocation, HarvestLimits, HarvestPlan, HarvestSelection,
     ProductFlow, capacity_bands, plan_mapped,
 };
+pub use posterior::value_posterior;
 
 use super::{CashBasis, CashDenominator, ValuationError, dcf::*};
 use crate::regime::{CashEvent, CashItem, StandBeliefRef, UNIT_CUFT_PER_ACRE};
@@ -205,6 +207,42 @@ fn ownership_stock(
     Ok(sums)
 }
 
+fn per_acre(
+    vector: ProductVec,
+    work: &mut WorkBudget,
+) -> Result<[WideFrac; PRODUCTS.len()], DcfError> {
+    let mut rates = std::array::from_fn(|_| WideFrac::integer(0));
+    for (rate, v) in rates.iter_mut().zip(vector.0) {
+        *rate = VolumeFt3Ac(v).exact(work)?;
+    }
+    Ok(rates)
+}
+
+fn settle_opening(
+    volumes: [WideFrac; PRODUCTS.len()],
+    prices: &[(ProductClass, u64)],
+    work: &mut WorkBudget,
+) -> Result<([i64; PRODUCTS.len()], i64), DcfError> {
+    let mut marks = [0; PRODUCTS.len()];
+    let mut total = 0_i64;
+    for ((product, volume), mark) in PRODUCTS.into_iter().zip(volumes).zip(&mut marks) {
+        let cents = if volume.is_zero() {
+            0
+        } else {
+            let &(_, price) = prices.iter().find(|(p, _)| *p == product).ok_or_else(|| {
+                invalid(110, format!("missing opening stock quote for {product:?}"))
+            })?;
+            i64::try_from(product_cents(&volume, price, work)?)
+                .map_err(|_| invalid(242, "opening stock mark overflow"))?
+        };
+        total = total
+            .checked_add(cents)
+            .ok_or_else(|| invalid(242, "opening stock mark overflow"))?;
+        *mark = cents;
+    }
+    Ok((marks, total))
+}
+
 /// Hypothetical nominal USD at the opening, before costs, tax or financing.
 /// One CCF is 100 ft³. Round once per product across the entire support.
 pub fn value_opening(
@@ -214,35 +252,15 @@ pub fn value_opening(
     check_quotes(prices)?;
     let mut work = WorkBudget::new(DEFAULT_WORK_LIMIT)?;
     let (unit, volumes) = match stock {
-        OpeningStock::PerAcre(vector) => {
-            let mut rates = std::array::from_fn(|_| WideFrac::integer(0));
-            for (rate, v) in rates.iter_mut().zip(vector.0) {
-                *rate = VolumeFt3Ac(v).exact(&mut work)?;
-            }
-            ("USD cents/ac", rates)
-        }
+        OpeningStock::PerAcre(vector) => ("USD cents/ac", per_acre(vector, &mut work)?),
         OpeningStock::Ownership(rows) => ("USD cents", ownership_stock(rows, &mut work)?),
     };
-    let mut rows = Vec::with_capacity(PRODUCTS.len());
-    let mut total = 0_i64;
-    for (product, volume) in PRODUCTS.into_iter().zip(volumes) {
-        let cents = if volume.is_zero() {
-            0
-        } else {
-            let &(_, price) = prices.iter().find(|(p, _)| *p == product).ok_or_else(|| {
-                invalid(110, format!("missing opening stock quote for {product:?}"))
-            })?;
-            i64::try_from(product_cents(&volume, price, &mut work)?)
-                .map_err(|_| invalid(242, "opening stock mark overflow"))?
-        };
-        total = total
-            .checked_add(cents)
-            .ok_or_else(|| invalid(242, "opening stock mark overflow"))?;
-        rows.push(obj([
-            ("product", product.to_value()),
-            ("cents", cents.to_value()),
-        ]));
-    }
+    let (marks, total) = settle_opening(volumes, prices, &mut work)?;
+    let rows = PRODUCTS
+        .into_iter()
+        .zip(marks)
+        .map(|(product, cents)| obj([("product", product.to_value()), ("cents", cents.to_value())]))
+        .collect();
     Ok(obj([
         ("unit", Value::str(unit)),
         ("cents_per_ccf", quote_table(prices)),

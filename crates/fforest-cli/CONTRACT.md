@@ -127,23 +127,36 @@ area in cm² and nominal mapped acres. Its `measurements` are null on partial
 coverage. A visited empty stand contributes its full area and zero trees.
 
 For a stand-only Sim posterior, `forest inventory show` accepts a separate
-document with exactly `world`, `stand`, `cut` and `posterior`. Its record must be an
-active CruisePlot with a retained, digest-verified tally in the selected journal
-cut. The supplied FMT-MEAS-1 text must have a complete, unstressed row matching
-that design. It applies only to this Sim calculation. The prior pairs each of
+document with exactly `world`, `stand`, `cut` and `posterior`. Select either a
+single `record` or a nonempty `records` array in journal order. Every selected
+record must be an active CruisePlot with a retained, digest-verified tally in
+the selected journal cut. The supplied FMT-MEAS-1 text must have a complete,
+unstressed row matching every design. It applies only to this Sim calculation. The prior pairs each of
 64 strictly ordered coherent world draws with eight supplied tree lists.
 The stand and model refer to the same landbase and as-of time. The site
 index remains unknown. No sampled list enters the evidence journal.
 
-The growth kernel updates this prior once with just the cited observation.
+Only the first update receives prior particles. Each later update carries
+forward the previous lists, weights, cut and ordered observation digests.
+Duplicate content refuses the whole read, even under distinct record IDs.
+No growth is inferred between observations. The array form reports the
+record, tally, observation cut, mean effective sample size before resampling
+and number of draws resampled at each step in `posterior.observations`.
+The top-level sample sizes and resampling count describe the final step.
 `evidence_cut` identifies the verified journal prefix. The separate
 `belief.cut` and `posterior.observation_cut` identify the kernel's observation
-by content. A corrected observation can change weights without changing the
+sequence by content. A corrected observation can change weights without changing the
 physical projection digest. The envelope reports the model spec, frozen
 set and effective sample size before resampling. Each `value` is the mean
 across equally weighted draws using conditional particle weights. Quantiles
 are marginal for each quantity and each product. No ownership aggregation,
 valuation or single-list projection consumes these means.
+
+The read-only `sim_posterior_value` helper used by the `forest_stand` example
+passes the complete conditional inventory from this same calculation into
+`stand_cash::value_posterior`. It requires one named Sim stand and quotes for
+all supported products. The response preserves the cut, belief, assumptions,
+volume report and no-claim flags alongside the per-acre mark.
 
 Only `vol` includes `by_product`. It has one row per compiler product
 in `PRODUCTS` order, including zeros. A row carries `product` and

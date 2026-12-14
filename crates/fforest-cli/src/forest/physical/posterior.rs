@@ -1,5 +1,5 @@
-//! One observed Sim cruise applied to a supplied stand prior. The journal
-//! identifies the selected record. The kernel hashes the observation itself.
+//! Apply retained Sim cruises to one stand at one instant. Record IDs select
+//! the observations. The growth kernel conditions on the actual evidence.
 use super::*;
 use fforest_core::data_contract::{PackedDamage, SpeciesCode};
 use fforest_core::ids::{CoverageRef, ObsModelRef, PriorSetRef};
@@ -8,12 +8,15 @@ use fforest_core::units::UnknownWhy;
 use fforest_growth::families::{CoherenceMode, WorldDraw};
 use fforest_growth::inventory::{
     BeliefScope, BeliefSpec, RealizationSet,
-    assimilate::{AssimilateInputs, EvidenceBodies, StandAssimItem, assimilate_r8},
+    assimilate::{AssimilateInputs, EvidenceBodies, R8Posterior, StandAssimItem, assimilate_r8},
     measurements::Measurements,
 };
 use fforest_growth::state::{ContentHash, PackedDefect, RecordStage, SeedRoot, StagedRecord};
 use fforest_landbase::EcoCrosswalk;
-use fforest_market::regime::compile::{InventoryBand, InventoryStock, posterior_inventory};
+use fforest_market::regime::compile::{
+    InventoryBand, InventoryStock, PosteriorInventory, posterior_inventory,
+};
+use fforest_market::value::stand_cash::value_posterior;
 
 struct RetainedTally(TallyRef, Vec<u8>);
 
@@ -111,7 +114,64 @@ fn parse_prior(source: &Value, year: i32) -> Result<StandPrior, Failure> {
     Ok((draws, particles))
 }
 
-pub(super) fn show(
+fn select(
+    source: &Value,
+    events: &CutEvents,
+) -> Result<Vec<(Digest32, Design, TallyRef)>, Failure> {
+    let many = source.get("records").is_some();
+    canonical::require_fields(
+        source,
+        &[
+            if many { "records" } else { "record" },
+            "assumed_measurements",
+            "model",
+            "kernel_word",
+            "family",
+            "site_claim",
+            "draws",
+        ],
+    )
+    .map_err(bad)?;
+    let selected = if many {
+        rows(source, "records")?
+    } else {
+        std::slice::from_ref(field(source, "record")?)
+    };
+    // A strict subsequence allows unrelated records between observations.
+    // Resampling makes it unsafe to silently reorder the user's selection.
+    let mut journal = events.digests.iter();
+    selected
+        .iter()
+        .map(|value| {
+            let record = Digest32::from_value(value).map_err(bad)?;
+            let &(design, tally) = events
+                .active_cruises
+                .get(&record)
+                .ok_or_else(|| bad("expected an active CruisePlot record in the selected cut"))?;
+            if !journal.any(|id| id == &record) {
+                return Err(bad("expected distinct cruise records in journal order"));
+            }
+            Ok((record, design, tally))
+        })
+        .collect()
+}
+
+fn retained(base: &Path, design: Design, tally: TallyRef) -> Result<RetainedTally, Failure> {
+    let Design::Cruise { points, .. } = design else {
+        return Err(bad("expected cruise design"));
+    };
+    let bytes = stored_tally(base, tally.0)?
+        .ok_or_else(|| Failure::refused(217, 6, "missing retained cruise tally"))?;
+    let observed = CruiseTally::decode_checked(tally, &bytes)?;
+    if observed.points.len() != usize::from(points) || observed.points.iter().all(Option::is_none) {
+        return Err(bad(
+            "cruise point count differs from design or no point was visited",
+        ));
+    }
+    Ok(RetainedTally(tally, bytes))
+}
+
+pub(super) fn compute(
     base: &Path,
     doc: &Value,
     world: &WorldKind,
@@ -119,7 +179,7 @@ pub(super) fn show(
     (cut, events): &(EvidenceCut, CutEvents),
     landbase: &fforest_landbase::Landbase,
     quantities: &[Value],
-) -> Result<GrowthEnvelope, Failure> {
+) -> Result<(GrowthEnvelope, PosteriorInventory), Failure> {
     canonical::require_fields(doc, &["world", "stand", "cut", "posterior"]).map_err(bad)?;
     if read::<WorldKind>(doc, "world")? != *world {
         return Err(Failure::refused(308, 7, "stand world mismatch"));
@@ -139,35 +199,7 @@ pub(super) fn show(
     }
 
     let source = field(doc, "posterior")?;
-    canonical::require_fields(
-        source,
-        &[
-            "record",
-            "assumed_measurements",
-            "model",
-            "kernel_word",
-            "family",
-            "site_claim",
-            "draws",
-        ],
-    )
-    .map_err(bad)?;
-    let record: Digest32 = read(source, "record")?;
-    let &(design, tally) = events
-        .active_cruises
-        .get(&record)
-        .ok_or_else(|| bad("expected an active CruisePlot record in the selected cut"))?;
-    let Design::Cruise { points, .. } = design else {
-        return Err(bad("expected cruise design"));
-    };
-    let bytes = stored_tally(base, tally.0)?
-        .ok_or_else(|| Failure::refused(217, 6, "missing retained cruise tally"))?;
-    let observed = CruiseTally::decode_checked(tally, &bytes)?;
-    if observed.points.len() != usize::from(points) || observed.points.iter().all(Option::is_none) {
-        return Err(bad(
-            "cruise point count differs from design or no point was visited",
-        ));
-    }
+    let selected = select(source, events)?;
     let registry = Measurements::parse(
         "sim/assumed_measurements.toml",
         read::<String>(source, "assumed_measurements")?.as_bytes(),
@@ -175,7 +207,7 @@ pub(super) fn show(
     .map_err(|e| e.to_refusal())?;
     let model = registry.spec_for(&read::<String>(source, "model")?)?;
     let row = registry.resolve_complete(&model)?;
-    if row.design != design || row.stress.is_some() {
+    if row.stress.is_some() || selected.iter().any(|&(_, design, _)| design != row.design) {
         return Err(bad(
             "expected matching, unstressed cruise measurement design",
         ));
@@ -184,8 +216,7 @@ pub(super) fn show(
     let year = cut.as_of.to_civil().0.year();
     let (draws, particles) = parse_prior(source, year)?;
 
-    // Journal digests are ledger records, not canonical Evidence digests.
-    // Apply only this observation, once, to the supplied unconditioned lists.
+    // Hold the stand time and roster fixed across the selected measurements.
     let initial = EvidenceCut::from_event_digests(cut.as_of, cut.landbase, &[]);
     let prior = Digest32::derive(
         "fforest.forest.prior",
@@ -221,45 +252,74 @@ pub(super) fn show(
         determinism: DeterminismClass::BitwisePortable,
         cancel: &NeverCancel,
     };
-    let item = StandAssimItem {
-        stand: stand.clone(),
-        evidence: Evidence::CruisePlot { design, tally },
-        obs_law: model.clone(),
-        site_index_ref: read(source, "site_claim")?,
-        site_index_claim: Known::Unknown(UnknownWhy::NoEvidence),
-        entry_year: year.try_into().map_err(bad)?,
-        r8_particles: Some(&particles),
-        scale_context: None,
-        lot_volumes: None,
-        treemap_context: None,
-        treatment_context: None,
-        crew_id: None,
-        treated_arm: false,
-    };
-    let posterior = assimilate_r8(
-        AssimilateInputs {
-            cut: &initial,
-            prior_event_digests: &[],
-            as_of: cut.as_of,
-            spec: &spec,
-            set: &set,
-            registry: &registry,
-            landbase,
-            crosswalk: &EcoCrosswalk::parse(b"")?,
-            world,
-            bodies: &RetainedTally(tally, bytes),
-            items: &[item],
-            ctl: &ctl,
-            impute_ht: |_, _| {
-                Err(Refusal::at(
-                    fforest_core::refusal::REF_218,
-                    "forest.posterior.no_imputation",
-                )
-                .expect("registered REF_218"))
+    let crosswalk = EcoCrosswalk::parse(b"")?;
+    let mut previous: Option<R8Posterior> = None;
+    let mut digests = Vec::with_capacity(selected.len());
+    let mut history = Vec::with_capacity(selected.len());
+    for &(record, design, tally) in &selected {
+        let bodies = retained(base, design, tally)?;
+        let item = StandAssimItem {
+            stand: stand.clone(),
+            evidence: Evidence::CruisePlot { design, tally },
+            obs_law: model.clone(),
+            site_index_ref: read(source, "site_claim")?,
+            site_index_claim: Known::Unknown(UnknownWhy::NoEvidence),
+            entry_year: year.try_into().map_err(bad)?,
+            r8_particles: previous.is_none().then_some(particles.as_slice()),
+            scale_context: None,
+            lot_volumes: None,
+            treemap_context: None,
+            treatment_context: None,
+            crew_id: None,
+            treated_arm: false,
+        };
+        // The kernel verifies this accumulated canonical content against its
+        // previous cut and rejects repeat measurements even across record IDs.
+        let digest = Digest32(
+            fforest_core::lift::hash::hash_bytes(
+                &canonical::to_bytes(&item.evidence).map_err(bad)?,
+            )
+            .0,
+        );
+        let posterior = assimilate_r8(
+            AssimilateInputs {
+                cut: previous.as_ref().map_or(&initial, |p| &p.receipt().cut),
+                prior_event_digests: &digests,
+                as_of: cut.as_of,
+                spec: &spec,
+                set: &set,
+                registry: &registry,
+                landbase,
+                crosswalk: &crosswalk,
+                world,
+                bodies: &bodies,
+                items: &[item],
+                ctl: &ctl,
+                impute_ht: |_, _| {
+                    Err(Refusal::at(
+                        fforest_core::refusal::REF_218,
+                        "forest.posterior.no_imputation",
+                    )
+                    .expect("registered REF_218"))
+                },
             },
-        },
-        None,
-    )?;
+            previous.as_ref(),
+        )?;
+        let step = posterior.receipt();
+        history.push(obj([
+            ("record", record.to_value()),
+            ("tally_digest", tally.to_value()),
+            ("observation_cut", step.cut.id.to_value()),
+            ("mean_before_resampling", step.ess[0].1.to_value()),
+            (
+                "resampled_draws",
+                Value::Int(step.resampled_draws[0].1 as i128),
+            ),
+        ]));
+        digests.push(digest);
+        previous = Some(posterior);
+    }
+    let posterior = previous.ok_or_else(|| bad("expected at least one cruise"))?;
     let stock = posterior_inventory(&ctl, &set, &posterior).map_err(|err| match err {
         KernelStop::Refused(r) => Failure::from(r),
         other => bad(other),
@@ -269,10 +329,8 @@ pub(super) fn show(
         .iter()
         .map(|q| measurement(&stock.pooled, q))
         .collect::<Result<Vec<_>, _>>()?;
-    let summary = obj([
-        ("record", record.to_value()),
-        ("tally_digest", tally.to_value()),
-        ("design", design.to_value()),
+    let mut summary = vec![
+        ("design", row.design.to_value()),
         ("assumed_model", model.to_value()),
         ("prior", prior.to_value()),
         ("observation_cut", receipt.cut.id.to_value()),
@@ -283,12 +341,21 @@ pub(super) fn show(
             "resampled_draws",
             Value::Int(receipt.resampled_draws[0].1 as i128),
         ),
-    ]);
+    ];
+    if source.get("records").is_some() {
+        summary.push(("observations", Value::Array(history)));
+    } else {
+        let (record, _, tally) = selected[0];
+        summary.extend([
+            ("record", record.to_value()),
+            ("tally_digest", tally.to_value()),
+        ]);
+    }
     let result = obj([
         ("stand", stand.to_value()),
         ("as_of", cut.as_of.to_value()),
         ("belief", stock.belief.to_value()),
-        ("posterior", summary),
+        ("posterior", obj(summary)),
         ("measurements", Value::Array(fields)),
     ]);
     let mut env = GrowthEnvelope::new(obj([
@@ -321,5 +388,47 @@ pub(super) fn show(
             ),
         ),
     ]);
-    Ok(env)
+    Ok((env, stock))
+}
+
+/// Read a verified Sim posterior and value the same complete lists before
+/// reducing them to inventory bands. No evidence or output is persisted.
+pub fn sim_posterior_value(
+    base: &Path,
+    selector: &str,
+    stand: &StandId,
+    prices: &[(ProductClass, u64)],
+) -> Result<Value, Failure> {
+    let args = Invocation {
+        world: Some(selector.to_owned()),
+        flags: BTreeMap::new(),
+        positionals: Vec::new(),
+    };
+    let world = resolve_forest_world(&args, base)?;
+    let doc = stand_doc(base, stand)?;
+    let snapshot = read_cut(base, read(&doc, "cut")?, &world)?;
+    let landbase = fforest_landbase::load(
+        &read_input(&base.join("forest/landbase.lb1"))?,
+        &snapshot.0.landbase,
+    )?;
+    let (mut env, stock) = compute(
+        base,
+        &doc,
+        &world,
+        stand,
+        &snapshot,
+        &landbase,
+        &[Value::str("vol")],
+    )?;
+    let valuation = value_posterior(&stock, prices).map_err(bad)?;
+    env.payload = obj([
+        ("world", world.to_value()),
+        ("target", env.payload),
+        ("valuation", valuation),
+        (
+            "basis",
+            Value::str("Assumed nominal Sim stumpage before costs, taxes and financing"),
+        ),
+    ]);
+    Ok(env.to_value())
 }

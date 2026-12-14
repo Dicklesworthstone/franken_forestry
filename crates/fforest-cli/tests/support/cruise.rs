@@ -1026,6 +1026,126 @@ fn process_posterior_weights_product_stock_and_reopens_without_writes() {
 }
 
 #[test]
+fn process_posterior_accumulates_cruises_and_replays_the_old_selection() {
+    let dir = TestDir::new("posterior-pair");
+    let first = setup_posterior(&dir);
+    let cut = first.get("evidence_cut").unwrap();
+    let ids = records(&first);
+    save_prior(&dir, &posterior::document(cut, &ids[0]));
+    let single = successful(show_prior(&dir, "vol"));
+    save_prior(&dir, &posterior::sequence(cut, ids));
+    let pair = successful(show_prior(&dir, "vol"));
+    assert_eq!(pair.get("evidence_cut"), Some(cut));
+    assert_eq!(pair.get("realization_set"), single.get("realization_set"));
+    let stand = measured(&pair);
+    let summary = stand.get("posterior").unwrap();
+    let history = summary.get("observations").unwrap().as_array().unwrap();
+    assert_eq!(history.len(), 2);
+    for (step, record) in history.iter().zip(ids) {
+        assert_eq!(step.get("record"), Some(record));
+        assert_eq!(step.get("resampled_draws"), Some(&Value::Int(0)));
+    }
+    let one = measured(&single).get("posterior").unwrap();
+    assert_eq!(
+        history[0].get("observation_cut"),
+        one.get("observation_cut")
+    );
+    assert_eq!(
+        history[1].get("observation_cut"),
+        summary.get("observation_cut")
+    );
+    assert_ne!(one.get("observation_cut"), summary.get("observation_cut"));
+    let ess =
+        |i: usize| f64::from_value(history[i].get("mean_before_resampling").unwrap()).unwrap();
+    assert!(ess(0) < ess(1));
+    assert!((ess(1) - 8.).abs() < 1e-12);
+    // Opposing diameter measurements have equal joint likelihood in each list.
+    let expected = std::f64::consts::PI / 576. * (12_f64.powi(2) + 11.875_f64.powi(2)) / 2.
+        * 0.42
+        * (40. * 60. + 50. * 80.)
+        / 2.;
+    assert!((quantity(stand, 0) - expected).abs() < 1e-9);
+    assert!(quantity(measured(&single), 0) > expected);
+    eprintln!(
+        "Two cruises ESS {} -> {}, ft3/ac {}",
+        ess(0),
+        ess(1),
+        quantity(stand, 0)
+    );
+    let revised = append(
+        &dir,
+        &first,
+        obj([
+            ("kind", Value::str("Supersede")),
+            ("replacement", posterior::cruise("11.75")),
+            ("supersedes", ids[1].clone()),
+        ]),
+        "1767225601000000",
+    );
+    assert_eq!(successful(show_prior(&dir, "vol")), pair);
+    let later = revised.get("evidence_cut").unwrap();
+    save_prior(&dir, &posterior::sequence(later, ids));
+    assert_refusal(&show_prior(&dir, "vol"), 218, 8);
+    let revised_ids = [ids[0].clone(), records(&revised)[0].clone()];
+    save_prior(&dir, &posterior::sequence(later, &revised_ids));
+    let updated = successful(show_prior(&dir, "vol"));
+    assert!(quantity(measured(&updated), 0) < expected);
+}
+
+#[test]
+fn process_posterior_refuses_invalid_sequences_and_never_reports_a_prefix() {
+    let dir = TestDir::new("posterior-invalid-pair");
+    let first = setup_posterior(&dir);
+    let ids = records(&first);
+    let later = append(&dir, &first, posterior::cruise("12"), "1767225601000000");
+    let cut = later.get("evidence_cut").unwrap();
+    let third = &records(&later)[0];
+    assert_ne!(&ids[0], third);
+    for selection in [
+        vec![],
+        vec![ids[1].clone(), ids[0].clone()],
+        vec![ids[0].clone(), ids[0].clone()],
+        vec![ids[0].clone(), third.clone()],
+        vec![ids[0].clone(), Digest32([99; 32]).to_value()],
+    ] {
+        save_prior(&dir, &posterior::sequence(cut, &selection));
+        assert_refusal(&show_prior(&dir, "vol"), 218, 8);
+    }
+    let mut ambiguous = posterior::sequence(cut, ids);
+    let Value::Object(fields) = &mut ambiguous else {
+        unreachable!()
+    };
+    let Value::Object(inner) = &mut fields.iter_mut().find(|(k, _)| k == "posterior").unwrap().1
+    else {
+        unreachable!()
+    };
+    inner.push(("record".into(), ids[0].clone()));
+    save_prior(&dir, &ambiguous);
+    assert_refusal(&show_prior(&dir, "vol"), 218, 8);
+    // An unselected repeated body does not invalidate the pair.
+    save_prior(&dir, &posterior::sequence(cut, ids));
+    let valid = successful(show_prior(&dir, "vol"));
+    let history = measured(&valid)
+        .get("posterior")
+        .unwrap()
+        .get("observations")
+        .unwrap()
+        .as_array()
+        .unwrap();
+    let second =
+        fforest_core::ids::TallyRef::from_value(history[1].get("tally_digest").unwrap()).unwrap();
+    let path = dir
+        .path()
+        .join(format!("forest/tallies/{}.json", second.0.to_hex()));
+    fs::rename(&path, path.with_extension("absent")).unwrap();
+    assert_refusal(&show_prior(&dir, "vol"), 217, 6);
+    fs::write(&path, b"[]").unwrap();
+    assert_refusal(&show_prior(&dir, "vol"), 218, 8);
+    save_prior(&dir, &posterior::sequence(cut, &ids[..1]));
+    successful(show_prior(&dir, "vol"));
+}
+
+#[test]
 fn process_posterior_requires_exact_prior_model_and_active_cruise() {
     let dir = TestDir::new("posterior-inputs");
     let committed = setup_posterior(&dir);

@@ -5,7 +5,9 @@ mod fixture;
 use fforest_core::ids::{Digest32, RealizationIdx, SpecHash};
 use fforest_core::kernelctl::{CancelProbe, DeterminismClass, KernelStop};
 use fforest_core::refusal::{REF_108, REF_218, REF_703};
+use fforest_core::units::ProductClass::{ChipNSaw, Sawlog};
 use fforest_market::regime::compile::posterior_inventory;
+use fforest_market::value::stand_cash::value_posterior;
 use std::cell::Cell;
 
 fn near(value: f64, expected: f64) {
@@ -70,6 +72,94 @@ fn cruise_weights_drive_stock_quantiles_and_the_sawlog_split() {
     near(products.iter().map(|v| v.mean).sum(), total.mean);
     assert!(products[0].p95 + products[1].p95 > total.p95);
     assert!(products[2..].iter().all(|v| v.mean == 0. && v.p95 == 0.));
+}
+
+#[test]
+fn posterior_mark_uses_conditional_mass_and_whole_lists() {
+    let (ctl, set, posterior) = fixture::fixture();
+    let mut stock = posterior_inventory(&ctl, &set, &posterior).unwrap();
+    let quotes = [(Sawlog, 6500), (ChipNSaw, 2800)];
+    for draw in &mut stock.draws {
+        draw.particles[7].stock.by_product_ft3_ac[2] = 4000.;
+    }
+    let mark = value_posterior(&stock, &quotes).unwrap();
+    let number = |k| mark.get(k).unwrap().as_int().unwrap();
+    // Three chip-n-saw and four sawlog lists per draw, one impossible
+    // list. The two stocking levels are equally likely across draws.
+    let saw = 4. / (4. + 3. * (-0.5 * (0.125_f64 / 0.15).powi(2)).exp());
+    let mean = ((21708. + 36179.) * (1. - saw) + (51459. + 85765.) * saw) / 2.;
+    assert_eq!(number("positive_mass_lists"), 448);
+    assert_eq!(number("mean_cents"), mean.round() as i128);
+    assert_eq!(number("p05_cents"), 21708);
+    assert_eq!(number("p50_cents"), 51459);
+    assert_eq!(number("p95_cents"), 85765);
+    assert!(number("p95_cents") < 85765 + 36179);
+    assert!(value_posterior(&stock, &quotes[..1]).is_err());
+    assert!(value_posterior(&stock, &[quotes[0], quotes[1], quotes[1]]).is_err());
+    assert!(value_posterior(&stock, &[(Sawlog, u64::MAX), quotes[1]]).is_err());
+    let zero = value_posterior(&stock, &[(ChipNSaw, 0), (Sawlog, 0)]).unwrap();
+    assert_eq!(zero.get("p95_cents").unwrap().as_int(), Some(0));
+}
+
+#[test]
+fn opening_settlement_precedes_weighting_and_ties_round_to_even() {
+    let (ctl, set, posterior) = fixture::fixture();
+    let mut stock = posterior_inventory(&ctl, &set, &posterior).unwrap();
+    for (i, draw) in stock.draws.iter_mut().enumerate() {
+        draw.particles = Default::default();
+        // A single supported list in each low draw and eight in each high draw.
+        // Half a cent plus 2.5 settles to 0 + 2. The high draws settle to 3.
+        let count = if i < 32 { 1 } else { 8 };
+        for p in &mut draw.particles[..count] {
+            p.weight = 1. / count as f64;
+            p.stock.by_product_ft3_ac[0] = if count == 1 { 50. } else { 100. };
+            p.stock.by_product_ft3_ac[1] = 250.;
+        }
+    }
+    let quotes = [(Sawlog, 1), (ChipNSaw, 1)];
+    let mark = value_posterior(&stock, &quotes).unwrap();
+    let number = |k| mark.get(k).unwrap().as_int().unwrap();
+    assert_eq!(number("mean_cents"), 2);
+    assert_eq!(number("p05_cents"), 2);
+    assert_eq!(number("p50_cents"), 2);
+    assert_eq!(number("p95_cents"), 3);
+    // A tiny supported list still requires a quote.
+    stock.draws[0].particles[1].weight = f64::from_bits(1);
+    stock.draws[0].particles[1].stock.by_product_ft3_ac[2] = 1.;
+    assert!(
+        value_posterior(&stock, &quotes)
+            .unwrap_err()
+            .to_string()
+            .contains("missing opening stock quote")
+    );
+}
+
+#[test]
+fn posterior_value_refuses_invalid_weight_volume_world_and_roster() {
+    let (ctl, set, posterior) = fixture::fixture();
+    let mut stock = posterior_inventory(&ctl, &set, &posterior).unwrap();
+    let quotes = [(Sawlog, 1), (ChipNSaw, 1)];
+    for invalid in [f64::NAN, f64::INFINITY, -1., 1.1, 0.5] {
+        stock.draws[63].particles[7].weight = invalid;
+        assert!(value_posterior(&stock, &quotes).is_err());
+    }
+    stock.draws[63].particles[7].weight = 0.;
+    stock.draws[63].particles[0].stock.by_product_ft3_ac[0] = -1.;
+    assert!(value_posterior(&stock, &quotes).is_err());
+    stock.draws[63].particles[0].stock.by_product_ft3_ac[0] = 0.;
+    let world = stock.world.clone();
+    stock.world = fforest_core::ids::WorldKind::Real {
+        tenant: fforest_core::ids::TenantId::new("owner").unwrap(),
+    };
+    assert!(value_posterior(&stock, &quotes).is_err());
+    stock.world = world;
+    stock.draws.swap(0, 1);
+    assert!(value_posterior(&stock, &quotes).is_err());
+    stock.draws.swap(0, 1);
+    stock.draws[63].realization = stock.draws[62].realization;
+    assert!(value_posterior(&stock, &quotes).is_err());
+    stock.draws.pop();
+    assert!(value_posterior(&stock, &quotes).is_err());
 }
 
 #[test]

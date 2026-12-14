@@ -1,4 +1,4 @@
-//! Create an inspectable synthetic stand. Only --posterior appends to the evidence journal.
+//! Create an inspectable synthetic stand. The posterior fixtures append cruise evidence.
 mod fixture;
 mod posterior;
 #[cfg(test)]
@@ -18,9 +18,10 @@ fn main() -> Result<(), String> {
 
 fn execute(args: &[String]) -> Result<(), String> {
     let usage = "usage: forest_stand NEW_DIRECTORY [--two-stands] [--rotations] [--currency cubic|tons|biomass]
-       forest_stand NEW_DIRECTORY --posterior
+       forest_stand NEW_DIRECTORY (--posterior|--posterior-pair)
        forest_stand --value STORE TERMS.json [RANGE] [COL-A COL-B]
        forest_stand --inventory-value STORE QUOTES.json [--stand ID]
+       forest_stand --posterior-value STORE QUOTES.json --stand ID
        forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B [RANGE]
        forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B (--annual-cap-ft3 N|--capacity-range-ft3 LOW HIGH) [--flow-ft3 YEAR PRODUCT MIN MAX]...
        RANGE = (--price-range|--stock-price-range|--shared-price-range) PRODUCT LOW_CENTS HIGH_CENTS";
@@ -30,13 +31,14 @@ fn execute(args: &[String]) -> Result<(), String> {
     }
     if matches!(
         args.first().map(String::as_str),
-        Some("--value" | "--inventory-value" | "--compare-ownership")
+        Some("--value" | "--inventory-value" | "--posterior-value" | "--compare-ownership")
     ) {
         let [mode, base, file, options @ ..] = args else {
             return Err(usage.into());
         };
         let result = match mode.as_str() {
             "--inventory-value" => value::inventory_value(base, file, options)?,
+            "--posterior-value" => value::posterior_value(base, file, options)?,
             "--compare-ownership" => value::compare_ownership(base, file, options)?,
             _ => value::compare(base, file, options)?,
         };
@@ -48,7 +50,8 @@ fn execute(args: &[String]) -> Result<(), String> {
     if base.starts_with('-') {
         return Err(usage.into());
     }
-    let ensemble = matches!(options, [flag] if flag == "--posterior");
+    let pair = matches!(options, [flag] if flag == "--posterior-pair");
+    let ensemble = pair || matches!(options, [flag] if flag == "--posterior");
     let options = &options[usize::from(ensemble)..];
     let paired = options.first().is_some_and(|s| s == "--two-stands");
     let options = &options[usize::from(paired)..];
@@ -113,7 +116,13 @@ fn execute(args: &[String]) -> Result<(), String> {
             )
             .map_err(|e| e.to_string())
         };
-        write("plot.json", &posterior::cruise("12"))?;
+        let first = posterior::cruise("12");
+        let plot = if pair {
+            Value::Array(vec![first, posterior::cruise("11.875")])
+        } else {
+            first
+        };
+        write("plot.json", &plot)?;
         let committed = command(&[
             "inventory",
             "assimilate",
@@ -122,14 +131,18 @@ fn execute(args: &[String]) -> Result<(), String> {
             "--evidence",
             root.join("plot.json").to_str().ok_or("invalid path")?,
         ])?;
-        let record = committed
+        let records = committed
             .get("payload")
             .and_then(|p| p.get("appended_records"))
             .and_then(Value::as_array)
-            .and_then(|a| a.first())
-            .ok_or("missing cruise record")?;
+            .ok_or("missing cruise records")?;
         let cut = committed.get("evidence_cut").ok_or("missing cruise cut")?;
-        write("forest/stands/S1.json", &posterior::document(cut, record))?;
+        let prior = match records {
+            [record] if !pair => posterior::document(cut, record),
+            [_, _] if pair => posterior::sequence(cut, records),
+            _ => return Err("unexpected cruise record count".into()),
+        };
+        write("forest/stands/S1.json", &prior)?;
         let report = command(&[
             "inventory",
             "show",
@@ -419,6 +432,49 @@ fn posterior_example_reopens_the_retained_cruise() {
     )
     .unwrap_err();
     assert!(error.contains("requires a single opening"), "{error}");
+}
+
+#[test]
+fn paired_cruises_reprice_complete_lists() {
+    let scratch = support::TestDir::new("posterior-pair-value");
+    let root = scratch.path().join("observed");
+    let base = root.to_str().unwrap();
+    fforest_cli::with_test_env(
+        &[
+            ("FFOREST_STORAGE_EVIDENCE", &"ee".repeat(32)),
+            ("FFOREST_LEDGER_CLOCK_US", "1767225601000000"),
+        ],
+        || execute(&[base.to_owned(), "--posterior-pair".into()]),
+    )
+    .unwrap();
+    let quotes = scratch.path().join("prices.json");
+    let value = |args: &[String]| value::posterior_value(base, quotes.to_str().unwrap(), args);
+    let stand = ["--stand".into(), "S1".into()];
+    assert!(value(&[]).unwrap_err().contains("--stand ID"));
+    fs::write(&quotes, br#"{"cents_per_ccf":{"Sawlog":6500}}"#).unwrap();
+    assert!(value(&stand).unwrap_err().contains("ChipNSaw"));
+    fs::write(
+        &quotes,
+        br#"{"cents_per_ccf":{"ChipNSaw":2800,"Sawlog":6500}}"#,
+    )
+    .unwrap();
+    let report = value(&stand).unwrap();
+    let prior = canonical::decode(&fs::read(root.join("example.json")).unwrap()).unwrap();
+    for key in [
+        "evidence_cut",
+        "spec_hash",
+        "realization_set",
+        "ess",
+        "flags",
+    ] {
+        assert_eq!(report.get(key), prior.get(key));
+    }
+    let mark = report.get("payload").unwrap().get("valuation").unwrap();
+    assert_eq!(mark.get("positive_mass_lists"), Some(&Value::Int(512)));
+    assert_eq!(mark.get("mean_cents"), Some(&Value::Int(48778)));
+    assert_eq!(mark.get("p05_cents"), Some(&Value::Int(21708)));
+    assert_eq!(mark.get("p50_cents"), Some(&Value::Int(36179)));
+    assert_eq!(mark.get("p95_cents"), Some(&Value::Int(85765)));
 }
 
 #[test]

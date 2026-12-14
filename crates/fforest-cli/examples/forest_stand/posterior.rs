@@ -94,12 +94,20 @@ fn realization(i: u32) -> Value {
 }
 
 pub fn document(cut: &Value, record: &Value) -> Value {
+    with_selection(cut, ("record", record.clone()))
+}
+
+pub fn sequence(cut: &Value, records: &[Value]) -> Value {
+    with_selection(cut, ("records", Value::Array(records.to_vec())))
+}
+
+fn with_selection(cut: &Value, selection: (&str, Value)) -> Value {
     let site = ClaimRef {
         id: ClaimId(Digest32([77; 32])),
         assessment: None,
     };
     let posterior = obj([
-        ("record", record.clone()),
+        selection,
         ("assumed_measurements", Value::str(ASSUMED)),
         ("model", Value::str("cruise-plot")),
         ("kernel_word", Value::Int(7)),

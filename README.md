@@ -1329,12 +1329,37 @@ Adding the two product 95th percentiles would give
 2,611.59 ft³/ac, more than any list contains.
 
 The [stand input](crates/fforest-cli/examples/forest_stand/posterior.rs)
-in `forest/stands/S1.json` names one active record at the selected cut.
-It supplies the prior lists, draw IDs, seed and assumed measurement model.
-Use the original cut for a historical replay and the replacement record
-at a corrected cut. The calculation conditions only on that record.
-These are Sim estimates without field calibration. The single-list growth,
-ownership and valuation paths require a different opening.
+in `forest/stands/S1.json` supplies the prior lists, draw IDs, seed and
+assumed measurement model. Select one active `record` or a nonempty
+`records` array in journal order. Each update starts with the preceding
+lists and weights. Use the original cut for historical replay and the
+replacement record at a corrected cut. Repeating a measurement under
+another record ID is refused.
+
+### What is the standing timber worth under those assumptions?
+
+Add a second measurement at 11.875 inches in a new Sim store. The two
+observations give equal support to both diameters under this error model.
+The example treats them as measurements of the same stand at one time.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- ./sim-pair --posterior-pair \
+  | jq '.payload.target.stands[0].posterior.observations'
+printf '%s\n' '{"cents_per_ccf":{"ChipNSaw":2800,"Sawlog":6500}}' > ./sim-quotes.json
+for store in ./sim-prior ./sim-pair; do
+  cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+    --posterior-value "$store" ./sim-quotes.json --stand S1 | jq '.payload.valuation'
+done
+```
+
+Supply nominal USD cents per hundred cubic feet for every product with
+positive support. For an explicit zero price, list the product with
+value `0`. The reader prices each possible tree list, rounds each
+product half-even to cents, then computes the mean and percentiles of
+the list totals. The result is in cents per acre. It excludes expenses,
+tax, financing and future growth. These Sim examples have no field
+calibration. The single-list projection, ownership and `--inventory-value`
+paths still require a different opening.
 
 ### Follow the stand through two final harvests
 

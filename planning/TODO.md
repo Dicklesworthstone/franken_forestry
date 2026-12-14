@@ -3,6 +3,32 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Successive Sim cruises and standing value, 2026-12-13
+
+- [x] Check main at `03c7a0e`, the active blockers and the empty ready
+  queue. Start **ff-wp-05-5uf.25** and **ff-wp-05-5uf.26** with their
+  retained-cruise, landbase and opening-value prerequisites. Verify
+  all 722 issues and 720 untouched original records.
+- [x] Select one record or an ordered sequence. Check membership,
+  journal order, active status, design and tally bytes at one cut.
+- [x] Freeze the prior once. Pass the previous posterior and canonical
+  observation digests to each later update. Preserve the single read.
+- [ ] Show the evidence path, effective sample sizes and resampling.
+  Exercise opposite observations, a later correction, duplicate
+  content, changed order, missing data and historical replay.
+- [ ] Share product settlement with opening value. Test whole-list
+  prices, conditional mass, equal-weight draws and monetary rounding.
+- [x] Add a read-only value example. Require a named Sim stand and
+  coverage of every positive-mass product. Preserve existing refusals.
+- [ ] Compare single and paired estimates to independent calculations.
+  Check the executable after restart, unchanged files, unsupported
+  prices, invalid weights, arithmetic limits and missing observations.
+- [ ] Document the examples and assumptions. Run downstream tests,
+  strict Clippy, formatting and static checks. Inspect RCH terminal
+  results, inputs, resource releases and any failed attempts.
+- [ ] Retain evidence and update each Bead on its own acceptance
+  criteria. Recheck tracker export, digests, dependencies and mirrors.
+
 ## Sim stand uncertainty and linked forecast follow-through, 2026-12-13
 
 - [x] At `6a0426b`, reconcile zero ready tasks against active blockers.

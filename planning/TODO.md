@@ -22,9 +22,16 @@ done only with evidence: a commit, test output or bead close. When the list is e
   Show the effect of losing a preferred buyer and of losing headroom.
 - [x] Exercise ties, permutations, split lots, original mode parity,
   delayed and missing payments, fleet cliffs, zero and negative margins.
-- [ ] Run the compiled example against separate calculations and
+- [x] Run the compiled example against separate calculations and
   document a reproducible example including scope limits.
-- [ ] Run formatting, all affected tests, strict Clippy and static checks.
+- [x] Job `30152259505489713` on `0c3ea79` passed all 173 CLI,
+  462 gym and 713 market tests. Match all 1,341 prior test names
+  and confirm the seven additions. Exclude focused and repeat runs.
+- [x] Compare 17 executable runs with separate calculations across
+  55 cases. Confirm the tie at $9,600 flips on dates alone. Match
+  24 prior clearing runs byte for byte. Verify 9 invalid mill inputs
+  and 8 invalid clearing inputs exit 2 without writing results.
+- [x] Run formatting, all affected tests, strict Clippy and static checks.
   Investigate failures, compare prior outputs, retain command evidence
   and recheck the closure, hash set and dependency graph.
 - [x] Strict Clippy passed on `0c3ea79` for all targets of the CLI,
@@ -35,7 +42,15 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Format the new test in `harvest_custody.rs`. Confirm identical
   rustfmt output to the tested source, with all surrounding code
   byte-identical to `b70e154`. Verify formatting of the other seven files.
-- [ ] Run the entire custody test target again after formatting.
+- [x] Recheck `edae083` after formatting. RCH turned down the
+  first reservation before execution. All 17 custody tests passed
+  on the replacement worker in job `30152259505489757`, followed
+  by all 21 static checks.
+- [x] Close **ff-wp-07-i05.8** with [commands and results](../docs/delivery/artifacts/df73b5cd7a71db9a6e0d93f52998f8995ba5d2117401812df8839db7086090ba).
+  Recheck 727 rows under B3, 109 closed, 127 artifacts with matching
+  hashes and no cycles. The 726 earlier rows remain byte-identical.
+  No ready work. BD-021 still requires a registered build host and
+  dsr. Week-1 access, M1 activation and R6 owner decisions remain open.
 
 ## Clear the cut against mill demand and fleet capacity, 2026-12-14
 

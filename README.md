@@ -727,6 +727,19 @@ affect discounted value after allocation. The road lengths and bids are
 synthetic. All routes share the same assumed truck cycle and payload.
 The example supplies no fitted demand, load schedule or dispatch authority.
 
+Payment timing alone can flip the decision. Try two mills that both
+leave $3 per tonne after freight, with a 10% annual discount rate.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
+  --mills 43 10 1000 2 A:320:10:3200:730 B:400:50:3200:61
+```
+
+A wins the tie and pays $9,600 on day 730. Holding wins. Close A and
+B pays the same $9,600 on day 61. Harvesting wins. In both cases
+`lost_receipts_cents` is zero. Read `comparison.guarded_difference_cents`
+to see the effect on present value.
+
 ### What if the trucks come back?
 
 Add `--return DAY TRUCKS QUEUE_MINUTES PAID_DAY` to collect the remaining

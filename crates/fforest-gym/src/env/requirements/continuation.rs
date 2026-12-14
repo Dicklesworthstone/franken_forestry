@@ -60,6 +60,7 @@ impl ContinuationRequirements {
             .iter()
             .map(|g| {
                 g.requirements
+                    .data
                     .previews
                     .iter()
                     .filter(|p| p.final_cut && p.nonzero)
@@ -140,12 +141,12 @@ impl ContinuationRequirements {
             .map_or_else(Vec::new, |h| h.clearcuts.clone());
         for g in history {
             meter.checkpoint()?;
-            for cut in &g.requirements.previews {
+            for cut in &g.requirements.data.previews {
                 if cut.final_cut && cut.nonzero {
                     clearcuts.push(HistoricalClearcut {
                         occurrence: cut.harvest,
                         stand: cut.stand.clone(),
-                        at: g.requirements.at,
+                        at: g.requirements.at(),
                     });
                 }
             }
@@ -353,7 +354,7 @@ fn record_bound(spec: &HarvestRequirementSpec, history: &[&GuardedStep]) -> usiz
         size = size.saturating_add(512 + cut.stand.as_str().len().saturating_mul(6));
     }
     for g in history {
-        for cut in &g.requirements.previews {
+        for cut in &g.requirements.data.previews {
             if cut.final_cut && cut.nonzero {
                 size = size.saturating_add(512 + cut.stand.as_str().len().saturating_mul(6));
             }

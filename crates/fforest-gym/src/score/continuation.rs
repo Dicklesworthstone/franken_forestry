@@ -472,16 +472,16 @@ impl FrozenContinuation {
             solver_iters: operations,
         })?;
         let statement = spec.validated_statement_digest()?;
-        if let Some(proof) = &review {
-            if proof.artifact == Digest32::default()
-                || proof.statement != spec.bound_error_statement(statement, &proof.max_abs_error)?
-            {
-                return Err(invalid(
-                    218,
-                    "continuation.review",
-                    "review must bind this entire table and exact error magnitude",
-                ));
-            }
+        if let Some(proof) = &review
+            && (proof.artifact == Digest32::default()
+                || proof.statement
+                    != spec.bound_error_statement(statement, &proof.max_abs_error)?)
+        {
+            return Err(invalid(
+                218,
+                "continuation.review",
+                "review must bind this entire table and exact error magnitude",
+            ));
         }
         let mut failure = match (spec.corner_kind, spec.separable) {
             (CornerKind::MonteCarlo, _) => Some(FallbackReason::MonteCarloCorners),

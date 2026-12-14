@@ -173,8 +173,14 @@ struct CutPreview {
     final_cut: bool,
     nonzero: bool,
 }
+/// One immutable, fully checked assessment. Retaining the diagnostics on
+/// either a refusal or a committed step only moves a shared handle.
 #[derive(Clone, Debug)]
 pub struct HarvestAssessment {
+    data: Arc<AssessmentData>,
+}
+#[derive(Debug)]
+struct AssessmentData {
     rules: Arc<HarvestRequirementSpec>,
     environment: Digest32,
     opening: Digest32,
@@ -192,44 +198,44 @@ pub struct HarvestAssessment {
 }
 impl HarvestAssessment {
     pub fn rules(&self) -> &HarvestRequirementSpec {
-        &self.rules
+        &self.data.rules
     }
     pub fn environment(&self) -> Digest32 {
-        self.environment
+        self.data.environment
     }
     pub fn opening_trace(&self) -> Digest32 {
-        self.trace
+        self.data.trace
     }
     pub fn at(&self) -> GrowthBoundary {
-        self.at
+        self.data.at
     }
     pub fn closing(&self) -> GrowthBoundary {
-        self.closing
+        self.data.closing
     }
     pub fn findings(&self) -> &[RequirementFinding] {
-        &self.findings
+        &self.data.findings
     }
     pub fn retention_proofs(&self) -> &[RetentionProof] {
-        &self.retention
+        &self.data.retention
     }
     pub fn permits_step(&self) -> bool {
-        self.findings
+        self.findings()
             .iter()
             .all(|f| !f.blocks_step || f.status.is_compliant())
     }
     /// Existing annual receipt identities, in execution order.
     pub fn history(&self) -> &[Digest32] {
-        &self.history
+        &self.data.history
     }
     /// Independent checks before computed stand constraints strengthened them.
     pub fn supplied_checks(&self) -> &[Vec<ActionCheck>] {
-        &self.supplied_checks
+        &self.data.supplied_checks
     }
     pub fn exact_work_used(&self) -> u64 {
-        self.exact_work
+        self.data.exact_work
     }
     pub fn remaining_budget(&self) -> WorkBudget {
-        self.remaining
+        self.data.remaining
     }
 }
 /// Constructor-private association of enforced rules and the committed step.
@@ -528,7 +534,7 @@ impl CheckedHarvestRequirements {
             .iter()
             .flat_map(|s| {
                 s.requirements
-                    .findings
+                    .findings()
                     .iter()
                     .filter(|f| f.blocks_step)
                     .cloned()
@@ -591,7 +597,7 @@ impl CheckedHarvestRequirements {
         }
         let mut rows = env.stands().len() + env.obligations().len();
         for s in history {
-            let equal_spec_work = if Arc::ptr_eq(&s.requirements.rules, &self.spec) {
+            let equal_spec_work = if Arc::ptr_eq(&s.requirements.data.rules, &self.spec) {
                 0
             } else {
                 self.spec.stands.len()
@@ -604,8 +610,8 @@ impl CheckedHarvestRequirements {
             };
             rows = rows
                 .checked_add(
-                    1 + s.requirements.findings.len()
-                        + s.requirements.previews.len()
+                    1 + s.requirements.findings().len()
+                        + s.requirements.data.previews.len()
                         + equal_spec_work,
                 )
                 .ok_or_else(|| invalid(111, "requirements.history", "history size overflow"))?;
@@ -625,7 +631,7 @@ impl CheckedHarvestRequirements {
             (self.environment, self.opening, self.opening_boundary);
         for g in history {
             meter.checkpoint()?;
-            let (s, a) = (&g.step, &g.requirements);
+            let (s, a) = (&g.step, &g.requirements.data);
             if s.environment != self.environment
                 || s.opening != state
                 || a.environment != self.environment
@@ -633,7 +639,7 @@ impl CheckedHarvestRequirements {
                 || a.opening != state
                 || a.trace != trace
                 || a.at != boundary
-                || !a.permits_step()
+                || !g.requirements.permits_step()
                 || a.actions.iter().ne(s.actions.iter().map(|v| &v.proposed))
                 || s.actions.iter().any(|v| !v.applied)
             {
@@ -807,7 +813,7 @@ impl<S: Clone> AnnualEnvironment<S> {
                     .map_err(RequirementError::step_failure)?;
                 let batch = required_checks(&report, logs);
                 let regeneration_failure = report
-                    .findings
+                    .findings()
                     .iter()
                     .find(|f| {
                         f.kind == RequirementKind::Reforestation
@@ -1028,9 +1034,9 @@ impl CheckedHarvestRequirements {
                     .collect()
             });
         for step in history {
-            for cut in &step.requirements.previews {
+            for cut in &step.requirements.data.previews {
                 if cut.final_cut && cut.nonzero {
-                    past.push((cut.stand.clone(), step.requirements.at.on.year()));
+                    past.push((cut.stand.clone(), step.requirements.at().on.year()));
                 }
             }
         }
@@ -1114,7 +1120,7 @@ impl CheckedHarvestRequirements {
                 blocks_step: blocks,
             });
         }
-        let result = HarvestAssessment {
+        let data = AssessmentData {
             rules: Arc::clone(&self.spec),
             environment: self.environment,
             opening: snapshot(env)?,
@@ -1131,7 +1137,9 @@ impl CheckedHarvestRequirements {
             remaining: meter.remaining(),
         };
         meter.checkpoint()?;
-        Ok(result)
+        Ok(HarvestAssessment {
+            data: Arc::new(data),
+        })
     }
     fn green_up(
         &self,
@@ -1159,13 +1167,13 @@ impl CheckedHarvestRequirements {
             }
         }
         for n in neighbours {
-            if let Some(previous) = latest.get(n) {
-                if i64::from(year) - i64::from(*previous) < i64::from(self.spec.green_up_years) {
-                    return failed(RequirementReason::AdjacentCut {
-                        neighbour: n.clone(),
-                        year: *previous,
-                    });
-                }
+            if let Some(previous) = latest.get(n)
+                && i64::from(year) - i64::from(*previous) < i64::from(self.spec.green_up_years)
+            {
+                return failed(RequirementReason::AdjacentCut {
+                    neighbour: n.clone(),
+                    year: *previous,
+                });
             }
         }
         let from = i64::from(year) - i64::from(self.spec.green_up_years) + 1;
@@ -1211,7 +1219,7 @@ fn required_checks(report: &HarvestAssessment, logs: &[ActionLog]) -> RequiredBa
                 };
                 let mut checks = std::array::from_fn(|_| None);
                 for f in report
-                    .findings
+                    .findings()
                     .iter()
                     .filter(|f| f.action.as_ref() == Some(&key))
                 {
@@ -1224,9 +1232,9 @@ fn required_checks(report: &HarvestAssessment, logs: &[ActionLog]) -> RequiredBa
                     checks[i] = Some(ActionCheck {
                         kind,
                         verdict: f.status.verdict(),
-                        source: report.rules.source,
-                        available_at: report.at.at,
-                        valid_until: Some(report.closing.at),
+                        source: report.rules().source,
+                        available_at: report.at().at,
+                        valid_until: Some(report.closing().at),
                     });
                 }
                 checks

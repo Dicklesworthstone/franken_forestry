@@ -1050,10 +1050,10 @@ impl<S: Clone> AnnualEnvironment<S> {
                 }
                 let mut refused = None;
                 for log in &mut logs {
-                    if let Err(error) = actions::check_guards(log, ctl.now) {
-                        if refused.is_none() {
-                            refused = Some(error);
-                        }
+                    if let Err(error) = actions::check_guards(log, ctl.now)
+                        && refused.is_none()
+                    {
+                        refused = Some(error);
                     }
                     meter.checkpoint().map_err(StepFailure::Stopped)?;
                 }

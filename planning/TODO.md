@@ -23,8 +23,18 @@ done only with evidence: a commit, test output or bead close. When the list is e
   incomplete comparisons unranked. Replay both band endpoints separately.
 - [x] Exercise CLI parsing, crossed schedules, zero, marginal and full
   loads, partial lots, invoices, late payments and treatment reversals.
-- [ ] Reconcile compiled output with independent calculations and the
+- [x] Reconcile compiled output with independent calculations and the
   existing fleet and schedule modes. Check the original guarded tests.
+- [x] At `5300737`, job `30152259505489344` passed 21/21 checks.
+  Job `30152259505489339` passed 24 executable runs, eight invalid
+  offers and all 44 repeat tests. Job `30152259505489335` passed
+  167 CLI, 461 gym and 712 market tests, then exited 101 at strict
+  Clippy. Four large error results and three nested conditions came
+  from unchanged gym code.
+- [x] Share immutable harvest assessments on successful and failed
+  steps, keep the same public error fields, preserve every guard
+  evaluation and retain the first refusal. Add a refusal lifetime test.
+- [ ] Recheck the new code, including all prior scenario output hashes.
 - [ ] Run formatting, market, gym and CLI tests, strict Clippy, static
   checks and a fresh verification pass. Investigate every failure.
 - [ ] Document the example and limitations. Retain verified results,

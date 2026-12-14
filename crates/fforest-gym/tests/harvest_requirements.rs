@@ -172,6 +172,22 @@ fn refuses_before_growth(
 }
 
 #[test]
+fn a_retained_refusal_keeps_the_complete_assessment_after_the_step_is_dropped() {
+    let script = Script(vec![vec![cut("north", 0), cut("south", 1)]]);
+    let mut env = environment(&script, EnvMode::Discovery, 2032, false);
+    let rules = CheckedHarvestRequirements::freeze(rule_spec(), &env).unwrap();
+    let error = refuses_before_growth(&mut env, &script, &rules, &[], 2029, 606);
+    let report = error.requirements.as_ref().unwrap();
+    let retained = report.clone();
+    assert!(std::ptr::eq(report.findings(), retained.findings()));
+    drop(error);
+    assert!(!retained.permits_step());
+    assert_eq!(retained.supplied_checks().len(), 2);
+    assert_eq!(retained.opening_trace(), env.trace_root());
+    assert_eq!(retained.at(), env.boundary());
+}
+
+#[test]
 fn simultaneous_adjacent_cuts_cannot_pass_individual_all_pass_guards() {
     let script = Script(vec![vec![cut("north", 0), cut("south", 1)]]);
     let mut env = environment(&script, EnvMode::Discovery, 2032, false);

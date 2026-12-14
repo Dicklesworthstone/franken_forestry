@@ -181,6 +181,42 @@ fn fence_and_residue_survive_when_every_sale_lot_has_been_delivered() {
 }
 
 #[test]
+fn allocation_stocks_use_only_this_products_new_commercial_lots() {
+    use fforest_core::ids::UnitId;
+    let f = Fixture::new();
+    let mut slab = fixture::slab(vec![fixture::tree(1, 50.)]);
+    let first = cut(
+        &f, &mut slab, 0,
+        HarvestPrescription::Proportional { removal_permille: 500 }, |_| {},
+    );
+    let opening = receive(&f, &empty(&f, 0), &first).unwrap();
+    let last = cut(
+        &f, &mut slab, 2,
+        HarvestPrescription::FinalHarvest { retention_permille: 0 }, |_| {},
+    );
+    let next = receive(&f, opening.state(), &last).unwrap();
+    assert_eq!(next.state().active_lots().len(), 4);
+    assert!(!next.waste().is_empty());
+    let product = next.lots()[0].destination().product;
+    let unit = UnitId(7);
+    assert!(next.allocation_stocks(unit, id(99)).unwrap().is_empty());
+    let stocks = next.allocation_stocks(unit, product).unwrap();
+    assert_eq!(stocks.len(), 2);
+    let mut sources = std::collections::BTreeSet::new();
+    for (stock, link) in stocks.iter().zip(next.lots()) {
+        let AllocationStock::RealizedCut {
+            unit: origin, landing, cut_at, available_at, quantity, evidence,
+        } = stock else { panic!("expected realized cut") };
+        assert_eq!(*origin, unit);
+        assert_eq!(landing.as_str(), "landing");
+        assert_eq!((*cut_at, *available_at), (at(2), at(2)));
+        assert_eq!(quantity, link.quantity());
+        assert_eq!(evidence.class, EvidenceClass::Assumed);
+        assert!(sources.insert(evidence.source.digest));
+    }
+}
+
+#[test]
 fn later_harvest_retains_prior_delivery_history_and_source_clocks() {
     let f = Fixture::new();
     let mut slab = fixture::slab(vec![fixture::tree(1, 50.)]);

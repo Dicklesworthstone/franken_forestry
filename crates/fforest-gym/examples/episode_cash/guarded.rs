@@ -290,7 +290,6 @@ pub(super) fn sell_up_to(
     {
         return Err("expected two lots for the same mill".into());
     }
-    let world = run.endpoint.basis.world.clone();
     let unit = ingress.commercial_quantity().unit();
     let dispatch = match limit {
         DeliveryLimit::All => {
@@ -377,14 +376,7 @@ pub(super) fn sell_up_to(
     {
         return Err("expected only the scheduled deliveries from this harvest".into());
     }
-    let ctx = ContractContext {
-        products: Some(&run.market.products),
-        quantities: &run.market.units,
-        money_bases: &run.market.bases,
-        currency_units: &run.market.currencies,
-    };
-    let mut invoicing = Vec::new();
-    let mut cash = Vec::new();
+    let mut sales = Vec::new();
     for exit in accepted {
         let [cohort] = exit.lot().cohorts() else {
             return Err("expected one origin for each delivery".into());
@@ -423,29 +415,79 @@ pub(super) fn sell_up_to(
             proof.source.digest = projection.digest();
             quoted_at = projection.at();
         }
+        sales.push(DeliveryTerms {
+            n,
+            contract,
+            outlet: NodeRef::new(lot.destination().outlet.as_str())?,
+            price,
+            paid_day,
+            quoted_at,
+            proof,
+        });
+    }
+    settle_deliveries(run, custody, &sales)?;
+    Ok(intermediate)
+}
+
+pub(super) struct DeliveryTerms {
+    pub n: u8,
+    pub contract: String,
+    pub outlet: NodeRef,
+    pub price: u32,
+    pub paid_day: Option<u16>,
+    pub quoted_at: ForestTime,
+    pub proof: ContractEvidence,
+}
+
+/// Both single and competing buyers invoice only accepted lots, against
+/// the same closing snapshot that goes into the guarded score.
+pub(super) fn settle_deliveries(
+    run: &mut Run,
+    custody: CustodyState,
+    sales: &[DeliveryTerms],
+) -> Result<(), Box<dyn std::error::Error>> {
+    if custody.exits().len() != sales.len() {
+        return Err("expected exactly one contract per delivery".into());
+    }
+    let ctx = ContractContext {
+        products: Some(&run.market.products),
+        quantities: &run.market.units,
+        money_bases: &run.market.bases,
+        currency_units: &run.market.currencies,
+    };
+    let mut invoicing = Vec::new();
+    let mut cash = Vec::new();
+    for (exit, sale) in custody.exits().iter().zip(sales) {
+        let n = sale.n;
+        if exit.kind() != CustodyExitKind::Delivered
+            || exit.event() != id(n)
+            || exit.route().to != sale.outlet
+        {
+            return Err("contract does not match the accepted delivery".into());
+        }
         let terms = ContractTerms {
-            contract: ContractId::new(contract)?,
-            world: world.clone(),
+            contract: ContractId::new(sale.contract.clone())?,
+            world: run.endpoint.basis.world.clone(),
             form: SaleForm::Delivered,
             price: ContractPrice::Measured {
-                product: lot.destination().product,
-                amount: run.market.money(i128::from(price)),
+                product: exit.lot().product(),
+                amount: run.market.money(i128::from(sale.price)),
                 per: run.market.quantity(1),
             },
             payment: PaymentTerms {
                 net_days: 60,
                 holdback: Ratio::ZERO,
             },
-            valid_from: quoted_at,
+            valid_from: sale.quoted_at,
             valid_until: at(2031),
-            available_at: quoted_at,
-            evidence: proof,
+            available_at: sale.quoted_at,
+            evidence: sale.proof.clone(),
         };
         let billed = invoice_deliveries(
             &DeliveryInvoicingRequest {
                 custody: &custody,
                 terms: &terms,
-                outlet: &NodeRef::new(lot.destination().outlet.as_str())?,
+                outlet: &sale.outlet,
                 outlet_evidence: &contract_proof(n + 3),
                 prior_events: &[],
                 invoices: &[DeliveryInvoiceInstruction {
@@ -464,7 +506,7 @@ pub(super) fn sell_up_to(
             DEFAULT_WORK_LIMIT,
         )?;
         let mut events = billed.generated_events().to_vec();
-        if let Some(payment_day) = paid_day {
+        if let Some(payment_day) = sale.paid_day {
             let settled_at = day(i64::from(payment_day));
             events.push(ContractEvent {
                 id: id(n + 7),
@@ -495,7 +537,7 @@ pub(super) fn sell_up_to(
     run.custody = custody;
     run.invoicing = invoicing;
     run.cash = cash;
-    Ok(intermediate)
+    Ok(())
 }
 
 /// Replay the existing physical/cash fixture through real guarded decisions.

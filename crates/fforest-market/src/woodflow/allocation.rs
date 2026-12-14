@@ -121,6 +121,68 @@ pub enum AllocationStock {
     },
 }
 
+impl HarvestCustodyReport {
+    /// Stock at ingress for one product and a caller-supplied routing unit.
+    /// Restrict the offer to this cut's commercial links. Opening stock,
+    /// waste and the planned buyer confer no additional supply or demand.
+    /// Replay shipments against this receipt's state only once per scenario.
+    pub fn allocation_stocks(
+        &self,
+        unit: UnitId,
+        product: Digest32,
+    ) -> Result<Vec<AllocationStock>, HaulError> {
+        let mut stocks = Vec::new();
+        for link in self
+            .lots()
+            .iter()
+            .filter(|l| l.destination().product == product)
+        {
+            if stocks.len() == MAX_ALLOCATION_STOCKS {
+                return Err(HaulError::new(
+                    242,
+                    "allocation.stock",
+                    "too many commercial lots",
+                ));
+            }
+            let invalid = || {
+                HaulError::new(
+                    218,
+                    "allocation.stock",
+                    "expected the original commercial lot at its landing",
+                )
+            };
+            let lot = self.state().lot(link.lot()).ok_or_else(invalid)?;
+            let [cohort] = lot.cohorts() else {
+                return Err(invalid());
+            };
+            if cohort.origin() != link.lot()
+                || lot.product() != product
+                || lot.location().stage != CustodyStage::Landing
+                || lot.quantity() != link.quantity()
+            {
+                return Err(invalid());
+            }
+            let origin = link.lot().0;
+            let digest = Digest32::derive(
+                "fforest-market/allocation-harvest-lot-v1",
+                &[self.digest().0, origin.0].concat(),
+            );
+            stocks.push(AllocationStock::RealizedCut {
+                unit,
+                landing: lot.location().node.clone(),
+                cut_at: cohort.cut_at(),
+                available_at: cohort.available_at(),
+                quantity: lot.quantity().clone(),
+                evidence: HaulEvidence {
+                    source: EvidenceRef { digest },
+                    class: lot.evidence().clone(),
+                },
+            });
+        }
+        Ok(stocks)
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum OutletEffect {
     Closure {

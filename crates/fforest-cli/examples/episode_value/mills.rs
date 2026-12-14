@@ -1,0 +1,282 @@
+//! Compare competing delivered bids and the loss of each individual outlet.
+#[path = "mills/routes.rs"]
+mod routes;
+#[path = "mills/settlement.rs"]
+mod settlement;
+#[cfg(test)]
+#[path = "mills/tests.rs"]
+mod tests;
+use super::{GuardedRun, Quote, fixture, fleet, guarded, payment_day, report};
+use fforest_core::{
+    canonical::{Canonical, Value, encode, obj},
+    ids::{Digest32, EvidenceRef, MarketNodeId, RoundingSiteId, UnitId},
+    money::{Rounding, RoundingRule, wide::DEFAULT_WORK_LIMIT},
+    time::SeasonMask,
+    units::{EvidenceClass, ExactQty, MeasUnit, Ratio},
+};
+use fforest_market::woodflow::*;
+use std::{error::Error, num::NonZeroU32};
+
+type Result<T> = std::result::Result<T, Box<dyn Error>>;
+const UNIT: UnitId = UnitId(1);
+
+fn proof(label: &str) -> HaulEvidence {
+    HaulEvidence {
+        source: EvidenceRef {
+            digest: Digest32::derive("episode-mills/assumption", label.as_bytes()),
+        },
+        class: EvidenceClass::Assumed,
+    }
+}
+
+struct Bid {
+    node: MarketNodeId,
+    price: u32,
+    km: u32,
+    tonnes: u32,
+    paid: Option<u16>,
+}
+
+fn positive(s: &str) -> Option<u32> {
+    Some(s.parse::<NonZeroU32>().ok()?.get())
+}
+impl Bid {
+    fn parse(s: &str) -> Option<Self> {
+        let mut parts = s.split(':');
+        let name = parts.next()?;
+        if name.is_empty()
+            || name.len() > 32
+            || name == "landing"
+            || !name.bytes().all(|b| b.is_ascii_alphanumeric())
+        {
+            return None;
+        }
+        let bid = Self {
+            node: MarketNodeId::new(name).ok()?,
+            price: positive(parts.next()?)?,
+            km: positive(parts.next()?)?,
+            tonnes: parts.next()?.parse().ok()?,
+            paid: payment_day(parts.next()?)?,
+        };
+        parts.next().is_none().then_some(bid)
+    }
+    fn terms(&self) -> Value {
+        obj([
+            ("mill", Value::str(self.node.as_str())),
+            ("bid_cents_per_tonne", Value::Int(self.price.into())),
+            ("km", Value::Int(self.km.into())),
+            ("tonnes", Value::Int(self.tonnes.into())),
+            (
+                "paid_day",
+                self.paid.map_or(Value::Null, |d| Value::Int(d.into())),
+            ),
+        ])
+    }
+}
+
+pub(super) struct Market {
+    shift: fleet::Shift,
+    bps: u16,
+    freight: u32,
+    bids: Vec<Bid>,
+}
+
+impl Market {
+    pub(super) fn parse(args: &[String]) -> Option<Self> {
+        let [trucks, queue, rate, freight, offers @ ..] = args else {
+            return None;
+        };
+        if !(1..=5).contains(&offers.len()) {
+            return None;
+        }
+        let mut bids = offers
+            .iter()
+            .map(|s| Bid::parse(s))
+            .collect::<Option<Vec<_>>>()?;
+        bids.sort_by(|a, b| a.node.cmp(&b.node));
+        if bids.windows(2).any(|w| w[0].node == w[1].node) {
+            return None;
+        }
+        Some(Self {
+            shift: fleet::Shift::parse(1, trucks, queue)?,
+            bps: rate.parse().ok().filter(|v| *v <= 10000)?,
+            freight: positive(freight)?,
+            bids,
+        })
+    }
+
+    pub(super) fn evaluate(self) -> Result<Value> {
+        let rate = Ratio::new(i64::from(self.bps), 10000)?;
+        let hold = GuardedRun::before_sale(false, false, 366, rate);
+        let frozen = hold.frozen(true);
+        let mut harvest = GuardedRun::before_sale(true, true, 366, rate);
+        let f = &harvest.cash.market;
+        let [ingress] = harvest.cash.ingresses.as_slice() else {
+            return Err("expected one cut".into());
+        };
+        let as_of = fixture::day(1);
+        let date = as_of.to_civil().0;
+        let season = SeasonMask(1 << (date.month() - 1));
+        let scope = AllocationScope {
+            product: f
+                .products
+                .named("saw")
+                .ok_or("missing sawlog product")?
+                .id(),
+            period: AllocationPeriod::new(
+                date,
+                date.checked_add_days(1).ok_or("invalid shift date")?,
+            )?,
+            as_of,
+            per: HaulDenominator::new(
+                f.measure.clone(),
+                f.units
+                    .bind_exact(ExactQty::new(1, 0, MeasUnit(4)), f.measure.bases.clone())?,
+            )?,
+            quantity_rounding: Rounding {
+                rule: RoundingRule::HalfEven,
+                scale: 0,
+                site: RoundingSiteId::new("episode.mill-tonnes")?,
+            },
+        };
+        let stocks = ingress.allocation_stocks(UNIT, scope.product)?;
+        let cut = guarded::tonnes(f, ingress.commercial_quantity())?;
+        if stocks.len() != 2 || stocks.len() != ingress.lots().len() {
+            return Err("expected two commercial sawlog lots".into());
+        }
+        let capacity = self.shift.capacity(&harvest.cash)?;
+        let limit = guarded::tonnes(f, capacity.total_capacity())?;
+        let inputs = obj([
+            ("ingress", ingress.digest().to_value()),
+            ("cut_tonnes", Value::Int(cut)),
+            ("fleet", capacity.digest()?.to_value()),
+            (
+                "trips_per_truck",
+                Value::Int(capacity.trips_per_truck_day().to_i128()?),
+            ),
+            ("capacity_tonnes", Value::Int(limit)),
+            ("annual_bps", Value::Int(self.bps.into())),
+            (
+                "freight_cents_per_tonne_km",
+                Value::Int(self.freight.into()),
+            ),
+            (
+                "bids",
+                Value::Array(self.bids.iter().map(Bid::terms).collect()),
+            ),
+        ]);
+        let terms = Digest32::derive("episode-mills/terms-v1", &encode(&inputs)?);
+        let network = routes::compile(&self.bids, season)?;
+        let quotes = self
+            .bids
+            .iter()
+            .map(|b| routes::assess(b, self.freight, f, &scope, season, &network))
+            .collect::<Result<Vec<_>>>()?;
+        let routes = quotes
+            .iter()
+            .map(|q| AllocationRoute {
+                economics: &q.economics,
+                assessment: &q.assessment,
+            })
+            .collect::<Vec<_>>();
+        let fleet = [DatedFleetInput {
+            fleet: fixture::id(224),
+            capacity: &capacity,
+            operating_days: &[date],
+            available_at: fixture::day(0),
+            evidence: proof("one-shared-shift"),
+        }];
+        let mut cases = Vec::new();
+        let mut baseline = None;
+        for closed in std::iter::once(None).chain(self.bids.iter().map(|b| Some(&b.node))) {
+            let f = &harvest.cash.market;
+            let outlets = self
+                .bids
+                .iter()
+                .map(|bid| OutletHeadroom {
+                    node: bid.node.clone(),
+                    product: scope.product,
+                    period: scope.period,
+                    quantity: f.quantity(bid.tonnes.into()),
+                    running_shifts: 1,
+                    adjustments: if Some(&bid.node) == closed {
+                        vec![OutletAdjustment {
+                            available_at: fixture::day(0),
+                            effect: OutletEffect::Closure { from: date },
+                            evidence: proof("closure"),
+                        }]
+                    } else {
+                        Vec::new()
+                    },
+                    evidence: proof("supplied-volume"),
+                })
+                .collect::<Vec<_>>();
+            let plan = allocate_fixed_with_fleet(
+                &AllocationRequest {
+                    scope: &scope,
+                    stocks: &stocks,
+                    outlets: &outlets,
+                    routes: &routes,
+                },
+                &fleet,
+                &f.units,
+                &f.bases,
+                &f.currencies,
+                DEFAULT_WORK_LIMIT,
+            )?;
+            // Each replay starts at the immutable ingress. Replace all prior
+            // exits and cash together before asking the paired scorer.
+            settlement::ship(&mut harvest.cash, &plan, &self.bids, &quotes, terms)?;
+            let balances = settlement::reconcile(&harvest.cash, &plan, &self.bids, &quotes)?;
+            let shipped = plan.total_allocated().value().mantissa;
+            let stranded = plan.total_stranded().value().mantissa;
+            if shipped > limit
+                || cut != shipped + stranded
+                || plan.total_cut().value().mantissa != cut
+            {
+                return Err("cut or shared shift does not balance".into());
+            }
+            let (comparison, outcome) =
+                report(&harvest, &hold, &frozen, Quote::Mills, Some(self.bps))?;
+            let (received, preferred) = *baseline.get_or_insert((balances.received, outcome));
+            let reversal = matches!(
+                (preferred, outcome),
+                ("hold", "harvest") | ("harvest", "hold")
+            );
+            cases.push(obj([
+                (
+                    "closed",
+                    closed.map_or(Value::Null, |n| Value::str(n.as_str())),
+                ),
+                ("allocation", plan.digest()?.to_value()),
+                ("custody", harvest.cash.custody.digest()?.to_value()),
+                ("mills", Value::Array(balances.mills)),
+                ("shipped_tonnes", Value::Int(shipped)),
+                ("stranded_tonnes", Value::Int(stranded)),
+                (
+                    "invoiced_cents",
+                    Value::Int(balances.received + balances.open),
+                ),
+                ("received_cents", Value::Int(balances.received)),
+                ("open_cents", Value::Int(balances.open)),
+                (
+                    "lost_receipts_cents",
+                    Value::Int(received - balances.received),
+                ),
+                ("ranking_reversal", Value::Bool(reversal)),
+                ("comparison", comparison),
+            ]));
+        }
+        Ok(obj([
+            (
+                "scope",
+                Value::str(
+                    "synthetic fixed bids, buyer deducts freight, common truck cycle, nominal netback order",
+                ),
+            ),
+            ("inputs", inputs),
+            ("terms", terms.to_value()),
+            ("cases", Value::Array(cases)),
+        ]))
+    }
+}

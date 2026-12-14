@@ -3,6 +3,31 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Where can this cut go if a mill closes? 2026-12-14
+
+- [x] Recheck `b70e154`, zero ready tasks, no cycles and the missing
+  registered build host. Start **ff-wp-07-i05.8** after .7. Verify
+  the description, parent, dependency and 727 tracker rows under B3.
+- [ ] Draw only actual commercial lots from the harvest receipt. Keep
+  origin, dates, product, landing, evidence and measurement basis.
+- [ ] Parse one to five named bids with volume, distance and payment day.
+  Reject duplicate names, malformed terms and dates outside the episode.
+- [ ] Compile one dated road network. Assess haul per tonne. Share the
+  whole-trip fleet across outlets. Apply closures through the allocator.
+- [ ] Split original lots across assignments. Bind each acceptance to
+  the route and buyer, retain the remainder and settle the actual invoice.
+- [ ] Reconcile cut, shipped and stranded tonnes, netback, per-buyer
+  cash and open balances. Check guarded value and null comparisons.
+- [ ] Replay one missing mill at a time from the identical opening.
+  Show the effect of losing a preferred buyer and of losing headroom.
+- [ ] Exercise ties, permutations, split lots, original mode parity,
+  delayed and missing payments, fleet cliffs, zero and negative margins.
+- [ ] Run the compiled example against separate calculations and
+  document a reproducible example including scope limits.
+- [ ] Run formatting, all affected tests, strict Clippy and static checks.
+  Investigate failures, compare prior outputs, retain command evidence
+  and recheck the closure, hash set and dependency graph.
+
 ## Clear the cut against mill demand and fleet capacity, 2026-12-14
 
 - [x] Recheck `fb624f6`, zero ready, no cycles, one registered local host

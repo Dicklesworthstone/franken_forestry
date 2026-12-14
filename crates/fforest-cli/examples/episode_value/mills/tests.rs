@@ -1,0 +1,166 @@
+use crate::{compare, parse};
+use fforest_core::canonical::{Value, encode};
+
+fn args(s: &str) -> Vec<String> {
+    s.split_whitespace().map(String::from).collect()
+}
+fn run(s: &str) -> Value {
+    compare(parse(&args(&format!("--mills {s}"))).unwrap()).unwrap()
+}
+fn rows<'a>(v: &'a Value, key: &str) -> &'a [Value] {
+    v.get(key).unwrap().as_array().unwrap()
+}
+fn amount(v: &Value, key: &str) -> i128 {
+    v.get(key).unwrap().as_int().unwrap()
+}
+fn outcome(case: &Value) -> &str {
+    case.get("comparison")
+        .unwrap()
+        .get("outcome")
+        .unwrap()
+        .as_str()
+        .unwrap()
+}
+
+#[test]
+fn nearby_lower_bid_wins_and_each_missing_buyer_restarts_the_same_cut() {
+    let report = run("43 10 0 2 A:370:10:1600:61 B:400:50:1600:61 C:200:25:1600:61");
+    let cases = rows(&report, "cases");
+    assert_eq!(cases.len(), 4);
+    let comparison = cases[0].get("comparison").unwrap();
+    assert_eq!(
+        rows(comparison, "sales")[0].get("mill"),
+        Some(&Value::str("A"))
+    );
+    for (case, (paid, winner)) in cases.iter().zip([
+        (1040000, "harvest"),
+        (720000, "hold"),
+        (800000, "hold"),
+        (1040000, "harvest"),
+    ]) {
+        assert_eq!(amount(case, "received_cents"), paid);
+        assert_eq!(amount(case, "shipped_tonnes"), 3200);
+        assert_eq!(amount(case, "lost_receipts_cents"), 1040000 - paid);
+        assert_eq!(
+            case.get("ranking_reversal"),
+            Some(&Value::Bool(winner == "hold"))
+        );
+        assert_eq!(outcome(case), winner);
+        assert_eq!(
+            case.get("comparison").unwrap().get("hold"),
+            comparison.get("hold")
+        );
+    }
+}
+
+#[test]
+fn one_lot_can_supply_two_buyers_and_open_debt_is_not_cash() {
+    let report = run("43 10 1000 2 A:370:10:1000:61 B:400:50:1500:open C:200:25:1000:61");
+    let cases = rows(&report, "cases");
+    let base = &cases[0];
+    let sales = rows(base.get("comparison").unwrap(), "sales");
+    assert_eq!(sales.len(), 4);
+    assert_eq!(sales[0].get("origin"), sales[1].get("origin"));
+    assert_ne!(sales[0].get("route"), sales[1].get("route"));
+    assert_eq!(
+        sales
+            .iter()
+            .map(|s| amount(s, "tonnes"))
+            .collect::<Vec<_>>(),
+        [1000, 600, 900, 700]
+    );
+    assert_eq!(amount(base, "received_cents"), 455000);
+    assert_eq!(amount(base, "open_cents"), 450000);
+    assert_eq!(outcome(base), "value_incomplete");
+    assert_eq!(amount(&cases[2], "stranded_tonnes"), 1200);
+    assert_eq!(amount(&cases[2], "open_cents"), 0);
+    assert_eq!(
+        cases[2]
+            .get("comparison")
+            .unwrap()
+            .get("guarded_difference_cents"),
+        Some(&Value::Null)
+    );
+}
+
+#[test]
+fn tied_netbacks_use_name_and_changing_payment_day_only_changes_value() {
+    let a = run("43 10 1000 2 B:400:50:3200:61 A:320:10:3200:61");
+    let b = run("43 10 1000 2 A:320:10:3200:61 B:400:50:3200:61");
+    let c = run("43 10 1000 2 A:320:10:3200:730 B:400:50:3200:61");
+    assert_eq!(encode(&a).unwrap(), encode(&b).unwrap());
+    assert_ne!(a.get("terms"), c.get("terms"));
+    let first = &rows(&a, "cases")[0];
+    let late = &rows(&c, "cases")[0];
+    assert_eq!(amount(&rows(first, "mills")[0], "assigned_tonnes"), 3200);
+    for k in ["allocation", "custody", "received_cents"] {
+        assert_eq!(first.get(k), late.get(k));
+    }
+    assert_ne!(
+        first
+            .get("comparison")
+            .unwrap()
+            .get("operating_difference_cents"),
+        late.get("comparison")
+            .unwrap()
+            .get("operating_difference_cents")
+    );
+    let legacy = compare(parse(&args("--schedule 300 1000 61 61")).unwrap()).unwrap();
+    for k in [
+        "guarded_difference_cents",
+        "operating_difference_cents",
+        "outcome",
+    ] {
+        assert_eq!(first.get("comparison").unwrap().get(k), legacy.get(k));
+    }
+}
+
+#[test]
+fn fleet_bound_applies_once_and_a_closure_can_strand_the_whole_cut() {
+    for (trucks, queue, sent) in [(43, 10, 3200), (43, 11, 2150), (0, 10, 0)] {
+        let report = run(&format!(
+            "{trucks} {queue} 0 1 A:301:1:1600:1 B:300:1:1600:1"
+        ));
+        let case = &rows(&report, "cases")[0];
+        assert_eq!(amount(case, "shipped_tonnes"), sent);
+        assert_eq!(amount(case, "stranded_tonnes"), 3200 - sent);
+    }
+    let report = run("43 10 0 2 A:100:5:3200:61");
+    let closed = &rows(&report, "cases")[1];
+    assert_eq!(amount(closed, "stranded_tonnes"), 3200);
+    assert_eq!(outcome(closed), "value_incomplete");
+}
+
+#[test]
+fn no_payment_is_invented_for_zero_netback_and_losses_do_not_ship() {
+    let report = run("43 10 0 2 A:20:10:500:61 B:19:10:3200:1 C:400:10:0:1");
+    let case = &rows(&report, "cases")[0];
+    assert_eq!(amount(case, "shipped_tonnes"), 500);
+    assert_eq!(amount(case, "received_cents"), 0);
+    assert_eq!(
+        rows(case.get("comparison").unwrap(), "sales")[0].get("paid_at"),
+        Some(&Value::Null)
+    );
+}
+
+#[test]
+fn malformed_or_ambiguous_bids_are_refused() {
+    for offers in [
+        "",
+        "A:1:1:1:1 A:1:2:3:4",
+        "A:2:1:1",
+        "A:2:1:1:1:1",
+        "A:0:1:2:open",
+        "A:2:0:1:1",
+        "A:1:2:-1:1",
+        "A:2:1:1:0",
+        "A:2:1:1:731",
+        "landing:2:1:1:1",
+        "A:1:1:1:1 B:1:1:1:1 C:1:1:1:1 D:1:1:1:1 E:1:1:1:1 F:1:1:1:1",
+    ] {
+        assert!(parse(&args(&format!("--mills 1 10 0 1 {offers}"))).is_none());
+    }
+    for shift in ["1 10 10001 1", "1 10 0 0", "-1 10 0 1", "1 -1 0 1"] {
+        assert!(parse(&args(&format!("--mills {shift} A:2:1:1:1"))).is_none());
+    }
+}

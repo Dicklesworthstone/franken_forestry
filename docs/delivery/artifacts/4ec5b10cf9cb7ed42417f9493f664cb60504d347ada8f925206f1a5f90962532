@@ -1,0 +1,113 @@
+ff-wp-08-w8c.14 Linked forecast registration evidence
+Implementation a67aa678925bddc4fad0f80e2de52db5df764787. Previous revision fa52449e4a84563d4f40cff5879633fc948a419b.
+sha256 648e5792806c007161c2a457e700e9e67bd24dda24a145f0ebbca330cf0e2794 README.md at a67aa678925bddc4fad0f80e2de52db5df764787
+sha256 f7e2b4d1b48a6eccf62d6845360ff526448569902c6295d34160ab19e4b70f35 crates/fforest-ledger/src/forecast_registry/eligibility.rs
+sha256 ed1600fe5ad9fc2de5bf83f3700f6a3997d6bb23c8cf0814e578212b76276cb6 crates/fforest-ledger/src/forecast_registry/mod.rs
+sha256 15cda789b345903a82d54d8d64966e1285baadaec4dae8740c83184dba90a268 crates/fforest-ledger/src/forecast_registry/tests.rs
+sha256 df2c3eb39a4f57e5e6d6d4de7086940f7f67ce4204a685447084578c1757244d crates/fforest-ledger/src/forecast_registry/snapshot_import.rs
+sha256 1405b9573f23c67022c98c026962f9e394f5ff2f907ac6c482b9cc3f649c576c crates/fforest-ledger/src/forecast_registry/verbs.rs
+sha256 775c65043f101df0747630c5ca8eb68e96022cc41e44a0abc714d8116a15e412 crates/fforest-ledger/CONTRACT.md
+sha256 91cd7f4d461d6b441382f1d5d8eb31aeae640f8bd73414bd6bd90c00d75ca9cb e2e/wp08_forecast_m0.sh
+sha256 dbab1c97350f48ecf422632dcbcdb3ac44df4d0395c39cfecbdf033aecc515cf e2e/wp08_witness_eligibility.sh
+Test comparison uses only crates/fforest-ledger/src/forecast_registry/tests.rs overlaid on fa52449e4a84563d4f40cff5879633fc948a419b. SHA-256 15cda789b345903a82d54d8d64966e1285baadaec4dae8740c83184dba90a268.
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ledger --lib -- bd282_link_ --test-threads 2 --nocapture
+RCH vmi1149989 job 30151538806621784 exit 101. Terminal ACK, sources and pair released, tree retired. Same-job recovery. Generated files prevented a per-file transfer receipt.
+1 target. 1 passed, 5 failed, 0 ignored, 0 measured, 365 filtered out.
+test result: FAILED. 1 passed; 5 failed; 0 ignored; 0 measured; 365 filtered out; finished in 0.84s
+test forecast_registry::tests::bd282_link_candidate_before_baseline_survives_reopen ... FAILED
+test forecast_registry::tests::bd282_link_forward_reuse_selects_current_occurrence_and_preserves_reply_order ... FAILED
+test forecast_registry::tests::bd282_link_ledger_follows_both_baselines_to_strict_sibling ... FAILED
+test forecast_registry::tests::bd282_link_repeated_baseline_does_not_join_separate_registrations ... ok
+test forecast_registry::tests::bd282_link_shared_baseline_enforces_strict_sibling_cut ... FAILED
+test forecast_registry::tests::bd282_link_unrelated_pairs_at_one_clock_keep_distinct_deadlines ... FAILED
+  left: Ineligible(Refusal { code: RefusalCode(225), retryable: false, retry_after_s: None, what: "UnanchoredForGate", where_: Locator("forecast.eligibility.incomplete_batch"), why: RegistryRef("registries/refusals.toml#FFOREST-REF-225"), stale_refs: [], fix_cmd: None, requires_input: [], fix_hint: "Provide the registered external anchor required by this gate.", alternatives: [], docs: DocAnchor("robot-docs#FFOREST-REF-225") })
+ right: Eligible
+  left: Ineligible(Refusal { code: RefusalCode(225), retryable: false, retry_after_s: None, what: "UnanchoredForGate", where_: Locator("forecast.eligibility.step_gate"), why: RegistryRef("registries/refusals.toml#FFOREST-REF-225"), stale_refs: [], fix_cmd: None, requires_input: [], fix_hint: "Provide the registered external anchor required by this gate.", alternatives: [], docs: DocAnchor("robot-docs#FFOREST-REF-225") })
+ right: Eligible
+  left: BatchEligibilityReport { eligibility: Eligible, witness: Some(WitnessDigest(Digest32([3, 15, 238, 62, 162, 173, 106, 189, 152, 174, 176, 186, 178, 230, 105, 75, 195, 17, 180, 25, 55, 114, 20, 106, 30, 59, 15, 177, 142, 94, 55, 49]))), witness_bounds: Some(TimeBounds { lo: ForestTime(1767225600000000), hi: ForestTime(1767225600000000), evidence: TimeEvidence { source: Witness, receipt: None } }) }
+ right: BatchEligibilityReport { eligibility: Ineligible(Refusal { code: RefusalCode(225), retryable: false, retry_after_s: None, what: "UnanchoredForGate", where_: Locator("forecast.eligibility.step_gate"), why: RegistryRef("registries/refusals.toml#FFOREST-REF-225"), stale_refs: [], fix_cmd: None, requires_input: [], fix_hint: "Provide the registered external anchor required by this gate.", alternatives: [], docs: DocAnchor("robot-docs#FFOREST-REF-225") }), witness: None, witness_bounds: Some(TimeBounds { lo: ForestTime(1767225600000000), hi: ForestTime(1767225600000000), evidence: TimeEvidence { source: Witness, receipt: None } }) }
+  left: Some("eligible")
+ right: Some("ineligible")
+  left: Ineligible(Refusal { code: RefusalCode(225), retryable: false, retry_after_s: None, what: "UnanchoredForGate", where_: Locator("forecast.eligibility.incomplete_batch"), why: RegistryRef("registries/refusals.toml#FFOREST-REF-225"), stale_refs: [], fix_cmd: None, requires_input: [], fix_hint: "Provide the registered external anchor required by this gate.", alternatives: [], docs: DocAnchor("robot-docs#FFOREST-REF-225") })
+ right: Eligible
+Ordinary records have no batch IDs. An ambiguous legacy forward reference follows the preceding copy. New writes place only ambiguous copies first.
+cargo clippy -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-cli -p fforest-ledger --all-targets --keep-going --no-deps -- -D warnings
+RCH vmi1167313 job 30151538806621782 exit 0. Terminal ACK, sources and pair released, tree retired.
+147 SHA-256 entries matched a67aa678925bddc4fad0f80e2de52db5df764787. Receipt root 755125960e3044a7ad38fa822587974a088061638aecdb76d41d51d0327ec3de.
+    Finished `dev` profile [unoptimized] target(s) in 5m 42s
+Static checks before closure.
+cargo run -j 1 --locked --config profile.dev.package.xtask.opt-level=0 --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","e2e/logs/tracker/ff-links-code.py"]' -p xtask -- check-close-reasons
+RCH ts1 job 30151538806621802 exit 0. Terminal ACK, sources and pair released, tree retired.
+History a67aa678925bddc4fad0f80e2de52db5df764787
+INDEX 3703 1120 missing 0 []
+XTASK artifacts 0
+XTASK close-reasons 0
+check-close-reasons: 719 rows, 100 closed: 100 pass, 0 failures; 619 open rows unchecked
+XTASK allowlist 0
+XTASK caps 0
+XTASK contracts 0
+XTASK crossings 0
+XTASK deny 0
+XTASK features 0
+XTASK formats 0
+XTASK generated 0
+XTASK layers 0
+XTASK licences 0
+XTASK names 0
+XTASK refusals 0
+XTASK registries 0
+XTASK runtime-ids 0
+XTASK stack 0
+XTASK verbs 0
+XTASK claims 0
+XTASK partners 0
+XTASK programs 0
+XTASK_SUMMARY 21 21 []
+Source receipt root aed9201f9faac7de25c5dfd4f7617d3cd8ba9479720b6dca1b939fa64e76f45d.
+python3 -IB -m unittest discover -s tools/week1 -k BootstrapInputsTests -v
+test_capture_to_frozen_forecasts_and_archive (test_capture.BootstrapInputsTests.test_capture_to_frozen_forecasts_and_archive) ... ok
+test_neither_consumer_treats_object_keys_as_receipts (test_capture.BootstrapInputsTests.test_neither_consumer_treats_object_keys_as_receipts) ... ok
+test_role_pending_terms_and_corrupt_store_never_export_partial_inputs (test_capture.BootstrapInputsTests.test_role_pending_terms_and_corrupt_store_never_export_partial_inputs) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 3.094s
+
+OK
+bash e2e/data_bootchain.sh against isolated frozen fixtures from a67aa678925bddc4fad0f80e2de52db5df764787.
+golden_write pass
+golden_verify pass
+neg_seq_gap pass
+neg_broken_prev pass
+neg_edited_line pass
+late_receipt pass
+info_files pass
+archive_drill pass
+no_prospective_spend pass
+daily_push pass
+archive_inputs pass
+Week-1 capture on a complete source export of a67aa678925bddc4fad0f80e2de52db5df764787. An earlier partial export omitted required files and the rate test exceeded its upper timing bound. No assertions changed.
+bash e2e/data_week1_capture.sh in loopback fixture mode
+manifest_parse pass
+capture_run pass
+identity pass
+rehash pass
+tamper pass
+pin_mismatch pass
+rerun_idempotent pass
+layout pass
+terms_change pass
+redirect_off_list pass
+role_check pass
+mirror_user_dry_run pass
+stall_timeout pass
+python3 -IB -m unittest discover -s tools/week1 -v
+Ran 90 tests in 64.272s
+
+OK
+Partial check only. The old version executed with six new tests. The repaired version passed Clippy and static checks. Pending native package tests, process checks and documentation tests. No live source, signature, gate or release qualification.
+Corrected suite command requested
+cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ledger -p fforest-cli --all-targets --no-fail-fast -- --test-threads 2 --skip labruntime::protocol_seeds_0_999 --nocapture
+RCH 30151538806621800 received terminal acknowledgment and released its sources. [RCH] remote vmi1153651 stopped [RCH-E330]: remote_build_disk_budget_exceeded: admission (growth 0 bytes, budget 42949672960 bytes, free 118375809024 bytes, protected 10737418240 bytes); free space cannot cover active build reservations and protected floor
+RCH 30151538806621839 received terminal acknowledgment and released its sources. [RCH] remote vmi1152480 stopped [RCH-E330]: remote_build_disk_budget_exceeded: admission (growth 0 bytes, budget 42949672960 bytes, free 80970838016 bytes, protected 10737418240 bytes); free space cannot cover active build reservations and protected floor
+RCH 30151538806621883 received terminal acknowledgment and released its sources. [RCH] remote vmi1152480 stopped [RCH-E330]: remote_build_disk_budget_exceeded: admission (growth 0 bytes, budget 42949672960 bytes, free 78003826688 bytes, protected 10737418240 bytes); free space cannot cover active build reservations and protected floor
+RCH 30151538806622100 received terminal acknowledgment and released its sources. [RCH] remote hz4 stopped [RCH-E330]: remote_build_disk_budget_exceeded: admission (growth 0 bytes, budget 42949672960 bytes, free 87416213504 bytes, protected 10737418240 bytes); free space cannot cover active build reservations and protected floor

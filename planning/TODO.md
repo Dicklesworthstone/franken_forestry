@@ -8,19 +8,48 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Reread the eligibility, registration and command paths at
   `fa52449`. Confirm zero ready work and zero cycles. Start
   **ff-wp-08-w8c.14** and check B3.
-- [ ] Reproduce a candidate registered before its baseline, shared
-  baseline deadlines and a link through a second baseline. Test
-  unrelated registrations and repeated IDs at the same ledger time.
+- [x] Reproduce the failures on `fa52449` with only the new tests.
+  Job `30151538806621784` reproduced five failures. The repeated
+  baseline in the original order passed. Recovery confirmed exit 101.
 - [x] Follow links from either end, preserving the first input cut,
   last covering sequence and original bootstrap receipt.
 - [x] Preserve reply order. Move a reused baseline ahead of its
   candidate on disk only when the reference would be ambiguous.
   Document how earlier records without batch IDs are read.
-- [ ] Reuse the captured journal across view, ledger and due reads.
-  Check reopening, repeated requests and unchanged heads.
-- [ ] Run the original and corrected tests, real command exercises,
-  package checks, strict lint, format and documentation checks.
-- [ ] Retain evidence, close on proof and verify artifact hashes,
+- [x] Use one captured prefix for eligibility in view, ledger and due
+  on `a67aa67`. Reuse linked verdicts within each command.
+- [x] Check the five edited Rust files for formatting in changed
+  lines and both command scripts with `bash -n`. Strict Clippy for
+  both packages passed in job `30151538806621782` with 147 hashes
+  verified against the commit.
+- [x] Run the three bootstrap input tests and eleven frozen chain
+  steps locally. Run the 21 static checks before closure on RCH.
+  Job `30151538806621802` verified all 100 prior close reasons with
+  all 1,120 static inputs present. The nine changed files, tracker
+  copy, runner and history bundle matched the transfer receipt.
+- [x] Check the complete Week-1 capture path with loopback fixtures.
+  A partial export missed files and the 10/s test exceeded 0.9 s
+  under load. The complete `a67aa67` export passed all 90 tests and
+  13 capture steps with the same assertions. No live publisher run.
+- [x] Fast-forward the local branches through `fa4a41c` to preserve
+  concurrent growth, market, gym and CLI work. Keep the forecast
+  comparison pinned to `a67aa67`.
+- [x] Retain [partial evidence](../docs/delivery/artifacts/4ec5b10cf9cb7ed42417f9493f664cb60504d347ada8f925206f1a5f90962532).
+  Verify 119 hashes and 718 unchanged prior issues. B3 found no
+  problems in 719 issues. There are no ready tasks or cycles.
+  The other 597 unfinished non-epics trace to BD-021, BD-115,
+  BD-444 or the owner's R6 decision.
+- [x] Reconcile package jobs `30151538806621800`, `30151538806621839`,
+  `30151538806621883` and `30151538806622100`. All four received
+  RCH-E330 before Cargo started and released their sources. Further
+  attempts encountered a busy worker or registry lock.
+- [ ] Exercise the repaired readers after reopening and on retries.
+  Check lane filtering, separate pairs, repeated IDs, changed order
+  with and without an intervening witness, and unchanged heads.
+- [ ] Complete the package suites, documentation tests and the
+  11 witness and 67 CLI checks. Verify terminal results and releases.
+- [ ] Keep **ff-wp-08-w8c.14** in progress until the corrected runs
+  pass. Retain results, close on proof, then recheck artifact hashes,
   static checks, graph and mirrors.
 
 ## Forecast eligibility on 2026-12-13

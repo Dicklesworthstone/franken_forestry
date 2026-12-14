@@ -16,8 +16,9 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > The [cruise comparison](#how-often-does-harvesting-beat-holding) follows the same
 > possible forests through both decisions and measures how often each earns more.
 > It also shows [which sawlog offer changes the decision](#what-sawlog-offer-would-change-the-decision).
-> You can also [price a volume check](#what-is-a-volume-check-worth-before-harvest)
-> by asking how often its result would change that decision and at what gain.
+> You can [price a volume check](#what-is-a-volume-check-worth-before-harvest)
+> and decide [when a second check is worth buying](#when-should-i-buy-a-second-volume-check)
+> within a fixed budget per acre.
 > The [property comparison](#how-does-thinning-compare-with-holding-across-the-property)
 > applies those prices across all mapped stands and reports the difference in total cents.
 > Several commands write to the store. The [episode value example](crates/fforest-cli/examples/episode_value.rs)
@@ -1709,6 +1710,43 @@ All growth boundaries in this example fall within the supplied limits.
 The error rates, prices and growth assumptions remain hypothetical.
 The check has no delay, does not change the forest and writes nothing
 to the store.
+
+### When should I buy a second volume check?
+
+Use the [stocked stand and terms](#what-is-a-volume-check-worth-before-harvest)
+above. Both checks ask whether the stand has at least 1,000 ft³ of sawlogs
+per acre. The $1 screen has 95% sensitivity and 70% specificity. The $16
+check is assumed to be perfectly accurate. The owner can spend up to $17
+per acre, even on the most expensive outcome.
+
+```bash
+store=./sim-stocked
+harvest=$(jq -r .harvest "$store/regimes.json")
+hold=$(jq -r .hold "$store/regimes.json")
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --compare-posterior "$store" sim-terms.json --stand S1 2y "$harvest" "$hold" \
+  --check-budget 1700 \
+  --check-volume Sawlog 1000 950000 700000 100 \
+  --check-volume Sawlog 1000 1000000 1000000 1600 \
+  | jq '.comparison.volume_plan | .best_policies as $best |
+        .policies[] | select(.policy as $p | $best | index($p))'
+```
+
+**Screen first and pay for confirmation only after a positive screen.**
+Hold after a negative screen. Otherwise harvest only if the second check
+confirms the first. The screen comes back positive 62.5% of the time.
+The expected fee is $1 + 0.625 × $16 = **$11 per acre**. The expected gain
+after fees is **$34.47 per acre** over holding without measurements.
+
+Reduce the budget by one cent to `1699`. The screen followed by
+confirmation could cost $17, so it no longer fits. Buying just the $16
+check now wins, with a net gain of $31.86 per acre.
+
+Remove the `jq` filter to see all eight policies, including skipped
+checks, unaffordable policies and ties. The two tests can observe
+different products or thresholds. The model assumes immediate results
+and independent errors given the underlying stand. It uses the same
+possible stand for both tests, so their results can still be correlated.
 
 ### What sawlog offer would change the decision?
 

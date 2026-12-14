@@ -50,12 +50,25 @@ done only with evidence: a commit, test output or bead close. When the list is e
   expected net gain for selection and show equivalent policies.
 - [x] Return the chosen prescription, conditional mean and outcome
   probability at every leaf. Expose all costs and the information ceiling.
-- [ ] Preserve fixed, range and single-check modes. Add CLI help,
+- [x] Preserve fixed, range and single-check modes. Add CLI help,
   parsing, error handling, tests and a reproducible stocked example.
-- [ ] Test P1–P3 finite values, redundancy, perfect and random signals,
+- [x] Test P1–P3 finite values, redundancy, perfect and random signals,
   unreachable results, tiny differences, costs and invalid inputs.
-- [ ] Recalculate from the executable, compare with legacy output, check
+- [x] Recalculate from the executable, compare with legacy output, check
   store files, run lint, tests and static checks. Close with evidence.
+- [x] On `35d3ca3`, jobs `30152259505490837` and `30152259505490828`
+  passed strict Clippy, 723 market, 179 CLI and 462 gym tests, including
+  all 1,360 prior test names and four additions. All 17 repeats passed.
+  Static checks passed 21/21. Both jobs acknowledged and released.
+- [x] Recompute all eight policies for nine decisions. Match the single
+  check and fixed reports, all 3,650 quotes across ten ranges and all
+  nine malformed input refusals. Confirm unchanged store hashes.
+  At $17, screen then confirm positives for $34.47 per acre net. At
+  $16.99, buy confirmation alone for $31.86. See the
+  [worked example](../README.md#when-should-i-buy-a-second-volume-check)
+  and [retained proof](../docs/delivery/artifacts/8bc8d78caab92e228c463316a5aaab4b832a52bc953f1ca29dfecdcf34487551).
+- [x] Close .30. All 130 artifact hashes and 731 B3 rows checked.
+  No independent verifier, calibrated field, M2 or BD-887 claim.
 
 ## At what price does a cruise-based decision change? 2026-12-14
 

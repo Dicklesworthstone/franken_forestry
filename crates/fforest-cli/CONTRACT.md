@@ -206,6 +206,15 @@ quantity per path and a `volume_check` summary. Example generation with
 `--with-regimes --stocked` changes the two hypothetical opening densities
 to 100 and 120 trees per acre. It preserves the growth validity limits.
 
+With `--check-budget CENTS_AC` and two `--check-volume` arguments, the
+example reports `volume_plan` and the two opening volumes in argument
+order on each path. The two errors are independent conditional on the
+opening. Each check is available once with immediate results. The
+budget applies to the largest fee on any reachable outcome. The report
+includes all eight policies, their expected fees and gains, the decisions
+given each observable result, and all affordable maximizers before
+rounding. Neither option changes the stored inventory.
+
 Only `vol` includes `by_product`. It has one row per compiler product
 in `PRODUCTS` order, including zeros. A row carries `product` and
 `value` in ft³/ac. The complete ownership measurement also carries

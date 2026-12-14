@@ -108,7 +108,7 @@ pub(super) fn distribution(
         let term = weight.mul(&WideInt::from_i128(*cents), work)?;
         weighted = weighted.add(&term, work)?;
     }
-    let mean = WideFrac::new(weighted, total.clone(), work)?.round(RoundingRule::HalfEven, work)?;
+    let mean = rounded(&weighted, total, work)?;
     atoms.sort_unstable_by_key(|a| a.0);
     let mut cumulative = WideInt::from_u128(0);
     let mut iter = atoms.iter();
@@ -126,4 +126,71 @@ pub(super) fn distribution(
         *mark = current;
     }
     Ok((mean, marks))
+}
+
+/// Half-even on a signed weighted sum over positive mass. All masses share
+/// the binary64 subnormal unit. Reducing every fraction by GCD before a
+/// one-time rounding can exhaust the budget on those thousand-bit factors.
+/// Core division gives the exact signed quotient and remainder in one pass.
+pub(super) fn rounded(n: &WideInt, d: &WideInt, work: &mut WorkBudget) -> Result<i128, DcfError> {
+    if d.is_negative() || d.is_zero() {
+        return Err(invalid(218, "expected positive probability mass"));
+    }
+    let (q, rem) = n.div_rem(d, work)?;
+    let q = q.to_i128()?;
+    let half = rem.abs().shl(1, work)?.cmp(d, work)?;
+    if half.is_gt() || (half.is_eq() && q % 2 != 0) {
+        q.checked_add(if n.is_negative() { -1 } else { 1 })
+            .ok_or_else(|| invalid(242, "rounded posterior mean overflow"))
+    } else {
+        Ok(q)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unreduced_posterior_mass_matches_core_half_even() {
+        let mut work = WorkBudget::default();
+        for n in [
+            i128::MIN,
+            -11,
+            -10,
+            -9,
+            -7,
+            -5,
+            -3,
+            -1,
+            0,
+            1,
+            3,
+            5,
+            7,
+            9,
+            10,
+            11,
+            i128::MAX,
+        ] {
+            for d in [1, 2, 3, 4, 7, 10] {
+                let num = WideInt::from_i128(n);
+                let den = WideInt::from_i128(d);
+                let expected = WideFrac::new(num.clone(), den.clone(), &mut work)
+                    .unwrap()
+                    .round(RoundingRule::HalfEven, &mut work)
+                    .unwrap();
+                let scaled_num = num.shl(1074, &mut work).unwrap();
+                let scaled_den = den.shl(1074, &mut work).unwrap();
+                assert_eq!(
+                    rounded(&scaled_num, &scaled_den, &mut work).unwrap(),
+                    expected
+                );
+            }
+        }
+        let one = WideInt::from_i128(1);
+        for d in [0, -1] {
+            assert!(rounded(&one, &WideInt::from_i128(d), &mut work).is_err());
+        }
+    }
 }

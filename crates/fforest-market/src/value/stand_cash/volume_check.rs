@@ -5,6 +5,7 @@ use super::*;
 use crate::regime::compile::PosteriorRegimeProjection;
 use fforest_core::money::wide::WideInt;
 use fforest_growth::state::StepWitness;
+use posterior::rounded;
 use std::cmp::Ordering;
 
 const PPM: u32 = 1_000_000;
@@ -39,10 +40,6 @@ struct Losses {
     mass: WideInt,
     a: WideInt,
     b: WideInt,
-}
-
-fn rounded(n: &WideInt, d: &WideInt, work: &mut WorkBudget) -> Result<i128, DcfError> {
-    Ok(WideFrac::new(n.clone(), d.clone(), work)?.round(RoundingRule::HalfEven, work)?)
 }
 
 impl Losses {

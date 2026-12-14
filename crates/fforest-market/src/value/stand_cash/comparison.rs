@@ -2,7 +2,7 @@
 use super::*;
 use crate::regime::compile::{PosteriorRegimeProjection, WeightedRegimeColumn, slab_product_vec};
 use fforest_core::money::wide::WideInt;
-use posterior::{conditional, distribution, mass};
+use posterior::{conditional, distribution, mass, rounded};
 use volume_check::Trial;
 
 /// One scenario for the entire roster. Each path gets its own closing stock mark.
@@ -223,10 +223,7 @@ pub(super) fn compare(
     }
     let mut ppm = |n: &WideInt| -> Result<Value, DcfError> {
         let scaled = n.mul(&WideInt::from_u128(1_000_000), &mut work)?;
-        Ok(Value::Int(
-            WideFrac::new(scaled, total.clone(), &mut work)?
-                .round(RoundingRule::HalfEven, &mut work)?,
-        ))
+        Ok(Value::Int(rounded(&scaled, &total, &mut work)?))
     };
     let report = [
         ("unit", Value::str("USD cents/ac")),

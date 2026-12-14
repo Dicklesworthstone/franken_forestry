@@ -3,7 +3,8 @@
 //! mill deliveries nor observations of realized revenue.
 mod harvest;
 pub use harvest::{
-    FlowCheck, HarvestAllocation, HarvestLimits, HarvestPlan, HarvestSelection, ProductFlow, plan_mapped,
+    CapacityBand, FlowCheck, HarvestAllocation, HarvestLimits, HarvestPlan, HarvestSelection,
+    ProductFlow, capacity_bands, plan_mapped,
 };
 
 use super::{CashBasis, CashDenominator, ValuationError, dcf::*};

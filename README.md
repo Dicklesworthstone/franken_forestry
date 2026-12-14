@@ -1201,6 +1201,35 @@ that exceeds its work limit returns an error. This fixed-price Sim
 calculation covers only the two offered prescriptions per stand. It
 doesn't check adjacency rules, truck availability or operating authority.
 
+### How much additional harvest capacity is worth paying for?
+
+Use `--capacity-range-ft3 LOW HIGH` to see every change in the selected
+plan over integer capacities. This example doubles harvest quotes while
+keeping closing timber prices and all costs fixed.
+
+```bash
+jq -cS '.cents_per_ccf |= with_entries(.value *= 2)' "$terms" > higher.json
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --compare-ownership ./sim-ownership higher.json 2y "$a" "$b" \
+  --capacity-range-ft3 0 1000 | jq '.capacity_range'
+```
+
+| Annual limit in ft³ | S1 | S2 | Present value |
+|---|---|---|---:|
+| 0–216 | Hold | Hold | $1,214.16 |
+| 217–665 | Thin | Hold | $1,295.91 |
+| 666–881 | Hold | Thin | $1,643.06 |
+| 882–1,000 | Thin | Thin | $1,724.81 |
+
+At 300 ft³, raising capacity to 500 ft³ adds no value under these
+assumptions. At 666 ft³ the preferred treatment switches from S1 to S2,
+adding $347.15. At 882 ft³ both fit, adding another $81.75 before the
+cost of additional capacity. These are whole-property present values over two years.
+The planner prices the columns once, then finds the lowest integer limit
+that still accommodates each winning schedule. All product bands remain
+in force. An infeasible interval has no assignments and a null value.
+The detailed `harvest_plan` describes the upper endpoint.
+
 ### Open a Sim stand from a measured cruise
 
 You can use the same tally for `inventory show`, `growth project` and `regime compile`.

@@ -924,6 +924,61 @@ fn mapped_schedule_respects_exact_areas_timing_and_product_floors() {
         .is_err()
     );
 
+    let frontier = |cap, low, products, nodes| {
+        let pairs = [
+            MappedPair {
+                area: ExactQty::new(9_000_000, 4, UNIT_SQUARE_METRE),
+                a: &a,
+                b: &b,
+                terms: &terms,
+                stock: &ab,
+            },
+            MappedPair {
+                area: ExactQty::new(14_000_000, 4, UNIT_SQUARE_METRE),
+                a: &c,
+                b: &d,
+                terms: &second,
+                stock: &cd,
+            },
+        ];
+        capacity_bands(
+            &pairs,
+            &HarvestLimits {
+                annual_capacity_ft3: cap,
+                products,
+            },
+            low,
+            nodes,
+        )
+    };
+    let (high, bands) = frontier(u64::MAX, 0, vec![], 200).unwrap();
+    assert_eq!(
+        bands
+            .iter()
+            .map(|v| (v.first_ft3, v.last_ft3))
+            .collect::<Vec<_>>(),
+        [(0, 22), (23, 34), (35, 56), (57, u64::MAX)]
+    );
+    assert_eq!(high.selected.unwrap().assignments, bands[3].assignments);
+    for interval in &bands {
+        for cap in [interval.first_ft3, interval.last_ft3] {
+            let exact = run(&c, cap, vec![], 100).unwrap().selected.unwrap();
+            assert_eq!(interval.pv_cents, Some(exact.allocation.pv_cents));
+            assert_eq!(interval.assignments, exact.assignments);
+        }
+    }
+    let (_, restricted) = frontier(90, 10, vec![band], 100).unwrap();
+    assert_eq!(restricted.len(), 2);
+    assert_eq!((restricted[0].first_ft3, restricted[0].last_ft3), (10, 22));
+    assert!(restricted[0].pv_cents.is_none());
+    assert_eq!((restricted[1].first_ft3, restricted[1].last_ft3), (23, 90));
+    assert_eq!(restricted[1].assignments, bands[1].assignments);
+    assert!(frontier(50, 51, vec![], 100).is_err());
+    // The upper endpoint needs no branching, but a tighter cap does.
+    assert!(frontier(57, 0, vec![], 0).is_err());
+    let (_, point) = frontier(57, 57, vec![], 0).unwrap();
+    assert_eq!(point.len(), 1);
+    assert_eq!((point[0].first_ft3, point[0].last_ft3), (57, 57));
     // Moving the second removal one year later permits both treatments
     // under the same annual limit and must move the actual payment too.
     c.events.last_mut().unwrap().at = at(2027);

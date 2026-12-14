@@ -20,7 +20,7 @@ fn execute(args: &[String]) -> Result<(), String> {
        forest_stand --value STORE TERMS.json [RANGE] [COL-A COL-B]
        forest_stand --inventory-value STORE QUOTES.json [--stand ID]
        forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B [RANGE]
-       forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B --annual-cap-ft3 N [--flow-ft3 YEAR PRODUCT MIN MAX]...
+       forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B (--annual-cap-ft3 N|--capacity-range-ft3 LOW HIGH) [--flow-ft3 YEAR PRODUCT MIN MAX]...
        RANGE = (--price-range|--stock-price-range|--shared-price-range) PRODUCT LOW_CENTS HIGH_CENTS";
     if matches!(args, [flag] if matches!(flag.as_str(), "--help" | "-h")) {
         println!("{usage}");
@@ -405,7 +405,10 @@ fn compare_live_ownership_reproduces_saved_stand_and_reverses() {
     let impossible = run(&limited).unwrap();
     let plan = impossible.get("harvest_plan").unwrap();
     assert_eq!(plan.get("selected"), Some(&Value::Null));
-    assert_eq!(plan.get("status"), Some(&Value::str("infeasible_for_offered_pairs")));
+    assert_eq!(
+        plan.get("status"),
+        Some(&Value::str("infeasible_for_offered_pairs"))
+    );
     assert!(run(&limited[..limited.len() - 1]).is_err());
     limited[4] = "-1".into();
     assert!(run(&limited).is_err());
@@ -446,6 +449,32 @@ fn compare_live_ownership_reproduces_saved_stand_and_reverses() {
         sweep[5] = "12001".into();
         assert!(run(&sweep).is_err());
     }
+    let mut trial = args.to_vec();
+    trial.extend(["--capacity-range-ft3", "0", "1000"].map(str::to_owned));
+    let higher = include_str!("stock_terms.json")
+        .replacen("\"ChipNSaw\":4500", "\"ChipNSaw\":9000", 1)
+        .replacen("\"Sawlog\":6500", "\"Sawlog\":13000", 1)
+        .replacen("\"Pulpwood\":1800", "\"Pulpwood\":3600", 1);
+    fs::write(&file, higher).unwrap();
+    let report = run(&trial).unwrap();
+    let bands = report.get("capacity_range").unwrap().as_array().unwrap();
+    assert_eq!(bands.len(), 4);
+    for (band, (first, last, pv)) in bands.iter().zip([
+        (0_u64, 216_u64, 121416_i128),
+        (217, 665, 129591),
+        (666, 881, 164306),
+        (882, 1000, 172481),
+    ]) {
+        assert_eq!(band.get("first_ft3"), Some(&first.to_value()));
+        assert_eq!(band.get("last_ft3"), Some(&last.to_value()));
+        assert_eq!(band.get("pv_cents"), Some(&pv.to_value()));
+    }
+    let mix = bands[1].get("assignments").unwrap().as_array().unwrap();
+    assert_eq!(mix[0].get("regime"), Some(&Value::str(&args[1])));
+    assert_eq!(mix[1].get("regime"), Some(&Value::str(&args[2])));
+    let switched = bands[2].get("assignments").unwrap().as_array().unwrap();
+    assert_eq!(switched[0].get("regime"), Some(&Value::str(&args[2])));
+    assert_eq!(switched[1].get("regime"), Some(&Value::str(&args[1])));
     assert!(run(&args[..2]).is_err());
     args[0] = "0y".into();
     assert!(run(&args).is_err());

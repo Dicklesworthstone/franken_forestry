@@ -276,6 +276,14 @@ at each boundary. Product floors and ceilings apply to the same unrounded
 quantities. The winning ownership DCF rounds once to nominal USD cents.
 An infeasible pair set has no selection. A resource refusal yields no optimum.
 
+`capacity_bands` keeps all product limits fixed, solves the largest
+remaining cap and computes the ceiling of the maximum exact withdrawal
+of that winner. Its assignment is optimal through that lower endpoint
+because all tighter feasible sets are subsets of the first. Deterministic
+tie order is independent of capacity. One node budget and one arithmetic
+budget cover the entire search, up to 256 bands. Exhaustion withholds
+the whole range.
+
 `stand_cash::value_opening` marks one simulated opening at supplied
 nominal USD cents per CCF. The caller verifies the common cut and complete,
 disjoint ownership before passing mapped stands in ID order. The single

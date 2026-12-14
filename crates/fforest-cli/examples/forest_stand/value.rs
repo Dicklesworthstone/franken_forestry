@@ -10,10 +10,10 @@ use fforest_core::{
 use fforest_growth::state::{PRODUCTS, ProductVec};
 use fforest_landbase::UNIT_SQUARE_METRE;
 use fforest_market::value::stand_cash::{
-    HarvestAllocation, HarvestLimits, HarvestPlan, ProductFlow, plan_mapped,
-    AnnualCarry, MappedPair, MappedQuote, OpeningStock, StandPath, StandPricePoint, StandTerms,
-    StandValue, StockMarks, compare_mapped, mapped_price_bands, stand_price_bands, value_opening,
-    value_stand_pair,
+    AnnualCarry, HarvestAllocation, HarvestLimits, HarvestPlan, MappedPair, MappedQuote,
+    OpeningStock, ProductFlow, StandPath, StandPricePoint, StandTerms, StandValue, StockMarks,
+    capacity_bands, compare_mapped, mapped_price_bands, plan_mapped, stand_price_bands,
+    value_opening, value_stand_pair,
 };
 use std::cmp::Ordering;
 
@@ -313,18 +313,16 @@ fn from_projection(
     })
 }
 
-fn harvest_limits(args: &[String]) -> Result<HarvestLimits, String> {
-    let [flag, capacity, tail @ ..] = args else {
-        return Err("expected --annual-cap-ft3 CUBIC_FEET".into());
-    };
-    if flag != "--annual-cap-ft3" {
-        return Err("expected --annual-cap-ft3 CUBIC_FEET".into());
-    }
+fn harvest_limits(args: &[String]) -> Result<(HarvestLimits, Option<u64>), String> {
     let cubic = |v: &str| {
         v.parse::<u64>()
             .map_err(|_| format!("invalid whole cubic feet {v}"))
     };
-    let mut rest = tail;
+    let (low, capacity, mut rest) = match args {
+        [flag, n, rest @ ..] if flag == "--annual-cap-ft3" => (None, n, rest),
+        [flag, lo, hi, rest @ ..] if flag == "--capacity-range-ft3" => (Some(cubic(lo)?), hi, rest),
+        _ => return Err("expected --annual-cap-ft3 N or --capacity-range-ft3 LOW HIGH".into()),
+    };
     let mut products = Vec::new();
     while !rest.is_empty() {
         let [flag, year, product, min, max, remaining @ ..] = rest else {
@@ -341,10 +339,28 @@ fn harvest_limits(args: &[String]) -> Result<HarvestLimits, String> {
         });
         rest = remaining;
     }
-    Ok(HarvestLimits {
-        annual_capacity_ft3: cubic(capacity)?,
-        products,
-    })
+    Ok((
+        HarvestLimits {
+            annual_capacity_ft3: cubic(capacity)?,
+            products,
+        },
+        low,
+    ))
+}
+
+fn schedule_assignments(choices: &[(StandId, RegimeId, Digest32)]) -> Value {
+    Value::Array(
+        choices
+            .iter()
+            .map(|(stand, regime, column)| {
+                obj([
+                    ("stand", stand.to_value()),
+                    ("regime", regime.to_value()),
+                    ("column", column.to_value()),
+                ])
+            })
+            .collect(),
+    )
 }
 
 fn plan_report(plan: &HarvestPlan) -> Result<Value, String> {
@@ -386,24 +402,13 @@ fn plan_report(plan: &HarvestPlan) -> Result<Value, String> {
             .map(Value::Array)
     };
     let selected = if let Some(s) = &plan.selected {
-        let assignments = s
-            .assignments
-            .iter()
-            .map(|(stand, regime, column)| {
-                obj([
-                    ("stand", stand.to_value()),
-                    ("regime", regime.to_value()),
-                    ("column", column.to_value()),
-                ])
-            })
-            .collect();
         let method = match s.method {
             Method::Independent => "independent",
             Method::ExactSearch => "exact_search",
         };
         obj([
             ("method", Value::str(method)),
-            ("assignments", Value::Array(assignments)),
+            ("assignments", schedule_assignments(&s.assignments)),
             ("pv_cents", s.allocation.pv_cents.to_value()),
             ("flows", flows(&s.allocation)?),
         ])
@@ -432,7 +437,9 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
     let [horizon, regime_a, regime_b, options @ ..] = args else {
         return Err("expected HORIZON REGIME_A REGIME_B".into());
     };
-    let scheduling = options.first().is_some_and(|s| s == "--annual-cap-ft3");
+    let scheduling = options
+        .first()
+        .is_some_and(|s| matches!(s.as_str(), "--annual-cap-ft3" | "--capacity-range-ft3"));
     let limits = scheduling.then(|| harvest_limits(options)).transpose()?;
     let (range, extra) = parse_range(if scheduling { &[] } else { options })?;
     if !extra.is_empty() {
@@ -514,8 +521,26 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
         })
         .collect();
     let mut fields = Vec::new();
-    let result = if let Some(limits) = limits {
-        let plan = plan_mapped(&pairs, &limits, 100_000).map_err(|e| e.to_string())?;
+    let result = if let Some((limits, low)) = limits {
+        let plan = if let Some(low) = low {
+            let (plan, bands) =
+                capacity_bands(&pairs, &limits, low, 100_000).map_err(|e| e.to_string())?;
+            let intervals = bands
+                .iter()
+                .map(|band| {
+                    obj([
+                        ("first_ft3", band.first_ft3.to_value()),
+                        ("last_ft3", band.last_ft3.to_value()),
+                        ("pv_cents", band.pv_cents.to_value()),
+                        ("assignments", schedule_assignments(&band.assignments)),
+                    ])
+                })
+                .collect();
+            fields.push(("capacity_range", Value::Array(intervals)));
+            plan
+        } else {
+            plan_mapped(&pairs, &limits, 100_000).map_err(|e| e.to_string())?
+        };
         fields.push(("harvest_plan", plan_report(&plan)?));
         plan.comparison
     } else if let Some(range) = range {

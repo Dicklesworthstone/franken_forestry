@@ -62,6 +62,16 @@ fn search_error(e: SearchError) -> DcfError {
     }
 }
 
+/// A contiguous range of integer annual capacities with one winning
+/// assignment. An empty assignment and absent value mark infeasibility.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CapacityBand {
+    pub first_ft3: u64,
+    pub last_ft3: u64,
+    pub pv_cents: Option<i128>,
+    pub assignments: Vec<(StandId, RegimeId, Digest32)>,
+}
+
 /// Maximize exact pre-rounding DCF over the two projections per stand.
 /// Verify both uniform plans separately. Every boundary uses its own original
 /// physical removals, including zero-priced products. The area conversion
@@ -71,6 +81,24 @@ pub fn plan_mapped(
     limits: &HarvestLimits,
     max_nodes: u64,
 ) -> Result<HarvestPlan, DcfError> {
+    capacity_bands(pairs, limits, limits.annual_capacity_ft3, max_nodes).map(|(plan, _)| plan)
+}
+
+/// Solve the inclusive range from `low` to the declared annual capacity.
+/// The first result is the full plan at the upper endpoint. Product limits
+/// never move. A winning selection remains feasible down to the ceiling
+/// of its peak withdrawal. Throughout this interval, removing competitors
+/// cannot displace it, since even tie order is independent of the cap.
+/// Thus each solve emits one entire band. Price the columns only once.
+pub fn capacity_bands(
+    pairs: &[MappedPair<'_>],
+    limits: &HarvestLimits,
+    low: u64,
+    max_nodes: u64,
+) -> Result<(HarvestPlan, Vec<CapacityBand>), DcfError> {
+    if low > limits.annual_capacity_ft3 {
+        return Err(invalid(110, "reversed harvest capacity range"));
+    }
     let first = pairs
         .first()
         .ok_or_else(|| invalid(110, "no mapped stands"))?;
@@ -134,7 +162,7 @@ pub fn plan_mapped(
             alternatives: [column(pair.a, &values[0])?, column(pair.b, &values[1])?],
         });
     }
-    let bands: Vec<_> = rows
+    let mut bands: Vec<_> = rows
         .iter()
         .map(|&(_, _, _, min, max)| Band {
             minimum: WideFrac::integer(i128::from(min)),
@@ -153,11 +181,71 @@ pub fn plan_mapped(
     let all_a_feasible = uniform(0)?;
     let all_b_feasible = uniform(1)?;
     let report = problem.solve(max_nodes, &mut work).map_err(search_error)?;
+    let cents = |value: &WideFrac, work: &mut WorkBudget| -> Result<i128, DcfError> {
+        Ok(value
+            .mul(&WideFrac::integer(100), work)?
+            .round(RoundingRule::HalfEven, work)?)
+    };
+    let assign = |selected: &[Digest32]| -> Vec<_> {
+        pairs
+            .iter()
+            .zip(selected)
+            .map(|(p, &id)| {
+                let arm = if p.a.column == id { p.a } else { p.b };
+                (arm.belief.stand.clone(), arm.regime, id)
+            })
+            .collect()
+    };
+    let mut intervals = Vec::new();
+    let mut last = limits.annual_capacity_ft3;
+    let mut visited = report.visited;
+    // The first solve also supplies the detailed upper-endpoint report.
+    let mut winner = report.optimum.as_ref().map(std::borrow::Cow::Borrowed);
+    loop {
+        if intervals.len() == 256 || (intervals.len() + 1) * pairs.len() > 262_144 {
+            return Err(invalid(242, "too many capacity bands, narrow the range"));
+        }
+        let mut first = low;
+        let (pv_cents, assignments) = if let Some(solution) = &winner {
+            for total in &solution.checked.totals[..times.len()] {
+                let need = u64::try_from(total.round(RoundingRule::Ceiling, &mut work)?)
+                    .map_err(|_| invalid(218, "invalid peak harvest"))?;
+                first = first.max(need);
+            }
+            (
+                Some(cents(&solution.checked.value, &mut work)?),
+                assign(&solution.selected),
+            )
+        } else {
+            // No plan at this cap implies none at any tighter cap.
+            (None, Vec::new())
+        };
+        if first > last {
+            return Err(invalid(218, "selected plan exceeds capacity"));
+        }
+        intervals.push(CapacityBand {
+            first_ft3: first,
+            last_ft3: last,
+            pv_cents,
+            assignments,
+        });
+        if first == low {
+            break;
+        }
+        last = first - 1;
+        for row in &mut bands[..times.len()] {
+            row.maximum = WideFrac::integer(i128::from(last));
+        }
+        let tighter = Selection::new(&choices, &bands, &mut work)
+            .map_err(search_error)?
+            .solve(max_nodes - visited, &mut work)
+            .map_err(search_error)?;
+        visited += tighter.visited;
+        winner = tighter.optimum.map(std::borrow::Cow::Owned);
+    }
+    intervals.reverse();
     let mut allocation = |check: RowCheck| -> Result<HarvestAllocation, DcfError> {
-        let pv_cents = check
-            .value
-            .mul(&WideFrac::integer(100), &mut work)?
-            .round(RoundingRule::HalfEven, &mut work)?;
+        let pv_cents = cents(&check.value, &mut work)?;
         let flows = rows
             .iter()
             .zip(check.totals)
@@ -178,14 +266,7 @@ pub fn plan_mapped(
     };
     let independent = allocation(report.independent)?;
     let selected = if let Some(best) = report.optimum {
-        let assignments = pairs
-            .iter()
-            .zip(best.selected)
-            .map(|(p, id)| {
-                let arm = if p.a.column == id { p.a } else { p.b };
-                (arm.belief.stand.clone(), arm.regime, id)
-            })
-            .collect();
+        let assignments = assign(&best.selected);
         Some(HarvestSelection {
             method: best.method,
             assignments,
@@ -194,12 +275,15 @@ pub fn plan_mapped(
     } else {
         None
     };
-    Ok(HarvestPlan {
-        comparison,
-        independent,
-        all_a_feasible,
-        all_b_feasible,
-        search_nodes: report.visited,
-        selected,
-    })
+    Ok((
+        HarvestPlan {
+            comparison,
+            independent,
+            all_a_feasible,
+            all_b_feasible,
+            search_nodes: report.visited,
+            selected,
+        },
+        intervals,
+    ))
 }

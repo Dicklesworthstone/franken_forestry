@@ -153,6 +153,11 @@ unconstrained upper bound and flow checks, and the chosen columns and
 checked flows when feasible. A limit error withholds the schedule.
 Price sweeps and fixed-price scheduling are separate modes.
 
+`--capacity-range-ft3 LOW HIGH` returns inclusive whole-ft³ intervals in
+increasing order. Each entry retains the selected stands, column IDs and
+ownership value or an explicit gap for an infeasible interval. The full
+schedule at HIGH remains in `harvest_plan`.
+
 After the two regime IDs, `--price-range` varies the harvest price,
 `--stock-price-range` varies the closing price and `--shared-price-range`
 applies one price to both. Each takes a product and inclusive lower and

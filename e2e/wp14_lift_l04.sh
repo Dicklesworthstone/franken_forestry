@@ -3,8 +3,8 @@
 # fforest-verify::monitors::eproc). On the real tree: the row's fields (lib.rs excluding 506-842), the seven patch
 # digests, `xtask check-lifts` (exit 0, L-04 `verified` from FF-SIM-00's RemoteRef, its L-04/origin_generator
 # results row met), each file's rebuilt header, the excluded lines' absence from the lib.rs target, and
-# `cargo metadata` listing no FrankenSim (fs-*) package. On fixture trees under target/e2e/lift/ (two-member
-# workspaces, fforest-core and fforest-verify, re-headered for a file:// fixture origin carrying the real origin bytes):
+# `cargo metadata` listing no FrankenSim (fs-*) package. On fixture trees under target/e2e/lift/ (locked main
+# workspace, L-04 re-headered for a file:// fixture origin carrying the real origin bytes):
 # the clean replay with the real golden run once, nine planted copies refusing FFOREST-REF-519 (exit 8: an excluded
 # line kept by the removal patch, a path rewrite no patch declares, a hardening.rs byte, an altered blob for each of the
 # three files, a header `Excluded:` edit, a short origin path), an Unverified pin replayed with --origin (candidate) and

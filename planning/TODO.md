@@ -97,8 +97,23 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [ ] Check all three GateRecordIds, each omission, repeat behavior,
   drift ordering and refusal controls. Verify milestone mismatch
   still refuses. Retain evidence and close on passing results.
-- [ ] Retry static checks after the hz4 queue timeout on `9cc3839`.
+- [x] Retry static checks after the hz4 queue timeout on `9cc3839`.
+  Job `30152259505491014` passed 21/21 on `433bea2` with release.
+  The queued full CI retry on `9cc3839` also expired before admission.
   No local fallback.
+
+## Build the original lift cases on current sources
+
+- [x] Start **ff-wp-00-a5b.11**. Trace the L-04 failure to a missing
+  claim manifest and an obsolete hand-written lockfile. Trace the L-03
+  fixture's missing inputs to six multiline assurance record embeds.
+- [x] Handle whitespace before the path and keep the existing core
+  test build. Use the locked main workspace for the verifier, applying
+  all fixture patches after copying the sources.
+- [ ] Exercise all five M0 cases, the three Random123 vectors, replay,
+  Bernoulli, drift and unverified-pin cases. Keep L-05 separate.
+- [ ] Recheck static gates and B3. Bind the actual test results to
+  their inputs, archive evidence and verify closure.
 
 ## Growth recovery runtime on 2026-12-14
 

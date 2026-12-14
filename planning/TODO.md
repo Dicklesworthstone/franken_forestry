@@ -69,6 +69,24 @@ done only with evidence: a commit, test output or bead close. When the list is e
   without fail-fast. Check the live toolchain listings and static gates.
 - [ ] Retain verified outputs, check the tracker and rerun both fixtures.
 
+## Isolate Cargo fixtures and check the existing M0 binary
+
+- [x] Reproduce shared build output on two same-name packages. In
+  `30152259505490981` the path assertion compared a symlink to its
+  destination. Compare canonical paths in `30152259505490982`. The
+  shared build ran alpha for beta. The scoped build ran both correctly.
+- [x] Keep main test stores on the checkout and let Cargo re-evaluate
+  the workspace root for nested builds. Update the CI test and docs.
+- [x] Start **ff-wp-00-a5b.9**. Trace exit 5 in `ingest_bin_at_m0`
+  to a duplicate of the shipped binary. Require M0, check Cargo metadata
+  and hash the actual manifest and source on the indexed copy.
+- [ ] Verify all nine name cases, including five refusals, and the
+  planted golden test failure. Preserve every acceptance condition.
+- [ ] Finish the broad xtask runs. Keep temporary Git repositories
+  outside the source checkout to avoid inheriting its history.
+- [ ] Retain verified evidence, update the corresponding Beads and
+  check the tracker and artifact hashes.
+
 ## Growth recovery runtime on 2026-12-14
 
 - [x] Mark **ff-wp-00-a5b.8** in progress. Identify the two slow

@@ -340,9 +340,13 @@ impl Tools {
             // Cargo puts CARGO_TARGET_TMPDIR under build.build-dir, which on a worker
             // can be a separate volume from target-dir. Keep the disposable ledger
             // stores on the checkout filesystem, subject to normal storage admission.
-            let target = repo.join(RUN_DIR).join("tests-main");
-            cmd.env("CARGO_TARGET_DIR", &target)
-                .env("CARGO_BUILD_BUILD_DIR", &target);
+            // Nested Cargo invocations build different fixtures with identical package
+            // names. Resolve build-dir per workspace so they cannot reuse each other's code.
+            let target = Path::new(RUN_DIR).join("tests-main");
+            cmd.env("CARGO_TARGET_DIR", repo.join(&target)).env(
+                "CARGO_BUILD_BUILD_DIR",
+                Path::new("{workspace-root}").join(target),
+            );
         }
         Some(cmd)
     }

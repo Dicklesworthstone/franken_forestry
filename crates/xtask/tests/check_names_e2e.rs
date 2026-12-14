@@ -1,5 +1,5 @@
 //! BD-002 e2e: the real `xtask check-names` over a git-indexed copy of the clean tree (exit 0), then over fresh
-//! copies with one planted change each: a retired-prefix crate, a retired refusal-code string, an unlisted bin, a
+//! copies with these controls: a retired-prefix crate, a retired refusal-code string, an unlisted bin, a
 //! second Tooling package and an M2 bin under the M0 row (each exit 8 with a FFOREST-REF-523 line naming it); the
 //! same string in `planning/` and `docs/` (exit 0); the `fforest-ingest` bin in the ingest closure at M0 (exit 0);
 //! and the worker bin with the M2 row active (exit 0). Each step prints one `NAMES-E2E <json>` line;
@@ -7,8 +7,8 @@
 //!
 //! The copies are indexed with `git add` (the scan set is `git ls-files`), since rch workers carry no `.git`.
 //! `input_sha256` is the SHA-256 of the bytes the step planted or edited, concatenated in step order (for the clean
-//! step, of `registries/allowlist.toml`). This file builds the retired prefixes from split literals, as the scan
-//! requires of every `*.rs` file.
+//! step, of `registries/allowlist.toml`, for ingest, of its manifest and actual binary source). This file builds
+//! the retired prefixes from split literals, as the scan requires of every `*.rs` file.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -293,17 +293,18 @@ fn check_names_e2e() {
             (b, Expect::Clean)
         }),
         ("ingest_bin_at_m0", |t| {
-            let mut b = edit(
-                t,
-                "ingest/crates/fforest-ingest/Cargo.toml",
-                "publish.workspace = true\n",
-                "publish.workspace = true\n\n[[bin]]\nname = \"fforest-ingest\"\npath = \"src/main.rs\"\n",
-            );
-            b.extend(plant(
-                t,
-                "ingest/crates/fforest-ingest/src/main.rs",
-                "fn main() {}\n",
-            ));
+            let row = fs::read(t.join("registries/allowlist.toml")).unwrap();
+            let file = allowlist::parse_allowlist("allowlist.toml", &row).unwrap();
+            assert_eq!(file.active, Milestone::M0);
+            let ingest = allowlist::packages(t)
+                .unwrap()
+                .into_iter()
+                .find(|p| p.closure == ClosureId::Ingest && p.name == "fforest-ingest")
+                .expect("M0 ingest package");
+            assert_eq!(ingest.bins, ["fforest-ingest"]);
+            let dir = t.join(ingest.dir);
+            let mut b = fs::read(dir.join("Cargo.toml")).unwrap();
+            b.extend(fs::read(dir.join("src/main.rs")).unwrap());
             (b, Expect::Clean)
         }),
         ("worker_bin_at_m2", |t| {

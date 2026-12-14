@@ -57,8 +57,11 @@ its Cargo.lock.
 Each run keeps the stdout and stderr of every step, plus its receipt, under `target/ci/<commit>/run-<n>-<host>/`
 (`n` counts the receipts already in the commit's note).
 
-The main workspace test step sets both `CARGO_TARGET_DIR` and
-`CARGO_BUILD_BUILD_DIR` to the checkout's `target/ci/tests-main`.
+The main workspace test step sets `CARGO_TARGET_DIR` to the checkout's
+`target/ci/tests-main` and `CARGO_BUILD_BUILD_DIR` to
+`{workspace-root}/target/ci/tests-main`. Cargo resolves both to the
+same location for the main build. Each nested fixture gets a separate
+build directory even when its package name matches another fixture.
 Cargo creates temporary integration test stores under the build directory.
 On a worker with a separate build cache, put the checkout on storage that
 the ledger admits. An unsupported filesystem still fails with 245.

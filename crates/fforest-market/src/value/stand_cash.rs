@@ -4,12 +4,14 @@
 mod comparison;
 mod harvest;
 mod posterior;
+mod volume_check;
 pub use comparison::{StockTerms, compare_posterior};
 pub use harvest::{
     CapacityBand, FlowCheck, HarvestAllocation, HarvestLimits, HarvestPlan, HarvestSelection,
     ProductFlow, capacity_bands, plan_mapped,
 };
 pub use posterior::value_posterior;
+pub use volume_check::VolumeCheck;
 
 use super::{CashBasis, CashDenominator, ValuationError, dcf::*};
 use crate::regime::{CashEvent, CashItem, StandBeliefRef, UNIT_CUFT_PER_ACRE};

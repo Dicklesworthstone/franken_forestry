@@ -332,6 +332,18 @@ summary statistics. The existing opening inventory mark keeps numeric cents.
 Report A wins, ties and B wins independently rounded half-even to the
 nearest part per million. A refusal withholds the entire comparison.
 
+`VolumeCheck::compare` also prices one immediate binary observation of
+whether opening stock of a named product reaches a positive whole ft³/ac
+threshold. Both first opening balances must agree. The supplied sensitivity
+and specificity in parts per million apply within each threshold class.
+Choose the lower expected opportunity loss before and after observing
+the signal. The smaller prior loss is the ceiling from knowing the full
+path. Gross value is that ceiling less the expected remaining loss.
+Subtract the nominal fee once. Choices and net sign use unrounded mass.
+An impossible outcome has no conditional mean and is marked unreachable.
+This finite Sim calculation assumes no delay or feedback on growth or
+prices. It makes no calibration or acquisition claim.
+
 `stand_cash::compare_mapped` requires complete disjoint support verified
 by the caller. Each `MappedPair` uses the same ordered pair of regimes,
 world, cut, realization, horizon, terminal date and price assumptions.

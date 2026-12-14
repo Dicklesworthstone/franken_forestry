@@ -61,7 +61,9 @@ pub fn cruise(dbh: &str) -> Value {
     )])
 }
 
-fn realization(i: u32, cohort_year: i32) -> Value {
+const SPARSE: [u16; 2] = [40, 50];
+
+fn realization(i: u32, cohort_year: i32, tpa: [u16; 2]) -> Value {
     let draw = WorldDraw {
         r: RealizationIdx(5 + 2 * i),
         members: AxisSelection::new(vec![(
@@ -78,11 +80,8 @@ fn realization(i: u32, cohort_year: i32) -> Value {
         },
         spatial: None,
     };
-    let (height, density) = if i.is_multiple_of(2) {
-        (60, 40)
-    } else {
-        (80, 50)
-    };
+    let stratum = (i % 2) as usize;
+    let height = [60, 80][stratum];
     let lists = (0..8).map(|j| {
         let dbh: f64 = if j < 4 { 11.875 } else { 12.0 };
         Value::Array(vec![obj([
@@ -92,7 +91,7 @@ fn realization(i: u32, cohort_year: i32) -> Value {
             ("cohort_year", cohort_year.to_value()),
             ("dbh_in", dbh.to_value()),
             ("ht_ft", Value::Int(height)),
-            ("tpa", Value::Int(density)),
+            ("tpa", tpa[stratum].to_value()),
             ("cr_pct", Value::Int(50)),
             ("defect", Value::Int(0)),
             ("damage", Value::Int(0)),
@@ -105,14 +104,19 @@ fn realization(i: u32, cohort_year: i32) -> Value {
 }
 
 pub fn document(cut: &Value, record: &Value) -> Value {
-    with_selection(cut, ("record", record.clone()), 2010)
+    with_selection(cut, ("record", record.clone()), 2010, SPARSE)
 }
 
 pub fn sequence(cut: &Value, records: &[Value]) -> Value {
-    with_selection(cut, ("records", Value::Array(records.to_vec())), 2010)
+    with_selection(
+        cut,
+        ("records", Value::Array(records.to_vec())),
+        2010,
+        SPARSE,
+    )
 }
 
-fn with_selection(cut: &Value, selection: (&str, Value), cohort_year: i32) -> Value {
+fn with_selection(cut: &Value, selection: (&str, Value), cohort_year: i32, tpa: [u16; 2]) -> Value {
     let site = ClaimRef {
         id: ClaimId(Digest32([77; 32])),
         assessment: None,
@@ -126,7 +130,7 @@ fn with_selection(cut: &Value, selection: (&str, Value), cohort_year: i32) -> Va
         ("site_claim", site.to_value()),
         (
             "draws",
-            Value::Array((0..64).map(|i| realization(i, cohort_year)).collect()),
+            Value::Array((0..64).map(|i| realization(i, cohort_year, tpa)).collect()),
         ),
     ]);
     obj([
@@ -144,12 +148,21 @@ pub fn with_projection(
     records: &[Value],
     at: fforest_core::time::ForestTime,
 ) -> Value {
+    with_density(cut, records, at, SPARSE)
+}
+
+pub fn with_density(
+    cut: &Value,
+    records: &[Value],
+    at: fforest_core::time::ForestTime,
+    tpa: [u16; 2],
+) -> Value {
     let selection = match records {
         [one] => ("record", one.clone()),
         many => ("records", Value::Array(many.to_vec())),
     };
     // This Sim prior always represents a sixteen-year-old opening.
-    let doc = with_selection(cut, selection, at.to_civil().0.year() - 16);
+    let doc = with_selection(cut, selection, at.to_civil().0.year() - 16, tpa);
     let ordinary = fixture::stand(cut, CLASS, 10.0, 2);
     let mut settings = Vec::new();
     for key in [

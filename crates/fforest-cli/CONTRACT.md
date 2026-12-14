@@ -199,6 +199,13 @@ It requires closing product quotes in `terminal_stock` and returns the
 source envelope, supplied terms and paired results. The read creates no
 columns or sale records. Physical projection remains unpriced.
 
+The optional `--check-volume` argument prices a user-supplied immediate
+binary measurement of one opening product under that comparison. The
+report retains the exact same comparison and adds the checked opening
+quantity per path and a `volume_check` summary. Example generation with
+`--with-regimes --stocked` changes the two hypothetical opening densities
+to 100 and 120 trees per acre. It preserves the growth validity limits.
+
 Only `vol` includes `by_product`. It has one row per compiler product
 in `PRODUCTS` order, including zeros. A row carries `product` and
 `value` in ft³/ac. The complete ownership measurement also carries

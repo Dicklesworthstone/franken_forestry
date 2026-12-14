@@ -3,6 +3,7 @@ use super::*;
 use crate::regime::compile::{PosteriorRegimeProjection, WeightedRegimeColumn, slab_product_vec};
 use fforest_core::money::wide::WideInt;
 use posterior::{conditional, distribution, mass};
+use volume_check::Trial;
 
 /// One scenario for the entire roster. Each path gets its own closing stock mark.
 pub struct StockTerms {
@@ -102,6 +103,15 @@ pub fn compare_posterior(
     b: &PosteriorRegimeProjection,
     prices: &StockTerms,
 ) -> Result<Value, DcfError> {
+    compare(a, b, prices, None)
+}
+
+pub(super) fn compare(
+    a: &PosteriorRegimeProjection,
+    b: &PosteriorRegimeProjection,
+    prices: &StockTerms,
+    mut trial: Option<Trial>,
+) -> Result<Value, DcfError> {
     if !matches!(a.world, WorldKind::Sim { .. }) || a.world != b.world {
         return Err(invalid(114, "expected one shared Sim world"));
     }
@@ -156,6 +166,10 @@ pub fn compare_posterior(
                     "posterior weights differ across prescriptions",
                 ));
             }
+            let opening = trial
+                .as_ref()
+                .map(|t| t.opening(&ap.column.step_witnesses, &bp.column.step_witnesses))
+                .transpose()?;
             let (x, xc) = path(a, r, j, ap)?;
             let (y, yc) = path(b, r, j, bp)?;
             if weight.is_zero() {
@@ -174,6 +188,9 @@ pub fn compare_posterior(
                 std::cmp::Ordering::Less => 2,
             };
             wins[index] = wins[index].add(&weight, &mut work)?;
+            if let (Some(test), Some(volume)) = (&mut trial, opening) {
+                test.record(volume, diff, &weight, &mut work)?;
+            }
             left.push((ac, weight.clone()));
             right.push((bc, weight.clone()));
             delta.push((diff, weight));
@@ -199,7 +216,9 @@ pub fn compare_posterior(
                 ("a", arm(ap, av)),
                 ("b", arm(bp, bv)),
                 ("a_minus_b_cents", diff.to_value()),
-            ]));
+            ]
+            .into_iter()
+            .chain(opening.map(|v| ("checked_opening_ft3_ac", v.to_value())))));
         }
     }
     let mut ppm = |n: &WideInt| -> Result<Value, DcfError> {
@@ -209,7 +228,7 @@ pub fn compare_posterior(
                 .round(RoundingRule::HalfEven, &mut work)?,
         ))
     };
-    Ok(obj([
+    let report = [
         ("unit", Value::str("USD cents/ac")),
         ("regime_a", a.regime.to_value()),
         ("regime_b", b.regime.to_value()),
@@ -220,5 +239,9 @@ pub fn compare_posterior(
         ("b", summary(&mut right, &total, &mut work)?),
         ("a_minus_b", summary(&mut delta, &total, &mut work)?),
         ("positive_mass_pairs", Value::Array(paths)),
-    ]))
+    ];
+    let result = trial.map(|t| t.report(&total, &mut work)).transpose()?;
+    Ok(obj(report
+        .into_iter()
+        .chain(result.map(|v| ("volume_check", v)))))
 }

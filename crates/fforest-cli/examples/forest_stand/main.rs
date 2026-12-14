@@ -42,11 +42,11 @@ fn projection_time(root: &Path, cut: &Value) -> Result<fforest_core::time::Fores
 
 fn execute(args: &[String]) -> Result<(), String> {
     let usage = "usage: forest_stand NEW_DIRECTORY [--two-stands] [--rotations] [--currency cubic|tons|biomass]
-       forest_stand NEW_DIRECTORY (--posterior|--posterior-pair) [--with-regimes]
+       forest_stand NEW_DIRECTORY (--posterior|--posterior-pair) [--with-regimes [--stocked]]
        forest_stand --value STORE TERMS.json [RANGE] [COL-A COL-B]
        forest_stand --inventory-value STORE QUOTES.json [--stand ID]
        forest_stand --posterior-value STORE QUOTES.json --stand ID
-       forest_stand --compare-posterior STORE TERMS.json --stand ID HORIZON REGIME_A REGIME_B
+       forest_stand --compare-posterior STORE TERMS.json --stand ID HORIZON REGIME_A REGIME_B [--check-volume PRODUCT MIN_FT3_AC SENSITIVITY_PPM SPECIFICITY_PPM COST_CENTS_AC]
        forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B [RANGE]
        forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B (--annual-cap-ft3 N|--capacity-range-ft3 LOW HIGH) [--flow-ft3 YEAR PRODUCT MIN MAX]...
        RANGE = (--price-range|--stock-price-range|--shared-price-range) PRODUCT LOW_CENTS HIGH_CENTS";
@@ -82,11 +82,19 @@ fn execute(args: &[String]) -> Result<(), String> {
     if base.starts_with('-') {
         return Err(usage.into());
     }
-    let with_regimes = matches!(options, [mode,flag] if matches!(mode.as_str(), "--posterior"|"--posterior-pair") && flag=="--with-regimes");
-    let options = if with_regimes { &options[..1] } else { options };
-    let pair = matches!(options, [flag] if flag == "--posterior-pair");
-    let ensemble = pair || matches!(options, [flag] if flag == "--posterior");
-    let options = &options[usize::from(ensemble)..];
+    let pair = options.first().is_some_and(|s| s == "--posterior-pair");
+    let ensemble = pair || options.first().is_some_and(|s| s == "--posterior");
+    let (with_regimes, stocked, options) = if ensemble {
+        let (regimes, stocked) = match &options[1..] {
+            [] => (false, false),
+            [r] if r == "--with-regimes" => (true, false),
+            [r, s] if r == "--with-regimes" && s == "--stocked" => (true, true),
+            _ => return Err(usage.into()),
+        };
+        (regimes, stocked, &[][..])
+    } else {
+        (false, false, options)
+    };
     let paired = options.first().is_some_and(|s| s == "--two-stands");
     let options = &options[usize::from(paired)..];
     let rotations = options.first().is_some_and(|s| s == "--rotations");
@@ -201,7 +209,11 @@ fn execute(args: &[String]) -> Result<(), String> {
                 regimes.push((name, id.clone()));
             }
             write("regimes.json", &obj(regimes))?;
-            posterior::with_projection(cut, records, at)
+            if stocked {
+                posterior::with_density(cut, records, at, [100, 120])
+            } else {
+                posterior::with_projection(cut, records, at)
+            }
         } else if pair {
             posterior::sequence(cut, records)
         } else {
@@ -963,6 +975,67 @@ fn refuse_mismatched_openings_horizons_and_units() {
     ] {
         assert!(compare(&a, &b).is_err());
     }
+}
+
+#[test]
+fn stocked_stand_values_a_noisy_check_before_harvest() {
+    let scratch = support::TestDir::new("stocked-check");
+    let root = scratch.path().join("forest-store");
+    let base = root.to_str().unwrap();
+    fforest_cli::with_test_env(
+        &[
+            ("FFOREST_STORAGE_EVIDENCE", &"ee".repeat(32)),
+            ("FFOREST_LEDGER_CLOCK_US", "1767225601000000"),
+        ],
+        || {
+            execute(&[
+                base.into(),
+                "--posterior-pair".into(),
+                "--with-regimes".into(),
+                "--stocked".into(),
+            ])
+        },
+    )
+    .unwrap();
+    let names = canonical::decode(&fs::read(root.join("regimes.json")).unwrap()).unwrap();
+    let name = |key| names.get(key).unwrap().as_str().unwrap().to_string();
+    let terms = scratch.path().join("terms.json");
+    fs::write(&terms,br#"{"annual_carry_cents_per_acre":100,"cents_per_ccf":{"ChipNSaw":2800,"Sawlog":6500},"obligation_cents_per_acre":0,"plant_cents_per_tree":0,"rate_bps":500,"terminal_stock":{"cents_per_ccf":{"ChipNSaw":3300,"Sawlog":6100},"non_timber_cents_per_acre":0},"thin_cents_per_acre":0}"#).unwrap();
+    let mut args = [
+        "--stand".into(),
+        "S1".into(),
+        "2y".into(),
+        name("harvest"),
+        name("hold"),
+        "--check-volume".into(),
+        "Sawlog".into(),
+        "1000".into(),
+        "800000".into(),
+        "900000".into(),
+        "1000".into(),
+    ];
+    let read = |args: &[String]| value::posterior_comparison(base, terms.to_str().unwrap(), args);
+    let report = read(&args).unwrap();
+    let validity = report.get("source").unwrap().get("validity").unwrap();
+    assert_eq!(validity.get("in"), Some(&Value::Bool(true)));
+    let test = report
+        .get("comparison")
+        .unwrap()
+        .get("volume_check")
+        .unwrap();
+    let pos = test.get("positive").unwrap();
+    assert_eq!(pos.get("probability_ppm"), Some(&Value::Int(450_000)));
+    assert_eq!(pos.get("choice"), Some(&Value::str("a")));
+    assert_eq!(
+        test.get("negative").unwrap().get("choice"),
+        Some(&Value::str("b"))
+    );
+    assert_eq!(test.get("without_check"), Some(&Value::str("b")));
+    assert_eq!(test.get("net_sign"), Some(&Value::str("positive")));
+    assert!(read(&args[..10]).is_err());
+    args[10] = "-1".into();
+    assert!(read(&args).unwrap_err().contains("nonnegative"));
+    assert!(!root.join("forest/columns").exists());
 }
 
 #[test]

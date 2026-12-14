@@ -3,6 +3,30 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Is an opening volume check worth its cost? 2026-12-14
+
+- [x] Recheck `aca9f10`, zero ready tasks, the missing build host and
+  the all-outside growth result. Start **ff-wp-05-5uf.28** after .27.
+  Record the acceptance criteria and verify all 724 rows under B3.
+- [ ] Add a stocked Sim opening. Keep the sparse prior, original clock
+  and all growth limits. Check growth boundaries on both decisions.
+- [ ] Evaluate an explicit threshold against the first opening on each
+  pair. Refuse invalid tests, missing witnesses and different openings.
+- [ ] Compute expected losses for choosing either action, the perfect
+  information ceiling and exact decisions after each observed result.
+- [ ] Charge a single fee. Determine the net sign before rounding.
+  Distinguish zero probability from a tie and tiny positive probability.
+- [ ] Expose the calculation as an option of the existing example.
+  Preserve ordinary reports and all coverage and quote refusals.
+- [ ] Test perfect, coarse, noisy, inverted and uninformative checks,
+  unreachable outcomes, exact ties, rounding, reversals and bad inputs.
+- [ ] Compare physical openings and discounted results against separate
+  calculations after restart. Check store hashes on reads and refusals.
+- [ ] Exercise CLI, market and growth tests, strict Clippy, formatting
+  and static checks. Review any failures and rerun changed code.
+- [ ] Publish a reproducible worked example with the limits of this
+  one-step calculation. Retain proof and recheck closure and tracker.
+
 ## Discounted Sim prescriptions from retained cruises, 2026-12-14
 
 - [x] Check main at `23cd031`, zero ready issues and the four existing

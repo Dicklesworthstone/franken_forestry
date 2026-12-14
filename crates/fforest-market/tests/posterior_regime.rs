@@ -564,6 +564,62 @@ mod pricing {
     }
 
     #[test]
+    fn an_opening_check_matches_before_treatment_and_reverses_with_the_arms() {
+        use fforest_market::value::stand_cash::VolumeCheck;
+        let (a, mut b, terms) = pair();
+        let check = VolumeCheck {
+            product: Sawlog,
+            min_ft3_ac: 1,
+            sensitivity_ppm: 850_000,
+            specificity_ppm: 900_000,
+            cost_cents_per_acre: 100,
+        };
+        let forward = check.compare(&a, &b, &terms).unwrap();
+        let reverse = check.compare(&b, &a, &terms).unwrap();
+        let f = forward.get("volume_check").unwrap();
+        let r = reverse.get("volume_check").unwrap();
+        for key in [
+            "gross_cents",
+            "net_cents",
+            "perfect_information_cents",
+            "net_sign",
+        ] {
+            assert_eq!(f.get(key).unwrap(), r.get(key).unwrap());
+        }
+        assert_eq!(f.get("loss_if_a_cents"), r.get("loss_if_b_cents"));
+        assert_eq!(
+            f.get("positive").unwrap().get("choice"),
+            Some(&Value::str("a"))
+        );
+        assert_eq!(
+            r.get("positive").unwrap().get("choice"),
+            Some(&Value::str("b"))
+        );
+        assert!(int(f, "gross_cents") > 100);
+        assert!(int(f, "gross_cents") < int(f, "perfect_information_cents"));
+        for invalid in [
+            VolumeCheck {
+                min_ft3_ac: 0,
+                ..check
+            },
+            VolumeCheck {
+                sensitivity_ppm: 1_000_001,
+                ..check
+            },
+            VolumeCheck {
+                specificity_ppm: 1_000_001,
+                ..check
+            },
+        ] {
+            assert_eq!(invalid.compare(&a, &b, &terms).unwrap_err().code(), REF_218);
+        }
+        b.draws[0].particles[0].column.step_witnesses[0].opening.0[1] += 1.;
+        assert_eq!(check.compare(&a, &b, &terms).unwrap_err().code(), REF_703);
+        b.draws[0].particles[0].column.step_witnesses.clear();
+        assert_eq!(check.compare(&a, &b, &terms).unwrap_err().code(), REF_703);
+    }
+
+    #[test]
     fn refuse_incomplete_or_divergent_pairs_without_reweighting_the_survivors() {
         let (mut a, mut b, mut terms) = pair();
         assert_eq!(

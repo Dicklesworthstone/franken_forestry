@@ -8,8 +8,19 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Confirm clean `e10c8b2`, no ready tasks or cycles, existing
   **ff-bd-021-6mo** in progress, no registered build host or dsr
   project. Check the two December 3 rulings and their prerequisites.
-- [ ] Run the actual BD-021 script under RCH against tracked source,
-  including its history and exact tracker. Preserve both streams.
+- [x] Run the actual BD-021 script under RCH against tracked source,
+  including its history and exact tracker. Capture both failure logs.
+- [x] Diagnose the failed workspace step on the two independent
+  checkouts. In jobs `30152259505490817` and `30152259505490818`,
+  all 18 failures in 56 forest verbs reported 245. Cargo placed the
+  temporary ledger on ZFS despite checkout targets on ext4. Stopped
+  both red runs. No receipt. No edge changes.
+- [x] Start **ff-wp-00-a5b.7**. Anchor the main test target and build
+  directories under the checkout. Keep the canonical build, planted
+  cases and ingest separate. Add a test covering every step.
+- [ ] Run the repaired CI step on the same worker. Match all 18
+  failing names and the workspace totals. Test the CI module and
+  check the full tracker before closing the repair.
 - [x] Mark **ff-bd-029-lw9** in progress for the companion WP-00
   fixture, retaining its BD-021 dependency. Run both on `e10c8b2`.
 - [ ] Verify all five gate exports, closure and the pre-receive

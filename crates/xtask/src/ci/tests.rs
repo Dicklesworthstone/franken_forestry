@@ -338,6 +338,29 @@ fn step_order_matches_31_10() {
 }
 
 #[test]
+fn only_main_tests_put_both_cargo_directories_on_the_checkout() {
+    let tools = Tools::current().unwrap();
+    let root = real_root();
+    let target = root.join("target/ci/tests-main");
+    let mut seen = false;
+    for step in steps(&root) {
+        let cmd = tools.step_command(&step, &root).unwrap();
+        let main = step.name == "cargo-test-main";
+        seen |= main;
+        for key in ["CARGO_TARGET_DIR", "CARGO_BUILD_BUILD_DIR"] {
+            let value = cmd.get_envs().find(|(name, _)| *name == key);
+            assert_eq!(
+                value.map(|(_, v)| v),
+                main.then_some(Some(target.as_os_str())),
+                "{} {key}",
+                step.name
+            );
+        }
+    }
+    assert!(seen);
+}
+
+#[test]
 fn check_artifacts_is_a_step() {
     let s = steps(&real_root());
     let i = s

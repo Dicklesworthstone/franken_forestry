@@ -331,6 +331,21 @@ impl Tools {
         c.args(rest);
         Some(c)
     }
+
+    fn step_command(&self, step: &Step, repo: &Path) -> Option<Command> {
+        let mut cmd = self.command(&step.argv)?;
+        if step.closure.as_deref() == Some("main")
+            && step.argv.first().is_some_and(|s| s == "cargo")
+        {
+            // Cargo puts CARGO_TARGET_TMPDIR under build.build-dir, which on a worker
+            // can be a separate volume from target-dir. Keep the disposable ledger
+            // stores on the checkout filesystem, subject to normal storage admission.
+            let target = repo.join(RUN_DIR).join("tests-main");
+            cmd.env("CARGO_TARGET_DIR", &target)
+                .env("CARGO_BUILD_BUILD_DIR", &target);
+        }
+        Some(cmd)
+    }
 }
 
 // ------------------------------------------------------------------------------------------------ FMT-CIRECEIPT-1
@@ -1191,7 +1206,7 @@ pub fn run(ctx: &Ctx, steps: &[Step]) -> Result<Ran, Refusal> {
         let start = crate::drift::probe::now_utc();
         let stem = dir.join(format!("{:02}-{}", i + 1, file_name(&s.name)));
         let stream_stderr = s.name == "planted" || s.name.starts_with("cargo-test-");
-        let (exit, stdout, stderr) = match ctx.tools.command(&s.argv) {
+        let (exit, stdout, stderr) = match ctx.tools.step_command(s, repo) {
             None => (-1, Vec::new(), b"ci: a step with an empty argv\n".to_vec()),
             Some(mut cmd) if stream_stderr => {
                 let out_path = stem.with_extension("stdout");

@@ -39,13 +39,32 @@ done only with evidence: a commit, test output or bead close. When the list is e
   at the first eligible January boundary and supply the corresponding
   cohort and opening metadata. Require January 1, 2027 in the example
   test for an append one second after January 1, 2026.
-- [ ] Test the ordering, reversal, tie, rejection, support and rounding
-  cases. Compare separate process runs against independent calculations.
-  Check store contents before and after successful and refused reads.
-- [ ] Review contracts and instructions. Run affected suites, strict lint,
-  formatting, repository checks and review the final diff.
-- [ ] Retain the sample, exact commands and results, then verify the
-  closure, tracker and mirrored revisions.
+- [x] At `095733c`, rerun 7 CLI process cases, 6 opening inventory
+  cases and 7 regime cases. Check ordering, reversal, ties, refusal,
+  incomplete support and half-even rounding. All 20 passed.
+- [x] Reopen two stores and run the unpriced CLI for both regimes.
+  Independently recompute sale proceeds, carry and residuals on 512
+  matched pairs per store, then check the differences, probabilities
+  and percentiles. Reverse both decisions. Check matching output on
+  restart and all 23 and 26 file hashes after successes and refusals.
+- [x] Repeat both opening valuations and force resampling on all
+  64 draws. Preserve the growth warning. Publish the two-year example
+  means of +3.10 and −4.40 USD/ac with the supplied assumptions.
+- [x] Review both contracts and the unchanged test expectations. Check
+  all 12 changed Rust files with rustfmt. On `30152259505488992` all
+  1,136 scanned inputs were available and 21/21 static checks passed.
+- [x] On `30152259505488972`, CLI 161/161, market 705/705, growth
+  assimilation 25/25. All 891 passed, none skipped. The 20 focused
+  repeats are excluded. Strict Clippy passed for all CLI and market
+  targets. Both successful jobs acknowledged completion and released
+  the sources, worker slots and trees.
+- [x] Close **ff-wp-05-5uf.27** with the [commands, sample results and
+  independent calculations](../docs/delivery/artifacts/3dfe32d70f4479a447043e7e030f320b055556241051bc898d3e4d9adfbe467a).
+  Recheck 123 artifact digests, all 723 tracker rows and zero cycles.
+  The previous 722 records are byte-identical to `23cd031`. There are
+  105 closed issues, 597 unfinished tasks, 21 unfinished epics and
+  zero ready. The four prerequisites are still two-host CI, authorized
+  source capture, M1 activation and the R6 publication decision.
 
 ## Successive Sim cruises and standing value, 2026-12-13
 

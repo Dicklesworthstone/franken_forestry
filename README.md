@@ -1474,6 +1474,23 @@ rounded independently to parts per million. Read `positive_mass_pairs`
 for individual outcomes, weights, column IDs and validity. The comparison
 leaves the store unchanged. Reversing the regime IDs reverses each difference.
 
+The second observation changes which decision has the higher mean.
+These values are discounted dollars per acre. The last three columns
+describe harvest minus hold on the same possible stand.
+
+| Observed diameters | Mean harvest | Mean hold | Harvest wins | Mean difference | Median difference |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 12 in | 483.53 | 480.43 | 58.59% | +3.10 | +29.64 |
+| 12 and 11.875 in | 451.82 | 456.22 | 50.00% | −4.40 | −36.27 |
+
+With both observations, harvesting wins half the time and loses half the
+time. The losses are larger on average. Subtracting the two separate
+medians would give 333.42 − 393.30 = −59.88. Pairing the decisions first
+gives a median difference of −36.27. The 5th and 95th percentiles of the
+difference are −59.88 and +48.90 in both runs. Every simulated growth
+boundary falls outside the supplied range (`out_share` is `1/1`), so these
+figures illustrate how measurement uncertainty affects the comparison.
+
 ### Follow the stand through two final harvests
 
 Run the same comparison through 2075 in a new directory. Each prescription now supplies planting

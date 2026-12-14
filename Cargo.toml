@@ -28,3 +28,7 @@ opt-level = 1
 
 [profile.dev.package.fforest-verify]
 opt-level = 1
+
+# The recovery tests fit many simulated stands. Keep test assertions and overflow checks.
+[profile.test.package.fforest-growth]
+opt-level = 2

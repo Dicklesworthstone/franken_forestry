@@ -18,6 +18,12 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Start **ff-wp-00-a5b.7**. Anchor the main test target and build
   directories under the checkout. Keep the canonical build, planted
   cases and ingest separate. Add a test covering every step.
+- [x] Recheck both fixtures on `7354e5f` after correcting a transfer
+  that stopped before the source checkout in `30152259505490844`.
+  Jobs `30152259505490845` and `30152259505490846` each passed 56/56
+  forest verbs including the 18 original failures. Their test paths
+  are on ext4. Job `30152259505490848` passed 21/21 static and 40/40
+  CI unit tests and released the worker.
 - [ ] Run the repaired CI step on the same worker. Match all 18
   failing names and the workspace totals. Test the CI module and
   check the full tracker before closing the repair.
@@ -29,12 +35,31 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [ ] Inspect the local and build fixture roles, canonical rebuild,
   clean receipts, forged and missing notes and planted failures.
   Verify all 20 steps or diagnose and correct failures at source.
-- [ ] Confirm the xtask CI unit tests. Keep actual host registration,
-  dsr enrollment and real receipts open regardless of fixture results.
+- [x] Confirm the xtask CI unit tests in `30152259505490848`.
+- [ ] Actual host registration, dsr enrollment and real receipts
+  require the owner's host configuration regardless of fixture results.
 - [ ] Apply the recorded dependency decision only with its qualifying
   evidence. Preserve the BD-029 receipt lineage and BD-330 freeze.
 - [ ] Check the new ready queue, execute eligible work in order, and
   validate touched code, retained evidence and final branch state.
+
+## Growth recovery runtime on 2026-12-14
+
+- [x] Mark **ff-wp-00-a5b.8** in progress. Identify the two slow
+  recovery tests from the main workspace step in both fixtures.
+- [x] Launch the regular growth library tests on `7354e5f` with two
+  threads and two build jobs. Prebuild the shared dependencies, then
+  time each package compilation and test run together on `ts1`.
+- [x] Compare the two outcomes and names against each other and CI.
+  Check debug assertions, overflow checking and full coverage of
+  the ordinary suite. No change to ignored qualification tests.
+- [x] Require at least 20% lower total time. Job `30152259505490880`
+  measured 190.206 s at level 2 against 556.523 s at the original
+  setting. Both passed 276 and ignored the same four tests. Names
+  and results matched the two CI workspace runs. Adopt level 2 for
+  this package's test profile only.
+- [ ] Rerun without the optimization override. Check all static gates
+  and retain the measurements.
 
 ## Should the owner pay for a second measurement? 2026-12-14
 

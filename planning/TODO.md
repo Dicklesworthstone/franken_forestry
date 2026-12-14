@@ -38,17 +38,42 @@ done only with evidence: a commit, test output or bead close. When the list is e
   value held 8.0 and insertion order. Compare both through the same
   canonical codec. Keep the price assertions and also check belief,
   posterior history, calibration, validity and the entire volume row.
-- [ ] Rerun that regression and both suites on the corrected commit.
+- [x] Rerun the example and suites at `e133c7f`. The initial
+  request returned 103 before admission. On ts1 job
+  `30152259505488432` all seven example tests passed. The standalone
+  prices and volumes reproduced. The CLI suite passed 138/154.
+  All 16 failures were unsupported test storage (REF-245), including
+  the four focused cases. Market passed 692/692, growth 25/25.
+  The worker still refuses unsupported storage. Static job
+  `30152259505488382` passed all 21 checks.
 - [x] Inspect the strict Clippy failure at `regime/rows.rs:250` on
   `199866e`. Collapse the pre-existing nested check, preserving
   short-circuiting, tie handling and the comparison budget.
-- [ ] Include the three normally ignored synthetic regime cases in
+- [x] Include the three normally ignored synthetic regime cases in
   the repeat run as tests only, without creating gate records.
-- [ ] Run both all-target suites, the growth assimilation regression
-  and strict Clippy. Inspect RCH terminal results, inputs, resource
-  releases and any failed attempts.
-- [ ] Retain evidence and update each Bead on its own acceptance
-  criteria. Recheck tracker export, digests, dependencies and mirrors.
+- [x] Merge concurrent `6db706e` preserving all six new menu tests.
+  Verify the sole remaining diff in the search file is the equivalent
+  short-circuit condition. Check all 12 changed Rust files for format.
+- [x] Verify `18fc801` on compatible storage. Job `30152259505488442`
+  passed all 154 CLI, 698 market and 25 growth assimilation tests,
+  including the nine harvest row tests and all 16 earlier storage
+  refusals. No skips. The four CLI and six market focused repeats
+  are excluded from the total. Strict Clippy passed for both
+  packages and all targets. Confirm exit 0, ACK, source and pair
+  release and tree retirement.
+- [x] After disk refusals on jobs ending 8453 and 8456, verify
+  `18fc801` with `30152259505488491`. All 21 static checks passed.
+  Recovered exit 0, ACK and resource release.
+- [x] Close both Beads against the [retained commands, sample reports,
+  oracle and results](../docs/delivery/artifacts/daffa1a84fae9f46e6742b6ba03713dbd9a1b634328441e71993c2dda00fec22).
+  B3 validated 722 issues. All 720 earlier rows are unchanged, 104
+  issues closed, 618 unfinished, zero ready and zero cycles. All
+  122 proof files match their BLAKE3 names. Each of the 597 unfinished
+  non-epics still needs BD-021, BD-115, BD-444 or the R6 decision.
+- [x] Fast-forward both local mirrors to the concurrent class compilation
+  change `dc85206` before recording this evidence. It leaves the
+  posterior module, examples, cruise tests and market code unchanged.
+  The results above are for `18fc801`.
 
 ## Sim stand uncertainty and linked forecast follow-through, 2026-12-13
 

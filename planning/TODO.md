@@ -49,6 +49,19 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [ ] Document the example and limitations. Retain verified results,
   update Beads, recheck hashes, dependencies and close reasons.
 
+## Restore the command registry round trip, 2026-12-14
+
+- [x] Start **ff-wp-00-a5b.6** for the single failure among 1,156
+  xtask library tests on `7d231da`. Retain both sides of the byte
+  comparison from RCH `30152259505489504`.
+- [x] Find the sole difference in the five inventory assimilation
+  caveats. Match the existing writer, preserve all 71 parsed rows,
+  including 13 refusals on this command, and keep the 57 dispatched
+  commands and the generated table unchanged.
+- [ ] Rerun the full xtask library, static checks, embedded verb readers
+  and M0 inventory. Preserve the failed and repaired results.
+- [ ] Verify B3, both close reasons and all retained artifact hashes.
+
 ## Is an opening volume check worth its cost? 2026-12-14
 
 - [x] Recheck `aca9f10`, zero ready tasks, the missing build host and

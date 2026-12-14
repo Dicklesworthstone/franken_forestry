@@ -740,6 +740,53 @@ B pays the same $9,600 on day 61. Harvesting wins. In both cases
 `lost_receipts_cents` is zero. Read `comparison.guarded_difference_cents`
 to see the effect on present value.
 
+### Who keeps the freight saving?
+
+Suppose hauling gets cheaper. The buyer deducts 1 cent per tonne-km
+instead of 2. Keep the same trucks, buyers, loads and payment dates.
+The owner would spend $700 up front to make the change under delivered
+sales. Under either fixed standing sale the buyer handles the haul.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
+  --mills 43 10 0 2 A:370:10:1600:61 B:400:50:1600:61 C:200:25:1600:61 \
+  --capture 1 70000 910000 250 1 > capture.json
+jq '.cases[] | [.closed, .capture.total_surplus_cents,
+    .capture.pay_as_cut.owner_cash_change_cents,
+    .capture.delivered.net_change_cents]' capture.json
+```
+
+After `--capture`, give the lower freight rate, the one-time delivered
+cost in cents, the lump sum in cents, the pay-as-cut price in cents per
+green tonne and the payment day for both fixed contracts. Use `open`
+for an unpaid bill. All five terms are required.
+
+The lump sum bills $9,100 at closing. Pay-as-cut bills $8,000 on the
+supplied scale of 3,200 commercial tonnes at $2.50, even if the buyer
+leaves some wood at the landing. Under both fixed contracts the owner
+earns **zero extra cash** from cheaper haul. The buyer keeps the saving.
+Under delivered sales the owner receives the saving on paid loads.
+
+| Closed mill | Freight saved | Extra owner cash on delivered sales | After the $700 cost |
+|---|---:|---:|---:|
+| None | $960 | $960 | +$260 |
+| A | $1,200 | $1,200 | +$500 |
+| B | $560 | $560 | −$140 |
+| C | $960 | $960 | +$260 |
+
+With B closed the loads travel only 10 and 25 km. There are too few
+tonne-kilometres left to recover the investment. These figures isolate the
+freight change within each case. The original harvest comparison stays
+unchanged. No new buyer or additional load enters the calculation.
+
+Change B's payment day to `open`. With all mills available, the owner
+still has a $960 allocation, but collects just $160 extra. The other
+$800 remains on the invoice. The net cash change is now **−$540**.
+Check `capture.delivered.net_change_pv_cents` for the discounted change
+using actual settlement dates. The cost falls on day zero even if no
+wood ships. Other incremental costs are assumed zero. These are
+alternative synthetic contracts on one cut. Do not add their proceeds.
+
 ### What if the trucks come back?
 
 Add `--return DAY TRUCKS QUEUE_MINUTES PAID_DAY` to collect the remaining

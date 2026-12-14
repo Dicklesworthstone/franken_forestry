@@ -7,29 +7,47 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 - [x] Recheck `014699c`, zero ready work, zero cycles, the missing
   build host and dsr registration. Start **ff-wp-07-i05.9** after .8.
-- [ ] Verify the parent, dependency and acceptance under B3. Preserve
+- [x] Verify the parent, dependency and acceptance under B3. Preserve
   the original 727 rows and the plan table.
-- [ ] Match contract cash across several deliveries in the market
+- [x] Match contract cash across several deliveries in the market
   kernel. Reject reused bills, payments and wood, missed contracts,
   changed measurements, wrong worlds, dates and money coordinates.
-- [ ] Prove input order independence, actual payments versus principal,
+- [x] Prove input order independence, actual payments versus principal,
   single-cost accounting and failure on mismatches in market tests.
-- [ ] Parse the lower freight rate, owner implementation cost, fixed
+- [x] Parse the lower freight rate, owner implementation cost, fixed
   standing total, cut price and independent stumpage payment day.
-- [ ] Invoice closing once. Scale the actual cut net of waste once.
+- [x] Invoice closing once. Scale the actual cut net of waste once.
   Keep both stumpage agreements fixed as freight changes.
-- [ ] Reassess the original roads. Hold every assignment, original
+- [x] Reassess the original roads. Hold every assignment, original
   delivery, buyer and payment date constant in each closure scenario.
-- [ ] Reprice actual deliveries. Reconcile savings to tonnes and km.
+- [x] Reprice actual deliveries. Reconcile savings to tonnes and km.
   Report the owner and buyer shares, nominal cash, open balances,
   costs and the discounted effect of actual payments separately.
-- [ ] Verify no load, partial and split sales, late and absent cash,
+- [x] Verify no load, partial and split sales, late and absent cash,
   zero margin, alternate routes, malformed terms and input binding.
-- [ ] Check the compiled example with separate arithmetic. Compare
+- [x] Check the compiled example with separate arithmetic. Compare
   previous output bytes. Document the runnable case and its limits.
-- [ ] Verify affected packages, strict lint, formatting and static
+- [x] Verify affected packages, strict lint, formatting and static
   checks. Retain the command evidence, close only on success and
   verify the final tracker, checks, hashes and local mirrors.
+- [x] Job `30152259505490760` checked `98c2876` against the matching
+  728-row export. All 21 static checks passed.
+- [x] Strict Clippy for all targets of the three affected packages and
+  all three focused portfolio tests passed on the same source.
+- [x] All four focused CLI tests passed, including the $320 saving
+  received on day 730 against a $300 immediate outlay. At 10% the
+  nominal gain of $20 becomes a present loss of $35.53 to $35.54.
+- [x] Job `30152259505490764` passed all 177 CLI, 462 gym and 716
+  market tests. Match all 1,348 prior test names plus seven additions,
+  excluding focused and repeat runs. All nine changed Rust files
+  passed rustfmt. No changes to the planning table.
+- [x] Verify the three contracts across 39 cases in 13 runs, including
+  a bid permutation. Confirm 11 invalid capture requests exit 2.
+  Match all 24 previous clearing and 17 competing mill output hashes.
+- [x] Close **ff-wp-07-i05.9** with [commands and results](../docs/delivery/artifacts/7eb296940b21dcb679a012bf109bcf52e0a71c065f8158890607e26f2b89e7cc).
+  Recheck 728 rows, 110 closed, 128 artifacts with matching hashes,
+  no cycles and no ready tasks. All 727 original rows match `014699c`.
+  BD-021, capture access, M1 and R6 retain their prerequisites.
 
 ## Where can this cut go if a mill closes? 2026-12-14
 

@@ -20,6 +20,7 @@ fn execute(args: &[String]) -> Result<(), String> {
        forest_stand --value STORE TERMS.json [RANGE] [COL-A COL-B]
        forest_stand --inventory-value STORE QUOTES.json [--stand ID]
        forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B [RANGE]
+       forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B --annual-cap-ft3 N [--flow-ft3 YEAR PRODUCT MIN MAX]...
        RANGE = (--price-range|--stock-price-range|--shared-price-range) PRODUCT LOW_CENTS HIGH_CENTS";
     if matches!(args, [flag] if matches!(flag.as_str(), "--help" | "-h")) {
         println!("{usage}");
@@ -384,6 +385,30 @@ fn compare_live_ownership_reproduces_saved_stand_and_reverses() {
     assert_eq!(diff(&v), -1922);
     assert_eq!(diff(&v), -diff(&reversed));
     args.swap(1, 2);
+    // Uniform A removes timber. A zero cap must keep B on both stands.
+    let mut limited = args.to_vec();
+    limited.extend(["--annual-cap-ft3", "0"].map(str::to_owned));
+    let constrained = run(&limited).unwrap();
+    let plan = constrained.get("harvest_plan").unwrap();
+    assert_eq!(plan.get("all_a_feasible"), Some(&false.to_value()));
+    assert_eq!(plan.get("all_b_feasible"), Some(&true.to_value()));
+    let selected = plan.get("selected").unwrap();
+    assert_eq!(selected.get("pv_cents"), v.get("b_pv_cents"));
+    let chosen = selected.get("assignments").unwrap().as_array().unwrap();
+    assert_eq!(chosen.len(), 2);
+    for (choice, stand) in chosen.iter().zip(rows) {
+        assert_eq!(choice.get("stand"), stand.get("stand"));
+        assert_eq!(choice.get("regime"), Some(&Value::str(&args[2])));
+    }
+    assert_eq!(constrained.get("stands"), v.get("stands"));
+    limited.extend(["--flow-ft3", "0", "Sawlog", "1", "100"].map(str::to_owned));
+    let impossible = run(&limited).unwrap();
+    let plan = impossible.get("harvest_plan").unwrap();
+    assert_eq!(plan.get("selected"), Some(&Value::Null));
+    assert_eq!(plan.get("status"), Some(&Value::str("infeasible_for_offered_pairs")));
+    assert!(run(&limited[..limited.len() - 1]).is_err());
+    limited[4] = "-1".into();
+    assert!(run(&limited).is_err());
     for (flag, key, first, last) in [
         ("--stock-price-range", "stock_price_range", "a", "b"),
         ("--price-range", "price_range", "b", "a"),

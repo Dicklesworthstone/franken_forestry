@@ -804,3 +804,137 @@ fn price_bands_refuse_incomplete_coverage_and_support_singletons() {
         242
     );
 }
+
+#[test]
+fn mapped_schedule_respects_exact_areas_timing_and_product_floors() {
+    use fforest_landbase::UNIT_SQUARE_METRE;
+    use fforest_market::regime::rows::Method;
+    let (a, b, mut terms) = pair();
+    let mut c = a.clone();
+    let mut d = b.clone();
+    c.belief.stand = StandId::new("S2").unwrap();
+    d.belief = c.belief.clone();
+    c.column = Digest32([21; 32]);
+    d.column = Digest32([22; 32]);
+    let marks = |first, second| {
+        StockMarks::new(
+            [(first, ProductVec::ZERO), (second, ProductVec::ZERO)],
+            &[],
+            0,
+        )
+        .unwrap()
+    };
+    let ab = marks(a.column, b.column);
+    let cd = marks(c.column, d.column);
+    terms.terminal_cents_per_acre = ab.amounts();
+    let second = StandTerms {
+        terminal_cents_per_acre: cd.amounts(),
+        ..terms.clone()
+    };
+    let run = |c: &StandPath, cap, products: Vec<ProductFlow>, nodes| {
+        let pairs = [
+            MappedPair {
+                area: ExactQty::new(9_000_000, 4, UNIT_SQUARE_METRE),
+                a: &a,
+                b: &b,
+                terms: &terms,
+                stock: &ab,
+            },
+            MappedPair {
+                area: ExactQty::new(14_000_000, 4, UNIT_SQUARE_METRE),
+                a: c,
+                b: &d,
+                terms: &second,
+                stock: &cd,
+            },
+        ];
+        plan_mapped(
+            &pairs,
+            &HarvestLimits {
+                annual_capacity_ft3: cap,
+                products,
+            },
+            nodes,
+        )
+    };
+    // 22.239... and 34.595... ft³ of sawlogs. A limit of 22 excludes even
+    // the smaller thinning, regardless of whole-cubic-foot display rounding.
+    let tight = run(&c, 22, vec![], 100).unwrap();
+    assert!(!tight.all_a_feasible && tight.all_b_feasible);
+    let plan = tight.selected.unwrap();
+    assert_eq!(plan.allocation.pv_cents, tight.comparison.totals_cents[1]);
+    assert_eq!(plan.assignments[0].2, b.column);
+    assert_eq!(plan.assignments[1].2, d.column);
+    let one = run(&c, 35, vec![], 100).unwrap();
+    let plan = one.selected.unwrap();
+    assert_eq!(plan.method, Method::ExactSearch);
+    assert_eq!(plan.assignments[0].2, b.column);
+    assert_eq!(plan.assignments[1].2, c.column);
+    assert!(plan.allocation.pv_cents > one.comparison.totals_cents[1]);
+    assert!(plan.allocation.pv_cents < one.comparison.totals_cents[0]);
+    assert_eq!(plan.allocation.flows.len(), 3);
+    assert_eq!(plan.allocation.flows[0].at, at(2026));
+    assert!(!one.independent.flows[0].within_limits);
+    assert_eq!(one.independent.pv_cents, one.comparison.totals_cents[0]);
+    assert!(run(&c, 35, vec![], 1).is_err());
+    let band = ProductFlow {
+        year: 0,
+        product: ProductClass::Sawlog,
+        minimum_ft3: 20,
+        maximum_ft3: 23,
+    };
+    let forced = run(&c, 100, vec![band], 100).unwrap();
+    assert!(!forced.all_a_feasible && !forced.all_b_feasible);
+    let plan = forced.selected.unwrap();
+    assert_eq!(plan.assignments[0].2, a.column);
+    assert_eq!(plan.assignments[1].2, d.column);
+    assert!(plan.allocation.flows.iter().all(|r| r.within_limits));
+    assert!(
+        run(
+            &c,
+            100,
+            vec![ProductFlow {
+                product: ProductClass::ChipNSaw,
+                ..band
+            }],
+            100
+        )
+        .unwrap()
+        .selected
+        .is_none()
+    );
+    assert!(
+        run(&c, 100, vec![ProductFlow { year: 2, ..band }], 100)
+            .unwrap()
+            .selected
+            .is_none()
+    );
+    assert!(run(&c, 100, vec![ProductFlow { year: 3, ..band }], 100).is_err());
+    assert!(run(&c, 100, vec![band, band], 100).is_err());
+    assert!(
+        run(
+            &c,
+            100,
+            vec![ProductFlow {
+                minimum_ft3: 24,
+                ..band
+            }],
+            100
+        )
+        .is_err()
+    );
+
+    // Moving the second removal one year later permits both treatments
+    // under the same annual limit and must move the actual payment too.
+    c.events.last_mut().unwrap().at = at(2027);
+    c.removals.swap(0, 1);
+    let later = run(&c, 35, vec![], 0).unwrap();
+    assert!(later.all_a_feasible);
+    let plan = later.selected.unwrap();
+    assert_eq!(plan.method, Method::Independent);
+    assert_eq!(plan.allocation.pv_cents, later.comparison.totals_cents[0]);
+    assert!(later.comparison.totals_cents[0] < one.comparison.totals_cents[0]);
+    assert!(!plan.allocation.flows[1].total_ft3.is_zero());
+    c.removals.swap(0, 1);
+    assert!(run(&c, 35, vec![], 0).is_err());
+}

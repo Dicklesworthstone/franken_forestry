@@ -1168,6 +1168,39 @@ separated by a one-cent lead. A single break-even price would miss one.
 Thinning continues to lead through $200, the highest price checked.
 These are simulated values with all other product prices held fixed.
 
+### Which stands fit a shared harvest limit?
+
+Use the same two projections and prices, but choose one prescription per
+stand. For example, limit total removals across the property to 300 solid
+cubic feet at each annual boundary.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --compare-ownership ./sim-ownership "$terms" 2y "$a" "$b" \
+  --annual-cap-ft3 300 | jq '.harvest_plan'
+```
+
+The result shows whether either uniform plan fits and which stands the
+best feasible mix treats. Its `selected.pv_cents` includes the timber left
+standing. The independent value is the upper bound obtained by choosing
+the better treatment on each stand before checking capacity. Compare
+`independent_flows` with `selected.flows` to see where that choice exceeded
+capacity. Each row encloses the actual removal in thousandths of a cubic
+foot. The solver checks the unrounded quantities.
+
+To require a particular product mix, append one or more
+`--flow-ft3 YEAR PRODUCT MIN MAX` options. For example,
+`--flow-ft3 0 Sawlog 50 200` requires 50 to 200 ft³ of Sawlog at the
+opening. Year 1 is the first anniversary. A two-year horizon has three
+separate boundaries, including the terminal date. Limits apply to standing
+removals, including zero-priced products. They do not guarantee mill deliveries.
+
+If no combination satisfies every limit, the result has
+`status: infeasible_for_offered_pairs` and `selected: null`. A search
+that exceeds its work limit returns an error. This fixed-price Sim
+calculation covers only the two offered prescriptions per stand. It
+doesn't check adjacency rules, truck availability or operating authority.
+
 ### Open a Sim stand from a measured cruise
 
 You can use the same tally for `inventory show`, `growth project` and `regime compile`.

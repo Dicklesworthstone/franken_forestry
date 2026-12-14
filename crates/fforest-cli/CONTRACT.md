@@ -144,6 +144,15 @@ Each reported column ID identifies the projected result. This read
 does not persist columns. Missing coverage, a projection refusal or
 an incompatible opening stops the comparison without partial results.
 
+With `--annual-cap-ft3 N`, `harvest_plan` selects one of the two projections
+per stand and enforces the shared limit at each annual boundary. Repeat
+`--flow-ft3 YEAR PRODUCT MIN MAX` for additional product-specific bands.
+Bounds are inclusive whole cubic feet. Year zero is the opening.
+The report retains both uniform valuations and feasibility checks, the
+unconstrained upper bound and flow checks, and the chosen columns and
+checked flows when feasible. A limit error withholds the schedule.
+Price sweeps and fixed-price scheduling are separate modes.
+
 After the two regime IDs, `--price-range` varies the harvest price,
 `--stock-price-range` varies the closing price and `--shared-price-range`
 applies one price to both. Each takes a product and inclusive lower and

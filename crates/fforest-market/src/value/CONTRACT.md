@@ -269,6 +269,13 @@ declared residual rights are separately covered. Focused regressions: `cargo tes
 
 ### Supplied Sim stand terms
 
+`stand_cash::plan_mapped` prices both live Sim projections on each stand,
+then passes the exact area-weighted DCF and removal coefficients to
+`regime::rows::Selection`. The annual cap sums all six products separately
+at each boundary. Product floors and ceilings apply to the same unrounded
+quantities. The winning ownership DCF rounds once to nominal USD cents.
+An infeasible pair set has no selection. A resource refusal yields no optimum.
+
 `stand_cash::value_opening` marks one simulated opening at supplied
 nominal USD cents per CCF. The caller verifies the common cut and complete,
 disjoint ownership before passing mapped stands in ID order. The single

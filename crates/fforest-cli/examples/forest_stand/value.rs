@@ -10,6 +10,7 @@ use fforest_core::{
 use fforest_growth::state::{PRODUCTS, ProductVec};
 use fforest_landbase::UNIT_SQUARE_METRE;
 use fforest_market::value::stand_cash::{
+    HarvestAllocation, HarvestLimits, HarvestPlan, ProductFlow, plan_mapped,
     AnnualCarry, MappedPair, MappedQuote, OpeningStock, StandPath, StandPricePoint, StandTerms,
     StandValue, StockMarks, compare_mapped, mapped_price_bands, stand_price_bands, value_opening,
     value_stand_pair,
@@ -312,11 +313,128 @@ fn from_projection(
     })
 }
 
+fn harvest_limits(args: &[String]) -> Result<HarvestLimits, String> {
+    let [flag, capacity, tail @ ..] = args else {
+        return Err("expected --annual-cap-ft3 CUBIC_FEET".into());
+    };
+    if flag != "--annual-cap-ft3" {
+        return Err("expected --annual-cap-ft3 CUBIC_FEET".into());
+    }
+    let cubic = |v: &str| {
+        v.parse::<u64>()
+            .map_err(|_| format!("invalid whole cubic feet {v}"))
+    };
+    let mut rest = tail;
+    let mut products = Vec::new();
+    while !rest.is_empty() {
+        let [flag, year, product, min, max, remaining @ ..] = rest else {
+            return Err("expected --flow-ft3 YEAR PRODUCT MIN MAX".into());
+        };
+        if flag != "--flow-ft3" {
+            return Err("expected --flow-ft3 YEAR PRODUCT MIN MAX".into());
+        }
+        products.push(ProductFlow {
+            year: year.parse().map_err(|_| "invalid year offset")?,
+            product: ProductClass::from_value(&Value::str(product)).map_err(|e| e.to_string())?,
+            minimum_ft3: cubic(min)?,
+            maximum_ft3: cubic(max)?,
+        });
+        rest = remaining;
+    }
+    Ok(HarvestLimits {
+        annual_capacity_ft3: cubic(capacity)?,
+        products,
+    })
+}
+
+fn plan_report(plan: &HarvestPlan) -> Result<Value, String> {
+    use fforest_core::money::{
+        RoundingRule,
+        wide::{WideFrac, WorkBudget},
+    };
+    use fforest_market::regime::rows::Method;
+    let mut work = WorkBudget::default();
+    let mut flows = |allocation: &HarvestAllocation| -> Result<Value, String> {
+        allocation
+            .flows
+            .iter()
+            .map(|row| {
+                let used = row
+                    .total_ft3
+                    .mul(&WideFrac::integer(1000), &mut work)
+                    .map_err(|e| e.to_string())?;
+                let round =
+                    |rule, work: &mut WorkBudget| used.round(rule, work).map_err(|e| e.to_string());
+                Ok(obj([
+                    ("at", row.at.to_value()),
+                    ("year", row.year.to_value()),
+                    ("product", row.product.to_value()),
+                    ("minimum_ft3", row.minimum_ft3.to_value()),
+                    ("maximum_ft3", row.maximum_ft3.to_value()),
+                    (
+                        "used_thousandths_ft3_floor",
+                        round(RoundingRule::Floor, &mut work)?.to_value(),
+                    ),
+                    (
+                        "used_thousandths_ft3_ceiling",
+                        round(RoundingRule::Ceiling, &mut work)?.to_value(),
+                    ),
+                    ("within_limits", row.within_limits.to_value()),
+                ]))
+            })
+            .collect::<Result<Vec<_>, String>>()
+            .map(Value::Array)
+    };
+    let selected = if let Some(s) = &plan.selected {
+        let assignments = s
+            .assignments
+            .iter()
+            .map(|(stand, regime, column)| {
+                obj([
+                    ("stand", stand.to_value()),
+                    ("regime", regime.to_value()),
+                    ("column", column.to_value()),
+                ])
+            })
+            .collect();
+        let method = match s.method {
+            Method::Independent => "independent",
+            Method::ExactSearch => "exact_search",
+        };
+        obj([
+            ("method", Value::str(method)),
+            ("assignments", Value::Array(assignments)),
+            ("pv_cents", s.allocation.pv_cents.to_value()),
+            ("flows", flows(&s.allocation)?),
+        ])
+    } else {
+        Value::Null
+    };
+    Ok(obj([
+        (
+            "status",
+            Value::str(if plan.selected.is_some() {
+                "optimal_for_offered_pairs"
+            } else {
+                "infeasible_for_offered_pairs"
+            }),
+        ),
+        ("all_a_feasible", plan.all_a_feasible.to_value()),
+        ("all_b_feasible", plan.all_b_feasible.to_value()),
+        ("independent_pv_cents", plan.independent.pv_cents.to_value()),
+        ("independent_flows", flows(&plan.independent)?),
+        ("search_nodes", plan.search_nodes.to_value()),
+        ("selected", selected),
+    ]))
+}
+
 pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Value, String> {
     let [horizon, regime_a, regime_b, options @ ..] = args else {
         return Err("expected HORIZON REGIME_A REGIME_B".into());
     };
-    let (range, extra) = parse_range(options)?;
+    let scheduling = options.first().is_some_and(|s| s == "--annual-cap-ft3");
+    let limits = scheduling.then(|| harvest_limits(options)).transpose()?;
+    let (range, extra) = parse_range(if scheduling { &[] } else { options })?;
     if !extra.is_empty() {
         return Err("expected at most one price range after the two regimes".into());
     }
@@ -396,7 +514,11 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
         })
         .collect();
     let mut fields = Vec::new();
-    let result = if let Some(range) = range {
+    let result = if let Some(limits) = limits {
+        let plan = plan_mapped(&pairs, &limits, 100_000).map_err(|e| e.to_string())?;
+        fields.push(("harvest_plan", plan_report(&plan)?));
+        plan.comparison
+    } else if let Some(range) = range {
         let (result, bands) = mapped_price_bands(&pairs, range.quote, range.low, range.high)
             .map_err(|e| e.to_string())?;
         let mut rows = Vec::with_capacity(bands.len());

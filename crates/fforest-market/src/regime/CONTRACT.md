@@ -97,6 +97,19 @@ A declaration supplies no stock. Only explicit `Plant` steps produce an age-one 
 in `planting_reports`. The planting date must meet the deadline, even across a leap year.
 Natural methods refuse 700 under OPEN-REG-2. No field validation follows from a synthetic obligation.
 
+### Shared harvest rows (§16.3)
+
+`rows::Selection` checks one full-horizon column from each ordered stand
+pair against inclusive additive resource bands on one supplied scenario.
+It accepts a feasible independent optimum, otherwise uses exact branch
+and bound with suffix resource ranges and a separable upper bound. The
+checker recomputes all rows and the value from the original selection.
+Equal values prefer the first arm at each stand. A coupled search is
+limited to 128 stands and 65,536 stand-row combinations, with separate
+node and arithmetic work limits. Only a completed search may report
+infeasibility. The caller supplies admissible columns and common units.
+This slice provides no policy, legal or multi-draw plan certificate.
+
 ### Posterior stand openings (§14.7, §15.4)
 
 `compile::posterior_inventory` measures all eight lists of each realization in an assimilated

@@ -1,6 +1,11 @@
 //! Hypothetical stumpage on one compiled Sim realization. The compiler's
 //! removal quantities are standing cubic feet per acre. They are neither
 //! mill deliveries nor observations of realized revenue.
+mod harvest;
+pub use harvest::{
+    FlowCheck, HarvestAllocation, HarvestLimits, HarvestPlan, HarvestSelection, ProductFlow, plan_mapped,
+};
+
 use super::{CashBasis, CashDenominator, ValuationError, dcf::*};
 use crate::regime::{CashEvent, CashItem, StandBeliefRef, UNIT_CUFT_PER_ACRE};
 use fforest_core::{
@@ -783,6 +788,13 @@ fn same_quotes(a: &[(ProductClass, u64)], b: &[(ProductClass, u64)]) -> bool {
     a.len() == b.len() && a.iter().all(|q| b.contains(q))
 }
 
+fn exact_dollars(arm: &StandValue, work: &mut WorkBudget) -> Result<WideFrac, DcfError> {
+    let DiscountBounds::Exact(bytes) = &arm.valuation.total().record.bounds else {
+        return Err(invalid(242, "ownership requires an exact annual DCF"));
+    };
+    Ok(WideFrac::from_bytes(bytes, work)?)
+}
+
 fn evaluate_mapped(
     pairs: &[MappedPair<'_>],
     change: Option<(MappedQuote, u64)>,
@@ -837,10 +849,7 @@ fn evaluate_mapped(
             Some((quote, cents)) => quote.value_at(a, pair.b, pair.terms, pair.stock, cents),
         }?;
         for (sum, arm) in sums.iter_mut().zip(&values) {
-            let DiscountBounds::Exact(bytes) = &arm.valuation.total().record.bounds else {
-                return Err(invalid(242, "ownership requires an exact annual DCF"));
-            };
-            let pv = WideFrac::from_bytes(bytes, &mut work)?;
+            let pv = exact_dollars(arm, &mut work)?;
             *sum = sum.add(&pv.mul(&weight, &mut work)?, &mut work)?;
         }
         stands.push(values);

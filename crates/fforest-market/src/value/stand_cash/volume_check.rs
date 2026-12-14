@@ -7,7 +7,25 @@ use fforest_core::money::wide::WideInt;
 use posterior::rounded;
 use std::cmp::Ordering;
 
+mod plan;
+pub use plan::VolumePlan;
+
 const PPM: u32 = 1_000_000;
+
+pub(super) trait Observation {
+    fn observe(
+        &mut self,
+        opening: ProductVec,
+        diff: i128,
+        weight: &WideInt,
+        work: &mut WorkBudget,
+    ) -> Result<Value, DcfError>;
+    fn result(
+        &self,
+        total: &WideInt,
+        work: &mut WorkBudget,
+    ) -> Result<(&'static str, Value), DcfError>;
+}
 
 /// A positive result reports at least `min_ft3_ac` of the given product.
 /// Sensitivity is P(+ | at least), specificity is P(- | below).
@@ -28,13 +46,44 @@ impl VolumeCheck {
         b: &PosteriorRegimeProjection,
         prices: &StockTerms,
     ) -> Result<Value, DcfError> {
-        comparison::compare(a, b, prices, Some(Trial::new(self)?), None)
+        comparison::compare(a, b, prices, Some(&mut Trial::new(self)?), None)
+    }
+
+    fn fields(self) -> [(&'static str, Value); 5] {
+        [
+            ("product", self.product.to_value()),
+            ("min_ft3_ac", self.min_ft3_ac.to_value()),
+            ("sensitivity_ppm", self.sensitivity_ppm.to_value()),
+            ("specificity_ppm", self.specificity_ppm.to_value()),
+            ("cost_cents_per_acre", self.cost_cents_per_acre.to_value()),
+        ]
+    }
+
+    fn index(self) -> Result<usize, DcfError> {
+        if self.min_ft3_ac == 0 || self.sensitivity_ppm > PPM || self.specificity_ppm > PPM {
+            return Err(invalid(
+                218,
+                "expected positive volume and accuracy in 0..=1000000 ppm",
+            ));
+        }
+        PRODUCTS
+            .iter()
+            .position(|p| *p == self.product)
+            .ok_or_else(|| invalid(218, "unknown opening product"))
+    }
+
+    fn positive_ppm(self, volume: f64) -> u32 {
+        if volume >= f64::from(self.min_ft3_ac) {
+            self.sensitivity_ppm
+        } else {
+            PPM - self.specificity_ppm
+        }
     }
 }
 
 // Keep both the probability and the two unconditional opportunity losses
-// in units of posterior mass times one part per million. Conditioning and
-// display rounding happen only after choosing the lower loss.
+// in the same integer likelihood units. Conditioning and display rounding
+// happen only after choosing the lower loss.
 struct Losses {
     mass: WideInt,
     a: WideInt,
@@ -52,12 +101,12 @@ impl Losses {
 
     fn record(
         &mut self,
-        ppm: u32,
+        likelihood: u64,
         diff: i128,
         weight: &WideInt,
         work: &mut WorkBudget,
     ) -> Result<(), DcfError> {
-        let mass = weight.mul(&WideInt::from_u128(ppm.into()), work)?;
+        let mass = weight.mul(&WideInt::from_u128(likelihood.into()), work)?;
         self.mass = self.mass.add(&mass, work)?;
         let loss = if diff < 0 { &mut self.a } else { &mut self.b };
         *loss = loss.add(
@@ -95,7 +144,7 @@ impl Losses {
     }
 }
 
-pub(super) struct Trial {
+struct Trial {
     check: VolumeCheck,
     index: usize,
     positive: Losses,
@@ -103,17 +152,8 @@ pub(super) struct Trial {
 }
 
 impl Trial {
-    pub(super) fn new(check: VolumeCheck) -> Result<Self, DcfError> {
-        if check.min_ft3_ac == 0 || check.sensitivity_ppm > PPM || check.specificity_ppm > PPM {
-            return Err(invalid(
-                218,
-                "expected positive volume and accuracy in 0..=1000000 ppm",
-            ));
-        }
-        let index = PRODUCTS
-            .iter()
-            .position(|p| *p == check.product)
-            .ok_or_else(|| invalid(218, "unknown opening product"))?;
+    fn new(check: VolumeCheck) -> Result<Self, DcfError> {
+        let index = check.index()?;
         Ok(Self {
             check,
             index,
@@ -122,27 +162,19 @@ impl Trial {
         })
     }
 
-    pub(super) fn opening(&self, volume: ProductVec) -> f64 {
-        volume.0[self.index]
-    }
-
-    pub(super) fn record(
+    fn record(
         &mut self,
         volume: f64,
         diff: i128,
         weight: &WideInt,
         work: &mut WorkBudget,
     ) -> Result<(), DcfError> {
-        let p = if volume >= f64::from(self.check.min_ft3_ac) {
-            self.check.sensitivity_ppm
-        } else {
-            PPM - self.check.specificity_ppm
-        };
-        self.positive.record(p, diff, weight, work)?;
-        self.negative.record(PPM - p, diff, weight, work)
+        let p = self.check.positive_ppm(volume);
+        self.positive.record(p.into(), diff, weight, work)?;
+        self.negative.record((PPM - p).into(), diff, weight, work)
     }
 
-    pub(super) fn report(self, total: &WideInt, work: &mut WorkBudget) -> Result<Value, DcfError> {
+    fn report(&self, total: &WideInt, work: &mut WorkBudget) -> Result<Value, DcfError> {
         let Self {
             check,
             positive,
@@ -176,12 +208,7 @@ impl Trial {
         let positive = positive.outcome(total, work)?;
         let negative = negative.outcome(total, work)?;
         let mut cents = |n: &WideInt| rounded(n, &prior.mass, work).map(|v| v.to_value());
-        Ok(obj([
-            ("product", check.product.to_value()),
-            ("min_ft3_ac", check.min_ft3_ac.to_value()),
-            ("sensitivity_ppm", check.sensitivity_ppm.to_value()),
-            ("specificity_ppm", check.specificity_ppm.to_value()),
-            ("cost_cents_per_acre", check.cost_cents_per_acre.to_value()),
+        Ok(obj(check.fields().into_iter().chain([
             ("without_check", Value::str(choice)),
             ("positive", positive),
             ("negative", negative),
@@ -191,7 +218,29 @@ impl Trial {
             ("gross_cents", cents(&gross)?),
             ("net_cents", cents(&net)?),
             ("net_sign", Value::str(sign)),
-        ]))
+        ])))
+    }
+}
+
+impl Observation for Trial {
+    fn observe(
+        &mut self,
+        opening: ProductVec,
+        diff: i128,
+        weight: &WideInt,
+        work: &mut WorkBudget,
+    ) -> Result<Value, DcfError> {
+        let volume = opening.0[self.index];
+        self.record(volume, diff, weight, work)?;
+        Ok(volume.to_value())
+    }
+
+    fn result(
+        &self,
+        total: &WideInt,
+        work: &mut WorkBudget,
+    ) -> Result<(&'static str, Value), DcfError> {
+        Ok(("volume_check", self.report(total, work)?))
     }
 }
 

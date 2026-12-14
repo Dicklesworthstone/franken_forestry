@@ -5,7 +5,7 @@ use crate::regime::compile::{
 };
 use fforest_core::money::wide::WideInt;
 use posterior::{conditional, distribution, mass, rounded};
-use volume_check::Trial;
+use volume_check::Observation;
 
 /// One scenario for the entire roster. Each path gets its own closing stock mark.
 #[derive(Clone)]
@@ -143,7 +143,7 @@ pub(super) fn compare(
     a: &PosteriorRegimeProjection,
     b: &PosteriorRegimeProjection,
     prices: &StockTerms,
-    mut trial: Option<Trial>,
+    mut trial: Option<&mut dyn Observation>,
     mut sensitivity: Option<&mut sensitivity::Roster>,
 ) -> Result<Value, DcfError> {
     if !matches!(a.world, WorldKind::Sim { .. }) || a.world != b.world {
@@ -209,7 +209,6 @@ pub(super) fn compare(
             if ax.opening != bx.opening || ax.opening.0.iter().any(|v| !v.is_finite() || *v < 0.) {
                 return Err(invalid(703, "expected identical valid opening volumes"));
             }
-            let opening = trial.as_ref().map(|t| t.opening(ax.opening));
             let (x, xc) = path(a, r, j, ap)?;
             let (y, yc) = path(b, r, j, bp)?;
             if weight.is_zero() {
@@ -228,9 +227,10 @@ pub(super) fn compare(
                 std::cmp::Ordering::Less => 2,
             };
             wins[index] = wins[index].add(&weight, &mut work)?;
-            if let (Some(test), Some(volume)) = (&mut trial, opening) {
-                test.record(volume, diff, &weight, &mut work)?;
-            }
+            let opening = trial
+                .as_mut()
+                .map(|test| test.observe(ax.opening, diff, &weight, &mut work))
+                .transpose()?;
             if let Some(roster) = &mut sensitivity {
                 roster.record([x, y], [xc, yc], terms, marks, &weight, &mut work)?;
             }
@@ -261,7 +261,7 @@ pub(super) fn compare(
                 ("a_minus_b_cents", diff.to_value()),
             ]
             .into_iter()
-            .chain(opening.map(|v| ("checked_opening_ft3_ac", v.to_value())))));
+            .chain(opening.map(|v| ("checked_opening_ft3_ac", v)))));
         }
     }
     let [a_higher, equal, b_higher] = probabilities(&wins, &total, &mut work)?;
@@ -277,8 +277,6 @@ pub(super) fn compare(
         ("a_minus_b", summary(&mut delta, &total, &mut work)?),
         ("positive_mass_pairs", Value::Array(paths)),
     ];
-    let result = trial.map(|t| t.report(&total, &mut work)).transpose()?;
-    Ok(obj(report
-        .into_iter()
-        .chain(result.map(|v| ("volume_check", v)))))
+    let result = trial.map(|t| t.result(&total, &mut work)).transpose()?;
+    Ok(obj(report.into_iter().chain(result)))
 }

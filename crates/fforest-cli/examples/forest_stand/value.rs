@@ -12,8 +12,9 @@ use fforest_landbase::UNIT_SQUARE_METRE;
 use fforest_market::value::stand_cash::{
     AnnualCarry, HarvestAllocation, HarvestLimits, HarvestPlan, MappedPair, MappedQuote,
     OpeningStock, ProductFlow, StandPath, StandPricePoint, StandTerms, StandValue, StockMarks,
-    StockTerms, VolumeCheck, capacity_bands, compare_mapped, compare_posterior, mapped_price_bands,
-    plan_mapped, posterior_price_bands, stand_price_bands, value_opening, value_stand_pair,
+    StockTerms, VolumeCheck, VolumePlan, capacity_bands, compare_mapped, compare_posterior,
+    mapped_price_bands, plan_mapped, posterior_price_bands, stand_price_bands, value_opening,
+    value_stand_pair,
 };
 use std::cmp::Ordering;
 
@@ -298,23 +299,10 @@ fn parse_terms(v: &Value) -> Result<Terms, String> {
     }
 }
 
-pub fn posterior_comparison(base: &str, file: &str, args: &[String]) -> Result<Value, String> {
-    let [flag, id, horizon, a, b, rest @ ..] = args else {
-        return Err("expected --stand ID HORIZON REGIME_A REGIME_B".into());
-    };
-    if flag != "--stand" {
-        return Err("expected --stand ID".into());
-    }
-    let (range, rest) = if rest.first().is_some_and(|s| s == "--check-volume") {
-        (None, rest)
-    } else {
-        parse_range(rest)?
-    };
-    let check = match rest {
-        [] => None,
-        _ if range.is_some() => return Err("expected one price range or one volume check".into()),
+fn volume_check(args: &[String]) -> Result<VolumeCheck, String> {
+    match args {
         [option, product, volume, sensitivity, specificity, cost] if option == "--check-volume" => {
-            Some(VolumeCheck {
+            Ok(VolumeCheck {
                 product: ProductClass::from_value(&Value::str(product)).map_err(|e| e.to_string())?,
                 min_ft3_ac: volume.parse().map_err(|_| "expected whole cubic feet per acre")?,
                 sensitivity_ppm: sensitivity.parse().map_err(|_| "expected sensitivity in ppm")?,
@@ -322,8 +310,48 @@ pub fn posterior_comparison(base: &str, file: &str, args: &[String]) -> Result<V
                 cost_cents_per_acre: cost.parse().map_err(|_| "expected nonnegative cents per acre")?,
             })
         }
-        _ => return Err("expected --check-volume PRODUCT MIN_FT3_AC SENSITIVITY_PPM SPECIFICITY_PPM COST_CENTS_AC".into()),
+        _ => Err("expected --check-volume PRODUCT MIN_FT3_AC SENSITIVITY_PPM SPECIFICITY_PPM COST_CENTS_AC".into()),
+    }
+}
+
+enum Comparison {
+    Fixed,
+    Check(VolumeCheck),
+    Plan(VolumePlan),
+    Range(PriceRange),
+}
+
+fn analysis(options: &[String]) -> Result<Comparison, String> {
+    match options {
+        [] => Ok(Comparison::Fixed),
+        [flag, ..] if flag == "--check-volume" => volume_check(options).map(Comparison::Check),
+        [flag, budget, rest @ ..] if flag == "--check-budget" => {
+            if rest.len() != 12 {
+                return Err("expected --check-budget CENTS_AC followed by two --check-volume specifications".into());
+            }
+            let (one, two) = rest.split_at(6);
+            Ok(Comparison::Plan(VolumePlan {
+                checks: [volume_check(one)?, volume_check(two)?],
+                budget_cents_per_acre: budget
+                    .parse()
+                    .map_err(|_| "expected nonnegative budget in cents per acre")?,
+            }))
+        }
+        _ => match parse_range(options)? {
+            (Some(range), []) => Ok(Comparison::Range(range)),
+            _ => Err("expected one price range, one volume check or one budgeted pair".into()),
+        },
+    }
+}
+
+pub fn posterior_comparison(base: &str, file: &str, args: &[String]) -> Result<Value, String> {
+    let [flag, id, horizon, a, b, rest @ ..] = args else {
+        return Err("expected --stand ID HORIZON REGIME_A REGIME_B".into());
     };
+    if flag != "--stand" {
+        return Err("expected --stand ID".into());
+    }
+    let analysis = analysis(rest)?;
     let assumptions = document(Path::new(file))?;
     let Terms::Stock(prices) = parse_terms(&assumptions)? else {
         return Err("posterior comparisons require terminal_stock quotes".into());
@@ -334,19 +362,20 @@ pub fn posterior_comparison(base: &str, file: &str, args: &[String]) -> Result<V
         fforest_cli::forest::sim_posterior_pair(root, &sim_world(root)?, &stand, horizon, [a, b])
             .map_err(|e| e.detail)?;
     let [left, right] = &pair.projections;
-    let (comparison, bands) = if let Some(range) = range {
-        let (base, rows) =
-            posterior_price_bands(left, right, &prices, range.quote, range.low, range.high)
-                .map_err(|e| e.to_string())?;
-        (base, Some(range.report(rows)))
-    } else {
-        let base = match check {
-            None => compare_posterior(left, right, &prices),
-            Some(test) => test.compare(left, right, &prices),
+    let mut bands = None;
+    let comparison = match analysis {
+        Comparison::Fixed => compare_posterior(left, right, &prices),
+        Comparison::Check(test) => test.compare(left, right, &prices),
+        Comparison::Plan(plan) => plan.compare(left, right, &prices),
+        Comparison::Range(range) => {
+            let (base, rows) =
+                posterior_price_bands(left, right, &prices, range.quote, range.low, range.high)
+                    .map_err(|e| e.to_string())?;
+            bands = Some(range.report(rows));
+            Ok(base)
         }
-        .map_err(|e| e.to_string())?;
-        (base, None)
-    };
+    }
+    .map_err(|e| e.to_string())?;
     Ok(obj([
         (
             "basis",

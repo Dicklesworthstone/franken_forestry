@@ -3,6 +3,49 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Unblock the first development dependencies, 2026-12-14
+
+- [x] Confirm clean `e10c8b2`, no ready tasks or cycles, existing
+  **ff-bd-021-6mo** in progress, no registered build host or dsr
+  project. Check the two December 3 rulings and their prerequisites.
+- [ ] Run the actual BD-021 script under RCH against tracked source,
+  including its history and exact tracker. Preserve both streams.
+- [x] Mark **ff-bd-029-lw9** in progress for the companion WP-00
+  fixture, retaining its BD-021 dependency. Run both on `e10c8b2`.
+- [ ] Verify all five gate exports, closure and the pre-receive
+  controls. Require all 14 steps and the named CI exception before
+  changing any blocked state.
+- [ ] Inspect the local and build fixture roles, canonical rebuild,
+  clean receipts, forged and missing notes and planted failures.
+  Verify all 20 steps or diagnose and correct failures at source.
+- [ ] Confirm the xtask CI unit tests. Keep actual host registration,
+  dsr enrollment and real receipts open regardless of fixture results.
+- [ ] Apply the recorded dependency decision only with its qualifying
+  evidence. Preserve the BD-029 receipt lineage and BD-330 freeze.
+- [ ] Check the new ready queue, execute eligible work in order, and
+  validate touched code, retained evidence and final branch state.
+
+## Should the owner pay for a second measurement? 2026-12-14
+
+- [x] Start **ff-wp-05-5uf.30** after the matched quote and single
+  measurement work. Check all 730 rows under B3.
+- [x] Price each matched path once using the existing cash engine.
+  Bind checks to the verified opening volumes, including prior ties.
+- [x] Compute the joint signal distribution on each possible stand.
+  Pool only observed outcomes. Retain shared uncertainty across tests.
+- [x] Enumerate no test, each test, both tests and each of four
+  follow-up rules. Charge fees only for measurements actually taken.
+- [x] Check the worst reachable spend against the budget. Use exact
+  expected net gain for selection and show equivalent policies.
+- [x] Return the chosen prescription, conditional mean and outcome
+  probability at every leaf. Expose all costs and the information ceiling.
+- [ ] Preserve fixed, range and single-check modes. Add CLI help,
+  parsing, error handling, tests and a reproducible stocked example.
+- [ ] Test P1–P3 finite values, redundancy, perfect and random signals,
+  unreachable results, tiny differences, costs and invalid inputs.
+- [ ] Recalculate from the executable, compare with legacy output, check
+  store files, run lint, tests and static checks. Close with evidence.
+
 ## At what price does a cruise-based decision change? 2026-12-14
 
 - [x] Recheck the graph at `1aa8be2`, the owner-set build host and

@@ -46,7 +46,8 @@ fn execute(args: &[String]) -> Result<(), String> {
        forest_stand --value STORE TERMS.json [RANGE] [COL-A COL-B]
        forest_stand --inventory-value STORE QUOTES.json [--stand ID]
        forest_stand --posterior-value STORE QUOTES.json --stand ID
-       forest_stand --compare-posterior STORE TERMS.json --stand ID HORIZON REGIME_A REGIME_B [RANGE|--check-volume PRODUCT MIN_FT3_AC SENSITIVITY_PPM SPECIFICITY_PPM COST_CENTS_AC]
+       forest_stand --compare-posterior STORE TERMS.json --stand ID HORIZON REGIME_A REGIME_B [RANGE|CHECK|--check-budget CENTS_AC CHECK CHECK]
+       CHECK = --check-volume PRODUCT MIN_FT3_AC SENSITIVITY_PPM SPECIFICITY_PPM COST_CENTS_AC
        forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B [RANGE]
        forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B (--annual-cap-ft3 N|--capacity-range-ft3 LOW HIGH) [--flow-ft3 YEAR PRODUCT MIN MAX]...
        RANGE = (--price-range|--stock-price-range|--shared-price-range) PRODUCT LOW_CENTS HIGH_CENTS";
@@ -1051,6 +1052,82 @@ fn posterior_range_keeps_the_fixed_result_and_distinguishes_frequency_from_value
         ])
         .is_err()
     );
+    assert!(!root.join("forest/columns").exists());
+}
+
+#[test]
+fn volume_plan_buys_confirmation_only_after_a_positive_screen() {
+    let scratch = support::TestDir::new("stocked-plan");
+    let root = scratch.path().join("forest-store");
+    let terms = scratch.path().join("terms.json");
+    let mut args = stocked_comparison(&root, &terms).to_vec();
+    args.extend(
+        [
+            "--check-budget",
+            "1700",
+            "--check-volume",
+            "Sawlog",
+            "1000",
+            "950000",
+            "700000",
+            "100",
+            "--check-volume",
+            "Sawlog",
+            "1000",
+            "1000000",
+            "1000000",
+            "1600",
+        ]
+        .map(str::to_owned),
+    );
+    let run = |opts: &[String]| {
+        value::posterior_comparison(root.to_str().unwrap(), terms.to_str().unwrap(), opts)
+    };
+    let report = run(&args).unwrap();
+    let plan = report
+        .get("comparison")
+        .unwrap()
+        .get("volume_plan")
+        .unwrap();
+    let best = "one_then_two_if_positive";
+    assert_eq!(
+        plan.get("best_policies"),
+        Some(&Value::Array(vec![Value::str(best)]))
+    );
+    let policies = plan.get("policies").unwrap().as_array().unwrap();
+    assert_eq!(policies.len(), 8);
+    let selected = policies
+        .iter()
+        .find(|r| r.get("policy") == Some(&Value::str(best)))
+        .unwrap();
+    assert_eq!(selected.get("maximum_fee_cents"), Some(&Value::str("1700")));
+    assert_eq!(
+        selected.get("expected_fee_cents"),
+        Some(&Value::str("1100"))
+    );
+    let leaves = selected.get("outcomes").unwrap().as_array().unwrap();
+    assert_eq!(leaves.len(), 3);
+    assert_eq!(leaves[2].get("two"), Some(&Value::Null));
+    assert_eq!(leaves[2].get("fee_cents"), Some(&Value::str("100")));
+    for (leaf, choice) in leaves.iter().zip(["a", "b", "b"]) {
+        assert_eq!(
+            leaf.get("decision").unwrap().get("choice"),
+            Some(&Value::str(choice))
+        );
+    }
+    args[6] = "1699".into();
+    let less = run(&args).unwrap();
+    let limited = less.get("comparison").unwrap().get("volume_plan").unwrap();
+    assert_eq!(
+        limited.get("best_policies"),
+        Some(&Value::Array(vec![Value::str("two")]))
+    );
+    assert!(run(&args[..13]).is_err());
+    args[6] = "-1".into();
+    assert!(run(&args).unwrap_err().contains("budget"));
+    args[6] = "1700".into();
+    args[16] = "1000001".into();
+    assert!(run(&args).unwrap_err().contains("accuracy"));
     assert!(!root.join("forest/columns").exists());
 }
 

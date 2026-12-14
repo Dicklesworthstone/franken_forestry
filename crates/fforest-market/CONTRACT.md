@@ -114,6 +114,13 @@ zero cents can have a strict winner. The win and tie probabilities apply to
 the reported endpoints only. All comparisons require matching opening volumes
 and check the column body and terminal digests before pricing.
 
+`VolumePlan` compares two immediate binary observations on that same opening.
+Errors are independent conditional on the complete tree list. Pool the joint
+outcomes consistent with the observed signals before choosing a prescription.
+Charge only the checks taken and enforce the supplied fee limit on each
+positive-mass branch. Report every policy tied for the greatest feasible
+expected net gain, including a decision without further measurement.
+
 Haul rates preserve quantity/method/money context; per-quantity legs enter fixed costs, distance-denominated legs
 enter variable costs, and explicit Backhaul legs are credits. Net distance cost must be positive. Reach is exported
 once to exact millimetres, with the exact remaining margin retained. Actual path distance is checked against the

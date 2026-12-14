@@ -13,7 +13,7 @@ pub use harvest::{
 };
 pub use posterior::value_posterior;
 pub use sensitivity::posterior_price_bands;
-pub use volume_check::VolumeCheck;
+pub use volume_check::{VolumeCheck, VolumePlan};
 
 use super::{CashBasis, CashDenominator, ValuationError, dcf::*};
 use crate::regime::{CashEvent, CashItem, StandBeliefRef, UNIT_CUFT_PER_ACRE};

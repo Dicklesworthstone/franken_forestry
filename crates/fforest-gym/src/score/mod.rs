@@ -9,8 +9,10 @@ mod experiments;
 pub use experiments::*;
 mod outcomes;
 mod record;
+mod slate;
 pub mod terminal;
 
 pub use bounded::*;
 pub use discounted::discounted_enclosure;
 pub use outcomes::*;
+pub use slate::*;

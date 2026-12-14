@@ -141,7 +141,7 @@ fn design_value(design: &BoundedMean) -> Value {
 pub(super) fn design(design: &BoundedMean) -> Result<Vec<u8>, BoundedError> {
     encode(design_value(design))
 }
-fn decision(value: &BoundedDecision) -> Value {
+pub(super) fn decision(value: &BoundedDecision) -> Value {
     match value {
         BoundedDecision::ClearsThreshold => Value::str("ClearsThreshold"),
         BoundedDecision::BelowThreshold => Value::str("BelowThreshold"),

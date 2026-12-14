@@ -15,7 +15,7 @@ use std::collections::BTreeSet;
 
 // Use the same versioned capability records as the underlying paired reports.
 // The kind separates cluster keys, roster commitments and evaluation receipts.
-fn encode(kind: &'static str, payload: Value) -> Result<Vec<u8>, BoundedError> {
+pub(super) fn encode(kind: &'static str, payload: Value) -> Result<Vec<u8>, BoundedError> {
     record::encode(obj([
         ("format", Value::str("FMT-CAPPROG-1")),
         ("version", 1u16.to_value()),
@@ -182,6 +182,9 @@ pub struct EpisodeGap {
 /// or scoring an unresolved requirement as a priced expense.
 #[derive(Debug)]
 pub struct EpisodeComparison {
+    pub(super) design: Digest32,
+    pub(super) at: ForestTime,
+    pub(super) candidate_history: Digest32,
     qualified: Option<RosterReport>,
     gaps: Vec<EpisodeGap>,
     bytes: Vec<u8>,
@@ -241,6 +244,7 @@ impl BoundedMean {
         let mut drawn = Vec::with_capacity(pairs.len());
         let mut gaps = Vec::new();
         let mut entries = Vec::with_capacity(pairs.len());
+        let mut candidate = Vec::with_capacity(pairs.len());
         for (i, (&pair, draw)) in pairs.iter().zip(&roster.draws).enumerate() {
             meter.checkpoint()?;
             let (a, b) = pair.arms();
@@ -257,6 +261,17 @@ impl BoundedMean {
                 return Err(invalid(115, "score.episode.coordinate", "incompatible monetary or physical coordinate"));
             }
             let ordinal = i as u32;
+            // Operating records bind traces, actual expenses and terminal inventory.
+            // The full value receipt also binds unused work, which may depend on
+            // the comparator. Keep that out of cross-comparator identity.
+            let tail = match pair {
+                EpisodePair::Original(_) => None,
+                EpisodePair::Continued(p) => Some(p.candidate().tail().operating().digest()),
+            };
+            candidate.push(obj([
+                ("source", a.digest().to_value()),
+                ("tail", tail.to_value()),
+            ]));
             drawn.push(draw.cluster);
             let status = match pair.contribution() {
                 Ok(value) => {
@@ -298,6 +313,17 @@ impl BoundedMean {
         ]))?;
         let digest = Digest32::derive("FMT-CAPPROG-1", &bytes);
         meter.checkpoint()?;
-        Ok(EpisodeComparison { qualified, gaps, bytes, digest })
+        let history = encode("SuppliedCandidateHistory", Value::Array(candidate))?;
+        let candidate_history = Digest32::derive("FMT-CAPPROG-1", &history);
+        meter.checkpoint()?;
+        Ok(EpisodeComparison {
+            design: self.digest(),
+            at: ctl.now,
+            candidate_history,
+            qualified,
+            gaps,
+            bytes,
+            digest,
+        })
     }
 }

@@ -342,6 +342,15 @@ pub struct BoundedMeanReport {
 }
 
 impl BoundedMean {
+    pub(super) fn same_family(&self, other: &Self) -> bool {
+        self.spec.task == other.spec.task
+            && self.spec.candidate == other.spec.candidate
+            && self.spec.pre_admission_history == other.spec.pre_admission_history
+            && self.spec.frozen_at == other.spec.frozen_at
+            && self.allocation == other.allocation
+            && self.spec.coordinate == other.spec.coordinate
+    }
+
     pub fn digest(&self) -> Digest32 {
         self.digest
     }
@@ -552,12 +561,7 @@ pub fn assess_required_comparisons(
     for report in reports {
         if !expected.contains(&report.design.digest)
             || !found.insert(report.design.digest)
-            || report.design.spec.task != reference.spec.task
-            || report.design.spec.candidate != reference.spec.candidate
-            || report.design.spec.pre_admission_history != reference.spec.pre_admission_history
-            || report.design.spec.frozen_at != reference.spec.frozen_at
-            || report.design.allocation != reference.allocation
-            || report.design.spec.coordinate != reference.spec.coordinate
+            || !report.design.same_family(reference)
         {
             return Err(invalid(
                 628,

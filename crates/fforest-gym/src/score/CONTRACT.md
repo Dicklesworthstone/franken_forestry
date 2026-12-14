@@ -143,6 +143,37 @@ and comparison receipts use distinct `kind` values in FMT-CAPPROG-1.
 requires the exact retained bytes, including missing coverage. This operation
 neither admits a sealed campaign nor issues a promotion.
 
+### Comparing one policy against a frozen slate
+
+`EpisodeSlate::freeze` takes an explicit ordered set of condition digests,
+applicable baseline ids and policy digests, and the independently checked
+designs for one aggregate endpoint. The correctly specified condition tests
+all supplied BL-2 through BL-6 baselines against the minimum effect. Each
+misspecification, sealed class and identifiability probe tests BL-2 against
+the negative non-inferiority margin. BL-2 is mandatory. The task driver owns
+the completeness and authenticity of the declarations, the meaning of each
+condition and the applicability of the baseline set. Weighted discovery
+refuses 615. Missing, duplicated or inconsistent required tests refuse 628.
+
+All designs share the task, candidate, history, freeze time, allocation and
+coordinate. Within a condition they use the same ordered roster, generator
+and sample size. One identical roster cannot stand for two conditions.
+`assess` accepts only actual guarded comparisons. Each baseline in a
+condition must see the identical candidate operating history, including
+any reference continuation. Operating digests bind execution, cash and
+closing inventory independently of the paired evaluator's unused budget.
+Unavailable valuations or unresolved obligations on any test withhold the
+family decision and retain the affected design ids. Otherwise the full
+intersection-union rule applies, including support failures. Assembly and
+assessment each reserve one logical solver iteration per design.
+
+The slate and assessment use distinct kinds in FMT-CAPPROG-1. Replaying
+the underlying comparisons with `replay_episodes`, then the family with
+`EpisodeSlate::replay`, checks every retained byte. The assessment follows
+the frozen order regardless of report arrival order. This supplied numerical
+test establishes no detector, eligibility, independent-sampling or sealed
+promotion claim.
+
 ### Resources, records and reproducibility
 
 The supported ceilings are 100,000 clusters, 1,024 required comparisons, 32-byte

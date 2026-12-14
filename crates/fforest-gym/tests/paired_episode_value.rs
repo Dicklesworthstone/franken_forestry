@@ -874,9 +874,14 @@ fn final_pair_publication_cancellation_returns_no_report_or_mutation() {
 mod experiment {
     use super::*;
     use fforest_core::money::wide::WideFrac;
+    use fforest_core::{
+        data_contract::RiskPreference,
+        ids::{BaselineId, PolicyDigest, WeightsDigest},
+    };
     use fforest_gym::score::{
-        AlphaSpending, BoundedMean, BoundedMeanSpec, EpisodeGapKind, EpisodePair,
-        EpisodeRoster, ReviewedSupport, ScoreEnclosure, check_bounded_mean,
+        AlphaSpending, BoundedMean, BoundedMeanSpec, EpisodeCondition, EpisodeGapKind, EpisodePair,
+        EpisodeRoster, EpisodeSlate, EpisodeSlateSpec, RequiredComparisons, ReviewedSupport,
+        ScoreEnclosure, check_bounded_mean,
     };
 
     fn design(
@@ -993,6 +998,203 @@ mod experiment {
             assert_eq!(replay.gaps(), comparison.gaps());
             assert!(replay.qualified().is_none());
         }
+    }
+
+    // These deterministic controls have a singleton law. Both arms use a
+    // flat, exact terminal mark, so the point comes from the fixture's
+    // declared settlements and expenses, independently of the tested score.
+    fn slate_row(
+        run: &Run,
+        pair: &PairedEpisodeValue,
+        common: &fforest_gym::score::ScoreCoordinate,
+        condition: Digest32,
+        threshold: i128,
+        point: i128,
+    ) -> (BoundedMean, fforest_gym::score::EpisodeComparison) {
+        let input = EpisodePair::Original(pair);
+        let roster = EpisodeRoster::new(&control(), common, &[input.draw().unwrap()]).unwrap();
+        let spec = BoundedMeanSpec {
+            task: id(205),
+            candidate: pair.candidate().operating().policy(),
+            condition,
+            comparator: pair.comparator().operating().policy(),
+            scorer: roster.digest(),
+            generator: id(207),
+            pre_admission_history: id(208),
+            frozen_at: at(2029),
+            coordinate: common.clone(),
+            support: ScoreEnclosure {
+                lower: run.market.money(point),
+                upper: run.market.money(point),
+            },
+            threshold: run.market.money(threshold),
+            clusters: 1,
+        };
+        let design = check_bounded_mean(
+            &spec,
+            &AlphaSpending {
+                ledger: id(209),
+                total: Ratio::new(1, 20).unwrap(),
+                index: 1,
+            },
+            Some(&ReviewedSupport {
+                statement: spec.statement_digest().unwrap(),
+                artifact: id(210),
+            }),
+            &run.market.bases,
+            &run.market.currencies,
+            64,
+            DEFAULT_WORK_LIMIT,
+        )
+        .unwrap();
+        let comparison = design
+            .evaluate_episodes(&control(), &roster, &[input], DEFAULT_WORK_LIMIT)
+            .unwrap();
+        (design, comparison)
+    }
+
+    #[test]
+    fn stress_guard_survives_a_large_gain_in_the_primary_condition() {
+        let mut hold = GuardedRun::new(false, false, 366);
+        let mut cut = GuardedRun::new(true, true, 366);
+        let gain = cut
+            .cash
+            .cash
+            .iter()
+            .map(|c| c.totals().actual_cash.mantissa)
+            .sum::<i128>()
+            - 700_000;
+        assert!(gain > 0);
+        let a = guarded_pair(&cut, &hold, &frozen(&hold.cash, 0, true)).unwrap();
+        let (primary, x) = slate_row(&hold.cash, &a, a.coordinate(), id(205), 0, gain);
+        let baseline = PolicyDigest(hold.cash.policy.digest());
+        let baselines = [(BaselineId::new("BL-2").unwrap(), baseline)];
+        let conditions = [
+            (EpisodeCondition::CorrectlySpecified, id(205)),
+            (EpisodeCondition::IdentifiabilityProbe, id(206)),
+        ];
+        let mut terms = EpisodeSlateSpec {
+            preference: RiskPreference::MinimaxVsStatusQuo,
+            conditions: &conditions,
+            baselines: &baselines,
+            min_effect: hold.cash.market.money(0),
+            ni_margin: hold.cash.market.money(250),
+        };
+        let freeze = KernelCtl {
+            now: at(2029),
+            ..control()
+        };
+        assert!(EpisodeSlate::freeze(&freeze, &terms, &[&primary]).is_err());
+        assert!(EpisodeSlate::freeze(&freeze, &terms, &[&primary, &primary]).is_err());
+        let (relabelled, _) = slate_row(&hold.cash, &a, a.coordinate(), id(206), -250, gain);
+        assert!(EpisodeSlate::freeze(&freeze, &terms, &[&primary, &relabelled]).is_err());
+
+        // A second supplied scenario makes the candidate exactly 250 cents worse.
+        cut.cash.endpoint.draw = ScenarioDrawId(id(230));
+        hold.cash.endpoint.draw = ScenarioDrawId(id(230));
+        cut.cash.carry[0].amount.mantissa += gain + 250;
+        let b = guarded_pair(&cut, &hold, &frozen(&hold.cash, 0, true)).unwrap();
+        for margin in [250, 251] {
+            let (probe, y) = slate_row(&hold.cash, &b, a.coordinate(), id(206), -margin, -250);
+            if margin == 251 {
+                assert!(EpisodeSlate::freeze(&freeze, &terms, &[&primary, &probe]).is_err());
+                terms.ni_margin = hold.cash.market.money(margin);
+            }
+            let slate = EpisodeSlate::freeze(&freeze, &terms, &[&probe, &primary]).unwrap();
+            let result = slate.assess(&control(), &[&y, &x]).unwrap();
+            let expected = if margin == 250 {
+                RequiredComparisons::NotCleared {
+                    designs: vec![probe.digest()],
+                }
+            } else {
+                RequiredComparisons::AllCleared
+            };
+            assert_eq!(result.decision(), Some(&expected));
+            assert_eq!(
+                slate
+                    .replay(&control(), result.p8_bytes(), &[&x, &y])
+                    .unwrap()
+                    .digest(),
+                result.digest()
+            );
+            assert_eq!(
+                slate
+                    .replay(&control(), slate.p8_bytes(), &[&x, &y])
+                    .unwrap_err()
+                    .code()
+                    .0,
+                218
+            );
+            assert!(slate.assess(&control(), &[&x]).is_err());
+            assert!(slate.assess(&control(), &[&x, &x]).is_err());
+            assert_eq!(slate.assess(&freeze, &[&x, &y]).unwrap_err().code().0, 108);
+        }
+    }
+
+    #[test]
+    fn complete_slate_checks_actual_candidate_history_even_when_a_baseline_has_a_gap() {
+        let mut hold = GuardedRun::new(false, false, 2000);
+        let plant = GuardedRun::new(true, true, 2000);
+        let pending = GuardedRun::new(true, false, 2000);
+        let recipe = frozen(&hold.cash, 0, true);
+        let a = guarded_pair(&hold, &plant, &recipe).unwrap();
+        let b = guarded_pair(&hold, &pending, &recipe).unwrap();
+        let (primary, roster) = design(&hold.cash, &a, &[EpisodePair::Original(&a)]);
+        let (other, _) = design(&hold.cash, &b, &[EpisodePair::Original(&b)]);
+        let baselines = [
+            (
+                BaselineId::new("BL-2").unwrap(),
+                PolicyDigest(plant.cash.policy.digest()),
+            ),
+            (
+                BaselineId::new("BL-5").unwrap(),
+                PolicyDigest(pending.cash.policy.digest()),
+            ),
+        ];
+        let mut terms = EpisodeSlateSpec {
+            preference: RiskPreference::MinimaxVsStatusQuo,
+            conditions: &[(EpisodeCondition::CorrectlySpecified, id(206))],
+            baselines: &baselines,
+            min_effect: hold.cash.market.money(0),
+            ni_margin: hold.cash.market.money(0),
+        };
+        let freeze = KernelCtl {
+            now: at(2029),
+            ..control()
+        };
+        let slate = EpisodeSlate::freeze(&freeze, &terms, &[&primary, &other]).unwrap();
+        let evaluate = |d: &BoundedMean, p: &PairedEpisodeValue| {
+            d.evaluate_episodes(
+                &control(),
+                &roster,
+                &[EpisodePair::Original(p)],
+                DEFAULT_WORK_LIMIT,
+            )
+            .unwrap()
+        };
+        let x = evaluate(&primary, &a);
+        let y = evaluate(&other, &b);
+        let report = slate.assess(&control(), &[&x, &y]).unwrap();
+        assert_eq!(report.unavailable_designs(), &[other.digest()]);
+        assert_eq!(report.decision(), None);
+        hold.cash.carry[0].amount.mantissa += 1;
+        let changed = guarded_pair(&hold, &pending, &recipe).unwrap();
+        let z = evaluate(&other, &changed);
+        assert_eq!(
+            slate.assess(&control(), &[&x, &z]).unwrap_err().code().0,
+            628
+        );
+        terms.preference = RiskPreference::WeightedFamily {
+            weights: WeightsDigest(id(243)),
+            grant: id(244),
+        };
+        assert_eq!(
+            EpisodeSlate::freeze(&freeze, &terms, &[&primary, &other])
+                .unwrap_err()
+                .code()
+                .0,
+            615
+        );
     }
 
     #[test]

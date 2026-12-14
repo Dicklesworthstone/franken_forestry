@@ -1,0 +1,474 @@
+ff-wp-00-a5b.8
+Candidate and baseline at 7354e5f29ed151d25d1d0ee0e61f1746c14ba5f8
+Committed configuration and static checks at c88227719cf01051fdd6f799749c19bd366031a0
+One measured pair on ts1 with concurrent workloads. Counts include compilation of fforest-growth and all default library tests, after common dependencies. Times are seconds. Candidate first, baseline second in the same build directory. A fresh directory checks the committed profile. The four ignored tests are unchanged. No timing guarantees, ignored qualification runs, workspace or release claims.
+To repeat, bundle each indicated revision separately with git bundle create code.bundle HEAD. Copy the corresponding bench.sh and use sha256sum bench.sh code.bundle >inputs. Run bash bench.sh through RCH.
+
+pair RCH 30152259505490880 ts1 exit 0, recovered, ACK, sources and pair released, tree retired
+56280fb70b7b1c0755a3a5617f597650d34034811dc382014daae3a96522c615  bench.sh
+3514bdd713cbcf3866874cdec6d8472d97acdce1d30ab1f64674be028a408a90  code.bundle
+
+FORESTRY source 7354e5f29ed151d25d1d0ee0e61f1746c14ba5f8
+rustc 1.100.0-nightly (908501772 2026-08-30)
+cargo 1.100.0-nightly (e8cb624d5 2026-08-22)
+68c23340aa8e349221cfaaf6d66b02d0ab2ad4127040948744519517ec9d54c7  Cargo.toml
+f1705b257ec90f186d03b40c4374fa93a36f8aec05d535ef714035839039aaf9  Cargo.lock
+FORESTRY command candidate ['cargo', 'test', '-j', '2', '--locked', '-p', 'fforest-growth', '--lib', '--verbose', '--config', 'profile.test.package.fforest-growth.opt-level=2', '--', '--test-threads', '2']
+    Finished `test` profile [unoptimized] target(s) in 19.68s
+    Finished `test` profile [unoptimized] target(s) in 23.89s
+test fit::recovery::tests::gate_grow_recover_01 ... ignored
+test fit::eiv::tests::low_growth_probe_recovers ... ok
+test inventory::rollforward::gate::gate_grow_roll_01 ... ignored
+test inventory::sbc::tests::gate_grow_sbc_01 ... ignored
+test inventory::sbc::tests::gate_grow_sbc_01_assumed_fixture ... ignored
+test fit::recovery::tests::gate_recover_01_smoke ... ok
+test result: ok. 276 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 166.26s
+FORESTRY elapsed candidate 190.206 0
+FORESTRY command original ['cargo', 'test', '-j', '2', '--locked', '-p', 'fforest-growth', '--lib', '--verbose', '--', '--test-threads', '2']
+    Finished `test` profile [unoptimized] target(s) in 6.45s
+test fit::recovery::tests::gate_grow_recover_01 ... ignored
+test fit::eiv::tests::low_growth_probe_recovers ... ok
+test inventory::rollforward::gate::gate_grow_roll_01 ... ignored
+test inventory::sbc::tests::gate_grow_sbc_01 ... ignored
+test inventory::sbc::tests::gate_grow_sbc_01_assumed_fixture ... ignored
+test fit::recovery::tests::gate_recover_01_smoke ... ok
+test result: ok. 276 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 550.01s
+FORESTRY elapsed original 556.523 0
+FORESTRY savings 65.82249721433003
+FORESTRY verified 280
+Observed rustc overrides for fforest_growth --test ['-C opt-level=2', '-C debug-assertions=on']
+Observed rustc overrides for fforest_growth --test []
+bench.sh
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git clone -q --bare code.bundle history.git
+test "$(git --git-dir=history.git rev-parse HEAD)" = '7354e5f29ed151d25d1d0ee0e61f1746c14ba5f8'
+mkdir source
+git --git-dir=history.git archive HEAD | tar -xf - -C source
+cd source
+echo "FORESTRY source 7354e5f29ed151d25d1d0ee0e61f1746c14ba5f8"
+rustc --version; cargo --version
+sha256sum Cargo.toml Cargo.lock
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target"
+export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0
+cargo build -j 2 --locked -p fforest-landbase --profile test --lib
+python3 -I - <<'PY'
+import os,time,re,subprocess
+roster=None
+timings=[]
+for tag,opts in [["candidate",["--config","profile.test.package.fforest-growth.opt-level=2"]],["original",[]]]:
+ cmd=["cargo","test","-j","2","--locked","-p","fforest-growth","--lib","--verbose",*opts,"--","--test-threads","2"]
+ print("FORESTRY command",tag,cmd,flush=True)
+ t=time.monotonic()
+ p=subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+ output=[]
+ for line in p.stdout:
+  output.append(line)
+  print(line,end="",flush=True)
+ rc=p.wait()
+ elapsed=time.monotonic()-t
+ print("FORESTRY elapsed",tag,round(elapsed,3),rc,flush=True)
+ assert rc==0
+ timings.append(elapsed)
+ text="".join(output)
+ rustc=[l for l in output if "--crate-name fforest_growth " in l and "--test" in l]
+ assert len(rustc)==1
+ assert ("-C opt-level=2" in rustc[0])==(tag!="original")
+ assert "-C debug-assertions=off" not in rustc[0] and "-C overflow-checks=off" not in rustc[0]
+ if tag!="original":assert "-C debug-assertions=on" in rustc[0]
+ seen=sorted(re.findall(r"^test (.+) \.\.\. (ok|ignored.*)$", text, re.M))
+ assert len(seen)>50
+ if roster is None:roster=seen
+ assert roster==seen
+ assert "0 failed;" in text and "0 filtered out;" in text
+if len(timings)==2:print("FORESTRY savings",100*(1-timings[0]/timings[1]))
+print("FORESTRY verified",len(roster))
+PY
+
+
+adopted RCH 30152259505490900 ts1 exit 0, recovered, ACK, sources and pair released, tree retired
+b93328ef5b94a11545ecccc463574d91a8e7c1a870111a1132d04b51a3f1339e  bench.sh
+a4947c30af611cdf74518ca71f36dcf1eb9fb9df88c948fa0c32ad220554e60e  code.bundle
+
+FORESTRY source c88227719cf01051fdd6f799749c19bd366031a0
+rustc 1.100.0-nightly (908501772 2026-08-30)
+cargo 1.100.0-nightly (e8cb624d5 2026-08-22)
+fa33bd5bbf26c44ff197999281dc40f70c19d74f6c7925e538e94986a15c5581  Cargo.toml
+f1705b257ec90f186d03b40c4374fa93a36f8aec05d535ef714035839039aaf9  Cargo.lock
+    Finished `test` profile [unoptimized] target(s) in 19.49s
+FORESTRY command committed ['cargo', 'test', '-j', '2', '--locked', '-p', 'fforest-growth', '--lib', '--verbose', '--', '--test-threads', '2']
+    Finished `test` profile [unoptimized] target(s) in 23.67s
+test fit::recovery::tests::gate_grow_recover_01 ... ignored
+test fit::eiv::tests::low_growth_probe_recovers ... ok
+test inventory::rollforward::gate::gate_grow_roll_01 ... ignored
+test inventory::sbc::tests::gate_grow_sbc_01 ... ignored
+test inventory::sbc::tests::gate_grow_sbc_01_assumed_fixture ... ignored
+test fit::recovery::tests::gate_recover_01_smoke ... ok
+test result: ok. 276 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 167.50s
+FORESTRY elapsed committed 191.23 0
+FORESTRY verified 280
+Observed rustc overrides for fforest_growth --test ['-C opt-level=2', '-C debug-assertions=on']
+bench.sh
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git clone -q --bare code.bundle history.git
+test "$(git --git-dir=history.git rev-parse HEAD)" = 'c88227719cf01051fdd6f799749c19bd366031a0'
+mkdir source
+git --git-dir=history.git archive HEAD | tar -xf - -C source
+cd source
+echo "FORESTRY source c88227719cf01051fdd6f799749c19bd366031a0"
+rustc --version; cargo --version
+sha256sum Cargo.toml Cargo.lock
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target"
+export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0
+cargo build -j 2 --locked -p fforest-landbase --profile test --lib
+python3 -I - <<'PY'
+import os,time,re,subprocess
+roster=None
+timings=[]
+for tag,opts in [["committed",[]]]:
+ cmd=["cargo","test","-j","2","--locked","-p","fforest-growth","--lib","--verbose",*opts,"--","--test-threads","2"]
+ print("FORESTRY command",tag,cmd,flush=True)
+ t=time.monotonic()
+ p=subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+ output=[]
+ for line in p.stdout:
+  output.append(line)
+  print(line,end="",flush=True)
+ rc=p.wait()
+ elapsed=time.monotonic()-t
+ print("FORESTRY elapsed",tag,round(elapsed,3),rc,flush=True)
+ assert rc==0
+ timings.append(elapsed)
+ text="".join(output)
+ rustc=[l for l in output if "--crate-name fforest_growth " in l and "--test" in l]
+ assert len(rustc)==1
+ assert ("-C opt-level=2" in rustc[0])==(tag!="original")
+ assert "-C debug-assertions=off" not in rustc[0] and "-C overflow-checks=off" not in rustc[0]
+ if tag!="original":assert "-C debug-assertions=on" in rustc[0]
+ seen=sorted(re.findall(r"^test (.+) \.\.\. (ok|ignored.*)$", text, re.M))
+ assert len(seen)>50
+ if roster is None:roster=seen
+ assert roster==seen
+ assert "0 failed;" in text and "0 filtered out;" in text
+if len(timings)==2:print("FORESTRY savings",100*(1-timings[0]/timings[1]))
+print("FORESTRY verified",len(roster))
+PY
+
+
+static RCH 30152259505490901 hz4 exit 0, recovered, ACK, sources and pair released, tree retired
+a4947c30af611cdf74518ca71f36dcf1eb9fb9df88c948fa0c32ad220554e60e  sequence-growth.bundle
+c5fe2c8bbb0fbe5e77626879ce2daefbbbd1e6c83ef3b4b99a193163a4f34a13  sequence-growth.jsonl
+15ec09db4daa9738af57c6683dfbe148adb8721cfd2493446f6e681009297835  sequence-growth.py
+3197da3ba5dc2a9f5ae134982d9fb2725dce9559239f29c1c1dcaabebb670094  test.sh
+
+Verified archive c88227719cf01051fdd6f799749c19bd366031a0 and tracker
+History c88227719cf01051fdd6f799749c19bd366031a0
+tracker matches commit
+INDEX 3741 1146 missing 0 []
+XTASK artifacts 0
+XTASK close-reasons 0
+check-close-reasons: 732 rows, 112 closed: 112 pass, 0 failures; 620 open rows unchecked
+XTASK allowlist 0
+XTASK caps 0
+XTASK contracts 0
+XTASK crossings 0
+XTASK deny 0
+XTASK features 0
+XTASK formats 0
+XTASK generated 0
+XTASK layers 0
+XTASK licences 0
+XTASK names 0
+XTASK refusals 0
+XTASK registries 0
+XTASK runtime-ids 0
+XTASK stack 0
+XTASK verbs 0
+XTASK claims 0
+XTASK partners 0
+XTASK programs 0
+XTASK_SUMMARY 21 21 []
+Identical names and results for both profiles and the fresh committed run. Cross-checked against both completed growth library test steps on 7354e5f. Overall CI results are outside this measurement.
+cards::asks::tests::ask_list_frankensim_rows_and_other_repo_filter ok
+cards::asks::tests::ask_list_malformed_row_refuses_218_and_inline_table_527 ok
+cards::asks::tests::ask_list_roundtrip_fmt_ask_1_golden ok
+cards::growth::tests::growth_validity_flat_dto ok
+cards::growth::tests::response_card_dose_other_unit_109 ok
+cards::growth::tests::stand_level_metric_matches_form ok
+cards::law::tests::app_i_532_fields_complete ok
+cards::law::tests::emc_eq4_5_known_answer_and_guards ok
+cards::law::tests::hickory_and_gtr190_spellings_do_not_count_and_required_sets_exact ok
+cards::law::tests::loblolly_eq4_9_known_answer_and_eq5_3_532 ok
+cards::law::tests::parameter_guards_refuse_532 ok
+cards::law::tests::properties_monotone_linear_partition_and_bitwise_determinism ok
+cards::law::tests::sitka_eq5_3_12_18_24_full_precision_and_display ok
+cards::law::tests::white_ash_and_explicit_identity_and_convention_removed_531 ok
+cards::reader::tests::absolute_half_width_in_value_dimension ok
+cards::reader::tests::app_i_531_fields_complete ok
+cards::reader::tests::axis_set_is_exactly_8 ok
+cards::reader::tests::card_unit_rows_appended_and_decided_mappings ok
+cards::reader::tests::crlf_and_lf_equal ok
+cards::reader::tests::curve_points_and_linear_flag ok
+cards::reader::tests::cv_sd_selector_and_twin_of_rules ok
+cards::reader::tests::every_property_maps_to_one_of_ten_dimensions ok
+cards::reader::tests::gtr190_basic_preserves_055 ok
+cards::reader::tests::gtr282_sg_is_at_moisture_3_25_and_loblolly_sg_051 ok
+cards::reader::tests::half_width_other_dimension_refuses_539 ok
+cards::reader::tests::janka_is_force_not_pressure ok
+cards::reader::tests::missing_basis_refuses_531_and_moisture_dry_mass_explicit ok
+cards::reader::tests::parses_all_36_bundles_zero_errors ok
+cards::reader::tests::property_set_is_exactly_57 ok
+cards::reader::tests::reader_corpus_digest_golden ok
+cards::reader::tests::reader_verifies_pin_before_parse_and_cardpin_golden ok
+cards::reader::tests::relative_and_confidence_in_open_unit_interval ok
+cards::reader::tests::sitka_convention_round_trips_and_noncanonical_refuses_218 ok
+cards::reader::tests::unit_rescale_invariance_and_parse_print_parse ok
+cards::reader::tests::unit_scaling_exact ok
+cards::reader::tests::unstated_uncertainty_maps_to_unstated ok
+cards::reader::tests::upstream_source_path_rev_line ok
+cards::reader::tests::v1_and_v3_manifests_both_parse ok
+cards::reader::tests::validity_box_one_bound_per_axis ok
+cards::tests::agent_elicited_card_refused ok
+cards::tests::assumed_card_sim_only ok
+cards::tests::bet_reg_1_record ok
+cards::tests::dose_unit_mismatch_refuses_109 ok
+cards::tests::elicitation_below_min_experts_refused ok
+cards::tests::elicitation_duplicate_person_refused ok
+cards::tests::elicitation_protocols_registry_roundtrip ok
+cards::tests::elicitation_record_digest ok
+cards::tests::elicitation_unregistered_protocol_refused ok
+cards::tests::elicitor_is_expert_refused ok
+cards::tests::fvs_output_as_card_source_refused_709 ok
+cards::tests::human_elicitation_upgrades_to_elicited ok
+cards::tests::planting_dose_group_sum ok
+cards::tests::planting_dose_none_never_grouped ok
+cards::tests::planting_dose_ungrouped_total ok
+cards::tests::response_card_age_from_cohorts ok
+cards::tests::response_card_factorial_holdout ok
+cards::tests::response_card_fertilize_np ok
+cards::tests::response_card_genetics ok
+cards::tests::response_card_herbicide ok
+cards::tests::response_card_interaction_never_multiplies ok
+cards::tests::response_card_neutral_is_identity ok
+cards::tests::response_card_planting_density ok
+cards::tests::response_card_repeated_dose_saturation ok
+cards::tests::response_card_site_prep ok
+cards::tests::response_card_thin_prune_release_band ok
+cards::tests::response_card_thinning_foil_no_double_count ok
+cards::tests::response_card_water_stressed_fertilization ok
+cards::tests::response_path_interpolation ok
+cards::tests::sourced_and_elicited_are_distinct ok
+cards::tests::stand_level_metric_pairing ok
+cards::tests::stand_type_class_key_coverage ok
+cards::twins::tests::app_i_537_fields_complete ok
+cards::twins::tests::loblolly_twin_of_rows_per_ask ok
+cards::twins::tests::p1_basis_is_gravity_basic_and_p3a_axis_is_moisture_dry_mass ok
+cards::twins::tests::p3a_eq5_3_matches_tool_capture_1e12_and_downstream_provenance ok
+cards::twins::tests::twin_bark_sg_without_basis_refuses_531_and_spatial_refuses_538 ok
+cards::twins::tests::twin_values_match_published_capture_and_planted_digit_fails ok
+cards::twins::tests::twins_parse_zero_errors_and_layout ok
+cards::twins::tests::upstream_unlanded_refuses_537_and_never_substitutes_twin ok
+cards::verbs::tests::card_explain_loblolly_joins_every_twin_of_row_exit_0 ok
+cards::verbs::tests::card_show_refusals_537_and_531 ok
+cards::verbs::tests::card_show_roundtrip_every_consumed_claim ok
+cards::verbs::tests::card_show_sitka_moe_and_basis_and_twin_status ok
+cards::verbs::tests::card_verify_no_record_recorded_digest_tampered_and_abbrev ok
+fit::cluster::tests::cr1_kat ok
+fit::cluster::tests::cr1_matches_main_dgp_spread ok
+fit::contract::tests::card_binds_growth_fit_contract ok
+fit::contract::tests::fit_receipt_fmt_fitrec_1 ok
+fit::contract::tests::fitted_card_growthcard_format ok
+fit::contract::tests::positive_only_foil_testpit_only ok
+fit::contract::tests::survivor_conditional_not_cohort ok
+fit::contract::tests::wrong_inch_unit_refuses_218 ok
+fit::design::tests::design_independent_of_pair_order ok
+fit::design::tests::fs05_taper_card_normalization ok
+fit::design::tests::heldout_lineage_refuses_717 ok
+fit::design::tests::mixed_volume_edition_refuses_258 ok
+fit::design::tests::remper_nonpositive_refused ok
+fit::design::tests::unmapped_height_protocol_without_taper_refuses_113 ok
+fit::eiv::tests::analytic_score_and_hessian_match_fd ok
+fit::eiv::tests::endpoint_law_pluggable ok
+fit::eiv::tests::endpoint_score_interval_kat ok
+fit::eiv::tests::hurdle_and_latent_agree_when_pi_one ok
+fit::eiv::tests::hurdle_zero_mass_recovers ok
+fit::eiv::tests::latent_endpoint_recovers_main_dgp ok
+fit::eiv::tests::low_growth_probe_recovers ok
+fit::eiv::tests::newton_stops_1e9_or_100 ok
+fit::eiv::tests::nonpositive_increments_kept ok
+fit::eiv::tests::quadrature_nodes_fixed ok
+fit::math::tests::cody_erfc_matches_det_erfc ok
+fit::math::tests::normal_inv_roundtrips_cdf ok
+fit::mortality::tests::censoring_contributions_by_variant ok
+fit::mortality::tests::cloglog_offset_recovers_main_dgp ok
+fit::mortality::tests::exposure_1y_vs_5y_timed ok
+fit::mortality::tests::mortality_estimand_declared ok
+fit::mortality::tests::survival_remper_7_1_kat ok
+fit::mortality::tests::untimed_removal_contribution ok
+fit::population::tests::condition_ba_mixed_condition_kat ok
+fit::population::tests::exact_zero_total ok
+fit::population::tests::poststratified_roster_kat ok
+fit::population::tests::stratum_below_two_not_estimable ok
+fit::population::tests::zero_contribution_outside_domain ok
+fit::recovery::tests::covariates_fixed_across_replicates ok
+fit::recovery::tests::gate_grow_recover_01 ignored
+fit::recovery::tests::gate_recover_01_smoke ok
+fit::recovery::tests::nonconverged_not_recovered ok
+fit::recovery::tests::pass_rule_counts ok
+fit::recovery::tests::probe_suffix_streams_distinct ok
+fit::recovery::tests::reference_stem_pinned_kats ok
+fit::recovery::tests::seed_root_derived_bytes ok
+fit::tests::fit_contract_types_construct ok
+inventory::contrast_flip::tests::contrast_flip_accretion_kat ok
+inventory::contrast_flip::tests::contrast_flip_mortality_kat ok
+inventory::contrast_flip::tests::contrast_flip_none ok
+inventory::contrast_flip::tests::flip_accretion_applied_once ok
+inventory::contrast_flip::tests::flip_ceiling_exact_scale14 ok
+inventory::contrast_flip::tests::flip_grid_shapes ok
+inventory::contrast_flip::tests::flip_hooks_owned_axes_only ok
+inventory::contrast_flip::tests::flip_lambda_tie_takes_lower_edge ok
+inventory::contrast_flip::tests::flip_margin_scale14_toward_zero ok
+inventory::contrast_flip::tests::flip_negation_metamorphic ok
+inventory::contrast_flip::tests::flip_one_hook_moved_others_default ok
+inventory::contrast_flip::tests::flip_refusals_703_708_700_242_evaluated_cubic_and_canonical_roundtrip ok
+inventory::contrast_flip::tests::flip_restep_through_contrast_arm ok
+inventory::obs::mnar_unit_tests::mnar_point_marginal_pmf_conserves_probability ok
+inventory::obs::mnar_unit_tests::mnar_zero_slope_matches_negbin_and_logistic ok
+inventory::reconcile::tests::chain_link_mill_unknown ok
+inventory::reconcile::tests::exact_rank_rejects_near_singular_collinear_rational_design ok
+inventory::reconcile::tests::joint_bias_with_recruise ok
+inventory::reconcile::tests::mixed_lot_uses_caller_stand_list ok
+inventory::reconcile::tests::no_wp06_import ok
+inventory::reconcile::tests::nonidentifiable_added_sample_restores_rank ok
+inventory::reconcile::tests::nonidentifiable_names_measurement_conversion ok
+inventory::reconcile::tests::nonidentifiable_names_measurement_growth_bias ok
+inventory::reconcile::tests::nonidentifiable_names_measurement_tickets_only ok
+inventory::reconcile::tests::reconcile_parses_real_measurements_toml_canonical_order_and_controls ok
+inventory::reconcile::tests::scale_tickets_do_not_move_conversion ok
+inventory::reconcile::tests::staged_matches_joint_full_rank ok
+inventory::refusal_adapter_tests::every_inventory_error_variant_maps_to_owned_refusal ok
+inventory::rollforward::gate::gate_grow_roll_01 ignored
+inventory::rollforward::gate::tests::gate_roll_control_701_not_711 ok
+inventory::rollforward::gate::tests::gate_roll_evaluators_consume_frozen_fixtures ok
+inventory::rollforward::gate::tests::gate_roll_generator_ranges ok
+inventory::rollforward::gate::tests::gate_roll_planted_double_booked_removal_711 ok
+inventory::rollforward::gate::tests::gate_roll_planted_never_701 ok
+inventory::rollforward::gate::tests::gate_roll_planted_unbooked_harvest_711 ok
+inventory::rollforward::gate::tests::gate_roll_planted_unbooked_mortality_reclass_711 ok
+inventory::rollforward::gate::tests::gate_roll_plants_touch_bookings_only ok
+inventory::rollforward::gate::tests::gate_roll_results_json_canonical ok
+inventory::rollforward::gate::tests::gate_roll_small_run_exact ok
+inventory::rollforward::gate::tests::gate_roll_superseding_booking_not_double ok
+inventory::rollforward::gate::tests::gate_roll_worlds_carry_reclass ok
+inventory::rollforward::gate::tests::gate_roll_worlds_deterministic ok
+inventory::rollforward::tests::acres_unit_mismatch_refused_711 ok
+inventory::rollforward::tests::age_class_from_cohort_year ok
+inventory::rollforward::tests::age_class_transition_booked ok
+inventory::rollforward::tests::area_change_not_reclass ok
+inventory::rollforward::tests::conservation_all_zero_exact_zero ok
+inventory::rollforward::tests::conservation_nonfinite_refused ok
+inventory::rollforward::tests::conservation_residual_701_before_commit ok
+inventory::rollforward::tests::damage_self_reclass_and_negative_refused_711 ok
+inventory::rollforward::tests::drain_by_age_product ok
+inventory::rollforward::tests::duplicate_booking_refuses_711 ok
+inventory::rollforward::tests::extensive_cells_from_acres ok
+inventory::rollforward::tests::harvest_is_realized_cut_only ok
+inventory::rollforward::tests::harvest_supersedes_graph_validation ok
+inventory::rollforward::tests::model_flows_close_by_largest_remainder ok
+inventory::rollforward::tests::multi_period_single_call_chaining ok
+inventory::rollforward::tests::negative_flow_refused ok
+inventory::rollforward::tests::opening_discontinuity_refuses_711_without_corrupting_growth ok
+inventory::rollforward::tests::per_acre_mixed_exact_scales ok
+inventory::rollforward::tests::per_draw_rows ok
+inventory::rollforward::tests::quantize_half_even_scale6_logged ok
+inventory::rollforward::tests::reclass_in_out_carried ok
+inventory::rollforward::tests::refusal_701_distinct_from_711 ok
+inventory::rollforward::tests::refusal_replaces_101 ok
+inventory::rollforward::tests::remeasure_from_cut_change ok
+inventory::rollforward::tests::rollforward_identity_exact ok
+inventory::rollforward::tests::unbalanced_stand_reclass_refuses_711 ok
+inventory::rollforward::tests::uneven_aged_two_cohorts_no_false_class_move ok
+inventory::rollforward::tests::unexplained_residual_refused ok
+inventory::sbc::tests::gate_grow_sbc_01 ignored
+inventory::sbc::tests::gate_grow_sbc_01_assumed_fixture ignored
+inventory::sbc::tests::sbc_bad_law_digest_refuses_218 ok
+inventory::sbc::tests::sbc_bins_13_of_5 ok
+inventory::sbc::tests::sbc_chi2_df12_critical ok
+inventory::sbc::tests::sbc_fixture_digest_stable ok
+inventory::sbc::tests::sbc_mismatch_rows_have_law_change ok
+inventory::sbc::tests::sbc_population_in_box ok
+inventory::sbc::tests::sbc_rank_has_65_values ok
+inventory::sbc::tests::sbc_resample_systematic_keyed ok
+inventory::sbc::tests::sbc_seed_domain ok
+inventory::sbc::tests::sbc_single_stand_belief_spec ok
+inventory::sbc::tests::sbc_skewed_ranks_reject ok
+inventory::sbc::tests::sbc_stands_independent ok
+inventory::sbc::tests::sbc_tie_rank_randomized ok
+inventory::sbc::tests::sbc_unexposed_fixture_fails_gate ok
+inventory::sbc::tests::sbc_unfilled_row_refuses_714 ok
+inventory::sbc::tests::sbc_uniform_ranks_pass ok
+inventory::sbc::tests::sbc_zero_effect_no_phantom_gain ok
+inventory::score::tests::crps_app_d7_parity_bytes ok
+inventory::score::tests::crps_mixture_closed_form_kat ok
+inventory::score::tests::crps_normal_closed_form_kat ok
+inventory::score::tests::mae_uses_predictive_mean ok
+inventory::skill::tests::candidate_id_reformed_with_k_m_lineage_set_and_717_refusal ok
+inventory::skill::tests::ess_two_member_floor ok
+inventory::skill::tests::inflation_excludes_holdout_lineage ok
+inventory::skill::tests::inflation_k_hits_80pct_training ok
+inventory::skill::tests::no_k4_import ok
+inventory::skill::tests::null_cells_age_site_origin ok
+inventory::skill::tests::null_fallback_counted ok
+inventory::skill::tests::null_k_hits_80pct_training ok
+inventory::skill::tests::null_same_training_cut ok
+inventory::skill::tests::pilot_sigma_relative_reduction ok
+inventory::skill::tests::preferred_needs_both_bounds_and_preferred_family_unsupported_refused ok
+inventory::skill::tests::single_member_lowest_training_score ok
+inventory::skill::tests::skill_bounds_holm_two_candidates_one_passes_and_order_independent ok
+inventory::skill::tests::stdage_unknown_excluded_not_imputed_and_leaves_both_bounds ok
+inventory::skill::tests::student_t_closed_form_kat ok
+inventory::tests::audit_order_is_canonical_and_complete_context_and_sources_are_bound ok
+inventory::tests::context_and_period_discontinuities_are_explicit_errors ok
+inventory::tests::count_and_arithmetic_resource_limits_fail_closed ok
+inventory::tests::different_decimal_scales_are_numeric_equals_but_a_small_residual_is_not_zero ok
+inventory::tests::duplicate_ids_are_errors_and_distinct_double_bookings_are_counted ok
+inventory::tests::duplicate_missing_and_unknown_cells_fail_without_mutating_the_opening ok
+inventory::tests::even_inactive_and_outside_period_bookings_are_validated ok
+inventory::tests::exact_fractional_quantities_reconcile_without_decimal_rounding ok
+inventory::tests::explicit_calendar_instants_preserve_leap_year_and_next_period_continuity ok
+inventory::tests::extensive_inventory_requires_a_positive_physical_unit_definition ok
+inventory::tests::harvest_interval_is_half_open_and_resolution_precedes_date_filtering ok
+inventory::tests::independently_derived_multicell_rollforward_and_drain_by_age_product ok
+inventory::tests::integer_valued_binary64_inputs_require_explicit_logged_quantization ok
+inventory::tests::intermediate_balances_may_exceed_i128_and_cancel_exactly ok
+inventory::tests::long_correction_chain_is_iterative_and_order_independent ok
+inventory::tests::missing_predecessors_forks_self_links_and_cycles_refuse ok
+inventory::tests::negative_stocks_growth_mortality_and_harvest_are_rejected ok
+inventory::tests::negbin_kat_mean2_shape4_var3 ok
+inventory::tests::one_source_may_allocate_distinct_bookings_to_multiple_cells ok
+inventory::tests::only_extensive_physical_dimensions_enter_inventory ok
+inventory::tests::reclassification_is_paired_within_a_stand_and_has_unique_identity ok
+inventory::tests::registry_reuse_of_the_same_unit_id_cannot_change_its_definition ok
+inventory::tests::reverse_and_intermediate_opening_crossings_refuse_but_future_moves_are_valid ok
+inventory::tests::rollforward_identity_exact_on_ten_thousand_independent_integer_worlds ok
+inventory::tests::signed_remeasurement_is_explicit_dated_and_never_an_automatic_plug ok
+inventory::tests::supersession_crossing_opening_requires_rebuild_and_never_double_depletes ok
+inventory::tests::supersession_uses_only_the_live_leaf_and_zero_replacement_cancels ok
+inventory::tests::unbooked_harvest_mortality_and_reclassification_refuse ok
+inventory::tests::units_bases_and_method_editions_are_not_implicitly_converted ok
+state::slab::batch_tests::a_late_invalid_replacement_cannot_commit_an_earlier_list ok
+state::slab::batch_tests::commit_preserves_rosters_and_unaffected_lists_and_hashes_canonical_values ok
+state::slab::batch_tests::dropping_a_fully_validated_batch_leaves_every_record_unchanged ok
+state::slab::batch_tests::duplicate_or_absent_replacement_lists_leave_the_world_intact ok
+state::tests::all_zero_and_negative_zero_have_exact_zero_residual ok
+state::tests::denominator_is_largest_stock_or_flow_not_a_net_sum ok
+state::tests::every_product_and_every_field_must_be_finite ok
+state::tests::every_step_error_variant_maps_to_owned_refusal ok
+state::tests::exact_inclusive_relative_threshold_and_one_unit_above ok
+state::tests::huge_canceling_flows_and_subnormal_terms_do_not_overflow_or_disappear ok
+state::tests::negative_flows_and_exhausted_arithmetic_budget_fail ok
+state::tests::reclassification_requires_exactly_paired_products_within_the_stand ok
+state::tests::zero_flow_requires_exact_identity_even_for_large_nonzero_stocks ok

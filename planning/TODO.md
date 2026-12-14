@@ -58,8 +58,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
   setting. Both passed 276 and ignored the same four tests. Names
   and results matched the two CI workspace runs. Adopt level 2 for
   this package's test profile only.
-- [ ] Rerun without the optimization override. Check all static gates
-  and retain the measurements.
+- [x] Job `30152259505490900` on `c882277` took 191.230 s without
+  the override and matched all 280 outcomes. Debug assertions remain
+  on. Job `30152259505490901` passed 21 static checks. All three jobs
+  acknowledged and released. [Retained timings and cases](../docs/delivery/artifacts/5a11da3ff844fed510bfdb7be7a1fc4ee2e9f46ff67ba5fc392db4739ebb3129).
+  The measured savings apply to this test workload on this worker.
 
 ## Should the owner pay for a second measurement? 2026-12-14
 

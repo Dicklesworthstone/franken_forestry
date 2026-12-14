@@ -1,4 +1,4 @@
-//! Exact choice of one of two fixed-price columns per mapped stand (§16.3).
+//! Exact choice of one fixed-price column per mapped stand (§16.3).
 //!
 //! Callers provide additive present values and nonnegative withdrawals on
 //! matching physical rows, all in a common scenario. This module has no
@@ -29,6 +29,15 @@ pub struct Column {
 pub struct StandChoice {
     pub stand: StandId,
     pub alternatives: [Column; 2],
+}
+
+/// Every executable prescription offered on a stand. A singleton can
+/// represent a required compliance action. Empty menus are refused, and no
+/// hold or other outside option is invented by the optimizer.
+#[derive(Clone, Debug)]
+pub struct StandMenu {
+    pub stand: StandId,
+    pub alternatives: Vec<Column>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -74,23 +83,63 @@ impl From<WideError> for SearchError {
     }
 }
 
-/// Validated immutable matrix. Callers must have checked both alternatives
+/// Validated immutable matrix. Callers must have checked every alternative
 /// for each stand, including any required treatment or outside option.
 pub struct Selection<'a> {
-    choices: &'a [StandChoice],
+    choices: Choices<'a>,
     bands: &'a [Band],
 }
 
+// Borrow both input shapes without copying their potentially large exact
+// coefficients, or maintaining a second search implementation for pairs.
+#[derive(Clone, Copy)]
+enum Choices<'a> {
+    Pairs(&'a [StandChoice]),
+    Menus(&'a [StandMenu]),
+}
+
+impl<'a> Choices<'a> {
+    fn len(self) -> usize {
+        match self {
+            Self::Pairs(choices) => choices.len(),
+            Self::Menus(choices) => choices.len(),
+        }
+    }
+
+    fn iter(self) -> impl ExactSizeIterator<Item = (&'a StandId, &'a [Column])> {
+        (0..self.len()).map(move |i| match self {
+            Self::Pairs(choices) => (&choices[i].stand, choices[i].alternatives.as_slice()),
+            Self::Menus(choices) => (&choices[i].stand, choices[i].alternatives.as_slice()),
+        })
+    }
+}
+
 impl<'a> Selection<'a> {
+    /// Compatibility entry point for a two-prescription comparison.
     pub fn new(
         choices: &'a [StandChoice],
         bands: &'a [Band],
         work: &mut WorkBudget,
     ) -> Result<Self, SearchError> {
-        if choices.is_empty()
-            || bands.is_empty()
-            || choices.windows(2).any(|p| p[0].stand >= p[1].stand)
-        {
+        Self::validate(Choices::Pairs(choices), bands, work)
+    }
+
+    /// Select from a different, nonempty set of prescriptions on each
+    /// stand. Offered order resolves equal values, independent of row caps.
+    pub fn from_menus(
+        choices: &'a [StandMenu],
+        bands: &'a [Band],
+        work: &mut WorkBudget,
+    ) -> Result<Self, SearchError> {
+        Self::validate(Choices::Menus(choices), bands, work)
+    }
+
+    fn validate(
+        choices: Choices<'a>,
+        bands: &'a [Band],
+        work: &mut WorkBudget,
+    ) -> Result<Self, SearchError> {
+        if choices.len() == 0 || bands.is_empty() {
             return Err(SearchError::Invalid(
                 "expected ordered distinct stands and resource rows",
             ));
@@ -101,8 +150,20 @@ impl<'a> Selection<'a> {
                 return Err(SearchError::Invalid("invalid resource band"));
             }
         }
-        for choice in choices {
-            for column in &choice.alternatives {
+        let mut previous = None;
+        for (stand, alternatives) in choices.iter() {
+            if previous.is_some_and(|prev| prev >= stand) {
+                return Err(SearchError::Invalid(
+                    "expected ordered distinct stands and resource rows",
+                ));
+            }
+            previous = Some(stand);
+            if alternatives.is_empty() {
+                return Err(SearchError::Invalid(
+                    "at least one column required per stand",
+                ));
+            }
+            for column in alternatives {
                 if !seen.insert(column.id)
                     || column.uses.len() != bands.len()
                     || column.uses.iter().any(WideFrac::is_negative)
@@ -128,9 +189,8 @@ impl<'a> Selection<'a> {
         }
         let mut totals = vec![WideFrac::integer(0); self.bands.len()];
         let mut value = WideFrac::integer(0);
-        for (choice, id) in self.choices.iter().zip(selected) {
-            let column = choice
-                .alternatives
+        for ((_, alternatives), id) in self.choices.iter().zip(selected) {
+            let column = alternatives
                 .iter()
                 .find(|c| c.id == *id)
                 .ok_or(SearchError::Invalid("column not offered on this stand"))?;
@@ -153,23 +213,31 @@ impl<'a> Selection<'a> {
     }
 
     /// Try the separable upper bound first. Otherwise search preferred
-    /// columns first, breaking exact value ties in input arm order. A limit
-    /// never returns an unchecked incumbent or implies infeasibility.
+    /// columns first, breaking exact value ties in offered order. Complete
+    /// plan ties favor the first differing stand's ranked prescription.
+    /// This priority is fixed before applying the resource limits.
+    ///
+    /// A coupled search accepts at most 128 stands, 65,536 offered columns
+    /// and 65,536 stand-row terms, as well as the caller's node and arithmetic
+    /// budgets. A limit never returns an incumbent or implies infeasibility.
     pub fn solve(
         &self,
         max_nodes: u64,
         work: &mut WorkBudget,
     ) -> Result<SearchReport, SearchError> {
-        let mut order = Vec::with_capacity(self.choices.len());
-        for choice in self.choices {
-            let [a, b] = &choice.alternatives;
-            order.push(if a.value.cmp(&b.value, work)?.is_lt() {
-                [b, a]
-            } else {
-                [a, b]
-            });
+        // Only a linear scan is needed for the common separable case. Do
+        // not sort whole menus or allocate a suffix matrix unless a row
+        // actually couples the independently preferred prescriptions.
+        let mut selected = Vec::with_capacity(self.choices.len());
+        for (_, alternatives) in self.choices.iter() {
+            let mut best = &alternatives[0];
+            for column in &alternatives[1..] {
+                if column.value.cmp(&best.value, work)?.is_gt() {
+                    best = column;
+                }
+            }
+            selected.push(best.id);
         }
-        let selected: Vec<_> = order.iter().map(|[best, _]| best.id).collect();
         let independent = self.check(&selected, work)?;
         if independent.violations.is_empty() {
             return Ok(SearchReport {
@@ -185,21 +253,41 @@ impl<'a> Selection<'a> {
 
         // Bound recursion and the auxiliary suffix matrix independently of
         // the node and multiword arithmetic limits.
-        if order.len() > 128 || order.len().saturating_mul(self.bands.len()) > 65_536 {
+        let count = self
+            .choices
+            .iter()
+            .try_fold(0_usize, |n, (_, alternatives)| {
+                n.checked_add(alternatives.len())
+            })
+            .ok_or(SearchError::Limit)?;
+        if self.choices.len() > 128
+            || self.choices.len().saturating_mul(self.bands.len()) > 65_536
+            || count > 65_536
+        {
             return Err(SearchError::Limit);
         }
+        let order = self
+            .choices
+            .iter()
+            .map(|(_, alternatives)| rank_columns(alternatives, work))
+            .collect::<Result<Vec<_>, _>>()?;
         let mut suffix = vec![vec![WideFrac::integer(0); self.bands.len()]];
         let mut ceiling = suffix.clone();
-        for [a, b] in order.iter().rev() {
+        for alternatives in order.iter().rev() {
             let mut lo = Vec::with_capacity(self.bands.len());
             let mut hi = Vec::with_capacity(self.bands.len());
             let k = suffix.len() - 1;
-            for (j, (x, y)) in a.uses.iter().zip(&b.uses).enumerate() {
-                let (small, large) = if x.cmp(y, work)?.is_gt() {
-                    (y, x)
-                } else {
-                    (x, y)
-                };
+            for j in 0..self.bands.len() {
+                let mut small = &alternatives[0].uses[j];
+                let mut large = small;
+                for column in &alternatives[1..] {
+                    let used = &column.uses[j];
+                    if used.cmp(small, work)?.is_lt() {
+                        small = used;
+                    } else if used.cmp(large, work)?.is_gt() {
+                        large = used;
+                    }
+                }
                 lo.push(suffix[k][j].add(small, work)?);
                 hi.push(ceiling[k][j].add(large, work)?);
             }
@@ -231,7 +319,7 @@ impl<'a> Selection<'a> {
 
 struct Search<'a, 'b> {
     problem: &'a Selection<'a>,
-    order: Vec<[&'a Column; 2]>,
+    order: Vec<Vec<&'a Column>>,
     suffix: Vec<Vec<WideFrac>>,
     ceiling: Vec<Vec<WideFrac>>,
     path: Vec<Digest32>,
@@ -280,8 +368,9 @@ impl Search<'_, '_> {
             });
             return Ok(());
         }
-        let [preferred, other] = self.order[i];
-        for column in [preferred, other] {
+        let preferred = self.order[i][0];
+        for k in 0..self.order[i].len() {
+            let column = self.order[i][k];
             let mut next = Vec::with_capacity(totals.len());
             for (sum, use_amount) in totals.iter().zip(&column.uses) {
                 next.push(sum.add(use_amount, self.work)?);
@@ -291,7 +380,7 @@ impl Search<'_, '_> {
             let bound = if column.id == preferred.id {
                 upper.clone()
             } else {
-                upper.sub(&preferred.value.sub(&other.value, self.work)?, self.work)?
+                upper.sub(&preferred.value.sub(&column.value, self.work)?, self.work)?
             };
             self.path.push(column.id);
             self.visit(&bound, &next)?;
@@ -299,4 +388,44 @@ impl Search<'_, '_> {
         }
         Ok(())
     }
+}
+
+/// Stable, fallible merge sort. Exact comparison failure must stop the
+/// solve, not become an artificial equality inside an infallible sorter.
+fn rank_columns<'a>(
+    columns: &'a [Column],
+    work: &mut WorkBudget,
+) -> Result<Vec<&'a Column>, SearchError> {
+    fn sort<'a>(
+        order: &mut [&'a Column],
+        scratch: &mut [&'a Column],
+        work: &mut WorkBudget,
+    ) -> Result<(), SearchError> {
+        if order.len() < 2 {
+            return Ok(());
+        }
+        let mid = order.len() / 2;
+        let (left, right) = order.split_at_mut(mid);
+        let (left_scratch, right_scratch) = scratch.split_at_mut(mid);
+        sort(left, left_scratch, work)?;
+        sort(right, right_scratch, work)?;
+        let (mut a, mut b) = (0, mid);
+        for out in scratch.iter_mut() {
+            if b == order.len() || (a < mid && !order[a].value.cmp(&order[b].value, work)?.is_lt())
+            {
+                *out = order[a];
+                a += 1;
+            } else {
+                *out = order[b];
+                b += 1;
+            }
+        }
+        order.copy_from_slice(scratch);
+        Ok(())
+    }
+
+    let mut order: Vec<_> = columns.iter().collect();
+    let mut scratch = order.clone();
+    sort(&mut order, &mut scratch, work)?;
+    Ok(order)
 }

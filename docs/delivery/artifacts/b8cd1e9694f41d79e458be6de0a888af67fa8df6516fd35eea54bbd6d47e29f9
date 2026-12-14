@@ -1,0 +1,470 @@
+ff-wp-00-a5b.7. Split storage and isolated nested Cargo builds.
+Scope is step 23 cargo-test-main of each initial CI run. These results alone do not establish either whole fixture, host registration, a passing CI receipt or authorization for any dependency changes.
+On e10c8b2 the checkout was ext4 and Cargo built on ZFS. Both attempts stopped after a failed workspace step. All 18 failed forest_verbs cases reported storage refusal 245 in both runs.
+RCH 30152259505490817 ts1 exit 120, recovered, ACK, sources and pair released, tree retired
+ciReal SHA256 of partial failed stdout and stderr including mount types
+f131cc61d416b96e171003cf1931b98b390a35003c523ded99f20370af03fb82
+cc9b8c566be636de5f78d5ab951cac302bde76e5b65a9919544cffb15494c045
+test result: FAILED. 38 passed; 18 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.01s
+     Running tests/forest_verbs.rs (/data/build/cargo/c5/19a8b476eaabad/debug/build/fforest-cli/e3ecf2ec6970c6f0/out/forest_verbs-e3ecf2ec6970c6f0)
+ext4
+zfs
+RCH 30152259505490818 ts1 exit 120, recovered, ACK, sources and pair released, tree retired
+wpExit SHA256 of partial failed stdout and stderr including mount types
+f1e1e0bfabdd8c190fac53e2b7a6886121affda234bcf6eaf3f233412bd7ca60
+147e313c8664803cfbeb4ccb2a8f1f25ff825123a7262fd87c9f59453c9d122b
+test result: FAILED. 38 passed; 18 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.98s
+     Running tests/forest_verbs.rs (/data/build/cargo/cd/c0decf9b9e5ce1/debug/build/fforest-cli/e3ecf2ec6970c6f0/out/forest_verbs-e3ecf2ec6970c6f0)
+ext4
+zfs
+The first repair (7354e5f) cleared the storage refusals but a shared absolute build directory could reuse another workspace binary. Probe with two packages named probe. Shared beta executed alpha. Cargo resolved the template separately for both packages. Exit 101 is expected on both shared probes (first the wrong directory, then the wrong code).
+RCH 30152259505490982 ts1 exit 0, recovered and acknowledged per retained same-ID recovery
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+rustc --version
+cargo --version
+export CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0
+for layout in shared scoped; do
+  root="$PWD/$layout"
+  export CARGO_BUILD_BUILD_DIR="$root/shared"
+  if test "$layout" = scoped; then export CARGO_BUILD_BUILD_DIR='{workspace-root}/target/ci/tests-main';fi
+  for word in alpha beta;do
+    mkdir -p "$root/$word/src" "$root/$word/tests"
+    printf '[package]\nname="probe"\nversion="0.0.1"\nedition="2024"\n' > "$root/$word/Cargo.toml"
+    printf 'pub const MARK: &str = "%s";\n' "$word" > "$root/$word/src/lib.rs"
+    cat > "$root/$word/tests/read.rs" <<'RS'
+#[test]
+fn same_name() {
+    println!("Observed {} {}",probe::MARK,env!("CARGO_TARGET_TMPDIR"));
+    let tmp=std::path::Path::new(env!("CARGO_TARGET_TMPDIR"));
+    assert_eq!(probe::MARK,std::env::var("EXPECT").unwrap());
+    assert!(std::fs::canonicalize(tmp).unwrap() == std::fs::canonicalize("target/ci/tests-main/tmp").unwrap());
+}
+RS
+  done
+  for word in alpha beta;do
+    echo "Layout $layout project $word"
+    export CARGO_TARGET_DIR="$root/$word/target/ci/tests-main"
+    rc=0
+    EXPECT="$word" cargo test -j 2 --offline --manifest-path "$root/$word/Cargo.toml" --test read -- --nocapture || rc=$?
+    echo "Layout $layout $word exit $rc"
+    if test "$layout" = scoped;then test "$rc" = 0;else test "$rc" = 101;fi
+  done
+done
+
+Layout shared project alpha
+Observed alpha $RUN/shared/shared/tmp
+Layout shared alpha exit 101
+Layout shared project beta
+Observed alpha $RUN/shared/shared/tmp
+Layout shared beta exit 101
+Layout scoped project alpha
+Observed alpha $RUN/scoped/alpha/target/ci/tests-main/tmp
+Layout scoped alpha exit 0
+Layout scoped project beta
+Observed beta $RUN/scoped/beta/target/ci/tests-main/tmp
+Layout scoped beta exit 0
+In the earlier 399efdd run, the deliberately broken golden was accepted with the shared absolute build directory.
+RCH 30152259505490974 ts1 exit 120, recovered, ACK, sources and pair released, tree retired
+LIFTS-E2E {"ts":"2026-12-14T18:02:46Z","bead":"BD-017","step":"golden_failure_519","input_sha256":"2166e5b11ed67779355f189611476bf3036dfe7bd85a6a60ed514abfeac23348","expected":"exit 8, `FFOREST-REF-519 LiftDrift: L-01 golden `tests::golden`: the golden failed: test tests::golden ... FAILED`","observed":"check-lifts: ok: 1 lifts (1 verified, 0 candidate, 0 unchecked), 0 analogues, 1 patches; ","verdict":"fail","exit_code":0}
+With workspace-local build directories on 9cc3839, the same expected refusal returned. This partial suite stopped later on separate test fixture failures. The complete main test steps below include those fixture repairs.
+RCH 30152259505490990 ts1 exit 120, recovered, ACK, sources and pair released, tree retired
+LIFTS-E2E {"ts":"2026-12-14T18:12:32Z","bead":"BD-017","step":"golden_failure_519","input_sha256":"f2bcbdd077a27c382311aae3cf27a91eefaeaa4e18a3bc5e73eb2a7366fc1bc5","expected":"exit 8, `FFOREST-REF-519 LiftDrift: L-01 golden `tests::golden`: the golden failed: test tests::golden ... FAILED`","observed":"check-lifts: 1 refusals: 1 lifts (0 verified, 0 candidate, 0 unchecked), 0 analogues, 1 patches; check-lifts: FFOREST-REF-519 LiftDrift: L-01 golden `tests::golden`: the golden failed: test tests::golden ... FAILED","verdict":"pass","exit_code":8}
+Reproduce from each indicated HEAD. Supply the RCH worker an ext4 source checkout on a host with a separate build volume. Use git bundle create code.bundle HEAD, copy run.sh below, then sha256sum code.bundle run.sh >inputs. Run bash run.sh via RCH. The scripts invoke the real e2e commands. During the first run of each fixture a read-only observer captures stdout and stderr from the completed main step when the ingest step starts. The two workspace runs have the same source code and differ in retained documentation and tracker.
+
+ciRun 7ae26b4784e0b78c5deea106f994a20ef9bf1ad6 RCH 30152259505491062 ts1. Captured completed substep only.
+a6c988b9a5ee3615ef7a18e6eb0a458a242dfd35229331eda9a7375cb0e736e1  code.bundle
+83c0035960e504705adcaf00a51c73b8815baa1fdc58394e3a7018add384e555  run.sh
+
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git clone -q --bare code.bundle history.git
+test "$(git --git-dir=history.git rev-parse HEAD)" = '7ae26b4784e0b78c5deea106f994a20ef9bf1ad6'
+mkdir source
+git --git-dir=history.git archive HEAD | tar -xf - -C source
+cd source
+test "$(git --git-dir=../history.git ls-tree -r HEAD | wc -l)" = "$(find . -type f | wc -l)"
+git --git-dir=../history.git show HEAD:.beads/issues.jsonl | cmp - .beads/issues.jsonl
+mkdir -p e2e/logs/tracker ../tmp
+cp ../code.bundle e2e/logs/tracker/history.bundle
+export TMPDIR="$(cd ../tmp && pwd)"
+export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2
+unset CARGO_BUILD_BUILD_DIR
+echo "FORESTRY xtask_ci source 7ae26b4784e0b78c5deea106f994a20ef9bf1ad6"
+if [ -d /data/build/cargo ]; then echo "FORESTRY external";findmnt -n -o FSTYPE -T /data/build/cargo;fi
+rustc --version
+findmnt -n -o FSTYPE -T .
+sha256sum .beads/issues.jsonl e2e/xtask_ci.sh
+export E2E_LOG_DIR="$PWD/target/e2e"
+mkdir -p "$E2E_LOG_DIR"
+log="$E2E_LOG_DIR/xtask_ci"
+touch "$log.stderr" "$log.stdout"
+tail -n +1 -F "$log.stderr" "$log.stdout" &
+monitor=$!
+(
+shopt -s nullglob
+while sleep 15; do
+  for f in "$TMPDIR"/*/*/target/ci/*/run-1-*/23-cargo-test-main.stdout;do
+    dir=$(dirname "$f")
+    if [[ -f "$dir/24-cargo-test-ingest.stdout" ]]; then
+      cp "$f" "$log.main-out"
+      cp "$dir/23-cargo-test-main.stderr" "$log.main-err"
+      echo "FORESTRY captured main"
+      sha256sum "$log.main-out" "$log.main-err"
+      grep -E "^test result: FAILED|FAILED|^test result: ok" "$log.main-out"|tail -4
+      exit 0
+    fi
+  done
+done
+) &
+observer=$!
+status=0
+bash e2e/xtask_ci.sh || status=$?
+if jobs -pr | grep -qx "$observer";then kill "$observer" 2>/dev/null || true;fi
+wait "$observer" || true
+kill "$monitor" || true
+wait "$monitor" || true
+echo "FORESTRY original exit $status"
+for f in "$log.main-out" "$log.main-err" "$log.stderr" "$log.stdout" "$log.ndjson";do
+  if [[ -f "$f" ]];then
+    sha256sum "$f"
+    echo "FORESTRY file ${f##*/}"
+    cat "$f"
+  fi
+done
+echo 'FORESTRY xtask ci unit tests'
+cargo test -j 2 --locked -p xtask --lib -- ci:: --test-threads 2 || status=$?
+echo FORESTRY END "$status"
+exit "$status"
+
+SHA-256 d63c3b8b9fca6fb2b7124fee0f6b11bf64c462c37a698110a3d83d1462c7295e out
+SHA-256 8a7c50a41867b3f0b2ff2ee30064afca729335630afbcc38375064e1280d5f1a err
+     Running tests/forest_verbs.rs (target/ci/tests-main/debug/build/fforest-cli/a9632c9389c76b45/out/forest_verbs-a9632c9389c76b45)
+Passed, failed, ignored, filtered (5245, 0, 54, 0)
+Test invocations 179
+Recovered cases, each previously failing with 245
+test cruise::posterior_project::process_posterior_projection_applies_the_horizon_to_each_complete_harvest_path ... ok
+test cruise::posterior_project::process_posterior_projection_keeps_all_paths_and_updates_weighted_production ... ok
+test cruise::posterior_project::process_posterior_projection_requires_declared_compatible_inputs_without_writes ... ok
+test cruise::process_cruise_ownership_checks_each_assignment_at_the_later_boundary ... ok
+test cruise::process_cruise_supplies_the_opening_and_replays_after_correction ... ok
+test cruise::process_inline_cruise_preserves_the_digest_only_record_and_cut ... ok
+test cruise::process_posterior_accumulates_cruises_and_replays_the_old_selection ... ok
+test cruise::process_posterior_refuses_invalid_sequences_and_never_reports_a_prefix ... ok
+test cruise::process_posterior_requires_exact_prior_model_and_active_cruise ... ok
+test cruise::process_posterior_weights_product_stock_and_reopens_without_writes ... ok
+test cruise::process_retained_cruise_replays_only_the_selected_record ... ok
+test inventory_verbs_append_evidence_to_cell_evid ... ok
+test process_assimilation_reproduces_the_committed_cut ... ok
+test process_correction_cites_the_record_and_preserves_historical_cuts ... ok
+test process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair ... ok
+test process_evidence_cut_rejects_a_valid_cas_object_with_the_wrong_schema ... ok
+test process_evidence_equal_clock_cannot_invalidate_prior_cut ... ok
+test process_evidence_loss_blocks_inventory_and_compilation_on_the_affected_cut ... ok
+test labruntime::protocol_seeds_0_999 ... ok
+test labruntime::protocol_seeds_0_999 ... ok
+test ci::tests::only_main_tests_put_both_cargo_directories_on_the_checkout ... ok
+test planted::tests::fixture_build_isolates_verifier_dependencies_and_both_cargo_directories ... ok
+test wp01_api_listing_check_passes_and_negative_controls_fail ... ok
+test check_names_e2e ... ok
+test gate_lift_01_e2e ... ok
+test gate_sub_02_e2e ... ok
+test lift_l02_e2e ... ok
+test lift_l01_e2e ... ok
+test lift_l03_e2e ... ok
+test lift_l06_e2e ... ok
+test lift_l04_e2e ... ok
+test planted_e2e ... ok
+test workspace_layout ... ok
+The CI fixture streams the step exit status. The WP-00 fixture captures it internally until its run finishes. Only the CI exit is claimed here.
+ci: [23/25] cargo-test-main: exit 0
+ci: [24/25] cargo-test-ingest: exit 0
+Results of each test invocation from stdout
+test result: ok. 558 passed; 0 failed; 20 ignored; 0 measured; 0 filtered out; finished in 77.88s
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 10 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.48s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 56 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.61s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.46s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.87s
+test result: ok. 667 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.46s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 8 passed; 0 failed; 11 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.68s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 276 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 170.70s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.91s
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.46s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.66s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 72 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.57s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.71s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+test result: ok. 43 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.65s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.11s
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 34 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.31s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.69s
+test result: ok. 21 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.58s
+test result: ok. 371 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 202.59s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.72s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1316.90s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.24s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.15s
+test result: ok. 107 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.79s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+test result: ok. 16 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.41s
+test result: ok. 11 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 7.59s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.00s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.14s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.33s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+test result: ok. 92 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.96s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1159 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 118.35s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.66s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.15s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 24.80s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.86s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.16s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.84s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 31.29s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.76s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.17s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.61s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.20s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.82s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.88s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 48.92s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 46.16s
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 363.09s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 32.49s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 28.91s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.59s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 430.83s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7827.93s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.16s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.99s
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.58s
+test result: ok. 41 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.74s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.46s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+wpProof b37750326a79c46dfd07c00a7be9b853cfbb14be RCH 30152259505491127 ts1. Captured completed substep only.
+94105b5ed34522b28a8a7be9d7ded4a50f1cf47c3c8223cdb2f2d88d4a06c45f  code.bundle
+5db159ae75bcd70fb84a9b351ede9023828459e8d96a13a51b7f74686339bd0f  run.sh
+
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git clone -q --bare code.bundle history.git
+test "$(git --git-dir=history.git rev-parse HEAD)" = 'b37750326a79c46dfd07c00a7be9b853cfbb14be'
+mkdir source
+git --git-dir=history.git archive HEAD | tar -xf - -C source
+cd source
+test "$(git --git-dir=../history.git ls-tree -r HEAD | wc -l)" = "$(find . -type f | wc -l)"
+git --git-dir=../history.git show HEAD:.beads/issues.jsonl | cmp - .beads/issues.jsonl
+mkdir -p e2e/logs/tracker ../tmp
+cp ../code.bundle e2e/logs/tracker/history.bundle
+export TMPDIR="$(cd ../tmp && pwd)"
+export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2
+unset CARGO_BUILD_BUILD_DIR
+echo "FORESTRY wp00_exit source b37750326a79c46dfd07c00a7be9b853cfbb14be"
+if [ -d /data/build/cargo ]; then echo "FORESTRY external";findmnt -n -o FSTYPE -T /data/build/cargo;fi
+rustc --version
+findmnt -n -o FSTYPE -T .
+sha256sum .beads/issues.jsonl e2e/wp00_exit.sh
+export E2E_LOG_DIR="$PWD/target/e2e"
+mkdir -p "$E2E_LOG_DIR"
+log="$E2E_LOG_DIR/wp00_exit"
+touch "$log.stderr" "$log.stdout"
+tail -n +1 -F "$log.stderr" "$log.stdout" &
+monitor=$!
+(
+shopt -s nullglob
+while sleep 15; do
+  for f in "$TMPDIR"/*/*/target/ci/*/run-1-*/23-cargo-test-main.stdout;do
+    dir=$(dirname "$f")
+    if [[ -f "$dir/24-cargo-test-ingest.stdout" ]]; then
+      cp "$f" "$log.main-out"
+      cp "$dir/23-cargo-test-main.stderr" "$log.main-err"
+      echo "FORESTRY captured main"
+      sha256sum "$log.main-out" "$log.main-err"
+      grep -E "^test result: FAILED|FAILED|^test result: ok" "$log.main-out"|tail -4
+      exit 0
+    fi
+  done
+done
+) &
+observer=$!
+status=0
+bash e2e/wp00_exit.sh || status=$?
+if jobs -pr | grep -qx "$observer";then kill "$observer" 2>/dev/null || true;fi
+wait "$observer" || true
+kill "$monitor" || true
+wait "$monitor" || true
+echo "FORESTRY original exit $status"
+for f in "$log.main-out" "$log.main-err" "$log.stderr" "$log.stdout" "$log.ndjson";do
+  if [[ -f "$f" ]];then
+    sha256sum "$f"
+    echo "FORESTRY file ${f##*/}"
+    cat "$f"
+  fi
+done
+echo 'FORESTRY xtask ci unit tests'
+cargo test -j 2 --locked -p xtask --lib -- ci:: --test-threads 2 || status=$?
+echo FORESTRY END "$status"
+exit "$status"
+
+SHA-256 21b96476f536c2b9c75b64f9951b2890439badd9f623daf8b5f3f00bb014c281 out
+SHA-256 123ad0db18827d28d9ca877f5daab2112f1f4b09abac73f0c78b131db2a978c4 err
+     Running tests/forest_verbs.rs (target/ci/tests-main/debug/build/fforest-cli/a9632c9389c76b45/out/forest_verbs-a9632c9389c76b45)
+Passed, failed, ignored, filtered (5245, 0, 54, 0)
+Test invocations 179
+Recovered cases, each previously failing with 245
+test cruise::posterior_project::process_posterior_projection_applies_the_horizon_to_each_complete_harvest_path ... ok
+test cruise::posterior_project::process_posterior_projection_keeps_all_paths_and_updates_weighted_production ... ok
+test cruise::posterior_project::process_posterior_projection_requires_declared_compatible_inputs_without_writes ... ok
+test cruise::process_cruise_ownership_checks_each_assignment_at_the_later_boundary ... ok
+test cruise::process_cruise_supplies_the_opening_and_replays_after_correction ... ok
+test cruise::process_inline_cruise_preserves_the_digest_only_record_and_cut ... ok
+test cruise::process_posterior_accumulates_cruises_and_replays_the_old_selection ... ok
+test cruise::process_posterior_refuses_invalid_sequences_and_never_reports_a_prefix ... ok
+test cruise::process_posterior_requires_exact_prior_model_and_active_cruise ... ok
+test cruise::process_posterior_weights_product_stock_and_reopens_without_writes ... ok
+test cruise::process_retained_cruise_replays_only_the_selected_record ... ok
+test inventory_verbs_append_evidence_to_cell_evid ... ok
+test process_assimilation_reproduces_the_committed_cut ... ok
+test process_correction_cites_the_record_and_preserves_historical_cuts ... ok
+test process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair ... ok
+test process_evidence_cut_rejects_a_valid_cas_object_with_the_wrong_schema ... ok
+test process_evidence_equal_clock_cannot_invalidate_prior_cut ... ok
+test process_evidence_loss_blocks_inventory_and_compilation_on_the_affected_cut ... ok
+test labruntime::protocol_seeds_0_999 ... ok
+test labruntime::protocol_seeds_0_999 ... ok
+test ci::tests::only_main_tests_put_both_cargo_directories_on_the_checkout ... ok
+test planted::tests::fixture_build_isolates_verifier_dependencies_and_both_cargo_directories ... ok
+test wp01_api_listing_check_passes_and_negative_controls_fail ... ok
+test check_names_e2e ... ok
+test gate_lift_01_e2e ... ok
+test gate_sub_02_e2e ... ok
+test lift_l02_e2e ... ok
+test lift_l01_e2e ... ok
+test lift_l03_e2e ... ok
+test lift_l06_e2e ... ok
+test lift_l04_e2e ... ok
+test planted_e2e ... ok
+test workspace_layout ... ok
+Both workspace runs agreed on all names and outcomes, with multiplicity. The raw step digests identify the copies captured during execution. Rerun to compare named results. Timings and absolute paths may differ.

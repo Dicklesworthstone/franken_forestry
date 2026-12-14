@@ -36,8 +36,13 @@ done only with evidence: a commit, test output or bead close. When the list is e
   `30152259505490924` passed the 18 names again, the ledger protocol
   and 1,157 xtask library tests. Stopped both failed runs after
   the WP-01 integration mismatch below. Verified resource release.
-- [ ] Run the repaired main workspace to completion and compare all
-  18 names again.
+- [x] Close **ff-wp-00-a5b.7** on the repaired workspace.
+  Step 23 exited 0 on `7ae26b4`. The `b377503` main test logs match
+  all names, outcomes and counts. Both ran 179 test programs with
+  5,245 passes, 54 ignored and zero failed or filtered. All 18 prior
+  failures passed. Both 1,000-seed ledgers and all 56 forest verbs
+  passed. Checked both streams against the worker SHA-256 values.
+  [Retained evidence](../docs/delivery/artifacts/b8cd1e9694f41d79e458be6de0a888af67fa8df6516fd35eea54bbd6d47e29f9) covers the workspace step only.
 - [x] Mark **ff-bd-029-lw9** in progress for the companion WP-00
   fixture, retaining its BD-021 dependency. Run both on `e10c8b2`.
 - [x] The attempted WP-00 dispatch on `7ae26b4` expired before
@@ -73,7 +78,8 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] The broad runs exposed the fixture failures below. Rerun both
   WP-01 controls, all seven listing unit tests and the live toolchain
   checks on `7ae26b4`. [Close .2 with evidence](../docs/delivery/artifacts/99d3bb1069c38a4d8ec2bb65003fad4fd2556c7b874ecf6cc84e52183b8421b3).
-- [ ] Complete all other ordinary xtask targets in the workspace run.
+- [x] Complete all ordinary xtask targets in both workspace runs,
+  including the 63 active planted controls. Five controls are pending.
 
 ## Isolate Cargo fixtures and check the existing M0 binary
 

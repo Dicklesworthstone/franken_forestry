@@ -1,0 +1,601 @@
+ff-wp-05-5uf.28
+Verified code e439ba466071e486982a2ad7ea406822d7dad983
+RCH native 30152259505489214 ts1 and static 30152259505489182 ts1
+Both exit 0 with same-job recovery and release. Exported verified git archive of HEAD.
+{"ack": true, "exit": 0, "id": "30152259505489214", "pair_released": true, "sources_released": true, "status": "recovered", "tree_retired": true, "worker": "ts1"}
+{"ack": true, "exit": 0, "id": "30152259505489182", "pair_released": true, "sources_released": true, "status": "recovered", "tree_retired": true, "worker": "ts1"}
+{"ack": true, "exit": 101, "id": "30152259505489189", "pair_released": true, "sources_released": true, "status": "recovered", "tree_retired": true, "worker": "ts1"}
+{"ack": true, "exit": 120, "id": "30152259505489201", "pair_released": true, "sources_released": true, "status": "recovered", "tree_retired": true, "worker": "hz4"}
+{"ack": true, "exit": 120, "id": "30152259505489209", "pair_released": true, "sources_released": true, "status": "recovered", "tree_retired": true, "worker": "hz3"}
+{"ack": true, "exit": 101, "id": "30152259505489139", "pair_released": true, "sources_released": true, "status": "recovered", "tree_retired": true, "worker": "hz4"}
+{"ack": true, "exit": 0, "id": "30152259505489146", "pair_released": true, "sources_released": true, "status": "recovered", "tree_retired": true, "worker": "ts1"}
+{"ack": true, "exit": 120, "id": "30152259505489130", "pair_released": true, "sources_released": true, "status": "recovered", "tree_retired": true, "worker": "vmi1152480"}
+{"ack": true, "exit": 120, "id": "30152259505489132", "pair_released": true, "sources_released": true, "status": "recovered", "tree_retired": true, "worker": "hz3"}
+SHA-256 of remote inputs
+45e20cce46b9f6d0d376aad72573c571d5b0769de656857c4a977967bf7279b6  check.py
+fd31d123d2267b44ac3682c31ab3562bb64ef80b1739be0b85ef90f0e9733c47  verify.sh
+4917e5d6936c2204a32f066bebdba2c310b450f0f9d52bbe231ebb33414a11b9  code.bundle
+
+4917e5d6936c2204a32f066bebdba2c310b450f0f9d52bbe231ebb33414a11b9  sequence-round.bundle
+8f987cc4c476f57f07b7ea0c0a4663040006b514f6980905aa46882ee3cc10b3  sequence-round.jsonl
+476c1d1ad7163d3c9bdd2c44f3d4ddd7a985dcd46ab97f9f1d009fcd51fbef87  sequence-round.py
+6d3935f62101c03c392a73de5432c1670cc62e5ea6b403188d899c4b5be9f20b  test.sh
+
+Scope of the result
+One supplied binary observation applied to a hypothetical Sim stand. The
+two actions are harvesting at age 18 or holding through the end of year 2.
+Nominal present value per acre at age 16, before taxes and financing.
+Removal prices in USD/CCF are 65 and 28 for sawlog and chip-n-saw.
+Residual prices are 61 and 33. Annual carry is USD 1/ac. Annual discount
+rate is 5 percent, 30/360. Other costs and the non-timber residual are zero.
+No cash for the subsequent regeneration year is priced. The stocked example
+uses 100 or 120 trees per acre. Diameter stays fixed and height and mortality
+follow the supplied Sim rates. Validity checks retain the same growth bounds.
+
+A check reports whether an opening product volume meets a threshold. The
+assumed accuracy applies separately above and below it. It arrives instantly
+and cannot affect physical outcomes. The two choices maximize expected PV
+per acre conditional on each result, with no risk penalty. All 64 realizations
+have equal mass. Each retains eight conditional lists. The fee applies once.
+The full-path oracle is a ceiling on the gross value of information here.
+It cannot be used to make the conditional choice. No policy optimization
+beyond the two supplied actions, estimated accuracy, field calibration,
+time delay, portfolio selection, storage attestation, dsr or gate record.
+All ledger writes use isolated synthetic stores with a test clock and marker.
+
+The process test calculates expected returns via signal-weighted payoffs.
+The Rust implementation uses forgone value. The Python calculation uses
+rational arithmetic on separately obtained physical volumes and the supplied
+prices. It checks all 512 pairs per scenario, compares both first balances,
+recomputes the original opening product from the tree dimensions, exercises
+both action orders, verifies the ordinary comparisons and checks file hashes
+after repeated process reads and refusals. Sparse report hashes are compared
+with the two prior retained decisions in artifact
+3dfe32d70f4479a447043e7e030f320b055556241051bc898d3e4d9adfbe467a.
+This checks the implementation on its own synthetic assumptions. It is not
+an independent assessment of tree growth or test accuracy.
+Initial remote disk reservation refusals (exit 120) ran no tests.
+
+First code attempt e7ba9dce7e0ce75d9a3b117a829a4269bc00e00d
+RCH 30152259505489139, exit 101. CLI 162/162, market 708/709,
+growth assimilation 25/25. Both the focused repeat and the full market
+run of pricing::an_opening_check_matches_before_treatment_and_reverses_with_the_arms
+failed with REF-242. The standalone single-measurement comparison
+also refused the volume check at WorkLimit { limit: 16777216, used: 16777216 }.
+The stocked paired case completed all eight independent comparisons.
+Static checks passed 21/21 on 30152259505489146. The fix avoids reducing
+the thousand-bit weights by GCD on a one-time quotient. It applies
+half-even rounding to the signed quotient and remainder. The test, exact
+arithmetic, and work limit are unchanged. Added a comparison with the core
+reduced-fraction implementation on 102 signed examples scaled by 2^1074.
+The first request for the revised test job expired in the queue (103).
+No tests were credited to that request.
+
+Stocked two-cruise example
+For 12 and 11.875 inches the mean value for harvest is USD 1104.09/ac
+versus USD 1114.82/ac for hold. The assumed immediate 1000 ft3/ac
+Sawlog check at 80% sensitivity and 90% specificity gives a positive
+result with probability 0.45. Switch to harvest if positive, hold if
+negative. Gross gain USD 32.43/ac, net after a 10-dollar fee USD 22.43.
+The 100-dollar fee gives -67.57. Perfect knowledge of the whole path
+would add USD 47.86/ac. A perfect check of 2500 ft3/ac adds 29.35.
+A coin flip adds zero. The reverse comparison preserves the gain.
+The CHECK and DECISION lines below record all results.
+
+The e439ba4 rerun on ts1 (30152259505489189) corrected the market and
+standalone unequal-mass failures. All 710 market tests and 25 growth
+tests passed. CLI 143/162. All 19 failures returned storage refusal 245.
+Cargo was executing integration tests from /data/build/cargo on ZFS,
+separate from the ext4 source tree. The executable checks using stores
+in the source tree passed. Strict Clippy passed. The next two requests
+on hz4 and hz3 were refused for disk reservations before testing.
+The next ts1 command explicitly sets build.build-dir as well as the
+target directory under the ext4 checkout for this isolated invocation.
+No change to storage checks, worker settings, the test program or input.
+
+897 tests, zero failed, skipped or filtered. Focused repeats below excluded from total.
+{'fforest-cli': 162, 'fforest-market': 710, 'fforest-growth': 25}
+repeat fforest-cli tests/forest_verbs.rs 7
+repeat fforest-market tests/posterior_inventory.rs 6
+repeat fforest-market tests/posterior_regime.rs 8
+fforest-cli unittests src/lib.rs 53
+fforest-cli unittests src/main.rs 0
+fforest-cli tests/forest_verbs.rs 56
+fforest-cli tests/m0_verbs.rs 7
+fforest-cli tests/read_surface.rs 15
+fforest-cli unittests examples/episode_value.rs 22
+fforest-cli unittests examples/forest_stand/main.rs 9
+fforest-market unittests src/lib.rs 105
+fforest-market tests/allocation.rs 20
+fforest-market tests/allocation_custody.rs 14
+fforest-market tests/basket.rs 27
+fforest-market tests/bucking.rs 29
+fforest-market tests/bucking_quota.rs 25
+fforest-market tests/cash_merge.rs 16
+fforest-market tests/clearing.rs 15
+fforest-market tests/contract_cash_extension.rs 20
+fforest-market tests/contract_continuation_extension.rs 8
+fforest-market tests/contracts.rs 21
+fforest-market tests/custody.rs 24
+fforest-market tests/custody_extension.rs 6
+fforest-market tests/dated_dcf.rs 21
+fforest-market tests/degrade.rs 18
+fforest-market tests/delivery_invoicing.rs 20
+fforest-market tests/fleet_allocation.rs 18
+fforest-market tests/gate_reg_ka_01.rs 17
+fforest-market tests/gate_reg_search_01.rs 12
+fforest-market tests/harvest_bucking.rs 18
+fforest-market tests/harvest_custody.rs 16
+fforest-market tests/harvest_path.rs 12
+fforest-market tests/harvest_rows.rs 9
+fforest-market tests/harvest_stock.rs 20
+fforest-market tests/haul.rs 21
+fforest-market tests/lev.rs 18
+fforest-market tests/merchandising.rs 12
+fforest-market tests/own_impact.rs 11
+fforest-market tests/owner_capture.rs 10
+fforest-market tests/physical_cash.rs 16
+fforest-market tests/physical_regime.rs 19
+fforest-market tests/posterior_inventory.rs 6
+fforest-market tests/posterior_regime.rs 8
+fforest-market tests/price_replay.rs 19
+fforest-market tests/product_qualification.rs 15
+fforest-market tests/stand_cash.rs 21
+fforest-market tests/timing.rs 13
+fforest-market tests/truck_capacity.rs 10
+fforest-market unittests examples/allocation_custody_probe.rs 0
+fforest-market unittests examples/allocation_probe.rs 0
+fforest-market unittests examples/basket_probe.rs 0
+fforest-market unittests examples/bucking_probe.rs 0
+fforest-market unittests examples/bucking_quota_probe.rs 0
+fforest-market unittests examples/contract_cash_probe.rs 0
+fforest-market unittests examples/custody_probe.rs 0
+fforest-market unittests examples/dated_dcf_probe.rs 0
+fforest-market unittests examples/degrade_probe.rs 0
+fforest-market unittests examples/harvest_bucking_probe.rs 0
+fforest-market unittests examples/harvest_cash_probe.rs 0
+fforest-market unittests examples/harvest_path_probe.rs 0
+fforest-market unittests examples/harvest_stock_probe.rs 0
+fforest-market unittests examples/haul_probe.rs 0
+fforest-market unittests examples/lev_probe.rs 0
+fforest-market unittests examples/market_clearing_probe.rs 0
+fforest-market unittests examples/owner_capture_probe.rs 0
+fforest-market unittests examples/physical_cash_probe.rs 0
+fforest-market unittests examples/physical_rotation.rs 0
+fforest-market unittests examples/price_policy_replay.rs 0
+fforest-market unittests examples/price_process_probe.rs 0
+fforest-market unittests examples/regime_legal_probe.rs 0
+fforest-market unittests examples/timing_probe.rs 0
+fforest-growth tests/bd161_assim.rs 25
+Initial CLI storage refusals on 30152259505489189
+cruise::posterior_project::process_posterior_projection_applies_the_horizon_to_each_complete_harvest_path
+cruise::posterior_project::process_posterior_projection_keeps_all_paths_and_updates_weighted_production
+cruise::posterior_project::process_posterior_projection_requires_declared_compatible_inputs_without_writes
+cruise::process_cruise_ownership_checks_each_assignment_at_the_later_boundary
+cruise::process_cruise_supplies_the_opening_and_replays_after_correction
+cruise::process_inline_cruise_preserves_the_digest_only_record_and_cut
+cruise::process_posterior_accumulates_cruises_and_replays_the_old_selection
+cruise::process_posterior_refuses_invalid_sequences_and_never_reports_a_prefix
+cruise::process_posterior_requires_exact_prior_model_and_active_cruise
+cruise::process_posterior_weights_product_stock_and_reopens_without_writes
+cruise::process_retained_cruise_replays_only_the_selected_record
+inventory_verbs_append_evidence_to_cell_evid
+process_assimilation_reproduces_the_committed_cut
+process_correction_cites_the_record_and_preserves_historical_cuts
+process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair
+process_evidence_cut_rejects_a_valid_cas_object_with_the_wrong_schema
+process_evidence_loss_blocks_inventory_and_compilation_on_the_affected_cut
+process_evidence_equal_clock_cannot_invalidate_prior_cut
+forecast_m0_adapters_call_verbs
+FORESTRY source e439ba466071e486982a2ad7ea406822d7dad983
+rustc 1.100.0-nightly (908501772 2026-08-30)
+FORESTRY source-volume
+ext4
+FORESTRY external-build-volume
+zfs
+FORESTRY focused
+    Finished `test` profile [unoptimized] target(s) in 2m 48s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 49 filtered out; finished in 11.46s
+    Finished `test` profile [unoptimized] target(s) in 0.66s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test pricing::an_opening_check_matches_before_treatment_and_reverses_with_the_arms ... ok
+test pricing::refuse_incomplete_or_divergent_pairs_without_reweighting_the_survivors ... ok
+test pricing::compare_matched_paths_before_reducing_the_signed_difference ... ok
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.87s
+FORESTRY demo
+    Finished `dev` profile [unoptimized] target(s) in 1.22s
+CHECK --posterior-pair forward f979cc2e947db78ad35268f01f532e3a936d69577d27b41262fd741fc39e7dcd {"cost_cents_per_acre": 1000, "gross_cents": "3243", "loss_if_a_cents": "5859", "loss_if_b_cents": "4786", "min_ft3_ac": 1000, "negative": {"choice": "b", "mean_a_minus_b_cents": "-7847", "probability_ppm": 550000}, "net_cents": "2243", "net_sign": "positive", "perfect_information_cents": "4786", "positive": {"choice": "a", "mean_a_minus_b_cents": "7207", "probability_ppm": 450000}, "product": "Sawlog", "sensitivity_ppm": 800000, "specificity_ppm": 900000, "without_check": "b"}
+CHECK --posterior-pair reverse 9e0c72adb757901d259fc00be609d6b658075a7b29328403c8b123354b2a9fce {"cost_cents_per_acre": 1000, "gross_cents": "3243", "loss_if_a_cents": "4786", "loss_if_b_cents": "5859", "min_ft3_ac": 1000, "negative": {"choice": "a", "mean_a_minus_b_cents": "7847", "probability_ppm": 550000}, "net_cents": "2243", "net_sign": "positive", "perfect_information_cents": "4786", "positive": {"choice": "b", "mean_a_minus_b_cents": "-7207", "probability_ppm": 450000}, "product": "Sawlog", "sensitivity_ppm": 800000, "specificity_ppm": 900000, "without_check": "a"}
+CHECK --posterior-pair forward 11440185e726e67dbd330f8012756f16526b45a68b1119434befa8dce8ad04d2 {"cost_cents_per_acre": 10000, "gross_cents": "3243", "loss_if_a_cents": "5859", "loss_if_b_cents": "4786", "min_ft3_ac": 1000, "negative": {"choice": "b", "mean_a_minus_b_cents": "-7847", "probability_ppm": 550000}, "net_cents": "-6757", "net_sign": "negative", "perfect_information_cents": "4786", "positive": {"choice": "a", "mean_a_minus_b_cents": "7207", "probability_ppm": 450000}, "product": "Sawlog", "sensitivity_ppm": 800000, "specificity_ppm": 900000, "without_check": "b"}
+CHECK --posterior-pair forward 5f482f1aae92d4f2ca50f625e6a1d7e7f08ce6f3e4473e562f4073c741288821 {"cost_cents_per_acre": 1000, "gross_cents": "0", "loss_if_a_cents": "5859", "loss_if_b_cents": "4786", "min_ft3_ac": 1000, "negative": {"choice": "b", "mean_a_minus_b_cents": "-1073", "probability_ppm": 500000}, "net_cents": "-1000", "net_sign": "negative", "perfect_information_cents": "4786", "positive": {"choice": "b", "mean_a_minus_b_cents": "-1073", "probability_ppm": 500000}, "product": "Sawlog", "sensitivity_ppm": 500000, "specificity_ppm": 500000, "without_check": "b"}
+CHECK --posterior-pair forward 42ac4320984671395d049eea0cd0fec8daf24afccc84c8bbf431f28e40d1cd04 {"cost_cents_per_acre": 0, "gross_cents": "4786", "loss_if_a_cents": "5859", "loss_if_b_cents": "4786", "min_ft3_ac": 1000, "negative": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 500000}, "net_cents": "4786", "net_sign": "positive", "perfect_information_cents": "4786", "positive": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 500000}, "product": "Sawlog", "sensitivity_ppm": 1000000, "specificity_ppm": 1000000, "without_check": "b"}
+CHECK --posterior-pair forward b0998239f6e1948bedc1cd86853d06905f837ed20bcec9ca23eaa1db001e1b3e {"cost_cents_per_acre": 0, "gross_cents": "2935", "loss_if_a_cents": "5859", "loss_if_b_cents": "4786", "min_ft3_ac": 2500, "negative": {"choice": "b", "mean_a_minus_b_cents": "-5343", "probability_ppm": 750000}, "net_cents": "2935", "net_sign": "positive", "perfect_information_cents": "4786", "positive": {"choice": "a", "mean_a_minus_b_cents": "11739", "probability_ppm": 250000}, "product": "Sawlog", "sensitivity_ppm": 1000000, "specificity_ppm": 1000000, "without_check": "b"}
+CHECK --posterior-pair forward fa2261799275dd8477884d10b80fc1038bdf39921a36945b62f321a10fe8bda0 {"cost_cents_per_acre": 0, "gross_cents": "4786", "loss_if_a_cents": "5859", "loss_if_b_cents": "4786", "min_ft3_ac": 1000, "negative": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 500000}, "net_cents": "4786", "net_sign": "positive", "perfect_information_cents": "4786", "positive": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 500000}, "product": "ChipNSaw", "sensitivity_ppm": 0, "specificity_ppm": 0, "without_check": "b"}
+CHECK --posterior-pair forward 03b663c93af1f64bcf47e1361b884fc846a201251a1c6bc48db440a94a4befaf {"cost_cents_per_acre": 1, "gross_cents": "0", "loss_if_a_cents": "5859", "loss_if_b_cents": "4786", "min_ft3_ac": 5000, "negative": {"choice": "b", "mean_a_minus_b_cents": "-1073", "probability_ppm": 1000000}, "net_cents": "-1", "net_sign": "negative", "perfect_information_cents": "4786", "positive": {"choice": "unreachable", "mean_a_minus_b_cents": null, "probability_ppm": 0}, "product": "Sawlog", "sensitivity_ppm": 1000000, "specificity_ppm": 1000000, "without_check": "b"}
+FORESTRY volume refusals PASS
+DECISION stocked --posterior-pair sha256 8f11cfd42e4c2886a7e3502d93405ad6194ebfcb91887e23f7706e19b747bab2 store_files 26 pairs 512 validity {'in': True, 'out_share': '0/1'} independent arithmetic PASS {"a": {"mean_cents": "110409", "p05_cents": "50595", "p50_cents": "80282", "p95_cents": "190568"}, "a_higher_ppm": 500000, "a_minus_b": {"mean_cents": "-1073", "p05_cents": "-14369", "p50_cents": "-9068", "p95_cents": "11739"}, "b": {"mean_cents": "111482", "p05_cents": "59663", "p50_cents": "94651", "p95_cents": "178829"}, "b_higher_ppm": 500000, "equal_ppm": 0, "regime_a": "ce3c975fa346e141ad3b94d38d0f5c28aaceb418b86037acf2e40c52959598c3", "regime_b": "7b59c147770446e957a78ac4fefe221a5c462459540ae93fc42ba87dc2a4ea77", "unit": "USD cents/ac"}
+CHECK --posterior forward a209809025acd19bbb28c02ccace75203e4dbe0b379f99fe4c35b64f232de9e4 {"cost_cents_per_acre": 1000, "gross_cents": "3245", "loss_if_a_cents": "4852", "loss_if_b_cents": "5609", "min_ft3_ac": 1000, "negative": {"choice": "b", "mean_a_minus_b_cents": "-6625", "probability_ppm": 489839}, "net_cents": "2245", "net_sign": "positive", "perfect_information_cents": "4852", "positive": {"choice": "a", "mean_a_minus_b_cents": "7845", "probability_ppm": 510161}, "product": "Sawlog", "sensitivity_ppm": 800000, "specificity_ppm": 900000, "without_check": "a"}
+DECISION stocked --posterior sha256 b1551cf9ff6caf0fee1765fd404ceeb065e7b342e3ce214bdb0301b941d3aa52 store_files 23 pairs 512 validity {'in': True, 'out_share': '0/1'} independent arithmetic PASS {"a": {"mean_cents": "118139", "p05_cents": "50595", "p50_cents": "120192", "p95_cents": "190568"}, "a_higher_ppm": 585944, "a_minus_b": {"mean_cents": "757", "p05_cents": "-14369", "p50_cents": "7407", "p95_cents": "11739"}, "b": {"mean_cents": "117382", "p05_cents": "59663", "p50_cents": "112785", "p95_cents": "178829"}, "b_higher_ppm": 414056, "equal_ppm": 0, "regime_a": "ce3c975fa346e141ad3b94d38d0f5c28aaceb418b86037acf2e40c52959598c3", "regime_b": "7b59c147770446e957a78ac4fefe221a5c462459540ae93fc42ba87dc2a4ea77", "unit": "USD cents/ac"}
+DECISION sparse --posterior-pair sha256 f0d4e249ea4da176108d61ee6852976668345e84dc06efda851312ae4c9a6812 store_files 26 pairs 512 validity {'in': False, 'out_share': '1/1'} independent arithmetic PASS {"a": {"mean_cents": "45182", "p05_cents": "20126", "p50_cents": "33342", "p95_cents": "79294"}, "a_higher_ppm": 500000, "a_minus_b": {"mean_cents": "-440", "p05_cents": "-5988", "p50_cents": "-3627", "p95_cents": "4890"}, "b": {"mean_cents": "45622", "p05_cents": "23753", "p50_cents": "39330", "p95_cents": "74404"}, "b_higher_ppm": 500000, "equal_ppm": 0, "regime_a": "ce3c975fa346e141ad3b94d38d0f5c28aaceb418b86037acf2e40c52959598c3", "regime_b": "7b59c147770446e957a78ac4fefe221a5c462459540ae93fc42ba87dc2a4ea77", "unit": "USD cents/ac"}
+DECISION sparse --posterior sha256 d1d946d6337e7569afa05c66ae2a0570483b7cfbbd503dd3302aeda343a8505e store_files 23 pairs 512 validity {'in': False, 'out_share': '1/1'} independent arithmetic PASS {"a": {"mean_cents": "48353", "p05_cents": "20126", "p50_cents": "47966", "p95_cents": "79294"}, "a_higher_ppm": 585944, "a_minus_b": {"mean_cents": "310", "p05_cents": "-5988", "p50_cents": "2964", "p95_cents": "4890"}, "b": {"mean_cents": "48043", "p05_cents": "23753", "p50_cents": "45002", "p95_cents": "74404"}, "b_higher_ppm": 414056, "equal_ppm": 0, "regime_a": "ce3c975fa346e141ad3b94d38d0f5c28aaceb418b86037acf2e40c52959598c3", "regime_b": "7b59c147770446e957a78ac4fefe221a5c462459540ae93fc42ba87dc2a4ea77", "unit": "USD cents/ac"}
+FORESTRY matched decisions PASS
+FORESTRY all tests
+    Finished `test` profile [unoptimized] target(s) in 19.18s
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.31s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 56 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.68s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.68s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.73s
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.03s
+test paired_cruises_reprice_complete_lists ... ok
+test compare_retained_prescriptions_with_one_common_posterior ... ok
+test stocked_stand_values_a_noisy_check_before_harvest ... ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.12s
+test value::stand_cash::posterior::tests::unreduced_posterior_mass_matches_core_half_even ... ok
+test value::stand_cash::volume_check::tests::a_perfect_threshold_can_still_miss_the_winning_action ... ok
+test value::stand_cash::volume_check::tests::decisions_precede_rounding_even_at_zero_displayed_mass_or_net ... ok
+test value::stand_cash::volume_check::tests::switch_on_the_observed_bit_and_charge_once ... ok
+test result: ok. 105 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.80s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.39s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test pricing::an_opening_check_matches_before_treatment_and_reverses_with_the_arms ... ok
+test pricing::refuse_incomplete_or_divergent_pairs_without_reweighting_the_survivors ... ok
+test pricing::compare_matched_paths_before_reducing_the_signed_difference ... ok
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.85s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+FORESTRY growth
+    Finished `test` profile [unoptimized] target(s) in 0.67s
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.88s
+FORESTRY clippy
+    Finished `dev` profile [unoptimized] target(s) in 1m 37s
+FORESTRY END 0
+History e439ba466071e486982a2ad7ea406822d7dad983
+tracker matches commit
+INDEX 3725 1137 missing 0 []
+XTASK artifacts 0
+XTASK close-reasons 0
+check-close-reasons: 724 rows, 105 closed: 105 pass, 0 failures; 619 open rows unchecked
+XTASK allowlist 0
+XTASK caps 0
+XTASK contracts 0
+XTASK crossings 0
+XTASK deny 0
+XTASK features 0
+XTASK formats 0
+XTASK generated 0
+XTASK layers 0
+XTASK licences 0
+XTASK names 0
+XTASK refusals 0
+XTASK registries 0
+XTASK runtime-ids 0
+XTASK stack 0
+XTASK verbs 0
+XTASK claims 0
+XTASK partners 0
+XTASK programs 0
+XTASK_SUMMARY 21 21 []
+Native job commands
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git clone -q --bare code.bundle history.git
+test "$(git --git-dir=history.git rev-parse HEAD)" = 'e439ba466071e486982a2ad7ea406822d7dad983'
+mkdir -p source
+git --git-dir=history.git archive HEAD | tar -xf - -C source
+cd source
+test "$(git --git-dir=../history.git ls-tree -r HEAD | wc -l)" = "$(find . -type f |wc -l)"
+echo 'FORESTRY source e439ba466071e486982a2ad7ea406822d7dad983'
+rustc --version
+echo FORESTRY source-volume; findmnt -n -o FSTYPE -T "$PWD"
+if [ -d /data/build/cargo ]; then echo FORESTRY external-build-volume; findmnt -n -o FSTYPE -T /data/build/cargo; fi
+args=(-j 2 --target-dir "$PWD/target" --config "build.build-dir='$PWD/target'" --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config profile.test.debug=0 --config profile.test.incremental=false)
+status=0
+echo 'FORESTRY focused'
+cargo test "${args[@]}" -p fforest-cli --test forest_verbs -- process_posterior --test-threads 1 --nocapture || status=$?
+cargo test "${args[@]}" -p fforest-market --test posterior_inventory --test posterior_regime --no-fail-fast -- --test-threads 2 || status=$?
+echo 'FORESTRY demo'
+cargo build "${args[@]}" -p fforest-cli --bin fforest --example forest_stand
+mkdir -p target
+python3 -I ../check.py "$PWD/target/debug" || status=$?
+echo 'FORESTRY all tests'
+cargo test "${args[@]}" -p fforest-cli -p fforest-market --all-targets --no-fail-fast -- --include-ignored --test-threads 2 || status=$?
+echo 'FORESTRY growth'
+cargo test "${args[@]}" -p fforest-growth --test bd161_assim -- --test-threads 2 || status=$?
+echo 'FORESTRY clippy'
+cargo clippy "${args[@]}" -p fforest-market -p fforest-cli --all-targets --no-deps -- -D warnings || status=$?
+echo FORESTRY END "$status"
+exit "$status"
+
+Independent process check
+"""Standalone Sim end-to-end check. Synthetic clock and ledger marker only in disposable stores."""
+from fractions import Fraction
+from pathlib import Path
+import hashlib, json, math, os, re, subprocess, sys, tempfile
+bin=Path(sys.argv[1]).absolute()
+example=bin/"examples/forest_stand"
+def snap(base):
+ return {str(p.relative_to(base)):hashlib.sha256(p.read_bytes()).hexdigest() for p in base.rglob('*') if p.is_file()}
+def replay(base,args):
+ before=snap(base)
+ def run():
+  output=subprocess.run(args,stdout=subprocess.PIPE)
+  if output.returncode: print(output.stdout[:900],flush=True)
+  output.check_returncode()
+  assert before==snap(base)
+  return output.stdout
+ got=run()
+ assert got==run()
+ return got
+def inspect(root,pair,stocked):
+ mode="--posterior-pair" if pair else "--posterior"
+ base=root/(str(pair)+str(stocked))
+ terms=root/"terms.json"
+ terms.write_text('{"annual_carry_cents_per_acre":100,"cents_per_ccf":{"ChipNSaw":2800,"Sawlog":6500},"obligation_cents_per_acre":0,"plant_cents_per_tree":0,"rate_bps":500,"terminal_stock":{"cents_per_ccf":{"ChipNSaw":3300,"Sawlog":6100},"non_timber_cents_per_acre":0},"thin_cents_per_acre":0}')
+ quotes=json.loads(terms.read_text())
+ g=subprocess.run([example,base,mode,"--with-regimes"]+(["--stocked"] if stocked else []),env=dict(os.environ,FFOREST_LEDGER_CLOCK_US="1767225601000000",FFOREST_STORAGE_EVIDENCE="ee"*32),stdout=subprocess.PIPE,check=True)
+ inv=json.loads(g.stdout)
+ regimes=json.loads((base/"regimes.json").read_bytes())
+ a,b=regimes["harvest"],regimes["hold"]
+ before=snap(base)
+ args=[example,"--compare-posterior",base,terms,"--stand","S1","2y",a,b]
+ raw=replay(base,args)
+ result=json.loads(raw)
+ assert result["terms"]==quotes
+ assert result["source"]["validity"]["in"] is stocked
+ assert inv["payload"]["target"]==result["source"]["payload"]["opening"]
+ def read_cents(v):
+  assert isinstance(v,str) and str(int(v))==v,v
+  return int(v)
+ for k in ["evidence_cut","ess","flags","realization_set","spec_hash"]:assert inv[k]==result["source"][k],k
+ def physical(r):
+  p=[bin/"fforest","forest","growth","project","--store",base,"--world","sim:W-"+"1"*64,"--stand","S1","--cut",inv['evidence_cut'],"--regime",r,"--horizon","2y","--currency","cubic","--json"]
+  rows=json.loads(replay(base,p))["payload"]
+  assert not rows["priced"]
+  return {(d['r'],x['particle']):x for d in rows['draws'] for x in d['particles']}
+ sale,stock=physical(a),physical(b)
+ d=result['comparison']
+ paths=d["positive_mass_pairs"]
+ assert len(sale)==len(stock)==len(paths)==512
+ prob=.5 if pair else 1/(1+math.exp(-.5*(.125/.15)**2))
+ rate=Fraction(20,21)
+ costs=100*rate+100*rate**2
+ atoms=[]
+ for i,row in enumerate(paths):
+  j=i%8
+  key=(row["r"],row["particle"])
+  assert key==(5+2*(i//8),j)
+  w=row["conditional_weight"]
+  assert w==sale[key]["conditional_weight"]==stock[key]["conditional_weight"]
+  assert abs(w-(prob if j>=4 else 1-prob)/4)<1e-12
+  def pv(physical,arm,quantity,prices):
+   x=physical[key]
+   assert x["column_ref"]==row[arm]["column"]
+   q=x["quantities"]
+   assert q["standing_ft3_ac" if arm=="a" else "removed_ft3_ac"]==0
+   positive=[p for p in q["by_product"] if p[quantity]>0]
+   assert len(positive)==1 and positive[0]["product"]==("Sawlog" if j>=4 else "ChipNSaw")
+   gross=sum(round(Fraction(p[quantity])*prices[p["product"]]/100) for p in positive)
+   discount=gross*rate**2
+   out=row[arm]
+   assert read_cents(out["operating_pv_cents"])==round((discount if arm=="a" else 0)-costs),(out,gross)
+   assert read_cents(out["terminal_pv_cents"])==round(discount if arm=="b" else 0)
+   assert read_cents(out["pv_cents"])==round(discount-costs),(out,gross)
+   return read_cents(out["pv_cents"])
+  ac=pv(sale,"a","removed_ft3_ac",quotes["cents_per_ccf"])
+  bc=pv(stock,"b","standing_ft3_ac",quotes["terminal_stock"]["cents_per_ccf"])
+  assert ac-bc==read_cents(row['a_minus_b_cents'])
+  atoms.append((ac,bc,ac-bc,Fraction(w)))
+ for start in range(0,512,8):
+  j=max(range(start,start+8),key=lambda i:atoms[i][3])
+  adj=1-sum(p[3] for p in atoms[start:start+8])
+  atoms[j]=(*atoms[j][:3],atoms[j][3]+adj)
+ def stats(k):
+  arr=sorted((x[k],x[3]/64) for x in atoms)
+  assert sum(p for _,p in arr)==1
+  out={'mean_cents':round(sum(v*p for v,p in arr))}
+  for n in [5,50,95]:
+   cum=0
+   for v,p in arr:
+    cum+=p
+    if cum>=Fraction(n,100):
+     out[f'p{n:02}_cents']=v
+     break
+  return {k:str(v) for k,v in out.items()}
+ for k,arm in enumerate(['a','b','a_minus_b']):assert d[arm]==stats(k),(arm,d[arm],stats(k))
+ for s,name in [(1,'a_higher_ppm'),(0,'equal_ppm'),(-1,'b_higher_ppm')]:
+  assert d[name]==round(sum(x[3] for x in atoms if (x[2]>0)-(x[2]<0)==s)*1000000/64)
+ rev=json.loads(replay(base,args[:-2]+[b,a]))['comparison']
+ assert rev["a"]==d["b"] and rev["b"]==d["a"]
+ assert rev["a_higher_ppm"]==d["b_higher_ppm"]
+ assert all(read_cents(y["a_minus_b_cents"])==-read_cents(x["a_minus_b_cents"]) for x,y in zip(paths,rev["positive_mass_pairs"],strict=True))
+ assert read_cents(d['a_minus_b']['p05_cents'])<0<read_cents(d['a_minus_b']['p95_cents'])
+ assert not (base/'forest/columns').exists()
+ def refuse(cmd,detail):
+  failure=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+  assert failure.returncode and not failure.stdout and detail in failure.stderr,(failure.returncode,failure.stderr[:256])
+  assert before==snap(base)
+ if stocked:
+  def check(product, threshold, sensitivity, specificity, cost, reversed_order=False):
+   prefix=args[:-2]+[b,a] if reversed_order else args
+   raw_check=replay(base,prefix+['--check-volume',product,*map(str,[threshold,sensitivity,specificity,cost])])
+   report=json.loads(raw_check)
+   c=report['comparison']
+   o=c.pop('volume_check')
+   states=[]
+   for i,(row,(va,vb,delta,p)) in enumerate(zip(c['positive_mass_pairs'],atoms,strict=True)):
+    k=row['r'],row['particle']
+    if reversed_order:va,vb=vb,va
+    x=sale[k]['step_witnesses'][0]['balance']['opening']
+    assert x==stock[k]['step_witnesses'][0]['balance']['opening']
+    v=row.pop('checked_opening_ft3_ac')
+    assert x[0 if product=='Sawlog' else 1]==v
+    h,density=[(60,100),(80,120)][(i//8)%2]
+    dbh=12. if i%8>=4 else 11.875
+    expected=math.pi/576*dbh**2*h*density*.42 if ((dbh==12.)==(product=='Sawlog')) else 0
+    assert abs(v-expected)<1e-8,(v,expected)
+    pos=Fraction(sensitivity if v>=threshold else 1_000_000-specificity,1_000_000)
+    states.append((va,vb,p/64,pos))
+   assert c==(rev if reversed_order else d)
+   assert report['source']==result['source'] and report['terms']==result['terms']
+   def choice(va,vb):
+    return 'a' if va>vb else 'b' if va<vb else 'tie'
+   def money(f):return str(round(f))
+   av=sum(x*w for x,y,w,z in states)
+   bv=sum(y*w for x,y,w,z in states)
+   best=max(av,bv)
+   exact=sum(max(x,y)*w for x,y,w,z in states)
+   values=dict(product=product,min_ft3_ac=threshold,sensitivity_ppm=sensitivity,specificity_ppm=specificity,cost_cents_per_acre=cost,
+     without_check=choice(av,bv),loss_if_a_cents=money(exact-av),loss_if_b_cents=money(exact-bv),perfect_information_cents=money(exact-best))
+   policy=0
+   for obs in ['positive','negative']:
+    weights=[w*(z if obs=='positive' else 1-z) for x,y,w,z in states]
+    mass=sum(weights)
+    ax=sum(t[0]*p for t,p in zip(states,weights,strict=True))
+    bx=sum(t[1]*p for t,p in zip(states,weights,strict=True))
+    policy+=max(ax,bx)
+    values[obs]=dict(probability_ppm=round(mass*1_000_000),choice=choice(ax,bx) if mass else 'unreachable',mean_a_minus_b_cents=money((ax-bx)/mass) if mass else None)
+   assert best<=policy<=exact
+   gain=policy-best
+   net=gain-cost
+   values.update(gross_cents=money(gain),net_cents=money(net),net_sign='positive' if net>0 else 'negative' if net<0 else 'zero')
+   assert values==o,(values,o)
+   print('CHECK',mode,'reverse' if reversed_order else 'forward',hashlib.sha256(raw_check).hexdigest(),json.dumps(values,sort_keys=True),flush=True)
+   return values
+  default=('Sawlog',1000,800000,900000,1000)
+  tested=check(*default)
+  assert tested['net_sign']=='positive'
+  if pair:
+   assert check(*default,reversed_order=True)['net_cents']==tested['net_cents']
+   assert check(*default[:-1],10000)['net_sign']=='negative'
+   assert check('Sawlog',1000,500000,500000,1000)['gross_cents']=='0'
+   exact=check('Sawlog',1000,1000000,1000000,0)
+   assert exact['gross_cents']==exact['perfect_information_cents']
+   coarse=check('Sawlog',2500,1000000,1000000,0)
+   assert 0<int(coarse['gross_cents'])<int(exact['gross_cents'])
+   assert check('ChipNSaw',1000,0,0,0)['gross_cents']==exact['gross_cents']
+   assert check('Sawlog',5000,1000000,1000000,1)['positive']['choice']=='unreachable'
+   for bad in [('Sawlog',100,1000001,1,0),('Sawlog',0,1,1,0),('Sawlog',100,1,1,-1)]:
+    refuse(args+['--check-volume',*map(str,bad)],b'nonnegative' if bad[-1]<0 else b'accuracy')
+   print("FORESTRY volume refusals PASS",flush=True)
+ else:
+  assert hashlib.sha256(raw).hexdigest()==['d1d946d6337e7569afa05c66ae2a0570483b7cfbbd503dd3302aeda343a8505e','f0d4e249ea4da176108d61ee6852976668345e84dc06efda851312ae4c9a6812'][pair]
+ refuse(args[:-1]+[a],b'distinct prescriptions')
+ del quotes['terminal_stock']['cents_per_ccf']['ChipNSaw']
+ terms.write_text(json.dumps(quotes,sort_keys=True,separators=(',',':')))
+ refuse(args,b'ChipNSaw')
+ assert before==snap(base)
+ print("DECISION","stocked" if stocked else "sparse",mode,"sha256",hashlib.sha256(raw).hexdigest(),"store_files",len(before),"pairs",len(paths),"validity",result["source"]["validity"],"independent arithmetic PASS",json.dumps({k:v for k,v in d.items() if k!='positive_mass_pairs'},sort_keys=True),flush=True)
+with tempfile.TemporaryDirectory(dir=Path.cwd()/'target') as tmp:
+ for stocked in [True,False]:
+  for pair in [True,False]: inspect(Path(tmp),pair,stocked)
+print("FORESTRY matched decisions PASS",flush=True)
+
+
+Static job commands
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+mkdir -p source
+git clone -q --bare sequence-round.bundle history.git
+test "$(git --git-dir=history.git rev-parse HEAD)" = 'e439ba466071e486982a2ad7ea406822d7dad983'
+git --git-dir=history.git archive HEAD | tar -xf - -C source
+cd source
+test "$(git --git-dir=../history.git ls-tree -r HEAD | wc -l)" = "$(find . -type f |wc -l)"
+cmp .beads/issues.jsonl ../sequence-round.jsonl
+echo 'Verified archive e439ba466071e486982a2ad7ea406822d7dad983 and tracker'
+cargo run -j 1 --locked --config profile.dev.package.xtask.opt-level=0 --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","../sequence-round.py"]' -p xtask -- check-close-reasons
+
+"""Run repo checks against the isolated source export with its own verified history."""
+import os, sys, subprocess, tempfile
+from pathlib import Path
+bundle = Path(__file__).resolve().with_suffix('.bundle')
+issues = bundle.with_suffix('.jsonl')
+with tempfile.TemporaryDirectory(prefix='ff-tracker-') as tmp:
+    subprocess.run(['git','clone','-q','--bare',str(bundle),tmp],check=True)
+    env=dict(os.environ,GIT_DIR=tmp,GIT_WORK_TREE=str(Path.cwd()))
+    head=subprocess.check_output(['git','rev-parse','HEAD'],text=True,env=env).strip()
+    if head!='e439ba466071e486982a2ad7ea406822d7dad983':
+        sys.exit('unexpected base revision')
+    print('History',head,flush=True)
+    if issues.read_bytes()!=subprocess.check_output(['git','show','HEAD:.beads/issues.jsonl'],env=env):
+        sys.exit('tracker differs from commit')
+    print('tracker matches commit',flush=True)
+    env["GIT_INDEX_FILE"]=str(Path(tmp)/"review.index")
+    subprocess.run(["git","read-tree","HEAD"],env=env,check=True)
+    tracked=subprocess.check_output(["git","ls-files","-z"],env=env,text=True).strip("\0").split("\0")
+    scan=[k for k in tracked if not k.startswith(("planning/","tests/planted/")) and (Path(k).name in ("CONTRACT.md","Cargo.toml") or k.endswith(".rs") or Path(k).parent==Path("registries") and k.endswith(".toml") or k.endswith(".cargo/config.toml"))]
+    missing=[k for k in scan if not Path(k).is_file()]
+    print("INDEX",len(tracked),len(scan),"missing",len(missing),missing[:3],flush=True)
+    fail=[] if len(scan)==1137 and not missing else ["tracked inputs"]
+    names='artifacts close-reasons allowlist caps contracts crossings deny features formats generated layers licences names refusals registries runtime-ids stack verbs claims partners programs'.split()
+    for name in names:
+        args=[sys.argv[1],'check-'+name]
+        if name in ('artifacts','close-reasons'):args+=['--issues',str(issues)]
+        if name=='verbs':args+=['--static']
+        try:
+            p=subprocess.run(args,env=env if name in ("names","close-reasons") else None,text=True,capture_output=True,timeout=160)
+            print('XTASK',name,p.returncode,flush=True)
+            print(p.stdout[-5500:],p.stderr[-5500:],flush=True)
+            if p.returncode:fail.append(name)
+        except subprocess.TimeoutExpired:
+            print('XTASK',name,'timeout',flush=True)
+            fail.append(name)
+    print('XTASK_SUMMARY',len(names)-len(fail),len(names),fail,flush=True)
+    sys.exit(8 if fail else 0)

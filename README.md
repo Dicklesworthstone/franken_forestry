@@ -15,6 +15,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > separately and finds the prices at which the preferred treatment changes.
 > The [cruise comparison](#how-often-does-harvesting-beat-holding) follows the same
 > possible forests through both decisions and measures how often each earns more.
+> You can also [price a volume check](#what-is-a-volume-check-worth-before-harvest)
+> by asking how often its result would change that decision and at what gain.
 > The [property comparison](#how-does-thinning-compare-with-holding-across-the-property)
 > applies those prices across all mapped stands and reports the difference in total cents.
 > Several commands write to the store. The [episode value example](crates/fforest-cli/examples/episode_value.rs)
@@ -1293,6 +1295,18 @@ To repeat the [process tests](crates/fforest-cli/tests/forest_verbs.rs), run
 on a ledger-compatible Linux worker. These tests use disposable stores, a fixed clock and a test
 storage marker. They print the measured balance and rebuilt evidence cut.
 
+If the checkout is on writable ext4 but Cargo builds on a separate
+filesystem, the integration tests can still get `FFOREST-REF-245`.
+Cargo puts the test stores under its build directory. On an x86-64 Linux
+worker, run this from the ext4 checkout root so both paths resolve there.
+When offloading, expand `$PWD` on the worker.
+
+```bash
+cargo test -j 2 --locked --target-dir "$PWD/target" \
+  --config "build.build-dir='$PWD/target'" \
+  -p fforest-cli --test forest_verbs -- process_posterior --test-threads 1 --nocapture
+```
+
 ### How much sawlog volume does the cruise support?
 
 A tree measured at 12 inches sits on the example's sawlog boundary.
@@ -1490,6 +1504,59 @@ gives a median difference of −36.27. The 5th and 95th percentiles of the
 difference are −59.88 and +48.90 in both runs. Every simulated growth
 boundary falls outside the supplied range (`out_share` is `1/1`), so these
 figures illustrate how measurement uncertainty affects the comparison.
+
+### What is a volume check worth before harvest?
+
+Suppose you can pay $10 per acre to find out whether the stand has at
+least 1,000 ft³ of sawlogs per acre. The check can be wrong. Assume it
+reports positive 80% of the time when the stand meets that threshold
+and negative 90% of the time when the stand falls short.
+
+Use the same `sim-terms.json` and Linux setup as in the
+[harvest comparison](#how-often-does-harvesting-beat-holding).
+`--stocked` supplies 100 or 120 trees per acre for the two heights.
+The growth limits stay the same. The first decision is harvest and
+the second is hold.
+
+```bash
+store=./sim-stocked
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  "$store" --posterior-pair --with-regimes --stocked > /dev/null
+harvest=$(jq -r .harvest "$store/regimes.json")
+hold=$(jq -r .hold "$store/regimes.json")
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --compare-posterior "$store" sim-terms.json --stand S1 2y "$harvest" "$hold" \
+  --check-volume Sawlog 1000 800000 900000 1000 \
+  | jq '{validity: .source.validity, check: .comparison.volume_check}'
+```
+
+The last three arguments give sensitivity and specificity in parts per
+million, then the fee in cents per acre. Before checking, holding has the
+higher mean discounted value, $1,114.82 per acre versus $1,104.09 for
+harvesting. Each possible stand contributes to both observed results
+according to the assumed error rates.
+
+| Result | Probability | Mean harvest minus hold ($/ac) | Higher expected value |
+| --- | ---: | ---: | --- |
+| Positive | 45% | +72.07 | Harvest (`a`) |
+| Negative | 55% | −78.47 | Hold (`b`) |
+
+Only a positive result changes the decision. Switching when that happens
+adds $32.43 per acre on average. After the fee, the expected gain is
+**$22.43 per acre**. Raise the fee to `10000` cents and the net falls to
+−$67.57. Choices and `net_sign` use unrounded amounts, so a displayed
+zero can conceal a fraction of a cent. An impossible result has choice
+`unreachable` and a null conditional mean.
+
+Knowing the full path in advance would add at most $47.86 per acre here.
+A perfectly accurate check at 1,000 ft³/ac reaches that ceiling. At
+2,500 ft³/ac it adds only $29.35 because some stands below that threshold
+still favor harvest. A coin flip adds nothing.
+
+All growth boundaries in this example fall within the supplied limits.
+The error rates, prices and growth assumptions remain hypothetical.
+The check has no delay, does not change the forest and writes nothing
+to the store.
 
 ### Follow the stand through two final harvests
 

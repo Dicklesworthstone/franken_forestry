@@ -8,24 +8,55 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Recheck `aca9f10`, zero ready tasks, the missing build host and
   the all-outside growth result. Start **ff-wp-05-5uf.28** after .27.
   Record the acceptance criteria and verify all 724 rows under B3.
-- [ ] Add a stocked Sim opening. Keep the sparse prior, original clock
-  and all growth limits. Check growth boundaries on both decisions.
-- [ ] Evaluate an explicit threshold against the first opening on each
+- [x] At `e7ba9dc`, add a stocked Sim opening with 100 or 120 trees
+  per acre. Keep the sparse prior, original clock and growth limits.
+- [x] Evaluate an explicit threshold against the first opening on each
   pair. Refuse invalid tests, missing witnesses and different openings.
-- [ ] Compute expected losses for choosing either action, the perfect
+- [x] Compute expected losses for choosing either action, the perfect
   information ceiling and exact decisions after each observed result.
-- [ ] Charge a single fee. Determine the net sign before rounding.
+- [x] Charge a single fee. Determine the net sign before rounding.
   Distinguish zero probability from a tie and tiny positive probability.
-- [ ] Expose the calculation as an option of the existing example.
-  Preserve ordinary reports and all coverage and quote refusals.
-- [ ] Test perfect, coarse, noisy, inverted and uninformative checks,
+- [x] Expose the calculation through `--check-volume`. Require the
+  product, threshold, sensitivity, specificity and fee.
+- [x] Check all seven Rust files with rustfmt. After worker disk
+  refusals, job `30152259505489146` verified the archive, all 1,137
+  scanned inputs and 21/21 static checks, including 105/105 closures.
+- [x] Reproduce the arithmetic limit on `30152259505489139`.
+  CLI 162/162, market 708/709 and growth 25/25. The new unequal
+  weight market case and the standalone single-cruise check exhausted
+  the 16,777,216 work units. The paired case passed eight comparisons.
+- [x] At `e439ba4`, share exact half-even rounding of posterior
+  means, probabilities and measurement values. Use a signed quotient
+  and remainder directly. Keep the work limit and failing inputs.
+- [x] Verify 102 scaled signed cases against the core rounding rule
+  and check both invalid denominators. Require the eight original
+  successful reports to remain byte-identical.
+- [x] Check validity on both decisions and both stocking scenarios.
+  Compare ordinary reports to the prior bytes and test quote refusals.
+- [x] Test perfect, coarse, noisy, inverted and uninformative checks,
   unreachable outcomes, exact ties, rounding, reversals and bad inputs.
-- [ ] Compare physical openings and discounted results against separate
+- [x] Compare physical openings and discounted results against separate
   calculations after restart. Check store hashes on reads and refusals.
-- [ ] Exercise CLI, market and growth tests, strict Clippy, formatting
-  and static checks. Review any failures and rerun changed code.
-- [ ] Publish a reproducible worked example with the limits of this
-  one-step calculation. Retain proof and recheck closure and tracker.
+- [x] At `e439ba4`, all eight changed Rust files pass rustfmt and
+  job `30152259505489182` passed 21/21 static checks. On `ts1`,
+  `30152259505489189` passed 710/710 market, 25/25 growth, strict
+  Clippy, all nine measurement checks and all four ordinary reports.
+  CLI 143/162. All 19 failures reported REF-245. The separate Cargo
+  build directory was under `/data/build/cargo` on ZFS. The examples
+  running against the ext4 source volume passed.
+- [x] Set both Cargo directories to the ext4 checkout for this run.
+  On the same worker and code, `30152259505489214` passed 162/162 CLI,
+  710/710 market, 25/25 growth assimilation and strict Clippy. All
+  21 focused repeats passed. All 13 reports matched byte for byte.
+- [x] Document the [worked example](../README.md#what-is-a-volume-check-worth-before-harvest)
+  and storage settings. The assumed check adds $32.43 per acre before
+  the fee, $22.43 after it. No field calibration or delay modeled.
+- [x] Verify job completion and release. Close .28 with the retained
+  [commands and outputs](../docs/delivery/artifacts/876ceb44eb75014bc77a8ff4e0eabf0b990804e3c2225e07bcefa1632022b3a8).
+  Check all 124 artifact hashes and 724 B3 rows. All 723 previous
+  rows are unchanged. There are 106 closed, zero ready and no cycles.
+  The 597 remaining tasks and 21 epics still depend on the CI hosts,
+  federal capture, M1 activation or R6 publication decisions.
 
 ## Discounted Sim prescriptions from retained cruises, 2026-12-14
 

@@ -190,6 +190,15 @@ passes the complete conditional inventory from this same calculation into
 all supported products. The response preserves the cut, belief, assumptions,
 volume report and no-claim flags alongside the per-acre mark.
 
+`sim_posterior_pair` compiles two distinct retained cubic regimes using one
+replay of the named stand, one horizon, one card set and the same projection
+assumptions. Each regime has the single-projection work limits. Validity
+counts boundaries across both. The `forest_stand --compare-posterior`
+example passes both typed projections to `stand_cash::compare_posterior`.
+It requires closing product quotes in `terminal_stock` and returns the
+source envelope, supplied terms and paired results. The read creates no
+columns or sale records. Physical projection remains unpriced.
+
 Only `vol` includes `by_product`. It has one row per compiler product
 in `PRODUCTS` order, including zeros. A row carries `product` and
 `value` in ft³/ac. The complete ownership measurement also carries

@@ -19,6 +19,7 @@ use fforest_market::regime::compile::{
 };
 use fforest_market::value::stand_cash::value_posterior;
 pub(crate) use project::project;
+pub use project::{SimPosteriorPair, sim_posterior_pair};
 
 struct RetainedTally(TallyRef, Vec<u8>);
 

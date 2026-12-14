@@ -6,6 +6,17 @@ use fforest_core::ids::{
 use fforest_growth::families::{AxisSelection, CoherenceMode, FluxAxis, WorldDraw};
 use fforest_growth::state::{Design, ObsBiasDraw};
 
+use fforest_core::data_contract::SpeciesCode;
+use fforest_core::units::RuleEditionId;
+use fforest_growth::inventory::contrast::PhysicalCurrency;
+use fforest_growth::state::StockClass;
+use fforest_market::regime::{
+    Action, AgeWindow, RegenMethod, RegimeCurrency, RegimeSpec, SIM_EDITION_DEFAULT, Trigger,
+    WastePolicy,
+};
+
+const CLASS: &str = "loblolly:si70:age15:planted";
+
 pub const ASSUMED: &str = r#"[[measurement]]
 id = "cruise-plot"
 design = "Cruise"
@@ -121,4 +132,90 @@ fn with_selection(cut: &Value, selection: (&str, Value)) -> Value {
         ("cut", cut.clone()),
         ("posterior", posterior),
     ])
+}
+
+/// Project the same supplied inventory on both decisions. Keep diameter
+/// fixed so both sides of the product threshold remain represented.
+pub fn with_projection(doc: Value, cut: &Value) -> Value {
+    let ordinary = fixture::stand(cut, CLASS, 10.0, 2);
+    let mut settings = Vec::new();
+    for key in [
+        "meta",
+        "calendar",
+        "class_key",
+        "climate_class",
+        "supports_counterfactual_covariates",
+        "rates",
+        "validity",
+        "survival",
+    ] {
+        let mut value = ordinary.get(key).unwrap().clone();
+        if key == "rates" {
+            let Value::Object(rates) = &mut value else {
+                unreachable!()
+            };
+            rates.iter_mut().find(|(k, _)| k == "dds_in2_5y").unwrap().1 = Value::Int(0);
+        }
+        settings.push((key, value));
+    }
+    settings.push(("member", Value::str("growth")));
+    let Value::Object(mut fields) = doc else {
+        unreachable!()
+    };
+    fields.push(("projection".into(), obj(settings)));
+    obj(fields)
+}
+
+pub fn hold() -> RegimeSpec {
+    RegimeSpec::new(
+        vec![(
+            Trigger::Age(40),
+            Action::Defer {
+                until: Trigger::Age(41),
+            },
+        )],
+        RuleEditionId(SIM_EDITION_DEFAULT.into()),
+        RegimeCurrency::Physical(PhysicalCurrency::Cubic),
+        Digest32([91; 32]),
+    )
+    .unwrap()
+}
+
+pub fn harvest() -> RegimeSpec {
+    RegimeSpec::new(
+        vec![
+            (
+                Trigger::Age(0),
+                Action::Plant {
+                    species: SpeciesCode(131),
+                    tpa: 500,
+                    stock: StockClass::BareRootCmc,
+                },
+            ),
+            (
+                Trigger::Age(17),
+                Action::Defer {
+                    until: Trigger::Age(19),
+                },
+            ),
+            (
+                Trigger::Age(18),
+                Action::FinalHarvest {
+                    window: AgeWindow::new(18, 40).unwrap(),
+                    waste: Some(WastePolicy::LeaveOnSite),
+                },
+            ),
+            (
+                Trigger::Age(19),
+                Action::Regenerate {
+                    method: RegenMethod::Plant,
+                    within_d: 365,
+                },
+            ),
+        ],
+        RuleEditionId(SIM_EDITION_DEFAULT.into()),
+        RegimeCurrency::Physical(PhysicalCurrency::Cubic),
+        Digest32([92; 32]),
+    )
+    .unwrap()
 }

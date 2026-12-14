@@ -18,10 +18,11 @@ fn main() -> Result<(), String> {
 
 fn execute(args: &[String]) -> Result<(), String> {
     let usage = "usage: forest_stand NEW_DIRECTORY [--two-stands] [--rotations] [--currency cubic|tons|biomass]
-       forest_stand NEW_DIRECTORY (--posterior|--posterior-pair)
+       forest_stand NEW_DIRECTORY (--posterior|--posterior-pair) [--with-regimes]
        forest_stand --value STORE TERMS.json [RANGE] [COL-A COL-B]
        forest_stand --inventory-value STORE QUOTES.json [--stand ID]
        forest_stand --posterior-value STORE QUOTES.json --stand ID
+       forest_stand --compare-posterior STORE TERMS.json --stand ID HORIZON REGIME_A REGIME_B
        forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B [RANGE]
        forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B (--annual-cap-ft3 N|--capacity-range-ft3 LOW HIGH) [--flow-ft3 YEAR PRODUCT MIN MAX]...
        RANGE = (--price-range|--stock-price-range|--shared-price-range) PRODUCT LOW_CENTS HIGH_CENTS";
@@ -31,7 +32,13 @@ fn execute(args: &[String]) -> Result<(), String> {
     }
     if matches!(
         args.first().map(String::as_str),
-        Some("--value" | "--inventory-value" | "--posterior-value" | "--compare-ownership")
+        Some(
+            "--value"
+                | "--inventory-value"
+                | "--posterior-value"
+                | "--compare-posterior"
+                | "--compare-ownership"
+        )
     ) {
         let [mode, base, file, options @ ..] = args else {
             return Err(usage.into());
@@ -39,6 +46,7 @@ fn execute(args: &[String]) -> Result<(), String> {
         let result = match mode.as_str() {
             "--inventory-value" => value::inventory_value(base, file, options)?,
             "--posterior-value" => value::posterior_value(base, file, options)?,
+            "--compare-posterior" => value::posterior_comparison(base, file, options)?,
             "--compare-ownership" => value::compare_ownership(base, file, options)?,
             _ => value::compare(base, file, options)?,
         };
@@ -50,6 +58,8 @@ fn execute(args: &[String]) -> Result<(), String> {
     if base.starts_with('-') {
         return Err(usage.into());
     }
+    let with_regimes = matches!(options, [mode,flag] if matches!(mode.as_str(), "--posterior"|"--posterior-pair") && flag=="--with-regimes");
+    let options = if with_regimes { &options[..1] } else { options };
     let pair = matches!(options, [flag] if flag == "--posterior-pair");
     let ensemble = pair || matches!(options, [flag] if flag == "--posterior");
     let options = &options[usize::from(ensemble)..];
@@ -141,6 +151,32 @@ fn execute(args: &[String]) -> Result<(), String> {
             [record] if !pair => posterior::document(cut, record),
             [_, _] if pair => posterior::sequence(cut, records),
             _ => return Err("unexpected cruise record count".into()),
+        };
+        let prior = if with_regimes {
+            let mut regimes = Vec::new();
+            for (name, spec) in [
+                ("harvest", posterior::harvest()),
+                ("hold", posterior::hold()),
+            ] {
+                let path = root.join(format!("{name}.json"));
+                fs::write(&path, encode_spec(&spec).map_err(|e| e.to_string())?)
+                    .map_err(|e| e.to_string())?;
+                let checked = command(&[
+                    "regime",
+                    "check",
+                    "--spec",
+                    path.to_str().ok_or("invalid path")?,
+                ])?;
+                let id = checked
+                    .get("payload")
+                    .and_then(|p| p.get("regime_id"))
+                    .ok_or("missing regime")?;
+                regimes.push((name, id.clone()));
+            }
+            write("regimes.json", &obj(regimes))?;
+            posterior::with_projection(prior, cut)
+        } else {
+            prior
         };
         write("forest/stands/S1.json", &prior)?;
         let report = command(&[
@@ -898,4 +934,74 @@ fn refuse_mismatched_openings_horizons_and_units() {
     ] {
         assert!(compare(&a, &b).is_err());
     }
+}
+
+#[test]
+fn compare_retained_prescriptions_with_one_common_posterior() {
+    let scratch = support::TestDir::new("posterior-decisions");
+    let root = scratch.path().join("decisions");
+    let base = root.to_str().unwrap();
+    fforest_cli::with_test_env(
+        &[
+            ("FFOREST_STORAGE_EVIDENCE", &"ee".repeat(32)),
+            ("FFOREST_LEDGER_CLOCK_US", "1767225601000000"),
+        ],
+        || {
+            execute(&[
+                base.to_owned(),
+                "--posterior-pair".into(),
+                "--with-regimes".into(),
+            ])
+        },
+    )
+    .unwrap();
+    let names = canonical::decode(&fs::read(root.join("regimes.json")).unwrap()).unwrap();
+    let name = |key| names.get(key).unwrap().as_str().unwrap().to_string();
+    let terms = scratch.path().join("terms.json");
+    fs::write(&terms,br#"{"annual_carry_cents_per_acre":100,"cents_per_ccf":{"ChipNSaw":2800,"Sawlog":6500},"obligation_cents_per_acre":0,"plant_cents_per_tree":0,"rate_bps":500,"terminal_stock":{"cents_per_ccf":{"ChipNSaw":3300,"Sawlog":6100},"non_timber_cents_per_acre":0},"thin_cents_per_acre":0}"#).unwrap();
+    let compare =
+        |args: &[String]| value::posterior_comparison(base, terms.to_str().unwrap(), args);
+    let mut args = [
+        "--stand".into(),
+        "S1".into(),
+        "2y".into(),
+        name("harvest"),
+        name("hold"),
+    ];
+    let report = compare(&args).unwrap();
+    let opening = canonical::decode(&fs::read(root.join("example.json")).unwrap()).unwrap();
+    let source = report.get("source").unwrap();
+    for key in ["evidence_cut", "realization_set", "spec_hash", "ess"] {
+        assert_eq!(source.get(key), opening.get(key));
+    }
+    let c = report.get("comparison").unwrap();
+    assert_eq!(
+        c.get("positive_mass_pairs")
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .len(),
+        512
+    );
+    assert_eq!(c.get("a_higher_ppm"), Some(&Value::Int(500_000)));
+    assert_eq!(c.get("b_higher_ppm"), Some(&Value::Int(500_000)));
+    let spread = c.get("a_minus_b").unwrap();
+    assert!(spread.get("p05_cents").unwrap().as_int().unwrap() < 0);
+    assert!(spread.get("p95_cents").unwrap().as_int().unwrap() > 0);
+    args[2] = "1y".into();
+    let before = compare(&args).unwrap();
+    assert_eq!(
+        before.get("comparison").unwrap().get("equal_ppm"),
+        Some(&Value::Int(1_000_000))
+    );
+    args[2] = "201y".into();
+    assert!(compare(&args).unwrap_err().contains("horizon"));
+    args[2] = "2y".into();
+    args[4] = args[3].clone();
+    assert!(
+        compare(&args)
+            .unwrap_err()
+            .contains("distinct prescriptions")
+    );
+    assert!(!root.join("forest/columns").exists());
 }

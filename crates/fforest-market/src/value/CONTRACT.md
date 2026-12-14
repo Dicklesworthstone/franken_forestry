@@ -319,6 +319,17 @@ continuation use the dated DCF engine, nominal pre-tax unlevered USD per acre an
 annual 30/360 discounting. A missing quote, unknown activity or incomplete pair
 refuses the comparison. No price is inferred from inventory, delivery or custody.
 
+`stand_cash::compare_posterior` takes two fresh cubic projections compiled
+under common growth assumptions by the caller. They must agree on Sim world,
+cut, opening projection, belief, landbase, horizon, ordered roster and all
+conditional weights. Check the column and terminal list identities. Apply
+the same mass rule as `value_posterior`. On each positive pair, mark the
+terminal slabs at the supplied closing quotes and settle dated activities
+at the separate removal quotes and costs. Compute A minus B on the two
+settled total present values before taking the mean or any percentile.
+Report A wins, ties and B wins independently rounded half-even to the
+nearest part per million. A refusal withholds the entire comparison.
+
 `stand_cash::compare_mapped` requires complete disjoint support verified
 by the caller. Each `MappedPair` uses the same ordered pair of regimes,
 world, cut, realization, horizon, terminal date and price assumptions.

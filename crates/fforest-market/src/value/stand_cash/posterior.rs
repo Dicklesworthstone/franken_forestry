@@ -1,11 +1,11 @@
 //! Settle each possible opening before computing its value distribution.
 use super::*;
-use crate::regime::compile::{InventoryDraw, PosteriorInventory};
+use crate::regime::compile::PosteriorInventory;
 use fforest_core::money::wide::WideInt;
 
 // Use one integer unit per smallest positive binary64. This preserves even a
 // subnormal weight without rounding a cash amount through floating point.
-fn mass(weight: f64, work: &mut WorkBudget) -> Result<WideInt, DcfError> {
+pub(super) fn mass(weight: f64, work: &mut WorkBudget) -> Result<WideInt, DcfError> {
     if !(0.0..=1.0).contains(&weight) {
         return Err(invalid(218, "invalid conditional probability"));
     }
@@ -18,20 +18,20 @@ fn mass(weight: f64, work: &mut WorkBudget) -> Result<WideInt, DcfError> {
     Ok(WideInt::from_u128(((1_u64 << 52) | fraction).into()).shl(exponent - 1, work)?)
 }
 
-fn conditional(
-    draw: &InventoryDraw,
+pub(super) fn conditional(
+    probabilities: [f64; 8],
     one: &WideInt,
     tolerance: &WideInt,
     work: &mut WorkBudget,
 ) -> Result<Vec<WideInt>, DcfError> {
-    let mut weights = Vec::with_capacity(draw.particles.len());
+    let mut weights = Vec::with_capacity(probabilities.len());
     let mut largest = 0;
     let mut residual = one.clone();
-    for (index, p) in draw.particles.iter().enumerate() {
-        let weight = mass(p.weight, work)?;
+    for (index, &p) in probabilities.iter().enumerate() {
+        let weight = mass(p, work)?;
         residual = residual.sub(&weight, work)?;
         weights.push(weight);
-        if p.weight > draw.particles[largest].weight {
+        if p > probabilities[largest] {
             largest = index;
         }
     }
@@ -67,40 +67,24 @@ pub fn value_posterior(
     let one = mass(1.0, &mut work)?;
     let tolerance = mass(8.0 * f64::EPSILON, &mut work)?;
     let total = one.mul(&WideInt::from_u128(stock.draws.len() as u128), &mut work)?;
-    let mut weighted = WideInt::from_u128(0);
     let mut atoms = Vec::with_capacity(stock.draws.len() * 8);
     for draw in &stock.draws {
-        let weights = conditional(draw, &one, &tolerance, &mut work)?;
+        let weights = conditional(
+            draw.particles.each_ref().map(|p| p.weight),
+            &one,
+            &tolerance,
+            &mut work,
+        )?;
         for (particle, weight) in draw.particles.iter().zip(weights) {
             if weight.is_zero() {
                 continue;
             }
             let volumes = per_acre(ProductVec(particle.stock.by_product_ft3_ac), &mut work)?;
             let (_, cents) = settle_opening(volumes, prices, &mut work)?;
-            let term = weight.mul(&WideInt::from_i128(cents.into()), &mut work)?;
-            weighted = weighted.add(&term, &mut work)?;
-            atoms.push((cents, weight));
+            atoms.push((i128::from(cents), weight));
         }
     }
-    let mean = WideFrac::new(weighted, total.clone(), &mut work)?
-        .round(RoundingRule::HalfEven, &mut work)?;
-    atoms.sort_unstable_by_key(|a| a.0);
-    let mut cumulative = WideInt::from_u128(0);
-    let mut iter = atoms.iter();
-    let mut marks = [0; 3];
-    let mut current = 0;
-    for (mark, n) in marks.iter_mut().zip([1, 10, 19]) {
-        let target = total.mul(&WideInt::from_u128(n), &mut work)?;
-        while cumulative.cmp(&target, &mut work)?.is_lt() {
-            let (cents, weight) = iter
-                .next()
-                .ok_or_else(|| invalid(218, "incomplete probability mass"))?;
-            cumulative =
-                cumulative.add(&weight.mul(&WideInt::from_u128(20), &mut work)?, &mut work)?;
-            current = *cents;
-        }
-        *mark = current;
-    }
+    let (mean, marks) = distribution(&mut atoms, &total, &mut work)?;
     Ok(obj([
         ("unit", Value::str("USD cents/ac")),
         ("cents_per_ccf", quote_table(prices)),
@@ -110,4 +94,36 @@ pub fn value_posterior(
         ("p50_cents", marks[1].to_value()),
         ("p95_cents", marks[2].to_value()),
     ]))
+}
+
+/// Signed cents and unnormalized mass. Percentiles are the first complete
+/// outcomes at the inclusive 5%, 50% and 95% boundaries.
+pub(super) fn distribution(
+    atoms: &mut [(i128, WideInt)],
+    total: &WideInt,
+    work: &mut WorkBudget,
+) -> Result<(i128, [i128; 3]), DcfError> {
+    let mut weighted = WideInt::from_u128(0);
+    for (cents, weight) in atoms.iter() {
+        let term = weight.mul(&WideInt::from_i128(*cents), work)?;
+        weighted = weighted.add(&term, work)?;
+    }
+    let mean = WideFrac::new(weighted, total.clone(), work)?.round(RoundingRule::HalfEven, work)?;
+    atoms.sort_unstable_by_key(|a| a.0);
+    let mut cumulative = WideInt::from_u128(0);
+    let mut iter = atoms.iter();
+    let mut marks = [0; 3];
+    let mut current = 0;
+    for (mark, n) in marks.iter_mut().zip([1, 10, 19]) {
+        let target = total.mul(&WideInt::from_u128(n), work)?;
+        while cumulative.cmp(&target, work)?.is_lt() {
+            let (cents, weight) = iter
+                .next()
+                .ok_or_else(|| invalid(218, "incomplete probability mass"))?;
+            cumulative = cumulative.add(&weight.mul(&WideInt::from_u128(20), work)?, work)?;
+            current = *cents;
+        }
+        *mark = current;
+    }
+    Ok((mean, marks))
 }

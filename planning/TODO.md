@@ -3,6 +3,29 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Discounted Sim prescriptions from retained cruises, 2026-12-14
+
+- [x] Check main at `23cd031`, zero ready issues and the four existing
+  prerequisites. Start **ff-wp-05-5uf.27** after .25 and .26. Verify
+  all 723 issues with the B3 check.
+- [ ] Reuse one retained stand, evidence cut, belief, roster, calendar,
+  member, rates and response cards for both physical projections.
+- [ ] Match all 64 draws and eight conditional particles by identity.
+  Reject different openings, unordered lists, bad mass and missing paths.
+- [ ] Price each positive pair through the existing dated cash, residual
+  stock and discount code. Keep removals separate from standing inventory.
+- [ ] Compute each signed difference before the mean and quantiles.
+  Report the mass of A wins, ties and B wins under the cruise assumptions.
+- [ ] Supply a runnable early harvest and deferred harvest example.
+  Preserve the existing physical and opening reports.
+- [ ] Test the ordering, reversal, tie, rejection, support and rounding
+  cases. Compare separate process runs against independent calculations.
+  Check store contents before and after successful and refused reads.
+- [ ] Review contracts and instructions. Run affected suites, strict lint,
+  formatting, repository checks and review the final diff.
+- [ ] Retain the sample, exact commands and results, then verify the
+  closure, tracker and mirrored revisions.
+
 ## Successive Sim cruises and standing value, 2026-12-13
 
 - [x] Check main at `03c7a0e`, the active blockers and the empty ready

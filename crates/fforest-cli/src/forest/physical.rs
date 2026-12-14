@@ -1,4 +1,4 @@
-//! Simulation openings. Only single realizations enter the regime compiler.
+//! Simulation openings. Compile each realization and conditional list separately.
 mod posterior;
 use super::*;
 use fforest_core::units::{BasisSet, ExactValue, UnitRegistry};
@@ -21,7 +21,7 @@ use fforest_market::regime::{
     StandBeliefRef, StandCompileInput, compile_regime_columns,
 };
 pub(super) use posterior::project as project_posterior;
-pub use posterior::sim_posterior_value;
+pub use posterior::{SimPosteriorPair, sim_posterior_pair, sim_posterior_value};
 
 fn bad(why: impl std::fmt::Display) -> Failure {
     Failure::refused(218, 8, format!("invalid forest input: {why}"))

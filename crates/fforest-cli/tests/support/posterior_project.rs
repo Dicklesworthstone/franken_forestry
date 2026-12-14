@@ -1,12 +1,6 @@
 //! A retained measured stand stays a distribution through physical projection.
 use super::*;
-use fforest_core::data_contract::SpeciesCode;
-use fforest_core::units::RuleEditionId;
-use fforest_growth::inventory::contrast::PhysicalCurrency;
-use fforest_growth::state::StockClass;
-use fforest_market::regime::{RegenMethod, SIM_EDITION_DEFAULT, WastePolicy};
-
-const CLASS: &str = "loblolly:si70:age15:planted";
+use posterior::{harvest, hold};
 
 fn edit<'a>(value: &'a mut Value, key: &str) -> &'a mut Value {
     let Value::Object(fields) = value else {
@@ -16,23 +10,8 @@ fn edit<'a>(value: &'a mut Value, key: &str) -> &'a mut Value {
 }
 
 fn projected_document(cut: &Value, record: &Value) -> Value {
-    let ordinary = fixture::stand(cut, CLASS, 10.0, 2);
-    let mut settings = obj([
-        "meta",
-        "calendar",
-        "class_key",
-        "climate_class",
-        "member",
-        "supports_counterfactual_covariates",
-        "rates",
-        "validity",
-        "survival",
-    ]
-    .map(|key| (key, ordinary.get(key).unwrap().clone())));
-    // The roster names this diameter member. It is not the ordinary fixture's
-    // member, and an unrelated member must not silently replace that selection.
-    *edit(&mut settings, "member") = Value::str("growth");
-    let rates = edit(&mut settings, "rates");
+    let mut doc = posterior::with_projection(posterior::document(cut, record), cut);
+    let rates = edit(edit(&mut doc, "projection"), "rates");
     for key in [
         "dds_in2_5y",
         "height_increment_ft_5y",
@@ -40,65 +19,7 @@ fn projected_document(cut: &Value, record: &Value) -> Value {
     ] {
         *edit(rates, key) = Value::Int(0);
     }
-    let Value::Object(mut fields) = posterior::document(cut, record) else {
-        unreachable!()
-    };
-    fields.push(("projection".into(), settings));
-    obj(fields)
-}
-
-fn hold() -> RegimeSpec {
-    RegimeSpec::new(
-        vec![(
-            Trigger::Age(40),
-            Action::Defer {
-                until: Trigger::Age(41),
-            },
-        )],
-        RuleEditionId(SIM_EDITION_DEFAULT.into()),
-        RegimeCurrency::Physical(PhysicalCurrency::Cubic),
-        Digest32([91; 32]),
-    )
-    .unwrap()
-}
-
-fn harvest() -> RegimeSpec {
-    RegimeSpec::new(
-        vec![
-            (
-                Trigger::Age(0),
-                Action::Plant {
-                    species: SpeciesCode(131),
-                    tpa: 500,
-                    stock: StockClass::BareRootCmc,
-                },
-            ),
-            (
-                Trigger::Age(17),
-                Action::Defer {
-                    until: Trigger::Age(19),
-                },
-            ),
-            (
-                Trigger::Age(18),
-                Action::FinalHarvest {
-                    window: AgeWindow::new(18, 40).unwrap(),
-                    waste: Some(WastePolicy::LeaveOnSite),
-                },
-            ),
-            (
-                Trigger::Age(19),
-                Action::Regenerate {
-                    method: RegenMethod::Plant,
-                    within_d: 365,
-                },
-            ),
-        ],
-        RuleEditionId(SIM_EDITION_DEFAULT.into()),
-        RegimeCurrency::Physical(PhysicalCurrency::Cubic),
-        Digest32([92; 32]),
-    )
-    .unwrap()
+    doc
 }
 
 fn project(dir: &TestDir, cut: &Value, regime: &str, horizon: &str, currency: &str) -> Output {

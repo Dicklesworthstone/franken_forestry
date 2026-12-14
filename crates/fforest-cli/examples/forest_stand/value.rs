@@ -12,8 +12,8 @@ use fforest_landbase::UNIT_SQUARE_METRE;
 use fforest_market::value::stand_cash::{
     AnnualCarry, HarvestAllocation, HarvestLimits, HarvestPlan, MappedPair, MappedQuote,
     OpeningStock, ProductFlow, StandPath, StandPricePoint, StandTerms, StandValue, StockMarks,
-    capacity_bands, compare_mapped, mapped_price_bands, plan_mapped, stand_price_bands,
-    value_opening, value_stand_pair,
+    StockTerms, capacity_bands, compare_mapped, compare_posterior, mapped_price_bands, plan_mapped,
+    stand_price_bands, value_opening, value_stand_pair,
 };
 use std::cmp::Ordering;
 
@@ -218,6 +218,21 @@ fn terms(
     v: &Value,
     closing: [(Digest32, ProductVec); 2],
 ) -> Result<(StandTerms, Option<StockMarks>), String> {
+    match parse_terms(v)? {
+        Terms::Fixed(terms) => Ok((terms, None)),
+        Terms::Stock(prices) => {
+            let (terms, stock) = prices.for_pair(closing).map_err(|e| e.to_string())?;
+            Ok((terms, Some(stock)))
+        }
+    }
+}
+
+enum Terms {
+    Fixed(StandTerms),
+    Stock(StockTerms),
+}
+
+fn parse_terms(v: &Value) -> Result<Terms, String> {
     let carry = match field(v, "annual_carry_cents_per_acre")?.as_str() {
         Some("excluded") => AnnualCarry::Excluded,
         _ => AnnualCarry::CentsPerAcre(read(v, "annual_carry_cents_per_acre")?),
@@ -240,16 +255,24 @@ fn terms(
         ],
     )
     .map_err(|e| e.to_string())?;
-    let (terminal_cents_per_acre, stock) = if let Some(spec) = v.get("terminal_stock") {
+    let cents_per_ccf = quotes(v)?;
+    let thin_cents_per_acre = read(v, "thin_cents_per_acre")?;
+    let plant_cents_per_tree = read(v, "plant_cents_per_tree")?;
+    let obligation_cents_per_acre = read(v, "obligation_cents_per_acre")?;
+    let rate_bps = read(v, "rate_bps")?;
+    if let Some(spec) = v.get("terminal_stock") {
         require_fields(spec, &["cents_per_ccf", "non_timber_cents_per_acre"])
             .map_err(|e| e.to_string())?;
-        let marks = StockMarks::new(
-            closing,
-            &quotes(spec)?,
-            read(spec, "non_timber_cents_per_acre")?,
-        )
-        .map_err(|e| e.to_string())?;
-        (marks.amounts(), Some(marks))
+        Ok(Terms::Stock(StockTerms {
+            cents_per_ccf,
+            thin_cents_per_acre,
+            plant_cents_per_tree,
+            obligation_cents_per_acre,
+            carry,
+            rate_bps,
+            closing_cents_per_ccf: quotes(spec)?,
+            non_timber_cents_per_acre: read(spec, "non_timber_cents_per_acre")?,
+        }))
     } else {
         let mut marks = Vec::new();
         for (name, mark) in field(v, terminal)?
@@ -261,25 +284,49 @@ fn terms(
                 i64::from_value(mark).map_err(|e| e.to_string())?,
             ));
         }
-        (
-            marks
+        Ok(Terms::Fixed(StandTerms {
+            cents_per_ccf,
+            thin_cents_per_acre,
+            plant_cents_per_tree,
+            obligation_cents_per_acre,
+            carry,
+            rate_bps,
+            terminal_cents_per_acre: marks
                 .try_into()
                 .map_err(|_| "expected exactly two terminal values")?,
-            None,
-        )
+        }))
+    }
+}
+
+pub fn posterior_comparison(base: &str, file: &str, args: &[String]) -> Result<Value, String> {
+    let [flag, id, horizon, a, b] = args else {
+        return Err("expected --stand ID HORIZON REGIME_A REGIME_B".into());
     };
-    Ok((
-        StandTerms {
-            cents_per_ccf: quotes(v)?,
-            thin_cents_per_acre: read(v, "thin_cents_per_acre")?,
-            plant_cents_per_tree: read(v, "plant_cents_per_tree")?,
-            obligation_cents_per_acre: read(v, "obligation_cents_per_acre")?,
-            carry,
-            terminal_cents_per_acre,
-            rate_bps: read(v, "rate_bps")?,
-        },
-        stock,
-    ))
+    if flag != "--stand" {
+        return Err("expected --stand ID".into());
+    }
+    let assumptions = document(Path::new(file))?;
+    let Terms::Stock(prices) = parse_terms(&assumptions)? else {
+        return Err("posterior comparisons require terminal_stock quotes".into());
+    };
+    let root = Path::new(base);
+    let stand = StandId::new(id.as_str()).map_err(|e| e.to_string())?;
+    let pair =
+        fforest_cli::forest::sim_posterior_pair(root, &sim_world(root)?, &stand, horizon, [a, b])
+            .map_err(|e| e.detail)?;
+    let [left, right] = &pair.projections;
+    let comparison = compare_posterior(left, right, &prices).map_err(|e| e.to_string())?;
+    Ok(obj([
+        (
+            "basis",
+            Value::str(
+                "Sim nominal USD per acre before tax and financing, annual 30/360 discounting",
+            ),
+        ),
+        ("source", pair.source),
+        ("terms", assumptions),
+        ("comparison", comparison),
+    ]))
 }
 
 struct ProjectedStand {

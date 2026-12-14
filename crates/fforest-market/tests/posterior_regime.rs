@@ -460,3 +460,162 @@ fn supplied_context_requires_complete_original_identity_and_physical_scope() {
         REF_218,
     );
 }
+
+mod pricing {
+    use super::*;
+    use fforest_core::canonical::Value;
+    use fforest_core::units::ProductClass::{ChipNSaw, Sawlog};
+    use fforest_market::value::stand_cash::{AnnualCarry, StockTerms, compare_posterior};
+
+    fn pair() -> (
+        PosteriorRegimeProjection,
+        PosteriorRegimeProjection,
+        StockTerms,
+    ) {
+        let (mut ctl, set, posterior) = fixture::fixture();
+        ctl.determinism = DeterminismClass::DeterministicPerIsa;
+        let project = |spec| {
+            Scenario::new(&set, &posterior, spec)
+                .run(&ctl, &set, &posterior)
+                .unwrap()
+        };
+        (
+            project(harvest()),
+            project(hold()),
+            StockTerms {
+                cents_per_ccf: vec![(Sawlog, 6500), (ChipNSaw, 2800)],
+                closing_cents_per_ccf: vec![(Sawlog, 6100), (ChipNSaw, 3300)],
+                thin_cents_per_acre: 0,
+                plant_cents_per_tree: 0,
+                obligation_cents_per_acre: 0,
+                non_timber_cents_per_acre: 0,
+                carry: AnnualCarry::Excluded,
+                rate_bps: 0,
+            },
+        )
+    }
+
+    fn int(v: &Value, key: &str) -> i128 {
+        v.get(key).unwrap().as_int().unwrap()
+    }
+
+    #[test]
+    fn compare_matched_paths_before_reducing_the_signed_difference() {
+        let (cut, hold, mut terms) = pair();
+        let result = compare_posterior(&cut, &hold, &terms).unwrap();
+        let paths = result
+            .get("positive_mass_pairs")
+            .unwrap()
+            .as_array()
+            .unwrap();
+        assert_eq!(paths.len(), 64 * 7);
+        let likelihood = (-0.5 * (0.125_f64 / 0.15).powi(2)).exp();
+        let saw = 4.0 / (4.0 + 3.0 * likelihood);
+        let mut expected_mean = 0.0;
+        for (i, path) in paths.iter().enumerate() {
+            let (draw, j) = (i / 7, i % 7);
+            assert_eq!(int(path, "r"), 5 + 2 * draw as i128);
+            assert_eq!(int(path, "particle"), j as i128);
+            let (dbh, sale, stock, probability) = if j < 3 {
+                (11.875, 2800., 3300., (1.0 - saw) / 3.0)
+            } else {
+                (12., 6500., 6100., saw / 4.0)
+            };
+            let factor = if draw.is_multiple_of(2) {
+                60. * 40.
+            } else {
+                80. * 50.
+            };
+            let volume = std::f64::consts::PI / 576. * dbh * dbh * 0.42 * factor;
+            let cents = |price: f64| (volume * price / 100.).round_ties_even() as i128;
+            assert_eq!(int(path.get("a").unwrap(), "pv_cents"), cents(sale));
+            assert_eq!(int(path.get("b").unwrap(), "pv_cents"), cents(stock));
+            assert_eq!(int(path, "a_minus_b_cents"), cents(sale) - cents(stock));
+            expected_mean += probability * (cents(sale) - cents(stock)) as f64 / 64.;
+        }
+        let diff = result.get("a_minus_b").unwrap();
+        assert_eq!(
+            int(diff, "mean_cents"),
+            expected_mean.round_ties_even() as i128
+        );
+        assert!(int(diff, "p05_cents") < 0 && int(diff, "p95_cents") > 0);
+        assert_eq!(
+            int(&result, "a_higher_ppm"),
+            (saw * 1e6).round_ties_even() as i128
+        );
+        assert_eq!(int(&result, "equal_ppm"), 0);
+        let reversed = compare_posterior(&hold, &cut, &terms).unwrap();
+        assert_eq!(result.get("a"), reversed.get("b"));
+        assert_eq!(result.get("b"), reversed.get("a"));
+        assert_eq!(int(&result, "a_higher_ppm"), int(&reversed, "b_higher_ppm"));
+        assert_eq!(
+            int(diff, "mean_cents"),
+            -int(reversed.get("a_minus_b").unwrap(), "mean_cents")
+        );
+        terms.closing_cents_per_ccf = terms.cents_per_ccf.clone();
+        let tie = compare_posterior(&cut, &hold, &terms).unwrap();
+        assert_eq!(int(&tie, "equal_ppm"), 1_000_000);
+        assert_eq!(int(tie.get("a_minus_b").unwrap(), "mean_cents"), 0);
+    }
+
+    #[test]
+    fn refuse_incomplete_or_divergent_pairs_without_reweighting_the_survivors() {
+        let (mut a, mut b, mut terms) = pair();
+        assert_eq!(
+            compare_posterior(&a, &a, &terms).unwrap_err().code(),
+            REF_703
+        );
+        let mismatched = |b: &PosteriorRegimeProjection| {
+            assert_eq!(
+                compare_posterior(&a, b, &terms).unwrap_err().code(),
+                REF_703
+            );
+        };
+        b.draws.swap(0, 1);
+        mismatched(&b);
+        b.draws.swap(0, 1);
+        b.draws[0].particles.swap(0, 1);
+        mismatched(&b);
+        b.draws[0].particles.swap(0, 1);
+        let removed = b.draws[0].particles.pop().unwrap();
+        mismatched(&b);
+        b.draws[0].particles.push(removed);
+        let w = b.draws[0].particles[0].weight;
+        b.draws[0].particles[0].weight = 0.;
+        mismatched(&b);
+        a.draws[0].particles[0].weight = 0.;
+        assert_eq!(
+            compare_posterior(&a, &b, &terms).unwrap_err().code(),
+            REF_218
+        );
+        a.draws[0].particles[0].weight = w;
+        b.draws[0].particles[0].weight = w;
+        terms.cents_per_ccf.pop();
+        assert!(
+            compare_posterior(&a, &b, &terms)
+                .unwrap_err()
+                .to_string()
+                .contains("missing stumpage quote")
+        );
+        terms.cents_per_ccf.push((ChipNSaw, 2800));
+        terms.closing_cents_per_ccf.pop();
+        assert!(
+            compare_posterior(&a, &b, &terms)
+                .unwrap_err()
+                .to_string()
+                .contains("missing closing stock quote")
+        );
+        terms.closing_cents_per_ccf.push((ChipNSaw, u64::MAX));
+        assert!(
+            compare_posterior(&a, &b, &terms)
+                .unwrap_err()
+                .to_string()
+                .contains("overflow")
+        );
+        b.projection = Digest32([128; 32]);
+        assert_eq!(
+            compare_posterior(&a, &b, &terms).unwrap_err().code(),
+            REF_703
+        );
+    }
+}

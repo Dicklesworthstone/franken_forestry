@@ -1,8 +1,10 @@
 //! Hypothetical stumpage on one compiled Sim realization. The compiler's
 //! removal quantities are standing cubic feet per acre. They are neither
 //! mill deliveries nor observations of realized revenue.
+mod comparison;
 mod harvest;
 mod posterior;
+pub use comparison::{StockTerms, compare_posterior};
 pub use harvest::{
     CapacityBand, FlowCheck, HarvestAllocation, HarvestLimits, HarvestPlan, HarvestSelection,
     ProductFlow, capacity_bands, plan_mapped,

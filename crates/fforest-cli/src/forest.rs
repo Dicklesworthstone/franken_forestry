@@ -40,7 +40,7 @@ use fforest_ledger::ledger::{CommittedHead, LedgerRecord, RecordKind};
 use fforest_market::regime::{
     SimEditionTable, check as check_regime_legality, decode_spec, receipt_digest,
 };
-pub use physical::sim_posterior_value;
+pub use physical::{SimPosteriorPair, sim_posterior_pair, sim_posterior_value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};

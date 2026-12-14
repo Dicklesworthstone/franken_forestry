@@ -458,7 +458,10 @@ fn paired_cruises_reprice_complete_lists() {
         br#"{"cents_per_ccf":{"ChipNSaw":2800,"Sawlog":6500}}"#,
     )
     .unwrap();
-    let report = value(&stand).unwrap();
+    // Compare both reports as readers see them. Canonical encoding orders
+    // object fields and writes a whole-number ESS such as 8.0 as 8.
+    let bytes = canonical::encode(&value(&stand).unwrap()).unwrap();
+    let report = canonical::decode(&bytes).unwrap();
     let prior = canonical::decode(&fs::read(root.join("example.json")).unwrap()).unwrap();
     for key in [
         "evidence_cut",
@@ -466,9 +469,41 @@ fn paired_cruises_reprice_complete_lists() {
         "realization_set",
         "ess",
         "flags",
+        "calibration_flag",
+        "validity",
     ] {
-        assert_eq!(report.get(key), prior.get(key));
+        assert_eq!(report.get(key).unwrap(), prior.get(key).unwrap(), "{key}");
     }
+    fn inventory(v: &Value) -> &Value {
+        &v.get("payload")
+            .unwrap()
+            .get("target")
+            .unwrap()
+            .get("stands")
+            .unwrap()
+            .as_array()
+            .unwrap()[0]
+    }
+    for key in ["stand", "as_of", "belief", "posterior"] {
+        assert_eq!(
+            inventory(&report).get(key).unwrap(),
+            inventory(&prior).get(key).unwrap(),
+            "{key}"
+        );
+    }
+    let volume = &inventory(&prior)
+        .get("measurements")
+        .unwrap()
+        .as_array()
+        .unwrap()[2];
+    assert_eq!(
+        inventory(&report)
+            .get("measurements")
+            .unwrap()
+            .as_array()
+            .unwrap(),
+        std::slice::from_ref(volume)
+    );
     let mark = report.get("payload").unwrap().get("valuation").unwrap();
     assert_eq!(mark.get("positive_mass_lists"), Some(&Value::Int(512)));
     assert_eq!(mark.get("mean_cents"), Some(&Value::Int(48778)));

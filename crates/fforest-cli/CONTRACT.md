@@ -144,8 +144,9 @@ record, tally, observation cut, mean effective sample size before resampling
 and number of draws resampled at each step in `posterior.observations`.
 The top-level sample sizes and resampling count describe the final step.
 `evidence_cut` identifies the verified journal prefix. The separate
-`belief.cut` and `posterior.observation_cut` identify the kernel's observation
-sequence by content. A corrected observation can change weights without changing the
+`belief.cut` and `posterior.observation_cut` identify the set of observations
+by content. The journal and step history preserve their order. A corrected
+observation can change weights without changing the
 physical projection digest. The envelope reports the model spec, frozen
 set and effective sample size before resampling. Each `value` is the mean
 across equally weighted draws using conditional particle weights. Quantiles

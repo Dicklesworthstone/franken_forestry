@@ -1361,6 +1361,19 @@ tax, financing and future growth. These Sim examples have no field
 calibration. The single-list projection, ownership and `--inventory-value`
 paths still require a different opening.
 
+The second observation reduces the estimated sawlog volume by about
+91 ft³/ac and adds about 89 ft³/ac of lower-priced chip-n-saw. The table
+converts the reported cents to dollars.
+
+| Observed diameters | Volume (ft³/ac) | Mean ($/ac) | 5th | Median | 95th |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 12 in | 1,046.52 | 521.87 | 217.08 | 514.59 | 857.65 |
+| 12 and 11.875 in | 1,044.64 | 487.78 | 217.08 | 361.79 | 857.65 |
+
+The paired example has four equally likely list values. The median is the
+first value whose cumulative probability reaches 50%, so it lands on the
+second of the four.
+
 ### Follow the stand through two final harvests
 
 Run the same comparison through 2075 in a new directory. Each prescription now supplies planting

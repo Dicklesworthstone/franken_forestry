@@ -13,19 +13,35 @@ done only with evidence: a commit, test output or bead close. When the list is e
   journal order, active status, design and tally bytes at one cut.
 - [x] Freeze the prior once. Pass the previous posterior and canonical
   observation digests to each later update. Preserve the single read.
-- [ ] Show the evidence path, effective sample sizes and resampling.
+- [x] Show the evidence path, effective sample sizes and resampling.
   Exercise opposite observations, a later correction, duplicate
   content, changed order, missing data and historical replay.
-- [ ] Share product settlement with opening value. Test whole-list
+- [x] Share product settlement with opening value. Test whole-list
   prices, conditional mass, equal-weight draws and monetary rounding.
 - [x] Add a read-only value example. Require a named Sim stand and
   coverage of every positive-mass product. Preserve existing refusals.
-- [ ] Compare single and paired estimates to independent calculations.
+- [x] Compare single and paired estimates to independent calculations.
   Check the executable after restart, unchanged files, unsupported
   prices, invalid weights, arithmetic limits and missing observations.
-- [ ] Document the examples and assumptions. Run downstream tests,
-  strict Clippy, formatting and static checks. Inspect RCH terminal
-  results, inputs, resource releases and any failed attempts.
+- [x] At `199866e`, rerun the four process tests and six market cases.
+  Compare both fresh executables to separate arithmetic. All eight
+  money statistics match. Identical output after restart, all 15 and
+  18 store file hashes unchanged. The single-cruise report matches
+  the prior retained SHA-256. Force all 64 draws to resample on step
+  one and replay both updates. Document the observed results.
+- [x] Check formatting for the ten Rust files. Verify the committed
+  tracker and all 1,130 scanned inputs. RCH `30152259505488281`
+  refused disk admission. The same inputs on `30152259505488347`
+  passed 21/21 static checks and 102/102 existing close reasons.
+- [x] Diagnose the new paired example assertion in `30152259505488286`.
+  The saved report had sorted fields and integer ESS 8. The in-memory
+  value held 8.0 and insertion order. Compare both through the same
+  canonical codec. Keep the price assertions and also check belief,
+  posterior history, calibration, validity and the entire volume row.
+- [ ] Rerun that regression and both suites on the corrected commit.
+- [ ] Run both all-target suites, the growth assimilation regression
+  and strict Clippy. Inspect RCH terminal results, inputs, resource
+  releases and any failed attempts.
 - [ ] Retain evidence and update each Bead on its own acceptance
   criteria. Recheck tracker export, digests, dependencies and mirrors.
 

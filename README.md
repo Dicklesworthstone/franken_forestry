@@ -687,6 +687,46 @@ rounding. A zero shipment issues no invoices. This is a supplied
 single-mill simulation with fixed costs. It has no fitted demand,
 incremental freight charge or authority to dispatch trucks.
 
+### Can the owner afford to lose a buyer?
+
+Mill B offers $4 per green tonne. Its road is 50 km long. At 2 cents
+per tonne-km, the owner receives $3. Mill A offers only $3.70, but its
+10 km road leaves $3.50. Mill C can take overflow at $1.50 after freight.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
+  --mills 43 10 0 2 A:370:10:1600:61 B:400:50:1600:61 C:200:25:1600:61
+```
+
+Give the trucks, queue minutes, annual discount in basis points and freight
+in cents per green tonne-km. Supply one to five bids as
+`NAME:BID_CENTS_PER_TONNE:ROAD_KM:TONNES:PAID_DAY`. Use a distinct
+alphanumeric name per mill. A payment day of `open` leaves the bill unpaid.
+
+Each case starts with the same 3,200 tonnes, one shared shift and the
+same forest at the start of the episode. Each closure removes just one
+buyer. The owner pays the same fixed harvest and planting costs in every
+harvest case.
+
+| Closed mill | Buyers of 1,600 tonnes each | Cash received | Harvest minus hold | Better decision |
+|---|---|---:|---:|---|
+| None | A and B | $10,400 | +$970 to +$1,618 | Harvest |
+| A | B and C | $7,200 | −$2,230 to −$1,582 | Hold |
+| B | A and C | $8,000 | −$1,430 to −$782 | Hold |
+| C | A and B | $10,400 | +$970 to +$1,618 | Harvest |
+
+Change C's capacity to 1,000 tonnes. Losing A or B now strands 600 tonnes
+at the landing. The comparison stays unranked when wood lacks a sale or a
+buyer still owes money. `lost_receipts_cents` measures the change in actual
+cash against the all-open case. It can be negative if a replacement pays
+and the original buyer does not.
+
+The allocator takes the highest nonnegative bid after freight first and
+breaks ties by mill name. Each buyer deducts freight once. Payment dates
+affect discounted value after allocation. The road lengths and bids are
+synthetic. All routes share the same assumed truck cycle and payload.
+The example supplies no fitted demand, load schedule or dispatch authority.
+
 ### What if the trucks come back?
 
 Add `--return DAY TRUCKS QUEUE_MINUTES PAID_DAY` to collect the remaining

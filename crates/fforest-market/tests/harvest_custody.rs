@@ -186,13 +186,23 @@ fn allocation_stocks_use_only_this_products_new_commercial_lots() {
     let f = Fixture::new();
     let mut slab = fixture::slab(vec![fixture::tree(1, 50.)]);
     let first = cut(
-        &f, &mut slab, 0,
-        HarvestPrescription::Proportional { removal_permille: 500 }, |_| {},
+        &f,
+        &mut slab,
+        0,
+        HarvestPrescription::Proportional {
+            removal_permille: 500,
+        },
+        |_| {},
     );
     let opening = receive(&f, &empty(&f, 0), &first).unwrap();
     let last = cut(
-        &f, &mut slab, 2,
-        HarvestPrescription::FinalHarvest { retention_permille: 0 }, |_| {},
+        &f,
+        &mut slab,
+        2,
+        HarvestPrescription::FinalHarvest {
+            retention_permille: 0,
+        },
+        |_| {},
     );
     let next = receive(&f, opening.state(), &last).unwrap();
     assert_eq!(next.state().active_lots().len(), 4);
@@ -205,8 +215,16 @@ fn allocation_stocks_use_only_this_products_new_commercial_lots() {
     let mut sources = std::collections::BTreeSet::new();
     for (stock, link) in stocks.iter().zip(next.lots()) {
         let AllocationStock::RealizedCut {
-            unit: origin, landing, cut_at, available_at, quantity, evidence,
-        } = stock else { panic!("expected realized cut") };
+            unit: origin,
+            landing,
+            cut_at,
+            available_at,
+            quantity,
+            evidence,
+        } = stock
+        else {
+            panic!("expected realized cut")
+        };
         assert_eq!(*origin, unit);
         assert_eq!(landing.as_str(), "landing");
         assert_eq!((*cut_at, *available_at), (at(2), at(2)));

@@ -3,6 +3,33 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Sim stand uncertainty and linked forecast follow-through, 2026-12-13
+
+- [x] At `6a0426b`, reconcile zero ready tasks against active blockers.
+  Resume **ff-wp-08-w8c.14**. Trace §14.7 from the command to the
+  single-list opening and compare it with `574502e`. Start **ff-wp-05-5uf.24**.
+- [ ] Recover terminal results and releases on the linked forecast suite,
+  doctests and both process scripts. Verify all six link cases against
+  the earlier five failures, lane selection, stable heads and reopening.
+- [x] Bind a Sim stand to one verified journal record and its retained
+  tally. Check world, cut, footprint, design, coverage and supersession.
+- [x] Parse an explicit assumed observation law and exactly 64 ordered
+  draws with eight tree lists each. Bind the prior and seed independently
+  of the observed tally. Keep model and journal identities distinct.
+- [x] Call growth assimilation and market stock measurement. Show means,
+  5th/50th/95th percentiles, product bands, ESS and resampling counts.
+- [x] Preserve quantity selection and existing openings. Refuse ambiguous
+  sources, unsupported joint aggregation and single-list projections.
+- [x] Write the shared 12-inch example and process tests. Document the
+  two kinds of cut and the storage requirement. Confirm B3 across 720
+  issues and zero active cycles. Candidate source only until execution.
+- [ ] Exercise retained evidence and changed observations in new processes.
+  Check replay bytes, read-only failures, bad rosters, missing models,
+  stale records and numerical answers. Provide a runnable Sim example.
+- [ ] Run relevant Rust suites, lint, formatting and static checks on RCH.
+  Check terminal output, retained artifacts, B3, dependencies, export,
+  local main and master. Keep unmet acceptance conditions open.
+
 ## Linked forecast registrations on 2026-12-13
 
 - [x] Reread the eligibility, registration and command paths at

@@ -106,7 +106,7 @@ explanation by typed ID remain open.
 
 The Sim adapter reads a sealed `forest/landbase.lb1` with `forest/landbase_id.txt`, the stored world
 or `forest/world.json`, and `forest/stands/<id>.json` at the exact cut and growth-year boundary.
-The stand supplies its class, opening metadata, calendar, horizon, climate, member,
+For single-list projections the stand supplies its class, opening metadata, calendar, horizon, climate, member,
 validity, rates, counterfactual support and survival assumptions. A class must resolve uniquely.
 Supply exactly one of `trees` or `cruise`. The latter assigns an active CruisePlot record
 in that cut to this stand by `record` digest. An explicit P-8 `tally` must match the stored
@@ -116,7 +116,7 @@ Missing retained points refuse 217. Invalid or mismatched points refuse 218.
 At least one point must have been visited. R1 uses
 measured heights, zero cruiser bias and diameter error, and one natural `cohort_year`
 no later than the opening year. The operator supplies the stand assignment and cohort.
-There is no posterior update. Inventory and saved production retain the record, tally digest,
+R1 performs no posterior update. Inventory and saved production retain the record, tally digest,
 design, assumptions and counts. Ownership refuses duplicate record assignments.
 Inventory shows per-stand densities and volume. Ownership enumerates the sealed
 LB-1 stand areas, lists absent openings and rejects mixed cuts or shared positive
@@ -125,6 +125,25 @@ includes the GIS area, projection bound and evidence class. `target.ownership`
 reports the landbase, cut time, mapped area, sum of bounds, covered and missing
 area in cm² and nominal mapped acres. Its `measurements` are null on partial
 coverage. A visited empty stand contributes its full area and zero trees.
+
+For a stand-only Sim posterior, `forest inventory show` accepts a separate
+document with exactly `world`, `stand`, `cut` and `posterior`. Its record must be an
+active CruisePlot with a retained, digest-verified tally in the selected journal
+cut. The supplied FMT-MEAS-1 text must have a complete, unstressed row matching
+that design. It applies only to this Sim calculation. The prior pairs each of
+64 strictly ordered coherent world draws with eight supplied tree lists.
+The stand and model refer to the same landbase and as-of time. The site
+index remains unknown. No sampled list enters the evidence journal.
+
+The growth kernel updates this prior once with just the cited observation.
+`evidence_cut` identifies the verified journal prefix. The separate
+`belief.cut` and `posterior.observation_cut` identify the kernel's observation
+by content. A corrected observation can change weights without changing the
+physical projection digest. The envelope reports the model spec, frozen
+set and effective sample size before resampling. Each `value` is the mean
+across equally weighted draws using conditional particle weights. Quantiles
+are marginal for each quantity and each product. No ownership aggregation,
+valuation or single-list projection consumes these means.
 
 Only `vol` includes `by_product`. It has one row per compiler product
 in `PRODUCTS` order, including zeros. A row carries `product` and

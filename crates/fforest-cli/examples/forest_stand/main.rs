@@ -1,5 +1,6 @@
-//! Create an inspectable synthetic stand in a new directory, without a ledger marker.
+//! Create an inspectable synthetic stand. Only --posterior appends to the evidence journal.
 mod fixture;
+mod posterior;
 #[cfg(test)]
 #[path = "../../tests/support/mod.rs"]
 mod support;
@@ -17,6 +18,7 @@ fn main() -> Result<(), String> {
 
 fn execute(args: &[String]) -> Result<(), String> {
     let usage = "usage: forest_stand NEW_DIRECTORY [--two-stands] [--rotations] [--currency cubic|tons|biomass]
+       forest_stand NEW_DIRECTORY --posterior
        forest_stand --value STORE TERMS.json [RANGE] [COL-A COL-B]
        forest_stand --inventory-value STORE QUOTES.json [--stand ID]
        forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B [RANGE]
@@ -46,6 +48,8 @@ fn execute(args: &[String]) -> Result<(), String> {
     if base.starts_with('-') {
         return Err(usage.into());
     }
+    let ensemble = matches!(options, [flag] if flag == "--posterior");
+    let options = &options[usize::from(ensemble)..];
     let paired = options.first().is_some_and(|s| s == "--two-stands");
     let options = &options[usize::from(paired)..];
     let rotations = options.first().is_some_and(|s| s == "--rotations");
@@ -101,6 +105,49 @@ fn execute(args: &[String]) -> Result<(), String> {
     let snapshot = command(&["inventory", "cut", "--as-of", "2026-01-01T00:00:00Z"])?;
     let cut = snapshot.get("evidence_cut").ok_or("missing cut")?;
     let cut_id = cut.as_str().ok_or("invalid cut")?;
+    if ensemble {
+        let write = |name: &str, value: &Value| {
+            fs::write(
+                root.join(name),
+                canonical::encode(value).map_err(|e| e.to_string())?,
+            )
+            .map_err(|e| e.to_string())
+        };
+        write("plot.json", &posterior::cruise("12"))?;
+        let committed = command(&[
+            "inventory",
+            "assimilate",
+            "--cut",
+            cut_id,
+            "--evidence",
+            root.join("plot.json").to_str().ok_or("invalid path")?,
+        ])?;
+        let record = committed
+            .get("payload")
+            .and_then(|p| p.get("appended_records"))
+            .and_then(Value::as_array)
+            .and_then(|a| a.first())
+            .ok_or("missing cruise record")?;
+        let cut = committed.get("evidence_cut").ok_or("missing cruise cut")?;
+        write("forest/stands/S1.json", &posterior::document(cut, record))?;
+        let report = command(&[
+            "inventory",
+            "show",
+            "--stand",
+            "S1",
+            "--support",
+            "stand",
+            "--quantity",
+            "tpa,ba,vol",
+        ])?;
+        write("example.json", &report)?;
+        println!(
+            "{}",
+            String::from_utf8(canonical::encode(&report).map_err(|e| e.to_string())?)
+                .map_err(|e| e.to_string())?
+        );
+        return Ok(());
+    }
     let class = "loblolly:si70:age15:planted";
     let card = fixture::sample_thin_card_envelope(class);
     let mut stand = fixture::stand(cut, class, 10.0, horizon);
@@ -345,6 +392,33 @@ fn difference_in_units(thin: &Value, hold: &Value) -> Result<Value, String> {
         ("removals", delta("removals")?),
         ("standing_plus_removals", delta("standing_plus_removals")?),
     ]))
+}
+
+#[test]
+fn posterior_example_reopens_the_retained_cruise() {
+    let scratch = support::TestDir::new("posterior-example");
+    let root = scratch.path().join("observed");
+    let base = root.to_str().unwrap();
+    fforest_cli::with_test_env(
+        &[
+            ("FFOREST_STORAGE_EVIDENCE", &"ee".repeat(32)),
+            ("FFOREST_LEDGER_CLOCK_US", "1767225601000000"),
+        ],
+        || execute(&[base.to_owned(), "--posterior".into()]),
+    )
+    .unwrap();
+    let bytes = fs::read(root.join("example.json")).unwrap();
+    let report = canonical::decode(&bytes).unwrap();
+    assert!(report.get("realization_set").unwrap() != &Value::Null);
+    let quotes = scratch.path().join("prices.json");
+    fs::write(&quotes, br#"{"cents_per_ccf":{"Sawlog":6500}}"#).unwrap();
+    let error = value::inventory_value(
+        base,
+        quotes.to_str().unwrap(),
+        &["--stand".into(), "S1".into()],
+    )
+    .unwrap_err();
+    assert!(error.contains("requires a single opening"), "{error}");
 }
 
 #[test]

@@ -1377,15 +1377,11 @@ pub(crate) fn run_inventory_show(args: &Invocation) -> Result<Value, Failure> {
     if stand_arg.is_some() && support != "stand" {
         return Err(Failure::usage("--stand requires --support stand"));
     }
-    let (target, cut) =
-        physical::inventory(&base, &world, stand_arg.map(String::as_str), &quantities)?;
-    let payload = obj([("quantities", Value::Array(quantities)), ("target", target)]);
-    let mut env = GrowthEnvelope::new(payload);
-    env.evidence_cut = Some(cut);
-    env.next_actions.push(
-        "fforest forest growth project --stand <id> --cut <id> --regime <id> --horizon 30y --currency cubic"
-            .to_owned(),
-    );
+    let mut env = physical::inventory(&base, &world, stand_arg.map(String::as_str), &quantities)?;
+    env.payload = obj([
+        ("quantities", Value::Array(quantities)),
+        ("target", env.payload),
+    ]);
     Ok(env.to_value())
 }
 

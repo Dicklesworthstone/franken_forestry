@@ -165,6 +165,9 @@ pub fn inventory_value(base: &str, file: &str, args: &[String]) -> Result<Value,
         if read::<StandId>(stand, "stand")? != id {
             return Err("wrong stand".into());
         }
+        if stand.get("posterior").is_some() {
+            return Err("inventory valuation requires a single opening".into());
+        }
         value_opening(OpeningStock::PerAcre(opening_rates(stand)?), &prices)
     } else {
         complete(inventory)?;

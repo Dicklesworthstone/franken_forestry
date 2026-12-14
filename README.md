@@ -1283,6 +1283,48 @@ To repeat the [process tests](crates/fforest-cli/tests/forest_verbs.rs), run
 on a ledger-compatible Linux worker. These tests use disposable stores, a fixed clock and a test
 storage marker. They print the measured balance and rebuilt evidence cut.
 
+### How much sawlog volume does the cruise support?
+
+A tree measured at 12 inches sits on the example's sawlog boundary.
+Each simulated draw starts with four possible lists at 11.875 inches and
+four at 12 inches. A 12-inch observation favors the sawlog lists, but
+the assumed diameter error of 0.15 inch leaves weight on both groups.
+The 64 draws also vary tree height and stocking.
+
+To run this calculation in a disposable store on a ledger-compatible Linux
+worker, use the [process tests](crates/fforest-cli/tests/support/cruise.rs).
+They provide a test storage marker, commit the cruise, reopen the inventory
+and repeat the calculation with an 11.875-inch observation.
+
+```bash
+cargo test -j 2 --locked -p fforest-cli --test forest_verbs process_posterior -- --nocapture
+```
+
+On a host already configured for ledger writes, create an inspectable store
+and read it again. The example writes a synthetic cruise to CELL-EVID.
+The second command only reads the store.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- ./sim-prior --posterior
+world=sim:W-1111111111111111111111111111111111111111111111111111111111111111
+cargo run -j 2 --locked -q -p fforest-cli --bin fforest -- forest inventory show \
+  --store ./sim-prior --world "$world" --stand S1 --support stand --quantity vol --json \
+  | jq '{ess: .ess.mean_before_resampling, volume: .payload.target.stands[0].measurements[0]}'
+```
+
+Read `value` as the mean and `quantiles` as the 5th, 50th and 95th
+percentiles under the supplied model. Total volume is measured on each
+complete tree list before pooling. Avoid adding product percentiles.
+The upper estimates for Sawlog and ChipNSaw can come from different lists.
+
+The [stand input](crates/fforest-cli/examples/forest_stand/posterior.rs)
+in `forest/stands/S1.json` names one active record at the selected cut.
+It supplies the prior lists, draw IDs, seed and assumed measurement model.
+Use the original cut for a historical replay and the replacement record
+at a corrected cut. The calculation conditions only on that record.
+These are Sim estimates without field calibration. The single-list growth,
+ownership and valuation paths require a different opening.
+
 ### Follow the stand through two final harvests
 
 Run the same comparison through 2075 in a new directory. Each prescription now supplies planting

@@ -1,4 +1,5 @@
-//! Single-realization simulation adapter. The market compiler decides all events.
+//! Simulation openings. Only single realizations enter the regime compiler.
+mod posterior;
 use super::*;
 use fforest_core::units::{BasisSet, ExactValue, UnitRegistry};
 use fforest_core::{ids::RealizationIdx, time::GrowthCalendar, units::EvidenceClass};
@@ -132,6 +133,10 @@ fn select(base: &Path, args: &Invocation, cut: EvidenceCutId) -> Result<(StandId
                         .ok_or_else(|| bad("stand name"))?;
                     let id = StandId::new(raw).map_err(bad)?;
                     let doc = stand_doc(base, &id)?;
+                    // An inventory-only stand has no projection class.
+                    if doc.get("posterior").is_some() && doc.get("class_key").is_none() {
+                        continue;
+                    }
                     if read::<String>(&doc, "class_key")? == *key
                         && read::<EvidenceCutId>(&doc, "cut")? == cut
                     {
@@ -640,6 +645,9 @@ fn opening(
     events: &CutEvents,
     landbase: &fforest_landbase::Landbase,
 ) -> Result<Opening, Failure> {
+    if doc.get("posterior").is_some() {
+        return Err(bad("a posterior is not a single projection opening"));
+    }
     let class = read::<String>(doc, "class_key")?;
     if class.trim().is_empty() {
         return Err(bad("empty class key"));
@@ -880,7 +888,7 @@ pub(super) fn inventory(
     world: &WorldKind,
     stand: Option<&str>,
     quantities: &[Value],
-) -> Result<(Value, EvidenceCutId), Failure> {
+) -> Result<GrowthEnvelope, Failure> {
     let id = landbase_id(base)?;
     let landbase = fforest_landbase::load(&read_input(&base.join("forest/landbase.lb1"))?, &id)?;
     let mut owner = stand
@@ -923,11 +931,18 @@ pub(super) fn inventory(
             Err(e) => return Err(e),
         };
         let cut_id = read(&doc, "cut")?;
-        let (cut, events) = match &same_cut {
+        let snapshot = match &same_cut {
             Some((prior, _)) if prior.id != cut_id => return Err(bad("mixed inventory cuts")),
             Some(prior) => prior,
             None => same_cut.insert(read_cut(base, cut_id, world)?),
         };
+        if doc.get("posterior").is_some() {
+            if owner.is_some() {
+                return Err(bad("stand posteriors have no joint ownership distribution"));
+            }
+            return posterior::show(base, &doc, world, &id, snapshot, &landbase, quantities);
+        }
+        let (cut, events) = snapshot;
         let Opening { input, cruise, .. } =
             opening(base, id.clone(), &mut doc, world, cut, events, &landbase)?;
         let slab = &input.opening_slab;
@@ -1008,7 +1023,13 @@ pub(super) fn inventory(
     if let Some(owner) = owner {
         target.push(("ownership", owner.summary(quantities, &selected)?));
     }
-    Ok((obj(target), selected.id))
+    let mut env = GrowthEnvelope::new(obj(target));
+    env.evidence_cut = Some(selected.id);
+    env.next_actions.push(
+        "fforest forest growth project --stand <id> --cut <id> --regime <id> --horizon 30y --currency cubic"
+            .to_owned(),
+    );
+    Ok(env)
 }
 
 pub(super) fn run(

@@ -889,3 +889,246 @@ fn process_cruise_ownership_checks_each_assignment_at_the_later_boundary() {
         Some(&Value::Int(1))
     );
 }
+
+#[path = "../../examples/forest_stand/posterior.rs"]
+mod posterior;
+
+fn setup_posterior(dir: &TestDir) -> Value {
+    setup_store(dir);
+    let prior = successful(process(
+        dir,
+        &["inventory", "cut", "--as-of", "1767225599000000"],
+        SIM_WORLD,
+    ));
+    append(
+        dir,
+        &prior,
+        Value::Array(vec![posterior::cruise("12"), posterior::cruise("11.875")]),
+        "1767225600000000",
+    )
+}
+
+fn save_prior(dir: &TestDir, doc: &Value) {
+    fs::write(
+        dir.path().join("forest/stands/S1.json"),
+        canonical::encode(doc).unwrap(),
+    )
+    .unwrap();
+}
+
+fn show_prior(dir: &TestDir, quantities: &str) -> Output {
+    let before = store_contents(dir.path());
+    let out = process(
+        dir,
+        &[
+            "inventory",
+            "show",
+            "--stand",
+            "S1",
+            "--support",
+            "stand",
+            "--quantity",
+            quantities,
+        ],
+        SIM_WORLD,
+    );
+    assert_eq!(store_contents(dir.path()), before);
+    out
+}
+
+#[test]
+fn process_posterior_weights_product_stock_and_reopens_without_writes() {
+    let dir = TestDir::new("posterior-stock");
+    let committed = setup_posterior(&dir);
+    let cut = committed.get("evidence_cut").unwrap();
+    let ids = records(&committed);
+    save_prior(&dir, &posterior::document(cut, &ids[0]));
+    let first = show_prior(&dir, "tpa,ba,vol");
+    assert_eq!(first.stdout, show_prior(&dir, "tpa,ba,vol").stdout);
+    let report = successful(first);
+    let stand = measured(&report);
+    let summary = stand.get("posterior").unwrap();
+    assert_eq!(report.get("evidence_cut"), Some(cut));
+    assert_ne!(summary.get("observation_cut"), Some(cut));
+    assert_eq!(summary.get("record"), Some(&ids[0]));
+    assert_eq!(summary.get("resampled_draws"), Some(&Value::Int(0)));
+    assert_eq!(
+        report.get("realization_set"),
+        stand.get("belief").unwrap().get("set")
+    );
+    assert_eq!(
+        report.get("spec_hash"),
+        stand.get("belief").unwrap().get("spec")
+    );
+    let by_draw = report
+        .get("ess")
+        .unwrap()
+        .get("by_draw")
+        .unwrap()
+        .as_array()
+        .unwrap();
+    assert_eq!(by_draw.len(), 64);
+    assert_eq!(by_draw[0].get("r"), Some(&Value::Int(5)));
+    assert_eq!(by_draw[63].get("r"), Some(&Value::Int(131)));
+
+    // Four lists on each side of 12 inches. Counts agree within a draw.
+    // Only the Gaussian diameter likelihood changes the product mix.
+    let relative = (-0.5 * (0.125_f64 / 0.15).powi(2)).exp();
+    let saw = 1. / (1. + relative);
+    let basal = |d: f64| std::f64::consts::PI / 576. * d * d;
+    let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-9, "{a} != {b}");
+    let number = |v: &Value, key: &str| f64::from_value(v.get(key).unwrap()).unwrap();
+    near(
+        number(report.get("ess").unwrap(), "mean_before_resampling"),
+        4. / (saw * saw + (1. - saw).powi(2)),
+    );
+    near(quantity(stand, 0), 45.);
+    let mean_ba = saw * basal(12.) + (1. - saw) * basal(11.875);
+    near(quantity(stand, 1), 45. * mean_ba);
+    let factor = 0.42 * (40. * 60. + 50. * 80.) / 2.;
+    near(quantity(stand, 2), factor * mean_ba);
+    let metrics = stand.get("measurements").unwrap().as_array().unwrap();
+    let volume = &metrics[2];
+    let band = volume.get("quantiles").unwrap();
+    near(number(band, "p05"), basal(11.875) * 40. * 60. * 0.42);
+    near(number(band, "p50"), basal(12.) * 40. * 60. * 0.42);
+    near(number(band, "p95"), basal(12.) * 50. * 80. * 0.42);
+    let products = volume.get("by_product").unwrap().as_array().unwrap();
+    assert_eq!(products.len(), 6);
+    near(number(&products[0], "value"), factor * basal(12.) * saw);
+    near(
+        number(&products[1], "value"),
+        factor * basal(11.875) * (1. - saw),
+    );
+    assert!(products[2..].iter().all(|p| number(p, "value") == 0.));
+    let partial = successful(show_prior(&dir, "vol,tpa"));
+    assert_eq!(
+        measured(&partial).get("measurements"),
+        Some(&Value::Array(vec![volume.clone(), metrics[0].clone()]))
+    );
+    eprintln!(
+        "Sim stock with 12-inch observation {}",
+        String::from_utf8(canonical::encode(stand).unwrap()).unwrap()
+    );
+
+    save_prior(&dir, &posterior::document(cut, &ids[1]));
+    let other = successful(show_prior(&dir, "vol"));
+    assert_eq!(report.get("realization_set"), other.get("realization_set"));
+    let changed = measured(&other);
+    let info = changed.get("posterior").unwrap();
+    assert_ne!(summary.get("observation_cut"), info.get("observation_cut"));
+    assert_eq!(summary.get("projection"), info.get("projection"));
+    near(
+        quantity(changed, 0),
+        factor * (saw * basal(11.875) + (1. - saw) * basal(12.)),
+    );
+    assert!(quantity(changed, 0) < quantity(stand, 2));
+}
+
+#[test]
+fn process_posterior_requires_exact_prior_model_and_active_cruise() {
+    let dir = TestDir::new("posterior-inputs");
+    let committed = setup_posterior(&dir);
+    let cut = committed.get("evidence_cut").unwrap();
+    let record = &records(&committed)[0];
+    let doc = posterior::document(cut, record);
+    let reject = |v: &Value, code, exit| {
+        save_prior(&dir, v);
+        assert_refusal(&show_prior(&dir, "ba"), code, exit);
+    };
+    fn edit<'a>(v: &'a mut Value, key: &str) -> &'a mut Value {
+        let Value::Object(fields) = v else {
+            unreachable!()
+        };
+        &mut fields.iter_mut().find(|(k, _)| k == key).unwrap().1
+    }
+    let mut ambiguous = doc.clone();
+    let Value::Object(fields) = &mut ambiguous else {
+        unreachable!()
+    };
+    fields.push(("trees".into(), Value::Array(vec![])));
+    reject(&ambiguous, 218, 8);
+    let mut wrong = doc.clone();
+    *edit(&mut wrong, "stand") = Value::str("S2");
+    reject(&wrong, 218, 8);
+    for case in 0..3 {
+        let mut wrong = doc.clone();
+        let Value::Array(draws) = edit(edit(&mut wrong, "posterior"), "draws") else {
+            unreachable!()
+        };
+        match case {
+            0 => {
+                draws.pop();
+            }
+            1 => draws[1] = draws[0].clone(),
+            _ => {
+                let Value::Array(lists) = edit(&mut draws[0], "particles") else {
+                    unreachable!()
+                };
+                lists.pop();
+            }
+        }
+        reject(&wrong, 218, 8);
+    }
+    let mut mismatch = doc.clone();
+    let laws = edit(edit(&mut mismatch, "posterior"), "assumed_measurements");
+    *laws = Value::str(posterior::ASSUMED.replace("points = 1", "points = 2"));
+    reject(&mismatch, 218, 8);
+    *edit(edit(&mut mismatch, "posterior"), "assumed_measurements") =
+        Value::str(include_str!("../../../../registries/measurements.toml"));
+    reject(&mismatch, 714, 3);
+    save_prior(&dir, &doc);
+    let before = store_contents(dir.path());
+    assert_refusal(&ownership_read(&dir), 218, 8);
+    let projection = process(
+        &dir,
+        &[
+            "growth",
+            "project",
+            "--stand",
+            "S1",
+            "--cut",
+            cut.as_str().unwrap(),
+            "--regime",
+            &Digest32([3; 32]).to_hex(),
+            "--horizon",
+            "2y",
+            "--currency",
+            "cubic",
+        ],
+        SIM_WORLD,
+    );
+    assert_refusal(&projection, 218, 8);
+    assert_eq!(store_contents(dir.path()), before);
+
+    let original = successful(show_prior(&dir, "vol"));
+    let corrected = append(
+        &dir,
+        &committed,
+        obj([
+            ("kind", Value::str("Supersede")),
+            ("replacement", posterior::cruise("11.75")),
+            ("supersedes", record.clone()),
+        ]),
+        "1767225601000000",
+    );
+    assert_eq!(successful(show_prior(&dir, "vol")), original);
+    let later = corrected.get("evidence_cut").unwrap();
+    reject(&posterior::document(later, record), 218, 8);
+    save_prior(&dir, &posterior::document(later, &records(&corrected)[0]));
+    let revised = successful(show_prior(&dir, "vol"));
+    assert!(quantity(measured(&revised), 0) < quantity(measured(&original), 0));
+    let digest = measured(&revised)
+        .get("posterior")
+        .unwrap()
+        .get("tally_digest")
+        .unwrap();
+    let id = fforest_core::ids::TallyRef::from_value(digest).unwrap();
+    fs::write(
+        dir.path()
+            .join(format!("forest/tallies/{}.json", id.0.to_hex())),
+        b"[]",
+    )
+    .unwrap();
+    assert_refusal(&show_prior(&dir, "vol"), 218, 8);
+}
